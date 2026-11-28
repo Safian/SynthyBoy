@@ -302,9 +302,13 @@ private:
     int fxiTypeIndex[kNumFxInstances] = {};
     std::atomic<double> prepareVoicesMs { 0.0 }, prepareFxMs { 0.0 };   // what the last prepare () spent on the voice pool and on the effects (the start-up record of the shell)
     int wtParamIdx[6] = { -1, -1, -1, -1, -1, -1 };   // table positions of osc1..3.wavetable and osc1..3.spec.flt_table: the keys that name a built-in table (set once in the constructor)
+    int morphTypeParamIdx[3] = { -1, -1, -1 };        // table positions of osc1..3.morph.type (set once in the constructor)
+    int userSpecSlot[3] = { -1, -1, -1 };             // background builder slots for userTable[0..2] spectra
     bool lazyBank = false;                              // prepare () took a share of the background builder (stopped in the destructor)
     const Wavetable* wtHeld[3] = { nullptr, nullptr, nullptr };   // audio thread: the table each oscillator plays now (the new one when it is ready, else the one it had)
     unsigned wavetableMaskOfParams() const noexcept;   // bit (1 << choice) for every built-in table the current values of those keys name
+    unsigned morphSpectrumMaskOfParams (const float* plain = nullptr, size_t count = 0) const noexcept;
+    void ensureUserSpectraIfNeeded (const std::shared_ptr<const ContentSet>& set) const noexcept;
     IntDelay dlVoices, dlBusOut[2], dlBusIn[2], dlMainOut, dlDirect;  // latency compensation (document 06, 11)
     std::atomic<int> reportedLatency { 0 };
     void clearLatencyDelays() noexcept;

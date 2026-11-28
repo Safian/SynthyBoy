@@ -177,11 +177,17 @@ void inverseFft (float* re, float* im, int n = kN, bool scalarOnly = false, bool
 void buildMorphCycle (const Wavetable& wt, float framePos, bool interpolate, int type, float m, int maxHarmonic, float phaseInc, double hostRate, float* out,
                       MorphScratch& sc, bool fast, bool scalarTransform, bool referenceBuild) noexcept
 {
+    if (wt.numKeys() <= 0 || ! wt.spectrumReady())
+    {
+        std::fill (out - 1, out + kN + 3, 0.0f);
+        return;
+    }
     const int frames = wt.numFrames();
-    const int f0 = std::clamp (static_cast<int> (framePos), 0, std::max (frames - 1, 0));
-    const float u = interpolate && frames > 1 && f0 < frames - 1 ? framePos - static_cast<float> (f0) : 0.0f;
-    const float* a = wt.spectrum (f0);
-    const float* b = u > 0.0f ? wt.spectrum (f0 + 1) : nullptr;
+    const float pos = interpolate ? framePos : static_cast<float> (std::clamp (static_cast<int> (framePos), 0, std::max (frames - 1, 0)));
+    const Wavetable::KeyPair kp = wt.locate (pos);
+    const float u = wt.numKeys() > 1 ? kp.w : 0.0f;
+    const float* a = wt.spectrum (kp.a);
+    const float* b = u > 0.0f ? wt.spectrum (kp.a + 1) : nullptr;
     // source coefficients w_i = (c_i, s_i) of the (interpolated) frame, harmonics 1 .. 1023, zero outside (src () below). The build reads them only up to `readTop` (see below), so only
     // these are interpolated, and a frame that is not interpolated (u = 0) is read in place instead of copied; the reference build makes the whole copy as it always did.
     float* sc_c = sc.c;
@@ -469,11 +475,15 @@ void buildMorphCycle (const Wavetable& wt, float framePos, bool interpolate, int
                 x -= std::floor (x);
                 const float tri = 1.0f - std::fabs (1.0f - 2.0f * x);
                 const float fp = std::clamp (tri * 256.0f, 0.0f, static_cast<float> (frames - 1));
-                const int lo = std::min (static_cast<int> (fp), frames - 2);
-                const float t = fp - static_cast<float> (lo);
-                const float* p0 = wt.spectrum (lo);
-                const float* p1 = wt.spectrum (lo + 1);
-                put (i, lerp (p0[i], p1[i], t), lerp (p0[kH + i], p1[kH + i], t));
+                const Wavetable::KeyPair kp = wt.locate (fp);
+                const float* p0 = wt.spectrum (kp.a);
+                if (wt.numKeys() < 2 || kp.w == 0.0f)
+                    put (i, p0[i], p0[kH + i]);
+                else
+                {
+                    const float* p1 = wt.spectrum (kp.a + 1);
+                    put (i, lerp (p0[i], p1[i], kp.w), lerp (p0[kH + i], p1[kH + i], kp.w));
+                }
             }
             break;
         }

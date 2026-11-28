@@ -252,6 +252,9 @@ OscCycle::Result OscCycle::computeDisplay (const ParamValues& values, const Requ
         t.wt = wtChoice == kWavetablePresetTable ? (cs != nullptr ? cs->userTable[o].get() : nullptr) : own::builtinWavetable (wtChoice);
         if (t.wt == nullptr)
             t.wt = own::builtinWavetable (kWavetableSaw);
+        t.morphType = static_cast<int> (P (lk.idx[own::lk_morphType]) + 0.5f);
+        if (t.morphType != own::kMorphNone && t.wt != nullptr && ! t.wt->spectrumReady())
+            t.wt->buildSpectrum();
         const double f0 = kRate / static_cast<double> (numPoints);
         t.semis = static_cast<float> (69.0 + 12.0 * std::log2 (f0 / 440.0));
         float frame = own::clamp01 ((r.framePercent ? *r.framePercent : P (oi.frame)) * 0.01f);
@@ -482,17 +485,18 @@ OscCycle::Result OscCycle::computeDisplay (const ParamValues& values, const Requ
         if (fwt != nullptr)
         {
             const float pos = std::round (own::clamp01 (P (lk.idx[own::lk_fltFrame]) * 0.01f) * static_cast<float> (std::max (fwt->numFrames() - 1, 0)) * 256.0f) / 256.0f;
-            const int f0 = std::min (static_cast<int> (pos), std::max (fwt->numFrames() - 2, 0));
-            const float u = fwt->numFrames() > 1 ? pos - static_cast<float> (f0) : 0.0f;
-            const float* a = fwt->cycle (f0, 0);
-            const float* b = u > 0.0f ? fwt->cycle (f0 + 1, 0) : nullptr;
+            const own::Wavetable::KeyPair kp = fwt->locate (pos);
+            const float sc = fwt->scale();
+            const int16_t* a = fwt->cycle (kp.a, 0);
+            const int16_t* b = (fwt->numKeys() > 1 && kp.w > 0.0f) ? fwt->cycle (kp.a + 1, 0) : nullptr;
             for (int j = 0; j < 257; ++j)
             {
                 float sum = 0.0f;
                 for (int k = -4; k < 4; ++k)
                 {
                     const int idx = (j * 8 + k + own::Wavetable::kCycle) % own::Wavetable::kCycle;
-                    sum += b != nullptr ? own::lerp (a[idx], b[idx], u) : a[idx];
+                    const float va = static_cast<float> (a[idx]) * sc;
+                    sum += b != nullptr ? own::lerp (va, static_cast<float> (b[idx]) * sc, kp.w) : va;
                 }
                 m.fltX[static_cast<size_t> (j)] = static_cast<float> (j) / 256.0f;
                 m.fltY[static_cast<size_t> (j)] = own::clamp01 ((sum * 0.125f + 1.0f) * 0.5f);

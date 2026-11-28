@@ -7,49 +7,173 @@
 #include <atomic>
 #include <cstdint>
 #include <memory>
+#include <utility>
 #include <vector>
 
 namespace synthyboy
 {
 namespace own
 {
-/** One wavetable: `numFrames` single cycles, each stored as kNumLevels band-limited copies (mip levels). Level m keeps the harmonics
-    1 .. maxHarmonics (m): octave steps from 1024 down to 256 harmonics, half octave steps below (that is where the pitches of music are: from about 94 Hz up). Memory: a level is
-    stored with only as many samples as its band needs (eight times its highest harmonic, at most 2048, at least 256: the interpolation images of the 4 point read
-    stay as low as they were with 2048 samples at every level - at 4 times the oversampling they alias into the audible band, measured at -43 dB against -58 dB)
-    - the 18 levels cost 6.79 times one 2048 sample cycle instead of 18 (13,896 time floats with the guard samples + 2,048 spectrum floats = 63,776 B per frame; 32.65 MB / 31.14 MiB for
-    the eight 64 frame tables, 33.10 MB / 31.57 MiB for all 15 built-in tables, measured by `own_wavetable_bank_memory`).
+/** One wavetable: `numFrames` virtual cycles stored as `numKeys` adaptive keyframes (recursive bisection on the harmonic coefficients so every dropped frame is
+    reproduced by linear interpolation of its two neighbouring keys with RMS error <= kKeyframeErrorDb), each stored as kNumLevels band-limited int16 copies (mip levels).
+    Level m keeps the harmonics 1 .. maxHarmonics (m): octave steps from 1024 down to 256 harmonics, half octave steps below (that is where the pitches of music are: from
+    about 94 Hz up). Memory: a level is stored with only as many samples as its band needs (eight times its highest harmonic, at most 2048, at least 256: the interpolation
+    images of the 4 point read stay as low as they were with 2048 samples at every level - at 4 times the oversampling they alias into the audible band, measured at -43 dB
+    against -58 dB) - the 18 levels cost 13,896 int16 samples with guard samples = 27,792 B per kept key (peak over all kept keys and levels mapped to 32767, scaled by
+    `scale ()` on read), plus small per-key/per-frame lookup tables (`segOf`, `keyFrames`, `segInvSpan`): 8,591,192 B (8.59 MB / 8.19 MiB) for the eight 64-frame tables (309 of 512 keys kept) and 8,785,778 B (8.79 MB / 8.38 MiB) for all 15 built-in tables (316 keys total, down from 33,099,744 B / 33.10 MB, measured by `own_wavetable_bank_memory`).
     A cycle is stored with one guard sample in front and two behind (the 4 point interpolation never wraps: indices -1 .. size (level) + 2 are valid).
-    The spectrum of every frame (cosine / sine coefficients, harmonics 1 .. 1023) is kept too: the spectral morph rebuilds a cycle from it.
-    Immutable after construction: shared by all voices and engines. */
+    The per-key spectrum (cosine / sine coefficients, harmonics 1 .. 1023) is NOT built with the table: it is computed on demand off the audio thread by `buildSpectrum ()`
+    only when a spectral morph runs (Mac 256-frame `buildSpectrum ()`: ~1.7 ms). Until `spectrumReady ()` is true, the audio thread renders the plain wavetable without spectral morphing.
+    Immutable after construction (except for the one-time publication of `spec` via `specState`); shared by all voices and engines. */
 class Wavetable
 {
 public:
     static constexpr int kCycle = 2048;
     static constexpr int kNumLevels = 18; // 1024, 512, 256 harmonics, then half octave steps (181, 128, 91 ... 1)
-    static constexpr int kHarmonics = kCycle / 2; // spectrum arrays are indexed 0 .. kHarmonics - 1 (0 unused)
-    /** The memory of the whole built-in bank (519 frames: eight 64 frame tables and seven single frame tables) in bytes, as documented above; builtinBankBytes () must give exactly this. */
-    static constexpr size_t kBankDocumentedBytes = 519u * (13896u + 2048u) * sizeof (float);
+    static constexpr int kHarmonics = kCycle / 2; // spectrum arrays are indexed 0 .. kHarmonics - 1 (0 is DC)
+    // Owner decision 2026-11-28 + offline measurement: 70 candidate tables need 123 kept frames on average at -50 dB, 94 at -40 dB, max 256 (script: .hw-local/wavetable-lab/adapt.py).
+    static constexpr double kKeyframeErrorDb = -50.0;
+    /** The memory of the whole built-in bank (all 15 tables, adaptive keyframes + int16 mip data without spectra: 316 kept keys) in bytes; builtinBankBytes () must give exactly this. */
+    static constexpr size_t kBankDocumentedBytes = 8785778u;
+
+    struct KeyPair { int a; float w; };
+
+    Wavetable() = default;
+    Wavetable (const Wavetable& o)
+        : frames (o.frames), keys (o.keys), frameStride (o.frameStride), dataScale (o.dataScale),
+          data (o.data), keyFrames (o.keyFrames), segOf (o.segOf), segInvSpan (o.segInvSpan)
+    {
+        std::copy (std::begin (o.levelOffset), std::end (o.levelOffset), std::begin (levelOffset));
+        if (o.specState.load (std::memory_order_acquire) == 2)
+        {
+            spec = o.spec;
+            specState.store (2, std::memory_order_relaxed);
+        }
+    }
+    Wavetable& operator= (const Wavetable& o)
+    {
+        if (this == &o)
+            return *this;
+        frames = o.frames;
+        keys = o.keys;
+        frameStride = o.frameStride;
+        dataScale = o.dataScale;
+        std::copy (std::begin (o.levelOffset), std::end (o.levelOffset), std::begin (levelOffset));
+        data = o.data;
+        keyFrames = o.keyFrames;
+        segOf = o.segOf;
+        segInvSpan = o.segInvSpan;
+        if (o.specState.load (std::memory_order_acquire) == 2)
+        {
+            spec = o.spec;
+            specState.store (2, std::memory_order_release);
+        }
+        else
+        {
+            spec.clear();
+            specState.store (0, std::memory_order_relaxed);
+        }
+        return *this;
+    }
+    Wavetable (Wavetable&& o) noexcept
+        : frames (o.frames), keys (o.keys), frameStride (o.frameStride), dataScale (o.dataScale),
+          data (std::move (o.data)), keyFrames (std::move (o.keyFrames)), segOf (std::move (o.segOf)), segInvSpan (std::move (o.segInvSpan))
+    {
+        std::copy (std::begin (o.levelOffset), std::end (o.levelOffset), std::begin (levelOffset));
+        if (o.specState.load (std::memory_order_acquire) == 2)
+        {
+            spec = std::move (o.spec);
+            specState.store (2, std::memory_order_release);
+        }
+        o.specState.store (0, std::memory_order_relaxed);
+    }
+    Wavetable& operator= (Wavetable&& o) noexcept
+    {
+        if (this == &o)
+            return *this;
+        frames = o.frames;
+        keys = o.keys;
+        frameStride = o.frameStride;
+        dataScale = o.dataScale;
+        std::copy (std::begin (o.levelOffset), std::end (o.levelOffset), std::begin (levelOffset));
+        data = std::move (o.data);
+        keyFrames = std::move (o.keyFrames);
+        segOf = std::move (o.segOf);
+        segInvSpan = std::move (o.segInvSpan);
+        if (o.specState.load (std::memory_order_acquire) == 2)
+        {
+            spec = std::move (o.spec);
+            specState.store (2, std::memory_order_release);
+        }
+        else
+        {
+            spec.clear();
+            specState.store (0, std::memory_order_relaxed);
+        }
+        o.specState.store (0, std::memory_order_relaxed);
+        return *this;
+    }
 
     /** Samples per cycle of a level (power of two). */
     static int size (int level) noexcept;
 
+    /** Virtual frame count of the source table (e.g. 256). */
     int numFrames() const noexcept { return frames; }
+    /** Number of kept keyframes actually stored (1 .. numFrames). */
+    int numKeys() const noexcept { return keys; }
+    /** Virtual frame index of stored key `k` (key 0 = 0, last key = numFrames () - 1, strictly increasing). */
+    int keyFrame (int k) const noexcept { return (k >= 0 && k < keys) ? keyFrames[static_cast<size_t> (k)] : 0; }
+    /** O(1) locator: maps a virtual frame position in [0, numFrames - 1] to stored key pair (a, a + 1) and linear blend weight w in [0, 1].
+        For a single frame table returns {0, 0.0f}. At virtualPos = numFrames - 1 returns a = numKeys - 2, w = 1.0f. Audio-thread safe, noexcept, no allocation. */
+    KeyPair locate (float virtualPos) const noexcept
+    {
+        if (keys < 2 || frames < 2 || ! (virtualPos > 0.0f))
+            return { 0, 0.0f };
+        const float maxPos = static_cast<float> (frames - 1);
+        if (virtualPos >= maxPos)
+            return { keys - 2, 1.0f };
+        const int v = static_cast<int> (virtualPos);
+        const int a = static_cast<int> (segOf[static_cast<size_t> (v)]);
+        const float w = (virtualPos - static_cast<float> (keyFrames[static_cast<size_t> (a)])) * segInvSpan[static_cast<size_t> (a)];
+        return { a, std::clamp (w, 0.0f, 1.0f) };
+    }
 
     /** The highest harmonic kept by level m. */
     static int maxHarmonics (int level) noexcept;
     /** The coarsest level that keeps every harmonic below `nyquistOverFundamental` (>= 1). */
     static int levelFor (float nyquistOverFundamental) noexcept;
 
-    /** Pointer to sample 0 of the cycle (index -1 .. kCycle + 2 are valid). */
-    const float* cycle (int frame, int level) const noexcept
+    /** Pointer to sample 0 of the int16 cycle (index -1 .. size (level) + 2 are valid), indexed by STORED KEY `key`. */
+    const int16_t* cycle (int key, int level) const noexcept
     {
-        return data.data() + static_cast<size_t> (frame) * frameStride + levelOffset[level] + 1;
+        return data.data() + static_cast<size_t> (key) * frameStride + levelOffset[level] + 1;
+    }
+    /** Float multiplier converting stored int16 samples back to signal amplitude (table peak across all keys and levels maps to 32767). */
+    float scale() const noexcept { return dataScale; }
+
+    /** True once the per-key spectral morph coefficients have been built and published. Audio-thread safe (atomic acquire). */
+    bool spectrumReady() const noexcept { return specState.load (std::memory_order_acquire) == 2; }
+    /** Builds the per-key spectrum on demand from the stored level-0 cycles (allocates, FFTs: NOT for the audio thread). Idempotent and thread-safe. */
+    void buildSpectrum() const;
+
+    /** Cosine coefficients (index h) of stored key `key`; the sine coefficients follow at + kHarmonics. Returns nullptr until built by `buildSpectrum ()`. */
+    const float* spectrum (int key) const noexcept
+    {
+        if (specState.load (std::memory_order_acquire) != 2 || key < 0 || key >= keys)
+            return nullptr;
+        return spec.data() + static_cast<size_t> (key) * 2 * kHarmonics;
     }
 
-    /** Cosine coefficients (index h) of a frame; the sine coefficients follow at + kHarmonics. Peak normalised like the time signal. */
-    const float* spectrum (int frame) const noexcept { return spec.data() + static_cast<size_t> (frame) * 2 * kHarmonics; }
-    size_t memoryBytes() const noexcept { return (data.size() + spec.size()) * sizeof (float); }
+    size_t memoryBytes() const noexcept
+    {
+        size_t bytes = data.size() * sizeof (int16_t)
+                     + segOf.size() * sizeof (uint16_t)
+                     + keyFrames.size() * sizeof (int)
+                     + segInvSpan.size() * sizeof (float);
+        if (specState.load (std::memory_order_acquire) == 2)
+            bytes += spec.size() * sizeof (float);
+        return bytes;
+    }
 
     /** Builds a table from per frame harmonic spectra: sine[h] and cosine[h] coefficients (h = 1 .. 1024) of  sum a_h cos (h t) + b_h sin (h t),
         every frame normalised to a peak of 1 when `normalizePeak` (the built-in tables; user tables keep their level: the bake of Render OSC Warp relies on it). */
@@ -58,10 +182,18 @@ public:
     bool buildCancellable (const std::vector<std::vector<float>>& cosCoeff, const std::vector<std::vector<float>>& sinCoeff, bool normalizePeak, const std::atomic<bool>* cancel);
 
 private:
+    friend struct WavetableStorageTest; // core/tests/test_own_wavetable_storage.cpp
     int frames = 0;
+    int keys = 0;
     size_t frameStride = 0;
     size_t levelOffset[kNumLevels] = {};
-    std::vector<float> data, spec;
+    float dataScale = 0.0f;
+    std::vector<int16_t> data;
+    std::vector<int> keyFrames;
+    std::vector<uint16_t> segOf;
+    std::vector<float> segInvSpan;
+    mutable std::vector<float> spec;
+    mutable std::atomic<int> specState { 0 }; // 0 = not built, 1 = building, 2 = built
 };
 
 /** Shared immutable bank of the built-in tables (index = oscN.wavetable choice; 13 "Preset table" has no entry here: nullptr; index kNumWavetableChoices is the
@@ -79,6 +211,16 @@ bool builtinWavetableSettled (int choice) noexcept;
 void requestBuiltinWavetable (int slot, int choice) noexcept;
 /** Builds, on the calling thread, the tables whose bit (1 << choice) is set in `mask` (waits for a table the background builder is making). Not for the audio thread. */
 void ensureBuiltinWavetables (unsigned mask) noexcept;
+/** Any thread, lock free: requests on the background builder thread that built-in table `choice` build its spectral-morph spectrum (and the table itself if not built). */
+void requestBuiltinWavetableSpectrum (int choice) noexcept;
+/** Builds, on the calling thread, the spectral-morph spectra for built-in tables whose bit (1 << choice) is set in `mask` (builds the table first if needed). Not for the audio thread. */
+void ensureBuiltinWavetableSpectra (unsigned mask) noexcept;
+/** Registers/updates/releases a user wavetable slot for background spectrum building (off the audio thread). */
+int registerUserWavetableSlot() noexcept;
+void setUserWavetableSlot (int slotId, std::shared_ptr<const Wavetable> wt) noexcept;
+void releaseUserWavetableSlot (int slotId) noexcept;
+/** Any thread, lock free: requests on the background builder thread that the user wavetable in `slotId` build its spectral-morph spectrum. */
+void requestUserWavetableSpectrum (int slotId) noexcept;
 /** The tables of one cycle (sine, saw, square, triangle, pulse, saw down, rounded rectangle): a few milliseconds all together; the eight 64 frame tables are the cost (docs/MPC.md "Start-up time"). */
 void ensureBuiltinSingleCycleTables() noexcept;
 /** All tables, on the calling thread and a few helper threads (the former behaviour of the first call of builtinWavetable (); offline rendering). */

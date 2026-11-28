@@ -23,6 +23,7 @@ Wavetable makeTable (const std::vector<std::pair<int, float>>& partials)
         ss[0][static_cast<size_t> (p.first)] = p.second;
     Wavetable wt;
     wt.build (cc, ss, false);
+    wt.buildSpectrum();
     return wt;
 }
 
