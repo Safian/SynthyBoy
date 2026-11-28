@@ -150,8 +150,8 @@ if [[ "$skin_only" != 1 && "$xpl_presets" != "off" ]]; then
                 done
             fi
         }
-        find_native
         if [[ -z "$dump_tool" || -z "$dump_plugin" ]]; then
+            # always (re)build: an existing build-native may be older than the sources, and stale chunks would ship (the incremental build is quick when nothing changed)
             echo "$me: building the native dump tool and plugin in $native_dir"
             common_dir="$(git -C "$repo_root" rev-parse --path-format=absolute --git-common-dir)"
             buildslot="$(cd "$common_dir/../.." && pwd)/.hw-local/tools/buildslot.sh"
@@ -161,8 +161,8 @@ if [[ "$skin_only" != 1 && "$xpl_presets" != "off" ]]; then
                 && cmake -S . -B build-native -G Ninja -DCMAKE_BUILD_TYPE=Release -DSYNTHYBOY_BUILD_MPC_SHELL=ON -DMPC_SDK_DIR="$MPC_SDK" >/dev/null \
                 && ${slot[@]+"${slot[@]}"} cmake --build build-native --target synthyboy_mpc dump_mpc_chunks -j"$jobs") \
                 || { echo "$me: the native build of the dump tool failed; no .xpl set, aborting" >&2; exit 1; }
-            find_native
         fi
+        find_native
         [[ -n "$dump_tool" && -x "$dump_tool" && -n "$dump_plugin" && -f "$dump_plugin" ]] \
             || { echo "$me: dump_mpc_chunks / synthyboy_mpc not found after the native build, aborting" >&2; exit 1; }
         chunks_dir="$xpl_work/chunks"
