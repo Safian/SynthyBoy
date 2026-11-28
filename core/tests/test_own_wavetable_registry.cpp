@@ -15,6 +15,7 @@
 #include <thread>
 #include <vector>
 
+#include "dsp/util.h"
 #include "osc/content_set.h"
 #include "osc/wavetable_bank.h"
 #include "osc/wavetable_registry.h"
