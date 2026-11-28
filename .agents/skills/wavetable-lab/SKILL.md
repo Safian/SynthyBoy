@@ -28,12 +28,12 @@ Read this whole file; it is self-contained. Do the job the user asked for with t
 - `... score --run DIR [--keep 8]`: renders and measures every candidate, writes `DIR/scores.json` (measures, quality 0..1, reject reasons, nearest pack table, kept list). Prints per category: quality min/median/max, rejects by reason, the kept names.
 - `... preview --run DIR [--all]`: for the kept candidates (all with `--all`) writes `DIR/preview/<name>_{C2,C3,C4,chord}.wav` (4 s slow scan frame 0 to last, 44.1 kHz) and `DIR/index.html` (waveforms of frames 0/16/32/48/63, spectrum-over-scan picture, scores, audio players, tick boxes that list the chosen names). Prints the index path.
 - `... propose --from-file FILE [--category C] [--run DIR]`: reads recipes a model wrote (JSON object, list, `{"recipes":[...]}`, or prose with fenced JSON), validates strictly, clamps values (prints warnings), prints every error of a rejected recipe, writes accepted ones as `<cat>-ai-<nnn>` candidates into the run folder (new folder if `--run` is not given). Then run `score` and `preview` on that folder.
-- `... promote NAME --run DIR --category C --title "Title" [--slug s] [--pack com.safian.synthyboy.addon-x [--pack-name "Text"]] [--force]`: copies the recipe to `content-src/wavetables/C/<slug>.json` (or the add-on pack folder), then regenerates that category (`gen-content-pack.py --only C`, or `--addon dir`) and the manifest. Refuses to overwrite without `--force`. Afterwards run `python3 scripts/gen-wavetable-docs.py` and commit `content-src/`, the regenerated `content/` (or `content-addons/`) and `docs/`.
+- `... promote NAME --run DIR --category C --title "Title" [--slug s] [--pack com.safian.synthyboy.addon-x [--pack-name "Text"]] [--force]`: copies the recipe to `content-src/wavetables/C/<slug>.json` (or the add-on pack folder), then regenerates that category (`gen-content-pack.py --only C`, or `--addon dir`) and the manifest. Refuses to overwrite without `--force`. Afterwards commit `content-src/` and the regenerated `content/` (or `content-addons/`).
 - `... list [--run DIR]`: factory recipes (category, slug, frames, title); with `--run` the candidates with quality and kept / rejected.
 - `... check [--run DIR]`: validates and renders every recipe (factory, add-on, and a run's candidates). Exit 1 on an error.
 - `python3 scripts/gen-content-pack.py --list | --check | --only <Category>`: catalogue; verify files and manifests are what the recipes make; regenerate one category.
 
-Typical job: `generate` -> `score` -> `preview` -> give the user `DIR/index.html` -> user names favourites -> `promote` each -> `gen-wavetable-docs.py` -> commit.
+Typical job: `generate` -> `score` -> `preview` -> give the user `DIR/index.html` -> user names favourites -> `promote` each -> commit.
 
 ## Recipe JSON (schema "synthyboy-wavetable-recipe/1")
 ```

@@ -893,7 +893,7 @@ A 184 gyári hangszín kategóriánként: Bass 34, FX 21, Keys 29, Lead 37, Pad 
 
 #### A 24 új preset (Sound Set 1. adag)
 
-A sound set batch 1 csomagban hozzáadott 24 presetnél (`docs/release/SOUND-SET-BATCH-1.md`) az alábbiakban bemutatjuk az egyes hangszínek karakterét és megszólaltatási módját:
+A sound set batch 1 csomagban hozzáadott 24 presetnél az alábbiakban bemutatjuk az egyes hangszínek karakterét és megszólaltatási módját:
 
 **Bass (4 új preset):**
 - **Subterranean Duo (Bass):** A szűrőt megkerülő tiszta szinusz szubbasszus párosítva egy morgó, billentyűzet-hajtogatott fűrészhullámmal; játsszunk különálló staccato vagy kitartott hangokat C1–B2 tartományban, nyomjunk rá a padra az extra szűrőharapásért, és használjuk a kereket a meghajtáshoz és lehangoláshoz.
@@ -951,7 +951,7 @@ Egyszerű szavakkal megfogalmazva:
 - **Nagy gépigényű hangszínek.** A legösszetettebb gyári presetek (például a Diffusor Cloud Pad és a Scream Filter Bass) nyolc kitartott hang mellett szinte a Key 61 teljes rendelkezésre álló feldolgozási idejét lekötik; az XL-en bőven marad tartalék. Ha a Key 61-en egy kitartott akkord recseg, használjunk kevesebb hangot, kevesebb unison hangot vagy kevesebb effektet.
 - Egy olyan eszközt, amelyet a plugin nem ismer fel, a rendszer a Key 61-hez hasonlóan kezel.
 
-Az XL profilt a kezdeti 112 gyári presettel és 16 kitartott hanggal mértük ki; a Key 61 profil a biztonsági megfontolásból választott (a sound set batch 1 24 presetjét ezt követően mindkét profil alatt megterveztük és kimértük, lásd: docs/release/SOUND-SET-BATCH-1.md).
+Az XL profilt a kezdeti 112 gyári presettel és 16 kitartott hanggal mértük ki; a Key 61 profil a biztonsági megfontolásból választott (a sound set batch 1 24 presetjét ezt követően mindkét profil alatt megterveztük és kimértük).
 
 ### 7.4 Gyári hullámtáblák (Factory Wavetables)
 
@@ -1121,5 +1121,5 @@ Ezek a pontok a fejlesztői jegyzetekből, a kódból vagy a renderelt képekbő
 - Az effektek egy- és kétmondatos leírását a szerzőnek át kell olvasnia.
 
 **Frissítendő a kezelőfelület változásakor**
-- Az `img/` mappában lévő összes kép a `scripts/render-ui-gallery.py` szkripttel készült (az `osc-led` galériakészlet, a plugin területére vágva; az `xl-osc-a.png` egy XL képernyőkép), és a kezelőfelület változása után újra kell őket renderelni.
+- Az aktuális képernyőfotók a `docs/screens/<képernyő>.jpg` könyvtárban találhatók (`AGENTS.md`, "Screen image library"), és a kezelőfelület változása után a hardverről frissítendők.
 - 10. fejezet: a 10.1 táblázat és a receptek attól függenek, mit küld az MPC a plugin sávra (firmware-frissítés után újra kell mérni), valamint a gyári presetektől (10.4).

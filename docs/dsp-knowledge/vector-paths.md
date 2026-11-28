@@ -17,7 +17,7 @@ Inventory of 2026-11-26 (`grep` for `arm_neon.h`, `SB_NEON`, `SB_*_NEON`, `simd:
 | `dsp/neon_cmp.h` (all forms) | the float compares | `test_neon_cmp` (2^32 sweeps, native AArch64 only: too slow for qemu), `test_own_neon_compare_sites` (new: 2^32 with `SB_TEST_FULL=1`, quick subset) | covered |
 | `dsp/peak.h` peakAbs, peakAbsPair, stereoPeaks | `peakAbsScalar` etc. | `test_own_peak` (both ARM, qemu) | covered |
 | `dsp/master_stage.h` | `stageReference` | `test_own_master_stage` (both ARM, qemu) | covered |
-| `include/synthyboy/output_stage.h`, `shell-mpc/output_peak.h` | `scalarOnly` loop | `shell-mpc/tests/output_stage_lanes_host.cpp` through `tests/run_output_stage_test.sh` (not in ctest) | covered (script): AArch64 passes both modes under qemu; ARMv7 passes with `FPSCR.FZ` set (run with a startup constructor, 2026-11-26), the test has no flush-to-zero case of its own there and its default-mode cases fail on 32 bit ARM by design (NEON flush) |
+| `include/synthyboy/output_stage.h`, `shell-mpc/output_peak.h` | `scalarOnly` loop | `shell-mpc/tests/output_stage_lanes_host.cpp` through `shell-mpc/tests/run_output_stage_test.sh` (not in ctest) | covered (script): AArch64 passes both modes under qemu; ARMv7 passes with `FPSCR.FZ` set (run with a startup constructor, 2026-11-26), the test has no flush-to-zero case of its own there and its default-mode cases fail on 32 bit ARM by design (NEON flush) |
 | `osc/wt_osc.h` dot32 / dot128 / dot32Run (decimators) | explicit partial sums | `test_own_wt_osc_savings` (new case; dot32Run against dot32) | covered |
 | `osc/wt_osc.h` renderPlain (steady, general) | `renderPlainReference`, the scalar tail | `test_own_wt_osc_savings`, `test_own_wt_osc_opt` | covered |
 | `osc/wt_osc.h` hermite4, ffloor4, sinCycles4, warpPhase4, readGroup4, warpedGroup4, fmGroup4 | `sampleAt`, `warpPhase`, `ffloor`, `fastmath::sinCycles` | `test_own_warp_lanes` (+ dense sweep of the whole domain, new), `test_own_wt_osc_savings` | covered **in a `-ffp-contract=off` build**; **open divergence in the shipped AArch64 code** (below) |
@@ -31,7 +31,6 @@ Inventory of 2026-11-26 (`grep` for `arm_neon.h`, `SB_NEON`, `SB_*_NEON`, `simd:
 | `sample-osc/src/sample_voice.cpp` interpN, plain read, loop crossfade | `setVectorKernels (false)` | `test_own_sample_vector_kernels` (new, both ARM) | covered (new) |
 | `granular/src/granular.cpp` grain kernel, clampFinite | `setVectorKernels (false)`, `clampFinite (.., false)` | `core/granular/tests/test_granular.cpp` | covered on AArch64 (qemu: 16 of 16); ARMv7 (qemu): 15 of 16, the output stage case (clampFinite) fails in the default mode, NEON flush; **open finding**: clampFinite zeroes a subnormal sample in flush-to-zero mode, the scalar clamp keeps it (measured, both ARM forms) |
 | `spectral/src/kernels.cpp` (all kernels) | the scalar form of each (`neon = false`) | `core/spectral/tests/test_spectral.cpp` (random data), `test_own_spectral_lanes` (new: special values, both modes, both ARM) | covered |
-| `shell-mpc/overlay/inhost/blit.h` | pixel blit | not audio | out of scope |
 
 `findPeaksVector ()` is false on 32 bit ARM (the scalar loop is faster there), so the Key 61 never runs that vector form; it is tested because the build has it.
 

@@ -47,7 +47,7 @@ No CRTC, plane ID, or panel dimension constants are compiled into the shim:
      - Maps buffer memory once via `DRM_IOCTL_MODE_MAP_DUMB` and caches mapping per FB ID (host alternates between 2–3 framebuffers).
      - Intercepts `drmModeRmFB` to evict and unmap freed framebuffers cleanly.
    - **Marker Check at Commit Time**:
-     - Reads the two marker centers for the published page from the generated skin layout and rotates them to panel orientation with `ui_to_panel`.
+     - Reads the two marker centers for the published page from `view_marker_pairs.h` and rotates them to panel orientation with `ui_to_panel`.
      - Compares pixel colors (XR24 format, RGB tolerance <= 2 per channel) against `expected_marker_l` and `expected_marker_r`.
    - **Atomic Plane-Off on Mismatch or Unknown Page**:
      - If markers mismatch the helper's published page, or do not match any known SynthyBoy page: shim injects `FB_ID = 0, CRTC_ID = 0` for our overlay plane into THAT host commit. The plane turns off atomically with the host flip. Sets `guard_plane_off = 1` in `LayerBlock`.

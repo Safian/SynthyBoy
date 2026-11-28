@@ -3,7 +3,7 @@
 Status: final (2026-11-12). Covers the nine effects of the Vital engine and the frame they sit in: chain order, on/off, the dry/wet law, the output trim,
 the rate they run at, then chorus, compressor, delay, distortion, EQ, flanger, phaser, reverb (the FX filter is the filter bank of document 5 with its own page).
 **Not in this document** (they exist as Vital-free libraries the own engine links): Hyper/Dimension, Utility, the three splitters (`core/fx-serum-a`), Bode, Convolve (`core/fx-serum-b`).
-The rack/bus/pool structure (Main, Bus 1, Bus 2, the splitter band racks, the effect instance pool) is our design, described in `docs/ui-design/08-effects.md` and `18-FX-INSTANCES.md`; the parts of it that define the sound or the timing are here: the chain law (section 1), the latency compensation across the buses (section 11) and the behaviour of the instance pool (section 12).
+The rack/bus/pool structure (Main, Bus 1, Bus 2, the splitter band racks, the effect instance pool) is our design; the parts of it that define the sound or the timing are here: the chain law (section 1), the latency compensation across the buses (section 11) and the behaviour of the instance pool (section 12).
 
 ## 1. The frame
 
@@ -137,7 +137,7 @@ gain       = clamp(g_hi g_lo, 0, 32)                        ;   y = gain x
 * **After the stage**: output gain `gain_dB` (-36 .. 36) per band (ramped), then the band sum; finally the **mix** `lerp(dry, wet, m)`. Measured (single band, mid band: upper threshold -20 dB, lower ratio 0, gain 0 dB, attack 0, release 50 %, mix 100):
   Sine input peak 0 dB: upper ratio 0 / 50 % / 100 % -> output peak 0 / -10.0 / -19.9 dB; input -10.4 dB: -10.4 / -15.2 / -19.9; input -20 dB and below: untouched. (Law: `out = in + rho (thr - in)` in dB for a steady level above the threshold; the sine peak is what is compared.)
 * `compressor.limit`: Compress (above), Limit (our addition): the upper stage becomes a look-ahead brickwall limiter (1.5 ms look-ahead, ceiling = the upper threshold, makeup after the limiter, latency reported), Serum (peak detector, hard knee, smoothed gain reduction in dB with time constants 0.1 .. 1000 ms on
-  the log scale of the knob, upper ratio as `1 - 1/R`). They are our additions defined by `docs/ui-design/13-new-keys.md` 4.17 / 4.48.
+  the log scale of the knob, upper ratio as `1 - 1/R`). Both are our additions (4.17 / 4.48).
 
 ### 6.1 Further compressor vectors (C1 .. C2)
 

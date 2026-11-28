@@ -120,6 +120,8 @@ public:
     }
 
     uint32_t offered() const noexcept { return offered_.load (std::memory_order_acquire); }
+    /** The published cell of one field (the choice list asks whether the ADD menu is bound). */
+    NativeCellBank<kHandles>::Snapshot at (int field) const noexcept { return actions_.at (field); }
 
     bool take (int field, const State& expected, float& v) noexcept
     {
