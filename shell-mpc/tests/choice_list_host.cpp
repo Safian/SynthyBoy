@@ -1,12 +1,18 @@
-// The plain-data half of the native choice lists (shell-mpc/native_choice_list.h): the slot table and its handle block, the per-slot debounce of the openers (one tap arrives as two press events), the
-// session that opens on the page holding the current row, pages with PREVIOUS / NEXT, gives a row's value and closes on one tap, and closes on BACK. No plugin, no host.
+// The native choice lists (shell-mpc/native_choice_list.h and PluginInstance choiceListPoll / applyChoiceSelection): opener debounce, paged session, two-level WARP list, suspended native Osc banks and FromGesture fast taps.
 // Usage: choice_list_host
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
+#define SYNTHYBOY_MPC_LFO_LIVE 1
+#define SYNTHYBOY_MPC_SPECTRUM 1
+#define SYNTHYBOY_MPC_PAD_PRESSURE 1
+#include "../synthyboy_mpc.cpp"
+
 #include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <memory>
+#include <utility>
+#include <vector>
 
 #include "native_choice_list.h"
 #include "native_ui_params.h"
@@ -219,6 +225,142 @@ int main()
                "spectral-less Level 1 page 2 ends at AM + RM (no Spectral / Mask + Vocode)");
         check (session->open (warpSlot, 85) && ! session->deeperLevel() && session->first() == 0,
                "reopen at unavailable spectral warp on spectral-less oscillator falls back to Level 1 page 1");
+    }
+
+    // ---- PluginInstance reproduction: two-level WARP list through pluginSetParameter + choiceListPoll
+    {
+        static std::vector<std::pair<int, float>> automated;
+        automated.clear();
+        auto hostMaster = [] (AEffect*, VstInt32 opcode, VstInt32 index, VstIntPtr, void*, float opt) -> VstIntPtr
+        {
+            if (opcode == audioMasterAutomate)
+                automated.emplace_back (index, opt);
+            return 0;
+        };
+        auto hasAutomated = [] (int index)
+        {
+            for (const auto& entry : automated)
+                if (entry.first == index)
+                    return true;
+            return false;
+        };
+
+        auto plugin = std::make_unique<PluginInstance>();
+        AEffect effect {};
+        effect.object = plugin.get();
+        plugin->audioMaster = hostMaster;
+        plugin->hostKnows.store (true, std::memory_order_release);
+
+        const auto paramIndex = [] (const char* key)
+        {
+            return static_cast<int> (synthyboy::findParamByKey (key) - synthyboy::paramTable());
+        };
+        const int osc1On = paramIndex ("osc1.on");
+        const int osc1Warp1 = paramIndex ("osc1.warp.type");
+        const int osc1Warp2 = paramIndex ("osc1.warp2.type");
+
+        check (PluginInstance::nativeUiBase() == 2719, "nativeUiBase matches committed handle layout");
+
+        nu::osc::ViewState oscView {};
+        oscView.source = 2;   // Osc A
+        oscView.powered = true;
+        oscView.preset = 1;
+        plugin->nativeOsc.publish (oscView, false);
+
+        std::array<nu::FxCell, nu::osc::kSettingsAll> settingsFields {};
+        settingsFields[nu::osc::kSettings + nu::osc::AbcWarp1Type] = { osc1Warp1, osc1Warp1, nu::osc::SettingsMenu };
+        settingsFields[nu::osc::kSettings + nu::osc::AbcWarp2Type] = { osc1Warp2, osc1Warp2, nu::osc::SettingsMenu };
+        plugin->nativeOscSettings.publish (oscView.source, nu::osc::SettingsWavetable, settingsFields.data(), false);
+
+        nu::oscdetail::State detState {};
+        detState.frame = nu::oscdetail::Root;
+        detState.source = oscView.source;
+        detState.preset = 1;
+        constexpr int kWarp2DetailMenu = 3442 - 2719 - nu::kOscDetail - nu::oscdetail::kMenusBase;
+        detState.fields[0] = { osc1Warp2, osc1Warp2, nu::oscdetail::kFirstMenuKind + kWarp2DetailMenu };
+        plugin->nativeOscDetail.publish (detState, false);
+
+        // Simulate Play List Backdrop hiding the page markers (OscPageUi::leftTab -> suspendNativeOsc) or the overlay off.
+        plugin->nativeOsc.suspend();
+        plugin->nativeOscSettings.suspend();
+        plugin->nativeOscDetail.suspend();
+
+        const int modRowBase = PluginInstance::nativeUiBase() + nu::kModBoardControl + nu::modboard::ListRow;
+        const int modNext = PluginInstance::nativeUiBase() + nu::kModBoardControl + nu::modboard::ListNext;
+        const int warp1Slot = cl::slotOfHandle (3012);
+        const int warp2DetailSlot = cl::slotOfHandle (3442);
+
+        auto runDisplayTick = [&]
+        {
+            plugin->choiceListPoll (&effect);
+            plugin->nativeUiPoll (&effect);
+            plugin->uiPoll (&effect);
+        };
+
+        auto fastTap = [&] (int handle)
+        {
+            pluginSetParameter (&effect, handle, 1.0f);
+            pluginSetParameter (&effect, handle, 0.0f);
+            runDisplayTick();
+        };
+
+        // Open WARP 1 (current None), enter "Sync + Shape", choose every entry (entries 1, 11, 2, 3, 5, 6, 18 on page 1; 19 on page 2).
+        constexpr int kSyncShape[] { 1, 11, 2, 3, 5, 6, 18, 19 };
+        for (int k = 0; k < 8; ++k)
+        {
+            const int expectedIdx = kSyncShape[k];
+            pluginSetParameter (&effect, osc1On, 1.0f);
+            pluginSetParameter (&effect, osc1Warp1, 0.0f);
+            runDisplayTick();
+            automated.clear();
+
+            if (k == 0)
+                pluginSetParameter (&effect, cl::slotParameter (warp1Slot), 1.0f);
+            else
+                plugin->choiceListRequests.post (warp1Slot, 1.0e9 + static_cast<double> (k) * 300.0);
+            runDisplayTick();
+            check (plugin->overlayView.nativeChoiceListOpen() && plugin->choiceSession->isOpen() && ! plugin->choiceSession->deeperLevel(),
+                   "WARP 1 opens at Level 1 even while nativeOscSettings is suspended");
+
+            // Row 1 ("Sync + Shape") with FromGesture fast tap (1.0f press + 0.0f release before choiceListPoll).
+            fastTap (modRowBase + 1);
+            check (plugin->choiceSession->deeperLevel() && std::strcmp (plugin->choiceSession->title(), "Sync + Shape") == 0,
+                   "fast tap enters Sync + Shape");
+
+            if (k >= 7)
+            {
+                fastTap (modNext);
+                check (plugin->choiceSession->first() == 7, "NEXT moves Sync + Shape to page 2");
+            }
+
+            fastTap (modRowBase + (k % 7));
+
+            char engineDisp[128] {};
+            pluginDispatcher (&effect, effGetParamDisplay, osc1Warp1, 0, engineDisp, 0);
+            check (! plugin->choiceSession->isOpen() && ! plugin->overlayView.nativeChoiceListOpen(),
+                   "choosing final Sync + Shape row closes the session");
+            check (std::fabs (plugin->paramMirror[osc1Warp1].load() - static_cast<float> (expectedIdx)) < 1.0e-4f,
+                   "choosing Sync + Shape row applies warp table index to osc1.warp.type");
+            check (std::fabs (pluginGetParameter (&effect, 3012) - static_cast<float> (expectedIdx) / 98.0f) < 1.0e-6f
+                   && std::strcmp (engineDisp, "None") != 0,
+                   "native 3012 value matches applied osc1.warp.type");
+            check (hasAutomated (osc1Warp1) && hasAutomated (3012),
+                   "host receives automation updates for both osc1.warp.type and native 3012");
+        }
+
+        // Verify osc1.warp2.type through nativeOscDetail menu 3442 while suspended (row 1 "Sync").
+        pluginSetParameter (&effect, osc1Warp2, 0.0f);
+        runDisplayTick();
+        automated.clear();
+
+        plugin->choiceListRequests.post (warp2DetailSlot, 2.0e9);
+        runDisplayTick();
+        fastTap (modRowBase + 1);   // Sync + Shape
+        fastTap (modRowBase + 0);   // row 1: Sync (index 1)
+        check (! plugin->choiceSession->isOpen()
+               && std::fabs (plugin->paramMirror[osc1Warp2].load() - 1.0f) < 1.0e-4f
+               && hasAutomated (osc1Warp2) && hasAutomated (3442),
+               "3442 oscDetail warp2.type applies row 1 while nativeOscDetail is suspended");
     }
     if (fails == 0)
         std::printf ("choice_list_host: all checks passed\n");
