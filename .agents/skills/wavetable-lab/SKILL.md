@@ -10,7 +10,7 @@ Read this whole file; it is self-contained. Do the job the user asked for with t
 ## Where things are
 - Find the repository root: the folder that contains `scripts/wavetable-lab.py` (try `git rev-parse --show-toplevel`; in a git worktree that is the worktree). All paths below are relative to it.
 - Script: `scripts/wavetable-lab.py`. Library and recipe format: `scripts/wavetable_lib.py`. Pack generator: `scripts/gen-content-pack.py`.
-- Factory recipes: `content-src/wavetables/<Category>/<slug>.json` (72 today). Add-on pack recipes: `content-src/addons/<dir>/` (+ `pack.json`). Generated packs: `content/factory-wavetables/`, `content-addons/<dir>/`.
+- Factory recipes: `content-src/wavetables/<Category>/<slug>.json` (72 today). Add-on pack recipes: `content-src/addons/<dir>/` (+ `pack.json`). Generated packs: `content/factory-wavetables/`, `content-addons/<dir>/` (16-bit mono FLAC, `.flac`). Lab candidate and audition files in `DIR` remain `.wav`.
 - Run with `python3` (numpy needed; no other package). Nothing needs the network or a model.
 - Categories (exactly these six): `Analog` `Digital` `Spectral` `Vocal` `Metallic` `Noise`.
 

@@ -4,7 +4,7 @@ Hand-maintained (numbers measured on the rendered files). Status: **measured, NO
 
 ## Format
 
-16 bit mono PCM WAV, 44.1 kHz header, 2048 samples per frame, 64 frames unless the table is by nature shorter (the first 16 tables keep their 31, 32 and 48 frame lengths). This is what `core/engine-own/osc/content_set.cpp` reads: `sampleosc::readWav`, then `frames = samples / 2048` (at most 256), `makeWavetableFromSamples` (per frame: the mean is removed and kept as DC, FFT, the engine builds its own mip levels). The reader walks the RIFF chunks and skips unknown ones (`wav_reader.cpp`), so a `clm ` chunk would be ignored. **No `clm ` chunk is written**: the engine does not need it, and the 16 existing files must stay byte for byte what they were (presets name them by SHA-256); an external tool that wants the chunk can add it without touching the samples.
+16 bit mono lossless FLAC (`fLaC`, RFC 9639, block size 2048 = one frame, 44.1 kHz STREAMINFO, 2048 samples per frame), 64 frames unless the table is by nature shorter (the first 16 tables keep their 31, 32 and 48 frame lengths). `core/engine-own/osc/content_set.cpp` reads it via `parseWavetableWav` (which accepts both `"fLaC"` and RIFF/WAVE), then `frames = samples / 2048` (at most 257), `makeWavetableFromSamples` (per frame: the mean is removed and kept as DC, FFT, the engine builds its own mip levels). Existing presets that reference `<Category>/<slug>.wav` with the WAV SHA-256 keep working unchanged: `IContentStore` (`DirectoryContentStore` / `MemoryContentStore`) reconstructs the canonical 44-byte PCM WAV bytes from `<Category>/<slug>.flac` and verifies the SHA-256 against those bytes. User `.wav` files continue to work directly (their reader walks RIFF chunks and skips unknown ones such as `clm `).
 
 ## What is measured
 
@@ -15,7 +15,7 @@ Hand-maintained (numbers measured on the rendered files). Status: **measured, NO
 
 ## Size
 
-Wavetables: **18497119 bytes (18.5 MB)**, was 3800674 (3.8 MB). The whole `Content/` folder (presets + wavetables + samples, instruments, impulses): **34296056 bytes (34.3 MB, 32.7 MiB)**, was 19599737 (19.6 MB, 18.7 MiB). The package, about 40 MB with 18.7 MiB of content, therefore becomes about 54 MB.
+Wavetables (`content/factory-wavetables/`): **4,484,498 bytes (4.48 MB)** FLAC audio (**4,501,407 bytes** with `contentpack.json`, 24.27 % of the previous 18,480,224 bytes WAV / 18,497,119 bytes with manifest), vs 3,800,674 bytes (3.8 MB) for the earlier 16-table WAV pack. With `factory-samples` (7.69 MB) and `presets` (9.37 MB), those three content folders total **21,561,788 bytes (21.56 MB, 20.56 MiB)** instead of 34.3 MB (32.7 MiB). On the 56-table 256-frame candidate set, FLAC compresses 58,722,720 bytes WAV to **13,887,021 bytes (13.89 MB, 23.65 %)**.
 
 ## The tables
 
