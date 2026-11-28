@@ -142,8 +142,8 @@ public:
                 const ui::Rect target = wave3dToggleRect();
                 if (std::abs (ev.x - wave3dPressX_) + std::abs (ev.y - wave3dPressY_) <= 6 && target.contains (ev.x, ev.y))
                 {
-                    const int next = inst.tabView (IInstanceView::kTabViewWave3d) != 0 ? 0 : 1;
-                    inst.setTabView (IInstanceView::kTabViewWave3d, next);
+                    const int next = inst.tabView (IInstanceView::kTabViewWaveView) != 0 ? 0 : 1;
+                    inst.setTabView (IInstanceView::kTabViewWaveView, next);
                     display_.forceRecompute();
                     return true;
                 }

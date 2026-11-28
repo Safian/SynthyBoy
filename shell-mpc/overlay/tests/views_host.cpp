@@ -364,7 +364,7 @@ int main()
         p.inst.set ("osc2.wavetable", static_cast<float> (table));
         p.inst.set ("osc2.frame", 25.0f);
         p.inst.set ("osc2.warp.type", 0.0f);
-        p.inst.setTabView (IInstanceView::kTabViewWave3d, 0);
+        p.inst.setTabView (IInstanceView::kTabViewWaveView, 0);
         OscDisplay d2d (-1.0), d3d (-1.0);
         ViewCounters c2d, c3d;
         const auto t2d0 = std::chrono::steady_clock::now();
@@ -372,7 +372,7 @@ int main()
         const double ms7 = std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now() - t2d0).count();
         const std::vector<uint32_t> px2dBefore = pixels (d2d);
 
-        p.inst.setTabView (IInstanceView::kTabViewWave3d, 1);
+        p.inst.setTabView (IInstanceView::kTabViewWaveView, 1);
         const auto t3d0 = std::chrono::steady_clock::now();
         check (d3d.update (p.inst, sel, nullptr, nullptr, 3200.0, c3d) && d3d.view3d() && d3d.has3dStack(), "oscillator display 3D computes 24 frames");
         const double ms24 = std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now() - t3d0).count();
@@ -422,12 +422,12 @@ int main()
                "3D frames have distinct foreshortened x0/width per frame (" + std::to_string (uniqueSpans.size()) + ")");
         check (insideRect, "all 3D curves and floor lines stay inside the display rect");
 
-        p.inst.setTabView (IInstanceView::kTabViewWave3d, 0);
+        p.inst.setTabView (IInstanceView::kTabViewWaveView, 0);
         check (d3d.update (p.inst, sel, nullptr, nullptr, 3300.0, c3d) && ! d3d.view3d(), "oscillator display switches back from 3D to 2D");
         check (pixels (d3d) == px2dBefore, "2D output is identical after toggling 3D off");
 
         // Reduced detail uses stackFrames3d = 12
-        p.inst.setTabView (IInstanceView::kTabViewWave3d, 1);
+        p.inst.setTabView (IInstanceView::kTabViewWaveView, 1);
         synthyboy_mpc::ui::theme::setDetail (2);
         check (d3d.update (p.inst, sel, nullptr, nullptr, 3400.0, c3d) && d3d.view3d(), "oscillator display 3D updates for reduced detail");
         auto sceneRed = std::make_unique<gpu::SceneData>();
@@ -718,7 +718,7 @@ int main()
         inst.set ("osc1.type", 0.0f);
         inst.set ("osc1.wavetable", static_cast<float> (playTable));
         inst.set ("osc1.frame", 30.0f);
-        inst.setTabView (IInstanceView::kTabViewWave3d, 1);
+        inst.setTabView (IInstanceView::kTabViewWaveView, 1);
         in.io = &inst;
         in.ui = &playStack;
         in.nowMs = (now += 500.0);
@@ -795,7 +795,7 @@ int main()
         TouchEvent down { TouchEvent::Down, cx, cy, static_cast<uint64_t> (now * 1000.0) };
         TouchEvent up { TouchEvent::Up, cx, cy, static_cast<uint64_t> ((now + 20.0) * 1000.0) };
         check (page.touch (down, stack, inst, now) && page.touch (up, stack, inst, now + 20.0), "tap in toggle rect is handled");
-        check (inst.tabView (IInstanceView::kTabViewWave3d) == 1, "tap in toggle rect flips tabView(kTabViewWave3d) to 1");
+        check (inst.tabView (IInstanceView::kTabViewWaveView) == 1, "tap in toggle rect flips tabView(kTabViewWaveView) to 1");
         page.update (inst, stack, (now += 50.0), pin);
         check (page.display().view3d(), "OscPageUi display switches to 3D after toggle tap");
 
@@ -804,7 +804,7 @@ int main()
         TouchEvent upOut { TouchEvent::Up, dr.x + 120, dr.y + 80, static_cast<uint64_t> ((now + 20.0) * 1000.0) };
         page.touch (downOut, stack, inst, now);
         page.touch (upOut, stack, inst, now + 20.0);
-        check (inst.tabView (IInstanceView::kTabViewWave3d) == 1, "tap elsewhere does not flip wave3d");
+        check (inst.tabView (IInstanceView::kTabViewWaveView) == 1, "tap elsewhere does not flip wave3d");
 
         // Drag (> 6 px) starting in toggle rect does not flip
         TouchEvent dragDown { TouchEvent::Down, cx, cy, static_cast<uint64_t> (now * 1000.0) };
@@ -813,12 +813,12 @@ int main()
         page.touch (dragDown, stack, inst, now);
         page.touch (dragMove, stack, inst, now + 10.0);
         page.touch (dragUp, stack, inst, now + 20.0);
-        check (inst.tabView (IInstanceView::kTabViewWave3d) == 1, "drag from toggle rect (> 6 px) cancels tap and does not flip wave3d");
+        check (inst.tabView (IInstanceView::kTabViewWaveView) == 1, "drag from toggle rect (> 6 px) cancels tap and does not flip wave3d");
 
         // Second tap flips back to 0
         page.touch (down, stack, inst, now);
         page.touch (up, stack, inst, now + 20.0);
-        check (inst.tabView (IInstanceView::kTabViewWave3d) == 0, "second tap in toggle rect flips tabView(kTabViewWave3d) back to 0");
+        check (inst.tabView (IInstanceView::kTabViewWaveView) == 0, "second tap in toggle rect flips tabView(kTabViewWaveView) back to 0");
 
         // Rule 18: when oscillator is off, toggle still works
         inst.set ("osc1.on", 0.0f);
@@ -826,7 +826,7 @@ int main()
         check (page.hasWave3dToggle(), "toggle stays shown when multi-frame wavetable oscillator is OFF");
         page.touch (down, stack, inst, now);
         page.touch (up, stack, inst, now + 20.0);
-        check (inst.tabView (IInstanceView::kTabViewWave3d) == 1, "toggle still works when oscillator is OFF (pure viewing)");
+        check (inst.tabView (IInstanceView::kTabViewWaveView) == 1, "toggle still works when oscillator is OFF (pure viewing)");
 
         // Hidden for single-cycle wavetable, sample, Sub, and detail pages
         inst.set ("osc1.on", 1.0f);

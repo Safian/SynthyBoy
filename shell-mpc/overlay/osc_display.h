@@ -1,6 +1,6 @@
 // SynthyBoy - MPC overlay: the DISPLAY of the oscillator UI, shared by the Play page (the compact view of the oscillator third) and the pages of the OSC tab (osc_page.h): the data of
 // the picture of the instance a selector names (Sub, A, B, C, Noise) and its drawing in a rectangle (ui/display.h). The data: the cycle of a wavetable with the frames behind it (7/3 in 2D or
-// `stackFrames3d` 24/12 in 3D when `IInstanceView::tabView(kTabViewWave3d)` is 1, including the dimmed ghost table when off) and a faint spectrum, the min / max overview of a sample, multisample
+// `stackFrames3d` 24/12 in 3D when `IInstanceView::tabView(kTabViewWaveView)` is 1, including the dimmed ghost table when off) and a faint spectrum, the min / max overview of a sample, multisample
 // or granular oscillator, the colour of the noise, the waveform of the sub oscillator; and the live read-outs of the engine (the read heads and grains, the phases of the sub, the read head of a
 // sample noise). One implementation: nothing of it is kept twice.
 // Copyright (C) 2026 Safian Szabolcs
@@ -81,7 +81,7 @@ public:
             have_ = false;
             changed = true;
         }
-        const bool view3d = inst.tabView (IInstanceView::kTabViewWave3d) != 0;
+        const bool view3d = inst.tabView (IInstanceView::kTabViewWaveView) != 0;
         if (view3d != view3d_)
         {
             view3d_ = view3d;

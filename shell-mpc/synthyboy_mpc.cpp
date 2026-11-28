@@ -1532,7 +1532,7 @@ struct PluginInstance
     // ---- the Play page (play_params.h, docs/MPC.md "Play selectors and proxies"): three selectors (saved in the chunk) and 24 proxy parameters (the real parameter of the selected instance) ----
     std::atomic<int> playSel[synthyboy_mpc::play::kGroups] { { 1 }, { 1 }, { 1 } };
     std::atomic<uint64_t> playOscSelectionRev {};
-    /** The chunk-only view state of the merged tabs (tab_view.h "mpcTabView": rnd, wave3d): no host parameter. effSetChunk restores it (a chunk without it gives 0), effSetProgram leaves it. */
+    /** The chunk-only view state of the merged tabs (tab_view.h "mpcTabView": rnd, waveView): no host parameter. effSetChunk restores it (a chunk without it gives 0), effSetProgram leaves it. */
     std::atomic<int> tabViewState[synthyboy_mpc::tabview::kFields] { { 0 }, { 0 } };
     /** The key and the velocity of the last note-on the plugin received (effProcessEvents): the live x marker of the NOTE / VELO curve editors of the Filter page (IInstanceView::lastPlayed). One atomic per source, written with a
         relaxed store on the thread the host delivers the events on (no lock, no allocation) and read by the overlay thread; -1 until a note was played. Not state: a project reload leaves them. */
