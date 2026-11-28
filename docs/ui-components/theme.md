@@ -4,13 +4,11 @@
 The shared table (`struct Look`) supplies graph colours, gradients, line widths, type sizes, radii and spacing. Its values come from the same token files as native components. Three looks are three tables, not branches in the code. Next to it the level of detail (`struct Detail`): how much of a display is drawn.
 
 ## Header and types
-`shell-mpc/ui/theme.h`, namespace `synthyboy_mpc::ui::theme`. Includes `<cstdint>`, `<cstring>` and the generated `theme_tokens.h`; no runtime JSON parsing. Types: `Look`, `Detail`. Tables: `kLook1` (`"neon"`, the reference), `kLook2` (`"aurora"`, calmer), `kLook3` (`"plasma"`, boldest), `kDetailFull`, `kDetailReduced`.
+`shell-mpc/ui/theme.h`, namespace `synthyboy_mpc::ui::theme`. Storage for `kNativeCanvas`, `kPageTitleSize`, `kLook1` (`"neon"`, the reference), `kLook2` (`"aurora"`, calmer), `kLook3` (`"plasma"`, boldest), plus `kDetailFull`, `kDetailReduced`. `shell-mpc/ui/theme_loader.h` + `shell-mpc/ui/theme_json.h` load the values once at plugin start from `Content/colors.json` + `Content/sizes.json`.
 
-## Token source and regeneration
+## Token source and loading
 
-`components/colors.json` owns the RGB values and the `themes` field maps each Look field to a colour token. `components/sizes.json` owns the `theme.neon`, `theme.aurora` and `theme.plasma` metric tables. `shell-mpc/ui/theme_tokens.h` holds the C++ constants and is edited directly (no generator).
-
-When a theme token changes, change `theme_tokens.h` in the same commit: nothing checks that the two agree. Fixed background PNG assets are never regenerated.
+The tokens live only in `components/colors.json` and `components/sizes.json`. `components/colors.json` owns `surface.canvas` and the `theme.<look>.<field>[.<index>]` RGB values; `components/sizes.json` owns `font.page_title` and the `theme.<look>` metric tables. Both files are shipped in `Content/` of the MPC package and read once when the plugin starts (on the instance-creating thread, before any drawing). A package without them or missing any required token is rejected by `scripts/validate_synthyboy_skin.py`, and missing or incomplete files fail plugin instance creation without fallback defaults. Fixed background PNG assets are never regenerated.
 
 ## State fields (struct Look)
 | Group | Fields |
