@@ -33,7 +33,7 @@ struct ContentSet
         std::vector<sampleosc::SampleData::Onset> onsets;     // for the Auto slice mode
     };
     Sample sample[4];
-    std::unique_ptr<Wavetable> userTable[3];
+    std::shared_ptr<Wavetable> userTable[3];
     std::unique_ptr<multisample::Instrument> instrument[3];
     std::vector<float> remap[3][4];                           // 257 points or empty (identity)
     std::vector<float> specFilterX[3], specFilterY[3];        // the drawn spectral filter mask (empty = flat)

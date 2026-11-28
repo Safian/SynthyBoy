@@ -1414,6 +1414,16 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
         t.morphType = op.morphType;
         t.morphAmount = op.morphAmount;
         t.morphSpread = op.morphSpread;
+        if (t.morphType != kMorphNone && t.wt != nullptr && ! t.wt->spectrumReady() && g.lazySpectra)
+        {
+            if (wtChoice == kWavetablePresetTable && cs != nullptr && cs->userTable[o] != nullptr)
+            {
+                if (g.userSpecSlot != nullptr)
+                    requestUserWavetableSpectrum (g.userSpecSlot[o]);
+            }
+            else
+                requestBuiltinWavetableSpectrum (wtChoice == kWavetablePresetTable ? kWavetableSaw : wtChoice);
+        }
         t.smooth = op.smooth;
         if (op.remapOn)
         {
