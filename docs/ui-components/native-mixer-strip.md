@@ -159,18 +159,16 @@ The engine defines dedicated non-mutating atomic solo and mute bitmasks (`mixerS
 All targeted tests and offline previews pass cleanly:
 - `synthyboy_test_own_engine_fixes`: 17 test cases, 828 checks, 0 failed (0.18s) - verifies `own_mixer_solo_routing_and_suppression`, `own_mixer_solo_filter_preserves_feeders`, `own_mixer_mute_silences_without_mutating_params`, `own_mixer_master_mute_independent_of_fx_bypass`, and `own_mixer_disabled_source_no_false_solo`.
 - `mixer_native_ui_host`: All assertions passed - verifies native base handoff, opaque fallback, 0-op overlay scene, and destination popups.
-- `python3 scripts/tests/test_ui_screen_mixer.py`: 6 tests, OK (5.2s).
+- `python3 scripts/tests/test_native_mixer_components.py` and `python3 scripts/tests/test_native_mixer_strip_design.py`.
 - `python3 scripts/tests/test_native_component_isolation.py mixer_strip`: 2 tests, OK (0.18s).
-- Offline design preview generation: Regenerated `catalog-mixer-strip.png`, `source_strip_before_after.png`, `variants_comparison.png`, `overlay_bg_mixer.png`, and `mixer-preview.png`.
 
 ## Style Tokens
 
 All dimensions, rects, font sizes, and colors are defined in `components/sizes.json` (strictly prefixed with `mixer_strip.*`) and `components/colors.json`, read via `components/style.py`. No numbers or font sizes are hardcoded.
 
-## How to Re-generate Previews
+## How to Re-generate Catalogue Images
 
 ```sh
-python3 scripts/render_native_mixer_strip_preview.py
-python3 scripts/render_mixer_preview.py
+python3 scripts/render-component-images.py
 ```
 Pre-commit catalog check uses `components/native/mixer_strip/catalog.json` (`approved: false` pending owner visual review).

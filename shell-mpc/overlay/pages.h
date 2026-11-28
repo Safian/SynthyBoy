@@ -116,7 +116,6 @@ public:
         {
             case layout::kKindFilter: return std::make_unique<FilterView> (renderer_, fixedCost_);
             case layout::kKindLfo: return std::make_unique<LfoView> (d.index, fixedCost_);
-            case layout::kKindSpectrum: return std::make_unique<SpectrumView>();
             case layout::kKindPlay:
             {
                 auto p = std::make_unique<PlayView> (d.index, fixedCost_);

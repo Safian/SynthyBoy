@@ -1,21 +1,15 @@
 # Engine specification for the own (iOS) engine
 
-Written 2026-11-12 on branch `engine-spec`. This directory is the **only** channel from the people (or agents) who may read the
-Vital-derived engine (`core/engine-vital/upstream/`, GPLv3) to the people who write the own engine (`core/engine-own/`, original code,
-the only engine of iOS builds, `docs/ARCHITECTURE.md` 2.2). It describes the **behaviour and the algorithms** of the Vital-derived
-engine in prose and mathematics so that a competent DSP engineer can build an engine that is as good or better without ever opening
-that source.
+This directory is the **only** specification channel from the Vital-derived engine (no longer in repository) to the own engine (`core/engine-own/`, original code,
+the only engine of iOS builds, `docs/ARCHITECTURE.md` 2.2). It describes the **behaviour and the algorithms** in prose and mathematics so that a competent DSP engineer can build an engine that is as good or better without ever opening external GPL source.
 
 ## Process rules (clean room)
 
-1. **Two roles.** The *spec author* reads `core/engine-vital/upstream/` and writes `docs/engine-spec/*.md` and nothing else. The
-   *implementer* works on branch `engine-own-impl`, writes only `core/engine-own/` (and tests), and **must never open
-   `core/engine-vital/upstream/`, `core/engine-vital/adapter/` or any file of the `engine-vital` build products.** The implementer
-   may use: these documents, `docs/PARAMETERS.md` / `docs/params.json` (our own parameter table), `docs/ui-design/*` (our own design
-   documents, including `13-new-keys.md`), the public manuals under `docs/ui-design/_manuals`, the Vital-free libraries in
+1. **Two roles.** The *spec author* wrote `docs/engine-spec/*.md`. The
+   *implementer* writes only `core/engine-own/` (and tests), and **must never open external Vital sources.** The implementer
+   may use: these documents, `docs/PARAMETERS.md` / `docs/params.json` (our own parameter table), the Vital-free libraries in
    `core/` (`filters-serum`, `fx-serum-a`, `fx-serum-b`, `sample-osc`, `granular`, `spectral`, `multisample`, `shapes`, `formula`,
-   `wavetable-edit`, `wavetable-render`, `tuning`), and **black-box measurements** of engine-vital through `synthyboy::IEngine`
-   (render a script of parameter values and note events, look at the audio). Reading the *output* of engine-vital is allowed and
+   `wavetable-edit`, `wavetable-render`, `tuning`), and black-box measurements through `synthyboy::IEngine`. Reading the *output* of the reference engine is allowed and
    encouraged; reading its *code* is not.
 2. **What the documents contain.** Prose, mathematics, numeric constants and tables where the behaviour depends on them (functional
    facts), signal flow and order of operations, parameter-to-DSP maps in terms of **our** parameter keys, edge cases, numerical notes,
@@ -45,7 +39,7 @@ parameter table apply to every key a script does not set, so a vector says which
 (entry 0 of the built-in list is the sine), "filter off" means `filter1.on = 0`. Sample rate 48 kHz unless stated. The default tier
 of the probe is the one of `Quality{}` (2x oversampling, linear frame interpolation).
 
-The implementer builds the same driver (it is ten lines against `IEngine`; `tools/preset-render` and `tools/ref-compare` show how)
+The implementer builds the same driver (it is ten lines against `IEngine`; `tools/preset-render` shows how)
 and runs the vectors against `EngineKind::own`.
 
 ## Conventions used in all documents
@@ -74,10 +68,8 @@ and runs the vectors against `EngineKind::own`.
 
 ## Scope note: what "the Vital engine" means here
 
-engine-vital is the Vital engine plus SynthyBoy's own additions (the keys added after state version 2: second warp slot, Serum 2
-warp modes, voice control, oscillator mapping, buses, rack, ...). The documents describe the Vital baseline completely. The additions
-are our own design (`docs/ui-design/13-new-keys.md` is the authoritative description of what they must do, with the Serum 2 manual
-as the public reference); a document covers an addition only where the Vital code path is what defines its sound, or where the
+The Vital engine additions are our own design (with the Serum 2 manual
+as the public reference); a document covers an addition only where the reference path is what defines its sound, or where the
 addition changes the behaviour of the baseline. The own-engine gap list is `docs/ui-design/OWN-ENGINE-GAP.md`.
 
 ## Measurement status (2026-11-12, second pass)

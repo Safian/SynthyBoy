@@ -26,14 +26,14 @@ implementation is ours; the manuals of other products were used as a description
 ## Vital preset file format (interoperability data)
 
 `core/vital-import/vital_map.cpp` contains a table of the setting names of the `.vital` preset file format
-(730 rows, owner decision Q33 in `docs/ui-design/12-decisions.md`). The names are facts of the file format, authored from
+(730 rows, owner decision Q33). The names are facts of the file format, authored from
 the adapter table of the former Vital-derived engine (removed; git history); no Vital preset, wavetable or LFO file is
 bundled. The wavetable renderer (`core/wavetable-render/`) is a clean-room implementation from the design document; it
 does not contain Vital source code. The table ships in the binary under the AGPL-3.0-or-later of this project.
 
 ## MTS-ESP (not linked, not distributed)
 
-`master.tuning.mts_esp` (docs/ui-design/13-new-keys.md 4.7, owner decision Q23) is served through a seam only:
+`master.tuning.mts_esp` (owner decision Q23) is served through a seam only:
 `synthyboy::IEngine::setTuningSource (const tuning::ITuningSource*)` (core/include/synthyboy/engine.h, core/include/synthyboy/tuning.h).
 **No MTS-ESP code or header is part of this repository and the core never links the library.** The ODDSound MTS-ESP client
 library (`libMTSClient`, https://github.com/ODDSound/MTS-ESP) is, as far as we know, published under a permissive licence (believed to be MIT; **not verified in this task**, see the check below; the MTS-ESP
@@ -48,7 +48,7 @@ work package did not fetch it, so nothing above is a verified copy of the licenc
 
 The Serum 2 importer (`core/serum-import`, WP-21) reads Zstandard (RFC 8878), zlib / DEFLATE (RFC 1950, 1951), CBOR (RFC 8949), UBJSON, FLAC (RFC 9639) and RIFF/WAVE
 with decoders written from those specifications; no zstd, zlib or FLAC library is linked and no third party source is part of the repository. The reference zstd
-command line tool is used by `scripts/audit-serum-import.py` and the tests only to cross-check the decoder (not distributed). The real Serum 2 files used for testing
+command line tool is used by the tests only to cross-check the decoder (not distributed). The real Serum 2 files used for testing
 (`tests/serum-presets`, gitignored) are never committed.
 
 VST is a registered trademark of Steinberg Media Technologies GmbH.

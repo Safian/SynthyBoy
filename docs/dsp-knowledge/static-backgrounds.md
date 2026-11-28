@@ -14,8 +14,8 @@ native dial components, so no second copies are inserted.
 
 The existing detector keeps its sentinel coordinates/colours. Each sentinel is a
 separate fixed 5×5 native Image, not a patch to the background. Graph-owned grids,
-axes and time scales remain with their live graph. In particular the Macro
-spectrum draws its own scale/grid with the live curve after the old image is gone.
+axes and time scales remain with their live graph. (The Macro spectrum, the
+former example, was removed from the screen on 2026-11-28.)
 
 Removed background-only producers: `render-native-furniture.py`,
 `render-play-background.py`, `render-mixer-fx-backgrounds.py`,

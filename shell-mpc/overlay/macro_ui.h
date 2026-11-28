@@ -1,7 +1,7 @@
-// SynthyBoy - MPC overlay: the MACROS page as BINDING DATA (owner decision 2026-11-27: the C++ layer has no UI elements). The page of the Macros tab: the studio spectrum across the upper area and all eight macros as native cards in
+// SynthyBoy - MPC overlay: the MACROS page as BINDING DATA (owner decision 2026-11-27: the C++ layer has no UI elements). The page of the Macros tab: all eight macros as native cards in
 // one bottom row (components/native/macro_card: the dial, the value and the target chips are native cells of the host skin). This page holds the parameter rows macro.1 .. macro.8 (id, key, Q slot), the Q banks as a table, the
 // geometry of the native cells (ui/macro_card_contract.h), the targets page of a macro as plain rows over the modulation slots (the native bridge nativeui::targets), the add-target list as plain data, the name of a card (a live
-// text the overlay draws; a tap on it opens the rename page) and the displays the overlay draws itself: the spectrum, the title and the names. One object per (page view, plugin instance). Pure: no OS headers, no threads of its own.
+// text the overlay draws; a tap on it opens the rename page) and the names. One object per (page view, plugin instance). Pure: no OS headers, no threads of its own.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
@@ -17,7 +17,6 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
-#include <memory>
 #include <string>
 #include <vector>
 
@@ -36,7 +35,6 @@
 #include "page_view.h"
 #include "q_publish.h"
 #include "q_publish_mod.h"
-#include "spectrum_curve.h"
 #include "touch_decoder.h"
 #include "ui_bind.h"
 #include "ui_stack.h"
@@ -80,7 +78,6 @@ public:
     static ui::Rect nativeTargetArea (int m) noexcept { return inCard (m, ui::macrocard::kTargetRect); }
     /** The touch target of the name below the value (56 pixels high, non-overlapping). */
     static ui::Rect nameRect (int m) noexcept { return inCard (m, ui::macrocard::kNameHitRect); }
-    static ui::Rect spectrumRect() noexcept { const auto& r = ui::macrocard::kSpectrumRect; return { r.x, kTabY + r.y, r.w, r.h }; }
     static ui::Rect titleRect() noexcept { const auto& r = ui::macrocard::kTitleRect; return { r.x, kTabY + r.y, r.w, r.h }; }
     /** The macro whose native dial lies at (x, y), -1 none. */
     static int nativeDialAt (int x, int y) noexcept
@@ -142,7 +139,7 @@ public:
         w_ = w; h_ = h;
     }
 
-    /** Reads the instance: the eight macros, what each drives, the spectrum of the output, the pages of the stack, the Q group. */
+    /** Reads the instance: the eight macros, what each drives, the pages of the stack, the Q group. */
     void update (IInstanceView& inst, UiStack& stack, double nowMs, const page::Input&)
     {
         const auto generation = inst.stateGeneration();
@@ -151,7 +148,6 @@ public:
             if (stack.element() == kElementPage && stack.depth() > 1)
                 stack.openFull (kElementPage);
             dropGesture();
-            resetSpectrum();
             modsDirty_ = true;
             macroInit_ = false;
         }
@@ -231,8 +227,6 @@ public:
                 listGroup_ = -1;
         }
         updateNativeList (inst, stack);
-        if (pageTop_ == 0)
-            updateSpectrum (inst, nowMs);
         publishNativeText (inst);
         inst.setUiFullOpen (pageTop_ != 0 || ! nativeControls_);
         publishQGroup (inst);
@@ -240,8 +234,8 @@ public:
 
     void setHostBackground (bool on) noexcept { nativeGround_ = on; }
     bool hostBackground() const noexcept { return pageTop_ == 0 && nativeGround_; }
-    /** The cover of the host's stale pixels (page_view_base.h drawGround; it is no drawing of the page): until the sentinel of the host's background is read the cards page is covered by the canvas colour around the native cells (the cards, the
-        title and the spectrum frame), and the marker squares and the instance picture of the skin always (they lie under the transparent plane). Everything else of the page, the ground of the targets, list and keyboard pages
+    /** The cover of the host's stale pixels (page_view_base.h drawGround; it is no drawing of the page): until the sentinel of the host's background is read the cards page is covered by the canvas colour around the native cells (the cards and the
+        title), and the marker squares and the instance picture of the skin always (they lie under the transparent plane). Everything else of the page, the ground of the targets, list and keyboard pages
         included, is a native element of the skin gated by nativeui::kMacroSubpage. */
     void drawPageGround (gpu::SceneBuilder& sb) const
     {
@@ -251,12 +245,8 @@ public:
         drawNativeMarkerCovers (sb, "macros");
     }
 
-    /** The picture: the live line of the spectrum (a display). The rename keyboard is the native one of the skin. */
-    void draw (gpu::SceneBuilder& sb) const
-    {
-        if (pageTop_ == 0)
-            drawSpectrumLive (sb, spectrumRect(), spectrumLevels_);
-    }
+    /** The picture: the page draws nothing itself (the cards, the title and the rename keyboard are native cells of the skin). */
+    void draw (gpu::SceneBuilder&) const {}
 
     /** True if (x, y) lies in a native cell of the targets page: the touch belongs to the host (`row` gets the row of a row cell, -1 for the toolbar). */
     bool targetsNativeHit (int x, int y, int* row = nullptr) const noexcept
@@ -371,7 +361,6 @@ public:
         inst.publishNativeMacroTargets (false);
         hideNativeTargets (inst);
         hideNativeList (inst);
-        resetSpectrum();
         inst.setUiFullOpen (false);
     }
     /** The page comes on screen again (another view was shown): it starts on BANK 1 (macros 1 .. 4) every time, so what the page shows and what the knobs write on arrival never depend on a bank left from an earlier visit; the group is published again. */
@@ -506,38 +495,14 @@ private:
         }
     }
 
-    // ---- the display the overlay draws itself (the frame of the spectrum, the title and the names are native cells of the skin)
+    // ---- the display the overlay draws itself (the title and the names are native cells of the skin)
     void drawNativeFallback (gpu::SceneBuilder& sb) const
     {
-        std::array<ui::Rect, kNumMacros + 2> holes;
+        std::array<ui::Rect, kNumMacros + 1> holes;
         for (int i = 0; i < kNumMacros; ++i)
             holes[static_cast<size_t> (i)] = cardRect (i);
         holes[kNumMacros] = titleRect();
-        holes[kNumMacros + 1] = spectrumRect();
         ui::drawNativeCanvas (sb, { 0, kTabY, w_, kTabH }, holes);
-    }
-
-    /** The live line of the spectrum (inside the frame of the skin's native macroSpectrumFrame, the same inset): 256 levels 0 .. 1 on a log frequency axis (20 Hz .. 20 kHz) with a faint fill; null levels: nothing is drawn. */
-    static void drawSpectrumLive (gpu::SceneBuilder& sb, const ui::Rect& rect, const float* levels)
-    {
-        if (levels == nullptr)
-            return;
-        const ui::theme::Look& T = ui::theme::L();
-        const ui::Rect in { rect.x + 10, rect.y + 22, std::max (0, rect.w - 20), std::max (0, rect.h - 22 - 20) };
-        if (in.w < 20 || in.h < 20)
-            return;
-        constexpr int kPoints = 256;
-        float rows[gpu::kMaxCurve];
-        const int n = std::min (kPoints, static_cast<int> (gpu::kMaxCurve));
-        for (int i = 0; i < n; ++i)
-            rows[i] = static_cast<float> (in.bottom()) - std::clamp (levels[i], 0.0f, 1.0f) * static_cast<float> (in.h - 4);
-        bool sound = false;
-        for (int i = 0; i < n && ! sound; ++i)
-            sound = levels[i] > 0.0f;
-        sb.curve (rows, n, in.x, in.w);
-        if (sound)
-            sb.fill (static_cast<float> (in.bottom()), ui::colour::rgba (T.flow[0], 40));
-        sb.stroke (0.8f, ui::colour::rgba (T.flow[0], sound ? 255 : 90));   // no sound: only the faint base line
     }
 
     /** The texts and the gate the skin shows with native cells: the names of the cards, the title, the count and the hint of the targets page; the gate hides the cards page while a sub page is open. */
@@ -554,34 +519,6 @@ private:
         inst.setNativeMacroText (t::MacroTargetsCount, count);
         inst.setNativeMacroText (t::MacroTargetsEmpty, targets && targets_.numRows == 0 ? "THIS SOURCE MODULATES NOTHING YET: PRESS ADD TARGET" : "");
         inst.setNativeMacroSubpage (pageTop_ != 0);
-    }
-
-    void resetSpectrum() noexcept
-    {
-        if (curve_)
-            curve_->reset();
-        lastSpectrumMs_ = -1.0;
-        spectrumLevels_ = nullptr;
-    }
-
-    void updateSpectrum (IInstanceView& inst, double nowMs)
-    {
-        const SpectrumRing* ring = inst.spectrumRing();
-        if (ring == nullptr)
-        {
-            spectrumLevels_ = nullptr;
-            return;
-        }
-        if (! curve_)
-            curve_ = std::make_unique<SpectrumCurve> (inst.sampleRate());
-        const double dt = lastSpectrumMs_ < 0.0 ? 33.3 : nowMs - lastSpectrumMs_;
-        if (lastSpectrumMs_ >= 0.0 && dt < kSpectrumMinStepMs)
-            return;
-        if (lastSpectrumMs_ >= 0.0 && dt > 600.0)
-            curve_->reset();
-        lastSpectrumMs_ = nowMs;
-        curve_->update (*ring, inst.sampleRate(), dt);
-        spectrumLevels_ = curve_->level();
     }
 
     // ---- the targets of one macro (the same page as the envelope's and the LFO's)
@@ -840,7 +777,6 @@ private:
         }
     }
 
-    static constexpr double kSpectrumMinStepMs = 16.0;
     int w_ = kCanvasW, h_ = kCanvasH;
     int pageTop_ = 0, underList_ = 0, listGroup_ = -1, targetMacro_ = 0, targetsPageIndex_ = 0, bank_ = 0;
     int macroParams_[kNumMacros] = { -1, -1, -1, -1, -1, -1, -1, -1 };
@@ -852,9 +788,7 @@ private:
     MacroNames names_;
     int editMacro_ = 0, nameDown_ = -1;
     textentry::Model kb_;
-    std::unique_ptr<SpectrumCurve> curve_;
-    const float* spectrumLevels_ = nullptr;
-    double lastSpectrumMs_ = -1.0, modsAtMs_ = -1000.0;
+    double modsAtMs_ = -1000.0;
     bool modsDirty_ = true;
     bool gestureDown_ = false;
     bool listNative_ = false;

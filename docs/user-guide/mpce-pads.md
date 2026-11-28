@@ -174,7 +174,7 @@ For quick jamming without editing the modulation matrix, SynthyBoy includes a bu
 
 ## 6. How Factory Presets Use Pad Pressure
 
-Of the 136 factory presets included with SynthyBoy (112 initial presets plus 24 from sound set batch 1), **65 presets** carry an integrated `Poly Aftertouch -> Filter 1 Cutoff` route in their modulation matrix (and 66 presets in total route Poly Aftertouch; [scripts/factory-preset-pad-pressure.json](../../scripts/factory-preset-pad-pressure.json); [docs/MPC.md](../MPC.md)):
+Of the 136 factory presets included with SynthyBoy (112 initial presets plus 24 from sound set batch 1), **65 presets** carry an integrated `Poly Aftertouch -> Filter 1 Cutoff` route in their modulation matrix (and 66 presets in total route Poly Aftertouch; [docs/MPC.md](../MPC.md)):
 
 ### Preset Categories and Calibration Amounts
 

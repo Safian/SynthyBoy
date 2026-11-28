@@ -20,7 +20,7 @@ Ugyanez a bejegyzés adja az állapotképeket (`dial.state_images`: állapotonk�
 
 ### Sorrend, Label, On/Off label, legördülő-változatok
 
-A katalógus sorrendje a `components/native/catalog-order.json` adata (`first`: Label, On/Off label, Pan, Level, Button, Selector; `last`: Header; a többi a `catalog.json` `order` mezője szerint). Részletek: [label.md](label.md), [on_off_label.md](on_off_label.md). A Selector `dropdown` bejegyzése három elrendezést mutat egymás mellett (`selector.render_dropdown_variant`: `placement` none|above|inside, `align` center|left); képek: `r.render_dropdown_cards()`. A komponens-modul a bejegyzését a `catalog_sections(entry)` függvénnyel adja a generátornak (kulcsok: `label`, `on_off`, `dropdown`, `header`).
+A katalógus sorrendje a `components/native/catalog-order.json` adata (`first`: Label, On/Off label, Pan, Level, Button, Selector; `last`: Header; a többi a `catalog.json` `order` mezője szerint). Részletek: [label.md](label.md), [on_off_label.md](on_off_label.md). A Selector `dropdown` bejegyzése három elrendezést mutat egymás mellett (`selector.render_dropdown_variant`: `placement` none|above|inside, `align` center|left); képek: `r.render_dropdown_cards()`.
 
 ### Button, IconButton
 
@@ -34,17 +34,15 @@ A Filter-oldali lánc-gomb (56 × 48 px, két lámpaszegmenssel) külön kompone
 
 ### Header
 
-A fejléc-komponens (`components/native/header/`, [header.md](header.md)) adja a képernyők egységes felső fejléc-sorát. A skinben az Osc (Osc A/B/C, Sub, Noise), az Env 1–6, az LFO 1–10 és RND 1–4, a Note és Velo görbelapok, a Mod mátrix, valamint a Master, Tuning, Voice és Macros lapok használják (a skinben kézzel karbantartott fejlécként, generátor nélkül); az FX és a Play egyelőre egyedi, a Filter 1/2 pedig katalógus-példaként szerepel. Specifikáció és részletek: [header.md](header.md).
-
-A HTML generált fájl; közvetlenül ne szerkeszd. Újragenerálás a repó gyökeréből:
+A fejléc-komponens (`components/native/header/`, [header.md](header.md)) adja a képernyők egységes felső fejléc-sorát. A skinben az Osc (Osc A/B/C, Sub, Noise), az Env 1–6, az LFO 1–10 és RND 1–4, a Note és Velo görbelapok, a Mod mátrix, valamint a Master, Tuning, Voice és Macros lapok használják (a skinben kézzel karbantartott fejlécként, generátor nélkül); az FX és a Play egyedi, a Filter 1/2 pedig katalógus-példaként szerepel. Specifikáció és részletek: [header.md](header.md).
 
 The catalogue pictures are redrawn with the component's own recipe on explicit command (output committed); the catalogue page `docs/ui-components/kepes-katalogus.html` is hand-maintained: edit it directly. The tool for it: `python3 scripts/render-component-images.py` (table of identical / changed images; `--write` updates the changed ones; images without a renderer are listed). After a changed image, update its `?v=` hash in the page (first 12 hex digits of its sha256).
 
 Nincs pre-commit hook és nincs generátor: a katalógus-HTML-t kézzel szerkesztjük.
 
-Minden jóváhagyott natív komponens a saját `components/native/<név>/catalog.json` fájljában választja ki a saját `img/` könyvtárából bemutatandó képeket. A generátor a valódi `<név>/<név>.py` modullal rendelkező könyvtárakat fedezi fel; szimbolikus alias és régi segédkönyvtár nem kerül be. Új komponenshez elegendő a saját modul, képek és metaadat: nincs központi komponenslista.
+Minden jóváhagyott natív komponens a saját `components/native/<név>/catalog.json` fájljában tartja nyilván a `img/` könyvtárából bemutatott képek metaadatait. Új komponenshez elegendő a saját modul, képek, metaadat és a katalógus-HTML frissítése.
 
-A metaadat `version: 1`, `approved: true`, egész `order`, `title` és `sections` mezőket tartalmaz. A szakasz opcionális `heading` feliratot és `images` listát kap. Egy képnél `file` (az `img/` alatti relatív út) és `alt` kötelező; `caption` és `presentation` (`sample` vagy `hero`) opcionális. A `sample` természetes méretű minta, a `hero` áttekintő kép. A méretet a képfájlból olvassa ki; csak túlmintavételezett kép natív méretre kicsinyítéséhez adj `display_size: "mérettoken.neve"` hivatkozást a közös méretfájlban megadott `[szélesség, magasság]` párra, az oldalarány megtartásával. Az elutasított összehasonlítások és a filmstripek nem szerepelnek a metaadatban, ezért nem jelennek meg. Hiányzó kép, hibás metaadat és az adott `img/` mappából kilépő útvonal hibával leállítja a generálást.
+A metaadat `version: 1`, `approved: true`, egész `order`, `title` és `sections` mezőket tartalmaz. A szakasz opcionális `heading` feliratot és `images` listát kap. Egy képnél `file` (az `img/` alatti relatív út) és `alt` kötelező; `caption` és `presentation` (`sample` vagy `hero`) opcionális. A `sample` természetes méretű minta, a `hero` áttekintő kép. A `display_size: "mérettoken.neve"` hivatkozás túlmintavételezett kép natív méretre kicsinyítéséhez adja meg a közös méretfájl `[szélesség, magasság]` párját, az oldalarány megtartásával. Az elutasított összehasonlítások és a filmstripek nem szerepelnek a metaadatban. A `scripts/tests/test_native_component_isolation.py` és a komponens-katalógus tesztek ellenőrzik, hogy a képfájlok és a metaadatok rendben legyenek.
 
 A színek egyetlen adatforrása `components/colors.json`, a méreteké és elrendezéseké `components/sizes.json`; ezeket a natív Python-komponensek és a katalógus egyaránt a `components/style.py` betöltőn keresztül használják. Egy méret másikra hivatkozhat `{"ref": "height.medium"}` alakban, így a natív geometriában és a feliratokban ugyanaz a szerep változik. A metaadatban a `{size:height.medium}` méretértéket, a `{size_label:height.medium}` a közös méretnevet illeszti be. A HTML-sablon szín- és mérettokeneket használ, nincs benne másolt paletta.
 
@@ -69,7 +67,7 @@ A [`components/native/selector/selector.py`](../../components/native/selector/se
 - **Állapotkötés:**
   - A külső feliratot a `caption_handle` (alapértelmezés: `"Caption"`) vezérli, vagy explicit `title_text` esetén fix szöveg.
   - A belső értéket a `title` handle vezérli (alapértelmezés: `"Data"`).
-  - A választható listák a plugin saját egykoppintásos lapozható listáján nyílnak ([AGENTS.md](../../AGENTS.md#lists-owner-2026-11-28)); a host `MenuOverlay` nem használt, és a korábbi `"fx editor choice menu"` törlődött (`build_titled_selector` `popup` alapértelmezettje még erre mutat, átállítása a `TODO.md`-ban).
+  - A választható listák a plugin saját egykoppintásos lapozható listáján nyílnak ([AGENTS.md](../../AGENTS.md#lists-owner-2026-11-28)); a host `MenuOverlay` nem használt (`build_titled_selector` `popup` alapértelmezettje még átállításra vár, lásd `TODO.md`).
 
 ```python
 from components.native.selector.selector import build_titled_selector

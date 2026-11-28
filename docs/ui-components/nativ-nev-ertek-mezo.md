@@ -6,10 +6,9 @@ Közös, újrahasználható natív komponens Akai MPC standalone érintőképern
 
 ---
 
-## 1. Tulajdonosi jóváhagyás és magassági változatok (2026-11-24)
+## 1. Magassági változatok (2026-11-24)
 
-A tulajdonosi jóváhagyás és specifikáció alapján:
-> **"Az elfogadott 48 px magas név–érték mezőből készíts tényleges 40 és 32 px magas változatot a meglévő scripts/native_name_value.py közös komponensével és rendererével. Balra a név kereten kívül, jobbra csak a szám keretben, Q-Link-szám nélkül. Őrizd meg a 48 px-es alapváltozatot és a meglévő értékkötést, szerkesztést."**
+Az elfogadott 48 px magas név–érték mezőből 40 és 32 px magas változatok készültek a `components/native/name_value/name_value.py` közös komponenssel: balra a név kereten kívül, jobbra csak a szám keretben, Q-Link-szám nélkül, megőrizve a 48 px-es alapváltozatot és az értékkötést.
 
 ### Magassági változatok paraméterei
 
@@ -70,20 +69,19 @@ Mindegyik méretnél a leghosszabb előjeles tizedes érték esetén is kényelm
 
 ## 4. Forrásfájlok és ellenőrzés
 
-- **Komponens definíció:** [`scripts/native_name_value.py`](../../scripts/native_name_value.py)
+- **Komponens definíció:** [`components/native/name_value/name_value.py`](../../components/native/name_value/name_value.py)
   - `build_name_value_definition(...)`: Akai MPC skin JSON definíciót állít elő (balra név keret nélkül, jobbra érték keretben; automatikus 48/40/32 px preset).
   - `render_name_value_preview(...)`: Valós vizuális renderelés a komponensből a választott magassággal.
   - `create_name_value_entry(...)`: Fülre illeszthető paraméter-példányosító.
-  - Kimenet: [`docs/ui-components/../../components/native/name_value/img/catalog-name-value-40.png`](../../components/native/name_value/img/catalog-name-value-40.png)
-- **Célzott tesztcsomag:** [`scripts/tests/test_native_name_value.py`](../../scripts/tests/test_native_name_value.py)
-  - 11 egységteszt ellenőrzi a JSON struktúrát mindhárom méretben, a transzparens gyökérhátteret, a név/szám pozíciókat, a feliratkötéseket, az érintési (szélesség >= 56 px) és enkóder tulajdonságokat, a pixelszintű dobozkontrollt, valamint a sárga Q-Link chipek teljes hiányát.
+  - Kimenet: [`components/native/name_value/img/catalog-name-value-40.png`](../../components/native/name_value/img/catalog-name-value-40.png)
+- **Katalógus-ellenőrzés:** [`scripts/tests/test_native_component_isolation.py`](../../scripts/tests/test_native_component_isolation.py) (`name_value`)
 
 ---
 
 ## 5. Példányosítási minta különböző magasságokhoz
 
 ```python
-import native_name_value as nnv
+from components.native.name_value import name_value as nnv
 
 # 1. Előnézeti képek renderelése azonos szélességen (125 px):
 comp_48 = nnv.render_name_value_preview("SEM", "+7", width=125, height=48)
@@ -103,4 +101,4 @@ tab_entry_40 = nnv.create_name_value_entry("Osc Semi", "oscTuneSemi40", (100, 20
 
 ## 6. Egymás alatti (stacked) változat (2026-11-26)
 
-`build_name_value_definition(..., stacked=True, caption_height=24, box_height=56, box_top=None, box_width=132)`: a név középre igazítva a mező FÖLÖTT áll (a mellette lévő tárcsa vagy címkézett választó feliratsorával egy vonalban), alatta a keretes érték `box_width` szélesen, középen, `font.value.large` betűvel. A doboz legalább 56 px magas (érintési cél); `box_top` a dobozt lejjebb teszi (a Master tárcsasorában a tárcsa középvonalára). Az alapértelmezett, oldalsó elrendezés és a meglévő képek nem változtak. Használja: Master minden számmezője (TRANSPOSE, BEND, POLY, VEL TRACK, PAD %, A4 HZ, MPE BEND), lásd [master-screen.md](master-screen.md).
+`build_name_value_definition(..., stacked=True, caption_height=24, box_height=56, box_top=None, box_width=132)`: a név középre igazítva a mező FÖLÖTT áll (a mellette lévő tárcsa vagy címkézett választó feliratsorával egy vonalban), alatta a keretes érték `box_width` szélesen, középen, `font.value.large` betűvel. A doboz legalább 56 px magas (érintési cél); `box_top` a dobozt lejjebb teszi (a Master tárcsasorában a tárcsa középvonalára). Használja: Master számmezői (TRANSPOSE, BEND, POLY, VEL TRACK, PAD %, A4 HZ, MPE BEND), lásd [screens/master.md](screens/master.md).

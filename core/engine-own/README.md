@@ -2,15 +2,14 @@
 
 The engine written for this project (original code, no Vital-derived content, clean-room process of `docs/ARCHITECTURE.md` 2.2): a Serum-class
 subtractive wavetable synth behind `synthyboy::IEngine`. It is always built and the only engine of iOS builds. Its sources are the public
-documents (`docs/engine-spec/*.md` of branch `engine-spec`, `docs/ui-design/*`, the manuals), DSP literature and black-box measurements of
-the former Vital engine through `IEngine` (`tools/own-oracle`, until that engine was removed on 2026-11-21); it never read the Vital engine's sources.
+documents (`docs/engine-spec/*.md`, the manuals), DSP literature and black-box measurements through `IEngine`.
 
 ## Layout
 
 | Directory | Contents |
 |-----------|----------|
 | `dsp/` | helpers shared by all modules (control period, power curve, pan law, RNG, smoother) |
-| `osc/` | band-limited built-in wavetables (additive spectra, inverse FFT, 18 mip levels (1024 .. 256 harmonics in octaves, 181 .. 1 in half octaves) stored at >= 8x their band with a 256 sample floor: 55.6 KB time + 8.2 KB spectrum = 63.8 KB per frame; 32.65 MB (31.14 MiB) for the eight 64 frame tables and 33.10 MB (31.57 MiB) for all 15 built-in tables, shared once per process, `own_wavetable_bank_memory`), the unison wavetable oscillator, the warp modes (4x oversampled with a decimator when a warp is active), the spectral morph (`morph.*`: an inverse FFT of the morphed spectrum every 256 samples, cross-faded), the content set (`content_set.*`: user tables, samples with their analysis, multisample instruments, drawn curves, decoded off the audio thread and handed over without a lock), and the sample / granular / spectral / multisample oscillator types of the voice (`lib_osc.*`, the glue of docs/engine-spec/07 around core/sample-osc, granular, spectral, multisample) |
+| `osc/` | band-limited built-in wavetables (additive spectra, inverse FFT, 18 mip levels (1024 .. 256 harmonics in octaves, 181 .. 1 in half octaves) stored at >= 8x their band with a 256 sample floor: 55.6 KB time + 8.2 KB spectrum = 63.8 KB per frame; 32.65 MB (31.14 MiB) for the eight 64 frame tables and 33.10 MB (31.57 MiB) for all 15 built-in tables, shared once per process, `own_wavetable_bank_memory`), the unison wavetable oscillator, the warp modes (4x oversampled with a decimator when a warp is active), the spectral morph (`morph.*`: an inverse FFT of the morphed spectrum every 256 samples, cross-faded), the content set (`content_set.*`: user tables, samples with their analysis, multisample instruments, drawn curves, decoded off the audio thread and handed over without a lock), and the sample / granular / spectral / multisample oscillator types of the voice (`lib_osc.*`, the glue of `docs/engine-spec/07-sample-granular-spectral.md` around core/sample-osc, granular, spectral, multisample) |
 | `env_lfo/` | DAHDSR envelope (output squared as the amplitude, power curves), the LFO shape table, the random LFOs |
 | `matrix/` | the 64 slot modulation matrix: slot law, aux source, destination control domains (`DestLaw`: lin / sqrt / fourth root / log2 / note / volume) |
 | `voice/` | the voice (3 oscillators, sub, noise, 2 filters on `core/filters-serum`, 6 envelopes, 10 LFOs, 4 random LFOs, sources, voice control, the mixer outputs Main / Bus 1 / Bus 2 / Direct), the classic filter models, the tuning (`note_tuning.h`: A4, scales, user file, MTS-ESP seam, key scale), the content the voice reads (`own_content.h`: custom LFO shapes with point modulation, per slot curves), the table positions of the keys |
@@ -61,7 +60,7 @@ Every effect is an `FxModule` (`fx/fx_module.h`, `fx_modules.cpp`): instance 0 o
 code. The reverb has its six algorithms (`fx_reverb.h`), the EQ both laws (`fx_eq.h`), the compressor the Compress / Limit / Serum modes (`fx_compressor.h`), Convolve builds its
 convolver on a helper thread from the impulse of the content store. `fx_latency.h` holds the compensation delays between the paths of the mixer (Bode, the limiter). The SVF styles
 2 .. 5 of the four SVF models are in `voice/classic_filters.h`, the envelope delay in chunks in `env_lfo/envelope.h`. The vectors of documents 03, 05 and 06 are tests in
-`core/tests/test_own_fx.cpp`; assumptions A714 .. A725 in `docs/ui-design/13-new-keys.md` 4.51, open points in `docs/engine-spec/QUESTIONS.md` (rows 9 .. 13).
+`core/tests/test_own_fx.cpp`; assumptions A714 .. A725, open points in `docs/engine-spec/QUESTIONS.md` (rows 9 .. 13).
 
 ## Filter response (for the filter display)
 

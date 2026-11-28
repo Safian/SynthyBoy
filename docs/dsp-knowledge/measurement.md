@@ -84,3 +84,16 @@ measured: GCC 13.3 Release, 4 vCPU Xeon 2.1 GHz shared with other builds, `OwnEn
   (at tier low `FxChain::process` skips a rack whose input was exactly zero and whose output stayed below -120 dBFS, which is not bit identical and is the accepted low tier rule). A skip that is bit
   identical needs a proof that the state of every module of the rack is exactly zero and stays so (a reverb or delay tail only decays towards zero, and the latency delays `IntDelay` still hold their
   last input): not available, see TODO.md.
+
+## Sub oscillator vs a wavetable oscillator in the sub role (Key 61, 2026-11-28)
+
+- At 8 voices, tier low, the Sub (sine) adds 0.083 ms to the mean block time; Osc C in the same role (sine table, transpose -12, unison 1, no warp) adds 0.095 ms: 0.012 ms more (15 % more than the Sub, 0.4 % of the 2.902 ms block budget). With unison 7 that oscillator adds 0.205 ms. Interleaved, five runs per variant, no overlap between the variants, spread 0.002 .. 0.005 ms. `measured: .hw-local/mpc-perf/key61-sub-vs-osc-20261128/README.md`
+- Not measured: four oscillators with unison and warp together (no fourth oscillator exists), other presets and voice counts.
+
+## A fourth oscillator in place of the Sub: the heavy patch (Key 61, prototype, 2026-11-28)
+
+- Prototype branch `agy/osc4-proto` (engine and benchmark only): Osc 4 runs the code of Osc 1..3; a built-in "Sub" table holds the six Sub waveforms as frames.
+- Heavy patch (3 oscillators x 7 unison with morph and warp, Sub, noise, 2 filters, LFOs, effects), tier low, core 3, five interleaved runs: with the Sub replaced by Osc 4 as the sub the mean block time is the same (8 voices 2.942 against 2.946 ms, ranges overlap); with Osc 4 as a fourth heavy oscillator it is 3.024 ms (+0.078 ms, +2.6 %; at 4 voices 2.014 against 1.964 ms, +2.5 %), no overlap, p99 +0.18 ms. `measured: .hw-local/mpc-perf/key61-osc4-proto-20261128/README.md`
+- The heavy patch is over the 2.902 ms block budget at 8 voices on this core without the fourth oscillator as well (mean 2.95 ms; p99 3.3 ms; at 4 voices p99 3.07 ms).
+- With the default unison spread (100 %) Osc 4 plays the Sub table 3.01 dB quieter than the Sub; at spread 0 % the six frames match the Sub exactly (host test of the branch, `synthyboy_test_own_sub_table`). A migration of `sub.*` has to correct the level.
+
