@@ -109,6 +109,7 @@ public:
             display_.draw (sb, r, true, osc_.plotArea());
             if (marks_.any())
                 marks_.draw (sb, r);
+            drawWave3dToggle (sb);
         }
     }
 
@@ -124,12 +125,33 @@ public:
 
     bool covers (int x, int y) const noexcept
     {
+        if (wave3dToggleRect().contains (x, y))
+            return true;
         if (inActiveAperture (x, y))
             return false;
         return osc_.covers (x, y);
     }
     bool touch (const TouchEvent& ev, UiStack& stack, IInstanceView& inst, double nowMs)
     {
+        if (ev.kind != TouchEvent::Down && wave3dPointer_)
+        {
+            if (ev.kind == TouchEvent::Up)
+            {
+                wave3dPointer_ = false;
+                const ui::Rect target = wave3dToggleRect();
+                if (std::abs (ev.x - wave3dPressX_) + std::abs (ev.y - wave3dPressY_) <= 6 && target.contains (ev.x, ev.y))
+                {
+                    const int next = inst.tabView (IInstanceView::kTabViewWave3d) != 0 ? 0 : 1;
+                    inst.setTabView (IInstanceView::kTabViewWave3d, next);
+                    display_.forceRecompute();
+                    return true;
+                }
+                return false;
+            }
+            if (std::abs (ev.x - wave3dPressX_) + std::abs (ev.y - wave3dPressY_) > 6)
+                wave3dPointer_ = false;
+            return true;
+        }
         if (ev.kind != TouchEvent::Down && nativePointer_)
         {
             if (ev.kind == TouchEvent::Up)
@@ -143,9 +165,17 @@ public:
         }
         if (ev.kind == TouchEvent::Down)
         {
+            wave3dPointer_ = false;
             nativePointer_ = false;
             nativePress_ = {-1, -1};
             nativeMenu_ = -1;
+            if (wave3dToggleRect().contains (ev.x, ev.y))
+            {
+                wave3dPointer_ = true;
+                wave3dPressX_ = ev.x;
+                wave3dPressY_ = ev.y;
+                return true;
+            }
         }
         if (ev.kind == TouchEvent::Down && inActiveAperture (ev.x, ev.y))
         {
@@ -215,8 +245,8 @@ public:
             hideNativeSettings (inst);
         }
     }
-    bool fingerDown() const noexcept { return osc_.fingerDown() || nativePress_.first >= 0; }
-    void dropGesture() noexcept { osc_.dropGesture(); nativePress_ = {-1, -1}; nativePointer_ = false; nativeMenu_ = -1; }
+    bool fingerDown() const noexcept { return osc_.fingerDown() || nativePress_.first >= 0 || wave3dPointer_; }
+    void dropGesture() noexcept { osc_.dropGesture(); nativePress_ = {-1, -1}; nativePointer_ = false; nativeMenu_ = -1; wave3dPointer_ = false; }
     void setNativeActionPopup (IInstanceView& inst, int action) noexcept
     {
         if (action == -1 || ! nativeModal_)
@@ -258,6 +288,20 @@ public:
     const OscUi& ui() const noexcept { return osc_; }
     const OscDisplay& display() const noexcept { return display_; }
     int selection() const noexcept { return sel_; }
+    bool hasWave3dToggle() const noexcept
+    {
+        return osc_.topPage() == 0 && ! osc_.displayRect().empty() && display_.valid() && display_.has3dStack();
+    }
+    /** 56x56 touch target in the bottom-right corner of the Osc display rect (clear of native cells in skin/defs_osc.json and power/routing corners). */
+    ui::Rect wave3dToggleRect() const noexcept
+    {
+        if (! hasWave3dToggle())
+            return {};
+        const ui::Rect r = osc_.displayRect();
+        if (r.w < 56 || r.h < 56)
+            return {};
+        return { r.right() - 56, r.bottom() - 56, 56, 56 };
+    }
 
     // ---- standalone native instance choice and OFF navigation
     void setSelection (int sel)
@@ -530,6 +574,24 @@ private:
         return inSettingAperture (x, y);
     }
 
+    void drawWave3dToggle (gpu::SceneBuilder& sb) const
+    {
+        const ui::Rect target = wave3dToggleRect();
+        if (target.empty())
+            return;
+        const ui::theme::Look& T = ui::theme::L();
+        const bool active3d = display_.view3d();
+        const ui::Rect face { target.right() - 48, target.bottom() - 32, 42, 26 };
+        ui::Cell cell (sb, target);
+        ui::Pen pen (sb, true);
+        pen.plain();
+        pen.paintY2 (static_cast<float> (face.y), static_cast<float> (face.bottom()), T.panel0, T.panel1, 235);
+        pen.rrect (face, T.rChip, 0xffffffffu);
+        pen.paintOff();
+        pen.rrect (face, T.rChip, pen.c (active3d ? T.keylineHi : T.keyline, 255), T.frame);
+        pen.textCentered (face, active3d ? "2D" : "3D", T.fLabel, pen.c (active3d ? T.text : T.textDim, 255), T.fMin);
+    }
+
     std::unique_ptr<OscUi> ownedOsc_;
     std::unique_ptr<OscDisplay> ownedDisplay_;
     OscUi& osc_;
@@ -539,8 +601,8 @@ private:
     int sel_ = 0, tabSelection_ = 0;
     uint64_t preset_ = 0;
     std::pair<int, int> nativePress_ {-1, -1};
-    bool nativePointer_ = false, nativeDetailPublished_ = false, nativeModal_ = false;
-    int pressX_ = 0, pressY_ = 0, nativeMenu_ = -1;
+    bool nativePointer_ = false, nativeDetailPublished_ = false, nativeModal_ = false, wave3dPointer_ = false;
+    int pressX_ = 0, pressY_ = 0, wave3dPressX_ = 0, wave3dPressY_ = 0, nativeMenu_ = -1;
     double pressAt_ = 0.0;
     bool nativeSelector_ = false, nativeRouting_ = false, nativePublished_ = false, nativeGroundReady_ = false;
     bool nativeSettingsPublished_ = false, nativeSettingsPowered_ = false;
