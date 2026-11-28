@@ -342,6 +342,15 @@ struct FullLayout
 inline bool hasNativeTune (const FullState& s) noexcept { return s.nativeRouting && s.inst != Instance::Sub && s.inst != Instance::Noise; }
 /** The page of A / B / C on a tab: the layout of `abcpage`. */
 inline bool isAbcPage (const FullState& s) noexcept { return s.nativeSelector && hasNativeTune (s); }
+/** PAN and LEVEL (202 x 48): in the left column of the page of A / B / C, at the bottom right of every other screen. */
+inline Rect panAreaOf (const FullState& s, const Rect& rect) noexcept
+{
+    return isAbcPage (s) ? Rect { rect.x + abcpage::kPan.x, rect.y + abcpage::kPan.y, abcpage::kPan.w, abcpage::kPan.h } : Rect { rect.right() - 416, rect.bottom() - 48, 202, 48 };
+}
+inline Rect levelAreaOf (const FullState& s, const Rect& rect) noexcept
+{
+    return isAbcPage (s) ? Rect { rect.x + abcpage::kLevel.x, rect.y + abcpage::kLevel.y, abcpage::kLevel.w, abcpage::kLevel.h } : Rect { rect.right() - 210, rect.bottom() - 48, 202, 48 };
+}
 
 /** The preset of the bottom band of the screen of an instance. */
 inline const PanelPreset& fullPreset (Instance inst, Kind kind, bool noiseSample) noexcept

@@ -95,16 +95,8 @@ public:
     bool hasNativeTune() const noexcept { return oscmodel::hasNativeTune (s_); }
     ui::Rect tuneArea() const noexcept { return tuneAreaAt (rect_.x, rect_.y); }
     /** PAN and LEVEL: in the left column of the page of A / B / C (oscmodel::abcpage), bottom right for Sub and Noise. */
-    ui::Rect panArea() const noexcept
-    {
-        namespace a = oscmodel::abcpage;
-        return oscmodel::isAbcPage (s_) ? ui::Rect { rect_.x + a::kPan.x, rect_.y + a::kPan.y, a::kPan.w, a::kPan.h } : ui::Rect { rect_.right() - 416, rect_.bottom() - 48, 202, 48 };
-    }
-    ui::Rect levelArea() const noexcept
-    {
-        namespace a = oscmodel::abcpage;
-        return oscmodel::isAbcPage (s_) ? ui::Rect { rect_.x + a::kLevel.x, rect_.y + a::kLevel.y, a::kLevel.w, a::kLevel.h } : ui::Rect { rect_.right() - 210, rect_.bottom() - 48, 202, 48 };
-    }
+    ui::Rect panArea() const noexcept { return oscmodel::panAreaOf (s_, rect_); }
+    ui::Rect levelArea() const noexcept { return oscmodel::levelAreaOf (s_, rect_); }
     bool isNativeRouting (int x, int y) const noexcept
     {
         return isNativeRoutingActive() && (panArea().contains (x, y) || levelArea().contains (x, y) || L_.routingArea.contains (x, y));
