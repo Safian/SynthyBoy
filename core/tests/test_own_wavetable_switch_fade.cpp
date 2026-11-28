@@ -21,6 +21,7 @@
 #include "synthyboy/params.h"
 #include "synthyboy/quality.h"
 #include "synthyboy/user_content.h"
+#include "synthyboy/wavetable_catalogue.h"
 #include "test_runner.h"
 #include "test_util.h"
 
@@ -68,7 +69,7 @@ std::vector<float> makeSawSamples (int frames, float amp = 0.8f)
             const double ph = kTwoPi * static_cast<double> (i) / static_cast<double> (Wavetable::kCycle);
             double y = 0.0;
             for (int h = 1; h <= 256; ++h)
-                y += -2.0 / (kPi * h) * std::sin (h * ph);
+                y += -2.0 / ((0.5 * kTwoPi) * h) * std::sin (h * ph);
             out[static_cast<size_t> (f) * Wavetable::kCycle + static_cast<size_t> (i)] = static_cast<float> (y * amp);
         }
     }
@@ -85,7 +86,7 @@ std::vector<float> makeSquareSamples (int frames, float amp = 0.8f)
             const double ph = kTwoPi * static_cast<double> (i) / static_cast<double> (Wavetable::kCycle);
             double y = 0.0;
             for (int h = 1; h <= 255; h += 2)
-                y += 4.0 / (kPi * h) * std::sin (h * ph);
+                y += 4.0 / ((0.5 * kTwoPi) * h) * std::sin (h * ph);
             out[static_cast<size_t> (f) * Wavetable::kCycle + static_cast<size_t> (i)] = static_cast<float> (y * amp);
         }
     }
@@ -131,11 +132,13 @@ std::vector<float> renderWtOscSwitch (const Wavetable* a, const Wavetable* b, bo
 }
 } // namespace
 
+constexpr int kSquareChoice = 2;
+
 TEST (own_wavetable_switch_saw_square_crossfade_reduces_click_by_at_least_20db)
 {
     ensureAllBuiltinWavetables();
     const Wavetable* saw = builtinWavetable (kWavetableSaw);
-    const Wavetable* sqr = builtinWavetable (kWavetableSquare);
+    const Wavetable* sqr = builtinWavetable (kSquareChoice);
     CHECK (saw != nullptr && sqr != nullptr);
 
     constexpr double kSr = 48000.0;
@@ -153,7 +156,6 @@ TEST (own_wavetable_switch_saw_square_crossfade_reduces_click_by_at_least_20db)
 
         const SwitchMetrics mNo = measureSwitchWindow (noFade, kSwitchSample, kControlPeriod + 4);
         const SwitchMetrics mYes = measureSwitchWindow (withFade, kSwitchSample, kControlPeriod + 4);
-        const SwitchMetrics mSplit = measureSwitchWindow (withFadeSplit, kSwitchSample, kControlPeriod + 4);
 
         const double reductionDb = 20.0 * std::log10 (mNo.maxJump / std::max (mYes.maxJump, 1.0e-12));
         const double hfReductionDb = 10.0 * std::log10 (mNo.hfClickEnergy / std::max (mYes.hfClickEnergy, 1.0e-20));
@@ -216,7 +218,7 @@ TEST (own_engine_table_switch_and_contentset_lifetime_are_rt_safe_and_click_free
         e->process (nullptr, 0, L, R, block);
         audio.insert (audio.end(), L, L + block);
     }
-    setKey (*e, "osc1.wavetable", static_cast<float> (kWavetableSquare));
+    setKey (*e, "osc1.wavetable", static_cast<float> (kSquareChoice));
     for (int b = 0; b < 4; ++b)
     {
         e->process (nullptr, 0, L, R, block);
@@ -335,7 +337,7 @@ TEST (own_engine_background_table_build_never_blocks_and_crossfades_when_ready)
     e->process (nullptr, 0, L, R, 64); // must NOT block, continues playing Saw
     CHECK_EQ (g_allocations.load() - alloc0, 0ul);
     CHECK_EQ (g_threadFrees.load() - free0, 0ul);
-    CHECK (sbtest::peak (L, 64) > 0.01f);
+    CHECK (sbtest::peak (std::vector<float> (L, L + 64)) > 0.01f);
     CHECK (builtinWavetableIfReady (kTargetChoice) == nullptr);
 
     // Unpause builder and wait off-audio-thread for build completion
