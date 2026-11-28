@@ -1,6 +1,7 @@
 // SynthyBoy - MPC plugin-drawn layer: the OSCILLATOR DISPLAY. What the picture of the oscillator in the display rectangle is made of, in the language of theme.h: thin lines of light along a
-// colour gradient, a stack of the wavetable's frames behind the current one, the unison voices as hairlines around the main curve, the min / max picture of a sample, the loop range, the
-// grain window, a faint spectrum under the wave. The data comes in a plain struct (Data); nothing here knows an engine. Every curve is a few hundred vertices: the whole picture stays
+// colour gradient, a 2D stack or a 3D perspective waterfall (`view3d`) of the wavetable's frames behind the current one (tokens `wave3d*` and `Detail::stackFrames3d`; unison hairlines are omitted
+// in 3D so the depth layers stay legible), the unison voices as hairlines around the main curve in 2D, the min / max picture of a sample, the loop range, the grain window, a faint spectrum under
+// the wave. The data comes in a plain struct (Data); nothing here knows an engine. Every curve is a few hundred vertices (back frames are decimated above 512 points): the whole picture stays
 // inside the frame budget measured on the device (docs/MPC.md "Observed on the device", D plan trial 17).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later

@@ -12,14 +12,15 @@ The pictures of an oscillator (a wave, a wavetable stack, unison voices, a sampl
 |---|---|---|
 | `kind` | `None, Wave, MinMax, Spectrum, Message, Noise` | `None` |
 | `cycle`, `cycleMax`, `n` | wave: `n` samples of one period (-1 to 1); MinMax: lower and upper row; Spectrum: dB values | null, 0 |
-| `stack[kMaxStack = 9]`, `numStack`, `pos` | wavetable frames at i / (numStack - 1) and the current position 0 to 1 | none |
-| `voices`, `detune`, `blend` | unison fan | 1, 0, 0 |
+| `stack[kMaxStack = 32]`, `numStack`, `pos` | wavetable frames at i / (numStack - 1) and the current position 0 to 1 | none |
+| `voices`, `detune`, `blend` | unison fan (drawn in 2D; omitted in 3D so depth layers remain clear) | 1, 0, 0 |
 | `loopOn`, `loopStart`, `loopEnd`, `grain`, `grainPos`, `grainSize`, `playhead` | sample and granular marks (`playhead` < 0 = unknown) | false, 0, 1, false, 0, 0, -1 |
 | `heads[kMaxHeads = 8]`, `numGrainsLive`, `liveGrainPos[32]`, `liveGrainLife[32]`, `phases[8]`, `noiseHead` | live read-outs of the engine (all optional, < 0 = none) | none |
 | `spectrum`, `numSpectrum` | the faint spectrum under a wave (magnitudes 0 to 1) | null |
 | `colour` | the instance colour `0xRRGGBB` | `0x2ee6f0` |
 | `message` | text for `Kind::Message` | "" |
 | `noiseColour`, `dim` | noise picture 0 (white) to 8; `dim` = source switched off (a veil and an OFF tag) | 0, false |
+| `view3d` | `true`: draw a perspective 3D wavetable waterfall instead of the 2D stack when frames differ (`Kind::Wave`) | `false` |
 | `area` | the plot area the picture is drawn in, edge to edge (the Play page: `playrows::plotRect (display)`, below the header band that holds the power button and the route choice); empty = the display rectangle with its 8 px margin (the full screens and pages) | empty |
 
 `display::Module`: `rect`, `plot`, `env` (true = envelope), `highlighted`, `title`, `v` (n values 0 to 1), `n`, `dot` (< 0 = none).
@@ -29,7 +30,7 @@ The pictures of an oscillator (a wave, a wavetable stack, unison voices, a sampl
 The Play page's displays have a header band at the top (`playrows::kBandH`, 72 px) with the header controls in it; the picture is drawn below it (`display::Data::area`, `lfodisplay::plotRect` of the Play page, `EnvGraph::plotArea`), so no curve runs under a header control. The functions take the rectangle: `display::draw (sb, rect, data, cached = true)`. No minimum is enforced; the pages give them the display rectangle (`playrows::displayRect (third)`, 292 px high on the Play page).
 
 ## Touch and knob behaviour
-None. Interaction comes from the controls around it.
+`display::draw` itself has no touch. On the standalone OSC tab root page (`shell-mpc/overlay/osc_page.h`), when the oscillator is a multi-frame wavetable (`Kind::wavetable`, not `Sub`, and `framesDiffer` is true), the overlay draws a 56 x 56 px touch target in the bottom-right corner of `osc_.displayRect()` (`{ r.right() - 56, r.bottom() - 56, 56, 56 }`) with a theme-token pill (`"3D"` when 2D is shown, `"2D"` when 3D is shown). Tapping it (Down + Up inside the rect, cancelled if moved > 6 px) toggles `IInstanceView::tabView(kTabViewWave3d)` (chunk-saved `mpcTabView.wave3d`, default `0` = 2D) and forces an immediate display recompute; per rule 18, this viewing toggle stays operable when the oscillator is off. The Play page's compact oscillator view (`PlayView`) uses the same `OscDisplay` and renders in 3D when `wave3d` is `1`, without a toggle.
 
 ## Q-Link
 Not applicable.
@@ -37,7 +38,8 @@ Not applicable.
 ## Options and variants
 - `cached` true: the data is a cached cell (drawn again only when the data changes); false: drawn with the picture each time (a display whose data changes every picture, a knob dragged along a wavetable position).
 - `drawLive (sb, rect, data)` draws the live readouts over `draw`. When the RND trace settles, `traceMarkerCached` folds its last marker into the cached trace. `traceHasSignal` keeps a real flat trace visible in place of the resting style illustration.
-- Level of detail (`theme::D()`): "reduced" has 3 stack frames, 2 unison hairlines, no spectrum, no glow.
+- Level of detail (`theme::D()`): "full" has 7 2D stack frames / 24 3D waterfall frames (`stackFrames3d`), 6 unison hairlines, spectrum and glow; "reduced" has 3 2D stack frames / 12 3D waterfall frames, 2 unison hairlines, no spectrum, no glow.
+- 3D waterfall Look tokens (`theme::Look` in `theme.h` / `theme_tokens.h` / `components/sizes.json`): `wave3dDepthX` (0.22), `wave3dDepthY` (0.38), `wave3dShrink` (0.55), `wave3dFillAlpha` (38), `wave3dFillAlphaBack` (14), `wave3dLineAlpha` (200), `wave3dLineAlphaBack` (60). Frame `i` (0 = back, `N - 1` = front) projects with depth `z = (N - 1 - i) / (N - 1)` and scale `s = 1 - z * (1 - wave3dShrink)`, shifting right by `z * wave3dDepthX * iw` and rising by `z * wave3dDepthY * plotHeight` from a baseline sized so top of back frame and bottom of front frame stay inside the plot rect. Two thin `T.grid` floor side rails connect front and back baseline corners; `d.cycle` is drawn at its interpolated depth `z = 1 - d.pos` with `glowLine`, and neighbouring frames light up by `lit`. Unison hairlines are omitted in 3D; back frames are decimated to <= 256 points if `m > 512`.
 - A new display kind: add a `Kind` and a case in `draw`.
 
 ## Minimal example
