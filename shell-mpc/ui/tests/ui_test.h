@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "../ui.h"
+#include "theme_test_helper.h"
 #include "../../overlay/scene_cpu.h"
 
 namespace uit {

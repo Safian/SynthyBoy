@@ -203,6 +203,7 @@ if(NOT CMAKE_CROSSCOMPILING)
     target_link_libraries(mixer_binding_host PRIVATE synthyboy_core Threads::Threads)
     target_compile_features(mixer_binding_host PRIVATE cxx_std_17)
     target_compile_options(mixer_binding_host PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_definitions(mixer_binding_host PRIVATE SYNTHYBOY_REPO_ROOT="${CMAKE_SOURCE_DIR}")
 
 
 
@@ -331,6 +332,7 @@ if(NOT CMAKE_CROSSCOMPILING)
     target_link_libraries(controller_review_host PRIVATE synthyboy_core Threads::Threads)
     target_compile_features(controller_review_host PRIVATE cxx_std_17)
     target_compile_options(controller_review_host PRIVATE -Wall -Wextra)
+    target_compile_definitions(controller_review_host PRIVATE SYNTHYBOY_REPO_ROOT="${CMAKE_SOURCE_DIR}")
 
     add_executable(chunk_review_host EXCLUDE_FROM_ALL tests/chunk_review_host.cpp)
     target_include_directories(chunk_review_host PRIVATE
@@ -354,6 +356,14 @@ if(NOT CMAKE_CROSSCOMPILING)
     target_compile_features(device_profile_host PRIVATE cxx_std_17)
     target_compile_options(device_profile_host PRIVATE -Wall -Wextra -Wpedantic)
     add_test(NAME device_profile_host COMMAND device_profile_host)
+
+    # Runtime theme token loader and minimal JSON parser (ui/theme_json.h, ui/theme_loader.h)
+    add_executable(theme_loader_host EXCLUDE_FROM_ALL tests/theme_loader_host.cpp)
+    target_include_directories(theme_loader_host PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/ui")
+    target_compile_features(theme_loader_host PRIVATE cxx_std_17)
+    target_compile_options(theme_loader_host PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_definitions(theme_loader_host PRIVATE SYNTHYBOY_REPO_ROOT="${CMAKE_SOURCE_DIR}")
+    add_test(NAME theme_loader_host COMMAND theme_loader_host)
 
 endif()
 

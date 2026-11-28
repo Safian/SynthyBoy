@@ -19,6 +19,7 @@
 #include "../drm_interfaces.h"
 #include "../overlay_layout.h"
 #include "../renderer.h"
+#include "../../ui/tests/theme_test_helper.h"
 
 namespace ovt {
 
