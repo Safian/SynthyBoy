@@ -147,6 +147,34 @@ class OscAbcLayoutTests(unittest.TestCase):
         self.assertEqual(level["Osc Native Level Osc B"], (8, 72, 202, 48))
         self.assertEqual(pan["Osc Native Pan Osc C"], (8, 128, 202, 48))
 
+    def test_side_label_dials_have_both_labels_left_aligned_at_one_x(self):
+        used = set()
+        for key in ("oscNativeAbcSettings", "oscNativeLevelLayer", "oscNativePanLayer", "oscNativeTune"):
+            for entry in self.defs[key]["componentsData"]:
+                used.add(entry["componentData"]["type"])
+        # the level / pan layers hold the compact cells (possibly behind a NativeInactive twin)
+        for key in list(used):
+            for entry in self.defs.get(key, {}).get("componentsData", []):
+                used.add(entry["componentData"]["type"])
+        checked = 0
+        for key in sorted(used):
+            comps = self.defs.get(key, {}).get("componentsData", [])
+            if not any(c["componentData"]["type"] == "Knob" for c in comps):
+                continue
+            knob = [c for c in comps if c["componentData"]["type"] == "Knob"][0]
+            labels = {c["componentData"]["name"]: c for c in comps if c["componentData"]["type"] == "Label"}
+            if "name" not in labels or "value" not in labels:
+                continue
+            kb, nb, vb = _bounds(knob), _bounds(labels["name"]), _bounds(labels["value"])
+            if nb[0] < kb[0] + kb[2]:
+                continue   # the labels are not at the side of the knob
+            checked += 1
+            self.assertEqual(nb[0], vb[0], f"{key}: caption x {nb[0]} != value x {vb[0]}")
+            for name in ("name", "value"):
+                just = labels[name]["componentData"]["data"]["textStyle"]["justification"]
+                self.assertTrue(just.startswith("left"), f"{key}: {name} label is '{just}'")
+        self.assertGreater(checked, 4)
+
     def test_sub_and_noise_are_unchanged(self):
         self.assertEqual(_sub_noise_signature(self.defs, self.tui), SUB_NOISE_SHA256)
         pan = {e["componentData"]["name"]: _bounds(e) for e in self.defs["oscNativePanLayer"]["componentsData"]}

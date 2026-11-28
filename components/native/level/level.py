@@ -556,6 +556,7 @@ def compact_level_definition(template=None, skins_dir=None):
             font = control["data"].setdefault("textStyle", {}).setdefault("font", {})
             font["height"] = _style_size('level.compact_level_definition.font.height.offset1')
             apply_dial_text_style(control["data"]["textStyle"])
+            control["data"]["textStyle"]["justification"] = "left verticallyCentred"
 
     definition["actions"] = [
         a for a in definition.get("actions", []) if a.get("handler") != "Show Overlay"
@@ -568,6 +569,7 @@ def compact_level_definition(template=None, skins_dir=None):
     if "value" not in controls:
         val = _value_label("value", COMPACT_48_RECTS["value"], _style_size('level.compact_level_definition._value_label'))
         apply_dial_text_style(val["componentData"]["data"]["textStyle"])
+        val["componentData"]["data"]["textStyle"]["justification"] = "left verticallyCentred"   # side-label dial: the value stands under the caption, left aligned (owner, 2026-11-29)
         definition["componentsData"].append(val)
     return definition
 
