@@ -370,10 +370,6 @@ public:
     unsigned long qWriteCount() const noexcept override { return qWrites.load(); }
     std::atomic<int> uiWrites { 0 };
     void requestOverlayReport() noexcept override { reportRequests.fetch_add (1); }
-    /** The ring of the output (the spectrum view); only when `hasRing` is set, like a plugin built without the spectrum has none. */
-    const synthyboy_mpc::SpectrumRing* spectrumRing() const noexcept override { return hasRing.load() ? &ring : nullptr; }
-    synthyboy_mpc::SpectrumRing ring;
-    std::atomic<bool> hasRing { false };
     std::atomic<int> reportRequests { 0 };
     std::shared_ptr<const synthyboy::StateContent> content() const override { std::lock_guard<std::mutex> g (cmu); return contentPtr; }
     std::shared_ptr<const synthyboy::own::ContentSet> preparedOsc;

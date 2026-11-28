@@ -85,20 +85,17 @@
 #include "synthyboy/readout.h"
 #endif
 
-// Live spectrum (docs/MPC.md "Spectrum"). Compile switch SYNTHYBOY_MPC_SPECTRUM (CMake option of the same name; the source default is 0: with 0 nothing below the switch is
-// compiled and the plugin is exactly the one without this code). Needs SYNTHYBOY_MPC_LFO_LIVE: it runs on that display thread. 32 more display-only parameters "Spectrum 1" ..
-// "Spectrum 32" follow the four LFO cursors (index paramCount() + 4 .. + 35), never in the mirror, the state or a preset, not automatable, writes are ignored. The audio
-// thread copies the mono sum of its output into a lock-free ring (spectrum.h) and does nothing else; on every tick of the display thread the newest 2048 samples go through
-// an FFT, 32 logarithmic bands (30 Hz .. 18 kHz) and the smoothing, are quantised to 1/64 and every changed column is reported with audioMasterAutomate (at most 32 calls a
-// tick, none while all columns are at the floor).
+// The spectrum display is removed (owner, 2026-11-28). Compile switch SYNTHYBOY_MPC_SPECTRUM (CMake option of the same name) keeps its 32 display-only parameters "Spectrum 1" ..
+// "Spectrum 32" after the four LFO cursors as PLACEHOLDERS (they always read 0, never in the mirror, the state or a preset, not automatable, writes are ignored): every later
+// parameter keeps its index, which the skin binds by number. Nothing analyses the output any more.
 #ifndef SYNTHYBOY_MPC_SPECTRUM
 #define SYNTHYBOY_MPC_SPECTRUM 0
 #endif
 #if SYNTHYBOY_MPC_SPECTRUM
 #if !SYNTHYBOY_MPC_LFO_LIVE
-#error "SYNTHYBOY_MPC_SPECTRUM needs SYNTHYBOY_MPC_LFO_LIVE (it runs on the display thread)"
+#error "SYNTHYBOY_MPC_SPECTRUM needs SYNTHYBOY_MPC_LFO_LIVE (the placeholders follow the LFO cursors)"
 #endif
-#include "spectrum.h"
+#include "spectrum_bands.h"
 #endif
 
 // Pad pressure to Filter 1 cutoff (docs/MPC.md "Pad pressure"). Compile switch SYNTHYBOY_MPC_PAD_PRESSURE (CMake option of the same name, ON in shell-mpc; the source
@@ -948,9 +945,6 @@ struct PluginInstance
             inst.overlayAsked.store (true, std::memory_order_release);
             inst.overlayReportDue.store (true, std::memory_order_release);
         }
-#if SYNTHYBOY_MPC_LFO_LIVE && SYNTHYBOY_MPC_SPECTRUM
-        const synthyboy_mpc::SpectrumRing* spectrumRing() const noexcept override { return &inst.spectrumRing; }   // the audio thread writes it; the spectrum view of the overlay thread reads it
-#endif
         PluginInstance& inst;
     };
     OverlayView overlayView { *this };
@@ -3283,20 +3277,17 @@ struct PluginInstance
     std::atomic<int> reapState { 0 };
     static constexpr int kLiveJoinMs = 1500;   // how long effClose waits for the display thread (a host call, a sample read: both stop at the closing flag)
 #if SYNTHYBOY_MPC_SPECTRUM
-    synthyboy_mpc::SpectrumRing spectrumRing;                                  // written by the audio thread, read by the display thread
-    std::atomic<double> spectrumRate { 44100.0 };                              // the sample rate for the display thread (sampleRate itself is the host thread's)
-    std::atomic<float> spectrumValue[synthyboy_mpc::kSpectrumCount] {};        // the quantised column values, 0 .. 1
     static constexpr int kLiveParams = synthyboy_mpc::kLfoLiveCount + synthyboy_mpc::kSpectrumCount;
 #else
     static constexpr int kLiveParams = synthyboy_mpc::kLfoLiveCount;
 #endif
 
-    /** Display parameter n (0 .. kLiveParams - 1; the LFO cursors first, then the spectrum columns): the value the host reads. */
+    /** Display parameter n (0 .. kLiveParams - 1; the LFO cursors first, then the spectrum placeholders, which read 0): the value the host reads. */
     float liveRead (int n) const noexcept
     {
 #if SYNTHYBOY_MPC_SPECTRUM
         if (n >= synthyboy_mpc::kLfoLiveCount)
-            return spectrumValue[n - synthyboy_mpc::kLfoLiveCount].load (std::memory_order_relaxed);
+            return 0.0f;
 #endif
         return liveValue[n].load (std::memory_order_relaxed);
     }
@@ -3350,10 +3341,6 @@ struct PluginInstance
         const std::chrono::milliseconds idle (100);   // nothing sounds: a look ten times a second, no call to the host
         int last[synthyboy_mpc::kLfoLiveCount] = {};
         mpckit::DisplayThread display (this, "sb-lfo-display", { active, idle });
-#if SYNTHYBOY_MPC_SPECTRUM
-        synthyboy_mpc::SpectrumAnalyser analyser;   // allocates here, once, on this thread
-        float specLast[synthyboy_mpc::kSpectrumCount] = {};
-#endif
 #if defined(__linux__)
         unsigned cpuPlanSeen = 0;   // applied on the passes of run () only: run () resets the affinity first (useNormalScheduling), so a call here would mark the plan seen and be undone
         display.addUnguarded ([&] { synthyboy_mpc::overlay::Service::applyCpusToThisThread (cpuPlanSeen); });
@@ -3403,25 +3390,8 @@ struct PluginInstance
                 (void) e;
                 (void) first;
             }
-            display.setBusy (anyActive);   // the grid of the next tick: the short period while a cursor moves (the spectrum below may add to it)
+            display.setBusy (anyActive);   // the grid of the next tick: the short period while a cursor moves 
         });
-#if SYNTHYBOY_MPC_SPECTRUM
-        display.add ("spectrum", [&]
-        {
-                        float q[synthyboy_mpc::kSpectrumCount];
-            analyser.tick (spectrumRing, spectrumRate.load (std::memory_order_relaxed), q);
-            bool anyActive = display.busy();
-            for (int k = 0; k < synthyboy_mpc::kSpectrumCount; ++k)
-            {
-                anyActive = anyActive || q[k] != 0.0f;
-                if (q[k] == specLast[k])
-                    continue;
-                specLast[k] = q[k];
-                spectrumValue[k].store (q[k], std::memory_order_relaxed);
-            }
-            display.setBusy (anyActive);
-        });
-#endif
         display.run ([this] { return liveStop.load (std::memory_order_relaxed) || closing.load (std::memory_order_acquire); },
                      [this] { return hostKnows.load (std::memory_order_acquire); });   // not ready: the host has not called us yet, so it may not hold this effect's pointer: no callback before it does, and no report is taken out of its flag meanwhile (robustness review F12)
     }
@@ -5168,9 +5138,6 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
             e->initialDelay = static_cast<VstInt32> ((inst->engine ? inst->engine->latencySamples() : 0) + (inst->outputStage.limiter() ? synthyboy::OutputStage::lookaheadFor (opt) : 0));
             inst->latencyReported.store (e->initialDelay, std::memory_order_relaxed);
             inst->overlayRate.store (opt, std::memory_order_relaxed);
-#if SYNTHYBOY_MPC_SPECTRUM
-            inst->spectrumRate.store (opt, std::memory_order_relaxed);
-#endif
         }
         // Only store the rate; prepare is called in effMainsChanged
         return 1;
@@ -7393,7 +7360,7 @@ static float pluginGetParameter(AEffect* e, VstInt32 index)
 // ---------------------------------------------------------------------------
 
 // Isolated noinline render block so the compiler cannot hoist or sink inlined DSP arithmetic
-// (OutputStage::process, OutputPeak::note, SpectrumRing::push) across the caller's FlushDenormalsScope.
+// (OutputStage::process, OutputPeak::note) across the caller's FlushDenormalsScope.
 #if defined(__GNUC__) || defined(__clang__)
 __attribute__((noinline))
 #endif
@@ -7403,16 +7370,12 @@ static void renderAudioBlock(PluginInstance* inst, float* out0, float* out1, Vst
     inst->engine->process(inst->events.count > 0 ? inst->events.slots : nullptr,
                           static_cast<int>(inst->events.count),
                           out0, out1, sampleFrames);
-    // Make-up gain and the look-ahead peak limiter (output_stage.h; off: the gain only, no delay): what leaves here is what the host gets, so the spectrum below shows the same signal.
+    // Make-up gain and the look-ahead peak limiter (output_stage.h; off: the gain only, no delay): what leaves here is what the host gets.
     inst->outputStage.process (out0, out1, sampleFrames);
     if (inst->latencyNow() != inst->latencyReported.load (std::memory_order_relaxed))
         inst->latencyDirty.store (true, std::memory_order_release);   // told to the host by the next dispatcher call off the audio thread
     if (out0 != nullptr)
         synthyboy_mpc::outputPeak().note (out0, out1, sampleFrames);   // the peak for the status file (output_peak.h): one pass, relaxed atomics
-#if SYNTHYBOY_MPC_SPECTRUM
-    if (out0 != nullptr)
-        inst->spectrumRing.push (out0, out1, sampleFrames); // the only thing the audio thread does for the display: atomic stores into a preallocated ring
-#endif
 }
 
 static void pluginProcessReplacing(AEffect* e, float** /*inputs*/, float** outputs, VstInt32 sampleFrames)

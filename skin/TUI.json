@@ -7913,39 +7913,6 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Macro Spectrum Frame",
-        "type": "macroSpectrumFrame",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 0"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "8 72 1264 290",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675",
-         "IndexedEnabling/0/2/Parameter 3835"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
         "name": "Macro Header",
         "type": "macroHeader",
         "data": {

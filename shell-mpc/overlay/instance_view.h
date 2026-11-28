@@ -1,5 +1,5 @@
 // SynthyBoy - MPC overlay: IInstanceView, one plugin instance as the overlay and the overlay pages of SynthyBoy see it. The generic half is mpckit::IInstance (kit/instance.h); this class adds what is SynthyBoy's: the
-// live values of the engine, the content of the state, the spectrum ring, the Play selectors, the content browser, the pad pressure layer, the macro names. Split from curve_source.h: the filter curve (CurveSource) stays there.
+// live values of the engine, the content of the state, the Play selectors, the content browser, the pad pressure layer, the macro names. Split from curve_source.h: the filter curve (CurveSource) stays there.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
@@ -16,7 +16,6 @@
 #include "../native_fx_chain.h"
 #include "../native_fx_bands.h"
 #include "../native_play_env_lfo.h"
-#include "../spectrum.h"
 #include "../ui/clip_hold.h"
 #include "synthyboy/content_state.h"
 #include "synthyboy/content_store.h"
@@ -48,7 +47,7 @@ struct OscContentSnapshot
 };
 
 /** One plugin instance as the overlay sees it: the generic half is mpckit::IInstance (kit/instance.h: param, writeParam, sampleRate, bpm, setQGroup, setQVirtual, takeQVirtual, qWriteCount, qStatus, setUiFullOpen,
-    requestOverlayReport: the same signatures as before, documented there), this class adds what is SynthyBoy's (live values, content, spectrum, the Play selectors, pad pressure, ...). All methods are called from the overlay
+    requestOverlayReport: the same signatures as before, documented there), this class adds what is SynthyBoy's (live values, content, the Play selectors, pad pressure, ...). All methods are called from the overlay
     thread while the instance is registered; they must be lock free. */
 class IInstanceView : public mpckit::IInstance
 {
@@ -199,9 +198,6 @@ public:
     virtual std::shared_ptr<const synthyboy::StateContent> content() const { return nullptr; }
     virtual OscContentSnapshot oscContent() const { return { content(), nullptr }; }
     virtual const synthyboy::IContentStore* contentStore() const noexcept { return nullptr; }
-    /** The ring of the instance's output (the audio thread writes it, the spectrum view reads it). null: this instance has none (the build without the spectrum): the spectrum view has no data
-        and the plane stays off, the 32 meters of the skin stay visible. */
-    virtual const SpectrumRing* spectrumRing() const noexcept { return nullptr; }
     virtual bool nativePlayOscControls() const noexcept { return false; }
     virtual uint64_t playOscSelectionRevision() const noexcept { return 0; }
     virtual void setNativePlayOsc (const nativeui::playoscui::State&, const char* /*sourceName*/) noexcept {}

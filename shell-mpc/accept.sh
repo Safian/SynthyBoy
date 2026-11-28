@@ -141,11 +141,6 @@ $B/gpu_backend_host > $B/gpu-backend-host.log 2>&1 || { grep -E "^FAIL" $B/gpu-b
 # run-time discovery (discovery.h: the plane tables of BOTH devices, a busy plane, no free plane, the cores), the rotation found from the markers, the pace grid with a fake vblank clock, a plane another program takes
 c++ -std=c++17 -O1 -Wall -Wextra -Wpedantic -Werror -I core/include -I core/filters-serum/include -I core/shapes/include -I shell-mpc/overlay -o $B/display_host $OVSRC/display_host.cpp $OVCORE -lpthread || { echo "ACCEPT FAIL: display_host build"; exit 1; }
 $B/display_host > $B/display-host.log 2>&1 || { grep -E "^FAIL" $B/display-host.log; echo "ACCEPT FAIL: display_host (discovery of the display and the cores, rotation search, pace grid, lost plane)"; exit 1; }
-# the spectrum curve (shell-mpc/overlay/spectrum_curve.h: FFT of the overlay thread from the ring, 256 points, attack / release) and the spectrum view with a fake instance, the picture of both renderers, the controller
-c++ -std=c++17 -O1 -Wall -Wextra -Wpedantic -Werror -I shell-mpc/overlay -o $B/spectrum_curve_host $OVSRC/spectrum_curve_host.cpp -lpthread || { echo "ACCEPT FAIL: spectrum_curve_host build"; exit 1; }
-$B/spectrum_curve_host > $B/spectrum-curve-host.log 2>&1 || { grep -E "^FAIL" $B/spectrum-curve-host.log; echo "ACCEPT FAIL: spectrum_curve_host (the spectrum curve: sine, two sines, noise, silence, timing)"; exit 1; }
-c++ -std=c++17 -O1 -Wall -Wextra -Wpedantic -Werror -I core/include -I core/filters-serum/include -I core/shapes/include -I shell-mpc/overlay -o $B/spectrum_view_host $OVSRC/spectrum_view_host.cpp $OVCORE -lpthread || { echo "ACCEPT FAIL: spectrum_view_host build"; exit 1; }
-$B/spectrum_view_host > $B/spectrum-view-host.log 2>&1 || { grep -E "^FAIL" $B/spectrum-view-host.log; echo "ACCEPT FAIL: spectrum_view_host (the spectrum view: scene = CPU picture, no redraw at rest, the controller)"; exit 1; }
 # the page detector with real pictures of the Key 61 (the host's Q-Link panel over the right edge covers the right marker of the Play tab; the page must still be recognised)
 c++ -std=c++17 -O1 -Wall -Wextra -Wpedantic -Werror -I shell-mpc/overlay -DQLINK_FIXTURE=\"shell-mpc/overlay/tests/fixtures/qlink_panel_fixtures.bin\" -o $B/page_detector_host $OVSRC/page_detector_host.cpp || { echo "ACCEPT FAIL: page_detector_host build"; exit 1; }
 $B/page_detector_host > $B/page-detector-host.log 2>&1 || { grep -E "^FAIL" $B/page-detector-host.log; echo "ACCEPT FAIL: page_detector_host (the Play tab under the host's Q-Link panel)"; exit 1; }
@@ -168,7 +163,7 @@ A=${B}-asan
 cmake -S . -B "$A" -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DSYNTHYBOY_BUILD_TESTS=OFF "-DCMAKE_CXX_FLAGS=-fsanitize=address,undefined" "-DCMAKE_C_FLAGS=-fsanitize=address,undefined" > "$A.configure.log" 2>&1 &&
     cmake --build "$A" --target synthyboy_core > "$A.build.log" 2>&1 || { echo "ACCEPT FAIL: sanitized core build (see $A.configure.log and $A.build.log)"; exit 1; }
 ASAN_CORE=$(find "$A/core" -name '*.a' | tr '\n' ' ')
-for t in qlink_panel_host views_host gpu_backend_host spectrum_view_host display_host cell_plan_host cell_cache_host controller_review_host; do
+for t in qlink_panel_host views_host gpu_backend_host display_host cell_plan_host cell_cache_host controller_review_host; do
     c++ -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Werror -fsanitize=address,undefined -I core/include -I core/filters-serum/include -I core/shapes/include -I shell-mpc/overlay -I shell-mpc/ui -o $B/${t}_asan $OVSRC/$t.cpp $ASAN_CORE -lpthread || { echo "ACCEPT FAIL: $t asan build"; exit 1; }
     $B/${t}_asan > $B/$t-asan.log 2>&1 || { grep -E "^FAIL|ERROR|runtime error" $B/$t-asan.log | head; echo "ACCEPT FAIL: $t under AddressSanitizer / UBSan"; exit 1; }
     grep -qE "ERROR: AddressSanitizer|runtime error" $B/$t-asan.log && { grep -E "ERROR: AddressSanitizer|runtime error" $B/$t-asan.log | head -5; echo "ACCEPT FAIL: $t under AddressSanitizer / UBSan"; exit 1; }
@@ -206,11 +201,7 @@ $B/play_restore_host "$LIB" > $B/play-restore.log 2>&1 || { grep -E "^FAIL" $B/p
 c++ -std=c++17 -O1 -Wall -Wextra -Werror -I core/include -I core/filters-serum/include -I core/shapes/include -I shell-mpc -I $MPC_SDK/framework -o $B/close_stress_host shell-mpc/tests/close_stress_host.cpp $OVCORE -lpthread || { echo "ACCEPT FAIL: close_stress_host build"; exit 1; }
 $B/close_stress_host "$LIB" 120 > $B/close-stress.log 2>&1 || { grep -E "^FAIL" $B/close-stress.log; echo "ACCEPT FAIL: close_stress_host (host called after effClose)"; exit 1; }
 grep -q "Overlay Instance" "$LIB" || { echo "ACCEPT FAIL: the build has no Overlay Instance parameter"; exit 1; }
-# live spectrum (SYNTHYBOY_MPC_SPECTRUM): the band mapping and the analyser on known signals
-c++ -std=c++17 -O1 -Wall -Wextra -Werror -I shell-mpc -o $B/spectrum_bands_host shell-mpc/tests/spectrum_bands_host.cpp || { echo "ACCEPT FAIL: spectrum_bands_host build"; exit 1; }
-$B/spectrum_bands_host > $B/spectrum-bands.log 2>&1 || { grep -E "^FAIL" $B/spectrum-bands.log; echo "ACCEPT FAIL: spectrum_bands_host"; exit 1; }
-c++ -std=c++17 -O1 -Wall -Wextra -Werror -I shell-mpc -o $B/spectrum_host shell-mpc/tests/spectrum_host.cpp -lpthread || { echo "ACCEPT FAIL: spectrum_host build"; exit 1; }
-$B/spectrum_host > $B/spectrum-host.log 2>&1 || { grep -E "^FAIL" $B/spectrum-host.log; echo "ACCEPT FAIL: spectrum_host"; exit 1; }
+# the 32 placeholder parameters "Spectrum n" keep the later parameter indices (the spectrum display is removed)
 grep -q "Spectrum %d" "$LIB" || { echo "ACCEPT FAIL: the build has no spectrum code"; exit 1; }
 # pad pressure to Filter 1 cutoff (SYNTHYBOY_MPC_PAD_PRESSURE): pad_pressure.h and the plugin in the own engine (the pressure opens the filter)
 c++ -std=c++17 -O1 -Wall -Wextra $LIVEINC -o $B/pad_pressure_host shell-mpc/tests/pad_pressure_host.cpp $B/core/libsynthyboy_core.a $B/core/shapes/libsynthyboy_shapes.a -lpthread || { echo "ACCEPT FAIL: pad_pressure_host build"; exit 1; }
@@ -221,24 +212,6 @@ $B/host_sim "$LIB" dump 2>/dev/null | grep -q "Pad Pressure Amount" || { echo "A
 TL=${B}-live-tsan
 cmake -S . -B $TL -G Ninja $BASE_OPTS -DCMAKE_BUILD_TYPE=RelWithDebInfo -DSYNTHYBOY_BUILD_TESTS=OFF -DSYNTHYBOY_BUILD_MPC_SHELL=ON -DMPC_SDK_DIR="$MPC_SDK" "-DCMAKE_CXX_FLAGS=-fsanitize=thread -g" "-DCMAKE_C_FLAGS=-fsanitize=thread -g" "-DCMAKE_MODULE_LINKER_FLAGS=-fsanitize=thread" > $TL.configure.log 2>&1 && cmake --build $TL --target synthyboy_mpc > $TL.build.log 2>&1 || { tail -30 $TL.build.log; echo "ACCEPT FAIL: ThreadSanitizer build of the LFO display"; exit 1; }
 TLLIB=$(find $TL -name '*synthyboy_mpc*.dylib' -o -name '*synthyboy_mpc*.so' | head -1)
-# the spectrum ring (audio thread writes, display thread reads) and the plugin with the spectrum under ThreadSanitizer
-c++ -std=c++17 -O1 -g -fsanitize=thread -I shell-mpc -o $TL/spectrum_host shell-mpc/tests/spectrum_host.cpp -lpthread || { echo "ACCEPT FAIL: tsan spectrum_host build"; exit 1; }
-run_tsan "$TL/spectrum-host.log" $TL/spectrum_host
-for f in $TL/spectrum-host.log; do
-    if grep -q "WARNING: ThreadSanitizer" $f; then
-        grep -A14 "WARNING: ThreadSanitizer" $f | grep -E "#[0-1] " | sed 's/ (.*//' | sort | uniq -c | sort -rn | head -20
-        echo "ACCEPT FAIL: data races in the spectrum (full report: $f)"; exit 1
-    fi
-    grep -q "^FAIL" $f && { grep "^FAIL" $f; echo "ACCEPT FAIL: tsan spectrum test ($f)"; exit 1; }
-done
-# the spectrum curve with the audio thread pushing into the ring while the overlay thread analyses (ThreadSanitizer)
-c++ -std=c++17 -O1 -g -fsanitize=thread -I shell-mpc/overlay -o $TL/spectrum_curve_host shell-mpc/overlay/tests/spectrum_curve_host.cpp -lpthread || { echo "ACCEPT FAIL: tsan spectrum_curve_host build"; exit 1; }
-run_tsan "$TL/spectrum-curve.log" $TL/spectrum_curve_host
-if grep -q "WARNING: ThreadSanitizer" $TL/spectrum-curve.log; then
-    grep -A14 "WARNING: ThreadSanitizer" $TL/spectrum-curve.log | grep -E "#[0-1] " | sed 's/ (.*//' | sort | uniq -c | sort -rn | head -20
-    echo "ACCEPT FAIL: data races in the spectrum curve (full report: $TL/spectrum-curve.log)"; exit 1
-fi
-grep -q "^FAIL" $TL/spectrum-curve.log && { grep "^FAIL" $TL/spectrum-curve.log; echo "ACCEPT FAIL: tsan spectrum_curve_host"; exit 1; }
 # pad pressure under ThreadSanitizer (the settings are written by the host thread and read by the audio thread through the engine's atomic)
 c++ -std=c++17 -O1 -g -fsanitize=thread $LIVEINC -o $TL/pad_pressure_host shell-mpc/tests/pad_pressure_host.cpp $TL/core/libsynthyboy_core.a $TL/core/shapes/libsynthyboy_shapes.a -lpthread || { echo "ACCEPT FAIL: tsan pad_pressure_host build"; exit 1; }
 run_tsan "$TL/pad-pressure.log" $TL/pad_pressure_host "$TLLIB" own overlay

@@ -12,7 +12,7 @@
 namespace synthyboy_mpc { namespace overlay { namespace testlayout {
 
 using layout::View;
-constexpr int kNumViews = 12;
+constexpr int kNumViews = 11;
 constexpr View kViews[kNumViews] = {
     { "filter1", 0, 1, { 56, 124, 1168, 232 }, true, { { { 66, 134, 6, 6 }, 0x103a2c, 0x1e1d1e }, { { 1208, 134, 6, 6 }, 0x3a1064, 0x1e1d1e } }, { 78, 134, 6, 6 } },   // tab "Filter 1"
     { "lfo1", 1, 1, { 340, 140, 600, 240 }, true, { { { 350, 150, 6, 6 }, 0x1e3a2c, 0x1e1d1e }, { { 924, 150, 6, 6 }, 0x3a1e64, 0x1e1d1e } }, { 362, 150, 6, 6 } },   // tab "LFO 1"
@@ -22,7 +22,6 @@ constexpr View kViews[kNumViews] = {
     { "osc1", 2, 1, { 384, 140, 512, 240 }, true, { { { 394, 150, 6, 6 }, 0x3a3a2c, 0x1e1d1e }, { { 880, 150, 6, 6 }, 0x3a3a64, 0x1e1d1e } }, { 406, 150, 6, 6 } },   // tab "Osc 1"
     { "osc2", 2, 2, { 384, 140, 512, 240 }, true, { { { 394, 150, 6, 6 }, 0x413a2c, 0x1e1d1e }, { { 880, 150, 6, 6 }, 0x3a4164, 0x1e1d1e } }, { 406, 150, 6, 6 } },   // tab "Osc 2"
     { "osc3", 2, 3, { 384, 140, 512, 240 }, true, { { { 394, 150, 6, 6 }, 0x483a2c, 0x1e1d1e }, { { 880, 150, 6, 6 }, 0x3a4864, 0x1e1d1e } }, { 406, 150, 6, 6 } },   // tab "Osc 3"
-    { "spectrum", 4, 1, { 36, 590, 1208, 136 }, true, { { { 67, 594, 6, 6 }, 0x6b3a2c, 0x1e1d1e }, { { 1207, 594, 6, 6 }, 0x3a6b64, 0x1e1d1e } }, { 105, 594, 6, 6 } },   // tab "Macros"
     { "play1", 5, 1, { 23, 124, 1234, 190 }, true, { { { 33, 134, 6, 6 }, 0x723a2c, 0x1e1d1e }, { { 1241, 134, 6, 6 }, 0x3a7264, 0x1e1d1e } }, { 45, 134, 6, 6 } },   // tab "Play"
     { "play2", 5, 2, { 23, 124, 1234, 190 }, true, { { { 33, 134, 6, 6 }, 0x793a2c, 0x1e1d1e }, { { 1241, 134, 6, 6 }, 0x3a7964, 0x1e1d1e } }, { 45, 134, 6, 6 } },   // tab "Play Env"
     { "play3", 5, 3, { 23, 124, 1234, 190 }, true, { { { 33, 134, 6, 6 }, 0x803a2c, 0x1e1d1e }, { { 1241, 134, 6, 6 }, 0x3a8064, 0x1e1d1e } }, { 45, 134, 6, 6 } },   // tab "Play LFO"

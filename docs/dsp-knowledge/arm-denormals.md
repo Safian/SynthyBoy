@@ -3,7 +3,7 @@
 ## Render Entry Point and FP State Scope
 
 - The MPC VST2 shell exports `VSTPluginMain` (`shell-mpc/synthyboy_mpc.cpp`) and registers `pluginProcessReplacing` (`effect->processReplacing`); `process` and `processDoubleReplacing` are null.
-- `pluginProcessReplacing` queries host transport (`audioMasterGetTime`), drains/sorts `EventInbox`, and then enters `synthyboy_mpc::FlushDenormalsScope` (`shell-mpc/denormal_scope.h`) around an out-of-line (`__attribute__((noinline))`) `renderAudioBlock` call that runs `OwnEngine::process`, `OutputStage::process`, `OutputPeak::note`, and `SpectrumRing::push`.
+- `pluginProcessReplacing` queries host transport (`audioMasterGetTime`), drains/sorts `EventInbox`, and then enters `synthyboy_mpc::FlushDenormalsScope` (`shell-mpc/denormal_scope.h`) around an out-of-line (`__attribute__((noinline))`) `renderAudioBlock` call that runs `OwnEngine::process`, `OutputStage::process` and `OutputPeak::note` (the `SpectrumRing::push` of earlier builds was removed with the spectrum display on 2026-11-28).
 - Placing `FlushDenormalsScope` after `audioMasterGetTime` ensures host callbacks run in the host's FP mode and cannot clear `FZ` before `OwnEngine::process`. Calling `renderAudioBlock` out-of-line prevents compiler code motion of inlined `OutputStage` / `OutputPeak` register arithmetic across the `FPCR`/`FPSCR` writes (observed on Apple Clang `arm64` `-O2`: register-only `fmul` instructions with a live result read after the scope were sunk past `msr FPCR` when only a `"memory"` clobber separated them). `test: shell-mpc/tests/arm_denormal_check.cpp`
 
 ## ARM32 (`armv7`, Key 61) vs AArch64 (`arm64`, MPC XL)

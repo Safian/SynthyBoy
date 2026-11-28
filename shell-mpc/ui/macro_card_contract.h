@@ -20,7 +20,6 @@ inline constexpr Rect kTargetRect { 4, 178, 144, 56 };
 
 inline constexpr int kBarH = 64;
 inline constexpr Rect kTitleRect { 14, 4, 260, 56 };
-inline constexpr Rect kSpectrumRect { 8, 72, 1264, 290 };
 
 inline constexpr std::array<Point, 8> kCardPositions {{
     { 8, 382 },
