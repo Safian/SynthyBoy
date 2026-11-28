@@ -92,6 +92,7 @@ std::vector<std::unique_ptr<Wavetable>> makeTables (TestRng& r)
         }
         v.push_back (std::make_unique<Wavetable>());
         v.back()->build (cc, ss, true);
+        v.back()->buildSpectrum();
     }
     return v;
 }
@@ -638,6 +639,7 @@ Wavetable randomTable (TestRng& r, int frames)
     }
     Wavetable wt;
     wt.build (cc, ss, false);
+    wt.buildSpectrum();
     return wt;
 }
 

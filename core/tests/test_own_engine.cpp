@@ -555,9 +555,17 @@ TEST (own_builtin_tables_match_the_checkpoints)
         CHECK (wt != nullptr);
         if (wt == nullptr)
             continue;
+        const own::Wavetable::KeyPair kp = wt->locate (static_cast<float> (r.frame));
+        const float sc = wt->scale();
+        const int16_t* a = wt->cycle (kp.a, 0);
+        const int16_t* b = (wt->numKeys() > 1 && kp.w > 0.0f) ? wt->cycle (kp.a + 1, 0) : nullptr;
         for (int i = 0; i < 12; ++i)
-            if (!CHECK_NEAR (wt->cycle (r.frame, 0)[idx[i]], r.x[i], 2.0e-4))
-                std::printf ("    entry %d frame %d sample %d\n", r.entry, r.frame, idx[i]);
+        {
+            const float va = static_cast<float> (a[idx[i]]) * sc;
+            const float val = b != nullptr ? va + (static_cast<float> (b[idx[i]]) * sc - va) * kp.w : va;
+            if (!CHECK_NEAR (val, r.x[i], 5.0e-3))
+                std::printf ("    entry %d frame %d sample %d (got %.6f expected %.4f)\n", r.entry, r.frame, idx[i], static_cast<double> (val), r.x[i]);
+        }
     }
 }
 
@@ -576,11 +584,12 @@ TEST (own_wavetable_mip_level_taper_monotonic)
     const int n = own::Wavetable::size (m);
     CHECK (top > 20);
 
-    const float* cycle = wt->cycle (0, m);
+    const int16_t* cycle = wt->cycle (0, m);
     CHECK (cycle != nullptr);
     if (cycle == nullptr)
         return;
 
+    wt->buildSpectrum();
     const float* spec = wt->spectrum (0);
     CHECK (spec != nullptr);
     if (spec == nullptr)
@@ -590,6 +599,7 @@ TEST (own_wavetable_mip_level_taper_monotonic)
     const int hStart = static_cast<int> (0.7 * top);
     std::vector<double> ratio (static_cast<size_t> (top + 1), 0.0);
 
+    const double cycScale = static_cast<double> (wt->scale());
     for (int h = hStart; h <= top; ++h)
     {
         double c = 0.0, s = 0.0;
@@ -597,8 +607,9 @@ TEST (own_wavetable_mip_level_taper_monotonic)
         for (int i = 0; i < n; ++i)
         {
             const double angle = omega * static_cast<double> (i);
-            c += static_cast<double> (cycle[i]) * std::cos (angle);
-            s += static_cast<double> (cycle[i]) * std::sin (angle);
+            const double val = static_cast<double> (cycle[i]) * cycScale;
+            c += val * std::cos (angle);
+            s += val * std::sin (angle);
         }
         const double mag = (2.0 / static_cast<double> (n)) * std::sqrt (c * c + s * s);
         const double srcMag = std::sqrt (static_cast<double> (spec[h]) * static_cast<double> (spec[h])
