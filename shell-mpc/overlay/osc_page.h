@@ -163,7 +163,7 @@ public:
             {
                 const auto r = tuneArea();
                 if (! osc_.full().inactive())
-                    osc_.focusNativeTune (ev.y >= r.y + 98 && ev.x < r.x + 143, inst);
+                    osc_.focusNativeTune (ev.y >= r.y + 98 && ev.x < r.x + 125, inst);   // TRACK (125 px) is the bottom row of the card; MORE is a cell of its own
                 nativePress_ = osc_.nativeModTarget (ev.x, ev.y);
                 nativePointer_ = true;
                 pressX_ = ev.x;
