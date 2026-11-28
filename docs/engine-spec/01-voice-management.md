@@ -355,8 +355,7 @@ otherwise change level. Measured U = 3, w = 50 %: centre -8.78 dB, near outer vo
 
 ### 9.6 The "Serum" unison law (`oscN.unison.law` = 1, our extension)
 
-A measured table replaces 9.4 and 9.5 (fitted to the real Serum 2.1.5; `tools/ref-compare/fit_unison.py` has the fit, the numbers are
-in the engine source and can be read back black-box): per voice count a gain `g(U)` (U = 2: 0.3200, 3: 0.4384, 4: 0.4260, 5: 0.4139,
+A measured table replaces 9.4 and 9.5 (fitted to the real Serum 2.1.5, numbers in the engine source and readable black-box): per voice count a gain `g(U)` (U = 2: 0.3200, 3: 0.4384, 4: 0.4260, 5: 0.4139,
 6: 0.4021, 7: 0.3907, 8: 0.3796, 9: 0.3689, 10: 0.3584, 11: 0.3482, 12: 0.3384, 13: 0.3288, 14: 0.3194, 15: 0.3104, 16: 0.3016;
 U = 1: 1), centre-voice and outer-voice gain tables on the blend axis 0, 10, ..., 100 %:
 

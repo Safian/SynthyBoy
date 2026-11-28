@@ -84,3 +84,8 @@ measured: GCC 13.3 Release, 4 vCPU Xeon 2.1 GHz shared with other builds, `OwnEn
   (at tier low `FxChain::process` skips a rack whose input was exactly zero and whose output stayed below -120 dBFS, which is not bit identical and is the accepted low tier rule). A skip that is bit
   identical needs a proof that the state of every module of the rack is exactly zero and stays so (a reverb or delay tail only decays towards zero, and the latency delays `IntDelay` still hold their
   last input): not available, see TODO.md.
+
+## Sub oscillator vs a wavetable oscillator in the sub role (Key 61, 2026-11-28)
+
+- At 8 voices, tier low, the Sub (sine) adds 0.083 ms to the mean block time; Osc C in the same role (sine table, transpose -12, unison 1, no warp) adds 0.095 ms: 0.012 ms more (15 % more than the Sub, 0.4 % of the 2.902 ms block budget). With unison 7 that oscillator adds 0.205 ms. Interleaved, five runs per variant, no overlap between the variants, spread 0.002 .. 0.005 ms. `measured: .hw-local/mpc-perf/key61-sub-vs-osc-20261128/README.md`
+- Not measured: four oscillators with unison and warp together (no fourth oscillator exists), other presets and voice counts.

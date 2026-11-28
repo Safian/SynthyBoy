@@ -1,13 +1,10 @@
 # Performance Measurement Protocol and Benchmarks
 
-This directory contains the measurement protocol, baseline data, and reports for SynthyBoy performance benchmarks on target embedded devices (Akai MPC Key 61, Akai MPC XL) and desktop environments, as specified in `docs/plans/perf-measurement.md`.
+This directory contains the measurement protocol and performance notes for SynthyBoy benchmarks on target embedded devices (Akai MPC Key 61, Akai MPC XL) and desktop environments.
 
-## 1. Overview & Directory Contents
+## 1. Overview
 
-Performance results and regression baselines are version-controlled here:
-* `docs/perf/baseline-<device>.json`: Accepted 5-pass baseline results for automated regression gating on a device (e.g. `docs/perf/baseline-k61.json`, `docs/perf/baseline-xl.json`).
-* `docs/perf/sections-<device>.md`: Per-section DSP timing breakdown tables produced from `synthyboy_tier_bench --sections` (e.g. `sections-k61.md`, `sections-xl.md`).
-* `docs/perf/modules-<device>.md`: Catalog of standalone module costs produced from `synthyboy_tier_bench --modules` (e.g. `modules-k61.md`, `modules-xl.md`).
+Benchmark outputs and device baselines live alongside `.hw-local/mpc-perf/` using `synthyboy_tier_bench` (`--sections`, `--modules`).
 
 ---
 
@@ -156,8 +153,8 @@ Run the private `.hw-local/mpc-perf/noteon-burst/run-noteon-burst.sh LABEL BASEL
   - `NO-CHANGE-PROVEN`: Otherwise.
   - A claimed gain is accepted only when both millisecond timings and PMU cycles demonstrate `GAIN`.
 
-### Automated Regression Gate (`scripts/perf-gate.py`)
-Compares a 3-pass test run against the 5-pass baseline stored in `docs/perf/baseline-<device>.json`.
+### Automated Regression Thresholds
+Compares a 3-pass test run against the 5-pass baseline:
 
 | Metric | Failure Threshold |
 |---|---|

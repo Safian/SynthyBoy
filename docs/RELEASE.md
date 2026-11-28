@@ -83,20 +83,14 @@ On the MPC XL, programmatically generated `.xpl` preset files placed directly in
 
 The build script `scripts/build-mpc.sh` supports packaging XPL presets via the `--xpl-presets <xl|k61|both|off>` option (default: `xl`):
 ```bash
-scripts/build-mpc.sh --xpl-presets xl --dump-tool build-native/shell-mpc/dump_mpc_chunks
+scripts/build-mpc.sh --xpl-presets xl
 ```
 1. **Naming rule**: `NNN-<Category>-<Name>.xpl` (3-digit zero-padded category-order index, category name, FAT/exFAT-sanitized preset name, e.g. `000-Bass-Space Wobble Bass.xpl`), committed in `content/mpc-presets/`.
-2. **Device paths**: Each `.xpl` specifies the target plugin binary path via `<PLUGIN file="...">`:
-   - MPC XL: `/nvme/VST2 Plugins/Safian - VST - SynthyBoy/VST/synthyboy-arm64.so`
-   - MPC Key 61: `/sdcard/VST2 Plugins/Safian - VST - SynthyBoy/VST/synthyboy-arm32.so`
-3. **One shared set (default)**: `XPL_PATH_MODE="shared"`: the package holds ONE set in `<package>/Presets/`, written with the XL path; the Key 61 loads it as it is (checked on the Key 61: the list appears and the presets load). `XPL_PATH_MODE="device"` writes the XL set into `<package>/Presets/` and a separate Key 61 set into `<out>/Presets-k61/` next to the package folder.
-4. **Path rewriting**: Installers can rewrite the `file=` attribute of all `.xpl` files in a folder to any target device path byte-for-byte (preserving CRLF line endings) using `scripts/mpc-fix-xpl-paths.py`:
-   ```bash
-   python3 scripts/mpc-fix-xpl-paths.py --dir /path/to/presets --path "/sdcard/VST2 Plugins/Safian - VST - SynthyBoy/VST/synthyboy-arm32.so"
-   ```
-5. **Host indexing requirement**: The Akai host only indexes newly copied or updated presets in `Presets/` after restarting the MPC application or rebooting the hardware.
+2. **Device paths**: Each committed `.xpl` specifies the XL target plugin binary path via `<PLUGIN file="...">` (`/nvme/VST2 Plugins/Safian - VST - SynthyBoy/VST/synthyboy-arm64.so`).
+3. **One shared set**: `scripts/build-mpc.sh` copies `content/mpc-presets/` into `<package>/Presets/`. Checked on the Key 61: the set with the XL path appears in the browser and loads presets on the Key 61.
+4. **Host indexing requirement**: The Akai host only indexes newly copied or updated presets in `Presets/` after restarting the MPC application or rebooting the hardware.
 
-### Standalone .xpl generation
+### Standalone .xpl inspection
 
 1. Build the native MPC shell and the chunk dumper helper:
    ```bash
@@ -108,7 +102,7 @@ scripts/build-mpc.sh --xpl-presets xl --dump-tool build-native/shell-mpc/dump_mp
 2. The `.xpl` set is the committed folder `content/mpc-presets/` (184 files, written with the XL plugin path). `scripts/build-mpc.sh` copies it into `Presets/`. When the presets change, replace the affected files directly (the chunk dumper `dump_mpc_chunks` of step 1 still shows the chunk of every program).
 
 > [!NOTE]
-> **Checked on the Key 61:** a set written with the XL path (`/nvme/VST2 Plugins/.../synthyboy-arm64.so`) shows its list and loads its presets on the Key 61, so the `file=` path of `<PLUGIN>` need not match the device; one shared set serves both (`XPL_PATH_MODE=shared`, the default). `scripts/mpc-fix-xpl-paths.py` stays as a tool. Not verified: the shared set on the MPC XL itself after a package install.
+> **Checked on the Key 61:** a set written with the XL path (`/nvme/VST2 Plugins/.../synthyboy-arm64.so`) shows its list and loads its presets on the Key 61, so one shared set serves both. Not verified: the shared set on the MPC XL itself after a package install.
 
 
 [mpc-tasks]: ../TODO.md
