@@ -648,6 +648,7 @@ void OwnEngine::prepare (double newSampleRate, int maxBlockFrames, const Quality
 {
     sampleRate = newSampleRate > 0.0 ? newSampleRate : 44100.0;
     setQuality (quality);
+    realtimeFlag = quality.realtime;
     // The built-in tables (allocates, FFTs: not on the audio thread). Offline (tests, renders) and every shell that does not ask for lazyTables: all of them here, as always. Lazy (the MPC shell): the one cycle
     // tables (a few ms) and the tables the current parameters name are built here; any other table is built when it is first chosen, by a low priority thread that takes the latest request of each
     // oscillator (docs/MPC.md "Start-up time"). Until it is ready the oscillator keeps playing the table it had (see wtHeld, below).
@@ -667,7 +668,11 @@ void OwnEngine::prepare (double newSampleRate, int maxBlockFrames, const Quality
         ensureAllBuiltinWavetables();
         ensureBuiltinWavetableSpectra (morphSpectrumMaskOfParams());
     }
-    ensureUserSpectraIfNeeded (preparedOscContent());
+    if (auto cs = preparedOscContent())
+        for (int o = 0; o < 3; ++o)
+            if (cs->userTable[o] && ! cs->userTable[o]->spectrumReady() && morphTypeParamIdx[o] >= 0
+                && static_cast<int> (params[static_cast<size_t> (morphTypeParamIdx[o])].load (std::memory_order_relaxed) + 0.5f) != 0)
+                cs->userTable[o]->buildSpectrum();
     for (int o = 0; o < 3; ++o)   // the tables the oscillators play when the first block comes: the ones the parameters name (built just now)
     {
         const int idx = wtParamIdx[o];
@@ -708,7 +713,6 @@ void OwnEngine::prepare (double newSampleRate, int maxBlockFrames, const Quality
     const auto tFx0 = std::chrono::steady_clock::now();
     prepareVoicesMs.store (std::chrono::duration<double, std::milli> (tFx0 - tVoices0).count(), std::memory_order_relaxed);
     stopFxWorker();   // no module is built while the pool is prepared again
-    realtimeFlag = quality.realtime;
     {
         int types[kNumFxInstances];
         for (int s = 0; s < kNumFxInstances; ++s) // the types set before prepare ()

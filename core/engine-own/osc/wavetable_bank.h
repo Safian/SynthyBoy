@@ -182,6 +182,7 @@ public:
     bool buildCancellable (const std::vector<std::vector<float>>& cosCoeff, const std::vector<std::vector<float>>& sinCoeff, bool normalizePeak, const std::atomic<bool>* cancel);
 
 private:
+    friend struct WavetableStorageTest; // core/tests/test_own_wavetable_storage.cpp
     int frames = 0;
     int keys = 0;
     size_t frameStride = 0;

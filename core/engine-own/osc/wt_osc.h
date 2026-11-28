@@ -526,7 +526,7 @@ public:
         {
             if (firstOfNote)
                 return false;
-            if (t.morphType != kMorphNone && t.wt != nullptr && !morphBuf.empty())
+            if (t.morphType != kMorphNone && t.wt != nullptr && t.wt->spectrumReady() && !morphBuf.empty())
             {
                 if (morphAge >= (t.lowMorph ? 2 * kMorphRebuild : kMorphRebuild))
                     return false;
@@ -758,6 +758,8 @@ public:
         const bool blampOn = (synthyboy::aa::off() & synthyboy::aa::kBlamp) == 0;
         const Wavetable& wt = *tick.wt;
         const int frames = wt.numFrames();
+        if (frames <= 0 || wt.numKeys() <= 0)
+            return;
         const double nyq = 0.5 * sampleRate;
         // a warp can create content far above the pitch: the oscillator then runs at four times the rate, with a band limited decimation
         const bool warped = tick.oversample || warpNeedsOversampling (tick.warp[0]) || warpNeedsOversampling (tick.warp[1]);
@@ -901,6 +903,8 @@ public:
                     }
                     else
                     {
+                        if (plan.numReads == 3) ++step3Reads_;
+                        else if (plan.numReads == 4) ++step4Reads_;
                         multi.mode = plan.mode;
                         for (int idxK = 0; idxK < plan.numReads; ++idxK)
                             multi.c[idxK] = wt.cycle (plan.key[idxK], level);
@@ -2043,6 +2047,7 @@ private:
     bool sharedDecimator_ = true;                // setSharedDecimator (): tests only
     bool lowMorphSingle_ = true;                 // setLowMorphSingleCycle (): tier low reads one cycle where the weight of the new one is 1
     int morphAge = 0, morphGroups = 1;
+    uint64_t step3Reads_ = 0, step4Reads_ = 0;
     uint32_t morphStagger = 0;                   // setMorphStagger ()
     bool morphActive = false;
     int frameIdx[kMaxVoices] = { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
