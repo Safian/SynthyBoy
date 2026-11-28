@@ -45,6 +45,10 @@ struct Look
     // ---- shape (pixels)
     float rBlock, rControl, rChip;
     int gap, pad;
+    // ---- 3D wavetable waterfall
+    float wave3dDepthX, wave3dDepthY, wave3dShrink; // back frame x/y shift (fraction of plot width/height) and width/amplitude scale
+    int wave3dFillAlpha, wave3dFillAlphaBack;        // fill alpha under a frame (0..255): front and back
+    int wave3dLineAlpha, wave3dLineAlphaBack;        // hairline stroke alpha (0..255): front and back
 };
 
 // Exact palette and geometry values come from the shared JSON tokens (theme_tokens.h).
@@ -56,14 +60,15 @@ struct Look
 struct Detail
 {
     const char* name;
-    int stackFrames;      // frames of the wavetable shown behind the current one (0 = none)
+    int stackFrames;      // frames of the wavetable shown behind the current one in 2D (0 = none)
+    int stackFrames3d;    // frames of the wavetable shown in 3D perspective (0 = none)
     int unisonHairs;      // at most this many unison hairlines around the main curve
     bool spectrum;        // the faint spectrum under a wave
     bool glow;            // the soft light passes (curves, arcs, dots)
     bool afterglow;       // the feedback layer under the displays
 };
-inline const Detail kDetailFull = { "full", 7, 6, true, true, true };
-inline const Detail kDetailReduced = { "reduced", 3, 2, false, false, false };
+inline const Detail kDetailFull = { "full", 7, 24, 6, true, true, true };
+inline const Detail kDetailReduced = { "reduced", 3, 12, 2, false, false, false };
 inline const Detail* g_detail = &kDetailFull;
 /** 1 = full, 2 = reduced (anything else: full). */
 inline void setDetail (int n) noexcept { g_detail = n == 2 ? &kDetailReduced : &kDetailFull; }

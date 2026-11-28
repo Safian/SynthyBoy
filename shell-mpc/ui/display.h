@@ -13,7 +13,7 @@
 
 namespace synthyboy_mpc { namespace ui { namespace display {
 
-constexpr int kMaxStack = 9, kMaxSpectrum = 64, kMaxPoints = 1024;
+constexpr int kMaxStack = 32, kMaxSpectrum = 64, kMaxPoints = 1024;
 
 struct Data
 {
