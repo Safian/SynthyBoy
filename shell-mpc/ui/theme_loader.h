@@ -330,7 +330,10 @@ inline bool ensureLoaded (const std::string& contentDir, std::string& error) noe
         static bool loaded = false;
         std::lock_guard<std::mutex> lock (mu);
         if (loaded)
+        {
+            error.clear();
             return true;
+        }
         if (! loadFromDir (contentDir, error))
             return false;
         loaded = true;

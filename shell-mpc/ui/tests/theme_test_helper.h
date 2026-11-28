@@ -88,6 +88,8 @@ inline bool initThemeFromRepo()
     return true;
 }
 
+#ifndef SYNTHYBOY_THEME_NO_AUTOINIT
 inline const bool kAutoThemeInit = initThemeFromRepo();
+#endif
 
 }}} // namespace synthyboy_mpc::ui::theme

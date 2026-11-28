@@ -1,6 +1,7 @@
 // SynthyBoy - shell-mpc host test: minimal JSON parser and runtime theme token loader (theme_json.h, theme_loader.h).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
+#include <atomic>
 #include <clocale>
 #include <cmath>
 #include <cstdio>
@@ -8,8 +9,10 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <thread>
 #include <unistd.h>
 
+#define SYNTHYBOY_THEME_NO_AUTOINIT
 #include "../ui/tests/theme_test_helper.h"
 
 namespace fs = std::filesystem;
@@ -100,6 +103,54 @@ void testJsonParser()
     }
 }
 
+void testPreloadZeroAndEnsureLoaded()
+{
+    check (theme::kNativeCanvas == 0u && nearF (theme::kPageTitleSize, 0.0f)
+               && theme::kLook1.bg0 == 0u && theme::kLook2.bg0 == 0u && theme::kLook3.bg0 == 0u,
+           "pre-load theme globals start zero-initialised before ensureLoaded");
+
+    const fs::path repoDir = theme::findRepoComponentsDir();
+    check (! repoDir.empty(), "ensureLoaded: repo components directory found");
+
+    const fs::path tmp = fs::temp_directory_path() / ("sb-ensure-test-" + std::to_string (static_cast<long> (::getpid())));
+    std::error_code ec;
+    fs::remove_all (tmp, ec);
+    fs::create_directories (tmp, ec);
+
+    std::string failErr;
+    check (! theme::ensureLoaded (tmp.string(), failErr) && ! failErr.empty() && theme::kNativeCanvas == 0u,
+           "ensureLoaded fails cleanly before first load when files are missing");
+
+    fs::copy_file (repoDir / "colors.json", tmp / "colors.json", fs::copy_options::overwrite_existing, ec);
+    fs::copy_file (repoDir / "sizes.json", tmp / "sizes.json", fs::copy_options::overwrite_existing, ec);
+
+    std::atomic<int> ready { 0 };
+    bool ok1 = false, ok2 = false;
+    std::string err1 = "stale1", err2 = "stale2";
+    auto worker = [&] (bool& ok, std::string& err)
+    {
+        ready.fetch_add (1, std::memory_order_acq_rel);
+        while (ready.load (std::memory_order_acquire) < 2)
+            std::this_thread::yield();
+        ok = theme::ensureLoaded (tmp.string(), err);
+    };
+    std::thread t1 (worker, std::ref (ok1), std::ref (err1));
+    std::thread t2 (worker, std::ref (ok2), std::ref (err2));
+    t1.join();
+    t2.join();
+    check (ok1 && ok2 && err1.empty() && err2.empty()
+               && theme::kNativeCanvas == 0x090d19u && theme::kLook1.bg0 == 0x0b1026u,
+           "two threads calling ensureLoaded concurrently both succeed and populate theme");
+
+    fs::remove_all (tmp, ec);
+    std::string errAfter = "stale";
+    const bool cached1 = theme::ensureLoaded (tmp.string(), errAfter);
+    const bool cached2 = theme::ensureLoaded ("/nonexistent/theme/dir", errAfter);
+    check (cached1 && cached2 && errAfter.empty()
+               && theme::kNativeCanvas == 0x090d19u && theme::kLook1.bg0 == 0x0b1026u,
+           "subsequent ensureLoaded calls after success do not re-read files");
+}
+
 void testRepoTokensAndStability()
 {
     const std::string repoComponents = theme::findRepoComponentsDir();
@@ -110,7 +161,7 @@ void testRepoTokensAndStability()
     check (theme::kNativeCanvas == 0x090d19u, "kNativeCanvas == 0x090d19");
     check (nearF (theme::kPageTitleSize, 26.0f), "kPageTitleSize == 26.0f");
 
-    // Spot checks matching origin/develop theme_tokens.h for all three looks.
+    // Spot checks matching components/{colors,sizes}.json for all three looks.
     check (std::strcmp (theme::kLook1.name, "neon") == 0
                && theme::kLook1.bg0 == 0x0b1026u
                && theme::kLook1.q == 0xffc23du
@@ -238,6 +289,7 @@ void testFailureCases()
 
 int main()
 {
+    testPreloadZeroAndEnsureLoaded();
     testJsonParser();
     testRepoTokensAndStability();
     testFailureCases();
