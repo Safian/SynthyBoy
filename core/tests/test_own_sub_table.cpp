@@ -90,7 +90,7 @@ TEST (sub_table_matches_sub_oscillator_per_frame_within_half_db)
                 set (*e, "osc4.destination", 3.0f); // Effects only (matches Sub destination)
             }
             e->prepare (kSr, 256, qualityForTier (Tier::high));
-            return sbtest::render (*e, { sbtest::noteOn (0, 60, 1.0f) }, kTotalFrames, 256, kSr);
+            return sbtest::render (*e, { sbtest::noteOn (0, 60, 1.0f) }, kTotalFrames, 256);
         };
 
         const auto subOut = renderOne (false, frame);
@@ -123,7 +123,7 @@ TEST (osc4_off_leaves_heavy_patch_bit_identical_and_matches_osc3_when_soloed)
             set (*e, "osc4.transpose", 24.0f);
         }
         e->prepare (kSr, 256, qualityForTier (Tier::high));
-        return sbtest::render (*e, { sbtest::noteOn (0, 60, 0.9f), sbtest::noteOn (128, 64, 0.8f) }, 8192, 256, kSr);
+        return sbtest::render (*e, { sbtest::noteOn (0, 60, 0.9f), sbtest::noteOn (128, 64, 0.8f) }, 8192, 256);
     };
     const auto a = renderHeavy (false);
     const auto b = renderHeavy (true);
@@ -145,7 +145,7 @@ TEST (osc4_off_leaves_heavy_patch_bit_identical_and_matches_osc3_when_soloed)
         set (*e, (std::string (prefix) + ".transpose").c_str(), 12.0f);
         set (*e, (std::string (prefix) + ".random_phase").c_str(), 0.0f);
         e->prepare (kSr, 256, qualityForTier (Tier::high));
-        return sbtest::render (*e, { sbtest::noteOn (0, 60, 0.9f) }, 8192, 256, kSr);
+        return sbtest::render (*e, { sbtest::noteOn (0, 60, 0.9f) }, 8192, 256);
     };
     const auto o3 = renderOsc ("osc3");
     const auto o4 = renderOsc ("osc4");
@@ -163,7 +163,7 @@ TEST (heavy4_and_heavy4sub_variants_render_finite_nonzero_audio)
         else
             bench::ownHeavyPatch4Sub (*e);
         e->prepare (kSr, 256, qualityForTier (Tier::low));
-        const auto out = sbtest::render (*e, { sbtest::noteOn (0, 48, 0.8f), sbtest::noteOn (0, 55, 0.9f) }, 8192, 256, kSr);
+        const auto out = sbtest::render (*e, { sbtest::noteOn (0, 48, 0.8f), sbtest::noteOn (0, 55, 0.9f) }, 8192, 256);
         CHECK (sbtest::allFinite (out.left) && sbtest::allFinite (out.right));
         const Stats st = measureStats (out.left, out.right, kSteadyStart);
         CHECK (st.rms > 0.01);
