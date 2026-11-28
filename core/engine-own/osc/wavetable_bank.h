@@ -10,6 +10,8 @@
 #include <utility>
 #include <vector>
 
+#include "synthyboy/params.h"
+
 namespace synthyboy
 {
 namespace own
