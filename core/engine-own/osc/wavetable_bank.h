@@ -23,8 +23,9 @@ namespace own
     `scale ()` on read), plus small per-key/per-frame lookup tables (`segOf`, `keyFrames`, `segInvSpan`): 8,591,192 B (8.59 MB / 8.19 MiB) for the eight 64-frame tables (309 of 512 keys kept) and 8,785,778 B (8.79 MB / 8.38 MiB) for all 15 built-in tables (316 keys total, down from 33,099,744 B / 33.10 MB, measured by `own_wavetable_bank_memory`).
     A cycle is stored with one guard sample in front and two behind (the 4 point interpolation never wraps: indices -1 .. size (level) + 2 are valid).
     The per-key spectrum (cosine / sine coefficients, harmonics 1 .. 1023) is NOT built with the table: it is computed on demand off the audio thread by `buildSpectrum ()`
-    only when a spectral morph runs (Mac 256-frame `buildSpectrum ()`: ~1.7 ms). Until `spectrumReady ()` is true, the audio thread renders the plain wavetable without spectral morphing.
-    Immutable after construction (except for the one-time publication of `spec` via `specState`); shared by all voices and engines. */
+    only when a spectral morph runs (Mac 256-frame `buildSpectrum ()`: ~1.6 ms). Until `spectrumReady ()` is true, the audio thread renders the plain wavetable without spectral morphing.
+    Immutable after construction (except for the one-time publication of `spec` via `specState`); shared by all voices and engines (built-in tables via the bank, user/pack tables via
+    `WavetableRegistry` in `wavetable_registry.h` with optional atomic `.sbwt` disk cache). On a mid-note table change, `WtOsc` crossfades old -> new over `kControlPeriod` (32 samples). */
 class Wavetable
 {
 public:
