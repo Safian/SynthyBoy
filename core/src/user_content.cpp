@@ -17,6 +17,7 @@
 #include <new>
 
 #include "sha256.h"
+#include "synthyboy/flac_decode.h"
 #include "synthyboy/sampleosc/sample_data.h"
 #include "synthyboy/sampleosc/wav_reader.h"
 
@@ -597,10 +598,32 @@ SampleLoopSettings sampleLoopSettings (const SampleFacts& facts) noexcept
 
 bool wavetableFromWav (const std::vector<uint8_t>& wav, const std::string& name, wtedit::Wavetable& out)
 {
-    std::vector<float> left, right;
-    sampleosc::WavInfo info;
-    if (! sampleosc::readWav (wav.data(), wav.size(), left, right, info) || left.empty())
-        return false;
+    std::vector<float> left;
+    int sampleRate = 44100;
+    if (wav.size() >= 4 && std::memcmp (wav.data(), "fLaC", 4) == 0)
+    {
+        FlacInfo info;
+        std::vector<float> interleaved;
+        if (! decodeFlacFloat (wav.data(), wav.size(), 4u * 1024u * 1024u, info, interleaved) || interleaved.empty() || info.channels < 1 || info.channels > 2)
+            return false;
+        sampleRate = info.sampleRate;
+        if (info.channels == 1)
+            left = std::move (interleaved);
+        else
+        {
+            left.resize (interleaved.size() / 2u);
+            for (size_t i = 0; i < left.size(); ++i)
+                left[i] = interleaved[i * 2u];
+        }
+    }
+    else
+    {
+        std::vector<float> right;
+        sampleosc::WavInfo info;
+        if (! sampleosc::readWav (wav.data(), wav.size(), left, right, info) || left.empty())
+            return false;
+        sampleRate = info.sampleRate;
+    }
     wtedit::Wavetable table (name);
     table.clear();
     const size_t n = left.size();
@@ -624,7 +647,7 @@ bool wavetableFromWav (const std::vector<uint8_t>& wav, const std::string& name,
         wtedit::resampleBuffer (left.data(), n, frame.sampleData(), wtedit::kWaveformSize);
         table.setFrame (0, frame);
     }
-    table.setSampleRate (info.sampleRate > 0 ? info.sampleRate : 44100.0);
+    table.setSampleRate (sampleRate > 0 ? sampleRate : 44100.0);
     out = std::move (table);
     return true;
 }
