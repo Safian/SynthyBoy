@@ -47,8 +47,21 @@ struct Look
     int gap, pad;
 };
 
-// Exact palette and geometry values come from the shared JSON tokens (theme_tokens.h).
-#include "theme_tokens.h"
+// Theme values live only in components/colors.json + components/sizes.json and are filled at start by theme_loader.h.
+inline uint32_t kNativeCanvas = 0;
+/** The ONE page-title size: every page (host captions and overlay drawing) writes its title in it, in the text colour. */
+inline float kPageTitleSize = 0.0f;
+
+inline Look makeNamedLook (const char* name) noexcept
+{
+    Look l {};
+    l.name = name;
+    return l;
+}
+
+inline Look kLook1 = makeNamedLook ("neon");
+inline Look kLook2 = makeNamedLook ("aurora");
+inline Look kLook3 = makeNamedLook ("plasma");
 
 /** The LEVEL OF DETAIL, next to the look: how much of the drawing is made (the number of frames of the wavetable stack, of unison hairlines, the spectrum, the soft light passes, the afterglow).
     "full" is the designed, richest picture; "reduced" is what a machine that cannot keep it within its frame time gets (the plugin chooses from the measured frame time of the GPU helper; a file

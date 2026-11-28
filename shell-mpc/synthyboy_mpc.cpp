@@ -123,6 +123,7 @@ namespace nativeui = synthyboy_mpc::nativeui;
 #include "kit/synthyboy_adapter.h"
 #include "native_filter_controls.h"
 #include "overlay/pages.h"
+#include "ui/theme_loader.h"
 #include "ui/voice_grid.h"
 #include "overlay/service.h"
 #include <exception>
@@ -7528,6 +7529,26 @@ extern "C"
         (void) synthyboy_mpc::outputPeak(); (void) synthyboy_mpc::noteDiagnostics();   // belt and braces: touched before any instance exists (they are constant-initialised globals, no guard on the MIDI or audio thread)
         synthyboy::setHelperThreadStartHook (&engineHelperThreadPolicy);   // before any engine exists: its helper threads get the policy above
         try { MPCKIT_LOG_START ("synthyboy", mpckit::Level::info); } catch (...) {}   // dev builds only: the developer log (kit/log.h), info by default, configurable via /tmp/synthyboy-log.conf
+        // Load theme tokens once from Content/{colors,sizes}.json on the creating host thread before any instance or overlay starts.
+        {
+            Dl_info info;
+            std::string pluginFolder;
+            if (dladdr (reinterpret_cast<const void*>(&VSTPluginMain), &info) && info.dli_fname)
+                pluginFolder = synthyboy_mpc::pluginFolderFor (info.dli_fname);
+            const std::string contentDir = pluginFolder.empty() ? std::string() : synthyboy_mpc::contentDirFor (pluginFolder);
+            std::string themeErr;
+            if (! synthyboy_mpc::ui::theme::ensureLoaded (contentDir, themeErr))
+            {
+#if MPCKIT_DEV_LOG
+                static std::atomic<bool> themeErrorLogged { false };
+                if (! themeErrorLogged.exchange (true, std::memory_order_relaxed))
+                    MPCKIT_LOG ("startup", error, "theme load failed: %s", themeErr.c_str());
+#else
+                (void) themeErr;
+#endif
+                return nullptr;
+            }
+        }
         // Create the plugin instance. No exception may reach the host: a failure here means "no plugin".
         PluginInstance* inst = nullptr;
         try { inst = new PluginInstance(); }
