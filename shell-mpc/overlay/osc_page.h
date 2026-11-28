@@ -1,7 +1,7 @@
 // SynthyBoy - MPC overlay: a page of the OSC tab, the element PageView (page_view.h) shows for the views Osc A, Osc B, Osc C, Sub and Noise (overlay_layout.json, kind "oscui"; the view's index is the
 // oscillator selector's number: 1 Sub, 2 A, 3 B, 4 C, 5 Noise). It is the page mode of the oscillator UI (osc_ui.h: the same class the Play page draws its compact view with) with
 // the display of the oscillator (osc_display.h: the same class the Play view draws its picture with): the Basic group, the type bar, the tuning column, the knob panel with its Q groups, the detail
-// pages (unison, grain window, envelope, modulations), the route popup, the lists and the content browser, the live read-outs, and the bottom-right 56x56 2D/3D wavetable waterfall toggle (root
+// pages (unison, grain window, envelope, modulations), the route popup, the lists and the content browser, the live read-outs, and the bottom-right 56x56 wavetable view toggle (cycles 2D, STACK, 3D: osc_display.h kWaveViewCycle; its label names the next view; root
 // page, multi-frame wavetable only, active even when the oscillator is off per rule 18). The tab names the default source; the native selector changes only the open page.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -142,8 +142,7 @@ public:
                 const ui::Rect target = wave3dToggleRect();
                 if (std::abs (ev.x - wave3dPressX_) + std::abs (ev.y - wave3dPressY_) <= 6 && target.contains (ev.x, ev.y))
                 {
-                    const int next = inst.tabView (IInstanceView::kTabViewWaveView) != 0 ? 0 : 1;
-                    inst.setTabView (IInstanceView::kTabViewWaveView, next);
+                    inst.setTabView (IInstanceView::kTabViewWaveView, OscDisplay::waveViewNext (inst.tabView (IInstanceView::kTabViewWaveView)));   // 2D -> STACK -> 3D -> 2D (kWaveViewCycle)
                     display_.forceRecompute();
                     return true;
                 }
@@ -581,7 +580,8 @@ private:
         if (target.empty())
             return;
         const ui::theme::Look& T = ui::theme::L();
-        const bool active3d = display_.view3d();
+        const int view = display_.view();   // the toggle labels the view a tap goes to
+        const bool active3d = view != 0;
         const ui::Rect face { target.x + T.gap, target.y + T.pad, target.w - 2 * T.gap, target.h - 2 * T.pad };   // the face inside the 56 px touch target, from the theme's spacing
         ui::Cell cell (sb, target);
         ui::Pen pen (sb, true);
@@ -590,7 +590,7 @@ private:
         pen.rrect (face, T.rChip, 0xffffffffu);
         pen.paintOff();
         pen.rrect (face, T.rChip, pen.c (active3d ? T.keylineHi : T.keyline, 255), T.frame);
-        pen.textCentered (face, active3d ? "2D" : "3D", T.fLabel, pen.c (active3d ? T.text : T.textDim, 255), T.fMin);
+        pen.textCentered (face, OscDisplay::waveViewName (OscDisplay::waveViewNext (view)), T.fLabel, pen.c (active3d ? T.text : T.textDim, 255), T.fMin);
     }
 
     std::unique_ptr<OscUi> ownedOsc_;

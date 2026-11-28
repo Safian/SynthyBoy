@@ -61,8 +61,8 @@ struct Look
 struct Detail
 {
     const char* name;
-    int stackFrames;      // frames of the wavetable shown behind the current one in 2D (0 = none)
-    int stackFrames3d;    // frames of the wavetable shown in 3D perspective (0 = none)
+    int stackFrames;      // frames of the wavetable the STACK view shows behind the current wave (0 = none; the 2D view shows no frames and computes none)
+    int stackFrames3d;    // frames of the wavetable the WATERFALL view shows in 3D perspective (0 = none)
     int unisonHairs;      // at most this many unison hairlines around the main curve
     bool spectrum;        // the faint spectrum under a wave
     bool glow;            // the soft light passes (curves, arcs, dots)
