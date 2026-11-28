@@ -306,7 +306,7 @@ chapter 4.3). On the Key 61 the same page shows 1 - 4 on the idle groups.
 | Source stepper (other types) | the loaded file or instrument | A tap on the name or the list button opens the **content browser** (see below). |
 | PAN | -100 .. 100 percent, default 0 | Q 3 |
 | LEVEL | 0 .. 100 percent, default 50 | Q 4 |
-| Route button | Osc N Destination: F1, F2, F12 (Filters 1+2), M (Effects only), DIR (Direct out), BAL (Filter blend), OFF (None) | Tap opens the output popup: target, balance (Osc N Filter Blend, 0 .. 100 percent, only for Filter blend), BUS 1 and BUS 2 sends (0 .. 100 percent). Default F1. |
+| Route button | Osc N Destination: F1, F2, F12 (Filter 1+2), M (Effects), DIR (Direct Out), BAL (Filter blend), OFF (None) | Tap opens the output popup: target, balance (Osc N Filter Blend, 0 .. 100 percent, only for Filter blend), BUS 1 and BUS 2 sends (0 .. 100 percent). Default F1. |
 
 **Display.** One cycle of what the oscillator produces now, including warp and unison; a faint stack shows the frames of the table
 when they differ. The unison voices are thin lines around the main curve. Sample, grain and spectral oscillators draw their own
@@ -431,7 +431,7 @@ In the picture the power button is dim: the Sub is off in the Init sound.
 - Display: one cycle of the waveform.
 - TUNE: CRS (Sub Coarse, -48 .. +48 semitones), **ENV 1** and **MONO** (LED switches: Env 1 shapes the Sub; MONO).
 - PHASE: PHASE (0 .. 360 degrees shown), **FREE RUN** (LED switch; the parameter is "Sub Phase Contiguous").
-- ROUTING: DEST (Filter 1, Filter 2, Filters 1+2, Effects only, Direct out, Filter blend, None; default Effects only), BLEND (0 .. 100 percent), BUS 1, BUS 2 (0 .. 100 percent).
+- ROUTING: DEST (Filter 1, Filter 2, Filter 1+2, Effects, Direct Out, Filter blend, None; default Effects), BLEND (0 .. 100 percent), BUS 1, BUS 2 (0 .. 100 percent).
 - Q groups: header (waveform, OCT, PAN, LEVEL), TUNE, PHASE, ROUTING.
 
 ### 5.5 Noise
@@ -461,7 +461,7 @@ Each strip (top to bottom):
 - **Power button**: the source's On (oscillators, Sub, Noise, filters). On BUS1, BUS2 and MASTER it is the FX switch of that rack: lit
   means the rack's effects are active (parameters "Bus 1 FX Bypass", "Bus 2 FX Bypass", "Main FX Bypass", shown inverted).
 - **Destination button** (a tap opens the list):
-  - SUB, A, B, C, NOISE: Filter 1, Filter 2, Filters 1+2, Effects only, Direct out, Filter blend, None.
+  - SUB, A, B, C, NOISE: Filter 1, Filter 2, Filter 1+2, Effects, Direct Out, Filter blend, None.
   - F1, F2: Effects only, Direct out, None.
   - BUS1, BUS2: Main, Direct, Other bus.
   - MASTER: OUT (fixed).

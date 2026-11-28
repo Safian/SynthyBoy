@@ -239,7 +239,7 @@ A kép 16 potméteres eszközhöz van renderelve: a kis számok a Q-Link potmét
 | Forrásléptető (egyéb típusok) | a betöltött fájl vagy hangszer | A névre vagy a listagombra koppintva megnyílik a **tartalomböngésző (content browser)** (lásd lentebb). |
 | PAN | -100 .. 100 százalék, alapértelmezett: 0 | Q 3 |
 | LEVEL | 0 .. 100 százalék, alapértelmezett: 50 | Q 4 |
-| Route gomb | Osc N Destination: F1, F2, F12 (Filters 1+2), M (Effects only), DIR (Direct out), BAL (Filter blend), OFF (None) | Megérintve megnyílik a kimeneti ablak: célpont, balance (Osc N Filter Blend, 0 .. 100 százalék, csak a Filter blendnél), BUS 1 és BUS 2 küldések (0 .. 100 százalék). Alapértelmezett: F1. |
+| Route gomb | Osc N Destination: F1, F2, F12 (Filter 1+2), M (Effects), DIR (Direct Out), BAL (Filter blend), OFF (None) | Megérintve megnyílik a kimeneti ablak: célpont, balance (Osc N Filter Blend, 0 .. 100 százalék, csak a Filter blendnél), BUS 1 és BUS 2 küldések (0 .. 100 százalék). Alapértelmezett: F1. |
 
 **Kijelző.** Egyetlen ciklus abból, amit az oszcillátor éppen előállít, beleértve a warp és unison hatását; egy halvány rétegsor mutatja a hullámtábla hullámformáit (frames), ha azok eltérnek. Az unison hangok vékony vonalként jelennek meg a fő görbe körül. A sample, grain és spectral oszcillátorok saját képet rajzolnak (a minta a tartományával és loopjával, a szemcsék sávokként rajta, illetve a spektrum).
 
@@ -428,7 +428,7 @@ A képen a bekapcsológomb halvány: a Sub ki van kapcsolva az Init hangszínben
 - Kijelző: a hullámforma egyetlen ciklusa.
 - TUNE: CRS (Sub Coarse, -48 .. +48 félhang), **ENV 1** és **MONO** (LED kapcsolók: az Env 1 formálja a Sub-ot; MONO).
 - PHASE: PHASE (0 .. 360 fok kijelezve), **FREE RUN** (LED kapcsoló; a paraméter: "Sub Phase Contiguous").
-- ROUTING: DEST (Filter 1, Filter 2, Filters 1+2, Effects only, Direct out, Filter blend, None; alapértelmezett: Effects only), BLEND (0 .. 100 százalék), BUS 1, BUS 2 (0 .. 100 százalék).
+- ROUTING: DEST (Filter 1, Filter 2, Filter 1+2, Effects, Direct Out, Filter blend, None; alapértelmezett: Effects), BLEND (0 .. 100 százalék), BUS 1, BUS 2 (0 .. 100 százalék).
 - Q csoportok: fejléc (hullámforma, OCT, PAN, LEVEL), TUNE, PHASE, ROUTING.
 
 ### 5.5 Noise (Zajgenerátor)
@@ -454,7 +454,7 @@ Balról jobbra haladnak: **SUB, A, B, C, NOISE, F1, F2, BUS1, BUS2, MASTER**, fe
 Minden sáv (fentről lefelé):
 - **Bekapcsológomb**: a forrás On állapota (oszcillátorok, Sub, Noise, szűrők). A BUS1, BUS2 és MASTER sávokon ez az adott rack FX kapcsolója: ha világít, a rack effektjei aktívak (paraméterek: "Bus 1 FX Bypass", "Bus 2 FX Bypass", "Main FX Bypass", invertálva megjelenítve).
 - **Célpont gomb (Destination button)** (koppintásra megnyílik a lista):
-  - SUB, A, B, C, NOISE: Filter 1, Filter 2, Filters 1+2, Effects only, Direct out, Filter blend, None.
+  - SUB, A, B, C, NOISE: Filter 1, Filter 2, Filter 1+2, Effects, Direct Out, Filter blend, None.
   - F1, F2: Effects only, Direct out, None.
   - BUS1, BUS2: Main, Direct, Other bus.
   - MASTER: OUT (rögzített).

@@ -1829,7 +1829,7 @@ void Voice::render (const MixOut& out, int n, int t0) noexcept
     else if (routing == 2 && f2Reached && !f1Muted)
         f1Reached = true;
 
-    // a source: its destination (0 Filter 1, 1 Filter 2, 2 both, 3 Effects only, 4 Direct out, 5 Filter blend, 6 None) and its taps to the buses
+    // a source: its destination (0 Filter 1, 1 Filter 2, 2 both, 3 Effects, 4 Direct Out, 5 Filter blend, 6 None) and its taps to the buses
     auto route = [&] (int srcId, int dest, bool env1, const float* a, const float* b, float blend, float send1, float send2)
     {
         const bool srcMuted = (muteMask & (1u << srcId)) != 0;

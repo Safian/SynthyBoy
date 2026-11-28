@@ -751,7 +751,7 @@ void Importer::routing()
             if (rd >= 0)
             {
                 setByFile[static_cast<size_t> (indexOf (p + ".destination"))] = 1;
-                entry (ItemKind::imported, Reason::exact, area, base + "kParamRoutingDest", dest, p + ".destination", dest == "kRoutingDestFilter" ? "Filter blend" : dest == "kRoutingDestMaster" ? "Effects only" : dest == "kRoutingDestDirect" ? "Direct out" : "None", "");
+                entry (ItemKind::imported, Reason::exact, area, base + "kParamRoutingDest", dest, p + ".destination", dest == "kRoutingDestFilter" ? "Filter blend" : dest == "kRoutingDestMaster" ? "Effects" : dest == "kRoutingDestDirect" ? "Direct Out" : "None", "");
                 consume (rd);
             }
             const int fb = get (pp, "kParamFilterBalance");

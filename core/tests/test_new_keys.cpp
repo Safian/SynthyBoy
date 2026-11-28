@@ -198,7 +198,7 @@ TEST (choice_lists_are_append_only)
     {
         const auto n = namesOf (key);
         CHECK_EQ (n.size(), static_cast<size_t> (7));
-        CHECK (n[4] == "Direct out" && n[5] == "Filter blend" && n[6] == "None");
+        CHECK (n[4] == "Direct Out" && n[5] == "Filter blend" && n[6] == "None");
     }
 
     for (int i = 1; i <= 10; ++i)

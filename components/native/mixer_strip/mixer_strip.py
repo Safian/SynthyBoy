@@ -117,9 +117,9 @@ VARIANTS = (VARIANT_SOURCE, VARIANT_BUS, VARIANT_MASTER)
 SOURCE_DESTINATIONS = (
     "Filter 1",
     "Filter 2",
-    "Filters 1+2",
-    "Effects only",
-    "Direct out",
+    "Filter 1+2",
+    "Effects",
+    "Direct Out",
     "Filter blend",
     "None",
 )
