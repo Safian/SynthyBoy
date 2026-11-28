@@ -60,6 +60,10 @@ Finished packages live outside the repository in `/Users/szabi/Documents/Project
 
 - `old-ui-3bb27424`: the old UI (before the sub-tab conversions of 2026-11-26/27, in-screen tab strips on Osc/Env/Master/Filter/LFO, Mixer peek bar), built from develop commit 3bb27424 for both architectures. Kept for comparison and as a fallback.
 
+## Dial with labels at its side: both labels left aligned (owner, 2026-11-29)
+
+A dial cell that shows its caption and its value beside the knob (the `oscNativeSetting_dial_*` family and every later cell of this kind) aligns BOTH labels to the left, at the same x. A centred or right aligned value under a left aligned caption is a defect. This is a rule of the component: a new size or variant of the cell follows it, a screen never overrides it. Dials with their labels above or below the knob stay centred.
+
 ## Control look: the old gradient design, not flat (owner, 2026-11-27)
 
 Dropdowns (Selector) keep the old look: a dark blue fill with a subtle vertical gradient (a thin highlight line at the top, the lower half darkening slightly: measured #131930 at the top to #0d1122 at the bottom on the page ground #0c0f18, a lighter blue border), a "bubble" effect that is not loud. Do not replace it with a flat fill. The gradient colours and where it starts are tokens (`selector.surface`, `selector.border` and the gradient parameters), never literals. Whether the other controls (buttons, ActiveText, fields) get the same treatment is decided per component when its design is reviewed. The overlay controls drawn through `Pen::control` already take the Button gradient from the same tokens (`shell-mpc/ui/theme_tokens.h`, hand-kept: `controlTop`, `controlBottom`, `controlBorder`, `controlBorderBottom`, `controlGradStart/End`).
