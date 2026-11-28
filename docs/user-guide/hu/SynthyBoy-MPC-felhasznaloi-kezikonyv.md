@@ -427,7 +427,7 @@ A képen a bekapcsológomb halvány: a Sub ki van kapcsolva az Init hangszínben
 
 - Kijelző: a hullámforma egyetlen ciklusa.
 - TUNE: CRS (Sub Coarse, -48 .. +48 félhang), **ENV 1** és **MONO** (LED kapcsolók: az Env 1 formálja a Sub-ot; MONO).
-- PHASE: PHASE (0 .. 360 fok kijelezve), **FREE RUN** (LED kapcsoló; a paraméter: "Sub Phase Contiguous").
+- PHASE: SAMPLE START (a hullám ciklusának az a pontja, ahonnan a hang leütésekor indul; 0 .. 360 fok kijelezve), **FREE RUN** (LED kapcsoló; a paraméter: "Sub Phase Contiguous").
 - ROUTING: DEST (Filter 1, Filter 2, Filters 1+2, Effects only, Direct out, Filter blend, None; alapértelmezett: Effects only), BLEND (0 .. 100 százalék), BUS 1, BUS 2 (0 .. 100 százalék).
 - Q csoportok: fejléc (hullámforma, OCT, PAN, LEVEL), TUNE, PHASE, ROUTING.
 

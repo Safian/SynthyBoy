@@ -119,7 +119,7 @@ constexpr QSpec kGranularFullQ[] = { { { PanelSlot::Dens, PanelSlot::Length, Pan
 // Sub: tuning and behaviour below the waveform and octave selectors.
 constexpr PanelItem kSubFullItems[] = {
     { PartKind::Dial, PanelSlot::SubCrs, "CRS", 0, 0, 1, 1, true, 0 },
-    { PartKind::Dial, PanelSlot::SubPhase, "PHASE", 1, 0, 1, 1, false, 0 },
+    { PartKind::Dial, PanelSlot::SubPhase, "SAMPLE START", 1, 0, 1, 1, false, 0 },
     { PartKind::Toggle, PanelSlot::SubEnv1, "ENV 1", 0, 0, 1, 1, false, 1 },
     { PartKind::Toggle, PanelSlot::SubMono, "MONO", 1, 0, 1, 1, false, 1 },
     { PartKind::Toggle, PanelSlot::SubContig, "FREE RUN", 2, 0, 1, 1, false, 1 },
