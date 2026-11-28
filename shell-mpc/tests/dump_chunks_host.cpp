@@ -8,6 +8,7 @@
 //   along with a manifest.json.
 
 #include "mpc_vst2_abi.h"
+#include "plugin_paths.h"
 #include "program_list.h"
 
 #include <chrono>
@@ -50,6 +51,43 @@ static std::string escapeJsonString (const std::string& s)
         else out += static_cast<char> (c);
     }
     return out;
+}
+
+static fs::path findThemeSourceDir (const fs::path& pContent, const fs::path& pPlugin, const fs::path& pPresets)
+{
+    std::error_code ec;
+    auto hasBoth = [&] (const fs::path& dir) -> bool
+    {
+        return ! dir.empty()
+            && fs::is_regular_file (dir / "colors.json", ec) && ! ec
+            && fs::is_regular_file (dir / "sizes.json", ec) && ! ec;
+    };
+    if (hasBoth (pContent))
+        return pContent;
+    const std::string pluginFolder = synthyboy_mpc::pluginFolderFor (pPlugin.string());
+    if (! pluginFolder.empty())
+    {
+        const fs::path staged = synthyboy_mpc::contentDirFor (pluginFolder);
+        if (hasBoth (staged))
+            return staged;
+    }
+#ifdef SYNTHYBOY_REPO_ROOT
+    if (hasBoth (fs::path (SYNTHYBOY_REPO_ROOT) / "components"))
+        return fs::path (SYNTHYBOY_REPO_ROOT) / "components";
+#endif
+    for (fs::path base : { pPresets, fs::current_path (ec) })
+    {
+        while (! base.empty())
+        {
+            if (hasBoth (base / "components"))
+                return base / "components";
+            const fs::path parent = base.parent_path();
+            if (parent == base)
+                break;
+            base = parent;
+        }
+    }
+    return {};
 }
 
 int main (int argc, char** argv)
@@ -169,6 +207,25 @@ int main (int argc, char** argv)
             std::fprintf (stderr, "Error copying presets to staging: %s\n", ec.message().c_str());
             fs::remove_all (stageDir, ec);
             return 1;
+        }
+
+        // Copy Content/{colors,sizes}.json so VSTPluginMain loads the theme tokens
+        const fs::path themeDir = findThemeSourceDir (pContent, pPlugin, pPresets);
+        if (themeDir.empty())
+        {
+            std::fprintf (stderr, "Error locating theme colors.json and sizes.json for staging\n");
+            fs::remove_all (stageDir, ec);
+            return 1;
+        }
+        for (const char* name : { "colors.json", "sizes.json" })
+        {
+            fs::copy_file (themeDir / name, stageDir / "Content" / name, fs::copy_options::overwrite_existing, ec);
+            if (ec)
+            {
+                std::fprintf (stderr, "Error copying %s to staging: %s\n", name, ec.message().c_str());
+                fs::remove_all (stageDir, ec);
+                return 1;
+            }
         }
 
         loadPath = stagedLib;
