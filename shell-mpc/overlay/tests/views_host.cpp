@@ -2,6 +2,7 @@
 // the readout targets, the counters, no redraw when nothing changes).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
+#include <chrono>
 #include <cmath>
 #include <cstring>
 #include <set>
@@ -9,6 +10,7 @@
 
 #include "fakes.h"
 #include "fixtures/test_layout.h"
+#include "../../tab_view.h"
 #include "synthyboy/engine.h"
 #include "synthyboy/filter_response.h"
 #include "synthyboy/lfo_display.h"
@@ -356,6 +358,96 @@ int main()
         const uint32_t hh = v.hash();
         p.inst.set ("osc1.frame", 77.0f);
         check (! upd (nullptr, 3000.0) && v.hash() == hh, "a parameter of another oscillator changes nothing");
+
+        // 3D wavetable perspective waterfall: compute timing (7 vs 24 frames), scene ops/vertices, bounds, and unchanged 2D output
+        p.inst.set ("osc2.type", 0.0f);
+        p.inst.set ("osc2.wavetable", static_cast<float> (table));
+        p.inst.set ("osc2.frame", 25.0f);
+        p.inst.set ("osc2.warp.type", 0.0f);
+        p.inst.setTabView (IInstanceView::kTabViewWave3d, 0);
+        OscDisplay d2d (-1.0), d3d (-1.0);
+        ViewCounters c2d, c3d;
+        const auto t2d0 = std::chrono::steady_clock::now();
+        check (d2d.update (p.inst, sel, nullptr, nullptr, 3100.0, c2d) && ! d2d.view3d(), "oscillator display 2D baseline computes");
+        const double ms7 = std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now() - t2d0).count();
+        const std::vector<uint32_t> px2dBefore = pixels (d2d);
+
+        p.inst.setTabView (IInstanceView::kTabViewWave3d, 1);
+        const auto t3d0 = std::chrono::steady_clock::now();
+        check (d3d.update (p.inst, sel, nullptr, nullptr, 3200.0, c3d) && d3d.view3d() && d3d.has3dStack(), "oscillator display 3D computes 24 frames");
+        const double ms24 = std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now() - t3d0).count();
+        std::printf ("INFO  osc_display compute: 7 frames = %.3f ms, 24 frames = %.3f ms\n", ms7, ms24);
+        check (d3d.hash() != d2d.hash(), "3D display hash differs from 2D");
+
+        auto scene3d = std::make_unique<gpu::SceneData>();
+        gpu::SceneBuilder sb3d (*scene3d);
+        sb3d.begin (gpu::kKindOsc, 0, 640, 400);
+        sb3d.clear (0u);
+        d3d.draw (sb3d, { 0, 0, 640, 400 }, false);
+        d3d.draw (sb3d, { 0, 0, 640, 400 }, true);
+        std::printf ("INFO  osc_display 3D scene: numOps=%u, numPoints=%u\n", scene3d->numOps, scene3d->numPoints);
+        check (! sb3d.overflow && scene3d->numPoints < static_cast<uint32_t> (gpu::kMaxVertices) && scene3d->numOps < static_cast<uint32_t> (gpu::kMaxOps),
+               "3D scene stays well inside kMaxVertices and kMaxOps");
+
+        std::vector<std::pair<float, float>> curveSpans;
+        bool insideRect = true, inGlow = false;
+        for (uint32_t k = 0; k < scene3d->numOps; ++k)
+        {
+            const gpu::SceneOp& op = scene3d->ops[k];
+            if (op.op == gpu::kOpGlowBegin) { inGlow = true; continue; }
+            if (op.op == gpu::kOpGlowEnd) { inGlow = false; continue; }
+            if (op.op == gpu::kOpCurve && ! inGlow)
+            {
+                const int first = static_cast<int> (op.f[0] + 0.5f), pts = static_cast<int> (op.f[1] + 0.5f);
+                curveSpans.push_back ({ op.f[2], op.f[3] });
+                if (op.f[2] < 0.0f || op.f[2] + op.f[3] > 640.0f)
+                    insideRect = false;
+                for (int j = 0; j < pts; ++j)
+                    if (scene3d->y[first + j] < 0.0f || scene3d->y[first + j] > 400.0f)
+                        insideRect = false;
+            }
+            else if (op.op == gpu::kOpLine)
+            {
+                if (op.f[0] < 0.0f || op.f[0] > 640.0f || op.f[2] < 0.0f || op.f[2] > 640.0f
+                    || op.f[1] < 0.0f || op.f[1] > 400.0f || op.f[3] < 0.0f || op.f[3] > 400.0f)
+                    insideRect = false;
+            }
+        }
+        std::set<std::pair<int, int>> uniqueSpans;
+        for (const auto& sp : curveSpans)
+            uniqueSpans.insert ({ static_cast<int> (std::lround (sp.first)), static_cast<int> (std::lround (sp.second)) });
+        check (curveSpans.size() == static_cast<size_t> (synthyboy_mpc::ui::theme::D().stackFrames3d + 1),
+               "3D draws 24 stack curves + 1 main curve (" + std::to_string (curveSpans.size()) + ")");
+        check (uniqueSpans.size() >= static_cast<size_t> (synthyboy_mpc::ui::theme::D().stackFrames3d),
+               "3D frames have distinct foreshortened x0/width per frame (" + std::to_string (uniqueSpans.size()) + ")");
+        check (insideRect, "all 3D curves and floor lines stay inside the display rect");
+
+        p.inst.setTabView (IInstanceView::kTabViewWave3d, 0);
+        check (d3d.update (p.inst, sel, nullptr, nullptr, 3300.0, c3d) && ! d3d.view3d(), "oscillator display switches back from 3D to 2D");
+        check (pixels (d3d) == px2dBefore, "2D output is identical after toggling 3D off");
+
+        // Reduced detail uses stackFrames3d = 12
+        p.inst.setTabView (IInstanceView::kTabViewWave3d, 1);
+        synthyboy_mpc::ui::theme::setDetail (2);
+        check (d3d.update (p.inst, sel, nullptr, nullptr, 3400.0, c3d) && d3d.view3d(), "oscillator display 3D updates for reduced detail");
+        auto sceneRed = std::make_unique<gpu::SceneData>();
+        gpu::SceneBuilder sbRed (*sceneRed);
+        sbRed.begin (gpu::kKindOsc, 0, 640, 400);
+        sbRed.clear (0u);
+        d3d.draw (sbRed, { 0, 0, 640, 400 }, false);
+        d3d.draw (sbRed, { 0, 0, 640, 400 }, true);
+        int redCurves = 0;
+        bool redGlow = false;
+        for (uint32_t k = 0; k < sceneRed->numOps; ++k)
+        {
+            const gpu::SceneOp& op = sceneRed->ops[k];
+            if (op.op == gpu::kOpGlowBegin) { redGlow = true; continue; }
+            if (op.op == gpu::kOpGlowEnd) { redGlow = false; continue; }
+            if (op.op == gpu::kOpCurve && ! redGlow) ++redCurves;
+        }
+        check (redCurves == synthyboy_mpc::ui::theme::kDetailReduced.stackFrames3d + 1,
+               "3D reduced detail draws 12 stack curves + 1 main curve (" + std::to_string (redCurves) + ")");
+        synthyboy_mpc::ui::theme::setDetail (1);
     }
     // ---- the controller with several views -------------------------------------------------------------------------------------------------------------------------------
     {
@@ -600,6 +692,161 @@ int main()
         lv.lfoPhase[4] = 0.9f;
         in.nowMs = (now += 500.0);
         check (v.update (in), "the cursor moves on");
+
+        // Play compact view draws in 3D when wave3d is 1 (and has no toggle)
+        int playTable = -1;
+        {
+            synthyboy::OscCycle probe;
+            synthyboy::ParamValues pv = synthyboy::ParamValues::defaults();
+            pv.plain[synthyboy::findParamIndex (synthyboy::findParamByKey ("osc1.on")->id)] = 1.0f;
+            std::vector<float> a (synthyboy::OscCycle::kSamples), b (a);
+            for (int t = 0; t < synthyboy::kNumBuiltinWavetables && playTable < 0; ++t)
+            {
+                pv.plain[synthyboy::findParamIndex (synthyboy::findParamByKey ("osc1.wavetable")->id)] = static_cast<float> (t);
+                pv.plain[synthyboy::findParamIndex (synthyboy::findParamByKey ("osc1.frame")->id)] = 0.0f;
+                probe.compute (pv, {}, a.data());
+                pv.plain[synthyboy::findParamIndex (synthyboy::findParamByKey ("osc1.frame")->id)] = 100.0f;
+                probe.compute (pv, {}, b.data());
+                if (a != b && t != synthyboy::kWavetablePresetTable)
+                    playTable = t;
+            }
+        }
+        synthyboy_mpc::ui::theme::setDetail (1);
+        UiStack playStack;
+        inst.playSel[0] = 2;   // Osc A (osc1)
+        inst.set ("osc1.on", 1.0f);
+        inst.set ("osc1.type", 0.0f);
+        inst.set ("osc1.wavetable", static_cast<float> (playTable));
+        inst.set ("osc1.frame", 30.0f);
+        inst.setTabView (IInstanceView::kTabViewWave3d, 1);
+        in.io = &inst;
+        in.ui = &playStack;
+        in.nowMs = (now += 500.0);
+        check (v.update (in), "PlayView updates for 3D wavetable");
+        auto playScene = std::make_unique<gpu::SceneData>();
+        gpu::SceneBuilder playSb (*playScene);
+        check (v.describe (playSb, 0, PlayView::kW, PlayView::kH), "PlayView describes scene");
+        int playCurves = 0;
+        bool playGlow = false;
+        for (uint32_t k = 0; k < playScene->numOps; ++k)
+        {
+            const gpu::SceneOp& op = playScene->ops[k];
+            if (op.op == gpu::kOpGlowBegin) { playGlow = true; continue; }
+            if (op.op == gpu::kOpGlowEnd) { playGlow = false; continue; }
+            if (op.op == gpu::kOpCurve && ! playGlow)
+                ++playCurves;
+        }
+        check (playCurves >= 24, "PlayView compact oscillator draws 3D waterfall curves when wave3d=1 (" + std::to_string (playCurves) + ")");
+    }
+    // ---- tab_view.h + OscPageUi 2D/3D toggle ----------------------------------------------------------------------------------------------------------------------------
+    {
+        namespace tv = synthyboy_mpc::tabview;
+        const int vals[tv::kFields] = { 2, 1 };
+        const std::string cNew = tv::chunkWithTabView ("{\"version\":1}", vals);
+        check (cNew == "{\"version\":1,\"mpcTabView\":{\"rnd\":2,\"wave3d\":1}}", "chunkWithTabView writes rnd and wave3d");
+        int out[tv::kFields] = { 0, 0 };
+        check (tv::tabViewFromChunk (cNew.data(), cNew.size(), out) && out[0] == 2 && out[1] == 1, "tabViewFromChunk reads rnd and wave3d");
+        const std::string cOld = "{\"version\":1,\"state\":{\"a\":1234567890},\"mpcTabView\":{\"rnd\":3}}";
+        out[0] = 0; out[1] = 1;
+        check (tv::tabViewFromChunk (cOld.data(), cOld.size(), out) && out[0] == 3 && out[1] == 0, "tabViewFromChunk accepts old member without wave3d (gives 0)");
+        const std::string cFilter = "{\"version\":1,\"state\":{\"a\":1234567890},\"mpcTabView\":{\"rnd\":3,\"filter\":2}}";
+        out[0] = 0; out[1] = 1;
+        check (tv::tabViewFromChunk (cFilter.data(), cFilter.size(), out) && out[0] == 3 && out[1] == 0, "tabViewFromChunk accepts old member with filter (gives wave3d=0)");
+        const std::string cBad = "{\"version\":1,\"state\":{\"a\":1234567890},\"mpcTabView\":{\"rnd\":2,\"wave3d\":2}}";
+        out[0] = 0; out[1] = 0;
+        check (! tv::tabViewFromChunk (cBad.data(), cBad.size(), out), "tabViewFromChunk rejects out-of-range wave3d");
+
+        int table = -1;
+        {
+            synthyboy::OscCycle probe;
+            synthyboy::ParamValues pv = synthyboy::ParamValues::defaults();
+            pv.plain[synthyboy::findParamIndex (synthyboy::findParamByKey ("osc1.on")->id)] = 1.0f;
+            std::vector<float> a (synthyboy::OscCycle::kSamples), b (a);
+            for (int t = 0; t < synthyboy::kNumBuiltinWavetables && table < 0; ++t)
+            {
+                pv.plain[synthyboy::findParamIndex (synthyboy::findParamByKey ("osc1.wavetable")->id)] = static_cast<float> (t);
+                pv.plain[synthyboy::findParamIndex (synthyboy::findParamByKey ("osc1.frame")->id)] = 0.0f;
+                probe.compute (pv, {}, a.data());
+                pv.plain[synthyboy::findParamIndex (synthyboy::findParamByKey ("osc1.frame")->id)] = 100.0f;
+                probe.compute (pv, {}, b.data());
+                if (a != b && t != synthyboy::kWavetablePresetTable)
+                    table = t;
+            }
+        }
+        FakeInstance inst;
+        inst.set ("osc1.on", 1.0f);
+        inst.set ("osc1.type", 0.0f);
+        inst.set ("osc1.wavetable", static_cast<float> (table));
+        inst.set ("osc1.frame", 25.0f);
+        OscPageUi page;
+        UiStack stack;
+        stack.openFull (OscPageUi::kElementPage);
+        page::Input pin;
+        pin.instance = 2;   // Osc A
+        double now = 100.0;
+        page.update (inst, stack, now, pin);
+        const synthyboy_mpc::ui::Rect tr = page.wave3dToggleRect();
+        const synthyboy_mpc::ui::Rect dr = page.ui().displayRect();
+        check (page.hasWave3dToggle() && tr.w == 56 && tr.h == 56 && tr.right() == dr.right() && tr.bottom() == dr.bottom(),
+               "OscPageUi shows 56x56 2D/3D toggle in bottom-right of display rect for multi-frame wavetable");
+        const int cx = tr.x + tr.w / 2, cy = tr.y + tr.h / 2;
+        check (page.covers (cx, cy), "OscPageUi::covers returns true inside the toggle rect");
+
+        TouchEvent down { TouchEvent::Down, cx, cy, static_cast<uint64_t> (now * 1000.0) };
+        TouchEvent up { TouchEvent::Up, cx, cy, static_cast<uint64_t> ((now + 20.0) * 1000.0) };
+        check (page.touch (down, stack, inst, now) && page.touch (up, stack, inst, now + 20.0), "tap in toggle rect is handled");
+        check (inst.tabView (IInstanceView::kTabViewWave3d) == 1, "tap in toggle rect flips tabView(kTabViewWave3d) to 1");
+        page.update (inst, stack, (now += 50.0), pin);
+        check (page.display().view3d(), "OscPageUi display switches to 3D after toggle tap");
+
+        // Tap elsewhere in display does not flip
+        TouchEvent downOut { TouchEvent::Down, dr.x + 120, dr.y + 80, static_cast<uint64_t> (now * 1000.0) };
+        TouchEvent upOut { TouchEvent::Up, dr.x + 120, dr.y + 80, static_cast<uint64_t> ((now + 20.0) * 1000.0) };
+        page.touch (downOut, stack, inst, now);
+        page.touch (upOut, stack, inst, now + 20.0);
+        check (inst.tabView (IInstanceView::kTabViewWave3d) == 1, "tap elsewhere does not flip wave3d");
+
+        // Drag (> 6 px) starting in toggle rect does not flip
+        TouchEvent dragDown { TouchEvent::Down, cx, cy, static_cast<uint64_t> (now * 1000.0) };
+        TouchEvent dragMove { TouchEvent::Move, cx - 12, cy, static_cast<uint64_t> ((now + 10.0) * 1000.0) };
+        TouchEvent dragUp { TouchEvent::Up, cx - 12, cy, static_cast<uint64_t> ((now + 20.0) * 1000.0) };
+        page.touch (dragDown, stack, inst, now);
+        page.touch (dragMove, stack, inst, now + 10.0);
+        page.touch (dragUp, stack, inst, now + 20.0);
+        check (inst.tabView (IInstanceView::kTabViewWave3d) == 1, "drag from toggle rect (> 6 px) cancels tap and does not flip wave3d");
+
+        // Second tap flips back to 0
+        page.touch (down, stack, inst, now);
+        page.touch (up, stack, inst, now + 20.0);
+        check (inst.tabView (IInstanceView::kTabViewWave3d) == 0, "second tap in toggle rect flips tabView(kTabViewWave3d) back to 0");
+
+        // Rule 18: when oscillator is off, toggle still works
+        inst.set ("osc1.on", 0.0f);
+        page.update (inst, stack, (now += 300.0), pin);
+        check (page.hasWave3dToggle(), "toggle stays shown when multi-frame wavetable oscillator is OFF");
+        page.touch (down, stack, inst, now);
+        page.touch (up, stack, inst, now + 20.0);
+        check (inst.tabView (IInstanceView::kTabViewWave3d) == 1, "toggle still works when oscillator is OFF (pure viewing)");
+
+        // Hidden for single-cycle wavetable, sample, Sub, and detail pages
+        inst.set ("osc1.on", 1.0f);
+        inst.set ("osc1.wavetable", 1.0f);   // saw (single cycle)
+        page.update (inst, stack, (now += 300.0), pin);
+        check (! page.hasWave3dToggle() && page.wave3dToggleRect().empty(), "toggle hidden for single-cycle wavetable");
+        inst.set ("osc1.wavetable", static_cast<float> (table));
+        inst.set ("osc1.type", 1.0f);        // sample
+        page.update (inst, stack, (now += 300.0), pin);
+        check (! page.hasWave3dToggle(), "toggle hidden for sample oscillator");
+        inst.set ("osc1.type", 0.0f);
+        pin.instance = synthyboy_mpc::playosc::kSub;        // Sub
+        page.update (inst, stack, (now += 300.0), pin);
+        check (! page.hasWave3dToggle(), "toggle hidden for Sub");
+        pin.instance = 2;
+        page.update (inst, stack, (now += 300.0), pin);
+        check (page.hasWave3dToggle(), "toggle visible again on Osc A root");
+        stack.openDetail (OscUi::kPageUnison);
+        page.update (inst, stack, (now += 300.0), pin);
+        check (! page.hasWave3dToggle(), "toggle hidden on detail pages");
     }
     // ---- native two-level lists: row arrows, deeper level flag, pager flags, and returning to the left row's page
     {
