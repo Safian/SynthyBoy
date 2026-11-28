@@ -34,8 +34,8 @@ public:
     static constexpr int kHarmonics = kCycle / 2; // spectrum arrays are indexed 0 .. kHarmonics - 1 (0 is DC)
     // Owner decision 2026-11-28 + offline measurement: 70 candidate tables need 123 kept frames on average at -50 dB, 94 at -40 dB, max 256 (script: .hw-local/wavetable-lab/adapt.py).
     static constexpr double kKeyframeErrorDb = -50.0;
-    /** The memory of the whole built-in bank (all 15 tables, adaptive keyframes + int16 mip data without spectra: 316 kept keys) in bytes; builtinBankBytes () must give exactly this. */
-    static constexpr size_t kBankDocumentedBytes = 8785778u;
+    /** The memory of the whole built-in bank (all 16 tables including the 6-frame Sub table, adaptive keyframes + int16 mip data without spectra: 322 kept keys) in bytes; builtinBankBytes () must give exactly this. */
+    static constexpr size_t kBankDocumentedBytes = 8952586u;
 
     struct KeyPair { int a; float w; };
 
@@ -198,17 +198,17 @@ private:
     mutable std::atomic<int> specState { 0 }; // 0 = not built, 1 = building, 2 = built
 };
 
-/** Shared immutable bank of the built-in tables (index = oscN.wavetable choice; 13 "Preset table" has no entry here: nullptr; index kNumWavetableChoices is the
+/** Shared immutable bank of the built-in tables (index = oscN.wavetable choice; 13 "Preset table" has no entry here: nullptr; 15 is the 6-frame Sub comparison table; index kNumWavetableChoices = 16 is the
     rounded rectangle of the sub oscillator). Every table is built once, on first need, by whoever needs it first and is not the audio thread.
     builtinWavetable (): the table, built on the calling thread when it is not there yet (allocates, FFTs: NOT for the audio thread; tests, tools, the overlay's drawing). */
-constexpr int kRoundedRectTable = 15;
+constexpr int kRoundedRectTable = kNumWavetableChoices;
 const Wavetable* builtinWavetable (int choice) noexcept;
 /** The audio thread's read: the table when it is built, nullptr when it is not (yet): no build, no allocation, no lock, one acquire load. The caller NEVER substitutes another table for it: the own engine
     keeps the table an oscillator had until the new one is ready (OwnEngine, TickGlobals::wtResolved). */
 const Wavetable* builtinWavetableIfReady (int choice) noexcept;
 /** true when `choice` needs no wait: it is built, or it has no built-in table at all ("Preset table"). Any thread. */
 bool builtinWavetableSettled (int choice) noexcept;
-/** Any thread, lock free (an atomic store): oscillator slot `slot` (0 .. 5: osc 1 .. 3 wavetable, osc 1 .. 3 spectral filter table) now wants table `choice`. The background builder takes the latest
+/** Any thread, lock free (an atomic store): oscillator slot `slot` (0 .. 7: osc 1 .. 4 wavetable, osc 1 .. 4 spectral filter table) now wants table `choice`. The background builder takes the latest
     request of every slot; a table that was passed over (a knob swept past it) is not built. A table is built at most once per process and then kept, so the cost exists only for the first use of each table. */
 void requestBuiltinWavetable (int slot, int choice) noexcept;
 /** Builds, on the calling thread, the tables whose bit (1 << choice) is set in `mask` (waits for a table the background builder is making). Not for the audio thread. */

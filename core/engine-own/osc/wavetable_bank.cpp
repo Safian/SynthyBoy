@@ -148,8 +148,13 @@ std::vector<FramePair> makeFrames (int choice)
         case 2: { FramePair f; for (int k = 1; k < kHarm; k += 2) sineB (f, k, 4.0 / (kPi * k)); out.push_back (f); break; }
         case 3: { FramePair f; for (int k = 1; k < kHarm; k += 2) sineB (f, k, 8.0 / (kPi * kPi * k * k) * (((k - 1) / 2) % 2 == 0 ? 1.0 : -1.0)); out.push_back (f); break; }
         case 4: { FramePair f; addPulse (f, 0.25); out.push_back (f); break; }
-        case 14: { FramePair f; for (int k = 1; k < kHarm; ++k) sineB (f, k, 2.0 * ((k & 1) ? -1.0 : 1.0) / (kPi * k)); out.push_back (f); break; }
-        case 15: // internal: Rounded Rect (the sub oscillator), a square with softened edges
+        case kWavetableSawDown: { FramePair f; for (int k = 1; k < kHarm; ++k) sineB (f, k, 2.0 * ((k & 1) ? -1.0 : 1.0) / (kPi * k)); out.push_back (f); break; }
+        case kWavetableSub:
+            // 6 frames in exact kSubWaveforms order: Sine (0), Rounded Rect (16), Triangle (3), Saw (1), Square (2), Pulse (4)
+            for (const int subChoice : { kWavetableSine, kRoundedRectTable, 3, kWavetableSaw, 2, 4 })
+                out.push_back (makeFrames (subChoice).front());
+            break;
+        case kRoundedRectTable: // internal: Rounded Rect (the sub oscillator), a square with softened edges
         {
             std::vector<double> x (Wavetable::kCycle);
             for (int i = 0; i < Wavetable::kCycle; ++i)
@@ -583,8 +588,8 @@ std::unique_ptr<Wavetable> makeWavetableFromSamples (const float* samples, int n
 namespace
 {
 constexpr int kBankSlots = kNumWavetableChoices + 1;
-constexpr int kFirstMorph = 5, kLastMorph = 12;   // the eight 64 frame tables (makeFrames); every other table is one cycle
-constexpr int kRequestSlots = 6;                  // osc 1 .. 3 wavetable, osc 1 .. 3 spectral filter table
+constexpr int kFirstMorph = 5, kLastMorph = 12;   // the eight 64 frame tables (makeFrames); every other table is one cycle or Sub (6 frames)
+constexpr int kRequestSlots = 8;                  // osc 1 .. 4 wavetable, osc 1 .. 4 spectral filter table
 constexpr int kMaxUserSpecSlots = 64;             // user wavetable spectrum request slots (up to 21 simultaneous engine instances)
 
 /** The bank: one slot per table. A table is built once, by whoever claims it first (state 0 -> 1 -> 2); `ready` is published with release after the table is complete, so the audio thread's

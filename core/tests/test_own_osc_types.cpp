@@ -656,10 +656,10 @@ TEST (own_osc_spectral_morph_vectors)
 TEST (own_wavetable_bank_memory)
 {
     const size_t bytes = own::builtinBankBytes();
-    std::printf ("    built-in wavetable bank: %zu B (%.2f MB / %.2f MiB), all 15 tables with adaptive keyframes and int16 mip levels (no spectra)\n", bytes, static_cast<double> (bytes) / 1.0e6, static_cast<double> (bytes) / 1048576.0);
+    std::printf ("    built-in wavetable bank: %zu B (%.2f MB / %.2f MiB), all 16 tables with adaptive keyframes and int16 mip levels (no spectra)\n", bytes, static_cast<double> (bytes) / 1.0e6, static_cast<double> (bytes) / 1048576.0);
     CHECK (bytes < 10u * 1024u * 1024u);
-    CHECK_EQ (bytes, static_cast<size_t> (8785778u));
-    CHECK_EQ (own::Wavetable::kBankDocumentedBytes, static_cast<size_t> (8785778u));
+    CHECK_EQ (bytes, static_cast<size_t> (8952586u));
+    CHECK_EQ (own::Wavetable::kBankDocumentedBytes, static_cast<size_t> (8952586u));
     CHECK_EQ (own::Wavetable::kNumLevels, 18);
     CHECK_EQ (own::Wavetable::size (17), 256);   // the floor of 256 samples per level
 }
