@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
@@ -13,12 +14,14 @@
 #include <random>
 
 #include "serum_fixtures.h"
+#include "synthyboy/engine.h"
 #include "synthyboy/multisample/multisample.h"
 #include "serum_map.h"
 #include "synthyboy/fx_rack.h"
 #include "synthyboy/modulation.h"
 #include "synthyboy/serum_plugin_import.h"
 #include "test_runner.h"
+#include "test_util.h"
 
 // the wall time check is meaningless under a sanitizer (ThreadSanitizer: 15 to 30 times slower; found by the WP-20 TSan run)
 #if defined (__SANITIZE_THREAD__) || defined (__SANITIZE_ADDRESS__)
@@ -112,10 +115,11 @@ TEST (serum_oscillator_values_and_the_accounting_identity)
     CHECK_EQ (r.wavetables.size(), size_t { 1 });
     CHECK_EQ (r.wavetables[0].numFrames, 2);
     CHECK_EQ (r.wavetables[0].osc, 1);
-    // OSC B and C are off in the init state, the noise and sub too; filter 1 and 2 are off
+    // OSC B and C are off in the init state, the noise and Osc D (imported sub) too; filter 1 and 2 are off
     CHECK_EQ (norm (r, "osc2.on"), 0.0f);
     CHECK_EQ (norm (r, "osc3.on"), 0.0f);
     CHECK_EQ (norm (r, "noise.on"), 0.0f);
+    CHECK_EQ (norm (r, "osc4.on"), 0.0f);
     CHECK_EQ (norm (r, "sub.on"), 0.0f);
     CHECK_EQ (norm (r, "filter1.on"), 0.0f);
     CHECK_EQ (norm (r, "filter2.on"), 0.0f);
@@ -1581,7 +1585,12 @@ TEST (serum_absent_parameters_take_the_serum_defaults_and_the_gain_staging_is_th
     const SerumImportResult r2 = run (q.file());
     CHECK_NEAR (norm (r2, "master.volume"), 20.0 * std::log10 (0.5) + 2.98, 1e-2);
     CHECK_EQ (norm (r2, "master.velocity_track"), 0.0f);   // the velocity does not scale the level in Serum
-    CHECK_NEAR (norm (r2, "sub.level"), 65.7, 1e-2);
+    CHECK_EQ (norm (r2, "osc4.on"), 1.0f);
+    CHECK_EQ (norm (r2, "osc4.wavetable"), static_cast<float> (kWavetableSub));
+    CHECK_EQ (norm (r2, "osc4.unison.spread"), 0.0f);
+    CHECK_EQ (norm (r2, "osc4.transpose"), -12.0f);
+    CHECK_NEAR (norm (r2, "osc4.level"), 65.7, 1e-2);
+    CHECK_EQ (norm (r2, "sub.on"), 0.0f);
 }
 
 // the unison of Serum 2.1.5: the detune of the voices is 200 * d ^ 1.25 cents at the outer voices (ours: 100 * d ^ 1.25 with the range of 2 semitones), the law is the Serum one
@@ -1647,4 +1656,180 @@ TEST (serum_wavetable_257_frames_kept_and_258_truncated)
     CHECK_EQ (r258.wavetables.size(), size_t { 1 });
     if (r258.wavetables.size() == 1)
         CHECK_EQ (r258.wavetables[0].numFrames, 257);
+}
+
+TEST (serum_sub_oscillator_maps_to_osc4_frames_pitch_routing_and_modulation)
+{
+    // (a) Each of the six Serum sub shapes lands on kWavetableSub frame 0..5 (osc4.frame = 0, 20, 40, 60, 80, 100),
+    // with unison 1, spread 0, law 0, no warp, static frame, and no sub.* key touched.
+    const char* shapes[6] = { "kSine", "kRoundRect", "kTriangle", "kSaw", "kSquare", "kPulse" };
+    for (int wf = 0; wf < 6; ++wf)
+    {
+        Preset p;
+        p.set ("Oscillator4", map ({ { "plainParams", plain ({ { "kParamEnable", 1 }, { "kParamVolume", 0.75 }, { "kParamPan", -15 } }) },
+                                     { "SubOsc4", map ({ { "plainParams", map (withText ({ { "kParamInitialPhase", 90 }, { "kParamContiguousPhase", 1 } },
+                                                                                        { { "kParamShape", shapes[wf] } })) } }) } }));
+        const SerumImportResult r = run (p.file());
+        CHECK_EQ (r.report.unaccounted, 0);
+        CHECK_EQ (norm (r, "osc4.on"), 1.0f);
+        CHECK_EQ (norm (r, "osc4.type"), 0.0f);
+        CHECK_EQ (norm (r, "osc4.wavetable"), static_cast<float> (kWavetableSub));
+        CHECK_NEAR (norm (r, "osc4.frame"), wf * 20.0, 1e-5);
+        CHECK_EQ (norm (r, "osc4.unison.voices"), 1.0f);
+        CHECK_EQ (norm (r, "osc4.unison.spread"), 0.0f);
+        CHECK_EQ (norm (r, "osc4.unison.law"), 0.0f);
+        CHECK_EQ (norm (r, "osc4.warp.type"), 0.0f);
+        CHECK_EQ (norm (r, "osc4.warp2.type"), 0.0f);
+        CHECK_EQ (norm (r, "osc4.morph.type"), 0.0f);
+        CHECK_EQ (norm (r, "osc4.smooth_interp"), 0.0f);
+        CHECK_NEAR (norm (r, "osc4.level"), 75.0 * 0.6570, 1e-2);
+        CHECK_NEAR (norm (r, "osc4.pan"), -30.0, 1e-3);
+        CHECK_NEAR (norm (r, "osc4.phase"), 90.0, 1e-3);
+        CHECK_EQ (norm (r, "osc4.phase_memory"), 1.0f); // Contiguous
+        CHECK_EQ (norm (r, "osc4.transpose"), -12.0f);   // Serum Sub default octave -1
+        CHECK_EQ (norm (r, "sub.on"), 0.0f);
+        for (int idx : r.touched)
+            CHECK (std::strncmp (paramTable()[static_cast<size_t> (idx)].key, "sub.", 4) != 0);
+        for (const SerumReportEntry& e : r.report.entries)
+            CHECK (e.ourKey.rfind ("sub.", 0) != 0);
+    }
+
+    // (c) Pitch equivalence for octave -2 .. +2 with fine tune (and clamping outside [-48, +48] / [-100, +100]).
+    for (int oct = -2; oct <= 2; ++oct)
+    {
+        Preset p;
+        p.set ("Oscillator4", map ({ { "plainParams", plain ({ { "kParamEnable", 1 }, { "kParamOctave", oct }, { "kParamPitch", 3 }, { "kParamFine", -37 } }) } }));
+        const SerumImportResult r = run (p.file());
+        CHECK_EQ (r.report.unaccounted, 0);
+        CHECK_EQ (norm (r, "osc4.transpose"), static_cast<float> (oct * 12 + 3));
+        CHECK_NEAR (norm (r, "osc4.tune"), -37.0, 1e-3);
+        const double newSemis = norm (r, "osc4.transpose") + norm (r, "osc4.tune") / 100.0;
+        const double oldSemis = static_cast<double> (oct) * 12.0 + 3.0 - 0.37;
+        CHECK_NEAR (newSemis, oldSemis, 1e-4);
+    }
+    {
+        Preset p;
+        p.set ("Oscillator4", map ({ { "plainParams", plain ({ { "kParamEnable", 1 }, { "kParamOctave", -4 }, { "kParamPitch", -12 }, { "kParamFine", 150 } }) } }));
+        const SerumImportResult r = run (p.file());
+        CHECK_EQ (r.report.unaccounted, 0);
+        CHECK_EQ (norm (r, "osc4.transpose"), -48.0f);
+        CHECK_EQ (norm (r, "osc4.tune"), 100.0f);
+        CHECK (countKind (r, ItemKind::approximated, "Oscillator4/plainParams/kParamOctave") == 1);
+        CHECK (countKind (r, ItemKind::approximated, "Oscillator4/plainParams/kParamFine") == 1);
+    }
+
+    // RoutingSlot4 and modulation routes targeting Oscillator4, SubOsc4 and RoutingSlot4 -> osc4.*
+    {
+        const auto slot = [] (const char* type, int id, const char* param, double amt)
+        {
+            return map ({ { "source", nums ({ 2, 0 }) }, { "destModuleTypeString", text (type) }, { "destModuleID", num (id) },
+                          { "destModuleParamName", text (param) }, { "destModuleParamID", num (0) }, { "plainParams", plain ({ { "kParamAmount", amt } }) } });
+        };
+        Preset p;
+        p.set ("Oscillator4", map ({ { "plainParams", plain ({ { "kParamEnable", 1 } }) } }));
+        p.set ("RoutingSlot4", map ({ { "plainParams", map (withText ({ { "kParamFilterBalance", 20 }, { "kParamFXBus1Level", 50 }, { "kParamFXBus2Level", 40 }, { "kParamViaEnv1", 0 } },
+                                                                      { { "kParamRoutingDest", "kRoutingDestFilter" } })) } }));
+        p.set ("ModSlot0", slot ("Oscillator", 4, "kParamVolume", 25));
+        p.set ("ModSlot1", slot ("Oscillator", 4, "kParamPan", -30));
+        p.set ("ModSlot2", slot ("Oscillator", 4, "kParamOctave", 10));
+        p.set ("ModSlot3", slot ("Oscillator", 4, "kParamFine", 15));
+        p.set ("ModSlot4", slot ("SubOsc", 0, "kParamShape", 40));
+        p.set ("ModSlot5", slot ("SubOsc", 0, "kParamInitialPhase", 20));
+        p.set ("ModSlot6", slot ("RoutingSlot", 4, "kParamFXBus1Level", 35));
+        p.set ("ModSlot7", slot ("RoutingSlot", 4, "kParamFilterBalance", -25));
+        p.set ("ModSlot8", slot ("SubOsc", 0, "kParamContiguousPhase", 10));
+        const SerumImportResult r = run (p.file());
+        CHECK_EQ (r.report.unaccounted, 0);
+        CHECK_EQ (norm (r, "osc4.destination"), 5.0f);
+        CHECK_NEAR (norm (r, "osc4.filter_blend"), 60.0, 1e-3);
+        CHECK_NEAR (norm (r, "osc4.bus1_send"), 100.0 * 0.5 * 0.5 * 0.5, 1e-3);
+        CHECK_NEAR (norm (r, "osc4.bus2_send"), 100.0 * 0.4 * 0.4 * 0.4, 1e-3);
+        CHECK_EQ (norm (r, "osc4.env1"), 0.0f);
+
+        const char* expectedKeys[8] = { "osc4.level", "osc4.pan", "osc4.transpose", "osc4.tune", "osc4.frame", "osc4.phase", "osc4.bus1_send", "osc4.filter_blend" };
+        for (int s = 0; s < 8; ++s)
+        {
+            const int destIdx = findParamIndex (hashKey (expectedKeys[s]));
+            CHECK (destIdx >= 0);
+            const size_t expectedChoice = modDestinationChoiceOf (static_cast<size_t> (destIdx));
+            CHECK (expectedChoice > 0);
+            CHECK_EQ (r.values.plain[modSlotParams (s).destination], static_cast<float> (expectedChoice));
+        }
+        CHECK_EQ (r.values.plain[modSlotParams (8).destination], 0.0f); // osc4.phase_memory is not modulatable
+        CHECK (countKind (r, ItemKind::dropped, "ModSlot8") >= 1);
+    }
+}
+
+TEST (serum_sub_render_matches_legacy_sub_within_tenth_db)
+{
+    // (b) Render comparison for Sine (frame 0) and Saw (frame 3): imported osc4.* vs old sub.* set by hand.
+    const struct { const char* serumShape; int subWaveform; } cases[2] = { { "kSine", 0 }, { "kSaw", 3 } };
+    for (const auto& c : cases)
+    {
+        Preset p;
+        p.set ("Oscillator0", map ({ { "plainParams", plain ({ { "kParamEnable", 0 } }) } }));
+        p.set ("Oscillator4", map ({ { "plainParams", plain ({ { "kParamEnable", 1 }, { "kParamVolume", 0.75 }, { "kParamPan", -10 },
+                                                               { "kParamOctave", -1 }, { "kParamPitch", 0 }, { "kParamFine", 15 } }) },
+                                     { "SubOsc4", map ({ { "plainParams", map (withText ({ { "kParamInitialPhase", 90 } },
+                                                                                        { { "kParamShape", c.serumShape } })) } }) } }));
+        p.set ("RoutingSlot4", map ({ { "plainParams", map (withText ({ { "kParamViaEnv1", 1 } }, { { "kParamRoutingDest", "kRoutingDestMaster" } })) } }));
+        p.set ("Env0", map ({ { "plainParams", plain ({ { "kParamAttack", 0.001 }, { "kParamRelease", 0.05 } }) } }));
+
+        const SerumImportResult r = run (p.file());
+        CHECK_EQ (r.report.unaccounted, 0);
+
+        // Old-way parameter set constructed by hand using the legacy sub.* keys
+        ParamValues legacy = r.values;
+        auto setVal = [] (ParamValues& pv, const char* key, float v)
+        {
+            const int idx = findParamIndex (hashKey (key));
+            CHECK (idx >= 0);
+            if (idx >= 0) pv.plain[static_cast<size_t> (idx)] = v;
+        };
+        setVal (legacy, "osc4.on", 0.0f);
+        setVal (legacy, "sub.on", 1.0f);
+        setVal (legacy, "sub.waveform", static_cast<float> (c.subWaveform));
+        setVal (legacy, "sub.octave", -1.0f);
+        setVal (legacy, "sub.tune", 0.15f);
+        setVal (legacy, "sub.level", r.values.plain[static_cast<size_t> (findParamIndex (hashKey ("osc4.level")))]);
+        setVal (legacy, "sub.pan", -20.0f);
+        setVal (legacy, "sub.destination", 3.0f);
+        setVal (legacy, "sub.env1", 1.0f);
+        setVal (legacy, "sub.phase", 90.0f * 100.0f / 360.0f);
+
+        auto renderParams = [] (const ParamValues& pv)
+        {
+            auto e = createOwnEngine();
+            e->setPresetParams (pv);
+            e->prepare (48000.0, 256, qualityForTier (Tier::high));
+            return sbtest::render (*e, { sbtest::noteOn (0, 60, 1.0f) }, 16384, 256);
+        };
+        const auto oldOut = renderParams (legacy);
+        const auto newOut = renderParams (r.values);
+        CHECK (sbtest::allFinite (oldOut.left) && sbtest::allFinite (oldOut.right));
+        CHECK (sbtest::allFinite (newOut.left) && sbtest::allFinite (newOut.right));
+
+        constexpr int kSteadyStart = 512;
+        double oldSq = 0.0, newSq = 0.0, diffSq = 0.0, maxAbsDiff = 0.0;
+        const int count = static_cast<int> (oldOut.left.size()) - kSteadyStart;
+        for (int i = kSteadyStart; i < static_cast<int> (oldOut.left.size()); ++i)
+        {
+            const size_t idx = static_cast<size_t> (i);
+            const double ol = oldOut.left[idx], orr = oldOut.right[idx];
+            const double nl = newOut.left[idx], nr = newOut.right[idx];
+            oldSq += 0.5 * (ol * ol + orr * orr);
+            newSq += 0.5 * (nl * nl + nr * nr);
+            const double dl = nl - ol, dr = nr - orr;
+            diffSq += 0.5 * (dl * dl + dr * dr);
+            maxAbsDiff = std::max (maxAbsDiff, std::max (std::fabs (dl), std::fabs (dr)));
+        }
+        const double oldRms = std::sqrt (oldSq / count);
+        const double newRms = std::sqrt (newSq / count);
+        const double diffRms = std::sqrt (diffSq / count);
+        const double diffDb = 20.0 * std::log10 (newRms / oldRms);
+        std::printf ("    [serum_sub_render] shape=%-5s oldRms=%.6f newRms=%.6f deltaDb=%+.5f diffRms=%.6g maxAbsDiff=%.6g\n",
+                     c.serumShape, oldRms, newRms, diffDb, diffRms, maxAbsDiff);
+        CHECK (oldRms > 0.01);
+        CHECK (std::fabs (diffDb) < 0.1);
+    }
 }
