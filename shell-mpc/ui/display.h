@@ -52,6 +52,7 @@ struct Data
     // picture and a small OFF tag in its corner)
     int noiseColour = 0;
     bool dim = false;
+    bool view3d = false;             // true: perspective waterfall instead of the 2D stack when frames differ
     // The plot area (the compact view of the Play page: playrows::plotRect, below the header band that holds the buttons): when it is not empty the picture (grid, curves, fills, the live read-outs) is drawn inside it, edge to edge,
     // and nothing of it lies in the band; empty = the whole display rectangle with its inner margin (the pages of the tabs).
     Rect area;
@@ -256,88 +257,205 @@ inline void draw (gpu::SceneBuilder& sb, const Rect& r, const Data& d, bool cach
         const float targetAmp = static_cast<float> (refHeight (r, d)) * 0.42f;
         const float waveScale = targetAmp / peak;
 
-        // the stack of the table's frames only when the table has frames that differ (a single cycle table has none to show); all of them over the same x range as the main curve, a little higher
-        // the further back they are
-        bool stacked = d.numStack >= 2 && theme::D().stackFrames >= 2;
+        // the stack of the table's frames only when the table has frames that differ (a single cycle table has none to show); in 2D all of them over the same x range as the main curve,
+        // in 3D as a perspective waterfall shrinking and rising into the back (no unison hairlines in 3D so the depth layers stay legible).
+        const int stackLim = d.view3d ? theme::D().stackFrames3d : theme::D().stackFrames;
+        const int availStack = std::min ({ d.numStack, static_cast<int> (kMaxStack), stackLim });
+        bool stacked = availStack >= 2;
         if (stacked)
-            stacked = framesDiffer (d.cycle, d.stack, std::min ({ d.numStack, static_cast<int> (kMaxStack), theme::D().stackFrames }), n);
+            stacked = framesDiffer (d.cycle, d.stack, availStack, n);
+        const bool draw3d = d.view3d && stacked;
         auto rowsOf = [&] (const float* src, float* dst, float yOff, float k)
         {
             for (int i = 0; i < m; ++i)
                 dst[i] = std::clamp (mid + yOff - src[i] * waveScale * k, top + 1.0f, bottom - 1.0f);   // a frame of the table that is taller than the main cycle stays in the display (it flattens at the edge)
         };
-        int litFirst[kMaxStack], litX[kMaxStack], litW[kMaxStack], numLit = 0;
+        int litFirst[kMaxStack], litX[kMaxStack], litW[kMaxStack], numLit = 0, litPts = m;
         float litAmount[kMaxStack];
-        if (stacked)
+        int mainFirst = -1, mainX = ix, mainW = iw;
+        if (draw3d)
         {
-            const int N = std::min ({ d.numStack, static_cast<int> (kMaxStack), theme::D().stackFrames });
-            const float dys = static_cast<float> (in.h) * 0.026f;
-            for (int i = 0; i < N; ++i)     // from the back (the first frame) to the front
+            const int N = availStack;
+            float peak3d = peak;
+            for (int i = 0; i < N; ++i)
             {
                 if (d.stack[i] == nullptr)
                     continue;
-                const float depth = static_cast<float> (N - 1 - i) / static_cast<float> (N - 1);       // 1 = the far one
+                for (int j = 0; j < n; ++j)
+                    peak3d = std::max (peak3d, std::fabs (d.stack[i][j]));
+            }
+            const float plotHeight = bottom - top;
+            const float availH = std::max (8.0f, plotHeight - 2.0f);
+            const float maxAmp = std::max (4.0f, (availH - T.wave3dDepthY * plotHeight) / (1.0f + T.wave3dShrink));
+            const float baseline = bottom - 1.0f - maxAmp;
+            const float waveScale3d = maxAmp / peak3d;
+
+            // Perspective side rails on the floor from front corners to back corners
+            const float xBackL = static_cast<float> (ix) + T.wave3dDepthX * static_cast<float> (iw);
+            const float wBack = static_cast<float> (iw) * T.wave3dShrink;
+            const float yBack = baseline - T.wave3dDepthY * plotHeight;
+            const uint32_t railCol = dt::a (rgb (T.grid), 255);
+            sb.line (x0, baseline, xBackL, yBack, T.hair, railCol);
+            sb.line (x1, baseline, xBackL + wBack, yBack, T.hair, railCol);
+
+            // Decimate back frames only if m > 512 so 24 frames always stay far below kMaxVertices
+            const int stride = m > 512 ? (m + 255) / 256 : 1;
+            const int pts = stride > 1 ? (m + stride - 1) / stride : m;
+            litPts = pts;
+
+            const float pos = std::clamp (d.pos, 0.0f, 1.0f);
+            bool mainDrawn = false;
+            auto drawMain3d = [&]
+            {
+                const float zPos = 1.0f - pos;
+                const float sPos = 1.0f - zPos * (1.0f - T.wave3dShrink);
+                const int mx = static_cast<int> (std::lround (static_cast<float> (ix) + zPos * T.wave3dDepthX * static_cast<float> (iw)));
+                const int mw = std::max (2, std::min (ix + iw - mx, static_cast<int> (std::lround (static_cast<float> (iw) * sPos))));
+                const float mx0 = static_cast<float> (mx), mx1 = static_cast<float> (mx + mw);
+                const float my0 = baseline - zPos * T.wave3dDepthY * plotHeight;
+                for (int j = 0; j < m; ++j)
+                    rows[j] = std::clamp (my0 - mainRows[j] * waveScale3d * sPos, top + 1.0f, bottom - 1.0f);
+                mainFirst = sb.curve (rows, m, mx, mw);
+                mainX = mx;
+                mainW = mw;
+                sb.fill (my0, dt::a (rgb (d.colour), std::min (255, T.wave3dFillAlpha * 3 / 2)));
+                dt::glowLine (sb, mx0, mx1, st, T.curve * 0.5f + 0.15f, 255, false);
+                if (mainRows[m - 1] - mainRows[0] > 0.3f)
+                {
+                    dt::glowLine (sb, mx1, mx1, st, T.curve * 0.5f + 0.15f, 255, false);
+                    sb.line (mx1, rows[m - 1], mx1, rows[0], T.curve, dt::a (st[1], 255));
+                }
+                else if (mainRows[0] - mainRows[m - 1] > 0.3f)
+                {
+                    dt::glowLine (sb, mx0, mx0, st, T.curve * 0.5f + 0.15f, 255, false);
+                    sb.line (mx0, rows[0], mx0, rows[m - 1], T.curve, dt::a (st[1], 255));
+                }
+            };
+
+            for (int i = 0; i < N; ++i)     // from the back (i = 0) to the front (i = N - 1)
+            {
                 const float pct = static_cast<float> (i) / static_cast<float> (N - 1);
-                const float lit = std::max (0.0f, 1.0f - std::fabs (pct - d.pos) * static_cast<float> (N - 1));
-                const float yOff = -depth * dys * static_cast<float> (N - 1) * 0.5f - 2.0f;
+                if (! mainDrawn && pos < pct)
+                {
+                    drawMain3d();
+                    mainDrawn = true;
+                }
+                if (d.stack[i] == nullptr)
+                    continue;
+                const float z = static_cast<float> (N - 1 - i) / static_cast<float> (N - 1);   // 1 = back, 0 = front
+                const float s = 1.0f - z * (1.0f - T.wave3dShrink);
+                const int fx = static_cast<int> (std::lround (static_cast<float> (ix) + z * T.wave3dDepthX * static_cast<float> (iw)));
+                const int fw = std::max (2, std::min (ix + iw - fx, static_cast<int> (std::lround (static_cast<float> (iw) * s))));
+                const float fx0 = static_cast<float> (fx), fx1 = static_cast<float> (fx + fw);
+                const float y0p = baseline - z * T.wave3dDepthY * plotHeight;
+                const float lit = std::max (0.0f, 1.0f - std::fabs (pct - pos) * static_cast<float> (N - 1));
                 smoothCycle (d.stack[i], smoothed, n);
-                rowsOf (smoothed, rows, yOff, 0.90f);
-                const int fr = sb.curve (rows, m, ix, iw);
+                for (int j = 0; j < pts; ++j)
+                {
+                    const int sj = std::min (m - 1, j * stride);
+                    rows[j] = std::clamp (y0p - smoothed[sj] * waveScale3d * s, top + 1.0f, bottom - 1.0f);
+                }
+                const int fr = sb.curve (rows, pts, fx, fw);
+                const uint32_t frameCol = rgb (theme::mix (d.colour, T.flow[3], z));
+                const int fillAlpha = static_cast<int> (std::lround (static_cast<float> (T.wave3dFillAlpha) + z * static_cast<float> (T.wave3dFillAlphaBack - T.wave3dFillAlpha)));
+                const int lineAlpha = std::min (255, static_cast<int> (std::lround (static_cast<float> (T.wave3dLineAlpha) + z * static_cast<float> (T.wave3dLineAlphaBack - T.wave3dLineAlpha) + 55.0f * lit)));
+                sb.fill (y0p, dt::a (frameCol, fillAlpha));
                 if (lit > 0.05f && fr >= 0 && numLit < kMaxStack)
                 {
-                    litFirst[numLit] = fr; litX[numLit] = ix; litW[numLit] = iw; litAmount[numLit] = lit;
+                    litFirst[numLit] = fr; litX[numLit] = fx; litW[numLit] = fw; litAmount[numLit] = lit;
                     ++numLit;
                 }
-                const int alpha = static_cast<int> (40.0f + 70.0f * (1.0f - depth) + 110.0f * lit);
-                const uint32_t dc = rgb (theme::mix (T.flow[0], T.flow[3], depth));                       // the far frames are the end colour of the look, the near ones the start
-                const uint32_t ds[4] = { dc, dc, dc, dc }, lit4[4] = { st[0], st[1], st[2], st[3] };
                 if (lit > 0.01f)
-                    dt::glowLine (sb, x0, x1, lit > 0.5f ? lit4 : ds, T.curveBack * 0.5f + 0.5f * lit * T.curve, alpha, false);
+                {
+                    const uint32_t ls[4] = { theme::mix (frameCol, st[0], lit), theme::mix (frameCol, st[1], lit), theme::mix (frameCol, st[2], lit), theme::mix (frameCol, st[3], lit) };
+                    dt::glowLine (sb, fx0, fx1, ls, T.curveBack * 0.5f + 0.5f * lit * T.curve, lineAlpha, false);
+                }
                 else
                 {
-                    dt::paintLine (sb, x0, x1, ds, 255);
+                    const uint32_t ds[4] = { frameCol, frameCol, frameCol, frameCol };
+                    dt::paintLine (sb, fx0, fx1, ds, 255);
                     sb.style (1.0f, false);
-                    sb.stroke (T.curveBack * 0.5f, static_cast<uint32_t> (alpha));
+                    sb.stroke (T.curveBack * 0.5f, static_cast<uint32_t> (lineAlpha));
                 }
             }
+            if (! mainDrawn)
+                drawMain3d();
             sb.paintOff();
             sb.style (1.0f, false);
         }
-        // the unison voices: hairlines only as a thin spread around the main curve over the same x range (rule V1 of review-osc-ui-2), off at UNISON 1
-        if (d.voices > 1)
+        else
         {
-            const int v = std::min (std::min (d.voices, 7) - 1, theme::D().unisonHairs);
-            const int alpha = static_cast<int> (30.0f + 90.0f * d.blend);
-            for (int k = 1; k <= v; ++k)
+            if (stacked)
             {
-                const float side = (k % 2 == 1 ? 1.0f : -1.0f) * static_cast<float> ((k + 1) / 2) / static_cast<float> ((v + 1) / 2);
-                const float yOff = side * (1.5f + 4.5f * d.detune);
-                rowsOf (mainRows, rows, yOff, 1.0f);
-                sb.curve (rows, m, ix, iw);
-                dt::paintLine (sb, x0, x1, st, 255);
+                const int N = availStack;
+                const float dys = static_cast<float> (in.h) * 0.026f;
+                for (int i = 0; i < N; ++i)     // from the back (the first frame) to the front
+                {
+                    if (d.stack[i] == nullptr)
+                        continue;
+                    const float depth = static_cast<float> (N - 1 - i) / static_cast<float> (N - 1);       // 1 = the far one
+                    const float pct = static_cast<float> (i) / static_cast<float> (N - 1);
+                    const float lit = std::max (0.0f, 1.0f - std::fabs (pct - d.pos) * static_cast<float> (N - 1));
+                    const float yOff = -depth * dys * static_cast<float> (N - 1) * 0.5f - 2.0f;
+                    smoothCycle (d.stack[i], smoothed, n);
+                    rowsOf (smoothed, rows, yOff, 0.90f);
+                    const int fr = sb.curve (rows, m, ix, iw);
+                    if (lit > 0.05f && fr >= 0 && numLit < kMaxStack)
+                    {
+                        litFirst[numLit] = fr; litX[numLit] = ix; litW[numLit] = iw; litAmount[numLit] = lit;
+                        ++numLit;
+                    }
+                    const int alpha = static_cast<int> (40.0f + 70.0f * (1.0f - depth) + 110.0f * lit);
+                    const uint32_t dc = rgb (theme::mix (T.flow[0], T.flow[3], depth));                       // the far frames are the end colour of the look, the near ones the start
+                    const uint32_t ds[4] = { dc, dc, dc, dc }, lit4[4] = { st[0], st[1], st[2], st[3] };
+                    if (lit > 0.01f)
+                        dt::glowLine (sb, x0, x1, lit > 0.5f ? lit4 : ds, T.curveBack * 0.5f + 0.5f * lit * T.curve, alpha, false);
+                    else
+                    {
+                        dt::paintLine (sb, x0, x1, ds, 255);
+                        sb.style (1.0f, false);
+                        sb.stroke (T.curveBack * 0.5f, static_cast<uint32_t> (alpha));
+                    }
+                }
+                sb.paintOff();
                 sb.style (1.0f, false);
-                sb.stroke (T.curveBack * 0.40f, static_cast<uint32_t> (alpha));
+            }
+            // the unison voices: hairlines only as a thin spread around the main curve over the same x range (rule V1 of review-osc-ui-2), off at UNISON 1
+            if (d.voices > 1)
+            {
+                const int v = std::min (std::min (d.voices, 7) - 1, theme::D().unisonHairs);
+                const int alpha = static_cast<int> (30.0f + 90.0f * d.blend);
+                for (int k = 1; k <= v; ++k)
+                {
+                    const float side = (k % 2 == 1 ? 1.0f : -1.0f) * static_cast<float> ((k + 1) / 2) / static_cast<float> ((v + 1) / 2);
+                    const float yOff = side * (1.5f + 4.5f * d.detune);
+                    rowsOf (mainRows, rows, yOff, 1.0f);
+                    sb.curve (rows, m, ix, iw);
+                    dt::paintLine (sb, x0, x1, st, 255);
+                    sb.style (1.0f, false);
+                    sb.stroke (T.curveBack * 0.40f, static_cast<uint32_t> (alpha));
+                }
+                sb.paintOff();
+            }
+            // the main curve: bipolar fill to the zero line (mid), the crisp line, and the vertical discontinuity
+            rowsOf (mainRows, rows, 0.0f, 1.0f);
+            mainFirst = sb.curve (rows, m, ix, iw);
+            sb.fill (mid, dt::a (rgb (d.colour), 50));
+            dt::glowLine (sb, x0, x1, st, T.curve * 0.5f + (stacked ? 0.15f : 0.0f), 255, false);
+
+            // the discontinuity drawn as a vertical line (for saw / square)
+            if (mainRows[m - 1] - mainRows[0] > 0.3f)
+            {
+                dt::glowLine (sb, x1, x1, st, T.curve * 0.5f + (stacked ? 0.15f : 0.0f), 255, false);
+                sb.line (x1, rows[m - 1], x1, rows[0], T.curve, dt::a (st[1], 255));
+            }
+            else if (mainRows[0] - mainRows[m - 1] > 0.3f)
+            {
+                dt::glowLine (sb, x0, x0, st, T.curve * 0.5f + (stacked ? 0.15f : 0.0f), 255, false);
+                sb.line (x0, rows[0], x0, rows[m - 1], T.curve, dt::a (st[1], 255));
             }
             sb.paintOff();
         }
-        // the main curve: bipolar fill to the zero line (mid), the crisp line, and the vertical discontinuity
-        rowsOf (mainRows, rows, 0.0f, 1.0f);
-        const int mainFirst = sb.curve (rows, m, ix, iw);
-        sb.fill (mid, dt::a (rgb (d.colour), 50));
-        dt::glowLine (sb, x0, x1, st, T.curve * 0.5f + (stacked ? 0.15f : 0.0f), 255, false);
-
-        // the discontinuity drawn as a vertical line (for saw / square)
-        if (mainRows[m - 1] - mainRows[0] > 0.3f)
-        {
-            dt::glowLine (sb, x1, x1, st, T.curve * 0.5f + (stacked ? 0.15f : 0.0f), 255, false);
-            sb.line (x1, rows[m - 1], x1, rows[0], T.curve, dt::a (st[1], 255));
-        }
-        else if (mainRows[0] - mainRows[m - 1] > 0.3f)
-        {
-            dt::glowLine (sb, x0, x0, st, T.curve * 0.5f + (stacked ? 0.15f : 0.0f), 255, false);
-            sb.line (x0, rows[0], x0, rows[m - 1], T.curve, dt::a (st[1], 255));
-        }
-        sb.paintOff();
         // the light: the main curve and the lit frames drawn into the bloom layer (a quarter of the size), blurred, added over the picture inside the display: one cheap pass for all the lines
         if (T.backGlow > 0.0f && theme::D().glow && mainFirst >= 0)
         {
@@ -346,10 +464,10 @@ inline void draw (gpu::SceneBuilder& sb, const Rect& r, const Data& d, bool cach
             sb.style (1.0f, false);
             for (int i = 0; i < numLit; ++i)
             {
-                sb.curveAt (litFirst[i], m, litX[i], litW[i]);
+                sb.curveAt (litFirst[i], litPts, litX[i], litW[i]);
                 sb.stroke (T.curve * 0.5f + 2.0f, static_cast<uint32_t> (120.0f * litAmount[i]));
             }
-            sb.curveAt (mainFirst, m, ix, iw);
+            sb.curveAt (mainFirst, m, mainX, mainW);
             sb.stroke (T.curve * 0.5f + 2.4f, 170);
             sb.paintOff();
             sb.glowEnd (T.backGlow, 1.4f, 0xffffffffu, r.x, r.y, r.right(), r.bottom());
