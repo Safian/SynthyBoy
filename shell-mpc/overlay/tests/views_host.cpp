@@ -319,7 +319,7 @@ int main()
         p.inst.set ("osc2.frame", 100.0f);
         upd (nullptr, 600.0);
         check (v.hash() != hFrame0, "the frame knob changes the picture (hash " + std::to_string (hFrame0) + " -> " + std::to_string (v.hash()) + ")");
-        check (matchFresh (nullptr, 600.0), "changing FRAME draws the same stacked plot as a fresh display");
+        check (matchFresh (nullptr, 600.0), "changing FRAME draws the same plot as a fresh display (2D: the current wave only)");
         p.inst.set ("osc2.frame", 0.0f);
         upd (nullptr, 900.0);
         check (v.hash() == hFrame0, "... and back to the first picture with the knob back");
@@ -336,7 +336,7 @@ int main()
         upd (tg (warped[0], warped[1], warped[2], warped[3]), 1800.0);
         check (v.hash() != hFrame0, "a modulated warp amount from the readout changes the picture");
         check (matchFresh (tg (warped[0], warped[1], warped[2], warped[3]), 1800.0),
-               "a modulated warp refreshes the stacked plot as well as the main trace");
+               "a modulated warp refreshes the plot of a fresh display (2D: the current wave only)");
         (void) h0;
         // the types without a single cycle: the empty frame, honestly
         p.inst.set ("osc2.type", 1.0f);
@@ -359,95 +359,224 @@ int main()
         p.inst.set ("osc1.frame", 77.0f);
         check (! upd (nullptr, 3000.0) && v.hash() == hh, "a parameter of another oscillator changes nothing");
 
-        // 3D wavetable perspective waterfall: compute timing (7 vs 24 frames), scene ops/vertices, bounds, and unchanged 2D output
+        // STACK and WATERFALL follow the same edits as the current wave: a changed warp amount refreshes their frames too; only the frames of the shown view are computed, and a settled view
+        // draws what a fresh display draws (the switch animation is over)
+        {
+            namespace dth = synthyboy_mpc::ui::theme;
+            p.inst.set ("osc2.type", 0.0f);
+            p.inst.set ("osc2.wavetable", static_cast<float> (table));
+            p.inst.set ("osc2.frame", 40.0f);
+            p.inst.set ("osc2.warp.type", 4.0f);
+            double ms = 3010.0;
+            for (int view : { 1, 2 })
+            {
+                p.inst.setTabView (IInstanceView::kTabViewWaveView, view);
+                upd (nullptr, ms);
+                check (v.animating() && v.view() == view, "the oscillator display animates to view " + std::to_string (view));
+                upd (nullptr, ms += 300.0);
+                check (! v.animating() && v.view() == view, "view " + std::to_string (view) + ": the animation is over after wave3dSwitchMs");
+                p.inst.set ("osc2.warp.amount", view == 1 ? 35.0f : 85.0f);
+                upd (nullptr, ms += 300.0);
+                check (v.stackFrameCount() == (view == 1 ? dth::D().stackFrames : 0) && v.fallFrameCount() == (view == 2 ? dth::D().stackFrames3d : 0),
+                       "view " + std::to_string (view) + ": only the frames of the shown view are computed (" + std::to_string (v.stackFrameCount()) + " / " + std::to_string (v.fallFrameCount()) + ")");
+                check (matchFresh (nullptr, ms), "view " + std::to_string (view) + ": a changed warp amount refreshes the frames as well as the main trace");
+            }
+            p.inst.setTabView (IInstanceView::kTabViewWaveView, 0);
+            upd (nullptr, ms += 50.0);
+            upd (nullptr, ms += 300.0);
+            check (! v.animating() && v.stackFrameCount() == 0 && v.fallFrameCount() == 0 && v.stackWeight() == 0.0f && v.fallWeight() == 0.0f,
+                   "back in 2D the animation is over and the frames are dropped");
+            p.inst.set ("osc2.warp.type", 0.0f);
+            upd (nullptr, ms += 300.0);
+        }
+        // the three wave views of the oscillator display: 2D (the current wave only, no frames), STACK (the old stack: 7 / 3 frames), WATERFALL (24 / 12 frames); the switch between them is an animation
+        namespace dth = synthyboy_mpc::ui::theme;
         p.inst.set ("osc2.type", 0.0f);
         p.inst.set ("osc2.wavetable", static_cast<float> (table));
         p.inst.set ("osc2.frame", 25.0f);
         p.inst.set ("osc2.warp.type", 0.0f);
+        p.inst.set ("osc2.unison.voices", 1.0f);
         p.inst.setTabView (IInstanceView::kTabViewWaveView, 0);
-        OscDisplay d2d (-1.0), d3d (-1.0);
-        ViewCounters c2d, c3d;
+        struct Picture
+        {
+            int curves = 0, cells = 0;                              // the curves outside the bloom layer, the cached cells
+            std::vector<std::pair<float, float>> spans;             // x and width of each curve, in drawing order
+            bool inside = true, overflow = false;
+            uint32_t ops = 0, points = 0;
+        };
+        const auto pictureOf = [] (const OscDisplay& osc)
+        {
+            auto scene = std::make_unique<gpu::SceneData>();
+            gpu::SceneBuilder sb (*scene);
+            sb.begin (gpu::kKindOsc, 0, 640, 400);
+            sb.clear (0u);
+            osc.draw (sb, { 0, 0, 640, 400 }, false);
+            osc.draw (sb, { 0, 0, 640, 400 }, true);
+            Picture pic;
+            pic.overflow = sb.overflow;
+            pic.ops = scene->numOps;
+            pic.points = scene->numPoints;
+            bool inGlow = false;
+            for (uint32_t k = 0; k < scene->numOps; ++k)
+            {
+                const gpu::SceneOp& op = scene->ops[k];
+                if (op.op == gpu::kOpGlowBegin) { inGlow = true; continue; }
+                if (op.op == gpu::kOpGlowEnd) { inGlow = false; continue; }
+                if (op.op == gpu::kOpCellBegin) ++pic.cells;
+                if (op.op == gpu::kOpCurve && ! inGlow)
+                {
+                    const int first = static_cast<int> (op.f[0] + 0.5f), pts = static_cast<int> (op.f[1] + 0.5f);
+                    ++pic.curves;
+                    pic.spans.push_back ({ op.f[2], op.f[3] });
+                    if (op.f[2] < 0.0f || op.f[2] + op.f[3] > 640.0f)
+                        pic.inside = false;
+                    for (int j = 0; j < pts; ++j)
+                        if (scene->y[first + j] < 0.0f || scene->y[first + j] > 400.0f)
+                            pic.inside = false;
+                }
+                else if (op.op == gpu::kOpLine)
+                {
+                    if (op.f[0] < 0.0f || op.f[0] > 640.0f || op.f[2] < 0.0f || op.f[2] > 640.0f
+                        || op.f[1] < 0.0f || op.f[1] > 400.0f || op.f[3] < 0.0f || op.f[3] > 400.0f)
+                        pic.inside = false;
+                }
+            }
+            return pic;
+        };
+        OscDisplay d2d (-1.0), dStack (-1.0), d3d (-1.0);
+        ViewCounters c2d, cStack, c3d;
         const auto t2d0 = std::chrono::steady_clock::now();
-        check (d2d.update (p.inst, sel, nullptr, nullptr, 3100.0, c2d) && ! d2d.view3d(), "oscillator display 2D baseline computes");
-        const double ms7 = std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now() - t2d0).count();
+        check (d2d.update (p.inst, sel, nullptr, nullptr, 3100.0, c2d) && d2d.view() == 0 && ! d2d.animating(), "oscillator display 2D baseline computes");
+        const double ms2d = std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now() - t2d0).count();
+        check (d2d.stackFrameCount() == 0 && d2d.fallFrameCount() == 0, "2D computes no frames: the stack is not computed");
+        check (d2d.has3dStack(), "2D still knows the table has frames that differ (the toggle stays shown)");
+        const Picture pic2d = pictureOf (d2d);
+        check (pic2d.curves == 1 && ! pic2d.overflow && pic2d.inside, "2D draws exactly one wave curve and no stack curves (" + std::to_string (pic2d.curves) + ")");
         const std::vector<uint32_t> px2dBefore = pixels (d2d);
+        p.inst.set ("osc2.unison.voices", 4.0f);
+        check (d2d.update (p.inst, sel, nullptr, nullptr, 3500.0, c2d), "unison voices changed");
+        const Picture pic2dUnison = pictureOf (d2d);
+        const int hairs = std::min (3, dth::D().unisonHairs);
+        check (pic2dUnison.curves == 1 + hairs, "2D with 4 unison voices draws the wave curve + " + std::to_string (hairs) + " unison hairlines, no stack curves (" + std::to_string (pic2dUnison.curves) + ")");
+        p.inst.set ("osc2.unison.voices", 1.0f);
+        d2d.update (p.inst, sel, nullptr, nullptr, 3900.0, c2d);
 
+        // STACK: the old 2D stack drawing (the frames behind the current wave, all over the same x range)
         p.inst.setTabView (IInstanceView::kTabViewWaveView, 1);
+        check (dStack.update (p.inst, sel, nullptr, nullptr, 3200.0, cStack) && dStack.view() == 1 && ! dStack.animating() && dStack.stackWeight() == 1.0f && dStack.fallWeight() == 0.0f,
+               "oscillator display STACK adopts the view at its first picture (no animation)");
+        check (dStack.stackFrameCount() == dth::D().stackFrames && dStack.fallFrameCount() == 0, "STACK computes the stack frames only");
+        const Picture picStack = pictureOf (dStack);
+        check (picStack.curves == dth::D().stackFrames + 1 && picStack.inside, "STACK draws " + std::to_string (dth::D().stackFrames) + " frames + the current wave (" + std::to_string (picStack.curves) + ")");
+        bool sameX = true;
+        for (const auto& sp : picStack.spans)
+            sameX = sameX && sp.first == picStack.spans[0].first && sp.second == picStack.spans[0].second;
+        check (sameX, "STACK frames cover the same x range as the current wave");
+
+        // WATERFALL: the perspective waterfall, as before
+        p.inst.setTabView (IInstanceView::kTabViewWaveView, 2);
         const auto t3d0 = std::chrono::steady_clock::now();
-        check (d3d.update (p.inst, sel, nullptr, nullptr, 3200.0, c3d) && d3d.view3d() && d3d.has3dStack(), "oscillator display 3D computes 24 frames");
+        check (d3d.update (p.inst, sel, nullptr, nullptr, 3200.0, c3d) && d3d.view() == 2 && ! d3d.animating() && d3d.has3dStack(), "oscillator display 3D computes 24 frames");
         const double ms24 = std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now() - t3d0).count();
-        std::printf ("INFO  osc_display compute: 7 frames = %.3f ms, 24 frames = %.3f ms\n", ms7, ms24);
+        std::printf ("INFO  osc_display compute: 2D (no frames) = %.3f ms, 3D (24 frames) = %.3f ms\n", ms2d, ms24);
+        check (d3d.stackFrameCount() == 0 && d3d.fallFrameCount() == dth::D().stackFrames3d, "3D computes the waterfall frames only");
         check (d3d.hash() != d2d.hash(), "3D display hash differs from 2D");
-
-        auto scene3d = std::make_unique<gpu::SceneData>();
-        gpu::SceneBuilder sb3d (*scene3d);
-        sb3d.begin (gpu::kKindOsc, 0, 640, 400);
-        sb3d.clear (0u);
-        d3d.draw (sb3d, { 0, 0, 640, 400 }, false);
-        d3d.draw (sb3d, { 0, 0, 640, 400 }, true);
-        std::printf ("INFO  osc_display 3D scene: numOps=%u, numPoints=%u\n", scene3d->numOps, scene3d->numPoints);
-        check (! sb3d.overflow && scene3d->numPoints < static_cast<uint32_t> (gpu::kMaxVertices) && scene3d->numOps < static_cast<uint32_t> (gpu::kMaxOps),
+        const Picture pic3d = pictureOf (d3d);
+        std::printf ("INFO  osc_display 3D scene: numOps=%u, numPoints=%u\n", pic3d.ops, pic3d.points);
+        check (! pic3d.overflow && pic3d.points < static_cast<uint32_t> (gpu::kMaxVertices) && pic3d.ops < static_cast<uint32_t> (gpu::kMaxOps),
                "3D scene stays well inside kMaxVertices and kMaxOps");
-
-        std::vector<std::pair<float, float>> curveSpans;
-        bool insideRect = true, inGlow = false;
-        for (uint32_t k = 0; k < scene3d->numOps; ++k)
-        {
-            const gpu::SceneOp& op = scene3d->ops[k];
-            if (op.op == gpu::kOpGlowBegin) { inGlow = true; continue; }
-            if (op.op == gpu::kOpGlowEnd) { inGlow = false; continue; }
-            if (op.op == gpu::kOpCurve && ! inGlow)
-            {
-                const int first = static_cast<int> (op.f[0] + 0.5f), pts = static_cast<int> (op.f[1] + 0.5f);
-                curveSpans.push_back ({ op.f[2], op.f[3] });
-                if (op.f[2] < 0.0f || op.f[2] + op.f[3] > 640.0f)
-                    insideRect = false;
-                for (int j = 0; j < pts; ++j)
-                    if (scene3d->y[first + j] < 0.0f || scene3d->y[first + j] > 400.0f)
-                        insideRect = false;
-            }
-            else if (op.op == gpu::kOpLine)
-            {
-                if (op.f[0] < 0.0f || op.f[0] > 640.0f || op.f[2] < 0.0f || op.f[2] > 640.0f
-                    || op.f[1] < 0.0f || op.f[1] > 400.0f || op.f[3] < 0.0f || op.f[3] > 400.0f)
-                    insideRect = false;
-            }
-        }
         std::set<std::pair<int, int>> uniqueSpans;
-        for (const auto& sp : curveSpans)
+        for (const auto& sp : pic3d.spans)
             uniqueSpans.insert ({ static_cast<int> (std::lround (sp.first)), static_cast<int> (std::lround (sp.second)) });
-        check (curveSpans.size() == static_cast<size_t> (synthyboy_mpc::ui::theme::D().stackFrames3d + 1),
-               "3D draws 24 stack curves + 1 main curve (" + std::to_string (curveSpans.size()) + ")");
-        check (uniqueSpans.size() >= static_cast<size_t> (synthyboy_mpc::ui::theme::D().stackFrames3d),
-               "3D frames have distinct foreshortened x0/width per frame (" + std::to_string (uniqueSpans.size()) + ")");
-        check (insideRect, "all 3D curves and floor lines stay inside the display rect");
+        check (pic3d.curves == dth::D().stackFrames3d + 1, "3D draws 24 stack curves + 1 main curve (" + std::to_string (pic3d.curves) + ")");
+        check (uniqueSpans.size() >= static_cast<size_t> (dth::D().stackFrames3d), "3D frames have distinct foreshortened x0/width per frame (" + std::to_string (uniqueSpans.size()) + ")");
+        check (pic3d.inside, "all 3D curves and floor lines stay inside the display rect");
 
+        // the switch animation 2D -> 3D: the weight a runs from 0 to 1 over wave3dSwitchMs, the frames come out of the current wave's 2D place
+        const double switchMs = dth::L().wave3dSwitchMs;
+        OscDisplay dv (-1.0);
+        ViewCounters cv;
         p.inst.setTabView (IInstanceView::kTabViewWaveView, 0);
-        check (d3d.update (p.inst, sel, nullptr, nullptr, 3300.0, c3d) && ! d3d.view3d(), "oscillator display switches back from 3D to 2D");
-        check (pixels (d3d) == px2dBefore, "2D output is identical after toggling 3D off");
-
-        // Reduced detail uses stackFrames3d = 12
-        p.inst.setTabView (IInstanceView::kTabViewWaveView, 1);
-        synthyboy_mpc::ui::theme::setDetail (2);
-        check (d3d.update (p.inst, sel, nullptr, nullptr, 3400.0, c3d) && d3d.view3d(), "oscillator display 3D updates for reduced detail");
-        auto sceneRed = std::make_unique<gpu::SceneData>();
-        gpu::SceneBuilder sbRed (*sceneRed);
-        sbRed.begin (gpu::kKindOsc, 0, 640, 400);
-        sbRed.clear (0u);
-        d3d.draw (sbRed, { 0, 0, 640, 400 }, false);
-        d3d.draw (sbRed, { 0, 0, 640, 400 }, true);
-        int redCurves = 0;
-        bool redGlow = false;
-        for (uint32_t k = 0; k < sceneRed->numOps; ++k)
+        dv.update (p.inst, sel, nullptr, nullptr, 4000.0, cv);
+        dv.update (p.inst, sel, nullptr, nullptr, 4800.0, cv);
+        check (pictureOf (dv).cells == 2 && ! dv.animating(), "a settled 2D display draws cached (ground cell + data cell)");
+        p.inst.setTabView (IInstanceView::kTabViewWaveView, 2);
+        check (dv.update (p.inst, sel, nullptr, nullptr, 5000.0, cv) && dv.animating() && dv.view() == 2, "a toggle starts the animation");
+        check (dv.fallWeight() == 0.0f && dv.stackWeight() == 0.0f && dv.fallFrameCount() == dth::D().stackFrames3d, "it starts at a = 0 and the waterfall frames are computed when the switch starts");
+        check (dv.update (p.inst, sel, nullptr, nullptr, 5000.0 + 0.5 * switchMs, cv), "a picture is requested in the middle of the switch");
+        const float aMid = dv.fallWeight();
+        check (aMid > 0.0f && aMid < 1.0f && std::fabs (aMid - 0.5f) < 0.001f, "in the middle of wave3dSwitchMs a is strictly between 0 and 1 (smoothstep: " + std::to_string (aMid) + ")");
+        const Picture picMid = pictureOf (dv);
+        check (picMid.curves == pic3d.curves && picMid.spans.size() == pic3d.spans.size() && picMid.cells == 1,
+               "the intermediate picture draws every frame (" + std::to_string (picMid.curves) + " curves) and is drawn hot, not cached (" + std::to_string (picMid.cells) + " cell)");
+        bool between = picMid.spans.size() == pic3d.spans.size(), strictly = false;
+        const float x2dPos = pic2d.spans[0].first;   // the 2D place of the current wave: where the frames start
+        for (size_t k = 0; between && k < picMid.spans.size(); ++k)
         {
-            const gpu::SceneOp& op = sceneRed->ops[k];
-            if (op.op == gpu::kOpGlowBegin) { redGlow = true; continue; }
-            if (op.op == gpu::kOpGlowEnd) { redGlow = false; continue; }
-            if (op.op == gpu::kOpCurve && ! redGlow) ++redCurves;
+            const float lo = std::min (x2dPos, pic3d.spans[k].first), hi = std::max (x2dPos, pic3d.spans[k].first);
+            between = between && picMid.spans[k].first >= lo && picMid.spans[k].first <= hi;
+            strictly = strictly || (picMid.spans[k].first > lo && picMid.spans[k].first < hi);
         }
-        check (redCurves == synthyboy_mpc::ui::theme::kDetailReduced.stackFrames3d + 1,
-               "3D reduced detail draws 12 stack curves + 1 main curve (" + std::to_string (redCurves) + ")");
-        synthyboy_mpc::ui::theme::setDetail (1);
+        check (between && strictly, "the frames' x offsets in the intermediate picture lie between the 2D and the 3D positions");
+        check (pictureOf (dv).spans != pic3d.spans && pictureOf (dv).spans != pic2dUnison.spans, "the intermediate picture is neither the 2D nor the 3D picture");
+        float aPrev = aMid;
+        bool rising = true;
+        for (int tenth = 6; tenth <= 9; ++tenth)
+        {
+            dv.update (p.inst, sel, nullptr, nullptr, 5000.0 + 0.1 * tenth * switchMs, cv);
+            rising = rising && dv.fallWeight() >= aPrev;
+            aPrev = dv.fallWeight();
+        }
+        check (rising && aPrev < 1.0f && dv.animating(), "a rises monotonically until the end of the duration");
+        check (dv.update (p.inst, sel, nullptr, nullptr, 5000.0 + switchMs + 1.0, cv) && ! dv.animating() && dv.fallWeight() == 1.0f && dv.stackWeight() == 0.0f,
+               "after the duration the weights are the 3D view's exactly (a = 1) and a last picture is requested");
+        check (pixels (dv) == pixels (d3d) && pictureOf (dv).spans == pic3d.spans, "after the duration it is the final 3D picture (the picture of a fresh 3D display)");
+        dv.update (p.inst, sel, nullptr, nullptr, 5000.0 + switchMs + 600.0, cv);
+        check (pictureOf (dv).cells == 2, "once the data has settled the drawing is cached again");
+
+        // 3D -> 2D: the frames stay until a reaches 0, then they are dropped
+        p.inst.setTabView (IInstanceView::kTabViewWaveView, 0);
+        double tBack = 6000.0;
+        dv.update (p.inst, sel, nullptr, nullptr, tBack, cv);
+        dv.update (p.inst, sel, nullptr, nullptr, tBack + 0.5 * switchMs, cv);
+        check (dv.animating() && dv.fallWeight() > 0.0f && dv.fallWeight() < 1.0f && dv.fallFrameCount() == dth::D().stackFrames3d, "animating back to 2D the waterfall frames stay while a > 0");
+        check (pictureOf (dv).curves == pic3d.curves, "... and are drawn (fading)");
+        dv.update (p.inst, sel, nullptr, nullptr, tBack + switchMs + 1.0, cv);
+        check (! dv.animating() && dv.fallWeight() == 0.0f && dv.fallFrameCount() == 0 && pictureOf (dv).curves == 1, "at a = 0 the stack is dropped and 2D draws the current wave alone");
+        check (pixels (dv) == px2dBefore, "2D output is identical after toggling 3D off");
+
+        // STACK -> WATERFALL through the cycle: both frame sets are alive in the middle, the weights cross
+        p.inst.setTabView (IInstanceView::kTabViewWaveView, 1);
+        dv.update (p.inst, sel, nullptr, nullptr, 6300.0, cv);
+        dv.update (p.inst, sel, nullptr, nullptr, 6300.0 + switchMs + 1.0, cv);
+        check (! dv.animating() && dv.stackWeight() == 1.0f && dv.stackFrameCount() == dth::D().stackFrames, "2D -> STACK animates and settles with the stack frames");
+        p.inst.setTabView (IInstanceView::kTabViewWaveView, 2);
+        dv.update (p.inst, sel, nullptr, nullptr, 6600.0, cv);
+        dv.update (p.inst, sel, nullptr, nullptr, 6600.0 + 0.5 * switchMs, cv);
+        check (dv.animating() && dv.stackWeight() > 0.0f && dv.stackWeight() < 1.0f && dv.fallWeight() > 0.0f && dv.fallWeight() < 1.0f
+                   && dv.stackFrameCount() == dth::D().stackFrames && dv.fallFrameCount() == dth::D().stackFrames3d,
+               "STACK -> WATERFALL: both frame sets are alive in the middle and the weights cross");
+        dv.update (p.inst, sel, nullptr, nullptr, 6600.0 + switchMs + 1.0, cv);
+        check (! dv.animating() && dv.stackFrameCount() == 0 && dv.fallFrameCount() == dth::D().stackFrames3d && pictureOf (dv).spans == pic3d.spans, "... and it ends as the WATERFALL with the stack frames dropped");
+
+        // a display that was not on screen adopts a changed view at once (no animation)
+        p.inst.setTabView (IInstanceView::kTabViewWaveView, 0);
+        check (dv.update (p.inst, sel, nullptr, nullptr, 20000.0, cv) && ! dv.animating() && dv.view() == 0 && dv.fallWeight() == 0.0f, "a display not updated for a while adopts a changed view without animating");
+
+        // reduced detail uses stackFrames3d = 12 (and stackFrames = 3)
+        p.inst.setTabView (IInstanceView::kTabViewWaveView, 2);
+        dth::setDetail (2);
+        OscDisplay dRed (-1.0);
+        ViewCounters cRed;
+        check (dRed.update (p.inst, sel, nullptr, nullptr, 3400.0, cRed) && dRed.view() == 2, "oscillator display 3D updates for reduced detail");
+        const Picture picRed = pictureOf (dRed);
+        check (picRed.curves == dth::kDetailReduced.stackFrames3d + 1, "3D reduced detail draws 12 stack curves + 1 main curve (" + std::to_string (picRed.curves) + ")");
+        p.inst.setTabView (IInstanceView::kTabViewWaveView, 1);
+        OscDisplay dRedStack (-1.0);
+        dRedStack.update (p.inst, sel, nullptr, nullptr, 3400.0, cRed);
+        check (pictureOf (dRedStack).curves == dth::kDetailReduced.stackFrames + 1, "STACK reduced detail draws 3 stack curves + 1 main curve");
+        dth::setDetail (1);
+        p.inst.setTabView (IInstanceView::kTabViewWaveView, 0);
     }
     // ---- the controller with several views -------------------------------------------------------------------------------------------------------------------------------
     {
@@ -693,7 +822,7 @@ int main()
         in.nowMs = (now += 500.0);
         check (v.update (in), "the cursor moves on");
 
-        // Play compact view draws in 3D when wave3d is 1 (and has no toggle)
+        // Play compact view draws the waterfall when waveView is 2 (and has no toggle)
         int playTable = -1;
         {
             synthyboy::OscCycle probe;
@@ -718,11 +847,13 @@ int main()
         inst.set ("osc1.type", 0.0f);
         inst.set ("osc1.wavetable", static_cast<float> (playTable));
         inst.set ("osc1.frame", 30.0f);
-        inst.setTabView (IInstanceView::kTabViewWaveView, 1);
+        inst.setTabView (IInstanceView::kTabViewWaveView, 2);
         in.io = &inst;
         in.ui = &playStack;
         in.nowMs = (now += 500.0);
         check (v.update (in), "PlayView updates for 3D wavetable");
+        in.nowMs = (now += 300.0);
+        v.update (in);   // the view switch of the display is an animation (wave3dSwitchMs): the picture below is the settled one
         auto playScene = std::make_unique<gpu::SceneData>();
         gpu::SceneBuilder playSb (*playScene);
         check (v.describe (playSb, 0, PlayView::kW, PlayView::kH), "PlayView describes scene");
@@ -736,25 +867,31 @@ int main()
             if (op.op == gpu::kOpCurve && ! playGlow)
                 ++playCurves;
         }
-        check (playCurves >= 24, "PlayView compact oscillator draws 3D waterfall curves when wave3d=1 (" + std::to_string (playCurves) + ")");
+        check (playCurves >= 24, "PlayView compact oscillator draws 3D waterfall curves when waveView=2 (" + std::to_string (playCurves) + ")");
     }
     // ---- tab_view.h + OscPageUi 2D/3D toggle ----------------------------------------------------------------------------------------------------------------------------
     {
         namespace tv = synthyboy_mpc::tabview;
-        const int vals[tv::kFields] = { 2, 1 };
+        const int vals[tv::kFields] = { 2, 2 };
         const std::string cNew = tv::chunkWithTabView ("{\"version\":1}", vals);
-        check (cNew == "{\"version\":1,\"mpcTabView\":{\"rnd\":2,\"wave3d\":1}}", "chunkWithTabView writes rnd and wave3d");
+        check (cNew == "{\"version\":1,\"mpcTabView\":{\"rnd\":2,\"waveView\":2}}", "chunkWithTabView writes rnd and waveView");
         int out[tv::kFields] = { 0, 0 };
-        check (tv::tabViewFromChunk (cNew.data(), cNew.size(), out) && out[0] == 2 && out[1] == 1, "tabViewFromChunk reads rnd and wave3d");
+        check (tv::tabViewFromChunk (cNew.data(), cNew.size(), out) && out[0] == 2 && out[1] == 2, "tabViewFromChunk reads rnd and waveView");
         const std::string cOld = "{\"version\":1,\"state\":{\"a\":1234567890},\"mpcTabView\":{\"rnd\":3}}";
         out[0] = 0; out[1] = 1;
-        check (tv::tabViewFromChunk (cOld.data(), cOld.size(), out) && out[0] == 3 && out[1] == 0, "tabViewFromChunk accepts old member without wave3d (gives 0)");
+        check (tv::tabViewFromChunk (cOld.data(), cOld.size(), out) && out[0] == 3 && out[1] == 0, "tabViewFromChunk accepts old member without the view (gives 0)");
         const std::string cFilter = "{\"version\":1,\"state\":{\"a\":1234567890},\"mpcTabView\":{\"rnd\":3,\"filter\":2}}";
         out[0] = 0; out[1] = 1;
-        check (tv::tabViewFromChunk (cFilter.data(), cFilter.size(), out) && out[0] == 3 && out[1] == 0, "tabViewFromChunk accepts old member with filter (gives wave3d=0)");
-        const std::string cBad = "{\"version\":1,\"state\":{\"a\":1234567890},\"mpcTabView\":{\"rnd\":2,\"wave3d\":2}}";
+        check (tv::tabViewFromChunk (cFilter.data(), cFilter.size(), out) && out[0] == 3 && out[1] == 0, "tabViewFromChunk accepts old member with filter (gives waveView 0)");
+        const std::string cLegacy1 = "{\"version\":1,\"state\":{\"a\":1234567890},\"mpcTabView\":{\"rnd\":2,\"wave3d\":1}}", cLegacy0 = "{\"version\":1,\"state\":{\"a\":1234567890},\"mpcTabView\":{\"rnd\":2,\"wave3d\":0}}";
         out[0] = 0; out[1] = 0;
-        check (! tv::tabViewFromChunk (cBad.data(), cBad.size(), out), "tabViewFromChunk rejects out-of-range wave3d");
+        check (tv::tabViewFromChunk (cLegacy1.data(), cLegacy1.size(), out) && out[0] == 2 && out[1] == 2, "tabViewFromChunk reads the first 3D build's wave3d 1 as waveView 2 (the waterfall)");
+        out[0] = 0; out[1] = 2;
+        check (tv::tabViewFromChunk (cLegacy0.data(), cLegacy0.size(), out) && out[0] == 2 && out[1] == 0, "tabViewFromChunk reads the first 3D build's wave3d 0 as waveView 0 (2D)");
+        const std::string cBad = "{\"version\":1,\"state\":{\"a\":1234567890},\"mpcTabView\":{\"rnd\":2,\"waveView\":3}}", cBadLegacy = "{\"version\":1,\"state\":{\"a\":1234567890},\"mpcTabView\":{\"rnd\":2,\"wave3d\":2}}";
+        out[0] = 0; out[1] = 0;
+        check (! tv::tabViewFromChunk (cBad.data(), cBad.size(), out), "tabViewFromChunk rejects out-of-range waveView");
+        check (! tv::tabViewFromChunk (cBadLegacy.data(), cBadLegacy.size(), out), "tabViewFromChunk rejects out-of-range wave3d of the first 3D build");
 
         int table = -1;
         {
@@ -794,17 +931,21 @@ int main()
 
         TouchEvent down { TouchEvent::Down, cx, cy, static_cast<uint64_t> (now * 1000.0) };
         TouchEvent up { TouchEvent::Up, cx, cy, static_cast<uint64_t> ((now + 20.0) * 1000.0) };
+        check (page.display().view() == 0 && OscDisplay::waveViewNext (0) == 1 && OscDisplay::waveViewNext (1) == 2 && OscDisplay::waveViewNext (2) == 0,
+               "the toggle cycles kWaveViewCycle: 2D -> STACK -> 3D -> 2D");
+        check (std::string (OscDisplay::waveViewName (OscDisplay::waveViewNext (0))) == "STACK" && std::string (OscDisplay::waveViewName (OscDisplay::waveViewNext (1))) == "3D"
+                   && std::string (OscDisplay::waveViewName (OscDisplay::waveViewNext (2))) == "2D", "the toggle's label names the NEXT view (STACK, 3D, 2D)");
         check (page.touch (down, stack, inst, now) && page.touch (up, stack, inst, now + 20.0), "tap in toggle rect is handled");
-        check (inst.tabView (IInstanceView::kTabViewWaveView) == 1, "tap in toggle rect flips tabView(kTabViewWaveView) to 1");
+        check (inst.tabView (IInstanceView::kTabViewWaveView) == 1, "tap in toggle rect steps tabView(kTabViewWaveView) from 2D to STACK (1)");
         page.update (inst, stack, (now += 50.0), pin);
-        check (page.display().view3d(), "OscPageUi display switches to 3D after toggle tap");
+        check (page.display().view() == 1 && page.display().animating(), "OscPageUi display animates to STACK after the toggle tap");
 
         // Tap elsewhere in display does not flip
         TouchEvent downOut { TouchEvent::Down, dr.x + 120, dr.y + 80, static_cast<uint64_t> (now * 1000.0) };
         TouchEvent upOut { TouchEvent::Up, dr.x + 120, dr.y + 80, static_cast<uint64_t> ((now + 20.0) * 1000.0) };
         page.touch (downOut, stack, inst, now);
         page.touch (upOut, stack, inst, now + 20.0);
-        check (inst.tabView (IInstanceView::kTabViewWaveView) == 1, "tap elsewhere does not flip wave3d");
+        check (inst.tabView (IInstanceView::kTabViewWaveView) == 1, "tap elsewhere does not change the wave view");
 
         // Drag (> 6 px) starting in toggle rect does not flip
         TouchEvent dragDown { TouchEvent::Down, cx, cy, static_cast<uint64_t> (now * 1000.0) };
@@ -813,12 +954,22 @@ int main()
         page.touch (dragDown, stack, inst, now);
         page.touch (dragMove, stack, inst, now + 10.0);
         page.touch (dragUp, stack, inst, now + 20.0);
-        check (inst.tabView (IInstanceView::kTabViewWaveView) == 1, "drag from toggle rect (> 6 px) cancels tap and does not flip wave3d");
+        check (inst.tabView (IInstanceView::kTabViewWaveView) == 1, "drag from toggle rect (> 6 px) cancels tap and does not change the wave view");
 
-        // Second tap flips back to 0
+        // Second tap: STACK -> 3D (the tap during the first animation is continuous: the animation goes on from where it is); third tap: 3D -> 2D
         page.touch (down, stack, inst, now);
         page.touch (up, stack, inst, now + 20.0);
-        check (inst.tabView (IInstanceView::kTabViewWaveView) == 0, "second tap in toggle rect flips tabView(kTabViewWaveView) back to 0");
+        check (inst.tabView (IInstanceView::kTabViewWaveView) == 2, "second tap in toggle rect steps STACK -> 3D (2)");
+        page.update (inst, stack, (now += 100.0), pin);
+        check (page.display().view() == 2 && page.display().animating(), "a toggle during a running switch re-targets it");
+        page.update (inst, stack, (now += 300.0), pin);
+        check (! page.display().animating() && page.display().fallWeight() == 1.0f && page.display().stackWeight() == 0.0f, "... and it settles on the waterfall");
+        page.touch (down, stack, inst, now);
+        page.touch (up, stack, inst, now + 20.0);
+        check (inst.tabView (IInstanceView::kTabViewWaveView) == 0, "third tap in toggle rect steps 3D -> 2D (0)");
+        page.update (inst, stack, (now += 50.0), pin);
+        page.update (inst, stack, (now += 300.0), pin);
+        check (page.display().view() == 0 && ! page.display().animating() && page.hasWave3dToggle(), "in 2D the toggle stays shown (the table's frames are known from the probe)");
 
         // Rule 18: when oscillator is off, toggle still works
         inst.set ("osc1.on", 0.0f);

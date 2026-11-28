@@ -3,7 +3,7 @@
 // fill and glow, the discontinuity line, the unison hairlines around it; no frames of the table at all, so none is computed), STACK = the table's frames (`stack`, Detail::stackFrames of them) stacked
 // behind the current wave with a vertical offset and a fade, WATERFALL = a perspective 3D waterfall of the frames (`fall`, Detail::stackFrames3d of them; tokens `wave3d*`; no unison hairlines there so the depth
 // layers stay legible), the current position standing in it at its depth (so the highlight moves through the depth as the position moves). A steady view has one weight 1; the animation of a view
-// switch (tokens `wave3dSwitchMs`) moves the weights, and the frames of a view are drawn between the place of the current wave (weight 0: collapsed onto it, invisible) and their own place (weight 1),
+// switch (tokens `wave3dSwitchMs`) moves the weights, and the frames of a view are drawn between the 2D place of the current wave (weight 0: collapsed onto it, invisible) and their own place (weight 1),
 // their alpha following the weight, the current wave moving from its 2D place to its depth place with the waterfall's weight, the floor rails fading in. Also the min / max picture of a sample, the
 // loop range, the grain window, a faint spectrum under the wave. The data comes in a plain struct (Data); nothing here knows an engine. Every curve is a few hundred vertices (back frames are
 // decimated above 512 points): the whole picture stays inside the frame budget measured on the device (docs/MPC.md "Observed on the device", D plan trial 17). No allocation in draw (rule 10).
@@ -269,7 +269,7 @@ inline void draw (gpu::SceneBuilder& sb, const Rect& r, const Data& d, bool cach
         // The frames of the table, only when they differ from the current one (a single cycle table has none to show). The picture is a blend of the three views by the weights of Data (stackWeight,
         // fallWeight; 2D is neither): a steady view has one weight 1, the animation of a view switch moves them. 2D = the current wave alone (no frames, nothing computed for them). STACK = the frames of
         // the table stacked behind the current wave with a vertical offset and a fade, same x range. WATERFALL = a perspective waterfall shrinking and rising into the back, the current wave standing in
-        // it at its depth (no unison hairlines there, so the layers stay legible). While a weight is between 0 and 1 the frames of that view are drawn between the place of the current wave (weight 0:
+        // it at its depth (no unison hairlines there, so the layers stay legible). While a weight is between 0 and 1 the frames of that view are drawn between the 2D place of the current wave (weight 0:
         // collapsed onto it, invisible) and their own place (weight 1), and their alpha follows the weight; the current wave itself moves from its 2D place to its depth place with the waterfall's weight.
         const float wS = std::clamp (d.stackWeight, 0.0f, 1.0f), wF = std::clamp (d.fallWeight, 0.0f, 1.0f);
         const int nStack = std::min (d.numStack, static_cast<int> (kMaxStack)), nFall = std::min (d.numFall, static_cast<int> (kMaxStack));
@@ -360,10 +360,9 @@ inline void draw (gpu::SceneBuilder& sb, const Rect& r, const Data& d, bool cach
                 const float lit = std::max (0.0f, 1.0f - std::fabs (pct - d.pos) * static_cast<float> (N - 1));
                 const float yOff = -depth * dys * static_cast<float> (N - 1) * 0.5f - 2.0f;
                 smoothCycle (d.stack[i], smoothed, n);
-                const float fy = lr (mainY, mid + yOff, kS), famp = lr (mainAmp, waveScale * 0.90f, kS);
-                const int fx = static_cast<int> (std::lround (lr (static_cast<float> (mainX), static_cast<float> (ix), kS)));
-                const int fw = static_cast<int> (std::lround (lr (static_cast<float> (mainW), static_cast<float> (iw), kS)));
-                const float fx0 = static_cast<float> (fx), fx1 = static_cast<float> (fx + fw);
+                const float fy = lr (mid, mid + yOff, kS), famp = lr (waveScale, waveScale * 0.90f, kS);   // from the 2D place of the current wave (collapsed, weight 0) to the frame's own
+                const int fx = ix, fw = iw;                                                                  // the stack frames cover the same x range as the current wave in 2D
+                const float fx0 = x0, fx1 = x1;
                 for (int j = 0; j < m; ++j)
                     rows[j] = std::clamp (fy - smoothed[j] * famp, top + 1.0f, bottom - 1.0f);   // a frame of the table that is taller than the main cycle stays in the display (it flattens at the edge)
                 const int fr = sb.curve (rows, m, fx, fw);
@@ -428,11 +427,11 @@ inline void draw (gpu::SceneBuilder& sb, const Rect& r, const Data& d, bool cach
                 const float s = 1.0f - z * (1.0f - T.wave3dShrink);
                 const int fx3 = static_cast<int> (std::lround (static_cast<float> (ix) + z * T.wave3dDepthX * static_cast<float> (iw)));
                 const int fw3 = std::max (2, std::min (ix + iw - fx3, static_cast<int> (std::lround (static_cast<float> (iw) * s))));
-                const int fx = static_cast<int> (std::lround (lr (static_cast<float> (mainX), static_cast<float> (fx3), kF)));
-                const int fw = static_cast<int> (std::lround (lr (static_cast<float> (mainW), static_cast<float> (fw3), kF)));
+                const int fx = static_cast<int> (std::lround (lr (static_cast<float> (ix), static_cast<float> (fx3), kF)));   // from the 2D place of the current wave (collapsed, weight 0) to the frame's depth place
+                const int fw = static_cast<int> (std::lround (lr (static_cast<float> (iw), static_cast<float> (fw3), kF)));
                 const float fx0 = static_cast<float> (fx), fx1 = static_cast<float> (fx + fw);
-                const float y0p = lr (mainY, baseline - z * T.wave3dDepthY * plotHeight, kF);
-                const float famp = lr (mainAmp, waveScale3d * s, kF);
+                const float y0p = lr (mid, baseline - z * T.wave3dDepthY * plotHeight, kF);
+                const float famp = lr (waveScale, waveScale3d * s, kF);
                 const float lit = std::max (0.0f, 1.0f - std::fabs (pct - pos) * static_cast<float> (N - 1));
                 smoothCycle (d.fall[i], smoothed, n);
                 for (int j = 0; j < pts; ++j)
