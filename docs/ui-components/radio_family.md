@@ -1,6 +1,6 @@
 # RADIO FAMILY: which component when
 
-The current [RadioButton](radio-kizaro-valaszto-preview.md) entry (segmented 88 x 56 flat cells, `radio_button.py`) is marked KIVEZETÉSRE: it takes too much room and it bypasses the Button component (docs/review/BUTTON-MUTATION-AUDIT-2026-11-27.md). The compact family below replaces it, all built from the Button / Label recipes in the old gradient look. The switch of the skin is a separate round; the catalogue pages keep the old RadioButton at the end of the list.
+The current [RadioButton](radio-kizaro-valaszto-preview.md) entry (segmented 88 x 56 flat cells, `radio_button.py`) is marked KIVEZETÉSRE: it takes too much room and it bypasses the Button component. The compact family below replaces it, all built from the Button / Label recipes in the old gradient look. The switch of the skin is a separate round; the catalogue pages keep the old RadioButton at the end of the list.
 
 | Component | Use | Page |
 |---|---|---|
