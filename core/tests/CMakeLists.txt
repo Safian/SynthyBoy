@@ -95,6 +95,8 @@ synthyboy_add_test(synthyboy_test_own_memory test_own_memory_footprint.cpp)   # 
 target_include_directories(synthyboy_test_own_memory PRIVATE "${PROJECT_SOURCE_DIR}/core/engine-own")
 synthyboy_add_test(synthyboy_test_own_unison_cap test_own_unison_cap.cpp)
 target_include_directories(synthyboy_test_own_unison_cap PRIVATE "${PROJECT_SOURCE_DIR}/bench")
+synthyboy_add_test(synthyboy_test_own_sub_table test_own_sub_table.cpp)
+target_include_directories(synthyboy_test_own_sub_table PRIVATE "${PROJECT_SOURCE_DIR}/bench")
 synthyboy_add_test(synthyboy_test_own_filter_response test_own_filter_response.cpp)
 synthyboy_add_test(synthyboy_test_own_filter_response_rates test_own_filter_response_rates.cpp)
 synthyboy_add_full_run(synthyboy_test_own_filter_response_rates)

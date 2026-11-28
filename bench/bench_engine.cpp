@@ -136,6 +136,8 @@ void enableFtz()
 #endif
 }
 
+enum class PatchKind { kDefault, kHeavy, kHeavy4, kHeavy4Sub };
+
 struct Options
 {
     double seconds = 10.0;
@@ -148,7 +150,7 @@ struct Options
     const char* presetDir = nullptr;  // --preset-dir DIR: every .sbpreset below DIR, one line each
     double sampleRate = 44100.0;
     double retrigger = 1.0;
-    bool defaultPatch = true, heavyPatch = true;
+    bool defaultPatch = true, heavyPatch = true, heavy4Patch = false, heavy4SubPatch = false;
     const char* profileFile = nullptr;
     std::string tier = "all"; // requested | low | medium | high | all
     bool ftz = true;
@@ -199,7 +201,7 @@ bool loadPresetFile (const std::string& path, PresetData& out)
     return true;
 }
 
-Result run (const Options& o, int voicesIn, const Quality& quality, bool heavy, const PresetData* preset = nullptr)
+Result run (const Options& o, int voicesIn, const Quality& quality, PatchKind patch, const PresetData* preset = nullptr)
 {
     const int voices = o.idle ? 0 : voicesIn;
     auto engine = createEngine (EngineKind::own);
@@ -210,8 +212,12 @@ Result run (const Options& o, int voicesIn, const Quality& quality, bool heavy, 
             engine->setParam (table[i].id, preset->values.plain[i]);
         engine->setContent (preset->content);
     }
-    else if (heavy)
+    else if (patch == PatchKind::kHeavy)
         bench::ownHeavyPatch (*engine);
+    else if (patch == PatchKind::kHeavy4)
+        bench::ownHeavyPatch4 (*engine);
+    else if (patch == PatchKind::kHeavy4Sub)
+        bench::ownHeavyPatch4Sub (*engine);
     else
         set (*engine, "master.polyphony", 32.0f);
     if (o.unisonCap >= 0)
@@ -396,7 +402,7 @@ void print (const char* label, const Options& o, int voices, const Result& r)
 
 [[noreturn]] void usage (const char* message)
 {
-    std::fprintf (stderr, "%s\nusage: synthyboy_bench [--engine own] [--patch default|heavy|both] [--seconds N] [--block 128] [--voices K] [--sr 44100] [--retrigger S] [--profile FILE] [--ftz] [--no-ftz] [--idle] [--sections] [--unison-cap N] [--morph-spread 0|1] [--kill-fade MS] [--tier requested|low|medium|high|all]\n", message);
+    std::fprintf (stderr, "%s\nusage: synthyboy_bench [--engine own] [--patch default|heavy|heavy4|heavy4sub|both] [--seconds N] [--block 128] [--voices K] [--sr 44100] [--retrigger S] [--profile FILE] [--ftz] [--no-ftz] [--idle] [--sections] [--unison-cap N] [--morph-spread 0|1] [--kill-fade MS] [--tier requested|low|medium|high|all]\n", message);
     std::exit (2);
 }
 } // namespace
@@ -416,9 +422,13 @@ int main (int argc, char** argv)
         else if (a == "--patch")
         {
             const std::string v = next();
-            if (v == "default") o.heavyPatch = false;
-            else if (v == "heavy") o.defaultPatch = false;
-            else if (v != "both") usage ("unknown patch");
+            o.defaultPatch = o.heavyPatch = o.heavy4Patch = o.heavy4SubPatch = false;
+            if (v == "default") o.defaultPatch = true;
+            else if (v == "heavy") o.heavyPatch = true;
+            else if (v == "heavy4") o.heavy4Patch = true;
+            else if (v == "heavy4sub") o.heavy4SubPatch = true;
+            else if (v == "both") { o.defaultPatch = true; o.heavyPatch = true; }
+            else usage ("unknown patch");
         }
         else if (a == "--seconds")   { o.seconds = std::atof (next()); o.secondsGiven = true; }
         else if (a == "--block")     o.block = std::atoi (next());
@@ -491,7 +501,7 @@ int main (int argc, char** argv)
                 std::printf ("%-44s could not be loaded\n", f.c_str());
                 continue;
             }
-            const Result r = run (o, notes, q, false, &pd);
+            const Result r = run (o, notes, q, PatchKind::kDefault, &pd);
             rows.push_back ({ pd.name, r });
             std::printf ("%-44s voices %2d: mean %.4f  p99 %.4f  worst %.4f ms%s\n", pd.name.c_str(), notes, r.meanMs, r.p99Ms, r.worstMs, r.worstMs > budgetMs ? "   OVER" : "");
         }
@@ -517,16 +527,21 @@ int main (int argc, char** argv)
             std::printf ("  %-42s mean %.4f  p99 %.4f  worst %.4f ms\n", rows[i].name.c_str(), rows[i].r.meanMs, rows[i].r.p99Ms, rows[i].r.worstMs);
         return 0;
     }
-    for (const bool heavy : { false, true })
+    const struct { PatchKind kind; bool enabled; const char* header; } patchList[] = {
+        { PatchKind::kDefault, o.defaultPatch, "default patch (one saw oscillator, filter 12 kHz, no effects)" },
+        { PatchKind::kHeavy, o.heavyPatch, "heavy patch of the own engine (3 oscillators x 7 unison voices with morph and warp, sub, noise, 2 filters, 4 LFOs + 7 matrix routes, effects)" },
+        { PatchKind::kHeavy4, o.heavy4Patch, "heavy4 patch of the own engine (4 oscillators x 7 unison voices with morph and warp, sub off, noise, 2 filters, 4 LFOs + 7 matrix routes, effects)" },
+        { PatchKind::kHeavy4Sub, o.heavy4SubPatch, "heavy4sub patch of the own engine (3 oscillators x 7 unison + osc4 as Sub, sub off, noise, 2 filters, 4 LFOs + 7 matrix routes, effects)" },
+    };
+    for (const auto& entry : patchList)
     {
-        if ((heavy && ! o.heavyPatch) || (! heavy && ! o.defaultPatch))
+        if (! entry.enabled)
             continue;
-        std::printf ("%s:\n", heavy ? "heavy patch of the own engine (3 oscillators x 7 unison voices with morph and warp, sub, noise, 2 filters, 4 LFOs + 7 matrix routes, effects)"
-                                     : "default patch (one saw oscillator, filter 12 kHz, no effects)");
+        std::printf ("%s:\n", entry.header);
         Quality requested;
         requested.maxVoices = o.voices;
         if (o.tier == "all" || o.tier == "requested")
-            print ("requested", o, o.voices, run (o, o.voices, requested, heavy));
+            print ("requested", o, o.voices, run (o, o.voices, requested, entry.kind));
         for (const Tier tier : { Tier::low, Tier::medium, Tier::high })
         {
             if (o.tier != "all" && o.tier != (tier == Tier::low ? "low" : (tier == Tier::medium ? "medium" : "high")))
@@ -534,7 +549,7 @@ int main (int argc, char** argv)
             const Quality q = qualityForTier (tier);
             {
                 const int nv = o.voicesGiven ? std::min (o.voices, kMaxVoices) : q.maxVoices;
-                print (tier == Tier::low ? "tier low" : (tier == Tier::medium ? "tier medium" : "tier high"), o, nv, run (o, nv, q, heavy));
+                print (tier == Tier::low ? "tier low" : (tier == Tier::medium ? "tier medium" : "tier high"), o, nv, run (o, nv, q, entry.kind));
             }
         }
     }

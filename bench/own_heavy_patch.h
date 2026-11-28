@@ -91,5 +91,33 @@ inline void ownHeavyPatch (IEngine& engine)
     ownSet (engine, "distortion.drive", 6.0f);
     ownSet (engine, "eq.mid.gain", 4.0f);
 }
+
+/** Prototype measurement patch: ownHeavyPatch with Sub off and Osc 4 on matching Osc 3. */
+inline void ownHeavyPatch4 (IEngine& engine)
+{
+    ownHeavyPatch (engine);
+    ownSet (engine, "sub.on", 0.0f);
+    ownSet (engine, "osc4.on", 1.0f);
+    ownSet (engine, "osc4.wavetable", 5.0f);
+    ownSet (engine, "osc4.level", 35.0f);
+    ownSet (engine, "osc4.unison.voices", 7.0f);
+    ownSet (engine, "osc4.unison.detune", 30.0f);
+    ownSet (engine, "osc4.transpose", 12.0f);
+    ownSet (engine, "osc4.random_phase", 100.0f);
+}
+
+/** Prototype measurement patch: ownHeavyPatch with Sub off and Osc 4 configured as a Sub oscillator. */
+inline void ownHeavyPatch4Sub (IEngine& engine)
+{
+    ownHeavyPatch (engine);
+    ownSet (engine, "sub.on", 0.0f);
+    ownSet (engine, "osc4.on", 1.0f);
+    ownSet (engine, "osc4.wavetable", static_cast<float> (kWavetableSub));
+    ownSet (engine, "osc4.frame", 0.0f);
+    ownSet (engine, "osc4.transpose", -12.0f);
+    ownSet (engine, "osc4.unison.voices", 1.0f);
+    ownSet (engine, "osc4.warp.type", 0.0f);
+    ownSet (engine, "osc4.level", 50.0f);
+}
 } // namespace bench
 } // namespace synthyboy
