@@ -314,9 +314,14 @@ class TestPresetGenerationWithHelperOrFixtures(unittest.TestCase):
                 device_structure = TestDecodesLikeDeviceFiles._structure(device_blob)
                 for xf in xpl_files:
                     header, keys, param_keys = TestDecodesLikeDeviceFiles._structure(TestDecodesLikeDeviceFiles._decode_with_dec_py(xf))
-                    # (a preset with user content, a wavetable or a sample of its own, has one more member, "content": the only difference allowed)
-                    # (the chunk of this build also has "mpcOutputLimiter", the limiter setting of the Master page, before the pad pressure members: the file the device wrote is older)
-                    self.assertEqual((header, [k for k in keys if k not in ("content", "mpcOutputLimiter")], param_keys), device_structure, f"{xf.name}: structure differs from the device's file")
+                    # The file the device wrote is older than the chunk of this build: the chunk gained members since (content, mpcOutputLimiter, mpcPlayOsc5 ...), which the build writes
+                    # between the old ones. What must hold: the same bank header, and every member / parameter key of the device's file is still there, in the same order.
+                    def in_order(old_keys, new_keys):
+                        it = iter(new_keys)
+                        return all(k in it for k in old_keys)
+                    self.assertEqual(header, device_structure[0], f"{xf.name}: bank header differs from the device's file")
+                    self.assertTrue(in_order(device_structure[1], keys), f"{xf.name}: a chunk member of the device's file is missing or moved")
+                    self.assertTrue(in_order(device_structure[2], param_keys), f"{xf.name}: a parameter key of the device's file is missing or moved")
                     self.assertIn("mpcOutputLimiter", keys, f"{xf.name}: no limiter setting in the chunk")
                     parsed = gen_mpc_xpl.parse_xpl(xf.read_text(encoding="utf-8"))
                     self.assertEqual(parsed["header"]["num_programs"], 185)
