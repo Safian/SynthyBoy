@@ -906,7 +906,7 @@ The 184 factory sounds span six categories: Bass 34, FX 21, Keys 29, Lead 37, Pa
 
 #### The 24 New Presets (Sound Set Batch 1)
 
-For the 24 presets added in sound set batch 1 (`docs/release/SOUND-SET-BATCH-1.md`), here is what each sound is and how to play it:
+For the 24 presets added in sound set batch 1, here is what each sound is and how to play it:
 
 **Bass (4 new presets):**
 - **Subterranean Duo (Bass):** Clean sub sine bypassing the filter paired with a snarling key-folded saw growl; play single staccato or held notes C1–B2, lean on the pad for extra cutoff bite, and use the wheel for drive and detune.
@@ -964,7 +964,7 @@ In plain words:
 - **Heavy sounds.** The busiest factory presets (for example Diffusor Cloud Pad and Scream Filter Bass) use nearly all of the Key 61's processing time when eight notes are held; the XL has room to spare. If a held chord crackles on the Key 61, use fewer notes, fewer unison voices or fewer effects.
 - A device that the plugin does not know is treated like the Key 61.
 
-The XL profile was measured with the initial 112 factory presets and 16 held notes; the Key 61 profile is the cautious one (the 24 presets of sound set batch 1 were subsequently designed and measured under both profiles, see docs/release/SOUND-SET-BATCH-1.md).
+The XL profile was measured with the initial 112 factory presets and 16 held notes; the Key 61 profile is the cautious one (the 24 presets of sound set batch 1 were subsequently designed and measured under both profiles).
 
 ## 8. Known limitations
 
@@ -1109,5 +1109,5 @@ These points are written from the developer notes, the code or the rendered pict
 - The one- and two-sentence descriptions of the effects are to be read over by the author.
 
 **To update when the UI changes**
-- All pictures in `img/` are rendered with `scripts/render-ui-gallery.py` (the gallery set `osc-led`, cut to the plugin area; `xl-osc-a.png` is an XL screenshot) and must be re-rendered after a UI change.
+- Current MPC screen captures live in `docs/screens/<screen>.jpg` (`AGENTS.md`, "Screen image library") and are refreshed from the deployed hardware after a screen changes.
 - Chapter 10: the table in 10.1 and the recipes depend on what the MPC sends to a plugin track (re-measure after a firmware update) and on the factory presets (10.4).
