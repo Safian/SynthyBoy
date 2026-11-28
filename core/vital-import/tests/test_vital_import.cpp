@@ -22,6 +22,7 @@
 #include "synthyboy/preset.h"
 #include "sha256.h"
 #include "synthyboy/vital_import.h"
+#include "synthyboy/wavetable_file.h"
 #include "test_runner.h"
 #include "test_util.h"
 #include "vital_import_internal.h"
@@ -1949,5 +1950,29 @@ TEST (vi_warp_choices_stay_in_the_vital_range)
         const size_t n = std::strlen (p.key);
         if (n > 10 && std::strcmp (p.key + n - 10, ".warp.type") == 0)
             CHECK (legacyChoiceMax (p.key) < static_cast<int> (p.numChoices) - 1);
+    }
+}
+
+TEST (vi_wavetable_257_frames_kept_by_importer_and_file_parser)
+{
+    using namespace sbfx;
+    Fixture f = defaultPatch();
+    f.wavetables = "[" + wavetable ("257F", {
+        component ("Wave Source", "", { waveKeyframe (0, sineWave (1)), waveKeyframe (256, sineWave (3)) })
+    }) + "]";
+    ImportOptions o;
+    o.caps.customWavetables = true;
+    const auto r = run (f, o);
+    CHECK_EQ (r.status, ImportStatus::ok);
+    CHECK_EQ (r.wavetables.size(), static_cast<size_t> (1));
+    if (r.wavetables.size() == 1)
+    {
+        CHECK_EQ (r.wavetables[0].numFrames, 257);
+        CHECK_EQ (r.wavetables[0].frames.size(), static_cast<size_t> (257 * 2048));
+        const WavetableParse parsed = parseWavetableWav (r.wavetables[0].wavBytes.data(), r.wavetables[0].wavBytes.size());
+        CHECK (parsed.ok);
+        CHECK_EQ (parsed.data.frames, 257);
+        CHECK_EQ (parsed.data.sourceFrames, 257);
+        CHECK (! parsed.data.truncated);
     }
 }

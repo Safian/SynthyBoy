@@ -6,8 +6,9 @@
 #   gen-content-pack.py [--out-root content] [--check] [--list] [--only <category>]...
 #
 # Writes two content packs (docs/ARCHITECTURE.md section 5) below the output root:
-#   factory-wavetables/   pack com.safian.synthyboy.factory-wavetables, kind "wavetables": <Category>/<slug>.wav (72 tables in the six categories Analog, Digital, Spectral, Vocal, Metallic, Noise; 16 bit
-#                 mono WAV, 2048 samples per frame, up to 256 frames: what core/engine-own/osc/content_set.cpp reads: a file of N * 2048 samples is a table of N frames). Every table is a RECIPE
+#   factory-wavetables/   pack com.safian.synthyboy.factory-wavetables, kind "wavetables": <Category>/<slug>.flac (72 tables in the six categories Analog, Digital, Spectral, Vocal, Metallic, Noise; 16 bit
+#                 mono FLAC, block size 2048, 2048 samples per frame, up to 256 frames: what core/engine-own/osc/content_set.cpp reads via parseWavetableWav: N * 2048 samples is a table of N frames;
+#                 ContentStore also reconstructs canonical 44-byte WAV bytes when a preset asks for <slug>.wav). Every table is a RECIPE
 #                 (content-src/wavetables/<Category>/<slug>.json, scripts/wavetable_lib.py); the manifest lists "category" and "title" per file. Add-on packs: content-src/addons/<dir>/ -> content-addons/<dir>/.
 #   factory-samples/      pack com.safian.synthyboy.factory-samples, kind "samples": samples/*.wav (12 one-shots, loops and textures, 44.1 kHz, peak -1 dBFS, a 'smpl' chunk with the
 #                 root note and the loop where there is one), instruments/<name>/<name>.sfz + instruments/<name>/samples/*.wav (3 key-mapped instruments for the Multisample
@@ -845,9 +846,10 @@ IMPULSES = [("small_room.wav", make_ir_room), ("plate.wav", make_ir_plate), ("ca
 # ------------------------------------------------------------------------------------------------------------------------------------- the packs
 # A wavetable is a RECIPE (JSON, format "synthyboy-wavetable-recipe/1", scripts/wavetable_lib.py): content-src/wavetables/<Category>/<slug>.json for the factory pack, and
 # content-src/addons/<dir>/pack.json + <Category>/<slug>.json for every add-on pack (written to content-addons/<dir>/ with its own contentpack.json). The file of a recipe is
-# <Category>/<slug>.wav in its pack; the manifest lists "category" and "title" of every wavetable. Adding a table = adding a recipe file. The category folders are the six of wavetable_lib.CATEGORIES.
+# <Category>/<slug>.flac in its pack; the manifest lists "category" and "title" of every wavetable. Adding a table = adding a recipe file. The category folders are the six of wavetable_lib.CATEGORIES.
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import flac_enc  # noqa: E402
 import wavetable_lib as wl  # noqa: E402
 
 RECIPES_ROOT = os.path.join(HERE, "..", "content-src", "wavetables")
@@ -882,17 +884,22 @@ def load_recipes(root):
     return out
 
 
+def wavetable_flac_bytes(data, rate=SR):
+    pcm = np.clip(np.rint(np.asarray(data, dtype=np.float64) * 32767.0), -32768, 32767).astype(np.int16)
+    return flac_enc.encode_flac(pcm, sample_rate=rate, block_size=N)
+
+
 def render_entry(e):
     data = wl.table_samples(e["recipe"], e["slug"])
     assert len(data) % N == 0 and 1 <= len(data) // N <= 64, e["slug"]
-    return wav_bytes(data * 1.0, smpl=None)
+    return wavetable_flac_bytes(data * 1.0)
 
 
 def wavetable_files(entries, only, disk_dir):
     """({path: bytes}, {path: (category, title)}, selected paths). Categories outside `only` are read from disk (for the manifest), not rendered."""
     files, meta, selected = {}, {}, set()
     for e in entries:
-        path = f"{e['category']}/{e['slug']}.wav"
+        path = f"{e['category']}/{e['slug']}.flac"
         meta[path] = (e["category"], e["recipe"]["title"])
         if only and e["category"] not in only:
             with open(os.path.join(disk_dir, path), "rb") as f:
@@ -955,12 +962,19 @@ def addon_packs():
     return out
 
 
+def _flac_frames(b):
+    if len(b) >= 42 and b[:4] == b"fLaC":
+        total_samples = int.from_bytes(b[18:26], "big") & 0xFFFFFFFFF
+        return total_samples // N
+    return (len(b) - 44) // (N * 2)
+
+
 def print_catalogue(entries, files):
     print(f"{'category':9s} {'file':32s} {'frames':>6s} {'bytes':>8s}  title")
     for e in entries:
-        path = f"{e['category']}/{e['slug']}.wav"
-        n = len(files[path])
-        print(f"{e['category']:9s} {e['slug']:32s} {(n - 44) // 4096:6d} {n:8d}  {e['recipe']['title']}")
+        path = f"{e['category']}/{e['slug']}.flac"
+        b = files[path]
+        print(f"{e['category']:9s} {e['slug']:32s} {_flac_frames(b):6d} {len(b):8d}  {e['recipe']['title']}")
     print(f"{len(entries)} wavetables, {sum(len(b) for b in files.values())} bytes")
 
 
@@ -1007,8 +1021,18 @@ def main():
                 if selpaths is not None and rel not in selpaths:
                     continue
                 path = os.path.join(d, rel)
-                if not os.path.isfile(path) or open(path, "rb").read() != b:
+                if not os.path.isfile(path):
                     bad.append(os.path.relpath(path, os.path.dirname(root)))
+                    continue
+                disk_bytes = open(path, "rb").read()
+                if disk_bytes != b:
+                    bad.append(os.path.relpath(path, os.path.dirname(root)))
+                    continue
+                if rel.endswith(".flac"):
+                    try:
+                        flac_enc.decode_flac(disk_bytes)
+                    except Exception as exc:
+                        bad.append(f"{os.path.relpath(path, os.path.dirname(root))} (FLAC check failed: {exc})")
             if selpaths is None and os.path.isdir(d):
                 for dp, _, fns in os.walk(d):
                     for fn in fns:

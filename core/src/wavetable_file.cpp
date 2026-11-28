@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <cstring>
 
+#include "synthyboy/flac_decode.h"
 #include "synthyboy/sampleosc/wav_reader.h"
 #include "synthyboy/wavetable_edit.h"
 
@@ -17,6 +18,7 @@ namespace
 {
 constexpr int kMaxChunksScanned = 256;     // a WAV file with more chunks than this is read as far as this and no further
 constexpr int kMinSampleRate = 1000, kMaxSampleRate = 384000;   // what the shared WAV reader accepts
+constexpr size_t kMaxFlacSampleFrames = 4u * 1024u * 1024u;     // caps FLAC decode memory while still accepting > 257 frames or sample files to refuse cleanly
 
 uint16_t u16 (const uint8_t* p) noexcept { return static_cast<uint16_t> (p[0] | (p[1] << 8)); }
 uint32_t u32 (const uint8_t* p) noexcept { return static_cast<uint32_t> (p[0]) | (static_cast<uint32_t> (p[1]) << 8) | (static_cast<uint32_t> (p[2]) << 16) | (static_cast<uint32_t> (p[3]) << 24); }
@@ -118,36 +120,80 @@ WavetableParse parseWavetableWav (const void* bytes, size_t size)
         if (const std::string big = wavetableSizeRefusal (size); ! big.empty())
             return refuse (big);
         const auto* b = static_cast<const uint8_t*> (bytes);
-        Header h;
-        if (! scanChunks (b, size, h))
-            return refuse ("not a WAV file");
-        if (! h.haveFmt)
-            return refuse ("the WAV file has no format chunk");
-        if (h.channels < 1 || h.channels > 2)
-            return refuse (std::to_string (h.channels) + " channels (mono expected)");
-        if (h.tag != 1 && h.tag != 3)
-            return refuse ("unsupported WAV format (tag " + std::to_string (h.tag) + "): PCM or float expected");
-        if ((h.tag == 1 && h.bits != 16 && h.bits != 24 && h.bits != 32) || (h.tag == 3 && h.bits != 32))
-            return refuse (std::to_string (h.bits) + " bit " + (h.tag == 3 ? "float" : "PCM") + " is not supported (16, 24, 32 bit or 32 bit float)");
-        if (h.rate < kMinSampleRate || h.rate > kMaxSampleRate)
-            return refuse ("sample rate " + std::to_string (h.rate) + " Hz is out of range");
-        if (! h.haveData)
-            return refuse ("the WAV file has no audio data");
-        if (h.clmBad)
-            return refuse ("frame size " + std::to_string (h.clmValue) + " in the clm chunk is outside " + std::to_string (kMinClmFrameSamples) + " .. " + std::to_string (kMaxClmFrameSamples));
+        std::vector<float> left;
+        WavetableData& d = out.data;
+        int clmFrame = 0;
 
-        std::vector<float> left, right;
-        sampleosc::WavInfo info;
-        if (! sampleosc::readWav (b, size, left, right, info, nullptr) || left.empty())
-            return refuse ("damaged or truncated audio data");
+        if (size >= 4 && std::memcmp (b, "fLaC", 4) == 0)
+        {
+            FlacInfo flacInfo;
+            std::vector<float> interleaved;
+            if (! decodeFlacFloat (b, size, kMaxFlacSampleFrames, flacInfo, interleaved) || interleaved.empty())
+                return refuse ("damaged or truncated audio data");
+            if (flacInfo.channels < 1 || flacInfo.channels > 2)
+                return refuse (std::to_string (flacInfo.channels) + " channels (mono expected)");
+            if (flacInfo.bitsPerSample != 16 && flacInfo.bitsPerSample != 24 && flacInfo.bitsPerSample != 32)
+                return refuse (std::to_string (flacInfo.bitsPerSample) + " bit FLAC is not supported (16, 24 or 32 bit)");
+            if (flacInfo.sampleRate < kMinSampleRate || flacInfo.sampleRate > kMaxSampleRate)
+                return refuse ("sample rate " + std::to_string (flacInfo.sampleRate) + " Hz is out of range");
+
+            if (flacInfo.channels == 1)
+            {
+                left = std::move (interleaved);
+            }
+            else
+            {
+                const size_t nFrames = interleaved.size() / 2u;
+                left.resize (nFrames);
+                for (size_t i = 0; i < nFrames; ++i)
+                    left[i] = interleaved[i * 2u];
+            }
+            d.sampleRate = flacInfo.sampleRate;
+            d.bits = flacInfo.bitsPerSample;
+            d.floating = false;
+            d.clmChunk = false;
+            d.leftOfStereo = flacInfo.channels == 2;
+        }
+        else
+        {
+            Header h;
+            if (! scanChunks (b, size, h))
+                return refuse ("not a WAV file");
+            if (! h.haveFmt)
+                return refuse ("the WAV file has no format chunk");
+            if (h.channels < 1 || h.channels > 2)
+                return refuse (std::to_string (h.channels) + " channels (mono expected)");
+            if (h.tag != 1 && h.tag != 3)
+                return refuse ("unsupported WAV format (tag " + std::to_string (h.tag) + "): PCM or float expected");
+            if ((h.tag == 1 && h.bits != 16 && h.bits != 24 && h.bits != 32) || (h.tag == 3 && h.bits != 32))
+                return refuse (std::to_string (h.bits) + " bit " + (h.tag == 3 ? "float" : "PCM") + " is not supported (16, 24, 32 bit or 32 bit float)");
+            if (h.rate < kMinSampleRate || h.rate > kMaxSampleRate)
+                return refuse ("sample rate " + std::to_string (h.rate) + " Hz is out of range");
+            if (! h.haveData)
+                return refuse ("the WAV file has no audio data");
+            if (h.clmBad)
+                return refuse ("frame size " + std::to_string (h.clmValue) + " in the clm chunk is outside " + std::to_string (kMinClmFrameSamples) + " .. " + std::to_string (kMaxClmFrameSamples));
+
+            std::vector<float> right;
+            sampleosc::WavInfo info;
+            if (! sampleosc::readWav (b, size, left, right, info, nullptr) || left.empty())
+                return refuse ("damaged or truncated audio data");
+
+            clmFrame = h.clmFrame;
+            d.sampleRate = info.sampleRate;
+            d.bits = info.bitsPerSample;
+            d.floating = info.formatTag == 3;
+            d.clmChunk = h.clmFrame > 0;
+            d.leftOfStereo = info.numChannels == 2;
+        }
 
         const size_t n = left.size();
-        const size_t frameSize = h.clmFrame > 0 ? static_cast<size_t> (h.clmFrame) : static_cast<size_t> (kWavetableFrameSamples);
+        const size_t frameSize = clmFrame > 0 ? static_cast<size_t> (clmFrame) : static_cast<size_t> (kWavetableFrameSamples);
         size_t sourceFrames = n / frameSize;
         bool single = false;
         if (sourceFrames == 0)
             single = true;                                          // shorter than one frame: one cycle
-        else if (h.clmFrame == 0 && n % frameSize != 0)
+        else if (clmFrame == 0 && n % frameSize != 0)
         {
             if (n <= static_cast<size_t> (kMaxWavetableCycleSamples))
                 single = true;                                      // an AKWF style cycle of a length of its own
@@ -156,13 +202,6 @@ WavetableParse parseWavetableWav (const void* bytes, size_t size)
         }
         if (single && n < static_cast<size_t> (kMinWavetableCycleSamples))
             return refuse ("only " + std::to_string (n) + " samples (at least " + std::to_string (kMinWavetableCycleSamples) + " for a cycle)");
-
-        WavetableData& d = out.data;
-        d.sampleRate = info.sampleRate;
-        d.bits = info.bitsPerSample;
-        d.floating = info.formatTag == 3;
-        d.clmChunk = h.clmFrame > 0;
-        d.leftOfStereo = info.numChannels == 2;
         if (single)
         {
             d.singleCycle = true;

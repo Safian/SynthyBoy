@@ -493,3 +493,36 @@ TEST (wavetable_catalogue_a_user_table_survives_the_state_and_a_missing_file_fal
     const auto sineNoContent = playTable (nullptr, nullptr, missing5, static_cast<float> (kWavetableSine));
     CHECK (sine.left == sineNoContent.left);
 }
+
+TEST (wavetable_catalogue_lists_flac_files_in_packs_and_user_folders)
+{
+    FakeFs fs;
+    fs.dir ("/c/packs");
+    fs.dir ("/c/packs/com.safian.synthyboy.factory-wavetables");
+    fs.text ("/c/packs/com.safian.synthyboy.factory-wavetables/contentpack.json",
+             manifest ("wavetables", "Factory Wavetables",
+                       entry ("Analog/saw_filter_sweep.flac", 'a', 45000, ",\"category\":\"Analog\",\"title\":\"Saw Filter Sweep\"")));
+    fs.dir ("/sdcard/SynthyBoy");
+    fs.dir ("/sdcard/SynthyBoy/Wavetables");
+    fs.file ("/sdcard/SynthyBoy/Wavetables/user_table.flac", 4096);
+
+    CatalogueSources src;
+    src.packDirs = { "/c/packs" };
+    src.userRoots = { "/sdcard" };
+    const WavetableCatalogue c = buildWavetableCatalogue (fs, src);
+
+    const WavetableCategory* analog = find (c, "Analog");
+    CHECK (analog != nullptr && analog->entries.size() == 1);
+    if (analog != nullptr && ! analog->entries.empty())
+    {
+        CHECK_EQ (analog->entries[0].title, std::string ("Saw Filter Sweep"));
+        CHECK_EQ (analog->entries[0].ref.file, std::string ("Analog/saw_filter_sweep.flac"));
+    }
+    const WavetableCategory* user = find (c, "User");
+    CHECK (user != nullptr && user->entries.size() == 1);
+    if (user != nullptr && ! user->entries.empty())
+    {
+        CHECK_EQ (user->entries[0].title, std::string ("user_table"));
+        CHECK_EQ (user->entries[0].ref.file, std::string ("user_table.flac"));
+    }
+}

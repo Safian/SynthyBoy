@@ -516,10 +516,14 @@ def quality(m):
 def pack_descriptors():
     out = {}
     root = os.path.join(REPO, "content", "factory-wavetables")
+    import flac_enc
     for dp, _, fns in os.walk(root):
         for fn in sorted(fns):
-            if fn.endswith(".wav"):
-                path = os.path.join(dp, fn)
+            path = os.path.join(dp, fn)
+            if fn.endswith(".flac"):
+                pcm, _, _ = flac_enc.decode_flac(open(path, "rb").read())
+                out[os.path.relpath(path, root)] = descriptor(pcm.astype(np.float64) / 32768.0)
+            elif fn.endswith(".wav"):
                 out[os.path.relpath(path, root)] = descriptor(read_wav16(path))
     return out
 
