@@ -671,7 +671,11 @@ Importer::Dest Importer::destOf (const std::string& type, int id, const std::str
             if (fromRules ({ "Osc" }, n)) return out;
         }
         else if (id == 3) { if (param == "kParamPitch") { out.key = "noise.pitch"; out.ok = true; return out; } if (fromRules ({ "Noise" }, 1)) return out; }
-        else if (id == 4) { if (param == "kParamFine") { out.key = "sub.tune"; out.ok = true; out.fid = Fid::approx; return out; } if (fromRules ({ "Sub" }, 1)) return out; }
+        else if (id == 4)
+        {
+            if (param == "kParamOctave" || param == "kParamPitch") { out.key = "osc4.transpose"; out.ok = true; out.fid = Fid::close; out.note = "octave_and_semitones_share_the_transpose_range"; return out; }
+            if (fromRules ({ "Sub" }, 1)) return out;
+        }
     }
     else if (type == "WTOsc" || type == "SampleOsc" || type == "MultiSampleOsc" || type == "GranularOsc" || type == "SpectralOsc")
     {
@@ -716,7 +720,7 @@ Importer::Dest Importer::destOf (const std::string& type, int id, const std::str
     }
     else if (type == "RoutingSlot")
     {
-        static const char* const prefix[5] = { "osc1", "osc2", "osc3", "noise", "sub" };
+        static const char* const prefix[5] = { "osc1", "osc2", "osc3", "noise", "osc4" };
         if (id >= 0 && id <= 4)
         {
             if (param == "kParamFXBus1Level") { out.key = std::string (prefix[id]) + ".bus1_send"; out.ok = true; return out; }

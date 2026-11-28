@@ -674,23 +674,38 @@ void Importer::noiseOsc()
 void Importer::subOsc()
 {
     const int O = get (0, "Oscillator4");
-    store ("sub.destination", 3);
-    store ("sub.on", 0);
+    // Osc 4 ("Osc D") plays the 6-frame built-in "Sub" wavetable with unison 1, stereo spread 0 (matching Sub's WtOsc U=1 spread=0 sqrt(2) gain),
+    // Vital unison law, no warp, static frame, and Serum Sub's default -1 octave (-12 semitones). The legacy sub.* stays off at its defaults.
+    store ("osc4.destination", 3);
+    store ("osc4.on", 0);
+    store ("osc4.type", 0);
+    store ("osc4.wavetable", kWavetableSub);
+    store ("osc4.frame", 0.0);
+    store ("osc4.transpose", -12.0);
+    store ("osc4.unison.voices", 1.0);
+    store ("osc4.unison.spread", 0.0);
+    store ("osc4.unison.law", 0.0);
+    store ("osc4.warp.type", 0.0);
+    store ("osc4.warp2.type", 0.0);
+    store ("osc4.morph.type", 0.0);
+    store ("osc4.smooth_interp", 0.0);
     if (O < 0) return;
-    const std::string on = "Oscillator4", area = "sub";
+    const std::string on = "Oscillator4", area = "osc4";
     const int pp = get (O, "plainParams");
     std::vector<Unmapped> um;
-    applyScope ({ "Sub" }, pp, 1, area, on + "/plainParams", um, true, { "kParamFine" });
+    if (isDefaultBlock (pp)) noteDefault (pp);
+    applyScope ({ "Sub" }, pp, 1, area, on + "/plainParams", um, true, { "kParamOctave", "kParamPitch" });
+    // octave + semitone -> osc4.transpose (Serum's Sub default octave is -1, i.e. -12 semitones)
     {
-        const int fi = get (pp, "kParamFine");
-        if (fi >= 0)
-        {
-            const int tune = indexOf ("sub.tune");
-            bool cl = false;
-            const double st = store ("sub.tune", R.values.plain[static_cast<size_t> (tune)] + num (fi) / 100.0, &cl);
-            entry (ItemKind::approximated, cl ? Reason::clamped : Reason::tierNote, area, on + "/plainParams/kParamFine", valueText (fi), "sub.tune", fmt (st), "fine_cents_added_to_semitone_tune");
-            consume (fi);
-        }
+        const int oc = get (pp, "kParamOctave"), pi = get (pp, "kParamPitch");
+        const double oct = oc >= 0 ? num (oc) : -1.0, semi = pi >= 0 ? num (pi) : 0.0;
+        bool cl = false;
+        const double st = store ("osc4.transpose", oct * 12.0 + semi, &cl);
+        if (oc >= 0 || pi >= 0) setByFile[static_cast<size_t> (indexOf ("osc4.transpose"))] = 1;
+        char text[32];
+        std::snprintf (text, sizeof text, "%.0f", st);
+        if (oc >= 0) { entry (cl ? ItemKind::approximated : ItemKind::imported, cl ? Reason::clamped : Reason::exact, area, on + "/plainParams/kParamOctave", valueText (oc), "osc4.transpose", text, "octave_times_12_plus_semitones"); consume (oc); }
+        if (pi >= 0) { entry (cl ? ItemKind::approximated : ItemKind::imported, cl ? Reason::clamped : Reason::exact, area, on + "/plainParams/kParamPitch", valueText (pi), "osc4.transpose", text, "octave_times_12_plus_semitones"); consume (pi); }
     }
     for (const Unmapped& u : um)
     {
@@ -708,7 +723,7 @@ void Importer::subOsc()
         for (const Unmapped& u : bum)
         {
             if (used[static_cast<size_t> (u.node)]) continue;
-            entry (ItemKind::dropped, Reason::noEngineEquivalent, area, on + "/SubOsc4/plainParams/" + u.name, valueText (u.node), "", "", "sub_phase_not_modelled");
+            entry (ItemKind::dropped, Reason::noEngineEquivalent, area, on + "/SubOsc4/plainParams/" + u.name, valueText (u.node), "", "", "serum_feature_not_modelled");
             consume (u.node);
         }
     }
@@ -719,7 +734,7 @@ void Importer::subOsc()
 // ---------------------------------------------------------------------------------------------------------------------------------------
 void Importer::routing()
 {
-    static const char* const prefix[5] = { "osc1", "osc2", "osc3", "noise", "sub" };
+    static const char* const prefix[5] = { "osc1", "osc2", "osc3", "noise", "osc4" };
     for (int k = 0; k < 7; ++k)
     {
         const std::string name = "RoutingSlot" + std::to_string (k);

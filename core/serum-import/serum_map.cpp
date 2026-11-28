@@ -72,7 +72,7 @@ ENUM (kUnisonStackEnum, 0, "unison.stack", { "kNoUnisonStack", 0, X }, { "kCente
       { "kOctave3", 4, A }, { "kOctaveFifth1", 5, X }, { "kOctaveFifth2", 6, X }, { "kOctaveFifth3", 6, A });
 ENUM (kDetuneModeEnum, 0, "unison.mode", { "kDetuneLinear", 0, X }, { "kDetuneSuper", 1, X }, { "kDetuneExp", 2, X }, { "kDetuneInv", 3, X }, { "kDetuneRandom", 4, X });
 ENUM (kPhaseMemoryEnum, 0, "phase.memory", { "kAll", 0, X }, { "kContiguous", 1, X }, { "kPerVoice", 2, X });
-ENUM (kSubShapeEnum, 0, "sub.shape", { "kSine", 0, X }, { "kRoundRect", 1, X }, { "kTriangle", 2, X }, { "kSaw", 3, X }, { "kSquare", 4, X }, { "kPulse", 5, X });
+ENUM (kSubShapeEnum, 0, "osc4.frame", { "kSine", 0, X }, { "kRoundRect", 20, X }, { "kTriangle", 40, X }, { "kSaw", 60, X }, { "kSquare", 80, X }, { "kPulse", 100, X });
 ENUM (kNoiseTypeEnum, 0, "noise.type", { "White", 0, X }, { "Pink", 1, X }, { "Brown", 2, X }, { "Geiger", 3, X });
 ENUM (kFilterRoutingEnum, 0, "routing", { "Off", 0, X });
 ENUM (kPitchModeEnum, 0, "pitch.mode", { "Semitones", 0, X }, { "Harmonics", 1, C }, { "Ratio", 2, C });
@@ -206,15 +206,14 @@ const Rule kNoise[] = {
 };
 
 const Rule kSub[] = {
-    { "Sub", "kParamVolume", "sub.level", Conv::lin, 100 * kSubTrim, 0, X, 0.5625, nullptr, "" },
-    { "Sub", "kParamPan", "sub.pan", Conv::lin, 2, 0, X, 0, nullptr, "" },
-    { "Sub", "kParamEnable", "sub.on", Conv::boolean, 1, 0, X, 0, nullptr, "" },
-    { "Sub", "kParamOctave", "sub.octave", Conv::lin, 1, 0, X, kNaN, nullptr, "" },
-    { "Sub", "kParamPitch", "sub.tune", Conv::lin, 1, 0, X, 0, nullptr, "" },
-    { "SubOsc", "kParamShape", "sub.waveform", Conv::enumName, 1, 0, X, kNaN, &kSubShapeEnum, "" },
-    // GROUPA1 (WP-04, A349): the start phase in degrees (0 .. 360) is sub.phase in percent of a cycle; the option "contiguous" is sub.phase_contiguous
-    { "SubOsc", "kParamInitialPhase", "sub.phase", Conv::lin, 100.0 / 360.0, 0, X, 0, nullptr, "" },
-    { "SubOsc", "kParamContiguousPhase", "sub.phase_contiguous", Conv::boolean, 1, 0, X, 0, nullptr, "" },
+    { "Sub", "kParamVolume", "osc4.level", Conv::lin, 100 * kSubTrim, 0, X, 0.5625, nullptr, "" },
+    { "Sub", "kParamPan", "osc4.pan", Conv::lin, 2, 0, X, 0, nullptr, "" },
+    { "Sub", "kParamEnable", "osc4.on", Conv::boolean, 1, 0, X, 0, nullptr, "" },
+    { "Sub", "kParamFine", "osc4.tune", Conv::lin, 1, 0, X, 0, nullptr, "" },
+    // Osc 4 plays the 6-frame built-in "Sub" wavetable (0, 20, 40, 60, 80, 100 %); start phase is degrees (0..360); contiguous phase is osc4.phase_memory = 1 (Contiguous).
+    { "SubOsc", "kParamShape", "osc4.frame", Conv::enumName, 1, 0, X, kNaN, &kSubShapeEnum, "" },
+    { "SubOsc", "kParamInitialPhase", "osc4.phase", Conv::lin, 1, 0, X, 0, nullptr, "" },
+    { "SubOsc", "kParamContiguousPhase", "osc4.phase_memory", Conv::boolean, 1, 0, X, 0, nullptr, "" },
 };
 
 const Rule kFilter[] = {
