@@ -1069,6 +1069,100 @@ int main()
         env.update (inst, stack, (envNow += 50.0), envIn);
         check (! inst.listState.deeperLevel && inst.listState.hasPrev && inst.listState.rowOpensLevel[0], "Env back arrow returns to the page holding the group just left");
     }
+    // ---- the wave views scale with the display (owner, 2026-11-29): the size of the display may change; everything drawn is a fraction of the plot rect (except the 56 px touch target and hairline widths)
+    {
+        namespace dsp = synthyboy_mpc::ui::display;
+        namespace uth = synthyboy_mpc::ui::theme;
+        using URect = synthyboy_mpc::ui::Rect;
+        constexpr int kN = 256;
+        std::vector<float> cyc (kN), stk[7], fal[24];
+        for (int i = 0; i < kN; ++i)
+        {
+            const float t = static_cast<float> (i) / kN;
+            cyc[static_cast<size_t> (i)] = std::sin (6.2832f * t) * 0.8f;
+        }
+        for (int f = 0; f < 24; ++f)
+        {
+            fal[f].resize (kN);
+            for (int i = 0; i < kN; ++i)
+                fal[f][static_cast<size_t> (i)] = std::sin (6.2832f * (1.0f + 0.2f * static_cast<float> (f)) * static_cast<float> (i) / kN) * 0.9f;
+        }
+        for (int f = 0; f < 7; ++f)
+            stk[f] = fal[f * 3];
+        const URect playDisplay = synthyboy_mpc::ui::playrows::displayRect (URect { 0, 0, 426, 720 });
+        struct Case { const char* name; URect rect, area; };
+        const Case cases[] = {
+            { "Play compact plot", playDisplay, synthyboy_mpc::ui::playrows::compactPlotRect (playDisplay) },
+            { "Osc tab display 978x328", { 20, 30, 978, 328 }, {} },
+            { "large 1200x600", { 20, 30, 1200, 600 }, {} },
+            { "flat 1000x150", { 20, 30, 1000, 150 }, {} },
+        };
+        struct Mix { const char* name; float s, f; };
+        const Mix mixes[] = { { "2D", 0, 0 }, { "STACK", 1, 0 }, { "WATERFALL", 0, 1 }, { "2D->STACK mid", 0.5f, 0 }, { "2D->WATERFALL mid", 0, 0.5f }, { "STACK->WATERFALL mid", 0.5f, 0.5f } };
+        for (const Case& c : cases)
+        {
+            const URect in = c.area.empty() ? c.rect.inset (8) : c.area;
+            for (const Mix& m : mixes)
+            {
+                dsp::Data d;
+                d.kind = dsp::Data::Kind::Wave;
+                d.cycle = cyc.data();
+                d.n = kN;
+                d.pos = 0.5f;
+                d.voices = 4;
+                d.detune = 0.6f;
+                d.blend = 0.5f;
+                d.area = c.area;
+                d.stackWeight = m.s;
+                d.fallWeight = m.f;
+                d.numStack = 7;
+                d.numFall = 24;
+                for (int f = 0; f < 7; ++f) d.stack[f] = stk[f].data();
+                for (int f = 0; f < 24; ++f) d.fall[f] = fal[f].data();
+                auto scene = std::make_unique<gpu::SceneData>();
+                gpu::SceneBuilder sb (*scene);
+                const float W = static_cast<float> (c.rect.right() + 10), H = static_cast<float> (c.rect.bottom() + 10);
+                sb.begin (gpu::kKindOsc, 0, static_cast<int> (W), static_cast<int> (H));
+                sb.clear (0u);
+                dsp::draw (sb, c.rect, d, false);
+                const float rx0 = static_cast<float> (c.rect.x) - 0.01f, rx1 = static_cast<float> (c.rect.right()) + 0.01f, ry0 = static_cast<float> (c.rect.y) - 0.01f, ry1 = static_cast<float> (c.rect.bottom()) + 0.01f;
+                bool inside = true, glow = false;
+                int curves = 0;
+                float firstFx = -1.0f, firstFw = -1.0f;
+                for (uint32_t k = 0; k < scene->numOps; ++k)
+                {
+                    const gpu::SceneOp& op = scene->ops[k];
+                    if (op.op == gpu::kOpGlowBegin) { glow = true; continue; }
+                    if (op.op == gpu::kOpGlowEnd) { glow = false; continue; }
+                    if (op.op == gpu::kOpCurve && ! glow)
+                    {
+                        const int first = static_cast<int> (op.f[0] + 0.5f), pts = static_cast<int> (op.f[1] + 0.5f);
+                        if (curves++ == 0) { firstFx = op.f[2]; firstFw = op.f[3]; }
+                        if (op.f[2] < rx0 || op.f[2] + op.f[3] > rx1)
+                            inside = false;
+                        for (int j = 0; j < pts; ++j)
+                            if (scene->y[first + j] < ry0 || scene->y[first + j] > ry1)
+                                inside = false;
+                    }
+                    else if (op.op == gpu::kOpLine)
+                        if (op.f[0] < rx0 || op.f[0] > rx1 || op.f[2] < rx0 || op.f[2] > rx1 || op.f[1] < ry0 || op.f[1] > ry1 || op.f[3] < ry0 || op.f[3] > ry1)
+                            inside = false;
+                }
+                const std::string tag = std::string (c.name) + " " + std::to_string (c.rect.w) + "x" + std::to_string (c.rect.h) + " / " + m.name;
+                check (! sb.overflow && curves > 0 && inside, "scale: every curve and line lies inside the rect: " + tag);
+                if (m.s == 0.0f && m.f == 0.0f)
+                    check (curves == 1 + std::min (3, uth::D().unisonHairs), "scale: 2D draws only the current wave and its hairlines: " + tag);
+                if (m.f == 1.0f)
+                {
+                    // the back frame (the first curve): its x offset and width are the same fractions of the plot width at every size (within 1 px)
+                    const float wantX = static_cast<float> (in.x) + uth::L().wave3dDepthX * static_cast<float> (in.w), wantW = static_cast<float> (in.w) * uth::L().wave3dShrink;
+                    check (std::fabs (firstFx - wantX) <= 1.0f && std::fabs (firstFw - wantW) <= 1.0f,
+                           "scale: the waterfall's back frame offset / width are " + std::to_string (uth::L().wave3dDepthX) + " / " + std::to_string (uth::L().wave3dShrink) + " of the plot width: " + tag
+                               + " (x " + std::to_string (firstFx) + " want " + std::to_string (wantX) + ", w " + std::to_string (firstFw) + " want " + std::to_string (wantW) + ")");
+                }
+            }
+        }
+    }
     std::printf (g_fails ? "views_host: FAILED (%d)\n" : "views_host: OK\n", g_fails);
     return g_fails ? 1 : 0;
 }
