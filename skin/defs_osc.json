@@ -308,7 +308,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 0 202 48",
+        "bounds": "864 580 202 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/0/5/Parameter 2876"
         ]
@@ -344,7 +344,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 0 202 48",
+        "bounds": "8 128 202 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/5/Parameter 2876"
         ]
@@ -380,7 +380,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 0 202 48",
+        "bounds": "8 128 202 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/2/5/Parameter 2876"
         ]
@@ -416,7 +416,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 0 202 48",
+        "bounds": "8 128 202 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/3/5/Parameter 2876"
         ]
@@ -452,7 +452,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 0 202 48",
+        "bounds": "864 580 202 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/4/5/Parameter 2876"
         ]
@@ -639,7 +639,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 0 202 48",
+        "bounds": "864 580 202 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/0/5/Parameter 2876"
         ]
@@ -675,7 +675,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 0 202 48",
+        "bounds": "8 128 202 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/5/Parameter 2876"
         ]
@@ -711,7 +711,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 0 202 48",
+        "bounds": "8 128 202 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/2/5/Parameter 2876"
         ]
@@ -747,7 +747,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 0 202 48",
+        "bounds": "8 128 202 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/3/5/Parameter 2876"
         ]
@@ -783,7 +783,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 0 202 48",
+        "bounds": "864 580 202 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/4/5/Parameter 2876"
         ]
@@ -921,7 +921,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 0 202 48",
+        "bounds": "1070 580 202 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/0/5/Parameter 2876"
         ]
@@ -957,7 +957,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 0 202 48",
+        "bounds": "8 72 202 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/5/Parameter 2876"
         ]
@@ -993,7 +993,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 0 202 48",
+        "bounds": "8 72 202 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/2/5/Parameter 2876"
         ]
@@ -1029,7 +1029,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 0 202 48",
+        "bounds": "8 72 202 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/3/5/Parameter 2876"
         ]
@@ -1065,7 +1065,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 0 202 48",
+        "bounds": "1070 580 202 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/4/5/Parameter 2876"
         ]
@@ -1252,7 +1252,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 0 202 48",
+        "bounds": "1070 580 202 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/0/5/Parameter 2876"
         ]
@@ -1288,7 +1288,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 0 202 48",
+        "bounds": "8 72 202 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/5/Parameter 2876"
         ]
@@ -1324,7 +1324,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 0 202 48",
+        "bounds": "8 72 202 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/2/5/Parameter 2876"
         ]
@@ -1360,7 +1360,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 0 202 48",
+        "bounds": "8 72 202 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/3/5/Parameter 2876"
         ]
@@ -1396,7 +1396,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 0 202 48",
+        "bounds": "1070 580 202 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/4/5/Parameter 2876"
         ]
@@ -3671,133 +3671,6 @@
     }
    },
    {
-    "key": "oscNativeSetting_dial_uni_181x132",
-    "value": {
-     "version": 2,
-     "actions": [],
-     "ignoreMousePresses": false,
-     "disableCoarseDataWheel": false,
-     "backgroundData": {
-      "version": 1,
-      "focussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      },
-      "unfocussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      }
-     },
-     "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "knob",
-        "type": "Knob",
-        "data": {
-         "version": 3,
-         "knobType": "FilmStrip",
-         "filmStrip": "play_sub_level_40.png",
-         "numFrames": 127,
-         "invert": false,
-         "dragOrientation": "Vertical",
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "2 46 40 40"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "name",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "type": "Name",
-         "handleName": "Caption",
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 20.0
-          },
-          "colour": "ffeef1ff",
-          "justification": "left verticallyCentred",
-          "case": "Upper Case"
-         }
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "48 44 133 20"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "value",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 20.0
-          },
-          "colour": "ffeef1ff",
-          "justification": "horizontallyCentred verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Value",
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "48 66 133 22"
-       }
-      }
-     ]
-    }
-   },
-   {
     "key": "oscNativeSettingWarpChoice_552x58",
     "value": {
      "version": 2,
@@ -4665,159 +4538,6 @@
     }
    },
    {
-    "key": "oscNativeSettingWarpChoice_552x120",
-    "value": {
-     "version": 2,
-     "actions": [],
-     "backgroundData": {
-      "version": 1,
-      "focussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      },
-      "unfocussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      }
-     },
-     "ignoreMousePresses": false,
-     "disableCoarseDataWheel": false,
-     "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Selector face",
-        "type": "Image",
-        "data": {
-         "version": 2,
-         "imageType": "Regular",
-         "colour": "0",
-         "image": "selector_face_552x56.png"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 32 552 56"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Title",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 19.0
-          },
-          "colour": "ffeef1ff",
-          "justification": "left verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Value",
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "14 53 506 29"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Name",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 13.0
-          },
-          "colour": "ff829bc4",
-          "justification": "left verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Name",
-         "handleName": "Caption"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "14 36 506 18"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "list open",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "native_button_hit.png",
-         "offImage": "native_button_hit.png",
-         "buttonId": 1,
-         "numButtonsInGroup": 2,
-         "handleName": "ListOpen",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Proportional",
-        "bounds": "0 0 1 1"
-       }
-      }
-     ]
-    }
-   },
-   {
     "key": "oscNativeSetting_dial_bi_side_278x48",
     "value": {
      "version": 2,
@@ -4939,439 +4659,6 @@
         "whenVisible": "Always",
         "boundsType": "Absolute",
         "bounds": "48 22 230 22"
-       }
-      }
-     ]
-    }
-   },
-   {
-    "key": "oscNativeSettingWarpChoice_300x120",
-    "value": {
-     "version": 2,
-     "actions": [],
-     "backgroundData": {
-      "version": 1,
-      "focussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      },
-      "unfocussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      }
-     },
-     "ignoreMousePresses": false,
-     "disableCoarseDataWheel": false,
-     "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Selector face",
-        "type": "Image",
-        "data": {
-         "version": 2,
-         "imageType": "Regular",
-         "colour": "0",
-         "image": "selector_face_300x56.png"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 32 300 56"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Title",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 19.0
-          },
-          "colour": "ffeef1ff",
-          "justification": "left verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Value",
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "14 53 254 29"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Name",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 13.0
-          },
-          "colour": "ff829bc4",
-          "justification": "left verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Name",
-         "handleName": "Caption"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "14 36 254 18"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "list open",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "native_button_hit.png",
-         "offImage": "native_button_hit.png",
-         "buttonId": 1,
-         "numButtonsInGroup": 2,
-         "handleName": "ListOpen",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Proportional",
-        "bounds": "0 0 1 1"
-       }
-      }
-     ]
-    }
-   },
-   {
-    "key": "oscNativeSetting_dial_uni_184x132",
-    "value": {
-     "version": 2,
-     "actions": [],
-     "ignoreMousePresses": false,
-     "disableCoarseDataWheel": false,
-     "backgroundData": {
-      "version": 1,
-      "focussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      },
-      "unfocussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      }
-     },
-     "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "knob",
-        "type": "Knob",
-        "data": {
-         "version": 3,
-         "knobType": "FilmStrip",
-         "filmStrip": "play_sub_level_40.png",
-         "numFrames": 127,
-         "invert": false,
-         "dragOrientation": "Vertical",
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "2 46 40 40"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "name",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "type": "Name",
-         "handleName": "Caption",
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 20.0
-          },
-          "colour": "ffeef1ff",
-          "justification": "left verticallyCentred",
-          "case": "Upper Case"
-         }
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "48 44 136 20"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "value",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 20.0
-          },
-          "colour": "ffeef1ff",
-          "justification": "horizontallyCentred verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Value",
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "48 66 136 22"
-       }
-      }
-     ]
-    }
-   },
-   {
-    "key": "oscNativeSettingWarpChoice_153x128",
-    "value": {
-     "version": 2,
-     "actions": [],
-     "backgroundData": {
-      "version": 1,
-      "focussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      },
-      "unfocussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      }
-     },
-     "ignoreMousePresses": false,
-     "disableCoarseDataWheel": false,
-     "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Selector face",
-        "type": "Image",
-        "data": {
-         "version": 2,
-         "imageType": "Regular",
-         "colour": "0",
-         "image": "selector_face_153x56.png"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 36 153 56"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Title",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 19.0
-          },
-          "colour": "ffeef1ff",
-          "justification": "left verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Value",
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "14 57 107 29"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Name",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 13.0
-          },
-          "colour": "ff829bc4",
-          "justification": "left verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Name",
-         "handleName": "Caption"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "14 40 107 18"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "list open",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "native_button_hit.png",
-         "offImage": "native_button_hit.png",
-         "buttonId": 1,
-         "numButtonsInGroup": 2,
-         "handleName": "ListOpen",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Proportional",
-        "bounds": "0 0 1 1"
        }
       }
      ]
@@ -5505,606 +4792,6 @@
     }
    },
    {
-    "key": "oscNativeSetting_dial_uni_153x128",
-    "value": {
-     "version": 2,
-     "actions": [],
-     "ignoreMousePresses": false,
-     "disableCoarseDataWheel": false,
-     "backgroundData": {
-      "version": 1,
-      "focussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      },
-      "unfocussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      }
-     },
-     "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "knob",
-        "type": "Knob",
-        "data": {
-         "version": 3,
-         "knobType": "FilmStrip",
-         "filmStrip": "play_sub_level_40.png",
-         "numFrames": 127,
-         "invert": false,
-         "dragOrientation": "Vertical",
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "2 44 40 40"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "name",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "type": "Name",
-         "handleName": "Caption",
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 20.0
-          },
-          "colour": "ffeef1ff",
-          "justification": "left verticallyCentred",
-          "case": "Upper Case"
-         }
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "48 42 105 20"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "value",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 20.0
-          },
-          "colour": "ffeef1ff",
-          "justification": "horizontallyCentred verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Value",
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "48 64 105 22"
-       }
-      }
-     ]
-    }
-   },
-   {
-    "key": "oscNativeSetting_dial_uni_155x128",
-    "value": {
-     "version": 2,
-     "actions": [],
-     "ignoreMousePresses": false,
-     "disableCoarseDataWheel": false,
-     "backgroundData": {
-      "version": 1,
-      "focussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      },
-      "unfocussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      }
-     },
-     "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "knob",
-        "type": "Knob",
-        "data": {
-         "version": 3,
-         "knobType": "FilmStrip",
-         "filmStrip": "play_sub_level_40.png",
-         "numFrames": 127,
-         "invert": false,
-         "dragOrientation": "Vertical",
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "2 44 40 40"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "name",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "type": "Name",
-         "handleName": "Caption",
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 20.0
-          },
-          "colour": "ffeef1ff",
-          "justification": "left verticallyCentred",
-          "case": "Upper Case"
-         }
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "48 42 107 20"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "value",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 20.0
-          },
-          "colour": "ffeef1ff",
-          "justification": "horizontallyCentred verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Value",
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "48 64 107 22"
-       }
-      }
-     ]
-    }
-   },
-   {
-    "key": "oscNativeSetting_action_detail_274x56",
-    "value": {
-     "version": 2,
-     "actions": [],
-     "backgroundData": {
-      "version": 1,
-      "focussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      },
-      "unfocussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      }
-     },
-     "ignoreMousePresses": false,
-     "disableCoarseDataWheel": false,
-     "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "DETAIL",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "native_action_6846010d93edbd2db277.png",
-         "offImage": "native_action_6846010d93edbd2db277.png",
-         "buttonId": 1,
-         "numButtonsInGroup": 1,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 274 56"
-       }
-      }
-     ]
-    }
-   },
-   {
-    "key": "oscNativeSetting_number_274x72",
-    "value": {
-     "version": 2,
-     "actions": [
-      {
-       "version": 1,
-       "onAction": "Mouse Down",
-       "handler": "Show Overlay",
-       "handleName": "Data",
-       "additionalData": "fx editor number menu"
-      },
-      {
-       "version": 1,
-       "onAction": "Enter Pressed",
-       "handler": "Show Overlay",
-       "handleName": "Data",
-       "additionalData": "fx editor number menu"
-      }
-     ],
-     "backgroundData": {
-      "version": 1,
-      "focussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      },
-      "unfocussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      }
-     },
-     "ignoreMousePresses": false,
-     "disableCoarseDataWheel": false,
-     "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "focus",
-        "type": "Focus",
-        "data": {
-         "version": 1,
-         "backgroundColour": "19ffffff",
-         "outlineColour": "ff19c6e0",
-         "backgroundInset": 2.0,
-         "outlineThickness": 1.0
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "WhenFocussed",
-        "boundsType": "Absolute",
-        "bounds": "206 12 68 48"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Face",
-        "type": "Image",
-        "data": {
-         "version": 2,
-         "imageType": "Regular",
-         "colour": "0",
-         "image": "name_value_box_68x48.png"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "206 12 68 48"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "name",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 14.0
-          },
-          "colour": "ff8fa2c0",
-          "justification": "left verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Name",
-         "handleName": "Caption"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "8 12 198 48"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "value",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 16.0
-          },
-          "colour": "ffebeffe",
-          "justification": "horizontallyCentred verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Value",
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "206 12 68 48"
-       }
-      }
-     ]
-    }
-   },
-   {
-    "key": "oscNativeSetting_dial_uni_274x132",
-    "value": {
-     "version": 2,
-     "actions": [],
-     "ignoreMousePresses": false,
-     "disableCoarseDataWheel": false,
-     "backgroundData": {
-      "version": 1,
-      "focussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      },
-      "unfocussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      }
-     },
-     "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "knob",
-        "type": "Knob",
-        "data": {
-         "version": 3,
-         "knobType": "FilmStrip",
-         "filmStrip": "play_sub_level_40.png",
-         "numFrames": 127,
-         "invert": false,
-         "dragOrientation": "Vertical",
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "2 46 40 40"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "name",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "type": "Name",
-         "handleName": "Caption",
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 20.0
-          },
-          "colour": "ffeef1ff",
-          "justification": "left verticallyCentred",
-          "case": "Upper Case"
-         }
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "48 44 226 20"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "value",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 20.0
-          },
-          "colour": "ffeef1ff",
-          "justification": "horizontallyCentred verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Value",
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "48 66 226 22"
-       }
-      }
-     ]
-    }
-   },
-   {
     "key": "oscNativeAbcSettings",
     "value": {
      "version": 2,
@@ -6155,7 +4842,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "14 518 181 56",
+        "bounds": "1045 564 181 56",
         "additionalInvalidatingHandles": [
          "RangedEnabling/4/5/9/Parameter 2978"
         ]
@@ -6191,7 +4878,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "14 518 181 56",
+        "bounds": "1045 564 181 56",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/8/9/Parameter 2978"
         ]
@@ -6227,7 +4914,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "14 442 181 72",
+        "bounds": "256 320 181 72",
         "additionalInvalidatingHandles": [
          "RangedEnabling/4/5/9/Parameter 2978"
         ]
@@ -6263,7 +4950,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "14 442 181 72",
+        "bounds": "256 320 181 72",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/8/9/Parameter 2978"
         ]
@@ -6274,7 +4961,7 @@
        "componentData": {
         "version": 1,
         "name": "osc1.unison.detune",
-        "type": "oscNativeSetting_dial_uni_181x132",
+        "type": "oscNativeSetting_dial_uni_side_184x58",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -6299,7 +4986,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "199 442 181 132",
+        "bounds": "580 320 184 58",
         "additionalInvalidatingHandles": [
          "RangedEnabling/4/5/9/Parameter 2978"
         ]
@@ -6310,7 +4997,7 @@
        "componentData": {
         "version": 1,
         "name": "osc1.unison.detune",
-        "type": "oscNativeSetting_dial_uni_181x132",
+        "type": "oscNativeSetting_dial_uni_side_184x58",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -6335,7 +5022,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "199 442 181 132",
+        "bounds": "580 320 184 58",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/8/9/Parameter 2978"
         ]
@@ -6375,7 +5062,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "586 442 552 58",
+        "bounds": "256 472 552 58",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/4/9/Parameter 2978",
          "IndexedEnabling/0/4/Parameter 3003"
@@ -6416,7 +5103,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "586 442 552 58",
+        "bounds": "256 472 552 58",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/4/9/Parameter 2978",
          "IndexedEnabling/2/4/Parameter 3003"
@@ -6457,7 +5144,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "586 516 552 58",
+        "bounds": "256 548 552 58",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/4/9/Parameter 2978",
          "IndexedEnabling/0/4/Parameter 3003"
@@ -6498,7 +5185,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "586 516 552 58",
+        "bounds": "256 548 552 58",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/4/9/Parameter 2978",
          "IndexedEnabling/1/4/Parameter 3003"
@@ -6535,7 +5222,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "994 92 146 48",
+        "bounds": "912 72 146 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/4/9/Parameter 2978"
         ]
@@ -6571,7 +5258,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "994 146 136 48",
+        "bounds": "256 396 136 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/4/9/Parameter 2978"
         ]
@@ -6607,7 +5294,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "1134 146 138 48",
+        "bounds": "580 396 138 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/4/9/Parameter 2978"
         ]
@@ -6643,7 +5330,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "1144 92 128 48",
+        "bounds": "912 128 128 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/4/9/Parameter 2978"
         ]
@@ -6683,7 +5370,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "806 442 300 58",
+        "bounds": "256 472 300 58",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/4/9/Parameter 2978",
          "IndexedEnabling/1/4/Parameter 3003"
@@ -6724,7 +5411,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "806 442 300 58",
+        "bounds": "256 472 300 58",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/4/9/Parameter 2978",
          "IndexedEnabling/3/4/Parameter 3003"
@@ -6761,7 +5448,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "618 442 184 58",
+        "bounds": "580 472 184 58",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/4/9/Parameter 2978",
          "IndexedEnabling/1/4/Parameter 3003"
@@ -6798,7 +5485,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "618 442 184 58",
+        "bounds": "580 472 184 58",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/4/9/Parameter 2978",
          "IndexedEnabling/3/4/Parameter 3003"
@@ -6839,7 +5526,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "806 516 300 58",
+        "bounds": "256 548 300 58",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/4/9/Parameter 2978",
          "IndexedEnabling/2/4/Parameter 3003"
@@ -6880,7 +5567,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "806 516 300 58",
+        "bounds": "256 548 300 58",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/4/9/Parameter 2978",
          "IndexedEnabling/3/4/Parameter 3003"
@@ -6917,7 +5604,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "618 516 184 58",
+        "bounds": "580 548 184 58",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/4/9/Parameter 2978",
          "IndexedEnabling/2/4/Parameter 3003"
@@ -6954,7 +5641,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "618 516 184 58",
+        "bounds": "580 548 184 58",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/4/9/Parameter 2978",
          "IndexedEnabling/3/4/Parameter 3003"
@@ -6966,7 +5653,7 @@
        "componentData": {
         "version": 1,
         "name": "osc1.warp.type",
-        "type": "oscNativeSettingWarpChoice_552x120",
+        "type": "oscNativeSettingWarpChoice_552x58",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -6995,7 +5682,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "586 448 552 120",
+        "bounds": "256 396 552 58",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/5/9/Parameter 2978",
          "IndexedEnabling/0/4/Parameter 3003"
@@ -7007,7 +5694,7 @@
        "componentData": {
         "version": 1,
         "name": "osc1.warp.type",
-        "type": "oscNativeSettingWarpChoice_552x120",
+        "type": "oscNativeSettingWarpChoice_552x58",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -7036,7 +5723,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "586 448 552 120",
+        "bounds": "256 396 552 58",
         "additionalInvalidatingHandles": [
          "RangedEnabling/7/8/9/Parameter 2978",
          "IndexedEnabling/0/4/Parameter 3003"
@@ -7073,7 +5760,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "994 92 278 48",
+        "bounds": "912 72 278 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/5/9/Parameter 2978"
         ]
@@ -7084,7 +5771,7 @@
        "componentData": {
         "version": 1,
         "name": "osc1.warp.type",
-        "type": "oscNativeSettingWarpChoice_300x120",
+        "type": "oscNativeSettingWarpChoice_300x58",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -7113,7 +5800,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "806 448 300 120",
+        "bounds": "256 396 300 58",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/5/9/Parameter 2978",
          "IndexedEnabling/1/4/Parameter 3003"
@@ -7125,7 +5812,7 @@
        "componentData": {
         "version": 1,
         "name": "osc1.warp.type",
-        "type": "oscNativeSettingWarpChoice_300x120",
+        "type": "oscNativeSettingWarpChoice_300x58",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -7154,7 +5841,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "806 448 300 120",
+        "bounds": "256 396 300 58",
         "additionalInvalidatingHandles": [
          "RangedEnabling/7/8/9/Parameter 2978",
          "IndexedEnabling/1/4/Parameter 3003"
@@ -7166,7 +5853,7 @@
        "componentData": {
         "version": 1,
         "name": "osc1.warp.amount",
-        "type": "oscNativeSetting_dial_uni_184x132",
+        "type": "oscNativeSetting_dial_uni_side_184x58",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -7191,7 +5878,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "618 442 184 132",
+        "bounds": "580 396 184 58",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/5/9/Parameter 2978",
          "IndexedEnabling/1/4/Parameter 3003"
@@ -7203,7 +5890,7 @@
        "componentData": {
         "version": 1,
         "name": "osc1.warp.amount",
-        "type": "oscNativeSetting_dial_uni_184x132",
+        "type": "oscNativeSetting_dial_uni_side_184x58",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -7228,7 +5915,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "618 442 184 132",
+        "bounds": "580 396 184 58",
         "additionalInvalidatingHandles": [
          "RangedEnabling/7/8/9/Parameter 2978",
          "IndexedEnabling/1/4/Parameter 3003"
@@ -7240,7 +5927,7 @@
        "componentData": {
         "version": 1,
         "name": "osc1.warp.type",
-        "type": "oscNativeSettingWarpChoice_153x128",
+        "type": "oscNativeSettingWarpChoice_300x58",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -7269,7 +5956,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "328 444 153 128",
+        "bounds": "256 396 300 58",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/6/9/Parameter 2978"
         ]
@@ -7305,7 +5992,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "994 92 278 48",
+        "bounds": "912 72 278 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/6/9/Parameter 2978"
         ]
@@ -7316,7 +6003,7 @@
        "componentData": {
         "version": 1,
         "name": "osc1.gran.density",
-        "type": "oscNativeSetting_dial_uni_153x128",
+        "type": "oscNativeSetting_dial_uni_side_184x58",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -7341,7 +6028,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "14 444 153 128",
+        "bounds": "256 320 184 58",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/6/9/Parameter 2978"
         ]
@@ -7352,7 +6039,7 @@
        "componentData": {
         "version": 1,
         "name": "osc1.gran.length",
-        "type": "oscNativeSetting_dial_uni_153x128",
+        "type": "oscNativeSetting_dial_uni_side_184x58",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -7377,7 +6064,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "171 444 153 128",
+        "bounds": "580 320 184 58",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/6/9/Parameter 2978"
         ]
@@ -7388,7 +6075,7 @@
        "componentData": {
         "version": 1,
         "name": "osc1.gran.rand_offset",
-        "type": "oscNativeSetting_dial_uni_155x128",
+        "type": "oscNativeSetting_dial_uni_side_184x58",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -7413,7 +6100,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "503 444 155 128",
+        "bounds": "256 472 184 58",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/6/9/Parameter 2978"
         ]
@@ -7424,7 +6111,7 @@
        "componentData": {
         "version": 1,
         "name": "osc1.gran.rand_dir",
-        "type": "oscNativeSetting_dial_uni_155x128",
+        "type": "oscNativeSetting_dial_uni_side_184x58",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -7449,7 +6136,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "662 444 155 128",
+        "bounds": "580 472 184 58",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/6/9/Parameter 2978"
         ]
@@ -7460,7 +6147,7 @@
        "componentData": {
         "version": 1,
         "name": "osc1.gran.rand_pitch",
-        "type": "oscNativeSetting_dial_uni_155x128",
+        "type": "oscNativeSetting_dial_uni_side_184x58",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -7485,7 +6172,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "821 444 155 128",
+        "bounds": "256 548 184 58",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/6/9/Parameter 2978"
         ]
@@ -7496,7 +6183,7 @@
        "componentData": {
         "version": 1,
         "name": "DETAIL",
-        "type": "oscNativeSetting_action_detail_274x56",
+        "type": "oscNativeSetting_action_detail_181x56",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -7521,7 +6208,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "14 518 274 56",
+        "bounds": "1045 564 181 56",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/7/9/Parameter 2978"
         ]
@@ -7532,7 +6219,7 @@
        "componentData": {
         "version": 1,
         "name": "osc1.unison.voices",
-        "type": "oscNativeSetting_number_274x72",
+        "type": "oscNativeSetting_number_181x72",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -7557,7 +6244,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "14 442 274 72",
+        "bounds": "256 320 181 72",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/7/9/Parameter 2978"
         ]
@@ -7568,7 +6255,7 @@
        "componentData": {
         "version": 1,
         "name": "osc1.unison.detune",
-        "type": "oscNativeSetting_dial_uni_274x132",
+        "type": "oscNativeSetting_dial_uni_side_184x58",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -7593,7 +6280,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "292 442 274 132",
+        "bounds": "580 320 184 58",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/7/9/Parameter 2978"
         ]
@@ -7629,7 +6316,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "994 92 278 48",
+        "bounds": "912 72 278 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/7/9/Parameter 2978"
         ]
@@ -7665,7 +6352,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "994 92 278 48",
+        "bounds": "912 72 278 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/8/9/Parameter 2978"
         ]
@@ -10034,7 +8721,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "347 245 300 64",
+        "bounds": "426 221 300 64",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/4/Parameter 3484"
         ]
@@ -10070,7 +8757,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "347 245 300 64",
+        "bounds": "426 221 300 64",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/2/4/Parameter 3484"
         ]
@@ -10106,7 +8793,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "347 245 300 64",
+        "bounds": "426 221 300 64",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/3/4/Parameter 3484"
         ]
@@ -10170,7 +8857,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "864 580 202 48",
+        "bounds": "0 0 1280 628",
         "additionalInvalidatingHandles": [
          "NonZero/Parameter 2878"
         ]
@@ -10210,7 +8897,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "1070 580 202 48",
+        "bounds": "0 0 1280 628",
         "additionalInvalidatingHandles": [
          "NonZero/Parameter 2878"
         ]
@@ -10354,7 +9041,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "994 202 278 154",
+        "bounds": "0 0 1280 628",
         "additionalInvalidatingHandles": [
          "RangedEnabling/1/3/5/Parameter 2876",
          "NonZero/Parameter 2978"
@@ -10424,7 +9111,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "WhenFocussed",
         "boundsType": "Absolute",
-        "bounds": "57 0 68 32"
+        "bounds": "44 0 68 32"
        }
       },
       {
@@ -10450,7 +9137,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "57 0 68 32"
+        "bounds": "44 0 68 32"
        }
       },
       {
@@ -10487,7 +9174,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "8 0 49 32"
+        "bounds": "8 0 36 32"
        }
       },
       {
@@ -10524,7 +9211,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "57 0 68 32"
+        "bounds": "44 0 68 32"
        }
       }
      ]
@@ -10548,7 +9235,7 @@
        "image": ""
       }
      },
-     "ignoreMousePresses": false,
+     "ignoreMousePresses": true,
      "disableCoarseDataWheel": false,
      "componentsData": [
       {
@@ -10586,7 +9273,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "12 8 100 16"
+        "bounds": "16 192 100 16"
        }
       },
       {
@@ -10619,7 +9306,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "10 26 125 32"
+        "bounds": "8 210 112 32"
        }
       },
       {
@@ -10652,7 +9339,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "143 26 125 32"
+        "bounds": "128 210 112 32"
        }
       },
       {
@@ -10685,7 +9372,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "10 62 125 32"
+        "bounds": "8 246 112 32"
        }
       },
       {
@@ -10718,7 +9405,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "143 62 125 32"
+        "bounds": "128 246 112 32"
        }
       },
       {
@@ -10752,7 +9439,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "10 98 125 48"
+        "bounds": "8 282 125 48"
        }
       },
       {
@@ -10786,7 +9473,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "143 98 125 48"
+        "bounds": "912 572 125 48"
        }
       }
      ]
@@ -10836,7 +9523,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "57 0 68 32"
+        "bounds": "44 0 68 32"
        }
       },
       {
@@ -10873,7 +9560,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "8 0 49 32"
+        "bounds": "8 0 36 32"
        }
       },
       {
@@ -10910,7 +9597,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "57 0 68 32"
+        "bounds": "44 0 68 32"
        }
       }
      ]
@@ -10972,7 +9659,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "12 8 100 16"
+        "bounds": "16 192 100 16"
        }
       },
       {
@@ -11005,7 +9692,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "10 26 125 32"
+        "bounds": "8 210 112 32"
        }
       },
       {
@@ -11038,7 +9725,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "143 26 125 32"
+        "bounds": "128 210 112 32"
        }
       },
       {
@@ -11071,7 +9758,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "10 62 125 32"
+        "bounds": "8 246 112 32"
        }
       },
       {
@@ -11104,7 +9791,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "143 62 125 32"
+        "bounds": "128 246 112 32"
        }
       },
       {
@@ -11138,7 +9825,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "10 98 125 48"
+        "bounds": "8 282 125 48"
        }
       },
       {
@@ -11172,7 +9859,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "143 98 125 48"
+        "bounds": "912 572 125 48"
        }
       }
      ]
