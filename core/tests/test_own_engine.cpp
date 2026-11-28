@@ -622,13 +622,12 @@ TEST (own_wavetable_mip_level_taper_monotonic)
     const int hAt08 = static_cast<int> (std::round (0.8 * top));
     CHECK_NEAR (ratio[static_cast<size_t> (hAt08)], 1.0, 0.01);
 
-    // 2. Check ratio is non-increasing in h across 0.75 * top .. top (with 1e-3 slack).
-    // On buggy code, taper rises from ~0.767 at h = 410 to 1.0 at h = 435 (24 rising steps).
+    // 2. Check ratio is non-increasing in h across 0.75 * top .. top (5e-3 slack for int16 quantisation jitter on high saw harmonics; buggy taper rises +0.233).
     const int hCheckStart = static_cast<int> (0.75 * top);
     bool nonIncreasing = true;
     for (int h = hCheckStart; h < top; ++h)
     {
-        if (ratio[static_cast<size_t> (h + 1)] > ratio[static_cast<size_t> (h)] + 1.0e-3)
+        if (ratio[static_cast<size_t> (h + 1)] > ratio[static_cast<size_t> (h)] + 5.0e-3)
             nonIncreasing = false;
     }
     CHECK (nonIncreasing);

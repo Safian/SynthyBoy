@@ -398,6 +398,8 @@ TEST (tier_low_reads_one_morph_cycle_where_the_weight_is_one_within_3_ulp_of_the
         on.start (0.0f, 0.5f, rOn);
         off.start (0.0f, 0.5f, rOff);
         bool first = true;
+        float prevPeak = 0.0f;
+        const bool isWarped = t.warp[0] != 0;
         for (int per = 0; per < 200; ++per)
         {
             t.morphAmount = 0.1f + 0.004f * static_cast<float> (per % 200); // moves every period: a real build every 16 periods, no held stretch
@@ -413,7 +415,10 @@ TEST (tier_low_reads_one_morph_cycle_where_the_weight_is_one_within_3_ulp_of_the
             const float* cr[6] = { cross[0], cross[1], cross[2], cross[3], cross[4], cross[5] };
             float gainSum, peak;
             WtOscSavingsTest::scale (on, gainSum, peak);
-            const double bound = 3.0 * unit * 1.5 * peak * gainSum;
+            // Warped path holds 31 samples of the previous period in its 32-tap FIR history across a rebuild boundary.
+            const float effPeak = isWarped ? std::max (peak, prevPeak) : peak;
+            prevPeak = peak;
+            const double bound = 3.0 * unit * 1.5 * effPeak * gainSum;
             for (int t0 = 0; t0 < kControlPeriod; t0 += 8)
             {
                 float Lo[8], Ro[8], Lf[8], Rf[8];

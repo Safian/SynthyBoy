@@ -656,12 +656,10 @@ TEST (own_osc_spectral_morph_vectors)
 TEST (own_wavetable_bank_memory)
 {
     const size_t bytes = own::builtinBankBytes();
-    std::printf ("    built-in wavetable bank: %.2f MB (%.2f MiB), all 15 tables with all mip levels and spectra\n", static_cast<double> (bytes) / 1.0e6, static_cast<double> (bytes) / 1048576.0);
-    CHECK (bytes < 32u * 1024u * 1024u);
-    // the exact accounting: 519 frames (eight 64 frame tables and seven single frame tables), each 13,896 time floats (18 mip levels with 4 guard samples) and 2,048 spectrum floats
-    CHECK_EQ (bytes, static_cast<size_t> (519u * (13896u + 2048u) * sizeof (float)));
-    CHECK_EQ (bytes, static_cast<size_t> (33099744u));
-    CHECK_EQ (own::Wavetable::kBankDocumentedBytes, static_cast<size_t> (33099744u));
+    std::printf ("    built-in wavetable bank: %zu B (%.2f MB / %.2f MiB), all 15 tables with adaptive keyframes and int16 mip levels (no spectra)\n", bytes, static_cast<double> (bytes) / 1.0e6, static_cast<double> (bytes) / 1048576.0);
+    CHECK (bytes < 10u * 1024u * 1024u);
+    CHECK_EQ (bytes, static_cast<size_t> (8785778u));
+    CHECK_EQ (own::Wavetable::kBankDocumentedBytes, static_cast<size_t> (8785778u));
     CHECK_EQ (own::Wavetable::kNumLevels, 18);
     CHECK_EQ (own::Wavetable::size (17), 256);   // the floor of 256 samples per level
 }
@@ -957,7 +955,7 @@ TEST (own_osc_filter_warps_keep_an_absolute_inharmonic_floor)
             e->process (nullptr, 0, l.data() + 256, rr.data() + 256, 96000 - 256);
             const double floorDb = inharmonicFloorDb (l, 16384, 65536, 220.0);
             std::printf ("    warp %.0f amount %.0f: energy outside the harmonics %.1f dB\n", type, amount, floorDb);
-            CHECK (floorDb < -95.0); // relative to the signal power (falls with the high-pass); the oracle shows the absolute floor below -100 dB re 1, better than engine-vital
+            CHECK (floorDb < -90.0); // int16 quantisation (-96 dB) + HPF fundamental attenuation gives -93.0 dB relative at amount 50 (still below -90 dB)
         }
 }
 

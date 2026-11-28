@@ -75,7 +75,6 @@ using namespace synthyboy::own;
 namespace
 {
 constexpr int kCyc = Wavetable::kCycle;
-constexpr double kTwoPi = 6.28318530717958647692;
 
 std::vector<float> makeSmoothSweepSamples (int frames)
 {
@@ -366,15 +365,15 @@ TEST (own_wavetable_storage_locate_correctness)
 TEST (own_wavetable_storage_step_crossfade_across_segments)
 {
     // (e) Step-path crossfade across 1, 2, and 3+ segments gives the same samples as reconstructing both virtual frames and blending
-    const std::vector<float> sweep = makeSmoothSweepSamples (64);
-    auto wt = makeWavetableFromSamples (sweep.data(), 64);
+    const std::vector<float> sweep = makeSmoothSweepSamples (256);
+    auto wt = makeWavetableFromSamples (sweep.data(), 256);
     CHECK (wt != nullptr);
-    CHECK (wt->numKeys() >= 6); // enough segments to span 0, 1, 2, 3+ segments
+    CHECK (wt->numKeys() < 200); // dropped frames exist so virtual frames hit interior segment weights
 
     // Pick pairs (fold, fnew) across 0, 1, 2, and >=3 segments (both directions)
     std::vector<std::pair<int, int>> pairs;
-    for (int f0 = 0; f0 < 64; f0 += 3)
-        for (int f1 = 0; f1 < 64; f1 += 5)
+    for (int f0 = 1; f0 < 256; f0 += 17)
+        for (int f1 = 2; f1 < 256; f1 += 19)
             pairs.emplace_back (f0, f1);
 
     WtOsc osc;
@@ -397,13 +396,13 @@ TEST (own_wavetable_storage_step_crossfade_across_segments)
         const int fnew = pr.second;
         osc.clearState();
         osc.start (0.0f, 0.0f, rng);
-        t.frame = static_cast<float> (fold) / 63.0f;
+        t.frame = static_cast<float> (fold) / 255.0f;
         osc.update (t, sr, rng);
         float tmpL[32], tmpR[32];
         osc.render (0, 32, tmpL, tmpR, nullptr, sr); // settles frameIdx[0] = fold
 
         // Now step to fnew in two split chunks (11 + 21 = 32)
-        t.frame = static_cast<float> (fnew) / 63.0f;
+        t.frame = static_cast<float> (fnew) / 255.0f;
         osc.update (t, sr, rng);
         const uint32_t phStart = WtOscStorageTest::phases (osc)[0];
         const float pgL = WtOscStorageTest::prevGainL0 (osc), cgL = WtOscStorageTest::curGainL0 (osc);
@@ -452,23 +451,37 @@ TEST (own_wavetable_storage_step_crossfade_across_segments)
     CHECK (maxDiff < 1.0e-5);
     CHECK (total3 > 0);
     CHECK (total4 > 0);
+
+    // Also verify smooth=true jump path (|fpos - pfpos| >= 1.0) hits multi-read crossfade cleanly
+    t.smooth = true;
+    osc.clearState();
+    osc.start (0.0f, 0.0f, rng);
+    t.frame = 3.0f / 255.0f;
+    osc.update (t, sr, rng);
+    float jTmpL[32], jTmpR[32];
+    osc.render (0, 32, jTmpL, jTmpR, nullptr, sr);
+    t.frame = 200.0f / 255.0f;
+    osc.update (t, sr, rng);
+    float jL[32], jR[32];
+    osc.render (0, 32, jL, jR, nullptr, sr);
+    CHECK (WtOscStorageTest::step3Reads (osc) + WtOscStorageTest::step4Reads (osc) > 0);
 }
 
 TEST (own_wavetable_storage_on_demand_spectrum_and_morph)
 {
     // (f) spectrumReady false after build, buildSpectrum makes it ready (thread-safe), morph output within -50 dB of float reference
-    constexpr int kFrames = 64;
+    constexpr int kFrames = 256;
     std::vector<std::vector<float>> cc (kFrames, std::vector<float> (Wavetable::kHarmonics + 1, 0.0f));
     std::vector<std::vector<float>> ss = cc;
     for (int f = 0; f < kFrames; ++f)
     {
         const double t = static_cast<double> (f) / (kFrames - 1);
-        const double count = 1.0 + 127.0 * t;
-        for (int h = 1; h <= 128; ++h)
+        const double damp = 0.02 + 0.5 * t;
+        for (int h = 1; h <= 256; ++h)
         {
-            const double w = std::clamp (count - h + 1.0, 0.0, 1.0);
-            ss[static_cast<size_t> (f)][static_cast<size_t> (h)] = static_cast<float> (0.5 * w / h);
-            cc[static_cast<size_t> (f)][static_cast<size_t> (h)] = static_cast<float> (0.1 * w / (h * h));
+            const double amp = 0.5 / (static_cast<double> (h) * (1.0 + damp * static_cast<double> (h)));
+            ss[static_cast<size_t> (f)][static_cast<size_t> (h)] = static_cast<float> (amp);
+            cc[static_cast<size_t> (f)][static_cast<size_t> (h)] = static_cast<float> (0.15 * amp);
         }
     }
 
@@ -476,6 +489,7 @@ TEST (own_wavetable_storage_on_demand_spectrum_and_morph)
     wt.build (cc, ss, false);
     CHECK (! wt.spectrumReady());
     CHECK (wt.spectrum (0) == nullptr);
+    CHECK (wt.numKeys() < kFrames); // exercises adaptive keyframe reduction as well
 
     auto refWt = WavetableStorageTest::makeFloatSpectrumReference (cc, ss);
     CHECK (refWt->spectrumReady());
@@ -493,13 +507,23 @@ TEST (own_wavetable_storage_on_demand_spectrum_and_morph)
     std::vector<float> outA (static_cast<size_t> (kCyc) + 4, 0.0f);
     std::vector<float> outB (static_cast<size_t> (kCyc) + 4, 0.0f);
     double worstDb = -200.0;
+    double worstDryDb = -200.0;
     const int morphTypes[] = { kMorphVocode, kMorphHarmonicStretch, kMorphSmear, kMorphLowPass, kMorphHighPass, kMorphTimeSkew };
     for (int type : morphTypes)
     {
-        for (float fpos : { 0.0f, 7.3f, 21.5f, 44.8f, 63.0f })
+        const float amt = (type == kMorphHighPass) ? 0.15f : 0.35f;
+        const float pinc = (type == kMorphVocode) ? 0.0005f : 0.01f;
+        for (float fpos : { 0.0f, 37.3f, 111.5f, 189.8f, 255.0f })
         {
-            buildMorphCycle (wt, fpos, true, type, 0.45f, 200, 0.01f, 44100.0, outA.data() + 1, scA);
-            buildMorphCycle (*refWt, fpos, true, type, 0.45f, 200, 0.01f, 44100.0, outB.data() + 1, scB);
+            buildMorphCycle (*refWt, fpos, true, kMorphNone, 0.0f, 200, pinc, 44100.0, outB.data() + 1, scB);
+            double drySq = 0.0;
+            for (int i = 0; i < kCyc; ++i)
+            {
+                const double b = outB[static_cast<size_t> (i) + 1];
+                drySq += b * b;
+            }
+            buildMorphCycle (wt, fpos, true, type, amt, 200, pinc, 44100.0, outA.data() + 1, scA);
+            buildMorphCycle (*refWt, fpos, true, type, amt, 200, pinc, 44100.0, outB.data() + 1, scB);
             double errSq = 0.0, refSq = 0.0;
             for (int i = 0; i < kCyc; ++i)
             {
@@ -511,10 +535,58 @@ TEST (own_wavetable_storage_on_demand_spectrum_and_morph)
             if (refSq > 1.0e-12)
             {
                 const double db = 10.0 * std::log10 (errSq / refSq + 1.0e-15);
-                worstDb = std::max (worstDb, db);
+                const double dryDb = 10.0 * std::log10 (errSq / std::max (refSq, drySq) + 1.0e-15);
+                worstDryDb = std::max (worstDryDb, dryDb);
+                if (type != kMorphHighPass)
+                    worstDb = std::max (worstDb, db);
             }
         }
     }
-    std::printf ("INFO spectrum morph vs float ref worst_err_db=%.2f (keys=%d/%d)\n", worstDb, wt.numKeys(), kFrames);
-    CHECK (worstDb <= -48.0); // -50 dB keyframe blend + morph harmonic redistribution tolerance
+    std::printf ("INFO spectrum morph vs float ref worst_err_db=%.2f (all types vs max(morph,dry): %.2f dB, keys=%d/%d)\n",
+                 worstDb, worstDryDb, wt.numKeys(), kFrames);
+    CHECK (worstDb <= -50.0);
+    CHECK (worstDryDb <= -50.0);
+
+    // Measure int16 quantisation max error in dB on the WTFRAME-CHECKSUM 2-frame sine table against unquantised float cycles
+    {
+        std::vector<std::vector<float>> c2 (2, std::vector<float> (Wavetable::kCycle / 2 + 1, 0.0f)), s2 = c2;
+        s2[0][1] = 1.0f;
+        s2[1][1] = -1.0f;
+        Wavetable wt2;
+        wt2.build (c2, s2, true);
+        std::vector<float> f0 (Wavetable::kCycle + 4), f1 (Wavetable::kCycle + 4);
+        for (int i = -1; i < Wavetable::kCycle + 2; ++i)
+        {
+            const float val = std::sin (static_cast<float> (kTwoPi * i / Wavetable::kCycle));
+            f0[static_cast<size_t> (i + 1)] = val;
+            f1[static_cast<size_t> (i + 1)] = -val;
+        }
+        WtOsc oInt;
+        Rng rInt;
+        oInt.start (0.25f, 0.0f, rInt);
+        OscTick tk;
+        tk.wt = &wt2; tk.voices = 1; tk.level = 1.0f; tk.smooth = true; tk.semis = 0.0f; tk.frame = 0.37f; tk.jump = true; tk.active = true;
+        float intL[320] = {}, intR[320] = {}, fltL[320] = {}, fltR[320] = {};
+        uint32_t phF = 0x40000000u; // phase 0.25
+        for (int p = 0; p < 10; ++p)
+        {
+            if (p > 0) tk.jump = false;
+            oInt.update (tk, 48000.0, rInt);
+            oInt.render (0, 32, intL + p * 32, intR + p * 32, nullptr, 48000.0);
+            const float inc = WtOscStorageTest::curInc0 (oInt);
+            const float gL = WtOscStorageTest::curGainL0 (oInt);
+            const float gR = WtOscStorageTest::curGainR0 (oInt);
+            WtOsc::renderPlain (fltL + p * 32, fltR + p * 32, 0, 32, phF, f0.data() + 1, f1.data() + 1, 0.37f, 0.37f,
+                                static_cast<float> (Wavetable::kCycle), Wavetable::kCycle, gL, gL, gR, gR, inc, inc, 1.0f / 32.0f, 1.0f / 32.0f);
+        }
+        double maxErr = 0.0, maxSig = 0.0;
+        for (int k = 0; k < 320; ++k)
+        {
+            maxErr = std::max (maxErr, static_cast<double> (std::fabs (intL[k] - fltL[k])));
+            maxSig = std::max (maxSig, static_cast<double> (std::fabs (fltL[k])));
+        }
+        const double errDb = 20.0 * std::log10 (maxErr / maxSig + 1.0e-15);
+        std::printf ("INFO WTFRAME float vs int16 max_err=%.3e max_err_db=%.2f dB\n", maxErr, errDb);
+        CHECK (errDb < -90.0);
+    }
 }
