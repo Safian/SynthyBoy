@@ -528,11 +528,14 @@ public:
                 return false;
             if (t.morphType != kMorphNone && t.wt != nullptr && t.wt->spectrumReady() && !morphBuf.empty())
             {
-                if (morphAge >= (t.lowMorph ? 2 * kMorphRebuild : kMorphRebuild))
+                if (!morphActive || morphAge >= (t.lowMorph ? 2 * kMorphRebuild : kMorphRebuild))
                     return false;
             }
             else
-                morphAge = 0; // updateMorph () of an inactive morph
+            {
+                morphActive = false; // updateMorph () of an inactive morph
+                morphAge = 0;
+            }
         }
         pendingTick = t;
         pendingRate = sampleRate;

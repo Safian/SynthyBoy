@@ -20,10 +20,10 @@ namespace own
     about 94 Hz up). Memory: a level is stored with only as many samples as its band needs (eight times its highest harmonic, at most 2048, at least 256: the interpolation
     images of the 4 point read stay as low as they were with 2048 samples at every level - at 4 times the oversampling they alias into the audible band, measured at -43 dB
     against -58 dB) - the 18 levels cost 13,896 int16 samples with guard samples = 27,792 B per kept key (peak over all kept keys and levels mapped to 32767, scaled by
-    `scale ()` on read).
+    `scale ()` on read), plus small per-key/per-frame lookup tables (`segOf`, `keyFrames`, `segInvSpan`): 8,591,192 B (8.59 MB / 8.19 MiB) for the eight 64-frame tables (309 of 512 keys kept) and 8,785,778 B (8.79 MB / 8.38 MiB) for all 15 built-in tables (316 keys total, down from 33,099,744 B / 33.10 MB, measured by `own_wavetable_bank_memory`).
     A cycle is stored with one guard sample in front and two behind (the 4 point interpolation never wraps: indices -1 .. size (level) + 2 are valid).
     The per-key spectrum (cosine / sine coefficients, harmonics 1 .. 1023) is NOT built with the table: it is computed on demand off the audio thread by `buildSpectrum ()`
-    only when a spectral morph runs. Until `spectrumReady ()` is true, the audio thread renders the plain wavetable without spectral morphing.
+    only when a spectral morph runs (Mac 256-frame `buildSpectrum ()`: ~1.7 ms). Until `spectrumReady ()` is true, the audio thread renders the plain wavetable without spectral morphing.
     Immutable after construction (except for the one-time publication of `spec` via `specState`); shared by all voices and engines. */
 class Wavetable
 {
@@ -33,8 +33,8 @@ public:
     static constexpr int kHarmonics = kCycle / 2; // spectrum arrays are indexed 0 .. kHarmonics - 1 (0 is DC)
     // Owner decision 2026-11-28 + offline measurement: 70 candidate tables need 123 kept frames on average at -50 dB, 94 at -40 dB, max 256 (script: .hw-local/wavetable-lab/adapt.py).
     static constexpr double kKeyframeErrorDb = -50.0;
-    /** The memory of the whole built-in bank (all 15 tables, adaptive keyframes + int16 mip data without spectra) in bytes; builtinBankBytes () must give exactly this. */
-    static constexpr size_t kBankDocumentedBytes = 0u; // measured after build
+    /** The memory of the whole built-in bank (all 15 tables, adaptive keyframes + int16 mip data without spectra: 316 kept keys) in bytes; builtinBankBytes () must give exactly this. */
+    static constexpr size_t kBankDocumentedBytes = 8785778u;
 
     struct KeyPair { int a; float w; };
 
