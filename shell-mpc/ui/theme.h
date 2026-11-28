@@ -49,6 +49,7 @@ struct Look
     float wave3dDepthX, wave3dDepthY, wave3dShrink; // back frame x/y shift (fraction of plot width/height) and width/amplitude scale
     int wave3dFillAlpha, wave3dFillAlphaBack;        // fill alpha under a frame (0..255): front and back
     int wave3dLineAlpha, wave3dLineAlphaBack;        // hairline stroke alpha (0..255): front and back
+    int wave3dSwitchMs;                              // the animated switch between the three wave views (2D, STACK, WATERFALL): its duration in milliseconds
 };
 
 // Exact palette and geometry values come from the shared JSON tokens (theme_tokens.h).
