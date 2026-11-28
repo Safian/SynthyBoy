@@ -17,6 +17,7 @@ add_library(synthyboy_core STATIC
     src/preset.cpp
     src/content_pack.cpp
     src/content_store.cpp
+    src/flac_decode.cpp
     src/user_content.cpp
     src/wavetable_file.cpp
     src/wavetable_catalogue.cpp
