@@ -1,7 +1,8 @@
 // SynthyBoy - MPC overlay: the DISPLAY of the oscillator UI, shared by the Play page (the compact view of the oscillator third) and the pages of the OSC tab (osc_page.h): the data of
-// the picture of the instance a selector names (Sub, A, B, C, Noise) and its drawing in a rectangle (ui/display.h). The data: the cycle of a wavetable with the frames behind it and a faint spectrum, the
-// min / max overview of a sample, multisample or granular oscillator, the colour of the noise, the waveform of the sub oscillator; and the live read-outs of the engine (the read heads and grains,
-// the phases of the sub, the read head of a sample noise). One implementation: nothing of it is kept twice.
+// the picture of the instance a selector names (Sub, A, B, C, Noise) and its drawing in a rectangle (ui/display.h). The data: the cycle of a wavetable with the frames behind it (7/3 in 2D or
+// `stackFrames3d` 24/12 in 3D when `IInstanceView::tabView(kTabViewWave3d)` is 1, including the dimmed ghost table when off) and a faint spectrum, the min / max overview of a sample, multisample
+// or granular oscillator, the colour of the noise, the waveform of the sub oscillator; and the live read-outs of the engine (the read heads and grains, the phases of the sub, the read head of a
+// sample noise). One implementation: nothing of it is kept twice.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
@@ -80,6 +81,14 @@ public:
             have_ = false;
             changed = true;
         }
+        const bool view3d = inst.tabView (IInstanceView::kTabViewWave3d) != 0;
+        if (view3d != view3d_)
+        {
+            view3d_ = view3d;
+            forced_ = true;
+            have_ = false;
+            changed = true;
+        }
         if (sel_ == playosc::kSub)
         {
             const bool data = group_->read (inst) || ! have_ || forced_;
@@ -87,6 +96,7 @@ public:
             {
                 fillSub (static_cast<int> (std::lround (group_->value ("sub.waveform"))), group_->value ("sub.phase"));
                 stackN_ = 0;
+                hasMultiFrame_ = false;
                 const bool enabled = group_->value ("sub.on") >= 0.5f;
                 kind_ = enabled ? synthyboy::OscCycle::Kind::wavetable : synthyboy::OscCycle::Kind::off;
                 ghost_ = enabled ? synthyboy::OscCycle::Kind::off : synthyboy::OscCycle::Kind::wavetable;
@@ -137,25 +147,30 @@ public:
                 kind_ = res_.kind;
                 // an oscillator that is switched off: the picture of its current content (the table, the sample), drawn dim with a small OFF tag, not an empty display (`kind ()` stays off)
                 ghost_ = synthyboy::OscCycle::Kind::off;
+                synthyboy::ParamValues ghostValues;
+                const synthyboy::ParamValues* stackValues = &group_->values();
                 if (kind_ == synthyboy::OscCycle::Kind::off)
                 {
                     const synthyboy::ParamInfo* on = synthyboy::findParamByKey (osc == 4 ? "noise.on" : ("osc" + std::to_string (osc) + ".on").c_str());
                     if (on != nullptr)
                     {
-                        synthyboy::ParamValues shown = group_->values();
-                        shown.plain[on - synthyboy::paramTable()] = 1.0f;
-                        const synthyboy::OscCycle::Result g = oc_->computeDisplay (shown, req, cycle_.data(), cycleMax_.data(), displayPoints_);
+                        ghostValues = group_->values();
+                        ghostValues.plain[on - synthyboy::paramTable()] = 1.0f;
+                        const synthyboy::OscCycle::Result g = oc_->computeDisplay (ghostValues, req, cycle_.data(), cycleMax_.data(), displayPoints_);
                         if (g.kind != synthyboy::OscCycle::Kind::off && g.kind != synthyboy::OscCycle::Kind::other)
                         {
                             res_ = g;
                             ghost_ = g.kind;
+                            stackValues = &ghostValues;
                         }
                     }
                 }
                 // The frames behind the main trace override its frame position,
                 // but must still follow content, warp, morph and every other edit.
-                const int detailFrames = ui::theme::D().stackFrames;
-                const int stackFrames = wt && kind_ == synthyboy::OscCycle::Kind::wavetable && detailFrames >= 2 ? detailFrames : 0;
+                const synthyboy::OscCycle::Kind shownKind = kind_ == synthyboy::OscCycle::Kind::off ? ghost_ : kind_;
+                const int detailFrames = view3d_ ? ui::theme::D().stackFrames3d : ui::theme::D().stackFrames;
+                const int stackFrames = wt && shownKind == synthyboy::OscCycle::Kind::wavetable && detailFrames >= 2
+                    ? std::min (detailFrames, ui::display::kMaxStack) : 0;
                 if (stackFrames > 0)
                 {
                     const bool shapeChanged = forced_ || newContent || stackN_ != stackFrames
@@ -169,11 +184,19 @@ public:
                             points.resize (static_cast<size_t> (displayPoints_));
                             synthyboy::OscCycle::Request fixed = req;
                             fixed.framePercent = 100.0f * static_cast<float> (k) / static_cast<float> (stackFrames - 1);
-                            oc_->computeDisplay (group_->values(), fixed, points.data(), nullptr, displayPoints_);
+                            oc_->computeDisplay (*stackValues, fixed, points.data(), nullptr, displayPoints_);
                         }
                     }
                 }
                 stackN_ = stackFrames;
+                hasMultiFrame_ = false;
+                if (stackN_ >= 2)
+                {
+                    const float* ptrs[ui::display::kMaxStack] {};
+                    for (int k = 0; k < stackN_; ++k)
+                        ptrs[k] = stack_[static_cast<size_t> (k)].data();
+                    hasMultiFrame_ = ui::display::framesDiffer (cycle_.data(), ptrs, stackN_, std::min (displayPoints_, ui::display::kMaxPoints));
+                }
                 if (snapshot.prepared)
                     oc_->setPreparedContent (nullptr);   // hidden oscillator pages retain the plotted points, not a previous preset's decoded samples and analysis
                 if (wt)
@@ -239,12 +262,21 @@ public:
 
     bool valid() const noexcept { return have_; }
     int selection() const noexcept { return sel_; }
+    bool view3d() const noexcept { return view3d_; }
+    bool has3dStack() const noexcept
+    {
+        const auto k = kind_ == synthyboy::OscCycle::Kind::off ? ghost_ : kind_;
+        return sel_ != playosc::kSub && k == synthyboy::OscCycle::Kind::wavetable && hasMultiFrame_;
+    }
+    void forceRecompute() noexcept { forced_ = true; have_ = false; }
     synthyboy::OscCycle::Kind kind() const noexcept { return kind_; }
     const std::vector<float>& cycle() const noexcept { return cycle_; }
     /** The hash of the data (the status file): the selector and the cycle. */
     uint32_t hash (uint32_t h = 2166136261u) const noexcept
     {
         h = fnv (h, sel_);
+        if (view3d_)
+            h = fnv (h, 1);
         for (float v : cycle_)
             h = fnv (h, static_cast<int32_t> (std::lround (static_cast<double> (v) * 1000.0)));
         return h;
@@ -289,6 +321,7 @@ public:
                 d.blend = std::clamp (group_->value ((base + "blend").c_str()) / 100.0f, 0.0f, 1.0f);
                 d.pos = std::clamp (framePosition() / 100.0f, 0.0f, 1.0f);
                 d.numStack = stackN_;
+                d.view3d = view3d_;
                 for (int i = 0; i < stackN_; ++i)
                     d.stack[i] = stack_[static_cast<size_t> (i)].data();
                 d.spectrum = spectrum_.data();
@@ -421,7 +454,7 @@ private:
     int frameIndex_ = -1;
     std::unique_ptr<ParamGroup> group_;
     ComputeBudget budget_;
-    bool have_ = false, forced_ = true, hot_ = false;
+    bool have_ = false, forced_ = true, hot_ = false, view3d_ = false, hasMultiFrame_ = false;
     double dataMs_ = -1.0e9;   // when the data last changed
     std::unique_ptr<synthyboy::OscCycle> oc_;
     std::shared_ptr<const synthyboy::StateContent> content_;
