@@ -271,6 +271,20 @@ void Wavetable::build (const std::vector<std::vector<float>>& cosCoeff, const st
 bool Wavetable::buildCancellable (const std::vector<std::vector<float>>& cosCoeff, const std::vector<std::vector<float>>& sinCoeff, bool normalizePeak, const std::atomic<bool>* cancel)
 {
     frames = static_cast<int> (cosCoeff.size());
+    keys = 0;
+    dataScale = 0.0f;
+    data.clear();
+    keyFrames.clear();
+    segOf.clear();
+    segInvSpan.clear();
+    spec.clear();
+    specState.store (0, std::memory_order_relaxed);
+    if (frames <= 0 || cosCoeff.size() != sinCoeff.size())
+    {
+        frames = 0;
+        return true;
+    }
+
     size_t off = 0;
     for (int m = 0; m < kNumLevels; ++m)
     {
@@ -278,20 +292,168 @@ bool Wavetable::buildCancellable (const std::vector<std::vector<float>>& cosCoef
         off += static_cast<size_t> (size (m)) + 4;
     }
     frameStride = off;
-    data.assign (static_cast<size_t> (frames) * frameStride, 0.0f);
-    spec.assign (static_cast<size_t> (frames) * 2 * kHarmonics, 0.0f);
+
     std::vector<std::complex<double>> a;
-    for (int f = 0; f < frames; ++f)
+    std::vector<double> frameScale (static_cast<size_t> (frames), 1.0);
+    if (normalizePeak && frames > 1)
+    {
+        // Built-in multi-frame tables normalise each virtual frame at level 0 before keyframe reduction so blend errors match the normalised frames.
+        for (int f = 0; f < frames; ++f)
+        {
+            if (cancel != nullptr && cancel->load (std::memory_order_relaxed))
+                return false;
+            a.assign (static_cast<size_t> (kCycle), std::complex<double> (0.0, 0.0));
+            a[0] = cosCoeff[static_cast<size_t> (f)][0];
+            for (int h = 1; h < kHarm; ++h)
+            {
+                const std::complex<double> v (0.5 * cosCoeff[static_cast<size_t> (f)][static_cast<size_t> (h)],
+                                              -0.5 * sinCoeff[static_cast<size_t> (f)][static_cast<size_t> (h)]);
+                a[static_cast<size_t> (h)] = v;
+                a[static_cast<size_t> (kCycle - h)] = std::conj (v);
+            }
+            fft (a, +1);
+            double peak = 1.0e-9;
+            for (int i = 0; i < kCycle; ++i)
+                peak = std::max (peak, std::fabs (a[static_cast<size_t> (i)].real()));
+            frameScale[static_cast<size_t> (f)] = 1.0 / peak;
+        }
+    }
+
+    if (frames == 1)
+    {
+        keyFrames.push_back (0);
+        segOf.push_back (0);
+    }
+    else
+    {
+        // Adaptive keyframe selection on the coefficient vectors (by Parseval's theorem, RMS error of a linear blend in time equals coefficient-space RMS error).
+        std::vector<double> rmsSq (static_cast<size_t> (frames), 0.0);
+        std::vector<double> rms (static_cast<size_t> (frames), 0.0);
+        double maxRms = 0.0;
+        for (int f = 0; f < frames; ++f)
+        {
+            const double sc = frameScale[static_cast<size_t> (f)];
+            const auto& cf = cosCoeff[static_cast<size_t> (f)];
+            const auto& sf = sinCoeff[static_cast<size_t> (f)];
+            const double c0 = static_cast<double> (cf[0]) * sc;
+            double harmSq = 0.0;
+            for (int h = 1; h < kHarm; ++h)
+            {
+                const double ch = static_cast<double> (cf[static_cast<size_t> (h)]) * sc;
+                const double sh = static_cast<double> (sf[static_cast<size_t> (h)]) * sc;
+                harmSq += ch * ch + sh * sh;
+            }
+            const double r2 = c0 * c0 + 0.5 * harmSq;
+            rmsSq[static_cast<size_t> (f)] = r2;
+            const double r = std::sqrt (r2);
+            rms[static_cast<size_t> (f)] = r;
+            maxRms = std::max (maxRms, r);
+        }
+
+        const double silenceFloor = 1.0e-6 * maxRms;
+        const double silenceFloorSq = silenceFloor * silenceFloor;
+        const double thrLinSq = std::pow (10.0, kKeyframeErrorDb / 10.0);
+
+        auto segmentOk = [&] (int segA, int segB) noexcept -> bool
+        {
+            if (segB - segA < 2)
+                return true;
+            const double scA = frameScale[static_cast<size_t> (segA)];
+            const double scB = frameScale[static_cast<size_t> (segB)];
+            const auto& cA = cosCoeff[static_cast<size_t> (segA)];
+            const auto& sA = sinCoeff[static_cast<size_t> (segA)];
+            const auto& cB = cosCoeff[static_cast<size_t> (segB)];
+            const auto& sB = sinCoeff[static_cast<size_t> (segB)];
+            const double invSpan = 1.0 / static_cast<double> (segB - segA);
+            for (int f = segA + 1; f < segB; ++f)
+            {
+                const double t = static_cast<double> (f - segA) * invSpan;
+                const double omT = 1.0 - t;
+                const double scF = frameScale[static_cast<size_t> (f)];
+                const auto& cF = cosCoeff[static_cast<size_t> (f)];
+                const auto& sF = sinCoeff[static_cast<size_t> (f)];
+                const double d0 = omT * (static_cast<double> (cA[0]) * scA) + t * (static_cast<double> (cB[0]) * scB) - static_cast<double> (cF[0]) * scF;
+                double harmErrSq = 0.0;
+                for (int h = 1; h < kHarm; ++h)
+                {
+                    const double dc = omT * (static_cast<double> (cA[static_cast<size_t> (h)]) * scA)
+                                    + t * (static_cast<double> (cB[static_cast<size_t> (h)]) * scB)
+                                    - static_cast<double> (cF[static_cast<size_t> (h)]) * scF;
+                    const double ds = omT * (static_cast<double> (sA[static_cast<size_t> (h)]) * scA)
+                                    + t * (static_cast<double> (sB[static_cast<size_t> (h)]) * scB)
+                                    - static_cast<double> (sF[static_cast<size_t> (h)]) * scF;
+                    harmErrSq += dc * dc + ds * ds;
+                }
+                const double errSq = d0 * d0 + 0.5 * harmErrSq;
+                if (rms[static_cast<size_t> (f)] <= silenceFloor)
+                {
+                    if (errSq > silenceFloorSq)
+                        return false;
+                }
+                else
+                {
+                    if (errSq > thrLinSq * rmsSq[static_cast<size_t> (f)])
+                        return false;
+                }
+            }
+            return true;
+        };
+
+        std::vector<uint8_t> kept (static_cast<size_t> (frames), 0);
+        kept[0] = 1;
+        kept[static_cast<size_t> (frames - 1)] = 1;
+        std::vector<std::pair<int, int>> stack;
+        stack.emplace_back (0, frames - 1);
+        while (! stack.empty())
+        {
+            if (cancel != nullptr && cancel->load (std::memory_order_relaxed))
+                return false;
+            const auto seg = stack.back();
+            stack.pop_back();
+            if (! segmentOk (seg.first, seg.second))
+            {
+                const int mid = (seg.first + seg.second) / 2;
+                kept[static_cast<size_t> (mid)] = 1;
+                stack.emplace_back (seg.first, mid);
+                stack.emplace_back (mid, seg.second);
+            }
+        }
+        for (int f = 0; f < frames; ++f)
+            if (kept[static_cast<size_t> (f)] != 0)
+                keyFrames.push_back (f);
+    }
+
+    keys = static_cast<int> (keyFrames.size());
+    if (keys >= 2)
+    {
+        segInvSpan.resize (static_cast<size_t> (keys - 1));
+        segOf.resize (static_cast<size_t> (frames));
+        for (int k = 0; k < keys - 1; ++k)
+        {
+            const int ka = keyFrames[static_cast<size_t> (k)];
+            const int kb = keyFrames[static_cast<size_t> (k + 1)];
+            segInvSpan[static_cast<size_t> (k)] = 1.0f / static_cast<float> (kb - ka);
+            for (int v = ka; v < kb; ++v)
+                segOf[static_cast<size_t> (v)] = static_cast<uint16_t> (k);
+        }
+        segOf[static_cast<size_t> (frames - 1)] = static_cast<uint16_t> (keys - 2);
+    }
+
+    // Synthesize mip levels only for the kept keyframes into a temporary float buffer to determine the table-wide peak for int16 scaling.
+    std::vector<float> tmpData (static_cast<size_t> (keys) * frameStride, 0.0f);
+    double maxAbs = 0.0;
+    for (int k = 0; k < keys; ++k)
     {
         if (cancel != nullptr && cancel->load (std::memory_order_relaxed))
-            return false;   // between two frames: the caller drops the half built table
-        double scale = 1.0;
+            return false; // between two keys: the caller drops the half built table
+        const int f = keyFrames[static_cast<size_t> (k)];
+        double sc = frameScale[static_cast<size_t> (f)];
         for (int m = 0; m < kNumLevels; ++m)
         {
             const int n = size (m);
             const int top = maxHarmonics (m);
             a.assign (static_cast<size_t> (n), std::complex<double> (0.0, 0.0));
-            a[0] = cosCoeff[static_cast<size_t> (f)][0]; // the mean of the frame (user tables keep it; the built-in tables have none)
+            a[0] = cosCoeff[static_cast<size_t> (f)][0];
             for (int h = 1; h <= top && h < kHarm && h < n / 2; ++h)
             {
                 // x[i] = sum c cos (h t) + s sin (h t); inverse FFT bin = (c - i s) / 2 and its mirror
@@ -307,30 +469,91 @@ bool Wavetable::buildCancellable (const std::vector<std::vector<float>>& cosCoef
                 a[static_cast<size_t> (n - h)] = std::conj (v);
             }
             fft (a, +1);
-            if (m == 0 && normalizePeak)
+            if (m == 0 && normalizePeak && frames == 1)
             {
                 double peak = 1.0e-9;
                 for (int i = 0; i < n; ++i)
                     peak = std::max (peak, std::fabs (a[static_cast<size_t> (i)].real()));
-                scale = 1.0 / peak;
+                sc = 1.0 / peak;
             }
-            float* dst = data.data() + static_cast<size_t> (f) * frameStride + levelOffset[m] + 1;
+            float* dst = tmpData.data() + static_cast<size_t> (k) * frameStride + levelOffset[m] + 1;
             for (int i = 0; i < n; ++i)
-                dst[i] = static_cast<float> (a[static_cast<size_t> (i)].real() * scale);
-            dst[-1] = dst[n - 1];
-            dst[n] = dst[0];
-            dst[n + 1] = dst[1];
-            dst[n + 2] = dst[2];
+            {
+                const float val = static_cast<float> (a[static_cast<size_t> (i)].real() * sc);
+                dst[i] = val;
+                maxAbs = std::max (maxAbs, std::fabs (static_cast<double> (val)));
+            }
         }
-        float* sp = spec.data() + static_cast<size_t> (f) * 2 * kHarmonics;
-        sp[0] = static_cast<float> (cosCoeff[static_cast<size_t> (f)][0] * scale);
-        for (int h = 1; h < kHarm; ++h)
+    }
+
+    data.assign (tmpData.size(), int16_t { 0 });
+    if (maxAbs > 0.0)
+    {
+        dataScale = static_cast<float> (maxAbs / 32767.0);
+        const double invScale = 32767.0 / maxAbs;
+        for (int k = 0; k < keys; ++k)
         {
-            sp[h] = static_cast<float> (cosCoeff[static_cast<size_t> (f)][static_cast<size_t> (h)] * scale);
-            sp[kHarmonics + h] = static_cast<float> (sinCoeff[static_cast<size_t> (f)][static_cast<size_t> (h)] * scale);
+            for (int m = 0; m < kNumLevels; ++m)
+            {
+                const int n = size (m);
+                const float* src = tmpData.data() + static_cast<size_t> (k) * frameStride + levelOffset[m] + 1;
+                int16_t* dst = data.data() + static_cast<size_t> (k) * frameStride + levelOffset[m] + 1;
+                for (int i = 0; i < n; ++i)
+                {
+                    const long q = std::lround (static_cast<double> (src[i]) * invScale);
+                    dst[i] = static_cast<int16_t> (std::clamp (q, -32767L, 32767L));
+                }
+                dst[-1] = dst[n - 1];
+                dst[n] = dst[0];
+                dst[n + 1] = dst[1];
+                dst[n + 2] = dst[2];
+            }
         }
     }
     return true;
+}
+
+void Wavetable::buildSpectrum() const
+{
+    if (specState.load (std::memory_order_acquire) == 2 || keys <= 0 || data.empty())
+        return;
+    int expected = 0;
+    if (specState.compare_exchange_strong (expected, 1, std::memory_order_acq_rel))
+    {
+        try
+        {
+            std::vector<float> tmp (static_cast<size_t> (keys) * 2 * kHarmonics, 0.0f);
+            if (dataScale != 0.0f)
+            {
+                std::vector<std::complex<double>> a (static_cast<size_t> (kCycle));
+                const double sc = static_cast<double> (dataScale);
+                for (int k = 0; k < keys; ++k)
+                {
+                    const int16_t* cyc = cycle (k, 0);
+                    for (int i = 0; i < kCycle; ++i)
+                        a[static_cast<size_t> (i)] = std::complex<double> (static_cast<double> (cyc[i]) * sc, 0.0);
+                    fft (a, -1);
+                    float* sp = tmp.data() + static_cast<size_t> (k) * 2 * kHarmonics;
+                    sp[0] = static_cast<float> (a[0].real() / kCycle);
+                    for (int h = 1; h < kHarmonics; ++h)
+                    {
+                        sp[h] = static_cast<float> (2.0 * a[static_cast<size_t> (h)].real() / kCycle);
+                        sp[kHarmonics + h] = static_cast<float> (-2.0 * a[static_cast<size_t> (h)].imag() / kCycle);
+                    }
+                }
+            }
+            spec = std::move (tmp);
+            specState.store (2, std::memory_order_release);
+        }
+        catch (...)
+        {
+            spec.clear();
+            specState.store (0, std::memory_order_release);
+        }
+        return;
+    }
+    while (specState.load (std::memory_order_acquire) == 1)
+        std::this_thread::yield();
 }
 
 std::unique_ptr<Wavetable> makeWavetableFromSamples (const float* samples, int numFrames)
@@ -362,6 +585,7 @@ namespace
 constexpr int kBankSlots = kNumWavetableChoices + 1;
 constexpr int kFirstMorph = 5, kLastMorph = 12;   // the eight 64 frame tables (makeFrames); every other table is one cycle
 constexpr int kRequestSlots = 6;                  // osc 1 .. 3 wavetable, osc 1 .. 3 spectral filter table
+constexpr int kMaxUserSpecSlots = 64;             // user wavetable spectrum request slots (up to 21 simultaneous engine instances)
 
 /** The bank: one slot per table. A table is built once, by whoever claims it first (state 0 -> 1 -> 2); `ready` is published with release after the table is complete, so the audio thread's
     read (builtinWavetableIfReady) is one acquire load and the hand over is an atomic pointer swap of a finished, immutable table. The tables are independent of each other and every one is computed by
@@ -371,7 +595,12 @@ struct Bank
     std::atomic<const Wavetable*> ready[kBankSlots];
     std::atomic<int> state[kBankSlots];   // 0 not built, 1 being built, 2 built, 3 failed (allocation): never tried again
     std::unique_ptr<Wavetable> owned[kBankSlots];
-    std::atomic<uint32_t> wantedMask { 0u };   // bit c: table c was requested and is not built yet (any number of engines: requests are OR-ed, never overwritten)
+    std::atomic<uint32_t> wantedMask { 0u };     // bit c: table c was requested and is not built yet (any number of engines: requests are OR-ed, never overwritten)
+    std::atomic<uint32_t> wantedSpecMask { 0u }; // bit c: table c needs its spectral-morph spectrum built
+    std::mutex userMutex;
+    bool userSlotUsed[kMaxUserSpecSlots] = {};
+    std::shared_ptr<const Wavetable> userSlotWt[kMaxUserSpecSlots];
+    std::atomic<uint64_t> userSpecWantMask { 0ull };
     WakeSignal wake;                           // the background thread sleeps on it (no timeout): a request, an unpause and stop wake it
     std::atomic<long long> buildUs { 0 };
     std::mutex workerMutex;
@@ -500,7 +729,52 @@ struct Bank
                 if (buildable (c) && state[c].load (std::memory_order_acquire) == 0)
                     ensure (c, &stop);
             }
-            if (wantedMask.load (std::memory_order_acquire) == 0u && ! stop.load (std::memory_order_acquire))
+            uint32_t specMask = wantedSpecMask.exchange (0u, std::memory_order_acq_rel);
+            for (int c = 0; c < kBankSlots && specMask != 0u; ++c)
+            {
+                if ((specMask & (1u << c)) == 0u)
+                    continue;
+                if (stop.load (std::memory_order_acquire))
+                    break;
+                if (paused.load (std::memory_order_acquire))
+                {
+                    wantedSpecMask.fetch_or (specMask, std::memory_order_release);
+                    break;
+                }
+                specMask &= ~(1u << c);
+                if (buildable (c))
+                {
+                    if (state[c].load (std::memory_order_acquire) == 0)
+                        ensure (c, &stop);
+                    if (const Wavetable* t = ready[c].load (std::memory_order_acquire))
+                        t->buildSpectrum();
+                }
+            }
+            uint64_t umask = userSpecWantMask.exchange (0ull, std::memory_order_acq_rel);
+            for (int s = 0; s < kMaxUserSpecSlots && umask != 0ull; ++s)
+            {
+                if ((umask & (1ull << s)) == 0ull)
+                    continue;
+                if (stop.load (std::memory_order_acquire))
+                    break;
+                if (paused.load (std::memory_order_acquire))
+                {
+                    userSpecWantMask.fetch_or (umask, std::memory_order_release);
+                    break;
+                }
+                umask &= ~(1ull << s);
+                std::shared_ptr<const Wavetable> wt;
+                {
+                    std::lock_guard<std::mutex> g (userMutex);
+                    wt = userSlotWt[s];
+                }
+                if (wt)
+                    wt->buildSpectrum();
+            }
+            if (wantedMask.load (std::memory_order_acquire) == 0u
+                && wantedSpecMask.load (std::memory_order_acquire) == 0u
+                && userSpecWantMask.load (std::memory_order_acquire) == 0ull
+                && ! stop.load (std::memory_order_acquire))
                 wake.wait();
         }
     }
@@ -589,6 +863,67 @@ void ensureBuiltinWavetables (unsigned mask) noexcept
             g_bank.ensure (c);
 }
 
+void requestBuiltinWavetableSpectrum (int choice) noexcept
+{
+    if (! Bank::buildable (choice))
+        return;
+    const Wavetable* t = g_bank.ready[choice].load (std::memory_order_acquire);
+    if (t == nullptr || ! t->spectrumReady())
+    {
+        g_bank.wantedSpecMask.fetch_or (1u << choice, std::memory_order_release);
+        g_bank.wake.notify();
+    }
+}
+
+void ensureBuiltinWavetableSpectra (unsigned mask) noexcept
+{
+    for (int c = 0; c < kBankSlots; ++c)
+        if (((mask >> c) & 1u) != 0 && Bank::buildable (c))
+        {
+            g_bank.ensure (c);
+            if (const Wavetable* t = g_bank.ready[c].load (std::memory_order_acquire))
+                t->buildSpectrum();
+        }
+}
+
+int registerUserWavetableSlot() noexcept
+{
+    std::lock_guard<std::mutex> g (g_bank.userMutex);
+    for (int s = 0; s < kMaxUserSpecSlots; ++s)
+        if (! g_bank.userSlotUsed[s])
+        {
+            g_bank.userSlotUsed[s] = true;
+            g_bank.userSlotWt[s].reset();
+            return s;
+        }
+    return -1;
+}
+
+void setUserWavetableSlot (int slotId, std::shared_ptr<const Wavetable> wt) noexcept
+{
+    if (slotId < 0 || slotId >= kMaxUserSpecSlots)
+        return;
+    std::lock_guard<std::mutex> g (g_bank.userMutex);
+    g_bank.userSlotWt[slotId] = std::move (wt);
+}
+
+void releaseUserWavetableSlot (int slotId) noexcept
+{
+    if (slotId < 0 || slotId >= kMaxUserSpecSlots)
+        return;
+    std::lock_guard<std::mutex> g (g_bank.userMutex);
+    g_bank.userSlotWt[slotId].reset();
+    g_bank.userSlotUsed[slotId] = false;
+}
+
+void requestUserWavetableSpectrum (int slotId) noexcept
+{
+    if (slotId < 0 || slotId >= kMaxUserSpecSlots)
+        return;
+    g_bank.userSpecWantMask.fetch_or (1ull << slotId, std::memory_order_release);
+    g_bank.wake.notify();
+}
+
 void ensureBuiltinSingleCycleTables() noexcept
 {
     for (int c = 0; c < kBankSlots; ++c)
@@ -627,6 +962,7 @@ void resetBuiltinBankForTests() noexcept
         g_bank.owned[static_cast<size_t> (c)].reset();
     }
     g_bank.wantedMask.store (0u, std::memory_order_relaxed);
+    g_bank.wantedSpecMask.store (0u, std::memory_order_relaxed);
 }
 
 double builtinBankBuildMs() noexcept
