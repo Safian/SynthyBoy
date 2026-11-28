@@ -3,7 +3,7 @@
 ## 1. Overview and Status
 - **Namespace**: `synthyboy::sampleosc`
 - **Package**: `core/sample-osc`
-- **Design alignment**: Implements owner decision Q6 (Sample oscillator), Serum manual sample oscillator chapter (pages 68-84), and `docs/ui-design/02-oscillators.md` (§1.4).
+- **Design alignment**: Implements owner decision Q6 (Sample oscillator) and Serum manual sample oscillator chapter (pages 68-84).
 - **Status**: 100% COMPLETE. All required features, data structures, voice rendering DSP, WAV parsing, mipmap generation, interpolation tiers, anti-click handling, and tests are implemented and passing.
 
 ## 2. Key Components Delivered
@@ -44,7 +44,7 @@
    - Exactly ONE line added to `core/CMakeLists.txt`: `add_subdirectory(sample-osc)`.
    - Clean compilation under `-Wall -Wextra -Wpedantic` with zero warnings.
 
-## 3. Test Suite (`tests/test_sample_osc.cpp`)
+## 3. Test Suite (`core/sample-osc/tests/test_sample_osc.cpp`)
 All 12 test cases and 5343 checks pass:
 - `sampleosc_wav_filename_note_parsing`: Verifies note suffix parsing (C-1 to G9, sharps, flats, separators).
 - `sampleosc_wav_reader_formats`: Verifies 16-bit, 24-bit, 32-bit integer PCM and 32-bit IEEE float decoding, metadata extraction.

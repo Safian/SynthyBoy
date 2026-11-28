@@ -3,7 +3,7 @@
 Status: final (2026-11-12). Covers the nine effects of the Vital engine and the frame they sit in: chain order, on/off, the dry/wet law, the output trim,
 the rate they run at, then chorus, compressor, delay, distortion, EQ, flanger, phaser, reverb (the FX filter is the filter bank of document 5 with its own page).
 **Not in this document** (they exist as Vital-free libraries the own engine links): Hyper/Dimension, Utility, the three splitters (`core/fx-serum-a`), Bode, Convolve (`core/fx-serum-b`).
-The rack/bus/pool structure (Main, Bus 1, Bus 2, the splitter band racks, the effect instance pool) is our design, described in `docs/ui-design/08-effects.md` and `18-FX-INSTANCES.md`; the parts of it that define the sound or the timing are here: the chain law (section 1), the latency compensation across the buses (section 11) and the behaviour of the instance pool (section 12).
+The rack/bus/pool structure (Main, Bus 1, Bus 2, the splitter band racks, the effect instance pool) is our design; the parts of it that define the sound or the timing are here: the chain law (section 1), the latency compensation across the buses (section 11) and the behaviour of the instance pool (section 12).
 
 ## 1. The frame
 
