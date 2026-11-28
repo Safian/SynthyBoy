@@ -63,14 +63,21 @@ c++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Wshadow -Werror \
 
 if [[ -n "${plugin_path}" ]]; then
     : "${MPC_SDK:?MPC_SDK must point at mpc-plugin-builder-sdk when --plugin is used}"
-    echo "=== Building and running denormal_host against ${plugin_path} ==="
+    # shellcheck source=scripts/stage-theme-content.sh
+    . "${repo_root}/scripts/stage-theme-content.sh"
+    host_plugin="${plugin_path}"
+    if ! find_mpc_theme_package "${plugin_path}" >/dev/null; then
+        stage_mpc_plugin_package "${repo_root}" "${tmp_dir}/pkg" "${plugin_path}"
+        host_plugin="${tmp_dir}/pkg/VST/$(basename "${plugin_path}")"
+    fi
+    echo "=== Building and running denormal_host against ${host_plugin} ==="
     c++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Wshadow -Werror \
         -I "${shell_dir}" \
         -I "${MPC_SDK}/framework" \
         "${script_dir}/denormal_host.cpp" \
         -ldl \
         -o "${tmp_dir}/denormal_host"
-    "${tmp_dir}/denormal_host" "${plugin_path}"
+    "${tmp_dir}/denormal_host" "${host_plugin}"
 fi
 
 if [[ "${cross_check}" == 1 ]]; then

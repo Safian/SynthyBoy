@@ -212,8 +212,9 @@ if [[ "$skin_only" != 1 ]]; then
     # (the preset index, content/presets/index.json, is a committed file: docs/MPC.md "The preset index")
 
     # Copy theme token tables (read by the plugin at startup; single source of truth)
-    cp "$repo_root/components/colors.json" "$plugin_folder/Content/colors.json"
-    cp "$repo_root/components/sizes.json" "$plugin_folder/Content/sizes.json"
+    # shellcheck source=scripts/stage-theme-content.sh
+    . "$repo_root/scripts/stage-theme-content.sh"
+    stage_mpc_theme_content "$repo_root" "$plugin_folder"
 fi
 
 # The .xpl presets of the Akai host's Sounds browser (<out>/Safian - VST - SynthyBoy/Presets/): the committed set content/mpc-presets/ (written with the XL's plugin path; the Key 61

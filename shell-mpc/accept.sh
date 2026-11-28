@@ -52,21 +52,44 @@ for f in scripts/build-mpc.sh scripts/mpc-container-build.sh; do [ -f $f ] && ba
 INC="-I core/include -I core/filters-serum/include -I core/shapes/include -I $MPC_SDK/framework"
 c++ -std=c++17 -O1 -Wall -Wextra $INC -o $B/programs_test shell-mpc/tests/programs_test.cpp $B/core/libsynthyboy_core.a $B/core/shapes/libsynthyboy_shapes.a > $B/programs-build.log 2>&1 || { grep -E "error" -A4 $B/programs-build.log | head -30; echo "ACCEPT FAIL: programs_test build (shell-mpc/program_list.h)"; exit 1; }
 $B/programs_test content/presets > $B/programs.log 2>&1 || { grep -E "^FAIL" $B/programs.log; echo "ACCEPT FAIL: programs_test"; exit 1; }
+. ./scripts/stage-theme-content.sh
 PK="$B/pkg/Safian - VST - SynthyBoy"
-rm -rf $B/pkg; mkdir -p "$PK/VST" "$PK/Content"; cp -R content/presets "$PK/Content/presets"; cp "$LIB" "$PK/VST/"; echo '{}' > "$PK/plugin.json"
+stage_mpc_plugin_package . "$PK" "$LIB"
+cp -R content/presets "$PK/Content/presets"
 PLIB="$PK/VST/$(basename "$LIB")"
 c++ -std=c++17 -O1 -Wall -Wextra $INC -o $B/programs_host shell-mpc/tests/programs_host.cpp $B/core/libsynthyboy_core.a $B/core/shapes/libsynthyboy_shapes.a || { echo "ACCEPT FAIL: programs_host build"; exit 1; }
-BARE=$(mktemp -d); cp "$LIB" "$BARE/"   # outside the repository: its root has a plugin.json (and content/ answers to Content/ on a case-insensitive disk)
-$B/programs_host "$BARE/$(basename "$LIB")" none > $B/programs-none.log 2>&1; nrc=$?; rm -rf "$BARE"
-[ $nrc -eq 0 ] || { grep -E "^FAIL|^      " $B/programs-none.log | head -12; echo "ACCEPT FAIL: programs_host (library outside a plugin folder)"; exit 1; }
-# a plugin folder without Content/, and one whose Content is a file: the plugin must load and offer "Init" only
+assert_theme_refusal() {
+    _atr_label=$1; _atr_lib=$2; _atr_log=$3; _atr_pat=$4
+    _atr_devlog=/tmp/synthyboy-dev.log
+    _atr_off=0
+    [ -f "$_atr_devlog" ] && _atr_off=$(wc -c < "$_atr_devlog" | tr -d ' ')
+    if $B/programs_host "$_atr_lib" none > "$_atr_log" 2>&1; then
+        echo "ACCEPT FAIL: $_atr_label unexpectedly instantiated without Content/{colors,sizes}.json"
+        exit 1
+    fi
+    grep -q "bad AEffect" "$_atr_log" || { cat "$_atr_log"; echo "ACCEPT FAIL: $_atr_label did not fail in VSTPluginMain"; exit 1; }
+    if [ ! -f "$_atr_devlog" ] || ! tail -c +$((_atr_off + 1)) "$_atr_devlog" | grep -qE "startup theme load failed: .*$_atr_pat"; then
+        echo "ACCEPT FAIL: $_atr_label did not log theme load failure ($_atr_pat) to $_atr_devlog"
+        exit 1
+    fi
+}
+BARE=$(mktemp -d); cp "$LIB" "$BARE/"   # outside any plugin folder: VSTPluginMain refuses to start without Content/{colors,sizes}.json
+assert_theme_refusal "programs_host (library outside a plugin folder)" "$BARE/$(basename "$LIB")" "$B/programs-none.log" "colors\.json"
+rm -rf "$BARE"
+# a plugin folder without Content/, and one whose Content is a file: VSTPluginMain refuses to start and logs the theme load failure
 NC="$B/pkg-nocontent/Safian - VST - SynthyBoy"; rm -rf $B/pkg-nocontent; mkdir -p "$NC/VST"; cp "$LIB" "$NC/VST/"; echo '{}' > "$NC/plugin.json"
-$B/programs_host "$NC/VST/$(basename "$LIB")" none > $B/programs-nocontent.log 2>&1 || { grep -E "^FAIL|^      " $B/programs-nocontent.log | head -12; echo "ACCEPT FAIL: programs_host (plugin folder without Content)"; exit 1; }
+assert_theme_refusal "programs_host (plugin folder without Content)" "$NC/VST/$(basename "$LIB")" "$B/programs-nocontent.log" "colors\.json"
 echo x > "$NC/Content"
-$B/programs_host "$NC/VST/$(basename "$LIB")" none > $B/programs-badcontent.log 2>&1 || { grep -E "^FAIL|^      " $B/programs-badcontent.log | head -12; echo "ACCEPT FAIL: programs_host (plugin folder whose Content is a file)"; exit 1; }
+assert_theme_refusal "programs_host (plugin folder whose Content is a file)" "$NC/VST/$(basename "$LIB")" "$B/programs-badcontent.log" "colors\.json"
+# a plugin folder with Content/{colors,sizes}.json and no Content/presets: loads and offers "Init" only
+NP="$B/pkg-nopresets/Safian - VST - SynthyBoy"
+stage_mpc_plugin_package . "$NP" "$LIB"
+$B/programs_host "$NP/VST/$(basename "$LIB")" none > $B/programs-nopresets.log 2>&1 || { grep -E "^FAIL|^      " $B/programs-nopresets.log | head -12; echo "ACCEPT FAIL: programs_host (plugin folder with theme tokens only)"; exit 1; }
 grep -q "catch (...)" shell-mpc/synthyboy_mpc.cpp || { echo "ACCEPT FAIL: no exception barrier in the shell"; exit 1; }
 # a second package with fewer presets (a later version whose list differs): chunks of the first are loaded into it
-P2="$B/pkg2/Safian - VST - SynthyBoy"; rm -rf $B/pkg2; mkdir -p "$P2/VST" "$P2/Content"; cp -R content/presets "$P2/Content/presets"; rm -rf "$P2/Content/presets/Bass"; cp "$LIB" "$P2/VST/"; echo '{}' > "$P2/plugin.json"
+P2="$B/pkg2/Safian - VST - SynthyBoy"
+stage_mpc_plugin_package . "$P2" "$LIB"
+cp -R content/presets "$P2/Content/presets"; rm -rf "$P2/Content/presets/Bass"
 $B/programs_host "$PLIB" content/presets "$P2/VST/$(basename "$LIB")" "$P2/Content/presets" > $B/programs-pkg.log 2>&1 || { grep -E "^FAIL|^      " $B/programs-pkg.log | head -20; echo "ACCEPT FAIL: programs_host (library in a plugin folder with Content/presets)"; exit 1; }
 $B/host_sim "$PLIB" dump > $B/dump-pkg.json 2> $B/dump-pkg.err || { tail -20 $B/dump-pkg.err; echo "ACCEPT FAIL: host_sim dump of the packaged library"; exit 1; }
 python3 - $B/dump-pkg.json content/presets <<'PY' || { echo "ACCEPT FAIL: program list in the host_sim dump"; exit 1; }
@@ -107,9 +130,12 @@ if grep -q "WARNING: ThreadSanitizer" $T/stub.log; then
 fi
 grep -q "stub_host: OK" $T/stub.log || { tail -15 $T/stub.log; echo "ACCEPT FAIL: tsan stub_host"; exit 1; }
 TPK="$T/pkg/Safian - VST - SynthyBoy"
-rm -rf $T/pkg; mkdir -p "$TPK/VST" "$TPK/Content"; cp -R content/presets "$TPK/Content/presets"; cp "$TLIB" "$TPK/VST/"; echo '{}' > "$TPK/plugin.json"
+stage_mpc_plugin_package . "$TPK" "$TLIB"
+cp -R content/presets "$TPK/Content/presets"
 c++ -std=c++17 -O1 -g -fsanitize=thread $INC -o $T/programs_host shell-mpc/tests/programs_host.cpp $T/core/libsynthyboy_core.a $T/core/shapes/libsynthyboy_shapes.a || { echo "ACCEPT FAIL: tsan programs_host build"; exit 1; }
-T2="$T/pkg2/Safian - VST - SynthyBoy"; rm -rf $T/pkg2; mkdir -p "$T2/VST" "$T2/Content"; cp -R content/presets "$T2/Content/presets"; rm -rf "$T2/Content/presets/Bass"; cp "$TLIB" "$T2/VST/"; echo '{}' > "$T2/plugin.json"
+T2="$T/pkg2/Safian - VST - SynthyBoy"
+stage_mpc_plugin_package . "$T2" "$TLIB"
+cp -R content/presets "$T2/Content/presets"; rm -rf "$T2/Content/presets/Bass"
 run_tsan "$T/programs.log" $T/programs_host "$TPK/VST/$(basename "$TLIB")" content/presets "$T2/VST/$(basename "$TLIB")" "$T2/Content/presets"
 if grep -q "WARNING: ThreadSanitizer" $T/programs.log; then
     echo "ThreadSanitizer reports in programs_host: $(grep -c 'WARNING: ThreadSanitizer' $T/programs.log); innermost frames:"
