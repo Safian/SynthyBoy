@@ -258,17 +258,18 @@ TEST (own_engine_table_switch_and_contentset_lifetime_are_rt_safe_and_click_free
     setKey (*e2, "master.volume", 0.0f);
     setKey (*e2, "osc1.level", 100.0f);
     setKey (*e2, "osc1.random_phase", 0.0f);
-    setKey (*e2, "osc1.phase", 90.0f); // 0.25 cycles -> switch at sample 32..64 stays away from 0.0/0.5 edges
+    setKey (*e2, "osc1.phase", 216.0f); // 0.60 cycles -> after 32 samples, switch window [32..64] is in phase [0.77..0.95], away from 0.0/0.5 edges
     setKey (*e2, "env1.attack", 0.0f);
     setKey (*e2, "osc1.wavetable", static_cast<float> (kWavetablePresetTable));
     e2->prepare (48000.0, 128, qualityForTier (Tier::high));
     e2->setPreparedContent (cSaw, std::move (setSaw));
 
     float L16[16], R16[16];
-    std::vector<float> csAudio (32, 0.0f);
+    std::vector<float> csAudio (48, 0.0f);
     const Event on2 = sbtest::noteOn (0, 60, 1.0f);
     e2->process (&on2, 1, L16, R16, 16);
     e2->process (nullptr, 0, L16, R16, 16); // completes first 32-sample control period
+    std::copy (L16, L16 + 16, csAudio.data());
 
     // Now publish setSqr; next 16-frame block adopts setSqr and starts the 32-sample crossfade from setSaw
     e2->setPreparedContent (cSqr, std::move (setSqr));
@@ -276,7 +277,7 @@ TEST (own_engine_table_switch_and_contentset_lifetime_are_rt_safe_and_click_free
     const unsigned long freeCs0 = g_threadFrees.load();
 
     e2->process (nullptr, 0, L16, R16, 16); // controlPos: 0 -> 16 (mid-fade!)
-    std::copy (L16, L16 + 16, csAudio.data());
+    std::copy (L16, L16 + 16, csAudio.data() + 16);
     CHECK_EQ (g_allocations.load() - allocCs0, 0ul);
     CHECK_EQ (g_threadFrees.load() - freeCs0, 0ul);
     CHECK_EQ (sawSetFreed.load (std::memory_order_acquire), 0);
@@ -288,11 +289,11 @@ TEST (own_engine_table_switch_and_contentset_lifetime_are_rt_safe_and_click_free
     const unsigned long allocCs1 = g_allocations.load();
     const unsigned long freeCs1 = g_threadFrees.load();
     e2->process (nullptr, 0, L16, R16, 16); // controlPos: 16 -> 0 (fade finishes safely!)
-    std::copy (L16, L16 + 16, csAudio.data() + 16);
+    std::copy (L16, L16 + 16, csAudio.data() + 32);
     CHECK_EQ (g_allocations.load() - allocCs1, 0ul);
     CHECK_EQ (g_threadFrees.load() - freeCs1, 0ul);
 
-    const SwitchMetrics csMetrics = measureSwitchWindow (csAudio, 0, csAudio.size());
+    const SwitchMetrics csMetrics = measureSwitchWindow (csAudio, 16u, 32u);
     std::printf ("INFO OwnEngine ContentSet sub-period switch: max_jump=%.4f\n", csMetrics.maxJump);
     CHECK (csMetrics.maxJump < 0.12);
 
@@ -319,7 +320,7 @@ TEST (own_engine_background_table_build_never_blocks_and_crossfades_when_ready)
     setKey (*e, "master.volume", 0.0f);
     setKey (*e, "osc1.level", 100.0f);
     setKey (*e, "osc1.random_phase", 0.0f);
-    setKey (*e, "osc1.phase", 72.0f);
+    setKey (*e, "osc1.phase", 18.0f); // 0.05 cycles -> after 128 samples, switch window [128..164] is in [0.75..0.95], away from cycle edge 0.0
     setKey (*e, "env1.attack", 0.0f);
     setKey (*e, "osc1.wavetable", static_cast<float> (kWavetableSaw));
     e->prepare (48000.0, 64, lazyLow);
