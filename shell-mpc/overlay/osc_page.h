@@ -582,7 +582,7 @@ private:
             return;
         const ui::theme::Look& T = ui::theme::L();
         const bool active3d = display_.view3d();
-        const ui::Rect face { target.right() - 48, target.bottom() - 32, 42, 26 };
+        const ui::Rect face { target.x + T.gap, target.y + T.pad, target.w - 2 * T.gap, target.h - 2 * T.pad };   // the face inside the 56 px touch target, from the theme's spacing
         ui::Cell cell (sb, target);
         ui::Pen pen (sb, true);
         pen.plain();
