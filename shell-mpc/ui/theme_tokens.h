@@ -58,6 +58,7 @@ inline const Look kLook1 = {
     14, // wave3dFillAlphaBack
     200, // wave3dLineAlpha
     60, // wave3dLineAlphaBack
+    220, // wave3dSwitchMs
 };
 
 inline const Look kLook2 = {
@@ -110,6 +111,7 @@ inline const Look kLook2 = {
     14, // wave3dFillAlphaBack
     200, // wave3dLineAlpha
     60, // wave3dLineAlphaBack
+    220, // wave3dSwitchMs
 };
 
 inline const Look kLook3 = {
@@ -162,4 +164,5 @@ inline const Look kLook3 = {
     14, // wave3dFillAlphaBack
     200, // wave3dLineAlpha
     60, // wave3dLineAlphaBack
+    220, // wave3dSwitchMs
 };
