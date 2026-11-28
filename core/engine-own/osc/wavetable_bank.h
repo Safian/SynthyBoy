@@ -183,6 +183,7 @@ public:
 
 private:
     friend struct WavetableStorageTest; // core/tests/test_own_wavetable_storage.cpp
+    friend class WavetableRegistry;     // core/engine-own/osc/wavetable_registry.h
     int frames = 0;
     int keys = 0;
     size_t frameStride = 0;

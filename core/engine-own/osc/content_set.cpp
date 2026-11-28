@@ -12,6 +12,7 @@
 
 #include "../dsp/util.h"
 #include "synthyboy/wavetable_file.h"
+#include "wavetable_registry.h"
 
 namespace synthyboy
 {
@@ -94,18 +95,53 @@ std::unique_ptr<ContentSet> ContentSet::build (const StateContent& content, cons
     if (store == nullptr)
         return set;
     std::vector<uint8_t> bytes;
+    bool tableOwnedByThisSet[3] = { false, false, false };
     for (const ContentWavetable& w : content.wavetables)
     {
         // one set of rules for every wavetable file (wavetable_file.h): the frame conventions, the `clm ` chunk, a single cycle of any length, the size limits; a file that follows the
         // convention (2048 samples per frame) decodes to the same samples as it always did. A refused file is a missing table: the saw plays (docs/MPC.md "Wavetable browser").
         if (w.osc < 1 || w.osc > 3 || !store->readFileBounded (w.ref, bytes, kMaxWavetableFileBytes, nullptr))
             continue;
-        const WavetableParse parsed = parseWavetableWav (bytes.data(), bytes.size());
-        if (!parsed.ok)
+        bool createdNew = false;
+        std::shared_ptr<const Wavetable> wt;
+        const std::string refKey = WavetableRegistry::keyForContentRef (w.ref.sha256);
+        if (! refKey.empty())
+        {
+            wt = WavetableRegistry::instance().getOrBuildWith (refKey, [&bytes] () -> std::unique_ptr<Wavetable>
+            {
+                const WavetableParse parsed = parseWavetableWav (bytes.data(), bytes.size());
+                if (! parsed.ok)
+                    return nullptr;
+                return makeWavetableFromSamples (parsed.data.samples.data(), parsed.data.frames);
+            }, &createdNew);
+        }
+        else
+        {
+            const WavetableParse parsed = parseWavetableWav (bytes.data(), bytes.size());
+            if (! parsed.ok)
+                continue;
+            wt = WavetableRegistry::instance().getOrBuildFromSamples (parsed.data.samples.data(), parsed.data.frames, &createdNew);
+        }
+        if (wt)
+        {
+            const int slot = w.osc - 1;
+            set->userTable[slot] = std::move (wt);
+            tableOwnedByThisSet[slot] = createdNew;
+        }
+    }
+    for (int o = 0; o < 3; ++o)
+    {
+        if (! set->userTable[o] || ! tableOwnedByThisSet[o])
             continue;
-        set->userTable[w.osc - 1] = makeWavetableFromSamples (parsed.data.samples.data(), parsed.data.frames);
-        if (set->userTable[w.osc - 1])
-            set->bytes += set->userTable[w.osc - 1]->memoryBytes();
+        bool seenEarlier = false;
+        for (int j = 0; j < o; ++j)
+            if (set->userTable[j].get() == set->userTable[o].get())
+            {
+                seenEarlier = true;
+                break;
+            }
+        if (! seenEarlier)
+            set->bytes += set->userTable[o]->memoryBytes();
     }
     if (!content.impulses.empty() && store->readFile (content.impulses[0], bytes))
     {

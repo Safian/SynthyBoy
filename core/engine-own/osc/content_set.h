@@ -33,7 +33,7 @@ struct ContentSet
         std::vector<sampleosc::SampleData::Onset> onsets;     // for the Auto slice mode
     };
     Sample sample[4];
-    std::shared_ptr<Wavetable> userTable[3];
+    std::shared_ptr<const Wavetable> userTable[3];
     std::unique_ptr<multisample::Instrument> instrument[3];
     std::vector<float> remap[3][4];                           // 257 points or empty (identity)
     std::vector<float> specFilterX[3], specFilterY[3];        // the drawn spectral filter mask (empty = flat)
@@ -46,7 +46,10 @@ struct ContentSet
         double rate = 48000.0;
     };
     std::shared_ptr<const Impulse> impulse;
-    size_t bytes = 0;                                         // rough memory use
+    /** Rough memory use in bytes: per-set content (samples, impulses) plus each newly created user Wavetable counted once
+        (tables reused from WavetableRegistry or shared across oscillators in the same ContentSet are not double-counted;
+        see WavetableRegistry::totalMemoryBytes () for live process-wide shared wavetable RAM). */
+    size_t bytes = 0;
 
     ContentSet() = default;
     ContentSet (const ContentSet&) = delete;

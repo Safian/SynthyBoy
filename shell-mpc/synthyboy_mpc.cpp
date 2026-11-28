@@ -24,6 +24,7 @@
 #include <vector>
 
 #include "../core/engine-own/osc/content_set.h"
+#include "../core/engine-own/osc/wavetable_registry.h"
 #include "synthyboy/content_store.h"
 #include "synthyboy/engine.h"
 #include "synthyboy/events.h"
@@ -3480,6 +3481,9 @@ struct PluginInstance
         {
             contentDir = synthyboy_mpc::contentDirFor (pluginFolder);
             contentDirPath = contentDir;
+            const std::string wtCacheDir = synthyboy_mpc::wavetableCacheDirFor (pluginFolder);
+            if (! wtCacheDir.empty())
+                synthyboy::own::WavetableRegistry::instance().setCacheDirectory (wtCacheDir);
             // A content directory that is missing or cannot be used must not keep the plugin from loading: it then runs without a store.
             try
             {
