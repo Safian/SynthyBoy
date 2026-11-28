@@ -69,7 +69,7 @@ else if (c.kind == ChangeKind::Request && c.id == 300)     // select / lock / zo
 ```
 
 ## Used on
-`EnvCompact::graph`, `EnvFullScreen::graph` (`shell-mpc/ui/env_screen.h`), wired in `shell-mpc/overlay/env_ui.h` (`T::Graph`). Pictures: `docs/screens/env.jpg`, `play-env.png`.
+`EnvUi` (`shell-mpc/overlay/env_ui.h`, `compactGraph_` / `fullGraph_`). Pictures: `docs/screens/env.jpg`, `docs/screens/play.jpg`.
 
 ## Limits and pitfalls
 - `selected`, `locked` and `zoom` are view state that the OWNER keeps (the graph only asks, by the requests above): set them from your own members on every update, or the lock and the zoom jump back and no handle stays selected. `EnvUi` keeps them in `graphView_`, the template's `ShapePage` in `selected_ / locked_ / zoom_`.

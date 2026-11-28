@@ -40,7 +40,7 @@ Two things follow before any single candidate:
 - Evidence: it passed mutation A and B, both of which change the Diode output.
 - `docs/plans/diode-ladder.md` names it as a task Z3 probe. If the build worker no longer compares its lines, it checks nothing and costs 3 s of every full run.
 - Recommendation: **candidate for deletion** after the owner confirms that no worker still diffs the `DIODECL-CHECKSUM` lines; otherwise keep it, label it, and do not count it as a test.
-  The same applies to `own_alias_baseline` (3.4 s, "asserts only that the meter works", it records baseline numbers for `docs/plans/distortion-antialiasing-baseline.txt`; it does have 1100
+  The same applies to `own_alias_baseline` (3.4 s, "asserts only that the meter works", it records baseline numbers for the distortion antialiasing plan; it does have 1100
   checks of the meter being finite and a hard clip reading above -90 dB, so it is a weak test and a recorder, not an empty one): **keep, low priority**.
 
 ### 2. The filter family: `own_voice_opt` / `own_filter_savings` / `own_filter_styles` / `own_filter_response*` / `own_engine`

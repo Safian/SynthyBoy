@@ -31,7 +31,7 @@ The MPC VST2 build (`scripts/build-mpc.sh`, [docs/MPC.md](docs/MPC.md); end-user
 | Controls and screen changes | [MPC screen map](docs/ui-map/README.md), [native component catalogue](docs/ui-components/README.md) | The screen map links before/after captures. [UI design](docs/ui-design/README.md) records earlier proposals, coverage decisions and implementation reports. |
 | Engine, presets and content | [Engine](core/engine-own/README.md), [parameter reference](docs/PARAMETERS.md), [content packs](docs/CONTENT-PACKS.md) | [Engine specification and test vectors](docs/engine-spec/README.md), [factory sound catalogue](docs/user-guide/factory-sounds.md) |
 | Performance and device limits | [Measurement protocol](docs/perf/README.md), [DSP findings by topic](docs/dsp-knowledge/README.md) | Each finding identifies its evidence. Raw hardware captures are local to the owner under the shared `.hw-local/mpc-perf/`. |
-| Building and distributing | [Release procedure](docs/RELEASE.md), [MPC build guide](docs/MPC.md) | [Development history](docs/release/HISTORY-by-week.md) and linked reports record the versions they describe. |
+| Building and distributing | [Release procedure](docs/RELEASE.md), [MPC build guide](docs/MPC.md) | [Release changelog](docs/release/CHANGELOG-draft.md) and linked reports record the versions they describe. |
 | Project rules and outstanding work | [Project instructions](AGENTS.md), [current tasks and acceptance criteria][tasks] | Dated plans, review reports and local handoffs describe their original sessions. Check the current task and source before reusing a procedure or a device result. |
 
 ## Repository layout

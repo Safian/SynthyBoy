@@ -41,5 +41,5 @@ Designed for the Filter tab body 1280 x 556 (`minSize` 1100 x 500): the graph (a
 ## Writes
 `ScalarCurveUi`: curve edits go to `IInstanceView::setScalarCurve` at most every 90 ms during a gesture and at its end; LEGATO through `writePlain`; TARGETS sets `targetsRequested` (a request to the page owner, the existing `ModTargetsPage`, no host tab change). Nothing else is written (`master.velocity_track` stays on the Master page).
 
-## Tests and pictures
-`shell-mpc/ui/tests/ui_scalar_curve_host.cpp` (model, engine equality, undo, gestures, fields, Q members, layout, drawing), `shell-mpc/overlay/tests/scalar_curve_ui_host.cpp` (USED BY, read / write, throttle, hold, legato, Q targets, state round trip).
+## Files and references
+`shell-mpc/ui/scalar_curve_editor.h` and `shell-mpc/overlay/scalar_curve_ui.h` hold the implementation; host test hooks live in `shell-mpc/overlay/tests/demo_common.h`.

@@ -176,7 +176,7 @@ A modulációs mátrix szerkesztése nélküli gyors zenéléshez a SynthyBoy eg
 
 ## 6. Hogyan használják a gyári presetek a padnyomást?
 
-A SynthyBoy-hoz mellékelt 136 gyári presetből (112 eredeti preset és 24 a sound set batch 1 csomagból) **65 preset** tartalmaz beépített `Poly Aftertouch -> Filter 1 Cutoff` útvonalat a modulációs mátrixában (és összesen 66 preset irányítja valahová a Poly Aftertouch-ot; [scripts/factory-preset-pad-pressure.json](../../../scripts/factory-preset-pad-pressure.json); [docs/MPC.md](../../MPC.md)):
+A SynthyBoy-hoz mellékelt 136 gyári presetből (112 eredeti preset és 24 a sound set batch 1 csomagból) **65 preset** tartalmaz beépített `Poly Aftertouch -> Filter 1 Cutoff` útvonalat a modulációs mátrixában (és összesen 66 preset irányítja valahová a Poly Aftertouch-ot; [docs/MPC.md](../../MPC.md)):
 
 ### Presetkategóriák és kalibrációs mértékek
 

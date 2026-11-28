@@ -59,7 +59,6 @@ Copy `kit/log.h`. Compile with `-DMPCKIT_DEV_LOG=1` in dev builds, 0 or nothing 
 | Where | What | Now |
 |---|---|---|
 | `shell-mpc/play_log.h` (debug hooks only) | ring of host call lines to `/tmp/synthyboy-play-log.txt`, chunk copies, instance dump | unchanged: the capture and acceptance scripts read these formats |
-| `shell-mpc/callback_stats.h` (option, OFF) | audio callback statistics file | unchanged (own option) |
 | overlay status file `/tmp/synthyboy-overlay-status.txt` | the status text | unchanged format; in a release build only while `/tmp/synthyboy-overlay-status-on` exists |
 | GPU helper `fprintf (stderr ...)` (6 lines) | start / stop / error lines into `/tmp/synthyboy-overlay-gpu.log` | unchanged; release: output goes to `/dev/null` |
 | `device_profile.h` report | `/tmp/synthyboy-mpc-profile.txt` once | unchanged; release: not written |
