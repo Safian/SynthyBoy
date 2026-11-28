@@ -324,7 +324,7 @@ TEST (normalise_known_values)
     const auto& wt = byKey ("osc1.wavetable");
     CHECK (toNormalised (wt, 0.0f) == 0.0f && toNormalised (wt, wt.max) == 1.0f);
     CHECK (fromNormalised (wt, 0.0f) == 0.0f && fromNormalised (wt, 1.0f) == wt.max);
-    CHECK_EQ (fromNormalised (wt, 0.5f), 7.0f); // 14 choices (13 built-in tables and Preset table): 6.5 rounds up
+    CHECK_EQ (fromNormalised (wt, 0.5f), 8.0f); // 16 choices (max = 15): 7.5 rounds up to 8
 }
 
 TEST (normalise_round_trip)

@@ -57,44 +57,46 @@ TEST (sub_table_matches_sub_oscillator_per_frame_within_half_db)
     CHECK (wfInfo != nullptr);
     CHECK_EQ (choiceCount (*wfInfo), static_cast<size_t> (6));
 
+    std::printf ("    -- osc4 with unison.spread = 0 (matching Sub's subTick.spread = 0 -> Vital U=1 gain sqrt(2)) vs Sub:\n");
     std::printf ("    frame | waveform     | sub peak | osc4 peak |  sub RMS | osc4 RMS | delta dB\n");
     std::printf ("    ------+--------------+----------+-----------+----------+----------+---------\n");
+    auto renderOne = [] (bool useOsc4, int wf, float spread)
+    {
+        auto e = createOwnEngine();
+        set (*e, "osc1.on", 0.0f);
+        set (*e, "filter1.on", 0.0f);
+        set (*e, "master.volume", 0.0f);
+        set (*e, "env1.attack", 0.0f);
+        set (*e, "env1.release", 50.0f);
+        if (! useOsc4)
+        {
+            set (*e, "sub.on", 1.0f);
+            set (*e, "sub.waveform", static_cast<float> (wf));
+            set (*e, "sub.octave", -1.0f);
+            set (*e, "sub.level", 50.0f);
+            set (*e, "sub.destination", 3.0f); // Effects only (matches Sub default)
+        }
+        else
+        {
+            set (*e, "sub.on", 0.0f);
+            set (*e, "osc4.on", 1.0f);
+            set (*e, "osc4.wavetable", static_cast<float> (kWavetableSub));
+            set (*e, "osc4.frame", static_cast<float> (wf) * 20.0f);
+            set (*e, "osc4.transpose", -12.0f);
+            set (*e, "osc4.unison.voices", 1.0f);
+            set (*e, "osc4.unison.spread", spread);
+            set (*e, "osc4.warp.type", 0.0f);
+            set (*e, "osc4.level", 50.0f);
+            set (*e, "osc4.destination", 3.0f); // Effects only (matches Sub destination)
+        }
+        e->prepare (kSr, 256, qualityForTier (Tier::high));
+        return sbtest::render (*e, { sbtest::noteOn (0, 60, 1.0f) }, kTotalFrames, 256);
+    };
+
     for (int frame = 0; frame < 6; ++frame)
     {
-        auto renderOne = [] (bool useOsc4, int wf)
-        {
-            auto e = createOwnEngine();
-            set (*e, "osc1.on", 0.0f);
-            set (*e, "filter1.on", 0.0f);
-            set (*e, "master.volume", 0.0f);
-            set (*e, "env1.attack", 0.0f);
-            set (*e, "env1.release", 50.0f);
-            if (! useOsc4)
-            {
-                set (*e, "sub.on", 1.0f);
-                set (*e, "sub.waveform", static_cast<float> (wf));
-                set (*e, "sub.octave", -1.0f);
-                set (*e, "sub.level", 50.0f);
-                set (*e, "sub.destination", 3.0f); // Effects only (matches Sub default)
-            }
-            else
-            {
-                set (*e, "sub.on", 0.0f);
-                set (*e, "osc4.on", 1.0f);
-                set (*e, "osc4.wavetable", static_cast<float> (kWavetableSub));
-                set (*e, "osc4.frame", static_cast<float> (wf) * 20.0f);
-                set (*e, "osc4.transpose", -12.0f);
-                set (*e, "osc4.unison.voices", 1.0f);
-                set (*e, "osc4.warp.type", 0.0f);
-                set (*e, "osc4.level", 50.0f);
-                set (*e, "osc4.destination", 3.0f); // Effects only (matches Sub destination)
-            }
-            e->prepare (kSr, 256, qualityForTier (Tier::high));
-            return sbtest::render (*e, { sbtest::noteOn (0, 60, 1.0f) }, kTotalFrames, 256);
-        };
-
-        const auto subOut = renderOne (false, frame);
-        const auto osc4Out = renderOne (true, frame);
+        const auto subOut = renderOne (false, frame, 0.0f);
+        const auto osc4Out = renderOne (true, frame, 0.0f);
         const Stats subSt = measureStats (subOut.left, subOut.right, kSteadyStart);
         const Stats osc4St = measureStats (osc4Out.left, osc4Out.right, kSteadyStart);
         const double diffDb = 20.0 * std::log10 (osc4St.rms / subSt.rms);
@@ -104,6 +106,22 @@ TEST (sub_table_matches_sub_oscillator_per_frame_within_half_db)
         CHECK (subSt.rms > 0.01);
         CHECK (osc4St.rms > 0.01);
         CHECK (std::fabs (diffDb) <= 0.5);
+    }
+
+    // Also report default unison.spread = 100% difference transparently (Sub hardcodes spread = 0 -> +3.0103 dB in Vital single-voice gain sa+sb).
+    std::printf ("    -- osc4 with default unison.spread = 100 vs Sub (expected -3.0103 dB difference):\n");
+    std::printf ("    frame | waveform     | sub peak | osc4 peak |  sub RMS | osc4 RMS | delta dB\n");
+    std::printf ("    ------+--------------+----------+-----------+----------+----------+---------\n");
+    for (int frame = 0; frame < 6; ++frame)
+    {
+        const auto subOut = renderOne (false, frame, 100.0f);
+        const auto osc4Out = renderOne (true, frame, 100.0f);
+        const Stats subSt = measureStats (subOut.left, subOut.right, kSteadyStart);
+        const Stats osc4St = measureStats (osc4Out.left, osc4Out.right, kSteadyStart);
+        const double diffDb = 20.0 * std::log10 (osc4St.rms / subSt.rms);
+        std::printf ("      %d   | %-12s | %8.5f |  %8.5f | %8.5f | %8.5f | %+7.4f\n",
+                     frame, choiceName (*wfInfo, static_cast<size_t> (frame)), subSt.peak, osc4St.peak, subSt.rms, osc4St.rms, diffDb);
+        CHECK_NEAR (diffDb, -3.0103, 0.05);
     }
 }
 

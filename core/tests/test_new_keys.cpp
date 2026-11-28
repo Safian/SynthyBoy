@@ -102,7 +102,7 @@ TEST (keys_ids_and_names_are_unique_and_automatable)
                 CHECK (own.insert (choiceName (p, k)).second);
         }
     }
-    CHECK_EQ (ids.size(), static_cast<size_t> (2637));
+    CHECK_EQ (ids.size(), static_cast<size_t> (2780));
 }
 
 TEST (append_positions_golden)
