@@ -94,6 +94,8 @@ class TestMpcDeveloperInstall(unittest.TestCase):
                 "Content/presets/Factory preset.sbpreset": b"state",
                 "Content/packs/bank/wavetable.wav": b"wavetable",
                 "Content/packs/bank/samples/Kick.wav": b"sample",
+                "Content/colors.json": (SCRIPTS.parent / "components" / "colors.json").read_bytes(),
+                "Content/sizes.json": (SCRIPTS.parent / "components" / "sizes.json").read_bytes(),
             })
         for name, contents in files.items():
             self.write(self.package, name, contents)
@@ -170,6 +172,14 @@ class TestMpcDeveloperInstall(unittest.TestCase):
         self.make_package("arm32")
         (self.package / "Plugin Skins/TUI.json").unlink()
         self.assertNotEqual(self.run_installer("k61").returncode, 0)
+        self.assertFalse((self.root / "ssh.log").exists())
+
+    def test_missing_theme_json_fails_before_ssh(self):
+        self.make_package("arm32")
+        (self.package / "Content/colors.json").unlink()
+        result = self.run_installer("k61")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Content/colors.json", result.stderr)
         self.assertFalse((self.root / "ssh.log").exists())
 
     def test_corrupt_skin_transfer_leaves_installation_running(self):

@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import math
 import os
 import re
 import subprocess
@@ -793,13 +794,87 @@ def check_skin_schema(skins, label="skin"):
     return findings
 
 
-def validate_package(package, *, check_live=False):
+THEME_LOOKS = ("neon", "aurora", "plasma")
+THEME_SCALAR_COLORS = (
+    "bg0", "bg1", "panel0", "panel1", "keyline", "keylineHi", "track", "grid",
+    "text", "textDim", "textFaint", "onBright", "q", "negative",
+)
+THEME_ARRAY_COLORS = (
+    ("flow", 4), ("inst", 5), ("src", 8), ("env", 2), ("lfo", 2), ("filter", 2),
+)
+THEME_FLOAT_SIZES = (
+    "curve", "curveHi", "curveBack", "hair", "arcTrack", "arcValue", "arcMod",
+    "frame", "backGlow", "afterglow", "fTitle", "fValue", "fLabel", "fItem",
+    "fSmall", "fMin", "rBlock", "rControl", "rChip",
+)
+THEME_INT_SIZES = ("gap", "pad")
+HEX_RGB_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
+
+
+def _is_finite_number(val):
+    return isinstance(val, (int, float)) and not isinstance(val, bool) and math.isfinite(val)
+
+
+def validate_theme_json(package):
+    content_dir = package / "Content"
+    colors_path = content_dir / "colors.json"
+    sizes_path = content_dir / "sizes.json"
+    if not colors_path.is_file():
+        raise ValueError(f"Content/colors.json missing from {package}")
+    if not sizes_path.is_file():
+        raise ValueError(f"Content/sizes.json missing from {package}")
+
+    colors_doc = json.loads(colors_path.read_bytes())
+    sizes_doc = json.loads(sizes_path.read_bytes())
+    colors = colors_doc.get("colors") if isinstance(colors_doc, dict) else None
+    sizes = sizes_doc.get("sizes") if isinstance(sizes_doc, dict) else None
+    if not isinstance(colors, dict):
+        raise ValueError("Content/colors.json: missing 'colors' object")
+    if not isinstance(sizes, dict):
+        raise ValueError("Content/sizes.json: missing 'sizes' object")
+
+    canvas = colors.get("surface.canvas")
+    if not isinstance(canvas, str) or not HEX_RGB_RE.match(canvas):
+        raise ValueError("Content/colors.json: missing or invalid token 'surface.canvas'")
+    title_size = sizes.get("font.page_title")
+    if not _is_finite_number(title_size):
+        raise ValueError("Content/sizes.json: missing or invalid token 'font.page_title'")
+
+    for look in THEME_LOOKS:
+        for field in THEME_SCALAR_COLORS:
+            key = f"theme.{look}.{field}"
+            val = colors.get(key)
+            if not isinstance(val, str) or not HEX_RGB_RE.match(val):
+                raise ValueError(f"Content/colors.json: missing or invalid token '{key}'")
+        for field, count in THEME_ARRAY_COLORS:
+            for idx in range(count):
+                key = f"theme.{look}.{field}.{idx}"
+                val = colors.get(key)
+                if not isinstance(val, str) or not HEX_RGB_RE.match(val):
+                    raise ValueError(f"Content/colors.json: missing or invalid token '{key}'")
+
+        look_key = f"theme.{look}"
+        look_sizes = sizes.get(look_key)
+        if not isinstance(look_sizes, dict):
+            raise ValueError(f"Content/sizes.json: missing '{look_key}' object")
+        for field in THEME_FLOAT_SIZES:
+            if not _is_finite_number(look_sizes.get(field)):
+                raise ValueError(f"Content/sizes.json: missing or invalid token '{look_key}.{field}'")
+        for field in THEME_INT_SIZES:
+            val = look_sizes.get(field)
+            if not _is_finite_number(val) or math.floor(val) != val:
+                raise ValueError(f"Content/sizes.json: missing or invalid integer token '{look_key}.{field}'")
+
+
+def validate_package(package, *, check_live=False, require_theme_json=True):
     manifest = json.loads((package / "plugin.json").read_bytes())
     if (package.name, manifest["uid"], manifest["manufacturer"], manifest["name"]) != (
             "Safian - VST - SynthyBoy", "SfSB", "Safian", "SynthyBoy"):
         raise ValueError("package folder, vendor, instrument name or UID does not match SynthyBoy")
     if ET.parse(package / "version.xml").findtext("uiversion") != "0.1.0.0":
         raise ValueError("missing or unsupported MPC scripted UI version")
+    if require_theme_json:
+        validate_theme_json(package)
     skins = package / "Plugin Skins"
     for variant in skins.iterdir():
         if variant.name.casefold().startswith(("tui - ", "q-links - ")) and variant.suffix.casefold() == ".json":
@@ -909,6 +984,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("package_dir", type=Path)
     parser.add_argument("--check-display-bindings", action="store_true")
+    parser.add_argument("--skin-only", action="store_true",
+                        help="skip Content/{colors,sizes}.json check for skin-only packages without VST/ or Content/")
     parser.add_argument("--schema-only", action="store_true",
                         help="only the JSON Schema and semantic checks of TUI.json / Q-Links.json; package_dir is a package or a folder holding both files")
     parser.add_argument("--list-covers", action="store_true",
@@ -949,7 +1026,8 @@ def main():
         print(f"skin schema: {len(findings.errors)} errors, {len(findings.warnings)} kinds of warnings")
         return 1 if findings.errors else 0
     try:
-        validate_package(args.package_dir, check_live=args.check_display_bindings)
+        validate_package(args.package_dir, check_live=args.check_display_bindings,
+                         require_theme_json=not args.skin_only)
     except (OSError, json.JSONDecodeError, ValueError, KeyError, TypeError, AttributeError, ET.ParseError, SyntaxError) as exc:
         print(f"Invalid SynthyBoy skin: {exc}", file=sys.stderr)
         return 1

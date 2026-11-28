@@ -76,6 +76,8 @@ class TestPackageMpcRelease(unittest.TestCase):
         presets_dir.mkdir(parents=True, exist_ok=True)
         for i in range(num_presets):
             (presets_dir / f"preset_{i:03d}.sbpreset").write_bytes(b"preset-data")
+        shutil.copy2(ROOT / "components" / "colors.json", folder / "Content" / "colors.json")
+        shutil.copy2(ROOT / "components" / "sizes.json", folder / "Content" / "sizes.json")
 
         (folder / "version.xml").write_text(
             '<?xml version="1.0" encoding="utf-8"?>\n'
@@ -439,6 +441,20 @@ class TestPackageMpcRelease(unittest.TestCase):
         proc2 = self._run_packager()
         self.assertEqual(proc2.returncode, 1)
         self.assertIn("Q-Links.json", proc2.stderr)
+
+    def test_failure_missing_or_incomplete_theme_json(self):
+        (self.plugin_dir / "Content" / "colors.json").unlink()
+        proc = self._run_packager()
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn("Content/colors.json", proc.stderr)
+        shutil.copy2(ROOT / "components" / "colors.json", self.plugin_dir / "Content" / "colors.json")
+
+        sizes = json.loads((self.plugin_dir / "Content" / "sizes.json").read_text(encoding="utf-8"))
+        del sizes["sizes"]["theme.plasma"]["rBlock"]
+        (self.plugin_dir / "Content" / "sizes.json").write_text(json.dumps(sizes), encoding="utf-8")
+        proc2 = self._run_packager()
+        self.assertEqual(proc2.returncode, 1)
+        self.assertIn("theme.plasma.rBlock", proc2.stderr)
 
     def test_failure_empty_source_url(self):
         proc = self._run_packager("--source-url", "")

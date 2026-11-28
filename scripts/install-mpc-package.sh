@@ -66,7 +66,11 @@ fi
 if [[ "${SYNTHYBOY_SKIP_SKIN_VALIDATION-}" == 1 ]]; then
     echo "Skin validation skipped (SYNTHYBOY_SKIP_SKIN_VALIDATION=1)." >&2
 else
-    python3 "$(dirname "$0")/validate_synthyboy_skin.py" "$package"
+    validate_args=()
+    if [[ ! -e "$package/VST" && ! -e "$package/Content" ]]; then
+        validate_args+=(--skin-only)
+    fi
+    python3 "$(dirname "$0")/validate_synthyboy_skin.py" ${validate_args[@]+"${validate_args[@]}"} "$package"
 fi
 scratch=$(mktemp -d)
 archive="$scratch/package.tar"

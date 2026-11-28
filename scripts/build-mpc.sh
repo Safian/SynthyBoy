@@ -210,6 +210,10 @@ if [[ "$skin_only" != 1 ]]; then
     rm -rf "$plugin_folder/Content/presets"
     cp -R "$repo_root/content/presets" "$plugin_folder/Content/presets"
     # (the preset index, content/presets/index.json, is a committed file: docs/MPC.md "The preset index")
+
+    # Copy theme token tables (read by the plugin at startup; single source of truth)
+    cp "$repo_root/components/colors.json" "$plugin_folder/Content/colors.json"
+    cp "$repo_root/components/sizes.json" "$plugin_folder/Content/sizes.json"
 fi
 
 # The .xpl presets of the Akai host's Sounds browser (<out>/Safian - VST - SynthyBoy/Presets/): the committed set content/mpc-presets/ (written with the XL's plugin path; the Key 61
@@ -264,6 +268,9 @@ PYTHON
 skin_checks=()
 if [[ "$native_skin" == ON ]]; then
     skin_checks+=(--check-display-bindings)
+fi
+if [[ "$skin_only" == 1 ]]; then
+    skin_checks+=(--skin-only)
 fi
 python3 "$repo_root/scripts/validate_synthyboy_skin.py" ${skin_checks[@]+"${skin_checks[@]}"} "$plugin_folder"
 
