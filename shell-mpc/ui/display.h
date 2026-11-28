@@ -307,8 +307,8 @@ inline void draw (gpu::SceneBuilder& sb, const Rect& r, const Data& d, bool cach
                 for (int j = 0; j < n; ++j)
                     peak3d = std::max (peak3d, std::fabs (d.fall[i][j]));
             }
-            const float availH = std::max (8.0f, plotHeight - 2.0f);
-            const float maxAmp = std::max (4.0f, (availH - T.wave3dDepthY * plotHeight) / (1.0f + T.wave3dShrink));
+            const float availH = std::max (0.06f * plotHeight, plotHeight - 2.0f * T.hair);   // proportional to the plot; the guard is a fraction of it
+            const float maxAmp = std::max (0.03f * plotHeight, (availH - T.wave3dDepthY * plotHeight) / (1.0f + T.wave3dShrink));
             baseline = bottom - 1.0f - maxAmp;
             waveScale3d = maxAmp / peak3d;
             // Decimate back frames only if m > 512 so 24 frames always stay far below kMaxVertices
@@ -358,7 +358,7 @@ inline void draw (gpu::SceneBuilder& sb, const Rect& r, const Data& d, bool cach
                 const float depth = static_cast<float> (N - 1 - i) / static_cast<float> (N - 1);       // 1 = the far one
                 const float pct = static_cast<float> (i) / static_cast<float> (N - 1);
                 const float lit = std::max (0.0f, 1.0f - std::fabs (pct - d.pos) * static_cast<float> (N - 1));
-                const float yOff = -depth * dys * static_cast<float> (N - 1) * 0.5f - 2.0f;
+                const float yOff = -depth * dys * static_cast<float> (N - 1) * 0.5f - 0.006f * plotHeight;
                 smoothCycle (d.stack[i], smoothed, n);
                 const float fy = lr (mid, mid + yOff, kS), famp = lr (waveScale, waveScale * 0.90f, kS);   // from the 2D place of the current wave (collapsed, weight 0) to the frame's own
                 const int fx = ix, fw = iw;                                                                  // the stack frames cover the same x range as the current wave in 2D
@@ -391,7 +391,7 @@ inline void draw (gpu::SceneBuilder& sb, const Rect& r, const Data& d, bool cach
             for (int k = 1; k <= v; ++k)
             {
                 const float side = (k % 2 == 1 ? 1.0f : -1.0f) * static_cast<float> ((k + 1) / 2) / static_cast<float> ((v + 1) / 2);
-                const float yOff = side * (1.5f + 4.5f * d.detune);
+                const float yOff = side * (0.005f + 0.015f * d.detune) * plotHeight;   // a fraction of the plot's height, so the spread scales with the display
                 for (int j = 0; j < m; ++j)
                     rows[j] = std::clamp (mainY + yOff - mainRows[j] * mainAmp, top + 1.0f, bottom - 1.0f);
                 sb.curve (rows, m, mainX, mainW);
