@@ -7,7 +7,7 @@
 #
 # Writes two content packs (docs/ARCHITECTURE.md section 5) below the output root:
 #   factory-wavetables/   pack com.safian.synthyboy.factory-wavetables, kind "wavetables": <Category>/<slug>.wav (72 tables in the six categories Analog, Digital, Spectral, Vocal, Metallic, Noise; 16 bit
-#                 mono WAV, 2048 samples per frame, up to 64 frames: what core/engine-own/osc/content_set.cpp reads: a file of N * 2048 samples is a table of N frames). Every table is a RECIPE
+#                 mono WAV, 2048 samples per frame, up to 256 frames: what core/engine-own/osc/content_set.cpp reads: a file of N * 2048 samples is a table of N frames). Every table is a RECIPE
 #                 (content-src/wavetables/<Category>/<slug>.json, scripts/wavetable_lib.py); the manifest lists "category" and "title" per file. Add-on packs: content-src/addons/<dir>/ -> content-addons/<dir>/.
 #   factory-samples/      pack com.safian.synthyboy.factory-samples, kind "samples": samples/*.wav (12 one-shots, loops and textures, 44.1 kHz, peak -1 dBFS, a 'smpl' chunk with the
 #                 root note and the loop where there is one), instruments/<name>/<name>.sfz + instruments/<name>/samples/*.wav (3 key-mapped instruments for the Multisample

@@ -431,7 +431,7 @@ def make_candidate(cat, seed, i):
     tpl = pick(rng, GRAMMARS[cat])
     source, post, text = tpl(rng)
     name = f"{cat[:3].lower()}-{seed}-{i:03d}"
-    r = {"schema": wl.SCHEMA, "title": f"{cat} candidate {name}", "category": cat, "description": text[0].upper() + text[1:] + ".", "frames": 64, "seed": name, "source": source, "tags": [tpl.__name__]}
+    r = {"schema": wl.SCHEMA, "title": f"{cat} candidate {name}", "category": cat, "description": text[0].upper() + text[1:] + ".", "frames": 256, "seed": name, "source": source, "tags": [tpl.__name__]}
     if post:
         r["post"] = post
     clean, errors, _ = wl.clean_recipe(r)
@@ -481,7 +481,7 @@ def trajectory_distance(a, b):
 def quality(m):
     """The score of one table (a filter, not a judge of beauty). Returns (quality 0..1, components, rejects)."""
     move = max(m["move_env_db"] / 6.0, m["move_wave"] / 0.5)
-    maxu = 0.5 * (m["step_max_db"] / 2.0 + m["wave_step_max"] / 0.35)
+    maxu = 0.5 * (m["step_max_db"] / 2.0 + m["wave_step_max"] / 0.35)   # the steps are measured at the 64 frame scan positions for every length (wavetable_lib.measures)
     comp = {
         "move": min(move, 1.0) ** 0.5,
         "jump": 1.0 / (1.0 + max(0.0, (maxu - 2.0) / 2.0) ** 2),
@@ -545,6 +545,12 @@ def cmd_score(a):
         scores[name] = {"category": cat, "title": r["title"], "quality": q, "components": comp, "measures": m, "extra": extra, "rejects": rej, "pack_distance": near[0], "pack_nearest": near[1]}
     # keep the top K per category that are also mutually distinct and not a copy of a pack table
     tau_c, tau_p = 3.0, 2.0
+    try:
+        with open(os.path.join(run, "run.json"), encoding="utf-8") as f:
+            if json.load(f).get("rerender"):
+                tau_c, tau_p = 0.0, -1.0   # a re-render of the pack: every candidate is its own pack table, none is dropped as a copy
+    except (OSError, ValueError):
+        pass
     selected = {}
     for cat in sorted({c for _, c, _ in cands}):
         ok = sorted((n for n, s in scores.items() if s["category"] == cat and not s["rejects"] and s["pack_distance"] >= tau_p), key=lambda n: -scores[n]["quality"])
@@ -661,7 +667,12 @@ def cmd_preview(a):
                 f.write(wav16(y))
         s = scores[name]
         m = s["measures"]
-        idx = [0, 16, 32, 48, len(fr) - 1] if len(fr) == 64 else [int(round(x)) for x in np.linspace(0, len(fr) - 1, 5)]
+        if len(fr) <= 5:
+            idx = list(range(len(fr)))
+        elif len(fr) == 64:
+            idx = [0, 16, 32, 48, 63]
+        else:
+            idx = [int(round(x)) for x in np.linspace(0, len(fr) - 1, 5)]
         waves = "".join(f'<div class="w">{svg_wave(fr[i])}<br><small>frame {i}</small></div>' for i in idx)
         comp = " ".join(f"{k} {v:.2f}" for k, v in s["components"].items())
         audio = "".join(f'<div>{lab}<br><audio controls preload="none" src="preview/{name}_{lab}.wav"></audio></div>' for lab in ("C2", "C3", "C4", "chord"))
@@ -740,7 +751,7 @@ def cmd_propose(a):
             continue
         r = dict(r)
         r.setdefault("schema", wl.SCHEMA)
-        r.setdefault("frames", 64)
+        r.setdefault("frames", 256)
         if a.category and "category" not in r:
             r["category"] = a.category
         if not r.get("category"):
@@ -863,7 +874,7 @@ def cmd_check(a):
         if r is not None and not errors:
             try:
                 data = wl.table_samples(r, os.path.basename(p)[:-5])
-                if len(data) % N or not 1 <= len(data) // N <= 64:
+                if len(data) % N or not 1 <= len(data) // N <= 256:
                     errors.append("renders to a wrong length")
                 if not np.all(np.isfinite(data)):
                     errors.append("renders non-finite samples")
@@ -875,6 +886,32 @@ def cmd_check(a):
     print(f"{len(paths)} recipes checked, {bad} with errors")
     return 1 if bad else 0
 
+
+def cmd_rerender(a):
+    """Every factory recipe (content-src/wavetables) that is not a hand-written `legacy` table, rendered again with `--frames` frames and nothing else changed, as candidates named by their slug.
+    The pack-copy filter of `score` is off for such a run (each candidate is by design its own pack table at another frame count)."""
+    run = os.path.abspath(a.out or os.path.join(DEFAULT_OUT_ROOT, f"{datetime.date.today().isoformat()}-f{a.frames}"))
+    if os.path.commonpath([run, REPO]) == REPO:
+        sys.exit(f"the output folder {run} is inside the repository: generated material stays outside it until promoted")
+    root = os.path.join(REPO, "content-src", "wavetables")
+    n, legacy = 0, []
+    for cat in wl.CATEGORIES:
+        d = os.path.join(root, cat)
+        for fn in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+            if not fn.endswith(".json"):
+                continue
+            with open(os.path.join(d, fn), encoding="utf-8") as f:
+                r = json.load(f)
+            if json.dumps(r.get("source", {})).find('"legacy"') >= 0:
+                legacy.append(f"{cat}/{fn[:-5]}")
+                continue
+            r["frames"] = a.frames
+            write_candidate(run, fn[:-5], cat, r)
+            n += 1
+    with open(os.path.join(run, "run.json"), "w", encoding="utf-8") as f:
+        json.dump({"rerender": a.frames, "legacy_left": legacy, "created": datetime.date.today().isoformat()}, f, indent=1)
+    print(f"rendered {n} factory recipes at {a.frames} frames in {run}; {len(legacy)} legacy tables left as they are: {' '.join(legacy)}")
+    print(f"next: wavetable-lab.py score --run {run} --keep 999")
 
 def main():
     ap = argparse.ArgumentParser(description="SynthyBoy wavetable lab")
@@ -905,10 +942,13 @@ def main():
     r.add_argument("--force", action="store_true")
     l = sub.add_parser("list")
     l.add_argument("--run")
+    rr = sub.add_parser("rerender")
+    rr.add_argument("--frames", type=int, default=256)
+    rr.add_argument("--out")
     c = sub.add_parser("check")
     c.add_argument("--run")
     a = ap.parse_args()
-    return {"generate": cmd_generate, "score": cmd_score, "preview": cmd_preview, "propose": cmd_propose, "promote": cmd_promote, "list": cmd_list, "check": cmd_check}[a.cmd](a)
+    return {"generate": cmd_generate, "score": cmd_score, "preview": cmd_preview, "propose": cmd_propose, "promote": cmd_promote, "list": cmd_list, "check": cmd_check, "rerender": cmd_rerender}[a.cmd](a)
 
 
 if __name__ == "__main__":
