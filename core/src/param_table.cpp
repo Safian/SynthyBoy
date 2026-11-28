@@ -22,7 +22,7 @@ constexpr const char* const kOffOn[] = { "Off", "On" };
 // choice lists that grew in version 3 only ever get entries appended (docs/ui-design/13-new-keys.md R3, section 3)
 constexpr const char* const kWavetables[kNumWavetableChoices] = {
     "Sine", "Saw", "Square", "Triangle", "Pulse 25%", "Saw to Square", "Sine to Saw", "Harmonic Series", "Odd Harmonics",
-    "Formant Sweep", "FM Sweep", "PWM Sweep", "Bell Partials", "Preset table", "Saw Down" // "Saw Down": GROUPB WP-18, appended after the Preset table
+    "Formant Sweep", "FM Sweep", "PWM Sweep", "Bell Partials", "Preset table", "Saw Down", "Sub" // "Saw Down": GROUPB WP-18; "Sub": Osc 4 prototype comparison table
 };
 constexpr const char* const kLfoShapes[kNumLfoShapes + 1] = {
     "Sine", "Triangle", "Saw Up", "Saw Down", "Square", "Pulse 25%", "Steps Up", "Steps Down", "Random Steps", "Exp Up", "Exp Down",
@@ -1014,11 +1014,26 @@ constexpr ParamInfo kRaw[] = {
     pick ("eq.law", "EQ Law", "FX / EQ", kEqLaws, 0),
     // --- B35: REFCOMPARE round 3: the convolution of Serum 2.1.5 (13-new-keys.md 4.49, position 2636) ---------------------------------------------------------
     pick ("convolve.law", "Convolve Law", "FX / Convolve", kConvolveLaws, 0),
+    // --- Prototype Osc 4 ("Osc D", positions 2637..2779): appended at end so existing positions/IDs never shift ------------------------------------------
+    SB_OSC (4, kWarpTypes3),
+    SB_OSC_MAP (4),
+    SB_OSC_SAMPLE (4, kWarpTypes3),
+    SB_PCT ("osc4.filter_blend", "Osc 4 Filter Blend", "Osc 4", 0.0f, kMod),
+    SB_SENDS ("osc4", "Osc 4", "Osc 4"),
+    SB_REMAP (4),
+    SB_OSC_PITCH_UNI (4),
+    onOff ("osc4.env1", "Osc 4 Env 1", "Osc 4", true),
+    SB_OSC_EXTRA2 (4),
+    SB_OSC_GRAN (4),
+    SB_OSC_SPEC (4),
+    SB_OSC_MULTI (4),
+    SB_OSC_SPECFLT (4),
+    SB_OSC_UNILAW (4),
 };
 
 constexpr size_t kCount = sizeof (kRaw) / sizeof (kRaw[0]);
 static_assert (kCount <= kMaxParams, "parameter table larger than kMaxParams");
-static_assert (kCount == 2637, "880 keys of state version 2 plus the 1680 keys appended in version 3 (604 WP0 + 23 B16 + 37 B14 + 14 B17 + 18 B18 + 18 B15 + 2 B20 + 7 B21 + 448 B22 + 6 B23 + 4 B24 + 2 B25 + 62 B26 + 9 B27 + 93 B28 + 42 B29 + 30 B30 + 320 B31 + 9 B32 + 3 B33 + 5 B34)");
+static_assert (kCount == 2780, "2637 keys through B35 plus 143 appended osc4.* prototype keys");
 
 struct Table
 {

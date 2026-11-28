@@ -49,6 +49,7 @@ int findIndexByKey (const char* key) noexcept
 }
 
 constexpr size_t kLastIndexOfB20 = 1595; // master.voice_override, the last key of block B20
+constexpr size_t kPreOsc4Count = 2637;   // parameter count before the appended osc4.* block
 
 /** Table index of the k-th modulatable parameter (k = 0 ..), computed once on first use (static local: thread safe). */
 struct DestinationLists
@@ -86,7 +87,8 @@ struct DestinationLists
         std::array<int, 12> compressorIndices {};
         for (size_t i = 0; i < compressorIndices.size(); ++i)
             compressorIndices[i] = findIndexByKey (compressorKeys[i]);
-        for (size_t i = 0; i < paramCount(); ++i)
+        const size_t legacyLimit = std::min (paramCount(), kPreOsc4Count);
+        for (size_t i = 0; i < legacyLimit; ++i)
         {
             if ((table[i].flags & kParamModulatable) != 0 && static_cast<int> (i) != transposeIndex
                 && std::find (compressorIndices.begin(), compressorIndices.end(), static_cast<int> (i)) == compressorIndices.end())
@@ -109,6 +111,10 @@ struct DestinationLists
         add (transposeIndex);
         for (int i : compressorIndices)
             add (i);
+        // Appended osc4.* block starts at destination choice 1262 so 1..1261 never shift.
+        for (size_t i = kPreOsc4Count; i < paramCount(); ++i)
+            if ((table[i].flags & kParamModulatable) != 0)
+                add (static_cast<int> (i));
     }
 };
 

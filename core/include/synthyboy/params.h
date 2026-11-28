@@ -93,16 +93,18 @@ constexpr uint32_t kParamOsc1Wavetable   = hashKey ("osc1.wavetable");
 constexpr uint32_t kParamFilter1On       = hashKey ("filter1.on");
 constexpr uint32_t kParamFilter1Cutoff   = hashKey ("filter1.cutoff");
 
-/** The built-in wavetables of oscillator 1..3 (the first choice names of oscN.wavetable); index 0 = Sine, 1 = Saw. */
+/** The built-in wavetables of oscillator 1..4 (the first choice names of oscN.wavetable); index 0 = Sine, 1 = Saw. */
 constexpr int kNumBuiltinWavetables = 13;
-/** Choices of oscN.wavetable: the built-in tables plus index kNumBuiltinWavetables = "Preset table" (content.wavetables[]) and index 14 = "Saw Down" (GROUPB WP-18). */
-constexpr int kNumWavetableChoices = kNumBuiltinWavetables + 2;
+/** Choices of oscN.wavetable: the built-in tables plus index kNumBuiltinWavetables = "Preset table" (content.wavetables[]), index 14 = "Saw Down" (GROUPB WP-18), and index 15 = "Sub" (6-frame sub waveforms for Osc 4 comparison). */
+constexpr int kNumWavetableChoices = kNumBuiltinWavetables + 3;
 constexpr int kWavetableSine = 0;
 constexpr int kWavetableSaw  = 1;
 constexpr int kWavetablePresetTable = 13;
 /** GROUPB WP-18 (13-new-keys.md 4.36): the choice appended after "Preset table": "Saw Down", the falling saw whose jump is at mid cycle (-saw (phase + 180 degrees)), the waveform of
     the Init table of the wavetable format, a built-in single cycle table (needs kCapWavetableSawDown). */
 constexpr int kWavetableSawDown = 14;
+/** Prototype Sub comparison table: 6 frames matching kSubWaveforms order (Sine, Rounded Rect, Triangle, Saw, Square, Pulse). */
+constexpr int kWavetableSub = 15;
 /** The built-in LFO shapes (the first choice names of lfoN.shape). */
 constexpr int kNumLfoShapes = 12;
 /** The choice of lfoN.shape after the built-in ones: "Custom" (point list in content.lfo_shapes[]). */

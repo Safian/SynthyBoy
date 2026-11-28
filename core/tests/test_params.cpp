@@ -195,7 +195,7 @@ TEST (modulation_destinations_are_listed)
             }
             continue;
         }
-        if (choice >= 1250u)
+        if (choice >= 1250u && choice <= 1261u)
         {
             CHECK (std::strncmp (p.key, "compressor.", 11) == 0);
             CHECK_EQ (modDestinationParamIndex (choice), static_cast<int> (i));
@@ -213,8 +213,10 @@ TEST (modulation_destinations_are_listed)
             continue;
         }
         // listed once, in table order: choice k is the k-th modulatable parameter and carries its name; the 66 appended destinations of block B20
-        // (64 mod amounts, portamento time, polyphony) sit after key 1595, so the modulatable keys of later blocks (B22) continue at 520
-        CHECK_EQ (choice, modulatable + (i > 1595 ? 66u : 0u));
+        // (64 mod amounts, portamento time, polyphony) sit after key 1595, so the modulatable keys of later blocks (B22) continue at 520.
+        // Appended osc4.* keys (>= 2637) sit after master.transpose (1249) and the 12 compressor thresholds/ratios (1250..1261).
+        const size_t offset = i >= 2637 ? (66u + 1u + 12u) : (i > 1595 ? 66u : 0u);
+        CHECK_EQ (choice, modulatable + offset);
         CHECK_EQ (modDestinationParamIndex (choice), static_cast<int> (i));
         const auto& dest = byKey ("mod01.destination");
         CHECK (std::strcmp (choiceName (dest, choice), p.name) == 0);
@@ -223,9 +225,9 @@ TEST (modulation_destinations_are_listed)
     CHECK_EQ (transposeCount, 1u);
     CHECK_EQ (compressorCount, 12u);
     ++modulatable; // master.transpose
-    CHECK_EQ (modulatable, static_cast<size_t> (454 + 384 + 3 + 2 + 3 + 51 + 21 + 3 + 256 + 3 + 3)); // + 3 of B23, 2 of B25, 3 of B34 (eq.mid2.cutoff / gain / resonance) // 384: the 16 x 24 parameters fxiNN.pKK of block B22
-    CHECK_EQ (modDestinationCount(), static_cast<size_t> (520 + 384 + 3 + 2 + 3 + 51 + 21 + 3 + 256 + 3 + 3 + 12));
-    CHECK_EQ (byKey ("mod17.destination").max, static_cast<float> (520 + 384 + 3 + 2 + 3 + 51 + 21 + 3 + 256 + 3 + 3 + 12));
+    CHECK_EQ (modulatable, static_cast<size_t> (454 + 384 + 3 + 2 + 3 + 51 + 21 + 3 + 256 + 3 + 3 + 58)); // + 58: osc4.* prototype keys
+    CHECK_EQ (modDestinationCount(), static_cast<size_t> (520 + 384 + 3 + 2 + 3 + 51 + 21 + 3 + 256 + 3 + 3 + 12 + 58));
+    CHECK_EQ (byKey ("mod17.destination").max, static_cast<float> (520 + 384 + 3 + 2 + 3 + 51 + 21 + 3 + 256 + 3 + 3 + 12 + 58));
     CHECK (modulatable > 200);
     CHECK_EQ (modDestinationParamIndex (0), -1);
     CHECK_EQ (modDestinationParamIndex (modDestinationCount() + 1), -1);
