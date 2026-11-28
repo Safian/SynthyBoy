@@ -621,8 +621,19 @@ private:
                         slot = d.slot;
                 }
             }
+            bool listCoversMarkers = false;
+            if (view < 0 && current_ >= 0 && activeSlot_ >= 0)
+            {
+                if (const mpckit::IInstance* v = slots_.at (activeSlot_); v != nullptr && v->nativeChoiceListOpen())
+                {
+                    listCoversMarkers = true;
+                    view = current_;
+                    slot = activeSlot_;
+                }
+            }
             seenSlot_ = d.slot;
-            closeUiWhenLeft (d, rotationKnown() || ! rotationAmbiguous_);
+            if (! listCoversMarkers)
+                closeUiWhenLeft (d, rotationKnown() || ! rotationAmbiguous_);
             if (slot < 0)
                 view = -1;
             if (view != current_ || slot != activeSlot_)
