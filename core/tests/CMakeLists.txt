@@ -254,6 +254,8 @@ target_link_libraries(synthyboy_test_own_wavetable_storage PRIVATE Threads::Thre
 add_test(NAME synthyboy_test_own_wavetable_storage COMMAND synthyboy_test_own_wavetable_storage)
 synthyboy_add_test(synthyboy_test_own_wavetable_registry test_own_wavetable_registry.cpp)
 target_include_directories(synthyboy_test_own_wavetable_registry PRIVATE "${PROJECT_SOURCE_DIR}/core/engine-own")
+synthyboy_add_test(synthyboy_test_own_wavetable_switch_fade test_own_wavetable_switch_fade.cpp)
+target_include_directories(synthyboy_test_own_wavetable_switch_fade PRIVATE "${PROJECT_SOURCE_DIR}/core/engine-own")
 # The Add Harmonics warp of the spectral oscillator with multiplications for the second and fourth harmonic against the loop with divisions (bit identical; the old loop is a test hook of spectral.cpp).
 synthyboy_add_test(synthyboy_test_spectral_add_harmonics test_spectral_add_harmonics.cpp LINK synthyboy_spectral)
 target_compile_options(synthyboy_test_spectral_add_harmonics PRIVATE $<$<NOT:$<BOOL:${MSVC}>>:-ffp-contract=off>)

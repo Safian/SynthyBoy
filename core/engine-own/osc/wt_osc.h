@@ -146,6 +146,8 @@ public:
     void setReference (bool on) noexcept { reference_ = on; }
     /** Tests and measurements: off = tier low reads both morph cycles also where the weight of the new one is exactly 1 (the bit identical form; on, the default, is within 3 * 2^-24 of the sample, see render ()). */
     void setLowMorphSingleCycle (bool on) noexcept { lowMorphSingle_ = on; }
+    /** Tests only: off = switching tick.wt switches tables immediately at the period boundary without a control-period crossfade. */
+    void setTableCrossfade (bool on) noexcept { tableCrossfade_ = on; }
     /** Tests only: off = every unison voice of the oversampled (warped) path runs its own decimator, the code before the shared decimation (docs/dsp-knowledge/antialiasing.md). */
     void setSharedDecimator (bool on) noexcept { sharedDecimator_ = on; }
     /** The shared decimation of a warped render call pays from this many voices with a constant gain (two decimations replace one per voice). */
@@ -248,6 +250,7 @@ public:
         }
         havePrev = false;
         haveLast = false;
+        wtFadeOld = nullptr;
         morphAge = kMorphRebuild;
         for (auto& k : morphKeyOk)
             k = false;
@@ -275,6 +278,9 @@ public:
     void update (const OscTick& t, double sampleRate, Rng& rng) noexcept
     {
         flushPending();
+        wtFadeOld = nullptr;
+        const Wavetable* const prevWt = tick.wt;
+        const bool prevAudible = havePrev && lastT.active && lastT.level > 0.0f;
         prevCount = curCount;
         for (int i = 0; i < kMaxVoices; ++i)
         {
@@ -292,6 +298,12 @@ public:
         lastRate = sampleRate;
         haveLast = true;
         tick = t;
+        if (tableCrossfade_ && prevAudible && !t.jump && t.active && t.level > 0.0f && prevWt != nullptr && t.wt != nullptr && prevWt != t.wt)
+        {
+            wtFadeOld = prevWt;
+            for (int i = 0; i < kMaxVoices; ++i)
+                wtFadeOldFrameIdx[i] = frameIdx[i];
+        }
         for (int s = 0; s < 2; ++s)
         {
             tick.warpSrc[s] = warpCrossSource (t.warp[s]);
@@ -541,6 +553,7 @@ public:
         pendingRate = sampleRate;
         pendingMorph = withMorph;
         pending = true;
+        wtFadeOld = nullptr;
         return true;
     }
 
@@ -914,11 +927,119 @@ public:
                         multi.wOld = plan.wOld;
                         multi.wNew = plan.wNew;
                         multi.scale = wtScale;
+                        multi.scaleOld = wtScale;
+                        multi.scaleNew = wtScale;
                         wB0 = tStart;
                         wB1 = tEnd;
                     }
                 };
-                if (frames < 2)
+                if (wtFadeOld != nullptr && wtFadeOld->numFrames() > 0 && wtFadeOld->numKeys() > 0)
+                {
+                    // Table switch crossfade over kControlPeriod: blend old table cycle(s) -> new table cycle(s) at the same phase.
+                    const Wavetable& wtOld = *wtFadeOld;
+                    const int oldFrames = wtOld.numFrames();
+                    float oldPos = 0.0f;
+                    if (oldFrames >= 2)
+                    {
+                        if (tick.smooth)
+                            oldPos = prevFrameOf[v] * static_cast<float> (oldFrames - 1);
+                        else
+                        {
+                            const int fallbackOld = std::min (static_cast<int> (prevFrameOf[v] * static_cast<float> (oldFrames - 1) + 1.0e-3f), oldFrames - 1);
+                            oldPos = static_cast<float> (std::clamp (wtFadeOldFrameIdx[v] < 0 ? fallbackOld : wtFadeOldFrameIdx[v], 0, oldFrames - 1));
+                        }
+                    }
+                    float newPos = 0.0f;
+                    int fnewStep = 0;
+                    if (frames >= 2)
+                    {
+                        const float fpos = curFrameOf[v] * static_cast<float> (frames - 1);
+                        if (tick.smooth)
+                            newPos = fpos;
+                        else
+                        {
+                            fnewStep = std::min (static_cast<int> (fpos + 1.0e-3f), frames - 1);
+                            newPos = static_cast<float> (fnewStep);
+                        }
+                    }
+                    const Wavetable::KeyPair kOld = wtOld.locate (oldPos);
+                    const Wavetable::KeyPair kNew = wt.locate (newPos);
+                    const float w0 = wtOld.numKeys() > 1 ? kOld.w : 0.0f;
+                    const float w1 = wt.numKeys() > 1 ? kNew.w : 0.0f;
+                    const bool oldExact = (w0 == 0.0f || w0 == 1.0f);
+                    const bool newExact = (w1 == 0.0f || w1 == 1.0f);
+                    const float scaleOld = wtOld.scale();
+                    const float scaleNew = wtScale;
+                    if (oldExact && newExact)
+                    {
+                        const int k0 = w0 == 1.0f ? kOld.a + 1 : kOld.a;
+                        const int k1 = w1 == 1.0f ? kNew.a + 1 : kNew.a;
+                        if (scaleOld == scaleNew)
+                        {
+                            cA16 = wtOld.cycle (k0, level);
+                            cB16 = wt.cycle (k1, level);
+                            wB0 = tStart;
+                            wB1 = tEnd;
+                        }
+                        else
+                        {
+                            multi.mode = StepPlan::kPairScale;
+                            multi.c[0] = wtOld.cycle (k0, level);
+                            multi.c[1] = wt.cycle (k1, level);
+                            multi.scaleOld = scaleOld;
+                            multi.scaleNew = scaleNew;
+                            multi.scale = scaleNew;
+                            wB0 = tStart;
+                            wB1 = tEnd;
+                        }
+                    }
+                    else if (oldExact)
+                    {
+                        const int k0 = w0 == 1.0f ? kOld.a + 1 : kOld.a;
+                        multi.mode = StepPlan::kTriSingleOld;
+                        multi.c[0] = wtOld.cycle (k0, level);
+                        multi.c[1] = wt.cycle (kNew.a, level);
+                        multi.c[2] = wt.cycle (kNew.a + 1, level);
+                        multi.wNew = w1;
+                        multi.scaleOld = scaleOld;
+                        multi.scaleNew = scaleNew;
+                        multi.scale = scaleNew;
+                        wB0 = tStart;
+                        wB1 = tEnd;
+                    }
+                    else if (newExact)
+                    {
+                        const int k1 = w1 == 1.0f ? kNew.a + 1 : kNew.a;
+                        multi.mode = StepPlan::kTriSingleNew;
+                        multi.c[0] = wtOld.cycle (kOld.a, level);
+                        multi.c[1] = wtOld.cycle (kOld.a + 1, level);
+                        multi.c[2] = wt.cycle (k1, level);
+                        multi.wOld = w0;
+                        multi.scaleOld = scaleOld;
+                        multi.scaleNew = scaleNew;
+                        multi.scale = scaleNew;
+                        wB0 = tStart;
+                        wB1 = tEnd;
+                    }
+                    else
+                    {
+                        multi.mode = StepPlan::kQuad;
+                        multi.c[0] = wtOld.cycle (kOld.a, level);
+                        multi.c[1] = wtOld.cycle (kOld.a + 1, level);
+                        multi.c[2] = wt.cycle (kNew.a, level);
+                        multi.c[3] = wt.cycle (kNew.a + 1, level);
+                        multi.wOld = w0;
+                        multi.wNew = w1;
+                        multi.scaleOld = scaleOld;
+                        multi.scaleNew = scaleNew;
+                        multi.scale = scaleNew;
+                        wB0 = tStart;
+                        wB1 = tEnd;
+                    }
+                    if (!tick.smooth && frames >= 2 && t0 + n >= kControlPeriod)
+                        frameIdx[v] = fnewStep;
+                }
+                else if (frames < 2)
                 {
                     cA16 = wt.cycle (0, level);
                     cB16 = nullptr;
@@ -1402,7 +1523,7 @@ public:
 
     struct StepPlan
     {
-        enum Mode : int { kSingle = 0, kPair, kTriSharedMid, kTriSingleOld, kTriSingleNew, kQuad };
+        enum Mode : int { kSingle = 0, kPair, kPairScale, kTriSharedMid, kTriSingleOld, kTriSingleNew, kQuad };
         Mode mode = kSingle;
         int key[4] = {};
         float wOld = 0.0f, wNew = 0.0f;
@@ -1412,7 +1533,7 @@ public:
     {
         StepPlan::Mode mode = StepPlan::kSingle;
         const int16_t* c[4] = {};
-        float wOld = 0.0f, wNew = 0.0f, scale = 0.0f;
+        float wOld = 0.0f, wNew = 0.0f, scale = 0.0f, scaleOld = 0.0f, scaleNew = 0.0f;
     };
     /** Exact key-space crossfade plan between two virtual integer frames `fold` and `fnew` over [tStart, tEnd]. */
     static StepPlan planStepCrossfade (const Wavetable& wt, int fold, int fnew, float tStart, float tEnd) noexcept
@@ -1511,9 +1632,14 @@ public:
 
     static float evalMulti (const MultiCycles& mc, int idx, float fr, float wTk) noexcept
     {
-        const float h0 = hermite (mc.c[0] + idx, fr, mc.scale);
-        const float h1 = hermite (mc.c[1] + idx, fr, mc.scale);
-        const float h2 = hermite (mc.c[2] + idx, fr, mc.scale);
+        const float h0 = hermite (mc.c[0] + idx, fr, mc.scaleOld);
+        if (mc.mode == StepPlan::kPairScale)
+        {
+            const float h1 = hermite (mc.c[1] + idx, fr, mc.scaleNew);
+            return lerp (h0, h1, wTk);
+        }
+        const float h1 = hermite (mc.c[1] + idx, fr, mc.mode == StepPlan::kTriSingleOld ? mc.scaleNew : mc.scaleOld);
+        const float h2 = hermite (mc.c[2] + idx, fr, mc.scaleNew);
         float oldVal, newVal;
         if (mc.mode == StepPlan::kTriSharedMid)
         {
@@ -1532,7 +1658,7 @@ public:
         }
         else
         {
-            const float h3 = hermite (mc.c[3] + idx, fr, mc.scale);
+            const float h3 = hermite (mc.c[3] + idx, fr, mc.scaleNew);
             oldVal = lerp (h0, h1, mc.wOld);
             newVal = lerp (h2, h3, mc.wNew);
         }
@@ -1587,14 +1713,19 @@ public:
         const float32x4_t res = vaddq_f32 (vmulq_f32 (vaddq_f32 (vmulq_f32 (vaddq_f32 (vmulq_f32 (c3, fr), c2), fr), c1), fr), x0);
         return vmulq_f32 (res, vscale);
     }
-    static float32x4_t evalMulti4 (const MultiCycles& mc, int32x4_t idx, float32x4_t fr, float32x4_t wTk, float32x4_t vscale) noexcept
+    static float32x4_t evalMulti4 (const MultiCycles& mc, int32x4_t idx, float32x4_t fr, float32x4_t wTk, float32x4_t vscaleOld, float32x4_t vscaleNew) noexcept
     {
         const int16_t* const b0[4] = { mc.c[0], mc.c[0], mc.c[0], mc.c[0] };
         const int16_t* const b1[4] = { mc.c[1], mc.c[1], mc.c[1], mc.c[1] };
+        const float32x4_t h0 = hermite4 (b0, idx, fr, vscaleOld);
+        if (mc.mode == StepPlan::kPairScale)
+        {
+            const float32x4_t h1 = hermite4 (b1, idx, fr, vscaleNew);
+            return simd::lerp4 (h0, h1, wTk);
+        }
         const int16_t* const b2[4] = { mc.c[2], mc.c[2], mc.c[2], mc.c[2] };
-        const float32x4_t h0 = hermite4 (b0, idx, fr, vscale);
-        const float32x4_t h1 = hermite4 (b1, idx, fr, vscale);
-        const float32x4_t h2 = hermite4 (b2, idx, fr, vscale);
+        const float32x4_t h1 = hermite4 (b1, idx, fr, mc.mode == StepPlan::kTriSingleOld ? vscaleNew : vscaleOld);
+        const float32x4_t h2 = hermite4 (b2, idx, fr, vscaleNew);
         float32x4_t oldVal, newVal;
         if (mc.mode == StepPlan::kTriSharedMid)
         {
@@ -1614,7 +1745,7 @@ public:
         else
         {
             const int16_t* const b3[4] = { mc.c[3], mc.c[3], mc.c[3], mc.c[3] };
-            const float32x4_t h3 = hermite4 (b3, idx, fr, vscale);
+            const float32x4_t h3 = hermite4 (b3, idx, fr, vscaleNew);
             oldVal = simd::lerp4 (h0, h1, vdupq_n_f32 (mc.wOld));
             newVal = simd::lerp4 (h2, h3, vdupq_n_f32 (mc.wNew));
         }
@@ -1742,7 +1873,7 @@ public:
         const float32x4_t pos = vmulq_f32 (q, vdupq_n_f32 (fscale));
         const int32x4_t idx = vminq_s32 (vmaxq_s32 (vcvtq_s32_f32 (pos), vdupq_n_s32 (0)), vdupq_n_s32 (N));
         const float32x4_t fr = vsubq_f32 (pos, vcvtq_f32_s32 (idx));
-        const float32x4_t r = evalMulti4 (mc, idx, fr, vld1q_f32 (wbs), vdupq_n_f32 (mc.scale));
+        const float32x4_t r = evalMulti4 (mc, idx, fr, vld1q_f32 (wbs), vdupq_n_f32 (mc.scaleOld), vdupq_n_f32 (mc.scaleNew));
         vst1q_f32 (dst, vmulq_f32 (r, window));
     }
     /** Four samples of the oversampled path at the phases phs[0 .. 3] (sampleAt () of render () for two phase warps, no cross signal, no filter stage): the phase
@@ -1819,7 +1950,7 @@ public:
         const int32_t kfirst[4] = { 1, 2, 3, 4 };
         int32x4_t vk = vld1q_s32 (kfirst);
         const float32x4_t vinv = vdupq_n_f32 (1.0f / 16777216.0f), vscale = vdupq_n_f32 (fscale), vtwo32 = vdupq_n_f32 (4294967296.0f), vinvP = vdupq_n_f32 (invP);
-        const float32x4_t vmcScale = vdupq_n_f32 (mc.scale);
+        const float32x4_t vmcScaleOld = vdupq_n_f32 (mc.scaleOld), vmcScaleNew = vdupq_n_f32 (mc.scaleNew);
         const float32x4_t vpinc = vdupq_n_f32 (pinc), vdinc = vsubq_f32 (vdupq_n_f32 (cinc), vpinc);
         const float32x4_t vpg = vdupq_n_f32 (pg), vdgl = vsubq_f32 (vdupq_n_f32 (cgl), vpg), vpgr = vdupq_n_f32 (pgr), vdgr = vsubq_f32 (vdupq_n_f32 (cgr), vpgr);
         const int32x4_t vzero = vdupq_n_s32 (0), vN = vdupq_n_s32 (N), vfour = vdupq_n_s32 (4);
@@ -1852,7 +1983,7 @@ public:
                 wkv = vld1q_f32 (wk);
             }
             vk = vaddq_s32 (vk, vfour);
-            const float32x4_t y = evalMulti4 (mc, idx, fr, wkv, vmcScale);
+            const float32x4_t y = evalMulti4 (mc, idx, fr, wkv, vmcScaleOld, vmcScaleNew);
             const float32x4_t gl = vaddq_f32 (vpg, vmulq_f32 (vdgl, t));
             const float32x4_t gr = vaddq_f32 (vpgr, vmulq_f32 (vdgr, t));
             vst1q_f32 (L + k, vaddq_f32 (vld1q_f32 (L + k), vmulq_f32 (y, gl)));
@@ -2049,6 +2180,9 @@ private:
     int historyVoices = 0;
     bool sharedDecimator_ = true;                // setSharedDecimator (): tests only
     bool lowMorphSingle_ = true;                 // setLowMorphSingleCycle (): tier low reads one cycle where the weight of the new one is 1
+    bool tableCrossfade_ = true;                 // setTableCrossfade (): crossfades old -> new table over kControlPeriod on table switch
+    const Wavetable* wtFadeOld = nullptr;        // previous table while crossfading over the control period of a table switch
+    int wtFadeOldFrameIdx[kMaxVoices] = {};      // frame index held on wtFadeOld before the switch
     int morphAge = 0, morphGroups = 1;
     uint64_t step3Reads_ = 0, step4Reads_ = 0;
     uint32_t morphStagger = 0;                   // setMorphStagger ()

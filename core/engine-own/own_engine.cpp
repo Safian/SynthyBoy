@@ -340,6 +340,8 @@ void OwnEngine::publishContent (std::shared_ptr<const ContentSet> set)
     block keeps the set it already pinned, which no publication can free (it is a valid, if one publication old, state: the next block tries again). */
 const ContentSet* OwnEngine::announceContent() noexcept
 {
+    if (controlPos != 0)
+        return contentHeld; // mid-control-period: keep the previous ContentSet pinned until the table-switch crossfade completes at controlPos == 0
     uint32_t tries = 0;
     bool stored = false, settled = false;
     void (*const hook) (void*) = announceHook.load (std::memory_order_acquire);
@@ -1946,8 +1948,8 @@ void OwnEngine::process (const Event* events, int numEvents, float* left, float*
             spectralScratch->startCache = spectralStartCacheOn.load (std::memory_order_relaxed);
             spectralScratch->start.beginTick();
             controlTick();
-            // the voices rebound to the set of this block in the tick: the set pinned before it is no longer referenced (it stayed pinned for the voices that were bound to it until now)
-            contentHold[contentHeldSlot ^ 1].store (nullptr, std::memory_order_release);
+            // contentHold[contentHeldSlot ^ 1] remains pinned across the voices' render of this control period so any table-switch crossfade
+            // reading the prior ContentSet's userTable stays valid until controlPos wraps to 0.
             // everything below that reads only parameters (and the global modulation) is redone only when one of them changed since the last period
             const uint32_t mask = effectiveFxMask (fxMask.load (std::memory_order_relaxed), base[fxReverbForce] >= 0.5f);
             // the FX budget: admitted again only when the snapshot of the parameters (the effect configuration), the mask or the budget changed; the chains see a changed result like a changed parameter
@@ -2490,6 +2492,8 @@ void OwnEngine::process (const Event* events, int numEvents, float* left, float*
             for (int i = 0; i < n; ++i)
                 left[pos + i] = 0.5f * (left[pos + i] + monoRight[i]);
         controlPos = (controlPos + n) % kControlPeriod;
+        if (controlPos == 0)
+            contentHold[contentHeldSlot ^ 1].store (nullptr, std::memory_order_release);
         pos = end;
     }
     if (blockClipped)
