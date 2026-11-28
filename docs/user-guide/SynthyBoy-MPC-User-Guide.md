@@ -430,7 +430,7 @@ In the picture the power button is dim: the Sub is off in the Init sound.
 
 - Display: one cycle of the waveform.
 - TUNE: CRS (Sub Coarse, -48 .. +48 semitones), **ENV 1** and **MONO** (LED switches: Env 1 shapes the Sub; MONO).
-- PHASE: SAMPLE START (where in its cycle the waveform starts at note on; 0 .. 360 degrees shown), **FREE RUN** (LED switch; the parameter is "Sub Phase Contiguous").
+- PHASE: PHASE (0 .. 360 degrees shown), **FREE RUN** (LED switch; the parameter is "Sub Phase Contiguous").
 - ROUTING: DEST (Filter 1, Filter 2, Filters 1+2, Effects only, Direct out, Filter blend, None; default Effects only), BLEND (0 .. 100 percent), BUS 1, BUS 2 (0 .. 100 percent).
 - Q groups: header (waveform, OCT, PAN, LEVEL), TUNE, PHASE, ROUTING.
 

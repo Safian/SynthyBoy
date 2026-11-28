@@ -1615,7 +1615,7 @@ private:
         {
             bind (main_, kBasic + 3, T::Number, "octave", "OCT");
             bind (main_, kPanel + static_cast<int> (PanelSlot::SubCrs), T::Dial, "tune", "CRS");
-            bind (main_, kPanel + static_cast<int> (PanelSlot::SubPhase), T::Dial, "phase", "SAMPLE START");
+            bind (main_, kPanel + static_cast<int> (PanelSlot::SubPhase), T::Dial, "phase", "PHASE");
         }
         else
         {
