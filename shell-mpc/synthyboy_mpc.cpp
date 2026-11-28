@@ -1754,6 +1754,7 @@ struct PluginInstance
     bool choiceItems (int hostIndex, nativeui::choicelist::Items& items, int& current) const;
     bool buildWarpItems (int paramIndex, nativeui::choicelist::Items& items, int& current) const;
     static bool isWarpTypeParam (int paramIndex) noexcept;
+    void applyChoiceSelection (AEffect* e, int handle, float chosen);
     void choiceListPoll (AEffect* e);
     void choiceListPublish() noexcept;
     /** Stores the 0/1 flags of the open list page (nativeui::liststate) and marks the cells due when they changed; the caller holds choiceListMutex. */
@@ -6381,6 +6382,8 @@ static void pluginSetParameter(AEffect* e, VstInt32 index, float parameter)
                     const int field = offset - nativeui::kModBoardControl;
                     if (field >= nativeui::modboard::ListGate || field == nativeui::modboard::Gate)
                         return;
+                    if (field >= nativeui::modboard::ListRow && parameter < 0.5f)
+                        return;
                     const auto link = inst->nativeModBoard.at (field);
                     inst->nativeModBoard.post (link, parameter);
                     return;
@@ -7226,8 +7229,40 @@ void PluginInstance::choiceListClose() noexcept
       IInstance::nativeScreenShown; without the overlay nothing tells the page and the list stays until a row, BACK or a new opener), or when the control no longer lists the same rows.
     - Takes the latest opener (a new one replaces an open list), builds its rows (choiceItems) and opens on the page of the current row; a control that lists nothing opens nothing.
     - Takes one gesture of the list cells: a row applies its value and closes, BACK closes, PREVIOUS / NEXT page, GROUPS does nothing.
-    A row is applied as the host's own write of that value to the control's handle: pluginSetParameter, the same path (the native handle's post to its page, the engine parameter's write); an engine
-    parameter then goes through uiDirty so that "page writes" (uiPoll) tells the host (audioMasterAutomate), a native handle is reported by its own poll once its page applied it. */
+    A row is applied via applyChoiceSelection: standalone Osc A/B/C setting and Osc Detail menu handles write their bound engine target directly (uiWrite) and mark the bank report due (so opening Choice List or disabling the overlay cannot drop the choice); engine parameters and other handles go through pluginSetParameter + uiDirty. */
+void PluginInstance::applyChoiceSelection (AEffect* e, int handle, float chosen)
+{
+    if (isNativeUiParam (handle))
+    {
+        const int offset = handle - nativeUiBase();
+        if (const int field = nativeOscSettingField (offset); field >= 0)
+        {
+            const auto cell = nativeOscSettings.at (field).cell();
+            if (cell.target >= 0 && nativeOsc.snapshot().powered()
+                && cell.kind != nativeui::osc::SettingsSource && cell.kind != nativeui::osc::SettingsAction
+                && cell.kind != nativeui::osc::SettingsOctave && cell.kind != nativeui::osc::SettingsType)
+            {
+                uiWrite (cell.target, chosen);
+                preparedOscSettingsDue.store (true, std::memory_order_release);
+                return;
+            }
+        }
+        if (nativeui::isOscDetailOffset (offset) && offset - nativeui::kOscDetail >= nativeui::oscdetail::kMenusBase)
+        {
+            const auto cell = oscDetailCell (offset - nativeui::kOscDetail);
+            if (cell.target >= 0 && cell.kind >= nativeui::oscdetail::kFirstMenuKind)
+            {
+                uiWrite (cell.target, chosen);
+                preparedOscDetailDue.store (true, std::memory_order_release);
+                return;
+            }
+        }
+    }
+    pluginSetParameter (e, handle, chosen);
+    if (handle < static_cast<int> (synthyboy::paramCount()))
+        uiDirty[handle >> 6].fetch_or (uint64_t { 1 } << (handle & 63), std::memory_order_release);   // the host learns the engine write (uiPoll)
+}
+
 void PluginInstance::choiceListPoll (AEffect* e)
 {
     namespace cl = nativeui::choicelist;
@@ -7302,11 +7337,7 @@ void PluginInstance::choiceListPoll (AEffect* e)
             int current = 0;
             const uint32_t opened = session.signature();
             if (choiceItems (handle, *choiceCheck, current) && choiceCheck->signature() == opened)
-            {
-                pluginSetParameter (e, handle, chosen);
-                if (handle < static_cast<int> (synthyboy::paramCount()))
-                    uiDirty[handle >> 6].fetch_or (uint64_t { 1 } << (handle & 63), std::memory_order_release);   // the host learns the engine write (uiPoll)
-            }
+                applyChoiceSelection (e, handle, chosen);
         }
         return;
     }
