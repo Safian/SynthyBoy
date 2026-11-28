@@ -647,3 +647,5 @@ The standalone SOURCE drawer uncovered a second case. On d7bda6a435b3 the RND 1 
   - Skin round 2 (per-row tile variants carrying only reachable menu kinds, real nodes 3631 -> 2631, commit `8cd10a2d`): `Env -> Osc` 1.10–1.12 s (cold first 1.48 s), `Osc -> Env` 0.55–0.57 s.
   - Not verified on device: appearance of the translucent veil on an oscillator switched off, and the detail pages themselves (body taps did not register via mtouch during the run).
 
+
+**3D wavetable waterfall on the XL (2026-11-29).** Package `claude-project-thread-0h6yaw-6705e1e9-aarch64` (24 frames in the waterfall, full detail). A Frame sweep by hand on Osc A in 3D: 165 pictures, mean helper render time 5.20 ms, 89 % under 10 ms, the slowest one 18-19 ms (1 ms histogram buckets of `gpu_render_hist_ms`); the owner saw it as smooth. Before the sweep, mixed Play and Osc A use: 796 pictures, mean 2.40 ms. Not measured: frames per second during the sweep, the Key 61. `measured: .hw-local/mpc-perf/xl-wave3d-20261129/`
