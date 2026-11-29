@@ -725,7 +725,7 @@ private:
     bool editShown() const noexcept { return editShown_ && ! random(); }
 
 
-    void updateHostedEditor (IInstanceView& inst, UiStack& stack, int highlight, double nowMs,
+    void updateHostedEditor (IInstanceView& inst, UiStack& stack, int /*highlight*/, double nowMs,
                              const synthyboy::LiveValues* live, bool refresh)
     {
         const auto useNative = [&]
@@ -735,7 +735,7 @@ private:
         const auto pull = [&]
         {
             nativePage_ = useNative();
-            update (inst, highlight, stack, nowMs, live);
+            update (inst, stack, nowMs, live);
         };
         if (refresh || nativePage_ != useNative())
             pull();
