@@ -1,27 +1,39 @@
 # FX screen
 
-**Tab:** FX (`fx`, function key FX): one tab body. **Picture:** `../../screens/fx.jpg`.
+**Tab:** FX (`fx`, function key FX): one tab body. **Picture:** `../../screens/fx.jpg`. Design and work split: [../../review/fx-chain-redesign-plan.md](../../review/fx-chain-redesign-plan.md).
 
 ## What it shows
 
-`fxNativeEditorSurface` (0 0 1280 628) holds the whole editor: the 32 header items (`fxNativeHeader`: power, rack, page, remove), the effect chain (`fxNativeChainRow`, `fxNativeChainCard`, add menu `fxNativeChainAdd`, filtered add, BACK, page buttons, move image), the gallery rows (`fxNativeGalleryRow1/2`, `fxNativeGalleryCard`), three band lanes of a splitter (`fxNativeBandLane`, `fxNativeBandCard`) and the parameter cells of the selected effect (`fxNativeParameterCells`; cell kinds Uni, Bi, Switch, Choice, Number, ReadOnly, each with an inactive twin). Choice, rack and add cells open the shared `MenuOverlay` popup (`nativeListOverlay` via `Show Overlay` and `ListOpen`; [AGENTS.md](../../../AGENTS.md#lists-owner-2026-11-28-popup-decision-2026-11-29)). The tab adds the markers, the instance picture, the gallery headline `FX Native Gallery Headline` and the sentinel. The effect display is drawn by the plugin ([../fx-display.md](../fx-display.md)). Racks: Main, Bus 1, Bus 2.
+The screen is three stacked bands on the 1280 x 628 tab (the skin is rewritten to this layout; the skin file is the source, this page describes what the plugin and the components provide; node counts below are the PLAN targets, UNSURE until measured on a device):
+
+1. **Header `EFFECT`** (`fxHeader`, the standard 1280 x 56 header, [../header.md](../header.md)): the title `EFFECT`, the rack view switch `MAIN | BUS 1 | BUS 2` (the chain below shows that one serial rack; `nativeui::fxheader::ActiveRack`), and on the right four 40 x 40 icon buttons for the selected effect: `<` and `>` (move one place earlier or later in its rack, a bypassed effect too; enabled only when `CanMoveLeft` / `CanMoveRight` is 1), power and trash (`fxheader::Remove`: a pool slot is freed, a module of the fixed chain is switched off). Inside the chain of a splitter band the rack switch is replaced by `< SPLITTER` (`ExitBand`) and the band path. One header serves every effect: the plugin retargets its handles to the selected effect (no 32 per-effect copies). Icons: [../icon_button.md](../icon_button.md).
+2. **Chain row** (`fxChainRow`, `0 64 1280 96`): up to eight effect tiles of the viewed rack ([../fx_chain_tile.md](../fx_chain_tile.md)) with cyan connectors and the `+` tile. A tap on a tile selects it (the window of eight slides with the selection: `FxUi::windowStart`). The `+` tile (`fxchain::Menu`, `kSlotHandles` slot of the choice list) opens the shared list popup `nativeListOverlay` ([AGENTS.md](../../../AGENTS.md#lists-owner-2026-11-28-popup-decision-2026-11-29)); the chosen type is added at the end of the viewed rack (a band: at the end of the band) by `FxUi::addEffect`. There is no gallery any more: the 16 effect types are rows of that list.
+3. **Effect panel** (`fxEffectPanel`, [../fx_panel.md](../fx_panel.md)): title bar, up to three sub-tabs (`fxheader::Page`, labels from `Tab0Label..Tab2Label`), the rack dropdown (moves the effect to another rack, the view follows: `FxUi::moveToRack`), up to four choice dropdowns (`Choice0..3`, each opens `nativeListOverlay`), the display window (292 x 248, drawn by the plugin: [../fx-display.md](../fx-display.md)) and up to ten dial or toggle slots in two rows of five ([../fx_dial_pill.md](../fx_dial_pill.md)). The kinds of a slot: Uni dial, Bi dial, Toggle, Number (`kFxSlotUniDial`, `kFxSlotBiDial`, `kFxSlotToggle`, `kFxSlotNumber`). A veil dims the panel while the effect is off (`kFxEditorPower`).
+
+A splitter selects layout 2 (`SplitterLanes`): the panel body shows two or three band lanes (`band_lane`, `nativeui::fxbands`, [../../../components/native/band_lane/catalog.json](../../../components/native/band_lane/catalog.json)) instead of the display; a lane tile or its ADD opens the chain of that band (engine racks 3 .. 9).
+
+Racks: Main, Bus 1, Bus 2 (`synthyboy::kNumPoolRacks` = 3); an effect of the fixed chain can also sit in a band rack (`kNumFxRacks` = 10).
 
 ## Definitions
 
-`skin/defs_fx.json` (30). Which cells exist for an effect is a table (`shell-mpc/ui/fx_layout.h`, `native_fx_cells.h` `kFxLayouts`, `kFxLayoutLast` layouts); a cell's kind is `kFxHidden`, `kFxDial`, `kFxToggle` or a domain choice (`FxDomain`).
+`skin/defs_fx.json` (being rewritten by another track; do not describe node counts from it). Which cells exist for an effect is a table: `shell-mpc/ui/fx_layout.h` and `native_fx_cells.h` `kFxLayouts` (`kFxLayoutLast` layouts: 0 empty, 1 effect panel, 2 splitter lanes); a cell's kind is `kFxHidden`, `kFxDial`, `kFxToggle` or a domain choice (`FxDomain`). Plan target for the whole tab: 366 expanded nodes including `repeats`, from 3,132 (PLAN; UNSURE until measured, see [../../review/page-load-pattern.md](../../review/page-load-pattern.md)).
 
 ## Data
 
-Blocks of `shell-mpc/native_ui_params.h`: `kFxValueBase`, `kFxKindBase`, `kFxLayout`, `kFxDomainBase`, `kFxBipolar`, `kFxHeader` (`fxheader`, `native_fx_header.h`), `kFxChain` (`native_fx_chain.h`), `kFxBandBase`, `kFxBandMode`, `kFxBandLanes` (`fxbands`, `native_fx_bands.h`), `kFxEditorPower`.
+Blocks of `shell-mpc/native_ui_params.h`: `kFxValueBase`, `kFxKindBase`, `kFxLayout`, `kFxDomainBase`, `kFxBipolar`, `kFxHeader` (`fxheader`, `native_fx_header.h`: Source, Layout, Power, Rack, Page, Remove, MoveLeft, MoveRight, CanMoveLeft, CanMoveRight, ActiveRack, InBand, ExitBand, TabCount, tab labels, Choice0..3 with their gates, Title, Notice, BandPath, HasSelection), `kFxChain` (`native_fx_chain.h`: View, Count, Select, Power, Icon, Selected, Menu; 8 visible slots, 16 chain slots, 16 types), `kFxBandBase`, `kFxBandMode`, `kFxBandLanes` (`fxbands`, `native_fx_bands.h`), `kFxEditorPower`. The handle contract of the redesign: plan section 3.3.
 
 ## Tab exit and page loading
 
-On leaving the tab (`FxUi::leftTab`, `shell-mpc/overlay/fx_ui.h:148-155`), the gallery title text is cleared and all four banks are torn down (`setNativeFxCells(0, nullptr)`, `setNativeFxHeader({})`, `setNativeFxChain({})`, `setNativeFxBands({})`). There is no read-only display cache on exit yet. On the display thread, `nativeUiPoll` publishes parameter and chain values.
+Leaving the tab (`FxUi::leftTab`, `shell-mpc/overlay/fx_ui.h`) calls `suspendNativeFx()` and `setUiFullOpen(false)`: the four banks (cells, header, chain, bands) disarm their writes but keep the published values, kinds, texts and icons readable (page-load pattern rule 6); nothing is reset to 0 or empty. The next publish renews the input revisions (`renewInputRevisions()`) so a gesture of the previous visit cannot be applied.
+
+Cold pre-population (rule 7): `Controller`-independent `FxUi::prepareSnapshot` builds the Main rack with its first effect selected (or the empty chain with its `+` tile) and publishes it read-only through a private view; `prepareFxPresentation()` (`shell-mpc/synthyboy_mpc.cpp`, called from `preparePlayPresentation()` at start, on `effSetProgram` and on chunk restore) runs it under `fxPresentationMutex`. It claims no gesture, no Q group and no root frame, and leaves a live FX tab alone.
+
+Paint window (rule 9): a change of `kFxLayout` or `kFxHeader` that goes to a value above 0 arms `nativePagePaintUntil` (`switchingFxLayout` in `reportNativeValue`); the Q-name refresh of a settled FX card goes through `requestNativeControlNames()`. Device timing of the new tab: not measured, UNSURE.
 
 ## Q groups
 
-The rows of four values of the open effect that are on the editor page (first and second row, or three rows without a display).
+The rows of four values of the open effect that are on the editor page (first and second row of the ten slots, ordered by panel then reading order; view-local choices such as the compressor `Band` take no Q slot). Per effect: plan section 5.
 
 ## C++ owners
 
-`shell-mpc/overlay/fx_ui.h`, `fx_editor_model.h`; `shell-mpc/native_fx_cells.h`, `native_fx_header.h`, `native_fx_chain.h`, `native_fx_bands.h`; `shell-mpc/ui/fx_layout.h`, `fx_display.h`, `fx_gallery_picture.h`. Retired unreferenced C++ symbols: `kElementFx`, `listOpen`, `Layout::defaultRows`, and `Kind::List` (`c188ec59`).
+`shell-mpc/overlay/fx_ui.h`, `fx_editor_model.h`; `shell-mpc/native_fx_cells.h`, `native_fx_header.h`, `native_fx_chain.h`, `native_fx_bands.h`; `shell-mpc/ui/fx_layout.h`, `fx_display.h`. The gallery picture header (`fx_gallery_picture.h`) is deleted. Retired unreferenced C++ symbols: `kElementFx`, `listOpen`, `Layout::defaultRows`, and `Kind::List` (`c188ec59`).
