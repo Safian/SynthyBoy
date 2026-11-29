@@ -5282,7 +5282,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "1060 188 96 40",
+        "bounds": "1060 203 96 40",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/8/9/Parameter 2978"
         ]
@@ -5318,7 +5318,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "1060 188 96 40",
+        "bounds": "1060 237 96 40",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/5/9/Parameter 2978"
         ]
@@ -5354,7 +5354,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "1160 188 96 40",
+        "bounds": "1160 237 96 40",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/5/9/Parameter 2978"
         ]
@@ -5390,7 +5390,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "1060 188 96 40",
+        "bounds": "1060 237 96 40",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/7/9/Parameter 2978"
         ]
@@ -5426,7 +5426,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "1160 188 96 40",
+        "bounds": "1160 237 96 40",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/7/9/Parameter 2978"
         ]
@@ -5530,7 +5530,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "1160 188 96 40",
+        "bounds": "1160 203 96 40",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/8/9/Parameter 2978"
         ]
@@ -5566,7 +5566,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "1060 238 196 40",
+        "bounds": "1060 270 196 40",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/8/9/Parameter 2978"
         ]
@@ -8449,70 +8449,6 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Osc Native Settings",
-        "type": "oscNativeSettingsLayer",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 2978"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 1280 628",
-        "additionalInvalidatingHandles": [
-         "NonZero/Parameter 2978"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Osc Native Detail",
-        "type": "oscNativeDetail",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 3334"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Children",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 1280 628",
-        "additionalInvalidatingHandles": [
-         "NonZero/Parameter 3334"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
         "name": "Osc Native Tune",
         "type": "NativeActive oscNativeTune",
         "data": {
@@ -8591,6 +8527,70 @@
         "additionalInvalidatingHandles": [
          "RangedEnabling/1/3/5/Parameter 2876",
          "NonZero/Parameter 2978"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Osc Native Settings",
+        "type": "oscNativeSettingsLayer",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 2978"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 0 1280 628",
+        "additionalInvalidatingHandles": [
+         "NonZero/Parameter 2978"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Osc Native Detail",
+        "type": "oscNativeDetail",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 3334"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Children",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 0 1280 628",
+        "additionalInvalidatingHandles": [
+         "NonZero/Parameter 3334"
         ]
        }
       }
@@ -8988,8 +8988,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "tune_track_on_196x40_disabled.png",
-         "offImage": "tune_track_off_196x40_disabled.png",
+         "onImage": "tune_track_on_196x40.png",
+         "offImage": "tune_track_off_196x40.png",
          "buttonId": 1,
          "numButtonsInGroup": 1,
          "handleName": "Data",
@@ -9025,8 +9025,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "tune_track_on_196x56_disabled.png",
-         "offImage": "tune_track_off_196x56_disabled.png",
+         "onImage": "tune_track_on_196x56.png",
+         "offImage": "tune_track_off_196x56.png",
          "buttonId": 1,
          "numButtonsInGroup": 1,
          "handleName": "Data",
@@ -16274,7 +16274,7 @@
            "style": "SemiBold",
            "height": 19.8
           },
-          "colour": "ff5d6578",
+          "colour": "ffb9bdc9",
           "justification": "left verticallyCentred",
           "case": "Original"
          },
@@ -16311,7 +16311,7 @@
            "style": "SemiBold",
            "height": 33.5
           },
-          "colour": "ff5d6578",
+          "colour": "ffb9bdc9",
           "justification": "horizontallyCentred verticallyCentred",
           "case": "Original"
          },
@@ -17121,7 +17121,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "33 28 76 76"
+        "bounds": "105 28 76 76"
        }
       },
       {
@@ -17158,7 +17158,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "6 104 130 18"
+        "bounds": "78 104 130 18"
        }
       },
       {
@@ -17195,7 +17195,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "6 122 130 24"
+        "bounds": "78 122 130 24"
        }
       }
      ]

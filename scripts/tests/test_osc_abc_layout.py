@@ -169,6 +169,13 @@ class OscAbcLayoutTests(unittest.TestCase):
                 out[_data(entry)] = (entry["componentData"]["type"], _bounds(entry))
         return out
 
+    def test_single_dial_panel_stands_in_the_middle(self):
+        # PHASE alone (sample, spectral) and RAND alone (multisample): the 130 px cell (and its 76 px dial) is centred in the 286 px panel, like abcpage::singleOf
+        parts = {c["componentData"]["name"]: _bounds(c) for c in self.defs["oscPanelDial_286"]["componentsData"]}
+        self.assertEqual(parts["knob"], (105, 28, 76, 76))
+        self.assertEqual(parts["name"][0] + parts["name"][2] // 2, 143)
+        self.assertEqual(parts["value"][0] + parts["value"][2] // 2, 143)
+
     def test_blocks_are_one_row_of_panels_and_where_the_cpp_table_says(self):
         uni, pair, single, warp, dials, off = ("oscPanelUnison", "oscPanelPair_286", "oscPanelDial_286", "oscPanelWarp_302", "oscWarpDials_two", "oscWarpDial_off")
         # wavetable, sample, spectral, multisample: UNISON | PHASE (or RAND) | WARP 1 | WARP 2; the warp panel with type None keeps its place, its dial cell is the read-only twin (does not move)
@@ -191,8 +198,8 @@ class OscAbcLayoutTests(unittest.TestCase):
         self.assertEqual(self._blocks(8, 3)["OscAbc14"], (single, PHASE))                        # RAND
         # the right column: the position panel (dial and value, MAP on the wavetable page) + the type controls / page buttons (OPTIONS / DETAIL are in the header)
         right = {4: set(), 5: {"OscX1", "OscX2"}, 7: {"OscX3", "OscX4"}, 8: {"OscX0", "OscX11", "OscX12"}, 6: {"OscX5", "OscX6", "OscX13", "OscX17"}}
-        rows = {"OscX0": (1060, 188, 96, 40), "OscX11": (1160, 188, 96, 40), "OscX12": (1060, 238, 196, 40), "OscX1": (1060, 188, 96, 40), "OscX2": (1160, 188, 96, 40),
-                "OscX3": (1060, 188, 96, 40), "OscX4": (1160, 188, 96, 40), "OscX5": (1060, 188, 96, 40), "OscX6": (1160, 188, 96, 40), "OscX13": (1060, 238, 196, 40), "OscX17": (1060, 288, 196, 40)}
+        rows = {"OscX0": (1060, 203, 96, 40), "OscX11": (1160, 203, 96, 40), "OscX12": (1060, 270, 196, 40), "OscX1": (1060, 237, 96, 40), "OscX2": (1160, 237, 96, 40),
+                "OscX3": (1060, 237, 96, 40), "OscX4": (1160, 237, 96, 40), "OscX5": (1060, 188, 96, 40), "OscX6": (1160, 188, 96, 40), "OscX13": (1060, 238, 196, 40), "OscX17": (1060, 288, 196, 40)}
         for view, handles in right.items():
             cells = self._blocks(view, 3)
             for handle in handles:

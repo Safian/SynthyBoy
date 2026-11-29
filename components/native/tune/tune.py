@@ -230,7 +230,7 @@ def _gradient_button_face(size, scale, pad, *, pressed=False):
                          fill=(_style_rgb("button.gradient.top"), _style_rgb("button.gradient.bottom")))
 
 
-def render_tune_track_button(active=True, width=DEFAULT_COL_WIDTH, height=DEFAULT_BTN_HEIGHT, scale=_style_size('tune.tune_track_button.geometry'), font_em=None, disabled=False):
+def render_tune_track_button(active=True, width=DEFAULT_COL_WIDTH, height=DEFAULT_BTN_HEIGHT, scale=_style_size('tune.tune_track_button.geometry'), font_em=None):
     """Render the TRACK toggle button face image with cyan LED indicator dot. font_em: the text size in px (default font.label; the Osc page uses osc.font_em.dial_value)."""
     w, h = width * scale, height * scale
     im = Image.new("RGBA", (w, h), _style_rgba("ink.black", _style_opacity("transparent")))
@@ -265,12 +265,7 @@ def render_tune_track_button(active=True, width=DEFAULT_COL_WIDTH, height=DEFAUL
         font=font_btn,
         anchor="lm",
     )
-    im = im.resize((width, height), Image.Resampling.LANCZOS)
-    if disabled:   # the off state of the Osc page: grey (style.dim_artwork) and darkened to the level of the veiled panels
-        from components.style import dim_artwork
-        im = dim_artwork(im)
-        im.putdata([(r * 6 // 10, g * 6 // 10, b * 6 // 10, a) for r, g, b, a in im.getdata()])
-    return im
+    return im.resize((width, height), Image.Resampling.LANCZOS)
 
 
 def write_tune_assets(skins_dir, field_h=DEFAULT_FIELD_HEIGHT, box_width=DEFAULT_BOX_WIDTH):

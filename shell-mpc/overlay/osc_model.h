@@ -333,25 +333,28 @@ constexpr Rect voicesOf (const Rect& b) noexcept { return { b.x + kVoicesX, b.y 
 constexpr Rect warpChoiceOf (const Rect& b) noexcept { return { b.x + kDropX, b.y + kDropY, kDropW, kDropH }; }
 /** The dial with its name and value under it, first (0) and second (1) of a block of two. */
 constexpr Rect pairOf (const Rect& b, int which) noexcept { return { b.x + (b.w / 2 - kCellW) / 2 + which * (b.w / 2), b.y + kCellY, kCellW, kCellH }; }
+/** The only dial of a block (PHASE alone on sample / spectral, RAND alone on multisample): the cell stands in the middle of the block. */
+constexpr Rect singleOf (const Rect& b) noexcept { return { b.x + (b.w - kCellW) / 2, b.y + kCellY, kCellW, kCellH }; }
 /** The dials of a warp block with their labels at their side: the amount (0) and the phase (1). */
 constexpr Rect warpDialOf (const Rect& b, int which) noexcept { return { b.x + kDropX + which * kSideDialW, b.y + kSideDialY, kSideDialW, kSideDialH }; }
 /** The three dials of the granular VARIATION block (98 x 118 cells). */
 constexpr Rect tripleOf (const Rect& b, int which) noexcept { return { b.x + 2 + which * 100, b.y + kCellY, 98, kCellH }; }
 /** The controls of the right column that the removed page held, and the page buttons it carried (the places by type; an empty rectangle: the control is not on the page of this type). */
 enum Extra : int { ExEnv, ExRegion, ExSlice, ExFilter, ExScan, ExGrain, ExWindow, ExOptions, ExVelOverride, ExVelTrack, ExVoices, ExLenRand, ExPanRand, ExLvlRand, ExLoop, kExtras };
-constexpr int kColX0 = 1060, kColX1 = 1160, kBtnW = 96, kWideW = 196, kRowH = 40, kRow0 = 188, kRow1 = 238, kRow2 = 288;   // half-width cells (96) at 1060 and 1160, wide cells (196) at 1060; TRACK of the other types stands at y 338
+constexpr int kColX0 = 1060, kColX1 = 1160, kBtnW = 96, kWideW = 196, kRowH = 40, kRow0 = 188, kRow1 = 238, kRow2 = 288;   // half-width cells (96) at 1060 and 1160, wide cells (196) at 1060; TRACK of the other types stands at y 338 (granular: rows 188 / 238 / 288)
+constexpr int kPairRowMulti = 203, kVelTrackRow = 270, kPairRowSingle = 237;   // the controls are spread evenly between the dial (bottom 176) and TRACK (top 338): multisample two rows (gaps 27), sample and spectral one row (gaps 61)
 constexpr Rect extraRect (int kindIndex, int which) noexcept   // kindIndex: Kind (0 wavetable, 1 multisample, 2 granular, 3 sample, 4 spectral)
 {
     const bool multi = kindIndex == 1, gran = kindIndex == 2, sample = kindIndex == 3, spec = kindIndex == 4;
     switch (which)
     {
-        case ExEnv: return multi ? Rect { kColX0, kRow0, kBtnW, kRowH } : Rect {};
-        case ExVelOverride: return multi ? Rect { kColX1, kRow0, kBtnW, kRowH } : Rect {};
-        case ExVelTrack: return multi ? Rect { kColX0, kRow1, kWideW, kRowH } : Rect {};
-        case ExRegion: return sample ? Rect { kColX0, kRow0, kBtnW, kRowH } : Rect {};
-        case ExSlice: return sample ? Rect { kColX1, kRow0, kBtnW, kRowH } : Rect {};
-        case ExFilter: return spec ? Rect { kColX0, kRow0, kBtnW, kRowH } : Rect {};
-        case ExScan: return spec ? Rect { kColX1, kRow0, kBtnW, kRowH } : Rect {};
+        case ExEnv: return multi ? Rect { kColX0, kPairRowMulti, kBtnW, kRowH } : Rect {};
+        case ExVelOverride: return multi ? Rect { kColX1, kPairRowMulti, kBtnW, kRowH } : Rect {};
+        case ExVelTrack: return multi ? Rect { kColX0, kVelTrackRow, kWideW, kRowH } : Rect {};
+        case ExRegion: return sample ? Rect { kColX0, kPairRowSingle, kBtnW, kRowH } : Rect {};
+        case ExSlice: return sample ? Rect { kColX1, kPairRowSingle, kBtnW, kRowH } : Rect {};
+        case ExFilter: return spec ? Rect { kColX0, kPairRowSingle, kBtnW, kRowH } : Rect {};
+        case ExScan: return spec ? Rect { kColX1, kPairRowSingle, kBtnW, kRowH } : Rect {};
         case ExGrain: return gran ? Rect { kColX0, kRow0, kBtnW, kRowH } : Rect {};
         case ExWindow: return gran ? Rect { kColX1, kRow0, kBtnW, kRowH } : Rect {};
         case ExVoices: return gran ? Rect { kColX0, kRow1, kWideW, kRowH } : Rect {};
@@ -508,8 +511,12 @@ inline FullLayout layoutFull (const Rect& rect, const FullState& s, const bool* 
             const Rect first = a::pairOf (phase, 0), second = a::pairOf (phase, 1);
             L.tStartPhase = { x + first.x, y + first.y, first.w, first.h };
             L.tRandomPhase = { x + second.x, y + second.y, second.w, second.h };
-            if (s.kind == Kind::Multisample)   // the multisample page has RAND only: its dial stands at the left of the block
-                L.tRandomPhase = { x + first.x, y + first.y, first.w, first.h };
+            if (s.kind == Kind::Sample || s.kind == Kind::Spectral || s.kind == Kind::Multisample)   // PHASE alone (sample, spectral) or RAND alone (multisample): the dial stands in the middle of the block
+            {
+                const Rect one = a::singleOf (phase);
+                L.tStartPhase = L.tRandomPhase = Rect {};
+                (s.kind == Kind::Multisample ? L.tRandomPhase : L.tStartPhase) = { x + one.x, y + one.y, one.w, one.h };
+            }
             L.tOct = { x + a::kTuneOct.x, y + a::kTuneOct.y, a::kTuneOct.w, a::kTuneOct.h };
         }
         else

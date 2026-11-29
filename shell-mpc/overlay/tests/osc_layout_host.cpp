@@ -398,11 +398,11 @@ void testPage()
     check (ex (g, a::ExGrain) == Rect { 1060, 188, 96, 40 } && ex (g, a::ExWindow) == Rect { 1160, 188, 96, 40 } && ex (g, a::ExVoices) == Rect { 1060, 238, 196, 40 } && ex (g, a::ExLoop) == Rect { 1060, 288, 196, 40 }
            && ex (g, a::ExLenRand) == Rect { 968, 434, 98, 118 } && ex (g, a::ExPanRand) == Rect { 1068, 434, 98, 118 } && ex (g, a::ExLvlRand) == Rect { 1168, 434, 98, 118 }, "table: granular right column and the VARIATION block");
     const OscFullView mu = pageOf (Instance::B, Kind::Multisample, true, true), sa = pageOf (Instance::B, Kind::Sample, true, true), sp = pageOf (Instance::C, Kind::Spectral, true, true);
-    check (ex (mu, a::ExEnv) == Rect { 1060, 188, 96, 40 } && ex (mu, a::ExVelOverride) == Rect { 1160, 188, 96, 40 } && ex (mu, a::ExVelTrack) == Rect { 1060, 238, 196, 40 }, "table: multisample right column");
-    check (ex (sa, a::ExRegion) == Rect { 1060, 188, 96, 40 } && ex (sa, a::ExSlice) == Rect { 1160, 188, 96, 40 } && ex (sp, a::ExFilter) == Rect { 1060, 188, 96, 40 } && ex (sp, a::ExScan) == Rect { 1160, 188, 96, 40 }, "table: sample and spectral right column");
+    check (ex (mu, a::ExEnv) == Rect { 1060, 203, 96, 40 } && ex (mu, a::ExVelOverride) == Rect { 1160, 203, 96, 40 } && ex (mu, a::ExVelTrack) == Rect { 1060, 270, 196, 40 }, "table: multisample right column");
+    check (ex (sa, a::ExRegion) == Rect { 1060, 237, 96, 40 } && ex (sa, a::ExSlice) == Rect { 1160, 237, 96, 40 } && ex (sp, a::ExFilter) == Rect { 1060, 237, 96, 40 } && ex (sp, a::ExScan) == Rect { 1160, 237, 96, 40 }, "table: sample and spectral right column");
     // the other types: the same four blocks as the wavetable page (UNISON | PHASE or RAND | WARP 1 | WARP 2)
     check (rel (sa.layout().cells.unisonCount) == Rect { 48, 560, 252, 40 } && rel (sa.layout().cells.warpType[0]) == Rect { 660, 440, 282, 40 } && rel (sa.layout().cells.warpType[1]) == Rect { 976, 440, 282, 40 }, "table: sample blocks");
-    check (rel (sa.layout().tStartPhase) == Rect { 356, 434, 130, 118 } && rel (mu.layout().tRandomPhase) == Rect { 356, 434, 130, 118 }, "table: sample PHASE and multisample RAND in block 1");
+    check (rel (sa.layout().tStartPhase) == Rect { 428, 434, 130, 118 } && rel (mu.layout().tRandomPhase) == Rect { 428, 434, 130, 118 }, "table: sample PHASE and multisample RAND in the middle of block 1");
     const OscFullView& sm = sa;
     // the tune card: PAN / LEVEL / the card are the same on every type
     check (rel (sm.levelArea()) == Rect { 28, 94, 130, 118 } && rel (sm.tuneArea()) == Rect { 12, 226, 324, 168 }, "table: LEVEL and the card on the other types");
