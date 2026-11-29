@@ -25,7 +25,7 @@ Page cost (`docs/review/page-load-pattern.md` counter, `repeats` counted): Osc A
 
 **Remaining pages and how they are reached:** `OPTIONS` (header button `OPTIONS`), `DETAIL` / `UNISON` (header button `DETAIL` / `UNISON`), `MAP` (Wavetable right column), `ENV` (Multisample right column), `REGION` / `SLICE` (Sample right column), `FILTER` / `SCAN` (Spectral right column), `GRAIN` / `WINDOW` (Granular right column), per-control Modulations (long press), and popup choice/browser lists (`nativeListOverlay`).
 
-**Lists ([AGENTS.md](../../../AGENTS.md#lists-owner-2026-11-28-popup-decision-2026-11-29)):** Every choice list, the two-level WARP list, the wavetable/content browsers (`oscHeaderTable` / `oscHeaderSource`, `LOAD` / `LOAD A/B/C`) and modulation `+ ADD` open in the shared host `MenuOverlay` popup (`nativeListOverlay`: 110 px host title bar, 426×690 drawer, seven `nativeListRow_426x72` rows). Tapping a final choice applies or loads it at once while the popup stays open with the current row marked for auditioning; tapping beside the drawer closes it.
+**Lists ([AGENTS.md](../../../.agents/skills/synthyboy-skin-lists-ui/SKILL.md#lists-owner-2026-11-28-popup-decision-2026-11-29)):** Every choice list, the two-level WARP list, the wavetable/content browsers (`oscHeaderTable` / `oscHeaderSource`, `LOAD` / `LOAD A/B/C`) and modulation `+ ADD` open in the shared host `MenuOverlay` popup (`nativeListOverlay`: 110 px host title bar, 426×690 drawer, seven `nativeListRow_426x72` rows). Tapping a final choice applies or loads it at once while the popup stays open with the current row marked for auditioning; tapping beside the drawer closes it.
 
 ## One component, two forms
 

@@ -17,4 +17,4 @@ The shared shell of the FX effect panel, one for every effect: a flat panel fram
 
 ## Skin assets
 
-`emit_skin_assets` writes `skin/fx_panel_accent_4x32.png`, `skin/fx_subtab_on_112x36.png`, `skin/fx_subtab_off_112x36.png`, `skin/fx_dropdown_204x44.png` and `skin/fx_dropdown_176x40.png`. The panel frame itself is flat keylines from the panel recipe (no PNG). All dropdowns open the shared list popup `nativeListOverlay` ([AGENTS.md](../../AGENTS.md#lists-owner-2026-11-28-popup-decision-2026-11-29)). Committed pictures: redraw on explicit command.
+`emit_skin_assets` writes `skin/fx_panel_accent_4x32.png`, `skin/fx_subtab_on_112x36.png`, `skin/fx_subtab_off_112x36.png`, `skin/fx_dropdown_204x44.png` and `skin/fx_dropdown_176x40.png`. The panel frame itself is flat keylines from the panel recipe (no PNG). All dropdowns open the shared list popup `nativeListOverlay` ([AGENTS.md](../../.agents/skills/synthyboy-skin-lists-ui/SKILL.md#lists-owner-2026-11-28-popup-decision-2026-11-29)). Committed pictures: redraw on explicit command.

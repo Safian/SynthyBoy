@@ -5,7 +5,7 @@
 ## What it shows
 
 - The eight macro cards in one bottom row (`macroCard`, 152 x 238: dial, value, target chips) with the card name and its underline (`macroNameLine`) under each.
-- The targets page of a macro: the shared targets page of every source page (Env, LFO, Filter): the modulation editor `nativeModulationEditor` (owner `Macros`), the shared Labels `Native Targets Title / Count / Empty` and the keyline `Native Targets Keyline` (gated on `kTextGate` 0). ADD TARGET opens the shared two-level list (destination groups, then their parameters) inside the host popup `nativeListOverlay`: a parameter row adds the target at once and the list stays open with the row marked, a tap beside it closes ([AGENTS.md](../../../AGENTS.md#lists-owner-2026-11-28-popup-decision-2026-11-29)). The native keyboard (`native keyboard overlay`) renames a macro. The sub pages are gated by the macro sub-page handle.
+- The targets page of a macro: the shared targets page of every source page (Env, LFO, Filter): the modulation editor `nativeModulationEditor` (owner `Macros`), the shared Labels `Native Targets Title / Count / Empty` and the keyline `Native Targets Keyline` (gated on `kTextGate` 0). ADD TARGET opens the shared two-level list (destination groups, then their parameters) inside the host popup `nativeListOverlay`: a parameter row adds the target at once and the list stays open with the row marked, a tap beside it closes ([AGENTS.md](../../../.agents/skills/synthyboy-skin-lists-ui/SKILL.md#lists-owner-2026-11-28-popup-decision-2026-11-29)). The native keyboard (`native keyboard overlay`) renames a macro. The sub pages are gated by the macro sub-page handle.
 
 ## Header
 

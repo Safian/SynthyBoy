@@ -152,7 +152,7 @@ The engine defines dedicated non-mutating atomic solo and mute bitmasks (`mixerS
 ## Host-Only Normal Mixer & Overlay Gating
 
 - **Normal Mixer Screen**: Completely host-only when `nativeBase()` is active (`useNativeCells()` in `shell-mpc/overlay/mixer_ui.h`). Emits 0 ops, 0 vertices, and empty scene. `covers(x, y)` returns `false` so the host receives 100% of input events.
-- **Destination List**: Opening a strip's destination field triggers `ListOpen` (`native_choice_list.h`) and opens `nativeListOverlay` (`MenuOverlay` popup; [AGENTS.md](../../AGENTS.md#lists-owner-2026-11-28-popup-decision-2026-11-29)) over the dimmed screen.
+- **Destination List**: Opening a strip's destination field triggers `ListOpen` (`native_choice_list.h`) and opens `nativeListOverlay` (`MenuOverlay` popup; [AGENTS.md](../../.agents/skills/synthyboy-skin-lists-ui/SKILL.md#lists-owner-2026-11-28-popup-decision-2026-11-29)) over the dimmed screen.
 
 ## Verification & Test Results
 

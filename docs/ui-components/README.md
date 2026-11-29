@@ -67,7 +67,7 @@ A [`components/native/selector/selector.py`](../../components/native/selector/se
 - **Állapotkötés:**
   - A külső feliratot a `caption_handle` (alapértelmezés: `"Caption"`) vezérli, vagy explicit `title_text` esetén fix szöveg.
   - A belső értéket a `title` handle vezérli (alapértelmezés: `"Data"`).
-  - A választható listák a host `MenuOverlay` felugró rétegén (`nativeListOverlay`, `Show Overlay`), a plugin által hajtott saját sorokkal nyílnak ([AGENTS.md](../../AGENTS.md#lists-owner-2026-11-28-popup-decision-2026-11-29)).
+  - A választható listák a host `MenuOverlay` felugró rétegén (`nativeListOverlay`, `Show Overlay`), a plugin által hajtott saját sorokkal nyílnak ([AGENTS.md](../../.agents/skills/synthyboy-skin-lists-ui/SKILL.md#lists-owner-2026-11-28-popup-decision-2026-11-29)).
 
 ```python
 from components.native.selector.selector import build_titled_selector
