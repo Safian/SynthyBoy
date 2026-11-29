@@ -134,6 +134,7 @@ namespace nativeui = synthyboy_mpc::nativeui;
 #include "native_play_list.h"
 #include "filter_curve_edits.h"
 #include "q_step_rule.h"
+#include "host_param_map.h"
 
 namespace
 {
@@ -1608,7 +1609,9 @@ struct PluginInstance
                 const int b = __builtin_ctzll (bits);
                 bits &= bits - 1;
                 const int idx = static_cast<int> (w) * 64 + b;
-                audioMaster (e, audioMasterAutomate, idx, 0, nullptr, qReadNorm (idx));
+                const int hostIdx = synthyboy_mpc::hostmap::engineToHost (idx);
+                if (hostIdx >= 0)
+                    audioMaster (e, audioMasterAutomate, hostIdx, 0, nullptr, qReadNorm (idx));
             }
         }
     }
@@ -1642,9 +1645,9 @@ struct PluginInstance
         const auto ready = qReadyRevision.load (std::memory_order_acquire);
         return qBindingState.load (std::memory_order_acquire) == ready;
     }
-    static VstInt32 qBase() noexcept { return playBase() + synthyboy_mpc::play::kParams; }
+    static constexpr VstInt32 qBase() noexcept { return playBase() + synthyboy_mpc::play::kParams; }
     static bool isQParam (VstInt32 index) noexcept { return index >= qBase() && index < qBase() + synthyboy_mpc::QRouter::kCount; }
-    static VstInt32 nativeUiBase() noexcept { return qBase() + synthyboy_mpc::QRouter::kCount; }
+    static constexpr VstInt32 nativeUiBase() noexcept { return qBase() + synthyboy_mpc::QRouter::kCount; }
     static bool isNativeUiParam (VstInt32 index) noexcept { return index >= nativeUiBase() && index < nativeUiBase() + nativeui::kCount; }
     std::atomic<float> nativeUiValues[nativeui::kFxValueBase] {};   // the meters
     std::atomic<float> nativeStereoMeters[nativeui::kMixerStereoFields * nativeui::kMixerStrips] {};
@@ -3001,7 +3004,10 @@ struct PluginInstance
         if (! switchedFxCard && std::exchange (fxQNamesDue, false))
             requestProxyNames ();
         qBank.poll ([&] (int q, float v) { audioMaster (e, audioMasterAutomate, base + q, 0, nullptr, v); },
-                    [&] (int real) { audioMaster (e, audioMasterAutomate, real, 0, nullptr, qReadNorm (real)); },
+                    [&] (int real) {
+                        if (const int hostIdx = synthyboy_mpc::hostmap::engineToHost (real); hostIdx >= 0)
+                            audioMaster (e, audioMasterAutomate, hostIdx, 0, nullptr, qReadNorm (real));
+                    },
                     [&] {
                         if (switchedFxCard)
                             fxQNamesDue = true;
@@ -3055,7 +3061,7 @@ struct PluginInstance
         qNotifyGroup (e);
     }
 
-    static VstInt32 playBase() noexcept { return overlayParamIndex() + 1; }   // "Play Osc"; "Play Env" and "Play LFO" follow, then the proxies
+    static constexpr VstInt32 playBase() noexcept { return overlayParamIndex() + 1; }   // "Play Osc"; "Play Env" and "Play LFO" follow, then the proxies
     static bool isPlayParam (VstInt32 index) noexcept { return index >= playBase() && index < playBase() + synthyboy_mpc::play::kParams; }
     static bool isPlaySelector (VstInt32 index) noexcept { return index >= playBase() && index < playBase() + synthyboy_mpc::play::kSelectors; }
     static int playProxyOf (VstInt32 index) noexcept { return index - playBase() - synthyboy_mpc::play::kSelectors; }   // 0 .. 23
@@ -3203,7 +3209,8 @@ struct PluginInstance
             uint32_t pending = playRealDue[word].exchange (0, std::memory_order_acquire);
             for (int written = static_cast<int> (word * kPlayReportWordBits); pending != 0; ++written, pending >>= 1)
                 if ((pending & 1u) != 0)
-                    audioMaster (e, audioMasterAutomate, written, 0, nullptr, playTargetValue (written));
+                    if (const int hostIdx = synthyboy_mpc::hostmap::engineToHost (written); hostIdx >= 0)
+                        audioMaster (e, audioMasterAutomate, hostIdx, 0, nullptr, playTargetValue (written));
         }
     }
 
@@ -3333,16 +3340,16 @@ struct PluginInstance
 
     bool isLive (VstInt32 index) const noexcept
     {
-        const auto count = static_cast<VstInt32> (synthyboy::paramCount());
+        const auto count = static_cast<VstInt32> (synthyboy_mpc::hostmap::kLegacyEngineHostCount);
         return index >= count && index < count + kLiveParams;
     }
     /** The last display parameter, "Overlay Instance" (only in a build with the overlay). */
     static bool isOverlayParam (VstInt32 index) noexcept { return index == overlayParamIndex(); }
-    /** Parameter order of the shell (docs/MPC.md "Parameter order"): engine parameters, 4 "LFO n Cursor", 32 "Spectrum n", "Pad Pressure", "Pad Pressure Amount", and LAST (this build only)
-        "Overlay Instance". The indexes of the builds without the overlay never move: the overlay parameter is after everything. */
-    static VstInt32 overlayParamIndex() noexcept
+    /** Parameter order of the shell (docs/MPC.md "Parameter order"): legacy engine positions, 4 "LFO n Cursor", 32 "Spectrum n", "Pad Pressure", "Pad Pressure Amount",
+        "Overlay Instance", Play, Q, native UI handles, and the appended engine tail at 4084 upward. */
+    static constexpr VstInt32 overlayParamIndex() noexcept
     {
-        return static_cast<VstInt32> (synthyboy::paramCount()) + kLiveParams
+        return static_cast<VstInt32> (synthyboy_mpc::hostmap::kLegacyEngineHostCount) + kLiveParams
 #if SYNTHYBOY_MPC_PAD_PRESSURE
              + synthyboy_mpc::kPadPressureParams
 #endif
@@ -3355,7 +3362,7 @@ struct PluginInstance
         thread (normal policy, nice 0, all CPUs: not lower than normal, this thread holds host locks while it is inside audioMasterAutomate, and a starved holder would make the host's own threads wait for it). */
     void liveLoop (AEffect* e)
     {
-        const int first = static_cast<int> (synthyboy::paramCount());
+        const int first = synthyboy_mpc::hostmap::kLegacyEngineHostCount;
         int syncIdx[synthyboy_mpc::kLfoLiveCount], phaseIdx[synthyboy_mpc::kLfoLiveCount];
         for (int l = 0; l < synthyboy_mpc::kLfoLiveCount; ++l)
         {
@@ -3465,10 +3472,10 @@ struct PluginInstance
             synthyboy::setOwnPadPressureToCutoff (*engine, synthyboy_mpc::padPressureDepth (padPressure.load (std::memory_order_relaxed), padPressureAmount.load (std::memory_order_relaxed)));
     }
 
-    /** Index of "Pad Pressure": after the engine's parameters and the display parameters (cursors, spectrum columns). */
-    static int padPressureBase() noexcept
+    /** Index of "Pad Pressure": after the legacy engine positions and the display parameters (cursors, spectrum columns). */
+    static constexpr int padPressureBase() noexcept
     {
-        return static_cast<int> (synthyboy::paramCount())
+        return synthyboy_mpc::hostmap::kLegacyEngineHostCount
 #if SYNTHYBOY_MPC_LFO_LIVE
              + kLiveParams
 #endif
@@ -3478,6 +3485,13 @@ struct PluginInstance
     {
         return index >= padPressureBase() && index < padPressureBase() + synthyboy_mpc::kPadPressureParams;
     }
+#endif
+
+#if SYNTHYBOY_MPC_LFO_LIVE && SYNTHYBOY_MPC_SPECTRUM && SYNTHYBOY_MPC_PAD_PRESSURE
+    static_assert (playBase() == 2676, "playBase unchanged");
+    static_assert (qBase() == 2703, "qBase unchanged");
+    static_assert (nativeUiBase() == 2719, "nativeUiBase unchanged");
+    static_assert (nativeUiBase() + nativeui::kCount == synthyboy_mpc::hostmap::kHostEngineTailBase, "engine tail starts directly after nativeUiBase");
 #endif
 
 
@@ -5103,7 +5117,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
         if (inst->isLive (index))
         {
 #if SYNTHYBOY_MPC_SPECTRUM
-            const int n = index - static_cast<int> (synthyboy::paramCount());
+            const int n = index - synthyboy_mpc::hostmap::kLegacyEngineHostCount;
             const int steps = PluginInstance::liveSteps (n);
             const int step = static_cast<int> (inst->liveRead (n) * static_cast<float> (steps) + 0.5f);
             if (opcode == effGetParamName)
@@ -5120,7 +5134,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
             else
                 std::snprintf (buf, kCap, "%d/%d", step, steps);
 #else
-            const int n = index - static_cast<int> (synthyboy::paramCount());
+            const int n = index - synthyboy_mpc::hostmap::kLegacyEngineHostCount;
             const int step = static_cast<int> (inst->liveValue[n].load (std::memory_order_relaxed) * static_cast<float> (synthyboy_mpc::kLfoLiveSteps) + 0.5f);
             if (opcode == effGetParamName)
                 std::snprintf (buf, kCap, "LFO %d Cursor", n + 1);
@@ -5149,10 +5163,10 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                         return 1;
         }
 #endif
-        size_t paramCount = synthyboy::paramCount();
-        if (static_cast<size_t>(index) >= paramCount) return 0;
+        const int engIdx = synthyboy_mpc::hostmap::hostToEngine (index);
+        if (engIdx < 0) return 0;
 
-        const synthyboy::ParamInfo* info = synthyboy::paramTable() + index;
+        const synthyboy::ParamInfo* info = synthyboy::paramTable() + engIdx;
 
         if (opcode == effGetParamName)
         {
@@ -5166,7 +5180,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
             synthyboy_mpc::putBounded (buf, kCap, unit);
         }
         else // effGetParamDisplay
-            engineParamDisplay (inst, index, inst->paramMirror[index].load (std::memory_order_relaxed), buf, kCap);
+            engineParamDisplay (inst, engIdx, inst->paramMirror[engIdx].load (std::memory_order_relaxed), buf, kCap);
         return 1;
     }
 
@@ -6070,7 +6084,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
         {
             std::memset(props, 0, sizeof(*props));
 #if SYNTHYBOY_MPC_SPECTRUM
-            props->stepFloat = 1.0f / static_cast<float> (PluginInstance::liveSteps (index - static_cast<VstInt32> (synthyboy::paramCount())));
+            props->stepFloat = 1.0f / static_cast<float> (PluginInstance::liveSteps (index - synthyboy_mpc::hostmap::kLegacyEngineHostCount));
 #else
             props->stepFloat = 1.0f / static_cast<float> (synthyboy_mpc::kLfoLiveSteps);
 #endif
@@ -6107,10 +6121,10 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
             return 1;
         }
 #endif
-        size_t paramCount = synthyboy::paramCount();
-        if (static_cast<size_t>(index) >= paramCount) return 0;
+        const int engIdx = synthyboy_mpc::hostmap::hostToEngine (index);
+        if (engIdx < 0) return 0;
 
-        const synthyboy::ParamInfo* info = synthyboy::paramTable() + index;
+        const synthyboy::ParamInfo* info = synthyboy::paramTable() + engIdx;
         fillParameterProperties (*info, props);
         return 1;
     }
@@ -6753,31 +6767,31 @@ static void pluginSetParameter(AEffect* e, VstInt32 index, float parameter)
             inst->playMarkRealDue (static_cast<unsigned> (real));
             return;
         }
-        if (static_cast<size_t> (index) < synthyboy::paramCount())
+        if (const int engIdx = synthyboy_mpc::hostmap::hostToEngine (index); engIdx >= 0)
         {
 #if MPCKIT_DEV_LOG
             // A restore may replay the whole table. Keep the default trace scoped to the Filter observation.
-            const char* key = synthyboy::paramTable()[index].key;
+            const char* key = synthyboy::paramTable()[engIdx].key;
             if (std::strncmp (key, "filter1.", 8) == 0 || std::strncmp (key, "filter2.", 8) == 0 || std::strcmp (key, "filter.routing") == 0)
-                MPCKIT_LOG ("host-edit", info, "setParameter instance=%u index=%d key=%s norm=%.9g restoreWindow=%d",
-                            inst->logId, static_cast<int> (index), key, static_cast<double> (parameter), restoring ? 1 : 0);
+                MPCKIT_LOG ("host-edit", info, "setParameter instance=%u index=%d eng=%d key=%s norm=%.9g restoreWindow=%d",
+                            inst->logId, static_cast<int> (index), engIdx, key, static_cast<double> (parameter), restoring ? 1 : 0);
 #endif
             // a real parameter: in the restore window the value the plugin reports is an echo (the float round trip of a normalised value may differ in the last bit); anything else is an ordinary
             // edit and ends the window
             if (restoring)
             {
-                const synthyboy::ParamInfo& info = synthyboy::paramTable()[index];
-                const float reported = synthyboy::toNormalised (info, inst->paramMirror[index].load (std::memory_order_relaxed));
+                const synthyboy::ParamInfo& info = synthyboy::paramTable()[engIdx];
+                const float reported = synthyboy::toNormalised (info, inst->paramMirror[engIdx].load (std::memory_order_relaxed));
                 if (std::isfinite (parameter) && std::fabs (parameter - reported) <= PluginInstance::kEchoTolerance)
                 {
                     if (logging)
-                        synthyboy_mpc::PlayLog::line ("setParameter %d (real) %.9g -> echo (restore window), nothing changed", static_cast<int> (index), static_cast<double> (parameter));
+                        synthyboy_mpc::PlayLog::line ("setParameter %d (real %d) %.9g -> echo (restore window), nothing changed", static_cast<int> (index), engIdx, static_cast<double> (parameter));
                     return;
                 }
                 inst->restoreClose();
             }
             if (logging)
-                synthyboy_mpc::PlayLog::line ("setParameter %d (real) %.9g -> written", static_cast<int> (index), static_cast<double> (parameter));
+                synthyboy_mpc::PlayLog::line ("setParameter %d (real %d) %.9g -> written", static_cast<int> (index), engIdx, static_cast<double> (parameter));
         }
         else if (logging)
             synthyboy_mpc::PlayLog::line ("setParameter %d (display / pad pressure) %.9g", static_cast<int> (index), static_cast<double> (parameter));
@@ -6795,9 +6809,10 @@ static void pluginSetParameter(AEffect* e, VstInt32 index, float parameter)
         return;
     }
 #endif
-    if (static_cast<size_t>(index) >= synthyboy::paramCount())
+    const int engIdx = synthyboy_mpc::hostmap::hostToEngine (index);
+    if (engIdx < 0)
         return;
-    writeRealParam (inst, static_cast<size_t>(index), parameter);
+    writeRealParam (inst, static_cast<size_t> (engIdx), parameter);
 }
 
 // ---------------------------------------------------------------------------
@@ -6890,23 +6905,23 @@ bool PluginInstance::choiceItems (int hostIndex, nativeui::choicelist::Items& it
     };
 
     // ---- an engine parameter: its stepped choices; the row reads as effGetParamDisplay, the value is the normalised plain value (what getParameter reports for it)
-    if (hostIndex >= 0 && hostIndex < static_cast<int> (synthyboy::paramCount()))
+    if (const int engIdx = synthyboy_mpc::hostmap::hostToEngine (hostIndex); engIdx >= 0)
     {
-        if (isWarpTypeParam (hostIndex))
-            return buildWarpItems (hostIndex, items, current);
-        const auto& info = synthyboy::paramTable()[hostIndex];
+        if (isWarpTypeParam (engIdx))
+            return buildWarpItems (engIdx, items, current);
+        const auto& info = synthyboy::paramTable()[engIdx];
         if (info.scale != synthyboy::Scale::stepped || info.choices == nullptr || info.numChoices < 2)
             return false;
         PluginInstance* self = const_cast<PluginInstance*> (this);   // engineParamDisplay only reads the mirror
         for (int i = 0; i < static_cast<int> (info.numChoices) && info.min + static_cast<float> (i) <= info.max; ++i)
         {
             const float plain = info.min + static_cast<float> (i);
-            engineParamDisplay (self, hostIndex, plain, name, synthyboy_mpc::kParamStrBytes);
+            engineParamDisplay (self, engIdx, plain, name, synthyboy_mpc::kParamStrBytes);
             items.add (name, synthyboy::toNormalised (info, plain));
         }
         synthyboy_mpc::shortName (info.name, name, sizeof name, synthyboy_mpc::kParamNameChars);
         title (name);
-        current = std::clamp (static_cast<int> (std::lround (paramMirror[hostIndex].load (std::memory_order_relaxed) - info.min)), 0, std::max (0, items.count - 1));
+        current = std::clamp (static_cast<int> (std::lround (paramMirror[engIdx].load (std::memory_order_relaxed) - info.min)), 0, std::max (0, items.count - 1));
         return items.count > 0;
     }
     if (! isNativeUiParam (hostIndex))
@@ -7327,8 +7342,8 @@ void PluginInstance::applyChoiceSelection (AEffect* e, int handle, float chosen)
         }
     }
     pluginSetParameter (e, handle, chosen);
-    if (handle < static_cast<int> (synthyboy::paramCount()))
-        uiDirty[handle >> 6].fetch_or (uint64_t { 1 } << (handle & 63), std::memory_order_release);   // the host learns the engine write (uiPoll)
+    if (const int engIdx = synthyboy_mpc::hostmap::hostToEngine (handle); engIdx >= 0)
+        uiDirty[engIdx >> 6].fetch_or (uint64_t { 1 } << (engIdx & 63), std::memory_order_release);   // the host learns the engine write (uiPoll)
 }
 
 void PluginInstance::choiceListPoll (AEffect* e, double nowMsOverride)
@@ -7448,9 +7463,9 @@ static float pluginGetParameter(AEffect* e, VstInt32 index)
 #if SYNTHYBOY_MPC_LFO_LIVE
     if (inst->isLive (index))
 #if SYNTHYBOY_MPC_SPECTRUM
-        return inst->liveRead (index - static_cast<VstInt32> (synthyboy::paramCount()));
+        return inst->liveRead (index - synthyboy_mpc::hostmap::kLegacyEngineHostCount);
 #else
-        return inst->liveValue[index - static_cast<VstInt32> (synthyboy::paramCount())].load (std::memory_order_relaxed);
+        return inst->liveValue[index - synthyboy_mpc::hostmap::kLegacyEngineHostCount].load (std::memory_order_relaxed);
 #endif
 #endif
 #if SYNTHYBOY_MPC_PAD_PRESSURE
@@ -7458,13 +7473,13 @@ static float pluginGetParameter(AEffect* e, VstInt32 index)
         return index == PluginInstance::padPressureBase() ? (inst->padPressure.load (std::memory_order_relaxed) ? 1.0f : 0.0f)
                                                           : inst->padPressureAmount.load (std::memory_order_relaxed) * 0.01f;
 #endif
-    size_t paramCount = synthyboy::paramCount();
-    if (static_cast<size_t>(index) >= paramCount)
+    const int engIdx = synthyboy_mpc::hostmap::hostToEngine (index);
+    if (engIdx < 0)
         return 0.0f;
 
     // Read from the atomic mirror (thread-safe, reflects the latest value)
-    float plain = inst->paramMirror[index].load(std::memory_order_relaxed);
-    const synthyboy::ParamInfo* info = synthyboy::paramTable() + index;
+    float plain = inst->paramMirror[engIdx].load(std::memory_order_relaxed);
+    const synthyboy::ParamInfo* info = synthyboy::paramTable() + engIdx;
     return synthyboy::toNormalised(*info, plain);
 }
 
@@ -7675,18 +7690,7 @@ extern "C"
         effect->setParameter = pluginSetParameter;
         effect->getParameter = pluginGetParameter;
         effect->numPrograms = static_cast<VstInt32>(inst->numPrograms());
-        effect->numParams = static_cast<VstInt32>(synthyboy::paramCount());
-#if SYNTHYBOY_MPC_LFO_LIVE
-#if SYNTHYBOY_MPC_SPECTRUM
-        effect->numParams += PluginInstance::kLiveParams;
-#else
-        effect->numParams += synthyboy_mpc::kLfoLiveCount;
-#endif
-#endif
-#if SYNTHYBOY_MPC_PAD_PRESSURE
-        effect->numParams += synthyboy_mpc::kPadPressureParams;
-#endif
-        effect->numParams += 1 + synthyboy_mpc::play::kParams + synthyboy_mpc::QRouter::kCount + nativeui::kCount;
+        effect->numParams = synthyboy_mpc::hostmap::hostParamCount();
         effect->numInputs = 0;
         effect->numOutputs = 2;
         effect->flags = effFlagsCanReplacing | effFlagsIsSynth | effFlagsProgramChunks;

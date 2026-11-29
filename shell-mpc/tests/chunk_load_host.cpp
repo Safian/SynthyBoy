@@ -7,6 +7,8 @@
 //   --program selects the factory program of that name (effSetProgram); --chunk sends the file's bytes through effSetChunk(index 0, the bank
 //   chunk the host sends after it restores a saved preset). Output: one line "<index>\t<name>\t<value %.9g>" per parameter, then "chunk <size>" and the
 //   chunk text the plugin gives back (effGetChunk), so a caller can compare the sound and the state.
+//   --check-bases verifies that legacy host parameter bases and layout offsets remain unchanged (no library required).
+#include "host_param_map.h"
 #include "mpc_vst2_abi.h"
 
 #include <cstdio>
@@ -22,11 +24,37 @@ static VstIntPtr hostCallback (AEffect*, VstInt32 opcode, VstInt32, VstIntPtr, v
     return opcode == audioMasterVersion ? 2400 : 0;
 }
 
+static int checkBases()
+{
+    namespace hm = synthyboy_mpc::hostmap;
+    static_assert (hm::kLegacyEngineHostCount == 2637, "legacy engine slot count unchanged");
+    static_assert (hm::kLegacyLiveBase == 2637, "liveBase unchanged");
+    static_assert (hm::kLegacyPadPressureBase == 2673, "padPressureBase unchanged");
+    static_assert (hm::kLegacyOverlayParamIndex == 2675, "overlayParamIndex unchanged");
+    static_assert (hm::kLegacyPlayBase == 2676, "playBase unchanged");
+    static_assert (hm::kLegacyQBase == 2703, "qBase unchanged");
+    static_assert (hm::kLegacyNativeUiBase == 2719, "nativeUiBase unchanged");
+    static_assert (hm::kHostEngineTailBase == 4084, "engine tail starts at 4084");
+    for (const hm::ReusedSlot& s : hm::kReusedSubSlots)
+    {
+        if (s.hostIndex < 0 || s.hostIndex >= 4096)
+        {
+            std::fprintf (stderr, "FAIL reused slot %s host index %d >= 4096\n", s.inertSubKey, s.hostIndex);
+            return 1;
+        }
+    }
+    std::printf ("PASS chunk_load_host --check-bases (play=%d q=%d nativeUi=%d tail=%d)\n",
+                 hm::kLegacyPlayBase, hm::kLegacyQBase, hm::kLegacyNativeUiBase, hm::kHostEngineTailBase);
+    return 0;
+}
+
 int main (int argc, char** argv)
 {
+    if (argc == 2 && std::strcmp (argv[1], "--check-bases") == 0)
+        return checkBases();
     if (argc != 4 || (std::strcmp (argv[2], "--program") != 0 && std::strcmp (argv[2], "--chunk") != 0))
     {
-        std::fprintf (stderr, "Usage: chunk_load_host <plugin library> (--program <name> | --chunk <file>)\n");
+        std::fprintf (stderr, "Usage: chunk_load_host (--check-bases | <plugin library> (--program <name> | --chunk <file>))\n");
         return 2;
     }
     void* lib = dlopen (argv[1], RTLD_NOW | RTLD_LOCAL);
@@ -58,6 +86,28 @@ int main (int argc, char** argv)
         const VstIntPtr r = e->dispatcher (e, effSetChunk, 0, static_cast<VstIntPtr> (bytes.size()), bytes.data(), 0.0f);
         std::fprintf (stderr, "effSetChunk(%zu bytes) -> %ld\n", bytes.size(), static_cast<long> (r));
     }
+
+    namespace hm = synthyboy_mpc::hostmap;
+    if (e->numParams < hm::kHostEngineTailBase)
+    {
+        std::fprintf (stderr, "FAIL numParams=%d < tailBase=%d\n", e->numParams, hm::kHostEngineTailBase);
+        return 1;
+    }
+    auto checkParamName = [&] (int idx, const char* expected) -> bool
+    {
+        char nm[256] = {};
+        e->dispatcher (e, effGetParamName, idx, 0, nm, 0.0f);
+        if (std::strcmp (nm, expected) != 0)
+        {
+            std::fprintf (stderr, "FAIL param %d name '%s' != '%s'\n", idx, nm, expected);
+            return false;
+        }
+        return true;
+    };
+    if (! checkParamName (hm::kLegacyOverlayParamIndex, "Overlay Instance")
+        || ! checkParamName (hm::kLegacyPlayBase, "Play Osc")
+        || ! checkParamName (hm::kLegacyQBase, "Q 1"))
+        return 1;
 
     for (int i = 0; i < e->numParams; ++i)
     {

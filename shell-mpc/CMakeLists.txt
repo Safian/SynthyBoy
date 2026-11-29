@@ -323,6 +323,16 @@ if(NOT CMAKE_CROSSCOMPILING)
     target_compile_options(choice_list_host PRIVATE -Wall -Wextra -Wpedantic)
     add_test(NAME choice_list_host COMMAND choice_list_host)
 
+    # Host <-> engine index bijection (host_param_map.h): legacy bases fixed, reused sub.* slots -> osc4.*, new params in tail >= 4084.
+    add_executable(host_index_map_host EXCLUDE_FROM_ALL tests/host_index_map_host.cpp)
+    target_include_directories(host_index_map_host PRIVATE
+        "${MPC_SDK_DIR}/framework"
+        "${CMAKE_CURRENT_SOURCE_DIR}")
+    target_link_libraries(host_index_map_host PRIVATE synthyboy_core Threads::Threads ${CMAKE_DL_LIBS})
+    target_compile_features(host_index_map_host PRIVATE cxx_std_17)
+    target_compile_options(host_index_map_host PRIVATE -Wall -Wextra -Wpedantic)
+    add_test(NAME host_index_map_host COMMAND host_index_map_host)
+
     # The start-up record and the developer log (kit/log.h): logic only, no plugin needed.
     foreach(t startup_timing_host log_host log_off_host log_rt_host)
         add_executable(${t} EXCLUDE_FROM_ALL tests/${t}.cpp)
