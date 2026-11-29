@@ -93,6 +93,8 @@ public:
     /** One display frame per visible standalone Env selector cell. */
     virtual void setNativeEnvEditor (bool /*active*/, const nativeui::FxCell* /*fields*/) noexcept {}
     /** Display text for TARGETS. The normalized button action stays independent of the routed destination count. */
+    /** The Env tab was left: the cells stay readable, nothing is written until the next publish (page-load pattern rule 6). */
+    virtual void suspendNativeEnvEditor() noexcept { setNativeEnvEditor (false, nullptr); }
     virtual void setNativeEnvTargetCount (int /*count*/) noexcept {}
     virtual bool takeNativeEnvField (int /*field*/, const nativeui::FxCell& /*expected*/, float& /*value*/) noexcept { return false; }
     virtual bool nativeLfoControls() const noexcept { return false; }

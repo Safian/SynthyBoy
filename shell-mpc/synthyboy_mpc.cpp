@@ -415,6 +415,7 @@ struct PluginInstance
             return inst.engine != nullptr && inst.engine->mixerMute (strip);
         }
         void setNativeEnvEditor (bool active, const nativeui::FxCell* fields) noexcept override { inst.nativeEnvEditor.publish (active ? 1 : 0, fields); }
+        void suspendNativeEnvEditor() noexcept override { inst.nativeEnvEditor.suspend(); }
         void setNativeEnvTargetCount (int count) noexcept override
         {
             if (inst.nativeEnvTargetCount.load (std::memory_order_relaxed) != count)
@@ -1801,7 +1802,7 @@ struct PluginInstance
     std::atomic<int> nativeModSourceGroup { 0 }, nativeModDestinationGroup { 0 };
     std::array<int, nativeui::mod::kNavigation> nativeModReportedChoices {};   // display thread only
     std::shared_ptr<const synthyboy_mpc::overlay::OscContentSnapshot> nativeModReportedContent;   // display thread only
-    nativeui::NativeCellBank<nativeui::env::kFields> nativeEnvEditor;
+    nativeui::env::Bank nativeEnvEditor;
     std::atomic<int> nativeEnvTargetCount { 0 };
     int nativeEnvTargetCountReported = -1;
     nativeui::voice::Bank nativeVoice;

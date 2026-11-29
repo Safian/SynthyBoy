@@ -211,7 +211,7 @@ public:
         pageEnv_ = std::clamp (in.instance, 1, kEnvs);
         if (selectorInstance_ != &inst || selectorGeneration_ != inst.stateGeneration())
         {
-            inst.setNativeEnvEditor (false, nullptr);
+            inst.suspendNativeEnvEditor();
             nativeGestureBlocked_ = nativeGestureField_ >= 0;
             gesture_ = nullptr;
             gestureDown_ = false;
@@ -478,12 +478,13 @@ public:
         if (pageTop_ == kPageTargets || pageTop_ == kPageMods || stack.changes() != before)
             publishQGroup (inst);
     }
-    void hideNativeTargets (IInstanceView& inst)
+    void hideNativeTargets (IInstanceView& inst, bool clearTags = true)
     {
         nativeTargets_.hide (inst, targets_);
         nativeModulations_.hide (inst, mods_);
         listCells_.hide (inst);
-        publishNativeTags (inst, false);
+        if (clearTags)
+            publishNativeTags (inst, false);
         targets_.setNativeControls (false);
         mods_.setNativeControls (false);
     }
@@ -510,10 +511,10 @@ public:
     /** The Env tab was left (page_view_base.h): a selected envelope that is neither used nor edited (a `+` pick the user did not touch) falls back to the last used one (uibind::fallbackSelection). */
     void leftTab (IInstanceView& v)
     {
-        hideNativeTargets (v);
+        hideNativeTargets (v, ! page_);   // the page keeps the tag texts readable while away
         selectorInstance_ = nullptr;
         if (page_)
-            v.setNativeEnvEditor (false, nullptr);   // the sub-tab's envelope is its own: no shared selection to fall back (no leaveSelector)
+            v.suspendNativeEnvEditor();   // the sub-tab's envelope is its own: no shared selection to fall back (no leaveSelector)
         else
             uibind::leaveSelector (uibind::SelKind::Env, v);
     }
