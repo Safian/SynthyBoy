@@ -806,8 +806,13 @@ THEME_FLOAT_SIZES = (
     "curve", "curveHi", "curveBack", "hair", "arcTrack", "arcValue", "arcMod",
     "frame", "backGlow", "afterglow", "fTitle", "fValue", "fLabel", "fItem",
     "fSmall", "fMin", "rBlock", "rControl", "rChip",
+    "wave3dDepthX", "wave3dDepthY", "wave3dShrink",
 )
-THEME_INT_SIZES = ("gap", "pad")
+THEME_INT_SIZES = (
+    "gap", "pad",
+    "wave3dFillAlpha", "wave3dFillAlphaBack", "wave3dLineAlpha", "wave3dLineAlphaBack",
+    "wave3dSwitchMs",
+)
 HEX_RGB_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 

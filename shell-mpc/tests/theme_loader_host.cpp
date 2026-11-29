@@ -174,7 +174,15 @@ void testRepoTokensAndStability()
                && nearF (theme::kLook1.arcValue, 0.078f)
                && nearF (theme::kLook1.backGlow, 0.18f)
                && nearF (theme::kLook1.rBlock, 14.0f)
-               && theme::kLook1.gap == 8 && theme::kLook1.pad == 12,
+               && theme::kLook1.gap == 8 && theme::kLook1.pad == 12
+               && nearF (theme::kLook1.wave3dDepthX, 0.22f)
+               && nearF (theme::kLook1.wave3dDepthY, 0.38f)
+               && nearF (theme::kLook1.wave3dShrink, 0.55f)
+               && theme::kLook1.wave3dFillAlpha == 38
+               && theme::kLook1.wave3dFillAlphaBack == 14
+               && theme::kLook1.wave3dLineAlpha == 200
+               && theme::kLook1.wave3dLineAlphaBack == 60
+               && theme::kLook1.wave3dSwitchMs == 220,
            "kLook1 (neon) spot checks match");
 
     check (std::strcmp (theme::kLook2.name, "aurora") == 0
@@ -188,7 +196,15 @@ void testRepoTokensAndStability()
                && nearF (theme::kLook2.arcValue, 0.062f)
                && nearF (theme::kLook2.backGlow, 0.0f)
                && nearF (theme::kLook2.rBlock, 12.0f)
-               && nearF (theme::kLook2.rChip, 5.0f),
+               && nearF (theme::kLook2.rChip, 5.0f)
+               && nearF (theme::kLook2.wave3dDepthX, 0.22f)
+               && nearF (theme::kLook2.wave3dDepthY, 0.38f)
+               && nearF (theme::kLook2.wave3dShrink, 0.55f)
+               && theme::kLook2.wave3dFillAlpha == 38
+               && theme::kLook2.wave3dFillAlphaBack == 14
+               && theme::kLook2.wave3dLineAlpha == 200
+               && theme::kLook2.wave3dLineAlphaBack == 60
+               && theme::kLook2.wave3dSwitchMs == 220,
            "kLook2 (aurora) spot checks match");
 
     check (std::strcmp (theme::kLook3.name, "plasma") == 0
@@ -204,7 +220,15 @@ void testRepoTokensAndStability()
                && nearF (theme::kLook3.frame, 1.5f)
                && nearF (theme::kLook3.backGlow, 0.3f)
                && nearF (theme::kLook3.rBlock, 16.0f)
-               && nearF (theme::kLook3.rControl, 12.0f),
+               && nearF (theme::kLook3.rControl, 12.0f)
+               && nearF (theme::kLook3.wave3dDepthX, 0.22f)
+               && nearF (theme::kLook3.wave3dDepthY, 0.38f)
+               && nearF (theme::kLook3.wave3dShrink, 0.55f)
+               && theme::kLook3.wave3dFillAlpha == 38
+               && theme::kLook3.wave3dFillAlphaBack == 14
+               && theme::kLook3.wave3dLineAlpha == 200
+               && theme::kLook3.wave3dLineAlphaBack == 60
+               && theme::kLook3.wave3dSwitchMs == 220,
            "kLook3 (plasma) spot checks match");
 
     theme::setLook (1);
@@ -280,6 +304,34 @@ void testFailureCases()
                    && err.find ("sizes.json") != std::string::npos
                    && err.find ("theme.plasma.rBlock") != std::string::npos,
                "missing size token fails and names file + token: " + err);
+    }
+
+    // 7. Missing new 3D waterfall float token (first look: neon)
+    {
+        std::string modded = validSizes;
+        const size_t pos = modded.find ("\"wave3dDepthX\"");
+        if (pos != std::string::npos)
+            modded.replace (pos, 14, "\"wave3dOther\"");
+        writeFileText (tmp / "colors.json", validColors);
+        writeFileText (tmp / "sizes.json", modded);
+        check (! theme::loadFromDir (tmp.string(), err)
+                   && err.find ("sizes.json") != std::string::npos
+                   && err.find ("theme.neon.wave3dDepthX") != std::string::npos,
+               "missing 3D waterfall float token fails and names file + token: " + err);
+    }
+
+    // 8. Missing new 3D waterfall integer token (last look: plasma)
+    {
+        std::string modded = validSizes;
+        const size_t pos = modded.rfind ("\"wave3dSwitchMs\"");
+        if (pos != std::string::npos)
+            modded.replace (pos, 16, "\"wave3dSwitchOther\"");
+        writeFileText (tmp / "colors.json", validColors);
+        writeFileText (tmp / "sizes.json", modded);
+        check (! theme::loadFromDir (tmp.string(), err)
+                   && err.find ("sizes.json") != std::string::npos
+                   && err.find ("theme.plasma.wave3dSwitchMs") != std::string::npos,
+               "missing 3D waterfall int token fails and names file + token: " + err);
     }
 
     fs::remove_all (tmp, ec);
