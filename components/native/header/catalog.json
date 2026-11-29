@@ -590,11 +590,11 @@
                 "cells": [
                   {
                     "name": "Targets",
-                    "def": "envHeaderTargets",
+                    "def": "hdrTargetsButton",
                     "inert": true,
                     "hw_focus": "Yes",
                     "gate": [
-                      "NonZero/Parameter 2921"
+                      "IndexedEnabling/1/2/Parameter 2921"
                     ],
                     "button_focus": "No"
                   }
@@ -663,7 +663,7 @@
                 "cells": [
                   {
                     "name": "Targets",
-                    "def": "lfoHeaderTargets",
+                    "def": "hdrTargetsButton",
                     "show": "Hide",
                     "gate": [
                       "RangedEnabling/1/6/7/Parameter 2825"

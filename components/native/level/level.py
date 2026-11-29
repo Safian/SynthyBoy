@@ -331,7 +331,7 @@ def dial_variants(dial):
 # The one text style of every labelled catalogue dial: the caption and the value are drawn alike (the "bottom" look,
 # the value style text.value). Change the two tokens here to restyle all labelled variants at once.
 DIAL_TEXT_STYLE = {"font": "font.value", "colour": "text.value"}
-DIAL_TEXT_LAYOUTS = ("right", "bottom", "top")
+DIAL_TEXT_LAYOUTS = ("right", "bottom", "top", "name_below")
 
 
 def dial_state_images(dial):
@@ -370,7 +370,9 @@ def render_dial_labelled(diameter, state, caption, value, layout, *, bipolar=Fal
 
     layout: "right"  caption, with the value under it, to the right of the dial;
             "bottom" only the value under the dial;
-            "top"    caption above, the dial, the value below.
+            "top"    caption above, the dial, the value below;
+            "name_below" the dial, its NAME under it and the VALUE under the name, both centred (the Osc page: names osc.font_em.dial_name,
+                     values osc.font_em.dial_value; the skin cell is `dial_below_children`).
     The caption and the value use the same text_style (default DIAL_TEXT_STYLE: font and colour tokens).
     disabled: the inactive dial look (inactiveGrey, no gradient arc) with the text colour dimmed like every other
     disabled control (style.dim_artwork, as the On/Off label does); off by default.
@@ -410,6 +412,20 @@ def render_dial_labelled(diameter, state, caption, value, layout, *, bipolar=Fal
         canvas = Image.new("RGBA", (max(diameter, vw), diameter + gap + vh))
         canvas.alpha_composite(dial, ((canvas.width - diameter) // 2, 0))
         put(canvas, value, (canvas.width - vw) // 2, diameter + gap)
+    elif layout == "name_below":
+        em = _style_size("osc.font_em")
+        name_font = ImageFont.truetype(str(font_file), em["dial_name"])
+        value_font = ImageFont.truetype(str(font_file), em["dial_value"])
+        name = caption.upper()
+        nb = probe.textbbox((0, 0), name, font=name_font)
+        vb = probe.textbbox((0, 0), value, font=value_font)
+        nw, nh, vw2, vh2 = nb[2] - nb[0], nb[3] - nb[1], vb[2] - vb[0], vb[3] - vb[1]
+        row_name, row_value = _style_size("osc.dial")["name_height"], _style_size("osc.dial")["value_height"]
+        canvas = Image.new("RGBA", (max(diameter, nw, vw2), diameter + row_name + row_value))
+        canvas.alpha_composite(dial, ((canvas.width - diameter) // 2, 0))
+        pen = ImageDraw.Draw(canvas)
+        pen.text((canvas.width / 2, diameter + row_name / 2), name, font=name_font, fill=colour, anchor="mm")
+        pen.text((canvas.width / 2, diameter + row_name + row_value / 2), value, font=value_font, fill=colour, anchor="mm")
     else:
         canvas = Image.new("RGBA", (max(diameter, cw, vw), ch + gap + diameter + gap + vh))
         put(canvas, caption, (canvas.width - cw) // 2, 0)
@@ -1019,6 +1035,8 @@ __all__ = [
     "compact_dial_definition",
     "bare_dial_definition",
     "stacked_dial_definition",
+    "dial_below_children",
+    "dial_side_children",
     # Smooth API
     "PLAY_SMOOTH_RECTS",
     "clone",
@@ -1113,6 +1131,69 @@ def stacked_dial_definition(skins_dir, size, *, diameter, caption_height,
         for trigger in ("Double Click", "Enter Pressed")
     ]
     return definition
+
+
+def _osc_dial_label(name, kind, handle, rect, em, colour, justification, upper=False, disabled=False):
+    from components.native.name_value.name_value import _label_component
+    from components.style import host_font_height
+    label = _label_component(name, kind, handle, rect, host_font_height(em), colour, justification)
+    style = label["componentData"]["data"]["textStyle"]
+    if upper:
+        style["case"] = "Upper Case"
+    if disabled:
+        style["colour"] = _style_argb("text.status.off")
+    return label
+
+
+def _osc_dial_knob(name, rect, handle, polarity, disabled):
+    from components.native.button.button import entry
+    data = _dial_for_polarity(None, polarity, rect[2])
+    data["handleName"] = handle
+    if disabled:
+        data["filmStrip"] = data["filmStrip"].replace(".png", "_disabled.png")
+        data["dragOrientation"] = "None"
+    return entry(name, "Knob", data, rect, focus="No" if disabled else "Yes")
+
+
+def dial_below_children(x, y, width, *, handle="Data", caption_handle="Caption", polarity="UniPolar",
+                        disabled=False, suffix=""):
+    """The parts of a dial with its NAME under the dial and its VALUE under the name, all centred in a cell `width` wide at (x, y):
+    knob (osc.dial.diameter), name (osc.font_em.dial_name, upper case), value (osc.font_em.dial_value). Returns (children, height)."""
+    d = _style_size("osc.dial")
+    em = _style_size("osc.font_em")
+    diameter, name_h, value_h = d["diameter"], d["name_height"], d["value_height"]
+    centre = "horizontallyCentred verticallyCentred"
+    parts = [
+        _osc_dial_knob("knob" + suffix, (x + (width - diameter) // 2, y, diameter, diameter), handle, polarity, disabled),
+        _osc_dial_label("name" + suffix, "Name", caption_handle, (x, y + diameter, width, name_h), em["dial_name"],
+                        _style_argb("text.value"), centre, upper=True, disabled=disabled),
+        _osc_dial_label("value" + suffix, "Value", handle, (x, y + diameter + name_h, width, value_h), em["dial_value"],
+                        _style_argb("text.value"), centre, disabled=disabled),
+    ]
+    return parts, diameter + name_h + value_h
+
+
+def dial_side_children(x, y, width, *, handle="Data", caption_handle="Caption", polarity="UniPolar", disabled=False,
+                       suffix="", show_name=True):
+    """A dial with its NAME and its VALUE at its side, both labels left aligned at one x (AGENTS.md: dial with labels at its side),
+    in a cell `width` wide at (x, y); show_name=False keeps the value only (the panel title carries the name). Returns (children, height)."""
+    d = _style_size("osc.dial")
+    em = _style_size("osc.font_em")
+    diameter, name_h, value_h = d["diameter"], d["name_height"], d["value_height"]
+    text_x = x + diameter + d["side_gap"]
+    text_w = x + width - text_x
+    left = "left verticallyCentred"
+    parts = [_osc_dial_knob("knob" + suffix, (x, y, diameter, diameter), handle, polarity, disabled)]
+    if show_name:
+        top = y + (diameter - name_h - value_h) // 2
+        parts.append(_osc_dial_label("name" + suffix, "Name", caption_handle, (text_x, top, text_w, name_h), em["dial_name"],
+                                     _style_argb("text.value"), left, upper=True, disabled=disabled))
+        parts.append(_osc_dial_label("value" + suffix, "Value", handle, (text_x, top + name_h, text_w, value_h), em["dial_value"],
+                                     _style_argb("text.value"), left, disabled=disabled))
+    else:
+        parts.append(_osc_dial_label("value" + suffix, "Value", handle, (text_x, y + (diameter - value_h) // 2, text_w, value_h),
+                                     em["dial_value"], _style_argb("text.value"), left, disabled=disabled))
+    return parts, diameter
 
 
 def unify_dial_text(tui):

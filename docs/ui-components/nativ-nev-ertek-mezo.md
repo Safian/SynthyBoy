@@ -102,3 +102,7 @@ tab_entry_40 = nnv.create_name_value_entry("Osc Semi", "oscTuneSemi40", (100, 20
 ## 6. Egymás alatti (stacked) változat (2026-11-26)
 
 `build_name_value_definition(..., stacked=True, caption_height=24, box_height=56, box_top=None, box_width=132)`: a név középre igazítva a mező FÖLÖTT áll (a mellette lévő tárcsa vagy címkézett választó feliratsorával egy vonalban), alatta a keretes érték `box_width` szélesen, középen, `font.value.large` betűvel. A doboz legalább 56 px magas (érintési cél); `box_top` a dobozt lejjebb teszi (a Master tárcsasorában a tárcsa középvonalára). Használja: Master számmezői (TRANSPOSE, BEND, POLY, VEL TRACK, PAD %, A4 HZ, MPE BEND), lásd [screens/master.md](screens/master.md).
+
+## Felirat a mező felett (Osc oldal, TUNE)
+
+`name_value.caption_above_definition(width, skins_dir)`: a kis felirat (`osc.font_em.field_caption`, 13 px) a mező felett balra, alatta a `osc.field.box_height` (40 px) magas mező, az érték középen (`osc.font_em.field_value`, 22 px). A cella magassága `caption_height + box_height` = 60 px. Az egész cella a számmenüt nyitja (Mouse Down, Enter Pressed), mint a felirat-oldalt álló változat. Kép: [`catalog-name-value-caption-above.png`](../../components/native/name_value/img/catalog-name-value-caption-above.png) (`render_caption_above_preview`).

@@ -77,6 +77,13 @@
           "layout": "top",
           "file": "pan-dial-text-top.png",
           "alt": "Pan, felirat felül, érték alul"
+        },
+        {
+          "id": "name_below",
+          "label": "Lent: név és alatta az érték, középre igazítva (Osc oldal)",
+          "layout": "name_below",
+          "file": "pan-dial-text-name-below.png",
+          "alt": "Pan, a tárcsa alatt a név, alatta az érték, középre igazítva"
         }
       ]
     }

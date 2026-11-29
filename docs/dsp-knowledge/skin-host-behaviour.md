@@ -158,6 +158,14 @@ Evidence: `.hw-local/mpc-knowledge/device-observed/lists-key61-20261128/README.m
 - FACT: an instance map that maps a handle to its own name (`Data -> Data`, `ListOpen -> ListOpen`) inside a definition that is itself instanced (the list opener in the compact oscillator blocks) left the handle invalid: the opener was hidden (`showWhenDataModelInvalid: Hide`) or opened an empty popup. Pass the value under another name in the parent's instance map.
 - FACT: while a list page is on top, the plugin page must keep its ordinary frame (no `setUiFullOpen (true)`): otherwise its markers are not back when the popup closes and the list session never ends (the oscillator page stayed blank).
 - Evidence: `.hw-local/mpc-perf/xl-popup-lists-20261129/README.md`.
+- FACT (XL, 2026-11-29, log on the device): while the popup is open the plugin page update does not run, so a row applied through `pluginSetParameter` into a native cell bank (`post`) is never taken (no `take` was reached after the tap on Osc A TYPE Granular) and the pending edit is gone when the page republishes: the field stayed on Wavetable. RULE: a popup row writes the engine parameter directly (`applyChoiceSelection`: `uiWrite`, mapped to the engine value where the row value is not the normalised engine value, as the TYPE rows i / 4 -> `kTypeChoices[i]`); the page then follows the parameter on its next update.
+
+## The skin's `Parameter N` handle stops at 4096 (XL, 2026-11-29)
+
+- FACT (XL, firmware 3.10.1.12): a plugin that reports 4250 VST2 parameters loads and runs; the host reads every parameter (`getParameter`, name, display up to index 4249).
+- FACT: a skin Label bound to `Parameter 4090` shows its name; the same Label bound to `Parameter 4100` or `Parameter 4240` shows nothing. The skin's `Parameter N` handle does not reach host indices of 4096 and above.
+- RULE: every parameter the skin binds (directly or through an alias) needs a host index below 4096. The plugin has 4084 today, so 12 skin-bindable indices are free. Parameters that the skin never binds (engine parameters shown only through the plugin's own slot handles) may sit at 4096 and above. `scripts/validate_synthyboy_skin.py` must reject a `Parameter N` with N >= 4096.
+- Not measured: the exact boundary, writing from a control, Q-Link assignment and automation of an index >= 4096, the Key 61. Evidence: `.hw-local/mpc-perf/xl-param-count-probe-20261129/README.md`.
 
 ## The skin's `Parameter N` handle stops at 4096 (XL, 2026-11-29)
 

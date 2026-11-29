@@ -77,6 +77,13 @@
           "layout": "top",
           "file": "level-dial-text-top.png",
           "alt": "Level, felirat felül, érték alul"
+        },
+        {
+          "id": "name_below",
+          "label": "Lent: név és alatta az érték, középre igazítva (Osc oldal)",
+          "layout": "name_below",
+          "file": "level-dial-text-name-below.png",
+          "alt": "Level, a tárcsa alatt a név, alatta az érték, középre igazítva"
         }
       ]
     }

@@ -412,6 +412,31 @@ def dropdown_definition(width, height, *, actions, skins_dir=None, value_handle=
     return definition
 
 
+def list_dropdown_children(x, y, width, *, skins_dir=None, size="selector.dropdown.size.40", value_handle="Data",
+                           opener_remaps=(("Data", "ChoiceData"), ("ListOpen", "ChoiceDataList")), suffix=""):
+    """The parts of a dropdown that opens the popup list of its choices, at (x, y), `width` wide, as high as the size token says (40):
+    the dropdown face picture, the value text (centred, font_em of the size token, kept clear of the chevron by selector.dropdown.chevron_gap)
+    and the transparent `nativeListTrigger` that opens the list. Returns (face_and_value, opener): the opener is the LAST child of a block (a Label above
+    a control takes its touch on the device). The value handle is bound to the choice (`Data` alias of the block)."""
+    from components.style import host_font_height
+    geometry = _style_size(size)
+    height = geometry["height"]
+    filename = dropdown_asset_name(width, height).replace(".png", f"_{size.rsplit('.', 1)[-1]}.png")
+    if skins_dir is not None:
+        save_png_filter0(render_dropdown_face(width, height, size=size), Path(skins_dir) / filename)
+    lane = _style_size("selector.dropdown")["chevron_lane"]
+    rect = (x + geometry["pad_x"], y, width - geometry["pad_x"] - lane - _style_size("selector.dropdown.chevron_gap"), height)
+    value = _value_label("choice" + suffix, rect, host_font_height(geometry["font_em"]))
+    value["componentData"]["data"]["handleName"] = value_handle
+    value["componentData"]["data"]["textStyle"]["colour"] = _style_argb("theme.neon.text")
+    value["componentData"]["data"]["textStyle"]["justification"] = "horizontallyCentred verticallyCentred"
+    face = _image_component("face" + suffix, filename, (x, y, width, height))
+    opener = _entry("list open" + suffix, "nativeListTrigger", {"version": 1, "handleName": "Data"}, (x, y, width, height),
+                    remaps=opener_remaps)
+    opener["bounds"]["showWhenDataModelInvalid"] = "Show"
+    return [face, value], opener
+
+
 def selector_definition(
     template,
     popup,

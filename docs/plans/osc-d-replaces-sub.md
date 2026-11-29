@@ -659,6 +659,10 @@ Follow `docs/dsp-knowledge/measurement.md:9-16,33` (interleaved A/B/A, 5 runs pe
 - **Decision 6:** A (order Osc A, B, C, D, Noise everywhere), without a load-time remap of saved selections.
 - **Decision 5:** A (Mask / Vocode stay on two sources; the warp list does not change).
 
+## 7b. Measured before the shell work: the 4096 boundary (2026-11-29)
+
+Pre-start check 9.2-1 is answered (`docs/dsp-knowledge/skin-host-behaviour.md`, "The skin's `Parameter N` handle stops at 4096"): the host accepts more than 4096 parameters, but the skin cannot bind a host index of 4096 or above, and only 12 indices are free below it. WP-5 therefore changes: the `osc4.*` engine block goes to the tail (4084 and above, crossing 4096) ONLY for parameters the skin never binds; everything the skin binds for Osc D must come through handles below 4096: the shared oscillator slot bank the Osc A / B / C tabs already use (the plugin retargets it to the shown oscillator), and for the direct bindings elsewhere (Mixer strip, Play, Voice Control) either the inert `sub.*` positions reused for the matching `osc4.*` parameter or freed native handles. The WP-5 worker lists every direct skin binding Osc D needs and proves each index is below 4096; the validator rejects `Parameter N` with N >= 4096.
+
 ## 8. Open Decisions for the Owner
 
 > superseded by 7a

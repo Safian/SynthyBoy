@@ -333,7 +333,6 @@ public:
         nativeEnvLfo_.leave();
         dropGesture();
         if (osc_ != nullptr) osc_->closePopups();
-        if (env_ != nullptr) env_->closePopups();
         if (lfo_ != nullptr) lfo_->closePopups();
         qs_.forget();
         if (osc_ != nullptr) osc_->forgetQGroup();
@@ -411,7 +410,6 @@ public:
         }
         const int active = highlight_ - 1;
         osc_->setCompactBlock (QRouter::blockOfGroup (kGroups, active, 0));
-        env_->setCompactBlock (QRouter::blockOfGroup (kGroups, active, 1));
         qs_.publish (*io, kGroups, active, [&] (int g, int* t)
         {
             if (g == 0) osc_->compactTargets (t); else if (g == 1) env_->compactTargets (t); else if (g == 2) lfo_->compactTargets (t); else extraTargets (t);

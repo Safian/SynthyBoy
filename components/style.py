@@ -79,6 +79,11 @@ def size(name):
     return resolve(_token("sizes.json", "sizes", name), {name})
 
 
+def host_font_height(em):
+    """The TUI Font height that makes the MPC host draw glyphs of `em` px (the inverse of native_font_em), one decimal."""
+    return round(float(em) * size("font.host.height.per.em"), 1)
+
+
 def native_font_em(height):
     """The em size in px the MPC host draws for a TUI font `height`.
 

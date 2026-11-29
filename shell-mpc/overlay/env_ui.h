@@ -59,7 +59,6 @@ public:
         kGraph = 3, kTargets = 4,
         kDial = 100,                        // 100 + dial index: the dials (the compact view and the full screen share the ids)
         kBeats = 130, kLegato,
-        kDialBeats = 140,                   // 140 + dial index: the rows of the time dials in beats
         kTargetsBack = 150, kTargetsPage, kTargetsAdd, kTargetsRow = 160,    // 160 + 4 * row + (0 depth, 1 polarity, 2 bypass, 3 remove)
         kModsBack = 600, kModsRow = 610, kModsAddStep = 660, kModsAdd, kModsPage,
         kList = 700, kListBackdrop, kListHeader
@@ -101,10 +100,10 @@ public:
 
     // ---- the geometry of the native cells
     static constexpr int kTopH = 72, kBottomH = 176, kBlockGap = 8, kBlockTitleH = 38, kBlockPad = 6, kKnobH = 84;
-    /** The cells of the page of an Env tab: the nine dials, BEATS, RETRIG, the TARGETS cell, the graph, the blocks. */
+    /** The cells of the page of an Env tab: the nine dials, BEATS, RETRIG, the graph, the blocks. */
     struct FullGeometry
     {
-        ui::Rect knob[kNumDials], beats, legato, targets, graph, block[kGroups];
+        ui::Rect knob[kNumDials], beats, legato, graph, block[kGroups];
     };
     /** The compact view of the Play page: the graph and the four ADSR dial cells. */
     struct CompactView
@@ -113,8 +112,6 @@ public:
     };
 
     EnvUi() { setCanvas (kCanvasW, kCanvasH); configure (1); }
-
-    bool nativeTargets() const noexcept { return native(); }
 
     void setHostBackground (bool on) noexcept { nativeGround_ = on; }
     bool hostBackground() const noexcept
@@ -211,7 +208,7 @@ public:
         pageEnv_ = std::clamp (in.instance, 1, kEnvs);
         if (selectorInstance_ != &inst || selectorGeneration_ != inst.stateGeneration())
         {
-            inst.setNativeEnvEditor (false, nullptr);
+            inst.suspendNativeEnvEditor();
             nativeGestureBlocked_ = nativeGestureField_ >= 0;
             gesture_ = nullptr;
             gestureDown_ = false;
@@ -265,7 +262,9 @@ public:
     {
         if (hostBackground())
         {
-            drawNativeMarkerCovers (sb, "env1");
+            char name[8];
+            std::snprintf (name, sizeof name, "env%d", std::clamp (pageEnv_, 1, kEnvs));
+            drawNativeMarkerCovers (sb, name);   // the shown tab's own covers
             fullGraph_.draw (sb);
             return;
         }
@@ -452,8 +451,6 @@ public:
         nativeGestureBlocked_ = false;
         nativeHold_ = false;
     }
-    /** The page went off the screen: nothing of this page stays open on the compact view (the list of the selector is the host's). */
-    void closePopups() {}
 
     // ---- access
     CompactView& compact() noexcept { return compactView_; }
@@ -478,12 +475,13 @@ public:
         if (pageTop_ == kPageTargets || pageTop_ == kPageMods || stack.changes() != before)
             publishQGroup (inst);
     }
-    void hideNativeTargets (IInstanceView& inst)
+    void hideNativeTargets (IInstanceView& inst, bool clearTags = true)
     {
         nativeTargets_.hide (inst, targets_);
         nativeModulations_.hide (inst, mods_);
         listCells_.hide (inst);
-        publishNativeTags (inst, false);
+        if (clearTags)
+            publishNativeTags (inst, false);
         targets_.setNativeControls (false);
         mods_.setNativeControls (false);
     }
@@ -510,17 +508,15 @@ public:
     /** The Env tab was left (page_view_base.h): a selected envelope that is neither used nor edited (a `+` pick the user did not touch) falls back to the last used one (uibind::fallbackSelection). */
     void leftTab (IInstanceView& v)
     {
-        hideNativeTargets (v);
+        hideNativeTargets (v, ! page_);   // the page keeps the tag texts readable while away
         selectorInstance_ = nullptr;
         if (page_)
-            v.setNativeEnvEditor (false, nullptr);   // the sub-tab's envelope is its own: no shared selection to fall back (no leaveSelector)
+            v.suspendNativeEnvEditor();   // the sub-tab's envelope is its own: no shared selection to fall back (no leaveSelector)
         else
             uibind::leaveSelector (uibind::SelKind::Env, v);
     }
-    /** The four targets of the ADSR group of the compact view (the Play view maps the groups of the three thirds together) and its block of knobs. */
+    /** The four targets of the ADSR group of the compact view (the Play view maps the groups of the three thirds together). */
     void compactTargets (int* t) const noexcept { for (int i = 0; i < 4; ++i) t[i] = paramOfSlot (i); }
-    void setCompactBlock (int block) noexcept { compactBlock_ = block; }
-    int compactBlock() const noexcept { return compactBlock_; }
 
 private:
     using ModRow = uibind::ModRow;
@@ -529,8 +525,7 @@ private:
         kDial + kAttack, kDial + kDecay, kDial + kSustain, kDial + kRelease,
         kDial + kACurve, kDial + kDCurve, kDial + kRCurve, kDial + kDelay, kDial + kHold, kBeats, kLegato,
     };
-    static_assert (std::size (kNativeScalarIds) == nativeui::env::Selection);
-    static constexpr int kGroundX0 = 434, kGroundX1 = 848;
+    static_assert (std::size (kNativeScalarIds) == nativeui::env::TagCount);
 
     bool native() const noexcept { return page_; }
     /** The slot of a control id (-1: none): the dials 100 .. 108, BEATS 130, RETRIG 131. */
@@ -575,13 +570,8 @@ private:
         const ui::Rect tab { 0, kTabY, w_, kTabH };
         const int m = 8, W = tab.w - 2 * m;
         FullGeometry g;
-        // ---- the top bar: the targets cell
+        // ---- the top bar (the TARGETS button is in the skin's Env header): only the upper bound of the graph
         const ui::Rect top { tab.x + m, tab.y + m, W, kTopH - m };
-        ui::Rect r[3];
-        const int fixed[3] = { 0, 0, 200 }, weight[3] = { 0, 1, 0 };
-        pagegeo::layoutRow (top, fixed, weight, 3, pagegeo::kGap, r);
-        const int cy = top.y + (top.h - 56) / 2;
-        g.targets = { r[2].x, cy, 160, 56 };
         // ---- the bottom band: three blocks (a Q group each), in proportion to the members
         const int bandY = tab.bottom() - m - kBottomH;
         const int unit = (W - 2 * kBlockGap) / 11;
@@ -611,7 +601,7 @@ private:
         fullGraph_.place (g.graph);
         fullGraph_.setId (kGraph);
     }
-    /** The rectangle of native field `field` (nativeui::env::Field): a dial, BEATS, RETRIG, the selector, TARGETS. */
+    /** The rectangle of native field `field` (nativeui::env::Field): a dial, BEATS, RETRIG (TARGETS is the header button, no cell here). */
     ui::Rect cellOf (int field) const noexcept
     {
         namespace n = nativeui::env;
@@ -621,7 +611,6 @@ private:
         {
             case n::Beats: return geo_.beats;
             case n::Retrig: return geo_.legato;
-            case n::Targets: return nativeTargets() ? geo_.targets : ui::Rect {};
             default: return {};
         }
     }
@@ -668,9 +657,7 @@ private:
     // ---- the native bridge
     int nativeFieldAt (int x, int y) const noexcept
     {
-        if (nativeTargets() && geo_.targets.contains (x, y))
-            return nativeui::env::Targets;
-        for (int field = 0; field < nativeui::env::Selection; ++field)
+        for (int field = 0; field < nativeui::env::TagCount; ++field)
             if (cellOf (field).contains (x, y))
                 return field;
         return -1;
@@ -685,17 +672,16 @@ private:
         nativeCells_.fill ({});
         if (visible)
         {
-            for (int field = 0; field < n::Selection; ++field)
+            for (int field = 0; field < n::TagCount; ++field)
             {
                 const int slot = slotOfId (kNativeScalarIds[field]);
                 const int target = paramOfSlot (slot);
                 const int kind = rowOf (sel_, slot).kind == binding::Kind::Toggle ? nativeui::kFxToggle : nativeui::kFxDial;
                 nativeCells_[field] = { target, target, kind };
             }
-            // Actions identify the selected envelope via its sustain index.
-            // They never write that engine parameter.
-            if (nativeTargets())
-                nativeCells_[n::Targets] = { param_[kSustain], param_[kSustain], nativeui::kFxToggle };
+            // The TARGETS press (skin envHeader: HdrTargets -> Parameter 2934) is an action, never a write of an engine parameter. Its cell
+            // targets the sustain parameter only to identify the envelope: a stale press from another envelope is rejected by the bank.
+            nativeCells_[n::Targets] = { param_[kSustain], param_[kSustain], nativeui::kFxToggle };
         }
         if (nativeGestureField_ >= 0)
         {
@@ -714,6 +700,7 @@ private:
         namespace t = nativeui::nativetext;
         const int slots = 3;
         const int shown = visible ? std::min ({ numTargetLines_, numTargets_, slots }) : 0;
+        inst.setNativeEnvTagCount (shown);
         for (int i = 0; i < 3; ++i)
             inst.setNativeText (t::EnvTag0 + i, i < shown ? targetLines_[i] : "");
         char rest[12] = {};
@@ -744,7 +731,7 @@ private:
             uibind::writeNorm (inst, nativeCells_[n::Beats].target, value);
             return true;
         }
-        for (int field = 0; field < n::Selection; ++field)
+        for (int field = 0; field < n::TagCount; ++field)
             if (field != n::Beats && take (field, value))
                 uibind::writeNorm (inst, nativeCells_[field].target, value);
         return false;
@@ -1394,7 +1381,7 @@ private:
     uint64_t selectorGeneration_ = 0;
     int pageEnv_ = 0;                    // the page of a tab: the envelope of the sub-tab (1 .. 6); 0 in the compact view of the Play page
     bool gestureDown_ = false, otherOpen_ = false, configured_ = false, modsDirty_ = true, beats_ = false, nativeGround_ = false;
-    int w_ = 1280, h_ = 800, sel_ = 1, highlight_ = 1, stackDepth_ = 0, pageTop_ = 0, pageSig_ = 0, underList_ = 0, selectedSource_ = ui::kNoSource, numTargets_ = 0, targetsPageIndex_ = 0, activeGroup_ = 0, compactBlock_ = -1;
+    int w_ = 1280, h_ = 800, sel_ = 1, highlight_ = 1, stackDepth_ = 0, pageTop_ = 0, pageSig_ = 0, underList_ = 0, selectedSource_ = ui::kNoSource, numTargets_ = 0, targetsPageIndex_ = 0, activeGroup_ = 0;
     int param_[kRowsPerEnv] = {};        // the engine parameter index of every row of the selected envelope (-1: none)
     uint8_t targetMask_ = 0;
     char targetLines_[3][40] = {};

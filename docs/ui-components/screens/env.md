@@ -1,6 +1,6 @@
 # Env screen (`envScreen`, `envScreenTop`)
 
-**Tabs:** Env 1 .. Env 6 (`env1` .. `env6`; the view index is the envelope number). Each tab holds `Screen` (`envScreen`), `Screen Top` (`envScreenTop`), the markers, the instance picture, the title header instance `Env <n> Header` (Header component, [../header.md](../header.md): title and the TARGETS button), the captions `Native Caption env<n> 1..3` (the three group labels) and the sentinel. **Picture:** `../../screens/env.jpg`.
+**Tabs:** Env 1 .. Env 6 (`env1` .. `env6`; the view index is the envelope number). Each tab holds `Screen` (`envScreen`), `Screen Top` (`envScreenTop`), the markers, the instance picture, the title header instance `Env <n> Header` (Header component, [../header.md](../header.md): title and the TARGETS button), and the sentinel (the three group captions ADSR / SHAPE / TIME are `Env Native Caption 1..3` inside `envNativeFullFields`, once). **Picture:** `../../screens/env.jpg`.
 
 ## What it shows
 
@@ -8,7 +8,7 @@
 
 ## Definitions
 
-`skin/defs_env.json` (9: `envNativeDial`, `envNativeCurve`, `envNativeBeatsSwitch`, `envNativeRetrigSwitch`, `envNativeFullFields`, `envScreen`, `envScreenTop`, `envHeaderTargets`, `envHeader`). Replaced controls: `envNativeTargets`, the captions, and retired instance choosers (`envNativeSelectorDropdown`, `envNativeInstanceChoiceMenu`).
+`skin/defs_env.json` (9: `envNativeDial`, `envNativeCurve`, `envNativeActiveText_BEATS_108x56`, `envNativeActiveText_RETRIG_108x56` (ActiveText component faces), `envNativeFullFields`, `envScreen`, `envScreenTop`, `envHeader`; the TARGETS button is `hdrTargetsButton` in `defs_common.json`). Replaced controls: `envNativeTargets`, the captions, and retired instance choosers (`envNativeSelectorDropdown`, `envNativeInstanceChoiceMenu`).
 
 ## Data
 
@@ -16,7 +16,7 @@ Blocks of `shell-mpc/native_ui_params.h`: `kEnvView` (the shown envelope), `kEnv
 
 ## Tab exit and page loading
 
-On leaving the tab (`EnvUi::leftTab`, `shell-mpc/overlay/env_ui.h:517-525`), `hideNativeTargets()` is called and `setNativeEnvEditor(false, nullptr)` resets `kEnvView` to 0. It does not retain a suspended read-only cache on exit. On the display thread, `nativeEnvPoll` reports values before `kEnvView` and invokes `requestNativeControlNames()`. Trailing-edge debounce (`ac8b3c34`) defers host-wide metadata refresh during rapid Env taps.
+On leaving the tab (`EnvUi::leftTab`) the targets and modulations pages and the list are hidden, and `suspendNativeEnvEditor()` suspends the cell bank (`shell-mpc/native_env_bank.h`, `nativeui::env::Bank`): `kEnvView`, the cell values and the tag texts stay readable, no host write is applied until the next publish renews the input revisions (page-load pattern rule 6). `kEnvView` is in `enteringLayout`, so the first entry arms the 150 ms paint window. On the display thread, `nativeEnvPoll` reports values before `kEnvView` and invokes `requestNativeControlNames()`. Trailing-edge debounce (`ac8b3c34`) defers host-wide metadata refresh during rapid Env taps.
 
 ## Q groups
 
@@ -24,4 +24,4 @@ ADSR, SHAPE, TIME (three groups; Q 13 .. 16 stay empty): `EnvUi::publishQGroup`.
 
 ## C++ owners
 
-`shell-mpc/overlay/env_ui.h` (`EnvUi`: Q banks, geometry, native bridge, detail pages; it also serves the compact envelope view of the Play page, see [play.md](play.md)), `shell-mpc/overlay/mod_rows_page.h` and `shell-mpc/overlay/native_mod_targets_ui.h` (targets), `shell-mpc/native_mod_targets.h` (the targets handles), `shell-mpc/native_env_controls.h` (the cell handles; the `Selection` slot is unused by the skin but kept so the later handle numbers do not shift: `env_ui.h` and `scripts/xl-ui-test` still use it as a boundary/offset).
+`shell-mpc/overlay/env_ui.h` (`EnvUi`: Q banks, geometry, native bridge, detail pages; it also serves the compact envelope view of the Play page, see [play.md](play.md)), `shell-mpc/overlay/mod_rows_page.h` and `shell-mpc/overlay/native_mod_targets_ui.h` (targets), `shell-mpc/native_mod_targets.h` (the targets handles), `shell-mpc/native_env_controls.h` (the cell handles; `TagCount`, Parameter 2933, is the read-only count of the shown target tags, 0..3 as k/3, which gates the tag dots with `RangedEnabling/k/3/4/Parameter 2933`), `shell-mpc/native_env_bank.h` (the suspendable cell bank).

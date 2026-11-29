@@ -1,5 +1,7 @@
 # DIAL BLOCK
 
+**KIVEZETÉSRE (2026-11-29):** the Osc page no longer uses the 310 x 120 blocks: its blocks are titled panels with dials that carry their name and value under them (`level.dial_below_children`, catalogue layout `name_below`) or at their side (`level.dial_side_children`), see [screens/osc.md](screens/osc.md) and [native-panel.md](native-panel.md). No skin definition `oscNativeBlock_*` remains; this page and its pictures stay as the historical reference until the catalogue entry is removed.
+
 A compact block of fixed size (310 x 120 px) for a group of 56 px dials and a choice, used on the oscillator page (UNISON, PHASE, WARP 1, WARP 2, GRAIN, RANDOM). Source (catalogue pictures): `components/native/dial_block/dial_block.py`, variants: `components/native/dial_block/catalog.json`. The skin definitions are hand written in `skin/defs_osc.json` (`oscNativeBlock_dial_310x120`, `_dial_choice_310x120_off`, `_dial2_choice_310x120`, `_dial_pair_310x120`); the skin JSON is the only source of the skin, the recipe documents and pictures them.
 
 ## Rules

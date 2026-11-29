@@ -11,6 +11,12 @@
           "caption": "Sub · OCT",
           "file": "catalog-name-value-40.png",
           "alt": "Natív név–érték mező {size:height.intermediate} px"
+        },
+        {
+          "presentation": "sample",
+          "caption": "Osc · TUNE (a felirat a mező felett)",
+          "file": "catalog-name-value-caption-above.png",
+          "alt": "Natív név–érték mező, a felirat a mező felett balra"
         }
       ]
     }
