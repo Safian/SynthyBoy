@@ -237,9 +237,17 @@ public:
         actions_.post (actions_.at (field), value);
     }
 
+    /** A choice of the host list (the RACK dropdown): survives the tab being left while the list is open (NativeCellBank::postList). */
+    void postList (int field, float value, uint64_t preset) noexcept
+    {
+        if (preset_.load (std::memory_order_acquire) != preset || ! State::isInputAction (field))
+            return;
+        actions_.postList (actions_.at (field), value);
+    }
+
     bool take (int field, const State& expected, float& value) noexcept
     {
-        if (suspended_.load (std::memory_order_relaxed) || ! State::isInputAction (field))
+        if (! State::isInputAction (field))
             return false;
         const bool sameEditor = pack (state()) == pack (expected);
         return actions_.take (field, sameEditor ? expected.cell (field) : FxCell {}, value);

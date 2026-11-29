@@ -222,9 +222,33 @@ public:
         pending_[current.slot].store ((current.link & kRevisionMask) | bits, std::memory_order_release);
     }
 
+    /** A row of the host list (nativeListOverlay) chose a value. The list hides the page, so the tab is left (the bank suspended, its input revisions renewed) before the page is updated again: the choice must survive both.
+        It is kept until the next take of the slot, which applies it when the slot still holds the same binding (target, source, kind), whatever the revision or the suspension. */
+    void postList (Snapshot current, float value) noexcept
+    {
+        const FxCell cell = current.cell();
+        if (! validSlot (current.slot) || cell.target < 0 || ! std::isfinite (value))
+            return;
+        value = std::clamp (value, 0.0f, 1.0f);
+        uint32_t bits;
+        std::memcpy (&bits, &value, sizeof bits);
+        listPending_[current.slot].store (kListSet | bits, std::memory_order_release);
+    }
+
     bool take (int slot, const FxCell& expected, float& value) noexcept
     {
-        if (! validSlot (slot) || suspended_.load (std::memory_order_relaxed))
+        if (! validSlot (slot))
+            return false;
+        if (const uint64_t list = listPending_[slot].exchange (0, std::memory_order_acq_rel); list != 0)
+        {
+            if (expected.target >= 0 && encode (expected) == static_cast<uint32_t> (at (slot).link))
+            {
+                const auto bits = static_cast<uint32_t> (list);
+                std::memcpy (&value, &bits, sizeof bits);
+                return true;
+            }
+        }
+        if (suspended_.load (std::memory_order_relaxed))
             return false;
         const uint64_t pending = pending_[slot].exchange (0, std::memory_order_acq_rel);
         const auto active = at (slot);
@@ -241,6 +265,7 @@ private:
     static constexpr int kIndexBits = 13;
     static constexpr uint32_t kIndexMask = (1u << kIndexBits) - 1;
     static constexpr uint64_t kRevisionMask = 0xffffffff00000000ull;
+    static constexpr uint64_t kListSet = 1ull << 32;
     static_assert (synthyboy::kMaxParams <= kIndexMask && kFxKindLast < 64);
     static uint32_t encode (const FxCell& cell) noexcept
     {
@@ -263,7 +288,7 @@ private:
 
     std::atomic<int> layout_ { 0 };
     std::atomic<bool> suspended_ { false };
-    std::atomic<uint64_t> links_[CellCount] {}, reported_[CellCount] {}, pending_[CellCount] {};
+    std::atomic<uint64_t> links_[CellCount] {}, reported_[CellCount] {}, pending_[CellCount] {}, listPending_[CellCount] {};
 };
 using FxCellBank = NativeCellBank<kFxCells>;
 
@@ -306,6 +331,7 @@ public:
     bool report (Snapshot current) noexcept { return bank_.report (current); }
     bool needsReport (Snapshot current) const noexcept { return bank_.needsReport (current); }
     void post (Snapshot current, float value) noexcept { bank_.post (current, value); }
+    void postList (Snapshot current, float value) noexcept { bank_.postList (current, value); }
 
     bool take (int index, const ChoiceSlot& expected, float& value) noexcept
     {

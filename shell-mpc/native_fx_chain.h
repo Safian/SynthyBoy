@@ -138,14 +138,20 @@ public:
         actions_.post (actions_.at (field), value);
     }
 
+    /** A choice of the host list (the ADD EFFECT menu): survives the tab being left while the list is open (NativeCellBank::postList). */
+    void postList (int field, float value, uint64_t preset) noexcept
+    {
+        if (field < Select || preset_.load (std::memory_order_acquire) != preset)
+            return;
+        actions_.postList (actions_.at (field), value);
+    }
+
     uint32_t offered() const noexcept { return offered_.load (std::memory_order_acquire); }
     /** The published cell of one field (the choice list asks whether the ADD menu is bound). */
     NativeCellBank<kHandles>::Snapshot at (int field) const noexcept { return actions_.at (field); }
 
     bool take (int field, const State& expected, float& v) noexcept
     {
-        if (suspended())
-            return false;
         const bool same = actions_.layout() == expected.mode && structure_ == expected.structure;
         return actions_.take (field, same ? expected.cell (field) : FxCell {}, v);
     }

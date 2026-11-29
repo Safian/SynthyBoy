@@ -6447,6 +6447,9 @@ static void writeRealParam (PluginInstance* inst, size_t index, float parameter)
     }
 }
 
+/** True while applyChoiceSelection () forwards a host-list row to pluginSetParameter () on this thread (the FX banks keep such a choice across the tab being left). */
+static thread_local bool applyingListChoice = false;
+
 static void pluginSetParameter(AEffect* e, VstInt32 index, float parameter)
 {
     PluginInstance* inst = getInstance(e);
@@ -6706,7 +6709,13 @@ static void pluginSetParameter(AEffect* e, VstInt32 index, float parameter)
                 if (offset >= nativeui::kFxChain)
                 {
                     if (std::fabs (parameter - inst->nativeUiValue (offset)) > 1.0e-6f)
-                        inst->nativeFxChain.post (offset - nativeui::kFxChain, parameter, inst->stateGeneration.load (std::memory_order_acquire));
+                    {
+                        const auto generation = inst->stateGeneration.load (std::memory_order_acquire);
+                        if (applyingListChoice)
+                            inst->nativeFxChain.postList (offset - nativeui::kFxChain, parameter, generation);   // the list hid the page: the tab is left and suspended before the page applies it
+                        else
+                            inst->nativeFxChain.post (offset - nativeui::kFxChain, parameter, generation);
+                    }
                     return;
                 }
                 if (offset >= nativeui::kLfoEditor)
@@ -6730,11 +6739,22 @@ static void pluginSetParameter(AEffect* e, VstInt32 index, float parameter)
                         const auto link = inst->nativeFxChoices.at ((field - h::Choice0) / 4);
                         if (inst->nativeFxHeader.state().on() && link.cell().target != -1
                             && std::fabs (parameter - inst->nativeFxChoiceValue (field)) > 1.0e-6f)
-                            inst->nativeFxChoices.post (link, parameter);
+                        {
+                            if (applyingListChoice)
+                                inst->nativeFxChoices.postList (link, parameter);
+                            else
+                                inst->nativeFxChoices.post (link, parameter);
+                        }
                         return;
                     }
                     if (std::fabs (parameter - inst->nativeUiValue (offset)) > 1.0e-6f)
-                        inst->nativeFxHeader.post (field, parameter, inst->stateGeneration.load (std::memory_order_acquire));
+                    {
+                        const auto generation = inst->stateGeneration.load (std::memory_order_acquire);
+                        if (applyingListChoice)
+                            inst->nativeFxHeader.postList (field, parameter, generation);
+                        else
+                            inst->nativeFxHeader.post (field, parameter, generation);
+                    }
                     return;
                 }
                 if (offset >= nativeui::kOscRoutingBySource)
@@ -7502,7 +7522,9 @@ void PluginInstance::applyChoiceSelection (AEffect* e, int handle, float chosen)
             }
         }
     }
+    applyingListChoice = true;
     pluginSetParameter (e, handle, chosen);
+    applyingListChoice = false;
     if (const int engIdx = synthyboy_mpc::hostmap::hostToEngine (handle); engIdx >= 0)
         uiDirty[engIdx >> 6].fetch_or (uint64_t { 1 } << (engIdx & 63), std::memory_order_release);   // the host learns the engine write (uiPoll)
 }
