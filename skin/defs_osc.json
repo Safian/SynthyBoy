@@ -8449,6 +8449,70 @@
        "version": 2,
        "componentData": {
         "version": 1,
+        "name": "Osc Native Settings",
+        "type": "oscNativeSettingsLayer",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 2978"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 0 1280 628",
+        "additionalInvalidatingHandles": [
+         "NonZero/Parameter 2978"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Osc Native Detail",
+        "type": "oscNativeDetail",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 3334"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Children",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 0 1280 628",
+        "additionalInvalidatingHandles": [
+         "NonZero/Parameter 3334"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
         "name": "Osc Native Tune",
         "type": "NativeActive oscNativeTune",
         "data": {
@@ -8527,70 +8591,6 @@
         "additionalInvalidatingHandles": [
          "RangedEnabling/1/3/5/Parameter 2876",
          "NonZero/Parameter 2978"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Osc Native Settings",
-        "type": "oscNativeSettingsLayer",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 2978"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 1280 628",
-        "additionalInvalidatingHandles": [
-         "NonZero/Parameter 2978"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Osc Native Detail",
-        "type": "oscNativeDetail",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 3334"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Children",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 1280 628",
-        "additionalInvalidatingHandles": [
-         "NonZero/Parameter 3334"
         ]
        }
       }
@@ -8988,8 +8988,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "tune_track_on_196x40.png",
-         "offImage": "tune_track_off_196x40.png",
+         "onImage": "tune_track_on_196x40_disabled.png",
+         "offImage": "tune_track_off_196x40_disabled.png",
          "buttonId": 1,
          "numButtonsInGroup": 1,
          "handleName": "Data",
@@ -9025,8 +9025,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "tune_track_on_196x56.png",
-         "offImage": "tune_track_off_196x56.png",
+         "onImage": "tune_track_on_196x56_disabled.png",
+         "offImage": "tune_track_off_196x56_disabled.png",
          "buttonId": 1,
          "numButtonsInGroup": 1,
          "handleName": "Data",
@@ -16274,7 +16274,7 @@
            "style": "SemiBold",
            "height": 19.8
           },
-          "colour": "ffb9bdc9",
+          "colour": "ff2e3647",
           "justification": "left verticallyCentred",
           "case": "Original"
          },
@@ -16311,7 +16311,7 @@
            "style": "SemiBold",
            "height": 33.5
           },
-          "colour": "ffb9bdc9",
+          "colour": "ff3a3e4a",
           "justification": "horizontallyCentred verticallyCentred",
           "case": "Original"
          },
