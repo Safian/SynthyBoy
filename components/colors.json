@@ -54,6 +54,7 @@
     "menu.text": "#b0bed8",
     "menu.background": "#1e1d1e",
     "text.status.off": "#b9bdc9",
+    "text.inactive.dim": "#5d6578",
     "menu.dot.off": "#38527a",
     "panel.border": "#1d2855",
     "tune.accent": "#5bdee9",
