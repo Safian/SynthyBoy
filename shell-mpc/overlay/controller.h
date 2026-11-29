@@ -272,7 +272,7 @@ public:
         if (current_ < 0 || ! isUiPage (current_) || activeSlot_ < 0)
             return;
         mpckit::IInstance* v = slots_.at (activeSlot_);
-        if (v == nullptr || choiceListBlocks (*v))
+        if (v == nullptr)
             return;
         if (views_[static_cast<size_t> (current_)]->onTouch (ev, ui_[activeSlot_], *v, nowMs))
         {
@@ -306,7 +306,7 @@ public:
         if (current_ < 0 || ! isUiPage (current_) || activeSlot_ < 0)
             return;
         mpckit::IInstance* v = slots_.at (activeSlot_);
-        if (v == nullptr || choiceListBlocks (*v))
+        if (v == nullptr)
             return;
         if (views_[static_cast<size_t> (current_)]->onWheel (x, y, notches, ui_[activeSlot_], *v, nowMs))
         {
@@ -616,39 +616,80 @@ private:
                         slot = d.slot;
                 }
             }
-            bool listCoversMarkers = false;
-            if (view < 0 && current_ >= 0 && activeSlot_ >= 0)
+        seenSlot_ = d.slot;
+        bool holdPopupStack = false;
+        {
+            std::lock_guard<std::mutex> g (mu_);
+            const int candView = popupView_ >= 0 ? popupView_ : current_;
+            const int candSlot = popupView_ >= 0 ? popupSlot_ : activeSlot_;
+            if (view < 0)
             {
-                if (const mpckit::IInstance* v = slots_.at (activeSlot_); v != nullptr && v->nativeListOpen())
+                if (candView >= 0 && candSlot >= 0 && isUiPage (candView))
                 {
-                    listCoversMarkers = true;
-                    view = current_;
-                    slot = activeSlot_;
+                    if (mpckit::IInstance* v = slots_.at (candSlot); v != nullptr && v->nativeScreenListOpen())
+                    {
+                        if (popupView_ < 0)
+                        {
+                            popupView_ = candView;
+                            popupSlot_ = candSlot;
+                            popupOpenedAtMs_ = nowMs;
+                        }
+                        popupMarkersLost_ = true;
+                        holdPopupStack = true;
+                    }
+                }
+                if (! holdPopupStack && popupView_ >= 0)
+                    closePopupListLocked();
+            }
+            else
+            {
+                if (popupView_ >= 0)
+                {
+                    const mpckit::IInstance* pv = slots_.at (popupSlot_);
+                    if (popupMarkersLost_ || pv == nullptr || ! pv->nativeScreenListOpen()
+                        || popupView_ != view || popupSlot_ != slot
+                        || (nowMs - popupOpenedAtMs_ >= kPopupOpenGuardMs))
+                        closePopupListLocked();
+                }
+                if (popupView_ < 0 && slot >= 0 && isUiPage (view))
+                {
+                    if (const mpckit::IInstance* v = slots_.at (slot); v != nullptr && v->nativeScreenListOpen())
+                    {
+                        popupView_ = view;
+                        popupSlot_ = slot;
+                        popupOpenedAtMs_ = nowMs;
+                        popupMarkersLost_ = false;
+                    }
                 }
             }
-            seenSlot_ = d.slot;
-            if (! listCoversMarkers)
-                closeUiWhenLeft (d, rotationKnown() || ! rotationAmbiguous_);
-            if (slot < 0)
-                view = -1;
-            if (view != current_ || slot != activeSlot_)
-            {
-                if (current_ >= 0 && view < 0)
-                    ++viewHides_;   // the page went off the screen (a blink when the panel comes or goes)
+        }
+        if (view < 0)
+            tellMarkersLost();
+        if (holdPopupStack)
+            closeUiExcept (popupSlot_);
+        else
+            closeUiWhenLeft (d, rotationKnown() || ! rotationAmbiguous_);
+        if (slot < 0)
+            view = -1;
+        if (view != current_ || slot != activeSlot_)
+        {
+            if (current_ >= 0 && view < 0)
+                ++viewHides_;   // the page went off the screen (a blink when the panel comes or goes)
+            if (! (view < 0 && holdPopupStack && popupView_ == current_ && popupSlot_ == activeSlot_))
                 hideCurrentView();   // the view that was on screen is not any more: its pop-up lists close, its gesture ends
-                if (view >= 0 && view != current_)
-                {
-                    keys_[view].forget();   // another tab or sub-tab: the host's picture under us is another one, the reference is taken again
-                    bandWholeSinceMs_ = -1.0;
-                }
-                viewSinceMs_ = nowMs;
-                if (view >= 0)
-                    tellScreenShown (view, slot);
-                current_ = view;
-                activeSlot_ = slot;
-                needFrame_ = true;
-                statusDue_ = true;   // the status file names the view: right away, not at the next second
+            if (view >= 0 && view != current_)
+            {
+                keys_[view].forget();   // another tab or sub-tab: the host's picture under us is another one, the reference is taken again
+                bandWholeSinceMs_ = -1.0;
             }
+            viewSinceMs_ = nowMs;
+            if (view >= 0)
+                tellScreenShown (view, slot);
+            current_ = view;
+            activeSlot_ = slot;
+            needFrame_ = true;
+            statusDue_ = true;   // the status file names the view: right away, not at the next second
+        }
             {
                 // A view with a background in the host's skin stays OPAQUE (it draws everything, ground included) until the sentinel of that background is read on the host's framebuffer; a page change,
                 // a hidden page or a sentinel that is gone puts it back (host_background.h). The view takes the flag at its next update (updateView).
@@ -698,6 +739,11 @@ private:
             if (kickedEarly && current_ == earlyView && activeSlot_ == earlySlot && gpuShown_)
                 return early;
             return drawCurrent (nowMs);
+        }
+        if (popupView_ >= 0)
+        {
+            pumpPopupList (nowMs);
+            return kTouchPollMs;
         }
         return timing_.detectEveryMs;
     }
@@ -1004,40 +1050,8 @@ private:
         return factory_.make (pages_.page (i));   // (the plugin's factory: SynthyBoy's is in pages.h)
     }
 
-    /** A native list of the instance on screen is open (IInstance::nativeListOpen): the host plane shows that list, so the view takes no touch or wheel and a gesture it holds ends.
-        The controller's lock is held. */
-    bool choiceListBlocks (const mpckit::IInstance& v)
-    {
-        if (! v.nativeListOpen())
-            return false;
-        IView& view = *views_[static_cast<size_t> (current_)];
-        if (view.fingerDown())
-            view.dropGesture();
-        return true;
-    }
-
-    /** Before a picture: true while a native list of the instance on screen is open. The picture is then empty (the overlay plane lies above the host's and must not cover its list); the view's
-        own changes need no new picture meanwhile, and the open and the close each force one, so the plane is back to normal at the first picture after the close. */
-    bool choiceListModal (bool& changed)
-    {
-        bool open = false;
-        {
-            std::lock_guard<std::mutex> g (mu_);
-            const mpckit::IInstance* v = slots_.at (activeSlot_);
-            open = v != nullptr && v->nativeListOpen();
-        }
-        if (open != choiceListShown_)
-        {
-            choiceListShown_ = open;
-            needFrame_ = true;
-        }
-        if (open)
-            changed = false;
-        return open;
-    }
-
     /** A page check identified `view` as the page of the instance in `slot` (IInstance::nativeScreenShown): it is told, and the instance that was told a page before is told another instance's page
-        came (-2) when it is another one. A failed check is never told (a list modal of the plugin may cover the markers of its page). */
+        came (-2) when it is another one. */
     void tellScreenShown (int view, int slot)
     {
         std::lock_guard<std::mutex> g (mu_);
@@ -1047,6 +1061,65 @@ private:
         screenSlot_ = slot;
         if (mpckit::IInstance* v = slots_.at (slot))
             v->nativeScreenShown (view);
+    }
+    /** Tells the active screen instance that page markers disappeared (`-1`: host MenuOverlay blurred primary FB or screen hidden). */
+    void tellMarkersLost()
+    {
+        std::lock_guard<std::mutex> g (mu_);
+        if (screenSlot_ >= 0)
+            if (mpckit::IInstance* v = slots_.at (screenSlot_))
+                v->nativeScreenShown (-1);
+    }
+    void closePopupListLocked()
+    {
+        if (popupView_ < 0)
+            return;
+        if (popupSlot_ >= 0)
+        {
+            if (mpckit::IInstance* v = slots_.at (popupSlot_))
+            {
+                v->clearNativeScreenListRequested();
+                if (viewSlot_[popupView_] == popupSlot_
+                    && viewGeneration_[popupView_] == slots_.generation (popupSlot_))
+                    views_[static_cast<size_t> (popupView_)]->closePopupList (ui_[popupSlot_], *v);
+            }
+        }
+        popupView_ = -1;
+        popupSlot_ = -1;
+        popupOpenedAtMs_ = 0.0;
+        popupMarkersLost_ = false;
+        needFrame_ = true;
+    }
+    void pumpPopupList (double nowMs)
+    {
+        std::lock_guard<std::mutex> g (mu_);
+        if (popupView_ < 0 || popupSlot_ < 0)
+            return;
+        mpckit::IInstance* v = slots_.at (popupSlot_);
+        if (v == nullptr)
+        {
+            closePopupListLocked();
+            return;
+        }
+        if (isUiPage (popupView_))
+            ensureUiPage (popupSlot_, popupView_);
+        IView& view = *views_[static_cast<size_t> (popupView_)];
+        const size_t liveBytes = factory_.liveBytes();
+        const bool haveLive = liveBytes > 0 && v->readLive (liveBuf_.data(), liveBytes);
+        ViewInput in;
+        in.instance = v;
+        in.live = haveLive ? liveBuf_.data() : nullptr;
+        const int base = targetBase_[popupView_];
+        in.targets = haveLive ? factory_.viewTargets (liveBuf_.data(), base, targetCount_[popupView_]) : nullptr;
+        in.nowMs = nowMs;
+        in.rotation = rotation_;
+        in.panelEdgeX = keyEdge_;
+        in.io = v;
+        in.ui = &ui_[popupSlot_];
+        view.update (in);
+        v->clearNativeScreenListRequested();
+        if (! v->nativeScreenListOpen())
+            closePopupListLocked();
     }
 
     /** The touch screen is read for the overlay pages only while a view of the Play page is on screen (by what the last page check said). */
@@ -1337,7 +1410,6 @@ private:
         bool changed = false;
         if (! updateView (nowMs, changed))
             return;
-        const bool listModal = choiceListModal (changed);
         IView& view = *views_[static_cast<size_t> (current_)];
         if (! view.valid())
         {
@@ -1365,12 +1437,7 @@ private:
             return;
         }
         gpu::SceneBuilder sb (gpuScene_);
-        if (listModal)
-        {
-            sb.begin (gpu::kKindUi, static_cast<uint32_t> (current_), ui.w, ui.h);
-            sb.clear (0u);   // transparent: the host's list shows through
-        }
-        else if (! view.describe (sb, current_, ui.w, ui.h))
+        if (! view.describe (sb, current_, ui.w, ui.h))
         {
             gpuSkipView_ = current_;     // this view cannot be described: the CPU draws it
             hideGpu (nowMs);
@@ -1440,7 +1507,6 @@ private:
         bool changed = false;
         if (! updateView (nowMs, changed))
             return;
-        const bool listModal = choiceListModal (changed);
         IView& view = *views_[static_cast<size_t> (current_)];   // after updateView: it replaces the object when another instance's page came on screen
         if (! view.valid())
         {
@@ -1464,10 +1530,7 @@ private:
         const int w = regions_[current_].w, h = regions_[current_].h;
         canvas_.resize (static_cast<size_t> (w) * static_cast<size_t> (h));
         const auto t0 = Clock::now();
-        if (listModal)
-            std::fill (canvas_.begin(), canvas_.end(), 0u);   // transparent: the host's list shows through
-        else
-            view.render (canvas_.data(), w, h);
+        view.render (canvas_.data(), w, h);
         if (dimmed_.load() && dimFactor_.load() < kNoDarkening)
             standby::dimCanvas (canvas_.data(), canvas_.size(), dimFactor_.load());
         const auto t1 = Clock::now();
@@ -2078,7 +2141,10 @@ private:
     std::function<double()> cpuClock_;
     bool killed_ = false, disabledHere_ = false, dumpRequested_ = false, needFrame_ = true;
     int screenSlot_ = -1;          // the slot whose instance was told the page on screen last (tellScreenShown)
-    bool choiceListShown_ = false; // the last picture was the empty one of an open native choice list (choiceListModal)
+    int popupView_ = -1, popupSlot_ = -1;
+    double popupOpenedAtMs_ = 0.0;
+    bool popupMarkersLost_ = false;
+    static constexpr double kPopupOpenGuardMs = 1500.0;
     int current_ = -1, shownView_ = -1;   // shownView_: the view whose update () ran last (onShown () when it changes)
     uint64_t shownQRevision_ = 0;
     bool nativeParameterModal_ = false;

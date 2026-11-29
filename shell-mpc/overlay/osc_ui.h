@@ -287,8 +287,6 @@ public:
     /** The rectangle (canvas coordinates) the picture of the oscillator goes into now; empty when the current page shows none. */
     ui::Rect displayRect() const noexcept
     {
-        if (listOpen())
-            return {};   // the native list cells fill the tab: no picture under them
         if (nativeDetail_ >= nativeui::oscdetail::Graph && nativeDetailState_.page == pageTop_ && pageTop_ != kPageEnvelope)
             return nativeDetailGraphRect();
         if (stackDepth_ == 0)
@@ -366,6 +364,14 @@ public:
     oscspec::OscSpecPage& specPage() noexcept { return spec_; }
     /** One of the lists (the content browser, the wavetable browser, the source of a new modulation) is on the screen: the modulations page of a control that has no modulation yet is the list of the sources. */
     bool listOpen() const noexcept { return pageTop_ == kPageList || (pageTop_ == kPageMods && modsBoard()); }
+    void closePopupList (UiStack& stack, IInstanceView& inst)
+    {
+        if (pageTop_ == kPageMods && modsPicking_)
+            closeModsPicking();
+        else if (pageTop_ == kPageList)
+            stack.back();
+        hideNativeLists (inst);
+    }
     /** The touch hit this view's drawing (the main state: the oscillator third; any other state: everything). */
     bool covers (int x, int y) const noexcept
     {

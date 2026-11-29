@@ -1278,6 +1278,15 @@ private:
             inst.setNativeModBoard (0, nullptr);
         inst.setUiFullOpen (false);
     }
+    void closePopupList (UiStack& stack, IInstanceView& inst)
+    {
+        listCells_.hide (inst);
+        if (pageTop_ == kPageList)
+        {
+            stack.back();
+            syncTop (stack);
+        }
+    }
 
     void drainNativePending (IInstanceView& inst) noexcept
     {

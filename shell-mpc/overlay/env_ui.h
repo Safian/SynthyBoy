@@ -263,12 +263,6 @@ public:
     /** The graph of the full screen, and the page of the stack above it (the targets, the modulations of a control; the cells of both and the lists are native). */
     void drawPage (gpu::SceneBuilder& sb) const
     {
-        if (listShown())
-        {
-            if (page_)
-                drawNativeMarkerCovers (sb, "env1");   // the native list cells fill the tab
-            return;
-        }
         if (hostBackground())
         {
             drawNativeMarkerCovers (sb, "env1");
@@ -1019,8 +1013,16 @@ private:
         else
             listCells_.restart();
     }
-    /** The add-target / add-source list is on the screen as the native picker cells (nativeui::modboard; the skin instance `Osc Native List`). */
+    /** The add-target / add-source list is on the screen as the native picker cells (nativeui::modboard; nativeListOverlay). */
     bool listShown() const noexcept { return pageTop_ == kPageList || (pageTop_ == kPageMods && pickingSource_); }
+    void closePopupList (UiStack& stack, IInstanceView& inst)
+    {
+        listCells_.hide (inst);
+        if (pickingSource_)
+            pickingSource_ = false;
+        else if (pageTop_ == kPageList)
+            stack.back();
+    }
     void publishNativeList (IInstanceView& inst, UiStack& stack)
     {
         if (! native() || ! listShown())

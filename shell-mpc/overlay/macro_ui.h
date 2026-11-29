@@ -455,6 +455,12 @@ public:
             listCells_.restart();
     }
     void listBackdrop (UiStack& stack) { stack.back(); }
+    void closePopupList (UiStack& stack, IInstanceView& inst)
+    {
+        listCells_.hide (inst);
+        if (pageTop_ == kPageList)
+            stack.back();
+    }
 
 private:
     void hideNativeList (IInstanceView& inst)

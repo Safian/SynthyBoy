@@ -349,11 +349,6 @@ public:
     /** The Filter foreground: the response display or the curve editor (their graphs), the Q focus, and the opaque ground under a page of the stack. Every text, list and control of the page is native. */
     void draw (gpu::SceneBuilder& sb) const
     {
-        if (listShown())
-        {
-            coverRootMarkers (sb);   // the native list cells fill the tab
-            return;
-        }
         if (hostBackground())
             coverRootMarkers (sb);
         else if (nativePowerVisible() || nativeControlsActive())
@@ -1532,8 +1527,19 @@ private:
         else
             listCells_.restart();
     }
-    /** The add-target / add-source list is on the screen as the native picker cells (nativeui::modboard; the skin instance `Osc Native List`). */
+    /** The add-target / add-source list is on the screen as the native picker cells (nativeui::modboard; nativeListOverlay). */
     bool listShown() const noexcept { return pageTop_ == kPageDest || (pageTop_ == kPageMods && pickingSource_); }
+    void closePopupList (UiStack& stack, IInstanceView& inst)
+    {
+        listCells_.hide (inst);
+        if (pickingSource_)
+            pickingSource_ = false;
+        else if (pageTop_ == kPageDest)
+        {
+            stack.back();
+            syncPages (stack);
+        }
+    }
     void publishNativeList (IInstanceView& inst, UiStack& stack)
     {
         if (! listShown())
@@ -1827,8 +1833,8 @@ private:
     void publishNativeTexts (IInstanceView& inst) const noexcept
     {
         namespace t = nativeui::nativetext;
-        const bool filterPage = pageTop_ == 0 && ! curveView() && ! listShown() && nativeControlsActive();
-        const bool curvePage = pageTop_ == 0 && curveView() && ! listShown();
+        const bool filterPage = pageTop_ == 0 && ! curveView() && nativeControlsActive();
+        const bool curvePage = pageTop_ == 0 && curveView();
         char hdr[48] = {};
         if (filterPage && ! geo_.displayRect().empty())
             std::snprintf (hdr, sizeof hdr, "FILTER %d - %s", view_ == kViewF2 ? 2 : 1, ! powerOn_ ? "OFF (BYPASSED)" : geo_.formantMode() ? "FORMANT XY" : "RESPONSE");
