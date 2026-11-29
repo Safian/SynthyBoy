@@ -135,3 +135,11 @@ Evidence: `.hw-local/mpc-knowledge/device-observed/lists-key61-20261128/README.m
 - FACT: the official SDK example "Simple Synth" on the same device shows the same: its LFO SHAPE drawer opens with a check mark and no row text. So the missing names are a limit of the host for external VST2 plugins on this firmware, not a fault of our skin or plugin.
 - Consequence: every list of the plugin stays the plugin's own list (`AGENTS.md`, "Lists"); the question is closed and is not measured again on this firmware. Evidence: `.hw-local/mpc-perf/key61-hostlist-probe-20261129/README.md`.
 
+## Our own rows inside a host overlay: a row writes at once, a tap beside closes (Key 61, 2026-11-29)
+
+- FACT (Key 61, firmware 3.10.1.12): an overlay opened with `Show Overlay` that holds a full-screen `MenuOverlay` widget (with its `Focus Lost` action) plus our own cells works as a list popup: the host draws the title bar with the parameter name, dims and blurs the rest of the screen, and takes the plugin's display plane off while it is open (the status file says `state: hidden`), so nothing of the page shows through. A tap beside the drawer closes it and the page and the plugin plane come back.
+- FACT: a radio `Button` (`buttonId`, `numButtonsInGroup` = the number of choices, `handleName` `Data`) inside that overlay writes the parameter at once while the overlay stays open, and the host moves the on picture to the tapped row. The written choice index equals the `buttonId` of the row (seen for 2 and 8; 0 not tried).
+- FACT: a name Label under the Button (earlier in paint order) with `WithName[<text>]/Parameter N` shows the row's name; the Button over it takes the touch.
+- A custom component has only the triggers `Mouse Down`, `Double Click` and `Enter Pressed` (SDK `ui-reference.md` 4.2): there is no release trigger, so "write on press, close on release" cannot be built in the skin; choosing and closing are two gestures in this design.
+- Not measured: the data dial and Enter inside the overlay, the open time, paging, names the plugin supplies at run time, two levels, the XL. Evidence: `.hw-local/mpc-perf/key61-popup-list-probe-20261129/README.md`.
+
