@@ -4,9 +4,9 @@
 
 ## What it shows
 
-- **Matrix page**: the header (the Header component, instance `Mod Header`, `modHeader*` in `defs_mod.json`: title, the mode switch ALL / BY SOURCE / BY DEST, the source and target group dropdown opening `nativeListModal`, the count, ADD; [../header.md](../header.md), [AGENTS.md](../../../AGENTS.md#lists-owner-2026-11-28)) and seven rows (`modNativeRowNormal`, or `modNativeRowScroll` with the scrollbar) with their column headers.
-- **Slot page** (one slot): BACK, DELETE, SOURCE, TARGET, AUX SOURCE lists, AMOUNT bar, POLARITY and ROUTE toggles, SCALE, INVERT, AUX CURVE, SHAPE CURVE, STEREO, RISE, FALL, DELAY / BEATS, SYNC (`modNative_*` dials, toggles, bars).
-- **Source board** (add a modulation): chips for ENV 1 .. 3, LFO 1 .. 4, MACRO 1 .. 4, WHEEL, VELO, AT, KEY, PITCH, FIXED and ALL SOURCES (the rest through the inline picker in `skin/TUI.json`: seven list rows `modNative_list_1200x56`, BACK, GROUPS, PREVIOUS, NEXT, title; migration to the shared two-level `oscNativeList` pattern is tracked in [TODO.md](../../../TODO.md)).
+- **Matrix page**: the header (the Header component, instance `Mod Header`, `modHeader*` in `defs_mod.json`: title, the mode switch ALL / BY SOURCE / BY DEST, the source and target group dropdown opening `nativeListOverlay`, the count, ADD; [../header.md](../header.md), [AGENTS.md](../../../AGENTS.md#lists-owner-2026-11-28-popup-decision-2026-11-29)) and seven rows (`modNativeRowNormal`, or `modNativeRowScroll` with the scrollbar) with their column headers. Tapping row `SOURCE`, `TARGET`, or slot-detail `AUX SOURCE` opens the shared two-level popup (`nativeListOverlay`) with live selection marking and stay-open auditioning.
+- **Slot page** (one slot): BACK, DELETE, SOURCE, TARGET, AUX SOURCE lists (`nativeListOverlay`), AMOUNT bar, POLARITY and ROUTE toggles, SCALE, INVERT, AUX CURVE, SHAPE CURVE, STEREO, RISE, FALL, DELAY / BEATS, SYNC (`modNative_*` dials, toggles, bars).
+- **Source board** (add a modulation): chips for ENV 1 .. 3, LFO 1 .. 4, MACRO 1 .. 4, WHEEL, VELO, AT, KEY, PITCH, FIXED and `ALL SOURCES` (`modBoardAllSourcesOpener`, `Parameter 3575`, opening `nativeListOverlay` via `Show Overlay`).
 - The modulation editor and targets keyline (shared), the texts (count, detail title, empty lines, block labels).
 
 ## Definitions

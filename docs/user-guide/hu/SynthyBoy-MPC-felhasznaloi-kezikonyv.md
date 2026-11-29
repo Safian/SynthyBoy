@@ -119,7 +119,7 @@ Az érintőképernyő **egyetlen ujjat** követ: amíg egy ujj le van téve, a m
 
 | Kézmozdulat | Mit csinál |
 |---|---|
-| **Koppintás (Tap)** | Megnyomja a gombokat és kapcsolókat, kijelöl egy kártyát, sort vagy cellát, léptet egy listát, megnyit egy oldalt. Nyilas léptetőn (< Név >): a bal fél visszalép, a jobb fél előrelép; névvel ellátott léptetőnél a középső terület megérintése megnyitja az összes választási lehetőség listáját, míg a külső negyedek továbbra is léptetnek. |
+| **Koppintás (Tap)** | Megnyomja a gombokat és kapcsolókat, kijelöl egy kártyát, sort vagy cellát, vagy megnyit egy felugró listát illetve aloldalt. A listamező megérintése a bal szélen felnyitja a felugró listát a mező nevével a halványított képernyő felett: egy sorra koppintva az érték azonnal beállítódik és megszólal, miközben a lista nyitva marad az aktuális sor megjelölésével (így más sorok is kipróbálhatók); többszintű listáknál a vissza-nyíl lép feljebb, a **PREVIOUS** / **NEXT** lapoz, a panel mellé koppintás pedig bezárja a listát. |
 | **Koppintás LED kapcsolón vagy LED listán** | Egy LED kapcsoló (egy pont és egy név, keret nélkül) átvált, ha a teljes cellájára koppintunk. Egy LED listában minden lehetőség látható, a világító pont jelzi az aktuálisat; érintsük meg a nevet a kiválasztáshoz. Egy potméter neve előtti LED (pl. SMOOTH az LFO oldalon) átkapcsolja a potméter funkcióját: a potméter halvány, amíg a LED ki van kapcsolva. |
 | **Húzás fel / le (Drag up / down)** egy potméteren vagy számmezőn | Módosítja az értéket (fel = több). Egy potméter a teljes tartományát 200 pixelnyi húzással járja be. Egy számmező a saját pixelszámának megfelelő lépésenként vált értéket. |
 | **Vízszintes húzás** egy sávon (modulációs mélységsávok) | Módosítja az értéket; a teljes sáv a teljes tartományt fedi le. |
@@ -280,9 +280,9 @@ A SynthyBoy az érintőképernyős kezelőfelületén egy egységes, teljes kép
 **A böngésző megnyitása:**
 1. Válasszuk ki az oszcillátor fület (**Osc A**, **Osc B** vagy **Osc C**), és állítsuk a típust **WAVE**-re.
 2. Érintsük meg a hullámtábla nevét a forrásmezőben. Ez elérhető az Osc A / B / C teljes képernyős oldalain, valamint a Play oldal oszcillátor-harmadában is.
-3. A wavetable-böngésző egy kétszintű listaként nyílik meg a teljes plugin-terület felett (56 képpont magas sorokkal).
+3. A wavetable-böngésző a bal szélen nyíló kétszintű felugró listaként jelenik meg a halványított képernyő felett (72 képpont magas sorokkal).
 4. Mindig az éppen megszólaló hullámtábla **kategóriájában** nyílik meg, és az adott tábla ki van jelölve a listában (a beépített tábla a sorszáma alapján, a fájlból betöltött tábla a csomagja és elérési útja szerint).
-5. A fejlécben az aktuális kategória neve látható egy balra mutató vissza-nyíllal: erre koppintva léphetünk fel a kategóriák főlistájához (fejléc: "WAVETABLES", a kategórianevek után kis háromszöggel), ahol bármely kategóriát megérintve megnézhetjük az abban található hullámtáblákat.
+5. A címsor alatti sávban az aktuális kategória neve látható egy balra mutató vissza-nyíllal: erre koppintva léphetünk fel a kategóriák főlistájához (a kategórianevek után nyíllal), ahol bármely kategóriát megérintve megnézhetjük az abban található hullámtáblákat. A panel mellé koppintva bármikor bezárható.
 
 **Kategóriák a böngészőben:**
 - **Basic**: a hat beépített, egyetlen ciklusból álló alap-hullámforma (Sine, Saw, Square, Triangle, Pulse 25%, Saw Down).
@@ -294,7 +294,7 @@ A SynthyBoy az érintőképernyős kezelőfelületén egy egységes, teljes kép
 
 **Tábla kiválasztása, háttérbeli betöltés és a sárga állapotjelző:**
 - Érintsünk meg egy táblát a listában a megszólaltatásához.
-- A beépített táblák azonnal betöltődnek, és a böngésző ablaka bezárul.
+- A beépített táblák azonnal betöltődnek, az aktív sor kijelölése frissül, és a felugró lista nyitva marad, így azonnal kipróbálható a következő tábla is; a lista a panel mellé koppintva zárható be.
 - A csomagból vagy saját fájlból származó táblát a háttérben olvassa be és dekódolja a megjelenítő szál (felépítve az FFT spektrumokat és a szinteket).
 - Amíg a háttérbeli betöltés folyamatban van, az oldal tetején megjelenik a **sárga színű állapotjelző sáv (amber bar)**.
 - **Zökkenőmentes váltás:** a korábban játszott hullámtábla folyamatosan és megszakítás nélkül szól mindaddig, amíg az új tábla teljesen el nem készül és publikálásra nem kerül. Nem keletkezik hangkimaradás, némulás vagy közbenső fűrészhullám-ugrás.
@@ -402,7 +402,7 @@ Betöltött fájl nélkül a **LOAD SAMPLE** gomb megnyitja a tartalomböngész�
 
 *SPECTRAL SCAN*: SCAN blokk (MANUAL pozíció, KEY TRACK, PHASE LOCK, TRANSIENTS); SPECTRAL MORPH blokk (TYPE, AMOUNT, SPREAD, mint a hullámtábla map oldalán); Y AXIS blokk (AXIS: None, Level, Warp, Warp 2, Spec Flt Cutoff, Spec Flt Wet/Dry, Freq Lo, Freq Hi).
 
-**A tartalomböngésző (content browser).** A MULTI, SAMPLE, GRAIN és SPEC forrása egy fájl. A böngésző listaként nyílik meg: az első sor az aktuális mappa (koppintás: egy szinttel feljebb lépés), majd a mappák, végül a fájlok név szerint rendezve. A gyökérkönyvtárak felül: SD CARD, USB meghajtók (USB és a meghajtó neve formátumban) és PLUGIN CONTENT. A legutóbb betöltött fájl mappájában nyílik meg. Kizárólag WAV és SFZ fájlok választhatók (FLAC nem). Egy SFZ hangszernek saját mappában kell elhelyezkednie, alatta a mintáival. Egy fájl megérintése betölti azt; sikertelenség esetén a "LOAD FAILED" felirat négy másodpercig látható marad.
+**A tartalomböngésző (content browser).** A MULTI, SAMPLE, GRAIN és SPEC forrása egy fájl. A böngésző a bal szélen nyíló felugró listaként jelenik meg: a fejlécben látható vissza-nyíl lép egy mappával feljebb, alatta a mappák, végül a fájlok következnek név szerint rendezve. A gyökérkönyvtárak felül: SD CARD, USB meghajtók (USB és a meghajtó neve formátumban) és PLUGIN CONTENT. A legutóbb betöltött fájl mappájában nyílik meg. Kizárólag WAV és SFZ fájlok választhatók (FLAC nem). Egy SFZ hangszernek saját mappában kell elhelyezkednie, alatta a mintáival. Egy fájl megérintése azonnal betölti és meghallgathatóvá teszi azt, miközben a lista az aktív sor kijelölésével nyitva marad a további fájlok kipróbálásához (a panel mellé koppintás zárja be); sikertelenség esetén a "LOAD FAILED" felirat négy másodpercig látható marad.
 
 #### Az oszcillátor beállítási oldala (OPTIONS gomb a fejlécben)
 

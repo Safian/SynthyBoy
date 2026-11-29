@@ -158,7 +158,7 @@ is lifted.
 
 | Gesture | What it does |
 |---|---|
-| **Tap** | Presses buttons and switches, selects a card, row or cell, steps a list, opens a page. On a stepper with arrows (< Name >): the left half goes back, the right half forward; on a stepper with a name, a tap on the middle half opens the list of all choices, the outer quarters still step. |
+| **Tap** | Presses buttons and switches, selects a card, row or cell, or opens a list popup or subpage. Tapping a list field opens its popup drawer on the left over the dimmed screen, titled by the field name: tap a row to apply and hear the choice immediately while the popup stays open with the current row marked, tap another row to compare, use **PREVIOUS** / **NEXT** or the back arrow on multi-level lists, and tap beside the drawer (or press **Enter** / **Cancel**) to close it. |
 | **Tap on a LED switch or a LED list** | A LED switch (a dot and a name, no frame) flips when you tap its whole cell. In a LED list every choice is visible, the lit dot is the current one; tap a name to choose it. A LED in front of a knob's name (SMOOTH on the LFO page) switches what the knob sets: the knob is dim while the LED is off. |
 | **Drag up / down** on a knob or number field | Changes the value (up = more). A knob covers its whole range over 200 pixels of drag. A number field changes one step per its own number of pixels. |
 | **Horizontal drag** on a bar (modulation depth bars) | Changes the value; the whole bar is the whole range. |
@@ -301,8 +301,8 @@ chapter 4.3). On the Key 61 the same page shows 1 - 4 on the idle groups.
 | SAMPLE | Osc N Type = Sample | |
 | GRAIN | Osc N Type = Granular | |
 | SPEC | Osc N Type = Spectral | |
-| Source selector (WAVE) | Osc N Wavetable, 15 choices: Sine, Saw, Square, Triangle, Pulse 25%, Saw to Square, Sine to Saw, Harmonic Series, Odd Harmonics, Formant Sweep, FM Sweep, PWM Sweep, Bell Partials, Preset table, Saw Down; or the title of a table from a file | Tap the source field to open the **wavetable browser**: categories (Basic, Morph, the categories of the installed packs, your own folders, User) and their tables, the current one marked. Turn the assigned Q-Link knob to step the built-in tables, or, when the table is a file, the previous / next table of its category (nothing at the ends). To add your own tables copy WAV files to `SynthyBoy/Wavetables/<Category>/` on the SD card, a USB drive or the plugin's Content folder (see `factory-content.md`, "Adding your own wavetables"). |
-| Source selector (other types) | the loaded file or instrument | Tap the source field to open the **content browser** (see below). |
+| Source selector (WAVE) | Osc N Wavetable, 15 choices: Sine, Saw, Square, Triangle, Pulse 25%, Saw to Square, Sine to Saw, Harmonic Series, Odd Harmonics, Formant Sweep, FM Sweep, PWM Sweep, Bell Partials, Preset table, Saw Down; or the title of a table from a file | Tap the source field to open the **wavetable browser** popup drawer: categories (Basic, Morph, the categories of the installed packs, your own folders, User) and their tables, with the current one marked. Tap a table to load and hear it immediately while the popup stays open so you can audition another table, use the back arrow to return to categories, and tap beside the drawer to close. Turn the assigned Q-Link knob to step the built-in tables, or, when the table is a file, the previous / next table of its category (nothing at the ends). To add your own tables copy WAV files to `SynthyBoy/Wavetables/<Category>/` on the SD card, a USB drive or the plugin's Content folder (see `factory-content.md`, "Adding your own wavetables"). |
+| Source selector (other types) | the loaded file or instrument | Tap the source field to open the **content browser** popup drawer (see below). |
 | PAN | -100 .. 100 percent, default 0 | Left column (top right dial, read-only here; edit in Mixer) |
 | LEVEL | 0 .. 100 percent, default 50 | Left column (top left dial, read-only here; edit in Mixer) |
 | Route button | Osc N Destination: F1, F2, F12 (Filter 1+2), M (Effects), DIR (Direct Out), BAL (Filter blend), OFF (None) | Tap opens the destination list. Default F1. |
@@ -389,8 +389,8 @@ block SPAWN (PATTERN Together, Even, Exp, Random; MAX grains; JUMP = jump start;
 
 *SPECTRAL SCAN*: block SCAN (MANUAL position, KEY TRACK, PHASE LOCK, TRANSIENTS); block SPECTRAL MORPH (TYPE, AMOUNT, SPREAD, as on the wavetable map page); block Y AXIS (AXIS: None, Level, Warp, Warp 2, Spec Flt Cutoff, Spec Flt Wet/Dry, Freq Lo, Freq Hi).
 
-**The content browser.** The source of MULTI, SAMPLE, GRAIN and SPEC is a file. The browser opens as a list: the first row is the folder you are in (tap to go one up), then folders, then files, sorted by name. The roots at the top are
-SD CARD, USB drives (named USB and the drive name) and PLUGIN CONTENT. It opens in the folder of the file loaded last. Only WAV and SFZ files are offered (not FLAC). An SFZ instrument must lie in a folder of its own with its samples below it. A tap on a file loads it; "LOAD FAILED" stays for four seconds if it does not.
+**The content browser.** The source of MULTI, SAMPLE, GRAIN and SPEC is a file. The browser opens as a popup drawer: use the back arrow in the header to go one folder up, then folders, then files, sorted by name. The roots at the top are
+SD CARD, USB drives (named USB and the drive name) and PLUGIN CONTENT. It opens in the folder of the file loaded last. Only WAV and SFZ files are offered (not FLAC). An SFZ instrument must lie in a folder of its own with its samples below it. A tap on a file loads it immediately while keeping the popup open with the current row marked so you can audition another file; tap beside the drawer to close. "LOAD FAILED" stays for four seconds if loading fails.
 
 #### The oscillator options page (button OPTIONS in the header)
 
