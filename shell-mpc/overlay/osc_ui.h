@@ -274,7 +274,7 @@ public:
         if (pageTop_ == kPageEnvelope)
             updateEnvelope();
         const bool standaloneNative = isPage() && (nativeSelector_ || nativeRouting_);
-        inst.setUiFullOpen (standaloneNative ? (pageTop_ != 0) : ! stack.isMain());
+        inst.setUiFullOpen (standaloneNative ? (pageTop_ != 0 && pageTop_ != kPageList) : ! stack.isMain());   // a list is the host popup over the page: the page keeps its ordinary frame, or its markers would not be back when the popup closes
         publishNativeLists (inst, stack);
         publishQGroup (inst);
     }

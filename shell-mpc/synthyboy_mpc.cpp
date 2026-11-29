@@ -4054,7 +4054,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                 if (opcode == effGetParamName)
                 {
                     if (offset == nativeui::kChoiceListOpen)
-                        synthyboy_mpc::putBounded (buf, kCap, "Choice List Open");
+                        synthyboy_mpc::putBounded (buf, kCap, "Select");   // the host draws this name in the title bar of the list popup (the MenuOverlay of `nativeListOverlay` is bound to this handle)
                     else
                         std::snprintf (buf, kCap, "Choice List %d", nativeui::choiceListSlotOfOffset (offset));
                 }
@@ -5480,7 +5480,16 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
             props->stepFloat = props->smallStepFloat = props->largeStepFloat = 1.0f;
             return 1;
         }
-        if (nativeOffset == nativeui::kChoiceListOpen || nativeui::isChoiceListOffset (nativeOffset)
+        if (nativeOffset == nativeui::kChoiceListOpen)   // the handle of the list popup's MenuOverlay: three steps, as many as its replacementStrings in the skin (measured on the XL: the host closes the popup at a tap beside it only for a handle that has replacementStrings; skin-host-behaviour.md)
+        {
+            std::memset (props, 0, sizeof (*props));
+            props->flags = kVstParameterUsesIntegerMinMax;
+            props->maxInteger = 2;
+            props->stepInteger = props->largeStepInteger = 1;
+            props->stepFloat = props->smallStepFloat = props->largeStepFloat = 1.0f;
+            return 1;
+        }
+        if (nativeui::isChoiceListOffset (nativeOffset)
             || nativeui::isListStateOffset (nativeOffset) || nativeui::isListCurrentOffset (nativeOffset))   // the gate of the list overlay, the openers (native_choice_list.h) and the list state flags: integers 0 .. 1
         {
             std::memset (props, 0, sizeof (*props));

@@ -6189,7 +6189,12 @@
        },
        "handle remapping": {
         "version": 1,
-        "map": []
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 3903"
+         }
+        ]
        },
        "bounds": {
         "version": 1,
@@ -6224,6 +6229,51 @@
         "whenVisible": "Always",
         "boundsType": "Absolute",
         "bounds": "0 110 426 690"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Title",
+        "type": "Label",
+        "data": {
+         "version": 1,
+         "textStyle": {
+          "version": 1,
+          "font": {
+           "version": 1,
+           "name": "Titillium Web",
+           "style": "SemiBold",
+           "height": 26.0
+          },
+          "colour": "ffeef1ff",
+          "justification": "left verticallyCentred",
+          "case": "Original"
+         },
+         "type": "Value",
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 3589"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "24 110 386 64",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/0/2/Parameter 4024"
+        ]
        }
       },
       {

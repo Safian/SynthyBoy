@@ -22,6 +22,14 @@
   },
   "replacementStrings": [
    {
+    "key": "Parameter 3903",
+    "value": [
+     "-",
+     "List",
+     "-"
+    ]
+   },
+   {
     "key": "Parameter 6",
     "value": [
      "Off",
