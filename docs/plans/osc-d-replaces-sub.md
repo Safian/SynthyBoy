@@ -647,7 +647,7 @@ Follow `docs/dsp-knowledge/measurement.md:9-16,33` (interleaved A/B/A, 5 runs pe
 - **Decision 3:** A (the existing Voice Control parameter becomes the Osc D switch).
 - **Decision 4:** A (the old Sub parameters are inert).
 - **Decision 6:** A (order Osc A, B, C, D, Noise everywhere), without a load-time remap of saved selections.
-- **Decision 5 (Mask / Vocode from the third other oscillator):** open.
+- **Decision 5:** A (Mask / Vocode stay on two sources; the warp list does not change).
 
 ## 8. Open Decisions for the Owner
 
