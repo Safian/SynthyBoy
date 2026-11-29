@@ -7296,7 +7296,7 @@ void PluginInstance::choiceListClose() noexcept
       IInstance::nativeScreenShown; without the overlay nothing tells the page and the list stays until a row, BACK or a new opener), or when the control no longer lists the same rows.
     - Takes the latest opener (a new one replaces an open list), builds its rows (choiceItems) and opens on the page of the current row; a control that lists nothing opens nothing.
     - Takes one gesture of the list cells: a row applies its value and closes, BACK closes, PREVIOUS / NEXT page, GROUPS does nothing.
-    A row is applied via applyChoiceSelection: standalone Osc A/B/C setting and Osc Detail menu handles write their bound engine target directly (uiWrite) and mark the bank report due (so opening Choice List or disabling the overlay cannot drop the choice); engine parameters and other handles go through pluginSetParameter + uiDirty. */
+    A row is applied via applyChoiceSelection: standalone Osc A/B/C setting (the TYPE row mapped to its engine value) and Osc Detail menu handles write their bound engine target directly (uiWrite) and mark the bank report due (so opening Choice List or disabling the overlay cannot drop the choice); engine parameters and other handles go through pluginSetParameter + uiDirty. */
 void PluginInstance::applyChoiceSelection (AEffect* e, int handle, float chosen)
 {
     if (isNativeUiParam (handle))
@@ -7307,8 +7307,16 @@ void PluginInstance::applyChoiceSelection (AEffect* e, int handle, float chosen)
             const auto cell = nativeOscSettings.at (field).cell();
             if (cell.target >= 0 && nativeOsc.snapshot().powered()
                 && cell.kind != nativeui::osc::SettingsSource && cell.kind != nativeui::osc::SettingsAction
-                && cell.kind != nativeui::osc::SettingsOctave && cell.kind != nativeui::osc::SettingsType)
+                && cell.kind != nativeui::osc::SettingsOctave)
             {
+                if (cell.kind == nativeui::osc::SettingsType)
+                {
+                    // the TYPE rows carry the picture index i / 4 (kTypeChoices order), the engine value is kTypeChoices[i]; the page reads the type parameter on every update and switches its layout.
+                    // A post into the settings bank would wait for that page update, which does not run while the host list hides the page markers, and the pending edit expires when the page republishes.
+                    const auto& info = synthyboy::paramTable()[cell.target];
+                    const int picture = std::clamp (static_cast<int> (std::lround (chosen * 4.0f)), 0, 4);
+                    chosen = synthyboy::toNormalised (info, static_cast<float> (nativeui::osc::kTypeChoices[picture]));
+                }
                 uiWrite (cell.target, chosen);
                 preparedOscSettingsDue.store (true, std::memory_order_release);
                 return;

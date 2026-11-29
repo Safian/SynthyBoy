@@ -158,6 +158,7 @@ Evidence: `.hw-local/mpc-knowledge/device-observed/lists-key61-20261128/README.m
 - FACT: an instance map that maps a handle to its own name (`Data -> Data`, `ListOpen -> ListOpen`) inside a definition that is itself instanced (the list opener in the compact oscillator blocks) left the handle invalid: the opener was hidden (`showWhenDataModelInvalid: Hide`) or opened an empty popup. Pass the value under another name in the parent's instance map.
 - FACT: while a list page is on top, the plugin page must keep its ordinary frame (no `setUiFullOpen (true)`): otherwise its markers are not back when the popup closes and the list session never ends (the oscillator page stayed blank).
 - Evidence: `.hw-local/mpc-perf/xl-popup-lists-20261129/README.md`.
+- FACT (XL, 2026-11-29, log on the device): while the popup is open the plugin page update does not run, so a row applied through `pluginSetParameter` into a native cell bank (`post`) is never taken (no `take` was reached after the tap on Osc A TYPE Granular) and the pending edit is gone when the page republishes: the field stayed on Wavetable. RULE: a popup row writes the engine parameter directly (`applyChoiceSelection`: `uiWrite`, mapped to the engine value where the row value is not the normalised engine value, as the TYPE rows i / 4 -> `kTypeChoices[i]`); the page then follows the parameter on its next update.
 
 ## The skin's `Parameter N` handle stops at 4096 (XL, 2026-11-29)
 
