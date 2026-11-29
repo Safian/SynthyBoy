@@ -38,7 +38,14 @@ public:
     static constexpr double kStaleMs = 500.0;       // an update after a longer gap means the page was not on screen: a changed view is adopted at once, not animated
     static constexpr int kProbeFrames = 5;          // frames of the table (0, 25, 50, 75, 100 %) that tell whether it has frames that differ while no view computes frames (2D)
     /** The wave views (the values of `tabView (kTabViewWaveView)`): 0 = 2D (the current wave only), 1 = STACK, 2 = WATERFALL. The toggle of the OSC page steps through this list in this order (the ONE place that defines it). */
+#if defined(__arm__) && ! defined(__aarch64__)
+    // 32 bit devices (MPC Key 61): 2D and STACK only (owner, 2026-11-29). Measured on the Key 61 during a FRAME sweep: the WATERFALL costs a mean of
+    // 23.9 ms per picture (78 % of the pictures at 10 ms or more, the slowest 55 ms, 14 % of a core) against 5.7 ms in 2D and 7.4 ms in STACK
+    // (docs/dsp-knowledge/mpc-display.md, "3D wavetable waterfall on the Key 61"). A stored view 2 is shown as STACK (the clamp in update()).
+    static constexpr int kWaveViewCycle[] = { 0, 1 };
+#else
     static constexpr int kWaveViewCycle[] = { 0, 1, 2 };
+#endif
     static constexpr int kWaveViews = static_cast<int> (sizeof (kWaveViewCycle) / sizeof (kWaveViewCycle[0]));
     /** The view after `view` in the cycle (a value outside the list gives its first). */
     static constexpr int waveViewNext (int view) noexcept
