@@ -68,7 +68,7 @@ The header definitions and instances of the skin (`*Header*` in `skin/defs_*.jso
 
 ## Skin: the Env and LFO headers (owner order 2026-11-28)
 
-`skin/defs_env.json` (`envHeader`, `envHeaderTargets`) and `skin/defs_lfo.json` (`lfoHeader`, `lfoHeaderWave`, `lfoHeaderStyle`, `lfoHeaderTargets`) follow the examples `env-page` and `lfo-page`. Both are modulators: title only, no POWER.
+`skin/defs_env.json` (`envHeader`) and `skin/defs_lfo.json` (`lfoHeader`, `lfoHeaderWave`, `lfoHeaderStyle`; the shared TARGETS button `hdrTargetsButton` is in `skin/defs_common.json`) follow the examples `env-page` and `lfo-page`. Both are modulators: title only, no POWER.
 
 - One instance per tab (`Env 1 Header` .. `Env 6 Header`, `LFO 1 Header` .. `RND 4 Header`) sits in the tab itself, in place of the caption (`Native Caption env<n> 0`, `Native Caption <view> title`): the title is the Name label `WithName[ENV 1]/Parameter 2934` (LFO: `Parameter 2820`), text 40 px, so the title is a Header title now, not a static caption. The Env title keeps the caption's gate (`IndexedEnabling/0/2/Parameter 3588`, hidden while the list page shows) as `HdrTitleGate`.
 - Env: title left, the TARGETS button right-aligned (right zone `button`); the cell keeps the former `envNativeTargets` behaviour (inert definition, inner Button id 1 of 1 on `Parameter 2934`, gate `NonZero/Parameter 2921`, instance focus `Yes`).
