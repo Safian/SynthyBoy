@@ -4,13 +4,15 @@
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
-# Usage: scripts/build-k61.sh [--release] [--no-install] [--name NAME] [--jobs N] [-- BUILD-MPC-ARGS...]
+# Usage: scripts/build-k61.sh [--release] [--no-install] [--name NAME] [--jobs N] [--open SCREEN] [--photo OUT] [-- BUILD-MPC-ARGS...]
 #        scripts/build-xl.sh  (the same options)
 #
 #   --release     the public release mode (build-mpc.sh --release: no developer log, no diagnostic files)
 #   --no-install  build and save only; install later with scripts/k61-install.sh / xl-install.sh "<saved folder>/Safian - VST - SynthyBoy"
 #   --name NAME   the folder name under .hw-local/mpc-builds/ (default: <branch>-<commit>[-dirty-<time>]-<arch>[-release])
 #   --jobs N      parallel compile jobs inside the container (default: the number of CPUs of this machine)
+#   --open SCREEN after the install: open the test project and this screen on the device (a tab name such as "Osc A" or a view id), confirmed step by step
+#   --photo OUT   after the install (and --open): write OUT.png, the picture the owner sees (host and plugin layer), and OUT-host.png
 #   -- ARGS       passed to scripts/build-mpc.sh unchanged (e.g. -- --cmake-arg -DSYNTHYBOY_MPC_SPECTRUM=OFF)
 #
 # Environment: MPC_SDK (default: <main checkout>/../.hw-local/mpc-knowledge/docs-official/mpc-sdk), MPC_BUILDS (default: <main checkout>/../.hw-local/mpc-builds),
@@ -24,13 +26,13 @@ set -euo pipefail
 
 me="build-${1-}.sh"
 case "${1-}" in
-    k61) arch=arm32; arch_label=armv7;   presets=k61; installer=k61-install.sh ;;
-    xl)  arch=arm64; arch_label=aarch64; presets=xl;  installer=xl-install.sh ;;
+    k61) arch=arm32; arch_label=armv7;   presets=k61; installer=k61-install.sh; device=k61 ;;
+    xl)  arch=arm64; arch_label=aarch64; presets=xl;  installer=xl-install.sh;  device=xl ;;
     *) echo "Use build-k61.sh or build-xl.sh." >&2; exit 2 ;;
 esac
 shift
 
-usage() { sed -n '7,14p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '7,16p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # The main checkout (also when this runs from a worktree): .hw-local/ lies next to it.
@@ -41,6 +43,8 @@ release=0
 install=1
 name=""
 jobs="$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)"
+open_screen=""
+photo=""
 extra=()
 while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -48,6 +52,8 @@ while [[ $# -gt 0 ]]; do
         --no-install) install=0 ;;
         --name) [[ $# -ge 2 ]] || { usage >&2; exit 2; }; name="$2"; shift ;;
         --jobs) [[ $# -ge 2 ]] || { usage >&2; exit 2; }; jobs="$2"; shift ;;
+        --open) [[ $# -ge 2 ]] || { usage >&2; exit 2; }; open_screen="$2"; shift ;;
+        --photo) [[ $# -ge 2 ]] || { usage >&2; exit 2; }; photo="$2"; shift ;;
         --) shift; extra=("$@"); break ;;
         -h|--help) usage; exit 0 ;;
         *) echo "$me: unknown option $1" >&2; usage >&2; exit 2 ;;
@@ -101,6 +107,15 @@ echo "$me: saved $saved ($arch md5 $sum)"
 if [[ "$install" == 1 ]]; then
     "$repo_root/scripts/$installer" "$saved/Safian - VST - SynthyBoy"
     echo "$me: installed $name"
+    if [[ -n "$open_screen" || -n "$photo" ]]; then
+        # the app restarts on the project selector; the tool opens the test project and the screen and confirms each step (skill mpc-open-screen)
+        screen_args=(--device "$device")
+        if [[ -n "$open_screen" ]]; then screen_args+=(open "$open_screen"); [[ -n "$photo" ]] && screen_args+=(--photo "$photo"); else screen_args+=(photo "$photo"); fi
+        sleep 25      # the host application needs about this long to come up after the installer restarted it
+        python3 "$repo_root/.agents/skills/mpc-open-screen/mpc-screen.py" "${screen_args[@]}" \
+            || { echo "$me: the package is installed, but the screen could not be opened or pictured (see the message above)" >&2; exit 1; }
+    fi
 else
+    [[ -z "$open_screen$photo" ]] || echo "$me: --open / --photo need the install; skipped"
     echo "$me: not installed; install with scripts/$installer \"$saved/Safian - VST - SynthyBoy\""
 fi
