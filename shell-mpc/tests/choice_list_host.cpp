@@ -41,7 +41,7 @@ int main()
 {
     // ---- the table and the handle block
     {
-        check (cl::kSlots == 162, "162 slots (113 + 3 warp + 4 osc + 6 lfo + 3 filter + 1 fx add + 32 fx rack)");
+        check (cl::kSlots == 163, "163 slots (113 + 3 warp + 4 osc + 6 lfo + 3 filter + 1 fx add + 32 fx rack + 1 osc unison voices)");
         check (cl::slotOfHandle (21) == 0 && cl::slotOfHandle (3801) == 112 && cl::slotOfHandle (3012) == 113
                && cl::slotOfHandle (3014) == 114 && cl::slotOfHandle (3442) == 115 && cl::slotOfHandle (22) == -1,
                "slotOfHandle finds existing and appended warp slots, -1 for no opener");

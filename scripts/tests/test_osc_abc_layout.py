@@ -120,24 +120,50 @@ class OscAbcLayoutTests(unittest.TestCase):
                     for n, b, _ in cells:
                         self.assertFalse(_overlap(ZONES[zone], b), f"view {view}: {n} stands on the display")
 
-    def test_wavetable_cells_are_where_the_cpp_table_says(self):
-        expect = {
-            "oscNativeSetting_action_detail_181x56": (1045, 564, 181, 56),
-        }
-        by_data = {}
-        for name, b, _ in _page_cells(self.defs, 4, 3):
-            by_data[name.split()[-1]] = b
-        self.assertEqual(by_data["OscAbc5"], expect["oscNativeSetting_action_detail_181x56"])
-        self.assertEqual(by_data["OscAbc6"], (256, 320, 181, 72))
-        self.assertEqual(by_data["OscAbc7"], (580, 320, 184, 58))
-        self.assertEqual(by_data["OscAbc12"], (912, 72, 146, 48))
-        self.assertEqual(by_data["OscAbc13"], (256, 396, 136, 48))
-        self.assertEqual(by_data["OscAbc14"], (580, 396, 138, 48))
-        self.assertEqual(by_data["OscAbc15"], (912, 128, 128, 48))
-        self.assertEqual(by_data["OscAbc8"], (256, 472, 300, 58))
-        self.assertEqual(by_data["OscAbc9"], (580, 472, 184, 58))
-        self.assertEqual(by_data["OscAbc10"], (256, 548, 300, 58))
-        self.assertEqual(by_data["OscAbc11"], (580, 548, 184, 58))
+    def _blocks(self, view, mask):
+        """{Data handle of the first control: (definition, bounds)} of the page cells of settings view `view`, warp mask `mask`."""
+        out = {}
+        for entry in self.defs["oscNativeAbcSettings"]["componentsData"]:
+            if _visible(entry, view, mask):
+                out[_data(entry)] = (entry["componentData"]["type"], _bounds(entry))
+        return out
+
+    def test_blocks_are_one_grid_of_equal_width_and_where_the_cpp_table_says(self):
+        k1, k1off, k2 = "oscNativeBlock_dial_choice_316x84", "oscNativeBlock_dial_choice_316x84_off", "oscNativeBlock_dial_pair_316x84"
+        col0, col1, row0, row1 = 256, 580, 320, 412
+        # wavetable: UNISON | PHASE / WARP 1 | WARP 2; both warps apply (mask 3) and none (mask 0: the dial of the block is the read-only twin, the block does not move)
+        for mask, warp1, warp2 in ((3, k1, k1), (0, k1off, k1off), (1, k1, k1off), (2, k1off, k1)):
+            cells = self._blocks(4, mask)
+            self.assertEqual(cells["OscAbc6"], (k1, (col0, row0, 316, 84)))     # UNISON: DETUNE dial, voices text
+            self.assertEqual(cells["OscAbc13"], (k2, (col1, row0, 316, 84)))    # PHASE and RAND
+            self.assertEqual(cells["OscAbc8"], (warp1, (col0, row1, 316, 84)))  # WARP 1
+            self.assertEqual(cells["OscAbc10"], (warp2, (col1, row1, 316, 84))) # WARP 2
+            self.assertEqual(cells["OscAbc5"][1], (1045, 564, 181, 56))         # DETAIL
+            self.assertEqual(cells["OscAbc12"][1], (912, 72, 146, 48))          # FRAME
+            self.assertEqual(cells["OscAbc15"][1], (912, 128, 128, 48))         # MAP
+        # sample, spectral, multisample: UNISON | WARP 1 (a page of another type has warp 1 only: the mask is 0 or 1)
+        for view in (5, 7, 8):
+            for mask, warp1 in ((1, k1), (0, k1off)):
+                cells = self._blocks(view, mask)
+                self.assertEqual(cells["OscAbc6"], (k1, (col0, row0, 316, 84)))
+                self.assertEqual(cells["OscAbc8"], (warp1, (col1, row0, 316, 84)))
+                self.assertNotIn("OscAbc10", cells)
+        # granular: GRAIN (DENS, LENGTH) | RANDOM (OFFSET, DIR) / the WARP type field | PITCH
+        cells = self._blocks(6, 3)
+        self.assertEqual(cells["OscAbc13"], (k2, (col0, row0, 316, 84)))
+        self.assertEqual(cells["OscAbc15"], (k2, (col1, row0, 316, 84)))
+        self.assertEqual(cells["OscAbc8"][1], (col0, row1, 300, 58))
+        self.assertEqual(cells["OscAbc17"][1], (col1, row1, 184, 58))
+        # every block of every page has the same width and stands in the 2 x 2 grid with 8 px gaps
+        for view in VIEWS:
+            for mask in range(4):
+                for typ, b in self._blocks(view, mask).values():
+                    if typ in (k1, k1off, k2):
+                        self.assertEqual((b[2], b[3]), (316, 84))
+                        self.assertIn(b[0], (col0, col1))
+                        self.assertIn(b[1], (row0, row1))
+        self.assertEqual(col1 - (col0 + 316), 8)
+        self.assertEqual(row1 - (row0 + 84), 8)
         tune = {e["componentData"]["name"]: _bounds(e) for e in self.defs["oscNativeTune"]["componentsData"]}
         self.assertEqual(tune["tune_oct"], (8, 210, 112, 32))
         self.assertEqual(tune["tune_track"], (8, 282, 125, 48))
@@ -146,6 +172,25 @@ class OscAbcLayoutTests(unittest.TestCase):
         pan = {e["componentData"]["name"]: _bounds(e) for e in self.defs["oscNativePanLayer"]["componentsData"]}
         self.assertEqual(level["Osc Native Level Osc B"], (8, 72, 202, 48))
         self.assertEqual(pan["Osc Native Pan Osc C"], (8, 128, 202, 48))
+
+    def test_block_definitions(self):
+        for key in ("oscNativeBlock_dial_choice_316x84", "oscNativeBlock_dial_choice_316x84_off"):
+            comps = {c["componentData"]["name"]: c for c in self.defs[key]["componentsData"]}
+            order = [c["componentData"]["name"] for c in self.defs[key]["componentsData"]]
+            self.assertEqual(_bounds(comps["name"])[0], _bounds(comps["value"])[0])
+            self.assertEqual(_bounds(comps["name"])[0], _bounds(comps["choice"])[0])   # the caption, the value and the choice text stand at one x
+            self.assertEqual(order[-1], "list open")   # the Button is the last in paint order: no Label above it takes its touch
+            opener, knob = _bounds(comps["list open"]), _bounds(comps["knob"])
+            self.assertGreaterEqual(opener[0], knob[0] + knob[2])   # the opener does not cover the dial
+            self.assertLessEqual(opener[0] + opener[2], 316)
+        off = {c["componentData"]["name"]: c for c in self.defs["oscNativeBlock_dial_choice_316x84_off"]["componentsData"]}
+        self.assertEqual(off["knob"]["componentData"]["data"]["dragOrientation"], "None")
+        self.assertEqual(off["list open"]["bounds"]["acceptsHWFocus"], "Yes")   # only the dial is read-only, the type stays choosable
+        pair = {c["componentData"]["name"]: c for c in self.defs["oscNativeBlock_dial_pair_316x84"]["componentsData"]}
+        self.assertEqual(_bounds(pair["name"])[0], _bounds(pair["value"])[0])
+        self.assertEqual(_bounds(pair["name2"])[0], _bounds(pair["value2"])[0])
+        for name in ("name", "value", "name2", "value2", "title"):
+            self.assertTrue(pair[name]["componentData"]["data"]["textStyle"]["justification"].startswith("left"))
 
     def test_side_label_dials_have_both_labels_left_aligned_at_one_x(self):
         used = set()

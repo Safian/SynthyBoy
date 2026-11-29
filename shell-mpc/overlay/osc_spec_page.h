@@ -37,23 +37,24 @@ constexpr Ctl kWtMapCtls[] = {
     { K::Choice, "TYPE", "morph.type", Cond::Always, 2 }, { K::Dial, "AMOUNT", "morph.amount", Cond::Always, 1 }, { K::Dial, "SPREAD", "morph.spread", Cond::Always, 1 },
 };
 constexpr Block kWtMapBlocks[] = { { "FRAME REMAP", 0, 0, 4 }, { "SPECTRAL MORPH", 1, 4, 3 } };
-// ---- every type: MORE (the bold cut: THE ONE MORE of the full screen). What the default view of the type has no room for: the pitch (SEM, CRS, TRACK), the unison blend, the second warp and the warp phases, the start phase,
-// the velocity tracking of the multisample, the random grain values and the loop, and the buttons of the detail pages of the type (MAP, ENV, REGION, SLICE, FILTER, SCAN, GRAIN, WINDOW, UNISON) and of OPTIONS (the rest).
+// ---- every type: MORE (the bold cut: THE ONE MORE of the full screen). What the default view of the type has no room for. No parameter stands on two pages of one type: the pitch card (SEM, CRS, TRACK, FIN), MAP, PHASE and RAND of
+// the wavetable page and the DETAIL button (the unison page) are the main page's, so MORE holds the unison blend, the second warp and the warp phases of the types whose main page has no WARP 2, the start phase of the sample and the
+// spectral type, the random phase of the multisample, the velocity tracking of the multisample, the random grain values and the loop, the voices and the UNISON button of the granular type (its main page has no DETAIL button), and
+// the buttons of the detail pages of the type (ENV, REGION, SLICE, FILTER, SCAN, GRAIN, WINDOW) and of OPTIONS (the rest).
 // A control that does not apply to the type is hidden (its Cond), a block with nothing to show is left out.
 constexpr Ctl kMoreCtls[] = {
-    { K::Number, "SEM", "transpose_sem", Cond::Always, 1 }, { K::Number, "CRS", "pitch_coarse", Cond::Always, 1 }, { K::Toggle, "TRACK", "pitch_track", Cond::Always, 1 }, { K::Number, "FIN", "tune", Cond::KSpec, 1 },
     { K::Dial, "BLEND", "unison.blend", Cond::NotGran, 1 }, { K::Number, "VOICES", "unison.voices", Cond::KGran, 1 }, { K::Page, "UNISON", "unison", Cond::KGran, 1 },
     { K::Dial, "W1 PHASE", "warp.phase", Cond::Warp1On, 1 }, { K::Choice, "WARP 2", "warp2.type", Cond::MultiSampleSpec, 2 }, { K::Dial, "W2 AMOUNT", "warp2.amount", Cond::Warp2AmtOn, 1 }, { K::Dial, "W2 PHASE", "warp2.phase", Cond::Warp2On, 1 },
     { K::Number, "PHASE", "phase", Cond::PhaseKinds, 1 }, { K::Number, "RAND", "random_phase", Cond::RandKinds, 1 },
-    { K::Page, "MAP", "map", Cond::KWave, 1 }, { K::Page, "ENV", "env", Cond::KMulti, 1 }, { K::Page, "REGION", "region", Cond::KSample, 1 }, { K::Page, "SLICE", "slice", Cond::KSample, 1 },
+    { K::Page, "ENV", "env", Cond::KMulti, 1 }, { K::Page, "REGION", "region", Cond::KSample, 1 }, { K::Page, "SLICE", "slice", Cond::KSample, 1 },
     { K::Page, "FILTER", "filter", Cond::KSpec, 1 }, { K::Page, "SCAN", "scan", Cond::KSpec, 1 }, { K::Page, "GRAIN", "grain", Cond::KGran, 1 }, { K::Page, "WINDOW", "window", Cond::KGran, 1 }, { K::Page, "OPTIONS", "options", Cond::Always, 1 },
     { K::Toggle, "OVERRIDE", "multi.vel_override", Cond::KMulti, 1 }, { K::Number, "VEL TRACK", "multi.vel_track", Cond::KMulti, 1 },
     { K::Dial, "LEN RAND", "gran.rand_length", Cond::KGran, 1 }, { K::Dial, "PAN RAND", "gran.rand_pan", Cond::KGran, 1 }, { K::Dial, "LVL RAND", "gran.rand_level", Cond::KGran, 1 }, { K::Toggle, "LOOP", "gran.loop_grains", Cond::KGran, 1 },
 };
-constexpr Block kMoreBlocks[] = { { "PITCH", 0, 0, 4 }, { "UNISON", 0, 4, 3 }, { "WARP", 0, 7, 4 }, { "PHASE", 0, 11, 2 }, { "PAGES", 1, 13, 9 }, { "VELOCITY", 1, 22, 2 }, { "GRAIN", 1, 24, 4 } };
+constexpr Block kMoreBlocks[] = { { "UNISON", 0, 0, 3 }, { "WARP", 0, 3, 4 }, { "PHASE", 1, 7, 2 }, { "PAGES", 1, 9, 8 }, { "VELOCITY", 2, 17, 2 }, { "GRAIN", 2, 19, 4 } };
 // ---- every type: OPTIONS (switches, pitch mode, phase, the key and velocity zone, the unison law); reached from MORE
 constexpr Ctl kOptionsCtls[] = {
-    { K::Toggle, "ON", "on", Cond::Always, 1 }, { K::Toggle, "ENV 1", "env1", Cond::Always, 1 }, { K::Toggle, "SMOOTH", "smooth_interp", Cond::Always, 1 },
+    { K::Toggle, "ENV 1", "env1", Cond::Always, 1 }, { K::Toggle, "SMOOTH", "smooth_interp", Cond::Always, 1 },
     { K::List, "MODE", "pitch_mode", Cond::Always, 3 }, { K::Toggle, "BEND", "pitch_bend_track", Cond::Always, 1 }, { K::Dial, "FIXED", "fixed_pitch", Cond::TrackOff, 1 },
     { K::List, "MEMORY", "phase_memory", Cond::Always, 3 }, { K::Toggle, "LEGATO", "phase_legato", Cond::Always, 1 }, { K::List, "RATIO", "ratio_src", Cond::Always, 4 },
     { K::Number, "LOW", "map.key_low", Cond::Always, 1 }, { K::Number, "HIGH", "map.key_high", Cond::Always, 1 }, { K::Toggle, "FOLD", "map.key_fold", Cond::Always, 1 }, { K::Toggle, "WARP", "map.key_warp", Cond::Always, 1 },
@@ -61,7 +62,7 @@ constexpr Ctl kOptionsCtls[] = {
     { K::Mask, "NOTES", "transpose_snap", Cond::Always, 7 }, { K::Toggle, "SNAP NOTE", "transpose_snap", Cond::Always, 2 },
     { K::Dial, "CURVE", "unison.detune_curve", Cond::Always, 2 }, { K::Dial, "SHAPE", "unison.blend_shape", Cond::Always, 2 }, { K::List, "LAW", "unison.law", Cond::Always, 3 }, { K::List, "STACK", "unison.stack_repeat", Cond::Always, 3 },
 };
-constexpr Block kOptionsBlocks[] = { { "OSCILLATOR", 0, 0, 3 }, { "PITCH", 0, 3, 3 }, { "PHASE", 1, 6, 3 }, { "KEY ZONE", 1, 9, 4 }, { "VELOCITY ZONE", 1, 13, 2 }, { "TRANSPOSE SNAP", 2, 15, 2 }, { "UNISON SHAPE", 2, 17, 4 } };
+constexpr Block kOptionsBlocks[] = { { "OSCILLATOR", 0, 0, 2 }, { "PITCH", 0, 2, 3 }, { "PHASE", 1, 5, 3 }, { "KEY ZONE", 1, 8, 4 }, { "VELOCITY ZONE", 1, 12, 2 }, { "TRANSPOSE SNAP", 2, 14, 2 }, { "UNISON SHAPE", 2, 16, 4 } };
 // ---- Sample: REGION (region, loop, edit) and SLICE (slices, playback, scan, tempo)
 constexpr Ctl kSampleRegionCtls[] = {
     { K::Dial, "START", "sample.start", Cond::Always, 1 }, { K::Dial, "END", "sample.end", Cond::Always, 1 }, { K::Number, "ROOT", "sample.root", Cond::KeytrackOn, 1 }, { K::Toggle, "KEY TRACK", "sample.keytrack", Cond::Always, 1 },

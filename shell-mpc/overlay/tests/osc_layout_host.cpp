@@ -364,14 +364,17 @@ void testPage()
                 {
                     check (v.layout().tPos.w == a::kFrame.w && has ("MAP") && has ("PHASE") && has ("RAND"), tag + ": FRAME (146 px), MAP, PHASE and RAND");
                     check (has ("warp 1 type") && has ("warp 2 type"), tag + ": both warp slots");
-                    check (v.layout().cells.warpAmount[0].empty() == ((w & 1) == 0) && v.layout().cells.warpAmount[1].empty() == ((w & 2) == 0), tag + ": an amount only while its warp applies");
+                    check (! v.layout().cells.warpAmount[0].empty() && ! v.layout().cells.warpAmount[1].empty(), tag + ": the amount dials stay on the page (read-only while their warp does not apply)");
                 }
                 else
                     check (v.layout().tPos.w == a::kScan.w, tag + ": the position control is 278 px wide");
             }
     check (pages == 60, "60 pages were checked");
 
-    // the table for the wavetable page of A with both warps applying (the places of every cell)
+    // the four blocks of the grid: 316 wide, one grid of two columns and two rows, 8 px gaps
+    check (a::blockAt (0, 0) == Rect { 256, 320, 316, 84 } && a::blockAt (1, 0) == Rect { 580, 320, 316, 84 } && a::blockAt (0, 1) == Rect { 256, 412, 316, 84 } && a::blockAt (1, 1) == Rect { 580, 412, 316, 84 }, "table: the four blocks");
+    check (a::blockAt (1, 0).x - a::blockAt (0, 0).right() == 8 && a::blockAt (0, 1).y - a::blockAt (0, 0).bottom() == 8, "table: 8 px gaps between the blocks");
+    // the table for the wavetable page of A (UNISON | PHASE / WARP 1 | WARP 2; the places of every cell)
     const OscFullView v = pageOf (Instance::A, Kind::Wavetable, true, true);
     const auto& L = v.layout();
     const auto rel = [] (const Rect& r) { return Rect { r.x - kTab.x, r.y - kTab.y, r.w, r.h }; };
@@ -379,31 +382,98 @@ void testPage()
     check (rel (v.levelArea()) == Rect { 8, 72, 202, 48 } && rel (v.panArea()) == Rect { 8, 128, 202, 48 } && rel (v.tuneArea()) == Rect { 8, 184, 232, 154 }, "table: LEVEL, PAN, tune card");
     check (rel (L.tPos) == Rect { 912, 72, 146, 48 } && rel (L.tWaveMap) == Rect { 912, 128, 128, 48 }, "table: FRAME, MAP");
     check (rel (L.more) == Rect { 912, 572, 125, 48 } && rel (L.cells.unisonGear) == Rect { 1045, 564, 181, 56 }, "table: MORE, DETAIL");
-    check (rel (L.cells.unisonCount) == Rect { 256, 320, 181, 72 } && rel (L.cells.item[1]) == Rect { 580, 320, 184, 58 }, "table: voices, DETUNE");
-    check (rel (L.tStartPhase) == Rect { 256, 396, 136, 48 } && rel (L.tRandomPhase) == Rect { 580, 396, 138, 48 }, "table: PHASE, RAND");
-    check (rel (L.cells.warpType[0]) == Rect { 256, 472, 300, 58 } && rel (L.cells.warpAmount[0]) == Rect { 580, 472, 184, 58 }, "table: warp 1");
-    check (rel (L.cells.warpType[1]) == Rect { 256, 548, 300, 58 } && rel (L.cells.warpAmount[1]) == Rect { 580, 548, 184, 58 }, "table: warp 2");
+    check (rel (L.cells.unisonCount) == Rect { 304, 378, 264, 26 } && rel (L.cells.item[1]) == Rect { 256, 338, 316, 40 }, "table: UNISON voices text, DETUNE dial");
+    check (rel (L.tStartPhase) == Rect { 580, 338, 158, 52 } && rel (L.tRandomPhase) == Rect { 738, 338, 158, 52 }, "table: PHASE, RAND");
+    check (rel (L.cells.warpType[0]) == Rect { 304, 470, 264, 26 } && rel (L.cells.warpAmount[0]) == Rect { 256, 430, 316, 40 }, "table: warp 1");
+    check (rel (L.cells.warpType[1]) == Rect { 628, 470, 264, 26 } && rel (L.cells.warpAmount[1]) == Rect { 580, 430, 316, 40 }, "table: warp 2");
     const OscFullView off = pageOf (Instance::A, Kind::Wavetable, false, false);
-    check (rel (off.layout().cells.warpType[0]) == Rect { 256, 472, 552, 58 } && rel (off.layout().cells.warpType[1]) == Rect { 256, 548, 552, 58 }, "table: warp types 552 wide while no warp applies");
-    // the granular rows: DENS LENGTH / WARP / OFFSET DIR / PITCH
+    check (rel (off.layout().cells.warpType[0]) == rel (L.cells.warpType[0]) && rel (off.layout().cells.warpAmount[1]) == rel (L.cells.warpAmount[1]), "table: the warp blocks do not move while no warp applies");
+    // the granular blocks: GRAIN (DENS, LENGTH) | RANDOM (OFFSET, DIR) / the WARP type field | PITCH
     const OscFullView g = pageOf (Instance::A, Kind::Granular, true, true);
     const auto& GL = g.layout();
-    const auto item = [&] (oscmodel::PanelSlot s) { return rel (GL.cells.item[g.indexOf (s)]); };
-    check (item (oscmodel::PanelSlot::Dens) == Rect { 256, 320, 184, 58 } && item (oscmodel::PanelSlot::Length) == Rect { 580, 320, 184, 58 }
-           && item (oscmodel::PanelSlot::WarpMenu) == Rect { 256, 396, 300, 58 } && item (oscmodel::PanelSlot::Offset) == Rect { 256, 472, 184, 58 }
-           && item (oscmodel::PanelSlot::Dir) == Rect { 580, 472, 184, 58 } && item (oscmodel::PanelSlot::Pitch) == Rect { 256, 548, 184, 58 }, "table: granular rows");
-    // the other types: warp 1 in the second row
+    const auto item = [&] (oscmodel::PanelSlot sl) { return rel (GL.cells.item[g.indexOf (sl)]); };
+    check (item (oscmodel::PanelSlot::Dens) == Rect { 256, 338, 158, 52 } && item (oscmodel::PanelSlot::Length) == Rect { 414, 338, 158, 52 }
+           && item (oscmodel::PanelSlot::Offset) == Rect { 580, 338, 158, 52 } && item (oscmodel::PanelSlot::Dir) == Rect { 738, 338, 158, 52 }
+           && item (oscmodel::PanelSlot::WarpMenu) == Rect { 256, 412, 300, 58 } && item (oscmodel::PanelSlot::Pitch) == Rect { 580, 412, 184, 58 }, "table: granular blocks");
+    // the other types: UNISON | WARP 1
     const OscFullView sm = pageOf (Instance::B, Kind::Sample, true, false);
-    check (rel (sm.layout().cells.warpType[0]) == Rect { 256, 396, 300, 58 } && rel (sm.layout().cells.warpAmount[0]) == Rect { 580, 396, 184, 58 }, "table: sample warp 1 in row 2");
+    check (rel (sm.layout().cells.warpType[0]) == Rect { 628, 378, 264, 26 } && rel (sm.layout().cells.warpAmount[0]) == Rect { 580, 338, 316, 40 }, "table: sample warp 1 in the second column of the first row");
+    check (rel (sm.layout().cells.unisonCount) == Rect { 304, 378, 264, 26 }, "table: sample UNISON in the first column of the first row");
     // the tune card: PAN / LEVEL / the card are the same on every type
     check (rel (sm.levelArea()) == Rect { 8, 72, 202, 48 } && rel (sm.tuneArea()) == Rect { 8, 184, 232, 154 }, "table: LEVEL and the card on the other types");
 }
+}
+
+// ---- the MORE and OPTIONS tables hold no parameter that the main page of the same type binds (owner, 2026-11-29: one parameter, one place). The keys of the main page per type are those of bindFull / bindPanel (osc_ui.h):
+// the header power, the pitch card (OCT, SEM, CRS, TRACK, FIN), the position control, the preset of the type; the page of A / B / C shows WARP 2 for the wavetable type only (`warpSingle`).
+bool condApplies (oscspec::Cond c, Kind k)
+{
+    using C = oscspec::Cond;
+    switch (c)
+    {
+        case C::KWave: return k == Kind::Wavetable;
+        case C::KMulti: return k == Kind::Multisample;
+        case C::KSample: return k == Kind::Sample;
+        case C::KSpec: return k == Kind::Spectral;
+        case C::KGran: return k == Kind::Granular;
+        case C::NotGran: return k != Kind::Granular;
+        case C::MultiSampleSpec: case C::Warp2AmtOn: return k == Kind::Multisample || k == Kind::Sample || k == Kind::Spectral;
+        case C::PhaseKinds: return k == Kind::Sample || k == Kind::Spectral;
+        case C::RandKinds: return k == Kind::Multisample;
+        default: return true;   // a state of the parameters (the warps, the loop, ...): it can hold
+    }
+}
+std::vector<std::string> mainKeys (Kind k)
+{
+    std::vector<std::string> keys { "on", "transpose", "pitch_coarse", "pitch_track", "tune", "type" };
+    switch (k)
+    {
+        case Kind::Wavetable: for (const char* x : { "frame", "phase", "random_phase", "unison.voices", "unison.detune", "warp.type", "warp.amount", "warp2.type", "warp2.amount" }) keys.push_back (x); break;
+        case Kind::Multisample: for (const char* x : { "multi.timbre", "unison.voices", "unison.detune", "warp.type", "warp.amount" }) keys.push_back (x); break;
+        case Kind::Sample: for (const char* x : { "sample.scan", "unison.voices", "unison.detune", "warp.type", "warp.amount" }) keys.push_back (x); break;
+        case Kind::Spectral: for (const char* x : { "spec.position", "unison.voices", "unison.detune", "warp.type", "warp.amount" }) keys.push_back (x); break;
+        case Kind::Granular: for (const char* x : { "gran.position", "gran.density", "gran.length", "gran.rand_offset", "gran.rand_dir", "gran.rand_pitch", "warp.type" }) keys.push_back (x); break;
+    }
+    return keys;
+}
+void testNoDuplicates()
+{
+    int pairs = 0;
+    for (int kk = 0; kk < 5; ++kk)
+    {
+        const Kind kind = static_cast<Kind> (kk);
+        const auto main = mainKeys (kind);
+        for (int page : { oscspec::kMore, oscspec::kOptions })
+        {
+            const oscspec::Spec* sp = oscspec::specOf (page);
+            for (int i = 0; sp != nullptr && i < sp->numCtls; ++i)
+            {
+                const oscspec::Ctl& c = sp->ctls[i];
+                if (c.kind == oscspec::K::Page || ! condApplies (c.cond, kind))
+                    continue;
+                std::string key = c.key;
+                if (key == "transpose_sem")
+                    key = "transpose";
+                ++pairs;
+                for (const std::string& m : main)
+                    check (key != m, std::string ("kind ") + std::to_string (kk) + ": " + (page == oscspec::kMore ? "MORE " : "OPTIONS ") + c.label + " (" + c.key + ") is also on the main page");
+            }
+        }
+    }
+    check (pairs > 100, "the duplicate check looked at the controls of both tables for the five types");
+    // the OPTIONS page keeps both controls of transpose_snap: the mask writes bits 0 .. 11, SNAP NOTE bit 12 (osc_ui.h n::Snap), they are not duplicates
+    int snap = 0;
+    const oscspec::Spec* options = oscspec::specOf (oscspec::kOptions);
+    for (int i = 0; i < options->numCtls; ++i)
+        snap += std::string (options->ctls[i].key) == "transpose_snap";
+    check (snap == 2, "OPTIONS: the NOTES mask and the SNAP NOTE bit both stay");
 }
 
 int main()
 {
     testUnchanged();
     testPage();
+    testNoDuplicates();
     if (g_fails == 0)
         std::printf ("PASS  osc_layout_host: all checks\n");
     else

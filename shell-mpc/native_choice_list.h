@@ -43,7 +43,8 @@ inline constexpr int kSlotHandles[] = {
     3658, 3659, 3660,
     3273,
     3061, 3065, 3069, 3073, 3077, 3081, 3085, 3089, 3093, 3097, 3101, 3105, 3109, 3113, 3117, 3121,
-    3125, 3129, 3133, 3137, 3141, 3145, 3149, 3153, 3157, 3161, 3165, 3169, 3173, 3177, 3181, 3185
+    3125, 3129, 3133, 3137, 3141, 3145, 3149, 3153, 3157, 3161, 3165, 3169, 3173, 3177, 3181, 3185,
+    3010   // Osc page of A, B, C: the voices text of the UNISON block (alias OscAbc-six, the last opener)
 };
 constexpr int kSlots = static_cast<int> (sizeof (kSlotHandles) / sizeof (kSlotHandles[0]));
 

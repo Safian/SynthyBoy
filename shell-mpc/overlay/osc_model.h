@@ -312,19 +312,27 @@ constexpr size_t kNativePanelCells = 24;
 using NativeCells = std::array<Rect, kNativePanelCells>;
 // ---- the page of an oscillator A / B / C on a tab (owner 2026-11-29: controls on both sides of a narrower display, controls below it): ONE table of the places, tab coordinates (the tab body is 1280 x 628),
 // mirrored by the cells of the skin (defs_osc.json: oscNativeAbcSettings, oscNativePanLayer, oscNativeLevelLayer, oscNativeTune). Zones: left column 8 .. 240 (LEVEL, PAN, the tune card), the display 256 .. 896
-// (640 x 236), four rows of 68 px (8 px gap) under it in two columns of 316 px (x 256 and 580), right column 912 .. 1272 (the position control at the top, MAP, MORE and DETAIL at the bottom). A cell keeps the size of its
-// definition and stands at the left / top of its slot.
+// (640 x 236), under it a grid of two columns (x 256 and 580) and two rows (y 320 and 412) of BLOCKS 316 x 84 (8 px gaps; the space under them stays empty), right column 912 .. 1272 (the position control at the top,
+// MAP, MORE and DETAIL at the bottom). A block (skin: oscNativeBlock_dial_choice_316x84 / _dial_pair_316x84) holds a title line (18 px), then one or two small dials with their caption and value at their side, and for a block with
+// a choice the name of the choice as a text line that is the touch target of the type's list. Wavetable: UNISON | PHASE (PHASE and RAND) / WARP 1 | WARP 2. Sample, spectral, multisample: UNISON | WARP 1. Granular: GRAIN
+// (DENS, LENGTH) | RANDOM (OFFSET, DIR) / the WARP type field | PITCH. The other cells keep the size of their definition and stand at the left / top of their slot.
 namespace abcpage
 {
 constexpr Rect kLeft { 8, 72, 232, 548 }, kDisplay { 256, 72, 640, 236 }, kRows { 256, 320, 640, 296 }, kRight { 912, 72, 360, 548 };
-constexpr int kRowH = 68, kRowStep = 76, kCol0X = 256, kCol1X = 580, kColW = 316;
-constexpr int rowY (int row) noexcept { return kRows.y + row * kRowStep; }
+constexpr int kBlockW = 316, kBlockH = 84, kRowStep = 92, kCol0X = 256, kCol1X = 580, kTitleH = 18, kDialAreaH = 40, kPairAreaH = 52, kChoiceX = 48, kChoiceY = 58, kChoiceW = 264, kChoiceH = 26;
 constexpr Rect kLevel { 8, 72, 202, 48 }, kPan { 8, 128, 202, 48 };
 constexpr Rect kTune { 8, 184, 232, 154 };                  // the card: TUNE caption, OCT SEM / FIN CRS (112 x 32 each, 8 px apart), TRACK (125 x 48)
 constexpr Rect kTuneOct { 8, 210, 112, 32 };
 constexpr Rect kFrame { 912, 72, 146, 48 }, kScan { 912, 72, 278, 48 }, kMap { 912, 128, 128, 48 };
 constexpr Rect kMore { 912, 572, 125, 48 }, kDetail { 1045, 564, 181, 56 };   // DETAIL is 56 px tall: its bottom edge stands on the bottom of the zone (620)
-constexpr int kVoicesW = 181, kVoicesH = 72, kSideDialW = 184, kSideDialH = 58, kPhaseW = 136, kRandW = 138, kDialH = 48, kWarpTypeW = 300, kWarpWideW = 552, kWarpH = 58;
+constexpr int kSideDialW = 184, kSideDialH = 58, kWarpTypeW = 300, kWarpH = 58;   // the single cells of the granular page (the WARP type field, PITCH)
+/** The block (column 0 / 1, row 0 / 1). */
+constexpr Rect blockAt (int col, int row) noexcept { return { col == 0 ? kCol0X : kCol1X, kRows.y + row * kRowStep, kBlockW, kBlockH }; }
+/** A block with a dial and a choice: the dial with its caption and value (the whole width under the title), and the choice text that opens the list of the choice. */
+constexpr Rect dialOf (const Rect& b) noexcept { return { b.x, b.y + kTitleH, b.w, kDialAreaH }; }
+constexpr Rect choiceOf (const Rect& b) noexcept { return { b.x + kChoiceX, b.y + kChoiceY, kChoiceW, kChoiceH }; }
+/** A block with two dials side by side: the first (0) and the second (1). */
+constexpr Rect pairOf (const Rect& b, int which) noexcept { return { b.x + which * (b.w / 2), b.y + kTitleH, b.w / 2, kPairAreaH }; }
 }
 constexpr Rect tuneAreaAt (int x, int y) noexcept { return { x + abcpage::kTune.x, y + abcpage::kTune.y, abcpage::kTune.w, abcpage::kTune.h }; }
 constexpr Rect legacyTuneAreaAt (int x, int y) noexcept { return { x + 994, y + 202, 278, 154 }; }   // the old card (a screen that is not a page of a tab)
@@ -377,51 +385,51 @@ inline int topRowMembers (const FullState& s, int* out) noexcept
     return n;
 }
 
-/** The warp slot of the page of A / B / C in table row `row`: the type (300 px, or 552 px when the amount does not apply) and the amount knob at the right. */
-inline void layoutAbcWarp (const Rect& rect, int row, bool applies, Rect& amount, Rect& type) noexcept
+/** The warp block of the page of A / B / C at (column, row): the type's choice text and the amount dial (the dial stays while the warp does not apply, read-only). */
+inline void layoutAbcWarp (const Rect& rect, int col, int row, Rect& amount, Rect& type) noexcept
 {
     namespace a = abcpage;
-    const int y = rect.y + a::rowY (row);
-    type = { rect.x + a::kCol0X, y, applies ? a::kWarpTypeW : a::kWarpWideW, a::kWarpH };
-    amount = applies ? Rect { rect.x + a::kCol1X, y, a::kSideDialW, a::kSideDialH } : Rect {};
+    const Rect b = a::blockAt (col, row);
+    const auto move = [&] (const Rect& r) { return Rect { r.x + rect.x, r.y + rect.y, r.w, r.h }; };
+    amount = move (a::dialOf (b));
+    type = move (a::choiceOf (b));
 }
 
-/** The items of a preset on the page of A / B / C: the blocks of the old bottom band as rows under the display, two controls to a row in reading order (wavetable: UNISON; PHASE and RAND; WARP 1; WARP 2 / the other types: UNISON,
-    WARP 1 / granular: DENS LENGTH; WARP; OFFSET DIR; PITCH). The rows of the other kinds follow `abcpage` the same way. */
-inline PanelCells layoutAbcCells (const PanelPreset& p, Kind kind, const Rect& rect, bool warpSingle, const bool* warpApplies) noexcept
+/** The items of a preset on the page of A / B / C, in the blocks of `abcpage` (wavetable: UNISON, PHASE, WARP 1, WARP 2 / the other types: UNISON, WARP 1 / granular: GRAIN (DENS, LENGTH), RANDOM (OFFSET, DIR), the WARP type,
+    PITCH). The warp amount dials keep their place whatever the warp state is (they are read-only while the type is None). */
+inline PanelCells layoutAbcCells (const PanelPreset& p, Kind kind, const Rect& rect, bool warpSingle, const bool* /*warpApplies*/) noexcept
 {
     namespace a = abcpage;
     PanelCells c;
-    const auto col = [&] (int n) { return rect.x + (n == 0 ? a::kCol0X : a::kCol1X); };
-    const auto at = [&] (int n, int row, int w, int h) { return Rect { col (n), rect.y + a::rowY (row), w, h }; };
-    const int warpRow = kind == Kind::Wavetable ? 2 : 1;
+    const auto move = [&] (const Rect& r) { return Rect { r.x + rect.x, r.y + rect.y, r.w, r.h }; };
     for (int i = 0; i < p.numItems && i < kMaxItems; ++i)
     {
         switch (p.items[i].slot)
         {
             case PanelSlot::Unison:
-                c.unisonCount = at (0, 0, a::kVoicesW, a::kVoicesH);
+                c.unisonCount = move (a::choiceOf (a::blockAt (0, 0)));
                 c.unisonGear = { rect.x + a::kDetail.x, rect.y + a::kDetail.y, a::kDetail.w, a::kDetail.h };
                 c.item[i] = c.unisonCount;
                 break;
-            case PanelSlot::Detune: c.item[i] = at (1, 0, a::kSideDialW, a::kSideDialH); break;
+            case PanelSlot::Detune: c.item[i] = move (a::dialOf (a::blockAt (0, 0))); break;
             case PanelSlot::Warp:
             {
-                layoutAbcWarp (rect, warpRow, warpApplies == nullptr || warpApplies[0], c.warpAmount[0], c.warpType[0]);
-                c.item[i] = c.warpType[0].empty() ? Rect {} : Rect::unite (c.warpType[0], c.warpAmount[0]);
+                const int col = kind == Kind::Wavetable ? 0 : 1, row = kind == Kind::Wavetable ? 1 : 0;
+                layoutAbcWarp (rect, col, row, c.warpAmount[0], c.warpType[0]);
+                c.item[i] = move (a::blockAt (col, row));
                 if (! warpSingle)
                 {
-                    layoutAbcWarp (rect, warpRow + 1, warpApplies == nullptr || warpApplies[1], c.warpAmount[1], c.warpType[1]);
-                    c.item[i] = Rect::unite (c.item[i], Rect::unite (c.warpType[1], c.warpAmount[1]));
+                    layoutAbcWarp (rect, 1, 1, c.warpAmount[1], c.warpType[1]);
+                    c.item[i] = Rect::unite (c.item[i], move (a::blockAt (1, 1)));
                 }
                 break;
             }
-            case PanelSlot::Dens: c.item[i] = at (0, 0, a::kSideDialW, a::kSideDialH); break;
-            case PanelSlot::Length: c.item[i] = at (1, 0, a::kSideDialW, a::kSideDialH); break;
-            case PanelSlot::WarpMenu: c.item[i] = at (0, 1, a::kWarpTypeW, a::kWarpH); break;
-            case PanelSlot::Offset: c.item[i] = at (0, 2, a::kSideDialW, a::kSideDialH); break;
-            case PanelSlot::Dir: c.item[i] = at (1, 2, a::kSideDialW, a::kSideDialH); break;
-            case PanelSlot::Pitch: c.item[i] = at (0, 3, a::kSideDialW, a::kSideDialH); break;
+            case PanelSlot::Dens: c.item[i] = move (a::pairOf (a::blockAt (0, 0), 0)); break;
+            case PanelSlot::Length: c.item[i] = move (a::pairOf (a::blockAt (0, 0), 1)); break;
+            case PanelSlot::WarpMenu: c.item[i] = move ({ a::kCol0X, a::blockAt (0, 1).y, a::kWarpTypeW, a::kWarpH }); break;
+            case PanelSlot::Offset: c.item[i] = move (a::pairOf (a::blockAt (1, 0), 0)); break;
+            case PanelSlot::Dir: c.item[i] = move (a::pairOf (a::blockAt (1, 0), 1)); break;
+            case PanelSlot::Pitch: c.item[i] = move ({ a::kCol1X, a::blockAt (1, 1).y, a::kSideDialW, a::kSideDialH }); break;
             default: break;   // FIN: the tune card's
         }
     }
@@ -465,8 +473,10 @@ inline FullLayout layoutFull (const Rect& rect, const FullState& s, const bool* 
             namespace a = abcpage;
             L.tPos = { x + (waveTools ? a::kFrame.x : a::kScan.x), y + a::kFrame.y, waveTools ? a::kFrame.w : a::kScan.w, a::kFrame.h };
             L.tWaveMap = { x + a::kMap.x, y + a::kMap.y, a::kMap.w, a::kMap.h };
-            L.tStartPhase = { x + a::kCol0X, y + a::rowY (1), a::kPhaseW, a::kDialH };
-            L.tRandomPhase = { x + a::kCol1X, y + a::rowY (1), a::kRandW, a::kDialH };
+            const Rect phase = a::blockAt (1, 0);   // the PHASE block: PHASE and RAND side by side
+            const Rect first = a::pairOf (phase, 0), second = a::pairOf (phase, 1);
+            L.tStartPhase = { x + first.x, y + first.y, first.w, first.h };
+            L.tRandomPhase = { x + second.x, y + second.y, second.w, second.h };
             L.tOct = { x + a::kTuneOct.x, y + a::kTuneOct.y, a::kTuneOct.w, a::kTuneOct.h };
         }
         else

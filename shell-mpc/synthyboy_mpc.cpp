@@ -7035,6 +7035,19 @@ bool PluginInstance::choiceItems (int hostIndex, nativeui::choicelist::Items& it
         {
             if (isWarpTypeParam (cell.target))
                 return buildWarpItems (cell.target, items, current);
+            if (cell.kind == nativeui::osc::SettingsVoices)   // the UNISON block of the page of A / B / C: the voices text opens the list 1 .. 16 (each row writes the same normalised value as the host's own write of the handle)
+            {
+                const auto& info = synthyboy::paramTable()[cell.target];
+                PluginInstance* self = const_cast<PluginInstance*> (this);   // engineParamDisplay only reads the mirror
+                for (int v = static_cast<int> (info.min); v <= static_cast<int> (info.max); ++v)
+                {
+                    engineParamDisplay (self, cell.target, static_cast<float> (v), name, synthyboy_mpc::kParamStrBytes);
+                    items.add (name, synthyboy::toNormalised (info, static_cast<float> (v)));
+                }
+                current = std::clamp (static_cast<int> (std::lround (paramMirror[cell.target].load (std::memory_order_relaxed) - info.min)), 0, std::max (0, items.count - 1));
+                title ("VOICES");
+                return items.count > 0;
+            }
             if (field == nativeui::osc::kSettings + nativeui::osc::AbcType && cell.kind == nativeui::osc::SettingsType)
             {
                 const auto& info = synthyboy::paramTable()[cell.target];

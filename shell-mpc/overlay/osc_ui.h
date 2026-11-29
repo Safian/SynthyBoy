@@ -983,6 +983,8 @@ public:
             return stack.depth() > 1;
         }
 
+        if (! item.cell.enabled)
+            return false;   // read-only: the warp amount of a slot whose type is None (its dial stays on the page of A / B / C, a write would not be applied by the screen either)
         const auto& info = synthyboy::paramTable()[item.param];
         const auto previous = inst.param (item.param);
         float plain = synthyboy::fromNormalised (info, value);
@@ -1853,9 +1855,9 @@ private:
             case kUnisonGear: c.rect = L.cells.unisonGear; return;
             case kUnisonCount: c.rect = L.cells.unisonCount; return;
             case kWarp1Type: c.rect = L.cells.warpType[0]; return;
-            case kWarp1Amount: c.rect = L.cells.warpAmount[0]; c.shown = full_.warpApplies (0); return;
+            case kWarp1Amount: c.rect = L.cells.warpAmount[0]; c.shown = ! c.rect.empty(); return;   // the page of A / B / C keeps the dial while the type is None (read-only: enabled below), the old screens give it no rectangle
             case kWarp2Type: c.rect = L.cells.warpType[1]; c.shown = ! L.warpSingle; return;
-            case kWarp2Amount: c.rect = L.cells.warpAmount[1]; c.shown = ! L.warpSingle && full_.warpApplies (1); return;
+            case kWarp2Amount: c.rect = L.cells.warpAmount[1]; c.shown = ! L.warpSingle && ! c.rect.empty(); return;
             default: break;
         }
         const int slot = slotOfId (it.id);
@@ -2123,8 +2125,8 @@ private:
             case C::KGran: return typeRaw_ == 2;
             case C::NotGran: return typeRaw_ != 2;
             case C::MultiSampleSpec: return typeRaw_ == 4 || typeRaw_ == 1 || typeRaw_ == 3;
-            case C::PhaseKinds: return typeRaw_ == 0 || typeRaw_ == 1 || typeRaw_ == 3;
-            case C::RandKinds: return typeRaw_ == 0 || typeRaw_ == 4;
+            case C::PhaseKinds: return typeRaw_ == 1 || typeRaw_ == 3;   // the wavetable page has PHASE on the main page
+            case C::RandKinds: return typeRaw_ == 4;   // the wavetable page has RAND on the main page
             case C::Warp1On: return typeRaw_ != 2 && val ("warp.type") != 0;
             case C::Warp2On: return typeRaw_ != 2 && val ("warp2.type") != 0;
             case C::Warp2AmtOn: return (typeRaw_ == 4 || typeRaw_ == 1 || typeRaw_ == 3) && val ("warp2.type") != 0;
