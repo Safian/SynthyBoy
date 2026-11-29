@@ -28,8 +28,8 @@ constexpr int kVisibleCards = 8;   // 8 visible cards per lane (native_ui_params
 // The place of the lanes, tab coordinates (the tab starts at y 110 of the screen): mirrors components/sizes.json band_lane.* (checked by scripts/tests/test_band_lane.py).
 namespace geometry
 {
-constexpr int kX = 16, kY = 232, kPitch = 70, kHeight = 64, kTileW = 190, kCardX = 198, kCardPitch = 120, kCardW = 112, kPowerH = 32;
-constexpr int kGripX = 72, kGripW = 40, kGripH = 32, kAddX = 1176, kAddW = 72;
+constexpr int kX = 16, kY = 232, kPitch = 70, kHeight = 64, kTileW = 190, kCardX = 198, kCardPitch = 122, kCardW = 114, kPowerH = 32;
+constexpr int kGripX = 32, kGripW = 82, kGripH = 32, kAddX = 1176, kAddW = 72;
 }
 
 struct Card
