@@ -402,8 +402,36 @@ private:
                         + "\ncpus_avoided: " + formatCpuList (cpu_.plan.avoided) + "\ncpus_overlay_thread_now: " + threadAffinity_ + "\ncpus_helper_now: " + helperAffinity_ + "\ncpus_audio_threads:";
         for (const std::string& n : cpu_.plan.audioThreads)
             t += " " + n;
-        char pk[160];
-        std::snprintf (pk, sizeof pk, "\noutput_peak: %.5f\noutput_peak_total: %.5f\noutput_blocks: %lu\n", static_cast<double> (outputPeak().takeWindow()), static_cast<double> (outputPeak().total.load (std::memory_order_relaxed)), outputPeak().blocks.load (std::memory_order_relaxed));   // output_peak.h: what the plugin hands to the host
+        char pk[320];
+        long rssKb = -1;
+        if (FILE* f = std::fopen ("/proc/self/status", "r"))
+        {
+            char line[128];
+            while (std::fgets (line, sizeof line, f))
+                if (std::sscanf (line, "VmRSS: %ld", &rssKb) == 1)
+                    break;
+            std::fclose (f);
+        }
+        char loadStr[48] = "n/a";
+        if (FILE* f = std::fopen ("/proc/loadavg", "r"))
+        {
+            double l1 = 0.0, l5 = 0.0, l15 = 0.0;
+            if (std::fscanf (f, "%lf %lf %lf", &l1, &l5, &l15) == 3)
+                std::snprintf (loadStr, sizeof loadStr, "%.2f %.2f %.2f", l1, l5, l15);
+            std::fclose (f);
+        }
+        long gpuHz = -1;
+        if (FILE* f = std::fopen ("/sys/class/devfreq/ffa30000.gpu/cur_freq", "r"))
+        {
+            std::fscanf (f, "%ld", &gpuHz);
+            std::fclose (f);
+        }
+        std::snprintf (pk, sizeof pk,
+                       "\noutput_peak: %.5f\noutput_peak_total: %.5f\noutput_blocks: %lu\nhost_rss_kb: %ld\nsys_loadavg: %s\ngpu_freq_khz: %ld\n",
+                       static_cast<double> (outputPeak().takeWindow()),
+                       static_cast<double> (outputPeak().total.load (std::memory_order_relaxed)),
+                       outputPeak().blocks.load (std::memory_order_relaxed),
+                       rssKb, loadStr, gpuHz >= 0 ? gpuHz / 1000 : -1L);   // output_peak.h: what the plugin hands to the host
         return t + (cpu_.plan.audioThreads.empty() ? " none" : "") + pk + pluginStatus() + startupTimes().describe();   // startup_timing.h: open_ms_* and host_call_max_ms_*   // device_profile.h: the engine quality of this process
     }
 

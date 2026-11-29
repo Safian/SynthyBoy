@@ -2515,6 +2515,11 @@ private:
 
 int main()
 {
+    // On MPC devices /root is read-only; point Mesa's shader cache at /tmp so Panfrost does not recompile shaders on every helper start.
+    mkdir ("/tmp/sb-mesa-cache", 0755);
+    mkdir ("/tmp/sb-cache", 0755);
+    setenv ("MESA_SHADER_CACHE_DIR", "/tmp/sb-mesa-cache", 0);
+    setenv ("XDG_CACHE_HOME", "/tmp/sb-cache", 0);
     struct sigaction sa;
     std::memset (&sa, 0, sizeof sa);
     sa.sa_handler = onSignal;   // no SA_RESTART: a signal interrupts poll

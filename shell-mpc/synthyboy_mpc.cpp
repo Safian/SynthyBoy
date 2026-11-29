@@ -2381,7 +2381,10 @@ struct PluginInstance
             return;
         const bool enteringLayout = nativeUiReported[offset] <= 0.0f
             && (offset == nativeui::kFilterBase || offset == nativeui::kFxHeader
-                || offset == nativeui::kFxChain + nativeui::fxchain::View || offset == nativeui::kEnvView);
+                || offset == nativeui::kFxChain + nativeui::fxchain::View || offset == nativeui::kEnvView
+                || offset == nativeui::kPlayOsc || offset == nativeui::kPlayEnvLfo
+                || offset == nativeui::kModView || offset == nativeui::kModNavigation || offset == nativeui::kModBoardControl);
+        const bool switchingFilterLayout = offset == nativeui::kFilterBase && value != nativeUiReported[offset];
         // Every layout change of the FX tab, not only the entry: another effect (kFxLayout, the selected item), another rack, another view of the chain.
         const bool switchingFxLayout = (offset == nativeui::kFxLayout || offset == nativeui::kFxHeader
                                           || offset == nativeui::kFxHeader + nativeui::fxheader::ActiveRack
@@ -2393,8 +2396,11 @@ struct PluginInstance
                                            || offset == nativeui::kOscBase + nativeui::osc::kSource
                                            || offset == nativeui::kOscSettingsView)
             && value != nativeUiReported[offset];
-        if (value > 0.0f && (enteringLayout || switchingFxLayout || switchingLfoLayout || switchingOscLayout))
+        if (value > 0.0f && (enteringLayout || switchingFilterLayout || switchingFxLayout || switchingLfoLayout || switchingOscLayout))
+        {
             nativePagePaintUntil = steadyMs() + kNativePaintWindowMs;
+            MPCKIT_LOG ("perf", info, "layout-switch offset=%d %.3f->%.3f paintWindow=%lldms", offset, static_cast<double> (nativeUiReported[offset]), static_cast<double> (value), kNativePaintWindowMs);
+        }
         nativeUiReported[offset] = value;
         audioMaster (e, audioMasterAutomate, nativeUiBase() + offset, 0, nullptr, value);
     }
@@ -2552,7 +2558,7 @@ struct PluginInstance
             reportNativeValue (e, base + handle, value, force);
         }, preparedOscDue.exchange (false, std::memory_order_acq_rel));
         if (nativePlayOscLabelChanged.exchange (false))
-            requestProxyNames();
+            requestNativeControlNames();
     }
 
     void nativePlayEnvLfoPoll (AEffect* e)
@@ -2573,7 +2579,7 @@ struct PluginInstance
         }
         reportNativeValue (e, base, view);
         if (rebind && view != 0.0f)
-            requestProxyNames();
+            requestNativeControlNames();
     }
 
     void nativeLfoPoll (AEffect* e)
@@ -2633,7 +2639,7 @@ struct PluginInstance
             reportNativeValue (e, offset, nativeUiValue (offset));
         reportNativeValue (e, nativeui::kFilterBase, view);
         if (changed)
-            requestProxyNames ();
+            requestNativeControlNames();
     }
 
     void nativeOscPoll (AEffect* e)
@@ -3117,7 +3123,10 @@ struct PluginInstance
         if (! audioMaster)
             return;
         if (programNameRefreshDue.exchange (false, std::memory_order_acq_rel))
+        {
             requestProxyNames();   // the same notification refreshes the restored program name and Q labels
+            pageSwitchNamesPending = true;
+        }
         const VstInt32 base = qBase();
         const bool switchedFxCard = std::exchange (fxCardChangedThisPoll, false);
         if (! switchedFxCard && std::exchange (fxQNamesDue, false))
@@ -3142,15 +3151,19 @@ struct PluginInstance
         overlay pages"): audioMasterUpdateDisplay makes it read them again, audioMasterIOChanged does not. */
     void qNotifyGroup (AEffect* e)
     {
+        const long long t0 = steadyMs();
         audioMaster (e, audioMasterUpdateDisplay, 0, 0, nullptr, 0.0f);
+        const long long dt = steadyMs() - t0;
+        MPCKIT_LOG ("perf", info, "audioMasterUpdateDisplay dt=%lldms", dt);
     }
 
-    // Allow one primary-frame update before asking the MPC to rebuild parameter menus.
-    // A burst of rebinding controls shares the first request's deadline.
+    // Allow one primary-frame update before asking the MPC to rebuild parameter menus,
+    // and coalesce rapid page/control bursts onto the trailing-edge settle window.
     void requestNativeControlNames()
     {
         requestProxyNames();
         nativeNamesAwaitingPaint = true;
+        pageSwitchNamesPending = true;
     }
 
     void requestProxyNames ()
@@ -3316,7 +3329,7 @@ struct PluginInstance
             }
         }
         if (targetChanged)
-            requestProxyNames();
+            requestNativeControlNames();
 
         reportNativeValue (e, nativeui::kPlayLfoStandard, nativeUiValue (nativeui::kPlayLfoStandard));
 
@@ -4019,11 +4032,14 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
         }
 
         inst->restoreClose();   // a program that is really loaded ends the restore window (the protected re-selection of the saved program does not: the host may write the parameters back after it)
+        const long long t0 = synthyboy_mpc::StartupTimes::nowNs();
+        long long tReadNs = t0, tLoadNs = t0, tApplyNs = t0;
         if (prog == 0)
         {
             // Program 0: Init (default values, empty content)
             const PluginInstance::QBindingRestore qBindingRestore (*inst);
             applyState (inst, synthyboy::ParamValues::defaults (), synthyboy::StateContent {});
+            tReadNs = tLoadNs = tApplyNs = synthyboy_mpc::StartupTimes::nowNs();
             inst->outputLimiter.store (synthyboy_mpc::kOutputLimiterDefaultOn, std::memory_order_relaxed);   // the default sound: no limiter
             inst->applyOutputLimiter();
             inst->tierTrimDb.store (0.0f, std::memory_order_relaxed);
@@ -4037,6 +4053,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
             std::string data;
             if (! synthyboy_mpc::safefile::readWholeBounded (entry.path.c_str(), data, kMaxPresetFileBytes))
                 return 1; // file cannot be read, is not a regular file or is larger than a preset can be (4 MB; a preset is a few KB)
+            tReadNs = synthyboy_mpc::StartupTimes::nowNs();
 
             synthyboy::PresetMeta meta;
             synthyboy::StateContent content;
@@ -4044,9 +4061,11 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
             synthyboy::LoadResult result = synthyboy::loadPreset (data.data(), data.size(), meta, values, content);
             if (result.status != synthyboy::LoadStatus::ok && result.status != synthyboy::LoadStatus::newer_version)
                 return 1; // load failed
+            tLoadNs = synthyboy_mpc::StartupTimes::nowNs();
 
             const PluginInstance::QBindingRestore qBindingRestore (*inst);
             applyState (inst, values, std::move(content));
+            tApplyNs = synthyboy_mpc::StartupTimes::nowNs();
             // the preset says whether its sound needs the output limiter (the member "outputLimiter"; without it the default: off). The project's chunk then carries it.
             bool limiterOn = synthyboy_mpc::kOutputLimiterDefaultOn;
             synthyboy_mpc::outputLimiterFromPreset (data.data(), data.size(), limiterOn);
@@ -4060,14 +4079,28 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
             synthyboy_mpc::noteDiagnostics().setTierTrimDb (trimDb);
         }
 
-        inst->macroNamesDue.store (false, std::memory_order_relaxed);   // effSetProgram calls audioMasterUpdateDisplay synchronously below
         inst->playSelectFirstActiveOsc();
         inst->preparePlayPresentation();
         inst->currentProgram.store (prog, std::memory_order_relaxed);
         inst->setNoProgram (false, std::string());
-        // Request display update from host
-        if (inst->audioMaster)
-            inst->audioMaster (e, audioMasterUpdateDisplay, 0, 0, nullptr, 0.0f);
+        // Defer host metadata refresh onto the display thread's trailing-edge queue so rapid preset stepping does not stall the host main thread on every step.
+        const bool overlayAttached = inst->overlaySlot.load (std::memory_order_relaxed) >= 0;
+        if (overlayAttached)
+            inst->programNameRefreshDue.store (true, std::memory_order_release);
+        else
+        {
+            inst->macroNamesDue.store (false, std::memory_order_relaxed);
+            if (inst->audioMaster)
+                inst->audioMaster (e, audioMasterUpdateDisplay, 0, 0, nullptr, 0.0f);
+        }
+        const long long tEndNs = synthyboy_mpc::StartupTimes::nowNs();
+        MPCKIT_LOG ("perf", info, "effSetProgram prog=%d read=%.2fms parse=%.2fms apply=%.2fms total=%.2fms deferred=%d",
+                    prog,
+                    static_cast<double> (tReadNs - t0) / 1.0e6,
+                    static_cast<double> (tLoadNs - tReadNs) / 1.0e6,
+                    static_cast<double> (tApplyNs - tLoadNs) / 1.0e6,
+                    static_cast<double> (tEndNs - t0) / 1.0e6,
+                    overlayAttached ? 1 : 0);
         return 1;
     }
 
