@@ -47,7 +47,6 @@ Enforces Owner Decisions and Architecture Specifications:
 - Strictly NO visible Q-Link numbers, chips, or dedicated number lanes (0 yellow pixels).
 """
 
-import math
 from pathlib import Path
 
 from components.native.button.button import button, gradient_face
@@ -104,17 +103,14 @@ OSC_DETAIL_CELLS = 32
 
 # Native detail navigation offsets proven from shell-mpc/native_osc_detail.h
 
-# kNavigation = kKind + kCells = 1 + 3 * kCells = 1 + 3 * 32 = 97
-OSC_DETAIL_MORE_OFFSET = 1 + 3 * OSC_DETAIL_CELLS  # 97
-OSC_DETAIL_BACK_OFFSET = OSC_DETAIL_MORE_OFFSET + 1  # 98
+# kNavigation = kKind + kCells = 1 + 3 * kCells = 1 + 3 * 32 = 97 (reserved: removed MORE)
+OSC_DETAIL_BACK_OFFSET = 1 + 3 * OSC_DETAIL_CELLS + 1  # 98
 OSC_DETAIL_LOAD_OFFSET = OSC_DETAIL_BACK_OFFSET + 1  # 99
 
 POPUP_NUMBER_MENU = name_value.POPUP_NUMBER_MENU
 
 TRACK_ON_IMAGE = "tune_track_on.png"
 TRACK_OFF_IMAGE = "tune_track_off.png"
-MORE_UP_IMAGE = "tune_more_up.png"
-MORE_DOWN_IMAGE = "tune_more_down.png"
 
 # Exact numeric host parameter IDs from docs/params.json:
 # Osc 1 (A): transpose=14, tune=15, pitch_coarse=1508, pitch_track=1509
@@ -272,39 +268,6 @@ def render_tune_track_button(active=True, width=DEFAULT_COL_WIDTH, height=DEFAUL
     return im.resize((width, height), Image.Resampling.LANCZOS)
 
 
-def render_tune_more_button(pressed=False, width=DEFAULT_COL_WIDTH, height=DEFAULT_BTN_HEIGHT, scale=_style_size('tune.tune_more_button.geometry')):
-    """Render the MORE action button face image."""
-    w, h = width * scale, height * scale
-    im = Image.new("RGBA", (w, h), _style_rgba("ink.black", _style_opacity("transparent")))
-    draw = ImageDraw.Draw(im)
-
-    pad = scale // 2
-    fill_col = _style_color("field.focus") if pressed else BG_CELL
-    border_col = CYAN_ACCENT if pressed else BORDER_CELL
-    text_col = _style_color("text.white") if pressed else TEXT_VALUE
-
-    if _control_look() == "shaded":
-        im, draw = _gradient_button_face((w, h), scale, pad, pressed=pressed)
-    else:
-        draw.rounded_rectangle(
-            (pad, pad, w - pad - _style_size('tune.tune_more_button.rounded_rectangle'), h - pad - _style_size('tune.tune_more_button.rounded_rectangle')),
-            radius=_style_size('radius.field') * scale,
-            fill=fill_col,
-            outline=border_col,
-            width=scale,
-        )
-
-    font_btn = _get_font(int(_style_size('font.label') * scale))
-    draw.text(
-        (w // 2, h // 2),
-        "MORE",
-        fill=text_col,
-        font=font_btn,
-        anchor="mm",
-    )
-    return im.resize((width, height), Image.Resampling.LANCZOS)
-
-
 def write_tune_assets(skins_dir, field_h=DEFAULT_FIELD_HEIGHT, box_width=DEFAULT_BOX_WIDTH):
     """Write all rendered button and number box PNG assets into the skin directory."""
     path = Path(skins_dir)
@@ -325,12 +288,6 @@ def _write_tune_button_assets(path):
 
     track_off = render_tune_track_button(active=False)
     track_off.save(path / TRACK_OFF_IMAGE)
-
-    more_up = render_tune_more_button(pressed=False)
-    more_up.save(path / MORE_UP_IMAGE)
-
-    more_down = render_tune_more_button(pressed=True)
-    more_down.save(path / MORE_DOWN_IMAGE)
 
 
 def _header_label(name, text, rect):
@@ -447,7 +404,7 @@ def build_standalone_osc_tune_definition(
         )
     )
 
-    # 3. Row 3: TRACK button and MORE button (strictly 48 px high)
+    # 3. Row 3: TRACK button (strictly 48 px high; MORE removed)
     on_img = TRACK_ON_IMAGE if with_button_art else None
     off_img = TRACK_OFF_IMAGE if with_button_art else None
     children.append(
@@ -457,15 +414,6 @@ def build_standalone_osc_tune_definition(
             on_img or "",
             off_img or "",
             remaps=(("Data", "Data_Track"),),
-        )
-    )
-    children.append(
-        button(
-            "tune_more",
-            (x1, y_r3, col_w, btn_h),
-            MORE_DOWN_IMAGE if with_button_art else "",
-            MORE_UP_IMAGE if with_button_art else "",
-            remaps=(("Data", "Data_More"),),
         )
     )
 
@@ -588,7 +536,6 @@ def build_standalone_osc_tune(
     resolved_base = resolve_native_base(base=base, param_count=param_count)
 
     oct_id = resolved_base + OSC_ABC_SETTINGS + spec["abc_oct_slot"]
-    more_id = resolved_base + OSC_DETAIL + OSC_DETAIL_MORE_OFFSET
 
     sem_id = transpose_id
 
@@ -603,7 +550,6 @@ def build_standalone_osc_tune(
         {"key": "Data_Crs", "value": f"Parameter {crs_id}"},
         {"key": "Caption_Crs", "value": f"WithName[CRS]/Parameter {crs_id}"},
         {"key": "Data_Track", "value": f"Parameter {track_id}"},
-        {"key": "Data_More", "value": f"FromGesture/Parameter {more_id}"},
     ]
 
     bounds = _bounds(rect, focus=focus)
@@ -704,29 +650,6 @@ def render_tune_card(
     draw.ellipse((dot_cx - dot_r, dot_cy - dot_r, dot_cx + dot_r, dot_cy + dot_r), fill=dot_col)
     draw.text((dot_cx + dot_r + _style_size('tune.tune_card.text.offset2') * scale, dot_cy), "TRACK", fill=TEXT_VALUE, font=font_btn, anchor="lm")
 
-    draw.rounded_rectangle(
-        (x1, y_r3, x1 + col_w - _style_size('tune.tune_card.rounded_rectangle'), y_r3 + btn_h_s - _style_size('tune.tune_card.rounded_rectangle')),
-        radius=_style_size('radius.field') * scale,
-        fill=BG_CELL,
-        outline=BORDER_CELL,
-        width=scale,
-    )
-
-    gx = x1 + _style_size('tune.tune_card.gx') * scale
-    gy = y_r3 + btn_h_s // 2
-    r_out = _style_size('tune.tune_card.r.out') * scale
-    r_in = _style_size('tune.tune_card.r.in') * scale
-    r_hole = _style_size('tune.tune_card.r.hole') * scale
-    for i in range(8):
-        ang = i * (math.pi / 4)
-        tx = gx + r_out * math.cos(ang)
-        ty = gy + r_out * math.sin(ang)
-        draw.line([(gx, gy), (tx, ty)], fill=CYAN_ACCENT, width=round(_style_size('tune.tune_card.round') * scale))
-    draw.ellipse((gx - r_in, gy - r_in, gx + r_in, gy + r_in), fill=CYAN_ACCENT)
-    draw.ellipse((gx - r_hole, gy - r_hole, gx + r_hole, gy + r_hole), fill=BG_CELL)
-
-    draw.text((gx + r_out + _style_size('tune.tune_card.text.offset3') * scale, y_r3 + btn_h_s // 2), "MORE", fill=TEXT_VALUE, font=font_btn, anchor="lm")
-
     target_h = card_h // scale
     return im.resize((_style_size('tune.tune_card.resize'), target_h), Image.Resampling.LANCZOS)
 
@@ -740,11 +663,8 @@ __all__ = [
     "DEFAULT_COL_WIDTH",
     "DEFAULT_FIELD_GAP",
     "DEFAULT_FIELD_HEIGHT",
-    "MORE_DOWN_IMAGE",
-    "MORE_UP_IMAGE",
     "OSC_DETAIL_BACK_OFFSET",
     "OSC_DETAIL_LOAD_OFFSET",
-    "OSC_DETAIL_MORE_OFFSET",
     "OSC_TUNE_PARAM_IDS",
     "OSC_TUNE_PARAM_KEYS",
     "POPUP_NUMBER_MENU",
@@ -757,7 +677,6 @@ __all__ = [
     "build_standalone_osc_tune_definitions",
     "register_standalone_osc_tune_definitions",
     "render_tune_card",
-    "render_tune_more_button",
     "render_tune_track_button",
     "resolve_native_base",
     "write_tune_assets",

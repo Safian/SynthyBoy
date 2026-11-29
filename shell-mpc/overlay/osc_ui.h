@@ -155,7 +155,7 @@ public:
     {
         kPower = 2, kRoute, kInstances,
         kBasic = 100,                       // the first Q group's parts: selector, source (102 reserved: was BROWSE), OCT (Sub), FILTER, SOUND of the noise, PAN, LEVEL (compact view) = 100 .. 107
-        kTuneOct = 110, kTuneSem = 111, kTuneFin = 112, kTuneCrs = 113, kTuneTrack = 114, kRetired115 = 115, kWavePhase, kWaveRandom, kWaveMap,   // OCT, SEM, FIN, CRS, TRACK of the full screen (115: the id of the removed MORE button, reserved)
+        kTuneOct = 110, kTuneSem = 111, kTuneFin = 112, kTuneCrs = 113, kTuneTrack = 114, /* 115 reserved: removed MORE */ kWavePhase = 116, kWaveRandom, kWaveMap,   // OCT, SEM, FIN, CRS, TRACK of the full screen
         kSpecLoad = 790, kSpec = 800,       // the LOAD button of an empty sample type; 800 + i: the controls of a detail page of osc_spec_page.h
         kPanel = 200,                       // 200 + PanelSlot: the parts of the full screen's bottom band (and the position knob, the Sub's CRS and PHASE, the noise's KIND and STEREO of its top row)
         kWarp1Type = 300, kWarp1Amount, kWarp1Var, kWarp2Type, kWarp2Amount, kWarp2Var, kUnisonGear = 310, kUnisonCount,   // (the Var ids: the warp PHASE dials of the WARP blocks)
@@ -180,14 +180,12 @@ public:
         UpDown,
         Picto,       // the type pictograms of A, B, C
         PictoPlain,  // the waveform pictograms of the sub oscillator
-        DetailNorm,  // a detail button with a 0 .. 1 value
-        DetailInt,   // a detail button with an integer value
         Route,       // the route button: the destination choice
         List,        // a short choice parameter (all options visible)
         Mask,        // the notes of the transpose snap (NoteMask): bits 0 .. 11 of the parameter
         SnapBit,     // the toggle for bit 12 of the same parameter (snap the played note, not the transpose)
         Source,      // the source of a granular / multisample oscillator: the name of the file that is loaded; a tap opens the content browser
-        Table,       // the table of a wavetable oscillator: a built-in table (the choice parameter) or a table FILE (content); the name opens the wavetable browser, the arrows step the whole catalogue as one sequence (across the categories)
+        Table,       // the table of a wavetable oscillator: a built-in table (the choice parameter) or a table FILE (content); a tap opens the wavetable browser
         Inert        // no value: a button
     };
 
@@ -199,7 +197,6 @@ public:
         T type = T::Inert;
         std::string key;           // the key of the engine parameter ("" = none: the control is disabled)
         int param = -1;            // its table index (-1: none)
-        int param2 = -1;           // the second parameter (none of the current types has one)
         bool alwaysOff = false;    // drawn disabled whatever the engine says (nothing behind it)
         int row = -1;              // a control of the modulations page: the row
         bool full = false;         // a part of the full screen (rebuilt when the noise changes its mode)
@@ -1482,7 +1479,6 @@ private:
         return indexOfKey (std::string ("osc") + std::to_string (playosc::oscNumber (sel)) + ".type");
     }
     static const synthyboy::ParamInfo& info (int idx) noexcept { return synthyboy::paramTable()[idx]; }
-    static float plainOf (const IInstanceView& v, int idx) noexcept { return v.param (idx); }
     static double normOf (int idx, float plain) noexcept { return synthyboy::toNormalised (info (idx), plain); }
     static void writePlain (IInstanceView& v, int idx, double plain) noexcept
     {
@@ -1712,7 +1708,6 @@ private:
                     bind (list, kWarp2Amount, T::Dial, "warp2.amount", "WARP 2");
                     bind (list, kWarp2Var, T::Dial, "warp2.phase", "PHASE");
                     break;
-                case oscmodel::PartKind::RandPair: break;
             }
         }
         (void) kind; (void) abc;
@@ -1735,10 +1730,7 @@ private:
             case PanelSlot::WtPos: return "frame";
             case PanelSlot::Unison: return "unison.voices";
             case PanelSlot::Detune: return "unison.detune";
-            case PanelSlot::Blend: return "unison.blend";
             case PanelSlot::Warp: return "warp.type";
-            case PanelSlot::Pan: return "pan";
-            case PanelSlot::Level: return "level";
             case PanelSlot::WarpMenu: return "warp.type";
             case PanelSlot::Scan: return "gran.position";
             case PanelSlot::Dens: return "gran.density";

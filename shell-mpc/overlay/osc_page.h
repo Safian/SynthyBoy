@@ -322,17 +322,9 @@ public:
             osc_.setPage (sel_);
         }
     }
-    static const char* const* instanceNames() noexcept
-    {
-        static_assert (playosc::kInstances == nativeui::osc::kLastSource);
-        return nativeui::osc::kSourceNames;
-    }
-    static const char* instanceName (int sel) noexcept
-    {
-        return sel >= 1 && sel <= playosc::kInstances ? instanceNames()[sel - 1] : "";
-    }
     static int powerParamIndex (int sel) noexcept
     {
+        static_assert (playosc::kInstances == nativeui::osc::kLastSource);
         static const char* const keys[playosc::kInstances] { "sub.on", "osc1.on", "osc2.on", "osc3.on", "noise.on" };
         if (sel < 1 || sel > playosc::kInstances)
             return -1;
@@ -343,18 +335,6 @@ public:
     {
         const int idx = powerParamIndex (sel);
         return idx >= 0 && inst.param (idx) >= 0.5f;
-    }
-    static std::string choiceLabel (const IInstanceView& inst, int sel)
-    {
-        const char* name = instanceName (sel);
-        if (! name || name[0] == '\0')
-            return "";
-        const bool on = isInstanceOn (inst, sel);
-        return std::string (name) + (on ? " (Active)" : " (Inactive)");
-    }
-    std::string currentChoiceLabel (const IInstanceView& inst) const
-    {
-        return choiceLabel (inst, sel_);
     }
     void setNativeInstanceSelector (bool shown) noexcept
     {

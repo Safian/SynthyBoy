@@ -51,14 +51,13 @@ inline void setText (Cell& c, const char* s) noexcept { ui::setText (c.text, siz
 
 // =============================================================================================================================================================
 // the bottom band of a full screen / the grid of a detail page : blocks, cells, the composites' parts
-constexpr int kBlockTitleH = 38, kBlockPad = 6, kBlockGap = 8, kMaxStepperH = 72, kOneRowH = 128, kMaxBlocks = 4, kMaxItems = 12, kSeparatorGap = 16, kPanelMargin = 4;
+constexpr int kBlockTitleH = 38, kBlockPad = 6, kBlockGap = 8, kMaxStepperH = 72, kOneRowH = 128, kMaxBlocks = 4, kMaxItems = 12, kPanelMargin = 4;
 constexpr int kUnisonGearH = 56, kWarpAmountW = 184, kWarpStepperMaxW = 300;
 
 struct PanelCells
 {
     Rect item[kMaxItems];            // the rectangle of every item of the preset (a composite: its whole rectangle)
     Rect block[kMaxBlocks];
-    int sepX = -1;
     Rect unisonGear, unisonCount;
     Rect warpType[2], warpAmount[2], warpPhase[2], blend;
 };
@@ -146,9 +145,8 @@ inline PanelCells layoutPanel (const PanelPreset& p, const Rect& rect, bool warp
     else
     {
         const Rect in = rect.inset (kPanelMargin);
-        const int extra = p.separatorBefore >= 0 ? kSeparatorGap - kGap : 0;
-        const int cw = std::max (0, (in.w - kGap * (p.cols - 1) - extra) / p.cols), ch = std::max (0, (in.h - kGap * (p.rows - 1)) / p.rows);
-        auto colX = [&] (int col) { return in.x + col * (cw + kGap) + (p.separatorBefore >= 0 && col >= p.separatorBefore ? extra : 0); };
+        const int cw = std::max (0, (in.w - kGap * (p.cols - 1)) / p.cols), ch = std::max (0, (in.h - kGap * (p.rows - 1)) / p.rows);
+        auto colX = [&] (int col) { return in.x + col * (cw + kGap); };
         auto rowY = [&] (int r) { return in.y + r * (ch + kGap); };
         for (int i = 0; i < p.numItems && i < kMaxItems; ++i)
         {
@@ -156,8 +154,6 @@ inline PanelCells layoutPanel (const PanelPreset& p, const Rect& rect, bool warp
             const int x0 = colX (it.col), y0 = rowY (it.row), x1 = colX (it.col + it.colSpan - 1) + cw, y1 = rowY (it.row + it.rowSpan - 1) + ch;
             c.item[i] = { x0, y0, x1 - x0, y1 - y0 };
         }
-        if (p.separatorBefore >= 0)
-            c.sepX = colX (p.separatorBefore) - (kGap + extra) / 2;
     }
     const bool stacked = p.numBlocks > 0;
     for (int i = 0; i < p.numItems && i < kMaxItems; ++i)
@@ -191,7 +187,6 @@ inline int partMinHeight (const PanelItem& it, bool warpSingle) noexcept
     switch (it.kind)
     {
         case PartKind::Dial: return 72;
-        case PartKind::RandPair: return 72 + 8 + 56;
         case PartKind::Unison: return 112 + kGap + kUnisonGearH;
         case PartKind::WarpPair: return warpSingle ? 72 : 72 + 72 + kQLane;
         default: return 56;
@@ -333,7 +328,6 @@ constexpr Rect blockAt (int col) noexcept { return { kRows.x + col * kBlockStep,
 /** Compatibility overload mapping the old 2x2 (col, row) to the single 4-block row (0..3). */
 constexpr Rect blockAt (int col, int row) noexcept { return blockAt (row * 2 + col); }
 /** A block with a dial and a choice: the dial with its caption and value, and the choice text that opens the list of the choice. */
-constexpr Rect dialOf (const Rect& b) noexcept { return { b.x, b.y + kTitleH, b.w, kDialAreaH }; }
 constexpr Rect choiceOf (const Rect& b) noexcept { return { b.x + kChoiceX, b.y + kChoiceY, kChoiceW, kChoiceH }; }
 /** A block with a choice and two dials above it (the dial row is 56 px): the first (0) and the second (1). */
 constexpr Rect dualOf (const Rect& b, int which) noexcept { return { b.x + which * (b.w / 2), b.y + kTitleH, b.w / 2, kDialAreaH }; }
@@ -371,7 +365,7 @@ constexpr Rect legacyTuneAreaAt (int x, int y) noexcept { return { x + 994, y + 
 
 struct FullLayout
 {
-    Rect selectorArea, routingArea, display, power, mix, top, panel, sideCell, subBlend;   // sideCell: the right-hand cell of the old (not a page of a tab) screens
+    Rect selectorArea, routingArea, display, power, top, panel, subBlend;
     Rect extra[abcpage::kExtras];   // the page of A / B / C: the controls of the right column (abcpage::Extra)
     // the top row (the first Q group): the cells of the members that exist for the instance
     Rect tSelector, tSource, tKind, tSound, tPos, tOct, tStartPhase, tRandomPhase, tWaveMap;
@@ -565,7 +559,6 @@ inline FullLayout layoutFull (const Rect& rect, const FullState& s, const bool* 
     }
     const int routeH = s.nativeRouting ? 48 : 56;
     L.routingArea = page ? Rect { rect.x + 1122, rect.y + 8, 150, 40 } : Rect { r[3].x, topR.y + (topH - routeH) / 2, r[3].w, routeH };
-    L.mix = { r[3].x, topR.y + 7, r[3].w, topH - 14 };
     const int gap = kGap + 4;
     const int panelY = rect.bottom() - (s.nativeSelector ? 48 : isTab ? 0 : m) - bottomH;
     const int midY = column ? rect.y + 64 : L.top.bottom() + gap;
@@ -576,10 +569,8 @@ inline FullLayout layoutFull (const Rect& rect, const FullState& s, const bool* 
         L.display.w = legacyTuneAreaAt (rect.x, rect.y).x - m - L.display.x;
     L.power = ui::playrows::powerRect (column ? Rect { rect.x + 50, rect.y, L.display.w, 64 } : L.display);
     L.panel = { rect.x + m, panelY, W - 2 * m - (noise ? 0 : kSideW + m), bottomH };
-    const Rect card = legacyTuneAreaAt (rect.x, rect.y);
     if (page)
         L.panel = { rect.x + abcpage::kRows.x, rect.y + abcpage::kRows.y, abcpage::kRows.w, abcpage::kRows.h };
-    L.sideCell = page ? Rect {} : tune ? Rect { card.x + 143, card.y + 98, 125, 48 } : Rect { rect.right() - m - kSideW, panelY + kBlockTitleH, kSideW, 72 };
     L.subBlend = { rect.right() - m - kSideW, panelY + kBlockTitleH, kSideW, bottomH - kBlockTitleH - kBlockPad };
     L.preset = &fullPreset (s.inst, s.kind, s.noiseSample);
     L.warpSingle = abc && s.kind != Kind::Wavetable && ! page;   // the old screens of the other types show warp 1 only; the page of A / B / C shows both warps of every type that has them
