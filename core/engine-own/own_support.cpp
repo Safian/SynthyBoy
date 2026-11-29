@@ -35,7 +35,7 @@ bool implementedKey (const std::string& k)
                                "voice.steal_priority", "poly_legato", "stereo_routing", "voice_override", "scale.key", "scale.type", "scale.mode",
                                "tuning.a4", "tuning.scale", "tuning.mts_esp", "tuning.mts_note_on_only", "mpe.on", "mpe.bend_range", "mpe.xyz_macro",
                                "mpe.y_modwheel", "mpe.bend_to_x", "mpe.y_bipolar" });
-    if (head == "osc1" || head == "osc2" || head == "osc3")
+    if (head == "osc1" || head == "osc2" || head == "osc3" || head == "osc4")
     {
         if (rest.rfind ("unison.", 0) == 0)
             return inList (rest.substr (7), { "voices", "detune", "detune_curve", "spread", "blend", "mode", "range", "law", "blend_shape", "stack", "stack_repeat" });

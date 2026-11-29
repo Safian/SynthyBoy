@@ -86,7 +86,7 @@ struct VoiceOptTest
         if (a.mod.size() != b.mod.size() || !same (a.mod.data(), b.mod.data(), a.mod.size() * 4)) return 14;
         if (!same (a.modR.data(), b.modR.data(), a.modR.size() * 4)) return 15;
         if (a.padCutTouched != b.padCutTouched) return 16;
-        for (int o = 0; o < 3; ++o)
+        for (int o = 0; o < 4; ++o)
             if (a.oscOn[o] != b.oscOn[o] || a.oscWarpOnly[o] != b.oscWarpOnly[o] || (a.oscOn[o] && !same (&a.oscTick[o], &b.oscTick[o], sizeof (OscTick)))) return 17;
         if (a.subCh.on != b.subCh.on || (a.subCh.on && !same (&a.subTick, &b.subTick, sizeof (OscTick)))) return 18;
         if (!same (a.pitchTap, b.pitchTap, sizeof a.pitchTap) || !same (a.pitchTapOn, b.pitchTapOn, sizeof a.pitchTapOn)) return 19;

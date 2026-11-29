@@ -146,7 +146,7 @@ const std::vector<bool>& voiceReadSet()
         std::memcpy (fields, &pi, sizeof fields);
         for (const int f : fields)
             add (f);
-        for (int o = 0; o < 3; ++o)
+        for (int o = 0; o < 4; ++o)
             for (const int idx : libKeys (o).idx)
                 add (idx);
         add (findParamIndex (hashKey ("noise.filter")));
@@ -206,8 +206,9 @@ OwnEngine::OwnEngine() : fxReverbForceIndex (findParamIndex (hashKey ("reverb.fo
     for (int i = 0; i < kNumFxInstances; ++i)
         fxiTypeIndex[i] = fxInstanceKeys (i).type;
     {
-        static const char* const kWtKeys[6] = { "osc1.wavetable", "osc2.wavetable", "osc3.wavetable", "osc1.spec.flt_table", "osc2.spec.flt_table", "osc3.spec.flt_table" };
-        for (int i = 0; i < 6; ++i)
+        static const char* const kWtKeys[8] = { "osc1.wavetable", "osc2.wavetable", "osc3.wavetable", "osc4.wavetable",
+                                                "osc1.spec.flt_table", "osc2.spec.flt_table", "osc3.spec.flt_table", "osc4.spec.flt_table" };
+        for (int i = 0; i < 8; ++i)
         {
             const ParamInfo* info = findParamByKey (kWtKeys[i]);
             wtParamIdx[i] = info != nullptr ? findParamIndex (info->id) : -1;
@@ -450,7 +451,7 @@ bool OwnEngine::storeParamAt (int i, float plain) noexcept
     std::memcpy (&heldBits, &held, sizeof heldBits);
     const bool changed = newBits != heldBits; // the bit pattern, as the snapshot compares: -0 and +0 are different values
     params[static_cast<size_t> (i)].store (v, std::memory_order_relaxed);
-    for (int k = 0; k < 6; ++k)
+    for (int k = 0; k < 8; ++k)
         if (wtParamIdx[k] == i)
         {
             const int choice = std::clamp (static_cast<int> (v + 0.5f), 0, kNumWavetableChoices - 1);
@@ -675,7 +676,7 @@ void OwnEngine::prepare (double newSampleRate, int maxBlockFrames, const Quality
             if (cs->userTable[o] && ! cs->userTable[o]->spectrumReady() && morphTypeParamIdx[o] >= 0
                 && static_cast<int> (params[static_cast<size_t> (morphTypeParamIdx[o])].load (std::memory_order_relaxed) + 0.5f) != 0)
                 cs->userTable[o]->buildSpectrum();
-    for (int o = 0; o < 3; ++o)   // the tables the oscillators play when the first block comes: the ones the parameters name (built just now)
+    for (int o = 0; o < 4; ++o)   // the tables the oscillators play when the first block comes: the ones the parameters name (built just now)
     {
         const int idx = wtParamIdx[o];
         const int choice = idx >= 0 ? std::clamp (static_cast<int> (params[static_cast<size_t> (idx)].load (std::memory_order_relaxed) + 0.5f), 0, kNumWavetableChoices - 1) : kWavetableSaw;
@@ -748,7 +749,7 @@ void OwnEngine::prepare (double newSampleRate, int maxBlockFrames, const Quality
 unsigned OwnEngine::wavetableMaskOfParams() const noexcept
 {
     unsigned mask = 0;
-    for (int k = 0; k < 6; ++k)
+    for (int k = 0; k < 8; ++k)
         if (wtParamIdx[k] >= 0)
             mask |= 1u << std::clamp (static_cast<int> (params[static_cast<size_t> (wtParamIdx[k])].load (std::memory_order_relaxed) + 0.5f), 0, kNumWavetableChoices - 1);
     return mask;
@@ -803,7 +804,7 @@ void OwnEngine::readyContentFor (const float* plain, size_t count) noexcept
     if (plain == nullptr)
         return;
     unsigned mask = 0;
-    for (int k = 0; k < 6; ++k)
+    for (int k = 0; k < 8; ++k)
         if (wtParamIdx[k] >= 0 && static_cast<size_t> (wtParamIdx[k]) < count)
             mask |= 1u << std::clamp (static_cast<int> (plain[wtParamIdx[k]] + 0.5f), 0, kNumWavetableChoices - 1);
     ensureBuiltinWavetables (mask);
@@ -817,7 +818,7 @@ void OwnEngine::readyContentFor (const float* plain, size_t count) noexcept
 
 bool OwnEngine::contentPending() const noexcept
 {
-    for (int k = 0; k < 6; ++k)
+    for (int k = 0; k < 8; ++k)
         if (wtParamIdx[k] >= 0 && ! builtinWavetableSettled (std::clamp (static_cast<int> (params[static_cast<size_t> (wtParamIdx[k])].load (std::memory_order_relaxed) + 0.5f), 0, kNumWavetableChoices - 1)))
             return true;
     return false;
@@ -1224,7 +1225,7 @@ void OwnEngine::startNote (const Pressed& n, bool fromRecall, const Voice* relea
                 break;
             }
     // the phases the previous note (the voice that started last, the voice that is retaken included) has now, and whether its key is still held: the phase memory and the phase legato of the wavetable oscillators carry them over
-    uint32_t prevPhase[3][Voice::kPhaseCount];
+    uint32_t prevPhase[4][Voice::kPhaseCount];
     bool havePrev = false, prevHeld = false;
     float prevSubPhase = 0.0f;
     {
@@ -1236,7 +1237,7 @@ void OwnEngine::startNote (const Pressed& n, bool fromRecall, const Voice* relea
         prevHeld = havePrev && !prev->isReleased();
         if (havePrev)
             prevSubPhase = prev->subPhase();
-        for (int o = 0; havePrev && o < 3; ++o)
+        for (int o = 0; havePrev && o < 4; ++o)
             prev->oscPhases (o, prevPhase[o]);
     }
     chosen->start (ns, chosen->lastL(), chosen->lastR());
@@ -1263,7 +1264,7 @@ void OwnEngine::startNote (const Pressed& n, bool fromRecall, const Voice* relea
     note, captures its own). Phase Legato (the oscillator's switch or the global voice.phase_legato, memory on All Voices): a note that starts while the key of the previous note is still held takes that note's phases instead of PHASE and RAND (docs/ui-design/13-new-keys.md A86). Arrays: [oscillator][unison voice] or null. */
 void OwnEngine::applyPhaseOptions (Voice& v, const uint32_t (*prev)[Voice::kPhaseCount], bool prevHeld) noexcept
 {
-    for (int o = 0; o < 3; ++o)
+    for (int o = 0; o < 4; ++o)
     {
         const OscIdx& oi = paramIndex().osc[o];
         const int mode = static_cast<int> (base[static_cast<size_t> (oi.phaseMemory)] + 0.5f);
@@ -1888,12 +1889,12 @@ void OwnEngine::process (const Event* events, int numEvents, float* left, float*
     }
     // pin the content set this block reads (hazard slots: the message thread frees a set only when it is neither current nor pinned; a fixed number of steps, see announceContent)
     globals.content = announceContent();
-    for (int o = 0; o < 3; ++o)
+    for (int o = 0; o < 4; ++o)
         switchKeySnap[o] = switchKeyAtomic[o].load (std::memory_order_relaxed);
     globals.switchKey = switchKeySnap;
     // The built-in table of each oscillator for this block, from the same snapshot of the parameters the voices read: the table the choice names when it is built, else the one the oscillator had
     // (never a substitute); the finished table is handed over by the bank's atomic pointer, so a voice sees an index and a table that belong together or the previous pair.
-    for (int o = 0; o < 3; ++o)
+    for (int o = 0; o < 4; ++o)
     {
         const int idx = wtParamIdx[o];
         if (idx < 0)

@@ -71,10 +71,10 @@ struct TickGlobals
     uint64_t usedSources = ~uint64_t (0);    // bit k: some modulation slot (or custom shape point) reads source id k; the economy mode of tier low updates the LFOs nothing reads less often
     bool oversample = false;                 // ultra render / quality.oversample_4x: every wavetable oscillator runs 4x oversampled
     spectral::Scratch* spectralScratch = nullptr;
-    uint32_t* chokeLatest = nullptr;         // [3][256] choke groups of the multisample oscillators (engine wide per slot)
-    uint32_t* chokeCounter = nullptr;        // [3]
-    const int* switchKey = nullptr;          // [3] last key switch of the multisample instrument of each oscillator, -1 = default
-    const Wavetable* const* wtResolved = nullptr; // [3] the built-in table each oscillator plays in this block (OwnEngine: the chosen one when built, else the one it had); null: the voice looks the choice up itself
+    uint32_t* chokeLatest = nullptr;         // [4][256] choke groups of the multisample oscillators (engine wide per slot)
+    uint32_t* chokeCounter = nullptr;        // [4]
+    const int* switchKey = nullptr;          // [4] last key switch of the multisample instrument of each oscillator, -1 = default
+    const Wavetable* const* wtResolved = nullptr; // [4] the built-in table each oscillator plays in this block (OwnEngine: the chosen one when built, else the one it had); null: the voice looks the choice up itself
     const int* userSpecSlot = nullptr;           // [3] OwnEngine user wavetable spectrum request slots (for lock-free background spectrum requests)
     bool lazySpectra = false;                    // true when background wavetable builder is active to build spectra off the audio thread
     float padPressureToCutoff = 0.0f;        // MPC shell: depth of the pad pressure to Filter 1 cutoff layer, 0 = off, 1 = kPadPressureSemitones at full pressure
@@ -276,7 +276,7 @@ private:
         uint32_t epoch = 0;
         uint32_t modFields = 0;   // the field groups (OscField) that hold a value read with a modulation delta; the others hold the knob (the delta of the next period must revert them)
     };
-    OscPart oscPart[3];
+    OscPart oscPart[4];
     /** Reads the field groups `fields` (OscField bits) of the part of oscillator o: each field is a function of the keys of its own group alone (CPU-REVIEW-VOICE-MOD.md V7, refresh by group). */
     void fillOscPart (int o, OscPart& op, uint32_t fields) noexcept;
     /** The same for the sub oscillator (its keys alone). */
@@ -303,7 +303,7 @@ private:
     // the tables of the keys, looked up once in prepare () (CPU-REVIEW-VOICE-MOD.md V11): paramIndex (), libKeys (), destLawOf () and paramTable () are function local statics whose guard
     // check (a load and a barrier on ARM) every call paid on the audio thread
     const ParamIndex* pidx = nullptr;
-    const LibKeys* libk[3] = {};
+    const LibKeys* libk[4] = {};
     const DestLaw* laws = nullptr;       // destLawOf (i) == laws[i] for every table index
     const ParamInfo* infos = nullptr;
     int noiseFilterKey = -1;             // noise.filter
@@ -373,14 +373,14 @@ private:
     float src[kNumSourceIds] = {};
 
     // sound sources
-    WtOsc osc[3], sub;
-    LibOsc lib[3];
-    float remapCur[3] = {};
-    bool remapInit[3] = {};
-    float pitchTap[4] = {};   // pitch of oscillators 1 .. 3 and the sub of the last period (Ratio SRC)
-    bool pitchTapOn[4] = {};
-    OscTick oscTick[3], subTick;
-    float oscMono[3][kControlPeriod] = {};
+    WtOsc osc[4], sub;
+    LibOsc lib[4];
+    float remapCur[4] = {};
+    bool remapInit[4] = {};
+    float pitchTap[5] = {};   // pitch of oscillators 1 .. 3 (0..2), Sub (3), and oscillator 4 (4) of the last period (Ratio SRC)
+    bool pitchTapOn[5] = {};
+    OscTick oscTick[4], subTick;
+    float oscMono[4][kControlPeriod] = {};
     float extMono[4][kControlPeriod] = {};   // Noise, Sub, Filter 1, Filter 2 of the last chunk: the modulators of the warps from those sources
     float noiseState[2][4] = {}; // left and right generator
     Rng noiseRng;
@@ -394,12 +394,12 @@ private:
     int noiseColour = 0;
     struct Chan { float level = 0, levelPrev = 0, gl = 0, gr = 0, glPrev = 0, grPrev = 0; int dest = 3; bool env1 = true, on = false; };
     Chan subCh, noiseCh;
-    int oscDest[3] = { 0, 0, 0 };
-    float oscBlend[3] = {}, oscSend[3][2] = {}, subBlend = 0.0f, subSend[2] = {}, noiseBlend = 0.0f, noiseSend[2] = {}, filtSend[2][2] = {};
-    bool oscEnv1[3] = { true, true, true };
-    bool oscOn[3] = { true, false, false };
+    int oscDest[4] = { 0, 0, 0, 0 };
+    float oscBlend[4] = {}, oscSend[4][2] = {}, subBlend = 0.0f, subSend[2] = {}, noiseBlend = 0.0f, noiseSend[2] = {}, filtSend[2][2] = {};
+    bool oscEnv1[4] = { true, true, true, true };
+    bool oscOn[4] = { true, false, false, false };
     uint32_t missingBits = 0;   // bit o: oscillator o is of a file type and has no file (it plays its built-in wavetable)
-    bool oscWarpOnly[3] = {};   // out of its key range with Key Warp on: the oscillator runs (its signal warps the others) but is not heard
+    bool oscWarpOnly[4] = {};   // out of its key range with Key Warp on: the oscillator runs (its signal warps the others) but is not heard
     FilterUnit filt[2];
     FilterSettings filtSet[2];
     bool filtOn[2] = { true, false };

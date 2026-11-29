@@ -583,7 +583,7 @@ TEST (own_param_snapshot_a_key_a_voice_reads_is_never_effect_only)
     {
         std::vector<int> positions (sizeof (own::ParamIndex) / sizeof (int));
         std::memcpy (positions.data(), &own::paramIndex(), positions.size() * sizeof (int));
-        for (int o = 0; o < 3; ++o)
+        for (int o = 0; o < 4; ++o)
             for (const int idx : own::libKeys (o).idx)
                 positions.push_back (idx);
         positions.push_back (findParamIndex (hashKey ("noise.filter")));

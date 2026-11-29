@@ -180,8 +180,8 @@ private:
     void controlTick() noexcept;
     Voice* allocateVoice (bool legato) noexcept;
     void applyPhaseOptions (Voice& v, const uint32_t (*prev)[Voice::kPhaseCount], bool prevHeld) noexcept;
-    uint32_t memPhase[3][Voice::kPhaseCount] = {};   // Phase Memory Per Voice: the captured phases of the three oscillators
-    bool memValid[3] = {};
+    uint32_t memPhase[4][Voice::kPhaseCount] = {};   // Phase Memory Per Voice: the captured phases of the four oscillators
+    bool memValid[4] = {};
     float readParam (uint32_t id) const noexcept;
     void rebuildContent(); // called under contentWriterMutex
     void publishContent (std::shared_ptr<const ContentSet> set);
@@ -232,9 +232,9 @@ private:
     std::atomic<uint32_t> statLatencyPlans { 0 };
     std::atomic<uint32_t> statContentMaxTries { 0 }, statContentFallbacks { 0 }, statContentAdoptions { 0 };
     const ContentSet* announceContent() noexcept;
-    std::atomic<int> switchKeyAtomic[3];
-    int switchKeySnap[3] = { -1, -1, -1 };
-    uint32_t chokeLatest[3][256] = {}, chokeCounter[3] = {};
+    std::atomic<int> switchKeyAtomic[4];
+    int switchKeySnap[4] = { -1, -1, -1, -1 };
+    uint32_t chokeLatest[4][256] = {}, chokeCounter[4] = {};
     std::atomic<int> qualityTier { 2 };
     std::atomic<bool> tierLowCap { false };  // the quality is a plain tier low (Quality::economy negative, oversampling 1): setLowTierUnisonCap applies; a quality with explicit economy groups carries its own cap in maxUnison
     std::atomic<bool> spectralStartOn { false }; // spectralStartOf (quality): the ledger is configured from it on the audio thread, at a control period start
@@ -301,11 +301,11 @@ private:
     FxPool fxPool;                 // the 16 slots of the effect instance pool
     int fxiTypeIndex[kNumFxInstances] = {};
     std::atomic<double> prepareVoicesMs { 0.0 }, prepareFxMs { 0.0 };   // what the last prepare () spent on the voice pool and on the effects (the start-up record of the shell)
-    int wtParamIdx[6] = { -1, -1, -1, -1, -1, -1 };   // table positions of osc1..3.wavetable and osc1..3.spec.flt_table: the keys that name a built-in table (set once in the constructor)
+    int wtParamIdx[8] = { -1, -1, -1, -1, -1, -1, -1, -1 };   // table positions of osc1..4.wavetable and osc1..4.spec.flt_table: the keys that name a built-in table (set once in the constructor)
     int morphTypeParamIdx[3] = { -1, -1, -1 };        // table positions of osc1..3.morph.type (set once in the constructor)
     int userSpecSlot[3] = { -1, -1, -1 };             // background builder slots for userTable[0..2] spectra
     bool lazyBank = false;                              // prepare () took a share of the background builder (stopped in the destructor)
-    const Wavetable* wtHeld[3] = { nullptr, nullptr, nullptr };   // audio thread: the table each oscillator plays now (the new one when it is ready, else the one it had)
+    const Wavetable* wtHeld[4] = { nullptr, nullptr, nullptr, nullptr };   // audio thread: the table each oscillator plays now (the new one when it is ready, else the one it had)
     unsigned wavetableMaskOfParams() const noexcept;   // bit (1 << choice) for every built-in table the current values of those keys name
     unsigned morphSpectrumMaskOfParams (const float* plain = nullptr, size_t count = 0) const noexcept;
     void ensureUserSpectraIfNeeded (const std::shared_ptr<const ContentSet>& set) const noexcept;

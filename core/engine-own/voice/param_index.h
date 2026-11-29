@@ -75,7 +75,7 @@ struct VoiceCtlIdx
 /** Positions in paramTable() of every key the engine reads (-1 when a key does not exist). Built once, immutable. */
 struct ParamIndex
 {
-    OscIdx osc[3];
+    OscIdx osc[4];
     SubIdx sub;
     NoiseIdx noise;
     FilterIdx filter[2];

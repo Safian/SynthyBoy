@@ -109,7 +109,7 @@ const LibKeys& libKeys (int osc) noexcept
 {
     static const struct All
     {
-        LibKeys k[3];
+        LibKeys k[4];
         All()
         {
             static const char* const names[kLibKeyCount] = {
@@ -117,7 +117,7 @@ const LibKeys& libKeys (int osc) noexcept
                 SB_LIB_KEYS (X)
 #undef X
             };
-            for (int o = 0; o < 3; ++o)
+            for (int o = 0; o < 4; ++o)
                 for (int i = 0; i < kLibKeyCount; ++i)
                 {
                     char key[96];
@@ -127,7 +127,7 @@ const LibKeys& libKeys (int osc) noexcept
             gLibKeysBuilt.store (true, std::memory_order_release);
         }
     } all;
-    return all.k[std::clamp (osc, 0, 2)];
+    return all.k[std::clamp (osc, 0, 3)];
 }
 
 LibOsc::LibOsc() = default;
@@ -623,7 +623,7 @@ void LibOsc::update (const OscTick& t, const LibParams& p, const ContentSet* con
         if (v[lk_fltUse] >= 0.5f && haveSample)
         {
             fltTableChoice = std::clamp (static_cast<int> (v[lk_fltTable] + 0.5f), 0, kNumWavetableChoices - 1);
-            fwt = fltTableChoice == kWavetablePresetTable ? (content != nullptr ? content->userTable[oscIndex].get() : nullptr) : builtinWavetableIfReady (fltTableChoice);   // audio thread
+            fwt = fltTableChoice == kWavetablePresetTable ? (content != nullptr && oscIndex >= 0 && oscIndex < 3 ? content->userTable[oscIndex].get() : nullptr) : builtinWavetableIfReady (fltTableChoice);   // audio thread
             if (fltTableChoice != kWavetablePresetTable)
             {
                 if (fwt != nullptr)
@@ -662,7 +662,7 @@ void LibOsc::update (const OscTick& t, const LibParams& p, const ContentSet* con
             }
             s.filterGain = filterGain.data();
         }
-        else if (content != nullptr && !content->specFilterX[oscIndex].empty() && haveSample)
+        else if (content != nullptr && oscIndex >= 0 && oscIndex < 3 && !content->specFilterX[oscIndex].empty() && haveSample)
         {
             const std::vector<float>& fx = content->specFilterX[oscIndex];
             if (cut != lastCut || mix != lastMix || lastFilterOsc != oscIndex)
@@ -849,7 +849,7 @@ void LibOsc::beginType (int type) noexcept
 void LibOsc::startPendingSpectral() noexcept
 {
     const ContentSet* cs = boundSet;
-    const ContentSet::Sample* smp = cs != nullptr ? &cs->sample[oscIdx] : nullptr;
+    const ContentSet::Sample* smp = cs != nullptr && oscIdx >= 0 && oscIdx < 3 ? &cs->sample[oscIdx] : nullptr;
     if (smp == nullptr || !smp->valid || !smp->analysis.valid() || lp.scratch == nullptr)
     {
         specPending_ = 0;
@@ -901,7 +901,7 @@ void LibOsc::noteOff (bool loopExit) noexcept
             v.releaseLoop();
     if (specPending_ != 0 && (loopExit || specParams.loopMode == sampleosc::LoopMode::tailed))
         specReleasePending_ = true;   // a voice that has not started has nothing to release yet: it is released when it starts
-    if (cur == kOscTypeMultisample && boundSet != nullptr && boundSet->instrument[oscIdx] != nullptr)
+    if (cur == kOscTypeMultisample && boundSet != nullptr && oscIdx >= 0 && oscIdx < 3 && boundSet->instrument[oscIdx] != nullptr)
     {
         const multisample::Instrument& inst = *boundSet->instrument[oscIdx];
         for (auto& l : layers)
@@ -1085,7 +1085,7 @@ void LibOsc::renderType (int type, int t0, int n, float* L, float* R, const floa
             mixLane (R, b, uni[u].gPrevR, uni[u].gR, t0, n, invP);
         }
     }
-    else if (type == kOscTypeMultisample && boundSet != nullptr && boundSet->instrument[oscIdx] != nullptr)
+    else if (type == kOscTypeMultisample && boundSet != nullptr && oscIdx >= 0 && oscIdx < 3 && boundSet->instrument[oscIdx] != nullptr)
     {
         const multisample::Instrument& inst = *boundSet->instrument[oscIdx];
         for (int u = 0; u < U; ++u)

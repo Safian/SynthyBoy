@@ -26,7 +26,7 @@ ParamIndex build()
 {
     ParamIndex p {};
     p.count = static_cast<int> (paramCount());
-    for (int n = 1; n <= 3; ++n)
+    for (int n = 1; n <= 4; ++n)
     {
         OscIdx& o = p.osc[n - 1];
 #define K(field, key) o.field = find ("osc%d." key, n)

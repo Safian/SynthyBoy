@@ -87,7 +87,7 @@ float noiseSample (int colour, float* s, Rng& r, float level, bool fast) noexcep
 }
 /** The groups of keys whose derived settings the voice keeps (bit k of Voice::touchedGroups () = group k): the envelopes, the LFOs, the random LFOs, the oscillators, the sub, the
     noise and the filters; 0 = every other key. */
-enum ParamGroup : int { kGroupOther = 0, kGroupEnv = 1, kGroupLfo = 7, kGroupRlfo = 17, kGroupOsc = 21, kGroupSub = 24, kGroupNoise = 25, kGroupFilter = 26, kNumGroups = 28 };
+enum ParamGroup : int { kGroupOther = 0, kGroupEnv = 1, kGroupLfo = 7, kGroupRlfo = 17, kGroupOsc = 21, kGroupSub = 25, kGroupNoise = 26, kGroupFilter = 27, kNumGroups = 29 };
 static_assert (kNumGroups <= 32, "the groups are bits of a 32 bit mask");
 
 /** The group of every parameter index, built once (Voice::prepare: never on the audio thread). The index structs of param_index.h hold only `int` fields. */
@@ -112,7 +112,7 @@ const uint8_t* paramGroups() noexcept
             mark (&pi.lfo[l], sizeof (LfoIdx), kGroupLfo + l);
         for (int r = 0; r < 4; ++r)
             mark (&pi.rlfo[r], sizeof (RlfoIdx), kGroupRlfo + r);
-        for (int o = 0; o < 3; ++o)
+        for (int o = 0; o < 4; ++o)
         {
             mark (&pi.osc[o], sizeof (OscIdx), kGroupOsc + o);
             mark (libKeys (o).idx, sizeof (LibKeys::idx), kGroupOsc + o);
@@ -144,7 +144,7 @@ const uint16_t* oscFieldMasks() noexcept
                 assigned[static_cast<size_t> (idx)] = static_cast<uint16_t> (assigned[static_cast<size_t> (idx)] | m);
         };
         std::vector<int> ignored;
-        for (int o = 0; o < 3; ++o)
+        for (int o = 0; o < 4; ++o)
         {
             const OscIdx& oi = pi.osc[o];
             const LibKeys& lk = libKeys (o);
@@ -206,7 +206,7 @@ void Voice::prepare (double sampleRate)
     groupOf = paramGroups();
     (void) oscFieldMasks();   // built here, never on the audio thread
     pidx = &paramIndex();
-    for (int o = 0; o < 3; ++o)
+    for (int o = 0; o < 4; ++o)
         libk[o] = &libKeys (o);
     laws = &destLawOf (0);
     infos = paramTable();
@@ -217,7 +217,7 @@ void Voice::prepare (double sampleRate)
     modRP = modR.data();
     filt[0].prepare (sampleRate);
     filt[1].prepare (sampleRate);
-    for (int o = 0; o < 3; ++o)
+    for (int o = 0; o < 4; ++o)
     {
         osc[o].prepareMorph();
         lib[o].prepare (sampleRate);
@@ -378,7 +378,7 @@ void Voice::start (const NoteStart& n, float lastOutL, float lastOutR) noexcept
         if (declickL[tg] != 0.0f || declickR[tg] != 0.0f)
             anyDeclick = true;
     declickPos = anyDeclick ? 64 : 0;
-    for (int o = 0; o < 3; ++o)
+    for (int o = 0; o < 4; ++o)
         std::fill (std::begin (oscMono[o]), std::end (oscMono[o]), 0.0f);
     for (int j = 0; j < 4; ++j)
         std::fill (std::begin (extMono[j]), std::end (extMono[j]), 0.0f);
@@ -388,7 +388,7 @@ void Voice::start (const NoteStart& n, float lastOutL, float lastOutR) noexcept
         o.clearState();
     for (auto& l : lib)
         l.resetForNote();
-    for (int i = 0; i < 4; ++i)
+    for (int i = 0; i < 5; ++i)
         pitchTapOn[i] = false;
     sub.clearState();
     fresh = true;
@@ -428,7 +428,7 @@ void Voice::release (float velocity) noexcept
     for (auto& e : env)
         e.noteOff();
     if (gl != nullptr)
-        for (int o = 0; o < 3; ++o)
+        for (int o = 0; o < 4; ++o)
             lib[o].noteOff (P (libk[o]->idx[lk_sLoopExit]) >= 0.5f);
 }
 
@@ -1248,7 +1248,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
     const uint32_t nowTouched = g.referenceControl ? ~0u : touchedGroups();
     if (fresh)
     {
-        for (int o = 0; o < 3; ++o)
+        for (int o = 0; o < 4; ++o)
         {
             osc[o].start (P (pi.osc[o].phase) * (1.0f / 360.0f), clamp01 (P (pi.osc[o].randomPhase) * 0.01f), rng);
             osc[o].setMorphStagger (WtOsc::morphStaggerSeed (noteSerial, o)); // the morph rebuilds of a chord's voices fall in different periods (WtOsc::setMorphStagger)
@@ -1256,24 +1256,24 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
         sub.start (P (pi.sub.phase) * 0.01f, 0.0f, rng);
     }
     // the field groups of each oscillator part that a slot touched in this period (V7, refresh by group); the reference reads the whole part and needs none
-    uint32_t oscFieldsNow[3] = {};
-    if (!g.referenceControl && (nowTouched & (7u << kGroupOsc)) != 0)
+    uint32_t oscFieldsNow[4] = {};
+    if (!g.referenceControl && (nowTouched & (15u << kGroupOsc)) != 0)
     {
         if (numTouched >= kNumModSlots) // a full list counts as every key
-            oscFieldsNow[0] = oscFieldsNow[1] = oscFieldsNow[2] = kOfAll;
+            oscFieldsNow[0] = oscFieldsNow[1] = oscFieldsNow[2] = oscFieldsNow[3] = kOfAll;
         else
         {
             const uint16_t* masks = oscFieldMasks();
             for (int i = 0; i < numTouched; ++i)
             {
                 const int gi = static_cast<int> (groupOf[touched[i]]) - kGroupOsc;
-                if (gi >= 0 && gi < 3)
+                if (gi >= 0 && gi < 4)
                     oscFieldsNow[gi] |= masks[touched[i]];
             }
         }
     }
     // a content set that replaced the one a sample-type player reads stops that player
-    for (int o = 0; o < 3; ++o)
+    for (int o = 0; o < 4; ++o)
     {
         SB_SECTION (sections::tickOscParams);
         const OscIdx& oi = pi.osc[o];
@@ -1281,12 +1281,15 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
         const int declaredType = std::clamp (static_cast<int> (P (oi.type) + 0.5f), 0, 4);
         // docs/ARCHITECTURE.md section 5: the plugin tolerates absence of content (built-in tables) and flags it. A Sample, Granular, Spectral or Multisample oscillator whose file is
         // not there plays its built-in wavetable (oscN.wavetable) instead of silence; missingMask () tells the instance view (bit o: oscillator o has no file). Content present: the type as set.
-        const bool fileMissing = declaredType != kOscTypeWavetable && (g.content == nullptr || (declaredType == 4 ? g.content->instrument[o] == nullptr : !g.content->sample[o].valid));
+        const bool fileMissing = declaredType != kOscTypeWavetable && (o >= 3 || g.content == nullptr || (declaredType == 4 ? g.content->instrument[o] == nullptr : !g.content->sample[o].valid));
         const int type = fileMissing ? kOscTypeWavetable : declaredType;
-        if (fileMissing && P (oi.on) >= 0.5f)
-            missingBits |= 1u << o;
-        else
-            missingBits &= ~(1u << o);
+        if (o < 3)
+        {
+            if (fileMissing && P (oi.on) >= 0.5f)
+                missingBits |= 1u << o;
+            else
+                missingBits &= ~(1u << o);
+        }
         lib[o].setType (type, fresh);
         const bool fadingFromWt = lib[o].fadingFromWavetable();
         oscOn[o] = P (oi.on) >= 0.5f;
@@ -1315,6 +1318,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
         OscTick& t = oscTick[o];
         t.jump = g.noSmoothing;
         t.active = oscOn[o];
+        const int tapIdx = o == 3 ? 4 : o;
         if (!oscOn[o])
         {
             // an oscillator that is off: no routing parameters are read (nothing routes it), and no update beyond the minimum
@@ -1324,7 +1328,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
                 // (a silent tick is applied with the next one that is not: WtOsc::deferSilent)
                 if (!osc[o].deferSilent (t, g.sampleRate, false, false))
                     osc[o].update (t, g.sampleRate, rng);
-                pitchTapOn[o] = false;
+                pitchTapOn[tapIdx] = false;
                 lib[o].updateOff (g.content);
             }
             continue;
@@ -1350,7 +1354,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
         const ContentSet* cs = g.content;
         const int wtChoice = op.wtChoice;
         // audio thread: the engine resolved the table of this block (the chosen one when built, else the one the oscillator had: never a substitute)
-        t.wt = wtChoice == kWavetablePresetTable ? (cs != nullptr ? cs->userTable[o].get() : nullptr) : (g.wtResolved != nullptr ? g.wtResolved[o] : builtinWavetableIfReady (wtChoice));
+        t.wt = wtChoice == kWavetablePresetTable ? (cs != nullptr && o < 3 ? cs->userTable[o].get() : nullptr) : (g.wtResolved != nullptr ? g.wtResolved[o] : builtinWavetableIfReady (wtChoice));
         if (t.wt == nullptr)
             t.wt = builtinWavetableIfReady (kWavetableSaw); // the preset table needs its content (a missing file: the saw): the original meaning of the fallback
         // ---- pitch: the coarse term of the pitch mode and the Ratio source
@@ -1364,7 +1368,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
         {
             // Ratio SRC: the pitch of another source (as of the last period) replaces the note; a loop, itself or a source that is off is the note
             const int srcIdx = op.ratioSrc; // 0 .. 2 oscillators, 3 sub
-            bool ok = srcIdx >= 0 && srcIdx != o && srcIdx < 4 && pitchTapOn[srcIdx];
+            bool ok = srcIdx >= 0 && srcIdx != tapIdx && srcIdx < 4 && pitchTapOn[srcIdx];
             for (int s = srcIdx, hops = 0; ok && s < 3; ++hops)
             {
                 if (hops >= 4)
@@ -1376,7 +1380,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
                     const int next = static_cast<int> (g.base[libk[s]->idx[lk_ratioSrc]] + 0.5f) - 1;
                     if (next < 0 || next >= 4)
                         break;
-                    if (next == o)
+                    if (next == tapIdx)
                         ok = false;
                     s = next;
                 }
@@ -1384,13 +1388,14 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
             if (ok)
                 base = pitchTap[srcIdx];
         }
-        t.semis = base + snapTranspose (op.transposeSnap, base, op.transpose) + op.tune001 + coarseSemis + (vc.mask[o] && track ? vc.detuneSemis : 0.0f);
-        pitchTap[o] = t.semis;
-        pitchTapOn[o] = true;
+        const bool vcApplies = o < 3 && vc.mask[o];
+        t.semis = base + snapTranspose (op.transposeSnap, base, op.transpose) + op.tune001 + coarseSemis + (vcApplies && track ? vc.detuneSemis : 0.0f);
+        pitchTap[tapIdx] = t.semis;
+        pitchTapOn[tapIdx] = true;
         t.frame = op.frame;
         t.frameSpread = op.frameSpread;
         t.level = op.level;
-        const float vcPan = vc.mask[o] ? vc.pan : 0.0f;
+        const float vcPan = vcApplies ? vc.pan : 0.0f;
         t.pan = std::clamp (op.pan + vcPan, -1.0f, 1.0f);
         t.panRight = std::clamp (op.panRight + vcPan, -1.0f, 1.0f);
         t.voices = std::clamp (op.voicesRaw, 1, std::max (1, g.maxUnison));
@@ -1416,7 +1421,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
         t.morphSpread = op.morphSpread;
         if (t.morphType != kMorphNone && t.wt != nullptr && ! t.wt->spectrumReady() && g.lazySpectra)
         {
-            if (wtChoice == kWavetablePresetTable && cs != nullptr && cs->userTable[o] != nullptr)
+            if (wtChoice == kWavetablePresetTable && cs != nullptr && o < 3 && cs->userTable[o] != nullptr)
             {
                 if (g.userSpecSlot != nullptr)
                     requestUserWavetableSpectrum (g.userSpecSlot[o]);
@@ -1430,7 +1435,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
             // frame position remap (02 6.7): the drawn curve of the slot, then a one pole slew with RISE (up) / FALL (down)
             const int rslot = op.remapSlot;
             float target = t.frame;
-            if (cs != nullptr && cs->remap[o][rslot].size() == 257)
+            if (cs != nullptr && o < 3 && cs->remap[o][rslot].size() == 257)
             {
                 const float xx = clamp01 (t.frame) * 256.0f;
                 const int ci = std::min (static_cast<int> (xx), 255);
@@ -1453,7 +1458,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
         t.scalarWarp = g.scalarWarp;
         t.shareMorph = g.lowShareMorph;
         t.remap = nullptr;
-        if (cs != nullptr)
+        if (cs != nullptr && o < 3)
         {
             const int slot = op.remapSlot;
             if (cs->remap[o][slot].size() == 257)
@@ -1710,7 +1715,7 @@ void Voice::render (const MixOut& out, int n, int t0) noexcept
         return;
     SB_SECTION (sections::renderOther);
     const float invP = 1.0f / static_cast<float> (kControlPeriod);
-    float oscL[3][kControlPeriod], oscR[3][kControlPeriod];
+    float oscL[4][kControlPeriod], oscR[4][kControlPeriod];
     // the targets: 0 Main, 1 Bus 1, 2 Bus 2, 3 Direct; "E" = through the amplitude envelope (env 1 on), "N" = past it
     // only the targets and filter inputs that something is added to are cleared (usedT / usedFin); the rest is never read
     float tE_L[4][kControlPeriod], tE_R[4][kControlPeriod], tN_L[4][kControlPeriod], tN_R[4][kControlPeriod];
@@ -1842,7 +1847,7 @@ void Voice::render (const MixOut& out, int n, int t0) noexcept
     // a source: its destination (0 Filter 1, 1 Filter 2, 2 both, 3 Effects, 4 Direct Out, 5 Filter blend, 6 None) and its taps to the buses
     auto route = [&] (int srcId, int dest, bool env1, const float* a, const float* b, float blend, float send1, float send2)
     {
-        const bool srcMuted = (muteMask & (1u << srcId)) != 0;
+        const bool srcMuted = srcId >= 0 && (muteMask & (1u << srcId)) != 0;
         if (srcMuted)
             return;
 
@@ -1855,7 +1860,7 @@ void Voice::render (const MixOut& out, int n, int t0) noexcept
 
         if (anySolo)
         {
-            const bool srcSolo = isSrcSolo (srcId);
+            const bool srcSolo = srcId >= 0 && isSrcSolo (srcId);
 
             gFin1 = (srcSolo || f1LeadsToSolo) ? 1.0f : 0.0f;
             gFin2 = (srcSolo || f2LeadsToSolo) ? 1.0f : 0.0f;
@@ -1888,14 +1893,14 @@ void Voice::render (const MixOut& out, int n, int t0) noexcept
     };
 
     // ---- sources
-    for (int o = 0; o < 3; ++o)
+    for (int o = 0; o < 4; ++o)
     {
         if (!oscOn[o])
             continue; // nothing reads oscL / oscR of an oscillator that is off (route () is not reached)
         const float* cross[6];
         int c = 0;
         for (int j = 0; j < 3; ++j)
-            if (j != o)
+            if (j != o && c < 2)
                 cross[c++] = oscMono[j] + t0;
         for (int j = 0; j < 4; ++j)
             cross[2 + j] = extMono[j] + t0; // Noise, Sub, Filter 1, Filter 2: the last chunk (the filters run after the oscillators)
@@ -1934,16 +1939,18 @@ void Voice::render (const MixOut& out, int n, int t0) noexcept
             }
         }
         simd::halfSum (oscMono[o] + t0, oscL[o], oscR[o], n);
-        srcLevel[o] = oscMono[o][t0 + n - 1];
+        if (o < 3)
+            srcLevel[o] = oscMono[o][t0 + n - 1];
         if (oscWarpOnly[o])
             continue;   // Key Warp: out of its key range the oscillator only warps the others (its signal is in oscMono), it is not routed and not in the mixer strips
-        if (out.srcSq != nullptr)
+        if (o < 3 && out.srcSq != nullptr)
         {
             const float pk = peakOf (oscMono[o] + t0, n);
             out.srcSq[1 + o] += pk * pk;   // the strips of the mixer: Sub 0, A 1, B 2, C 3, Noise 4, Filter 1 5, Filter 2 6
         }
-        meterSource (1 + o, oscL[o], oscR[o]);
-        route (1 + o, oscDest[o], oscEnv1[o], oscL[o], oscR[o], oscBlend[o], oscSend[o][0], oscSend[o][1]);
+        if (o < 3)
+            meterSource (1 + o, oscL[o], oscR[o]);
+        route (o < 3 ? 1 + o : -1, oscDest[o], oscEnv1[o], oscL[o], oscR[o], oscBlend[o], oscSend[o][0], oscSend[o][1]);
     }
     if (subCh.on)
     {
