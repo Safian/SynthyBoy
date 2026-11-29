@@ -4,6 +4,7 @@
 import json
 import re
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -54,6 +55,31 @@ class FilterSelectorTests(unittest.TestCase):
         self.assertNotIn("catalog-selector-56", html)
         for _, _, _, file, _ in fs.STATES:
             self.assertIn(f"components/native/filter_selector/img/{file}", html)
+        for _, _, _, file, _ in fs.ROUTE_STATES:
+            self.assertIn(f"components/native/filter_selector/img/{file}", html)
+
+    def test_route_variant_at_token_size_and_definition_structure(self):
+        rg = style.size("filter.route")
+        self.assertEqual((rg["width"], rg["height"]), (150, 40))
+        for _, active, val, file, _ in fs.ROUTE_STATES:
+            expected = fs.render_route_sample(active=active, value=val)
+            with Image.open(NATIVE / "filter_selector/img" / file) as stored:
+                self.assertEqual(stored.size, (150, 40), file)
+                self.assertEqual(stored.convert("RGBA").tobytes(), expected.tobytes(), file)
+        with tempfile.TemporaryDirectory() as tmp:
+            active_def = fs.filter_selector_route_definition(tmp, active=True)
+            inactive_def = fs.filter_selector_route_definition(tmp, active=False)
+            self.assertFalse(active_def["ignoreMousePresses"])
+            self.assertTrue(inactive_def["ignoreMousePresses"])
+            children = {c["componentData"]["name"]: c for c in active_def["componentsData"]}
+            self.assertEqual(children["Title"]["componentData"]["data"]["handleName"], "Data")
+            self.assertEqual(children["Title"]["bounds"]["bounds"], "4 0 142 40")
+            self.assertEqual(children["list open"]["componentData"]["data"]["handleName"], "ListOpen")
+            self.assertEqual(children["list open"]["bounds"]["acceptsHWFocus"], "Yes")
+            self.assertEqual(children["Selector face"]["componentData"]["data"]["image"], "filter_selector_route_150x40.png")
+            for face_name in ("filter_selector_route_150x40.png", "filter_selector_route_150x40_off.png"):
+                with Image.open(Path(tmp) / face_name) as gen, Image.open(ROOT / "skin" / face_name) as skin_img:
+                    self.assertEqual(gen.convert("RGBA").tobytes(), skin_img.convert("RGBA").tobytes(), face_name)
 
     def test_order_filter_selector_directly_after_selector(self):
         titles = re.findall(r"<h3>([^<]*)</h3>", HTML.read_text(encoding="utf-8"))

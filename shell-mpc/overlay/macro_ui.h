@@ -9,7 +9,7 @@
 // a hardware bank knob on a 4-knob device moves the visual bank focus without swapping Bank 1/2 Q-Link slot targets. On the targets page: the depth, polarity and switch of the active row.
 //
 // The targets page and the ADD TARGET list are the shared components of every source page (Env, LFO, Filter): ModRowsPage + NativeModTargets (the rows, the title, the count and the empty hint as the shared native
-// Labels `Native Targets *`) and NativeListCells (the two-level list of destination groups and parameters in the shared `nativeListModal`).
+// Labels `Native Targets *`) and NativeListCells (the two-level list of destination groups and parameters in the host popup `nativeListOverlay`).
 #pragma once
 
 #include <algorithm>
@@ -31,10 +31,10 @@
 #include "../native_text_entry.h"
 #include "../ui/theme.h"
 #include "instance_view.h"
+#include "native_list_cells.h"
 #include "native_marker_covers.h"
 #include "macro_names.h"
 #include "mod_rows_page.h"
-#include "native_list_cells.h"
 #include "native_mod_targets_ui.h"
 #include "page_view.h"
 #include "q_publish.h"
@@ -238,8 +238,6 @@ public:
     {
         if (pageTop_ == kPageKeyboard)
             return false;   // the keyboard is the host's (native keys of the skin)
-        if (pageTop_ == kPageList && nativeControls_)
-            return false;   // the list is the host's (nativeListModal)
         if (pageTop_ == kPageTargets && targets_.nativeHit (x, y))
             return false;
         if (! ui::Rect { 0, kTabY, w_, kTabH }.contains (x, y))
@@ -378,8 +376,16 @@ public:
     int bank() const noexcept { return bank_; }
     void setBank (int b) noexcept { bank_ = b == 1 ? 1 : 0; }
 
+    /** The host popup of the list was dismissed (a tap beside it): the list page is left. */
+    void closePopupList (UiStack& stack, IInstanceView& inst)
+    {
+        listCells_.hide (inst);
+        if (pageTop_ == kPageList)
+            stack.back();
+    }
+
 private:
-    // ---- the ADD TARGET list: the groups of the destinations, then the parameters of a group (NativeListCells in the shared `nativeListModal`, as on the Env, LFO and Filter pages)
+    // ---- the ADD TARGET list: the groups of the destinations, then the parameters of a group (NativeListCells in the host popup `nativeListOverlay`, as on the Env, LFO and Filter pages)
     void openGroupList()
     {
         listGroup_ = -1;
@@ -389,6 +395,7 @@ private:
     {
         const uibind::DestIndex& d = uibind::DestIndex::get();
         listNames_.clear();
+        listCurrent_ = -1;
         if (listGroup_ < 0)
         {
             for (const std::string& g : d.groups)
@@ -418,6 +425,7 @@ private:
         data.fallbackTitle = "SELECT TARGET";
         data.items = listNames_.data();
         data.count = static_cast<int> (listNames_.size());
+        data.current = listGroup_ >= 0 ? listCurrent_ : -1;
         data.headerBack = listGroup_ >= 0;
         data.allRowsOpenLevel = listGroup_ < 0;
         listCells_.publish (inst, data,
@@ -548,8 +556,10 @@ private:
             }
             const std::vector<int>& ch = uibind::DestIndex::get().choices[static_cast<size_t> (listGroup_)];
             if (c.index >= 0 && c.index < static_cast<int> (ch.size()))
-                addTarget (v, ch[static_cast<size_t> (c.index)]);
-            stack.back();
+            {
+                addTarget (v, ch[static_cast<size_t> (c.index)]);   // written at once; the popup stays open with the row marked (AGENTS.md "Lists")
+                listCurrent_ = c.index;
+            }
             return;
         }
         if (id == kTargetsPage && c.kind == K::Index)
@@ -662,6 +672,7 @@ private:
     bool gestureDown_ = false;
     NativeListCells listCells_;
     std::vector<const char*> listNames_;
+    int listCurrent_ = -1;   // the row just added in the open group (marked current while the popup stays open)
     const char* listHeader_ = nullptr;
 
     QSlots qSlots_;

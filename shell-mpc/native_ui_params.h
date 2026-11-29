@@ -181,6 +181,8 @@ constexpr int kDeeperLevel = modboard::kListRows;       // 7 (Parameter 4024): 1
 constexpr int kHasPrev = kDeeperLevel + 1;              // 8 (Parameter 4025): 1 when there is a previous page, else 0
 constexpr int kHasNext = kHasPrev + 1;                  // 9 (Parameter 4026): 1 when there is a next page, else 0
 constexpr int kHandles = kHasNext + 1;                  // 10
+// Guard between ListOpen write and host blurring the primary FB for MenuOverlay (docs/dsp-knowledge/mpc-display.md: ~7.5x max 198.4 ms host commit gap).
+constexpr double kPopupOpenGuardMs = 1500.0;
 
 struct State
 {
@@ -189,6 +191,7 @@ struct State
     bool hasPrev = false;
     bool hasNext = false;
     std::array<bool, modboard::kListRows> rowOpensLevel {};
+    std::array<bool, modboard::kListRows> rowCurrent {};
 };
 
 inline void copyRowName (char* out, size_t cap, const char* text) noexcept
@@ -208,7 +211,11 @@ constexpr int kListState = kChoiceList + kChoiceListSlots;
 constexpr int kChoiceListTail = kListState + liststate::kHandles;
 constexpr int kChoiceListTailSlots = choicelist::kSlots - kChoiceListSlots;
 static_assert (kChoiceListTail == choicelist::kTailSlotParameter - 2719, "Choice List tail starts at Parameter 4027 in the skin");
-constexpr int kCount = kChoiceListTail + kChoiceListTailSlots;
+// Appended 2026-11-29 (popup list current choice): exact 0/1 flags per row (Parameter 4077 .. 4083), appended after kChoiceListTail so Parameter 4017 .. 4076 never renumber.
+constexpr int kListCurrent = kChoiceListTail + kChoiceListTailSlots;
+constexpr int kCount = kListCurrent + modboard::kListRows;
+constexpr bool isListCurrentOffset (int offset) noexcept { return offset >= kListCurrent && offset < kCount; }
+static_assert (kListCurrent == 4077 - 2719, "List Row Current flags start at Parameter 4077 in the skin");
 constexpr bool isChoiceListOffset (int offset) noexcept
 {
     return (offset >= kChoiceList && offset < kChoiceList + kChoiceListSlots)

@@ -263,12 +263,6 @@ public:
     /** The graph of the full screen, and the page of the stack above it (the targets, the modulations of a control; the cells of both and the lists are native). */
     void drawPage (gpu::SceneBuilder& sb) const
     {
-        if (listShown())
-        {
-            if (page_)
-                drawNativeMarkerCovers (sb, "env1");   // the native list cells fill the tab
-            return;
-        }
         if (hostBackground())
         {
             drawNativeMarkerCovers (sb, "env1");
@@ -999,6 +993,7 @@ private:
     {
         const DestIndex& d = DestIndex::get();
         listNames_.clear();
+        listCurrent_ = -1;
         if (listGroup_ < 0)
         {
             for (const std::string& g : d.groups)
@@ -1018,8 +1013,16 @@ private:
         else
             listCells_.restart();
     }
-    /** The add-target / add-source list is on the screen as the native picker cells (nativeui::modboard; the skin instance `Osc Native List`). */
+    /** The add-target / add-source list is on the screen as the native picker cells (nativeui::modboard; nativeListOverlay). */
     bool listShown() const noexcept { return pageTop_ == kPageList || (pageTop_ == kPageMods && pickingSource_); }
+    void closePopupList (UiStack& stack, IInstanceView& inst)
+    {
+        listCells_.hide (inst);
+        if (pickingSource_)
+            pickingSource_ = false;
+        else if (pageTop_ == kPageList)
+            stack.back();
+    }
     void publishNativeList (IInstanceView& inst, UiStack& stack)
     {
         if (! native() || ! listShown())
@@ -1032,6 +1035,7 @@ private:
         data.fallbackTitle = pickingSource_ ? "ADD SOURCE" : "SELECT TARGET";
         data.items = listNames_.data();
         data.count = static_cast<int> (listNames_.size());
+        data.current = listCurrent_;
         data.headerBack = listHeaderBack_;
         data.allRowsOpenLevel = ! pickingSource_ && listGroup_ < 0;
         listCells_.publish (inst, data,
@@ -1111,6 +1115,7 @@ private:
         listHeader_ = "ADD SOURCE";
         listHeaderBack_ = false;
         listCells_.restart();
+        listCurrent_ = -1;
         pickingSource_ = true;
     }
     int sourceIds_[8] = {}, sourceCount_ = 0;
@@ -1193,8 +1198,10 @@ private:
             if (pickingSource_)
             {
                 if (c.index >= 0 && c.index < sourceCount_)
+                {
                     addModulation (v, sourceIds_[c.index]);
-                pickingSource_ = false;
+                    listCurrent_ = c.index;
+                }
                 return;
             }
             if (listGroup_ < 0)
@@ -1206,8 +1213,10 @@ private:
             {
                 const std::vector<int>& ch = DestIndex::get().choices[static_cast<size_t> (listGroup_)];
                 if (c.index >= 0 && c.index < static_cast<int> (ch.size()))
+                {
                     addTarget (v, ch[static_cast<size_t> (c.index)]);
-                stack.back();
+                    listCurrent_ = c.index;
+                }
             }
             return;
         }
@@ -1371,6 +1380,7 @@ private:
     NativeListCells listCells_;
     const char* listHeader_ = nullptr;
     bool listHeaderBack_ = false;
+    int listCurrent_ = -1;
     UiStack idle_;                       // an empty stack: the pages are read from it while another element's page is open
     ui::Component* gesture_ = nullptr;
     std::array<nativeui::FxCell, nativeui::env::kFields> nativeCells_ {};

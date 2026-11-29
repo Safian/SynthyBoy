@@ -908,6 +908,8 @@ OSC_LEVEL_LAYER = "oscNativeLevelLayer"
 
 
 OSC_ROUTING_OVERLAY_BG_IMAGE = "osc_routing_overlay_bg.png"
+LIST_PANEL_IMAGE = "native_list_panel_640x628.png"
+LIST_DIM_IMAGE = "native_list_dim_1280x628.png"
 
 BG_RGB = _style_rgb("menu.background")
 
@@ -944,6 +946,22 @@ def write_routing_assets(skins_dir):
     skins.mkdir(parents=True, exist_ok=True)
     write_transparent_hit(skins)
     (skins / OSC_ROUTING_OVERLAY_BG_IMAGE).write_bytes(png_solid(_style_size('selector.write_routing_assets.png_solid'), _style_size('selector.write_routing_assets.png_solid'), BG_RGB))
+
+
+def write_list_modal_assets(skins_dir):
+    """Writes the opaque 640x628 list panel and 1280x628 dim backdrop PNGs from theme tokens."""
+    skins = Path(skins_dir)
+    skins.mkdir(parents=True, exist_ok=True)
+    pw, ph = _style_size("list_panel.width"), _style_size("list_panel.height")
+    sw = _style_size("screen.width")
+    panel = Image.new("RGB", (pw, ph), _style_rgb("surface.panel"))
+    border = _style_rgb("panel.border")
+    for y in range(ph):
+        panel.putpixel((pw - 1, y), border)
+    panel.save(skins / LIST_PANEL_IMAGE)
+    dim_rgb = _style_rgb("surface.canvas")
+    dim_alpha = _style_size("list_backdrop.alpha")
+    Image.new("RGBA", (sw, ph), dim_rgb + (dim_alpha,)).save(skins / LIST_DIM_IMAGE)
 
 
 def build_compact_osc_routing_definition(source_def, skins_dir):

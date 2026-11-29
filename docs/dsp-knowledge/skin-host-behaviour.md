@@ -150,3 +150,12 @@ Evidence: `.hw-local/mpc-knowledge/device-observed/lists-key61-20261128/README.m
 - FACT: the cells can be told apart on the host picture: 28 px above the key row's centre line the shown key has a red bar (211, 17, 69), another key a grey bar (36, 36, 40), an arrow button or an empty cell none; 80 px left of a cell's centre an arrow button is grey (23, 23, 23) where a key cell is black. The project skill `mpc-open-screen` reads the footer this way before every tap.
 - FACT: the XL panel is mounted the other way round than the Key 61's (the plugin's status file: rotation 270 against 90): screenshots turn the other way and touch injection needs the XL's own mapping (`xtouch`: UI (X, Y) -> touch (799 - Y, X)).
 
+## The list popup: what its MenuOverlay handle must be, and aliases in nested instances (XL, 2026-11-29)
+
+- FACT (XL, firmware 3.10.1.12): a popup opened with `Show Overlay` closes at a tap beside it only when the handle its `MenuOverlay` is bound to has a `replacementStrings` entry in the skin (three strings proven). With a handle that has none (a continuous parameter, a switch, a plugin handle with an integer range 0..1 or 0..14) the popup opens and its cells work, but no tap beside it closes it. The integer range and the step count do not matter: the same plugin handle closed the popup once it got a `replacementStrings` entry.
+- RULE: the popup `nativeListOverlay` binds its `MenuOverlay` to the plugin's own handle `Parameter 3903` (mapping on the `MenuOverlay` inside the overlay definition; `replacementStrings` entry with three strings; the plugin reports three integer steps and the name `Select`, which the host draws in the title bar). The list's own title is the first row of the panel (`Title`, `Title Deeper`).
+- FACT: the popup takes its handle from the `MenuOverlay` component's mapping; the `handleName` of the `Show Overlay` action does not select it.
+- FACT: an instance map that maps a handle to its own name (`Data -> Data`, `ListOpen -> ListOpen`) inside a definition that is itself instanced (the list opener in the compact oscillator blocks) left the handle invalid: the opener was hidden (`showWhenDataModelInvalid: Hide`) or opened an empty popup. Pass the value under another name in the parent's instance map.
+- FACT: while a list page is on top, the plugin page must keep its ordinary frame (no `setUiFullOpen (true)`): otherwise its markers are not back when the popup closes and the list session never ends (the oscillator page stayed blank).
+- Evidence: `.hw-local/mpc-perf/xl-popup-lists-20261129/README.md`.
+

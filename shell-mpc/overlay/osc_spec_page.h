@@ -14,9 +14,7 @@ namespace synthyboy_mpc { namespace overlay { namespace oscspec {
 
 enum class K : uint8_t { Dial, Choice, Toggle, Number, List, Mask, Page };   // List: a short list (all options visible); Mask: the twelve notes of the transpose snap; Page: a button that opens another detail page (`key` is its token, osc_ui.h pageOfToken; no parameter, no Q slot)
 /** The state a control is shown in (Always: every state); the owner evaluates them from the parameters of the oscillator. */
-enum class Cond : uint8_t { Always, LoopOn, SliceAuto, SliceManual, SliceAny, KeytrackOn, DensSync, DensGrains, LenSync, LenPercent, RemapOn, FltOn, SpecYAxis, GranYAxis, TrackOff, TempoLen,
-                            // the type of the oscillator (the bold cut: one MORE page for the five types, a control of another type is hidden, not dimmed) and the warps that are not Off
-                            KWave, KMulti, KSample, KSpec, KGran, NotGran, MultiSampleSpec, PhaseKinds, RandKinds, Warp1On, Warp2On, Warp2AmtOn, Count };
+enum class Cond : uint8_t { Always, LoopOn, SliceAuto, SliceManual, SliceAny, KeytrackOn, DensSync, DensGrains, LenSync, LenPercent, RemapOn, FltOn, SpecYAxis, GranYAxis, TrackOff, TempoLen, Count };
 struct Ctl { K kind; const char* label; const char* key; Cond cond; uint8_t weight; };
 struct Block { const char* title; uint8_t row, first, n; };
 struct Spec
@@ -29,7 +27,7 @@ struct Spec
     int rows;               // rows of blocks
 };
 
-enum PageId { kWtMap = 16, kMore = 17, kSampleRegion = 18, kSampleSlice = 19, kGrain = 20, kSpecFilter = 21, kSpecScan = 22, kOptions = 23, kFirstPage = 16, kLastPage = 23 };
+enum PageId { kWtMap = 16, /* 17: the id of the removed page that held the leftovers of the main page (reserved) */ kSampleRegion = 18, kSampleSlice = 19, kGrain = 20, kSpecFilter = 21, kSpecScan = 22, kOptions = 23, kFirstPage = 16, kLastPage = 23 };
 
 // ---- Wavetable: MAP (the remap curve of the frame position and the spectral morph)
 constexpr Ctl kWtMapCtls[] = {
@@ -37,23 +35,9 @@ constexpr Ctl kWtMapCtls[] = {
     { K::Choice, "TYPE", "morph.type", Cond::Always, 2 }, { K::Dial, "AMOUNT", "morph.amount", Cond::Always, 1 }, { K::Dial, "SPREAD", "morph.spread", Cond::Always, 1 },
 };
 constexpr Block kWtMapBlocks[] = { { "FRAME REMAP", 0, 0, 4 }, { "SPECTRAL MORPH", 1, 4, 3 } };
-// ---- every type: MORE (the bold cut: THE ONE MORE of the full screen). What the default view of the type has no room for: the pitch (SEM, CRS, TRACK), the unison blend, the second warp and the warp phases, the start phase,
-// the velocity tracking of the multisample, the random grain values and the loop, and the buttons of the detail pages of the type (MAP, ENV, REGION, SLICE, FILTER, SCAN, GRAIN, WINDOW, UNISON) and of OPTIONS (the rest).
-// A control that does not apply to the type is hidden (its Cond), a block with nothing to show is left out.
-constexpr Ctl kMoreCtls[] = {
-    { K::Number, "SEM", "transpose_sem", Cond::Always, 1 }, { K::Number, "CRS", "pitch_coarse", Cond::Always, 1 }, { K::Toggle, "TRACK", "pitch_track", Cond::Always, 1 }, { K::Number, "FIN", "tune", Cond::KSpec, 1 },
-    { K::Dial, "BLEND", "unison.blend", Cond::NotGran, 1 }, { K::Number, "VOICES", "unison.voices", Cond::KGran, 1 }, { K::Page, "UNISON", "unison", Cond::KGran, 1 },
-    { K::Dial, "W1 PHASE", "warp.phase", Cond::Warp1On, 1 }, { K::Choice, "WARP 2", "warp2.type", Cond::MultiSampleSpec, 2 }, { K::Dial, "W2 AMOUNT", "warp2.amount", Cond::Warp2AmtOn, 1 }, { K::Dial, "W2 PHASE", "warp2.phase", Cond::Warp2On, 1 },
-    { K::Number, "PHASE", "phase", Cond::PhaseKinds, 1 }, { K::Number, "RAND", "random_phase", Cond::RandKinds, 1 },
-    { K::Page, "MAP", "map", Cond::KWave, 1 }, { K::Page, "ENV", "env", Cond::KMulti, 1 }, { K::Page, "REGION", "region", Cond::KSample, 1 }, { K::Page, "SLICE", "slice", Cond::KSample, 1 },
-    { K::Page, "FILTER", "filter", Cond::KSpec, 1 }, { K::Page, "SCAN", "scan", Cond::KSpec, 1 }, { K::Page, "GRAIN", "grain", Cond::KGran, 1 }, { K::Page, "WINDOW", "window", Cond::KGran, 1 }, { K::Page, "OPTIONS", "options", Cond::Always, 1 },
-    { K::Toggle, "OVERRIDE", "multi.vel_override", Cond::KMulti, 1 }, { K::Number, "VEL TRACK", "multi.vel_track", Cond::KMulti, 1 },
-    { K::Dial, "LEN RAND", "gran.rand_length", Cond::KGran, 1 }, { K::Dial, "PAN RAND", "gran.rand_pan", Cond::KGran, 1 }, { K::Dial, "LVL RAND", "gran.rand_level", Cond::KGran, 1 }, { K::Toggle, "LOOP", "gran.loop_grains", Cond::KGran, 1 },
-};
-constexpr Block kMoreBlocks[] = { { "PITCH", 0, 0, 4 }, { "UNISON", 0, 4, 3 }, { "WARP", 0, 7, 4 }, { "PHASE", 0, 11, 2 }, { "PAGES", 1, 13, 9 }, { "VELOCITY", 1, 22, 2 }, { "GRAIN", 1, 24, 4 } };
-// ---- every type: OPTIONS (switches, pitch mode, phase, the key and velocity zone, the unison law); reached from MORE
+// ---- every type: OPTIONS (switches, pitch mode, phase, the key and velocity zone, the unison law); reached from the OPTIONS button of the page
 constexpr Ctl kOptionsCtls[] = {
-    { K::Toggle, "ON", "on", Cond::Always, 1 }, { K::Toggle, "ENV 1", "env1", Cond::Always, 1 }, { K::Toggle, "SMOOTH", "smooth_interp", Cond::Always, 1 },
+    { K::Toggle, "ENV 1", "env1", Cond::Always, 1 }, { K::Toggle, "SMOOTH", "smooth_interp", Cond::Always, 1 },
     { K::List, "MODE", "pitch_mode", Cond::Always, 3 }, { K::Toggle, "BEND", "pitch_bend_track", Cond::Always, 1 }, { K::Dial, "FIXED", "fixed_pitch", Cond::TrackOff, 1 },
     { K::List, "MEMORY", "phase_memory", Cond::Always, 3 }, { K::Toggle, "LEGATO", "phase_legato", Cond::Always, 1 }, { K::List, "RATIO", "ratio_src", Cond::Always, 4 },
     { K::Number, "LOW", "map.key_low", Cond::Always, 1 }, { K::Number, "HIGH", "map.key_high", Cond::Always, 1 }, { K::Toggle, "FOLD", "map.key_fold", Cond::Always, 1 }, { K::Toggle, "WARP", "map.key_warp", Cond::Always, 1 },
@@ -61,7 +45,7 @@ constexpr Ctl kOptionsCtls[] = {
     { K::Mask, "NOTES", "transpose_snap", Cond::Always, 7 }, { K::Toggle, "SNAP NOTE", "transpose_snap", Cond::Always, 2 },
     { K::Dial, "CURVE", "unison.detune_curve", Cond::Always, 2 }, { K::Dial, "SHAPE", "unison.blend_shape", Cond::Always, 2 }, { K::List, "LAW", "unison.law", Cond::Always, 3 }, { K::List, "STACK", "unison.stack_repeat", Cond::Always, 3 },
 };
-constexpr Block kOptionsBlocks[] = { { "OSCILLATOR", 0, 0, 3 }, { "PITCH", 0, 3, 3 }, { "PHASE", 1, 6, 3 }, { "KEY ZONE", 1, 9, 4 }, { "VELOCITY ZONE", 1, 13, 2 }, { "TRANSPOSE SNAP", 2, 15, 2 }, { "UNISON SHAPE", 2, 17, 4 } };
+constexpr Block kOptionsBlocks[] = { { "OSCILLATOR", 0, 0, 2 }, { "PITCH", 0, 2, 3 }, { "PHASE", 1, 5, 3 }, { "KEY ZONE", 1, 8, 4 }, { "VELOCITY ZONE", 1, 12, 2 }, { "TRANSPOSE SNAP", 2, 14, 2 }, { "UNISON SHAPE", 2, 16, 4 } };
 // ---- Sample: REGION (region, loop, edit) and SLICE (slices, playback, scan, tempo)
 constexpr Ctl kSampleRegionCtls[] = {
     { K::Dial, "START", "sample.start", Cond::Always, 1 }, { K::Dial, "END", "sample.end", Cond::Always, 1 }, { K::Number, "ROOT", "sample.root", Cond::KeytrackOn, 1 }, { K::Toggle, "KEY TRACK", "sample.keytrack", Cond::Always, 1 },
@@ -104,7 +88,6 @@ constexpr Block kSpecScanBlocks[] = { { "SCAN", 0, 0, 4 }, { "SPECTRAL MORPH", 0
 #define SB_SPEC(arr) arr, static_cast<int> (sizeof arr / sizeof arr[0])
 constexpr Spec kSpecs[] = {
     { kWtMap, "FRAME MAP", true, SB_SPEC (kWtMapBlocks), SB_SPEC (kWtMapCtls), 2 },
-    { kMore, "MORE", false, SB_SPEC (kMoreBlocks), SB_SPEC (kMoreCtls), 2 },
     { kSampleRegion, "SAMPLE REGION", true, SB_SPEC (kSampleRegionBlocks), SB_SPEC (kSampleRegionCtls), 2 },
     { kSampleSlice, "SAMPLE SLICES AND SCAN", true, SB_SPEC (kSampleSliceBlocks), SB_SPEC (kSampleSliceCtls), 2 },
     { kGrain, "GRAIN ENGINE", true, SB_SPEC (kGrainBlocks), SB_SPEC (kGrainCtls), 2 },

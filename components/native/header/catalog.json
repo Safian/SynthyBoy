@@ -248,13 +248,31 @@
             },
             {
               "kind": "button",
-              "text": "BROWSE",
-              "role": "browse",
+              "text": "OPTIONS",
+              "role": "options",
               "skin": {
                 "cells": [
                   {
-                    "name": "Browse",
-                    "def": "oscHeaderBrowse",
+                    "name": "Options",
+                    "def": "oscHeaderOptions",
+                    "hw_focus": "Children",
+                    "gate": [
+                      "RangedEnabling/4/8/9/Parameter 2978"
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "kind": "button",
+              "text": "DETAIL",
+              "width_px": 76,
+              "role": "detail",
+              "skin": {
+                "cells": [
+                  {
+                    "name": "Detail",
+                    "def": "oscHeaderDetail",
                     "hw_focus": "Children",
                     "gate": [
                       "RangedEnabling/4/8/9/Parameter 2978"
@@ -287,8 +305,8 @@
             }
           ]
         },
-        "caption": "7 · Oszcillátor A/B/C (a képernyő fejléce, a vázlat szerinti): cím (a három cím közül a legszélesebb helye), POWER, TYPE, SOURCE (legördülő), BROWSE; jobbra a Filter-útvonal legördülője",
-        "alt": "Osc A/B/C fejléc: OSC A, POWER, TYPE, SOURCE, BROWSE, Filter 1"
+        "caption": "7 · Oszcillátor A/B/C (a képernyő fejléce): cím (a három cím közül a legszélesebb helye), POWER, TYPE, SOURCE (legördülő, a felszabadult hellyel 580 px), OPTIONS, DETAIL; jobbra a Filter-útvonal legördülője",
+        "alt": "Osc A/B/C fejléc: OSC A, POWER, TYPE, SOURCE, OPTIONS, DETAIL, Filter 1"
       },
       {
         "id": "osc-abc-off",
@@ -320,7 +338,12 @@
             },
             {
               "kind": "button",
-              "text": "BROWSE"
+              "text": "OPTIONS"
+            },
+            {
+              "kind": "button",
+              "text": "DETAIL",
+              "width_px": 76
             }
           ],
           "right": [
@@ -331,7 +354,7 @@
             }
           ]
         },
-        "caption": "8 · Oszcillátor A/B/C kikapcsolt POWER-rel: TYPE, SOURCE, BROWSE tiltott kinézetű; a Filter-útvonal marad",
+        "caption": "8 · Oszcillátor A/B/C kikapcsolt POWER-rel: TYPE, SOURCE, OPTIONS, DETAIL tiltott kinézetű; a Filter-útvonal marad",
         "alt": "Osc A/B/C fejléc kikapcsolt POWER-rel"
       },
       {

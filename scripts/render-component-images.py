@@ -118,6 +118,8 @@ def stage_filter_selector(out):
     m = mod("filter_selector")
     for _, f1, f2, file, _ in m.STATES:
         m.render_state(f1, f2).save(out / file)
+    for _, active, val, file, _ in m.ROUTE_STATES:
+        m.render_route_sample(active=active, value=val).save(out / file)
 
 
 def stage_hslider(out):

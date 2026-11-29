@@ -41,7 +41,7 @@ int main()
 {
     // ---- the table and the handle block
     {
-        check (cl::kSlots == 162, "162 slots (113 + 3 warp + 4 osc + 6 lfo + 3 filter + 1 fx add + 32 fx rack)");
+        check (cl::kSlots == 163, "163 slots (113 + 3 warp + 4 osc + 6 lfo + 3 filter + 1 fx add + 32 fx rack + 1 osc unison voices)");
         check (cl::slotOfHandle (21) == 0 && cl::slotOfHandle (3801) == 112 && cl::slotOfHandle (3012) == 113
                && cl::slotOfHandle (3014) == 114 && cl::slotOfHandle (3442) == 115 && cl::slotOfHandle (22) == -1,
                "slotOfHandle finds existing and appended warp slots, -1 for no opener");
@@ -64,19 +64,20 @@ int main()
                && cl::slotParameter (113) == 4027 && cl::slotParameter (115) == 4029
                && cl::slotParameter (116) == 4030 && cl::slotParameter (120) == 4034
                && cl::slotParameter (126) == 4040 && cl::slotParameter (129) == 4043
-               && cl::slotParameter (161) == 4075,
-               "slotParameter keeps 3904..4016 and appends tail 4027..4075 after liststate");
+               && cl::slotParameter (162) == 4076,
+               "slotParameter keeps 3904..4016 and appends tail 4027..4076 after liststate");
         check (nu::kChoiceListOpen == 3903 - 2719 && nu::kChoiceList == 3904 - 2719
                && nu::kListState == 4017 - 2719 && nu::kChoiceListTail == 4027 - 2719
-               && nu::kCount == nu::kChoiceListTail + nu::kChoiceListTailSlots,
-               "liststate stays at 4017..4026 and choice-list tail follows at 4027+");
+               && nu::kListCurrent == 4077 - 2719 && nu::kCount == nu::kListCurrent + nu::modboard::kListRows,
+               "liststate stays at 4017..4026, choice-list tail at 4027..4076, and kListCurrent follows at 4077..4083");
         check (! nu::isTextGateOffset (nu::kChoiceListOpen) && nu::isChoiceListOffset (nu::kChoiceList) && nu::isChoiceListOffset (nu::kListState - 1)
                && ! nu::isChoiceListOffset (nu::kChoiceListOpen) && ! nu::isChoiceListOffset (nu::kListState)
-               && nu::isChoiceListOffset (nu::kChoiceListTail) && nu::isChoiceListOffset (nu::kCount - 1) && ! nu::isChoiceListOffset (nu::kCount),
-               "the predicates of both choice-list blocks");
+               && nu::isChoiceListOffset (nu::kChoiceListTail) && nu::isChoiceListOffset (nu::kListCurrent - 1) && ! nu::isChoiceListOffset (nu::kListCurrent)
+               && nu::isListCurrentOffset (nu::kListCurrent) && nu::isListCurrentOffset (nu::kCount - 1) && ! nu::isListCurrentOffset (nu::kCount),
+               "the predicates of both choice-list blocks and kListCurrent");
         check (nu::choiceListSlotOfOffset (nu::kChoiceList) == 0 && nu::choiceListSlotOfOffset (nu::kListState - 1) == 112
-               && nu::choiceListSlotOfOffset (nu::kChoiceListTail) == 113 && nu::choiceListSlotOfOffset (nu::kCount - 1) == 161,
-               "choiceListSlotOfOffset maps both blocks to 0..161");
+               && nu::choiceListSlotOfOffset (nu::kChoiceListTail) == 113 && nu::choiceListSlotOfOffset (nu::kListCurrent - 1) == 162,
+               "choiceListSlotOfOffset maps both blocks to 0..162");
         check (nu::isListStateOffset (nu::kListState) && nu::isListStateOffset (nu::kChoiceListTail - 1)
                && ! nu::isListStateOffset (nu::kListState - 1) && ! nu::isListStateOffset (nu::kChoiceListTail)
                && nu::liststate::kHandles == 10, "the predicates of the list-state block");
@@ -154,8 +155,12 @@ int main()
         check (! session->choose (3, value) && session->isOpen() && value == -1.0f, "a tap on an empty row does nothing");
         check (session->previous() && session->previous() && session->first() == 0 && ! session->previous(), "PREVIOUS down to the first page, not past it");
         check (! session->hasPrevious() && session->hasNext(), "back to first page: no prev, has next");
-        check (session->choose (5, value) && value == 5.0f / 16.0f && ! session->isOpen() && session->slot() == -1, "one tap on a row gives its value and closes");
-        check (! session->hasPrevious() && ! session->hasNext(), "closed list has no prev/next");
+        check (session->choose (5, value) && value == 5.0f / 16.0f && session->isOpen() && session->slot() == 4 && session->rowIsCurrent (5) && ! session->rowIsCurrent (4),
+               "one tap on a final row gives its value, marks current and keeps session open");
+        check (session->choose (4, value) && value == 4.0f / 16.0f && session->isOpen() && session->rowIsCurrent (4) && ! session->rowIsCurrent (5),
+               "a second tap in the same open popup updates value and current mark");
+        check (! session->hasPrevious() && session->hasNext(), "still open on page 1: no prev, has next");
+        session->close();
         check (! session->choose (0, value), "a closed list takes no row");
         check (session->open (2, 99) && session->first() == 0, "a current row out of range opens the first page");
         check (session->open (2, -1) && session->first() == 0, "no current row opens the first page");
@@ -212,16 +217,17 @@ int main()
         check (session->up() && ! session->deeperLevel() && std::strcmp (session->title(), "WARP") == 0 && session->first() == 7,
                "header back arrow returns to Level 1 on page 2 holding Mask + Vocode");
 
-        // Choose None on page 1 -> yields index 0 and closes
+        // Choose None on page 1 -> yields index 0 and keeps list open with row 0 marked current
         check (session->previous() && session->first() == 0, "back to Level 1 page 1");
-        check (session->choose (0, val) && val == 0.0f && ! session->isOpen(), "choosing None yields 0 and closes");
+        check (session->choose (0, val) && val == 0.0f && session->isOpen() && session->rowIsCurrent (0), "choosing None yields 0, keeps open and marks row 0 current");
 
         // Choose an entry from Sync + Shape (row 1: entries 1, 11, 2, 3, 5, 6, 18, 19)
         check (session->open (warpSlot, 0), "reopen at None");
         check (! session->choose (1, val) && std::strcmp (session->title(), "Sync + Shape") == 0 && session->rowsOnPage() == 7 && session->hasNext(),
                "Sync + Shape opens at page 1 of 2");
         check (session->next() && session->rowsOnPage() == 1 && std::strcmp (session->rowName (0), "Warp 19") == 0, "Sync + Shape page 2 holds 19 Mirror");
-        check (session->choose (0, val) && std::fabs (val - 19.0f / 98.0f) < 1.0e-6f && ! session->isOpen(), "choosing entry yields its table index and closes");
+        check (session->choose (0, val) && std::fabs (val - 19.0f / 98.0f) < 1.0e-6f && session->isOpen() && session->rowIsCurrent (0),
+               "choosing entry yields its table index, keeps open and marks row 0 current");
 
         // Reopening lands on the group and page of the current value
         check (session->open (warpSlot, 63) && session->deeperLevel() && std::strcmp (session->title(), "FM") == 0
@@ -244,7 +250,6 @@ int main()
         check (session->open (warpSlot, 85) && ! session->deeperLevel() && session->first() == 0,
                "reopen at unavailable spectral warp on spectral-less oscillator falls back to Level 1 page 1");
     }
-<<<<<<< HEAD
     // ---- migrated flat choice lists (Osc TYPE/WAVEFORM/KIND/SOUND, LFO, Filter CHAIN, FX RACK/ADD)
     {
         auto session = std::make_unique<cl::Session>();
@@ -258,8 +263,8 @@ int main()
             session->items.add (kOscTypes[nu::osc::kTypeChoices[i]], static_cast<float> (i) / 4.0f);
         check (session->open (cl::slotOfHandle (3004), 1) && std::strcmp (session->rowName (1), "Multisample") == 0,
                "Osc TYPE lists Multisample at index 1 in pictogram order");
-        check (session->choose (1, val) && std::fabs (val - 0.25f) < 1.0e-6f && ! session->isOpen(),
-               "choosing Osc TYPE Multisample yields 0.25 and closes");
+        check (session->choose (1, val) && std::fabs (val - 0.25f) < 1.0e-6f && session->isOpen() && session->rowIsCurrent (1),
+               "choosing Osc TYPE Multisample yields 0.25 and keeps popup open");
 
         // Sub WAVEFORM (2979), Noise KIND (2986), Noise SOUND (2987)
         session->items.clear();
@@ -271,8 +276,8 @@ int main()
             session->items.add (kNoiseSounds[i], static_cast<float> (i) / 8.0f);
         check (session->open (cl::slotOfHandle (2987), 8) && session->first() == 7 && std::strcmp (session->rowName (1), "Atmosphere") == 0,
                "Noise SOUND opens on page 2 for Atmosphere");
-        check (session->choose (1, val) && std::fabs (val - 1.0f) < 1.0e-6f && ! session->isOpen(),
-               "choosing Noise SOUND Atmosphere yields 1.0 and closes");
+        check (session->choose (1, val) && std::fabs (val - 1.0f) < 1.0e-6f && session->isOpen() && session->rowIsCurrent (1),
+               "choosing Noise SOUND Atmosphere yields 1.0 and marks row 1 current");
 
         // LFO WAVEFORM (2820): 13th entry reads "Drawn" (matching effGetParamDisplay)
         session->items.clear();
@@ -281,8 +286,8 @@ int main()
             session->items.add (i == nu::lfo::kShapeLast ? "Drawn" : "Wave", static_cast<float> (i) / nu::lfo::kShapeLast);
         check (session->open (cl::slotOfHandle (2820), 12) && session->first() == 7 && std::strcmp (session->rowName (5), "Drawn") == 0,
                "LFO WAVEFORM opens on page 2 with Drawn");
-        check (session->choose (5, val) && std::fabs (val - 1.0f) < 1.0e-6f && ! session->isOpen(),
-               "choosing LFO Drawn yields 1.0 and closes");
+        check (session->choose (5, val) && std::fabs (val - 1.0f) < 1.0e-6f && session->isOpen() && session->rowIsCurrent (5),
+               "choosing LFO Drawn yields 1.0 and marks row 5 current");
 
         // Filter CHAIN (3658/3659/3660): matches kFilterChainNames
         session->items.clear();
@@ -291,8 +296,8 @@ int main()
             session->items.add (nu::kFilterChainNames[i], static_cast<float> (i) / nu::kFilterChainLastChoice);
         check (session->open (cl::slotOfHandle (3659), 1) && std::strcmp (session->rowName (1), "F1 to F2") == 0,
                "Filter CHAIN opens with F1 to F2");
-        check (session->choose (1, val) && std::fabs (val - 0.5f) < 1.0e-6f && ! session->isOpen(),
-               "choosing Filter CHAIN F1 to F2 yields 0.5 and closes");
+        check (session->choose (1, val) && std::fabs (val - 0.5f) < 1.0e-6f && session->isOpen() && session->rowIsCurrent (1),
+               "choosing Filter CHAIN F1 to F2 yields 0.5 and marks row 1 current");
 
         // FX Rack (3061..3185) and FX Add (3273)
         session->items.clear();
@@ -302,8 +307,8 @@ int main()
             session->items.add (kRacks[r], static_cast<float> (r) / 9.0f);
         check (session->open (cl::slotOfHandle (3061), 9) && session->first() == 7 && std::strcmp (session->rowName (2), "M/S SIDE") == 0,
                "FX Rack opens on page 2 for M/S SIDE");
-        check (session->choose (2, val) && std::fabs (val - 1.0f) < 1.0e-6f && ! session->isOpen(),
-               "choosing FX Rack M/S SIDE yields 1.0 and closes");
+        check (session->choose (2, val) && std::fabs (val - 1.0f) < 1.0e-6f && session->isOpen() && session->rowIsCurrent (2),
+               "choosing FX Rack M/S SIDE yields 1.0 and marks row 2 current");
 
         session->items.clear();
         session->items.setTitle ("ADD EFFECT");
@@ -314,9 +319,9 @@ int main()
                 session->items.add (k == 1 ? "Chorus" : "Splitter M/S", static_cast<float> (k) / 16.0f);
         check (session->open (cl::slotOfHandle (3273), 0) && session->rowsOnPage() == 2 && std::strcmp (session->rowName (1), "Splitter M/S") == 0,
                "FX Add lists only offered effects");
-        check (session->choose (1, val) && std::fabs (val - 1.0f) < 1.0e-6f && ! session->isOpen(),
-               "choosing FX Add Splitter M/S yields 16/16 and closes");
-=======
+        check (session->choose (1, val) && std::fabs (val - 1.0f) < 1.0e-6f && session->isOpen() && session->rowIsCurrent (1),
+               "choosing FX Add Splitter M/S yields 16/16 and marks row 1 current");
+    }
 
     // ---- PluginInstance reproduction: two-level WARP list through pluginSetParameter + choiceListPoll
     {
@@ -428,8 +433,11 @@ int main()
 
             char engineDisp[128] {};
             pluginDispatcher (&effect, effGetParamDisplay, osc1Warp1, 0, engineDisp, 0);
-            check (! plugin->choiceSession->isOpen() && ! plugin->overlayView.nativeChoiceListOpen(),
-                   "choosing final Sync + Shape row closes the session");
+            check (plugin->choiceSession->isOpen() && plugin->overlayView.nativeChoiceListOpen(),
+                   "choosing final Sync + Shape row keeps session open");
+            check (plugin->choiceSession->rowIsCurrent (k % 7)
+                   && plugin->nativeUiValue (nu::kListCurrent + (k % 7)) == 1.0f,
+                   "kListCurrent flag marks the tapped row as current");
             check (std::fabs (plugin->paramMirror[osc1Warp1].load() - static_cast<float> (expectedIdx)) < 1.0e-4f,
                    "choosing Sync + Shape row applies warp table index to osc1.warp.type");
             check (std::fabs (pluginGetParameter (&effect, 3012) - static_cast<float> (expectedIdx) / 98.0f) < 1.0e-6f
@@ -438,21 +446,75 @@ int main()
             check (hasAutomated (osc1Warp1) && hasAutomated (3012),
                    "host receives automation updates for both osc1.warp.type and native 3012");
         }
+        plugin->choiceListClose();
+
+        // Tapping two rows sequentially while staying open applies both and moves kListCurrent;
+        // losing markers (MenuOverlay open) then regaining markers closes; guard closes unshown popup.
+        auto runDisplayTickAt = [&] (double nowMs)
+        {
+            plugin->choiceListPoll (&effect, nowMs);
+            plugin->nativeUiPoll (&effect);
+            plugin->uiPoll (&effect);
+        };
+        auto fastTapAt = [&] (int handle, double nowMs)
+        {
+            pluginSetParameter (&effect, handle, 1.0f);
+            pluginSetParameter (&effect, handle, 0.0f);
+            runDisplayTickAt (nowMs);
+        };
+        pluginSetParameter (&effect, osc1Warp1, 0.0f);
+        runDisplayTick();
+        plugin->overlayView.nativeScreenShown (2);
+        plugin->choiceListRequests.post (warp1Slot, 1.5e9);
+        runDisplayTickAt (1000.0);
+        check (plugin->choiceSession->isOpen() && plugin->nativeUiValue (nu::kListCurrent + 0) == 1.0f,
+               "WARP 1 opens with None (row 0) marked current");
+        fastTapAt (modRowBase + 1, 1050.0);   // enter Sync + Shape
+        fastTapAt (modRowBase + 0, 1100.0);   // Sync (1)
+        check (plugin->choiceSession->isOpen() && plugin->nativeUiValue (nu::kListCurrent + 0) == 1.0f
+               && std::fabs (plugin->paramMirror[osc1Warp1].load() - 1.0f) < 1.0e-4f,
+               "first final tap writes warp 1 and marks row 0 current");
+        fastTapAt (modRowBase + 2, 1150.0);   // Sync Sharp (2)
+        check (plugin->choiceSession->isOpen() && plugin->nativeUiValue (nu::kListCurrent + 2) == 1.0f
+               && plugin->nativeUiValue (nu::kListCurrent + 0) == 0.0f
+               && std::fabs (plugin->paramMirror[osc1Warp1].load() - 2.0f) < 1.0e-4f,
+               "second final tap in same popup writes warp 2 and moves current mark");
+        plugin->choiceListPoll (&effect, 1500.0);
+        check (plugin->choiceSession->isOpen(), "markers visible before guard timeout keep popup open");
+        plugin->overlayView.nativeScreenShown (-1);   // host MenuOverlay blurred markers
+        plugin->choiceListPoll (&effect, 1600.0);
+        check (plugin->choiceSession->isOpen(), "obscured markers keep popup open while user browses");
+        plugin->overlayView.nativeScreenShown (2);    // host MenuOverlay closed -> markers returned
+        plugin->choiceListPoll (&effect, 1650.0);
+        check (! plugin->choiceSession->isOpen() && ! plugin->overlayView.nativeChoiceListOpen(),
+               "markers returning after popup blur close choice session");
+
+        // Never-opened popup (markers remain visible past kPopupOpenGuardMs) closes via guard timeout
+        plugin->choiceListRequests.post (warp1Slot, 2.5e9);
+        plugin->choiceListPoll (&effect, 3000.0);
+        check (plugin->choiceSession->isOpen(), "freshly opened list stays open at guard start");
+        plugin->choiceListPoll (&effect, 3000.0 + nu::liststate::kPopupOpenGuardMs - 10.0);
+        check (plugin->choiceSession->isOpen(), "session stays open just before guard timeout");
+        plugin->choiceListPoll (&effect, 3000.0 + nu::liststate::kPopupOpenGuardMs + 10.0);
+        check (! plugin->choiceSession->isOpen(), "guard timeout closes session whose popup never obscured markers");
+
+        // Reset overlay reporting for headless 3442 oscDetail test
+        plugin->nativeOverlayReporting.store (false, std::memory_order_release);
 
         // Verify osc1.warp2.type through nativeOscDetail menu 3442 while suspended (row 1 "Sync").
         pluginSetParameter (&effect, osc1Warp2, 0.0f);
         runDisplayTick();
         automated.clear();
 
-        plugin->choiceListRequests.post (warp2DetailSlot, 2.0e9);
+        plugin->choiceListRequests.post (warp2DetailSlot, 3.5e9);
         runDisplayTick();
         fastTap (modRowBase + 1);   // Sync + Shape
         fastTap (modRowBase + 0);   // row 1: Sync (index 1)
-        check (! plugin->choiceSession->isOpen()
+        check (plugin->choiceSession->isOpen()
+               && plugin->choiceSession->rowIsCurrent (0)
                && std::fabs (plugin->paramMirror[osc1Warp2].load() - 1.0f) < 1.0e-4f
                && hasAutomated (osc1Warp2) && hasAutomated (3442),
-               "3442 oscDetail warp2.type applies row 1 while nativeOscDetail is suspended");
->>>>>>> agy/warp-apply
+               "3442 oscDetail warp2.type applies row 1 while nativeOscDetail is suspended and keeps open");
     }
     if (fails == 0)
         std::printf ("choice_list_host: all checks passed\n");

@@ -349,11 +349,6 @@ public:
     /** The Filter foreground: the response display or the curve editor (their graphs), the Q focus, and the opaque ground under a page of the stack. Every text, list and control of the page is native. */
     void draw (gpu::SceneBuilder& sb) const
     {
-        if (listShown())
-        {
-            coverRootMarkers (sb);   // the native list cells fill the tab
-            return;
-        }
         if (hostBackground())
             coverRootMarkers (sb);
         else if (nativePowerVisible() || nativeControlsActive())
@@ -1332,8 +1327,10 @@ private:
             if (pickingSource_)
             {
                 if (c.index >= 0 && c.index < sourceCount_)
+                {
                     addModulation (inst, sourceIds_[c.index]);
-                pickingSource_ = false;
+                    destCurrent_ = c.index;
+                }
                 return;
             }
             if (destGroup_ < 0)
@@ -1345,9 +1342,10 @@ private:
             {
                 const std::vector<int>& ch = uibind::DestIndex::get().choices[static_cast<size_t> (destGroup_)];
                 if (c.index >= 0 && c.index < static_cast<int> (ch.size()))
+                {
                     addTarget (inst, ch[static_cast<size_t> (c.index)]);
-                stack.back();
-                syncPages (stack);
+                    destCurrent_ = c.index;
+                }
             }
             return;
         }
@@ -1509,6 +1507,7 @@ private:
     {
         const uibind::DestIndex& d = uibind::DestIndex::get();
         destNames_.clear();
+        destCurrent_ = -1;
         if (destGroup_ < 0)
         {
             for (const std::string& g : d.groups)
@@ -1528,8 +1527,19 @@ private:
         else
             listCells_.restart();
     }
-    /** The add-target / add-source list is on the screen as the native picker cells (nativeui::modboard; the skin instance `Osc Native List`). */
+    /** The add-target / add-source list is on the screen as the native picker cells (nativeui::modboard; nativeListOverlay). */
     bool listShown() const noexcept { return pageTop_ == kPageDest || (pageTop_ == kPageMods && pickingSource_); }
+    void closePopupList (UiStack& stack, IInstanceView& inst)
+    {
+        listCells_.hide (inst);
+        if (pickingSource_)
+            pickingSource_ = false;
+        else if (pageTop_ == kPageDest)
+        {
+            stack.back();
+            syncPages (stack);
+        }
+    }
     void publishNativeList (IInstanceView& inst, UiStack& stack)
     {
         if (! listShown())
@@ -1542,6 +1552,7 @@ private:
         data.fallbackTitle = pickingSource_ ? "ADD SOURCE" : "SELECT TARGET";
         data.items = destNames_.data();
         data.count = static_cast<int> (destNames_.size());
+        data.current = destCurrent_;
         data.headerBack = destHeaderBack_;
         data.allRowsOpenLevel = ! pickingSource_ && destGroup_ < 0;
         listCells_.publish (inst, data,
@@ -1585,6 +1596,7 @@ private:
         destHeader_ = "ADD SOURCE";
         destHeaderBack_ = false;
         listCells_.restart();
+        destCurrent_ = -1;
         pickingSource_ = true;
     }
 
@@ -1654,10 +1666,7 @@ private:
         if (! modsContextValid (v))
             return;
         if (const int slot = uibind::ensureModulationSource (v, activeModParam_, source); slot >= 0)
-        {
-            pickingSource_ = false;
             loadMods (v, slot);
-        }
     }
     void refreshMods (IInstanceView& inst)
     {
@@ -1824,8 +1833,8 @@ private:
     void publishNativeTexts (IInstanceView& inst) const noexcept
     {
         namespace t = nativeui::nativetext;
-        const bool filterPage = pageTop_ == 0 && ! curveView() && ! listShown() && nativeControlsActive();
-        const bool curvePage = pageTop_ == 0 && curveView() && ! listShown();
+        const bool filterPage = pageTop_ == 0 && ! curveView() && nativeControlsActive();
+        const bool curvePage = pageTop_ == 0 && curveView();
         char hdr[48] = {};
         if (filterPage && ! geo_.displayRect().empty())
             std::snprintf (hdr, sizeof hdr, "FILTER %d - %s", view_ == kViewF2 ? 2 : 1, ! powerOn_ ? "OFF (BYPASSED)" : geo_.formantMode() ? "FORMANT XY" : "RESPONSE");
@@ -1955,6 +1964,7 @@ private:
     NativeListCells listCells_;
     const char* destHeader_ = nullptr;
     bool destHeaderBack_ = false;
+    int destCurrent_ = -1;
     ModRowsPage mods_ { ModRowsPage::Kind::Modulations };
     ModRowsPage targets_ { ModRowsPage::Kind::Targets };
     NativeModTargets nativeTargets_;

@@ -51,16 +51,15 @@ inline void setText (Cell& c, const char* s) noexcept { ui::setText (c.text, siz
 
 // =============================================================================================================================================================
 // the bottom band of a full screen / the grid of a detail page : blocks, cells, the composites' parts
-constexpr int kBlockTitleH = 38, kBlockPad = 6, kBlockGap = 8, kMaxStepperH = 72, kOneRowH = 128, kMaxBlocks = 4, kMaxItems = 12, kSeparatorGap = 16, kPanelMargin = 4;
+constexpr int kBlockTitleH = 38, kBlockPad = 6, kBlockGap = 8, kMaxStepperH = 72, kOneRowH = 128, kMaxBlocks = 4, kMaxItems = 12, kPanelMargin = 4;
 constexpr int kUnisonGearH = 56, kWarpAmountW = 184, kWarpStepperMaxW = 300;
 
 struct PanelCells
 {
     Rect item[kMaxItems];            // the rectangle of every item of the preset (a composite: its whole rectangle)
     Rect block[kMaxBlocks];
-    int sepX = -1;
     Rect unisonGear, unisonCount;
-    Rect warpType[2], warpAmount[2];
+    Rect warpType[2], warpAmount[2], warpPhase[2], blend;
 };
 
 /** The warp slot (amount knob, type stepper) in a rectangle: with the amount hidden the type has the room (at most 120 px tall); `tall`: the slot has a whole block to itself. */
@@ -146,9 +145,8 @@ inline PanelCells layoutPanel (const PanelPreset& p, const Rect& rect, bool warp
     else
     {
         const Rect in = rect.inset (kPanelMargin);
-        const int extra = p.separatorBefore >= 0 ? kSeparatorGap - kGap : 0;
-        const int cw = std::max (0, (in.w - kGap * (p.cols - 1) - extra) / p.cols), ch = std::max (0, (in.h - kGap * (p.rows - 1)) / p.rows);
-        auto colX = [&] (int col) { return in.x + col * (cw + kGap) + (p.separatorBefore >= 0 && col >= p.separatorBefore ? extra : 0); };
+        const int cw = std::max (0, (in.w - kGap * (p.cols - 1)) / p.cols), ch = std::max (0, (in.h - kGap * (p.rows - 1)) / p.rows);
+        auto colX = [&] (int col) { return in.x + col * (cw + kGap); };
         auto rowY = [&] (int r) { return in.y + r * (ch + kGap); };
         for (int i = 0; i < p.numItems && i < kMaxItems; ++i)
         {
@@ -156,8 +154,6 @@ inline PanelCells layoutPanel (const PanelPreset& p, const Rect& rect, bool warp
             const int x0 = colX (it.col), y0 = rowY (it.row), x1 = colX (it.col + it.colSpan - 1) + cw, y1 = rowY (it.row + it.rowSpan - 1) + ch;
             c.item[i] = { x0, y0, x1 - x0, y1 - y0 };
         }
-        if (p.separatorBefore >= 0)
-            c.sepX = colX (p.separatorBefore) - (kGap + extra) / 2;
     }
     const bool stacked = p.numBlocks > 0;
     for (int i = 0; i < p.numItems && i < kMaxItems; ++i)
@@ -191,7 +187,6 @@ inline int partMinHeight (const PanelItem& it, bool warpSingle) noexcept
     switch (it.kind)
     {
         case PartKind::Dial: return 72;
-        case PartKind::RandPair: return 72 + 8 + 56;
         case PartKind::Unison: return 112 + kGap + kUnisonGearH;
         case PartKind::WarpPair: return warpSingle ? 72 : 72 + 72 + kQLane;
         default: return 56;
@@ -307,22 +302,90 @@ inline int pictogramCellW (int longestLabel) noexcept
     return std::max (56, static_cast<int> (std::ceil (ui::sdf::textWidth ("MMMMMMMMMMMMMMMM", ui::theme::L().fLabel - 2.0f) * static_cast<float> (longestLabel) / 16.0f)) + 10);
 }
 
-constexpr int kMaxGroups = 8, kBottomH = 220, kMoreW = 120, kNativeSelectorW = 200;
+constexpr int kMaxGroups = 8, kBottomH = 220, kSideW = 120, kNativeSelectorW = 200;
 constexpr size_t kNativePanelCells = 24;
 using NativeCells = std::array<Rect, kNativePanelCells>;
-constexpr Rect tuneAreaAt (int x, int y) noexcept { return { x + 994, y + 202, 278, 154 }; }
+// ---- the page of an oscillator A / B / C on a tab (owner 2026-11-29: controls on both sides of a narrower display, controls below it): ONE table of the places, tab coordinates (the tab body is 1280 x 628),
+// mirrored by the cells of the skin (defs_osc.json: oscNativeAbcSettings, oscNativePanLayer, oscNativeLevelLayer, oscNativeTune). Zones: left column 8 .. 240 (LEVEL, PAN, the tune card), the display 256 .. 896
+// (640 x 236), under it a grid of two columns (x 256 and 580) and two rows (y 320 and 432) of BLOCKS 316 x 104 (8 px gaps; the space under them stays empty), right column 912 .. 1272 (the position control at the top, MAP, then the
+// page buttons and the controls of the type that the removed page held, OPTIONS and DETAIL on one line at the bottom). A block (skin: oscNativeBlock_dial2_choice_316x84 / _dial_choice_316x84_off / _dial_pair_316x84 (their names keep the first width: the blocks are 316 x 104)) holds
+// a title line (22 px, the panel title style), then one or two small dials with their caption and value at their side, and for a block with a choice the name of the choice as a text line that is the touch target of the type's list. Wavetable: UNISON
+// (DETUNE, BLEND, voices) | PHASE (PHASE, RAND) / WARP 1 (AMOUNT, PHASE, type) | WARP 2. Sample, spectral, multisample: UNISON | (empty) / WARP 1 | WARP 2. Granular: GRAIN (DENS, LENGTH) | RANDOM (OFFSET, DIR) / the WARP
+// type field | PITCH. The other cells keep the size of their definition and stand at the left / top of their slot.
+namespace abcpage
+{
+constexpr Rect kLeft { 8, 64, 252, 200 }, kDisplay { 268, 64, 636, 428 }, kRows { 8, 500, 1264, 120 }, kRight { 912, 64, 360, 428 };
+constexpr int kBlockW = 310, kBlockH = 120, kBlockGap = 8, kBlockStep = kBlockW + kBlockGap, kTitleH = 22, kDialAreaH = 56, kPairAreaH = 56, kChoiceX = 64, kChoiceY = 78, kChoiceW = 242, kChoiceH = 42;   // the choice text line is a 42 px touch target
+constexpr Rect kLevel { 8, 64, 122, 64 }, kPan { 138, 64, 122, 64 };
+constexpr Rect kTune { 8, 138, 252, 126 };                  // TUNE caption + OCT SEM / FIN CRS (122 x 48 each, 8 px apart)
+constexpr Rect kTuneOct { 8, 160, 122, 48 };
+constexpr Rect kFrame { 1096, 64, 176, 64 }, kScan { 1096, 64, 176, 64 }, kMap { 1096, 136, 128, 48 };
+constexpr Rect kTrackWt { 1096, 192, 125, 48 }, kTrackOther { 1096, 136, 125, 48 };
+constexpr Rect kOptions { 947, 8, 83, 40 }, kDetail { 1038, 8, 76, 40 };   // OPTIONS and DETAIL in oscHeaderAbc before Route
+constexpr int kSideDialW = 176, kSideDialH = 64, kWarpTypeW = 300, kWarpH = 58;   // the single cells of the granular page (the WARP type field, PITCH)
+/** The block in the bottom row (col 0..3: UNISON, PHASE/RAND, WARP 1, WARP 2). */
+constexpr Rect blockAt (int col) noexcept { return { kRows.x + col * kBlockStep, kRows.y, kBlockW, kBlockH }; }
+/** Compatibility overload mapping the old 2x2 (col, row) to the single 4-block row (0..3). */
+constexpr Rect blockAt (int col, int row) noexcept { return blockAt (row * 2 + col); }
+/** A block with a dial and a choice: the dial with its caption and value, and the choice text that opens the list of the choice. */
+constexpr Rect choiceOf (const Rect& b) noexcept { return { b.x + kChoiceX, b.y + kChoiceY, kChoiceW, kChoiceH }; }
+/** A block with a choice and two dials above it (the dial row is 56 px): the first (0) and the second (1). */
+constexpr Rect dualOf (const Rect& b, int which) noexcept { return { b.x + which * (b.w / 2), b.y + kTitleH, b.w / 2, kDialAreaH }; }
+/** A block with two dials side by side and no choice: the first (0) and the second (1). */
+constexpr Rect pairOf (const Rect& b, int which) noexcept { return { b.x + which * (b.w / 2), b.y + kTitleH + 10, b.w / 2, kPairAreaH }; }
+/** The controls of the right column that the removed page held, and the page buttons it carried (the places by type; an empty rectangle: the control is not on the page of this type). */
+enum Extra : int { ExEnv, ExRegion, ExSlice, ExFilter, ExScan, ExGrain, ExWindow, ExOptions, ExVelOverride, ExVelTrack, ExVoices, ExLenRand, ExPanRand, ExLvlRand, ExLoop, kExtras };
+constexpr int kColX0 = 912, kColX1 = 1096, kBtnW = 176, kBtnH = 56, kNumH = 48, kDialW = 176, kDialH = 64, kRow0 = 192, kRow1 = 256, kRow2 = 320, kRow3 = 392;
+constexpr Rect extraRect (int kindIndex, int which) noexcept   // kindIndex: Kind (0 wavetable, 1 multisample, 2 granular, 3 sample, 4 spectral)
+{
+    const bool multi = kindIndex == 1, gran = kindIndex == 2, sample = kindIndex == 3, spec = kindIndex == 4;
+    switch (which)
+    {
+        case ExEnv: return multi ? Rect { kColX0, kRow0, kBtnW, kBtnH } : Rect {};
+        case ExVelOverride: return multi ? Rect { kColX1, kRow0, kBtnW, kBtnH } : Rect {};
+        case ExVelTrack: return multi ? Rect { kColX1, kRow1, kBtnW, kNumH } : Rect {};
+        case ExRegion: return sample ? Rect { kColX0, kRow0, kBtnW, kBtnH } : Rect {};
+        case ExSlice: return sample ? Rect { kColX1, kRow0, kBtnW, kBtnH } : Rect {};
+        case ExFilter: return spec ? Rect { kColX0, kRow0, kBtnW, kBtnH } : Rect {};
+        case ExScan: return spec ? Rect { kColX1, kRow0, kBtnW, kBtnH } : Rect {};
+        case ExGrain: return gran ? Rect { kColX0, kRow0, kBtnW, kBtnH } : Rect {};
+        case ExWindow: return gran ? Rect { kColX1, kRow0, kBtnW, kBtnH } : Rect {};
+        case ExVoices: return gran ? Rect { kColX0, kRow1, kBtnW, kNumH } : Rect {};
+        case ExLoop: return gran ? Rect { kColX1, kRow1, kBtnW, kBtnH } : Rect {};
+        case ExLenRand: return gran ? Rect { kColX0, kRow2, kDialW, kDialH } : Rect {};
+        case ExPanRand: return gran ? Rect { kColX1, kRow2, kDialW, kDialH } : Rect {};
+        case ExLvlRand: return gran ? Rect { kColX1, kRow3, kDialW, kDialH } : Rect {};
+        case ExOptions: return kOptions;
+        default: return {};
+    }
+}
+}
+constexpr Rect tuneAreaAt (int x, int y) noexcept { return { x + abcpage::kTune.x, y + abcpage::kTune.y, abcpage::kTune.w, abcpage::kTune.h }; }
+constexpr Rect legacyTuneAreaAt (int x, int y) noexcept { return { x + 994, y + 202, 278, 154 }; }   // the old card (a screen that is not a page of a tab)
 
 struct FullLayout
 {
-    Rect selectorArea, routingArea, display, power, mix, top, panel, more, subBlend;
+    Rect selectorArea, routingArea, display, power, top, panel, subBlend;
+    Rect extra[abcpage::kExtras];   // the page of A / B / C: the controls of the right column (abcpage::Extra)
     // the top row (the first Q group): the cells of the members that exist for the instance
-    Rect tSelector, tSource, tSourceStepper, tSourceDropdown, tKind, tSound, tPos, tOct, tStartPhase, tRandomPhase, tWaveMap;
+    Rect tSelector, tSource, tKind, tSound, tPos, tOct, tStartPhase, tRandomPhase, tWaveMap;
     PanelCells cells;
     const PanelPreset* preset = nullptr;
     bool warpSingle = false;
 };
 
 inline bool hasNativeTune (const FullState& s) noexcept { return s.nativeRouting && s.inst != Instance::Sub && s.inst != Instance::Noise; }
+/** The page of A / B / C on a tab: the layout of `abcpage`. */
+inline bool isAbcPage (const FullState& s) noexcept { return s.nativeSelector && hasNativeTune (s); }
+/** PAN and LEVEL (202 x 48): in the left column of the page of A / B / C, at the bottom right of every other screen. */
+inline Rect panAreaOf (const FullState& s, const Rect& rect) noexcept
+{
+    return isAbcPage (s) ? Rect { rect.x + abcpage::kPan.x, rect.y + abcpage::kPan.y, abcpage::kPan.w, abcpage::kPan.h } : Rect { rect.right() - 416, rect.bottom() - 48, 202, 48 };
+}
+inline Rect levelAreaOf (const FullState& s, const Rect& rect) noexcept
+{
+    return isAbcPage (s) ? Rect { rect.x + abcpage::kLevel.x, rect.y + abcpage::kLevel.y, abcpage::kLevel.w, abcpage::kLevel.h } : Rect { rect.right() - 210, rect.bottom() - 48, 202, 48 };
+}
 
 /** The preset of the bottom band of the screen of an instance. */
 inline const PanelPreset& fullPreset (Instance inst, Kind kind, bool noiseSample) noexcept
@@ -349,6 +412,59 @@ inline int topRowMembers (const FullState& s, int* out) noexcept
     return n;
 }
 
+/** The warp block of the page of A / B / C at (column, row): the type's choice text, the amount dial (it stays while the warp does not apply, read-only) and the phase dial (only while the warp applies). */
+inline void layoutAbcWarp (const Rect& rect, int col, int row, Rect& amount, Rect& phase, Rect& type) noexcept
+{
+    namespace a = abcpage;
+    const Rect b = a::blockAt (col, row);
+    const auto move = [&] (const Rect& r) { return Rect { r.x + rect.x, r.y + rect.y, r.w, r.h }; };
+    amount = move (a::dualOf (b, 0));
+    phase = move (a::dualOf (b, 1));
+    type = move (a::choiceOf (b));
+}
+
+/** The items of a preset on the page of A / B / C, in the blocks of `abcpage` (wavetable, sample, spectral, multisample: UNISON (DETUNE, BLEND, voices), PHASE (wavetable), WARP 1, WARP 2 / granular: GRAIN (DENS, LENGTH),
+    RANDOM (OFFSET, DIR), the WARP type, PITCH). The warp amount dials keep their place whatever the warp state is (they are read-only while the type is None). */
+inline PanelCells layoutAbcCells (const PanelPreset& p, Kind kind, const Rect& rect, bool warpSingle, const bool* /*warpApplies*/) noexcept
+{
+    namespace a = abcpage;
+    (void) kind;
+    PanelCells c;
+    const auto move = [&] (const Rect& r) { return Rect { r.x + rect.x, r.y + rect.y, r.w, r.h }; };
+    c.unisonGear = move (a::kDetail);   // DETAIL (the unison page); the granular page shows it as UNISON
+    c.blend = move (a::dualOf (a::blockAt (0), 1));
+    for (int i = 0; i < p.numItems && i < kMaxItems; ++i)
+    {
+        switch (p.items[i].slot)
+        {
+            case PanelSlot::Unison:
+                c.unisonCount = move (a::choiceOf (a::blockAt (0)));
+                c.item[i] = c.unisonCount;
+                break;
+            case PanelSlot::Detune: c.item[i] = move (a::dualOf (a::blockAt (0), 0)); break;
+            case PanelSlot::Warp:
+            {
+                layoutAbcWarp (rect, 0, 1, c.warpAmount[0], c.warpPhase[0], c.warpType[0]);
+                c.item[i] = move (a::blockAt (2));
+                if (! warpSingle)
+                {
+                    layoutAbcWarp (rect, 1, 1, c.warpAmount[1], c.warpPhase[1], c.warpType[1]);
+                    c.item[i] = Rect::unite (c.item[i], move (a::blockAt (3)));
+                }
+                break;
+            }
+            case PanelSlot::Dens: c.item[i] = move (a::pairOf (a::blockAt (0), 0)); break;
+            case PanelSlot::Length: c.item[i] = move (a::pairOf (a::blockAt (0), 1)); break;
+            case PanelSlot::WarpMenu: c.item[i] = move ({ a::blockAt (2).x, a::blockAt (2).y + (a::kBlockH - a::kWarpH) / 2, a::kWarpTypeW, a::kWarpH }); break;
+            case PanelSlot::Offset: c.item[i] = move (a::pairOf (a::blockAt (1), 0)); break;
+            case PanelSlot::Dir: c.item[i] = move (a::pairOf (a::blockAt (1), 1)); break;
+            case PanelSlot::Pitch: c.item[i] = move ({ a::blockAt (3).x, a::blockAt (3).y + (a::kBlockH - a::kSideDialH) / 2, a::kSideDialW, a::kSideDialH }); break;
+            default: break;   // FIN: the tune card's
+        }
+    }
+    return c;
+}
+
 inline FullLayout layoutFull (const Rect& rect, const FullState& s, const bool* warpApplies = nullptr) noexcept
 {
     FullLayout L;
@@ -368,22 +484,38 @@ inline FullLayout layoutFull (const Rect& rect, const FullState& s, const bool* 
     if (s.nativeSelector)
         L.selectorArea = {};   // a page of a tab has no strip: the hardware sub-tab names the oscillator
     const bool column = s.nativeSelector && tune;
+    const bool page = isAbcPage (s);
     L.top = column ? Rect { rect.x, rect.y, W, 194 } : r[2];
     // ---- the top row
     const bool waveTools = column && s.kind == Kind::Wavetable && abc;
     if (column)
     {
         const int x = L.top.x, y = L.top.y, right = L.top.right() - 286;
-        // the cells of the Header component (skin: oscHeaderAbc, components/native/header, example osc-abc): content row 40 px at y + 8, TYPE 220, SOURCE 664, BROWSE 83, one 8 px gap each
+        // the cells of the Header component (skin: oscHeaderAbc, components/native/header): content row 40 px at y + 8, TYPE 220, SOURCE 580, OPTIONS 83, DETAIL 76, ROUTE 150, 8 px gaps
         L.tSelector = { x + 131, y + 8, 220, 40 };
-        L.tSource = { x + 359, y + 8, 755, 40 };
-        L.tSourceStepper = { L.tSource.x, L.tSource.y, 664, 40 };
-        L.tSourceDropdown = { x + 1031, y + 8, 83, 40 };
-        L.tPos = { right, y + 92, waveTools ? 146 : 278, 48 };
-        L.tWaveMap = { right + 150, y + 92, 128, 48 };
-        L.tStartPhase = { right, y + 146, 136, 48 };
-        L.tRandomPhase = { right + 140, y + 146, 138, 48 };
-        L.tOct = { right, y + 204, 64, 48 };
+        L.tSource = page ? Rect { x + 359, y + 8, 580, 40 } : Rect { x + 359, y + 8, 755, 40 };
+        if (page)
+        {
+            // the right column and the bottom row (abcpage): position dial + MAP in the right column, PHASE / RAND in block 1 of the bottom row
+            namespace a = abcpage;
+            L.tPos = { x + (waveTools ? a::kFrame.x : a::kScan.x), y + a::kFrame.y, waveTools ? a::kFrame.w : a::kScan.w, a::kFrame.h };
+            L.tWaveMap = { x + a::kMap.x, y + a::kMap.y, a::kMap.w, a::kMap.h };
+            const Rect phase = a::blockAt (1);   // the PHASE block: PHASE and RAND side by side
+            const Rect first = a::pairOf (phase, 0), second = a::pairOf (phase, 1);
+            L.tStartPhase = { x + first.x, y + first.y, first.w, first.h };
+            L.tRandomPhase = { x + second.x, y + second.y, second.w, second.h };
+            if (s.kind == Kind::Multisample)   // the multisample page has RAND only: its dial stands at the left of the block
+                L.tRandomPhase = { x + first.x, y + first.y, first.w, first.h };
+            L.tOct = { x + a::kTuneOct.x, y + a::kTuneOct.y, a::kTuneOct.w, a::kTuneOct.h };
+        }
+        else
+        {
+            L.tPos = { right, y + 92, waveTools ? 146 : 278, 48 };
+            L.tWaveMap = { right + 150, y + 92, 128, 48 };
+            L.tStartPhase = { right, y + 146, 136, 48 };
+            L.tRandomPhase = { right + 140, y + 146, 138, 48 };
+            L.tOct = { right, y + 204, 64, 48 };
+        }
     }
     else
     {
@@ -416,11 +548,7 @@ inline FullLayout layoutFull (const Rect& rect, const FullState& s, const bool* 
                 switch (members[i])
                 {
                     case kTopSelector: L.tSelector = cell; break;
-                    case kTopSource:
-                        L.tSource = cell;
-                        L.tSourceStepper = { cell.x, cell.y, std::max (0, cell.w - kGap - 56), cell.h };
-                        L.tSourceDropdown = { cell.right() - 56, cell.y, 56, cell.h };
-                        break;
+                    case kTopSource: L.tSource = cell; break;
                     case kTopPos: L.tPos = cell; break;
                     case kTopOct: L.tOct = cell; break;
                     case kTopKind: L.tKind = cell; break;
@@ -430,22 +558,29 @@ inline FullLayout layoutFull (const Rect& rect, const FullState& s, const bool* 
         }
     }
     const int routeH = s.nativeRouting ? 48 : 56;
-    L.routingArea = { r[3].x, topR.y + (topH - routeH) / 2, r[3].w, routeH };
-    L.mix = { r[3].x, topR.y + 7, r[3].w, topH - 14 };
+    L.routingArea = page ? Rect { rect.x + 1122, rect.y + 8, 150, 40 } : Rect { r[3].x, topR.y + (topH - routeH) / 2, r[3].w, routeH };
     const int gap = kGap + 4;
     const int panelY = rect.bottom() - (s.nativeSelector ? 48 : isTab ? 0 : m) - bottomH;
     const int midY = column ? rect.y + 64 : L.top.bottom() + gap;
     L.display = { rect.x + m, midY, W - 2 * m, std::max (0, panelY - gap - midY) };
-    if (tune)
-        L.display.w = tuneAreaAt (rect.x, rect.y).x - m - L.display.x;
+    if (page)
+        L.display = { rect.x + abcpage::kDisplay.x, rect.y + abcpage::kDisplay.y, abcpage::kDisplay.w, abcpage::kDisplay.h };
+    else if (tune)
+        L.display.w = legacyTuneAreaAt (rect.x, rect.y).x - m - L.display.x;
     L.power = ui::playrows::powerRect (column ? Rect { rect.x + 50, rect.y, L.display.w, 64 } : L.display);
-    L.panel = { rect.x + m, panelY, W - 2 * m - (noise ? 0 : kMoreW + m), bottomH };
-    const Rect card = tuneAreaAt (rect.x, rect.y);
-    L.more = tune ? Rect { card.x + 143, card.y + 98, 125, 48 } : Rect { rect.right() - m - kMoreW, panelY + kBlockTitleH, kMoreW, 72 };
-    L.subBlend = { rect.right() - m - kMoreW, panelY + kBlockTitleH, kMoreW, bottomH - kBlockTitleH - kBlockPad };
+    L.panel = { rect.x + m, panelY, W - 2 * m - (noise ? 0 : kSideW + m), bottomH };
+    if (page)
+        L.panel = { rect.x + abcpage::kRows.x, rect.y + abcpage::kRows.y, abcpage::kRows.w, abcpage::kRows.h };
+    L.subBlend = { rect.right() - m - kSideW, panelY + kBlockTitleH, kSideW, bottomH - kBlockTitleH - kBlockPad };
     L.preset = &fullPreset (s.inst, s.kind, s.noiseSample);
-    L.warpSingle = abc && s.kind != Kind::Wavetable;   // the default view of the other types has warp 1 only (warp 2 is behind MORE)
-    L.cells = layoutPanel (*L.preset, L.panel, L.warpSingle, warpApplies);
+    L.warpSingle = abc && s.kind != Kind::Wavetable && ! page;   // the old screens of the other types show warp 1 only; the page of A / B / C shows both warps of every type that has them
+    L.cells = page ? layoutAbcCells (*L.preset, s.kind, rect, L.warpSingle, warpApplies) : layoutPanel (*L.preset, L.panel, L.warpSingle, warpApplies);
+    if (page)
+        for (int e = 0; e < abcpage::kExtras; ++e)
+        {
+            const Rect r = abcpage::extraRect (static_cast<int> (s.kind), e);
+            L.extra[e] = r.empty() ? Rect {} : Rect { rect.x + r.x, rect.y + r.y, r.w, r.h };
+        }
     return L;
 }
 

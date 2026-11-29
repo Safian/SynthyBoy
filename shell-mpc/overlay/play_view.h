@@ -613,6 +613,7 @@ private:
         listOsc_ = sel_[0];
         listType_ = osc_->typeRaw();
         listLfo_ = uibind::selectedLfo (io);
+        listCurrent_ = current;
         list_.restart();
         list_.showRow (current);
     }
@@ -667,6 +668,7 @@ private:
             data.header = src.header;
             data.items = src.items;
             data.count = src.count;
+            data.current = src.current;
             data.headerBack = src.headerBack;
             data.allRowsOpenLevel = src.allRowsOpenLevel;
             data.rowOpensLevel = src.rowOpensLevel;
@@ -675,6 +677,7 @@ private:
         {
             data.items = listNames_.data();
             data.count = static_cast<int> (listNames_.size());
+            data.current = listCurrent_;
         }
         const std::string header = src.header != nullptr ? src.header : "";
         bool close = false, moved = false;
@@ -683,18 +686,19 @@ private:
             {
                 if (source)
                 {
-                    close = osc_->chooseCompactSourceRow (row, io);
+                    if (osc_->chooseCompactSourceRow (row, io))
+                        osc_->setCompactSourceCurrent (row);
                     const auto now = osc_->compactSourceList();
-                    moved = ! close && (now.count != src.count || header != (now.header != nullptr ? now.header : ""));   // a category or folder opened (a refused row stays where it is)
+                    moved = now.count != src.count || header != (now.header != nullptr ? now.header : "");
                 }
                 else
                 {
                     applyListRow (row, data.count, io, stack);
-                    close = true;
+                    listCurrent_ = row;
                 }
             },
-            [&] { close = true; },                                                                 // Back: tap beside the panel closes without a change
-            [&] { moved = source && osc_->compactSourceUp (io); });                               // the header back arrow: up one level (nothing at the top level)
+            [&] { close = true; },
+            [&] { moved = source && osc_->compactSourceUp (io); });
         if (close)
             closeList();
         else if (moved)
@@ -735,9 +739,11 @@ private:
         if (listCode_ == nativeui::playlist::Source && osc_ != nullptr)
             osc_->closeCompactSourceList();
         listCode_ = nativeui::playlist::None;
+        listCurrent_ = -1;
         listIo_ = nullptr;
         listNames_.clear();
     }
+    bool hasOpenList() const noexcept { return listCode_ != nativeui::playlist::None; }
 
     const ui::lfodisplay::Data* pageLfoData() const noexcept
     {
@@ -854,8 +860,9 @@ private:
     int envDotPx_ = -1, lfoCursorPx_ = -1;
     double envDotX_ = 0.0;
     float lfoCursorX_ = -1.0f;
-    NativeListCells list_;                 // the open Play list (the modulation picker's cells, the skin modal nativeListModal)
+    NativeListCells list_;                 // the open Play list (nativeListOverlay)
     int listCode_ = 0;                     // nativeui::playlist::Code of the open list, 0: none
+    int listCurrent_ = -1;                 // current choice row of a flat Play list
     IInstanceView* listIo_ = nullptr;      // the instance the list is published to
     uint64_t listPreset_ = 0;
     int listOsc_ = 0, listType_ = 0, listLfo_ = 0, listParam_ = -1;   // what the list was opened for (a change closes it); the parameter of a choice list

@@ -192,6 +192,19 @@ public:
 
     void setNativeActionPopup (int action) noexcept override { actionPopup (ui_, io_, action, 0); }
 
+    void closePopupList (UiStack& stack, mpckit::IInstance& inst) override
+    {
+        closeList (ui_, stack, static_cast<typename Hooks::Instance&> (inst), 0);
+    }
+
+    template <class U, class I>
+    static auto closeList (U& u, UiStack& stack, I& io, int) -> decltype (u.closePopupList (stack, io), void())
+    {
+        u.closePopupList (stack, io);
+    }
+    template <class U, class I>
+    static void closeList (U&, UiStack&, I&, long) {}
+
     template <class U, class I>
     static auto actionPopup (U& u, I* io, int action, int) noexcept -> decltype (u.setNativeActionPopup (*io, action), void())
     {

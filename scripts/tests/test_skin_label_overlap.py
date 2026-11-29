@@ -186,6 +186,104 @@ class TestSkinLabelOverlap(unittest.TestCase):
             )
             self.assertIn("Tab1\tBtn [10 10 100 40]\tCover [10 10 100 40]\tTUI.json:tab:Tab1", proc.stdout)
 
+    def test_popup_list_overlay_and_openers(self):
+        from PIL import Image
+
+        findings = validator.Findings()
+        page = validator.load_skin_tui(ROOT / "skin" / "TUI.json", findings)
+        self.assertEqual(findings.errors, [])
+        pd = page["pageData"]
+        defs = {d["key"]: d["value"] for d in pd["componentDefinitions"]["localComponentDefinitions"]}
+
+        for obsolete in ("nativeListModal", "oscNativeList", "nativeListRow_640x72", "modNative_list_1200x56"):
+            self.assertNotIn(obsolete, defs)
+
+        row_def = defs["nativeListRow_426x72"]
+        self.assertEqual(row_def["actions"][0]["onAction"], "Enter Pressed")
+        self.assertEqual(row_def["actions"][0]["handler"], "Toggle Switch")
+        row_children = [c["componentData"] for c in row_def["componentsData"]]
+        self.assertEqual([c["name"] for c in row_children], ["Focus", "Current", "Value", "Arrow", "Tap"])
+        self.assertEqual(row_children[1]["data"]["image"], "osc_warp_row_selection.png")
+        self.assertEqual(row_children[-1]["type"], "Button")
+        self.assertEqual(row_def["componentsData"][-1]["bounds"]["acceptsHWFocus"], "No")
+
+        overlay_def = defs["nativeListOverlay"]
+        children = overlay_def["componentsData"]
+        self.assertEqual(children[0]["componentData"]["type"], "MenuOverlay")
+        self.assertEqual(children[0]["componentData"]["data"]["actions"][0]["handler"], "Focus Lost")
+        self.assertEqual(children[0]["bounds"]["bounds"], "0 0 1280 800")
+        self.assertEqual(children[0]["bounds"]["acceptsHWFocus"], "Yes")
+        # the popup's handle is the plugin's own (Parameter 3903) and has replacementStrings: the host closes the popup at a tap beside it only then (measured on the XL)
+        self.assertEqual({m["key"]: m["value"] for m in children[0]["handle remapping"]["map"]}, {"Data": "Parameter 3903"})
+        self.assertEqual(children[1]["componentData"]["name"], "panel")
+        self.assertEqual(children[1]["bounds"]["bounds"], "0 110 426 690")
+
+        names = [c["componentData"]["name"] for c in children]
+        self.assertEqual(names, ["overlay", "panel", "Title", "Title Deeper", "Back Arrow",
+                                 "Row 1", "Row 2", "Row 3", "Row 4", "Row 5", "Row 6", "Row 7",
+                                 "PREVIOUS", "NEXT"])
+        for k in range(7):
+            row_entry = children[5 + k]
+            self.assertEqual(row_entry["componentData"]["type"], "nativeListRow_426x72")
+            self.assertEqual(row_entry["bounds"]["bounds"], f"0 {174 + 72 * k} 426 72")
+            self.assertEqual(row_entry["bounds"]["acceptsHWFocus"], "Yes")
+            self.assertEqual(row_entry["bounds"]["additionalInvalidatingHandles"], [f"IndexedEnabling/1/2/Parameter {3590 + k}"])
+            rmap = {m["key"]: m["value"] for m in row_entry["handle remapping"]["map"]}
+            self.assertEqual(rmap["Current"], f"IndexedEnabling/1/2/Parameter {4077 + k}")
+            self.assertEqual(rmap["Arrow"], f"IndexedEnabling/1/2/Parameter {4017 + k}")
+        for nav_idx in (4, 12, 13):
+            self.assertEqual(children[nav_idx]["bounds"]["acceptsHWFocus"], "Yes")
+
+        sel_im = Image.open(ROOT / "skin" / "osc_warp_row_selection.png")
+        sel_im.verify()
+
+        for tab in pd["tabs"]:
+            for entry in tab["componentDefinition"]["componentsData"]:
+                self.assertNotIn(entry["componentData"]["type"], ("nativeListModal", "oscNativeList", "modNative_list_1200x56"))
+                self.assertNotIn("Parameter 3588", json.dumps(entry))
+
+    def test_validator_rejects_list_open_without_show_overlay(self):
+        findings = validator.Findings()
+        page = {
+            "replacementStrings": [
+                {"key": "Parameter 2937", "value": []},
+                {"key": "Parameter 2938", "value": []},
+            ],
+            "tabs": [],
+        }
+        defs = [
+            {
+                "key": "brokenOpener",
+                "value": {
+                    "actions": [],
+                    "componentsData": [
+                        {
+                            "componentData": {
+                                "name": "list open",
+                                "type": "Button",
+                                "data": {"handleName": "ListOpen"},
+                            }
+                        }
+                    ],
+                },
+            }
+        ]
+        validator.check_choice_lists(page, defs, findings)
+        self.assertTrue(any("without Mouse Down / Enter Pressed -> Show Overlay" in msg for _, msg in findings.errors))
+
+    def test_osc_header_has_no_browse_cell(self):
+        findings = validator.Findings()
+        page = validator.load_skin_tui(ROOT / "skin" / "TUI.json", findings)
+        self.assertEqual(findings.errors, [])
+        defs = page["pageData"]["componentDefinitions"]["localComponentDefinitions"]
+        for entry in defs:
+            if "Header" in entry["key"] or "header" in entry["key"]:
+                for child in entry["value"].get("componentsData", []):
+                    name = child["componentData"]["name"]
+                    self.assertNotIn("Browse", name)
+                    self.assertNotIn("BROWSE", name)
+                    self.assertNotEqual(child["componentData"]["type"], "oscHeaderBrowse")
+
 
 if __name__ == "__main__":
     unittest.main()

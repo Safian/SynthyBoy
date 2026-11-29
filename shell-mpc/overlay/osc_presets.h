@@ -9,7 +9,7 @@
 namespace synthyboy_mpc { namespace overlay { namespace oscmodel {
 
 /** The place of a part in a preset: the owner finds a child by it (`KnobPanel::part (slot)`). */
-enum class PanelSlot : uint8_t { WtPos, Unison, Detune, Blend, Warp, Pan, Level, WarpMenu, Scan, Dens, Length, Offset, Dir, Pitch, Filter,
+enum class PanelSlot : uint8_t { WtPos, Unison, Detune, Warp, WarpMenu, Scan, Dens, Length, Offset, Dir, Pitch, Filter,
                                  Mode, Stack, Width, Range, WtSpread, Warp1Spread, Warp2Spread, Amount, AmountRand, Skew, SkewRand, Shape, Timbre, Start, Delay, Attack, Hold, Decay, Sustain, Release, Override,
                                  NoiseType, NoiseStart, NoiseRand, NoiseLoop, NoiseBounce,
                                  NoiseStereo, NoiseEnv1,
@@ -17,7 +17,7 @@ enum class PanelSlot : uint8_t { WtPos, Unison, Detune, Blend, Warp, Pan, Level,
                                  SampleScan, SpecPos, Span,
                                  Fin, NoisePitch, NoiseFine, NoiseKey,
                                  Count };
-enum class PartKind : uint8_t { Dial, RandPair, Unison, WarpPair, Menu, Choice, Toggle, Number };   // Number: a whole-number field (FIN, the noise's PITCH and FINE)
+enum class PartKind : uint8_t { Dial, Unison, WarpPair, Menu, Choice, Toggle, Number };   // Number: a whole-number field (FIN, the noise's PITCH and FINE)
 
 /** One part of a preset: what, which slot, its label, and the cells it covers in the grid. */
 struct PanelItem
@@ -39,14 +39,14 @@ struct PanelBlock
     uint8_t firstRowH = 0;   // > 0: the first row of the block's inner grid is this many pixels high (a row of steppers), the other rows share the rest
 };
 
-/** A preset: the grid, the column before which the separator stands (-1: none; the column after it is the separated one), and the parts. */
+/** A preset: the grid and its parts. */
 /** The four values of one Q group by slot (Count = an empty place). */
 struct QSpec { PanelSlot slot[4]; };
 
 struct PanelPreset
 {
     const char* name;
-    int cols, rows, separatorBefore;
+    int cols, rows;
     const PanelItem* items;
     int numItems;
     const QSpec* q = nullptr;   // the Q groups of the preset (a DetailPage activates them one at a time)
@@ -127,7 +127,7 @@ constexpr PanelItem kSubFullItems[] = {
 constexpr PanelBlock kSubBlocks[] = { { "TUNE", 0, 0, 2, 1, 2, 1 }, { "BEHAVIOUR", 2, 0, 3, 1, 3, 1 } };
 constexpr QSpec kSubFullQ[] = { { { PanelSlot::SubCrs, PanelSlot::SubPhase, PanelSlot::Count, PanelSlot::Count } },
     { { PanelSlot::SubEnv1, PanelSlot::SubMono, PanelSlot::SubContig, PanelSlot::Count } } };
-constexpr PanelPreset kSubFull { "sub (full screen)", 5, 1, -1, kSubFullItems, 5, kSubFullQ, 2, 0, kSubBlocks, 2 };
+constexpr PanelPreset kSubFull { "sub (full screen)", 5, 1, kSubFullItems, 5, kSubFullQ, 2, 0, kSubBlocks, 2 };
 
 // Noise: compact tuning and character groups; sample mode adds playback.
 constexpr PanelItem kNoiseGenItems[] = {
@@ -142,7 +142,7 @@ constexpr PanelItem kNoiseGenItems[] = {
 constexpr PanelBlock kNoiseGenBlocks[] = { { "TUNE", 0, 0, 3, 1, 3, 1 }, { "CHARACTER", 3, 0, 4, 1, 4, 1 } };
 constexpr QSpec kNoiseGenQ[] = { { { PanelSlot::NoisePitch, PanelSlot::NoiseFine, PanelSlot::NoiseKey, PanelSlot::Count } },
     { { PanelSlot::Filter, PanelSlot::NoiseStereo, PanelSlot::NoiseEnv1, PanelSlot::SubBlend } } };
-constexpr PanelPreset kNoiseGenFull { "noise (full screen, generated)", 7, 1, -1, kNoiseGenItems, 7, kNoiseGenQ, 2, 0, kNoiseGenBlocks, 2 };
+constexpr PanelPreset kNoiseGenFull { "noise (full screen, generated)", 7, 1, kNoiseGenItems, 7, kNoiseGenQ, 2, 0, kNoiseGenBlocks, 2 };
 constexpr PanelItem kNoiseSampleItems[] = {
     kNoiseGenItems[0], kNoiseGenItems[1], kNoiseGenItems[2], kNoiseGenItems[3],
     kNoiseGenItems[4], kNoiseGenItems[5], kNoiseGenItems[6],
@@ -154,11 +154,11 @@ constexpr PanelItem kNoiseSampleItems[] = {
 constexpr PanelBlock kNoiseSampleBlocks[] = { { "TUNE", 0, 0, 3, 1, 3, 1 }, { "CHARACTER", 3, 0, 4, 1, 4, 1 }, { "PLAYBACK", 7, 0, 4, 1, 4, 1 } };
 constexpr QSpec kNoiseSampleQ[] = { kNoiseGenQ[0], kNoiseGenQ[1],
     { { PanelSlot::NoiseStart, PanelSlot::NoiseRand, PanelSlot::NoiseLoop, PanelSlot::NoiseBounce } } };
-constexpr PanelPreset kNoiseSampleFull { "noise (full screen, sample)", 11, 1, -1, kNoiseSampleItems, 11, kNoiseSampleQ, 3, 0, kNoiseSampleBlocks, 3 };
+constexpr PanelPreset kNoiseSampleFull { "noise (full screen, sample)", 11, 1, kNoiseSampleItems, 11, kNoiseSampleQ, 3, 0, kNoiseSampleBlocks, 3 };
 
-constexpr PanelPreset kWavetableFull { "wavetable (full screen)", 2, 1, -1, kWavetableFullItems, 4, kWavetableFullQ, 1, 0, kWavetableBlocks, 2 };
-constexpr PanelPreset kGranularFull { "granular (full screen)", 7, 1, -1, kGranularFullItems, 7, kGranularFullQ, 2, 0, kGranularBlocks, 2 };
-constexpr PanelPreset kMultisampleFull { "multisample (full screen)", 2, 1, -1, kWavetableFullItems, 4, kWavetableFullQ, 1, 0, kWavetableBlocks, 2 };
+constexpr PanelPreset kWavetableFull { "wavetable (full screen)", 2, 1, kWavetableFullItems, 4, kWavetableFullQ, 1, 0, kWavetableBlocks, 2 };
+constexpr PanelPreset kGranularFull { "granular (full screen)", 7, 1, kGranularFullItems, 7, kGranularFullQ, 2, 0, kGranularBlocks, 2 };
+constexpr PanelPreset kMultisampleFull { "multisample (full screen)", 2, 1, kWavetableFullItems, 4, kWavetableFullQ, 1, 0, kWavetableBlocks, 2 };
 // the DetailPages of the unison settings of the three types, and the envelope of the multisample oscillator
 constexpr PanelItem kUnisonMsItems[] = {
     { PartKind::Choice, PanelSlot::Mode, "MODE", 0, 0, 1, 1, false, 0 }, { PartKind::Choice, PanelSlot::Stack, "STACK", 1, 0, 1, 1, false, 0 },
@@ -183,13 +183,13 @@ constexpr PanelItem kEnvelopeItems[] = {
 };
 constexpr PanelBlock kEnvelopeBlocks[] = { { "TIMES", 0, 0, 1, 1, 4, 1 }, { "SUSTAIN AND RELEASE", 0, 1, 1, 1, 4, 1 } };
 constexpr QSpec kEnvelopeQ[] = { { { PanelSlot::Delay, PanelSlot::Attack, PanelSlot::Hold, PanelSlot::Decay } }, { { PanelSlot::Sustain, PanelSlot::Release, PanelSlot::Override, PanelSlot::Count } } };
-constexpr PanelPreset kUnisonDetailMultisample { "unison details (multisample)", 4, 1, -1, kUnisonMsItems, 6, kUnisonMsQ, 2, kUnisonDisplayH, kUnisonMsBlocks, 2 };
-constexpr PanelPreset kUnisonDetailGranular { "unison details (granular)", 4, 1, -1, kUnisonGrItems, 6, kUnisonGrQ, 2, kUnisonDisplayH, kUnisonGrBlocks, 2 };
-constexpr PanelPreset kSampleFull { "sample (full screen)", 2, 1, -1, kWavetableFullItems, 4, kWavetableFullQ, 1, 0, kWavetableBlocks, 2 };
-constexpr PanelPreset kSpectralFull { "spectral (full screen)", 2, 1, -1, kSpectralFullItems, 3, kSpectralFullQ, 1, 0, kSpectralBlocks, 2 };
-constexpr PanelPreset kEnvelopeDetail { "multisample envelope", 1, 2, -1, kEnvelopeItems, 7, kEnvelopeQ, 2, 140, kEnvelopeBlocks, 2 };
-constexpr PanelPreset kUnisonDetail { "unison details", 5, 1, -1, kUnisonDetailItems, 7, kUnisonDetailQ, 2, kUnisonDisplayH, kUnisonDetailBlocks, 2 };
-constexpr PanelPreset kGrainDetail { "grain window", 1, 1, -1, kGrainDetailItems, 5, kGrainDetailQ, 2, 140, kGrainDetailBlocks, 1 };
+constexpr PanelPreset kUnisonDetailMultisample { "unison details (multisample)", 4, 1, kUnisonMsItems, 6, kUnisonMsQ, 2, kUnisonDisplayH, kUnisonMsBlocks, 2 };
+constexpr PanelPreset kUnisonDetailGranular { "unison details (granular)", 4, 1, kUnisonGrItems, 6, kUnisonGrQ, 2, kUnisonDisplayH, kUnisonGrBlocks, 2 };
+constexpr PanelPreset kSampleFull { "sample (full screen)", 2, 1, kWavetableFullItems, 4, kWavetableFullQ, 1, 0, kWavetableBlocks, 2 };
+constexpr PanelPreset kSpectralFull { "spectral (full screen)", 2, 1, kSpectralFullItems, 3, kSpectralFullQ, 1, 0, kSpectralBlocks, 2 };
+constexpr PanelPreset kEnvelopeDetail { "multisample envelope", 1, 2, kEnvelopeItems, 7, kEnvelopeQ, 2, 140, kEnvelopeBlocks, 2 };
+constexpr PanelPreset kUnisonDetail { "unison details", 5, 1, kUnisonDetailItems, 7, kUnisonDetailQ, 2, kUnisonDisplayH, kUnisonDetailBlocks, 2 };
+constexpr PanelPreset kGrainDetail { "grain window", 1, 1, kGrainDetailItems, 5, kGrainDetailQ, 2, 140, kGrainDetailBlocks, 1 };
 }
 
 }}} // namespace synthyboy_mpc::overlay::oscmodel

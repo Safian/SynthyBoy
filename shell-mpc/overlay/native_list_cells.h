@@ -26,6 +26,7 @@ public:
         const char* fallbackTitle = "";
         const char* const* items = nullptr;
         int count = 0;
+        int current = -1;
         bool headerBack = false;
         bool allRowsOpenLevel = false;
         const uint8_t* rowOpensLevel = nullptr;
@@ -57,8 +58,11 @@ public:
             mix (page.rows[row]);
             const bool opens = data.rowOpensLevel != nullptr ? data.rowOpensLevel[first_ + row] != 0 : data.allRowsOpenLevel;
             state.rowOpensLevel[row] = opens;
+            state.rowCurrent[row] = ! opens && (first_ + row) == data.current;
             if (opens)
                 signature = (signature ^ static_cast<uint32_t> (0x100u + row)) * 16777619u;
+            if (state.rowCurrent[row])
+                signature = (signature ^ static_cast<uint32_t> (0x200u + row)) * 16777619u;
         }
         signature = (signature ^ static_cast<uint32_t> (first_ * 4 + count * 64 + (data.headerBack ? 2 : 0))) * 16777619u;
         if (! published_ || signature != signature_)
@@ -84,7 +88,8 @@ public:
             float value = 0.0f;
             if (! inst.takeNativeModBoard (field, fields[field], value) || value < 0.5f)
                 continue;
-            inst.setNativeModBoard (0, nullptr);   // the gesture is used: new cells at the next update (an unused gesture of the old page cannot act on the new one)
+            // Bump serial_ so the next publish gets fresh cell codes while keeping layout 2 uninterrupted (the host popup stays open).
+            serial_ = (serial_ + 1) % 8000;
             if (field < nb::ListBack)
                 onRow (first_ + field - nb::ListRow);
             else if (field == nb::ListBack)

@@ -32,6 +32,23 @@
           "caption": "F1 ki, F2 be · 56 × 48 px"
         }
       ]
+    },
+    {
+      "heading": "Útvonalválasztó fejléc-változat (150 × 40 px, nyíl nélkül, középre zárt értékkel)",
+      "images": [
+        {
+          "presentation": "sample",
+          "file": "filter-selector-route-150x40.png",
+          "alt": "FilterSelector útvonal: Aktív útvonal (Filter 1)",
+          "caption": "Aktív útvonal (Filter 1) · 150 × 40 px"
+        },
+        {
+          "presentation": "sample",
+          "file": "filter-selector-route-150x40-off.png",
+          "alt": "FilterSelector útvonal: Kikapcsolt oszcillátor",
+          "caption": "Kikapcsolt oszcillátor · 150 × 40 px"
+        }
+      ]
     }
   ]
 }

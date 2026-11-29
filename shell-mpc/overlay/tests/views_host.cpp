@@ -924,8 +924,13 @@ int main()
         page.update (inst, stack, now, pin);
         const synthyboy_mpc::ui::Rect tr = page.wave3dToggleRect();
         const synthyboy_mpc::ui::Rect dr = page.ui().displayRect();
-        check (page.hasWave3dToggle() && tr.w == 56 && tr.h == 56 && tr.right() == dr.right() && tr.bottom() == dr.bottom(),
-               "OscPageUi shows 56x56 2D/3D toggle in bottom-right of display rect for multi-frame wavetable");
+        check (page.hasWave3dToggle() && tr.w >= 56 && tr.h >= 56 && tr.right() == dr.right() && tr.bottom() == dr.bottom() && dr.contains (tr.x, tr.y),
+               "OscPageUi shows >= 56x56 2D/3D toggle inside bottom-right of display rect for multi-frame wavetable");
+        const auto& look = synthyboy_mpc::ui::theme::L();
+        const int faceW = tr.w - 2 * look.gap;
+        for (int v : OscDisplay::kWaveViewCycle)
+            check (synthyboy_mpc::ui::Pen::textWidth (OscDisplay::waveViewName (v), look.fLabel) + 2 * look.gap <= static_cast<float> (faceW),
+                   std::string ("wave3dToggle fits view label ") + OscDisplay::waveViewName (v) + " without clipping");
         const int cx = tr.x + tr.w / 2, cy = tr.y + tr.h / 2;
         check (page.covers (cx, cy), "OscPageUi::covers returns true inside the toggle rect");
 
