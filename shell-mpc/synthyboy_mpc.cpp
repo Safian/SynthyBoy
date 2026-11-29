@@ -903,7 +903,7 @@ struct PluginInstance
         void wavetableSources (synthyboy::CatalogueSources& out) const override { inst.wavetableSourcesOf (out); }
         void requestWavetable (int osc, const synthyboy::ContentFileRef& ref) override { inst.requestWavetableLoad (osc, ref); }
         void cancelWavetable (int osc) override { inst.cancelWavetableLoad (osc); }
-        int takeWavetableSteps (int osc) noexcept override { return osc >= 1 && osc <= 3 ? inst.wtStepMail[osc - 1].exchange (0, std::memory_order_relaxed) : 0; }
+        int takeWavetableSteps (int osc) noexcept override { return osc >= 1 && osc <= 4 ? inst.wtStepMail[osc - 1].exchange (0, std::memory_order_relaxed) : 0; }
         void setLfoShape (int lfo, const synthyboy::ContentLfoShape& shape) override { inst.requestLfoShape (lfo, shape); }
         void setScalarCurve (int which, const std::vector<synthyboy::ContentPoint>& points) override { inst.requestScalarCurve (which, points); }
         void setFilterCurve (int filter, const std::vector<synthyboy::ContentFilterCurvePoint>& points, uint64_t generation) override
@@ -970,7 +970,7 @@ struct PluginInstance
         const synthyboy_mpc::overlay::OscContentSnapshot snapshot { std::make_shared<const synthyboy::StateContent> (content),
                                                                   engine ? engine->preparedOscContent() : nullptr };
         std::atomic_store (&overlayContent, std::make_shared<const synthyboy_mpc::overlay::OscContentSnapshot> (snapshot));
-        for (int o = 0; o < 3; ++o)   // the Q knob of a table stepper reads these (qWrite): a file table is loaded for the oscillator
+        for (int o = 0; o < 4; ++o)   // the Q knob of a table stepper reads these (qWrite): a file table is loaded for the oscillator
         {
             bool has = false;
             for (const synthyboy::ContentWavetable& w : content.wavetables)
@@ -998,8 +998,8 @@ struct PluginInstance
         std::string error;
     };
     uint64_t contentSerial = 0;
-    std::array<ContentRequest, 3> queuedContent {};
-    std::array<uint64_t, 3> latestContent {};
+    std::array<ContentRequest, 4> queuedContent {};
+    std::array<uint64_t, 4> latestContent {};
     ContentRequest activeContent;
     std::shared_ptr<const synthyboy_mpc::overlay::OscContentSnapshot> contentBaseline;
     std::future<ContentResult> contentJob;   // display thread only; drained before the instance can be reaped
@@ -1008,15 +1008,15 @@ struct PluginInstance
     std::atomic<long long> contentLoadFailedMs { 0 };
     std::set<std::string> contentPackRoots;
     std::atomic<bool> wtLoading { false };                     // a wavetable file is waiting to be loaded or is being loaded: the amber bar of the pages
-    std::atomic<int> wtStepMail[3] {};                         // the Q knob of an oscillator whose table is a file: steps (-1 / +1, summed) the overlay turns into "the previous / next file of the category"
-    std::atomic<bool> wtFileLoaded[3] {};                      // the content has a wavetable file for oscillator 1 .. 3 (set by publishOverlayContent)
+    std::atomic<int> wtStepMail[4] {};                         // the Q knob of an oscillator whose table is a file: steps (-1 / +1, summed) the overlay turns into "the previous / next file of the category"
+    std::atomic<bool> wtFileLoaded[4] {};                      // the content has a wavetable file for oscillator 1 .. 4 (set by publishOverlayContent)
     static int keyIndex (const char* key) noexcept { const synthyboy::ParamInfo* p = synthyboy::findParamByKey (key); return p != nullptr ? static_cast<int> (p - synthyboy::paramTable()) : -1; }
-    int wtParam[3] = { keyIndex ("osc1.wavetable"), keyIndex ("osc2.wavetable"), keyIndex ("osc3.wavetable") };
+    int wtParam[4] = { keyIndex ("osc1.wavetable"), keyIndex ("osc2.wavetable"), keyIndex ("osc3.wavetable"), keyIndex ("osc4.wavetable") };
     /** The Q knob's write of a table index. A stepped Q knob on oscN.wavetable while the oscillator plays a FILE table (the parameter is "Preset table" and the content has the file) does not move the parameter
         to the neighbouring built-in table: it leaves one step for the overlay, which loads the previous / next file of the category (wavetable_catalogue.h). Atomics only (the host's thread or the audio thread). */
     void qWrite (int t, float normalised) noexcept
     {
-        for (int o = 0; o < 3; ++o)
+        for (int o = 0; o < 4; ++o)
             if (t == wtParam[o] && t >= 0 && wtFileLoaded[o].load (std::memory_order_relaxed))
             {
                 const synthyboy::ParamInfo& info = synthyboy::paramTable()[t];
@@ -1064,7 +1064,7 @@ struct PluginInstance
     void queueContent (ContentRequest request)
     {
         std::lock_guard<std::mutex> g (contentReqMutex);
-        if (request.osc < 1 || request.osc > 3)
+        if (request.osc < 1 || request.osc > 4)
             return;
         request.serial = ++contentSerial;
         request.generation = stateGeneration.load (std::memory_order_acquire);
@@ -1090,7 +1090,7 @@ struct PluginInstance
     void cancelWavetableLoad (int osc)
     {
         std::lock_guard<std::mutex> g (contentReqMutex);
-        if (osc < 1 || osc > 3)
+        if (osc < 1 || osc > 4)
             return;
         const int slot = osc - 1;
         if (queuedContent[slot].serial && queuedContent[slot].kind == 0)
