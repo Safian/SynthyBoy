@@ -119,12 +119,16 @@ public:
     virtual bool takeNativePlayEnvLfo (const nativeui::playenvlfo::State&, int /*field*/, float& /*value*/) noexcept { return false; }
     virtual void setNativeFxCells (int /*layout*/, const nativeui::FxCell* /*cells*/) noexcept {}
     virtual bool takeNativeFxCell (int /*slot*/, const nativeui::FxCell& /*expected*/, float& /*value*/) noexcept { return false; }
+    virtual void setNativeFxChoices (const nativeui::ChoiceSlot* /*choices*/, int /*count*/) noexcept {}
+    virtual bool takeNativeFxChoice (int /*index*/, const nativeui::ChoiceSlot& /*expected*/, float& /*value*/) noexcept { return false; }
     virtual void setNativeFxHeader (const nativeui::fxheader::State&) noexcept {}
     virtual bool takeNativeFxHeader (int /*field*/, const nativeui::fxheader::State&, float& /*value*/) noexcept { return false; }
     virtual void setNativeFxChain (const nativeui::fxchain::State&) noexcept {}
     virtual bool takeNativeFxChain (int /*field*/, const nativeui::fxchain::State&, float& /*value*/) noexcept { return false; }
     virtual void setNativeFxBands (const nativeui::fxbands::State&) noexcept {}
     virtual bool takeNativeFxBands (int /*handle*/, const nativeui::fxbands::State&, float& /*value*/) noexcept { return false; }
+    /** The FX tab was left: all four FX banks + choices stay readable while writes are disarmed (page-load pattern rule 6). */
+    virtual void suspendNativeFx() noexcept {}
     virtual void setNativeFilterControls (int /*view*/, const nativeui::FxCell* /*cells*/, const float* /*curveValues*/, const int* /*indicators*/) noexcept {}
     virtual bool takeNativeFilterSlot (int /*slot*/, const nativeui::FxCell& /*expected*/, float& /*value*/) noexcept { return false; }
     virtual bool nativeMacroTargetsSupported() const noexcept { return false; }

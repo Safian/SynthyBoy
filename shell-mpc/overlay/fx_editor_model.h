@@ -40,66 +40,67 @@ class FxEditorModel
 {
 public:
     static constexpr int kMaxParams = synthyboy::kFxInstanceParams;   // 24
-    static constexpr int kMaxRows = ui::fxl::kMaxRows;                 // rows (blocks) of a table
-    static constexpr int kSel = kMaxParams;                            // the control number of the band selector in the cells (after the parameters' numbers)
-    // the geometry of the page (1280 x 628 tab; the chain bar of the native chain is 120 px high, the editor lies under it)
-    static constexpr int kTabY = 110, kTabH = 628, kHeaderH = 56, kQLane = 16, kMargin = 8, kChainBarH = 120;
-    static constexpr int kEditorY = kTabY + kMargin + kChainBarH + kMargin;
+    static constexpr int kMaxRows = ui::fxl::kMaxRows;                 // Q-Link rows (4 values each)
+    static constexpr int kSel = kMaxParams;                            // Compressor @band selector (Choice 2)
+    static constexpr int kTabY = 110, kTabW = 1280, kTabH = 628;
+    static constexpr int kHeaderH = 56, kMargin = 8, kChainBarH = 96;
+    static constexpr int kEditorY = kTabY + 168;                       // Effect panel top (tab y = 168 -> screen y = 278)
 
     // ---- the header of the page: the facts the native header publishes -----------------------------------------------------------------------------------------------------------------------------------------
     bool powerOn = true;
     int rackIndex = 0, rackCount = 3;
-    char notice[128] = {};                       // a line right of the effect's name ("content missing: <name>"); empty = none
-    ui::FxDisplay display;                       // the graph of the effect (EQ, compressor, delay, filter, distortion)
+    char notice[128] = {};                       // Convolve missing-content notice; empty = none
+    ui::FxDisplay display;                       // the graph of the effect (292x248 aperture)
     FxBandData bands;                            // the lanes of a splitter
 
     FxEditorModel() { setType (synthyboy::kFxTypeChorus, true); }
 
     void setCanvas (int w) noexcept { w_ = w; layout(); }
 
-    // ---- geometry -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-    ui::Rect editorRect() const noexcept { return { 0, kEditorY, w_, std::max (100, kTabY + kTabH - kEditorY) }; }
-    ui::Rect headerRect() const noexcept { return { kMargin, kEditorY + kMargin, w_ - 2 * kMargin, kHeaderH }; }
-    ui::Rect powerRect() const noexcept { const auto hd = headerRect(); return { hd.x, hd.y, 56, kHeaderH }; }
-    ui::Rect removeRect() const noexcept { const auto hd = headerRect(); return { hd.right() - 130, hd.y, 130, kHeaderH }; }
-    ui::Rect rackRect() const noexcept { const auto hd = headerRect(); return { hd.right() - 130 - 6 - 230, hd.y, 230, kHeaderH }; }
-    ui::Rect tabsRect() const noexcept { const auto hd = headerRect(); return { hd.x, hd.bottom() + kMargin, std::min (600, hd.w), 56 }; }
-    ui::Rect pathRect() const noexcept
-    {
-        const int x = powerRect().right() + 14;
-        return { x, powerRect().y, std::max (0, rackRect().x - x - 8), 18 };
-    }
-    ui::Rect nameRect() const noexcept { const auto path = pathRect(); return { path.x, path.y + 14, path.w, kHeaderH - 14 }; }
-    ui::Rect noticeRect() const noexcept
-    {
-        const auto path = pathRect();
-        const int x = path.x + static_cast<int> (std::ceil (ui::Pen::textWidth (name_, ui::theme::L().fTitle))) + 24;
-        return { x, path.y, std::max (0, rackRect().x - 8 - x), kHeaderH };
-    }
+    // ---- fixed 1280x628 geometry -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+    ui::Rect editorRect() const noexcept { return { kMargin, kEditorY, std::max (100, w_ - 2 * kMargin), 452 }; }
+    ui::Rect panelHeaderRect() const noexcept { const auto ed = editorRect(); return { ed.x, ed.y, ed.w, kHeaderH }; }
     ui::Rect displayRect() const noexcept { return displayRect_; }
+    static constexpr ui::Rect choiceRect (int index) noexcept
+    {
+        return index >= 0 && index < nativeui::kFxChoices
+            ? ui::Rect { 24, kTabY + 240 + index * 80, 204, 64 }
+            : ui::Rect {};
+    }
+    static constexpr ui::Rect slotRect (int slot) noexcept
+    {
+        return slot >= 0 && slot < nativeui::kFxSlotCount
+            ? ui::Rect { 552 + (slot % 5) * 142, kTabY + 240 + (slot / 5) * 180, 136, 164 }
+            : ui::Rect {};
+    }
+    static constexpr ui::Rect bandLaneRect (int lane) noexcept
+    {
+        return lane >= 0 && lane < FxBandData::kMaxBands
+            ? ui::Rect { 16, kTabY + 232 + lane * 70, 1248, 64 }
+            : ui::Rect {};
+    }
 
-    /** Calls `visit` with the rectangle of every native control of the page (they stay open in the overlay's ground). */
+    /** Calls `visit` with the rectangle of every native control of the panel (displayRect stays open). */
     template <typename Visit>
     void visitNativeControls (Visit&& visit) const
     {
-        visit (powerRect());
-        visit (nameRect());
-        visit (pathRect());
-        visit (noticeRect());
-        if (moduleEnabled_)
+        if (nativeLayout() == 0)
+            return;
+        visit (panelHeaderRect());
+        if (hasBands())
         {
-            visit (rackRect());
-            if (removable_)
-                visit (removeRect());
+            for (int l = 0; l < bands.numBands; ++l)
+                visit (bandLaneRect (l));
         }
-        if (numPages() > 1)
-            visit (tabsRect());
-        if (nativeBandShown())
-            visit (nativeBandRect());
-        for (int r = 0; r < rowsOnPage(); ++r)
-            for (int c = 0; c < 4; ++c)
-                if (nativeKindOf (controlInCell (firstRowOfPage() + r, c)) != nativeui::kFxHidden)
-                    visit (cellRect (r, c));
+        else
+        {
+            for (int c = 0; c < nativeui::kFxChoices; ++c)
+                if (choiceControl (c) >= 0)
+                    visit (choiceRect (c));
+        }
+        for (int s = 0; s < nativeui::kFxSlotCount; ++s)
+            if (slotControl (s) >= 0)
+                visit (slotRect (s));
     }
     bool isNativeControl (int x, int y) const noexcept
     {
@@ -108,35 +109,21 @@ public:
         return found;
     }
 
-    /** The native layout of the page (1 .. kFxLayoutLast, 0 = none): by the top of the cells and the rows of the panel (or, side by side with the display, the lines of the rows). */
+    /** The native layout of the page: 0 = Empty, 1 = EffectPanel, 2 = SplitterLanes. */
     int nativeLayout() const noexcept
     {
-        const int top = knobArea_.y - kTabY;
-        const bool side = sideMode();
-        for (int i = 0; i < nativeui::kFxLayoutLast; ++i)
-        {
-            const nativeui::FxLayout& g = nativeui::kFxLayouts[i];
-            if (g.top != top || (g.side != 0) != side)
-                continue;
-            if (! side)
-            {
-                if (g.rows == rowsPerPage())
-                    return i + 1;
-                continue;
-            }
-            bool same = g.rows == rowsOnPage();   // a side layout is named by the lines of the rows that are on the panel now
-            for (int r = 0; same && r < rowsOnPage(); ++r)
-                same = r < 4 && g.lines[r] == sideLines (firstRowOfPage() + r);
-            if (same)
-                return i + 1;
-        }
-        return 0;
+        if (! resolved_ || kind_ <= 0)
+            return 0;
+        return hasBands() ? 2 : 1;
     }
-    /** The kind of native cell a control is (nativeui::kFxHidden: none now). */
+
+    /** The kind of native cell a control in Slot[0..9] or Choice[0..3] is (nativeui::kFxHidden: none now). */
     int nativeKindOf (int control) const noexcept
     {
         if (! isLive (control) || nativeLayout() == 0)
             return nativeui::kFxHidden;
+        if (control == kSel)
+            return nativeui::kFxDial;
         const auto& pi = *infoOf (control);
         switch (baseKind (control))
         {
@@ -145,44 +132,33 @@ public:
             default: return nativeui::fxDomainKind (pi, styleModel_);
         }
     }
-    /** DISPLAY LEFT, CONTROLS RIGHT (the table's `side` flag): only when the rows of the panel fit the height at the right. */
-    bool sideMode() const noexcept { return lay_->side && lay_->displayH > 0 && display.kind != ui::FxDisplay::Kind::None && sideFits(); }
-    int sideHeight() const noexcept
+
+    /** Live control in panel Choice slot `index` (0..3); returns kSel for Compressor @band, or -1 if hidden. */
+    int choiceControl (int index) const noexcept
     {
-        int h = 0;
-        for (int r = 0; r < rowsOnPage(); ++r)
-            h += kQLane + nativeui::kFxSideLine * sideLines (firstRowOfPage() + r);
-        return h;
-    }
-    bool sideFits() const noexcept
-    {
-        const int top = kEditorY + kMargin + kHeaderH + kMargin + (numPages() > 1 ? 64 : 0);
-        return rowsOnPage() > 0 && sideHeight() <= editorRect().bottom() - kMargin - top;
-    }
-    /** The lines of a row of a side page: two cells to a line, by the cells of its table row (stable while controls hide). */
-    int sideLines (int visRow) const noexcept
-    {
-        if (visRow < 0 || visRow >= numVis_)
-            return 1;
-        int n = 0;
-        for (const ui::fxl::Cell& c : lay_->row[vis_[visRow]].cell)
-            n += c.alt[0].key != nullptr ? 1 : 0;
-        return std::max (1, (n + 1) / 2);
-    }
-    ui::Rect cellRect (int row, int col) const noexcept
-    {
-        if (sideMode())
+        if (index < 0 || index >= nativeui::kFxChoices || page_ < 0 || page_ >= ui::fxl::kMaxPanels)
+            return -1;
+        for (int a = 0; a < ui::fxl::kAlts; ++a)
         {
-            const int first = firstRowOfPage();
-            int y = knobArea_.y;
-            for (int r = 0; r < row; ++r)
-                y += kQLane + nativeui::kFxSideLine * sideLines (first + r);
-            return { knobArea_.x + (col % 2) * nativeui::kFxSideStride, y + kQLane + (col / 2) * nativeui::kFxSideLine, nativeui::kFxSideCellW, nativeui::kFxSideLine };
+            const int p = panelChoice_[page_][index][a];
+            if (p >= 0 && isLive (p))
+                return p;
         }
-        const int gapX = 8, cellW = (knobArea_.w - 3 * gapX) / 4;
-        const int rowH = knobArea_.h / std::max (1, rowsPerPage());
-        const int x = knobArea_.x + col * (cellW + gapX);
-        return { x, knobArea_.y + row * rowH + kQLane, col == 3 ? knobArea_.right() - x : cellW, nativeui::fxStackedCellH (rowH) };
+        return -1;
+    }
+
+    /** Live control in panel Control Grid slot `slot` (0..9); returns -1 if hidden. */
+    int slotControl (int slot) const noexcept
+    {
+        if (slot < 0 || slot >= nativeui::kFxSlotCount || page_ < 0 || page_ >= ui::fxl::kMaxPanels)
+            return -1;
+        for (int a = 0; a < ui::fxl::kAlts; ++a)
+        {
+            const int p = panelSlot_[page_][slot][a];
+            if (p >= 0 && isLive (p))
+                return p;
+        }
+        return -1;
     }
 
     // ---- the effect on the page ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -192,20 +168,13 @@ public:
     int currentType() const noexcept { return kind_; }
     int numParams() const noexcept { return numParams_; }
     int numRows() const noexcept { return numVis_; }
-    int rowsPerPage() const noexcept
-    {
-        int rows = 0;
-        const auto panels = ui::fxl::panelsOf (kind_);
-        for (int r = 0; r < lay_->numRows; ++r)
-            rows += panels.rows[r] == page_;
-        return std::clamp (rows, 1, ui::fxl::kMaxPageRows);
-    }
-    int numPages() const noexcept { return ui::fxl::panelsOf (kind_).count; }
+    int numPages() const noexcept { return std::clamp (lay_->numPanels, 1, ui::fxl::kMaxPanels); }
     int pageIndex() const noexcept { return page_; }
+    const char* pageName (int p) const noexcept { return p >= 0 && p < numPages() && lay_->panel[p].name != nullptr ? lay_->panel[p].name : ""; }
     bool isMoreView() const noexcept { return page_ != 0; }
     int firstRowOfPage() const noexcept { return panelStart_[page_]; }
     int rowsOnPage() const noexcept { return panelStart_[page_ + 1] - panelStart_[page_]; }
-    bool hasDisplay() const noexcept { return hasBands() || (display.kind != ui::FxDisplay::Kind::None && (sideMode() || displayShown())); }
+    bool hasDisplay() const noexcept { return ! hasBands() && display.kind != ui::FxDisplay::Kind::None; }
     bool hasBands() const noexcept { return kind_ >= ui::fxl::kKindSplitterLh; }
     void setPath (const char* path) { ui::setText (path_, sizeof path_, path != nullptr ? path : ""); }
     const char* path() const noexcept { return path_; }
@@ -222,6 +191,11 @@ public:
     }
     void nameOf (int p, char* out, size_t cap) const
     {
+        if (p == kSel)
+        {
+            std::snprintf (out, cap, "%s", "BAND");
+            return;
+        }
         if (infoOf (p) == nullptr)
         {
             std::snprintf (out, cap, "%s", "");
@@ -229,16 +203,11 @@ public:
         }
         ui::fxl::controlName (*ctl_[p].alt, *ctl_[p].info, lay_->name, out, cap);
     }
-    bool isLive (int p) const noexcept { return p >= 0 && p < kMaxParams && ctl_[p].info != nullptr && ctl_[p].live; }
+    bool isLive (int p) const noexcept { return p >= 0 && p <= kSel && (p == kSel ? ctl_[p].alt != nullptr : ctl_[p].info != nullptr) && ctl_[p].live; }
     int controlInCell (int row, int col) const noexcept { return row >= 0 && row < numVis_ && col >= 0 && col < 4 ? shown_[vis_[row]][col] : -1; }
     /** The live control in a cell: the members of the Q group of the row. */
     int memberControl (int row, int col) const noexcept { const int p = controlInCell (row, col); return p >= 0 && p < kMaxParams && ctl_[p].live ? p : -1; }
-    bool nativeBandShown() const noexcept { return moduleEnabled_ && hasBandSel_ && bandsMode_ != 3 && ! isMoreView(); }
-    ui::Rect nativeBandRect() const noexcept
-    {
-        const int row = nativeBandShown() ? rowOfControl (kSel) : -1;
-        return row >= 0 ? cellRect (row, 3) : ui::Rect {};
-    }
+    bool nativeBandShown() const noexcept { return hasBandSel_ && bandsMode_ != 3 && page_ == 0; }
     /** The disabled bands of the selector as the native header publishes them: 4 (high) in Low band mode, 1 (low) in High band mode, else 0. */
     int bandDisabledMask() const noexcept { return (bandsMode_ == 2 ? 1 : 0) | (bandsMode_ == 1 ? 4 : 0); }
     int effectiveBand() const noexcept { return effBand_; }
@@ -278,7 +247,7 @@ public:
         return Kind::Choice;
     }
 
-    /** Disables the editing of the effect's parameters while POWER and the panel navigation stay (the module is off). */
+    /** Disables the editing of the effect's parameters while POWER and panel navigation stay (the module is off). */
     void setModuleEnabled (bool on)
     {
         const bool changed = on != moduleEnabled_;
@@ -360,63 +329,88 @@ private:
     {
         const synthyboy::ParamInfo* info = nullptr;
         const ui::fxl::Alt* alt = nullptr;
-        int row = -1, col = -1, slot = -1;
         bool live = true;
         Kind kind = Kind::Dial;
     };
 
-    /** The controls of the table: the engine's parameter of every key, numbered like the parameters of the type's own list (so that control p of a type of the pool IS its parameter p), the ones the type's list does not
-        have (the splitters, the force enable of the reverb) after them. */
+    int registerAlt (const synthyboy::FxTypeDescriptor& desc, int& nextExtra, const ui::fxl::Alt& alt) noexcept
+    {
+        if (alt.key == nullptr)
+            return -1;
+        if (ui::fxl::isView (alt.key))
+        {
+            ctl_[kSel].alt = &alt;
+            hasBandSel_ = true;
+            return kSel;
+        }
+        const synthyboy::ParamInfo* pi = synthyboy::findParamByKey (alt.key);
+        if (pi == nullptr)
+            return -1;
+        const int tableIdx = static_cast<int> (pi - synthyboy::paramTable());
+        int p = -1;
+        for (int q = 0; q < desc.count; ++q)
+            if (desc.source[q] == tableIdx)
+                p = q;
+        if (p < 0)
+        {
+            for (int q = desc.count; q < nextExtra && q < kMaxParams; ++q)
+                if (ctl_[q].info == pi)
+                    p = q;
+            if (p < 0)
+                p = nextExtra++;
+        }
+        if (p >= kMaxParams)
+            return -1;
+        if (ctl_[p].info == nullptr)
+        {
+            ctl_[p].info = pi;
+            ctl_[p].alt = &alt;
+            numParams_ = std::max (numParams_, p + 1);
+        }
+        else if (ctl_[p].alt == nullptr || (ctl_[p].alt->name == nullptr && alt.name != nullptr))
+        {
+            ctl_[p].alt = &alt;
+        }
+        return p;
+    }
+
+    /** Resolve all panel Choices, panel Slots, and Q-Link rows for this effect kind. */
     void resolve()
     {
         for (Ctl& c : ctl_)
             c = Ctl {};
-        bandSel_ = 1;   // the middle band: the one every band mode has
+        bandSel_ = 1;
         for (auto& r : cellCtl_)
             for (auto& c : r)
                 for (int& a : c)
+                    a = -1;
+        for (auto& pan : panelChoice_)
+            for (auto& c : pan)
+                for (int& a : c)
+                    a = -1;
+        for (auto& pan : panelSlot_)
+            for (auto& s : pan)
+                for (int& a : s)
                     a = -1;
         hasBandSel_ = false;
         const synthyboy::FxTypeDescriptor& desc = synthyboy::fxTypeDescriptor (kind_ < synthyboy::kNumFxInstanceTypes ? kind_ : 0);
         int nextExtra = desc.count;
         numParams_ = 0;
+
+        for (int pan = 0; pan < lay_->numPanels && pan < ui::fxl::kMaxPanels; ++pan)
+        {
+            for (int c = 0; c < ui::fxl::kPanelChoices; ++c)
+                for (int a = 0; a < ui::fxl::kAlts; ++a)
+                    panelChoice_[pan][c][a] = registerAlt (desc, nextExtra, lay_->panel[pan].choice[c].alt[a]);
+            for (int s = 0; s < ui::fxl::kPanelSlots; ++s)
+                for (int a = 0; a < ui::fxl::kAlts; ++a)
+                    panelSlot_[pan][s][a] = registerAlt (desc, nextExtra, lay_->panel[pan].slot[s].alt[a]);
+        }
         for (int r = 0; r < lay_->numRows; ++r)
             for (int c = 0; c < 4; ++c)
                 for (int a = 0; a < ui::fxl::kAlts; ++a)
-                {
-                    const ui::fxl::Alt& alt = lay_->row[r].cell[c].alt[a];
-                    if (alt.key == nullptr)
-                        continue;
-                    if (ui::fxl::isView (alt.key))   // the view-local selector: a cell, not an engine parameter
-                    {
-                        ctl_[kSel].alt = &alt;
-                        ctl_[kSel].row = r;
-                        ctl_[kSel].col = c;
-                        ctl_[kSel].slot = a;
-                        cellCtl_[r][c][a] = kSel;
-                        hasBandSel_ = true;
-                        continue;
-                    }
-                    const synthyboy::ParamInfo* pi = synthyboy::findParamByKey (alt.key);
-                    if (pi == nullptr)
-                        continue;
-                    const int tableIdx = static_cast<int> (pi - synthyboy::paramTable());
-                    int p = -1;
-                    for (int q = 0; q < desc.count; ++q)
-                        if (desc.source[q] == tableIdx)
-                            p = q;
-                    if (p < 0)
-                        p = nextExtra++;
-                    if (p >= kMaxParams)
-                        continue;
-                    ctl_[p].info = pi;
-                    ctl_[p].alt = &alt;
-                    ctl_[p].row = r;
-                    ctl_[p].col = c;
-                    ctl_[p].slot = a;
-                    cellCtl_[r][c][a] = p;
-                    numParams_ = std::max (numParams_, p + 1);
-                }
+                    cellCtl_[r][c][a] = registerAlt (desc, nextExtra, lay_->row[r].cell[c].alt[a]);
+
         for (int p = 0; p < kMaxParams; ++p)
             ctl_[p].kind = baseKind (p);
         flowed_ = false;
@@ -445,7 +439,7 @@ private:
         return changed;
     }
 
-    /** The rows that have something live, the control every cell shows (the live one: a control that is not live is not shown; the live ones of a row stand together from the left); then the layout follows. */
+    /** Reflow Q-Link rows with live controls, then place the fixed display aperture. */
     void reflow()
     {
         numVis_ = 0;
@@ -473,7 +467,7 @@ private:
                         }
                     }
                 if (n == 0)
-                    continue;   // nothing live: the row is gone
+                    continue;
                 vis_[numVis_++] = r;
             }
         }
@@ -496,36 +490,9 @@ private:
         layout();
     }
 
-    /** Keep the live display when two control rows fit below it. */
-    bool displayShown() const noexcept { return rowsPerPage() <= 2 || numPages() == 1; }
-
-    /** The rectangles of the display and of the cells (the layout of the deleted editor, without any component). */
     void layout()
     {
-        const auto ed = editorRect();
-        int y = ed.y + kMargin + kHeaderH + kMargin;
-        if (numPages() > 1)
-            y += 64;
-        displayRect_ = {};
-        if (sideMode())
-        {
-            const int bottom = ed.bottom() - kMargin;
-            displayRect_ = { ed.x + kMargin, y, nativeui::kFxSideX - 2 * kMargin, std::max (0, bottom - y) };
-            knobArea_ = { ed.x + nativeui::kFxSideX, y, ed.right() - kMargin - (ed.x + nativeui::kFxSideX), std::max (0, bottom - y) };
-            return;
-        }
-        const int displayH = lay_->displayH > 0 ? std::max (0, lay_->displayH - (kChainBarH - 88)) : 0;
-        if (displayH > 0 && display.kind != ui::FxDisplay::Kind::None && displayShown())
-        {
-            displayRect_ = { ed.x + kMargin, y, ed.w - 2 * kMargin, displayH };
-            y += displayH + kMargin;
-        }
-        else if (displayH > 0 && hasBands())
-        {
-            displayRect_ = { ed.x + kMargin, y, ed.w - 2 * kMargin, displayH };
-            y += displayH + kMargin;
-        }
-        knobArea_ = { ed.x + kMargin, y, ed.w - 2 * kMargin, std::max (0, ed.bottom() - kMargin - y) };
+        displayRect_ = hasDisplay() ? ui::Rect { 244, 350, 292, 248 } : ui::Rect {};
         display.place (displayRect_);
     }
 
@@ -536,6 +503,8 @@ private:
     int numParams_ = 0;
     Ctl ctl_[kMaxParams + 1];   // the parameters' controls, then the selector (kSel)
     int cellCtl_[kMaxRows][4][ui::fxl::kAlts] = {};
+    int panelChoice_[ui::fxl::kMaxPanels][ui::fxl::kPanelChoices][ui::fxl::kAlts] = {};
+    int panelSlot_[ui::fxl::kMaxPanels][ui::fxl::kPanelSlots][ui::fxl::kAlts] = {};
     float snap_[kMaxParams + 1][2] = {};   // the values the conditions of the controls name, as of the last `setState`
     bool hasBandSel_ = false;
     int bandSel_ = 1, effBand_ = 1, bandsMode_ = 0;
@@ -546,7 +515,7 @@ private:
     int activeTable_ = -1, page_ = 0;
     bool removable_ = false, moduleEnabled_ = true;
     char name_[24] = {}, path_[72] = {};
-    ui::Rect knobArea_, displayRect_;
+    ui::Rect displayRect_;
     int styleModel_ = 0;
 };
 
