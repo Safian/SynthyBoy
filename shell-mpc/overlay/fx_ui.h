@@ -619,7 +619,7 @@ private:
             n += moduleFree (m) ? 1 : 0;
         return n;
     }
-    /** The kinds the + ADD list and the gallery offer: every type and splitter in the Main chain, the free types in a band. */
+    /** The kinds the + tile list offers: every type and splitter in the Main chain, the free types in a band. */
     int offeredKinds (int* out) const noexcept
     {
         int n = 0;
