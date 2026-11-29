@@ -159,3 +159,10 @@ Evidence: `.hw-local/mpc-knowledge/device-observed/lists-key61-20261128/README.m
 - FACT: while a list page is on top, the plugin page must keep its ordinary frame (no `setUiFullOpen (true)`): otherwise its markers are not back when the popup closes and the list session never ends (the oscillator page stayed blank).
 - Evidence: `.hw-local/mpc-perf/xl-popup-lists-20261129/README.md`.
 
+## The skin's `Parameter N` handle stops at 4096 (XL, 2026-11-29)
+
+- FACT (XL, firmware 3.10.1.12): a plugin that reports 4250 VST2 parameters loads and runs; the host reads every parameter (`getParameter`, name, display up to index 4249).
+- FACT: a skin Label bound to `Parameter 4090` shows its name; the same Label bound to `Parameter 4100` or `Parameter 4240` shows nothing. The skin's `Parameter N` handle does not reach host indices of 4096 and above.
+- RULE: every parameter the skin binds (directly or through an alias) needs a host index below 4096. The plugin has 4084 today, so 12 skin-bindable indices are free. Parameters that the skin never binds (engine parameters shown only through the plugin's own slot handles) may sit at 4096 and above. `scripts/validate_synthyboy_skin.py` must reject a `Parameter N` with N >= 4096.
+- Not measured: the exact boundary, writing from a control, Q-Link assignment and automation of an index >= 4096, the Key 61. Evidence: `.hw-local/mpc-perf/xl-param-count-probe-20261129/README.md`.
+
