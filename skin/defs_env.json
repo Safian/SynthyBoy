@@ -1097,7 +1097,7 @@
         "boundsType": "Absolute",
         "bounds": "126 37 6 6",
         "additionalInvalidatingHandles": [
-         "NonZero/Parameter 3868"
+         "RangedEnabling/1/3/4/Parameter 2933"
         ]
        }
       },
@@ -1171,7 +1171,7 @@
         "boundsType": "Absolute",
         "bounds": "422 37 6 6",
         "additionalInvalidatingHandles": [
-         "NonZero/Parameter 3869"
+         "RangedEnabling/2/3/4/Parameter 2933"
         ]
        }
       },
@@ -1245,7 +1245,7 @@
         "boundsType": "Absolute",
         "bounds": "718 37 6 6",
         "additionalInvalidatingHandles": [
-         "NonZero/Parameter 3870"
+         "RangedEnabling/3/3/4/Parameter 2933"
         ]
        }
       },
@@ -1489,7 +1489,7 @@
         "boundsType": "Absolute",
         "bounds": "1188 8 84 40",
         "additionalInvalidatingHandles": [
-         "NonZero/Parameter 2921"
+         "IndexedEnabling/1/2/Parameter 2921"
         ]
        }
       }
