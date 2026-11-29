@@ -291,8 +291,7 @@ on an oscillator is reachable on the page or on one of its detail pages, and fro
 The picture is rendered for a 16-knob device: the small numbers are the Q-Link knobs (1 - 4 the yellow group, 5 - 16 the next groups,
 chapter 4.3). On the Key 61 the same page shows 1 - 4 on the idle groups.
 
-**Header** (left to right): the name (OSC A), the power button, the five **type keys**, the source stepper with a list button,
-**PAN**, **LEVEL** and the **route button**.
+**Header** (left to right): the name (OSC A), the power button, the **type selector**, the **source** selector with **BROWSE**, **OPTIONS**, **DETAIL** (or **UNISON** on GRAIN), and the **route button**.
 
 | Control | Parameter and range | Notes |
 |---|---|---|
@@ -304,28 +303,25 @@ chapter 4.3). On the Key 61 the same page shows 1 - 4 on the idle groups.
 | SPEC | Osc N Type = Spectral | |
 | Source stepper (WAVE) | Osc N Wavetable, 15 choices: Sine, Saw, Square, Triangle, Pulse 25%, Saw to Square, Sine to Saw, Harmonic Series, Odd Harmonics, Formant Sweep, FM Sweep, PWM Sweep, Bell Partials, Preset table, Saw Down; or the title of a table from a file | A tap on the name or the list button opens the **wavetable browser**: categories (Basic, Morph, the categories of the installed packs, your own folders, User) and their tables, the current one marked. The outer quarters (and the Q knob) step the built-in tables, or, when the table is a file, the previous / next table of its category (nothing at the ends). To add your own tables copy WAV files to `SynthyBoy/Wavetables/<Category>/` on the SD card, a USB drive or the plugin's Content folder (see `factory-content.md`, "Adding your own wavetables"). |
 | Source stepper (other types) | the loaded file or instrument | A tap on the name or the list button opens the **content browser** (see below). |
-| PAN | -100 .. 100 percent, default 0 | Q 3 |
-| LEVEL | 0 .. 100 percent, default 50 | Q 4 |
+| PAN | -100 .. 100 percent, default 0 | Left column (top right dial), Q 3 |
+| LEVEL | 0 .. 100 percent, default 50 | Left column (top left dial), Q 4 |
 | Route button | Osc N Destination: F1, F2, F12 (Filter 1+2), M (Effects), DIR (Direct Out), BAL (Filter blend), OFF (None) | Tap opens the output popup: target, balance (Osc N Filter Blend, 0 .. 100 percent, only for Filter blend), BUS 1 and BUS 2 sends (0 .. 100 percent). Default F1. |
 
 **Display.** One cycle of what the oscillator produces now, including warp and unison; a faint stack shows the frames of the table
 when they differ. The unison voices are thin lines around the main curve. Sample, grain and spectral oscillators draw their own
 picture (the sample with its region and loop, the grains as bars on it, the spectrum).
 
-**TUNE block** (right). OCT (whole octaves, -4 .. +4), SEM (-11 .. +11 semitones; the transpose is 12 x OCT + SEM, limited to +-48), FIN
-(fine, -100 .. +100 cents), CRS (coarse, -48 .. +48 semitones, shown with two decimals), **TRACK** (a LED switch: pitch tracking, default on; off
-means the oscillator does not follow the keyboard) . There is no MORE page any more: the page buttons of the type (ENV, REGION, SLICE, FILTER, SCAN, GRAIN, WINDOW) and the controls it held (OVERRIDE and VEL TRACK of MULTI; VOICES, LEN RAND, PAN RAND, LVL RAND and LOOP of GRAIN) stand in the right column of the page, and **OPTIONS** (the options page, below) stands at the bottom right, on one line with **DETAIL** (UNISON on the grain oscillator).
+**Left column** (LEVEL, PAN and **TUNE**). At the top stand **LEVEL** and **PAN** side by side; below **TUNE** stand OCT (whole octaves, -4 .. +4), SEM (-11 .. +11 semitones; the transpose is 12 x OCT + SEM, limited to +-48), FIN (fine, -100 .. +100 cents), and CRS (coarse, -48 .. +48 semitones, shown with two decimals).
 
-**UNISON block** (bottom left). The first knob (WT POS for wavetables, TIMBRE for MULTI, SCAN for SAMPLE and GRAIN, POSITION for SPEC),
-VOICES (1 .. 16, tap the upper or lower half), the **DETAIL** button at the bottom right (the unison page), DETUNE (0 .. 100 percent, default 25),
-BLEND (0 .. 100 percent, default 80; DETUNE and BLEND are the two small dials of the UNISON block, the voices text opens the list of 1 .. 16). PHASE and RAND (wavetable), PHASE (SAMPLE, SPEC) or RAND (MULTI) stand in the block beside it. More voices make a wider, thicker sound. **How many unison voices you really get depends on the device (chapter 7.1).**
+**Right column.** At the top stands the position dial (FRAME for wavetables, TIMBRE for MULTI, SCAN for SAMPLE and GRAIN, POSITION for SPEC), with **MAP** under it on WAVE and **TRACK** (a LED switch: pitch tracking, default on; off means the oscillator does not follow the keyboard) below. There is no MORE page any more: the page buttons of the type (ENV, REGION, SLICE, FILTER, SCAN, GRAIN, WINDOW) and the controls it held (OVERRIDE and VEL TRACK of MULTI; VOICES, LEN RAND, PAN RAND, LVL RAND and LOOP of GRAIN) stand below in the right column, while **OPTIONS** (the options page, below) and **DETAIL** (UNISON on the grain oscillator) stand in the header before the route button.
 
-**WARP block** (bottom right). Two rows, **WARP 1** and **WARP 2**: a knob for the amount (0 .. 100 percent, default 50), a stepper for the type
-(99 types, "None" is off and the row is drawn dim; a tap on the name opens the list) and a small **PHASE** knob (0 .. 360 degrees, default 180) of that warp.
+**Bottom row** (left to right: **UNISON**, **PHASE**, **WARP 1**, **WARP 2**). **UNISON** holds VOICES (the text that opens the list of 1 .. 16), DETUNE (0 .. 100 percent, default 25) and BLEND (0 .. 100 percent, default 80). Beside it stands **PHASE** with PHASE and RAND (WAVE), PHASE (SAMPLE, SPEC) or RAND (MULTI). More voices make a wider, thicker sound. **How many unison voices you really get depends on the device (chapter 7.1).**
+
+**WARP 1** and **WARP 2** (bottom right). Each block holds a knob for the amount (0 .. 100 percent, default 50), a choice text for the type (99 types, "None" is off and the block is drawn dim; a tap on the name opens the list) and a **PHASE** knob (0 .. 360 degrees, default 180) of that warp.
 Warp bends the wave in time or in level; two warps in a row give far more shapes than one. The warp amount and the type are
 the strongest controls for changing the character.
 
-**Unison page** (button DETAIL at the bottom right):
+**Unison page** (button DETAIL in the header):
 
 [Korábbi állapotkép: Unison page](https://github.com/Safian/SynthyBoy/blob/b91c23c3/docs/user-guide/img/osc-unison.png)
 
@@ -346,8 +342,7 @@ Unison (the first knob, VOICES, DETUNE, BLEND), then the warp rows.
 
 #### The five types
 
-**WAVE (wavetable).** The bar above the display has FRAME (the frame now playing; shown only, you set the frame with WT POS or modulate it), PHASE
-(start phase, 0 .. 360 degrees), RAND (random start phase, 0 .. 100 percent) and **MAP**, which opens the FRAME MAP page.
+**WAVE (wavetable).** The right column has **FRAME** (the frame position dial) and **MAP**, which opens the FRAME MAP page; **PHASE** (start phase, 0 .. 360 degrees) and **RAND** (random start phase, 0 .. 100 percent) stand in the bottom row beside UNISON.
 
 [Korábbi állapotkép: FRAME MAP page](https://github.com/Safian/SynthyBoy/blob/b91c23c3/docs/user-guide/img/osc-page-map.png)
 
@@ -377,8 +372,7 @@ block LOOP OPTIONS (RELATIVE, LINK = link the loop length, EXIT = leave the loop
 *SAMPLE SLICES AND SCAN*: block SLICE (MODE: Off, Auto, Manual; THRESHOLD in Auto; the slice select in Manual); block PLAYBACK (PLAY: Play slice to end or Play single slice, and the slice ROOT; shown when slicing);
 block SCAN (RANGE +-100 %, +-200 %, +-400 %, +-800 % and REVERSE: how far the SCAN knob can move the read position); block TEMPO (LOCK to tempo, TO BPM, and the length in BEATS while one of them is on).
 
-**GRAIN (granular).** The source is a sample that is played as a cloud of short grains. The display shows the file; a frame marks where the grains read. The bar has the
-**GRAIN** button (opens the GRAIN ENGINE page), **AMOUNT** (the grain window amount, with the window icon), the **LOOP** stepper (One-shot, Loop grains, Manual) and the unison count. The bottom blocks are GRAIN (SCAN, DENS = density 0.1 .. 1000 Hz, LENGTH 1 .. 4000 ms, WARP menu), PLAYBACK (OFFSET, DIR, PITCH 0 .. 24 semitones) and RANDOM (LEN RAND, PAN RAND, LVL RAND; random spread of length, pan and level).
+**GRAIN (granular).** The source is a sample that is played as a cloud of short grains. The display shows the file; a frame marks where the grains read. The right column has **SCAN**, **TRACK**, **GRAIN** (opens the GRAIN ENGINE page), **WINDOW**, **VOICES**, **LOOP**, and the spread dials **LEN RAND**, **PAN RAND**, **LVL RAND**. The bottom row holds **GRAIN** (DENS = density 0.1 .. 1000 Hz, LENGTH 1 .. 4000 ms), **RANDOM** (OFFSET, DIR), the **WARP** type chooser and **PITCH** (0 .. 24 semitones).
 With no file loaded a **LOAD SAMPLE** button opens the content browser.
 
 [Korábbi állapotkép: GRAIN type](https://github.com/Safian/SynthyBoy/blob/b91c23c3/docs/user-guide/img/osc-type-grain.png)
@@ -403,13 +397,13 @@ block SPAWN (PATTERN Together, Even, Exp, Random; MAX grains; JUMP = jump start;
 **The content browser.** The source of MULTI, SAMPLE, GRAIN and SPEC is a file. The browser opens as a list: the first row is the folder you are in (tap to go one up), then folders, then files, sorted by name. The roots at the top are
 SD CARD, USB drives (named USB and the drive name) and PLUGIN CONTENT. It opens in the folder of the file loaded last. Only WAV and SFZ files are offered (not FLAC). An SFZ instrument must lie in a folder of its own with its samples below it. A tap on a file loads it; "LOAD FAILED" stays for four seconds if it does not.
 
-#### The oscillator options page (button OPTIONS at the bottom right)
+#### The oscillator options page (button OPTIONS in the header)
 
 [Korábbi állapotkép: OSCILLATOR OPTIONS page](https://github.com/Safian/SynthyBoy/blob/b91c23c3/docs/user-guide/img/osc-page-options.png)
 
 The page has no display: the room goes to six blocks, each one Q group of four.
 
-- **OSCILLATOR:** ENV 1 (Env 1 shapes this oscillator), SMOOTH (smooth interpolation). The power switch is the one in the header and TRACK is on the tune card.
+- **OSCILLATOR:** ENV 1 (Env 1 shapes this oscillator), SMOOTH (smooth interpolation). The power switch is the one in the header and TRACK is in the right column.
 - **PITCH:** MODE (Semitones, Harmonics, Ratio, Step), BEND (the oscillator follows the pitch bend, a LED switch), and, while TRACK is off, **FIXED PITCH**: the MIDI note the oscillator plays whatever key you press (0, the default, is the oscillator's own C3).
 - **TRANSPOSE SNAP:** the twelve note cells (C to B, the five black notes in the upper row) are the notes the oscillator may play. Tap a cell to allow or forbid it. The nearest allowed note wins; a tie goes down; with no cell lit the snap is off. The **SNAP NOTE** switch snaps the whole played note instead of the transpose alone. This gives you a scale or a chord from one key. The knob that stands for the mask on the Q-Links sweeps it in coarse steps; the editing is by touch.
 - **PHASE:** MEMORY (All Voices: PHASE and RAND for every note, the default; Contiguous: a note continues with the phases the previous note has now; Per Voice: every note starts with the phases captured from the previous note), LEGATO (a note that starts while the previous key is still held takes that note's phases instead of starting at PHASE and RAND; it is the same switch as the PHASE LEG switch of the Master page) and RATIO source (Base note, Osc 1, Osc 2, Osc 3, Sub).
