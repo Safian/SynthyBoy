@@ -176,29 +176,6 @@
     }
    },
    {
-    "key": "macroLineRule",
-    "value": {
-     "version": 2,
-     "actions": [],
-     "backgroundData": {
-      "version": 1,
-      "focussed": {
-       "version": 1,
-       "colour": "ff27306a",
-       "image": ""
-      },
-      "unfocussed": {
-       "version": 1,
-       "colour": "ff27306a",
-       "image": ""
-      }
-     },
-     "ignoreMousePresses": true,
-     "disableCoarseDataWheel": true,
-     "componentsData": []
-    }
-   },
-   {
     "key": "macroNameLine",
     "value": {
      "version": 2,
