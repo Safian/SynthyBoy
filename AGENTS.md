@@ -8,6 +8,10 @@ For native components follow [components/AGENTS.md](components/AGENTS.md). Each 
 
 Develop and release SynthyBoy exclusively for standalone Akai MPC hardware. Follow the [Open MPC community release workflow](https://open-mpc.github.io/workflow.html). Assign work and release checks to the device plugin, skin, shared engine, content and MPC tooling. Use the Mac for offline builds and tests. MPC Desktop compatibility, desktop project interchange, Kick and other plugin hosts are outside this release.
 
+## Factory presets (owner, 2026-11-28)
+
+`content/presets/**/*.sbpreset` is the ONLY edited source of the factory presets. The MPC Sounds-browser files (`NNN-<Category>-<Name>.xpl`) are build output: `scripts/build-mpc.sh` generates them with `scripts/gen-xpl-presets.py` through the plugin's own `effGetChunk` (`dump_mpc_chunks`) and checks them with `scripts/check-xpl-set.py`; a failure aborts the build. Never commit `.xpl` files. A new preset needs an entry (its group) in `scripts/factory-preset-categories.json`; the generator fails on a preset without a group, an entry without a preset, or a group with fewer than 4 presets. The "no generator" rule of the "Skin editing" section below is about the SKIN only (skin JSON, header PNGs, UI C++ headers stay hand-kept); content (presets, wavetables) may be generated.
+
 ## Skin editing (owner, 2026-11-28)
 
 The skin is split into files with the host's own `importFiles` (owner, 2026-11-28). `skin/TUI.json` keeps tabs, info and replacementStrings; the component definitions live in `skin/defs_<family>.json` (common, env, filter, fx, lfo, macro, master, mixer, mod, osc, play, tuning, voice), listed in its `importFiles`. A definition used by several families lives in `defs_common.json`; keys stay unique across all files. Edit the family file of the screen you change, then run `python3 scripts/skin-format.py` (formats every `skin/*.json`: one element per line; lossless, keeps duplicate keys), so edits of different screens merge without conflicts. The repeating screens are ONE component each (`oscScreen`, `envScreen`, `lfoScreen`, `filterScreen`, each with its `...Top` parts; the tabs Osc A/B/C, Sub, Noise, Env 1-6, LFO 1-10, RND 1-4, Filter 1-2 hold instances; the plugin binds the shown oscillator, envelope or LFO to them); Play, Macros, Mixer, FX, Mod, Note, Velo, Master, Tuning and Voice are one tab body each. Edit the screen component, not the tab. Work is split by screen wherever the change allows it. One page per screen component (data, definitions, Q groups, C++ owners): [docs/ui-components/screens/README.md](docs/ui-components/screens/README.md). Host facts about `importFiles`: [docs/dsp-knowledge/skin-host-behaviour.md](docs/dsp-knowledge/skin-host-behaviour.md); how to add a family file: [docs/MPC.md](docs/MPC.md), skin section.
@@ -50,11 +54,19 @@ For every current MPC screen capture or photo refresh, use the [mpc-screen-photo
 
 MPC hardver-, működési és host-bekötési kérdéssel először az `mpc-expert` szakértőhöz fordulj: `/Users/szabi/Documents/Projects/Safian/.claude/agents/mpc-expert.md`. A szerep a konfiguráció betöltésével Sonnet-workerként is futtatható. Indulásakor az expert a `mpc-expert start "kérdés" --prepare` paranccsal párhuzamos forrásfrissítést és RAG-kontextusbetöltést indít; saját kutatását és tudástárát is karbantartja. Ő végzi a helyi és netes kutatást, karbantartja a tudástárát, kikeresi a modellhelyes aktuális kézikönyvet, SDK-t és igazolt host-adatutat, majd konkrét, forrásolt megoldást ad. A fő szál erre támaszkodva fejleszt és az érintett megvalósítást ellenőrzi. A szakértő közös tudástára: `/Users/szabi/Documents/Projects/Safian/.hw-local/mpc-knowledge/`; friss forrásjegyzéke: `findings/mpc-expert-current-sources.md`; projektbeli host-tények: `docs/dsp-knowledge/`.
 
+## Opening a screen on the Key 61: the mpc-open-screen skill, no blind taps (owner, 2026-11-29)
+
+To open the test project and to reach a plugin screen on the MPC Key 61 use the project skill [mpc-open-screen](.agents/skills/mpc-open-screen/SKILL.md): `python3 .agents/skills/mpc-open-screen/mpc-screen.py open "Osc A"` (a tab name or a view id; `status`, `list`). It confirms every step from the plugin's status file, opens the project when the device shows the project selector (after every install), and taps nothing on a screen it does not know. Do not work out tap coordinates again and do not send taps to a screen that was not just confirmed. When tabs or sub-tabs change, update the tool's tab table in the same change. A task brief that needs a device screen names this skill.
+
 ## Saved device builds (owner, 2026-11-27)
 
 Finished packages live outside the repository in `/Users/szabi/Documents/Projects/Safian/.hw-local/mpc-builds/` (see its README.md). Install one without checking out its branch: `scripts/xl-install.sh <package folder>` or `scripts/k61-install.sh <package folder>`. The installer keeps no backup of the replaced package, so save a build there before replacing one worth keeping. Build, archive and install in one step: `scripts/build-k61.sh` (Key 61, armv7) or `scripts/build-xl.sh` (XL, aarch64), `--release` for the release mode, `--no-install` to only archive (details: [docs/MPC.md](docs/MPC.md), "One step device build").
 
 - `old-ui-3bb27424`: the old UI (before the sub-tab conversions of 2026-11-26/27, in-screen tab strips on Osc/Env/Master/Filter/LFO, Mixer peek bar), built from develop commit 3bb27424 for both architectures. Kept for comparison and as a fallback.
+
+## Dial with labels at its side: both labels left aligned (owner, 2026-11-29)
+
+A dial cell that shows its caption and its value beside the knob (the `oscNativeSetting_dial_*` family and every later cell of this kind) aligns BOTH labels to the left, at the same x. A centred or right aligned value under a left aligned caption is a defect. This is a rule of the component: a new size or variant of the cell follows it, a screen never overrides it. Dials with their labels above or below the knob stay centred.
 
 ## Control look: the old gradient design, not flat (owner, 2026-11-27)
 

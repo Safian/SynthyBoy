@@ -85,9 +85,9 @@ The build script `scripts/build-mpc.sh` supports packaging XPL presets via the `
 ```bash
 scripts/build-mpc.sh --xpl-presets xl
 ```
-1. **Naming rule**: `NNN-<Category>-<Name>.xpl` (3-digit zero-padded category-order index, category name, FAT/exFAT-sanitized preset name, e.g. `000-Bass-Space Wobble Bass.xpl`), committed in `content/mpc-presets/`.
-2. **Device paths**: Each committed `.xpl` specifies the XL target plugin binary path via `<PLUGIN file="...">` (`/nvme/VST2 Plugins/Safian - VST - SynthyBoy/VST/synthyboy-arm64.so`).
-3. **One shared set**: `scripts/build-mpc.sh` copies `content/mpc-presets/` into `<package>/Presets/`. Checked on the Key 61: the set with the XL path appears in the browser and loads presets on the Key 61.
+1. **Naming rule**: `NNN-<Category>-<Name>.xpl` (3-digit zero-padded category-order index, category name, FAT/exFAT-sanitized preset name, e.g. `000-Bass-Space Wobble Bass.xpl`), generated at build time from `content/presets/**/*.sbpreset` (never committed; group of each preset: `scripts/factory-preset-categories.json`).
+2. **Device paths**: Each generated `.xpl` specifies the XL target plugin binary path via `<PLUGIN file="...">` (`/nvme/VST2 Plugins/Safian - VST - SynthyBoy/VST/synthyboy-arm64.so`).
+3. **One shared set**: `scripts/build-mpc.sh` generates the set (`scripts/gen-xpl-presets.py`, then `scripts/check-xpl-set.py --expect-count <number of .sbpreset files>`) into `<package>/Presets/`; a failure aborts the build. Checked on the Key 61: the set with the XL path appears in the browser and loads presets on the Key 61.
 4. **Host indexing requirement**: The Akai host only indexes newly copied or updated presets in `Presets/` after restarting the MPC application or rebooting the hardware.
 
 ### Standalone .xpl inspection
@@ -99,7 +99,7 @@ scripts/build-mpc.sh --xpl-presets xl
        -DSYNTHYBOY_BUILD_MPC_SHELL=ON -DMPC_SDK_DIR="$MPC_SDK"
    cmake --build build-native --target dump_mpc_chunks synthyboy_mpc
    ```
-2. The `.xpl` set is the committed folder `content/mpc-presets/` (184 files, written with the XL plugin path). `scripts/build-mpc.sh` copies it into `Presets/`. When the presets change, replace the affected files directly (the chunk dumper `dump_mpc_chunks` of step 1 still shows the chunk of every program).
+2. The `.xpl` set is build output (184 files, written with the XL plugin path): `scripts/build-mpc.sh` runs the chunk dumper `dump_mpc_chunks` of step 1 (building it natively when it is not there) and `scripts/gen-xpl-presets.py`, and writes `Presets/`. When the presets change, edit the `.sbpreset` file (and, for a new preset, add its entry to `scripts/factory-preset-categories.json`); never commit `.xpl` files.
 
 > [!NOTE]
 > **Checked on the Key 61:** a set written with the XL path (`/nvme/VST2 Plugins/.../synthyboy-arm64.so`) shows its list and loads its presets on the Key 61, so one shared set serves both. Not verified: the shared set on the MPC XL itself after a package install.
