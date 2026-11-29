@@ -726,22 +726,53 @@ def choice_list_table():
 
 
 def check_choice_lists(page, definitions, findings):
-    """The one-tap choice lists (owner 2026-11-28): the host MenuOverlay draws no item names for a VST2 (Key 61 probe 2026-11-28, docs/dsp-knowledge/skin-host-behaviour.md
-    "Host list: who draws the names"), so (1) a MenuOverlay a control opens must carry its own rows (a Button per option, named by a Label or an Image), and (2) every opener of a plugin list
-    maps ListOpen (or <name>List next to <name>) to ResetOnGestureEnd/Parameter <slot_param> where slot is the index of its Data handle in shell-mpc/native_choice_list.h."""
+    """The popup choice and screen lists: every list opens inside the host's MenuOverlay (`nativeListOverlay`, `Show Overlay` on `Mouse Down` and `Enter Pressed`),
+    with plugin-driven rows (`ListOpen` / `kSlotHandles`, `Parameter 3577..4083`, `native_choice_list.h`). Checks that:
+    (1) any `MenuOverlay` opened via `Show Overlay` carries its own rows (direct or nested `Button`s, never bare host empty menu),
+    (2) every `ListOpen` control definition triggers `Show Overlay` -> `nativeListOverlay` on both `Mouse Down` and `Enter Pressed` (directly or via a trigger child),
+    (3) every `ListOpen` / `<name>List` remap pairs with `ResetOnGestureEnd/Parameter <slot_param>` for its `Data` handle in `native_choice_list.h`."""
     first, first_block, tail, table = choice_list_table()
     param_to_slot = {(first + s if s < first_block else tail + s - first_block): s for s in range(len(table))}
     if len(set(table)) != len(table):
         findings.error("$", "shell-mpc/native_choice_list.h: a Data handle is listed in two slots")
     def_by_key = {d["key"]: d["value"] for d in definitions}
+
+    def has_button_subtree(def_val, seen=None):
+        seen = seen or set()
+        for c in def_val.get("componentsData", []):
+            ctype = c.get("componentData", {}).get("type")
+            if ctype == "Button":
+                return True
+            if ctype in def_by_key and ctype not in seen and has_button_subtree(def_by_key[ctype], seen | {ctype}):
+                return True
+        return False
+
+    def has_popup_actions(def_val):
+        acts = def_val.get("actions", [])
+        return all(
+            any(a.get("onAction") == ev and a.get("handler") == "Show Overlay"
+                and a.get("handleName") == "Data" and a.get("additionalData") == "nativeListOverlay"
+                for a in acts)
+            for ev in ("Mouse Down", "Enter Pressed")
+        )
+
     for index, definition in enumerate(definitions):
-        types = [c.get("componentData", {}).get("type") for c in definition["value"].get("componentsData", [])]
-        if "MenuOverlay" in types and "Button" not in types:
+        dval = definition["value"]
+        types = [c.get("componentData", {}).get("type") for c in dval.get("componentsData", [])]
+        if "MenuOverlay" in types and not has_button_subtree(dval):
             opened = any(a.get("handler") == "Show Overlay" and a.get("additionalData") == definition["key"]
                          for d in definitions for a in d["value"].get("actions", []))
             if opened:
                 findings.error(json_path(["pageData", "componentDefinitions", "localComponentDefinitions", index, "key"]),
-                               f"MenuOverlay '{definition['key']}' has no own rows: the host shows no item names for a VST2 (use the plugin list: ListOpen, shell-mpc/native_choice_list.h)")
+                               f"MenuOverlay '{definition['key']}' has no own rows: the host shows no item names for a VST2 (use nativeListOverlay + plugin rows)")
+        has_list_open_btn = any(
+            isinstance(c.get("componentData", {}).get("data"), dict)
+            and c["componentData"]["data"].get("handleName") == "ListOpen"
+            for c in dval.get("componentsData", [])
+        )
+        if has_list_open_btn and not has_popup_actions(dval):
+            findings.error(json_path(["pageData", "componentDefinitions", "localComponentDefinitions", index, "actions"]),
+                           f"definition '{definition['key']}' owns ListOpen without Mouse Down / Enter Pressed -> Show Overlay (nativeListOverlay)")
     used = set()
     containers = [(f"definition '{d['key']}'", ["pageData", "componentDefinitions", "localComponentDefinitions", i, "value"], d["value"]) for i, d in enumerate(definitions)]
     containers += [(f"tab '{t.get('tabName')}'", ["pageData", "tabs", i, "componentDefinition"], t["componentDefinition"]) for i, t in enumerate(page["tabs"])]

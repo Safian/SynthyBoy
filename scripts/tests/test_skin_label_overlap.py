@@ -186,7 +186,7 @@ class TestSkinLabelOverlap(unittest.TestCase):
             )
             self.assertIn("Tab1\tBtn [10 10 100 40]\tCover [10 10 100 40]\tTUI.json:tab:Tab1", proc.stdout)
 
-    def test_native_list_modal_is_opaque_dimmed_and_topmost_in_tabs(self):
+    def test_popup_list_overlay_and_openers(self):
         from PIL import Image
 
         findings = validator.Findings()
@@ -195,54 +195,79 @@ class TestSkinLabelOverlap(unittest.TestCase):
         pd = page["pageData"]
         defs = {d["key"]: d["value"] for d in pd["componentDefinitions"]["localComponentDefinitions"]}
 
-        list_rows = defs["oscNativeList"]["componentsData"]
-        panel = list_rows[0]["componentData"]
-        self.assertEqual(panel["name"], "Panel")
-        self.assertEqual(panel["type"], "Image")
-        panel_im = Image.open(ROOT / "skin" / panel["data"]["image"])
-        self.assertEqual(panel_im.size, (640, 628))
-        if panel_im.mode == "RGBA":
-            self.assertEqual(panel_im.getextrema()[3], (255, 255))
-        else:
-            self.assertEqual(panel_im.mode, "RGB")
+        for obsolete in ("nativeListModal", "oscNativeList", "nativeListRow_640x72", "modNative_list_1200x56"):
+            self.assertNotIn(obsolete, defs)
 
-        modal = defs["nativeListModal"]["componentsData"]
-        self.assertEqual([c["componentData"]["name"] for c in modal],
-                         ["Play List Backdrop", "Play List Rows", "Play List Back"])
-        backdrop_im = Image.open(ROOT / "skin" / modal[0]["componentData"]["data"]["image"])
-        self.assertEqual(backdrop_im.size, (1280, 628))
-        self.assertEqual(backdrop_im.mode, "RGBA")
-        lo, hi = backdrop_im.getextrema()[3]
-        self.assertTrue(0 < lo <= hi < 255, f"expected translucent dim backdrop, got alpha {(lo, hi)}")
-        self.assertEqual(modal[1]["componentData"]["type"], "oscNativeList")
-        self.assertEqual(modal[2]["componentData"]["type"], "Button")
-        self.assertEqual(modal[2]["bounds"]["bounds"], "640 0 640 628")
+        row_def = defs["nativeListRow_426x72"]
+        self.assertEqual(row_def["actions"][0]["onAction"], "Enter Pressed")
+        self.assertEqual(row_def["actions"][0]["handler"], "Toggle Switch")
+        row_children = [c["componentData"] for c in row_def["componentsData"]]
+        self.assertEqual([c["name"] for c in row_children], ["Focus", "Current", "Value", "Arrow", "Tap"])
+        self.assertEqual(row_children[1]["data"]["image"], "osc_warp_row_selection.png")
+        self.assertEqual(row_children[-1]["type"], "Button")
+        self.assertEqual(row_def["componentsData"][-1]["bounds"]["acceptsHWFocus"], "No")
 
-        def _has_list(comp_type, seen=None):
-            if comp_type in ("nativeListModal", "oscNativeList"):
-                return True
-            seen = seen or set()
-            if comp_type in seen or comp_type not in defs:
-                return False
-            seen.add(comp_type)
-            return any(_has_list(ch["componentData"]["type"], seen.copy())
-                       for ch in defs[comp_type].get("componentsData", []))
+        overlay_def = defs["nativeListOverlay"]
+        children = overlay_def["componentsData"]
+        self.assertEqual(children[0]["componentData"]["type"], "MenuOverlay")
+        self.assertEqual(children[0]["componentData"]["data"]["actions"][0]["handler"], "Focus Lost")
+        self.assertEqual(children[0]["bounds"]["bounds"], "0 0 1280 800")
+        self.assertEqual(children[0]["bounds"]["acceptsHWFocus"], "Yes")
+        self.assertEqual(children[1]["componentData"]["name"], "panel")
+        self.assertEqual(children[1]["bounds"]["bounds"], "0 110 426 690")
 
-        allowed_top = {"nativeListModal", "oscNativeList", "native keyboard overlay"}
-        for owner, comps in [("def:" + k, v.get("componentsData", [])) for k, v in defs.items()] + [
-            ("tab:" + t["tabName"], t["componentDefinition"]["componentsData"]) for t in pd["tabs"]
-        ]:
-            if owner == "def:nativeListModal":
-                continue
-            for idx, entry in enumerate(comps):
-                if _has_list(entry["componentData"]["type"]):
-                    trailing = [
-                        c["componentData"]["type"]
-                        for c in comps[idx + 1:]
-                        if not _has_list(c["componentData"]["type"])
-                        and c["componentData"]["type"] not in allowed_top
-                    ]
-                    self.assertEqual(trailing, [], f"{owner} paints {trailing} after list container")
+        names = [c["componentData"]["name"] for c in children]
+        self.assertEqual(names, ["overlay", "panel", "Title Deeper", "Back Arrow",
+                                 "Row 1", "Row 2", "Row 3", "Row 4", "Row 5", "Row 6", "Row 7",
+                                 "PREVIOUS", "NEXT"])
+        for k in range(7):
+            row_entry = children[4 + k]
+            self.assertEqual(row_entry["componentData"]["type"], "nativeListRow_426x72")
+            self.assertEqual(row_entry["bounds"]["bounds"], f"0 {174 + 72 * k} 426 72")
+            self.assertEqual(row_entry["bounds"]["acceptsHWFocus"], "Yes")
+            self.assertEqual(row_entry["bounds"]["additionalInvalidatingHandles"], [f"IndexedEnabling/1/2/Parameter {3590 + k}"])
+            rmap = {m["key"]: m["value"] for m in row_entry["handle remapping"]["map"]}
+            self.assertEqual(rmap["Current"], f"IndexedEnabling/1/2/Parameter {4077 + k}")
+            self.assertEqual(rmap["Arrow"], f"IndexedEnabling/1/2/Parameter {4017 + k}")
+        for nav_idx in (3, 11, 12):
+            self.assertEqual(children[nav_idx]["bounds"]["acceptsHWFocus"], "Yes")
+
+        sel_im = Image.open(ROOT / "skin" / "osc_warp_row_selection.png")
+        sel_im.verify()
+
+        for tab in pd["tabs"]:
+            for entry in tab["componentDefinition"]["componentsData"]:
+                self.assertNotIn(entry["componentData"]["type"], ("nativeListModal", "oscNativeList", "modNative_list_1200x56"))
+                self.assertNotIn("Parameter 3588", json.dumps(entry))
+
+    def test_validator_rejects_list_open_without_show_overlay(self):
+        findings = validator.Findings()
+        page = {
+            "replacementStrings": [
+                {"key": "Parameter 2937", "value": []},
+                {"key": "Parameter 2938", "value": []},
+            ],
+            "tabs": [],
+        }
+        defs = [
+            {
+                "key": "brokenOpener",
+                "value": {
+                    "actions": [],
+                    "componentsData": [
+                        {
+                            "componentData": {
+                                "name": "list open",
+                                "type": "Button",
+                                "data": {"handleName": "ListOpen"},
+                            }
+                        }
+                    ],
+                },
+            }
+        ]
+        validator.check_choice_lists(page, defs, findings)
+        self.assertTrue(any("without Mouse Down / Enter Pressed -> Show Overlay" in msg for _, msg in findings.errors))
 
     def test_osc_header_has_no_browse_cell(self):
         findings = validator.Findings()
