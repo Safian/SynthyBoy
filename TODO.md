@@ -2,7 +2,7 @@
 
 ## Hibák és hiányok (UI, skin, host)
 
-- [ ] 256 frame-es gyári táblák (owner 2026-11-29: mind mehet): a 56 recept 256 frame-mel és a 14 sweep a `claude/project-thread-0h6yaw` ágon commitolva, a pack újragenerálva (86 tábla FLAC, 17 MB), 22 preset-hivatkozás frissítve (sha256 + frames, 0 feloldatlan). Hátra: armv7 + aarch64 build, `docs/release/WAVETABLE-PACK.md` táblázat és méretek frissítése, develop-ba olvasztás, XL telepítés az owner szavára. Pontozó szerint 'jumpy' (64 frame-mel is): free_bar_modes, saw_stack_spread, sparse_spectrum_fill, sync_saw_sweep, sync_sine_sweep.
+- [ ] 256 frame-es gyári táblák az XL-en: a csomag kész (`.hw-local/mpc-builds/claude-project-thread-0h6yaw-3b582183-aarch64`), telepítés az owner szavára; Key 61 később. Pontozó szerint 'jumpy' (64 frame-mel is): free_bar_modes, saw_stack_spread, sparse_spectrum_fill, sync_saw_sweep, sync_sine_sweep.
 - [ ] int16 wavetable-olvasás audio-CPU-ja az XL-en (és később a Key 61-en): bench A/B az előző csomaggal (6705e1e9 float vs 4cb7934a int16) azonos wavetable-patch-csel; a callback-stats csak leálláskor íródik. Kész, ha a mért különbség a tudástárban van.
 - [ ] `shell-mpc/accept.sh` (-Werror) nem fordul: unused-parameter figyelmeztetések a `shell-mpc/overlay/lfo_ui.h`, `macro_ui.h`, `master_ui.h` fájlokban (2026-11-29, a views_host fordításakor látva; valószínűleg a develop spektrum-eltávolítása után). Kész, ha az accept.sh -Werror-ral fordul.
 - [ ] 3D wavetable nézet Key 61-en: frame idő és fps egy Frame-söprés alatt (az XL-en mérve: átlag 5,2 ms, 89 % < 10 ms, `docs/dsp-knowledge/mpc-display.md`). Owner 2026-11-29: elfogadva, hogy ott is jó, később nézzük meg, most a Key 61-en más munka folyik: addig ne foglald. Kész, ha a Key 61-es mérés a tudástárban van.
