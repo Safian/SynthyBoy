@@ -211,7 +211,7 @@ const Old kOld[] = {
 
 std::vector<Rect> dumpOf (const oscmodel::FullLayout& L)
 {
-    std::vector<Rect> v { L.display, L.power, L.panel, L.more, L.subBlend, L.tSelector, L.tSource, L.tSourceStepper, L.tSourceDropdown, L.tKind, L.tSound, L.tPos, L.tOct, L.tStartPhase, L.tRandomPhase, L.tWaveMap,
+    std::vector<Rect> v { L.display, L.power, L.panel, L.sideCell, L.subBlend, L.tSelector, L.tSource, L.tSourceStepper, L.tSourceDropdown, L.tKind, L.tSound, L.tPos, L.tOct, L.tStartPhase, L.tRandomPhase, L.tWaveMap,
                           L.routingArea, L.selectorArea, L.top, L.mix };
     for (int b = 0; b < oscmodel::kMaxBlocks; ++b)
         v.push_back (L.cells.block[b]);
@@ -301,14 +301,20 @@ std::vector<Named> cellsOf (const OscFullView& v)
     add ("PAN", v.panArea(), kLeft);
     add ("tune card", v.tuneArea(), kLeft);
     add ("position", L.tPos, kRight);
-    if (L.preset != nullptr && L.preset == &oscmodel::presets::kWavetableFull && v.kind() == Kind::Wavetable)   // MAP, PHASE and RAND: the wavetable type only
-    {
+    namespace a = oscmodel::abcpage;
+    if (v.kind() == Kind::Wavetable)
         add ("MAP", L.tWaveMap, kRight);
+    if (v.kind() == Kind::Wavetable || v.kind() == Kind::Sample || v.kind() == Kind::Spectral)
         add ("PHASE", L.tStartPhase, kRows);
+    if (v.kind() == Kind::Wavetable || v.kind() == Kind::Multisample)
         add ("RAND", L.tRandomPhase, kRows);
-    }
-    add ("MORE", L.more, kRight);
+    static const char* const kExtraNames[a::kExtras] = { "ENV", "REGION", "SLICE", "FILTER", "SCAN", "GRAIN", "WINDOW", "OPTIONS", "OVERRIDE", "VEL TRACK", "VOICES", "LEN RAND", "PAN RAND", "LVL RAND", "LOOP" };
+    for (int e = 0; e < a::kExtras; ++e)
+        add (kExtraNames[e], L.extra[e], kRight);
     add ("DETAIL", L.cells.unisonGear, kRight);
+    add ("BLEND", v.kind() == Kind::Granular ? Rect {} : L.cells.blend, kRows);
+    add ("warp 1 phase", L.cells.warpPhase[0], kRows);
+    add ("warp 2 phase", L.cells.warpPhase[1], kRows);
     add ("voices", L.cells.unisonCount, kRows);
     add ("warp 1 type", L.cells.warpType[0], kRows);
     add ("warp 1 amount", L.cells.warpAmount[0], kRows);
@@ -381,11 +387,11 @@ void testPage()
     check (rel (L.display) == Rect { 256, 72, 640, 236 }, "table: display");
     check (rel (v.levelArea()) == Rect { 8, 72, 202, 48 } && rel (v.panArea()) == Rect { 8, 128, 202, 48 } && rel (v.tuneArea()) == Rect { 8, 184, 232, 154 }, "table: LEVEL, PAN, tune card");
     check (rel (L.tPos) == Rect { 912, 72, 146, 48 } && rel (L.tWaveMap) == Rect { 912, 128, 128, 48 }, "table: FRAME, MAP");
-    check (rel (L.more) == Rect { 912, 572, 125, 48 } && rel (L.cells.unisonGear) == Rect { 1045, 564, 181, 56 }, "table: MORE, DETAIL");
-    check (rel (L.cells.unisonCount) == Rect { 304, 378, 264, 26 } && rel (L.cells.item[1]) == Rect { 256, 338, 316, 40 }, "table: UNISON voices text, DETUNE dial");
+    check (rel (L.cells.unisonGear) == Rect { 1096, 564, 176, 56 } && rel (L.extra[a::ExOptions]) == Rect { 912, 564, 176, 56 }, "table: DETAIL and OPTIONS: one size, one line");
+    check (rel (L.cells.unisonCount) == Rect { 304, 378, 264, 26 } && rel (L.cells.item[1]) == Rect { 256, 338, 158, 40 } && rel (L.cells.blend) == Rect { 414, 338, 158, 40 }, "table: UNISON voices text, DETUNE and BLEND dials");
     check (rel (L.tStartPhase) == Rect { 580, 338, 158, 52 } && rel (L.tRandomPhase) == Rect { 738, 338, 158, 52 }, "table: PHASE, RAND");
-    check (rel (L.cells.warpType[0]) == Rect { 304, 470, 264, 26 } && rel (L.cells.warpAmount[0]) == Rect { 256, 430, 316, 40 }, "table: warp 1");
-    check (rel (L.cells.warpType[1]) == Rect { 628, 470, 264, 26 } && rel (L.cells.warpAmount[1]) == Rect { 580, 430, 316, 40 }, "table: warp 2");
+    check (rel (L.cells.warpType[0]) == Rect { 304, 470, 264, 26 } && rel (L.cells.warpAmount[0]) == Rect { 256, 430, 158, 40 } && rel (L.cells.warpPhase[0]) == Rect { 414, 430, 158, 40 }, "table: warp 1");
+    check (rel (L.cells.warpType[1]) == Rect { 628, 470, 264, 26 } && rel (L.cells.warpAmount[1]) == Rect { 580, 430, 158, 40 } && rel (L.cells.warpPhase[1]) == Rect { 738, 430, 158, 40 }, "table: warp 2");
     const OscFullView off = pageOf (Instance::A, Kind::Wavetable, false, false);
     check (rel (off.layout().cells.warpType[0]) == rel (L.cells.warpType[0]) && rel (off.layout().cells.warpAmount[1]) == rel (L.cells.warpAmount[1]), "table: the warp blocks do not move while no warp applies");
     // the granular blocks: GRAIN (DENS, LENGTH) | RANDOM (OFFSET, DIR) / the WARP type field | PITCH
@@ -395,85 +401,102 @@ void testPage()
     check (item (oscmodel::PanelSlot::Dens) == Rect { 256, 338, 158, 52 } && item (oscmodel::PanelSlot::Length) == Rect { 414, 338, 158, 52 }
            && item (oscmodel::PanelSlot::Offset) == Rect { 580, 338, 158, 52 } && item (oscmodel::PanelSlot::Dir) == Rect { 738, 338, 158, 52 }
            && item (oscmodel::PanelSlot::WarpMenu) == Rect { 256, 412, 300, 58 } && item (oscmodel::PanelSlot::Pitch) == Rect { 580, 412, 184, 58 }, "table: granular blocks");
-    // the other types: UNISON | WARP 1
-    const OscFullView sm = pageOf (Instance::B, Kind::Sample, true, false);
-    check (rel (sm.layout().cells.warpType[0]) == Rect { 628, 378, 264, 26 } && rel (sm.layout().cells.warpAmount[0]) == Rect { 580, 338, 316, 40 }, "table: sample warp 1 in the second column of the first row");
-    check (rel (sm.layout().cells.unisonCount) == Rect { 304, 378, 264, 26 }, "table: sample UNISON in the first column of the first row");
+    // the right column of every type (the controls and the page buttons of the removed page)
+    const auto ex = [&] (const OscFullView& pv, int e) { return rel (pv.layout().extra[e]); };
+    check (ex (g, a::ExGrain) == Rect { 912, 184, 176, 56 } && ex (g, a::ExWindow) == Rect { 1096, 184, 176, 56 } && ex (g, a::ExVoices) == Rect { 912, 248, 176, 48 } && ex (g, a::ExLoop) == Rect { 1096, 248, 176, 56 }
+           && ex (g, a::ExLenRand) == Rect { 912, 312, 278, 48 } && ex (g, a::ExPanRand) == Rect { 912, 368, 278, 48 } && ex (g, a::ExLvlRand) == Rect { 912, 424, 278, 48 }, "table: granular right column");
+    const OscFullView mu = pageOf (Instance::B, Kind::Multisample, true, true), sa = pageOf (Instance::B, Kind::Sample, true, true), sp = pageOf (Instance::C, Kind::Spectral, true, true);
+    check (ex (mu, a::ExEnv) == Rect { 912, 184, 176, 56 } && ex (mu, a::ExVelOverride) == Rect { 1096, 184, 176, 56 } && ex (mu, a::ExVelTrack) == Rect { 912, 248, 176, 48 }, "table: multisample right column");
+    check (ex (sa, a::ExRegion) == Rect { 912, 184, 176, 56 } && ex (sa, a::ExSlice) == Rect { 1096, 184, 176, 56 } && ex (sp, a::ExFilter) == Rect { 912, 184, 176, 56 } && ex (sp, a::ExScan) == Rect { 1096, 184, 176, 56 }, "table: sample and spectral right column");
+    // the other types: the same four blocks as the wavetable page (UNISON | PHASE or RAND / WARP 1 | WARP 2)
+    check (rel (sa.layout().cells.unisonCount) == Rect { 304, 378, 264, 26 } && rel (sa.layout().cells.warpType[0]) == Rect { 304, 470, 264, 26 } && rel (sa.layout().cells.warpType[1]) == Rect { 628, 470, 264, 26 }, "table: sample blocks");
+    check (rel (sa.layout().tStartPhase) == Rect { 580, 338, 158, 52 } && rel (mu.layout().tRandomPhase) == Rect { 580, 338, 158, 52 }, "table: sample PHASE and multisample RAND in the PHASE block");
+    const OscFullView& sm = sa;
     // the tune card: PAN / LEVEL / the card are the same on every type
     check (rel (sm.levelArea()) == Rect { 8, 72, 202, 48 } && rel (sm.tuneArea()) == Rect { 8, 184, 232, 154 }, "table: LEVEL and the card on the other types");
 }
 }
 
-// ---- the MORE and OPTIONS tables hold no parameter that the main page of the same type binds (owner, 2026-11-29: one parameter, one place). The keys of the main page per type are those of bindFull / bindPanel (osc_ui.h):
-// the header power, the pitch card (OCT, SEM, CRS, TRACK, FIN), the position control, the preset of the type; the page of A / B / C shows WARP 2 for the wavetable type only (`warpSingle`).
-bool condApplies (oscspec::Cond c, Kind k)
-{
-    using C = oscspec::Cond;
-    switch (c)
-    {
-        case C::KWave: return k == Kind::Wavetable;
-        case C::KMulti: return k == Kind::Multisample;
-        case C::KSample: return k == Kind::Sample;
-        case C::KSpec: return k == Kind::Spectral;
-        case C::KGran: return k == Kind::Granular;
-        case C::NotGran: return k != Kind::Granular;
-        case C::MultiSampleSpec: case C::Warp2AmtOn: return k == Kind::Multisample || k == Kind::Sample || k == Kind::Spectral;
-        case C::PhaseKinds: return k == Kind::Sample || k == Kind::Spectral;
-        case C::RandKinds: return k == Kind::Multisample;
-        default: return true;   // a state of the parameters (the warps, the loop, ...): it can hold
-    }
-}
+// ---- the MORE page is gone (owner, 2026-11-29): no spec page of that name, and everything it held stands on the main page of its type (a rectangle in the layout of the type), and the OPTIONS table holds no parameter that
+// the main page of the same type binds. The keys of the main page per type are those of bindFull / bindPanel / bindExtras (osc_ui.h).
+bool condApplies (oscspec::Cond) { return true; }   // OPTIONS: every control (a state of the parameters can hold)
 std::vector<std::string> mainKeys (Kind k)
 {
-    std::vector<std::string> keys { "on", "transpose", "pitch_coarse", "pitch_track", "tune", "type" };
+    std::vector<std::string> keys { "on", "transpose", "pitch_coarse", "pitch_track", "tune", "type", "unison.blend" };
     switch (k)
     {
-        case Kind::Wavetable: for (const char* x : { "frame", "phase", "random_phase", "unison.voices", "unison.detune", "warp.type", "warp.amount", "warp2.type", "warp2.amount" }) keys.push_back (x); break;
-        case Kind::Multisample: for (const char* x : { "multi.timbre", "unison.voices", "unison.detune", "warp.type", "warp.amount" }) keys.push_back (x); break;
-        case Kind::Sample: for (const char* x : { "sample.scan", "unison.voices", "unison.detune", "warp.type", "warp.amount" }) keys.push_back (x); break;
-        case Kind::Spectral: for (const char* x : { "spec.position", "unison.voices", "unison.detune", "warp.type", "warp.amount" }) keys.push_back (x); break;
-        case Kind::Granular: for (const char* x : { "gran.position", "gran.density", "gran.length", "gran.rand_offset", "gran.rand_dir", "gran.rand_pitch", "warp.type" }) keys.push_back (x); break;
+        case Kind::Wavetable: for (const char* x : { "frame", "phase", "random_phase", "unison.voices", "unison.detune", "warp.type", "warp.amount", "warp.phase", "warp2.type", "warp2.amount", "warp2.phase" }) keys.push_back (x); break;
+        case Kind::Multisample: for (const char* x : { "multi.timbre", "random_phase", "multi.vel_override", "multi.vel_track", "unison.voices", "unison.detune", "warp.type", "warp.amount", "warp.phase", "warp2.type", "warp2.amount", "warp2.phase" }) keys.push_back (x); break;
+        case Kind::Sample: for (const char* x : { "sample.scan", "phase", "unison.voices", "unison.detune", "warp.type", "warp.amount", "warp.phase", "warp2.type", "warp2.amount", "warp2.phase" }) keys.push_back (x); break;
+        case Kind::Spectral: for (const char* x : { "spec.position", "phase", "unison.voices", "unison.detune", "warp.type", "warp.amount", "warp.phase", "warp2.type", "warp2.amount", "warp2.phase" }) keys.push_back (x); break;
+        case Kind::Granular: for (const char* x : { "gran.position", "gran.density", "gran.length", "gran.rand_offset", "gran.rand_dir", "gran.rand_pitch", "warp.type", "unison.voices", "gran.rand_length", "gran.rand_pan", "gran.rand_level", "gran.loop_grains" }) keys.push_back (x); break;
     }
     return keys;
 }
-void testNoDuplicates()
+void testNoMore()
 {
+    namespace a = oscmodel::abcpage;
+    for (const oscspec::Spec& sp : oscspec::kSpecs)
+        check (std::string (sp.title) != "MORE", "no detail page is called MORE");
+    check (oscspec::specOf (17) == nullptr, "no detail page has the id of the removed page");
     int pairs = 0;
     for (int kk = 0; kk < 5; ++kk)
     {
         const Kind kind = static_cast<Kind> (kk);
         const auto main = mainKeys (kind);
-        for (int page : { oscspec::kMore, oscspec::kOptions })
+        const oscspec::Spec* sp = oscspec::specOf (oscspec::kOptions);
+        for (int i = 0; i < sp->numCtls; ++i)
         {
-            const oscspec::Spec* sp = oscspec::specOf (page);
-            for (int i = 0; sp != nullptr && i < sp->numCtls; ++i)
-            {
-                const oscspec::Ctl& c = sp->ctls[i];
-                if (c.kind == oscspec::K::Page || ! condApplies (c.cond, kind))
-                    continue;
-                std::string key = c.key;
-                if (key == "transpose_sem")
-                    key = "transpose";
-                ++pairs;
-                for (const std::string& m : main)
-                    check (key != m, std::string ("kind ") + std::to_string (kk) + ": " + (page == oscspec::kMore ? "MORE " : "OPTIONS ") + c.label + " (" + c.key + ") is also on the main page");
-            }
+            const oscspec::Ctl& c = sp->ctls[i];
+            if (! condApplies (c.cond))
+                continue;
+            ++pairs;
+            for (const std::string& m : main)
+                check (std::string (c.key) != m, std::string ("kind ") + std::to_string (kk) + ": OPTIONS " + c.label + " (" + c.key + ") is also on the main page");
         }
     }
-    check (pairs > 100, "the duplicate check looked at the controls of both tables for the five types");
-    // the OPTIONS page keeps both controls of transpose_snap: the mask writes bits 0 .. 11, SNAP NOTE bit 12 (osc_ui.h n::Snap), they are not duplicates
+    check (pairs > 80, "the duplicate check looked at the controls of the OPTIONS table for the five types");
+    // OPTIONS keeps both controls of transpose_snap: the mask writes bits 0 .. 11, SNAP NOTE bit 12 (osc_ui.h n::Snap), they are not duplicates
     int snap = 0;
     const oscspec::Spec* options = oscspec::specOf (oscspec::kOptions);
     for (int i = 0; i < options->numCtls; ++i)
         snap += std::string (options->ctls[i].key) == "transpose_snap";
     check (snap == 2, "OPTIONS: the NOTES mask and the SNAP NOTE bit both stay");
+    // every control and page button of the removed page has a place on the page of every type that had it
+    for (Instance inst : { Instance::A, Instance::B, Instance::C })
+        for (int kk = 0; kk < 5; ++kk)
+        {
+            const Kind kind = static_cast<Kind> (kk);
+            const OscFullView v = pageOf (inst, kind, true, true);
+            const auto& L = v.layout();
+            const std::string tag = std::string ("kind ") + std::to_string (kk) + ": ";
+            const auto placed = [&] (const Rect& r, const char* what) { check (! r.empty(), tag + what + " has a place on the main page"); };
+            placed (L.extra[a::ExOptions], "OPTIONS");
+            placed (L.cells.unisonGear, kind == Kind::Granular ? "UNISON" : "DETAIL");
+            if (kind != Kind::Granular)
+            {
+                placed (L.cells.blend, "BLEND");
+                placed (L.cells.warpPhase[0], "W1 PHASE");
+                placed (L.cells.warpPhase[1], "W2 PHASE");
+                placed (L.cells.warpType[1], "WARP 2");
+                placed (L.cells.warpAmount[1], "W2 AMOUNT");
+                placed (L.cells.unisonCount, "VOICES");
+            }
+            if (kind == Kind::Sample || kind == Kind::Spectral) placed (L.tStartPhase, "PHASE");
+            if (kind == Kind::Multisample) { placed (L.tRandomPhase, "RAND"); placed (L.extra[a::ExEnv], "ENV"); placed (L.extra[a::ExVelOverride], "OVERRIDE"); placed (L.extra[a::ExVelTrack], "VEL TRACK"); }
+            if (kind == Kind::Sample) { placed (L.extra[a::ExRegion], "REGION"); placed (L.extra[a::ExSlice], "SLICE"); }
+            if (kind == Kind::Spectral) { placed (L.extra[a::ExFilter], "FILTER"); placed (L.extra[a::ExScan], "SCAN"); }
+            if (kind == Kind::Granular)
+                for (int e : { a::ExGrain, a::ExWindow, a::ExVoices, a::ExLenRand, a::ExPanRand, a::ExLvlRand, a::ExLoop })
+                    placed (L.extra[e], "a granular control of the removed page");
+        }
 }
 
 int main()
 {
     testUnchanged();
     testPage();
-    testNoDuplicates();
+    testNoMore();
     if (g_fails == 0)
         std::printf ("PASS  osc_layout_host: all checks\n");
     else

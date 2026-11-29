@@ -1898,7 +1898,7 @@ struct PluginInstance
     static int oscDetailField (int handle) noexcept
     {
         namespace n = nativeui::oscdetail;
-        if (handle >= n::kNavigation) return n::kMore + handle - n::kNavigation;
+        if (handle >= n::kNavigation) return n::kNavFirst + handle - n::kNavigation;
         if (handle >= n::kKind) return handle - n::kKind;
         return handle - n::kValue;
     }
@@ -2583,7 +2583,7 @@ struct PluginInstance
             const bool rebound = nativeOscDetail.needsReport (snapshot);
             const auto cell = snapshot.cell();
             const bool rootLoad = field >= n::kRootLoad;
-            const int handle = field < n::kMore ? n::kValue + field : n::kNavigation + field - n::kMore;
+            const int handle = field < n::kNavFirst ? n::kValue + field : n::kNavigation + field - n::kNavFirst;
             const int offset = rootLoad ? nativeui::kOscRootLoad + field - n::kRootLoad : base + handle;
             reportNativeValue (e, offset, rootLoad ? 0.0f : oscDetailValue (handle, cell),
                                (rebound && cell.target >= 0) || nativeOscDetailAcks[field]);

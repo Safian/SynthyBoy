@@ -26,9 +26,15 @@ enum AbcSetting { AbcType, AbcSource, AbcBrowse, AbcOctave, AbcFine, AbcUnisonDe
                   AbcTuneSem, AbcTuneFin, AbcTuneCrs, AbcTuneTrack, kAbcSettings };
 enum SourceAction { SourceIdle, SourcePrevious, SourceBrowse, SourceNext, kLastSourceAction = SourceNext };
 constexpr int kAbcSources = 3, kAbcLegacySlots = 54, kAbcTitle = kAbcSettings, kLastWarpMask = 3;
+// The controls the removed MORE page held now stand on the page of A / B / C. They need no new host handle: the page of an Osc A / B / C never shows the Sub / Noise settings cells, so these fields use the slots 0 .. 17
+// of the settings bank (Parameter 2979 + slot, the handles "Osc Setting 1 .." that the Sub and the Noise views use for their own controls). A field id of kAbcExtraBase + x is the slot x.
+enum AbcExtra { ExtraEnv, ExtraRegion, ExtraSlice, ExtraFilter, ExtraScan, ExtraGrain, ExtraWindow, ExtraOptions, ExtraBlend, ExtraWarp1Phase, ExtraWarp2Phase, ExtraVelOverride, ExtraVelTrack,
+                ExtraVoices, ExtraLenRand, ExtraPanRand, ExtraLvlRand, ExtraLoop, kAbcExtras };
+constexpr int kAbcExtraBase = 1000;
+static_assert (kAbcExtras <= kSubSettings + kNoiseSettings, "the extras fit the settings slots the Sub and the Noise views use");
 constexpr int kSettingsAll = kSettings + kAbcSettings;
 constexpr bool settingsAction (int kind) noexcept { return kind == SettingsSource || kind == SettingsAction; }
-constexpr int abcSettingIndex (int field) noexcept { return kSettings + field; }
+constexpr int abcSettingIndex (int field) noexcept { return field >= kAbcExtraBase ? field - kAbcExtraBase : kSettings + field; }
 constexpr bool isAbcSource (int source) noexcept { return source >= 2 && source <= 4; }
 constexpr int kTypeChoices[] { 0, 4, 1, 2, 3 };    // order of the five TYPE pictograms
 constexpr const char* kNames[kCount] = { "Osc Source", "Osc Routing", "Osc Native View" };

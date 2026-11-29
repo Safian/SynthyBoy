@@ -119,7 +119,6 @@ public:
     const oscmodel::FullLayout& layout() const noexcept { return L_; }
     ui::Rect displayRect() const noexcept { return L_.display; }
     ui::Rect powerRect() const noexcept { return L_.power; }
-    ui::Rect moreRect() const noexcept { return L_.more; }
     ui::Rect subBlendRect() const noexcept { return L_.subBlend; }
     /** The rectangle of the item of `slot` in the bottom band (empty: the preset has none). */
     ui::Rect slotRect (oscmodel::PanelSlot slot) const noexcept
@@ -156,10 +155,12 @@ public:
     {
         kPower = 2, kRoute, kInstances,
         kBasic = 100,                       // the first Q group's parts: selector, source stepper, dropdown, OCT (Sub), FILTER, SOUND of the noise, PAN, LEVEL (compact view) = 100 .. 107
-        kTuneOct = 110, kTuneSem = 111, kTuneFin = 112, kTuneCrs = 113, kTuneTrack = 114, kTuneMore = 115, kWavePhase, kWaveRandom, kWaveMap,   // OCT, SEM, FIN, CRS, TRACK, MORE of the full screen
+        kTuneOct = 110, kTuneSem = 111, kTuneFin = 112, kTuneCrs = 113, kTuneTrack = 114, kRetired115 = 115, kWavePhase, kWaveRandom, kWaveMap,   // OCT, SEM, FIN, CRS, TRACK of the full screen (115: the id of the removed MORE button, reserved)
         kSpecLoad = 790, kSpec = 800,       // the LOAD button of an empty sample type; 800 + i: the controls of a detail page of osc_spec_page.h
         kPanel = 200,                       // 200 + PanelSlot: the parts of the full screen's bottom band (and the position knob, the Sub's CRS and PHASE, the noise's KIND and STEREO of its top row)
-        kWarp1Type = 300, kWarp1Amount, kWarp1Var, kWarp2Type, kWarp2Amount, kWarp2Var, kUnisonGear = 310, kUnisonCount,   // (the Var ids are free: the warp PHASE knobs are on MORE now)
+        kWarp1Type = 300, kWarp1Amount, kWarp1Var, kWarp2Type, kWarp2Amount, kWarp2Var, kUnisonGear = 310, kUnisonCount,   // (the Var ids: the warp PHASE dials of the WARP blocks)
+        kPageBtn = 320,                     // 320 + AbcExtra (0 .. 7): the page buttons of the page of A / B / C (ENV, REGION, SLICE, FILTER, SCAN, GRAIN, WINDOW, OPTIONS)
+        kBlend = 330, kVelOverride, kVelTrack, kGranVoices, kLenRand, kPanRand, kLvlRand, kLoopGrains,   // the controls of the right column and the UNISON block that the removed page held
         kDetailBack = 399, kDetail = 400,   // 400 + PanelSlot: the parts of a detail page
         kList = 700, kListBackdrop, kListHeader,   // the native list (source, warp types, the content browser: its header is the way up)
         kModsBack = 600, kModsRow = 610,    // 610 + 4 * row + (0 depth, 1 polarity, 2 bypass, 3 remove)
@@ -248,9 +249,6 @@ public:
                 modsPicking_ = false;
             }
         }
-        // Older sessions may still carry the removed Sub/Noise MORE page.
-        if ((sel_ == playosc::kSub || sel_ == playosc::kNoise) && stack.depth() > 1 && stack.top() == oscspec::kMore)
-            stack.openFull (kElementOsc);
         stackDepth_ = stack.depth();
         syncPages (stack, inst);
         const int lastSel = inst.playLastSelector();
@@ -1025,7 +1023,6 @@ public:
             if (sel_ == playosc::kNoise)
                 if (const ui::Rect blend = full_.slotRect (oscmodel::PanelSlot::SubBlend); ! blend.empty()) return blend;
         }
-        if (field == n::kMore) return full_.moreRect();
         if (field == n::kBack) return { n::kBackX, kTabY + n::kBackY, n::kBackW, n::kBackH };
         if (field == n::kLoad) return { n::kLoadX, kTabY + n::kLoadY, n::kLoadW, n::kLoadH };
         if (field >= n::kRootLoad) return loadRect_;
@@ -1079,8 +1076,6 @@ public:
                     nativeDetailItems_[0] = blend;
                 }
             }
-            else
-                action (n::kMore, kTuneMore, "MORE");
             if (loadShown_ && nativeDetail_ == n::Root)
                 action (n::kRootLoad + playosc::oscNumber (sel_) - 1, kSpecLoad, loadLabel());
             return state;
@@ -1156,7 +1151,7 @@ public:
     {
         namespace n = nativeui::oscdetail;
         for (int field = 0; field < n::kBindings; ++field)
-            if ((field < n::kCells || field >= n::kMore) && nativeDetailState_.fields[field].target >= 0
+            if ((field < n::kCells || field >= n::kNavFirst) && nativeDetailState_.fields[field].target >= 0
                 && nativeDetailRect (field).contains (x, y))
                 return field;
         return -1;
@@ -1337,12 +1332,22 @@ public:
             case kWarp1Amount: return n::AbcWarp1Amount;
             case kWarp2Type: return n::AbcWarp2Type;
             case kWarp2Amount: return n::AbcWarp2Amount;
+            case kWarp1Var: return n::kAbcExtraBase + n::ExtraWarp1Phase;
+            case kWarp2Var: return n::kAbcExtraBase + n::ExtraWarp2Phase;
+            case kBlend: return n::kAbcExtraBase + n::ExtraBlend;
+            case kVelOverride: return n::kAbcExtraBase + n::ExtraVelOverride;
+            case kVelTrack: return n::kAbcExtraBase + n::ExtraVelTrack;
+            case kGranVoices: return n::kAbcExtraBase + n::ExtraVoices;
+            case kLenRand: return n::kAbcExtraBase + n::ExtraLenRand;
+            case kPanRand: return n::kAbcExtraBase + n::ExtraPanRand;
+            case kLvlRand: return n::kAbcExtraBase + n::ExtraLvlRand;
+            case kLoopGrains: return n::kAbcExtraBase + n::ExtraLoop;
             case kPanel + static_cast<int> (PanelSlot::Dens): return n::AbcDensity;
             case kPanel + static_cast<int> (PanelSlot::Length): return n::AbcLength;
             case kPanel + static_cast<int> (PanelSlot::Offset): return n::AbcOffset;
             case kPanel + static_cast<int> (PanelSlot::Dir): return n::AbcDirection;
             case kPanel + static_cast<int> (PanelSlot::Pitch): return n::AbcPitch;
-            default: return -1;
+            default: return item.id >= kPageBtn && item.id <= kPageBtn + n::ExtraOptions ? n::kAbcExtraBase + (item.id - kPageBtn) : -1;
         }
     }
     static int transposeFrom (int oct, int sem) noexcept { return std::clamp (oct * 12 + sem, -48, 48); }
@@ -1581,26 +1586,24 @@ private:
         bind (main_, kBasic + 2, T::Inert, "", "BROWSE");
     }
 
-    /** The full screen's rows and their bindings: the top row (the first Q group), the MORE button and the bottom band. Level, pan and destination are not here (read-only indicator, the Mixer is their home). */
+    /** The full screen's rows and their bindings: the top row (the first Q group) and the bottom band. Level, pan and destination are not here (read-only indicator, the Mixer is their home). */
     void bindFull (oscmodel::Kind kind)
     {
         using oscmodel::PanelSlot;
         const bool sub = sel_ == playosc::kSub, noise = sel_ == playosc::kNoise, abc = ! sub && ! noise;
         bindingFull_ = true;
         bind (main_, kPower, T::Toggle, "on");
-        if (abc)
-            bind (main_, kTuneMore, T::Inert, "", "MORE");
         if (! noise)
             bind (main_, kBasic + 0, sub ? T::PictoPlain : T::Picto, sub ? "waveform" : "type");
         if (abc)
         {
             bindSource (kind);
-            if (kind == oscmodel::Kind::Wavetable)
-            {
+            if (kind == oscmodel::Kind::Wavetable || kind == oscmodel::Kind::Sample || kind == oscmodel::Kind::Spectral)
                 bind (main_, kWavePhase, T::Dial, "phase", "PHASE");
+            if (kind == oscmodel::Kind::Wavetable || kind == oscmodel::Kind::Multisample)
                 bind (main_, kWaveRandom, T::Dial, "random_phase", "RAND");
+            if (kind == oscmodel::Kind::Wavetable)
                 bind (main_, kWaveMap, T::Inert, "", "MAP");
-            }
             const PanelSlot ps = positionSlot (kind);
             bind (main_, kPanel + static_cast<int> (ps), T::Dial, slotKey (ps),
                   kind == oscmodel::Kind::Wavetable ? "WT POS" : kind == oscmodel::Kind::Multisample ? "TIMBRE" : kind == oscmodel::Kind::Spectral ? "POSITION" : "SCAN");
@@ -1628,9 +1631,41 @@ private:
             bind (main_, kPanel + static_cast<int> (PanelSlot::NoiseStereo), T::Dial, "stereo", "STEREO");
         }
         bindPanel (main_, full_.layout().preset, kPanel, kind, abc);
+        if (abc)
+            bindExtras (kind);
         if (sub)
             bind (main_, kPanel + static_cast<int> (PanelSlot::SubBlend), T::Dial, "filter_blend", "BLEND");
         bindingFull_ = false;
+    }
+    /** The controls of the page of A / B / C that stand beside the preset: the UNISON block's BLEND, the page buttons of the type (the OPTIONS button of every type), the controls the removed page held (owner, 2026-11-29). */
+    void bindExtras (oscmodel::Kind kind)
+    {
+        using K = oscmodel::Kind;
+        if (kind != K::Granular)
+            bind (main_, kBlend, T::Dial, "unison.blend", "BLEND");
+        const auto page = [&] (int extra, const char* label) { bind (main_, kPageBtn + extra, T::Inert, "", label); };
+        switch (kind)
+        {
+            case K::Multisample:
+                page (nativeui::osc::ExtraEnv, "ENV");
+                bind (main_, kVelOverride, T::Toggle, "multi.vel_override", "OVERRIDE");
+                bind (main_, kVelTrack, T::Number, "multi.vel_track", "VEL TRACK");
+                break;
+            case K::Sample: page (nativeui::osc::ExtraRegion, "REGION"); page (nativeui::osc::ExtraSlice, "SLICE"); break;
+            case K::Spectral: page (nativeui::osc::ExtraFilter, "FILTER"); page (nativeui::osc::ExtraScan, "SCAN"); break;
+            case K::Granular:
+                page (nativeui::osc::ExtraGrain, "GRAIN");
+                page (nativeui::osc::ExtraWindow, "WINDOW");
+                bind (main_, kUnisonGear, T::Inert, "", "UNISON");   // the granular page has no UNISON block: the button of the same page stands where DETAIL does
+                bind (main_, kGranVoices, T::Number, "unison.voices", "VOICES");
+                bind (main_, kLenRand, T::Dial, "gran.rand_length", "LEN RAND");
+                bind (main_, kPanRand, T::Dial, "gran.rand_pan", "PAN RAND");
+                bind (main_, kLvlRand, T::Dial, "gran.rand_level", "LVL RAND");
+                bind (main_, kLoopGrains, T::Toggle, "gran.loop_grains", "LOOP");
+                break;
+            default: break;
+        }
+        page (nativeui::osc::ExtraOptions, "OPTIONS");
     }
     /** The full screen again (the noise changed its mode: another bottom band): its rows are dropped and bound anew. */
     void rebindFull()
@@ -1674,8 +1709,10 @@ private:
                 case oscmodel::PartKind::WarpPair:
                     bind (list, kWarp1Type, T::Choice, "warp.type");
                     bind (list, kWarp1Amount, T::Dial, "warp.amount", "WARP 1");
+                    bind (list, kWarp1Var, T::Dial, "warp.phase", "PHASE");
                     bind (list, kWarp2Type, T::Choice, "warp2.type");
                     bind (list, kWarp2Amount, T::Dial, "warp2.amount", "WARP 2");
+                    bind (list, kWarp2Var, T::Dial, "warp2.phase", "PHASE");
                     break;
                 case oscmodel::PartKind::RandPair: break;
             }
@@ -1830,15 +1867,16 @@ private:
         const oscmodel::FullLayout& L = full_.layout();
         const bool tune = full_.hasNativeTune();
         const bool waveTools = full_.hasNativeInstanceSelector() && tune && full_.layout().preset != nullptr && typeRaw_ == 0 && abc;
+        const bool pageTools = full_.hasNativeInstanceSelector() && tune && full_.layout().preset != nullptr && abc;
+        const bool phaseTools = pageTools && (typeRaw_ == 1 || typeRaw_ == 3), randTools = pageTools && typeRaw_ == 4;
         switch (it.id)
         {
             case kPower: c.rect = L.power; c.shown = ! full_.hasNativePower(); return;
-            case kTuneMore: c.rect = L.more; return;
             case kBasic + 0: c.rect = L.tSelector; c.shown = ! noise; return;
             case kBasic + 1: c.rect = L.tSourceStepper; return;
             case kBasic + 2: c.rect = L.tSourceDropdown; return;
-            case kWavePhase: c.rect = L.tStartPhase; c.shown = waveTools; return;
-            case kWaveRandom: c.rect = L.tRandomPhase; c.shown = waveTools; return;
+            case kWavePhase: c.rect = L.tStartPhase; c.shown = waveTools || phaseTools; return;   // the PHASE block: PHASE (wavetable, sample, spectral), RAND (wavetable, multisample)
+            case kWaveRandom: c.rect = L.tRandomPhase; c.shown = waveTools || randTools; return;
             case kWaveMap: c.rect = L.tWaveMap; c.shown = waveTools; return;
             case kTuneOct: c.rect = L.tOct; c.shown = ! tune; return;
             case kTuneSem: case kTuneTrack: c.rect = full_.tuneArea(); c.shown = false; return;
@@ -1855,10 +1893,25 @@ private:
             case kUnisonGear: c.rect = L.cells.unisonGear; return;
             case kUnisonCount: c.rect = L.cells.unisonCount; return;
             case kWarp1Type: c.rect = L.cells.warpType[0]; return;
+            case kWarp1Var: c.rect = L.cells.warpPhase[0]; c.shown = ! c.rect.empty() && full_.warpApplies (0); return;
+            case kWarp2Var: c.rect = L.cells.warpPhase[1]; c.shown = ! L.warpSingle && ! c.rect.empty() && full_.warpApplies (1); return;
+            case kBlend: c.rect = L.cells.blend; return;
+            case kVelOverride: c.rect = L.extra[oscmodel::abcpage::ExVelOverride]; return;
+            case kVelTrack: c.rect = L.extra[oscmodel::abcpage::ExVelTrack]; return;
+            case kGranVoices: c.rect = L.extra[oscmodel::abcpage::ExVoices]; return;
+            case kLenRand: c.rect = L.extra[oscmodel::abcpage::ExLenRand]; return;
+            case kPanRand: c.rect = L.extra[oscmodel::abcpage::ExPanRand]; return;
+            case kLvlRand: c.rect = L.extra[oscmodel::abcpage::ExLvlRand]; return;
+            case kLoopGrains: c.rect = L.extra[oscmodel::abcpage::ExLoop]; return;
             case kWarp1Amount: c.rect = L.cells.warpAmount[0]; c.shown = ! c.rect.empty(); return;   // the page of A / B / C keeps the dial while the type is None (read-only: enabled below), the old screens give it no rectangle
             case kWarp2Type: c.rect = L.cells.warpType[1]; c.shown = ! L.warpSingle; return;
             case kWarp2Amount: c.rect = L.cells.warpAmount[1]; c.shown = ! L.warpSingle && ! c.rect.empty(); return;
             default: break;
+        }
+        if (it.id >= kPageBtn && it.id <= kPageBtn + oscmodel::abcpage::ExOptions)
+        {
+            c.rect = L.extra[it.id - kPageBtn];
+            return;
         }
         const int slot = slotOfId (it.id);
         if (slot < 0)
@@ -1990,6 +2043,17 @@ private:
                 addFullGroup ("Warp", wm);
             }
         }
+        if (abc)
+        {
+            // the controls beside the preset, in groups of four (the removed page's groups): BLEND and the warp phases / OVERRIDE and VEL TRACK / the random grain values and LOOP / the granular VOICES
+            const auto live = [&] (int id) { const Item* it = item (id); return it != nullptr && it->hasCell && it->cell.shown && ! it->cell.rect.empty() ? id : -1; };
+            int ph[4] = { live (kBlend), live (kWarp1Var), live (kWarp2Var), -1 };
+            addFullGroup ("Phase", ph);
+            int vel[4] = { live (kVelOverride), live (kVelTrack), live (kGranVoices), -1 };
+            addFullGroup ("Velocity", vel);
+            int rnd[4] = { live (kLenRand), live (kPanRand), live (kLvlRand), live (kLoopGrains) };
+            addFullGroup ("Random", rnd);
+        }
         if (fullActive_ >= nFullGroups_)   // (-1 stays: the Mix or the popup's group is the active one)
             fullActive_ = nFullGroups_ > 0 ? 0 : -1;
     }
@@ -2044,7 +2108,7 @@ private:
             case kPageGrain: loadDetail (oscmodel::presets::kGrainDetail); break;
             case kPageEnvelope: loadDetail (oscmodel::presets::kEnvelopeDetail); break;
             case kPageMods: loadMods (inst); break;
-            case oscspec::kWtMap: case oscspec::kMore: case oscspec::kOptions: case oscspec::kSampleRegion: case oscspec::kSampleSlice: case oscspec::kGrain: case oscspec::kSpecFilter: case oscspec::kSpecScan:
+            case oscspec::kWtMap: case oscspec::kOptions: case oscspec::kSampleRegion: case oscspec::kSampleSlice: case oscspec::kGrain: case oscspec::kSpecFilter: case oscspec::kSpecScan:
                 bindSpec (pageTop_);
                 break;
             case kPageList:
@@ -2118,18 +2182,6 @@ private:
             case C::GranYAxis: return val ("gran.y_axis") != 0;
             case C::TrackOff: return val ("pitch_track") == 0;
             case C::TempoLen: return val ("sample.scan_lock_tempo") != 0 || val ("sample.scan_to_bpm") != 0;
-            case C::KWave: return typeRaw_ == 0;
-            case C::KMulti: return typeRaw_ == 4;
-            case C::KSample: return typeRaw_ == 1;
-            case C::KSpec: return typeRaw_ == 3;
-            case C::KGran: return typeRaw_ == 2;
-            case C::NotGran: return typeRaw_ != 2;
-            case C::MultiSampleSpec: return typeRaw_ == 4 || typeRaw_ == 1 || typeRaw_ == 3;
-            case C::PhaseKinds: return typeRaw_ == 1 || typeRaw_ == 3;   // the wavetable page has PHASE on the main page
-            case C::RandKinds: return typeRaw_ == 4;   // the wavetable page has RAND on the main page
-            case C::Warp1On: return typeRaw_ != 2 && val ("warp.type") != 0;
-            case C::Warp2On: return typeRaw_ != 2 && val ("warp2.type") != 0;
-            case C::Warp2AmtOn: return (typeRaw_ == 4 || typeRaw_ == 1 || typeRaw_ == 3) && val ("warp2.type") != 0;
             default: return true;
         }
     }
@@ -2510,10 +2562,6 @@ private:
                     return;
                 case kDetailBack: stack.back(); return;
                 case kWaveMap: stack.openDetail (oscspec::kWtMap); return;
-                case kTuneMore:
-                    if (sel_ != playosc::kSub && sel_ != playosc::kNoise)
-                        stack.openDetail (oscspec::kMore);
-                    return;
                 case kListBackdrop:
                     if (pageTop_ == kPageMods && modsPicking_ && mods_.numRows() > 0)
                         closeModsPicking();
@@ -2543,10 +2591,19 @@ private:
                 default: break;
             }
             if (id == kUnisonGear) { stack.openDetail (kPageUnison); return; }
+            if (id >= kPageBtn && id <= kPageBtn + nativeui::osc::ExtraOptions)
+            {
+                // the page buttons of the page of A / B / C: each opens its detail page; BACK returns to this page
+                namespace n = nativeui::osc;
+                static const int kPages[] = { kPageEnvelope, oscspec::kSampleRegion, oscspec::kSampleSlice, oscspec::kSpecFilter, oscspec::kSpecScan, oscspec::kGrain, kPageGrain, oscspec::kOptions };
+                static_assert (sizeof kPages / sizeof kPages[0] == n::ExtraOptions + 1, "one page per page button");
+                stack.openDetail (kPages[id - kPageBtn]);
+                return;
+            }
             const Item* it = item (id);
             if (it != nullptr && id >= kSpec && id < kSpec + oscspec::OscSpecPage::kMaxCtl)
             {
-                // a button of a detail page that opens another page (the page buttons of MORE)
+                // a button of a detail page that opens another page (none of the pages has one now: the page buttons stand on the page of A / B / C)
                 const oscspec::Spec* sp = spec_.spec();
                 const int ci = id - kSpec;
                 if (sp != nullptr && ci < sp->numCtls && sp->ctls[ci].kind == oscspec::K::Page)
@@ -3112,7 +3169,7 @@ private:
         nativeListFirst_ = listData_.current > 0 ? listData_.current - listData_.current % nativeui::modboard::kListRows : 0;
     }
 
-    /** The detail page a page button of MORE opens (by the token of its key in osc_spec_page.h). */
+    /** The detail page a page button opens (by the token of its key in osc_spec_page.h). */
     static int pageOfToken (const char* token) noexcept
     {
         struct E { const char* t; int page; };

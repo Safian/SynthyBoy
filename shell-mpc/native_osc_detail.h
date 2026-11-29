@@ -15,7 +15,7 @@ constexpr std::string_view kMenuSuffixes[] { "gran.density_sync", "gran.length_s
     "morph.type", "sample.fade_edges", "spec.flt_table", "unison.stack", "warp2.type", "spec.y_axis" };
 constexpr int kMenus = static_cast<int> (std::size (kMenuSuffixes)), kFirstMenuKind = LastKind + 1, kVisualKinds = Action + kMenus;
 constexpr int kColumns = 8, kRows = 4, kCells = kColumns * kRows;
-constexpr int kMore = kCells * 2, kBack = kMore + 1, kLoad = kBack + 1;
+constexpr int kNavFirst = kCells * 2, kBack = kNavFirst + 1, kLoad = kBack + 1;   // kNavFirst: the navigation handle of the removed MORE button (Parameter order unchanged, reserved: no skin cell binds it)
 constexpr int kRootLoad = kLoad + 1, kRootLoads = 3, kBindings = kRootLoad + kRootLoads;
 constexpr int kView = 0, kValue = 1, kStep = kValue + kCells, kKind = kStep + kCells;
 constexpr int kNavigation = kKind + kCells, kMenusBase = kNavigation + 3, kHandles = kMenusBase + kMenus;
