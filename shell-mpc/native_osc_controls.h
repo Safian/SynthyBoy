@@ -15,9 +15,9 @@ constexpr int kPower = kCount;   // one mailbox, reachable through the currently
 enum Visibility { kHidden, kRootOff, kRootOn };
 constexpr int kLastSource = 5, kLastRoute = 6;
 constexpr int kSubSettings = 7, kNoiseSettings = 12, kSettings = kSubSettings + kNoiseSettings;
-enum SettingsView { SettingsHidden, SettingsSub, SettingsNoise, SettingsNoiseSample,
+enum SettingsView { SettingsHidden, SettingsSubReserved, SettingsNoise, SettingsNoiseSample,
                     SettingsWavetable, SettingsSample, SettingsGranular, SettingsSpectral, SettingsMultisample,
-                    kLastSettings = SettingsMultisample };
+                    SettingsSubType, kLastSettings = SettingsSubType };
 enum SettingsKind { SettingsDial = 1, SettingsToggle, SettingsMenu, SettingsNumber, SettingsPhase,
                     SettingsSource, SettingsAction, SettingsOctave, SettingsType, SettingsVoices };
 enum AbcSetting { AbcType, AbcSource, AbcReservedBrowse, /* reserved: was AbcBrowse, Parameter 3006 (append-only) */ AbcOctave, AbcFine, AbcUnisonDetail, AbcUnisonCount, AbcDetune,
@@ -25,7 +25,7 @@ enum AbcSetting { AbcType, AbcSource, AbcReservedBrowse, /* reserved: was AbcBro
                   AbcDensity, AbcLength, AbcOffset, AbcDirection, AbcPitch,
                   AbcTuneSem, AbcTuneFin, AbcTuneCrs, AbcTuneTrack, kAbcSettings };
 enum SourceAction { SourceIdle, SourcePrevious, SourceBrowse, SourceNext, kLastSourceAction = SourceNext };
-constexpr int kAbcSources = 3, kAbcLegacySlots = 54, kAbcTitle = kAbcSettings, kLastWarpMask = 3;
+constexpr int kAbcSources = 4, kAbcLegacySlots = 54, kAbcTitle = kAbcSettings, kLastWarpMask = 3;
 // The controls the removed MORE page held now stand on the page of A / B / C. They need no new host handle: the page of an Osc A / B / C never shows the Sub / Noise settings cells, so these fields use the slots 0 .. 17
 // of the settings bank (Parameter 2979 + slot, the handles "Osc Setting 1 .." that the Sub and the Noise views use for their own controls). A field id of kAbcExtraBase + x is the slot x.
 enum AbcExtra { ExtraEnv, ExtraRegion, ExtraSlice, ExtraFilter, ExtraScan, ExtraGrain, ExtraWindow, ExtraOptions, ExtraBlend, ExtraWarp1Phase, ExtraWarp2Phase, ExtraVelOverride, ExtraVelTrack,
@@ -43,19 +43,19 @@ static_assert (kAbcExtras <= kSubSettings + kNoiseSettings, "the extras fit the 
 constexpr int kSettingsAll = kSettings + kAbcSettings;
 constexpr bool settingsAction (int kind) noexcept { return kind == SettingsSource || kind == SettingsAction; }
 constexpr int abcSettingIndex (int field) noexcept { return field >= kAbcExtraBase ? kAbcExtraSlot[field - kAbcExtraBase] : kSettings + field; }
-constexpr bool isAbcSource (int source) noexcept { return source >= 2 && source <= 4; }
-constexpr int kTypeChoices[] { 0, 4, 1, 2, 3 };    // order of the five TYPE pictograms
+constexpr bool isAbcSource (int source) noexcept { return source >= 1 && source <= kAbcSources; }
+constexpr int kTypeChoices[] { 0, 4, 1, 2, 3, 5 };    // order of the TYPE choices (Sub is last)
 constexpr const char* kNames[kCount] = { "Osc Source", "Osc Routing", "Osc Native View" };
-constexpr const char* kSourceNames[kLastSource] = { "Sub", "Osc A", "Osc B", "Osc C", "Noise" };
-constexpr const char* kRoutingNames[kLastSource] = { "Osc Sub Routing", "Osc A Routing", "Osc B Routing", "Osc C Routing", "Osc Noise Routing" };
-constexpr const char* kPowerNames[kLastSource] = { "Osc Sub Power", "Osc A Power", "Osc B Power", "Osc C Power", "Osc Noise Power" };
+constexpr const char* kSourceNames[kLastSource] = { "Osc A", "Osc B", "Osc C", "Osc D", "Noise" };
+constexpr const char* kRoutingNames[kLastSource] = { "Osc A Routing", "Osc B Routing", "Osc C Routing", "Osc D Routing", "Osc Noise Routing" };
+constexpr const char* kPowerNames[kLastSource] = { "Osc A Power", "Osc B Power", "Osc C Power", "Osc D Power", "Osc Noise Power" };
 constexpr const char* kDestinationNames[kLastRoute + 1] = {
     "Filter 1", "Filter 2", "Filter 1+2", "Effects", "Direct Out", "Filter blend", "None"
 };
 
 struct ViewState
 {
-    int source = 0;     // 1 Sub, 2..4 Osc A..C, 5 Noise, 0 hidden
+    int source = 0;     // 1..4 Osc A..D, 5 Noise, 0 hidden
     bool routable = false;
     uint64_t preset = 0;
     int destination = 0;
@@ -89,7 +89,7 @@ public:
         float powerValue (int which) const noexcept { return displaysSource (which) && powered() ? 1.0f : 0.0f; }
         const char* abcTitle() const noexcept
         {
-            return source() == 2 ? "OSC A" : source() == 3 ? "OSC B" : source() == 4 ? "OSC C" : "";
+            return source() == 1 ? "OSC A" : source() == 2 ? "OSC B" : source() == 3 ? "OSC C" : source() == 4 ? "OSC D" : "";
         }
         float abcTitleValue() const noexcept { return isAbcSource (source()) ? static_cast<float> (source() - 1) / 3.0f : 0.0f; }
         uint32_t bindingRevision() const noexcept { return static_cast<uint32_t> ((bits >> 8) & 0xffffffu); }

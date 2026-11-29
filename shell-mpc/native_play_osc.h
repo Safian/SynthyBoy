@@ -11,9 +11,9 @@
 namespace synthyboy_mpc::nativeui::playoscui
 {
 enum Field { Power, Route, First, Second, Pan, Level, kFields };
-enum Layout { Hidden, Sub, AbcWave, AbcContent, Noise, kLastLayout = Noise };
+enum Layout { Hidden, AbcWave, AbcContent, Noise, kLastLayout = Noise };
 constexpr int kSources = osc::kLastSource, kHandles = 1 + kSources * kFields;
-constexpr int kLastView = 8;
+constexpr int kLastView = 9;
 
 struct State
 {
@@ -62,11 +62,11 @@ public:
     static int frame (int view) noexcept
     {
         const int s = source (view);
-        if (s <= 1)
-            return s;
+        if (s <= 0)
+            return 0;
         if (s == kSources)
             return kLastView;
-        return 2 + 2 * (s - 2) + (layout (view) == AbcContent ? 1 : 0);
+        return 1 + 2 * (s - 1) + (layout (view) == AbcContent ? 1 : 0);
     }
     Link at (int field) const noexcept { return links_.at (field); }
     void report (Link link) noexcept { links_.report (link); }
