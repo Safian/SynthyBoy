@@ -33,7 +33,7 @@ namespace synthyboy_mpc { namespace overlay {
 class OscDisplay
 {
 public:
-    static constexpr int kOscs = 3;                 // the wavetable oscillators of the own engine (their readout targets: 4 each)
+    static constexpr int kOscs = 4;                 // the oscillators of the own engine (their readout targets: 4 each)
     static constexpr int kDisplayPoints = 256;      // the points of a min / max overview (two polylines of this many vertices)
     static constexpr double kStaleMs = 500.0;       // an update after a longer gap means the page was not on screen: a changed view is adopted at once, not animated
     static constexpr int kProbeFrames = 5;          // frames of the table (0, 25, 50, 75, 100 %) that tell whether it has frames that differ while no view computes frames (2D)
@@ -145,9 +145,9 @@ public:
         {
             if (! oc_)
                 oc_ = std::make_unique<synthyboy::OscCycle>();
-            const int osc = sel_ == playosc::kNoise ? 4 : playosc::oscNumber (sel_);
+            const int osc = sel_ == playosc::kNoise ? synthyboy::kNoiseSampleOsc : playosc::oscNumber (sel_);
             float t[4] = { -1, -1, -1, -1 };
-            if (targets != nullptr && osc <= kOscs)
+            if (targets != nullptr && osc >= 1 && osc <= kOscs)
                 for (int i = 0; i < 4; ++i)
                     t[i] = std::round (targets[(osc - 1) * 4 + i] * 100.0f) / 100.0f;
             const bool data = group_->read (inst) || newContent || std::memcmp (t, lastTargets_, sizeof t) != 0;
@@ -166,14 +166,17 @@ public:
                 synthyboy::OscCycle::Request req;
                 req.osc = osc;
                 req.bpm = bpm;
-                if (targets != nullptr && osc <= kOscs)
+                if (targets != nullptr && osc >= 1 && osc <= kOscs)
                 {
                     req.framePercent = t[0];
                     req.warpAmountPercent[0] = t[1];
                     req.warpAmountPercent[1] = t[2];
                     req.morphAmountPercent = t[3];
                 }
-                const bool wt = osc != 4 && group_->value ((std::string ("osc") + std::to_string (osc) + ".type").c_str()) < 0.5f;
+                const int typeIdx = osc != synthyboy::kNoiseSampleOsc
+                    ? static_cast<int> (std::lround (group_->value ((std::string ("osc") + std::to_string (osc) + ".type").c_str())))
+                    : -1;
+                const bool wt = typeIdx == synthyboy::kOscTypeWavetable || typeIdx == synthyboy::kOscTypeSub;
                 displayPoints_ = wt ? synthyboy::OscCycle::kSamples : kDisplayPoints;
                 res_ = oc_->computeDisplay (group_->values(), req, cycle_.data(), cycleMax_.data(), displayPoints_);
                 kind_ = res_.kind;
@@ -183,7 +186,7 @@ public:
                 const synthyboy::ParamValues* stackValues = &group_->values();
                 if (kind_ == synthyboy::OscCycle::Kind::off)
                 {
-                    const synthyboy::ParamInfo* on = synthyboy::findParamByKey (osc == 4 ? "noise.on" : ("osc" + std::to_string (osc) + ".on").c_str());
+                    const synthyboy::ParamInfo* on = synthyboy::findParamByKey (osc == synthyboy::kNoiseSampleOsc ? "noise.on" : ("osc" + std::to_string (osc) + ".on").c_str());
                     if (on != nullptr)
                     {
                         ghostValues = group_->values();
@@ -277,9 +280,6 @@ public:
                         }
                     }
                 }
-                if (sel_ == playosc::kSub && kind_ != synthyboy::OscCycle::Kind::off)
-                    for (int v = 0; v < ui::display::Data::kMaxHeads; ++v)
-                        nl.phases[v] = live->subPhase[v];
                 if (sel_ == playosc::kNoise && kind_ == synthyboy::OscCycle::Kind::sample)
                     nl.heads[0] = live->noisePos;
             }

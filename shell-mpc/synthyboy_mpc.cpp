@@ -6831,12 +6831,13 @@ bool PluginInstance::buildWarpItems (int paramIndex, nativeui::choicelist::Items
     if (info.choices == nullptr || info.numChoices != synthyboy::kNumWarpTypes)
         return false;
     int oscType = synthyboy::kOscTypeWavetable;
-    if (info.key != nullptr && std::strncmp (info.key, "osc", 3) == 0 && info.key[3] >= '1' && info.key[3] <= '3')
+    if (info.key != nullptr && std::strncmp (info.key, "osc", 3) == 0 && info.key[3] >= '1' && info.key[3] <= '4')
     {
-        static const int kOscTypeIdx[3] = {
+        static const int kOscTypeIdx[4] = {
             synthyboy::findParamIndex (synthyboy::hashKey ("osc1.type")),
             synthyboy::findParamIndex (synthyboy::hashKey ("osc2.type")),
             synthyboy::findParamIndex (synthyboy::hashKey ("osc3.type")),
+            synthyboy::findParamIndex (synthyboy::hashKey ("osc4.type")),
         };
         const int typeIdx = kOscTypeIdx[info.key[3] - '1'];
         if (typeIdx >= 0)

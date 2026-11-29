@@ -2731,7 +2731,7 @@ private:
         }
         return name;
     }
-    // ---- the content the sound needs and does not have (IInstanceView::missingContent: bits 0 .. 2 the file of oscillator 1 .. 3, 3 .. 5 the user wavetable of oscillator 1 .. 3, 6 the impulse of Convolve, 7 the sample of the noise)
+    // ---- the content the sound needs and does not have (IInstanceView::missingContent: bits 0 .. 2 the file of oscillator 1 .. 3, 3 .. 5 the user wavetable of oscillator 1 .. 3, 6 the impulse of Convolve, 7 the sample of the noise, 8 the file of oscillator 4, 9 the user wavetable of oscillator 4)
     /** A switched-off oscillator is read-only: only POWER remains usable; every other control, Q route and display decoration is dimmed. */
     void applyInactive()
     {
@@ -2761,18 +2761,20 @@ private:
                     if (s.osc == synthyboy::kNoiseSampleOsc)
                         name = ui::contentname::display (s.ref.name, s.ref.file);
         }
-        else if (osc >= 1 && osc <= 3)
+        else if (osc >= 1 && osc <= 4)
         {
             const bool fileType = typeRaw_ == 1 || typeRaw_ == 2 || typeRaw_ == 3 || typeRaw_ == 4;
             if (fileType)
             {
-                missing = (bits & (1u << (osc - 1))) != 0;
+                const unsigned bit = osc <= 3 ? static_cast<unsigned> (osc - 1) : 8u;
+                missing = (bits & (1u << bit)) != 0;
                 if (missing)
                     name = loadedName (v);
             }
-            else
+            else if (typeRaw_ == synthyboy::kOscTypeWavetable)
             {
-                missing = (bits & (1u << (3 + osc - 1))) != 0;
+                const unsigned bit = osc <= 3 ? static_cast<unsigned> (3 + osc - 1) : 9u;
+                missing = (bits & (1u << bit)) != 0;
                 if (missing && c != nullptr)
                     for (const synthyboy::ContentWavetable& w : c->wavetables)
                         if (w.osc == osc)
