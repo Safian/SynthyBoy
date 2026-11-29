@@ -3,7 +3,7 @@
  "title": "Ring Mod Glide",
  "category": "Metallic",
  "description": "A sine with its octave, ring modulated by a sine whose ratio glides continuously from 1 to 9.5: the sum and difference lines slide through the spectrum (non-integer ratios give inharmonic clang).",
- "frames": 64,
+ "frames": 256,
  "seed": "ring_mod_glide",
  "source": {
   "type": "ring",

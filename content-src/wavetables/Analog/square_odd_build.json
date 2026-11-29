@@ -1,0 +1,24 @@
+{
+ "schema": "synthyboy-wavetable-recipe/1",
+ "title": "Square Odd Build",
+ "category": "Analog",
+ "description": "A square built from its odd harmonics: from the fundamental alone to 300 harmonics.",
+ "frames": 256,
+ "seed": "sq-build",
+ "source": {
+  "type": "additive",
+  "params": {
+   "count": {
+    "law": "curve",
+    "to": 300,
+    "from": 1,
+    "power": 2.2
+   },
+   "rolloff": 1,
+   "mask": "odd"
+  }
+ },
+ "post": {
+  "limit": 360
+ }
+}

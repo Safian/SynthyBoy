@@ -3,7 +3,7 @@
  "title": "Colour Tilt Sweep",
  "category": "Noise",
  "description": "One frozen noise spectrum whose tilt moves from -1 (blue, hissy) through white and pink to 2.2 (brown, rumbling): the colour of noise as a scan.",
- "frames": 64,
+ "frames": 256,
  "seed": "colour_tilt_sweep",
  "source": {
   "type": "noise",

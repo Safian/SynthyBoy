@@ -3,7 +3,7 @@
  "title": "Sync Saw Sweep",
  "category": "Analog",
  "description": "Hard sync with a saw slave, ratio 1 to 7: a rougher, brighter sweep than the sine slave.",
- "frames": 64,
+ "frames": 256,
  "seed": "sync_saw_sweep",
  "source": {
   "type": "sync",

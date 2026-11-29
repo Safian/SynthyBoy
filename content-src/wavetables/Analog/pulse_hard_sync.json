@@ -1,0 +1,23 @@
+{
+ "schema": "synthyboy-wavetable-recipe/1",
+ "title": "Pulse Hard Sync",
+ "category": "Analog",
+ "description": "A synced square slave from 1 to 10 times the master: a pulse that grows a bright edge.",
+ "frames": 256,
+ "seed": "pu-sync",
+ "source": {
+  "type": "sync",
+  "params": {
+   "ratio": {
+    "law": "linear",
+    "to": 10,
+    "from": 1
+   },
+   "slave": "square",
+   "window": "fade"
+  }
+ },
+ "post": {
+  "limit": 360
+ }
+}

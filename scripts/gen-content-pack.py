@@ -891,7 +891,7 @@ def wavetable_flac_bytes(data, rate=SR):
 
 def render_entry(e):
     data = wl.table_samples(e["recipe"], e["slug"])
-    assert len(data) % N == 0 and 1 <= len(data) // N <= 64, e["slug"]
+    assert len(data) % N == 0 and 1 <= len(data) // N <= 256, e["slug"]
     return wavetable_flac_bytes(data * 1.0)
 
 
@@ -944,7 +944,7 @@ def factory_wavetable_meta(entries):
     cats = sorted({e["category"] for e in entries}, key=wl.CATEGORIES.index)
     m = dict(PACKS["factory-wavetables"])
     m["description"] = (f"{len(entries)} wavetables in {len(cats)} categories ({', '.join(cats)}) made by scripts/gen-content-pack.py from the recipes in content-src/wavetables under CC0-1.0; "
-                        "2048 samples per frame, up to 64 frames.")
+                        "2048 samples per frame, up to 256 frames.")
     return m
 
 

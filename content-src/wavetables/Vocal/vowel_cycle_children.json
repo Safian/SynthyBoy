@@ -3,7 +3,7 @@
  "title": "Vowel Cycle Children",
  "category": "Vocal",
  "description": "The vowel triangle walked in eight steps (ee, ih, eh, ae, ah, aw, uh-oo, oo) with the average formants of children (Peterson and Barney 1952), voice at 262 Hz; best range about an octave around that pitch.",
- "frames": 64,
+ "frames": 256,
  "seed": "vowel_cycle_children",
  "source": {
   "type": "formant",

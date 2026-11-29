@@ -3,7 +3,7 @@
  "title": "Triangle Fold",
  "category": "Analog",
  "description": "A triangle through a folder, the gain 1 to 7.5: triangle, then folded humps appear (the west coast fold on a smooth source).",
- "frames": 64,
+ "frames": 256,
  "seed": "triangle_fold",
  "source": {
   "type": "shape",

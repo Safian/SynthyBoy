@@ -1,0 +1,30 @@
+{
+ "schema": "synthyboy-wavetable-recipe/1",
+ "title": "Triangle Wavefolder",
+ "category": "Analog",
+ "description": "A triangle through a wave folder with drive 1 to 7: from smooth to many sharp folds.",
+ "frames": 256,
+ "seed": "tr-fold",
+ "source": {
+  "type": "shape",
+  "params": {
+   "mode": "fold",
+   "drive": {
+    "law": "curve",
+    "to": 7,
+    "from": 1,
+    "power": 1.5
+   }
+  },
+  "input": {
+   "type": "classic",
+   "params": {
+    "saw": 0,
+    "tri": 1
+   }
+  }
+ },
+ "post": {
+  "limit": 360
+ }
+}

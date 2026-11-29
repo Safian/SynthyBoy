@@ -3,7 +3,7 @@
  "title": "Harmonic Band Sweep",
  "category": "Spectral",
  "description": "A 1/n series with one band of harmonics lifted 24 dB, its centre rising from the 1.5th to the 120th partial (accelerating): a swept bandpass written into the cycle.",
- "frames": 64,
+ "frames": 256,
  "seed": "harmonic_band_sweep",
  "source": {
   "type": "additive",

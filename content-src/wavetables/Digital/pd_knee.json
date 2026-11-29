@@ -3,7 +3,7 @@
  "title": "Phase Distortion Knee",
  "category": "Digital",
  "description": "A cosine whose phase has a knee moved from the middle (0.5) to 0.04 of the cycle: sine to a pulse-like pinched wave.",
- "frames": 64,
+ "frames": 256,
  "seed": "pd_knee",
  "source": {
   "type": "pd",

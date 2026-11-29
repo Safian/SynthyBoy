@@ -3,7 +3,7 @@
  "title": "Sine To Square Shaper",
  "category": "Digital",
  "description": "A sine pushed through a power-law shaper, the exponent falling 1.0 to 0.06: sine, rounded square, hard square.",
- "frames": 64,
+ "frames": 256,
  "seed": "sine_to_square_shaper",
  "source": {
   "type": "shape",

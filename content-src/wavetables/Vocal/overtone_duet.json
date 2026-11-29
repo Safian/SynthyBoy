@@ -3,7 +3,7 @@
  "title": "Overtone Duet",
  "category": "Vocal",
  "description": "Two narrow resonances over the same drone cross in opposite directions: one climbs from the 4th to the 20th partial while the other falls from the 20th to the 4th.",
- "frames": 64,
+ "frames": 256,
  "seed": "overtone_duet",
  "source": {
   "type": "mix",
