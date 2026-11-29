@@ -72,7 +72,7 @@
          "version": 2,
          "onImage": "hdr_fx_seg_main_80x40_sel.png",
          "offImage": "hdr_fx_seg_main_80x40.png",
-         "buttonId": 1,
+         "buttonId": 0,
          "numButtonsInGroup": 3,
          "handleName": "Data",
          "gestureBehaviour": "Instant"
@@ -109,7 +109,7 @@
          "version": 2,
          "onImage": "hdr_fx_seg_bus1_80x40_sel.png",
          "offImage": "hdr_fx_seg_bus1_80x40.png",
-         "buttonId": 2,
+         "buttonId": 1,
          "numButtonsInGroup": 3,
          "handleName": "Data",
          "gestureBehaviour": "Instant"
@@ -146,7 +146,7 @@
          "version": 2,
          "onImage": "hdr_fx_seg_bus2_80x40_sel.png",
          "offImage": "hdr_fx_seg_bus2_80x40.png",
-         "buttonId": 3,
+         "buttonId": 2,
          "numButtonsInGroup": 3,
          "handleName": "Data",
          "gestureBehaviour": "Instant"
@@ -3682,7 +3682,7 @@
          "version": 2,
          "onImage": "native_button_hit.png",
          "offImage": "native_button_hit.png",
-         "buttonId": 1,
+         "buttonId": 0,
          "numButtonsInGroup": 3,
          "handleName": "Data",
          "gestureBehaviour": "Instant"
@@ -3823,7 +3823,7 @@
          "version": 2,
          "onImage": "native_button_hit.png",
          "offImage": "native_button_hit.png",
-         "buttonId": 2,
+         "buttonId": 1,
          "numButtonsInGroup": 3,
          "handleName": "Data",
          "gestureBehaviour": "Instant"
@@ -3964,7 +3964,7 @@
          "version": 2,
          "onImage": "native_button_hit.png",
          "offImage": "native_button_hit.png",
-         "buttonId": 3,
+         "buttonId": 2,
          "numButtonsInGroup": 3,
          "handleName": "Data",
          "gestureBehaviour": "Instant"
