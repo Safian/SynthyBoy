@@ -217,11 +217,11 @@ public:
             env_->update (*io, highlight_, *in.ui, in.nowMs, live);
             if (! lfo_)
                 lfo_ = std::make_unique<LfoUi>();
-            lfo_->update (*io, highlight_, *in.ui, in.nowMs, live);
+            lfo_->update (*io, *in.ui, in.nowMs, live);
             if (nativeEnvLfo_.take (*io, *in.ui, *env_, *lfo_))
             {
                 env_->update (*io, highlight_, *in.ui, in.nowMs, live);
-                lfo_->update (*io, highlight_, *in.ui, in.nowMs, live);
+                lfo_->update (*io, *in.ui, in.nowMs, live);
             }
             nativeEnvLfo_.publish (*io, *in.ui, *env_, *lfo_);
             if (nativeOsc)
@@ -712,10 +712,10 @@ private:
             case pl::OscRoute:   // the route handle is the destination index 0 .. kLastRoute
                 osc_->applyCompactNativeField (io, stack, n::Route, static_cast<float> (row) / static_cast<float> (nativeui::osc::kLastRoute));
                 break;
-            case pl::LfoShape: lfo_->applyCompactNative (io, stack, playenvlfo::Shape, value); break;
-            case pl::LfoDivision: lfo_->applyCompactNative (io, stack, playenvlfo::Division, value); break;
-            case pl::LfoStyle: lfo_->applyCompactNative (io, stack, playenvlfo::Style, value); break;
-            case pl::LfoSync: lfo_->applyCompactNative (io, stack, playenvlfo::Sync, value); break;
+            case pl::LfoShape: lfo_->applyCompactNative (io, playenvlfo::Shape, value); break;
+            case pl::LfoDivision: lfo_->applyCompactNative (io, playenvlfo::Division, value); break;
+            case pl::LfoStyle: lfo_->applyCompactNative (io, playenvlfo::Style, value); break;
+            case pl::LfoSync: lfo_->applyCompactNative (io, playenvlfo::Sync, value); break;
             default: break;
         }
     }

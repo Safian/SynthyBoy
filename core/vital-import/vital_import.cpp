@@ -1020,7 +1020,6 @@ ImportStatus importPresetImpl (Ctx& c, const void* data, size_t size, const char
     // ---- modulation connections (resolved before the table loop: it needs to know the active slots) -----------------------
     bool slotActive[kNumModSlots] = {};
     std::string slotSource[kNumModSlots], slotDestination[kNumModSlots];
-    int slotSourceChoice[kNumModSlots] = {}, slotDestChoice[kNumModSlots] = {};
     int modCount = 0;
     if (modsIsArray)
     {
@@ -1103,8 +1102,6 @@ ImportStatus importPresetImpl (Ctx& c, const void* data, size_t size, const char
                 c.item (ItemKind::dropped, Reason::modDestinationUnsupported, area, where, src + " -> " + dst + " amount " + num (amount), "", "", "destination_not_modulatable");
                 continue;
             }
-            slotSourceChoice[i] = choice;
-            slotDestChoice[i] = destChoice;
             slotActive[i] = true;
             const int lmNode = c.doc.find (e, "line_mapping");
             if (lmNode >= 0)

@@ -83,7 +83,7 @@ public:
     explicit FxModule (int levelKeyIndex) noexcept : levelIdx (levelKeyIndex) {}
     virtual ~FxModule() = default;
 
-    virtual void prepare (double sampleRate, int maxBlock)
+    virtual void prepare (double sampleRate)
     {
         sampleRate_ = sampleRate;
     }

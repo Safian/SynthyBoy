@@ -172,6 +172,8 @@ inline bool allAbsBelow (const float* a, const float* b, int n, float c) noexcep
 /** a[k] = clamp (a[k], lo, hi) */
 inline void clampTo (float* a, float lo, float hi, int n) noexcept
 {
+    if (n <= 0)
+        return;
     int k = 0;
 #if SB_NEON
     const float32x4_t vlo = vdupq_n_f32 (lo), vhi = vdupq_n_f32 (hi);

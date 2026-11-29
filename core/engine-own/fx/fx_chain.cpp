@@ -78,10 +78,9 @@ FxPool::~FxPool()
     }
 }
 
-void FxPool::prepare (double sampleRate, int maxBlock, const int* types)
+void FxPool::prepare (double sampleRate, const int* types)
 {
     sr = sampleRate;
-    maxBlk = maxBlock;
     for (int i = 0; i < kSlots; ++i)
     {
         Slot& s = slots[static_cast<size_t> (i)];
@@ -150,7 +149,7 @@ void FxPool::typeChanged (int slot, int type)
         m = makeFxModule (type - 1);
         if (m != nullptr)
         {
-            m->prepare (sr, maxBlk);
+            m->prepare (sr);
             m->setSampleRate (sr);
         }
     }
@@ -185,7 +184,7 @@ void FxChain::prepare (double sampleRate, int maxBlk)
     for (int m = 0; m < kNumFxModules; ++m)
     {
         inst[m] = makeFxModule (m);
-        inst[m]->prepare (sr, std::max (maxBlk, kControlPeriod));
+        inst[m]->prepare (sr);
         inst[m]->setSampleRate (sr);
     }
     splitLh.prepare (sr, std::max (maxBlk, kControlPeriod));

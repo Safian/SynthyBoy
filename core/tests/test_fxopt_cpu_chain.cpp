@@ -42,7 +42,7 @@ struct Rig
     explicit Rig (bool lowCost)
     {
         int types[kNumFxInstances] = {};
-        pool.prepare (kSr, kP, types);
+        pool.prepare (kSr, types);
         for (int r = 0; r < 3; ++r)
         {
             chain[r].prepare (kSr, kP);

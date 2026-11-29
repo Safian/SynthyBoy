@@ -65,7 +65,7 @@ public:
         bool handedOver = false;      // a module of typeSeen was handed to the audio thread (pending set); it stands for "pending != nullptr || cur != nullptr" without reading the audio thread's `cur`
     };
     ~FxPool();
-    void prepare (double sampleRate, int maxBlock, const int* types);
+    void prepare (double sampleRate, const int* types);
     /** The slot's type key was set (message thread or any non audio thread): creates the module of the new type (prepare ()d), frees what the audio thread retired. */
     void typeChanged (int slot, int type);
     void collect (int slot) noexcept;
@@ -86,7 +86,6 @@ public:
 private:
     std::array<Slot, kSlots> slots;
     double sr = 48000.0;
-    int maxBlk = 512;
     std::atomic<bool> prepared { false };
     std::mutex typeMutex;   // typeChanged / prepare against each other (builder thread vs a re-prepare on the message thread); never taken on the audio thread
 };

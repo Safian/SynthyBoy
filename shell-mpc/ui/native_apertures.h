@@ -23,7 +23,7 @@ void outsideNativeCells (Rect base, const std::array<Rect, N>& cells, Draw&& dra
             edges[n++] = std::max (base.y, cell.y);
             edges[n++] = std::min (base.bottom(), cell.bottom());
         }
-    std::sort (edges.begin(), edges.begin() + n);
+    std::sort (edges.begin(), edges.begin() + std::min<size_t> (n, edges.size()));
     for (unsigned row = 1; row < n; ++row)
     {
         const int y = edges[row - 1], h = edges[row] - y;
@@ -34,7 +34,7 @@ void outsideNativeCells (Rect base, const std::array<Rect, N>& cells, Draw&& dra
         for (const Rect& cell : cells)
             if (cell.x < base.right() && cell.right() > base.x && cell.y <= y && cell.bottom() >= y + h)
                 rowCells[count++] = cell;
-        std::sort (rowCells.begin(), rowCells.begin() + count, [] (Rect a, Rect b) { return a.x < b.x; });
+        std::sort (rowCells.begin(), rowCells.begin() + std::min<size_t> (count, N), [] (Rect a, Rect b) { return a.x < b.x; });
         int x = base.x;
         for (unsigned i = 0; i < count; ++i)
         {

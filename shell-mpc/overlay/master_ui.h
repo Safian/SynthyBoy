@@ -129,10 +129,10 @@ public:
     {
         for (int i = 0; i < kNumRows; ++i)
             params_[i] = kRows[i].hasParam() ? uibind::indexOfKey (kRows[i].key) : -1;
-        setCanvas (kCanvasW, kCanvasH);
+        setCanvas (kCanvasW);
     }
 
-    void setCanvas (int w, int h) { w_ = w; }
+    void setCanvas (int w) { w_ = w; }
 
     /** Reads the instance: the side, the conditions, the meters, the pages of the stack, the Q group. */
     void update (IInstanceView& inst, const UiStack& stack, double nowMs, const page::Input& in)

@@ -96,7 +96,7 @@ inline void shortName (int choice, char out[7])
         if (names != nullptr)
             std::snprintf (out, 7, "%s", names->shortName (m));
         else
-            std::snprintf (out, 7, "MAC %d", m + 1);   // outside a scope: the default names
+            std::snprintf (out, 7, "MAC %d", (m + 1) % 100);   // outside a scope: the default names
         return;
     }
     shortSourceName (sourceName (choice), out);

@@ -166,7 +166,6 @@ void classifyParams (std::vector<uint8_t>& out)
 {
     const size_t n = paramCount();
     out.assign (n, static_cast<uint8_t> (0));
-    const ParamInfo* table = paramTable();
     for (size_t i = 0; i < n; ++i)
         if (! isEffectOnlyIndex (i))
             out[i] |= kParamVoice;
@@ -717,7 +716,7 @@ void OwnEngine::prepare (double newSampleRate, int maxBlockFrames, const Quality
         int types[kNumFxInstances];
         for (int s = 0; s < kNumFxInstances; ++s) // the types set before prepare ()
             types[s] = static_cast<int> (params[static_cast<size_t> (fxiTypeIndex[s])].load (std::memory_order_relaxed) + 0.5f);
-        fxPool.prepare (sampleRate, maxBlockFrames, types);
+        fxPool.prepare (sampleRate, types);
     }
     if (realtimeFlag)
         startFxWorker();

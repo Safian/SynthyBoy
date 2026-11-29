@@ -149,7 +149,7 @@ public:
 
 
     /** Reads the instance: the selected LFO (the type and the number), every value of the visible controls, the modulations of the knobs, the pages of the stack, the shape, the cursors of the voices, the Q group. */
-    void update (IInstanceView& inst, int highlight, const UiStack& stack, double nowMs, const synthyboy::LiveValues* live)
+    void update (IInstanceView& inst, const UiStack& stack, double nowMs, const synthyboy::LiveValues* live)
     {
         adoptSelection (inst);   // the page of a tab: the LFO of its hardware sub-tab; the compact view of the Play page: the Play selection (Play LFO + mpcTabView.rnd, chunk saved)
         const bool open = stack.depth() > 0 && stack.element() == kElementLfo;
@@ -493,7 +493,7 @@ public:
         const Item* it = item (compactItemOf (field));
         return it != nullptr && it->type != T::Inert ? it->param : -1;
     }
-    bool applyCompactNative (IInstanceView& v, UiStack& stack, int field, float value)
+    bool applyCompactNative (IInstanceView& v, int field, float value)
     {
         namespace n = nativeui::playenvlfo;
         if (field == n::StandardSync && ! random())
@@ -2969,7 +2969,6 @@ private:
     {
         if (! c)
             return;
-        using K = ui::ChangeKind;
         const int id = c.id;
         if (id >= kEdBack && id <= kEdBend && stackDepth_ > 0 && pageTop_ == kPageEditor)
         {

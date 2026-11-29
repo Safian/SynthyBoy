@@ -44,7 +44,7 @@ public:
             float value;
             if (! v.takeNativePlayEnvLfo (state, field, value))
                 continue;
-            if (lfo.applyCompactNative (v, stack, field, value))
+            if (lfo.applyCompactNative (v, field, value))
             {
                 changed = true;
                 // The active layout or panel may have changed. Take any
