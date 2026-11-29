@@ -20,6 +20,7 @@ except ImportError:
     Image = ImageDraw = ImageFont = None
 
 LINE_KIND = "nativePanelKeyline"
+FILL_KIND = "nativePanelFill"
 
 
 def _fill(colour):
@@ -96,6 +97,39 @@ def panel_entry(name, kind, rect, *, gates=(), model="Parameter 0"):
     return entry
 
 
+def fill_definition():
+    """The one-colour ground of every inset panel: `surface.panel`, a little lighter than the page."""
+    return {"version": 2, "actions": [], "backgroundData": _fill(_style_argb("surface.panel")),
+            "ignoreMousePresses": True, "disableCoarseDataWheel": True, "componentsData": []}
+
+
+def inset_panel_parts(rect, title=None, *, title_handle=None, title_case="Upper Case", gates=()):
+    """A titled panel as TWO shapes and one label (3 nodes, the page-loading rule: fewer nodes): a border-coloured rectangle (`nativePanelKeyline`,
+    panel.border) with the ground (`nativePanelFill`, surface.panel) inset by panel.keyline on top of it, then the title at osc.panel (18 px em,
+    text.caption). `title` is a static text; `title_handle` binds the title to a handle of the owner (Name / Value type label, e.g. `Title`);
+    neither: no label. Both shapes take no touch and no focus; the controls of the panel come after these parts (paint order).
+    The host draws only flat rectangles, so the corners are square (a rounded frame needs a picture per size: the lean-artwork rule forbids it)."""
+    from components.native.name_value.name_value import _label_component
+    from components.style import host_font_height
+    x, y, w, h = rect
+    line = _style_size("panel.keyline")
+    geometry = _style_size("osc.panel")
+    parts = [_child("panel border", LINE_KIND, (x, y, w, h)), _child("panel fill", FILL_KIND, (x + line, y + line, w - 2 * line, h - 2 * line))]
+    if title or title_handle:
+        label_rect = (x + geometry["title_x"], y + geometry["title_y"], w - 2 * geometry["title_x"], geometry["title_height"])
+        label = _label_component("title", "Text" if title else "Name", title_handle or "Data", label_rect,
+                                 host_font_height(_style_size("osc.font_em")["panel_title"]), _style_argb("text.caption"), "left verticallyCentred")
+        if title:
+            label["componentData"]["data"]["text"] = title
+        else:
+            label["componentData"]["data"]["textStyle"]["case"] = title_case
+        parts.append(label)
+    if gates:
+        for part in parts:
+            part["bounds"].update(version=2, showWhenDataModelInvalid="Hide", additionalInvalidatingHandles=list(gates))
+    return parts
+
+
 def render_panel_preview(size=(360, 160), title="OUTPUT", subtitle=None, output_path=None):
     """Catalog picture: the card as the host draws it (fill, keyline, title)."""
     if Image is None:
@@ -119,7 +153,7 @@ def render_panel_preview(size=(360, 160), title="OUTPUT", subtitle=None, output_
     return image
 
 
-__all__ = ["LINE_KIND", "keyline_definition", "panel_definition", "panel_definitions", "panel_entry",
+__all__ = ["LINE_KIND", "FILL_KIND", "fill_definition", "inset_panel_parts", "keyline_definition", "panel_definition", "panel_definitions", "panel_entry",
            "render_panel_preview", "title_rect"]
 
 

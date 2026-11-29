@@ -230,8 +230,8 @@ def _gradient_button_face(size, scale, pad, *, pressed=False):
                          fill=(_style_rgb("button.gradient.top"), _style_rgb("button.gradient.bottom")))
 
 
-def render_tune_track_button(active=True, width=DEFAULT_COL_WIDTH, height=DEFAULT_BTN_HEIGHT, scale=_style_size('tune.tune_track_button.geometry')):
-    """Render the TRACK toggle button face image with cyan LED indicator dot."""
+def render_tune_track_button(active=True, width=DEFAULT_COL_WIDTH, height=DEFAULT_BTN_HEIGHT, scale=_style_size('tune.tune_track_button.geometry'), font_em=None):
+    """Render the TRACK toggle button face image with cyan LED indicator dot. font_em: the text size in px (default font.label; the Osc page uses osc.font_em.dial_value)."""
     w, h = width * scale, height * scale
     im = Image.new("RGBA", (w, h), _style_rgba("ink.black", _style_opacity("transparent")))
     draw = ImageDraw.Draw(im)
@@ -257,7 +257,7 @@ def render_tune_track_button(active=True, width=DEFAULT_COL_WIDTH, height=DEFAUL
         fill=dot_col,
     )
 
-    font_btn = _get_font(int(_style_size('font.label') * scale))
+    font_btn = _get_font(int((font_em or _style_size('font.label')) * scale))
     draw.text(
         (dot_cx + dot_r + _style_size('tune.tune_track_button.text') * scale, dot_cy),
         "TRACK",

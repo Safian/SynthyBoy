@@ -357,6 +357,37 @@ def build_name_value_definition(
     }
 
 
+def caption_above_definition(width, skins_dir=None, *, popup=POPUP_NUMBER_MENU, handle="Data", caption_handle="Caption"):
+    """A name-value field of `width` whose small caption stands ABOVE the box, left aligned with it (the TUNE fields of the Osc page).
+    Cell height = osc.field.caption_height + osc.field.box_height; the whole cell opens the number menu (Mouse Down, Enter Pressed), as the beside-caption field does."""
+    from components.style import host_font_height
+    geometry = _style_size("osc.field")
+    em = _style_size("osc.font_em")
+    caption_h, box_h = geometry["caption_height"], geometry["box_height"]
+    rect = (0, caption_h, width, box_h)
+    r = get_height_preset(box_h)["radius"]
+    filename = f"name_value_box_{width}x{box_h}.png"
+    if skins_dir:
+        Path(skins_dir).mkdir(parents=True, exist_ok=True)
+        render_name_value_box_face(width, box_h, radius=r).save(Path(skins_dir) / filename)
+    transparent = _style_native_color("transparent")
+    focus = {"version": 2, "componentData": {"version": 1, "name": "focus", "type": "Focus", "data": focus_ring_data()},
+             "handle remapping": {"version": 1, "map": []}, "bounds": dict(_bounds(rect), whenVisible="WhenFocussed")}
+    face = {"version": 2, "componentData": {"version": 1, "name": "Face", "type": "Image",
+                                            "data": {"version": 2, "imageType": "Regular", "colour": transparent, "image": filename}},
+            "handle remapping": {"version": 1, "map": []}, "bounds": _bounds(rect)}
+    name = _label_component("name", "Name", caption_handle, (2, 0, width - 2, caption_h), host_font_height(em["field_caption"]),
+                            _style_argb("text.label"), "left verticallyCentred")
+    value = _label_component("value", "Value", handle, rect, host_font_height(em["field_value"]),
+                             _style_argb("field.value"), "horizontallyCentred verticallyCentred")
+    actions = [{"version": 1, "onAction": trigger, "handler": "Show Overlay", "handleName": handle, "additionalData": popup}
+               for trigger in ("Mouse Down", "Enter Pressed")]
+    return {"version": 2, "actions": actions,
+            "backgroundData": {"version": 1, "focussed": {"version": 1, "colour": transparent, "image": ""},
+                               "unfocussed": {"version": 1, "colour": transparent, "image": ""}},
+            "ignoreMousePresses": False, "disableCoarseDataWheel": False, "componentsData": [focus, face, name, value]}
+
+
 def create_name_value_entry(
     name,
     kind,
