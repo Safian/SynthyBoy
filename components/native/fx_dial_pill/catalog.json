@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "approved": true,
+  "order": 75,
+  "title": "FxDialPill",
+  "sections": [],
+  "fx_dial_pill": {
+    "samples": [
+      {
+        "id": "reverb-row",
+        "file": "fx-dial-pill-reverb-row.png",
+        "alt": "Reverb 5 potméter érték-kapszulával (Pre-Delay, Decay, Damp, Width, Mix)",
+        "caption": "76 px potméter + középre igazított név + 112 × 36 px érték-kapszula",
+        "kind": "reverb_row"
+      },
+      {
+        "id": "variants",
+        "file": "fx-dial-pill-variants.png",
+        "alt": "Unipoláris, bipoláris potméter és ON/OFF kapcsoló kapszulák",
+        "caption": "Változatok: unipoláris, bipoláris, 112 × 44 px kapcsoló BE / KI",
+        "kind": "variants"
+      }
+    ]
+  }
+}
