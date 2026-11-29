@@ -26,7 +26,7 @@ Blocks of `shell-mpc/native_ui_params.h`: `kFxValueBase`, `kFxKindBase`, `kFxLay
 
 Leaving the tab (`FxUi::leftTab`, `shell-mpc/overlay/fx_ui.h`) calls `suspendNativeFx()` and `setUiFullOpen(false)`: the four banks (cells, header, chain, bands) disarm their writes but keep the published values, kinds, texts and icons readable (page-load pattern rule 6); nothing is reset to 0 or empty. The next publish renews the input revisions (`renewInputRevisions()`) so a gesture of the previous visit cannot be applied.
 
-Cold pre-population (rule 7): `Controller`-independent `FxUi::prepareSnapshot` builds the Main rack with its first effect selected (or the empty chain with its `+` tile) and publishes it read-only through a private view; `prepareFxPresentation()` (`shell-mpc/synthyboy_mpc.cpp`, called from `preparePlayPresentation()` at start, on `effSetProgram` and on chunk restore) runs it under `fxPresentationMutex`. It claims no gesture, no Q group and no root frame, and leaves a live FX tab alone.
+Cold pre-population (rule 7): `FxUi::prepareSnapshot` builds the Main rack with its first effect selected (or the empty chain with its `+` tile) and publishes it read-only through a private view; `prepareFxPresentation()` (`shell-mpc/synthyboy_mpc.cpp`, called from `preparePlayPresentation()` at start, on `effSetProgram` and on chunk restore) runs it under `fxPresentationMutex`. It claims no gesture, no Q group and no root frame, and leaves a live FX tab alone.
 
 Paint window (rule 9): a change of `kFxLayout` or `kFxHeader` that goes to a value above 0 arms `nativePagePaintUntil` (`switchingFxLayout` in `reportNativeValue`); the Q-name refresh of a settled FX card goes through `requestNativeControlNames()`. Device timing of the new tab: not measured, UNSURE.
 
