@@ -25,9 +25,12 @@ constexpr int kMixerPeakBase = 0;
 constexpr int kMixerHoldBase = kMixerPeakBase + kMixerStrips;
 constexpr int kFxValueBase = kMixerHoldBase + kMixerStrips;   // the handles below this one are the meters (peak and hold of the ten strips)
 constexpr int kFxCells = 16;
+constexpr int kFxSlotCount = 10;
+constexpr int kFxChoices = 4;
 constexpr int kFxKindBase = kFxValueBase + kFxCells;
 constexpr int kFxLayout = kFxKindBase + kFxCells;
-constexpr int kFxLayoutLast = 18;
+constexpr int kFxLayoutLast = 2;
+constexpr int kFxSlotHidden = 0, kFxSlotUniDial = 1, kFxSlotBiDial = 2, kFxSlotToggle = 3, kFxSlotNumber = 4, kFxSlotKindLast = 4;
 constexpr int kFxDomainBase = kFxLayout + 1;
 constexpr int kFxStyleModels = 27;
 constexpr int kFxHidden = 0, kFxDial = 1, kFxToggle = 2, kFxFirstDomain = 3;
@@ -68,11 +71,55 @@ static_assert (osc::kAbcTitle + 1 <= osc::kAbcLegacySlots);
 constexpr bool isOscAbcSettingOffset (int offset) noexcept { return offset >= kOscAbcSettings && offset < kOscAbcTitle; }
 namespace fxheader
 {
-enum Field { Power, Rack, Page, Remove, kFields };
+enum Field
+{
+    Source,       // 0 -> 3058: selected item (0 empty, 1..32 active)
+    Layout,       // 1 -> 3059: 0=Empty, 1=EffectPanel, 2=SplitterLanes
+    Power,        // 2 -> 3060: selected effect power (0/1 switch)
+    Rack,         // 3 -> 3061: selected effect move-to-rack (0..9, ListOpen 4044)
+    Page,         // 4 -> 3062: sub-panel tab index (0..2)
+    Remove,       // 5 -> 3063: selected effect trash (0/1 ResetOnGestureEnd)
+    MoveLeft,     // 6 -> 3064: move selected effect earlier (0/1 ResetOnGestureEnd)
+    Choice0,      // 7 -> 3065: panel choice slot 0 (ListOpen 4045)
+    MoveRight,    // 8 -> 3066: move selected effect later (0/1 ResetOnGestureEnd)
+    CanMoveLeft,  // 9 -> 3067: exact 0/1 gate for MoveLeft
+    CanMoveRight, // 10 -> 3068: exact 0/1 gate for MoveRight
+    Choice1,      // 11 -> 3069: panel choice slot 1 (ListOpen 4046)
+    ActiveRack,   // 12 -> 3070: screen header rack view (0=MAIN, 1=BUS 1, 2=BUS 2)
+    InBand,       // 13 -> 3071: exact 0/1 gate (1 inside splitter band)
+    ExitBand,     // 14 -> 3072: < SPLITTER back action (0/1 ResetOnGestureEnd)
+    Choice2,      // 15 -> 3073: panel choice slot 2 (ListOpen 4047)
+    TabCount,     // 16 -> 3074: 0..3 read-only
+    Tab0Label,    // 17 -> 3075: dynamic tab 0 label revision fraction
+    Tab1Label,    // 18 -> 3076: dynamic tab 1 label revision fraction
+    Choice3,      // 19 -> 3077: panel choice slot 3 (ListOpen 4048)
+    Tab2Label,    // 20 -> 3078: dynamic tab 2 label revision fraction
+    Title,        // 21 -> 3079: panel title revision fraction
+    Notice,       // 22 -> 3080: Convolve missing-content notice revision fraction
+    HasNotice,    // 23 -> 3081: exact 0/1 gate for Notice
+    BandPath,     // 24 -> 3082: band scope breadcrumb revision fraction
+    HasSelection, // 25 -> 3083: exact 0/1 gate (1 when active rack has >= 1 effect)
+    ChoiceGate0,  // 26 -> 3084: exact 0/1 gate for Choice0
+    ChoiceGate1,  // 27 -> 3085: exact 0/1 gate for Choice1
+    ChoiceGate2,  // 28 -> 3086: exact 0/1 gate for Choice2
+    ChoiceGate3,  // 29 -> 3087: exact 0/1 gate for Choice3
+    kFields
+};
 constexpr int kItems = 32;
-constexpr int kHandles = 2 + kItems * kFields;
+constexpr int kHandles = 130;
+constexpr int choiceField (int index) noexcept { return Choice0 + index * 4; }
+constexpr int choiceGateField (int index) noexcept { return ChoiceGate0 + index; }
+constexpr int tabLabelField (int index) noexcept { return index == 0 ? Tab0Label : (index == 1 ? Tab1Label : Tab2Label); }
+static_assert (kFields <= kHandles);
 }
 constexpr int kFxHeader = kOscAbcSettings + osc::kAbcLegacySlots;
+static_assert (2719 + kFxHeader == 3058);
+static_assert (2719 + kFxHeader + fxheader::Rack == 3061);
+static_assert (2719 + kFxHeader + fxheader::Choice0 == 3065);
+static_assert (2719 + kFxHeader + fxheader::Choice1 == 3069);
+static_assert (2719 + kFxHeader + fxheader::Choice2 == 3073);
+static_assert (2719 + kFxHeader + fxheader::Choice3 == 3077);
+static_assert (2719 + kFxHeader + fxheader::ChoiceGate3 == 3087);
 constexpr int kLfoEditor = kFxHeader + fxheader::kHandles;
 namespace lfoeditor
 {
@@ -80,6 +127,7 @@ constexpr int kView = 0, kValues = 1, kAvailability = 23, kScale = 34, kHandles 
 }
 constexpr int kFxChain = kLfoEditor + lfoeditor::kHandles;
 constexpr int kFxChainHandles = 54;
+static_assert (2719 + kFxChain == 3223);
 constexpr int kLfoDetail = kFxChain + kFxChainHandles;
 constexpr int kLfoDetailHandles = 17;
 constexpr int kPlayEnvLfo = kLfoDetail + kLfoDetailHandles;

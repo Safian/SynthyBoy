@@ -38,7 +38,7 @@ enum Line
     CurveUsedFaint0, CurveUsedFaint1, CurveUsedFaint2, CurveUsedFaint3,                   // the same for a bypassed row
     CurveUsedAmount0, CurveUsedAmount1, CurveUsedAmount2, CurveUsedAmount3,               // the depth of a row
     CurveUsedMore, CurveUsedEmpty,                                                        // "+ n more", "NOT ROUTED: tap TARGETS to add"
-    FxGalleryHead,                                                                        // the headline (or the note) of the effect gallery
+    FxGalleryHeadUnused,                                                                  // retired headline of the removed effect gallery (kept for ordinal stability)
     kLines
 };
 constexpr int kDrawLines = kLines - kLegacyLines;
