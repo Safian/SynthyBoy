@@ -107,7 +107,7 @@ A képernyő 1280 x 800 képpont felbontású és érintésérzékeny.
 Összesen 24 oldal. A Filter, Env és LFO oldalakon belül anélkül válthatunk át a másik szűrőre, burkolóra vagy LFO-ra, hogy elhagynánk az oldalt (az oldalon lévő második gombsor segítségével): a fül csupán azt dönti el, melyik jelenjen meg legelőször.
 Hat burkológörbe és tíz LFO (plusz négy random LFO) áll rendelkezésre; az Env 1 - 4 és LFO 1 - 4 fülek csupán a kezdő bejegyzések.
 
-**Megnyitás és bezárás egy oldalon belül.** Több oldal rendelkezik "MORE" (Továbbiak) gombbal, fogaskerék ikonnal vagy listával: ezek egy külön nézetet nyitnak meg az aktuális oldal felett. A **BACK** (Vissza) vagy **CLOSE** (Bezárás) gomb visszalép.
+**Megnyitás és bezárás egy oldalon belül.** Több oldal rendelkezik "OPTIONS" (Beállítások) gombbal, fogaskerék ikonnal vagy listával: ezek egy külön nézetet nyitnak meg az aktuális oldal felett. A **BACK** (Vissza) vagy **CLOSE** (Bezárás) gomb visszalép.
 
 Mindig csak annak a sávnak a pluginje kerül kirajzolásra, amelynek oldala a képernyőn látható; több SynthyBoy példány esetén a kép követi az éppen vizsgált sávot (akár 16 példányig; 8. fejezet).
 
@@ -139,7 +139,7 @@ Minden oldal, amely vezérlőkkel rendelkezik, négyes **Q csoportokba** (a kép
 - **Inaktív csipek (Quiet chips)** a többi csoporton mutatják, hogy melyik potméter fordítaná el őket. Egy 16 potméteres eszközön (MPC XL) a **5-től 16-ig** terjedő számokat viselik olvasási sorrendben: a következő csoporté az 5 - 8, az azutánié a 9 - 12, majd a 13 - 16. A négy potméteres Key 61-en 1 - 4 közötti számokat mutatnak a bankhoz viszonyítva (lásd: 4.3).
 - Néhány csoport nem rendelkezik kerettel, mert a tagjai egymástól távolabb helyezkednek el az oldalon (az LFO hullámformaválasztó és a RATE blokk, a hangvezérlés ROW listája). Ezeknél csak a csipek jelennek meg.
 - Egy oldalon lehet kevesebb csoport, mint ahány potméter van; a csoport nélküli potméterek ilyenkor nem csinálnak semmit. A négynél több csoporttal rendelkező oldalak (az oszcillátor-oldalnak van egy ötödik, a warp szekció) csak az első négyen jelenítenek meg csipeket.
-- **Egy LED kapcsoló saját csipet kap**, ha egy csoport tagja. Egy olyan kapcsoló, amely csak megnyit egy oldalt (MAP, MORE, a fogaskerekek), nem kap csipet.
+- **Egy LED kapcsoló saját csipet kap**, ha egy csoport tagja. Egy olyan kapcsoló, amely csak megnyit egy oldalt (MAP, OPTIONS, a fogaskerekek), nem kap csipet.
 
 ### 4.3 A Q-Link potméterek
 
@@ -243,14 +243,14 @@ A kép 16 potméteres eszközhöz van renderelve: a kis számok a Q-Link potmét
 
 **Kijelző.** Egyetlen ciklus abból, amit az oszcillátor éppen előállít, beleértve a warp és unison hatását; egy halvány rétegsor mutatja a hullámtábla hullámformáit (frames), ha azok eltérnek. Az unison hangok vékony vonalként jelennek meg a fő görbe körül. A sample, grain és spectral oszcillátorok saját képet rajzolnak (a minta a tartományával és loopjával, a szemcsék sávokként rajta, illetve a spektrum).
 
-**TUNE blokk (Hangolás)** (jobbra). OCT (egész oktávok, -4 .. +4), SEM (-11 .. +11 félhang; a teljes transzponálás 12 x OCT + SEM, +-48-ra korlátozva), FIN (finomhangolás, -100 .. +100 cent), CRS (durva hangolás, -48 .. +48 félhang, két tizedessel kijelezve), **TRACK** (LED kapcsoló: billentyűzetkövetés, alapértelmezés szerint bekapcsolva; kikapcsolva az oszcillátor nem követi a billentyűzetet) és **MORE** (a beállítási oldal, lásd lentebb).
+**TUNE blokk (Hangolás)** (jobbra). OCT (egész oktávok, -4 .. +4), SEM (-11 .. +11 félhang; a teljes transzponálás 12 x OCT + SEM, +-48-ra korlátozva), FIN (finomhangolás, -100 .. +100 cent), CRS (durva hangolás, -48 .. +48 félhang, két tizedessel kijelezve), **TRACK** (LED kapcsoló: billentyűzetkövetés, alapértelmezés szerint bekapcsolva; kikapcsolva az oszcillátor nem követi a billentyűzetet). MORE oldal már nincs: a típus oldalgombjai (ENV, REGION, SLICE, FILTER, SCAN, GRAIN, WINDOW) és a benne lévő vezérlők (a MULTI OVERRIDE és VEL TRACK; a GRAIN VOICES, LEN RAND, PAN RAND, LVL RAND és LOOP) az oldal jobb oszlopában állnak, az **OPTIONS** (a beállítási oldal, lásd lentebb) jobbra lent, a **DETAIL** (a GRAIN oszcillátornál UNISON) gombbal egy sorban.
 
-**UNISON blokk** (balra lent). Az első potméter (WT POS hullámtábláknál, TIMBRE a MULTI-nál, SCAN a SAMPLE és GRAIN esetén, POSITION a SPEC típusnál), VOICES (1 .. 16 hang, a felső vagy alsó fél megérintésével), a **MORE** fogaskerék gomb (az unison oldal), DETUNE (0 .. 100 százalék, alapértelmezett: 25), BLEND (0 .. 100 százalék, alapértelmezett: 80). A több hang szélesebb, vastagabb hangzást eredményez. **Az, hogy valójában hány unison hang szólal meg, az eszköztől függ (7.1 fejezet).**
+**UNISON blokk** (balra lent). Az első potméter (WT POS hullámtábláknál, TIMBRE a MULTI-nál, SCAN a SAMPLE és GRAIN esetén, POSITION a SPEC típusnál), VOICES (1 .. 16 hang, a felső vagy alsó fél megérintésével), a jobbra lent álló **DETAIL** gomb (az unison oldal), DETUNE (0 .. 100 százalék, alapértelmezett: 25), BLEND (0 .. 100 százalék, alapértelmezett: 80). A több hang szélesebb, vastagabb hangzást eredményez. **Az, hogy valójában hány unison hang szólal meg, az eszköztől függ (7.1 fejezet).**
 
 **WARP blokk** (jobbra lent). Két sor, **WARP 1** és **WARP 2**: egy potméter a mértékhez (0 .. 100 százalék, alapértelmezett: 50), egy léptető a típushoz (99 típus, a "None" a kikapcsolt állapot, ekkor a sor halvány; a névre koppintva megnyílik a lista) és egy kis **PHASE** (fázis) potméter (0 .. 360 fok, alapértelmezett: 180) az adott warphoz.
 A warp meghajlítja a hullámot időben vagy szintben; két egymás utáni warp jóval több hullámformát tesz lehetővé, mint egyetlenegy. A warp mértéke és típusa a leghatásosabb vezérlő a karakter megváltoztatására.
 
-**Unison oldal** (MORE gomb az unison dobozban):
+**Unison oldal** (DETAIL gomb jobbra lent):
 
 [Korábbi állapotkép: Unison oldal](https://github.com/Safian/SynthyBoy/blob/b91c23c3/docs/user-guide/img/osc-unison.png)
 
@@ -402,13 +402,13 @@ Betöltött fájl nélkül a **LOAD SAMPLE** gomb megnyitja a tartalomböngész�
 
 **A tartalomböngésző (content browser).** A MULTI, SAMPLE, GRAIN és SPEC forrása egy fájl. A böngésző listaként nyílik meg: az első sor az aktuális mappa (koppintás: egy szinttel feljebb lépés), majd a mappák, végül a fájlok név szerint rendezve. A gyökérkönyvtárak felül: SD CARD, USB meghajtók (USB és a meghajtó neve formátumban) és PLUGIN CONTENT. A legutóbb betöltött fájl mappájában nyílik meg. Kizárólag WAV és SFZ fájlok választhatók (FLAC nem). Egy SFZ hangszernek saját mappában kell elhelyezkednie, alatta a mintáival. Egy fájl megérintése betölti azt; sikertelenség esetén a "LOAD FAILED" felirat négy másodpercig látható marad.
 
-#### Az oszcillátor beállítási oldala (gomb MORE a tune blokkban)
+#### Az oszcillátor beállítási oldala (OPTIONS gomb jobbra lent)
 
 [Korábbi állapotkép: OSCILLATOR OPTIONS oldal](https://github.com/Safian/SynthyBoy/blob/b91c23c3/docs/user-guide/img/osc-page-options.png)
 
 Az oldal nem tartalmaz kijelzőt: a hely hat blokknak ad teret, mindegyik egy-egy négyes Q csoport.
 
-- **OSCILLATOR:** ON (a bekapcsológomb, hogy elérhető legyen a Q-Linkekről), ENV 1 (az Env 1 formálja ezt az oszcillátort), SMOOTH (simított interpoláció), TRACK (billentyűzetkövetés).
+- **OSCILLATOR:** ENV 1 (az Env 1 formálja ezt az oszcillátort), SMOOTH (simított interpoláció). A bekapcsológomb a fejlécben van, a TRACK a hangolókártyán.
 - **PITCH (Hangmagasság):** MODE (Semitones, Harmonics, Ratio, Step), BEND (az oszcillátor követi a pitch bendet, LED kapcsoló), és amíg a TRACK ki van kapcsolva, a **FIXED PITCH**: az a MIDI hang, amelyet az oszcillátor megszólaltat bármely billentyű leütésekor (0 az alapértelmezett, ez az oszcillátor saját C3-as hangja).
 - **TRANSPOSE SNAP:** a tizenkét hangcella (C-től B-ig, az öt fekete billentyű a felső sorban) határozza meg az oszcillátor által megszólaltatható hangokat. Érintsünk meg egy cellát az engedélyezéséhez vagy tiltásához. A legközelebbi engedélyezett hang nyer; döntetlen esetén lefelé kerekít; ha nincs világító cella, a snap ki van kapcsolva. A **SNAP NOTE** kapcsoló a teljes leütött hangot illeszti a transzponálás helyett. Ez egyetlen billentyűből skálát vagy akkordot hoz létre. A maszkot reprezentáló potméter a Q-Linkeken durva lépésekben állítja azt; a finom szerkesztés érintéssel történik.
 - **PHASE (Fázis):** MEMORY (All Voices: PHASE és RAND minden hanghoz, ez az alapértelmezett; Contiguous: a hang a korábbi hang pillanatnyi fázisaival folytatódik; Per Voice: minden hang az előző hangból rögzített fázisokkal indul), LEGATO (egy olyan hang, amely egy még lenyomva tartott billentyű mellett indul, átveszi annak fázisait ahelyett, hogy a PHASE és RAND értékekkel indulna; ez megegyezik a Master oldal PHASE LEG kapcsolójával) és a RATIO forrása (Base note, Osc 1, Osc 2, Osc 3, Sub).

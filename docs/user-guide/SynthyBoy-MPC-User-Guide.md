@@ -143,7 +143,7 @@ you use (and the one you are editing) plus a **+** that offers the next free one
 switch to the other filter without leaving the page. There are six envelopes and ten LFOs plus four random LFOs;
 the Play page shows the same envelope and LFO as these tabs.
 
-**Opening and closing inside a page.** Several pages have a "MORE" button, a gear, or a
+**Opening and closing inside a page.** Several pages have an "OPTIONS" button, a gear, or a
 list: they open a page over the current one. A **BACK** or **CLOSE** button returns.
 
 Only the plugin of the track whose page is on the screen is drawn; with several SynthyBoy instances the
@@ -182,7 +182,7 @@ chip number is the Q-Link knob that turns that control.
 - **Quiet chips** on the other groups show which knob would turn them. On a device with 16 knobs (the XL) they carry the numbers **5 to 16**, in reading order: the next group has 5 - 8, the one after 9 - 12, then 13 - 16. On the Key 61, which has four knobs, they show 1 - 4, relative to the bank (see 4.3).
 - Some groups have no frame because their members lie apart on the page (the LFO shape picker and the RATE block, the voice-control ROW list). They show only the chips.
 - A page can have fewer groups than knobs; the knobs without a group do nothing. A page with more than four groups (the oscillator page has a fifth, the warps) shows chips on the first four only.
-- **A LED switch has its own chip** when it is a member of a group. A switch that only opens a page (MAP, MORE, the gears) has none.
+- **A LED switch has its own chip** when it is a member of a group. A switch that only opens a page (MAP, OPTIONS, the gears) has none.
 
 ### 4.3 The Q-Link knobs
 
@@ -314,18 +314,18 @@ picture (the sample with its region and loop, the grains as bars on it, the spec
 
 **TUNE block** (right). OCT (whole octaves, -4 .. +4), SEM (-11 .. +11 semitones; the transpose is 12 x OCT + SEM, limited to +-48), FIN
 (fine, -100 .. +100 cents), CRS (coarse, -48 .. +48 semitones, shown with two decimals), **TRACK** (a LED switch: pitch tracking, default on; off
-means the oscillator does not follow the keyboard) and **MORE** (the options page, below).
+means the oscillator does not follow the keyboard) . There is no MORE page any more: the page buttons of the type (ENV, REGION, SLICE, FILTER, SCAN, GRAIN, WINDOW) and the controls it held (OVERRIDE and VEL TRACK of MULTI; VOICES, LEN RAND, PAN RAND, LVL RAND and LOOP of GRAIN) stand in the right column of the page, and **OPTIONS** (the options page, below) stands at the bottom right, on one line with **DETAIL** (UNISON on the grain oscillator).
 
 **UNISON block** (bottom left). The first knob (WT POS for wavetables, TIMBRE for MULTI, SCAN for SAMPLE and GRAIN, POSITION for SPEC),
-VOICES (1 .. 16, tap the upper or lower half), the gear button **MORE** (the unison page), DETUNE (0 .. 100 percent, default 25),
-BLEND (0 .. 100 percent, default 80). More voices make a wider, thicker sound. **How many unison voices you really get depends on the device (chapter 7.1).**
+VOICES (1 .. 16, tap the upper or lower half), the **DETAIL** button at the bottom right (the unison page), DETUNE (0 .. 100 percent, default 25),
+BLEND (0 .. 100 percent, default 80; DETUNE and BLEND are the two small dials of the UNISON block, the voices text opens the list of 1 .. 16). PHASE and RAND (wavetable), PHASE (SAMPLE, SPEC) or RAND (MULTI) stand in the block beside it. More voices make a wider, thicker sound. **How many unison voices you really get depends on the device (chapter 7.1).**
 
 **WARP block** (bottom right). Two rows, **WARP 1** and **WARP 2**: a knob for the amount (0 .. 100 percent, default 50), a stepper for the type
 (99 types, "None" is off and the row is drawn dim; a tap on the name opens the list) and a small **PHASE** knob (0 .. 360 degrees, default 180) of that warp.
 Warp bends the wave in time or in level; two warps in a row give far more shapes than one. The warp amount and the type are
 the strongest controls for changing the character.
 
-**Unison page** (button MORE in the unison box):
+**Unison page** (button DETAIL at the bottom right):
 
 [Korábbi állapotkép: Unison page](https://github.com/Safian/SynthyBoy/blob/b91c23c3/docs/user-guide/img/osc-unison.png)
 
@@ -403,13 +403,13 @@ block SPAWN (PATTERN Together, Even, Exp, Random; MAX grains; JUMP = jump start;
 **The content browser.** The source of MULTI, SAMPLE, GRAIN and SPEC is a file. The browser opens as a list: the first row is the folder you are in (tap to go one up), then folders, then files, sorted by name. The roots at the top are
 SD CARD, USB drives (named USB and the drive name) and PLUGIN CONTENT. It opens in the folder of the file loaded last. Only WAV and SFZ files are offered (not FLAC). An SFZ instrument must lie in a folder of its own with its samples below it. A tap on a file loads it; "LOAD FAILED" stays for four seconds if it does not.
 
-#### The oscillator options page (button MORE in the tune block)
+#### The oscillator options page (button OPTIONS at the bottom right)
 
 [Korábbi állapotkép: OSCILLATOR OPTIONS page](https://github.com/Safian/SynthyBoy/blob/b91c23c3/docs/user-guide/img/osc-page-options.png)
 
 The page has no display: the room goes to six blocks, each one Q group of four.
 
-- **OSCILLATOR:** ON (the power switch, so it can be reached from the Q-Links), ENV 1 (Env 1 shapes this oscillator), SMOOTH (smooth interpolation), TRACK (pitch tracking).
+- **OSCILLATOR:** ENV 1 (Env 1 shapes this oscillator), SMOOTH (smooth interpolation). The power switch is the one in the header and TRACK is on the tune card.
 - **PITCH:** MODE (Semitones, Harmonics, Ratio, Step), BEND (the oscillator follows the pitch bend, a LED switch), and, while TRACK is off, **FIXED PITCH**: the MIDI note the oscillator plays whatever key you press (0, the default, is the oscillator's own C3).
 - **TRANSPOSE SNAP:** the twelve note cells (C to B, the five black notes in the upper row) are the notes the oscillator may play. Tap a cell to allow or forbid it. The nearest allowed note wins; a tie goes down; with no cell lit the snap is off. The **SNAP NOTE** switch snaps the whole played note instead of the transpose alone. This gives you a scale or a chord from one key. The knob that stands for the mask on the Q-Links sweeps it in coarse steps; the editing is by touch.
 - **PHASE:** MEMORY (All Voices: PHASE and RAND for every note, the default; Contiguous: a note continues with the phases the previous note has now; Per Voice: every note starts with the phases captured from the previous note), LEGATO (a note that starts while the previous key is still held takes that note's phases instead of starting at PHASE and RAND; it is the same switch as the PHASE LEG switch of the Master page) and RATIO source (Base note, Osc 1, Osc 2, Osc 3, Sub).
