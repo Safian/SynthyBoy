@@ -1693,13 +1693,13 @@ struct PluginInstance
     static constexpr long long kNativePaintWindowMs = 150;
     /** A Q group change (a page or sub-tab switch) lets the host paint the new page before the plugin-wide metadata re-read (audioMasterUpdateDisplay: the host asks the name, label, display and
         properties of every one of the ~3700 parameters on its main thread). Upper bound of the Key 61 paint of Master/Voice: 435-467 ms (docs/dsp-knowledge/mpc-display.md). */
-    static constexpr long long kPageSwitchSettleMs = 800;
+    static constexpr long long kPageSwitchSettleMs = 2500;
     bool pageSwitchNamesPending = false;
     bool nativeNamesAwaitingPaint = false;
     long long nativePagePaintUntil = -1;
     long long proxyNamesRequestedAt = -1;   // display thread only: the first request of the pending refresh
     long long proxyNamesLastAt = -1;        // display thread only: the latest request (trailing-edge settle of a page-switch burst)
-    static constexpr long long kPageSwitchMaxMs = 2500;   // a burst of page switches defers the metadata refresh at most this long
+    static constexpr long long kPageSwitchMaxMs = 5000;   // a burst of page switches defers the metadata refresh at most this long
     std::array<std::atomic<int>, nativeui::kMixerStrips> nativeMixerSoloVisual {};
     std::array<std::atomic<int>, nativeui::kMixerStrips> nativeMixerMuteVisual {};
     nativeui::FxCellBank nativeFxCells;
@@ -2412,7 +2412,6 @@ struct PluginInstance
         const bool shown = nativeLfoEditor.display().shown;
         if (! shown && nativeUiReported[base + n::kView] == 0.0f)
             return;
-        bool rebind = false;
         for (int field = 0; field < n::kCount; ++field)
         {
             const auto link = nativeLfoEditor.at (field);
@@ -2421,16 +2420,11 @@ struct PluginInstance
             reportNativeValue (e, base + n::kValues + field, nativeLfoEditor.value (field),
                                shown && (moved || acknowledged));
             if (moved)
-            {
                 nativeLfoEditor.report (link);
-                rebind = true;
-            }
         }
         for (int field = n::kAvailability; field <= n::kScale; ++field)
             reportNativeValue (e, base + field, nativeUiValue (base + field));
         reportNativeValue (e, base + n::kView, shown ? 1.0f : 0.0f);
-        if (rebind)
-            requestNativeControlNames();
     }
 
     void nativeLfoPickPoll (AEffect* e)
@@ -2460,17 +2454,13 @@ struct PluginInstance
         const auto display = nativeLfoDetail.display();
         if (display.view == n::Hidden && nativeUiReported[base + n::kViewHandle] == 0.0f)
             return;
-        bool rebind = false;
         for (int field = 0; field < n::kCount; ++field)
         {
             const auto link = nativeLfoDetail.at (field);
             const bool moved = nativeLfoDetail.needsReport (link);
             const bool acknowledged = std::exchange (nativeLfoDetailAcks[field], false);
             if (moved)
-            {
                 nativeLfoDetail.report (link);
-                rebind = true;
-            }
             reportNativeValue (e, base + n::fieldHandle (field), nativeLfoDetail.value (field),
                                display.view != n::Hidden && (moved || acknowledged));
         }
@@ -2478,8 +2468,6 @@ struct PluginInstance
         reportNativeValue (e, base + n::kHeaderBack, display.headerBack ? 1.0f : 0.0f);
         reportNativeValue (e, base + n::kVisibleRows, static_cast<float> (display.rows) / n::kRows);
         reportNativeValue (e, base + n::kViewHandle, static_cast<float> (display.view) / n::LastView);
-        if (rebind)
-            requestNativeControlNames();
     }
 
     /** Cold pre-population of the FX tab (page-load pattern rule 7): a private FxUi builds the Main rack (its first effect selected, or the empty chain with its + tile) and publishes it through the
@@ -2557,8 +2545,7 @@ struct PluginInstance
         }, [&] (int handle, float value, bool force) {
             reportNativeValue (e, base + handle, value, force);
         }, preparedOscDue.exchange (false, std::memory_order_acq_rel));
-        if (nativePlayOscLabelChanged.exchange (false))
-            requestNativeControlNames();
+        (void) nativePlayOscLabelChanged.exchange (false);
     }
 
     void nativePlayEnvLfoPoll (AEffect* e)
@@ -2568,18 +2555,14 @@ struct PluginInstance
         const float view = nativeUiValue (base);
         if ((! preparedEnvLfoDue.exchange (false, std::memory_order_acq_rel) && nativePlayEnvLfo.suspended()) || (view == 0.0f && nativeUiReported[base] == 0.0f))
             return;
-        bool rebind = false;
         for (int field = 0; field < n::Count; ++field)
         {
             const auto link = nativePlayEnvLfo.at (field);
             const bool moved = nativePlayEnvLfo.report (link);
             const int offset = field == n::StandardSync ? nativeui::kPlayLfoStandardSync : base + 1 + field;
             reportNativeValue (e, offset, nativePlayEnvLfoValue (field), moved && view != 0.0f);
-            rebind |= moved;
         }
         reportNativeValue (e, base, view);
-        if (rebind && view != 0.0f)
-            requestNativeControlNames();
     }
 
     void nativeLfoPoll (AEffect* e)
@@ -2620,7 +2603,6 @@ struct PluginInstance
             return;
         for (int i = 0; i < nativeui::kFilterChainRoutes; ++i)
             reportNativeValue (e, nativeui::kFilterChainMenu + i, nativeUiValue (nativeui::kFilterChainMenu + i));
-        bool changed = false;
         for (int slot = 0; slot < nativeui::FilterSlots; ++slot)
         {
             const auto link = nativeFilter.at (slot);
@@ -2630,16 +2612,11 @@ struct PluginInstance
             if (cell.target >= 0 && (slot == nativeui::FilterModel || slot == nativeui::FilterStyle))
                 reportNativeValue (e, nativeui::kFxDomainBase + cell.kind - nativeui::kFxFirstDomain, nativeFxValue (cell), moved);
             if (moved)
-            {
                 nativeFilter.report (link);
-                changed |= link.cell().target >= 0;
-            }
         }
         for (int offset = nativeui::kFilterIndicatorBase; offset < nativeui::kOscBase; ++offset)
             reportNativeValue (e, offset, nativeUiValue (offset));
         reportNativeValue (e, nativeui::kFilterBase, view);
-        if (changed)
-            requestNativeControlNames();
     }
 
     void nativeOscPoll (AEffect* e)
@@ -2697,7 +2674,6 @@ struct PluginInstance
         const float view = nativeUiValue (base);
         if (view == 0.0f && nativeUiReported[base] == 0.0f)
             return;
-        bool namesChanged = false;
         for (int field = 0; field < n::kBindings; ++field)
         {
             const auto snapshot = nativeOscDetail.at (field);
@@ -2720,12 +2696,9 @@ struct PluginInstance
             if (rebound)
                 nativeOscDetail.report (snapshot);
             nativeOscDetailAcks[field] = false;
-            namesChanged |= rebound && cell.target >= 0;
         }
         reportNativeValue (e, nativeui::kOscRootLoadView, oscRootLoadView());
         reportNativeValue (e, base, view);
-        if (namesChanged)
-            requestNativeControlNames();
     }
 
     void nativeOscSettingsPoll (AEffect* e)
@@ -2735,7 +2708,7 @@ struct PluginInstance
         const float view = nativeUiValue (nativeui::kOscSettingsView);
         if (view == 0.0f && nativeUiReported[nativeui::kOscSettingsView] == 0.0f)
             return;
-        bool changed = nativeOscSourceLabelChanged.exchange (false, std::memory_order_acq_rel);
+        (void) nativeOscSourceLabelChanged.exchange (false, std::memory_order_acq_rel);
         for (int field = 0; field < nativeui::osc::kSettingsAll; ++field)
         {
             const auto snapshot = nativeOscSettings.at (field);
@@ -2745,12 +2718,9 @@ struct PluginInstance
             reportNativeValue (e, offset, nativeOscSettingValue (snapshot.cell()), moved || nativeOscSettingAcks[field]);
             nativeOscSettings.report (snapshot);
             nativeOscSettingAcks[field] = false;
-            changed |= moved && snapshot.cell().target >= 0;
         }
         reportNativeValue (e, nativeui::kOscWarpLayout, nativeUiValue (nativeui::kOscWarpLayout));
         reportNativeValue (e, nativeui::kOscSettingsView, view);
-        if (changed)
-            requestNativeControlNames();
     }
 
     /** The five FX banks report in the order the page-load pattern asks (rule 8): the values, kinds, texts and icons first, the layout / view / source gates last, so the host
@@ -3089,7 +3059,6 @@ struct PluginInstance
         if (mode == 0.0f && nativeUiReported[base + n::Mode] == 0.0f)
             return;
         const auto content = std::atomic_load (&overlayContent);
-        bool changed = content != nativeModReportedContent;
         nativeModReportedContent = content;
         for (int field = n::SourceGroup; field < n::kNavigation; ++field)
         {
@@ -3099,13 +3068,10 @@ struct PluginInstance
             nativeModReportedChoices[field] = choice;
             reportNativeValue (e, base + field, nativeModNavigationValue (field), moved);
             nativeModNavigation.report (snapshot);
-            changed |= moved;
         }
         const auto snapshot = nativeModNavigation.at (n::Mode);
         reportNativeValue (e, base + n::Mode, mode);
         nativeModNavigation.report (snapshot);
-        if (changed)
-            requestNativeControlNames();
     }
 
     /** The normalised value of a real parameter (table index) as the host reads it. */
@@ -3328,8 +3294,7 @@ struct PluginInstance
                 targetChanged |= retargeted;
             }
         }
-        if (targetChanged)
-            requestNativeControlNames();
+        (void) targetChanged;
 
         reportNativeValue (e, nativeui::kPlayLfoStandard, nativeUiValue (nativeui::kPlayLfoStandard));
 
