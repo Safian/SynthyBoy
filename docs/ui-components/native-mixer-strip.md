@@ -112,7 +112,7 @@ Offline sample preview card for catalog:
 
 | Variant | Target Strips | Included Child Controls | Level Fader Height | Omitted Controls | Remapped Logical Handles |
 |---|---|---|---|---|---|
-| **SOURCE** | SUB, OSC A, OSC B, OSC C, NOISE, F1, F2 | Strip name plate, S/M buttons, Destination selector, Level fader, Peak/Hold meter, Pan slider, Send 1 slider, Send 2 slider | 254 px | None | `Solo`, `Mute`, `Destination`, `Level`, `Peak`, `Hold`, `Pan`, `Send1`, `Send2` |
+| **SOURCE** | OSC A, OSC B, OSC C, OSC D, NOISE, F1, F2 | Strip name plate, S/M buttons, Destination selector, Level fader, Peak/Hold meter, Pan slider, Send 1 slider, Send 2 slider | 254 px | None | `Solo`, `Mute`, `Destination`, `Level`, `Peak`, `Hold`, `Pan`, `Send1`, `Send2` |
 | **BUS** | BUS 1, BUS 2 | Strip name plate, S/M buttons, Destination selector, Level fader, Peak/Hold meter | 470 px | Pan, Send 1, Send 2 | `Solo`, `Mute`, `Destination`, `Level`, `Peak`, `Hold` |
 | **MASTER** | MAIN / MASTER | Strip name plate, FX Enable button, Mute button, Level fader, Peak/Hold meter | 470 px | Destination, Pan, Send 1, Send 2 | `FxEnable`, `Mute`, `Level`, `Peak`, `Hold` |
 

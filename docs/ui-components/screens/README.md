@@ -8,7 +8,7 @@ Lists: every choice and browser list opens inside the host's popup overlay (`nat
 
 | Screen component | Tabs (view names) | Definitions file | Picture | Q groups (reading order) | Page |
 |---|---|---|---|---|---|
-| `oscScreen` + `oscScreenTop`, three forms | Osc A, Osc B, Osc C (`osca`, `oscb`, `oscc`), Sub (`oscsub`), Noise (`oscnoise`) | `defs_osc.json` | `osc_a.jpg`, `osc_b.jpg`, `osc_c.jpg`, `sub.jpg`, `noise.jpg` | Basic, then the blocks of the bottom band | [osc.md](osc.md) |
+| `oscScreen` + `oscScreenTop`, two forms | Osc A, Osc B, Osc C, Osc D (`osca`, `oscb`, `oscc`, `oscd`), Noise (`oscnoise`) | `defs_osc.json` | `osc_a.jpg`, `osc_b.jpg`, `osc_c.jpg`, `osc_d.jpg`, `noise.jpg` | Basic, then the blocks of the bottom band | [osc.md](osc.md) |
 | `envScreen` + `envScreenTop` | Env 1 .. Env 6 (`env1` .. `env6`) | `defs_env.json` | `env.jpg` | ADSR, SHAPE, TIME | [env.md](env.md) |
 | `lfoScreen` + `lfoScreenTop`, `Top2`, `Top3` | LFO 1 .. LFO 10 (`lfo1` .. `lfo10`), RND 1 .. RND 4 (`rnd1` .. `rnd4`) | `defs_lfo.json` | `lfo.jpg`, `rnd.jpg` | RATE, TIMING, MOTION, KEY FOLLOW, SHAPE; RANDOM, TRIGGER | [lfo.md](lfo.md) |
 | `filterScreen` + `filterScreenTop` | Filter 1, Filter 2 (`filter1`, `filter2`) | `defs_filter.json` | `filter.jpg` | MAIN, TRACK, OUT, FORMANT | [filter.md](filter.md) |

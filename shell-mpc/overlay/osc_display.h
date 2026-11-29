@@ -334,7 +334,9 @@ public:
         if (live && kind_ == K::off)
             return;
         const K kind = d.dim ? ghost_ : kind_;
-        d.colour = ui::theme::instanceColour (sel_ - 1);
+        // the palette keeps the colour of each oscillator (A cyan, B purple, C pink, Noise green); Osc D has the one the Sub had (orange, theme inst.0)
+        static constexpr int kPalette[playosc::kInstances] = { 1, 2, 3, 0, 4 };
+        d.colour = ui::theme::instanceColour (kPalette[std::clamp (sel_ - 1, 0, playosc::kInstances - 1)]);
         d.n = std::min (displayPoints_, static_cast<int> (cycle_.size()));
         d.cycle = cycle_.data();
         if (kind == K::wavetable)

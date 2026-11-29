@@ -6,7 +6,7 @@ The tabs of the overlay skin and the code behind each. The views are defined in 
 |---|---|---|---|
 | Play (`play1`) | Play | `play.jpg` | `play_view.h`, `play_osc.h`, `play_env_lfo.h` |
 | Macros (`macros`) | Macros | `macros.jpg` | `macro_ui.h` |
-| Osc A, Osc B, Osc C, Sub, Noise (`osca`, `oscb`, `oscc`, `oscsub`, `oscnoise`) | `oscScreen` | `osc_a.jpg`, `osc_b.jpg`, `osc_c.jpg`, `sub.jpg`, `noise.jpg` | `osc_ui.h`, `osc_model.h`, `osc_page.h`, `osc_spec_page.h` |
+| Osc A, Osc B, Osc C, Osc D, Noise (`osca`, `oscb`, `oscc`, `oscd`, `oscnoise`) | `oscScreen` | `osc_a.jpg`, `osc_b.jpg`, `osc_c.jpg`, `osc_d.jpg`, `noise.jpg` | `osc_ui.h`, `osc_model.h`, `osc_page.h`, `osc_spec_page.h` |
 | Env 1 .. Env 6 (`env1` .. `env6`) | `envScreen` | `env.jpg` | `env_ui.h` |
 | LFO 1 .. LFO 10 (`lfo1` .. `lfo10`), RND 1 .. RND 4 (`rnd1` .. `rnd4`) | `lfoScreen` | `lfo.jpg`, `rnd.jpg` | `lfo_ui.h`, `lfo_layout.h` |
 | FX (`fx`) | FX | `fx.jpg` | `fx_ui.h`, `fx_editor_model.h` |
