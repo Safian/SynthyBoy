@@ -102,3 +102,78 @@ Verified by cross-tab scan of all `skin/*.json` files (zero non-FX references):
    - `skin/choice_segmented_low_5fbdda1b8c72e849_103x56_{on,off}.png` (2)
    - `skin/choice_segmented_mid_f78628ad511eefec_103x56_{on,off}.png` (2)
    - `skin/choice_segmented_high_b43e72eed0488d78_104x56_{on,off}.png` (2)
+
+---
+
+## 2. Target Visual Design & Native Component Architecture
+
+### 2.1 Reference Artwork Analysis
+
+- **`reverb-target-design.webp` (full-screen target):**
+  - **Top Chain Row (hamburger-less):** horizontal sequence of dark rounded slate tiles, each showing a crisp minimalist line icon above a short uppercase name (`DIST`, `FILTER`, `COMP`, `CHOR`, `DELAY`, `REVERB`), joined by thin horizontal cyan connector segments. The selected tile (`REVERB`) carries an `accent.cyan` (`#2ee6f0`) border, subtle cyan-tinted interior, and cyan icon/text. Immediately after the last tile sits a connector segment and a square-ish dark rounded `+` tile.
+  - **Bottom Effect Panel:** one full-width dark rounded card containing:
+    - Top-left: vertical `accent.cyan` bar + bold uppercase effect name (`REVERB`).
+    - Below title: shaded dropdown (`Hall ▾`, matching `components/native/selector`).
+    - Center-left: inset dark rounded display window showing decaying cyan vertical bars (reverb tail visualization).
+    - Right: 5 circular rotary dials in a single horizontal row (`Pre-Delay`, `Decay`, `Damp`, `Width`, `Mix`), each with a cyan value arc, centered parameter label underneath, and a dark rounded value pill (`12 ms`, `2.8 s`, `45 %`, `120 %`, `35 %`) beneath the label.
+- **`chain-detail.png` (tile close-up):** confirms tile proportions (~1.6:1 width:height), centered minimalist icon above uppercase label, 2 px cyan outline + soft interior tint on selected tile, 2 px horizontal cyan connector line centered vertically between tiles, and square-ish `+` tile on the right.
+- **`vital-fx-a.png` / `vital-fx-b.png` (panel layout inspiration only):** motivates grouping per-effect controls into **Left Mode/Sync Dropdowns + Center Live Display + Right Parameter Dials** (e.g., Chorus voices/tempo/sync left + modulation/filter display + feedback/mix/cutoff/spread/depth/delays; Compressor mode/bands left + transfer/band display + attack/release/thresholds/ratios/mix; Delay tempo/mode left + echo display + feedback/mix/cutoff/spread; Distortion type/filter-order left + waveshaper display + drive/mix/filter knobs; EQ band modes left + response display + cutoff/gain/resonance; Filter model/style left + filter response + cutoff/reso/drive/mix; Flanger/Phaser sync/rate left + comb/notch display + feedback/mix/center/depth/offset).
+
+### 2.2 Exact `1280×628` Tab Geometry (MPC XL)
+
+All coordinates below are in **FX tab space** (`1280×628`, anchored at screen `y = 110..738`). Every control uses an existing or newly added shared component under `components/native/*` (`AGENTS.md:87-89`, no screen-drawn control faces).
+
+```
+y=0..56     ┌─────────────────────────────────────────────────────────────────────────┐
+            │ EFFECT   [MAIN][BUS 1][BUS 2]                           [<] [>] [⏻] [🗑] │  Zone 1: fxHeader (56 px)
+            └─────────────────────────────────────────────────────────────────────────┘
+y=64..160   ┌─────────────────────────────────────────────────────────────────────────┐
+            │ [DIST]──[FILTER]──[COMP]──[CHOR]──[DELAY]──[REVERB*]──[+]               │  Zone 2: fxChainRow (96 px)
+            └─────────────────────────────────────────────────────────────────────────┘
+y=168..620  ┌─────────────────────────────────────────────────────────────────────────┐
+            │ ┃ REVERB                     [ MAIN ][ TONE ][ MOD ]     [ RACK: MAIN▾] │  Panel Header (56 px)
+            │ ┌──────────┐ ┌─────────────┐  (●)     (●)     (●)     (●)     (●)       │  Row 1: Slots 0..4
+            │ │ Hall   ▾ │ │ ▌▌▌▌▍▍▎▎▏▏  │Pre-Dly  Decay   Damp    Width    Mix       │  (y=240..404)
+            │ └──────────┘ │   Display   │ [12ms]  [2.8s]  [45%]   [120%]  [35%]      │
+            │  Choice 1..3 │  (292×248)  │  (●)     (●)     (●)     (●)     (●)       │  Row 2: Slots 5..9
+            │  (y=320..544)└─────────────┘  (hidden on 1-row pages like Reverb MAIN)  │  (y=420..584)
+            └─────────────────────────────────────────────────────────────────────────┘  Zone 3: fxEffectPanel (452 px)
+```
+
+| Zone | Component Def | Tab Rect (`x y w h`) | Exact Child Layout & Component Source |
+|---|---|---|---|
+| **Zone 1 — Screen Header** | `fxHeader` | `0 0 1280 56` | `components/native/header` (`height=56, padding=8, content=40, gap=8`, `components/sizes.json:726-729`): Left `EFFECT` title (`8 8 100 40`, `font.page_title`, `text.value`); Centre-left Rack View Switcher `MAIN` / `BUS 1` / `BUS 2` (`segment` buttons `120 8 80 40`, `208 8 80 40`, `296 8 80 40`, hidden when `InBand == 1` and replaced by `< SPLITTER` `120 8 116 40` + breadcrumb `244 8 360 40`); Right selected-effect `IconButton`s (`40×40`, `y=8`): `<` (`1080`), `>` (`1128`), Power (`1176`), Trash (`1224`). |
+| **Zone 2 — Chain Row** | `fxChainRow` | `0 64 1280 96` | `components/native/fx_chain_tile` (hamburger-less): 8 visible tile slots (`132×84` at `x = 12 + i*148, y = 6`), 8 connectors (`16×6` at `x = 144 + i*148, y = 45`), inline `+` tile (`72×84` at `x = 12 + count*148, y = 6` for `count = 0..7`, and at `x = 1196, y = 6` when `count = 8` and pool not full). Symmetric 12 px left/right margins (`12 + 8×132 + 8×16 + 72 = 1268`). |
+| **Zone 3 — Effect Panel** | `fxEffectPanel` | `8 168 1264 452` | `components/native/panel` (`surface.panel` + 1 px `panel.border` keylines, zero large panel PNG) + `components/native/fx_panel`: Header strip (`y=0..56`): `accent.cyan` bar (`16 12 4 32`), Title (`30 8 280 40`), Notice (`316 12 236 32`), shared 3-tab strip (`560/678/796`, `112×36`, `y=10`), Rack Move dropdown (`1072 8 176 40`, `Selector`). |
+| **Panel Left Choices** | `fxChoiceDropdown` ×4 | `(16, 72/152/232/312, 204, 64)` | `components/native/selector` (shaded gradient dropdown `204×44` + 16 px left-aligned caption above, centred value inside, `chevron_gap = 4`, `AGENTS.md:77-81`). Opens `nativeListOverlay`. |
+| **Panel Display Aperture** | `ui::FxDisplay` (overlay) | Panel `(236, 72, 292, 248)` → Screen `(244, 350, 292, 248)` | Plugin-drawn `shell-mpc/ui/fx_display.h` inside dark rounded `surface.control` frame. Zero host nodes (drawn on DRM overlay plane). |
+| **Panel Control Grid** | `fxPanelControls` (10 slots) | Row 1: `(544 + col*142, 72, 136, 164)`<br>Row 2: `(544 + col*142, 252, 136, 164)` | `components/native/fx_dial_pill` (`76×76` shared knob `play_sub_level_76.png` / `play_sub_pan_76.png` at `(30, 4)`, centered caption `(0, 86, 136, 24)`, rounded pill `fx_value_pill_112x36.png` at `(12, 114, 112, 36)` + centered Value Label). Slots `3,4,7,8,9` also carry a gated `fxTogglePill` (3 nodes) for On/Off switches. |
+| **Splitter Band Lanes** | `fxNativeBandLane` ×3 | Panel `(8, 64 + l*70, 1248, 64)` | `components/native/band_lane` trimmed to 8 cards/lane + 1 FilmStrip tile face (`y=232..442` tab coords); splitter params reuse Row 2 Slots `5..8` below (`y=452..616`). |
+| **Off Veil** | `Image` (`fxOffVeil`) | `8 224 1264 396` | Single translucent `Image` over the panel body (`acceptsHWFocus: "No"`), gated on `kFxEditorPower == 0 && HasSelection == 1`, reusing `osc_off_veil.png` (or 16×16 shared translucent PNG if stretch-confirmed via `mpc-expert`). |
+
+### 2.3 Shared Native Components to Add or Extend (Recipes + Catalogue)
+
+Every control face is generated by its component recipe from `components/colors.json` + `components/sizes.json` (`components/AGENTS.md:15-17`, `AGENTS.md:87-89`):
+
+1. **Extend `components/native/button/button.py` (`action_art`, lines `146-165`) & `components/native/icon_button/icon_button.py` (`ICONS`, line `13`):**
+   - Add three icon geometries to `button.art` in `components/sizes.json:666-713` and `action_art`:
+     - `"trash"`: minimalist bin outline + lid + 2 vertical ribs (`stroke = 2.2`, scaled to 40×40).
+     - `"move_left"`: left-pointing chevron `<` (`stroke = 2.6`, scaled to 40×40).
+     - `"move_right"`: right-pointing chevron `>` (`stroke = 2.6`, scaled to 40×40).
+   - Add filled enabled + disabled samples at `height.intermediate` (40 px) to `components/native/icon_button/catalog.json`, update `docs/ui-components/icon_button.md`, and emit skin assets `skin/hdr_fx_{power_on,power_off,power_dis,trash,trash_dis,left,left_dis,right,right_dis}_40x40.png` (9 tiny 40×40 PNGs = 57.6 KB RGBA total!).
+2. **Extend `components/native/header/header.py` (`RIGHT_KINDS`, line `25`, `right_face`, line `94`) & `components/native/header/catalog.json`:**
+   - Support `{"kind": "icon", "icon": "power"|"trash"|"move_left"|"move_right", "state": "on"|"off"|"disabled"}` in `right` zone.
+   - Add the `"fx-page"` spec (`EFFECT` + `MAIN|BUS 1|BUS 2` segments + `<` `>` `power` `trash` right icons) to `components/native/header/catalog.json` and document it in `docs/ui-components/header.md` (removing FX from "Not yet: FX and Play" at `header.md:3`).
+3. **New component `components/native/fx_chain_tile/` (`fx_chain_tile.py`, `catalog.json`, `img/`, `docs/ui-components/fx_chain_tile.md`):**
+   - Style tokens added to `components/sizes.json` (`fx_chain.*`) and `components/colors.json` (`fx_tile.*` referencing `surface.panel`, `panel.border`, `accent.cyan`, `text.value`, `text.muted`):
+     - Tile faces (`132×84`, radius `10`): `skin/fx_tile_idle_132x84.png`, `skin/fx_tile_selected_132x84.png` (2 px `accent.cyan` border + subtle cyan vertical tint), `skin/fx_tile_bypassed_132x84.png`, `skin/fx_tile_bypassed_sel_132x84.png`.
+     - Add tile face (`72×84`, radius `10`, centered `+` glyph): `skin/fx_tile_add_72x84.png`.
+     - Horizontal connector (`16×6`): `skin/fx_tile_connector_16x6.png` (2 px `accent.cyan` gradient line matching `chain-detail.png`).
+     - Minimalist 17-frame icon FilmStrip (`48×32` per frame → `48×544` total = 104 KB RGBA!) in two tints (`skin/fx_tile_icons_idle_17f.png` in `text.caption`, `skin/fx_tile_icons_sel_17f.png` in `accent.cyan`): frame 0 blank, frames 1..13 = Chorus (double wave), Compressor (3 vertical bars), Delay (2×4 dot grid), Distortion (waveshaper curve), EQ (3-node curve), FX Filter (resonant LP slope), Flanger (comb teeth), Phaser (allpass wave), Reverb (isometric cube), Hyper/Dimension (layered diamonds), Utility (stereo width arrows), Bode (shifted spectrum bars), Convolve (decaying impulse wave); frames 14..16 = Splitters L/H (2 bands), L/M/H (3 bands), M/S (M|S bars).
+4. **New component `components/native/fx_dial_pill/` (`fx_dial_pill.py`, `catalog.json`, `img/`, `docs/ui-components/fx_dial_pill.md`):**
+   - Composes `components/native/level/level.py` (`play_sub_level_76.png` / `play_sub_pan_76.png`, `AGENTS.md:73`: labels below knob stay centred!) with a token-driven rounded value pill (`skin/fx_value_pill_112x36.png`: fill `field.surface`, border `field.border`, radius `radius.field`).
+   - Also provides the compact `fxTogglePill` (`112×44` pill toggle using `components/native/button/button.py` `action_art(look="active"|"shaded")`, emitting `skin/fx_toggle_on_112x44.png` / `skin/fx_toggle_off_112x44.png`).
+5. **New component `components/native/fx_panel/` (`fx_panel.py`, `catalog.json`, `img/`, `docs/ui-components/fx_panel.md`):**
+   - Composes `components/native/panel/panel.py` (flat `surface.panel` + `panel.border` keylines, zero large panel PNG!) + vertical cyan title accent bar (`skin/fx_panel_accent_4x32.png`) + shared 3-tab switcher faces (`skin/fx_subtab_on_112x36.png`, `skin/fx_subtab_off_112x36.png` via `button.action_art(look="active"|"shaded")`) + `Selector` dropdown faces (`skin/fx_dropdown_204x44.png` for left choices, `skin/fx_dropdown_176x40.png` for panel rack route, both via `selector.render_dropdown_variant` shaded gradient!).
+6. **Update `components/native/band_lane/band_lane.py` & `components/sizes.json:946-968`:**
+   - Reduce `band_lane.max_cards` from `13` → `8`, widen `band_lane.card_pitch` cleanly across `1248 px`, and collapse the 8 separate tile-face `Image`s into ONE 9-frame `FilmStrip` `skin/band_lane_tiles_9f.png` (`190×576`, 438 KB RGBA — same memory as 9 individual PNGs, −21 skin nodes across 3 lanes).
