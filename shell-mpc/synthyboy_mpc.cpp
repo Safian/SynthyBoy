@@ -774,6 +774,7 @@ struct PluginInstance
         int takeNativeTextKey() noexcept override { return inst.nativeTextKeys.take(); }
         int takePlayListRequest() noexcept override { return inst.playListRequests.take(); }
         bool nativeChoiceListOpen() const noexcept override { return inst.choiceListOpen.load (std::memory_order_acquire); }
+        bool nativeListOpen() const noexcept override { return inst.choiceListOpen.load (std::memory_order_acquire) || inst.nativeModBoard.layout() == 2; }
         void nativeScreenShown (int view) noexcept override { inst.nativeScreen.store (view, std::memory_order_relaxed); }
         void clearNativeTextKeys() noexcept override { inst.nativeTextKeys.clear(); }
         void setNativeListText (const nativeui::nativetext::ListPage* page) noexcept override

@@ -98,6 +98,8 @@ public:
     /** The picture: the page, the oscillator's display in its rectangle (the data under the live read-outs), the popups over it. */
     void draw (gpu::SceneBuilder& sb) const
     {
+        if (osc_.listOpen())
+            return;   // the host's native list covers the page: the overlay plane above it draws nothing
         if (hostBackground())
             drawHostCovers (sb);
         osc_.drawPage (sb);

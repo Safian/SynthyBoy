@@ -2627,7 +2627,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "osc_routing_overlay_bg.png"
+         "image": "native_list_panel_640x628.png"
         }
        },
        "handle remapping": {
@@ -6620,7 +6620,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "play_list_backdrop.png"
+         "image": "native_list_dim_1280x628.png"
         }
        },
        "handle remapping": {
@@ -6634,6 +6634,30 @@
         "whenVisible": "Always",
         "boundsType": "Absolute",
         "bounds": "0 0 1280 628"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Play List Rows",
+        "type": "oscNativeList",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "Children",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 0 640 628"
        }
       },
       {
@@ -6667,31 +6691,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 0 1280 628"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Play List Rows",
-        "type": "oscNativeList",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "Children",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 1280 628"
+        "bounds": "640 0 640 628"
        }
       }
      ]

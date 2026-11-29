@@ -619,7 +619,7 @@ private:
             bool listCoversMarkers = false;
             if (view < 0 && current_ >= 0 && activeSlot_ >= 0)
             {
-                if (const mpckit::IInstance* v = slots_.at (activeSlot_); v != nullptr && v->nativeChoiceListOpen())
+                if (const mpckit::IInstance* v = slots_.at (activeSlot_); v != nullptr && v->nativeListOpen())
                 {
                     listCoversMarkers = true;
                     view = current_;
@@ -1004,11 +1004,11 @@ private:
         return factory_.make (pages_.page (i));   // (the plugin's factory: SynthyBoy's is in pages.h)
     }
 
-    /** A native choice list of the instance on screen is open (IInstance::nativeChoiceListOpen): the host plane shows that list, so the view takes no touch or wheel and a gesture it holds ends.
+    /** A native list of the instance on screen is open (IInstance::nativeListOpen): the host plane shows that list, so the view takes no touch or wheel and a gesture it holds ends.
         The controller's lock is held. */
     bool choiceListBlocks (const mpckit::IInstance& v)
     {
-        if (! v.nativeChoiceListOpen())
+        if (! v.nativeListOpen())
             return false;
         IView& view = *views_[static_cast<size_t> (current_)];
         if (view.fingerDown())
@@ -1016,7 +1016,7 @@ private:
         return true;
     }
 
-    /** Before a picture: true while a native choice list of the instance on screen is open. The picture is then empty (the overlay plane lies above the host's and must not cover its list); the view's
+    /** Before a picture: true while a native list of the instance on screen is open. The picture is then empty (the overlay plane lies above the host's and must not cover its list); the view's
         own changes need no new picture meanwhile, and the open and the close each force one, so the plane is back to normal at the first picture after the close. */
     bool choiceListModal (bool& changed)
     {
@@ -1024,7 +1024,7 @@ private:
         {
             std::lock_guard<std::mutex> g (mu_);
             const mpckit::IInstance* v = slots_.at (activeSlot_);
-            open = v != nullptr && v->nativeChoiceListOpen();
+            open = v != nullptr && v->nativeListOpen();
         }
         if (open != choiceListShown_)
         {
