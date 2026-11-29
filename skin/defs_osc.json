@@ -3452,59 +3452,6 @@
     }
    },
    {
-    "key": "oscNativeSetting_action_detail_181x56",
-    "value": {
-     "version": 2,
-     "actions": [],
-     "backgroundData": {
-      "version": 1,
-      "focussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      },
-      "unfocussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      }
-     },
-     "ignoreMousePresses": false,
-     "disableCoarseDataWheel": false,
-     "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "DETAIL",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "native_action_3f3b595f620e2484975f.png",
-         "offImage": "native_action_3f3b595f620e2484975f.png",
-         "buttonId": 1,
-         "numButtonsInGroup": 1,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 181 56"
-       }
-      }
-     ]
-    }
-   },
-   {
     "key": "oscNativeSetting_dial_uni_side_146x48",
     "value": {
      "version": 2,
@@ -4219,7 +4166,7 @@
     }
    },
    {
-    "key": "oscNativeBlock_dial_choice_316x84",
+    "key": "oscNativeBlock_dial2_choice_316x84",
     "value": {
      "version": 2,
      "actions": [],
@@ -4302,7 +4249,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "2 29 40 40"
+        "bounds": "2 18 40 40"
        }
       },
       {
@@ -4339,7 +4286,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "48 19 264 20"
+        "bounds": "48 18 106 20"
        }
       },
       {
@@ -4376,7 +4323,110 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "48 39 264 22"
+        "bounds": "48 38 106 22"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "knob2",
+        "type": "Knob",
+        "data": {
+         "version": 3,
+         "knobType": "FilmStrip",
+         "filmStrip": "play_sub_level_40.png",
+         "numFrames": 127,
+         "invert": false,
+         "dragOrientation": "Vertical",
+         "handleName": "Dial2"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "160 18 40 40"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "name2",
+        "type": "Label",
+        "data": {
+         "version": 1,
+         "textStyle": {
+          "version": 1,
+          "font": {
+           "version": 1,
+           "name": "Titillium Web",
+           "style": "SemiBold",
+           "height": 20.0
+          },
+          "colour": "ffeef1ff",
+          "justification": "left verticallyCentred",
+          "case": "Upper Case"
+         },
+         "type": "Name",
+         "handleName": "Caption2"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "206 18 106 20"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "value2",
+        "type": "Label",
+        "data": {
+         "version": 1,
+         "textStyle": {
+          "version": 1,
+          "font": {
+           "version": 1,
+           "name": "Titillium Web",
+           "style": "SemiBold",
+           "height": 20.0
+          },
+          "colour": "ffeef1ff",
+          "justification": "left verticallyCentred",
+          "case": "Original"
+         },
+         "type": "Value",
+         "handleName": "Dial2"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "206 38 106 22"
        }
       },
       {
@@ -4413,7 +4463,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "48 61 264 22"
+        "bounds": "48 60 264 22"
        }
       },
       {
@@ -4442,7 +4492,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "48 57 264 27"
+        "bounds": "48 58 264 26"
        }
       }
      ]
@@ -4532,7 +4582,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "2 29 40 40"
+        "bounds": "2 18 40 40"
        }
       },
       {
@@ -4569,7 +4619,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "48 19 264 20"
+        "bounds": "48 18 106 20"
        }
       },
       {
@@ -4606,7 +4656,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "48 39 264 22"
+        "bounds": "48 38 106 22"
        }
       },
       {
@@ -4643,7 +4693,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "48 61 264 22"
+        "bounds": "48 60 264 22"
        }
       },
       {
@@ -4672,7 +4722,559 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "48 57 264 27"
+        "bounds": "48 58 264 26"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "oscNativeBlock_dial_316x84",
+    "value": {
+     "version": 2,
+     "actions": [],
+     "ignoreMousePresses": false,
+     "disableCoarseDataWheel": false,
+     "backgroundData": {
+      "version": 1,
+      "focussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      },
+      "unfocussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      }
+     },
+     "componentsData": [
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "title",
+        "type": "Label",
+        "data": {
+         "version": 1,
+         "textStyle": {
+          "version": 1,
+          "font": {
+           "version": 1,
+           "name": "Titillium Web",
+           "style": "SemiBold",
+           "height": 13.0
+          },
+          "colour": "ff829bc4",
+          "justification": "left verticallyCentred",
+          "case": "Upper Case"
+         },
+         "type": "Name",
+         "handleName": "Title"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "4 1 308 17"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "knob",
+        "type": "Knob",
+        "data": {
+         "version": 3,
+         "knobType": "FilmStrip",
+         "filmStrip": "play_sub_level_40.png",
+         "numFrames": 127,
+         "invert": false,
+         "dragOrientation": "Vertical",
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "2 24 40 40"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "name",
+        "type": "Label",
+        "data": {
+         "version": 1,
+         "textStyle": {
+          "version": 1,
+          "font": {
+           "version": 1,
+           "name": "Titillium Web",
+           "style": "SemiBold",
+           "height": 20.0
+          },
+          "colour": "ffeef1ff",
+          "justification": "left verticallyCentred",
+          "case": "Upper Case"
+         },
+         "type": "Name",
+         "handleName": "Caption"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "48 22 106 20"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "value",
+        "type": "Label",
+        "data": {
+         "version": 1,
+         "textStyle": {
+          "version": 1,
+          "font": {
+           "version": 1,
+           "name": "Titillium Web",
+           "style": "SemiBold",
+           "height": 20.0
+          },
+          "colour": "ffeef1ff",
+          "justification": "left verticallyCentred",
+          "case": "Original"
+         },
+         "type": "Value",
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "48 43 106 22"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "oscNativePageButton_176x56",
+    "value": {
+     "version": 2,
+     "actions": [],
+     "ignoreMousePresses": false,
+     "disableCoarseDataWheel": false,
+     "backgroundData": {
+      "version": 1,
+      "focussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      },
+      "unfocussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      }
+     },
+     "componentsData": [
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "face",
+        "type": "Image",
+        "data": {
+         "version": 2,
+         "imageType": "Regular",
+         "colour": "0",
+         "image": "osc_page_button_face_176x56.png"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 0 176 56"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "name",
+        "type": "Label",
+        "data": {
+         "version": 1,
+         "textStyle": {
+          "version": 1,
+          "font": {
+           "version": 1,
+           "name": "Titillium Web",
+           "style": "SemiBold",
+           "height": 20.0
+          },
+          "colour": "ffe6e6e6",
+          "justification": "horizontallyCentred verticallyCentred",
+          "case": "Upper Case"
+         },
+         "type": "Name",
+         "handleName": "Caption"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 0 176 56"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "page",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "native_button_hit.png",
+         "offImage": "native_button_hit.png",
+         "buttonId": 1,
+         "numButtonsInGroup": 1,
+         "handleName": "Data",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 0 176 56"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "oscNativeSetting_toggle_OVERRIDE_176x56",
+    "value": {
+     "version": 2,
+     "actions": [],
+     "ignoreMousePresses": false,
+     "disableCoarseDataWheel": false,
+     "backgroundData": {
+      "version": 1,
+      "focussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      },
+      "unfocussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      }
+     },
+     "componentsData": [
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "button",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "osc_toggle_override_176_on.png",
+         "offImage": "osc_toggle_override_176_off.png",
+         "buttonId": 1,
+         "numButtonsInGroup": 1,
+         "handleName": "Data",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 0 176 56"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "oscNativeSetting_toggle_LOOP_176x56",
+    "value": {
+     "version": 2,
+     "actions": [],
+     "ignoreMousePresses": false,
+     "disableCoarseDataWheel": false,
+     "backgroundData": {
+      "version": 1,
+      "focussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      },
+      "unfocussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      }
+     },
+     "componentsData": [
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "button",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "osc_toggle_loop_176_on.png",
+         "offImage": "osc_toggle_loop_176_off.png",
+         "buttonId": 1,
+         "numButtonsInGroup": 1,
+         "handleName": "Data",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 0 176 56"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "oscNativeSetting_number_176x48",
+    "value": {
+     "version": 2,
+     "actions": [
+      {
+       "version": 1,
+       "onAction": "Mouse Down",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "fx editor number menu"
+      },
+      {
+       "version": 1,
+       "onAction": "Enter Pressed",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "fx editor number menu"
+      }
+     ],
+     "backgroundData": {
+      "version": 1,
+      "focussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      },
+      "unfocussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      }
+     },
+     "ignoreMousePresses": false,
+     "disableCoarseDataWheel": false,
+     "componentsData": [
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "focus",
+        "type": "Focus",
+        "data": {
+         "version": 1,
+         "backgroundColour": "19ffffff",
+         "outlineColour": "ff19c6e0",
+         "backgroundInset": 2.0,
+         "outlineThickness": 1.0
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "WhenFocussed",
+        "boundsType": "Absolute",
+        "bounds": "108 0 68 48"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Face",
+        "type": "Image",
+        "data": {
+         "version": 2,
+         "imageType": "Regular",
+         "colour": "0",
+         "image": "name_value_box_68x48.png"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "108 0 68 48"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "name",
+        "type": "Label",
+        "data": {
+         "version": 1,
+         "textStyle": {
+          "version": 1,
+          "font": {
+           "version": 1,
+           "name": "Titillium Web",
+           "style": "SemiBold",
+           "height": 14.0
+          },
+          "colour": "ff8fa2c0",
+          "justification": "left verticallyCentred",
+          "case": "Original"
+         },
+         "type": "Name",
+         "handleName": "Caption"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "8 0 100 48"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "value",
+        "type": "Label",
+        "data": {
+         "version": 1,
+         "textStyle": {
+          "version": 1,
+          "font": {
+           "version": 1,
+           "name": "Titillium Web",
+           "style": "SemiBold",
+           "height": 16.0
+          },
+          "colour": "ffebeffe",
+          "justification": "horizontallyCentred verticallyCentred",
+          "case": "Original"
+         },
+         "type": "Value",
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "108 0 68 48"
        }
       }
      ]
@@ -4970,78 +5572,6 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "DETAIL",
-        "type": "oscNativeSetting_action_detail_181x56",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "OscAbc5"
-         },
-         {
-          "key": "Caption",
-          "value": "OscCaption5 DETAIL"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "1045 564 181 56",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/4/5/9/Parameter 2978"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "DETAIL",
-        "type": "oscNativeSetting_action_detail_181x56",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "OscAbc5"
-         },
-         {
-          "key": "Caption",
-          "value": "OscCaption5 DETAIL"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "1045 564 181 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/8/9/Parameter 2978"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
         "name": "osc1.frame",
         "type": "oscNativeSetting_dial_uni_side_146x48",
         "data": {
@@ -5150,46 +5680,6 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "osc1.warp.type",
-        "type": "oscNativeSettingWarpChoice_300x58",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "OscAbc8"
-         },
-         {
-          "key": "Caption",
-          "value": "OscCaption8 WARP"
-         },
-         {
-          "key": "ListOpen",
-          "value": "OscAbc8List"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "256 412 300 58",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/6/9/Parameter 2978"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
         "name": "osc1.gran.position",
         "type": "oscNativeSetting_dial_uni_side_278x48",
         "data": {
@@ -5219,78 +5709,6 @@
         "bounds": "912 72 278 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/6/9/Parameter 2978"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "osc1.gran.rand_pitch",
-        "type": "oscNativeSetting_dial_uni_side_184x58",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "OscAbc17"
-         },
-         {
-          "key": "Caption",
-          "value": "OscCaption17 PITCH"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "580 412 184 58",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/6/9/Parameter 2978"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "DETAIL",
-        "type": "oscNativeSetting_action_detail_181x56",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "OscAbc5"
-         },
-         {
-          "key": "Caption",
-          "value": "OscCaption5 DETAIL"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "1045 564 181 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/7/9/Parameter 2978"
         ]
        }
       },
@@ -5370,8 +5788,228 @@
        "version": 2,
        "componentData": {
         "version": 1,
+        "name": "osc1.warp.type",
+        "type": "oscNativeSettingWarpChoice_300x58",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "OscAbc8"
+         },
+         {
+          "key": "Caption",
+          "value": "OscCaption8 WARP"
+         },
+         {
+          "key": "ListOpen",
+          "value": "OscAbc8List"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "256 412 300 58",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/6/9/Parameter 2978"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "osc1.gran.rand_pitch",
+        "type": "oscNativeSetting_dial_uni_side_184x58",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "OscAbc17"
+         },
+         {
+          "key": "Caption",
+          "value": "OscCaption17 PITCH"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "580 412 184 58",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/6/9/Parameter 2978"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "DETAIL",
+        "type": "oscNativePageButton_176x56",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "OscAbc5"
+         },
+         {
+          "key": "Caption",
+          "value": "OscCaption5 DETAIL"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "1096 564 176 56",
+        "additionalInvalidatingHandles": [
+         "RangedEnabling/4/5/9/Parameter 2978"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "DETAIL",
+        "type": "oscNativePageButton_176x56",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "OscAbc5"
+         },
+         {
+          "key": "Caption",
+          "value": "OscCaption5 DETAIL"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "1096 564 176 56",
+        "additionalInvalidatingHandles": [
+         "RangedEnabling/7/8/9/Parameter 2978"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "UNISON",
+        "type": "oscNativePageButton_176x56",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "OscAbc5"
+         },
+         {
+          "key": "Caption",
+          "value": "OscCaption5 UNISON"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "1096 564 176 56",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/6/9/Parameter 2978"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "OPTIONS",
+        "type": "oscNativePageButton_176x56",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "OscX7"
+         },
+         {
+          "key": "Caption",
+          "value": "OscCap7 OPTIONS"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "912 564 176 56",
+        "additionalInvalidatingHandles": [
+         "RangedEnabling/4/8/9/Parameter 2978"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
         "name": "osc1.unison.detune",
-        "type": "oscNativeBlock_dial_choice_316x84",
+        "type": "oscNativeBlock_dial2_choice_316x84",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -5391,6 +6029,14 @@
          {
           "key": "Caption",
           "value": "OscCaption7 DETUNE"
+         },
+         {
+          "key": "Dial2",
+          "value": "OscX8"
+         },
+         {
+          "key": "Caption2",
+          "value": "OscCap8 BLEND"
          },
          {
           "key": "Title",
@@ -5419,7 +6065,7 @@
        "componentData": {
         "version": 1,
         "name": "osc1.unison.detune",
-        "type": "oscNativeBlock_dial_choice_316x84",
+        "type": "oscNativeBlock_dial2_choice_316x84",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -5439,6 +6085,14 @@
          {
           "key": "Caption",
           "value": "OscCaption7 DETUNE"
+         },
+         {
+          "key": "Dial2",
+          "value": "OscX8"
+         },
+         {
+          "key": "Caption2",
+          "value": "OscCap8 BLEND"
          },
          {
           "key": "Title",
@@ -5514,6 +6168,126 @@
        "version": 2,
        "componentData": {
         "version": 1,
+        "name": "osc1.phase",
+        "type": "oscNativeBlock_dial_316x84",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "OscAbc13"
+         },
+         {
+          "key": "Caption",
+          "value": "OscCaption13 PHASE"
+         },
+         {
+          "key": "Title",
+          "value": "OscTitle13 PHASE"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "580 320 316 84",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/5/9/Parameter 2978"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "osc1.phase",
+        "type": "oscNativeBlock_dial_316x84",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "OscAbc13"
+         },
+         {
+          "key": "Caption",
+          "value": "OscCaption13 PHASE"
+         },
+         {
+          "key": "Title",
+          "value": "OscTitle13 PHASE"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "580 320 316 84",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/7/9/Parameter 2978"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "osc1.random_phase",
+        "type": "oscNativeBlock_dial_316x84",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "OscAbc14"
+         },
+         {
+          "key": "Caption",
+          "value": "OscCaption14 RAND"
+         },
+         {
+          "key": "Title",
+          "value": "OscTitle14 RAND"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "580 320 316 84",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/8/9/Parameter 2978"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
         "name": "osc1.warp.type",
         "type": "oscNativeBlock_dial_choice_316x84_off",
         "data": {
@@ -5554,7 +6328,7 @@
         "boundsType": "Absolute",
         "bounds": "256 412 316 84",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/4/9/Parameter 2978",
+         "RangedEnabling/4/5/9/Parameter 2978",
          "IndexedEnabling/0/4/Parameter 3003"
         ]
        }
@@ -5564,7 +6338,7 @@
        "componentData": {
         "version": 1,
         "name": "osc1.warp.type",
-        "type": "oscNativeBlock_dial_choice_316x84",
+        "type": "oscNativeBlock_dial2_choice_316x84",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -5592,6 +6366,14 @@
          {
           "key": "ListOpen",
           "value": "OscAbc8List"
+         },
+         {
+          "key": "Dial2",
+          "value": "OscX9"
+         },
+         {
+          "key": "Caption2",
+          "value": "OscCap9 PHASE"
          }
         ]
        },
@@ -5603,7 +6385,7 @@
         "boundsType": "Absolute",
         "bounds": "256 412 316 84",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/4/9/Parameter 2978",
+         "RangedEnabling/4/5/9/Parameter 2978",
          "IndexedEnabling/1/4/Parameter 3003"
         ]
        }
@@ -5652,7 +6434,7 @@
         "boundsType": "Absolute",
         "bounds": "256 412 316 84",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/4/9/Parameter 2978",
+         "RangedEnabling/4/5/9/Parameter 2978",
          "IndexedEnabling/2/4/Parameter 3003"
         ]
        }
@@ -5662,7 +6444,64 @@
        "componentData": {
         "version": 1,
         "name": "osc1.warp.type",
-        "type": "oscNativeBlock_dial_choice_316x84",
+        "type": "oscNativeBlock_dial2_choice_316x84",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "OscAbc8"
+         },
+         {
+          "key": "Dial",
+          "value": "OscAbc9"
+         },
+         {
+          "key": "Caption",
+          "value": "OscCaption9 AMOUNT"
+         },
+         {
+          "key": "Title",
+          "value": "OscCaption8 WARP 1"
+         },
+         {
+          "key": "ListOpen",
+          "value": "OscAbc8List"
+         },
+         {
+          "key": "Dial2",
+          "value": "OscX9"
+         },
+         {
+          "key": "Caption2",
+          "value": "OscCap9 PHASE"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "256 412 316 84",
+        "additionalInvalidatingHandles": [
+         "RangedEnabling/4/5/9/Parameter 2978",
+         "IndexedEnabling/3/4/Parameter 3003"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "osc1.warp.type",
+        "type": "oscNativeBlock_dial_choice_316x84_off",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -5701,7 +6540,170 @@
         "boundsType": "Absolute",
         "bounds": "256 412 316 84",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/4/9/Parameter 2978",
+         "RangedEnabling/7/8/9/Parameter 2978",
+         "IndexedEnabling/0/4/Parameter 3003"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "osc1.warp.type",
+        "type": "oscNativeBlock_dial2_choice_316x84",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "OscAbc8"
+         },
+         {
+          "key": "Dial",
+          "value": "OscAbc9"
+         },
+         {
+          "key": "Caption",
+          "value": "OscCaption9 AMOUNT"
+         },
+         {
+          "key": "Title",
+          "value": "OscCaption8 WARP 1"
+         },
+         {
+          "key": "ListOpen",
+          "value": "OscAbc8List"
+         },
+         {
+          "key": "Dial2",
+          "value": "OscX9"
+         },
+         {
+          "key": "Caption2",
+          "value": "OscCap9 PHASE"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "256 412 316 84",
+        "additionalInvalidatingHandles": [
+         "RangedEnabling/7/8/9/Parameter 2978",
+         "IndexedEnabling/1/4/Parameter 3003"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "osc1.warp.type",
+        "type": "oscNativeBlock_dial_choice_316x84_off",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "OscAbc8"
+         },
+         {
+          "key": "Dial",
+          "value": "OscAbc9"
+         },
+         {
+          "key": "Caption",
+          "value": "OscCaption9 AMOUNT"
+         },
+         {
+          "key": "Title",
+          "value": "OscCaption8 WARP 1"
+         },
+         {
+          "key": "ListOpen",
+          "value": "OscAbc8List"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "256 412 316 84",
+        "additionalInvalidatingHandles": [
+         "RangedEnabling/7/8/9/Parameter 2978",
+         "IndexedEnabling/2/4/Parameter 3003"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "osc1.warp.type",
+        "type": "oscNativeBlock_dial2_choice_316x84",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "OscAbc8"
+         },
+         {
+          "key": "Dial",
+          "value": "OscAbc9"
+         },
+         {
+          "key": "Caption",
+          "value": "OscCaption9 AMOUNT"
+         },
+         {
+          "key": "Title",
+          "value": "OscCaption8 WARP 1"
+         },
+         {
+          "key": "ListOpen",
+          "value": "OscAbc8List"
+         },
+         {
+          "key": "Dial2",
+          "value": "OscX9"
+         },
+         {
+          "key": "Caption2",
+          "value": "OscCap9 PHASE"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "256 412 316 84",
+        "additionalInvalidatingHandles": [
+         "RangedEnabling/7/8/9/Parameter 2978",
          "IndexedEnabling/3/4/Parameter 3003"
         ]
        }
@@ -5750,7 +6752,7 @@
         "boundsType": "Absolute",
         "bounds": "580 412 316 84",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/4/9/Parameter 2978",
+         "RangedEnabling/4/5/9/Parameter 2978",
          "IndexedEnabling/0/4/Parameter 3003"
         ]
        }
@@ -5799,7 +6801,7 @@
         "boundsType": "Absolute",
         "bounds": "580 412 316 84",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/4/9/Parameter 2978",
+         "RangedEnabling/4/5/9/Parameter 2978",
          "IndexedEnabling/1/4/Parameter 3003"
         ]
        }
@@ -5809,7 +6811,7 @@
        "componentData": {
         "version": 1,
         "name": "osc1.warp2.type",
-        "type": "oscNativeBlock_dial_choice_316x84",
+        "type": "oscNativeBlock_dial2_choice_316x84",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -5837,6 +6839,14 @@
          {
           "key": "ListOpen",
           "value": "OscAbc10List"
+         },
+         {
+          "key": "Dial2",
+          "value": "OscX10"
+         },
+         {
+          "key": "Caption2",
+          "value": "OscCap10 PHASE"
          }
         ]
        },
@@ -5848,7 +6858,7 @@
         "boundsType": "Absolute",
         "bounds": "580 412 316 84",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/4/9/Parameter 2978",
+         "RangedEnabling/4/5/9/Parameter 2978",
          "IndexedEnabling/2/4/Parameter 3003"
         ]
        }
@@ -5858,7 +6868,64 @@
        "componentData": {
         "version": 1,
         "name": "osc1.warp2.type",
-        "type": "oscNativeBlock_dial_choice_316x84",
+        "type": "oscNativeBlock_dial2_choice_316x84",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "OscAbc10"
+         },
+         {
+          "key": "Dial",
+          "value": "OscAbc11"
+         },
+         {
+          "key": "Caption",
+          "value": "OscCaption11 AMOUNT"
+         },
+         {
+          "key": "Title",
+          "value": "OscCaption10 WARP 2"
+         },
+         {
+          "key": "ListOpen",
+          "value": "OscAbc10List"
+         },
+         {
+          "key": "Dial2",
+          "value": "OscX10"
+         },
+         {
+          "key": "Caption2",
+          "value": "OscCap10 PHASE"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "580 412 316 84",
+        "additionalInvalidatingHandles": [
+         "RangedEnabling/4/5/9/Parameter 2978",
+         "IndexedEnabling/3/4/Parameter 3003"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "osc1.warp2.type",
+        "type": "oscNativeBlock_dial_choice_316x84_off",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -5897,204 +6964,171 @@
         "boundsType": "Absolute",
         "bounds": "580 412 316 84",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/4/9/Parameter 2978",
+         "RangedEnabling/7/8/9/Parameter 2978",
+         "IndexedEnabling/0/4/Parameter 3003"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "osc1.warp2.type",
+        "type": "oscNativeBlock_dial_choice_316x84_off",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "OscAbc10"
+         },
+         {
+          "key": "Dial",
+          "value": "OscAbc11"
+         },
+         {
+          "key": "Caption",
+          "value": "OscCaption11 AMOUNT"
+         },
+         {
+          "key": "Title",
+          "value": "OscCaption10 WARP 2"
+         },
+         {
+          "key": "ListOpen",
+          "value": "OscAbc10List"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "580 412 316 84",
+        "additionalInvalidatingHandles": [
+         "RangedEnabling/7/8/9/Parameter 2978",
+         "IndexedEnabling/1/4/Parameter 3003"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "osc1.warp2.type",
+        "type": "oscNativeBlock_dial2_choice_316x84",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "OscAbc10"
+         },
+         {
+          "key": "Dial",
+          "value": "OscAbc11"
+         },
+         {
+          "key": "Caption",
+          "value": "OscCaption11 AMOUNT"
+         },
+         {
+          "key": "Title",
+          "value": "OscCaption10 WARP 2"
+         },
+         {
+          "key": "ListOpen",
+          "value": "OscAbc10List"
+         },
+         {
+          "key": "Dial2",
+          "value": "OscX10"
+         },
+         {
+          "key": "Caption2",
+          "value": "OscCap10 PHASE"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "580 412 316 84",
+        "additionalInvalidatingHandles": [
+         "RangedEnabling/7/8/9/Parameter 2978",
+         "IndexedEnabling/2/4/Parameter 3003"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "osc1.warp2.type",
+        "type": "oscNativeBlock_dial2_choice_316x84",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "OscAbc10"
+         },
+         {
+          "key": "Dial",
+          "value": "OscAbc11"
+         },
+         {
+          "key": "Caption",
+          "value": "OscCaption11 AMOUNT"
+         },
+         {
+          "key": "Title",
+          "value": "OscCaption10 WARP 2"
+         },
+         {
+          "key": "ListOpen",
+          "value": "OscAbc10List"
+         },
+         {
+          "key": "Dial2",
+          "value": "OscX10"
+         },
+         {
+          "key": "Caption2",
+          "value": "OscCap10 PHASE"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "580 412 316 84",
+        "additionalInvalidatingHandles": [
+         "RangedEnabling/7/8/9/Parameter 2978",
          "IndexedEnabling/3/4/Parameter 3003"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "osc1.warp.type",
-        "type": "oscNativeBlock_dial_choice_316x84_off",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "OscAbc8"
-         },
-         {
-          "key": "Dial",
-          "value": "OscAbc9"
-         },
-         {
-          "key": "Caption",
-          "value": "OscCaption9 AMOUNT"
-         },
-         {
-          "key": "Title",
-          "value": "OscCaption8 WARP 1"
-         },
-         {
-          "key": "ListOpen",
-          "value": "OscAbc8List"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "580 320 316 84",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/5/9/Parameter 2978",
-         "IndexedEnabling/0/4/Parameter 3003"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "osc1.warp.type",
-        "type": "oscNativeBlock_dial_choice_316x84",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "OscAbc8"
-         },
-         {
-          "key": "Dial",
-          "value": "OscAbc9"
-         },
-         {
-          "key": "Caption",
-          "value": "OscCaption9 AMOUNT"
-         },
-         {
-          "key": "Title",
-          "value": "OscCaption8 WARP 1"
-         },
-         {
-          "key": "ListOpen",
-          "value": "OscAbc8List"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "580 320 316 84",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/5/9/Parameter 2978",
-         "IndexedEnabling/1/4/Parameter 3003"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "osc1.warp.type",
-        "type": "oscNativeBlock_dial_choice_316x84_off",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "OscAbc8"
-         },
-         {
-          "key": "Dial",
-          "value": "OscAbc9"
-         },
-         {
-          "key": "Caption",
-          "value": "OscCaption9 AMOUNT"
-         },
-         {
-          "key": "Title",
-          "value": "OscCaption8 WARP 1"
-         },
-         {
-          "key": "ListOpen",
-          "value": "OscAbc8List"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "580 320 316 84",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/7/8/9/Parameter 2978",
-         "IndexedEnabling/0/4/Parameter 3003"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "osc1.warp.type",
-        "type": "oscNativeBlock_dial_choice_316x84",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "OscAbc8"
-         },
-         {
-          "key": "Dial",
-          "value": "OscAbc9"
-         },
-         {
-          "key": "Caption",
-          "value": "OscCaption9 AMOUNT"
-         },
-         {
-          "key": "Title",
-          "value": "OscCaption8 WARP 1"
-         },
-         {
-          "key": "ListOpen",
-          "value": "OscAbc8List"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "580 320 316 84",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/7/8/9/Parameter 2978",
-         "IndexedEnabling/1/4/Parameter 3003"
         ]
        }
       },
@@ -6189,6 +7223,502 @@
         "whenVisible": "Always",
         "boundsType": "Absolute",
         "bounds": "580 320 316 84",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/6/9/Parameter 2978"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "ENV",
+        "type": "oscNativePageButton_176x56",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "OscX0"
+         },
+         {
+          "key": "Caption",
+          "value": "OscCap0 ENV"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "912 184 176 56",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/8/9/Parameter 2978"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "REGION",
+        "type": "oscNativePageButton_176x56",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "OscX1"
+         },
+         {
+          "key": "Caption",
+          "value": "OscCap1 REGION"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "912 184 176 56",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/5/9/Parameter 2978"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "SLICE",
+        "type": "oscNativePageButton_176x56",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "OscX2"
+         },
+         {
+          "key": "Caption",
+          "value": "OscCap2 SLICE"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "1096 184 176 56",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/5/9/Parameter 2978"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "FILTER",
+        "type": "oscNativePageButton_176x56",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "OscX3"
+         },
+         {
+          "key": "Caption",
+          "value": "OscCap3 FILTER"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "912 184 176 56",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/7/9/Parameter 2978"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "SCAN",
+        "type": "oscNativePageButton_176x56",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "OscX4"
+         },
+         {
+          "key": "Caption",
+          "value": "OscCap4 SCAN"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "1096 184 176 56",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/7/9/Parameter 2978"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "GRAIN",
+        "type": "oscNativePageButton_176x56",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "OscX5"
+         },
+         {
+          "key": "Caption",
+          "value": "OscCap5 GRAIN"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "912 184 176 56",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/6/9/Parameter 2978"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "WINDOW",
+        "type": "oscNativePageButton_176x56",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "OscX6"
+         },
+         {
+          "key": "Caption",
+          "value": "OscCap6 WINDOW"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "1096 184 176 56",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/6/9/Parameter 2978"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "osc1.multi.vel_override",
+        "type": "oscNativeSetting_toggle_OVERRIDE_176x56",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "OscX11"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "1096 184 176 56",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/8/9/Parameter 2978"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "osc1.multi.vel_track",
+        "type": "oscNativeSetting_number_176x48",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "OscX12"
+         },
+         {
+          "key": "Caption",
+          "value": "OscCap12 VEL TRACK"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "912 248 176 48",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/8/9/Parameter 2978"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "osc1.unison.voices",
+        "type": "oscNativeSetting_number_176x48",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "OscX13"
+         },
+         {
+          "key": "Caption",
+          "value": "OscCap13 VOICES"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "912 248 176 48",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/6/9/Parameter 2978"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "osc1.gran.loop_grains",
+        "type": "oscNativeSetting_toggle_LOOP_176x56",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "OscX17"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "1096 248 176 56",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/6/9/Parameter 2978"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "osc1.gran.len_rand",
+        "type": "oscNativeSetting_dial_uni_side_278x48",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "OscX14"
+         },
+         {
+          "key": "Caption",
+          "value": "OscCap14 LEN RAND"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "912 312 278 48",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/6/9/Parameter 2978"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "osc1.gran.pan_rand",
+        "type": "oscNativeSetting_dial_uni_side_278x48",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "OscX15"
+         },
+         {
+          "key": "Caption",
+          "value": "OscCap15 PAN RAND"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "912 368 278 48",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/6/9/Parameter 2978"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "osc1.gran.lvl_rand",
+        "type": "oscNativeSetting_dial_uni_side_278x48",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "OscX16"
+         },
+         {
+          "key": "Caption",
+          "value": "OscCap16 LVL RAND"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "912 424 278 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/6/9/Parameter 2978"
         ]
@@ -7179,6 +8709,158 @@
          {
           "key": "OscAbc6List",
           "value": "ResetOnGestureEnd/Parameter 4076"
+         },
+         {
+          "key": "OscX0",
+          "value": "Parameter 2979"
+         },
+         {
+          "key": "OscX1",
+          "value": "Parameter 2980"
+         },
+         {
+          "key": "OscX2",
+          "value": "Parameter 2981"
+         },
+         {
+          "key": "OscX3",
+          "value": "Parameter 2982"
+         },
+         {
+          "key": "OscX4",
+          "value": "Parameter 2983"
+         },
+         {
+          "key": "OscX5",
+          "value": "Parameter 2984"
+         },
+         {
+          "key": "OscX6",
+          "value": "Parameter 2985"
+         },
+         {
+          "key": "OscX7",
+          "value": "Parameter 2986"
+         },
+         {
+          "key": "OscX8",
+          "value": "Parameter 2987"
+         },
+         {
+          "key": "OscX9",
+          "value": "Parameter 2988"
+         },
+         {
+          "key": "OscX10",
+          "value": "Parameter 2989"
+         },
+         {
+          "key": "OscX11",
+          "value": "Parameter 2990"
+         },
+         {
+          "key": "OscX12",
+          "value": "Parameter 2991"
+         },
+         {
+          "key": "OscX13",
+          "value": "Parameter 2992"
+         },
+         {
+          "key": "OscX14",
+          "value": "Parameter 2993"
+         },
+         {
+          "key": "OscX15",
+          "value": "Parameter 2994"
+         },
+         {
+          "key": "OscX16",
+          "value": "Parameter 2995"
+         },
+         {
+          "key": "OscX17",
+          "value": "Parameter 2996"
+         },
+         {
+          "key": "OscCap0 ENV",
+          "value": "WithName[ENV]/Parameter 2979"
+         },
+         {
+          "key": "OscCap1 REGION",
+          "value": "WithName[REGION]/Parameter 2980"
+         },
+         {
+          "key": "OscCap2 SLICE",
+          "value": "WithName[SLICE]/Parameter 2981"
+         },
+         {
+          "key": "OscCap3 FILTER",
+          "value": "WithName[FILTER]/Parameter 2982"
+         },
+         {
+          "key": "OscCap4 SCAN",
+          "value": "WithName[SCAN]/Parameter 2983"
+         },
+         {
+          "key": "OscCap5 GRAIN",
+          "value": "WithName[GRAIN]/Parameter 2984"
+         },
+         {
+          "key": "OscCap6 WINDOW",
+          "value": "WithName[WINDOW]/Parameter 2985"
+         },
+         {
+          "key": "OscCap7 OPTIONS",
+          "value": "WithName[OPTIONS]/Parameter 2986"
+         },
+         {
+          "key": "OscCap8 BLEND",
+          "value": "WithName[BLEND]/Parameter 2987"
+         },
+         {
+          "key": "OscCap9 PHASE",
+          "value": "WithName[PHASE]/Parameter 2988"
+         },
+         {
+          "key": "OscCap10 PHASE",
+          "value": "WithName[PHASE]/Parameter 2989"
+         },
+         {
+          "key": "OscCap11 OVERRIDE",
+          "value": "WithName[OVERRIDE]/Parameter 2990"
+         },
+         {
+          "key": "OscCap12 VEL TRACK",
+          "value": "WithName[VEL TRACK]/Parameter 2991"
+         },
+         {
+          "key": "OscCap13 VOICES",
+          "value": "WithName[VOICES]/Parameter 2992"
+         },
+         {
+          "key": "OscCap14 LEN RAND",
+          "value": "WithName[LEN RAND]/Parameter 2993"
+         },
+         {
+          "key": "OscCap15 PAN RAND",
+          "value": "WithName[PAN RAND]/Parameter 2994"
+         },
+         {
+          "key": "OscCap16 LVL RAND",
+          "value": "WithName[LVL RAND]/Parameter 2995"
+         },
+         {
+          "key": "OscCap17 LOOP",
+          "value": "WithName[LOOP]/Parameter 2996"
+         },
+         {
+          "key": "OscCaption5 UNISON",
+          "value": "WithName[UNISON]/Parameter 3009"
+         },
+         {
+          "key": "OscTitle14 RAND",
+          "value": "WithName[RAND]/Parameter 3018"
          }
         ]
        },
@@ -8874,10 +10556,6 @@
           "value": "Parameter 3025"
          },
          {
-          "key": "Data_More",
-          "value": "FromGesture/Parameter 3431"
-         },
-         {
           "key": "NativeActiveGate0",
           "value": "IndexedEnabling/0/2/Parameter 2965"
          },
@@ -9293,40 +10971,6 @@
         "boundsType": "Absolute",
         "bounds": "8 282 125 48"
        }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "tune_more",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "tune_more_down.png",
-         "offImage": "tune_more_up.png",
-         "buttonId": 1,
-         "numButtonsInGroup": 1,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Data_More"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "912 572 125 48"
-       }
       }
      ]
     }
@@ -9678,40 +11322,6 @@
         "whenVisible": "Always",
         "boundsType": "Absolute",
         "bounds": "8 282 125 48"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "tune_more",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "tune_more_down_disabled.png",
-         "offImage": "tune_more_up_disabled.png",
-         "buttonId": 1,
-         "numButtonsInGroup": 1,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Data_More"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "912 572 125 48"
        }
       }
      ]
