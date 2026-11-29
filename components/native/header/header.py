@@ -22,7 +22,7 @@ except ImportError:
 
 ZONES = ("left", "centre", "right")
 CENTRE_KINDS = ("dropdown", "button", "field", "segment", "label")
-RIGHT_KINDS = ("more", "dropdown", "button", "label")
+RIGHT_KINDS = ("more", "dropdown", "button", "label", "icon")
 SLOT_KINDS = {"left": ("title", "power"), "centre": CENTRE_KINDS, "right": RIGHT_KINDS}
 POWER_STATES = ("on", "off")
 WIDTHS = ("page", "panel")
@@ -81,13 +81,14 @@ def _label_slot(item, height):
 def segment_face(item, height, *, selected=False):
     """One button of a `segment` group (e.g. the Mod ALL / BY SOURCE / BY DEST switch): the Button recipe; the selected one
     takes the RadioGrid selected look (action_art look "active")."""
+    width = item.get("width_px")
     if not selected:
-        return _button.render_sample({"text": item["text"], "height": height, "state": "enabled"})
-    return _button.action_art(text=item["text"], height=height, look="active", colour=_style_color("radio.active.text"))
+        return _button.action_art(text=item["text"], width=width, height=height, look="shaded")
+    return _button.action_art(text=item["text"], width=width, height=height, look="active", colour=_style_color("radio.active.text"))
 
 
 def _right_item(item):
-    """A right-zone entry is the string "more" or {"kind": "dropdown", "value", "width_px"} (the oscillator's Filter routing)."""
+    """A right-zone entry is the string "more" or {"kind": "dropdown"|"button"|"label"|"icon", ...}."""
     return {"kind": item} if isinstance(item, str) else item
 
 
@@ -102,6 +103,17 @@ def right_face(item, height):
         return _button.render_sample({"text": item["text"], "height": height, "state": "enabled"})
     if kind == "label":
         return _label_slot(item, height)
+    if kind == "icon":
+        icon = item.get("icon")
+        state = item.get("state", "off")
+        look = item.get("look", "filled")
+        if icon not in _icon_button.ICONS:
+            raise ValueError(f"right icon must be one of {_icon_button.ICONS}: {icon!r}")
+        if state not in _icon_button.STATES:
+            raise ValueError(f"right icon state must be one of {_icon_button.STATES}: {state!r}")
+        if look not in _icon_button.LOOKS:
+            raise ValueError(f"right icon look must be one of {_icon_button.LOOKS}: {look!r}")
+        return _icon_button.render_sample({"icon": icon, "height": height, "state": state, "look": look})
     raise ValueError(f"right button must be one of {RIGHT_KINDS}: {kind!r}")
 
 
