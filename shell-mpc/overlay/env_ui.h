@@ -101,10 +101,10 @@ public:
 
     // ---- the geometry of the native cells
     static constexpr int kTopH = 72, kBottomH = 176, kBlockGap = 8, kBlockTitleH = 38, kBlockPad = 6, kKnobH = 84;
-    /** The cells of the page of an Env tab: the nine dials, BEATS, RETRIG, the TARGETS cell, the graph, the blocks. */
+    /** The cells of the page of an Env tab: the nine dials, BEATS, RETRIG, the graph, the blocks. */
     struct FullGeometry
     {
-        ui::Rect knob[kNumDials], beats, legato, targets, graph, block[kGroups];
+        ui::Rect knob[kNumDials], beats, legato, graph, block[kGroups];
     };
     /** The compact view of the Play page: the graph and the four ADSR dial cells. */
     struct CompactView
@@ -113,8 +113,6 @@ public:
     };
 
     EnvUi() { setCanvas (kCanvasW, kCanvasH); configure (1); }
-
-    bool nativeTargets() const noexcept { return native(); }
 
     void setHostBackground (bool on) noexcept { nativeGround_ = on; }
     bool hostBackground() const noexcept
@@ -576,13 +574,8 @@ private:
         const ui::Rect tab { 0, kTabY, w_, kTabH };
         const int m = 8, W = tab.w - 2 * m;
         FullGeometry g;
-        // ---- the top bar: the targets cell
+        // ---- the top bar (the TARGETS button is in the skin's Env header): only the upper bound of the graph
         const ui::Rect top { tab.x + m, tab.y + m, W, kTopH - m };
-        ui::Rect r[3];
-        const int fixed[3] = { 0, 0, 200 }, weight[3] = { 0, 1, 0 };
-        pagegeo::layoutRow (top, fixed, weight, 3, pagegeo::kGap, r);
-        const int cy = top.y + (top.h - 56) / 2;
-        g.targets = { r[2].x, cy, 160, 56 };
         // ---- the bottom band: three blocks (a Q group each), in proportion to the members
         const int bandY = tab.bottom() - m - kBottomH;
         const int unit = (W - 2 * kBlockGap) / 11;
@@ -612,7 +605,7 @@ private:
         fullGraph_.place (g.graph);
         fullGraph_.setId (kGraph);
     }
-    /** The rectangle of native field `field` (nativeui::env::Field): a dial, BEATS, RETRIG, the selector, TARGETS. */
+    /** The rectangle of native field `field` (nativeui::env::Field): a dial, BEATS, RETRIG (TARGETS is the header button, no cell here). */
     ui::Rect cellOf (int field) const noexcept
     {
         namespace n = nativeui::env;
@@ -622,7 +615,6 @@ private:
         {
             case n::Beats: return geo_.beats;
             case n::Retrig: return geo_.legato;
-            case n::Targets: return nativeTargets() ? geo_.targets : ui::Rect {};
             default: return {};
         }
     }
@@ -669,8 +661,6 @@ private:
     // ---- the native bridge
     int nativeFieldAt (int x, int y) const noexcept
     {
-        if (nativeTargets() && geo_.targets.contains (x, y))
-            return nativeui::env::Targets;
         for (int field = 0; field < nativeui::env::TagCount; ++field)
             if (cellOf (field).contains (x, y))
                 return field;
@@ -693,10 +683,9 @@ private:
                 const int kind = rowOf (sel_, slot).kind == binding::Kind::Toggle ? nativeui::kFxToggle : nativeui::kFxDial;
                 nativeCells_[field] = { target, target, kind };
             }
-            // Actions identify the selected envelope via its sustain index.
-            // They never write that engine parameter.
-            if (nativeTargets())
-                nativeCells_[n::Targets] = { param_[kSustain], param_[kSustain], nativeui::kFxToggle };
+            // The TARGETS press (skin envHeader: HdrTargets -> Parameter 2934) is an action, never a write of an engine parameter. Its cell
+            // targets the sustain parameter only to identify the envelope: a stale press from another envelope is rejected by the bank.
+            nativeCells_[n::Targets] = { param_[kSustain], param_[kSustain], nativeui::kFxToggle };
         }
         if (nativeGestureField_ >= 0)
         {
