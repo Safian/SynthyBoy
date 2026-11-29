@@ -1,6 +1,6 @@
 # HEADER (design proposal v0; the oscillator screens use it)
 
-The full-width top row of a page or of a Play third. The oscillator screen family (Osc A/B/C, Sub, Noise), Env 1-6 and LFO 1-10 / RND 1-4, the Note / Velo curve screens, the Mod matrix page, and Master, Tuning, Voice and Macros use it in the skin (see "Skin: the oscillator headers", "Skin: the Env and LFO headers", "Skin: the curve and Mod headers" and "Skin: Master, Tuning, Voice, Macros" below); FX and Play do not yet ("Not yet: FX and Play"). The catalogue (`kepes-katalogus.html`) shows nineteen examples. Source: `components/native/header/header.py`, examples: `components/native/header/catalog.json`, test: `scripts/tests/test_native_header_catalog.py`.
+The full-width top row of a page or of a Play third. The oscillator screen family (Osc A/B/C, Sub, Noise), Env 1-6 and LFO 1-10 / RND 1-4, the Note / Velo curve screens, the Mod matrix page, FX, and Master, Tuning, Voice and Macros use it (see "Skin: the oscillator headers", "Skin: the Env and LFO headers", "Skin: the curve and Mod headers", "Skin: Master, Tuning, Voice, Macros" and "Skin: the FX header" below); Play does not yet ("Not yet: Play"). The catalogue (`kepes-katalogus.html`) shows twenty examples. Source: `components/native/header/header.py`, examples: `components/native/header/catalog.json`, test: `scripts/tests/test_native_header_catalog.py`.
 
 ## Geometry (tokens in `components/sizes.json`)
 
@@ -20,9 +20,9 @@ Order in a page header: [title] [POWER] [page controls] ... [common buttons].
 - LEFT: the screenTitle first, at the padding (the Label component's screenTitle: `font.page_title`, `text.value`; its width comes from the text), then the module POWER button (40 x 40; only on pages or panels of modules that can be switched off) one `header.gap` after the title. Modulators (Env, LFO, RND) and Master have no POWER: the header is just the title.
 - CENTRE: page-specific controls after one gap (40 px: dropdown, text buttons; all as high as the content row): dropdown (selector recipe), text button (button recipe). The centre contents per page in the catalogue are EXAMPLES, not a decision.
 - Flexible control: at most one centre control (the dropdown) is marked `"fill": true` in the catalogue data. It takes all the room between the left and the right group (width = row - side paddings - the other widths - the gaps); `header.dropdown.min_width` is its minimum. Title, POWER and the common buttons keep their size.
-- RIGHT: the common buttons, right-aligned, `header.padding` from the edge: MORE.
+- RIGHT: the common buttons, right-aligned, `header.padding` from the edge: MORE, text buttons, dropdowns, labels, or 40 × 40 `IconButton`s (`icon`).
 - The header of a Play third is the module selector dropdown at third width (`header.panel.width`); the oscillator's header also holds the POWER button and the ROUTE choice.
-- POWER off: the POWER icon is unlit and the centre controls take the disabled look (`style.dim_artwork`, the artwork of `apply_control_state`). Title and common buttons stay.
+- POWER off: the POWER icon is unlit and the centre controls take the disabled look (`style.dim_artwork`, the artwork of `apply_control_state`). Title and common buttons stay; per-slot `icon` entries in the right zone carry their own `state` (`"on"` | `"off"` | `"disabled"`).
 
 ## Recipes used (no new look)
 
@@ -49,8 +49,9 @@ One example per slot kind (`kind`, then the fields; every slot may carry `role` 
 | centre | `button` | `{"kind": "button", "role": "browse", "text": "BROWSE"}` | `text`; `width_px` (a fixed width); `on_text` (a toggle: its own text while pressed / active, same width; only in a header without POWER) |
 | right | `more` | `{"kind": "more"}` | the common MORE button |
 | right | `dropdown` | `{"kind": "dropdown", "role": "route", "value": "Filter 1", "width_px": 150}` | as the centre dropdown |
-| centre | `segment` | `{"kind": "segment", "role": "modeAll", "text": "ALL", "selected": true}` | one button of a switch group: plain look, and in the skin also the selected look (`action_art` look `active`, the RadioGrid selected button); `selected` only draws the catalogue picture |
+| centre | `segment` | `{"kind": "segment", "role": "modeAll", "text": "ALL", "selected": true}` | one button of a switch group: plain look, and in the skin also the selected look (`action_art` look `active`, the RadioGrid selected button); optional `width_px` fixes the segment width (e.g. `80` px on FX); `selected` only draws the catalogue picture |
 | right (or centre) | `button` | `{"kind": "button", "role": "targets", "text": "TARGETS"}` | a page text button; the right zone takes the same text button as the centre (the modulator screens' TARGETS, the curve screens' INIT / UNDO / DEL POINT, the Mod ADD) |
+| right | `icon` | `{"kind": "icon", "icon": "trash", "state": "off"}` | one 40 × 40 `IconButton` (`icon` in `power` \| `trash` \| `move_left` \| `move_right`, `state` in `on` \| `off` \| `disabled`, optional `look` `filled` \| `ghost`) rendered via `icon_button.render_sample` |
 | centre / right | `label` | `{"kind": "label", "role": "count", "width_px": 180}` | a live value the host draws (Mod slot count): room in the layout, no picture; the skin block is `{"label": {"size", "colour", "justify"}}` |
 
 Another screen is only a spec. Env 1 (title + TARGETS), no POWER:
@@ -131,7 +132,14 @@ The four screens have no POWER: the header is the title and, on Tuning and Voice
 - **Macros**: the title `MACROS`, gated as before (`RangedEnabling/0/18/33/Parameter 2675`, `IndexedEnabling/0/2/Parameter 3835`). The targets sub-page and the picker have their own titles and are page content, not this header.
 - **Page markers**: the title now starts at x 8, over the old marker spots (tab y 24), so the markers and the instance picture of these four views moved to tab y 1 (page y 111, the spot Play and FX use; x unchanged): `skin/TUI.json`, `shell-mpc/overlay/overlay_layout.json` and `overlay_layout.h`, `docs/dsp-knowledge/mpc-display.md`. Device check of the detection: open.
 
-## Not yet: FX and Play (the spec cannot express them)
+## Skin: the FX header
 
-- **FX** (`fxNativeHeader`, the row shown while an effect is open): power 56 x 56 at x 8, a TWO-line title (the rack path above the effect name, `Name` Labels of the `Rack` and `Power` handles), a notice Label that replaces the title in some states, the RACK selector as a two-line caption-over-value box (`fxNativeHeaderRack` / `fxNativeHeaderPoolRack`, opening the plugin list through their `ListOpen` Button) and a REMOVE text button on the right. The Header has a one-line title, a 40 px POWER, a value-only dropdown and no right-zone text button. The panel page strip and the band tiles in the same definition (y 64 and 376) and the chain cards, MOVE, +ADD are page content, not the header.
+The FX screen (`fxHeader` in `skin/defs_fx.json`, catalogue example `fx-page`) uses the standard 1280 × 56 Header row with no left `POWER` button:
+
+- **Left:** static `EFFECT` title (`font.page_title`, `text.value`).
+- **Centre:** 3-segment Rack View Switcher (`MAIN` | `BUS 1` | `BUS 2`, 80 × 40 px `segment` buttons using `skin/hdr_fx_seg_{main,bus1,bus2}_80x40{,_sel}.png`); when inside a splitter band (`InBand == 1`), replaced by `< SPLITTER` (116 × 40 px button, `skin/hdr_fx_seg_splitter_116x40.png`) and the band breadcrumb label.
+- **Right:** four 40 × 40 `icon` slots for the selected effect — `<` (`move_left`), `>` (`move_right`), `power`, and `trash` — using `skin/hdr_fx_{left,left_dis,right,right_dis,power_on,power_off,power_dis,trash,trash_dis}_40x40.png`. Per-effect sub-tabs and the rack-move dropdown live inside `fxEffectPanel` below the chain row, not in the screen header.
+
+## Not yet: Play (the spec cannot express it)
+
 - **Play** (the three column headers: power 6,10 56 x 56; selector 62,10 360 / 288 x 56 with the 72 x 56 route field; envelope 446,10 388 x 56; LFO 864,10 396 x 56): the order is to keep these rects exactly (they align with the display containers and are mirrored in `shell-mpc/ui/play_rows.h`, `osc_model.h`, `lfo_layout.h`, `play_osc_native_contract.h`). The Header row is 56 high with 8 px padding and 40 px controls, the dropdown sizes are 32 / 40 / 48, and the column x offsets are not a zone flow, so the rects cannot come out of a spec. Needed first: an owner decision between the Header geometry in the Play thirds (rects move, the C++ mirrors change with them) and a Header variant with a 56 px content row, no padding and per-slot x.

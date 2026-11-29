@@ -1080,6 +1080,68 @@
         },
         "caption": "19 · Macros: csak cím",
         "alt": "Macros fejléc: MACROS"
+      },
+      {
+        "id": "fx-page",
+        "file": "header-fx-page.png",
+        "width": "page",
+        "zones": {
+          "left": [
+            {
+              "kind": "title",
+              "text": "EFFECT"
+            }
+          ],
+          "centre": [
+            {
+              "kind": "segment",
+              "text": "MAIN",
+              "width_px": 80,
+              "selected": true,
+              "role": "rackMain"
+            },
+            {
+              "kind": "segment",
+              "text": "BUS 1",
+              "width_px": 80,
+              "role": "rackBus1"
+            },
+            {
+              "kind": "segment",
+              "text": "BUS 2",
+              "width_px": 80,
+              "role": "rackBus2"
+            }
+          ],
+          "right": [
+            {
+              "kind": "icon",
+              "icon": "move_left",
+              "state": "off",
+              "role": "moveLeft"
+            },
+            {
+              "kind": "icon",
+              "icon": "move_right",
+              "state": "disabled",
+              "role": "moveRight"
+            },
+            {
+              "kind": "icon",
+              "icon": "power",
+              "state": "on",
+              "role": "power"
+            },
+            {
+              "kind": "icon",
+              "icon": "trash",
+              "state": "off",
+              "role": "remove"
+            }
+          ]
+        },
+        "caption": "20 · FX (nincs bal POWER): EFFECT cím, MAIN / BUS 1 / BUS 2 nézetváltó, jobbra a kijelölt effekt <, >, POWER, kuka ikonjai",
+        "alt": "FX fejléc: EFFECT, MAIN, BUS 1, BUS 2, mozgatás balra/jobbra, POWER, törlés"
       }
     ]
   }

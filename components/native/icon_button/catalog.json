@@ -87,6 +87,16 @@
         "look": "filled"
       },
       {
+        "id": "power-disabled-filled-40",
+        "file": "icon-button-power-disabled-filled-40.png",
+        "alt": "IconButton POWER disabled, 40 px",
+        "caption": "POWER disabled · 40 px",
+        "icon": "power",
+        "height": "height.intermediate",
+        "state": "disabled",
+        "look": "filled"
+      },
+      {
         "id": "power-disabled-filled-48",
         "file": "icon-button-power-disabled-filled-48.png",
         "alt": "IconButton POWER disabled, 48 px",
@@ -205,6 +215,66 @@
         "height": "height.medium",
         "state": "off",
         "look": "ghost"
+      },
+      {
+        "id": "trash-off-filled-40",
+        "file": "icon-button-trash-off-filled-40.png",
+        "alt": "IconButton TRASH, 40 px",
+        "caption": "TRASH · 40 px",
+        "icon": "trash",
+        "height": "height.intermediate",
+        "state": "off",
+        "look": "filled"
+      },
+      {
+        "id": "trash-disabled-filled-40",
+        "file": "icon-button-trash-disabled-filled-40.png",
+        "alt": "IconButton TRASH disabled, 40 px",
+        "caption": "TRASH disabled · 40 px",
+        "icon": "trash",
+        "height": "height.intermediate",
+        "state": "disabled",
+        "look": "filled"
+      },
+      {
+        "id": "move-left-off-filled-40",
+        "file": "icon-button-move-left-off-filled-40.png",
+        "alt": "IconButton MOVE LEFT, 40 px",
+        "caption": "MOVE LEFT · 40 px",
+        "icon": "move_left",
+        "height": "height.intermediate",
+        "state": "off",
+        "look": "filled"
+      },
+      {
+        "id": "move-left-disabled-filled-40",
+        "file": "icon-button-move-left-disabled-filled-40.png",
+        "alt": "IconButton MOVE LEFT disabled, 40 px",
+        "caption": "MOVE LEFT disabled · 40 px",
+        "icon": "move_left",
+        "height": "height.intermediate",
+        "state": "disabled",
+        "look": "filled"
+      },
+      {
+        "id": "move-right-off-filled-40",
+        "file": "icon-button-move-right-off-filled-40.png",
+        "alt": "IconButton MOVE RIGHT, 40 px",
+        "caption": "MOVE RIGHT · 40 px",
+        "icon": "move_right",
+        "height": "height.intermediate",
+        "state": "off",
+        "look": "filled"
+      },
+      {
+        "id": "move-right-disabled-filled-40",
+        "file": "icon-button-move-right-disabled-filled-40.png",
+        "alt": "IconButton MOVE RIGHT disabled, 40 px",
+        "caption": "MOVE RIGHT disabled · 40 px",
+        "icon": "move_right",
+        "height": "height.intermediate",
+        "state": "disabled",
+        "look": "filled"
       }
     ]
   },
