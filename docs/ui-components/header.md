@@ -1,6 +1,6 @@
 # HEADER (design proposal v0; the oscillator screens use it)
 
-The full-width top row of a page or of a Play third. The oscillator screen family (Osc A/B/C, Sub, Noise), Env 1-6 and LFO 1-10 / RND 1-4, the Note / Velo curve screens, the Mod matrix page, FX, and Master, Tuning, Voice and Macros use it (see "Skin: the oscillator headers", "Skin: the Env and LFO headers", "Skin: the curve and Mod headers", "Skin: Master, Tuning, Voice, Macros" and "Skin: the FX header" below); Play does not yet ("Not yet: Play"). The catalogue (`kepes-katalogus.html`) shows twenty examples. Source: `components/native/header/header.py`, examples: `components/native/header/catalog.json`, test: `scripts/tests/test_native_header_catalog.py`.
+The full-width top row of a page or of a Play third. The oscillator screen family (Osc A/B/C, Sub, Noise), Env 1-6 and LFO 1-10 / RND 1-4, the Note / Velo curve screens, the Mod matrix page, FX, and Master, Tuning, Voice and Macros use it (see "Skin: the oscillator headers", "Skin: the Env and LFO headers", "Skin: the curve and Mod headers", "Skin: Master, Tuning, Voice, Macros" and "Skin: the FX header" below); Play does not and will not ("Play: no Header"). The catalogue (`kepes-katalogus.html`) shows twenty examples. Source: `components/native/header/header.py`, examples: `components/native/header/catalog.json`, test: `scripts/tests/test_native_header_catalog.py`.
 
 ## Geometry (tokens in `components/sizes.json`)
 
@@ -140,6 +140,8 @@ The FX screen (`fxHeader` in `skin/defs_fx.json`, catalogue example `fx-page`) u
 - **Centre:** 3-segment Rack View Switcher (`MAIN` | `BUS 1` | `BUS 2`, 80 × 40 px `segment` buttons using `skin/hdr_fx_seg_{main,bus1,bus2}_80x40{,_sel}.png`); when inside a splitter band (`InBand == 1`), replaced by `< SPLITTER` (116 × 40 px button, `skin/hdr_fx_seg_splitter_116x40.png`) and the band breadcrumb label.
 - **Right:** four 40 × 40 `icon` slots for the selected effect — `<` (`move_left`), `>` (`move_right`), `power`, and `trash` — using `skin/hdr_fx_{left,left_dis,right,right_dis,power_on,power_off,power_dis,trash,trash_dis}_40x40.png`. Per-effect sub-tabs and the rack-move dropdown live inside `fxEffectPanel` below the chain row, not in the screen header.
 
-## Not yet: Play (the spec cannot express it)
+## Play: no Header (owner decision 2026-11-29)
+
+Play keeps its three column headers; they are not Header instances and the rects below stay as they are. The text that follows is why the spec could not express them.
 
 - **Play** (the three column headers: power 6,10 56 x 56; selector 62,10 360 / 288 x 56 with the 72 x 56 route field; envelope 446,10 388 x 56; LFO 864,10 396 x 56): the order is to keep these rects exactly (they align with the display containers and are mirrored in `shell-mpc/ui/play_rows.h`, `osc_model.h`, `lfo_layout.h`, `play_osc_native_contract.h`). The Header row is 56 high with 8 px padding and 40 px controls, the dropdown sizes are 32 / 40 / 48, and the column x offsets are not a zone flow, so the rects cannot come out of a spec. Needed first: an owner decision between the Header geometry in the Play thirds (rects move, the C++ mirrors change with them) and a Header variant with a 56 px content row, no padding and per-slot x.
