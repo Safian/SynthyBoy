@@ -1666,6 +1666,25 @@ TEST (ownv_sub_type_matches_sub_table_and_ignores_unison_warp_morph_frame_mod_ra
         const double dbDelta = 10.0 * std::log10 (sqNew / std::max (sqOld, 1e-12));
         CHECK (std::fabs (dbDelta) <= 0.01);
         CHECK (maxDiff <= 3.0e-5);   // 1 int16 LSB across 6-frame kWavetableSub (~2.69e-5); wf 1 is 0
+
+        // Bit-identity check: kOwnSavingOscSimple disabled must match default fast path bit-for-bit.
+        auto eNoSimple = make();
+        sinePatch (*eNoSimple);
+        set (*eNoSimple, "osc1.on", 0);
+        set (*eNoSimple, "osc4.on", 1);
+        set (*eNoSimple, "osc4.type", static_cast<float> (kOscTypeSub));
+        set (*eNoSimple, "osc4.frame", wf * 20.0f);
+        set (*eNoSimple, "osc4.transpose", -12);
+        set (*eNoSimple, "osc4.level", 50);
+        set (*eNoSimple, "osc4.destination", 3);
+        set (*eNoSimple, "osc4.phase", 90);
+        set (*eNoSimple, "filter1.on", 0);
+        set (*eNoSimple, "env1.attack", 1);
+        set (*eNoSimple, "env1.release", 50);
+        setOwnSavingsOff (*eNoSimple, kOwnSavingOscSimple);
+        const auto noSimple = sbtest::render (*eNoSimple, { sbtest::noteOn (0, 60) }, static_cast<int> (0.3 * kSr), 256);
+        CHECK (std::memcmp (newSub.left.data(), noSimple.left.data(), newSub.left.size() * sizeof (float)) == 0);
+        CHECK (std::memcmp (newSub.right.data(), noSimple.right.data(), newSub.right.size() * sizeof (float)) == 0);
     }
 
     // 2. Controls that MUST have NO effect for type == Sub (on Osc 1..4):

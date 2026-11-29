@@ -51,6 +51,14 @@ struct WtOscSavingsTest
     {
         WtOsc::renderPlainReference (L, R, t0, n, ph, cA, cB, wB0, wB1, fscale, N, pg, cgl, pgr, cgr, pinc, cinc, invP);
     }
+    static void setSimple (WtOsc& o, bool on) { o.setSimpleFast (on); }
+    static uint64_t simpleCalls (const WtOsc& o) { return o.simpleRenderCalls(); }
+    static uint64_t nonSimpleCalls (const WtOsc& o) { return o.nonSimpleRenderCalls(); }
+    static void simple (float* L, float* R, int t0, int n, uint32_t& ph, const int16_t* cA, float fscale, int N, float pg, float cgl,
+                        float pgr, float cgr, float pinc, float cinc, float invP, float scale)
+    {
+        WtOsc::renderSimple (L, R, t0, n, ph, cA, fscale, N, pg, cgl, pgr, cgr, pinc, cinc, invP, scale);
+    }
 };
 } // namespace own
 } // namespace synthyboy
@@ -158,6 +166,147 @@ TEST (the_steady_plain_table_read_equals_the_general_form_and_the_reference)
     CHECK_EQ (bad, 0);
     CHECK_EQ (badPhase, 0);
     CHECK_EQ (badRef, 0);
+}
+
+TEST (simple_path_matches_reference)
+{
+    TestRng r (29);
+    // 1. Direct kernel check: renderSimple vs renderPlainReference (cB == nullptr) across steady/ramping, mono/panned, n=32 and n=19, zero/denormal
+    long long kernelBad = 0, kernelBitBad = 0;
+    for (int round = 0; round < 10000; ++round)
+    {
+        const int N = r.chance (50) ? 2048 : (1 << r.range (3, 11));
+        std::vector<int16_t> a (static_cast<size_t> (N) + 8);
+        for (auto& x : a) x = static_cast<int16_t> (r.range (-32767, 32767));
+        const int16_t* cA = a.data() + 1;
+        const float wtScale = 1.0f / 32767.0f;
+        const int n = r.chance (50) ? 32 : 19;
+        const int t0 = r.chance (50) ? 0 : r.range (0, 128);
+        const float invP = 1.0f / 128.0f;
+        auto pickGain = [&] () -> float
+        {
+            switch (r.range (0, 6))
+            {
+                case 0: return 0.0f;
+                case 1: return std::numeric_limits<float>::denorm_min() * static_cast<float> (r.range (1, 500));
+                default: return r.uni();
+            }
+        };
+        const bool steady = r.chance (50);
+        const bool mono = r.chance (50);
+        const float pinc = 0.001f + r.uni() * 0.2f;
+        const float cinc = steady ? pinc : (0.001f + r.uni() * 0.2f);
+        const float pg = pickGain();
+        const float cgl = steady ? pg : pickGain();
+        const float pgr = mono ? pg : pickGain();
+        const float cgr = mono ? cgl : (steady ? pgr : pickGain());
+        const uint32_t ph0 = (r.next() << 16) ^ r.next();
+        uint32_t ph1 = ph0, ph2 = ph0;
+        float L1[40], R1[40], L2[40], R2[40];
+        for (int i = 0; i < 40; ++i)
+            L1[i] = R1[i] = L2[i] = R2[i] = 0.0f;
+        WtOscSavingsTest::simple (L1, R1, t0, n, ph1, cA, static_cast<float> (N), N, pg, cgl, pgr, cgr, pinc, cinc, invP, wtScale);
+        WtOsc::renderPlainReference (L2, R2, t0, n, ph2, cA, static_cast<const int16_t*> (nullptr), 0.0f, 0.0f, static_cast<float> (N), N, pg, cgl, pgr, cgr, pinc, cinc, invP, wtScale);
+        if (ph1 != ph2)
+            ++kernelBad;
+        for (int k = 0; k < n; ++k)
+        {
+            if (L1[k] != L2[k] || R1[k] != R2[k])
+                ++kernelBad;
+            if (!sameBits (L1[k], L2[k]) || !sameBits (R1[k], R2[k]))
+                ++kernelBitBad;
+        }
+    }
+    std::printf ("    10000 random renderSimple chunks: value mismatch=%lld, bit mismatch=%lld\n", kernelBad, kernelBitBad);
+    CHECK_EQ (kernelBad, 0);
+    CHECK_EQ (kernelBitBad, 0);
+
+    // 2. Full WtOsc equivalence: built-in Sub table (all 6 frames) + multi-frame table vs reference, plus disengagement checks.
+    ensureAllBuiltinWavetables();
+    const Wavetable* subWt = builtinWavetable (synthyboy::kWavetableSub);
+    CHECK (subWt != nullptr);
+    const auto tables = makeTables (r);
+
+    auto compareOsc = [&] (const OscTick& baseTick, int chunks, bool expectSimple, bool allowNonZeroSimple)
+    {
+        WtOsc fast, ref;
+        fast.prepareMorph();
+        ref.prepareMorph();
+        ref.setReference (true);
+        WtOscSavingsTest::setSimple (fast, true);
+        Rng r1, r2;
+        fast.start (0.125f, 0.0f, r1);
+        ref.start (0.125f, 0.0f, r2);
+        OscTick t = baseTick;
+        float lf[32], rf[32], lref[32], rref[32];
+        for (int c = 0; c < chunks; ++c)
+        {
+            fast.update (t, 48000.0, r1);
+            ref.update (t, 48000.0, r2);
+            if (t.morphType != kMorphNone || fast.isMorphActive())
+                fast.updateMorph (48000.0, c == 0, nullptr);
+            ref.updateMorph (48000.0, c == 0, nullptr);
+            const int n = (c == chunks - 1) ? 19 : 32;
+            const int t0 = (c * 32) % 32;
+            fast.render (t0, n, lf, rf, nullptr, 48000.0);
+            ref.render (t0, n, lref, rref, nullptr, 48000.0);
+            for (int i = 0; i < n; ++i)
+                CHECK (sameBits (lf[i], lref[i]) && sameBits (rf[i], rref[i]));
+            t.level = std::clamp (t.level + (c == 1 ? 0.1f : 0.0f), 0.0f, 1.0f);
+            t.semis += (c == 2 ? 0.25f : 0.0f);
+        }
+        if (expectSimple)
+        {
+            CHECK (WtOscSavingsTest::simpleCalls (fast) == static_cast<uint64_t> (chunks));
+            CHECK_EQ (WtOscSavingsTest::nonSimpleCalls (fast), 0u);
+        }
+        else if (! allowNonZeroSimple)
+        {
+            CHECK_EQ (WtOscSavingsTest::simpleCalls (fast), 0u);
+            CHECK (WtOscSavingsTest::nonSimpleCalls (fast) > 0u);
+        }
+    };
+
+    // Every frame of built-in Sub table must take renderSimple and match reference bit-for-bit
+    for (int wf = 0; wf < 6; ++wf)
+    {
+        OscTick subT;
+        subT.active = true;
+        subT.wt = subWt;
+        subT.level = 0.6f;
+        subT.pan = (wf % 2 == 0) ? 0.0f : -0.4f;
+        subT.panRight = subT.pan;
+        subT.semis = 48.0f;
+        subT.voices = 1;
+        subT.spread = 0.0f;
+        subT.blend = 1.0f;
+        subT.smooth = false;
+        subT.frame = static_cast<float> (wf) * 0.2f;
+        compareOsc (subT, 6, true, false);
+    }
+
+    // Disengagement checks:
+    {
+        OscTick multiVoice;
+        multiVoice.active = true; multiVoice.wt = subWt; multiVoice.level = 0.6f; multiVoice.voices = 3; multiVoice.detuneSemis = 0.2f;
+        compareOsc (multiVoice, 4, false, false);
+    }
+    {
+        OscTick warped;
+        warped.active = true; warped.wt = subWt; warped.level = 0.6f; warped.voices = 1; warped.warp[0] = kWarpSync; warped.warpAmount[0] = 0.5f;
+        compareOsc (warped, 4, false, false);
+    }
+    {
+        OscTick morphed;
+        morphed.active = true; morphed.wt = tables[1].get(); morphed.level = 0.6f; morphed.voices = 1; morphed.morphType = 1; morphed.morphAmount = 0.5f;
+        compareOsc (morphed, 4, false, false);
+    }
+    // Smooth interpolation between keyframes (cB != nullptr): disengages simple path cleanly
+    {
+        OscTick smoothMid;
+        smoothMid.active = true; smoothMid.wt = tables[2].get(); smoothMid.level = 0.6f; smoothMid.voices = 1; smoothMid.smooth = true; smoothMid.frame = 0.37f;
+        compareOsc (smoothMid, 4, false, false);
+    }
 }
 
 TEST (the_cross_fade_of_two_equal_values_is_that_value_for_the_formula_of_the_engine)
