@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "approved": true,
+  "order": 74,
+  "title": "FxChainTile",
+  "sections": [],
+  "fx_chain_tile": {
+    "samples": [
+      {
+        "id": "chain-row",
+        "file": "fx-chain-tile-row.png",
+        "alt": "FX lánc sor 6 effekt lapkával, cián összekötőkkel és + gombbal",
+        "caption": "Soros FX lánc: 132 × 84 px lapkák, 16 × 6 px összekötők, 72 × 84 px + lapka",
+        "kind": "chain_row"
+      },
+      {
+        "id": "tile-states",
+        "file": "fx-chain-tile-states.png",
+        "alt": "FX lapka állapotok: idle, selected, bypassed, bypassed_sel, add",
+        "caption": "Lapkák állapotai: alap, kijelölt, bypass, kijelölt bypass és +",
+        "kind": "states"
+      },
+      {
+        "id": "tile-icons",
+        "file": "fx-chain-tile-icons.png",
+        "alt": "16 effekt- és splitter-ikon 48 × 32 px méretben",
+        "caption": "17 képes ikonfilmstrip (13 effekt + 3 splitter + üres 0. képkocka)",
+        "kind": "icons"
+      }
+    ]
+  }
+}

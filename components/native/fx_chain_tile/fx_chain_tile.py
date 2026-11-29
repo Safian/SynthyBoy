@@ -1,0 +1,373 @@
+# Copyright (C) 2026 Safian Szabolcs
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""FX CHAIN TILE: rounded slate effect tile, + add tile, cyan connector, and 17-frame icon filmstrips.
+
+Used by `fxChainRow` (8 visible tiles + connectors + inline + tile). Every colour, size, radius and
+stroke comes from `components/colors.json` and `components/sizes.json` (`fx_chain.*`, `fx_tile.*`).
+Tile faces use the shared `button.gradient_face` helper and `selector.save_png_filter0`.
+"""
+import json
+import math
+from pathlib import Path
+
+from components.native.button.button import gradient_face, semibold
+from components.native.selector.selector import save_png_filter0
+from components.style import (
+    color as _color,
+    rgb as _rgb,
+    rgba as _rgba,
+    size as _size,
+)
+
+try:
+    from PIL import Image, ImageDraw
+except ImportError:
+    Image = ImageDraw = None
+
+COMPONENT_DIR = Path(__file__).resolve().parent
+IMG_DIR = COMPONENT_DIR / "img"
+
+TILE_STATES = ("idle", "selected", "bypassed", "bypassed_sel")
+ICON_KINDS = (
+    "none",
+    "chorus",
+    "compressor",
+    "delay",
+    "distortion",
+    "eq",
+    "filter",
+    "flanger",
+    "phaser",
+    "reverb",
+    "hyperdim",
+    "utility",
+    "bode",
+    "convolve",
+    "split_lh",
+    "split_lmh",
+    "split_ms",
+)
+SAMPLE_KEYS = {"id", "file", "alt", "caption", "kind"}
+
+
+def render_tile_face(state="idle"):
+    """Render one 132x84 chain tile face ('idle', 'selected', 'bypassed', 'bypassed_sel')."""
+    if state not in TILE_STATES:
+        raise ValueError(f"tile state must be one of {TILE_STATES}: {state!r}")
+    w, h = _size("fx_chain.tile")
+    scale = _size("sampling.standard")
+    radius = _size("fx_chain.tile_radius") * scale
+    span = _size("control.gradient")
+    if state == "idle":
+        fill = (_rgb("fx_tile.surface"), _rgb("fx_tile.surface.bottom"))
+        line = (_rgb("fx_tile.border"),) * 2
+        frame = _size("fx_chain.tile_border") * scale
+    elif state == "selected":
+        fill = (_rgb("fx_tile.selected.top"), _rgb("fx_tile.selected.bottom"))
+        line = (_rgb("fx_tile.selected.border"),) * 2
+        frame = _size("fx_chain.tile_selected_border") * scale
+    elif state == "bypassed":
+        fill = (_rgb("fx_tile.bypassed.surface"), _rgb("fx_tile.bypassed.surface"))
+        line = (_rgb("fx_tile.bypassed.border"),) * 2
+        frame = _size("fx_chain.tile_border") * scale
+    else:
+        fill = (_rgb("fx_tile.bypassed.selected.top"), _rgb("fx_tile.bypassed.selected.bottom"))
+        line = (_rgb("fx_tile.bypassed.selected.border"),) * 2
+        frame = _size("fx_chain.tile_selected_border") * scale
+    face, _ = gradient_face((w * scale, h * scale), inset=0, radius=radius, frame=frame, span=span, fill=fill, line=line)
+    return face.resize((w, h), Image.Resampling.LANCZOS)
+
+
+def render_add_tile():
+    """Render the 72x84 '+' add tile face."""
+    w, h = _size("fx_chain.add")
+    scale = _size("sampling.standard")
+    radius = _size("fx_chain.tile_radius") * scale
+    frame = _size("fx_chain.tile_border") * scale
+    fill = (_rgb("fx_tile.add.surface"), _rgb("fx_tile.surface.bottom"))
+    line = (_rgb("fx_tile.add.border"),) * 2
+    face, pen = gradient_face((w * scale, h * scale), inset=0, radius=radius, frame=frame,
+                              span=_size("control.gradient"), fill=fill, line=line)
+    glyph = _size("fx_chain.add_glyph")
+    cx, cy = (w * scale) / 2, (h * scale) / 2
+    half = glyph["half"] * scale
+    stroke = round(glyph["stroke"] * scale)
+    colour = _color("fx_tile.add.glyph")
+    cap = stroke / 2
+    for pts in (((cx - half, cy), (cx + half, cy)), ((cx, cy - half), (cx, cy + half))):
+        pen.line(pts, fill=colour, width=stroke)
+        for px, py in pts:
+            pen.ellipse((px - cap, py - cap, px + cap, py + cap), fill=colour)
+    return face.resize((w, h), Image.Resampling.LANCZOS)
+
+
+def render_connector():
+    """Render the 16x6 horizontal cyan connector segment between chain tiles."""
+    w, h = _size("fx_chain.connector")
+    scale = _size("sampling.standard")
+    sw, sh = w * scale, h * scale
+    img = Image.new("RGBA", (sw, sh))
+    pen = ImageDraw.Draw(img)
+    rgb = _rgb("fx_tile.connector")
+    cy = sh / 2
+    line_w = _size("fx_chain.connector_stroke") * scale
+    for x in range(sw):
+        t = abs((x / max(1, sw - 1)) * 2.0 - 1.0)
+        alpha = round(140 + 115 * (1.0 - 0.45 * t * t))
+        pen.line((x, cy - line_w / 2, x, cy + line_w / 2), fill=rgb + (alpha,))
+    return img.resize((w, h), Image.Resampling.LANCZOS)
+
+
+def _draw_stroke(pen, pts, colour, width, scale):
+    spts = [(x * scale, y * scale) for x, y in pts]
+    w = max(1, round(width * scale))
+    pen.line(spts, fill=colour, width=w, joint="curve")
+    cap = w / 2
+    for px, py in (spts[0], spts[-1]):
+        pen.ellipse((px - cap, py - cap, px + cap, py + cap), fill=colour)
+
+
+def render_icon(frame_index, colour):
+    """Render one 48x32 minimalist FX icon frame (0 = blank, 1..13 = pool FX, 14..16 = splitters)."""
+    w, h = _size("fx_chain.icon")
+    scale = _size("sampling.standard")
+    img = Image.new("RGBA", (w * scale, h * scale))
+    if frame_index <= 0 or frame_index >= len(ICON_KINDS):
+        return img.resize((w, h), Image.Resampling.LANCZOS)
+    pen = ImageDraw.Draw(img)
+    kind = ICON_KINDS[frame_index]
+    sw = 2.0
+
+    if kind == "chorus":
+        pts1 = [(6 + i * 1.5, 14 + 5.5 * math.sin(i * math.pi / 6.0)) for i in range(25)]
+        pts2 = [(6 + i * 1.5, 18 - 5.5 * math.sin(i * math.pi / 6.0)) for i in range(25)]
+        _draw_stroke(pen, pts1, colour, 1.8, scale)
+        _draw_stroke(pen, pts2, colour, 1.8, scale)
+    elif kind == "compressor":
+        for x, top, bot in ((14, 9, 25), (21, 5, 25), (28, 12, 25), (35, 8, 25)):
+            _draw_stroke(pen, [(x, top), (x, bot)], colour, 2.4, scale)
+    elif kind == "delay":
+        for col_i, r in enumerate((2.3, 2.1, 1.8, 1.5)):
+            x = (13 + col_i * 7.3) * scale
+            for y_base in (11, 21):
+                y = y_base * scale
+                sr = r * scale
+                pen.ellipse((x - sr, y - sr, x + sr, y + sr), fill=colour)
+    elif kind == "distortion":
+        pts = [(7 + i * 1.4, 16 - 8.0 * math.sin(i * math.pi / 6.0)) for i in range(25)]
+        _draw_stroke(pen, pts, colour, sw, scale)
+    elif kind == "eq":
+        pts = [(7, 20), (14, 10), (22, 18), (30, 11), (41, 20)]
+        _draw_stroke(pen, pts, colour, 1.8, scale)
+        for nx, ny in ((14, 10), (22, 18), (30, 11)):
+            r = 2.4 * scale
+            pen.ellipse((nx * scale - r, ny * scale - r, nx * scale + r, ny * scale + r), fill=colour)
+    elif kind == "filter":
+        _draw_stroke(pen, [(7, 13), (20, 13), (24, 9), (28, 13), (34, 24), (41, 24)], colour, sw, scale)
+    elif kind == "flanger":
+        for x in (11, 17, 23, 29, 35):
+            _draw_stroke(pen, [(x, 23), (x, 10)], colour, 1.8, scale)
+        _draw_stroke(pen, [(8, 23), (40, 23)], colour, 1.6, scale)
+    elif kind == "phaser":
+        pts = [(7, 15), (13, 15), (16, 25), (19, 15), (29, 15), (32, 25), (35, 15), (41, 15)]
+        _draw_stroke(pen, pts, colour, 1.8, scale)
+    elif kind == "reverb":
+        cx, cy = 24, 16
+        rx, ry, rz = 10, 5.2, 6.2
+        top = (cx, cy - ry - rz / 2)
+        upper_l = (cx - rx, cy - rz / 2)
+        upper_r = (cx + rx, cy - rz / 2)
+        center = (cx, cy + ry - rz / 2)
+        lower_l = (cx - rx, cy + rz)
+        lower_r = (cx + rx, cy + rz)
+        bot = (cx, cy + ry + rz)
+        _draw_stroke(pen, [top, upper_r, lower_r, bot, lower_l, upper_l, top], colour, 1.8, scale)
+        _draw_stroke(pen, [upper_l, center, upper_r], colour, 1.6, scale)
+        _draw_stroke(pen, [center, bot], colour, 1.6, scale)
+    elif kind == "hyperdim":
+        _draw_stroke(pen, [(21, 7), (30, 16), (21, 25), (12, 16), (21, 7)], colour, 1.7, scale)
+        _draw_stroke(pen, [(27, 7), (36, 16), (27, 25), (18, 16), (27, 7)], colour, 1.7, scale)
+    elif kind == "utility":
+        _draw_stroke(pen, [(10, 16), (38, 16)], colour, sw, scale)
+        _draw_stroke(pen, [(15, 11), (10, 16), (15, 21)], colour, sw, scale)
+        _draw_stroke(pen, [(33, 11), (38, 16), (33, 21)], colour, sw, scale)
+    elif kind == "bode":
+        for x, top in ((11, 10), (17, 14), (24, 8), (31, 15), (37, 11)):
+            _draw_stroke(pen, [(x, top), (x, 24)], colour, 2.0, scale)
+        _draw_stroke(pen, [(11, 12), (37, 12)], colour, 1.4, scale)
+    elif kind == "convolve":
+        for i in range(8):
+            x = 9 + i * 4.2
+            amp = 10.5 * math.exp(-i * 0.28)
+            _draw_stroke(pen, [(x, 16 - amp), (x, 16 + amp)], colour, 1.8, scale)
+    elif kind == "split_lh":
+        _draw_stroke(pen, [(10, 11), (38, 11)], colour, 2.0, scale)
+        _draw_stroke(pen, [(10, 21), (38, 21)], colour, 2.0, scale)
+        _draw_stroke(pen, [(24, 7), (24, 25)], colour, 1.5, scale)
+    elif kind == "split_lmh":
+        for y in (9, 16, 23):
+            _draw_stroke(pen, [(10, y), (38, y)], colour, 1.9, scale)
+    elif kind == "split_ms":
+        _draw_stroke(pen, [(11, 22), (11, 10), (16, 17), (21, 10), (21, 22)], colour, 1.8, scale)
+        _draw_stroke(pen, [(25, 8), (25, 24)], colour, 1.4, scale)
+        _draw_stroke(pen, [(36, 11), (30, 11), (30, 16), (36, 16), (36, 21), (30, 21)], colour, 1.8, scale)
+
+    return img.resize((w, h), Image.Resampling.LANCZOS)
+
+
+def render_icon_strip(colour_token):
+    """Render the 17-frame vertical icon filmstrip (48x544) in the given colour token."""
+    frames = _size("fx_chain.icon_frames")
+    w, h = _size("fx_chain.icon")
+    colour = _color(colour_token)
+    strip = Image.new("RGBA", (w, h * frames))
+    for i in range(frames):
+        strip.alpha_composite(render_icon(i, colour), (0, i * h))
+    return strip
+
+
+def emit_skin_assets(skins_dir):
+    """Write all fx_chain_tile PNGs used by skin/defs_fx.json into `skins_dir`."""
+    out = Path(skins_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    files = {}
+    for state in TILE_STATES:
+        name = f"fx_tile_{state}_132x84.png"
+        save_png_filter0(render_tile_face(state), out / name)
+        files[state] = name
+    save_png_filter0(render_add_tile(), out / "fx_tile_add_72x84.png")
+    files["add"] = "fx_tile_add_72x84.png"
+    save_png_filter0(render_connector(), out / "fx_tile_connector_16x6.png")
+    files["connector"] = "fx_tile_connector_16x6.png"
+    save_png_filter0(render_icon_strip("fx_tile.icon.idle"), out / "fx_tile_icons_idle_17f.png")
+    files["icons_idle"] = "fx_tile_icons_idle_17f.png"
+    save_png_filter0(render_icon_strip("fx_tile.icon.selected"), out / "fx_tile_icons_sel_17f.png")
+    files["icons_sel"] = "fx_tile_icons_sel_17f.png"
+    return files
+
+
+def render_chain_row_preview():
+    """Render the catalogue preview of a 6-effect serial chain + '+' tile matching reverb-target-design."""
+    samples = (
+        ("DIST", 4, False, False),
+        ("FILTER", 6, False, False),
+        ("COMP", 2, False, False),
+        ("CHOR", 1, False, False),
+        ("DELAY", 3, False, False),
+        ("REVERB", 9, True, False),
+    )
+    tw, th = _size("fx_chain.tile")
+    aw, ah = _size("fx_chain.add")
+    cw, ch = _size("fx_chain.connector")
+    pitch = _size("fx_chain.pitch")
+    margin = _size("fx_chain.margin_x")
+    icon_rect = _size("fx_chain.icon_rect")
+    label_rect = _size("fx_chain.label_rect")
+    total_w = margin * 2 + len(samples) * pitch + aw
+    total_h = th + 24
+    canvas = Image.new("RGBA", (total_w, total_h), _rgba("surface.canvas"))
+    draw = ImageDraw.Draw(canvas)
+    font = semibold(_size("fx_chain.label_font"))
+    conn = render_connector()
+    idle_face = render_tile_face("idle")
+    sel_face = render_tile_face("selected")
+    y = 12
+    for i, (label, icon_idx, selected, bypassed) in enumerate(samples):
+        x = margin + i * pitch
+        face = sel_face if selected else idle_face
+        canvas.alpha_composite(face, (x, y))
+        icon_colour = _color("fx_tile.icon.selected" if selected else "fx_tile.icon.idle")
+        text_colour = _color("fx_tile.text.selected" if selected else "fx_tile.text.idle")
+        canvas.alpha_composite(render_icon(icon_idx, icon_colour), (x + icon_rect[0], y + icon_rect[1]))
+        draw.text((x + label_rect[0] + label_rect[2] / 2, y + label_rect[1] + label_rect[3] / 2),
+                  label, font=font, fill=text_colour, anchor="mm")
+        canvas.alpha_composite(conn, (x + tw, y + (th - ch) // 2))
+    canvas.alpha_composite(render_add_tile(), (margin + len(samples) * pitch, y))
+    return canvas
+
+
+def render_states_preview():
+    """Render all 4 tile states + add tile side by side."""
+    tw, th = _size("fx_chain.tile")
+    aw, ah = _size("fx_chain.add")
+    gap = 12
+    items = (
+        ("REVERB", 9, "idle"),
+        ("REVERB", 9, "selected"),
+        ("REVERB", 9, "bypassed"),
+        ("REVERB", 9, "bypassed_sel"),
+    )
+    total_w = gap * (len(items) + 2) + len(items) * tw + aw
+    canvas = Image.new("RGBA", (total_w, th + 24), _rgba("surface.canvas"))
+    draw = ImageDraw.Draw(canvas)
+    font = semibold(_size("fx_chain.label_font"))
+    icon_rect = _size("fx_chain.icon_rect")
+    label_rect = _size("fx_chain.label_rect")
+    y = 12
+    for i, (label, icon_idx, state) in enumerate(items):
+        x = gap + i * (tw + gap)
+        canvas.alpha_composite(render_tile_face(state), (x, y))
+        if state == "selected":
+            ic, tc = _color("fx_tile.icon.selected"), _color("fx_tile.text.selected")
+        elif state in ("bypassed", "bypassed_sel"):
+            ic, tc = _color("fx_tile.bypassed.text"), _color("fx_tile.bypassed.text")
+        else:
+            ic, tc = _color("fx_tile.icon.idle"), _color("fx_tile.text.idle")
+        canvas.alpha_composite(render_icon(icon_idx, ic), (x + icon_rect[0], y + icon_rect[1]))
+        draw.text((x + label_rect[0] + label_rect[2] / 2, y + label_rect[1] + label_rect[3] / 2),
+                  label, font=font, fill=tc, anchor="mm")
+    canvas.alpha_composite(render_add_tile(), (gap + len(items) * (tw + gap), y))
+    return canvas
+
+
+def render_icons_grid_preview():
+    """Render all 16 non-blank FX/splitter icons in a 4x4 grid."""
+    iw, ih = _size("fx_chain.icon")
+    pad, cols = 12, 4
+    rows = 4
+    cw, ch = iw + 16, ih + 16
+    canvas = Image.new("RGBA", (cols * cw + pad * 2, rows * ch + pad * 2), _rgba("surface.canvas"))
+    colour = _color("fx_tile.icon.selected")
+    for idx in range(1, len(ICON_KINDS)):
+        r, c = divmod(idx - 1, cols)
+        canvas.alpha_composite(render_icon(idx, colour), (pad + c * cw + 8, pad + r * ch + 8))
+    return canvas
+
+
+def render_sample(sample):
+    kind = sample["kind"]
+    if kind == "chain_row":
+        return render_chain_row_preview()
+    if kind == "states":
+        return render_states_preview()
+    if kind == "icons":
+        return render_icons_grid_preview()
+    raise ValueError(f"unknown fx_chain_tile sample kind: {kind!r}")
+
+
+def fx_chain_tile_samples(entry):
+    if not isinstance(entry, dict) or set(entry) != {"samples"} or not entry["samples"]:
+        raise ValueError("fx_chain_tile entry needs a nonempty samples list")
+    for item in entry["samples"]:
+        if set(item) != SAMPLE_KEYS or item["kind"] not in ("chain_row", "states", "icons"):
+            raise ValueError(f"fx_chain_tile sample invalid: {item!r}")
+    return entry["samples"]
+
+
+def catalog_sections(entry):
+    samples = fx_chain_tile_samples(entry)
+    return [{"heading": "Lánc lapkák és ikonok", "images": [
+        {"presentation": "sample", "file": s["file"], "alt": s["alt"], "caption": s["caption"]}
+        for s in samples]}]
+
+
+def write_catalog_images(directory=IMG_DIR):
+    out = Path(directory)
+    out.mkdir(parents=True, exist_ok=True)
+    entry = json.loads((COMPONENT_DIR / "catalog.json").read_text(encoding="utf-8"))["fx_chain_tile"]
+    for sample in fx_chain_tile_samples(entry):
+        render_sample(sample).save(out / sample["file"])
+
+
+if __name__ == "__main__":
+    write_catalog_images()
