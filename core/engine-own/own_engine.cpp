@@ -1911,6 +1911,7 @@ void OwnEngine::process (const Event* events, int numEvents, float* left, float*
     globals.scalarWarp = (savingsOff.load (std::memory_order_relaxed) & kOwnSavingVectorWarp) != 0;
     globals.scalarContent = (savingsOff.load (std::memory_order_relaxed) & kOwnSavingContentKernels) != 0;
     globals.referenceControl = (savingsOff.load (std::memory_order_relaxed) & kOwnSavingVoiceControl) != 0;
+    globals.simpleOsc = (savingsOff.load (std::memory_order_relaxed) & kOwnSavingOscSimple) == 0;
     globals.usedSources = matrix.sourceMask();
     globals.morphCache = &morphCache;
     globals.killSeconds = (globals.economy & kEconomyControl) != 0 ? lowKillSeconds.load (std::memory_order_relaxed) : 0.05f;

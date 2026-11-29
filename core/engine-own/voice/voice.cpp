@@ -1517,10 +1517,14 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
         {
             // the cross modulation entries of the list name the other two oscillators in order
             SB_SECTION (sections::tickOscUpdate);
+            osc[o].setSimpleFast (g.simpleOsc);
             if (!osc[o].deferSilent (t, g.sampleRate, true, fresh)) // level 0 of this period: the render is exactly zero, the update waits for the next period that is not
             {
                 osc[o].update (t, g.sampleRate, rng);
-                osc[o].updateMorph (g.sampleRate, fresh, g.morphCache);
+                if (t.morphType != kMorphNone || osc[o].isMorphActive())
+                    osc[o].updateMorph (g.sampleRate, fresh, g.morphCache);
+                else
+                    osc[o].clearMorphInactive();
             }
         }
         else

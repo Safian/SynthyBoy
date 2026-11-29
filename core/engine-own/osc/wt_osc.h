@@ -150,6 +150,12 @@ public:
     void setTableCrossfade (bool on) noexcept { tableCrossfade_ = on; }
     /** Tests only: off = every unison voice of the oversampled (warped) path runs its own decimator, the code before the shared decimation (docs/dsp-knowledge/antialiasing.md). */
     void setSharedDecimator (bool on) noexcept { sharedDecimator_ = on; }
+    /** WP-3 fast path (kOwnSavingOscSimple): off = single-voice, unwarped, unmorphed, static-frame oscillators take the general renderPlain path. */
+    void setSimpleFast (bool on) noexcept { simpleFast_ = on; }
+    bool isMorphActive() const noexcept { return morphActive; }
+    void clearMorphInactive() noexcept { morphAge = 0; }
+    uint64_t simpleRenderCalls() const noexcept { return simpleCalls_; }
+    uint64_t nonSimpleRenderCalls() const noexcept { return nonSimpleCalls_; }
     /** The shared decimation of a warped render call pays from this many voices with a constant gain (two decimations replace one per voice). */
     static constexpr int kSharedDecimatorMin = 3;
     static constexpr int kOversample = 4, kTaps = 128;
@@ -765,25 +771,107 @@ public:
     /** Renders samples t0 .. t0 + n - 1 of the period into L and R (overwritten). `cross` are the signals of the other two oscillators (may be null). */
     void render (int t0, int n, float* L, float* R, const float* const* cross, double sampleRate) noexcept
     {
-        std::fill (L, L + n, 0.0f);
-        std::fill (R, R + n, 0.0f);
         if (pending || tick.wt == nullptr || tick.level <= 0.0f) // pending: the last tick (not yet applied) is silent
+        {
+            std::fill (L, L + n, 0.0f);
+            std::fill (R, R + n, 0.0f);
             return;
-        const bool aaOn = (synthyboy::aa::off() & synthyboy::aa::kWarpAdaa) == 0;
-        const bool blepOn = (synthyboy::aa::off() & synthyboy::aa::kBlep) == 0;
-        const bool blampOn = (synthyboy::aa::off() & synthyboy::aa::kBlamp) == 0;
+        }
         const Wavetable& wt = *tick.wt;
         const int frames = wt.numFrames();
         if (frames <= 0 || wt.numKeys() <= 0)
+        {
+            std::fill (L, L + n, 0.0f);
+            std::fill (R, R + n, 0.0f);
             return;
+        }
+        const bool morphing = morphActive;
+        const float invP = 1.0f / static_cast<float> (kControlPeriod);
+        if (!reference_ && simpleFast_ && curCount == 1 && prevCount == 1 && !tick.oversample && tick.warp[0] == 0 && tick.warp[1] == 0
+            && !morphing && wtFadeOld == nullptr)
+        {
+            if (curGainL[0] == 0.0f && curGainR[0] == 0.0f && prevGainL[0] == 0.0f && prevGainR[0] == 0.0f)
+            {
+                std::fill (L, L + n, 0.0f);
+                std::fill (R, R + n, 0.0f);
+                warpAa[0][0] = warpAa[0][1] = warpadaa::State{};
+                blepPend[0] = BlepPending{};
+                const double adv = static_cast<double> (curInc[0]) * 4294967296.0 * n;
+                const uint32_t wraps = static_cast<uint32_t> (adv * (1.0 / 4294967296.0));
+                phase[0] += static_cast<uint32_t> (adv - static_cast<double> (wraps) * 4294967296.0);
+                SB_SECTION (sections::oscTable);
+                ++simpleCalls_;
+                return;
+            }
+            const float nyq = static_cast<float> (0.5 * sampleRate);
+            const float fmax = std::max (curInc[0], prevInc[0]) * static_cast<float> (sampleRate);
+            const float ratio = nyq / std::max (fmax, 1.0f);
+            int level, N;
+            if (laneRatioOk[0] && sameBits (laneRatio[0], ratio))
+            {
+                level = laneLevel[0];
+                N = laneSize[0];
+            }
+            else
+            {
+                level = Wavetable::levelFor (ratio);
+                N = Wavetable::size (level);
+                laneRatio[0] = ratio;
+                laneLevel[0] = level;
+                laneSize[0] = N;
+                laneRatioOk[0] = true;
+            }
+            const int16_t* simpleCycle = nullptr;
+            if (frames < 2)
+            {
+                simpleCycle = wt.cycle (0, level);
+            }
+            else if (!tick.smooth)
+            {
+                const float fpos = curFrameOf[0] * static_cast<float> (frames - 1);
+                const int fnew = std::min (static_cast<int> (fpos + 1.0e-3f), frames - 1);
+                const int fold = std::clamp (frameIdx[0] < 0 ? fnew : frameIdx[0], 0, frames - 1);
+                const StepPlan plan = planStepCrossfade (wt, fold, fnew, static_cast<float> (t0) * invP, static_cast<float> (t0 + n) * invP);
+                if (plan.numReads == 1)
+                {
+                    simpleCycle = wt.cycle (plan.key[0], level);
+                    if (t0 + n >= kControlPeriod)
+                        frameIdx[0] = fnew;
+                }
+            }
+            else
+            {
+                const float fpos = curFrameOf[0] * static_cast<float> (frames - 1);
+                const float pfpos = prevFrameOf[0] * static_cast<float> (frames - 1);
+                if (std::fabs (fpos - pfpos) < 1.0f)
+                {
+                    const Wavetable::KeyPair curK = wt.locate (fpos);
+                    const Wavetable::KeyPair prevK = wt.locate (pfpos);
+                    if (wt.numKeys() <= 1 || (curK.w == 0.0f && prevK.a == curK.a && prevK.w == 0.0f))
+                        simpleCycle = wt.cycle (curK.a, level);
+                }
+            }
+            if (simpleCycle != nullptr)
+            {
+                SB_SECTION (sections::oscTable);
+                renderSimple (L, R, t0, n, phase[0], simpleCycle, static_cast<float> (N), N, prevGainL[0], curGainL[0], prevGainR[0], curGainR[0],
+                              prevInc[0], curInc[0], invP, wt.scale());
+                ++simpleCalls_;
+                return;
+            }
+        }
+        ++nonSimpleCalls_;
+        std::fill (L, L + n, 0.0f);
+        std::fill (R, R + n, 0.0f);
+        const bool aaOn = (synthyboy::aa::off() & synthyboy::aa::kWarpAdaa) == 0;
+        const bool blepOn = (synthyboy::aa::off() & synthyboy::aa::kBlep) == 0;
+        const bool blampOn = (synthyboy::aa::off() & synthyboy::aa::kBlamp) == 0;
         const double nyq = 0.5 * sampleRate;
         // a warp can create content far above the pitch: the oscillator then runs at four times the rate, with a band limited decimation
         const bool warped = tick.oversample || warpNeedsOversampling (tick.warp[0]) || warpNeedsOversampling (tick.warp[1]);
         // the decimator history is sized for the tier's unison count: the oversampled path never goes past it
         const int count = warped ? std::min (std::max (curCount, prevCount), historyVoices) : std::max (curCount, prevCount);
-        const float invP = 1.0f / static_cast<float> (kControlPeriod);
         const int cs0 = tick.warpSrc[0], cs1 = tick.warpSrc[1];
-        const bool morphing = morphActive;
         SB_SECTION (warped ? sections::oscWarp : (morphing ? sections::oscMorph : sections::oscTable));
         const int morphPairs = std::max (1, (curCount + 1) / 2);
         // (k + 1) / n of the weight of the second cycle: for a power of two n (the 32 sample chunks) the quotient is exactly (k + 1) * (1 / n) (both are exact scalings by 2^-m of an
@@ -2085,7 +2173,103 @@ public:
         ph = vgetq_lane_u32 (vph, 0);
         return k;
     }
+    /** WP-3 fast path (single-voice, unwarped, unmorphed, static-frame): overwrites L and R directly, skips second cycle blend, and when MonoGain computes L=R once. */
+    template <bool Steady, bool MonoGain, typename SampleT>
+    static int renderSimpleLanes (float* L, float* R, int t0, int n, uint32_t& ph, const SampleT* cA, float fscale, int N, float pg, float cgl,
+                                  float pgr, float cgr, float pinc, float cinc, float invP, float scale = 1.0f) noexcept
+    {
+        int k = 0;
+        const float32x4_t vinv = vdupq_n_f32 (1.0f / 16777216.0f), vscale = vdupq_n_f32 (fscale), vtwo32 = vdupq_n_f32 (4294967296.0f), vinvP = vdupq_n_f32 (invP);
+        const float32x4_t vsc = vdupq_n_f32 (scale);
+        const float32x4_t vpinc = vdupq_n_f32 (pinc), vdinc = vsubq_f32 (vdupq_n_f32 (cinc), vpinc);
+        const float32x4_t vpg = vdupq_n_f32 (pg), vdgl = vsubq_f32 (vdupq_n_f32 (cgl), vpg);
+        const float32x4_t vpgr = vdupq_n_f32 (pgr), vdgr = vsubq_f32 (vdupq_n_f32 (cgr), vpgr);
+        const int32x4_t vzero = vdupq_n_s32 (0), vN = vdupq_n_s32 (N), vfour = vdupq_n_s32 (4);
+        const uint32x4_t uzero = vdupq_n_u32 (0);
+        const int32_t first[4] = { t0 + 1, t0 + 2, t0 + 3, t0 + 4 };
+        int32x4_t vidx = vld1q_s32 (first);
+        uint32x4_t vph = vdupq_n_u32 (ph);
+        const float32x4_t vzf = vdupq_n_f32 (0.0f);
+        const uint32x4_t incS = vcvtq_u32_f32 (vmulq_f32 (vaddq_f32 (vpinc, vzf), vtwo32));
+        const uint32_t incScalar = vgetq_lane_u32 (incS, 0);
+        const uint32_t stepArr[4] = { 0u, incScalar, 2u * incScalar, 3u * incScalar };
+        const uint32x4_t step4 = vld1q_u32 (stepArr);
+        const uint32x4_t adv4 = vshlq_n_u32 (incS, 2);
+        const float32x4_t gSl = vaddq_f32 (vpg, vzf), gSr = vaddq_f32 (vpgr, vzf);
+        const SampleT* const bA[4] = { cA, cA, cA, cA };
+        for (; k + 4 <= n; k += 4)
+        {
+            uint32x4_t phs;
+            float32x4_t t = vzf;
+            if (Steady)
+            {
+                phs = vaddq_u32 (vph, step4);
+                vph = vaddq_u32 (vph, adv4);
+            }
+            else
+            {
+                t = vmulq_f32 (vcvtq_f32_s32 (vidx), vinvP);
+                vidx = vaddq_s32 (vidx, vfour);
+                const uint32x4_t inc = vcvtq_u32_f32 (vmulq_f32 (vaddq_f32 (vpinc, vmulq_f32 (vdinc, t)), vtwo32));
+                const uint32x4_t s1 = vaddq_u32 (inc, vextq_u32 (uzero, inc, 3));
+                const uint32x4_t s2 = vaddq_u32 (s1, vextq_u32 (uzero, s1, 2));
+                phs = vaddq_u32 (vph, vextq_u32 (uzero, s2, 3));
+                vph = vaddq_u32 (vph, vdupq_lane_u32 (vget_high_u32 (s2), 1));
+            }
+            const float32x4_t p = vmulq_f32 (vcvtq_f32_u32 (vshrq_n_u32 (phs, 8)), vinv);
+            const float32x4_t pos = vmulq_f32 (p, vscale);
+            const int32x4_t idx = vminq_s32 (vmaxq_s32 (vcvtq_s32_f32 (pos), vzero), vN);
+            const float32x4_t fr = vsubq_f32 (pos, vcvtq_f32_s32 (idx));
+            const float32x4_t y = hermite4 (bA, idx, fr, vsc);
+            const float32x4_t gl = Steady ? gSl : vaddq_f32 (vpg, vmulq_f32 (vdgl, t));
+            if (MonoGain)
+            {
+                const float32x4_t s = vmulq_f32 (y, gl);
+                vst1q_f32 (L + k, s);
+                vst1q_f32 (R + k, s);
+            }
+            else
+            {
+                const float32x4_t gr = Steady ? gSr : vaddq_f32 (vpgr, vmulq_f32 (vdgr, t));
+                vst1q_f32 (L + k, vmulq_f32 (y, gl));
+                vst1q_f32 (R + k, vmulq_f32 (y, gr));
+            }
+        }
+        ph = vgetq_lane_u32 (vph, 0);
+        return k;
+    }
 #endif
+    template <typename SampleT>
+    static void renderSimple (float* L, float* R, int t0, int n, uint32_t& ph, const SampleT* cA, float fscale, int N, float pg, float cgl,
+                              float pgr, float cgr, float pinc, float cinc, float invP, float scale = 1.0f) noexcept
+    {
+        const bool monoGain = sameBits (pg, pgr) && sameBits (cgl, cgr);
+        int k = 0;
+#if SB_NEON
+        const bool steady = sameBits (pinc, cinc) && sameBits (pg, cgl) && sameBits (pgr, cgr) && std::isfinite (pinc) && std::isfinite (pg) && std::isfinite (pgr);
+        if (steady && monoGain)
+            k = renderSimpleLanes<true, true> (L, R, t0, n, ph, cA, fscale, N, pg, cgl, pgr, cgr, pinc, cinc, invP, scale);
+        else if (steady)
+            k = renderSimpleLanes<true, false> (L, R, t0, n, ph, cA, fscale, N, pg, cgl, pgr, cgr, pinc, cinc, invP, scale);
+        else if (monoGain)
+            k = renderSimpleLanes<false, true> (L, R, t0, n, ph, cA, fscale, N, pg, cgl, pgr, cgr, pinc, cinc, invP, scale);
+        else
+            k = renderSimpleLanes<false, false> (L, R, t0, n, ph, cA, fscale, N, pg, cgl, pgr, cgr, pinc, cinc, invP, scale);
+#endif
+        for (; k < n; ++k)
+        {
+            const float t = static_cast<float> (t0 + k + 1) * invP;
+            const float p = static_cast<float> (ph >> 8) * (1.0f / 16777216.0f);
+            const float pos = p * fscale;
+            const int idx = std::clamp (static_cast<int> (pos), 0, N);
+            const float fr = pos - static_cast<float> (idx);
+            const float y = hermite (cA + idx, fr, scale);
+            const float l = y * lerp (pg, cgl, t);
+            L[k] = l;
+            R[k] = monoGain ? l : y * lerp (pgr, cgr, t);
+            ph += static_cast<uint32_t> (lerp (pinc, cinc, t) * 4294967296.0f);
+        }
+    }
 
     /** The plain table read as it was before the work of docs/release/CPU-REVIEW-OSC.md (kept for the tests): one voice over a chunk (no warp): `n` samples from `ph`, added to L / R. The NEON version does four samples at a time with the operations
         of the scalar loop (the phases come from an integer prefix sum of the increments, the four table reads are four loads transposed into lanes). */
@@ -2181,10 +2365,11 @@ private:
     bool sharedDecimator_ = true;                // setSharedDecimator (): tests only
     bool lowMorphSingle_ = true;                 // setLowMorphSingleCycle (): tier low reads one cycle where the weight of the new one is 1
     bool tableCrossfade_ = true;                 // setTableCrossfade (): crossfades old -> new table over kControlPeriod on table switch
+    bool simpleFast_ = true;                     // WP-3 fast path (setSimpleFast)
     const Wavetable* wtFadeOld = nullptr;        // previous table while crossfading over the control period of a table switch
     int wtFadeOldFrameIdx[kMaxVoices] = {};      // frame index held on wtFadeOld before the switch
     int morphAge = 0, morphGroups = 1;
-    uint64_t step3Reads_ = 0, step4Reads_ = 0;
+    uint64_t step3Reads_ = 0, step4Reads_ = 0, simpleCalls_ = 0, nonSimpleCalls_ = 0;
     uint32_t morphStagger = 0;                   // setMorphStagger ()
     bool morphActive = false;
     int frameIdx[kMaxVoices] = { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };

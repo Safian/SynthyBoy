@@ -61,6 +61,7 @@ struct TickGlobals
     bool scalarContent = false;              // measurements (kOwnSavingContentKernels): the library oscillators run their reference code, not the block kernels
     bool scalarFilters = false;              // measurements (setOwnSavingsOff, kOwnSavingVectorFilters): no pair kernels in the voice filters
     bool referenceControl = false;           // measurements (setOwnSavingsOff, kOwnSavingVoiceControl): the control code of the voice as it was before the caches of CPU-REVIEW-VOICE-MOD.md
+    bool simpleOsc = true;                   // WP-3 fast path (off when kOwnSavingOscSimple is set): renderSimple for single-voice unwarped static-frame oscillators
     bool lfoDisplaySkip = false;             // an LFO that no slot reads is evaluated (shape, smoothing) only in the newest voice, the one the display reads; the others only advance its clock (off: every voice evaluates it)
     uint32_t newestSerial = 0;               // the largest serial of the active voices (OwnEngine::controlTick), with lfoDisplaySkip
     uint32_t economy = 0;                    // the economy groups in force (EconomyFlags of quality.h); the three tiers: all at low, none at medium / high
