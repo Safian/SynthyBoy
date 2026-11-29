@@ -8,7 +8,8 @@
 // Q groups: fixed hardware mapping: Bank 1 (Q 1..4) = macro.1 .. macro.4, Bank 2 (Q 5..8) = macro.5 .. macro.8 (16-knob XL maps all 8 directly; 4-knob devices switch physically between Bank 1 and Bank 2). Touching a card or turning
 // a hardware bank knob on a 4-knob device moves the visual bank focus without swapping Bank 1/2 Q-Link slot targets. On the targets page: the depth, polarity and switch of the active row.
 //
-// Kept until the native replacements are proven (docs/review/OVERLAY-CONTROLS-REMOVAL-2026-11-27.md section 8): the ADD TARGET list (kPageList with listCount () / listName () / listPick (): the data of the native two-level picker, the shared picker of the Mod tab (nativeui::modboard) published from here).
+// The targets page and the ADD TARGET list are the shared components of every source page (Env, LFO, Filter): ModRowsPage + NativeModTargets (the rows, the title, the count and the empty hint as the shared native
+// Labels `Native Targets *`) and NativeListCells (the two-level list of destination groups and parameters in the host popup `nativeListOverlay`).
 #pragma once
 
 #include <algorithm>
@@ -33,6 +34,8 @@
 #include "native_list_cells.h"
 #include "native_marker_covers.h"
 #include "macro_names.h"
+#include "mod_rows_page.h"
+#include "native_mod_targets_ui.h"
 #include "page_view.h"
 #include "q_publish.h"
 #include "q_publish_mod.h"
@@ -96,30 +99,10 @@ public:
         return nativeDialAt (x, y) >= 0;
     }
 
-    // ---- the native cells of the targets page (tab coordinates, as in skin/TUI.json)
-    static constexpr int kTgRowTop = 116, kTgStride = 72, kTgH = 56;
-    static ui::Rect tgBack() noexcept { return { 4, kTabY + 32, 120, kTgH }; }
-    static ui::Rect tgAdd() noexcept { return { 1076, kTabY + 32, 200, kTgH }; }
-    static ui::Rect tgPage() noexcept { return { 864, kTabY + 32, 208, kTgH }; }
-    static ui::Rect tgRowBand (int row) noexcept { return { 0, kTabY + kTgRowTop + row * kTgStride - 8, kCanvasW, kTgStride }; }
-    static ui::Rect tgDepth (int row) noexcept { return { 344, kTabY + kTgRowTop + row * kTgStride, 712, kTgH }; }
-    static ui::Rect tgPolarity (int row) noexcept { return { 1060, kTabY + kTgRowTop + row * kTgStride, 72, kTgH }; }
-    static ui::Rect tgBypass (int row) noexcept { return { 1136, kTabY + kTgRowTop + row * kTgStride, 72, kTgH }; }
-    static ui::Rect tgRemove (int row) noexcept { return { 1212, kTabY + kTgRowTop + row * kTgStride, 64, kTgH }; }
-
-    /** The targets page of a macro: the visible window of at most kPerPage entries over the modulation slots whose source is the macro. */
-    struct TargetEntry
-    {
-        char name[40] = {};
-        double depth = 0.0;                    // -1 .. +1 of the range of the target
-        bool bidirectional = false, bypassed = false;
-    };
-    struct Targets
-    {
-        TargetEntry rows[kPerPage];
-        int numRows = 0, activeRow = -1, total = 0, pageIndex = 0, pages = 1;
-        char title[24] = {};
-    };
+    // ---- the ids of the targets page and the list (the Changes the shared components hand back)
+    enum Id { kTargetsBack = 150, kTargetsPage, kTargetsAdd, kTargetsRow = 160,   // 160 + 4 * row + (0 depth, 1 polarity, 2 bypass, 3 remove)
+              kList = 700, kListBackdrop, kListHeader };
+    static_assert (ModRowsPage::kPerPage == kPerPage);
 
     MacroUi()
     {
@@ -138,6 +121,8 @@ public:
     void setCanvas (int w, int h)
     {
         w_ = w; h_ = h;
+        targets_.place ({ 0, kTabY, w, kTabH });
+        targets_.setIds (kTargetsBack, kTargetsAdd, kTargetsPage, kTargetsRow);
     }
 
     /** Reads the instance: the eight macros, what each drives, the pages of the stack, the Q group. */
@@ -175,11 +160,7 @@ public:
             if (top == kPageTargets && ! (pageTop_ == kPageList && underList_ == kPageTargets))
                 targetsPageIndex_ = 0;
             else if (top == kPageList)
-            {
-                listGroup_ = -1;
-                listCurrent_ = -1;
-                listCells_.restart();
-            }
+                openGroupList();
             else if (top == kPageKeyboard)
                 beginKeyboard (inst);
             if (pageTop_ == kPageKeyboard && top != kPageKeyboard)
@@ -220,15 +201,14 @@ public:
             modsDirty_ = false;
         }
         const auto changes = stack.changes();
-        updateNativeTargets (inst, stack);
+        syncNativeTargets (inst, stack);
         if (stack.changes() != changes)
         {
             pageTop_ = stack.depth() >= 2 ? stack.top() : 0;
             qSlots_.forget();
             if (pageTop_ == kPageList)
-                listGroup_ = -1;
+                openGroupList();
         }
-        updateNativeList (inst, stack);
         publishNativeText (inst);
         inst.setUiFullOpen (pageTop_ != 0 || ! nativeControls_);
         publishQGroup (inst);
@@ -247,33 +227,18 @@ public:
         drawNativeMarkerCovers (sb, "macros");
     }
 
-    /** The picture: the page draws nothing itself (the cards, the title and the rename keyboard are native cells of the skin). */
-    void draw (gpu::SceneBuilder&) const {}
-
-    /** True if (x, y) lies in a native cell of the targets page: the touch belongs to the host (`row` gets the row of a row cell, -1 for the toolbar). */
-    bool targetsNativeHit (int x, int y, int* row = nullptr) const noexcept
+    /** The picture: only the Q frame of the active row of the targets page (ModRowsPage::draw); the cards, the title, the rows and the rename keyboard are native cells of the skin. */
+    void draw (gpu::SceneBuilder& sb) const
     {
-        if (! targetsNative_)
-            return false;
-        if (row != nullptr)
-            *row = -1;
-        if (tgBack().contains (x, y) || tgAdd().contains (x, y) || (targets_.pages > 1 && tgPage().contains (x, y)))
-            return true;
-        for (int i = 0; i < targets_.numRows; ++i)
-            if (tgDepth (i).contains (x, y) || tgPolarity (i).contains (x, y) || tgBypass (i).contains (x, y) || tgRemove (i).contains (x, y))
-            {
-                if (row != nullptr)
-                    *row = i;
-                return true;
-            }
-        return false;
+        if (pageTop_ == kPageTargets)
+            targets_.draw (sb);
     }
 
     bool covers (int x, int y) const noexcept
     {
         if (pageTop_ == kPageKeyboard)
             return false;   // the keyboard is the host's (native keys of the skin)
-        if (pageTop_ == kPageTargets && targetsNativeHit (x, y))
+        if (pageTop_ == kPageTargets && targets_.nativeHit (x, y))
             return false;
         if (! ui::Rect { 0, kTabY, w_, kTabH }.contains (x, y))
             return false;
@@ -282,18 +247,18 @@ public:
         return true;
     }
 
-    bool touch (const TouchEvent& ev, UiStack& stack, IInstanceView& inst, double nowMs)
+    bool touch (const TouchEvent& ev, UiStack& stack, IInstanceView& inst, double)
     {
         const int x = ev.x, y = ev.y;
         if (ev.kind == TouchEvent::Down)
         {
             int targetRow = -1;
-            if (pageTop_ == kPageTargets && targetsNativeHit (x, y, &targetRow))
+            if (pageTop_ == kPageTargets && targets_.nativeHit (x, y, &targetRow))
             {
                 dropGesture();
                 if (targetRow >= 0)
                 {
-                    selectRow (targetRow);
+                    targets_.selectRow (targetRow);
                     publishQGroup (inst);
                 }
                 return false;
@@ -311,15 +276,11 @@ public:
                 return false;
             gestureDown_ = true;
             if (pageTop_ == kPageList)
-                listBackdrop (stack);   // a host without the native picker draws no list: a tap closes the page, as a tap on the backdrop did
+                stack.back();   // a host without the native list draws no list: a tap closes the page, as a tap on the backdrop does
             else if (pageTop_ == kPageTargets)
             {
-                for (int i = 0; i < targets_.numRows; ++i)
-                    if (tgRowBand (i).contains (x, y))
-                    {
-                        selectRow (i);
-                        break;
-                    }
+                if (const int row = targets_.rowAt (x, y); row >= 0)
+                    targets_.selectRow (row);
             }
             else
             {
@@ -359,8 +320,8 @@ public:
     void leftTab (IInstanceView& inst) noexcept
     {
         inst.publishNativeMacroTargets (false);
-        hideNativeTargets (inst);
-        hideNativeList (inst);
+        nativeTargets_.hide (inst, targets_);
+        listCells_.hide (inst);
         inst.setUiFullOpen (false);
     }
     /** The page comes on screen again (another view was shown): it starts on BANK 1 (macros 1 .. 4) every time, so what the page shows and what the knobs write on arrival never depend on a bank left from an earlier visit; the group is published again. */
@@ -373,9 +334,9 @@ public:
             return;
         if (pageTop_ == kPageTargets)
         {
-            if (targets_.activeRow < 0 || knobIndex < 0 || knobIndex > 2)
+            if (targets_.activeRow() < 0 || knobIndex < 0 || knobIndex > 2)
                 return;
-            const int slot = targetRows_[targets_.activeRow].slot;
+            const int slot = targetRows_[targets_.activeRow()].slot;
             if (slot < 0)
                 return;
             const synthyboy::ModSlotParams sp = synthyboy::modSlotParams (slot);
@@ -415,46 +376,7 @@ public:
     int bank() const noexcept { return bank_; }
     void setBank (int b) noexcept { bank_ = b == 1 ? 1 : 0; }
 
-    int listCount() const noexcept
-    {
-        const uibind::DestIndex& d = uibind::DestIndex::get();
-        return listGroup_ < 0 ? static_cast<int> (d.groups.size()) : static_cast<int> (d.choices[static_cast<size_t> (listGroup_)].size());
-    }
-    /** The choice value of entry `i` for the picker (ModUi's coding: a group is -1 - group, a destination its choice). */
-    int listChoice (int i) const noexcept
-    {
-        const uibind::DestIndex& d = uibind::DestIndex::get();
-        if (i < 0 || i >= listCount())
-            return 0;
-        return listGroup_ < 0 ? -1 - i : d.choices[static_cast<size_t> (listGroup_)][static_cast<size_t> (i)];
-    }
-    /** An entry of the list picked: a group opens its parameters, a parameter makes a new slot for the macro and stays open marking it. */
-    void listPick (int index, UiStack&, IInstanceView& v)
-    {
-        if (pageTop_ != kPageList || v.stateGeneration() != presetGeneration_ || index < 0 || index >= listCount())
-            return;
-        if (listGroup_ < 0)
-        {
-            listGroup_ = index;
-            listCurrent_ = -1;
-            listCells_.restart();
-            return;
-        }
-        addTarget (v, uibind::DestIndex::get().choices[static_cast<size_t> (listGroup_)][static_cast<size_t> (index)]);
-        listCurrent_ = index;
-    }
-    /** The header of the list (back to the groups) or the backdrop (close). */
-    void listHeader() noexcept
-    {
-        const int left = listGroup_;
-        listGroup_ = -1;
-        listCurrent_ = -1;
-        if (left >= 0)
-            listCells_.showRow (left);
-        else
-            listCells_.restart();
-    }
-    void listBackdrop (UiStack& stack) { stack.back(); }
+    /** The host popup of the list was dismissed (a tap beside it): the list page is left. */
     void closePopupList (UiStack& stack, IInstanceView& inst)
     {
         listCells_.hide (inst);
@@ -463,32 +385,43 @@ public:
     }
 
 private:
-    void hideNativeList (IInstanceView& inst)
+    // ---- the ADD TARGET list: the groups of the destinations, then the parameters of a group (NativeListCells in the host popup `nativeListOverlay`, as on the Env, LFO and Filter pages)
+    void openGroupList()
     {
-        listCells_.hide (inst);
+        listGroup_ = -1;
+        fillList();
     }
-
-    void updateNativeList (IInstanceView& inst, UiStack& stack)
+    void fillList (int focusGroup = -1)
     {
-        if (pageTop_ != kPageList || underList_ != kPageTargets || ! nativeControls_ || ! inst.nativeModTargetsSupported())
-        {
-            listCells_.hide (inst);
-            return;
-        }
         const uibind::DestIndex& d = uibind::DestIndex::get();
         listNames_.clear();
+        listCurrent_ = -1;
         if (listGroup_ < 0)
         {
             for (const std::string& g : d.groups)
                 listNames_.push_back (g.c_str());
+            listHeader_ = nullptr;
         }
         else
         {
             for (int c : d.choices[static_cast<size_t> (listGroup_)])
                 listNames_.push_back (uibind::info (synthyboy::modDestinationParamIndex (static_cast<size_t> (c))).name);
+            listHeader_ = d.groups[static_cast<size_t> (listGroup_)].c_str();
+        }
+        if (listGroup_ < 0 && focusGroup >= 0 && focusGroup < static_cast<int> (listNames_.size()))
+            listCells_.showRow (focusGroup);
+        else
+            listCells_.restart();
+    }
+    void publishNativeList (IInstanceView& inst, UiStack& stack)
+    {
+        if (pageTop_ != kPageList || underList_ != kPageTargets || ! nativeControls_)
+        {
+            listCells_.hide (inst);
+            return;
         }
         NativeListCells::Data data;
-        data.header = listGroup_ >= 0 ? d.groups[static_cast<size_t> (listGroup_)].c_str() : nullptr;
+        data.header = listHeader_;
         data.fallbackTitle = "SELECT TARGET";
         data.items = listNames_.data();
         data.count = static_cast<int> (listNames_.size());
@@ -496,9 +429,9 @@ private:
         data.headerBack = listGroup_ >= 0;
         data.allRowsOpenLevel = listGroup_ < 0;
         listCells_.publish (inst, data,
-            [&] (int row) { listPick (row, stack, inst); },
-            [&] { listBackdrop (stack); },
-            [&] { listHeader(); });
+            [&] (int index) { handle (ui::Change::indexed (kList, index, 1.0), stack, inst); },
+            [&] { handle (ui::Change::request (kListBackdrop), stack, inst); },
+            [&] { handle (ui::Change::request (kListHeader), stack, inst); });
     }
 
     // ---- the display the overlay draws itself (the title and the names are native cells of the skin)
@@ -511,25 +444,16 @@ private:
         ui::drawNativeCanvas (sb, { 0, kTabY, w_, kTabH }, holes);
     }
 
-    /** The texts and the gate the skin shows with native cells: the names of the cards, the title, the count and the hint of the targets page; the gate hides the cards page while a sub page is open. */
+    /** The texts and the gate the skin shows with native cells: the names of the cards; the gate hides the cards page while a sub page is open (the targets page writes its own texts through NativeModTargets). */
     void publishNativeText (IInstanceView& inst) const
     {
         namespace t = nativeui::nativetext;
         for (int m = 0; m < kNumMacros; ++m)
             inst.setNativeMacroText (t::MacroName0 + m, cardName (m).c_str());
-        const bool targets = pageTop_ == kPageTargets;
-        char count[32] = {};
-        if (targets)
-            std::snprintf (count, sizeof count, targets_.total == 1 ? "%d TARGET" : "%d TARGETS", targets_.total);
-        inst.setNativeMacroText (t::MacroTargetsTitle, targets ? targets_.title : "");
-        inst.setNativeMacroText (t::MacroTargetsCount, count);
-        inst.setNativeMacroText (t::MacroTargetsEmpty, targets && targets_.numRows == 0 ? "THIS SOURCE MODULATES NOTHING YET: PRESS ADD TARGET" : "");
         inst.setNativeMacroSubpage (pageTop_ != 0);
     }
 
-    // ---- the targets of one macro (the same page as the envelope's and the LFO's)
-    void selectRow (int i) noexcept { targets_.activeRow = i >= 0 && i < targets_.numRows ? i : -1; }
-
+    // ---- the targets of one macro (ModRowsPage, the same page as the envelope's, the LFO's and the filter's)
     void openTargets (int macro, UiStack& stack, const IInstanceView& v)
     {
         if (v.stateGeneration() != presetGeneration_)
@@ -547,25 +471,22 @@ private:
         const int pages = std::max (1, (total + kPerPage - 1) / kPerPage);
         targetsPageIndex_ = std::clamp (targetsPageIndex_, 0, pages - 1);
         const int first = targetsPageIndex_ * kPerPage, n = std::clamp (total - first, 0, kPerPage);
+        ModRowsPage::Entry e[kPerPage];
         for (int i = 0; i < n; ++i)
         {
             const synthyboy::ModSlotParams sp = synthyboy::modSlotParams (slots[first + i]);
             const int p = synthyboy::modDestinationParamIndex (static_cast<size_t> (std::lround (v.param (sp.destination))));
-            TargetEntry& e = targets_.rows[i];
-            std::snprintf (e.name, sizeof e.name, "%.39s", p >= 0 ? uibind::info (p).name : "-");
-            e.depth = std::clamp (static_cast<double> (v.param (sp.amount)) / 100.0, -1.0, 1.0);
-            e.bidirectional = sp.bipolar >= 0 && v.param (sp.bipolar) >= 0.5f;
-            e.bypassed = sp.bypass >= 0 && v.param (sp.bypass) >= 0.5f;
+            std::snprintf (e[i].name, sizeof e[i].name, "%.39s", p >= 0 ? uibind::info (p).name : "-");
+            e[i].source = source;
+            e[i].macro = true;
+            e[i].depth = std::clamp (static_cast<double> (v.param (sp.amount)) / 100.0, -1.0, 1.0);
+            e[i].bidirectional = sp.bipolar >= 0 && v.param (sp.bipolar) >= 0.5f;
+            e[i].bypassed = sp.bypass >= 0 && v.param (sp.bypass) >= 0.5f;
             targetRows_[i] = { slots[first + i], source };
         }
         for (int i = n; i < kPerPage; ++i)
             targetRows_[i] = {};
-        targets_.numRows = n;
-        targets_.total = total;
-        targets_.pages = pages;
-        targets_.pageIndex = targetsPageIndex_;
-        std::snprintf (targets_.title, sizeof targets_.title, "%s", cardName (macro).c_str());
-        selectRow (n > 0 ? std::min (std::max (targets_.activeRow, 0), n - 1) : -1);
+        targets_.load (e, n, cardName (macro).c_str(), ui::theme::sourceColour ("MACRO"), total, targetsPageIndex_);
     }
 
     void addTarget (IInstanceView& v, int destChoice)
@@ -577,7 +498,7 @@ private:
         const int position = uibind::targetPosition (v, source, slot);
         targetsPageIndex_ = position / kPerPage;
         loadTargets (v);
-        selectRow (position % kPerPage);
+        targets_.selectRow (position % kPerPage);
         modsDirty_ = true;
     }
 
@@ -592,123 +513,75 @@ private:
         loadTargets (v);
     }
 
-    // ---- the native bridge of the targets page (nativeui::targets): the cells the skin shows and the writes it reports
-    void hideNativeTargets (IInstanceView& inst)
+    /** The shared native bridge of the targets page (NativeModTargets): the cells, the texts and the writes it reports come back as Changes (handle). */
+    void syncNativeTargets (IInstanceView& inst, UiStack& stack)
     {
-        if (! targetsNative_)
-            return;
-        targetsNative_ = false;
-        inst.hideNativeModTargets (this);
+        const int subject = macroSource_[std::clamp (targetMacro_, 0, kNumMacros - 1)];
+        nativeTargets_.update (inst, targets_, pageTop_ == kPageTargets && nativeControls_, nativeui::targets::Macros,
+                               subject, targetRows_, [&] (ui::Change change) { handle (change, stack, inst); });
+        if (pageTop_ != kPageTargets)
+            targets_.setNativeControls (false);
+        publishNativeList (inst, stack);
     }
 
-    void updateNativeTargets (IInstanceView& inst, UiStack& stack)
+    /** What the targets page and the list hand back. */
+    void handle (const ui::Change& c, UiStack& stack, IInstanceView& v)
     {
-        namespace n = nativeui::targets;
-        const int subject = macroSource_[std::clamp (targetMacro_, 0, kNumMacros - 1)];
-        if (pageTop_ != kPageTargets || subject <= 0 || w_ != kCanvasW || h_ != kCanvasH || ! inst.nativeModTargetsSupported())
-        {
-            hideNativeTargets (inst);
+        if (! c || v.stateGeneration() != presetGeneration_)
             return;
-        }
-        targetsNative_ = true;
-        const auto bind = [&]
+        using K = ui::ChangeKind;
+        const int id = c.id;
+        if (c.kind == K::Request)
         {
-            n::State state;
-            state.owner = n::Macros;
-            state.mode = n::Targets;
-            state.presenter = this;
-            state.subject = subject;
-            state.page = targets_.pageIndex;
-            state.preset = inst.stateGeneration();
-            state.bindings[n::Back] = { 0, 0, nativeui::kFxDial };
-            state.bindings[n::Add] = { 0, 0, nativeui::kFxDial };
-            if (targets_.pages > 1)
-                state.bindings[n::Page] = { targets_.pages, state.page, nativeui::kFxDial };
-            for (int row = 0; row < targets_.numRows; ++row)
+            switch (id)
             {
-                const int slot = targetRows_[row].slot;
-                if (slot < 0)
-                    continue;
-                const auto sp = synthyboy::modSlotParams (slot);
-                if (sp.source < 0 || sp.destination < 0)
-                    continue;
-                const int src = static_cast<int> (std::lround (inst.param (sp.source)));
-                const int dest = static_cast<int> (std::lround (inst.param (sp.destination)));
-                const int route = src == subject ? dest : 0;
-                if (route <= 0)
-                    continue;
-                state.bindings[n::field (row, n::Amount)] = { sp.amount, route, nativeui::kFxDial };
-                state.bindings[n::field (row, n::Polarity)] = { sp.bipolar, route, nativeui::kFxToggle };
-                state.bindings[n::field (row, n::Active)] = { sp.bypass, route, nativeui::kFxToggle };
-                state.bindings[n::field (row, n::Remove)] = { slot, route, nativeui::kFxDial };
+                case kTargetsBack: case kListBackdrop: stack.back(); return;
+                case kTargetsAdd: underList_ = kPageTargets; stack.openDetail (kPageList); return;
+                case kListHeader: { const int leftGroup = listGroup_; listGroup_ = -1; fillList (leftGroup); return; }
+                default: break;
             }
-            inst.publishNativeModTargets (state);
-            return state;
-        };
-        const auto state = bind();
-        const auto take = [&] (int field, float& value)
-        {
-            return state.bindings[field].target >= 0 && inst.stateGeneration() == state.preset && inst.takeNativeModTarget (state, field, value);
-        };
-        float value;
-        if (take (n::Back, value))
-        {
-            hideNativeTargets (inst);
-            stack.back();
+            if (id >= kTargetsRow && id < kTargetsRow + 4 * kPerPage && (id - kTargetsRow) % 4 == 3)
+                removeTarget ((id - kTargetsRow) / 4, v);
             return;
         }
-        if (take (n::Add, value))
+        if (id == kList && c.kind == K::Index)
         {
-            hideNativeTargets (inst);
-            underList_ = kPageTargets;
-            stack.openDetail (kPageList);
-            return;
-        }
-        if (take (n::Page, value))
-        {
-            const int index = state.page + (value > 0.5f ? 1 : -1);
-            if (index >= 0 && index < targets_.pages)
+            if (pageTop_ != kPageList)
+                return;
+            if (listGroup_ < 0)
             {
-                inst.hideNativeModTargets (this);
-                targetsPageIndex_ = index;
-                loadTargets (inst);
-                bind();
+                listGroup_ = c.index;
+                fillList();
                 return;
             }
-        }
-        for (int row = 0; row < targets_.numRows; ++row)
-            if (take (n::field (row, n::Remove), value))
+            const std::vector<int>& ch = uibind::DestIndex::get().choices[static_cast<size_t> (listGroup_)];
+            if (c.index >= 0 && c.index < static_cast<int> (ch.size()))
             {
-                inst.hideNativeModTargets (this);
-                selectRow (row);
-                removeTarget (row, inst);
-                bind();
-                return;
+                addTarget (v, ch[static_cast<size_t> (c.index)]);   // written at once; the popup stays open with the row marked (AGENTS.md "Lists")
+                listCurrent_ = c.index;
             }
-        for (int row = 0; row < targets_.numRows; ++row)
+            return;
+        }
+        if (id == kTargetsPage && c.kind == K::Index)
         {
-            const int slot = targetRows_[row].slot;
+            targetsPageIndex_ = c.index;
+            loadTargets (v);
+            return;
+        }
+        if (id >= kTargetsRow && id < kTargetsRow + 4 * kPerPage)
+        {
+            const int slot = targetRows_[(id - kTargetsRow) / 4].slot;
             if (slot < 0)
-                continue;
+                return;
             const synthyboy::ModSlotParams sp = synthyboy::modSlotParams (slot);
-            if (take (n::field (row, n::Amount), value))
+            switch ((id - kTargetsRow) % 4)
             {
-                selectRow (row);
-                uibind::writeNorm (inst, sp.amount, value);
-                modsDirty_ = true;
+                case 0: if (c.kind == K::Value) uibind::writeNorm (v, sp.amount, c.value); break;
+                case 1: if (c.kind == K::Index) uibind::writePlain (v, sp.bipolar, c.index != 0 ? 1.0 : 0.0); break;
+                case 2: if (c.kind == K::Index) uibind::writePlain (v, sp.bypass, c.index != 0 ? 0.0 : 1.0); break;   // the switch says ON (active): bypassed is its opposite
+                default: break;
             }
-            if (take (n::field (row, n::Polarity), value))
-            {
-                selectRow (row);
-                uibind::writePlain (inst, sp.bipolar, value >= 0.5f ? 1.0 : 0.0);
-                modsDirty_ = true;
-            }
-            if (take (n::field (row, n::Active), value))
-            {
-                selectRow (row);
-                uibind::writePlain (inst, sp.bypass, value >= 0.5f ? 0.0 : 1.0);   // the switch says ON (active): bypassed is its opposite
-                modsDirty_ = true;
-            }
+            modsDirty_ = true;
         }
     }
 
@@ -762,7 +635,7 @@ private:
         if (pageTop_ == kPageTargets)
         {
             std::snprintf (qName_, sizeof qName_, "MACRO %d TARGETS", targetMacro_ + 1);
-            qSlots_.publish (v, targets_.numRows, std::max (0, targets_.activeRow), [this] (int row, int* t) { modRowTargets (row < kPerPage ? targetRows_[row].slot : -1, t); });
+            qSlots_.publish (v, targets_.numRows(), std::max (0, targets_.activeRow()), [this] (int row, int* t) { modRowTargets (row < kPerPage ? targetRows_[row].slot : -1, t); });
         }
         else if (pageTop_ == kPageList || pageTop_ == kPageKeyboard)   // no group: the knobs do nothing on these pages
         {
@@ -787,9 +660,9 @@ private:
     int pageTop_ = 0, underList_ = 0, listGroup_ = -1, targetMacro_ = 0, targetsPageIndex_ = 0, bank_ = 0;
     int macroParams_[kNumMacros] = { -1, -1, -1, -1, -1, -1, -1, -1 };
     int macroSource_[kNumMacros] = {};
-    Targets targets_;
+    ModRowsPage targets_ { ModRowsPage::Kind::Targets };
+    NativeModTargets nativeTargets_;
     ModRow targetRows_[kPerPage];
-    bool targetsNative_ = false;
 
     MacroNames names_;
     int editMacro_ = 0, nameDown_ = -1;
@@ -799,7 +672,8 @@ private:
     bool gestureDown_ = false;
     NativeListCells listCells_;
     std::vector<const char*> listNames_;
-    int listCurrent_ = -1;
+    int listCurrent_ = -1;   // the row just added in the open group (marked current while the popup stays open)
+    const char* listHeader_ = nullptr;
 
     QSlots qSlots_;
     char qName_[32] = "MACROS 1-4";

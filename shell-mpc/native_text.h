@@ -42,8 +42,9 @@ enum Line
     kLines
 };
 constexpr int kDrawLines = kLines - kLegacyLines;
-/** The text lines of the Macros tab (ng/drawvmm): the names of the eight cards, then the title, the count and the empty hint of the targets page of a macro. */
-enum MacroLine { MacroName0, MacroName7 = MacroName0 + 7, MacroTargetsTitle, MacroTargetsCount, MacroTargetsEmpty, kMacroLines };
+/** The text lines of the Macros tab: the names of the eight cards. The three lines after them are unused and always empty (the targets page of a macro writes the shared TargetsTitle / TargetsCount /
+    TargetsEmpty lines like every other targets page); they stay so that kMacroSubpage and every later parameter keep the index the skin binds. */
+enum MacroLine { MacroName0, MacroName7 = MacroName0 + 7, MacroUnused0, MacroUnused1, MacroUnused2, kMacroLines };
 constexpr int kLineLen = 80;
 
 template <int N>

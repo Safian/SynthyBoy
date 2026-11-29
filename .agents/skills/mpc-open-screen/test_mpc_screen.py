@@ -16,19 +16,32 @@ spec.loader.exec_module(ms)
 
 
 class FakeDevice:
-    """A simulated MPC: the project selector, then plugin screens reached through a two-page footer laid out by `profile`."""
+    """A simulated MPC: the project selector, then plugin screens reached through a footer of six cells. `style` is how the footer
+    pages: "k61" = keys 0..4 and ">", then "<" and keys 5..9; "xl" = a window of four keys between "<" and ">" (five keys and ">"
+    on the first page), moved by four."""
 
-    def __init__(self, profile, on_selector=True, view="play1", footer_page=0, unknown=False):
+    def __init__(self, profile, on_selector=True, view="play1", start=0, unknown=False, style="k61"):
         self.profile = profile
         self.on_selector = on_selector
         self.unknown = unknown              # an unknown host screen: neither the selector nor a plugin screen
         self.view = view
-        self.footer_page = footer_page
+        self.start = start                  # the first function key the footer shows
+        self.style = style
         self.taps = []
         self.sub = {}                       # function key -> the sub-tab it shows
         for v, _, key, sub in ms.TABS:
             if v == view:
                 self.sub[key] = sub
+
+    def layout(self):
+        """The six cells: "<", ">", a key number, or None."""
+        n = ms.N_KEYS
+        if self.style == "k61":
+            return [0, 1, 2, 3, 4, ">"] if self.start == 0 else ["<", 5, 6, 7, 8, 9]
+        if self.start == 0:
+            return [0, 1, 2, 3, 4, ">"]
+        keys = [k for k in range(self.start, self.start + 4) if k < n]
+        return ["<"] + keys + [None] * (4 - len(keys)) + [">" if self.start + 4 < n else None]
 
     # ---- what mpc-screen.py may call
     def status(self):
@@ -42,6 +55,12 @@ class FakeDevice:
     def screenshot(self, name):
         return "/nonexistent/%s.png" % name
 
+    def footer(self):
+        if self.on_selector or self.unknown:
+            raise AssertionError("the footer was read where no footer is")
+        shown = next(k for v, _, k, _ in ms.TABS if v == self.view)
+        return ["arrow" if c in ("<", ">") else "empty" if c is None else "active" if c == shown else "key" for c in self.layout()]
+
     def tap(self, x, y):
         self.taps.append((x, y))
         if self.unknown:
@@ -53,20 +72,17 @@ class FakeDevice:
             return
         if y != p["key_y"] or x not in p["footer_x"]:
             return
-        cell = list(p["footer_x"]).index(x)
-        if self.footer_page == 0:
-            if cell == 5:
-                self.footer_page = 1
-                return
-            key = cell
-        else:
-            if cell == 0:
-                self.footer_page = 0
-                return
-            key = 5 + cell - 1
-        subs = sorted(s for v, _, k, s in ms.TABS if k == key)
-        if not subs:
+        cell = self.layout()[list(p["footer_x"]).index(x)]
+        if cell is None:
             return
+        if cell == ">":
+            self.start = 5 if self.style == "k61" else min(self.start + (5 if self.start == 0 else 4), ms.N_KEYS - 4)
+            return
+        if cell == "<":
+            self.start = 0 if self.style == "k61" else max(0, self.start - 4)
+            return
+        key = cell
+        subs = sorted(s for v, _, k, s in ms.TABS if k == key)
         shown_key = next(k for v, _, k, _ in ms.TABS if v == self.view)
         if shown_key == key:
             self.sub[key] = subs[(subs.index(self.sub.get(key, 0)) + 1) % len(subs)]
@@ -86,7 +102,7 @@ class Profiles(unittest.TestCase):
             for field in ("host", "verified", "rotation", "footer_x", "key_y", "recent_project", "ref"):
                 self.assertIn(field, p, "%s lacks %s" % (name, field))
             self.assertEqual(len(p["footer_x"]), 6)
-            self.assertIn(p["rotation"], ("cw90", "none"))
+            self.assertIn(p["rotation"], ("cw90", "ccw90", "none"))
             self.assertIsInstance(p["verified"], bool)
 
     def test_k61_keeps_the_values_proven_on_the_device(self):
@@ -99,10 +115,10 @@ class Profiles(unittest.TestCase):
         self.assertEqual(tuple(p["recent_project"]), (187, 640))
         self.assertEqual(p["ref"], "select-project-ref.png")
 
-    def test_xl_is_marked_unverified(self):
+    def test_xl_profile(self):
         p = ms.PROFILES["xl"]
         self.assertEqual(p["host"], "root@192.168.0.126")
-        self.assertFalse(p["verified"])
+        self.assertEqual(p["rotation"], "ccw90")
         self.assertEqual(p["ref"], "select-project-ref-xl.png")
 
 
@@ -113,10 +129,10 @@ class Navigation(unittest.TestCase):
         self.assertEqual(got, dev.view)
         return dev, got
 
-    def test_every_screen_from_the_selector_on_both_profiles(self):
-        for name in ("k61", "xl"):
+    def test_every_screen_from_the_selector_with_both_footer_styles(self):
+        for name, style in (("k61", "k61"), ("xl", "xl")):
             for view, tab, _, _ in ms.TABS:
-                dev, got = self.reach(ms.PROFILES[name], view)
+                dev, got = self.reach(ms.PROFILES[name], view, style=style)
                 self.assertEqual(got, view, "%s: %s" % (name, view))
                 self.assertLess(len(dev.taps), 30, "%s: %s took %d taps" % (name, view, len(dev.taps)))
 
@@ -125,12 +141,13 @@ class Navigation(unittest.TestCase):
             _, got = self.reach(ms.PROFILES["k61"], wanted)
             self.assertEqual(got, view)
 
-    def test_from_any_screen_and_a_footer_page_that_differs_from_the_shown_screen(self):
-        p = ms.PROFILES["k61"]
-        for start, page in (("voice", 0), ("osca", 1), ("filter2", 0), ("macros", 1)):
-            for target in ("play1", "oscnoise", "lfo8", "rnd4", "fx", "filtervelo", "tuning"):
-                dev, got = self.reach(p, target, on_selector=False, view=start, footer_page=page)
-                self.assertEqual(got, target, "%s (footer page %d) -> %s" % (start, page, target))
+    def test_from_any_screen_and_any_footer_page(self):
+        for style, starts in (("k61", (0, 5)), ("xl", (0, 2, 5, 6))):
+            for start_view in ("voice", "osca", "filter2", "macros", "lfo9"):
+                for start in starts:
+                    for target in ("play1", "oscnoise", "lfo8", "rnd4", "fx", "filtervelo", "tuning"):
+                        dev, got = self.reach(ms.PROFILES["k61"], target, on_selector=False, view=start_view, start=start, style=style)
+                        self.assertEqual(got, target, "%s: %s (footer from key %d) -> %s" % (style, start_view, start, target))
 
     def test_the_profile_coordinates_are_used_not_constants(self):
         p = dict(ms.PROFILES["k61"], footer_x=(50, 250, 450, 650, 850, 1050), key_y=700, recent_project=(300, 500))
@@ -158,6 +175,29 @@ class Navigation(unittest.TestCase):
         self.assertEqual(dev.taps, [])
 
 
+class Footer(unittest.TestCase):
+    """read_footer: the cells from the pixels measured on both devices."""
+
+    def picture(self, cells):
+        from PIL import Image
+        p = ms.PROFILES["k61"]
+        im = Image.new("RGB", (1280, 800), (0, 0, 0))
+        for x, cell in zip(p["footer_x"], cells):
+            if cell == "arrow":
+                for dx in range(-99, 100):
+                    for dy in range(-20, 21):
+                        im.putpixel((x + dx, p["key_y"] + dy), (23, 23, 23))
+            elif cell in ("key", "active"):
+                for dx in range(-90, 91):
+                    im.putpixel((x + dx, p["key_y"] - 28), (211, 17, 69) if cell == "active" else (36, 36, 40))
+        return im
+
+    def test_cells_are_read_back(self):
+        for cells in (["active", "key", "key", "key", "key", "arrow"], ["arrow", "key", "key", "active", "key", "arrow"],
+                      ["arrow", "key", "key", "key", "key", "key"], ["key", "active", "key", "key", "empty", "empty"]):
+            self.assertEqual(ms.read_footer(self.picture(cells), ms.PROFILES["k61"]), cells)
+
+
 class RawFrames(unittest.TestCase):
     """drmgrab prints `<w> <h> <pitch> <fourcc> <hex>\\n` and then h rows of pitch bytes, 4 bytes per pixel in B, G, R, X order."""
 
@@ -183,6 +223,14 @@ class RawFrames(unittest.TestCase):
         self.assertEqual(im.size, (h, w))
         for X, Y in ((0, 0), (3, 5), (1, 2)):
             sx, sy = Y, h - 1 - X
+            self.assertEqual(im.getpixel((X, Y)), ((sx + sy) % 256, sy * 20 % 256, sx * 10 % 256))
+
+    def test_ccw90_is_the_other_quarter_turn(self):
+        w, h = 6, 4
+        im = ms.decode_raw(self.frame(w, h, 32), "ccw90")
+        self.assertEqual(im.size, (h, w))
+        for X, Y in ((0, 0), (3, 5), (1, 2)):
+            sx, sy = w - 1 - Y, X
             self.assertEqual(im.getpixel((X, Y)), ((sx + sy) % 256, sy * 20 % 256, sx * 10 % 256))
 
     def test_a_broken_header_is_refused(self):
