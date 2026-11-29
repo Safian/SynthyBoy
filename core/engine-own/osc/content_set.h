@@ -55,8 +55,8 @@ struct ContentSet
     ContentSet (const ContentSet&) = delete;
     ContentSet& operator= (const ContentSet&) = delete;
 
-    /** Decodes `content` with `store` (null store: only what needs no file). Not real time. */
-    static std::unique_ptr<ContentSet> build (const StateContent& content, const IContentStore* store);
+    /** Decodes `content` with `store` (null store: only what needs no file). `spectralMask` bits 0..3 gate spectral::Analysis::build for osc 1..4. Not real time. */
+    static std::unique_ptr<ContentSet> build (const StateContent& content, const IContentStore* store, unsigned spectralMask = 0xFu);
 };
 
 /** A drawn curve (points with power) sampled at 257 positions. */

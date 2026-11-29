@@ -4060,6 +4060,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
             synthyboy_mpc::noteDiagnostics().setTierTrimDb (trimDb);
         }
 
+        inst->macroNamesDue.store (false, std::memory_order_relaxed);   // effSetProgram calls audioMasterUpdateDisplay synchronously below
         inst->playSelectFirstActiveOsc();
         inst->preparePlayPresentation();
         inst->currentProgram.store (prog, std::memory_order_relaxed);

@@ -492,8 +492,12 @@ std::unique_ptr<Wavetable> WavetableRegistry::Impl::tryReadCache (const std::str
         }
 
         wt->data.resize (dataCount);
+#if defined(__LITTLE_ENDIAN__) || (defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__)
+        std::memcpy (wt->data.data(), payload + cur, static_cast<size_t> (dataCount) * 2u);
+#else
         for (uint32_t i = 0; i < dataCount; ++i, cur += 2u)
             wt->data[i] = static_cast<int16_t> (getU16LE (payload + cur));
+#endif
 
         touchFileMtime (path);
         cacheHits.fetch_add (1u, std::memory_order_relaxed);

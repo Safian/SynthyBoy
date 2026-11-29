@@ -212,6 +212,12 @@ OwnEngine::OwnEngine() : fxReverbForceIndex (findParamIndex (hashKey ("reverb.fo
             const ParamInfo* info = findParamByKey (kWtKeys[i]);
             wtParamIdx[i] = info != nullptr ? findParamIndex (info->id) : -1;
         }
+        static const char* const kOscTypeKeys[4] = { "osc1.type", "osc2.type", "osc3.type", "osc4.type" };
+        for (int i = 0; i < 4; ++i)
+        {
+            const ParamInfo* info = findParamByKey (kOscTypeKeys[i]);
+            oscTypeParamIdx[i] = info != nullptr ? findParamIndex (info->id) : -1;
+        }
         static const char* const kMorphKeys[4] = { "osc1.morph.type", "osc2.morph.type", "osc3.morph.type", "osc4.morph.type" };
         for (int i = 0; i < 4; ++i)
         {
@@ -383,7 +389,7 @@ std::shared_ptr<const ContentSet> OwnEngine::preparedOscContent()
 
 void OwnEngine::rebuildContent()
 {
-    publishContent (ContentSet::build (contentState, contentStore));
+    publishContent (ContentSet::build (contentState, contentStore, spectralOscMask()));
 }
 
 void OwnEngine::setContent (const StateContent& content)
@@ -473,6 +479,20 @@ bool OwnEngine::storeParamAt (int i, float plain) noexcept
                     else
                         requestBuiltinWavetableSpectrum (choice);
                 }
+            }
+            break;
+        }
+    for (int o = 0; o < 4; ++o)
+        if (oscTypeParamIdx[o] == i)
+        {
+            if (prepared && ! realtimeFlag && static_cast<int> (v + 0.5f) == kOscTypeSpectral)
+            {
+                if (auto cs = preparedOscContent())
+                    if (cs->sample[o].valid && ! cs->sample[o].analysis.valid())
+                    {
+                        std::lock_guard<std::mutex> lock (contentWriterMutex);
+                        rebuildContent();
+                    }
             }
             break;
         }
@@ -748,6 +768,15 @@ unsigned OwnEngine::wavetableMaskOfParams() const noexcept
     for (int k = 0; k < 8; ++k)
         if (wtParamIdx[k] >= 0)
             mask |= 1u << std::clamp (static_cast<int> (params[static_cast<size_t> (wtParamIdx[k])].load (std::memory_order_relaxed) + 0.5f), 0, kNumWavetableChoices - 1);
+    return mask;
+}
+
+unsigned OwnEngine::spectralOscMask() const noexcept
+{
+    unsigned mask = 0;
+    for (int o = 0; o < 4; ++o)
+        if (oscTypeParamIdx[o] >= 0 && static_cast<int> (params[static_cast<size_t> (oscTypeParamIdx[o])].load (std::memory_order_relaxed) + 0.5f) == kOscTypeSpectral)
+            mask |= 1u << o;
     return mask;
 }
 

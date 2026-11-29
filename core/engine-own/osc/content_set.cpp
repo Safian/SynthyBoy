@@ -61,7 +61,7 @@ std::vector<float> sampleCurve513 (const std::vector<ContentPoint>& pts)
     return sampleCurveN (pts, 513);
 }
 
-std::unique_ptr<ContentSet> ContentSet::build (const StateContent& content, const IContentStore* store)
+std::unique_ptr<ContentSet> ContentSet::build (const StateContent& content, const IContentStore* store, unsigned spectralMask)
 {
     auto set = std::make_unique<ContentSet>();
     for (const ContentRemap& r : content.remaps)
@@ -100,15 +100,17 @@ std::unique_ptr<ContentSet> ContentSet::build (const StateContent& content, cons
     {
         // one set of rules for every wavetable file (wavetable_file.h): the frame conventions, the `clm ` chunk, a single cycle of any length, the size limits; a file that follows the
         // convention (2048 samples per frame) decodes to the same samples as it always did. A refused file is a missing table: the saw plays (docs/MPC.md "Wavetable browser").
-        if (w.osc < 1 || w.osc > 4 || !store->readFileBounded (w.ref, bytes, kMaxWavetableFileBytes, nullptr))
+        if (w.osc < 1 || w.osc > 4)
             continue;
         bool createdNew = false;
         std::shared_ptr<const Wavetable> wt;
         const std::string refKey = WavetableRegistry::keyForContentRef (w.ref.sha256);
         if (! refKey.empty())
         {
-            wt = WavetableRegistry::instance().getOrBuildWith (refKey, [&bytes] () -> std::unique_ptr<Wavetable>
+            wt = WavetableRegistry::instance().getOrBuildWith (refKey, [store, &w, &bytes] () -> std::unique_ptr<Wavetable>
             {
+                if (! store->readFileBounded (w.ref, bytes, kMaxWavetableFileBytes, nullptr))
+                    return nullptr;
                 const WavetableParse parsed = parseWavetableWav (bytes.data(), bytes.size());
                 if (! parsed.ok)
                     return nullptr;
@@ -117,6 +119,8 @@ std::unique_ptr<ContentSet> ContentSet::build (const StateContent& content, cons
         }
         else
         {
+            if (! store->readFileBounded (w.ref, bytes, kMaxWavetableFileBytes, nullptr))
+                continue;
             const WavetableParse parsed = parseWavetableWav (bytes.data(), bytes.size());
             if (! parsed.ok)
                 continue;
@@ -176,7 +180,7 @@ std::unique_ptr<ContentSet> ContentSet::build (const StateContent& content, cons
         dst.manualSlices = s.slices;
         dst.onsets = dst.data.detectOnsets (256);
         set->bytes += static_cast<size_t> (dst.data.numFrames()) * 2 * sizeof (float) * 2;
-        if (s.osc <= 4)
+        if (s.osc <= 4 && ((spectralMask >> (s.osc - 1)) & 1u) != 0)
         {
             dst.analysis.build (dst.view);
             set->bytes += static_cast<size_t> (dst.analysis.numFrames()) * static_cast<size_t> (dst.analysis.channels()) * 3 * spectral::kBins * sizeof (float);
