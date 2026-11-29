@@ -52,7 +52,7 @@ inline std::string title (int p, int n)
 {
     if (p == 0)
     {
-        static const char* const kOscTitles[kOscSelections] = { "SUB", "OSC A", "OSC B", "OSC C", "NOISE" };
+        static const char* const kOscTitles[kOscSelections] = { "OSC A", "OSC B", "OSC C", "OSC D", "NOISE" };
         return kOscTitles[std::clamp (n, 1, kOscSelections) - 1];
     }
     static const char* const kNames[kPanels] = { "OSC ", "ENV ", "LFO " };

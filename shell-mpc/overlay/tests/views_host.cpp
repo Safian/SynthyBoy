@@ -105,8 +105,8 @@ int main()
         synthyboy::FilterResponse::readoutIndices (1, f1);
         synthyboy::FilterResponse::readoutIndices (2, f2);
         std::vector<int> expected;
-        // Play and all three standalone OSC tabs share these slices in layout order.
-        for (int osc = 1; osc <= 3; ++osc)
+        // Play and all four standalone OSC tabs share these slices in layout order.
+        for (int osc = 1; osc <= 4; ++osc)
         {
             synthyboy::OscCycle::readoutIndices (osc, o);
             expected.insert (expected.end(), o, o + 4);
@@ -114,7 +114,7 @@ int main()
         // The Filter tabs share one pair of values per filter.
         expected.insert (expected.end(), f1, f1 + 2);
         expected.insert (expected.end(), f2, f2 + 2);
-        check (t == expected, "Play, OSC and Filter share sixteen readout targets in layout order");
+        check (t == expected, "Play, OSC and Filter share twenty readout targets in layout order");
     }
     // ---- the Filter 1 view ----------------------------------------------------------------------------------------------------------------------------------------
     {
@@ -244,8 +244,8 @@ int main()
         Plain p;
         OscDisplay v (10.0);
         ViewCounters counters;
-        const int sel = 3;   // the selector's number of oscillator B (osc2)
-        auto tg = [] (float a, float b, float c, float d) { static float t[12]; std::fill (t, t + 12, -1.0f); t[4] = a; t[5] = b; t[6] = c; t[7] = d; return t; };   // the readout values of the three oscillators: B's are 4 .. 7
+        const int sel = 2;   // the selector's number of oscillator B (osc2)
+        auto tg = [] (float a, float b, float c, float d) { static float t[16]; std::fill (t, t + 16, -1.0f); t[4] = a; t[5] = b; t[6] = c; t[7] = d; return t; };   // the readout values of the four oscillators: B's are 4 .. 7
         auto upd = [&] (const float* t, double ms) { return v.update (p.inst, sel, t, nullptr, ms, counters); };
         p.inst.set ("osc2.on", 1.0f);
         p.inst.set ("osc2.type", 0.0f);
@@ -728,7 +728,7 @@ int main()
     // ---- the Play view: its three data sources follow the selectors, one panel at a time --------------------------------------------------------------------------
     {
         FakeInstance inst;
-        for (int k = 1; k <= 3; ++k)
+        for (int k = 1; k <= 4; ++k)
         {
             inst.set (("osc" + std::to_string (k) + ".on").c_str(), 1.0f);
             inst.set (("osc" + std::to_string (k) + ".wavetable").c_str(), static_cast<float> (k));
@@ -756,7 +756,7 @@ int main()
         for (int k = 2; k <= 6; ++k) { inst.playSel[1] = k; changed = step() && changed; env.insert (v.panelHash (1)); otherPanelsStill = otherPanelsStill && v.selection (1) == k; }
         for (int k = 2; k <= 10; ++k) { inst.playSel[2] = k; changed = step() && changed; lfo.insert (v.panelHash (2)); otherPanelsStill = otherPanelsStill && v.selection (2) == k; }
         check (changed, "every selector change makes the view ask for a new picture at once (no wait for the compute budget)");
-        check (osc.size() == 5 && env.size() == 6 && lfo.size() == 10, "the data hash of a panel is different for every instance: Sub, A, B, C, Noise, 6 envelopes, 10 LFOs (" + std::to_string (osc.size()) + " / " + std::to_string (env.size()) + " / " + std::to_string (lfo.size()) + ")");
+        check (osc.size() == 5 && env.size() == 6 && lfo.size() == 10, "the data hash of a panel is different for every instance: A, B, C, D, Noise, 6 envelopes, 10 LFOs (" + std::to_string (osc.size()) + " / " + std::to_string (env.size()) + " / " + std::to_string (lfo.size()) + ")");
         check (otherPanelsStill, "a selector changes its own panel's selection (the other panels keep theirs)");
         // a parameter of the selected instance moves the picture, a parameter of another instance does not
         inst.playSel[1] = 3;
@@ -842,7 +842,7 @@ int main()
         }
         synthyboy_mpc::ui::theme::setDetail (1);
         UiStack playStack;
-        inst.playSel[0] = 2;   // Osc A (osc1)
+        inst.playSel[0] = 1;   // Osc A (osc1)
         inst.set ("osc1.on", 1.0f);
         inst.set ("osc1.type", 0.0f);
         inst.set ("osc1.wavetable", static_cast<float> (playTable));
@@ -919,7 +919,7 @@ int main()
         UiStack stack;
         stack.openFull (OscPageUi::kElementPage);
         page::Input pin;
-        pin.instance = 2;   // Osc A
+        pin.instance = 1;   // Osc A
         double now = 100.0;
         page.update (inst, stack, now, pin);
         const synthyboy_mpc::ui::Rect tr = page.wave3dToggleRect();
