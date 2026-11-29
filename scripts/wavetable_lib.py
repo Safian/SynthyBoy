@@ -314,8 +314,8 @@ def clean_recipe(r):
     if cat is not None:
         out["category"] = cat
     fr = r.get("frames", 64)
-    if not isinstance(fr, int) or isinstance(fr, bool) or not 2 <= fr <= 64:
-        errors.append("frames: an integer 2 .. 64")
+    if not isinstance(fr, int) or isinstance(fr, bool) or not 2 <= fr <= 256:
+        errors.append("frames: an integer 2 .. 256")
         fr = 64
     out["frames"] = fr
     seed = r.get("seed", "")
@@ -897,8 +897,12 @@ def measures(samples):
     pn = p / np.maximum(p.sum(axis=1, keepdims=True), 1e-18)
     eff = np.exp(-np.sum(pn * np.log(pn + 1e-18), axis=1))      # effective number of harmonics (exp of the entropy)
     env = envelope(fr)
-    d = np.sqrt(np.mean((env[1:] - env[:-1]) ** 2, axis=1)) if nfr > 1 else np.zeros(1)
-    dw = np.sqrt(np.mean((fr[1:] - fr[:-1]) ** 2, axis=1)) / (0.5 * (rms[1:] + rms[:-1]) + 1e-12) if nfr > 1 else np.zeros(1)     # waveform step: RMS difference of neighbouring frames / their RMS
+    # the steps are measured between the frames at the scan positions of a 64 frame table (u = k / 63): a table with more frames samples the same scan more finely, so a step that is an event of the scan
+    # (a harmonic coming in) keeps its size while a smooth change shrinks; measured on the 64 positions, a 256 frame table scores as its 64 frame version (the jump limit stays one rule for every length)
+    sub = np.unique(np.round(np.linspace(0, nfr - 1, 64)).astype(int)) if nfr > 64 else np.arange(nfr)
+    es, fs, rs = env[sub], fr[sub], rms[sub]
+    d = np.sqrt(np.mean((es[1:] - es[:-1]) ** 2, axis=1)) if len(sub) > 1 else np.zeros(1)
+    dw = np.sqrt(np.mean((fs[1:] - fs[:-1]) ** 2, axis=1)) / (0.5 * (rs[1:] + rs[:-1]) + 1e-12) if len(sub) > 1 else np.zeros(1)     # waveform step: RMS difference of neighbouring frames / their RMS
     mv_env = float(np.max(np.sqrt(np.mean((env - env[0]) ** 2, axis=1))))                                   # farthest any frame is from frame 0, dB (RMS over the 32 bands)
     mv_wave = float(np.max(np.sqrt(np.mean((fr - fr[0]) ** 2, axis=1)) / (rms[0] + 1e-12)))                 # same for the waveform, relative to the RMS of frame 0
     alias = 10 * np.log10(np.max(np.sum(p[:, 383:], axis=1) / np.maximum(p.sum(axis=1), 1e-18)) + 1e-12)

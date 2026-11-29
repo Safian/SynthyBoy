@@ -1,0 +1,23 @@
+{
+ "schema": "synthyboy-wavetable-recipe/1",
+ "title": "Saw Harmonic Build",
+ "category": "Analog",
+ "description": "A saw built up harmonic by harmonic: from the fundamental alone to 300 harmonics, each new one fading in.",
+ "frames": 256,
+ "seed": "sw-build",
+ "source": {
+  "type": "additive",
+  "params": {
+   "count": {
+    "law": "curve",
+    "to": 300,
+    "from": 1,
+    "power": 2.2
+   },
+   "rolloff": 1
+  }
+ },
+ "post": {
+  "limit": 360
+ }
+}

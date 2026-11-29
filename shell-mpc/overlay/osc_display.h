@@ -1,7 +1,12 @@
 // SynthyBoy - MPC overlay: the DISPLAY of the oscillator UI, shared by the Play page (the compact view of the oscillator third) and the pages of the OSC tab (osc_page.h): the data of
-// the picture of the instance a selector names (Sub, A, B, C, Noise) and its drawing in a rectangle (ui/display.h). The data: the cycle of a wavetable with the frames behind it and a faint spectrum, the
-// min / max overview of a sample, multisample or granular oscillator, the colour of the noise, the waveform of the sub oscillator; and the live read-outs of the engine (the read heads and grains,
-// the phases of the sub, the read head of a sample noise). One implementation: nothing of it is kept twice.
+// the picture of the instance a selector names (Sub, A, B, C, Noise) and its drawing in a rectangle (ui/display.h). The data: the cycle of a wavetable (the dimmed ghost table when off) with the frames of
+// its table by the view `IInstanceView::tabView(kTabViewWaveView)` names: 0 = 2D, only the current wave (NO frames are computed; a probe of a few frames, on a change of the table only, tells the toggle whether
+// the table has frames that differ), 1 = STACK (`Detail::stackFrames` 7/3 frames), 2 = WATERFALL (`Detail::stackFrames3d` 24/12 frames). A change of the view is an ANIMATION (token `wave3dSwitchMs`, smoothstep):
+// the two weights of the frame views (ui::display::Data stackWeight / fallWeight) move from where they are to the new view's; the frames the animation needs are computed when it starts, the frames of
+// a view that has faded out are dropped when it ends; while it runs the data is drawn hot (not cached) and every update reports a change (so the page asks for a picture each frame, and the page's scene hash
+// follows). The toggle of the OSC page cycles `kWaveViewCycle`. Also a faint spectrum, the min / max overview of a sample, multisample
+// or granular oscillator, the colour of the noise, the waveform of the sub oscillator; and the live read-outs of the engine (the read heads and grains, the phases of the sub, the read head of a
+// sample noise). One implementation: nothing of it is kept twice.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
@@ -30,6 +35,28 @@ class OscDisplay
 public:
     static constexpr int kOscs = 3;                 // the wavetable oscillators of the own engine (their readout targets: 4 each)
     static constexpr int kDisplayPoints = 256;      // the points of a min / max overview (two polylines of this many vertices)
+    static constexpr double kStaleMs = 500.0;       // an update after a longer gap means the page was not on screen: a changed view is adopted at once, not animated
+    static constexpr int kProbeFrames = 5;          // frames of the table (0, 25, 50, 75, 100 %) that tell whether it has frames that differ while no view computes frames (2D)
+    /** The wave views (the values of `tabView (kTabViewWaveView)`): 0 = 2D (the current wave only), 1 = STACK, 2 = WATERFALL. The toggle of the OSC page steps through this list in this order (the ONE place that defines it). */
+#if defined(__arm__) && ! defined(__aarch64__)
+    // 32 bit devices (MPC Key 61): 2D and STACK only (owner, 2026-11-29). Measured on the Key 61 during a FRAME sweep: the WATERFALL costs a mean of
+    // 23.9 ms per picture (78 % of the pictures at 10 ms or more, the slowest 55 ms, 14 % of a core) against 5.7 ms in 2D and 7.4 ms in STACK
+    // (docs/dsp-knowledge/mpc-display.md, "3D wavetable waterfall on the Key 61"). A stored view 2 is shown as STACK (the clamp in update()).
+    static constexpr int kWaveViewCycle[] = { 0, 1 };
+#else
+    static constexpr int kWaveViewCycle[] = { 0, 1, 2 };
+#endif
+    static constexpr int kWaveViews = static_cast<int> (sizeof (kWaveViewCycle) / sizeof (kWaveViewCycle[0]));
+    /** The view after `view` in the cycle (a value outside the list gives its first). */
+    static constexpr int waveViewNext (int view) noexcept
+    {
+        for (int i = 0; i < kWaveViews; ++i)
+            if (kWaveViewCycle[i] == view)
+                return kWaveViewCycle[(i + 1) % kWaveViews];
+        return kWaveViewCycle[0];
+    }
+    /** The name of a view as the toggle labels it (the toggle shows the NEXT view's name): "2D", "STACK", "3D". */
+    static constexpr const char* waveViewName (int view) noexcept { return view == 1 ? "STACK" : (view == 2 ? "3D" : "2D"); }
 
     explicit OscDisplay (double fixedCostMs = -1.0)
     {
@@ -80,6 +107,19 @@ public:
             have_ = false;
             changed = true;
         }
+        const int view = std::clamp (inst.tabView (IInstanceView::kTabViewWaveView), 0, kWaveViews - 1);
+        if (view != view_)
+        {
+            // the first picture of a display adopts the view, and so does a display that was not updated for a while (its page was not on screen: the change happened elsewhere); a change seen live animates
+            const bool first = view_ < 0 || nowMs - lastUpdateMs_ > kStaleMs;
+            view_ = view;
+            startSwitch (nowMs, ! first);
+            forced_ = true;
+            have_ = false;
+            changed = true;
+        }
+        if (stepSwitch (nowMs))
+            changed = true;   // the weights moved (or arrived): the picture is described again
         if (sel_ == playosc::kSub)
         {
             const bool data = group_->read (inst) || ! have_ || forced_;
@@ -87,6 +127,8 @@ public:
             {
                 fillSub (static_cast<int> (std::lround (group_->value ("sub.waveform"))), group_->value ("sub.phase"));
                 stackN_ = 0;
+                fallN_ = 0;
+                hasMultiFrame_ = false;
                 const bool enabled = group_->value ("sub.on") >= 0.5f;
                 kind_ = enabled ? synthyboy::OscCycle::Kind::wavetable : synthyboy::OscCycle::Kind::off;
                 ghost_ = enabled ? synthyboy::OscCycle::Kind::off : synthyboy::OscCycle::Kind::wavetable;
@@ -137,43 +179,62 @@ public:
                 kind_ = res_.kind;
                 // an oscillator that is switched off: the picture of its current content (the table, the sample), drawn dim with a small OFF tag, not an empty display (`kind ()` stays off)
                 ghost_ = synthyboy::OscCycle::Kind::off;
+                synthyboy::ParamValues ghostValues;
+                const synthyboy::ParamValues* stackValues = &group_->values();
                 if (kind_ == synthyboy::OscCycle::Kind::off)
                 {
                     const synthyboy::ParamInfo* on = synthyboy::findParamByKey (osc == 4 ? "noise.on" : ("osc" + std::to_string (osc) + ".on").c_str());
                     if (on != nullptr)
                     {
-                        synthyboy::ParamValues shown = group_->values();
-                        shown.plain[on - synthyboy::paramTable()] = 1.0f;
-                        const synthyboy::OscCycle::Result g = oc_->computeDisplay (shown, req, cycle_.data(), cycleMax_.data(), displayPoints_);
+                        ghostValues = group_->values();
+                        ghostValues.plain[on - synthyboy::paramTable()] = 1.0f;
+                        const synthyboy::OscCycle::Result g = oc_->computeDisplay (ghostValues, req, cycle_.data(), cycleMax_.data(), displayPoints_);
                         if (g.kind != synthyboy::OscCycle::Kind::off && g.kind != synthyboy::OscCycle::Kind::other)
                         {
                             res_ = g;
                             ghost_ = g.kind;
+                            stackValues = &ghostValues;
                         }
                     }
                 }
                 // The frames behind the main trace override its frame position,
                 // but must still follow content, warp, morph and every other edit.
-                const int detailFrames = ui::theme::D().stackFrames;
-                const int stackFrames = wt && kind_ == synthyboy::OscCycle::Kind::wavetable && detailFrames >= 2 ? detailFrames : 0;
-                if (stackFrames > 0)
+                const synthyboy::OscCycle::Kind shownKind = kind_ == synthyboy::OscCycle::Kind::off ? ghost_ : kind_;
+                const bool framesKind = wt && shownKind == synthyboy::OscCycle::Kind::wavetable;
+                // the frames the shown blend needs: a view's frames while its weight is above 0 or it is the view; none in 2D (the compute is saved)
+                const int wantStack = framesKind && (view_ == 1 || wStack_ > 0.0f) && ui::theme::D().stackFrames >= 2
+                    ? std::min (ui::theme::D().stackFrames, ui::display::kMaxStack) : 0;
+                const int wantFall = framesKind && (view_ == 2 || wFall_ > 0.0f) && ui::theme::D().stackFrames3d >= 2
+                    ? std::min (ui::theme::D().stackFrames3d, ui::display::kMaxStack) : 0;
+                const bool shapeChanged = forced_ || newContent || stackN_ != wantStack || fallN_ != wantFall
+                    || group_->changedExcept (frameIndex_) || std::memcmp (t + 1, lastTargets_ + 1, 3 * sizeof (float)) != 0;
+                if (shapeChanged)
                 {
-                    const bool shapeChanged = forced_ || newContent || stackN_ != stackFrames
-                        || group_->changedExcept (frameIndex_) || std::memcmp (t + 1, lastTargets_ + 1, 3 * sizeof (float)) != 0;
-                    if (shapeChanged)
+                    computeFrames (stack_, wantStack, *stackValues, req);
+                    computeFrames (fall_, wantFall, *stackValues, req);
+                    if (framesKind && wantStack == 0 && wantFall == 0)
                     {
-                        stack_.resize (static_cast<size_t> (stackFrames));
-                        for (int k = 0; k < stackFrames; ++k)
-                        {
-                            auto& points = stack_[static_cast<size_t> (k)];
-                            points.resize (static_cast<size_t> (displayPoints_));
-                            synthyboy::OscCycle::Request fixed = req;
-                            fixed.framePercent = 100.0f * static_cast<float> (k) / static_cast<float> (stackFrames - 1);
-                            oc_->computeDisplay (group_->values(), fixed, points.data(), nullptr, displayPoints_);
-                        }
+                        // no view shows frames (2D): a few frames of the table only to know whether it has any that differ (the toggle is shown for those), on a change of the table, not of the position
+                        computeFrames (probe_, kProbeFrames, *stackValues, req);
+                        const float* ptrs[kProbeFrames] {};
+                        for (int k = 0; k < kProbeFrames; ++k)
+                            ptrs[k] = probe_[static_cast<size_t> (k)].data();
+                        hasMultiFrame_ = ui::display::framesDiffer (cycle_.data(), ptrs, kProbeFrames, std::min (displayPoints_, ui::display::kMaxPoints));
                     }
                 }
-                stackN_ = stackFrames;
+                stackN_ = wantStack;
+                fallN_ = wantFall;
+                if (! framesKind)
+                    hasMultiFrame_ = false;
+                else if (stackN_ >= 2 || fallN_ >= 2)
+                {
+                    const float* ptrs[ui::display::kMaxStack] {};
+                    const auto& frames = stackN_ >= 2 ? stack_ : fall_;
+                    const int count = stackN_ >= 2 ? stackN_ : fallN_;
+                    for (int k = 0; k < count; ++k)
+                        ptrs[k] = frames[static_cast<size_t> (k)].data();
+                    hasMultiFrame_ = ui::display::framesDiffer (cycle_.data(), ptrs, count, std::min (displayPoints_, ui::display::kMaxPoints));
+                }
                 if (snapshot.prepared)
                     oc_->setPreparedContent (nullptr);   // hidden oscillator pages retain the plotted points, not a previous preset's decoded samples and analysis
                 if (wt)
@@ -228,7 +289,8 @@ public:
                 changed = true;
             }
         }
-        const bool hot = nowMs - dataMs_ < 350.0;
+        lastUpdateMs_ = nowMs;
+        const bool hot = animating_ || nowMs - dataMs_ < 350.0;   // a view switch draws the data with the picture too (nothing gains by caching a picture that changes every frame)
         if (hot != hot_)
         {
             hot_ = hot;
@@ -239,12 +301,30 @@ public:
 
     bool valid() const noexcept { return have_; }
     int selection() const noexcept { return sel_; }
+    /** The view the display is at (or animating to): 0 = 2D, 1 = STACK, 2 = WATERFALL (-1 before the first update). */
+    int view() const noexcept { return view_; }
+    /** A view switch is running (the weights are between the old view's and the new view's). */
+    bool animating() const noexcept { return animating_; }
+    /** The weights of the two frame views as the picture is drawn with them now (0 .. 1; both 0 = 2D). */
+    float stackWeight() const noexcept { return wStack_; }
+    float fallWeight() const noexcept { return wFall_; }
+    /** The frames that are computed now (0 = none; the STACK view's, the WATERFALL view's). */
+    int stackFrameCount() const noexcept { return stackN_; }
+    int fallFrameCount() const noexcept { return fallN_; }
+    bool has3dStack() const noexcept
+    {
+        const auto k = kind_ == synthyboy::OscCycle::Kind::off ? ghost_ : kind_;
+        return sel_ != playosc::kSub && k == synthyboy::OscCycle::Kind::wavetable && hasMultiFrame_;
+    }
+    void forceRecompute() noexcept { forced_ = true; have_ = false; }
     synthyboy::OscCycle::Kind kind() const noexcept { return kind_; }
     const std::vector<float>& cycle() const noexcept { return cycle_; }
     /** The hash of the data (the status file): the selector and the cycle. */
     uint32_t hash (uint32_t h = 2166136261u) const noexcept
     {
         h = fnv (h, sel_);
+        if (view_ > 0)
+            h = fnv (h, view_);
         for (float v : cycle_)
             h = fnv (h, static_cast<int32_t> (std::lround (static_cast<double> (v) * 1000.0)));
         return h;
@@ -289,8 +369,13 @@ public:
                 d.blend = std::clamp (group_->value ((base + "blend").c_str()) / 100.0f, 0.0f, 1.0f);
                 d.pos = std::clamp (framePosition() / 100.0f, 0.0f, 1.0f);
                 d.numStack = stackN_;
+                d.numFall = fallN_;
+                d.stackWeight = wStack_;
+                d.fallWeight = wFall_;
                 for (int i = 0; i < stackN_; ++i)
                     d.stack[i] = stack_[static_cast<size_t> (i)].data();
+                for (int i = 0; i < fallN_; ++i)
+                    d.fall[i] = fall_[static_cast<size_t> (i)].data();
                 d.spectrum = spectrum_.data();
                 d.numSpectrum = static_cast<int> (spectrum_.size());
             }
@@ -355,6 +440,74 @@ public:
     }
 
 private:
+    /** Computes `count` frames of the table at the fixed positions k / (count - 1) into `frames` (resized here, in update: never in draw); count 0 drops them (the buffers stay for the next switch). */
+    void computeFrames (std::vector<std::vector<float>>& frames, int count, const synthyboy::ParamValues& values, const synthyboy::OscCycle::Request& req)
+    {
+        if (count <= 0)
+            return;
+        frames.resize (static_cast<size_t> (count));
+        for (int k = 0; k < count; ++k)
+        {
+            auto& points = frames[static_cast<size_t> (k)];
+            points.resize (static_cast<size_t> (displayPoints_));
+            synthyboy::OscCycle::Request fixed = req;
+            fixed.framePercent = 100.0f * static_cast<float> (k) / static_cast<float> (count - 1);
+            oc_->computeDisplay (values, fixed, points.data(), nullptr, displayPoints_);
+        }
+    }
+
+    /** The weights the view `view_` ends at: STACK 1 / 0, WATERFALL 0 / 1, 2D 0 / 0. */
+    void targetWeights (float& stack, float& fall) const noexcept { stack = view_ == 1 ? 1.0f : 0.0f; fall = view_ == 2 ? 1.0f : 0.0f; }
+
+    /** A new view: the animation starts from the weights as they are now (a switch in the middle of another one continues from where the picture is), or the weights jump to the view's (no animation). */
+    void startSwitch (double nowMs, bool animate) noexcept
+    {
+        float tS, tF;
+        targetWeights (tS, tF);
+        if (! animate || ui::theme::L().wave3dSwitchMs <= 0)
+        {
+            wStack_ = tS;
+            wFall_ = tF;
+            animating_ = false;
+            return;
+        }
+        wStack0_ = wStack_;
+        wFall0_ = wFall_;
+        animStartMs_ = nowMs;
+        animating_ = true;
+    }
+
+    /** Moves the weights of a running switch to `nowMs` (smoothstep over wave3dSwitchMs); at its end the weights are the view's exactly and the frames of a view that faded out are dropped. true: they changed. */
+    bool stepSwitch (double nowMs) noexcept
+    {
+        float tS, tF;
+        targetWeights (tS, tF);
+        bool moved = false;
+        if (animating_)
+        {
+            const double ms = static_cast<double> (std::max (1, ui::theme::L().wave3dSwitchMs));
+            const float a = static_cast<float> (std::clamp ((nowMs - animStartMs_) / ms, 0.0, 1.0));
+            const float e = a * a * (3.0f - 2.0f * a);
+            const float nS = a >= 1.0f ? tS : wStack0_ + (tS - wStack0_) * e, nF = a >= 1.0f ? tF : wFall0_ + (tF - wFall0_) * e;
+            moved = nS != wStack_ || nF != wFall_;
+            wStack_ = nS;
+            wFall_ = nF;
+            if (a >= 1.0f)
+            {
+                animating_ = false;
+                moved = true;
+            }
+        }
+        if (! animating_)
+        {
+            if (wStack_ <= 0.0f && view_ != 1)
+                stackN_ = 0;   // a faded out view's frames are not kept (2D computes none)
+            if (wFall_ <= 0.0f && view_ != 2)
+                fallN_ = 0;
+        }
+        return moved;
+    }
+
     /** The magnitudes of the first harmonics of the cycle (0 .. 1, a square root so that the weak ones show): the faint spectrum under the wave. */
     void computeSpectrum()
     {
@@ -421,15 +574,19 @@ private:
     int frameIndex_ = -1;
     std::unique_ptr<ParamGroup> group_;
     ComputeBudget budget_;
-    bool have_ = false, forced_ = true, hot_ = false;
+    bool have_ = false, forced_ = true, hot_ = false, animating_ = false, hasMultiFrame_ = false;
+    int view_ = -1;                        // the wave view (kWaveViewCycle), -1 until the first update
+    float wStack_ = 0.0f, wFall_ = 0.0f;   // the weights of the STACK and the WATERFALL frames now; wStack0_ / wFall0_: where the running switch started
+    float wStack0_ = 0.0f, wFall0_ = 0.0f;
+    double animStartMs_ = 0.0, lastUpdateMs_ = -1.0e9;
     double dataMs_ = -1.0e9;   // when the data last changed
     std::unique_ptr<synthyboy::OscCycle> oc_;
     std::shared_ptr<const synthyboy::StateContent> content_;
     std::weak_ptr<const synthyboy::own::ContentSet> prepared_;
     const synthyboy::IContentStore* store_ = nullptr;
     std::vector<float> cycle_, cycleMax_, spectrum_;
-    std::vector<std::vector<float>> stack_;
-    int stackN_ = 0, detailSeen_ = 1;
+    std::vector<std::vector<float>> stack_, fall_, probe_;   // the frames of the STACK view, of the WATERFALL view, the probe of the 2D view
+    int stackN_ = 0, fallN_ = 0, detailSeen_ = 1;
     int displayPoints_ = synthyboy::OscCycle::kSamples;
     synthyboy::OscCycle::Result res_;
     synthyboy::OscCycle::Kind kind_ = synthyboy::OscCycle::Kind::other, ghost_ = synthyboy::OscCycle::Kind::off;   // ghost_: the kind of the content an oscillator that is off still shows (off: none)

@@ -3,7 +3,7 @@
  "title": "Octave Saw Stack",
  "category": "Analog",
  "description": "A saw to which a saw an octave up and one two octaves up are added (the 2x weight 0 to 1, the 4x weight 0 to 0.8): the layered octaves of an organ-like analog stack; transpose down for a sub-octave blend.",
- "frames": 64,
+ "frames": 256,
  "seed": "octave_saw_stack",
  "source": {
   "type": "classic",

@@ -54,11 +54,19 @@ For every current MPC screen capture or photo refresh, use the [mpc-screen-photo
 
 MPC hardver-, működési és host-bekötési kérdéssel először az `mpc-expert` szakértőhöz fordulj: `/Users/szabi/Documents/Projects/Safian/.claude/agents/mpc-expert.md`. A szerep a konfiguráció betöltésével Sonnet-workerként is futtatható. Indulásakor az expert a `mpc-expert start "kérdés" --prepare` paranccsal párhuzamos forrásfrissítést és RAG-kontextusbetöltést indít; saját kutatását és tudástárát is karbantartja. Ő végzi a helyi és netes kutatást, karbantartja a tudástárát, kikeresi a modellhelyes aktuális kézikönyvet, SDK-t és igazolt host-adatutat, majd konkrét, forrásolt megoldást ad. A fő szál erre támaszkodva fejleszt és az érintett megvalósítást ellenőrzi. A szakértő közös tudástára: `/Users/szabi/Documents/Projects/Safian/.hw-local/mpc-knowledge/`; friss forrásjegyzéke: `findings/mpc-expert-current-sources.md`; projektbeli host-tények: `docs/dsp-knowledge/`.
 
+## Opening a screen on the Key 61: the mpc-open-screen skill, no blind taps (owner, 2026-11-29)
+
+To open the test project and to reach a plugin screen on the MPC Key 61 use the project skill [mpc-open-screen](.agents/skills/mpc-open-screen/SKILL.md): `python3 .agents/skills/mpc-open-screen/mpc-screen.py open "Osc A"` (a tab name or a view id; `status`, `list`). It confirms every step from the plugin's status file, opens the project when the device shows the project selector (after every install), and taps nothing on a screen it does not know. Do not work out tap coordinates again and do not send taps to a screen that was not just confirmed. When tabs or sub-tabs change, update the tool's tab table in the same change. A task brief that needs a device screen names this skill.
+
 ## Saved device builds (owner, 2026-11-27)
 
 Finished packages live outside the repository in `/Users/szabi/Documents/Projects/Safian/.hw-local/mpc-builds/` (see its README.md). Install one without checking out its branch: `scripts/xl-install.sh <package folder>` or `scripts/k61-install.sh <package folder>`. The installer keeps no backup of the replaced package, so save a build there before replacing one worth keeping. Build, archive and install in one step: `scripts/build-k61.sh` (Key 61, armv7) or `scripts/build-xl.sh` (XL, aarch64), `--release` for the release mode, `--no-install` to only archive (details: [docs/MPC.md](docs/MPC.md), "One step device build").
 
 - `old-ui-3bb27424`: the old UI (before the sub-tab conversions of 2026-11-26/27, in-screen tab strips on Osc/Env/Master/Filter/LFO, Mixer peek bar), built from develop commit 3bb27424 for both architectures. Kept for comparison and as a fallback.
+
+## Dial with labels at its side: both labels left aligned (owner, 2026-11-29)
+
+A dial cell that shows its caption and its value beside the knob (the `oscNativeSetting_dial_*` family and every later cell of this kind) aligns BOTH labels to the left, at the same x. A centred or right aligned value under a left aligned caption is a defect. This is a rule of the component: a new size or variant of the cell follows it, a screen never overrides it. Dials with their labels above or below the knob stay centred.
 
 ## Control look: the old gradient design, not flat (owner, 2026-11-27)
 

@@ -3,7 +3,7 @@
  "title": "Vowel Cycle Women",
  "category": "Vocal",
  "description": "The vowel triangle walked in eight steps (ee, ih, eh, ae, ah, aw, uh-oo, oo) with the average formants of women (Peterson and Barney 1952), voice at 220 Hz; best range about an octave around that pitch.",
- "frames": 64,
+ "frames": 256,
  "seed": "vowel_cycle_women",
  "source": {
   "type": "formant",

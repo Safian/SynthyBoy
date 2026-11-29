@@ -3,7 +3,7 @@
  "title": "Pink Lowpass Sweep",
  "category": "Noise",
  "description": "Frozen pink noise through a resonant 4 pole low pass whose cutoff falls from the 300th to the 2nd harmonic (quickly at first): a filter closing on noise.",
- "frames": 64,
+ "frames": 256,
  "seed": "pink_lowpass_sweep",
  "source": {
   "type": "spec",

@@ -3,7 +3,7 @@
  "title": "Frozen Noise Variations",
  "category": "Noise",
  "description": "Four different frozen noises (seeds 11 to 14) cross faded one into the next: the texture changes character while the colour stays the same.",
- "frames": 64,
+ "frames": 256,
  "seed": "frozen_noise_variations",
  "source": {
   "type": "mix",

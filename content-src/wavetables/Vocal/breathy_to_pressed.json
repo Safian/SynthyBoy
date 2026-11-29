@@ -3,7 +3,7 @@
  "title": "Breathy To Pressed",
  "category": "Vocal",
  "description": "One vowel (ah, men, 150 Hz) with the voice source changing: steep tilt, boosted fundamental and noise (breathy) to a flat tilt (pressed, shouted).",
- "frames": 64,
+ "frames": 256,
  "seed": "breathy_to_pressed",
  "source": {
   "type": "formant",

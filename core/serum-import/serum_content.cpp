@@ -10,6 +10,7 @@
 #include "serum_importer.h"
 #include "sha256.h"
 #include "synthyboy/user_content.h"
+#include "synthyboy/wavetable_file.h"
 #include "vital_content.h"
 #include "vital_import_internal.h"
 
@@ -20,8 +21,8 @@ namespace serumimport
 namespace
 {
 constexpr float kMultisampleTrimDb = 10.9f;
-constexpr int kCycle = 2048;
-constexpr int kMaxFrames = 256;
+constexpr int kCycle = kWavetableFrameSamples;
+constexpr int kMaxFrames = kMaxWavetableFileFrames;
 
 std::string normalisePath (std::string p)
 {

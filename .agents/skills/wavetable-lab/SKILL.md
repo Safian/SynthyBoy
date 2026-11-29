@@ -10,7 +10,7 @@ Read this whole file; it is self-contained. Do the job the user asked for with t
 ## Where things are
 - Find the repository root: the folder that contains `scripts/wavetable-lab.py` (try `git rev-parse --show-toplevel`; in a git worktree that is the worktree). All paths below are relative to it.
 - Script: `scripts/wavetable-lab.py`. Library and recipe format: `scripts/wavetable_lib.py`. Pack generator: `scripts/gen-content-pack.py`.
-- Factory recipes: `content-src/wavetables/<Category>/<slug>.json` (72 today). Add-on pack recipes: `content-src/addons/<dir>/` (+ `pack.json`). Generated packs: `content/factory-wavetables/`, `content-addons/<dir>/`.
+- Factory recipes: `content-src/wavetables/<Category>/<slug>.json` (72 today). Add-on pack recipes: `content-src/addons/<dir>/` (+ `pack.json`). Generated packs: `content/factory-wavetables/`, `content-addons/<dir>/` (16-bit mono FLAC, `.flac`). Lab candidate and audition files in `DIR` remain `.wav`.
 - Run with `python3` (numpy needed; no other package). Nothing needs the network or a model.
 - Categories (exactly these six): `Analog` `Digital` `Spectral` `Vocal` `Metallic` `Noise`.
 
@@ -29,6 +29,7 @@ Read this whole file; it is self-contained. Do the job the user asked for with t
 - `... preview --run DIR [--all]`: for the kept candidates (all with `--all`) writes `DIR/preview/<name>_{C2,C3,C4,chord}.wav` (4 s slow scan frame 0 to last, 44.1 kHz) and `DIR/index.html` (waveforms of frames 0/16/32/48/63, spectrum-over-scan picture, scores, audio players, tick boxes that list the chosen names). Prints the index path.
 - `... propose --from-file FILE [--category C] [--run DIR]`: reads recipes a model wrote (JSON object, list, `{"recipes":[...]}`, or prose with fenced JSON), validates strictly, clamps values (prints warnings), prints every error of a rejected recipe, writes accepted ones as `<cat>-ai-<nnn>` candidates into the run folder (new folder if `--run` is not given). Then run `score` and `preview` on that folder.
 - `... promote NAME --run DIR --category C --title "Title" [--slug s] [--pack com.safian.synthyboy.addon-x [--pack-name "Text"]] [--force]`: copies the recipe to `content-src/wavetables/C/<slug>.json` (or the add-on pack folder), then regenerates that category (`gen-content-pack.py --only C`, or `--addon dir`) and the manifest. Refuses to overwrite without `--force`. Afterwards commit `content-src/` and the regenerated `content/` (or `content-addons/`).
+- `... rerender [--frames 256] [--out DIR]`: every non-legacy factory recipe rendered again at `--frames` frames (nothing else changed) as candidates named by slug, default folder `<date>-f<frames>`; `score` keeps them all (no pack-copy filter for such a run). Use `--keep 999` and `preview --all`.
 - `... list [--run DIR]`: factory recipes (category, slug, frames, title); with `--run` the candidates with quality and kept / rejected.
 - `... check [--run DIR]`: validates and renders every recipe (factory, add-on, and a run's candidates). Exit 1 on an error.
 - `python3 scripts/gen-content-pack.py --list | --check | --only <Category>`: catalogue; verify files and manifests are what the recipes make; regenerate one category.
@@ -40,7 +41,7 @@ Typical job: `generate` -> `score` -> `preview` -> give the user `DIR/index.html
 {"schema":"synthyboy-wavetable-recipe/1","title":"Human Name","category":"Analog","description":"one sentence: what the scan does",
  "frames":64,"seed":"any text","source":<node>,"post":{"limit":400,"smooth":"yes","level":"rms","rms":0.35,"peak":0.9}}
 ```
-`frames` 2..64. `post` is optional (`limit` highest harmonic 16..1000, `smooth` yes|no taper near the limit, `level` rms|peak|none, `rms` 0.05..0.6, `peak` 0.3..0.98). No other top-level key but `tags`. Unknown keys and parameters are errors.
+`frames` 2..256. `post` is optional (`limit` highest harmonic 16..1000, `smooth` yes|no taper near the limit, `level` rms|peak|none, `rms` 0.05..0.6, `peak` 0.3..0.98). No other top-level key but `tags`. Unknown keys and parameters are errors.
 Frame i of n is evaluated at scan position `u = i/(n-1)` (0..1); the result has no DC, is band limited at `limit`, and every frame gets the same RMS (unless the peak limit stops it).
 
 A **node**: `{"type":T,"params":{...},"input":<node>}` (one input for `shape` `spec` `ring`) or `"inputs":[<node>,...]` (1..4, for `mix`). Nest at most 6 deep.

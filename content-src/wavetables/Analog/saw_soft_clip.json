@@ -3,7 +3,7 @@
  "title": "Saw Soft Clip",
  "category": "Analog",
  "description": "A saw driven into a tanh soft clipper, the drive rising 0.5 to 14: saw to a rounded square-like overdrive.",
- "frames": 64,
+ "frames": 256,
  "seed": "saw_soft_clip",
  "source": {
   "type": "shape",

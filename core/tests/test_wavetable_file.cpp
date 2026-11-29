@@ -3,13 +3,21 @@
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
 #include <string>
 #include <vector>
 
+#include "sha256.h"
+#include "synthyboy/content_pack.h"
 #include "synthyboy/content_store.h"
+#include "synthyboy/flac_decode.h"
+#include "synthyboy/preset.h"
+#include "synthyboy/state.h"
 #include "synthyboy/user_content.h"
 #include "synthyboy/wavetable_file.h"
 #include "test_runner.h"
@@ -102,6 +110,185 @@ std::vector<uint8_t> framesWav (int frames, int frameSize, const Spec& s)
         return 0.5 * std::sin (2.0 * kPi * static_cast<double> (f + 1) * static_cast<double> (k) / frameSize);
     });
 }
+
+/** Minimal RFC 9639 16-bit FLAC encoder for tests (VERBATIM / CONSTANT / FIXED1 / LPC1, mono or stereo). */
+struct FlacBitWriter
+{
+    std::vector<uint8_t> buf;
+    uint64_t acc = 0;
+    int nbits = 0;
+
+    void writeBits (uint64_t val, int count)
+    {
+        if (count <= 0) return;
+        acc = (acc << count) | (val & ((1ull << count) - 1ull));
+        nbits += count;
+        while (nbits >= 8)
+        {
+            nbits -= 8;
+            buf.push_back (static_cast<uint8_t> ((acc >> nbits) & 0xFFu));
+            acc &= (1ull << nbits) - 1ull;
+        }
+    }
+    void writeSbits (int64_t val, int count)
+    {
+        if (count > 0) writeBits (static_cast<uint64_t> (val) & ((1ull << count) - 1ull), count);
+    }
+    void writeUnary (uint32_t q)
+    {
+        for (uint32_t i = 0; i < q; ++i) writeBits (0, 1);
+        writeBits (1, 1);
+    }
+    void align()
+    {
+        if (nbits > 0)
+        {
+            buf.push_back (static_cast<uint8_t> ((acc << (8 - nbits)) & 0xFFu));
+            acc = 0;
+            nbits = 0;
+        }
+    }
+};
+
+uint8_t flacCrc8 (const uint8_t* p, size_t n)
+{
+    uint8_t c = 0;
+    for (size_t i = 0; i < n; ++i)
+    {
+        c ^= p[i];
+        for (int b = 0; b < 8; ++b)
+            c = static_cast<uint8_t> ((c & 0x80u) ? ((c << 1) ^ 0x07u) : (c << 1));
+    }
+    return c;
+}
+
+uint16_t flacCrc16 (const uint8_t* p, size_t n)
+{
+    uint16_t c = 0;
+    for (size_t i = 0; i < n; ++i)
+    {
+        c ^= static_cast<uint16_t> (p[i]) << 8;
+        for (int b = 0; b < 8; ++b)
+            c = static_cast<uint16_t> ((c & 0x8000u) ? ((c << 1) ^ 0x8005u) : (c << 1));
+    }
+    return c;
+}
+
+std::vector<uint8_t> makeFlac16 (const std::vector<int16_t>& samples, int channels, int sampleRate, int blockSize, int mode = 2)
+{
+    // mode: 0 = VERBATIM, 1 = FIXED1, 2 = auto (CONSTANT / FIXED1 / LPC1)
+    const size_t totalFrames = samples.size() / static_cast<size_t> (channels);
+    std::vector<uint8_t> out = { 'f', 'L', 'a', 'C', 0x80, 0x00, 0x00, 34 };
+    const auto be16 = [&] (uint16_t v) { out.push_back (static_cast<uint8_t> (v >> 8)); out.push_back (static_cast<uint8_t> (v)); };
+    const auto be24 = [&] (uint32_t v) { out.push_back (static_cast<uint8_t> (v >> 16)); out.push_back (static_cast<uint8_t> (v >> 8)); out.push_back (static_cast<uint8_t> (v)); };
+    be16 (static_cast<uint16_t> (blockSize));
+    be16 (static_cast<uint16_t> (blockSize));
+    be24 (0);
+    be24 (0);
+    const uint64_t packed = (static_cast<uint64_t> (sampleRate & 0xFFFFF) << 44)
+                          | (static_cast<uint64_t> ((channels - 1) & 7) << 41)
+                          | (15ull << 36)
+                          | (static_cast<uint64_t> (totalFrames) & 0xFFFFFFFFFull);
+    for (int s = 56; s >= 0; s -= 8)
+        out.push_back (static_cast<uint8_t> ((packed >> s) & 0xFFu));
+    for (int i = 0; i < 16; ++i)
+        out.push_back (0); // MD5 optional (0) in synthetic test fixtures
+
+    size_t frameIdx = 0;
+    for (size_t off = 0; off < totalFrames; off += static_cast<size_t> (blockSize), ++frameIdx)
+    {
+        const int bs = static_cast<int> (std::min<size_t> (static_cast<size_t> (blockSize), totalFrames - off));
+        FlacBitWriter bw;
+        bw.writeBits (0x3FFE, 14);
+        bw.writeBits (0, 1);
+        bw.writeBits (0, 1);
+        int bsCode = bs == 2048 ? 11 : (bs == 1024 ? 10 : (bs == 512 ? 9 : (bs == 256 ? 8 : 7)));
+        bw.writeBits (static_cast<uint64_t> (bsCode), 4);
+        bw.writeBits (sampleRate == 44100 ? 9 : 13, 4);
+        bw.writeBits (static_cast<uint64_t> (channels - 1), 4);
+        bw.writeBits (4, 3); // 16-bit
+        bw.writeBits (0, 1);
+        // UTF-8 frameIdx
+        if (frameIdx < 0x80) bw.writeBits (frameIdx, 8);
+        else { bw.writeBits (0xC0 | (frameIdx >> 6), 8); bw.writeBits (0x80 | (frameIdx & 0x3F), 8); }
+        if (bsCode == 7) bw.writeBits (static_cast<uint64_t> (bs - 1), 16);
+        if (sampleRate != 44100) bw.writeBits (static_cast<uint64_t> (sampleRate), 16);
+        bw.align();
+        const uint8_t c8 = flacCrc8 (bw.buf.data(), bw.buf.size());
+        bw.buf.push_back (c8);
+
+        for (int c = 0; c < channels; ++c)
+        {
+            std::vector<int64_t> ch (static_cast<size_t> (bs));
+            bool allSame = true;
+            for (int i = 0; i < bs; ++i)
+            {
+                ch[static_cast<size_t> (i)] = samples[(off + static_cast<size_t> (i)) * static_cast<size_t> (channels) + static_cast<size_t> (c)];
+                if (ch[static_cast<size_t> (i)] != ch[0]) allSame = false;
+            }
+            bw.writeBits (0, 1);
+            if (mode == 2 && allSame)
+            {
+                bw.writeBits (0, 6); // CONSTANT
+                bw.writeBits (0, 1);
+                bw.writeSbits (ch[0], 16);
+            }
+            else if (mode == 0 || bs < 4)
+            {
+                bw.writeBits (1, 6); // VERBATIM
+                bw.writeBits (0, 1);
+                for (int i = 0; i < bs; ++i) bw.writeSbits (ch[static_cast<size_t> (i)], 16);
+            }
+            else if (mode == 3)
+            {
+                // LPC order 1: coef[0] = 1, shift = 0 (sum >> 0 == out[i-1])
+                bw.writeBits (32, 6); // order 1 -> 31 + 1
+                bw.writeBits (0, 1);
+                bw.writeSbits (ch[0], 16);
+                bw.writeBits (11, 4); // 12-bit coef precision
+                bw.writeSbits (0, 5); // shift = 0
+                bw.writeSbits (1, 12);
+                bw.writeBits (1, 2); // method 1 (5-bit param)
+                bw.writeBits (0, 4); // 1 partition
+                bw.writeBits (31, 5); // escape
+                bw.writeBits (18, 5); // 18-bit raw residual
+                for (int i = 1; i < bs; ++i)
+                    bw.writeSbits (ch[static_cast<size_t> (i)] - ch[static_cast<size_t> (i - 1)], 18);
+            }
+            else
+            {
+                // FIXED order 1 with Rice escape
+                bw.writeBits (9, 6);
+                bw.writeBits (0, 1);
+                bw.writeSbits (ch[0], 16);
+                bw.writeBits (0, 2); // method 0
+                bw.writeBits (0, 4); // 1 partition
+                bw.writeBits (15, 4); // escape
+                bw.writeBits (17, 5); // 17-bit raw residual
+                for (int i = 1; i < bs; ++i)
+                    bw.writeSbits (ch[static_cast<size_t> (i)] - ch[static_cast<size_t> (i - 1)], 17);
+            }
+        }
+        bw.align();
+        const uint16_t c16 = flacCrc16 (bw.buf.data(), bw.buf.size());
+        bw.buf.push_back (static_cast<uint8_t> (c16 >> 8));
+        bw.buf.push_back (static_cast<uint8_t> (c16 & 0xFFu));
+        out.insert (out.end(), bw.buf.begin(), bw.buf.end());
+    }
+    return out;
+}
+
+std::vector<int16_t> sineSamples16 (int frames, int frameSize)
+{
+    std::vector<int16_t> out (static_cast<size_t> (frames) * static_cast<size_t> (frameSize));
+    for (size_t i = 0; i < out.size(); ++i)
+    {
+        const size_t f = i / static_cast<size_t> (frameSize), k = i % static_cast<size_t> (frameSize);
+        const double v = 0.5 * std::sin (2.0 * kPi * static_cast<double> (f + 1) * static_cast<double> (k) / frameSize);
+        out[i] = static_cast<int16_t> (std::lround (v * 32767.0));
+    }
+    return out;
+}
 } // namespace
 
 TEST (wavetable_file_the_convention_is_n_frames_of_2048_and_the_samples_are_those_of_the_reader)
@@ -186,14 +373,29 @@ TEST (wavetable_file_a_single_cycle_of_any_length_is_one_resampled_frame)
     CHECK (e.ok && e.data.frames == 1 && ! e.data.resampled);
 }
 
-TEST (wavetable_file_more_than_256_frames_keep_the_first_256)
+TEST (wavetable_file_257_frames_kept_and_more_than_257_truncated)
 {
-    const auto wav = framesWav (300, 2048, Spec {});
-    const WavetableParse p = parseWavetableWav (wav.data(), wav.size());
-    CHECK (p.ok);
-    CHECK_EQ (p.data.frames, 256);
-    CHECK_EQ (p.data.sourceFrames, 300);
-    CHECK (p.data.truncated);
+    const auto wav257 = framesWav (257, 2048, Spec {});
+    const WavetableParse p257 = parseWavetableWav (wav257.data(), wav257.size());
+    CHECK (p257.ok);
+    CHECK_EQ (p257.data.frames, 257);
+    CHECK_EQ (p257.data.sourceFrames, 257);
+    CHECK (! p257.data.truncated);
+    CHECK_EQ (p257.data.samples.size(), static_cast<size_t> (257 * 2048));
+
+    const auto wav258 = framesWav (258, 2048, Spec {});
+    const WavetableParse p258 = parseWavetableWav (wav258.data(), wav258.size());
+    CHECK (p258.ok);
+    CHECK_EQ (p258.data.frames, 257);
+    CHECK_EQ (p258.data.sourceFrames, 258);
+    CHECK (p258.data.truncated);
+
+    const auto wav300 = framesWav (300, 2048, Spec {});
+    const WavetableParse p300 = parseWavetableWav (wav300.data(), wav300.size());
+    CHECK (p300.ok);
+    CHECK_EQ (p300.data.frames, 257);
+    CHECK_EQ (p300.data.sourceFrames, 300);
+    CHECK (p300.data.truncated);
 }
 
 TEST (wavetable_file_a_stereo_file_gives_its_left_channel)
@@ -296,4 +498,225 @@ TEST (wavetable_file_the_engine_reads_a_table_file_with_the_same_rules_and_refus
     CHECK (store.readFileBounded (ref, bytes, kMaxWavetableFileBytes, &tooLarge));
     CHECK (! tooLarge);
     CHECK (parseWavetableWav (bytes.data(), bytes.size()).ok);
+}
+
+TEST (wavetable_file_flac_matches_wav_and_handles_257_frames_and_refusals)
+{
+    // 5 frames: FLAC (VERBATIM, FIXED, LPC) must decode identically to WAV
+    const auto wav = framesWav (5, 2048, Spec {});
+    const WavetableParse pw = parseWavetableWav (wav.data(), wav.size());
+    CHECK (pw.ok);
+
+    const auto pcm = sineSamples16 (5, 2048);
+    for (int mode : { 0, 1, 3 })
+    {
+        const auto flac = makeFlac16 (pcm, 1, 44100, 2048, mode);
+        const WavetableParse pf = parseWavetableWav (flac.data(), flac.size());
+        CHECK (pf.ok);
+        CHECK_EQ (pf.data.frames, 5);
+        CHECK_EQ (pf.data.bits, 16);
+        CHECK (! pf.data.floating && ! pf.data.clmChunk && ! pf.data.leftOfStereo);
+        CHECK (pf.data.samples == pw.data.samples);
+    }
+
+    // CONSTANT block (all zeros)
+    const std::vector<int16_t> zeros (2048, 0);
+    const auto flacConst = makeFlac16 (zeros, 1, 44100, 2048, 2);
+    const WavetableParse pConst = parseWavetableWav (flacConst.data(), flacConst.size());
+    CHECK (pConst.ok && pConst.data.frames == 1);
+    for (float v : pConst.data.samples) CHECK_EQ (v, 0.0f);
+
+    // 257 frames kept whole, 258 frames truncated to 257
+    const auto flac257 = makeFlac16 (sineSamples16 (257, 2048), 1, 44100, 2048, 1);
+    const WavetableParse p257 = parseWavetableWav (flac257.data(), flac257.size());
+    CHECK (p257.ok && p257.data.frames == 257 && p257.data.sourceFrames == 257 && ! p257.data.truncated);
+
+    const auto flac258 = makeFlac16 (sineSamples16 (258, 2048), 1, 44100, 2048, 1);
+    const WavetableParse p258 = parseWavetableWav (flac258.data(), flac258.size());
+    CHECK (p258.ok && p258.data.frames == 257 && p258.data.sourceFrames == 258 && p258.data.truncated);
+
+    // Single cycle and stereo FLAC
+    const auto flacSingle = makeFlac16 (sineSamples16 (1, 1024), 1, 44100, 1024, 1);
+    const WavetableParse pSingle = parseWavetableWav (flacSingle.data(), flacSingle.size());
+    CHECK (pSingle.ok && pSingle.data.singleCycle && pSingle.data.frames == 1 && pSingle.data.sourceFrameSamples == 1024);
+
+    std::vector<int16_t> stereoPcm (2 * 2048 * 2);
+    for (size_t i = 0; i < 2 * 2048; ++i)
+    {
+        stereoPcm[i * 2] = pcm[i];
+        stereoPcm[i * 2 + 1] = static_cast<int16_t> (-pcm[i]);
+    }
+    const auto flacStereo = makeFlac16 (stereoPcm, 2, 44100, 2048, 1);
+    const WavetableParse pStereo = parseWavetableWav (flacStereo.data(), flacStereo.size());
+    CHECK (pStereo.ok && pStereo.data.leftOfStereo && pStereo.data.frames == 2);
+    for (size_t i = 0; i < 2 * 2048; ++i) CHECK_EQ (pStereo.data.samples[i], pw.data.samples[i]);
+
+    // Refusals: 3 channels, truncated FLAC, sample-length FLAC
+    const auto flac3ch = makeFlac16 (std::vector<int16_t> (3 * 2048, 0), 3, 44100, 2048, 0);
+    const WavetableParse r3 = parseWavetableWav (flac3ch.data(), flac3ch.size());
+    CHECK (! r3.ok && r3.reason.find ("3 channels") != std::string::npos);
+
+    std::vector<uint8_t> cutFlac (flacConst.begin(), flacConst.begin() + 45);
+    CHECK (! parseWavetableWav (cutFlac.data(), cutFlac.size()).ok);
+
+    const auto flacSample = makeFlac16 (std::vector<int16_t> (44100, 100), 1, 44100, 1024, 1);
+    const WavetableParse rSample = parseWavetableWav (flacSample.data(), flacSample.size());
+    CHECK (! rSample.ok && rSample.reason.find ("not a multiple of 2048") != std::string::npos);
+}
+
+TEST (wavetable_file_content_store_rebuilds_canonical_wav_from_flac)
+{
+    const auto wav = framesWav (4, 2048, Spec {});
+    const auto flac = makeFlac16 (sineSamples16 (4, 2048), 1, 44100, 2048, 1);
+    const std::string wavSha = Sha256::hashBufferHex (wav.data(), wav.size());
+
+    // Canonical WAV rebuilt directly from FLAC must match committed WAV layout byte-for-byte
+    std::vector<uint8_t> rebuilt;
+    CHECK (flacToCanonicalWav (flac.data(), flac.size(), 65536, rebuilt));
+    CHECK (rebuilt == wav);
+
+    // MemoryContentStore: requesting .wav when only .flac exists
+    MemoryContentStore mem;
+    mem.add ("pack", "Analog/test.flac", flac);
+    ContentFileRef ref;
+    ref.pack = "pack";
+    ref.file = "Analog/test.wav";
+    ref.sha256 = wavSha;
+    std::vector<uint8_t> out;
+    CHECK (mem.readFile (ref, out));
+    CHECK (out == wav);
+
+    ContentFileRef badRef = ref;
+    badRef.sha256 = std::string (64, '0');
+    CHECK (! mem.readFile (badRef, out));
+
+    // DirectoryContentStore: requesting .wav when only .flac exists on disk
+    namespace fs = std::filesystem;
+    const fs::path dir = fs::temp_directory_path() / "sb_test_flac_store";
+    std::error_code ec;
+    fs::remove_all (dir, ec);
+    fs::create_directories (dir / "pack" / "Analog", ec);
+    {
+        std::ofstream f ((dir / "pack" / "Analog" / "test.flac").string(), std::ios::binary);
+        f.write (reinterpret_cast<const char*> (flac.data()), static_cast<std::streamsize> (flac.size()));
+    }
+    DirectoryContentStore dstore (dir.string());
+    out.clear();
+    CHECK (dstore.readFile (ref, out));
+    CHECK (out == wav);
+    CHECK (! dstore.readFile (badRef, out));
+    fs::remove_all (dir, ec);
+}
+
+TEST (wavetable_file_factory_pack_preset_refs_and_decode_timing)
+{
+    namespace fs = std::filesystem;
+    const fs::path srcDir (SYNTHYBOY_TEST_SOURCE_DIR);
+    const fs::path packDir = srcDir / "content" / "factory-wavetables";
+    const fs::path manifestPath = packDir / "contentpack.json";
+    std::ifstream mf (manifestPath.string(), std::ios::binary);
+    CHECK (mf.good());
+    const std::string mtext ((std::istreambuf_iterator<char> (mf)), std::istreambuf_iterator<char>());
+    ContentPackInfo info;
+    CHECK (parseContentPackManifest (mtext.data(), mtext.size(), info));
+    CHECK_EQ (info.files.size(), static_cast<size_t> (72));
+
+    DirectoryContentStore store (SYNTHYBOY_TEST_CONTENT_STORE);
+    double total64Us = 0.0, min64Us = 1e12, max64Us = 0.0;
+    int count64 = 0;
+    std::vector<uint8_t> sample64Bytes;
+
+    for (const auto& entry : info.files)
+    {
+        ContentFileRef flacRef;
+        flacRef.pack = info.id;
+        flacRef.file = entry.path;
+        flacRef.sha256 = entry.sha256;
+
+        std::vector<uint8_t> flacBytes;
+        CHECK (store.readFileBounded (flacRef, flacBytes, kMaxWavetableFileBytes, nullptr));
+
+        const auto t0 = std::chrono::steady_clock::now();
+        const WavetableParse pf = parseWavetableWav (flacBytes.data(), flacBytes.size());
+        const auto t1 = std::chrono::steady_clock::now();
+        CHECK (pf.ok);
+        CHECK (pf.data.frames >= 1 && pf.data.frames <= 64);
+        CHECK_EQ (pf.data.samples.size(), static_cast<size_t> (pf.data.frames) * 2048u);
+
+        if (pf.data.frames == 64)
+        {
+            const double us = std::chrono::duration<double, std::micro> (t1 - t0).count();
+            total64Us += us;
+            min64Us = std::min (min64Us, us);
+            max64Us = std::max (max64Us, us);
+            ++count64;
+            if (sample64Bytes.empty())
+                sample64Bytes = flacBytes;
+        }
+
+        // Requesting legacy .wav path via DirectoryContentStore rebuilds canonical WAV and matches FLAC decode bit-for-bit
+        if (entry.path.size() > 5 && entry.path.compare (entry.path.size() - 5, 5, ".flac") == 0)
+        {
+            ContentFileRef wavRef;
+            wavRef.pack = info.id;
+            wavRef.file = entry.path.substr (0, entry.path.size() - 5) + ".wav";
+            std::vector<uint8_t> wavBytes;
+            CHECK (store.readFileBounded (wavRef, wavBytes, kMaxWavetableFileBytes, nullptr));
+            const WavetableParse pw = parseWavetableWav (wavBytes.data(), wavBytes.size());
+            CHECK (pw.ok);
+            CHECK (pw.data.samples == pf.data.samples);
+        }
+    }
+    CHECK (count64 > 0);
+
+    // Measure 256-frame FLAC decode time on Mac (encode 4x 64-frame table as 256 frames of 2048 samples)
+    FlacInfo fi64;
+    std::vector<int64_t> pcm64;
+    CHECK (decodeFlacPcm (sample64Bytes.data(), sample64Bytes.size(), 256u * 2048u, fi64, pcm64));
+    std::vector<int16_t> pcm256;
+    pcm256.reserve (256u * 2048u);
+    for (int rep = 0; rep < 4; ++rep)
+        for (int64_t s : pcm64)
+            pcm256.push_back (static_cast<int16_t> (s));
+    const auto flac256 = makeFlac16 (pcm256, 1, 44100, 2048, 1);
+    double sum256Us = 0.0;
+    constexpr int kReps256 = 5;
+    for (int r = 0; r < kReps256; ++r)
+    {
+        const auto t0 = std::chrono::steady_clock::now();
+        const WavetableParse p256 = parseWavetableWav (flac256.data(), flac256.size());
+        const auto t1 = std::chrono::steady_clock::now();
+        CHECK (p256.ok && p256.data.frames == 256);
+        sum256Us += std::chrono::duration<double, std::micro> (t1 - t0).count();
+    }
+    std::printf ("  Mac FLAC decode time (64f, %d tables): avg %.1f us (%.2f ms), min %.1f us, max %.1f us\n",
+                 count64, total64Us / count64, (total64Us / count64) / 1000.0, min64Us, max64Us);
+    std::printf ("  Mac FLAC decode time (256f, avg of %d): %.1f us (%.2f ms)\n",
+                 kReps256, sum256Us / kReps256, (sum256Us / kReps256) / 1000.0);
+
+    // Every wavetable reference in content/presets/*/*.sbpreset (.wav + WAV SHA-256) must resolve and match!
+    int presetWtRefs = 0;
+    for (const auto& it : fs::recursive_directory_iterator (srcDir / "content" / "presets"))
+    {
+        if (! it.is_regular_file() || it.path().extension() != ".sbpreset")
+            continue;
+        std::ifstream pf (it.path().string(), std::ios::binary);
+        const std::string ptext ((std::istreambuf_iterator<char> (pf)), std::istreambuf_iterator<char>());
+        PresetMeta meta;
+        ParamValues vals = ParamValues::defaults();
+        StateContent content;
+        const LoadResult lr = loadPreset (ptext.data(), ptext.size(), meta, vals, content);
+        CHECK (lr.status == LoadStatus::ok && lr.content == ContentStatus::ok);
+        for (const auto& w : content.wavetables)
+        {
+            ++presetWtRefs;
+            std::vector<uint8_t> resolved;
+            CHECK (store.readFileBounded (w.ref, resolved, kMaxWavetableFileBytes, nullptr));
+            const WavetableParse parsed = parseWavetableWav (resolved.data(), resolved.size());
+            CHECK (parsed.ok);
+            CHECK_EQ (parsed.data.frames, w.frames);
+        }
+    }
+    CHECK (presetWtRefs >= 32);
+    std::printf ("  Resolved %d preset wavetable refs (.wav + SHA-256) via FLAC -> canonical WAV\n", presetWtRefs);
 }

@@ -3,7 +3,7 @@
  "title": "Choir Blend",
  "category": "Vocal",
  "description": "Men, women and children sing the vowel sequence ah, aw, oo, eh, ee, ah together (scattered phases, level matched mix) at 175 Hz.",
- "frames": 64,
+ "frames": 256,
  "seed": "choir_blend",
  "source": {
   "type": "mix",

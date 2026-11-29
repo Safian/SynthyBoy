@@ -537,3 +537,33 @@ TEST (library_item_voice_control_holds_the_62_keys_and_applies_a_complete_config
     CHECK_EQ (getKey (c, "voicectl.length"), 1.0f);
     CHECK_EQ (getKey (c, "osc1.level"), ParamValues::defaults().plain[static_cast<size_t> (findParamIndex (findParamByKey ("osc1.level")->id))]);
 }
+
+TEST (wavetable_from_wav_accepts_flac_stream)
+{
+    // Minimal valid 16-bit mono CONSTANT FLAC stream of 1 frame (2048 samples of value 16384 = 0.5)
+    std::vector<uint8_t> flac = {
+        'f', 'L', 'a', 'C', 0x80, 0x00, 0x00, 34,
+        0x08, 0x00, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x0A, 0xC4, 0x40, 0xF0, 0x00, 0x00, 0x08, 0x00,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        // Frame 0: sync 0xFFF8, bs=11 (2048) rate=9 (44100) -> 0xB9, ch=0 bps=4 (16b) -> 0x08, frame=0 -> 0x00
+        0xFF, 0xF8, 0xB9, 0x08, 0x00, 0x00,
+        // Subframe: CONSTANT (0x00), value 16384 (0x4000)
+        0x00, 0x40, 0x00,
+        // CRC-16 placeholder (decoder skips CRCs)
+        0x00, 0x00
+    };
+    // Patch exact CRC-8 at byte index 47 (over bytes 42..46)
+    uint8_t c8 = 0;
+    for (size_t i = 42; i < 47; ++i)
+    {
+        c8 ^= flac[i];
+        for (int b = 0; b < 8; ++b) c8 = static_cast<uint8_t> ((c8 & 0x80u) ? ((c8 << 1) ^ 0x07u) : (c8 << 1));
+    }
+    flac[47] = c8;
+
+    wtedit::Wavetable wt;
+    CHECK (wavetableFromWav (flac, "Const", wt));
+    CHECK_EQ (wt.numFrames(), static_cast<size_t> (1));
+    CHECK_NEAR (wt.getFrame (0)[0], 0.5f, 1.0e-4f);
+}

@@ -3,7 +3,7 @@
  "title": "Sparse Spectrum Fill",
  "category": "Noise",
  "description": "A noise spectrum with only 2 % of the harmonics present, filling to 100 %: a few ringing lines, a crackling comb, then full noise.",
- "frames": 64,
+ "frames": 256,
  "seed": "sparse_spectrum_fill",
  "source": {
   "type": "noise",

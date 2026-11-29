@@ -3,7 +3,7 @@
  "title": "Even Harmonic Ladder",
  "category": "Spectral",
  "description": "The fundamental plus even harmonics only (octave, 4th, 6th ...) up to the 60th: a sine grows an octave-stacked, reedy tone.",
- "frames": 64,
+ "frames": 256,
  "seed": "even_harmonic_ladder",
  "source": {
   "type": "additive",

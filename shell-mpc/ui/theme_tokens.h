@@ -51,6 +51,14 @@ inline const Look kLook1 = {
     6.0f, // rChip
     8, // gap
     12, // pad
+    0.22f, // wave3dDepthX
+    0.38f, // wave3dDepthY
+    0.55f, // wave3dShrink
+    38, // wave3dFillAlpha
+    14, // wave3dFillAlphaBack
+    200, // wave3dLineAlpha
+    60, // wave3dLineAlphaBack
+    220, // wave3dSwitchMs
 };
 
 inline const Look kLook2 = {
@@ -96,6 +104,14 @@ inline const Look kLook2 = {
     5.0f, // rChip
     8, // gap
     12, // pad
+    0.22f, // wave3dDepthX
+    0.38f, // wave3dDepthY
+    0.55f, // wave3dShrink
+    38, // wave3dFillAlpha
+    14, // wave3dFillAlphaBack
+    200, // wave3dLineAlpha
+    60, // wave3dLineAlphaBack
+    220, // wave3dSwitchMs
 };
 
 inline const Look kLook3 = {
@@ -141,4 +157,12 @@ inline const Look kLook3 = {
     8.0f, // rChip
     8, // gap
     12, // pad
+    0.22f, // wave3dDepthX
+    0.38f, // wave3dDepthY
+    0.55f, // wave3dShrink
+    38, // wave3dFillAlpha
+    14, // wave3dFillAlphaBack
+    200, // wave3dLineAlpha
+    60, // wave3dLineAlphaBack
+    220, // wave3dSwitchMs
 };

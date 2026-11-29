@@ -3,7 +3,7 @@
  "title": "Saw Stack Spread",
  "category": "Analog",
  "description": "Seven saws whose phases fan out from together to +-0.45 cycle: a single saw thins into a staircase and a comb, the supersaw look frozen in one cycle.",
- "frames": 64,
+ "frames": 256,
  "seed": "saw_stack_spread",
  "source": {
   "type": "classic",

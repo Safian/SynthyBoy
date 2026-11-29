@@ -3,7 +3,7 @@
  "title": "Dispersion Sweep",
  "category": "Spectral",
  "description": "A flat 1/n spectrum whose partial phases rotate with n squared: the magnitudes never change, the waveform sweeps from a saw through chirps to noise-like ripples (a phase-only scan).",
- "frames": 64,
+ "frames": 256,
  "seed": "dispersion_sweep",
  "source": {
   "type": "additive",

@@ -3,7 +3,7 @@
  "title": "Random Metal Morph",
  "category": "Metallic",
  "description": "Six seeded random sets of 14 inharmonic partials (5th to 150th harmonic) cross faded one into the next: an anvil, a pipe, a can, each blending into the following.",
- "frames": 64,
+ "frames": 256,
  "seed": "random_metal_morph",
  "source": {
   "type": "partials",

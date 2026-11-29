@@ -3,7 +3,7 @@
  "title": "Whisper To Voiced",
  "category": "Vocal",
  "description": "The vowel ah (men, 150 Hz): frame 0 is a whisper (formant shaped noise: random phases and amplitudes), the last frame the voiced pulse train; a level matched cross fade.",
- "frames": 64,
+ "frames": 256,
  "seed": "whisper_to_voiced",
  "source": {
   "type": "mix",

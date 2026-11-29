@@ -637,17 +637,18 @@ void LibOsc::update (const OscTick& t, const LibParams& p, const ContentSet* con
             const float pos = std::round (clamp01 (v[lk_fltFrame] * 0.01f) * static_cast<float> (std::max (fwt->numFrames() - 1, 0)) * 256.0f) / 256.0f;
             if (pos != lastFltPos || fltTableChoice != lastFltTable || cut != lastCut || mix != lastMix || lastFilterOsc != -2 - oscIndex)
             {
-                const int f0 = std::min (static_cast<int> (pos), std::max (fwt->numFrames() - 2, 0));
-                const float u = fwt->numFrames() > 1 ? pos - static_cast<float> (f0) : 0.0f;
-                const float* a = fwt->cycle (f0, 0);
-                const float* b = u > 0.0f ? fwt->cycle (f0 + 1, 0) : nullptr;
+                const Wavetable::KeyPair kp = fwt->locate (pos);
+                const float sc = fwt->scale();
+                const int16_t* a = fwt->cycle (kp.a, 0);
+                const int16_t* b = (fwt->numKeys() > 1 && kp.w > 0.0f) ? fwt->cycle (kp.a + 1, 0) : nullptr;
                 for (int j = 0; j < 257; ++j)
                 {
                     float sum = 0.0f;
                     for (int k = -4; k < 4; ++k)
                     {
                         const int idx = (j * 8 + k + Wavetable::kCycle) % Wavetable::kCycle;
-                        sum += b != nullptr ? lerp (a[idx], b[idx], u) : a[idx];
+                        const float va = static_cast<float> (a[idx]) * sc;
+                        sum += b != nullptr ? lerp (va, static_cast<float> (b[idx]) * sc, kp.w) : va;
                     }
                     fltX[j] = static_cast<float> (j) / 256.0f;
                     fltY[j] = clamp01 ((sum * 0.125f + 1.0f) * 0.5f);
