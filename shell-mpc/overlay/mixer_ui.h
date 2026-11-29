@@ -1,4 +1,4 @@
-// SynthyBoy - MPC overlay: the MIXER UI, the page of the Mixer tab (the plugin draws the whole tab, page_view.h): ten channel strips (Sub, A, B, C, Noise, Filter 1, Filter 2, Bus 1, Bus 2, Master) over the whole
+// SynthyBoy - MPC overlay: the MIXER UI, the page of the Mixer tab (the plugin draws the whole tab, page_view.h): ten channel strips (A, B, C, D, Noise, Filter 1, Filter 2, Bus 1, Bus 2, Master) over the whole
 // tab (the native skin strips; this page holds only the parameter rows, the Q banks, the meters and the native bridge) wired to the engine's parameters: the switch, the destination, the pan, the two sends, the level (the fader with its meter). One object per (page view, plugin
 // instance). Pure: no OS headers, no threads of its own; the overlay thread calls update () / touch () / tick () / draw (), with the instance as IInstanceView. Docs: docs/MPC.md "Mixer and FX UI".
 // Copyright (C) 2026 Safian Szabolcs
@@ -64,7 +64,7 @@ public:
 #define SB_MIX_SRC(S, P) SB_MIX_STRIP (S, P ".on", false, P ".destination", P ".pan", P ".bus1_send", P ".bus2_send", P ".level")
 #define SB_MIX_BUS(S, P, LEVEL) SB_MIX_STRIP (S, P ".fx_bypass", true, P ".destination", "", "", "", LEVEL)
     static constexpr binding::Row kRows[kStrips * kTypes] = {
-        SB_MIX_SRC (0, "sub"), SB_MIX_SRC (1, "osc1"), SB_MIX_SRC (2, "osc2"), SB_MIX_SRC (3, "osc3"), SB_MIX_SRC (4, "noise"),
+        SB_MIX_SRC (0, "osc1"), SB_MIX_SRC (1, "osc2"), SB_MIX_SRC (2, "osc3"), SB_MIX_SRC (3, "osc4"), SB_MIX_SRC (4, "noise"),
         SB_MIX_SRC (5, "filter1"), SB_MIX_SRC (6, "filter2"),
         SB_MIX_BUS (7, "bus1", "bus1.level"), SB_MIX_BUS (8, "bus2", "bus2.level"),
         SB_MIX_STRIP (9, "main.fx_bypass", true, "", "", "", "", "master.volume")
@@ -74,7 +74,7 @@ public:
 #undef SB_MIX_STRIP
     static constexpr int rowOf (int strip, int type) noexcept { return mixerRow (strip, type); }
 
-    /** The Q banks as row indices (the LEVEL rows). Key 61: [SUB A B C] [NOISE F1 F2 MAIN] [BUS 1 BUS 2]; the XL (sixteen knobs): ten strips in order, four per bank. */
+    /** The Q banks as row indices (the LEVEL rows). Key 61: [A B C D] [NOISE F1 F2 MAIN] [BUS 1 BUS 2]; the XL (sixteen knobs): ten strips in order, four per bank. */
     static constexpr binding::QTable<kMaxGroups> kQ4 { { { mixerRow (0, 5), mixerRow (1, 5), mixerRow (2, 5), mixerRow (3, 5) },
                                                        { mixerRow (4, 5), mixerRow (5, 5), mixerRow (6, 5), mixerRow (9, 5) },
                                                        { mixerRow (7, 5), mixerRow (8, 5), -1, -1 } } };

@@ -13,7 +13,7 @@ enum class PanelSlot : uint8_t { WtPos, Unison, Detune, Warp, WarpMenu, Scan, De
                                  Mode, Stack, Width, Range, WtSpread, Warp1Spread, Warp2Spread, Amount, AmountRand, Skew, SkewRand, Shape, Timbre, Start, Delay, Attack, Hold, Decay, Sustain, Release, Override,
                                  NoiseType, NoiseStart, NoiseRand, NoiseLoop, NoiseBounce,
                                  NoiseStereo, NoiseEnv1,
-                                 SubCrs, SubEnv1, SubMono, SubPhase, SubContig, SubBlend,
+                                 FilterBlend,
                                  SampleScan, SpecPos, Span,
                                  Fin, NoisePitch, NoiseFine, NoiseKey,
                                  Count };
@@ -116,20 +116,6 @@ constexpr QSpec kGranularFullQ[] = { { { PanelSlot::Dens, PanelSlot::Length, Pan
                                      { { PanelSlot::Offset, PanelSlot::Dir, PanelSlot::Pitch, PanelSlot::Fin } } };
 // ---- THE DEFAULT VIEWS of the bold cut: the bottom band of the full screen of an oscillator instance. The top band (OscTopRow, screen.h) holds the first Q group (Basic); the blocks
 // here are the other groups, in reading order. Level, pan and destination are not here (read-only indicator in the top band: their home is the Mixer); everything that is not in the default view is behind the ONE MORE button.
-// Sub: tuning and behaviour below the waveform and octave selectors.
-constexpr PanelItem kSubFullItems[] = {
-    { PartKind::Dial, PanelSlot::SubCrs, "CRS", 0, 0, 1, 1, true, 0 },
-    { PartKind::Dial, PanelSlot::SubPhase, "PHASE", 1, 0, 1, 1, false, 0 },
-    { PartKind::Toggle, PanelSlot::SubEnv1, "ENV 1", 0, 0, 1, 1, false, 1 },
-    { PartKind::Toggle, PanelSlot::SubMono, "MONO", 1, 0, 1, 1, false, 1 },
-    { PartKind::Toggle, PanelSlot::SubContig, "FREE RUN", 2, 0, 1, 1, false, 1 },
-};
-constexpr PanelBlock kSubBlocks[] = { { "TUNE", 0, 0, 2, 1, 2, 1 }, { "BEHAVIOUR", 2, 0, 3, 1, 3, 1 } };
-constexpr QSpec kSubFullQ[] = { { { PanelSlot::SubCrs, PanelSlot::SubPhase, PanelSlot::Count, PanelSlot::Count } },
-    { { PanelSlot::SubEnv1, PanelSlot::SubMono, PanelSlot::SubContig, PanelSlot::Count } } };
-constexpr PanelPreset kSubFull { "sub (full screen)", 5, 1, kSubFullItems, 5, kSubFullQ, 2, 0, kSubBlocks, 2 };
-
-// Noise: compact tuning and character groups; sample mode adds playback.
 constexpr PanelItem kNoiseGenItems[] = {
     { PartKind::Number, PanelSlot::NoisePitch, "PITCH", 0, 0, 1, 1, false, 0 },
     { PartKind::Number, PanelSlot::NoiseFine, "FINE", 1, 0, 1, 1, false, 0 },
@@ -137,11 +123,11 @@ constexpr PanelItem kNoiseGenItems[] = {
     { PartKind::Dial, PanelSlot::Filter, "FILTER", 0, 0, 1, 1, true, 1 },
     { PartKind::Dial, PanelSlot::NoiseStereo, "STEREO", 1, 0, 1, 1, false, 1 },
     { PartKind::Toggle, PanelSlot::NoiseEnv1, "ENV 1", 2, 0, 1, 1, false, 1 },
-    { PartKind::Dial, PanelSlot::SubBlend, "BLEND", 3, 0, 1, 1, false, 1 },
+    { PartKind::Dial, PanelSlot::FilterBlend, "BLEND", 3, 0, 1, 1, false, 1 },
 };
 constexpr PanelBlock kNoiseGenBlocks[] = { { "TUNE", 0, 0, 3, 1, 3, 1 }, { "CHARACTER", 3, 0, 4, 1, 4, 1 } };
 constexpr QSpec kNoiseGenQ[] = { { { PanelSlot::NoisePitch, PanelSlot::NoiseFine, PanelSlot::NoiseKey, PanelSlot::Count } },
-    { { PanelSlot::Filter, PanelSlot::NoiseStereo, PanelSlot::NoiseEnv1, PanelSlot::SubBlend } } };
+    { { PanelSlot::Filter, PanelSlot::NoiseStereo, PanelSlot::NoiseEnv1, PanelSlot::FilterBlend } } };
 constexpr PanelPreset kNoiseGenFull { "noise (full screen, generated)", 7, 1, kNoiseGenItems, 7, kNoiseGenQ, 2, 0, kNoiseGenBlocks, 2 };
 constexpr PanelItem kNoiseSampleItems[] = {
     kNoiseGenItems[0], kNoiseGenItems[1], kNoiseGenItems[2], kNoiseGenItems[3],

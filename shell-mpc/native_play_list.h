@@ -23,14 +23,12 @@ enum Code
     LfoShape = 4,      // the shape of the shown standard LFO (playenvlfo::Shape)
     LfoDivision = 5,   // the division of the shown LFO (playenvlfo::Division)
     LfoStandard = 6,   // LFO 1 .. 10 (uibind::chooseLfo (row + 1))
-    OscSelect = 7,     // the Play oscillator selector "Play Osc" (Parameter 2676): Sub, Oscillator A, B, C, Noise (row k = instance k + 1, the value k / 4 the host's Button k of 5 writes)
+    OscSelect = 7,     // the Play oscillator selector "Play Osc" (Parameter 2676): Oscillator A, B, C, D, Noise (row k = instance k + 1, the value k / 4 the host's Button k of 5 writes)
     EnvSelect = 8,     // the Play envelope selector "Play Env" (Parameter 2677): Env 1 .. 6 (row k = instance k + 1, the value k / 5)
-    OscType = 9,       // the TYPE of the shown oscillator A / B / C (compact "First" field, e.g. Parameter 3311): the five types in the pictogram order (nativeui::osc::kTypeChoices)
-    OscRoute = 10,     // the destination of the shown oscillator A / B / C or Noise (compact "Route" field, e.g. Parameter 3310): the seven destinations (the old host list's eighth row "Routing controls" wrote the same value as "None" and is gone)
-    SubWave = 11,      // the waveform of the Sub (compact Sub "First" field, Parameter 3305): sub.waveform
-    OscOctave = 12,    // the octave of the Sub (compact Sub "Second" field, Parameter 3306, -4 .. 4): the only compact octave field
-    LfoStyle = 13,     // the style of the shown random LFO (playenvlfo::Style)
-    LfoSync = 14,      // the sync mode of the shown random LFO (playenvlfo::Sync); a standard LFO's mode is its HZ / BPM / KEY cells (playenvlfo::StandardSync)
+    OscType = 9,       // the TYPE of the shown oscillator A .. D (compact "First" field, e.g. Parameter 3305): the six types (nativeui::osc::kTypeChoices)
+    OscRoute = 10,     // the destination of the shown oscillator A .. D or Noise (compact "Route" field, e.g. Parameter 3304): the seven destinations
+    LfoStyle = 11,     // the style of the shown random LFO (playenvlfo::Style)
+    LfoSync = 12,      // the sync mode of the shown random LFO (playenvlfo::Sync); a standard LFO's mode is its HZ / BPM / KEY cells (playenvlfo::StandardSync)
     kLastCode = LfoSync
 };
 
@@ -59,8 +57,6 @@ inline const char* title (int code) noexcept
         case EnvSelect: return "ENVELOPE";
         case OscType: return "TYPE";
         case OscRoute: return "ROUTE";
-        case SubWave: return "SUB WAVE";
-        case OscOctave: return "OCTAVE";
         case LfoStyle: return "LFO STYLE";
         case LfoSync: return "LFO SYNC";
         default: return "";
@@ -79,20 +75,12 @@ inline const char* const* lfoNames() noexcept
 constexpr int kOscSelectRows = 5, kEnvSelectRows = 6;
 inline const char* const* oscSelectNames() noexcept
 {
-    static const char* const names[kOscSelectRows] = { "Sub", "Oscillator A", "Oscillator B", "Oscillator C", "Noise" };
+    static const char* const names[kOscSelectRows] = { "Oscillator A", "Oscillator B", "Oscillator C", "Oscillator D", "Noise" };
     return names;
 }
 inline const char* const* envSelectNames() noexcept
 {
     static const char* const names[kEnvSelectRows] = { "Env 1", "Env 2", "Env 3", "Env 4", "Env 5", "Env 6" };
-    return names;
-}
-
-/** The rows of the OscOctave list: sub.octave -4 .. 4 is a whole number with no choice list. */
-constexpr int kOctaveRows = 9, kOctaveLowest = -4;
-inline const char* const* octaveNames() noexcept
-{
-    static const char* const names[kOctaveRows] = { "-4", "-3", "-2", "-1", "0", "1", "2", "3", "4" };
     return names;
 }
 

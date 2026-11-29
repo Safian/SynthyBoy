@@ -801,16 +801,16 @@ int main()
         const std::string st = o.str();
         check (st.find ("play_view: play1") != std::string::npos && st.find ("play_highlight: 2") != std::string::npos && st.find ("play_osc: 5") != std::string::npos && st.find ("play_env: 1") != std::string::npos
                && st.find ("play_lfo: 10") != std::string::npos && st.find ("play_env_hash:") != std::string::npos, "the status lines name the view, the highlight and the three selected instances, with a hash per panel");
-        // Sub draws its waveform (analytic, kind wavetable), Noise the noise display; A, B and C read their own oscillator's parameters and live readout
-        inst.set ("sub.on", 1.0f);
+        // Osc A..D draw their own waveforms / Sub type, Noise the noise display
+        inst.set ("osc1.on", 1.0f);
         inst.playSel[0] = 1; step();
         std::ostringstream o1; v.writeStatus (o1);
-        check (v.selection (0) == 1 && o1.str().find ("play_osc_kind: wavetable") != std::string::npos && play::title (0, 1) == "SUB" && play::title (0, 5) == "NOISE" && play::title (0, 2) == "OSC A" && play::title (0, 4) == "OSC C", "Sub: its waveform picture; the titles are SUB, NOISE, OSC A .. OSC C");
+        check (v.selection (0) == 1 && o1.str().find ("play_osc_kind: wavetable") != std::string::npos && play::title (0, 1) == "OSC A" && play::title (0, 5) == "NOISE" && play::title (0, 3) == "OSC C" && play::title (0, 4) == "OSC D", "Osc A: its waveform picture; the titles are OSC A .. OSC D, NOISE");
         inst.set ("osc2.level", 33.0f);
-        inst.playSel[0] = 3; step();
+        inst.playSel[0] = 2; step();
         const uint32_t oscB = v.panelHash (0);
         inst.set ("osc1.level", 77.0f); step();
-        check (v.panelHash (0) == oscB, "instance 3 is oscillator B (osc2): a parameter of osc1 does not move its picture");
+        check (v.panelHash (0) == oscB, "instance 2 is oscillator B (osc2): a parameter of osc1 does not move its picture");
         // the live dot and cursor move the picture
         inst.playSel[1] = 2; inst.playSel[2] = 5; step();
         const uint32_t before = v.hash();
@@ -993,11 +993,11 @@ int main()
         inst.set ("osc1.type", 1.0f);        // sample
         page.update (inst, stack, (now += 300.0), pin);
         check (! page.hasWave3dToggle(), "toggle hidden for sample oscillator");
-        inst.set ("osc1.type", 0.0f);
-        pin.instance = synthyboy_mpc::playosc::kSub;        // Sub
+        inst.set ("osc1.type", static_cast<float> (synthyboy::kOscTypeSub));
         page.update (inst, stack, (now += 300.0), pin);
-        check (! page.hasWave3dToggle(), "toggle hidden for Sub");
-        pin.instance = 2;
+        check (! page.hasWave3dToggle(), "toggle hidden for Sub type");
+        inst.set ("osc1.type", 0.0f);
+        pin.instance = 1;
         page.update (inst, stack, (now += 300.0), pin);
         check (page.hasWave3dToggle(), "toggle visible again on Osc A root");
         stack.openDetail (OscUi::kPageUnison);

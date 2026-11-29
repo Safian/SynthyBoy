@@ -13,7 +13,7 @@ constexpr Rect kScaleLFOMode { 528, 400, 348, 80 };
 constexpr Rect kOscA { 908, 402, 172, 64 };
 constexpr Rect kOscB { 1088, 402, 172, 64 };
 constexpr Rect kOscC { 908, 472, 172, 64 };
-constexpr Rect kOscSub { 1088, 472, 172, 64 };
+constexpr Rect kOscD { 1088, 472, 172, 64 };
 constexpr Rect kOscNoise { 908, 542, 172, 64 };
 constexpr Rect kLength { 788, 4, 200, 56 };
 constexpr Rect kRowList { 20, 98, 240, 208 };

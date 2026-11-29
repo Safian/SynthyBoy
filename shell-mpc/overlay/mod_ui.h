@@ -405,7 +405,7 @@ public:
         if (std::strstr (grp, "Osc 1")) return 0;
         if (std::strstr (grp, "Osc 2")) return 1;
         if (std::strstr (grp, "Osc 3")) return 2;
-        if (std::strstr (grp, "Sub") || std::strstr (grp, "Noise")) return 3;
+        if (std::strstr (grp, "Osc 4") || std::strstr (grp, "Noise")) return 3;
         if (std::strstr (grp, "Filter 1")) return 4;
         if (std::strstr (grp, "Filter 2")) return 5;
         if (std::strstr (grp, "Env")) return 6;

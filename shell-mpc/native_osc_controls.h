@@ -29,14 +29,15 @@ constexpr int kAbcSources = 4, kAbcLegacySlots = 54, kAbcTitle = kAbcSettings, k
 // The controls the removed MORE page held now stand on the page of A / B / C. They need no new host handle: the page of an Osc A / B / C never shows the Sub / Noise settings cells, so these fields use the slots 0 .. 17
 // of the settings bank (Parameter 2979 + slot, the handles "Osc Setting 1 .." that the Sub and the Noise views use for their own controls). A field id of kAbcExtraBase + x is the slot x.
 enum AbcExtra { ExtraEnv, ExtraRegion, ExtraSlice, ExtraFilter, ExtraScan, ExtraGrain, ExtraWindow, ExtraOptions, ExtraBlend, ExtraWarp1Phase, ExtraWarp2Phase, ExtraVelOverride, ExtraVelTrack,
-                ExtraVoices, ExtraLenRand, ExtraPanRand, ExtraLvlRand, ExtraLoop, kAbcExtras };
+                ExtraVoices, ExtraLenRand, ExtraPanRand, ExtraLvlRand, ExtraLoop, ExtraMono, kAbcExtras };
 constexpr int kAbcExtraBase = 1000;
 // The slot of each extra. The host draws the skin's replacementStrings of a handle instead of its display (skin/TUI.json: Parameter 2979, 2983 .. 2987, 2992, 2993, 2995 .. 2997 are the Sub / Noise choice and
 // switch handles, e.g. Parameter 2987 lists the noise sounds: a BLEND on it read "Digital Hash"). The extras that show a value text therefore stand on the slots with no replacement strings (1, 2, 3, 9, 10, 11, 12, 15);
 // the buttons and switches, which show no text, take the others.
 constexpr int kAbcExtraSlot[kAbcExtras] = { 0, 4, 5, 6, 7, 8, 13, 14,      // ENV REGION SLICE FILTER SCAN GRAIN WINDOW OPTIONS (page buttons)
                                             1, 2, 3, 16, 9,                 // BLEND, W1 PHASE, W2 PHASE, OVERRIDE (switch), VEL TRACK
-                                            10, 11, 12, 15, 17 };           // VOICES, LEN RAND, PAN RAND, LVL RAND, LOOP (switch)
+                                            10, 11, 12, 15, 17,             // VOICES, LEN RAND, PAN RAND, LVL RAND, LOOP (switch)
+                                            18 };                           // MONO (lowest_only switch when TYPE == Sub: Parameter 2997)
 constexpr bool abcExtraShowsText (int extra) noexcept { return extra == ExtraBlend || extra == ExtraWarp1Phase || extra == ExtraWarp2Phase || extra == ExtraVelTrack
                                                         || extra == ExtraVoices || extra == ExtraLenRand || extra == ExtraPanRand || extra == ExtraLvlRand; }
 static_assert (kAbcExtras <= kSubSettings + kNoiseSettings, "the extras fit the settings slots the Sub and the Noise views use");

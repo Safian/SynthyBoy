@@ -76,7 +76,7 @@ constexpr int kNameLen = nativetext::kRowLen;
     these handles is empty: the host draws the skin's replacementStrings of the handle, and these tables are a verbatim copy of them (skin/TUI.json); index = the group (0 = every group). */
 // scripts/validate_synthyboy_skin.py compares both tables with the replacementStrings of Parameter 2937 / 2938, so the list and the closed field cannot show different names.
 inline constexpr const char* kModSourceGroupNames[] = { "ALL SOURCES", "ENVELOPES", "LFOS", "MACROS", "PLAYER", "SOUND" };
-inline constexpr const char* kModDestinationGroupNames[] = { "ALL MODULES", "OSC A", "OSC B", "OSC C", "SUB / NOISE", "FILTER 1", "FILTER 2", "ENVELOPES", "LFOS", "FX", "MASTER" };
+inline constexpr const char* kModDestinationGroupNames[] = { "ALL MODULES", "OSC A", "OSC B", "OSC C", "OSC D / NOISE", "FILTER 1", "FILTER 2", "ENVELOPES", "LFOS", "FX", "MASTER" };
 
 /** Host parameter thread -> display thread: the slots whose opener the host wrote (post), debounced per slot, the latest one taken by the driver (take). Plain data and a mutex (never the audio thread). */
 class RequestPort

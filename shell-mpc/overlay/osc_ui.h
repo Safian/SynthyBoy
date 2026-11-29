@@ -160,7 +160,7 @@ public:
         kPanel = 200,                       // 200 + PanelSlot: the parts of the full screen's bottom band (and the position knob, the Sub's CRS and PHASE, the noise's KIND and STEREO of its top row)
         kWarp1Type = 300, kWarp1Amount, kWarp1Var, kWarp2Type, kWarp2Amount, kWarp2Var, kUnisonGear = 310, kUnisonCount,   // (the Var ids: the warp PHASE dials of the WARP blocks)
         kPageBtn = 320,                     // 320 + AbcExtra (0 .. 7): the page buttons of the page of A / B / C (ENV, REGION, SLICE, FILTER, SCAN, GRAIN, WINDOW, OPTIONS)
-        kBlend = 330, kVelOverride, kVelTrack, kGranVoices, kLenRand, kPanRand, kLvlRand, kLoopGrains,   // the controls of the right column and the UNISON block that the removed page held
+        kBlend = 330, kVelOverride, kVelTrack, kGranVoices, kLenRand, kPanRand, kLvlRand, kLoopGrains, kSubMono,   // the controls of the right column and the bottom row blocks that the removed page / Sub type hold
         kDetailBack = 399, kDetail = 400,   // 400 + PanelSlot: the parts of a detail page
         kList = 700, kListBackdrop, kListHeader,   // the native list (source, warp types, the content browser: its header is the way up)
         kModsBack = 600, kModsRow = 610,    // 610 + 4 * row + (0 depth, 1 polarity, 2 bypass, 3 remove)
@@ -324,9 +324,9 @@ public:
         return pageTop_ == 0 && full_.hasNativePower() ? ui::playrows::plotRect (full_.displayRect()) : ui::Rect {};
     }
     bool isMain() const noexcept { return stackDepth_ == 0; }
-    /** The instance (1 Sub .. 5 Noise) and the type of the oscillator it shows (0 wavetable, 1 sample, 2 granular, 3 spectral, 4 multisample; -1 for Sub and Noise). */
+    /** The instance (1 A .. 4 D, 5 Noise) and the type of the oscillator it shows (0 wavetable, 1 sample, 2 granular, 3 spectral, 4 multisample, 5 sub; -1 for Noise). */
     int selection() const noexcept { return sel_; }
-    int typeRaw() const noexcept { return sel_ == playosc::kSub || sel_ == playosc::kNoise ? -1 : typeRaw_; }
+    int typeRaw() const noexcept { return sel_ == playosc::kNoise ? -1 : typeRaw_; }
     /** The list of the targets of the active Q group (table indices, -1 none) and the name of the group. */
     const int* qTargets() const noexcept { return qSlots_.data(); }
     int qSlotCount() const noexcept { return QRouter::kCount; }
@@ -631,9 +631,9 @@ public:
 
     std::array<const Item*, nativeui::playoscui::kFields> compactNativeItems() const noexcept
     {
-        const bool sub = sel_ == playosc::kSub, noise = sel_ == playosc::kNoise;
-        return { item (kPower), sub ? nullptr : item (kRoute),
-                 item (kBasic + (noise ? 5 : 0)), item (kBasic + (sub ? 3 : noise ? 4 : 1)),
+        const bool noise = sel_ == playosc::kNoise;
+        return { item (kPower), item (kRoute),
+                 item (kBasic + (noise ? 5 : 0)), item (kBasic + (noise ? 4 : 1)),
                  item (kBasic + 6), item (kBasic + 7) };
     }
 
@@ -642,7 +642,7 @@ public:
         namespace n = nativeui::playoscui;
         n::State state;
         state.source = sel_;
-        state.layout = sel_ == playosc::kSub ? n::Sub : sel_ == playosc::kNoise ? n::Noise
+        state.layout = sel_ == playosc::kNoise ? n::Noise
                      : typeRaw_ == 0 ? n::AbcWave : n::AbcContent;
         state.variant = sel_ == playosc::kNoise ? noiseSample_ : typeRaw_;
         state.powered = powerOn();
@@ -820,17 +820,27 @@ public:
         const Item* src = item (kBasic + 1);
         if (src == nullptr || (src->type != T::Table && src->type != T::Source))
             return false;
-        if (src->type == T::Table ? ! startWavetableBrowser (v) : ! startContentBrowser (v))
-            return false;
-        if (wtMode_)
+        if (src->type == T::Table)
+        {
+            if (! startWavetableBrowser (v))
+                return false;
             fillWavetableList();
+        }
+        else if (typeRaw_ == synthyboy::kOscTypeSub)
+        {
+            startSubWaveformList (v);
+        }
         else
+        {
+            if (! startContentBrowser (v))
+                return false;
             fillBrowserList();
+        }
         return true;
     }
     CompactList compactSourceList() const noexcept
     {
-        if (! wtMode_ && ! browseMode_)
+        if (! wtMode_ && ! browseMode_ && ! subWaveMode_)
             return {};
         return { listData_.header, listData_.items, listData_.count, listData_.current, listData_.headerBack, listData_.allRowsOpenLevel, listData_.rowOpensLevel };
     }
@@ -839,6 +849,8 @@ public:
     {
         if (wtMode_)
             return applyWavetableRow (row, v);
+        if (subWaveMode_)
+            return applySubWaveformRow (row, v);
         return browseMode_ && applyBrowserRow (row, v);
     }
     /** The way up of the Play page's Source list: false at the top level (the list closes). */
@@ -847,20 +859,22 @@ public:
     void closeCompactSourceList() noexcept
     {
         if (pageTop_ != kPageList)
-            wtMode_ = browseMode_ = false;
+            wtMode_ = browseMode_ = subWaveMode_ = false;
     }
     void setCompactSourceCurrent (int row) noexcept { listData_.current = row; }
 
     nativeui::osc::SettingsView nativeSettingsView() const noexcept
     {
         namespace n = nativeui::osc;
-        if (sel_ == playosc::kSub)
-            return n::SettingsSub;
         if (sel_ == playosc::kNoise)
             return noiseSample_ == 1 ? n::SettingsNoiseSample : n::SettingsNoise;
-        return sel_ >= 2 && sel_ <= 4
-            ? static_cast<n::SettingsView> (n::SettingsWavetable + std::clamp (typeRaw_, 0, 4))
-            : n::SettingsHidden;
+        if (n::isAbcSource (sel_))
+        {
+            if (typeRaw_ == synthyboy::kOscTypeSub)
+                return n::SettingsSubType;
+            return static_cast<n::SettingsView> (n::SettingsWavetable + std::clamp (typeRaw_, 0, 4));
+        }
+        return n::SettingsHidden;
     }
 
     int nativeWarpMask() const noexcept
@@ -880,11 +894,11 @@ public:
         if (view == n::SettingsHidden)
             return fields;
         const bool abc = view >= n::SettingsWavetable;
-        int next = view == n::SettingsSub ? 0 : n::kSubSettings;
-        const int limit = view == n::SettingsSub ? n::kSubSettings : n::kSettings;
+        int next = n::kSubSettings;
+        const int limit = n::kSettings;
         for (auto& it : main_)
         {
-            if (! it.full || it.id == kPower || it.id == kPanel + static_cast<int> (oscmodel::PanelSlot::SubBlend) || ! it.hasCell || it.alwaysOff)
+            if (! it.full || it.id == kPower || ! it.hasCell || it.alwaysOff)
                 continue;
             const int abcSlot = abc ? abcNativeField (it) : -1;
             const int slot = abc ? (abcSlot >= 0 ? n::abcSettingIndex (abcSlot) : -1)
@@ -902,7 +916,7 @@ public:
     {
         nativeSettingsCells_.fill ({});
         nativeSettingsPaint_.fill (-1);
-        const bool abc = sel_ >= 2 && sel_ <= 4;
+        const bool abc = nativeui::osc::isAbcSource (sel_);
         for (size_t slot = 0; slot < fields.size(); ++slot)
         {
             const Item* field = fields[slot];
@@ -943,7 +957,7 @@ public:
             case T::UpDown: kind = n::SettingsVoices; break;
             case T::Table: case T::Source: kind = n::SettingsSource; break;
             case T::Inert: kind = item.param >= 0 ? n::SettingsMenu : n::SettingsAction; break;
-            default: kind = item.id == kPanel + static_cast<int> (oscmodel::PanelSlot::SubPhase) ? n::SettingsPhase : n::SettingsDial; break;
+            default: kind = n::SettingsDial; break;
         }
         const int target = std::max (0, item.param);
         return { target, target, kind };
@@ -960,7 +974,7 @@ public:
         {
             const auto end = std::end (n::kTypeChoices);
             const auto choice = std::find (std::begin (n::kTypeChoices), end, static_cast<int> (std::lround (plain)));
-            return choice == end ? 0.0f : static_cast<float> (choice - std::begin (n::kTypeChoices)) / 4;
+            return choice == end ? 0.0f : static_cast<float> (choice - std::begin (n::kTypeChoices)) / (std::size (n::kTypeChoices) - 1);
         }
         return synthyboy::toNormalised (synthyboy::paramTable()[cell.target], plain);
     }
@@ -1004,7 +1018,10 @@ public:
             plain = static_cast<float> (replaceOctave (static_cast<int> (std::lround (previous)), octave));
         }
         else if (item.type == T::Picto)
-            plain = static_cast<float> (n::kTypeChoices[std::clamp (static_cast<int> (std::lround (value * 4.0f)), 0, 4)]);
+        {
+            constexpr int lastType = static_cast<int> (std::size (n::kTypeChoices)) - 1;
+            plain = static_cast<float> (n::kTypeChoices[std::clamp (static_cast<int> (std::lround (value * lastType)), 0, lastType)]);
+        }
         plain = synthyboy::constrainValue (info, plain);
         if (std::fabs (plain - previous) <= 1.0e-6f)
             return false;
@@ -1026,15 +1043,16 @@ public:
         namespace n = nativeui::oscdetail;
         if (field == 0 && pageTop_ == 0)
         {
-            if (sel_ == playosc::kSub) return full_.subBlendRect();
             if (sel_ == playosc::kNoise)
-                if (const ui::Rect blend = full_.slotRect (oscmodel::PanelSlot::SubBlend); ! blend.empty()) return blend;
+                if (const ui::Rect blend = full_.slotRect (oscmodel::PanelSlot::FilterBlend); ! blend.empty()) return blend;
         }
         if (field == n::kBack) return { n::kBackX, kTabY + n::kBackY, n::kBackW, n::kBackH };
         if (field == n::kLoad) return { n::kLoadX, kTabY + n::kLoadY, n::kLoadW, n::kLoadH };
         if (field >= n::kRootLoad) return loadRect_;
         return nativeDetailCell (field % n::kCells);
     }
+
+    static int rootLoadSlot (int osc) noexcept { return osc >= 1 && osc <= 3 ? osc - 1 : (osc == 4 ? 0 : -1); }
 
     const nativeui::oscdetail::State& prepareNativeDetail (bool enabled, uint64_t preset)
     {
@@ -1059,7 +1077,7 @@ public:
         const bool load = graph && loadShown_;
         if (graph)
             marksRect_ = nativeDetailGraphRect();
-        nativeDetail_ = root ? (sel_ == playosc::kSub || sel_ == playosc::kNoise ? n::RootSmall : n::Root)
+        nativeDetail_ = root ? (sel_ == playosc::kNoise ? n::RootSmall : n::Root)
                              : graph ? (load ? n::GraphWithLoad : n::Graph) : n::Plain;
         auto& state = nativeDetailState_;
         state.frame = nativeDetail_;
@@ -1073,10 +1091,10 @@ public:
         };
         if (root)
         {
-            if (sel_ == playosc::kSub || sel_ == playosc::kNoise)
+            if (sel_ == playosc::kNoise)
             {
                 // Reuse a value cell on the root; no new host parameter/ABI slot.
-                if (auto* blend = find (kPanel + static_cast<int> (oscmodel::PanelSlot::SubBlend)))
+                if (auto* blend = find (kPanel + static_cast<int> (oscmodel::PanelSlot::FilterBlend)))
                 {
                     state.fields[0] = { blend->param, blend->id, n::Uni };
                     state.labels[0] = "BLEND";
@@ -1084,7 +1102,11 @@ public:
                 }
             }
             if (loadShown_ && nativeDetail_ == n::Root)
-                action (n::kRootLoad + playosc::oscNumber (sel_) - 1, kSpecLoad, loadLabel());
+                if (const int slot = rootLoadSlot (playosc::oscNumber (sel_)); slot >= 0)
+                {
+                    state.fields[n::kRootLoad + slot] = { kSpecLoad, kSpecLoad + sel_, n::Action };
+                    state.labels[n::kRootLoad + slot] = loadLabel();
+                }
             return state;
         }
         action (n::kBack, kDetailBack, "BACK");
@@ -1248,7 +1270,7 @@ public:
         {
             if (value < 0.5f)
                 return false;
-            if (cell.source == kSpecLoad)
+            if (cell.target == kSpecLoad)
                 openBrowser (stack, v);
             else
                 handle (ui::Change::request (cell.source), stack, v);
@@ -1348,6 +1370,7 @@ public:
             case kPanRand: return n::kAbcExtraBase + n::ExtraPanRand;
             case kLvlRand: return n::kAbcExtraBase + n::ExtraLvlRand;
             case kLoopGrains: return n::kAbcExtraBase + n::ExtraLoop;
+            case kSubMono: return n::kAbcExtraBase + n::ExtraMono;
             case kPanel + static_cast<int> (PanelSlot::Dens): return n::AbcDensity;
             case kPanel + static_cast<int> (PanelSlot::Length): return n::AbcLength;
             case kPanel + static_cast<int> (PanelSlot::Offset): return n::AbcOffset;
@@ -1484,7 +1507,6 @@ private:
     }
     int typeParam (int sel) const noexcept
     {
-        if (sel == playosc::kSub) return indexOfKey ("sub.waveform");
         if (sel == playosc::kNoise) return indexOfKey ("noise.sample");
         return indexOfKey (std::string ("osc") + std::to_string (playosc::oscNumber (sel)) + ".type");
     }
@@ -1500,7 +1522,7 @@ private:
     // ======================================================================================================================================================================
     // building: the instance (and the type) decides the components, the ids and the bindings
     oscmodel::Instance instance() const noexcept { return static_cast<oscmodel::Instance> (std::clamp (sel_ - 1, 0, 4)); }
-    static oscmodel::Kind kindOfRaw (int raw) noexcept { return raw == 4 ? oscmodel::Kind::Multisample : raw == 2 ? oscmodel::Kind::Granular : raw == 1 ? oscmodel::Kind::Sample : raw == 3 ? oscmodel::Kind::Spectral : oscmodel::Kind::Wavetable; }
+    static oscmodel::Kind kindOfRaw (int raw) noexcept { return raw == 5 ? oscmodel::Kind::Sub : raw == 4 ? oscmodel::Kind::Multisample : raw == 2 ? oscmodel::Kind::Granular : raw == 1 ? oscmodel::Kind::Sample : raw == 3 ? oscmodel::Kind::Spectral : oscmodel::Kind::Wavetable; }
     /** The panel slot of the position knob of the top row: WT POS, TIMBRE, SCAN (sample), POSITION (spectral), SCAN (granular). */
     static oscmodel::PanelSlot positionSlot (oscmodel::Kind kind) noexcept
     {
@@ -1526,8 +1548,8 @@ private:
         sel_ = sel;
         typeRaw_ = raw;
         configured_ = true;
-        const bool sub = sel == playosc::kSub, noise = sel == playosc::kNoise;
-        prefix_ = sub ? "sub." : (noise ? "noise." : std::string ("osc") + std::to_string (playosc::oscNumber (sel)) + ".");
+        const bool noise = sel == playosc::kNoise, abc = ! noise;
+        prefix_ = noise ? "noise." : std::string ("osc") + std::to_string (playosc::oscNumber (sel)) + ".";
         const oscmodel::Kind kind = kindOfRaw (raw);
         noiseSample_ = -1;
         if (noise)
@@ -1541,26 +1563,22 @@ private:
         main_.clear();
         // ---- the compact view
         {
-            const bool abc = ! sub && ! noise;
             bind (main_, kInstances, T::Inert, "");
             bind (main_, kPower, T::Toggle, "on");
             bind (main_, kRoute, T::Route, "destination");
-            const std::string typeKey = sub ? "waveform" : (noise ? "" : "type");
             if (! noise)
-                bind (main_, kBasic + 0, sub ? T::PictoPlain : T::Picto, typeKey);
+                bind (main_, kBasic + 0, T::Picto, "type");
             if (noise)
                 bind (main_, kBasic + 5, T::Choice, "sample", "SOUND");
             if (abc)
                 bindSource (kind);
-            if (sub)
-                bind (main_, kBasic + 3, T::Number, "octave", "OCT");
             if (noise)
                 bind (main_, kBasic + 4, T::Dial, "filter", "FILTER");
             bind (main_, kBasic + 6, T::Dial, "pan", "PAN");
             bind (main_, kBasic + 7, T::Dial, "level", "LEVEL");
         }
         tuneFocus_ = -1;
-        if (! sub && ! noise)
+        if (abc)
         {
             const int transpose = indexOfKey (prefix_ + "transpose");
             tuneTargets_ = { QRouter::encode (transpose, QRouter::kOct), transpose, indexOfKey (prefix_ + "tune"),
@@ -1581,51 +1599,47 @@ private:
         relayout();
     }
 
-    /** The source of a granular / multisample / sample / spectral oscillator is content (a file), not a parameter: its name is shown and a tap opens the content browser (the folders of the machine, the WAV files, the SFZ instruments); the
-        wavetable's source is the table (the built-in tables and the table files, the wavetable browser). */
+    /** The source of a granular / multisample / sample / spectral oscillator is content (a file); the wavetable's source is the table (wavetable browser);
+        the sub type's source is the six Sub waveforms (oscN.frame at 0, 20 .. 100 %). */
     void bindSource (oscmodel::Kind kind)
     {
-        const bool contentType = kind != oscmodel::Kind::Wavetable;
         const bool tableType = kind == oscmodel::Kind::Wavetable;
-        bind (main_, kBasic + 1, contentType ? T::Source : T::Table, tableType ? "wavetable" : "", "SOURCE");
+        bind (main_, kBasic + 1, tableType ? T::Table : T::Source, tableType ? "wavetable" : "", "SOURCE");
     }
 
     /** The full screen's rows and their bindings: the top row (the first Q group) and the bottom band. Level, pan and destination are not here (read-only indicator, the Mixer is their home). */
     void bindFull (oscmodel::Kind kind)
     {
         using oscmodel::PanelSlot;
-        const bool sub = sel_ == playosc::kSub, noise = sel_ == playosc::kNoise, abc = ! sub && ! noise;
+        const bool noise = sel_ == playosc::kNoise, abc = ! noise;
         bindingFull_ = true;
         bind (main_, kPower, T::Toggle, "on");
         if (! noise)
-            bind (main_, kBasic + 0, sub ? T::PictoPlain : T::Picto, sub ? "waveform" : "type");
+            bind (main_, kBasic + 0, T::Picto, "type");
         if (abc)
         {
             bindSource (kind);
-            if (kind == oscmodel::Kind::Wavetable || kind == oscmodel::Kind::Sample || kind == oscmodel::Kind::Spectral)
+            if (kind == oscmodel::Kind::Wavetable || kind == oscmodel::Kind::Sample || kind == oscmodel::Kind::Spectral || kind == oscmodel::Kind::Sub)
                 bind (main_, kWavePhase, T::Dial, "phase", "PHASE");
             if (kind == oscmodel::Kind::Wavetable || kind == oscmodel::Kind::Multisample)
                 bind (main_, kWaveRandom, T::Dial, "random_phase", "RAND");
             if (kind == oscmodel::Kind::Wavetable)
                 bind (main_, kWaveMap, T::Inert, "", "MAP");
-            const PanelSlot ps = positionSlot (kind);
-            bind (main_, kPanel + static_cast<int> (ps), T::Dial, slotKey (ps),
-                  kind == oscmodel::Kind::Wavetable ? "WT POS" : kind == oscmodel::Kind::Multisample ? "TIMBRE" : kind == oscmodel::Kind::Spectral ? "POSITION" : "SCAN");
+            if (kind != oscmodel::Kind::Sub)
+            {
+                const PanelSlot ps = positionSlot (kind);
+                bind (main_, kPanel + static_cast<int> (ps), T::Dial, slotKey (ps),
+                      kind == oscmodel::Kind::Wavetable ? "WT POS" : kind == oscmodel::Kind::Multisample ? "TIMBRE" : kind == oscmodel::Kind::Spectral ? "POSITION" : "SCAN");
+            }
             bind (main_, kTuneOct, T::NumberOct, "transpose", "OCT");
             if (full_.hasNativeTune())
             {
                 bind (main_, kTuneSem, T::Dial, "transpose");
-                if (kind == oscmodel::Kind::Spectral)
+                if (kind == oscmodel::Kind::Spectral || kind == oscmodel::Kind::Sub)
                     bind (main_, kTuneFin, T::Dial, "tune");
                 bind (main_, kTuneCrs, T::Dial, "pitch_coarse");
                 bind (main_, kTuneTrack, T::Toggle, "pitch_track");
             }
-        }
-        else if (sub)
-        {
-            bind (main_, kBasic + 3, T::Number, "octave", "OCT");
-            bind (main_, kPanel + static_cast<int> (PanelSlot::SubCrs), T::Dial, "tune", "CRS");
-            bind (main_, kPanel + static_cast<int> (PanelSlot::SubPhase), T::Dial, "phase", "PHASE");
         }
         else
         {
@@ -1634,20 +1648,25 @@ private:
             bind (main_, kBasic + 4, T::Dial, "filter", "FILTER");
             bind (main_, kPanel + static_cast<int> (PanelSlot::NoiseStereo), T::Dial, "stereo", "STEREO");
         }
-        bindPanel (main_, full_.layout().preset, kPanel, kind, abc);
+        if (kind != oscmodel::Kind::Sub)
+            bindPanel (main_, full_.layout().preset, kPanel, kind, abc);
         if (abc)
             bindExtras (kind);
-        if (sub)
-            bind (main_, kPanel + static_cast<int> (PanelSlot::SubBlend), T::Dial, "filter_blend", "BLEND");
         bindingFull_ = false;
     }
-    /** The controls of the page of A / B / C that stand beside the preset: the UNISON block's BLEND, the page buttons of the type (the OPTIONS button of every type), the controls the removed page held (owner, 2026-11-29). */
+    /** The controls of the page of A .. D that stand beside the preset: the UNISON block's BLEND (or MONO when Sub), the page buttons of the type (the OPTIONS button of every type), the controls the removed page held (owner, 2026-11-29). */
     void bindExtras (oscmodel::Kind kind)
     {
         using K = oscmodel::Kind;
+        const auto page = [&] (int extra, const char* label) { bind (main_, kPageBtn + extra, T::Inert, "", label); };
+        if (kind == K::Sub)
+        {
+            bind (main_, kSubMono, T::Toggle, "lowest_only", "MONO");
+            page (nativeui::osc::ExtraOptions, "OPTIONS");
+            return;
+        }
         if (kind != K::Granular)
             bind (main_, kBlend, T::Dial, "unison.blend", "BLEND");
-        const auto page = [&] (int extra, const char* label) { bind (main_, kPageBtn + extra, T::Inert, "", label); };
         switch (kind)
         {
             case K::Multisample:
@@ -1689,8 +1708,6 @@ private:
         for (int i = 0; i < pp->numItems; ++i)
         {
             const oscmodel::PanelItem& it = pp->items[i];
-            if (bindingFull_ && sel_ == playosc::kSub && (it.slot == PanelSlot::SubCrs || it.slot == PanelSlot::SubPhase))
-                continue;
             if (bindingFull_ && sel_ == playosc::kNoise && (it.slot == PanelSlot::Filter || it.slot == PanelSlot::NoiseStereo))
                 continue;
             int id = base + static_cast<int> (it.slot);
@@ -1781,12 +1798,7 @@ private:
             case PanelSlot::NoisePitch: return "pitch";
             case PanelSlot::NoiseFine: return "fine";
             case PanelSlot::NoiseKey: return "keytrack";
-            case PanelSlot::SubCrs: return "tune";
-            case PanelSlot::SubEnv1: return "env1";
-            case PanelSlot::SubMono: return "mono";
-            case PanelSlot::SubPhase: return "phase";
-            case PanelSlot::SubContig: return "phase_contiguous";
-            case PanelSlot::SubBlend: return "filter_blend";
+            case PanelSlot::FilterBlend: return "filter_blend";
             case PanelSlot::SampleScan: return "sample.scan";
             case PanelSlot::SpecPos: return "spec.position";
             case PanelSlot::Span: return "sample.uni_span";
@@ -1843,7 +1855,7 @@ private:
     {
         using oscmodel::PanelSlot;
         oscmodel::Cell& c = it.cell;
-        const bool sub = sel_ == playosc::kSub, noise = sel_ == playosc::kNoise, abc = ! sub && ! noise;
+        const bool noise = sel_ == playosc::kNoise, abc = ! noise;
         c.rect = {};
         c.shown = true;
         if (! it.hasCell)
@@ -1867,13 +1879,13 @@ private:
         const bool tune = full_.hasNativeTune();
         const bool waveTools = full_.hasNativeInstanceSelector() && tune && full_.layout().preset != nullptr && typeRaw_ == 0 && abc;
         const bool pageTools = full_.hasNativeInstanceSelector() && tune && full_.layout().preset != nullptr && abc;
-        const bool phaseTools = pageTools && (typeRaw_ == 1 || typeRaw_ == 3), randTools = pageTools && typeRaw_ == 4;
+        const bool phaseTools = pageTools && (typeRaw_ == 1 || typeRaw_ == 3 || typeRaw_ == synthyboy::kOscTypeSub), randTools = pageTools && typeRaw_ == 4;
         switch (it.id)
         {
             case kPower: c.rect = L.power; c.shown = ! full_.hasNativePower(); return;
             case kBasic + 0: c.rect = L.tSelector; c.shown = ! noise; return;
             case kBasic + 1: c.rect = L.tSource; return;
-            case kWavePhase: c.rect = L.tStartPhase; c.shown = waveTools || phaseTools; return;   // the PHASE block: PHASE (wavetable, sample, spectral), RAND (wavetable, multisample)
+            case kWavePhase: c.rect = L.tStartPhase; c.shown = waveTools || phaseTools; return;   // the PHASE block: PHASE (wavetable, sample, spectral, sub), RAND (wavetable, multisample)
             case kWaveRandom: c.rect = L.tRandomPhase; c.shown = waveTools || randTools; return;
             case kWaveMap: c.rect = L.tWaveMap; c.shown = waveTools; return;
             case kTuneOct: c.rect = L.tOct; c.shown = ! tune; return;
@@ -1901,6 +1913,7 @@ private:
             case kPanRand: c.rect = L.extra[oscmodel::abcpage::ExPanRand]; return;
             case kLvlRand: c.rect = L.extra[oscmodel::abcpage::ExLvlRand]; return;
             case kLoopGrains: c.rect = L.extra[oscmodel::abcpage::ExLoop]; return;
+            case kSubMono: c.rect = L.extra[oscmodel::abcpage::ExMono]; return;
             case kWarp1Amount: c.rect = L.cells.warpAmount[0]; c.shown = ! c.rect.empty(); return;   // the page of A / B / C keeps the dial while the type is None (read-only: enabled below), the old screens give it no rectangle
             case kWarp2Type: c.rect = L.cells.warpType[1]; c.shown = ! L.warpSingle; return;
             case kWarp2Amount: c.rect = L.cells.warpAmount[1]; c.shown = ! L.warpSingle && ! c.rect.empty(); return;
@@ -1916,7 +1929,6 @@ private:
             return;
         const PanelSlot ps = static_cast<PanelSlot> (slot);
         if (ps == PanelSlot::NoiseType) { c.rect = L.tKind; return; }
-        if (ps == PanelSlot::SubBlend && sub) { c.rect = L.subBlend; return; }
         if (abc && ps == positionSlot (kindOfRaw (typeRaw_))) { c.rect = L.tPos; return; }
         c.rect = full_.slotRect (ps);
         c.shown = full_.partShown (ps);
@@ -1990,12 +2002,14 @@ private:
         const oscmodel::FullLayout& L = full_.layout();
         if (L.preset == nullptr)
             return;
-        const bool sub = sel_ == playosc::kSub, noise = sel_ == playosc::kNoise, abc = ! sub && ! noise;
+        const bool noise = sel_ == playosc::kNoise, abc = ! noise;
+        const bool subType = abc && typeRaw_ == synthyboy::kOscTypeSub;
         {
             int ids[4] = { -1, -1, -1, -1 };
             int members[4];
             oscmodel::FullState st;
             st.inst = instance();
+            st.kind = kindOfRaw (typeRaw_);
             st.noiseSample = full_.noiseSample();
             const int n = oscmodel::topRowMembers (st, members);
             for (int i = 0; i < n; ++i)
@@ -2004,11 +2018,19 @@ private:
                     case oscmodel::kTopSelector: ids[i] = kBasic; break;
                     case oscmodel::kTopSource: ids[i] = kBasic + 1; break;
                     case oscmodel::kTopPos: ids[i] = kPanel + static_cast<int> (positionSlot (kindOfRaw (typeRaw_))); break;
-                    case oscmodel::kTopOct: ids[i] = abc ? (full_.hasNativeTune() ? -1 : kTuneOct) : kBasic + 3; break;   // the card of the tune is the host's: OCT leaves the group
+                    case oscmodel::kTopOct: ids[i] = full_.hasNativeTune() ? -1 : kTuneOct; break;   // the card of the tune is the host's: OCT leaves the group
                     case oscmodel::kTopKind: ids[i] = kPanel + static_cast<int> (PanelSlot::NoiseType); break;
                     default: ids[i] = kBasic + 5; break;
                 }
             addFullGroup ("Basic", ids);
+        }
+        if (subType)
+        {
+            int mono[4] = { kSubMono, kWavePhase, -1, -1 };
+            addFullGroup ("Sub", mono);
+            if (fullActive_ >= nFullGroups_)
+                fullActive_ = nFullGroups_ > 0 ? 0 : -1;
+            return;
         }
         const oscmodel::PanelPreset& pp = *L.preset;
         static const char* const kUnused = "";
@@ -2021,8 +2043,6 @@ private:
                 const PanelSlot s = pp.q[i].slot[k];
                 ids[k] = s == PanelSlot::Count || ! full_.partShown (s) || full_.indexOf (s) < 0 ? -1 : idOfFullSlot (s);
             }
-            if (sub && i == 1)
-                ids[3] = kPanel + static_cast<int> (PanelSlot::SubBlend);
             char name[20];
             const char* t = i < pp.numBlocks ? pp.blocks[i].title : "Group";
             std::snprintf (name, sizeof name, "%c%s", t[0], t + 1);
@@ -2180,6 +2200,8 @@ private:
             case C::GranYAxis: return val ("gran.y_axis") != 0;
             case C::TrackOff: return val ("pitch_track") == 0;
             case C::TempoLen: return val ("sample.scan_lock_tempo") != 0 || val ("sample.scan_to_bpm") != 0;
+            case C::NotSub: return typeRaw_ != synthyboy::kOscTypeSub;
+            case C::TrackOffNotSub: return typeRaw_ != synthyboy::kOscTypeSub && val ("pitch_track") == 0;
             default: return true;
         }
     }
@@ -2393,7 +2415,9 @@ private:
                 case T::Picto:
                 {
                     const int raw = static_cast<int> (std::lround (plain));
-                    c.index = raw == 0 ? 0 : raw == 4 ? 1 : raw == 1 ? 2 : raw == 2 ? 3 : raw == 3 ? 4 : -1;
+                    const auto end = std::end (nativeui::osc::kTypeChoices);
+                    const auto itChoice = std::find (std::begin (nativeui::osc::kTypeChoices), end, raw);
+                    c.index = itChoice == end ? -1 : static_cast<int> (itChoice - std::begin (nativeui::osc::kTypeChoices));
                     break;
                 }
                 case T::PictoPlain: c.index = static_cast<int> (std::lround (plain)); break;
@@ -2410,8 +2434,8 @@ private:
             c.enabled = true;
             if (it.type == T::Dial && (it.id == kWarp1Amount || it.id == kWarp2Amount))
                 c.enabled = ! warpIsOff (it.id);
-            if (it.id == kRoute && sel_ == playosc::kSub)
-                c.enabled = false;   // the sub oscillator has no route button (its routing is the ROUTING block of its page): the hidden cell takes no touch and no Q-Link
+            if (typeRaw_ == synthyboy::kOscTypeSub && (it.id == kTuneSem || it.id == kTuneFin || it.id == kTuneTrack))
+                c.enabled = false;
         }
     }
     /** A value of a parameter as text with its unit: "35%", "+12 ct", "420 Hz", "1.20 s", "-6.0 dB" (at most 15 characters). */
@@ -2472,9 +2496,21 @@ private:
         const size_t dot = s.rfind ('.');
         return dot == std::string::npos || dot == 0 ? s : s.substr (0, dot);
     }
-    /** The text of the source stepper of a granular / multisample oscillator: the name of the loaded file, "LOADING ..." / "LOAD FAILED" for the last load of this oscillator, else "NO SAMPLE". */
+    static constexpr const char* kSubWaveformNames[6] = { "Sine", "Rounded Rect", "Triangle", "Saw", "Square", "Pulse" };
+    int subWaveformIndex (const IInstanceView& v) const noexcept
+    {
+        const int fi = indexOfKey (prefix_ + "frame");
+        return fi >= 0 ? std::clamp (static_cast<int> (std::lround (v.param (fi) * 0.05f)), 0, 5) : 0;
+    }
+
+    /** The text of the source stepper of a granular / multisample / Sub-type oscillator. */
     void sourceText (const IInstanceView& v, oscmodel::Cell& st) const
     {
+        if (typeRaw_ == synthyboy::kOscTypeSub)
+        {
+            oscmodel::setText (st, kSubWaveformNames[subWaveformIndex (v)]);
+            return;
+        }
         const int osc = playosc::oscNumber (sel_);
         std::string msg;
         const int state = v.contentLoad (&msg);
@@ -2582,7 +2618,16 @@ private:
                 case kBasic + 1:
                 {
                     const Item* src = item (kBasic + 1);
-                    if (src != nullptr && src->type == T::Source) openBrowser (stack, v);
+                    if (src != nullptr && src->type == T::Source)
+                    {
+                        if (typeRaw_ == synthyboy::kOscTypeSub)
+                        {
+                            startSubWaveformList (v);
+                            stack.openDetail (kPageList);
+                        }
+                        else
+                            openBrowser (stack, v);
+                    }
                     else if (src != nullptr && src->type == T::Table) openWavetableBrowser (stack, v);
                     return;
                 }
@@ -2658,6 +2703,12 @@ private:
             if (wtMode_)
             {
                 chooseWavetableRow (c.index, stack, v);
+                return;
+            }
+            if (subWaveMode_)
+            {
+                if (applySubWaveformRow (c.index, v))
+                    listData_.current = c.index;
                 return;
             }
             if (browseMode_)
@@ -2791,15 +2842,15 @@ private:
     bool nativeRootLoad() const noexcept
     {
         namespace n = nativeui::oscdetail;
-        const int source = playosc::oscNumber (sel_);
-        return source > 0 && nativeDetailState_.fields[n::kRootLoad + source - 1].target >= 0;
+        const int slot = rootLoadSlot (playosc::oscNumber (sel_));
+        return slot >= 0 && nativeDetailState_.fields[n::kRootLoad + slot].target >= 0;
     }
     const char* loadLabel() const noexcept { return typeRaw_ == 4 ? "LOAD INSTRUMENT" : "LOAD SAMPLE"; }
 
     /** The empty state: a type that plays a file with no file loaded gets one button over its display (the page of the type and the full screen). */
     void updateLoadButton (const IInstanceView& v)
     {
-        const bool fileType = sel_ != playosc::kSub && sel_ != playosc::kNoise && (typeRaw_ == 1 || typeRaw_ == 2 || typeRaw_ == 3 || typeRaw_ == 4);
+        const bool fileType = sel_ != playosc::kNoise && (typeRaw_ == 1 || typeRaw_ == 2 || typeRaw_ == 3 || typeRaw_ == 4);
         const bool onPage = stackDepth_ >= 1 && (pageTop_ == 0 || oscspec::isSpecPage (pageTop_));
         const ui::Rect r = onPage ? displayRect() : ui::Rect {};
         loadShown_ = fileType && onPage && ! full_.inactive() && ! r.empty() && v.contentLoad (nullptr) != 1 && loadedName (v).empty();
@@ -3083,6 +3134,31 @@ private:
         return false;
     }
 
+    void startSubWaveformList (IInstanceView& v)
+    {
+        listData_.header = "WAVEFORM";
+        listData_.headerBack = false;
+        listData_.allRowsOpenLevel = false;
+        listData_.rowOpensLevel = nullptr;
+        listData_.items = kSubWaveformNames;
+        listData_.count = 6;
+        listData_.current = subWaveformIndex (v);
+        subWaveMode_ = true;
+        wtMode_ = false;
+        browseMode_ = false;
+        showCurrentRow();
+    }
+    bool applySubWaveformRow (int row, IInstanceView& v)
+    {
+        if (row < 0 || row >= 6)
+            return false;
+        const int fi = indexOfKey (prefix_ + "frame");
+        if (fi < 0)
+            return false;
+        writePlain (v, fi, static_cast<double> (row * 20));
+        return true;
+    }
+
     /** The content browser in the native list rows (over the full screen of a standalone page): the roots the instance offers, the folders, the files. */
     void openBrowser (UiStack& stack, IInstanceView& v)
     {
@@ -3204,8 +3280,8 @@ public:   // the Play view reads the targets of the compact group and sets its b
     /** The four targets of the Basic group of the compact view (table indices, -1 none): TYPE (or the noise kind), SOURCE (OCT of the Sub, FILTER of the noise), PAN, LEVEL. */
     void compactTargets (int* t) const noexcept
     {
-        const bool sub = sel_ == playosc::kSub, noise = sel_ == playosc::kNoise;
-        const int ids[4] = { noise ? kBasic + 5 : kBasic, noise ? kBasic + 4 : sub ? kBasic + 3 : kBasic + 1, kBasic + 6, kBasic + 7 };
+        const bool noise = sel_ == playosc::kNoise;
+        const int ids[4] = { noise ? kBasic + 5 : kBasic, noise ? kBasic + 4 : kBasic + 1, kBasic + 6, kBasic + 7 };
         for (int i = 0; i < 4; ++i)
             t[i] = paramOfId (ids[i], false);
     }
@@ -3372,12 +3448,12 @@ private:
     std::string browserTitle_;
     bool browseMode_ = false;
     WavetableBrowser wtBrowser_;
-    bool wtMode_ = false;                       // the list is the wavetable browser
+    bool wtMode_ = false, subWaveMode_ = false;  // the list is the wavetable browser or Sub waveform picker
     // the stepping through the files of one category (the arrows of the table cell, the Q knob): the catalogue as it was when the file table was loaded or the browser opened, and where the table is in it
     synthyboy::WavetableCatalogue stepCat_;
     std::string stepPack_, stepFile_, wtLastPack_, wtLastFile_;
     int stepCategory_ = -1, stepEntry_ = -1;
-    int pendingOsc_ = 0;   // the oscillator (1 .. 3) of the last wavetable file request (requestFile), 0 once a built-in choice withdrew it: the step cursor follows a loading file only for that oscillator
+    int pendingOsc_ = 0;   // the oscillator (1 .. 4) of the last wavetable file request (requestFile), 0 once a built-in choice withdrew it: the step cursor follows a loading file only for that oscillator
     bool stepValid_ = false;
     std::string lastChosen_[2];   // the file that was loaded last for the granular (0) and multisample (1) type: the browser opens in its folder
     std::vector<Item> main_, page_;

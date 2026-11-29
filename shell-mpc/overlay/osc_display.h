@@ -92,7 +92,7 @@ public:
             sel_ = sel;
             shownFrame_ = -1.0f;
             const int osc = playosc::oscNumber (sel_);
-            const std::string prefix = sel_ == playosc::kSub ? "sub." : (sel_ == playosc::kNoise ? "noise." : "osc" + std::to_string (osc) + ".");
+            const std::string prefix = sel_ == playosc::kNoise ? "noise." : "osc" + std::to_string (osc) + ".";
             group_ = std::make_unique<ParamGroup> (prefix);
             const auto* frame = synthyboy::findParamByKey ((prefix + "frame").c_str());
             frameIndex_ = frame != nullptr ? static_cast<int> (frame - synthyboy::paramTable()) : -1;
@@ -120,28 +120,6 @@ public:
         }
         if (stepSwitch (nowMs))
             changed = true;   // the weights moved (or arrived): the picture is described again
-        if (sel_ == playosc::kSub)
-        {
-            const bool data = group_->read (inst) || ! have_ || forced_;
-            if (data)
-            {
-                fillSub (static_cast<int> (std::lround (group_->value ("sub.waveform"))), group_->value ("sub.phase"));
-                stackN_ = 0;
-                fallN_ = 0;
-                hasMultiFrame_ = false;
-                const bool enabled = group_->value ("sub.on") >= 0.5f;
-                kind_ = enabled ? synthyboy::OscCycle::Kind::wavetable : synthyboy::OscCycle::Kind::off;
-                ghost_ = enabled ? synthyboy::OscCycle::Kind::off : synthyboy::OscCycle::Kind::wavetable;
-                res_ = synthyboy::OscCycle::Result();
-                res_.kind = kind_;
-                group_->accept();
-                have_ = true;
-                forced_ = false;
-                changed = true;
-                dataMs_ = nowMs;
-            }
-        }
-        else
         {
             if (! oc_)
                 oc_ = std::make_unique<synthyboy::OscCycle>();
@@ -176,7 +154,8 @@ public:
                 const int typeIdx = osc != synthyboy::kNoiseSampleOsc
                     ? static_cast<int> (std::lround (group_->value ((std::string ("osc") + std::to_string (osc) + ".type").c_str())))
                     : -1;
-                const bool wt = typeIdx == synthyboy::kOscTypeWavetable || typeIdx == synthyboy::kOscTypeSub;
+                const bool subType = typeIdx == synthyboy::kOscTypeSub;
+                const bool wt = typeIdx == synthyboy::kOscTypeWavetable || subType;
                 displayPoints_ = wt ? synthyboy::OscCycle::kSamples : kDisplayPoints;
                 res_ = oc_->computeDisplay (group_->values(), req, cycle_.data(), cycleMax_.data(), displayPoints_);
                 kind_ = res_.kind;
@@ -203,7 +182,7 @@ public:
                 // The frames behind the main trace override its frame position,
                 // but must still follow content, warp, morph and every other edit.
                 const synthyboy::OscCycle::Kind shownKind = kind_ == synthyboy::OscCycle::Kind::off ? ghost_ : kind_;
-                const bool framesKind = wt && shownKind == synthyboy::OscCycle::Kind::wavetable;
+                const bool framesKind = typeIdx == synthyboy::kOscTypeWavetable && shownKind == synthyboy::OscCycle::Kind::wavetable;
                 // the frames the shown blend needs: a view's frames while its weight is above 0 or it is the view; none in 2D (the compute is saved)
                 const int wantStack = framesKind && (view_ == 1 || wStack_ > 0.0f) && ui::theme::D().stackFrames >= 2
                     ? std::min (ui::theme::D().stackFrames, ui::display::kMaxStack) : 0;
@@ -314,7 +293,7 @@ public:
     bool has3dStack() const noexcept
     {
         const auto k = kind_ == synthyboy::OscCycle::Kind::off ? ghost_ : kind_;
-        return sel_ != playosc::kSub && k == synthyboy::OscCycle::Kind::wavetable && hasMultiFrame_;
+        return k == synthyboy::OscCycle::Kind::wavetable && hasMultiFrame_;
     }
     void forceRecompute() noexcept { forced_ = true; have_ = false; }
     synthyboy::OscCycle::Kind kind() const noexcept { return kind_; }
@@ -361,9 +340,14 @@ public:
         if (kind == K::wavetable)
         {
             d.kind = ui::display::Data::Kind::Wave;
-            if (sel_ != playosc::kSub)
+            const int osc = playosc::oscNumber (sel_);
+            const std::string oscPrefix = "osc" + std::to_string (osc) + ".";
+            const int typeIdx = osc >= 1 && osc <= kOscs
+                ? static_cast<int> (std::lround (group_->value ((oscPrefix + "type").c_str())))
+                : synthyboy::kOscTypeWavetable;
+            if (typeIdx != synthyboy::kOscTypeSub)
             {
-                const std::string base = "osc" + std::to_string (playosc::oscNumber (sel_)) + ".unison.";
+                const std::string base = oscPrefix + "unison.";
                 d.voices = std::clamp (static_cast<int> (group_->value ((base + "voices").c_str()) + 0.5f), 1, 16);
                 d.detune = std::clamp (group_->value ((base + "detune").c_str()) / 100.0f, 0.0f, 1.0f);
                 d.blend = std::clamp (group_->value ((base + "blend").c_str()) / 100.0f, 0.0f, 1.0f);
@@ -376,12 +360,9 @@ public:
                     d.stack[i] = stack_[static_cast<size_t> (i)].data();
                 for (int i = 0; i < fallN_; ++i)
                     d.fall[i] = fall_[static_cast<size_t> (i)].data();
-                d.spectrum = spectrum_.data();
-                d.numSpectrum = static_cast<int> (spectrum_.size());
             }
-            else
-                for (int v = 0; v < ui::display::Data::kMaxHeads; ++v)   // the sub oscillator: the phase of every voice on the wave
-                    d.phases[v] = live_.phases[v];
+            d.spectrum = spectrum_.data();
+            d.numSpectrum = static_cast<int> (spectrum_.size());
         }
         else if (kind == K::sample || kind == K::multisample || kind == K::granular)
         {
@@ -526,27 +507,6 @@ private:
             }
             spectrum_[static_cast<size_t> (k - 1)] = static_cast<float> (std::sqrt (std::min (1.0, std::sqrt (re * re + im * im) / (0.5 * n))));
         }
-    }
-
-    void fillSub (int wave, float phasePercent)
-    {
-        const int n = static_cast<int> (cycle_.size());
-        for (int i = 0; i < n; ++i)
-        {
-            const double t = std::fmod (static_cast<double> (i) / n + static_cast<double> (phasePercent) * 0.01, 1.0);
-            double v = 0.0;
-            switch (wave)
-            {
-                case 0: v = std::sin (2.0 * 3.14159265358979 * t); break;
-                case 1: v = std::tanh (3.0 * std::sin (2.0 * 3.14159265358979 * t)); break;
-                case 2: v = t < 0.25 ? 4.0 * t : (t < 0.75 ? 2.0 - 4.0 * t : 4.0 * t - 4.0); break;
-                case 3: v = 2.0 * t - 1.0; break;
-                case 4: v = t < 0.5 ? 1.0 : -1.0; break;
-                default: v = t < 0.25 ? 1.0 : -1.0; break;
-            }
-            cycle_[static_cast<size_t> (i)] = static_cast<float> (v);
-        }
-        displayPoints_ = n;
     }
 
     /** The live read-outs shown in the display (a change of one pixel or of a grain's step is a change of the picture). */

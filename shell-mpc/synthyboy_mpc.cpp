@@ -4256,7 +4256,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
             if (nativeui::isMixerControlOffset (offset))
             {
                 const int idx = offset - nativeui::kMixerControl;
-                const char* const stripNames[] = { "Sub", "Osc A", "Osc B", "Osc C", "Noise", "Filter 1", "Filter 2", "Bus 1", "Bus 2", "Master" };
+                const char* const stripNames[] = { "Osc A", "Osc B", "Osc C", "Osc D", "Noise", "Filter 1", "Filter 2", "Bus 1", "Bus 2", "Master" };
                 if (idx < nativeui::mixer::kMute)
                 {
                     const int strip = idx - nativeui::mixer::kSolo;
@@ -4277,7 +4277,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
             }
             if (nativeui::isMixerSoloVisualOffset (offset) || nativeui::isMixerMuteVisualOffset (offset))
             {
-                const char* const stripNames[] = { "Sub", "Osc A", "Osc B", "Osc C", "Noise", "Filter 1", "Filter 2", "Bus 1", "Bus 2", "Master" };
+                const char* const stripNames[] = { "Osc A", "Osc B", "Osc C", "Osc D", "Noise", "Filter 1", "Filter 2", "Bus 1", "Bus 2", "Master" };
                 const char* const stateNames[] = { "OFF", "ON", "DIM", "DISABLED", "PRESSED" };
                 const bool isSolo = nativeui::isMixerSoloVisualOffset (offset);
                 const int strip = offset - (isSolo ? nativeui::kMixerSoloVisual : nativeui::kMixerMuteVisual);
@@ -4495,12 +4495,12 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                 }
                 const int source = (handle - 1) / n::kFields + 1;
                 const int field = (handle - 1) % n::kFields;
-                const bool sub = source == 1, noise = source == n::kSources;
+                const bool noise = source == n::kSources;
                 constexpr const char* names[] { "Power", "Destination", "", "", "Pan", "Level" };
                 if (opcode == effGetParamName)
                 {
-                    const char* name = field == n::First ? (sub ? "Waveform" : noise ? "Sound" : "Type")
-                                     : field == n::Second ? (sub ? "Octave" : noise ? "Filter" : "Source")
+                    const char* name = field == n::First ? (noise ? "Sound" : "Type")
+                                     : field == n::Second ? (noise ? "Filter" : "Source")
                                      : names[field];
                     std::snprintf (buf, kCap, "Play %s %s", osc::kSourceNames[source - 1], name);
                 }
@@ -4515,7 +4515,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                         else
                             synthyboy_mpc::putBounded (buf, kCap, synthyboy::unitLabel (info.unit));
                     }
-                    else if (opcode == effGetParamDisplay && field == n::Second && ! sub && ! noise)
+                    else if (opcode == effGetParamDisplay && field == n::Second && ! noise)
                     {
                         const auto name = std::atomic_load (&inst->nativePlayOscSourceName);
                         synthyboy_mpc::putBounded (buf, kCap, name != nullptr ? name->c_str() : "");
@@ -5740,7 +5740,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
             }
             const int source = (handle - 1) / n::kFields + 1;
             const int field = (handle - 1) % n::kFields;
-            const bool sub = source == 1, noise = source == n::kSources;
+            const bool noise = source == n::kSources;
             if ((field == n::Second && noise) || field == n::Pan || field == n::Level)
             {
                 if (source == n::Bank::source (inst->nativePlayOsc.view()))
@@ -5751,9 +5751,9 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
             props->flags = kVstParameterUsesIntegerMinMax;
             props->stepInteger = 1;
             props->stepFloat = props->smallStepFloat = props->largeStepFloat = 1.0f;
-            props->minInteger = field == n::Second && sub ? -4 : 0;
-            props->maxInteger = field == n::First ? (sub ? 5 : noise ? 8 : 4)
-                              : field == n::Second ? (sub ? 4 : 3)
+            props->minInteger = 0;
+            props->maxInteger = field == n::First ? (noise ? 8 : static_cast<int> (std::size (nativeui::osc::kTypeChoices)) - 1)
+                              : field == n::Second ? 3
                               : field == n::Route ? nativeui::osc::kLastRoute : 1;
             if (field == n::Power)
                 props->flags |= kVstParameterIsSwitch;
@@ -7165,8 +7165,7 @@ bool PluginInstance::choiceItems (int hostIndex, nativeui::choicelist::Items& it
             }
             return false;
         }
-        if ((layout == nativeui::osc::SettingsSub && field == 0)
-            || ((layout == nativeui::osc::SettingsNoise || layout == nativeui::osc::SettingsNoiseSample) && field == nativeui::osc::kSubSettings)
+        if (((layout == nativeui::osc::SettingsNoise || layout == nativeui::osc::SettingsNoiseSample) && field == nativeui::osc::kSubSettings)
             || (layout == nativeui::osc::SettingsNoise && field == nativeui::osc::kSubSettings + 1))
         {
             const auto& info = synthyboy::paramTable()[cell.target];
@@ -7175,7 +7174,7 @@ bool PluginInstance::choiceItems (int hostIndex, nativeui::choicelist::Items& it
             for (int i = 0; i < static_cast<int> (info.numChoices) && info.min + static_cast<float> (i) <= info.max; ++i)
                 items.add (synthyboy_mpc::ui::shownChoice (info.key, i, info.choices[i]), synthyboy::toNormalised (info, info.min + static_cast<float> (i)));
             current = std::clamp (static_cast<int> (std::lround (paramMirror[cell.target].load (std::memory_order_relaxed) - info.min)), 0, std::max (0, items.count - 1));
-            title (field == 0 ? "WAVEFORM" : field == nativeui::osc::kSubSettings ? "KIND" : "SOUND");
+            title (field == nativeui::osc::kSubSettings ? "KIND" : "SOUND");
             return items.count > 0;
         }
         return false;

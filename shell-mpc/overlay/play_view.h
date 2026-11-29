@@ -424,7 +424,7 @@ public:
     {
         t[0] = t[1] = t[2] = t[3] = -1;
         const int osc = osc_->selection(), lfo = lfo_->selection();
-        const std::string oscKey = osc == playosc::kSub ? "sub.on" : (osc == playosc::kNoise ? "noise.on" : "osc" + std::to_string (playosc::oscNumber (osc)) + ".on");
+        const std::string oscKey = osc == playosc::kNoise ? "noise.on" : "osc" + std::to_string (playosc::oscNumber (osc)) + ".on";
         const std::string lfoPre = (lfo_->random() ? "rlfo" : "lfo") + std::to_string (lfo) + ".";
         t[0] = uibind::indexOfKey (lfoPre + "sync");
         t[1] = uibind::indexOfKey (oscKey);
@@ -530,9 +530,8 @@ private:
         namespace n = nativeui::playoscui;
         switch (code)
         {
-            case pl::NoiseSound: case pl::OscType: case pl::SubWave: return n::First;
+            case pl::NoiseSound: case pl::OscType: return n::First;
             case pl::OscRoute: return n::Route;
-            case pl::OscOctave: return n::Second;
             default: return -1;
         }
     }
@@ -543,20 +542,18 @@ private:
         return code == pl::LfoShape || code == pl::LfoDivision || code == pl::LfoStyle || code == pl::LfoSync;
     }
     /** The parameter a list of a field edits while that field is active for the shown oscillator or LFO (the NativeActive gates of the compact cells: the oscillator is on; the field exists for this
-        oscillator or LFO), -1 otherwise: the Type of an oscillator A / B / C, the route of A / B / C and Noise, the Sub's wave and octave, the Noise's sound, the shape of a standard LFO, the division of
+        oscillator or LFO), -1 otherwise: the Type of an oscillator A .. D, the route of A .. D and Noise, the Noise's sound, the shape of a standard LFO, the division of
         an LFO in BPM mode, the style and sync of a random LFO. */
     int fieldListParam (int code) const noexcept
     {
         namespace pl = nativeui::playlist;
         namespace n = nativeui::playoscui;
         const int source = osc_->selection();
-        const bool abc = nativeui::osc::isAbcSource (source), sub = source == playosc::kSub, noise = source == playosc::kNoise;
+        const bool abc = nativeui::osc::isAbcSource (source), noise = source == playosc::kNoise;
         switch (code)
         {
             case pl::NoiseSound: return noise ? osc_->compactFieldParam (n::First) : -1;
             case pl::OscType: return abc ? osc_->compactFieldParam (n::First) : -1;
-            case pl::SubWave: return sub ? osc_->compactFieldParam (n::First) : -1;
-            case pl::OscOctave: return sub ? osc_->compactFieldParam (n::Second) : -1;
             case pl::OscRoute: return abc || noise ? osc_->compactFieldParam (n::Route) : -1;
             case pl::LfoShape: return lfo_->random() ? -1 : lfo_->compactNativeTarget (playenvlfo::Shape);
             case pl::LfoDivision: return lfo_->compactNativeTarget (playenvlfo::Division);
@@ -596,7 +593,7 @@ private:
                 listNames_.assign (pl::envSelectNames(), pl::envSelectNames() + pl::kEnvSelectRows);
                 current = std::clamp (io.playSelection (1), 1, pl::kEnvSelectRows) - 1;
                 break;
-            case pl::NoiseSound: case pl::OscType: case pl::OscRoute: case pl::SubWave: case pl::OscOctave:
+            case pl::NoiseSound: case pl::OscType: case pl::OscRoute:
             case pl::LfoShape: case pl::LfoDivision: case pl::LfoStyle: case pl::LfoSync:
                 listParam_ = fieldListParam (code);
                 if (listParam_ < 0 || ! fieldListNames (code, io, current))
@@ -617,22 +614,14 @@ private:
         list_.restart();
         list_.showRow (current);
     }
-    /** The rows of the list of a field (listParam_) and its current row: the names of the parameter's choices (ui::shownChoice), the Type in the pictogram order of its native cell
-        (nativeui::osc::kTypeChoices), the route's seven destinations, the octave -4 .. 4 (a whole number with no choices). false: the parameter has no names for this list. */
+    /** The rows of the list of a field (listParam_) and its current row: the names of the parameter's choices (ui::shownChoice), the Type in the order of its native cell
+        (nativeui::osc::kTypeChoices), the route's seven destinations. false: the parameter has no names for this list. */
     bool fieldListNames (int code, IInstanceView& io, int& current)
     {
         namespace pl = nativeui::playlist;
         namespace osc = nativeui::osc;
         const synthyboy::ParamInfo& pi = synthyboy::paramTable()[listParam_];
         const int raw = static_cast<int> (std::lround (io.param (listParam_)));
-        if (code == pl::OscOctave)
-        {
-            if (pi.min != static_cast<float> (pl::kOctaveLowest) || pi.max != static_cast<float> (pl::kOctaveLowest + pl::kOctaveRows - 1))
-                return false;
-            listNames_.assign (pl::octaveNames(), pl::octaveNames() + pl::kOctaveRows);
-            current = raw - pl::kOctaveLowest;
-            return true;
-        }
         if (pi.choices == nullptr || pi.numChoices < 2)
             return false;
         if (code == pl::OscType)
@@ -719,7 +708,7 @@ private:
             case pl::LfoChoose: case pl::LfoStandard: uibind::chooseLfo (io, row + 1); break;
             case pl::OscSelect: io.setPlaySelection (0, row + 1); break;
             case pl::EnvSelect: uibind::chooseEnv (io, row + 1); break;
-            case pl::NoiseSound: case pl::OscType: case pl::SubWave: case pl::OscOctave:
+            case pl::NoiseSound: case pl::OscType:
                 osc_->applyCompactNativeField (io, stack, oscFieldOf (listCode_), value);
                 break;
             case pl::OscRoute:   // the route handle is the destination index 0 .. kLastRoute

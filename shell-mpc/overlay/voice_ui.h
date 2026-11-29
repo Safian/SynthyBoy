@@ -48,7 +48,7 @@ public:
         kGridBase = 100,
         kRandPan = 200, kRandDetune, kRandCutoff, kRandEnv, kRandDetune10x,
         kScaleEnv = 210, kScaleLfo, kScaleLfoMode,
-        kOscA = 220, kOscB, kOscC, kOscSub, kOscNoise
+        kOscA = 220, kOscB, kOscC, kOscD, kOscNoise
     };
 
     static constexpr const char* const kRowNames[kNumRows] = { "PAN", "DETUNE", "CUTOFF", "ENV", "MOD 1", "MOD 2" };
@@ -82,7 +82,7 @@ public:
         SB_VOICE_ROW (kOscA, "voicectl.osc.a", Toggle, 0, 0, 0, Engine, 3, 0),
         SB_VOICE_ROW (kOscB, "voicectl.osc.b", Toggle, 0, 0, 0, Engine, 3, 1),
         SB_VOICE_ROW (kOscC, "voicectl.osc.c", Toggle, 0, 0, 0, Engine, 3, 2),
-        SB_VOICE_ROW (kOscSub, "voicectl.osc.sub", Toggle, 0, 0, 0, Engine, 3, 3),
+        SB_VOICE_ROW (kOscD, "voicectl.osc.sub", Toggle, 0, 0, 0, Engine, 3, 3),
         SB_VOICE_ROW (kOscNoise, "voicectl.osc.noise", Toggle, 0, 0, 0, Engine, -1, -1)   // touch only (the 17th value)
     };
 #undef SB_VOICE_STEP
@@ -91,12 +91,12 @@ public:
 
     /** The four Q banks as row indices, in reading order: STEP, RANDOM, SCALING (the 10x switch of RANDOM and the SCALING block), TARGETS. NOISE (the 17th value) is touch only. */
     enum RowIndex : int { kRowLength = 0, kRowStepSelect = 1, kRowRowSelect = 2, kRowStepValue = 3, kRowRandPan = kGridFirst + kNumRows * kNumSteps, kRowRandDetune, kRowRandCutoff, kRowRandEnv, kRowRandDetune10x,
-                          kRowScaleEnv, kRowScaleLfo, kRowScaleLfoMode, kRowOscA, kRowOscB, kRowOscC, kRowOscSub, kRowOscNoise };
+                          kRowScaleEnv, kRowScaleLfo, kRowScaleLfoMode, kRowOscA, kRowOscB, kRowOscC, kRowOscD, kRowOscNoise };
     static_assert (kRowOscNoise == kNumRowsTotal - 1, "the row table and the row indices agree");
     static constexpr binding::QTable<kMaxGroups> kQ { { { kRowStepSelect, kRowRowSelect, kRowLength, kRowStepValue },
                                                      { kRowRandPan, kRowRandDetune, kRowRandCutoff, kRowRandEnv },
                                                      { kRowRandDetune10x, kRowScaleEnv, kRowScaleLfo, kRowScaleLfoMode },
-                                                     { kRowOscA, kRowOscB, kRowOscC, kRowOscSub } } };
+                                                     { kRowOscA, kRowOscB, kRowOscC, kRowOscD } } };
 
     // ---- the geometry of the native cells (voice_native_layout.h, tab coordinates; the page is placed at kTabY) --------------------------------------------------------------------------------------------
     static ui::Rect at (const ui::Rect& r) noexcept { return { r.x, kTabY + r.y, r.w, r.h }; }
@@ -113,7 +113,7 @@ public:
         return { at (L::kSequenceGrid), at (L::kRowList), at (L::kStepSelect), at (L::kStepValue), at (L::kLength),
                  at (L::kRandPan), at (L::kRandDetune), at (L::kRandCutoff), at (L::kRandEnv), at (L::kRandDetune10x),
                  at (L::kScaleEnv), at (L::kScaleLFO), at (L::kScaleLFOMode),
-                 at (L::kOscA), at (L::kOscB), at (L::kOscC), at (L::kOscSub), at (L::kOscNoise) };
+                 at (L::kOscA), at (L::kOscB), at (L::kOscC), at (L::kOscD), at (L::kOscNoise) };
     }
     static bool isNativeControl (int x, int y) noexcept
     {

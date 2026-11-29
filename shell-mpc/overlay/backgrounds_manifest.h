@@ -33,7 +33,7 @@ inline constexpr BackgroundTab kBackgroundTabs[] = {
     { "osca", "Osc A", "", 1180, 2, 0x0f253fu },
     { "oscb", "Osc B", "", 1180, 2, 0x0f253fu },
     { "oscc", "Osc C", "", 1180, 2, 0x0f253fu },
-    { "oscsub", "Sub", "", 1180, 2, 0x0f253fu },
+    { "oscd", "Osc D", "", 1180, 2, 0x0f253fu },
     { "oscnoise", "Noise", "", 1180, 2, 0x0f253fu },
     { "mod", "Mod", "", 900, 2, 0x0b2017u },
     { "lfo1", "LFO", "", 900, 2, 0x0b102du },

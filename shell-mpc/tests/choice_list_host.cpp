@@ -255,16 +255,18 @@ int main()
         auto session = std::make_unique<cl::Session>();
         float val = -1.0f;
 
-        // Osc TYPE (slot 116 -> 3004): matches kTypeChoices { 0, 4, 1, 2, 3 }
-        static constexpr const char* kOscTypes[5] = { "Wavetable", "Sample", "Granular", "Spectral", "Multisample" };
+        // Osc TYPE (slot 116 -> 3004): matches kTypeChoices { 0, 4, 1, 2, 3, 5 }
+        static constexpr const char* kOscTypes[6] = { "Wavetable", "Sample", "Granular", "Spectral", "Multisample", "Sub" };
         session->items.clear();
         session->items.setTitle ("TYPE");
-        for (int i = 0; i < 5; ++i)
-            session->items.add (kOscTypes[nu::osc::kTypeChoices[i]], static_cast<float> (i) / 4.0f);
+        for (int i = 0; i < 6; ++i)
+            session->items.add (kOscTypes[nu::osc::kTypeChoices[i]], static_cast<float> (i) / 5.0f);
         check (session->open (cl::slotOfHandle (3004), 1) && std::strcmp (session->rowName (1), "Multisample") == 0,
-               "Osc TYPE lists Multisample at index 1 in pictogram order");
-        check (session->choose (1, val) && std::fabs (val - 0.25f) < 1.0e-6f && session->isOpen() && session->rowIsCurrent (1),
-               "choosing Osc TYPE Multisample yields 0.25 and keeps popup open");
+               "Osc TYPE lists Multisample at index 1 in order");
+        check (session->choose (1, val) && std::fabs (val - 0.2f) < 1.0e-6f && session->isOpen() && session->rowIsCurrent (1),
+               "choosing Osc TYPE Multisample yields 0.2 and keeps popup open");
+        check (session->choose (5, val) && std::fabs (val - 1.0f) < 1.0e-6f && std::strcmp (session->rowName (5), "Sub") == 0 && session->rowIsCurrent (5),
+               "choosing Osc TYPE Sub yields 1.0 and marks row 5 current");
 
         // Sub WAVEFORM (2979), Noise KIND (2986), Noise SOUND (2987)
         session->items.clear();

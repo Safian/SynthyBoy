@@ -324,7 +324,7 @@ public:
     static int powerParamIndex (int sel) noexcept
     {
         static_assert (playosc::kInstances == nativeui::osc::kLastSource);
-        static const char* const keys[playosc::kInstances] { "sub.on", "osc1.on", "osc2.on", "osc3.on", "noise.on" };
+        static const char* const keys[playosc::kInstances] { "osc1.on", "osc2.on", "osc3.on", "osc4.on", "noise.on" };
         if (sel < 1 || sel > playosc::kInstances)
             return -1;
         const auto* p = synthyboy::findParamByKey (keys[sel - 1]);
@@ -352,7 +352,7 @@ public:
     static const char* destinationKey (int sel) noexcept
     {
         static const char* const keys[playosc::kInstances] = {
-            "sub.destination", "osc1.destination", "osc2.destination", "osc3.destination", "noise.destination"
+            "osc1.destination", "osc2.destination", "osc3.destination", "osc4.destination", "noise.destination"
         };
         return sel >= 1 && sel <= playosc::kInstances ? keys[sel - 1] : "";
     }

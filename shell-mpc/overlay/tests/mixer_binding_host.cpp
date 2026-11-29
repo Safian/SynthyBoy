@@ -52,10 +52,10 @@ void testRows()
 void testQ()
 {
     demo::Rig<MixerUi> r;
-    for (const char* key : { "sub.on", "osc1.on", "osc2.on", "osc3.on", "noise.on", "filter1.on", "filter2.on" })
+    for (const char* key : { "osc1.on", "osc2.on", "osc3.on", "osc4.on", "noise.on", "filter1.on", "filter2.on" })
         r.inst.set (key, 1.0f);
     ui::QGroup::setWideDevice (false);
-    const char* const key61[3][4] = { { "sub.level", "osc1.level", "osc2.level", "osc3.level" }, { "noise.level", "filter1.level", "filter2.level", "master.volume" }, { "bus1.level", "bus2.level", "", "" } };
+    const char* const key61[3][4] = { { "osc1.level", "osc2.level", "osc3.level", "osc4.level" }, { "noise.level", "filter1.level", "filter2.level", "master.volume" }, { "bus1.level", "bus2.level", "", "" } };
     for (int g = 0; g < 3; ++g)
     {
         r.ui.setActiveGroup (g);
@@ -74,7 +74,7 @@ void testQ()
     ui::QGroup::setWideDevice (true);
     r.ui.selectStrip (6);
     r.refresh();
-    const char* order[] = { "sub.level", "osc1.level", "osc2.level", "osc3.level", "noise.level", "filter1.level", "filter2.level", "bus1.level", "bus2.level", "master.volume" };
+    const char* order[] = { "osc1.level", "osc2.level", "osc3.level", "osc4.level", "noise.level", "filter1.level", "filter2.level", "bus1.level", "bus2.level", "master.volume" };
     bool xl = true;
     for (int q = 0; q < 10; ++q)
         xl = xl && keyOf (r.inst.q[q]) == order[q];
@@ -98,20 +98,20 @@ void testWrites()
 {
     demo::Rig<MixerUi> r;
     ui::QGroup::setWideDevice (false);
-    r.inst.set ("osc1.on", 1.0f);
-    r.inst.set ("osc1.level", -20.0f);
+    r.inst.set ("osc2.on", 1.0f);
+    r.inst.set ("osc2.level", -20.0f);
     r.refresh();
     r.ui.setActiveGroup (0);
     r.refresh();
     UiStack& st = r.stack;
-    const float before = r.inst.get ("osc1.level");
+    const float before = r.inst.get ("osc2.level");
     r.ui.turnQ (1, 0.05, st, r.inst);
-    check (r.inst.get ("osc1.level") > before, "Mixer: a hardware turn of knob 2 raises the level of A");
-    r.inst.set ("osc1.on", 0.0f);
+    check (r.inst.get ("osc2.level") > before, "Mixer: a hardware turn of knob 2 raises the level of B");
+    r.inst.set ("osc2.on", 0.0f);
     r.refresh();
-    const float off = r.inst.get ("osc1.level");
+    const float off = r.inst.get ("osc2.level");
     r.ui.turnQ (1, 0.05, st, r.inst);
-    check (r.inst.get ("osc1.level") == off, "Mixer: a switched-off strip takes no Q-Link turn");
+    check (r.inst.get ("osc2.level") == off, "Mixer: a switched-off strip takes no Q-Link turn");
 }
 
 } // namespace

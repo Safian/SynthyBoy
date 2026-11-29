@@ -133,18 +133,18 @@ int main (int argc, char** argv)
     synthyboy_mpc::ui::QGroup::setWideDevice (true);
 
     // Documented fixture parameter state:
-    // Sub active, Env 1 active, LFO 1 active, highlight on group 1 (Oscillator),
+    // Osc D (Sub type) active, Env 1 active, LFO 1 active, highlight on group 1 (Oscillator),
     // with production native Play OSC/ENV/LFO apertures enabled.
     PlayFixtureInstance inst;
-    inst.setPlaySelection (0, synthyboy_mpc::playosc::kSub);
+    inst.setPlaySelection (0, synthyboy_mpc::playosc::kD);
     inst.setPlaySelection (1, 1);
     inst.setPlaySelection (2, 1);
 
-    inst.set ("sub.on", 1.0f);
-    inst.set ("sub.waveform", 0.0f);
-    inst.set ("sub.octave", 0.0f);
-    inst.set ("sub.pan", 0.0f);
-    inst.set ("sub.level", 50.0f);
+    inst.set ("osc4.on", 1.0f);
+    inst.set ("osc4.type", static_cast<float> (synthyboy::kOscTypeSub));
+    inst.set ("osc4.frame", 0.0f);
+    inst.set ("osc4.pan", 0.0f);
+    inst.set ("osc4.level", 50.0f);
 
     inst.set ("env1.attack", 0.0f);
     inst.set ("env1.decay", 1000.0f);

@@ -24,10 +24,10 @@ using ui::Rect;
 using modmodel::layoutRow;
 constexpr int kGap = modmodel::kGap, kQLane = ui::kQLane;
 
-enum class Instance : uint8_t { Sub, A, B, C, Noise };
-enum class Kind : uint8_t { Wavetable, Multisample, Granular, Sample, Spectral };   // the five types of A / B / C (engine oscN.type 0, 4, 2, 1, 3)
-inline const char* instanceName (Instance i) noexcept { static const char* const n[5] = { "SUB", "A", "B", "C", "NOISE" }; return n[static_cast<int> (i)]; }
-inline const char* const* sourceNames() noexcept { static const char* const n[5] = { "Sub", "Osc A", "Osc B", "Osc C", "Noise" }; return n; }
+enum class Instance : uint8_t { A, B, C, D, Noise };
+enum class Kind : uint8_t { Wavetable, Multisample, Granular, Sample, Spectral, Sub };   // the six types of A .. D (engine oscN.type 0, 4, 2, 1, 3, 5)
+inline const char* instanceName (Instance i) noexcept { static const char* const n[5] = { "A", "B", "C", "D", "NOISE" }; return n[static_cast<int> (i)]; }
+inline const char* const* sourceNames() noexcept { static const char* const n[5] = { "Osc A", "Osc B", "Osc C", "Osc D", "Noise" }; return n; }
 
 /** The number format of a number cell. */
 enum class NumberFormat : uint8_t { IntSigned, Decimal2, Degrees, IntPlain };
@@ -258,28 +258,17 @@ inline CompactLayout layoutCompact (const Rect& third, Instance inst) noexcept
     CompactLayout c;
     c.third = third;
     const int m = pr::kMargin, W = third.w - 2 * m, g = pr::kControlGap;
-    const bool sub = inst == Instance::Sub;
+    (void) inst;
     c.display = pr::displayRect (third);
     c.power = pr::headerPowerRect (third);
-    c.route = sub ? Rect {} : pr::headerRouteRect (third);
-    c.instances = pr::headerSelectorRect (third, true, ! sub);
+    c.route = pr::headerRouteRect (third);
+    c.instances = pr::headerSelectorRect (third, true, true);
     const int by = pr::controlsLine (third);
     c.basic = { third.x + m, by, W, std::max (0, third.bottom() - m - by) };
-    // the stacked arrangement: a 60 px row of titled dropdowns (the Sub: WAVE and the 56 px OCT box) over a row of two 56 px dials (PAN, LEVEL), 8 px gaps
     const int bRowH = std::max (0, (c.basic.h - g) / 2), row2Y = c.basic.y + bRowH + g, cw = (c.basic.w - g) / 2;
     const int h1 = std::min (bRowH, pr::kCompactRowH), y1 = c.basic.y + (bRowH - h1) / 2;
-    if (sub)
-    {
-        // WAVE: a titled dropdown (20 px title, 40 px box); OCT: a 40 px box in a 56 px touch slot whose box lines up with the WAVE box (title 20 - pad 8 = 12 px below the top of the row)
-        const int octW = 116, octH = 56, titleH = 20, boxH = 40, waveW = c.basic.w - octW - g;   // 284 + 8 + 116 = 408
-        c.first = { c.basic.x, y1, waveW, h1 };
-        c.second = { c.basic.x + waveW + g, y1 + titleH - (octH - boxH) / 2, octW, octH };
-    }
-    else
-    {
-        c.first = { c.basic.x, y1, cw, h1 };
-        c.second = { c.basic.x + cw + g, y1, c.basic.w - cw - g, h1 };
-    }
+    c.first = { c.basic.x, y1, cw, h1 };
+    c.second = { c.basic.x + cw + g, y1, c.basic.w - cw - g, h1 };
     c.pan = { c.basic.x, row2Y, cw, bRowH };
     c.level = { c.basic.x + cw + g, row2Y, c.basic.w - cw - g, bRowH };
     return c;
@@ -334,11 +323,11 @@ constexpr Rect dualOf (const Rect& b, int which) noexcept { return { b.x + which
 /** A block with two dials side by side and no choice: the first (0) and the second (1). */
 constexpr Rect pairOf (const Rect& b, int which) noexcept { return { b.x + which * (b.w / 2), b.y + kTitleH + 10, b.w / 2, kPairAreaH }; }
 /** The controls of the right column that the removed page held, and the page buttons it carried (the places by type; an empty rectangle: the control is not on the page of this type). */
-enum Extra : int { ExEnv, ExRegion, ExSlice, ExFilter, ExScan, ExGrain, ExWindow, ExOptions, ExVelOverride, ExVelTrack, ExVoices, ExLenRand, ExPanRand, ExLvlRand, ExLoop, kExtras };
+enum Extra : int { ExEnv, ExRegion, ExSlice, ExFilter, ExScan, ExGrain, ExWindow, ExOptions, ExVelOverride, ExVelTrack, ExVoices, ExLenRand, ExPanRand, ExLvlRand, ExLoop, ExMono, kExtras };
 constexpr int kColX0 = 912, kColX1 = 1096, kBtnW = 176, kBtnH = 56, kNumH = 48, kDialW = 176, kDialH = 64, kRow0 = 192, kRow1 = 256, kRow2 = 320, kRow3 = 392;
-constexpr Rect extraRect (int kindIndex, int which) noexcept   // kindIndex: Kind (0 wavetable, 1 multisample, 2 granular, 3 sample, 4 spectral)
+constexpr Rect extraRect (int kindIndex, int which) noexcept   // kindIndex: Kind (0 wavetable, 1 multisample, 2 granular, 3 sample, 4 spectral, 5 sub)
 {
-    const bool multi = kindIndex == 1, gran = kindIndex == 2, sample = kindIndex == 3, spec = kindIndex == 4;
+    const bool multi = kindIndex == 1, gran = kindIndex == 2, sample = kindIndex == 3, spec = kindIndex == 4, sub = kindIndex == 5;
     switch (which)
     {
         case ExEnv: return multi ? Rect { kColX0, kRow0, kBtnW, kBtnH } : Rect {};
@@ -356,6 +345,7 @@ constexpr Rect extraRect (int kindIndex, int which) noexcept   // kindIndex: Kin
         case ExPanRand: return gran ? Rect { kColX1, kRow2, kDialW, kDialH } : Rect {};
         case ExLvlRand: return gran ? Rect { kColX1, kRow3, kDialW, kDialH } : Rect {};
         case ExOptions: return kOptions;
+        case ExMono: return sub ? blockAt (0) : Rect {};
         default: return {};
     }
 }
@@ -374,10 +364,10 @@ struct FullLayout
     bool warpSingle = false;
 };
 
-inline bool hasNativeTune (const FullState& s) noexcept { return s.nativeRouting && s.inst != Instance::Sub && s.inst != Instance::Noise; }
-/** The page of A / B / C on a tab: the layout of `abcpage`. */
+inline bool hasNativeTune (const FullState& s) noexcept { return s.nativeRouting && s.inst != Instance::Noise; }
+/** The page of A .. D on a tab: the layout of `abcpage`. */
 inline bool isAbcPage (const FullState& s) noexcept { return s.nativeSelector && hasNativeTune (s); }
-/** PAN and LEVEL (202 x 48): in the left column of the page of A / B / C, at the bottom right of every other screen. */
+/** PAN and LEVEL (202 x 48): in the left column of the page of A .. D, at the bottom right of every other screen. */
 inline Rect panAreaOf (const FullState& s, const Rect& rect) noexcept
 {
     return isAbcPage (s) ? Rect { rect.x + abcpage::kPan.x, rect.y + abcpage::kPan.y, abcpage::kPan.w, abcpage::kPan.h } : Rect { rect.right() - 416, rect.bottom() - 48, 202, 48 };
@@ -390,25 +380,20 @@ inline Rect levelAreaOf (const FullState& s, const Rect& rect) noexcept
 /** The preset of the bottom band of the screen of an instance. */
 inline const PanelPreset& fullPreset (Instance inst, Kind kind, bool noiseSample) noexcept
 {
-    switch (inst)
-    {
-        case Instance::Sub: return presets::kSubFull;
-        case Instance::Noise: return noiseSample ? presets::kNoiseSampleFull : presets::kNoiseGenFull;
-        default:
-            return kind == Kind::Wavetable ? presets::kWavetableFull : kind == Kind::Multisample ? presets::kMultisampleFull : kind == Kind::Sample ? presets::kSampleFull
-                 : kind == Kind::Spectral ? presets::kSpectralFull : presets::kGranularFull;
-    }
+    if (inst == Instance::Noise)
+        return noiseSample ? presets::kNoiseSampleFull : presets::kNoiseGenFull;
+    return kind == Kind::Wavetable ? presets::kWavetableFull : kind == Kind::Multisample ? presets::kMultisampleFull : kind == Kind::Sample ? presets::kSampleFull
+         : kind == Kind::Spectral ? presets::kSpectralFull : presets::kGranularFull;
 }
 
 /** The members of the top row (the first Q group), in order, by what they are: 0 selector, 1 source, 2 position knob, 3 OCT, 4 kind, 5 sound. */
 enum TopMember : int { kTopSelector = 0, kTopSource, kTopPos, kTopOct, kTopKind, kTopSound };
 inline int topRowMembers (const FullState& s, int* out) noexcept
 {
-    const bool sub = s.inst == Instance::Sub, noise = s.inst == Instance::Noise, abc = ! sub && ! noise;
+    const bool noise = s.inst == Instance::Noise;
     int n = 0;
-    if (abc) { out[n++] = kTopSelector; out[n++] = kTopSource; out[n++] = kTopPos; out[n++] = kTopOct; }
-    else if (sub) { out[n++] = kTopSelector; out[n++] = kTopOct; }
-    else { out[n++] = kTopKind; if (! s.noiseSample) out[n++] = kTopSound; }
+    if (noise) { out[n++] = kTopKind; if (! s.noiseSample) out[n++] = kTopSound; }
+    else { out[n++] = kTopSelector; out[n++] = kTopSource; if (s.kind != Kind::Sub) out[n++] = kTopPos; out[n++] = kTopOct; }
     return n;
 }
 
@@ -469,8 +454,8 @@ inline FullLayout layoutFull (const Rect& rect, const FullState& s, const bool* 
 {
     FullLayout L;
     const int W = rect.w, H = rect.h, m = 8;
-    const bool sub = s.inst == Instance::Sub, noise = s.inst == Instance::Noise, abc = ! sub && ! noise;
-    const bool oneRow = sub || noise;
+    const bool noise = s.inst == Instance::Noise, abc = ! noise;
+    const bool oneRow = noise;
     const bool isTab = H <= 650;
     const int topH = isTab ? 78 : 88;
     const bool tune = hasNativeTune (s);

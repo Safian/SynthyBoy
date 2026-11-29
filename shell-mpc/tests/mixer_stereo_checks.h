@@ -129,7 +129,7 @@ void testMixerStereoSignalAndReadonlyBridge()
         }
     }
     auto fixture = make (0.0f, true);
-    set (*fixture, "sub.pan", -20); set (*fixture, "osc2.pan", -35); set (*fixture, "osc3.pan", 35); set (*fixture, "noise.pan", 15);
+    set (*fixture, "osc1.pan", -20); set (*fixture, "osc2.pan", -35); set (*fixture, "osc3.pan", 35); set (*fixture, "noise.pan", 15);
     const auto visible = sound (*fixture, true);
     const char* path = std::getenv ("SYNTHYBOY_MIXER_READOUT_JSON");
     if (path && *path)

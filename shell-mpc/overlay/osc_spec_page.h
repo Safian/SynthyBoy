@@ -14,7 +14,7 @@ namespace synthyboy_mpc { namespace overlay { namespace oscspec {
 
 enum class K : uint8_t { Dial, Choice, Toggle, Number, List, Mask, Page };   // List: a short list (all options visible); Mask: the twelve notes of the transpose snap; Page: a button that opens another detail page (`key` is its token, osc_ui.h pageOfToken; no parameter, no Q slot)
 /** The state a control is shown in (Always: every state); the owner evaluates them from the parameters of the oscillator. */
-enum class Cond : uint8_t { Always, LoopOn, SliceAuto, SliceManual, SliceAny, KeytrackOn, DensSync, DensGrains, LenSync, LenPercent, RemapOn, FltOn, SpecYAxis, GranYAxis, TrackOff, TempoLen, Count };
+enum class Cond : uint8_t { Always, LoopOn, SliceAuto, SliceManual, SliceAny, KeytrackOn, DensSync, DensGrains, LenSync, LenPercent, RemapOn, FltOn, SpecYAxis, GranYAxis, TrackOff, TempoLen, NotSub, TrackOffNotSub, Count };
 struct Ctl { K kind; const char* label; const char* key; Cond cond; uint8_t weight; };
 struct Block { const char* title; uint8_t row, first, n; };
 struct Spec
@@ -37,13 +37,13 @@ constexpr Ctl kWtMapCtls[] = {
 constexpr Block kWtMapBlocks[] = { { "FRAME REMAP", 0, 0, 4 }, { "SPECTRAL MORPH", 1, 4, 3 } };
 // ---- every type: OPTIONS (switches, pitch mode, phase, the key and velocity zone, the unison law); reached from the OPTIONS button of the page
 constexpr Ctl kOptionsCtls[] = {
-    { K::Toggle, "ENV 1", "env1", Cond::Always, 1 }, { K::Toggle, "SMOOTH", "smooth_interp", Cond::Always, 1 },
-    { K::List, "MODE", "pitch_mode", Cond::Always, 3 }, { K::Toggle, "BEND", "pitch_bend_track", Cond::Always, 1 }, { K::Dial, "FIXED", "fixed_pitch", Cond::TrackOff, 1 },
-    { K::List, "MEMORY", "phase_memory", Cond::Always, 3 }, { K::Toggle, "LEGATO", "phase_legato", Cond::Always, 1 }, { K::List, "RATIO", "ratio_src", Cond::Always, 4 },
-    { K::Number, "LOW", "map.key_low", Cond::Always, 1 }, { K::Number, "HIGH", "map.key_high", Cond::Always, 1 }, { K::Toggle, "FOLD", "map.key_fold", Cond::Always, 1 }, { K::Toggle, "WARP", "map.key_warp", Cond::Always, 1 },
-    { K::Number, "LOW", "map.vel_low", Cond::Always, 1 }, { K::Number, "HIGH", "map.vel_high", Cond::Always, 1 },
-    { K::Mask, "NOTES", "transpose_snap", Cond::Always, 7 }, { K::Toggle, "SNAP NOTE", "transpose_snap", Cond::Always, 2 },
-    { K::Dial, "CURVE", "unison.detune_curve", Cond::Always, 2 }, { K::Dial, "SHAPE", "unison.blend_shape", Cond::Always, 2 }, { K::List, "LAW", "unison.law", Cond::Always, 3 }, { K::List, "STACK", "unison.stack_repeat", Cond::Always, 3 },
+    { K::Toggle, "ENV 1", "env1", Cond::Always, 1 }, { K::Toggle, "SMOOTH", "smooth_interp", Cond::NotSub, 1 },
+    { K::List, "MODE", "pitch_mode", Cond::NotSub, 3 }, { K::Toggle, "BEND", "pitch_bend_track", Cond::NotSub, 1 }, { K::Dial, "FIXED", "fixed_pitch", Cond::TrackOffNotSub, 1 },
+    { K::List, "MEMORY", "phase_memory", Cond::Always, 3 }, { K::Toggle, "LEGATO", "phase_legato", Cond::Always, 1 }, { K::List, "RATIO", "ratio_src", Cond::NotSub, 4 },
+    { K::Number, "LOW", "map.key_low", Cond::NotSub, 1 }, { K::Number, "HIGH", "map.key_high", Cond::NotSub, 1 }, { K::Toggle, "FOLD", "map.key_fold", Cond::NotSub, 1 }, { K::Toggle, "WARP", "map.key_warp", Cond::NotSub, 1 },
+    { K::Number, "LOW", "map.vel_low", Cond::NotSub, 1 }, { K::Number, "HIGH", "map.vel_high", Cond::NotSub, 1 },
+    { K::Mask, "NOTES", "transpose_snap", Cond::NotSub, 7 }, { K::Toggle, "SNAP NOTE", "transpose_snap", Cond::NotSub, 2 },
+    { K::Dial, "CURVE", "unison.detune_curve", Cond::NotSub, 2 }, { K::Dial, "SHAPE", "unison.blend_shape", Cond::NotSub, 2 }, { K::List, "LAW", "unison.law", Cond::NotSub, 3 }, { K::List, "STACK", "unison.stack_repeat", Cond::NotSub, 3 },
 };
 constexpr Block kOptionsBlocks[] = { { "OSCILLATOR", 0, 0, 2 }, { "PITCH", 0, 2, 3 }, { "PHASE", 1, 5, 3 }, { "KEY ZONE", 1, 8, 4 }, { "VELOCITY ZONE", 1, 12, 2 }, { "TRANSPOSE SNAP", 2, 14, 2 }, { "UNISON SHAPE", 2, 16, 4 } };
 // ---- Sample: REGION (region, loop, edit) and SLICE (slices, playback, scan, tempo)

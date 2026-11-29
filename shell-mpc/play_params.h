@@ -31,7 +31,7 @@ constexpr int kOscPanSlot = 6, kOscLevelSlot = 7;
 constexpr int kLfoRiseSlot = 1, kLfoSmoothTimeSlot = 3, kLfoSmoothOnSlot = 4;
 constexpr int kParams = kSelectors + kProxies;   // after "Overlay Instance": the three selectors, then the 24 proxies (group 0 slot 0 .. 7, group 1 ..., group 2 ...)
 constexpr int kMaxInstances = 10;
-constexpr int kInstances[kGroups] = { playosc::kInstances, 6, 10 };   // oscillator: Sub, A, B, C, Noise (A, B, C are "osc1" .. "osc3" in the parameter table); envelope, LFO: envN, lfoN (checked by the tests)
+constexpr int kInstances[kGroups] = { playosc::kInstances, 6, 10 };   // oscillator: A, B, C, D, Noise ("osc1" .. "osc4", "noise" in the parameter table); envelope, LFO: envN, lfoN (checked by the tests)
 
 struct Slot { const char* proxyName; const char* suffix; };
 
@@ -47,14 +47,13 @@ inline const Slot* slots (int group) noexcept
     return group == 0 ? kOsc : (group == 1 ? kEnv : kLfo);
 }
 
-/** The key behind a proxy slot. Sub and Noise keep the legacy Basic slots and also expose PAN/LEVEL at the native skin's named slots. */
+/** The key behind a proxy slot. Noise keeps the legacy Basic slots and also exposes PAN/LEVEL at the native skin's named slots. */
 inline const char* realKey (int group, int instance, int slot, std::string& buf)
 {
-    if (group == 0 && (instance == playosc::kSub || instance == playosc::kNoise))
+    if (group == 0 && instance == playosc::kNoise)
     {
-        static const char* const kSubKeys[kSlots] = { "sub.waveform", "sub.octave", "sub.pan", "sub.level", nullptr, nullptr, "sub.pan", "sub.level" };
         static const char* const kNoiseKeys[kSlots] = { "noise.sample", "noise.filter", "noise.pan", "noise.level", nullptr, nullptr, "noise.pan", "noise.level" };
-        return (instance == playosc::kSub ? kSubKeys : kNoiseKeys)[slot];
+        return kNoiseKeys[slot];
     }
     const int n = group == 0 ? playosc::oscNumber (instance) : instance;
     if (n < 1)
@@ -95,7 +94,7 @@ struct Map
                     std::string buf;
                     real[g][n][s] = n < kInstances[g] ? lookup (realKey (g, n + 1, s, buf)) : -1;
                 }
-        static constexpr const char* powerKeys[] = { "sub.on", "osc1.on", "osc2.on", "osc3.on", "noise.on" };
+        static constexpr const char* powerKeys[] = { "osc1.on", "osc2.on", "osc3.on", "osc4.on", "noise.on" };
         static_assert (sizeof powerKeys / sizeof *powerKeys == playosc::kInstances);
         for (int n = 0; n < playosc::kInstances; ++n)
             oscPower[n] = lookup (powerKeys[n]);
@@ -141,29 +140,28 @@ inline int envBeatsIndex (int instance, int slot) noexcept
     return instance >= 1 && instance <= Map::kEnvelopes && slot >= 0 && slot < kSlots ? map().envBeats[instance - 1][slot] : -1;
 }
 
-/** The instances of a group that must be the same kind of parameter in every slot: all of them, except in the oscillator group, where Sub and Noise are different oscillators with their own parameters
-    (Basic slots and native PAN/LEVEL): there the three wavetable oscillators A, B, C (instances 2 .. 4). */
+/** The instances of a group that must be the same kind of parameter in every slot: all of them, except in the oscillator group, where Noise is a different oscillator with its own parameters
+    (Basic slots and native PAN/LEVEL): there the four wavetable-family oscillators A .. D (instances 1 .. 4). */
 inline void uniformRange (int group, int& first, int& last) noexcept
 {
     first = group == 0 ? playosc::kA : 1;
-    last = group == 0 ? playosc::kC : kInstances[group];
+    last = group == 0 ? playosc::kD : kInstances[group];
 }
 
 /** true when the engine has every real parameter of every proxy and all instances of a slot are the same kind of parameter (range, default, skew, step, scale, unit, flags, choices, decimals):
-    the proxy then reports one range for whatever instance is selected (the oscillator group: for A, B and C; Sub and Noise must only have each parameter they name, see realKey). `why` (may be null)
+    the proxy then reports one range for whatever instance is selected (the oscillator group: for A .. D; Noise must only have each parameter it names, see realKey). `why` (may be null)
     gets the first difference. */
 inline bool uniform (std::string* why = nullptr)
 {
     for (int s = 0; s < kSlots; ++s)
-        for (int inst : { playosc::kSub, playosc::kNoise })
+    {
+        std::string buf;
+        if (realKey (0, playosc::kNoise, s, buf) != nullptr && realIndex (0, playosc::kNoise, s) < 0)
         {
-            std::string buf;
-            if (realKey (0, inst, s, buf) != nullptr && realIndex (0, inst, s) < 0)
-            {
-                if (why) *why = std::string ("no real parameter for ") + slots (0)[s].proxyName + " instance " + std::to_string (inst);
-                return false;
-            }
+            if (why) *why = std::string ("no real parameter for ") + slots (0)[s].proxyName + " instance " + std::to_string (playosc::kNoise);
+            return false;
         }
+    }
     for (int g = 0; g < kGroups; ++g)
     {
         int firstInst = 1, lastInst = 1;
@@ -223,7 +221,7 @@ inline std::string selectorText (int group, int instance)
 {
     if (group == 0)
     {
-        static const char* const kNames[playosc::kInstances] = { "Sub", "Osc A", "Osc B", "Osc C", "Noise" };
+        static const char* const kNames[playosc::kInstances] = { "Osc A", "Osc B", "Osc C", "Osc D", "Noise" };
         if (instance >= 1 && instance <= playosc::kInstances)
             return kNames[instance - 1];
     }
