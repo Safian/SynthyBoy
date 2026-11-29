@@ -2387,11 +2387,6 @@ private:
                         std::snprintf (c.text, sizeof c.text, "%.1f", static_cast<double> (plain));
                     else if (isFilter)
                         std::snprintf (c.text, sizeof c.text, "%.0f", static_cast<double> (plain));
-                    else if (it.id == kPanel + static_cast<int> (oscmodel::PanelSlot::SubPhase))
-                    {
-                        const double deg = std::round (static_cast<double> (plain) * 3.6);
-                        std::snprintf (c.text, sizeof c.text, "%.0f\xc2\xb0", deg);
-                    }
                     else
                         formatValue (pi, plain, c.text, sizeof c.text);   // every other knob says its value too (with the unit)
                     break;
