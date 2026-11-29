@@ -503,10 +503,15 @@ struct DestIndex
             const int p = synthyboy::modDestinationParamIndex (c);
             if (p < 0)
                 continue;
-            std::string g = info (p).group != nullptr ? info (p).group : "";
+            const auto& m = info (p);
+            if (m.key != nullptr && std::strncmp (m.key, "sub.", 4) == 0)
+                continue;
+            std::string g = m.group != nullptr ? m.group : "";
             const size_t cut = g.find (" / ");
             if (cut != std::string::npos)
                 g.resize (cut);
+            if (g == "Oscillator 4")
+                g = "Osc 4";
             size_t i = 0;
             while (i < d.groups.size() && d.groups[i] != g)
                 ++i;
