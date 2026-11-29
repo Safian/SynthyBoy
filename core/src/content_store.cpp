@@ -5,9 +5,11 @@
 #include "synthyboy/content_store.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cstdio>
 
 #include "sha256.h"
+#include "synthyboy/flac_decode.h"
 
 namespace synthyboy
 {
@@ -19,45 +21,39 @@ bool shaMatches (const ContentFileRef& ref, const std::vector<uint8_t>& bytes)
         return true;
     return Sha256::hashBufferHex (bytes.data(), bytes.size()) == ref.sha256;
 }
-} // namespace
 
-void MemoryContentStore::add (const std::string& pack, const std::string& file, std::vector<uint8_t> bytes)
+bool hasWavSuffix (const std::string& path) noexcept
 {
-    files_[pack + "/" + file] = std::move (bytes);
-}
-
-bool MemoryContentStore::readFile (const ContentFileRef& ref, std::vector<uint8_t>& bytes) const
-{
-    const auto it = files_.find (ref.pack + "/" + ref.file);
-    if (it == files_.end() || it->second.size() > kMaxContentFileBytes || ! shaMatches (ref, it->second))
+    if (path.size() < 4)
         return false;
-    bytes = it->second;
-    return true;
+    const size_t p = path.size() - 4;
+    return path[p] == '.'
+        && std::tolower (static_cast<unsigned char> (path[p + 1])) == 'w'
+        && std::tolower (static_cast<unsigned char> (path[p + 2])) == 'a'
+        && std::tolower (static_cast<unsigned char> (path[p + 3])) == 'v';
 }
 
-bool DirectoryContentStore::readFile (const ContentFileRef& ref, std::vector<uint8_t>& bytes) const
+std::string replaceWavWithFlac (const std::string& path)
 {
-    return readFileBounded (ref, bytes, kMaxContentFileBytes, nullptr);
+    return path.substr (0, path.size() - 4) + ".flac";
 }
 
-bool DirectoryContentStore::readFileBounded (const ContentFileRef& ref, std::vector<uint8_t>& bytes, size_t maxBytes, bool* tooLarge) const
+std::FILE* openPackFile (const std::string& root, const std::string& pack, const std::string& file)
 {
-    if (tooLarge != nullptr)
-        *tooLarge = false;
-    if (ref.file.empty())
-        return false;
-    std::string path = root_ + "/" + (ref.pack.empty() ? std::string() : ref.pack + "/") + ref.file;
+    const std::string path = root + "/" + (pack.empty() ? std::string() : pack + "/") + file;
     std::FILE* f = std::fopen (path.c_str(), "rb");
-    if (f == nullptr && ref.pack.rfind ("com.safian.synthyboy.", 0) == 0)
+    if (f == nullptr && pack.rfind ("com.safian.synthyboy.", 0) == 0)
     {
-        const std::string shortPack = ref.pack.substr (21);
-        path = root_ + "/" + shortPack + "/" + ref.file;
-        f = std::fopen (path.c_str(), "rb");
+        const std::string shortPack = pack.substr (21);
+        const std::string shortPath = root + "/" + shortPack + "/" + file;
+        f = std::fopen (shortPath.c_str(), "rb");
     }
-    if (f == nullptr)
-        return false;
+    return f;
+}
+
+bool readFileStreamBounded (std::FILE* f, size_t limit, std::vector<uint8_t>& bytes, bool* tooLarge)
+{
     bytes.clear();
-    const size_t limit = std::min (maxBytes, kMaxContentFileBytes);
     uint8_t buffer[65536];
     size_t n;
     while ((n = std::fread (buffer, 1, sizeof buffer, f)) > 0)
@@ -73,6 +69,79 @@ bool DirectoryContentStore::readFileBounded (const ContentFileRef& ref, std::vec
         }
     }
     std::fclose (f);
-    return shaMatches (ref, bytes);
+    return true;
+}
+
+bool decodeFlacFallbackWav (const ContentFileRef& ref, const std::vector<uint8_t>& flacBytes, size_t limit, std::vector<uint8_t>& bytes, bool* tooLarge)
+{
+    std::vector<uint8_t> wav;
+    if (! flacToCanonicalWav (flacBytes.data(), flacBytes.size(), limit / 2u, wav))
+        return false;
+    if (wav.size() > limit)
+    {
+        if (tooLarge != nullptr)
+            *tooLarge = true;
+        return false;
+    }
+    if (! shaMatches (ref, wav))
+        return false;
+    bytes = std::move (wav);
+    return true;
+}
+} // namespace
+
+void MemoryContentStore::add (const std::string& pack, const std::string& file, std::vector<uint8_t> bytes)
+{
+    files_[pack + "/" + file] = std::move (bytes);
+}
+
+bool MemoryContentStore::readFile (const ContentFileRef& ref, std::vector<uint8_t>& bytes) const
+{
+    const auto it = files_.find (ref.pack + "/" + ref.file);
+    if (it != files_.end())
+    {
+        if (it->second.size() > kMaxContentFileBytes || ! shaMatches (ref, it->second))
+            return false;
+        bytes = it->second;
+        return true;
+    }
+    if (hasWavSuffix (ref.file))
+    {
+        const auto flacIt = files_.find (ref.pack + "/" + replaceWavWithFlac (ref.file));
+        if (flacIt != files_.end() && flacIt->second.size() <= kMaxContentFileBytes)
+            return decodeFlacFallbackWav (ref, flacIt->second, kMaxContentFileBytes, bytes, nullptr);
+    }
+    return false;
+}
+
+bool DirectoryContentStore::readFile (const ContentFileRef& ref, std::vector<uint8_t>& bytes) const
+{
+    return readFileBounded (ref, bytes, kMaxContentFileBytes, nullptr);
+}
+
+bool DirectoryContentStore::readFileBounded (const ContentFileRef& ref, std::vector<uint8_t>& bytes, size_t maxBytes, bool* tooLarge) const
+{
+    if (tooLarge != nullptr)
+        *tooLarge = false;
+    if (ref.file.empty())
+        return false;
+    const size_t limit = std::min (maxBytes, kMaxContentFileBytes);
+    if (std::FILE* f = openPackFile (root_, ref.pack, ref.file))
+    {
+        if (! readFileStreamBounded (f, limit, bytes, tooLarge))
+            return false;
+        return shaMatches (ref, bytes);
+    }
+    if (hasWavSuffix (ref.file))
+    {
+        if (std::FILE* ff = openPackFile (root_, ref.pack, replaceWavWithFlac (ref.file)))
+        {
+            std::vector<uint8_t> flacBytes;
+            if (! readFileStreamBounded (ff, limit, flacBytes, tooLarge))
+                return false;
+            return decodeFlacFallbackWav (ref, flacBytes, limit, bytes, tooLarge);
+        }
+    }
+    return false;
 }
 } // namespace synthyboy

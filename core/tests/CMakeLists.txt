@@ -240,6 +240,22 @@ endif()
 target_compile_options(synthyboy_test_own_wt_osc_savings PRIVATE $<IF:$<BOOL:${MSVC}>,/W4,-Wall -Wextra -Wpedantic -ffp-contract=off>)
 target_link_libraries(synthyboy_test_own_wt_osc_savings PRIVATE Threads::Threads)
 add_test(NAME synthyboy_test_own_wt_osc_savings COMMAND synthyboy_test_own_wt_osc_savings)
+# Adaptive keyframes, int16 mip storage, O(1) locate, multi-segment step crossfade and on-demand spectrum tests; portable, links morph and wavetable sources.
+add_executable(synthyboy_test_own_wavetable_storage test_own_wavetable_storage.cpp "${PROJECT_SOURCE_DIR}/core/engine-own/osc/morph.cpp"
+    "${PROJECT_SOURCE_DIR}/core/engine-own/osc/wavetable_bank.cpp" "${PROJECT_SOURCE_DIR}/core/tests/test_main.cpp")
+target_include_directories(synthyboy_test_own_wavetable_storage PRIVATE "${PROJECT_SOURCE_DIR}/core/tests" "${PROJECT_SOURCE_DIR}/core/include" "${PROJECT_SOURCE_DIR}/core/engine-own"
+    "${PROJECT_SOURCE_DIR}/core/src")
+target_compile_features(synthyboy_test_own_wavetable_storage PRIVATE cxx_std_17)
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm64|aarch64|ARM64|arm|armv7.*)$" AND NOT MSVC)
+    target_compile_definitions(synthyboy_test_own_wavetable_storage PRIVATE SB_TEST_NEON=1)
+endif()
+target_compile_options(synthyboy_test_own_wavetable_storage PRIVATE $<IF:$<BOOL:${MSVC}>,/W4,-Wall -Wextra -Wpedantic -ffp-contract=off>)
+target_link_libraries(synthyboy_test_own_wavetable_storage PRIVATE Threads::Threads)
+add_test(NAME synthyboy_test_own_wavetable_storage COMMAND synthyboy_test_own_wavetable_storage)
+synthyboy_add_test(synthyboy_test_own_wavetable_registry test_own_wavetable_registry.cpp)
+target_include_directories(synthyboy_test_own_wavetable_registry PRIVATE "${PROJECT_SOURCE_DIR}/core/engine-own")
+synthyboy_add_test(synthyboy_test_own_wavetable_switch_fade test_own_wavetable_switch_fade.cpp)
+target_include_directories(synthyboy_test_own_wavetable_switch_fade PRIVATE "${PROJECT_SOURCE_DIR}/core/engine-own")
 # The Add Harmonics warp of the spectral oscillator with multiplications for the second and fourth harmonic against the loop with divisions (bit identical; the old loop is a test hook of spectral.cpp).
 synthyboy_add_test(synthyboy_test_spectral_add_harmonics test_spectral_add_harmonics.cpp LINK synthyboy_spectral)
 target_compile_options(synthyboy_test_spectral_add_harmonics PRIVATE $<$<NOT:$<BOOL:${MSVC}>>:-ffp-contract=off>)
@@ -308,6 +324,7 @@ target_compile_definitions(synthyboy_fuzz_smoke PRIVATE SYNTHYBOY_FUZZ_SOURCE_DI
 
 # The user content library of the shells (WP-01): store, references, Missing Files logic, library, Vital import inside the plugin (synthetic fixtures)
 synthyboy_add_test(synthyboy_test_wavetable_file test_wavetable_file.cpp)
+target_compile_definitions(synthyboy_test_wavetable_file PRIVATE SYNTHYBOY_TEST_SOURCE_DIR="${PROJECT_SOURCE_DIR}" SYNTHYBOY_TEST_CONTENT_STORE="${SYNTHYBOY_OUTPUT_STAGE_STORE}")
 synthyboy_add_test(synthyboy_test_wavetable_catalogue test_wavetable_catalogue.cpp)
 synthyboy_add_test(synthyboy_test_user_content test_user_content.cpp "${PROJECT_SOURCE_DIR}/core/vital-import/tests/fixtures.cpp")
 target_include_directories(synthyboy_test_user_content PRIVATE "${PROJECT_SOURCE_DIR}/core/vital-import" "${PROJECT_SOURCE_DIR}/core/vital-import/tests")

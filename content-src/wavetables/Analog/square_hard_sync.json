@@ -1,0 +1,23 @@
+{
+ "schema": "synthyboy-wavetable-recipe/1",
+ "title": "Square Hard Sync",
+ "category": "Analog",
+ "description": "A synced square slave from 1 to 12 times the master, with a Hann window for a smooth bright sweep.",
+ "frames": 256,
+ "seed": "sq-sync",
+ "source": {
+  "type": "sync",
+  "params": {
+   "ratio": {
+    "law": "linear",
+    "to": 12,
+    "from": 1
+   },
+   "slave": "square",
+   "window": "hann"
+  }
+ },
+ "post": {
+  "limit": 360
+ }
+}

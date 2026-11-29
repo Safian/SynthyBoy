@@ -25,7 +25,6 @@
 #include <string>
 #include <vector>
 
-#include "../spectrum.h"
 #include "synthyboy/content_state.h"
 #include "synthyboy/content_store.h"
 #include "synthyboy/filter_response.h"

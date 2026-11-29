@@ -1627,3 +1627,24 @@ TEST (serum_compressor_threshold_and_filter_drive_follow_the_measured_curves)
     CHECK_NEAR (serumimport::filterDriveMakeupDb (25.0), 7.7, 1e-9);
     CHECK_NEAR (serumimport::filterDriveMakeupDb (100.0), 10.2, 1e-9);
 }
+
+TEST (serum_wavetable_257_frames_kept_and_258_truncated)
+{
+    Preset p257;
+    p257.set ("Oscillator0", map ({ { "plainParams", plain ({}) },
+                                    { "WTOsc0", map ({ { "embeddedWTData", nums (ramp (257 * 2048)) }, { "numFrames", num (257 * 2048) }, { "numChannels", num (1) }, { "plainParams", plain ({}) } }) } }));
+    const SerumImportResult r257 = run (p257.file());
+    CHECK (r257.status == ImportStatus::ok);
+    CHECK_EQ (r257.wavetables.size(), size_t { 1 });
+    if (r257.wavetables.size() == 1)
+        CHECK_EQ (r257.wavetables[0].numFrames, 257);
+
+    Preset p258;
+    p258.set ("Oscillator0", map ({ { "plainParams", plain ({}) },
+                                    { "WTOsc0", map ({ { "embeddedWTData", nums (ramp (258 * 2048)) }, { "numFrames", num (258 * 2048) }, { "numChannels", num (1) }, { "plainParams", plain ({}) } }) } }));
+    const SerumImportResult r258 = run (p258.file());
+    CHECK (r258.status == ImportStatus::ok);
+    CHECK_EQ (r258.wavetables.size(), size_t { 1 });
+    if (r258.wavetables.size() == 1)
+        CHECK_EQ (r258.wavetables[0].numFrames, 257);
+}

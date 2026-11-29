@@ -175,7 +175,7 @@ def check_baseline(page):
 
 def check_display_bindings(page, qlinks):
     first = json.loads((ROOT / "docs/params.json").read_bytes())["count"]
-    live = range(first, first + 4 + 32)  # shell-mpc/lfo_live.h and shell-mpc/spectrum.h
+    live = range(first, first + 4 + 32)  # shell-mpc/lfo_live.h and shell-mpc/spectrum_bands.h (placeholders)
     for value in walk([page["tabs"], page["componentDefinitions"]]):
         if isinstance(value, str):
             for match in re.finditer(r"\bParameter (\d+)\b", value):

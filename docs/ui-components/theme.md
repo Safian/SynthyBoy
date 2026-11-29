@@ -23,7 +23,7 @@ The tokens live only in `components/colors.json` and `components/sizes.json`. `c
 | shape | `rBlock`, `rControl`, `rChip`, `gap`, `pad` |
 Colours are `0xRRGGBB`; alpha is the drawing's business (`theme::rgba (rgb, a)` makes `0xRRGGBBAA`).
 
-`Detail`: `name`, `stackFrames` (wavetable frames behind the current one), `unisonHairs`, `spectrum`, `glow`, `afterglow`. "full" = 7, 6, true, true, true; "reduced" = 3, 2, false, false, false.
+`Detail`: `name`, `stackFrames` (wavetable frames the STACK view shows behind the current one; the 2D view shows none), `stackFrames3d` (frames of the WATERFALL view), `unisonHairs`, `spectrum`, `glow`, `afterglow`. "full" = 7, 24, 6, true, true, true; "reduced" = 3, 12, 2, false, false, false.
 
 ## Functions
 | Function | Meaning |

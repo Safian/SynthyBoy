@@ -3,7 +3,7 @@
  "title": "Rumble To Hiss",
  "category": "Noise",
  "description": "A cross fade, level matched, from low rumble (noise below the 14th harmonic) to bright hiss (noise above the 120th): the energy moves from the bottom to the top.",
- "frames": 64,
+ "frames": 256,
  "seed": "rumble_to_hiss",
  "source": {
   "type": "mix",

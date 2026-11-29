@@ -3,7 +3,7 @@
  "title": "Comb Spectrum Slide",
  "category": "Spectral",
  "description": "A comb of period 6 harmonics, depth 90 %, slides across the spectrum of a gently falling series by one full period: the notches walk through the partials.",
- "frames": 64,
+ "frames": 256,
  "seed": "comb_spectrum_slide",
  "source": {
   "type": "additive",

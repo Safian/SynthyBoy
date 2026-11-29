@@ -248,34 +248,53 @@ int main (int argc, char** argv)
     }
 
     {
-        // the chunk-only view state of the merged LFO tab (shell-mpc/tab_view.h "mpcTabView": rnd): in the chunk right after the Play selectors, restored exactly by a project reload,
+        // the chunk-only view state of the merged tabs (shell-mpc/tab_view.h "mpcTabView": rnd, wave3d): in the chunk right after the Play selectors, restored exactly by a project reload,
         // the defaults for a chunk without it (an older project), left alone by a program change
-        const std::string member0 = ",\"mpcTabView\":{\"rnd\":0}", member = ",\"mpcTabView\":{\"rnd\":3}";
+        const std::string member0 = ",\"mpcTabView\":{\"rnd\":0,\"waveView\":0}", member = ",\"mpcTabView\":{\"rnd\":3,\"waveView\":2}";
         const size_t at = s1.chunk.find (member0);
-        check (at != std::string::npos && at >= 14 && s1.chunk.compare (at - 14, 14, "\"mpcPlayLfo\":4") == 0, "the chunk has the view state (0) right after the Play selectors");
+        check (at != std::string::npos && at >= 14 && s1.chunk.compare (at - 14, 14, "\"mpcPlayLfo\":4") == 0, "the chunk has the view state (0, 0) right after the Play selectors");
         std::string withState = s1.chunk;
         if (at != std::string::npos)
             withState.replace (at, member0.size(), member);
         AEffect* e = make();
         setChunk (e, withState);
-        check (getChunk (e) == withState, "a chunk with the view state (rnd 3) is restored exactly (the chunk read back is byte for byte the same)");
+        check (getChunk (e) == withState, "a chunk with the view state (rnd 3, waveView 2) is restored exactly (the chunk read back is byte for byte the same)");
         setProgram (e, 0);
         check (getChunk (e).find (member) != std::string::npos, "a program change leaves the view state alone");
         std::string old = s1.chunk;
         if (at != std::string::npos)
             old.erase (at, member0.size());
         setChunk (e, old);
-        check (getChunk (e).find (member0) != std::string::npos, "an old chunk without the member gives the defaults (0) at the reload");
+        check (getChunk (e).find (member0) != std::string::npos, "an old chunk without the member gives the defaults (0, 0) at the reload");
+        std::string oldNoView = withState;   // an older chunk member without the view
+        if (at != std::string::npos)
+            oldNoView.replace (oldNoView.find (member), member.size(), ",\"mpcTabView\":{\"rnd\":3}");
+        setChunk (e, oldNoView);
+        check (getChunk (e).find (",\"mpcTabView\":{\"rnd\":3,\"waveView\":0}") != std::string::npos, "the older member without the view is read (rnd 3 restored, waveView defaults to 0)");
         std::string oldMember = withState;   // the member of an older plugin build, with the retired filter number
         if (at != std::string::npos)
             oldMember.replace (oldMember.find (member), member.size(), ",\"mpcTabView\":{\"rnd\":3,\"filter\":2}");
         setChunk (e, oldMember);
-        check (getChunk (e).find (member) != std::string::npos, "the older member with the filter number is still read (rnd 3 restored, filter ignored)");
-        std::string bad = withState;
+        check (getChunk (e).find (",\"mpcTabView\":{\"rnd\":3,\"waveView\":0}") != std::string::npos, "the older member with the filter number is still read (rnd 3 restored, filter ignored, waveView 0)");
+        std::string oldWave3d = withState;   // the member of the first 3D build: wave3d 1 is the waterfall (waveView 2), 0 is 2D
         if (at != std::string::npos)
-            bad.replace (bad.find ("\"rnd\":3"), 7, "\"rnd\":9");
-        setChunk (e, bad);
-        check (getChunk (e).find (member0) != std::string::npos, "a member out of range is refused: the defaults");
+            oldWave3d.replace (oldWave3d.find (member), member.size(), ",\"mpcTabView\":{\"rnd\":3,\"wave3d\":1}");
+        setChunk (e, oldWave3d);
+        check (getChunk (e).find (member) != std::string::npos, "the member of the first 3D build with wave3d 1 is read as waveView 2 (written back with the new key)");
+        if (at != std::string::npos)
+            oldWave3d.replace (oldWave3d.find ("\"wave3d\":1"), 10, "\"wave3d\":0");
+        setChunk (e, oldWave3d);
+        check (getChunk (e).find (",\"mpcTabView\":{\"rnd\":3,\"waveView\":0}") != std::string::npos, "the member of the first 3D build with wave3d 0 is read as waveView 0");
+        std::string badRnd = withState;
+        if (at != std::string::npos)
+            badRnd.replace (badRnd.find ("\"rnd\":3"), 7, "\"rnd\":9");
+        setChunk (e, badRnd);
+        check (getChunk (e).find (member0) != std::string::npos, "a member with rnd out of range is refused: the defaults");
+        std::string badWave = withState;
+        if (at != std::string::npos)
+            badWave.replace (badWave.find ("\"waveView\":2"), 12, "\"waveView\":3");
+        setChunk (e, badWave);
+        check (getChunk (e).find (member0) != std::string::npos, "a member with waveView out of range is refused: the defaults");
         closeIt (e);
     }
 

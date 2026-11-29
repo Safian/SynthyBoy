@@ -83,7 +83,7 @@ ENUM (kFxDistortionEnum, 6, "fx.distortion", { "kTube", 6, X }, { "kSoftClip", 0
       { "kSineShaper", 3, A }, { "kStompBox", 6, A }, { "kTapeSat", 0, A }, { "kOverdrive", 0, A }, { "kSoftSat", 0, A });
 // reverb types (our list: 0 Vital, 1 Plate, 2 Hall, 3 Vintage, 4 Nitrous, 5 Basin)
 ENUM (kReverbTypeEnum, 1, "fx.reverb", { "kPlate", 1, X }, { "kHall", 2, X }, { "kVintage", 3, X }, { "kSpace", 4, C }, { "kAbyss", 5, C });
-// RoutingSlot destinations -> osc#.destination (0 Filter 1, 1 Filter 2, 2 Filters 1+2, 3 Effects only, 4 Direct out, 5 Filter blend, 6 None)
+// RoutingSlot destinations -> osc#.destination (0 Filter 1, 1 Filter 2, 2 Filter 1+2, 3 Effects, 4 Direct Out, 5 Filter blend, 6 None)
 ENUM (kRoutingDestEnum, 5, "routing", { "kRoutingDestFilter", 5, X }, { "kRoutingDestMaster", 3, X }, { "kRoutingDestDirect", 4, X }, { "kRoutingDestNone", 6, X });
 
 // ----- oscillator rules ------------------------------------------------------------------------------------------------------------------

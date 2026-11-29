@@ -36,7 +36,7 @@ V      = 1 + (v - 1) * T                                              -- v: velo
 ### 1.1 Source routing
 
 Each of the three oscillators, the noise and the sub has a **destination** (`oscN.destination`, `noise.destination`,
-`sub.destination`): Filter 1, Filter 2, both filters, Effects (the filters are bypassed), Direct out, Filter blend, None. A source
+`sub.destination`): Filter 1, Filter 2, both filters, Effects (the filters are bypassed), Direct Out, Filter blend, None. A source
 routed to a filter whose `filterN.on` is 0 is added to the effects path instead (the switched-off filter is transparent). "Filter
 blend" splits the source between the two filters with an equal-power law, `g1 = cos(b pi/2)`, `g2 = sin(b pi/2)`, `b` = the source's
 `filter_blend` (0..1), ramped per chunk; a source whose blended filter is off passes its share to Effects. The bus sends

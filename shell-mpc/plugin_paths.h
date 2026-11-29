@@ -46,6 +46,12 @@ inline std::string contentDirFor (const std::string& pluginFolder) noexcept
     try { return pluginFolder + "/Content"; } catch (...) { return {}; }
 }
 
+// Returns <pluginFolder>/Content/cache/wavetables (next to the plugin's other writable data under Content/).
+inline std::string wavetableCacheDirFor (const std::string& pluginFolder) noexcept
+{
+    try { return pluginFolder.empty() ? std::string() : (pluginFolder + "/Content/cache/wavetables"); } catch (...) { return {}; }
+}
+
 } // namespace synthyboy_mpc
 
 #endif // SYNTHYBOY_MPC_PLUGIN_PATHS_H

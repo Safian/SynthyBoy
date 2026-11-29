@@ -27,10 +27,13 @@ std::string lower (std::string s)
     return s;
 }
 
-bool hasWavExtension (const std::string& name)
+bool hasWavetableExtension (const std::string& name)
 {
     const size_t dot = name.rfind ('.');
-    return dot != std::string::npos && dot > 0 && lower (name.substr (dot)) == ".wav";
+    if (dot == std::string::npos || dot == 0)
+        return false;
+    const std::string ext = lower (name.substr (dot));
+    return ext == ".wav" || ext == ".flac";
 }
 
 std::string stemOf (const std::string& fileName)
@@ -159,7 +162,7 @@ void addPacks (const ICatalogueFs& fs, const CatalogueSources& sources, Builder&
             size_t n = 0;
             for (const ContentPackFile& f : info.files)
             {
-                if (! hasWavExtension (f.path))
+                if (! hasWavetableExtension (f.path))
                     continue;
                 if (++n > kMaxPackFiles)
                 {
@@ -228,7 +231,7 @@ void addUser (const ICatalogueFs& fs, const CatalogueSources& sources, Builder& 
                 continue;
             if (! t.isDir)
             {
-                if (hasWavExtension (t.name) && ! addFile (kUserWavetableCategory, t.name, t))
+                if (hasWavetableExtension (t.name) && ! addFile (kUserWavetableCategory, t.name, t))
                     return;
                 continue;
             }
@@ -245,7 +248,7 @@ void addUser (const ICatalogueFs& fs, const CatalogueSources& sources, Builder& 
                 b.cat.truncated = true;
             std::sort (inner.begin(), inner.end(), [] (const ICatalogueFs::Entry& x, const ICatalogueFs::Entry& y) { return lower (x.name) < lower (y.name); });
             for (const auto& f : inner)
-                if (! f.isDir && ! skipName (f.name) && hasWavExtension (f.name) && ! addFile (t.name, t.name + "/" + f.name, f))
+                if (! f.isDir && ! skipName (f.name) && hasWavetableExtension (f.name) && ! addFile (t.name, t.name + "/" + f.name, f))
                     return;
         }
     }

@@ -232,7 +232,8 @@ TEST (own_memory_hook_counts_allocations_and_the_bank_has_its_documented_size)
         CHECK (during.bytes >= before.bytes + 100000u);
         CHECK (during.live >= before.live + 100000);
     }
-    CHECK_EQ (own::builtinBankBytes(), static_cast<size_t> (33099744u));
+    CHECK_EQ (own::builtinBankBytes(), own::Wavetable::kBankDocumentedBytes);
+    CHECK_EQ (own::builtinBankBytes(), static_cast<size_t> (8785778u));
 }
 
 TEST (own_memory_report_single_tiers)

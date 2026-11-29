@@ -3,7 +3,7 @@
  "title": "Diphthong Series",
  "category": "Vocal",
  "description": "Eight diphthongs of eight frames each (ah-ih, ah-oo, aw-ih, eh-ih, ee-oo, oo-ah, ae-aw, eh-ah), each gliding from its first to its second vowel; a stepped table, the jump between diphthongs is intended.",
- "frames": 64,
+ "frames": 256,
  "seed": "diphthong_series",
  "source": {
   "type": "formant",

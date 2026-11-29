@@ -3,7 +3,7 @@
  "title": "Free Bar Modes",
  "category": "Metallic",
  "description": "The modes of a free bar (1, 2.756, 5.404, 8.933, 13.34, 18.64 ...) with the fundamental walking from harmonic 1 to 6: vibraphone and marimba bar colours from soft to bright.",
- "frames": 64,
+ "frames": 256,
  "seed": "free_bar_modes",
  "source": {
   "type": "partials",

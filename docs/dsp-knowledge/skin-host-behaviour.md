@@ -128,3 +128,25 @@ Evidence: `.hw-local/mpc-knowledge/device-observed/lists-key61-20261128/README.m
 - HYPOTHESIS (not measured): if the plugin reported no VST2 program list (`numPrograms` 0 or 1), the host might build the PRESET list from the Presets folder as it does for Fabric XL, which would give the factory two-level list from the same source as Sounds. One probe settles it: an armv7 build that reports `numPrograms` 1, the PRESET field held on the Key 61, one capture. To check with it: preset loading through the `.xpl` chunk, the PRESET field text, previous / next stepping with the data dial, project recall.
 - OBSERVATION (once): loading SynthyBoy from the Sounds INSTRUMENTS grid kept the host's progress dialog up for about 1 min 50 s, while the plugin's own start-up finished in 100 ms.
 
+## The host MenuOverlay shows no row names for an external VST2, also for the SDK's own example (Key 61, 2026-11-29)
+
+- FACT (Key 61, firmware 3.10.1.12): a bare, stock-shaped `MenuOverlay` opened for an automatable choice parameter with `replacementStrings` (SynthyBoy `Parameter 88`, 27 names) opens the left drawer with the parameter name as its title, a check mark, a scroll bar and a dimmed, blurred page behind it, but draws NO row text; a row tap changes nothing visible and does not close; a tap beside the drawer closes it without a change.
+- FACT: reporting the parameter the way the SDK framework does (`kVstParameterUsesIntStep`, both integer steps, `label` / `shortLabel`, no `kVstParameterCanRamp`) changes nothing.
+- FACT: the official SDK example "Simple Synth" on the same device shows the same: its LFO SHAPE drawer opens with a check mark and no row text. So the missing names are a limit of the host for external VST2 plugins on this firmware, not a fault of our skin or plugin.
+- Consequence: every list of the plugin stays the plugin's own list (`AGENTS.md`, "Lists"); the question is closed and is not measured again on this firmware. Evidence: `.hw-local/mpc-perf/key61-hostlist-probe-20261129/README.md`.
+
+## Our own rows inside a host overlay: a row writes at once, a tap beside closes (Key 61, 2026-11-29)
+
+- FACT (Key 61, firmware 3.10.1.12): an overlay opened with `Show Overlay` that holds a full-screen `MenuOverlay` widget (with its `Focus Lost` action) plus our own cells works as a list popup: the host draws the title bar with the parameter name, dims and blurs the rest of the screen, and takes the plugin's display plane off while it is open (the status file says `state: hidden`), so nothing of the page shows through. A tap beside the drawer closes it and the page and the plugin plane come back.
+- FACT: a radio `Button` (`buttonId`, `numButtonsInGroup` = the number of choices, `handleName` `Data`) inside that overlay writes the parameter at once while the overlay stays open, and the host moves the on picture to the tapped row. The written choice index equals the `buttonId` of the row (seen for 2 and 8; 0 not tried).
+- FACT: a name Label under the Button (earlier in paint order) with `WithName[<text>]/Parameter N` shows the row's name; the Button over it takes the touch.
+- A custom component has only the triggers `Mouse Down`, `Double Click` and `Enter Pressed` (SDK `ui-reference.md` 4.2): there is no release trigger, so "write on press, close on release" cannot be built in the skin; choosing and closing are two gestures in this design.
+- Not measured: the data dial and Enter inside the overlay, the open time, paging, names the plugin supplies at run time, two levels, the XL. Evidence: `.hw-local/mpc-perf/key61-popup-list-probe-20261129/README.md`.
+
+## The footer (function keys) pages differently on the Key 61 and the XL (2026-11-29)
+
+- FACT (both devices on firmware 3.10.1.12, the same skin with 10 function keys): the footer has six cells. Key 61: the first page shows keys 1..5 and ">" in the sixth cell; ">" gives "<" in the first cell and keys 6..10. XL: the first page shows keys 1..5 and ">"; further on it shows "<", FOUR keys and ">" (seen: "<", Env, LFO 1, LFO 9, FX, ">"), a window that the arrows move.
+- The SDK (`ui-reference.md` 3.1, 3.5) only says that tabs correspond to the function keys under the screen and that the same key steps through its sub-tabs; it does not describe paging when a skin has more keys than cells, nor a difference between devices.
+- FACT: the cells can be told apart on the host picture: 28 px above the key row's centre line the shown key has a red bar (211, 17, 69), another key a grey bar (36, 36, 40), an arrow button or an empty cell none; 80 px left of a cell's centre an arrow button is grey (23, 23, 23) where a key cell is black. The project skill `mpc-open-screen` reads the footer this way before every tap.
+- FACT: the XL panel is mounted the other way round than the Key 61's (the plugin's status file: rotation 270 against 90): screenshots turn the other way and touch injection needs the XL's own mapping (`xtouch`: UI (X, Y) -> touch (799 - Y, X)).
+

@@ -212,6 +212,13 @@ OwnEngine::OwnEngine() : fxReverbForceIndex (findParamIndex (hashKey ("reverb.fo
             const ParamInfo* info = findParamByKey (kWtKeys[i]);
             wtParamIdx[i] = info != nullptr ? findParamIndex (info->id) : -1;
         }
+        static const char* const kMorphKeys[3] = { "osc1.morph.type", "osc2.morph.type", "osc3.morph.type" };
+        for (int i = 0; i < 3; ++i)
+        {
+            const ParamInfo* info = findParamByKey (kMorphKeys[i]);
+            morphTypeParamIdx[i] = info != nullptr ? findParamIndex (info->id) : -1;
+            userSpecSlot[i] = registerUserWavetableSlot();
+        }
     }
     for (auto& k : switchKeyAtomic)
         k.store (-1, std::memory_order_relaxed);
@@ -261,6 +268,8 @@ OwnEngine::~OwnEngine()
     stopFxWorker();
     if (lazyBank)
         stopBuiltinBankBackground();   // gives the share back; the last one stops and joins the builder thread (bound: one frame of a table and its 10 ms sleep). The thread holds no pointer to this engine.
+    for (int i = 0; i < 3; ++i)
+        releaseUserWavetableSlot (userSpecSlot[i]);
 }
 
 void OwnEngine::startFxWorker()
@@ -304,6 +313,9 @@ void OwnEngine::stopFxWorker() noexcept
 
 void OwnEngine::publishContent (std::shared_ptr<const ContentSet> set)
 {
+    for (int o = 0; o < 3; ++o)
+        setUserWavetableSlot (userSpecSlot[o], set ? set->userTable[o] : nullptr);
+    ensureUserSpectraIfNeeded (set);
     std::lock_guard<std::mutex> lock (contentMutex);
     const ContentSet* raw = set.get();
     contentOwned.push_back (std::move (set));
@@ -328,6 +340,8 @@ void OwnEngine::publishContent (std::shared_ptr<const ContentSet> set)
     block keeps the set it already pinned, which no publication can free (it is a valid, if one publication old, state: the next block tries again). */
 const ContentSet* OwnEngine::announceContent() noexcept
 {
+    if (controlPos != 0)
+        return contentHeld; // mid-control-period: keep the previous ContentSet pinned until the table-switch crossfade completes at controlPos == 0
     uint32_t tries = 0;
     bool stored = false, settled = false;
     void (*const hook) (void*) = announceHook.load (std::memory_order_acquire);
@@ -439,7 +453,59 @@ bool OwnEngine::storeParamAt (int i, float plain) noexcept
     for (int k = 0; k < 6; ++k)
         if (wtParamIdx[k] == i)
         {
-            requestBuiltinWavetable (k, std::clamp (static_cast<int> (v + 0.5f), 0, kNumWavetableChoices - 1));   // lock free: the background builder takes the latest request of each slot; until the table is built the oscillator keeps playing the one it had
+            const int choice = std::clamp (static_cast<int> (v + 0.5f), 0, kNumWavetableChoices - 1);
+            requestBuiltinWavetable (k, choice);   // lock free: the background builder takes the latest request of each slot; until the table is built the oscillator keeps playing the one it had
+            if (k < 3 && prepared && morphTypeParamIdx[k] >= 0
+                && static_cast<int> (params[static_cast<size_t> (morphTypeParamIdx[k])].load (std::memory_order_relaxed) + 0.5f) != 0)
+            {
+                if (! realtimeFlag)
+                {
+                    if (choice == kWavetablePresetTable)
+                    {
+                        if (auto cs = preparedOscContent())
+                            if (cs->userTable[k])
+                                cs->userTable[k]->buildSpectrum();
+                    }
+                    else
+                        ensureBuiltinWavetableSpectra (1u << choice);
+                }
+                else if (lazyBank)
+                {
+                    if (choice == kWavetablePresetTable)
+                        requestUserWavetableSpectrum (userSpecSlot[k]);
+                    else
+                        requestBuiltinWavetableSpectrum (choice);
+                }
+            }
+            break;
+        }
+    for (int o = 0; o < 3; ++o)
+        if (morphTypeParamIdx[o] == i)
+        {
+            if (prepared && static_cast<int> (v + 0.5f) != 0)
+            {
+                const int choice = wtParamIdx[o] >= 0
+                    ? std::clamp (static_cast<int> (params[static_cast<size_t> (wtParamIdx[o])].load (std::memory_order_relaxed) + 0.5f), 0, kNumWavetableChoices - 1)
+                    : kWavetableSaw;
+                if (! realtimeFlag)
+                {
+                    if (choice == kWavetablePresetTable)
+                    {
+                        if (auto cs = preparedOscContent())
+                            if (cs->userTable[o])
+                                cs->userTable[o]->buildSpectrum();
+                    }
+                    else
+                        ensureBuiltinWavetableSpectra (1u << choice);
+                }
+                else if (lazyBank)
+                {
+                    if (choice == kWavetablePresetTable)
+                        requestUserWavetableSpectrum (userSpecSlot[o]);
+                    else
+                        requestBuiltinWavetableSpectrum (choice);
+                }
+            }
             break;
         }
     for (int s = 0; s < kNumFxInstances; ++s)
@@ -584,6 +650,7 @@ void OwnEngine::prepare (double newSampleRate, int maxBlockFrames, const Quality
 {
     sampleRate = newSampleRate > 0.0 ? newSampleRate : 44100.0;
     setQuality (quality);
+    realtimeFlag = quality.realtime;
     // The built-in tables (allocates, FFTs: not on the audio thread). Offline (tests, renders) and every shell that does not ask for lazyTables: all of them here, as always. Lazy (the MPC shell): the one cycle
     // tables (a few ms) and the tables the current parameters name are built here; any other table is built when it is first chosen, by a low priority thread that takes the latest request of each
     // oscillator (docs/MPC.md "Start-up time"). Until it is ready the oscillator keeps playing the table it had (see wtHeld, below).
@@ -591,6 +658,7 @@ void OwnEngine::prepare (double newSampleRate, int maxBlockFrames, const Quality
     {
         ensureBuiltinSingleCycleTables();
         ensureBuiltinWavetables (wavetableMaskOfParams());
+        ensureBuiltinWavetableSpectra (morphSpectrumMaskOfParams());
         if (! lazyBank)
         {
             startBuiltinBankBackground();
@@ -598,7 +666,15 @@ void OwnEngine::prepare (double newSampleRate, int maxBlockFrames, const Quality
         }
     }
     else
+    {
         ensureAllBuiltinWavetables();
+        ensureBuiltinWavetableSpectra (morphSpectrumMaskOfParams());
+    }
+    if (auto cs = preparedOscContent())
+        for (int o = 0; o < 3; ++o)
+            if (cs->userTable[o] && ! cs->userTable[o]->spectrumReady() && morphTypeParamIdx[o] >= 0
+                && static_cast<int> (params[static_cast<size_t> (morphTypeParamIdx[o])].load (std::memory_order_relaxed) + 0.5f) != 0)
+                cs->userTable[o]->buildSpectrum();
     for (int o = 0; o < 3; ++o)   // the tables the oscillators play when the first block comes: the ones the parameters name (built just now)
     {
         const int idx = wtParamIdx[o];
@@ -639,7 +715,6 @@ void OwnEngine::prepare (double newSampleRate, int maxBlockFrames, const Quality
     const auto tFx0 = std::chrono::steady_clock::now();
     prepareVoicesMs.store (std::chrono::duration<double, std::milli> (tFx0 - tVoices0).count(), std::memory_order_relaxed);
     stopFxWorker();   // no module is built while the pool is prepared again
-    realtimeFlag = quality.realtime;
     {
         int types[kNumFxInstances];
         for (int s = 0; s < kNumFxInstances; ++s) // the types set before prepare ()
@@ -679,6 +754,50 @@ unsigned OwnEngine::wavetableMaskOfParams() const noexcept
     return mask;
 }
 
+unsigned OwnEngine::morphSpectrumMaskOfParams (const float* plain, size_t count) const noexcept
+{
+    unsigned mask = 0;
+    for (int o = 0; o < 3; ++o)
+    {
+        const int mi = morphTypeParamIdx[o];
+        if (mi < 0)
+            continue;
+        const int mtype = plain != nullptr
+            ? (static_cast<size_t> (mi) < count ? static_cast<int> (plain[mi] + 0.5f) : 0)
+            : static_cast<int> (params[static_cast<size_t> (mi)].load (std::memory_order_relaxed) + 0.5f);
+        if (mtype == 0)
+            continue;
+        const int wi = wtParamIdx[o];
+        const int choice = wi >= 0
+            ? (plain != nullptr
+                ? (static_cast<size_t> (wi) < count ? std::clamp (static_cast<int> (plain[wi] + 0.5f), 0, kNumWavetableChoices - 1) : kWavetableSaw)
+                : std::clamp (static_cast<int> (params[static_cast<size_t> (wi)].load (std::memory_order_relaxed) + 0.5f), 0, kNumWavetableChoices - 1))
+            : kWavetableSaw;
+        if (choice != kWavetablePresetTable)
+            mask |= 1u << choice;
+    }
+    return mask;
+}
+
+void OwnEngine::ensureUserSpectraIfNeeded (const std::shared_ptr<const ContentSet>& set) const noexcept
+{
+    if (! set)
+        return;
+    for (int o = 0; o < 3; ++o)
+    {
+        if (! set->userTable[o] || set->userTable[o]->spectrumReady())
+            continue;
+        const int mi = morphTypeParamIdx[o];
+        if (mi >= 0 && static_cast<int> (params[static_cast<size_t> (mi)].load (std::memory_order_relaxed) + 0.5f) != 0)
+        {
+            if (realtimeFlag && lazyBank)
+                requestUserWavetableSpectrum (userSpecSlot[o]);
+            else
+                set->userTable[o]->buildSpectrum();
+        }
+    }
+}
+
 void OwnEngine::readyContentFor (const float* plain, size_t count) noexcept
 {
     if (plain == nullptr)
@@ -688,6 +807,12 @@ void OwnEngine::readyContentFor (const float* plain, size_t count) noexcept
         if (wtParamIdx[k] >= 0 && static_cast<size_t> (wtParamIdx[k]) < count)
             mask |= 1u << std::clamp (static_cast<int> (plain[wtParamIdx[k]] + 0.5f), 0, kNumWavetableChoices - 1);
     ensureBuiltinWavetables (mask);
+    ensureBuiltinWavetableSpectra (morphSpectrumMaskOfParams (plain, count));
+    if (auto cs = preparedOscContent())
+        for (int o = 0; o < 3; ++o)
+            if (cs->userTable[o] && ! cs->userTable[o]->spectrumReady() && morphTypeParamIdx[o] >= 0
+                && static_cast<size_t> (morphTypeParamIdx[o]) < count && static_cast<int> (plain[morphTypeParamIdx[o]] + 0.5f) != 0)
+                cs->userTable[o]->buildSpectrum();
 }
 
 bool OwnEngine::contentPending() const noexcept
@@ -701,6 +826,12 @@ bool OwnEngine::contentPending() const noexcept
 void OwnEngine::readyContent() noexcept
 {
     ensureBuiltinWavetables (wavetableMaskOfParams());
+    ensureBuiltinWavetableSpectra (morphSpectrumMaskOfParams());
+    if (auto cs = preparedOscContent())
+        for (int o = 0; o < 3; ++o)
+            if (cs->userTable[o] && ! cs->userTable[o]->spectrumReady() && morphTypeParamIdx[o] >= 0
+                && static_cast<int> (params[static_cast<size_t> (morphTypeParamIdx[o])].load (std::memory_order_relaxed) + 0.5f) != 0)
+                cs->userTable[o]->buildSpectrum();
 }
 
 double OwnEngine::wavetableBuildMs() const noexcept
@@ -1774,6 +1905,8 @@ void OwnEngine::process (const Event* events, int numEvents, float* left, float*
             wtHeld[o] = w;
     }
     globals.wtResolved = wtHeld;
+    globals.userSpecSlot = userSpecSlot;
+    globals.lazySpectra = lazyBank;
     globals.quality = qualityTier.load (std::memory_order_relaxed);
     globals.economy = economyMask.load (std::memory_order_relaxed);
     globals.scalarFilters = (savingsOff.load (std::memory_order_relaxed) & kOwnSavingVectorFilters) != 0;
@@ -1815,8 +1948,8 @@ void OwnEngine::process (const Event* events, int numEvents, float* left, float*
             spectralScratch->startCache = spectralStartCacheOn.load (std::memory_order_relaxed);
             spectralScratch->start.beginTick();
             controlTick();
-            // the voices rebound to the set of this block in the tick: the set pinned before it is no longer referenced (it stayed pinned for the voices that were bound to it until now)
-            contentHold[contentHeldSlot ^ 1].store (nullptr, std::memory_order_release);
+            // contentHold[contentHeldSlot ^ 1] remains pinned across the voices' render of this control period so any table-switch crossfade
+            // reading the prior ContentSet's userTable stays valid until controlPos wraps to 0.
             // everything below that reads only parameters (and the global modulation) is redone only when one of them changed since the last period
             const uint32_t mask = effectiveFxMask (fxMask.load (std::memory_order_relaxed), base[fxReverbForce] >= 0.5f);
             // the FX budget: admitted again only when the snapshot of the parameters (the effect configuration), the mask or the budget changed; the chains see a changed result like a changed parameter
@@ -2359,6 +2492,8 @@ void OwnEngine::process (const Event* events, int numEvents, float* left, float*
             for (int i = 0; i < n; ++i)
                 left[pos + i] = 0.5f * (left[pos + i] + monoRight[i]);
         controlPos = (controlPos + n) % kControlPeriod;
+        if (controlPos == 0)
+            contentHold[contentHeldSlot ^ 1].store (nullptr, std::memory_order_release);
         pos = end;
     }
     if (blockClipped)

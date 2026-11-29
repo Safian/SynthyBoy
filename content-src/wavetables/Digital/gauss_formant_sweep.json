@@ -3,7 +3,7 @@
  "title": "Gauss Formant Sweep",
  "category": "Digital",
  "description": "A gaussian windowed cosine burst once per cycle (a digital formant), its centre frequency swept 1.5 to 26 harmonics: a hard, nasal, vowel-less formant sweep.",
- "frames": 64,
+ "frames": 256,
  "seed": "gauss_formant_sweep",
  "source": {
   "type": "gaussformant",

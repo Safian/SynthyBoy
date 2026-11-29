@@ -1,5 +1,5 @@
 // SynthyBoy - MPC overlay: IInstanceView, one plugin instance as the overlay and the overlay pages of SynthyBoy see it. The generic half is mpckit::IInstance (kit/instance.h); this class adds what is SynthyBoy's: the
-// live values of the engine, the content of the state, the spectrum ring, the Play selectors, the content browser, the pad pressure layer, the macro names. Split from curve_source.h: the filter curve (CurveSource) stays there.
+// live values of the engine, the content of the state, the Play selectors, the content browser, the pad pressure layer, the macro names. Split from curve_source.h: the filter curve (CurveSource) stays there.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
@@ -16,7 +16,6 @@
 #include "../native_fx_chain.h"
 #include "../native_fx_bands.h"
 #include "../native_play_env_lfo.h"
-#include "../spectrum.h"
 #include "../ui/clip_hold.h"
 #include "synthyboy/content_state.h"
 #include "synthyboy/content_store.h"
@@ -48,7 +47,7 @@ struct OscContentSnapshot
 };
 
 /** One plugin instance as the overlay sees it: the generic half is mpckit::IInstance (kit/instance.h: param, writeParam, sampleRate, bpm, setQGroup, setQVirtual, takeQVirtual, qWriteCount, qStatus, setUiFullOpen,
-    requestOverlayReport: the same signatures as before, documented there), this class adds what is SynthyBoy's (live values, content, spectrum, the Play selectors, pad pressure, ...). All methods are called from the overlay
+    requestOverlayReport: the same signatures as before, documented there), this class adds what is SynthyBoy's (live values, content, the Play selectors, pad pressure, ...). All methods are called from the overlay
     thread while the instance is registered; they must be lock free. */
 class IInstanceView : public mpckit::IInstance
 {
@@ -199,9 +198,6 @@ public:
     virtual std::shared_ptr<const synthyboy::StateContent> content() const { return nullptr; }
     virtual OscContentSnapshot oscContent() const { return { content(), nullptr }; }
     virtual const synthyboy::IContentStore* contentStore() const noexcept { return nullptr; }
-    /** The ring of the instance's output (the audio thread writes it, the spectrum view reads it). null: this instance has none (the build without the spectrum): the spectrum view has no data
-        and the plane stays off, the 32 meters of the skin stay visible. */
-    virtual const SpectrumRing* spectrumRing() const noexcept { return nullptr; }
     virtual bool nativePlayOscControls() const noexcept { return false; }
     virtual uint64_t playOscSelectionRevision() const noexcept { return 0; }
     virtual void setNativePlayOsc (const nativeui::playoscui::State&, const char* /*sourceName*/) noexcept {}
@@ -211,9 +207,10 @@ public:
     virtual int playSelection (int /*group*/) const noexcept { return 1; }
     /** The overlay compact view sets the oscillator selector of the Play page (1 .. 5: Sub, A, B, C, Noise) like the host's own widget (saved in the chunk, the proxies and the host follow). */
     virtual void setPlaySelection (int /*group*/, int /*instance*/) noexcept {}
-    /** The chunk-only view state of the merged tabs (`mpcTabView`, no host parameter, no engine parameter; docs/MPC.md "Tab view state"): `what` kTabViewRnd = the random LFO being edited (0 = a standard LFO, 1 .. 4). Default 0. A project reload (effSetChunk) restores it, a chunk without it gives 0; a program change leaves it. Lock free. The Env and LFO selections themselves are
-        the Play selectors (playSelection (1) / (2)): the tab and the Play page share them. */
-    static constexpr int kTabViewRnd = 0, kTabViewFields = 1;
+    /** The chunk-only view state of the merged tabs (`mpcTabView`, no host parameter, no engine parameter; docs/MPC.md "Tab view state"): `what` kTabViewRnd = the random LFO being edited (0 = a standard LFO, 1 .. 4),
+        kTabViewWaveView = oscillator wavetable display view (0 = 2D: the current wave only, 1 = STACK: the frames stacked with an offset, 2 = WATERFALL: the perspective 3D waterfall; the toggle cycles them, osc_display.h `kWaveViewCycle`). Default 0. A project reload (effSetChunk) restores them, a chunk without them gives 0; a program change leaves them. Lock free.
+        The Env and LFO selections themselves are the Play selectors (playSelection (1) / (2)): the tab and the Play page share them. */
+    static constexpr int kTabViewRnd = 0, kTabViewWaveView = 1, kTabViewFields = 2;
     /** The key (which 1: 0 .. 127) and the velocity (which 0: 1 .. 127) of the last note-on the plugin received, -1 until a note was played: the live x marker of the NOTE / VELO curve editors (x = key / 127, velocity / 127, the
         engine's scale). One atomic per source fed from the MIDI the plugin already gets (effProcessEvents); lock free, no allocation on the MIDI thread. */
     virtual int lastPlayed (int /*which*/) const noexcept { return -1; }

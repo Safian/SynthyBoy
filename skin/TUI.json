@@ -54,9 +54,9 @@
     "value": [
      "Filter 1",
      "Filter 2",
-     "Filters 1+2",
-     "Effects only",
-     "Direct out",
+     "Filter 1+2",
+     "Effects",
+     "Direct Out",
      "Filter blend",
      "None"
     ]
@@ -73,9 +73,9 @@
     "value": [
      "Filter 1",
      "Filter 2",
-     "Filters 1+2",
-     "Effects only",
-     "Direct out",
+     "Filter 1+2",
+     "Effects",
+     "Direct Out",
      "Filter blend",
      "None"
     ]
@@ -92,9 +92,9 @@
     "value": [
      "Filter 1",
      "Filter 2",
-     "Filters 1+2",
-     "Effects only",
-     "Direct out",
+     "Filter 1+2",
+     "Effects",
+     "Direct Out",
      "Filter blend",
      "None"
     ]
@@ -111,9 +111,9 @@
     "value": [
      "Filter 1",
      "Filter 2",
-     "Filters 1+2",
-     "Effects only",
-     "Direct out",
+     "Filter 1+2",
+     "Effects",
+     "Direct Out",
      "Filter blend",
      "None"
     ]
@@ -389,9 +389,9 @@
     "value": [
      "Filter 1",
      "Filter 2",
-     "Filters 1+2",
-     "Effects only",
-     "Direct out",
+     "Filter 1+2",
+     "Effects",
+     "Direct Out",
      "Filter blend",
      "None"
     ]
@@ -1432,9 +1432,9 @@
     "value": [
      "Filter 1",
      "Filter 2",
-     "Filters 1+2",
-     "Effects only",
-     "Direct out",
+     "Filter 1+2",
+     "Effects",
+     "Direct Out",
      "Filter blend",
      "None"
     ]
@@ -1444,9 +1444,9 @@
     "value": [
      "Filter 1",
      "Filter 2",
-     "Filters 1+2",
-     "Effects only",
-     "Direct out",
+     "Filter 1+2",
+     "Effects",
+     "Direct Out",
      "Filter blend",
      "None"
     ]
@@ -1456,9 +1456,9 @@
     "value": [
      "Filter 1",
      "Filter 2",
-     "Filters 1+2",
-     "Effects only",
-     "Direct out",
+     "Filter 1+2",
+     "Effects",
+     "Direct Out",
      "Filter blend",
      "None"
     ]
@@ -2302,9 +2302,9 @@
     "value": [
      "Filter 1",
      "Filter 2",
-     "Filters 1+2",
-     "Effects only",
-     "Direct out",
+     "Filter 1+2",
+     "Effects",
+     "Direct Out",
      "Filter blend",
      "None",
      "Routing controls"
@@ -2325,9 +2325,9 @@
     "value": [
      "Filter 1",
      "Filter 2",
-     "Filters 1+2",
-     "Effects only",
-     "Direct out",
+     "Filter 1+2",
+     "Effects",
+     "Direct Out",
      "Filter blend",
      "None",
      "Routing controls"
@@ -2348,9 +2348,9 @@
     "value": [
      "Filter 1",
      "Filter 2",
-     "Filters 1+2",
-     "Effects only",
-     "Direct out",
+     "Filter 1+2",
+     "Effects",
+     "Direct Out",
      "Filter blend",
      "None",
      "Routing controls"
@@ -2375,9 +2375,9 @@
     "value": [
      "Filter 1",
      "Filter 2",
-     "Filters 1+2",
-     "Effects only",
-     "Direct out",
+     "Filter 1+2",
+     "Effects",
+     "Direct Out",
      "Filter blend",
      "None",
      "Routing controls"
@@ -7163,7 +7163,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "8 382 152 238",
+        "bounds": "8 223 152 238",
         "additionalInvalidatingHandles": [
          "RangedEnabling/0/18/33/Parameter 2675",
          "IndexedEnabling/0/2/Parameter 3835"
@@ -7204,7 +7204,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "166 382 152 238",
+        "bounds": "166 223 152 238",
         "additionalInvalidatingHandles": [
          "RangedEnabling/0/18/33/Parameter 2675",
          "IndexedEnabling/0/2/Parameter 3835"
@@ -7245,7 +7245,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "324 382 152 238",
+        "bounds": "324 223 152 238",
         "additionalInvalidatingHandles": [
          "RangedEnabling/0/18/33/Parameter 2675",
          "IndexedEnabling/0/2/Parameter 3835"
@@ -7286,7 +7286,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "482 382 152 238",
+        "bounds": "482 223 152 238",
         "additionalInvalidatingHandles": [
          "RangedEnabling/0/18/33/Parameter 2675",
          "IndexedEnabling/0/2/Parameter 3835"
@@ -7327,7 +7327,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "646 382 152 238",
+        "bounds": "646 223 152 238",
         "additionalInvalidatingHandles": [
          "RangedEnabling/0/18/33/Parameter 2675",
          "IndexedEnabling/0/2/Parameter 3835"
@@ -7368,7 +7368,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "804 382 152 238",
+        "bounds": "804 223 152 238",
         "additionalInvalidatingHandles": [
          "RangedEnabling/0/18/33/Parameter 2675",
          "IndexedEnabling/0/2/Parameter 3835"
@@ -7409,7 +7409,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "962 382 152 238",
+        "bounds": "962 223 152 238",
         "additionalInvalidatingHandles": [
          "RangedEnabling/0/18/33/Parameter 2675",
          "IndexedEnabling/0/2/Parameter 3835"
@@ -7450,492 +7450,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "1120 382 152 238",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675",
-         "IndexedEnabling/0/2/Parameter 3835"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Macro Native Picker Row 1",
-        "type": "modNative_list_1200x56",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 3577"
-         },
-         {
-          "key": "Caption",
-          "value": "WithName[]/Parameter 3577"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "40 96 1200 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 3588",
-         "IndexedEnabling/1/2/Parameter 3590"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Macro Native Picker Row 2",
-        "type": "modNative_list_1200x56",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 3578"
-         },
-         {
-          "key": "Caption",
-          "value": "WithName[]/Parameter 3578"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "40 156 1200 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 3588",
-         "IndexedEnabling/1/2/Parameter 3591"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Macro Native Picker Row 3",
-        "type": "modNative_list_1200x56",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 3579"
-         },
-         {
-          "key": "Caption",
-          "value": "WithName[]/Parameter 3579"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "40 216 1200 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 3588",
-         "IndexedEnabling/1/2/Parameter 3592"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Macro Native Picker Row 4",
-        "type": "modNative_list_1200x56",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 3580"
-         },
-         {
-          "key": "Caption",
-          "value": "WithName[]/Parameter 3580"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "40 276 1200 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 3588",
-         "IndexedEnabling/1/2/Parameter 3593"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Macro Native Picker Row 5",
-        "type": "modNative_list_1200x56",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 3581"
-         },
-         {
-          "key": "Caption",
-          "value": "WithName[]/Parameter 3581"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "40 336 1200 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 3588",
-         "IndexedEnabling/1/2/Parameter 3594"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Macro Native Picker Row 6",
-        "type": "modNative_list_1200x56",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 3582"
-         },
-         {
-          "key": "Caption",
-          "value": "WithName[]/Parameter 3582"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "40 396 1200 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 3588",
-         "IndexedEnabling/1/2/Parameter 3595"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Macro Native Picker Row 7",
-        "type": "modNative_list_1200x56",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 3583"
-         },
-         {
-          "key": "Caption",
-          "value": "WithName[]/Parameter 3583"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "40 456 1200 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 3588",
-         "IndexedEnabling/1/2/Parameter 3596"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Macro Native Picker BACK",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "native_action_016dcd3823d3a8350b30.png",
-         "offImage": "native_action_016dcd3823d3a8350b30.png",
-         "buttonId": 1,
-         "numButtonsInGroup": 1,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "FromGesture/Parameter 3584"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "40 12 120 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 3588"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Macro Native Picker GROUPS",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "native_action_f8f7e86150ac977365d8.png",
-         "offImage": "native_action_f8f7e86150ac977365d8.png",
-         "buttonId": 1,
-         "numButtonsInGroup": 1,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "FromGesture/Parameter 3587"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "170 12 100 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 3588"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Macro Native Picker PREVIOUS",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "native_action_b807511dedf7f804b560.png",
-         "offImage": "native_action_b807511dedf7f804b560.png",
-         "buttonId": 1,
-         "numButtonsInGroup": 1,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "FromGesture/Parameter 3585"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "40 548 150 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 3588"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Macro Native Picker NEXT",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "native_action_7968786b3e2720a2d176.png",
-         "offImage": "native_action_7968786b3e2720a2d176.png",
-         "buttonId": 1,
-         "numButtonsInGroup": 1,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "FromGesture/Parameter 3586"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "1090 548 150 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 3588"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Macro Native Picker Title",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 18.0
-          },
-          "colour": "ffeef1ff",
-          "justification": "horizontallyCentred verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Value",
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 3589"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "280 12 720 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 3588"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Macro Spectrum Frame",
-        "type": "macroSpectrumFrame",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 0"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "8 72 1264 290",
+        "bounds": "1120 223 152 238",
         "additionalInvalidatingHandles": [
          "RangedEnabling/0/18/33/Parameter 2675",
          "IndexedEnabling/0/2/Parameter 3835"
@@ -8018,7 +7533,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "16 518 136 24",
+        "bounds": "16 359 136 24",
         "additionalInvalidatingHandles": [
          "RangedEnabling/0/18/33/Parameter 2675",
          "IndexedEnabling/0/2/Parameter 3835"
@@ -8051,7 +7566,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "16 541 136 1",
+        "bounds": "16 382 136 1",
         "additionalInvalidatingHandles": [
          "RangedEnabling/0/18/33/Parameter 2675",
          "IndexedEnabling/0/2/Parameter 3835"
@@ -8097,7 +7612,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "174 518 136 24",
+        "bounds": "174 359 136 24",
         "additionalInvalidatingHandles": [
          "RangedEnabling/0/18/33/Parameter 2675",
          "IndexedEnabling/0/2/Parameter 3835"
@@ -8130,7 +7645,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "174 541 136 1",
+        "bounds": "174 382 136 1",
         "additionalInvalidatingHandles": [
          "RangedEnabling/0/18/33/Parameter 2675",
          "IndexedEnabling/0/2/Parameter 3835"
@@ -8176,7 +7691,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "332 518 136 24",
+        "bounds": "332 359 136 24",
         "additionalInvalidatingHandles": [
          "RangedEnabling/0/18/33/Parameter 2675",
          "IndexedEnabling/0/2/Parameter 3835"
@@ -8209,7 +7724,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "332 541 136 1",
+        "bounds": "332 382 136 1",
         "additionalInvalidatingHandles": [
          "RangedEnabling/0/18/33/Parameter 2675",
          "IndexedEnabling/0/2/Parameter 3835"
@@ -8255,7 +7770,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "490 518 136 24",
+        "bounds": "490 359 136 24",
         "additionalInvalidatingHandles": [
          "RangedEnabling/0/18/33/Parameter 2675",
          "IndexedEnabling/0/2/Parameter 3835"
@@ -8288,7 +7803,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "490 541 136 1",
+        "bounds": "490 382 136 1",
         "additionalInvalidatingHandles": [
          "RangedEnabling/0/18/33/Parameter 2675",
          "IndexedEnabling/0/2/Parameter 3835"
@@ -8334,7 +7849,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "654 518 136 24",
+        "bounds": "654 359 136 24",
         "additionalInvalidatingHandles": [
          "RangedEnabling/0/18/33/Parameter 2675",
          "IndexedEnabling/0/2/Parameter 3835"
@@ -8367,7 +7882,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "654 541 136 1",
+        "bounds": "654 382 136 1",
         "additionalInvalidatingHandles": [
          "RangedEnabling/0/18/33/Parameter 2675",
          "IndexedEnabling/0/2/Parameter 3835"
@@ -8413,7 +7928,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "812 518 136 24",
+        "bounds": "812 359 136 24",
         "additionalInvalidatingHandles": [
          "RangedEnabling/0/18/33/Parameter 2675",
          "IndexedEnabling/0/2/Parameter 3835"
@@ -8446,7 +7961,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "812 541 136 1",
+        "bounds": "812 382 136 1",
         "additionalInvalidatingHandles": [
          "RangedEnabling/0/18/33/Parameter 2675",
          "IndexedEnabling/0/2/Parameter 3835"
@@ -8492,7 +8007,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "970 518 136 24",
+        "bounds": "970 359 136 24",
         "additionalInvalidatingHandles": [
          "RangedEnabling/0/18/33/Parameter 2675",
          "IndexedEnabling/0/2/Parameter 3835"
@@ -8525,7 +8040,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "970 541 136 1",
+        "bounds": "970 382 136 1",
         "additionalInvalidatingHandles": [
          "RangedEnabling/0/18/33/Parameter 2675",
          "IndexedEnabling/0/2/Parameter 3835"
@@ -8571,7 +8086,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "1128 518 136 24",
+        "bounds": "1128 359 136 24",
         "additionalInvalidatingHandles": [
          "RangedEnabling/0/18/33/Parameter 2675",
          "IndexedEnabling/0/2/Parameter 3835"
@@ -8604,181 +8119,10 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "1128 541 136 1",
+        "bounds": "1128 382 136 1",
         "additionalInvalidatingHandles": [
          "RangedEnabling/0/18/33/Parameter 2675",
          "IndexedEnabling/0/2/Parameter 3835"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Macro Targets Rule",
-        "type": "macroLineRule",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 0"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "4 91 1276 1",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675",
-         "NonZero/Parameter 3832"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Macro Targets Title",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 40.0
-          },
-          "colour": "ffb08cff",
-          "justification": "left verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Value",
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 3832"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "140 32 420 56",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675",
-         "NonZero/Parameter 3832"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Macro Targets Count",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 37.0
-          },
-          "colour": "ffaab2d8",
-          "justification": "left verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Value",
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 3833"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "564 32 296 56",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675",
-         "NonZero/Parameter 3832"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Macro Targets Empty",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 23.0
-          },
-          "colour": "ffaab2d8",
-          "justification": "left verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Value",
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 3834"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "8 112 1264 40",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675",
-         "NonZero/Parameter 3834"
         ]
        }
       },
@@ -8918,6 +8262,186 @@
         "whenVisible": "Always",
         "boundsType": "Absolute",
         "bounds": "900 2 5 5"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Native List",
+        "type": "nativeListModal",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 3588"
+         },
+         {
+          "key": "Row0",
+          "value": "FromGesture/Parameter 3577"
+         },
+         {
+          "key": "Cap0",
+          "value": "WithName[]/Parameter 3577"
+         },
+         {
+          "key": "Row1",
+          "value": "FromGesture/Parameter 3578"
+         },
+         {
+          "key": "Cap1",
+          "value": "WithName[]/Parameter 3578"
+         },
+         {
+          "key": "Row2",
+          "value": "FromGesture/Parameter 3579"
+         },
+         {
+          "key": "Cap2",
+          "value": "WithName[]/Parameter 3579"
+         },
+         {
+          "key": "Row3",
+          "value": "FromGesture/Parameter 3580"
+         },
+         {
+          "key": "Cap3",
+          "value": "WithName[]/Parameter 3580"
+         },
+         {
+          "key": "Row4",
+          "value": "FromGesture/Parameter 3581"
+         },
+         {
+          "key": "Cap4",
+          "value": "WithName[]/Parameter 3581"
+         },
+         {
+          "key": "Row5",
+          "value": "FromGesture/Parameter 3582"
+         },
+         {
+          "key": "Cap5",
+          "value": "WithName[]/Parameter 3582"
+         },
+         {
+          "key": "Row6",
+          "value": "FromGesture/Parameter 3583"
+         },
+         {
+          "key": "Cap6",
+          "value": "WithName[]/Parameter 3583"
+         },
+         {
+          "key": "Gate0",
+          "value": "IndexedEnabling/1/2/Parameter 3590"
+         },
+         {
+          "key": "Gate1",
+          "value": "IndexedEnabling/1/2/Parameter 3591"
+         },
+         {
+          "key": "Gate2",
+          "value": "IndexedEnabling/1/2/Parameter 3592"
+         },
+         {
+          "key": "Gate3",
+          "value": "IndexedEnabling/1/2/Parameter 3593"
+         },
+         {
+          "key": "Gate4",
+          "value": "IndexedEnabling/1/2/Parameter 3594"
+         },
+         {
+          "key": "Gate5",
+          "value": "IndexedEnabling/1/2/Parameter 3595"
+         },
+         {
+          "key": "Gate6",
+          "value": "IndexedEnabling/1/2/Parameter 3596"
+         },
+         {
+          "key": "Back",
+          "value": "FromGesture/Parameter 3584"
+         },
+         {
+          "key": "Prev",
+          "value": "FromGesture/Parameter 3585"
+         },
+         {
+          "key": "Next",
+          "value": "FromGesture/Parameter 3586"
+         },
+         {
+          "key": "Groups",
+          "value": "FromGesture/Parameter 3587"
+         },
+         {
+          "key": "Title",
+          "value": "Parameter 3589"
+         },
+         {
+          "key": "Arrow0",
+          "value": "IndexedEnabling/1/2/Parameter 4017"
+         },
+         {
+          "key": "Arrow1",
+          "value": "IndexedEnabling/1/2/Parameter 4018"
+         },
+         {
+          "key": "Arrow2",
+          "value": "IndexedEnabling/1/2/Parameter 4019"
+         },
+         {
+          "key": "Arrow3",
+          "value": "IndexedEnabling/1/2/Parameter 4020"
+         },
+         {
+          "key": "Arrow4",
+          "value": "IndexedEnabling/1/2/Parameter 4021"
+         },
+         {
+          "key": "Arrow5",
+          "value": "IndexedEnabling/1/2/Parameter 4022"
+         },
+         {
+          "key": "Arrow6",
+          "value": "IndexedEnabling/1/2/Parameter 4023"
+         },
+         {
+          "key": "DeeperLevel",
+          "value": "IndexedEnabling/1/2/Parameter 4024"
+         },
+         {
+          "key": "TopLevel",
+          "value": "IndexedEnabling/0/2/Parameter 4024"
+         },
+         {
+          "key": "HasPrev",
+          "value": "IndexedEnabling/1/2/Parameter 4025"
+         },
+         {
+          "key": "HasNext",
+          "value": "IndexedEnabling/1/2/Parameter 4026"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Children",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 0 1280 628",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/2/Parameter 3588"
+        ]
        }
       }
      ]

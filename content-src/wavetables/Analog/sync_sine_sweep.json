@@ -3,7 +3,7 @@
  "title": "Sync Sine Sweep",
  "category": "Analog",
  "description": "Hard sync: a sine slave resets every cycle and its ratio rises 1 to 9; the classic searing formant sweep.",
- "frames": 64,
+ "frames": 256,
  "seed": "sync_sine_sweep",
  "source": {
   "type": "sync",

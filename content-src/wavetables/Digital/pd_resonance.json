@@ -3,7 +3,7 @@
  "title": "Phase Distortion Resonance",
  "category": "Digital",
  "description": "A sine with a falling window whose frequency is swept 1 to 16 cycles per period: the resonant filter sweep of phase distortion synthesis.",
- "frames": 64,
+ "frames": 256,
  "seed": "pd_resonance",
  "source": {
   "type": "pd",

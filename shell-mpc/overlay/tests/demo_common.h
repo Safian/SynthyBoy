@@ -109,7 +109,7 @@ public:
     void setTabView (int what, int value) noexcept override { if (what >= 0 && what < kTabViewFields) { tabViewV[what] = value; ++selectorWrites; } }
     std::shared_ptr<const synthyboy::StateContent> content() const override { return contentV; }
     std::shared_ptr<const synthyboy::StateContent> contentV;   // null: no content (the default)
-    int playSel[3] = { 1, 1, 1 }, tabViewV[kTabViewFields] = { 0 }, selectorWrites = 0;
+    int playSel[3] = { 1, 1, 1 }, tabViewV[kTabViewFields] = { 0, 0 }, selectorWrites = 0;
     int playLastSelector() const noexcept override { return 2; }
     int lastPlayed (int which) const noexcept override { return which == 1 ? lastKey : (which == 0 ? lastVel : -1); }   // the last note-on (the live marker of the NOTE / VELO editors)
     int lastKey = -1, lastVel = -1;
@@ -127,7 +127,6 @@ public:
     static constexpr int kVirtualSlots = 10;   // QRouter::kNumVirtual
     float virtualOut[kVirtualSlots] = {}, virtualIn[kVirtualSlots] = {};
     bool virtualDue[kVirtualSlots] = {};
-    const SpectrumRing* spectrumRing() const noexcept override { return ring; }
     static int idx (const std::string& key) { const auto* p = synthyboy::findParamByKey (key.c_str()); return p ? static_cast<int> (p - synthyboy::paramTable()) : -1; }
     void set (const std::string& key, float v) { const int i = idx (key); if (i >= 0) v_[i] = v; }
     /** A modulation slot: slot n (1 ..) with its source choice, the table index of the target parameter's key, the amount in percent. */
@@ -147,7 +146,6 @@ public:
     int scalarWrites = 0;
     bool haveLive = false;
     synthyboy::LiveValues liveValues;
-    const SpectrumRing* ring = nullptr;
 
 private:
     float v_[synthyboy::kMaxParams] = {};

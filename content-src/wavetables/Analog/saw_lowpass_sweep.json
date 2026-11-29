@@ -1,0 +1,30 @@
+{
+ "schema": "synthyboy-wavetable-recipe/1",
+ "title": "Saw Lowpass Sweep",
+ "category": "Analog",
+ "description": "A saw through a resonant low pass whose cutoff opens from harmonic 2 to 360.",
+ "frames": 256,
+ "seed": "sw-lp",
+ "source": {
+  "type": "spec",
+  "params": {
+   "lp_cut": {
+    "law": "curve",
+    "power": 2.5,
+    "from": 2,
+    "to": 360
+   },
+   "lp_res": 2,
+   "lp_poles": "4"
+  },
+  "input": {
+   "type": "classic",
+   "params": {
+    "saw": 1
+   }
+  }
+ },
+ "post": {
+  "limit": 360
+ }
+}

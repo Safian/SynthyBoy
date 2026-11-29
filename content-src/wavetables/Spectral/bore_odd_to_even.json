@@ -3,7 +3,7 @@
  "title": "Bore Odd To Even",
  "category": "Spectral",
  "description": "A cross fade from odd harmonics only (a cylindrical reed) to the full series (a conical bore), level matched: clarinet colour to saxophone colour.",
- "frames": 64,
+ "frames": 256,
  "seed": "bore_odd_to_even",
  "source": {
   "type": "mix",

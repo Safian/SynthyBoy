@@ -1,0 +1,23 @@
+{
+ "schema": "synthyboy-wavetable-recipe/1",
+ "title": "Sine Hard Sync",
+ "category": "Analog",
+ "description": "A hard synced sine whose slave runs from 1 to 8 times the master, with a fade window against clicks.",
+ "frames": 256,
+ "seed": "si-sync",
+ "source": {
+  "type": "sync",
+  "params": {
+   "ratio": {
+    "law": "linear",
+    "to": 8,
+    "from": 1
+   },
+   "slave": "sine",
+   "window": "fade"
+  }
+ },
+ "post": {
+  "limit": 360
+ }
+}

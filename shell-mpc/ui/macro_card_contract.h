@@ -20,16 +20,15 @@ inline constexpr Rect kTargetRect { 4, 178, 144, 56 };
 
 inline constexpr int kBarH = 64;
 inline constexpr Rect kTitleRect { 14, 4, 260, 56 };
-inline constexpr Rect kSpectrumRect { 8, 72, 1264, 290 };
 
 inline constexpr std::array<Point, 8> kCardPositions {{
-    { 8, 382 },
-    { 166, 382 },
-    { 324, 382 },
-    { 482, 382 },
-    { 646, 382 },
-    { 804, 382 },
-    { 962, 382 },
-    { 1120, 382 }
+    { 8, 223 },
+    { 166, 223 },
+    { 324, 223 },
+    { 482, 223 },
+    { 646, 223 },
+    { 804, 223 },
+    { 962, 223 },
+    { 1120, 223 }
 }};
 } // namespace synthyboy_mpc::ui::macrocard

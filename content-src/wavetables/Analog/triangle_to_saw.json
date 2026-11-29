@@ -3,7 +3,7 @@
  "title": "Triangle To Saw",
  "category": "Analog",
  "description": "A cross fade, level matched, from a pure triangle (frame 0) to a saw (frame 63): the odd-only soft tone grows the even partials.",
- "frames": 64,
+ "frames": 256,
  "seed": "triangle_to_saw",
  "source": {
   "type": "mix",

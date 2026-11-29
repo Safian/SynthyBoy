@@ -833,9 +833,9 @@ OSC_SOURCE_LIST_NAMES = ("Sub", "Oscillator A", "Oscillator B", "Oscillator C", 
 OSC_ROUTING_CHOICES = (
     "Filter 1",
     "Filter 2",
-    "Filters 1+2",
-    "Effects only",
-    "Direct out",
+    "Filter 1+2",
+    "Effects",
+    "Direct Out",
     "Filter blend",
     "None",
 )

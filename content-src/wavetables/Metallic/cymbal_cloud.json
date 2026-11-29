@@ -3,7 +3,7 @@
  "title": "Cymbal Cloud",
  "category": "Metallic",
  "description": "Thirty-six partials scattered between the 6th and the 160th harmonic (seeded), each wobbling by up to 6 harmonics once over the scan: a shimmering, never repeating metal cloud.",
- "frames": 64,
+ "frames": 256,
  "seed": "cymbal_cloud",
  "source": {
   "type": "partials",

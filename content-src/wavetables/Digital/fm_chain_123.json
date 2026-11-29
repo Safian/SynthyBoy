@@ -3,7 +3,7 @@
  "title": "FM Chain 1-2-3",
  "category": "Digital",
  "description": "A three operator chain: carrier 1, modulator 2 (index 0 to 3) itself modulated by an operator at 3 (index 0 to 2.5): the sweep passes through brass-like and bell-like colours.",
- "frames": 64,
+ "frames": 256,
  "seed": "fm_chain_123",
  "source": {
   "type": "fm",

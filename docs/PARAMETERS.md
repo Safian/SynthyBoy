@@ -110,7 +110,7 @@ Modulation: parameters marked *mod* can be the destination of a modulation slot.
 | `osc1.frame_spread` | Osc 1 Unison Frame Spread | -100 .. 100 % | 0 % | Osc 1 / Wavetable | mod | yes |
 | `osc1.phase` | Osc 1 Phase | 0 .. 360 deg | 0 deg | Osc 1 | mod | yes |
 | `osc1.random_phase` | Osc 1 Random Phase | 0 .. 100 % | 0 % | Osc 1 | mod | yes |
-| `osc1.destination` | Osc 1 Destination | 7 choices: 0 Filter 1, 1 Filter 2, 2 Filters 1+2, ... , 6 None | Filter 1 | Osc 1 |  | yes |
+| `osc1.destination` | Osc 1 Destination | 7 choices: 0 Filter 1, 1 Filter 2, 2 Filter 1+2, ... , 6 None | Filter 1 | Osc 1 |  | yes |
 | `osc1.unison.voices` | Osc 1 Unison Voices | 1 .. 16 voices (steps of 1) | 1 voices | Osc 1 / Unison | mod | yes |
 | `osc1.unison.detune` | Osc 1 Unison Detune | 0 .. 100 % | 25 % | Osc 1 / Unison | mod | yes |
 | `osc1.unison.detune_curve` | Osc 1 Unison Detune Curve | -5 .. 5 | 1.5 | Osc 1 / Unison | mod | yes |
@@ -246,7 +246,7 @@ Modulation: parameters marked *mod* can be the destination of a modulation slot.
 | `osc2.frame_spread` | Osc 2 Unison Frame Spread | -100 .. 100 % | 0 % | Osc 2 / Wavetable | mod | yes |
 | `osc2.phase` | Osc 2 Phase | 0 .. 360 deg | 0 deg | Osc 2 | mod | yes |
 | `osc2.random_phase` | Osc 2 Random Phase | 0 .. 100 % | 0 % | Osc 2 | mod | yes |
-| `osc2.destination` | Osc 2 Destination | 7 choices: 0 Filter 1, 1 Filter 2, 2 Filters 1+2, ... , 6 None | Filter 1 | Osc 2 |  | yes |
+| `osc2.destination` | Osc 2 Destination | 7 choices: 0 Filter 1, 1 Filter 2, 2 Filter 1+2, ... , 6 None | Filter 1 | Osc 2 |  | yes |
 | `osc2.unison.voices` | Osc 2 Unison Voices | 1 .. 16 voices (steps of 1) | 1 voices | Osc 2 / Unison | mod | yes |
 | `osc2.unison.detune` | Osc 2 Unison Detune | 0 .. 100 % | 25 % | Osc 2 / Unison | mod | yes |
 | `osc2.unison.detune_curve` | Osc 2 Unison Detune Curve | -5 .. 5 | 1.5 | Osc 2 / Unison | mod | yes |
@@ -382,7 +382,7 @@ Modulation: parameters marked *mod* can be the destination of a modulation slot.
 | `osc3.frame_spread` | Osc 3 Unison Frame Spread | -100 .. 100 % | 0 % | Osc 3 / Wavetable | mod | yes |
 | `osc3.phase` | Osc 3 Phase | 0 .. 360 deg | 0 deg | Osc 3 | mod | yes |
 | `osc3.random_phase` | Osc 3 Random Phase | 0 .. 100 % | 0 % | Osc 3 | mod | yes |
-| `osc3.destination` | Osc 3 Destination | 7 choices: 0 Filter 1, 1 Filter 2, 2 Filters 1+2, ... , 6 None | Filter 1 | Osc 3 |  | yes |
+| `osc3.destination` | Osc 3 Destination | 7 choices: 0 Filter 1, 1 Filter 2, 2 Filter 1+2, ... , 6 None | Filter 1 | Osc 3 |  | yes |
 | `osc3.unison.voices` | Osc 3 Unison Voices | 1 .. 16 voices (steps of 1) | 1 voices | Osc 3 / Unison | mod | yes |
 | `osc3.unison.detune` | Osc 3 Unison Detune | 0 .. 100 % | 25 % | Osc 3 / Unison | mod | yes |
 | `osc3.unison.detune_curve` | Osc 3 Unison Detune Curve | -5 .. 5 | 1.5 | Osc 3 / Unison | mod | yes |
@@ -511,7 +511,7 @@ Modulation: parameters marked *mod* can be the destination of a modulation slot.
 | `noise.on` | Noise On | 0 Off, 1 On | Off | Noise |  | yes |
 | `noise.level` | Noise Level | 0 .. 100 % | 25 % | Noise | mod | yes |
 | `noise.pan` | Noise Pan | -100 .. 100 % | 0 % | Noise | mod | yes |
-| `noise.destination` | Noise Destination | 7 choices: 0 Filter 1, 1 Filter 2, 2 Filters 1+2, ... , 6 None | Filter 1 | Noise |  | yes |
+| `noise.destination` | Noise Destination | 7 choices: 0 Filter 1, 1 Filter 2, 2 Filter 1+2, ... , 6 None | Filter 1 | Noise |  | yes |
 | `noise.filter_blend` | Noise Filter Blend | 0 .. 100 % | 0 % | Noise | mod | yes |
 | `noise.bus1_send` | Noise Bus 1 Send | 0 .. 100 % | 0 % | Noise | mod | yes |
 | `noise.bus2_send` | Noise Bus 2 Send | 0 .. 100 % | 0 % | Noise | mod | yes |
@@ -1799,7 +1799,7 @@ The matrix has %d identical slots `mod01` .. `mod64` (only the first is listed).
 | `sub.tune` | Sub Coarse | -48 .. 48 st | 0 st | Sub | mod | yes |
 | `sub.level` | Sub Level | 0 .. 100 % | 50 % | Sub | mod | yes |
 | `sub.pan` | Sub Pan | -100 .. 100 % | 0 % | Sub | mod | yes |
-| `sub.destination` | Sub Destination | 7 choices: 0 Filter 1, 1 Filter 2, 2 Filters 1+2, ... , 6 None | Effects only | Sub |  | yes |
+| `sub.destination` | Sub Destination | 7 choices: 0 Filter 1, 1 Filter 2, 2 Filter 1+2, ... , 6 None | Effects | Sub |  | yes |
 | `sub.mono` | Sub Mono | 0 Off, 1 On | Off | Sub |  | yes |
 | `sub.filter_blend` | Sub Filter Blend | 0 .. 100 % | 0 % | Sub | mod | yes |
 | `sub.bus1_send` | Sub Bus 1 Send | 0 .. 100 % | 0 % | Sub | mod | yes |

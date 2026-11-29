@@ -36,7 +36,7 @@ constexpr const char* kSourceNames[kLastSource] = { "Sub", "Osc A", "Osc B", "Os
 constexpr const char* kRoutingNames[kLastSource] = { "Osc Sub Routing", "Osc A Routing", "Osc B Routing", "Osc C Routing", "Osc Noise Routing" };
 constexpr const char* kPowerNames[kLastSource] = { "Osc Sub Power", "Osc A Power", "Osc B Power", "Osc C Power", "Osc Noise Power" };
 constexpr const char* kDestinationNames[kLastRoute + 1] = {
-    "Filter 1", "Filter 2", "Filters 1+2", "Effects only", "Direct out", "Filter blend", "None"
+    "Filter 1", "Filter 2", "Filter 1+2", "Effects", "Direct Out", "Filter blend", "None"
 };
 
 struct ViewState

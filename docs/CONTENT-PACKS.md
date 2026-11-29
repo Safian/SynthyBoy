@@ -8,7 +8,7 @@ Everything in the factory packs is synthesised by `scripts/gen-content-pack.py` 
 
 ## The wavetable file
 
-16 bit mono PCM WAV, 2048 samples per frame, N frames = N x 2048 samples (1..64 written; the engine reads up to 256). `core/engine-own/osc/content_set.cpp` reads it with `sampleosc::readWav` (unknown RIFF chunks are skipped, so extra chunks such as `clm ` are harmless; none is written), removes each frame's mean, and builds its own mip levels. Frames should be clean up to their intended harmonic count, DC free, with headroom; a scan should not jump in level.
+16 bit mono lossless FLAC (`fLaC`, RFC 9639, block size 2048) for shipped factory/add-on packs, or 16/24/32-bit WAV / 32-bit float WAV (and user FLAC), 2048 samples per frame, N frames = N x 2048 samples (1..64 written for factory packs; the engine reads up to 257). `core/engine-own/osc/content_set.cpp` reads it with `parseWavetableWav` (which accepts both `"fLaC"` and RIFF/WAVE; unknown RIFF chunks are skipped, so extra chunks such as `clm ` are harmless), removes each frame's mean, and builds its own mip levels. When a preset references `<slug>.wav` with the canonical 44-byte WAV SHA-256 and `<slug>.flac` is in the pack, `IContentStore` reconstructs the canonical WAV bytes from the FLAC and verifies the SHA-256 against those bytes. Frames should be clean up to their intended harmonic count, DC free, with headroom; a scan should not jump in level.
 
 ## Layout
 
@@ -16,8 +16,8 @@ Everything in the factory packs is synthesised by `scripts/gen-content-pack.py` 
 content-src/wavetables/<Category>/<slug>.json     the recipes of the factory pack (one table each)
 content-src/addons/<dir>/pack.json                an add-on pack: {"id","name","version","description"}
 content-src/addons/<dir>/<Category>/<slug>.json   its recipes
-content/factory-wavetables/<Category>/<slug>.wav  generated (committed), with contentpack.json
-content-addons/<dir>/<Category>/<slug>.wav        generated add-on pack, with its own contentpack.json
+content/factory-wavetables/<Category>/<slug>.flac generated (committed), with contentpack.json
+content-addons/<dir>/<Category>/<slug>.flac       generated add-on pack, with its own contentpack.json
 ```
 Categories are the six folders `Analog Digital Spectral Vocal Metallic Noise`. The manifest lists per wavetable `path`, optional `category` and `title` (the browser's category and its human name; defaults: the sub folder name and the file stem), `sha256`, `size`.
 
@@ -25,7 +25,7 @@ Categories are the six folders `Analog Digital Spectral Vocal Metallic Noise`. T
 
 1. Write `content-src/wavetables/<Category>/<slug>.json` (copy a neighbour; format below). `slug` = file name = what presets will name, so choose it once.
 2. `python3 scripts/wavetable-lab.py check` (validates and renders every recipe).
-3. `python3 scripts/gen-content-pack.py --only <Category>` writes the wav and the manifest of that category; `--list` prints the catalogue; `--check` verifies everything is what the recipes make (the numpy of the machine that made the files; a different numpy release may differ by one least-significant bit: regenerate then).
+3. `python3 scripts/gen-content-pack.py --only <Category>` writes the `.flac` files and the manifest of that category; `--list` prints the catalogue; `--check` verifies everything is what the recipes make (the numpy of the machine that made the files; a different numpy release may differ by one least-significant bit: regenerate then).
 4. Update `docs/release/WAVETABLE-PACK.md` and the catalogue in `docs/user-guide/factory-content.md` by hand.
 5. Presets that use the table name it by pack id + path + SHA-256 (`WT(1, "Analog/pwm_dual_phase")`); the preset files and `content/presets/contentpack.json` are edited directly.
 Never rename or regenerate a published table with different content: presets pin the hash.

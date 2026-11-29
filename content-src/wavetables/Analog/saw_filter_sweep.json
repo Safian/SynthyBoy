@@ -3,7 +3,7 @@
  "title": "Saw Filter Sweep",
  "category": "Analog",
  "description": "A saw through a resonant 4 pole low pass: the cutoff opens from the 2nd to the 150th harmonic (slow start, fast end), resonance peak riding on it.",
- "frames": 64,
+ "frames": 256,
  "seed": "saw_filter_sweep",
  "source": {
   "type": "spec",

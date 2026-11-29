@@ -3,7 +3,7 @@
  "title": "Resonant Comb Metal",
  "category": "Metallic",
  "description": "A falling saw spectrum through a resonant (feedback) comb, delay 0.03 to 0.4 of the cycle, feedback 0.9, phases scattered: sharp ringing peaks that drift like a flanged cymbal.",
- "frames": 64,
+ "frames": 256,
  "seed": "resonant_comb_metal",
  "source": {
   "type": "spec",

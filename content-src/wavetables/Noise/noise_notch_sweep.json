@@ -3,7 +3,7 @@
  "title": "Noise Notch Sweep",
  "category": "Noise",
  "description": "Frozen noise (slightly dark) with a deep notch (34 dB) sweeping from the 4th to the 250th harmonic: the phaser-on-noise sound.",
- "frames": 64,
+ "frames": 256,
  "seed": "noise_notch_sweep",
  "source": {
   "type": "spec",

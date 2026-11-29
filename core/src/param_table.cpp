@@ -31,7 +31,7 @@ constexpr const char* const kLfoShapes[kNumLfoShapes + 1] = {
 static_assert (kLfoShapeCustom == kNumLfoShapes, "the Custom LFO shape is the entry after the built-in ones");
 constexpr const char* const kSubWaveforms[] = { "Sine", "Rounded Rect", "Triangle", "Saw", "Square", "Pulse" };
 constexpr const char* const kNoiseSamples[] = { "White Noise", "Pink Noise", "Brown Noise", "Geiger", "Tape Hiss", "Vinyl Clicks", "Digital Hash", "Velvet Noise", "Atmosphere" };
-constexpr const char* const kOscDestinations[] = { "Filter 1", "Filter 2", "Filters 1+2", "Effects only", "Direct out", "Filter blend", "None" };
+constexpr const char* const kOscDestinations[] = { "Filter 1", "Filter 2", "Filter 1+2", "Effects", "Direct Out", "Filter blend", "None" };
 constexpr const char* const kStackStyles[] = {
     "Unison", "Center Drop 12", "Center Drop 24", "Octaves", "Two Octaves", "Power Chord", "Two Power Chords", "Major Chord",
     "Minor Chord", "Harmonic Series", "Odd Harmonics"

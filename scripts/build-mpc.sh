@@ -7,7 +7,7 @@
 # The plugin is ALWAYS built with the overlay (on ARM with the GPU helper next to it): the overlay-only skin has no host widgets, the native pages are the base
 # and the helper only adds the live curves. There is no switch to turn it off.
 #
-# Usage: scripts/build-mpc.sh [--arch arm32|arm64|all] [--out DIR] [--jobs N] [--build-dir DIR] [--skins DIR] [--cmake-arg ARG]... [--bench] [--release] [--skin-only] [--no-validate] [--xpl-presets xl|k61|both|off]
+# Usage: scripts/build-mpc.sh [--arch arm32|arm64|all] [--out DIR] [--jobs N] [--build-dir DIR] [--skins DIR] [--cmake-arg ARG]... [--bench] [--release] [--skin-only] [--no-validate] [--xpl-presets xl|k61|both|off] [--dump-tool FILE] [--dump-plugin FILE] [--chunks DIR]
 #
 #   --arch A         arm32 (VST/synthyboy-arm32.so, "file32"), arm64 (VST/synthyboy-arm64.so, "file64") or all (default: both)
 #   --out DIR        where the finished plugin folder is assembled (default: per-checkout temporary MPC package)
@@ -24,7 +24,12 @@
 #                    style checks are in docs/ui-components/LOGGING.md). Without it the build is what it always was (log and files on).
 #   --skin-only      copy skin/ and run the SDK validation into <out>/ without C++ cross-compilation
 #   --no-validate    skip the SDK validator at the end (for tests without binaries)
-#   --xpl-presets P  preset browser (.xpl) set: xl, k61 or both copy the committed content/mpc-presets, off leaves it out (default: xl)
+#   --xpl-presets P  preset browser (.xpl) set: xl, k61 or both generate ONE shared set (written with the XL's plugin path; the Key 61 loads it as it is) from
+#                    content/presets/**/*.sbpreset into <out>/Safian - VST - SynthyBoy/Presets/ (scripts/gen-xpl-presets.py through the plugin's own effGetChunk);
+#                    off leaves it out (default: xl). The .xpl files are build output, never committed. A failed generation aborts the build before any package is replaced.
+#   --dump-tool F    the native dump_mpc_chunks tool (default: build-native/, built natively by this script when it is not there)
+#   --dump-plugin F  the native synthyboy_mpc library the tool loads (same default)
+#   --chunks DIR     use an existing dump_mpc_chunks output directory instead of running the tool
 #
 # Environment: MPC_SDK (required: path to the MPC plugin SDK), MPC_BUILD_IMAGE or ARMV7_IMAGE (the Docker image; default: the pinned Debian 12 image below;
 # an image that already has the cross compilers skips the apt-get step), MPC_DOCKER (the docker command, default: docker).
@@ -50,6 +55,9 @@ skin_only=0
 with_bench=0
 release=0
 xpl_presets="xl"
+dump_tool=""
+dump_plugin=""
+chunks_dir=""
 validate=1
 module="shell-mpc/synthyboy_mpc.so"; binary_base="synthyboy"
 helper_path="shell-mpc/overlay/gpu-helper/synthyboy-overlay-gpu"
@@ -62,7 +70,7 @@ usage() { sed -n '/^# Usage/,/^$/p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; 
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --arch|--out|--jobs|--build-dir|--skins|--cmake-arg|--xpl-presets)
+        --arch|--out|--jobs|--build-dir|--skins|--cmake-arg|--xpl-presets|--dump-tool|--dump-plugin|--chunks)
             [[ $# -ge 2 ]] || { echo "$me: $1 needs a value" >&2; exit 2; }
             case "$1" in
                 --arch) arch="$2" ;;
@@ -71,6 +79,9 @@ while [[ $# -gt 0 ]]; do
                 --build-dir) build_dir="$2" ;;
                 --skins) skins_dir="$2" ;;
                 --xpl-presets) xpl_presets="$2" ;;
+                --dump-tool) dump_tool="$2" ;;
+                --dump-plugin) dump_plugin="$2" ;;
+                --chunks) chunks_dir="$2" ;;
                 --cmake-arg)
                     case "$2" in
                         -D?*|-U?*|-G?*|-T?*|-A?*) ;;
@@ -116,6 +127,54 @@ if [[ -n "$skins_dir" && ! -d "$skins_dir" ]]; then echo "$me: --skins: not a di
 if [[ -z "${MPC_SDK:-}" ]]; then
     echo "$me: MPC_SDK environment variable is required" >&2
     exit 2
+fi
+
+# ---- 0. the .xpl set of the Sounds browser: generated from content/presets (the only edited source), before anything is built or replaced ----------------
+# A failure here aborts the build: a package is never shipped without its .xpl set (--xpl-presets off leaves the set out on purpose).
+xpl_set=""
+xpl_work=""
+if [[ "$skin_only" != 1 && "$xpl_presets" != "off" ]]; then
+    xpl_work="$(mktemp -d)"
+    trap 'rm -rf "$xpl_work"' EXIT   # replaced by cleanup_stage below, which removes it too
+    if [[ -z "$chunks_dir" ]]; then
+        native_dir="$repo_root/build-native"
+        find_native() {
+            if [[ -z "$dump_tool" ]]; then
+                for candidate in "$native_dir/shell-mpc/dump_mpc_chunks" "$native_dir/dump_mpc_chunks"; do
+                    if [[ -x "$candidate" ]]; then dump_tool="$candidate"; break; fi
+                done
+            fi
+            if [[ -z "$dump_plugin" ]]; then
+                for candidate in "$native_dir/shell-mpc/synthyboy_mpc.dylib" "$native_dir/shell-mpc/synthyboy_mpc.so"; do
+                    if [[ -f "$candidate" ]]; then dump_plugin="$candidate"; break; fi
+                done
+            fi
+        }
+        if [[ -z "$dump_tool" || -z "$dump_plugin" ]]; then
+            # always (re)build: an existing build-native may be older than the sources, and stale chunks would ship (the incremental build is quick when nothing changed)
+            echo "$me: building the native dump tool and plugin in $native_dir"
+            common_dir="$(git -C "$repo_root" rev-parse --path-format=absolute --git-common-dir)"
+            buildslot="$(cd "$common_dir/../.." && pwd)/.hw-local/tools/buildslot.sh"
+            slot=()
+            if [[ -f "$buildslot" ]]; then slot=(bash "$buildslot"); fi
+            (cd "$repo_root" \
+                && cmake -S . -B build-native -G Ninja -DCMAKE_BUILD_TYPE=Release -DSYNTHYBOY_BUILD_MPC_SHELL=ON -DMPC_SDK_DIR="$MPC_SDK" >/dev/null \
+                && ${slot[@]+"${slot[@]}"} cmake --build build-native --target synthyboy_mpc dump_mpc_chunks -j"$jobs") \
+                || { echo "$me: the native build of the dump tool failed; no .xpl set, aborting" >&2; exit 1; }
+        fi
+        find_native
+        [[ -n "$dump_tool" && -x "$dump_tool" && -n "$dump_plugin" && -f "$dump_plugin" ]] \
+            || { echo "$me: dump_mpc_chunks / synthyboy_mpc not found after the native build, aborting" >&2; exit 1; }
+        chunks_dir="$xpl_work/chunks"
+        "$dump_tool" "$dump_plugin" "$repo_root/content/presets" "$chunks_dir" >/dev/null \
+            || { echo "$me: dump_mpc_chunks failed, aborting" >&2; exit 1; }
+    fi
+    xpl_set="$xpl_work/Presets"
+    python3 "$repo_root/scripts/gen-xpl-presets.py" --chunks "$chunks_dir" --device xl --out "$xpl_set" \
+        || { echo "$me: .xpl generation failed, aborting" >&2; exit 1; }
+    sb_count="$(find "$repo_root/content/presets" -name '*.sbpreset' | wc -l | tr -d ' ')"
+    python3 "$repo_root/scripts/check-xpl-set.py" "$xpl_set" --expect-count "$sb_count" \
+        || { echo "$me: the generated .xpl set failed check-xpl-set.py (expected $sb_count files), aborting" >&2; exit 1; }
 fi
 
 if [[ "$skin_only" != 1 ]]; then
@@ -177,6 +236,7 @@ cleanup_stage() {
         mv "$package_stage/previous" "$published_folder" || return 1
     fi
     rm -rf "$package_stage"
+    if [[ -n "$xpl_work" ]]; then rm -rf "$xpl_work"; fi
 }
 trap cleanup_stage EXIT
 trap 'exit 1' HUP INT TERM
@@ -217,11 +277,11 @@ if [[ "$skin_only" != 1 ]]; then
     stage_mpc_theme_content "$repo_root" "$plugin_folder"
 fi
 
-# The .xpl presets of the Akai host's Sounds browser (<out>/Safian - VST - SynthyBoy/Presets/): the committed set content/mpc-presets/ (written with the XL's plugin path; the Key 61
-# loads it as it is), copied as it is. --xpl-presets off leaves it out.
+# The .xpl presets of the Akai host's Sounds browser (<out>/Safian - VST - SynthyBoy/Presets/): the set generated in step 0 from content/presets (written with the XL's plugin
+# path; the Key 61 loads it as it is). --xpl-presets off leaves it out.
 if [[ "$skin_only" != 1 && "$xpl_presets" != "off" ]]; then
     rm -rf "$plugin_folder/Presets"
-    cp -R "$repo_root/content/mpc-presets" "$plugin_folder/Presets"
+    cp -R "$xpl_set" "$plugin_folder/Presets"
 fi
 
 if [[ "$skin_only" != 1 ]]; then

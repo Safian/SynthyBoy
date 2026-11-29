@@ -27,6 +27,7 @@ TEST (own_morph_neon_transform_equals_the_scalar_transform)
         }
     Wavetable wt;
     wt.build (cc, ss, false);
+    wt.buildSpectrum();
     static MorphScratch scratch;
     std::vector<float> a (static_cast<size_t> (kCyc) + 4), b (static_cast<size_t> (kCyc) + 4);
     int builds = 0, differ = 0;
@@ -73,6 +74,7 @@ Wavetable randomTable (TestRng& r, int frames)
     }
     Wavetable wt;
     wt.build (cc, ss, false);
+    wt.buildSpectrum();
     return wt;
 }
 } // namespace
