@@ -33,7 +33,7 @@ Two things follow before any single candidate:
 
 ## Candidates
 
-### 1. `own_diode_probe` - candidate for deletion (or turn it into an assertion)
+### 1. `own_diode_probe` - DONE 2026-11-29: now asserts recorded sums and peaks (mutation A fails it); text below is the earlier finding
 
 - 3.1 s, 1 check, and that check is `CHECK (true)` (`core/tests/test_own_diode_probe.cpp` line 142). Its header says it prints checksums "BEFORE any change" so that a build worker can compare
   the printed `DIODECL-CHECKSUM` lines of two builds; it asserts nothing itself.

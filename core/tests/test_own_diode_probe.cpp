@@ -1,6 +1,6 @@
 // SynthyBoy - own engine tests: probe of the classic Diode (filter model 4) BEFORE any change (docs/plans/diode-ladder.md, task Z3).
-// Prints checksums and the response peak for the two shipped Diode presets and one high-cutoff setting; no numeric assertion, so it passes on
-// both sides of a change and the build worker compares the printed lines.
+// Prints checksums and the response peak for the two shipped Diode presets and one high-cutoff setting, and asserts them against the values
+// recorded on 2026-11-29 (sum of |y| within 0.5 %, response peak within 0.5 dB; the fast and the exact loop agree to 1e-5 so one table serves both).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include <algorithm>
@@ -24,6 +24,10 @@ struct Setting
 
 // The two shipped presets (Diode Saturated Bass, Diode Bite Lead) and a high-cutoff, full-resonance case.
 const Setting kSettings[3] = { { 420.0f, 0.20f, 20.0f }, { 3100.0f, 0.45f, 20.0f }, { 12000.0f, 1.0f, 0.0f } };
+
+// Recorded [style][setting]: sum of |y| of the noise run and the peak of the impulse response in dB re DC.
+const double kGoldSum[2][3] = { { 832.72287, 1596.93175, 6417.64938 }, { 835.147312, 1585.22591, 6381.70713 } };
+const double kGoldPeakDb[2][3] = { { -3.521, -3.836, 67.695 }, { 8.038, 17.771, 67.220 } };
 
 ClassicParams makeParams (int style, bool fast, const Setting& s)
 {
@@ -102,7 +106,9 @@ TEST (own_diode_probe_before_change)
             {
                 double sumAbs = 0.0;
                 float last8[8];
+                const int si = static_cast<int> (&s - kSettings);
                 checksum (style, fast, s, sumAbs, last8);
+                CHECK (std::fabs (sumAbs - kGoldSum[style][si]) <= 0.005 * kGoldSum[style][si]);
                 std::printf ("DIODECL-CHECKSUM style=%d fast=%d fc=%.0f res=%.2f sum=%.9g last8=%.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g\n", style, fastI,
                              static_cast<double> (s.cutoffHz), static_cast<double> (s.res), sumAbs, static_cast<double> (last8[0]),
                              static_cast<double> (last8[1]), static_cast<double> (last8[2]), static_cast<double> (last8[3]),
@@ -134,10 +140,10 @@ TEST (own_diode_probe_before_change)
                     }
                 }
                 const double peakDb = 20.0 * std::log10 (std::max (bestMag, 1.0e-30) / dcAbs);
+                CHECK (std::fabs (peakDb - kGoldPeakDb[style][si]) <= 0.5);
                 std::printf ("DIODECL-PEAK style=%d fast=%d fc=%.0f res=%.2f peakHz=%.1f peakDb=%.3f\n", style, fastI,
                              static_cast<double> (s.cutoffHz), static_cast<double> (s.res), bestHz, peakDb);
             }
         }
     }
-    CHECK (true);
 }
