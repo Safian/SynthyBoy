@@ -22,8 +22,8 @@ ZONES = {
     "rows": (8, 500, 1264, 120),
     "right": (912, 64, 360, 428),
 }
-# SHA-256 over the Sub and Noise cells (settings layer cells of views 1 .. 3, the PAN and LEVEL layers of the Sub and the Noise, the messages of the Sub and Noise tabs) of origin/develop 394c25ce (the PAN and LEVEL cells with the place on the tab: layer origin plus the cell)
-SUB_NOISE_SHA256 = "b412cf7f76fd0b78590ed07bae3d6405e39f08cb4ec5b4c42f3a1297ba2b596d"
+# SHA-256 over the Sub and Noise cells (settings layer cells of views 1 .. 3, the PAN and LEVEL layers of the Sub and the Noise, the Sub and Noise tabs with Overlay Background Sentinel before Screen Top for list z-order)
+SUB_NOISE_SHA256 = "496c02a44b058ec010454d4759adabd76882eea1053226e0d4a6af0adc4282c7"
 
 
 def _definitions():
