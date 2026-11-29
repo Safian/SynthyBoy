@@ -47,14 +47,15 @@ class TestBandLane(unittest.TestCase):
     def test_handles_mirror_the_plugin(self):
         fields = style.size("band_lane.handles")
         c = header_ints(PARAMS[PARAMS.index("namespace fxbands"):])
-        self.assertEqual((c["Lanes"], c["Cards"]), (lane.LANES, lane.CARDS))
+        self.assertEqual(c["Lanes"], lane.LANES)
+        self.assertLessEqual(lane.CARDS, c["Cards"])
         order = ("Tile", "Range", "Info", "Count", "Open", "Add", "AddAvail")
         enum = re.search(r"enum Field \{([^}]*)\}", PARAMS[PARAMS.index("namespace fxbands"):]).group(1)
         for name, key in zip(order, ("State", "Range", "Info", "Count", "Open", "Add", "AddAvail")):
             self.assertEqual(int(re.search(rf"\b{name} = (\d+)", enum).group(1)), fields["fields"][key])
         self.assertEqual(int(re.search(r"Select = (\d+)", enum).group(1)), fields["fields"]["Select"])
-        self.assertEqual(fields["fields"]["Power"], fields["fields"]["Select"] + lane.CARDS)
-        self.assertEqual(fields["lane"], fields["fields"]["Power"] + lane.CARDS)
+        self.assertEqual(fields["fields"]["Power"], fields["fields"]["Select"] + c["Cards"])
+        self.assertEqual(fields["lane"], fields["fields"]["Power"] + c["Cards"])
         self.assertEqual(int(re.search(r"kStates = (\d+)", HEADER).group(1)), lane.STATES)
 
     def test_one_definition_serves_every_lane(self):
@@ -68,7 +69,7 @@ class TestBandLane(unittest.TestCase):
         self.assertEqual(len({tuple(m.values()) for m in maps}), lane.LANES)
         # every key the definition (and its cards) reads is bound by the lane entry
         text = json.dumps(self.definitions[lane.DEFINITION])
-        used = set(re.findall(r'"(?:Present|Select|Selected|Unselected|Power|Powered|Bypassed)\d+"|"Face\d+"|"(?:State|Range|Info|Open|Add|AddAvail)"', text))
+        used = set(re.findall(r'"(?:Present|Select|Power|Powered)\d+"|"(?:State|Range|Info|Open|Add|AddAvail)"', text))
         self.assertTrue({u.strip('"') for u in used} <= set(maps[0]))
         # the lane's parameters stay inside the plugin's block of the lane
         per = style.size("band_lane.handles")["lane"]
@@ -79,6 +80,7 @@ class TestBandLane(unittest.TestCase):
 
     def test_card_is_the_shared_recipe(self):
         card = self.definitions["fxNativeBandCard"]
+        self.assertEqual(len(card["componentsData"]), 4)
         names = [c["componentData"]["name"] for c in card["componentsData"]]
         self.assertEqual(names[0], "power")
         self.assertEqual(names[-1], "select")
@@ -91,8 +93,10 @@ class TestBandLane(unittest.TestCase):
         self.assertEqual(len(grips), lane.CARDS)
         for index, grip in enumerate(grips):
             self.assertEqual(grip["bounds"]["additionalInvalidatingHandles"], [f"Present{index}", f"Powered{index}"])
-        faces = [c for c in children if c["componentData"]["name"].startswith("Tile face")]
-        self.assertEqual(len(faces), lane.STATES - 1)
+        faces = [c for c in children if c["componentData"]["name"] == "Tile face"]
+        self.assertEqual(len(faces), 1)
+        self.assertEqual(faces[0]["componentData"]["data"]["imageType"], "FilmStrip")
+        self.assertEqual(faces[0]["componentData"]["data"]["numFrames"], lane.STATES)
 
     def test_rects_fit_the_page(self):
         for index in range(lane.LANES):
