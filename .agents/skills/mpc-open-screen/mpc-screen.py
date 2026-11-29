@@ -33,6 +33,7 @@ HOST = os.environ.get("K61_HOST", "root@192.168.0.30")
 SSH = ["ssh", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null",
        "-o", "LogLevel=ERROR", "-o", "ConnectTimeout=8", HOST]
 STATUS = "/tmp/synthyboy-overlay-status.txt"
+STATUS_MAX_AGE_S = 10     # the plugin rewrites its status file about once a second while it runs
 SHOT_DIR = os.environ.get("MPC_SHOT_DIR", os.environ.get("TMPDIR", "/tmp"))
 RECENT_PROJECT = (187, 640)     # the first entry of "OPEN A RECENT PROJECT" (Sbtest.xpj on this device)
 KEY_Y = 770
@@ -75,9 +76,17 @@ def tap(x, y):
 
 def status():
     """(state, view) of the plugin, or (None, None) when the plugin shows no page."""
-    out = dev("cat %s 2>/dev/null" % STATUS)
+    # the file outlives the app: after a restart it still says what the previous run showed, so its age is checked first
+    out = dev("echo age $(( $(date +%%s) - $(stat -c %%Y %s 2>/dev/null || echo 0) )); cat %s 2>/dev/null" % (STATUS, STATUS))
+    lines = out.splitlines()
+    try:
+        age = int(lines[0].split()[1])
+    except (IndexError, ValueError):
+        age = 1 << 30
     state = view = None
-    for line in out.splitlines():
+    if age > STATUS_MAX_AGE_S:
+        return "stale status file (%d s old)" % age, None
+    for line in lines[1:]:
         if line.startswith("state:"):
             state = line.split(":", 1)[1].strip()
         elif line.startswith("view:"):
