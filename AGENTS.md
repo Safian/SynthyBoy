@@ -20,6 +20,10 @@ The skin JSON is the only source of the skin (owner, 2026-11-28): no generator w
 
 Every skin change passes `scripts/validate_synthyboy_skin.py` (it runs the JSON Schemas `schemas/skin-tui.schema.json` and `schemas/skin-qlinks.schema.json` and the semantic checks before every install; `--schema-only` runs just those). A new host finding about the skin format (the host accepts or silently drops a shape) is added as a schema rule in the same commit; see "Skin install checks" and "Skin format schema" in [docs/MPC.md](docs/MPC.md). A warning is not a pass for the Key 61: prove warned forms on the device first.
 
+## No backward compatibility (owner, 2026-11-29)
+
+There are no older projects, saved states or user patches to protect: the only work that exists is what is being done here. Compatibility with earlier saved projects, automation lanes or state versions is never a reason for a design choice, an extra parameter or a migration path. The factory presets and the test project are converted once when a change needs it.
+
 ## Release packaging and which architecture to build (owner, 2026-11-20)
 
 - A release has TWO zips, built with the Open MPC tool: `armv7` (MPC Key 61 and the other 32-bit devices) and `aarch64` (MPC XL). Both hold the same plugin, with the display layer (overlay) enabled.
