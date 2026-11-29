@@ -164,261 +164,6 @@
     }
    },
    {
-    "key": "modNative_list_1200x56",
-    "value": {
-     "version": 2,
-     "actions": [
-      {
-       "version": 1,
-       "onAction": "Mouse Down",
-       "handler": "Toggle Switch",
-       "handleName": "Data",
-       "additionalData": ""
-      },
-      {
-       "version": 1,
-       "onAction": "Enter Pressed",
-       "handler": "Toggle Switch",
-       "handleName": "Data",
-       "additionalData": ""
-      }
-     ],
-     "backgroundData": {
-      "version": 1,
-      "focussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      },
-      "unfocussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      }
-     },
-     "ignoreMousePresses": false,
-     "disableCoarseDataWheel": true,
-     "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Selector face",
-        "type": "Image",
-        "data": {
-         "version": 2,
-         "imageType": "Regular",
-         "colour": "0",
-         "image": "selector_dropdown_1200x56.png"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 1200 56"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Value",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 26.0
-          },
-          "colour": "ffeef1ff",
-          "justification": "horizontallyCentred verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Value",
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "5 5 1164 46"
-       }
-      }
-     ]
-    }
-   },
-   {
-    "key": "nativeListRow_640x72",
-    "value": {
-     "version": 2,
-     "actions": [
-      {
-       "version": 1,
-       "onAction": "Enter Pressed",
-       "handler": "Toggle Switch",
-       "handleName": "Data",
-       "additionalData": ""
-      }
-     ],
-     "backgroundData": {
-      "version": 1,
-      "focussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      },
-      "unfocussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      }
-     },
-     "ignoreMousePresses": false,
-     "disableCoarseDataWheel": true,
-     "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Hit",
-        "type": "Image",
-        "data": {
-         "version": 2,
-         "imageType": "Regular",
-         "colour": "0",
-         "image": "native_button_hit.png"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 640 72"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Value",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 26.0
-          },
-          "colour": "ffeef1ff",
-          "justification": "left verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Value",
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "24 0 552 72"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Arrow",
-        "type": "Image",
-        "data": {
-         "version": 2,
-         "imageType": "Regular",
-         "colour": "0",
-         "image": "native_list_row_arrow.png"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "584 16 40 40",
-        "additionalInvalidatingHandles": [
-         "Arrow"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Tap",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "native_button_hit.png",
-         "offImage": "native_button_hit.png",
-         "buttonId": 1,
-         "numButtonsInGroup": 1,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 640 72"
-       }
-      }
-     ]
-    }
-   },
-   {
     "key": "masterNativeBlockKeyline",
     "value": {
      "version": 2,
@@ -2012,7 +1757,7 @@
        "componentData": {
         "version": 1,
         "name": "Add",
-        "type": "oscNativeSetting_action",
+        "type": "oscNativeSetting_listAction",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -2590,537 +2335,6 @@
         "bounds": "0 476 1280 56",
         "additionalInvalidatingHandles": [
          "NonZero/Parameter 3519"
-        ]
-       }
-      }
-     ]
-    }
-   },
-   {
-    "key": "oscNativeList",
-    "value": {
-     "version": 2,
-     "actions": [],
-     "backgroundData": {
-      "version": 1,
-      "focussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      },
-      "unfocussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      }
-     },
-     "ignoreMousePresses": true,
-     "disableCoarseDataWheel": false,
-     "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Panel",
-        "type": "Image",
-        "data": {
-         "version": 2,
-         "imageType": "Regular",
-         "colour": "0",
-         "image": "native_list_panel_640x628.png"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 640 628"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Title",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 26.0
-          },
-          "colour": "ffeef1ff",
-          "justification": "left verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Value",
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Title"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "24 0 600 64",
-        "additionalInvalidatingHandles": [
-         "TopLevel"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Title Deeper",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 26.0
-          },
-          "colour": "ffeef1ff",
-          "justification": "left verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Value",
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Title"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "72 0 552 64",
-        "additionalInvalidatingHandles": [
-         "DeeperLevel"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Back Arrow",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "native_list_back_arrow.png",
-         "offImage": "native_list_back_arrow.png",
-         "buttonId": 1,
-         "numButtonsInGroup": 1,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Groups"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 64 64",
-        "additionalInvalidatingHandles": [
-         "DeeperLevel"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Row 1",
-        "type": "nativeListRow_640x72",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Row0"
-         },
-         {
-          "key": "Caption",
-          "value": "Cap0"
-         },
-         {
-          "key": "Arrow",
-          "value": "Arrow0"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 64 640 72",
-        "additionalInvalidatingHandles": [
-         "Gate0"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Row 2",
-        "type": "nativeListRow_640x72",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Row1"
-         },
-         {
-          "key": "Caption",
-          "value": "Cap1"
-         },
-         {
-          "key": "Arrow",
-          "value": "Arrow1"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 136 640 72",
-        "additionalInvalidatingHandles": [
-         "Gate1"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Row 3",
-        "type": "nativeListRow_640x72",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Row2"
-         },
-         {
-          "key": "Caption",
-          "value": "Cap2"
-         },
-         {
-          "key": "Arrow",
-          "value": "Arrow2"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 208 640 72",
-        "additionalInvalidatingHandles": [
-         "Gate2"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Row 4",
-        "type": "nativeListRow_640x72",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Row3"
-         },
-         {
-          "key": "Caption",
-          "value": "Cap3"
-         },
-         {
-          "key": "Arrow",
-          "value": "Arrow3"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 280 640 72",
-        "additionalInvalidatingHandles": [
-         "Gate3"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Row 5",
-        "type": "nativeListRow_640x72",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Row4"
-         },
-         {
-          "key": "Caption",
-          "value": "Cap4"
-         },
-         {
-          "key": "Arrow",
-          "value": "Arrow4"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 352 640 72",
-        "additionalInvalidatingHandles": [
-         "Gate4"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Row 6",
-        "type": "nativeListRow_640x72",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Row5"
-         },
-         {
-          "key": "Caption",
-          "value": "Cap5"
-         },
-         {
-          "key": "Arrow",
-          "value": "Arrow5"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 424 640 72",
-        "additionalInvalidatingHandles": [
-         "Gate5"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Row 7",
-        "type": "nativeListRow_640x72",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Row6"
-         },
-         {
-          "key": "Caption",
-          "value": "Cap6"
-         },
-         {
-          "key": "Arrow",
-          "value": "Arrow6"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 496 640 72",
-        "additionalInvalidatingHandles": [
-         "Gate6"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "PREVIOUS",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "native_action_b807511dedf7f804b560.png",
-         "offImage": "native_action_b807511dedf7f804b560.png",
-         "buttonId": 1,
-         "numButtonsInGroup": 1,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Prev"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "8 572 150 56",
-        "additionalInvalidatingHandles": [
-         "HasPrev"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "NEXT",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "native_action_7968786b3e2720a2d176.png",
-         "offImage": "native_action_7968786b3e2720a2d176.png",
-         "buttonId": 1,
-         "numButtonsInGroup": 1,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Next"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "482 572 150 56",
-        "additionalInvalidatingHandles": [
-         "HasNext"
         ]
        }
       }
@@ -6590,7 +5804,348 @@
     }
    },
    {
-    "key": "nativeListModal",
+    "key": "oscNativeSetting_listAction",
+    "value": {
+     "version": 2,
+     "actions": [
+      {
+       "version": 1,
+       "onAction": "Mouse Down",
+       "handler": "Toggle Switch",
+       "handleName": "Data",
+       "additionalData": ""
+      },
+      {
+       "version": 1,
+       "onAction": "Enter Pressed",
+       "handler": "Toggle Switch",
+       "handleName": "Data",
+       "additionalData": ""
+      },
+      {
+       "version": 1,
+       "onAction": "Mouse Down",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay"
+      },
+      {
+       "version": 1,
+       "onAction": "Enter Pressed",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay"
+      }
+     ],
+     "backgroundData": {
+      "version": 1,
+      "focussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      },
+      "unfocussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      }
+     },
+     "ignoreMousePresses": false,
+     "disableCoarseDataWheel": false,
+     "componentsData": [
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "name",
+        "type": "Label",
+        "data": {
+         "version": 1,
+         "type": "Name",
+         "handleName": "Caption",
+         "textStyle": {
+          "version": 1,
+          "colour": "ffaab2d8",
+          "font": {
+           "version": 1,
+           "name": "Titillium Web",
+           "style": "SemiBold",
+           "height": 13
+          },
+          "justification": "horizontallyCentred verticallyCentred",
+          "case": "Original"
+         }
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Proportional",
+        "bounds": "0.04 0.04 0.92 0.92"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "nativeListTrigger",
+    "value": {
+     "version": 2,
+     "actions": [
+      {
+       "version": 1,
+       "onAction": "Mouse Down",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay"
+      },
+      {
+       "version": 1,
+       "onAction": "Enter Pressed",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay"
+      }
+     ],
+     "backgroundData": {
+      "version": 1,
+      "focussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      },
+      "unfocussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      }
+     },
+     "ignoreMousePresses": false,
+     "disableCoarseDataWheel": true,
+     "componentsData": [
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "list open",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "native_button_hit.png",
+         "offImage": "native_button_hit.png",
+         "buttonId": 1,
+         "numButtonsInGroup": 2,
+         "handleName": "ListOpen",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Proportional",
+        "bounds": "0 0 1 1"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "nativeListRow_426x72",
+    "value": {
+     "version": 2,
+     "actions": [
+      {
+       "version": 1,
+       "onAction": "Enter Pressed",
+       "handler": "Toggle Switch",
+       "handleName": "Data",
+       "additionalData": ""
+      }
+     ],
+     "backgroundData": {
+      "version": 1,
+      "focussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      },
+      "unfocussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      }
+     },
+     "ignoreMousePresses": false,
+     "disableCoarseDataWheel": true,
+     "componentsData": [
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Focus",
+        "type": "Focus",
+        "data": {
+         "version": 1,
+         "backgroundColour": "19ffffff",
+         "outlineColour": "ff19c6e0",
+         "backgroundInset": 2.0,
+         "outlineThickness": 1.0
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "WhenFocussed",
+        "boundsType": "Absolute",
+        "bounds": "0 0 426 72"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Current",
+        "type": "Image",
+        "data": {
+         "version": 2,
+         "imageType": "Regular",
+         "colour": "0",
+         "image": "osc_warp_row_selection.png"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 0 426 72",
+        "additionalInvalidatingHandles": [
+         "Current"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Value",
+        "type": "Label",
+        "data": {
+         "version": 1,
+         "textStyle": {
+          "version": 1,
+          "font": {
+           "version": 1,
+           "name": "Titillium Web",
+           "style": "SemiBold",
+           "height": 26.0
+          },
+          "colour": "ffeef1ff",
+          "justification": "left verticallyCentred",
+          "case": "Original"
+         },
+         "type": "Value",
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "24 0 344 72"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Arrow",
+        "type": "Image",
+        "data": {
+         "version": 2,
+         "imageType": "Regular",
+         "colour": "0",
+         "image": "native_list_row_arrow.png"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "370 16 40 40",
+        "additionalInvalidatingHandles": [
+         "Arrow"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Tap",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "native_button_hit.png",
+         "offImage": "native_button_hit.png",
+         "buttonId": 1,
+         "numButtonsInGroup": 1,
+         "handleName": "Data",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 0 426 72"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "nativeListOverlay",
     "value": {
      "version": 2,
      "actions": [],
@@ -6614,13 +6169,48 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Play List Backdrop",
+        "name": "overlay",
+        "type": "MenuOverlay",
+        "data": {
+         "version": 1,
+         "version": 1,
+         "actions": [
+          {
+           "version": 1,
+           "onAction": "Focus Lost",
+           "handler": "Focus Lost",
+           "handleName": "Focus Lost",
+           "additionalData": ""
+          }
+         ],
+         "withNumbers": false,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 0 1280 800"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "panel",
         "type": "Image",
         "data": {
          "version": 2,
          "imageType": "Regular",
-         "colour": "0",
-         "image": "native_list_dim_1280x628.png"
+         "colour": "ff0c0f18",
+         "image": ""
         }
        },
        "handle remapping": {
@@ -6633,43 +6223,64 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 0 1280 628"
+        "bounds": "0 110 426 690"
        }
       },
       {
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Play List Rows",
-        "type": "oscNativeList",
+        "name": "Title Deeper",
+        "type": "Label",
         "data": {
          "version": 1,
+         "textStyle": {
+          "version": 1,
+          "font": {
+           "version": 1,
+           "name": "Titillium Web",
+           "style": "SemiBold",
+           "height": 26.0
+          },
+          "colour": "ffeef1ff",
+          "justification": "left verticallyCentred",
+          "case": "Original"
+         },
+         "type": "Value",
          "handleName": "Data"
         }
        },
        "handle remapping": {
         "version": 1,
-        "map": []
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 3589"
+         }
+        ]
        },
        "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "Children",
+        "version": 2,
+        "acceptsHWFocus": "No",
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 0 640 628"
+        "bounds": "68 110 342 64",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/2/Parameter 4024"
+        ]
        }
       },
       {
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Play List Back",
+        "name": "Back Arrow",
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_button_hit.png",
-         "offImage": "native_button_hit.png",
+         "onImage": "native_list_back_arrow.png",
+         "offImage": "native_list_back_arrow.png",
          "buttonId": 1,
          "numButtonsInGroup": 1,
          "handleName": "Data",
@@ -6681,17 +6292,402 @@
         "map": [
          {
           "key": "Data",
-          "value": "Back"
+          "value": "FromGesture/Parameter 3587"
          }
         ]
        },
        "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
+        "version": 2,
+        "acceptsHWFocus": "Yes",
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "640 0 640 628"
+        "bounds": "0 110 64 64",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/2/Parameter 4024"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Row 1",
+        "type": "nativeListRow_426x72",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "FromGesture/Parameter 3577"
+         },
+         {
+          "key": "Caption",
+          "value": "WithName[]/Parameter 3577"
+         },
+         {
+          "key": "Arrow",
+          "value": "IndexedEnabling/1/2/Parameter 4017"
+         },
+         {
+          "key": "Current",
+          "value": "IndexedEnabling/1/2/Parameter 4077"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 174 426 72",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/2/Parameter 3590"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Row 2",
+        "type": "nativeListRow_426x72",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "FromGesture/Parameter 3578"
+         },
+         {
+          "key": "Caption",
+          "value": "WithName[]/Parameter 3578"
+         },
+         {
+          "key": "Arrow",
+          "value": "IndexedEnabling/1/2/Parameter 4018"
+         },
+         {
+          "key": "Current",
+          "value": "IndexedEnabling/1/2/Parameter 4078"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 246 426 72",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/2/Parameter 3591"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Row 3",
+        "type": "nativeListRow_426x72",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "FromGesture/Parameter 3579"
+         },
+         {
+          "key": "Caption",
+          "value": "WithName[]/Parameter 3579"
+         },
+         {
+          "key": "Arrow",
+          "value": "IndexedEnabling/1/2/Parameter 4019"
+         },
+         {
+          "key": "Current",
+          "value": "IndexedEnabling/1/2/Parameter 4079"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 318 426 72",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/2/Parameter 3592"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Row 4",
+        "type": "nativeListRow_426x72",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "FromGesture/Parameter 3580"
+         },
+         {
+          "key": "Caption",
+          "value": "WithName[]/Parameter 3580"
+         },
+         {
+          "key": "Arrow",
+          "value": "IndexedEnabling/1/2/Parameter 4020"
+         },
+         {
+          "key": "Current",
+          "value": "IndexedEnabling/1/2/Parameter 4080"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 390 426 72",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/2/Parameter 3593"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Row 5",
+        "type": "nativeListRow_426x72",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "FromGesture/Parameter 3581"
+         },
+         {
+          "key": "Caption",
+          "value": "WithName[]/Parameter 3581"
+         },
+         {
+          "key": "Arrow",
+          "value": "IndexedEnabling/1/2/Parameter 4021"
+         },
+         {
+          "key": "Current",
+          "value": "IndexedEnabling/1/2/Parameter 4081"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 462 426 72",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/2/Parameter 3594"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Row 6",
+        "type": "nativeListRow_426x72",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "FromGesture/Parameter 3582"
+         },
+         {
+          "key": "Caption",
+          "value": "WithName[]/Parameter 3582"
+         },
+         {
+          "key": "Arrow",
+          "value": "IndexedEnabling/1/2/Parameter 4022"
+         },
+         {
+          "key": "Current",
+          "value": "IndexedEnabling/1/2/Parameter 4082"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 534 426 72",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/2/Parameter 3595"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Row 7",
+        "type": "nativeListRow_426x72",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "FromGesture/Parameter 3583"
+         },
+         {
+          "key": "Caption",
+          "value": "WithName[]/Parameter 3583"
+         },
+         {
+          "key": "Arrow",
+          "value": "IndexedEnabling/1/2/Parameter 4023"
+         },
+         {
+          "key": "Current",
+          "value": "IndexedEnabling/1/2/Parameter 4083"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 606 426 72",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/2/Parameter 3596"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "PREVIOUS",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "native_action_b807511dedf7f804b560.png",
+         "offImage": "native_action_b807511dedf7f804b560.png",
+         "buttonId": 1,
+         "numButtonsInGroup": 1,
+         "handleName": "Data",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "FromGesture/Parameter 3585"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "8 732 150 56",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/2/Parameter 4025"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "NEXT",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "native_action_7968786b3e2720a2d176.png",
+         "offImage": "native_action_7968786b3e2720a2d176.png",
+         "buttonId": 1,
+         "numButtonsInGroup": 1,
+         "handleName": "Data",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "FromGesture/Parameter 3586"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "268 732 150 56",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/2/Parameter 4026"
+        ]
        }
       }
      ]

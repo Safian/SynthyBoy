@@ -549,7 +549,22 @@
     "key": "lfoNativeField11_150x62_0",
     "value": {
      "version": 2,
-     "actions": [],
+     "actions": [
+      {
+       "version": 1,
+       "onAction": "Mouse Down",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay"
+      },
+      {
+       "version": 1,
+       "onAction": "Enter Pressed",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay"
+      }
+     ],
      "backgroundData": {
       "version": 1,
       "focussed": {
@@ -1010,7 +1025,22 @@
     "key": "lfoNativeField16_120x168_0",
     "value": {
      "version": 2,
-     "actions": [],
+     "actions": [
+      {
+       "version": 1,
+       "onAction": "Mouse Down",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay"
+      },
+      {
+       "version": 1,
+       "onAction": "Enter Pressed",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay"
+      }
+     ],
      "backgroundData": {
       "version": 1,
       "focussed": {
@@ -1471,7 +1501,22 @@
     "key": "lfoNativeField8_162x246_0",
     "value": {
      "version": 2,
-     "actions": [],
+     "actions": [
+      {
+       "version": 1,
+       "onAction": "Mouse Down",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay"
+      },
+      {
+       "version": 1,
+       "onAction": "Enter Pressed",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay"
+      }
+     ],
      "backgroundData": {
       "version": 1,
       "focussed": {
@@ -2032,7 +2077,22 @@
     "key": "lfoNativeField12_429x104_0",
     "value": {
      "version": 2,
-     "actions": [],
+     "actions": [
+      {
+       "version": 1,
+       "onAction": "Mouse Down",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay"
+      },
+      {
+       "version": 1,
+       "onAction": "Enter Pressed",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay"
+      }
+     ],
      "backgroundData": {
       "version": 1,
       "focussed": {
@@ -2239,7 +2299,22 @@
     "key": "lfoNativeField8_220x152_0",
     "value": {
      "version": 2,
-     "actions": [],
+     "actions": [
+      {
+       "version": 1,
+       "onAction": "Mouse Down",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay"
+      },
+      {
+       "version": 1,
+       "onAction": "Enter Pressed",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay"
+      }
+     ],
      "backgroundData": {
       "version": 1,
       "focussed": {
@@ -6559,7 +6634,22 @@
     "key": "lfoEditChoice21",
     "value": {
      "version": 2,
-     "actions": [],
+     "actions": [
+      {
+       "version": 1,
+       "onAction": "Mouse Down",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay"
+      },
+      {
+       "version": 1,
+       "onAction": "Enter Pressed",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay"
+      }
+     ],
      "backgroundData": {
       "version": 1,
       "focussed": {
@@ -6864,7 +6954,22 @@
     "key": "lfoNativeChoice_220x56",
     "value": {
      "version": 2,
-     "actions": [],
+     "actions": [
+      {
+       "version": 1,
+       "onAction": "Mouse Down",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay"
+      },
+      {
+       "version": 1,
+       "onAction": "Enter Pressed",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay"
+      }
+     ],
      "backgroundData": {
       "version": 1,
       "focussed": {
@@ -11153,7 +11258,22 @@
     "key": "lfoNativeChoice_220x56_source",
     "value": {
      "version": 2,
-     "actions": [],
+     "actions": [
+      {
+       "version": 1,
+       "onAction": "Mouse Down",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay"
+      },
+      {
+       "version": 1,
+       "onAction": "Enter Pressed",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay"
+      }
+     ],
      "backgroundData": {
       "version": 1,
       "focussed": {
@@ -11432,7 +11552,22 @@
     "key": "lfoNativePickAddSource",
     "value": {
      "version": 2,
-     "actions": [],
+     "actions": [
+      {
+       "version": 1,
+       "onAction": "Mouse Down",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay"
+      },
+      {
+       "version": 1,
+       "onAction": "Enter Pressed",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay"
+      }
+     ],
      "backgroundData": {
       "version": 1,
       "focussed": {
@@ -11586,7 +11721,22 @@
     "key": "lfoNativePickGroup",
     "value": {
      "version": 2,
-     "actions": [],
+     "actions": [
+      {
+       "version": 1,
+       "onAction": "Mouse Down",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay"
+      },
+      {
+       "version": 1,
+       "onAction": "Enter Pressed",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay"
+      }
+     ],
      "backgroundData": {
       "version": 1,
       "focussed": {
@@ -11740,7 +11890,22 @@
     "key": "lfoNativePickTarget",
     "value": {
      "version": 2,
-     "actions": [],
+     "actions": [
+      {
+       "version": 1,
+       "onAction": "Mouse Down",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay"
+      },
+      {
+       "version": 1,
+       "onAction": "Enter Pressed",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay"
+      }
+     ],
      "backgroundData": {
       "version": 1,
       "focussed": {
@@ -14064,186 +14229,6 @@
          "RangedEnabling/9/10/11/Parameter 3897"
         ]
        }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Choice List",
-        "type": "nativeListModal",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 3588"
-         },
-         {
-          "key": "Row0",
-          "value": "FromGesture/Parameter 3577"
-         },
-         {
-          "key": "Cap0",
-          "value": "WithName[]/Parameter 3577"
-         },
-         {
-          "key": "Row1",
-          "value": "FromGesture/Parameter 3578"
-         },
-         {
-          "key": "Cap1",
-          "value": "WithName[]/Parameter 3578"
-         },
-         {
-          "key": "Row2",
-          "value": "FromGesture/Parameter 3579"
-         },
-         {
-          "key": "Cap2",
-          "value": "WithName[]/Parameter 3579"
-         },
-         {
-          "key": "Row3",
-          "value": "FromGesture/Parameter 3580"
-         },
-         {
-          "key": "Cap3",
-          "value": "WithName[]/Parameter 3580"
-         },
-         {
-          "key": "Row4",
-          "value": "FromGesture/Parameter 3581"
-         },
-         {
-          "key": "Cap4",
-          "value": "WithName[]/Parameter 3581"
-         },
-         {
-          "key": "Row5",
-          "value": "FromGesture/Parameter 3582"
-         },
-         {
-          "key": "Cap5",
-          "value": "WithName[]/Parameter 3582"
-         },
-         {
-          "key": "Row6",
-          "value": "FromGesture/Parameter 3583"
-         },
-         {
-          "key": "Cap6",
-          "value": "WithName[]/Parameter 3583"
-         },
-         {
-          "key": "Gate0",
-          "value": "IndexedEnabling/1/2/Parameter 3590"
-         },
-         {
-          "key": "Gate1",
-          "value": "IndexedEnabling/1/2/Parameter 3591"
-         },
-         {
-          "key": "Gate2",
-          "value": "IndexedEnabling/1/2/Parameter 3592"
-         },
-         {
-          "key": "Gate3",
-          "value": "IndexedEnabling/1/2/Parameter 3593"
-         },
-         {
-          "key": "Gate4",
-          "value": "IndexedEnabling/1/2/Parameter 3594"
-         },
-         {
-          "key": "Gate5",
-          "value": "IndexedEnabling/1/2/Parameter 3595"
-         },
-         {
-          "key": "Gate6",
-          "value": "IndexedEnabling/1/2/Parameter 3596"
-         },
-         {
-          "key": "Back",
-          "value": "FromGesture/Parameter 3584"
-         },
-         {
-          "key": "Prev",
-          "value": "FromGesture/Parameter 3585"
-         },
-         {
-          "key": "Next",
-          "value": "FromGesture/Parameter 3586"
-         },
-         {
-          "key": "Groups",
-          "value": "FromGesture/Parameter 3587"
-         },
-         {
-          "key": "Title",
-          "value": "Parameter 3589"
-         },
-         {
-          "key": "Arrow0",
-          "value": "IndexedEnabling/1/2/Parameter 4017"
-         },
-         {
-          "key": "Arrow1",
-          "value": "IndexedEnabling/1/2/Parameter 4018"
-         },
-         {
-          "key": "Arrow2",
-          "value": "IndexedEnabling/1/2/Parameter 4019"
-         },
-         {
-          "key": "Arrow3",
-          "value": "IndexedEnabling/1/2/Parameter 4020"
-         },
-         {
-          "key": "Arrow4",
-          "value": "IndexedEnabling/1/2/Parameter 4021"
-         },
-         {
-          "key": "Arrow5",
-          "value": "IndexedEnabling/1/2/Parameter 4022"
-         },
-         {
-          "key": "Arrow6",
-          "value": "IndexedEnabling/1/2/Parameter 4023"
-         },
-         {
-          "key": "DeeperLevel",
-          "value": "IndexedEnabling/1/2/Parameter 4024"
-         },
-         {
-          "key": "TopLevel",
-          "value": "IndexedEnabling/0/2/Parameter 4024"
-         },
-         {
-          "key": "HasPrev",
-          "value": "IndexedEnabling/1/2/Parameter 4025"
-         },
-         {
-          "key": "HasNext",
-          "value": "IndexedEnabling/1/2/Parameter 4026"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Children",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 1280 628",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 3903"
-        ]
-       }
       }
      ]
     }
@@ -14252,7 +14237,22 @@
     "key": "lfoHeaderWave",
     "value": {
      "version": 2,
-     "actions": [],
+     "actions": [
+      {
+       "version": 1,
+       "onAction": "Mouse Down",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay"
+      },
+      {
+       "version": 1,
+       "onAction": "Enter Pressed",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay"
+      }
+     ],
      "backgroundData": {
       "version": 1,
       "focussed": {
@@ -14395,7 +14395,22 @@
     "key": "lfoHeaderStyle",
     "value": {
      "version": 2,
-     "actions": [],
+     "actions": [
+      {
+       "version": 1,
+       "onAction": "Mouse Down",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay"
+      },
+      {
+       "version": 1,
+       "onAction": "Enter Pressed",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay"
+      }
+     ],
      "backgroundData": {
       "version": 1,
       "focussed": {
