@@ -1,6 +1,6 @@
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""DIAL BLOCK: a compact fixed-size block (316 x 104) with a small title at its top left, one or two 40 px dials with their caption and value at their side
+"""DIAL BLOCK: a compact fixed-size block (310 x 120) with a small title at its top left, one or two 56 px dials with their caption and value at their side
 (both labels left aligned at one x) and, for a block with a choice, the name of the current choice as a text line that is itself the touch target of the choice's list.
 
 Variants: "dial" (one dial + caption / value), "dial_choice" (one dial + caption / value + the choice text), "dial2_choice" (two dials + the choice text), "pair" (two dials under
@@ -36,8 +36,8 @@ def _text_rows(variant):
     """Caption row y, value row y, knob y of the dials of a variant (the pair has no choice line: its dials stand lower)."""
     g = geometry()
     if variant in ("dial_choice", "dial2_choice"):
-        return g["title_row"], g["title_row"] + 20, g["title_row"]
-    return g["title_row"] + 4, g["title_row"] + 25, g["title_row"] + 6
+        return g["title_row"] + 6, g["title_row"] + 28, g["title_row"]
+    return g["title_row"] + 16, g["title_row"] + 38, g["title_row"] + 10
 
 
 def render_block(variant, title, dials, choice=None, *, state="enabled"):
@@ -94,5 +94,5 @@ def render_catalog():
 
 
 def catalog_sections(entry):
-    return [{"heading": "Változatok (316 x 104 px, a kis tárcsák 40 px-esek)", "images": [
+    return [{"heading": "Változatok (310 x 120 px, a tárcsák 56 px-esek)", "images": [
         {"presentation": "sample", "file": e["file"], "alt": e["alt"], "caption": e["caption"]} for e in dial_block_examples(entry)]}]
