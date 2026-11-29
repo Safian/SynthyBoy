@@ -128,3 +128,10 @@ Evidence: `.hw-local/mpc-knowledge/device-observed/lists-key61-20261128/README.m
 - HYPOTHESIS (not measured): if the plugin reported no VST2 program list (`numPrograms` 0 or 1), the host might build the PRESET list from the Presets folder as it does for Fabric XL, which would give the factory two-level list from the same source as Sounds. One probe settles it: an armv7 build that reports `numPrograms` 1, the PRESET field held on the Key 61, one capture. To check with it: preset loading through the `.xpl` chunk, the PRESET field text, previous / next stepping with the data dial, project recall.
 - OBSERVATION (once): loading SynthyBoy from the Sounds INSTRUMENTS grid kept the host's progress dialog up for about 1 min 50 s, while the plugin's own start-up finished in 100 ms.
 
+## The host MenuOverlay shows no row names for an external VST2, also for the SDK's own example (Key 61, 2026-11-29)
+
+- FACT (Key 61, firmware 3.10.1.12): a bare, stock-shaped `MenuOverlay` opened for an automatable choice parameter with `replacementStrings` (SynthyBoy `Parameter 88`, 27 names) opens the left drawer with the parameter name as its title, a check mark, a scroll bar and a dimmed, blurred page behind it, but draws NO row text; a row tap changes nothing visible and does not close; a tap beside the drawer closes it without a change.
+- FACT: reporting the parameter the way the SDK framework does (`kVstParameterUsesIntStep`, both integer steps, `label` / `shortLabel`, no `kVstParameterCanRamp`) changes nothing.
+- FACT: the official SDK example "Simple Synth" on the same device shows the same: its LFO SHAPE drawer opens with a check mark and no row text. So the missing names are a limit of the host for external VST2 plugins on this firmware, not a fault of our skin or plugin.
+- Consequence: every list of the plugin stays the plugin's own list (`AGENTS.md`, "Lists"); the question is closed and is not measured again on this firmware. Evidence: `.hw-local/mpc-perf/key61-hostlist-probe-20261129/README.md`.
+
