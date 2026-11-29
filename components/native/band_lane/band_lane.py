@@ -203,10 +203,12 @@ def tile_filmstrip(skins_dir, size=None):
 
 
 def emit_skin_assets(skins_dir):
-    """Write `band_lane_tiles_9f.png` into `skins_dir`."""
+    """Write every picture of the lane into `skins_dir`: `band_lane_tiles_9f.png`, `band_lane_card_faces_2f.png`, `band_lane_on.png` / `band_lane_off.png` (card power), `band_lane_move.png` and `band_lane_add.png`
+    (the faces the definition uses; building the definition writes them, the returned tree is dropped)."""
     out = Path(skins_dir)
     out.mkdir(parents=True, exist_ok=True)
-    return {"tiles": tile_filmstrip(out)}
+    build_band_lane_definition(out)
+    return {"tiles": out / "band_lane_tiles_9f.png"}
 
 
 # ---- the lane definition ---------------------------------------------------------------------------------------------------------------------------

@@ -42,7 +42,6 @@ from PIL import Image, ImageDraw, ImageFont
 # Standard dimensions
 STANDALONE_OSC_SIZE = tuple(_style_size('selector.standalone_osc_size'))
 COMPACT_SELECTOR_HEIGHT = _style_size('height.medium')
-MODAL_MARKER_COLS = tuple(_style_size('selector.modal_marker_cols'))
 
 
 def semibold(size):
@@ -995,18 +994,11 @@ def build_compact_osc_routing_definition(source_def, skins_dir):
                                filename=f"selector_face_{width}x{height}.png")
 
 
-def _mark_native_menu(items):
-    for i, x in enumerate(MODAL_MARKER_COLS, 1):
-        items.append(_image(f"Osc native popup marker {i}", f"fx_editor_modal_marker_{i}.png", (x, _style_size('selector.marker.y'), _style_size('selector.marker.size'), _style_size('selector.marker.size'))))
-
 def build_standalone_osc_routing_choice_overlay(
     overlay_name=OSC_ROUTING_OVERLAY_NAME,
 ):
-    """Builds the host-native routing menu with cancellation and modal markers."""
-    overlay = _choice_overlay(overlay_name)
-    items = overlay["componentsData"]
-    _mark_native_menu(items)
-    return overlay
+    """Builds the host-native routing menu with cancellation."""
+    return _choice_overlay(overlay_name)
 
 def labelled_choice_drawer(name, choices, *, columns=1, power_indices=None):
     """Bind each visible native row to an explicit choice of the drawer's Data handle."""
@@ -1042,7 +1034,6 @@ def labelled_choice_drawer(name, choices, *, columns=1, power_indices=None):
                 items.append(badge)
         items.append(button("Choose " + choice, (left, y, width, pitch),
                             TRANSPARENT_HIT, index=index, count=len(choices)))
-    _mark_native_menu(items)
     return overlay
 
 

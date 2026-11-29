@@ -501,11 +501,6 @@
       200,
       56
     ],
-    "selector.modal_marker_cols": [
-      16,
-      28,
-      40
-    ],
     "selector.standalone_osc_routing_rect": [
       1122,
       33,
@@ -737,8 +732,6 @@
     "selector.step.chevron.half_width": 12,
     "selector.step.chevron.half_height": 20,
     "selector.hit.minimum": 56,
-    "selector.marker.y": 120,
-    "selector.marker.size": 6,
     "screen.width": 1280,
     "screen.height": 800,
     "list_panel.width": 640,
