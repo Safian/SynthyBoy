@@ -23,16 +23,16 @@ python3 .agents/skills/mpc-open-screen/mpc-screen.py open "Osc A"
 2. The tool confirms every step from the plugin's status file and stops without tapping when the device shows something it does not know (a host dialog, another mode). Then look at the screenshot it saved and decide; do not retry blindly.
 3. Using the owner's device is a hardware action: follow the project and global rules about when the device may be used.
 4. The tool holds a copy of the tab list of `skin/TUI.json`. When a change adds, removes, renames or reorders tabs or sub-tabs, update the `TABS` table in `mpc-screen.py` in the same change (its header shows how to print the list).
-5. The default device is the Key 61 (`K61_HOST`, default `root@192.168.0.30`). The XL profile (`--device xl`, `XL_HOST`) is unverified: use it only when the owner says the XL is free, and check the pictures.
+5. The default device is the Key 61 (`K61_HOST`, default `root@192.168.0.30`); `--device xl` is the XL. Use the device the owner assigned to the work.
 6. Screenshots it saves go to `MPC_SHOT_DIR` (set it to your scratch directory), never into the repository. For the screen image library use the `mpc-screen-photo` skill after the screen is open.
 
 ## Other devices
 
-`--device xl` selects the MPC XL profile. It is NOT verified on the device (same coordinates assumed, no rotation, no plane grabber, no reference picture of its project selector): the tool prints a warning; check every result on the picture before trusting it.
+`--device xl` (or `MPC_DEVICE=xl`) selects the MPC XL (`XL_HOST`, default `root@192.168.0.126`). Opening screens, reading the footer and the photo are checked on the XL (2026-11-29): its panel is turned the other way (picture rotation and its own touch injector `/tmp/xtouch`, both in the profile) and its footer pages as a window of four keys between "<" and ">", which the tool reads from the screen. Not checked on the XL: opening the project from the project selector (there is no reference picture `select-project-ref-xl.png` yet: after an install the tool reports an unknown screen and taps nothing; take the reference from the top left 400 x 110 of a photo of that screen and add it).
 
 ## What it relies on
 
-- The device tools outside the repository: `/Users/szabi/Documents/Projects/Safian/.hw-local/mpc-tools/` (`pgrab-arm32`, the plane grabber the tool copies to the device when missing; `/tmp/mtouch` and `/tmp/drmgrab` must be on the device). Override the folder with `MPC_TOOLS`.
+- The device tools outside the repository: `/Users/szabi/Documents/Projects/Safian/.hw-local/mpc-tools/` (`pgrab-arm32` / `pgrab-arm64`, the plane grabbers, and `xtouch-arm64`, the XL touch injector: the tool copies them to the device when missing; `/tmp/mtouch` on the Key 61 and `/tmp/drmgrab` must be on the device). Override the folder with `MPC_TOOLS`.
 - `select-project-ref.png` next to the tool: the top left of the host's "Select Project" screen, used to recognise it.
 - The first entry of "OPEN A RECENT PROJECT" is the test project (`Sbtest.xpj`). If another project was opened last, the order changes: check with `status` and the screenshot.
 - `test_mpc_screen.py` next to the tool: the offline test (device profiles, the navigation against a simulated device, the frame decoder and the composer). Run it after every change of the tool: `python3 .agents/skills/mpc-open-screen/test_mpc_screen.py`.

@@ -22,8 +22,9 @@ added, removed or renamed:
   import re; s=open('skin/TUI.json',encoding='utf-8').read(); i=s.index('"tabs"')
   print(re.findall(r'"tabName": "([^"]*)"[\\s\\S]{0,400}?"fnKeyIndex": (\\d+)[\\s\\S]{0,200}?"fnKeySubIndex": (\\d+)', s[i:]))
   PY
-Footer (y 770), two pages of five function keys: page 1 shows keys 1..5 at x 107, 319, 532, 745, 958 and ">" at x 1172;
-page 2 shows "<" at x 107 and keys 6..10 at x 319, 532, 745, 958, 1172 (seen on the device, 2026-11-29).
+Footer (y 770): six cells at x 107, 319, 532, 745, 958, 1172. Which cell holds which function key differs by device and page
+(Key 61: keys 1..5 and ">", then "<" and keys 6..10; XL: a window of four keys between "<" and ">"), so the tool reads the footer from
+the screen before every tap (the red bar marks the shown screen's key, grey bars the other keys, the arrow buttons are grey boxes).
 Pressing the key of the shown screen again steps to its next sub-tab.
 A status file older than 10 s is what a previous run of the app left behind and is not taken as a shown screen.
 The overlay plane grabber binary (pgrab-arm32) lives outside the repository in MPC_TOOLS (default: the shared .hw-local/mpc-tools).
@@ -49,17 +50,19 @@ PROFILES = {
         "key_y": 770,
         "recent_project": (187, 640),
         "ref": "select-project-ref.png",
+        "touch": ("/tmp/mtouch", None),  # the touch injector on the device (path, local binary to copy when missing)
         "pgrab": "pgrab-arm32",          # the grabber of one display plane (the plugin's overlay), copied to /tmp/pgrab when missing
     },
     "xl": {
         "host": os.environ.get("XL_HOST", "root@192.168.0.126"),
-        "verified": False,
-        "rotation": "none",
+        "verified": True,                # screens, footer reading and photo checked on the XL (2026-11-29); the project selector is not (no reference picture)
+        "rotation": "ccw90",             # the XL panel is mounted the other way round (status file: rotation 270)
         "footer_x": (107, 319, 532, 745, 958, 1172),
         "key_y": 770,
         "recent_project": (187, 640),
         "ref": "select-project-ref-xl.png",
-        "pgrab": None,                   # no plane grabber for the XL yet: a photo is the host picture alone
+        "touch": ("/tmp/xtouch", "xtouch-arm64"),   # the XL touch panel is turned 180 degrees against the Key 61: its own injector
+        "pgrab": "pgrab-arm64",
     },
 }
 
@@ -100,7 +103,13 @@ class Device:
         return state, view
 
     def tap(self, x, y):
-        self._ssh("/tmp/mtouch tap %d %d" % (x, y))
+        tool, local = self.profile.get("touch", ("/tmp/mtouch", None))
+        if local and not getattr(self, "_touch_ready", False):
+            if "ok" not in self._ssh("test -x %s && echo ok" % tool):
+                with open(os.path.join(TOOLS, local), "rb") as f:
+                    subprocess.run(self._argv("cat > %s && chmod +x %s" % (tool, tool)), input=f.read(), capture_output=True)
+            self._touch_ready = True
+        self._ssh("%s tap %d %d" % (tool, x, y))
 
     def screenshot(self, name):
         """Grabs the screen into <MPC_SHOT_DIR>/<name>.png and returns that path; a failed grab writes no file."""
@@ -139,6 +148,17 @@ done
         decode_raw(host, self.profile["rotation"]).save(outbase + "-host.png")
         picture.save(outbase + ".png")
         return outbase + ".png", note
+
+    def _host_frame(self):
+        """The host picture now as an upright PIL image (ValueError when the grab fails)."""
+        data = self._ssh("for c in /dev/dri/card*; do /tmp/drmgrab $c 2>/dev/null && break; done", text=False)
+        return decode_raw(data, self.profile["rotation"])
+
+    def footer(self):
+        """What the six footer cells show now, read from the host picture: 'arrow' (the "<" / ">" button), 'active' (the key of the
+        shown screen: red bar), 'key' (another function key: grey bar) or 'empty'. The footer pages differently on the devices
+        (Key 61: five keys and ">" / "<" and five keys; XL: a window of four keys between "<" and ">"), so it is read, not assumed."""
+        return read_footer(self._host_frame(), self.profile)
 
     def on_project_selector(self):
         from PIL import Image, ImageChops, ImageStat
@@ -181,12 +201,16 @@ def decode_raw(data, rotation):
         raise ValueError("not a drmgrab frame: bad header")
     if w <= 0 or h <= 0 or pitch < w * 4 or len(raw) < (h - 1) * pitch + w * 4:
         raise ValueError("not a drmgrab frame: %d x %d, pitch %d, %d bytes" % (w, h, pitch, len(raw)))
-    if rotation not in ("none", "cw90"):
+    if rotation not in ("none", "cw90", "ccw90"):
         raise ValueError("unknown rotation %r" % (rotation,))
     raw = raw + bytes(max(0, h * pitch - len(raw)))          # the last row may come without its padding
     im = Image.frombuffer("RGB", (w, h), raw, "raw", "BGRX", pitch, 1)
     # cw90: destination (X, Y) is source (Y, h - 1 - X), a quarter turn clockwise
-    return im.transpose(Image.ROTATE_270) if rotation == "cw90" else im.copy()
+    if rotation == "cw90":
+        return im.transpose(Image.ROTATE_270)
+    if rotation == "ccw90":      # destination (X, Y) is source (w - 1 - Y, X), a quarter turn anticlockwise
+        return im.transpose(Image.ROTATE_90)
+    return im.copy()
 
 
 def compose(host, plane, rotation):
@@ -203,7 +227,7 @@ def compose(host, plane, rotation):
             raise ValueError("short plane")
         raw = raw + bytes(max(0, h * pitch - len(raw)))
         over = Image.frombuffer("RGBA", (w, h), raw, "raw", "BGRA", pitch, 1)
-        over = over.transpose(Image.ROTATE_270) if rotation == "cw90" else over.copy()
+        over = over.transpose({"cw90": Image.ROTATE_270, "ccw90": Image.ROTATE_90}[rotation]) if rotation != "none" else over.copy()
         if over.size != base.size:
             raise ValueError("plane size differs")
     except (ValueError, IndexError):
@@ -230,7 +254,6 @@ TABS = [
 ]
 KEY_OF = {v: k for v, _, k, _ in TABS}
 N_KEYS = max(KEY_OF.values()) + 1
-N_PAGES = (N_KEYS + 4) // 5
 
 
 def resolve(name):
@@ -242,72 +265,99 @@ def resolve(name):
     sys.exit("mpc-screen: unknown screen %r (see `mpc-screen.py list`)" % name)
 
 
-def _key_xy(key, profile):
-    """Where function key `key` (0-based) is on its footer page."""
-    footer_x = profile["footer_x"]
-    key_y = profile["key_y"]
-    return (footer_x[key % 5 + (1 if key >= 5 else 0)], key_y)
-
-
-def _page_switch_xy(page, profile):
-    """The cell that leaves footer page `page`: ">" on page 0, "<" on page 1."""
-    footer_x = profile["footer_x"]
-    key_y = profile["key_y"]
-    return (footer_x[5], key_y) if page == 0 else (footer_x[0], key_y)
+def read_footer(image, profile):
+    """The six footer cells of a host picture (see Device.footer). Pixels measured on both devices (2026-11-29): 6 px under the tab
+    edge, at the cell's centre, the bar is red (211, 17, 69) for the shown key, grey (36, 36, 40) for another key and black for no key;
+    80 px left of the centre, on the key row, an arrow button is grey (23, 23, 23) where a key cell is black."""
+    cells = []
+    bar_y = profile["key_y"] - 28
+    for x in profile["footer_x"]:
+        bar = image.getpixel((x, bar_y))
+        side = image.getpixel((x - 80, profile["key_y"]))
+        if bar[0] > 150 and bar[1] < 90:
+            cells.append("active")
+        elif bar[0] > 20:
+            cells.append("key")
+        elif side[0] > 12:
+            cells.append("arrow")
+        else:
+            cells.append("empty")
+    return cells
 
 
 def navigate(dev, target, sleep=time.sleep):
-    """Navigate to `target` on `dev`. Returns the view id reached."""
+    """Opens the project if the device shows the project selector, then goes to `target` (a view id or a tab name; None: only open
+    the project). Returns the view id shown at the end. Every step is confirmed from the plugin's status and the footer is read from
+    the screen before every tap; on a screen that is neither a plugin screen nor the project selector nothing is tapped."""
     target = resolve(target) if target is not None else None
     profile = dev.profile
+    xs, y = profile["footer_x"], profile["key_y"]
 
-    # Step 1: open project if needed
     _, view = dev.status()
-    if view:
-        # Already on a plugin page; proceed to goto
-        pass
-    else:
+    if not view:
         selector, path = dev.on_project_selector()
         if not selector:
             sys.exit("mpc-screen: the screen is neither a plugin page nor the project selector; nothing tapped. Screenshot: " + path)
         dev.tap(*profile["recent_project"])
         sleep(8)
         view = _wait_view(dev, sleep)
-        if view:
-            pass
-        else:
-            # the project is open but the host shows another page of the track: the footer key of Osc A brings a plugin page
-            dev.tap(*_key_xy(1, profile))
-            sleep(2.0)
-            view = _wait_view(dev, sleep)
-            if not view:
-                sys.exit("mpc-screen: the project was tapped but no plugin page appeared. Screenshot: " + dev.screenshot("mpc-screen-check"))
-
+        if not view:
+            sys.exit("mpc-screen: the project was tapped but no plugin page appeared. Screenshot: " + dev.screenshot("mpc-screen-check"))
     if target is None:
         return view
 
-    # Step 2: goto loop
-    page = KEY_OF[view] // 5
-    for _ in range(40):
+    want = KEY_OF[target]
+    odd = 0          # times the status and the footer disagreed (the status follows the screen with a delay)
+    for _ in range(60):
+        _, now = dev.status()
+        if now:
+            view = now
         if view == target:
             print("mpc-screen: on %s" % view)
             return view
-        want = KEY_OF[target]
-        if want // 5 != page:
-            dev.tap(*_page_switch_xy(page, profile))
-            page = 1 - page
-            sleep(1.0)
-            continue
-        dev.tap(*_key_xy(want, profile))
-        sleep(2.0)
-        seen = _wait_view(dev, sleep)
+        cells = dev.footer()
+        if os.environ.get("MPC_SCREEN_DEBUG"):
+            print("mpc-screen: debug: view %s, footer %s" % (view, " ".join(cells)))
+        keys = [c for c in range(6) if cells[c] in ("key", "active")]
+        if not keys:
+            sys.exit("mpc-screen: the footer shows no function key; nothing tapped. Screenshot: " + dev.screenshot("mpc-screen-check"))
+        if "active" in cells:
+            act = cells.index("active")
+            shown = {c: KEY_OF[view] + (c - act) for c in keys}      # the function keys stand in their order, without gaps
+            hit = [c for c in keys if shown[c] == want]
+            if hit:
+                dev.tap(xs[hit[0]], y)                                # the key of the target (again: its next sub-tab)
+            else:
+                cell = 5 if want > max(shown.values()) else 0
+                if cells[cell] != "arrow":
+                    odd += 1         # the status still names the screen before the last tap: read both again
+                    if odd > 5:
+                        sys.exit("mpc-screen: the footer has no page towards %s. Screenshot: %s" % (target, dev.screenshot("mpc-screen-check")))
+                    sleep(1.5)
+                    continue
+                dev.tap(xs[cell], y)
+                sleep(1.0)
+                continue
+        else:
+            dev.tap(xs[keys[0]], y)      # the shown screen's key is on another footer page: any key here tells where this page stands
+        sleep(1.0)
+        seen = _wait_change(dev, view, sleep)
         if not seen:
             sys.exit("mpc-screen: after the tap no plugin page is shown. Screenshot: " + dev.screenshot("mpc-screen-check"))
-        if KEY_OF.get(seen) != want:
-            # the footer showed the other page of keys than assumed: a key of that page answered, or the tap hit its "<" / ">" cell
-            page = KEY_OF[seen] // 5 if seen != view else 1 - page
         view = seen
     sys.exit("mpc-screen: could not reach %s (now on %s). Screenshot: %s" % (target, view, dev.screenshot("mpc-screen-check")))
+
+
+def _wait_change(dev, before, sleep):
+    """The view after a key tap. The plugin's status follows the screen with a delay of up to a few seconds, and a key tap always
+    changes the view (another key, or the next sub-tab), so the old view is not accepted until it has stayed for six polls."""
+    view = None
+    for _ in range(6):
+        _, view = dev.status()
+        if view and view != before:
+            return view
+        sleep(1.0)
+    return view
 
 
 def _wait_view(dev, sleep):
