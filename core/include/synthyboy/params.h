@@ -127,6 +127,7 @@ constexpr int kOscTypeSample = 1;
 constexpr int kOscTypeGranular = 2;
 constexpr int kOscTypeSpectral = 3;
 constexpr int kOscTypeMultisample = 4;
+constexpr int kOscTypeSub = 5;
 /** The first entry of the warp lists that only the spectral oscillator acts on (GROUPC WP-12, 13-new-keys.md 4.38; needs kCap2SpectralWarps). */
 constexpr int kFirstSpectralWarp = 76;
 

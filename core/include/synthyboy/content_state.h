@@ -15,9 +15,9 @@
 namespace synthyboy
 {
 constexpr size_t kMaxContentStringBytes = 255;   // name, author, pack, file, filter, source
-constexpr int kMaxContentWavetables = 3;         // one per oscillator (oscN.wavetable = Preset table)
-constexpr int kNoiseSampleOsc = 4;               // content.samples[].osc of the noise source (noise.type = Sample, GROUPA1 WP-04)
-constexpr int kMaxContentSamples = 4;            // one per oscillator (oscN.type = Sample) and one for the noise source (osc 4)
+constexpr int kMaxContentWavetables = 4;         // one per oscillator (oscN.wavetable = Preset table)
+constexpr int kNoiseSampleOsc = 5;               // content.samples[].osc of the noise source (noise.type = Sample, GROUPA1 WP-04)
+constexpr int kMaxContentSamples = 5;            // one per oscillator (oscN.type = Sample) and one for the noise source (osc 5)
 constexpr int kMaxSampleSlices = 128;
 constexpr int kMaxContentLfoShapes = 10;         // one per LFO (lfoN.shape = Custom)
 constexpr int kMaxLfoShapePoints = 128;
@@ -25,11 +25,11 @@ constexpr int kMaxCurvePoints = 64;              // per velocity / note curve
 constexpr int kMaxContentImpulses = 1;           // convolve.ir = Preset IR
 constexpr int kMaxContentFilterCurves = 3;       // filter1, filter2, fxfilter (filterN.model = PZ SVF)
 constexpr int kMaxFilterCurvePoints = 16;
-constexpr int kMaxContentRemaps = 12;            // 3 oscillators x 4 slots (oscN.remap.slot)
+constexpr int kMaxContentRemaps = 16;            // 4 oscillators x 4 slots (oscN.remap.slot)
 constexpr int kNumRemapSlots = 4;
 constexpr int kMaxRemapPoints = 64;
-constexpr int kMaxContentSpectralFilters = 3;    // one drawn spectral filter curve per oscillator (oscN.type = Spectral, GROUPC WP-12)
-constexpr int kMaxContentInstruments = 3;        // one multisample instrument per oscillator (oscN.type = Multisample, GROUPC WP-13)
+constexpr int kMaxContentSpectralFilters = 4;    // one drawn spectral filter curve per oscillator (oscN.type = Spectral, GROUPC WP-12)
+constexpr int kMaxContentInstruments = 4;        // one multisample instrument per oscillator (oscN.type = Multisample, GROUPC WP-13)
 constexpr int kMaxContentModCurves = 64;         // one per modulation matrix slot (modNN, G2)
 constexpr float kMaxModSlewMs = 5000.0f;         // RISE / FALL of a modulation connection (GROUPB WP-08)
 constexpr int kMaxModCurvePoints = 100;
@@ -50,7 +50,7 @@ struct ContentFileRef
 
 struct ContentWavetable
 {
-    int osc = 0; // 1..3
+    int osc = 0; // 1..4
     ContentFileRef ref;
     std::string author;
     int frames = 0;
@@ -58,7 +58,7 @@ struct ContentWavetable
 
 struct ContentSample
 {
-    int osc = 0; // 1..3 = the oscillator, 4 = the noise source (kNoiseSampleOsc)
+    int osc = 0; // 1..4 = the oscillator, 5 = the noise source (kNoiseSampleOsc)
     ContentFileRef ref;
     int sampleRate = 0, frames = 0, channels = 0;
     std::vector<float> slices; // 0..1, ascending
@@ -68,7 +68,7 @@ struct ContentSample
     are files of the same pack, relative to the folder of the SFZ file. `zones` is the number of regions the SFZ has (display only, 0 = unknown). */
 struct ContentInstrument
 {
-    int osc = 0; // 1..3
+    int osc = 0; // 1..4
     ContentFileRef ref;
     int zones = 0;
 };
@@ -111,7 +111,7 @@ constexpr int kMinLfoGrid = 2, kMaxLfoGrid = 32;
     output position 0..1. `slot` is the Remap 1..4 preset of oscN.remap.slot; a slot without an entry is the identity. */
 struct ContentRemap
 {
-    int osc = 0;  // 1..3
+    int osc = 0;  // 1..4
     int slot = 0; // 1..4
     std::string name;
     std::vector<ContentPoint> points; // 2 .. kMaxRemapPoints, ascending x in 0..1 (the engine clamps the ends)

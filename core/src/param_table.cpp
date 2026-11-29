@@ -42,31 +42,34 @@ constexpr const char* const kMorphTypes[] = {
 };
 // Block B21 (13-new-keys.md 4.22): the Serum 2 warp modes appended to the shared warp list of both slots (index 11 on). X and Y are the
 // two other oscillators in the order of the Vital FM / RM entries. The legacy ids 0 .. 10 never move (legacyChoiceMax).
-#define SB_WARP_APPENDED(X, Y)                                                                                                                   \
+#define SB_WARP_APPENDED(X, Y, Z)                                                                                                                \
     "Sync Var", "Bend +", "Bend -", "Bend +/-", "Asym +", "Asym -", "Asym +/-", "Flip", "Mirror", "Remap 1", "Remap 2", "Remap 3", "Remap 4",     \
     "Odd/Even", "Filter LPF", "Filter HPF", "Dist Tube", "Dist Soft Clip", "Dist Hard Clip", "Dist Diode 1", "Dist Diode 2",                      \
     "Dist Linear Fold", "Dist Sine Fold", "Dist Zero-Square", "Dist Asym", "Dist Rectify", "Dist Sine Shaper", "Dist Stomp Box",                \
     "Dist Tape Sat.", "Dist Soft Sat.", "FM Thru-Zero from " X, "FM Thru-Zero from " Y, "FM Exp from " X, "FM Exp from " Y,                      \
     "FM Linear from " X, "FM Linear from " Y, "PD from " X, "PD from " Y, "PD Self", "AM from " X, "AM from " Y,                                 \
-    /* GROUPB WP-06: from the Noise, Sub, Filter 1, Filter 2 (entries 52 .. 75) */                                                               \
-    "FM Thru-Zero from Noise", "FM Thru-Zero from Sub", "FM Thru-Zero from Filter 1", "FM Thru-Zero from Filter 2",                              \
-    "FM Exp from Noise", "FM Exp from Sub", "FM Exp from Filter 1", "FM Exp from Filter 2",                                                      \
-    "FM Linear from Noise", "FM Linear from Sub", "FM Linear from Filter 1", "FM Linear from Filter 2",                                          \
-    "PD from Noise", "PD from Sub", "PD from Filter 1", "PD from Filter 2", "AM from Noise", "AM from Sub", "AM from Filter 1", "AM from Filter 2", \
-    "RM from Noise", "RM from Sub", "RM from Filter 1", "RM from Filter 2",                                                                       \
+    /* GROUPB WP-06: from the Noise, third other oscillator Z, Filter 1, Filter 2 (entries 52 .. 75) */                                            \
+    "FM Thru-Zero from Noise", "FM Thru-Zero from " Z, "FM Thru-Zero from Filter 1", "FM Thru-Zero from Filter 2",                              \
+    "FM Exp from Noise", "FM Exp from " Z, "FM Exp from Filter 1", "FM Exp from Filter 2",                                                      \
+    "FM Linear from Noise", "FM Linear from " Z, "FM Linear from Filter 1", "FM Linear from Filter 2",                                          \
+    "PD from Noise", "PD from " Z, "PD from Filter 1", "PD from Filter 2", "AM from Noise", "AM from " Z, "AM from Filter 1", "AM from Filter 2", \
+    "RM from Noise", "RM from " Z, "RM from Filter 1", "RM from Filter 2",                                                                       \
     /* GROUPC WP-12 (13-new-keys.md 4.38): the spectral warps of the spectral oscillator (entries 76 .. 98; inert on the other oscillator types) */       \
     "Spectral Comb", "Add Harmonics", "Add Subharmonics", "Spectral Detune", "Shepard Narrow", "Shepard Filter", "Peak Octave Down", "Peak Octave Up",  \
     "Peak Harmonic Down", "Peak Harmonic Up", "Spectral Gate", "Spectral Pitch Shift", "Phase Twist", "Spectral Spread", "Spectral Shift",             \
     "Spectral Smear", "Spectral Mirror", "Mask from " X, "Mask from " Y, "Mask from Noise", "Vocode from " X, "Vocode from " Y, "Vocode from Noise"
 constexpr const char* const kWarpTypes1[] = { "None", "Sync", "Formant", "Quantize", "Bend", "Squeeze", "Pulse",
                                               "FM from Osc 2", "FM from Osc 3", "RM from Osc 2", "RM from Osc 3",
-                                              SB_WARP_APPENDED("Osc 2", "Osc 3") };
+                                              SB_WARP_APPENDED("Osc 2", "Osc 3", "Osc 4") };
 constexpr const char* const kWarpTypes2[] = { "None", "Sync", "Formant", "Quantize", "Bend", "Squeeze", "Pulse",
                                               "FM from Osc 1", "FM from Osc 3", "RM from Osc 1", "RM from Osc 3",
-                                              SB_WARP_APPENDED("Osc 1", "Osc 3") };
+                                              SB_WARP_APPENDED("Osc 1", "Osc 3", "Osc 4") };
 constexpr const char* const kWarpTypes3[] = { "None", "Sync", "Formant", "Quantize", "Bend", "Squeeze", "Pulse",
                                               "FM from Osc 1", "FM from Osc 2", "RM from Osc 1", "RM from Osc 2",
-                                              SB_WARP_APPENDED("Osc 1", "Osc 2") };
+                                              SB_WARP_APPENDED("Osc 1", "Osc 2", "Osc 4") };
+constexpr const char* const kWarpTypes4[] = { "None", "Sync", "Formant", "Quantize", "Bend", "Squeeze", "Pulse",
+                                              "FM from Osc 1", "FM from Osc 2", "RM from Osc 1", "RM from Osc 2",
+                                              SB_WARP_APPENDED("Osc 1", "Osc 2", "Osc 3") };
 constexpr const char* const kFilterModels[] = { "Analog", "Dirty", "Ladder", "Digital", "Diode", "Formant", "Comb", "Phaser", "Multi SVF",
                                                 "Slope", "EQ 6 dB", "Ring Mod", "Sample Hold", "Smear", "French LP", "Add Bass", "Scream",
                                                 "New Wsp", "DJ Mixer", "Diffusor", "EMS Ladder", "PZ SVF",
@@ -116,7 +119,9 @@ constexpr const char* const kOscTypes[] = { "Wavetable", "Sample",
                                              // GROUPC WP-11 (B28): the granular oscillator, WP-12 (B29): the spectral oscillator
                                              "Granular", "Spectral",
                                              // GROUPC WP-13 (B30): the multisample oscillator (an SFZ instrument)
-                                             "Multisample" };
+                                             "Multisample",
+                                             // Sub replaces the separate sub oscillator as an oscillator type (osc1..4.type = 5)
+                                             "Sub" };
 constexpr const char* const kLoopModes[] = { "One-shot", "Forward loop", "Reverse loop", "Forward/reverse loop", "Tailed" };
 constexpr const char* const kFadeEdges[] = { "None", "1 ms", "2 ms", "4 ms", "8 ms", "16 ms", "32 ms", "64 ms", "128 ms" };
 constexpr const char* const kSliceModes[] = { "Off", "Auto", "Manual" };
@@ -149,7 +154,7 @@ constexpr const char* const kNoiseTypes[] = { "Noise", "Sample" };
 // B24 (GROUPA1, WP-09): the MPE axis mappings to the macros (Serum 2 manual p.326)
 constexpr const char* const kMpeMacroMaps[] = { "Off", "XYZ -> Macro 1, 2, 3", "YZ -> Macro 1, 2" };
 // B27 (GROUPB, WP-05): the Ratio SRC of an oscillator (Serum 2 manual p.30) and its smooth interpolation of the frame position
-constexpr const char* const kRatioSources[] = { "Base note", "Osc 1", "Osc 2", "Osc 3", "Sub" };
+constexpr const char* const kRatioSources[] = { "Base note", "Osc 1", "Osc 2", "Osc 3", "Osc 4" };
 // B28 (GROUPC, WP-11): the granular oscillator (Serum 2 manual p.85 - 103, 13-new-keys.md 4.37)
 constexpr const char* const kGrainWindows[] = { "Hann", "Welch", "Gaussian", "Blackman-Harris", "Sinc", "Tukey", "Triangle", "Trapezoid", "ExpDec", "Exp Dec Rev" };
 constexpr const char* const kGrainRateModes[] = { "Free", "BPM Sync", "Grains" };
@@ -987,7 +992,7 @@ constexpr ParamInfo kRaw[] = {
     onOff ("voicectl.osc.b", "Voice Control Applies to Osc B", "Voice Control / Targets", true),
     onOff ("voicectl.osc.c", "Voice Control Applies to Osc C", "Voice Control / Targets", true),
     onOff ("voicectl.osc.noise", "Voice Control Applies to Noise", "Voice Control / Targets", true),
-    onOff ("voicectl.osc.sub", "Voice Control Applies to Sub", "Voice Control / Targets", true),
+    onOff ("voicectl.osc.sub", "Voice Control Applies to Osc D", "Voice Control / Targets", true),
     // --- B27: GROUPB WP-05: oscillator extras (13-new-keys.md 4.33, positions 2125..2133) ------------------------------------------------
     SB_OSC_EXTRA2 (1), SB_OSC_EXTRA2 (2), SB_OSC_EXTRA2 (3),
     // --- B28: GROUPC WP-11: the granular oscillator (13-new-keys.md 4.37, positions 2134..2226) ---------------------------------------------
@@ -1015,9 +1020,9 @@ constexpr ParamInfo kRaw[] = {
     // --- B35: REFCOMPARE round 3: the convolution of Serum 2.1.5 (13-new-keys.md 4.49, position 2636) ---------------------------------------------------------
     pick ("convolve.law", "Convolve Law", "FX / Convolve", kConvolveLaws, 0),
     // --- Prototype Osc 4 ("Osc D", positions 2637..2779): appended at end so existing positions/IDs never shift ------------------------------------------
-    SB_OSC (4, kWarpTypes3),
+    SB_OSC (4, kWarpTypes4),
     SB_OSC_MAP (4),
-    SB_OSC_SAMPLE (4, kWarpTypes3),
+    SB_OSC_SAMPLE (4, kWarpTypes4),
     SB_PCT ("osc4.filter_blend", "Osc 4 Filter Blend", "Osc 4", 0.0f, kMod),
     SB_SENDS ("osc4", "Osc 4", "Osc 4"),
     SB_REMAP (4),
@@ -1029,11 +1034,16 @@ constexpr ParamInfo kRaw[] = {
     SB_OSC_MULTI (4),
     SB_OSC_SPECFLT (4),
     SB_OSC_UNILAW (4),
+    // --- Osc 1..4 Sub-type lowest-note gate (positions 2780..2783): appended at end --------------------------------------------------------------------
+    onOff ("osc1.lowest_only", "Osc 1 Lowest Note Only", "Osc 1", false),
+    onOff ("osc2.lowest_only", "Osc 2 Lowest Note Only", "Osc 2", false),
+    onOff ("osc3.lowest_only", "Osc 3 Lowest Note Only", "Osc 3", false),
+    onOff ("osc4.lowest_only", "Osc 4 Lowest Note Only", "Osc 4", false),
 };
 
 constexpr size_t kCount = sizeof (kRaw) / sizeof (kRaw[0]);
 static_assert (kCount <= kMaxParams, "parameter table larger than kMaxParams");
-static_assert (kCount == 2780, "2637 keys through B35 plus 143 appended osc4.* prototype keys");
+static_assert (kCount == 2784, "2637 keys through B35 plus 143 osc4.* keys plus 4 lowest_only keys");
 
 struct Table
 {

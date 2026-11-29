@@ -55,7 +55,7 @@ bool implementedKey (const std::string& k)
             return true;
         return inList (rest, { "on", "level", "pan", "transpose", "tune", "wavetable", "frame", "frame_spread", "phase", "random_phase", "destination", "env1",
                                "pitch_coarse", "pitch_track", "pitch_bend_track", "type", "pitch_mode", "ratio_src", "smooth_interp", "remap.on", "remap.slot", "remap.rise", "remap.fall", "filter_blend", "bus1_send", "bus2_send",
-                               "fixed_pitch", "transpose_snap", "phase_legato", "phase_memory" });
+                               "fixed_pitch", "transpose_snap", "phase_legato", "phase_memory", "lowest_only" });
     }
     if (head == "sub")
         return inList (rest, { "on", "waveform", "octave", "tune", "level", "pan", "destination", "env1", "phase", "filter_blend", "bus1_send", "bus2_send", "mono", "phase_contiguous" });
@@ -159,7 +159,7 @@ EngineCapsMask ownCapabilities() noexcept
 
 EngineCaps2Mask ownCapabilities2() noexcept
 {
-    return kCap2EqBand2 | kCap2ModSlew | kCap2ModDelay | kCap2SerumUnison | kCap2Granular | kCap2Spectral | kCap2SpectralWarps | kCap2Multisample | kCap2SpectralFilterTable | kCap2SerumEq | kCap2SerumCompressor | kCap2SerumConvolve;
+    return kCap2EqBand2 | kCap2ModSlew | kCap2ModDelay | kCap2SerumUnison | kCap2Granular | kCap2Spectral | kCap2SpectralWarps | kCap2Multisample | kCap2SpectralFilterTable | kCap2SerumEq | kCap2SerumCompressor | kCap2SerumConvolve | kCap2Osc4;
 }
 } // namespace own
 } // namespace synthyboy

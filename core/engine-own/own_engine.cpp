@@ -213,8 +213,8 @@ OwnEngine::OwnEngine() : fxReverbForceIndex (findParamIndex (hashKey ("reverb.fo
             const ParamInfo* info = findParamByKey (kWtKeys[i]);
             wtParamIdx[i] = info != nullptr ? findParamIndex (info->id) : -1;
         }
-        static const char* const kMorphKeys[3] = { "osc1.morph.type", "osc2.morph.type", "osc3.morph.type" };
-        for (int i = 0; i < 3; ++i)
+        static const char* const kMorphKeys[4] = { "osc1.morph.type", "osc2.morph.type", "osc3.morph.type", "osc4.morph.type" };
+        for (int i = 0; i < 4; ++i)
         {
             const ParamInfo* info = findParamByKey (kMorphKeys[i]);
             morphTypeParamIdx[i] = info != nullptr ? findParamIndex (info->id) : -1;
@@ -223,7 +223,7 @@ OwnEngine::OwnEngine() : fxReverbForceIndex (findParamIndex (hashKey ("reverb.fo
     }
     for (auto& k : switchKeyAtomic)
         k.store (-1, std::memory_order_relaxed);
-    for (int o = 0; o < 3; ++o)
+    for (int o = 0; o < 4; ++o)
     {
         multiZone[o].store (-1, std::memory_order_relaxed);
         liveSampleHead[o].store (-1.0f, std::memory_order_relaxed);
@@ -269,7 +269,7 @@ OwnEngine::~OwnEngine()
     stopFxWorker();
     if (lazyBank)
         stopBuiltinBankBackground();   // gives the share back; the last one stops and joins the builder thread (bound: one frame of a table and its 10 ms sleep). The thread holds no pointer to this engine.
-    for (int i = 0; i < 3; ++i)
+    for (int i = 0; i < 4; ++i)
         releaseUserWavetableSlot (userSpecSlot[i]);
 }
 
@@ -314,7 +314,7 @@ void OwnEngine::stopFxWorker() noexcept
 
 void OwnEngine::publishContent (std::shared_ptr<const ContentSet> set)
 {
-    for (int o = 0; o < 3; ++o)
+    for (int o = 0; o < 4; ++o)
         setUserWavetableSlot (userSpecSlot[o], set ? set->userTable[o] : nullptr);
     ensureUserSpectraIfNeeded (set);
     std::lock_guard<std::mutex> lock (contentMutex);
@@ -456,7 +456,7 @@ bool OwnEngine::storeParamAt (int i, float plain) noexcept
         {
             const int choice = std::clamp (static_cast<int> (v + 0.5f), 0, kNumWavetableChoices - 1);
             requestBuiltinWavetable (k, choice);   // lock free: the background builder takes the latest request of each slot; until the table is built the oscillator keeps playing the one it had
-            if (k < 3 && prepared && morphTypeParamIdx[k] >= 0
+            if (k < 4 && prepared && morphTypeParamIdx[k] >= 0
                 && static_cast<int> (params[static_cast<size_t> (morphTypeParamIdx[k])].load (std::memory_order_relaxed) + 0.5f) != 0)
             {
                 if (! realtimeFlag)
@@ -480,7 +480,7 @@ bool OwnEngine::storeParamAt (int i, float plain) noexcept
             }
             break;
         }
-    for (int o = 0; o < 3; ++o)
+    for (int o = 0; o < 4; ++o)
         if (morphTypeParamIdx[o] == i)
         {
             if (prepared && static_cast<int> (v + 0.5f) != 0)
@@ -672,7 +672,7 @@ void OwnEngine::prepare (double newSampleRate, int maxBlockFrames, const Quality
         ensureBuiltinWavetableSpectra (morphSpectrumMaskOfParams());
     }
     if (auto cs = preparedOscContent())
-        for (int o = 0; o < 3; ++o)
+        for (int o = 0; o < 4; ++o)
             if (cs->userTable[o] && ! cs->userTable[o]->spectrumReady() && morphTypeParamIdx[o] >= 0
                 && static_cast<int> (params[static_cast<size_t> (morphTypeParamIdx[o])].load (std::memory_order_relaxed) + 0.5f) != 0)
                 cs->userTable[o]->buildSpectrum();
@@ -758,7 +758,7 @@ unsigned OwnEngine::wavetableMaskOfParams() const noexcept
 unsigned OwnEngine::morphSpectrumMaskOfParams (const float* plain, size_t count) const noexcept
 {
     unsigned mask = 0;
-    for (int o = 0; o < 3; ++o)
+    for (int o = 0; o < 4; ++o)
     {
         const int mi = morphTypeParamIdx[o];
         if (mi < 0)
@@ -784,7 +784,7 @@ void OwnEngine::ensureUserSpectraIfNeeded (const std::shared_ptr<const ContentSe
 {
     if (! set)
         return;
-    for (int o = 0; o < 3; ++o)
+    for (int o = 0; o < 4; ++o)
     {
         if (! set->userTable[o] || set->userTable[o]->spectrumReady())
             continue;
@@ -810,7 +810,7 @@ void OwnEngine::readyContentFor (const float* plain, size_t count) noexcept
     ensureBuiltinWavetables (mask);
     ensureBuiltinWavetableSpectra (morphSpectrumMaskOfParams (plain, count));
     if (auto cs = preparedOscContent())
-        for (int o = 0; o < 3; ++o)
+        for (int o = 0; o < 4; ++o)
             if (cs->userTable[o] && ! cs->userTable[o]->spectrumReady() && morphTypeParamIdx[o] >= 0
                 && static_cast<size_t> (morphTypeParamIdx[o]) < count && static_cast<int> (plain[morphTypeParamIdx[o]] + 0.5f) != 0)
                 cs->userTable[o]->buildSpectrum();
@@ -829,7 +829,7 @@ void OwnEngine::readyContent() noexcept
     ensureBuiltinWavetables (wavetableMaskOfParams());
     ensureBuiltinWavetableSpectra (morphSpectrumMaskOfParams());
     if (auto cs = preparedOscContent())
-        for (int o = 0; o < 3; ++o)
+        for (int o = 0; o < 4; ++o)
             if (cs->userTable[o] && ! cs->userTable[o]->spectrumReady() && morphTypeParamIdx[o] >= 0
                 && static_cast<int> (params[static_cast<size_t> (morphTypeParamIdx[o])].load (std::memory_order_relaxed) + 0.5f) != 0)
                 cs->userTable[o]->buildSpectrum();
@@ -1248,7 +1248,7 @@ void OwnEngine::startNote (const Pressed& n, bool fromRecall, const Voice* relea
     applyPhaseOptions (*chosen, havePrev ? prevPhase : nullptr, prevHeld);
     if (havePrev && paramIndex().sub.phaseContiguous >= 0 && base[static_cast<size_t> (paramIndex().sub.phaseContiguous)] >= 0.5f)
         chosen->setSubPhase (prevSubPhase); // sub.phase_contiguous: the new note continues with the phase the previous one has (docs/engine-spec/02-oscillator.md section 9)
-    for (int o = 0; o < 3; ++o)
+    for (int o = 0; o < 4; ++o)
         if (chosen->multisampleZone (o) >= 0)
         {
             multiZone[o].store (chosen->multisampleZone (o), std::memory_order_relaxed);
@@ -1319,7 +1319,7 @@ void OwnEngine::noteOn (const Event& e) noexcept
     }
     // a key switch of a multisample instrument selects the articulation of the zones that follow
     if (globals.content != nullptr)
-        for (int o = 0; o < 3; ++o)
+        for (int o = 0; o < 4; ++o)
             if (globals.content->instrument[o] != nullptr && globals.content->instrument[o]->isKeySwitchKey (e.key))
             {
                 switchKeyAtomic[o].store (e.key, std::memory_order_relaxed);
@@ -1725,13 +1725,10 @@ static inline uint32_t computeEffectiveSoloMask (uint32_t rawSoloMask, const flo
     if (rawSoloMask == 0 || base == nullptr)
         return 0;
     uint32_t eff = 0;
-    // Strip 0: Sub (generator)
-    if ((rawSoloMask & (1u << 0)) && (pi.sub.on < 0 || base[static_cast<size_t> (pi.sub.on)] >= 0.5f))
-        eff |= (1u << 0);
-    // Strips 1..3: Osc 1..3 (generators)
-    for (int o = 0; o < 3; ++o)
-        if ((rawSoloMask & (1u << (1 + o))) && (pi.osc[o].on < 0 || base[static_cast<size_t> (pi.osc[o].on)] >= 0.5f))
-            eff |= (1u << (1 + o));
+    // Strips 0..3: Osc 1..4 (generators)
+    for (int o = 0; o < 4; ++o)
+        if ((rawSoloMask & (1u << o)) && (pi.osc[o].on < 0 || base[static_cast<size_t> (pi.osc[o].on)] >= 0.5f))
+            eff |= (1u << o);
     // Strip 4: Noise (generator)
     if ((rawSoloMask & (1u << 4)) && (pi.noise.on < 0 || base[static_cast<size_t> (pi.noise.on)] >= 0.5f))
         eff |= (1u << 4);
@@ -2322,8 +2319,7 @@ void OwnEngine::process (const Event* events, int numEvents, float* left, float*
                     const bool b2Muted = (mute & (1u << 8)) != 0;
 
                     // Which sources are soloed?
-                    const bool subSolo = (solo & (1u << 0)) != 0;
-                    const bool oscSolo[3] = { (solo & (1u << 1)) != 0, (solo & (1u << 2)) != 0, (solo & (1u << 3)) != 0 };
+                    const bool oscSolo[4] = { (solo & (1u << 0)) != 0, (solo & (1u << 1)) != 0, (solo & (1u << 2)) != 0, (solo & (1u << 3)) != 0 };
                     const bool noiseSolo = (solo & (1u << 4)) != 0;
 
                     auto feedsFilter = [] (int dest, int f) { return dest == f || dest == 2 || dest == 5; };
@@ -2331,13 +2327,7 @@ void OwnEngine::process (const Event* events, int numEvents, float* left, float*
                     bool f1Reached = (solo & (1u << 5)) != 0;
                     bool f2Reached = (solo & (1u << 6)) != 0;
 
-                    if (subSolo)
-                    {
-                        const int d = destVal (pi.sub.destination);
-                        if (feedsFilter (d, 0)) f1Reached = true;
-                        if (feedsFilter (d, 1)) f2Reached = true;
-                    }
-                    for (int o = 0; o < 3; ++o)
+                    for (int o = 0; o < 4; ++o)
                     {
                         if (oscSolo[o])
                         {
@@ -2363,8 +2353,7 @@ void OwnEngine::process (const Event* events, int numEvents, float* left, float*
                     if (b == 1)
                     {
                         // Direct source sends to Bus 1
-                        if (subSolo && sendVal (pi.sub.bus1Send)) busHasActiveSolo = true;
-                        for (int o = 0; o < 3 && !busHasActiveSolo; ++o)
+                        for (int o = 0; o < 4 && !busHasActiveSolo; ++o)
                             if (oscSolo[o] && sendVal (pi.osc[o].bus1Send)) busHasActiveSolo = true;
                         if (!busHasActiveSolo && noiseSolo && sendVal (pi.noise.bus1Send)) busHasActiveSolo = true;
 
@@ -2376,8 +2365,7 @@ void OwnEngine::process (const Event* events, int numEvents, float* left, float*
                         if (!busHasActiveSolo && busDest[1] == 2 && busDest[0] != 2 && !b2Muted)
                         {
                             if (solo & (1u << 8)) busHasActiveSolo = true;
-                            if (!busHasActiveSolo && subSolo && sendVal (pi.sub.bus2Send)) busHasActiveSolo = true;
-                            for (int o = 0; o < 3 && !busHasActiveSolo; ++o)
+                            for (int o = 0; o < 4 && !busHasActiveSolo; ++o)
                                 if (oscSolo[o] && sendVal (pi.osc[o].bus2Send)) busHasActiveSolo = true;
                             if (!busHasActiveSolo && noiseSolo && sendVal (pi.noise.bus2Send)) busHasActiveSolo = true;
                             if (!busHasActiveSolo && f1Reached && !f0Muted && sendVal (pi.filter[0].bus2Send)) busHasActiveSolo = true;
@@ -2391,8 +2379,7 @@ void OwnEngine::process (const Event* events, int numEvents, float* left, float*
                     else
                     {
                         // Direct source sends to Bus 2
-                        if (subSolo && sendVal (pi.sub.bus2Send)) busHasActiveSolo = true;
-                        for (int o = 0; o < 3 && !busHasActiveSolo; ++o)
+                        for (int o = 0; o < 4 && !busHasActiveSolo; ++o)
                             if (oscSolo[o] && sendVal (pi.osc[o].bus2Send)) busHasActiveSolo = true;
                         if (!busHasActiveSolo && noiseSolo && sendVal (pi.noise.bus2Send)) busHasActiveSolo = true;
 
@@ -2404,8 +2391,7 @@ void OwnEngine::process (const Event* events, int numEvents, float* left, float*
                         if (!busHasActiveSolo && busDest[0] == 2 && !b1Muted)
                         {
                             if (solo & (1u << 7)) busHasActiveSolo = true;
-                            if (!busHasActiveSolo && subSolo && sendVal (pi.sub.bus1Send)) busHasActiveSolo = true;
-                            for (int o = 0; o < 3 && !busHasActiveSolo; ++o)
+                            for (int o = 0; o < 4 && !busHasActiveSolo; ++o)
                                 if (oscSolo[o] && sendVal (pi.osc[o].bus1Send)) busHasActiveSolo = true;
                             if (!busHasActiveSolo && noiseSolo && sendVal (pi.noise.bus1Send)) busHasActiveSolo = true;
                             if (!busHasActiveSolo && f1Reached && !f0Muted && sendVal (pi.filter[0].bus1Send)) busHasActiveSolo = true;
@@ -2547,10 +2533,10 @@ unsigned OwnEngine::contentAskedFor() const noexcept
     unsigned miss = 0;
     const ParamIndex& pi = paramIndex();
     const ContentSet* cs = globals.content;
-    for (int o = 0; o < 3; ++o)
+    for (int o = 0; o < 4; ++o)
         if (base[static_cast<size_t> (pi.osc[o].on)] >= 0.5f && base[static_cast<size_t> (pi.osc[o].type)] < 0.5f
             && static_cast<int> (base[static_cast<size_t> (pi.osc[o].wavetable)] + 0.5f) == kWavetablePresetTable && (cs == nullptr || cs->userTable[o] == nullptr))
-            miss |= 8u << o;
+            miss |= o < 3 ? (8u << o) : (1u << 9);
     if (convolveOnIndex >= 0 && base[static_cast<size_t> (convolveOnIndex)] >= 0.5f && (cs == nullptr || cs->impulse == nullptr))
         miss |= 64u;
     return miss;
@@ -2668,7 +2654,7 @@ bool OwnEngine::copyReadout (LiveValues& out) const noexcept
             out.envVoiceStage[e][v] = liveEnvVoiceStage[e][v].load (std::memory_order_relaxed);
             out.envVoiceFraction[e][v] = liveEnvVoiceFrac[e][v].load (std::memory_order_relaxed);
         }
-    for (int o = 0; o < 3; ++o)
+    for (int o = 0; o < 4; ++o)
     {
         out.sampleHead[o] = liveSampleHead[o].load (std::memory_order_relaxed);
         for (int v = 0; v < LiveValues::kReadVoices; ++v)
@@ -2777,7 +2763,7 @@ void OwnEngine::writeReadout() noexcept
         const bool lfo = (id >= kSrcLfo1 && id < kSrcLfo1 + 8) || id == kSrcLfo9 || id == kSrcLfo10;
         liveSource[i].store (lfo ? 2.0f * v - 1.0f : v, std::memory_order_relaxed);
     }
-    for (int o = 0; o < 3; ++o)
+    for (int o = 0; o < 4; ++o)
         liveSampleHead[o].store (newest != nullptr ? newest->sampleHead (o) : -1.0f, std::memory_order_relaxed);
     // the newest active voices (newest first, at most kReadVoices): the read positions of the sample based oscillators, the phase of the sub; the grains of the voice that is heard
     {
@@ -2828,7 +2814,7 @@ void OwnEngine::writeReadout() noexcept
         }
         for (int i = 0; i < LiveValues::kReadVoices; ++i)
         {
-            for (int o = 0; o < 3; ++o)
+            for (int o = 0; o < 4; ++o)
                 liveVoicePos[o][i].store (i < found ? order[i]->readPosition (o) : -1.0f, std::memory_order_relaxed);
             liveSubPhase[i].store (i < found ? order[i]->subPhase() : -1.0f, std::memory_order_relaxed);
             liveVoiceStep[i].store (i < found ? static_cast<float> (order[i]->voiceControlStep()) : -1.0f, std::memory_order_relaxed);
@@ -2845,7 +2831,7 @@ void OwnEngine::writeReadout() noexcept
         }
         liveNumLfoVoices.store (found, std::memory_order_relaxed);
         float gp[LiveValues::kReadGrains], gl[LiveValues::kReadGrains];
-        for (int o = 0; o < 3; ++o)
+        for (int o = 0; o < 4; ++o)
         {
             const int n = newest != nullptr ? newest->readGrains (o, gp, gl, LiveValues::kReadGrains) : 0;
             for (int g = 0; g < n; ++g)

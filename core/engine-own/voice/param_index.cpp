@@ -40,6 +40,7 @@ ParamIndex build()
         K (keyLow, "map.key_low"); K (keyHigh, "map.key_high"); K (velLow, "map.vel_low"); K (velHigh, "map.vel_high"); K (type, "type");
         K (fixedPitch, "fixed_pitch"); K (transposeSnap, "transpose_snap"); K (phaseLegato, "phase_legato"); K (phaseMemory, "phase_memory"); K (keyFold, "map.key_fold"); K (keyWarp, "map.key_warp");
         K (filterBlend, "filter_blend"); K (bus1Send, "bus1_send"); K (bus2Send, "bus2_send");
+        K (lowestOnly, "lowest_only");
 #undef K
     }
     p.sub = { find ("sub.on"), find ("sub.waveform"), find ("sub.octave"), find ("sub.tune"), find ("sub.level"), find ("sub.pan"),
@@ -108,7 +109,7 @@ ParamIndex build()
         v.randPan = find ("voicectl.rand.pan"); v.randCutoff = find ("voicectl.rand.cutoff"); v.randEnv = find ("voicectl.rand.env");
         v.randDetune = find ("voicectl.rand.detune"); v.rand10x = find ("voicectl.rand.detune10x");
         v.scaleEnv = find ("voicectl.scale.env"); v.scaleLfo = find ("voicectl.scale.lfo"); v.scaleLfoMode = find ("voicectl.scale.lfo_mode");
-        static const char* const kOscKeys[5] = { "a", "b", "c", "noise", "sub" };
+        static const char* const kOscKeys[5] = { "a", "b", "c", "sub", "noise" };
         for (int k = 0; k < 5; ++k)
             v.osc[k] = find ("voicectl.osc.%s", kOscKeys[k]);
     }

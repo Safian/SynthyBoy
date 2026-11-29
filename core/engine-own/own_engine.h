@@ -242,17 +242,17 @@ private:
     std::atomic<int> spectralStartBudget { 0 };  // Quality::spectralStartBudgetUs: 0 = spectral::kStartBudgetUs; read with spectralStartOn
     std::atomic<uint32_t> economyMask { 0 }; // the economy groups in force (Quality::economy, EconomyFlags); read at the start of every block
     std::atomic<bool> ultraRender { false };
-    std::atomic<float> liveSampleHead[3];         // the read head of the sample oscillators (the voice that is heard), -1 = none
-    std::atomic<float> liveVoicePos[3][LiveValues::kReadVoices];   // the read positions of the newest voices (newest first), -1 = none
-    std::atomic<int> liveNumGrains[3];
-    std::atomic<float> liveGrainPos[3][LiveValues::kReadGrains], liveGrainLife[3][LiveValues::kReadGrains];
+    std::atomic<float> liveSampleHead[4];         // the read head of the sample oscillators (the voice that is heard), -1 = none
+    std::atomic<float> liveVoicePos[4][LiveValues::kReadVoices];   // the read positions of the newest voices (newest first), -1 = none
+    std::atomic<int> liveNumGrains[4];
+    std::atomic<float> liveGrainPos[4][LiveValues::kReadGrains], liveGrainLife[4][LiveValues::kReadGrains];
     std::atomic<float> liveSubPhase[LiveValues::kReadVoices];
     std::atomic<float> liveVoiceStep[LiveValues::kReadVoices];
     std::atomic<float> liveEnvVoiceStage[LiveValues::kNumEnvs][LiveValues::kReadVoices], liveEnvVoiceFrac[LiveValues::kNumEnvs][LiveValues::kReadVoices];   // the fine stage and fraction of every envelope in the newest voices (newest first)
     std::atomic<float> liveLfoVoicePhase[LiveValues::kNumLfos][LiveValues::kReadVoices];   // the cycle position of every LFO in the newest voices (newest first)
     std::atomic<int> liveNumLfoVoices { 0 };
     std::atomic<float> liveNoisePos;
-    std::atomic<int> multiZone[3], multiKey[3];   // the zone and key of the last multisample note (read-out)
+    std::atomic<int> multiZone[4], multiKey[4];   // the zone and key of the last multisample note (read-out)
     std::atomic<uint32_t> blockCounter { 0 };
     // the live read-out (written at the end of a block, read by the display)
     std::atomic<float> liveSource[LiveValues::kMaxSources], liveLfo[LiveValues::kNumLfos], liveEnvStage[LiveValues::kNumEnvs], liveEnvPos[LiveValues::kNumEnvs], liveEnvFine[LiveValues::kNumEnvs], liveEnvFineFrac[LiveValues::kNumEnvs], liveTarget[LiveValues::kMaxTargets], liveStripPeak[LiveValues::kMaxStrips];
@@ -302,8 +302,8 @@ private:
     int fxiTypeIndex[kNumFxInstances] = {};
     std::atomic<double> prepareVoicesMs { 0.0 }, prepareFxMs { 0.0 };   // what the last prepare () spent on the voice pool and on the effects (the start-up record of the shell)
     int wtParamIdx[8] = { -1, -1, -1, -1, -1, -1, -1, -1 };   // table positions of osc1..4.wavetable and osc1..4.spec.flt_table: the keys that name a built-in table (set once in the constructor)
-    int morphTypeParamIdx[3] = { -1, -1, -1 };        // table positions of osc1..3.morph.type (set once in the constructor)
-    int userSpecSlot[3] = { -1, -1, -1 };             // background builder slots for userTable[0..2] spectra
+    int morphTypeParamIdx[4] = { -1, -1, -1, -1 };    // table positions of osc1..4.morph.type (set once in the constructor)
+    int userSpecSlot[4] = { -1, -1, -1, -1 };         // background builder slots for userTable[0..3] spectra
     bool lazyBank = false;                              // prepare () took a share of the background builder (stopped in the destructor)
     const Wavetable* wtHeld[4] = { nullptr, nullptr, nullptr, nullptr };   // audio thread: the table each oscillator plays now (the new one when it is ready, else the one it had)
     unsigned wavetableMaskOfParams() const noexcept;   // bit (1 << choice) for every built-in table the current values of those keys name

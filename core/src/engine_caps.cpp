@@ -266,6 +266,8 @@ EngineCapsMask requiredCapsForValue (size_t paramIndex, float plain) noexcept
 
     if (endsWith (key, ".wavetable") && v == kWavetableSawDown)
         caps |= kCapWavetableSawDown;   // GROUPB WP-18
+    else if (endsWith (key, ".wavetable") && v == kWavetableSub)
+        ;                               // Sub wavetable is gated by kCap2Osc4
     else if (endsWith (key, ".wavetable") && v >= kNumBuiltinWavetables)
         caps |= kCapUserWavetable;
     else if (startsWith (key, "lfo") && endsWith (key, ".shape") && v >= kLfoShapeCustom)
@@ -309,19 +311,22 @@ EngineCaps2Mask requiredCaps2 (size_t paramIndex) noexcept
         return kCap2SerumEq;
     if (std::strcmp (key, "convolve.law") == 0)   // block B35
         return kCap2SerumConvolve;
+    EngineCaps2Mask c2 = kCap2None;
+    if (startsWith (key, "osc4.") || endsWith (key, ".lowest_only"))
+        c2 |= kCap2Osc4;
     if (! startsWith (key, "osc"))
-        return kCap2None;
+        return c2;
     if (std::strstr (key, ".unison.law") != nullptr)   // block B33
-        return kCap2SerumUnison;
+        return c2 | kCap2SerumUnison;
     if (std::strstr (key, ".gran.") != nullptr)
-        return kCap2Granular;
+        return c2 | kCap2Granular;
     if (std::strstr (key, ".spec.flt_") != nullptr)   // block B32: a wavetable as the spectral filter
-        return kCap2Spectral | kCap2SpectralFilterTable;
+        return c2 | kCap2Spectral | kCap2SpectralFilterTable;
     if (std::strstr (key, ".spec.") != nullptr)
-        return kCap2Spectral;
+        return c2 | kCap2Spectral;
     if (std::strstr (key, ".multi.") != nullptr)
-        return kCap2Multisample;
-    return kCap2None;
+        return c2 | kCap2Multisample;
+    return c2;
 }
 
 EngineCaps2Mask requiredCapsForValue2 (size_t paramIndex, float plain) noexcept
@@ -349,7 +354,11 @@ EngineCaps2Mask requiredCapsForValue2 (size_t paramIndex, float plain) noexcept
             caps |= kCap2Spectral;
         else if (v == kOscTypeMultisample)
             caps |= kCap2Multisample;
+        else if (v == kOscTypeSub)
+            caps |= kCap2Osc4;
     }
+    else if (startsWith (key, "osc") && endsWith (key, ".wavetable") && v == kWavetableSub)
+        caps |= kCap2Osc4;
     else if (startsWith (key, "osc") && (endsWith (key, ".warp.type") || endsWith (key, ".warp2.type")) && v >= kFirstSpectralWarp)
         caps |= kCap2SpectralWarps;
     else if (std::strcmp (key, "compressor.limit") == 0 && v >= 2)   // block B34: the peak compressor of Serum 2.1.5
@@ -373,7 +382,8 @@ const char* capName2 (EngineCaps2Mask bit) noexcept
         case kCap2SerumEq:       return "serum_eq";
         case kCap2SerumCompressor: return "serum_compressor";
         case kCap2SerumConvolve:   return "serum_convolve";
-        case kCap2None:          break;
+        case kCap2Osc4:            return "osc4";
+        case kCap2None:            break;
     }
     return "";
 }

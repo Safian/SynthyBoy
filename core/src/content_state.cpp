@@ -172,7 +172,7 @@ bool validateContent (const StateContent& c) noexcept
             return false;
         std::set<int> oscs;
         for (const auto& w : c.wavetables)
-            if (w.osc < 1 || w.osc > 3 || ! oscs.insert (w.osc).second || ! refOk (w.ref) || ! plainString (w.author, kMaxContentStringBytes)
+            if (w.osc < 1 || w.osc > 4 || ! oscs.insert (w.osc).second || ! refOk (w.ref) || ! plainString (w.author, kMaxContentStringBytes)
                 || w.frames < 0 || w.frames > 4096)
                 return false;
 
@@ -255,7 +255,7 @@ bool validateContent (const StateContent& c) noexcept
             return false;
         std::set<int> remapKeys;
         for (const auto& r : c.remaps)
-            if (r.osc < 1 || r.osc > 3 || r.slot < 1 || r.slot > kNumRemapSlots || ! remapKeys.insert (r.osc * 10 + r.slot).second
+            if (r.osc < 1 || r.osc > 4 || r.slot < 1 || r.slot > kNumRemapSlots || ! remapKeys.insert (r.osc * 10 + r.slot).second
                 || ! plainString (r.name, kMaxContentStringBytes) || ! pointsOk (r.points, kMaxRemapPoints, false, true))
                 return false;
 
@@ -263,7 +263,7 @@ bool validateContent (const StateContent& c) noexcept
             return false;
         std::set<int> spectralOscs;
         for (const auto& r : c.spectralFilters)
-            if (r.osc < 1 || r.osc > 3 || r.slot != 1 || ! spectralOscs.insert (r.osc).second || ! plainString (r.name, kMaxContentStringBytes)
+            if (r.osc < 1 || r.osc > 4 || r.slot != 1 || ! spectralOscs.insert (r.osc).second || ! plainString (r.name, kMaxContentStringBytes)
                 || ! pointsOk (r.points, kMaxRemapPoints, false, true))
                 return false;
 
@@ -271,7 +271,7 @@ bool validateContent (const StateContent& c) noexcept
             return false;
         std::set<int> instrumentOscs;
         for (const auto& in : c.instruments)
-            if (in.osc < 1 || in.osc > 3 || ! instrumentOscs.insert (in.osc).second || ! refOk (in.ref) || in.zones < 0 || in.zones > 4096)
+            if (in.osc < 1 || in.osc > 4 || ! instrumentOscs.insert (in.osc).second || ! refOk (in.ref) || in.zones < 0 || in.zones > 4096)
                 return false;
 
         if (c.modCurves.size() > static_cast<size_t> (kMaxContentModCurves))

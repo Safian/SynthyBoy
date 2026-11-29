@@ -118,7 +118,7 @@ void OscCycle::readoutIndices (int osc, int out[4]) noexcept
     if (out == nullptr)
         return;
     out[0] = out[1] = out[2] = out[3] = -1;
-    if (osc < 1 || osc > 3)
+    if (osc < 1 || osc > 4)
         return;
     const own::OscIdx& oi = own::paramIndex().osc[osc - 1];
     out[0] = oi.frame;
@@ -132,7 +132,7 @@ OscCycle::Kind OscCycle::compute (const ParamValues& values, const Request& r, f
     if (out == nullptr)
         return Kind::other;
     std::fill (out, out + kSamples, 0.0f);
-    if (r.osc < 1 || r.osc > 3)
+    if (r.osc < 1 || r.osc > 4)
         return Kind::other;
     const int o = r.osc - 1;
     const own::OscIdx& oi = own::paramIndex().osc[o];
@@ -146,7 +146,8 @@ OscCycle::Kind OscCycle::compute (const ParamValues& values, const Request& r, f
     };
     if (P (oi.on) < 0.5f)
         return Kind::off;
-    if (static_cast<int> (P (oi.type) + 0.5f) != kOscTypeWavetable)
+    const int oscType = static_cast<int> (P (oi.type) + 0.5f);
+    if (oscType != kOscTypeWavetable && oscType != kOscTypeSub)
         return Kind::other;
 
     Result res = computeDisplay (values, r, out, nullptr, kSamples);
@@ -186,8 +187,8 @@ OscCycle::Result OscCycle::computeDisplay (const ParamValues& values, const Requ
     Impl& m = *impl;
     const own::ContentSet* cs = m.set.get();
 
-    // Noise source (osc 4)
-    if (r.osc == 4)
+    // Noise source (osc 5 = kNoiseSampleOsc)
+    if (r.osc == kNoiseSampleOsc)
     {
         const own::NoiseIdx& ni = own::paramIndex().noise;
         if (P (ni.on) < 0.5f)
@@ -203,7 +204,7 @@ OscCycle::Result OscCycle::computeDisplay (const ParamValues& values, const Requ
 
         if (noiseType == 1) // Sample
         {
-            const own::ContentSet::Sample* smp = cs != nullptr ? &cs->sample[3] : nullptr;
+            const own::ContentSet::Sample* smp = cs != nullptr ? &cs->sample[4] : nullptr;
             if (smp == nullptr || !smp->valid || !smp->view.isValid())
             {
                 res.kind = Kind::noSample;
@@ -225,7 +226,7 @@ OscCycle::Result OscCycle::computeDisplay (const ParamValues& values, const Requ
         }
     }
 
-    if (r.osc < 1 || r.osc > 3)
+    if (r.osc < 1 || r.osc > 4)
     {
         res.kind = Kind::other;
         return res;
@@ -243,37 +244,39 @@ OscCycle::Result OscCycle::computeDisplay (const ParamValues& values, const Requ
 
     const int oscType = static_cast<int> (P (oi.type) + 0.5f);
 
-    // 1. Wavetable oscillator
-    if (oscType == kOscTypeWavetable)
+    // 1. Wavetable / Sub oscillator
+    if (oscType == kOscTypeWavetable || oscType == kOscTypeSub)
     {
         own::OscTick t;
         t.active = true;
-        int wtChoice = std::clamp (static_cast<int> (P (oi.wavetable) + 0.5f), 0, kNumWavetableChoices - 1);
+        const bool isSub = (oscType == kOscTypeSub);
+        const int wtChoice = isSub ? kWavetableSub : std::clamp (static_cast<int> (P (oi.wavetable) + 0.5f), 0, kNumWavetableChoices - 1);
         t.wt = wtChoice == kWavetablePresetTable ? (cs != nullptr ? cs->userTable[o].get() : nullptr) : own::builtinWavetable (wtChoice);
         if (t.wt == nullptr)
             t.wt = own::builtinWavetable (kWavetableSaw);
-        t.morphType = static_cast<int> (P (lk.idx[own::lk_morphType]) + 0.5f);
+        t.morphType = isSub ? own::kMorphNone : static_cast<int> (P (lk.idx[own::lk_morphType]) + 0.5f);
         if (t.morphType != own::kMorphNone && t.wt != nullptr && ! t.wt->spectrumReady())
             t.wt->buildSpectrum();
         const double f0 = kRate / static_cast<double> (numPoints);
         t.semis = static_cast<float> (69.0 + 12.0 * std::log2 (f0 / 440.0));
         float frame = own::clamp01 ((r.framePercent ? *r.framePercent : P (oi.frame)) * 0.01f);
+        if (isSub)
+            frame = static_cast<float> (std::clamp (static_cast<int> (std::round (frame * 5.0f)), 0, 5)) * 0.2f;
         t.frameSpread = 0.0f;
         t.level = 1.0f;
         t.pan = t.panRight = 0.0f;
         t.voices = 1;
-        t.warp[0] = static_cast<int> (P (oi.warpType) + 0.5f);
-        t.warpAmount[0] = own::clamp01 ((r.warpAmountPercent[0] ? *r.warpAmountPercent[0] : P (oi.warpAmount)) * 0.01f);
-        t.warpPhase[0] = P (oi.warpPhase) * (1.0f / 360.0f);
-        t.warp[1] = static_cast<int> (P (oi.warp2Type) + 0.5f);
-        t.warpAmount[1] = own::clamp01 ((r.warpAmountPercent[1] ? *r.warpAmountPercent[1] : P (oi.warp2Amount)) * 0.01f);
-        t.warpPhase[1] = P (oi.warp2Phase) * (1.0f / 360.0f);
-        t.morphType = static_cast<int> (P (lk.idx[own::lk_morphType]) + 0.5f);
-        t.morphAmount = own::clamp01 ((r.morphAmountPercent ? *r.morphAmountPercent : P (lk.idx[own::lk_morphAmount])) * 0.01f);
+        t.warp[0] = isSub ? 0 : static_cast<int> (P (oi.warpType) + 0.5f);
+        t.warpAmount[0] = isSub ? 0.0f : own::clamp01 ((r.warpAmountPercent[0] ? *r.warpAmountPercent[0] : P (oi.warpAmount)) * 0.01f);
+        t.warpPhase[0] = isSub ? 0.0f : P (oi.warpPhase) * (1.0f / 360.0f);
+        t.warp[1] = isSub ? 0 : static_cast<int> (P (oi.warp2Type) + 0.5f);
+        t.warpAmount[1] = isSub ? 0.0f : own::clamp01 ((r.warpAmountPercent[1] ? *r.warpAmountPercent[1] : P (oi.warp2Amount)) * 0.01f);
+        t.warpPhase[1] = isSub ? 0.0f : P (oi.warp2Phase) * (1.0f / 360.0f);
+        t.morphAmount = isSub ? 0.0f : own::clamp01 ((r.morphAmountPercent ? *r.morphAmountPercent : P (lk.idx[own::lk_morphAmount])) * 0.01f);
         t.morphSpread = 0.0f;
-        t.smooth = P (lk.idx[own::lk_smooth]) >= 0.5f;
+        t.smooth = ! isSub && P (lk.idx[own::lk_smooth]) >= 0.5f;
         const int slot = std::clamp (static_cast<int> (P (lk.idx[own::lk_remapSlot]) + 0.5f), 0, kNumRemapSlots - 1);
-        if (P (lk.idx[own::lk_remapOn]) >= 0.5f && cs != nullptr && cs->remap[o][slot].size() == 257)
+        if (! isSub && P (lk.idx[own::lk_remapOn]) >= 0.5f && cs != nullptr && cs->remap[o][slot].size() == 257)
         {
             const float xx = own::clamp01 (frame) * 256.0f;
             const int ci = std::min (static_cast<int> (xx), 255);
@@ -287,7 +290,7 @@ OscCycle::Result OscCycle::computeDisplay (const ParamValues& values, const Requ
         t.scalarWarp = false;
         t.shareMorph = false;
         t.remap = nullptr;
-        if (cs != nullptr && cs->remap[o][slot].size() == 257)
+        if (! isSub && cs != nullptr && cs->remap[o][slot].size() == 257)
             t.remap = cs->remap[o][slot].data();
 
         own::WtOsc& w = m.osc;

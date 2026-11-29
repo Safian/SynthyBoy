@@ -118,7 +118,7 @@ void addBuiltins (Builder& b)
             return info->choices[choice];
         return "Table " + std::to_string (choice);
     };
-    static const int kBasic[] = { kWavetableSine, kWavetableSaw, 2, 3, 4, kWavetableSawDown };   // Sine, Saw, Square, Triangle, Pulse 25%, Saw Down: the one cycle tables
+    static const int kBasic[] = { kWavetableSine, kWavetableSaw, 2, 3, 4, kWavetableSawDown, kWavetableSub };   // Sine, Saw, Square, Triangle, Pulse 25%, Saw Down, Sub: the one cycle tables
     for (const int c : kBasic)
     {
         WavetableEntry e;

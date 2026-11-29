@@ -65,10 +65,10 @@ std::unique_ptr<ContentSet> ContentSet::build (const StateContent& content, cons
 {
     auto set = std::make_unique<ContentSet>();
     for (const ContentRemap& r : content.remaps)
-        if (r.osc >= 1 && r.osc <= 3 && r.slot >= 1 && r.slot <= kNumRemapSlots)
+        if (r.osc >= 1 && r.osc <= 4 && r.slot >= 1 && r.slot <= kNumRemapSlots)
             set->remap[r.osc - 1][r.slot - 1] = sampleCurve257 (r.points);
     for (const ContentRemap& r : content.spectralFilters)
-        if (r.osc >= 1 && r.osc <= 3)
+        if (r.osc >= 1 && r.osc <= 4)
         {
             for (const ContentPoint& p : r.points)
             {
@@ -95,12 +95,12 @@ std::unique_ptr<ContentSet> ContentSet::build (const StateContent& content, cons
     if (store == nullptr)
         return set;
     std::vector<uint8_t> bytes;
-    bool tableOwnedByThisSet[3] = { false, false, false };
+    bool tableOwnedByThisSet[4] = { false, false, false, false };
     for (const ContentWavetable& w : content.wavetables)
     {
         // one set of rules for every wavetable file (wavetable_file.h): the frame conventions, the `clm ` chunk, a single cycle of any length, the size limits; a file that follows the
         // convention (2048 samples per frame) decodes to the same samples as it always did. A refused file is a missing table: the saw plays (docs/MPC.md "Wavetable browser").
-        if (w.osc < 1 || w.osc > 3 || !store->readFileBounded (w.ref, bytes, kMaxWavetableFileBytes, nullptr))
+        if (w.osc < 1 || w.osc > 4 || !store->readFileBounded (w.ref, bytes, kMaxWavetableFileBytes, nullptr))
             continue;
         bool createdNew = false;
         std::shared_ptr<const Wavetable> wt;
@@ -129,7 +129,7 @@ std::unique_ptr<ContentSet> ContentSet::build (const StateContent& content, cons
             tableOwnedByThisSet[slot] = createdNew;
         }
     }
-    for (int o = 0; o < 3; ++o)
+    for (int o = 0; o < 4; ++o)
     {
         if (! set->userTable[o] || ! tableOwnedByThisSet[o])
             continue;
@@ -164,7 +164,7 @@ std::unique_ptr<ContentSet> ContentSet::build (const StateContent& content, cons
     }
     for (const ContentSample& s : content.samples)
     {
-        if (s.osc < 1 || s.osc > 4 || !store->readFile (s.ref, bytes))
+        if (s.osc < 1 || s.osc > kNoiseSampleOsc || !store->readFile (s.ref, bytes))
             continue;
         ContentSet::Sample& dst = set->sample[s.osc - 1];
         if (!dst.data.loadFromMemory (bytes.data(), bytes.size(), s.ref.name.empty() ? nullptr : s.ref.name.c_str()))
@@ -176,7 +176,7 @@ std::unique_ptr<ContentSet> ContentSet::build (const StateContent& content, cons
         dst.manualSlices = s.slices;
         dst.onsets = dst.data.detectOnsets (256);
         set->bytes += static_cast<size_t> (dst.data.numFrames()) * 2 * sizeof (float) * 2;
-        if (s.osc <= 3)
+        if (s.osc <= 4)
         {
             dst.analysis.build (dst.view);
             set->bytes += static_cast<size_t> (dst.analysis.numFrames()) * static_cast<size_t> (dst.analysis.channels()) * 3 * spectral::kBins * sizeof (float);
@@ -184,7 +184,7 @@ std::unique_ptr<ContentSet> ContentSet::build (const StateContent& content, cons
     }
     for (const ContentInstrument& in : content.instruments)
     {
-        if (in.osc < 1 || in.osc > 3 || !store->readFile (in.ref, bytes))
+        if (in.osc < 1 || in.osc > 4 || !store->readFile (in.ref, bytes))
             continue;
         const std::string text (bytes.begin(), bytes.end());
         const multisample::SfzInstrument sfz = multisample::parseSfz (text);

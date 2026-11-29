@@ -26,7 +26,7 @@ enum WarpType : int
     kWarpFmTzA = 41, kWarpFmTzB, kWarpFmExpA, kWarpFmExpB, kWarpFmLinA, kWarpFmLinB, kWarpPdA, kWarpPdB, kWarpPdSelf, kWarpAmA, kWarpAmB
 };
 
-/** The warp list entries 52 .. 75 (FM Thru-Zero / Exp / Linear, PD, AM, RM from the Noise, the Sub, Filter 1 and Filter 2) behave as the entries of the same family
+/** The warp list entries 52 .. 75 (FM Thru-Zero / Exp / Linear, PD, AM, RM from the Noise, the third other oscillator Z, Filter 1 and Filter 2) behave as the entries of the same family
     with another modulator: group = (type - 52) / 4, source = (type - 52) % 4. */
 inline int warpFamily (int type) noexcept
 {
@@ -38,7 +38,7 @@ inline int warpFamily (int type) noexcept
     return type;
 }
 
-/** The modulator of a warp in the cross list: 0 = first other oscillator, 1 = second, 2 = Noise, 3 = Sub, 4 = Filter 1, 5 = Filter 2; -1 = none. */
+/** The modulator of a warp in the cross list: 0 = first other oscillator, 1 = second, 2 = Noise, 3 = third other oscillator Z, 4 = Filter 1, 5 = Filter 2; -1 = none. */
 inline int warpCrossSource (int type) noexcept
 {
     if (type >= 52 && type <= 75)

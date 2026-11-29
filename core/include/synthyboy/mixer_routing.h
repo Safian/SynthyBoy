@@ -18,15 +18,14 @@ namespace mixer_visual
 constexpr int kNeutral = 0;
 constexpr int kActive = 1;            // explicit Solo (cyan), explicit Mute (red), or Master FX ON (blue)
 constexpr int kImplicitSoloMute = 2;  // dimmed due to another channel's solo (without mutating writable Mute)
-constexpr int kDisabled = 3;          // channel source OFF (Sub, Osc A..C, Noise)
+constexpr int kDisabled = 3;          // channel source OFF (Osc A..D, Noise)
 } // namespace mixer_visual
 
 struct MixerRouteParams
 {
-    int subOn = -1, oscOn[3] = { -1, -1, -1 }, noiseOn = -1;
-    int subDest = -1, oscDest[3] = { -1, -1, -1 }, noiseDest = -1;
-    int subSend1 = -1, subSend2 = -1;
-    int oscSend1[3] = { -1, -1, -1 }, oscSend2[3] = { -1, -1, -1 };
+    int oscOn[4] = { -1, -1, -1, -1 }, noiseOn = -1;
+    int oscDest[4] = { -1, -1, -1, -1 }, noiseDest = -1;
+    int oscSend1[4] = { -1, -1, -1, -1 }, oscSend2[4] = { -1, -1, -1, -1 };
     int noiseSend1 = -1, noiseSend2 = -1;
     int filterSend1[2] = { -1, -1 }, filterSend2[2] = { -1, -1 };
     int filterRouting = -1;
@@ -39,12 +38,8 @@ struct MixerRouteParams
         {
             MixerRouteParams p;
             auto idx = [] (const char* key) { return findParamIndex (hashKey (key)); };
-            p.subOn = idx ("sub.on");
-            p.subDest = idx ("sub.destination");
-            p.subSend1 = idx ("sub.bus1_send");
-            p.subSend2 = idx ("sub.bus2_send");
-            const char* const oscKeys[3] = { "osc1", "osc2", "osc3" };
-            for (int o = 0; o < 3; ++o)
+            const char* const oscKeys[4] = { "osc1", "osc2", "osc3", "osc4" };
+            for (int o = 0; o < 4; ++o)
             {
                 const std::string prefix (oscKeys[o]);
                 p.oscOn[o] = findParamIndex (hashKey ((prefix + ".on").c_str()));
@@ -95,9 +90,8 @@ inline MixerRouteState computeMixerRouteState (uint32_t rawSoloMask, uint32_t ra
     };
 
     MixerRouteState out {};
-    out.stripOn[0] = p.subOn < 0 || val (p.subOn, 1.0f) >= 0.5f;
-    for (int o = 0; o < 3; ++o)
-        out.stripOn[1 + o] = p.oscOn[o] < 0 || val (p.oscOn[o], 1.0f) >= 0.5f;
+    for (int o = 0; o < 4; ++o)
+        out.stripOn[static_cast<size_t> (o)] = p.oscOn[o] < 0 || val (p.oscOn[o], 1.0f) >= 0.5f;
     out.stripOn[4] = p.noiseOn < 0 || val (p.noiseOn, 1.0f) >= 0.5f;
     for (int s = 5; s < 10; ++s)
         out.stripOn[static_cast<size_t> (s)] = true; // filters (bypass only), buses, master stay active
@@ -137,13 +131,13 @@ inline MixerRouteState computeMixerRouteState (uint32_t rawSoloMask, uint32_t ra
     auto feedsFilter = [] (int dest, int f) noexcept { return dest == f || dest == 2 || dest == 5; };
 
     const int srcDest[5] {
-        choice (p.subDest), choice (p.oscDest[0]), choice (p.oscDest[1]), choice (p.oscDest[2]), choice (p.noiseDest)
+        choice (p.oscDest[0]), choice (p.oscDest[1]), choice (p.oscDest[2]), choice (p.oscDest[3]), choice (p.noiseDest)
     };
     const bool srcSend1[5] {
-        hasSend (p.subSend1), hasSend (p.oscSend1[0]), hasSend (p.oscSend1[1]), hasSend (p.oscSend1[2]), hasSend (p.noiseSend1)
+        hasSend (p.oscSend1[0]), hasSend (p.oscSend1[1]), hasSend (p.oscSend1[2]), hasSend (p.oscSend1[3]), hasSend (p.noiseSend1)
     };
     const bool srcSend2[5] {
-        hasSend (p.subSend2), hasSend (p.oscSend2[0]), hasSend (p.oscSend2[1]), hasSend (p.oscSend2[2]), hasSend (p.noiseSend2)
+        hasSend (p.oscSend2[0]), hasSend (p.oscSend2[1]), hasSend (p.oscSend2[2]), hasSend (p.oscSend2[3]), hasSend (p.noiseSend2)
     };
 
     bool f1Reached = f1Solo;

@@ -655,13 +655,13 @@ TEST (own_mixer_strip_peaks_follow_the_sources_and_decay)
     rig.note();
     for (int b = 0; b < 40; ++b)
         live = rig.block();
-    CHECK (live.stripPeak[1] > 0.3f && live.stripPeak[1] <= 1.0f);   // strip A
-    CHECK (live.stripPeak[2] == 0.0f && live.stripPeak[3] == 0.0f);  // B and C are off
-    CHECK (live.stripPeak[0] == 0.0f && live.stripPeak[4] == 0.0f);  // Sub and Noise are off
+    CHECK (live.stripPeak[0] > 0.3f && live.stripPeak[0] <= 1.0f);   // strip A (index 0)
+    CHECK (live.stripPeak[1] == 0.0f && live.stripPeak[2] == 0.0f && live.stripPeak[3] == 0.0f);  // B, C, D are off
+    CHECK (live.stripPeak[4] == 0.0f);                                // Noise is off
     CHECK (live.stripPeak[5] > 0.3f);                                 // the oscillator goes through filter 1 (the default destination)
     CHECK (live.stripPeak[9] > 0.3f && live.stripPeak[9] <= 1.0f);   // the master
     CHECK (live.stripPeak[7] == 0.0f && live.stripPeak[8] == 0.0f);  // nothing is sent to the buses
-    const float held = live.stripPeak[1];
+    const float held = live.stripPeak[0];
     // a louder oscillator reads higher
     {
         LfoRig loud ([&] (IEngine& e, ParamValues& v)
@@ -670,6 +670,7 @@ TEST (own_mixer_strip_peaks_follow_the_sources_and_decay)
             both (e, v, "osc1.level", 100.0f);
             both (e, v, "osc2.on", 0.0f);
             both (e, v, "osc3.on", 0.0f);
+            both (e, v, "osc4.on", 0.0f);
             both (e, v, "env1.attack", 2.0f);
             both (e, v, "env1.sustain", 100.0f);
         });
@@ -678,15 +679,16 @@ TEST (own_mixer_strip_peaks_follow_the_sources_and_decay)
         LiveValues l2;
         for (int b = 0; b < 40; ++b)
             l2 = loud.block();
-        CHECK (l2.stripPeak[1] > held);
+        CHECK (l2.stripPeak[0] > held);
     }
-    // the sub is switched on: its strip lights up
-    set (*rig.e, "sub.on", 1.0f);
-    set (*rig.e, "sub.level", 80.0f);
+    // Osc D (strip 3) is switched on: its strip lights up
+    set (*rig.e, "osc4.on", 1.0f);
+    set (*rig.e, "osc4.type", static_cast<float> (kOscTypeSub));
+    set (*rig.e, "osc4.level", 80.0f);
     rig.note();
     for (int b = 0; b < 40; ++b)
         live = rig.block();
-    CHECK (live.stripPeak[0] > 0.2f);
+    CHECK (live.stripPeak[3] > 0.2f);
     // the sends of the oscillator reach the buses
     set (*rig.e, "osc1.bus1_send", 100.0f);
     for (int b = 0; b < 40; ++b)
@@ -699,7 +701,7 @@ TEST (own_mixer_strip_peaks_follow_the_sources_and_decay)
     rig.e->process (&off2, 1, rig.l.data(), rig.r.data(), 256);
     for (int b = 0; b < 400; ++b)
         live = rig.block();
-    CHECK (live.stripPeak[9] < 0.05f && live.stripPeak[1] < 0.05f);
+    CHECK (live.stripPeak[9] < 0.05f && live.stripPeak[0] < 0.05f);
 }
 
 // The source strips are measured only while the display asks (IEngine::requestMeters). Against an engine that is asked every block (the behaviour before the request existed): the audio of both is

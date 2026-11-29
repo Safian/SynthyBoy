@@ -22,7 +22,7 @@ namespace own
     immutable object: the voices keep raw pointers into it, the engine frees it only when no block uses it any more. */
 struct ContentSet
 {
-    /** index 0 .. 2 = oscillator 1 .. 3, 3 = the noise source */
+    /** index 0 .. 3 = oscillator 1 .. 4, 4 = the noise source */
     struct Sample
     {
         bool valid = false;
@@ -32,11 +32,11 @@ struct ContentSet
         std::vector<float> manualSlices;                      // content.samples[].slices
         std::vector<sampleosc::SampleData::Onset> onsets;     // for the Auto slice mode
     };
-    Sample sample[4];
-    std::shared_ptr<const Wavetable> userTable[3];
-    std::unique_ptr<multisample::Instrument> instrument[3];
-    std::vector<float> remap[3][4];                           // 257 points or empty (identity)
-    std::vector<float> specFilterX[3], specFilterY[3];        // the drawn spectral filter mask (empty = flat)
+    Sample sample[5];
+    std::shared_ptr<const Wavetable> userTable[4];
+    std::unique_ptr<multisample::Instrument> instrument[4];
+    std::vector<float> remap[4][4];                           // 257 points or empty (identity)
+    std::vector<float> specFilterX[4], specFilterY[4];        // the drawn spectral filter mask (empty = flat)
     std::vector<float> shaper[2], shaperInt[2];               // the X-Shaper curves A and B: 513 points, and their cumulative integral (513 values); empty = the identity
     /** The impulse response of Convolve (content.impulses[0]): interleaved stereo float frames. Shared so a rebuild running on the helper thread keeps it alive. */
     struct Impulse

@@ -676,7 +676,7 @@ TEST (ownv_voice_control_noise_detune_and_random_tenfold)
     store.add ("voice", "tone.wav", encodeWav (tone.data(), nullptr, tone.size(), 48000, 16));
     StateContent content;
     ContentFileRef ref; ref.pack = "voice"; ref.file = "tone.wav"; ref.name = "tone";
-    attachSample (content, 4, ref, 48000, static_cast<int> (tone.size()), 1);
+    attachSample (content, kNoiseSampleOsc, ref, 48000, static_cast<int> (tone.size()), 1);
     auto render = [&] (float step, float depth, bool ten, bool target, bool keytrack, bool sample = true, float pitch = 0)
     {
         auto e = make(); sinePatch (*e);
@@ -1665,7 +1665,7 @@ TEST (ownv_sub_type_matches_sub_table_and_ignores_unison_warp_morph_frame_mod_ra
         }
         const double dbDelta = 10.0 * std::log10 (sqNew / std::max (sqOld, 1e-12));
         CHECK (std::fabs (dbDelta) <= 0.01);
-        CHECK (maxDiff <= 1.0e-5);
+        CHECK (maxDiff <= 3.0e-5);   // 1 int16 LSB across 6-frame kWavetableSub (~2.69e-5); wf 1 is 0
     }
 
     // 2. Controls that MUST have NO effect for type == Sub (on Osc 1..4):

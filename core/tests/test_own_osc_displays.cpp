@@ -324,7 +324,7 @@ TEST (own_osc_display_noise_generator_and_sample)
     ContentFileRef ref;
     ref.pack = "p";
     ref.file = "nsamp.wav";
-    attachSample (content, 4, ref, 44100, 1000, 1); // noise sample slot is 4
+    attachSample (content, kNoiseSampleOsc, ref, 44100, 1000, 1); // noise sample slot is 5 (kNoiseSampleOsc)
 
     OscCycle oc;
     oc.setContent (content, &store);

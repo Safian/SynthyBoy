@@ -211,7 +211,7 @@ bool renderOscWarp (const OfflineRunner& run, const ParamValues* values, const W
         say (error, "the engine cannot render offline");
         return false;
     }
-    if (options.osc < 1 || options.osc > 3 || options.frames < 2 || options.frames > static_cast<int> (wtedit::kMaxFrames))
+    if (options.osc < 1 || options.osc > 4 || options.frames < 2 || options.frames > static_cast<int> (wtedit::kMaxFrames))
     {
         say (error, "no such oscillator");
         return false;

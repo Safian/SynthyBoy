@@ -24,7 +24,7 @@ enum Source : int
     kSrcMacro5 = 29,         // .. 32
     kSrcLfo9 = 33, kSrcLfo10,
     kSrcLift = 35, kSrcSlide, kSrcOctNote, kSrcPolyAftertouch, kSrcStereo, kSrcVoiceIndex, kSrcVoiceMod1, kSrcVoiceMod2,
-    kSrcOscA = 43, kSrcOscB, kSrcOscC, kSrcNoise, kSrcSub, kSrcFilter1, kSrcFilter2,
+    kSrcOscA = 43, kSrcOscB, kSrcOscC, kSrcOscD, kSrcNoise, kSrcFilter1, kSrcFilter2,
     kSrcActiveVoices = 50, kSrcNoteOnAlt1, kSrcNoteOnAlt2, kSrcNoteOnRand2, kSrcNoteOnRandDiscrete, kSrcReleaseVelocity, kSrcExpressionX, kSrcFixed,
     kNumSourceIds = 58
 };

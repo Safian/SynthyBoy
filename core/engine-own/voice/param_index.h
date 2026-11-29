@@ -18,6 +18,7 @@ struct OscIdx
     int keyLow, keyHigh, velLow, velHigh, type;
     int fixedPitch, transposeSnap, phaseLegato, phaseMemory, keyFold, keyWarp;   // the options of the oscillator options page
     int filterBlend, bus1Send, bus2Send;
+    int lowestOnly;
 };
 
 struct SubIdx
@@ -69,7 +70,7 @@ struct VoiceCtlIdx
     int length;
     int step[8][6];  // pan, detune, cutoff, env, mod1, mod2
     int randPan, randCutoff, randEnv, randDetune, rand10x, scaleEnv, scaleLfo, scaleLfoMode;
-    int osc[5];      // A, B, C, noise, sub
+    int osc[5];      // A, B, C, D (voicectl.osc.sub), noise
 };
 
 /** Positions in paramTable() of every key the engine reads (-1 when a key does not exist). Built once, immutable. */

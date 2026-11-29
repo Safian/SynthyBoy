@@ -698,25 +698,25 @@ TEST (own_mixer_solo_routing_and_suppression)
     CHECK (line440Base > 0.05);
     CHECK (line880Base > 0.05);
 
-    // Solo Osc 1 (strip 1): Osc 1 plays, Osc 2 is silenced
-    e->setMixerSolo (1, true);
-    CHECK (e->mixerSolo (1) == true);
+    // Solo Osc 1 (strip 0): Osc 1 plays, Osc 2 is silenced
+    e->setMixerSolo (0, true);
+    CHECK (e->mixerSolo (0) == true);
     auto rSolo1 = sbtest::render (*e, { sbtest::noteOn (0, 69) }, static_cast<int> (0.5 * kSr), 256);
     double line440Solo1 = line (rSolo1.left, 0.2, 0.45, 440.0);
     double line880Solo1 = line (rSolo1.left, 0.2, 0.45, 880.0);
     CHECK (line440Solo1 > 0.05);
     CHECK (db (line880Solo1, line880Base) < -60.0);
 
-    // Additive Solo: Also solo Osc 2 (strip 2) -> both play
-    e->setMixerSolo (2, true);
+    // Additive Solo: Also solo Osc 2 (strip 1) -> both play
+    e->setMixerSolo (1, true);
     auto rSoloBoth = sbtest::render (*e, { sbtest::noteOn (0, 69) }, static_cast<int> (0.5 * kSr), 256);
     CHECK (line (rSoloBoth.left, 0.2, 0.45, 440.0) > 0.05);
     CHECK (line (rSoloBoth.left, 0.2, 0.45, 880.0) > 0.05);
 
     // Clear solo
     e->clearMixerSolo();
+    CHECK (e->mixerSolo (0) == false);
     CHECK (e->mixerSolo (1) == false);
-    CHECK (e->mixerSolo (2) == false);
 }
 
 TEST (own_mixer_solo_filter_preserves_feeders)
@@ -764,9 +764,9 @@ TEST (own_mixer_mute_silences_without_mutating_params)
     const auto* pOn = findParamByKey ("osc1.on");
     CHECK (pLevel != nullptr && pOn != nullptr);
 
-    // Mute Osc 1 (strip 1)
-    e->setMixerMute (1, true);
-    CHECK (e->mixerMute (1) == true);
+    // Mute Osc 1 (strip 0)
+    e->setMixerMute (0, true);
+    CHECK (e->mixerMute (0) == true);
 
     // Parameters in state/preset table MUST NOT be mutated
     CHECK (std::fabs (e->getParam (pLevel->id) - 75.0f) < 1.0e-3f);
@@ -776,8 +776,8 @@ TEST (own_mixer_mute_silences_without_mutating_params)
     CHECK (rms (rMute.left, 0.2, 0.45) < 1.0e-5);
 
     // Unmute restores audio
-    e->setMixerMute (1, false);
-    CHECK (e->mixerMute (1) == false);
+    e->setMixerMute (0, false);
+    CHECK (e->mixerMute (0) == false);
     auto rUnmute = sbtest::render (*e, { sbtest::noteOn (0, 69) }, static_cast<int> (0.5 * kSr), 256);
     CHECK (rms (rUnmute.left, 0.2, 0.45) > 0.05);
 }
@@ -815,8 +815,8 @@ TEST (own_mixer_disabled_source_no_false_solo)
     set (*e, "osc1.level", 100.0f);
     set (*e, "osc2.on", 0.0f);   // Osc 2 is powered off
 
-    // Solo the powered-off Osc 2 (strip 2)
-    e->setMixerSolo (2, true);
+    // Solo the powered-off Osc 2 (strip 1)
+    e->setMixerSolo (1, true);
 
     // Osc 1 should NOT be silenced because effective solo suppresses false solo on inactive sources
     auto r = sbtest::render (*e, { sbtest::noteOn (0, 69) }, static_cast<int> (0.5 * kSr), 256);
@@ -988,8 +988,8 @@ TEST (own_mixer_solo_source_routed_through_filter_preserves_bus_and_serial_outpu
     set (*e, "filter1.bus1_send", 100.0f); // Filter 1 sends to Bus 1
     set (*e, "bus1.destination", 0.0f);    // Bus 1 to Main
 
-    // Solo Osc 1 (strip 1)
-    e->setMixerSolo (1, true);
+    // Solo Osc 1 (strip 0)
+    e->setMixerSolo (0, true);
     auto rSoloOscBus = sbtest::render (*e, { sbtest::noteOn (0, 69) }, static_cast<int> (0.5 * kSr), 256);
     // In flawed code, runBus only checked send1(pi.osc[0].bus1Send) which was 0, so busSoloGain was 0!
     CHECK (line (rSoloOscBus.left, 0.2, 0.45, 440.0) > 0.05);
@@ -1017,10 +1017,10 @@ TEST (own_mixer_solo_source_routed_through_filter_preserves_bus_and_serial_outpu
     set (*e, "osc2.transpose", 12.0f);
     set (*e, "osc2.destination", 3.0f);
 
-    // Solo Osc 1 (strip 1):
+    // Solo Osc 1 (strip 0):
     // In flawed code, at Filter 2 feederSolo only checked (effectiveSolo & (1u << 5)),
     // so Filter 2 muted its downstream output!
-    e->setMixerSolo (1, true);
+    e->setMixerSolo (0, true);
     auto rSoloSerial = sbtest::render (*e, { sbtest::noteOn (0, 69) }, static_cast<int> (0.5 * kSr), 256);
     CHECK (line (rSoloSerial.left, 0.2, 0.45, 440.0) > 0.05);
     CHECK (db (line (rSoloSerial.left, 0.2, 0.45, 880.0), 0.707) < -60.0);

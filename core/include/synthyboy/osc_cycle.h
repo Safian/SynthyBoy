@@ -61,7 +61,7 @@ public:
 
     struct Request
     {
-        int osc = 1;                                       // 1 .. 3: osc 1..3, 4: noise source
+        int osc = 1;                                       // 1 .. 4: osc 1..4, 5: noise source
         int note = 60;                                     // MIDI note for multisample zone selection (default 60)
         std::optional<float> framePercent;                 // oscN.frame, plain percent 0 .. 100 (e.g. the modulated value of the readout)
         std::optional<float> warpAmountPercent[2];         // oscN.warp.amount / oscN.warp2.amount
@@ -99,7 +99,7 @@ public:
     void setPreparedContent (std::shared_ptr<const own::ContentSet> prepared);
     void setContent (const StateContent& content, const IContentStore* store);
 
-    /** Table indices (IEngine::setReadoutTargets order) of oscN.frame, oscN.warp.amount, oscN.warp2.amount, oscN.morph.amount; -1 for an oscillator other than 1 .. 3. */
+    /** Table indices (IEngine::setReadoutTargets order) of oscN.frame, oscN.warp.amount, oscN.warp2.amount, oscN.morph.amount; -1 for an oscillator other than 1 .. 4. */
     static void readoutIndices (int osc, int out[4]) noexcept;
 
     /** Legacy call: writes kSamples values (one cycle). For backwards compatibility with single-cycle displays.

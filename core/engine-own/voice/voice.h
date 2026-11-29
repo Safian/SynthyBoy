@@ -75,7 +75,7 @@ struct TickGlobals
     uint32_t* chokeCounter = nullptr;        // [4]
     const int* switchKey = nullptr;          // [4] last key switch of the multisample instrument of each oscillator, -1 = default
     const Wavetable* const* wtResolved = nullptr; // [4] the built-in table each oscillator plays in this block (OwnEngine: the chosen one when built, else the one it had); null: the voice looks the choice up itself
-    const int* userSpecSlot = nullptr;           // [3] OwnEngine user wavetable spectrum request slots (for lock-free background spectrum requests)
+    const int* userSpecSlot = nullptr;           // [4] OwnEngine user wavetable spectrum request slots (for lock-free background spectrum requests)
     bool lazySpectra = false;                    // true when background wavetable builder is active to build spectra off the audio thread
     float padPressureToCutoff = 0.0f;        // MPC shell: depth of the pad pressure to Filter 1 cutoff layer, 0 = off, 1 = kPadPressureSemitones at full pressure
     uint32_t mixerSoloMask = 0;
@@ -101,7 +101,7 @@ struct MixOut
 {
     float* l[4];
     float* r[4];
-    /** The level meters of the mixer (one per strip: Sub, A, B, C, Noise, Filter 1, Filter 2): every voice ADDS the square of the peak of its source's mono output over this chunk to srcSq[strip] (a power sum: the
+    /** The level meters of the mixer (one per strip: A, B, C, D, Noise, Filter 1, Filter 2): every voice ADDS the square of the peak of its source's mono output over this chunk to srcSq[strip] (a power sum: the
         voices are uncorrelated; for one voice it is exactly its peak). null: nobody listens. */
     float* srcSq = nullptr;
     // Optional fixed-size per-strip stereo sums, owned/cleared by the engine for this chunk.
@@ -266,7 +266,7 @@ private:
     {
         int dest = 0, wtChoice = 0, pmode = 0, ratioSrc = -1, transposeSnap = 0, voicesRaw = 1, stack = 0, stackRepeat = 0, mode = 0, law = 0, morphType = 0, remapSlot = 0;
         int warp[2] = {};
-        float blend = 0, send[2] = {}, fixedNote = 0, coarseSemis = 0, transpose = 0, tune001 = 0, frame = 0, frameSpread = 0, level = 0, pan = 0, panRight = 0, detuneSemis = 0, curve = 0,
+        float blend = 0, send[2] = {}, fixedNote = 0, coarseSemis = 0, rawCoarseSemis = 0, transpose = 0, tune001 = 0, frame = 0, frameSpread = 0, level = 0, pan = 0, panRight = 0, detuneSemis = 0, curve = 0,
               blendShape = 0, spread = 0, uniBlend = 0, morphAmount = 0, morphSpread = 0, remapRise = 0, remapFall = 0;
         float warpAmount[2] = {}, warpPhase[2] = {}, warpSpread[2] = {};
         bool env1 = true, track = true, bendTrack = true, smooth = false, remapOn = false;
@@ -377,11 +377,11 @@ private:
     LibOsc lib[4];
     float remapCur[4] = {};
     bool remapInit[4] = {};
-    float pitchTap[5] = {};   // pitch of oscillators 1 .. 3 (0..2), Sub (3), and oscillator 4 (4) of the last period (Ratio SRC)
-    bool pitchTapOn[5] = {};
+    float pitchTap[4] = {};   // pitch of oscillators 1 .. 4 (0..3) of the last period (Ratio SRC)
+    bool pitchTapOn[4] = {};
     OscTick oscTick[4], subTick;
     float oscMono[4][kControlPeriod] = {};
-    float extMono[4][kControlPeriod] = {};   // Noise, Sub, Filter 1, Filter 2 of the last chunk: the modulators of the warps from those sources
+    float extMono[4][kControlPeriod] = {};   // Noise, (unused), Filter 1, Filter 2 of the last chunk: the modulators of the warps from those sources
     float noiseState[2][4] = {}; // left and right generator
     Rng noiseRng;
     sampleosc::SampleVoice noiseSv;   // noise.type = Sample: the content sample of the noise source
@@ -398,7 +398,7 @@ private:
     float oscBlend[4] = {}, oscSend[4][2] = {}, subBlend = 0.0f, subSend[2] = {}, noiseBlend = 0.0f, noiseSend[2] = {}, filtSend[2][2] = {};
     bool oscEnv1[4] = { true, true, true, true };
     bool oscOn[4] = { true, false, false, false };
-    uint32_t missingBits = 0;   // bit o: oscillator o is of a file type and has no file (it plays its built-in wavetable)
+    uint32_t missingBits = 0;   // bits 0..2 = osc 1..3 missing sample/inst, bit 8 = osc 4 missing sample/inst
     bool oscWarpOnly[4] = {};   // out of its key range with Key Warp on: the oscillator runs (its signal warps the others) but is not heard
     FilterUnit filt[2];
     FilterSettings filtSet[2];
