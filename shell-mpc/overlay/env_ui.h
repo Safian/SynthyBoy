@@ -59,7 +59,6 @@ public:
         kGraph = 3, kTargets = 4,
         kDial = 100,                        // 100 + dial index: the dials (the compact view and the full screen share the ids)
         kBeats = 130, kLegato,
-        kDialBeats = 140,                   // 140 + dial index: the rows of the time dials in beats
         kTargetsBack = 150, kTargetsPage, kTargetsAdd, kTargetsRow = 160,    // 160 + 4 * row + (0 depth, 1 polarity, 2 bypass, 3 remove)
         kModsBack = 600, kModsRow = 610, kModsAddStep = 660, kModsAdd, kModsPage,
         kList = 700, kListBackdrop, kListHeader
@@ -263,7 +262,9 @@ public:
     {
         if (hostBackground())
         {
-            drawNativeMarkerCovers (sb, "env1");
+            char name[8];
+            std::snprintf (name, sizeof name, "env%d", std::clamp (pageEnv_, 1, kEnvs));
+            drawNativeMarkerCovers (sb, name);   // the shown tab's own covers
             fullGraph_.draw (sb);
             return;
         }
@@ -450,8 +451,6 @@ public:
         nativeGestureBlocked_ = false;
         nativeHold_ = false;
     }
-    /** The page went off the screen: nothing of this page stays open on the compact view (the list of the selector is the host's). */
-    void closePopups() {}
 
     // ---- access
     CompactView& compact() noexcept { return compactView_; }
@@ -516,10 +515,8 @@ public:
         else
             uibind::leaveSelector (uibind::SelKind::Env, v);
     }
-    /** The four targets of the ADSR group of the compact view (the Play view maps the groups of the three thirds together) and its block of knobs. */
+    /** The four targets of the ADSR group of the compact view (the Play view maps the groups of the three thirds together). */
     void compactTargets (int* t) const noexcept { for (int i = 0; i < 4; ++i) t[i] = paramOfSlot (i); }
-    void setCompactBlock (int block) noexcept { compactBlock_ = block; }
-    int compactBlock() const noexcept { return compactBlock_; }
 
 private:
     using ModRow = uibind::ModRow;
@@ -529,7 +526,6 @@ private:
         kDial + kACurve, kDial + kDCurve, kDial + kRCurve, kDial + kDelay, kDial + kHold, kBeats, kLegato,
     };
     static_assert (std::size (kNativeScalarIds) == nativeui::env::TagCount);
-    static constexpr int kGroundX0 = 434, kGroundX1 = 848;
 
     bool native() const noexcept { return page_; }
     /** The slot of a control id (-1: none): the dials 100 .. 108, BEATS 130, RETRIG 131. */
@@ -1385,7 +1381,7 @@ private:
     uint64_t selectorGeneration_ = 0;
     int pageEnv_ = 0;                    // the page of a tab: the envelope of the sub-tab (1 .. 6); 0 in the compact view of the Play page
     bool gestureDown_ = false, otherOpen_ = false, configured_ = false, modsDirty_ = true, beats_ = false, nativeGround_ = false;
-    int w_ = 1280, h_ = 800, sel_ = 1, highlight_ = 1, stackDepth_ = 0, pageTop_ = 0, pageSig_ = 0, underList_ = 0, selectedSource_ = ui::kNoSource, numTargets_ = 0, targetsPageIndex_ = 0, activeGroup_ = 0, compactBlock_ = -1;
+    int w_ = 1280, h_ = 800, sel_ = 1, highlight_ = 1, stackDepth_ = 0, pageTop_ = 0, pageSig_ = 0, underList_ = 0, selectedSource_ = ui::kNoSource, numTargets_ = 0, targetsPageIndex_ = 0, activeGroup_ = 0;
     int param_[kRowsPerEnv] = {};        // the engine parameter index of every row of the selected envelope (-1: none)
     uint8_t targetMask_ = 0;
     char targetLines_[3][40] = {};
