@@ -338,6 +338,26 @@ audioMasterAutomate(100, normalizedValue);
 
 ---
 
+## Issue 8: MenuOverlay shows no item names for an external VST2 plugin, also in the SDK's own SimpleSynth example
+
+- **MPC Model & Firmware:** MPC Key 61, MPC 3.10.1.12 (measured 2026-11-29). The same empty rows were seen for our plugin on the MPC XL (2026-11-26); the SimpleSynth control was run on the Key 61 only.
+- **What the docs / validator say:**
+  `docs/ui-reference.md` section 6.11 (*"MenuOverlay (well-trodden)"*): *"A full-screen list of the parameter's choices. Only useful with a parameter that has discrete steps, i.e. one listed in `replacementStrings`."* Section 6.8 adds: *"Prefer a `replacementStrings` entry plus a `Slider`/`Label` that opens a `MenuOverlay` (6.11), which is what the bundled skins do."* The example `examples/SimpleSynth/ui.json` uses exactly this (`{ "param": "LFO Shape", "widget": "slider", "overlay": "menu" }`).
+- **What was observed:**
+  1. The official example, built and installed as `MPC SDK Examples - VST - Simple Synth`: on the LFO tab a double tap on `LFO SHAPE` opens the left drawer titled "LFO SHAPE" with a check mark at the top and NO item text in any row.
+  2. Our plugin with a bare `MenuOverlay` definition shaped as in section 6.9 / 6.11 (no extra children, both `version` keys, the `Focus Lost` action, transparent background), opened for an automatable choice parameter that has 27 names in `replacementStrings`: the drawer opens with the parameter name as its title, a check mark and a scroll bar; NO item text; a tap on a row changes nothing visible and does not close the drawer; a tap beside the drawer closes it without a change.
+  3. Reporting that parameter exactly as `framework/mpc_plugin.h` does (`kVstParameterUsesIntegerMinMax | kVstParameterUsesIntStep`, `stepInteger` and `largeStepInteger` 1, `label` / `shortLabel`) changes nothing.
+  The bundled AIR instruments whose skins use `comboBox` / `MenuOverlay` with names (Hype, TubeSynth) are not external VST2 plugins (community finding, open-mpc `docs/NOTES.md`, "Native picker (menu overlay): not available to VST2", tested 2026-09-24), so they do not show that the path works for a plugin built with this SDK.
+- **Minimal reproduction:**
+  Build and install `examples/SimpleSynth` unchanged, load it on a plugin track, open the LFO tab and double tap `LFO SHAPE`. Expected by the documentation: the list of the LFO shapes (Sine, ...). Seen: an empty drawer with a check mark.
+- **Effect on a developer:**
+  A plugin cannot offer a choice of more than a handful of values through the host's own scrolling list. Every list has to be rebuilt from fixed skin cells and driven by the plugin (paged, no scrolling), or replaced by image-button selectors.
+- **Suggested doc or validator change:**
+  Either make `MenuOverlay` list the `replacementStrings` of an external plugin's parameter (the documented behaviour), or mark section 6.11 as not working for plugins built with the SDK on firmware 3.10.1.12, remove the recommendation in section 6.8, and change the SimpleSynth example so that it does not ship a control that opens an empty list. A validator warning for a `MenuOverlay` bound to a plugin parameter would save the debugging time.
+- **Evidence kept locally:** screenshots of the three cases and the probe skin files (`.hw-local/mpc-perf/key61-hostlist-probe-20261129/`); measured facts in `docs/dsp-knowledge/skin-host-behaviour.md` (last section).
+
+---
+
 ## Not included (no measured statement found)
 
 The following topics were investigated against the measured hardware facts in `docs/MPC.md`, but no hardware measurements were found in the repository documentation:
