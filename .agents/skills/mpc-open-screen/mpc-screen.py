@@ -10,7 +10,7 @@
   mpc-screen.py photo OUT         only the picture of what is on screen now
   mpc-screen.py status            what is on screen: the plugin screen, the project selector, or unknown
   mpc-screen.py list              every screen with its tab name, footer key and sub-tab
-  --device k61|xl                 before the command (default: MPC_DEVICE or k61); the xl profile is NOT verified on the device yet
+  --device k61|xl                 the device (default: MPC_DEVICE or k61); both profiles are checked on their device
 
 Every step is checked: the plugin's own status file (/tmp/synthyboy-overlay-status.txt: `state`, `view`) says which screen is shown,
 and the project selector is recognised from a screenshot (compared with select-project-ref.png next to this file). If the device
@@ -55,7 +55,7 @@ PROFILES = {
     },
     "xl": {
         "host": os.environ.get("XL_HOST", "root@192.168.0.126"),
-        "verified": True,                # screens, footer reading and photo checked on the XL (2026-11-29); the project selector is not (no reference picture)
+        "verified": True,                # checked on the XL (2026-11-29): the project selector, opening the project, screens, footer reading, photo
         "rotation": "ccw90",             # the XL panel is mounted the other way round (status file: rotation 270)
         "footer_x": (107, 319, 532, 745, 958, 1172),
         "key_y": 770,
