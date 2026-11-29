@@ -80,7 +80,7 @@ LOOKS = ("flat", "shaded", "active", "ghost")
 
 
 def action_art(*, icon=None, text=None, width=None, colour=_style_color("text.icon"), height=None, look=None):
-    """A native action button face: a text label or an icon (power, close) on its box.
+    """A native action button face: a text label or an icon (power, close, trash, move_left, move_right) on its box.
 
     height: None keeps the 48 px face every skin button uses; 32 / 40 / 48 / 56 take their `button.size.<px>`
             tokens (font, radius, text padding) and scale the icon about the box centre.
@@ -158,6 +158,16 @@ def action_art(*, icon=None, text=None, width=None, colour=_style_color("text.ic
         half = geometry['half']
         stroke([(cx - half, cy - half), (cx + half, cy + half)], geometry['stroke'])
         stroke([(cx + half, cy - half), (cx - half, cy + half)], geometry['stroke'])
+    elif icon == "trash":
+        geometry = art['trash']
+        stroke(geometry['lid'], geometry['stroke'])
+        stroke(geometry['handle'], geometry['stroke'])
+        stroke(geometry['body'], geometry['stroke'])
+        for rib in geometry['ribs']:
+            stroke(rib, geometry['stroke'])
+    elif icon in ("move_left", "move_right"):
+        geometry = art[icon]
+        stroke(geometry['points'], geometry['stroke'])
     elif text:
         pen.text((image.width / 2, image.height / 2), text, font=font, fill=colour, anchor="mm")
     else:
