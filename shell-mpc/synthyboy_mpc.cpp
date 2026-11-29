@@ -489,7 +489,7 @@ struct PluginInstance
         void setNativeFxCells (int layout, const nativeui::FxCell* cells) noexcept override
         {
             std::lock_guard<std::recursive_mutex> guard (inst.fxPresentationMutex);
-            inst.nativeFxCells.publish (layout, cells);
+            inst.nativeFxCells.publish (layout, cells, ! inst.fxPublishReadOnly);
         }
         bool takeNativeFxCell (int slot, const nativeui::FxCell& expected, float& value) noexcept override
         {
@@ -498,7 +498,7 @@ struct PluginInstance
         void setNativeFxChoices (const nativeui::ChoiceSlot* choices, int count) noexcept override
         {
             std::lock_guard<std::recursive_mutex> guard (inst.fxPresentationMutex);
-            inst.nativeFxChoices.publish (choices, count);
+            inst.nativeFxChoices.publish (choices, count, ! inst.fxPublishReadOnly);
         }
         bool takeNativeFxChoice (int index, const nativeui::ChoiceSlot& expected, float& value) noexcept override
         {
@@ -507,7 +507,7 @@ struct PluginInstance
         void setNativeFxHeader (const nativeui::fxheader::State& state) noexcept override
         {
             std::lock_guard<std::recursive_mutex> guard (inst.fxPresentationMutex);
-            inst.nativeFxHeader.publish (state, inst.stateGeneration.load (std::memory_order_acquire));
+            inst.nativeFxHeader.publish (state, inst.stateGeneration.load (std::memory_order_acquire), ! inst.fxPublishReadOnly);
         }
         bool takeNativeFxHeader (int field, const nativeui::fxheader::State& state, float& value) noexcept override
         {
@@ -516,7 +516,7 @@ struct PluginInstance
         void setNativeFxChain (const nativeui::fxchain::State& state) noexcept override
         {
             std::lock_guard<std::recursive_mutex> guard (inst.fxPresentationMutex);
-            inst.nativeFxChain.publish (state, inst.stateGeneration.load (std::memory_order_acquire));
+            inst.nativeFxChain.publish (state, inst.stateGeneration.load (std::memory_order_acquire), ! inst.fxPublishReadOnly);
         }
         bool takeNativeFxChain (int field, const nativeui::fxchain::State& state, float& value) noexcept override
         {
@@ -525,7 +525,7 @@ struct PluginInstance
         void setNativeFxBands (const nativeui::fxbands::State& state) noexcept override
         {
             std::lock_guard<std::recursive_mutex> guard (inst.fxPresentationMutex);
-            inst.nativeFxBands.publish (state, inst.stateGeneration.load (std::memory_order_acquire));
+            inst.nativeFxBands.publish (state, inst.stateGeneration.load (std::memory_order_acquire), ! inst.fxPublishReadOnly);
         }
         bool takeNativeFxBands (int handle, const nativeui::fxbands::State& state, float& value) noexcept override
         {
@@ -1721,6 +1721,7 @@ struct PluginInstance
     // publish complete banks here. Host parameter reads and audio callbacks never lock.
     std::mutex playPresentationMutex;
     std::atomic<bool> preparedOscDue { false }, preparedEnvLfoDue { false };
+    bool fxPublishReadOnly = false;   // guarded by fxPresentationMutex: prepareFxPresentation() publishes the FX banks with interactive = false
     std::recursive_mutex fxPresentationMutex;   // one writer at a time into the FX banks: the overlay thread and prepareFxPresentation()
     std::atomic<bool> preparedFxDue { false };
     nativeui::playenvlfo::Bank nativePlayEnvLfo;
@@ -2484,7 +2485,12 @@ struct PluginInstance
         if (! nativeFxChain.suspended() && nativeFxChain.value (nativeui::fxchain::View) > 0.0f)
             return;
         auto fx = std::make_unique<ov::FxUi>();
-        fx->prepareSnapshot (overlayView);
+        synthyboy::LiveValues liveValues;
+        ov::page::Input in;
+        in.live = overlayView.live (liveValues) ? &liveValues : nullptr;
+        fxPublishReadOnly = true;
+        fx->prepareSnapshot (overlayView, in);
+        fxPublishReadOnly = false;
         overlayView.suspendNativeFx();
         preparedFxDue.store (true, std::memory_order_release);
     }

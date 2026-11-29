@@ -323,6 +323,16 @@ if(NOT CMAKE_CROSSCOMPILING)
     target_compile_options(choice_list_host PRIVATE -Wall -Wextra -Wpedantic)
     add_test(NAME choice_list_host COMMAND choice_list_host)
 
+    # The ONE retargeted native FX header (fxheader::): VST properties, values, display strings, panel choice lists, read-only cache, cold pre-population.
+    add_executable(fx_panel_props_host EXCLUDE_FROM_ALL tests/fx_panel_props_host.cpp)
+    target_include_directories(fx_panel_props_host PRIVATE
+        "${MPC_SDK_DIR}/framework"
+        "${CMAKE_CURRENT_SOURCE_DIR}")
+    target_link_libraries(fx_panel_props_host PRIVATE synthyboy_core Threads::Threads ${CMAKE_DL_LIBS})
+    target_compile_features(fx_panel_props_host PRIVATE cxx_std_17)
+    target_compile_options(fx_panel_props_host PRIVATE -Wall -Wextra -Wpedantic)
+    add_test(NAME fx_panel_props_host COMMAND fx_panel_props_host)
+
     # Host <-> engine index bijection (host_param_map.h): legacy bases fixed, reused sub.* slots -> osc4.*, new params in tail >= 4084.
     add_executable(host_index_map_host EXCLUDE_FROM_ALL tests/host_index_map_host.cpp)
     target_include_directories(host_index_map_host PRIVATE
