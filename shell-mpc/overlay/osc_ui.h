@@ -154,7 +154,7 @@ public:
     enum Id : int
     {
         kPower = 2, kRoute, kInstances,
-        kBasic = 100,                       // the first Q group's parts: selector, source stepper, dropdown, OCT (Sub), FILTER, SOUND of the noise, PAN, LEVEL (compact view) = 100 .. 107
+        kBasic = 100,                       // the first Q group's parts: selector, source (102 reserved: was BROWSE), OCT (Sub), FILTER, SOUND of the noise, PAN, LEVEL (compact view) = 100 .. 107
         kTuneOct = 110, kTuneSem = 111, kTuneFin = 112, kTuneCrs = 113, kTuneTrack = 114, kRetired115 = 115, kWavePhase, kWaveRandom, kWaveMap,   // OCT, SEM, FIN, CRS, TRACK of the full screen (115: the id of the removed MORE button, reserved)
         kSpecLoad = 790, kSpec = 800,       // the LOAD button of an empty sample type; 800 + i: the controls of a detail page of osc_spec_page.h
         kPanel = 200,                       // 200 + PanelSlot: the parts of the full screen's bottom band (and the position knob, the Sub's CRS and PHASE, the noise's KIND and STEREO of its top row)
@@ -1319,7 +1319,6 @@ public:
             case kWaveMap: return n::AbcOffset;
             case kBasic: return n::AbcType;
             case kBasic + 1: return n::AbcSource;
-            case kBasic + 2: return n::AbcBrowse;
             case kTuneOct: return n::AbcOctave;
             case kTuneSem: return n::AbcTuneSem;
             case kTuneFin: return full_.hasNativeTune() && item.full && item.id == kTuneFin ? n::AbcTuneFin : n::AbcFine;
@@ -1583,7 +1582,6 @@ private:
         const bool contentType = kind != oscmodel::Kind::Wavetable;
         const bool tableType = kind == oscmodel::Kind::Wavetable;
         bind (main_, kBasic + 1, contentType ? T::Source : T::Table, tableType ? "wavetable" : "", "SOURCE");
-        bind (main_, kBasic + 2, T::Inert, "", "BROWSE");
     }
 
     /** The full screen's rows and their bindings: the top row (the first Q group) and the bottom band. Level, pan and destination are not here (read-only indicator, the Mixer is their home). */
@@ -1857,7 +1855,6 @@ private:
                 case kRoute: c.rect = cl_.route; break;
                 case kBasic + 0: case kBasic + 5: c.rect = cl_.first; break;
                 case kBasic + 1: case kBasic + 3: case kBasic + 4: c.rect = cl_.second; break;
-                case kBasic + 2: c.shown = false; break;
                 case kBasic + 6: c.rect = cl_.pan; break;
                 case kBasic + 7: c.rect = cl_.level; break;
                 default: break;
@@ -1873,8 +1870,7 @@ private:
         {
             case kPower: c.rect = L.power; c.shown = ! full_.hasNativePower(); return;
             case kBasic + 0: c.rect = L.tSelector; c.shown = ! noise; return;
-            case kBasic + 1: c.rect = L.tSourceStepper; return;
-            case kBasic + 2: c.rect = L.tSourceDropdown; return;
+            case kBasic + 1: c.rect = L.tSource; return;
             case kWavePhase: c.rect = L.tStartPhase; c.shown = waveTools || phaseTools; return;   // the PHASE block: PHASE (wavetable, sample, spectral), RAND (wavetable, multisample)
             case kWaveRandom: c.rect = L.tRandomPhase; c.shown = waveTools || randTools; return;
             case kWaveMap: c.rect = L.tWaveMap; c.shown = waveTools; return;
@@ -2581,7 +2577,7 @@ private:
                     else
                         browserUp();
                     return;
-                case kBasic + 1: case kBasic + 2:
+                case kBasic + 1:
                 {
                     const Item* src = item (kBasic + 1);
                     if (src != nullptr && src->type == T::Source) openBrowser (stack, v);

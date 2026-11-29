@@ -20,7 +20,7 @@ enum SettingsView { SettingsHidden, SettingsSub, SettingsNoise, SettingsNoiseSam
                     kLastSettings = SettingsMultisample };
 enum SettingsKind { SettingsDial = 1, SettingsToggle, SettingsMenu, SettingsNumber, SettingsPhase,
                     SettingsSource, SettingsAction, SettingsOctave, SettingsType, SettingsVoices };
-enum AbcSetting { AbcType, AbcSource, AbcBrowse, AbcOctave, AbcFine, AbcUnisonDetail, AbcUnisonCount, AbcDetune,
+enum AbcSetting { AbcType, AbcSource, AbcReservedBrowse, /* reserved: was AbcBrowse, Parameter 3006 (append-only) */ AbcOctave, AbcFine, AbcUnisonDetail, AbcUnisonCount, AbcDetune,
                   AbcWarp1Type, AbcWarp1Amount, AbcWarp2Type, AbcWarp2Amount, AbcPosition,
                   AbcDensity, AbcLength, AbcOffset, AbcDirection, AbcPitch,
                   AbcTuneSem, AbcTuneFin, AbcTuneCrs, AbcTuneTrack, kAbcSettings };

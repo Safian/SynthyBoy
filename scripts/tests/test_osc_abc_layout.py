@@ -233,9 +233,10 @@ class OscAbcLayoutTests(unittest.TestCase):
         self.assertTrue(hdr.get("ignoreMousePresses", False))
         entries = hdr["componentsData"]
         active = {(_data(e), e["componentData"]["type"]): _bounds(e) for e in entries if "HdrOff" not in e["bounds"].get("additionalInvalidatingHandles", [])}
-        self.assertEqual(active[("HdrSource", "oscHeaderTable")], (359, 8, 489, 40))
-        self.assertEqual(active[("HdrSource", "oscHeaderSource")], (359, 8, 489, 40))
-        self.assertEqual(active[("HdrBrowse", "oscHeaderBrowse")], (856, 8, 83, 40))
+        self.assertEqual(active[("HdrSource", "oscHeaderTable")], (359, 8, 580, 40))
+        self.assertEqual(active[("HdrSource", "oscHeaderSource")], (359, 8, 580, 40))
+        self.assertNotIn("oscHeaderBrowse", self.defs)
+        self.assertNotIn(("HdrBrowse", "oscHeaderBrowse"), active)
         self.assertEqual(active[("HdrOptions", "oscHeaderOptions")], (947, 8, 83, 40))
         self.assertEqual(active[("HdrDetail", "oscHeaderDetail")], (1038, 8, 76, 40))
         self.assertEqual(active[("HdrDetail", "oscHeaderUnison")], (1038, 8, 76, 40))

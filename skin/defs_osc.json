@@ -8387,10 +8387,6 @@
           "value": "Parameter 3005"
          },
          {
-          "key": "OscAbc2",
-          "value": "Parameter 3006"
-         },
-         {
           "key": "OscAbc3",
           "value": "Parameter 3007"
          },
@@ -8457,10 +8453,6 @@
          {
           "key": "OscCaption1 SOURCE",
           "value": "WithName[SOURCE]/Parameter 3005"
-         },
-         {
-          "key": "OscCaption2 BROWSE",
-          "value": "WithName[BROWSE]/Parameter 3006"
          },
          {
           "key": "OscCaption5 DETAIL",
@@ -8797,10 +8789,6 @@
          {
           "key": "HdrSource",
           "value": "Parameter 3005"
-         },
-         {
-          "key": "HdrBrowse",
-          "value": "Parameter 3006"
          },
          {
           "key": "HdrOptions",
@@ -13229,7 +13217,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "hdr_dd_489x40.png"
+         "image": "hdr_dd_580x40.png"
         }
        },
        "handle remapping": {
@@ -13242,7 +13230,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 0 489 40"
+        "bounds": "0 0 580 40"
        }
       },
       {
@@ -13279,7 +13267,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "12 0 445 40"
+        "bounds": "12 0 536 40"
        }
       },
       {
@@ -13308,7 +13296,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 0 489 40"
+        "bounds": "0 0 580 40"
        }
       }
      ]
@@ -13360,7 +13348,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "hdr_dd_489x40.png"
+         "image": "hdr_dd_580x40.png"
         }
        },
        "handle remapping": {
@@ -13373,7 +13361,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 0 489 40"
+        "bounds": "0 0 580 40"
        }
       },
       {
@@ -13410,60 +13398,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "12 0 445 40"
-       }
-      }
-     ]
-    }
-   },
-   {
-    "key": "oscHeaderBrowse",
-    "value": {
-     "version": 2,
-     "actions": [],
-     "backgroundData": {
-      "version": 1,
-      "focussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      },
-      "unfocussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      }
-     },
-     "ignoreMousePresses": false,
-     "disableCoarseDataWheel": false,
-     "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "BROWSE",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "hdr_browse_83x40.png",
-         "offImage": "hdr_browse_83x40.png",
-         "buttonId": 1,
-         "numButtonsInGroup": 1,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 83 40"
+        "bounds": "12 0 536 40"
        }
       }
      ]
@@ -14017,7 +13952,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "359 8 489 40",
+        "bounds": "359 8 580 40",
         "additionalInvalidatingHandles": [
          "HdrOn",
          "IndexedEnabling/4/9/Parameter 2978"
@@ -14034,7 +13969,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "hdr_dd_489x40_off.png"
+         "image": "hdr_dd_580x40_off.png"
         }
        },
        "handle remapping": {
@@ -14047,7 +13982,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "359 8 489 40",
+        "bounds": "359 8 580 40",
         "additionalInvalidatingHandles": [
          "HdrOff",
          "IndexedEnabling/4/9/Parameter 2978"
@@ -14093,7 +14028,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "371 8 445 40",
+        "bounds": "371 8 536 40",
         "additionalInvalidatingHandles": [
          "HdrOff",
          "IndexedEnabling/4/9/Parameter 2978"
@@ -14126,7 +14061,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "359 8 489 40",
+        "bounds": "359 8 580 40",
         "additionalInvalidatingHandles": [
          "HdrOn",
          "RangedEnabling/5/8/9/Parameter 2978"
@@ -14143,7 +14078,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "hdr_dd_489x40_off.png"
+         "image": "hdr_dd_580x40_off.png"
         }
        },
        "handle remapping": {
@@ -14156,7 +14091,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "359 8 489 40",
+        "bounds": "359 8 580 40",
         "additionalInvalidatingHandles": [
          "HdrOff",
          "RangedEnabling/5/8/9/Parameter 2978"
@@ -14202,73 +14137,10 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "371 8 445 40",
+        "bounds": "371 8 536 40",
         "additionalInvalidatingHandles": [
          "HdrOff",
          "RangedEnabling/5/8/9/Parameter 2978"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Browse",
-        "type": "oscHeaderBrowse",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "HdrBrowse"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Children",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "856 8 83 40",
-        "additionalInvalidatingHandles": [
-         "HdrOn",
-         "RangedEnabling/4/8/9/Parameter 2978"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Browse off BROWSE",
-        "type": "Image",
-        "data": {
-         "version": 2,
-         "imageType": "Regular",
-         "colour": "0",
-         "image": "hdr_browse_83x40_off.png"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "856 8 83 40",
-        "additionalInvalidatingHandles": [
-         "HdrOff",
-         "RangedEnabling/4/8/9/Parameter 2978"
         ]
        }
       },

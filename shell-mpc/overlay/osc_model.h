@@ -374,7 +374,7 @@ struct FullLayout
     Rect selectorArea, routingArea, display, power, mix, top, panel, sideCell, subBlend;   // sideCell: the right-hand cell of the old (not a page of a tab) screens
     Rect extra[abcpage::kExtras];   // the page of A / B / C: the controls of the right column (abcpage::Extra)
     // the top row (the first Q group): the cells of the members that exist for the instance
-    Rect tSelector, tSource, tSourceStepper, tSourceDropdown, tKind, tSound, tPos, tOct, tStartPhase, tRandomPhase, tWaveMap;
+    Rect tSelector, tSource, tKind, tSound, tPos, tOct, tStartPhase, tRandomPhase, tWaveMap;
     PanelCells cells;
     const PanelPreset* preset = nullptr;
     bool warpSingle = false;
@@ -497,11 +497,9 @@ inline FullLayout layoutFull (const Rect& rect, const FullState& s, const bool* 
     if (column)
     {
         const int x = L.top.x, y = L.top.y, right = L.top.right() - 286;
-        // the cells of the Header component (skin: oscHeaderAbc, components/native/header): content row 40 px at y + 8, TYPE 220, SOURCE 489, BROWSE 83, OPTIONS 83, DETAIL 76, ROUTE 150, 8 px gaps
+        // the cells of the Header component (skin: oscHeaderAbc, components/native/header): content row 40 px at y + 8, TYPE 220, SOURCE 580, OPTIONS 83, DETAIL 76, ROUTE 150, 8 px gaps
         L.tSelector = { x + 131, y + 8, 220, 40 };
         L.tSource = page ? Rect { x + 359, y + 8, 580, 40 } : Rect { x + 359, y + 8, 755, 40 };
-        L.tSourceStepper = page ? Rect { L.tSource.x, L.tSource.y, 489, 40 } : Rect { L.tSource.x, L.tSource.y, 664, 40 };
-        L.tSourceDropdown = page ? Rect { x + 856, y + 8, 83, 40 } : Rect { x + 1031, y + 8, 83, 40 };
         if (page)
         {
             // the right column and the bottom row (abcpage): position dial + MAP in the right column, PHASE / RAND in block 1 of the bottom row
@@ -556,11 +554,7 @@ inline FullLayout layoutFull (const Rect& rect, const FullState& s, const bool* 
                 switch (members[i])
                 {
                     case kTopSelector: L.tSelector = cell; break;
-                    case kTopSource:
-                        L.tSource = cell;
-                        L.tSourceStepper = { cell.x, cell.y, std::max (0, cell.w - kGap - 56), cell.h };
-                        L.tSourceDropdown = { cell.right() - 56, cell.y, 56, cell.h };
-                        break;
+                    case kTopSource: L.tSource = cell; break;
                     case kTopPos: L.tPos = cell; break;
                     case kTopOct: L.tOct = cell; break;
                     case kTopKind: L.tKind = cell; break;
