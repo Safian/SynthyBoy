@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "approved": false,
+  "approved": true,
   "order": 150,
   "title": "Panel",
   "sections": [

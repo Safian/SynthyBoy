@@ -55,7 +55,7 @@ HEADER_FORMS = (
     "oscHeaderAbc", "oscHeaderNoise", "oscHeaderNoiseSample",
     "envHeader", "lfoHeader", "curveHeader", "modHeader",
     "tuningHeader", "voiceHeader", "masterHeader", "macroHeader",
-    "fxHeader",
+    "fxHeader", "filterHeader",
 )
 
 

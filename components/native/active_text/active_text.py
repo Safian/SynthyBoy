@@ -48,8 +48,9 @@ def render_active_text_art(
     font_size=None,
     scale=None,
     anchor=None,
+    disabled=False,
 ):
-    """Render antialiased plain text in active or inactive state color on a transparent background."""
+    """Render antialiased plain text in active, inactive, or disabled state color on a transparent background."""
     if Image is None:
         raise RuntimeError("Pillow is required for render_active_text_art")
     width = width if width is not None else _style_size("active_text.default.width")
@@ -62,7 +63,11 @@ def render_active_text_art(
     draw = ImageDraw.Draw(image)
 
     font = semibold(font_size * scale)
-    fill_color = _style_color("active_text.on") if active else _style_color("active_text.off")
+    fill_color = (
+        _style_color("active_text.disabled")
+        if disabled
+        else (_style_color("active_text.on") if active else _style_color("active_text.off"))
+    )
 
     effective_anchor = anchor or ("mm" if width > _style_size("active_text.default.width") else "lm")
     # "rm": the text ends at the right edge (a caption that sits next to the control on its right)

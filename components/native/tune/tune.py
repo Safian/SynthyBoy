@@ -49,7 +49,7 @@ Enforces Owner Decisions and Architecture Specifications:
 
 from pathlib import Path
 
-from components.native.button.button import button, gradient_face
+from components.native.button.button import button, shaded_box
 from components.native.name_value import name_value
 from components.native.name_value.name_value import create_name_value_entry, get_height_preset
 from components.style import (
@@ -222,12 +222,8 @@ def resolve_native_base(base=None, param_count=None):
 def _gradient_button_face(size, scale, pad, *, pressed=False):
     """The shared shaded button gradient (button.gradient.*, control.gradient) at the supersampled `size`;
     a pressed face keeps its accent keyline."""
-    line = (_style_rgb("button.gradient.border"), _style_rgb("button.gradient.border.bottom"))
-    if pressed:
-        line = (_style_rgb("accent.cyan"),) * 2
-    return gradient_face(size, inset=pad, radius=_style_size('radius.field') * scale, frame=scale,
-                         span=_style_size("control.gradient"), line=line,
-                         fill=(_style_rgb("button.gradient.top"), _style_rgb("button.gradient.bottom")))
+    return shaded_box(size, inset=pad, radius=_style_size('radius.field') * scale, frame=scale,
+                      accent="accent.cyan" if pressed else None)
 
 
 def render_tune_track_button(active=True, width=DEFAULT_COL_WIDTH, height=DEFAULT_BTN_HEIGHT, scale=_style_size('tune.tune_track_button.geometry'), font_em=None):

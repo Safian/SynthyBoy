@@ -87,6 +87,7 @@
     "inactive.preview.light": "#ababab",
     "active_text.on": "#2ee6f0",
     "active_text.off": "#aab2d8",
+    "active_text.disabled": "#565d78",
     "mod_matrix.header": "#8fa2c0",
     "mod_row.surface": "#121930",
     "mod_row.track": "#1c2350",

@@ -943,7 +943,7 @@
           ],
           "right": []
         },
-        "caption": "16 · Filter 1 / 2 (csak példa, a bőrbe NINCS bekötve): cím, POWER, CHAIN, F1 + F2, MODEL (kitölt), STYLE, CLEAN",
+        "caption": "16 · Filter 1 / 2 (`filterHeader`, `skin/defs_filter.json`): cím, POWER, CHAIN, F1 + F2, MODEL, STYLE (modellenként külön cella), CLEAN (és mindhárom tiltott ikerpárja)",
         "alt": "Filter fejléc vázlat: FILTER 1, POWER, CHAIN, F1 + F2, MODEL, STYLE, CLEAN"
       },
       {

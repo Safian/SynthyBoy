@@ -76,6 +76,19 @@ def semibold(size):
     return ImageFont.truetype(str(FONT_FILE), size)
 
 
+def shaded_box(size, *, radius, frame, inset=0, active=False, accent=None):
+    """Render a shared shaded or active gradient button box using button.gradient.* / radio.active.* tokens."""
+    if active:
+        fill = (_style_rgb("accent.cyan"), _style_rgb("radio.active.bottom"))
+        line = (_style_rgb("radio.active.border"),) * 2
+    else:
+        fill = (_style_rgb("button.gradient.top"), _style_rgb("button.gradient.bottom"))
+        line = (_style_rgb(accent),) * 2 if accent is not None else (
+            _style_rgb("button.gradient.border"), _style_rgb("button.gradient.border.bottom"))
+    return gradient_face(size, inset=inset, radius=radius, frame=frame, span=_style_size("control.gradient"),
+                         fill=fill, line=line)
+
+
 LOOKS = ("flat", "shaded", "active", "ghost")
 
 
@@ -109,15 +122,8 @@ def action_art(*, icon=None, text=None, width=None, colour=_style_color("text.ic
         raise ValueError("Button width does not fit its content")
     size = (width * scale, box_height * scale)
     if look in ("shaded", "active"):
-        if look == "shaded":
-            fill = (_style_rgb("button.gradient.top"), _style_rgb("button.gradient.bottom"))
-            line = (_style_rgb("button.gradient.border"), _style_rgb("button.gradient.border.bottom"))
-        else:   # the selected face of a group: the accent fill (the radio.active tokens) on the same gradient shape
-            fill = (_style_rgb("accent.cyan"), _style_rgb("radio.active.bottom"))
-            line = (_style_rgb("radio.active.border"),) * 2
-        image, pen = gradient_face(
-            size, inset=0, radius=measures['radius'] * scale, frame=art['outline'] * scale,
-            span=_style_size("control.gradient"), fill=fill, line=line)
+        image, pen = shaded_box(size, radius=measures['radius'] * scale, frame=art['outline'] * scale,
+                                active=(look == "active"))
     else:
         image = Image.new("RGBA", size)
         pen = ImageDraw.Draw(image)
@@ -318,13 +324,9 @@ def text_face(label, size, *, geometry, surface, border, text, gradient=False, a
     width, height = size
     if gradient and _control_look() == "shaded":
         scale = _style_size("sampling.standard")
-        line = (_style_rgb("button.gradient.border"), _style_rgb("button.gradient.border.bottom"))
-        if accent is not None:
-            line = (_style_rgb(accent),) * 2
-        image, pen = gradient_face(
-            (width * scale, height * scale), inset=0, radius=metrics["radius"] * scale, frame=metrics["stroke"] * scale // 2,
-            span=_style_size("control.gradient"), line=line,
-            fill=(_style_rgb("button.gradient.top"), _style_rgb("button.gradient.bottom")))
+        image, pen = shaded_box(
+            (width * scale, height * scale), radius=metrics["radius"] * scale,
+            frame=metrics["stroke"] * scale // 2, accent=accent)
         image = image.resize(size, Image.Resampling.LANCZOS)
         pen = ImageDraw.Draw(image)
     else:

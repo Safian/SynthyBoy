@@ -18,6 +18,12 @@
           "caption": "Kikapcsolva (OFF)",
           "file": "active-text-off.png",
           "alt": "Állapotszöveg kikapcsolva (OFF)"
+        },
+        {
+          "presentation": "sample",
+          "caption": "Letiltva (DISABLED)",
+          "file": "active-text-disabled.png",
+          "alt": "Állapotszöveg letiltva (DISABLED)"
         }
       ]
     }

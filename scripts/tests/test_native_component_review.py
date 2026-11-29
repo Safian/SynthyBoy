@@ -33,7 +33,7 @@ class NativeComponentReviewTest(unittest.TestCase):
             for data, label in ((one, "A-B"), (two, "A B")):
                 for active, key in ((True, "onImage"), (False, "offImage")):
                     with Image.open(Path(tmp) / data[key]) as actual:
-                        self.assertEqual(actual.tobytes(), radio.render_segmented_button_art(label, active, 120, 48).tobytes())
+                        self.assertEqual(actual.tobytes(), radio.render_grid_cell_art(label, active, 120, 48, ends=(True, False)).tobytes())
 
     def test_gated_name_value_hides_invalid_model(self):
         nv = load("name_value")

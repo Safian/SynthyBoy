@@ -1085,7 +1085,7 @@ void LibOsc::renderType (int type, int t0, int n, float* L, float* R, const floa
             mixLane (R, b, uni[u].gPrevR, uni[u].gR, t0, n, invP);
         }
     }
-    else if (type == kOscTypeMultisample && boundSet != nullptr && oscIdx >= 0 && oscIdx < 3 && boundSet->instrument[oscIdx] != nullptr)
+    else if (type == kOscTypeMultisample && boundSet != nullptr && oscIdx >= 0 && oscIdx < 4 && boundSet->instrument[oscIdx] != nullptr)
     {
         const multisample::Instrument& inst = *boundSet->instrument[oscIdx];
         for (int u = 0; u < U; ++u)
