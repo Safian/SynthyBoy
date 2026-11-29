@@ -37,6 +37,8 @@ The plan below models the Sub as "an oscillator that plays the built-in Sub tabl
 
 ## 2. Compatibility Design
 
+> superseded by 7a
+
 ### 2.1 Fate of `sub.*` Parameters and Frozen-Position Rules
 
 The parameter table enforces append-only stability across three layers:
@@ -241,6 +243,8 @@ Do **not** delete `Voice::sub` in the first commit. Use a two-stage retirement:
 
 ## 4. Shell and Skin Work
 
+> superseded by 7a
+
 ### 4.1 "Osc D" Tab in Place of "Sub" (Tab Count Unchanged)
 
 - **`skin/TUI.json:9744-10030`:** Rename `tabName` from `"Sub"` to `"Osc D"` at `fnKeyIndex: 1, fnKeySubIndex: 3`. Tab count stays at `37` (the existing 37-vs-SDK-32 status in `TODO.md:7` does not worsen).
@@ -320,6 +324,8 @@ Do **not** delete `Voice::sub` in the first commit. Use a two-stage retirement:
 
 ## 5. Content, Presets, and Documentation
 
+> superseded by 7a
+
 ### 5.1 Factory Presets Using the Sub (`14` of `184` `.sbpreset` Files)
 
 Scan of all `184` files under `content/presets/**/*.sbpreset`:
@@ -370,6 +376,8 @@ Scan of all `184` files under `content/presets/**/*.sbpreset`:
 ---
 
 ## 6. Work Packages
+
+> superseded by 7a
 
 Every file belongs to **one** owner package. Where a package adds or modifies behaviour testable before implementation, the worker makes **two commits**: (1) the failing targeted test, then (2) the change making that test pass. Each worker runs **only** its own targeted test (no full suite, no cross-build; per `shell-mpc/ui/AGENTS.md:36-38` and `AGENTS.md` "No tests during UI rewrites" for pure UI/skin edits).
 
@@ -598,6 +606,8 @@ flowchart LR
 
 ## 7. Integration and Measurement
 
+> superseded by 7a
+
 ### 7.1 Single Integration Build and Offline Gates
 
 Merge `WP-1`..`WP-8` into the integration branch and run the full offline suite **once** through `bash /Users/szabi/Documents/Projects/Safian/.hw-local/tools/buildslot.sh <cmd>` (`-j4`, `shell-mpc/ui/AGENTS.md:38`):
@@ -650,6 +660,8 @@ Follow `docs/dsp-knowledge/measurement.md:9-16,33` (interleaved A/B/A, 5 runs pe
 - **Decision 5:** A (Mask / Vocode stay on two sources; the warp list does not change).
 
 ## 8. Open Decisions for the Owner
+
+> superseded by 7a
 
 Answer each item with its number and letter (e.g. `1A, 2A, 3A, 4A, 5A, 6A`).
 
