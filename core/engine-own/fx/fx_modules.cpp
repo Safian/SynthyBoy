@@ -131,7 +131,7 @@ public:
         cutoff = K ("chorus.filter_cutoff"); spread = K ("chorus.filter_spread");
     }
     int moduleIndex() const noexcept override { return 0; }
-    void prepare (double sr, int) override { fx.prepare (sr); }
+    void prepare (double sr) override { fx.prepare (sr); }
     void reset() noexcept override { fx.reset(); }
     void configure (const FxFrame& f, const float* b, const float* d) noexcept override
     {
@@ -178,7 +178,7 @@ public:
         }
     }
     int moduleIndex() const noexcept override { return 1; }
-    void prepare (double sr, int) override { fx.prepare (sr); }
+    void prepare (double sr) override { fx.prepare (sr); }
     void reset() noexcept override { fx.reset(); }
     void configure (const FxFrame& f, const float* b, const float* d) noexcept override
     {
@@ -224,7 +224,7 @@ public:
     }
     int moduleIndex() const noexcept override { return 2; }
     float flushSeconds() const noexcept override { return 20.0f; } // an echo may come 16 s after the one before (4 s times the offset)
-    void prepare (double sr, int) override { fx.prepare (sr); }
+    void prepare (double sr) override { fx.prepare (sr); }
     void reset() noexcept override { fx.reset(); }
     void configure (const FxFrame& f, const float* b, const float* d) noexcept override
     {
@@ -270,7 +270,7 @@ public:
         cutoff = K ("distortion.filter_cutoff"); res = K ("distortion.filter_resonance"); blend = K ("distortion.filter_blend"); keytrack = K ("distortion.filter_keytrack");
     }
     int moduleIndex() const noexcept override { return 3; }
-    void prepare (double sr, int) override { fx.prepare (sr); }
+    void prepare (double sr) override { fx.prepare (sr); }
     void reset() noexcept override { fx.reset(); }
     void configure (const FxFrame& f, const float* b, const float* d) noexcept override
     {
@@ -331,7 +331,7 @@ public:
         law = K ("eq.law");
     }
     int moduleIndex() const noexcept override { return 4; }
-    void prepare (double sr, int) override { fx.prepare (sr); }
+    void prepare (double sr) override { fx.prepare (sr); }
     void reset() noexcept override { fx.reset(); }
     void configure (const FxFrame&, const float* b, const float* d) noexcept override
     {
@@ -371,7 +371,7 @@ public:
         formantTranspose = K ("fxfilter.formant.transpose"); cleanMode = K ("fxfilter.clean_mode");
     }
     int moduleIndex() const noexcept override { return 5; }
-    void prepare (double sr, int) override { fx.prepare (sr); }
+    void prepare (double sr) override { fx.prepare (sr); }
     void reset() noexcept override { fx.reset(); }
     void configure (const FxFrame& f, const float* b, const float* d) noexcept override
     {
@@ -434,7 +434,7 @@ public:
         depth = K ("flanger.depth"); center = K ("flanger.center"); phase = K ("flanger.phase_offset");
     }
     int moduleIndex() const noexcept override { return 6; }
-    void prepare (double sr, int) override { fx.prepare (sr); }
+    void prepare (double sr) override { fx.prepare (sr); }
     void reset() noexcept override { fx.reset(); }
     void configure (const FxFrame& f, const float* b, const float* d) noexcept override
     {
@@ -479,7 +479,7 @@ public:
         depth = K ("phaser.depth"); center = K ("phaser.center"); blend = K ("phaser.blend"); phase = K ("phaser.phase_offset"); depth2 = K ("phaser.depth2");
     }
     int moduleIndex() const noexcept override { return 7; }
-    void prepare (double sr, int) override { fx.prepare (sr); }
+    void prepare (double sr) override { fx.prepare (sr); }
     void reset() noexcept override { fx.reset(); }
     void configure (const FxFrame& f, const float* b, const float* d) noexcept override
     {
@@ -517,7 +517,7 @@ public:
     int moduleIndex() const noexcept override { return 8; }
     float flushSeconds() const noexcept override { return 20.0f; } // a long tail falls slowly: be sure it is gone, not between two reflections
     void idleAdvance (int n) noexcept override { fx.idle (n); }
-    void prepare (double sr, int) override { fx.prepare (sr); }
+    void prepare (double sr) override { fx.prepare (sr); }
     void reset() noexcept override { fx.reset(); }
     void configure (const FxFrame&, const float* b, const float* d) noexcept override
     {
@@ -577,7 +577,7 @@ public:
         dimSize = K ("hyperdim.dim_size"); dimMix = K ("hyperdim.dim_mix"); retrig = K ("hyperdim.retrig");
     }
     int moduleIndex() const noexcept override { return 9; }
-    void prepare (double sr, int maxBlock) override { fx.prepare (sr, std::max (maxBlock, kControlPeriod)); }
+    void prepare (double sr) override { fx.prepare (sr, kControlPeriod); }
     void reset() noexcept override { fx.reset(); }
     void configure (const FxFrame& f, const float* b, const float* d) noexcept override
     {
@@ -637,7 +637,7 @@ public:
         monoFreq = K ("utility.mono_freq"); width = K ("utility.width"); pan = K ("utility.pan"); mix = K ("utility.mix");
     }
     int moduleIndex() const noexcept override { return 10; }
-    void prepare (double sr, int maxBlock) override { fx.prepare (sr, std::max (maxBlock, kControlPeriod)); }
+    void prepare (double sr) override { fx.prepare (sr, kControlPeriod); }
     void reset() noexcept override { fx.reset(); }
     void configure (const FxFrame&, const float* b, const float* d) noexcept override
     {
@@ -675,7 +675,7 @@ public:
         retrig = K ("bode.retrig");
     }
     int moduleIndex() const noexcept override { return 11; }
-    void prepare (double sr, int maxBlock) override { fx.prepare (sr, std::max (maxBlock, kControlPeriod)); }
+    void prepare (double sr) override { fx.prepare (sr, kControlPeriod); }
     void reset() noexcept override { fx.reset(); }
     void configure (const FxFrame& f, const float* b, const float* d) noexcept override
     {
@@ -758,12 +758,12 @@ public:
         delete active;
     }
     int moduleIndex() const noexcept override { return 12; }
-    void prepare (double sr, int maxBlock) override
+    void prepare (double sr) override
     {
         while (jobBusy.load (std::memory_order_acquire) != 0 || specBusy.load (std::memory_order_acquire) != 0)
             std::this_thread::yield();
         sampleRate = sr;
-        block = std::max (maxBlock, kControlPeriod);
+        block = kControlPeriod;
         specReady.store (false);
         specLive = makeup::BandSpectrum();
         specBuiltKey = Key();
