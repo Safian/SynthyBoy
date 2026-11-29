@@ -8,7 +8,7 @@
 
 ## Definitions
 
-`skin/defs_env.json` (9: `envNativeDial`, `envNativeCurve`, `envNativeBeatsSwitch`, `envNativeRetrigSwitch`, `envNativeFullFields`, `envScreen`, `envScreenTop`, `envHeaderTargets`, `envHeader`). Replaced controls: `envNativeTargets`, the captions, and retired instance choosers (`envNativeSelectorDropdown`, `envNativeInstanceChoiceMenu`).
+`skin/defs_env.json` (9: `envNativeDial`, `envNativeCurve`, `envNativeActiveText_BEATS_108x56`, `envNativeActiveText_RETRIG_108x56` (ActiveText component faces), `envNativeFullFields`, `envScreen`, `envScreenTop`, `envHeader`; the TARGETS button is `hdrTargetsButton` in `defs_common.json`). Replaced controls: `envNativeTargets`, the captions, and retired instance choosers (`envNativeSelectorDropdown`, `envNativeInstanceChoiceMenu`).
 
 ## Data
 
