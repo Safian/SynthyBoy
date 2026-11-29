@@ -1,0 +1,14 @@
+# DIAL BLOCK
+
+A compact block of fixed size (316 x 84 px) for a group of small dials and a choice, used on the oscillator page (UNISON, PHASE, WARP 1, WARP 2, GRAIN, RANDOM). Source (catalogue pictures): `components/native/dial_block/dial_block.py`, variants: `components/native/dial_block/catalog.json`. The skin definitions are hand written in `skin/defs_osc.json` (`oscNativeBlock_dial_316x84`, `_dial_choice_316x84_off`, `_dial2_choice_316x84`, `_dial_pair_316x84`); the skin JSON is the only source of the skin, the recipe documents and pictures them.
+
+## Rules
+
+- The title stands at the top left of the block (13 px caption style, upper case).
+- Every dial is the 40 px dial; its caption and value stand at its side, both labels left aligned at ONE x (48 px from the dial's left edge: the caption above, the value under it).
+- A block with a choice shows the NAME of the current choice as a text line at the bottom, at the same x. The text is the touch target of the choice's list: a transparent Button (handle `ListOpen`) is the LAST child of the block, so no Label is above it (a Label above a control takes its touch on the device); there is no dropdown face, no chevron, no arrows.
+- The block size is fixed (`dial_block.*` tokens in `components/sizes.json`): a dial that does not apply keeps its place and shows the disabled look (`style.dim_artwork`; in the skin: the `_off` twin with a knob that does not drag), it is never hidden. A second dial that exists only in a state (the warp PHASE dial) leaves its place empty otherwise.
+
+## Variants
+
+`dial` (one dial + caption / value), `dial_choice` (one dial + choice text; its `_off` twin is the disabled look), `dial2_choice` (two dials + choice text), `pair` (two dials under one title, no choice).

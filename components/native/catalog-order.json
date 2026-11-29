@@ -9,7 +9,8 @@
     "selector",
     "filter_selector",
     "mixer_strip",
-    "hslider"
+    "hslider",
+    "dial_block"
   ],
   "last": [
     "header"
