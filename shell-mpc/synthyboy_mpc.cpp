@@ -7343,10 +7343,11 @@ void PluginInstance::applyChoiceSelection (AEffect* e, int handle, float chosen)
             {
                 if (cell.kind == nativeui::osc::SettingsType)
                 {
-                    // the TYPE rows carry the picture index i / 4 (kTypeChoices order), the engine value is kTypeChoices[i]; the page reads the type parameter on every update and switches its layout.
+                    // the TYPE rows carry the picture index i / (n - 1) (kTypeChoices order, n = its size: six with the Sub), the engine value is kTypeChoices[i]; the page reads the type parameter on every update and switches its layout.
                     // A post into the settings bank would wait for that page update, which does not run while the host list hides the page markers, and the pending edit expires when the page republishes.
                     const auto& info = synthyboy::paramTable()[cell.target];
-                    const int picture = std::clamp (static_cast<int> (std::lround (chosen * 4.0f)), 0, 4);
+                    constexpr int lastType = static_cast<int> (std::size (nativeui::osc::kTypeChoices)) - 1;
+                    const int picture = std::clamp (static_cast<int> (std::lround (chosen * static_cast<float> (lastType))), 0, lastType);
                     chosen = synthyboy::toNormalised (info, static_cast<float> (nativeui::osc::kTypeChoices[picture]));
                 }
                 uiWrite (cell.target, chosen);
