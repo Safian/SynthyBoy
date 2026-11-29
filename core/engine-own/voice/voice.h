@@ -134,12 +134,9 @@ public:
     int multisampleKey (int osc) const noexcept { return lib[osc].lastKey(); }
     float sampleHead (int osc) const noexcept { return lib[osc].sampleHead(); }
     /** The read-outs of the display for this voice (called by the audio thread at the end of a block): the read position of oscillator osc (sample, multisample, granular play head; -1 none), the
-        grains of its first cloud, the phase of the sub oscillator (0 .. 1) and the read head of the noise when its source is a sample (-1 otherwise). */
+        grains of its first cloud and the read head of the noise when its source is a sample (-1 otherwise). */
     float readPosition (int osc) const noexcept { return lib[osc].readPosition(); }
     int readGrains (int osc, float* pos, float* life, int maxN) const noexcept { return lib[osc].readGrains (pos, life, maxN); }
-    float subPhase() const noexcept { return sub.firstPhase(); }
-    /** sub.phase_contiguous: the sub oscillator continues with the phase of the previous note. */
-    void setSubPhase (float p) noexcept { sub.setPhase (p); }
     /** The phases of the unison voices of wavetable oscillator o (phase memory, phase legato: OwnEngine::startNote). */
     static constexpr int kPhaseCount = WtOsc::kMaxVoices;
     void oscPhases (int o, uint32_t* out) const noexcept { osc[o].getPhases (out); }
@@ -280,16 +277,6 @@ private:
     OscPart oscPart[4];
     /** Reads the field groups `fields` (OscField bits) of the part of oscillator o: each field is a function of the keys of its own group alone (CPU-REVIEW-VOICE-MOD.md V7, refresh by group). */
     void fillOscPart (int o, OscPart& op, uint32_t fields) noexcept;
-    /** The same for the sub oscillator (its keys alone). */
-    struct SubPart
-    {
-        int dest = 0, table = 0;
-        float blend = 0, send[2] = {}, octave12 = 0, tune = 0, level = 0, pan = 0;
-        bool on = false, env1 = true;
-        bool ok = false;
-        uint32_t epoch = 0;
-    };
-    SubPart subPart;
     float customShape (const CompiledShape& cs, float u) noexcept;
 
     const TickGlobals* gl = nullptr;
@@ -374,13 +361,13 @@ private:
     float src[kNumSourceIds] = {};
 
     // sound sources
-    WtOsc osc[4], sub;
+    WtOsc osc[4];
     LibOsc lib[4];
     float remapCur[4] = {};
     bool remapInit[4] = {};
     float pitchTap[4] = {};   // pitch of oscillators 1 .. 4 (0..3) of the last period (Ratio SRC)
     bool pitchTapOn[4] = {};
-    OscTick oscTick[4], subTick;
+    OscTick oscTick[4];
     float oscMono[4][kControlPeriod] = {};
     float extMono[4][kControlPeriod] = {};   // Noise, (unused), Filter 1, Filter 2 of the last chunk: the modulators of the warps from those sources
     float noiseState[2][4] = {}; // left and right generator
@@ -394,9 +381,9 @@ private:
     float noiseGain = 0.0f, noiseGainPrev = 0.0f, noisePan = 0.0f, noiseStereo = 0.0f;
     int noiseColour = 0;
     struct Chan { float level = 0, levelPrev = 0, gl = 0, gr = 0, glPrev = 0, grPrev = 0; int dest = 3; bool env1 = true, on = false; };
-    Chan subCh, noiseCh;
+    Chan noiseCh;
     int oscDest[4] = { 0, 0, 0, 0 };
-    float oscBlend[4] = {}, oscSend[4][2] = {}, subBlend = 0.0f, subSend[2] = {}, noiseBlend = 0.0f, noiseSend[2] = {}, filtSend[2][2] = {};
+    float oscBlend[4] = {}, oscSend[4][2] = {}, noiseBlend = 0.0f, noiseSend[2] = {}, filtSend[2][2] = {};
     bool oscEnv1[4] = { true, true, true, true };
     bool oscOn[4] = { true, false, false, false };
     uint32_t missingBits = 0;   // bits 0..2 = osc 1..3 missing sample/inst, bit 8 = osc 4 missing sample/inst

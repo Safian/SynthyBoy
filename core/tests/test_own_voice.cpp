@@ -1096,7 +1096,6 @@ TEST (ownv_every_new_capability_bit_has_an_audible_probe)
         { "fx_bode", { { "bode.on", 1 }, { "bode.mix", 100 }, { "bode.shift", 100 }, { "bode.range", 200 } }, "bode.dir", -100, 100, 69 },
         { "osc_mapping", {}, "osc1.map.key_low", 0, 100, 69 },
         { "pitch_unison", { { "osc1.pitch_track", 0 } }, "osc1.fixed_pitch", 0, 84, 69 },
-        { "sub_phase", { { "osc1.on", 0 }, { "sub.on", 1 }, { "sub.level", 100 }, { "sub.octave", 0 }, { "sub.waveform", 0 } }, "sub.phase", 0, 25, 69 },
         { "quality_options", { { "osc1.wavetable", 1 } }, "quality.oversample_4x", 0, 1, 100 }, // no warp: a warp (Sync ...) already runs the oversampled path, so the switch cannot differ there
         { "fx_splitters", { { "eq.on", 1 }, { "eq.rack", 4 }, { "eq.high.gain", -24 }, { "eq.high.cutoff", 200 }, { "osc1.wavetable", 2 } }, "splitter_lh.on", 0, 1, 69 },
         { "serum_unison (word 2)", { { "osc1.unison.voices", 3 }, { "osc1.unison.detune", 30 }, { "osc1.wavetable", 2 } }, "osc1.unison.law", 0, 1, 69 },
@@ -1139,7 +1138,7 @@ TEST (ownv_every_new_capability_bit_has_an_audible_probe)
     auto e = make();
     const EngineCapsMask need = kCapKeyScale | kCapTuning | kCapMpe | kCapMpeRouting | kCapPolyLegato | kCapEnvBeats | kCapLfoOptions | kCapLfoSwing | kCapModAmount | kCapVoiceControl
                               | kCapVoiceSources | kCapFilterExtras | kCapCleanMode | kCapFxDelayExtras | kCapFxDelayOffsetLeft | kCapMixerGraph | kCapFxRacks | kCapFxBode | kCapFxSplitters
-                              | kCapOscMapping | kCapPitchUnison | kCapSubPhase | kCapQualityOptions;
+                              | kCapOscMapping | kCapPitchUnison | kCapQualityOptions;
     CHECK ((e->capabilities() & need) == need);
     CHECK ((e->capabilities2() & (kCap2ModSlew | kCap2ModDelay | kCap2SerumUnison)) == (kCap2ModSlew | kCap2ModDelay | kCap2SerumUnison));
 }
@@ -1232,11 +1231,12 @@ TEST (ownv_sub_oscillator_pan_stereo_balance)
         set (*e, "master.volume", 0);
         set (*e, "env1.attack", 1);
         set (*e, "env1.release", 50);
-        set (*e, "sub.on", 1);
-        set (*e, "sub.waveform", 0);
-        set (*e, "sub.octave", 0);
-        set (*e, "sub.level", 50);
-        set (*e, "sub.pan", pan);
+        set (*e, "osc4.on", 1);
+        set (*e, "osc4.type", static_cast<float> (kOscTypeSub));
+        set (*e, "osc4.frame", 0);
+        set (*e, "osc4.transpose", 0);
+        set (*e, "osc4.level", 50);
+        set (*e, "osc4.pan", pan);
         return run (*e, { sbtest::noteOn (0, 69) }, 0.5);
     };
 
@@ -1560,11 +1560,12 @@ TEST (ownv_backward_crossmod_split_invariance_and_all_bus_declick)
             set (*e, "osc1.on", 1.0f);
             set (*e, "osc1.wavetable", 0.0f); // Sine
             set (*e, "osc1.level", 100.0f);
-            set (*e, "osc1.warp.type", 53.0f); // FM Thru-Zero from Sub
+            set (*e, "osc1.warp.type", 53.0f); // FM Thru-Zero from Osc 4 (Z)
             set (*e, "osc1.warp.amount", 100.0f);
-            set (*e, "sub.on", 1.0f);
-            set (*e, "sub.level", 100.0f);
-            set (*e, "sub.waveform", 3.0f); // Saw
+            set (*e, "osc4.on", 1.0f);
+            set (*e, "osc4.type", static_cast<float> (kOscTypeSub));
+            set (*e, "osc4.level", 100.0f);
+            set (*e, "osc4.frame", 60.0f); // Saw
             set (*e, "filter1.on", 0.0f);
             set (*e, "env1.attack", 0.0f);
             set (*e, "master.volume", -6.0f);
@@ -1644,28 +1645,21 @@ TEST (ownv_sub_type_matches_sub_table_and_ignores_unison_warp_morph_frame_mod_ra
         return sbtest::render (*e, { sbtest::noteOn (0, 60) }, static_cast<int> (0.3 * kSr), 256);
     };
 
-    // 1. All 6 waveforms on osc4.type = Sub match legacy sub.* bit-closely (<= 1e-5 residual, <= 0.01 dB).
+    // 1. All 6 waveforms on osc4.type = Sub match kWavetableSub (unison.spread = 0) bit-for-bit.
     for (int wf = 0; wf < 6; ++wf)
     {
-        const auto oldSub = renderOne ({
-            { "sub.on", 1 }, { "sub.waveform", static_cast<float> (wf) }, { "sub.octave", -1 },
-            { "sub.tune", 0 }, { "sub.level", 50 }, { "sub.pan", 0 }, { "sub.destination", 3 }, { "sub.phase", 25 }
+        const auto refWtSub = renderOne ({
+            { "osc4.on", 1 }, { "osc4.type", static_cast<float> (kOscTypeWavetable) }, { "osc4.wavetable", static_cast<float> (kWavetableSub) },
+            { "osc4.frame", wf * 20.0f }, { "osc4.transpose", -12 }, { "osc4.pitch_coarse", 0 }, { "osc4.level", 50 }, { "osc4.pan", 0 },
+            { "osc4.unison.voices", 1 }, { "osc4.unison.spread", 0 }, { "osc4.destination", 3 }, { "osc4.phase", 90 }
         });
         const auto newSub = renderOne ({
             { "osc4.on", 1 }, { "osc4.type", static_cast<float> (kOscTypeSub) }, { "osc4.frame", wf * 20.0f },
             { "osc4.transpose", -12 }, { "osc4.pitch_coarse", 0 }, { "osc4.level", 50 }, { "osc4.pan", 0 },
             { "osc4.destination", 3 }, { "osc4.phase", 90 }
         });
-        double sqOld = 0.0, sqNew = 0.0, maxDiff = 0.0;
-        for (size_t i = 0; i < oldSub.left.size(); ++i)
-        {
-            sqOld += oldSub.left[i] * oldSub.left[i];
-            sqNew += newSub.left[i] * newSub.left[i];
-            maxDiff = std::max (maxDiff, static_cast<double> (std::fabs (oldSub.left[i] - newSub.left[i])));
-        }
-        const double dbDelta = 10.0 * std::log10 (sqNew / std::max (sqOld, 1e-12));
-        CHECK (std::fabs (dbDelta) <= 0.01);
-        CHECK (maxDiff <= 3.0e-5);   // 1 int16 LSB across 6-frame kWavetableSub (~2.69e-5); wf 1 is 0
+        CHECK (std::memcmp (refWtSub.left.data(), newSub.left.data(), newSub.left.size() * sizeof (float)) == 0);
+        CHECK (std::memcmp (refWtSub.right.data(), newSub.right.data(), newSub.right.size() * sizeof (float)) == 0);
 
         // Bit-identity check: kOwnSavingOscSimple disabled must match default fast path bit-for-bit.
         auto eNoSimple = make();

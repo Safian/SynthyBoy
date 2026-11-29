@@ -213,18 +213,13 @@ TEST (own_hyper_and_bode_retrig_restart_on_a_note_on)
     CHECK (maxDiff (b0.left, b1.left, 0.40) > 0.005 * peakOf (b0.left, 0.40));
 }
 
-TEST (own_sub_phase_contiguous_continues_the_phase)
+TEST (own_sub_phase_contiguous_is_inert)
 {
     const std::vector<Setting> sub = { { "osc1.on", 0 }, { "sub.on", 1 }, { "sub.octave", 0 }, { "sub.level", 100 }, { "sub.waveform", 0 }, { "env1.attack", 1 }, { "master.volume", -6 } };
     const std::vector<Event> two = { sbtest::noteOn (0, 57), sbtest::noteOn (static_cast<int> (0.1234 * kSr), 69) };
-    const auto off = play (sub, two, 0.4);
-    const auto off2 = play (plus (sub, { { "sub.phase_contiguous", 0 } }), two, 0.4);
-    CHECK (identical (off, off2));
+    const auto off = play (plus (sub, { { "sub.phase_contiguous", 0 } }), two, 0.4);
     const auto on = play (plus (sub, { { "sub.phase_contiguous", 1 } }), two, 0.4);
-    // before the second note nothing differs, after it the second voice has another start phase
-    CHECK (maxDiff (off.left, on.left, 0.0) > 0.01);
-    for (size_t i = 0; i < static_cast<size_t> (0.1234 * kSr); ++i)
-        CHECK (off.left[i] == on.left[i]);
+    CHECK (identical (off, on));
 }
 
 TEST (own_quality_no_smoothing_jumps_the_master_volume)

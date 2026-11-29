@@ -85,9 +85,9 @@ float noiseSample (int colour, float* s, Rng& r, float level, bool fast) noexcep
     }
     (void) level;
 }
-/** The groups of keys whose derived settings the voice keeps (bit k of Voice::touchedGroups () = group k): the envelopes, the LFOs, the random LFOs, the oscillators, the sub, the
+/** The groups of keys whose derived settings the voice keeps (bit k of Voice::touchedGroups () = group k): the envelopes, the LFOs, the random LFOs, the oscillators, the
     noise and the filters; 0 = every other key. */
-enum ParamGroup : int { kGroupOther = 0, kGroupEnv = 1, kGroupLfo = 7, kGroupRlfo = 17, kGroupOsc = 21, kGroupSub = 25, kGroupNoise = 26, kGroupFilter = 27, kNumGroups = 29 };
+enum ParamGroup : int { kGroupOther = 0, kGroupEnv = 1, kGroupLfo = 7, kGroupRlfo = 17, kGroupOsc = 21, kGroupNoise = 25, kGroupFilter = 26, kNumGroups = 28 };
 static_assert (kNumGroups <= 32, "the groups are bits of a 32 bit mask");
 
 /** The group of every parameter index, built once (Voice::prepare: never on the audio thread). The index structs of param_index.h hold only `int` fields. */
@@ -104,7 +104,7 @@ const uint8_t* paramGroups() noexcept
                     t[static_cast<size_t> (f[i])] = static_cast<uint8_t> (group);
         };
         static_assert (sizeof (EnvIdx) % sizeof (int) == 0 && sizeof (LfoIdx) % sizeof (int) == 0 && sizeof (RlfoIdx) % sizeof (int) == 0 && sizeof (OscIdx) % sizeof (int) == 0
-                       && sizeof (SubIdx) % sizeof (int) == 0 && sizeof (NoiseIdx) % sizeof (int) == 0 && sizeof (FilterIdx) % sizeof (int) == 0, "int fields only");
+                       && sizeof (NoiseIdx) % sizeof (int) == 0 && sizeof (FilterIdx) % sizeof (int) == 0, "int fields only");
         const ParamIndex& pi = paramIndex();
         for (int e = 0; e < 6; ++e)
             mark (&pi.env[e], sizeof (EnvIdx), kGroupEnv + e);
@@ -117,7 +117,6 @@ const uint8_t* paramGroups() noexcept
             mark (&pi.osc[o], sizeof (OscIdx), kGroupOsc + o);
             mark (libKeys (o).idx, sizeof (LibKeys::idx), kGroupOsc + o);
         }
-        mark (&pi.sub, sizeof (SubIdx), kGroupSub);
         mark (&pi.noise, sizeof (NoiseIdx), kGroupNoise);
         const int noiseFilter = findParamIndex (hashKey ("noise.filter"));
         mark (&noiseFilter, sizeof (int), kGroupNoise);
@@ -362,7 +361,6 @@ void Voice::start (const NoteStart& n, float lastOutL, float lastOutR) noexcept
         rs.ok = false;
     for (auto& op : oscPart)
         op.ok = false;
-    subPart.ok = false;
     ampPrev = ampCur = 0.0f;
     velGainPrev = velGain = 0.0f;
     std::fill (std::begin (srcLevel), std::end (srcLevel), 0.0f);
@@ -388,9 +386,8 @@ void Voice::start (const NoteStart& n, float lastOutL, float lastOutR) noexcept
         o.clearState();
     for (auto& l : lib)
         l.resetForNote();
-    for (int i = 0; i < 5; ++i)
+    for (int i = 0; i < 4; ++i)
         pitchTapOn[i] = false;
-    sub.clearState();
     fresh = true;
 }
 
@@ -1255,7 +1252,6 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
             osc[o].start (P (pi.osc[o].phase) * (1.0f / 360.0f), isSubType ? 0.0f : clamp01 (P (pi.osc[o].randomPhase) * 0.01f), rng);
             osc[o].setMorphStagger (WtOsc::morphStaggerSeed (noteSerial, o)); // the morph rebuilds of a chord's voices fall in different periods (WtOsc::setMorphStagger)
         }
-        sub.start (P (pi.sub.phase) * 0.01f, 0.0f, rng);
     }
     // the field groups of each oscillator part that a slot touched in this period (V7, refresh by group); the reference reads the whole part and needs none
     uint32_t oscFieldsNow[4] = {};
@@ -1563,53 +1559,6 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
         }
     }
 
-    // ---- sub oscillator
-    {
-        SB_SECTION (sections::tickSub);
-        const SubIdx& si = pi.sub;
-        // V7: the part of the sub that depends on its keys alone, kept as the oscillators' (the reference: read every period)
-        SubPart& sp = subPart;
-        const bool subUntouched = (nowTouched & (1u << kGroupSub)) == 0;
-        if (!(sp.ok && subUntouched && g.baseEpoch != 0 && sp.epoch == g.baseEpoch))
-        {
-            sp.on = P (si.on) >= 0.5f;
-            sp.dest = static_cast<int> (P (si.destination) + 0.5f);
-            sp.blend = si.filterBlend >= 0 ? clamp01 (P (si.filterBlend) * 0.01f) : 0.0f;
-            sp.send[0] = si.bus1Send >= 0 ? std::max (0.0f, P (si.bus1Send) * 0.01f) : 0.0f;
-            sp.send[1] = si.bus2Send >= 0 ? std::max (0.0f, P (si.bus2Send) * 0.01f) : 0.0f;
-            sp.env1 = P (si.env1) >= 0.5f;
-            static const int kSubTable[6] = { 0, kRoundedRectTable, 3, 1, 2, 4 };
-            sp.table = kSubTable[std::clamp (static_cast<int> (P (si.waveform) + 0.5f), 0, 5)];
-            sp.octave12 = std::round (P (si.octave)) * 12.0f;
-            sp.tune = P (si.tune);
-            sp.level = std::max (0.0f, P (si.level) * 0.01f);
-            sp.pan = P (si.pan) * 0.01f;
-            sp.ok = subUntouched;
-            sp.epoch = g.baseEpoch;
-        }
-        subCh.on = sp.on;
-        subCh.dest = sp.dest;
-        subBlend = sp.blend;
-        subSend[0] = sp.send[0];
-        subSend[1] = sp.send[1];
-        subCh.env1 = sp.env1;
-        subTick.active = subCh.on;
-        subTick.wt = builtinWavetableIfReady (sp.table);
-        subTick.semis = noteSemis + sp.octave12 + sp.tune + (vc.mask[3] ? vc.detuneSemis : 0.0f);
-        // sub.mono (document 02, 9): only the voice with the lowest note of the sounding voices (within half a semitone) carries the sub; the gate moves the level, which the
-        // oscillator ramps across the period
-        const float subGate = (si.mono >= 0 && g.base[static_cast<size_t> (si.mono)] >= 0.5f && tunedKey > g.lowestNote + 0.5f) ? 0.0f : 1.0f;
-        subTick.level = subCh.on ? sp.level * subGate : 0.0f;
-        subTick.pan = std::clamp (sp.pan + (vc.mask[3] ? vc.pan : 0.0f), -1.0f, 1.0f);
-        subTick.panRight = subTick.pan;
-        subTick.jump = g.noSmoothing;
-        subTick.voices = 1;
-        subTick.spread = 0.0f;
-        subTick.blend = 1.0f;
-        subTick.frame = 0.0f;
-        if (!sub.deferSilent (subTick, g.sampleRate, false, false))
-            sub.update (subTick, g.sampleRate, rng);
-    }
     // ---- noise
     if (!noiseCh.on && noiseGain == 0.0f && noiseGainPrev == 0.0f && P (pi.noise.on) < 0.5f)
     {
@@ -1996,12 +1945,6 @@ void Voice::render (const MixOut& out, int n, int t0) noexcept
         }
         meterSource (o, oscL[o], oscR[o]);
         route (o, oscDest[o], oscEnv1[o], oscL[o], oscR[o], oscBlend[o], oscSend[o][0], oscSend[o][1]);
-    }
-    if (subCh.on)
-    {
-        float sl[kControlPeriod], sr2[kControlPeriod];
-        { SB_SECTION (sections::sub); sub.render (t0, n, sl, sr2, nullptr, gl->sampleRate); }
-        route (-1, subCh.dest, subCh.env1, sl, sr2, subBlend, subSend[0], subSend[1]);
     }
     if (noiseCh.on && (noiseGain > 0.0f || noiseGainPrev > 0.0f))
     {

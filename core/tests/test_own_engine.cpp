@@ -644,7 +644,6 @@ TEST (own_every_capability_bit_has_an_audible_probe)
         { "lfo910", { { "mod01.source", srcChoice ("lfo9") }, { "mod01.destination", dstChoice ("osc1.level") }, { "mod01.amount", 80 }, { "lfo9.rate", 3 } }, "mod01.amount", 0, 80, 60 },
         { "mod_sources_extra", { { "mod01.source", srcChoice ("oct_note") }, { "mod01.destination", dstChoice ("osc1.level") } }, "mod01.amount", 0, 90, 66 },
         { "aux_source", { { "mod01.source", srcChoice ("macro1") }, { "mod01.destination", dstChoice ("osc1.level") }, { "mod01.amount", 80 }, { "macro.1", 100 }, { "mod01.aux_source", srcChoice ("macro2") } }, "macro.2", 0, 100, 60 },
-        { "sub_osc", { { "sub.level", 100 } }, "sub.on", 0, 1, 60 },
         { "env1_toggle", { { "env1.attack", 400 }, { "osc1.destination", 3 } }, "osc1.env1", 1, 0, 60 },
         { "bend_down_range", { { "master.bend_down_link", 0 } }, "master.bend_down_range", 2, 12, -1 },
         { "stereo_spread", { { "osc1.unison.voices", 4 }, { "osc1.unison.detune", 40 } }, "master.stereo_spread", 100, 0, 60 },

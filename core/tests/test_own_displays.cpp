@@ -614,7 +614,7 @@ TEST (own_master_meters_follow_independent_channels)
             both (e, v, "osc2.on", 0.0f);
             both (e, v, "osc3.on", 0.0f);
             both (e, v, "noise.on", 0.0f);
-            both (e, v, "sub.on", 0.0f);
+            both (e, v, "osc4.on", 0.0f);
             both (e, v, "env1.attack", 1.0f);
             both (e, v, "env1.sustain", 100.0f);
         });
@@ -642,7 +642,7 @@ TEST (own_mixer_strip_peaks_follow_the_sources_and_decay)
         both (e, v, "osc1.level", 60.0f);
         both (e, v, "osc2.on", 0.0f);
         both (e, v, "osc3.on", 0.0f);
-        both (e, v, "sub.on", 0.0f);
+        both (e, v, "osc4.on", 0.0f);
         both (e, v, "noise.on", 0.0f);
         both (e, v, "env1.attack", 2.0f);
         both (e, v, "env1.sustain", 100.0f);
@@ -716,8 +716,9 @@ TEST (own_source_meters_are_measured_only_while_asked_and_change_no_output)
         both (e, v, "osc2.on", 1.0f);
         both (e, v, "osc2.level", 50.0f);
         both (e, v, "osc3.on", 0.0f);
-        both (e, v, "sub.on", 1.0f);
-        both (e, v, "sub.level", 60.0f);
+        both (e, v, "osc4.on", 1.0f);
+        both (e, v, "osc4.type", static_cast<float> (kOscTypeSub));
+        both (e, v, "osc4.level", 60.0f);
         both (e, v, "noise.on", 1.0f);
         both (e, v, "noise.level", 20.0f);
         both (e, v, "osc1.bus1_send", 60.0f);

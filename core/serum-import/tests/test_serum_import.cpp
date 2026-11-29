@@ -1779,7 +1779,7 @@ TEST (serum_sub_render_matches_legacy_sub_within_tenth_db)
         const SerumImportResult r = run (p.file());
         CHECK_EQ (r.report.unaccounted, 0);
 
-        // Old-way parameter set constructed by hand using the legacy sub.* keys
+        // Equivalent Wavetable parameter set using kWavetableSub + unison.spread = 0
         ParamValues legacy = r.values;
         auto setVal = [] (ParamValues& pv, const char* key, float v)
         {
@@ -1787,16 +1787,12 @@ TEST (serum_sub_render_matches_legacy_sub_within_tenth_db)
             CHECK (idx >= 0);
             if (idx >= 0) pv.plain[static_cast<size_t> (idx)] = v;
         };
-        setVal (legacy, "osc4.on", 0.0f);
-        setVal (legacy, "sub.on", 1.0f);
-        setVal (legacy, "sub.waveform", static_cast<float> (c.subWaveform));
-        setVal (legacy, "sub.octave", -1.0f);
-        setVal (legacy, "sub.tune", 0.15f);
-        setVal (legacy, "sub.level", r.values.plain[static_cast<size_t> (findParamIndex (hashKey ("osc4.level")))]);
-        setVal (legacy, "sub.pan", -20.0f);
-        setVal (legacy, "sub.destination", 3.0f);
-        setVal (legacy, "sub.env1", 1.0f);
-        setVal (legacy, "sub.phase", 90.0f * 100.0f / 360.0f);
+        setVal (legacy, "osc4.type", static_cast<float> (kOscTypeWavetable));
+        setVal (legacy, "osc4.wavetable", static_cast<float> (kWavetableSub));
+        setVal (legacy, "osc4.frame", static_cast<float> (c.subWaveform) * 20.0f);
+        setVal (legacy, "osc4.unison.voices", 1.0f);
+        setVal (legacy, "osc4.unison.spread", 0.0f);
+        setVal (legacy, "osc4.warp.type", 0.0f);
 
         auto renderParams = [] (const ParamValues& pv)
         {

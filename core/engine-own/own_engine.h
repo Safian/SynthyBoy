@@ -174,7 +174,7 @@ private:
     void killExcess() noexcept;
     /** Gives a voice up in Kill mode: the 50 ms fade, or at tier low (economy control) the ghost ramp. killExcess () and allocateVoice () use it. */
     void killOverflowVoice (Voice& v) noexcept;
-    /** sub.mono: the lowest tuned key note of the sounding voices (globals.lowestNote), read by the voices when they tick. */
+    /** oscN.lowest_only: the lowest tuned key note of the sounding voices (globals.lowestNote), read by the voices when they tick. */
     void updateLowestNote() noexcept;
     void writeReadout() noexcept;
     void controlTick() noexcept;
@@ -246,7 +246,6 @@ private:
     std::atomic<float> liveVoicePos[4][LiveValues::kReadVoices];   // the read positions of the newest voices (newest first), -1 = none
     std::atomic<int> liveNumGrains[4];
     std::atomic<float> liveGrainPos[4][LiveValues::kReadGrains], liveGrainLife[4][LiveValues::kReadGrains];
-    std::atomic<float> liveSubPhase[LiveValues::kReadVoices];
     std::atomic<float> liveVoiceStep[LiveValues::kReadVoices];
     std::atomic<float> liveEnvVoiceStage[LiveValues::kNumEnvs][LiveValues::kReadVoices], liveEnvVoiceFrac[LiveValues::kNumEnvs][LiveValues::kReadVoices];   // the fine stage and fraction of every envelope in the newest voices (newest first)
     std::atomic<float> liveLfoVoicePhase[LiveValues::kNumLfos][LiveValues::kReadVoices];   // the cycle position of every LFO in the newest voices (newest first)

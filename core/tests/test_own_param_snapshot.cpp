@@ -446,7 +446,8 @@ void patchHeavyPoly (Pair& p, std::vector<std::string>& missing)
         std::snprintf (key, sizeof key, "osc%d.pan", o);
         setFrac (p, key, 0.3f + 0.2f * static_cast<float> (o), missing);
     }
-    setChoice (p, "sub.on", 1, missing);
+    setChoice (p, "osc4.on", 1, missing);
+    setChoice (p, "osc4.type", kOscTypeSub, missing);
     setChoice (p, "noise.on", 1, missing);
     setFrac (p, "noise.level", 0.3f, missing);
     setChoice (p, "filter1.on", 1, missing);
@@ -492,7 +493,8 @@ void patchMonoLegato (Pair& p, std::vector<std::string>& missing)
     setChoice (p, "osc1.on", 1, missing);
     setChoice (p, "osc2.on", 1, missing);
     setFrac (p, "osc2.tune", 0.55f, missing);
-    setChoice (p, "sub.on", 1, missing);
+    setChoice (p, "osc4.on", 1, missing);
+    setChoice (p, "osc4.type", kOscTypeSub, missing);
     setChoice (p, "filter1.on", 1, missing);
     setFrac (p, "filter1.cutoff", 0.4f, missing);
     setFrac (p, "filter1.keytrack", 0.5f, missing);

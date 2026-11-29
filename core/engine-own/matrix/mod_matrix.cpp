@@ -27,7 +27,7 @@ bool startsWith (const char* s, const char* prefix) noexcept
     the note is the voice's, so the voice matrix modulates them (docs/engine-spec/01:176, 04:191). */
 bool isVoiceParam (const ParamInfo& info) noexcept
 {
-    static const char* const prefixes[] = { "osc", "sub.", "noise.", "filter1.", "filter2.", "env", "lfo", "rlfo", "mod", "master.tune", "master.transpose" };
+    static const char* const prefixes[] = { "osc", "noise.", "filter1.", "filter2.", "env", "lfo", "rlfo", "mod", "master.tune", "master.transpose" };
     for (const char* p : prefixes)
         if (startsWith (info.key, p))
             return true;

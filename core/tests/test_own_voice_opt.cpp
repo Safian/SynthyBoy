@@ -88,7 +88,6 @@ struct VoiceOptTest
         if (a.padCutTouched != b.padCutTouched) return 16;
         for (int o = 0; o < 4; ++o)
             if (a.oscOn[o] != b.oscOn[o] || a.oscWarpOnly[o] != b.oscWarpOnly[o] || (a.oscOn[o] && !same (&a.oscTick[o], &b.oscTick[o], sizeof (OscTick)))) return 17;
-        if (a.subCh.on != b.subCh.on || (a.subCh.on && !same (&a.subTick, &b.subTick, sizeof (OscTick)))) return 18;
         if (!same (a.pitchTap, b.pitchTap, sizeof a.pitchTap) || !same (a.pitchTapOn, b.pitchTapOn, sizeof a.pitchTapOn)) return 19;
         for (int f = 0; f < 2; ++f)
             if (a.filtOn[f] != b.filtOn[f] || (a.filtOn[f] && !same (&a.filtSet[f], &b.filtSet[f], sizeof (FilterSettings)))) return 20;
@@ -157,7 +156,7 @@ bool startsWith (const char* s, const char* p) { return std::strncmp (s, p, std:
 /** The keys of the voice (and of the master keys a voice reads) that the random patches move. */
 bool voiceKey (const char* k)
 {
-    static const char* const prefixes[] = { "osc1.", "osc2.", "osc3.", "sub.", "noise.", "filter1.", "filter2.", "filter.routing", "env", "lfo", "rlfo", "voicectl.", "macro.",
+    static const char* const prefixes[] = { "osc1.", "osc2.", "osc3.", "osc4.", "noise.", "filter1.", "filter2.", "filter.routing", "env", "lfo", "rlfo", "voicectl.", "macro.",
                                             "master.portamento", "master.velocity", "master.transpose", "master.tune", "master.stereo_spread", "master.legato", "curve." };
     for (const char* p : prefixes)
         if (startsWith (k, p))
@@ -230,9 +229,9 @@ std::vector<float> randomPatch (Rand& r, const std::vector<float>* fromPreset, f
         {
             static const char* const kDests[] = { "env1.attack", "env1.decay", "env1.sustain", "env1.release", "env2.attack", "env2.decay_curve", "env3.hold", "env1.attack_curve",
                                                   "lfo1.rate", "lfo1.smooth_time", "lfo2.phase", "lfo3.rate", "lfo1.fade_in", "rlfo1.rate", "osc1.level", "osc1.tune", "osc1.frame",
-                                                  "osc2.pan", "osc1.unison.detune", "sub.level", "sub.tune", "filter1.cutoff", "filter1.resonance", "filter2.cutoff", "noise.level",
+                                                  "osc2.pan", "osc1.unison.detune", "osc4.level", "osc4.pitch_coarse", "filter1.cutoff", "filter1.resonance", "filter2.cutoff", "noise.level",
                                                   "filter1.mix", "osc3.tune", "mod1.amount", "mod2.amount", "master.volume", "osc1.gran.position", "osc1.sample.start",
-                                                  "osc1.spec.position", "osc1.gran.density", "osc1.pan", "sub.pan" };
+                                                  "osc1.spec.position", "osc1.gran.density", "osc1.pan", "osc4.pan" };
             const int di = idxOf (kDests[r.range (0, static_cast<int> (sizeof kDests / sizeof kDests[0]) - 1)]);
             if (di >= 0 && modDestinationChoiceOf (static_cast<size_t> (di)) > 0)
                 d = modDestinationChoiceOf (static_cast<size_t> (di));
@@ -1345,7 +1344,7 @@ TEST (voice_opt_engine_readout_on_demand_is_the_same_while_it_is_polled_and_wait
         CHECK (std::memcmp (&sa, &sc, sizeof sa) == 0);
         const bool same = sameBits (a.source, c.source, LiveValues::kMaxSources) && sameBits (a.lfoPhase, c.lfoPhase, LiveValues::kNumLfos)
                           && sameBits (&a.lfoVoicePhase[0][0], &c.lfoVoicePhase[0][0], LiveValues::kNumLfos * LiveValues::kReadVoices)
-                          && sameBits (&a.voicePos[0][0], &c.voicePos[0][0], 3 * LiveValues::kReadVoices) && sameBits (a.subPhase, c.subPhase, LiveValues::kReadVoices)
+                          && sameBits (&a.voicePos[0][0], &c.voicePos[0][0], 3 * LiveValues::kReadVoices)
                           && sameBits (a.envStage, c.envStage, LiveValues::kNumEnvs) && sameBits (a.envPosition, c.envPosition, LiveValues::kNumEnvs)
                           && sameBits (&a.envVoiceStage[0][0], &c.envVoiceStage[0][0], LiveValues::kNumEnvs * LiveValues::kReadVoices) && a.activeVoices == c.activeVoices;
         if (!same)

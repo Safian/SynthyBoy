@@ -57,10 +57,10 @@ TEST (sub_table_matches_sub_oscillator_per_frame_within_half_db)
     CHECK (wfInfo != nullptr);
     CHECK_EQ (choiceCount (*wfInfo), static_cast<size_t> (6));
 
-    std::printf ("    -- osc4 with unison.spread = 0 (matching Sub's subTick.spread = 0 -> Vital U=1 gain sqrt(2)) vs Sub:\n");
+    std::printf ("    -- osc4.type=Sub vs osc4.type=Wavetable (kWavetableSub, spread=0):\n");
     std::printf ("    frame | waveform     | sub peak | osc4 peak |  sub RMS | osc4 RMS | delta dB\n");
     std::printf ("    ------+--------------+----------+-----------+----------+----------+---------\n");
-    auto renderOne = [] (bool useOsc4, int wf, float spread)
+    auto renderOne = [] (bool useWavetableMode, int wf, float spread)
     {
         auto e = createOwnEngine();
         set (*e, "osc1.on", 0.0f);
@@ -68,26 +68,22 @@ TEST (sub_table_matches_sub_oscillator_per_frame_within_half_db)
         set (*e, "master.volume", 0.0f);
         set (*e, "env1.attack", 0.0f);
         set (*e, "env1.release", 50.0f);
-        if (! useOsc4)
+        set (*e, "osc4.on", 1.0f);
+        set (*e, "osc4.frame", static_cast<float> (wf) * 20.0f);
+        set (*e, "osc4.transpose", -12.0f);
+        set (*e, "osc4.level", 50.0f);
+        set (*e, "osc4.destination", 3.0f); // Effects only
+        if (! useWavetableMode)
         {
-            set (*e, "sub.on", 1.0f);
-            set (*e, "sub.waveform", static_cast<float> (wf));
-            set (*e, "sub.octave", -1.0f);
-            set (*e, "sub.level", 50.0f);
-            set (*e, "sub.destination", 3.0f); // Effects only (matches Sub default)
+            set (*e, "osc4.type", static_cast<float> (kOscTypeSub));
         }
         else
         {
-            set (*e, "sub.on", 0.0f);
-            set (*e, "osc4.on", 1.0f);
+            set (*e, "osc4.type", static_cast<float> (kOscTypeWavetable));
             set (*e, "osc4.wavetable", static_cast<float> (kWavetableSub));
-            set (*e, "osc4.frame", static_cast<float> (wf) * 20.0f);
-            set (*e, "osc4.transpose", -12.0f);
             set (*e, "osc4.unison.voices", 1.0f);
             set (*e, "osc4.unison.spread", spread);
             set (*e, "osc4.warp.type", 0.0f);
-            set (*e, "osc4.level", 50.0f);
-            set (*e, "osc4.destination", 3.0f); // Effects only (matches Sub destination)
         }
         e->prepare (kSr, 256, qualityForTier (Tier::high));
         return sbtest::render (*e, { sbtest::noteOn (0, 60, 1.0f) }, kTotalFrames, 256);

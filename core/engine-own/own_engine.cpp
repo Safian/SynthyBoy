@@ -238,10 +238,7 @@ OwnEngine::OwnEngine() : fxReverbForceIndex (findParamIndex (hashKey ("reverb.fo
         multiKey[o].store (-1, std::memory_order_relaxed);
     }
     for (int v = 0; v < LiveValues::kReadVoices; ++v)
-    {
-        liveSubPhase[v].store (-1.0f, std::memory_order_relaxed);
         liveVoiceStep[v].store (-1.0f, std::memory_order_relaxed);
-    }
     for (int e = 0; e < LiveValues::kNumEnvs; ++e)
         for (int v = 0; v < LiveValues::kReadVoices; ++v)
         {
@@ -1227,7 +1224,6 @@ void OwnEngine::startNote (const Pressed& n, bool fromRecall, const Voice* relea
     // the phases the previous note (the voice that started last, the voice that is retaken included) has now, and whether its key is still held: the phase memory and the phase legato of the wavetable oscillators carry them over
     uint32_t prevPhase[4][Voice::kPhaseCount];
     bool havePrev = false, prevHeld = false;
-    float prevSubPhase = 0.0f;
     {
         const Voice* prev = nullptr;
         for (const auto& v : voices)
@@ -1235,8 +1231,6 @@ void OwnEngine::startNote (const Pressed& n, bool fromRecall, const Voice* relea
                 prev = v.get();
         havePrev = prev != nullptr;
         prevHeld = havePrev && !prev->isReleased();
-        if (havePrev)
-            prevSubPhase = prev->subPhase();
         for (int o = 0; havePrev && o < 4; ++o)
             prev->oscPhases (o, prevPhase[o]);
     }
@@ -1246,8 +1240,6 @@ void OwnEngine::startNote (const Pressed& n, bool fromRecall, const Voice* relea
     updateLowestNote();
     chosen->tick (globals, static_cast<int> (std::find_if (voices.begin(), voices.end(), [&] (const auto& p) { return p.get() == chosen; }) - voices.begin()));
     applyPhaseOptions (*chosen, havePrev ? prevPhase : nullptr, prevHeld);
-    if (havePrev && paramIndex().sub.phaseContiguous >= 0 && base[static_cast<size_t> (paramIndex().sub.phaseContiguous)] >= 0.5f)
-        chosen->setSubPhase (prevSubPhase); // sub.phase_contiguous: the new note continues with the phase the previous one has (docs/engine-spec/02-oscillator.md section 9)
     for (int o = 0; o < 4; ++o)
         if (chosen->multisampleZone (o) >= 0)
         {
@@ -2640,10 +2632,7 @@ bool OwnEngine::copyReadout (LiveValues& out) const noexcept
     for (int i = 0; i < out.numTargets; ++i)
         out.target[i] = liveTarget[i].load (std::memory_order_relaxed);
     for (int v = 0; v < LiveValues::kReadVoices; ++v)
-    {
-        out.subPhase[v] = liveSubPhase[v].load (std::memory_order_relaxed);
         out.voiceStep[v] = liveVoiceStep[v].load (std::memory_order_relaxed);
-    }
     out.noisePos = liveNoisePos.load (std::memory_order_relaxed);
     out.numLfoVoices = std::clamp (liveNumLfoVoices.load (std::memory_order_relaxed), 0, static_cast<int> (LiveValues::kReadVoices));
     for (int l = 0; l < LiveValues::kNumLfos; ++l)
@@ -2817,7 +2806,6 @@ void OwnEngine::writeReadout() noexcept
         {
             for (int o = 0; o < 4; ++o)
                 liveVoicePos[o][i].store (i < found ? order[i]->readPosition (o) : -1.0f, std::memory_order_relaxed);
-            liveSubPhase[i].store (i < found ? order[i]->subPhase() : -1.0f, std::memory_order_relaxed);
             liveVoiceStep[i].store (i < found ? static_cast<float> (order[i]->voiceControlStep()) : -1.0f, std::memory_order_relaxed);
             for (int l = 0; l < LiveValues::kNumLfos; ++l)
                 liveLfoVoicePhase[l][i].store (i < found ? order[i]->lfoReadout (l) : -1.0f, std::memory_order_relaxed);

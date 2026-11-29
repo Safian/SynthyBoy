@@ -237,13 +237,11 @@ TEST (own_osc_sample_type_read_head_is_live)
     CHECK (live.sampleHead[0] < 0.0f);              // a wavetable oscillator has no read head
 }
 
-// the display's read-outs of the voices: the sample type reports the read head of every one of the newest voices (up to 8), -1 for the others; the sub oscillator reports its phase per voice
+// the display's read-outs of the voices: the sample type reports the read head of every one of the newest voices (up to 8), -1 for the others
 TEST (own_osc_read_outs_per_voice_and_the_sub_phase)
 {
     Rig r (true, "osc1.type", 1.0f);
     set (*r.e, "osc1.sample.loop_mode", 0.0f);
-    set (*r.e, "sub.on", 1.0f);
-    set (*r.e, "sub.level", 100.0f);
     LiveValues live;
     std::vector<float> l (256), rr (256);
     Event on = sbtest::noteOn (0, 69, 1.0f);
@@ -253,16 +251,11 @@ TEST (own_osc_read_outs_per_voice_and_the_sub_phase)
     Event on2 = sbtest::noteOn (0, 72, 1.0f);
     r.e->process (&on2, 1, l.data(), rr.data(), 256);
     CHECK (r.e->copyReadout (live));
-    std::printf("    voices: newest %.4f, older %.4f, third %.4f; sub phase %.3f %.3f\n", live.voicePos[0][0], live.voicePos[0][1], live.voicePos[0][2], live.subPhase[0], live.subPhase[1]);
+    std::printf("    voices: newest %.4f, older %.4f, third %.4f\n", live.voicePos[0][0], live.voicePos[0][1], live.voicePos[0][2]);
     CHECK (live.voicePos[0][0] >= 0.0f && live.voicePos[0][1] > live.voicePos[0][0] + 0.02f);   // the older voice is further along the file
     CHECK (live.voicePos[0][2] < 0.0f && live.voicePos[0][7] < 0.0f);                              // no third voice
     CHECK (live.voicePos[1][0] < 0.0f && live.voicePos[2][0] < 0.0f);                              // the other oscillators are not of a sample type
-    CHECK (live.subPhase[0] >= 0.0f && live.subPhase[0] <= 1.0f && live.subPhase[1] >= 0.0f && live.subPhase[2] < 0.0f);
     CHECK (live.noisePos < 0.0f);
-    const float ph0 = live.subPhase[0];
-    r.e->process (nullptr, 0, l.data(), rr.data(), 256);
-    CHECK (r.e->copyReadout (live));
-    CHECK (std::fabs (live.subPhase[0] - ph0) > 1.0e-4f);   // the phase moves with the block
 }
 
 // the granular oscillator reports where its grains read and how far they have run (up to 32), and the scan position of the cloud

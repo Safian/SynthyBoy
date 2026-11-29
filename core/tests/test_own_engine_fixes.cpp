@@ -123,11 +123,12 @@ TEST (own_sub_mono_keeps_only_the_lowest_note)
         set (*e, "master.volume", 0);
         set (*e, "env1.attack", 1);
         set (*e, "env1.release", 5);
-        set (*e, "sub.on", 1);
-        set (*e, "sub.waveform", 0);
-        set (*e, "sub.octave", 0);
-        set (*e, "sub.level", 30); // two subs at 100 % reach 2.8 and the output stage's soft limit (linear to 1.8) would bend the lines; at 30 % both stay linear
-        set (*e, "sub.mono", mono ? 1.0f : 0.0f);
+        set (*e, "osc4.on", 1);
+        set (*e, "osc4.type", static_cast<float> (kOscTypeSub));
+        set (*e, "osc4.frame", 0);
+        set (*e, "osc4.transpose", 0);
+        set (*e, "osc4.level", 30); // two notes at 100 % reach 2.8 and the output stage's soft limit (linear to 1.8) would bend the lines; at 30 % both stay linear
+        set (*e, "osc4.lowest_only", mono ? 1.0f : 0.0f);
         return sbtest::render (*e, events, static_cast<int> (0.7 * kSr), 256);
     };
     const std::vector<Event> chord = { sbtest::noteOn (0, 57), sbtest::noteOn (0, 69) }; // 220 Hz and 440 Hz
@@ -160,7 +161,7 @@ TEST (own_claims_the_keys_the_voice_reads)
 {
     auto e = make();
     for (const char* key : { "osc1.unison.stack", "osc2.unison.stack_repeat", "osc3.unison.blend_shape", "osc1.map.key_fold", "osc2.map.key_warp", "osc1.map.key_low", "osc3.transpose_snap",
-                             "osc1.phase_memory", "osc2.phase_legato", "osc3.fixed_pitch", "voice.phase_legato", "sub.mono", "sub.phase", "quality.oversample_4x", "osc1.pitch_mode",
+                             "osc1.phase_memory", "osc2.phase_legato", "osc3.fixed_pitch", "voice.phase_legato", "osc4.lowest_only", "osc4.phase", "quality.oversample_4x", "osc1.pitch_mode",
                              "osc1.unison.law" })
     {
         const ParamInfo* p = findParamByKey (key);
@@ -169,8 +170,14 @@ TEST (own_claims_the_keys_the_voice_reads)
             std::printf ("    not supported: %s\n", key);
         CHECK (p != nullptr && e->supportsParam (p->id));
     }
+    // inert sub.* keys are no longer claimed by OwnEngine
+    for (const char* key : { "sub.on", "sub.mono", "sub.phase", "sub.phase_contiguous" })
+    {
+        const ParamInfo* p = findParamByKey (key);
+        CHECK (p != nullptr && ! e->supportsParam (p->id));
+    }
     // every key of the table that the own engine reads is claimed (test_own_keys_claimed.cpp measures what each of them does)
-    for (const char* key : { "sub.phase_contiguous", "quality.no_smoothing", "curve.note.legato", "curve.velocity.legato", "fxfilter.keytrack", "fxfilter.pan", "fxfilter.clean_mode",
+    for (const char* key : { "quality.no_smoothing", "curve.note.legato", "curve.velocity.legato", "fxfilter.keytrack", "fxfilter.pan", "fxfilter.clean_mode",
                              "fxfilter.comb_offset", "fxfilter.formant.x", "hyperdim.retrig", "bode.retrig", "master.tuning.mts_note_on_only" })
     {
         const ParamInfo* p = findParamByKey (key);
@@ -570,52 +577,28 @@ TEST (own_osc_phase_legato_poly_context_osc1_and_osc3)
     CHECK (diffDb (poly3_0, poly3_1, note2Sample) > -30.0);
 }
 
-TEST (own_sub_phase_contiguous_poly_and_mono_behavior)
+TEST (own_sub_params_are_inert_when_set)
 {
-    // Sub Phase Contiguous (docs/engine-spec/02-oscillator.md section 9):
-    // When a note starts while a previous note is still active/held,
-    // sub.phase_contiguous makes the new voice continue the sub oscillator phase
-    // of the running voice (own_engine.cpp:885).
-    // When master.legato == 1.0f, monophonic voice glide reuses the held voice without
-    // starting a new voice, so sub.phase_contiguous is inert in mono legato.
-    auto renderSub = [] (float contiguousVal, float masterLegatoVal)
+    auto renderSub = [] (float levelVal, float wfVal)
     {
         auto e = make();
         sinePatch (*e);
         set (*e, "osc1.on", 0.0f);
         set (*e, "sub.on", 1.0f);
-        set (*e, "sub.octave", 0.0f);
-        set (*e, "sub.level", 100.0f);
-        set (*e, "sub.waveform", 0.0f);
-        set (*e, "sub.phase_contiguous", contiguousVal);
-        set (*e, "master.legato", masterLegatoVal);
-        set (*e, "env1.release", 2000.0f);
-
-        const int t1 = static_cast<int> (0.25 * kSr);
-        return sbtest::render (*e, { sbtest::noteOn (0, 48), sbtest::noteOn (t1, 55), sbtest::noteOff (static_cast<int> (0.45 * kSr), 48) },
-                               static_cast<int> (0.5 * kSr), 256);
+        set (*e, "sub.level", levelVal);
+        set (*e, "sub.waveform", wfVal);
+        return sbtest::render (*e, { sbtest::noteOn (0, 60) }, static_cast<int> (0.2 * kSr), 256);
     };
-
-    auto diffDb = [] (const sbtest::Rendered& a, const sbtest::Rendered& b, size_t from)
+    const auto a = renderSub (100.0f, 0.0f);
+    const auto b = renderSub (0.0f, 3.0f);
+    auto peakAbs = [] (const std::vector<float>& v)
     {
-        double d = 0.0, p = 1.0e-9;
-        for (size_t i = from; i < a.left.size(); ++i)
-        {
-            d = std::max (d, std::fabs (static_cast<double> (a.left[i] - b.left[i])));
-            p = std::max (p, std::fabs (static_cast<double> (a.left[i])));
-        }
-        return 20.0 * std::log10 (std::max (d / p, 1.0e-9));
+        float m = 0.0f;
+        for (float x : v)
+            m = std::max (m, std::fabs (x));
+        return m;
     };
-
-    const size_t note2Sample = static_cast<size_t> (0.25 * kSr);
-
-    // 1. With master.legato == 1.0f (mono glide), sub.phase_contiguous has no effect (audit baseline behavior)
-    const auto mono0 = renderSub (0.0f, 1.0f), mono1 = renderSub (1.0f, 1.0f);
-    CHECK (diffDb (mono0, mono1, note2Sample) < -100.0);
-
-    // 2. With polyphonic overlapping notes (master.legato == 0.0f), sub.phase_contiguous produces distinct phase
-    const auto poly0 = renderSub (0.0f, 0.0f), poly1 = renderSub (1.0f, 0.0f);
-    CHECK (diffDb (poly0, poly1, note2Sample) > -30.0);
+    CHECK (peakAbs (a.left) == 0.0f && peakAbs (b.left) == 0.0f);
 }
 
 TEST (own_lfo_host_sync_requires_playing_transport)

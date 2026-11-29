@@ -21,13 +21,6 @@ struct OscIdx
     int lowestOnly;
 };
 
-struct SubIdx
-{
-    int on, waveform, octave, tune, level, pan, destination, env1, phase;
-    int filterBlend, bus1Send, bus2Send;
-    int mono, phaseContiguous;
-};
-
 struct NoiseIdx
 {
     int on, level, pan, destination, env1, sample, stereo, keytrack, pitch, fine;
@@ -77,7 +70,6 @@ struct VoiceCtlIdx
 struct ParamIndex
 {
     OscIdx osc[4];
-    SubIdx sub;
     NoiseIdx noise;
     FilterIdx filter[2];
     EnvIdx env[6];
