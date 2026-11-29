@@ -673,7 +673,8 @@ Importer::Dest Importer::destOf (const std::string& type, int id, const std::str
         else if (id == 3) { if (param == "kParamPitch") { out.key = "noise.pitch"; out.ok = true; return out; } if (fromRules ({ "Noise" }, 1)) return out; }
         else if (id == 4)
         {
-            if (param == "kParamOctave" || param == "kParamPitch") { out.key = "osc4.transpose"; out.ok = true; out.fid = Fid::close; out.note = "octave_and_semitones_share_the_transpose_range"; return out; }
+            if (param == "kParamOctave") { out.key = "osc4.transpose"; out.ok = true; out.fid = Fid::close; out.note = "octave_times_12_in_transpose"; return out; }
+            if (param == "kParamPitch") { out.key = "osc4.pitch_coarse"; out.ok = true; out.fid = Fid::close; out.note = "semitones_in_pitch_coarse"; return out; }
             if (fromRules ({ "Sub" }, 1)) return out;
         }
     }

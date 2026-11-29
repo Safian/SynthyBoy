@@ -209,8 +209,8 @@ const Rule kSub[] = {
     { "Sub", "kParamVolume", "osc4.level", Conv::lin, 100 * kSubTrim, 0, X, 0.5625, nullptr, "" },
     { "Sub", "kParamPan", "osc4.pan", Conv::lin, 2, 0, X, 0, nullptr, "" },
     { "Sub", "kParamEnable", "osc4.on", Conv::boolean, 1, 0, X, 0, nullptr, "" },
-    { "Sub", "kParamFine", "osc4.tune", Conv::lin, 1, 0, X, 0, nullptr, "" },
-    // Osc 4 plays the 6-frame built-in "Sub" wavetable (0, 20, 40, 60, 80, 100 %); start phase is degrees (0..360); contiguous phase is osc4.phase_memory = 1 (Contiguous).
+    { "Sub", "kParamFine", "osc4.pitch_coarse", Conv::lin, 0.01, 0, X, 0, nullptr, "" },
+    // Osc 4 plays Sub type (kOscTypeSub): waveform selects one of the 6 Sub frames (0, 20, 40, 60, 80, 100 %); start phase is degrees (0..360); contiguous phase is osc4.phase_memory = 1.
     { "SubOsc", "kParamShape", "osc4.frame", Conv::enumName, 1, 0, X, kNaN, &kSubShapeEnum, "" },
     { "SubOsc", "kParamInitialPhase", "osc4.phase", Conv::lin, 1, 0, X, 0, nullptr, "" },
     { "SubOsc", "kParamContiguousPhase", "osc4.phase_memory", Conv::boolean, 1, 0, X, 0, nullptr, "" },
@@ -587,7 +587,7 @@ int sourceChoiceOf (int id, const char*& name, Fid& fid) noexcept
         case 49: return keyChoice ("osc_a");
         case 50: return keyChoice ("osc_b");
         case 51: return keyChoice ("osc_c");
-        case 52: return keyChoice ("sub");
+        case 52: return keyChoice ("osc_d");
         case 53: return keyChoice ("filter1");
         case 54: return keyChoice ("filter2");
         case 55: return keyChoice ("active_voices");

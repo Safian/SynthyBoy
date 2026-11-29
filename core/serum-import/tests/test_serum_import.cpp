@@ -1482,7 +1482,7 @@ TEST (serum_warp_modes_from_the_noise_sub_and_filters_and_the_new_matrix_sources
     };
     Preset p;
     const int ids[] = { 20, 22, 23, 24, 34, 37, 38, 49, 52, 54, 55, 59 };
-    const float expected[] = { 46, 53, 51, 52, 56, 55, 57, 43, 47, 49, 50, 54 };
+    const float expected[] = { 47, 53, 51, 52, 56, 55, 57, 43, 46, 49, 50, 54 };
     for (size_t i = 0; i < sizeof ids / sizeof ids[0]; ++i)
         p.set ("ModSlot" + std::to_string (i), slot (ids[i], "Oscillator", 1, "kParamVolume"));
     const SerumImportResult r = run (p.file());
@@ -1687,7 +1687,7 @@ TEST (serum_sub_oscillator_maps_to_osc4_frames_pitch_routing_and_modulation)
             CHECK (e.ourKey.rfind ("sub.", 0) != 0);
     }
 
-    // (c) Pitch equivalence for octave -2 .. +2 with semitones + fine tune (and clamping outside [-48, +48] / [-64, +64]).
+    // (c) Pitch equivalence for octave -2 .. +2 with semitones + fine tune (and clamping outside [-48, +48]).
     for (int oct = -2; oct <= 2; ++oct)
     {
         Preset p;
@@ -1707,7 +1707,7 @@ TEST (serum_sub_oscillator_maps_to_osc4_frames_pitch_routing_and_modulation)
         const SerumImportResult r = run (p.file());
         CHECK_EQ (r.report.unaccounted, 0);
         CHECK_EQ (norm (r, "osc4.transpose"), -48.0f);
-        CHECK_EQ (norm (r, "osc4.pitch_coarse"), -64.0f);
+        CHECK_EQ (norm (r, "osc4.pitch_coarse"), -48.0f);
         CHECK (countKind (r, ItemKind::approximated, "Oscillator4/plainParams/kParamOctave") == 1);
         CHECK (countKind (r, ItemKind::approximated, "Oscillator4/plainParams/kParamPitch") == 1);
         CHECK (countKind (r, ItemKind::approximated, "Oscillator4/plainParams/kParamFine") == 1);

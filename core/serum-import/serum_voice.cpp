@@ -678,10 +678,11 @@ void Importer::subOsc()
     // Vital unison law, no warp, static frame, and Serum Sub's default -1 octave (-12 semitones). The legacy sub.* stays off at its defaults.
     store ("osc4.destination", 3);
     store ("osc4.on", 0);
-    store ("osc4.type", 0);
+    store ("osc4.type", static_cast<double> (kOscTypeSub));
     store ("osc4.wavetable", kWavetableSub);
     store ("osc4.frame", 0.0);
     store ("osc4.transpose", -12.0);
+    store ("osc4.pitch_coarse", 0.0);
     store ("osc4.unison.voices", 1.0);
     store ("osc4.unison.spread", 0.0);
     store ("osc4.unison.law", 0.0);
@@ -694,18 +695,24 @@ void Importer::subOsc()
     const int pp = get (O, "plainParams");
     std::vector<Unmapped> um;
     if (isDefaultBlock (pp)) noteDefault (pp);
-    applyScope ({ "Sub" }, pp, 1, area, on + "/plainParams", um, true, { "kParamOctave", "kParamPitch" });
-    // octave + semitone -> osc4.transpose (Serum's Sub default octave is -1, i.e. -12 semitones)
+    applyScope ({ "Sub" }, pp, 1, area, on + "/plainParams", um, true, { "kParamOctave", "kParamPitch", "kParamFine" });
+    // octave -> osc4.transpose (multiple of 12, Serum Sub default -1 -> -12 st); semitone + fine -> osc4.pitch_coarse
     {
-        const int oc = get (pp, "kParamOctave"), pi = get (pp, "kParamPitch");
-        const double oct = oc >= 0 ? num (oc) : -1.0, semi = pi >= 0 ? num (pi) : 0.0;
-        bool cl = false;
-        const double st = store ("osc4.transpose", oct * 12.0 + semi, &cl);
-        if (oc >= 0 || pi >= 0) setByFile[static_cast<size_t> (indexOf ("osc4.transpose"))] = 1;
-        char text[32];
-        std::snprintf (text, sizeof text, "%.0f", st);
-        if (oc >= 0) { entry (cl ? ItemKind::approximated : ItemKind::imported, cl ? Reason::clamped : Reason::exact, area, on + "/plainParams/kParamOctave", valueText (oc), "osc4.transpose", text, "octave_times_12_plus_semitones"); consume (oc); }
-        if (pi >= 0) { entry (cl ? ItemKind::approximated : ItemKind::imported, cl ? Reason::clamped : Reason::exact, area, on + "/plainParams/kParamPitch", valueText (pi), "osc4.transpose", text, "octave_times_12_plus_semitones"); consume (pi); }
+        const int oc = get (pp, "kParamOctave"), pi = get (pp, "kParamPitch"), fi = get (pp, "kParamFine");
+        const double oct = oc >= 0 ? num (oc) : -1.0;
+        const double semi = pi >= 0 ? num (pi) : 0.0;
+        const double fine = fi >= 0 ? num (fi) : 0.0;
+        bool clOct = false, clCrs = false;
+        const double st = store ("osc4.transpose", oct * 12.0, &clOct);
+        const double crs = store ("osc4.pitch_coarse", semi + fine * 0.01, &clCrs);
+        if (oc >= 0) setByFile[static_cast<size_t> (indexOf ("osc4.transpose"))] = 1;
+        if (pi >= 0 || fi >= 0) setByFile[static_cast<size_t> (indexOf ("osc4.pitch_coarse"))] = 1;
+        char textOct[32], textCrs[32];
+        std::snprintf (textOct, sizeof textOct, "%.0f", st);
+        std::snprintf (textCrs, sizeof textCrs, "%.2f", crs);
+        if (oc >= 0) { entry (clOct ? ItemKind::approximated : ItemKind::imported, clOct ? Reason::clamped : Reason::exact, area, on + "/plainParams/kParamOctave", valueText (oc), "osc4.transpose", textOct, "octave_times_12"); consume (oc); }
+        if (pi >= 0) { entry (clCrs ? ItemKind::approximated : ItemKind::imported, clCrs ? Reason::clamped : Reason::exact, area, on + "/plainParams/kParamPitch", valueText (pi), "osc4.pitch_coarse", textCrs, "semitones_plus_fine_to_pitch_coarse"); consume (pi); }
+        if (fi >= 0) { entry (clCrs ? ItemKind::approximated : ItemKind::imported, clCrs ? Reason::clamped : Reason::exact, area, on + "/plainParams/kParamFine", valueText (fi), "osc4.pitch_coarse", textCrs, "semitones_plus_fine_to_pitch_coarse"); consume (fi); }
     }
     for (const Unmapped& u : um)
     {
