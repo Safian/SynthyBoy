@@ -64,8 +64,8 @@ int main()
                && cl::slotParameter (113) == 4027 && cl::slotParameter (115) == 4029
                && cl::slotParameter (116) == 4030 && cl::slotParameter (120) == 4034
                && cl::slotParameter (126) == 4040 && cl::slotParameter (129) == 4043
-               && cl::slotParameter (161) == 4075,
-               "slotParameter keeps 3904..4016 and appends tail 4027..4075 after liststate");
+               && cl::slotParameter (162) == 4076,
+               "slotParameter keeps 3904..4016 and appends tail 4027..4076 after liststate");
         check (nu::kChoiceListOpen == 3903 - 2719 && nu::kChoiceList == 3904 - 2719
                && nu::kListState == 4017 - 2719 && nu::kChoiceListTail == 4027 - 2719
                && nu::kCount == nu::kChoiceListTail + nu::kChoiceListTailSlots,
@@ -75,8 +75,8 @@ int main()
                && nu::isChoiceListOffset (nu::kChoiceListTail) && nu::isChoiceListOffset (nu::kCount - 1) && ! nu::isChoiceListOffset (nu::kCount),
                "the predicates of both choice-list blocks");
         check (nu::choiceListSlotOfOffset (nu::kChoiceList) == 0 && nu::choiceListSlotOfOffset (nu::kListState - 1) == 112
-               && nu::choiceListSlotOfOffset (nu::kChoiceListTail) == 113 && nu::choiceListSlotOfOffset (nu::kCount - 1) == 161,
-               "choiceListSlotOfOffset maps both blocks to 0..161");
+               && nu::choiceListSlotOfOffset (nu::kChoiceListTail) == 113 && nu::choiceListSlotOfOffset (nu::kCount - 1) == 162,
+               "choiceListSlotOfOffset maps both blocks to 0..162");
         check (nu::isListStateOffset (nu::kListState) && nu::isListStateOffset (nu::kChoiceListTail - 1)
                && ! nu::isListStateOffset (nu::kListState - 1) && ! nu::isListStateOffset (nu::kChoiceListTail)
                && nu::liststate::kHandles == 10, "the predicates of the list-state block");
@@ -244,7 +244,6 @@ int main()
         check (session->open (warpSlot, 85) && ! session->deeperLevel() && session->first() == 0,
                "reopen at unavailable spectral warp on spectral-less oscillator falls back to Level 1 page 1");
     }
-<<<<<<< HEAD
     // ---- migrated flat choice lists (Osc TYPE/WAVEFORM/KIND/SOUND, LFO, Filter CHAIN, FX RACK/ADD)
     {
         auto session = std::make_unique<cl::Session>();
@@ -316,7 +315,7 @@ int main()
                "FX Add lists only offered effects");
         check (session->choose (1, val) && std::fabs (val - 1.0f) < 1.0e-6f && ! session->isOpen(),
                "choosing FX Add Splitter M/S yields 16/16 and closes");
-=======
+    }
 
     // ---- PluginInstance reproduction: two-level WARP list through pluginSetParameter + choiceListPoll
     {
@@ -452,7 +451,6 @@ int main()
                && std::fabs (plugin->paramMirror[osc1Warp2].load() - 1.0f) < 1.0e-4f
                && hasAutomated (osc1Warp2) && hasAutomated (3442),
                "3442 oscDetail warp2.type applies row 1 while nativeOscDetail is suspended");
->>>>>>> agy/warp-apply
     }
     if (fails == 0)
         std::printf ("choice_list_host: all checks passed\n");
