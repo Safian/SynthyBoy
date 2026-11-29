@@ -24,6 +24,7 @@ public:
     static constexpr int kTopH = 56, kTopBarH = ui::kQLane + kTopH, kMarkerBandH = 8, kBandH = 214, kBlockTitleH = 34, kBlockPad = 2, kBlockGap = 4, kSlotGap = 0, kBandMargin = 4;
     static constexpr int kViewCellW = 72, kCurveSideW = 400;   // the width of one cell of the VIEW selector; the side column of the NOTE / VELO editor (ScalarCurveEditor::kSideW)
     static constexpr int kToggleBandW = 100;                   // the width of a toggle that sits in the slot of a band of knobs
+    static constexpr int kHdrTitleW = 128, kHdrPowerX = 140, kHdrPowerSize = 40, kHdrDualX = 248, kHdrModelX = 348, kHdrModelW = 391, kHdrStyleX = 743, kHdrStyleW = 313, kHdrCleanX = 1060;   // the header row of the filter page (px from the left of the page; the title is at x 8)
     static constexpr int kSlots = nativeui::FilterPoint;       // the cells of the filter part: FilterPower .. FilterStyle
 
     // ---- the state the layout depends on
@@ -94,6 +95,16 @@ private:
         cell_[FilterModel] = r[4];
         cell_[FilterStyle] = r[5];
         cell_[FilterClean] = r[6];
+        if (! isExpCurve)
+        {
+            // the header row of the page (owner 2026-11-29): the title FILTER n, the power switch, then the chain, F1 + F2, MODEL, STYLE and CLEAN in a flow from the left;
+            // the same x as the skin cells (`skin/defs_filter.json`; the faces of MODEL / STYLE / CLEAN are pictures of a fixed width)
+            both_ = { rect_.x + kHdrDualX, top.y, 96, kTopH };
+            cell_[FilterPower] = { rect_.x + kHdrPowerX, top.y + (kTopH - kHdrPowerSize) / 2, kHdrPowerSize, kHdrPowerSize };
+            cell_[FilterModel] = { rect_.x + kHdrModelX, top.y, kHdrModelW, kTopH };
+            cell_[FilterStyle] = { rect_.x + kHdrStyleX, top.y, kHdrStyleW, kTopH };
+            cell_[FilterClean] = { rect_.x + kHdrCleanX, top.y, 96, kTopH };
+        }
         if (isExpCurve)
         {
             const int graphRight = rect_.right() - 2 * m - kCurveSideW;
@@ -156,7 +167,6 @@ private:
         const int fw = formant_ ? std::min (440, (W - 2 * m) * 36 / 100) : 0;
         const int gw = formant_ ? (W - 2 * m - fw - kBlockGap) : (W - 2 * m);
         graph_ = { rect_.x + m, midY, gw, midH };
-        cell_[FilterPower] = { graph_.x + 8, graph_.y + 4, 56, 56 };
         expand_ = { graph_.right() - 8 - 56, graph_.y + 4, 56, 56 };
         if (formant_)
         {

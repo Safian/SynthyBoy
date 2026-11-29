@@ -961,7 +961,7 @@ private:
         if (geo_.curveView())
             display_.place ({});
         else
-            display_.placeGraph (geo_.displayRect(), geo_.cell (nativeui::FilterPower), geo_.expand());
+            display_.placeGraph (geo_.displayRect(), ui::Rect {}, geo_.expand());   // the power switch is in the header row, not in the display
     }
 
     void syncLayoutMode()
@@ -1837,7 +1837,7 @@ private:
         const bool curvePage = pageTop_ == 0 && curveView();
         char hdr[48] = {};
         if (filterPage && ! geo_.displayRect().empty())
-            std::snprintf (hdr, sizeof hdr, "FILTER %d - %s", view_ == kViewF2 ? 2 : 1, ! powerOn_ ? "OFF (BYPASSED)" : geo_.formantMode() ? "FORMANT XY" : "RESPONSE");
+            std::snprintf (hdr, sizeof hdr, "FILTER %d", view_ == kViewF2 ? 2 : 1);   // the power switch next to it shows on / off
         inst.setNativeText (t::FilterTitle, powerOn_ ? hdr : "");
         inst.setNativeText (t::FilterTitleOff, powerOn_ ? "" : hdr);
         for (int i = 0; i < kGroups; ++i)

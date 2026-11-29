@@ -98,15 +98,16 @@ public:
     /** The plot area inside the block: a margin at the left for the dB scale and at the bottom for the frequencies (the formant pad uses the whole inside). */
     void placeGraph (Rect graph, Rect power, Rect expand)
     {
-        // the cut-outs of the frame: the power switch, the expand button and the page title (a native Label of the skin shows through)
-        headerCorners_ = { power, expand, Rect { graph.x + 74, graph.y + 3, std::max (0, graph.w - 204), 57 } };
+        // the cut-outs of the frame: the expand button (the power switch and the page title are in the page header row, not in the display: owner 2026-11-29); `power` is kept for a caller
+        // that still has a switch inside the display
+        headerCorners_ = { power, expand, power.empty() ? Rect {} : Rect { graph.x + 74, graph.y + 3, std::max (0, graph.w - 204), 57 } };
         place (graph);
     }
 
     Rect plot() const noexcept
     {
         Rect in = rect_.inset (8);
-        if (! headerCorners_[0].empty())
+        if (! headerCorners_[1].empty())   // the band of the expand button
         {
             in.y += 56;
             in.h = std::max (0, in.h - 56);
@@ -264,7 +265,7 @@ protected:
             const bool on = state.activeFilter == 2 ? state.filter2On : state.filter1On;
             if (cData && cLen >= 2)
                 drawCurvePolyline (sb, in, cData, cLen, inactive_ ? inactiveRgb (filterColour (state.activeFilter)) : (on ? filterColour (state.activeFilter) : dimmed (filterColour (state.activeFilter))), inactive_ ? 0 : (on ? 34 : 0), on ? 1.0f : 0.7f);   // (`stroke` takes the half width: the line is 2 px, as the curves of the LFO and the FX displays)
-            if (headerCorners_[0].empty())
+            if (headerCorners_[1].empty())
             {
                 std::snprintf (buf, sizeof buf, on ? "FILTER %d" : "FILTER %d  OFF", state.activeFilter);
                 p.textLeft ({ in.x + 8, in.y + 3, 160, 16 }, buf, T.fLabel - 2.0f, p.c (on ? T.textDim : T.textFaint, 255), T.fMin);
