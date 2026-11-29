@@ -596,9 +596,11 @@ private:
                         blankGraceUntilMs_[s] = nowMs + kBlankGraceMs;
                     uiOpenSeen_[s] = open;
                 }
-                if (d.slot == kSlotUnknown && activeSlot_ >= 0 && slots_.at (activeSlot_) != nullptr && (! ui_[activeSlot_].isMain() || nowMs < blankGraceUntilMs_[activeSlot_]) && isUiPage (view))
+                // While a list popup of the host is open the page's markers are gone and no instance is active; when it closes over a full screen page (a targets page), that page is the popup's instance's.
+                const int assumed = activeSlot_ >= 0 ? activeSlot_ : (popupView_ == view ? popupSlot_ : -1);
+                if (d.slot == kSlotUnknown && assumed >= 0 && slots_.at (assumed) != nullptr && (! ui_[assumed].isMain() || nowMs < blankGraceUntilMs_[assumed]) && isUiPage (view))
                 {
-                    slot = activeSlot_;   // the overlay full screen is open for this instance (or was closed a moment ago): the instance reports the frame the skin hides the host widgets at (a blank picture), by design
+                    slot = assumed;   // the overlay full screen is open for this instance (or was closed a moment ago): the instance reports the frame the skin hides the host widgets at (a blank picture), by design
                 }
                 else if (d.slot == kSlotUnknown)
                 {
