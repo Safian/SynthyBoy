@@ -1,63 +1,72 @@
 # SynthyBoy
 
-SynthyBoy is a wavetable synthesizer for standalone Akai MPC hardware (MPC Key 61, MPC XL and the other standalone MPCs). Its own C++ engine powers the MPC VST2 plugin.
+**SynthyBoy** is a standalone wavetable synthesizer plugin (VST2) built specifically for Akai MPC hardware (**MPC XL**, **MPC Key 61**, and other standalone MPC units). Powered by an original, low-latency C++17 DSP engine and a native MPC touch interface, it brings deep wavetable synthesis, flexible modulation, and studio effects directly to your standalone workflow.
 
-> Version 0.1.0 is in development. The plugin has been exercised on the Key 61 and XL.
+> **Status:** `v0.1.0` (Active Development) · Tested on **MPC XL** and **MPC Key 61**
 
-## Factory content
+![SynthyBoy Main Screen](docs/screens/main.jpg)
 
-The [factory sound catalogue](docs/user-guide/factory-sounds.md) covers 184 CC0 presets. The factory files use state version 4 with 2,637 parameters. The engine writes state version 6, which also stores the LFO editor grid and loop-link choices. [State definition](core/include/synthyboy/state.h)
+---
 
-The factory packs contain 72 wavetables, 12 standalone samples, three multisample instruments and three impulse responses. Preset output levels are stored in the sounds themselves. The default output stage is at unity gain with the limiter off. [Content catalogue](docs/user-guide/factory-content.md) · [Output stage](core/include/synthyboy/output_stage.h)
+## Key Features
 
-| Category | Presets | Of which showcase presets (version 3 engine features) |
-|----------|--------:|--------------------------------------------------------|
-| Bass | 34 | Scream Filter Bass (Scream filter), EMS Squelch Bass (EMS ladder), Custom Shape Wobble (custom LFO shape in `content.lfo_shapes`) |
-| Lead | 37 | Twin Warp Lead (second warp stage), MPE Pressure Lead (poly aftertouch and slide as sources, MPE on) |
-| Pad | 40 | Diffusor Cloud Pad (Diffusor filter), Hyper Dimension Pad (Hyper/Dimension), Tri-Band Split Texture (L/M/H splitter with racks) |
-| Pluck | 23 | Aux Keyscale Pluck (aux source of a mod route) |
-| Keys | 29 | Utility Width Keys (Utility effect), Just Intonation Keys (tuning, A4 = 440 Hz) |
-| FX | 21 | Bode Shifter Drone (Bode frequency shifter) |
+* **Wavetable & Sample Synthesis:** Dual wavetable oscillators with dual warp stages, custom wavetable rendering, and a dedicated sample/multisample oscillator.
+* **Expressive Filters:** Multiple filter models including Scream, EMS Ladder, and Diffusor filters, with real-time visual frequency response.
+* **Deep Modulation Matrix:** Flexible routing from LFOs (including custom user-drawn shapes), envelopes, macros, and **MPE** (polyphonic aftertouch & slide) to 2,600+ synthesis parameters.
+* **Built-In FX & Mixer:** Dual insert filter/FX slots, send buses (B1/B2), Hyper/Dimension, Bode frequency shifter, stereo width utility, and a dedicated channel mixer.
+* **Native MPC Experience:** Designed for standalone touchscreen ergonomics with full Q-Link hardware mapping and quality tiers (`Low` / `Medium` / `High`) tailored to your MPC's CPU.
 
-## MPC plugin
+---
 
-The MPC VST2 build (`scripts/build-mpc.sh`, [docs/MPC.md](docs/MPC.md); end-user instructions: [MPC Installation Guide](docs/user-guide/INSTALL.md) and [MPC User Guide](docs/user-guide/SynthyBoy-MPC-User-Guide.md)) is the product. A release is two archives, armv7 (Key 61 and the other 32-bit devices) and aarch64 (MPC XL), see [docs/RELEASE.md](docs/RELEASE.md). To install: copy the `Safian - VST - SynthyBoy` directory to a folder named `VST2 Plugins` on the MPC's drive (see [INSTALL.md](docs/user-guide/INSTALL.md)).
+## Factory Sound Library
 
-## Documentation map
+SynthyBoy ships with **184 royalty-free (CC0) factory presets**, **72 wavetables**, **12 samples**, **3 multisample instruments**, and **3 impulse responses**.
 
-| Topic | Start here | Evidence and history |
-|---|---|---|
-| Using the MPC instrument | [Installation](docs/user-guide/INSTALL.md), [playing guide](docs/user-guide/SynthyBoy-MPC-User-Guide.md), [magyar kézikönyv](docs/user-guide/hu/SynthyBoy-MPC-felhasznaloi-kezikonyv.md) | [MPC hardware observations](docs/MPC.md) identify the model, build and limits of individual checks. |
-| Controls and screen changes | [MPC screen map](docs/ui-map/README.md), [native component catalogue](docs/ui-components/README.md) | The screen map links before/after captures. [UI design](docs/ui-design/README.md) records earlier proposals, coverage decisions and implementation reports. |
-| Engine, presets and content | [Engine](core/engine-own/README.md), [parameter reference](docs/PARAMETERS.md), [content packs](docs/CONTENT-PACKS.md) | [Engine specification and test vectors](docs/engine-spec/README.md), [factory sound catalogue](docs/user-guide/factory-sounds.md) |
-| Performance and device limits | [Measurement protocol](docs/perf/README.md), [DSP findings by topic](docs/dsp-knowledge/README.md) | Each finding identifies its evidence. Raw hardware captures are local to the owner under the shared `.hw-local/mpc-perf/`. |
-| Building and distributing | [Release procedure](docs/RELEASE.md), [MPC build guide](docs/MPC.md) | [Release changelog](docs/release/CHANGELOG-draft.md) and linked reports record the versions they describe. |
-| Project rules and outstanding work | [Project instructions](AGENTS.md), [current tasks and acceptance criteria][tasks] | Dated plans, review reports and local handoffs describe their original sessions. Check the current task and source before reusing a procedure or a device result. |
+| Category | Presets | Highlights |
+| :--- | ---: | :--- |
+| **Bass** | 34 | *Scream Filter Bass*, *EMS Squelch Bass*, *Custom Shape Wobble* |
+| **Lead** | 37 | *Twin Warp Lead*, *MPE Pressure Lead* |
+| **Pad** | 40 | *Diffusor Cloud Pad*, *Hyper Dimension Pad*, *Tri-Band Split Texture* |
+| **Pluck** | 23 | *Aux Keyscale Pluck* |
+| **Keys** | 29 | *Utility Width Keys*, *Just Intonation Keys* (A4 = 440 Hz) |
+| **FX** | 21 | *Bode Shifter Drone* |
 
-## Repository layout
+---
 
-| Path | Content |
-|------|---------|
-| `core/` | `synthyboy_core`: C++17 static library. `include/synthyboy/` public API (`IEngine`, `ParamInfo` table, state I/O, `Quality`, events), `src/` the parameter table and versioned state with its `content` section, content store, engine capability bits, number formatting, `engine-own/` the engine (see [Engine](#engine)), `tests/` unit, real-time (no allocation), thread and fuzz tests with an own tiny runner; the Serum-class packages are `tuning/`, `formula/`, `shapes/`, `wavetable-edit/`, `wavetable-render/`, `vital-import/`, `sample-osc/`, `filters-serum/`, `fx-serum-a/`, `fx-serum-b/` (each with a REPORT, overview: docs/ARCHITECTURE.md 3.1) |
-| `cmake/toolchains/` | `armv7-linux-gnueabihf`, `aarch64-linux-gnu` cross toolchain files |
-| `tools/contentpack/` | `contentpack.py`: builds, verifies and splits ContentPacks (zip + `contentpack.json`), see docs/RELEASE.md |
-| `bench/`, `tools/paramdump/`, `tools/preset-render/` | `synthyboy_bench`: real-time factor and block times of a default and a heavy patch per tier; `synthyboy_paramdump`: the parameter table as JSON (`docs/params.json`); `synthyboy_preset_render`: renders the factory presets at every tier, checks them and prints the level spread and the velocity curve (`--wav DIR` writes the renders for listening) |
-| `scripts/` | `build-mpc.sh` (the MPC package), `package-mpc-release.py` ([docs/RELEASE.md](docs/RELEASE.md)) |
-| `docs/ARCHITECTURE.md`, `PARAMETERS.md`, `PERFORMANCE.md` | design, the parameter reference (generated), benchmark numbers |
-| `shell-mpc/` | the MPC VST2 shell, the display layer (`overlay/`) and its GPU helper; build guide [docs/MPC.md](docs/MPC.md) |
-| `docs/ui-components/` | the native component catalogue and the notes of the display layer (`shell-mpc/ui/`); entry page [docs/ui-components/README.md](docs/ui-components/README.md), instructions for AI agents [shell-mpc/ui/AGENTS.md](shell-mpc/ui/AGENTS.md) |
+## Installation on Standalone MPC
 
-CMake options: `SYNTHYBOY_BUILD_TESTS` (ON), `SYNTHYBOY_BUILD_MPC_SHELL` (OFF; the MPC shell, needs `MPC_SDK_DIR`), `SYNTHYBOY_DEFAULT_TIER` (`high` | `medium` | `low`: the quality tier of the plugin).
+1. **Download the matching build** for your hardware ([Release Guide](docs/RELEASE.md)):
+   * **`aarch64`** — MPC XL (64-bit)
+   * **`armv7`** — MPC Key 61 and other 32-bit standalone MPC models
+2. **Copy the plugin folder** `Safian - VST - SynthyBoy` into the `VST2 Plugins` directory on your MPC's internal drive or SD/SSD storage.
+3. **Rescan plugins** on your MPC (`Preferences > Plugins > Scan`) and load **SynthyBoy** on any Plugin track.
 
-## Engine
+> For detailed setup, Q-Link mappings, and sound design tips, see the **[User Guide (EN)](docs/user-guide/SynthyBoy-MPC-User-Guide.md)**, **[Felhasználói kézikönyv (HU)](docs/user-guide/hu/SynthyBoy-MPC-felhasznaloi-kezikonyv.md)**, and **[Installation Guide](docs/user-guide/INSTALL.md)**.
 
-One engine sits behind `synthyboy::IEngine` (`createEngine (EngineKind::own)`): `core/engine-own`, original code, which acts on 2634 of the 2637 parameters of the table ([core/engine-own/README.md](core/engine-own/README.md)). The parameters are our own table (keys like `osc1.unison.detune`, our units): [docs/PARAMETERS.md](docs/PARAMETERS.md), machine readable `docs/params.json`. `build/bench/synthyboy_bench` prints the real-time factor ([docs/PERFORMANCE.md](docs/PERFORMANCE.md)). The importer of the `.vital` file format, `core/vital-import`, reads that format only; the source of `core/engine-own` holds no code derived from any other synthesizer.
+---
 
-## Building
+## Documentation
 
-Requirements: CMake >= 3.22, a C++17 compiler, git. Ninja is used when installed. The MPC plugin is built with `scripts/build-mpc.sh` ([docs/MPC.md](docs/MPC.md)).
+* **Getting Started:** [Installation Guide](docs/user-guide/INSTALL.md) · [User Guide (EN)](docs/user-guide/SynthyBoy-MPC-User-Guide.md) · [Magyar kézikönyv (HU)](docs/user-guide/hu/SynthyBoy-MPC-felhasznaloi-kezikonyv.md)
+* **Sound Library:** [Factory Presets](docs/user-guide/factory-sounds.md) · [Wavetables & Samples](docs/user-guide/factory-content.md)
+* **Architecture & DSP:** [Engine Overview](core/engine-own/README.md) · [System Architecture](docs/ARCHITECTURE.md) · [Parameter Reference](docs/PARAMETERS.md) · [Benchmarks](docs/PERFORMANCE.md)
+* **MPC Development:** [MPC Build & Hardware Notes](docs/MPC.md) · [UI Component Catalogue](docs/ui-components/README.md)
 
-### Core and tests
+---
+
+## Building from Source
+
+**Requirements:** CMake `>= 3.22`, a C++17 compiler, Git (Ninja recommended), and `MPC_SDK_DIR` for the MPC VST2 shell.
+
+### Build the MPC Plugin
+
+```sh
+./scripts/build-mpc.sh
+```
+
+See [docs/MPC.md](docs/MPC.md) for cross-compilation (`armv7` / `aarch64`) and packaging instructions.
+
+### Build Core Engine & Run Tests
 
 ```sh
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
@@ -65,25 +74,18 @@ cmake --build build --parallel
 ctest --test-dir build --output-on-failure
 ```
 
-Core only with sanitizers, or cross compiled for ARMv7 (needs `g++-arm-linux-gnueabihf` and `qemu-user`):
+| CMake Option | Default | Description |
+| :--- | :--- | :--- |
+| `SYNTHYBOY_BUILD_MPC_SHELL` | `OFF` | Build the MPC VST2 shell (requires `MPC_SDK_DIR`) |
+| `SYNTHYBOY_BUILD_TESTS` | `ON` | Build unit, real-time, thread, and fuzz tests |
+| `SYNTHYBOY_DEFAULT_TIER` | `high` | Default DSP quality tier (`high`, `medium`, `low`) |
 
-```sh
-cmake -S . -B build-asan -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo \
-  -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer"
-cmake -S . -B build-armv7 -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/armv7-linux-gnueabihf.cmake \
-  -DCMAKE_CROSSCOMPILING_EMULATOR="qemu-arm;-L;/usr/arm-linux-gnueabihf"
-```
+---
 
 ## License
 
-Copyright (C) 2026 Safian Szabolcs.
+Copyright (C) 2026 Safian Szabolcs.  
+Licensed under the **GNU Affero General Public License v3.0 or later** (`AGPL-3.0-or-later`, see [LICENSE](LICENSE)).
 
-This program is free software: you can redistribute it and/or modify it under the terms of the
-**GNU Affero General Public License, version 3 or (at your option) any later version**
-(`AGPL-3.0-or-later`, see [LICENSE](LICENSE)).
-
-Third-party components and their licences: [THIRD_PARTY.md](THIRD_PARTY.md), [NOTICE](NOTICE).
-
-VST is a registered trademark of Steinberg Media Technologies GmbH.
-
-[tasks]: TODO.md
+Third-party notices: [THIRD_PARTY.md](THIRD_PARTY.md) · [NOTICE](NOTICE).  
+*VST is a registered trademark of Steinberg Media Technologies GmbH.*
