@@ -68,14 +68,15 @@ int main()
                "slotParameter keeps 3904..4016 and appends tail 4027..4076 after liststate");
         check (nu::kChoiceListOpen == 3903 - 2719 && nu::kChoiceList == 3904 - 2719
                && nu::kListState == 4017 - 2719 && nu::kChoiceListTail == 4027 - 2719
-               && nu::kCount == nu::kChoiceListTail + nu::kChoiceListTailSlots,
-               "liststate stays at 4017..4026 and choice-list tail follows at 4027+");
+               && nu::kListCurrent == 4077 - 2719 && nu::kCount == nu::kListCurrent + nu::modboard::kListRows,
+               "liststate stays at 4017..4026, choice-list tail at 4027..4076, and kListCurrent follows at 4077..4083");
         check (! nu::isTextGateOffset (nu::kChoiceListOpen) && nu::isChoiceListOffset (nu::kChoiceList) && nu::isChoiceListOffset (nu::kListState - 1)
                && ! nu::isChoiceListOffset (nu::kChoiceListOpen) && ! nu::isChoiceListOffset (nu::kListState)
-               && nu::isChoiceListOffset (nu::kChoiceListTail) && nu::isChoiceListOffset (nu::kCount - 1) && ! nu::isChoiceListOffset (nu::kCount),
-               "the predicates of both choice-list blocks");
+               && nu::isChoiceListOffset (nu::kChoiceListTail) && nu::isChoiceListOffset (nu::kListCurrent - 1) && ! nu::isChoiceListOffset (nu::kListCurrent)
+               && nu::isListCurrentOffset (nu::kListCurrent) && nu::isListCurrentOffset (nu::kCount - 1) && ! nu::isListCurrentOffset (nu::kCount),
+               "the predicates of both choice-list blocks and kListCurrent");
         check (nu::choiceListSlotOfOffset (nu::kChoiceList) == 0 && nu::choiceListSlotOfOffset (nu::kListState - 1) == 112
-               && nu::choiceListSlotOfOffset (nu::kChoiceListTail) == 113 && nu::choiceListSlotOfOffset (nu::kCount - 1) == 162,
+               && nu::choiceListSlotOfOffset (nu::kChoiceListTail) == 113 && nu::choiceListSlotOfOffset (nu::kListCurrent - 1) == 162,
                "choiceListSlotOfOffset maps both blocks to 0..162");
         check (nu::isListStateOffset (nu::kListState) && nu::isListStateOffset (nu::kChoiceListTail - 1)
                && ! nu::isListStateOffset (nu::kListState - 1) && ! nu::isListStateOffset (nu::kChoiceListTail)
@@ -154,7 +155,7 @@ int main()
         check (! session->choose (3, value) && session->isOpen() && value == -1.0f, "a tap on an empty row does nothing");
         check (session->previous() && session->previous() && session->first() == 0 && ! session->previous(), "PREVIOUS down to the first page, not past it");
         check (! session->hasPrevious() && session->hasNext(), "back to first page: no prev, has next");
-        check (session->choose (5, value) && value == 5.0f / 16.0f && session->isOpen() && session->slot() == 2 && session->rowIsCurrent (5) && ! session->rowIsCurrent (4),
+        check (session->choose (5, value) && value == 5.0f / 16.0f && session->isOpen() && session->slot() == 4 && session->rowIsCurrent (5) && ! session->rowIsCurrent (4),
                "one tap on a final row gives its value, marks current and keeps session open");
         check (session->choose (4, value) && value == 4.0f / 16.0f && session->isOpen() && session->rowIsCurrent (4) && ! session->rowIsCurrent (5),
                "a second tap in the same open popup updates value and current mark");
@@ -449,19 +450,31 @@ int main()
 
         // Tapping two rows sequentially while staying open applies both and moves kListCurrent;
         // losing markers (MenuOverlay open) then regaining markers closes; guard closes unshown popup.
+        auto runDisplayTickAt = [&] (double nowMs)
+        {
+            plugin->choiceListPoll (&effect, nowMs);
+            plugin->nativeUiPoll (&effect);
+            plugin->uiPoll (&effect);
+        };
+        auto fastTapAt = [&] (int handle, double nowMs)
+        {
+            pluginSetParameter (&effect, handle, 1.0f);
+            pluginSetParameter (&effect, handle, 0.0f);
+            runDisplayTickAt (nowMs);
+        };
         pluginSetParameter (&effect, osc1Warp1, 0.0f);
         runDisplayTick();
         plugin->overlayView.nativeScreenShown (2);
         plugin->choiceListRequests.post (warp1Slot, 1.5e9);
-        plugin->choiceListPoll (&effect, 1000.0);
+        runDisplayTickAt (1000.0);
         check (plugin->choiceSession->isOpen() && plugin->nativeUiValue (nu::kListCurrent + 0) == 1.0f,
                "WARP 1 opens with None (row 0) marked current");
-        fastTap (modRowBase + 1);   // enter Sync + Shape
-        fastTap (modRowBase + 0);   // Sync (1)
+        fastTapAt (modRowBase + 1, 1050.0);   // enter Sync + Shape
+        fastTapAt (modRowBase + 0, 1100.0);   // Sync (1)
         check (plugin->choiceSession->isOpen() && plugin->nativeUiValue (nu::kListCurrent + 0) == 1.0f
                && std::fabs (plugin->paramMirror[osc1Warp1].load() - 1.0f) < 1.0e-4f,
                "first final tap writes warp 1 and marks row 0 current");
-        fastTap (modRowBase + 2);   // Sync Sharp (2)
+        fastTapAt (modRowBase + 2, 1150.0);   // Sync Sharp (2)
         check (plugin->choiceSession->isOpen() && plugin->nativeUiValue (nu::kListCurrent + 2) == 1.0f
                && plugin->nativeUiValue (nu::kListCurrent + 0) == 0.0f
                && std::fabs (plugin->paramMirror[osc1Warp1].load() - 2.0f) < 1.0e-4f,
