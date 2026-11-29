@@ -184,9 +184,10 @@ TEST (first_880_keys_are_byte_identical_to_state_version_2)
     // grew (the values of a v2 state stay valid); the fingerprint of the first 880 keys includes the ranges: 0xd0dcc938695354b2 before
     // master.transpose became modulatable (flags kAuto -> kMod): deliberate, the flags are part of the fingerprint; no stored value changes meaning, because
     // the destination is appended LAST (choice 1249) and every other destination number stays (destination_numbers_of_version_2_do_not_move): 0xc87e9fbe8ddc33ca before
-    // Twelve compressor threshold/ratio flags changed kAuto -> kMod; appended 1250..1261, no key/range/default/old destination changes.
-    // Previous fingerprint: 0xa3fb0fe6e85bc2b4.
-    CHECK_EQ (sbgolden::fingerprint (kNumKeysV2), 0xd68cb2e0e67b6fdcull);
+    // Twelve compressor threshold/ratio flags changed kAuto -> kMod; appended 1250..1261, no key/range/default/old destination changes (0xd68cb2e0e67b6fdc).
+    // Commit 2789b03f renamed kOscDestinations[2..4] labels ("Filters 1+2"->"Filter 1+2", "Effects only"->"Effects", "Direct out"->"Direct Out"); choice indices unchanged.
+    // Previous fingerprint: 0xd68cb2e0e67b6fdc.
+    CHECK_EQ (sbgolden::fingerprint (kNumKeysV2), 0xaedf9987a758b9d8ull);
 }
 
 TEST (choice_lists_are_append_only)
