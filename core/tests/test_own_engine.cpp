@@ -108,7 +108,7 @@ TEST (own_source_ids_match_the_table)
     const char* expected[] = { "env1", "env2", "env3", "env4", "env5", "env6", "lfo1", "lfo2", "lfo3", "lfo4", "lfo5", "lfo6", "lfo7", "lfo8", "rlfo1", "rlfo2",
                                "rlfo3", "rlfo4", "macro1", "macro2", "macro3", "macro4", "velocity", "note", "aftertouch", "pitch_wheel", "mod_wheel", "random",
                                "macro5", "macro6", "macro7", "macro8", "lfo9", "lfo10", "lift", "slide", "oct_note", "poly_aftertouch", "stereo", "voice_index",
-                               "voice_mod1", "voice_mod2", "osc_a", "osc_b", "osc_c", "noise", "sub", "filter1", "filter2", "active_voices", "note_on_alt1",
+                               "voice_mod1", "voice_mod2", "osc_a", "osc_b", "osc_c", "osc_d", "noise", "filter1", "filter2", "active_voices", "note_on_alt1",
                                "note_on_alt2", "note_on_rand2", "note_on_rand_discrete", "release_velocity", "expression_x", "fixed" };
     CHECK_EQ (modSourceCount(), sizeof expected / sizeof expected[0]);
     for (size_t i = 0; i < modSourceCount() && i < sizeof expected / sizeof expected[0]; ++i)

@@ -931,10 +931,10 @@ TEST (own_mixer_solo_off_osc_and_filter_bypass_semantics)
     const double baseBusReturn = line (rBase.left, 0.2, 0.45, 440.0);
     CHECK (baseBusReturn > 0.05);
 
-    // Solo the OFF Osc 2 (strip 2):
+    // Solo the OFF Osc 2 (strip 1):
     // In flawed code, runBus used raw mixerSoloMask as anySolo, and because osc2 has no send to Bus 1,
     // busHasActiveSolo was false -> busSoloGain became 0, muting the normal bus return!
-    e->setMixerSolo (2, true);
+    e->setMixerSolo (1, true);
     auto rSoloOffOsc = sbtest::render (*e, { sbtest::noteOn (0, 69) }, static_cast<int> (0.5 * kSr), 256);
     const double soloOffReturn = line (rSoloOffOsc.left, 0.2, 0.45, 440.0);
     CHECK_NEAR (soloOffReturn, baseBusReturn, 0.05 * baseBusReturn);

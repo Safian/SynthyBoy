@@ -111,8 +111,11 @@ TEST (wavetable_catalogue_builtins_are_basic_and_morph_with_their_own_names)
     CHECK_EQ (c.categories.size(), static_cast<size_t> (2));
     CHECK_EQ (c.categories[0].name, std::string ("Basic"));
     CHECK_EQ (c.categories[1].name, std::string ("Morph"));
-    CHECK_EQ (c.categories[0].entries.size(), static_cast<size_t> (6));
+    CHECK_EQ (c.categories[0].entries.size(), static_cast<size_t> (7));
     CHECK_EQ (c.categories[1].entries.size(), static_cast<size_t> (8));
+    CHECK_EQ (c.categories[0].entries[5].builtinChoice, kWavetableSawDown);
+    CHECK_EQ (c.categories[0].entries[6].builtinChoice, kWavetableSub);
+    CHECK_EQ (c.categories[0].entries[6].title, std::string ("Sub"));
     const ParamInfo* info = findParamByKey ("osc1.wavetable");
     CHECK (info != nullptr);
     int seen[kNumWavetableChoices] = {};

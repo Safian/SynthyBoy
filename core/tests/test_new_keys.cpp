@@ -54,8 +54,8 @@ std::vector<std::string> namesOf (const char* key)
 
 TEST (counts_and_constants)
 {
-    CHECK_EQ (paramCount(), static_cast<size_t> (2780));
-    CHECK_EQ (paramCount(), kNumKeysV2 + 604 + 23 + 37 + 14 + 18 + 18 + 2 + 7 + 448 + 6 + 4 + 2 + 62 + 9 + 93 + 42 + 30 + 320 + 9 + 3 + 5 + 1 + 143); // + 143: prototype osc4.* block
+    CHECK_EQ (paramCount(), static_cast<size_t> (2784));
+    CHECK_EQ (paramCount(), kNumKeysV2 + 604 + 23 + 37 + 14 + 18 + 18 + 2 + 7 + 448 + 6 + 4 + 2 + 62 + 9 + 93 + 42 + 30 + 320 + 9 + 3 + 5 + 1 + 143 + 4); // + 143 osc4.*, + 4 osc1..4.lowest_only
     CHECK (paramCount() <= kMaxParams);
     CHECK_EQ (kMaxParams, static_cast<size_t> (4096)); // raised for block B22 (FX instance pool)
     CHECK_EQ (kNumModSources, 57);
@@ -102,7 +102,7 @@ TEST (keys_ids_and_names_are_unique_and_automatable)
                 CHECK (own.insert (choiceName (p, k)).second);
         }
     }
-    CHECK_EQ (ids.size(), static_cast<size_t> (2780));
+    CHECK_EQ (ids.size(), static_cast<size_t> (2784));
 }
 
 TEST (append_positions_golden)
@@ -167,6 +167,8 @@ TEST (append_positions_golden)
         // Prototype Osc 4 ("Osc D", appended after B35 at 2637..2779)
         { "osc4.on", 2637 }, { "osc4.warp.spread", 2660 }, { "osc4.map.key_low", 2661 }, { "osc4.type", 2667 },
         { "osc4.filter_blend", 2698 }, { "osc4.env1", 2717 }, { "osc4.unison.law", 2779 },
+        // Osc 1..4 lowest_only (appended at 2780..2783)
+        { "osc1.lowest_only", 2780 }, { "osc2.lowest_only", 2781 }, { "osc3.lowest_only", 2782 }, { "osc4.lowest_only", 2783 },
     };
     for (const auto& e : expected)
         if (! CHECK_EQ (positionOf (e.key), e.position))
@@ -276,6 +278,25 @@ TEST (choice_lists_are_append_only)
     CHECK_EQ (namesOf ("osc1.warp.type")[10], std::string ("RM from Osc 3"));
     CHECK_EQ (namesOf ("osc1.warp.type")[11], std::string ("Sync Var"));
     CHECK (namesOf ("osc2.warp2.type") == namesOf ("osc2.warp.type"));
+    for (int idx : { 53, 57, 61, 65, 69, 73 })
+    {
+        CHECK (namesOf ("osc1.warp.type")[static_cast<size_t> (idx)].find ("from Osc 4") != std::string::npos);
+        CHECK (namesOf ("osc2.warp.type")[static_cast<size_t> (idx)].find ("from Osc 4") != std::string::npos);
+        CHECK (namesOf ("osc3.warp.type")[static_cast<size_t> (idx)].find ("from Osc 4") != std::string::npos);
+        CHECK (namesOf ("osc4.warp.type")[static_cast<size_t> (idx)].find ("from Osc 3") != std::string::npos);
+    }
+    for (const char* key : { "osc1.type", "osc2.type", "osc3.type", "osc4.type" })
+    {
+        const auto t = namesOf (key);
+        CHECK_EQ (t.size(), static_cast<size_t> (6));
+        CHECK_EQ (t[5], std::string ("Sub"));
+    }
+    for (const char* key : { "osc1.ratio_src", "osc2.ratio_src", "osc3.ratio_src", "osc4.ratio_src" })
+    {
+        const auto rs = namesOf (key);
+        CHECK_EQ (rs.size(), static_cast<size_t> (5));
+        CHECK_EQ (rs[4], std::string ("Osc 4"));
+    }
     CHECK_EQ (namesOf ("filter.routing").size(), static_cast<size_t> (3));
     CHECK_EQ (namesOf ("lfo1.sync_type").size(), static_cast<size_t> (6));
     CHECK_EQ (namesOf ("osc1.morph.type").size(), static_cast<size_t> (12));
@@ -299,6 +320,13 @@ TEST (mod_sources_are_extended_by_appending)
     CHECK_EQ (t[38].bipolar, true);
     CHECK (std::strcmp (choiceName (byKey ("mod05.source"), 39), "Stereo") == 0);
     CHECK (std::strcmp (choiceName (byKey ("mod05.source"), 25), "Aftertouch") == 0); // channel pressure keeps choice 25 (the 25th name)
+    CHECK (std::strcmp (t[42].key, "osc_a") == 0);
+    CHECK (std::strcmp (t[43].key, "osc_b") == 0);
+    CHECK (std::strcmp (t[44].key, "osc_c") == 0);
+    CHECK (std::strcmp (t[45].key, "osc_d") == 0);
+    CHECK (std::strcmp (t[46].key, "noise") == 0);
+    CHECK (std::strcmp (choiceName (byKey ("mod05.source"), 46), "Oscillator D") == 0);
+    CHECK (std::strcmp (choiceName (byKey ("mod05.source"), 47), "Noise") == 0);
 }
 
 TEST (destination_numbers_of_version_2_do_not_move)
@@ -409,6 +437,12 @@ TEST (new_key_defaults_are_neutral)
     CHECK_EQ (byKey ("osc1.phase_memory").def, 0.0f);
     CHECK_EQ (byKey ("voice.phase_legato").def, 0.0f);
     CHECK_EQ (byKey ("osc4.on").def, 0.0f);
+    for (const char* key : { "osc1.lowest_only", "osc2.lowest_only", "osc3.lowest_only", "osc4.lowest_only" })
+    {
+        CHECK_EQ (byKey (key).def, 0.0f);
+        CHECK_EQ ((byKey (key).flags & kParamModulatable), 0u);
+    }
+    CHECK_EQ (std::string (byKey ("voicectl.osc.sub").name), "Voice Control Applies to Osc D");
 }
 
 TEST (engines_ignore_the_new_keys)

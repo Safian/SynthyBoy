@@ -336,7 +336,7 @@ TEST (own_osc_display_noise_generator_and_sample)
 
     std::vector<float> minBuf (64, 1.0f), maxBuf (64, 1.0f);
     OscCycle::Request req;
-    req.osc = 4; // noise
+    req.osc = kNoiseSampleOsc; // noise
 
     // Generator noise: kind is noise, isNoise is true, neutral zeros returned
     auto res = oc.computeDisplay (v, req, minBuf.data(), maxBuf.data(), 64);

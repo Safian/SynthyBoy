@@ -221,7 +221,7 @@ std::vector<float> randomPatch (Rand& r, const std::vector<float>* fromPreset, f
             continue;
         static const int kSources[] = { kSrcEnv1, kSrcEnv1 + 1, kSrcEnv1 + 3, kSrcLfo1, kSrcLfo1 + 1, kSrcLfo1 + 4, kSrcLfo9, kSrcRlfo1, kSrcRlfo1 + 2, kSrcMacro1, kSrcMacro1 + 2,
                                         kSrcMacro5, kSrcVelocity, kSrcNote, kSrcAftertouch, kSrcPitchWheel, kSrcModWheel, kSrcRandom, kSrcLift, kSrcSlide, kSrcOctNote, kSrcPolyAftertouch,
-                                        kSrcStereo, kSrcVoiceIndex, kSrcVoiceMod1, kSrcOscA, kSrcSub, kSrcFilter1, kSrcActiveVoices, kSrcNoteOnAlt1, kSrcNoteOnRand2, kSrcReleaseVelocity,
+                                        kSrcStereo, kSrcVoiceIndex, kSrcVoiceMod1, kSrcOscA, kSrcOscD, kSrcFilter1, kSrcActiveVoices, kSrcNoteOnAlt1, kSrcNoteOnRand2, kSrcReleaseVelocity,
                                         kSrcExpressionX, kSrcFixed };
         v[static_cast<size_t> (sp.source)] = static_cast<float> (kSources[r.range (0, static_cast<int> (sizeof kSources / sizeof kSources[0]) - 1)]);
         // destinations: mostly the keys of the voice (envelopes and LFOs among them), some global ones and other slots' amounts

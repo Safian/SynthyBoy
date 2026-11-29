@@ -261,4 +261,10 @@ TEST (second_capability_word_names_the_bits_of_the_new_oscillator_types)
             if (! capsCover2 (caps2, requiredCaps2 (i)))
                 CHECK (! e->supportsParam (paramTable()[i].id));
     }
+    CHECK_EQ (need2 ("osc1.type", static_cast<float> (kOscTypeSub)), static_cast<EngineCaps2Mask> (kCap2Osc4));
+    CHECK_EQ (need2 ("osc1.wavetable", static_cast<float> (kWavetableSub)), static_cast<EngineCaps2Mask> (kCap2Osc4));
+    CHECK_EQ (requiredCaps2 (positionOf ("osc4.on")), static_cast<EngineCaps2Mask> (kCap2Osc4));
+    CHECK_EQ (requiredCaps2 (positionOf ("osc1.lowest_only")), static_cast<EngineCaps2Mask> (kCap2Osc4));
+    CHECK_EQ (requiredCaps2 (positionOf ("osc4.lowest_only")), static_cast<EngineCaps2Mask> (kCap2Osc4));
+    CHECK_EQ (std::string (capName2 (kCap2Osc4)), "osc4");
 }

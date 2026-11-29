@@ -439,8 +439,34 @@ TEST (own_osc_cycle_is_the_wavetable_cycle_and_follows_frame_and_warp)
     int idx[4];
     OscCycle::readoutIndices (2, idx);
     CHECK (idx[0] == indexOfKey ("osc2.frame") && idx[1] == indexOfKey ("osc2.warp.amount") && idx[2] == indexOfKey ("osc2.warp2.amount") && idx[3] >= 0);
+    OscCycle::readoutIndices (4, idx);
+    CHECK (idx[0] == indexOfKey ("osc4.frame") && idx[1] == indexOfKey ("osc4.warp.amount") && idx[2] == indexOfKey ("osc4.warp2.amount") && idx[3] >= 0);
     OscCycle::readoutIndices (9, idx);
     CHECK (idx[0] == -1);
+    // Osc 4 and Sub type on OscCycle
+    {
+        ParamValues subType = oscPatch (kWavetableSaw, 0.0f);
+        setv (subType, "osc1.type", static_cast<float> (kOscTypeSub));
+        setv (subType, "osc1.frame", 60.0f); // frame 3 (Saw) of Sub table
+        setv (subType, "osc1.warp.type", 4.0f); // Bend ignored for Sub type
+        setv (subType, "osc1.warp.amount", 90.0f);
+        OscCycle::Kind sk = OscCycle::Kind::other;
+        const auto subCycle = cycleOf (oc, subType, {}, &sk);
+        CHECK (sk == OscCycle::Kind::wavetable);
+        const auto refSub = cycleOf (oc, oscPatch (kWavetableSub, 60.0f));
+        CHECK (subCycle == refSub);
+
+        ParamValues o4 = ParamValues::defaults();
+        setv (o4, "osc4.on", 1.0f);
+        setv (o4, "osc4.type", static_cast<float> (kOscTypeSub));
+        setv (o4, "osc4.frame", 0.0f);
+        OscCycle::Request r4;
+        r4.osc = 4;
+        OscCycle::Kind k4 = OscCycle::Kind::other;
+        const auto c4 = cycleOf (oc, o4, r4, &k4);
+        CHECK (k4 == OscCycle::Kind::wavetable);
+        CHECK (c4 == cycleOf (oc, oscPatch (kWavetableSub, 0.0f)));
+    }
 }
 
 TEST (own_osc_cycle_agrees_with_what_the_engine_plays)

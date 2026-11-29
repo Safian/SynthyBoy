@@ -9,6 +9,8 @@
 #include "own_oracle.h"
 #include "synthyboy/engine.h"
 #include "synthyboy/content_state.h"
+#include "synthyboy/mixer_routing.h"
+#include "synthyboy/readout.h"
 #include "synthyboy/user_content.h"
 #include "synthyboy/modulation.h"
 #include "test_runner.h"
@@ -1625,6 +1627,315 @@ TEST (ownv_backward_crossmod_split_invariance_and_all_bus_declick)
     }
 
     std::printf ("CROSSMOD-STEAL-SUMMARY 4-bus steal declick verified (Main, Bus 1, Direct)\n");
+}
+
+TEST (ownv_sub_type_matches_sub_table_and_ignores_unison_warp_morph_frame_mod_rand_fine_sem)
+{
+    auto renderOne = [] (const std::vector<std::pair<std::string, float>>& kv)
+    {
+        auto e = make();
+        set (*e, "osc1.on", 0);
+        set (*e, "filter1.on", 0);
+        set (*e, "master.volume", 0);
+        set (*e, "env1.attack", 1);
+        set (*e, "env1.release", 50);
+        for (const auto& p : kv)
+            set (*e, p.first.c_str(), p.second);
+        return sbtest::render (*e, { sbtest::noteOn (0, 60) }, static_cast<int> (0.3 * kSr), 256);
+    };
+
+    // 1. All 6 waveforms on osc4.type = Sub match legacy sub.* bit-closely (<= 1e-5 residual, <= 0.01 dB).
+    for (int wf = 0; wf < 6; ++wf)
+    {
+        const auto oldSub = renderOne ({
+            { "sub.on", 1 }, { "sub.waveform", static_cast<float> (wf) }, { "sub.octave", -1 },
+            { "sub.tune", 0 }, { "sub.level", 50 }, { "sub.pan", 0 }, { "sub.destination", 3 }, { "sub.phase", 25 }
+        });
+        const auto newSub = renderOne ({
+            { "osc4.on", 1 }, { "osc4.type", static_cast<float> (kOscTypeSub) }, { "osc4.frame", wf * 20.0f },
+            { "osc4.transpose", -12 }, { "osc4.pitch_coarse", 0 }, { "osc4.level", 50 }, { "osc4.pan", 0 },
+            { "osc4.destination", 3 }, { "osc4.phase", 90 }
+        });
+        double sqOld = 0.0, sqNew = 0.0, maxDiff = 0.0;
+        for (size_t i = 0; i < oldSub.left.size(); ++i)
+        {
+            sqOld += oldSub.left[i] * oldSub.left[i];
+            sqNew += newSub.left[i] * newSub.left[i];
+            maxDiff = std::max (maxDiff, static_cast<double> (std::fabs (oldSub.left[i] - newSub.left[i])));
+        }
+        const double dbDelta = 10.0 * std::log10 (sqNew / std::max (sqOld, 1e-12));
+        CHECK (std::fabs (dbDelta) <= 0.01);
+        CHECK (maxDiff <= 1.0e-5);
+    }
+
+    // 2. Controls that MUST have NO effect for type == Sub (on Osc 1..4):
+    //    unison, warp1/2, morph, frame_spread, smooth_interp, frame modulation, random_phase, fine (tune), semitone (transpose % 12), pitch_mode, map.*
+    const auto base = renderOne ({
+        { "osc1.on", 1 }, { "osc1.type", static_cast<float> (kOscTypeSub) }, { "osc1.frame", 60 },
+        { "osc1.transpose", -12 }, { "osc1.pitch_coarse", 0.25f }, { "osc1.level", 60 }, { "osc1.pan", -25 },
+        { "osc1.phase", 45 }, { "osc1.destination", 3 }, { "osc1.wavetable", 1 }
+    });
+    const auto polluted = renderOne ({
+        { "osc1.on", 1 }, { "osc1.type", static_cast<float> (kOscTypeSub) }, { "osc1.frame", 60 },
+        { "osc1.transpose", -17 }, // same octave (-1), semitone -5 must be ignored
+        { "osc1.tune", 83 },       // fine cents must be ignored
+        { "osc1.pitch_coarse", 0.25f },
+        { "osc1.pitch_mode", 1 },  // Harmonics mode must be ignored (CRS stays direct semitones)
+        { "osc1.level", 60 }, { "osc1.pan", -25 }, { "osc1.phase", 45 }, { "osc1.random_phase", 100 },
+        { "osc1.destination", 3 }, { "osc1.wavetable", 2 },
+        { "osc1.unison.voices", 7 }, { "osc1.unison.detune", 90 }, { "osc1.unison.spread", 100 },
+        { "osc1.warp.type", 4 }, { "osc1.warp.amount", 90 },
+        { "osc1.warp2.type", 5 }, { "osc1.warp2.amount", 90 },
+        { "osc1.morph.type", 2 }, { "osc1.morph.amount", 80 },
+        { "osc1.frame_spread", 75 }, { "osc1.smooth_interp", 1 },
+        { "osc1.map.key_low", 90 }, { "osc1.map.key_high", 100 }, // key 60 outside map must still sound
+        { "lfo1.rate", 5.0f }, { "mod01.source", srcChoice ("lfo1") }, { "mod01.destination", dstChoice ("osc1.frame") }, { "mod01.amount", 100 }
+    });
+    CHECK (base.left == polluted.left && base.right == polluted.right);
+
+    // 3. Controls that DO have effect for type == Sub: octave (transpose/12*12), pitch_coarse (CRS), phase, pan, level, destination
+    const auto octDown = renderOne ({
+        { "osc2.on", 1 }, { "osc2.type", static_cast<float> (kOscTypeSub) }, { "osc2.frame", 0 },
+        { "osc2.transpose", -12 }, { "osc2.level", 60 }, { "osc2.destination", 3 }
+    });
+    const auto octZero = renderOne ({
+        { "osc2.on", 1 }, { "osc2.type", static_cast<float> (kOscTypeSub) }, { "osc2.frame", 0 },
+        { "osc2.transpose", 0 }, { "osc2.level", 60 }, { "osc2.destination", 3 }
+    });
+    const auto crsUp = renderOne ({
+        { "osc2.on", 1 }, { "osc2.type", static_cast<float> (kOscTypeSub) }, { "osc2.frame", 0 },
+        { "osc2.transpose", 0 }, { "osc2.pitch_coarse", 12 }, { "osc2.level", 60 }, { "osc2.destination", 3 }
+    });
+    CHECK (freqOf (octZero.left, 2000, 8192) > freqOf (octDown.left, 2000, 8192) * 1.9);
+    CHECK (freqOf (crsUp.left, 2000, 8192) > freqOf (octZero.left, 2000, 8192) * 1.9);
+}
+
+TEST (ownv_lowest_only_gates_only_for_sub_type)
+{
+    auto runChord = [] (int oscType, bool lowestOnly, const std::vector<Event>& ev)
+    {
+        auto e = make();
+        set (*e, "osc1.on", 0);
+        set (*e, "filter1.on", 0);
+        set (*e, "master.volume", 0);
+        set (*e, "env1.attack", 1);
+        set (*e, "env1.release", 5);
+        set (*e, "osc4.on", 1);
+        set (*e, "osc4.type", static_cast<float> (oscType));
+        set (*e, "osc4.wavetable", static_cast<float> (kWavetableSine));
+        set (*e, "osc4.frame", 0);
+        set (*e, "osc4.level", 30);
+        set (*e, "osc4.destination", 3);
+        set (*e, "osc4.lowest_only", lowestOnly ? 1.0f : 0.0f);
+        return sbtest::render (*e, ev, static_cast<int> (0.7 * kSr), 256);
+    };
+
+    const std::vector<Event> chord = { sbtest::noteOn (0, 57), sbtest::noteOn (0, 69) }; // 220 Hz + 440 Hz
+    const auto subOff = runChord (kOscTypeSub, false, chord);
+    const auto subOn  = runChord (kOscTypeSub, true, chord);
+    CHECK (lineAt (subOff.left, 0.3, 220.0) > 0.05 && lineAt (subOff.left, 0.3, 440.0) > 0.05);
+    CHECK (lineAt (subOn.left, 0.3, 220.0) > 0.05);
+    CHECK (lineAt (subOn.left, 0.3, 440.0) < 0.02 * lineAt (subOn.left, 0.3, 220.0));
+
+    // Handover when lower note releases
+    const std::vector<Event> handover = { sbtest::noteOn (0, 57), sbtest::noteOn (0, 69), sbtest::noteOff (static_cast<int> (0.3 * kSr), 57) };
+    const auto subHandover = runChord (kOscTypeSub, true, handover);
+    CHECK (lineAt (subHandover.left, 0.55, 440.0) > 0.05);
+
+    // Non-Sub type ignores lowest_only: 440 Hz still sounds!
+    const auto wtOff = runChord (kOscTypeWavetable, false, chord);
+    const auto wtOn  = runChord (kOscTypeWavetable, true, chord);
+    CHECK (wtOff.left == wtOn.left && wtOff.right == wtOn.right);
+    CHECK (lineAt (wtOn.left, 0.3, 440.0) > 0.05);
+}
+
+TEST (ownv_voicectl_osc_d_and_warp_z_and_ratio_src_and_mod_source_and_mixer_strips)
+{
+    // 1. Voice Control voicectl.osc.sub applies pan/detune to Osc 4 (Osc D)
+    auto vcRender = [] (bool targetOn)
+    {
+        auto e = make();
+        set (*e, "osc1.on", 0);
+        set (*e, "osc4.on", 1);
+        set (*e, "osc4.type", static_cast<float> (kOscTypeSub));
+        set (*e, "osc4.frame", 0);
+        set (*e, "osc4.level", 80);
+        set (*e, "osc4.destination", 3);
+        set (*e, "filter1.on", 0);
+        set (*e, "master.volume", 0);
+        set (*e, "env1.attack", 1);
+        set (*e, "voicectl.osc.sub", targetOn ? 1.0f : 0.0f);
+        set (*e, "voicectl.s1.pan", 100.0f);
+        set (*e, "voicectl.s1.detune", 100.0f);
+        return sbtest::render (*e, { sbtest::noteOn (0, 69) }, static_cast<int> (0.3 * kSr), 256);
+    };
+    const auto vcOff = vcRender (false), vcOn = vcRender (true);
+    CHECK (ampOf (vcOff.left, 4000, 4000) > 0.1 && ampOf (vcOff.right, 4000, 4000) > 0.1);
+    CHECK (ampOf (vcOn.left, 4000, 4000) < 0.02 && ampOf (vcOn.right, 4000, 4000) > 0.1);
+
+    // 2. Warp source Z: Osc 1 warp 53 ("FM Thru-Zero from Osc 4") & Osc 4 warp 53 ("FM Thru-Zero from Osc 3")
+    {
+        auto e = make();
+        sinePatch (*e);
+        set (*e, "osc1.destination", 3);
+        set (*e, "osc4.on", 1);
+        set (*e, "osc4.wavetable", 0);
+        set (*e, "osc4.level", 100);
+        set (*e, "osc4.destination", 6); // None
+        const auto dry = sbtest::render (*e, { sbtest::noteOn (0, 60) }, 4096, 256);
+        set (*e, "osc1.warp.type", 53); // FM Thru-Zero from Osc 4
+        set (*e, "osc1.warp.amount", 80);
+        const auto modZ = sbtest::render (*e, { sbtest::noteOn (0, 60) }, 4096, 256);
+        double maxD = 0.0;
+        for (size_t i = 512; i < dry.left.size(); ++i)
+            maxD = std::max (maxD, static_cast<double> (std::fabs (dry.left[i] - modZ.left[i])));
+        CHECK (maxD > 0.05);
+
+        auto e4 = make();
+        set (*e4, "osc1.on", 0);
+        set (*e4, "osc3.on", 1); set (*e4, "osc3.wavetable", 0); set (*e4, "osc3.level", 100); set (*e4, "osc3.destination", 6);
+        set (*e4, "osc4.on", 1); set (*e4, "osc4.wavetable", 0); set (*e4, "osc4.level", 100); set (*e4, "osc4.destination", 3);
+        set (*e4, "filter1.on", 0); set (*e4, "master.volume", 0); set (*e4, "env1.attack", 1);
+        const auto dry4 = sbtest::render (*e4, { sbtest::noteOn (0, 60) }, 4096, 256);
+        set (*e4, "osc4.warp.type", 53); // FM Thru-Zero from Osc 3
+        set (*e4, "osc4.warp.amount", 80);
+        const auto modZ4 = sbtest::render (*e4, { sbtest::noteOn (0, 60) }, 4096, 256);
+        double maxD4 = 0.0;
+        for (size_t i = 512; i < dry4.left.size(); ++i)
+            maxD4 = std::max (maxD4, static_cast<double> (std::fabs (dry4.left[i] - modZ4.left[i])));
+        CHECK (maxD4 > 0.05);
+    }
+
+    // 3. Ratio SRC = 4 ("Osc 4") & Mod source osc_d (46) & Mixer strip 3 = Osc 4
+    {
+        auto e = make();
+        sinePatch (*e);
+        set (*e, "osc4.on", 1);
+        set (*e, "osc4.wavetable", 0);
+        set (*e, "osc4.transpose", 12); // +12 st -> 880 Hz at A4
+        set (*e, "osc4.level", 80);
+        set (*e, "osc4.destination", 3);
+        set (*e, "osc1.pitch_mode", 2); // Ratio
+        set (*e, "osc1.ratio_src", 4);  // Osc 4
+        set (*e, "osc1.destination", 3);
+        set (*e, "osc1.level", 80);
+        const auto r = sbtest::render (*e, { sbtest::noteOn (0, 69) }, static_cast<int> (0.3 * kSr), 256);
+        CHECK (lineAt (r.left, 0.2, 880.0) > 0.1);
+        CHECK (lineAt (r.left, 0.2, 440.0) < 0.02);
+
+        // Mixer strip 3 is Osc 4: soloing strip 3 mutes Osc 1 and keeps Osc 4; readout stripPeak[3] > 0
+        set (*e, "osc1.ratio_src", 0); // back to 440 Hz on Osc 1
+        e->requestMeters();
+        e->setMixerSolo (3, true);
+        const auto solo4 = sbtest::render (*e, { sbtest::noteOn (0, 69) }, static_cast<int> (0.3 * kSr), 256);
+        CHECK (lineAt (solo4.left, 0.2, 880.0) > 0.1);
+        CHECK (lineAt (solo4.left, 0.2, 440.0) < 0.02);
+        LiveValues live;
+        CHECK (e->copyReadout (live));
+        CHECK (live.stripPeak[3] > 0.1f);
+
+        // MixerRouteParams binds strips 0..3 to osc1..4
+        const auto& mrp = MixerRouteParams::get();
+        CHECK_EQ (mrp.oscOn[3], findParamIndex (hashKey ("osc4.on")));
+        CHECK_EQ (mrp.oscDest[3], findParamIndex (hashKey ("osc4.destination")));
+    }
+
+    // 4. Mod source osc_d (46) reads Osc 4
+    {
+        auto e = make();
+        set (*e, "osc1.on", 0);
+        set (*e, "osc4.on", 1); set (*e, "osc4.wavetable", 0); set (*e, "osc4.level", 100); set (*e, "osc4.destination", 6);
+        set (*e, "filter1.on", 0); set (*e, "master.volume", 0); set (*e, "env1.attack", 1);
+        set (*e, "mod01.source", srcChoice ("osc_d"));
+        set (*e, "mod01.destination", dstChoice ("master.volume"));
+        set (*e, "mod01.amount", 50);
+        const auto r = sbtest::render (*e, { sbtest::noteOn (0, 69) }, 1024, 256);
+        LiveValues live;
+        CHECK (e->copyReadout (live));
+        CHECK (std::fabs (live.source[45]) > 0.0f);
+        CHECK (sbtest::allFinite (r.left));
+    }
+}
+
+TEST (ownv_osc4_content_parity_sample_granular_spectral_multisample_missing_mask)
+{
+    // 1. Missing mask bits for Osc 4: bit 8 (256) for missing sample/instrument, bit 9 (512) for missing user wavetable
+    {
+        auto e = make();
+        set (*e, "osc1.on", 0);
+        set (*e, "osc4.on", 1);
+        set (*e, "osc4.type", static_cast<float> (kOscTypeSample));
+        (void) sbtest::render (*e, { sbtest::noteOn (0, 60) }, 512, 256);
+        CHECK ((e->missingContent() & (1u << 8)) != 0u);
+        set (*e, "osc4.type", static_cast<float> (kOscTypeWavetable));
+        set (*e, "osc4.wavetable", static_cast<float> (kWavetablePresetTable));
+        (void) sbtest::render (*e, { sbtest::noteOn (0, 60) }, 512, 256);
+        CHECK ((e->missingContent() & (1u << 9)) != 0u);
+    }
+
+    // 2. Osc 4 Sample (osc = 4) alongside Noise Sample (osc = kNoiseSampleOsc = 5)
+    struct MemStore final : IContentStore
+    {
+        std::map<std::string, std::vector<uint8_t>> files;
+        bool readFile (const ContentFileRef& r, std::vector<uint8_t>& out) const override
+        {
+            const auto it = files.find (r.file);
+            if (it == files.end()) return false;
+            out = it->second;
+            return true;
+        }
+    } store;
+    auto makeWav = [] (double hz) -> std::vector<uint8_t>
+    {
+        const uint32_t frames = 4800;
+        const uint32_t dataBytes = frames * 2;
+        std::vector<uint8_t> b (44 + dataBytes, 0);
+        auto w32 = [&] (size_t off, uint32_t v) { std::memcpy (b.data() + off, &v, 4); };
+        auto w16 = [&] (size_t off, uint16_t v) { std::memcpy (b.data() + off, &v, 2); };
+        std::memcpy (b.data(), "RIFF", 4); w32 (4, 36 + dataBytes); std::memcpy (b.data() + 8, "WAVEfmt ", 8);
+        w32 (16, 16); w16 (20, 1); w16 (22, 1); w32 (24, 48000); w32 (28, 96000); w16 (32, 2); w16 (34, 16);
+        std::memcpy (b.data() + 36, "data", 4); w32 (40, dataBytes);
+        for (uint32_t i = 0; i < frames; ++i)
+        {
+            const int16_t s = static_cast<int16_t> (std::lround (20000.0 * std::sin (2.0 * kTestPi * hz * i / 48000.0)));
+            std::memcpy (b.data() + 44 + i * 2, &s, 2);
+        }
+        return b;
+    };
+    store.files["osc4.wav"] = makeWav (330.0);
+    store.files["noise.wav"] = makeWav (990.0);
+
+    StateContent sc;
+    ContentSample s4; s4.osc = 4; s4.ref = { "p", "osc4.wav", "", "osc4" };
+    ContentSample sn; sn.osc = kNoiseSampleOsc; sn.ref = { "p", "noise.wav", "", "noise" };
+    sc.samples.push_back (s4);
+    sc.samples.push_back (sn);
+    CHECK (validateContent (sc));
+
+    auto e = make();
+    e->setContentStore (&store);
+    e->setContent (sc);
+    set (*e, "osc1.on", 0);
+    set (*e, "filter1.on", 0);
+    set (*e, "master.volume", 0);
+    set (*e, "env1.attack", 1);
+    set (*e, "osc4.on", 1);
+    set (*e, "osc4.type", static_cast<float> (kOscTypeSample));
+    set (*e, "osc4.level", 80);
+    set (*e, "osc4.destination", 3);
+    set (*e, "noise.on", 1);
+    set (*e, "noise.type", 1);
+    set (*e, "noise.level", 50);
+    set (*e, "noise.destination", 3);
+    const auto out = sbtest::render (*e, { sbtest::noteOn (0, 60) }, 2048, 256);
+    CHECK (sbtest::allFinite (out.left));
+    CHECK (ampOf (out.left, 256, 1500) > 0.05);
+    LiveValues live;
+    CHECK (e->copyReadout (live));
+    CHECK (live.sampleHead[3] > 0.0f);
+    CHECK (live.voicePos[3][0] > 0.0f);
+    CHECK (live.noisePos > 0.0f);
+    CHECK ((e->missingContent() & (1u << 8)) == 0u);
 }
 
 
