@@ -27,8 +27,9 @@ enum Code
     EnvSelect = 8,     // the Play envelope selector "Play Env" (Parameter 2677): Env 1 .. 6 (row k = instance k + 1, the value k / 5)
     OscType = 9,       // the TYPE of the shown oscillator A .. D (compact "First" field, e.g. Parameter 3305): the six types (nativeui::osc::kTypeChoices)
     OscRoute = 10,     // the destination of the shown oscillator A .. D or Noise (compact "Route" field, e.g. Parameter 3304): the seven destinations
-    LfoStyle = 11,     // the style of the shown random LFO (playenvlfo::Style)
-    LfoSync = 12,      // the sync mode of the shown random LFO (playenvlfo::Sync); a standard LFO's mode is its HZ / BPM / KEY cells (playenvlfo::StandardSync)
+    // 11 and 12 are reserved: they were the Sub wave and the Sub octave lists. The skin's radio Buttons carry the codes by number (numButtonsInGroup 15), so the later codes keep their numbers.
+    LfoStyle = 13,     // the style of the shown random LFO (playenvlfo::Style)
+    LfoSync = 14,      // the sync mode of the shown random LFO (playenvlfo::Sync); a standard LFO's mode is its HZ / BPM / KEY cells (playenvlfo::StandardSync)
     kLastCode = LfoSync
 };
 
