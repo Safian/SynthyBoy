@@ -1,5 +1,5 @@
-// SynthyBoy - MPC overlay tests: the LAYOUT of the oscillator page as DATA (osc_model.h `abcpage`, `layoutFull`, OscFullView): on the page of A / B / C (wavetable, sample, granular, spectral, multisample) no two cells
-// overlap and every cell lies in its zone (left column, display, rows under the display, right column, header), the display is 640 wide; the Sub, the Noise and the old (not a page of a tab) screens keep the rectangles
+// SynthyBoy - MPC overlay tests: the LAYOUT of the oscillator page as DATA (osc_model.h `abcpage`, `layoutFull`, OscFullView): on the page of A .. D (wavetable, multisample, granular, sample, spectral, sub) no two cells
+// overlap and every cell lies in its zone (left column, display, rows under the display, right column, header), the display is 636 wide; Noise and the old (not a page of a tab) screens keep the rectangles
 // they had before the 2026-11-29 layout (embedded below, taken from origin/develop 394c25ce). Build: c++ -std=c++17 -I shell-mpc/overlay -I shell-mpc/ui -I shell-mpc -I core/include (and the other core/*/include) osc_layout_host.cpp
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "../osc_ui.h"
+#include "theme_loader.h"
 
 using namespace synthyboy_mpc;
 using namespace synthyboy_mpc::overlay;
@@ -31,36 +32,6 @@ const Rect kTab { 0, 110, 1280, 628 };   // the rectangle of the tab body in can
 // ---- the rectangles of the old layout (the fields of dumpOf, 38 rects each): instance, kind, noise sample, native page
 struct Old { int inst, kind, noiseSample, native; int v[152]; };
 const Old kOld[] = {
-    { 0, 0, 0, 0, {
-        8, 218, 1264, 340, 12, 226, 64, 56, 8, 566, 1136, 172,
-        1152, 604, 120, 128, 164, 135, 790, 72, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        958, 135, 160, 72, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 1122, 143, 150, 56, 8, 143, 84, 56,
-        164, 132, 954, 78, 8, 566, 448, 172, 464, 566, 676, 172,
-        0, 0, 0, 0, 0, 0, 0, 0, 14, 604, 216, 128,
-        234, 604, 216, 128, 470, 604, 218, 128, 692, 604, 218, 128,
-        914, 604, 218, 128, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0,
-    } },
-    { 0, 0, 0, 1, {
-        8, 218, 1264, 292, 12, 226, 64, 56, 8, 518, 1136, 172,
-        1152, 556, 120, 128, 280, 135, 693, 72, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        977, 135, 141, 72, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 1122, 147, 150, 48, 0, 0, 0, 0,
-        280, 132, 838, 78, 8, 518, 448, 172, 464, 518, 676, 172,
-        0, 0, 0, 0, 0, 0, 0, 0, 14, 556, 216, 128,
-        234, 556, 216, 128, 470, 556, 218, 128, 692, 556, 218, 128,
-        914, 556, 218, 128, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0,
-    } },
     { 4, 0, 0, 0, {
         8, 218, 1264, 340, 12, 226, 64, 56, 8, 566, 1264, 172,
         1152, 604, 120, 128, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -218,6 +189,14 @@ std::vector<Rect> dumpOf (const oscmodel::FullLayout& L)
 
 void testUnchanged()
 {
+    std::string themeErr;
+    const std::string componentsDir =
+#ifdef SYNTHYBOY_REPO_ROOT
+        std::string (SYNTHYBOY_REPO_ROOT) + "/components";
+#else
+        "components";
+#endif
+    check (ui::theme::loadFromDir (componentsDir, themeErr), "load theme: " + themeErr);
     for (const Old& o : kOld)
     {
         oscmodel::FullState s;
@@ -231,8 +210,8 @@ void testUnchanged()
             same = v[i].x == o.v[i * 4] && v[i].y == o.v[i * 4 + 1] && v[i].w == o.v[i * 4 + 2] && v[i].h == o.v[i * 4 + 3];
         check (same, "layout unchanged: instance " + std::to_string (o.inst) + " kind " + std::to_string (o.kind) + " noise sample " + std::to_string (o.noiseSample) + " native " + std::to_string (o.native));
     }
-    // PAN and LEVEL of the Sub and the Noise: bottom right as before
-    for (Instance inst : { Instance::Sub, Instance::Noise })
+    // PAN and LEVEL of the Noise: bottom right as before
+    for (Instance inst : { Instance::Noise })
     {
         OscFullView v;
         v.place (kTab);
@@ -240,8 +219,8 @@ void testUnchanged()
         v.setNativeInstanceSelector (true);
         v.setNativeRouting (true);
         v.setInstance (inst, Kind::Wavetable);
-        check (v.panArea() == Rect { 864, 690, 202, 48 } && v.levelArea() == Rect { 1070, 690, 202, 48 }, "PAN / LEVEL of the Sub and the Noise stay at the bottom right");
-        check (! v.hasNativeTune(), "the Sub and the Noise have no tune card");
+        check (v.panArea() == Rect { 864, 690, 202, 48 } && v.levelArea() == Rect { 1070, 690, 202, 48 }, "PAN / LEVEL of the Noise stay at the bottom right");
+        check (! v.hasNativeTune(), "the Noise has no tune card");
     }
     // A / B / C that is not a page of a tab: the old PAN / LEVEL place and the old card
     {
@@ -295,28 +274,31 @@ std::vector<Named> cellsOf (const OscFullView& v)
         add ("MAP", L.tWaveMap, kRight);
     add ("TRACK", v.kind() == Kind::Wavetable ? Rect { kTab.x + a::kTrackWt.x, kTab.y + a::kTrackWt.y, a::kTrackWt.w, a::kTrackWt.h }
                                               : Rect { kTab.x + a::kTrackOther.x, kTab.y + a::kTrackOther.y, a::kTrackOther.w, a::kTrackOther.h }, kRight);
-    if (v.kind() == Kind::Wavetable || v.kind() == Kind::Sample || v.kind() == Kind::Spectral)
+    if (v.kind() == Kind::Wavetable || v.kind() == Kind::Sample || v.kind() == Kind::Spectral || v.kind() == Kind::Sub)
         add ("PHASE", L.tStartPhase, kRows);
     if (v.kind() == Kind::Wavetable || v.kind() == Kind::Multisample)
         add ("RAND", L.tRandomPhase, kRows);
-    static const char* const kExtraNames[a::kExtras] = { "ENV", "REGION", "SLICE", "FILTER", "SCAN", "GRAIN", "WINDOW", "OPTIONS", "OVERRIDE", "VEL TRACK", "VOICES", "LEN RAND", "PAN RAND", "LVL RAND", "LOOP" };
+    static const char* const kExtraNames[a::kExtras] = { "ENV", "REGION", "SLICE", "FILTER", "SCAN", "GRAIN", "WINDOW", "OPTIONS", "OVERRIDE", "VEL TRACK", "VOICES", "LEN RAND", "PAN RAND", "LVL RAND", "LOOP", "MONO" };
     for (int e = 0; e < a::kExtras; ++e)
-        add (kExtraNames[e], L.extra[e], e == a::ExOptions ? kHeader : kRight);
+        add (kExtraNames[e], L.extra[e], e == a::ExOptions ? kHeader : e == a::ExMono ? kRows : kRight);
     add ("DETAIL", L.cells.unisonGear, kHeader);
-    add ("BLEND", v.kind() == Kind::Granular ? Rect {} : L.cells.blend, kRows);
-    add ("warp 1 phase", L.cells.warpPhase[0], kRows);
-    add ("warp 2 phase", L.cells.warpPhase[1], kRows);
-    add ("voices", L.cells.unisonCount, kRows);
-    add ("warp 1 type", L.cells.warpType[0], kRows);
-    add ("warp 1 amount", L.cells.warpAmount[0], kRows);
-    add ("warp 2 type", L.cells.warpType[1], kRows);
-    add ("warp 2 amount", L.cells.warpAmount[1], kRows);
-    for (int i = 0; i < oscmodel::kMaxItems && L.preset != nullptr && i < L.preset->numItems; ++i)
+    if (v.kind() != Kind::Sub)
     {
-        const auto slot = L.preset->items[i].slot;
-        using S = oscmodel::PanelSlot;
-        if (slot == S::Detune || slot == S::Dens || slot == S::Length || slot == S::Offset || slot == S::Dir || slot == S::Pitch || slot == S::WarpMenu)
-            add (L.preset->items[i].label, L.cells.item[i], kRows);
+        add ("BLEND", v.kind() == Kind::Granular ? Rect {} : L.cells.blend, kRows);
+        add ("warp 1 phase", L.cells.warpPhase[0], kRows);
+        add ("warp 2 phase", L.cells.warpPhase[1], kRows);
+        add ("voices", L.cells.unisonCount, kRows);
+        add ("warp 1 type", L.cells.warpType[0], kRows);
+        add ("warp 1 amount", L.cells.warpAmount[0], kRows);
+        add ("warp 2 type", L.cells.warpType[1], kRows);
+        add ("warp 2 amount", L.cells.warpAmount[1], kRows);
+        for (int i = 0; i < oscmodel::kMaxItems && L.preset != nullptr && i < L.preset->numItems; ++i)
+        {
+            const auto slot = L.preset->items[i].slot;
+            using S = oscmodel::PanelSlot;
+            if (slot == S::Detune || slot == S::Dens || slot == S::Length || slot == S::Offset || slot == S::Dir || slot == S::Pitch || slot == S::WarpMenu)
+                add (L.preset->items[i].label, L.cells.item[i], kRows);
+        }
     }
     return c;
 }
@@ -339,8 +321,8 @@ void testPage()
 {
     namespace a = oscmodel::abcpage;
     int pages = 0;
-    for (Instance inst : { Instance::A, Instance::B, Instance::C })
-        for (int k = 0; k < 5; ++k)
+    for (Instance inst : { Instance::A, Instance::B, Instance::C, Instance::D })
+        for (int k = 0; k < 6; ++k)
             for (int w = 0; w < 4; ++w)
             {
                 const Kind kind = static_cast<Kind> (k);
@@ -364,8 +346,10 @@ void testPage()
                     check (has ("warp 1 type") && has ("warp 2 type"), tag + ": both warp slots");
                     check (! v.layout().cells.warpAmount[0].empty() && ! v.layout().cells.warpAmount[1].empty(), tag + ": the amount dials stay on the page (read-only while their warp does not apply)");
                 }
+                if (kind == Kind::Sub)
+                    check (has ("MONO") && has ("PHASE"), tag + ": Sub has MONO and PHASE");
             }
-    check (pages == 60, "60 pages were checked");
+    check (pages == 96, "96 pages were checked");
 
     // the four blocks of the bottom row: 310 x 120 in one row at y 500..620, 8 px gaps
     check (a::blockAt (0) == Rect { 8, 500, 310, 120 } && a::blockAt (1) == Rect { 326, 500, 310, 120 } && a::blockAt (2) == Rect { 644, 500, 310, 120 } && a::blockAt (3) == Rect { 962, 500, 310, 120 }, "table: the four blocks");
@@ -422,6 +406,7 @@ std::vector<std::string> mainKeys (Kind k)
         case Kind::Sample: for (const char* x : { "sample.scan", "phase", "unison.voices", "unison.detune", "warp.type", "warp.amount", "warp.phase", "warp2.type", "warp2.amount", "warp2.phase" }) keys.push_back (x); break;
         case Kind::Spectral: for (const char* x : { "spec.position", "phase", "unison.voices", "unison.detune", "warp.type", "warp.amount", "warp.phase", "warp2.type", "warp2.amount", "warp2.phase" }) keys.push_back (x); break;
         case Kind::Granular: for (const char* x : { "gran.position", "gran.density", "gran.length", "gran.rand_offset", "gran.rand_dir", "gran.rand_pitch", "warp.type", "unison.voices", "gran.rand_length", "gran.rand_pan", "gran.rand_level", "gran.loop_grains" }) keys.push_back (x); break;
+        case Kind::Sub: for (const char* x : { "phase", "lowest_only" }) keys.push_back (x); break;
     }
     return keys;
 }
@@ -482,7 +467,7 @@ void testNoMore()
         snap += std::string (options->ctls[i].key) == "transpose_snap";
     check (snap == 2, "OPTIONS: the NOTES mask and the SNAP NOTE bit both stay");
     // every control and page button of the removed page has a place on the page of every type that had it
-    for (Instance inst : { Instance::A, Instance::B, Instance::C })
+    for (Instance inst : { Instance::A, Instance::B, Instance::C, Instance::D })
         for (int kk = 0; kk < 5; ++kk)
         {
             const Kind kind = static_cast<Kind> (kk);
