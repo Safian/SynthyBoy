@@ -1,6 +1,6 @@
 # Env screen (`envScreen`, `envScreenTop`)
 
-**Tabs:** Env 1 .. Env 6 (`env1` .. `env6`; the view index is the envelope number). Each tab holds `Screen` (`envScreen`), `Screen Top` (`envScreenTop`), the markers, the instance picture, the title header instance `Env <n> Header` (Header component, [../header.md](../header.md): title and the TARGETS button), the captions `Native Caption env<n> 1..3` (the three group labels) and the sentinel. **Picture:** `../../screens/env.jpg`.
+**Tabs:** Env 1 .. Env 6 (`env1` .. `env6`; the view index is the envelope number). Each tab holds `Screen` (`envScreen`), `Screen Top` (`envScreenTop`), the markers, the instance picture, the title header instance `Env <n> Header` (Header component, [../header.md](../header.md): title and the TARGETS button), and the sentinel (the three group captions ADSR / SHAPE / TIME are `Env Native Caption 1..3` inside `envNativeFullFields`, once). **Picture:** `../../screens/env.jpg`.
 
 ## What it shows
 
@@ -8,7 +8,7 @@
 
 ## Definitions
 
-`skin/defs_env.json` (9: `envNativeDial`, `envNativeCurve`, `envNativeBeatsSwitch`, `envNativeRetrigSwitch`, `envNativeFullFields`, `envScreen`, `envScreenTop`, `envHeaderTargets`, `envHeader`). Replaced controls: `envNativeTargets`, the captions, and retired instance choosers (`envNativeSelectorDropdown`, `envNativeInstanceChoiceMenu`).
+`skin/defs_env.json` (9: `envNativeDial`, `envNativeCurve`, `envNativeActiveText_BEATS_108x56`, `envNativeActiveText_RETRIG_108x56` (ActiveText component faces), `envNativeFullFields`, `envScreen`, `envScreenTop`, `envHeader`; the TARGETS button is `hdrTargetsButton` in `defs_common.json`). Replaced controls: `envNativeTargets`, the captions, and retired instance choosers (`envNativeSelectorDropdown`, `envNativeInstanceChoiceMenu`).
 
 ## Data
 
