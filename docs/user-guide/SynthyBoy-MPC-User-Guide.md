@@ -291,7 +291,7 @@ on an oscillator is reachable on the page or on one of its detail pages, and fro
 The picture is rendered for a 16-knob device: the small numbers are the Q-Link knobs (1 - 4 the yellow group, 5 - 16 the next groups,
 chapter 4.3). On the Key 61 the same page shows 1 - 4 on the idle groups.
 
-**Header** (left to right): the name (OSC A), the power button, the **type selector**, the **source** selector with **BROWSE**, **OPTIONS**, **DETAIL** (or **UNISON** on GRAIN), and the **route button**.
+**Header** (left to right): the name (OSC A), the power button, the **type selector**, the **source selector**, **OPTIONS**, **DETAIL** (or **UNISON** on GRAIN), and the **route button**.
 
 | Control | Parameter and range | Notes |
 |---|---|---|
@@ -301,15 +301,13 @@ chapter 4.3). On the Key 61 the same page shows 1 - 4 on the idle groups.
 | SAMPLE | Osc N Type = Sample | |
 | GRAIN | Osc N Type = Granular | |
 | SPEC | Osc N Type = Spectral | |
-| Source stepper (WAVE) | Osc N Wavetable, 15 choices: Sine, Saw, Square, Triangle, Pulse 25%, Saw to Square, Sine to Saw, Harmonic Series, Odd Harmonics, Formant Sweep, FM Sweep, PWM Sweep, Bell Partials, Preset table, Saw Down; or the title of a table from a file | A tap on the name or the list button opens the **wavetable browser**: categories (Basic, Morph, the categories of the installed packs, your own folders, User) and their tables, the current one marked. The outer quarters (and the Q knob) step the built-in tables, or, when the table is a file, the previous / next table of its category (nothing at the ends). To add your own tables copy WAV files to `SynthyBoy/Wavetables/<Category>/` on the SD card, a USB drive or the plugin's Content folder (see `factory-content.md`, "Adding your own wavetables"). |
-| Source stepper (other types) | the loaded file or instrument | A tap on the name or the list button opens the **content browser** (see below). |
-| PAN | -100 .. 100 percent, default 0 | Left column (top right dial), Q 3 |
-| LEVEL | 0 .. 100 percent, default 50 | Left column (top left dial), Q 4 |
-| Route button | Osc N Destination: F1, F2, F12 (Filter 1+2), M (Effects), DIR (Direct Out), BAL (Filter blend), OFF (None) | Tap opens the output popup: target, balance (Osc N Filter Blend, 0 .. 100 percent, only for Filter blend), BUS 1 and BUS 2 sends (0 .. 100 percent). Default F1. |
+| Source selector (WAVE) | Osc N Wavetable, 15 choices: Sine, Saw, Square, Triangle, Pulse 25%, Saw to Square, Sine to Saw, Harmonic Series, Odd Harmonics, Formant Sweep, FM Sweep, PWM Sweep, Bell Partials, Preset table, Saw Down; or the title of a table from a file | Tap the source field to open the **wavetable browser**: categories (Basic, Morph, the categories of the installed packs, your own folders, User) and their tables, the current one marked. Turn the assigned Q-Link knob to step the built-in tables, or, when the table is a file, the previous / next table of its category (nothing at the ends). To add your own tables copy WAV files to `SynthyBoy/Wavetables/<Category>/` on the SD card, a USB drive or the plugin's Content folder (see `factory-content.md`, "Adding your own wavetables"). |
+| Source selector (other types) | the loaded file or instrument | Tap the source field to open the **content browser** (see below). |
+| PAN | -100 .. 100 percent, default 0 | Left column (top right dial, read-only here; edit in Mixer) |
+| LEVEL | 0 .. 100 percent, default 50 | Left column (top left dial, read-only here; edit in Mixer) |
+| Route button | Osc N Destination: F1, F2, F12 (Filter 1+2), M (Effects), DIR (Direct Out), BAL (Filter blend), OFF (None) | Tap opens the destination list. Default F1. |
 
-**Display.** One cycle of what the oscillator produces now, including warp and unison; a faint stack shows the frames of the table
-when they differ. The unison voices are thin lines around the main curve. Sample, grain and spectral oscillators draw their own
-picture (the sample with its region and loop, the grains as bars on it, the spectrum).
+**Display.** One cycle of what the oscillator produces now, including warp and unison. For multi-frame wavetables, a toggle pill in the bottom-right corner of the display switches between **2D**, **STACK** (the frames layered with a vertical offset), and **3D** (the perspective waterfall on the 64-bit MPC XL; the 32-bit MPC Key 61 cycles **2D** and **STACK** only). The unison voices are thin lines around the main curve. Sample, grain and spectral oscillators draw their own picture (the sample with its region and loop, the grains as bars on it, the spectrum).
 
 **Left column** (LEVEL, PAN and **TUNE**). At the top stand **LEVEL** and **PAN** side by side; below **TUNE** stand OCT (whole octaves, -4 .. +4), SEM (-11 .. +11 semitones; the transpose is 12 x OCT + SEM, limited to +-48), FIN (fine, -100 .. +100 cents), and CRS (coarse, -48 .. +48 semitones, shown with two decimals).
 
@@ -337,8 +335,7 @@ UNI/BI, ON/OFF, remove) and keeps a compact add row under them (chapter 6).
 
 [Korábbi állapotkép: Modulations of a control](https://github.com/Safian/SynthyBoy/blob/b91c23c3/docs/user-guide/img/osc-mods.png)
 
-**Q groups of the page** (in reading order, each group is four knobs): the header (type, source, PAN, LEVEL), the type's own bar (WAVE: FRAME, PHASE, RAND, MAP), Tune (OCT, SEM, FIN, CRS),
-Unison (the first knob, VOICES, DETUNE, BLEND), then the warp rows.
+**Q groups of the page** (in reading order, each group is up to four controls): Basic (type, source, position), the bottom blocks (for wavetable / multisample / sample / spectral: UNISON, WARP, and PHASE; for multisample also Velocity; for granular: GRAIN, PLAYBACK, Velocity, and Random).
 
 #### The five types
 
@@ -352,13 +349,11 @@ Formant Scale, Harmonic Stretch, Inharmonic Stretch, Smear, Random Amplitudes, L
 Use the remap to change how the frame position runs through the table; use the morph to reshape the harmonics of every frame.
 
 **MULTI (multisample instrument).** The source is an instrument file (SFZ, or a WAV that becomes an instrument of one zone). With no file loaded the display shows
-NO SAMPLE and a **LOAD INSTRUMENT** button that opens the content browser. The bar has **ENV** (opens the multisample envelope page: DELAY, ATTACK, HOLD, DECAY, SUSTAIN, RELEASE
-and the OVERRIDE switch, which lets this envelope replace the instrument's own), the **VEL TRK** LED switch with its AMOUNT (0 .. 100) and RAND (random start phase). The unison box has TIMBRE (-100 .. +100 percent).
+NO SAMPLE and a **LOAD INSTRUMENT** button that opens the content browser. The right column has **TIMBRE** (-100 .. +100 percent), **TRACK**, **ENV** (opens the multisample envelope page: DELAY, ATTACK, HOLD, DECAY, SUSTAIN, RELEASE and the OVERRIDE switch, which lets this envelope replace the instrument's own), **OVERRIDE**, and **VEL TRACK** (0 .. 100). The bottom row holds **UNISON**, **PHASE** (RAND random start phase), **WARP 1**, and **WARP 2**.
 
 [Korábbi állapotkép: MULTI type](https://github.com/Safian/SynthyBoy/blob/b91c23c3/docs/user-guide/img/osc-type-multi.png)
 
-**SAMPLE (one sample).** The display shows the sample with the START and END marks of the region. The bar has PHASE, **REGION** (opens SAMPLE REGION), **SLICE** (opens SAMPLE SLICES AND SCAN) and the unison count; the
-knob in the unison box is SCAN. With no file loaded a **LOAD SAMPLE** button opens the content browser.
+**SAMPLE (one sample).** The display shows the sample with the START and END marks of the region. The right column has **SCAN**, **TRACK**, **REGION** (opens SAMPLE REGION), and **SLICE** (opens SAMPLE SLICES AND SCAN); the bottom row holds **UNISON**, **PHASE**, **WARP 1**, and **WARP 2**. With no file loaded a **LOAD SAMPLE** button opens the content browser.
 
 [Korábbi állapotkép: SAMPLE type](https://github.com/Safian/SynthyBoy/blob/b91c23c3/docs/user-guide/img/osc-type-sample.png)
 
@@ -382,7 +377,7 @@ With no file loaded a **LOAD SAMPLE** button opens the content browser.
 *GRAIN ENGINE*: block DENSITY (MODE Free, BPM Sync, Grains; the DIVISION in BPM Sync; the number of grains in Grains); block LENGTH (MODE Free, BPM Sync, Percent; division, percent);
 block SPAWN (PATTERN Together, Even, Exp, Random; MAX grains; JUMP = jump start; REVERSE); block RANDOM WARP (WARP 1, WARP 2: random amount per grain); block POSITION (MANUAL, KEY TRACK, XFADE); block Y AXIS (AXIS: a parameter you hand to the vertical axis, and its Y position while an axis is set).
 
-**SPEC (spectral).** The oscillator plays the spectrum of a sample or table and lets you filter and scan it. The display is the spectrum. The bar has PHASE, **FILTER** (opens SPECTRAL FILTER), **SCAN** (opens SPECTRAL SCAN) and the unison count; the knob in the unison box is POSITION. With no file loaded a **LOAD SAMPLE** button opens the content browser.
+**SPEC (spectral).** The oscillator plays the spectrum of a sample or table and lets you filter and scan it. The display is the spectrum. The right column has **POSITION**, **TRACK**, **FILTER** (opens SPECTRAL FILTER), and **SCAN** (opens SPECTRAL SCAN); the bottom row holds **UNISON**, **PHASE**, **WARP 1**, and **WARP 2**. With no file loaded a **LOAD SAMPLE** button opens the content browser.
 
 [Korábbi állapotkép: SPEC type](https://github.com/Safian/SynthyBoy/blob/b91c23c3/docs/user-guide/img/osc-type-spec.png)
 

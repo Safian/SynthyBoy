@@ -225,7 +225,7 @@ Három azonos oszcillátor (a paraméterlistában Osc A = Osc 1, B = Osc 2, C = 
 
 A kép 16 potméteres eszközhöz van renderelve: a kis számok a Q-Link potmétereket jelzik (1 - 4 a sárga csoport, 5 - 16 a következő csoportok, 4.3 fejezet). A Key 61-en ugyanez az oldal 1 - 4 számokat mutat az inaktív csoportokon.
 
-**Fejléc** (balról jobbra): a név (OSC A), a bekapcsológomb, a **típusválasztó**, a **forrás** választó a **BROWSE** gombbal, **OPTIONS**, **DETAIL** (a GRAIN típusnál **UNISON**) és az **útválasztó gomb (route button)**.
+**Fejléc** (balról jobbra): a név (OSC A), a bekapcsológomb, a **típusválasztó**, a **forrásválasztó**, **OPTIONS**, **DETAIL** (a GRAIN típusnál **UNISON**) és az **útválasztó gomb (route button)**.
 
 | Vezérlő | Paraméter és tartomány | Megjegyzések |
 |---|---|---|
@@ -235,13 +235,13 @@ A kép 16 potméteres eszközhöz van renderelve: a kis számok a Q-Link potmét
 | SAMPLE | Osc N Type = Sample | |
 | GRAIN | Osc N Type = Granular | |
 | SPEC | Osc N Type = Spectral | |
-| Forrásléptető (WAVE) | Osc N Wavetable, 15 választás: Sine, Saw, Square, Triangle, Pulse 25%, Saw to Square, Sine to Saw, Harmonic Series, Odd Harmonics, Formant Sweep, FM Sweep, PWM Sweep, Bell Partials, Preset table, Saw Down; vagy a fájlból betöltött tábla címe | A névre vagy a listagombra koppintva megnyílik a **wavetable-böngésző**: kategóriák (Basic, Morph, a telepített csomagok kategóriái, a saját mappáid, User) és a táblák listája, az aktuális tábla megjelölve. A külső negyedek (és a Q-Link potméter) a beépített táblákat léptetik; ha a tábla fájlból való, akkor a kategóriája előző / következő fájljára lépnek (a végpontokon nincs körbefordulás). Saját táblák hozzáadásához másolj WAV fájlokat az SD-kártya, egy USB-meghajtó vagy a plugin saját Content mappájának `SynthyBoy/Wavetables/<Kategória>/` könyvtárába (lásd alább és: [factory-content.md](../factory-content.md)). Q 2. |
-| Forrásléptető (egyéb típusok) | a betöltött fájl vagy hangszer | A névre vagy a listagombra koppintva megnyílik a **tartalomböngésző (content browser)** (lásd lentebb). |
-| PAN | -100 .. 100 százalék, alapértelmezett: 0 | Bal oszlop (felső jobb potméter), Q 3 |
-| LEVEL | 0 .. 100 százalék, alapértelmezett: 50 | Bal oszlop (felső bal potméter), Q 4 |
-| Route gomb | Osc N Destination: F1, F2, F12 (Filter 1+2), M (Effects), DIR (Direct Out), BAL (Filter blend), OFF (None) | Megérintve megnyílik a kimeneti ablak: célpont, balance (Osc N Filter Blend, 0 .. 100 százalék, csak a Filter blendnél), BUS 1 és BUS 2 küldések (0 .. 100 százalék). Alapértelmezett: F1. |
+| Forrásválasztó (WAVE) | Osc N Wavetable, 15 választás: Sine, Saw, Square, Triangle, Pulse 25%, Saw to Square, Sine to Saw, Harmonic Series, Odd Harmonics, Formant Sweep, FM Sweep, PWM Sweep, Bell Partials, Preset table, Saw Down; vagy a fájlból betöltött tábla címe | A forrásmezőre koppintva megnyílik a **wavetable-böngésző**: kategóriák (Basic, Morph, a telepített csomagok kategóriái, a saját mappáid, User) és a táblák listája, az aktuális tábla megjelölve. A hozzárendelt Q-Link potméter a beépített táblákat lépteti; ha a tábla fájlból való, akkor a kategóriája előző / következő fájljára lép (a végpontokon nincs körbefordulás). Saját táblák hozzáadásához másolj WAV fájlokat az SD-kártya, egy USB-meghajtó vagy a plugin saját Content mappájának `SynthyBoy/Wavetables/<Kategória>/` könyvtárába (lásd alább és: [factory-content.md](../factory-content.md)). |
+| Forrásválasztó (egyéb típusok) | a betöltött fájl vagy hangszer | A forrásmezőre koppintva megnyílik a **tartalomböngésző (content browser)** (lásd lentebb). |
+| PAN | -100 .. 100 százalék, alapértelmezett: 0 | Bal oszlop (felső jobb potméter, itt csak kijelzés; szerkesztés a Mixerben) |
+| LEVEL | 0 .. 100 százalék, alapértelmezett: 50 | Bal oszlop (felső bal potméter, itt csak kijelzés; szerkesztés a Mixerben) |
+| Route gomb | Osc N Destination: F1, F2, F12 (Filter 1+2), M (Effects), DIR (Direct Out), BAL (Filter blend), OFF (None) | Megérintve megnyílik a kimeneti útvonalak listája. Alapértelmezett: F1. |
 
-**Kijelző.** Egyetlen ciklus abból, amit az oszcillátor éppen előállít, beleértve a warp és unison hatását; egy halvány rétegsor mutatja a hullámtábla hullámformáit (frames), ha azok eltérnek. Az unison hangok vékony vonalként jelennek meg a fő görbe körül. A sample, grain és spectral oszcillátorok saját képet rajzolnak (a minta a tartományával és loopjával, a szemcsék sávokként rajta, illetve a spektrum).
+**Kijelző.** Egyetlen ciklus abból, amit az oszcillátor éppen előállít, beleértve a warp és unison hatását. Több képkockából álló hullámtábláknál a kijelző jobb alsó sarkában látható nézetváltó kapcsolóval válthatunk a **2D**, a **STACK** (egymásra rétegezett képkockák) és a **3D** (perspektívás vízesés-nézet a 64 bites MPC XL-en; a 32 bites MPC Key 61 csak a **2D** és **STACK** nézetet kínálja) között. Az unison hangok vékony vonalként jelennek meg a fő görbe körül. A sample, grain és spectral oszcillátorok saját képet rajzolnak (a minta a tartományával és loopjával, a szemcsék sávokként rajta, illetve a spektrum).
 
 **Bal oszlop** (LEVEL, PAN és **TUNE**). Felül a **LEVEL** és **PAN** potméterek állnak egymás mellett; a **TUNE** felirat alatt az OCT (egész oktávok, -4 .. +4), SEM (-11 .. +11 félhang; a teljes transzponálás 12 x OCT + SEM, +-48-ra korlátozva), FIN (finomhangolás, -100 .. +100 cent) és CRS (durva hangolás, -48 .. +48 félhang, két tizedessel kijelezve).
 
@@ -262,7 +262,7 @@ UNISON blokk: MODE (Linear, Super, Exp, Inv, Random), STACK (Unison, Center Drop
 
 [Korábbi állapotkép: Egy vezérlő modulációi](https://github.com/Safian/SynthyBoy/blob/b91c23c3/docs/user-guide/img/osc-mods.png)
 
-**Az oldal Q csoportjai** (olvasási sorrendben, minden csoport négy potméter): a fejléc (típus, forrás, PAN, LEVEL), a típus saját sávja (WAVE: FRAME, PHASE, RAND, MAP), Tune (OCT, SEM, FIN, CRS), Unison (az első potméter, VOICES, DETUNE, BLEND), majd a warp sorok.
+**Az oldal Q csoportjai** (olvasási sorrendben, csoportonként legfeljebb négy vezérlő): Basic (típus, forrás, pozíció), az alsó blokkok (WAVE / MULTI / SAMPLE / SPEC esetén UNISON, WARP és PHASE, MULTI esetén még Velocity; GRAIN esetén GRAIN, PLAYBACK, Velocity és Random).
 
 #### Az öt típus
 
@@ -279,7 +279,7 @@ A SynthyBoy az érintőképernyős kezelőfelületén egy egységes, teljes kép
 
 **A böngésző megnyitása:**
 1. Válasszuk ki az oszcillátor fület (**Osc A**, **Osc B** vagy **Osc C**), és állítsuk a típust **WAVE**-re.
-2. Érintsük meg a hullámtábla nevét a forrásléptető mezőben (vagy a mellette lévő listagombot). Ez elérhető az Osc A / B / C teljes képernyős oldalain, valamint a Play oldal oszcillátor-harmadában is.
+2. Érintsük meg a hullámtábla nevét a forrásmezőben. Ez elérhető az Osc A / B / C teljes képernyős oldalain, valamint a Play oldal oszcillátor-harmadában is.
 3. A wavetable-böngésző egy kétszintű listaként nyílik meg a teljes plugin-terület felett (56 képpont magas sorokkal).
 4. Mindig az éppen megszólaló hullámtábla **kategóriájában** nyílik meg, és az adott tábla ki van jelölve a listában (a beépített tábla a sorszáma alapján, a fájlból betöltött tábla a csomagja és elérési útja szerint).
 5. A fejlécben az aktuális kategória neve látható egy balra mutató vissza-nyíllal: erre koppintva léphetünk fel a kategóriák főlistájához (fejléc: "WAVETABLES", a kategórianevek után kis háromszöggel), ahol bármely kategóriát megérintve megnézhetjük az abban található hullámtáblákat.
@@ -304,10 +304,10 @@ A SynthyBoy az érintőképernyős kezelőfelületén egy egységes, teljes kép
 **Képkockák (frames) és a WT POS:**
 Egy hullámtábla egymást követő ciklusokból, úgynevezett **képkockákból (frames)** áll. Ezek között a **WT POS** (hullámtábla-pozíció) potméterrel vagy modulációval (LFO, burkoló, leütési dinamika, makró) pásztázhatunk végig folyamatosan az első kockától az utolsóig. Az egyetlen képkockából álló táblák önálló egyszeres ciklusok (single cycles).
 
-**Léptetés a nyilakkal és a Q-Link potméterrel (kategórián belül, nincs körbefordulás):**
-- Beépített tábla esetén a léptető bal és jobb szélén található nyilak (valamint a hozzárendelt Q-Link potméter, Q 2) a 15 beépített választás között léptetnek (a Preset table opciót a rendszer átugorja, amíg nincs fájl betöltve).
-- Fájlból betöltött táblánál a nyilak és a Q-Link potméter **ugyanazon kategória előző / következő fájljára** léptetnek (a böngésző listájában elfoglalt sorrend szerint). Így a Q-Link tekerésével vagy a nyilakkal kényelmesen végighallgatható egy teljes kategória minden táblája anélkül, hogy a böngészőt újra meg kellene nyitni.
-- A kategória legelső és legutolsó fájljánál **nem történik semmi: nincs körbefordulás (no wrap)**. A megfelelő irányú nyíl elhalványul, amint elértük a kategória határát.
+**Léptetés a Q-Link potméterrel (kategórián belül, nincs körbefordulás):**
+- Beépített tábla esetén a hozzárendelt Q-Link potméter a 15 beépített választás között léptet (a Preset table opciót a rendszer átugorja, amíg nincs fájl betöltve).
+- Fájlból betöltött táblánál a Q-Link potméter **ugyanazon kategória előző / következő fájljára** léptet (a böngésző listájában elfoglalt sorrend szerint). Így a Q-Link tekerésével kényelmesen végighallgatható egy teljes kategória minden táblája anélkül, hogy a böngészőt újra meg kellene nyitni.
+- A kategória legelső és legutolsó fájljánál **nem történik semmi: nincs körbefordulás (no wrap)**.
 - A beépített táblákhoz való visszatéréshez nyissuk meg újra a böngészőt.
 - Ha egy betöltött fájl nem tartozik kategóriához (például egy olyan presetből származik, amelynek csomagja nincs telepítve a gépen), a léptetés a beépített táblákon mozog tovább.
 
@@ -365,11 +365,11 @@ A `Content/packs/<csomag>/` mappában elhelyezett, `wavetables` típusú `conten
 - Legfeljebb 4000 hullámtábla-fájl a teljes rendszerben.
 - A fájlnevek nem tartalmazhatnak kettőspontot (`:`), fordított perjelet (`\`), és hosszuk legfeljebb 255 bájt lehet.
 
-**MULTI (multimintás hangszer).** A forrás egy hangszerfájl (SFZ, vagy egy WAV, amely egyzónás hangszerré válik). Betöltött fájl nélkül a kijelző a NO SAMPLE feliratot és egy **LOAD INSTRUMENT** gombot mutat, amely megnyitja a tartalomböngészőt. A sávon található: **ENV** (megnyitja a multiminta burkoló oldalát: DELAY, ATTACK, HOLD, DECAY, SUSTAIN, RELEASE és az OVERRIDE kapcsoló, amely engedi, hogy ez a burkoló felülírja a hangszer sajátját), a **VEL TRK** LED kapcsoló az AMOUNT (0 .. 100) értékével és RAND (véletlen kezdőfázis). Az unison dobozban a TIMBRE (-100 .. +100 százalék) található.
+**MULTI (multimintás hangszer).** A forrás egy hangszerfájl (SFZ, vagy egy WAV, amely egyzónás hangszerré válik). Betöltött fájl nélkül a kijelző a NO SAMPLE feliratot és egy **LOAD INSTRUMENT** gombot mutat, amely megnyitja a tartalomböngészőt. A jobb oszlopban található: **TIMBRE** (-100 .. +100 százalék), **TRACK**, **ENV** (megnyitja a multiminta burkoló oldalát: DELAY, ATTACK, HOLD, DECAY, SUSTAIN, RELEASE és az OVERRIDE kapcsoló, amely engedi, hogy ez a burkoló felülírja a hangszer sajátját), **OVERRIDE** és **VEL TRACK** (0 .. 100). Az alsó sorban az **UNISON**, **PHASE** (RAND véletlen kezdőfázis), **WARP 1** és **WARP 2** blokkok állnak.
 
 [Korábbi állapotkép: MULTI típus](https://github.com/Safian/SynthyBoy/blob/b91c23c3/docs/user-guide/img/osc-type-multi.png)
 
-**SAMPLE (egyetlen hangminta).** A kijelző megjeleníti a hangmintát a tartomány START és END jelölőivel. A sávon található a PHASE, **REGION** (megnyitja a SAMPLE REGION oldalt), **SLICE** (megnyitja a SAMPLE SLICES AND SCAN oldalt) és az unison szám; az unison dobozban lévő potméter a SCAN. Betöltött fájl nélkül a **LOAD SAMPLE** gomb megnyitja a tartalomböngészőt.
+**SAMPLE (egyetlen hangminta).** A kijelző megjeleníti a hangmintát a tartomány START és END jelölőivel. A jobb oszlopban található: **SCAN**, **TRACK**, **REGION** (megnyitja a SAMPLE REGION oldalt) és **SLICE** (megnyitja a SAMPLE SLICES AND SCAN oldalt); az alsó sorban az **UNISON**, **PHASE**, **WARP 1** és **WARP 2** blokkok állnak. Betöltött fájl nélkül a **LOAD SAMPLE** gomb megnyitja a tartalomböngészőt.
 
 [Korábbi állapotkép: SAMPLE típus](https://github.com/Safian/SynthyBoy/blob/b91c23c3/docs/user-guide/img/osc-type-sample.png)
 
@@ -390,7 +390,7 @@ Betöltött fájl nélkül a **LOAD SAMPLE** gomb megnyitja a tartalomböngész�
 
 *GRAIN ENGINE*: DENSITY blokk (MODE Free, BPM Sync, Grains; a DIVISION a BPM Sync módban; a szemcsék száma Grains módban); LENGTH blokk (MODE Free, BPM Sync, Percent; division, percent); SPAWN blokk (PATTERN Together, Even, Exp, Random; MAX szemcseszám; JUMP = ugró indítás; REVERSE); RANDOM WARP blokk (WARP 1, WARP 2: véletlen mérték szemcsénként); POSITION blokk (MANUAL, KEY TRACK, XFADE); Y AXIS blokk (AXIS: a függőleges tengelyhez rendelt paraméter, és annak Y pozíciója, ha a tengely be van állítva).
 
-**SPEC (spektrális).** Az oszcillátor egy minta vagy tábla spektrumát szólaltatja meg, és lehetővé teszi annak szűrését és pásztázását. A kijelző maga a spektrum. A sávon található a PHASE, **FILTER** (megnyitja a SPECTRAL FILTER oldalt), **SCAN** (megnyitja a SPECTRAL SCAN oldalt) és az unison szám; az unison dobozban lévő potméter a POSITION. Betöltött fájl nélkül a **LOAD SAMPLE** gomb megnyitja a tartalomböngészőt.
+**SPEC (spektrális).** Az oszcillátor egy minta vagy tábla spektrumát szólaltatja meg, és lehetővé teszi annak szűrését és pásztázását. A kijelző maga a spektrum. A jobb oszlopban található: **POSITION**, **TRACK**, **FILTER** (megnyitja a SPECTRAL FILTER oldalt) és **SCAN** (megnyitja a SPECTRAL SCAN oldalt); az alsó sorban az **UNISON**, **PHASE**, **WARP 1** és **WARP 2** blokkok állnak. Betöltött fájl nélkül a **LOAD SAMPLE** gomb megnyitja a tartalomböngészőt.
 
 [Korábbi állapotkép: SPEC típus](https://github.com/Safian/SynthyBoy/blob/b91c23c3/docs/user-guide/img/osc-type-spec.png)
 
