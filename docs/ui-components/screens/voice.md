@@ -4,7 +4,7 @@
 
 ## What it shows
 
-Four blocks: SEQUENCE (`voiceNativeBlock_sequence`, 8 66 1264 296: the row list `voiceNativeRowList` (PAN, DETUNE, CUTOFF, ENV, MOD rows), the step buttons `voiceStepButtons`, the step knobs `voiceNativeStepLevel` (8 steps per row), the column values, the step value buttons, the selected-value strip, with the step selector, LENGTH and step value fields in the header), RANDOM (`..._random`: PAN, DETUNE, CUTOFF, ENV dials and the 10X DETUNE switch), SCALING (`..._scaling`: ENV TIME, LFO TIME dials and the LFO MODE choice) and TARGETS (`..._targets`: the oscillator scope `voiceNativeTargets`: OSC A, B, C, SUB). The sounding-step indicators are a live display drawn by the plugin ([../voice-displays.md](../voice-displays.md)).
+Four blocks: SEQUENCE (`voiceNativeBlock_sequence`, 8 66 1264 296: the row list `voiceNativeRowList` (PAN, DETUNE, CUTOFF, ENV, MOD rows), the step buttons `voiceStepButtons`, the step knobs `voiceNativeStepLevel` (8 steps per row), the column values, the step value buttons, the selected-value strip, with the step selector, LENGTH and step value fields in the header), RANDOM (`..._random`: PAN, DETUNE, CUTOFF, ENV dials and the 10X DETUNE switch), SCALING (`..._scaling`: ENV TIME, LFO TIME dials and the LFO MODE choice) and TARGETS (`..._targets`: the oscillator scope `voiceNativeTargets`: OSC A, B, C, D (`Parameter 2124`)). The sounding-step indicators are a live display drawn by the plugin ([../voice-displays.md](../voice-displays.md)).
 
 ## Header
 
@@ -24,7 +24,7 @@ On leaving the tab (`VoiceUi::leftTab`, `shell-mpc/overlay/voice_ui.h:230`), `in
 
 ## Q groups
 
-STEP [STEP, ROW, LENGTH, VALUE], RANDOM [PAN, DETUNE, CUTOFF, ENV], SCALING [10x DETUNE, ENV TIME, LFO TIME, LFO MODE], TARGETS [OSC A, B, C, SUB]; NOISE is touch only.
+STEP [STEP, ROW, LENGTH, VALUE], RANDOM [PAN, DETUNE, CUTOFF, ENV], SCALING [10x DETUNE, ENV TIME, LFO TIME, LFO MODE], TARGETS [OSC A, B, C, D]; NOISE is touch only.
 
 ## C++ owners
 

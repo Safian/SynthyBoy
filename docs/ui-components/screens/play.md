@@ -6,7 +6,7 @@
 
 Three panels side by side (`shell-mpc/overlay/play_view.h` draws the oscillator cycle, the envelope curve with the live dot and the LFO shape with the live cursor of the instances the three selectors name; the controls are native components):
 
-- **Oscillator panel** (left third): the header selector (`playOscHeaderSelectorW360`, or `...RoutedW288` beside the route field), per source (Sub, Osc A, Osc B, Osc C, Noise) a power button, the type / source / waveform field, the pan and level dials (`playOscPan56`, `playOscLevel56`, `playSubLevel56`), the number or filter field, and the route header (`playOscRouteHeader`). The controls of the five sources occupy the same place; the plugin publishes the set of the source `Play Osc` selects, and each field is a `NativeActive` / `NativeInactive` pair gated by that source's power handle (`IndexedEnabling` on the power parameter).
+- **Oscillator panel** (left third): the header selector (`playOscHeaderSelectorRoutedW288` beside `playOscRouteHeader`), per source (Osc A, Osc B, Osc C, Osc D, Noise) a power button, the type / noise sound field, the pan and level dials (`playOscPan56`, `playOscLevel56`), the source / waveform / filter field, and the route header (`playOscRouteHeader`). The controls of the five sources occupy the same place; the plugin publishes the set of the source `Play Osc` selects, and each field is a `NativeActive` / `NativeInactive` pair gated by that source's power handle (`IndexedEnabling` on the power parameter).
 - **Envelope panel** (middle): the header selector (`playEnvHeaderSelectorW388`) and the Attack, Decay, Sustain, Release dials (`compactNativeDial56`).
 - **LFO panel** (right): the header selector (`playLfoHeaderSelectorW396`), the shape / style, rate, division, sync (HZ, BPM, KEY buttons or the sync field), stereo, rise and smoothing controls; the LFO display frame (`drawNativeBlock_396x328`, 864 74 396 328). The set of controls depends on the LFO kind (LFO or random) and on the sync mode (rate or division); smoothing has an `Off` readout twin.
 
@@ -14,7 +14,7 @@ Texts: `Native Osc Missing Compact` (a source that is missing) and `Native Osc M
 
 ## Definitions
 
-`skin/defs_play.json` (48 definitions: the four header selectors and the titled `play*Titled` fields, each list field opening `nativeListOverlay` (in `defs_common.json`) via `Show Overlay` and a "list open" Button (`ListOpen`, `buttonId` = list code, isolated in `playOctaveListTrigger` on `playOscNumberField116`), the 56 px dials `compactNativeDial56`, `compactNativeRiseDial56`, `compactNativeSmoothWithIndicator56`, `compactNativeSmoothReadout56` and their NativeActive/NativeInactive pairs).
+`skin/defs_play.json` (41 definitions: the header selectors and the titled `play*Titled` fields, each list field opening `nativeListOverlay` (in `defs_common.json`) via `Show Overlay` and a "list open" Button (`ListOpen`, `buttonId` = list code, isolated in `playOctaveListTrigger` on `playOscNumberField116`), the 56 px dials `compactNativeDial56`, `compactNativeRiseDial56`, `compactNativeSmoothWithIndicator56`, `compactNativeSmoothReadout56` and their NativeActive/NativeInactive pairs).
 
 ## Data
 
@@ -22,26 +22,24 @@ The three selector parameters `Play Osc`, `Play Env`, `Play LFO` and the 24 Play
 
 ### Lists: popup overlay, immediate auditioning
 
-Every Play choice list opens inside the shared `MenuOverlay` popup (`nativeListOverlay` in `skin/defs_common.json`: 426 px drawer under the 110 px host title bar naming the field's `Data` parameter, 7 rows a page, header back arrow on deeper levels, row arrows, current-row mark, `PREVIOUS`/`NEXT` only when that page exists; see [AGENTS.md](../../../AGENTS.md#lists-owner-2026-11-28-popup-decision-2026-11-29)). Alongside `Show Overlay`, a radio Button writes the list code into "Play List" (`shell-mpc/native_play_list.h`: stepped integer 0..14, not automatable, never stored, getParameter 0, empty display; 250 ms debounce). `PlayView` (`openList`, `publishList`, `applyListRow`) opens the list on the page of the current row and stays active via `Controller::pumpPopupList` while `MenuOverlay` hides the display plane: a final row tap writes the value at once, updates the current-row mark and keeps the popup open; a tap beside the drawer lets the host close `MenuOverlay`, which `Controller` detects when page markers return (or after the open guard timeout).
+Every Play choice list opens inside the shared `MenuOverlay` popup (`nativeListOverlay` in `skin/defs_common.json`: 426 px drawer under the 110 px host title bar naming the field's `Data` parameter, 7 rows a page, header back arrow on deeper levels, row arrows, current-row mark, `PREVIOUS`/`NEXT` only when that page exists; see [AGENTS.md](../../../AGENTS.md#lists-owner-2026-11-28-popup-decision-2026-11-29)). Alongside `Show Overlay`, a radio Button writes the list code into "Play List" (`shell-mpc/native_play_list.h`: stepped integer 0..12, not automatable, never stored, getParameter 0, empty display; 250 ms debounce). `PlayView` (`openList`, `publishList`, `applyListRow`) opens the list on the page of the current row and stays active via `Controller::pumpPopupList` while `MenuOverlay` hides the display plane: a final row tap writes the value at once, updates the current-row mark and keeps the popup open; a tap beside the drawer lets the host close `MenuOverlay`, which `Controller` detects when page markers return (or after the open guard timeout).
 
 | Code | List (title) | Rows, names from | Applied through |
 |---|---|---|---|
-| 1 | Source | two levels: wavetable categories and tables, or content roots, folders, files (`OscUi::openCompactSourceList`) | the Osc list page's browsers |
+| 1 | Source | two levels: wavetable categories and tables, content roots/folders/files, or Sub waveforms (`OscUi::openCompactSourceList`) | the Osc list page's browsers / `applySubWaveformRow` |
 | 2 | LFO / RND (SELECT LFO) | LFO 1..10, RND 1..4 (fixed names) | `uibind::chooseLfo` |
 | 3 | NOISE SOUND | `noise.sample` choices | `OscUi::applyCompactNativeField` (Noise First) |
 | 4 | LFO SHAPE | the shape choices of the standard LFO | `LfoUi::applyCompactNative` (Shape) |
 | 5 | LFO DIVISION | the division choices | `LfoUi::applyCompactNative` (Division) |
 | 6 | SELECT LFO | LFO 1..10 (fixed names) | `uibind::chooseLfo` |
-| 7 | OSCILLATOR | Sub, Oscillator A, B, C, Noise (fixed names: "Play Osc" has no choice list) | `IInstanceView::setPlaySelection (0, row + 1)` = `playSetSelector`, the selector write of `setParameter` |
+| 7 | OSCILLATOR | Osc A, Osc B, Osc C, Osc D, Noise (fixed names: "Play Osc" has no choice list) | `IInstanceView::setPlaySelection (0, row + 1)` = `playSetSelector`, the selector write of `setParameter` |
 | 8 | ENVELOPE | Env 1..6 (fixed names) | `uibind::chooseEnv` = `playSetSelector (1, ...)` |
-| 9 | TYPE | `oscN.type` choices in the pictogram order of the native cell (`nativeui::osc::kTypeChoices`: Wavetable, Multisample, Sample, Granular, Spectral) | `OscUi::applyCompactNativeField` (First: `applyNativeSetting`, row / 4) |
+| 9 | TYPE | `oscN.type` choices in the pictogram order of the native cell (`nativeui::osc::kTypeChoices`: Wavetable, Multisample, Sample, Granular, Spectral, Sub) | `OscUi::applyCompactNativeField` (First: `applyNativeSetting`, row / 5) |
 | 10 | ROUTE | the seven `oscN.destination` / `noise.destination` choices | `OscUi::applyCompactNativeField` (Route: destination index) |
-| 11 | SUB WAVE | `sub.waveform` choices | `OscUi::applyCompactNativeField` (Sub First) |
-| 12 | OCTAVE | -4 .. 4 (fixed names: `sub.octave` is a whole number) | `OscUi::applyCompactNativeField` (Sub Second, row / 8) |
-| 13 | LFO STYLE | `rlfoN.style` choices | `LfoUi::applyCompactNative` (Style) |
-| 14 | LFO SYNC | `rlfoN.sync` choices | `LfoUi::applyCompactNative` (Sync) |
+| 11 | LFO STYLE | `rlfoN.style` choices | `LfoUi::applyCompactNative` (Style) |
+| 12 | LFO SYNC | `rlfoN.sync` choices | `LfoUi::applyCompactNative` (Sync) |
 
-A list of a field opens only while that field is active (`PlayView::fieldListParam`, the NativeActive gates of the compact cells): the oscillator fields (`OscUi::compactFieldParam`) need the shown oscillator ON and the field present (Type: A / B / C; Route: A / B / C and Noise; Sub wave and Octave: Sub; Noise sound: Noise), Style and Sync need a random LFO (a standard LFO's mode is its HZ / BPM / KEY cells), Shape a standard LFO. The host's own handles of these fields only show the value: a host write to them is refused (`playoscui::Bank::listOnly`, `playenvlfo::listOnly`). A tap on a final row applies the choice immediately and keeps the popup open; in a category or folder, the header back arrow goes up one level and restores the page holding the row just left; tapping beside the drawer closes `MenuOverlay` (and any open list also closes on a preset change, when the Play oscillator or shown LFO changes, or when leaving Play). While `MenuOverlay` is open the host dims/blurs the page and hides the plugin display plane.
+A list of a field opens only while that field is active (`PlayView::fieldListParam`, the NativeActive gates of the compact cells): the oscillator fields (`OscUi::compactFieldParam`) need the shown oscillator ON and the field present (Type & Source: A..D; Route: A..D and Noise; Noise sound: Noise), Style and Sync need a random LFO (a standard LFO's mode is its HZ / BPM / KEY cells), Shape a standard LFO. The host's own handles of these fields only show the value: a host write to them is refused (`playoscui::Bank::listOnly`, `playenvlfo::listOnly`). A tap on a final row applies the choice immediately and keeps the popup open; in a category or folder, the header back arrow goes up one level and restores the page holding the row just left; tapping beside the drawer closes `MenuOverlay` (and any open list also closes on a preset change, when the Play oscillator or shown LFO changes, or when leaving Play). While `MenuOverlay` is open the host dims/blurs the page and hides the plugin display plane.
 
 ## Tab exit and page loading
 
@@ -53,4 +51,4 @@ Four groups published together (`PlayView::publishQ`): the oscillator's Basic, t
 
 ## C++ owners
 
-`shell-mpc/overlay/play_view.h`, `play_osc.h`, `play_env_lfo.h`, `osc_ui.h` / `env_ui.h` / `lfo_ui.h` (their compact views), `shell-mpc/play_params.h`, `shell-mpc/native_play_osc.h`, `native_play_env_lfo.h`, `native_play_list.h` (the Play List codes 1..14, their titles, the fixed row names and the request port; `IInstanceView::takePlayListRequest`), `overlay/native_list_cells.h` (the list cells), `play_osc_native_contract.h`. Retired unreferenced symbols (`85e92dbb`): `compactLabelRect`, 40 dead skin definitions, and 15 orphaned images.
+`shell-mpc/overlay/play_view.h`, `play_osc.h`, `play_env_lfo.h`, `osc_ui.h` / `env_ui.h` / `lfo_ui.h` (their compact views), `shell-mpc/play_params.h`, `shell-mpc/native_play_osc.h`, `native_play_env_lfo.h`, `native_play_list.h` (the Play List codes 1..12, their titles, the fixed row names and the request port; `IInstanceView::takePlayListRequest`), `overlay/native_list_cells.h` (the list cells), `play_osc_native_contract.h`. Retired unreferenced symbols (`85e92dbb`): `compactLabelRect`, 40 dead skin definitions, and 15 orphaned images.

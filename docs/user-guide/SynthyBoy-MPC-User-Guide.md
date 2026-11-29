@@ -19,8 +19,8 @@ Contents
 5. The pages
    - 5.1 Play
    - 5.2 Macros
-   - 5.3 Osc A / B / C
-   - 5.4 Sub
+   - 5.3 Osc A / B / C / D
+   - 5.4 Sub (Oscillator type)
    - 5.5 Noise
    - 5.6 Mixer
    - 5.7 Filter 1 / 2
@@ -129,7 +129,7 @@ page that is on the screen.
 |---|---|---|
 | Play | Play | 5.1 |
 | Macros | Macros | 5.2 |
-| Osc | Osc A, Osc B, Osc C, Sub, Noise | 5.3, 5.4, 5.5 |
+| Osc | Osc A, Osc B, Osc C, Osc D, Noise | 5.3, 5.4, 5.5 |
 | Mix | Mixer | 5.6 |
 | Filter | Filter 1, Filter 2 | 5.7 |
 | Env | Env | 5.8 |
@@ -166,7 +166,7 @@ is lifted.
 | **Double tap** (two taps within 0.4 seconds and 30 pixels) | Sets a knob, number field, fader or depth bar to its default value; on an envelope handle sets that handle's default; on the drawn-shape editor deletes an inner point or resets a curve handle to straight. |
 | **Long press** (0.6 seconds without moving) on a knob or number field | Opens the modulation page of that control (chapter 6). On the canvas of the drawn-shape editor: deletes an inner point (a double tap on a point does it faster). |
 | **Drag on the colored tab** at the top left of a knob that is modulated | Changes the depth of the modulation of the selected source (chapter 6). |
-| **Tap on a pictogram or cell** | Selects it (oscillator type, LFO shape, Sub waveform, ...). |
+| **Tap on a pictogram or cell** | Selects it (oscillator type, LFO shape, ...). |
 
 Not every control has every gesture; the chapters say what each control does.
 
@@ -237,25 +237,24 @@ screen is quoted in capitals as it appears.
 
 ![The Play page](../screens/play.jpg)
 
-The Play tab is ONE page of three thirds side by side: **Oscillator** (left), **Envelope** (middle) and **LFO** (right). Each third has a header dropdown, a live display under it, and its dials and choices below. The first four Q-Links (knobs) belong to the oscillator third, the next four to the envelope and the next four to the LFO. On the MPC XL all twelve are on the knobs at once and every control carries the number of its knob. On the Key 61 the yellow frame marks the four knobs at the moment; touch a control of another third to bring its group to the four knobs (the others follow), and use the Q-Link bank buttons for the rest. This is the place to play and tweak: the controls of the three most used parts are in one view. The full editors are the tabs Osc A, Osc B, Osc C, Sub, Noise (5.3 to 5.5), Env 1 to Env 6 (5.8) and LFO 1 to LFO 10 (5.9).
+The Play tab is ONE page of three thirds side by side: **Oscillator** (left), **Envelope** (middle) and **LFO** (right). Each third has a header dropdown, a live display under it, and its dials and choices below. The first four Q-Links (knobs) belong to the oscillator third, the next four to the envelope and the next four to the LFO. On the MPC XL all twelve are on the knobs at once and every control carries the number of its knob. On the Key 61 the yellow frame marks the four knobs at the moment; touch a control of another third to bring its group to the four knobs (the others follow), and use the Q-Link bank buttons for the rest. This is the place to play and tweak: the controls of the three most used parts are in one view. The full editors are the tabs Osc A, Osc B, Osc C, Osc D, Noise (5.3 to 5.5), Env 1 to Env 6 (5.8) and LFO 1 to LFO 10 (5.9).
 
-- **Header dropdown:** each third has one dropdown at the top; its title is the module shown. Tap it to choose the module. The list holds Sub, Osc A, Osc B, Osc C and Noise in the oscillator third, Env 1 to Env 6 in the envelope third, and LFO 1 to LFO 10 and RND 1 to RND 4 in the LFO third. The choice is saved with the project.
+- **Header dropdown:** each third has one dropdown at the top; its title is the module shown. Tap it to choose the module. The list holds Osc A, Osc B, Osc C, Osc D and Noise in the oscillator third, Env 1 to Env 6 in the envelope third, and LFO 1 to LFO 10 and RND 1 to RND 4 in the LFO third. The choice is saved with the project.
 - **Unified display height:** the three displays share the same height and top alignment; the plot area sits below the header.
 
 **Oscillator third.**
 
 | Control | What it does |
 |---|---|
-| Header dropdown (Sub, Osc A, Osc B, Osc C, Noise) | Chooses which sound source the third shows and edits. |
+| Header dropdown (Osc A, Osc B, Osc C, Osc D, Noise) | Chooses which sound source the third shows and edits. |
 | Power button | Switches the shown source on and off; sits at the left of the display header. A source that is off shows its picture dimmed with a small OFF tag (see 5.3). |
-| ROUTE choice (F1 / F2 / F12 / M / DIR / BAL / OFF) | Sets the output target of that oscillator (Osc N Destination); sits in the display header. Sub has no ROUTE choice here; its routing is on its own page (5.4). |
+| ROUTE choice (F1 / F2 / F12 / M / DIR / BAL / OFF) | Sets the output target of that oscillator (Osc N Destination); sits in the display header. |
 | Display | One cycle of the oscillator is plotted below the header. |
-| WAVE / TYPE / SOURCE choices | The oscillator type (wavetable, multisample, sample, granular, spectral) and the wavetable or the loaded file, under the display. Q 1 and Q 2. |
-| OCT | The octave of the shown source (Sub and the oscillators). |
+| WAVE / TYPE / SOURCE choices | The oscillator type (wavetable, multisample, sample, granular, spectral, sub) and the wavetable, loaded file, or Sub waveform under the display. Q 1 and Q 2. |
 | PAN | -100 .. +100 percent (C, L n, R n). Q 3. |
 | LEVEL | 0 .. 100 percent. Q 4. |
 
-Sub and Noise have different choices (waveform, octave; noise colour, filter): see 5.4 and 5.5.
+Noise has its own choices (sound, filter): see 5.5.
 
 **Envelope third.** The header dropdown chooses **Env 1 .. Env 6**. The envelope graph is plotted below the header. Under the display are the dials ATTACK, DECAY, SUSTAIN and RELEASE (Q 5 - 8 on the XL). The graph is always fitted to the third. Details in 5.8.
 
@@ -279,13 +278,13 @@ The list **BANK 1: 1-4 / BANK 2: 5-8** (the lit dot is the bank) chooses which r
 - **Spectrum** (bottom strip): the spectrum of the plugin's output after the output stage (20 Hz to 20 kHz,
   scale -12 to -48 dB). It is a display only.
 
-### 5.3 Osc A / B / C
+### 5.3 Osc A / B / C / D
 
 [Korábbi állapotkép: Osc A](https://github.com/Safian/SynthyBoy/blob/b91c23c3/docs/user-guide/img/osc-a.png)
 
-Three identical oscillators (Osc A = Osc 1, B = Osc 2, C = Osc 3 in the parameter list). The page is the editor
-of one oscillator. Each oscillator is one of **five types**, chosen with the five keys at the top: **WAVE** (wavetable), **MULTI**
-(multisample instrument), **SAMPLE** (one sample), **GRAIN** (granular) and **SPEC** (spectral). Everything you can set
+Four identical oscillators (Osc A = Osc 1, B = Osc 2, C = Osc 3, D = Osc 4 in the parameter list). The page is the editor
+of one oscillator. Each oscillator is one of **six types**, chosen in the header TYPE list: **WAVE** (wavetable), **MULTI**
+(multisample instrument), **SAMPLE** (one sample), **GRAIN** (granular), **SPEC** (spectral) and **SUB** (sub oscillator, section 5.4). Everything you can set
 on an oscillator is reachable on the page or on one of its detail pages, and from the Q-Links.
 
 The picture is rendered for a 16-knob device: the small numbers are the Q-Link knobs (1 - 4 the yellow group, 5 - 16 the next groups,
@@ -301,6 +300,7 @@ chapter 4.3). On the Key 61 the same page shows 1 - 4 on the idle groups.
 | SAMPLE | Osc N Type = Sample | |
 | GRAIN | Osc N Type = Granular | |
 | SPEC | Osc N Type = Spectral | |
+| SUB | Osc N Type = Sub | Six built-in sub waveforms; see 5.4 |
 | Source selector (WAVE) | Osc N Wavetable, 15 choices: Sine, Saw, Square, Triangle, Pulse 25%, Saw to Square, Sine to Saw, Harmonic Series, Odd Harmonics, Formant Sweep, FM Sweep, PWM Sweep, Bell Partials, Preset table, Saw Down; or the title of a table from a file | Tap the source field to open the **wavetable browser** popup drawer: categories (Basic, Morph, the categories of the installed packs, your own folders, User) and their tables, with the current one marked. Tap a table to load and hear it immediately while the popup stays open so you can audition another table, use the back arrow to return to categories, and tap beside the drawer to close. Turn the assigned Q-Link knob to step the built-in tables, or, when the table is a file, the previous / next table of its category (nothing at the ends). To add your own tables copy WAV files to `SynthyBoy/Wavetables/<Category>/` on the SD card, a USB drive or the plugin's Content folder (see `factory-content.md`, "Adding your own wavetables"). |
 | Source selector (other types) | the loaded file or instrument | Tap the source field to open the **content browser** popup drawer (see below). |
 | PAN | -100 .. 100 percent, default 0 | Left column (top right dial, read-only here; edit in Mixer) |
@@ -401,27 +401,23 @@ The page has no display: the room goes to six blocks, each one Q group of four.
 - **OSCILLATOR:** ENV 1 (Env 1 shapes this oscillator), SMOOTH (smooth interpolation). The power switch is the one in the header and TRACK is in the right column.
 - **PITCH:** MODE (Semitones, Harmonics, Ratio, Step), BEND (the oscillator follows the pitch bend, a LED switch), and, while TRACK is off, **FIXED PITCH**: the MIDI note the oscillator plays whatever key you press (0, the default, is the oscillator's own C3).
 - **TRANSPOSE SNAP:** the twelve note cells (C to B, the five black notes in the upper row) are the notes the oscillator may play. Tap a cell to allow or forbid it. The nearest allowed note wins; a tie goes down; with no cell lit the snap is off. The **SNAP NOTE** switch snaps the whole played note instead of the transpose alone. This gives you a scale or a chord from one key. The knob that stands for the mask on the Q-Links sweeps it in coarse steps; the editing is by touch.
-- **PHASE:** MEMORY (All Voices: PHASE and RAND for every note, the default; Contiguous: a note continues with the phases the previous note has now; Per Voice: every note starts with the phases captured from the previous note), LEGATO (a note that starts while the previous key is still held takes that note's phases instead of starting at PHASE and RAND; it is the same switch as the PHASE LEG switch of the Master page) and RATIO source (Base note, Osc 1, Osc 2, Osc 3, Sub).
+- **PHASE:** MEMORY (All Voices: PHASE and RAND for every note, the default; Contiguous: a note continues with the phases the previous note has now; Per Voice: every note starts with the phases captured from the previous note), LEGATO (a note that starts while the previous key is still held takes that note's phases instead of starting at PHASE and RAND; it is the same switch as the PHASE LEG switch of the Master page) and RATIO source (Base note, Osc 1, Osc 2, Osc 3, Osc 4).
 - **KEY ZONE:** LOW and HIGH note, **FOLD** (a note outside the zone plays as the note an octave or more away that lies inside; a zone narrower than an octave cannot take it and stays silent) and **WARP** (outside its zone the oscillator keeps running as the source of the other oscillators' warps, but is not heard and not in the mixer strips).
 - **VELOCITY ZONE:** LOW and HIGH velocity and OVERRIDE.
 - **UNISON SHAPE:** CURVE (detune curve) and SHAPE (blend shape), VOICE LAW (Equal power or Fixed gain: how the blend of the voices is weighted) and STACK repeat (1x, 2x, 3x).
 
 Controls that do not apply in the current state are hidden (FIXED PITCH while TRACK is on, for example) and the others take their room.
 
-### 5.4 Sub
+### 5.4 Sub (Oscillator type)
 
-[Korábbi állapotkép: Sub](https://github.com/Safian/SynthyBoy/blob/b91c23c3/docs/user-guide/img/osc-sub.png)
+Any of the four oscillators (**Osc A**, **Osc B**, **Osc C** or **Osc D**) can be switched to **Sub** in its header TYPE selector (replaces the standalone Sub tab). It produces a clean low-frequency waveform under or alongside the other oscillators:
 
-The sub oscillator: a simple wave for weight under the main oscillators. Header: the power button (Sub On), the six waveform keys **SINE, HALF, TRI, SAW, SQR, PULSE** (Sub Waveform:
-Sine, Rounded Rect, Triangle, Saw, Square, Pulse; the key HALF is the choice "Rounded Rect"), **OCT** (-4 .. +4, default -1),
-**PAN** (-100 .. +100 percent) and **LEVEL** (0 .. 100 percent, default 50). Sub has no route button; its routing is the block ROUTING below.
-In the picture the power button is dim: the Sub is off in the Init sound.
-
-- Display: one cycle of the waveform.
-- TUNE: CRS (Sub Coarse, -48 .. +48 semitones), **ENV 1** and **MONO** (LED switches: Env 1 shapes the Sub; MONO).
-- PHASE: PHASE (0 .. 360 degrees shown), **FREE RUN** (LED switch; the parameter is "Sub Phase Contiguous").
-- ROUTING: DEST (Filter 1, Filter 2, Filter 1+2, Effects, Direct Out, Filter blend, None; default Effects), BLEND (0 .. 100 percent), BUS 1, BUS 2 (0 .. 100 percent).
-- Q groups: header (waveform, OCT, PAN, LEVEL), TUNE, PHASE, ROUTING.
+- **Header:** the power switch (`Osc N On`), TYPE (`Sub`), **SOURCE** (opens the six Sub waveforms: **Sine**, **Rounded Rect**, **Triangle**, **Saw**, **Square**, **Pulse**, stored via `Osc N Frame` at 0, 20, .. 100 percent), **OPTIONS**, disabled **DETAIL**, and the **Route** selector (`Osc N Destination`).
+- **Display:** one cycle of the selected Sub waveform.
+- **Left column:** read-only `LEVEL` and `PAN` dials; under **TUNE**, `OCT` and `CRS` remain active while `SEM` and `FIN` show disabled read-only fields.
+- **Right column:** `FRAME`, `MAP` and `TRACK` show disabled read-only controls when Type is Sub.
+- **Bottom row:** **MONO** (`Osc N Lowest Note Only`, plays only the lowest held note in the first block where UNISON normally sits), **PHASE** active alongside disabled `RAND`, and disabled **WARP 1** and **WARP 2** blocks.
+- **Q groups:** Basic [TYPE, SOURCE], TUNE [OCT, CRS], and Sub [MONO, PHASE].
 
 ### 5.5 Noise
 
@@ -443,22 +439,22 @@ Tape Hiss, Vinyl Clicks, Digital Hash, Velvet Noise, Atmosphere), **FILTER** (-1
 [Korábbi állapotkép: Mixer](https://github.com/Safian/SynthyBoy/blob/b91c23c3/docs/user-guide/img/mixer.png)
 
 Ten channel strips, side by side, without frames around the sliders: the name and the value sit over a thin track.
-They run from left to right: **SUB, A, B, C, NOISE, F1, F2, BUS1, BUS2, MASTER**, and above them a routing
+They run from left to right: **A, B, C, D, NOISE, F1, F2, BUS1, BUS2, MASTER**, and above them a routing
 bar (FLT 1, FLT 2, MAIN FX, DIRECT, MASTER) that draws the path of the **selected strip** (a tap on a strip selects it).
 
 Each strip (top to bottom):
-- **Power button**: the source's On (oscillators, Sub, Noise, filters). On BUS1, BUS2 and MASTER it is the FX switch of that rack: lit
+- **Power button**: the source's On (oscillators A–D, Noise, filters). On BUS1, BUS2 and MASTER it is the FX switch of that rack: lit
   means the rack's effects are active (parameters "Bus 1 FX Bypass", "Bus 2 FX Bypass", "Main FX Bypass", shown inverted).
 - **Destination button** (a tap opens the list):
-  - SUB, A, B, C, NOISE: Filter 1, Filter 2, Filter 1+2, Effects, Direct Out, Filter blend, None.
+  - A, B, C, D, NOISE: Filter 1, Filter 2, Filter 1+2, Effects, Direct Out, Filter blend, None.
   - F1, F2: Effects only, Direct out, None.
   - BUS1, BUS2: Main, Direct, Other bus.
   - MASTER: OUT (fixed).
-- **LEVEL fader** with a peak meter beside it: SUB, A, B, C, NOISE 0 .. 100 percent; F1, F2 -60 .. +12 dB (default 0); BUS1, BUS2 -60 .. +6 dB
+- **LEVEL fader** with a peak meter beside it: A, B, C, D, NOISE 0 .. 100 percent; F1, F2 -60 .. +12 dB (default 0); BUS1, BUS2 -60 .. +6 dB
   (default 0); MASTER = Master Volume -60 .. +6 dB (default -12). Vertical drag; double tap = default. A hold line falls slowly from the highest level. The meter has a dB scale (a mark every 12 dB, or at 0 / -6 / -12 / -24 / -48) and a colour ramp: blue-green when quiet, violet near full scale. At rest it shows a faint base line, never an empty box.
-- **PAN** (-100 .. +100 percent), **B1** and **B2** (sends to bus 1 and bus 2, 0 .. 100 percent): thin sliders without a box, on SUB, A, B, C, NOISE, F1, F2 only. The buses and MASTER have a level only; their PAN and sends are left out, not dimmed.
+- **PAN** (-100 .. +100 percent), **B1** and **B2** (sends to bus 1 and bus 2, 0 .. 100 percent): thin sliders without a box, on A, B, C, D, NOISE, F1, F2 only. The buses and MASTER have a level only; their PAN and sends are left out, not dimmed.
 
-Q group: the strip you touched (yellow frame around the whole strip; in the picture it is SUB): LEVEL (1), PAN (2), B1 (3), B2 (4). On the XL the next three strips (wrapping) follow on knobs 5 - 16: in the picture A has 5 - 8, B has 9 - 12, C has 13 - 16. On the Key 61 the Q-Link button steps to them (chapter 4.3).
+Q group: the strip you touched (yellow frame around the whole strip): LEVEL (1), PAN (2), B1 (3), B2 (4). On the XL the next three strips (wrapping) follow on knobs 5 - 16: e.g. A..D fill knobs 1 - 16 when bank 1 is active. On the Key 61 the Q-Link button steps to them (chapter 4.3).
 
 ### 5.7 Filter 1 / 2
 
@@ -826,7 +822,7 @@ A sequencer of per-voice offsets: eight steps and six rows. Every new note takes
 - **Strip** under the grid: all six values of the selected step (STEP n: PAN, DETUNE, CUTOFF, ENV, MOD 1, MOD 2).
 - **RANDOM:** PAN 0 .. 100 percent, DETUNE 0 .. 100 cents, CUTOFF 0 .. 100 percent, ENV 0 .. 100 percent, and a LED switch **10x DETUNE**.
 - **SCALING:** ENV TIME and LFO TIME 25 .. 400 percent (default 100), LFO TIME MODE (a LED list: Percent, Rate).
-- **TARGETS:** LED switches OSC A, OSC B, OSC C, SUB, NOISE (all on by default): which sound sources the voice control acts on.
+- **TARGETS:** LED switches OSC A, OSC B, OSC C, OSC D, NOISE (all on by default): which sound sources the voice control acts on.
 - Q groups: STEP, RANDOM, 10x DETUNE, SCALING, TARGETS, NOISE.
 
 **How the steps are used.** Every new note takes the next step, and the sequence goes round after LENGTH steps (note 1 plays step 1, note 2 step 2 ... note LENGTH+1 step 1 again). A chord takes one step per note. The count is not reset by a new chord or by stopping the transport; it starts again from step 1 only when the plugin's audio is started again (for example a project load).
@@ -842,7 +838,7 @@ A **modulation** connects a **source** to a **destination** (a parameter) with a
 - LFOs (14): LFO 1 .. LFO 10, RLFO 1 .. RLFO 4 (the random LFOs).
 - Macros: Macro 1 .. Macro 8.
 - Player (17): Velocity, Note, Aftertouch, Pitch Wheel, Mod Wheel, Random per Note, Lift, Slide, Oct Note, Poly Aftertouch, Note-On Alt 1, Note-On Alt 2, Note-On Rand 2, Note-On Rand (Discrete), Release Velocity, Expression X, Fixed.
-- Sound (12): Stereo, Voice Index, Voice Mod 1, Voice Mod 2, Oscillator A, Oscillator B, Oscillator C, Noise, Sub, Filter 1, Filter 2, Active Voices.
+- Sound (12): Stereo, Voice Index, Voice Mod 1, Voice Mod 2, Oscillator A, Oscillator B, Oscillator C, Oscillator D, Noise, Filter 1, Filter 2, Active Voices.
 
 **Destinations:** every modulatable parameter (1248 entries in the parameter list), chosen from a list that first shows groups and then the parameters of a group. On the MPC XL pads the host passes note, velocity and per-pad pressure to the plugin; the pad's X/Y position does not reach it.
 

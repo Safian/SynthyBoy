@@ -4,7 +4,7 @@
 
 ## What it shows
 
-Ten strips left to right: SUB, A, B, C, NOISE (`mixerStripSourceFrame`), F1, F2 (`mixerStripFilterFrame`), BUS 1, BUS 2 (`mixerStripBusFrame`, level fader 470 high) and MAIN (`mixerStripMasterFrame`). Each strip (115 x 606) has: the name label, solo and mute buttons with their visual knobs (MAIN: FX enable and master mute), the destination field (`mixerDestination56LabelStyle`), the level fader (`mixerSliderLEVEL254LabelStyle`, 470 for buses and MAIN) with stereo peak meters and clip indicators, and (sources, filters) the pan and the two sends (`mixerSliderPAN56`, `mixerSliderB156`, `mixerSliderB256`, each with an `Inactive` twin).
+Ten strips left to right: A, B, C, D, NOISE (`mixerStripSourceFrame`), F1, F2 (`mixerStripFilterFrame`), BUS 1, BUS 2 (`mixerStripBusFrame`, level fader 470 high) and MAIN (`mixerStripMasterFrame`). Each strip (115 x 606) has: the name label, solo and mute buttons with their visual knobs (MAIN: FX enable and master mute), the destination field (`mixerDestination56LabelStyle`), the level fader (`mixerSliderLEVEL254LabelStyle`, 470 for buses and MAIN) with stereo peak meters and clip indicators, and (sources, filters) the pan and the two sends (`mixerSliderPAN56`, `mixerSliderB156`, `mixerSliderB256`, each with an `Inactive` twin).
 
 ## Definitions
 
@@ -20,7 +20,7 @@ On layout entry (`MixerUi::update`), `inst.setUiFullOpen(!nativeBase())` keeps t
 
 ## Q groups
 
-On the XL Q 1 .. Q 10 follow the ten LEVEL faders; the four-knob banks are [SUB, A, B, C], [NOISE, F1, F2, MAIN], [BUS 1, BUS 2]. PAN, sends and destinations are touch only.
+On the XL Q 1 .. Q 10 follow the ten LEVEL faders; the four-knob banks are [A, B, C, D], [NOISE, F1, F2, MAIN], [BUS 1, BUS 2]. PAN, sends and destinations are touch only.
 
 ## C++ owners
 

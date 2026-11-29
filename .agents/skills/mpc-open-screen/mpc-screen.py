@@ -243,7 +243,7 @@ def compose(host, plane, rotation):
 # (view id of the status file, tab name, function key, sub-tab)
 TABS = [
     ("play1", "Play", 0, 0), ("macros", "Macros", 0, 1),
-    ("osca", "Osc A", 1, 0), ("oscb", "Osc B", 1, 1), ("oscc", "Osc C", 1, 2), ("oscsub", "Sub", 1, 3), ("oscnoise", "Noise", 1, 4),
+    ("osca", "Osc A", 1, 0), ("oscb", "Osc B", 1, 1), ("oscc", "Osc C", 1, 2), ("oscd", "Osc D", 1, 3), ("oscnoise", "Noise", 1, 4),
     ("env1", "Env 1", 2, 0), ("env2", "Env 2", 2, 1), ("env3", "Env 3", 2, 2), ("env4", "Env 4", 2, 3), ("env5", "Env 5", 2, 4), ("env6", "Env 6", 2, 5),
     ("lfo1", "LFO 1", 3, 0), ("lfo2", "LFO 2", 3, 1), ("lfo3", "LFO 3", 3, 2), ("lfo4", "LFO 4", 3, 3), ("lfo5", "LFO 5", 3, 4), ("lfo6", "LFO 6", 3, 5),
     ("lfo7", "LFO 7", 3, 6), ("lfo8", "LFO 8", 3, 7),

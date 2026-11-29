@@ -17,10 +17,10 @@ Tartalomjegyzék
 5. Az oldalak
    - 5.1 Play
    - 5.2 Macros
-   - 5.3 Osc A / B / C
+   - 5.3 Osc A / B / C / D
      - A wavetable-böngésző (hullámtáblák betöltése)
      - Saját hullámtáblák hozzáadása
-   - 5.4 Sub
+   - 5.4 Sub (Oszcillátor típus)
    - 5.5 Noise
    - 5.6 Mixer
    - 5.7 Filter 1 / 2
@@ -95,7 +95,7 @@ A képernyő 1280 x 800 képpont felbontású és érintésérzékeny.
 |---|---|---|
 | Play | Play | 5.1 |
 | Macros | Macros | 5.2 |
-| Osc | Osc A, Osc B, Osc C, Sub, Noise | 5.3, 5.4, 5.5 |
+| Osc | Osc A, Osc B, Osc C, Osc D, Noise | 5.3, 5.4, 5.5 |
 | Mix | Mixer | 5.6 |
 | Filter | Filter 1, Filter 2 | 5.7 |
 | Env | Env 1, Env 2, Env 3, Env 4 | 5.8 |
@@ -127,7 +127,7 @@ Az érintőképernyő **egyetlen ujjat** követ: amíg egy ujj le van téve, a m
 | **Dupla koppintás (Double tap)** (két koppintás 0,4 másodpercen és 30 pixelen belül) | Visszaállítja a potmétert, számmezőt, fédert vagy mélységsávot az alapértelmezett értékére; egy burkológörbe fogópontján visszaállítja az adott pont alapértelmezését; a rajzolt hullámforma-szerkesztőben törli a belső pontot, vagy egyenesre állítja a görbefogót. |
 | **Hosszú nyomás (Long press)** (0,6 másodperc elmozdulás nélkül) egy potméteren vagy számmezőn | Megnyitja az adott vezérlő modulációs oldalát (6. fejezet). A rajzolt hullámforma-szerkesztő rajzfelületén: törli a belső pontot (a pont dupla koppintása gyorsabb). |
 | **Húzás a színes fülön** a modulált potméter bal felső sarkán | Módosítja a kiválasztott forrás modulációs mélységét (6. fejezet). |
-| **Koppintás egy piktogramon vagy cellán** | Kijelöli azt (oszcillátortípus, LFO hullámforma, Sub hullámforma, ...). |
+| **Koppintás egy piktogramon vagy cellán** | Kijelöli azt (oszcillátortípus, LFO hullámforma, ...). |
 
 Nem minden vezérlő támogat minden mozdulatot; az egyes fejezetek ismertetik az egyes vezérlők pontos működését.
 
@@ -181,25 +181,24 @@ Az alábbi fejezetekben a "tartomány" a `docs/params.json` fájlból származó
 
 ![A Play oldal](../../screens/play.jpg)
 
-A Play fül EGY oldal, három harmaddal egymás mellett: **Oszcillátor** (balra), **Envelope (burkoló)** (középen) és **LFO** (jobbra). Mindegyik harmadnak van egy fejléc-legördülője, alatta egy élő kijelzője, még lejjebb a potméterei és a választói. Az első négy Q-Link (potméter) az oszcillátor-harmadé, a következő négy a burkolóé, a következő négy az LFO-é. Az MPC XL-en mind a tizenkettő egyszerre a potméterekön van, és minden vezérlő a saját potméterének számát viseli. A Key 61-en a sárga keret jelöli az éppen aktív négy potmétert; egy másik harmad vezérlőjének megérintése hozza a csoportját a négy potméterre (a többi sorban követi), a többihez a Q-Link bank gombok szolgálnak. Ez a felület való a játékra és az azonnali finomhangolásra: a három leggyakrabban használt elem vezérlői egyetlen nézetben érhetők el. A teljes szerkesztők az Osc A, Osc B, Osc C, Sub, Noise (5.3 - 5.5), az Env 1 - Env 6 (5.8) és az LFO 1 - LFO 10 (5.9) fülek.
+A Play fül EGY oldal, három harmaddal egymás mellett: **Oszcillátor** (balra), **Envelope (burkoló)** (középen) és **LFO** (jobbra). Mindegyik harmadnak van egy fejléc-legördülője, alatta egy élő kijelzője, még lejjebb a potméterei és a választói. Az első négy Q-Link (potméter) az oszcillátor-harmadé, a következő négy a burkolóé, a következő négy az LFO-é. Az MPC XL-en mind a tizenkettő egyszerre a potméterekön van, és minden vezérlő a saját potméterének számát viseli. A Key 61-en a sárga keret jelöli az éppen aktív négy potmétert; egy másik harmad vezérlőjének megérintése hozza a csoportját a négy potméterre (a többi sorban követi), a többihez a Q-Link bank gombok szolgálnak. Ez a felület való a játékra és az azonnali finomhangolásra: a három leggyakrabban használt elem vezérlői egyetlen nézetben érhetők el. A teljes szerkesztők az Osc A, Osc B, Osc C, Osc D, Noise (5.3 - 5.5), az Env 1 - Env 6 (5.8) és az LFO 1 - LFO 10 (5.9) fülek.
 
-- **Fejléc-legördülő:** mindegyik harmad tetején egy legördülő van; a címe a megjelenített elem. Koppintásra kiválasztható az elem. Az oszcillátor-harmadban a lista: Sub, Osc A, Osc B, Osc C, Noise; a burkoló-harmadban Env 1 - Env 6; az LFO-harmadban LFO 1 - LFO 10 és RND 1 - RND 4. A választás a projekttel együtt mentődik.
+- **Fejléc-legördülő:** mindegyik harmad tetején egy legördülő van; a címe a megjelenített elem. Koppintásra kiválasztható az elem. Az oszcillátor-harmadban a lista: Osc A, Osc B, Osc C, Osc D, Noise; a burkoló-harmadban Env 1 - Env 6; az LFO-harmadban LFO 1 - LFO 10 és RND 1 - RND 4. A választás a projekttel együtt mentődik.
 - **Egységes kijelzőmagasság:** mindhárom kijelző azonos magasságú és felül igazított; a rajzolt tartomány a fejléc alatt helyezkedik el.
 
 **Oszcillátor-harmad.**
 
 | Vezérlő | Mit csinál |
 |---|---|
-| Fejléc-legördülő (Sub, Osc A, Osc B, Osc C, Noise) | Kiválasztja, melyik hangforrást mutatja és szerkeszti a harmad. |
+| Fejléc-legördülő (Osc A, Osc B, Osc C, Osc D, Noise) | Kiválasztja, melyik hangforrást mutatja és szerkeszti a harmad. |
 | Bekapcsológomb | Be- és kikapcsolja a megjelenített forrást; a kijelző fejlécének bal szélén található. A kikapcsolt forrás képe halványan jelenik meg egy kis OFF felirattal (lásd: 5.3). |
-| ROUTE választó (F1 / F2 / F12 / M / DIR / BAL / OFF) | Az adott oszcillátor kimeneti célpontját állítja (Osc N Destination); a kijelző fejlécében található. A Sub oszcillátornak itt nincs ROUTE választója; az útválasztása a saját oldalán található (5.4). |
+| ROUTE választó (F1 / F2 / F12 / M / DIR / BAL / OFF) | Az adott oszcillátor kimeneti célpontját állítja (Osc N Destination); a kijelző fejlécében található. |
 | Kijelző | Az oszcillátor egyetlen ciklusa a fejléc alatt jelenik meg. |
-| WAVE / TYPE / SOURCE választók | Az oszcillátor típusa (hullámtábla, multiminta, hangminta, granuláris, spektrális), valamint a hullámtábla vagy a betöltött fájl, a kijelző alatt. Q 1 és Q 2. |
-| OCT | A megjelenített forrás oktávja (Sub és az oszcillátorok). |
+| WAVE / TYPE / SOURCE választók | Az oszcillátor típusa (hullámtábla, multiminta, hangminta, granuláris, spektrális, sub), valamint a hullámtábla, betöltött fájl vagy Sub hullámforma a kijelző alatt. Q 1 és Q 2. |
 | PAN | -100 .. +100 százalék (C, L n, R n). Q 3. |
 | LEVEL | 0 .. 100 százalék. Q 4. |
 
-A Sub és a Noise más választókkal rendelkezik (hullámforma, oktáv; zaj színe, szűrő): lásd az 5.4 és 5.5 fejezetet.
+A Noise más választókkal rendelkezik (zaj színe, szűrő): lásd az 5.5 fejezetet.
 
 **Envelope-harmad.** A fejléc-legördülő az **Env 1 .. Env 6** közötti burkolót választja ki. A burkológörbe grafikonja a fejléc alatt jelenik meg. A kijelző alatt találhatók az ATTACK, DECAY, SUSTAIN, RELEASE potméterek (az XL-en a Q 5 - 8). A grafikon mindig a harmadhoz illeszkedik. Részletek az 5.8 fejezetben.
 
@@ -217,11 +216,11 @@ A **BANK 1: 1-4 / BANK 2: 5-8** lista (a világító pont jelzi a bankot) kivál
 - Minden makró rendelkezik egy **névvel** (legfeljebb 16 karakter, alapértelmezett: "Macro n"), amely a presetben tárolódik. A kártyán a névre koppintva (alá van húzva) megnyílik egy billentyűzetoldal (az OK elmenti a nevet, a CANCEL vagy a BACK elveti); a néven indított húzás továbbra is elforgatja a potmétert. A nevet a Mod oldal, a választók és a potméter-kijelzők is használják.
 - **Spektrum** (alsó sáv): a plugin kimenetének spektruma a kimeneti fokozat után (20 Hz-től 20 kHz-ig, -12 és -48 dB közötti skálán). Ez kizárólag kijelzőként szolgál.
 
-### 5.3 Osc A / B / C
+### 5.3 Osc A / B / C / D
 
 [Korábbi állapotkép: Osc A](https://github.com/Safian/SynthyBoy/blob/b91c23c3/docs/user-guide/img/osc-a.png)
 
-Három azonos oszcillátor (a paraméterlistában Osc A = Osc 1, B = Osc 2, C = Osc 3). Az oldal egyetlen oszcillátor szerkesztője. Mindegyik oszcillátor **öt típus** egyike lehet, amelyet a felül található öt gombbal választhatunk ki: **WAVE** (hullámtábla), **MULTI** (multimintás hangszer), **SAMPLE** (egyetlen hangminta), **GRAIN** (granuláris) és **SPEC** (spektrális). Minden, ami egy oszcillátoron beállítható, elérhető az oldalon vagy annak valamelyik részletező oldalán, valamint a Q-Linkekről.
+Négy azonos oszcillátor (a paraméterlistában Osc A = Osc 1, B = Osc 2, C = Osc 3, D = Osc 4). Az oldal egyetlen oszcillátor szerkesztője. Mindegyik oszcillátor **hat típus** egyike lehet, amelyet a fejléc TYPE választójával választhatunk ki: **WAVE** (hullámtábla), **MULTI** (multimintás hangszer), **SAMPLE** (egyetlen hangminta), **GRAIN** (granuláris), **SPEC** (spektrális) és **SUB** (szuboszcillátor, 5.4 fejezet). Minden, ami egy oszcillátoron beállítható, elérhető az oldalon vagy annak valamelyik részletező oldalán, valamint a Q-Linkekről.
 
 A kép 16 potméteres eszközhöz van renderelve: a kis számok a Q-Link potmétereket jelzik (1 - 4 a sárga csoport, 5 - 16 a következő csoportok, 4.3 fejezet). A Key 61-en ugyanez az oldal 1 - 4 számokat mutat az inaktív csoportokon.
 
@@ -235,6 +234,7 @@ A kép 16 potméteres eszközhöz van renderelve: a kis számok a Q-Link potmét
 | SAMPLE | Osc N Type = Sample | |
 | GRAIN | Osc N Type = Granular | |
 | SPEC | Osc N Type = Spectral | |
+| SUB | Osc N Type = Sub | Hat beépített szub hullámforma; lásd 5.4 |
 | Forrásválasztó (WAVE) | Osc N Wavetable, 15 választás: Sine, Saw, Square, Triangle, Pulse 25%, Saw to Square, Sine to Saw, Harmonic Series, Odd Harmonics, Formant Sweep, FM Sweep, PWM Sweep, Bell Partials, Preset table, Saw Down; vagy a fájlból betöltött tábla címe | A forrásmezőre koppintva megnyílik a **wavetable-böngésző**: kategóriák (Basic, Morph, a telepített csomagok kategóriái, a saját mappáid, User) és a táblák listája, az aktuális tábla megjelölve. A hozzárendelt Q-Link potméter a beépített táblákat lépteti; ha a tábla fájlból való, akkor a kategóriája előző / következő fájljára lép (a végpontokon nincs körbefordulás). Saját táblák hozzáadásához másolj WAV fájlokat az SD-kártya, egy USB-meghajtó vagy a plugin saját Content mappájának `SynthyBoy/Wavetables/<Kategória>/` könyvtárába (lásd alább és: [factory-content.md](../factory-content.md)). |
 | Forrásválasztó (egyéb típusok) | a betöltött fájl vagy hangszer | A forrásmezőre koppintva megnyílik a **tartalomböngésző (content browser)** (lásd lentebb). |
 | PAN | -100 .. 100 százalék, alapértelmezett: 0 | Bal oszlop (felső jobb potméter, itt csak kijelzés; szerkesztés a Mixerben) |
@@ -413,25 +413,23 @@ Az oldal nem tartalmaz kijelzőt: a hely hat blokknak ad teret, mindegyik egy-eg
 - **OSCILLATOR:** ENV 1 (az Env 1 formálja ezt az oszcillátort), SMOOTH (simított interpoláció). A bekapcsológomb a fejlécben van, a TRACK a jobb oszlopban.
 - **PITCH (Hangmagasság):** MODE (Semitones, Harmonics, Ratio, Step), BEND (az oszcillátor követi a pitch bendet, LED kapcsoló), és amíg a TRACK ki van kapcsolva, a **FIXED PITCH**: az a MIDI hang, amelyet az oszcillátor megszólaltat bármely billentyű leütésekor (0 az alapértelmezett, ez az oszcillátor saját C3-as hangja).
 - **TRANSPOSE SNAP:** a tizenkét hangcella (C-től B-ig, az öt fekete billentyű a felső sorban) határozza meg az oszcillátor által megszólaltatható hangokat. Érintsünk meg egy cellát az engedélyezéséhez vagy tiltásához. A legközelebbi engedélyezett hang nyer; döntetlen esetén lefelé kerekít; ha nincs világító cella, a snap ki van kapcsolva. A **SNAP NOTE** kapcsoló a teljes leütött hangot illeszti a transzponálás helyett. Ez egyetlen billentyűből skálát vagy akkordot hoz létre. A maszkot reprezentáló potméter a Q-Linkeken durva lépésekben állítja azt; a finom szerkesztés érintéssel történik.
-- **PHASE (Fázis):** MEMORY (All Voices: PHASE és RAND minden hanghoz, ez az alapértelmezett; Contiguous: a hang a korábbi hang pillanatnyi fázisaival folytatódik; Per Voice: minden hang az előző hangból rögzített fázisokkal indul), LEGATO (egy olyan hang, amely egy még lenyomva tartott billentyű mellett indul, átveszi annak fázisait ahelyett, hogy a PHASE és RAND értékekkel indulna; ez megegyezik a Master oldal PHASE LEG kapcsolójával) és a RATIO forrása (Base note, Osc 1, Osc 2, Osc 3, Sub).
+- **PHASE (Fázis):** MEMORY (All Voices: PHASE és RAND minden hanghoz, ez az alapértelmezett; Contiguous: a hang a korábbi hang pillanatnyi fázisaival folytatódik; Per Voice: minden hang az előző hangból rögzített fázisokkal indul), LEGATO (egy olyan hang, amely egy még lenyomva tartott billentyű mellett indul, átveszi annak fázisait ahelyett, hogy a PHASE és RAND értékekkel indulna; ez megegyezik a Master oldal PHASE LEG kapcsolójával) és a RATIO forrása (Base note, Osc 1, Osc 2, Osc 3, Osc 4).
 - **KEY ZONE (Billentyűzóna):** LOW és HIGH hang, **FOLD** (a zónán kívüli hang úgy szólal meg, mint az az egy vagy több oktávval távolabbi hang, amely a zónán belülre esik; egy oktávnál szűkebb zóna nem tudja felvenni és néma marad) és **WARP** (a zónáján kívül az oszcillátor továbbra is fut a többi oszcillátor warp-forrásaként, de nem hallható és nem szerepel a mixer-sávokon).
 - **VELOCITY ZONE (Dinamikazóna):** LOW és HIGH velocity és OVERRIDE.
 - **UNISON SHAPE:** CURVE (detune görbe) és SHAPE (blend görbe), VOICE LAW (Equal power vagy Fixed gain: hogyan van súlyozva a hangok keverése) és STACK ismétlés (1x, 2x, 3x).
 
 Azok a vezérlők, amelyek az aktuális állapotban nem érvényesek, rejtve maradnak (például a FIXED PITCH, amíg a TRACK be van kapcsolva), és a többiek veszik át a helyüket.
 
-### 5.4 Sub
+### 5.4 Sub (Oszcillátor típus)
 
-[Korábbi állapotkép: Sub](https://github.com/Safian/SynthyBoy/blob/b91c23c3/docs/user-guide/img/osc-sub.png)
+Mind a négy oszcillátor (**Osc A**, **Osc B**, **Osc C** vagy **Osc D**) átkapcsolható **Sub** típusra a fejléc TYPE választójában (felváltva az önálló Sub fület). Tiszta mélyfrekvenciás hullámformát állít elő a többi oszcillátor alatt vagy mellett:
 
-A szuboszcillátor: egyszerű hullámforma a mély tartomány megtámasztására a fő oszcillátorok alatt. Fejléc: bekapcsológomb (Sub On), a hat hullámforma-gomb: **SINE, HALF, TRI, SAW, SQR, PULSE** (Sub Waveform: Sine, Rounded Rect, Triangle, Saw, Square, Pulse; a HALF gomb a "Rounded Rect" választás), **OCT** (-4 .. +4, alapértelmezett: -1), **PAN** (-100 .. +100 százalék) és **LEVEL** (0 .. 100 százalék, alapértelmezett: 50). A Sub-nak nincs útválasztó gombja; az útválasztása az alatta lévő ROUTING blokkban történik.
-A képen a bekapcsológomb halvány: a Sub ki van kapcsolva az Init hangszínben.
-
-- Kijelző: a hullámforma egyetlen ciklusa.
-- TUNE: CRS (Sub Coarse, -48 .. +48 félhang), **ENV 1** és **MONO** (LED kapcsolók: az Env 1 formálja a Sub-ot; MONO).
-- PHASE: PHASE (0 .. 360 fok kijelezve), **FREE RUN** (LED kapcsoló; a paraméter: "Sub Phase Contiguous").
-- ROUTING: DEST (Filter 1, Filter 2, Filter 1+2, Effects, Direct Out, Filter blend, None; alapértelmezett: Effects), BLEND (0 .. 100 százalék), BUS 1, BUS 2 (0 .. 100 százalék).
-- Q csoportok: fejléc (hullámforma, OCT, PAN, LEVEL), TUNE, PHASE, ROUTING.
+- **Fejléc:** bekapcsológomb (`Osc N On`), TYPE (`Sub`), **SOURCE** (a hat Sub hullámforma listája: **Sine**, **Rounded Rect**, **Triangle**, **Saw**, **Square**, **Pulse**, `Osc N Frame` értéke 0, 20, .. 100 százalékon), **OPTIONS**, letiltott **DETAIL**, és az útválasztó (**Route**, `Osc N Destination`).
+- **Kijelző:** a kiválasztott Sub hullámforma egyetlen ciklusa.
+- **Bal oszlop:** csak olvasható `LEVEL` és `PAN` potméterek; a **TUNE** alatt az `OCT` és a `CRS` aktív, míg a `SEM` és a `FIN` letiltott állapotban jelenik meg.
+- **Jobb oszlop:** a `FRAME`, a `MAP` és a `TRACK` Sub típusban letiltott, csak olvasható vezérlőként jelenik meg.
+- **Alsó sor:** **MONO** (`Osc N Lowest Note Only`, csak a legmélyebb lenyomott hang szólal meg az első blokkban az UNISON helyén), **PHASE** aktív potméter a letiltott `RAND` mellett, valamint letiltott **WARP 1** és **WARP 2** blokkok.
+- **Q csoportok:** Basic [TYPE, SOURCE], TUNE [OCT, CRS], és Sub [MONO, PHASE].
 
 ### 5.5 Noise (Zajgenerátor)
 
@@ -451,19 +449,19 @@ A zajgenerátor. Fejléc: bekapcsológomb (Noise On), a **SOUND** léptető (Noi
 [Korábbi állapotkép: Mixer](https://github.com/Safian/SynthyBoy/blob/b91c23c3/docs/user-guide/img/mixer.png)
 
 Tíz csatornasáv egymás mellett, a csúszkák körül keretek nélkül: a név és az érték egy vékony sáv felett helyezkedik el.
-Balról jobbra haladnak: **SUB, A, B, C, NOISE, F1, F2, BUS1, BUS2, MASTER**, felettük pedig egy útválasztási sáv (FLT 1, FLT 2, MAIN FX, DIRECT, MASTER), amely kirajzolja a **kijelölt sáv** útvonalát (egy sáv megérintése kijelöli azt).
+Balról jobbra haladnak: **A, B, C, D, NOISE, F1, F2, BUS1, BUS2, MASTER**, felettük pedig egy útválasztási sáv (FLT 1, FLT 2, MAIN FX, DIRECT, MASTER), amely kirajzolja a **kijelölt sáv** útvonalát (egy sáv megérintése kijelöli azt).
 
 Minden sáv (fentről lefelé):
-- **Bekapcsológomb**: a forrás On állapota (oszcillátorok, Sub, Noise, szűrők). A BUS1, BUS2 és MASTER sávokon ez az adott rack FX kapcsolója: ha világít, a rack effektjei aktívak (paraméterek: "Bus 1 FX Bypass", "Bus 2 FX Bypass", "Main FX Bypass", invertálva megjelenítve).
+- **Bekapcsológomb**: a forrás On állapota (A–D oszcillátorok, Noise, szűrők). A BUS1, BUS2 és MASTER sávokon ez az adott rack FX kapcsolója: ha világít, a rack effektjei aktívak (paraméterek: "Bus 1 FX Bypass", "Bus 2 FX Bypass", "Main FX Bypass", invertálva megjelenítve).
 - **Célpont gomb (Destination button)** (koppintásra megnyílik a lista):
-  - SUB, A, B, C, NOISE: Filter 1, Filter 2, Filter 1+2, Effects, Direct Out, Filter blend, None.
+  - A, B, C, D, NOISE: Filter 1, Filter 2, Filter 1+2, Effects, Direct Out, Filter blend, None.
   - F1, F2: Effects only, Direct out, None.
   - BUS1, BUS2: Main, Direct, Other bus.
   - MASTER: OUT (rögzített).
-- **LEVEL féder** mellette egy csúcsszintmérővel (peak meter): SUB, A, B, C, NOISE esetén 0 .. 100 százalék; F1, F2 esetén -60 .. +12 dB (alapértelmezett: 0); BUS1, BUS2 esetén -60 .. +6 dB (alapértelmezett: 0); MASTER = Master Volume -60 .. +6 dB (alapértelmezett: -12). Függőleges húzás; dupla koppintás = alapértelmezett érték. Egy csúcsérték-tartó vonal lassan süllyed a legmagasabb szintről. A kivezérlésjelző dB skálával rendelkezik (jelölés 12 dB-enként, vagy 0 / -6 / -12 / -24 / -48 értékeknél) és színsávval: csendes állapotban kékesszöld, a teljes skála közelében ibolyaszínű. Nyugalmi állapotban halvány alapvonalat mutat, soha nem üres dobozt.
-- **PAN** (-100 .. +100 százalék), **B1** és **B2** (küldések az 1. és 2. buszra, 0 .. 100 százalék): vékony csúszkák keret nélkül, kizárólag a SUB, A, B, C, NOISE, F1, F2 sávokon. A buszok és a MASTER csak hangerőszinttel rendelkeznek; a PAN és a küldések náluk nincsenek feltüntetve (nem halványak, hanem hiányoznak).
+- **LEVEL féder** mellette egy csúcsszintmérővel (peak meter): A, B, C, D, NOISE esetén 0 .. 100 százalék; F1, F2 esetén -60 .. +12 dB (alapértelmezett: 0); BUS1, BUS2 esetén -60 .. +6 dB (alapértelmezett: 0); MASTER = Master Volume -60 .. +6 dB (alapértelmezett: -12). Függőleges húzás; dupla koppintás = alapértelmezett érték. Egy csúcsérték-tartó vonal lassan süllyed a legmagasabb szintről. A kivezérlésjelző dB skálával rendelkezik (jelölés 12 dB-enként, vagy 0 / -6 / -12 / -24 / -48 értékeknél) és színsávval: csendes állapotban kékesszöld, a teljes skála közelében ibolyaszínű. Nyugalmi állapotban halvány alapvonalat mutat, soha nem üres dobozt.
+- **PAN** (-100 .. +100 százalék), **B1** és **B2** (küldések az 1. és 2. buszra, 0 .. 100 százalék): vékony csúszkák keret nélkül, kizárólag az A, B, C, D, NOISE, F1, F2 sávokon. A buszok és a MASTER csak hangerőszinttel rendelkeznek; a PAN és a küldések náluk nincsenek feltüntetve (nem halványak, hanem hiányoznak).
 
-Q csoport: a megérintett sáv (sárga keret a teljes sáv körül; a képen a SUB): LEVEL (1), PAN (2), B1 (3), B2 (4). Az XL-en a következő három sáv (körbefordulva) következik az 5 - 16 potmétereken: a képen az A az 5 - 8, a B a 9 - 12, a C a 13 - 16 helyet foglalja el. A Key 61-en a Q-Link gomb léptet rájuk (4.3 fejezet).
+Q csoport: a megérintett sáv (sárga keret a teljes sáv körül): LEVEL (1), PAN (2), B1 (3), B2 (4). Az XL-en a következő három sáv (körbefordulva) következik az 5 - 16 potmétereken: például az 1. bank aktív állapotában az A–D sávok töltik ki az 1 - 16 potmétereket. A Key 61-en a Q-Link gomb léptet rájuk (4.3 fejezet).
 
 ### 5.7 Filter 1 / 2 (Szűrők)
 
@@ -826,7 +824,7 @@ Hangonkénti eltolások szekvenszere: nyolc lépés és hat sor. Minden új leü
 - **Sáv** a rács alatt: a kijelölt lépés mind a hat értéke (STEP n: PAN, DETUNE, CUTOFF, ENV, MOD 1, MOD 2).
 - **RANDOM:** PAN 0 .. 100 százalék, DETUNE 0 .. 100 cent, CUTOFF 0 .. 100 százalék, ENV 0 .. 100 százalék, és egy **10x DETUNE** LED kapcsoló.
 - **SCALING:** ENV TIME és LFO TIME 25 .. 400 százalék (alapértelmezett: 100), LFO TIME MODE (LED lista: Percent, Rate).
-- **TARGETS:** OSC A, OSC B, OSC C, SUB, NOISE LED kapcsolók (alapértelmezés szerint mind bekapcsolva): mely hangforrásokra hasson a hangvezérlés.
+- **TARGETS:** OSC A, OSC B, OSC C, OSC D, NOISE LED kapcsolók (alapértelmezés szerint mind bekapcsolva): mely hangforrásokra hasson a hangvezérlés.
 - Q csoportok: STEP, RANDOM, 10x DETUNE, SCALING, TARGETS, NOISE.
 
 **Hogyan használódnak a lépések?** Minden új hang a következő lépést veszi fel, és a szekvencia LENGTH lépés után körbefordul (1. hang az 1. lépést játssza, 2. hang a 2. lépést ... a LENGTH+1. hang újra az 1. lépést). Egy akkord hangonként egy lépést használ el. A számlálást nem állítja vissza egy új akkord vagy a lejátszás megállítása; csak akkor indul újra az 1. lépéstől, ha a plugin audiója újraindul (például egy projekt betöltésekor).
@@ -842,7 +840,7 @@ A **moduláció** összeköt egy **forrást** egy **célponttal** (egy paraméte
 - LFO-k (14): LFO 1 .. LFO 10, RLFO 1 .. RLFO 4 (a véletlen LFO-k).
 - Makrók: Macro 1 .. Macro 8.
 - Játékos (Player) (17): Velocity, Note, Aftertouch, Pitch Wheel, Mod Wheel, Random per Note, Lift, Slide, Oct Note, Poly Aftertouch, Note-On Alt 1, Note-On Alt 2, Note-On Rand 2, Note-On Rand (Discrete), Release Velocity, Expression X, Fixed.
-- Hang (Sound) (12): Stereo, Voice Index, Voice Mod 1, Voice Mod 2, Oscillator A, Oscillator B, Oscillator C, Noise, Sub, Filter 1, Filter 2, Active Voices.
+- Hang (Sound) (12): Stereo, Voice Index, Voice Mod 1, Voice Mod 2, Oscillator A, Oscillator B, Oscillator C, Oscillator D, Noise, Filter 1, Filter 2, Active Voices.
 
 **Célpontok:** minden modulálható paraméter (1248 bejegyzés a paraméterlistában), kiválasztva egy olyan listából, amely először a csoportokat, majd a csoport paramétereit mutatja. Az MPC XL padokról a gazdarendszer a leütött hangot, a leütési dinamikát (velocity) és a padonkénti nyomást adja át a pluginnak; a padok X/Y pozíciója nem érkezik meg hozzá.
 
