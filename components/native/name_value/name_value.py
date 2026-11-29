@@ -357,6 +357,20 @@ def build_name_value_definition(
     }
 
 
+def render_caption_above_preview(caption="OCT", value="+0", width=138):
+    """Catalogue picture of the caption-above field (the TUNE fields of the Osc page): the small caption above-left, the box under it with the value centred (osc.font_em sizes)."""
+    from components.style import native_font_em
+    geometry = _style_size("osc.field")
+    em = _style_size("osc.font_em")
+    caption_h, box_h = geometry["caption_height"], geometry["box_height"]
+    image = Image.new("RGBA", (width, caption_h + box_h))
+    image.alpha_composite(render_name_value_box_face(width, box_h, radius=get_height_preset(box_h)["radius"]), (0, caption_h))
+    pen = ImageDraw.Draw(image)
+    pen.text((2, caption_h / 2), caption, font=_get_font(em["field_caption"]), fill=TEXT_LABEL, anchor="lm")
+    pen.text((width / 2, caption_h + box_h / 2), value, font=_get_font(em["field_value"]), fill=TEXT_VALUE, anchor="mm")
+    return image
+
+
 def caption_above_definition(width, skins_dir=None, *, popup=POPUP_NUMBER_MENU, handle="Data", caption_handle="Caption"):
     """A name-value field of `width` whose small caption stands ABOVE the box, left aligned with it (the TUNE fields of the Osc page).
     Cell height = osc.field.caption_height + osc.field.box_height; the whole cell opens the number menu (Mouse Down, Enter Pressed), as the beside-caption field does."""

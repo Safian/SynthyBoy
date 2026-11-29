@@ -331,7 +331,7 @@ def dial_variants(dial):
 # The one text style of every labelled catalogue dial: the caption and the value are drawn alike (the "bottom" look,
 # the value style text.value). Change the two tokens here to restyle all labelled variants at once.
 DIAL_TEXT_STYLE = {"font": "font.value", "colour": "text.value"}
-DIAL_TEXT_LAYOUTS = ("right", "bottom", "top")
+DIAL_TEXT_LAYOUTS = ("right", "bottom", "top", "name_below")
 
 
 def dial_state_images(dial):
@@ -370,7 +370,9 @@ def render_dial_labelled(diameter, state, caption, value, layout, *, bipolar=Fal
 
     layout: "right"  caption, with the value under it, to the right of the dial;
             "bottom" only the value under the dial;
-            "top"    caption above, the dial, the value below.
+            "top"    caption above, the dial, the value below;
+            "name_below" the dial, its NAME under it and the VALUE under the name, both centred (the Osc page: names osc.font_em.dial_name,
+                     values osc.font_em.dial_value; the skin cell is `dial_below_children`).
     The caption and the value use the same text_style (default DIAL_TEXT_STYLE: font and colour tokens).
     disabled: the inactive dial look (inactiveGrey, no gradient arc) with the text colour dimmed like every other
     disabled control (style.dim_artwork, as the On/Off label does); off by default.
@@ -410,6 +412,20 @@ def render_dial_labelled(diameter, state, caption, value, layout, *, bipolar=Fal
         canvas = Image.new("RGBA", (max(diameter, vw), diameter + gap + vh))
         canvas.alpha_composite(dial, ((canvas.width - diameter) // 2, 0))
         put(canvas, value, (canvas.width - vw) // 2, diameter + gap)
+    elif layout == "name_below":
+        em = _style_size("osc.font_em")
+        name_font = ImageFont.truetype(str(font_file), em["dial_name"])
+        value_font = ImageFont.truetype(str(font_file), em["dial_value"])
+        name = caption.upper()
+        nb = probe.textbbox((0, 0), name, font=name_font)
+        vb = probe.textbbox((0, 0), value, font=value_font)
+        nw, nh, vw2, vh2 = nb[2] - nb[0], nb[3] - nb[1], vb[2] - vb[0], vb[3] - vb[1]
+        row_name, row_value = _style_size("osc.dial")["name_height"], _style_size("osc.dial")["value_height"]
+        canvas = Image.new("RGBA", (max(diameter, nw, vw2), diameter + row_name + row_value))
+        canvas.alpha_composite(dial, ((canvas.width - diameter) // 2, 0))
+        pen = ImageDraw.Draw(canvas)
+        pen.text((canvas.width / 2, diameter + row_name / 2), name, font=name_font, fill=colour, anchor="mm")
+        pen.text((canvas.width / 2, diameter + row_name + row_value / 2), value, font=value_font, fill=colour, anchor="mm")
     else:
         canvas = Image.new("RGBA", (max(diameter, cw, vw), ch + gap + diameter + gap + vh))
         put(canvas, caption, (canvas.width - cw) // 2, 0)
