@@ -38,7 +38,7 @@ class HeaderCatalogTests(unittest.TestCase):
         self.assertEqual([e["id"] for e in EXAMPLES],
                          ["osc-a", "lfo-9", "env-1", "filter-1", "master", "osc-a-off",
                           "osc-abc", "osc-abc-off", "osc-sub", "osc-noise", "osc-noise-sample", "env-page", "lfo-page", "curve", "mod", "filter-screen",
-                          "tuning", "voice", "macros"])
+                          "tuning", "voice", "macros", "fx-page"])
         for example in EXAMPLES:
             with Image.open(DIRECTORY / "img" / example["file"]) as image:
                 self.assertEqual(image.size, (header.header_width(example["width"]), 56), example["id"])
@@ -159,7 +159,7 @@ class HeaderCatalogTests(unittest.TestCase):
         self.assertIn('<article class="wide">', html)
         for example in EXAMPLES:
             self.assertIn(f"components/native/header/img/{example['file']}", html)
-        self.assertIn("400 px", html)
+        self.assertIn('width="1280" height="56"', html)
 
 
 if __name__ == "__main__":
