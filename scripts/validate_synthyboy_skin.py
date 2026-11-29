@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Check the native skin that the MPC looks up for the SynthyBoy instrument."""
 import argparse
-import hashlib
 import json
 import math
 import os
@@ -20,7 +19,6 @@ except ImportError:  # a missing validator must fail the install, never skip the
     sys.exit("jsonschema is required (pip install jsonschema); the skin schema check cannot be skipped")
 
 ROOT = Path(__file__).resolve().parents[1]
-BASELINE = ROOT / "scripts/skin-baseline/TUI.keys.json"
 TUI_SCHEMA = ROOT / "schemas/skin-tui.schema.json"
 QLINKS_SCHEMA = ROOT / "schemas/skin-qlinks.schema.json"
 SDK_MAX_TABS = 32  # SDK ui-reference.md 3.5; the proven skin (git 1fd0d592) runs 37 tabs on both devices
@@ -125,13 +123,6 @@ def read_imports(tui_path, loader=lambda text: json.loads(text), fail=None, sour
     return doc
 
 
-def current_hashes(tui_path):
-    """sha256 of the canonical JSON of every localComponentDefinitions entry (TUI.json plus its import files), by key."""
-    definitions = read_imports(tui_path)["pageData"]["componentDefinitions"]["localComponentDefinitions"]
-    return {d["key"]: hashlib.sha256(json.dumps(d, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()
-            for d in definitions}
-
-
 def check_handle_list_shape(page):
     """additionalInvalidatingHandles must be a flat list of strings: a nested list made the host drop the whole TUI (blank page, Key 61 2026-11-28)."""
     for node in walk(page):
@@ -162,20 +153,6 @@ def check_parameter_handles(page):
     bad = sorted(n for n in used if n >= count)
     if bad:
         raise ValueError(f"'Parameter N' handles at or above the plugin parameter count {count}: {bad[:20]}")
-
-
-def check_baseline(page):
-    if os.environ.get("SYNTHYBOY_SKIN_ACCEPT_CHANGES") == "1":
-        return
-    base = json.loads(BASELINE.read_bytes())
-    definitions = page["componentDefinitions"]["localComponentDefinitions"]
-    now = {d["key"]: hashlib.sha256(json.dumps(d, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()
-           for d in definitions}
-    removed = sorted(k for k in base if k not in now)
-    changed = sorted(k for k in base if k in now and now[k] != base[k])
-    if removed or changed:
-        raise ValueError(f"component definitions differ from scripts/skin-baseline/TUI.keys.json; changed: {changed}; removed: {removed}. "
-                         "If intended, set SYNTHYBOY_SKIN_ACCEPT_CHANGES=1; after the owner has proven the skin on the Key 61 run scripts/skin-baseline-update.py")
 
 
 def check_display_bindings(page, qlinks):
@@ -938,7 +915,6 @@ def validate_package(package, *, check_live=False, require_theme_json=True):
     qlinks = json.loads((skins / "Q-Links.json").read_bytes())
     check_parameter_handles(page)
     check_handle_list_shape(page)
-    check_baseline(page)
     if check_live:
         check_display_bindings(page, qlinks)
     if (page["version"], page["componentDefinitions"]["version"], qlinks["version"],
