@@ -358,6 +358,8 @@ audioMasterAutomate(100, normalizedValue);
 
 ---
 
+Checked 2026-11-29: the example's installed skin (`MPC SDK Examples - VST - Simple Synth/Plugin Skins/TUI.json` on the Key 61) has a `replacementStrings` entry for the LFO shape (`Parameter 27`: Sine, Triangle, Saw, Square, S&H), so the empty rows are not caused by missing names in the skin.
+
 ## Not included (no measured statement found)
 
 The following topics were investigated against the measured hardware facts in `docs/MPC.md`, but no hardware measurements were found in the repository documentation:
