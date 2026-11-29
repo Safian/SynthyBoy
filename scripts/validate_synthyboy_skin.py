@@ -57,6 +57,7 @@ HEADER_FORMS = (
     "oscHeaderAbc", "oscHeaderNoise", "oscHeaderNoiseSample",
     "envHeader", "lfoHeader", "curveHeader", "modHeader",
     "tuningHeader", "voiceHeader", "masterHeader", "macroHeader",
+    "fxHeader",
 )
 
 
@@ -272,7 +273,6 @@ COVER_ALLOWLIST = {
     ("TUI.json:tab:Osc C", "Overlay Marker oscc right"): "FALSE POSITIVE: 6x6 page-detector sentinel (shell-mpc/overlay/overlay_layout.h:29); oscDetailGrid slot 31 (col=7, row=3) is never populated (osc_spec_page.h:53,64).",
     ("TUI.json:tab:Osc D", "Overlay Marker oscd right"): "FALSE POSITIVE: 6x6 page-detector sentinel (shell-mpc/overlay/overlay_layout.h:30); oscDetailGrid slot 31 (col=7, row=3) is never populated (osc_spec_page.h:53,64).",
     ("TUI.json:tab:Noise", "Overlay Marker oscnoise right"): "FALSE POSITIVE: 6x6 page-detector sentinel (shell-mpc/overlay/overlay_layout.h:31); oscDetailGrid slot 31 (col=7, row=3) is never populated (osc_spec_page.h:53,64).",
-    ("defs_fx.json:fxNativeGalleryCard", "name"): "DEFERRED REAL (LABEL-OVERLAP-AUDIT-2026-11-28.md): opaque card button fx_chain_gallery_card.png; needs Button->Image+actions refactor.",
     ("defs_lfo.json:lfoDetailRow", "name"): "DEFERRED REAL (LABEL-OVERLAP-AUDIT-2026-11-28.md): opaque button native_action_e4feb6764923e3caf30d.png; needs Button->Image+actions refactor.",
     ("defs_lfo.json:lfoEditAction", "name"): "DEFERRED REAL (LABEL-OVERLAP-AUDIT-2026-11-28.md): opaque button native_action_36f4ad4ed373ad966055.png; needs Button->Image+actions refactor.",
     ("defs_lfo.json:lfoScreenTop2", "Native LFO Point Mod Summary"): "DEFERRED REAL (LABEL-OVERLAP-AUDIT-2026-11-28.md): overlaps LFO 1 Native Detail SOURCE (636 24 220 56) while both are active (Parameter 3277==1); needs bounds shift (x>=864).",
@@ -723,6 +723,12 @@ def tui_semantics(page, schema, skins, findings, sources=None):
     check_alias_rules(page, findings, sources=sources, as_error=True)
 
 
+# The FX redesign (docs/review/fx-chain-redesign-plan.md, 3.3) retired two groups of openers: the 28 per-item Rack openers (the handles 3081, 3085 .. 3185: ONE retargeted header serves every effect) and the FX
+# domain choice openers (2773 .. 2789, 2792: the four panel choices Parameter 3065 / 3069 / 3073 / 3077 replace the 48 domain cells). Their slots stay in shell-mpc/native_choice_list.h kSlotHandles because
+# the table is append-only (the openers after them keep their Parameter numbers), so they have no opener in the skin on purpose.
+RETIRED_CHOICE_HANDLES = frozenset([*range(3081, 3186, 4), *range(2773, 2790), 2792])
+
+
 def choice_list_table():
     """The slot table of the one-tap choice lists (shell-mpc/native_choice_list.h): (first slot parameter, first block count, tail slot parameter, [Data handle of slot 0, 1, ...])."""
     text = (ROOT / "shell-mpc/native_choice_list.h").read_text(encoding="utf-8")
@@ -811,6 +817,8 @@ def check_choice_lists(page, definitions, findings):
         if names != replacements.get(handle):
             findings.error("$.pageData.replacementStrings", f"shell-mpc/native_choice_list.h {name} {names} differs from the replacementStrings of {handle} {replacements.get(handle)}")
     for s in sorted(set(range(len(table))) - used):
+        if table[s] in RETIRED_CHOICE_HANDLES:
+            continue
         findings.warn("$", f"choice list slot {s} (Parameter {table[s]}) has no opener in the skin")
 
 
