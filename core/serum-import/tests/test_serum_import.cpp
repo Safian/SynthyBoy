@@ -1672,21 +1672,14 @@ TEST (serum_sub_oscillator_maps_to_osc4_frames_pitch_routing_and_modulation)
         const SerumImportResult r = run (p.file());
         CHECK_EQ (r.report.unaccounted, 0);
         CHECK_EQ (norm (r, "osc4.on"), 1.0f);
-        CHECK_EQ (norm (r, "osc4.type"), 0.0f);
-        CHECK_EQ (norm (r, "osc4.wavetable"), static_cast<float> (kWavetableSub));
+        CHECK_EQ (norm (r, "osc4.type"), static_cast<float> (kOscTypeSub));
         CHECK_NEAR (norm (r, "osc4.frame"), wf * 20.0, 1e-5);
-        CHECK_EQ (norm (r, "osc4.unison.voices"), 1.0f);
-        CHECK_EQ (norm (r, "osc4.unison.spread"), 0.0f);
-        CHECK_EQ (norm (r, "osc4.unison.law"), 0.0f);
-        CHECK_EQ (norm (r, "osc4.warp.type"), 0.0f);
-        CHECK_EQ (norm (r, "osc4.warp2.type"), 0.0f);
-        CHECK_EQ (norm (r, "osc4.morph.type"), 0.0f);
-        CHECK_EQ (norm (r, "osc4.smooth_interp"), 0.0f);
         CHECK_NEAR (norm (r, "osc4.level"), 75.0 * 0.6570, 1e-2);
         CHECK_NEAR (norm (r, "osc4.pan"), -30.0, 1e-3);
         CHECK_NEAR (norm (r, "osc4.phase"), 90.0, 1e-3);
         CHECK_EQ (norm (r, "osc4.phase_memory"), 1.0f); // Contiguous
         CHECK_EQ (norm (r, "osc4.transpose"), -12.0f);   // Serum Sub default octave -1
+        CHECK_EQ (norm (r, "osc4.pitch_coarse"), 0.0f);
         CHECK_EQ (norm (r, "sub.on"), 0.0f);
         for (int idx : r.touched)
             CHECK (std::strncmp (paramTable()[static_cast<size_t> (idx)].key, "sub.", 4) != 0);
@@ -1694,35 +1687,37 @@ TEST (serum_sub_oscillator_maps_to_osc4_frames_pitch_routing_and_modulation)
             CHECK (e.ourKey.rfind ("sub.", 0) != 0);
     }
 
-    // (c) Pitch equivalence for octave -2 .. +2 with fine tune (and clamping outside [-48, +48] / [-100, +100]).
+    // (c) Pitch equivalence for octave -2 .. +2 with semitones + fine tune (and clamping outside [-48, +48] / [-64, +64]).
     for (int oct = -2; oct <= 2; ++oct)
     {
         Preset p;
         p.set ("Oscillator4", map ({ { "plainParams", plain ({ { "kParamEnable", 1 }, { "kParamOctave", oct }, { "kParamPitch", 3 }, { "kParamFine", -37 } }) } }));
         const SerumImportResult r = run (p.file());
         CHECK_EQ (r.report.unaccounted, 0);
-        CHECK_EQ (norm (r, "osc4.transpose"), static_cast<float> (oct * 12 + 3));
-        CHECK_NEAR (norm (r, "osc4.tune"), -37.0, 1e-3);
-        const double newSemis = norm (r, "osc4.transpose") + norm (r, "osc4.tune") / 100.0;
+        CHECK_EQ (norm (r, "osc4.type"), static_cast<float> (kOscTypeSub));
+        CHECK_EQ (norm (r, "osc4.transpose"), static_cast<float> (oct * 12));
+        CHECK_NEAR (norm (r, "osc4.pitch_coarse"), 3.0 - 0.37, 1e-4);
+        const double newSemis = static_cast<double> ((static_cast<int> (std::round (norm (r, "osc4.transpose"))) / 12) * 12) + norm (r, "osc4.pitch_coarse");
         const double oldSemis = static_cast<double> (oct) * 12.0 + 3.0 - 0.37;
         CHECK_NEAR (newSemis, oldSemis, 1e-4);
     }
     {
         Preset p;
-        p.set ("Oscillator4", map ({ { "plainParams", plain ({ { "kParamEnable", 1 }, { "kParamOctave", -4 }, { "kParamPitch", -12 }, { "kParamFine", 150 } }) } }));
+        p.set ("Oscillator4", map ({ { "plainParams", plain ({ { "kParamEnable", 1 }, { "kParamOctave", -5 }, { "kParamPitch", -60 }, { "kParamFine", -500 } }) } }));
         const SerumImportResult r = run (p.file());
         CHECK_EQ (r.report.unaccounted, 0);
         CHECK_EQ (norm (r, "osc4.transpose"), -48.0f);
-        CHECK_EQ (norm (r, "osc4.tune"), 100.0f);
+        CHECK_EQ (norm (r, "osc4.pitch_coarse"), -64.0f);
         CHECK (countKind (r, ItemKind::approximated, "Oscillator4/plainParams/kParamOctave") == 1);
+        CHECK (countKind (r, ItemKind::approximated, "Oscillator4/plainParams/kParamPitch") == 1);
         CHECK (countKind (r, ItemKind::approximated, "Oscillator4/plainParams/kParamFine") == 1);
     }
 
-    // RoutingSlot4 and modulation routes targeting Oscillator4, SubOsc4 and RoutingSlot4 -> osc4.*
+    // RoutingSlot4 and modulation routes targeting Oscillator4, SubOsc4, RoutingSlot4, and source 52 -> "osc_d"
     {
         const auto slot = [] (const char* type, int id, const char* param, double amt)
         {
-            return map ({ { "source", nums ({ 2, 0 }) }, { "destModuleTypeString", text (type) }, { "destModuleID", num (id) },
+            return map ({ { "source", nums ({ 52, 0 }) }, { "destModuleTypeString", text (type) }, { "destModuleID", num (id) },
                           { "destModuleParamName", text (param) }, { "destModuleParamID", num (0) }, { "plainParams", plain ({ { "kParamAmount", amt } }) } });
         };
         Preset p;
@@ -1738,6 +1733,7 @@ TEST (serum_sub_oscillator_maps_to_osc4_frames_pitch_routing_and_modulation)
         p.set ("ModSlot6", slot ("RoutingSlot", 4, "kParamFXBus1Level", 35));
         p.set ("ModSlot7", slot ("RoutingSlot", 4, "kParamFilterBalance", -25));
         p.set ("ModSlot8", slot ("SubOsc", 0, "kParamContiguousPhase", 10));
+        p.set ("ModSlot9", slot ("Oscillator", 4, "kParamPitch", 12));
         const SerumImportResult r = run (p.file());
         CHECK_EQ (r.report.unaccounted, 0);
         CHECK_EQ (norm (r, "osc4.destination"), 5.0f);
@@ -1746,14 +1742,19 @@ TEST (serum_sub_oscillator_maps_to_osc4_frames_pitch_routing_and_modulation)
         CHECK_NEAR (norm (r, "osc4.bus2_send"), 100.0 * 0.4 * 0.4 * 0.4, 1e-3);
         CHECK_EQ (norm (r, "osc4.env1"), 0.0f);
 
-        const char* expectedKeys[8] = { "osc4.level", "osc4.pan", "osc4.transpose", "osc4.tune", "osc4.frame", "osc4.phase", "osc4.bus1_send", "osc4.filter_blend" };
-        for (int s = 0; s < 8; ++s)
+        // Source 52 (Serum Sub) must map to "osc_d" (choice 46)
+        CHECK_EQ (std::string (modSourceTable()[45].key), std::string ("osc_d"));
+        CHECK_EQ (static_cast<int> (std::round (r.values.plain[modSlotParams (0).source])), 46);
+
+        const char* expectedKeys[9] = { "osc4.level", "osc4.pan", "osc4.transpose", "osc4.pitch_coarse", "osc4.frame", "osc4.phase", "osc4.bus1_send", "osc4.filter_blend", "osc4.pitch_coarse" };
+        const int slotIds[9] = { 0, 1, 2, 3, 4, 5, 6, 7, 9 };
+        for (int i = 0; i < 9; ++i)
         {
-            const int destIdx = findParamIndex (hashKey (expectedKeys[s]));
+            const int destIdx = findParamIndex (hashKey (expectedKeys[i]));
             CHECK (destIdx >= 0);
             const size_t expectedChoice = modDestinationChoiceOf (static_cast<size_t> (destIdx));
             CHECK (expectedChoice > 0);
-            CHECK_EQ (r.values.plain[modSlotParams (s).destination], static_cast<float> (expectedChoice));
+            CHECK_EQ (r.values.plain[modSlotParams (slotIds[i]).destination], static_cast<float> (expectedChoice));
         }
         CHECK_EQ (r.values.plain[modSlotParams (8).destination], 0.0f); // osc4.phase_memory is not modulatable
         CHECK (countKind (r, ItemKind::dropped, "ModSlot8") >= 1);
