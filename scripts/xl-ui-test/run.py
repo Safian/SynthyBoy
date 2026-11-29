@@ -138,7 +138,7 @@ class Runner:
                 contrast = ImageStat.Stat(image.crop((x, y, x+w, y+h)).convert("L")).stddev[0]
                 if contrast < 1:
                     raise AssertionError(f"Macro {index}: empty native dial at {dials[0]['rect']}")
-        if view in ("osca", "oscb", "oscc", "oscsub", "oscnoise"):
+        if view in ("osca", "oscb", "oscc", "oscd", "oscnoise"):
             # The selector and POWER lamp survive a broken OFF layout. Test four body strips without the header.
             contrast = [ImageStat.Stat(image.crop((x, 230, x + 305, 726)).convert("L")).stddev[0]
                         for x in (16, 332, 648, 964)]

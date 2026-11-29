@@ -2551,15 +2551,15 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Osc Sub",
+        "name": "Osc D",
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "voiceNativeTargets_sub_adfa453f_on.png",
-         "offImage": "voiceNativeTargets_sub_adfa453f_off.png",
+         "onImage": "voiceNativeTargets_osc_d_e2d45cfa_on.png",
+         "offImage": "voiceNativeTargets_osc_d_e2d45cfa_off.png",
          "buttonId": 1,
          "numButtonsInGroup": 1,
-         "handleName": "ActiveSub",
+         "handleName": "ActiveD",
          "gestureBehaviour": "Instant"
         }
        },

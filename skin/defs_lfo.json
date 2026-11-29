@@ -13410,7 +13410,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Add Target Sub",
+        "name": "Add Target Mod Matrix",
         "type": "lfoNativePickTarget",
         "data": {
          "version": 1,
@@ -13447,7 +13447,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Add Target Mod Matrix",
+        "name": "Add Target Osc 4",
         "type": "lfoNativePickTarget",
         "data": {
          "version": 1,

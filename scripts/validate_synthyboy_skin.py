@@ -30,9 +30,10 @@ PROVEN_BUTTON_MAX = {"buttonId": 98, "numButtonsInGroup": 99}
 PROVEN_LOCAL_IDS = set()
 IMAGE_KEYS = {"image", "onImage", "offImage", "filmStrip", "thumbImage", "revealedImage", "inactiveImage", "peakImage", "rmsImage"}
 # One identifying control per physical tab. The shared OSC surface serves five tabs.
+SKIN_PARAM_MAX = 4096  # docs/dsp-knowledge/skin-host-behaviour.md: host skin binds only Parameter N < 4096
 SURFACES = {
-    "Play": "playOscHeaderSelectorW360", "Macros": "macroCard", "Osc A": "oscNativeSurface",
-    "Osc B": "oscNativeSurface", "Osc C": "oscNativeSurface", "Sub": "oscNativeSurface",
+    "Play": "playOscHeaderSelectorRoutedW288", "Macros": "macroCard", "Osc A": "oscNativeSurface",
+    "Osc B": "oscNativeSurface", "Osc C": "oscNativeSurface", "Osc D": "oscNativeSurface",
     "Noise": "oscNativeSurface", **dict.fromkeys(("Env 1", "Env 2", "Env 3", "Env 4", "Env 5", "Env 6"), "envNativeFullFields"), **dict.fromkeys(("LFO 1", "LFO 2", "LFO 3", "LFO 4", "LFO 5", "LFO 6", "LFO 7", "LFO 8", "LFO 9", "LFO 10", "RND 1", "RND 2", "RND 3", "RND 4"), "lfoNativeFullEditor"),
     "FX": "fxNativeEditorSurface", "Mix": "mixerStripSourceFrame", "Filter 1": "filterNativeEditorSurface", "Filter 2": "filterNativeEditorSurface", "Note": "filterNativeCurveSurface", "Velo": "filterNativeCurveSurface",
     "Mod": "modNativeRowNormal", "Master": "masterNativeOutputMeters", "Tuning": "masterNativeBlock_scale", "Voice": "voiceNativeStepLevel",
@@ -45,7 +46,7 @@ SDK_TEMPLATES = {"knobUni", "knobBi", "knob overlay", "menu overlay", "toggle", 
 # Repeating screens: the items shared by every tab of a family live in '<family>Screen' definitions (skin/defs_<family>.json), one per run of shared
 # items between the per-tab items (<family>Screen, <family>ScreenTop, ...). Every tab of the family holds those instances, in that order (z-order).
 SCREEN_FAMILIES = {
-    ("oscScreen", "oscScreenTop"): ["Osc A", "Osc B", "Osc C", "Sub", "Noise"],
+    ("oscScreen", "oscScreenTop"): ["Osc A", "Osc B", "Osc C", "Osc D", "Noise"],
     ("envScreen", "envScreenTop"): [f"Env {i}" for i in range(1, 7)],
     ("lfoScreen", "lfoScreenTop", "lfoScreenTop2", "lfoScreenTop3"): [f"LFO {i}" for i in range(1, 11)] + [f"RND {i}" for i in range(1, 5)],
     ("filterScreen", "filterScreenTop"): ["Filter 1", "Filter 2"],
@@ -53,7 +54,7 @@ SCREEN_FAMILIES = {
 # Generated header form containers: narrowed here because 104 legacy/leaf definitions outside header forms
 # (leaf Button/Knob cells, macroCard, oscNativeTune, etc.) still use ignoreMousePresses: false with actions: [].
 HEADER_FORMS = (
-    "oscHeaderAbc", "oscHeaderSub", "oscHeaderNoise", "oscHeaderNoiseSample",
+    "oscHeaderAbc", "oscHeaderNoise", "oscHeaderNoiseSample",
     "envHeader", "lfoHeader", "curveHeader", "modHeader",
     "tuningHeader", "voiceHeader", "masterHeader", "macroHeader",
 )
@@ -140,20 +141,23 @@ def check_handle_list_shape(page):
 
 
 def plugin_param_count():
-    """Engine parameters (docs/params.json) plus the MPC shell extras, computed from the committed headers."""
-    engine = json.loads((ROOT / "docs/params.json").read_bytes())["count"]
+    """Total MPC host parameter count computed from committed headers and core/src/param_table.cpp."""
     with tempfile.TemporaryDirectory() as tmp:
         exe = Path(tmp) / "extra"
         build = subprocess.run(["c++", "-std=c++17", "-w", f"-I{ROOT / 'shell-mpc'}", f"-I{ROOT / 'core/include'}",
-                                str(ROOT / "scripts/skin-param-extra.cpp"), "-o", str(exe)], capture_output=True, text=True)
+                                str(ROOT / "scripts/skin-param-extra.cpp"), str(ROOT / "core/src/param_table.cpp"), "-o", str(exe)],
+                               capture_output=True, text=True)
         if build.returncode:
             raise ValueError(f"cannot compute the plugin parameter count (c++ failed): {build.stderr.strip()[:400]}")
-        return engine + int(subprocess.run([str(exe)], capture_output=True, text=True, check=True).stdout)
+        return int(subprocess.run([str(exe)], capture_output=True, text=True, check=True).stdout)
 
 
 def check_parameter_handles(page):
     count = plugin_param_count()
     used = {int(m[1]) for value in walk(page) if isinstance(value, str) for m in re.finditer(r"\bParameter (\d+)\b", value)}
+    bad_skin = sorted(n for n in used if n >= SKIN_PARAM_MAX)
+    if bad_skin:
+        raise ValueError(f"'Parameter N' handles at or above the host skin limit {SKIN_PARAM_MAX}: {bad_skin[:20]}")
     bad = sorted(n for n in used if n >= count)
     if bad:
         raise ValueError(f"'Parameter N' handles at or above the plugin parameter count {count}: {bad[:20]}")
@@ -174,7 +178,7 @@ def check_baseline(page):
 
 
 def check_display_bindings(page, qlinks):
-    first = json.loads((ROOT / "docs/params.json").read_bytes())["count"]
+    first = 2637  # hostmap::kLegacyLiveBase (fixed even as appended osc4.* parameters grow past 4083)
     live = range(first, first + 4 + 32)  # shell-mpc/lfo_live.h and shell-mpc/spectrum_bands.h (placeholders)
     for value in walk([page["tabs"], page["componentDefinitions"]]):
         if isinstance(value, str):
@@ -266,7 +270,7 @@ COVER_ALLOWLIST = {
     ("TUI.json:tab:Osc A", "Overlay Marker osca right"): "FALSE POSITIVE: 6x6 page-detector sentinel (shell-mpc/overlay/overlay_layout.h:27); oscDetailGrid slot 31 (col=7, row=3) is never populated (osc_spec_page.h:53,64).",
     ("TUI.json:tab:Osc B", "Overlay Marker oscb right"): "FALSE POSITIVE: 6x6 page-detector sentinel (shell-mpc/overlay/overlay_layout.h:28); oscDetailGrid slot 31 (col=7, row=3) is never populated (osc_spec_page.h:53,64).",
     ("TUI.json:tab:Osc C", "Overlay Marker oscc right"): "FALSE POSITIVE: 6x6 page-detector sentinel (shell-mpc/overlay/overlay_layout.h:29); oscDetailGrid slot 31 (col=7, row=3) is never populated (osc_spec_page.h:53,64).",
-    ("TUI.json:tab:Sub", "Overlay Marker oscsub right"): "FALSE POSITIVE: 6x6 page-detector sentinel (shell-mpc/overlay/overlay_layout.h:30); oscDetailGrid slot 31 (col=7, row=3) is never populated (osc_spec_page.h:53,64).",
+    ("TUI.json:tab:Osc D", "Overlay Marker oscd right"): "FALSE POSITIVE: 6x6 page-detector sentinel (shell-mpc/overlay/overlay_layout.h:30); oscDetailGrid slot 31 (col=7, row=3) is never populated (osc_spec_page.h:53,64).",
     ("TUI.json:tab:Noise", "Overlay Marker oscnoise right"): "FALSE POSITIVE: 6x6 page-detector sentinel (shell-mpc/overlay/overlay_layout.h:31); oscDetailGrid slot 31 (col=7, row=3) is never populated (osc_spec_page.h:53,64).",
     ("defs_fx.json:fxNativeGalleryCard", "name"): "DEFERRED REAL (LABEL-OVERLAP-AUDIT-2026-11-28.md): opaque card button fx_chain_gallery_card.png; needs Button->Image+actions refactor.",
     ("defs_lfo.json:lfoDetailRow", "name"): "DEFERRED REAL (LABEL-OVERLAP-AUDIT-2026-11-28.md): opaque button native_action_e4feb6764923e3caf30d.png; needs Button->Image+actions refactor.",
@@ -602,6 +606,9 @@ def tui_semantics(page, schema, skins, findings, sources=None):
     def check_handle(handle, path, owner):
         if not isinstance(handle, str):
             return
+        for match in re.finditer(r"\bParameter (\d+)\b", handle):
+            if int(match[1]) >= SKIN_PARAM_MAX:
+                findings.error(path, f"Parameter {match[1]} is at or above host skin limit {SKIN_PARAM_MAX}: '{handle}'")
         if not proven.match(handle):
             if anyform.match(handle):
                 form = re.sub(r"\d+", "N", handle)

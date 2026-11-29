@@ -13,8 +13,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SKIN = ROOT / "skin"
 
-# the settings view (Parameter 2978): 4 wavetable, 5 sample, 6 granular, 7 spectral, 8 multisample; the warp mask (Parameter 3003): bit 0 warp 1 applies, bit 1 warp 2
-VIEWS = (4, 5, 6, 7, 8)
+# the settings view (Parameter 2978): 4 wavetable, 5 sample, 6 granular, 7 spectral, 8 multisample, 9 sub; the warp mask (Parameter 3003): bit 0 warp 1 applies, bit 1 warp 2
+VIEWS = (4, 5, 6, 7, 8, 9)
 ZONES = {
     "header": (0, 0, 1280, 56),
     "left": (8, 64, 252, 200),
@@ -56,7 +56,11 @@ def _visible(entry, view, mask):
                 return False
         if gate == "TrackWtGate" and view != 4:
             return False
-        if gate == "TrackOtherGate" and view == 4:
+        if gate == "TrackOtherGate" and not 5 <= view <= 8:
+            return False
+        if gate == "TuneOtherGate" and view == 9:
+            return False
+        if gate == "TuneSubGate" and view != 9:
             return False
     return True
 
@@ -149,7 +153,7 @@ class OscAbcLayoutTests(unittest.TestCase):
             self.assertTrue(_inside(ZONES["display"], b))
             self.assertEqual(b[0] + b[2] // 2, dx + dw // 2)
         for tab in self.tui["pageData"]["tabs"]:
-            if tab["tabName"] in ("Osc A", "Osc B", "Osc C"):
+            if tab["tabName"] in ("Osc A", "Osc B", "Osc C", "Osc D"):
                 by_name = {c["componentData"]["name"]: _bounds(c) for c in tab["componentDefinition"]["componentsData"]}
                 self.assertEqual(by_name["Native Osc Missing Page"], (dx, dy, dw, 48))
                 self.assertEqual(by_name["Native Osc Message"][0], dx)
@@ -190,6 +194,13 @@ class OscAbcLayoutTests(unittest.TestCase):
             cells = self._blocks(view, 3)
             for handle in handles:
                 self.assertIn(handle, cells, f"view {view}: {handle} is not on the page")
+        # Sub type (view == 9): MONO toggle | PHASE (+ disabled RAND) | disabled WARP 1 | disabled WARP 2, disabled FRAME & MAP
+        sub_cells = self._blocks(9, 0)
+        self.assertEqual(sub_cells["OscX18"], ("oscNativeBlock_toggle_310x120", (cols[0], row_y, 310, 120)))
+        self.assertEqual(sub_cells["OscAbc13"], ("oscNativeBlock_dial_uni_off_310x120", (cols[1], row_y, 310, 120)))
+        self.assertEqual(sub_cells["OscAbc8"], ("oscNativeBlock_dial_choice_310x120_disabled", (cols[2], row_y, 310, 120)))
+        self.assertEqual(sub_cells["OscAbc10"], ("oscNativeBlock_dial_choice_310x120_disabled", (cols[3], row_y, 310, 120)))
+        self.assertEqual(sub_cells["OscAbc12"], ("oscNativeSetting_dial_uni_side_176x64_disabled", (1096, 64, 176, 64)))
         # granular: GRAIN (DENS, LENGTH) | RANDOM (OFFSET, DIR) | WARP type | PITCH in the one bottom row
         cells = self._blocks(6, 3)
         self.assertEqual(cells["OscAbc13"], (k2, (cols[0], row_y, 310, 120)))
@@ -197,10 +208,11 @@ class OscAbcLayoutTests(unittest.TestCase):
         self.assertEqual(cells["OscAbc8"][1], (cols[2], 531, 300, 58))
         self.assertEqual(cells["OscAbc17"], ("oscNativeSetting_dial_uni_side_176x64", (cols[3], 528, 176, 64)))
         # every dial block stands in the one-row 4-column bottom band with 8 px gaps
+        row_defs = (k2c, k1off, k2, k1c, "oscNativeBlock_toggle_310x120", "oscNativeBlock_dial_uni_off_310x120", "oscNativeBlock_dial_choice_310x120_disabled")
         for view in VIEWS:
             for mask in range(4):
                 for typ, b in self._blocks(view, mask).values():
-                    if typ in (k2c, k1off, k2, k1c):
+                    if typ in row_defs:
                         self.assertEqual((b[1], b[2], b[3]), (row_y, 310, 120))
                         self.assertIn(b[0], cols)
         for i in range(3):
@@ -208,17 +220,21 @@ class OscAbcLayoutTests(unittest.TestCase):
         # left column 2 x 3 grid: LEVEL | PAN, OCT | SEM, FIN | CRS
         level = {e["componentData"]["name"]: _bounds(e) for e in self.defs["oscNativeLevelLayer"]["componentsData"]}
         pan = {e["componentData"]["name"]: _bounds(e) for e in self.defs["oscNativePanLayer"]["componentsData"]}
-        self.assertEqual(level["Osc Native Level Osc B"], (8, 64, 122, 64))
-        self.assertEqual(pan["Osc Native Pan Osc C"], (138, 64, 122, 64))
+        for lbl in ("Osc A", "Osc B", "Osc C", "Osc D"):
+            self.assertEqual(level[f"Osc Native Level {lbl}"], (8, 64, 122, 64))
+            self.assertEqual(pan[f"Osc Native Pan {lbl}"], (138, 64, 122, 64))
         tune_entries = self.defs["oscNativeTune"]["componentsData"]
         tune = {e["componentData"]["name"]: _bounds(e) for e in tune_entries if not e["componentData"]["name"].startswith("tune_track")}
         self.assertEqual(tune["tune_oct"], (8, 160, 122, 48))
         self.assertEqual(tune["tune_sem"], (138, 160, 122, 48))
+        self.assertEqual(tune["tune_sem_disabled"], (138, 160, 122, 48))
         self.assertEqual(tune["tune_fin"], (8, 216, 122, 48))
+        self.assertEqual(tune["tune_fin_disabled"], (8, 216, 122, 48))
         self.assertEqual(tune["tune_crs"], (138, 216, 122, 48))
         tracks = [(_bounds(e), e["bounds"].get("additionalInvalidatingHandles", [])) for e in tune_entries if e["componentData"]["name"].startswith("tune_track")]
         self.assertIn(((1096, 192, 125, 48), ["TrackWtGate"]), tracks)
         self.assertIn(((1096, 136, 125, 48), ["TrackOtherGate"]), tracks)
+        self.assertIn(((1096, 192, 125, 48), ["TuneSubGate"]), tracks)
         self.assertNotIn("tune_more", tune)
         # touch targets: left tune grid, header buttons, right column controls all >= 40 px high
         for k in ("tune_oct", "tune_sem", "tune_fin", "tune_crs"):
@@ -346,11 +362,18 @@ class OscAbcLayoutTests(unittest.TestCase):
                 self.assertTrue(just.startswith("left"), f"{key}: {name} label is '{just}'")
         self.assertGreater(checked, 4)
 
-    def test_sub_and_noise_are_unchanged(self):
-        self.assertEqual(_sub_noise_signature(self.defs, self.tui), SUB_NOISE_SHA256)
+    def test_noise_kept_and_osc_d_replaces_sub(self):
         pan = {e["componentData"]["name"]: _bounds(e) for e in self.defs["oscNativePanLayer"]["componentsData"]}
-        self.assertEqual(pan["Osc Native Pan Sub"], (864, 580, 202, 48))
+        self.assertNotIn("Osc Native Pan Sub", pan)
+        self.assertIn("Osc Native Pan Osc D", pan)
         self.assertEqual(pan["Osc Native Pan Noise"], (864, 580, 202, 48))
+        self.assertNotIn("oscHeaderSub", self.defs)
+        tabs = {t["tabName"]: t for t in self.tui["pageData"]["tabs"]}
+        self.assertNotIn("Sub", tabs)
+        self.assertEqual((tabs["Osc D"]["fnKeyIndex"], tabs["Osc D"]["fnKeySubIndex"]), (1, 3))
+        osca = [c["componentData"]["type"] for c in tabs["Osc A"]["componentDefinition"]["componentsData"]]
+        oscd = [c["componentData"]["type"] for c in tabs["Osc D"]["componentDefinition"]["componentsData"]]
+        self.assertEqual(osca, oscd)
 
 
 if __name__ == "__main__":

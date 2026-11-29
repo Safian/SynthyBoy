@@ -1428,10 +1428,10 @@
    {
     "key": "Parameter 2876",
     "value": [
-     "Sub",
      "Osc A",
      "Osc B",
      "Osc C",
+     "Osc D",
      "Noise"
     ]
    },
@@ -1566,7 +1566,8 @@
      "Multisample",
      "Sample",
      "Granular",
-     "Spectral"
+     "Spectral",
+     "Sub"
     ]
    },
    {
@@ -1625,27 +1626,27 @@
      "AM from Osc 2",
      "AM from Osc 3",
      "FM Thru-Zero from Noise",
-     "FM Thru-Zero from Sub",
+     "FM Thru-Zero from Osc 4",
      "FM Thru-Zero from Filter 1",
      "FM Thru-Zero from Filter 2",
      "FM Exp from Noise",
-     "FM Exp from Sub",
+     "FM Exp from Osc 4",
      "FM Exp from Filter 1",
      "FM Exp from Filter 2",
      "FM Linear from Noise",
-     "FM Linear from Sub",
+     "FM Linear from Osc 4",
      "FM Linear from Filter 1",
      "FM Linear from Filter 2",
      "PD from Noise",
-     "PD from Sub",
+     "PD from Osc 4",
      "PD from Filter 1",
      "PD from Filter 2",
      "AM from Noise",
-     "AM from Sub",
+     "AM from Osc 4",
      "AM from Filter 1",
      "AM from Filter 2",
      "RM from Noise",
-     "RM from Sub",
+     "RM from Osc 4",
      "RM from Filter 1",
      "RM from Filter 2",
      "Spectral Comb",
@@ -1729,27 +1730,27 @@
      "AM from Osc 2",
      "AM from Osc 3",
      "FM Thru-Zero from Noise",
-     "FM Thru-Zero from Sub",
+     "FM Thru-Zero from Osc 4",
      "FM Thru-Zero from Filter 1",
      "FM Thru-Zero from Filter 2",
      "FM Exp from Noise",
-     "FM Exp from Sub",
+     "FM Exp from Osc 4",
      "FM Exp from Filter 1",
      "FM Exp from Filter 2",
      "FM Linear from Noise",
-     "FM Linear from Sub",
+     "FM Linear from Osc 4",
      "FM Linear from Filter 1",
      "FM Linear from Filter 2",
      "PD from Noise",
-     "PD from Sub",
+     "PD from Osc 4",
      "PD from Filter 1",
      "PD from Filter 2",
      "AM from Noise",
-     "AM from Sub",
+     "AM from Osc 4",
      "AM from Filter 1",
      "AM from Filter 2",
      "RM from Noise",
-     "RM from Sub",
+     "RM from Osc 4",
      "RM from Filter 1",
      "RM from Filter 2",
      "Spectral Comb",
@@ -1921,7 +1922,8 @@
      "PWM Sweep",
      "Bell Partials",
      "Preset table",
-     "Saw Down"
+     "Saw Down",
+     "Sub"
     ]
    },
    {
@@ -1996,27 +1998,27 @@
      "AM from Osc 2",
      "AM from Osc 3",
      "FM Thru-Zero from Noise",
-     "FM Thru-Zero from Sub",
+     "FM Thru-Zero from Osc 4",
      "FM Thru-Zero from Filter 1",
      "FM Thru-Zero from Filter 2",
      "FM Exp from Noise",
-     "FM Exp from Sub",
+     "FM Exp from Osc 4",
      "FM Exp from Filter 1",
      "FM Exp from Filter 2",
      "FM Linear from Noise",
-     "FM Linear from Sub",
+     "FM Linear from Osc 4",
      "FM Linear from Filter 1",
      "FM Linear from Filter 2",
      "PD from Noise",
-     "PD from Sub",
+     "PD from Osc 4",
      "PD from Filter 1",
      "PD from Filter 2",
      "AM from Noise",
-     "AM from Sub",
+     "AM from Osc 4",
      "AM from Filter 1",
      "AM from Filter 2",
      "RM from Noise",
-     "RM from Sub",
+     "RM from Osc 4",
      "RM from Filter 1",
      "RM from Filter 2",
      "Spectral Comb",
@@ -2075,7 +2077,7 @@
      "OSC A",
      "OSC B",
      "OSC C",
-     "SUB / NOISE",
+     "OSC D / NOISE",
      "FILTER 1",
      "FILTER 2",
      "ENVELOPES",
@@ -2251,10 +2253,10 @@
    {
     "key": "Parameter 2676",
     "value": [
-     "Sub",
      "Osc A",
      "Osc B",
      "Osc C",
+     "Osc D",
      "Noise"
     ]
    },
@@ -2285,14 +2287,27 @@
     ]
    },
    {
+    "key": "Parameter 3304",
+    "value": [
+     "Filter 1",
+     "Filter 2",
+     "Filter 1+2",
+     "Effects",
+     "Direct Out",
+     "Filter blend",
+     "None",
+     "Routing controls"
+    ]
+   },
+   {
     "key": "Parameter 3305",
     "value": [
-     "Sine",
-     "Rounded Rect",
-     "Triangle",
-     "Saw",
-     "Square",
-     "Pulse"
+     "Wavetable",
+     "Multisample",
+     "Sample",
+     "Granular",
+     "Spectral",
+     "Sub"
     ]
    },
    {
@@ -2302,7 +2317,8 @@
      "Multisample",
      "Sample",
      "Granular",
-     "Spectral"
+     "Spectral",
+     "Sub"
     ]
    },
    {
@@ -2325,7 +2341,8 @@
      "Multisample",
      "Sample",
      "Granular",
-     "Spectral"
+     "Spectral",
+     "Sub"
     ]
    },
    {
@@ -2348,7 +2365,8 @@
      "Multisample",
      "Sample",
      "Granular",
-     "Spectral"
+     "Spectral",
+     "Sub"
     ]
    },
    {
@@ -2538,127 +2556,21 @@
    {
     "key": "Parameter 3763",
     "value": [
-     "NONE",
-     "Env 1",
-     "Env 2",
-     "Env 3",
-     "Env 4",
-     "Env 5",
-     "Env 6",
-     "LFO 1",
-     "LFO 2",
-     "LFO 3",
-     "LFO 4",
-     "LFO 5",
-     "LFO 6",
-     "LFO 7",
-     "LFO 8",
-     "Random LFO 1",
-     "Random LFO 2",
-     "Random LFO 3",
-     "Random LFO 4",
-     "Macro 1",
-     "Macro 2",
-     "Macro 3",
-     "Macro 4",
-     "Velocity",
-     "Note",
-     "Aftertouch",
-     "Pitch Wheel",
-     "Mod Wheel",
-     "Random per Note",
-     "Macro 5",
-     "Macro 6",
-     "Macro 7",
-     "Macro 8",
-     "LFO 9",
-     "LFO 10",
-     "Lift",
-     "Slide",
-     "Oct Note",
-     "Poly Aftertouch",
-     "Stereo",
-     "Voice Index",
-     "Voice Mod 1",
-     "Voice Mod 2",
      "Oscillator A",
      "Oscillator B",
      "Oscillator C",
-     "Noise",
-     "Sub",
-     "Filter 1",
-     "Filter 2",
-     "Active Voices",
-     "Note-On Alt 1",
-     "Note-On Alt 2",
-     "Note-On Rand 2",
-     "Note-On Rand (Discrete)",
-     "Release Velocity",
-     "Expression X",
-     "Fixed"
+     "Oscillator D",
+     "Noise"
     ]
    },
    {
     "key": "Parameter 3764",
     "value": [
-     "ADD SOURCE",
-     "Env 1",
-     "Env 2",
-     "Env 3",
-     "Env 4",
-     "Env 5",
-     "Env 6",
-     "LFO 1",
-     "LFO 2",
-     "LFO 3",
-     "LFO 4",
-     "LFO 5",
-     "LFO 6",
-     "LFO 7",
-     "LFO 8",
-     "Random LFO 1",
-     "Random LFO 2",
-     "Random LFO 3",
-     "Random LFO 4",
-     "Macro 1",
-     "Macro 2",
-     "Macro 3",
-     "Macro 4",
-     "Velocity",
-     "Note",
-     "Aftertouch",
-     "Pitch Wheel",
-     "Mod Wheel",
-     "Random per Note",
-     "Macro 5",
-     "Macro 6",
-     "Macro 7",
-     "Macro 8",
-     "LFO 9",
-     "LFO 10",
-     "Lift",
-     "Slide",
-     "Oct Note",
-     "Poly Aftertouch",
-     "Stereo",
-     "Voice Index",
-     "Voice Mod 1",
-     "Voice Mod 2",
      "Oscillator A",
      "Oscillator B",
      "Oscillator C",
-     "Noise",
-     "Sub",
-     "Filter 1",
-     "Filter 2",
-     "Active Voices",
-     "Note-On Alt 1",
-     "Note-On Alt 2",
-     "Note-On Rand 2",
-     "Note-On Rand (Discrete)",
-     "Release Velocity",
-     "Expression X",
-     "Fixed"
+     "Oscillator D",
+     "Noise"
     ]
    },
    {
@@ -2699,8 +2611,8 @@
      "Oscillator 1",
      "Oscillator 2",
      "Oscillator 3",
-     "Sub",
-     "Mod Matrix"
+     "Mod Matrix",
+     "Osc 4"
     ]
    },
    {
@@ -3844,20 +3756,6 @@
     "key": "Parameter 3800",
     "value": [
      "TARGET",
-     "Sub Octave",
-     "Sub Coarse",
-     "Sub Level",
-     "Sub Pan",
-     "Sub Filter Blend",
-     "Sub Bus 1 Send",
-     "Sub Bus 2 Send",
-     "Sub Phase"
-    ]
-   },
-   {
-    "key": "Parameter 3801",
-    "value": [
-     "TARGET",
      "Mod 01 Amount",
      "Mod 02 Amount",
      "Mod 03 Amount",
@@ -4179,6 +4077,70 @@
      "Mod 64 Delay",
      "Mod 64 Delay (Beats)"
     ]
+   },
+   {
+    "key": "Parameter 3801",
+    "value": [
+     "TARGET",
+     "Osc 4 Level",
+     "Osc 4 Pan",
+     "Osc 4 Transpose",
+     "Osc 4 Tune",
+     "Osc 4 Frame",
+     "Osc 4 Unison Frame Spread",
+     "Osc 4 Phase",
+     "Osc 4 Random Phase",
+     "Osc 4 Unison Voices",
+     "Osc 4 Unison Detune",
+     "Osc 4 Unison Detune Curve",
+     "Osc 4 Unison Stereo Spread",
+     "Osc 4 Unison Blend",
+     "Osc 4 Morph Amount",
+     "Osc 4 Morph Spread",
+     "Osc 4 Warp Amount",
+     "Osc 4 Warp Phase",
+     "Osc 4 Warp Spread",
+     "Osc 4 Sample Scan",
+     "Osc 4 Sample Unison Start",
+     "Osc 4 Sample Unison Span",
+     "Osc 4 Warp 2 Amount",
+     "Osc 4 Warp 2 Phase",
+     "Osc 4 Warp 2 Spread",
+     "Osc 4 Filter Blend",
+     "Osc 4 Bus 1 Send",
+     "Osc 4 Bus 2 Send",
+     "Osc 4 Pitch Coarse",
+     "Osc 4 Fixed Pitch",
+     "Osc 4 Unison Range",
+     "Osc 4 Unison Blend Shape",
+     "Osc 4 Sample Slice Select",
+     "Osc 4 Grain Window Amount",
+     "Osc 4 Grain Window Skew",
+     "Osc 4 Grain Density",
+     "Osc 4 Grain Length",
+     "Osc 4 Grain Length Percent",
+     "Osc 4 Grain Position",
+     "Osc 4 Grain Random Offset",
+     "Osc 4 Grain Random Direction",
+     "Osc 4 Grain Random Pitch",
+     "Osc 4 Grain Random Length",
+     "Osc 4 Grain Random Pan",
+     "Osc 4 Grain Random Level",
+     "Osc 4 Grain Random Window",
+     "Osc 4 Grain Random Skew",
+     "Osc 4 Grain Random Warp",
+     "Osc 4 Grain Random Warp 2",
+     "Osc 4 Grain Y Position",
+     "Osc 4 Spectral Freq Lo",
+     "Osc 4 Spectral Freq Hi",
+     "Osc 4 Spectral Filter Cut",
+     "Osc 4 Spectral Filter Mix",
+     "Osc 4 Spectral Frequency Shift",
+     "Osc 4 Spectral Position",
+     "Osc 4 Spectral Y Position",
+     "Osc 4 Multisample Timbre",
+     "Osc 4 Spectral Filter Wavetable Frame"
+    ]
    }
   ],
   "info": {
@@ -4215,43 +4177,6 @@
        "componentData": {
         "version": 1,
         "name": "Play Osc Select",
-        "type": "playOscHeaderSelectorW360",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 2676"
-         },
-         {
-          "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 3902"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "62 10 360 56",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675",
-         "IndexedEnabling/0/5/Parameter 2676"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Play Osc Select Routed",
         "type": "playOscHeaderSelectorRoutedW288",
         "data": {
          "version": 1,
@@ -4279,8 +4204,7 @@
         "boundsType": "Absolute",
         "bounds": "62 10 288 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675",
-         "RangedEnabling/1/4/5/Parameter 2676"
+         "RangedEnabling/0/18/33/Parameter 2675"
         ]
        }
       },
@@ -4634,7 +4558,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Play Native OSC Sub power",
+        "name": "Play Native OSC Osc A power",
         "type": "Button",
         "data": {
          "version": 2,
@@ -4652,6 +4576,14 @@
          {
           "key": "Data",
           "value": "Parameter 3303"
+         },
+         {
+          "key": "NativeActiveGate0",
+          "value": "IndexedEnabling/0/2/Parameter 3303"
+         },
+         {
+          "key": "NativeActiveGate1",
+          "value": "IndexedEnabling/1/2/Parameter 3303"
          }
         ]
        },
@@ -4663,7 +4595,7 @@
         "boundsType": "Absolute",
         "bounds": "6 10 56 56",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/9/Parameter 3302",
+         "RangedEnabling/1/2/10/Parameter 3302",
          "IndexedEnabling/0/5/Parameter 2676",
          "RangedEnabling/0/18/33/Parameter 2675"
         ]
@@ -4673,8 +4605,8 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Play Native OSC Sub first",
-        "type": "NativeActive playSubWaveTitled",
+        "name": "Play Native OSC Osc A first",
+        "type": "NativeActive playOscTypeTitled",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -4688,8 +4620,50 @@
           "value": "Parameter 3305"
          },
          {
-          "key": "Caption",
-          "value": "WithName[WAVE]/Parameter 3305"
+          "key": "NativeActiveGate0",
+          "value": "IndexedEnabling/0/2/Parameter 3303"
+         },
+         {
+          "key": "NativeActiveGate1",
+          "value": "IndexedEnabling/1/2/Parameter 3303"
+         },
+         {
+          "key": "ListOpen",
+          "value": "ResetOnGestureEnd/Parameter 3902"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Children",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "14 439 200 60",
+        "additionalInvalidatingHandles": [
+         "RangedEnabling/1/2/10/Parameter 3302",
+         "IndexedEnabling/0/5/Parameter 2676",
+         "RangedEnabling/0/18/33/Parameter 2675"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Play Native OSC Osc A routing",
+        "type": "NativeActive playOscRouteHeader",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 3304"
          },
          {
           "key": "NativeActiveGate0",
@@ -4711,10 +4685,11 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "14 439 284 60",
+        "bounds": "350 10 72 56",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/9/Parameter 3302",
+         "RangedEnabling/1/2/10/Parameter 3302",
          "IndexedEnabling/0/5/Parameter 2676",
+         "RangedEnabling/1/2/10/Parameter 3302",
          "RangedEnabling/0/18/33/Parameter 2675"
         ]
        }
@@ -4723,8 +4698,8 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Play Native OSC Sub second",
-        "type": "NativeActive playOscNumberField116",
+        "name": "Play Native OSC Osc A second",
+        "type": "NativeActive playOscSourceTitled",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -4738,8 +4713,51 @@
           "value": "Parameter 3306"
          },
          {
-          "key": "Caption",
-          "value": "WithName[OCT]/Parameter 3306"
+          "key": "NativeActiveGate0",
+          "value": "IndexedEnabling/0/2/Parameter 3303"
+         },
+         {
+          "key": "NativeActiveGate1",
+          "value": "IndexedEnabling/1/2/Parameter 3303"
+         },
+         {
+          "key": "ListOpen",
+          "value": "ResetOnGestureEnd/Parameter 3902"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Children",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "222 439 200 60",
+        "additionalInvalidatingHandles": [
+         "RangedEnabling/1/2/10/Parameter 3302",
+         "IndexedEnabling/0/5/Parameter 2676",
+         "IndexedEnabling/1/10/Parameter 3302",
+         "RangedEnabling/0/18/33/Parameter 2675"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Play Native OSC Osc A second",
+        "type": "NativeActive playOscSourceTitled",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 3306"
          },
          {
           "key": "NativeActiveGate0",
@@ -4761,10 +4779,11 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "306 451 116 56",
+        "bounds": "222 439 200 60",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/9/Parameter 3302",
+         "RangedEnabling/1/2/10/Parameter 3302",
          "IndexedEnabling/0/5/Parameter 2676",
+         "IndexedEnabling/2/10/Parameter 3302",
          "RangedEnabling/0/18/33/Parameter 2675"
         ]
        }
@@ -4773,7 +4792,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Play Native OSC Sub pan",
+        "name": "Play Native OSC Osc A pan",
         "type": "NativeActive playOscPan56",
         "data": {
          "version": 1,
@@ -4809,7 +4828,7 @@
         "boundsType": "Absolute",
         "bounds": "14 524 200 94",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/9/Parameter 3302",
+         "RangedEnabling/1/2/10/Parameter 3302",
          "IndexedEnabling/0/5/Parameter 2676",
          "RangedEnabling/0/18/33/Parameter 2675"
         ]
@@ -4819,8 +4838,8 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Play Native OSC Sub level",
-        "type": "NativeActive playSubLevel56",
+        "name": "Play Native OSC Osc A level",
+        "type": "NativeActive playOscLevel56",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -4855,7 +4874,7 @@
         "boundsType": "Absolute",
         "bounds": "222 524 200 94",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/9/Parameter 3302",
+         "RangedEnabling/1/2/10/Parameter 3302",
          "IndexedEnabling/0/5/Parameter 2676",
          "RangedEnabling/0/18/33/Parameter 2675"
         ]
@@ -4865,7 +4884,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Play Native OSC Osc A power",
+        "name": "Play Native OSC Osc B power",
         "type": "Button",
         "data": {
          "version": 2,
@@ -4883,6 +4902,14 @@
          {
           "key": "Data",
           "value": "Parameter 3309"
+         },
+         {
+          "key": "NativeActiveGate0",
+          "value": "IndexedEnabling/0/2/Parameter 3309"
+         },
+         {
+          "key": "NativeActiveGate1",
+          "value": "IndexedEnabling/1/2/Parameter 3309"
          }
         ]
        },
@@ -4894,7 +4921,7 @@
         "boundsType": "Absolute",
         "bounds": "6 10 56 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/2/3/9/Parameter 3302",
+         "RangedEnabling/3/4/10/Parameter 3302",
          "IndexedEnabling/1/5/Parameter 2676",
          "RangedEnabling/0/18/33/Parameter 2675"
         ]
@@ -4904,7 +4931,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Play Native OSC Osc A first",
+        "name": "Play Native OSC Osc B first",
         "type": "NativeActive playOscTypeTitled",
         "data": {
          "version": 1,
@@ -4940,7 +4967,7 @@
         "boundsType": "Absolute",
         "bounds": "14 439 200 60",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/2/3/9/Parameter 3302",
+         "RangedEnabling/3/4/10/Parameter 3302",
          "IndexedEnabling/1/5/Parameter 2676",
          "RangedEnabling/0/18/33/Parameter 2675"
         ]
@@ -4950,7 +4977,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Play Native OSC Osc A routing",
+        "name": "Play Native OSC Osc B routing",
         "type": "NativeActive playOscRouteHeader",
         "data": {
          "version": 1,
@@ -4986,9 +5013,9 @@
         "boundsType": "Absolute",
         "bounds": "350 10 72 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/2/3/9/Parameter 3302",
+         "RangedEnabling/3/4/10/Parameter 3302",
          "IndexedEnabling/1/5/Parameter 2676",
-         "RangedEnabling/2/3/9/Parameter 3302",
+         "RangedEnabling/3/4/10/Parameter 3302",
          "RangedEnabling/0/18/33/Parameter 2675"
         ]
        }
@@ -4997,7 +5024,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Play Native OSC Osc A second",
+        "name": "Play Native OSC Osc B second",
         "type": "NativeActive playOscSourceTitled",
         "data": {
          "version": 1,
@@ -5033,9 +5060,9 @@
         "boundsType": "Absolute",
         "bounds": "222 439 200 60",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/2/3/9/Parameter 3302",
+         "RangedEnabling/3/4/10/Parameter 3302",
          "IndexedEnabling/1/5/Parameter 2676",
-         "IndexedEnabling/2/9/Parameter 3302",
+         "IndexedEnabling/3/10/Parameter 3302",
          "RangedEnabling/0/18/33/Parameter 2675"
         ]
        }
@@ -5044,7 +5071,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Play Native OSC Osc A second",
+        "name": "Play Native OSC Osc B second",
         "type": "NativeActive playOscSourceTitled",
         "data": {
          "version": 1,
@@ -5080,9 +5107,9 @@
         "boundsType": "Absolute",
         "bounds": "222 439 200 60",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/2/3/9/Parameter 3302",
+         "RangedEnabling/3/4/10/Parameter 3302",
          "IndexedEnabling/1/5/Parameter 2676",
-         "IndexedEnabling/3/9/Parameter 3302",
+         "IndexedEnabling/4/10/Parameter 3302",
          "RangedEnabling/0/18/33/Parameter 2675"
         ]
        }
@@ -5091,7 +5118,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Play Native OSC Osc A pan",
+        "name": "Play Native OSC Osc B pan",
         "type": "NativeActive playOscPan56",
         "data": {
          "version": 1,
@@ -5127,7 +5154,7 @@
         "boundsType": "Absolute",
         "bounds": "14 524 200 94",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/2/3/9/Parameter 3302",
+         "RangedEnabling/3/4/10/Parameter 3302",
          "IndexedEnabling/1/5/Parameter 2676",
          "RangedEnabling/0/18/33/Parameter 2675"
         ]
@@ -5137,7 +5164,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Play Native OSC Osc A level",
+        "name": "Play Native OSC Osc B level",
         "type": "NativeActive playOscLevel56",
         "data": {
          "version": 1,
@@ -5173,7 +5200,7 @@
         "boundsType": "Absolute",
         "bounds": "222 524 200 94",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/2/3/9/Parameter 3302",
+         "RangedEnabling/3/4/10/Parameter 3302",
          "IndexedEnabling/1/5/Parameter 2676",
          "RangedEnabling/0/18/33/Parameter 2675"
         ]
@@ -5183,7 +5210,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Play Native OSC Osc B power",
+        "name": "Play Native OSC Osc C power",
         "type": "Button",
         "data": {
          "version": 2,
@@ -5201,6 +5228,14 @@
          {
           "key": "Data",
           "value": "Parameter 3315"
+         },
+         {
+          "key": "NativeActiveGate0",
+          "value": "IndexedEnabling/0/2/Parameter 3315"
+         },
+         {
+          "key": "NativeActiveGate1",
+          "value": "IndexedEnabling/1/2/Parameter 3315"
          }
         ]
        },
@@ -5212,7 +5247,7 @@
         "boundsType": "Absolute",
         "bounds": "6 10 56 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/4/5/9/Parameter 3302",
+         "RangedEnabling/5/6/10/Parameter 3302",
          "IndexedEnabling/2/5/Parameter 2676",
          "RangedEnabling/0/18/33/Parameter 2675"
         ]
@@ -5222,7 +5257,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Play Native OSC Osc B first",
+        "name": "Play Native OSC Osc C first",
         "type": "NativeActive playOscTypeTitled",
         "data": {
          "version": 1,
@@ -5258,7 +5293,7 @@
         "boundsType": "Absolute",
         "bounds": "14 439 200 60",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/4/5/9/Parameter 3302",
+         "RangedEnabling/5/6/10/Parameter 3302",
          "IndexedEnabling/2/5/Parameter 2676",
          "RangedEnabling/0/18/33/Parameter 2675"
         ]
@@ -5268,7 +5303,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Play Native OSC Osc B routing",
+        "name": "Play Native OSC Osc C routing",
         "type": "NativeActive playOscRouteHeader",
         "data": {
          "version": 1,
@@ -5304,9 +5339,9 @@
         "boundsType": "Absolute",
         "bounds": "350 10 72 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/4/5/9/Parameter 3302",
+         "RangedEnabling/5/6/10/Parameter 3302",
          "IndexedEnabling/2/5/Parameter 2676",
-         "RangedEnabling/4/5/9/Parameter 3302",
+         "RangedEnabling/5/6/10/Parameter 3302",
          "RangedEnabling/0/18/33/Parameter 2675"
         ]
        }
@@ -5315,7 +5350,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Play Native OSC Osc B second",
+        "name": "Play Native OSC Osc C second",
         "type": "NativeActive playOscSourceTitled",
         "data": {
          "version": 1,
@@ -5351,9 +5386,9 @@
         "boundsType": "Absolute",
         "bounds": "222 439 200 60",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/4/5/9/Parameter 3302",
+         "RangedEnabling/5/6/10/Parameter 3302",
          "IndexedEnabling/2/5/Parameter 2676",
-         "IndexedEnabling/4/9/Parameter 3302",
+         "IndexedEnabling/5/10/Parameter 3302",
          "RangedEnabling/0/18/33/Parameter 2675"
         ]
        }
@@ -5362,7 +5397,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Play Native OSC Osc B second",
+        "name": "Play Native OSC Osc C second",
         "type": "NativeActive playOscSourceTitled",
         "data": {
          "version": 1,
@@ -5398,9 +5433,9 @@
         "boundsType": "Absolute",
         "bounds": "222 439 200 60",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/4/5/9/Parameter 3302",
+         "RangedEnabling/5/6/10/Parameter 3302",
          "IndexedEnabling/2/5/Parameter 2676",
-         "IndexedEnabling/5/9/Parameter 3302",
+         "IndexedEnabling/6/10/Parameter 3302",
          "RangedEnabling/0/18/33/Parameter 2675"
         ]
        }
@@ -5409,7 +5444,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Play Native OSC Osc B pan",
+        "name": "Play Native OSC Osc C pan",
         "type": "NativeActive playOscPan56",
         "data": {
          "version": 1,
@@ -5445,7 +5480,7 @@
         "boundsType": "Absolute",
         "bounds": "14 524 200 94",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/4/5/9/Parameter 3302",
+         "RangedEnabling/5/6/10/Parameter 3302",
          "IndexedEnabling/2/5/Parameter 2676",
          "RangedEnabling/0/18/33/Parameter 2675"
         ]
@@ -5455,7 +5490,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Play Native OSC Osc B level",
+        "name": "Play Native OSC Osc C level",
         "type": "NativeActive playOscLevel56",
         "data": {
          "version": 1,
@@ -5491,7 +5526,7 @@
         "boundsType": "Absolute",
         "bounds": "222 524 200 94",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/4/5/9/Parameter 3302",
+         "RangedEnabling/5/6/10/Parameter 3302",
          "IndexedEnabling/2/5/Parameter 2676",
          "RangedEnabling/0/18/33/Parameter 2675"
         ]
@@ -5501,7 +5536,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Play Native OSC Osc C power",
+        "name": "Play Native OSC Osc D power",
         "type": "Button",
         "data": {
          "version": 2,
@@ -5519,6 +5554,14 @@
          {
           "key": "Data",
           "value": "Parameter 3321"
+         },
+         {
+          "key": "NativeActiveGate0",
+          "value": "IndexedEnabling/0/2/Parameter 3321"
+         },
+         {
+          "key": "NativeActiveGate1",
+          "value": "IndexedEnabling/1/2/Parameter 3321"
          }
         ]
        },
@@ -5530,7 +5573,7 @@
         "boundsType": "Absolute",
         "bounds": "6 10 56 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/6/7/9/Parameter 3302",
+         "RangedEnabling/7/8/10/Parameter 3302",
          "IndexedEnabling/3/5/Parameter 2676",
          "RangedEnabling/0/18/33/Parameter 2675"
         ]
@@ -5540,7 +5583,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Play Native OSC Osc C first",
+        "name": "Play Native OSC Osc D first",
         "type": "NativeActive playOscTypeTitled",
         "data": {
          "version": 1,
@@ -5576,7 +5619,7 @@
         "boundsType": "Absolute",
         "bounds": "14 439 200 60",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/6/7/9/Parameter 3302",
+         "RangedEnabling/7/8/10/Parameter 3302",
          "IndexedEnabling/3/5/Parameter 2676",
          "RangedEnabling/0/18/33/Parameter 2675"
         ]
@@ -5586,7 +5629,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Play Native OSC Osc C routing",
+        "name": "Play Native OSC Osc D routing",
         "type": "NativeActive playOscRouteHeader",
         "data": {
          "version": 1,
@@ -5622,9 +5665,9 @@
         "boundsType": "Absolute",
         "bounds": "350 10 72 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/6/7/9/Parameter 3302",
+         "RangedEnabling/7/8/10/Parameter 3302",
          "IndexedEnabling/3/5/Parameter 2676",
-         "RangedEnabling/6/7/9/Parameter 3302",
+         "RangedEnabling/7/8/10/Parameter 3302",
          "RangedEnabling/0/18/33/Parameter 2675"
         ]
        }
@@ -5633,7 +5676,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Play Native OSC Osc C second",
+        "name": "Play Native OSC Osc D second",
         "type": "NativeActive playOscSourceTitled",
         "data": {
          "version": 1,
@@ -5669,9 +5712,9 @@
         "boundsType": "Absolute",
         "bounds": "222 439 200 60",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/6/7/9/Parameter 3302",
+         "RangedEnabling/7/8/10/Parameter 3302",
          "IndexedEnabling/3/5/Parameter 2676",
-         "IndexedEnabling/6/9/Parameter 3302",
+         "IndexedEnabling/7/10/Parameter 3302",
          "RangedEnabling/0/18/33/Parameter 2675"
         ]
        }
@@ -5680,7 +5723,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Play Native OSC Osc C second",
+        "name": "Play Native OSC Osc D second",
         "type": "NativeActive playOscSourceTitled",
         "data": {
          "version": 1,
@@ -5716,9 +5759,9 @@
         "boundsType": "Absolute",
         "bounds": "222 439 200 60",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/6/7/9/Parameter 3302",
+         "RangedEnabling/7/8/10/Parameter 3302",
          "IndexedEnabling/3/5/Parameter 2676",
-         "IndexedEnabling/7/9/Parameter 3302",
+         "IndexedEnabling/8/10/Parameter 3302",
          "RangedEnabling/0/18/33/Parameter 2675"
         ]
        }
@@ -5727,7 +5770,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Play Native OSC Osc C pan",
+        "name": "Play Native OSC Osc D pan",
         "type": "NativeActive playOscPan56",
         "data": {
          "version": 1,
@@ -5763,7 +5806,7 @@
         "boundsType": "Absolute",
         "bounds": "14 524 200 94",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/6/7/9/Parameter 3302",
+         "RangedEnabling/7/8/10/Parameter 3302",
          "IndexedEnabling/3/5/Parameter 2676",
          "RangedEnabling/0/18/33/Parameter 2675"
         ]
@@ -5773,7 +5816,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Play Native OSC Osc C level",
+        "name": "Play Native OSC Osc D level",
         "type": "NativeActive playOscLevel56",
         "data": {
          "version": 1,
@@ -5809,7 +5852,7 @@
         "boundsType": "Absolute",
         "bounds": "222 524 200 94",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/6/7/9/Parameter 3302",
+         "RangedEnabling/7/8/10/Parameter 3302",
          "IndexedEnabling/3/5/Parameter 2676",
          "RangedEnabling/0/18/33/Parameter 2675"
         ]
@@ -5848,7 +5891,7 @@
         "boundsType": "Absolute",
         "bounds": "6 10 56 56",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/8/9/Parameter 3302",
+         "IndexedEnabling/9/10/Parameter 3302",
          "IndexedEnabling/4/5/Parameter 2676",
          "RangedEnabling/0/18/33/Parameter 2675"
         ]
@@ -5894,7 +5937,7 @@
         "boundsType": "Absolute",
         "bounds": "14 439 200 60",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/8/9/Parameter 3302",
+         "IndexedEnabling/9/10/Parameter 3302",
          "IndexedEnabling/4/5/Parameter 2676",
          "RangedEnabling/0/18/33/Parameter 2675"
         ]
@@ -5940,9 +5983,9 @@
         "boundsType": "Absolute",
         "bounds": "350 10 72 56",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/8/9/Parameter 3302",
+         "IndexedEnabling/9/10/Parameter 3302",
          "IndexedEnabling/4/5/Parameter 2676",
-         "IndexedEnabling/8/9/Parameter 3302",
+         "IndexedEnabling/9/10/Parameter 3302",
          "RangedEnabling/0/18/33/Parameter 2675"
         ]
        }
@@ -5987,9 +6030,9 @@
         "boundsType": "Absolute",
         "bounds": "222 439 200 60",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/8/9/Parameter 3302",
+         "IndexedEnabling/9/10/Parameter 3302",
          "IndexedEnabling/4/5/Parameter 2676",
-         "IndexedEnabling/8/9/Parameter 3302",
+         "IndexedEnabling/9/10/Parameter 3302",
          "RangedEnabling/0/18/33/Parameter 2675"
         ]
        }
@@ -6034,7 +6077,7 @@
         "boundsType": "Absolute",
         "bounds": "14 524 200 94",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/8/9/Parameter 3302",
+         "IndexedEnabling/9/10/Parameter 3302",
          "IndexedEnabling/4/5/Parameter 2676",
          "RangedEnabling/0/18/33/Parameter 2675"
         ]
@@ -6080,7 +6123,7 @@
         "boundsType": "Absolute",
         "bounds": "222 524 200 94",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/8/9/Parameter 3302",
+         "IndexedEnabling/9/10/Parameter 3302",
          "IndexedEnabling/4/5/Parameter 2676",
          "RangedEnabling/0/18/33/Parameter 2675"
         ]
@@ -8941,7 +8984,7 @@
    },
    {
     "version": 1,
-    "tabName": "Sub",
+    "tabName": "Osc D",
     "fnKeyIndex": 1,
     "fnKeySubIndex": 3,
     "componentDefinition": {
@@ -8992,13 +9035,13 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Overlay Marker oscsub left",
+        "name": "Overlay Marker oscd left",
         "type": "Image",
         "data": {
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "overlay_marker_oscsub_left.png"
+         "image": "overlay_marker_oscd_left.png"
         }
        },
        "handle remapping": {
@@ -9018,13 +9061,13 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Overlay Marker oscsub right",
+        "name": "Overlay Marker oscd right",
         "type": "Image",
         "data": {
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "overlay_marker_oscsub_right.png"
+         "image": "overlay_marker_oscd_right.png"
         }
        },
        "handle remapping": {
@@ -9044,7 +9087,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Overlay Instance oscsub",
+        "name": "Overlay Instance oscd",
         "type": "Image",
         "data": {
          "version": 2,
@@ -9112,11 +9155,10 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "84 116 1112 48",
+        "bounds": "268 64 636 48",
         "additionalInvalidatingHandles": [
          "RangedEnabling/0/2/6/Parameter 3334",
-         "RangedEnabling/0/6/8/Parameter 3512",
-         "IndexedEnabling/0/5/Parameter 2876"
+         "RangedEnabling/0/6/8/Parameter 3512"
         ]
        }
       },
@@ -9159,12 +9201,10 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "8 234 1264 40",
+        "bounds": "268 258 636 40",
         "additionalInvalidatingHandles": [
          "RangedEnabling/0/2/6/Parameter 3334",
-         "RangedEnabling/0/6/8/Parameter 3512",
-         "IndexedEnabling/0/4/Parameter 3484",
-         "IndexedEnabling/0/5/Parameter 2876"
+         "RangedEnabling/0/6/8/Parameter 3512"
         ]
        }
       },
@@ -9172,13 +9212,13 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Overlay Background Sentinel oscsub",
+        "name": "Overlay Background Sentinel oscd",
         "type": "Image",
         "data": {
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "sentinel_oscsub.png"
+         "image": "sentinel_oscd.png"
         }
        },
        "handle remapping": {
@@ -16093,7 +16133,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native SUB Strip",
+        "name": "Mixer Native A Strip",
         "type": "mixerStripSourceFrame",
         "data": {
          "version": 1,
@@ -16105,11 +16145,11 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 1562"
+          "value": "Parameter 12"
          },
          {
           "key": "Name",
-          "value": "Parameter 1562"
+          "value": "Parameter 12"
          },
          {
           "key": "Solo",
@@ -16129,7 +16169,7 @@
          },
          {
           "key": "Power",
-          "value": "Parameter 1558"
+          "value": "Parameter 11"
          },
          {
           "key": "Destination",
@@ -16193,7 +16233,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native SUB Strip name",
+        "name": "Mixer Native A Strip name",
         "type": "Label",
         "data": {
          "version": 1,
@@ -16211,7 +16251,7 @@
          },
          "type": "Text",
          "handleName": "Data",
-         "text": "SUB"
+         "text": "A"
         }
        },
        "handle remapping": {
@@ -16219,7 +16259,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 1562"
+          "value": "Parameter 12"
          }
         ]
        },
@@ -16239,7 +16279,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native SUB Strip Solo Visual",
+        "name": "Mixer Native A Strip Solo Visual",
         "type": "Knob",
         "data": {
          "version": 3,
@@ -16268,7 +16308,7 @@
         "boundsType": "Absolute",
         "bounds": "10 28 56 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675"
+         "IndexedEnabling/1/2/Parameter 11"
         ]
        }
       },
@@ -16276,7 +16316,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native SUB Strip Mute Visual",
+        "name": "Mixer Native A Strip Mute Visual",
         "type": "Knob",
         "data": {
          "version": 3,
@@ -16305,7 +16345,7 @@
         "boundsType": "Absolute",
         "bounds": "69 28 56 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675"
+         "IndexedEnabling/1/2/Parameter 11"
         ]
        }
       },
@@ -16313,7 +16353,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native SUB Strip Solo Button",
+        "name": "Mixer Native A Strip Solo Button",
         "type": "Button",
         "data": {
          "version": 2,
@@ -16342,7 +16382,7 @@
         "boundsType": "Absolute",
         "bounds": "10 28 56 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675"
+         "IndexedEnabling/1/2/Parameter 11"
         ]
        }
       },
@@ -16350,7 +16390,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native SUB Strip Mute Button",
+        "name": "Mixer Native A Strip Mute Button",
         "type": "Button",
         "data": {
          "version": 2,
@@ -16379,7 +16419,7 @@
         "boundsType": "Absolute",
         "bounds": "69 28 56 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675"
+         "IndexedEnabling/1/2/Parameter 11"
         ]
        }
       },
@@ -16387,7 +16427,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native SUB Strip destination",
+        "name": "Mixer Native A Strip destination",
         "type": "mixerDestination56LabelStyle",
         "data": {
          "version": 1,
@@ -16399,11 +16439,11 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 1564"
+          "value": "Parameter 21"
          },
          {
           "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 3916"
+          "value": "ResetOnGestureEnd/Parameter 3904"
          }
         ]
        },
@@ -16415,8 +16455,7 @@
         "boundsType": "Absolute",
         "bounds": "10 86 115 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675",
-         "IndexedEnabling/1/2/Parameter 1558"
+         "IndexedEnabling/1/2/Parameter 11"
         ]
        }
       },
@@ -16424,7 +16463,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native SUB Strip level",
+        "name": "Mixer Native A Strip level",
         "type": "mixerSliderLEVEL254LabelStyle",
         "data": {
          "version": 1,
@@ -16436,7 +16475,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 1562"
+          "value": "Parameter 12"
          }
         ]
        },
@@ -16448,7 +16487,7 @@
         "boundsType": "Absolute",
         "bounds": "10 146 95 254",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675"
+         "IndexedEnabling/1/2/Parameter 11"
         ]
        }
       },
@@ -16456,7 +16495,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native SUB Strip Meter L",
+        "name": "Mixer Native A Strip Meter L",
         "type": "Meter",
         "data": {
          "version": 3,
@@ -16493,7 +16532,7 @@
         "boundsType": "Absolute",
         "bounds": "107 152 8 248",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675"
+         "IndexedEnabling/1/2/Parameter 11"
         ]
        }
       },
@@ -16501,7 +16540,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native SUB Strip Clip L",
+        "name": "Mixer Native A Strip Clip L",
         "type": "Meter",
         "data": {
          "version": 3,
@@ -16534,7 +16573,7 @@
         "boundsType": "Absolute",
         "bounds": "107 146 8 4",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675"
+         "IndexedEnabling/1/2/Parameter 11"
         ]
        }
       },
@@ -16542,7 +16581,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native SUB Strip Meter R",
+        "name": "Mixer Native A Strip Meter R",
         "type": "Meter",
         "data": {
          "version": 3,
@@ -16579,7 +16618,7 @@
         "boundsType": "Absolute",
         "bounds": "117 152 8 248",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675"
+         "IndexedEnabling/1/2/Parameter 11"
         ]
        }
       },
@@ -16587,7 +16626,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native SUB Strip Clip R",
+        "name": "Mixer Native A Strip Clip R",
         "type": "Meter",
         "data": {
          "version": 3,
@@ -16620,7 +16659,7 @@
         "boundsType": "Absolute",
         "bounds": "117 146 8 4",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675"
+         "IndexedEnabling/1/2/Parameter 11"
         ]
        }
       },
@@ -16628,7 +16667,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native SUB Strip pan",
+        "name": "Mixer Native A Strip pan",
         "type": "mixerSliderPAN56",
         "data": {
          "version": 1,
@@ -16640,7 +16679,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 1563"
+          "value": "Parameter 13"
          },
          {
           "key": "Caption",
@@ -16656,8 +16695,7 @@
         "boundsType": "Absolute",
         "bounds": "10 406 115 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675",
-         "IndexedEnabling/1/2/Parameter 1558"
+         "IndexedEnabling/1/2/Parameter 11"
         ]
        }
       },
@@ -16665,7 +16703,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native SUB Strip pan off",
+        "name": "Mixer Native A Strip pan off",
         "type": "mixerSliderPAN56Inactive",
         "data": {
          "version": 1,
@@ -16677,7 +16715,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 1563"
+          "value": "Parameter 13"
          },
          {
           "key": "Caption",
@@ -16693,8 +16731,7 @@
         "boundsType": "Absolute",
         "bounds": "10 406 115 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675",
-         "IndexedEnabling/0/2/Parameter 1558"
+         "IndexedEnabling/0/2/Parameter 11"
         ]
        }
       },
@@ -16702,7 +16739,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native SUB Strip send1",
+        "name": "Mixer Native A Strip send1",
         "type": "mixerSliderB156",
         "data": {
          "version": 1,
@@ -16714,7 +16751,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 1567"
+          "value": "Parameter 1364"
          },
          {
           "key": "Caption",
@@ -16730,8 +16767,7 @@
         "boundsType": "Absolute",
         "bounds": "10 466 115 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675",
-         "IndexedEnabling/1/2/Parameter 1558"
+         "IndexedEnabling/1/2/Parameter 11"
         ]
        }
       },
@@ -16739,7 +16775,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native SUB Strip send1 off",
+        "name": "Mixer Native A Strip send1 off",
         "type": "mixerSliderB156Inactive",
         "data": {
          "version": 1,
@@ -16751,7 +16787,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 1567"
+          "value": "Parameter 1364"
          },
          {
           "key": "Caption",
@@ -16767,8 +16803,7 @@
         "boundsType": "Absolute",
         "bounds": "10 466 115 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675",
-         "IndexedEnabling/0/2/Parameter 1558"
+         "IndexedEnabling/0/2/Parameter 11"
         ]
        }
       },
@@ -16776,7 +16811,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native SUB Strip send2",
+        "name": "Mixer Native A Strip send2",
         "type": "mixerSliderB256",
         "data": {
          "version": 1,
@@ -16788,7 +16823,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 1568"
+          "value": "Parameter 1365"
          },
          {
           "key": "Caption",
@@ -16804,8 +16839,7 @@
         "boundsType": "Absolute",
         "bounds": "10 526 115 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675",
-         "IndexedEnabling/1/2/Parameter 1558"
+         "IndexedEnabling/1/2/Parameter 11"
         ]
        }
       },
@@ -16813,7 +16847,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native SUB Strip send2 off",
+        "name": "Mixer Native A Strip send2 off",
         "type": "mixerSliderB256Inactive",
         "data": {
          "version": 1,
@@ -16825,7 +16859,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 1568"
+          "value": "Parameter 1365"
          },
          {
           "key": "Caption",
@@ -16841,8 +16875,7 @@
         "boundsType": "Absolute",
         "bounds": "10 526 115 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675",
-         "IndexedEnabling/0/2/Parameter 1558"
+         "IndexedEnabling/0/2/Parameter 11"
         ]
        }
       },
@@ -16850,7 +16883,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native A Strip",
+        "name": "Mixer Native B Strip",
         "type": "mixerStripSourceFrame",
         "data": {
          "version": 1,
@@ -16862,11 +16895,11 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 12"
+          "value": "Parameter 36"
          },
          {
           "key": "Name",
-          "value": "Parameter 12"
+          "value": "Parameter 36"
          },
          {
           "key": "Solo",
@@ -16886,7 +16919,7 @@
          },
          {
           "key": "Power",
-          "value": "Parameter 11"
+          "value": "Parameter 35"
          },
          {
           "key": "Destination",
@@ -16950,7 +16983,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native A Strip name",
+        "name": "Mixer Native B Strip name",
         "type": "Label",
         "data": {
          "version": 1,
@@ -16968,7 +17001,7 @@
          },
          "type": "Text",
          "handleName": "Data",
-         "text": "A"
+         "text": "B"
         }
        },
        "handle remapping": {
@@ -16976,7 +17009,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 12"
+          "value": "Parameter 36"
          }
         ]
        },
@@ -16996,7 +17029,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native A Strip Solo Visual",
+        "name": "Mixer Native B Strip Solo Visual",
         "type": "Knob",
         "data": {
          "version": 3,
@@ -17025,7 +17058,7 @@
         "boundsType": "Absolute",
         "bounds": "137 28 56 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675"
+         "IndexedEnabling/1/2/Parameter 35"
         ]
        }
       },
@@ -17033,7 +17066,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native A Strip Mute Visual",
+        "name": "Mixer Native B Strip Mute Visual",
         "type": "Knob",
         "data": {
          "version": 3,
@@ -17062,7 +17095,7 @@
         "boundsType": "Absolute",
         "bounds": "196 28 56 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675"
+         "IndexedEnabling/1/2/Parameter 35"
         ]
        }
       },
@@ -17070,7 +17103,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native A Strip Solo Button",
+        "name": "Mixer Native B Strip Solo Button",
         "type": "Button",
         "data": {
          "version": 2,
@@ -17099,7 +17132,7 @@
         "boundsType": "Absolute",
         "bounds": "137 28 56 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675"
+         "IndexedEnabling/1/2/Parameter 35"
         ]
        }
       },
@@ -17107,7 +17140,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native A Strip Mute Button",
+        "name": "Mixer Native B Strip Mute Button",
         "type": "Button",
         "data": {
          "version": 2,
@@ -17136,7 +17169,7 @@
         "boundsType": "Absolute",
         "bounds": "196 28 56 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675"
+         "IndexedEnabling/1/2/Parameter 35"
         ]
        }
       },
@@ -17144,7 +17177,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native A Strip destination",
+        "name": "Mixer Native B Strip destination",
         "type": "mixerDestination56LabelStyle",
         "data": {
          "version": 1,
@@ -17156,11 +17189,11 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 21"
+          "value": "Parameter 45"
          },
          {
           "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 3904"
+          "value": "ResetOnGestureEnd/Parameter 3905"
          }
         ]
        },
@@ -17172,8 +17205,7 @@
         "boundsType": "Absolute",
         "bounds": "137 86 115 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675",
-         "IndexedEnabling/1/2/Parameter 11"
+         "IndexedEnabling/1/2/Parameter 35"
         ]
        }
       },
@@ -17181,7 +17213,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native A Strip level",
+        "name": "Mixer Native B Strip level",
         "type": "mixerSliderLEVEL254LabelStyle",
         "data": {
          "version": 1,
@@ -17193,7 +17225,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 12"
+          "value": "Parameter 36"
          }
         ]
        },
@@ -17205,7 +17237,7 @@
         "boundsType": "Absolute",
         "bounds": "137 146 95 254",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675"
+         "IndexedEnabling/1/2/Parameter 35"
         ]
        }
       },
@@ -17213,7 +17245,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native A Strip Meter L",
+        "name": "Mixer Native B Strip Meter L",
         "type": "Meter",
         "data": {
          "version": 3,
@@ -17250,7 +17282,7 @@
         "boundsType": "Absolute",
         "bounds": "234 152 8 248",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675"
+         "IndexedEnabling/1/2/Parameter 35"
         ]
        }
       },
@@ -17258,7 +17290,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native A Strip Clip L",
+        "name": "Mixer Native B Strip Clip L",
         "type": "Meter",
         "data": {
          "version": 3,
@@ -17291,7 +17323,7 @@
         "boundsType": "Absolute",
         "bounds": "234 146 8 4",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675"
+         "IndexedEnabling/1/2/Parameter 35"
         ]
        }
       },
@@ -17299,7 +17331,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native A Strip Meter R",
+        "name": "Mixer Native B Strip Meter R",
         "type": "Meter",
         "data": {
          "version": 3,
@@ -17336,7 +17368,7 @@
         "boundsType": "Absolute",
         "bounds": "244 152 8 248",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675"
+         "IndexedEnabling/1/2/Parameter 35"
         ]
        }
       },
@@ -17344,7 +17376,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native A Strip Clip R",
+        "name": "Mixer Native B Strip Clip R",
         "type": "Meter",
         "data": {
          "version": 3,
@@ -17377,7 +17409,7 @@
         "boundsType": "Absolute",
         "bounds": "244 146 8 4",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675"
+         "IndexedEnabling/1/2/Parameter 35"
         ]
        }
       },
@@ -17385,7 +17417,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native A Strip pan",
+        "name": "Mixer Native B Strip pan",
         "type": "mixerSliderPAN56",
         "data": {
          "version": 1,
@@ -17397,7 +17429,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 13"
+          "value": "Parameter 37"
          },
          {
           "key": "Caption",
@@ -17413,8 +17445,7 @@
         "boundsType": "Absolute",
         "bounds": "137 406 115 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675",
-         "IndexedEnabling/1/2/Parameter 11"
+         "IndexedEnabling/1/2/Parameter 35"
         ]
        }
       },
@@ -17422,7 +17453,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native A Strip pan off",
+        "name": "Mixer Native B Strip pan off",
         "type": "mixerSliderPAN56Inactive",
         "data": {
          "version": 1,
@@ -17434,7 +17465,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 13"
+          "value": "Parameter 37"
          },
          {
           "key": "Caption",
@@ -17450,8 +17481,7 @@
         "boundsType": "Absolute",
         "bounds": "137 406 115 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675",
-         "IndexedEnabling/0/2/Parameter 11"
+         "IndexedEnabling/0/2/Parameter 35"
         ]
        }
       },
@@ -17459,7 +17489,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native A Strip send1",
+        "name": "Mixer Native B Strip send1",
         "type": "mixerSliderB156",
         "data": {
          "version": 1,
@@ -17471,7 +17501,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 1364"
+          "value": "Parameter 1366"
          },
          {
           "key": "Caption",
@@ -17487,8 +17517,7 @@
         "boundsType": "Absolute",
         "bounds": "137 466 115 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675",
-         "IndexedEnabling/1/2/Parameter 11"
+         "IndexedEnabling/1/2/Parameter 35"
         ]
        }
       },
@@ -17496,7 +17525,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native A Strip send1 off",
+        "name": "Mixer Native B Strip send1 off",
         "type": "mixerSliderB156Inactive",
         "data": {
          "version": 1,
@@ -17508,7 +17537,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 1364"
+          "value": "Parameter 1366"
          },
          {
           "key": "Caption",
@@ -17524,8 +17553,7 @@
         "boundsType": "Absolute",
         "bounds": "137 466 115 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675",
-         "IndexedEnabling/0/2/Parameter 11"
+         "IndexedEnabling/0/2/Parameter 35"
         ]
        }
       },
@@ -17533,7 +17561,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native A Strip send2",
+        "name": "Mixer Native B Strip send2",
         "type": "mixerSliderB256",
         "data": {
          "version": 1,
@@ -17545,7 +17573,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 1365"
+          "value": "Parameter 1367"
          },
          {
           "key": "Caption",
@@ -17561,8 +17589,7 @@
         "boundsType": "Absolute",
         "bounds": "137 526 115 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675",
-         "IndexedEnabling/1/2/Parameter 11"
+         "IndexedEnabling/1/2/Parameter 35"
         ]
        }
       },
@@ -17570,7 +17597,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native A Strip send2 off",
+        "name": "Mixer Native B Strip send2 off",
         "type": "mixerSliderB256Inactive",
         "data": {
          "version": 1,
@@ -17582,7 +17609,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 1365"
+          "value": "Parameter 1367"
          },
          {
           "key": "Caption",
@@ -17598,8 +17625,7 @@
         "boundsType": "Absolute",
         "bounds": "137 526 115 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675",
-         "IndexedEnabling/0/2/Parameter 11"
+         "IndexedEnabling/0/2/Parameter 35"
         ]
        }
       },
@@ -17607,7 +17633,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native B Strip",
+        "name": "Mixer Native C Strip",
         "type": "mixerStripSourceFrame",
         "data": {
          "version": 1,
@@ -17619,11 +17645,11 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 36"
+          "value": "Parameter 60"
          },
          {
           "key": "Name",
-          "value": "Parameter 36"
+          "value": "Parameter 60"
          },
          {
           "key": "Solo",
@@ -17643,7 +17669,7 @@
          },
          {
           "key": "Power",
-          "value": "Parameter 35"
+          "value": "Parameter 59"
          },
          {
           "key": "Destination",
@@ -17707,7 +17733,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native B Strip name",
+        "name": "Mixer Native C Strip name",
         "type": "Label",
         "data": {
          "version": 1,
@@ -17725,7 +17751,7 @@
          },
          "type": "Text",
          "handleName": "Data",
-         "text": "B"
+         "text": "C"
         }
        },
        "handle remapping": {
@@ -17733,7 +17759,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 36"
+          "value": "Parameter 60"
          }
         ]
        },
@@ -17753,7 +17779,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native B Strip Solo Visual",
+        "name": "Mixer Native C Strip Solo Visual",
         "type": "Knob",
         "data": {
          "version": 3,
@@ -17782,7 +17808,7 @@
         "boundsType": "Absolute",
         "bounds": "264 28 56 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675"
+         "IndexedEnabling/1/2/Parameter 59"
         ]
        }
       },
@@ -17790,7 +17816,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native B Strip Mute Visual",
+        "name": "Mixer Native C Strip Mute Visual",
         "type": "Knob",
         "data": {
          "version": 3,
@@ -17819,7 +17845,7 @@
         "boundsType": "Absolute",
         "bounds": "323 28 56 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675"
+         "IndexedEnabling/1/2/Parameter 59"
         ]
        }
       },
@@ -17827,7 +17853,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native B Strip Solo Button",
+        "name": "Mixer Native C Strip Solo Button",
         "type": "Button",
         "data": {
          "version": 2,
@@ -17856,7 +17882,7 @@
         "boundsType": "Absolute",
         "bounds": "264 28 56 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675"
+         "IndexedEnabling/1/2/Parameter 59"
         ]
        }
       },
@@ -17864,7 +17890,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native B Strip Mute Button",
+        "name": "Mixer Native C Strip Mute Button",
         "type": "Button",
         "data": {
          "version": 2,
@@ -17893,7 +17919,7 @@
         "boundsType": "Absolute",
         "bounds": "323 28 56 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675"
+         "IndexedEnabling/1/2/Parameter 59"
         ]
        }
       },
@@ -17901,7 +17927,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native B Strip destination",
+        "name": "Mixer Native C Strip destination",
         "type": "mixerDestination56LabelStyle",
         "data": {
          "version": 1,
@@ -17913,11 +17939,11 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 45"
+          "value": "Parameter 69"
          },
          {
           "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 3905"
+          "value": "ResetOnGestureEnd/Parameter 3906"
          }
         ]
        },
@@ -17929,8 +17955,7 @@
         "boundsType": "Absolute",
         "bounds": "264 86 115 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675",
-         "IndexedEnabling/1/2/Parameter 35"
+         "IndexedEnabling/1/2/Parameter 59"
         ]
        }
       },
@@ -17938,7 +17963,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native B Strip level",
+        "name": "Mixer Native C Strip level",
         "type": "mixerSliderLEVEL254LabelStyle",
         "data": {
          "version": 1,
@@ -17950,7 +17975,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 36"
+          "value": "Parameter 60"
          }
         ]
        },
@@ -17962,7 +17987,7 @@
         "boundsType": "Absolute",
         "bounds": "264 146 95 254",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675"
+         "IndexedEnabling/1/2/Parameter 59"
         ]
        }
       },
@@ -17970,7 +17995,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native B Strip Meter L",
+        "name": "Mixer Native C Strip Meter L",
         "type": "Meter",
         "data": {
          "version": 3,
@@ -18007,7 +18032,7 @@
         "boundsType": "Absolute",
         "bounds": "361 152 8 248",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675"
+         "IndexedEnabling/1/2/Parameter 59"
         ]
        }
       },
@@ -18015,7 +18040,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native B Strip Clip L",
+        "name": "Mixer Native C Strip Clip L",
         "type": "Meter",
         "data": {
          "version": 3,
@@ -18048,7 +18073,7 @@
         "boundsType": "Absolute",
         "bounds": "361 146 8 4",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675"
+         "IndexedEnabling/1/2/Parameter 59"
         ]
        }
       },
@@ -18056,7 +18081,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native B Strip Meter R",
+        "name": "Mixer Native C Strip Meter R",
         "type": "Meter",
         "data": {
          "version": 3,
@@ -18093,7 +18118,7 @@
         "boundsType": "Absolute",
         "bounds": "371 152 8 248",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675"
+         "IndexedEnabling/1/2/Parameter 59"
         ]
        }
       },
@@ -18101,7 +18126,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native B Strip Clip R",
+        "name": "Mixer Native C Strip Clip R",
         "type": "Meter",
         "data": {
          "version": 3,
@@ -18134,7 +18159,7 @@
         "boundsType": "Absolute",
         "bounds": "371 146 8 4",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675"
+         "IndexedEnabling/1/2/Parameter 59"
         ]
        }
       },
@@ -18142,7 +18167,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native B Strip pan",
+        "name": "Mixer Native C Strip pan",
         "type": "mixerSliderPAN56",
         "data": {
          "version": 1,
@@ -18154,7 +18179,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 37"
+          "value": "Parameter 61"
          },
          {
           "key": "Caption",
@@ -18170,8 +18195,7 @@
         "boundsType": "Absolute",
         "bounds": "264 406 115 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675",
-         "IndexedEnabling/1/2/Parameter 35"
+         "IndexedEnabling/1/2/Parameter 59"
         ]
        }
       },
@@ -18179,7 +18203,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native B Strip pan off",
+        "name": "Mixer Native C Strip pan off",
         "type": "mixerSliderPAN56Inactive",
         "data": {
          "version": 1,
@@ -18191,7 +18215,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 37"
+          "value": "Parameter 61"
          },
          {
           "key": "Caption",
@@ -18207,8 +18231,7 @@
         "boundsType": "Absolute",
         "bounds": "264 406 115 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675",
-         "IndexedEnabling/0/2/Parameter 35"
+         "IndexedEnabling/0/2/Parameter 59"
         ]
        }
       },
@@ -18216,7 +18239,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native B Strip send1",
+        "name": "Mixer Native C Strip send1",
         "type": "mixerSliderB156",
         "data": {
          "version": 1,
@@ -18228,7 +18251,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 1366"
+          "value": "Parameter 1368"
          },
          {
           "key": "Caption",
@@ -18244,8 +18267,7 @@
         "boundsType": "Absolute",
         "bounds": "264 466 115 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675",
-         "IndexedEnabling/1/2/Parameter 35"
+         "IndexedEnabling/1/2/Parameter 59"
         ]
        }
       },
@@ -18253,7 +18275,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native B Strip send1 off",
+        "name": "Mixer Native C Strip send1 off",
         "type": "mixerSliderB156Inactive",
         "data": {
          "version": 1,
@@ -18265,7 +18287,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 1366"
+          "value": "Parameter 1368"
          },
          {
           "key": "Caption",
@@ -18281,8 +18303,7 @@
         "boundsType": "Absolute",
         "bounds": "264 466 115 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675",
-         "IndexedEnabling/0/2/Parameter 35"
+         "IndexedEnabling/0/2/Parameter 59"
         ]
        }
       },
@@ -18290,7 +18311,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native B Strip send2",
+        "name": "Mixer Native C Strip send2",
         "type": "mixerSliderB256",
         "data": {
          "version": 1,
@@ -18302,7 +18323,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 1367"
+          "value": "Parameter 1369"
          },
          {
           "key": "Caption",
@@ -18318,8 +18339,7 @@
         "boundsType": "Absolute",
         "bounds": "264 526 115 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675",
-         "IndexedEnabling/1/2/Parameter 35"
+         "IndexedEnabling/1/2/Parameter 59"
         ]
        }
       },
@@ -18327,7 +18347,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native B Strip send2 off",
+        "name": "Mixer Native C Strip send2 off",
         "type": "mixerSliderB256Inactive",
         "data": {
          "version": 1,
@@ -18339,7 +18359,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 1367"
+          "value": "Parameter 1369"
          },
          {
           "key": "Caption",
@@ -18355,8 +18375,7 @@
         "boundsType": "Absolute",
         "bounds": "264 526 115 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675",
-         "IndexedEnabling/0/2/Parameter 35"
+         "IndexedEnabling/0/2/Parameter 59"
         ]
        }
       },
@@ -18364,7 +18383,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native C Strip",
+        "name": "Mixer Native D Strip",
         "type": "mixerStripSourceFrame",
         "data": {
          "version": 1,
@@ -18376,11 +18395,11 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 60"
+          "value": "Parameter 1562"
          },
          {
           "key": "Name",
-          "value": "Parameter 60"
+          "value": "Parameter 1562"
          },
          {
           "key": "Solo",
@@ -18400,7 +18419,7 @@
          },
          {
           "key": "Power",
-          "value": "Parameter 59"
+          "value": "Parameter 1558"
          },
          {
           "key": "Destination",
@@ -18464,7 +18483,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native C Strip name",
+        "name": "Mixer Native D Strip name",
         "type": "Label",
         "data": {
          "version": 1,
@@ -18482,7 +18501,7 @@
          },
          "type": "Text",
          "handleName": "Data",
-         "text": "C"
+         "text": "D"
         }
        },
        "handle remapping": {
@@ -18490,7 +18509,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 60"
+          "value": "Parameter 1562"
          }
         ]
        },
@@ -18510,7 +18529,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native C Strip Solo Visual",
+        "name": "Mixer Native D Strip Solo Visual",
         "type": "Knob",
         "data": {
          "version": 3,
@@ -18539,7 +18558,7 @@
         "boundsType": "Absolute",
         "bounds": "391 28 56 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675"
+         "IndexedEnabling/1/2/Parameter 1558"
         ]
        }
       },
@@ -18547,7 +18566,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native C Strip Mute Visual",
+        "name": "Mixer Native D Strip Mute Visual",
         "type": "Knob",
         "data": {
          "version": 3,
@@ -18576,7 +18595,7 @@
         "boundsType": "Absolute",
         "bounds": "450 28 56 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675"
+         "IndexedEnabling/1/2/Parameter 1558"
         ]
        }
       },
@@ -18584,7 +18603,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native C Strip Solo Button",
+        "name": "Mixer Native D Strip Solo Button",
         "type": "Button",
         "data": {
          "version": 2,
@@ -18613,7 +18632,7 @@
         "boundsType": "Absolute",
         "bounds": "391 28 56 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675"
+         "IndexedEnabling/1/2/Parameter 1558"
         ]
        }
       },
@@ -18621,7 +18640,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native C Strip Mute Button",
+        "name": "Mixer Native D Strip Mute Button",
         "type": "Button",
         "data": {
          "version": 2,
@@ -18650,7 +18669,7 @@
         "boundsType": "Absolute",
         "bounds": "450 28 56 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675"
+         "IndexedEnabling/1/2/Parameter 1558"
         ]
        }
       },
@@ -18658,7 +18677,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native C Strip destination",
+        "name": "Mixer Native D Strip destination",
         "type": "mixerDestination56LabelStyle",
         "data": {
          "version": 1,
@@ -18670,11 +18689,11 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 69"
+          "value": "Parameter 1564"
          },
          {
           "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 3906"
+          "value": "ResetOnGestureEnd/Parameter 3916"
          }
         ]
        },
@@ -18686,8 +18705,7 @@
         "boundsType": "Absolute",
         "bounds": "391 86 115 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675",
-         "IndexedEnabling/1/2/Parameter 59"
+         "IndexedEnabling/1/2/Parameter 1558"
         ]
        }
       },
@@ -18695,7 +18713,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native C Strip level",
+        "name": "Mixer Native D Strip level",
         "type": "mixerSliderLEVEL254LabelStyle",
         "data": {
          "version": 1,
@@ -18707,7 +18725,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 60"
+          "value": "Parameter 1562"
          }
         ]
        },
@@ -18719,7 +18737,7 @@
         "boundsType": "Absolute",
         "bounds": "391 146 95 254",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675"
+         "IndexedEnabling/1/2/Parameter 1558"
         ]
        }
       },
@@ -18727,7 +18745,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native C Strip Meter L",
+        "name": "Mixer Native D Strip Meter L",
         "type": "Meter",
         "data": {
          "version": 3,
@@ -18764,7 +18782,7 @@
         "boundsType": "Absolute",
         "bounds": "488 152 8 248",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675"
+         "IndexedEnabling/1/2/Parameter 1558"
         ]
        }
       },
@@ -18772,7 +18790,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native C Strip Clip L",
+        "name": "Mixer Native D Strip Clip L",
         "type": "Meter",
         "data": {
          "version": 3,
@@ -18805,7 +18823,7 @@
         "boundsType": "Absolute",
         "bounds": "488 146 8 4",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675"
+         "IndexedEnabling/1/2/Parameter 1558"
         ]
        }
       },
@@ -18813,7 +18831,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native C Strip Meter R",
+        "name": "Mixer Native D Strip Meter R",
         "type": "Meter",
         "data": {
          "version": 3,
@@ -18850,7 +18868,7 @@
         "boundsType": "Absolute",
         "bounds": "498 152 8 248",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675"
+         "IndexedEnabling/1/2/Parameter 1558"
         ]
        }
       },
@@ -18858,7 +18876,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native C Strip Clip R",
+        "name": "Mixer Native D Strip Clip R",
         "type": "Meter",
         "data": {
          "version": 3,
@@ -18891,7 +18909,7 @@
         "boundsType": "Absolute",
         "bounds": "498 146 8 4",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675"
+         "IndexedEnabling/1/2/Parameter 1558"
         ]
        }
       },
@@ -18899,7 +18917,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native C Strip pan",
+        "name": "Mixer Native D Strip pan",
         "type": "mixerSliderPAN56",
         "data": {
          "version": 1,
@@ -18911,7 +18929,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 61"
+          "value": "Parameter 1563"
          },
          {
           "key": "Caption",
@@ -18927,8 +18945,7 @@
         "boundsType": "Absolute",
         "bounds": "391 406 115 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675",
-         "IndexedEnabling/1/2/Parameter 59"
+         "IndexedEnabling/1/2/Parameter 1558"
         ]
        }
       },
@@ -18936,7 +18953,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native C Strip pan off",
+        "name": "Mixer Native D Strip pan off",
         "type": "mixerSliderPAN56Inactive",
         "data": {
          "version": 1,
@@ -18948,7 +18965,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 61"
+          "value": "Parameter 1563"
          },
          {
           "key": "Caption",
@@ -18964,8 +18981,7 @@
         "boundsType": "Absolute",
         "bounds": "391 406 115 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675",
-         "IndexedEnabling/0/2/Parameter 59"
+         "IndexedEnabling/0/2/Parameter 1558"
         ]
        }
       },
@@ -18973,7 +18989,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native C Strip send1",
+        "name": "Mixer Native D Strip send1",
         "type": "mixerSliderB156",
         "data": {
          "version": 1,
@@ -18985,7 +19001,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 1368"
+          "value": "Parameter 1567"
          },
          {
           "key": "Caption",
@@ -19001,8 +19017,7 @@
         "boundsType": "Absolute",
         "bounds": "391 466 115 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675",
-         "IndexedEnabling/1/2/Parameter 59"
+         "IndexedEnabling/1/2/Parameter 1558"
         ]
        }
       },
@@ -19010,7 +19025,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native C Strip send1 off",
+        "name": "Mixer Native D Strip send1 off",
         "type": "mixerSliderB156Inactive",
         "data": {
          "version": 1,
@@ -19022,7 +19037,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 1368"
+          "value": "Parameter 1567"
          },
          {
           "key": "Caption",
@@ -19038,8 +19053,7 @@
         "boundsType": "Absolute",
         "bounds": "391 466 115 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675",
-         "IndexedEnabling/0/2/Parameter 59"
+         "IndexedEnabling/0/2/Parameter 1558"
         ]
        }
       },
@@ -19047,7 +19061,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native C Strip send2",
+        "name": "Mixer Native D Strip send2",
         "type": "mixerSliderB256",
         "data": {
          "version": 1,
@@ -19059,7 +19073,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 1369"
+          "value": "Parameter 1568"
          },
          {
           "key": "Caption",
@@ -19075,8 +19089,7 @@
         "boundsType": "Absolute",
         "bounds": "391 526 115 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675",
-         "IndexedEnabling/1/2/Parameter 59"
+         "IndexedEnabling/1/2/Parameter 1558"
         ]
        }
       },
@@ -19084,7 +19097,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Mixer Native C Strip send2 off",
+        "name": "Mixer Native D Strip send2 off",
         "type": "mixerSliderB256Inactive",
         "data": {
          "version": 1,
@@ -19096,7 +19109,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 1369"
+          "value": "Parameter 1568"
          },
          {
           "key": "Caption",
@@ -19112,8 +19125,7 @@
         "boundsType": "Absolute",
         "bounds": "391 526 115 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/18/33/Parameter 2675",
-         "IndexedEnabling/0/2/Parameter 59"
+         "IndexedEnabling/0/2/Parameter 1558"
         ]
        }
       },
@@ -36050,12 +36062,12 @@
           "value": "Parameter 2122"
          },
          {
-          "key": "ActiveSub",
-          "value": "Parameter 2124"
-         },
-         {
           "key": "ActiveNoise",
           "value": "Parameter 2123"
+         },
+         {
+          "key": "ActiveD",
+          "value": "Parameter 2124"
          }
         ]
        },

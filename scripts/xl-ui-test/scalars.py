@@ -103,17 +103,17 @@ def expected_key(control, engine, context, vst=None):
         # 57_osc_settings serializes field.key. All three ABC surfaces reuse the osc1 form
         # and bind that field to the source specified by their enclosing native instance.
         key = re.sub(r" \[\d+\]$", "", parts[-2])
-        for i, label in enumerate(("Osc A", "Osc B", "Osc C"), 1):
+        for i, label in enumerate(("Osc A", "Osc B", "Osc C", "Osc D"), 1):
             if label in parts and key.startswith("osc1."):
                 key = f"osc{i}." + key[5:]
         return key if key in engine else None
     if "Osc Native Detail" in parts:
-        owner = {"sub_blend":"sub", "noise_blend":"noise", "noise_sample_blend":"noise"}.get(parts[-2])
+        owner = {"noise_blend":"noise", "noise_sample_blend":"noise"}.get(parts[-2])
         if owner:
             return owner + ".filter_blend"
-    play = re.search(r"/Play Native OSC (Sub|Osc A|Osc B|Osc C|Noise)[/ ](pan|level)/knob$", path)
+    play = re.search(r"/Play Native OSC (Osc A|Osc B|Osc C|Osc D|Noise)[/ ](pan|level)/knob$", path)
     if play:
-        source = {"Sub":"sub","Osc A":"osc1","Osc B":"osc2","Osc C":"osc3","Noise":"noise"}[play[1]]
+        source = {"Osc A":"osc1","Osc B":"osc2","Osc C":"osc3","Osc D":"osc4","Noise":"noise"}[play[1]]
         return source + "." + play[2]
     match = re.fullmatch(r"play1/Play (Env|LFO) (Attack|Decay|Sustain|Release|Rise|Smooth)/knob", path)
     if match:

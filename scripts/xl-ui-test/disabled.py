@@ -18,7 +18,7 @@ from inventory import VIEW_IDS, absolute_rect, inventory, locate, resolve
 
 
 OSC = {"osca": ("Osc A", "osc1.on"), "oscb": ("Osc B", "osc2.on"), "oscc": ("Osc C", "osc3.on"),
-       "oscsub": ("Sub", "sub.on"), "oscnoise": ("Noise", "noise.on")}
+       "oscd": ("Osc D", "osc4.on"), "oscnoise": ("Noise", "noise.on")}
 
 
 def disabled_name(name):

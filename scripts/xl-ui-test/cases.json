@@ -39,15 +39,15 @@
     ]
   },
   {
-    "id": "oscsub.power",
-    "view": "oscsub",
+    "id": "oscd.power",
+    "view": "oscd",
     "steps": [
       {"op": "snapshot", "name": "baseline"},
-      {"op": "tap", "control": "oscsub/Osc Native Surface/Osc Native Power/Osc Native Sub Power"},
-      {"op": "expect", "target": "sub.on", "change": "only", "from": "baseline"}
+      {"op": "tap", "control": "oscd/Osc Native Surface/Osc Native Power/Osc Native Osc D Power"},
+      {"op": "expect", "target": "osc4.on", "change": "only", "from": "baseline"}
     ],
     "restore": [
-      {"op": "tap", "control": "oscsub/Osc Native Surface/Osc Native Power/Osc Native Sub Power", "if_changed": {"from": "baseline", "target": "sub.on"}},
+      {"op": "tap", "control": "oscd/Osc Native Surface/Osc Native Power/Osc Native Osc D Power", "if_changed": {"from": "baseline", "target": "osc4.on"}},
       {"op": "expect", "target": "*", "change": "restored", "from": "baseline"}
     ]
   },
@@ -507,7 +507,7 @@
     "steps": [
       {"op": "snapshot", "name": "baseline"},
       {"op": "tap", "control": "play1/Play Osc Select"},
-      {"op": "expect", "ocr": ["Sub", "Osc A", "Osc B", "Osc C", "Noise"]},
+      {"op": "expect", "ocr": ["Osc A", "Osc B", "Osc C", "Osc D", "Noise"]},
       {"op": "expect", "target": "*", "change": "unchanged", "from": "baseline"}
     ],
     "restore": [
@@ -737,15 +737,15 @@
     ]
   },
   {
-    "id": "voice.scope.sub",
+    "id": "voice.scope.d",
     "view": "voice",
     "steps": [
       {"op": "snapshot", "name": "baseline"},
-      {"op": "tap", "control": "voice/Voice Target Scope/Osc Sub"},
+      {"op": "tap", "control": "voice/Voice Target Scope/Osc D"},
       {"op": "expect", "target": "voicectl.osc.sub", "change": "only", "from": "baseline"}
     ],
     "restore": [
-      {"op": "tap", "control": "voice/Voice Target Scope/Osc Sub", "if_changed": {"from": "baseline", "target": "voicectl.osc.sub"}},
+      {"op": "tap", "control": "voice/Voice Target Scope/Osc D", "if_changed": {"from": "baseline", "target": "voicectl.osc.sub"}},
       {"op": "expect", "target": "*", "change": "restored", "from": "baseline"}
     ]
   },
