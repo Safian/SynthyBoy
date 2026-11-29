@@ -10,7 +10,10 @@
     "filter_selector",
     "mixer_strip",
     "hslider",
-    "dial_block"
+    "dial_block",
+    "fx_chain_tile",
+    "fx_dial_pill",
+    "fx_panel"
   ],
   "last": [
     "header"
