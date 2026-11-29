@@ -535,6 +535,9 @@ Notice the exact same missing duplicate `"version": 1` bug also affected `oscNat
 
 ## 6. Verdict Table & Minimal Device Measurement
 
+> **Measured on the Key 61 on 2026-11-29: case 1 is `no`.** The stock-shaped overlay shows no row names for our plugin, with or without the SDK framework's parameter properties, and the official SDK example "Simple Synth" shows the same empty drawer on the same device (`docs/dsp-knowledge/skin-host-behaviour.md`, last section; evidence `.hw-local/mpc-perf/key61-hostlist-probe-20261129/`). The opener snippet printed below (definition `version` 4, actions `version` 2 with a `handle remapping`) does not pass the skin schema; the probe used schema-valid openers.
+
+
 | Use case | Host list possible? | Evidence |
 |---|---|---|
 | **1. Flat list of a parameter's static choices** (fixed names known at build time, via `replacementStrings` + bare `MenuOverlay`) | **`unknown`** *(strong prior toward **`no`** for row text)* | `[DOC]` Official SDK `ui-reference.md` §3.3, §6.11, §9.4 and `tools/gen_ui.py` explicitly claim `replacementStrings` + `MenuOverlay` renders named choices. `[MEASURED]` On MPC XL 3.10.1.12 (`compact-native-q-xl-r4`, `f670f2f1`), a bare `gen_ui.py` `MenuOverlay` + `replacementStrings` **did** allocate N rows, place the check mark, and draw a scroll bar for 10 items, **but rendered zero row text**. However, `r4` tested only 3 non-automatable Play proxy params (`effCanBeAutomated == 0`), lacked `kVstParameterUsesIntStep`, used `Show Overlay` `handleName: "Data"` instead of stock `""`, used opaque `backgroundData: "ff1e1d1e"` instead of `"0"`, used `acceptsHWFocus: "No"` instead of SDK §9.1 `"Yes"`, and never tested tapping a bare row or tapping outside. Our Key 61 tap-to-close failure (`list-probe-results`) tested a broken own-row hybrid (`oscNativeSourceChoices`), not a bare `MenuOverlay`. One minimal probe below settles every remaining variable. |

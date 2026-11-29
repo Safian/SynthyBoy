@@ -4,8 +4,13 @@
   mpc-screen.py open <screen>     open the screen: a view id (osca, filter2, voice) or a tab name ("Osc A", "Filter 2", "Voice");
                                   it opens the test project first if the device shows the project selector
   mpc-screen.py open              only open the test project and wait for the plugin
+  mpc-screen.py open <screen> --photo OUT
+                                  open the screen and then take the picture: OUT.png is what the owner sees (the host picture with the
+                                  plugin's overlay plane composed over it), OUT-host.png the host alone
+  mpc-screen.py photo OUT         only the picture of what is on screen now
   mpc-screen.py status            what is on screen: the plugin screen, the project selector, or unknown
   mpc-screen.py list              every screen with its tab name, footer key and sub-tab
+  --device k61|xl                 before the command (default: MPC_DEVICE or k61); the xl profile is NOT verified on the device yet
 
 Every step is checked: the plugin's own status file (/tmp/synthyboy-overlay-status.txt: `state`, `view`) says which screen is shown,
 and the project selector is recognised from a screenshot (compared with select-project-ref.png next to this file). If the device
@@ -20,7 +25,8 @@ added, removed or renamed:
 Footer (y 770), two pages of five function keys: page 1 shows keys 1..5 at x 107, 319, 532, 745, 958 and ">" at x 1172;
 page 2 shows "<" at x 107 and keys 6..10 at x 319, 532, 745, 958, 1172 (seen on the device, 2026-11-29).
 Pressing the key of the shown screen again steps to its next sub-tab.
-Device tools (touch injection, screenshot) live outside the repository in MPC_TOOLS (default: the shared .hw-local/mpc-tools).
+A status file older than 10 s is what a previous run of the app left behind and is not taken as a shown screen.
+The overlay plane grabber binary (pgrab-arm32) lives outside the repository in MPC_TOOLS (default: the shared .hw-local/mpc-tools).
 """
 import os
 import subprocess
@@ -28,26 +34,187 @@ import sys
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-TOOLS = os.environ.get("MPC_TOOLS", "/Users/szabi/Documents/Projects/Safian/.hw-local/mpc-tools")
-HOST = os.environ.get("K61_HOST", "root@192.168.0.30")
-SSH = ["ssh", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null",
-       "-o", "LogLevel=ERROR", "-o", "ConnectTimeout=8", HOST]
-STATUS = "/tmp/synthyboy-overlay-status.txt"
-STATUS_MAX_AGE_S = 10     # the plugin rewrites its status file about once a second while it runs
 SHOT_DIR = os.environ.get("MPC_SHOT_DIR", os.environ.get("TMPDIR", "/tmp"))
-RECENT_PROJECT = (187, 640)     # the first entry of "OPEN A RECENT PROJECT" (Sbtest.xpj on this device)
-KEY_Y = 770
-FOOTER_X = (107, 319, 532, 745, 958, 1172)   # six footer cells
+STATUS = "/tmp/synthyboy-overlay-status.txt"
+STATUS_MAX_AGE_S = 10     # the plugin rewrites its status file about once a second while it runs; the file outlives an app restart
+TOOLS = os.environ.get("MPC_TOOLS", "/Users/szabi/Documents/Projects/Safian/.hw-local/mpc-tools")   # holds the plane grabber binaries
+
+# Device profiles: host, verification status, rotation, footer geometry, reference image
+PROFILES = {
+    "k61": {
+        "host": os.environ.get("K61_HOST", "root@192.168.0.30"),
+        "verified": True,
+        "rotation": "cw90",
+        "footer_x": (107, 319, 532, 745, 958, 1172),
+        "key_y": 770,
+        "recent_project": (187, 640),
+        "ref": "select-project-ref.png",
+        "pgrab": "pgrab-arm32",          # the grabber of one display plane (the plugin's overlay), copied to /tmp/pgrab when missing
+    },
+    "xl": {
+        "host": os.environ.get("XL_HOST", "root@192.168.0.126"),
+        "verified": False,
+        "rotation": "none",
+        "footer_x": (107, 319, 532, 745, 958, 1172),
+        "key_y": 770,
+        "recent_project": (187, 640),
+        "ref": "select-project-ref-xl.png",
+        "pgrab": None,                   # no plane grabber for the XL yet: a photo is the host picture alone
+    },
+}
 
 
-def key_xy(key):
-    """Where function key `key` (0-based) is on its footer page."""
-    return (FOOTER_X[key % 5 + (1 if key >= 5 else 0)], KEY_Y)
+class Device:
+    """A device backed by a profile dict."""
+
+    def __init__(self, profile):
+        self.profile = profile
+
+    def _argv(self, command):
+        return ["ssh", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null",
+                "-o", "LogLevel=ERROR", "-o", "ConnectTimeout=8", self.profile["host"], command]
+
+    def _ssh(self, command, text=True):
+        """Runs one shell command line on the device; returns its stdout (str, or bytes with text=False)."""
+        return subprocess.run(self._argv(command), capture_output=True, text=text).stdout
+
+    def status(self):
+        """(state, view) of the plugin, or (state, None) when the plugin shows no screen. A status file older than STATUS_MAX_AGE_S
+        is what a previous run of the app left behind: it is not a shown screen."""
+        out = self._ssh("echo age $(( $(date +%%s) - $(stat -c %%Y %s 2>/dev/null || echo 0) )); cat %s 2>/dev/null" % (STATUS, STATUS))
+        lines = out.splitlines()
+        try:
+            age = int(lines[0].split()[1])
+        except (IndexError, ValueError):
+            age = 1 << 30
+        if age > STATUS_MAX_AGE_S:
+            return "stale status file (%d s old)" % age, None
+        state = view = None
+        for line in lines[1:]:
+            if line.startswith("state:"):
+                state = line.split(":", 1)[1].strip()
+            elif line.startswith("view:"):
+                view = line.split(":", 1)[1].strip()
+        if state is None or not state.startswith("visible") or view in (None, "none"):
+            return state, None
+        return state, view
+
+    def tap(self, x, y):
+        self._ssh("/tmp/mtouch tap %d %d" % (x, y))
+
+    def screenshot(self, name):
+        """Grabs the screen into <MPC_SHOT_DIR>/<name>.png and returns that path; a failed grab writes no file."""
+        path = os.path.join(SHOT_DIR, name + ".png")
+        data = self._ssh("for c in /dev/dri/card*; do /tmp/drmgrab $c 2>/dev/null && break; done", text=False)
+        try:
+            decode_raw(data, self.profile["rotation"]).save(path)
+        except (ValueError, OSError):
+            if os.path.exists(path):
+                os.remove(path)      # never leave an older picture that would be mistaken for this grab
+        return path
+
+    def photo(self, outbase):
+        """Writes <outbase>.png (the host picture with the plugin's overlay plane composed over it: what the owner sees) and
+        <outbase>-host.png (the host alone). Returns (path of the composed picture, a note). When the overlay plane cannot be grabbed
+        (no plugin screen, the app just restarted, no grabber for this device) the composed picture is the host alone and the note says so."""
+        outbase = outbase[:-4] if outbase.lower().endswith(".png") else outbase
+        grabber = self.profile.get("pgrab")
+        if grabber and "ok" not in self._ssh("test -x /tmp/pgrab && echo ok"):
+            with open(os.path.join(TOOLS, grabber), "rb") as f:
+                subprocess.run(self._argv("cat > /tmp/pgrab && chmod +x /tmp/pgrab"), input=f.read(), capture_output=True)
+        # the DRM card number changes after a reboot: the first card whose host grab works; the plane id comes from the plugin's status file
+        self._ssh("""S=%s; rm -f /tmp/h.raw /tmp/p.raw
+planes="$(sed -n 's/^display_overlay_plane: *\\([0-9][0-9]*\\).*/\\1/p' $S 2>/dev/null) $(sed -n 's/^display_overlay_candidates: *//p' $S 2>/dev/null) 38"
+card=; for c in /dev/dri/card*; do /tmp/drmgrab $c >/tmp/h.raw 2>/dev/null && [ -s /tmp/h.raw ] && { card=$c; break; }; done
+[ -n "$card" ] || exit 0
+[ -x /tmp/pgrab ] || exit 0
+n=0; while [ $n -lt 6 ]; do
+  for p in $planes; do /tmp/pgrab $card $p >/tmp/p.raw 2>/dev/null && [ -s /tmp/p.raw ] && break 2; done
+  rm -f /tmp/p.raw; n=$((n+1)); sleep 1
+done
+[ -s /tmp/p.raw ] && /tmp/drmgrab $card >/tmp/h.raw 2>/dev/null; true""" % STATUS)
+        host = self._ssh("cat /tmp/h.raw 2>/dev/null", text=False)
+        plane = self._ssh("cat /tmp/p.raw 2>/dev/null", text=False)
+        picture, note = compose(host, plane, self.profile["rotation"])     # ValueError when the host grab itself is unusable
+        decode_raw(host, self.profile["rotation"]).save(outbase + "-host.png")
+        picture.save(outbase + ".png")
+        return outbase + ".png", note
+
+    def on_project_selector(self):
+        from PIL import Image, ImageChops, ImageStat
+        path = self.screenshot("mpc-screen-check")
+        try:
+            ref_path = os.path.join(HERE, self.profile["ref"])
+            got = Image.open(path).convert("RGB").crop((0, 0, 400, 110))
+            ref = Image.open(ref_path).convert("RGB")
+        except OSError:
+            return False, path
+        diff = sum(ImageStat.Stat(ImageChops.difference(got, ref)).mean) / 3.0
+        return diff < 10.0, path
 
 
-def page_switch_xy(page):
-    """The cell that leaves footer page `page`: ">" on page 0, "<" on page 1."""
-    return (FOOTER_X[5], KEY_Y) if page == 0 else (FOOTER_X[0], KEY_Y)
+def decode_raw(data, rotation):
+    """Decode raw drmgrab bytes into a PIL Image.
+
+    `data` is bytes: one header line ``<w> <h> <pitch> <fourcc> <hex>\\n``
+    (decimal w, h, pitch; any 4 characters for fourcc; a hex string),
+    followed by ``h`` rows of ``pitch`` bytes; each pixel is 4 bytes in
+    the order B, G, R, X; only the first ``w * 4`` bytes of a row are pixels.
+
+    ``rotation == "none"``: the image is ``w`` wide and ``h`` high and
+    pixel ``(x, y)`` is source pixel ``(x, y)``.
+
+    ``rotation == "cw90"``: the image is ``h`` wide and ``w`` high and
+    pixel ``(X, Y)`` is source pixel ``(sx = Y, sy = h - 1 - X)``.
+
+    A header that does not match raises ``ValueError``.
+    """
+    from PIL import Image
+
+    head, sep, raw = data.partition(b"\n")
+    parts = head.split()
+    if not sep or len(parts) != 5 or len(parts[3]) != 4:
+        raise ValueError("not a drmgrab frame: bad header")
+    try:
+        w, h, pitch = int(parts[0]), int(parts[1]), int(parts[2])
+    except ValueError:
+        raise ValueError("not a drmgrab frame: bad header")
+    if w <= 0 or h <= 0 or pitch < w * 4 or len(raw) < (h - 1) * pitch + w * 4:
+        raise ValueError("not a drmgrab frame: %d x %d, pitch %d, %d bytes" % (w, h, pitch, len(raw)))
+    if rotation not in ("none", "cw90"):
+        raise ValueError("unknown rotation %r" % (rotation,))
+    raw = raw + bytes(max(0, h * pitch - len(raw)))          # the last row may come without its padding
+    im = Image.frombuffer("RGB", (w, h), raw, "raw", "BGRX", pitch, 1)
+    # cw90: destination (X, Y) is source (Y, h - 1 - X), a quarter turn clockwise
+    return im.transpose(Image.ROTATE_270) if rotation == "cw90" else im.copy()
+
+
+def compose(host, plane, rotation):
+    """The host frame with the overlay plane over it (both raw drmgrab / pgrab dumps; the plane is B, G, R, A with premultiplied
+    colour, as the display adds it). Returns (PIL RGB image, note). A missing, broken or differently sized plane gives the host alone."""
+    from PIL import Image, ImageChops
+
+    base = decode_raw(host, rotation)
+    try:
+        head, _, raw = plane.partition(b"\n")
+        parts = head.split()
+        w, h, pitch = int(parts[0]), int(parts[1]), int(parts[2])
+        if len(parts) != 5 or pitch < w * 4 or len(raw) < (h - 1) * pitch + w * 4:
+            raise ValueError("short plane")
+        raw = raw + bytes(max(0, h * pitch - len(raw)))
+        over = Image.frombuffer("RGBA", (w, h), raw, "raw", "BGRA", pitch, 1)
+        over = over.transpose(Image.ROTATE_270) if rotation == "cw90" else over.copy()
+        if over.size != base.size:
+            raise ValueError("plane size differs")
+    except (ValueError, IndexError):
+        return base, "overlay plane not available (no plugin screen, the app just restarted, or no grabber): the picture is the host alone"
+    alpha = over.getchannel("A")
+    keep = ImageChops.invert(alpha)
+    under = ImageChops.multiply(base, Image.merge("RGB", (keep, keep, keep)))
+    out = ImageChops.add(over.convert("RGB"), under)
+    opaque = sum(alpha.histogram()[255:]) * 100.0 / (alpha.size[0] * alpha.size[1])
+    return out, "overlay composed (%.1f %% of it opaque)" % opaque
+
 
 # (view id of the status file, tab name, function key, sub-tab)
 TABS = [
@@ -66,84 +233,6 @@ N_KEYS = max(KEY_OF.values()) + 1
 N_PAGES = (N_KEYS + 4) // 5
 
 
-def dev(cmd):
-    return subprocess.run(SSH + [cmd], capture_output=True, text=True).stdout
-
-
-def tap(x, y):
-    dev("/tmp/mtouch tap %d %d" % (x, y))
-
-
-def status():
-    """(state, view) of the plugin, or (None, None) when the plugin shows no page."""
-    # the file outlives the app: after a restart it still says what the previous run showed, so its age is checked first
-    out = dev("echo age $(( $(date +%%s) - $(stat -c %%Y %s 2>/dev/null || echo 0) )); cat %s 2>/dev/null" % (STATUS, STATUS))
-    lines = out.splitlines()
-    try:
-        age = int(lines[0].split()[1])
-    except (IndexError, ValueError):
-        age = 1 << 30
-    state = view = None
-    if age > STATUS_MAX_AGE_S:
-        return "stale status file (%d s old)" % age, None
-    for line in lines[1:]:
-        if line.startswith("state:"):
-            state = line.split(":", 1)[1].strip()
-        elif line.startswith("view:"):
-            view = line.split(":", 1)[1].strip()
-    if state is None or not state.startswith("visible") or view in (None, "none"):
-        return state, None
-    return state, view
-
-
-def screenshot(name):
-    env = dict(os.environ, MPC_SHOT_DIR=SHOT_DIR)
-    subprocess.run([os.path.join(TOOLS, "shot.sh"), name], env=env, capture_output=True)
-    return os.path.join(SHOT_DIR, name + ".png")
-
-
-def on_project_selector():
-    from PIL import Image, ImageChops, ImageStat
-    path = screenshot("mpc-screen-check")
-    try:
-        got = Image.open(path).convert("RGB").crop((0, 0, 400, 110))
-        ref = Image.open(os.path.join(HERE, "select-project-ref.png")).convert("RGB")
-    except OSError:
-        return False, path
-    diff = sum(ImageStat.Stat(ImageChops.difference(got, ref)).mean) / 3.0
-    return diff < 10.0, path
-
-
-def wait_view(seconds):
-    end = time.time() + seconds
-    while time.time() < end:
-        _, view = status()
-        if view:
-            return view
-        time.sleep(1.0)
-    return None
-
-
-def open_project():
-    _, view = status()
-    if view:
-        return view
-    selector, path = on_project_selector()
-    if not selector:
-        sys.exit("mpc-screen: the screen is neither a plugin page nor the project selector; nothing tapped. Screenshot: " + path)
-    tap(*RECENT_PROJECT)
-    time.sleep(8)
-    view = wait_view(40)
-    if view:
-        return view
-    # the project is open but the host shows another page of the track: the footer key of Osc A brings a plugin page
-    tap(*key_xy(1))
-    view = wait_view(15)
-    if not view:
-        sys.exit("mpc-screen: the project was tapped but no plugin page appeared. Screenshot: " + screenshot("mpc-screen-check"))
-    return view
-
-
 def resolve(name):
     """A view id or a tab name (any case, spaces ignored) -> the view id."""
     key = name.replace(" ", "").replace("_", "").lower()
@@ -153,54 +242,142 @@ def resolve(name):
     sys.exit("mpc-screen: unknown screen %r (see `mpc-screen.py list`)" % name)
 
 
-def goto(target):
-    target = resolve(target)
-    view = open_project()
-    page = KEY_OF[view] // 5          # the footer page we assume is shown
+def _key_xy(key, profile):
+    """Where function key `key` (0-based) is on its footer page."""
+    footer_x = profile["footer_x"]
+    key_y = profile["key_y"]
+    return (footer_x[key % 5 + (1 if key >= 5 else 0)], key_y)
+
+
+def _page_switch_xy(page, profile):
+    """The cell that leaves footer page `page`: ">" on page 0, "<" on page 1."""
+    footer_x = profile["footer_x"]
+    key_y = profile["key_y"]
+    return (footer_x[5], key_y) if page == 0 else (footer_x[0], key_y)
+
+
+def navigate(dev, target, sleep=time.sleep):
+    """Navigate to `target` on `dev`. Returns the view id reached."""
+    target = resolve(target) if target is not None else None
+    profile = dev.profile
+
+    # Step 1: open project if needed
+    _, view = dev.status()
+    if view:
+        # Already on a plugin page; proceed to goto
+        pass
+    else:
+        selector, path = dev.on_project_selector()
+        if not selector:
+            sys.exit("mpc-screen: the screen is neither a plugin page nor the project selector; nothing tapped. Screenshot: " + path)
+        dev.tap(*profile["recent_project"])
+        sleep(8)
+        view = _wait_view(dev, sleep)
+        if view:
+            pass
+        else:
+            # the project is open but the host shows another page of the track: the footer key of Osc A brings a plugin page
+            dev.tap(*_key_xy(1, profile))
+            sleep(2.0)
+            view = _wait_view(dev, sleep)
+            if not view:
+                sys.exit("mpc-screen: the project was tapped but no plugin page appeared. Screenshot: " + dev.screenshot("mpc-screen-check"))
+
+    if target is None:
+        return view
+
+    # Step 2: goto loop
+    page = KEY_OF[view] // 5
     for _ in range(40):
         if view == target:
             print("mpc-screen: on %s" % view)
-            return
+            return view
         want = KEY_OF[target]
         if want // 5 != page:
-            tap(*page_switch_xy(page))
+            dev.tap(*_page_switch_xy(page, profile))
             page = 1 - page
-            time.sleep(1.0)
+            sleep(1.0)
             continue
-        tap(*key_xy(want))
-        time.sleep(2.0)
-        seen = wait_view(6)
+        dev.tap(*_key_xy(want, profile))
+        sleep(2.0)
+        seen = _wait_view(dev, sleep)
         if not seen:
-            sys.exit("mpc-screen: after the tap no plugin page is shown. Screenshot: " + screenshot("mpc-screen-check"))
+            sys.exit("mpc-screen: after the tap no plugin page is shown. Screenshot: " + dev.screenshot("mpc-screen-check"))
         if KEY_OF.get(seen) != want:
             # the footer showed the other page of keys than assumed: a key of that page answered, or the tap hit its "<" / ">" cell
             page = KEY_OF[seen] // 5 if seen != view else 1 - page
         view = seen
-    sys.exit("mpc-screen: could not reach %s (now on %s). Screenshot: %s" % (target, view, screenshot("mpc-screen-check")))
+    sys.exit("mpc-screen: could not reach %s (now on %s). Screenshot: %s" % (target, view, dev.screenshot("mpc-screen-check")))
 
 
-def main():
-    args = sys.argv[1:]
+def _wait_view(dev, sleep):
+    for _ in range(40):
+        _, view = dev.status()
+        if view:
+            return view
+        sleep(1.0)
+    return None
+
+
+def main(argv):
+    args = list(argv)
+    device_name = os.environ.get("MPC_DEVICE", "k61")
+    photo = None
+    rest = []
+    i = 0
+    while i < len(args):
+        if args[i] in ("--device", "--photo"):
+            if i + 1 >= len(args):
+                sys.exit("mpc-screen: %s requires a value" % args[i])
+            if args[i] == "--device":
+                device_name = args[i + 1]
+            else:
+                photo = args[i + 1]
+            i += 2
+        elif args[i].startswith("--") and args[i] not in ("--help",):
+            sys.exit("mpc-screen: unknown option %s" % args[i])
+        else:
+            rest.append(args[i])
+            i += 1
+    args = rest
+    if device_name not in PROFILES:
+        sys.exit("mpc-screen: unknown device %r" % device_name)
+    profile = PROFILES[device_name]
+
     if not args or args[0] in ("-h", "--help"):
         print(__doc__)
-        return
+        return 0
     if args[0] == "list":
         for v, name, key, sub in TABS:
             print("%-11s %-9s key %d  sub-tab %d  footer page %d" % (v, name, key + 1, sub + 1, key // 5 + 1))
-    elif args[0] == "status":
-        state, view = status()
+        return 0
+    if not profile["verified"]:
+        print("mpc-screen: the %s profile is not verified on the device; check the result on the screenshot" % device_name)
+    dev = Device(profile)
+    if args[0] == "status":
+        state, view = dev.status()
         if view:
             print("plugin page: %s" % view)
         else:
-            selector, path = on_project_selector()
+            selector, path = dev.on_project_selector()
             print("project selector" if selector else "unknown screen (plugin state: %s). Screenshot: %s" % (state, path))
-    elif args[0] == "open" and len(args) == 1:
-        print("mpc-screen: plugin screen %s" % open_project())
-    elif args[0] in ("open", "page") and len(args) >= 2:
-        goto(" ".join(args[1:]))
+    elif args[0] in ("open", "page"):
+        view = navigate(dev, " ".join(args[1:]) if len(args) >= 2 else None)
+        if len(args) == 1:
+            print("mpc-screen: plugin screen %s" % view)
+    elif args[0] == "photo" and len(args) == 2 and photo is None:
+        photo = args[1]
     else:
-        sys.exit("usage: mpc-screen.py open [<screen>] | status | list")
+        sys.exit("usage: mpc-screen.py [--device k61|xl] open [<screen>] [--photo OUT] | photo OUT | status | list")
+    if photo is not None:
+        time.sleep(1.0)      # the page settles after the last tap
+        try:
+            path, note = dev.photo(photo)
+        except ValueError as e:
+            sys.exit("mpc-screen: no picture: %s" % e)
+        print("mpc-screen: photo %s (%s)" % (path, note))
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main(sys.argv[1:]))

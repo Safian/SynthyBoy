@@ -128,3 +128,18 @@ Evidence: `.hw-local/mpc-knowledge/device-observed/lists-key61-20261128/README.m
 - HYPOTHESIS (not measured): if the plugin reported no VST2 program list (`numPrograms` 0 or 1), the host might build the PRESET list from the Presets folder as it does for Fabric XL, which would give the factory two-level list from the same source as Sounds. One probe settles it: an armv7 build that reports `numPrograms` 1, the PRESET field held on the Key 61, one capture. To check with it: preset loading through the `.xpl` chunk, the PRESET field text, previous / next stepping with the data dial, project recall.
 - OBSERVATION (once): loading SynthyBoy from the Sounds INSTRUMENTS grid kept the host's progress dialog up for about 1 min 50 s, while the plugin's own start-up finished in 100 ms.
 
+## The host MenuOverlay shows no row names for an external VST2, also for the SDK's own example (Key 61, 2026-11-29)
+
+- FACT (Key 61, firmware 3.10.1.12): a bare, stock-shaped `MenuOverlay` opened for an automatable choice parameter with `replacementStrings` (SynthyBoy `Parameter 88`, 27 names) opens the left drawer with the parameter name as its title, a check mark, a scroll bar and a dimmed, blurred page behind it, but draws NO row text; a row tap changes nothing visible and does not close; a tap beside the drawer closes it without a change.
+- FACT: reporting the parameter the way the SDK framework does (`kVstParameterUsesIntStep`, both integer steps, `label` / `shortLabel`, no `kVstParameterCanRamp`) changes nothing.
+- FACT: the official SDK example "Simple Synth" on the same device shows the same: its LFO SHAPE drawer opens with a check mark and no row text. So the missing names are a limit of the host for external VST2 plugins on this firmware, not a fault of our skin or plugin.
+- Consequence: every list of the plugin stays the plugin's own list (`AGENTS.md`, "Lists"); the question is closed and is not measured again on this firmware. Evidence: `.hw-local/mpc-perf/key61-hostlist-probe-20261129/README.md`.
+
+## Our own rows inside a host overlay: a row writes at once, a tap beside closes (Key 61, 2026-11-29)
+
+- FACT (Key 61, firmware 3.10.1.12): an overlay opened with `Show Overlay` that holds a full-screen `MenuOverlay` widget (with its `Focus Lost` action) plus our own cells works as a list popup: the host draws the title bar with the parameter name, dims and blurs the rest of the screen, and takes the plugin's display plane off while it is open (the status file says `state: hidden`), so nothing of the page shows through. A tap beside the drawer closes it and the page and the plugin plane come back.
+- FACT: a radio `Button` (`buttonId`, `numButtonsInGroup` = the number of choices, `handleName` `Data`) inside that overlay writes the parameter at once while the overlay stays open, and the host moves the on picture to the tapped row. The written choice index equals the `buttonId` of the row (seen for 2 and 8; 0 not tried).
+- FACT: a name Label under the Button (earlier in paint order) with `WithName[<text>]/Parameter N` shows the row's name; the Button over it takes the touch.
+- A custom component has only the triggers `Mouse Down`, `Double Click` and `Enter Pressed` (SDK `ui-reference.md` 4.2): there is no release trigger, so "write on press, close on release" cannot be built in the skin; choosing and closing are two gestures in this design.
+- Not measured: the data dial and Enter inside the overlay, the open time, paging, names the plugin supplies at run time, two levels, the XL. Evidence: `.hw-local/mpc-perf/key61-popup-list-probe-20261129/README.md`.
+
