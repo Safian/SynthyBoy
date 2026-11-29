@@ -11,8 +11,8 @@
 |---|---:|---:|---:|
 | `skin/defs_fx.json` lines | **22,195** | **~2,400** | **−89%** |
 | Definitions in `skin/defs_fx.json` | **27** | **14** | **−48%** |
-| Expanded tab nodes (plain / with `repeats`) | **3,090 / 3,132** | **~356 / ~356** | **−88.6%** |
-| Hidden-at-0 nodes (`UndH`) | **3,121** (99.6%) | **~248** | **−92.1%** |
+| Expanded tab nodes (plain / with `repeats`) | **3,090 / 3,132** | **366 / 366** | **−88.3%** |
+| Hidden-at-0 nodes (`UndH`) | **3,121** (99.6%) | **~255** | **−91.8%** |
 | Gate expressions (`gate_exprs`) | **2,421** | **~210** | **−91.3%** |
 | Unique PNGs on FX tab / total image refs | **72 / 2,382** | **~33 / ~140** | **−54% / −94%** |
 | Decoded RGBA footprint (FX tab) | **10.40 MB** | **~4.8 MB** (0 MB FX-only dial strips) | **−54%** |
@@ -263,19 +263,19 @@ Run over `skin/TUI.json` + all 13 `skin/defs_*.json` with `object_pairs_hook=lis
 | Screen header (`fxNativeHeader` ×32 → `fxHeader` ×1) | 1,024 | **16** | **−98.4%** |
 | Chain bar (`fxNativeChainRow` + 6 legacy buttons/images → 8-slot `fxChainRow` + connectors + inline `+`) | 185 | **76** | **−58.9%** |
 | Gallery (`fxNativeGalleryRow1/2` × `repeats: 8`) | 50 | **0** | **−100.0%** |
-| Effect panel (`NativeActive/Inactive fxNativeParameterCells` 1,435 → `fxEffectPanel` 1 frame + header/tabs/rack 13 + 4 choices 20 + 10-slot bank [10 Uni + 6 Bi + 5 Toggle = 96] + veil 1 + empty hint 1) | 1,435 | **136** | **−90.5%** |
+| Effect panel (`NativeActive/Inactive fxNativeParameterCells` 1,435 → `fxEffectPanel` 1 frame + header/tabs/rack 13 + 4 choices 20 + 10-slot bank [10 Uni + 8 Bi + 4 Toggle = 103] + veil 1 + empty hint 1) | 1,435 | **143** | **−90.0%** |
 | Splitter band lanes (`fxNativeBandLane` ×3, 13 cards + 8 tile images → 8 cards + 1 tile FilmStrip) | 432 | **126** | **−70.8%** |
-| **Total FX Tab Expanded Nodes** | **3,132** (3,090 plain) | **359** | **−88.5%** |
-| **Hidden-at-0 Nodes (`UndH`)** | **3,121** (99.6%) | **~248** | **−92.1%** |
+| **Total FX Tab Expanded Nodes** | **3,132** (3,090 plain) | **366** | **−88.3%** |
+| **Hidden-at-0 Nodes (`UndH`)** | **3,121** (99.6%) | **~255** | **−91.8%** |
 | **Unique PNGs / Total Image Refs / Decoded RGBA** | **72 / 2,382 / 10.40 MB** | **~33 / ~140 / ~4.8 MB** | **−54% / −94% / −54%** |
 
-*(All `repeats` in `defs_fx.json` — `L3627` and `L3684`, both `repeats: 8` on the deleted gallery rows — are eliminated, so plain count == real expanded count = **359**, well below the `≤ 450` ceiling in `AGENTS.md:137`.)*
+*(All `repeats` in `defs_fx.json` — `L3627` and `L3684`, both `repeats: 8` on the deleted gallery rows — are eliminated, so plain count == real expanded count = **366**, well below the `≤ 450` ceiling in `AGENTS.md:137`.)*
 
 ### 4.2 Audit Against the 10-Point Page-Loading Checklist (`AGENTS.md:137-146`)
 
 | # | Checklist Rule | Current Status & Exact Violation (`file:line`) | Exact Fix in Redesign |
 |---:|---|---|---|
-| **1** | **Compact tab tree** (≤ ~450 expanded nodes incl. `repeats`, never > 1,000) | **FAIL:** **3,132** real expanded nodes (heaviest single tab in skin; Key 61 arrival 1.15–1.34 s, `docs/review/page-load-pattern.md:235,278`). | Collapse `defs_fx.json` to **359** expanded nodes (table above). Eliminate both `repeats: 8` gallery rows. |
+| **1** | **Compact tab tree** (≤ ~450 expanded nodes incl. `repeats`, never > 1,000) | **FAIL:** **3,132** real expanded nodes (heaviest single tab in skin; Key 61 arrival 1.15–1.34 s, `docs/review/page-load-pattern.md:235,278`). | Collapse `defs_fx.json` to **366** expanded nodes (table above). Eliminate both `repeats: 8` gallery rows. |
 | **2** | **Retarget, do not duplicate** | **FAIL:** 32× `fxNativeHeader` (`defs_fx.json:18469-22195`), 2× 179-cell `fxNativeParameterCells` (`L5647-18467`), 48 domain-specific choice cells, 13 geometric layout copies, 13 per-effect tab buttons (`L1370-1850`). | 1 retargeted `fxHeader`, 1 `fxEffectPanel`, 10 fixed control slots, 4 generic choice slots (`3065, 3069, 3073, 3077`), 1 shared 3-tab strip, 1 translucent off veil. |
 | **3** | **No blank-at-0 root gates** | **FAIL:** 3,121 / 3,132 nodes (99.6%) sit under hidden-at-0 gates; `fxNativeHeader` uses `NonZero/Parameter 3059` (`defs_fx.json:1118,1268,1313`) and `NonZero/Parameter 3476` (`L1920`). | Keep `fxHeader` (`EFFECT`, `MAIN\|BUS 1\|BUS 2`), `fxChainRow` frame, and `fxEffectPanel` frame ungated at root. Gate every conditional element with exact `IndexedEnabling/1/2/` on 0/1 handles (`HasSelection = 3083`, `CanMoveLeft/Right = 3067/3068`, `InBand = 3071`, `HasNotice = 3081`, `ChoiceGate[0..3] = 3084..3087`, `Selected[0..7] = 3265..3272`), never `NonZero`. Enforce `bounds.version = 2` on every gated node (`55796829`). |
 | **4** | **Lean artwork** | **PARTIAL:** Tab `backgroundData` already uses `colour: "ff090d19", image: ""` (`skin/TUI.json:14925-14931`, PASS), **but** FX carries 4 orphaned 64 px dial strips (**8.13 MB** RGBA), 24 segmented PNGs, 12 old chain PNGs, 4 `fx_active_*` PNGs. | Reuse shared `play_sub_level_76.png` + `play_sub_pan_76.png` (already in Osc/Env; 0 MB new dial strips), flat `panel.py` keylines (0 KB), 1 compact 17-frame icon strip (`fx_tile_icons_{idle,sel}_17f.png`, 208 KB total), and 1 shared off veil. |
@@ -352,3 +352,74 @@ Splitters activate **Layout 2 (`SplitterLanes`)**: the upper panel body (`y = 23
 - **Splitter L/H (`4` params, 2 band lanes `LOW`/`HIGH`):** Single page — `Slot 5` `SPLIT FREQ` (Uni), `Slot 6` `LEVEL` (Bi), `Slot 7` `LOW BYPASS` (Toggle), `Slot 8` `HIGH BYPASS` (Toggle). Q1: `SPLIT` (`Split Freq, Low Bypass, High Bypass, Level`).
 - **Splitter L/M/H (`6` params, 3 band lanes `LOW`/`MID`/`HIGH`):** Sub-tabs `SPLIT` \| `BYPASS` (`2`) — `SPLIT`: `Slot 5` `LOW SPLIT` (Uni), `Slot 6` `HIGH SPLIT` (Uni), `Slot 8` `LEVEL` (Bi); `BYPASS`: `Slot 7` `LOW BYPASS` (Toggle), `Slot 8` `MID BYPASS` (Toggle), `Slot 9` `HIGH BYPASS` (Toggle). Q1: `SPLIT` (`Low Split, High Split, Level`); Q2: `BYPASS` (`Low Bypass, Mid Bypass, High Bypass`).
 - **Splitter M/S (`3` params, 2 band lanes `MID`/`SIDE`):** Single page — `Slot 6` `LEVEL` (Bi), `Slot 7` `MID BYPASS` (Toggle), `Slot 8` `SIDE BYPASS` (Toggle). Q1: `MID / SIDE` (`Mid Bypass, Side Bypass, Level`).
+
+---
+
+## 6. Single-Owner Parallel Work-Split Plan
+
+**Rules enforced across the table:**
+- **Single owner per file:** no file path appears in more than one task across the entire plan.
+- **Commit-sized scope:** every task owns `≤ 2` files or `1` self-contained native component (`components/native/<name>/` + its emitted PNGs).
+- **Separated tracks:** `(c)` Component recipes + catalogue, `(b)` C++ model/display/poll/tests, `(a)` Skin/JSON + asset cleanup, `(d)` Docs + catalogue HTML.
+- **Acceptance checks:** strictly offline compile, Python unit/isolation test, or `python3 scripts/validate_synthyboy_skin.py` — **no device test**, and no build/test is run until implementation begins.
+- **No "later" items:** every dead file deletion, test update, validator allowlist removal, and catalogue sync is assigned below.
+
+### 6.1 Dependency Graph & Parallel Waves
+
+```
+Wave 1 (parallel):   C1 (tokens)  |  B1 (params/text)  |  B4 (fx_layout + fx_display)
+Wave 2 (parallel):   C2a (button) | C4 (fx_chain_tile) | C5 (fx_dial_pill) | C6 (fx_panel) | C7 (band_lane) | B2 (cells/header banks)
+Wave 3 (parallel):   C2b (icon_button) | C8 (catalog-order) | B3 (chain/bands banks) | B6 (fx_editor_model + instance_view) | D2a | D2b
+Wave 4 (parallel):   C3 (header comp) | B7 (fx_ui.h)
+Wave 5 (parallel):   A1 (skin/defs_fx.json) | B5 (delete fx_gallery_picture.h) | B8 (synthyboy_mpc.cpp) | D3 (icon_button/header docs)
+Wave 6 (parallel):   A2 (skin/TUI.json) | B9 (fx_panel_props_host.cpp)
+Wave 7 (sequential): A3 (delete 56 PNGs + validate_synthyboy_skin.py)
+Wave 8 (parallel):   D1 (screens/fx.md + fx-display.md)
+Wave 9 (final):      D4 (kepes-katalogus.html + page-load-pattern.md)
+```
+
+### 6.2 Track (c) — Component Recipes, Tokens & Catalogue Assets
+
+| Task | Owner Worker | Owned File(s) (Exclusive) | Exact Symbols & Line Ranges | Depends On | Parallel With | Offline Acceptance Check |
+|---|---|---|---|---|---|---|
+| **C1** | `w-tokens` | `components/colors.json`<br>`components/sizes.json` | `colors.json:3-225` (add `fx_tile.*` tokens referencing existing palette); `sizes.json:666-713` (add `button.art.{trash,move_left,move_right}`), `sizes.json:946-968` (`band_lane.max_cards` `13→8`, `card_pitch`, `fx_chain.*`, `fx_dial_pill.*`, `fx_panel.*`). | — | `B1, B4` | `python3 -c "import components.style as s; s.size('fx_chain.tile'); s.size('band_lane.max_cards')"` |
+| **C2a** | `w-button-art` | `components/native/button/button.py` | `action_art` (`L146-165`): add `icon in ("trash", "move_left", "move_right")` geometry drawn from `button.art.*` tokens. | `C1` | `C4, C5, C6, C7, B2` | `python3 scripts/tests/test_native_button_catalog.py` |
+| **C2b** | `w-icon-btn` | `components/native/icon_button/` (`icon_button.py`, `catalog.json`, `img/*`) + emitted `skin/hdr_fx_*_40x40.png` (9 PNGs) | `icon_button.py:13` (`ICONS`: add `trash`, `move_left`, `move_right`), `render_sample` (`L64-72`), `catalog.json` (40 px enabled/disabled samples). | `C2a` | `C8, B3, B6, D2a, D2b` | `python3 scripts/tests/test_native_component_isolation.py icon_button && python3 scripts/tests/test_native_button_catalog.py` |
+| **C3** | `w-header-comp` | `components/native/header/` (`header.py`, `catalog.json`, `img/*`) + emitted `skin/hdr_fx_seg_*.png` | `header.py:25` (`RIGHT_KINDS`: add `"icon"`), `right_face` (`L94-105`), `catalog.json` (add `"fx-page"` spec: `EFFECT`, `MAIN\|BUS 1\|BUS 2`, `< > power trash`). | `C2b` | `B7` | `python3 scripts/tests/test_native_header_catalog.py` |
+| **C4** | `w-chain-tile` | `components/native/fx_chain_tile/` (`fx_chain_tile.py`, `catalog.json`, `img/*`) + emitted `skin/fx_tile_{idle,selected,bypassed,bypassed_sel}_132x84.png`, `skin/fx_tile_add_72x84.png`, `skin/fx_tile_connector_16x6.png`, `skin/fx_tile_icons_{idle,sel}_17f.png` | New component recipe drawing rounded chain tile faces, `+` tile, cyan connector, and 17-frame minimalist effect/splitter icon filmstrips from `fx_chain.*` & `fx_tile.*` tokens. | `C1` | `C2a, C5, C6, C7, B2` | `python3 scripts/tests/test_native_component_isolation.py fx_chain_tile` |
+| **C5** | `w-dial-pill` | `components/native/fx_dial_pill/` (`fx_dial_pill.py`, `catalog.json`, `img/*`) + emitted `skin/fx_value_pill_112x36.png`, `skin/fx_toggle_{on,off}_112x44.png` | New component recipe composing `level.py` 76 px filmstrips (`play_sub_level_76.png`/`play_sub_pan_76.png`) + token-driven rounded value pill + `button.py` pill toggle. | `C1` | `C2a, C4, C6, C7, B2` | `python3 scripts/tests/test_native_component_isolation.py fx_dial_pill` |
+| **C6** | `w-fx-panel` | `components/native/fx_panel/` (`fx_panel.py`, `catalog.json`, `img/*`) + emitted `skin/fx_panel_accent_4x32.png`, `skin/fx_subtab_{on,off}_112x36.png`, `skin/fx_dropdown_{204x44,176x40}.png` | New component recipe composing `panel.py` flat keylines + cyan accent bar + `button.action_art` sub-tabs + `selector.render_dropdown_variant` shaded dropdown faces. | `C1` | `C2a, C4, C5, C7, B2` | `python3 scripts/tests/test_native_component_isolation.py fx_panel` |
+| **C7** | `w-band-lane` | `components/native/band_lane/` (`band_lane.py`, `catalog.json`, `img/*`) + emitted `skin/band_lane_tiles_9f.png`<br>`scripts/tests/test_band_lane.py` | `band_lane.py:29-33,74-120`: update `CARDS` (`8`), emit 9-frame tile FilmStrip `band_lane_tiles_9f.png`, simplify card children; update geometry/count assertions in `test_band_lane.py:49-55`. | `C1` | `C2a, C4, C5, C6, B2` | `python3 scripts/tests/test_band_lane.py` |
+| **C8** | `w-catalog-order` | `components/native/catalog-order.json` | Add `"fx_chain_tile"`, `"fx_dial_pill"`, `"fx_panel"` to catalogue ordering. | `C4, C5, C6` | `C2b, B3, B6, D2a, D2b` | `python3 -c "import json; d=json.load(open('components/native/catalog-order.json')); assert 'fx_chain_tile' in d['first']"` |
+
+### 6.3 Track (b) — C++ Model, Display, Parameters, Poll & Tests
+
+| Task | Owner Worker | Owned File(s) (Exclusive) | Exact Symbols & Line Ranges | Depends On | Parallel With | Offline Acceptance Check |
+|---|---|---|---|---|---|---|
+| **B1** | `w-fx-params` | `shell-mpc/native_ui_params.h`<br>`shell-mpc/native_text.h` | `native_ui_params.h:27-43` (`kFxLayoutLast = 2`, `kFxSlotCount = 10`, `kFxChoices = 4`), `L69-82` (`fxheader` single-header field offsets `Source..ChoiceGate3` inside existing `3058..3187` keeping `kHandles = 130`; `fxchain` keeping `kFxChainHandles = 54`), preserve `kFxDomainBase`/`kFxBandBase`/`kFxBandLanes` ordinals & all `static_assert`s (`L168,174,175,213,218`); `native_text.h:41` (`FxGalleryHead` → `FxGalleryHeadUnused`). | — | `C1, B4` | Compile header syntax check (`c++ -std=c++17 -fsyntax-only -Ishell-mpc -Icore/include shell-mpc/native_ui_params.h`) |
+| **B2** | `w-fx-cells-bank` | `shell-mpc/native_fx_cells.h`<br>`shell-mpc/native_fx_header.h` | `native_fx_cells.h:15-41,119-247` (collapse 18 `kFxLayouts` → 2, add `ChoiceSlot[4]`, add `suspend()`, `suspended()`, `publish(..., interactive)` on `NativeCellBank`); `native_fx_header.h:11-189` (single-header `State` w/ `MoveLeft/Right`, `CanMoveLeft/Right`, `ActiveRack`, `InBand`, `ExitBand`, `TabCount`, `Tab{0..2}Label`, `Title`, `Notice`, `HasNotice`, `BandPath`, `HasSelection`, `ChoiceGate[0..3]`; allow `Remove`/`Move` when `!on()`; add `suspend()`, `suspended()`; remove `0.0f` blanking pulse at `L157-158`). | `B1` | `C2a, C4, C5, C6, C7` | Compile syntax check on `native_fx_cells.h` + `native_fx_header.h` |
+| **B3** | `w-fx-chain-bands` | `shell-mpc/native_fx_chain.h`<br>`shell-mpc/native_fx_bands.h` | `native_fx_chain.h:13-174` (8 visible tiles, repurpose `Gallery[0..7]` → `Icon[0..7]` and `Gallery[8..15]` → `Selected[0..7]`, keep `Menu`, drop `Gallery`/`Choose`/`Back`/`Page`/`*Gallery` modes, add `suspend()`/`suspended()`/`renewInputRevisions()`); `native_fx_bands.h:26-33,120-274` (`kVisibleCards = 8`, updated geometry matching `sizes.json`, add `suspend()`/`suspended()`/`renewInputRevisions()`). | `B2` | `C2b, C8, B6, D2a, D2b` | Compile syntax check on `native_fx_chain.h` + `native_fx_bands.h` |
+| **B4** | `w-fx-layout-display` | `shell-mpc/ui/fx_layout.h`<br>`shell-mpc/ui/fx_display.h` | `fx_layout.h:78-244` (update `Layout` / `panelsOf` / `layoutOf` for all 16 FX kinds with explicit `Choice[0..3]` + `Slot[0..9]` slot assignments per §5, Reverb `MAIN/TONE/MOD`, Splitter L/M/H 2 tabs); `fx_display.h:27-80,186-209` (add `Kind::Reverb` [glowing cyan vertical decay bars per `reverb-target-design.webp`] + `Chorus`, `Flanger`, `Phaser`, `HyperDim`, `Utility`, `Bode`, `Convolve` drawers inside cached `ui::Cell`). | — | `C1, B1` | Compile `fx_layout` / `fx_display` host check (`cmake --build build-host --target ui_time_ruler_host` or header syntax check with `-Ishell-mpc -Icore/include`) |
+| **B5** | `w-fx-gallery-del` | `shell-mpc/ui/fx_gallery_picture.h` *(delete)* | Remove dead file (`L1-172`) once `B7` drops its `#include`. | `B7` | `A1, B8, D3` | Verify `git grep fx_gallery_picture shell-mpc/` returns empty |
+| **B6** | `w-fx-editor-model` | `shell-mpc/overlay/fx_editor_model.h`<br>`shell-mpc/overlay/instance_view.h` | `fx_editor_model.h:39-553` (fixed `1280×628` geometry, `displayRect() = {244, 350, 292, 248}`, map `Choice[0..3]` & `Slot[0..9]`, treat Compressor `@band` as `Choice 2`, drop `sideMode`/`sideFits`/`nativeBandRect`/`powerRect`..`noticeRect`); `instance_view.h:120-127` (add `suspendNativeFx()` and `setNativeFxChoices(...)`). | `B2, B4` | `C2b, C8, B3, D2a, D2b` | Compile syntax check on `fx_editor_model.h` + `instance_view.h` |
+| **B7** | `w-fx-ui` | `shell-mpc/overlay/fx_ui.h` | Remove `#include "../ui/fx_gallery_picture.h"` (`L38`), gallery (`L113-117,159,207-210,232-233,630-674,752-754,1554,1565-1568`), chain drag/page/back (`L70-73,264-271,305-326,520-522,741-746,1505-1534,1582-1585`), dead `typeNames_` (`L124-125,1573`), and 8 in-tab `leftTab()` calls (`L835,893,945,981,990,1000,1007,1016`). Add `activeRack_`, `windowStart_`, `moveSelected(inst, delta)`, rack-aware `addEffect` (`L1409-1444`), `pullDisplay` for 8 new `FxDisplay` kinds (`L1235-1317`), `leftTab()` calling `inst.suspendNativeFx()` + `inst.setUiFullOpen(false)` (`L148-155`), and `prepareSnapshot(...)` for cold pre-population. | `B3, B6` | `C3` | Compile `views_host` target (once `B8` lands, or `-fsyntax-only` on `fx_ui.h`) |
+| **B8** | `w-mpc-bridge` | `shell-mpc/synthyboy_mpc.cpp` | Implement `suspendNativeFx()` (`L488-516`), updated `nativeUiValue` (`L2186-2282`), `switchingFxLayout` 150 ms paint window (`L2330-2342`), `prepareFxPresentation()` called from `preparePlayPresentation()` (`L2422-2467`), ordered suspended-safe `nativeFx{Header,Chain,Bands}Poll` & `nativeUiPoll` (`L2673-2871`, replace bare `requestProxyNames()` at `L2847,2870` with `requestNativeControlNames()`), `fxQNamesDue` via `requestNativeControlNames()` (`L3018-3036`), `effGetParamName/Display` (`L4624-4756`), `effGetParameterProperties` (`L5822-5878`), `setParameter` (`L6609-6739`), `populateChoiceList` for `Choice0..3`, `Rack`, and `Menu` (`L6952-6986`), delete obsolete `kFxBandBase/Mode` branches (`L2140-2141,2677-2681,4386-4395,6517-6527`). | `B7` | `A1, B5, D3` | Compile `fx_panel_props_host` / `choice_list_host` (`cmake --build` host target) |
+| **B9** | `w-fx-tests` | `shell-mpc/tests/fx_panel_props_host.cpp` | Rewrite `L1-45` to test single retargeted `kFxHeader` (`Page` 3-step properties, `MoveLeft`/`MoveRight`, `ActiveRack`, `Choice0..3` `populateChoiceList` + `effGetParamDisplay`, `suspendNativeFx()` read-only cache retention, and `prepareFxPresentation()` cold pre-population). | `B8` | `A2` | Compile and run `fx_panel_props_host` + `choice_list_host` |
+
+### 6.4 Track (a) — Skin / JSON & Asset Cleanup
+
+| Task | Owner Worker | Owned File(s) (Exclusive) | Exact Symbols & Line Ranges | Depends On | Parallel With | Offline Acceptance Check |
+|---|---|---|---|---|---|---|
+| **A1** | `w-defs-fx` | `skin/defs_fx.json` | Replace `L1-22195` (27 legacy defs, 3,132 nodes) with 14 lean defs (~2,400 lines, **~366 expanded nodes**): `fxHeader`, `fxChainTile`, `fxChainAddTile`, `fxChainRow`, `fxDialPillUni`, `fxDialPillBi`, `fxTogglePill`, `fxChoiceDropdown`, `fxPanelRackDropdown`, `fxPanelControls`, `fxEffectPanel`, `fxNativeBandCard`, `fxNativeBandLane` (8 cards + FilmStrip tile), `fxNativeEditorSurface`. All gated bounds use `version: 2`, plain aliases inside defs, `IndexedEnabling/1/2/` on 0/1 gates (no `NonZero`), `Show Overlay -> nativeListOverlay` + `ListOpen` (`4043..4048`). Run `python3 scripts/skin-format.py`. | `C2b, C3, C4, C5, C6, C7, B1` | `B5, B8, D3` | `python3 scripts/skin-format.py` (prints `rewritten`) + `python3 scripts/validate_synthyboy_skin.py --schema-only` |
+| **A2** | `w-tui-fx` | `skin/TUI.json` | Delete `FX Native Gallery Headline` (`L15053-15096`) from FX tab (`L14915-15126`); delete 32 stale `replacementStrings` entries for `Parameter 3061` and `Parameter 3065..3185` (`3061 + 4*k`, `k=0..31`). Run `python3 scripts/skin-format.py`. | `A1` | `B9` | `python3 scripts/skin-format.py` + `python3 scripts/validate_synthyboy_skin.py` |
+| **A3** | `w-skin-clean` | `scripts/validate_synthyboy_skin.py`<br>+ delete 56 obsolete `skin/*.png` listed in §1.4 | `validate_synthyboy_skin.py:56-60` (add `"fxHeader"` to `HEADER_FORMS`), `L275` (delete `("defs_fx.json:fxNativeGalleryCard", "name")` from `COVER_ALLOWLIST`); `git rm` all 56 obsolete FX-only PNGs enumerated in §1.4. | `A2` | — | `python3 scripts/validate_synthyboy_skin.py && python3 scripts/tests/test_skin_alias_rules.py && python3 scripts/tests/test_skin_label_overlap.py` |
+
+### 6.5 Track (d) — Documentation & Catalogue HTML
+
+| Task | Owner Worker | Owned File(s) (Exclusive) | Exact Symbols & Line Ranges | Depends On | Parallel With | Offline Acceptance Check |
+|---|---|---|---|---|---|---|
+| **D1** | `w-doc-fx-screen` | `docs/ui-components/screens/fx.md`<br>`docs/ui-components/fx-display.md` | `screens/fx.md:1-27` (update definitions, handles, `suspend()` exit cache, cold pre-population, Q groups, remove `fx_gallery_picture.h`); `fx-display.md:1-59` (document `Kind::Reverb` + 7 new drawers, `292×248` aperture). | `A3, B8` | — | Markdown link & file-existence check on all paths in both files |
+| **D2a** | `w-doc-comp-a` | `docs/ui-components/fx_chain_tile.md`<br>`docs/ui-components/fx_dial_pill.md` | New component documentation pages matching `docs/ui-components/icon_button.md` format (tokens, states, variants, artwork paths in `components/native/<name>/img/`). | `C4, C5` | `C2b, C8, B3, B6, D2b` | Verify all linked `img/*.png` paths exist on disk |
+| **D2b** | `w-doc-comp-b` | `docs/ui-components/fx_panel.md`<br>`shell-mpc/ui/AGENTS.md` | New `fx_panel.md` component doc; update `shell-mpc/ui/AGENTS.md:8` to remove deleted `fx_gallery_picture.h`. | `C6` | `C2b, C8, B3, B6, D2a` | Verify `fx_gallery_picture.h` absent from `shell-mpc/ui/AGENTS.md` and `img/*.png` links exist |
+| **D3** | `w-doc-comp-ext` | `docs/ui-components/icon_button.md`<br>`docs/ui-components/header.md` | `icon_button.md:5-17` (document `trash`, `move_left`, `move_right` icons at 40 px); `header.md:3,25,41-55` (add `icon` right-zone slot kind + `Skin: the FX header` section, remove FX from "Not yet"). | `C2b, C3` | `A1, B5, B8` | `python3 scripts/tests/test_native_header_catalog.py` |
+| **D4** | `w-doc-catalog` | `docs/ui-components/kepes-katalogus.html`<br>`docs/review/page-load-pattern.md` | `kepes-katalogus.html` (hand-edit entries for `fx_chain_tile`, `fx_dial_pill`, `fx_panel`, updated `icon_button` & `header` previews); `page-load-pattern.md:49,235,278-285` (record completed FX redesign metrics: 3,132 → 366 expanded nodes, 4-bank `suspend()`, `prepareFxPresentation()`, paint-window fix). | `C8, D1, D2a, D2b, D3` | — | `python3 scripts/validate_synthyboy_skin.py` + verify every `src="../../components/native/..."` path in `kepes-katalogus.html` exists |
