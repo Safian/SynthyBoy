@@ -30,6 +30,7 @@
 #include "../native_text_entry.h"
 #include "../ui/theme.h"
 #include "instance_view.h"
+#include "native_list_cells.h"
 #include "native_marker_covers.h"
 #include "macro_names.h"
 #include "page_view.h"
@@ -176,7 +177,8 @@ public:
             else if (top == kPageList)
             {
                 listGroup_ = -1;
-                listFirst_ = 0;
+                listCurrent_ = -1;
+                listCells_.restart();
             }
             else if (top == kPageKeyboard)
                 beginKeyboard (inst);
@@ -271,8 +273,6 @@ public:
     {
         if (pageTop_ == kPageKeyboard)
             return false;   // the keyboard is the host's (native keys of the skin)
-        if (pageTop_ == kPageList && listNative_)
-            return false;   // the picker is the host's
         if (pageTop_ == kPageTargets && targetsNativeHit (x, y))
             return false;
         if (! ui::Rect { 0, kTabY, w_, kTabH }.contains (x, y))
@@ -428,71 +428,71 @@ public:
             return 0;
         return listGroup_ < 0 ? -1 - i : d.choices[static_cast<size_t> (listGroup_)][static_cast<size_t> (i)];
     }
-    /** An entry of the list picked: a group opens its parameters, a parameter makes a new slot for the macro and returns to the targets page. */
-    void listPick (int index, UiStack& stack, IInstanceView& v)
+    /** An entry of the list picked: a group opens its parameters, a parameter makes a new slot for the macro and stays open marking it. */
+    void listPick (int index, UiStack&, IInstanceView& v)
     {
         if (pageTop_ != kPageList || v.stateGeneration() != presetGeneration_ || index < 0 || index >= listCount())
             return;
         if (listGroup_ < 0)
         {
             listGroup_ = index;
-            listFirst_ = 0;
+            listCurrent_ = -1;
+            listCells_.restart();
             return;
         }
         addTarget (v, uibind::DestIndex::get().choices[static_cast<size_t> (listGroup_)][static_cast<size_t> (index)]);
-        stack.back();
+        listCurrent_ = index;
     }
     /** The header of the list (back to the groups) or the backdrop (close). */
-    void listHeader() noexcept { listGroup_ = -1; listFirst_ = 0; }
+    void listHeader() noexcept
+    {
+        const int left = listGroup_;
+        listGroup_ = -1;
+        listCurrent_ = -1;
+        if (left >= 0)
+            listCells_.showRow (left);
+        else
+            listCells_.restart();
+    }
     void listBackdrop (UiStack& stack) { stack.back(); }
 
 private:
-    // ---- the native add-target list: the picker of the Mod tab (nativeui::modboard) published for this page, its taps applied through listPick / listHeader / listBackdrop
     void hideNativeList (IInstanceView& inst)
     {
-        if (! listNative_)
-            return;
-        listNative_ = false;
-        inst.setNativeModBoard (0, nullptr);
+        listCells_.hide (inst);
     }
 
     void updateNativeList (IInstanceView& inst, UiStack& stack)
     {
-        namespace nb = nativeui::modboard;
         if (pageTop_ != kPageList || underList_ != kPageTargets || ! nativeControls_ || ! inst.nativeModTargetsSupported())
         {
-            hideNativeList (inst);
+            listCells_.hide (inst);
             return;
         }
-        const int count = listCount();
-        listFirst_ = std::clamp (listFirst_, 0, std::max (0, count - 1));
-        const int identity = macroSource_[std::clamp (targetMacro_, 0, kNumMacros - 1)] + 4000;
-        std::array<nativeui::FxCell, nb::kHandles> fields {};
-        for (int row = 0; row < nb::kListRows && listFirst_ + row < count; ++row)
+        const uibind::DestIndex& d = uibind::DestIndex::get();
+        listNames_.clear();
+        if (listGroup_ < 0)
         {
-            fields[nb::ListRow + row] = { nb::kChoiceBias + listChoice (listFirst_ + row), identity, nativeui::kFxToggle };
-            fields[nb::ListRowGate + row] = { 1, 1, nativeui::kFxToggle };
+            for (const std::string& g : d.groups)
+                listNames_.push_back (g.c_str());
         }
-        for (int field : { nb::ListBack, nb::ListPrev, nb::ListNext, nb::ListGroups, nb::ListGate, nb::ListTitle })
-            fields[field] = { listGroup_ + 1, identity + listFirst_, nativeui::kFxToggle };
-        inst.setNativeModBoard (2, fields.data());
-        listNative_ = true;
-        for (int field = nb::ListRow; field < nb::ListGate; ++field)
+        else
         {
-            float value = 0.0f;
-            if (! inst.takeNativeModBoard (field, fields[field], value) || value < 0.5f)
-                continue;
-            if (field < nb::ListBack)
-                listPick (listFirst_ + field - nb::ListRow, stack, inst);
-            else if (field == nb::ListBack)
-                listBackdrop (stack);
-            else if (field == nb::ListGroups)
-                listHeader();
-            else
-                listFirst_ = std::clamp (listFirst_ + (field == nb::ListPrev ? -nb::kListRows : nb::kListRows), 0, std::max (0, ((count - 1) / nb::kListRows) * nb::kListRows));
-            inst.setNativeModBoard (0, nullptr);   // the next update publishes the new rows
-            return;
+            for (int c : d.choices[static_cast<size_t> (listGroup_)])
+                listNames_.push_back (uibind::info (synthyboy::modDestinationParamIndex (static_cast<size_t> (c))).name);
         }
+        NativeListCells::Data data;
+        data.header = listGroup_ >= 0 ? d.groups[static_cast<size_t> (listGroup_)].c_str() : nullptr;
+        data.fallbackTitle = "SELECT TARGET";
+        data.items = listNames_.data();
+        data.count = static_cast<int> (listNames_.size());
+        data.current = listGroup_ >= 0 ? listCurrent_ : -1;
+        data.headerBack = listGroup_ >= 0;
+        data.allRowsOpenLevel = listGroup_ < 0;
+        listCells_.publish (inst, data,
+            [&] (int row) { listPick (row, stack, inst); },
+            [&] { listBackdrop (stack); },
+            [&] { listHeader(); });
     }
 
     // ---- the display the overlay draws itself (the title and the names are native cells of the skin)
@@ -791,8 +791,9 @@ private:
     double modsAtMs_ = -1000.0;
     bool modsDirty_ = true;
     bool gestureDown_ = false;
-    bool listNative_ = false;
-    int listFirst_ = 0;
+    NativeListCells listCells_;
+    std::vector<const char*> listNames_;
+    int listCurrent_ = -1;
 
     QSlots qSlots_;
     char qName_[32] = "MACROS 1-4";

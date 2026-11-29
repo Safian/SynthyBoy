@@ -530,8 +530,11 @@ public:
             mix (page.rows[row]);
             const bool opens = listData_.rowOpensLevel != nullptr ? listData_.rowOpensLevel[nativeListFirst_ + row] != 0 : listData_.allRowsOpenLevel;
             state.rowOpensLevel[row] = opens;
+            state.rowCurrent[row] = ! opens && (nativeListFirst_ + row) == listData_.current;
             if (opens)
                 signature = (signature ^ static_cast<uint32_t> (0x100u + row)) * 16777619u;
+            if (state.rowCurrent[row])
+                signature = (signature ^ static_cast<uint32_t> (0x200u + row)) * 16777619u;
         }
         signature = (signature ^ static_cast<uint32_t> (nativeListFirst_ * 4 + count * 64 + (up ? 1 : 0) + (listData_.headerBack ? 2 : 0))) * 16777619u;
         if (! listPublished_ || signature != nativeListSignature_)
@@ -557,6 +560,7 @@ public:
             float value = 0.0f;
             if (! inst.takeNativeModBoard (field, fields[field], value) || value < 0.5f)
                 continue;
+            nativeListSerial_ = (nativeListSerial_ + 1) % 8000;
             if (field < nb::ListBack)
                 handle (ui::Change::indexed (kList, nativeListFirst_ + field - nb::ListRow, value), stack, inst);
             else if (field == nb::ListBack)
@@ -565,7 +569,6 @@ public:
                 handle (ui::Change::request (kListHeader), stack, inst);
             else
                 nativeListFirst_ = std::clamp (nativeListFirst_ + (field == nb::ListPrev ? -nb::kListRows : nb::kListRows), 0, lastFirst);
-            inst.setNativeModBoard (0, nullptr);   // the gesture is used: new cells at the next update (an unused gesture of the old page cannot act on the new one)
             return;
         }
     }
@@ -840,6 +843,7 @@ public:
         if (pageTop_ != kPageList)
             wtMode_ = browseMode_ = false;
     }
+    void setCompactSourceCurrent (int row) noexcept { listData_.current = row; }
 
     nativeui::osc::SettingsView nativeSettingsView() const noexcept
     {
@@ -2653,7 +2657,7 @@ private:
             if (browseMode_)
             {
                 if (applyBrowserRow (c.index, v))
-                    stack.back();
+                    listData_.current = c.index;
                 return;
             }
             stack.back();
@@ -3038,10 +3042,10 @@ private:
         listData_.current = wtBrowser_.currentRow();
         showCurrentRow();
     }
-    void chooseWavetableRow (int row, UiStack& stack, IInstanceView& v)
+    void chooseWavetableRow (int row, UiStack&, IInstanceView& v)
     {
         if (applyWavetableRow (row, v))
-            stack.back();
+            listData_.current = row;
     }
     /** A row of the wavetable browser: a category opens (false), a table is chosen and loaded (true: the list closes), a refused file changes nothing (false). */
     bool applyWavetableRow (int row, IInstanceView& v)
@@ -3175,7 +3179,12 @@ private:
             return;
         if (const int slot = uibind::ensureModulationSource (v, modsTargetParam_, source); slot >= 0)
         {
-            closeModsPicking();
+            for (size_t i = 0; i < modsListChoices_.size(); ++i)
+                if (modsListChoices_[i] == source)
+                {
+                    listData_.current = static_cast<int> (i);
+                    break;
+                }
             loadMods (v, slot);
         }
     }

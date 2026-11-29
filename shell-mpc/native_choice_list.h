@@ -228,8 +228,8 @@ struct Items
     }
 };
 
-/** One open list: the slot it was opened for, its rows, active level and page shown. The owner fills `items`, then opens; a final row tap gives the row's value and closes,
-    an arrow row enters Level 2, header back arrow returns to Level 1 on the group's page, BACK closes, PREVIOUS / NEXT page. */
+/** One open list: the slot it was opened for, its rows, active level and page shown. The owner fills `items`, then opens; a final row tap gives the row's value, marks it as current and keeps the list open,
+    an arrow row enters Level 2, header back arrow returns to Level 1 on the group's page, PREVIOUS / NEXT page. */
 class Session
 {
 public:
@@ -242,6 +242,7 @@ public:
         slot_ = open_ ? slot : -1;
         openGroup_ = -1;
         first_ = 0;
+        current_ = open_ && current >= 0 && current < items.count ? current : -1;
         if (open_)
         {
             if (items.rootCount == 0)
@@ -258,10 +259,12 @@ public:
         slot_ = -1;
         openGroup_ = -1;
         first_ = 0;
+        current_ = -1;
     }
     bool isOpen() const noexcept { return open_; }
     int slot() const noexcept { return slot_; }
     int openGroup() const noexcept { return open_ ? openGroup_ : -1; }
+    int current() const noexcept { return open_ ? current_ : -1; }
     /** Title of the level currently shown (Level 1 title, or the open group's name on Level 2). */
     const char* title() const noexcept
     {
@@ -298,6 +301,18 @@ public:
             return false;
         return items.root[first_ + row].group >= 0;
     }
+    bool rowIsCurrent (int row) const noexcept
+    {
+        if (! open_ || current_ < 0 || row < 0 || row >= rowsOnPage())
+            return false;
+        const int idx = first_ + row;
+        if (items.rootCount == 0)
+            return idx == current_;
+        if (openGroup_ >= 0 && openGroup_ < items.groupCount)
+            return items.groups[openGroup_].entries[idx] == current_;
+        const auto& rr = items.root[idx];
+        return rr.group < 0 && rr.item == current_;
+    }
     bool hasPrevious() const noexcept { return open_ && first_ > 0; }
     bool hasNext() const noexcept { return open_ && first_ + kRows < levelCount(); }
     /** PREVIOUS / NEXT: false when there is no page that way (nothing changes). */
@@ -322,8 +337,8 @@ public:
         return true;
     }
     /** A tap on row `row` of the page shown:
-        - final row: returns true with that row's value (and closes the list);
-        - arrow row (Level 1 group): enters Level 2 on its first page, returns false (list stays open);
+        - final row: returns true with that row's value, updates current and keeps the list open;
+        - arrow row (Level 1 group): enters Level 2 on its first page, returns false;
         - empty/out-of-range row: returns false (nothing changes). */
     bool choose (int row, float& value) noexcept
     {
@@ -333,13 +348,14 @@ public:
         if (items.rootCount == 0)
         {
             value = items.values[idx];
-            close();
+            current_ = idx;
             return true;
         }
         if (openGroup_ >= 0 && openGroup_ < items.groupCount)
         {
-            value = items.values[items.groups[openGroup_].entries[idx]];
-            close();
+            const int entry = items.groups[openGroup_].entries[idx];
+            value = items.values[entry];
+            current_ = entry;
             return true;
         }
         const auto& rr = items.root[idx];
@@ -350,7 +366,7 @@ public:
             return false;
         }
         value = items.values[rr.item];
-        close();
+        current_ = rr.item;
         return true;
     }
 
@@ -404,7 +420,7 @@ private:
         return true;
     }
 
-    int slot_ = -1, openGroup_ = -1, first_ = 0;
+    int slot_ = -1, openGroup_ = -1, first_ = 0, current_ = -1;
     uint32_t signature_ = 0;
     bool open_ = false;
 };

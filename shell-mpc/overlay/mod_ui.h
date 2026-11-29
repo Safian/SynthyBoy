@@ -27,6 +27,7 @@
 #include "instance_view.h"
 #include "mod_model.h"
 #include "mod_rows_page.h"
+#include "native_list_cells.h"
 #include "native_mod_targets_ui.h"
 #include "page_view.h"
 #include "native_marker_covers.h"
@@ -689,40 +690,49 @@ private:
         namespace nb = nativeui::modboard;
         if (nativeControls_ && pageTop_ == kPageList)
         {
-            std::array<nativeui::FxCell, nb::kHandles> fields {};
             const int count = static_cast<int> (listChoices_.size());
-            nativeListFirst_ = std::clamp (nativeListFirst_, 0, std::max (0, count - 1));
-            const int identity = listParam_ >= 0 ? listParam_ + 1 : targetsSource_ + 4000;
-            for (int row = 0; row < nb::kListRows; ++row)
+            listRowOpens_.resize (static_cast<size_t> (count));
+            int curRow = -1;
+            const int curChoice = listKind_ == ListKind::NewTarget ? listLastTarget_ : listCurrent (inst);
+            for (int i = 0; i < count; ++i)
             {
-                const int index = nativeListFirst_ + row;
-                if (index >= count) break;
-                fields[nb::ListRow + row] = { nb::kChoiceBias + listChoices_[index], identity,
-                                            destList() ? nativeui::kFxToggle : nativeui::kFxDial };
-                fields[nb::ListRowGate + row] = { 1, 1, nativeui::kFxToggle };
+                const int sel = listChoices_[static_cast<size_t> (i)];
+                listRowOpens_[static_cast<size_t> (i)] = sel < 0 ? 1 : 0;
+                if (sel >= 0 && sel == curChoice)
+                    curRow = i;
             }
-            for (int field : { nb::ListBack, nb::ListPrev, nb::ListNext, nb::ListGroups, nb::ListGate, nb::ListTitle })
-                fields[field] = { listGroup_ + 1, identity + nativeListFirst_, nativeui::kFxToggle };
-            inst.setNativeModBoard (2, fields.data());
-            if (! consume) return;
-            for (int field = nb::ListRow; field < nb::ListGate; ++field)
+            const char* groupTitle = nullptr;
+            if (listGroup_ >= 0)
             {
-                float value = 0.0f;
-                if (! inst.takeNativeModBoard (field, fields[field], value) || value < 0.5f) continue;
-                if (field < nb::ListBack)
-                    handle (ui::Change::indexed (kListRow, nativeListFirst_ + field - nb::ListRow, value), stack, inst);
-                else if (field == nb::ListBack)
-                    handle (ui::Change::request (kListBackdrop), stack, inst);
-                else if (field == nb::ListGroups)
-                    handle (ui::Change::request (kListHeader), stack, inst);
+                if (destList())
+                {
+                    const auto& groups = uibind::DestIndex::get().groups;
+                    if (listGroup_ < static_cast<int> (groups.size()))
+                        groupTitle = groups[static_cast<size_t> (listGroup_)].c_str();
+                }
                 else
-                    nativeListFirst_ = std::clamp (nativeListFirst_ + (field == nb::ListPrev ? -nb::kListRows : nb::kListRows),
-                                                  0, std::max (0, ((count - 1) / nb::kListRows) * nb::kListRows));
-                inst.setNativeModBoard (0, nullptr);
+                    groupTitle = uibind::sourceGroupName (listGroup_ + 1);
+            }
+            NativeListCells::Data data;
+            data.header = groupTitle;
+            data.fallbackTitle = destList() ? "SELECT TARGET" : "SELECT SOURCE";
+            data.items = listNames_.data();
+            data.count = count;
+            data.current = curRow;
+            data.headerBack = listGroup_ >= 0;
+            data.rowOpensLevel = listRowOpens_.data();
+            if (! consume)
+            {
+                listCells_.publish (inst, data, [] (int) {}, [] {}, [] {});
                 return;
             }
+            listCells_.publish (inst, data,
+                [&] (int row) { handle (ui::Change::indexed (kListRow, row, 1.0), stack, inst); },
+                [&] { handle (ui::Change::request (kListBackdrop), stack, inst); },
+                [&] { handle (ui::Change::request (kListHeader), stack, inst); });
             return;
         }
+        listCells_.hide (inst);
         if (! nativeControls_ || pageTop_ != 0 || ! matrix_.boardShown())
         {
             inst.setNativeModBoard (0, nullptr);
@@ -825,6 +835,7 @@ private:
         listSlot_ = -1;
         listParam_ = -1;
         listGroup_ = -1;
+        listLastTarget_ = -1;
         fillList (0);
         if (stack.openDetail (kPageList))
             pageTop_ = kPageList;
@@ -1033,8 +1044,19 @@ private:
         if (c.id == kListBackdrop) { stack.back(); pageTop_ = stack.depth() >= 2 ? stack.id (stack.depth() - 1) : 0; return; }
         if (c.id == kListHeader && c.kind == K::Request)
         {
+            const int leftGroup = listGroup_;
             listGroup_ = -1;
             fillList (listCurrent (inst));
+            if (leftGroup >= 0)
+            {
+                const int target = destList() ? -1 - leftGroup : -(leftGroup + 1);
+                for (size_t i = 0; i < listChoices_.size(); ++i)
+                    if (listChoices_[i] == target)
+                    {
+                        listCells_.showRow (static_cast<int> (i));
+                        break;
+                    }
+            }
             return;
         }
         if (c.id == kListRow && c.kind == K::Index)
@@ -1044,6 +1066,7 @@ private:
             {
                 listGroup_ = destList() ? -1 - sel : -sel - 1;
                 fillList (listCurrent (inst));
+                listCells_.restart();
                 return;
             }
             if (listKind_ == ListKind::BoardSource)
@@ -1052,17 +1075,18 @@ private:
                 stack.back();
                 syncTop (stack);
                 beginTargets (inst, stack, sel);
+                listCells_.restart();
                 return;
             }
             if (listKind_ == ListKind::NewTarget)
             {
                 addTargetSlot (inst, targetsSource_, sel);
+                listLastTarget_ = sel;
                 loadTargets (inst, true);
+                return;
             }
-            else if (listParam_ >= 0)
+            if (listParam_ >= 0)
                 uibind::writePlain (inst, listParam_, sel);
-            stack.back();
-            syncTop (stack);
             return;
         }
 
@@ -1232,9 +1256,11 @@ private:
     int scratchSlots_[uibind::kMaxTargetSlots] = {};
 
     ListKind listKind_ = ListKind::Source;
-    int listSlot_ = -1, listParam_ = -1, listGroup_ = -1;
+    NativeListCells listCells_;
+    int listSlot_ = -1, listParam_ = -1, listGroup_ = -1, listLastTarget_ = -1;
     std::vector<const char*> listNames_;
     std::vector<int> listChoices_;   // per row: the choice value, 0 NONE, a negative number a group
+    std::vector<uint8_t> listRowOpens_;
 
     bool gestureDown_ = false;
 
@@ -1247,7 +1273,7 @@ private:
     {
         suspended_ = true;
         nativeTargets_.hide (inst, targets_);
-        // ListGate (kModBoardControl + ListGate) is shared across tabs' oscNativeList: never leave a modal picker open on exit.
+        listCells_.hide (inst);
         if (pageTop_ == kPageList)
             inst.setNativeModBoard (0, nullptr);
         inst.setUiFullOpen (false);

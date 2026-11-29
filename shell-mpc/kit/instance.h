@@ -93,14 +93,14 @@ public:
     virtual void setUiFullOpen (bool /*open*/) noexcept {}
     /** Asks the instance to report its display parameter "Overlay Instance" to the host again soon. It must only set a flag (the instance's display thread makes the call). */
     virtual void requestOverlayReport() noexcept {}
-    /** True while the plugin shows a choice list modal of its own in the host's skin (SynthyBoy: a native choice list, native_choice_list.h). Reads an atomic: any thread, no lock. */
+    /** True while a choice list session is open in the host's popup overlay (native_choice_list.h). Reads an atomic: any thread, no lock. */
     virtual bool nativeChoiceListOpen() const noexcept { return false; }
-    /** True while ANY list modal of the plugin's own in the host's skin is open (a choice list or a screen-owned list on Parameter 3588 such as the wavetable/content browser). The host plane draws
-        that list, so while it is true the overlay draws nothing over it (the overlay plane lies above the host's) and its views take no touch or wheel. Reads atomics: any thread, no lock. */
-    virtual bool nativeListOpen() const noexcept { return nativeChoiceListOpen(); }
-    /** The overlay's page check identified `view` (the index of the overlay view, >= 0) as the page of this instance on screen, or -2: another instance's page came on screen. A failed check (-1: the
-        page is covered, the host's dialog, a blink) is never told, because a list modal of the plugin's own may cover the page markers. The plugin closes a list modal opened on another page. It must
-        only store the number (the overlay thread calls it under the controller's lock). */
+    /** True while a screen-owned popup list (Play, Osc, Env, Filter, Mod, Macros) has layout 2 cells published or a pending opener request. */
+    virtual bool nativeScreenListOpen() const noexcept { return false; }
+    /** True while a screen-owned list opener was written and has not yet been consumed or cleared. */
+    virtual bool nativeScreenListRequested() const noexcept { return false; }
+    virtual void clearNativeScreenListRequested() noexcept {}
+    /** The overlay's page check identified `view` (>= 0) as this instance's page on screen, `-1` when markers are obscured (e.g., host MenuOverlay), or `-2` when another instance's page is on screen. */
     virtual void nativeScreenShown (int /*view*/) noexcept {}
 
     // ---- optional parts

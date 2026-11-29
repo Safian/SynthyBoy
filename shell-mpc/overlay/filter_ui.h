@@ -1332,8 +1332,10 @@ private:
             if (pickingSource_)
             {
                 if (c.index >= 0 && c.index < sourceCount_)
+                {
                     addModulation (inst, sourceIds_[c.index]);
-                pickingSource_ = false;
+                    destCurrent_ = c.index;
+                }
                 return;
             }
             if (destGroup_ < 0)
@@ -1345,9 +1347,10 @@ private:
             {
                 const std::vector<int>& ch = uibind::DestIndex::get().choices[static_cast<size_t> (destGroup_)];
                 if (c.index >= 0 && c.index < static_cast<int> (ch.size()))
+                {
                     addTarget (inst, ch[static_cast<size_t> (c.index)]);
-                stack.back();
-                syncPages (stack);
+                    destCurrent_ = c.index;
+                }
             }
             return;
         }
@@ -1509,6 +1512,7 @@ private:
     {
         const uibind::DestIndex& d = uibind::DestIndex::get();
         destNames_.clear();
+        destCurrent_ = -1;
         if (destGroup_ < 0)
         {
             for (const std::string& g : d.groups)
@@ -1542,6 +1546,7 @@ private:
         data.fallbackTitle = pickingSource_ ? "ADD SOURCE" : "SELECT TARGET";
         data.items = destNames_.data();
         data.count = static_cast<int> (destNames_.size());
+        data.current = destCurrent_;
         data.headerBack = destHeaderBack_;
         data.allRowsOpenLevel = ! pickingSource_ && destGroup_ < 0;
         listCells_.publish (inst, data,
@@ -1585,6 +1590,7 @@ private:
         destHeader_ = "ADD SOURCE";
         destHeaderBack_ = false;
         listCells_.restart();
+        destCurrent_ = -1;
         pickingSource_ = true;
     }
 
@@ -1654,10 +1660,7 @@ private:
         if (! modsContextValid (v))
             return;
         if (const int slot = uibind::ensureModulationSource (v, activeModParam_, source); slot >= 0)
-        {
-            pickingSource_ = false;
             loadMods (v, slot);
-        }
     }
     void refreshMods (IInstanceView& inst)
     {
@@ -1955,6 +1958,7 @@ private:
     NativeListCells listCells_;
     const char* destHeader_ = nullptr;
     bool destHeaderBack_ = false;
+    int destCurrent_ = -1;
     ModRowsPage mods_ { ModRowsPage::Kind::Modulations };
     ModRowsPage targets_ { ModRowsPage::Kind::Targets };
     NativeModTargets nativeTargets_;

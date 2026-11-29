@@ -999,6 +999,7 @@ private:
     {
         const DestIndex& d = DestIndex::get();
         listNames_.clear();
+        listCurrent_ = -1;
         if (listGroup_ < 0)
         {
             for (const std::string& g : d.groups)
@@ -1032,6 +1033,7 @@ private:
         data.fallbackTitle = pickingSource_ ? "ADD SOURCE" : "SELECT TARGET";
         data.items = listNames_.data();
         data.count = static_cast<int> (listNames_.size());
+        data.current = listCurrent_;
         data.headerBack = listHeaderBack_;
         data.allRowsOpenLevel = ! pickingSource_ && listGroup_ < 0;
         listCells_.publish (inst, data,
@@ -1111,6 +1113,7 @@ private:
         listHeader_ = "ADD SOURCE";
         listHeaderBack_ = false;
         listCells_.restart();
+        listCurrent_ = -1;
         pickingSource_ = true;
     }
     int sourceIds_[8] = {}, sourceCount_ = 0;
@@ -1193,8 +1196,10 @@ private:
             if (pickingSource_)
             {
                 if (c.index >= 0 && c.index < sourceCount_)
+                {
                     addModulation (v, sourceIds_[c.index]);
-                pickingSource_ = false;
+                    listCurrent_ = c.index;
+                }
                 return;
             }
             if (listGroup_ < 0)
@@ -1206,8 +1211,10 @@ private:
             {
                 const std::vector<int>& ch = DestIndex::get().choices[static_cast<size_t> (listGroup_)];
                 if (c.index >= 0 && c.index < static_cast<int> (ch.size()))
+                {
                     addTarget (v, ch[static_cast<size_t> (c.index)]);
-                stack.back();
+                    listCurrent_ = c.index;
+                }
             }
             return;
         }
@@ -1371,6 +1378,7 @@ private:
     NativeListCells listCells_;
     const char* listHeader_ = nullptr;
     bool listHeaderBack_ = false;
+    int listCurrent_ = -1;
     UiStack idle_;                       // an empty stack: the pages are read from it while another element's page is open
     ui::Component* gesture_ = nullptr;
     std::array<nativeui::FxCell, nativeui::env::kFields> nativeCells_ {};
