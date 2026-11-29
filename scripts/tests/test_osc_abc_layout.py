@@ -211,12 +211,12 @@ class OscAbcLayoutTests(unittest.TestCase):
         self.assertEqual(level["Osc Native Level Osc B"], (8, 64, 122, 64))
         self.assertEqual(pan["Osc Native Pan Osc C"], (138, 64, 122, 64))
         tune_entries = self.defs["oscNativeTune"]["componentsData"]
-        tune = {e["componentData"]["name"]: _bounds(e) for e in tune_entries if e["componentData"]["name"] != "tune_track"}
+        tune = {e["componentData"]["name"]: _bounds(e) for e in tune_entries if not e["componentData"]["name"].startswith("tune_track")}
         self.assertEqual(tune["tune_oct"], (8, 160, 122, 48))
         self.assertEqual(tune["tune_sem"], (138, 160, 122, 48))
         self.assertEqual(tune["tune_fin"], (8, 216, 122, 48))
         self.assertEqual(tune["tune_crs"], (138, 216, 122, 48))
-        tracks = [(_bounds(e), e["bounds"].get("additionalInvalidatingHandles", [])) for e in tune_entries if e["componentData"]["name"] == "tune_track"]
+        tracks = [(_bounds(e), e["bounds"].get("additionalInvalidatingHandles", [])) for e in tune_entries if e["componentData"]["name"].startswith("tune_track")]
         self.assertIn(((1096, 192, 125, 48), ["TrackWtGate"]), tracks)
         self.assertIn(((1096, 136, 125, 48), ["TrackOtherGate"]), tracks)
         self.assertNotIn("tune_more", tune)
