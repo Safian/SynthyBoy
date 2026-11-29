@@ -130,6 +130,16 @@ def inset_panel_parts(rect, title=None, *, title_handle=None, title_case="Upper 
     return parts
 
 
+def framed_definition(size, children=(), title=None, *, title_handle=None, title_case="Upper Case"):
+    """A panel that IS its definition (the cheapest form: 2 nodes): the definition's own ground is the border colour (panel.border), the first child
+    is the ground (`nativePanelFill`, surface.panel) inset by panel.keyline, then the title (static `title`, or bound to `title_handle`), then `children`
+    (the controls of the block, in paint order). Used for the blocks that carry their controls; the placed instance has the size of the panel."""
+    parts = inset_panel_parts((0, 0) + tuple(size), title, title_handle=title_handle, title_case=title_case)
+    fill, label = parts[1], parts[2:]
+    return {"version": 2, "actions": [], "backgroundData": _fill(_style_argb("panel.border")),
+            "ignoreMousePresses": False, "disableCoarseDataWheel": False, "componentsData": [fill] + label + list(children)}
+
+
 def render_panel_preview(size=(360, 160), title="OUTPUT", subtitle=None, output_path=None):
     """Catalog picture: the card as the host draws it (fill, keyline, title)."""
     if Image is None:
@@ -153,7 +163,7 @@ def render_panel_preview(size=(360, 160), title="OUTPUT", subtitle=None, output_
     return image
 
 
-__all__ = ["LINE_KIND", "FILL_KIND", "fill_definition", "inset_panel_parts", "keyline_definition", "panel_definition", "panel_definitions", "panel_entry",
+__all__ = ["LINE_KIND", "FILL_KIND", "fill_definition", "inset_panel_parts", "framed_definition", "keyline_definition", "panel_definition", "panel_definitions", "panel_entry",
            "render_panel_preview", "title_rect"]
 
 
