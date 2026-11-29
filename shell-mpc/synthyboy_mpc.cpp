@@ -2318,7 +2318,7 @@ struct PluginInstance
             return;
         const bool enteringLayout = nativeUiReported[offset] <= 0.0f
             && (offset == nativeui::kFilterBase || offset == nativeui::kFxHeader
-                || offset == nativeui::kFxChain + nativeui::fxchain::View);
+                || offset == nativeui::kFxChain + nativeui::fxchain::View || offset == nativeui::kEnvView);
         const bool switchingLfoLayout = offset == nativeui::kLfoBase + nativeui::lfo::kLayout
             && value != nativeUiReported[offset];
         const bool switchingOscLayout = (offset == nativeui::kOscBase + nativeui::osc::kVisibility
