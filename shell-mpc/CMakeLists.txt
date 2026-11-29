@@ -200,7 +200,7 @@ if(NOT CMAKE_CROSSCOMPILING)
         "${CMAKE_SOURCE_DIR}/core/include"
         "${MPC_SDK_DIR}/framework"
         "${CMAKE_CURRENT_SOURCE_DIR}")
-    target_link_libraries(chunk_load_host PRIVATE ${CMAKE_DL_LIBS})
+    target_link_libraries(chunk_load_host PRIVATE synthyboy_core ${CMAKE_DL_LIBS})   # host_param_map.h reads the parameter table
     target_compile_features(chunk_load_host PRIVATE cxx_std_17)
     target_compile_options(chunk_load_host PRIVATE -Wall -Wextra)
 
