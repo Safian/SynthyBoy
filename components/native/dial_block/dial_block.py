@@ -1,6 +1,6 @@
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""DIAL BLOCK: a compact fixed-size block (316 x 84) with a small title at its top left, one or two 40 px dials with their caption and value at their side
+"""DIAL BLOCK: a compact fixed-size block (316 x 104) with a small title at its top left, one or two 40 px dials with their caption and value at their side
 (both labels left aligned at one x) and, for a block with a choice, the name of the current choice as a text line that is itself the touch target of the choice's list.
 
 Variants: "dial" (one dial + caption / value), "dial_choice" (one dial + caption / value + the choice text), "dial2_choice" (two dials + the choice text), "pair" (two dials under
@@ -94,5 +94,5 @@ def render_catalog():
 
 
 def catalog_sections(entry):
-    return [{"heading": "Változatok (316 x 84 px, a kis tárcsák 40 px-esek)", "images": [
+    return [{"heading": "Változatok (316 x 104 px, a kis tárcsák 40 px-esek)", "images": [
         {"presentation": "sample", "file": e["file"], "alt": e["alt"], "caption": e["caption"]} for e in dial_block_examples(entry)]}]
