@@ -640,6 +640,15 @@ Follow `docs/dsp-knowledge/measurement.md:9-16,33` (interleaved A/B/A, 5 runs pe
 
 ---
 
+## 7a. Owner decisions of 2026-11-29 (they override sections 4 to 8 where those differ)
+
+- **No backward compatibility** (AGENTS.md "No backward compatibility"): no runtime migration of earlier saved states, no forwarding of old automation. The factory presets that use the Sub and the test project are converted once. The `sub.*` host indices stay in place and inert only because the skin addresses parameters by number.
+- **Decision 2 (Sub Mono):** the "lowest note only" switch stays, as a control of the Sub oscillator TYPE: when an oscillator's type is Sub, one of the controls that the Sub type disables anyway becomes the MONO switch (owner: "sub nézetben az egyik UI átalakul mono kapcsolóvá, úgyis kikapcsolunk egy tonnát ott"). One On/Off parameter per oscillator (`osc1..4.lowest_only`), effective only for the Sub type. Proposed place: the UNISON block (unison has no use for the Sub type); the owner confirms the place when the Sub type layout is shown.
+- **Decision 3:** A (the existing Voice Control parameter becomes the Osc D switch).
+- **Decision 4:** A (the old Sub parameters are inert).
+- **Decision 6:** A (order Osc A, B, C, D, Noise everywhere), without a load-time remap of saved selections.
+- **Decision 5 (Mask / Vocode from the third other oscillator):** open.
+
 ## 8. Open Decisions for the Owner
 
 Answer each item with its number and letter (e.g. `1A, 2A, 3A, 4A, 5A, 6A`).
