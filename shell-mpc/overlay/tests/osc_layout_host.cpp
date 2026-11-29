@@ -378,7 +378,7 @@ void testPage()
     check (pages == 60, "60 pages were checked");
 
     // the four blocks of the grid: 316 wide, one grid of two columns and two rows, 8 px gaps
-    check (a::blockAt (0, 0) == Rect { 256, 320, 316, 84 } && a::blockAt (1, 0) == Rect { 580, 320, 316, 84 } && a::blockAt (0, 1) == Rect { 256, 412, 316, 84 } && a::blockAt (1, 1) == Rect { 580, 412, 316, 84 }, "table: the four blocks");
+    check (a::blockAt (0, 0) == Rect { 256, 320, 316, 104 } && a::blockAt (1, 0) == Rect { 580, 320, 316, 104 } && a::blockAt (0, 1) == Rect { 256, 432, 316, 104 } && a::blockAt (1, 1) == Rect { 580, 432, 316, 104 }, "table: the four blocks");
     check (a::blockAt (1, 0).x - a::blockAt (0, 0).right() == 8 && a::blockAt (0, 1).y - a::blockAt (0, 0).bottom() == 8, "table: 8 px gaps between the blocks");
     // the table for the wavetable page of A (UNISON | PHASE / WARP 1 | WARP 2; the places of every cell)
     const OscFullView v = pageOf (Instance::A, Kind::Wavetable, true, true);
@@ -388,19 +388,19 @@ void testPage()
     check (rel (v.levelArea()) == Rect { 8, 72, 202, 48 } && rel (v.panArea()) == Rect { 8, 128, 202, 48 } && rel (v.tuneArea()) == Rect { 8, 184, 232, 154 }, "table: LEVEL, PAN, tune card");
     check (rel (L.tPos) == Rect { 912, 72, 146, 48 } && rel (L.tWaveMap) == Rect { 912, 128, 128, 48 }, "table: FRAME, MAP");
     check (rel (L.cells.unisonGear) == Rect { 1096, 564, 176, 56 } && rel (L.extra[a::ExOptions]) == Rect { 912, 564, 176, 56 }, "table: DETAIL and OPTIONS: one size, one line");
-    check (rel (L.cells.unisonCount) == Rect { 304, 378, 264, 26 } && rel (L.cells.item[1]) == Rect { 256, 338, 158, 40 } && rel (L.cells.blend) == Rect { 414, 338, 158, 40 }, "table: UNISON voices text, DETUNE and BLEND dials");
-    check (rel (L.tStartPhase) == Rect { 580, 338, 158, 52 } && rel (L.tRandomPhase) == Rect { 738, 338, 158, 52 }, "table: PHASE, RAND");
-    check (rel (L.cells.warpType[0]) == Rect { 304, 470, 264, 26 } && rel (L.cells.warpAmount[0]) == Rect { 256, 430, 158, 40 } && rel (L.cells.warpPhase[0]) == Rect { 414, 430, 158, 40 }, "table: warp 1");
-    check (rel (L.cells.warpType[1]) == Rect { 628, 470, 264, 26 } && rel (L.cells.warpAmount[1]) == Rect { 580, 430, 158, 40 } && rel (L.cells.warpPhase[1]) == Rect { 738, 430, 158, 40 }, "table: warp 2");
+    check (rel (L.cells.unisonCount) == Rect { 304, 382, 264, 42 } && rel (L.cells.item[1]) == Rect { 256, 342, 158, 40 } && rel (L.cells.blend) == Rect { 414, 342, 158, 40 }, "table: UNISON voices text, DETUNE and BLEND dials");
+    check (rel (L.tStartPhase) == Rect { 580, 342, 158, 52 } && rel (L.tRandomPhase) == Rect { 738, 342, 158, 52 }, "table: PHASE, RAND");
+    check (rel (L.cells.warpType[0]) == Rect { 304, 494, 264, 42 } && rel (L.cells.warpAmount[0]) == Rect { 256, 454, 158, 40 } && rel (L.cells.warpPhase[0]) == Rect { 414, 454, 158, 40 }, "table: warp 1");
+    check (rel (L.cells.warpType[1]) == Rect { 628, 494, 264, 42 } && rel (L.cells.warpAmount[1]) == Rect { 580, 454, 158, 40 } && rel (L.cells.warpPhase[1]) == Rect { 738, 454, 158, 40 }, "table: warp 2");
     const OscFullView off = pageOf (Instance::A, Kind::Wavetable, false, false);
     check (rel (off.layout().cells.warpType[0]) == rel (L.cells.warpType[0]) && rel (off.layout().cells.warpAmount[1]) == rel (L.cells.warpAmount[1]), "table: the warp blocks do not move while no warp applies");
     // the granular blocks: GRAIN (DENS, LENGTH) | RANDOM (OFFSET, DIR) / the WARP type field | PITCH
     const OscFullView g = pageOf (Instance::A, Kind::Granular, true, true);
     const auto& GL = g.layout();
     const auto item = [&] (oscmodel::PanelSlot sl) { return rel (GL.cells.item[g.indexOf (sl)]); };
-    check (item (oscmodel::PanelSlot::Dens) == Rect { 256, 338, 158, 52 } && item (oscmodel::PanelSlot::Length) == Rect { 414, 338, 158, 52 }
-           && item (oscmodel::PanelSlot::Offset) == Rect { 580, 338, 158, 52 } && item (oscmodel::PanelSlot::Dir) == Rect { 738, 338, 158, 52 }
-           && item (oscmodel::PanelSlot::WarpMenu) == Rect { 256, 412, 300, 58 } && item (oscmodel::PanelSlot::Pitch) == Rect { 580, 412, 184, 58 }, "table: granular blocks");
+    check (item (oscmodel::PanelSlot::Dens) == Rect { 256, 342, 158, 52 } && item (oscmodel::PanelSlot::Length) == Rect { 414, 342, 158, 52 }
+           && item (oscmodel::PanelSlot::Offset) == Rect { 580, 342, 158, 52 } && item (oscmodel::PanelSlot::Dir) == Rect { 738, 342, 158, 52 }
+           && item (oscmodel::PanelSlot::WarpMenu) == Rect { 256, 432, 300, 58 } && item (oscmodel::PanelSlot::Pitch) == Rect { 580, 432, 184, 58 }, "table: granular blocks");
     // the right column of every type (the controls and the page buttons of the removed page)
     const auto ex = [&] (const OscFullView& pv, int e) { return rel (pv.layout().extra[e]); };
     check (ex (g, a::ExGrain) == Rect { 912, 184, 176, 56 } && ex (g, a::ExWindow) == Rect { 1096, 184, 176, 56 } && ex (g, a::ExVoices) == Rect { 912, 248, 176, 48 } && ex (g, a::ExLoop) == Rect { 1096, 248, 176, 56 }
@@ -409,8 +409,8 @@ void testPage()
     check (ex (mu, a::ExEnv) == Rect { 912, 184, 176, 56 } && ex (mu, a::ExVelOverride) == Rect { 1096, 184, 176, 56 } && ex (mu, a::ExVelTrack) == Rect { 912, 248, 176, 48 }, "table: multisample right column");
     check (ex (sa, a::ExRegion) == Rect { 912, 184, 176, 56 } && ex (sa, a::ExSlice) == Rect { 1096, 184, 176, 56 } && ex (sp, a::ExFilter) == Rect { 912, 184, 176, 56 } && ex (sp, a::ExScan) == Rect { 1096, 184, 176, 56 }, "table: sample and spectral right column");
     // the other types: the same four blocks as the wavetable page (UNISON | PHASE or RAND / WARP 1 | WARP 2)
-    check (rel (sa.layout().cells.unisonCount) == Rect { 304, 378, 264, 26 } && rel (sa.layout().cells.warpType[0]) == Rect { 304, 470, 264, 26 } && rel (sa.layout().cells.warpType[1]) == Rect { 628, 470, 264, 26 }, "table: sample blocks");
-    check (rel (sa.layout().tStartPhase) == Rect { 580, 338, 158, 52 } && rel (mu.layout().tRandomPhase) == Rect { 580, 338, 158, 52 }, "table: sample PHASE and multisample RAND in the PHASE block");
+    check (rel (sa.layout().cells.unisonCount) == Rect { 304, 382, 264, 42 } && rel (sa.layout().cells.warpType[0]) == Rect { 304, 494, 264, 42 } && rel (sa.layout().cells.warpType[1]) == Rect { 628, 494, 264, 42 }, "table: sample blocks");
+    check (rel (sa.layout().tStartPhase) == Rect { 580, 342, 158, 52 } && rel (mu.layout().tRandomPhase) == Rect { 580, 342, 158, 52 }, "table: sample PHASE and multisample RAND in the PHASE block");
     const OscFullView& sm = sa;
     // the tune card: PAN / LEVEL / the card are the same on every type
     check (rel (sm.levelArea()) == Rect { 8, 72, 202, 48 } && rel (sm.tuneArea()) == Rect { 8, 184, 232, 154 }, "table: LEVEL and the card on the other types");
@@ -433,6 +433,33 @@ std::vector<std::string> mainKeys (Kind k)
     }
     return keys;
 }
+// ---- every value text on the page belongs to the control of its dial. The host draws the skin's replacementStrings of a handle instead of its display (skin/TUI.json, Parameter 2979 .. 2997 are the Sub / Noise
+// choice and switch handles), so a control that shows a text must stand on a settings slot with none (a BLEND on Parameter 2987 read "Digital Hash"). The skin side is in scripts/tests/test_osc_abc_layout.py.
+void testExtraSlots()
+{
+    namespace n = nativeui::osc;
+    namespace a = oscmodel::abcpage;
+    static const bool kReplacement[19] = { true, false, false, false, true, true, true, true, true, false, false, false, false, true, true, false, true, true, true };   // slot k = Parameter 2979 + k
+    bool used[19] = {};
+    for (int e = 0; e < n::kAbcExtras; ++e)
+    {
+        const int slot = n::abcSettingIndex (n::kAbcExtraBase + e);
+        check (slot >= 0 && slot < 19 && ! used[slot], "every extra has its own settings slot");
+        if (slot >= 0 && slot < 19)
+        {
+            used[slot] = true;
+            check (! (n::abcExtraShowsText (e) && kReplacement[slot]), "an extra that shows a text is not on a slot with replacement strings: extra " + std::to_string (e));
+        }
+    }
+    // the choice text lines are touch targets of at least 40 px that stay inside their block
+    for (int col = 0; col < 2; ++col)
+        for (int row = 0; row < 2; ++row)
+        {
+            const Rect b = a::blockAt (col, row), t = a::choiceOf (b);
+            check (t.h >= 40 && b.contains (t), "the choice text of a block is a touch target of at least 40 px inside the block");
+        }
+}
+
 void testNoMore()
 {
     namespace a = oscmodel::abcpage;
@@ -497,6 +524,7 @@ int main()
     testUnchanged();
     testPage();
     testNoMore();
+    testExtraSlots();
     if (g_fails == 0)
         std::printf ("PASS  osc_layout_host: all checks\n");
     else

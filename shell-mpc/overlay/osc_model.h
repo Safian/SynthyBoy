@@ -312,15 +312,15 @@ constexpr size_t kNativePanelCells = 24;
 using NativeCells = std::array<Rect, kNativePanelCells>;
 // ---- the page of an oscillator A / B / C on a tab (owner 2026-11-29: controls on both sides of a narrower display, controls below it): ONE table of the places, tab coordinates (the tab body is 1280 x 628),
 // mirrored by the cells of the skin (defs_osc.json: oscNativeAbcSettings, oscNativePanLayer, oscNativeLevelLayer, oscNativeTune). Zones: left column 8 .. 240 (LEVEL, PAN, the tune card), the display 256 .. 896
-// (640 x 236), under it a grid of two columns (x 256 and 580) and two rows (y 320 and 412) of BLOCKS 316 x 84 (8 px gaps; the space under them stays empty), right column 912 .. 1272 (the position control at the top, MAP, then the
-// page buttons and the controls of the type that the removed page held, OPTIONS and DETAIL on one line at the bottom). A block (skin: oscNativeBlock_dial2_choice_316x84 / _dial_choice_316x84_off / _dial_pair_316x84) holds
-// a title line (18 px), then one or two small dials with their caption and value at their side, and for a block with a choice the name of the choice as a text line that is the touch target of the type's list. Wavetable: UNISON
+// (640 x 236), under it a grid of two columns (x 256 and 580) and two rows (y 320 and 432) of BLOCKS 316 x 104 (8 px gaps; the space under them stays empty), right column 912 .. 1272 (the position control at the top, MAP, then the
+// page buttons and the controls of the type that the removed page held, OPTIONS and DETAIL on one line at the bottom). A block (skin: oscNativeBlock_dial2_choice_316x84 / _dial_choice_316x84_off / _dial_pair_316x84 (their names keep the first width: the blocks are 316 x 104)) holds
+// a title line (22 px, the panel title style), then one or two small dials with their caption and value at their side, and for a block with a choice the name of the choice as a text line that is the touch target of the type's list. Wavetable: UNISON
 // (DETUNE, BLEND, voices) | PHASE (PHASE, RAND) / WARP 1 (AMOUNT, PHASE, type) | WARP 2. Sample, spectral, multisample: UNISON | (empty) / WARP 1 | WARP 2. Granular: GRAIN (DENS, LENGTH) | RANDOM (OFFSET, DIR) / the WARP
 // type field | PITCH. The other cells keep the size of their definition and stand at the left / top of their slot.
 namespace abcpage
 {
 constexpr Rect kLeft { 8, 72, 232, 548 }, kDisplay { 256, 72, 640, 236 }, kRows { 256, 320, 640, 296 }, kRight { 912, 72, 360, 548 };
-constexpr int kBlockW = 316, kBlockH = 84, kRowStep = 92, kCol0X = 256, kCol1X = 580, kTitleH = 18, kDialAreaH = 40, kPairAreaH = 52, kChoiceX = 48, kChoiceY = 58, kChoiceW = 264, kChoiceH = 26;
+constexpr int kBlockW = 316, kBlockH = 104, kRowStep = 112, kCol0X = 256, kCol1X = 580, kTitleH = 22, kDialAreaH = 40, kPairAreaH = 52, kChoiceX = 48, kChoiceY = 62, kChoiceW = 264, kChoiceH = 42;   // the choice text line is a 42 px touch target
 constexpr Rect kLevel { 8, 72, 202, 48 }, kPan { 8, 128, 202, 48 };
 constexpr Rect kTune { 8, 184, 232, 154 };                  // the card: TUNE caption, OCT SEM / FIN CRS (112 x 32 each, 8 px apart), TRACK (125 x 48)
 constexpr Rect kTuneOct { 8, 210, 112, 32 };

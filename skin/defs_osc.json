@@ -4200,9 +4200,9 @@
            "version": 1,
            "name": "Titillium Web",
            "style": "SemiBold",
-           "height": 13.0
+           "height": 21.0
           },
-          "colour": "ff829bc4",
+          "colour": "ffaab2d8",
           "justification": "left verticallyCentred",
           "case": "Upper Case"
          },
@@ -4220,7 +4220,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "4 1 308 17"
+        "bounds": "4 0 308 22"
        }
       },
       {
@@ -4249,570 +4249,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "2 18 40 40"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "name",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 20.0
-          },
-          "colour": "ffeef1ff",
-          "justification": "left verticallyCentred",
-          "case": "Upper Case"
-         },
-         "type": "Name",
-         "handleName": "Caption"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "48 18 106 20"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "value",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 20.0
-          },
-          "colour": "ffeef1ff",
-          "justification": "left verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Value",
-         "handleName": "Dial"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "48 38 106 22"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "knob2",
-        "type": "Knob",
-        "data": {
-         "version": 3,
-         "knobType": "FilmStrip",
-         "filmStrip": "play_sub_level_40.png",
-         "numFrames": 127,
-         "invert": false,
-         "dragOrientation": "Vertical",
-         "handleName": "Dial2"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "160 18 40 40"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "name2",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 20.0
-          },
-          "colour": "ffeef1ff",
-          "justification": "left verticallyCentred",
-          "case": "Upper Case"
-         },
-         "type": "Name",
-         "handleName": "Caption2"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "206 18 106 20"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "value2",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 20.0
-          },
-          "colour": "ffeef1ff",
-          "justification": "left verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Value",
-         "handleName": "Dial2"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "206 38 106 22"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "choice",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 20.0
-          },
-          "colour": "ffeef1ff",
-          "justification": "left verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Value",
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "48 60 264 22"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "list open",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "native_button_hit.png",
-         "offImage": "native_button_hit.png",
-         "buttonId": 1,
-         "numButtonsInGroup": 2,
-         "handleName": "ListOpen",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "48 58 264 26"
-       }
-      }
-     ]
-    }
-   },
-   {
-    "key": "oscNativeBlock_dial_choice_316x84_off",
-    "value": {
-     "version": 2,
-     "actions": [],
-     "ignoreMousePresses": false,
-     "disableCoarseDataWheel": false,
-     "backgroundData": {
-      "version": 1,
-      "focussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      },
-      "unfocussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      }
-     },
-     "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "title",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 13.0
-          },
-          "colour": "ff829bc4",
-          "justification": "left verticallyCentred",
-          "case": "Upper Case"
-         },
-         "type": "Name",
-         "handleName": "Title"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "4 1 308 17"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "knob",
-        "type": "Knob",
-        "data": {
-         "version": 3,
-         "knobType": "FilmStrip",
-         "filmStrip": "play_sub_level_40_disabled.png",
-         "numFrames": 127,
-         "invert": false,
-         "dragOrientation": "None",
-         "handleName": "Dial"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "2 18 40 40"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "name",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 20.0
-          },
-          "colour": "ffa3a3a3",
-          "justification": "left verticallyCentred",
-          "case": "Upper Case"
-         },
-         "type": "Name",
-         "handleName": "Caption"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "48 18 106 20"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "value",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 20.0
-          },
-          "colour": "ffa3a3a3",
-          "justification": "left verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Value",
-         "handleName": "Dial"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "48 38 106 22"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "choice",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 20.0
-          },
-          "colour": "ffeef1ff",
-          "justification": "left verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Value",
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "48 60 264 22"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "list open",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "native_button_hit.png",
-         "offImage": "native_button_hit.png",
-         "buttonId": 1,
-         "numButtonsInGroup": 2,
-         "handleName": "ListOpen",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "48 58 264 26"
-       }
-      }
-     ]
-    }
-   },
-   {
-    "key": "oscNativeBlock_dial_316x84",
-    "value": {
-     "version": 2,
-     "actions": [],
-     "ignoreMousePresses": false,
-     "disableCoarseDataWheel": false,
-     "backgroundData": {
-      "version": 1,
-      "focussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      },
-      "unfocussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      }
-     },
-     "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "title",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 13.0
-          },
-          "colour": "ff829bc4",
-          "justification": "left verticallyCentred",
-          "case": "Upper Case"
-         },
-         "type": "Name",
-         "handleName": "Title"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "4 1 308 17"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "knob",
-        "type": "Knob",
-        "data": {
-         "version": 3,
-         "knobType": "FilmStrip",
-         "filmStrip": "play_sub_level_40.png",
-         "numFrames": 127,
-         "invert": false,
-         "dragOrientation": "Vertical",
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "2 24 40 40"
+        "bounds": "2 22 40 40"
        }
       },
       {
@@ -4873,6 +4310,146 @@
           "case": "Original"
          },
          "type": "Value",
+         "handleName": "Dial"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "48 42 106 22"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "knob2",
+        "type": "Knob",
+        "data": {
+         "version": 3,
+         "knobType": "FilmStrip",
+         "filmStrip": "play_sub_level_40.png",
+         "numFrames": 127,
+         "invert": false,
+         "dragOrientation": "Vertical",
+         "handleName": "Dial2"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "160 22 40 40"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "name2",
+        "type": "Label",
+        "data": {
+         "version": 1,
+         "textStyle": {
+          "version": 1,
+          "font": {
+           "version": 1,
+           "name": "Titillium Web",
+           "style": "SemiBold",
+           "height": 20.0
+          },
+          "colour": "ffeef1ff",
+          "justification": "left verticallyCentred",
+          "case": "Upper Case"
+         },
+         "type": "Name",
+         "handleName": "Caption2"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "206 22 106 20"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "value2",
+        "type": "Label",
+        "data": {
+         "version": 1,
+         "textStyle": {
+          "version": 1,
+          "font": {
+           "version": 1,
+           "name": "Titillium Web",
+           "style": "SemiBold",
+           "height": 20.0
+          },
+          "colour": "ffeef1ff",
+          "justification": "left verticallyCentred",
+          "case": "Original"
+         },
+         "type": "Value",
+         "handleName": "Dial2"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "206 42 106 22"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "choice",
+        "type": "Label",
+        "data": {
+         "version": 1,
+         "textStyle": {
+          "version": 1,
+          "font": {
+           "version": 1,
+           "name": "Titillium Web",
+           "style": "SemiBold",
+           "height": 20.0
+          },
+          "colour": "ffeef1ff",
+          "justification": "left verticallyCentred",
+          "case": "Original"
+         },
+         "type": "Value",
          "handleName": "Data"
         }
        },
@@ -4886,7 +4463,430 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "48 43 106 22"
+        "bounds": "48 72 264 22"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "list open",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "native_button_hit.png",
+         "offImage": "native_button_hit.png",
+         "buttonId": 1,
+         "numButtonsInGroup": 2,
+         "handleName": "ListOpen",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "48 62 264 42"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "oscNativeBlock_dial_choice_316x84_off",
+    "value": {
+     "version": 2,
+     "actions": [],
+     "ignoreMousePresses": false,
+     "disableCoarseDataWheel": false,
+     "backgroundData": {
+      "version": 1,
+      "focussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      },
+      "unfocussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      }
+     },
+     "componentsData": [
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "title",
+        "type": "Label",
+        "data": {
+         "version": 1,
+         "textStyle": {
+          "version": 1,
+          "font": {
+           "version": 1,
+           "name": "Titillium Web",
+           "style": "SemiBold",
+           "height": 21.0
+          },
+          "colour": "ffaab2d8",
+          "justification": "left verticallyCentred",
+          "case": "Upper Case"
+         },
+         "type": "Name",
+         "handleName": "Title"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "4 0 308 22"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "knob",
+        "type": "Knob",
+        "data": {
+         "version": 3,
+         "knobType": "FilmStrip",
+         "filmStrip": "play_sub_level_40_disabled.png",
+         "numFrames": 127,
+         "invert": false,
+         "dragOrientation": "None",
+         "handleName": "Dial"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "2 22 40 40"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "name",
+        "type": "Label",
+        "data": {
+         "version": 1,
+         "textStyle": {
+          "version": 1,
+          "font": {
+           "version": 1,
+           "name": "Titillium Web",
+           "style": "SemiBold",
+           "height": 20.0
+          },
+          "colour": "ffa3a3a3",
+          "justification": "left verticallyCentred",
+          "case": "Upper Case"
+         },
+         "type": "Name",
+         "handleName": "Caption"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "48 22 106 20"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "value",
+        "type": "Label",
+        "data": {
+         "version": 1,
+         "textStyle": {
+          "version": 1,
+          "font": {
+           "version": 1,
+           "name": "Titillium Web",
+           "style": "SemiBold",
+           "height": 20.0
+          },
+          "colour": "ffa3a3a3",
+          "justification": "left verticallyCentred",
+          "case": "Original"
+         },
+         "type": "Value",
+         "handleName": "Dial"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "48 42 106 22"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "choice",
+        "type": "Label",
+        "data": {
+         "version": 1,
+         "textStyle": {
+          "version": 1,
+          "font": {
+           "version": 1,
+           "name": "Titillium Web",
+           "style": "SemiBold",
+           "height": 20.0
+          },
+          "colour": "ffeef1ff",
+          "justification": "left verticallyCentred",
+          "case": "Original"
+         },
+         "type": "Value",
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "48 72 264 22"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "list open",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "native_button_hit.png",
+         "offImage": "native_button_hit.png",
+         "buttonId": 1,
+         "numButtonsInGroup": 2,
+         "handleName": "ListOpen",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "48 62 264 42"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "oscNativeBlock_dial_316x84",
+    "value": {
+     "version": 2,
+     "actions": [],
+     "ignoreMousePresses": false,
+     "disableCoarseDataWheel": false,
+     "backgroundData": {
+      "version": 1,
+      "focussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      },
+      "unfocussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      }
+     },
+     "componentsData": [
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "title",
+        "type": "Label",
+        "data": {
+         "version": 1,
+         "textStyle": {
+          "version": 1,
+          "font": {
+           "version": 1,
+           "name": "Titillium Web",
+           "style": "SemiBold",
+           "height": 21.0
+          },
+          "colour": "ffaab2d8",
+          "justification": "left verticallyCentred",
+          "case": "Upper Case"
+         },
+         "type": "Name",
+         "handleName": "Title"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "4 0 308 22"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "knob",
+        "type": "Knob",
+        "data": {
+         "version": 3,
+         "knobType": "FilmStrip",
+         "filmStrip": "play_sub_level_40.png",
+         "numFrames": 127,
+         "invert": false,
+         "dragOrientation": "Vertical",
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "2 28 40 40"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "name",
+        "type": "Label",
+        "data": {
+         "version": 1,
+         "textStyle": {
+          "version": 1,
+          "font": {
+           "version": 1,
+           "name": "Titillium Web",
+           "style": "SemiBold",
+           "height": 20.0
+          },
+          "colour": "ffeef1ff",
+          "justification": "left verticallyCentred",
+          "case": "Upper Case"
+         },
+         "type": "Name",
+         "handleName": "Caption"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "48 26 106 20"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "value",
+        "type": "Label",
+        "data": {
+         "version": 1,
+         "textStyle": {
+          "version": 1,
+          "font": {
+           "version": 1,
+           "name": "Titillium Web",
+           "style": "SemiBold",
+           "height": 20.0
+          },
+          "colour": "ffeef1ff",
+          "justification": "left verticallyCentred",
+          "case": "Original"
+         },
+         "type": "Value",
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "48 47 106 22"
        }
       }
      ]
@@ -5315,9 +5315,9 @@
            "version": 1,
            "name": "Titillium Web",
            "style": "SemiBold",
-           "height": 13.0
+           "height": 21.0
           },
-          "colour": "ff829bc4",
+          "colour": "ffaab2d8",
           "justification": "left verticallyCentred",
           "case": "Upper Case"
          },
@@ -5335,7 +5335,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "4 1 308 17"
+        "bounds": "4 0 308 22"
        }
       },
       {
@@ -5364,7 +5364,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "2 24 40 40"
+        "bounds": "2 28 40 40"
        }
       },
       {
@@ -5401,7 +5401,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "48 22 106 20"
+        "bounds": "48 26 106 20"
        }
       },
       {
@@ -5438,7 +5438,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "48 43 106 22"
+        "bounds": "48 47 106 22"
        }
       },
       {
@@ -5467,7 +5467,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "160 24 40 40"
+        "bounds": "2 28 40 40"
        }
       },
       {
@@ -5504,7 +5504,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "206 22 106 20"
+        "bounds": "206 26 106 20"
        }
       },
       {
@@ -5541,7 +5541,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "206 43 106 22"
+        "bounds": "206 47 106 22"
        }
       }
      ]
@@ -5818,7 +5818,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "256 412 300 58",
+        "bounds": "256 432 300 58",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/6/9/Parameter 2978"
         ]
@@ -5854,7 +5854,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "580 412 184 58",
+        "bounds": "580 432 184 58",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/6/9/Parameter 2978"
         ]
@@ -6054,7 +6054,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "256 320 316 84",
+        "bounds": "256 320 316 104",
         "additionalInvalidatingHandles": [
          "RangedEnabling/4/5/9/Parameter 2978"
         ]
@@ -6110,7 +6110,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "256 320 316 84",
+        "bounds": "256 320 316 104",
         "additionalInvalidatingHandles": [
          "RangedEnabling/7/8/9/Parameter 2978"
         ]
@@ -6158,7 +6158,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "580 320 316 84",
+        "bounds": "580 320 316 104",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/4/9/Parameter 2978"
         ]
@@ -6198,7 +6198,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "580 320 316 84",
+        "bounds": "580 320 316 104",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/5/9/Parameter 2978"
         ]
@@ -6238,7 +6238,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "580 320 316 84",
+        "bounds": "580 320 316 104",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/7/9/Parameter 2978"
         ]
@@ -6278,7 +6278,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "580 320 316 84",
+        "bounds": "580 320 316 104",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/8/9/Parameter 2978"
         ]
@@ -6326,7 +6326,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "256 412 316 84",
+        "bounds": "256 432 316 104",
         "additionalInvalidatingHandles": [
          "RangedEnabling/4/5/9/Parameter 2978",
          "IndexedEnabling/0/4/Parameter 3003"
@@ -6383,7 +6383,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "256 412 316 84",
+        "bounds": "256 432 316 104",
         "additionalInvalidatingHandles": [
          "RangedEnabling/4/5/9/Parameter 2978",
          "IndexedEnabling/1/4/Parameter 3003"
@@ -6432,7 +6432,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "256 412 316 84",
+        "bounds": "256 432 316 104",
         "additionalInvalidatingHandles": [
          "RangedEnabling/4/5/9/Parameter 2978",
          "IndexedEnabling/2/4/Parameter 3003"
@@ -6489,7 +6489,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "256 412 316 84",
+        "bounds": "256 432 316 104",
         "additionalInvalidatingHandles": [
          "RangedEnabling/4/5/9/Parameter 2978",
          "IndexedEnabling/3/4/Parameter 3003"
@@ -6538,7 +6538,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "256 412 316 84",
+        "bounds": "256 432 316 104",
         "additionalInvalidatingHandles": [
          "RangedEnabling/7/8/9/Parameter 2978",
          "IndexedEnabling/0/4/Parameter 3003"
@@ -6595,7 +6595,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "256 412 316 84",
+        "bounds": "256 432 316 104",
         "additionalInvalidatingHandles": [
          "RangedEnabling/7/8/9/Parameter 2978",
          "IndexedEnabling/1/4/Parameter 3003"
@@ -6644,7 +6644,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "256 412 316 84",
+        "bounds": "256 432 316 104",
         "additionalInvalidatingHandles": [
          "RangedEnabling/7/8/9/Parameter 2978",
          "IndexedEnabling/2/4/Parameter 3003"
@@ -6701,7 +6701,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "256 412 316 84",
+        "bounds": "256 432 316 104",
         "additionalInvalidatingHandles": [
          "RangedEnabling/7/8/9/Parameter 2978",
          "IndexedEnabling/3/4/Parameter 3003"
@@ -6750,7 +6750,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "580 412 316 84",
+        "bounds": "580 432 316 104",
         "additionalInvalidatingHandles": [
          "RangedEnabling/4/5/9/Parameter 2978",
          "IndexedEnabling/0/4/Parameter 3003"
@@ -6799,7 +6799,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "580 412 316 84",
+        "bounds": "580 432 316 104",
         "additionalInvalidatingHandles": [
          "RangedEnabling/4/5/9/Parameter 2978",
          "IndexedEnabling/1/4/Parameter 3003"
@@ -6856,7 +6856,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "580 412 316 84",
+        "bounds": "580 432 316 104",
         "additionalInvalidatingHandles": [
          "RangedEnabling/4/5/9/Parameter 2978",
          "IndexedEnabling/2/4/Parameter 3003"
@@ -6913,7 +6913,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "580 412 316 84",
+        "bounds": "580 432 316 104",
         "additionalInvalidatingHandles": [
          "RangedEnabling/4/5/9/Parameter 2978",
          "IndexedEnabling/3/4/Parameter 3003"
@@ -6962,7 +6962,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "580 412 316 84",
+        "bounds": "580 432 316 104",
         "additionalInvalidatingHandles": [
          "RangedEnabling/7/8/9/Parameter 2978",
          "IndexedEnabling/0/4/Parameter 3003"
@@ -7011,7 +7011,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "580 412 316 84",
+        "bounds": "580 432 316 104",
         "additionalInvalidatingHandles": [
          "RangedEnabling/7/8/9/Parameter 2978",
          "IndexedEnabling/1/4/Parameter 3003"
@@ -7068,7 +7068,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "580 412 316 84",
+        "bounds": "580 432 316 104",
         "additionalInvalidatingHandles": [
          "RangedEnabling/7/8/9/Parameter 2978",
          "IndexedEnabling/2/4/Parameter 3003"
@@ -7125,7 +7125,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "580 412 316 84",
+        "bounds": "580 432 316 104",
         "additionalInvalidatingHandles": [
          "RangedEnabling/7/8/9/Parameter 2978",
          "IndexedEnabling/3/4/Parameter 3003"
@@ -7174,7 +7174,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "256 320 316 84",
+        "bounds": "256 320 316 104",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/6/9/Parameter 2978"
         ]
@@ -7222,7 +7222,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "580 320 316 84",
+        "bounds": "580 320 316 104",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/6/9/Parameter 2978"
         ]
@@ -8716,67 +8716,67 @@
          },
          {
           "key": "OscX1",
-          "value": "Parameter 2980"
-         },
-         {
-          "key": "OscX2",
-          "value": "Parameter 2981"
-         },
-         {
-          "key": "OscX3",
-          "value": "Parameter 2982"
-         },
-         {
-          "key": "OscX4",
           "value": "Parameter 2983"
          },
          {
-          "key": "OscX5",
+          "key": "OscX2",
           "value": "Parameter 2984"
          },
          {
-          "key": "OscX6",
+          "key": "OscX3",
           "value": "Parameter 2985"
          },
          {
-          "key": "OscX7",
+          "key": "OscX4",
           "value": "Parameter 2986"
          },
          {
-          "key": "OscX8",
+          "key": "OscX5",
           "value": "Parameter 2987"
          },
          {
-          "key": "OscX9",
-          "value": "Parameter 2988"
-         },
-         {
-          "key": "OscX10",
-          "value": "Parameter 2989"
-         },
-         {
-          "key": "OscX11",
-          "value": "Parameter 2990"
-         },
-         {
-          "key": "OscX12",
-          "value": "Parameter 2991"
-         },
-         {
-          "key": "OscX13",
+          "key": "OscX6",
           "value": "Parameter 2992"
          },
          {
-          "key": "OscX14",
+          "key": "OscX7",
           "value": "Parameter 2993"
          },
          {
+          "key": "OscX8",
+          "value": "Parameter 2980"
+         },
+         {
+          "key": "OscX9",
+          "value": "Parameter 2981"
+         },
+         {
+          "key": "OscX10",
+          "value": "Parameter 2982"
+         },
+         {
+          "key": "OscX11",
+          "value": "Parameter 2995"
+         },
+         {
+          "key": "OscX12",
+          "value": "Parameter 2988"
+         },
+         {
+          "key": "OscX13",
+          "value": "Parameter 2989"
+         },
+         {
+          "key": "OscX14",
+          "value": "Parameter 2990"
+         },
+         {
           "key": "OscX15",
-          "value": "Parameter 2994"
+          "value": "Parameter 2991"
          },
          {
           "key": "OscX16",
-          "value": "Parameter 2995"
+          "value": "Parameter 2994"
          },
          {
           "key": "OscX17",
@@ -8788,67 +8788,67 @@
          },
          {
           "key": "OscCap1 REGION",
-          "value": "WithName[REGION]/Parameter 2980"
+          "value": "WithName[REGION]/Parameter 2983"
          },
          {
           "key": "OscCap2 SLICE",
-          "value": "WithName[SLICE]/Parameter 2981"
+          "value": "WithName[SLICE]/Parameter 2984"
          },
          {
           "key": "OscCap3 FILTER",
-          "value": "WithName[FILTER]/Parameter 2982"
+          "value": "WithName[FILTER]/Parameter 2985"
          },
          {
           "key": "OscCap4 SCAN",
-          "value": "WithName[SCAN]/Parameter 2983"
+          "value": "WithName[SCAN]/Parameter 2986"
          },
          {
           "key": "OscCap5 GRAIN",
-          "value": "WithName[GRAIN]/Parameter 2984"
+          "value": "WithName[GRAIN]/Parameter 2987"
          },
          {
           "key": "OscCap6 WINDOW",
-          "value": "WithName[WINDOW]/Parameter 2985"
+          "value": "WithName[WINDOW]/Parameter 2992"
          },
          {
           "key": "OscCap7 OPTIONS",
-          "value": "WithName[OPTIONS]/Parameter 2986"
+          "value": "WithName[OPTIONS]/Parameter 2993"
          },
          {
           "key": "OscCap8 BLEND",
-          "value": "WithName[BLEND]/Parameter 2987"
+          "value": "WithName[BLEND]/Parameter 2980"
          },
          {
           "key": "OscCap9 PHASE",
-          "value": "WithName[PHASE]/Parameter 2988"
+          "value": "WithName[PHASE]/Parameter 2981"
          },
          {
           "key": "OscCap10 PHASE",
-          "value": "WithName[PHASE]/Parameter 2989"
+          "value": "WithName[PHASE]/Parameter 2982"
          },
          {
           "key": "OscCap11 OVERRIDE",
-          "value": "WithName[OVERRIDE]/Parameter 2990"
+          "value": "WithName[OVERRIDE]/Parameter 2995"
          },
          {
           "key": "OscCap12 VEL TRACK",
-          "value": "WithName[VEL TRACK]/Parameter 2991"
+          "value": "WithName[VEL TRACK]/Parameter 2988"
          },
          {
           "key": "OscCap13 VOICES",
-          "value": "WithName[VOICES]/Parameter 2992"
+          "value": "WithName[VOICES]/Parameter 2989"
          },
          {
           "key": "OscCap14 LEN RAND",
-          "value": "WithName[LEN RAND]/Parameter 2993"
+          "value": "WithName[LEN RAND]/Parameter 2990"
          },
          {
           "key": "OscCap15 PAN RAND",
-          "value": "WithName[PAN RAND]/Parameter 2994"
+          "value": "WithName[PAN RAND]/Parameter 2991"
          },
          {
           "key": "OscCap16 LVL RAND",
-          "value": "WithName[LVL RAND]/Parameter 2995"
+          "value": "WithName[LVL RAND]/Parameter 2994"
          },
          {
           "key": "OscCap17 LOOP",
