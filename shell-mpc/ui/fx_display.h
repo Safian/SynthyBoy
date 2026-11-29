@@ -24,7 +24,11 @@ namespace synthyboy_mpc { namespace ui {
 class FxDisplay : public Component
 {
 public:
-    enum class Kind : uint8_t { None, Eq, Compressor, Delay, Filter, Distortion };
+    enum class Kind : uint8_t
+    {
+        None, Eq, Compressor, Delay, Filter, Distortion,
+        Reverb, Chorus, Flanger, Phaser, HyperDim, Utility, Bode, Convolve
+    };
 
     /** One band of the EQ: mode 0 = the band's first mode (low: shelf, mid: peak, high: shelf), 1 = the second (high pass, notch, low pass); `used` false: the band is off (the second mid band). */
     struct EqBand { bool used = true; int mode = 0; float freq = 1000.0f, gainDb = 0.0f, resonance = 30.0f; };
@@ -35,6 +39,14 @@ public:
     struct DelayState { float timeMs1 = 300.0f, timeMs2 = 300.0f, feedback = 0.4f; int style = 1; float offsetL = 1.0f, offsetR = 1.0f; };
     struct FilterState { const float* db = nullptr; int n = 0; float cutoffHz = 1000.0f; };   // dB at 20 Hz .. 20 kHz (log axis), the cutoff for the mark
     struct DistState { int type = 0; float driveDb = 0.0f; float mix = 1.0f; float inLevel = -1.0f; };   // inLevel: the present peak level of the signal at the input (0 .. 1 of full scale; < 0: not known)
+    struct ReverbState { float predelayMs = 0.0f, decayMs = 1500.0f, dampDb = -1.0f, size = 0.5f, mix = 0.25f; };
+    struct ChorusState { int voices = 4; float rateHz = 0.4f, depth = 0.5f, feedback = 0.4f, delay1Ms = 2.0f, delay2Ms = 8.0f, cutoffHz = 260.0f, spread = 1.0f, mix = 0.5f; };
+    struct FlangerState { float centerHz = 330.0f, depth = 0.5f, feedback = 0.5f, phaseDeg = 120.0f, mix = 0.5f; };
+    struct PhaserState { float centerHz = 2000.0f, depthSt = 24.0f, depth2St = 0.0f, blend = 0.5f, feedback = 0.5f, phaseDeg = 120.0f, mix = 0.5f; };
+    struct HyperDimState { int unison = 4; float detune = 0.5f, hyperMix = 0.5f, dimSize = 0.5f, dimMix = 0.0f; };
+    struct UtilityState { float width = 1.0f, pan = 0.0f, hpfHz = 20.0f, lpfHz = 20000.0f, monoFreqHz = 120.0f, mix = 1.0f; bool monoBass = false, polL = false, polR = false; };
+    struct BodeState { float shift = 0.0f, rangeHz = 100.0f, dir = 1.0f, balance = 0.0f, feedback = 0.0f, mix = 0.5f; };
+    struct ConvolveState { float predelayMs = 0.0f, attackMs = 0.0f, decay = 1.0f, size = 0.5f, tone = 0.0f, damp = 0.0f, mix = 0.3f; };
 
     Kind kind = Kind::None;
     EqState eq;
@@ -42,6 +54,14 @@ public:
     DelayState delay;
     FilterState filter;
     DistState dist;
+    ReverbState reverb;
+    ChorusState chorus;
+    FlangerState flanger;
+    PhaserState phaser;
+    HyperDimState hyperDim;
+    UtilityState utility;
+    BodeState bode;
+    ConvolveState convolve;
     char title[24] = {};
 
     FxDisplay() = default;
@@ -63,6 +83,14 @@ public:
             case synthyboy::kFxTypeDelay: return Kind::Delay;
             case synthyboy::kFxTypeFilter: return Kind::Filter;
             case synthyboy::kFxTypeDistortion: return Kind::Distortion;
+            case synthyboy::kFxTypeReverb: return Kind::Reverb;
+            case synthyboy::kFxTypeChorus: return Kind::Chorus;
+            case synthyboy::kFxTypeFlanger: return Kind::Flanger;
+            case synthyboy::kFxTypePhaser: return Kind::Phaser;
+            case synthyboy::kFxTypeHyperDimension: return Kind::HyperDim;
+            case synthyboy::kFxTypeUtility: return Kind::Utility;
+            case synthyboy::kFxTypeBode: return Kind::Bode;
+            case synthyboy::kFxTypeConvolve: return Kind::Convolve;
             default: return Kind::None;
         }
     }
@@ -75,6 +103,14 @@ public:
             case Kind::Delay: setKind (Kind::Delay, "ECHOES"); break;
             case Kind::Filter: setKind (Kind::Filter, "FILTER RESPONSE"); break;
             case Kind::Distortion: setKind (Kind::Distortion, "WAVESHAPER"); break;
+            case Kind::Reverb: setKind (Kind::Reverb, "REVERB TAIL"); break;
+            case Kind::Chorus: setKind (Kind::Chorus, "CHORUS"); break;
+            case Kind::Flanger: setKind (Kind::Flanger, "FLANGER"); break;
+            case Kind::Phaser: setKind (Kind::Phaser, "PHASER"); break;
+            case Kind::HyperDim: setKind (Kind::HyperDim, "HYPER / DIM"); break;
+            case Kind::Utility: setKind (Kind::Utility, "UTILITY"); break;
+            case Kind::Bode: setKind (Kind::Bode, "BODE SHIFTER"); break;
+            case Kind::Convolve: setKind (Kind::Convolve, "CONVOLVE IR"); break;
             default: setKind (Kind::None, ""); break;
         }
     }
@@ -192,9 +228,22 @@ public:
         Pen p (sb, enabled_ || inactive_, inactive_);
         Cell cell (sb, rect_);
         const theme::Look& T = theme::L();
+        if (kind == Kind::Reverb)
+        {
+            // Inset dark rounded frame matching reverb-target-design.webp (title is in panel header above).
+            p.paintY2 (static_cast<float> (rect_.y), static_cast<float> (rect_.bottom()), T.bg0, T.bg1, 255);
+            p.rrect (rect_, T.rControl, p.c (T.bg1, 255));
+            p.paintOff();
+            p.rrect (rect_, T.rControl, p.c (T.keyline, 255), T.frame);
+            const Rect inner { rect_.x + 12, rect_.y + 14, std::max (0, rect_.w - 24), std::max (0, rect_.h - 26) };
+            if (inner.w >= 40 && inner.h >= 30)
+                drawReverb (p, sb, inner);
+            return;
+        }
         p.block (rect_, false);
         p.textLeft ({ rect_.x + 12, rect_.y + 3, 260, 16 }, title, T.fLabel - 2.0f, p.c (T.textDim, 255), T.fMin);
         const Rect plot = plotRect();
+        const Rect compact { rect_.x + 14, rect_.y + 22, std::max (0, rect_.w - 28), std::max (0, rect_.h - 34) };
         if (plot.w < 40 || plot.h < 30)
             return;
         switch (kind)
@@ -204,6 +253,13 @@ public:
             case Kind::Delay: drawDelay (p, sb, plot); break;
             case Kind::Filter: drawFilter (p, sb, plot); break;
             case Kind::Distortion: drawDistortion (p, sb, plot); break;
+            case Kind::Chorus: drawChorus (p, sb, compact); break;
+            case Kind::Flanger: drawFlanger (p, sb, plot); break;
+            case Kind::Phaser: drawPhaser (p, sb, plot); break;
+            case Kind::HyperDim: drawHyperDim (p, sb, compact); break;
+            case Kind::Utility: drawUtility (p, sb, plot); break;
+            case Kind::Bode: drawBode (p, sb, compact); break;
+            case Kind::Convolve: drawConvolve (p, sb, compact); break;
             default: break;
         }
     }
@@ -632,6 +688,306 @@ private:
         sb.band (diagonal, rows, kPoints, plot.x, plot.w, p.c (T.flow[0], 46));
         sb.curve (rows, kPoints, plot.x, plot.w);
         sb.stroke (1.6f, p.c (T.flow[0], 255));
+    }
+
+    /** Reverb tail visualization matching reverb-target-design.webp: ~28 vertical cyan decay bars sloping exponentially downward,
+        shifted right by pre-delay, shaped by decay time, damping rolloff, room size density, and wet mix. */
+    void drawReverb (Pen& p, gpu::SceneBuilder& sb, const Rect& plot) const
+    {
+        const theme::Look& T = theme::L();
+        const float sizeN = std::clamp (reverb.size, 0.0f, 1.0f);
+        const float mixN = std::clamp (reverb.mix, 0.0f, 1.0f);
+        const float preFrac = std::clamp (reverb.predelayMs / 600.0f, 0.0f, 0.34f);
+        const float decayLog = std::clamp (std::log10 (std::max (reverb.decayMs, 20.0f) / 20.0f) / std::log10 (1500.0f), 0.0f, 1.0f);
+        const float dampSteep = 1.0f + std::clamp (-reverb.dampDb / 6.0f, 0.0f, 1.0f) * 1.45f;
+        const float tau = (0.14f + 0.92f * decayLog) / dampSteep;
+        const int nBars = std::clamp (static_cast<int> (std::lround (20.0f + 14.0f * sizeN)), 18, 34);
+        const int startX = plot.x + static_cast<int> (std::lround (preFrac * static_cast<float> (plot.w)));
+        const int spanW = std::max (24, plot.right() - startX);
+        const float step = static_cast<float> (spanW) / static_cast<float> (nBars);
+        const float barW = std::max (2.0f, std::floor (step * 0.56f));
+        const float baseY = static_cast<float> (plot.bottom());
+        const float maxH = static_cast<float> (plot.h) * (0.28f + 0.68f * mixN);
+
+        // Faint exponential envelope fill behind bars + optional soft backGlow pass (inside Cell).
+        float envRows[64];
+        const int envN = std::min (64, std::max (16, nBars * 2));
+        for (int i = 0; i < envN; ++i)
+        {
+            const float u = static_cast<float> (i) / static_cast<float> (envN - 1);
+            const float env = std::exp (-u / std::max (0.10f, tau));
+            envRows[i] = baseY - maxH * env * 0.85f;
+        }
+        sb.curve (envRows, envN, startX, spanW);
+        sb.fillGradient (baseY, static_cast<float> (plot.y), baseY, p.c (T.flow[0], 56), p.c (T.flow[0], 8));
+
+        auto drawBars = [&] (int alphaBoost)
+        {
+            for (int i = 0; i < nBars; ++i)
+            {
+                const float u = static_cast<float> (i) / static_cast<float> (std::max (1, nBars - 1));
+                const float ripple = 1.0f - 0.14f * static_cast<float> ((i * 7 + 1) % 3) * 0.5f;
+                const float amp = std::exp (-u / std::max (0.10f, tau)) * ripple;
+                const float h = std::max (2.0f, maxH * amp);
+                const float bx = static_cast<float> (startX) + static_cast<float> (i) * step;
+                const float topY = baseY - h;
+                const int topA = std::min (255, static_cast<int> ((110.0f + 115.0f * amp) * (alphaBoost > 0 ? 1.0f : 0.85f)));
+                const int botA = std::min (255, 210 + alphaBoost);
+                sb.gradientRect (bx, topY, bx + barW, baseY, p.c (T.flow[0], topA), p.c (T.flow[0], botA));
+            }
+        };
+
+        if (theme::D().glow && T.backGlow > 0.0f)
+        {
+            sb.glowBegin (2);
+            drawBars (30);
+            sb.glowEnd (std::clamp (T.backGlow, 0.2f, 0.8f), 1.4f, p.c (T.flow[0], 255), rect_.x, rect_.y, rect_.right(), rect_.bottom());
+        }
+        drawBars (0);
+    }
+
+    /** Multi-voice delay taps (upper half) and feedback filter passband (lower half). */
+    void drawChorus (Pen& p, gpu::SceneBuilder& sb, const Rect& plot) const
+    {
+        const theme::Look& T = theme::L();
+        const int midY = plot.y + plot.h / 2;
+        const Rect top { plot.x, plot.y, plot.w, std::max (20, midY - plot.y - 6) };
+        const Rect bot { plot.x, midY + 4, plot.w, std::max (20, plot.bottom() - (midY + 4)) };
+        p.line (static_cast<float> (plot.x), static_cast<float> (midY), static_cast<float> (plot.right()), static_cast<float> (midY), 1.0f, p.c (T.grid, 200));
+
+        const int voices = std::clamp (chorus.voices, 1, 4);
+        const float maxMs = 24.0f;
+        const float depthMs = 0.5f + 4.5f * std::clamp (chorus.depth, 0.0f, 1.0f);
+        const float tapH = static_cast<float> (top.h) * (0.35f + 0.58f * std::clamp (chorus.mix, 0.0f, 1.0f));
+        for (int v = 0; v < voices; ++v)
+        {
+            const float norm = voices == 1 ? 0.0f : (static_cast<float> (v) / static_cast<float> (voices - 1) - 0.5f) * 2.0f;
+            const float d1 = std::clamp (chorus.delay1Ms + norm * depthMs, 0.5f, maxMs);
+            const float d2 = std::clamp (chorus.delay2Ms - norm * depthMs, 0.5f, maxMs);
+            const float x1 = static_cast<float> (top.x) + (d1 / maxMs) * static_cast<float> (top.w - 6);
+            const float x2 = static_cast<float> (top.x) + (d2 / maxMs) * static_cast<float> (top.w - 6);
+            sb.gradientRect (x1, static_cast<float> (top.bottom()) - tapH, x1 + 4.0f, static_cast<float> (top.bottom()), p.c (T.flow[0], 220), p.c (T.flow[0], 90));
+            sb.gradientRect (x2, static_cast<float> (top.bottom()) - tapH * 0.85f, x2 + 4.0f, static_cast<float> (top.bottom()), p.c (T.flow[2], 210), p.c (T.flow[2], 80));
+        }
+
+        const float centerLog = std::clamp (std::log10 (std::max (chorus.cutoffHz, 20.0f) / 20.0f) / 3.0f, 0.0f, 1.0f);
+        const float bw = 0.08f + 0.34f * std::clamp (chorus.spread, 0.0f, 1.0f);
+        float rows[kPoints];
+        for (int i = 0; i < kPoints; ++i)
+        {
+            const float u = static_cast<float> (i) / static_cast<float> (kPoints - 1);
+            const float dist = std::fabs (u - centerLog) / bw;
+            const float amp = 1.0f / (1.0f + dist * dist * dist * dist);
+            rows[i] = static_cast<float> (bot.bottom()) - amp * static_cast<float> (bot.h - 4);
+        }
+        curveLine (p, sb, bot, rows, kPoints, T.flow[0], 1.2f, 48, static_cast<float> (bot.bottom()));
+    }
+
+    /** Comb magnitude response across log frequency driven by center, depth, feedback, phase offset, and mix. */
+    void drawFlanger (Pen& p, gpu::SceneBuilder& sb, const Rect& plot) const
+    {
+        const theme::Look& T = theme::L();
+        freqGrid (p, plot);
+        const float baseY = static_cast<float> (plot.bottom());
+        levelLine (p, plot, static_cast<float> (plot.y) + static_cast<float> (plot.h) * 0.5f, "0 dB", true);
+        const float fb = std::clamp (flanger.feedback, -0.98f, 0.98f);
+        const float mixN = std::clamp (flanger.mix, 0.0f, 1.0f);
+        const float tauL = 1.0f / std::max (20.0f, flanger.centerHz * (1.0f + 0.25f * std::clamp (flanger.depth, 0.0f, 1.0f)));
+        const float phaseShift = std::cos (flanger.phaseDeg * kPi / 180.0f);
+        const float tauR = tauL * (1.0f + 0.14f * std::clamp (flanger.depth, 0.0f, 1.0f) * phaseShift);
+        float rowsL[kPoints], rowsR[kPoints];
+        for (int i = 0; i < kPoints; ++i)
+        {
+            const float f = 20.0f * std::pow (1000.0f, static_cast<float> (i) / static_cast<float> (kPoints - 1));
+            auto mag = [&] (float tau)
+            {
+                const float w = 2.0f * kPi * f * tau;
+                const float re = 1.0f + fb * std::cos (w), im = -fb * std::sin (w);
+                const float dryWet = (1.0f - mixN) + mixN * std::sqrt (re * re + im * im) * 0.5f;
+                return std::clamp (dryWet, 0.05f, 1.25f) / 1.25f;
+            };
+            rowsL[i] = baseY - mag (tauL) * static_cast<float> (plot.h - 4);
+            rowsR[i] = baseY - mag (tauR) * static_cast<float> (plot.h - 4);
+        }
+        curveLine (p, sb, plot, rowsR, kPoints, T.flow[2], 0.9f, 0, baseY);
+        curveLine (p, sb, plot, rowsL, kPoints, T.flow[0], 1.3f, 44, baseY);
+    }
+
+    /** Multi-notch allpass response driven by center, depth, depth2, blend, feedback, phase offset, and mix. */
+    void drawPhaser (Pen& p, gpu::SceneBuilder& sb, const Rect& plot) const
+    {
+        const theme::Look& T = theme::L();
+        freqGrid (p, plot);
+        const float baseY = static_cast<float> (plot.bottom());
+        levelLine (p, plot, static_cast<float> (plot.y) + static_cast<float> (plot.h) * 0.5f, "0 dB", true);
+        const float centerLog = std::clamp (std::log10 (std::max (phaser.centerHz, 20.0f) / 20.0f) / 3.0f, 0.05f, 0.95f);
+        const float span = 0.06f + 0.24f * std::clamp (phaser.depthSt / 48.0f, 0.0f, 1.0f);
+        const float shift2 = (phaser.depth2St / 48.0f) * 0.14f;
+        const float notchQ = 18.0f + 36.0f * std::clamp (phaser.feedback, 0.0f, 1.0f);
+        const float depthScale = (0.35f + 0.65f * std::clamp (phaser.blend, 0.0f, 1.0f)) * std::clamp (phaser.mix, 0.0f, 1.0f);
+        const float stereoOffset = 0.03f * std::sin (phaser.phaseDeg * kPi / 180.0f);
+        float rowsL[kPoints], rowsR[kPoints];
+        for (int i = 0; i < kPoints; ++i)
+        {
+            const float u = static_cast<float> (i) / static_cast<float> (kPoints - 1);
+            auto resp = [&] (float cShift)
+            {
+                float dip = 0.0f;
+                for (int n = 0; n < 4; ++n)
+                {
+                    const float nf = centerLog + cShift + (static_cast<float> (n) - 1.5f) * (span * 0.5f) + (n >= 2 ? shift2 : 0.0f);
+                    const float d = (u - nf) * notchQ;
+                    dip = std::max (dip, std::exp (-d * d));
+                }
+                const float level = std::clamp (0.85f - 0.72f * depthScale * dip, 0.06f, 0.95f);
+                return baseY - level * static_cast<float> (plot.h - 4);
+            };
+            rowsL[i] = resp (0.0f);
+            rowsR[i] = resp (stereoOffset);
+        }
+        curveLine (p, sb, plot, rowsR, kPoints, T.flow[2], 0.9f, 0, baseY);
+        curveLine (p, sb, plot, rowsL, kPoints, T.flow[0], 1.3f, 44, baseY);
+    }
+
+    /** Unison voice detune fan (upper) and Dimension stereo width bars (lower). */
+    void drawHyperDim (Pen& p, gpu::SceneBuilder& sb, const Rect& plot) const
+    {
+        const theme::Look& T = theme::L();
+        const int midY = plot.y + static_cast<int> (static_cast<float> (plot.h) * 0.60f);
+        p.line (static_cast<float> (plot.x), static_cast<float> (midY), static_cast<float> (plot.right()), static_cast<float> (midY), 1.0f, p.c (T.grid, 200));
+
+        const float cx = static_cast<float> (plot.x) + static_cast<float> (plot.w) * 0.5f;
+        const int voices = std::clamp (hyperDim.unison + 1, 1, 8);
+        const float spread = 0.08f + 0.85f * std::clamp (hyperDim.detune, 0.0f, 1.0f);
+        const float halfW = static_cast<float> (plot.w) * 0.44f * spread;
+        const float topY = static_cast<float> (plot.y + 8);
+        const float h = static_cast<float> (midY - plot.y - 14) * (0.35f + 0.65f * std::clamp (hyperDim.hyperMix, 0.0f, 1.0f));
+        for (int v = 0; v < voices; ++v)
+        {
+            const float norm = voices == 1 ? 0.0f : (static_cast<float> (v) / static_cast<float> (voices - 1) - 0.5f) * 2.0f;
+            const float x = cx + norm * halfW;
+            const float vh = h * (1.0f - 0.25f * std::fabs (norm));
+            const uint32_t col = v == voices / 2 ? T.flow[0] : T.flow[1];
+            sb.gradientRect (x - 2.0f, static_cast<float> (midY) - vh, x + 2.0f, static_cast<float> (midY), p.c (col, 230), p.c (col, 90));
+            p.disc (x, std::max (topY, static_cast<float> (midY) - vh), 2.5f, p.c (col, 255));
+        }
+
+        const Rect dimR { plot.x, midY + 10, plot.w, std::max (20, plot.bottom() - (midY + 10)) };
+        const float dimSpan = static_cast<float> (dimR.w) * 0.45f * (0.15f + 0.85f * std::clamp (hyperDim.dimSize, 0.0f, 1.0f));
+        const int dimAlpha = static_cast<int> (70.0f + 175.0f * std::clamp (hyperDim.dimMix, 0.0f, 1.0f));
+        const float barY = static_cast<float> (dimR.y + dimR.h / 2);
+        for (int s = 0; s < 3; ++s)
+        {
+            const float f = static_cast<float> (s + 1) / 3.0f;
+            const float bh = static_cast<float> (dimR.h) * (0.28f - 0.06f * static_cast<float> (s));
+            const float lx = cx - dimSpan * f, rx = cx + dimSpan * f;
+            p.line (lx, barY - bh, lx, barY + bh, 3.0f, p.c (T.flow[2], dimAlpha));
+            p.line (rx, barY - bh, rx, barY + bh, 3.0f, p.c (T.flow[3], dimAlpha));
+        }
+        p.line (cx - dimSpan, barY, cx + dimSpan, barY, 1.5f, p.c (T.flow[2], dimAlpha));
+    }
+
+    /** HPF/LPF passband + Mono Bass zone (upper) and stereo width/pan vector bar (lower). */
+    void drawUtility (Pen& p, gpu::SceneBuilder& sb, const Rect& plot) const
+    {
+        const theme::Look& T = theme::L();
+        const int splitY = plot.y + static_cast<int> (static_cast<float> (plot.h) * 0.68f);
+        const Rect eqR { plot.x, plot.y, plot.w, std::max (24, splitY - plot.y - 6) };
+        freqGrid (p, eqR);
+        const float baseY = static_cast<float> (eqR.bottom());
+        levelLine (p, eqR, static_cast<float> (eqR.y) + static_cast<float> (eqR.h) * 0.35f, "0 dB", true);
+
+        if (utility.monoBass)
+        {
+            const float mx = xOfHz (std::clamp (utility.monoFreqHz, 20.0f, 500.0f), eqR);
+            sb.gradientRect (static_cast<float> (eqR.x), static_cast<float> (eqR.y), mx, baseY, p.c (T.flow[1], 45), p.c (T.flow[1], 16));
+            p.line (mx, static_cast<float> (eqR.y), mx, baseY, 1.5f, p.c (T.flow[1], 210));
+        }
+        float rows[kPoints];
+        for (int i = 0; i < kPoints; ++i)
+        {
+            const float f = 20.0f * std::pow (1000.0f, static_cast<float> (i) / static_cast<float> (kPoints - 1));
+            const float hp = utility.hpfHz > 22.0f ? 1.0f / std::sqrt (1.0f + std::pow (utility.hpfHz / f, 4.0f)) : 1.0f;
+            const float lp = utility.lpfHz < 19500.0f ? 1.0f / std::sqrt (1.0f + std::pow (f / utility.lpfHz, 4.0f)) : 1.0f;
+            const float mag = (1.0f - utility.mix) + utility.mix * hp * lp;
+            rows[i] = baseY - std::clamp (mag, 0.04f, 1.0f) * static_cast<float> (eqR.h) * 0.65f;
+        }
+        curveLine (p, sb, eqR, rows, kPoints, T.flow[0], 1.2f, 40, baseY);
+
+        const int barY = splitY + 18 + std::max (0, (plot.bottom() - (splitY + 18)) / 2);
+        const float panX = static_cast<float> (plot.x) + (0.5f + 0.35f * std::clamp (utility.pan, -1.0f, 1.0f)) * static_cast<float> (plot.w);
+        const float halfSpan = static_cast<float> (plot.w) * 0.24f * std::clamp (utility.width, 0.0f, 2.0f);
+        p.line (static_cast<float> (plot.x), static_cast<float> (barY), static_cast<float> (plot.right()), static_cast<float> (barY), 1.5f, p.c (T.grid, 220));
+        p.line (std::max (static_cast<float> (plot.x), panX - halfSpan), static_cast<float> (barY),
+                std::min (static_cast<float> (plot.right()), panX + halfSpan), static_cast<float> (barY), 4.0f, p.c (T.flow[0], 235));
+        p.disc (panX, static_cast<float> (barY), 4.5f, p.c (utility.polL || utility.polR ? T.negative : T.flow[3], 255));
+    }
+
+    /** Spectral harmonic shift lines driven by shift, range, dir, balance, feedback, and mix. */
+    void drawBode (Pen& p, gpu::SceneBuilder& sb, const Rect& plot) const
+    {
+        const theme::Look& T = theme::L();
+        const float baseY = static_cast<float> (plot.bottom() - 8);
+        const float maxH = static_cast<float> (plot.h - 24);
+        p.line (static_cast<float> (plot.x), baseY, static_cast<float> (plot.right()), baseY, 1.0f, p.c (T.grid, 220));
+
+        const float shiftPx = (bode.shift * std::clamp (bode.rangeHz / 5000.0f, 0.05f, 1.0f)) * bode.dir * static_cast<float> (plot.w) * 0.28f;
+        const float upperW = std::clamp (0.5f + 0.5f * bode.balance, 0.1f, 1.0f);
+        const float lowerW = std::clamp (0.5f - 0.5f * bode.balance, 0.1f, 1.0f);
+        const float mixN = std::clamp (bode.mix, 0.0f, 1.0f);
+        static constexpr int kHarmonics = 9;
+        for (int h = 1; h <= kHarmonics; ++h)
+        {
+            const float x0 = static_cast<float> (plot.x) + (static_cast<float> (h) / static_cast<float> (kHarmonics + 1)) * static_cast<float> (plot.w);
+            const float amp = 1.0f / std::pow (static_cast<float> (h), 0.55f);
+            p.line (x0, baseY, x0, baseY - maxH * amp * 0.65f, 1.5f, p.c (T.textFaint, 130));
+
+            const float xu = std::clamp (x0 + shiftPx, static_cast<float> (plot.x + 4), static_cast<float> (plot.right() - 4));
+            const float xl = std::clamp (x0 - shiftPx * 0.7f, static_cast<float> (plot.x + 4), static_cast<float> (plot.right() - 4));
+            const float hu = maxH * amp * upperW * (0.3f + 0.7f * mixN);
+            const float hl = maxH * amp * lowerW * (0.3f + 0.7f * mixN);
+            sb.gradientRect (xu - 2.0f, baseY - hu, xu + 2.0f, baseY, p.c (T.flow[0], 235), p.c (T.flow[0], 90));
+            sb.gradientRect (xl - 1.5f, baseY - hl, xl + 1.5f, baseY, p.c (T.flow[2], 190), p.c (T.flow[2], 70));
+            if (bode.feedback > 0.05f)
+            {
+                const float xf = std::clamp (xu + shiftPx * 0.65f, static_cast<float> (plot.x + 4), static_cast<float> (plot.right() - 4));
+                p.line (xf, baseY, xf, baseY - hu * std::clamp (bode.feedback, 0.0f, 0.9f), 1.5f, p.c (T.flow[1], 160));
+            }
+        }
+    }
+
+    /** IR envelope curve shaped by predelay, attack, decay, size, tone, damp, and mix. */
+    void drawConvolve (Pen& p, gpu::SceneBuilder& sb, const Rect& plot) const
+    {
+        const theme::Look& T = theme::L();
+        const float baseY = static_cast<float> (plot.bottom() - 8);
+        p.line (static_cast<float> (plot.x), baseY, static_cast<float> (plot.right()), baseY, 1.0f, p.c (T.grid, 220));
+
+        const float preFrac = std::clamp (convolve.predelayMs / 1000.0f, 0.0f, 0.30f);
+        const float atkFrac = std::clamp (convolve.attackMs / 2500.0f, 0.02f, 0.40f);
+        const float lenScale = std::clamp ((0.30f + 0.70f * convolve.size) * (0.25f + 0.75f * convolve.decay), 0.15f, 1.0f);
+        const float dampSlope = 1.0f + std::clamp (convolve.damp, 0.0f, 1.0f) * 1.4f - std::clamp (convolve.tone, -1.0f, 1.0f) * 0.3f;
+        const float maxH = static_cast<float> (plot.h - 18) * (0.28f + 0.70f * std::clamp (convolve.mix, 0.0f, 1.0f));
+        float rows[kPoints];
+        for (int i = 0; i < kPoints; ++i)
+        {
+            const float u = static_cast<float> (i) / static_cast<float> (kPoints - 1);
+            float env = 0.0f;
+            if (u >= preFrac)
+            {
+                const float t = (u - preFrac) / std::max (0.10f, lenScale);
+                const float atk = std::clamp ((u - preFrac) / atkFrac, 0.0f, 1.0f);
+                env = atk * std::exp (-t * 3.2f * std::max (0.4f, dampSlope));
+            }
+            rows[i] = baseY - maxH * std::clamp (env, 0.0f, 1.0f);
+        }
+        curveLine (p, sb, plot, rows, kPoints, T.flow[0], 1.3f, 52, baseY);
+        for (int b = 0; b < 18; ++b)
+        {
+            const int idx = std::min (kPoints - 1, b * (kPoints / 18));
+            const float x = static_cast<float> (plot.x) + (static_cast<float> (idx) / static_cast<float> (kPoints - 1)) * static_cast<float> (plot.w);
+            p.line (x, baseY, x, rows[idx], 1.5f, p.c (T.flow[1], 140));
+        }
     }
 };
 

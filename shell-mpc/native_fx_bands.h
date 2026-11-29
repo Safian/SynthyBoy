@@ -23,12 +23,13 @@
 
 namespace synthyboy_mpc::nativeui::fxbands
 {
-constexpr int kStates = 9;   // State values 0 .. 8 (components/sizes.json band_lane.states)
+constexpr int kStates = 9;         // State values 0 .. 8 (components/sizes.json band_lane.states)
+constexpr int kVisibleCards = 8;   // 8 visible cards per lane (native_ui_params.h kCards = 13 stays unchanged for ordinal stability)
 // The place of the lanes, tab coordinates (the tab starts at y 110 of the screen): mirrors components/sizes.json band_lane.* (checked by scripts/tests/test_band_lane.py).
 namespace geometry
 {
-constexpr int kX = 8, kY = 208, kPitch = 70, kHeight = 64, kTileW = 190, kCardX = 196, kCardPitch = 76, kCardW = 72, kPowerH = 32;
-constexpr int kGripX = 32, kGripW = 40, kGripH = 32, kAddX = 1184, kAddW = 72;
+constexpr int kX = 16, kY = 232, kPitch = 70, kHeight = 64, kTileW = 190, kCardX = 198, kCardPitch = 120, kCardW = 112, kPowerH = 32;
+constexpr int kGripX = 72, kGripW = 40, kGripH = 32, kAddX = 1176, kAddW = 72;
 }
 
 struct Card
@@ -64,9 +65,9 @@ struct State
         const Lane& ln = lane[static_cast<size_t> (l)];
         if (field == Open || (field == Add && ln.addAvail))
             return { l, field, kFxDial };
-        if (field >= Select && field < Select + kCards && field - Select < ln.count)
+        if (field >= Select && field < Select + kVisibleCards && field - Select < ln.count)
             return { ln.cards[static_cast<size_t> (field - Select)].item, ln.cards[static_cast<size_t> (field - Select)].kind, kFxDial };
-        if (field >= Power && field < Power + kCards && field - Power < ln.count)
+        if (field >= Power && field < Power + kVisibleCards && field - Power < ln.count)
             return { ln.cards[static_cast<size_t> (field - Power)].item, ln.cards[static_cast<size_t> (field - Power)].kind, kFxDial };
         return {};
     }
@@ -113,15 +114,23 @@ inline void cardText (int kind, char* out, size_t cap) noexcept
 }
 
 /** The maximum of a handle as the host reads it (effGetParameterProperties): the steps of the value. */
-constexpr int maxOf (int field) noexcept { return field == Tile ? kStates - 1 : field == Count ? kCards : 1; }
+constexpr int maxOf (int field) noexcept { return field == Tile ? kStates - 1 : field == Count ? kVisibleCards : 1; }
 constexpr bool isAction (int field) noexcept { return field == Open || field == Add || (field >= Select && field < Select + 2 * kCards); }
-constexpr bool hasText (int field) noexcept { return field <= Info || (field >= Select && field < Select + kCards); }
+constexpr bool hasText (int field) noexcept { return field <= Info || (field >= Select && field < Select + kVisibleCards); }
 
 class Bank
 {
 public:
-    void publish (const State& s, uint64_t preset) noexcept
+    void suspend() noexcept { actions_.suspend(); }
+    bool suspended() const noexcept { return actions_.suspended(); }
+    void renewInputRevisions() noexcept { actions_.renewInputRevisions(); }
+
+    void publish (const State& s, uint64_t preset, bool interactive = true) noexcept
     {
+        if (! interactive)
+            suspend();
+        if (suspended())
+            renewInputRevisions();
         if (structure_ != s.structure || preset_.load (std::memory_order_relaxed) != preset || shown_ != s.shown)
             actions_.invalidate();
         structure_ = s.structure;
@@ -129,19 +138,20 @@ public:
         for (int l = 0; l < kLanes; ++l)
         {
             const Lane& ln = s.lane[static_cast<size_t> (l)];
+            const int visCount = std::clamp (ln.count, 0, kVisibleCards);
             const bool live = s.shown && l < s.bands;
-            laneBits_[l].store (live ? static_cast<uint32_t> (1 | (ln.kind << 1) | (ln.band << 5) | (ln.colour << 7) | (ln.count << 9)
+            laneBits_[l].store (live ? static_cast<uint32_t> (1 | (ln.kind << 1) | (ln.band << 5) | (ln.colour << 7) | (visCount << 9)
                                                            | (ln.bypassed ? 1 << 13 : 0) | (ln.idle ? 1 << 14 : 0) | (ln.addAvail ? 1 << 15 : 0)) : 0u,
                                 std::memory_order_release);
             low_[l].store (ln.low, std::memory_order_relaxed);
             high_[l].store (ln.high, std::memory_order_relaxed);
             for (int i = 0; i < kCards; ++i)
-                cards_[l][i].store (i < ln.count ? ln.cards[static_cast<size_t> (i)].kind | (ln.cards[static_cast<size_t> (i)].on ? 1 << 5 : 0) : 0, std::memory_order_release);
+                cards_[l][i].store (i < visCount ? ln.cards[static_cast<size_t> (i)].kind | (ln.cards[static_cast<size_t> (i)].on ? 1 << 5 : 0) : 0, std::memory_order_release);
         }
         FxCell links[kHandles];
         for (int h = 0; h < kHandles; ++h)
             links[h] = s.cell (h);
-        actions_.publish (s.shown ? 1 : 0, links);
+        actions_.publish (s.shown ? 1 : 0, links, interactive);
         preset_.store (preset, std::memory_order_release);
     }
 
@@ -181,10 +191,10 @@ public:
         if (field == Range || field == Info)
             return 1.0f;
         if (field == Count)
-            return static_cast<float> (ln.count) / kCards;
+            return static_cast<float> (std::min (ln.count, kVisibleCards)) / kVisibleCards;
         if (field == AddAvail)
             return ln.addAvail ? 1.0f : 0.0f;
-        if (field >= Power && field < Power + kCards)
+        if (field >= Power && field < Power + kVisibleCards)
             return field - Power < ln.count && card (l, field - Power).on ? 1.0f : 0.0f;
         return 0.0f;
     }
@@ -203,19 +213,21 @@ public:
             rangeText (ln, out, cap);
         else if (field == Info)
             infoText (ln, out, cap);
-        else if (field >= Select && field < Select + kCards && field - Select < ln.count)
+        else if (field >= Select && field < Select + kVisibleCards && field - Select < ln.count)
             cardText (card (l, field - Select).kind, out, cap);
     }
 
     void post (int handle, float value, uint64_t preset) noexcept
     {
-        if (handle < 0 || handle >= kHandles || preset_.load (std::memory_order_acquire) != preset)
+        if (suspended() || handle < 0 || handle >= kHandles || preset_.load (std::memory_order_acquire) != preset)
             return;
         actions_.post (actions_.at (handle), value);
     }
 
     bool take (int handle, const State& expected, float& value) noexcept
     {
+        if (suspended())
+            return false;
         const bool same = actions_.layout() == (expected.shown ? 1 : 0) && structure_ == expected.structure;
         return actions_.take (handle, same ? expected.cell (handle) : FxCell {}, value);
     }

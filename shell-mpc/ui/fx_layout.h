@@ -32,6 +32,7 @@ namespace synthyboy_mpc { namespace ui { namespace fxl {
 constexpr int kKindSplitterLh = synthyboy::kNumFxInstanceTypes, kKindSplitterLmh = kKindSplitterLh + 1, kKindSplitterMs = kKindSplitterLh + 2;
 constexpr int kNumKinds = kKindSplitterMs + 1;
 constexpr int kMaxRows = 8, kMaxPageRows = 4;
+constexpr int kMaxPanels = 3, kPanelChoices = 4, kPanelSlots = 10;
 
 /** The condition a control is live under: the parameter `key` (of the same effect) rounds to one of the values whose bit is set in `modes`; key == nullptr: always live. */
 struct Live
@@ -75,43 +76,30 @@ struct Row
     Cell cell[4];
     const char* title = "";   // the name of the block: the name of the Q group on the Q-Link panel
 };
+struct Panel
+{
+    const char* name = nullptr;
+    Cell choice[kPanelChoices];
+    Cell slot[kPanelSlots];
+};
 struct Layout
 {
     int kind = 0;
     const char* name = "";
-    int rowsPerPage = 3;      // the rows of a page (3 or 4 without a display, 2 or 3 under one)
-    int displayH = 0;         // the height of the display (0: the effect has none)
+    int numPanels = 1;
+    Panel panel[kMaxPanels];
     int numRows = 0;
-    Row row[kMaxRows];
-    /** DISPLAY LEFT, CONTROLS RIGHT: the display takes the left half of the page over its whole height and the controls stand in two columns (cells of two per line) at the right (a Q group of four is a block of two
-        lines). Used when the visible rows of the panel fit the height at the right (side mode); otherwise the standard stacked layout applies. Effects with a
-        display (Compressor, Delay, Distortion, EQ, FX Filter) have it. */
-    bool side = false;
+    Row row[kMaxRows];          // Q-Link groups (4 controls per row, in reading order)
+    int rowPanel[kMaxRows] = {};
 };
 
-/** View-local functional panels. Rows still own the Q groups; panel selection
-    only chooses which of those rows is visible, never an engine parameter. */
+/** View-local functional panels. Rows own the Q groups; Panel::choice[0..3] and Panel::slot[0..9] own the fixed panel positions. */
 struct Panels
 {
     int count = 1;
-    const char* names[3] = { "MAIN", nullptr, nullptr };
+    const char* names[kMaxPanels] = { "MAIN", nullptr, nullptr };
     int rows[kMaxRows] = {};
 };
-inline Panels panelsOf (int kind) noexcept
-{
-    using namespace synthyboy;
-    switch (kind)
-    {
-        case kFxTypeCompressor: return { 3, { "MAIN", "BANDS", "UPWARD" }, { 0, 0, 1, 1, 2, 2 } };
-        case kFxTypeReverb: return { 3, { "MAIN", "TONE", "MOD" }, { 0, 0, 0, 1, 1, 2, 2 } };
-        // FX screen review 2026-11-26 (docs/review/FX-SCREEN-REVIEW-2026-11-26.md): a panel of a side page holds at most two rows of four cells under the tabs, so the
-        // second mid band of the EQ has a panel of its own and every EQ panel keeps the response curve; Bode and Convolve (no display, four rows) are one page each.
-        case kFxTypeDelay: return { 2, { "MAIN", "OUTPUT" }, { 0, 0, 1, 1 } };
-        case kFxTypeEq: return { 3, { "MAIN", "TONE", "MID 2" }, { 0, 0, 1, 1, 2 } };
-        case kFxTypeFilter: return { 2, { "MAIN", "TONE" }, { 0, 0, 1, 1, 1 } };
-        default: return {};
-    }
-}
 
 // the sync of the effects: 0 Free (Hz), 1 Tempo, 2 Tempo dotted, 3 Tempo triplet
 constexpr uint32_t kSyncFree = 1u << 0, kSyncTempo = (1u << 1) | (1u << 2) | (1u << 3);
@@ -136,6 +124,20 @@ inline Row row (const char* title, Cell a, Cell b = none(), Cell cc = none(), Ce
     r.cell[0] = a; r.cell[1] = b; r.cell[2] = cc; r.cell[3] = d;
     return r;
 }
+struct Choices { Cell c[kPanelChoices]; };
+inline Choices ch (Cell a = none(), Cell b = none(), Cell cc = none(), Cell d = none()) { return Choices { { a, b, cc, d } }; }
+inline Panel pan (const char* name, Choices cs,
+                  Cell s0 = none(), Cell s1 = none(), Cell s2 = none(), Cell s3 = none(), Cell s4 = none(),
+                  Cell s5 = none(), Cell s6 = none(), Cell s7 = none(), Cell s8 = none(), Cell s9 = none())
+{
+    Panel p;
+    p.name = name;
+    for (int i = 0; i < kPanelChoices; ++i)
+        p.choice[i] = cs.c[i];
+    p.slot[0] = s0; p.slot[1] = s1; p.slot[2] = s2; p.slot[3] = s3; p.slot[4] = s4;
+    p.slot[5] = s5; p.slot[6] = s6; p.slot[7] = s7; p.slot[8] = s8; p.slot[9] = s9;
+    return p;
+}
 /** RATE / DIVISION: the value that is live in the sync of the effect (`sync` the key of its sync). */
 inline Cell rate (const char* rateKey, const char* divKey, const char* syncKey, const char* name = nullptr, const char* divName = nullptr)
 {
@@ -148,99 +150,298 @@ inline const Layout& layoutOf (int kind) noexcept
     using namespace dsl;
     static const Layout kAll[kNumKinds] = {
         // 0: none
-        Layout { 0, "None", 3, 0, 0, {} },
-        Layout { synthyboy::kFxTypeChorus, "Chorus", 3, 0, 3, {
-            row ("MODULATION", rate ("chorus.rate", "chorus.division", "chorus.sync"), c ("chorus.sync"), c ("chorus.depth"), c ("chorus.feedback")),
-            row ("VOICES, DELAYS AND MIX", c ("chorus.voices"), c ("chorus.delay1"), c ("chorus.delay2"), c ("chorus.mix")),
-            row ("FILTER AND OUTPUT", c ("chorus.filter_cutoff"), c ("chorus.filter_spread"), c ("chorus.level")) } },
-        // 2: Compressor (24 values). Default view (8 cells): MIX, ATTACK, RELEASE, BANDS / MODE, THRESHOLD, RATIO of the SELECTED band, and the BAND selector (LOW / MID / HIGH, view-local: not a parameter, no Q slot; hidden in
-        // Single band). THRESHOLD and RATIO are the UPPER pair of the band (the downward compression above the threshold: the pair that makes the character; the lower pair is the upward stage, ratio 0 by default); in Limit mode the
-        // threshold is the ceiling and the upper ratio is not used (fx_compressor.h: the limiter replaces the downward stage), so RATIO is hidden there. The MODE (Compress / Limit / Serum peak compressor) changes what the
-        // one tap of the selector away.
-        Layout { synthyboy::kFxTypeCompressor, "Compressor", 2, 160, 6, {
-            row ("COMPRESSOR", c ("compressor.mix"), c ("compressor.attack"), c ("compressor.release"), c ("compressor.bands")),
-            row ("BAND", c ("compressor.limit"),
-                 triple (when ("compressor.low.upper_threshold", kViewBand, 1u << 0, "THRESHOLD"), when ("compressor.mid.upper_threshold", kViewBand, 1u << 1, "THRESHOLD"), when ("compressor.high.upper_threshold", kViewBand, 1u << 2, "THRESHOLD")),
-                 triple (when2 ("compressor.low.upper_ratio", kViewBand, 1u << 0, "compressor.limit", (1u << 0) | (1u << 2), "RATIO"), when2 ("compressor.mid.upper_ratio", kViewBand, 1u << 1, "compressor.limit", (1u << 0) | (1u << 2), "RATIO"),
+        Layout { 0, "None", 1, { pan ("MAIN", ch()) }, 0, {}, {} },
+        // 1: Chorus (12 params)
+        Layout { synthyboy::kFxTypeChorus, "Chorus", 1, {
+            pan ("MAIN",
+                 ch (c ("chorus.voices", "VOICES"), c ("chorus.sync", "SYNC"), c (when ("chorus.division", "chorus.sync", kSyncTempo, "DIVISION"))),
+                 c (when ("chorus.rate", "chorus.sync", kSyncFree, "RATE")), c ("chorus.depth", "DEPTH"), c ("chorus.feedback", "FEEDBACK"), c ("chorus.mix", "MIX"), c ("chorus.level", "LEVEL"),
+                 c ("chorus.delay1", "DELAY 1"), c ("chorus.delay2", "DELAY 2"), c ("chorus.filter_cutoff", "CUTOFF"), c ("chorus.filter_spread", "SPREAD")) },
+            3, {
+                row ("MODULATION", rate ("chorus.rate", "chorus.division", "chorus.sync"), c ("chorus.sync"), c ("chorus.depth"), c ("chorus.feedback")),
+                row ("VOICES & MIX", c ("chorus.voices"), c ("chorus.delay1"), c ("chorus.delay2"), c ("chorus.mix")),
+                row ("FILTER & OUT", c ("chorus.filter_cutoff"), c ("chorus.filter_spread"), c ("chorus.level")) },
+            { 0, 0, 0 } },
+        // 2: Compressor (24 params)
+        Layout { synthyboy::kFxTypeCompressor, "Compressor", 3, {
+            pan ("MAIN",
+                 ch (c ("compressor.bands", "BANDS"), c ("compressor.limit", "MODE"), bandSelector()),
+                 c ("compressor.attack", "ATTACK"), c ("compressor.release", "RELEASE"),
+                 triple (when ("compressor.low.upper_threshold", kViewBand, 1u << 0, "THRESH"),
+                         when ("compressor.mid.upper_threshold", kViewBand, 1u << 1, "THRESH"),
+                         when ("compressor.high.upper_threshold", kViewBand, 1u << 2, "THRESH")),
+                 triple (when2 ("compressor.low.upper_ratio", kViewBand, 1u << 0, "compressor.limit", (1u << 0) | (1u << 2), "RATIO"),
+                         when2 ("compressor.mid.upper_ratio", kViewBand, 1u << 1, "compressor.limit", (1u << 0) | (1u << 2), "RATIO"),
                          when2 ("compressor.high.upper_ratio", kViewBand, 1u << 2, "compressor.limit", (1u << 0) | (1u << 2), "RATIO")),
-                 bandSelector()),
-            row ("OUTPUT AND CROSSOVERS", c ("compressor.level"), when ("compressor.limit_latency_comp", "compressor.limit", 1u << 1),
-                 when ("compressor.crossover_low", "compressor.bands", (1u << 0) | (1u << 1)), when ("compressor.crossover_high", "compressor.bands", (1u << 0) | (1u << 2))),
-            row ("GAINS", when ("compressor.low.gain", "compressor.bands", (1u << 0) | (1u << 1)), c ("compressor.mid.gain"), when ("compressor.high.gain", "compressor.bands", (1u << 0) | (1u << 2))),
-            row ("LOWER (UPWARD) LOW AND MID", when ("compressor.low.lower_threshold", "compressor.bands", (1u << 0) | (1u << 1), "LOW THRESH"), when ("compressor.low.lower_ratio", "compressor.bands", (1u << 0) | (1u << 1), "LOW RATIO"),
-                 c ("compressor.mid.lower_threshold", "MID THRESH"), c ("compressor.mid.lower_ratio", "MID RATIO")),
-            row ("LOWER (UPWARD) HIGH", when ("compressor.high.lower_threshold", "compressor.bands", (1u << 0) | (1u << 2), "HIGH THRESH"), when ("compressor.high.lower_ratio", "compressor.bands", (1u << 0) | (1u << 2), "HIGH RATIO")) }, true },
-        // Delay: the times of the two sides stand together (TIME: Q 1 .. 4), then the loop (the feedback and its band pass) and the mix. OFFSET L / R are the factors of the left / right time
-        // (core/engine-own/fx/fx_modules.cpp: delay.offset_left -> offsetL, delay.offset -> offsetR; the engine name "Delay Offset" of the right one read like a common offset).
-        Layout { synthyboy::kFxTypeDelay, "Delay", 2, 176, 4, {
-            row ("TIME", c ("delay.style"), c ("delay.sync"), pair (when ("delay.time", "delay.sync", kSyncFree), when ("delay.division", "delay.sync", kSyncTempo)),
-                 pair (when2 ("delay.time2", "delay.sync", kSyncFree, "delay.style", kStyleSecondTime), when2 ("delay.division2", "delay.sync", kSyncTempo, "delay.style", kStyleSecondTime))),
-            row ("FEEDBACK AND MIX", c ("delay.feedback"), c ("delay.filter_cutoff"), c ("delay.filter_spread"), c ("delay.mix")),
-            row ("OUTPUT AND QUALITY", c ("delay.level"), c ("delay.hq")),
-            row ("TIME OFFSETS", c ("delay.offset_left", "OFFSET L"), c ("delay.offset", "OFFSET R")) }, true },
-        Layout { synthyboy::kFxTypeDistortion, "Distortion", 3, 160, 3, {
-            row ("DISTORTION", c ("distortion.type"), c ("distortion.drive"), c ("distortion.mix"), c ("distortion.level")),
-            row ("FILTER", c ("distortion.filter_order"), when ("distortion.filter_cutoff", "distortion.filter_order", (1u << 1) | (1u << 2)),
-                 when ("distortion.filter_resonance", "distortion.filter_order", (1u << 1) | (1u << 2))),
-            row ("FILTER SHAPE", when ("distortion.filter_blend", "distortion.filter_order", (1u << 1) | (1u << 2)), when ("distortion.filter_keytrack", "distortion.filter_order", (1u << 1) | (1u << 2))) }, true },
-        // EQ: a GAIN is live only in the band's mode that has one (shelf, peak): the high pass, the notch and the low pass of the engine do not read it (core/engine-own/fx/fx_eq.h, both laws)
-        Layout { synthyboy::kFxTypeEq, "EQ", 3, 160, 5, {
-            row ("LOW AND MID BANDS", c ("eq.low.cutoff"), when ("eq.low.gain", "eq.low.mode", 1u << 0), c ("eq.mid.cutoff"), when ("eq.mid.gain", "eq.mid.mode", 1u << 0)),
-            row ("HIGH BAND AND OUTPUT", c ("eq.high.cutoff"), when ("eq.high.gain", "eq.high.mode", 1u << 0), c ("eq.level")),
-            row ("MODES", c ("eq.low.mode"), c ("eq.mid.mode"), c ("eq.high.mode"), c ("eq.law")),
-            row ("RESONANCE", c ("eq.low.resonance"), c ("eq.mid.resonance"), c ("eq.high.resonance")),
-            row ("MID BAND 2", c ("eq.mid2.mode"), when ("eq.mid2.cutoff", "eq.mid2.mode", (1u << 1) | (1u << 2)), when ("eq.mid2.gain", "eq.mid2.mode", 1u << 1),
-                 when ("eq.mid2.resonance", "eq.mid2.mode", (1u << 1) | (1u << 2))) }, true },
-        Layout { synthyboy::kFxTypeFilter, "FX Filter", 3, 160, 5, {
-            row ("FILTER", c ("fxfilter.model"), c ("fxfilter.style"), c ("fxfilter.cutoff"), c ("fxfilter.resonance")),
-            row ("MODEL", c ("fxfilter.drive"), c ("fxfilter.mix"), pair (when ("fxfilter.comb_offset", "fxfilter.model", 1u << 6), when ("fxfilter.formant.x", "fxfilter.model", 1u << 5)),
-                 when ("fxfilter.formant.y", "fxfilter.model", 1u << 5)),
-            row ("FORMANT", when ("fxfilter.formant.resonance", "fxfilter.model", 1u << 5), when ("fxfilter.formant.spread", "fxfilter.model", 1u << 5), when ("fxfilter.formant.transpose", "fxfilter.model", 1u << 5)),
-            row ("SHAPE", c ("fxfilter.blend"), c ("fxfilter.keytrack"), c ("fxfilter.clean_mode"), c ("fxfilter.var")),
-            row ("OUTPUT", c ("fxfilter.pan"), c ("fxfilter.level")) }, true },
-        // Flanger and Phaser: the same first two blocks (MODULATION, then FEEDBACK / PHASE OFFSET / MIX / LEVEL on Q 5 .. 8); the phaser's second sweep stands last
-        Layout { synthyboy::kFxTypeFlanger, "Flanger", 3, 0, 2, {
-            row ("MODULATION", rate ("flanger.rate", "flanger.division", "flanger.sync"), c ("flanger.sync"), c ("flanger.depth"), c ("flanger.center")),
-            row ("FEEDBACK AND OUTPUT", c ("flanger.feedback"), c ("flanger.phase_offset"), c ("flanger.mix"), c ("flanger.level")) } },
-        Layout { synthyboy::kFxTypePhaser, "Phaser", 3, 0, 3, {
-            row ("MODULATION", rate ("phaser.rate", "phaser.division", "phaser.sync"), c ("phaser.sync"), c ("phaser.depth"), c ("phaser.center")),
-            row ("FEEDBACK AND OUTPUT", c ("phaser.feedback"), c ("phaser.phase_offset"), c ("phaser.mix"), c ("phaser.level")),
-            row ("SWEEP", c ("phaser.depth2"), c ("phaser.blend")) } },
-        Layout { synthyboy::kFxTypeReverb, "Reverb", 3, 0, 7, {
-            row ("REVERB", c ("reverb.mix"), c ("reverb.type"), c ("reverb.size"), c ("reverb.decay")),
-            row ("ALGORITHM", c ("reverb.predelay"), c ("reverb.width"), when ("reverb.room", "reverb.type", 1u << 4), when ("reverb.feedback", "reverb.type", (1u << 4) | (1u << 5))),
-            row ("OUTPUT", c ("reverb.level"), c ("reverb.force_enable", "FORCE ON")),
-            row ("INPUT FILTERS", c ("reverb.pre_low_cut"), c ("reverb.pre_high_cut")),
-            row ("DAMPING", c ("reverb.low_shelf_cutoff"), c ("reverb.low_shelf_gain"), c ("reverb.high_shelf_cutoff"), c ("reverb.high_shelf_gain")),
-            row ("DIFFUSION", c ("reverb.er_size"), c ("reverb.diff_a"), c ("reverb.diff_b")),
-            row ("MODULATION", c ("reverb.chorus_amount"), c ("reverb.chorus_rate")) } },
-        // Hyper / Dimension: the unison block (rate, voices, detune, retrigger), then the dimension (size and mix) and the output
-        Layout { synthyboy::kFxTypeHyperDimension, "Hyper/Dimension", 3, 0, 2, {
-            row ("HYPER", c ("hyperdim.rate"), c ("hyperdim.unison"), c ("hyperdim.detune"), c ("hyperdim.retrig")),
-            row ("DIMENSION AND OUTPUT", c ("hyperdim.dim_size"), c ("hyperdim.dim_mix"), c ("hyperdim.mix"), c ("hyperdim.level", "LEVEL")) } },
-        Layout { synthyboy::kFxTypeUtility, "Utility", 3, 0, 3, {
-            row ("STEREO AND FILTERS", c ("utility.width"), c ("utility.pan"), c ("utility.lpf"), c ("utility.hpf")),
-            row ("MONO BASS AND MIX", c ("utility.mono_bass"), when ("utility.mono_freq", "utility.mono_bass", 1u << 1), c ("utility.mix")),
-            row ("POLARITY AND OUTPUT", c ("utility.polarity_l"), c ("utility.polarity_r"), c ("utility.level")) } },
-        Layout { synthyboy::kFxTypeBode, "Bode", 4, 0, 4, {
-            row ("SHIFT", c ("bode.shift"), c ("bode.range"), c ("bode.dir"), c ("bode.balance")),
-            row ("FEEDBACK AND OUTPUT", c ("bode.feed"), c ("bode.mix")),
-            row ("DELAY", rate ("bode.delay", "bode.division", "bode.sync", "DELAY", "DIVISION"), c ("bode.sync"), c ("bode.blur"), c ("bode.width")),
-            row ("STEREO AND OUTPUT", c ("bode.mono_input"), c ("bode.retrig"), c ("bode.level")) } },
-        Layout { synthyboy::kFxTypeConvolve, "Convolve", 4, 0, 4, {
-            row ("IMPULSE", c ("convolve.ir"), c ("convolve.size"), c ("convolve.tone"), rate ("convolve.predelay", "convolve.division", "convolve.sync", "PRE-DELAY", "PRE-DELAY")),
-            row ("ENVELOPE AND OUTPUT", c ("convolve.attack"), c ("convolve.decay"), c ("convolve.mix")),
-            row ("TAIL", c ("convolve.sync"), c ("convolve.phi_min"), c ("convolve.damp"), c ("convolve.ir_gain")),
-            row ("LAW AND OUTPUT", c ("convolve.law"), c ("convolve.level")) } },
-        Layout { kKindSplitterLh, "Splitter L/H", 1, 206, 1, {
-            row ("SPLIT", c ("splitter_lh.freq", "SPLIT FREQUENCY"), c ("splitter_lh.low_bypass", "LOW BYPASS"), c ("splitter_lh.high_bypass", "HIGH BYPASS"), c ("splitter_lh.level", "LEVEL")) } },
-        Layout { kKindSplitterLmh, "Splitter L/M/H", 2, 240, 2, {
-            row ("SPLIT", c ("splitter_lmh.freq_low", "LOW SPLIT"), c ("splitter_lmh.freq_high", "HIGH SPLIT"), c ("splitter_lmh.level", "LEVEL")),
-            row ("BYPASS", c ("splitter_lmh.low_bypass", "LOW BYPASS"), c ("splitter_lmh.mid_bypass", "MID BYPASS"), c ("splitter_lmh.high_bypass", "HIGH BYPASS")) } },
-        Layout { kKindSplitterMs, "Splitter M/S", 1, 206, 1, {
-            row ("MID / SIDE", c ("splitter_ms.mid_bypass", "MID BYPASS"), c ("splitter_ms.side_bypass", "SIDE BYPASS"), c ("splitter_ms.level", "LEVEL")) } },
+                 c ("compressor.mix", "MIX"),
+                 c ("compressor.level", "LEVEL")),
+            pan ("BANDS",
+                 ch (),
+                 c (when ("compressor.low.gain", "compressor.bands", (1u << 0) | (1u << 1), "LOW GAIN")),
+                 c ("compressor.mid.gain", "MID GAIN"),
+                 c (when ("compressor.high.gain", "compressor.bands", (1u << 0) | (1u << 2), "HIGH GAIN")),
+                 c (when ("compressor.crossover_low", "compressor.bands", (1u << 0) | (1u << 1), "LOW XOVER")),
+                 c (when ("compressor.crossover_high", "compressor.bands", (1u << 0) | (1u << 2), "HIGH XOVER")),
+                 none(), none(),
+                 c (when ("compressor.limit_latency_comp", "compressor.limit", 1u << 1, "LAT COMP"))),
+            pan ("UPWARD",
+                 ch (),
+                 c (when ("compressor.low.lower_threshold", "compressor.bands", (1u << 0) | (1u << 1), "LOW THR")),
+                 c (when ("compressor.low.lower_ratio", "compressor.bands", (1u << 0) | (1u << 1), "LOW RAT")),
+                 c ("compressor.mid.lower_threshold", "MID THR"),
+                 c ("compressor.mid.lower_ratio", "MID RAT"),
+                 c (when ("compressor.high.lower_threshold", "compressor.bands", (1u << 0) | (1u << 2), "HIGH THR")),
+                 c (when ("compressor.high.lower_ratio", "compressor.bands", (1u << 0) | (1u << 2), "HIGH RAT"))) },
+            4, {
+                row ("COMPRESSOR", c ("compressor.mix"), c ("compressor.attack"), c ("compressor.release"), c ("compressor.bands")),
+                row ("BAND", c ("compressor.limit"),
+                     triple (when ("compressor.low.upper_threshold", kViewBand, 1u << 0, "THRESH"),
+                             when ("compressor.mid.upper_threshold", kViewBand, 1u << 1, "THRESH"),
+                             when ("compressor.high.upper_threshold", kViewBand, 1u << 2, "THRESH")),
+                     triple (when2 ("compressor.low.upper_ratio", kViewBand, 1u << 0, "compressor.limit", (1u << 0) | (1u << 2), "RATIO"),
+                             when2 ("compressor.mid.upper_ratio", kViewBand, 1u << 1, "compressor.limit", (1u << 0) | (1u << 2), "RATIO"),
+                             when2 ("compressor.high.upper_ratio", kViewBand, 1u << 2, "compressor.limit", (1u << 0) | (1u << 2), "RATIO")),
+                     c ("compressor.level", "LEVEL")),
+                row ("GAINS & XOVER", when ("compressor.low.gain", "compressor.bands", (1u << 0) | (1u << 1)), c ("compressor.mid.gain"),
+                     when ("compressor.high.gain", "compressor.bands", (1u << 0) | (1u << 2)),
+                     when ("compressor.crossover_low", "compressor.bands", (1u << 0) | (1u << 1), "LOW XOVER")),
+                row ("UPWARD", when ("compressor.low.lower_threshold", "compressor.bands", (1u << 0) | (1u << 1), "LOW THR"),
+                     when ("compressor.low.lower_ratio", "compressor.bands", (1u << 0) | (1u << 1), "LOW RAT"),
+                     c ("compressor.mid.lower_threshold", "MID THR"), c ("compressor.mid.lower_ratio", "MID RAT")) },
+            { 0, 0, 1, 2 } },
+        // 3: Delay (14 params)
+        Layout { synthyboy::kFxTypeDelay, "Delay", 2, {
+            pan ("MAIN",
+                 ch (c ("delay.style", "STYLE"), c ("delay.sync", "SYNC"),
+                     c (when ("delay.division", "delay.sync", kSyncTempo, "DIV L")),
+                     c (when2 ("delay.division2", "delay.sync", kSyncTempo, "delay.style", kStyleSecondTime, "DIV R"))),
+                 c (when ("delay.time", "delay.sync", kSyncFree, "TIME L")),
+                 c (when2 ("delay.time2", "delay.sync", kSyncFree, "delay.style", kStyleSecondTime, "TIME R")),
+                 c ("delay.feedback", "FEEDBACK"), c ("delay.mix", "MIX"), none(),
+                 c ("delay.filter_cutoff", "CUTOFF"), c ("delay.filter_spread", "SPREAD")),
+            pan ("OUTPUT",
+                 ch (),
+                 c ("delay.offset_left", "OFFSET L"), c ("delay.offset", "OFFSET R"), c ("delay.level", "LEVEL"), c ("delay.hq", "HQ")) },
+            3, {
+                row ("TIME", c ("delay.style"), c ("delay.sync"),
+                     pair (when ("delay.time", "delay.sync", kSyncFree), when ("delay.division", "delay.sync", kSyncTempo)),
+                     pair (when2 ("delay.time2", "delay.sync", kSyncFree, "delay.style", kStyleSecondTime), when2 ("delay.division2", "delay.sync", kSyncTempo, "delay.style", kStyleSecondTime))),
+                row ("FEEDBACK & MIX", c ("delay.feedback"), c ("delay.filter_cutoff"), c ("delay.filter_spread"), c ("delay.mix")),
+                row ("OUTPUT", c ("delay.offset_left", "OFFSET L"), c ("delay.offset", "OFFSET R"), c ("delay.level"), c ("delay.hq", "HQ")) },
+            { 0, 0, 1 } },
+        // 4: Distortion (9 params)
+        Layout { synthyboy::kFxTypeDistortion, "Distortion", 1, {
+            pan ("MAIN",
+                 ch (c ("distortion.type", "TYPE"), c ("distortion.filter_order", "FILTER")),
+                 c ("distortion.drive", "DRIVE"), c ("distortion.mix", "MIX"), c ("distortion.level", "LEVEL"), none(), none(),
+                 c (when ("distortion.filter_cutoff", "distortion.filter_order", (1u << 1) | (1u << 2), "CUTOFF")),
+                 c (when ("distortion.filter_resonance", "distortion.filter_order", (1u << 1) | (1u << 2), "RESO")),
+                 c (when ("distortion.filter_blend", "distortion.filter_order", (1u << 1) | (1u << 2), "BLEND")),
+                 c (when ("distortion.filter_keytrack", "distortion.filter_order", (1u << 1) | (1u << 2), "KEY TRACK"))) },
+            3, {
+                row ("DISTORTION", c ("distortion.type"), c ("distortion.drive"), c ("distortion.mix"), c ("distortion.level")),
+                row ("FILTER", c ("distortion.filter_order"),
+                     when ("distortion.filter_cutoff", "distortion.filter_order", (1u << 1) | (1u << 2)),
+                     when ("distortion.filter_resonance", "distortion.filter_order", (1u << 1) | (1u << 2)),
+                     when ("distortion.filter_blend", "distortion.filter_order", (1u << 1) | (1u << 2))),
+                row ("TRACK", when ("distortion.filter_keytrack", "distortion.filter_order", (1u << 1) | (1u << 2))) },
+            { 0, 0, 0 } },
+        // 5: EQ (18 params)
+        Layout { synthyboy::kFxTypeEq, "EQ", 3, {
+            pan ("MAIN",
+                 ch (c ("eq.law", "BAND SHAPE")),
+                 c ("eq.low.cutoff", "LOW FREQ"),
+                 c (when ("eq.low.gain", "eq.low.mode", 1u << 0, "LOW GAIN")),
+                 c ("eq.mid.cutoff", "MID FREQ"),
+                 c (when ("eq.mid.gain", "eq.mid.mode", 1u << 0, "MID GAIN")),
+                 c ("eq.high.cutoff", "HIGH FREQ"),
+                 c (when ("eq.high.gain", "eq.high.mode", 1u << 0, "HIGH GAIN")),
+                 c ("eq.level", "LEVEL")),
+            pan ("TONE",
+                 ch (c ("eq.low.mode", "LOW MODE"), c ("eq.mid.mode", "MID MODE"), c ("eq.high.mode", "HIGH MODE")),
+                 c ("eq.low.resonance", "LOW RESO"), c ("eq.mid.resonance", "MID RESO"), c ("eq.high.resonance", "HIGH RESO")),
+            pan ("MID 2",
+                 ch (c ("eq.mid2.mode", "MID 2 MODE")),
+                 c (when ("eq.mid2.cutoff", "eq.mid2.mode", (1u << 1) | (1u << 2), "MID 2 FREQ")),
+                 c (when ("eq.mid2.gain", "eq.mid2.mode", 1u << 1, "MID 2 GAIN")),
+                 c (when ("eq.mid2.resonance", "eq.mid2.mode", (1u << 1) | (1u << 2), "MID 2 RESO"))) },
+            4, {
+                row ("LOW & MID", c ("eq.low.cutoff", "LOW FREQ"), when ("eq.low.gain", "eq.low.mode", 1u << 0, "LOW GAIN"),
+                     c ("eq.mid.cutoff", "MID FREQ"), when ("eq.mid.gain", "eq.mid.mode", 1u << 0, "MID GAIN")),
+                row ("HIGH & OUT", c ("eq.high.cutoff", "HIGH FREQ"), when ("eq.high.gain", "eq.high.mode", 1u << 0, "HIGH GAIN"),
+                     c ("eq.level"), c ("eq.law")),
+                row ("RESONANCE", c ("eq.low.resonance", "LOW RESO"), c ("eq.mid.resonance", "MID RESO"), c ("eq.high.resonance", "HIGH RESO")),
+                row ("MID 2", c ("eq.mid2.mode"), when ("eq.mid2.cutoff", "eq.mid2.mode", (1u << 1) | (1u << 2), "MID 2 FREQ"),
+                     when ("eq.mid2.gain", "eq.mid2.mode", 1u << 1, "MID 2 GAIN"), when ("eq.mid2.resonance", "eq.mid2.mode", (1u << 1) | (1u << 2), "MID 2 RESO")) },
+            { 0, 0, 1, 2 } },
+        // 6: FX Filter (18 params)
+        Layout { synthyboy::kFxTypeFilter, "FX Filter", 2, {
+            pan ("MAIN",
+                 ch (c ("fxfilter.model", "MODEL"), c ("fxfilter.style", "STYLE")),
+                 c ("fxfilter.cutoff", "CUTOFF"), c ("fxfilter.resonance", "RESO"), c ("fxfilter.drive", "DRIVE"), c ("fxfilter.mix", "MIX"), c ("fxfilter.blend", "BLEND"),
+                 c ("fxfilter.keytrack", "KEY TRACK"),
+                 pair (when ("fxfilter.comb_offset", "fxfilter.model", 1u << 6, "COMB OFF"), when ("fxfilter.formant.x", "fxfilter.model", 1u << 5, "FORMANT X")),
+                 c (when ("fxfilter.formant.y", "fxfilter.model", 1u << 5, "FORMANT Y"))),
+            pan ("SHAPE",
+                 ch (),
+                 c ("fxfilter.pan", "PAN"), c ("fxfilter.level", "LEVEL"), c ("fxfilter.var", "VAR"), c ("fxfilter.clean_mode", "CLEAN"), none(),
+                 c (when ("fxfilter.formant.resonance", "fxfilter.model", 1u << 5, "F. RESO")),
+                 c (when ("fxfilter.formant.spread", "fxfilter.model", 1u << 5, "F. SPREAD")),
+                 none(),
+                 c (when ("fxfilter.formant.transpose", "fxfilter.model", 1u << 5, "F. TRANS"))) },
+            4, {
+                row ("FILTER", c ("fxfilter.model"), c ("fxfilter.style"), c ("fxfilter.cutoff"), c ("fxfilter.resonance", "RESO")),
+                row ("DRIVE & SHAPE", c ("fxfilter.drive"), c ("fxfilter.mix"), c ("fxfilter.blend"), c ("fxfilter.keytrack", "KEY TRACK")),
+                row ("OUTPUT", c ("fxfilter.pan"), c ("fxfilter.level"), c ("fxfilter.var"), c ("fxfilter.clean_mode", "CLEAN")),
+                row ("FORMANT", pair (when ("fxfilter.comb_offset", "fxfilter.model", 1u << 6, "COMB OFF"), when ("fxfilter.formant.x", "fxfilter.model", 1u << 5, "X")),
+                     when ("fxfilter.formant.y", "fxfilter.model", 1u << 5, "Y"),
+                     when ("fxfilter.formant.resonance", "fxfilter.model", 1u << 5, "RESO"),
+                     when ("fxfilter.formant.spread", "fxfilter.model", 1u << 5, "SPREAD")) },
+            { 0, 0, 1, 1 } },
+        // 7: Flanger (9 params)
+        Layout { synthyboy::kFxTypeFlanger, "Flanger", 1, {
+            pan ("MAIN",
+                 ch (c ("flanger.sync", "SYNC"), c (when ("flanger.division", "flanger.sync", kSyncTempo, "DIVISION"))),
+                 c (when ("flanger.rate", "flanger.sync", kSyncFree, "RATE")), c ("flanger.depth", "DEPTH"), c ("flanger.center", "CENTER"), c ("flanger.feedback", "FEEDBACK"), c ("flanger.mix", "MIX"),
+                 c ("flanger.phase_offset", "PHASE"), c ("flanger.level", "LEVEL")) },
+            2, {
+                row ("MODULATION", rate ("flanger.rate", "flanger.division", "flanger.sync"), c ("flanger.sync"), c ("flanger.depth"), c ("flanger.center")),
+                row ("FEEDBACK & OUT", c ("flanger.feedback"), c ("flanger.phase_offset", "PHASE"), c ("flanger.mix"), c ("flanger.level")) },
+            { 0, 0 } },
+        // 8: Phaser (11 params)
+        Layout { synthyboy::kFxTypePhaser, "Phaser", 1, {
+            pan ("MAIN",
+                 ch (c ("phaser.sync", "SYNC"), c (when ("phaser.division", "phaser.sync", kSyncTempo, "DIVISION"))),
+                 c (when ("phaser.rate", "phaser.sync", kSyncFree, "RATE")), c ("phaser.depth", "DEPTH"), c ("phaser.center", "CENTER"), c ("phaser.feedback", "FEEDBACK"), c ("phaser.mix", "MIX"),
+                 c ("phaser.phase_offset", "PHASE"), c ("phaser.depth2", "DEPTH 2"), c ("phaser.blend", "BLEND"), c ("phaser.level", "LEVEL")) },
+            3, {
+                row ("MODULATION", rate ("phaser.rate", "phaser.division", "phaser.sync"), c ("phaser.sync"), c ("phaser.depth"), c ("phaser.center")),
+                row ("FEEDBACK & OUT", c ("phaser.feedback"), c ("phaser.phase_offset", "PHASE"), c ("phaser.mix"), c ("phaser.level")),
+                row ("SWEEP", c ("phaser.depth2", "DEPTH 2"), c ("phaser.blend")) },
+            { 0, 0, 0 } },
+        // 9: Reverb (21 editable params)
+        Layout { synthyboy::kFxTypeReverb, "Reverb", 3, {
+            pan ("MAIN",
+                 ch (c ("reverb.type", "ALGORITHM"), c (when ("reverb.room", "reverb.type", 1u << 4, "ROOM"))),
+                 c ("reverb.predelay", "PRE-DELAY"), c ("reverb.decay", "DECAY"), c ("reverb.high_shelf_gain", "DAMP"), c ("reverb.width", "WIDTH"), c ("reverb.mix", "MIX")),
+            pan ("TONE",
+                 ch (),
+                 c ("reverb.pre_low_cut", "PRE LOW"), c ("reverb.pre_high_cut", "PRE HIGH"), c ("reverb.low_shelf_cutoff", "LOW FREQ"),
+                 c ("reverb.low_shelf_gain", "LOW DAMP"), c ("reverb.high_shelf_cutoff", "HIGH FREQ"),
+                 c ("reverb.size", "SIZE"), c ("reverb.level", "LEVEL"), none(), none(), c ("reverb.force_enable", "FORCE ON")),
+            pan ("MOD",
+                 ch (),
+                 c ("reverb.er_size", "ER SIZE"), c ("reverb.diff_a", "DIFF A"), c ("reverb.diff_b", "DIFF B"),
+                 c (when ("reverb.feedback", "reverb.type", (1u << 4) | (1u << 5), "FEEDBACK")), none(),
+                 c ("reverb.chorus_amount", "CHORUS AMT"), c ("reverb.chorus_rate", "CHORUS RATE")) },
+            4, {
+                row ("REVERB", c ("reverb.predelay", "PRE-DELAY"), c ("reverb.decay", "DECAY"), c ("reverb.high_shelf_gain", "DAMP"), c ("reverb.width", "WIDTH")),
+                row ("MIX & SPACE", c ("reverb.mix", "MIX"), c ("reverb.type", "ALGORITHM"), c ("reverb.size", "SIZE"), c ("reverb.level", "LEVEL")),
+                row ("INPUT & LOW", c ("reverb.pre_low_cut", "PRE LOW"), c ("reverb.pre_high_cut", "PRE HIGH"), c ("reverb.low_shelf_cutoff", "LOW FREQ"), c ("reverb.low_shelf_gain", "LOW DAMP")),
+                row ("DIFFUSION & MOD", c ("reverb.er_size", "ER SIZE"), c ("reverb.diff_a", "DIFF A"), c ("reverb.chorus_amount", "CHORUS AMT"), c ("reverb.chorus_rate", "CHORUS RATE")) },
+            { 0, 0, 1, 2 } },
+        // 10: Hyper / Dimension (8 params)
+        Layout { synthyboy::kFxTypeHyperDimension, "Hyper/Dimension", 1, {
+            pan ("MAIN",
+                 ch (c ("hyperdim.unison", "UNISON")),
+                 c ("hyperdim.rate", "RATE"), c ("hyperdim.detune", "DETUNE"), c ("hyperdim.mix", "HYPER MIX"), c ("hyperdim.dim_size", "DIM SIZE"), c ("hyperdim.dim_mix", "DIM MIX"),
+                 none(), c ("hyperdim.level", "LEVEL"), none(), c ("hyperdim.retrig", "RETRIG")) },
+            2, {
+                row ("HYPER", c ("hyperdim.rate"), c ("hyperdim.unison"), c ("hyperdim.detune"), c ("hyperdim.retrig", "RETRIG")),
+                row ("DIMENSION", c ("hyperdim.dim_size", "DIM SIZE"), c ("hyperdim.dim_mix", "DIM MIX"), c ("hyperdim.mix", "HYPER MIX"), c ("hyperdim.level", "LEVEL")) },
+            { 0, 0 } },
+        // 11: Utility (10 params)
+        Layout { synthyboy::kFxTypeUtility, "Utility", 1, {
+            pan ("MAIN",
+                 ch (),
+                 c ("utility.width", "WIDTH"), c ("utility.pan", "PAN"), c ("utility.hpf", "HPF"), c ("utility.lpf", "LPF"), c ("utility.mix", "MIX"),
+                 c (when ("utility.mono_freq", "utility.mono_bass", 1u << 1, "MONO FREQ")), c ("utility.level", "LEVEL"),
+                 c ("utility.mono_bass", "MONO BASS"), c ("utility.polarity_l", "POL L"), c ("utility.polarity_r", "POL R")) },
+            3, {
+                row ("STEREO & FILTERS", c ("utility.width"), c ("utility.pan"), c ("utility.hpf", "HPF"), c ("utility.lpf", "LPF")),
+                row ("MONO & MIX", c ("utility.mono_bass", "MONO BASS"), when ("utility.mono_freq", "utility.mono_bass", 1u << 1, "MONO FREQ"), c ("utility.mix"), c ("utility.level")),
+                row ("POLARITY", c ("utility.polarity_l", "POL L"), c ("utility.polarity_r", "POL R")) },
+            { 0, 0, 0 } },
+        // 12: Bode (14 params)
+        Layout { synthyboy::kFxTypeBode, "Bode", 2, {
+            pan ("SHIFT",
+                 ch (),
+                 c ("bode.shift", "SHIFT"), c ("bode.range", "RANGE"), c ("bode.dir", "DIRECTION"), c ("bode.balance", "BALANCE"), c ("bode.feed", "FEEDBACK"),
+                 c ("bode.mix", "MIX"), c ("bode.level", "LEVEL")),
+            pan ("DELAY",
+                 ch (c ("bode.sync", "SYNC"), c (when ("bode.division", "bode.sync", kSyncTempo, "DIVISION"))),
+                 c (when ("bode.delay", "bode.sync", kSyncFree, "DELAY")), c ("bode.blur", "BLUR"), c ("bode.width", "WIDTH"), none(), none(),
+                 none(), none(), c ("bode.mono_input", "MONO IN"), c ("bode.retrig", "RETRIG")) },
+            4, {
+                row ("SHIFT", c ("bode.shift"), c ("bode.range"), c ("bode.dir", "DIRECTION"), c ("bode.balance")),
+                row ("FEEDBACK & MIX", c ("bode.feed", "FEEDBACK"), c ("bode.mix"), c ("bode.level")),
+                row ("DELAY", rate ("bode.delay", "bode.division", "bode.sync", "DELAY", "DIVISION"), c ("bode.sync"), c ("bode.blur"), c ("bode.width")),
+                row ("STEREO", c ("bode.mono_input", "MONO IN"), c ("bode.retrig", "RETRIG")) },
+            { 0, 0, 1, 1 } },
+        // 13: Convolve (14 params)
+        Layout { synthyboy::kFxTypeConvolve, "Convolve", 2, {
+            pan ("MAIN",
+                 ch (c ("convolve.ir", "IMPULSE"), c ("convolve.law", "SCALING"), c ("convolve.sync", "SYNC"),
+                     c (when ("convolve.division", "convolve.sync", kSyncTempo, "DIVISION"))),
+                 c (when ("convolve.predelay", "convolve.sync", kSyncFree, "PRE-DELAY")), c ("convolve.size", "SIZE"), c ("convolve.tone", "TONE"),
+                 c ("convolve.attack", "ATTACK"), c ("convolve.decay", "DECAY"),
+                 c ("convolve.mix", "MIX")),
+            pan ("TAIL",
+                 ch (),
+                 c ("convolve.damp", "DAMP"), c ("convolve.ir_gain", "IR GAIN"), c ("convolve.level", "LEVEL"), c ("convolve.phi_min", "MIN PHASE")) },
+            4, {
+                row ("IMPULSE", c ("convolve.ir", "IR"), c ("convolve.size"), c ("convolve.tone"),
+                     rate ("convolve.predelay", "convolve.division", "convolve.sync", "PRE-DELAY", "PRE-DELAY")),
+                row ("ENVELOPE", c ("convolve.attack"), c ("convolve.decay"), c ("convolve.mix"), c ("convolve.law", "SCALING")),
+                row ("TAIL", c ("convolve.sync"), c ("convolve.phi_min", "MIN PHASE"), c ("convolve.damp", "DAMP"), c ("convolve.ir_gain", "IR GAIN")),
+                row ("OUTPUT", c ("convolve.level")) },
+            { 0, 0, 1, 1 } },
+        // 14: Splitter L/H (4 params, Row 2 Slots 5..8)
+        Layout { kKindSplitterLh, "Splitter L/H", 1, {
+            pan ("MAIN",
+                 ch (),
+                 none(), none(), none(), none(), none(),
+                 c ("splitter_lh.freq", "SPLIT FREQ"), c ("splitter_lh.level", "LEVEL"), c ("splitter_lh.low_bypass", "LOW BYPASS"), c ("splitter_lh.high_bypass", "HIGH BYPASS")) },
+            1, {
+                row ("SPLIT", c ("splitter_lh.freq", "SPLIT FREQ"), c ("splitter_lh.low_bypass", "LOW BYPASS"), c ("splitter_lh.high_bypass", "HIGH BYPASS"), c ("splitter_lh.level", "LEVEL")) },
+            { 0 } },
+        // 15: Splitter L/M/H (6 params, 2 tabs SPLIT | BYPASS, Row 2 Slots 5..9)
+        Layout { kKindSplitterLmh, "Splitter L/M/H", 2, {
+            pan ("SPLIT",
+                 ch (),
+                 none(), none(), none(), none(), none(),
+                 c ("splitter_lmh.freq_low", "LOW SPLIT"), c ("splitter_lmh.freq_high", "HIGH SPLIT"), none(), c ("splitter_lmh.level", "LEVEL")),
+            pan ("BYPASS",
+                 ch (),
+                 none(), none(), none(), none(), none(),
+                 none(), none(), c ("splitter_lmh.low_bypass", "LOW BYPASS"), c ("splitter_lmh.mid_bypass", "MID BYPASS"), c ("splitter_lmh.high_bypass", "HIGH BYPASS")) },
+            2, {
+                row ("SPLIT", c ("splitter_lmh.freq_low", "LOW SPLIT"), c ("splitter_lmh.freq_high", "HIGH SPLIT"), c ("splitter_lmh.level", "LEVEL")),
+                row ("BYPASS", c ("splitter_lmh.low_bypass", "LOW BYPASS"), c ("splitter_lmh.mid_bypass", "MID BYPASS"), c ("splitter_lmh.high_bypass", "HIGH BYPASS")) },
+            { 0, 1 } },
+        // 16: Splitter M/S (3 params, Row 2 Slots 6..8)
+        Layout { kKindSplitterMs, "Splitter M/S", 1, {
+            pan ("MAIN",
+                 ch (),
+                 none(), none(), none(), none(), none(),
+                 none(), c ("splitter_ms.level", "LEVEL"), c ("splitter_ms.mid_bypass", "MID BYPASS"), c ("splitter_ms.side_bypass", "SIDE BYPASS")) },
+            1, {
+                row ("MID / SIDE", c ("splitter_ms.mid_bypass", "MID BYPASS"), c ("splitter_ms.side_bypass", "SIDE BYPASS"), c ("splitter_ms.level", "LEVEL")) },
+            { 0 } },
     };
     return kAll[kind >= 0 && kind < kNumKinds ? kind : 0];
+}
+
+inline Panels panelsOf (int kind) noexcept
+{
+    const Layout& l = layoutOf (kind);
+    Panels p;
+    p.count = std::clamp (l.numPanels, 1, kMaxPanels);
+    for (int i = 0; i < kMaxPanels; ++i)
+        p.names[i] = i < p.count ? l.panel[i].name : nullptr;
+    for (int r = 0; r < kMaxRows; ++r)
+        p.rows[r] = l.rowPanel[r];
+    return p;
 }
 
 // THE RACKS OF THE BANDS (engine racks 3 .. 9, docs/params.json "FX / Racks"): rack 3 L/H low, 4 L/H high, 5 L/M/H low, 6 mid, 7 high, 8 M/S mid, 9 M/S side. Only the 13 modules of instance 0 that are no splitters sit in

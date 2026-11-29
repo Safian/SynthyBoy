@@ -14,30 +14,41 @@ namespace synthyboy_mpc::nativeui
 {
 struct FxLayout
 {
-    int top, rows;   // 1280 x 628 tab coordinates, before the Q-Link lane
-    // side = 1: DISPLAY LEFT, CONTROLS RIGHT. The cells stand in two columns at x = kFxSideX, two per line; a row of `lines[row]`
-    // lines has the Q lane above it (kFxSideLane) and `kFxSideLine` px per line, the rows follow each other from `top`.
-    int side = 0;
-    int lines[4] = {};
+    int id;
+    int panelX, panelY, panelW, panelH;
+    int displayX, displayY, displayW, displayH;
+    int choiceX, choiceY, choiceW, choiceH, choicePitch;
+    int slotX, slotY, slotW, slotH, slotStrideX, slotStrideY;
 };
-constexpr int kFxSideX = 644, kFxSideStride = 318, kFxSideLane = 16, kFxSideLine = 72, kFxSideCellW = 310;
-/** The height of a cell of a STACKED layout of rows `rowH` apart: the row under its 16 px Q lane, at least 72 and at most kFxCellMaxH px (FX screen review 2026-11-26: a page of one or two rows
-    no longer stretches a switch into a box of 190 px; the rows keep their pitch, the cell stands at the top of its row). The skin reads the cap from the contract ("cell_max_h"). */
-constexpr int kFxCellMaxH = 104;
-constexpr int fxStackedCellH (int rowH) noexcept { return rowH - kFxSideLane < 72 ? 72 : (rowH - kFxSideLane > kFxCellMaxH ? kFxCellMaxH : rowH - kFxSideLane); }
 constexpr FxLayout kFxLayouts[] = {
-    { 208, 2 }, { 208, 4 }, { 404, 2 }, { 360, 2 },
-    { 344, 2 }, { 390, 1 }, { 424, 2 },
-    { 208, 3 }, { 272, 2 }, { 272, 3 }, { 424, 3 }, { 272, 1 },
-    { 208, 3, 1, { 2, 2, 1, 0 } },   // Distortion: the waveshaper at the left, TYPE / DRIVE / MIX / LEVEL, FILTER ORDER / CUTOFF / RESONANCE, BLEND / KEYTRACK at the right
-    // the side layouts of the FX screen review (2026-11-26): a side layout is named by the lines of the rows on the panel (nativeLayout)
-    { 208, 2, 1, { 2, 2, 0, 0 } },   // Distortion without its filter (the FILTER SHAPE row is gone)
-    { 272, 2, 1, { 2, 2, 0, 0 } },   // under the tabs, two blocks of four: Compressor MAIN / BANDS, Delay MAIN, EQ MAIN / TONE, FX Filter MAIN
-    { 272, 2, 1, { 2, 1, 0, 0 } },   // Compressor UPWARD (multiband), FX Filter TONE (every model but Formant)
-    { 272, 2, 1, { 1, 1, 0, 0 } },   // Delay OUTPUT (LEVEL / HQ, OFFSET L / R)
-    { 272, 1, 1, { 2, 0, 0, 0 } },   // EQ MID 2, Compressor UPWARD of a single band
+    // 1 = EffectPanel: left choices (Choice 0..3), 292x248 display aperture, 10-slot right grid (Row 1: 0..4, Row 2: 5..9)
+    { 1, 8, 168, 1264, 452, 244, 240, 292, 248, 24, 240, 204, 64, 80, 552, 240, 136, 164, 142, 180 },
+    // 2 = SplitterLanes: 3 splitter band lanes upper, Row 2 slots 5..9 lower
+    { 2, 8, 168, 1264, 452,   0,   0,   0,   0,  0,   0,   0,  0,  0, 552, 240, 136, 164, 142, 180 },
 };
 static_assert (sizeof kFxLayouts / sizeof *kFxLayouts == kFxLayoutLast);
+
+struct ChoiceSlot
+{
+    int target = -1;        // engine parameter of the active effect, kBandTarget for Compressor BAND, or -1 if hidden
+    int source = -1;        // canonical paramTable index (or -1)
+    int kind = kFxHidden;   // fxDomainKind(...) or kFxDial for view-local BAND
+    char label[24] = {};    // left-aligned dropdown caption ("ALGORITHM", "ROOM", "BAND", ...)
+    static constexpr int kBandTarget = -2;
+    bool isBand() const noexcept { return target == kBandTarget; }
+    bool live() const noexcept { return kind != kFxHidden && (target >= 0 || isBand()); }
+};
+
+inline int fxSlotKind (int cellKind) noexcept
+{
+    switch (cellKind)
+    {
+        case kFxDial: return kFxSlotUniDial;
+        case kFxBipolar: return kFxSlotBiDial;
+        case kFxToggle: return kFxSlotToggle;
+        default: return kFxSlotHidden;
+    }
+}
 
 // Each slot refers to a canonical choice list. The right delay has a dedicated
 // handle because the two divisions can be visible and editable simultaneously.
@@ -127,8 +138,15 @@ public:
         FxCell cell() const noexcept { return decode (static_cast<uint32_t> (link)); }
     };
 
-    void publish (int layout, const FxCell* cells) noexcept
+    void suspend() noexcept { suspended_.store (true, std::memory_order_release); }
+    bool suspended() const noexcept { return suspended_.load (std::memory_order_relaxed); }
+
+    void publish (int layout, const FxCell* cells, bool interactive = true) noexcept
     {
+        if (! interactive)
+            suspend();
+        if (suspended_.load (std::memory_order_relaxed))
+            renewInputRevisions();
         if (layout_.exchange (layout, std::memory_order_relaxed) != layout)
             invalidate();
         for (int i = 0; i < CellCount; ++i)
@@ -138,6 +156,7 @@ public:
             if (code != static_cast<uint32_t> (old))
                 links_[i].store (next (old, code), std::memory_order_release);
         }
+        suspended_.store (! interactive, std::memory_order_release);
     }
 
     void invalidate () noexcept
@@ -189,6 +208,8 @@ public:
 
     void post (Snapshot current, float value) noexcept
     {
+        if (suspended_.load (std::memory_order_acquire))
+            return;
         const FxCell cell = current.cell();
         const int model = fxStyleModel (cell.kind);
         if (! validSlot (current.slot) || cell.target < 0 || ! std::isfinite (value)
@@ -203,7 +224,7 @@ public:
 
     bool take (int slot, const FxCell& expected, float& value) noexcept
     {
-        if (! validSlot (slot))
+        if (! validSlot (slot) || suspended_.load (std::memory_order_relaxed))
             return false;
         const uint64_t pending = pending_[slot].exchange (0, std::memory_order_acq_rel);
         const auto active = at (slot);
@@ -241,7 +262,83 @@ private:
     }
 
     std::atomic<int> layout_ { 0 };
+    std::atomic<bool> suspended_ { false };
     std::atomic<uint64_t> links_[CellCount] {}, reported_[CellCount] {}, pending_[CellCount] {};
 };
 using FxCellBank = NativeCellBank<kFxCells>;
+
+/** Four retargeted left-column choice dropdowns (Parameter 3065, 3069, 3073, 3077). */
+class FxChoiceBank
+{
+public:
+    static constexpr int kBandSentinel = 8190;   // disjoint from 0 .. kMaxParams - 1, fits 13-bit kIndexMask (8191)
+    static_assert (kBandSentinel >= static_cast<int> (synthyboy::kMaxParams) && kBandSentinel < 8191);
+    using Snapshot = NativeCellBank<kFxChoices>::Snapshot;
+
+    void suspend() noexcept { bank_.suspend(); }
+    bool suspended() const noexcept { return bank_.suspended(); }
+    void renewInputRevisions() noexcept { bank_.renewInputRevisions(); }
+
+    void publish (const ChoiceSlot* slots, int count = kFxChoices, bool interactive = true) noexcept
+    {
+        FxCell cells[kFxChoices];
+        labelRev_.fetch_add (1u, std::memory_order_acq_rel);
+        for (int i = 0; i < kFxChoices; ++i)
+        {
+            const ChoiceSlot slot = slots != nullptr && i < count ? slots[i] : ChoiceSlot {};
+            const char* text = slot.live() ? slot.label : "";
+            size_t j = 0;
+            for (; j < sizeof (slot.label) - 1 && text[j] != '\0'; ++j)
+                labels_[i][j].store (text[j], std::memory_order_relaxed);
+            labels_[i][j].store ('\0', std::memory_order_release);
+            if (! slot.live())
+                cells[i] = {};
+            else if (slot.isBand())
+                cells[i] = { kBandSentinel, kBandSentinel, kFxDial };
+            else
+                cells[i] = { slot.target, slot.source, slot.kind };
+        }
+        labelRev_.fetch_add (1u, std::memory_order_release);
+        bank_.publish (1, cells, interactive);
+    }
+
+    Snapshot at (int index) const noexcept { return bank_.at (index); }
+    bool report (Snapshot current) noexcept { return bank_.report (current); }
+    bool needsReport (Snapshot current) const noexcept { return bank_.needsReport (current); }
+    void post (Snapshot current, float value) noexcept { bank_.post (current, value); }
+
+    bool take (int index, const ChoiceSlot& expected, float& value) noexcept
+    {
+        if (! expected.live())
+            return false;
+        const FxCell cell = expected.isBand()
+            ? FxCell { kBandSentinel, kBandSentinel, kFxDial }
+            : FxCell { expected.target, expected.source, expected.kind };
+        return bank_.take (index, cell, value);
+    }
+
+    void label (int index, char* out, size_t cap) const noexcept
+    {
+        if (out == nullptr || cap == 0)
+            return;
+        out[0] = '\0';
+        if (index < 0 || index >= kFxChoices)
+            return;
+        const unsigned rev = labelRev_.load (std::memory_order_acquire);
+        if (rev & 1u)
+            return;
+        size_t i = 0;
+        for (; i < std::min (cap - 1, sizeof (ChoiceSlot::label) - 1); ++i)
+            if ((out[i] = labels_[index][i].load (std::memory_order_acquire)) == '\0')
+                break;
+        out[i] = '\0';
+        if (labelRev_.load (std::memory_order_acquire) != rev)
+            out[0] = '\0';
+    }
+
+private:
+    NativeCellBank<kFxChoices> bank_;
+    std::array<std::array<std::atomic<char>, sizeof (ChoiceSlot::label)>, kFxChoices> labels_ {};
+    std::atomic<unsigned> labelRev_ { 0 };
+};
 } // namespace synthyboy_mpc::nativeui
