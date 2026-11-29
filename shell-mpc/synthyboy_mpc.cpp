@@ -485,13 +485,28 @@ struct PluginInstance
         {
             return inst.nativeLfo.take (wanted, field, value);
         }
-        void setNativeFxCells (int layout, const nativeui::FxCell* cells) noexcept override { inst.nativeFxCells.publish (layout, cells); }
+        // The overlay thread publishes the FX banks; prepareFxPresentation() (program / chunk restore) publishes them from another thread: one writer at a time.
+        void setNativeFxCells (int layout, const nativeui::FxCell* cells) noexcept override
+        {
+            std::lock_guard<std::recursive_mutex> guard (inst.fxPresentationMutex);
+            inst.nativeFxCells.publish (layout, cells);
+        }
         bool takeNativeFxCell (int slot, const nativeui::FxCell& expected, float& value) noexcept override
         {
             return inst.nativeFxCells.take (slot, expected, value);
         }
+        void setNativeFxChoices (const nativeui::ChoiceSlot* choices, int count) noexcept override
+        {
+            std::lock_guard<std::recursive_mutex> guard (inst.fxPresentationMutex);
+            inst.nativeFxChoices.publish (choices, count);
+        }
+        bool takeNativeFxChoice (int index, const nativeui::ChoiceSlot& expected, float& value) noexcept override
+        {
+            return inst.nativeFxChoices.take (index, expected, value);
+        }
         void setNativeFxHeader (const nativeui::fxheader::State& state) noexcept override
         {
+            std::lock_guard<std::recursive_mutex> guard (inst.fxPresentationMutex);
             inst.nativeFxHeader.publish (state, inst.stateGeneration.load (std::memory_order_acquire));
         }
         bool takeNativeFxHeader (int field, const nativeui::fxheader::State& state, float& value) noexcept override
@@ -500,6 +515,7 @@ struct PluginInstance
         }
         void setNativeFxChain (const nativeui::fxchain::State& state) noexcept override
         {
+            std::lock_guard<std::recursive_mutex> guard (inst.fxPresentationMutex);
             inst.nativeFxChain.publish (state, inst.stateGeneration.load (std::memory_order_acquire));
         }
         bool takeNativeFxChain (int field, const nativeui::fxchain::State& state, float& value) noexcept override
@@ -508,11 +524,22 @@ struct PluginInstance
         }
         void setNativeFxBands (const nativeui::fxbands::State& state) noexcept override
         {
+            std::lock_guard<std::recursive_mutex> guard (inst.fxPresentationMutex);
             inst.nativeFxBands.publish (state, inst.stateGeneration.load (std::memory_order_acquire));
         }
         bool takeNativeFxBands (int handle, const nativeui::fxbands::State& state, float& value) noexcept override
         {
             return inst.nativeFxBands.take (handle, state, value);
+        }
+        /** The FX tab was left (page-load pattern rule 6): every FX bank keeps its display values and labels readable, nothing is written until the next publish. */
+        void suspendNativeFx() noexcept override
+        {
+            std::lock_guard<std::recursive_mutex> guard (inst.fxPresentationMutex);
+            inst.nativeFxCells.suspend();
+            inst.nativeFxChoices.suspend();
+            inst.nativeFxHeader.suspend();
+            inst.nativeFxChain.suspend();
+            inst.nativeFxBands.suspend();
         }
         void setNativeFilterControls (int view, const nativeui::FxCell* cells, const float* fields, const int* indicators) noexcept override
         {
@@ -1676,6 +1703,7 @@ struct PluginInstance
     std::array<std::atomic<int>, nativeui::kMixerStrips> nativeMixerSoloVisual {};
     std::array<std::atomic<int>, nativeui::kMixerStrips> nativeMixerMuteVisual {};
     nativeui::FxCellBank nativeFxCells;
+    nativeui::FxChoiceBank nativeFxChoices;
     nativeui::fxheader::Bank nativeFxHeader;
     nativeui::fxchain::Bank nativeFxChain;
     nativeui::fxbands::Bank nativeFxBands;
@@ -1693,6 +1721,8 @@ struct PluginInstance
     // publish complete banks here. Host parameter reads and audio callbacks never lock.
     std::mutex playPresentationMutex;
     std::atomic<bool> preparedOscDue { false }, preparedEnvLfoDue { false };
+    std::recursive_mutex fxPresentationMutex;   // one writer at a time into the FX banks: the overlay thread and prepareFxPresentation()
+    std::atomic<bool> preparedFxDue { false };
     nativeui::playenvlfo::Bank nativePlayEnvLfo;
     std::atomic<uint64_t> playEnvLfoRevision { 0 };
     static_assert (nativeui::kPlayEnvLfoHandles == nativeui::playenvlfo::kOriginalHandles);
@@ -2133,13 +2163,6 @@ struct PluginInstance
             return offset == nativeui::kPzSource ? static_cast<float> (state & 3) / 2.0f
                  : offset == nativeui::kPzAvailability ? static_cast<float> (state >> 2) / 3.0f : 0.0f;
         }
-        if (nativeui::isFxBandOffset (offset))
-        {
-            namespace h = nativeui::fxheader;
-            const auto state = nativeFxHeader.state();
-            return offset == nativeui::kFxBandMode ? static_cast<float> (state.bandMode) / h::MidAndHigh
-                   : offset - nativeui::kFxBandBase == state.item ? state.value (h::kBand) : 0.0f;
-        }
         if (offset == nativeui::kMasterScaleInput)
             return scaleInput.load() >= ScaleInputArmed ? 1.0f : 0.0f;
         if (nativeui::isOscDetailOffset (offset))
@@ -2207,15 +2230,12 @@ struct PluginInstance
         if (offset >= nativeui::kFxHeader)
         {
             namespace h = nativeui::fxheader;
-            const auto header = nativeFxHeader.state();
-            const int handle = offset - nativeui::kFxHeader;
-            if (handle == 0)
-                return static_cast<float> (header.item + 1) / h::kItems;
-            if (handle == 1)
-                return static_cast<float> (header.layout) / h::kLastLayout;
-            const int item = (handle - 2) / h::kFields;
-            const int field = (handle - 2) % h::kFields;
-            return item == header.item ? header.value (field) : 0.0f;
+            const int field = offset - nativeui::kFxHeader;   // ONE retargeted header: the handle IS the field
+            if (field >= h::kFields)
+                return 0.0f;
+            if (h::State::isChoiceField (field))
+                return nativeFxChoiceValue (field);
+            return nativeFxHeader.value (field);
         }
         if (offset >= nativeui::kOscRoutingBySource)
             return nativeOsc.snapshot().routingValue (offset - nativeui::kOscRoutingBySource + 1);
@@ -2270,7 +2290,7 @@ struct PluginInstance
             if (offset == nativeui::kFxLayout)
                 return static_cast<float> (nativeFxCells.layout()) / nativeui::kFxLayoutLast;
             if (offset >= nativeui::kFxKindBase && offset < nativeui::kFxLayout)
-                return static_cast<float> (nativeFxCells.at (offset - nativeui::kFxKindBase).cell().kind) / nativeui::kFxKindLast;
+                return static_cast<float> (nativeui::fxSlotKind (nativeFxCells.at (offset - nativeui::kFxKindBase).cell().kind)) / nativeui::kFxSlotKindLast;
             const auto menu = nativeFilterMenu (offset);
             if (menu.slot >= 0)
                 return nativeFxValue (menu.cell());
@@ -2305,17 +2325,48 @@ struct PluginInstance
         return {};
     }
 
+    /** The unified control slot (Parameter kFxValueBase + 0..9) of the effect panel; the domain handles belong to the Filter tab alone (nativeFilterMenu). */
     nativeui::FxCellBank::Snapshot nativeFxEndpoint (int offset) const noexcept
     {
-        if (offset >= nativeui::kFxDomainBase)
-            return nativeFxCells.domain (nativeui::kFxFirstDomain + offset - nativeui::kFxDomainBase);
-        if (offset >= nativeui::kFxValueBase && offset < nativeui::kFxKindBase)
+        if (offset >= nativeui::kFxValueBase && offset < nativeui::kFxValueBase + nativeui::kFxSlotCount)
         {
             const auto snapshot = nativeFxCells.at (offset - nativeui::kFxValueBase);
             if (nativeui::fxCellProxy (snapshot.cell().kind))
                 return snapshot;
         }
         return {};
+    }
+
+    /** The value of the panel choice slot behind the header field Choice0..3: the engine value of its parameter, the band (Compressor BAND) as band / 2. */
+    float nativeFxChoiceValue (int field) const noexcept
+    {
+        const int index = (field - nativeui::fxheader::Choice0) / 4;
+        const auto cell = nativeFxChoices.at (index).cell();
+        if (cell.target == nativeui::FxChoiceBank::kBandSentinel)
+            return static_cast<float> (std::clamp (nativeFxHeader.state().band, 0, 2)) / 2.0f;
+        return nativeFxValue (cell);
+    }
+
+    /** The display text of a bound FX cell (a choice reads as its name, a style as the name of the filter model's style, anything else through the engine's own formatter). */
+    void fxCellDisplay (const nativeui::FxCell& cell, char* buf, size_t cap) const
+    {
+        buf[0] = '\0';
+        if (cell.target < 0 || cell.source < 0)
+            return;
+        const auto& source = synthyboy::paramTable()[cell.source];
+        const float plain = synthyboy::fromNormalised (source, qReadNorm (cell.target));
+        const int model = nativeui::fxStyleModel (cell.kind);
+        const int choice = static_cast<int> (std::lround (plain));
+        if (model >= 0)
+        {
+            const auto* names = synthyboy_mpc::ui::shownFilterStyleNames (model, synthyboy::filters::filterModelStyleNames (model));
+            const int n = synthyboy::filters::filterModelStyleCount (model);
+            synthyboy_mpc::putBounded (buf, cap, n > 0 && names != nullptr ? names[std::clamp (choice, 0, n - 1)] : "");
+        }
+        else if (source.choices != nullptr && choice >= 0 && choice < source.numChoices)
+            synthyboy_mpc::putBounded (buf, cap, synthyboy_mpc::ui::shownChoice (source.key, choice, source.choices[choice]));
+        else
+            synthyboy_mpc::overlay::uibind::formatValue (source, plain, buf, cap);
     }
 
     float nativeFxValue (const nativeui::FxCell& cell) const noexcept
@@ -2330,13 +2381,18 @@ struct PluginInstance
         const bool enteringLayout = nativeUiReported[offset] <= 0.0f
             && (offset == nativeui::kFilterBase || offset == nativeui::kFxHeader
                 || offset == nativeui::kFxChain + nativeui::fxchain::View || offset == nativeui::kEnvView);
+        // Every layout change of the FX tab, not only the entry: another effect (kFxLayout, the selected item), another rack, another view of the chain.
+        const bool switchingFxLayout = (offset == nativeui::kFxLayout || offset == nativeui::kFxHeader
+                                          || offset == nativeui::kFxHeader + nativeui::fxheader::ActiveRack
+                                          || offset == nativeui::kFxChain + nativeui::fxchain::View)
+            && value != nativeUiReported[offset];
         const bool switchingLfoLayout = offset == nativeui::kLfoBase + nativeui::lfo::kLayout
             && value != nativeUiReported[offset];
         const bool switchingOscLayout = (offset == nativeui::kOscBase + nativeui::osc::kVisibility
                                            || offset == nativeui::kOscBase + nativeui::osc::kSource
                                            || offset == nativeui::kOscSettingsView)
             && value != nativeUiReported[offset];
-        if (value > 0.0f && (enteringLayout || switchingLfoLayout || switchingOscLayout))
+        if (value > 0.0f && (enteringLayout || switchingFxLayout || switchingLfoLayout || switchingOscLayout))
             nativePagePaintUntil = steadyMs() + kNativePaintWindowMs;
         nativeUiReported[offset] = value;
         audioMaster (e, audioMasterAutomate, nativeUiBase() + offset, 0, nullptr, value);
@@ -2419,9 +2475,24 @@ struct PluginInstance
             requestNativeControlNames();
     }
 
+    /** Cold pre-population of the FX tab (page-load pattern rule 7): a private FxUi builds the Main rack (its first effect selected, or the empty chain with its + tile) and publishes it through the
+        view hooks, then every FX bank is suspended: the values, kinds, texts and icons are readable for the first visit, no write is armed and no gesture or Q group is claimed. A live FX tab is left alone. */
+    void prepareFxPresentation()
+    {
+        namespace ov = synthyboy_mpc::overlay;
+        std::lock_guard<std::recursive_mutex> guard (fxPresentationMutex);
+        if (! nativeFxChain.suspended() && nativeFxChain.value (nativeui::fxchain::View) > 0.0f)
+            return;
+        auto fx = std::make_unique<ov::FxUi>();
+        fx->prepareSnapshot (overlayView);
+        overlayView.suspendNativeFx();
+        preparedFxDue.store (true, std::memory_order_release);
+    }
+
     void preparePlayPresentation()
     {
         namespace ov = synthyboy_mpc::overlay;
+        prepareFxPresentation();
         // Private models build the exact same compact bindings as Play without touching
         // the displayed page, its Q group, pending gestures or the audio engine.
         auto osc = std::make_unique<ov::OscUi>();
@@ -2670,42 +2741,87 @@ struct PluginInstance
             requestNativeControlNames();
     }
 
-    bool nativeFxHeaderPoll (AEffect* e)
+    /** The five FX banks report in the order the page-load pattern asks (rule 8): the values, kinds, texts and icons first, the layout / view / source gates last, so the host
+        never shows a gate before what it opens. A suspended bank (the tab was left) reports nothing; `due` lets prepareFxPresentation() publish it once. */
+    bool nativeFxHeaderPoll (AEffect* e, bool due)
     {
-        namespace h = nativeui::fxheader;
-        const auto state = nativeFxHeader.state();
-        const auto band = nativeFxHeader.at (h::kBand);
-        if (band.cell().target >= 0 && band.cell().target == state.item)
-            reportNativeValue (e, nativeui::kFxBandBase + state.item, state.value (h::kBand), nativeFxHeader.needsReport (band));
-        nativeFxHeader.report (band);
-        reportNativeValue (e, nativeui::kFxBandMode, static_cast<float> (state.bandMode) / h::MidAndHigh);
+        if (! due && nativeFxHeader.suspended())
+            return false;
         constexpr int base = nativeui::kFxHeader;
-        nativeFxHeader.poll (nativeUiReported[base], [&] (int field, float value, bool force)
+        nativeFxHeader.poll ([&] (int field, float value, bool force)
         {
             reportNativeValue (e, base + field, value, force);
         });
-        reportNativeValue (e, nativeui::kFxEditorPower, state.on() ? 1.0f : 0.0f);
+        reportNativeValue (e, nativeui::kFxEditorPower, nativeFxHeader.state().on() ? 1.0f : 0.0f);
         return nativeFxHeader.takeLabelsChanged();
     }
 
-    bool nativeFxChainPoll (AEffect* e)
+    bool nativeFxChoicesPoll (AEffect* e, bool due)
     {
+        if (! due && nativeFxChoices.suspended())
+            return false;
+        namespace h = nativeui::fxheader;
+        bool rebound = false;
+        for (int index = 0; index < nativeui::kFxChoices; ++index)
+        {
+            const auto link = nativeFxChoices.at (index);
+            const bool moved = nativeFxChoices.needsReport (link);
+            const int field = h::choiceField (index);
+            reportNativeValue (e, nativeui::kFxHeader + field, link.cell().target != -1 ? nativeFxChoiceValue (field) : 0.0f, moved);
+            if (moved)
+            {
+                nativeFxChoices.report (link);
+                rebound = true;
+            }
+        }
+        return rebound;
+    }
+
+    bool nativeFxChainPoll (AEffect* e, bool due)
+    {
+        if (! due && nativeFxChain.suspended())
+            return false;
         namespace c = nativeui::fxchain;
         bool labelChanged = false;
         nativeFxChain.poll ([&] (int field, float value, bool force)
         {
             reportNativeValue (e, nativeui::kFxChain + field, value, force);
-            labelChanged |= force && field >= c::Select && field < c::Gallery;
+            labelChanged |= force && field >= c::Select && field < c::Icon;
         });
         return labelChanged;
     }
 
-    bool nativeFxBandsPoll (AEffect* e)
+    bool nativeFxBandsPoll (AEffect* e, bool due)
     {
+        if (! due && nativeFxBands.suspended())
+            return false;
         return nativeFxBands.poll ([&] (int handle, float value, bool force)
         {
             reportNativeValue (e, nativeui::kFxBandLanes + handle, value, force);
         });
+    }
+
+    /** The ten unified control slots (value + kind); the panel layout gate kFxLayout follows after the header (nativeUiPoll). */
+    bool nativeFxCellsPoll (AEffect* e, bool due)
+    {
+        if (! due && nativeFxCells.suspended())
+            return false;
+        bool rebound = false;
+        for (int slot = 0; slot < nativeui::kFxSlotCount; ++slot)
+        {
+            const auto snapshot = nativeFxCells.at (slot);
+            const auto cell = snapshot.cell();
+            const bool moved = nativeFxCells.needsReport (snapshot);
+            if (cell.target >= 0 && nativeui::fxCellProxy (cell.kind))
+                reportNativeValue (e, nativeui::kFxValueBase + slot, nativeFxValue (cell), moved);
+            reportNativeValue (e, nativeui::kFxKindBase + slot, static_cast<float> (nativeui::fxSlotKind (cell.kind)) / nativeui::kFxSlotKindLast);
+            if (moved)
+            {
+                nativeFxCells.report (snapshot);
+                rebound |= cell.target >= 0;
+            }
+        }
+        return rebound;
     }
 
     void refreshNativeMixerVisuals() noexcept
@@ -2758,12 +2874,20 @@ struct PluginInstance
 
     void nativeUiPoll (AEffect* e)
     {
+        // FX: values, kinds, texts and icons of every bank first, then the header (Source, Layout last) and the chain view (page-load pattern rule 8).
+        const bool fxDue = preparedFxDue.exchange (false, std::memory_order_acq_rel);
         const float previousFxSource = nativeUiReported[nativeui::kFxHeader];
-        bool fxLabelsChanged = nativeFxHeaderPoll (e);
+        bool fxLabelsChanged = nativeFxChoicesPoll (e, fxDue);
+        fxLabelsChanged |= nativeFxCellsPoll (e, fxDue);
+        fxLabelsChanged |= nativeFxBandsPoll (e, fxDue);
+        fxLabelsChanged |= nativeFxChainPoll (e, fxDue);
+        fxLabelsChanged |= nativeFxHeaderPoll (e, fxDue);
+        if (fxDue || ! nativeFxCells.suspended())
+            reportNativeValue (e, nativeui::kFxLayout, nativeUiValue (nativeui::kFxLayout));   // the panel gate after every value and text it opens
         const float currentFxSource = nativeUiReported[nativeui::kFxHeader];
         fxCardChangedThisPoll = previousFxSource > 0.0f && currentFxSource > 0.0f && previousFxSource != currentFxSource;
-        fxLabelsChanged |= nativeFxChainPoll (e);
-        fxLabelsChanged |= nativeFxBandsPoll (e);
+        if (previousFxSource <= 0.0f && currentFxSource > 0.0f)
+            pageSwitchNamesPending = true;   // the FX tab was entered: the Q-Link names follow the trailing edge of the page switch
         nativeLfoPoll (e);
         nativeLfoEditorPoll (e);
         nativeLfoDetailPoll (e);
@@ -2840,34 +2964,8 @@ struct PluginInstance
         nativeEnvPoll (e);
         const bool refreshFxLabels = ! fxCardChangedThisPoll
             && (currentFxSource > 0.0f || nativeFxChain.value (nativeui::fxchain::View) > 0.0f);
-        const float layout = nativeUiValue (nativeui::kFxLayout);
-        if (layout == 0.0f && nativeUiReported[nativeui::kFxLayout] == 0.0f)
-        {
-            if (fxLabelsChanged && refreshFxLabels)
-                requestProxyNames();
-            return;
-        }
-        for (int slot = 0; slot < nativeui::kFxCells; ++slot)
-        {
-            const auto snapshot = nativeFxCells.at (slot);
-            const auto cell = snapshot.cell();
-            const bool moved = nativeFxCells.needsReport (snapshot);
-            if (cell.target >= 0)
-            {
-                const int offset = nativeui::fxCellProxy (cell.kind) ? nativeui::kFxValueBase + slot
-                                 : nativeui::kFxDomainBase + cell.kind - nativeui::kFxFirstDomain;
-                reportNativeValue (e, offset, nativeFxValue (cell), moved);
-            }
-            reportNativeValue (e, nativeui::kFxKindBase + slot, static_cast<float> (cell.kind) / nativeui::kFxKindLast);
-            if (moved)
-            {
-                nativeFxCells.report (snapshot);
-                fxLabelsChanged |= cell.target >= 0;
-            }
-        }
-        reportNativeValue (e, nativeui::kFxLayout, layout);
         if (fxLabelsChanged && refreshFxLabels)
-            requestProxyNames();
+            requestNativeControlNames();
     }
 
     void nativeEnvPoll (AEffect* e)
@@ -3017,7 +3115,7 @@ struct PluginInstance
         const VstInt32 base = qBase();
         const bool switchedFxCard = std::exchange (fxCardChangedThisPoll, false);
         if (! switchedFxCard && std::exchange (fxQNamesDue, false))
-            requestProxyNames ();
+            requestNativeControlNames();
         qBank.poll ([&] (int q, float v) { audioMaster (e, audioMasterAutomate, base + q, 0, nullptr, v); },
                     [&] (int real) {
                         if (const int hostIdx = synthyboy_mpc::hostmap::engineToHost (real); hostIdx >= 0)
@@ -4383,16 +4481,6 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                 synthyboy_mpc::putBounded (buf, kCap, opcode == effGetParamName ? name : "");
                 return 1;
             }
-            if (nativeui::isFxBandOffset (offset))
-            {
-                const auto state = inst->nativeFxHeader.state();
-                const char* name = offset == nativeui::kFxBandMode ? "FX Band Visibility" : "Compressor Band";
-                const char* const choices[] { "Low", "Mid", "High" };
-                const char* display = offset - nativeui::kFxBandBase == state.item && state.band >= 0 && state.band < 3
-                    ? choices[state.band] : "";
-                synthyboy_mpc::putBounded (buf, kCap, opcode == effGetParamName ? name : opcode == effGetParamDisplay ? display : "");
-                return 1;
-            }
             if (offset == nativeui::kMasterScaleInput)
             {
                 synthyboy_mpc::putBounded (buf, kCap, opcode == effGetParamName ? "Scale Root Input"
@@ -4635,17 +4723,16 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                         synthyboy_mpc::putBounded (buf, kCap, "FX Chain Visible Count");
                     else if (field < c::Power)
                         std::snprintf (buf, kCap, "FX Select %d", field - c::Select + 1);
-                    else if (field < c::Gallery)
+                    else if (field < c::Icon)
                         std::snprintf (buf, kCap, "FX Chain Power %d", field - c::Power + 1);
+                    else if (field < c::Selected)
+                        std::snprintf (buf, kCap, "FX Chain Icon %d", field - c::Icon + 1);
                     else if (field < c::Menu)
-                        synthyboy_mpc::putBounded (buf, kCap, fx::layoutOf (field - c::Gallery + 1).name);
+                        std::snprintf (buf, kCap, "FX Chain Selected %d", field - c::Selected + 1);
                     else
-                    {
-                        constexpr const char* actions[] { "FX Add Effect", "FX Available Effects", "FX Chain Back", "FX Chain Page" };
-                        synthyboy_mpc::putBounded (buf, kCap, actions[field - c::Menu]);
-                    }
+                        synthyboy_mpc::putBounded (buf, kCap, field == c::Menu ? "FX Add Effect" : "FX Chain Reserved");
                 }
-                else if (opcode == effGetParamDisplay && field >= c::Select && field < c::Gallery)
+                else if (opcode == effGetParamDisplay && field >= c::Select && field < c::Icon)
                 {
                     const auto card = inst->nativeFxChain.card (field < c::Power ? field - c::Select : field - c::Power);
                     if (card.kind > 0)
@@ -4703,53 +4790,68 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
             }
             if (offset >= nativeui::kFxHeader)
             {
+                // ONE retargeted header (page-load pattern rule 2): the handle offset is the field.
                 namespace h = nativeui::fxheader;
-                constexpr const char* fields[] { "Power", "Rack", "Panel", "Remove" };
-                const int handle = offset - nativeui::kFxHeader;
+                constexpr const char* fieldNames[h::kFields] {
+                    "FX Header Source", "FX Header Layout", "FX Power", "FX Rack", "FX Panel Tab", "FX Remove", "FX Move Left",
+                    "FX Choice 1", "FX Move Right", "FX Can Move Left", "FX Can Move Right", "FX Choice 2", "FX Active Rack",
+                    "FX In Band", "FX Exit Band", "FX Choice 3", "FX Tab Count", "FX Tab 1", "FX Tab 2", "FX Choice 4",
+                    "FX Tab 3", "FX Title", "FX Notice", "FX Has Notice", "FX Band Path", "FX Has Selection",
+                    "FX Choice Gate 1", "FX Choice Gate 2", "FX Choice Gate 3", "FX Choice Gate 4" };
+                const int field = offset - nativeui::kFxHeader;
                 buf[0] = '\0';
+                if (field >= h::kFields)
+                {
+                    if (opcode == effGetParamName)
+                        synthyboy_mpc::putBounded (buf, kCap, "FX Header Reserved");
+                    return 1;
+                }
+                const auto state = inst->nativeFxHeader.state();
                 if (opcode == effGetParamName)
                 {
-                    if (handle < 2)
-                        synthyboy_mpc::putBounded (buf, kCap, handle == 0 ? "FX Header Source" : "FX Header Layout");
-                    else
+                    if (h::State::isTextField (field))
                     {
-                        const int item = (handle - 2) / h::kFields;
-                        const int field = (handle - 2) % h::kFields;
-                        if (item == inst->nativeFxHeader.state().item && field != h::Page)
-                        {
-                            char full[128];
-                            inst->nativeFxHeader.label (field, full, sizeof full);
-                            std::string label (full);
-                            if (field == h::Rack)
-                                for (const char* redundant : { " CHAIN", "SPLITTER ", " BAND" })
-                                    for (auto pos = label.find (redundant); pos != std::string::npos; pos = label.find (redundant))
-                                        label.erase (pos, std::strlen (redundant));
-                            if (label.size() >= kCap)
-                            {
-                                const auto prefix = synthyboy_mpc::truncateUtf8 (label, (kCap - 4) / 2);
-                                size_t tail = label.size() - (kCap - 4 - prefix.size());
-                                while (tail < label.size() && (static_cast<unsigned char> (label[tail]) & 0xc0) == 0x80) ++tail;
-                                label = prefix + "..." + label.substr (tail);
-                            }
-                            synthyboy_mpc::putBounded (buf, kCap, label.c_str());
-                        }
-                        else
-                            std::snprintf (buf, kCap, "FX %s %d %s", item < synthyboy::kNumFxSlots ? "Module" : "Slot",
-                                           (item % synthyboy::kNumFxSlots) + 1, fields[field]);
+                        // the host text of the Label: the same text as name and as display string (the skin binds either)
+                        char full[128];
+                        inst->nativeFxHeader.label (field, full, sizeof full);
+                        synthyboy_mpc::putBounded (buf, kCap, full);
                     }
+                    else if (h::State::isChoiceField (field))
+                    {
+                        const int index = (field - h::Choice0) / 4;
+                        char label[sizeof (nativeui::ChoiceSlot::label)];
+                        inst->nativeFxChoices.label (index, label, sizeof label);
+                        synthyboy_mpc::putBounded (buf, kCap, label[0] != '\0' ? label : fieldNames[field]);
+                    }
+                    else
+                        synthyboy_mpc::putBounded (buf, kCap, fieldNames[field]);
                 }
-                else if (opcode == effGetParamDisplay && handle >= 2)
+                else if (opcode == effGetParamDisplay)
                 {
-                    const int field = (handle - 2) % h::kFields;
-                    const auto state = inst->nativeFxHeader.state();
                     if (field == h::Rack)
                         synthyboy_mpc::putBounded (buf, kCap, synthyboy_mpc::ui::fxl::rackName (state.rack));
+                    else if (field == h::ActiveRack)
+                        synthyboy_mpc::putBounded (buf, kCap, synthyboy_mpc::ui::fxl::rackName (std::clamp (state.activeRack, 0, 2)));
                     else if (field == h::Power)
                         synthyboy_mpc::putBounded (buf, kCap, inst->nativeUiValue (offset) > 0.5f ? "On" : "Off");
                     else if (field == h::Page)
                     {
                         const auto panels = synthyboy_mpc::ui::fxl::panelsOf (state.kind);
                         synthyboy_mpc::putBounded (buf, kCap, panels.names[std::clamp (state.tabIndex(), 0, panels.count - 1)]);
+                    }
+                    else if (h::State::isTextField (field))
+                        inst->nativeFxHeader.label (field, buf, kCap);
+                    else if (h::State::isChoiceField (field))
+                    {
+                        const int index = (field - h::Choice0) / 4;
+                        const auto cell = inst->nativeFxChoices.at (index).cell();
+                        if (cell.target == nativeui::FxChoiceBank::kBandSentinel)
+                        {
+                            constexpr const char* bands[] { "LOW", "MID", "HIGH" };
+                            synthyboy_mpc::putBounded (buf, kCap, bands[std::clamp (state.band, 0, 2)]);
+                        }
+                        else
+                            inst->fxCellDisplay (cell, buf, kCap);
                     }
                 }
                 return 1;
@@ -5009,24 +5111,10 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                 if (cell.target >= 0)
                 {
                     const auto& source = synthyboy::paramTable()[cell.source];
-                    const float plain = synthyboy::fromNormalised (source, inst->qReadNorm (cell.target));
                     if (opcode == effGetParamLabel)
                         synthyboy_mpc::putBounded (buf, kCap, synthyboy::unitLabel (source.unit));
                     else if (opcode == effGetParamDisplay)
-                    {
-                        const int model = nativeui::fxStyleModel (cell.kind);
-                        const int choice = static_cast<int> (std::lround (plain));
-                        if (model >= 0)
-                        {
-                            const auto* names = synthyboy_mpc::ui::shownFilterStyleNames (model, synthyboy::filters::filterModelStyleNames (model));
-                            const int n = synthyboy::filters::filterModelStyleCount (model);
-                            synthyboy_mpc::putBounded (buf, kCap, n > 0 && names != nullptr ? names[std::clamp (choice, 0, n - 1)] : "");
-                        }
-                        else if (source.choices != nullptr && choice >= 0 && choice < source.numChoices)
-                            synthyboy_mpc::putBounded (buf, kCap, synthyboy_mpc::ui::shownChoice (source.key, choice, source.choices[choice]));
-                        else
-                            synthyboy_mpc::overlay::uibind::formatValue (source, plain, buf, kCap);
-                    }
+                        inst->fxCellDisplay (cell, buf, kCap);
                     else
                     {
                         namespace fxl = synthyboy_mpc::ui::fxl;
@@ -5663,15 +5751,6 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
             props->stepInteger = 1;
             return 1;
         }
-        if (nativeui::isFxBandOffset (nativeOffset))
-        {
-            std::memset (props, 0, sizeof (*props));
-            props->flags = kVstParameterUsesIntegerMinMax;
-            props->minInteger = 0;
-            props->maxInteger = 3;
-            props->stepInteger = 1;
-            return 1;
-        }
         if (nativeOffset == nativeui::kMasterScaleInput)
         {
             std::memset (props, 0, sizeof (*props));
@@ -5825,8 +5904,9 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
             const int field = index - PluginInstance::nativeUiBase() - nativeui::kFxChain;
             std::memset (props, 0, sizeof (*props));
             props->flags = kVstParameterUsesIntegerMinMax;
-            props->maxInteger = field == c::View ? c::kModes - 1 : field == c::Count ? c::kSlots
-                              : field == c::Menu ? c::kTypes : field == c::Page ? 2 : 1;
+            props->maxInteger = field == c::View ? c::kModes - 1 : field == c::Count ? c::kVisibleSlots
+                              : field >= c::Icon && field < c::Selected ? c::kIconLastFrame
+                              : field == c::Menu ? c::kTypes : 1;
             if (props->maxInteger == 1)
                 props->flags |= kVstParameterIsSwitch;
             props->stepInteger = 1;
@@ -5852,28 +5932,49 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
         if (PluginInstance::isNativeUiParam (index) && index >= PluginInstance::nativeUiBase() + nativeui::kFxHeader)
         {
             namespace h = nativeui::fxheader;
-            const int handle = index - PluginInstance::nativeUiBase() - nativeui::kFxHeader;
+            const int field = index - PluginInstance::nativeUiBase() - nativeui::kFxHeader;   // ONE retargeted header: the handle is the field
             std::memset (props, 0, sizeof (*props));
             props->flags = kVstParameterUsesIntegerMinMax;
-            if (handle < 2)
-                props->maxInteger = handle == 0 ? h::kItems : h::kLastLayout;
-            else if ((handle - 2) % h::kFields == h::Rack)
-            {
-                h::State state;
-                state.item = (handle - 2) / h::kFields;
-                props->maxInteger = state.rackCount() - 1;
-            }
-            else if ((handle - 2) % h::kFields == h::Page)
+            props->stepInteger = 1;
+            if (field == h::Source)
+                props->maxInteger = h::kItems;
+            else if (field == h::Layout)
+                props->maxInteger = h::kLastLayout;
+            else if (field == h::Rack)
+                props->maxInteger = inst->nativeFxHeader.state().rackCount() - 1;
+            else if (field == h::Page)
             {
                 props->maxInteger = 2;
                 props->stepFloat = props->smallStepFloat = props->largeStepFloat = 0.5f;
+            }
+            else if (field == h::ActiveRack)
+            {
+                props->maxInteger = 2;
+                props->stepFloat = props->smallStepFloat = props->largeStepFloat = 0.5f;
+            }
+            else if (field == h::TabCount)
+                props->maxInteger = 3;
+            else if (h::State::isChoiceField (field))
+            {
+                const auto cell = inst->nativeFxChoices.at ((field - h::Choice0) / 4).cell();
+                if (cell.target == nativeui::FxChoiceBank::kBandSentinel)
+                    props->maxInteger = 2;
+                else if (cell.source >= 0)
+                {
+                    const auto& source = synthyboy::paramTable()[cell.source];
+                    const int model = nativeui::fxStyleModel (cell.kind);
+                    props->minInteger = static_cast<int> (source.min);
+                    props->maxInteger = model >= 0 ? synthyboy::filters::filterModelStyleCount (model) - 1 : static_cast<int> (source.max);
+                }
+                else
+                    props->maxInteger = 1;
+                props->stepFloat = props->smallStepFloat = props->largeStepFloat = 1.0f;
             }
             else
             {
                 props->flags |= kVstParameterIsSwitch;
                 props->maxInteger = 1;
             }
-            props->stepInteger = 1;
             return 1;
         }
         if (PluginInstance::isNativeUiParam (index) && index >= PluginInstance::nativeUiBase() + nativeui::kOscRoutingBySource)
@@ -6042,7 +6143,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                 props->minInteger = source != nullptr ? static_cast<int> (source->min) : 0;
                 props->maxInteger = model >= 0 ? synthyboy::filters::filterModelStyleCount (model) - 1
                                   : source != nullptr ? static_cast<int> (source->max)
-                                  : offset == nativeui::kFxLayout ? nativeui::kFxLayoutLast : nativeui::kFxKindLast;
+                                  : offset == nativeui::kFxLayout ? nativeui::kFxLayoutLast : nativeui::kFxSlotKindLast;
                 props->stepInteger = 1;
                 props->stepFloat = props->smallStepFloat = props->largeStepFloat = 1.0f;
             }
@@ -6514,16 +6615,6 @@ static void pluginSetParameter(AEffect* e, VstInt32 index, float parameter)
                         inst->nativePzActions.post (inst->nativePzActions.at (offset - nativeui::kPzAction), parameter);
                     return;
                 }
-                if (nativeui::isFxBandOffset (offset))
-                {
-                    namespace h = nativeui::fxheader;
-                    const auto state = inst->nativeFxHeader.state();
-                    if (offset < nativeui::kFxBandMode && parameter >= 0.2f
-                        && std::fabs (parameter - state.value (h::kBand)) > 1.0e-6f)
-                        inst->nativeFxHeader.post (offset - nativeui::kFxBandBase, h::kBand, parameter,
-                                                  inst->stateGeneration.load (std::memory_order_acquire));
-                    return;
-                }
                 if (offset == nativeui::kMasterScaleInput)
                 {
                     int mode = inst->scaleInput.load();
@@ -6624,10 +6715,20 @@ static void pluginSetParameter(AEffect* e, VstInt32 index, float parameter)
                 if (offset >= nativeui::kFxHeader)
                 {
                     namespace h = nativeui::fxheader;
-                    const int action = offset - nativeui::kFxHeader - 2;
-                    if (action >= 0 && std::fabs (parameter - inst->nativeUiValue (offset)) > 1.0e-6f)
-                        inst->nativeFxHeader.post (action / h::kFields, action % h::kFields, parameter,
-                                                   inst->stateGeneration.load (std::memory_order_acquire));
+                    const int field = offset - nativeui::kFxHeader;   // ONE retargeted header: the handle is the field
+                    if (! std::isfinite (parameter) || field >= h::kFields)
+                        return;
+                    if (h::State::isChoiceField (field))
+                    {
+                        // a panel choice (the effect's parameter, or the Compressor BAND): only while the effect is on (the off veil covers the panel)
+                        const auto link = inst->nativeFxChoices.at ((field - h::Choice0) / 4);
+                        if (inst->nativeFxHeader.state().on() && link.cell().target != -1
+                            && std::fabs (parameter - inst->nativeFxChoiceValue (field)) > 1.0e-6f)
+                            inst->nativeFxChoices.post (link, parameter);
+                        return;
+                    }
+                    if (std::fabs (parameter - inst->nativeUiValue (offset)) > 1.0e-6f)
+                        inst->nativeFxHeader.post (field, parameter, inst->stateGeneration.load (std::memory_order_acquire));
                     return;
                 }
                 if (offset >= nativeui::kOscRoutingBySource)
@@ -6949,17 +7050,48 @@ bool PluginInstance::choiceItems (int hostIndex, nativeui::choicelist::Items& it
         return false;
     const int offset = hostIndex - nativeUiBase();
 
-    // ---- FX header Rack selector (MAIN, BUS 1, BUS 2, and splitter bands for instance 0 non-splitters)
-    if (offset >= nativeui::kFxHeader + 2 && offset < nativeui::kLfoEditor)
+    // ---- the list of a bound cell (FX domain, panel choice): the choices of its parameter, names as effGetParamDisplay shows them
+    const auto cellChoices = [&] (const nativeui::FxCell& cell) -> bool
     {
-        namespace h = nativeui::fxheader;
-        const int handle = offset - nativeui::kFxHeader;
-        const int item = (handle - 2) / h::kFields;
-        const int field = (handle - 2) % h::kFields;
-        if (field != h::Rack)
+        if (cell.target < 0 || cell.source < 0)
             return false;
+        const auto& source = synthyboy::paramTable()[cell.source];
+        const float plainNow = synthyboy::fromNormalised (source, qReadNorm (cell.target));
+        const int model = nativeui::fxStyleModel (cell.kind);
+        if (model >= 0)
+        {
+            const auto* names = synthyboy_mpc::ui::shownFilterStyleNames (model, synthyboy::filters::filterModelStyleNames (model));
+            const int n = synthyboy::filters::filterModelStyleCount (model);
+            if (names == nullptr || n < 2)
+                return false;
+            choiceNames (names, n, static_cast<int> (std::lround (plainNow)));
+        }
+        else
+        {
+            if (source.choices == nullptr || source.numChoices < 2)
+                return false;
+            // effGetParamDisplay names choice lround (plain) with choices[lround (plain)], and the handle's integer range is the source's min .. max
+            for (int i = 0; i < static_cast<int> (source.numChoices); ++i)
+                if (static_cast<float> (i) >= source.min && static_cast<float> (i) <= source.max)
+                    items.add (synthyboy_mpc::ui::shownChoice (source.key, i, source.choices[i]), synthyboy::toNormalised (source, static_cast<float> (i)));
+            current = std::clamp (static_cast<int> (std::lround (plainNow - source.min)), 0, std::max (0, items.count - 1));
+        }
+        const char* label = synthyboy_mpc::ui::shownLabel (source.key);
+        if (label != nullptr)
+            title (label);
+        else
+        {
+            synthyboy_mpc::shortName (source.name, name, sizeof name, synthyboy_mpc::kParamNameChars);
+            title (name);
+        }
+        return items.count > 0;
+    };
+
+    // ---- FX header Rack selector (MAIN, BUS 1, BUS 2, and splitter bands for instance 0 non-splitters); a bypassed effect can be moved too
+    if (offset == nativeui::kFxHeader + nativeui::fxheader::Rack)
+    {
         const auto state = nativeFxHeader.state();
-        if (state.layout == h::Hidden || item != state.item || ! state.on())
+        if (! state.hasSelection || state.layout == nativeui::fxheader::Hidden)
             return false;
         const int n = state.rackCount();
         for (int r = 0; r < n; ++r)
@@ -6967,6 +7099,33 @@ bool PluginInstance::choiceItems (int hostIndex, nativeui::choicelist::Items& it
         current = std::clamp (state.rack, 0, n - 1);
         title ("RACK");
         return items.count > 0;
+    }
+
+    // ---- the four panel choices of the selected effect (Choice0..3): the effect's own parameter, or the Compressor BAND (view-local: LOW / MID / HIGH, the bands the splitter mode permits)
+    if (offset >= nativeui::kFxHeader && offset < nativeui::kFxHeader + nativeui::fxheader::kFields
+        && nativeui::fxheader::State::isChoiceField (offset - nativeui::kFxHeader))
+    {
+        const int index = (offset - nativeui::kFxHeader - nativeui::fxheader::Choice0) / 4;
+        const auto state = nativeFxHeader.state();
+        const auto cell = nativeFxChoices.at (index).cell();   // setParameter drops a choice write while the effect is off
+        if (cell.target < 0 || ! state.on())
+            return false;
+        if (cell.target == nativeui::FxChoiceBank::kBandSentinel)
+        {
+            constexpr const char* bands[] { "LOW", "MID", "HIGH" };
+            for (int band = 0; band < 3; ++band)
+                if (state.permitsBand (band))
+                    items.add (bands[band], static_cast<float> (band) / 2.0f);
+            current = 0;
+            for (int i = 0; i < items.count; ++i)
+                if (std::fabs (items.values[i] - static_cast<float> (std::clamp (state.band, 0, 2)) / 2.0f) < 1.0e-6f)
+                    current = i;
+            char label[sizeof (nativeui::ChoiceSlot::label)];
+            nativeFxChoices.label (index, label, sizeof label);
+            title (label[0] != '\0' ? label : "BAND");
+            return items.count > 0;
+        }
+        return cellChoices (cell);
     }
 
     // ---- FX chain + ADD effect menu (effects and splitters currently offered by the chain)
@@ -7020,44 +7179,11 @@ bool PluginInstance::choiceItems (int hostIndex, nativeui::choicelist::Items& it
         return items.count > 0;
     }
 
-    // ---- an FX domain (on the Filter page the same handles carry the filter MODEL and STYLE): the cell bound to it now; names as the domain branch of effGetParamDisplay
+    // ---- the Filter page's MODEL and STYLE (the handles of the former FX domains): the cell bound to it now; names as the domain branch of effGetParamDisplay
     if (offset >= nativeui::kFxDomainBase && offset < nativeui::kFxDomainBase + nativeui::kFxDomains)
     {
-        const auto menu = nativeFilterMenu (offset);
-        const bool filterMenu = menu.slot >= 0;
-        const auto cell = filterMenu ? menu.cell() : nativeFxEndpoint (offset).cell();
-        if (cell.target < 0 || cell.source < 0 || (! filterMenu && ! nativeFxHeader.state().on()))   // setParameter drops an endpoint write while the effect is off
-            return false;
-        const auto& source = synthyboy::paramTable()[cell.source];
-        const float plainNow = synthyboy::fromNormalised (source, qReadNorm (cell.target));
-        const int model = nativeui::fxStyleModel (cell.kind);
-        if (model >= 0)
-        {
-            const auto* names = synthyboy_mpc::ui::shownFilterStyleNames (model, synthyboy::filters::filterModelStyleNames (model));
-            const int n = synthyboy::filters::filterModelStyleCount (model);
-            if (names == nullptr || n < 2)
-                return false;
-            choiceNames (names, n, static_cast<int> (std::lround (plainNow)));
-        }
-        else
-        {
-            if (source.choices == nullptr || source.numChoices < 2)
-                return false;
-            // effGetParamDisplay names choice lround (plain) with choices[lround (plain)], and the handle's integer range is the source's min .. max
-            for (int i = 0; i < static_cast<int> (source.numChoices); ++i)
-                if (static_cast<float> (i) >= source.min && static_cast<float> (i) <= source.max)
-                    items.add (synthyboy_mpc::ui::shownChoice (source.key, i, source.choices[i]), synthyboy::toNormalised (source, static_cast<float> (i)));
-            current = std::clamp (static_cast<int> (std::lround (plainNow - source.min)), 0, std::max (0, items.count - 1));
-        }
-        const char* label = synthyboy_mpc::ui::shownLabel (source.key);
-        if (label != nullptr)
-            title (label);
-        else
-        {
-            synthyboy_mpc::shortName (source.name, name, sizeof name, synthyboy_mpc::kParamNameChars);
-            title (name);
-        }
-        return items.count > 0;
+        const auto menu = nativeFilterMenu (offset);   // the Filter page's MODEL / STYLE; the FX panel binds no domain handle any more (its choices are Choice0..3)
+        return menu.slot >= 0 && cellChoices (menu.cell());
     }
 
     // ---- the group choices of the Mod page header (bound only in their filter mode); the host shows the skin's names (kModSourceGroupNames / kModDestinationGroupNames)
