@@ -58,6 +58,7 @@
 #include "program_list.h"
 #include "native_ui_params.h"
 #include "native_osc_settings_bank.h"
+#include "native_env_bank.h"
 #include "warp_choice_groups.h"
 
 #ifndef SYNTHYBOY_VST2_VERSION
@@ -415,6 +416,12 @@ struct PluginInstance
             return inst.engine != nullptr && inst.engine->mixerMute (strip);
         }
         void setNativeEnvEditor (bool active, const nativeui::FxCell* fields) noexcept override { inst.nativeEnvEditor.publish (active ? 1 : 0, fields); }
+        void suspendNativeEnvEditor() noexcept override { inst.nativeEnvEditor.suspend(); }
+        void setNativeEnvTagCount (int shown) noexcept override
+        {
+            if (inst.nativeEnvTagCount.load (std::memory_order_relaxed) != shown)
+                inst.nativeEnvTagCount.store (shown, std::memory_order_relaxed);
+        }
         void setNativeEnvTargetCount (int count) noexcept override
         {
             if (inst.nativeEnvTargetCount.load (std::memory_order_relaxed) != count)
@@ -1801,9 +1808,11 @@ struct PluginInstance
     std::atomic<int> nativeModSourceGroup { 0 }, nativeModDestinationGroup { 0 };
     std::array<int, nativeui::mod::kNavigation> nativeModReportedChoices {};   // display thread only
     std::shared_ptr<const synthyboy_mpc::overlay::OscContentSnapshot> nativeModReportedContent;   // display thread only
-    nativeui::NativeCellBank<nativeui::env::kFields> nativeEnvEditor;
+    nativeui::env::Bank nativeEnvEditor;
     std::atomic<int> nativeEnvTargetCount { 0 };
     int nativeEnvTargetCountReported = -1;
+    std::atomic<int> nativeEnvTagCount { 0 };   // the tags the Env tab shows (0..3), read-only gate of the tag Labels
+    int nativeEnvTagCountReported = -1;
     nativeui::voice::Bank nativeVoice;
     uint64_t nativeOscAnnounced = 0;
     std::atomic<float> nativeFilterCurve[2 * nativeui::kFilterCurveFields] {};
@@ -2272,10 +2281,10 @@ struct PluginInstance
     float nativeEnvValue (int field, int target) const noexcept
     {
         namespace n = nativeui::env;
+        if (field == n::TagCount)   // read-only gate: shown tags / 3 (no cell behind it)
+            return static_cast<float> (std::min (nativeEnvTagCount.load (std::memory_order_relaxed), 3)) / 3.0f;
         if (target < 0 || field == n::Targets)
             return 0.0f;
-        if (field == n::Selection)
-            return static_cast<float> (playSel[1].load (std::memory_order_relaxed) - 1) / (n::kInstances - 1);
         return qReadNorm (target);
     }
 
@@ -2317,7 +2326,7 @@ struct PluginInstance
             return;
         const bool enteringLayout = nativeUiReported[offset] <= 0.0f
             && (offset == nativeui::kFilterBase || offset == nativeui::kFxHeader
-                || offset == nativeui::kFxChain + nativeui::fxchain::View);
+                || offset == nativeui::kFxChain + nativeui::fxchain::View || offset == nativeui::kEnvView);
         const bool switchingLfoLayout = offset == nativeui::kLfoBase + nativeui::lfo::kLayout
             && value != nativeUiReported[offset];
         const bool switchingOscLayout = (offset == nativeui::kOscBase + nativeui::osc::kVisibility
@@ -2869,6 +2878,12 @@ struct PluginInstance
             const auto snapshot = nativeEnvEditor.at (field);
             const int target = snapshot.cell().target;
             bool report = nativeEnvEditor.needsReport (snapshot);
+            if (field == nativeui::env::TagCount)
+            {
+                const int shown = nativeEnvTagCount.load (std::memory_order_relaxed);
+                report |= shown != nativeEnvTagCountReported;
+                nativeEnvTagCountReported = shown;
+            }
             if (field == nativeui::env::Targets && target >= 0)
             {
                 const int count = nativeEnvTargetCount.load (std::memory_order_relaxed);
@@ -4832,7 +4847,9 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                     synthyboy_mpc::putBounded (buf, kCap, field >= 0 ? n::kNames[field] : "Env Editor View");
                 else if (opcode == effGetParamDisplay && field == n::Targets && inst->nativeEnvEditor.at (field).cell().target >= 0)
                     std::snprintf (buf, kCap, "%d", inst->nativeEnvTargetCount.load (std::memory_order_relaxed));
-                else if (field >= 0 && field < n::Selection)
+                else if (opcode == effGetParamDisplay && field == n::TagCount)
+                    std::snprintf (buf, kCap, "%d", std::min (inst->nativeEnvTagCount.load (std::memory_order_relaxed), 3));
+                else if (field >= 0 && field < n::TagCount)
                 {
                     const int target = inst->nativeEnvEditor.at (field).cell().target;
                     if (target >= 0)
@@ -5906,14 +5923,14 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
             namespace n = nativeui::env;
             const int field = index - PluginInstance::nativeUiBase() - nativeui::kEnvFields;
             const int target = inst->nativeEnvEditor.at (field).cell().target;
-            if (field >= 0 && field < n::Selection && target >= 0)
+            if (field >= 0 && field < n::TagCount && target >= 0)
                 fillParameterProperties (synthyboy::paramTable()[target], props);
             else
                 std::memset (props, 0, sizeof (*props));
             if (field == -1 || field >= n::Beats)
             {
                 props->flags |= kVstParameterUsesIntegerMinMax;
-                props->maxInteger = field == n::Selection ? n::kInstances - 1 : 1;
+                props->maxInteger = field == n::TagCount ? 3 : 1;
                 props->stepInteger = 1;
             }
             return 1;
