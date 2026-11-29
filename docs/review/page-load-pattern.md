@@ -14,6 +14,11 @@ Progress on the page-loading pattern and remediations across the screens:
 - **Global / Metadata refresh & Status:**
   - Trailing-edge debounce in `synthyboy_mpc.cpp:2839-2865` (`ac8b3c34`): `proxyNamesLastAt = steadyMs()` tracks the latest switch. `audioMasterUpdateDisplay` defers until `kPageSwitchSettleMs` (800 ms) after the latest request, capped at `kPageSwitchMaxMs` (2500 ms). Q 1..16 values are sent immediately via `audioMasterAutomate`.
   - Immediate view status (`controller.h:639`, `ac8b3c34`): `statusDue_ = true` on view change forces `overlay-status.txt` to update immediately instead of waiting for the 1 s heartbeat.
+- **FX redesign (Worst #2; plan `docs/review/fx-chain-redesign-plan.md`), C++ side merged, skin side in progress:**
+  - 4-bank `suspend()` on exit (rule 6): `FxUi::leftTab()` (`shell-mpc/overlay/fx_ui.h`) calls `suspendNativeFx()` and `setUiFullOpen(false)`; banks keep their values, the next publish renews the input revisions. No teardown to 0 / empty.
+  - Cold pre-population (rule 7): `prepareFxPresentation()` (`shell-mpc/synthyboy_mpc.cpp`, from `preparePlayPresentation()`) publishes the Main rack read-only through `FxUi::prepareSnapshot` at start, on `effSetProgram` and on chunk restore.
+  - Paint window and name refresh (rules 9, 10): `kFxLayout` / `kFxHeader` layout entries and switches arm `nativePagePaintUntil` (`switchingFxLayout`); the settled FX Q-name refresh uses `requestNativeControlNames()`.
+  - Node count: PLAN target 3,132 -> 366 expanded nodes including `repeats` (header 1,024 -> 16, chain 185 -> 76, gallery 50 -> 0, panel 1,435 -> 143, band lanes 432 -> 126); the skin rewrite is a separate track and NOT yet measured. Device arrival time of the new tab: not measured, UNSURE.
 - **Mixer (Worst #5 partial):**
   - Frame-24 exit leak eliminated in `mixer_ui.h:193,245` (`d49bca22`): layout entry sets `inst.setUiFullOpen(!nativeBase())` (ordinary overlay instance frame); `leftTab()` explicitly calls `inst.setUiFullOpen(false)`.
 - **Master & Tuning:**
@@ -46,7 +51,7 @@ Progress on the page-loading pattern and remediations across the screens:
 ### Still open:
 - **Osc:** Detail sub-pages check on device (body tap); veil visual verification on an oscillator switched off; further node collapse (combining Plain/Graph 8×5 grids, ABC settings 3→1 retargeting, Tune 3→1).
 - **Mixer:** Stop blanking `nativeMixerSoloVisual` / `nativeMixerMuteVisual` on `leftTab()` in `synthyboy_mpc.cpp:1931-1946,2535-2556` to avoid blasting 100 zero writes; device measurement of Mix arrival.
-- **FX (Worst #2):** Collapse 32 `fxNativeHeader` instances to 1 retargeted header (−930 nodes); deduplicate `NativeInactive` parameter cells; add 4-bank `suspend()` on `leftTab()`.
+- **FX (Worst #2):** Collapse 32 `fxNativeHeader` instances to 1 retargeted header (−930 nodes); deduplicate `NativeInactive` parameter cells; 4-bank `suspend()` on `leftTab()` is done in C++ (see "FX redesign" above); the skin collapse to the 366-node PLAN target is open and unmeasured.
 - **LFO 1–10 + RND 1–4 (Worst #3):** Collapse 36 `lfoNativePickTarget` instances; audit 95-node modal keyboard overlay across 14 tabs; add `suspend()` to `nativeLfo` on `leftTab()`.
 - **Filter 1–2 (Worst #4):** Collapse 20 `filterNativeStyle` instances; unify dial Off twins; add `suspend()` on `leftTab()`; protect `kFilterBase` layout transitions in `enteringLayout`.
 - **Mod:** Collapse `modNativeRowNormal` and `modNativeRowScroll` (~112 nodes); `enteringLayout` paint-window protection in `synthyboy_mpc.cpp`.

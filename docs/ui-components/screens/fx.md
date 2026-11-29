@@ -36,4 +36,4 @@ The rows of four values of the open effect that are on the editor page (first an
 
 ## C++ owners
 
-`shell-mpc/overlay/fx_ui.h`, `fx_editor_model.h`; `shell-mpc/native_fx_cells.h`, `native_fx_header.h`, `native_fx_chain.h`, `native_fx_bands.h`; `shell-mpc/ui/fx_layout.h`, `fx_display.h`. The gallery picture header (`fx_gallery_picture.h`) is deleted. Retired unreferenced C++ symbols: `kElementFx`, `listOpen`, `Layout::defaultRows`, and `Kind::List` (`c188ec59`).
+`shell-mpc/overlay/fx_ui.h`, `fx_editor_model.h`; `shell-mpc/native_fx_cells.h`, `native_fx_header.h`, `native_fx_chain.h`, `native_fx_bands.h`; `shell-mpc/ui/fx_layout.h`, `fx_display.h`. Retired unreferenced C++ symbols: `kElementFx`, `listOpen`, `Layout::defaultRows`, and `Kind::List` (`c188ec59`).
