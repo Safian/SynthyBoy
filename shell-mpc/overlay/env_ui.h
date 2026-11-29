@@ -530,7 +530,7 @@ private:
         kDial + kAttack, kDial + kDecay, kDial + kSustain, kDial + kRelease,
         kDial + kACurve, kDial + kDCurve, kDial + kRCurve, kDial + kDelay, kDial + kHold, kBeats, kLegato,
     };
-    static_assert (std::size (kNativeScalarIds) == nativeui::env::Selection);
+    static_assert (std::size (kNativeScalarIds) == nativeui::env::TagCount);
     static constexpr int kGroundX0 = 434, kGroundX1 = 848;
 
     bool native() const noexcept { return page_; }
@@ -671,7 +671,7 @@ private:
     {
         if (nativeTargets() && geo_.targets.contains (x, y))
             return nativeui::env::Targets;
-        for (int field = 0; field < nativeui::env::Selection; ++field)
+        for (int field = 0; field < nativeui::env::TagCount; ++field)
             if (cellOf (field).contains (x, y))
                 return field;
         return -1;
@@ -686,7 +686,7 @@ private:
         nativeCells_.fill ({});
         if (visible)
         {
-            for (int field = 0; field < n::Selection; ++field)
+            for (int field = 0; field < n::TagCount; ++field)
             {
                 const int slot = slotOfId (kNativeScalarIds[field]);
                 const int target = paramOfSlot (slot);
@@ -715,6 +715,7 @@ private:
         namespace t = nativeui::nativetext;
         const int slots = 3;
         const int shown = visible ? std::min ({ numTargetLines_, numTargets_, slots }) : 0;
+        inst.setNativeEnvTagCount (shown);
         for (int i = 0; i < 3; ++i)
             inst.setNativeText (t::EnvTag0 + i, i < shown ? targetLines_[i] : "");
         char rest[12] = {};
@@ -745,7 +746,7 @@ private:
             uibind::writeNorm (inst, nativeCells_[n::Beats].target, value);
             return true;
         }
-        for (int field = 0; field < n::Selection; ++field)
+        for (int field = 0; field < n::TagCount; ++field)
             if (field != n::Beats && take (field, value))
                 uibind::writeNorm (inst, nativeCells_[field].target, value);
         return false;

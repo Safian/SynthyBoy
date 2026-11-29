@@ -68,9 +68,10 @@ def expected_key(control, engine, context, vst=None):
 
     env = re.search(r"/Env Native (Attack|Decay|Release|Sustain|Attack Curve|Decay Curve|Release Curve|Hold|Delay)/knob$", path)
     if env:
-        selection = frame(native.ENV_SELECTION, 5)
-        if selection is not None:
-            prefix = f"env{selection+1}."
+        # The Env tab names its own envelope (env1 .. env6); the tag-count gate (native.ENV_TAG_COUNT, k/3) is a read-only display value, not a selector.
+        tab = re.match(r"env([1-6])/", path)
+        if tab:
+            prefix = f"env{tab[1]}."
             field = env[1].lower().replace(" ", "_")
             if field in ("attack","decay","release","hold","delay") and engine.get(prefix+"units",0) >= .5:
                 field += "_beats"

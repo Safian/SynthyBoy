@@ -12,7 +12,7 @@ HOST_EXTRAS = 82   # the host parameters between docs/params.json and the first 
 
 _NAMES = {
     "FILTER_STATE_OFFSET": "kFilterBase", "FX_CHAIN": "kFxChain", "MOD_DETAIL_CONFIRM": "kModDetailControl + moddetail::Confirm",
-    "MOD_NAVIGATION": "kModNavigation", "ENV_SELECTION": "kEnvFields + env::Selection", "LFO_OFFSET": "kLfoBase", "MOD_ROWS": "kModRows",
+    "MOD_NAVIGATION": "kModNavigation", "ENV_TAG_COUNT": "kEnvFields + env::TagCount", "LFO_OFFSET": "kLfoBase", "MOD_ROWS": "kModRows",
 }
 
 

@@ -95,6 +95,8 @@ public:
     /** Display text for TARGETS. The normalized button action stays independent of the routed destination count. */
     /** The Env tab was left: the cells stay readable, nothing is written until the next publish (page-load pattern rule 6). */
     virtual void suspendNativeEnvEditor() noexcept { setNativeEnvEditor (false, nullptr); }
+    /** The number of tags the Env tab shows (0..3): the read-only tag-count gate of the skin. */
+    virtual void setNativeEnvTagCount (int /*shown*/) noexcept {}
     virtual void setNativeEnvTargetCount (int /*count*/) noexcept {}
     virtual bool takeNativeEnvField (int /*field*/, const nativeui::FxCell& /*expected*/, float& /*value*/) noexcept { return false; }
     virtual bool nativeLfoControls() const noexcept { return false; }
