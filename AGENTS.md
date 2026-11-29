@@ -54,16 +54,9 @@ For every current MPC screen capture or photo refresh, use the [mpc-screen-photo
 
 MPC hardver-, működési és host-bekötési kérdéssel először az `mpc-expert` szakértőhöz fordulj: `/Users/szabi/Documents/Projects/Safian/.claude/agents/mpc-expert.md`. A szerep a konfiguráció betöltésével Sonnet-workerként is futtatható. Indulásakor az expert a `mpc-expert start "kérdés" --prepare` paranccsal párhuzamos forrásfrissítést és RAG-kontextusbetöltést indít; saját kutatását és tudástárát is karbantartja. Ő végzi a helyi és netes kutatást, karbantartja a tudástárát, kikeresi a modellhelyes aktuális kézikönyvet, SDK-t és igazolt host-adatutat, majd konkrét, forrásolt megoldást ad. A fő szál erre támaszkodva fejleszt és az érintett megvalósítást ellenőrzi. A szakértő közös tudástára: `/Users/szabi/Documents/Projects/Safian/.hw-local/mpc-knowledge/`; friss forrásjegyzéke: `findings/mpc-expert-current-sources.md`; projektbeli host-tények: `docs/dsp-knowledge/`.
 
-## Reaching a page on the Key 61: the navigation tool, no blind taps (owner, 2026-11-29)
+## Opening a screen on the Key 61: the mpc-open-screen skill, no blind taps (owner, 2026-11-29)
 
-To open the test project and to reach a plugin page on the MPC Key 61 use `/Users/szabi/Documents/Projects/Safian/.hw-local/mpc-tools/k61-goto.py`; do not work out tap coordinates again and do not send taps without checking what is on screen.
-
-- `k61-goto.py status`: the plugin page shown (`osca`, `filter1`, ...), the project selector, or an unknown screen (it saves a screenshot).
-- `k61-goto.py open`: from the "Select Project" screen it opens the first recent project (Sbtest) and waits for the plugin. After an install the app restarts on that screen.
-- `k61-goto.py page <view>`: goes to a page (it opens the project first if needed) and confirms it from the plugin's status file; `k61-goto.py list` prints the views with their footer key and sub-tab.
-- If the screen is neither a plugin page nor the project selector (a host dialog, another mode), the tool taps nothing and stops: look at the screenshot, then act.
-- The tab table inside the tool mirrors `skin/TUI.json`; when tabs are added, removed or renamed, update the table in the same change (its header shows how). The tool is for the Key 61; the XL has none yet.
-- Take the device lock (`mkdir .../mpc-tools/DEVICE-LOCK`, `rmdir` after) around every use, as for every other device action.
+To open the test project and to reach a plugin screen on the MPC Key 61 use the project skill [mpc-open-screen](.agents/skills/mpc-open-screen/SKILL.md): `python3 .agents/skills/mpc-open-screen/mpc-screen.py open "Osc A"` (a tab name or a view id; `status`, `list`). It confirms every step from the plugin's status file, opens the project when the device shows the project selector (after every install), and taps nothing on a screen it does not know. Do not work out tap coordinates again and do not send taps to a screen that was not just confirmed. When tabs or sub-tabs change, update the tool's tab table in the same change. A task brief that needs a device screen names this skill.
 
 ## Saved device builds (owner, 2026-11-27)
 

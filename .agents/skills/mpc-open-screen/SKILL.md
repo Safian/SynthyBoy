@@ -1,0 +1,32 @@
+---
+name: mpc-open-screen
+description: Open a SynthyBoy screen on the MPC Key 61 (open the test project after an install, go to a tab or sub-tab such as Osc A, Filter 2 or Voice) with every step verified. Use before any device capture, tap sequence or check, and whenever a task says "open the screen", "go to the page" or "open the project" on the device. Never send taps to a screen that was not just confirmed.
+---
+
+# Open a screen on the MPC Key 61
+
+Use the tool of this skill; do not work out tap coordinates yourself.
+
+```bash
+python3 .agents/skills/mpc-open-screen/mpc-screen.py open "Osc A"
+```
+
+- `open <screen>`: opens the screen. `<screen>` is a tab name (`"Osc A"`, `"Filter 2"`, `Voice`, any case) or a view id (`osca`, `filter2`, `voice`). If the device shows the project selector (it does after every install, because the app restarts), the tool opens the test project first.
+- `open` (no screen): only opens the test project and waits for the plugin.
+- `status`: says what the device shows: the plugin screen, the project selector, or an unknown screen (it saves a screenshot and prints its path).
+- `list`: every screen with its tab name, footer key and sub-tab.
+
+## Rules
+
+1. Take the device lock before and release it after: `mkdir /Users/szabi/Documents/Projects/Safian/.hw-local/mpc-tools/DEVICE-LOCK`, then `rmdir` it. If the lock exists, another session is using the device: wait or ask.
+2. The tool confirms every step from the plugin's status file and stops without tapping when the device shows something it does not know (a host dialog, another mode). Then look at the screenshot it saved and decide; do not retry blindly.
+3. Using the owner's device is a hardware action: follow the project and global rules about when the device may be used.
+4. The tool holds a copy of the tab list of `skin/TUI.json`. When a change adds, removes, renames or reorders tabs or sub-tabs, update the `TABS` table in `mpc-screen.py` in the same change (its header shows how to print the list).
+5. This tool is for the Key 61 (`K61_HOST`, default `root@192.168.0.30`). There is no XL version yet: do not point it at the XL.
+6. Screenshots it saves go to `MPC_SHOT_DIR` (set it to your scratch directory), never into the repository. For the screen image library use the `mpc-screen-photo` skill after the screen is open.
+
+## What it relies on
+
+- The device tools outside the repository: `/Users/szabi/Documents/Projects/Safian/.hw-local/mpc-tools/` (`shot.sh` on the Mac, `/tmp/mtouch` and `/tmp/drmgrab` on the device). Override the folder with `MPC_TOOLS`.
+- `select-project-ref.png` next to the tool: the top left of the host's "Select Project" screen, used to recognise it.
+- The first entry of "OPEN A RECENT PROJECT" is the test project (`Sbtest.xpj`). If another project was opened last, the order changes: check with `status` and the screenshot.
