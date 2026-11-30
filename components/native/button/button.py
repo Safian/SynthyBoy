@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Native MPC button construction, action-button components and Filter tab navigation."""
 import hashlib
+import json
 import math
 from pathlib import Path
 
@@ -17,7 +18,9 @@ try:
 except ImportError:
     Image = ImageDraw = ImageFont = None
 
-FONT_FILE = Path(__file__).resolve().parent / "img" / _style_size('font.file.semibold')
+COMPONENT_DIR = Path(__file__).resolve().parent
+IMG_DIR = COMPONENT_DIR / "img"
+FONT_FILE = IMG_DIR / _style_size('font.file.semibold')
 
 
 TRANSPARENT_HIT = "native_button_hit.png"
@@ -92,7 +95,7 @@ def shaded_box(size, *, radius, frame, inset=0, active=False, accent=None):
 LOOKS = ("flat", "shaded", "active", "ghost")
 
 
-def action_art(*, icon=None, text=None, width=None, colour=_style_color("text.icon"), height=None, look=None):
+def action_art(*, icon=None, text=None, width=None, colour=None, height=None, look=None):
     """A native action button face: a text label or an icon (power, close, trash, move_left, move_right) on its box.
 
     height: None keeps the 48 px face every skin button uses; 32 / 40 / 48 / 56 take their `button.size.<px>`
@@ -108,6 +111,7 @@ def action_art(*, icon=None, text=None, width=None, colour=_style_color("text.ic
         raise RuntimeError("Pillow is required for action_art")
     if bool(icon) == bool(text):
         raise ValueError("Supply exactly one icon or text label")
+    colour = _style_color("text.icon") if colour is None else colour
     look = _control_look() if look is None else look
     if look not in LOOKS:
         raise ValueError(f"look must be one of {LOOKS}: {look!r}")
@@ -115,8 +119,14 @@ def action_art(*, icon=None, text=None, width=None, colour=_style_color("text.ic
     scale = art['scale']
     measures = dict(art) if height is None else dict(art, **_style_size(f"button.size.{height}"))
     box_height, factor = measures['height'], measures['height'] / art['height']
-    font = semibold(measures['font'] * scale)
-    minimum = box_height if icon else math.ceil(font.getlength(text) / scale) + measures['padding']
+    if icon:
+        font = None
+        minimum = box_height
+    else:
+        font = semibold(measures['font'] * scale)
+        if font is None:
+            raise FileNotFoundError(f"Font file not found: {FONT_FILE}")
+        minimum = math.ceil(font.getlength(text) / scale) + measures['padding']
     width = minimum if width is None else width
     if width < minimum or (icon and width != box_height):
         raise ValueError("Button width does not fit its content")
@@ -129,7 +139,7 @@ def action_art(*, icon=None, text=None, width=None, colour=_style_color("text.ic
         pen = ImageDraw.Draw(image)
     if look == "flat":
         pen.rounded_rectangle(
-            (0, 0, image.width - art['outline'], image.height - art['outline']),
+            (0, 0, image.width - 1, image.height - 1),
             radius=measures['radius'] * scale,
             fill=_style_color("button.surface"), outline=_style_color("button.border"), width=art['outline'] * scale,
         )
@@ -230,9 +240,9 @@ def button(name, rect, on, off=None, index=1, count=1, remaps=(), gates=()):
     )
 
 
-def _store_action_face(ctx, rect, *, icon=None, text=None, width=None, colour=None):
+def _store_action_face(ctx, rect, *, icon=None, text=None, width=None, colour=None, height=None, look=None):
     ink = {} if colour is None else {"colour": colour}
-    image = in_slot(action_art(icon=icon, text=text, width=width, **ink), tuple(rect[2:]))
+    image = in_slot(action_art(icon=icon, text=text, width=width, height=height, look=look, **ink), tuple(rect[2:]))
     digest = hashlib.sha256(str(image.size).encode() + image.tobytes()).hexdigest()[:20]
     filename = f"native_action_{digest}.png"
     skins_dir = getattr(ctx, "skins_dir", ctx)
@@ -240,19 +250,19 @@ def _store_action_face(ctx, rect, *, icon=None, text=None, width=None, colour=No
     return filename
 
 
-def action_button(ctx, name, rect, action, *, icon=None, text=None, width=None, gates=(), colour=None):
+def action_button(ctx, name, rect, action, *, icon=None, text=None, width=None, gates=(), colour=None, height=None, look=None):
     """Bind one immediate MPC action to a centered icon or label."""
     if not action:
         raise ValueError("An action handle is required")
-    filename = _store_action_face(ctx, rect, icon=icon, text=text, width=width, colour=colour)
+    filename = _store_action_face(ctx, rect, icon=icon, text=text, width=width, colour=colour, height=height, look=look)
     remaps = () if action == "Data" else (("Data", action),)
     return button(name, rect, filename, remaps=remaps, gates=gates)
 
 
-def mode_button(ctx, name, rect, handle, *, on_text, off_text, gates=()):
+def mode_button(ctx, name, rect, handle, *, on_text, off_text, gates=(), height=None, look=None):
     width = rect[2]
-    on = _store_action_face(ctx, rect, text=on_text, width=width, colour=_style_color("accent.cyan"))
-    off = _store_action_face(ctx, rect, text=off_text, width=width)
+    on = _store_action_face(ctx, rect, text=on_text, width=width, colour=_style_color("accent.cyan"), height=height, look=look)
+    off = _store_action_face(ctx, rect, text=off_text, width=width, height=height, look=look)
     return button(name, rect, on, off, remaps=(("Data", handle),), gates=gates)
 
 
@@ -298,22 +308,6 @@ def sanitize_tab_navigation(tab, filter_power_params):
             ]
 
 
-__all__ = [
-    "FONT_FILE",
-    "TRANSPARENT_HIT",
-    "write_transparent_hit",
-    "semibold",
-    "action_art",
-    "in_slot",
-    "entry",
-    "button",
-    "action_button",
-    "icon_button",
-    "filter_power_param_key",
-    "sanitize_tab_navigation",
-]
-
-
 def text_face(label, size, *, geometry, surface, border, text, gradient=False, accent=None):
     """Token-configured native action face for compact fixed-layout toolbars.
 
@@ -336,7 +330,10 @@ def text_face(label, size, *, geometry, surface, border, text, gradient=False, a
                                width - metrics["end_inset"], height - metrics["end_inset"]),
                               radius=metrics["radius"], fill=_style_color(surface),
                               outline=_style_color(border), width=metrics["stroke"])
-    pen.text((width / 2, height / 2), label, anchor="mm", font=semibold(metrics["font"]),
+    font = semibold(metrics["font"])
+    if font is None:
+        raise FileNotFoundError(f"Font file not found: {FONT_FILE}")
+    pen.text((width / 2, height / 2), label, anchor="mm", font=font,
              fill=_style_color(text))
     return image
 
@@ -345,17 +342,19 @@ def write_switch_asset(path, active):
     """Shared native switch face used only when an SDK switch asset is absent."""
     geometry = _style_size("button.switch.face")
     width, height = geometry["size"]
-    image = Image.new("RGBA", (width, height))
+    scale = _style_size("sampling.standard")
+    image = Image.new("RGBA", (width * scale, height * scale))
     pen = ImageDraw.Draw(image)
     shaded = _control_look() == "shaded"
-    pen.rounded_rectangle((0, 0, width - 1, height - 1), radius=geometry["radius"],
+    pen.rounded_rectangle((0, 0, width * scale - 1, height * scale - 1), radius=geometry["radius"] * scale,
                            fill=_style_color("accent.cyan" if active else ("button.gradient.top" if shaded else "button.surface")),
                            outline=_style_color("button.gradient.border" if shaded else "button.switch.border"),
-                           width=geometry["stroke"])
+                           width=geometry["stroke"] * scale)
     x = geometry["thumb_on_x" if active else "thumb_off_x"]
     y, size = geometry["thumb_y"], geometry["thumb_size"]
-    pen.ellipse((x, y, x + size, y + size), fill=_style_color("text.icon"))
-    image.save(path)
+    pen.ellipse((x * scale, y * scale, (x + size + 1) * scale - 1, (y + size + 1) * scale - 1),
+                fill=_style_color("text.icon"))
+    image.resize((width, height), Image.Resampling.LANCZOS).save(path)
 
 
 SAMPLE_KEYS = {"id", "file", "alt", "caption", "height", "text", "state"}
@@ -387,3 +386,45 @@ def catalog_sections(entry):
     return [{"heading": "Méret szerint egy-egy minta (régi külső: átmenetes kitöltés, világosabb kék keret)", "images": [
         {"presentation": "sample", "file": i["file"], "alt": i["alt"], "caption": i["caption"]}
         for i in button_samples(entry)]}]
+
+
+def render_button_catalog(catalog_path=COMPONENT_DIR / "catalog.json", output_dir=IMG_DIR):
+    """Render every sample declared in button/catalog.json directly into button/img/."""
+    metadata = json.loads(Path(catalog_path).read_text(encoding="utf-8"))
+    out = Path(output_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    written = []
+    for sample in button_samples(metadata["button"]):
+        target = out / sample["file"]
+        render_sample(sample).save(target)
+        written.append(target)
+    return tuple(written)
+
+
+__all__ = [
+    "FONT_FILE",
+    "IMG_DIR",
+    "TRANSPARENT_HIT",
+    "LOOKS",
+    "SAMPLE_KEYS",
+    "SAMPLE_STATES",
+    "write_transparent_hit",
+    "gradient_face",
+    "shaded_box",
+    "semibold",
+    "action_art",
+    "in_slot",
+    "entry",
+    "button",
+    "action_button",
+    "mode_button",
+    "icon_button",
+    "filter_power_param_key",
+    "sanitize_tab_navigation",
+    "text_face",
+    "write_switch_asset",
+    "render_sample",
+    "button_samples",
+    "catalog_sections",
+    "render_button_catalog",
+]

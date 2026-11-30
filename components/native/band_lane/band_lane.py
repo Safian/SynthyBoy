@@ -68,7 +68,7 @@ def transparent_definition(children):
 
 
 def image_entry(name, filename, rect, gates=()):
-    return native_entry(name, "Image", {"version": 2, "imageType": "Regular", "colour": "0", "image": filename}, rect, gates=gates)
+    return native_entry(name, "Image", {"version": 2, "imageType": "Regular", "colour": _native_color("transparent"), "image": filename}, rect, gates=gates)
 
 
 def filmstrip_entry(name, filename, frames, handle, rect, gates=()):
@@ -107,7 +107,7 @@ def _card_art(skins_dir, prefix, name, size, glyph="", active=False, inactive=Fa
         image = _tile_box(size, fill, border, frame_px=2 if active else 1)
         if glyph != "box":
             pen = ImageDraw.Draw(image)
-            pen.text((size[0] / 2, size[1] / 2), glyph, font=semibold(15), fill=_color("fx_tile.add.glyph"), anchor="mm")
+            pen.text((size[0] / 2, size[1] / 2), glyph, font=semibold(_size("font.caption")), fill=_color("fx_tile.add.glyph"), anchor="mm")
     else:
         image = Image.new("RGBA", size)
     save_png_filter0(image, Path(skins_dir) / filename)
@@ -297,7 +297,7 @@ def render_band_lane(path, skins_dir=None):
         out = Path(skins_dir) if skins_dir else Path(tmp)
         build_band_lane_definition(out)
         width, _ = lane_rect(0)[2:]
-        pad, pitch = 8, _size("band_lane.pitch")
+        pad, pitch = _size("gap.column"), _size("band_lane.pitch")
         canvas = Image.new("RGBA", (width + 2 * pad, pitch * len(samples) + 2 * pad), _color("surface.canvas"))
         draw = ImageDraw.Draw(canvas)
         strip = Image.open(out / "band_lane_tiles_9f.png")
@@ -312,6 +312,7 @@ def render_band_lane(path, skins_dir=None):
             for text, rect, font, token in _size("band_lane.tile_labels"):
                 value = {"State": name, "Range": span, "Info": info}[text]
                 draw.text((pad + rect[0], top + rect[1] + rect[3] / 2), value, font=semibold(font), fill=_color(token), anchor="lm")
+            card_font = _size("band_lane.card_labels")[0][2]
             for index, (label, on) in enumerate(cards):
                 x = pad + lane_card_x(index)
                 power = _card_art(out, "band_lane", "on" if on else "off", tuple(_size("band_lane.card_power")), "power",
@@ -320,7 +321,7 @@ def render_band_lane(path, skins_dir=None):
                 grip = _size("band_lane.grip")
                 canvas.alpha_composite(Image.open(out / "band_lane_move.png"), (x + grip[0], top + grip[1]))
                 canvas.alpha_composite(idle_face, (x, top + _size("band_lane.card_power")[1]))
-                draw.text((x + sel_w / 2, top + _size("band_lane.card_power")[1] + sel_h / 2), label, font=semibold(13),
+                draw.text((x + sel_w / 2, top + _size("band_lane.card_power")[1] + sel_h / 2), label, font=semibold(card_font),
                           fill=_color("text.value" if on else "fx_tile.bypassed.text"), anchor="mm")
             add = _size("band_lane.add")
             canvas.alpha_composite(Image.open(out / "band_lane_add.png"), (pad + add[0], top + add[1]))

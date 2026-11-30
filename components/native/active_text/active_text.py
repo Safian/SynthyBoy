@@ -63,6 +63,8 @@ def render_active_text_art(
     draw = ImageDraw.Draw(image)
 
     font = semibold(font_size * scale)
+    if font is None:
+        raise FileNotFoundError(f"Font file not found: {FONT_FILE}")
     fill_color = (
         _style_color("active_text.disabled")
         if disabled
@@ -71,7 +73,7 @@ def render_active_text_art(
 
     effective_anchor = anchor or ("mm" if width > _style_size("active_text.default.width") else "lm")
     # "rm": the text ends at the right edge (a caption that sits next to the control on its right)
-    pos = (w / 2, h / 2) if effective_anchor == "mm" else (w - 4 * scale, h / 2) if effective_anchor == "rm" else (0, h / 2)
+    pos = (w / 2, h / 2) if effective_anchor == "mm" else (w - _style_size("gap.field") * scale, h / 2) if effective_anchor == "rm" else (0, h / 2)
     draw.text(pos, text, font=font, fill=fill_color, anchor=effective_anchor)
     if scale == 1:
         return image
@@ -444,6 +446,7 @@ __all__ = [
     "active_text_child",
     "active_text_entry",
     "active_text_definition",
+    "build_active_text_toggle",
     "build_titled_active_text_group_definition",
     "titled_active_text_group_definition",
     "titled_active_text_group_entry",
