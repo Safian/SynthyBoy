@@ -329,20 +329,6 @@
       {
        "version": 1,
        "onAction": "Mouse Down",
-       "handler": "Toggle Switch",
-       "handleName": "Data",
-       "additionalData": ""
-      },
-      {
-       "version": 1,
-       "onAction": "Enter Pressed",
-       "handler": "Toggle Switch",
-       "handleName": "Data",
-       "additionalData": ""
-      },
-      {
-       "version": 1,
-       "onAction": "Mouse Down",
        "handler": "Show Overlay",
        "handleName": "Data",
        "additionalData": "nativeListOverlay"
@@ -442,20 +428,6 @@
     "value": {
      "version": 2,
      "actions": [
-      {
-       "version": 1,
-       "onAction": "Mouse Down",
-       "handler": "Toggle Switch",
-       "handleName": "Data",
-       "additionalData": ""
-      },
-      {
-       "version": 1,
-       "onAction": "Enter Pressed",
-       "handler": "Toggle Switch",
-       "handleName": "Data",
-       "additionalData": ""
-      },
       {
        "version": 1,
        "onAction": "Mouse Down",
@@ -1985,20 +1957,6 @@
     "value": {
      "version": 2,
      "actions": [
-      {
-       "version": 1,
-       "onAction": "Mouse Down",
-       "handler": "Toggle Switch",
-       "handleName": "Data",
-       "additionalData": ""
-      },
-      {
-       "version": 1,
-       "onAction": "Enter Pressed",
-       "handler": "Toggle Switch",
-       "handleName": "Data",
-       "additionalData": ""
-      },
       {
        "version": 1,
        "onAction": "Mouse Down",
