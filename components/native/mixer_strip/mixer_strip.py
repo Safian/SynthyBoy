@@ -788,9 +788,6 @@ def render_mixer_strip(variant: str, state: Dict[str, Any]) -> Image.Image:
     strip_w = _style_size("mixer_strip.width")
     strip_h = _style_size("mixer_strip.height")
 
-    f_dest = semibold(_style_size("mixer_strip.font.destination"))
-    f_value = semibold(_style_size("mixer_strip.font.value"))
-
     caption = state.get("name", "STRIP")
     im = render_mixer_strip_background(variant, caption=caption)
     draw = ImageDraw.Draw(im)
@@ -844,8 +841,8 @@ def render_mixer_strip(variant: str, state: Dict[str, Any]) -> Image.Image:
     cap_w, cap_h = cap_img.size
     level_norm = max(0.0, min(1.0, float(state.get("level", 0.5))))
 
-    ty0 = fy + 22
-    ty1 = fy + track_h - 10
+    ty0 = fy + _style_size("mixer_strip.fader.track_top_pad")
+    ty1 = fy + track_h - _style_size("mixer_strip.fader.track_bottom_pad")
     travel_bottom = ty1 - cap_h // 2
     travel_top = ty0 + cap_h // 2
     cap_center_y = int(round(travel_bottom - level_norm * (travel_bottom - travel_top)))
@@ -906,45 +903,6 @@ def render_mixer_strip(variant: str, state: Dict[str, Any]) -> Image.Image:
                 draw.ellipse([sx + kx, sy + ky, sx + kx + kw - 1, sy + ky + kh - 1], fill=_style_rgb("voice.surface"), outline=_style_rgb("voice.border"))
 
     return im
-
-
-__all__ = [
-    "VARIANT_SOURCE",
-    "VARIANT_BUS",
-    "VARIANT_MASTER",
-    "VARIANTS",
-    "SOURCE_DESTINATIONS",
-    "FILTER_DESTINATIONS",
-    "BUS_DESTINATIONS",
-    "TYPE_STRIP_SOURCE",
-    "TYPE_STRIP_BUS",
-    "TYPE_STRIP_MASTER",
-    "TYPE_FADER_LEVEL_254",
-    "TYPE_FADER_LEVEL_470",
-    "TYPE_SLIDER_PAN_56",
-    "TYPE_SLIDER_B1_56",
-    "TYPE_SLIDER_B2_56",
-    "TYPE_DESTINATION_56",
-    "TYPE_HEADER_SOURCE",
-    "TYPE_HEADER_BUS",
-    "TYPE_HEADER_MASTER",
-    "build_mixer_strip_header_definition",
-    "FADER_CAP_ASSET",
-    "METER_ASSETS",
-    "BG_SOURCE_ASSET",
-    "BG_BUS_ASSET",
-    "BG_MASTER_ASSET",
-    "REQUIRED_HANDLES",
-    "semibold",
-    "build_mixer_strip_definitions",
-    "create_mixer_strip_instance",
-    "supply_replacement_strings",
-    "render_fader_cap",
-    "render_mixer_strip_background",
-    "render_mixer_full_screen_background",
-    "write_mixer_strip_assets",
-    "render_mixer_strip",
-]
 
 
 # ----------------------------------------------------------------------------------------------------
@@ -1040,14 +998,8 @@ def sm_face(letter, state, width):
     """S or M: the Button recipe (shaded look, 32 px); active states take the solo_mute colours (solo cyan, mute red) in text and keyline."""
     height = _size("mixer_strip.design.row")
     colour = {"solo": "accent.cyan", "mute": "accent.red"}.get(state, "text.icon")
-    face = action_art(text=letter, width=width, height=height, colour=_color(colour), look="shaded")
-    if state in ("solo", "mute"):
-        scale = _size("knob.supersample")
-        big = face.resize((width * scale, height * scale), Image.Resampling.LANCZOS)
-        ImageDraw.Draw(big).rounded_rectangle((0, 0, big.width - 1, big.height - 1), radius=_size("button.size.32")["radius"] * scale,
-                                              outline=_rgb(colour), width=scale)
-        face = big.resize((width, height), Image.Resampling.LANCZOS)
-    return face
+    accent = colour if state in ("solo", "mute") else None
+    return action_art(text=letter, width=width, height=height, colour=_color(colour), look="shaded", accent=accent)
 
 
 def render_strip(example):
@@ -1120,9 +1072,11 @@ def strip_examples(entry):
 
 
 def render_catalog():
+    out = DIRECTORY / "img"
+    out.mkdir(parents=True, exist_ok=True)
     entry = json.loads((DIRECTORY / "catalog.json").read_text(encoding="utf-8"))["mixer_strip"]
     for example in strip_examples(entry):
-        render_strip(example).save(DIRECTORY / "img" / example["file"])
+        render_strip(example).save(out / example["file"])
 
 
 def catalog_sections(entry):
@@ -1131,3 +1085,53 @@ def catalog_sections(entry):
     for e in strip_examples(entry):
         sections.setdefault(e["section"], []).append({"presentation": "sample", "file": e["file"], "alt": e["alt"], "caption": e["caption"]})
     return [{"heading": heading, "images": images} for heading, images in sections.items()]
+
+
+__all__ = [
+    "VARIANT_SOURCE",
+    "VARIANT_BUS",
+    "VARIANT_MASTER",
+    "VARIANTS",
+    "SOURCE_DESTINATIONS",
+    "FILTER_DESTINATIONS",
+    "BUS_DESTINATIONS",
+    "TYPE_STRIP_SOURCE",
+    "TYPE_STRIP_BUS",
+    "TYPE_STRIP_MASTER",
+    "TYPE_FADER_LEVEL_254",
+    "TYPE_FADER_LEVEL_470",
+    "TYPE_SLIDER_PAN_56",
+    "TYPE_SLIDER_B1_56",
+    "TYPE_SLIDER_B2_56",
+    "TYPE_DESTINATION_56",
+    "TYPE_HEADER_SOURCE",
+    "TYPE_HEADER_BUS",
+    "TYPE_HEADER_MASTER",
+    "build_mixer_strip_header_definition",
+    "FADER_CAP_ASSET",
+    "METER_ASSETS",
+    "BG_SOURCE_ASSET",
+    "BG_BUS_ASSET",
+    "BG_MASTER_ASSET",
+    "REQUIRED_HANDLES",
+    "semibold",
+    "build_mixer_strip_definitions",
+    "create_mixer_strip_instance",
+    "supply_replacement_strings",
+    "render_fader_cap",
+    "render_mixer_strip_background",
+    "render_mixer_full_screen_background",
+    "write_mixer_strip_assets",
+    "render_mixer_strip",
+    "metrics",
+    "layout",
+    "sm_face",
+    "render_strip",
+    "strip_examples",
+    "render_catalog",
+    "catalog_sections",
+]
+
+
+if __name__ == "__main__":
+    render_catalog()

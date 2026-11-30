@@ -106,23 +106,23 @@ def write_strip(path, frame_size=SIZE, bipolar=True):
     return write_dial_strip(path, frame_size=frame_size, bipolar=bipolar)
 
 
-def synthyboy_dial_data(skins_dir, *, frame_size=SIZE, bipolar=True):
-    filename = f"play_sub_pan_{frame_size}.png"
+def synthyboy_dial_data(skins_dir, *, frame_size=SIZE, bipolar=True, active=True):
+    filename = f"play_sub_pan_{frame_size}.png" if active else f"play_sub_pan_{frame_size}_inactive.png"
     if skins_dir is not None:
         output = Path(skins_dir) / filename
         bundled = Path(__file__).with_name("img") / filename
-        if bundled.is_file() and bipolar == True:
+        if bundled.is_file() and bipolar:
             if bundled.resolve() != output.resolve():
                 output.write_bytes(bundled.read_bytes())
         else:
-            write_strip(output, frame_size=frame_size, bipolar=bipolar)
+            write_dial_strip(output, frame_size=frame_size, bipolar=bipolar, active=active)
     return {
         "version": 3,
         "knobType": "FilmStrip",
         "filmStrip": filename,
         "numFrames": FRAMES,
         "invert": False,
-        "dragOrientation": "Vertical",
+        "dragOrientation": "Vertical" if active else "None",
         "handleName": "Data",
     }
 
@@ -206,6 +206,7 @@ def compact_pan_definition(template=None, skins_dir=None):
             font = control["data"].setdefault("textStyle", {}).setdefault("font", {})
             font["height"] = _style_size('pan.compact_pan_definition.font.height.offset1')
             apply_dial_text_style(control["data"]["textStyle"])
+            control["data"]["textStyle"]["justification"] = "left verticallyCentred"
 
     definition["actions"] = [
         a for a in definition.get("actions", []) if a.get("handler") != "Show Overlay"
@@ -218,5 +219,20 @@ def compact_pan_definition(template=None, skins_dir=None):
     if "value" not in controls:
         val = _value_label("value", COMPACT_48_RECTS["value"], _style_size('pan.compact_pan_definition._value_label'))
         apply_dial_text_style(val["componentData"]["data"]["textStyle"])
+        val["componentData"]["data"]["textStyle"]["justification"] = "left verticallyCentred"
         definition["componentsData"].append(val)
     return definition
+
+
+__all__ = [
+    "SIZE",
+    "FRAMES",
+    "COMPACT_48_RECTS",
+    "DEFAULT_DIAL_RECTS",
+    "default_pan_template",
+    "write_strip",
+    "synthyboy_dial_data",
+    "sub_dial_definition",
+    "pan_definition",
+    "compact_pan_definition",
+]

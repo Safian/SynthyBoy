@@ -8,7 +8,8 @@ sweep (`knob.start.degrees`, `knob.sweep.degrees`); the selected stop is in the 
 to the stop angle: N positions are N frames. Diameters: `stepped_dial.diameters` (36 / 40 / 48 / 56). Disabled: the inactive dial
 (`active=False`) and `style.dim_artwork`. Docs: docs/ui-components/stepped_dial.md.
 """
-import math
+import json
+from pathlib import Path
 
 from components.native.level.level import render_dial_frame
 from components.style import dim_artwork, size as _style_size
@@ -22,17 +23,23 @@ def stop_angle(index, count):
     return _style_size("knob.start.degrees") + index * _style_size("knob.sweep.degrees") / (count - 1)
 
 
+def _validate_frame_args(diameter, position, count):
+    diameters = _style_size("stepped_dial")["diameters"]
+    if diameter not in diameters:
+        raise ValueError(f"diameter must be one of {diameters}: {diameter!r}")
+    max_stops = _style_size("stepped_dial")["max_stops"]
+    if not 2 <= count <= max_stops or not 0 <= position < count:
+        raise ValueError(f"a stepped dial has 2 to {max_stops} stops and a position among them")
+
+
 def render_frame(diameter, position, count, *, active=True):
     """The dial picture with the pointer on stop `position` of `count`."""
-    if diameter not in _style_size("stepped_dial")["diameters"]:
-        raise ValueError(f"diameter must be one of {_style_size('stepped_dial')['diameters']}: {diameter!r}")
-    if not 2 <= count <= _style_size("stepped_dial")["max_stops"] or not 0 <= position < count:
-        raise ValueError("a stepped dial has 2 to 8 stops and a position among them")
+    _validate_frame_args(diameter, position, count)
     return render_dial_frame(diameter, position / (count - 1), value_arc=False, stops=count, active=active)
 
 
 def render_sample(sample):
-    image = render_frame(sample["diameter"], sample["position"], sample["stops"], active=sample["state"] == "enabled")
+    image = render_frame(sample["diameter"], sample["position"], sample["stops"], active=True)
     return image if sample["state"] == "enabled" else dim_artwork(image)
 
 
@@ -42,7 +49,7 @@ def stepped_samples(entry):
     for item in entry["samples"]:
         if set(item) != SAMPLE_KEYS or item["state"] not in STATES:
             raise ValueError(f"stepped dial sample needs exactly {sorted(SAMPLE_KEYS)} and state in {STATES}")
-        render_frame(item["diameter"], item["position"], item["stops"])      # validates diameter, stops and position
+        _validate_frame_args(item["diameter"], item["position"], item["stops"])
     if len({i["id"] for i in entry["samples"]}) != len(entry["samples"]):
         raise ValueError("stepped dial sample ids must be unique")
     return entry["samples"]
@@ -59,3 +66,32 @@ def catalog_sections(entry):
     sections.append({"heading": "Helyigény", "table": {"head": ["Példa", "Méret (px)"], "rows": [
         [i["caption"], "{0} × {0}".format(i["diameter"])] for i in samples]}})
     return sections
+
+
+def render_catalog(output_dir=None):
+    directory = Path(__file__).resolve().parent
+    out = Path(output_dir) if output_dir is not None else directory / "img"
+    out.mkdir(parents=True, exist_ok=True)
+    entry = json.loads((directory / "catalog.json").read_text(encoding="utf-8"))["stepped_dial"]
+    written = []
+    for sample in stepped_samples(entry):
+        target = out / sample["file"]
+        render_sample(sample).save(target)
+        written.append(target)
+    return tuple(written)
+
+
+__all__ = [
+    "STATES",
+    "SAMPLE_KEYS",
+    "stop_angle",
+    "render_frame",
+    "render_sample",
+    "stepped_samples",
+    "catalog_sections",
+    "render_catalog",
+]
+
+
+if __name__ == "__main__":
+    render_catalog()

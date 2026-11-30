@@ -95,7 +95,7 @@ def shaded_box(size, *, radius, frame, inset=0, active=False, accent=None):
 LOOKS = ("flat", "shaded", "active", "ghost")
 
 
-def action_art(*, icon=None, text=None, width=None, colour=None, height=None, look=None):
+def action_art(*, icon=None, text=None, width=None, colour=None, height=None, look=None, accent=None):
     """A native action button face: a text label or an icon (power, close, trash, move_left, move_right) on its box.
 
     height: None keeps the 48 px face every skin button uses; 32 / 40 / 48 / 56 take their `button.size.<px>`
@@ -133,7 +133,7 @@ def action_art(*, icon=None, text=None, width=None, colour=None, height=None, lo
     size = (width * scale, box_height * scale)
     if look in ("shaded", "active"):
         image, pen = shaded_box(size, radius=measures['radius'] * scale, frame=art['outline'] * scale,
-                                active=(look == "active"))
+                                active=(look == "active"), accent=accent)
     else:
         image = Image.new("RGBA", size)
         pen = ImageDraw.Draw(image)
@@ -240,9 +240,9 @@ def button(name, rect, on, off=None, index=1, count=1, remaps=(), gates=()):
     )
 
 
-def _store_action_face(ctx, rect, *, icon=None, text=None, width=None, colour=None, height=None, look=None):
+def _store_action_face(ctx, rect, *, icon=None, text=None, width=None, colour=None, height=None, look=None, accent=None):
     ink = {} if colour is None else {"colour": colour}
-    image = in_slot(action_art(icon=icon, text=text, width=width, height=height, look=look, **ink), tuple(rect[2:]))
+    image = in_slot(action_art(icon=icon, text=text, width=width, height=height, look=look, accent=accent, **ink), tuple(rect[2:]))
     digest = hashlib.sha256(str(image.size).encode() + image.tobytes()).hexdigest()[:20]
     filename = f"native_action_{digest}.png"
     skins_dir = getattr(ctx, "skins_dir", ctx)
@@ -250,11 +250,11 @@ def _store_action_face(ctx, rect, *, icon=None, text=None, width=None, colour=No
     return filename
 
 
-def action_button(ctx, name, rect, action, *, icon=None, text=None, width=None, gates=(), colour=None, height=None, look=None):
+def action_button(ctx, name, rect, action, *, icon=None, text=None, width=None, gates=(), colour=None, height=None, look=None, accent=None):
     """Bind one immediate MPC action to a centered icon or label."""
     if not action:
         raise ValueError("An action handle is required")
-    filename = _store_action_face(ctx, rect, icon=icon, text=text, width=width, colour=colour, height=height, look=look)
+    filename = _store_action_face(ctx, rect, icon=icon, text=text, width=width, colour=colour, height=height, look=look, accent=accent)
     remaps = () if action == "Data" else (("Data", action),)
     return button(name, rect, filename, remaps=remaps, gates=gates)
 
@@ -428,3 +428,7 @@ __all__ = [
     "catalog_sections",
     "render_button_catalog",
 ]
+
+
+if __name__ == "__main__":
+    render_button_catalog()

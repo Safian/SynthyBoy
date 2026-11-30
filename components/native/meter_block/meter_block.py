@@ -10,24 +10,18 @@ Builds an integrated metering block combining:
   never invents clip latch or red flags from fader gain position.
 """
 
-import copy
-import math
-from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 
 try:
-    from PIL import Image, ImageDraw, ImageFont
+    from PIL import Image, ImageDraw
 except ImportError:
-    Image = ImageDraw = ImageFont = None
+    Image = ImageDraw = None
 
 from components.style import (
-    argb as _style_argb,
-    color as _style_color,
+    native_color as _style_native_color,
     rgb as _style_rgb,
-    rgba as _style_rgba,
     size as _style_size,
 )
-from components.native.button.button import semibold
 from components.native.meter.meter import (
     meter_data as _raw_meter_data,
     write_meter_assets,
@@ -69,7 +63,7 @@ def build_meter_block_definition(
     from components.native.meter.meter import stereo_meter_assets
     w = _style_size("mixer_strip.meter.width") if width is None else width
     h = _style_size("mixer_strip.fader.height_source") if height is None else height
-    clear = {"version": 1, "colour": _style_argb("ink.black", 0), "image": ""}
+    clear = {"version": 1, "colour": _style_native_color("transparent"), "image": ""}
     components = []
 
     def add_meter(name, rect, assets, peak, peak_hold=""):
@@ -146,7 +140,7 @@ def create_meter_block_instance(
 
     return {
         "version": 2,
-        "componentData": {"version": 1, "name": name, "type": def_name, "data": {}},
+        "componentData": {"version": 1, "name": name, "type": def_name, "data": {"version": 1, "handleName": "Data"}},
         "handle remapping": {"version": 1, "map": remaps},
         "bounds": bounds,
     }
@@ -169,19 +163,6 @@ def render_meter_scale(
         if font and label:
             tcol = _style_rgb("text.value") if is_zero else _style_rgb("preview.annotation")
             draw.text((x + width + 2, my), label, font=font, fill=tcol, anchor="lm")
-
-
-__all__ = [
-    "TYPE_METER_BLOCK_SOURCE",
-    "TYPE_METER_BLOCK_BUS",
-    "METER_ASSETS",
-    "dbfs_to_normalized",
-    "calibrated_dbfs_marks",
-    "build_meter_block_definition",
-    "create_meter_block_instance",
-    "render_meter_scale",
-    "write_meter_assets",
-]
 
 
 def render_stereo_meter(height, values):
@@ -208,3 +189,17 @@ def render_stereo_meter(height, values):
         clip = float(values.get('Clip' + channel, 0)) > 0
         out.alpha_composite(stereo_meter_images(clip_h, clip=True)[int(clip)], (x, 0))
     return out
+
+
+__all__ = [
+    "TYPE_METER_BLOCK_SOURCE",
+    "TYPE_METER_BLOCK_BUS",
+    "METER_ASSETS",
+    "dbfs_to_normalized",
+    "calibrated_dbfs_marks",
+    "build_meter_block_definition",
+    "create_meter_block_instance",
+    "render_meter_scale",
+    "render_stereo_meter",
+    "write_meter_assets",
+]

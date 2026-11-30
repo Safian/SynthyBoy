@@ -277,14 +277,20 @@ def render_dial_frame(diameter, value, *, bipolar=False, active=True, value_arc=
             over((np.hypot(xs - sx, ys - sy) <= stroke / 2 * _style_size("knob.stop.ratio")).astype(np.float64),
                  text_rgb if chosen else dim_rgb)
     if value_arc and hi - lo > 0.004:
-        t = np.clip((theta - lo) / (hi - lo), 0.0, 1.0)
+        if bipolar and av < origin:
+            # Run symmetrically outward from 12 o'clock (flow[0] cyan) toward the thumb (flow[3] magenta).
+            t = np.clip((hi - theta) / (hi - lo), 0.0, 1.0)
+            cap_lo, cap_hi = flow[3], flow[0]
+        else:
+            t = np.clip((theta - lo) / (hi - lo), 0.0, 1.0)
+            cap_lo, cap_hi = flow[0], flow[3]
         s = t * 3.0
         index = np.minimum(s.astype(int), 2)
         u = (s - index)[..., None]
         gradient = flow[index] * (1 - u) + flow[index + 1] * u
         # the round caps take the colour of their own end
-        gradient = np.where((theta < lo)[..., None] | (theta > 2 * math.pi - 0.5)[..., None], flow[0], gradient)
-        gradient = np.where(((theta > hi) & (theta <= 2 * math.pi - 0.5))[..., None], flow[3], gradient)
+        gradient = np.where((theta < lo)[..., None] | (theta > 2 * math.pi - 0.5)[..., None], cap_lo, gradient)
+        gradient = np.where(((theta > hi) & (theta <= 2 * math.pi - 0.5))[..., None], cap_hi, gradient)
         over(arc_mask(lo, hi, stroke), gradient)
     # the pointer and the thumb
     a = start + av
@@ -985,7 +991,7 @@ def build_native_smooth_dual_state_pair(
 
     active_entry = {
         "version": 2,
-        "componentData": {"version": 1, "name": f"{name_prefix} Active", "type": active_type},
+        "componentData": {"version": 1, "name": f"{name_prefix} Active", "type": active_type, "data": {"version": 1, "handleName": "Data"}},
         "handle remapping": {"version": 1, "map": copy.deepcopy(remap)},
         "bounds": {
             "version": 2,
@@ -1000,7 +1006,7 @@ def build_native_smooth_dual_state_pair(
 
     passive_entry = {
         "version": 2,
-        "componentData": {"version": 1, "name": f"{name_prefix} Off", "type": passive_type},
+        "componentData": {"version": 1, "name": f"{name_prefix} Off", "type": passive_type, "data": {"version": 1, "handleName": "Data"}},
         "handle remapping": {"version": 1, "map": copy.deepcopy(remap)},
         "bounds": {
             "version": 2,
@@ -1059,6 +1065,7 @@ def blue_dial_definition(skins_dir, width, height, frame_size, knob_rect, name_r
              "name": tuple(name_rect), "value": tuple(value_rect)}
     definition = build_native_smooth_dial_with_indicator_definition(rects=rects, skins_dir=skins_dir)
     focus, knob = definition["componentsData"][:2]
+    focus["bounds"]["acceptsHWFocus"] = "No"
     knob["bounds"]["acceptsHWFocus"] = "Yes"
     knob["componentData"]["data"] = synthyboy_dial_data(skins_dir, frame_size=frame_size, bipolar=False)
     caption_height = _style_size("level.blue.caption.font") if caption_height is None else caption_height

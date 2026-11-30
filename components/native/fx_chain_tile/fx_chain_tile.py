@@ -178,9 +178,9 @@ def render_icon(frame_index, colour):
         upper_l = (cx - rx, cy - rz / 2)
         upper_r = (cx + rx, cy - rz / 2)
         center = (cx, cy + ry - rz / 2)
-        lower_l = (cx - rx, cy + rz)
-        lower_r = (cx + rx, cy + rz)
-        bot = (cx, cy + ry + rz)
+        lower_l = (cx - rx, cy + rz / 2)
+        lower_r = (cx + rx, cy + rz / 2)
+        bot = (cx, cy + ry + rz / 2)
         _draw_stroke(pen, [top, upper_r, lower_r, bot, lower_l, upper_l, top], colour, 1.8, scale)
         _draw_stroke(pen, [upper_l, center, upper_r], colour, 1.6, scale)
         _draw_stroke(pen, [center, bot], colour, 1.6, scale)
@@ -218,6 +218,8 @@ def render_icon(frame_index, colour):
 def render_icon_strip(colour_token):
     """Render the 17-frame vertical icon filmstrip (48x544) in the given colour token."""
     frames = _size("fx_chain.icon_frames")
+    if frames != len(ICON_KINDS):
+        raise ValueError(f"fx_chain.icon_frames ({frames}) != len(ICON_KINDS) ({len(ICON_KINDS)})")
     w, h = _size("fx_chain.icon")
     colour = _color(colour_token)
     strip = Image.new("RGBA", (w, h * frames))
@@ -243,6 +245,8 @@ def emit_skin_assets(skins_dir):
     files["icons_idle"] = "fx_tile_icons_idle_17f.png"
     save_png_filter0(render_icon_strip("fx_tile.icon.selected"), out / "fx_tile_icons_sel_17f.png")
     files["icons_sel"] = "fx_tile_icons_sel_17f.png"
+    save_png_filter0(render_icon_strip("fx_tile.bypassed.text"), out / "fx_tile_icons_bypassed_17f.png")
+    files["icons_bypassed"] = "fx_tile_icons_bypassed_17f.png"
     return files
 
 
@@ -268,6 +272,8 @@ def render_chain_row_preview():
     canvas = Image.new("RGBA", (total_w, total_h), _rgba("surface.canvas"))
     draw = ImageDraw.Draw(canvas)
     font = semibold(_size("fx_chain.label_font"))
+    if font is None:
+        raise FileNotFoundError("Shared Titillium Web SemiBold font file not found")
     conn = render_connector()
     idle_face = render_tile_face("idle")
     sel_face = render_tile_face("selected")
@@ -301,6 +307,8 @@ def render_states_preview():
     canvas = Image.new("RGBA", (total_w, th + 24), _rgba("surface.canvas"))
     draw = ImageDraw.Draw(canvas)
     font = semibold(_size("fx_chain.label_font"))
+    if font is None:
+        raise FileNotFoundError("Shared Titillium Web SemiBold font file not found")
     icon_rect = _size("fx_chain.icon_rect")
     label_rect = _size("fx_chain.label_rect")
     y = 12
@@ -367,6 +375,28 @@ def write_catalog_images(directory=IMG_DIR):
     entry = json.loads((COMPONENT_DIR / "catalog.json").read_text(encoding="utf-8"))["fx_chain_tile"]
     for sample in fx_chain_tile_samples(entry):
         render_sample(sample).save(out / sample["file"])
+
+
+__all__ = [
+    "COMPONENT_DIR",
+    "IMG_DIR",
+    "TILE_STATES",
+    "ICON_KINDS",
+    "SAMPLE_KEYS",
+    "render_tile_face",
+    "render_add_tile",
+    "render_connector",
+    "render_icon",
+    "render_icon_strip",
+    "emit_skin_assets",
+    "render_chain_row_preview",
+    "render_states_preview",
+    "render_icons_grid_preview",
+    "render_sample",
+    "fx_chain_tile_samples",
+    "catalog_sections",
+    "write_catalog_images",
+]
 
 
 if __name__ == "__main__":

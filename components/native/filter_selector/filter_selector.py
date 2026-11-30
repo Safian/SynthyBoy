@@ -25,6 +25,7 @@ from components.style import (
     color as _style_color,
     dim_artwork,
     focus_ring_data,
+    host_font_height,
     native_color as _style_native_color,
     size as _style_size,
 )
@@ -56,6 +57,8 @@ def render_state(f1_on, f2_on):
         chip = Image.new("RGBA", (geometry["width"], geometry["height"]))
         for child in definition["componentsData"]:
             item = child["componentData"]
+            if item.get("type") != "Image" or not item.get("data", {}).get("image"):
+                continue
             x, y, w, h = map(int, child["bounds"]["bounds"].split())
             on = {"F1 power": f1_on, "F2 power": f2_on}.get(item["name"], False)
             with Image.open(Path(tmp) / item["data"]["image"]) as strip:
@@ -76,8 +79,11 @@ def render_route_sample(active=True, value="Filter 1"):
     g = _style_size("filter.route")
     face = render_route_face(active=active)
     draw = ImageDraw.Draw(face)
+    font = semibold(g["font"])
+    if font is None:
+        raise FileNotFoundError("Shared Titillium Web SemiBold font file not found")
     colour = _style_color("theme.neon.text") if active else _style_color("inactive.preview.light")
-    draw.text((g["width"] / 2, g["height"] / 2), value, font=semibold(g["font"]), fill=colour, anchor="mm")
+    draw.text((g["width"] / 2, g["height"] / 2), value, font=font, fill=colour, anchor="mm")
     return face
 
 
@@ -91,7 +97,7 @@ def filter_selector_route_definition(skins_dir, *, active=True):
     save_png_filter0(render_route_face(active=active), skins / face_file)
     if active:
         write_transparent_hit(skins)
-    font_h = round(g["font"] * _style_size("font.host.height.per.em"), 1)
+    font_h = host_font_height(g["font"])
     text_colour = _style_argb("theme.neon.text") if active else _style_argb("inactive.preview.light")
     items = []
     if active:
@@ -177,3 +183,14 @@ def catalog_sections():
                      "caption": f"{caption} · {rg['width']} × {rg['height']} px"}
                     for _, _, _, file, caption in ROUTE_STATES]},
     ]
+
+
+__all__ = [
+    "STATES",
+    "ROUTE_STATES",
+    "render_state",
+    "render_route_face",
+    "render_route_sample",
+    "filter_selector_route_definition",
+    "catalog_sections",
+]

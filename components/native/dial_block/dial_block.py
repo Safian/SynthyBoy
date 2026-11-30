@@ -54,11 +54,14 @@ def render_block(variant, title, dials, choice=None, *, state="enabled"):
     pen = ImageDraw.Draw(image)
     title_font = semibold(round(native_font_em(_style_size("dial_block.font.title"))))
     text_font = semibold(round(native_font_em(_style_size("dial_block.font.text"))))
-    pen.text((4, g["title_row"] // 2), title.upper(), font=title_font, fill=_rgb("text.caption"), anchor="lm")
+    if title_font is None or text_font is None:
+        raise FileNotFoundError("Shared Titillium Web SemiBold font file not found")
+    pen.text((_style_size("gap.field"), g["title_row"] // 2), title.upper(), font=title_font, fill=_rgb("text.caption"), anchor="lm")
     caption_y, value_y, knob_y = _text_rows(variant)
+    part_w = g["second_x"] if want == 2 else g["width"]
     for i, d in enumerate(dials):
         x0 = i * g["second_x"]
-        part = Image.new("RGBA", (g["second_x"], g["height"]))
+        part = Image.new("RGBA", (part_w, g["height"]))
         part.alpha_composite(render_dial_frame(g["dial"], d["position"]), (2, knob_y))
         ppen = ImageDraw.Draw(part)
         ppen.text((g["text_x"], caption_y + 10), d["caption"].upper(), font=text_font, fill=_rgb("text.value"), anchor="lm")
@@ -89,10 +92,31 @@ def dial_block_examples(entry):
 def render_catalog():
     import json
     directory = Path(__file__).resolve().parent
+    out = directory / "img"
+    out.mkdir(parents=True, exist_ok=True)
     for e in dial_block_examples(json.loads((directory / "catalog.json").read_text(encoding="utf-8"))["dial_block"]):
-        render_example(e).save(directory / "img" / e["file"])
+        render_example(e).save(out / e["file"])
 
 
 def catalog_sections(entry):
-    return [{"heading": "Változatok (310 x 120 px, a tárcsák 56 px-esek)", "images": [
+    g = geometry()
+    return [{"heading": f"Változatok ({g['width']} x {g['height']} px, a tárcsák {g['dial']} px-esek)", "images": [
         {"presentation": "sample", "file": e["file"], "alt": e["alt"], "caption": e["caption"]} for e in dial_block_examples(entry)]}]
+
+
+__all__ = [
+    "VARIANTS",
+    "STATES",
+    "EXAMPLE_KEYS",
+    "DIAL_KEYS",
+    "geometry",
+    "render_block",
+    "render_example",
+    "dial_block_examples",
+    "render_catalog",
+    "catalog_sections",
+]
+
+
+if __name__ == "__main__":
+    render_catalog()

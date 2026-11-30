@@ -29,7 +29,8 @@ try:
 except ImportError:
     Image = ImageDraw = ImageFont = None
 
-FONT_FILE = Path(__file__).resolve().parent / "img" / _style_size("font.file.semibold")
+IMG_DIR = Path(__file__).resolve().parent / "img"
+FONT_FILE = IMG_DIR / _style_size("font.file.semibold")
 
 
 def semibold(size):
@@ -123,6 +124,23 @@ def write_active_text_assets(
     img_on.save(dir_path / on_name)
     img_off.save(dir_path / off_name)
     return on_name, off_name
+
+
+def render_active_text_catalog(output_dir=IMG_DIR, text="SMOOTH", width=None, height=None, *, font_size=None):
+    """Write the catalogue state images (ON, OFF, DISABLED) directly into the component's img/ folder."""
+    out = Path(output_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    specs = (
+        ("active-text-on.png", True, False),
+        ("active-text-off.png", False, False),
+        ("active-text-disabled.png", False, True),
+    )
+    paths = []
+    for filename, active, disabled in specs:
+        target = out / filename
+        render_active_text_art(text, active, width=width, height=height, font_size=font_size, disabled=disabled).save(target)
+        paths.append(target)
+    return tuple(paths)
 
 
 def active_text_data(on_image, off_image, handle="Active"):
@@ -439,8 +457,11 @@ def titled_active_text_group_entry(
 
 
 __all__ = [
+    "IMG_DIR",
+    "FONT_FILE",
     "render_active_text_art",
     "render_active_text_preview",
+    "render_active_text_catalog",
     "write_active_text_assets",
     "active_text_data",
     "active_text_child",
@@ -451,3 +472,7 @@ __all__ = [
     "titled_active_text_group_definition",
     "titled_active_text_group_entry",
 ]
+
+
+if __name__ == "__main__":
+    render_active_text_catalog()

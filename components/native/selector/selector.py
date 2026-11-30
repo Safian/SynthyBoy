@@ -46,6 +46,8 @@ COMPACT_SELECTOR_HEIGHT = _style_size('height.medium')
 
 def semibold(size):
     font = Path(__file__).with_name("img") / _style_size('font.file.semibold')
+    if not font.is_file():
+        raise FileNotFoundError(f"Font file not found: {font}")
     return ImageFont.truetype(str(font), size)
 
 
@@ -397,11 +399,15 @@ def dropdown_definition(width, height, *, actions, skins_dir=None, value_handle=
     if size:
         # A sized dropdown: the value box spans the full height, starts pad_x from the edge and ends chevron_gap before
         # the chevron lane, so the text never reaches the arrow (available = box - pad_x - chevron_lane - chevron_gap).
-        pad = _style_size(size)["pad_x"]
+        from components.style import host_font_height
+        size_metrics = _style_size(size)
+        pad = size_metrics["pad_x"]
         rect = (pad, 0, width - pad - style["chevron_lane"] - _style_size("selector.dropdown.chevron_gap"), height)
+        font_height = host_font_height(size_metrics["font_em"])
     else:
         rect = (left, left, width - left - inset - style["chevron_lane"], height - 2 * left)
-    value = _value_label(value_name, rect, style["font"])
+        font_height = style["font"]
+    value = _value_label(value_name, rect, font_height)
     value["componentData"]["data"]["handleName"] = value_handle
     value["componentData"]["data"]["textStyle"]["colour"] = _style_argb("theme.neon.text")
     value["handle remapping"]["map"] = [{"key": key, "value": target} for key, target in remaps]
@@ -1093,15 +1099,16 @@ def build_standalone_osc_routing_component(
         handles.append("RangedEnabling/0/%d/33/Parameter %d" % (last_visible_frame, overlay_param))
 
     bounds = entry.setdefault("bounds", {})
-    bounds["version"] = 2
+    bounds["version"] = 2 if handles else 1
     bounds["acceptsHWFocus"] = "Yes"
     bounds["showWhenDataModelInvalid"] = "Hide"
     bounds["whenVisible"] = "Always"
     bounds["boundsType"] = "Absolute"
     bounds["bounds"] = "%d %d %d %d" % tuple(rect)
     if handles:
-        bounds["version"] = 2
-    bounds["additionalInvalidatingHandles"] = handles
+        bounds["additionalInvalidatingHandles"] = handles
+    else:
+        bounds.pop("additionalInvalidatingHandles", None)
     return entry
 
 def build_compact_osc_routing_component(
@@ -1374,7 +1381,7 @@ def append_choice_rows(ctx, definition, labels, field, *, header_title=None, mar
               fill=_style_color("text.white"))
     header.save(ctx.skins_dir / hint)
     definition["componentsData"].append(_entry("Apply hint", "Image", {
-        "version": 2, "imageType": "Regular", "colour": "0", "image": hint
+        "version": 2, "imageType": "Regular", "colour": _style_native_color("transparent"), "image": hint
     }, header_rect, focus="No"))
     x, y, width, height = geometry["row"]
     for i, label in enumerate(labels):
@@ -1390,10 +1397,8 @@ def append_choice_rows(ctx, definition, labels, field, *, header_title=None, mar
             image.alpha_composite(face, (0, (height - 48) // 2))
             image.save(ctx.skins_dir / filename)
             images.append(filename)
-        definition["componentsData"].append(button(label, rect, *images, index=i, count=len(labels)))
         if marks:
-            # Independent marks track the actual edited source and signal routing.
-            # Reading the popup's single staged Data choice cannot represent both.
+            # Place checkmark below the row button in paint order so the Image never intercepts touch on hardware.
             parameter, frames = marks[i]
             tick = render_pipa_icon()
             strip = Image.new("RGBA", (tick.width, tick.height * len(frames)))
@@ -1408,6 +1413,7 @@ def append_choice_rows(ctx, definition, labels, field, *, header_title=None, mar
                 "version": 2, "imageType": "FilmStrip", "image": filename, "numFrames": len(frames),
                 "colour": _style_native_color("transparent"), "handleName": "Data"
             }, (tx, ty, tick.width, tick.height), remaps=(("Data", f"Parameter {parameter}"),), focus="No"))
+        definition["componentsData"].append(button(label, rect, *images, index=i, count=len(labels)))
 
 
 
