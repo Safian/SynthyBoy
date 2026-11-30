@@ -50,55 +50,59 @@ ICON_KINDS = (
 SAMPLE_KEYS = {"id", "file", "alt", "caption", "kind"}
 
 
+def tile_box(size, fill, line, *, radius, frame, scale=None, decorate=None):
+    """The one FX box drawer: a rounded gradient box of `size` px (fill = (top, bottom) RGB, line = (top, bottom) RGB, radius and frame in px)
+    drawn at `scale` times (default sampling.standard) and reduced; `decorate(pen, scale)` draws on the large canvas before the reduction.
+    The chain tile faces and the band lane cards and tiles are all drawn with it."""
+    scale = _size("sampling.standard") if scale is None else scale
+    face, pen = gradient_face((size[0] * scale, size[1] * scale), inset=0, radius=radius * scale, frame=frame * scale,
+                              span=_size("control.gradient"), fill=fill, line=line)
+    if decorate is not None:
+        decorate(pen, scale)
+    return face.resize(tuple(size), Image.Resampling.LANCZOS)
+
+
 def render_tile_face(state="idle"):
     """Render one 132x84 chain tile face ('idle', 'selected', 'bypassed', 'bypassed_sel')."""
     if state not in TILE_STATES:
         raise ValueError(f"tile state must be one of {TILE_STATES}: {state!r}")
-    w, h = _size("fx_chain.tile")
-    scale = _size("sampling.standard")
-    radius = _size("fx_chain.tile_radius") * scale
-    span = _size("control.gradient")
     if state == "idle":
         fill = (_rgb("fx_tile.surface"), _rgb("fx_tile.surface.bottom"))
         line = (_rgb("fx_tile.border"),) * 2
-        frame = _size("fx_chain.tile_border") * scale
+        frame = _size("fx_chain.tile_border")
     elif state == "selected":
         fill = (_rgb("fx_tile.selected.top"), _rgb("fx_tile.selected.bottom"))
         line = (_rgb("fx_tile.selected.border"),) * 2
-        frame = _size("fx_chain.tile_selected_border") * scale
+        frame = _size("fx_chain.tile_selected_border")
     elif state == "bypassed":
         fill = (_rgb("fx_tile.bypassed.surface"), _rgb("fx_tile.bypassed.surface"))
         line = (_rgb("fx_tile.bypassed.border"),) * 2
-        frame = _size("fx_chain.tile_border") * scale
+        frame = _size("fx_chain.tile_border")
     else:
         fill = (_rgb("fx_tile.bypassed.selected.top"), _rgb("fx_tile.bypassed.selected.bottom"))
         line = (_rgb("fx_tile.bypassed.selected.border"),) * 2
-        frame = _size("fx_chain.tile_selected_border") * scale
-    face, _ = gradient_face((w * scale, h * scale), inset=0, radius=radius, frame=frame, span=span, fill=fill, line=line)
-    return face.resize((w, h), Image.Resampling.LANCZOS)
+        frame = _size("fx_chain.tile_selected_border")
+    return tile_box(_size("fx_chain.tile"), fill, line, radius=_size("fx_chain.tile_radius"), frame=frame)
 
 
 def render_add_tile():
     """Render the 72x84 '+' add tile face."""
     w, h = _size("fx_chain.add")
-    scale = _size("sampling.standard")
-    radius = _size("fx_chain.tile_radius") * scale
-    frame = _size("fx_chain.tile_border") * scale
-    fill = (_rgb("fx_tile.add.surface"), _rgb("fx_tile.surface.bottom"))
-    line = (_rgb("fx_tile.add.border"),) * 2
-    face, pen = gradient_face((w * scale, h * scale), inset=0, radius=radius, frame=frame,
-                              span=_size("control.gradient"), fill=fill, line=line)
     glyph = _size("fx_chain.add_glyph")
-    cx, cy = (w * scale) / 2, (h * scale) / 2
-    half = glyph["half"] * scale
-    stroke = round(glyph["stroke"] * scale)
     colour = _color("fx_tile.add.glyph")
-    cap = stroke / 2
-    for pts in (((cx - half, cy), (cx + half, cy)), ((cx, cy - half), (cx, cy + half))):
-        pen.line(pts, fill=colour, width=stroke)
-        for px, py in pts:
-            pen.ellipse((px - cap, py - cap, px + cap, py + cap), fill=colour)
-    return face.resize((w, h), Image.Resampling.LANCZOS)
+
+    def plus(pen, scale):
+        cx, cy = (w * scale) / 2, (h * scale) / 2
+        half = glyph["half"] * scale
+        stroke = round(glyph["stroke"] * scale)
+        cap = stroke / 2
+        for pts in (((cx - half, cy), (cx + half, cy)), ((cx, cy - half), (cx, cy + half))):
+            pen.line(pts, fill=colour, width=stroke)
+            for px, py in pts:
+                pen.ellipse((px - cap, py - cap, px + cap, py + cap), fill=colour)
+
+    return tile_box((w, h), (_rgb("fx_tile.add.surface"), _rgb("fx_tile.surface.bottom")), (_rgb("fx_tile.add.border"),) * 2,
+                    radius=_size("fx_chain.tile_radius"), frame=_size("fx_chain.tile_border"), decorate=plus)
 
 
 def render_connector():
@@ -385,6 +389,7 @@ __all__ = [
     "TILE_STATES",
     "ICON_KINDS",
     "SAMPLE_KEYS",
+    "tile_box",
     "render_tile_face",
     "render_add_tile",
     "render_connector",

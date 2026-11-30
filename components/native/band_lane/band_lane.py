@@ -11,7 +11,8 @@ carries one copy of the lane subtree.
 from pathlib import Path
 
 from components.native.button.button import (
-    action_art, button as native_button, gradient_face, semibold, in_slot, write_transparent_hit)
+    action_art, button as native_button, semibold, in_slot, write_transparent_hit)
+from components.native.fx_chain_tile.fx_chain_tile import tile_box
 from components.native.name_value.name_value import _label_component
 from components.native.selector.selector import save_png_filter0
 from components.style import (
@@ -83,13 +84,9 @@ def filmstrip_entry(name, filename, frames, handle, rect, gates=()):
 # ---- the FX card recipe (the lane's card using fx_tile artwork) ---------------------------------------------------------------------------------------
 
 def _tile_box(size, fill_tokens, border_token, frame_px=1):
-    scale = _size("button.art")["scale"]
-    radius = _size("band_lane.tile_radius") * scale
-    fill = (_rgb(fill_tokens[0]), _rgb(fill_tokens[1]))
-    line = (_rgb(border_token),) * 2
-    face, _ = gradient_face((size[0] * scale, size[1] * scale), inset=0, radius=radius, frame=frame_px * scale,
-                            span=_size("control.gradient"), fill=fill, line=line)
-    return face.resize(size, Image.Resampling.LANCZOS)
+    """A lane card face: the shared FX box (fx_chain_tile.tile_box) in the lane's radius and art scale."""
+    return tile_box(size, (_rgb(fill_tokens[0]), _rgb(fill_tokens[1])), (_rgb(border_token),) * 2,
+                    radius=_size("band_lane.tile_radius"), frame=frame_px, scale=_size("button.art")["scale"])
 
 
 def _card_art(skins_dir, prefix, name, size, glyph="", active=False, inactive=False, power_height=None):
@@ -173,15 +170,12 @@ def _mix(foreground, background, alpha):
 def _tile_image(colour, dim, size=None):
     """Render one tile face of band colour `colour` (0 .. 3) and dimmed state `dim`."""
     size = tuple(size or _size("band_lane.tile")[2:])
-    scale = _size("button.art")["scale"]
     ground, flow = _rgb("surface.canvas"), _rgb(FLOW_TOKENS[colour])
     alpha = _size("band_lane.tile_fill_alpha")[1 if dim else 0]
     spread = _size("band_lane.tile_fill_spread")
     border = _mix(flow, ground, _size("band_lane.tile_border_alpha")[1 if dim else 0])
-    face, _ = gradient_face((size[0] * scale, size[1] * scale), inset=0, radius=_size("band_lane.tile_radius") * scale, frame=scale,
-                            span=_size("control.gradient"), fill=(_mix(flow, ground, alpha + spread), _mix(flow, ground, max(0.0, alpha - spread))),
-                            line=(border, border))
-    return face.resize(size, Image.Resampling.LANCZOS)
+    return tile_box(size, (_mix(flow, ground, alpha + spread), _mix(flow, ground, max(0.0, alpha - spread))), (border, border),
+                    radius=_size("band_lane.tile_radius"), frame=1, scale=_size("button.art")["scale"])
 
 
 def tile_art(skins_dir, colour, dim, size=None):

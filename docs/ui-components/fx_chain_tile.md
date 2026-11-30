@@ -6,6 +6,7 @@ The tiles of the FX chain row: a rounded slate effect tile (132 x 84 px) with a 
 
 - Row: `fx_chain.rect` 0 64 1280 96, `fx_chain.margin_x` 12, `fx_chain.max_visible` 8, `fx_chain.pitch` 148 (tile 132 + connector 16).
 - Tile: `fx_chain.tile` 132 x 84 at `fx_chain.tile_y` 6; radius `fx_chain.tile_radius` (= `radius.menu`); border `fx_chain.tile_border` 1, selected `fx_chain.tile_selected_border` 2.
+- One box drawer: `fx_chain_tile.tile_box(size, fill, line, radius=, frame=, scale=, decorate=)` draws every rounded FX box (the chain tile faces, the + tile and the BandLane cards, grip and band tiles).
 - Add tile: `fx_chain.add` 72 x 84; glyph `fx_chain.add_glyph` (half-length 12, stroke 2.5).
 - Connector: `fx_chain.connector` 16 x 6 at `fx_chain.connector_y` 45, stroke `fx_chain.connector_stroke` 2.
 - Icon: `fx_chain.icon` 48 x 32 in `fx_chain.icon_rect` (42 12 48 32); label `fx_chain.label_rect` (6 50 120 24), font `fx_chain.label_font` (= `font.label`).
