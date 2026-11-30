@@ -158,11 +158,11 @@ def build_keyboard_overlay_definition(
     """Construct the native MPC keyboard component definition.
 
     Returns the canonical dictionary structure for localComponentDefinitions. The three host handles default to the plugin's own
-    (components/host_params.py: `kTextEditContext`, `kTextEditKey`, `kTextEditText` of shell-mpc/native_ui_params.h on the native UI base);
+    (components/native/host_params/host_params.py: `kTextEditContext`, `kTextEditKey`, `kTextEditText` of shell-mpc/native_ui_params.h on the native UI base);
     a caller may pass others (an int N or a handle string).
     """
     if None in (context_param, key_param, text_param):
-        from components import host_params
+        from components.native.host_params import host_params
         own = host_params.parameters("kTextEditContext", "kTextEditKey", "kTextEditText")
         context_param = own["kTextEditContext"] if context_param is None else context_param
         key_param = own["kTextEditKey"] if key_param is None else key_param
@@ -498,8 +498,8 @@ def build_skin_definitions(skins_dir):
 
 def build_keyboard_instance(name, rect, first_context, last_context):
     """A hand-placed `native keyboard overlay` instance: shown while the keyboard context (`TextEdit Context`, the host display string is the title)
-    lies in `first_context`..`last_context` of the plugin's `kTextEditContexts` contexts (components/host_params.py)."""
-    from components import host_params
+    lies in `first_context`..`last_context` of the plugin's `kTextEditContexts` contexts (components/native/host_params/host_params.py)."""
+    from components.native.host_params import host_params
     contexts = host_params.offset("kTextEditContexts")
     gate = f"RangedEnabling/{first_context}/{last_context}/{contexts}/{host_params.parameter('kTextEditContext')}"
     return {

@@ -9,7 +9,7 @@ Composes `components/native/level/level.py` (`render_dial_frame`) for the 76 px 
 import json
 from pathlib import Path
 
-from components import host_params
+from components.native.host_params import host_params
 from components.native.button.button import action_art, button as _button, semibold
 from components.native.level.level import render_dial_frame, synthyboy_dial_data
 from components.native.name_value.name_value import _label_component, render_name_value_box_face

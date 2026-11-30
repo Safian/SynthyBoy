@@ -11,7 +11,7 @@ import json
 import math
 from pathlib import Path
 
-from components import host_params
+from components.native.host_params import host_params
 from components.native.button.button import TRANSPARENT_HIT, action_art, button as _button, entry as _entry, semibold, write_transparent_hit
 from components.native.fx_dial_pill.fx_dial_pill import render_dial_pill_cell
 from components.native.name_value.name_value import _label_component
@@ -148,7 +148,7 @@ def build_effect_panel_definition():
     """`fxEffectPanel`: the shell of one effect's panel inside the FX editor. Flat keyline and ground, the cyan accent bar, the title (`Title`) and the notice
     (`Notice`, gated by `HasNotice`), up to three sub-tabs (face off / on, the label `Tab<i>Label`, a transparent Button writing `Page`; the tab `i` shows while the
     effect has more than `i` tabs: `TabCount`), the RACK dropdown, the four choice dropdowns (each with its exact 0/1 `ChoiceGate`), the `fxPanelControls` slots and the
-    empty hint. Every handle is `fxheader::<Field>` of shell-mpc/native_ui_params.h on the native UI base (components/host_params.py); the gates need `HasSelection`."""
+    empty hint. Every handle is `fxheader::<Field>` of shell-mpc/native_ui_params.h on the native UI base (components/native/host_params/host_params.py); the gates need `HasSelection`."""
     fields = ["HasSelection", "Title", "Notice", "HasNotice", "TabCount", "Page", "Rack"] + [f"Tab{i}Label" for i in range(3)] + [f"Choice{i}" for i in range(4)] \
         + [f"ChoiceGate{i}" for i in range(4)]
     handle = host_params.parameters(*map(_header, fields))

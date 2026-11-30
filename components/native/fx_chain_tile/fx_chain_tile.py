@@ -10,7 +10,7 @@ import json
 import math
 from pathlib import Path
 
-from components import host_params
+from components.native.host_params import host_params
 from components.native.button.button import TRANSPARENT_HIT, entry as _entry, button as _button, gradient_face, semibold, write_transparent_hit
 from components.native.name_value.name_value import _label_component
 from components.native.selector.selector import _image_component, save_png_filter0
@@ -319,7 +319,7 @@ def write_skin_pictures(skins_dir):
 
 def build_chain_row_definition():
     """`fxChainRow`: the row of the FX editor (`fx_chain.rect`): up to eight `fxChainTile`, the cyan connector after each shown tile, and nine `+` tiles (`fxChainAddTile`),
-    one for every place a tile can be added (count 0..8). The handles are `nativeui::fxchain` of shell-mpc/native_fx_chain.h on the native UI base (components/host_params.py):
+    one for every place a tile can be added (count 0..8). The handles are `nativeui::fxchain` of shell-mpc/native_fx_chain.h on the native UI base (components/native/host_params/host_params.py):
     the tile `i` binds `Select + i` (Data), `Icon + i`, `Selected + i` (exact 0/1: `SelOn` / `SelOff`) and `Power + i` (`PowOn` / `PowOff`); it shows while `Count` >= i + 1.
     The `+` tile at place `i` shows while the mode is `CanAdd` and `Count` == i; it opens the effect list of `Menu`."""
     margin, pitch, max_visible = _size("fx_chain.margin_x"), _size("fx_chain.pitch"), _size("fx_chain.max_visible")

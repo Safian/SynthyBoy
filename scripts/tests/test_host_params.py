@@ -1,6 +1,6 @@
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""components/host_params.py: the native UI parameter numbers come from the C++ headers and equal what the skin carries (after the 2026-11 host index compaction)."""
+"""components/native/host_params/host_params.py: the native UI parameter numbers come from the C++ headers and equal what the skin carries (after the 2026-11 host index compaction)."""
 from pathlib import Path
 import re
 import sys
@@ -9,7 +9,7 @@ import unittest
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
-from components import host_params  # noqa: E402
+from components.native.host_params import host_params  # noqa: E402
 
 
 def skin_text():
