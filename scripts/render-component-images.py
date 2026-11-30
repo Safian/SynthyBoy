@@ -112,14 +112,7 @@ def stage_selector(out):
     for v in m.dropdown_variants(entry("selector", "dropdown")):
         m.render_dropdown_variant(_size(v["width"]), _size(v.get("height", "height.medium")), v["value"],
                                   label=v.get("label"), placement=v["placement"], align=v["align"]).save(out / v["file"])
-
-
-def stage_filter_selector(out):
-    m = mod("filter_selector")
-    for _, f1, f2, file, _ in m.STATES:
-        m.render_state(f1, f2).save(out / file)
-    for _, active, val, file, _ in m.ROUTE_STATES:
-        m.render_route_sample(active=active, value=val).save(out / file)
+    m.write_filter_catalog_images(out)
 
 
 def stage_hslider(out):
@@ -200,7 +193,6 @@ STAGES = {
     "band_lane": stage_band_lane,
     "button": stage_button,
     "fader": stage_fader,
-    "filter_selector": stage_filter_selector,
     "header": stage_header,
     "hslider": stage_hslider,
     "icon_button": stage_icon_button,

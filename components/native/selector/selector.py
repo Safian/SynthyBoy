@@ -22,7 +22,9 @@ from pathlib import Path
 from components.native.button.button import TRANSPARENT_HIT, gradient_face, write_transparent_hit
 from components.native.level.level import value_label
 from components.style import (
+    dim_artwork,
     focus_ring_data,
+    host_font_height,
     native_font_em as _native_font_em,
     argb as _style_argb,
     color as _style_color,
@@ -804,28 +806,45 @@ def build_native_list_overlay(name):
     return overlay
 
 
+FILTER_CHAIN_STATES = (
+    # id, Filter 1 on, Filter 2 on, picture, caption (shown in the HTML, never in the picture)
+    ("f1-on-f2-off", True, False, "filter-selector-f1-on-f2-off.png", "F1 be, F2 ki"),
+    ("both-on", True, True, "filter-selector-both-on.png", "F1 be, F2 be"),
+    ("both-off", False, False, "filter-selector-both-off.png", "Mindkét szűrő ki"),
+    ("f1-off-f2-on", False, True, "filter-selector-f1-off-f2-on.png", "F1 ki, F2 be"),
+)
+
+FILTER_ROUTE_STATES = (
+    ("route-on", True, "Filter 1", "filter-selector-route-150x40.png", "Aktív útvonal (Filter 1)"),
+    ("route-off", False, "Filter 1", "filter-selector-route-150x40-off.png", "Kikapcsolt oszcillátor"),
+)
+
+
+def render_filter_chain_face():
+    """The 56 x 39 chain face: the dropdown face without a chevron and the centred "CHAIN" label (one static picture)."""
+    geometry = _style_size("filter.chain")
+    w, h = geometry["width"], geometry["height"] - geometry["face_y"]
+    face = render_dropdown_face(w, h, chevron=False)
+    draw = ImageDraw.Draw(face)
+    font_size = _style_size("selector.dropdown.preview_font")
+    room = w - 2 * geometry["label_pad"]
+    while font_size > 8 and draw.textlength("CHAIN", font=semibold(font_size)) > room:
+        font_size -= 1
+    draw.text((w / 2, h / 2), "CHAIN", font=semibold(font_size), fill=_style_color("theme.neon.text"), anchor="mm")
+    return face
+
+
 def filter_chain_definition(skins_dir, popup):
     """One native tap target that opens the filter routing menu (Parallel, F1 to F2, F2 to F1), with two independent power lamps. The face names the routing ("CHAIN"), not the filter: the edited
     filter is the hardware sub-tab (the page title says which), so nothing on the chip looks like a filter selector."""
     geometry = _style_size("filter.chain")
     w, h = geometry["width"], geometry["height"]
     face_y, gap = geometry["face_y"], geometry["lamp_gap"]
-    size = (w, h - face_y)
-    faces = Image.new("RGBA", (w, size[1] * 4))
-    for n in range(2):
-        face = render_dropdown_face(*size, chevron=False)
-        draw = ImageDraw.Draw(face)
-        font_size = _style_size("selector.dropdown.preview_font")
-        while font_size > 8 and draw.textlength("CHAIN", font=semibold(font_size)) > w - 8:   # the label must fit the 56 px chip
-            font_size -= 1
-        draw.text((w / 2, size[1] / 2), "CHAIN", font=semibold(font_size), fill=_style_color("theme.neon.text"), anchor="mm")
-        for frame in (2 * n, 2 * n + 1):
-            faces.paste(face, (0, frame * size[1]))
     filename = "filter_chain_selected.png"
-    save_png_filter0(faces, Path(skins_dir) / filename)
-    items = [_entry("Edited filter", "Image", {"version": 2, "imageType": "FilmStrip", "image": filename,
-                    "colour": _style_native_color("transparent"), "numFrames": 4, "handleName": "Edited"},
-                    (0, face_y, *size), focus="No")]
+    save_png_filter0(render_filter_chain_face(), Path(skins_dir) / filename)
+    items = [_entry("Chain face", "Image", {"version": 2, "imageType": "Regular", "image": filename,
+                    "colour": _style_native_color("transparent")},
+                    (0, face_y, w, h - face_y), focus="No")]
     lamp_w = (w - gap) // 2
     lamp_h = geometry["lamp_height"]
     lamps = Image.new("RGBA", (lamp_w, 2 * lamp_h))
@@ -845,6 +864,116 @@ def filter_chain_definition(skins_dir, popup):
         {"version": 1, "onAction": event, "handler": "Show Overlay", "handleName": "Data", "additionalData": popup}
         for event in ("Mouse Down", "Enter Pressed")])
     return definition
+
+
+def render_filter_chain_state(f1_on, f2_on):
+    """The 56 x 48 chip for one lamp state, composed from the images of the real definition (static face, lamp frames)."""
+    geometry = _style_size("filter.chain")
+    with tempfile.TemporaryDirectory() as tmp:
+        definition = filter_chain_definition(tmp, "catalog choice menu")
+        chip = Image.new("RGBA", (geometry["width"], geometry["height"]))
+        for child in definition["componentsData"]:
+            item = child["componentData"]
+            if item.get("type") != "Image" or not item.get("data", {}).get("image"):
+                continue
+            x, y, w, h = map(int, child["bounds"]["bounds"].split())
+            on = {"F1 power": f1_on, "F2 power": f2_on}.get(item["name"], False)
+            with Image.open(Path(tmp) / item["data"]["image"]) as picture:
+                frame = h if on and item["data"]["imageType"] == "FilmStrip" else 0
+                chip.alpha_composite(picture.convert("RGBA").crop((0, frame, w, frame + h)), (x, y))
+    return chip
+
+
+def render_filter_route_face(*, active=True):
+    """The 150 x 40 textless face of the route cell: `render_dropdown_face(..., chevron=False)`, dimmed when inactive."""
+    g = _style_size("filter.route")
+    face = render_dropdown_face(g["width"], g["height"], chevron=False)
+    return face if active else dim_artwork(face)
+
+
+def render_filter_route_sample(active=True, value="Filter 1"):
+    """Catalogue preview of the 150 x 40 route cell (face + centred value text)."""
+    g = _style_size("filter.route")
+    face = render_filter_route_face(active=active)
+    font = semibold(g["font"])
+    colour = _style_color("text.value") if active else _style_color("inactive.preview.light")
+    ImageDraw.Draw(face).text((g["width"] / 2, g["height"] / 2), value, font=font, fill=colour, anchor="mm")
+    return face
+
+
+def filter_route_definition(skins_dir, *, active=True):
+    """The 150 x 40 route cell of the Oscillator header (`filterSelectorRoute_150x40` / `NativeInactive filterSelectorRoute_150x40`):
+    dropdown face without a chevron, centred `Value` Label (`Data`), Focus ring and the `list open` Button (`ListOpen`)."""
+    g = _style_size("filter.route")
+    w, h, pad = g["width"], g["height"], g["pad_x"]
+    skins = Path(skins_dir)
+    skins.mkdir(parents=True, exist_ok=True)
+    face_file = "filter_selector_route_150x40.png" if active else "filter_selector_route_150x40_off.png"
+    save_png_filter0(render_filter_route_face(active=active), skins / face_file)
+    if active:
+        write_transparent_hit(skins)
+    font_h = host_font_height(g["font"])
+    text_colour = _style_argb("text.value") if active else _style_argb("inactive.preview.light")
+    items = []
+    if active:
+        items.append(_entry("focus", "Focus", focus_ring_data(), (0, 0, w, h), focus="No"))
+        items[-1]["bounds"].update(showWhenDataModelInvalid="Show", whenVisible="WhenFocussed")
+    face = _entry("Selector face", "Image", {"version": 2, "imageType": "Regular", "colour": _style_native_color("transparent"),
+                                             "image": face_file}, (0, 0, w, h), focus="No")
+    title = _entry("Title", "Label", {
+        "version": 1,
+        "textStyle": {
+            "version": 1,
+            "font": {"version": 1, "name": _style_size("font.family"),
+                     "style": _style_size("font.style.semibold"), "height": font_h},
+            "colour": text_colour,
+            "justification": "horizontallyCentred verticallyCentred",
+            "case": "Original",
+        },
+        "type": "Value",
+        "handleName": "Data",
+    }, (pad, 0, w - 2 * pad, h), focus="No")
+    for item in (face, title):
+        item["bounds"]["showWhenDataModelInvalid"] = "Show"
+    items.extend([face, title])
+    if active:
+        items.append({
+            "version": 2,
+            "componentData": {
+                "version": 1, "name": "list open", "type": "Button",
+                "data": {
+                    "version": 2, "onImage": TRANSPARENT_HIT, "offImage": TRANSPARENT_HIT,
+                    "buttonId": 1, "numButtonsInGroup": 2, "handleName": "ListOpen", "gestureBehaviour": "Instant",
+                },
+            },
+            "handle remapping": {"version": 1, "map": []},
+            "bounds": {"version": 1, "acceptsHWFocus": "Yes", "showWhenDataModelInvalid": "Hide",
+                       "whenVisible": "Always", "boundsType": "Proportional", "bounds": "0 0 1 1"},
+        })
+    return {
+        "version": 2,
+        "actions": [],
+        "backgroundData": {
+            "version": 1,
+            "focussed": {"version": 1, "colour": _style_native_color("transparent"), "image": ""},
+            "unfocussed": {"version": 1, "colour": _style_native_color("transparent"), "image": ""},
+        },
+        "ignoreMousePresses": not active,
+        "disableCoarseDataWheel": not active,
+        "componentsData": items,
+    }
+
+
+def write_filter_catalog_images(directory):
+    """Write the filter chain and route catalogue pictures into `directory` (the component's own img/): old pictures first, then the folder, then the new ones."""
+    directory = Path(directory)
+    for _, _, _, file, _ in FILTER_CHAIN_STATES + FILTER_ROUTE_STATES:
+        (directory / file).unlink(missing_ok=True)
+    directory.mkdir(parents=True, exist_ok=True)
+    for _, f1, f2, file, _ in FILTER_CHAIN_STATES:
+        render_filter_chain_state(f1, f2).save(directory / file)
+    for _, active, value, file, _ in FILTER_ROUTE_STATES:
+        render_filter_route_sample(active=active, value=value).save(directory / file)
 
 
 def bind_list_choices(tui, parameter_index, title, choices):

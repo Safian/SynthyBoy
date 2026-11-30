@@ -3,7 +3,54 @@
   "approved": true,
   "order": 40,
   "title": "Selector",
-  "sections": [],
+  "sections": [
+    {
+      "heading": "Állapotok: a gomb arca a láncot jelzi, a felső kétszegmenses lámpasáv a két szűrő be/ki állapotát (cián = be, halvány = ki)",
+      "images": [
+        {
+          "presentation": "sample",
+          "file": "filter-selector-f1-on-f2-off.png",
+          "alt": "Selector: F1 be, F2 ki",
+          "caption": "F1 be, F2 ki · 56 × 48 px"
+        },
+        {
+          "presentation": "sample",
+          "file": "filter-selector-both-on.png",
+          "alt": "Selector: F1 be, F2 be",
+          "caption": "F1 be, F2 be · 56 × 48 px"
+        },
+        {
+          "presentation": "sample",
+          "file": "filter-selector-both-off.png",
+          "alt": "Selector: Mindkét szűrő ki",
+          "caption": "Mindkét szűrő ki · 56 × 48 px"
+        },
+        {
+          "presentation": "sample",
+          "file": "filter-selector-f1-off-f2-on.png",
+          "alt": "Selector: F1 ki, F2 be",
+          "caption": "F1 ki, F2 be · 56 × 48 px"
+        }
+      ]
+    },
+    {
+      "heading": "Útvonalválasztó fejléc-változat (150 × 40 px, nyíl nélkül, középre zárt értékkel)",
+      "images": [
+        {
+          "presentation": "sample",
+          "file": "filter-selector-route-150x40.png",
+          "alt": "Selector útvonal: Aktív útvonal (Filter 1)",
+          "caption": "Aktív útvonal (Filter 1) · 150 × 40 px"
+        },
+        {
+          "presentation": "sample",
+          "file": "filter-selector-route-150x40-off.png",
+          "alt": "Selector útvonal: Kikapcsolt oszcillátor",
+          "caption": "Kikapcsolt oszcillátor · 150 × 40 px"
+        }
+      ]
+    }
+  ],
   "dropdown": {
     "variants": [
       {

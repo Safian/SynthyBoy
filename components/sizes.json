@@ -1,7 +1,7 @@
 {
   "version": 1,
   "sizes": {
-    "filter.chain": {"width": 56, "height": 48, "lamp_y": 1, "lamp_height": 5, "lamp_gap": 4, "face_y": 9},
+    "filter.chain": {"width": 56, "height": 48, "lamp_y": 1, "lamp_height": 5, "lamp_gap": 4, "face_y": 9, "label_pad": 8},
     "filter.route": {"width": 150, "height": {"ref": "height.intermediate"}, "pad_x": 4, "font": 22},
     "height.small": 32,
     "height.intermediate": 40,

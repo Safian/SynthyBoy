@@ -28,9 +28,9 @@ Kompakt választó család (RadioList, RadioGrid, SlideSwitch, RotarySelector; a
 
 Régi külsejű szöveges és ikonos gomb 32/40/48/56 px-en, ghost és disabled állapottal: [button.md](button.md), [icon_button.md](icon_button.md).
 
-### FilterSelector
+### Selector: Filter lánc-gomb és útvonal-cella
 
-A Filter-oldali lánc-gomb (56 × 48 px, két lámpaszegmenssel) külön komponens, nem Selector: [filter_selector.md](filter_selector.md).
+A Filter-oldali lánc-gomb (56 × 48 px, két lámpaszegmenssel) és az Osc fejléc 150 × 40 px útvonal-cellája a Selector komponens része: [selector.md](selector.md).
 
 ### Header
 
