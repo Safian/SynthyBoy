@@ -71,6 +71,8 @@ def catalog_sections(entry):
 def render_catalog(output_dir=None):
     directory = Path(__file__).resolve().parent
     out = Path(output_dir) if output_dir is not None else directory / "img"
+    for stale in out.glob("*.png"):
+        stale.unlink()
     out.mkdir(parents=True, exist_ok=True)
     entry = json.loads((directory / "catalog.json").read_text(encoding="utf-8"))["stepped_dial"]
     written = []

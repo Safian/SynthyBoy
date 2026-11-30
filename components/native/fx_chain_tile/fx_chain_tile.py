@@ -371,6 +371,8 @@ def catalog_sections(entry):
 
 def write_catalog_images(directory=IMG_DIR):
     out = Path(directory)
+    for stale in out.glob("*.png"):
+        stale.unlink()
     out.mkdir(parents=True, exist_ok=True)
     entry = json.loads((COMPONENT_DIR / "catalog.json").read_text(encoding="utf-8"))["fx_chain_tile"]
     for sample in fx_chain_tile_samples(entry):

@@ -129,6 +129,8 @@ def write_active_text_assets(
 def render_active_text_catalog(output_dir=IMG_DIR, text="SMOOTH", width=None, height=None, *, font_size=None):
     """Write the catalogue state images (ON, OFF, DISABLED) directly into the component's img/ folder."""
     out = Path(output_dir)
+    for stale in out.glob("*.png"):
+        stale.unlink()
     out.mkdir(parents=True, exist_ok=True)
     specs = (
         ("active-text-on.png", True, False),

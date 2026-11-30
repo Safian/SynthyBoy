@@ -392,6 +392,8 @@ def render_button_catalog(catalog_path=COMPONENT_DIR / "catalog.json", output_di
     """Render every sample declared in button/catalog.json directly into button/img/."""
     metadata = json.loads(Path(catalog_path).read_text(encoding="utf-8"))
     out = Path(output_dir)
+    for stale in out.glob("*.png"):
+        stale.unlink()
     out.mkdir(parents=True, exist_ok=True)
     written = []
     for sample in button_samples(metadata["button"]):
