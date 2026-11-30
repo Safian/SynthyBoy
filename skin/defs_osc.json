@@ -6958,10 +6958,6 @@
           "value": "Parameter 2972"
          },
          {
-          "key": "HdrTypeList",
-          "value": "ResetOnGestureEnd/Parameter 3998"
-         },
-         {
           "key": "HdrSource",
           "value": "Parameter 2973"
          },
@@ -10494,137 +10490,6 @@
     }
    },
    {
-    "key": "oscHeaderType",
-    "value": {
-     "version": 2,
-     "actions": [
-      {
-       "version": 1,
-       "onAction": "Mouse Down",
-       "handler": "Show Overlay",
-       "handleName": "Data",
-       "additionalData": "nativeListOverlay"
-      },
-      {
-       "version": 1,
-       "onAction": "Enter Pressed",
-       "handler": "Show Overlay",
-       "handleName": "Data",
-       "additionalData": "nativeListOverlay"
-      }
-     ],
-     "backgroundData": {
-      "version": 1,
-      "focussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      },
-      "unfocussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      }
-     },
-     "ignoreMousePresses": false,
-     "disableCoarseDataWheel": false,
-     "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Selector face",
-        "type": "Image",
-        "data": {
-         "version": 2,
-         "imageType": "Regular",
-         "colour": "0",
-         "image": "hdr_dd_220x40.png"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 220 40"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Title",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 33.5
-          },
-          "colour": "ffeef1ff",
-          "justification": "horizontallyCentred verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Value",
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "12 0 176 40"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "list open",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "native_button_hit.png",
-         "offImage": "native_button_hit.png",
-         "buttonId": 1,
-         "numButtonsInGroup": 2,
-         "handleName": "ListOpen",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 220 40"
-       }
-      }
-     ]
-    }
-   },
-   {
     "key": "oscHeaderTable",
     "value": {
      "version": 2,
@@ -10670,7 +10535,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "hdr_dd_580x40.png"
+         "image": "hdr_dd_808x40.png"
         }
        },
        "handle remapping": {
@@ -10683,7 +10548,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 0 580 40"
+        "bounds": "0 0 808 40"
        }
       },
       {
@@ -10720,7 +10585,44 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "12 0 536 40"
+        "bounds": "12 0 784 40"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Type name",
+        "type": "Label",
+        "data": {
+         "version": 1,
+         "textStyle": {
+          "version": 1,
+          "font": {
+           "version": 1,
+           "name": "Titillium Web",
+           "style": "SemiBold",
+           "height": 14.0
+          },
+          "colour": "ffaab2d8",
+          "justification": "left verticallyCentred",
+          "case": "Upper Case"
+         },
+         "type": "Value",
+         "handleName": "TypeName"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "14 1 300 14"
        }
       },
       {
@@ -10749,7 +10651,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 0 580 40"
+        "bounds": "0 0 808 40"
        }
       }
      ]
@@ -10815,7 +10717,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "hdr_dd_580x40.png"
+         "image": "hdr_dd_808x40.png"
         }
        },
        "handle remapping": {
@@ -10828,7 +10730,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 0 580 40"
+        "bounds": "0 0 808 40"
        }
       },
       {
@@ -10865,7 +10767,44 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "12 0 536 40"
+        "bounds": "12 0 784 40"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Type name",
+        "type": "Label",
+        "data": {
+         "version": 1,
+         "textStyle": {
+          "version": 1,
+          "font": {
+           "version": 1,
+           "name": "Titillium Web",
+           "style": "SemiBold",
+           "height": 14.0
+          },
+          "colour": "ffaab2d8",
+          "justification": "left verticallyCentred",
+          "case": "Upper Case"
+         },
+         "type": "Value",
+         "handleName": "TypeName"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "14 1 300 14"
        }
       }
      ]
@@ -11299,119 +11238,6 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Type",
-        "type": "oscHeaderType",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "HdrType"
-         },
-         {
-          "key": "ListOpen",
-          "value": "HdrTypeList"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "131 8 220 40",
-        "additionalInvalidatingHandles": [
-         "HdrOn",
-         "RangedEnabling/4/9/10/Parameter 2946"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Type off Selector face",
-        "type": "Image",
-        "data": {
-         "version": 2,
-         "imageType": "Regular",
-         "colour": "0",
-         "image": "hdr_dd_220x40_off.png"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "131 8 220 40",
-        "additionalInvalidatingHandles": [
-         "HdrOff",
-         "RangedEnabling/4/9/10/Parameter 2946"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Type off Title",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 33.5
-          },
-          "colour": "ffb9bdc9",
-          "justification": "horizontallyCentred verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Value",
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "HdrType"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "143 8 176 40",
-        "additionalInvalidatingHandles": [
-         "HdrOff",
-         "RangedEnabling/4/9/10/Parameter 2946"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
         "name": "Table",
         "type": "oscHeaderTable",
         "data": {
@@ -11425,6 +11251,10 @@
          {
           "key": "Data",
           "value": "HdrSource"
+         },
+         {
+          "key": "TypeName",
+          "value": "HdrType"
          }
         ]
        },
@@ -11434,7 +11264,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "359 8 580 40",
+        "bounds": "131 8 808 40",
         "additionalInvalidatingHandles": [
          "HdrOn",
          "IndexedEnabling/4/10/Parameter 2946"
@@ -11451,7 +11281,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "hdr_dd_580x40_off.png"
+         "image": "hdr_dd_808x40_off.png"
         }
        },
        "handle remapping": {
@@ -11464,7 +11294,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "359 8 580 40",
+        "bounds": "131 8 808 40",
         "additionalInvalidatingHandles": [
          "HdrOff",
          "IndexedEnabling/4/10/Parameter 2946"
@@ -11510,7 +11340,53 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "371 8 536 40",
+        "bounds": "143 8 784 40",
+        "additionalInvalidatingHandles": [
+         "HdrOff",
+         "IndexedEnabling/4/10/Parameter 2946"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Table off Type name",
+        "type": "Label",
+        "data": {
+         "version": 1,
+         "textStyle": {
+          "version": 1,
+          "font": {
+           "version": 1,
+           "name": "Titillium Web",
+           "style": "SemiBold",
+           "height": 14.0
+          },
+          "colour": "ffb9bdc9",
+          "justification": "left verticallyCentred",
+          "case": "Upper Case"
+         },
+         "type": "Value",
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "HdrSource"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "145 9 300 14",
         "additionalInvalidatingHandles": [
          "HdrOff",
          "IndexedEnabling/4/10/Parameter 2946"
@@ -11534,6 +11410,10 @@
          {
           "key": "Data",
           "value": "HdrSource"
+         },
+         {
+          "key": "TypeName",
+          "value": "HdrType"
          }
         ]
        },
@@ -11543,7 +11423,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "359 8 580 40",
+        "bounds": "131 8 808 40",
         "additionalInvalidatingHandles": [
          "HdrOn",
          "RangedEnabling/5/9/10/Parameter 2946"
@@ -11560,7 +11440,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "hdr_dd_580x40_off.png"
+         "image": "hdr_dd_808x40_off.png"
         }
        },
        "handle remapping": {
@@ -11573,7 +11453,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "359 8 580 40",
+        "bounds": "131 8 808 40",
         "additionalInvalidatingHandles": [
          "HdrOff",
          "RangedEnabling/5/9/10/Parameter 2946"
@@ -11619,7 +11499,53 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "371 8 536 40",
+        "bounds": "143 8 784 40",
+        "additionalInvalidatingHandles": [
+         "HdrOff",
+         "RangedEnabling/5/9/10/Parameter 2946"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Source off Type name",
+        "type": "Label",
+        "data": {
+         "version": 1,
+         "textStyle": {
+          "version": 1,
+          "font": {
+           "version": 1,
+           "name": "Titillium Web",
+           "style": "SemiBold",
+           "height": 14.0
+          },
+          "colour": "ffb9bdc9",
+          "justification": "left verticallyCentred",
+          "case": "Upper Case"
+         },
+         "type": "Value",
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "HdrSource"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "145 9 300 14",
         "additionalInvalidatingHandles": [
          "HdrOff",
          "RangedEnabling/5/9/10/Parameter 2946"

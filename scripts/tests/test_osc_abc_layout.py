@@ -266,8 +266,19 @@ class OscAbcLayoutTests(unittest.TestCase):
         self.assertTrue(hdr.get("ignoreMousePresses", False))
         entries = hdr["componentsData"]
         active = {(_data(e), e["componentData"]["type"]): _bounds(e) for e in entries if "HdrOff" not in e["bounds"].get("additionalInvalidatingHandles", [])}
-        self.assertEqual(active[("HdrSource", "oscHeaderTable")], (359, 8, 580, 40))
-        self.assertEqual(active[("HdrSource", "oscHeaderSource")], (359, 8, 580, 40))
+        # ONE dropdown for the type and the source (owner, 2026-12-01): the former SOURCE cell takes over the width of the former TYPE cell (131 .. 939) and shows the type name as its caption
+        self.assertEqual(active[("HdrSource", "oscHeaderTable")], (131, 8, 808, 40))
+        self.assertEqual(active[("HdrSource", "oscHeaderSource")], (131, 8, 808, 40))
+        self.assertNotIn("oscHeaderType", self.defs)
+        self.assertFalse([k for k in active if k[0] == "HdrType"], "no cell of its own for the type on the header")
+        for key in ("oscHeaderTable", "oscHeaderSource"):
+            caption = next(c for c in self.defs[key]["componentsData"] if c["componentData"]["name"] == "Type name")
+            self.assertEqual((caption["componentData"]["type"], caption["componentData"]["data"]["type"], caption["componentData"]["data"]["handleName"]), ("Label", "Value", "TypeName"))
+            face = next(c for c in self.defs[key]["componentsData"] if c["componentData"]["name"] == "Selector face")
+            self.assertEqual(_bounds(face), (0, 0, 808, 40))
+        for name in ("Table", "Source"):
+            entry = next(e for e in entries if e["componentData"]["name"] == name)
+            self.assertIn({"key": "TypeName", "value": "HdrType"}, entry["handle remapping"]["map"])
         self.assertNotIn("oscHeaderBrowse", self.defs)
         self.assertNotIn(("HdrBrowse", "oscHeaderBrowse"), active)
         self.assertEqual(active[("HdrOptions", "oscHeaderOptions")], (947, 8, 83, 40))

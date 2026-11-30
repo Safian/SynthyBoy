@@ -4258,52 +4258,6 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Play Native OSC Osc A first",
-        "type": "NativeActive playOscTypeTitled",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 3273"
-         },
-         {
-          "key": "NativeActiveGate0",
-          "value": "IndexedEnabling/0/2/Parameter 3271"
-         },
-         {
-          "key": "NativeActiveGate1",
-          "value": "IndexedEnabling/1/2/Parameter 3271"
-         },
-         {
-          "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 3870"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Children",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "14 439 200 60",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/1/2/10/Parameter 3270",
-         "IndexedEnabling/0/5/Parameter 2644",
-         "RangedEnabling/0/18/33/Parameter 2643"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
         "name": "Play Native OSC Osc A routing",
         "type": "NativeActive playOscRouteHeader",
         "data": {
@@ -4365,6 +4319,10 @@
           "value": "Parameter 3274"
          },
          {
+          "key": "TypeName",
+          "value": "Parameter 3273"
+         },
+         {
           "key": "NativeActiveGate0",
           "value": "IndexedEnabling/0/2/Parameter 3271"
          },
@@ -4384,7 +4342,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "222 439 200 60",
+        "bounds": "14 439 408 60",
         "additionalInvalidatingHandles": [
          "RangedEnabling/1/2/10/Parameter 3270",
          "IndexedEnabling/0/5/Parameter 2644",
@@ -4412,6 +4370,10 @@
           "value": "Parameter 3274"
          },
          {
+          "key": "TypeName",
+          "value": "Parameter 3273"
+         },
+         {
           "key": "NativeActiveGate0",
           "value": "IndexedEnabling/0/2/Parameter 3271"
          },
@@ -4431,7 +4393,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "222 439 200 60",
+        "bounds": "14 439 408 60",
         "additionalInvalidatingHandles": [
          "RangedEnabling/1/2/10/Parameter 3270",
          "IndexedEnabling/0/5/Parameter 2644",
@@ -4583,52 +4545,6 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Play Native OSC Osc B first",
-        "type": "NativeActive playOscTypeTitled",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 3279"
-         },
-         {
-          "key": "NativeActiveGate0",
-          "value": "IndexedEnabling/0/2/Parameter 3277"
-         },
-         {
-          "key": "NativeActiveGate1",
-          "value": "IndexedEnabling/1/2/Parameter 3277"
-         },
-         {
-          "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 3870"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Children",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "14 439 200 60",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/3/4/10/Parameter 3270",
-         "IndexedEnabling/1/5/Parameter 2644",
-         "RangedEnabling/0/18/33/Parameter 2643"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
         "name": "Play Native OSC Osc B routing",
         "type": "NativeActive playOscRouteHeader",
         "data": {
@@ -4690,6 +4606,10 @@
           "value": "Parameter 3280"
          },
          {
+          "key": "TypeName",
+          "value": "Parameter 3279"
+         },
+         {
           "key": "NativeActiveGate0",
           "value": "IndexedEnabling/0/2/Parameter 3277"
          },
@@ -4709,7 +4629,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "222 439 200 60",
+        "bounds": "14 439 408 60",
         "additionalInvalidatingHandles": [
          "RangedEnabling/3/4/10/Parameter 3270",
          "IndexedEnabling/1/5/Parameter 2644",
@@ -4737,6 +4657,10 @@
           "value": "Parameter 3280"
          },
          {
+          "key": "TypeName",
+          "value": "Parameter 3279"
+         },
+         {
           "key": "NativeActiveGate0",
           "value": "IndexedEnabling/0/2/Parameter 3277"
          },
@@ -4756,7 +4680,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "222 439 200 60",
+        "bounds": "14 439 408 60",
         "additionalInvalidatingHandles": [
          "RangedEnabling/3/4/10/Parameter 3270",
          "IndexedEnabling/1/5/Parameter 2644",
@@ -4908,52 +4832,6 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Play Native OSC Osc C first",
-        "type": "NativeActive playOscTypeTitled",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 3285"
-         },
-         {
-          "key": "NativeActiveGate0",
-          "value": "IndexedEnabling/0/2/Parameter 3283"
-         },
-         {
-          "key": "NativeActiveGate1",
-          "value": "IndexedEnabling/1/2/Parameter 3283"
-         },
-         {
-          "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 3870"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Children",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "14 439 200 60",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/5/6/10/Parameter 3270",
-         "IndexedEnabling/2/5/Parameter 2644",
-         "RangedEnabling/0/18/33/Parameter 2643"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
         "name": "Play Native OSC Osc C routing",
         "type": "NativeActive playOscRouteHeader",
         "data": {
@@ -5015,6 +4893,10 @@
           "value": "Parameter 3286"
          },
          {
+          "key": "TypeName",
+          "value": "Parameter 3285"
+         },
+         {
           "key": "NativeActiveGate0",
           "value": "IndexedEnabling/0/2/Parameter 3283"
          },
@@ -5034,7 +4916,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "222 439 200 60",
+        "bounds": "14 439 408 60",
         "additionalInvalidatingHandles": [
          "RangedEnabling/5/6/10/Parameter 3270",
          "IndexedEnabling/2/5/Parameter 2644",
@@ -5062,6 +4944,10 @@
           "value": "Parameter 3286"
          },
          {
+          "key": "TypeName",
+          "value": "Parameter 3285"
+         },
+         {
           "key": "NativeActiveGate0",
           "value": "IndexedEnabling/0/2/Parameter 3283"
          },
@@ -5081,7 +4967,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "222 439 200 60",
+        "bounds": "14 439 408 60",
         "additionalInvalidatingHandles": [
          "RangedEnabling/5/6/10/Parameter 3270",
          "IndexedEnabling/2/5/Parameter 2644",
@@ -5233,52 +5119,6 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Play Native OSC Osc D first",
-        "type": "NativeActive playOscTypeTitled",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 3291"
-         },
-         {
-          "key": "NativeActiveGate0",
-          "value": "IndexedEnabling/0/2/Parameter 3289"
-         },
-         {
-          "key": "NativeActiveGate1",
-          "value": "IndexedEnabling/1/2/Parameter 3289"
-         },
-         {
-          "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 3870"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Children",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "14 439 200 60",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/7/8/10/Parameter 3270",
-         "IndexedEnabling/3/5/Parameter 2644",
-         "RangedEnabling/0/18/33/Parameter 2643"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
         "name": "Play Native OSC Osc D routing",
         "type": "NativeActive playOscRouteHeader",
         "data": {
@@ -5340,6 +5180,10 @@
           "value": "Parameter 3292"
          },
          {
+          "key": "TypeName",
+          "value": "Parameter 3291"
+         },
+         {
           "key": "NativeActiveGate0",
           "value": "IndexedEnabling/0/2/Parameter 3289"
          },
@@ -5359,7 +5203,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "222 439 200 60",
+        "bounds": "14 439 408 60",
         "additionalInvalidatingHandles": [
          "RangedEnabling/7/8/10/Parameter 3270",
          "IndexedEnabling/3/5/Parameter 2644",
@@ -5387,6 +5231,10 @@
           "value": "Parameter 3292"
          },
          {
+          "key": "TypeName",
+          "value": "Parameter 3291"
+         },
+         {
           "key": "NativeActiveGate0",
           "value": "IndexedEnabling/0/2/Parameter 3289"
          },
@@ -5406,7 +5254,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "222 439 200 60",
+        "bounds": "14 439 408 60",
         "additionalInvalidatingHandles": [
          "RangedEnabling/7/8/10/Parameter 3270",
          "IndexedEnabling/3/5/Parameter 2644",
