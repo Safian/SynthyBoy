@@ -537,7 +537,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "WhenFocussed",
         "boundsType": "Absolute",
-        "bounds": "0 8 332 40"
+        "bounds": "0 8 396 40"
        }
       },
       {
@@ -550,7 +550,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "selector_dropdown_332x40_legacy_40.png"
+         "image": "selector_dropdown_396x40_legacy_40.png"
         }
        },
        "handle remapping": {
@@ -563,7 +563,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 8 332 40"
+        "bounds": "0 8 396 40"
        }
       },
       {
@@ -600,7 +600,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "12 8 288 40"
+        "bounds": "12 8 352 40"
        }
       },
       {
@@ -629,7 +629,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 8 332 40"
+        "bounds": "0 8 396 40"
        }
       }
      ]
