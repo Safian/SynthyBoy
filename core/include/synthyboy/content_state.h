@@ -31,8 +31,8 @@ constexpr int kMaxRemapPoints = 64;
 constexpr int kMaxContentSpectralFilters = 4;    // one drawn spectral filter curve per oscillator (oscN.type = Spectral, GROUPC WP-12)
 constexpr int kMaxContentInstruments = 4;        // one multisample instrument per oscillator (oscN.type = Multisample, GROUPC WP-13)
 constexpr int kMaxContentModCurves = 64;         // one per modulation matrix slot (modNN, G2)
-constexpr float kMaxModSlewMs = 5000.0f;         // RISE / FALL of a modulation connection (GROUPB WP-08)
 constexpr int kMaxModCurvePoints = 100;
+constexpr float kMaxModSlewMs = 5000.0f;         // the longest RISE / FALL time of a modulation connection (modNN.rise / modNN.fall)
 constexpr int kNumMacros = 8;                    // the macros macro.1 .. macro.8
 constexpr int kMaxMacroNameChars = 16;           // the longest macro name, in characters (Unicode code points); see sanitizeMacroName
 constexpr size_t kMaxMacroNameBytes = 4 * kMaxMacroNameChars;   // its UTF-8 bytes (a code point takes at most four)
@@ -122,11 +122,7 @@ struct ContentRemap
 struct ContentModCurve
 {
     int slot = 0; // 1..64
-    std::vector<ContentPoint> points; // 0 or 2 .. kMaxModCurvePoints, ascending x in 0..1 (no points: only the slew below)
-    /** LEGACY (GROUPB WP-08, 13-new-keys.md 4.35): the RISE / FALL of the connection used to be stored here (ms). They are the keys modNN.rise / modNN.fall since REMAINDER
-        item 1 (4.41); the state loader moves a document's values into the keys and clears them, the writer never writes them. Kept so that old documents parse. */
-    float riseMs = 0.0f;
-    float fallMs = 0.0f;
+    std::vector<ContentPoint> points; // 2 .. kMaxModCurvePoints, ascending x in 0..1
 };
 
 struct ContentFilterCurvePoint

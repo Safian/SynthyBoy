@@ -2,12 +2,9 @@
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-#include "synthyboy/fx_types.h"
-#include "synthyboy/modulation.h"
 #include "synthyboy/state.h"
 
 #include <algorithm>
-#include <array>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -15,8 +12,6 @@
 #include <string>
 
 #include "number.h"
-#include "env_lfo/lfo_eval.h"
-#include "voice/param_index.h"
 
 namespace synthyboy
 {
@@ -26,141 +21,17 @@ constexpr const char* kFormatName = "synthyboy-state";
 constexpr int kMaxDepth = 8;
 constexpr size_t kMaxKeyChars = 63;
 
-/** What the parser collected; indexed like paramTable(). Migrations rewrite it before it is applied. */
+/** What the parser collected; indexed like paramTable(). */
 struct Parsed
 {
     double value[kMaxParams] = {};
     bool has[kMaxParams] = {};
-    bool derived[kMaxParams] = {}; // set by a migration, not taken from the document: not counted as applied
     int version = 0;
 
     /** The content section (state version 3): its status, and its data when the caller asked for it (loadStateWithContent). */
     ContentStatus contentStatus = ContentStatus::absent;
     StateContent content;
-
-    /** The three keys of format version 1 ("gain", "waveform", "cutoff"), collected whatever the version says (the key
-        order of a document is free); only a version 1 document is migrated from them. */
-    double legacyValue[3] = {};
-    bool legacyHas[3] = {};
 };
-
-constexpr const char* kLegacyKeys[3] = { "gain", "waveform", "cutoff" };
-
-int legacyIndex (const char* key) noexcept
-{
-    for (int i = 0; i < 3; ++i)
-        if (std::strcmp (key, kLegacyKeys[i]) == 0)
-            return i;
-    return -1;
-}
-
-void setParsed (Parsed& p, uint32_t id, double v) noexcept
-{
-    const int i = findParamIndex (id);
-    if (i >= 0)
-    {
-        p.value[i] = v;
-        p.has[i] = true;
-    }
-}
-
-/** Version 1 -> 2. The three parameters of version 1 became:
-      gain     (dB, -60..6)        -> master.volume  (dB, -60..6): the same unit and range, the value is carried over unchanged
-      waveform (0 Sine, 1 Saw)     -> osc1.wavetable (index 0 = Sine, 1 = Saw: the first two built-in wavetables, same indices)
-      cutoff   (Hz, 20..20000)     -> filter1.cutoff (Hz, 20..20000, same value) and filter1.on = 1 (the old filter was always on) */
-void migrateV1ToV2 (Parsed& p) noexcept
-{
-    if (p.legacyHas[0])
-        setParsed (p, kParamMasterVolume, p.legacyValue[0]);
-    if (p.legacyHas[1])
-        setParsed (p, kParamOsc1Wavetable, p.legacyValue[1] < 0.5 ? 0.0 : 1.0); // v1 knew two values; anything else is the saw
-    if (p.legacyHas[2])
-    {
-        setParsed (p, kParamFilter1Cutoff, p.legacyValue[2]);
-        setParsed (p, kParamFilter1On, 1.0);
-    }
-}
-
-/** Version 2 -> 3. Nothing is renamed or rescaled (the 604 keys of version 3 are appended, every choice list only grew); a document of
-    version 2 loads with each new key at the value it already has in the caller's ParamValues, except the seven fx.order.10 .. 16 that
-    complete the 16-effect permutation: they are written explicitly (identity: slot 10 = effect 9 ... slot 16 = effect 15), so a
-    version 2 patch always runs its nine effects in the order it stored, whatever chain the previous patch had. They are derived
-    values: not counted as applied. */
-void migrateV2ToV3 (Parsed& p) noexcept
-{
-    char key[16];
-    for (int slot = kNumLegacyFxSlots + 1; slot <= kNumFxSlots; ++slot)
-    {
-        std::snprintf (key, sizeof key, "fx.order.%d", slot);
-        const int i = findParamIndex (hashKey (key));
-        if (i >= 0)
-        {
-            p.value[i] = static_cast<double> (slot - 1);
-            p.has[i] = true;
-            p.derived[i] = true;
-        }
-    }
-}
-
-/** Version 3 -> 4 (REFCOMPARE round 3, question 129): the ranges of the EQ gains and of the compressor thresholds and gains grew and `compressor.limit` got a third
-    value; the pool of effect instances stores normalised values, so those are rescaled, and the keys that are new in version 4 are written at their defaults
-    (fxPoolMigrateFromV3, fx_types.h). The plain keys keep their values (a plain dB value means the same in the wider range). */
-void migrateV3ToV4 (Parsed& p) noexcept
-{
-    fxPoolMigrateFromV3 (p.value, p.has, p.derived);
-}
-
-/** Version 4 -> 5: only content.lfo_shapes[].grid_x / grid_y are new (optional); nothing to convert, an older document has no grid and the editor takes its default. */
-void migrateV4ToV5 (Parsed&) noexcept {}
-
-/** A migration upgrades `Parsed` from version `from` to `from + 1` (rename keys, rescale values, ...). Later versions
-    append entries here. */
-using MigrateFn = void (*) (Parsed&) noexcept;
-struct Migration
-{
-    int from;
-    MigrateFn apply;
-};
-constexpr std::array<Migration, 4> kMigrations { { { 1, migrateV1ToV2 }, { 2, migrateV2ToV3 }, { 3, migrateV3ToV4 }, { 4, migrateV4ToV5 } } };
-
-void migrate (Parsed& parsed) noexcept
-{
-    for (int v = parsed.version; v < kStateVersion; ++v)
-        for (const auto& m : kMigrations)
-            if (m.from == v)
-                m.apply (parsed);
-}
-
-/** REMAINDER item 1 (13-new-keys.md 4.41): the RISE / FALL of a modulation slot used to be stored in the slot's record of content.mod_curves ("rise" / "fall", ms,
-    GROUPB WP-08). They are the keys modNN.rise / modNN.fall now. A document that still holds them gets the values written into the keys (unless the document states the
-    key itself), the record loses them and is dropped when it holds no points: the sound is the one of the old document, a save writes the keys only. */
-void migrateSlewRecords (Parsed& p) noexcept
-{
-    char key[24];
-    auto& records = p.content.modCurves;
-    for (auto it = records.begin(); it != records.end();)
-    {
-        if (it->slot >= 1 && it->slot <= kNumModSlots)
-        {
-            const float legacy[2] = { it->riseMs, it->fallMs };
-            const char* const names[2] = { "rise", "fall" };
-            for (int q = 0; q < 2; ++q)
-            {
-                std::snprintf (key, sizeof key, "mod%02d.%s", it->slot, names[q]);
-                const int i = findParamIndex (hashKey (key));
-                if (i >= 0 && legacy[q] > 0.0f && ! p.has[i])
-                {
-                    p.value[i] = static_cast<double> (legacy[q]);
-                    p.has[i] = true;
-                    p.derived[i] = true;
-                }
-            }
-        }
-        it->riseMs = 0.0f;
-        it->fallMs = 0.0f;
-        it = it->points.empty() ? records.erase (it) : it + 1;
-    }
-}
 
 class Parser
 {
@@ -224,7 +95,6 @@ public:
                 }
                 else if (! truncated && std::strcmp (key, "content") == 0)
                 {
-                    // whether a version 1 / 2 document may carry it is decided in the loader (the version key can come later)
                     if (! parseContentSection (out))
                         return false;
                 }
@@ -889,8 +759,6 @@ private:
                         h = true;
                         if (std::strcmp (k, "slot") == 0) return readInt (mc.slot, vd);
                         if (std::strcmp (k, "points") == 0) return readPoints (mc.points, static_cast<size_t> (kMaxModCurvePoints), vd, false);
-                        if (std::strcmp (k, "rise") == 0) return readFloat (mc.riseMs, vd);   // GROUPB WP-08
-                        if (std::strcmp (k, "fall") == 0) return readFloat (mc.fallMs, vd);
                         h = false;
                         return true;
                     });
@@ -981,30 +849,17 @@ private:
             skipWs();
 
             int index = -1;
-            int legacy = -1;
             if (! truncated)
-            {
                 if (const auto* info = findParamByKey (key))
                     index = static_cast<int> (info - paramTable());
-                else
-                    legacy = legacyIndex (key);
-            }
 
-            if ((index >= 0 || legacy >= 0) && p < end && (*p == '-' || (*p >= '0' && *p <= '9')))
+            if (index >= 0 && p < end && (*p == '-' || (*p >= '0' && *p <= '9')))
             {
                 double v = 0.0;
                 if (! parseNumber (v))
                     return false;
-                if (index >= 0)
-                {
-                    out.value[index] = v; // duplicate keys: the last one wins
-                    out.has[index] = true;
-                }
-                else
-                {
-                    out.legacyValue[legacy] = v;
-                    out.legacyHas[legacy] = true;
-                }
+                out.value[index] = v; // duplicate keys: the last one wins
+                out.has[index] = true;
             }
             else if (! skipValue (2))
             {
@@ -1486,112 +1341,9 @@ int applyParsed (const Parsed& parsed, ParamValues& inOut) noexcept
         const double hi = static_cast<double> (info.max);
         const double v = parsed.value[i];
         inOut.plain[i] = constrainValue (info, static_cast<float> (v < lo ? lo : (v > hi ? hi : v)));
-        if (! parsed.derived[i])
-            ++applied;
+        ++applied;
     }
     return applied;
-}
-
-// Link the end of the legacy playback interval to its restart value. Keep an
-// interpolated restart point fixed if editing the closing segment would move it.
-void migrateLfoSeam (ContentLfoShape& shape, const ParamValues& values)
-{
-    if (shape.lfo < 1 || shape.lfo > kMaxContentLfoShapes || shape.points.size() < 2)
-        return;
-    const auto& ix = own::paramIndex().lfo[shape.lfo - 1];
-    if (values.plain[ix.shape] != kLfoShapeCustom)
-        return;
-    const int mode = static_cast<int> (values.plain[ix.syncType]);
-    if (mode == 2 || mode == 3) // envelope and sustain envelope have no repeating segment
-        return;
-    const float phase = values.plain[ix.phase] / 360.0f;
-    if ((mode == 4 && phase >= 1.0f) || (mode == 5 && phase <= 1.0e-4f))
-        return; // zero loop length, or the engine's non-wrapping loop-and-hold setting
-    const float start = mode == 4 ? phase : 0.0f;
-    const float end = mode == 5 ? phase : 1.0f;
-    if (start == 0.0f && end == 1.0f)
-        shape.linkCycleEnds = true;
-    else
-        shape.linkLoopEnds = true;
-
-    const int dir = static_cast<int> (values.plain[ix.direction]);
-    const float swing = values.plain[ix.swing] * 0.01f;
-    const float from = own::lfoShapePhase (start, swing, dir);
-    const float to = own::lfoShapePhase (end, swing, dir);
-    if (from == to)
-        return; // e.g. ping-pong already returns to its starting ordinate
-
-    auto& pts = shape.points;
-    own::CompiledShape compiled;
-    own::ContentHub::compileLfoShape (shape, compiled);
-    // Where several nodes represent a vertical step, the restart takes the
-    // outgoing side. Approaching from the left reads the first duplicate.
-    const auto lower = [&] (float x) { return std::lower_bound (pts.begin(), pts.end(), x,
-        [] (const ContentPoint& p, float pos) { return p.x < pos; }); };
-    const auto upper = [&] (float x) { return std::upper_bound (pts.begin(), pts.end(), x,
-        [] (float pos, const ContentPoint& p) { return pos < p.x; }); };
-    // The compiler pins the outer x coordinates to 0 and 1. Consult those
-    // effective coordinates for legacy documents whose endpoints were inset.
-    const auto& fixed = compiled.fixed;
-    float y = fixed.evaluate (from);
-    // At a vertical step the restarted traversal reads its outgoing side.
-    if (dir == 1 || (dir == 2 && own::lfoSwing (start, swing) >= 0.5f))
-        for (size_t i = 0; i < fixed.numPoints; ++i)
-            if (fixed.points[i].x == from)
-            {
-                y = fixed.points[i].y;
-                break;
-            }
-    bool alreadyJoined = fixed.evaluate (to) == y;
-    for (size_t i = 0; alreadyJoined && i < fixed.numPoints; ++i)
-        if (fixed.points[i].x == to && fixed.points[i].y != y)
-            alreadyJoined = false;
-    if (alreadyJoined)
-        return;
-    pts.front().x = 0.0f;
-    pts.back().x = 1.0f;
-    const auto source = lower (from);
-    auto first = lower (to);
-    auto last = upper (to);
-    if (first != last)
-    {
-        // If the source lies inside the adjacent segment, changing this endpoint
-        // changes that source by interpolation too. Anchor it to the old value.
-        if (source != pts.begin() && source != pts.end() && source->x != from &&
-            (source == first || source - 1 == first))
-        {
-            if (pts.size() < kMaxLfoShapePoints)
-            {
-                if (shape.loopPoint >= 0 && shape.loopPoint >= source - pts.begin())
-                    ++shape.loopPoint;
-                pts.insert (source, ContentPoint (from, y));
-                first = lower (to);
-                last = upper (to);
-            }
-            else
-            {
-                // Both seam positions are in the final/initial segment and no
-                // spare slot remains. Match its other endpoint to close the seam.
-                (source == first ? source - 1 : source)->y = y;
-            }
-        }
-        for (auto it = first; it != last; ++it)
-            it->y = y;
-        return;
-    }
-    if (pts.size() < kMaxLfoShapePoints)
-    {
-        if (shape.loopPoint >= 0 && shape.loopPoint >= first - pts.begin())
-            ++shape.loopPoint;
-        pts.insert (first, ContentPoint (to, y));
-    }
-    else
-    {
-        // No room for a point at the interior closing phase. Flatten only its
-        // containing segment; all nodes and modulation records stay in place.
-        if (first != pts.end()) first->y = y;
-        if (first != pts.begin()) (first - 1)->y = y;
-    }
 }
 
 /** The loader behind loadState () (contentOut == nullptr: nothing is allocated, a content section is validated as JSON and skipped)
@@ -1618,23 +1370,16 @@ LoadResult loadImpl (const void* data, size_t size, ParamValues& inOut, StateCon
             return result;
 
         result.version = parsed.version;
-        migrate (parsed);
-        if (contentOut != nullptr && parsed.version >= 3 && parsed.contentStatus == ContentStatus::ok)
-            migrateSlewRecords (parsed);
+        if (parsed.version < kStateVersion) // only the current version is read (a newer one is applied as far as it is known)
+            return result;
         result.applied = applyParsed (parsed, inOut);
         result.status = parsed.version > kStateVersion ? LoadStatus::newer_version : LoadStatus::ok;
 
-        // a content section belongs to version 3 and later; an older document has none (whatever a stray key says)
-        result.content = parsed.version >= 3 ? parsed.contentStatus : ContentStatus::absent;
+        result.content = parsed.contentStatus;
         if (contentOut != nullptr)
         {
             if (result.content == ContentStatus::ok)
-            {
-                if (parsed.version < 6)
-                    for (auto& shape : parsed.content.lfoShapes)
-                        migrateLfoSeam (shape, inOut);
                 *contentOut = std::move (parsed.content);
-            }
             else
                 contentOut->clear();
         }
@@ -1655,20 +1400,5 @@ LoadResult loadState (const void* data, size_t size, ParamValues& inOut) noexcep
 LoadResult loadStateWithContent (const void* data, size_t size, ParamValues& inOut, StateContent& contentInOut) noexcept
 {
     return loadImpl (data, size, inOut, &contentInOut);
-}
-
-int migrateLegacyParam (const char* key, double value, ParamValues& inOut) noexcept
-{
-    if (key == nullptr || std::isnan (value))
-        return 0;
-    const int li = legacyIndex (key);
-    if (li < 0)
-        return 0;
-
-    Parsed parsed;
-    parsed.legacyValue[li] = value;
-    parsed.legacyHas[li] = true;
-    migrateV1ToV2 (parsed);
-    return applyParsed (parsed, inOut);
 }
 } // namespace synthyboy

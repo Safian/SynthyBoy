@@ -11,9 +11,8 @@
 
 namespace synthyboy
 {
-/** Version of the host chunk and the nested state in .sbpreset. Version 5 added the
-    editor grid. Version 6 stores independent full-cycle/interior-loop link choices
-    and stops reapplying the legacy seam migration to subsequently saved shapes. */
+/** Version of the host chunk and the nested state in .sbpreset. Only this version is read (an older document is `invalid`; a newer one
+    is applied as far as it is known). */
 constexpr int kStateVersion = 6;
 
 /** Largest accepted state document. */
@@ -39,7 +38,7 @@ enum class LoadStatus
 /** What happened to the additive `content` section of a document (state version 3, content_state.h). */
 enum class ContentStatus
 {
-    absent,   // no content section (every document older than version 3)
+    absent,   // no content section
     ok,       // parsed, validated and handed to the caller (loadStateWithContent)
     rejected, // present but outside the caps / ranges: dropped as a whole, the parameters were still applied
     ignored   // present but not parsed: loadState () without a StateContent
@@ -48,12 +47,12 @@ enum class ContentStatus
 struct LoadResult
 {
     LoadStatus status = LoadStatus::invalid;
-    int applied = 0; // number of distinct parameters taken from the document (parameters the migrations derive are not counted)
+    int applied = 0; // number of distinct parameters taken from the document
     int version = 0; // version found in the document (0 if none)
     ContentStatus content = ContentStatus::absent;
 };
 
-/** Deterministic text: {"format":"synthyboy-state","version":4,"params":{"master.volume":-12,...}}, parameters in table order,
+/** Deterministic text: {"format":"synthyboy-state","version":6,"params":{"master.volume":-12,...}}, parameters in table order,
     floats as "%.9g" (locale independent), no white space. Allocates: not for the audio thread. */
 std::string saveState (const ParamValues& values);
 
@@ -64,18 +63,13 @@ std::string saveState (const ParamValues& values, const StateContent& content);
 
 /** Parses a state document into inOut. Bounded (kMaxStateBytes, small nesting), never reads outside [data, data+size),
     never throws, never allocates. Unknown keys are ignored, missing parameters keep their value in inOut, values are
-    clamped to the range and snapped (stepped/interval). On `invalid` and `empty` inOut is left unchanged. A version 1
-    document (the three keys gain, waveform, cutoff) is migrated, see core/src/state.cpp (migrateV1ToV2); `applied`
-    counts the parameters of version 2 that were set (a v1 cutoff sets filter1.cutoff and filter1.on). */
+    clamped to the range and snapped (stepped/interval). On `invalid` and `empty` inOut is left unchanged. A document of
+    a version below kStateVersion is `invalid`. `applied` counts the parameters that were set. */
 LoadResult loadState (const void* data, size_t size, ParamValues& inOut) noexcept;
 
 /** loadState () that also takes the `content` section. Allocates (only for the content), never throws (an allocation failure is
     `invalid`). On ok / newer_version contentInOut is replaced by the document's section, or cleared if there is none or it is
     rejected (a loaded document is a whole patch: the content of the previous one must not leak into it); on invalid / empty it is
-    left unchanged. A version 1 or 2 document has no content section. Not for the audio thread. */
+    left unchanged. Not for the audio thread. */
 LoadResult loadStateWithContent (const void* data, size_t size, ParamValues& inOut, StateContent& contentInOut) noexcept;
-
-/** The migration of one parameter of format version 1 ("gain", "waveform", "cutoff"), for state of older shells that is not
-    a state document (the spike's XML blob). Returns the number of version 2 parameters set (0 for an unknown key). */
-int migrateLegacyParam (const char* key, double value, ParamValues& inOut) noexcept;
 } // namespace synthyboy

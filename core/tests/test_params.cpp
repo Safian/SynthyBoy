@@ -133,7 +133,7 @@ TEST (table_sanity)
     CHECK (findParamByKey ("nope") == nullptr);
     CHECK (findParamByKey (nullptr) == nullptr);
     CHECK_EQ (findParamIndex (0u), -1);
-    CHECK (findParamByKey ("gain") == nullptr); // the keys of format version 1 are gone (migration: core/src/state.cpp)
+    CHECK (findParamByKey ("gain") == nullptr); // the keys of the first format are gone
 }
 
 TEST (choice_names_match_the_range)

@@ -1,6 +1,6 @@
 // SynthyBoy - core tests: the grid of the LFO shape editor stored with the LFO (state version 5, format change F2 of the pre-release list): "grid_x" / "grid_y" in an entry of content.lfo_shapes.
-// Round trip, the exact text, a document of version 4 (no grid: loads with the grid 0 = the editor's default), values that are no grid, a document of a LATER version with fields this reader does not know
-// (what a version 4 reader does with "grid_x" / "grid_y": it skips them like any unknown key, the shape is read in full), the same through an .sbpreset.
+// Round trip, the exact text, values that are no grid, a document of a LATER version with fields this reader does not know
+// (the unknown keys are skipped like any unknown key, the shape is read in full), the same through an .sbpreset.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
@@ -72,26 +72,6 @@ TEST (lfo_grid_not_stored_when_zero)
     CHECK (text.find ("\"loop_point\":1,\"points\":[") != std::string::npos);
 }
 
-TEST (lfo_grid_old_document_loads_with_the_default_grid)
-{
-    // a version 4 document: what the plugin wrote before this change (no grid keys, "version":4)
-    const std::string v5 = saveState (ParamValues::defaults(), contentWithGrid (16, 4));
-    std::string v4 = replaceAll (v5, "\"version\":" + std::to_string (kStateVersion), "\"version\":4");
-    v4 = replaceAll (v4, ",\"grid_x\":16,\"grid_y\":4", "");
-    CHECK (v4.find ("grid_") == std::string::npos);
-    ParamValues out = ParamValues::defaults();
-    StateContent c;
-    const LoadResult r = loadStateWithContent (v4.data(), v4.size(), out, c);
-    CHECK (r.status == LoadStatus::ok);
-    CHECK_EQ (r.version, 4);
-    CHECK_EQ (c.lfoShapes.size(), static_cast<size_t> (1));
-    CHECK_EQ (c.lfoShapes[0].gridX, 0);   // 0 = not stored: the editor takes its default grid (the grid the points lie on, else 8)
-    CHECK_EQ (c.lfoShapes[0].gridY, 0);
-    CHECK_EQ (c.lfoShapes[0].points.size(), static_cast<size_t> (3));
-    CHECK_EQ (c.lfoShapes[0].loopPoint, 1);
-    CHECK (c.lfoShapes[0].smooth);
-}
-
 TEST (lfo_grid_values_that_are_no_grid)
 {
     const std::string v5 = saveState (ParamValues::defaults(), contentWithGrid (16, 4));
@@ -115,7 +95,6 @@ TEST (lfo_grid_values_that_are_no_grid)
 TEST (lfo_grid_later_version_with_unknown_fields_is_read_soft)
 {
     // a document of version 6 that has fields this reader does not know, in the entry and around it: the status is newer_version, what is known is read (the shape, the grid), the rest is skipped. A
-    // version 4 reader meets the same thing with "grid_x" / "grid_y" (unknown to it): it skips the two keys the way this one skips "grid_z".
     const std::string v5 = saveState (ParamValues::defaults(), contentWithGrid (16, 4));
     std::string text = replaceAll (v5, "\"version\":" + std::to_string (kStateVersion), "\"version\":" + std::to_string (kStateVersion + 1));
     text = replaceAll (text, "\"grid_y\":4,", "\"grid_y\":4,\"grid_z\":7,\"future\":{\"a\":[1,2,3]},");
@@ -148,11 +127,4 @@ TEST (lfo_grid_in_a_preset)
     CHECK_EQ (c.lfoShapes.size(), static_cast<size_t> (1));
     CHECK_EQ (c.lfoShapes[0].gridX, 12);
     CHECK_EQ (c.lfoShapes[0].gridY, 6);
-    // a preset of the first release candidates (state version 4) has none
-    std::string old = replaceAll (text, "\"version\":" + std::to_string (kStateVersion), "\"version\":4");
-    old = replaceAll (old, ",\"grid_x\":12,\"grid_y\":6", "");
-    StateContent c2;
-    const LoadResult r2 = loadPreset (old.data(), old.size(), metaOut, values, c2);
-    CHECK (r2.status == LoadStatus::ok);
-    CHECK_EQ (c2.lfoShapes[0].gridX, 0);
 }

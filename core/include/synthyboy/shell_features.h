@@ -117,7 +117,7 @@ struct ShellState
 
 enum class ShellStatus : uint8_t
 {
-    absent,   // the document has no shell section (a preset, an older state): the output is left untouched
+    absent,   // the document has no shell section (a preset): the output is left untouched
     ok,       // parsed
     rejected, // present but outside the caps: dropped as a whole (output cleared)
     invalid   // the document is not parseable JSON up to the section: output untouched

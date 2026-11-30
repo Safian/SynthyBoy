@@ -152,9 +152,9 @@ TEST (names_that_need_escaping_survive_and_dirty_ones_are_cleaned_both_ways)
     CHECK (load (withContentText ("{\"macro_names\":[]}")).noMacroNames());
 }
 
-TEST (a_document_before_the_names_loads_with_the_default_names_and_a_load_replaces_the_names)
+TEST (a_document_without_names_loads_with_the_default_names_and_a_load_replaces_the_names)
 {
-    // the document of the code before this change: no member
+    // a document without the member
     const std::string old = saveState (ParamValues::defaults());
     ParamValues v = ParamValues::defaults();
     StateContent c;
@@ -171,9 +171,9 @@ TEST (a_document_before_the_names_loads_with_the_default_names_and_a_load_replac
     const std::string bad = withContentText ("{\"macro_names\":[\"Keep\"],\"lfo_shapes\":\"nope\"}");
     CHECK (loadStateWithContent (bad.data(), bad.size(), v, c).content == ContentStatus::rejected);
     CHECK (c.noMacroNames());
-    // version 1 and 2 documents have no content section: a stray member is not taken
+    // a document of an older version is refused as a whole
     const std::string v2 = withContentText ("{\"macro_names\":[\"Stray\"]}", 2);
-    CHECK (loadStateWithContent (v2.data(), v2.size(), v, c).content == ContentStatus::absent);
+    CHECK (loadStateWithContent (v2.data(), v2.size(), v, c).status == LoadStatus::invalid);
     CHECK (c.noMacroNames());
     // loadState () (no content wanted) skips the section and says so
     const std::string named = withContentText ("{\"macro_names\":[\"Cutoff\"]}");

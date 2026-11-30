@@ -224,10 +224,10 @@ TEST (fxi_slots_survive_a_state_round_trip)
     for (size_t i = 0; i < paramCount(); ++i)
         CHECK (std::fabs (loaded.plain[i] - values.plain[i]) <= 1.0e-6f);
 
-    // a state without the keys (every older document) leaves the pool empty
-    ParamValues older = ParamValues::defaults();
-    const std::string small = "{\"format\":\"synthyboy-state\",\"version\":3,\"params\":{\"master.volume\":-3}}";
-    CHECK (loadState (small.data(), small.size(), older).status == LoadStatus::ok);
+    // a state without the keys leaves the pool empty
+    ParamValues small0 = ParamValues::defaults();
+    const std::string small = "{\"format\":\"synthyboy-state\",\"version\":6,\"params\":{\"master.volume\":-3}}";
+    CHECK (loadState (small.data(), small.size(), small0).status == LoadStatus::ok);
     for (int s = 0; s < kNumFxInstances; ++s)
-        CHECK_EQ (older.plain[fxInstanceKeys (s).type], 0.0f);
+        CHECK_EQ (small0.plain[fxInstanceKeys (s).type], 0.0f);
 }

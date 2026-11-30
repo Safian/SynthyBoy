@@ -406,7 +406,7 @@ TEST (library_item_formats_formula_examples_fx_rack_and_lfo_shape)
     CHECK_EQ (applyFxRackPreset ("{\"format\":\"nope\"}", b), 0);
     // a foreign key and an out of range value in an item: skipped / clamped
     ParamValues c = ParamValues::defaults();
-    CHECK_EQ (applyFxRackPreset ("{\"format\":\"synthyboy-fx-rack\",\"version\":1,\"values\":{\"osc1.level\":5,\"reverb.mix\":1e9,\"nonsense.key\":1}}", c), 1);
+    CHECK_EQ (applyFxRackPreset ("{\"format\":\"synthyboy-fx-rack\",\"version\":2,\"values\":{\"osc1.level\":5,\"reverb.mix\":1e9,\"nonsense.key\":1}}", c), 1);
     CHECK_EQ (getKey (c, "reverb.mix"), findParamByKey ("reverb.mix")->max);
     CHECK_EQ (getKey (c, "osc1.level"), getKey (ParamValues::defaults(), "osc1.level"));
 

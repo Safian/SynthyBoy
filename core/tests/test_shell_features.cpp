@@ -247,7 +247,7 @@ TEST (shell_section_absent_and_bad)
     CHECK (loadShellSection (junk.data(), junk.size(), s) == ShellStatus::invalid);
 
     // too many entries: dropped as a whole
-    std::string big = "{\"format\":\"synthyboy-state\",\"version\":3,\"params\":{},\"shell\":{\"midi_cc\":[";
+    std::string big = "{\"format\":\"synthyboy-state\",\"version\":6,\"params\":{},\"shell\":{\"midi_cc\":[";
     for (int i = 0; i < 200; ++i)
         big += std::string (i ? "," : "") + "{\"cc\":21,\"key\":\"filter1.cutoff\"}";
     big += "],\"locks\":[]}}";

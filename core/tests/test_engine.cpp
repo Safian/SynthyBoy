@@ -88,11 +88,11 @@ TEST (state_version_2_loads_and_sounds)
         return;
     CHECK (setOwnVoiceCountAlpha (*engine, 0.5f)); // false for any engine but the own one
 
-    static const char kV2[] = "{\"format\":\"synthyboy-state\",\"version\":2,\"params\":{\"master.volume\":-6,\"osc1.wavetable\":0,\"filter1.cutoff\":8000}}";
+    static const char kState[] = "{\"format\":\"synthyboy-state\",\"version\":6,\"params\":{\"master.volume\":-6,\"osc1.wavetable\":0,\"filter1.cutoff\":8000}}";
     ParamValues values = ParamValues::defaults();
-    const LoadResult loaded = loadState (kV2, sizeof (kV2) - 1, values);
+    const LoadResult loaded = loadState (kState, sizeof (kState) - 1, values);
     CHECK (loaded.status == LoadStatus::ok);
-    CHECK_EQ (loaded.version, 2);
+    CHECK_EQ (loaded.version, kStateVersion);
     for (size_t i = 0; i < paramCount(); ++i)
         engine->setParam (static_cast<uint32_t> (i), values.plain[i]);
     engine->prepare (kSampleRate, 512, Quality {});

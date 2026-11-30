@@ -107,18 +107,13 @@ TEST (preset_empty_author_rule)
     CHECK_EQ (readEmpty.author, "");
 }
 
-TEST (preset_backward_compatibility_with_raw_state)
+TEST (preset_refuses_a_raw_state_document)
 {
-    // A raw synthyboy-state document loaded via loadPreset should parse cleanly and produce Init default metadata
-    const ParamValues orig = ParamValues::defaults();
-    const std::string rawState = saveState (orig);
-
+    // only the .sbpreset container is a preset: a raw synthyboy-state document is not
+    const std::string rawState = saveState (ParamValues::defaults());
     PresetMeta meta;
     ParamValues loaded = ParamValues::defaults();
-    const LoadResult res = loadPreset (rawState.data(), rawState.size(), meta, loaded);
-    CHECK (res.status == LoadStatus::ok);
-    CHECK_EQ (meta.name, "Init");
-    CHECK_EQ (meta.license, "CC0-1.0");
+    CHECK (loadPreset (rawState.data(), rawState.size(), meta, loaded).status == LoadStatus::invalid);
 }
 
 TEST (preset_hostile_input)

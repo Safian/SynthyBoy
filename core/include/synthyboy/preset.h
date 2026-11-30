@@ -35,7 +35,7 @@ struct PresetEntry
 };
 
 /** Deterministic text of a .sbpreset container:
-    {"format":"synthyboy-preset","version":1,"meta":{...},"state":{"format":"synthyboy-state","version":3,"params":{...}}} */
+    {"format":"synthyboy-preset","version":1,"meta":{...},"state":{"format":"synthyboy-state","version":6,"params":{...}}} */
 std::string savePreset (const PresetMeta& meta, const ParamValues& values);
 
 /** The same with the \`content\` section of state version 3 (custom LFO shapes, content references, ...) inside the state object. */
@@ -48,8 +48,7 @@ std::string savePreset (const PresetMeta& meta, const ParamValues& values, const
     Returns true if metadata was found and valid. */
 bool readPresetMeta (const void* data, size_t size, PresetMeta& metaOut) noexcept;
 
-/** Parses a complete preset document (.sbpreset), extracting metadata and parameter values.
-    Also accepts a raw state document (format: synthyboy-state) for backward compatibility, populating default metadata. */
+/** Parses a complete preset document (.sbpreset), extracting metadata and parameter values. */
 LoadResult loadPreset (const void* data, size_t size, PresetMeta& metaOut, ParamValues& valuesOut) noexcept;
 
 /** loadPreset () that also takes the content section (see loadStateWithContent for the rules). */

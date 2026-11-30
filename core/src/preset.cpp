@@ -499,11 +499,6 @@ LoadResult loadPresetImpl (const void* data, size_t size, PresetMeta& metaOut, P
         return res;
     }
 
-    // Fallback: check if the document is a raw synthyboy-state document
-    res = contentOut != nullptr ? loadStateWithContent (data, size, valuesOut, *contentOut) : loadState (data, size, valuesOut);
-    if (res.status == LoadStatus::ok || res.status == LoadStatus::newer_version)
-        metaOut = PresetMeta::initDefault();
-
     return res;
 }
 } // namespace

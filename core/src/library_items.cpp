@@ -218,7 +218,7 @@ int applyFxRackPreset (const std::string& json, ParamValues& values)
         return 0;
     ++i;
 
-    // what the document states, by table index (the migration of version 1 needs all of it before anything is written)
+    // what the document states, by table index
     std::vector<double> value (paramCount(), 0.0);
     std::vector<char> inDocument (paramCount(), 0);
     const char* const dataBegin = json.data();
@@ -262,43 +262,24 @@ int applyFxRackPreset (const std::string& json, ParamValues& values)
         i = next + 1;
     }
 
-    // version 1 (no "version" member counts as 1): the pool values of the EQ and the compressor were stored in the ranges of state version 3 (fxPoolMigrateFromV3)
-    int version = 1;
+    // only the current version of the item is read
+    int version = 0;
     if (const size_t at = json.find ("\"version\""); at != std::string::npos && at < block)
         if (const size_t colon = json.find (':', at); colon != std::string::npos)
             version = static_cast<int> (std::strtol (json.c_str() + colon + 1, nullptr, 10));
+    if (version != 2)
+        return 0;
     const size_t count = paramCount();
-    std::unique_ptr<bool[]> hasArr (new bool[count]), derivedArr (new bool[count]);
-    for (size_t k = 0; k < count; ++k)
-    {
-        hasArr[k] = inDocument[k] != 0;
-        derivedArr[k] = false;
-    }
-    if (version < 2)
-    {
-        // a slot whose type the document does not state keeps the type of `values`
-        for (int slot = 0; slot < kNumFxInstances; ++slot)
-        {
-            const int t = fxInstanceKeys (slot).type;
-            if (t >= 0 && ! hasArr[static_cast<size_t> (t)])
-            {
-                value[static_cast<size_t> (t)] = static_cast<double> (values.plain[static_cast<size_t> (t)]);
-                hasArr[static_cast<size_t> (t)] = true;
-            }
-        }
-        fxPoolMigrateFromV3 (value.data(), hasArr.get(), derivedArr.get());
-    }
 
     int taken = 0;
     const ParamInfo* table = paramTable();
     for (size_t k = 0; k < count; ++k)
     {
-        if (! inDocument[k] && ! (derivedArr[k] && hasArr[k]))
+        if (! inDocument[k])
             continue;
         const ParamInfo& info = table[k];
         values.plain[k] = static_cast<float> (std::max (static_cast<double> (info.min), std::min (static_cast<double> (info.max), value[k])));
-        if (inDocument[k])
-            ++taken;
+        ++taken;
     }
     return taken;
 }
