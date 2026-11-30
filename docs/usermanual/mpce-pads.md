@@ -162,8 +162,8 @@ The modulation matrix allows routing **Poly Aftertouch** (source choice 38) to a
 
 For quick jamming without editing the modulation matrix, SynthyBoy includes a built-in shell pressure layer ([docs/MPC.md, "Pad pressure"](../MPC.md#pad-pressure); [shell-mpc/pad_pressure.h](../../shell-mpc/pad_pressure.h)):
 - **Controls on Master Page (Main side, VOICES block):**
-  - **PAD PRESS:** Toggle switch (parameter index 2673, `Pad Pressure`, values `Off` / `On`). Default is **OFF**.
-  - **PAD %:** Amount knob (parameter index 2674, `Pad Pressure Amount`, range 0 to 100%). Default is **35%** (providing approximately one octave of cutoff opening at full pressure).
+  - **PAD PRESS:** Toggle switch (parameter index 2641, `Pad Pressure`, values `Off` / `On`). Default is **OFF**.
+  - **PAD %:** Amount knob (parameter index 2642, `Pad Pressure Amount`, range 0 to 100%). Default is **35%** (providing approximately one octave of cutoff opening at full pressure).
 - **Target:** Modulates the cutoff of **Filter 1 ONLY** (not Filter 2, oscillators, or effects).
 - **Depth:** Up to +36 semitones of cutoff offset at 100% amount and maximum pressure.
 - **Smoothing:** Pressure values are smoothed using a one-pole low-pass filter with a 12 ms time constant (`core/engine-own/voice/voice.cpp:704`) to eliminate stepping and zipper noise.
@@ -174,7 +174,7 @@ For quick jamming without editing the modulation matrix, SynthyBoy includes a bu
 
 ## 6. How Factory Presets Use Pad Pressure
 
-Of the 136 factory presets included with SynthyBoy (112 initial presets plus 24 from sound set batch 1), **65 presets** carry an integrated `Poly Aftertouch -> Filter 1 Cutoff` route in their modulation matrix (and 66 presets in total route Poly Aftertouch; [docs/MPC.md](../MPC.md)):
+Of the 184 factory presets included with SynthyBoy, **96 presets** carry an integrated `Poly Aftertouch -> Filter 1 Cutoff` route in their modulation matrix (and 98 presets in total route Poly Aftertouch; [docs/MPC.md](../MPC.md)):
 
 ### Preset Categories and Calibration Amounts
 
@@ -283,7 +283,7 @@ A expressive solo lead where finger pressure controls both filter brightness and
   - **Amount:** `+35%`
 - **Modulation Slot 3:**
   - **Source:** `Poly Aftertouch` (choice 38)
-  - **Target:** `Osc 1 Morph`
+  - **Target:** `Osc 1 Morph Amount`
   - **Amount:** `+40%`
 - **Base Patch Settings:**
   - Oscillator A: Wavetable with vocal or saw harmonics, Unison set to 5 voices, Detune knob set to a modest 10%.
@@ -303,7 +303,7 @@ A warm ambient chord pad that demonstrates true per-voice polyphonic aftertouch:
   - **Amount:** `+60%`
 - **Modulation Slot 2:**
   - **Source:** `Poly Aftertouch` (choice 38)
-  - **Target:** `Reverb Send` (or Reverb Mix)
+  - **Target:** `Reverb Mix`
   - **Amount:** `+35%`
 - **Base Patch Settings:**
   - Oscillator A: Wavetable that transitions from warm analog saw at Frame 0 to crystalline bells/glass at Frame 100. WT Pos knob at 0.
@@ -355,7 +355,7 @@ An experimental performance effect where pad pressure pushes an echo buffer into
   - FX Rack: Delay enabled, Time 3/16, Feedback 30%, Mix 40%.
   - LFO 1: Sine wave, Rate 1.5 Hz, routed to Oscillator Pitch or Delay Time offset in Slot 1.
 - **What You Hear:**
-  Under normal playing, notes produce standard rhythmic, clean stereo repeats. Digging hard into the pad immediately pushes the delay feedback past 100% into roaring analog tape self-oscillation while simultaneously accelerating the pitch flutter rate. Easing finger pressure instantly pulls the delay back below unity, letting the feedback wash decay naturally.
+  Under normal playing, notes produce standard rhythmic, clean stereo repeats. Digging hard into the pad immediately pushes the delay feedback up to +100% (the top of its range) into roaring analog tape self-oscillation while simultaneously accelerating the pitch flutter rate. Easing finger pressure instantly pulls the delay back below unity, letting the feedback wash decay naturally.
 
 ---
 
