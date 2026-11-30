@@ -8,7 +8,7 @@ Ez a szabály a teljes `components/` könyvtárra és minden alkönyvtárára é
 
 ## Komponensenkénti tesztelés
 
-Önálló komponens módosításakor az adott komponens izolációs próbáját és az érintett viselkedés célzott tesztjét futtasd. A repó gyökeréből a LEVEL önálló ellenőrzése: `python3 scripts/tests/test_native_component_isolation.py level`. Másik komponensnél a saját mappanevét add meg. Változatlan commiton használd a már lefutott teszt eredményét. A képernyőbekötést és a `skin/TUI.json` szerkesztését akkor ellenőrizd együtt, amikor ezek is változnak (a skint közvetlenül szerkesztjük, nincs generálás).
+Önálló komponens módosításakor az adott komponens izolációs próbáját és az érintett viselkedés célzott tesztjét futtasd. A repó gyökeréből a LEVEL önálló ellenőrzése: `python3 scripts/tests/test_native_component_isolation.py level`. Másik komponensnél a saját mappanevét add meg. Változatlan commiton használd a már lefutott teszt eredményét. A képernyőbekötést és a `skin/TUI.json` szerkesztését akkor ellenőrizd együtt, amikor ezek is változnak (a `skin/TUI.json` és a nem regisztrált definíciók közvetlenül szerkesztettek; a regisztrált komponensek skin-részét a generátor írja, lásd alább).
 
 ## Közös natív stílus és terjesztés (owner, 2026-11-24)
 
@@ -16,3 +16,9 @@ Ez a szabály a teljes `components/` könyvtárra és minden alkönyvtárára é
 - Egy natív komponens hordozható csomagja: `components/native/<név>/<név>.py`, a saját `img/` és szükség szerint `catalog.json`, valamint mellettük, a fenti közös `components/` helyen az EGY `style.py`, `colors.json`, `sizes.json`. A natív komponensek használhatják egymás publikus API-ját; az összetett komponens a meglévő alapkomponenseket használja, ne másolja azok megvalósítását. Hordozható terjesztéskor a használt natív komponensfüggőségeket és azok képeit is csomagold. A komponensenként külön másolt/generált tokenfájl nem kanonikus forrás.
 - A katalógus HTML-oldalai (`docs/ui-components/kepes-katalogus.html`, `native-katalogus.html`) kézzel karbantartottak: közvetlenül szerkeszd őket, nincs generátor. Képeket és változatokat a saját komponens metaadatában válassz, méretfeliratot közös tokentől vagy képmérettől származtass.
 - UI-átalakítás közben (overlay-vezérlők kivezetése, oldalak natív cellákra váltása) a tulajdonos döntése szerint nincs teszt- és buildfuttatás; az integrációs kör fordítása az ellenőrzés.
+
+## Skin-generálás a komponensből (owner, 2026-11-30)
+
+- A `components/native/skin-sync.json` felsorolt komponenseit (jelenleg: `band_lane`) a `scripts/sync-skin-from-components.py` generálja a `skin/` mappába: a regisztrált definíciókulcsok (`componentDefinitions.localComponentDefinitions` elemei a céltárfájlban, pl. `skin/defs_fx.json`) és a komponens képei. Ezeket kézzel soha ne szerkeszd; a forrás a komponens (`components/native/<név>/<név>.py`).
+- Regisztrált komponens módosítása után futtasd a `python3 scripts/sync-skin-from-components.py` parancsot, és commitold együtt a komponenst és a legenerált skin-változást. A `--check` kapcsoló nem ír, eltérésnél unified diffet ír és nem nulla kóddal lép ki (ezt futtatja a `scripts/tests/test_skin_sync.py`); a kézzel elhelyezett példányokat (pl. a három `Band lane` példány) a komponens `expected` függvényével veti össze.
+- A nem regisztrált komponensek és definíciók továbbra is kézzel szerkesztettek a `skin/defs_<család>.json` fájlban. Új komponens regisztrálása: a builder (`függvény(skins_dir) -> {kulcs: definíció}`) kimenete legyen bájtról bájtra a skin mostani tartalma (vagy a különbség tudatos, tulajdonosi döntés), majd vedd fel a regisztrációs fájlba.

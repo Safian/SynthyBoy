@@ -1,0 +1,65 @@
+# Copyright (C) 2026 Safian Szabolcs
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""scripts/sync-skin-from-components.py --check: the skin equals the generator output; a changed skin copy fails."""
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+REPO_ROOT = Path(__file__).resolve().parent.parent.parent
+SCRIPT = REPO_ROOT / "scripts/sync-skin-from-components.py"
+
+
+def run(*args):
+    return subprocess.run([sys.executable, str(SCRIPT), "--check", *args], capture_output=True, text=True, cwd=REPO_ROOT)
+
+
+class TestSkinSync(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.skin = Path(self.tmp.name) / "skin"
+        shutil.copytree(REPO_ROOT / "skin", self.skin)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_repo_skin_is_clean(self):
+        result = run()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_changed_definition_fails(self):
+        target = self.skin / "defs_fx.json"
+        text = target.read_text(encoding="utf-8")
+        start = text.index('"key": "fxNativeBandLane"')
+        marker = '"bounds": "'
+        at = text.index(marker, start) + len(marker)
+        target.write_text(text[:at] + "9" + text[at:], encoding="utf-8")
+        result = run("--skin-dir", str(self.skin))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("generated", result.stdout)
+
+    def test_changed_picture_fails(self):
+        from PIL import Image
+        picture = self.skin / "band_lane_move.png"
+        image = Image.open(picture).convert("RGBA")
+        image.putpixel((0, 0), (1, 2, 3, 255))
+        image.save(picture)
+        result = run("--skin-dir", str(self.skin))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("band_lane_move.png", result.stdout)
+
+    def test_changed_instance_fails(self):
+        target = self.skin / "defs_fx.json"
+        text = target.read_text(encoding="utf-8")
+        start = text.index('"name": "Band lane 2"')
+        at = text.index('"bounds": "', start) + len('"bounds": "')
+        target.write_text(text[:at] + "9" + text[at:], encoding="utf-8")
+        result = run("--skin-dir", str(self.skin))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Band lane 2", result.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()
