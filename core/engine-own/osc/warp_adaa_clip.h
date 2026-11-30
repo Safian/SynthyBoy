@@ -137,38 +137,40 @@ inline float quantizeF (float y, float levels) noexcept
 /** One sample of Quantize: levels = 2 + (1 - a)^2 * 62 (warp.h). */
 inline float stepQuantize (State& s, float y, float levels) noexcept
 {
-    if (!(std::fabs (y) < 1.0e6f))
+    if (!(std::fabs (y) < 1.0e6f) || !(levels > 0.0f))
     {
         s.y = 0.0f;
         s.a = levels;
         s.b = 0.0f;
         return 0.0f;
     }
-    if (levels != s.a)
-    {
-        s.b = quantizeF (s.y, levels);
-        s.a = levels;
-    }
-    const float bt = quantizeF (y, levels);
-    const float dy = y - s.y;
+    const float u0 = levels * s.y;
+    const float u1 = levels * y;
+    // Exact shifted staircase average: shifting by k0 eliminates catastrophic cancellation for all |dy| and
+    // handles any number of crossed steps |k1 - k0| >= 1 (fixes multi-step error at high levels e.g. 32768).
     float out;
-    if (std::fabs (dy) < kEps)
+    if (std::fabs (u0) >= 8388608.0f || std::fabs (u1) >= 8388608.0f)
     {
-        // a segment too short for the quotient of the antiderivative: the exact average of the staircase over it. A jump of the staircase inside it (the two steps differ) makes the
-        // average a mix of the two levels, not the level at the midpoint (that one is off by up to half a step).
-        const float k0 = ffloor (levels * s.y + 0.5f), k1 = ffloor (levels * y + 0.5f);
-        if (k0 == k1)
-            out = k0 / levels;
-        else
-        {
-            const float yj = (std::max (k0, k1) - 0.5f) / levels; // the jump between the two steps
-            out = (k0 * (yj - s.y) + k1 * (y - yj)) / (levels * dy);
-        }
+        out = 0.5f * (s.y + y);
     }
     else
-        out = (bt - s.b) / dy;
+    {
+        const float k0 = ffloor (u0 + 0.5f);
+        const float k1 = ffloor (u1 + 0.5f);
+        const float invL = 1.0f / levels;
+        if (k0 == k1)
+        {
+            out = k0 * invL;
+        }
+        else
+        {
+            const float du = u1 - u0;
+            const float dk = k1 - k0;
+            out = (du != 0.0f) ? (k0 + (dk * (u1 - k0) - 0.5f * dk * dk) / du) * invL : (k0 * invL);
+        }
+    }
     s.y = y;
-    s.b = bt;
+    s.a = levels;
     return out;
 }
 } // namespace warpadaa

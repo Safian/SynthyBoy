@@ -19,11 +19,22 @@ namespace warpadaa
 inline float step (int type, State& s, float y, float a, bool fast) noexcept
 {
     float out;
-    if (type == kWarpQuantize)
-        return stepQuantize (s, y, 2.0f + (1.0f - a) * (1.0f - a) * 62.0f);
-    if (stepClip (type, s, y, a, fast, out) || stepTanh (type, s, y, a, fast, out) || stepMisc (type, s, y, a, fast, out))
-        return out;
-    return warpSample (type, y, a, 0.0f, fast);
+    switch (type)
+    {
+        case kWarpQuantize:
+            return stepQuantize (s, y, 2.0f + (1.0f - a) * (1.0f - a) * 62.0f);
+        case kWarpDistHardClip: case kWarpDistRectify: case kWarpDistZeroSquare: case kWarpDistLinearFold: case kWarpDistTape:
+            stepClip (type, s, y, a, fast, out);
+            return out;
+        case kWarpDistTube: case kWarpDistSoftClip: case kWarpDistDiode1: case kWarpDistAsym:
+            stepTanh (type, s, y, a, fast, out);
+            return out;
+        case kWarpDistDiode2: case kWarpDistStomp: case kWarpDistSoftSat: case kWarpDistSineFold: case kWarpDistSineShaper:
+            stepMisc (type, s, y, a, fast, out);
+            return out;
+        default:
+            return warpSample (type, y, a, 0.0f, fast);
+    }
 }
 } // namespace warpadaa
 } // namespace own

@@ -19,11 +19,14 @@ enum MorphType : int
 };
 
 /** Work arrays of one morph rebuild (kept by the oscillator: no allocation while playing). */
-struct MorphScratch
+struct alignas(64) MorphScratch
 {
     float re[Wavetable::kCycle], im[Wavetable::kCycle];
     float c[Wavetable::kHarmonics + 2], s[Wavetable::kHarmonics + 2];
 };
+
+/** Pre-initializes static FFT twiddle / log2 / random tables off the audio thread (called by MorphCache::prepare ()). */
+void warmMorphTables() noexcept;
 
 /** Builds one band limited cycle (2048 samples, with the guard samples: out[-1] .. out[2050] are written) of the table at the frame position `framePos`
     (0 .. frames - 1; the two neighbouring frames are mixed when `interpolate`), changed by the spectral morph `type` with the amount `m` (0 .. 1), keeping
@@ -46,7 +49,7 @@ public:
         double hostRate = 0.0;
         bool fast = false;
     };
-    void prepare() { data.assign (static_cast<size_t> (kEntries) * kStride, 0.0f); clear(); }
+    void prepare() { warmMorphTables(); data.assign (static_cast<size_t> (kEntries) * kStride, 0.0f); clear(); }
     void clear() noexcept
     {
         for (auto& e : keys)

@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "../dsp/fastmath.h"
 #include "../dsp/util.h"
 #include "warp_adaa_clip.h"
 

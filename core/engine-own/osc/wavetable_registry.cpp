@@ -12,7 +12,9 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <deque>
 #include <mutex>
+#include <thread>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
@@ -127,7 +129,7 @@ bool endsWithSbwt (const std::string& name) noexcept
     return name.size() == 69u && name.compare (64u, 5u, ".sbwt") == 0 && isValidHex64 (name.substr (0, 64u));
 }
 
-bool readFileBoundedSafe (const std::string& path, std::vector<uint8_t>& out) noexcept
+[[maybe_unused]] bool readFileBoundedSafe (const std::string& path, std::vector<uint8_t>& out) noexcept
 {
     out.clear();
 #if ! defined(_WIN32)
@@ -188,7 +190,44 @@ bool readFileBoundedSafe (const std::string& path, std::vector<uint8_t>& out) no
 #endif
 }
 
-bool writeFileAtomicSafe (const std::string& path, const uint8_t* data, size_t size) noexcept
+#if ! defined(_WIN32)
+bool readExactFd (int fd, uint8_t* dst, size_t size) noexcept
+{
+ size_t got = 0;
+ while (got < size)
+ {
+ const ssize_t n = ::read (fd, dst + got, size - got);
+ if (n > 0)
+ got += static_cast<size_t> (n);
+ else if (n < 0 && errno == EINTR)
+ continue;
+ else
+ return false;
+ }
+ return true;
+}
+
+bool writeExactFd (int fd, const uint8_t* src, size_t size) noexcept
+{
+ size_t done = 0;
+ while (done < size)
+ {
+ const ssize_t w = ::write (fd, src + done, size - done);
+ if (w > 0)
+ done += static_cast<size_t> (w);
+ else if (w < 0 && errno == EINTR)
+ continue;
+ else
+ return false;
+ }
+ return true;
+}
+#endif
+
+bool writeFileAtomicPartsSafe (const std::string& path,
+ const uint8_t* p0, size_t s0,
+ const uint8_t* p1, size_t s1,
+ const uint8_t* p2, size_t s2) noexcept
 {
     static std::atomic<uint64_t> seq { 0 };
     const uint64_t id = seq.fetch_add (1u, std::memory_order_relaxed);
@@ -202,21 +241,9 @@ bool writeFileAtomicSafe (const std::string& path, const uint8_t* data, size_t s
     const int fd = ::open (tmp, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0644);
     if (fd < 0)
         return false;
-    size_t done = 0;
-    bool ok = true;
-    while (done < size)
-    {
-        const ssize_t w = ::write (fd, data + done, size - done);
-        if (w > 0)
-            done += static_cast<size_t> (w);
-        else if (w < 0 && errno == EINTR)
-            continue;
-        else
-        {
-            ok = false;
-            break;
-        }
-    }
+ bool ok = (s0 == 0u || writeExactFd (fd, p0, s0))
+ && (s1 == 0u || writeExactFd (fd, p1, s1))
+ && (s2 == 0u || writeExactFd (fd, p2, s2));
     if (::close (fd) != 0)
         ok = false;
     if (! ok || ::rename (tmp, path.c_str()) != 0)
@@ -231,7 +258,9 @@ bool writeFileAtomicSafe (const std::string& path, const uint8_t* data, size_t s
         const std::string tmp = path + ".tmp." + std::to_string (id);
         {
             std::ofstream out (tmp, std::ios::binary | std::ios::trunc);
-            out.write (reinterpret_cast<const char*> (data), static_cast<std::streamsize> (size));
+ if (s0 > 0u) out.write (reinterpret_cast<const char*> (p0), static_cast<std::streamsize> (s0));
+ if (s1 > 0u) out.write (reinterpret_cast<const char*> (p1), static_cast<std::streamsize> (s1));
+ if (s2 > 0u) out.write (reinterpret_cast<const char*> (p2), static_cast<std::streamsize> (s2));
             out.flush();
             if (! out)
             {
@@ -282,11 +311,96 @@ struct WavetableRegistry::Impl
 
     mutable std::mutex cacheMutex;
     std::string cacheDir;
+ bool diskBytesKnown = false;
+ uint64_t cachedDiskBytes = 0;
     std::atomic<uint64_t> maxCacheBytes { 0 };
+
+ std::atomic<bool> asyncWrites { false };
+ std::mutex writeQMutex;
+ std::condition_variable writeQCv;
+ std::condition_variable writeDoneCv;
+ std::deque<std::pair<std::string, std::shared_ptr<const Wavetable>>> writeQueue;
+ bool writeWorkerStop = false;
+ bool writingNow = false;
+ std::thread writeWorker;
 
     std::atomic<uint64_t> builds { 0 };
     std::atomic<uint64_t> cacheHits { 0 };
     std::atomic<uint64_t> cacheWrites { 0 };
+
+ ~Impl()
+ {
+ stopWriteWorker();
+ }
+
+ void startWriteWorkerLocked()
+ {
+ if (writeWorker.joinable())
+ return;
+ writeWorkerStop = false;
+ writeWorker = std::thread ([this]
+ {
+ for (;;)
+ {
+ std::pair<std::string, std::shared_ptr<const Wavetable>> job;
+ {
+ std::unique_lock<std::mutex> lk (writeQMutex);
+ writeQCv.wait (lk, [this] { return writeWorkerStop || ! writeQueue.empty(); });
+ if (writeWorkerStop && writeQueue.empty())
+ break;
+ job = std::move (writeQueue.front());
+ writeQueue.pop_front();
+ writingNow = true;
+ }
+ if (job.second)
+ tryWriteCache (job.first, *job.second);
+ {
+ std::lock_guard<std::mutex> lk (writeQMutex);
+ writingNow = false;
+ if (writeQueue.empty())
+ writeDoneCv.notify_all();
+ }
+ }
+ });
+ }
+
+ void stopWriteWorker() noexcept
+ {
+ std::thread t;
+ {
+ std::lock_guard<std::mutex> lk (writeQMutex);
+ if (! writeWorker.joinable())
+ return;
+ writeWorkerStop = true;
+ writeQCv.notify_all();
+ t = std::move (writeWorker);
+ }
+ if (t.joinable())
+ t.join();
+ }
+
+ void enqueueCacheWrite (std::string keyHex, std::shared_ptr<const Wavetable> wt) noexcept
+ {
+ if (! wt)
+ return;
+ try
+ {
+ std::lock_guard<std::mutex> lk (writeQMutex);
+ startWriteWorkerLocked();
+ writeQueue.emplace_back (std::move (keyHex), std::move (wt));
+ writeQCv.notify_one();
+ }
+ catch (...)
+ {
+ tryWriteCache (keyHex, *wt);
+ }
+ }
+
+ void flushCacheWrites() noexcept
+ {
+ std::unique_lock<std::mutex> lk (writeQMutex);
+ writeDoneCv.wait (lk, [this] { return writeQueue.empty() && ! writingNow; });
+ }
 
     std::unique_ptr<Wavetable> tryReadCache (const std::string& keyHex) noexcept;
     void tryWriteCache (const std::string& keyHex, const Wavetable& wt) noexcept;
@@ -318,12 +432,16 @@ std::string WavetableRegistry::keyForSamples (const float* samples, int numFrame
     putU32LE (meta + 4, static_cast<uint32_t> (numFrames));
     sha.update (meta, sizeof meta);
     const size_t totalSamples = static_cast<size_t> (numFrames) * static_cast<size_t> (Wavetable::kCycle);
+#if defined(__LITTLE_ENDIAN__) || (defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__)
+    sha.update (reinterpret_cast<const uint8_t*> (samples), totalSamples * 4u);
+#else
     for (size_t i = 0; i < totalSamples; ++i)
     {
         uint8_t b[4];
         putU32LE (b, floatToBits (samples[i]));
         sha.update (b, 4);
     }
+#endif
     return sha.hexDigest();
 }
 
@@ -344,8 +462,11 @@ std::string WavetableRegistry::keyForContentRef (const std::string& sha256Hex)
 
 void WavetableRegistry::setCacheDirectory (const std::string& dir)
 {
+ impl_->flushCacheWrites();
     std::lock_guard<std::mutex> lock (impl_->cacheMutex);
     impl_->cacheDir = dir;
+ impl_->diskBytesKnown = false;
+ impl_->cachedDiskBytes = 0;
 }
 
 std::string WavetableRegistry::cacheDirectory() const
@@ -357,11 +478,30 @@ std::string WavetableRegistry::cacheDirectory() const
 void WavetableRegistry::setCacheMaxBytes (uint64_t maxBytes) noexcept
 {
     impl_->maxCacheBytes.store (maxBytes, std::memory_order_relaxed);
+ std::lock_guard<std::mutex> lock (impl_->cacheMutex);
+ impl_->diskBytesKnown = false;
 }
 
 uint64_t WavetableRegistry::cacheMaxBytes() const noexcept
 {
     return impl_->maxCacheBytes.load (std::memory_order_relaxed);
+}
+
+void WavetableRegistry::setAsyncCacheWrites (bool enabled) noexcept
+{
+ impl_->asyncWrites.store (enabled, std::memory_order_relaxed);
+ if (! enabled)
+ impl_->flushCacheWrites();
+}
+
+bool WavetableRegistry::asyncCacheWrites() const noexcept
+{
+ return impl_->asyncWrites.load (std::memory_order_relaxed);
+}
+
+void WavetableRegistry::flushCacheWrites() noexcept
+{
+ impl_->flushCacheWrites();
 }
 
 std::unique_ptr<Wavetable> WavetableRegistry::Impl::tryReadCache (const std::string& keyHex) noexcept
@@ -375,24 +515,58 @@ std::unique_ptr<Wavetable> WavetableRegistry::Impl::tryReadCache (const std::str
         return nullptr;
 
     const std::string path = (std::filesystem::path (dir) / (keyHex + ".sbwt")).string();
-    std::vector<uint8_t> buf;
-    if (! readFileBoundedSafe (path, buf))
-    {
-        std::error_code ec;
-        if (std::filesystem::exists (path, ec))
-            std::filesystem::remove (path, ec);
-        return nullptr;
-    }
 
     auto removeAndFail = [&]() noexcept -> std::unique_ptr<Wavetable>
     {
         std::error_code ec;
-        std::filesystem::remove (path, ec);
+ if (std::filesystem::remove (path, ec))
+ {
+ std::lock_guard<std::mutex> lock (cacheMutex);
+ diskBytesKnown = false;
+ }
         return nullptr;
     };
 
+ // Stream header -> validate -> read metadata + int16 samples directly into wt->data (halves peak RAM on cache hit).
+#if ! defined(_WIN32) && (defined(__LITTLE_ENDIAN__) || (defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__))
+ const int fd = ::open (path.c_str(), O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+ if (fd < 0)
+ {
+ if (errno != ENOENT)
+ return removeAndFail();
+ return nullptr;
+ }
+ struct FdGuard { int fd; ~FdGuard() { if (fd >= 0) ::close (fd); } } fdGuard { fd };
+ struct stat st {};
+ if (::fstat (fd, &st) != 0 || ! S_ISREG (st.st_mode)
+ || st.st_size < static_cast<off_t> (kCacheHeaderBytes)
+ || static_cast<uint64_t> (st.st_size) > static_cast<uint64_t> (kMaxCacheFileBytes))
+ {
+ ::close (fdGuard.fd); fdGuard.fd = -1;
+ return removeAndFail();
+ }
+ const uint64_t fileSize = static_cast<uint64_t> (st.st_size);
+ uint8_t hdr[kCacheHeaderBytes];
+ if (! readExactFd (fd, hdr, kCacheHeaderBytes))
+ {
+ ::close (fdGuard.fd); fdGuard.fd = -1;
+ return removeAndFail();
+ }
+ const uint8_t* p = hdr;
+#else
+ std::vector<uint8_t> buf;
+ if (! readFileBoundedSafe (path, buf))
+ {
+ std::error_code ec;
+ if (std::filesystem::exists (path, ec))
+ return removeAndFail();
+ return nullptr;
+ }
+ const uint64_t fileSize = static_cast<uint64_t> (buf.size());
     const uint8_t* p = buf.data();
-    if (buf.size() < kCacheHeaderBytes)
+#endif
+
+ if (fileSize < kCacheHeaderBytes)
         return removeAndFail();
     if (std::memcmp (p, kCacheMagic, 4) != 0)
         return removeAndFail();
@@ -430,22 +604,13 @@ std::unique_ptr<Wavetable> WavetableRegistry::Impl::tryReadCache (const std::str
     if (expectedDataCount > 0xFFFFFFFFull || dataCount != static_cast<uint32_t> (expectedDataCount))
         return removeAndFail();
 
-    const uint64_t computedPayloadBytes = static_cast<uint64_t> (keyFramesCount) * 4ull
+ const uint64_t metaBytes = static_cast<uint64_t> (keyFramesCount) * 4ull
                                         + static_cast<uint64_t> (segOfCount) * 2ull
-                                        + static_cast<uint64_t> (segInvSpanCount) * 4ull
-                                        + static_cast<uint64_t> (dataCount) * 2ull;
+ + static_cast<uint64_t> (segInvSpanCount) * 4ull;
+ const uint64_t dataBytes = static_cast<uint64_t> (dataCount) * 2ull;
+ const uint64_t computedPayloadBytes = metaBytes + dataBytes;
     if (payloadBytes != computedPayloadBytes
-        || buf.size() - kCacheHeaderBytes != payloadBytes)
-        return removeAndFail();
-
-    const uint8_t* payload = p + kCacheHeaderBytes;
-    uint8_t actualSha[32];
-    {
-        Sha256 sha;
-        sha.update (payload, static_cast<size_t> (payloadBytes));
-        sha.finalize (actualSha);
-    }
-    if (std::memcmp (actualSha, expectedSha, 32) != 0)
+ || fileSize - kCacheHeaderBytes != payloadBytes)
         return removeAndFail();
 
     try
@@ -462,10 +627,46 @@ std::unique_ptr<Wavetable> WavetableRegistry::Impl::tryReadCache (const std::str
         }
         wt->dataScale = dataScale;
 
+ const uint8_t* metaPtr = nullptr;
+#if ! defined(_WIN32) && (defined(__LITTLE_ENDIAN__) || (defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__))
+ std::vector<uint8_t> meta (static_cast<size_t> (metaBytes));
+ wt->data.resize (dataCount);
+ if ((metaBytes > 0u && ! readExactFd (fd, meta.data(), static_cast<size_t> (metaBytes)))
+ || (dataBytes > 0u && ! readExactFd (fd, reinterpret_cast<uint8_t*> (wt->data.data()), static_cast<size_t> (dataBytes))))
+ {
+ ::close (fdGuard.fd); fdGuard.fd = -1;
+ return removeAndFail();
+ }
+ ::close (fdGuard.fd); fdGuard.fd = -1;
+ uint8_t actualSha[32];
+ {
+ Sha256 sha;
+ if (metaBytes > 0u)
+ sha.update (meta.data(), static_cast<size_t> (metaBytes));
+ if (dataBytes > 0u)
+ sha.update (reinterpret_cast<const uint8_t*> (wt->data.data()), static_cast<size_t> (dataBytes));
+ sha.finalize (actualSha);
+ }
+ if (std::memcmp (actualSha, expectedSha, 32) != 0)
+ return removeAndFail();
+ metaPtr = meta.data();
+#else
+ const uint8_t* payload = p + kCacheHeaderBytes;
+ uint8_t actualSha[32];
+ {
+ Sha256 sha;
+ sha.update (payload, static_cast<size_t> (payloadBytes));
+ sha.finalize (actualSha);
+ }
+ if (std::memcmp (actualSha, expectedSha, 32) != 0)
+ return removeAndFail();
+ metaPtr = payload;
+#endif
+
         size_t cur = 0;
         wt->keyFrames.resize (keyFramesCount);
         for (uint32_t i = 0; i < keyFramesCount; ++i, cur += 4u)
-            wt->keyFrames[i] = static_cast<int> (static_cast<int32_t> (getU32LE (payload + cur)));
+ wt->keyFrames[i] = static_cast<int> (static_cast<int32_t> (getU32LE (metaPtr + cur)));
 
         if (wt->keyFrames[0] != 0 || wt->keyFrames.back() != static_cast<int> (frames - 1u))
             return removeAndFail();
@@ -476,7 +677,7 @@ std::unique_ptr<Wavetable> WavetableRegistry::Impl::tryReadCache (const std::str
         wt->segOf.resize (segOfCount);
         for (uint32_t i = 0; i < segOfCount; ++i, cur += 2u)
         {
-            const uint16_t s = getU16LE (payload + cur);
+ const uint16_t s = getU16LE (metaPtr + cur);
             if (keys < 2u ? (s != 0u) : (s >= keys - 1u))
                 return removeAndFail();
             wt->segOf[i] = s;
@@ -485,18 +686,20 @@ std::unique_ptr<Wavetable> WavetableRegistry::Impl::tryReadCache (const std::str
         wt->segInvSpan.resize (segInvSpanCount);
         for (uint32_t i = 0; i < segInvSpanCount; ++i, cur += 4u)
         {
-            const float inv = bitsToFloat (getU32LE (payload + cur));
+ const float inv = bitsToFloat (getU32LE (metaPtr + cur));
             if (! std::isfinite (inv) || inv <= 0.0f)
                 return removeAndFail();
             wt->segInvSpan[i] = inv;
         }
 
+#if ! (! defined(_WIN32) && (defined(__LITTLE_ENDIAN__) || (defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__)))
         wt->data.resize (dataCount);
 #if defined(__LITTLE_ENDIAN__) || (defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__)
-        std::memcpy (wt->data.data(), payload + cur, static_cast<size_t> (dataCount) * 2u);
+ std::memcpy (wt->data.data(), metaPtr + cur, static_cast<size_t> (dataCount) * 2u);
 #else
         for (uint32_t i = 0; i < dataCount; ++i, cur += 2u)
-            wt->data[i] = static_cast<int16_t> (getU16LE (payload + cur));
+ wt->data[i] = static_cast<int16_t> (getU16LE (metaPtr + cur));
+#endif
 #endif
 
         touchFileMtime (path);
@@ -518,6 +721,7 @@ void WavetableRegistry::Impl::evictIfOverCapLocked (const std::string& dir, uint
         struct FileEntry
         {
             std::filesystem::path path;
+            std::string name;
             uint64_t bytes = 0;
             std::filesystem::file_time_type mtime;
             bool protectedKeep = false;
@@ -541,15 +745,19 @@ void WavetableRegistry::Impl::evictIfOverCapLocked (const std::string& dir, uint
             if (ec)
                 continue;
             total += sz;
-            files.push_back ({ de.path(), sz, mt, de.path().string() == keepPath });
+            files.push_back ({ de.path(), fname, sz, mt, de.path().string() == keepPath });
         }
         if (total <= cap)
+        {
+            cachedDiskBytes = total;
+            diskBytesKnown = true;
             return;
+        }
         std::sort (files.begin(), files.end(), [] (const FileEntry& a, const FileEntry& b)
         {
             if (a.mtime != b.mtime)
                 return a.mtime < b.mtime;
-            return a.path.filename().string() < b.path.filename().string();
+            return a.name < b.name;
         });
         for (const FileEntry& f : files)
         {
@@ -560,6 +768,8 @@ void WavetableRegistry::Impl::evictIfOverCapLocked (const std::string& dir, uint
             if (std::filesystem::remove (f.path, ec) && ! ec)
                 total = total >= f.bytes ? total - f.bytes : 0u;
         }
+ cachedDiskBytes = total;
+ diskBytesKnown = true;
     }
     catch (...)
     {
@@ -594,31 +804,40 @@ void WavetableRegistry::Impl::tryWriteCache (const std::string& keyHex, const Wa
         if (ec)
             return;
 
-        std::vector<uint8_t> out (static_cast<size_t> (totalBytes));
-        uint8_t* payload = out.data() + kCacheHeaderBytes;
+        const size_t metaBytes = static_cast<size_t> (keyFramesCount) * 4u
+                               + static_cast<size_t> (segOfCount) * 2u
+                               + static_cast<size_t> (segInvSpanCount) * 4u;
+        std::vector<uint8_t> meta (metaBytes);
         size_t cur = 0;
         for (int kf : wt.keyFrames)
         {
-            putU32LE (payload + cur, static_cast<uint32_t> (static_cast<int32_t> (kf)));
+            putU32LE (meta.data() + cur, static_cast<uint32_t> (static_cast<int32_t> (kf)));
             cur += 4u;
         }
         for (uint16_t s : wt.segOf)
         {
-            putU16LE (payload + cur, s);
+            putU16LE (meta.data() + cur, s);
             cur += 2u;
         }
         for (float inv : wt.segInvSpan)
         {
-            putU32LE (payload + cur, floatToBits (inv));
+            putU32LE (meta.data() + cur, floatToBits (inv));
             cur += 4u;
         }
-        for (int16_t sample : wt.data)
-        {
-            putU16LE (payload + cur, static_cast<uint16_t> (sample));
-            cur += 2u;
-        }
 
-        uint8_t* hdr = out.data();
+        const uint8_t* dataBytesPtr = nullptr;
+        const size_t dataBytesLen = static_cast<size_t> (dataCount) * 2u;
+        std::vector<uint8_t> dataLeTmp;
+#if defined(__LITTLE_ENDIAN__) || (defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__)
+        dataBytesPtr = reinterpret_cast<const uint8_t*> (wt.data.data());
+#else
+        dataLeTmp.resize (dataBytesLen);
+        for (size_t i = 0; i < wt.data.size(); ++i)
+            putU16LE (dataLeTmp.data() + i * 2u, static_cast<uint16_t> (wt.data[i]));
+        dataBytesPtr = dataLeTmp.data();
+#endif
+
+        uint8_t hdr[kCacheHeaderBytes];
         std::memcpy (hdr, kCacheMagic, 4);
         putU32LE (hdr + 4, WavetableRegistry::kFormatVersion);
         std::memcpy (hdr + 8, keyHex.data(), 64);
@@ -633,17 +852,26 @@ void WavetableRegistry::Impl::tryWriteCache (const std::string& keyHex, const Wa
         putU64LE (hdr + 104, payloadBytes);
         {
             Sha256 sha;
-            sha.update (payload, static_cast<size_t> (payloadBytes));
+ if (! meta.empty())
+ sha.update (meta.data(), meta.size());
+ if (dataBytesLen > 0u)
+ sha.update (dataBytesPtr, dataBytesLen);
             sha.finalize (hdr + 112);
         }
 
         const std::string path = (std::filesystem::path (cacheDir) / (keyHex + ".sbwt")).string();
-        if (writeFileAtomicSafe (path, out.data(), out.size()))
+ if (writeFileAtomicPartsSafe (path, hdr, kCacheHeaderBytes, meta.data(), meta.size(), dataBytesPtr, dataBytesLen))
         {
             cacheWrites.fetch_add (1u, std::memory_order_relaxed);
+ if (cap > 0u)
+ {
+ if (diskBytesKnown)
+ cachedDiskBytes += totalBytes;
+ if (! diskBytesKnown || cachedDiskBytes > cap)
             evictIfOverCapLocked (cacheDir, cap, path);
         }
     }
+ }
     catch (...)
     {
     }
@@ -721,6 +949,7 @@ std::shared_ptr<const Wavetable> WavetableRegistry::getOrBuildWith (const std::s
     bool fromCache = false;
     std::shared_ptr<const Wavetable> result;
     std::unique_ptr<Wavetable> ownedWt;
+    bool shouldWriteCache = false;
 
     if (auto cached = impl_->tryReadCache (key))
     {
@@ -733,7 +962,7 @@ std::shared_ptr<const Wavetable> WavetableRegistry::getOrBuildWith (const std::s
         if (ownedWt)
         {
             impl_->builds.fetch_add (1u, std::memory_order_relaxed);
-            impl_->tryWriteCache (key, *ownedWt);
+            shouldWriteCache = true;
         }
     }
 
@@ -767,6 +996,15 @@ std::shared_ptr<const Wavetable> WavetableRegistry::getOrBuildWith (const std::s
         }
         guard.done = true;
         impl_->cv.notify_all();
+    }
+
+    // Write cache after publishing to entries so concurrent callers waiting on cv are not stalled by disk I/O.
+    if (shouldWriteCache && result)
+    {
+        if (impl_->asyncWrites.load (std::memory_order_relaxed))
+            impl_->enqueueCacheWrite (key, result);
+        else
+            impl_->tryWriteCache (key, *result);
     }
 
     if (result)
@@ -876,11 +1114,17 @@ uint64_t WavetableRegistry::cacheBytesOnDisk() const
 
 void WavetableRegistry::clearForTests()
 {
+ impl_->flushCacheWrites();
     {
         std::lock_guard<std::mutex> lock (impl_->mutex);
         impl_->entries.clear();
         impl_->cv.notify_all();
     }
+ {
+ std::lock_guard<std::mutex> lock (impl_->cacheMutex);
+ impl_->diskBytesKnown = false;
+ impl_->cachedDiskBytes = 0;
+ }
     impl_->builds.store (0u, std::memory_order_relaxed);
     impl_->cacheHits.store (0u, std::memory_order_relaxed);
     impl_->cacheWrites.store (0u, std::memory_order_relaxed);

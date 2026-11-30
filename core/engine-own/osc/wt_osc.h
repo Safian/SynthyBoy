@@ -424,8 +424,9 @@ public:
             offOk = !reference_;
         }
         int n = 0;
-        auto addVoice = [&] (float semis, float amp, float gainL, float gainR, float framePos, float w0, float w1) noexcept
+        auto addVoice = [&] (float semisOffTotal, float amp, float gainL, float gainR, float framePos, float w0, float w1) noexcept
         {
+            const float semis = t.semis + semisOffTotal;
             double f;
             float inc;
             if (!reference_ && n < kMaxVoices && haveFreq[n] && freqSemis[n] == semis)
@@ -439,6 +440,18 @@ public:
                 inc = freqInc[n];
             }
             else
+            {
+                f = 440.0 * std::exp2 ((static_cast<double> (semis) - 69.0) / 12.0);
+                inc = static_cast<float> (std::min (f, nyq) / sampleRate);
+                if (n < kMaxVoices)
+                {
+                    freqSemis[n] = semis;
+                    freqHz[n] = f;
+                    freqInc[n] = inc;
+                    incRate[n] = sampleRate;
+                    haveFreq[n] = true;
+                }
+            }
             {
                 f = 440.0 * std::exp2 ((static_cast<double> (semis) - 69.0) / 12.0);
                 inc = static_cast<float> (std::min (f, nyq) / sampleRate);
@@ -468,7 +481,7 @@ public:
             const float w1 = std::clamp (t.warpAmount[1] + t.warpSpread[1] * pairFrac, 0.0f, 1.0f);
             if (odd && i == 0)
             {
-                addVoice (t.semis + stack, amp, sa + sb, sa + sb, 0.0f, w0, w1);
+                addVoice (stack, amp, sa + sb, sa + sb, 0.0f, w0, w1);
                 continue;
             }
             float tt = (static_cast<float> (2 * i + bump)) / divisor;
@@ -476,7 +489,7 @@ public:
             switch (t.mode)
             {
                 case 1: tt = tt * tt * tt; break;
-                case 2: tt = (std::exp (2.0f * tt) - 1.0f) / (std::exp (2.0f) - 1.0f); break;
+                case 2: { static constexpr float kInvExp2m1 = 1.0f / (7.38905609893065f - 1.0f); tt = (std::exp (2.0f * tt) - 1.0f) * kInvExp2m1; break; }
                 case 3: tt = 1.0f - (1.0f - tt) * (1.0f - tt) * (1.0f - tt); break;
                 case 4:
                 {
@@ -498,8 +511,8 @@ public:
             const bool leftFlat = (i % 2) == 0;
             const float leftSemis = leftFlat ? -semisOff : semisOff;
             const float pos = divisor > 0.0f ? (static_cast<float> (2 * i + bump)) / divisor : 0.0f;
-            addVoice (t.semis + stack + leftSemis, amp, sa, sb, -pos, w0, w1);   // the left channel voice
-            addVoice (t.semis + stack - leftSemis, amp, sb, sa, pos, w0, w1);    // the right channel voice
+            addVoice (stack + leftSemis, amp, sa, sb, -pos, w0, w1);   // the left channel voice
+            addVoice (stack - leftSemis, amp, sb, sa, pos, w0, w1);    // the right channel voice
         }
         curCount = n;
         for (int i = n; i < kMaxVoices; ++i)
@@ -566,21 +579,23 @@ public:
     /** Semitone offset of the stack style (pair index based, document 01, 9.3). */
     static float stackRatioSemis (int style, int pair, int repeat) noexcept
     {
-        static const float kPower[8] = { 0.0f, 7.0f, 12.0f, 19.0f, 24.0f, 0.0f, 7.0f, 12.0f };
+        static constexpr float kPower[8] = { 0.0f, 7.0f, 12.0f, 19.0f, 24.0f, 0.0f, 7.0f, 12.0f };
+        static constexpr float kHarm3[3] = { 0.0f, 12.0f, 19.019550008653876f };
+        static constexpr float kHarm8[8] = { 0.0f, 12.0f, 19.019550008653876f, 24.0f, 27.863137138648348f, 31.019550008653876f, 33.68825906469125f, 36.0f };
+        static constexpr float kOdd8[8] = { 0.0f, 19.019550008653876f, 27.863137138648348f, 33.68825906469125f, 38.03910001730775f, 41.51317942364757f, 44.405276617693105f, 46.88268714730222f };
         const int i = pair;
-        auto ratioToSemis = [] (float ratio) { return 12.0f * std::log2 (ratio); };
         switch (style)
         {
             case 1: return i == 0 ? -12.0f : 0.0f;                     // Center Drop 12
             case 2: return i == 0 ? -24.0f : 0.0f;                     // Center Drop 24
             case 3: return 12.0f * static_cast<float> ((repeat >= 0 ? (i % (repeat + 2)) : (i % 2)));   // Octaves (n = repeat + 1 octaves)
-            case 4: return ratioToSemis (static_cast<float> (1 + (i % 3)));                             // 2 Octaves: 1x, 2x, 3x
+            case 4: return kHarm3[i % 3];                                                               // 2 Octaves: 1x, 2x, 3x
             case 5: { const int sstep = i % (2 * (repeat + 1) + 1); return 12.0f * static_cast<float> (sstep / 2) + ((sstep & 1) ? 7.0f : 0.0f); } // Power Chord
             case 6: return kPower[i % 8];                              // Power Chord x2: 1 1.4983 2 2.9966 4
             case 7: { static const float m[4] = { 0.0f, 4.0f, 7.0f, 12.0f }; return m[i % 4]; }      // Major
             case 8: { static const float m[4] = { 0.0f, 3.0f, 7.0f, 12.0f }; return m[i % 4]; }      // Minor
-            case 9: return ratioToSemis (static_cast<float> (1 + (i % 8)));                          // Harmonic series
-            case 10: return ratioToSemis (static_cast<float> (1 + 2 * (i % 8)));                     // Odd harmonics
+            case 9: return kHarm8[i % 8];                                                            // Harmonic series
+            case 10: return kOdd8[i % 8];                                                            // Odd harmonics
             default: return 0.0f;
         }
     }
@@ -686,7 +701,7 @@ public:
         {
             const Wavetable& wt = *tick.wt;
             const int pairs = (curCount + 1) / 2;
-            const int groups = tick.lowMorph && tick.shareMorph ? 1 : std::min (kMorphGroups, std::max (1, pairs)); // tier low: the unison voices share one morph cycle (no morph spread across them)
+            const int groups = tick.lowMorph && tick.shareMorph ? 1 : std::min (kMorphGroups, std::max (1, pairs));
             morphGroups = groups;
             const bool warped = tick.oversample || warpNeedsOversampling (tick.warp[0]) || warpNeedsOversampling (tick.warp[1]);
             const float nyq = static_cast<float> (warped ? (tick.lowWarp ? 1.0 : 3.2) * sampleRate : 0.5 * sampleRate);
@@ -1488,8 +1503,9 @@ public:
                     {
                         constexpr uint32_t kDelta = 1u << 22; // 1/1024 cycle
                         const int totalOs = n * os;
-                        uint32_t pCur = ph0;
-                        for (int k = 0; k < n; ++k)
+                        {
+                            uint32_t pCur = ph0;
+                            for (int k = 0; k < n; ++k)
                         {
                             const float t = static_cast<float> (t0 + k + 1) * invP;
                             const uint32_t incO = static_cast<uint32_t> (lerp (prevInc[v], curInc[v], t) * (4294967296.0f / static_cast<float> (os)));
@@ -1547,6 +1563,7 @@ public:
                                 }
                                 pCur = pNext;
                             }
+                        }
                         }
                     }
                 }

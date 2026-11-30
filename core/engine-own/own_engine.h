@@ -171,7 +171,7 @@ private:
     Voice* freeVoice() noexcept;
     Voice* pickVictim (bool includeKilling) noexcept;
     void applyAxes (int channel, int axis, float value) noexcept;
-    void killExcess() noexcept;
+    int killExcess() noexcept;
     /** Gives a voice up in Kill mode: the 50 ms fade, or at tier low (economy control) the ghost ramp. killExcess () and allocateVoice () use it. */
     void killOverflowVoice (Voice& v) noexcept;
     /** oscN.lowest_only: the lowest tuned key note of the sounding voices (globals.lowestNote), read by the voices when they tick. */
@@ -272,6 +272,8 @@ private:
     bool snapValid = false;
     uint32_t baseEpoch = 0;        // counts the rebuilds of the snapshot that a voice can see (a changed parameter a voice reads, new content); a voice keeps what it derived from the parameters while it is the same
     uint32_t snapEpoch = 0;        // counts every rebuild of the snapshot (any changed parameter or content): the FX budget is evaluated again when it moved
+    uint32_t lastControlSnapEpoch = 0xFFFFFFFFu;
+    bool prevGTouched = false;
     /** Per parameter table entry, the bits of the block snapshot classes (kParamSlot ...): which consumers of `base` a changed value can reach. Built in prepare (). */
     std::vector<uint8_t> paramClass;
     std::atomic<uint32_t> statSnapshots { 0 }, statMatrixCompiles { 0 }, statTuningComputes { 0 }, statVoiceEpochs { 0 };

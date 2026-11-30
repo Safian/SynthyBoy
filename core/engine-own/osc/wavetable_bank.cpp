@@ -90,9 +90,14 @@ void fft (std::vector<std::complex<double>>& a, int sign)
         for (size_t i = 0; i < n; i += len)
             for (size_t k = 0; k < len / 2; ++k)
             {
-                const auto u = a[i + k], v = a[i + k + len / 2] * tw[k];
-                a[i + k] = u + v;
-                a[i + k + len / 2] = u - v;
+                // Avoid std::complex::operator* (__muldc3 runtime call on ARM) for finite FFT data.
+                const double ur = a[i + k].real(), ui = a[i + k].imag();
+                const double br = a[i + k + len / 2].real(), bi = a[i + k + len / 2].imag();
+                const double wr = tw[k].real(), wi = tw[k].imag();
+                const double vr = br * wr - bi * wi;
+                const double vi = br * wi + bi * wr;
+                a[i + k] = { ur + vr, ui + vi };
+                a[i + k + len / 2] = { ur - vr, ui - vi };
             }
         tw += len / 2;
     }
@@ -260,13 +265,38 @@ int Wavetable::size (int level) noexcept
 
 int Wavetable::levelFor (float nyquistOverFundamental) noexcept
 {
+    static constexpr float kHarmFloat[kNumLevels] = {
+        1024.0f, 512.0f, 256.0f, 181.0f, 128.0f, 91.0f, 64.0f, 45.0f, 32.0f,
+        23.0f, 16.0f, 11.0f, 8.0f, 6.0f, 4.0f, 3.0f, 2.0f, 1.0f
+    };
     if (nyquistOverFundamental >= static_cast<float> (kHarm))
         return 0;
     for (int m = 1; m < kNumLevels; ++m)
-        if (static_cast<float> (maxHarmonics (m)) <= nyquistOverFundamental)
+        if (kHarmFloat[m] <= nyquistOverFundamental)
             return m;
     return kNumLevels - 1;
 }
+
+namespace
+{
+struct TaperTable
+{
+    double w[Wavetable::kNumLevels][kHarm];
+    TaperTable()
+    {
+        for (int m = 0; m < Wavetable::kNumLevels; ++m)
+        {
+            const int top = Wavetable::maxHarmonics (m);
+            const int start = top * 4 / 5;
+            for (int h = 0; h < kHarm; ++h)
+                w[m][h] = (m > 0 && top > 4 && h > start && h <= top)
+                    ? (0.5 + 0.5 * std::cos (kPi * static_cast<double> (h - start) / static_cast<double> (top - start + 1)))
+                    : 1.0;
+        }
+    }
+};
+const TaperTable& tapers() { static const TaperTable t; return t; }
+} // namespace
 
 void Wavetable::build (const std::vector<std::vector<float>>& cosCoeff, const std::vector<std::vector<float>>& sinCoeff, bool normalizePeak)
 {
@@ -300,8 +330,10 @@ bool Wavetable::buildCancellable (const std::vector<std::vector<float>>& cosCoef
 
     std::vector<std::complex<double>> a;
     std::vector<double> frameScale (static_cast<size_t> (frames), 1.0);
+    std::vector<float> cachedLvl0;
     if (normalizePeak && frames > 1)
     {
+        cachedLvl0.resize (static_cast<size_t> (frames) * static_cast<size_t> (kCycle));
         // Built-in multi-frame tables normalise each virtual frame at level 0 before keyframe reduction so blend errors match the normalised frames.
         for (int f = 0; f < frames; ++f)
         {
@@ -320,7 +352,11 @@ bool Wavetable::buildCancellable (const std::vector<std::vector<float>>& cosCoef
             double peak = 1.0e-9;
             for (int i = 0; i < kCycle; ++i)
                 peak = std::max (peak, std::fabs (a[static_cast<size_t> (i)].real()));
-            frameScale[static_cast<size_t> (f)] = 1.0 / peak;
+            const double sc = 1.0 / peak;
+            frameScale[static_cast<size_t> (f)] = sc;
+            float* l0 = cachedLvl0.data() + static_cast<size_t> (f) * static_cast<size_t> (kCycle);
+            for (int i = 0; i < kCycle; ++i)
+                l0[i] = static_cast<float> (a[static_cast<size_t> (i)].real() * sc);
         }
     }
 
@@ -335,17 +371,25 @@ bool Wavetable::buildCancellable (const std::vector<std::vector<float>>& cosCoef
         std::vector<double> rmsSq (static_cast<size_t> (frames), 0.0);
         std::vector<double> rms (static_cast<size_t> (frames), 0.0);
         double maxRms = 0.0;
+        // Pre-scale coefficients once so segmentOk avoids 6x redundant frameScale multiplies per harmonic across bisections.
+        std::vector<double> scaledC (static_cast<size_t> (frames) * static_cast<size_t> (kHarm), 0.0);
+        std::vector<double> scaledS (static_cast<size_t> (frames) * static_cast<size_t> (kHarm), 0.0);
         for (int f = 0; f < frames; ++f)
         {
             const double sc = frameScale[static_cast<size_t> (f)];
             const auto& cf = cosCoeff[static_cast<size_t> (f)];
             const auto& sf = sinCoeff[static_cast<size_t> (f)];
+            double* scC = scaledC.data() + static_cast<size_t> (f) * static_cast<size_t> (kHarm);
+            double* scS = scaledS.data() + static_cast<size_t> (f) * static_cast<size_t> (kHarm);
             const double c0 = static_cast<double> (cf[0]) * sc;
+            scC[0] = c0;
             double harmSq = 0.0;
             for (int h = 1; h < kHarm; ++h)
             {
                 const double ch = static_cast<double> (cf[static_cast<size_t> (h)]) * sc;
                 const double sh = static_cast<double> (sf[static_cast<size_t> (h)]) * sc;
+                scC[h] = ch;
+                scS[h] = sh;
                 harmSq += ch * ch + sh * sh;
             }
             const double r2 = c0 * c0 + 0.5 * harmSq;
@@ -363,30 +407,23 @@ bool Wavetable::buildCancellable (const std::vector<std::vector<float>>& cosCoef
         {
             if (segB - segA < 2)
                 return true;
-            const double scA = frameScale[static_cast<size_t> (segA)];
-            const double scB = frameScale[static_cast<size_t> (segB)];
-            const auto& cA = cosCoeff[static_cast<size_t> (segA)];
-            const auto& sA = sinCoeff[static_cast<size_t> (segA)];
-            const auto& cB = cosCoeff[static_cast<size_t> (segB)];
-            const auto& sB = sinCoeff[static_cast<size_t> (segB)];
+            const double* cA = scaledC.data() + static_cast<size_t> (segA) * static_cast<size_t> (kHarm);
+            const double* sA = scaledS.data() + static_cast<size_t> (segA) * static_cast<size_t> (kHarm);
+            const double* cB = scaledC.data() + static_cast<size_t> (segB) * static_cast<size_t> (kHarm);
+            const double* sB = scaledS.data() + static_cast<size_t> (segB) * static_cast<size_t> (kHarm);
             const double invSpan = 1.0 / static_cast<double> (segB - segA);
             for (int f = segA + 1; f < segB; ++f)
             {
                 const double t = static_cast<double> (f - segA) * invSpan;
                 const double omT = 1.0 - t;
-                const double scF = frameScale[static_cast<size_t> (f)];
-                const auto& cF = cosCoeff[static_cast<size_t> (f)];
-                const auto& sF = sinCoeff[static_cast<size_t> (f)];
-                const double d0 = omT * (static_cast<double> (cA[0]) * scA) + t * (static_cast<double> (cB[0]) * scB) - static_cast<double> (cF[0]) * scF;
+                const double* cF = scaledC.data() + static_cast<size_t> (f) * static_cast<size_t> (kHarm);
+                const double* sF = scaledS.data() + static_cast<size_t> (f) * static_cast<size_t> (kHarm);
+                const double d0 = omT * cA[0] + t * cB[0] - cF[0];
                 double harmErrSq = 0.0;
                 for (int h = 1; h < kHarm; ++h)
                 {
-                    const double dc = omT * (static_cast<double> (cA[static_cast<size_t> (h)]) * scA)
-                                    + t * (static_cast<double> (cB[static_cast<size_t> (h)]) * scB)
-                                    - static_cast<double> (cF[static_cast<size_t> (h)]) * scF;
-                    const double ds = omT * (static_cast<double> (sA[static_cast<size_t> (h)]) * scA)
-                                    + t * (static_cast<double> (sB[static_cast<size_t> (h)]) * scB)
-                                    - static_cast<double> (sF[static_cast<size_t> (h)]) * scF;
+                    const double dc = omT * cA[h] + t * cB[h] - cF[h];
+                    const double ds = omT * sA[h] + t * sB[h] - sF[h];
                     harmErrSq += dc * dc + ds * ds;
                 }
                 const double errSq = d0 * d0 + 0.5 * harmErrSq;
@@ -447,6 +484,7 @@ bool Wavetable::buildCancellable (const std::vector<std::vector<float>>& cosCoef
     // Synthesize mip levels only for the kept keyframes into a temporary float buffer to determine the table-wide peak for int16 scaling.
     std::vector<float> tmpData (static_cast<size_t> (keys) * frameStride, 0.0f);
     double maxAbs = 0.0;
+    const TaperTable& tap = tapers();
     for (int k = 0; k < keys; ++k)
     {
         if (cancel != nullptr && cancel->load (std::memory_order_relaxed))
@@ -455,19 +493,25 @@ bool Wavetable::buildCancellable (const std::vector<std::vector<float>>& cosCoef
         double sc = frameScale[static_cast<size_t> (f)];
         for (int m = 0; m < kNumLevels; ++m)
         {
+            float* dst = tmpData.data() + static_cast<size_t> (k) * frameStride + levelOffset[m] + 1;
+            if (m == 0 && !cachedLvl0.empty())
+            {
+                const float* l0 = cachedLvl0.data() + static_cast<size_t> (f) * static_cast<size_t> (kCycle);
+                for (int i = 0; i < kCycle; ++i)
+                {
+                    dst[i] = l0[i];
+                    maxAbs = std::max (maxAbs, std::fabs (static_cast<double> (l0[i])));
+                }
+                continue;
+            }
             const int n = size (m);
             const int top = maxHarmonics (m);
             a.assign (static_cast<size_t> (n), std::complex<double> (0.0, 0.0));
             a[0] = cosCoeff[static_cast<size_t> (f)][0];
+            const double* twRow = tap.w[m];
             for (int h = 1; h <= top && h < kHarm && h < n / 2; ++h)
             {
-                // x[i] = sum c cos (h t) + s sin (h t); inverse FFT bin = (c - i s) / 2 and its mirror
-                // the top fifth of every mip level (not level 0) is tapered with a raised cosine: a brickwall at the edge of the band rings (Gibbs, 9 % overshoot) and
-                // the ringing is what makes a baked table sound louder in its peaks than the live signal it was rendered from
-                double taper = 1.0;
-                const int start = top * 4 / 5;
-                if (m > 0 && top > 4 && h > start)
-                    taper = 0.5 + 0.5 * std::cos (kPi * static_cast<double> (h - start) / static_cast<double> (top - start + 1));
+                const double taper = twRow[h];
                 const std::complex<double> v (0.5 * taper * cosCoeff[static_cast<size_t> (f)][static_cast<size_t> (h)],
                                               -0.5 * taper * sinCoeff[static_cast<size_t> (f)][static_cast<size_t> (h)]);
                 a[static_cast<size_t> (h)] = v;
@@ -481,7 +525,6 @@ bool Wavetable::buildCancellable (const std::vector<std::vector<float>>& cosCoef
                     peak = std::max (peak, std::fabs (a[static_cast<size_t> (i)].real()));
                 sc = 1.0 / peak;
             }
-            float* dst = tmpData.data() + static_cast<size_t> (k) * frameStride + levelOffset[m] + 1;
             for (int i = 0; i < n; ++i)
             {
                 const float val = static_cast<float> (a[static_cast<size_t> (i)].real() * sc);
@@ -558,7 +601,7 @@ void Wavetable::buildSpectrum() const
         return;
     }
     while (specState.load (std::memory_order_acquire) == 1)
-        std::this_thread::yield();
+        std::this_thread::sleep_for (std::chrono::microseconds (200));
 }
 
 std::unique_ptr<Wavetable> makeWavetableFromSamples (const float* samples, int numFrames)
@@ -566,6 +609,8 @@ std::unique_ptr<Wavetable> makeWavetableFromSamples (const float* samples, int n
     if (samples == nullptr || numFrames < 1)
         return nullptr;
     std::vector<std::vector<float>> cc, ss;
+    cc.reserve (static_cast<size_t> (numFrames));
+    ss.reserve (static_cast<size_t> (numFrames));
     std::vector<double> x (static_cast<size_t> (Wavetable::kCycle));
     for (int f = 0; f < numFrames; ++f)
     {
@@ -577,8 +622,8 @@ std::unique_ptr<Wavetable> makeWavetableFromSamples (const float* samples, int n
             x[static_cast<size_t> (i)] = samples[static_cast<size_t> (f) * Wavetable::kCycle + static_cast<size_t> (i)] - mean;
         FramePair fp = spectrumOf (x);
         fp.c[0] = static_cast<float> (mean); // a user table keeps its DC (the mean of the frame)
-        cc.push_back (fp.c);
-        ss.push_back (fp.s);
+        cc.push_back (std::move (fp.c));
+        ss.push_back (std::move (fp.s));
     }
     auto t = std::make_unique<Wavetable>();
     t->build (cc, ss, false);
@@ -635,14 +680,14 @@ struct Bank
     /** false when `cancel` stopped the build (nothing is stored). */
     static bool buildOne (Bank& bank, int c, const std::atomic<bool>* cancel)
     {
-        const auto frames = makeFrames (c);
+        auto frames = makeFrames (c);
         std::vector<std::vector<float>> cc, ss;
         cc.reserve (frames.size());
         ss.reserve (frames.size());
-        for (const auto& fr : frames)
+        for (auto& fr : frames)
         {
-            cc.push_back (fr.c);
-            ss.push_back (fr.s);
+            cc.push_back (std::move (fr.c));
+            ss.push_back (std::move (fr.s));
         }
         auto table = std::make_unique<Wavetable>();
         if (! table->buildCancellable (cc, ss, true, cancel))

@@ -174,6 +174,11 @@ void inverseFft (float* re, float* im, int n = kN, bool scalarOnly = false, bool
 }
 } // namespace
 
+void warmMorphTables() noexcept
+{
+ (void) tw();
+}
+
 void buildMorphCycle (const Wavetable& wt, float framePos, bool interpolate, int type, float m, int maxHarmonic, float phaseInc, double hostRate, float* out,
                       MorphScratch& sc, bool fast, bool scalarTransform, bool referenceBuild) noexcept
 {

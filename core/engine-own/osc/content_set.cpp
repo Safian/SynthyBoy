@@ -70,6 +70,10 @@ std::unique_ptr<ContentSet> ContentSet::build (const StateContent& content, cons
     for (const ContentRemap& r : content.spectralFilters)
         if (r.osc >= 1 && r.osc <= 4)
         {
+            set->specFilterX[r.osc - 1].clear();
+            set->specFilterY[r.osc - 1].clear();
+            set->specFilterX[r.osc - 1].reserve (r.points.size());
+            set->specFilterY[r.osc - 1].reserve (r.points.size());
             for (const ContentPoint& p : r.points)
             {
                 set->specFilterX[r.osc - 1].push_back (p.x);
@@ -178,14 +182,17 @@ std::unique_ptr<ContentSet> ContentSet::build (const StateContent& content, cons
         if (!dst.valid)
             continue;
         dst.manualSlices = s.slices;
-        dst.onsets = dst.data.detectOnsets (256);
+        if (s.osc <= 4)
+            dst.onsets = dst.data.detectOnsets (256);
         set->bytes += static_cast<size_t> (dst.data.numFrames()) * 2 * sizeof (float) * 2;
         if (s.osc <= 4 && ((spectralMask >> (s.osc - 1)) & 1u) != 0)
         {
+            std::vector<uint8_t>().swap (bytes); // release raw WAV buffer before large spectral analysis allocation
             dst.analysis.build (dst.view);
             set->bytes += static_cast<size_t> (dst.analysis.numFrames()) * static_cast<size_t> (dst.analysis.channels()) * 3 * spectral::kBins * sizeof (float);
         }
     }
+    std::vector<uint8_t>().swap (bytes);
     for (const ContentInstrument& in : content.instruments)
     {
         if (in.osc < 1 || in.osc > 4 || !store->readFile (in.ref, bytes))

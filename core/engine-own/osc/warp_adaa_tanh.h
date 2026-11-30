@@ -22,7 +22,10 @@ namespace detail
 /** ln cosh (t) - |t| = L (|t|) - ln 2 (bounded, between -0.7 and 0). */
 inline float lncoshBnd (float t, bool fast) noexcept
 {
-    const float e = fast ? fastmath::exp (-2.0f * std::fabs (t)) : std::exp (-2.0f * std::fabs (t));
+    const float at = std::fabs (t);
+    if (at >= 9.0f) // exp(-18) < 0.5 ulp of ln(2) in float32: bit-identical to -ln(2)
+        return -0.69314718f;
+    const float e = fast ? fastmath::exp (-2.0f * at) : std::exp (-2.0f * at);
     const float l = fast ? 0.69314718f * fastmath::log2 (1.0f + e) : std::log1p (e);
     return l - 0.69314718f;
 }

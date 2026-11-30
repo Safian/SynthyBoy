@@ -60,7 +60,9 @@ inline float warpBandwidthFactor (int type, float a) noexcept
         case kWarpFormant: return 1.0f + a * 7.0f;
         case kWarpPulse: return 1.0f / (1.0f - 0.9f * a);
         case kWarpSqueeze: return 1.0f / (1.0f - 0.7f * a);
-        case kWarpBend: case kWarpBendPlus: case kWarpBendMinus: case kWarpBendBoth: return 1.0f + 1.5f * std::fabs (a - 0.5f);
+        case kWarpBend: case kWarpBendBoth: case kWarpAsymBoth: return 1.0f + 1.5f * std::fabs (a - 0.5f);
+        case kWarpBendPlus: case kWarpBendMinus: case kWarpAsymPlus: case kWarpAsymMinus: return 1.0f + 0.95f * a;
+        case kWarpMirror: return 2.0f - a;
         case kWarpFmA: case kWarpFmB: case kWarpFmTzA: case kWarpFmTzB: case kWarpFmExpA: case kWarpFmExpB: case kWarpFmLinA: case kWarpFmLinB:
             return 1.0f + 7.0f * a;
         case kWarpPdA: case kWarpPdB: case kWarpPdSelf: return 1.0f + 3.0f * a;
@@ -139,7 +141,7 @@ inline float warpPhase (int type, float p, float a, float ph, float m, float& wi
         case kWarpFlip:
             return p < 0.5f ? p : lerp (p, 1.0f - p, a);
         case kWarpMirror:
-            return p < 0.5f ? p * 2.0f * (1.0f - 0.5f * a) : (1.0f - p) * 2.0f * (1.0f - 0.5f * a);
+            return (p < 0.5f ? p : 1.0f - p) * (2.0f - a);
         case kWarpSqueeze:
         {
             const float u = std::clamp ((p - 0.5f) * 2.0f / (1.0f - 0.7f * a), -1.0f, 1.0f); // the ends are flat, with a smooth (zero slope) arrival
@@ -202,10 +204,8 @@ inline float warpSample (int type, float y, float a, float m, bool fast = false)
         }
         case kWarpDistLinearFold:
         {
-            float v = y * (1.0f + 6.0f * a);
-            v = std::fmod (v + 1.0f, 4.0f);
-            if (v < 0.0f)
-                v += 4.0f;
+            const float u = y * (1.0f + 6.0f * a) + 1.0f;
+            const float v = u - 4.0f * ffloor (u * 0.25f);
             return v < 2.0f ? v - 1.0f : 3.0f - v;
         }
         case kWarpDistSineFold:
@@ -259,6 +259,8 @@ inline int warpEvents (int type, float a, WarpEvent* out) noexcept
             out[0] = { 0u, 1 };
             return 1;
         case kWarpFlip:
+            if (a <= 0.0f)
+                return 0;
             out[0] = { 0u, 1 };
             out[1] = { 2147483648u, 2 };
             return 2;
@@ -267,9 +269,15 @@ inline int warpEvents (int type, float a, WarpEvent* out) noexcept
             out[1] = { 2147483648u, 2 };
             return 2;
         case kWarpPulse:
-            out[0] = { static_cast<uint32_t> ((1.0 - 0.7 * static_cast<double> (a)) * 4294967296.0), 2 }; // the slope drops from 1 / (1 - 0.7 a) to 0 where the map clamps
+        {
+            const double ca = std::clamp (static_cast<double> (a), 0.0, 1.0);
+            if (ca <= 0.0)
+                return 0;
+            // Guard against a == 0 overflowing uint32_t (4294967296.0 is UB).
+            out[0] = { static_cast<uint32_t> ((1.0 - 0.7 * ca) * 4294967296.0), 2 }; // the slope drops from 1 / (1 - 0.7 a) to 0 where the map clamps
             out[1] = { 0u, 2 }; // and at the wrap it rises from 0 back to that slope; the value is continuous (the table is periodic), so a slope jump only
             return 2;
+        }
         default:
             return 0;
     }

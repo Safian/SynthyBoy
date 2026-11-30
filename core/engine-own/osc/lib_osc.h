@@ -60,7 +60,7 @@ struct LibKeys
     int idx[kLibKeyCount];
 };
 
-/** Index of the keys of oscillator `osc` (0 .. 2). */
+/** Index of the keys of oscillator `osc` (0 .. 3). */
 const LibKeys& libKeys (int osc) noexcept;
 /** True once libKeys () has built its table (its first call runs snprintf and hashing: OwnEngine::prepare () makes it, so the audio thread never does). For the test. */
 bool libKeysBuilt() noexcept;
@@ -160,12 +160,15 @@ private:
     /** The libm results of update () by the inputs they were made for (a NaN input never matches): the pan law of the two channels, the detune curve and the spread pan of the lanes. Bit identical. */
     struct UpdateCache
     {
-        bool pan = false, shape = false, spread = false;
+        bool pan = false, shape = false, spread = false, scanKey = false, xyPow = false;
         float panIn = 0.0f, panRightIn = 0.0f, panL = 1.0f, panR = 1.0f;
         int shapeU = 0;
         float shapeCurve = 0.0f, shape_[kMaxU] = {};
         int spreadU = 0;
         float spreadIn = 0.0f, spreadL[kMaxU] = {}, spreadR[kMaxU] = {};
+        float scanKeySemis = 0.0f, scanKeyRatio = 1.0f;
+        int xyPowKey = -1;
+        float xyPowY = 0.0f, xyPowVal = 0.0f;
     };
     float ratioOf (Unison& un) const noexcept;
     void beginType (int type) noexcept;
@@ -229,7 +232,7 @@ private:
     double sampleFrames_ = 0.0;      // the length of the file under the sample players (set when the parameters are applied)
     float headFrac_ = -1.0f;
     int noteVelocity127 = 100;
-    std::vector<float> tmpL, tmpR, mixL, mixR, modBuf, rateBuf;
+
     // Mask / Vocode warps: the last 2048 samples of the other oscillators and the noise, and their magnitude spectra
     std::vector<float> ring, extMag;
     int ringPos = 0;

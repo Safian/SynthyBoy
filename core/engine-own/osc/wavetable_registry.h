@@ -48,6 +48,14 @@ public:
     void setCacheMaxBytes (uint64_t maxBytes) noexcept;
     uint64_t cacheMaxBytes() const noexcept;
 
+    /** Optional asynchronous disk-cache writes (default: false for synchronous test determinism).
+        When enabled, newly built tables are persisted and LRU-evicted on a low-priority worker thread
+        so preset loads are not stalled by flash/eMMC I/O. */
+    void setAsyncCacheWrites (bool enabled) noexcept;
+    bool asyncCacheWrites() const noexcept;
+    /** Waits until all queued asynchronous disk-cache writes finish. */
+    void flushCacheWrites() noexcept;
+
     /** Returns an existing live table for `keyHex`, loads it from the disk cache if valid, or invokes `buildFn` once (serializing concurrent callers on
         the same key). Never call from the audio thread. `createdNew` (when non-null) is true only for the caller that actually constructed/loaded the
         table into RAM; `loadedFromCache` (when non-null) is true when satisfied from the on-disk cache. */

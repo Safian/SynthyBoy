@@ -724,6 +724,7 @@ void OwnEngine::prepare (double newSampleRate, int maxBlockFrames, const Quality
     (void) libKeys (0);   // the library oscillator key table (snprintf, hashing on its first call): not on the audio thread
     (void) destLawOf (0);
     (void) WtOsc::decimatorTaps();
+    (void) isImplemented (0);
 
     const auto tVoices0 = std::chrono::steady_clock::now();
     voices.clear();
@@ -778,6 +779,8 @@ void OwnEngine::prepare (double newSampleRate, int maxBlockFrames, const Quality
     morphCache.prepare();
     snapValid = false;
     mixCached = latCached = false;
+    lastControlSnapEpoch = 0xFFFFFFFFu;
+    prevGTouched = false;
     prepared = true;
     reset();
 }
@@ -940,6 +943,8 @@ void OwnEngine::reset()
         f.reset();
     clearLatencyDelays();
     mixCached = latCached = false;
+    lastControlSnapEpoch = 0xFFFFFFFFu;
+    prevGTouched = false;
     heldSrcValid = false;
     for (int c = 0; c < numChannels; ++c)
     {
@@ -1171,7 +1176,7 @@ void OwnEngine::updateLowestNote() noexcept
     globals.lowestNote = lowest;
 }
 
-void OwnEngine::killExcess() noexcept
+int OwnEngine::killExcess() noexcept
 {
     const int P = polyphonyLimit();
     int n = 0;
@@ -1185,6 +1190,7 @@ void OwnEngine::killExcess() noexcept
         killOverflowVoice (*v);
         --n;
     }
+    return n;
 }
 
 void OwnEngine::killOverflowVoice (Voice& v) noexcept
@@ -1345,7 +1351,7 @@ void OwnEngine::noteOn (const Event& e) noexcept
     n.playedKey = e.key;
     const int scaleType = static_cast<int> (base[static_cast<size_t> (mi.scaleType)] + 0.5f);
     n.key = base[static_cast<size_t> (mi.scaleMode)] < 0.5f ? conformKey (e.key, static_cast<int> (base[static_cast<size_t> (mi.scaleKey)] + 0.5f), scaleType) : e.key;
-    if (!(tunedNotes[n.key] == tunedNotes[n.key]))
+    if (!(tunedNotes[n.key & 127] == tunedNotes[n.key & 127]))
         return; // the tuning does not map this key
     const int sameNote = static_cast<int> (base[static_cast<size_t> (mi.sameNote)] + 0.5f);
     {
@@ -1367,14 +1373,20 @@ void OwnEngine::noteOn (const Event& e) noexcept
             }
 
     // a key that is already held
-    for (auto& v : voices)
+    for (size_t i = 0; i < voices.size(); ++i)
+    {
+        auto& v = voices[i];
         if (v->isActive() && !v->isReleased() && !v->killing() && v->playedKey() == e.key && v->channel() == n.channel)
         {
             if (sameNote == 2) // Ignore
                 return;
             if (sameNote == 0) // Steal: the old note fades out before the new one starts
+            {
+                sustainPendingMask &= ~(1ull << i);
                 v->release (0.0f);
+            }
         }
+    }
     removePressed (e.key, n.channel);
     n.order = noteCounter;
     if (numPressed < 64)
@@ -1431,14 +1443,17 @@ void OwnEngine::noteOff (const Event& e) noexcept
             {
                 Pressed n = pressed[pick];
                 n.velocity = v.velocity();
-                startNote (n, true, &v);
-                if (base[static_cast<size_t> (mi.voiceOverride)] < 0.5f && base[static_cast<size_t> (mi.legato)] < 0.5f)
+                const bool killRecall = base[static_cast<size_t> (mi.voiceOverride)] < 0.5f && base[static_cast<size_t> (mi.legato)] < 0.5f;
+                if (killRecall)
                 {
-                    if ((economyMask.load (std::memory_order_relaxed) & kEconomyControl) != 0)
-                        ghostKill (v);
-                    else
-                        v.startKill(); // Kill mode: the released voice fades out, a fresh voice plays the recalled note
+                    // Kill mode: kill the released voice BEFORE allocateVoice() so it neither double-kills v nor steals another held voice.
+                    lastNoteSemis = v.currentSemitones();
+                    haveLastNote = true;
+                    killOverflowVoice (v);
+                    startNote (n, true, nullptr);
                 }
+                else
+                    startNote (n, true, &v);
                 recalled = true;
                 continue;
             }
@@ -1534,13 +1549,28 @@ void OwnEngine::handleEvent (const Event& e) noexcept
                         else
                             voices[i]->startKill();
                     }
-                    else
+                    else if (voices[i]->isActive())
                         voices[i]->release (0.0f);
+                    sustainPendingMask &= ~(1ull << i);
                 }
-            if (e.value >= 0.5f && e.channel < 0)
-                std::fill (std::begin (sustainDown), std::end (sustainDown), false);
-            sustainPendingMask = 0;
-            numPressed = 0;
+            if (e.channel < 0)
+            {
+                if (e.value >= 0.5f)
+                    std::fill (std::begin (sustainDown), std::end (sustainDown), false);
+                sustainPendingMask = 0;
+                numPressed = 0;
+            }
+            else
+            {
+                const int ch = std::clamp<int> (e.channel, 0, numChannels - 1);
+                if (e.value >= 0.5f)
+                    sustainDown[ch] = false;
+                int out = 0;
+                for (int k = 0; k < numPressed; ++k)
+                    if (pressed[k].channel != ch)
+                        pressed[out++] = pressed[k];
+                numPressed = out;
+            }
             break;
         case Event::SustainPedal:
             setSustain (e.channel < 0 ? -1 : std::clamp<int> (e.channel, 0, numChannels - 1), e.value >= 0.5f);
@@ -1637,13 +1667,13 @@ void OwnEngine::controlTick() noexcept
         if (voices[static_cast<size_t> (i)]->killing())
             sustainPendingMask &= ~(uint64_t (1) << i); // a voice that was stolen or killed keeps no pending pedal release
     }
-    killExcess();
+    const int liveActive = killExcess();
     {
         const bool mpe = base[static_cast<size_t> (pi.master.mpeOn)] >= 0.5f;
         for (int c = 0; c < numChannels; ++c)
             effBend[c] = bendSemis[c] + (mpe && c > 0 ? bendSemis[0] : 0.0f);
     }
-    globals.activeVoices = activeCount.load (std::memory_order_relaxed);
+    globals.activeVoices = liveActive;
     // the voice the display reads (the newest, as writeReadout and the global modulation find it): the other voices skip what only the display of an unused LFO needs
     globals.lfoDisplaySkip = !globals.referenceControl && (savingsOff.load (std::memory_order_relaxed) & kOwnSavingLfoDisplay) == 0;
     float lowest = 1000.0f;
@@ -1695,10 +1725,10 @@ void OwnEngine::controlTick() noexcept
     const float bendRange = base[static_cast<size_t> (pi.master.bendRange)];
     gsrc[kSrcModWheel] = mw;
     gsrc[kSrcAftertouch] = at;
-    gsrc[kSrcPitchWheel] = bendRange > 0.0f ? std::clamp (pb / bendRange, -1.0f, 1.0f) : 0.0f;
+    gsrc[kSrcPitchWheel] = 0.5f + 0.5f * (bendRange > 0.0f ? std::clamp (pb / bendRange, -1.0f, 1.0f) : 0.0f);
     gsrc[kSrcVelocity] = lastVelocity;
     gsrc[kSrcNote] = lastNoteSemis * (1.0f / 127.0f);
-    gsrc[kSrcActiveVoices] = static_cast<float> (activeCount.load (std::memory_order_relaxed)) * (1.0f / 32.0f);
+    gsrc[kSrcActiveVoices] = static_cast<float> (liveActive) * (1.0f / 32.0f);
     gsrc[kSrcFixed] = 1.0f;
     {
         EvalContext ctx;
@@ -1753,7 +1783,7 @@ void OwnEngine::controlTick() noexcept
         psrc[kSrcVelocity] = lastVelocity;
         psrc[kSrcNote] = lastNoteSemis * (1.0f / 127.0f);
         psrc[kSrcAftertouch] = at;
-        psrc[kSrcPitchWheel] = 0.5f + 0.5f * gsrc[kSrcPitchWheel];
+        psrc[kSrcPitchWheel] = gsrc[kSrcPitchWheel];
         psrc[kSrcModWheel] = mw;
         psrc[kSrcFixed] = 1.0f;
         uint64_t mask = (uint64_t (1) << kSrcVelocity) | (uint64_t (1) << kSrcNote) | (uint64_t (1) << kSrcAftertouch) | (uint64_t (1) << kSrcPitchWheel)
@@ -2005,7 +2035,8 @@ void OwnEngine::process (const Event* events, int numEvents, float* left, float*
             // contentHold[contentHeldSlot ^ 1] remains pinned across the voices' render of this control period so any table-switch crossfade
             // reading the prior ContentSet's userTable stays valid until controlPos wraps to 0.
             // everything below that reads only parameters (and the global modulation) is redone only when one of them changed since the last period
-            const uint32_t mask = effectiveFxMask (fxMask.load (std::memory_order_relaxed), base[fxReverbForce] >= 0.5f);
+            const bool reverbForceOn = fxReverbForce >= 0 && base[static_cast<size_t> (fxReverbForce)] >= 0.5f;
+            const uint32_t mask = effectiveFxMask (fxMask.load (std::memory_order_relaxed), reverbForceOn);
             // the FX budget: admitted again only when the snapshot of the parameters (the effect configuration), the mask or the budget changed; the chains see a changed result like a changed parameter
             const int budgetPct = fxBudgetPct.load (std::memory_order_relaxed);
             bool budgetChanged = false;
@@ -2026,7 +2057,11 @@ void OwnEngine::process (const Event* events, int numEvents, float* left, float*
                         f.setOverBudget (now.overModules, now.overSlots);
                 }
             }
-            const bool inputsSame = !blockDirty && gnumTouched == 0 && mask == lastFxMask && !budgetChanged;
+            const bool snapChangedHere = (snapEpoch != lastControlSnapEpoch);
+            lastControlSnapEpoch = snapEpoch;
+            const bool modActiveOrEnded = (gnumTouched != 0) || prevGTouched;
+            prevGTouched = (gnumTouched != 0);
+            const bool inputsSame = !snapChangedHere && !modActiveOrEnded && mask == lastFxMask && !budgetChanged;
             const bool mixSame = inputsSame && mixCached;
             lastFxMask = mask;
             // master volume with the global modulation
@@ -2653,7 +2688,8 @@ void OwnEngine::publishStats() noexcept
 
 bool OwnEngine::voiceStats (VoiceStats& out) const noexcept
 {
-    readoutDemand.store (kReadoutDemandBlocks, std::memory_order_relaxed);
+    if (readoutDemand.load (std::memory_order_relaxed) < kReadoutDemandBlocks / 2)
+        readoutDemand.store (kReadoutDemandBlocks, std::memory_order_relaxed);
     out.active = stIntegers[0].load (std::memory_order_relaxed);
     out.released = stIntegers[1].load (std::memory_order_relaxed);
     out.sustaining = stIntegers[2].load (std::memory_order_relaxed);
@@ -2695,13 +2731,13 @@ bool OwnEngine::copyReadout (LiveValues& out) const noexcept
         out.envFineStage[i] = liveEnvFine[i].load (std::memory_order_relaxed);
         out.envFineFraction[i] = liveEnvFineFrac[i].load (std::memory_order_relaxed);
     }
-    out.numTargets = liveNumTargets.load (std::memory_order_relaxed);
+    out.numTargets = std::clamp (liveNumTargets.load (std::memory_order_acquire), 0, static_cast<int> (LiveValues::kMaxTargets));
     for (int i = 0; i < out.numTargets; ++i)
         out.target[i] = liveTarget[i].load (std::memory_order_relaxed);
     for (int v = 0; v < LiveValues::kReadVoices; ++v)
         out.voiceStep[v] = liveVoiceStep[v].load (std::memory_order_relaxed);
     out.noisePos = liveNoisePos.load (std::memory_order_relaxed);
-    out.numLfoVoices = std::clamp (liveNumLfoVoices.load (std::memory_order_relaxed), 0, static_cast<int> (LiveValues::kReadVoices));
+    out.numLfoVoices = std::clamp (liveNumLfoVoices.load (std::memory_order_acquire), 0, static_cast<int> (LiveValues::kReadVoices));
     for (int l = 0; l < LiveValues::kNumLfos; ++l)
         for (int v = 0; v < LiveValues::kReadVoices; ++v)
             out.lfoVoicePhase[l][v] = liveLfoVoicePhase[l][v].load (std::memory_order_relaxed);
@@ -2716,7 +2752,7 @@ bool OwnEngine::copyReadout (LiveValues& out) const noexcept
         out.sampleHead[o] = liveSampleHead[o].load (std::memory_order_relaxed);
         for (int v = 0; v < LiveValues::kReadVoices; ++v)
             out.voicePos[o][v] = liveVoicePos[o][v].load (std::memory_order_relaxed);
-        out.numGrains[o] = std::clamp (liveNumGrains[o].load (std::memory_order_relaxed), 0, static_cast<int> (LiveValues::kReadGrains));
+        out.numGrains[o] = std::clamp (liveNumGrains[o].load (std::memory_order_acquire), 0, static_cast<int> (LiveValues::kReadGrains));
         for (int g = 0; g < out.numGrains[o]; ++g)
         {
             out.grainPos[o][g] = liveGrainPos[o][g].load (std::memory_order_relaxed);
@@ -2898,7 +2934,7 @@ void OwnEngine::writeReadout() noexcept
                 liveEnvVoiceFrac[e][i].store (ff, std::memory_order_relaxed);
             }
         }
-        liveNumLfoVoices.store (found, std::memory_order_relaxed);
+        liveNumLfoVoices.store (found, std::memory_order_release);
         float gp[LiveValues::kReadGrains], gl[LiveValues::kReadGrains];
         for (int o = 0; o < 4; ++o)
         {
@@ -2908,7 +2944,7 @@ void OwnEngine::writeReadout() noexcept
                 liveGrainPos[o][g].store (gp[g], std::memory_order_relaxed);
                 liveGrainLife[o][g].store (gl[g], std::memory_order_relaxed);
             }
-            liveNumGrains[o].store (n, std::memory_order_relaxed);
+            liveNumGrains[o].store (n, std::memory_order_release);
         }
         liveNoisePos.store (newest != nullptr ? newest->noisePosition() : -1.0f, std::memory_order_relaxed);
     }
@@ -2942,7 +2978,7 @@ void OwnEngine::writeReadout() noexcept
         }
         liveTarget[i].store (v, std::memory_order_relaxed);
     }
-    liveNumTargets.store (activeTargetCount, std::memory_order_relaxed);
+    liveNumTargets.store (activeTargetCount, std::memory_order_release);
     (void) pi;
 }
 } // namespace own
