@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 # SynthyBoy - Unit tests for the extracted native Mixer components:
-# SoloMutePair, CalibratedFader, MeterBlock, StripHeader, and Bottom TabBar.
+# SoloMutePair, CalibratedFader and the Meter block.
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-import tempfile
 import sys
 import unittest
 from pathlib import Path
@@ -22,9 +21,6 @@ from components.native.solo_mute.solo_mute import (
     STATE_MUTE,
     STATE_IMPLICIT_SOLO_MUTE,
     STATE_DISABLED,
-    VARIANT_SOURCE,
-    VARIANT_BUS,
-    VARIANT_MASTER,
     TYPE_SOLO_MUTE_SOURCE,
     TYPE_SOLO_MUTE_BUS,
     TYPE_SOLO_MUTE_MASTER,
@@ -33,6 +29,8 @@ from components.native.fader.fader import (
     build_fader_definition,
     create_fader_instance,
     format_fader_value,
+    render_fader_cap,
+    thin_scale_labels,
     unity_normalized,
     SCALE_PERCENT,
     SCALE_LINEAR_DB,
@@ -41,61 +39,10 @@ from components.native.fader.fader import (
 from components.native.meter.meter import (
     build_meter_block_definition,
     create_meter_block_instance,
-    TYPE_METER_BLOCK_SOURCE,
-    TYPE_METER_BLOCK_BUS,
-)
-from components.native.mixer_strip.mixer_strip import (
-    build_mixer_strip_definitions,
-    build_mixer_strip_header_definition,
-    TYPE_STRIP_SOURCE,
-    TYPE_HEADER_SOURCE,
-    TYPE_HEADER_BUS,
-    TYPE_HEADER_MASTER,
 )
 
 
 class TestNativeMixerComponents(unittest.TestCase):
-    def test_inactive_source_dials_stay_visible_and_read_only(self):
-        from PIL import Image
-
-        with tempfile.TemporaryDirectory() as tmp:
-            directory = Path(tmp)
-            definitions = build_mixer_strip_definitions(directory)
-            cells = {e["componentData"]["name"]: e for e in definitions[TYPE_STRIP_SOURCE]["componentsData"]}
-            for name, handle, family in (("pan", "Pan", "pan"), ("send1", "Send1", "level"),
-                                         ("send2", "Send2", "level")):
-                with self.subTest(name=name):
-                    on, off = cells[name], cells[name + " off"]
-                    self.assertEqual(off["bounds"]["bounds"], on["bounds"]["bounds"])
-                    self.assertEqual(off["handle remapping"], on["handle remapping"])
-                    self.assertIn({"key": "Data", "value": handle}, on["handle remapping"]["map"])
-                    for entry, power in ((on, 1), (off, 0)):
-                        self.assertEqual(entry["bounds"]["additionalInvalidatingHandles"],
-                                         [f"IndexedEnabling/{power}/2/Power"])
-                        self.assertEqual(entry["bounds"]["showWhenDataModelInvalid"], "Hide")
-                    self.assertEqual(off["bounds"]["acceptsHWFocus"], "No")
-                    disabled = definitions[off["componentData"]["type"]]
-                    self.assertEqual(disabled["actions"], [])
-                    self.assertTrue(disabled["disableCoarseDataWheel"])
-                    self.assertTrue(disabled["ignoreMousePresses"])
-                    for child in disabled["componentsData"]:
-                        self.assertEqual(child["bounds"]["acceptsHWFocus"], "No")
-                    knobs = []
-                    for entry in (on, off):
-                        definition = definitions[entry["componentData"]["type"]]
-                        knobs.append(next(c["componentData"]["data"] for c in definition["componentsData"]
-                                          if c["componentData"]["type"] == "Knob"))
-                    active, inactive = knobs
-                    self.assertEqual(active["dragOrientation"], "Vertical")
-                    self.assertEqual(inactive["dragOrientation"], "None")
-                    self.assertEqual(active["filmStrip"], f"play_sub_{family}_40.png")
-                    self.assertEqual(inactive["filmStrip"], f"play_sub_{family}_40_disabled.png")
-                    for knob in knobs:
-                        self.assertEqual((knob["knobType"], knob["handleName"]), ("FilmStrip", "Data"))
-                        with Image.open(directory / knob["filmStrip"]) as strip:
-                            self.assertEqual(strip.size, (40, 40 * knob["numFrames"]))
-                            self.assertIsNotNone(strip.getchannel("A").getbbox())
-
     def test_solo_mute_pair_definitions(self):
         defs = build_solo_mute_definitions()
         self.assertIn(TYPE_SOLO_MUTE_SOURCE, defs)
@@ -156,13 +103,22 @@ class TestNativeMixerComponents(unittest.TestCase):
         self.assertEqual(format_fader_value(0.0, SCALE_SKEW_DB), "0.0 dB")
 
     def test_scale_labels_keep_a_minimum_gap(self):
-        from components.native.mixer_strip.mixer_strip import thin_scale_labels
         # the F1 / F2 scale: 13.8 px between +12, +6, 0 and -6: only +12, 0, -12 ... are labelled
         positions = [round(166 - norm * 166) for norm in ((db + 60) / 72 for db in (12, 6, 0, -6, -12, -24, -36, -60))]
         labelled = thin_scale_labels(positions, [db == 0 for db in (12, 6, 0, -6, -12, -24, -36, -60)], 18)
         self.assertEqual(sorted(labelled), [0, 2, 4, 5, 6, 7])
         placed = sorted(positions[i] for i in labelled)
         self.assertTrue(all(b - a >= 18 for a, b in zip(placed, placed[1:])))
+
+    def test_fader_cap_is_the_shared_hslider_thumb(self):
+        from components import style
+        from components.native.hslider.hslider import thumb_face
+        cap = render_fader_cap()
+        self.assertEqual(cap.size, (style.size("mixer_strip.fader.cap_width"), style.size("mixer_strip.fader.cap_height")))
+        expected = thumb_face(cap.width, cap.height, "horizontal", radius=style.size("mixer_strip.fader.cap_radius"),
+                              edge=style.size("mixer_strip.fader.cap_outline"), line=style.size("mixer_strip.fader.cap_line"),
+                              line_inset=style.size("mixer_strip.fader.cap_line_inset"))
+        self.assertEqual(cap.tobytes(), expected.tobytes())
 
     def test_meter_block_composition(self):
         for hold in (False, True):
@@ -183,63 +139,6 @@ class TestNativeMixerComponents(unittest.TestCase):
                 self.assertEqual(instance["handle remapping"]["map"], [{"key": k, "value": v} for k, v in bindings.items()])
                 self.assertTrue(mb_def["ignoreMousePresses"])
                 self.assertEqual(mb_def["actions"], [])
-
-    def test_strip_header_definition(self):
-        hdr_src = build_mixer_strip_header_definition(VARIANT_SOURCE)
-        self.assertIn("componentsData", hdr_src)
-        comps = hdr_src["componentsData"]
-        self.assertEqual(len(comps), 2)
-        self.assertEqual(comps[0]["componentData"]["name"], "name")
-        self.assertEqual(comps[1]["componentData"]["type"], TYPE_SOLO_MUTE_SOURCE)
-
-    def test_mixer_definitions_integration(self):
-        defs = build_mixer_strip_definitions()
-        for expected in (
-            TYPE_SOLO_MUTE_SOURCE,
-            TYPE_SOLO_MUTE_BUS,
-            TYPE_SOLO_MUTE_MASTER,
-            TYPE_METER_BLOCK_SOURCE,
-            TYPE_METER_BLOCK_BUS,
-            TYPE_HEADER_SOURCE,
-            TYPE_HEADER_BUS,
-            TYPE_HEADER_MASTER,
-            "mixerStripSource",
-            "mixerStripBus",
-            "mixerStripMaster",
-        ):
-            self.assertIn(expected, defs, f"Shared definition {expected} must be registered")
-
-        # Point A: Shared Header/SoloMutePair and MeterBlock MUST actually be instanced in all 3 strip variants!
-        # No dead definitions and no direct Button/Meter children.
-        for strip_key, hdr_type, mb_type in (
-            ("mixerStripSource", TYPE_HEADER_SOURCE, TYPE_METER_BLOCK_SOURCE),
-            ("mixerStripBus", TYPE_HEADER_BUS, TYPE_METER_BLOCK_BUS),
-            ("mixerStripMaster", TYPE_HEADER_MASTER, TYPE_METER_BLOCK_BUS),
-        ):
-            children = defs[strip_key]["componentsData"]
-            child_types = [c["componentData"]["type"] for c in children]
-            self.assertIn(hdr_type, child_types, f"{strip_key} must instance {hdr_type}")
-            self.assertIn(mb_type, child_types, f"{strip_key} must instance {mb_type}")
-            self.assertNotIn("Button", child_types, f"{strip_key} must not contain direct Button")
-            self.assertNotIn("Meter", child_types, f"{strip_key} must not contain plain Meter")
-
-        # SoloMutePair definitions must expose read-only five-frame state faces and independent Button hitboxes
-        for sm_key, visual_handle in (
-            (TYPE_SOLO_MUTE_SOURCE, "SoloVisual"),
-            (TYPE_SOLO_MUTE_BUS, "SoloVisual"),
-            (TYPE_SOLO_MUTE_MASTER, "FxVisual"),
-        ):
-            sm_children = defs[sm_key]["componentsData"]
-            types = [c["componentData"]["type"] for c in sm_children]
-            self.assertEqual(types, ["Knob", "Knob", "Button", "Button"])
-            remaps = {m["value"] for c in sm_children for m in c["handle remapping"]["map"]}
-            self.assertIn(visual_handle, remaps, f"{sm_key} must bind {visual_handle}")
-            self.assertIn("MuteVisual", remaps, f"{sm_key} must bind MuteVisual")
-            for c in sm_children:
-                if c["componentData"]["type"] == "Button":
-                    _, _, bw, bh = map(int, c["bounds"]["bounds"].split())
-                    self.assertGreaterEqual(bw, 56)
-                    self.assertGreaterEqual(bh, 56)
 
     def test_meter_dbfs_calibration_matches_engine(self):
         # OwnEngine writeReadout uses: 1.0 + 20 * log10(pk) / 60.0 (-60 dBFS = 0.0, 0 dBFS = 1.0)

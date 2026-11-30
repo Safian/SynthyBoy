@@ -79,9 +79,8 @@ class DialFidelityTests(unittest.TestCase):
         cap = render_fader_cap().convert("RGBA")
         w, h = cap.size
         self.assertEqual((w, h), (style.size("mixer_strip.fader.cap_width"), style.size("mixer_strip.fader.cap_height")))
-        self.assertTrue(close(cap.getpixel((w // 2, h // 2))[:3], rgb(self.palette["text"]), 30))
-        body = cap.getpixel((w // 2, h // 4))[:3]
-        self.assertLess(sum(body), 3 * 60, body)   # a dark panel block, not the old light slab
+        self.assertTrue(close(cap.getpixel((w // 2, h // 2))[:3], style.rgb("fader.thumb.line"), 30))   # the dark centre index line
+        self.assertTrue(close(cap.getpixel((w // 2, h // 4))[:3], style.rgb("fader.thumb.fill"), 30))   # the light silver body (the shared thumb)
 
     def test_host_font_height_per_em_matches_the_font(self):
         font = ImageFont.truetype(str(ROOT / "shell-mpc/overlay/fonts/TitilliumWeb-SemiBold.ttf"), 1000)

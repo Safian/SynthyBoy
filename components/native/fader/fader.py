@@ -17,7 +17,7 @@ Conforms strictly to Auto MPC SDK Section 6.1 Slider:
 
 import math
 from pathlib import Path
-from typing import Any, Dict, Optional, Sequence, Tuple, Union
+from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 
 try:
     from PIL import Image, ImageDraw
@@ -31,6 +31,7 @@ from components.style import (
     size as _style_size,
 )
 from components.native.button.button import semibold
+from components.native.hslider.hslider import thumb_face
 
 COMPONENT_DIR = Path(__file__).resolve().parent
 IMG_DIR = COMPONENT_DIR / "img"
@@ -82,41 +83,21 @@ def render_fader_cap(
     width: Optional[int] = None,
     height: Optional[int] = None,
 ) -> Any:
-    """Render the bright white/silver fader thumb on the dark theme using `fader.thumb.*` tokens.
-
-    Single rounded shape (`mixer_strip.fader.cap_radius`) with vertical light sheen
-    (`fader.thumb.edge` -> `fader.thumb.fill`), crisp edge outline, and dark centre index line.
-    """
+    """The fader thumb: the one shared white/silver thumb of components/native/hslider (`thumb_face`, `fader.thumb.*` tokens) in its
+    horizontal-index form, sized by `mixer_strip.fader.cap_*`."""
     if Image is None:
         raise RuntimeError("Pillow is required for render_fader_cap")
-
     w = _style_size("mixer_strip.fader.cap_width") if width is None else width
     h = _style_size("mixer_strip.fader.cap_height") if height is None else height
-    ss = _style_size("knob.supersample")
-    radius = min(_style_size("mixer_strip.fader.cap_radius"), h / 2) * ss
-    big = Image.new("RGBA", (w * ss, h * ss), (0, 0, 0, 0))
-    top, bottom = _style_rgb("fader.thumb.edge"), _style_rgb("fader.thumb.fill")
-    gradient = Image.new("RGBA", big.size)
-    for y in range(big.height):
-        u = y / max(1, big.height - 1)
-        gradient.paste(tuple(round(a + (b - a) * u) for a, b in zip(top, bottom)) + (255,), (0, y, big.width, y + 1))
-    mask = Image.new("L", big.size, 0)
-    ImageDraw.Draw(mask).rounded_rectangle((0, 0, big.width - 1, big.height - 1), radius=radius, fill=255)
-    big.paste(gradient, (0, 0), mask)
-    pen = ImageDraw.Draw(big)
-    pen.rounded_rectangle((0, 0, big.width - 1, big.height - 1), radius=radius, outline=_style_rgb("fader.thumb.edge"),
-                          width=max(1, round(_style_size("mixer_strip.fader.cap_outline") * ss)))
-    inset = _style_size("mixer_strip.fader.cap_line_inset") * ss
-    line = _style_size("mixer_strip.fader.cap_line") * ss
-    mid = big.height / 2
-    pen.rectangle((inset, mid - line / 2, big.width - inset, mid + line / 2),
-                  fill=_style_rgb("fader.thumb.line") + (_style_size("mixer_strip.fader.cap_line_alpha"),))
-    return big.resize((w, h), Image.Resampling.LANCZOS)
+    return thumb_face(w, h, "horizontal", radius=min(_style_size("mixer_strip.fader.cap_radius"), h // 2),
+                      edge=_style_size("mixer_strip.fader.cap_outline"), line=_style_size("mixer_strip.fader.cap_line"),
+                      line_inset=_style_size("mixer_strip.fader.cap_line_inset"))
 
 
 def write_fader_assets(directory: Path) -> None:
     """Writes the fader cap PNG into directory."""
     directory = Path(directory)
+    (directory / FADER_CAP_ASSET).unlink(missing_ok=True)
     directory.mkdir(parents=True, exist_ok=True)
     render_fader_cap().save(directory / FADER_CAP_ASSET, format="PNG")
 
@@ -236,6 +217,19 @@ def create_fader_instance(
     }
 
 
+def thin_scale_labels(positions: List[int], unity: List[bool], min_gap: int) -> set:
+    """Indexes of the scale ticks that get a label: the unity mark first, then the two ends, then the rest from the top; none closer than min_gap pixels to a placed one."""
+    order = [i for i, u in enumerate(unity) if u]
+    ends = [min(range(len(positions)), key=positions.__getitem__), max(range(len(positions)), key=positions.__getitem__)] if positions else []
+    order += [i for i in ends if i not in order]
+    order += [i for i in sorted(range(len(positions)), key=positions.__getitem__) if i not in order]
+    placed: List[int] = []
+    for i in order:
+        if all(abs(positions[i] - positions[j]) >= min_gap for j in placed):
+            placed.append(i)
+    return set(placed)
+
+
 def render_fader_scale(
     draw: Any,
     x: int,
@@ -262,22 +256,15 @@ def render_fader_scale(
                  (math.pow((-24 + 60.0) / 66.0, 2.5), "-24", False),
                  (0.0, "-60", False)]
 
-    min_gap = _style_size("mixer_strip.scale.min_label_gap")
     tick_pad = _style_size("gap.field")
     tick_x1 = x + width - tick_pad
     tick_x0 = tick_x1 - _style_size("gap.column")
-    placed = {}
-    drawn_ys = []
-    for norm, label, is_unity in sorted(marks, key=lambda item: (not item[2], -item[0])):
-        ty = int(round(track_bottom - norm * travel))
-        if font and label and all(abs(ty - prev) >= min_gap for prev in drawn_ys):
-            placed[norm] = ty
-            drawn_ys.append(ty)
-    for norm, label, is_unity in marks:
-        ty = int(round(track_bottom - norm * travel))
+    positions = [int(round(track_bottom - norm * travel)) for norm, _, _ in marks]
+    labelled = thin_scale_labels(positions, [unity for _, _, unity in marks], _style_size("mixer_strip.scale.min_label_gap")) if font else set()
+    for index, ((norm, label, is_unity), ty) in enumerate(zip(marks, positions)):
         tick_col = _style_rgb("accent.cyan") if is_unity else _style_rgb("button.border")
         draw.line([(tick_x0, ty), (tick_x1, ty)], fill=tick_col, width=2 if is_unity else 1)
-        if norm in placed:
+        if index in labelled and label:
             text_col = _style_rgb("text.value") if is_unity else _style_rgb("preview.annotation")
             draw.text((tick_x0 - tick_pad, ty), label, font=font, fill=text_col, anchor="rm")
 
@@ -343,6 +330,7 @@ def render_catalog(output_path: Optional[Path] = None) -> Path:
                   font=value_font, fill=_style_rgb("text.value"), anchor="mt")
 
     target = Path(output_path) if output_path is not None else IMG_DIR / "catalog-fader.png"
+    target.unlink(missing_ok=True)
     target.parent.mkdir(parents=True, exist_ok=True)
     canvas.save(target, format="PNG")
     return target
@@ -361,6 +349,7 @@ __all__ = [
     "write_fader_assets",
     "build_fader_definition",
     "create_fader_instance",
+    "thin_scale_labels",
     "render_fader_scale",
     "render_catalog",
 ]

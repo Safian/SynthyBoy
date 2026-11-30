@@ -24,4 +24,4 @@ On the XL Q 1 .. Q 10 follow the ten LEVEL faders; the four-knob banks are [A, B
 
 ## C++ owners
 
-`shell-mpc/overlay/mixer_ui.h` (rows, Q banks, meters); strip component: [../mixer_strip.md](../mixer_strip.md), [../native-mixer-strip.md](../native-mixer-strip.md). Retired unreferenced C++ symbols (`b87ef437`): `kElementMixer`, cell geometry helpers, `formatRow`, `valueText`, `qGroupName`, `writeCell`, `listOpen`, and `peak_`.
+`shell-mpc/overlay/mixer_ui.h` (rows, Q banks, meters); strip component: [../mixer_strip.md](../mixer_strip.md). Retired unreferenced C++ symbols (`b87ef437`): `kElementMixer`, cell geometry helpers, `formatRow`, `valueText`, `qGroupName`, `writeCell`, `listOpen`, and `peak_`.
