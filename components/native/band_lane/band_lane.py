@@ -272,6 +272,15 @@ def build_band_lane_instance(name, rect, base_parameter, lane):
     return entry
 
 
+def expected_instance(entry, lane):
+    """What `build_band_lane_instance` makes of a skin lane entry (`entry`, lane index `lane`): the entry's own name and rect, and the base parameter
+    derived from its `Data` handle (the lane's first handle). The generator's `--check` compares the hand-placed skin instances with this."""
+    data = next(item["value"] for item in entry["handle remapping"]["map"] if item["key"] == "Data")
+    base = int(data.split()[-1]) - lane * _size("band_lane.handles")["lane"]
+    rect = tuple(int(part) for part in entry["bounds"]["bounds"].split())
+    return build_band_lane_instance(entry["componentData"]["name"], rect, base, lane)
+
+
 def lane_rect(lane):
     return (_size("band_lane.x"), _size("band_lane.y") + lane * _size("band_lane.pitch"),
             _size("band_lane.add")[0] + _size("band_lane.add")[2], _size("band_lane.height"))
@@ -361,6 +370,7 @@ __all__ = [
     "build_band_lane_definition",
     "lane_handles",
     "build_band_lane_instance",
+    "expected_instance",
     "lane_rect",
     "render_band_lane",
     "BandLane",

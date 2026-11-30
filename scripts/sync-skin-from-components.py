@@ -1,0 +1,178 @@
+#!/usr/bin/env python3
+"""Generate the skin definitions and images of the registered components into skin/ (registry: components/native/skin-sync.json).
+
+    python3 scripts/sync-skin-from-components.py            # write: replace the registered definition keys, refresh the images
+    python3 scripts/sync-skin-from-components.py --check    # write nothing; unified diff + exit 1 if skin/ differs from the generator output
+
+Registry entry: {"name", "module", "builders": [function(skins_dir) -> {definition key: definition dict}, ...], "target": "skin/defs_<family>.json",
+"instances": [{"type": <definition key>, "expected": <module function(skin entry, index) -> the entry the component builds>}]}.
+Builders write their pictures into the `skins_dir` they get; only pictures whose pixels differ are copied into skin/.
+Only the registered keys of `componentDefinitions.localComponentDefinitions` are replaced (same list position, appended when new); the file is
+dumped with skin-format.py's own formatter, so every other byte stays. Instances placed by hand inside larger definitions are only checked.
+"""
+import argparse
+import difflib
+import importlib
+import importlib.util
+import json
+import shutil
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+for path in (ROOT, ROOT / "scripts"):
+    if str(path) not in sys.path:
+        sys.path.insert(0, str(path))
+
+REGISTRY = ROOT / "components/native/skin-sync.json"
+
+
+def _load_formatter():
+    spec = importlib.util.spec_from_file_location("skin_format", ROOT / "scripts/skin-format.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+FORMAT = _load_formatter()
+Obj = FORMAT.Obj
+
+
+def to_obj(value):
+    """dict -> Obj (ordered pair list) recursively, the shape skin-format.py dumps."""
+    if isinstance(value, dict):
+        return Obj((key, to_obj(item)) for key, item in value.items())
+    if isinstance(value, (list, tuple)):
+        return [to_obj(item) for item in value]
+    return value
+
+
+def text_of(value, indent=0):
+    out = []
+    FORMAT.dump(value, indent, out)
+    return "".join(out)
+
+
+def load_skin(path):
+    return json.loads(Path(path).read_text(encoding="utf-8"), object_pairs_hook=lambda pairs: Obj(tuple(p) for p in pairs))
+
+
+def get(obj, key):
+    return next(value for k, value in obj if k == key)
+
+
+def definitions_list(data):
+    return get(get(data, "componentDefinitions"), "localComponentDefinitions")
+
+
+def build(entry, out_dir):
+    """Run the component's builders into `out_dir`; returns {definition key: Obj}."""
+    module = importlib.import_module(entry["module"])
+    built = {}
+    for name in entry["builders"]:
+        for key, definition in getattr(module, name)(out_dir).items():
+            if key in built:
+                raise SystemExit(f"sync-skin: {entry['name']}: definition key {key} built twice")
+            built[key] = to_obj(definition)
+    return module, built
+
+
+def apply_definitions(data, built):
+    items = definitions_list(data)
+    for key, definition in built.items():
+        for item in items:
+            if get(item, "key") == key:
+                for index, (k, _) in enumerate(item):
+                    if k == "value":
+                        item[index] = ("value", definition)
+                break
+        else:
+            items.append(Obj([("key", key), ("value", definition)]))
+
+
+def find_instances(node, type_name, found):
+    if isinstance(node, Obj):
+        pairs = dict(node)
+        data = pairs.get("componentData")
+        if isinstance(data, Obj) and dict(data).get("type") == type_name and "handle remapping" in pairs:
+            found.append(node)
+        for _, value in node:
+            find_instances(value, type_name, found)
+    elif isinstance(node, list):
+        for value in node:
+            find_instances(value, type_name, found)
+    return found
+
+
+def check_instances(entry, module, data):
+    problems = []
+    for spec in entry.get("instances", []):
+        found = find_instances(data, spec["type"], [])
+        for index, instance in enumerate(found):
+            expected = text_of(to_obj(getattr(module, spec["expected"])(json.loads(text_of(instance), object_pairs_hook=dict), index)))
+            actual = text_of(instance)
+            if expected != actual:
+                name = dict(dict(instance)["componentData"]).get("name")
+                problems.append("".join(difflib.unified_diff(actual.splitlines(True), expected.splitlines(True),
+                                                             f"skin instance {name}", f"{entry['name']} expected", n=2)))
+    return problems
+
+
+def same_pixels(left, right):
+    from PIL import Image
+    a, b = Image.open(left).convert("RGBA"), Image.open(right).convert("RGBA")
+    return a.size == b.size and a.tobytes() == b.tobytes()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--check", action="store_true", help="write nothing; exit 1 with a diff if skin/ differs from the generator output")
+    parser.add_argument("--skin-dir", default=str(ROOT / "skin"), help="skin directory (default: the repo's skin/)")
+    args = parser.parse_args()
+    skin_dir = Path(args.skin_dir)
+    registry = json.loads(REGISTRY.read_text(encoding="utf-8"))
+    problems, targets, wrote = [], {}, []
+    with tempfile.TemporaryDirectory() as tmp:
+        for entry in registry["components"]:
+            out = Path(tmp) / entry["name"]
+            out.mkdir()
+            module, built = build(entry, out)
+            target = skin_dir / Path(entry["target"]).name
+            if target not in targets:
+                targets[target] = (target.read_text(encoding="utf-8"), load_skin(target))
+            data = targets[target][1]
+            apply_definitions(data, built)
+            problems += check_instances(entry, module, data)
+            for image in sorted(out.glob("*.png")):
+                current = skin_dir / image.name
+                if current.exists() and same_pixels(image, current):
+                    continue
+                if args.check:
+                    problems.append(f"{entry['name']}: picture {image.name} {'differs from' if current.exists() else 'is missing in'} {skin_dir}\n")
+                else:
+                    shutil.copyfile(image, current)
+                    wrote.append(image.name)
+    for target, (before, data) in targets.items():
+        after = text_of(data) + "\n"
+        if after == before:
+            continue
+        if args.check:
+            problems.insert(0, "".join(difflib.unified_diff(before.splitlines(True), after.splitlines(True), f"{target.name} (skin)", f"{target.name} (generated)")))
+        else:
+            target.write_text(after, encoding="utf-8")
+            FORMAT.format_file(target)
+            wrote.append(target.name)
+    if args.check:
+        if problems:
+            sys.stdout.write("\n".join(problems))
+            print("sync-skin: skin differs from the component generators; run python3 scripts/sync-skin-from-components.py", file=sys.stderr)
+            return 1
+        print("sync-skin: skin matches the generators")
+        return 0
+    print("sync-skin: wrote " + (", ".join(wrote) if wrote else "nothing (already in sync)"))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
