@@ -11,16 +11,23 @@ import json
 import math
 from pathlib import Path
 
-from components.native.button.button import action_art, semibold
+from components import host_params
+from components.native.button.button import TRANSPARENT_HIT, action_art, button as _button, entry as _entry, semibold, write_transparent_hit
 from components.native.fx_dial_pill.fx_dial_pill import render_dial_pill_cell
-from components.native.panel.panel import render_panel_preview
+from components.native.name_value.name_value import _label_component
+from components.native.panel.panel import FILL_KIND, LINE_KIND, _child as _panel_child, render_panel_preview
 from components.native.selector.selector import (
+    _image_component,
+    dropdown_definition,
     render_dropdown_face,
     render_dropdown_variant,
     save_png_filter0,
 )
 from components.style import (
+    argb as _argb,
     color as _color,
+    host_font_height as _host_font_height,
+    native_color as _native_color,
     rgb as _rgb,
     size as _size,
 )
@@ -88,6 +95,130 @@ def emit_skin_assets(skins_dir):
         "choice_dropdown": "fx_dropdown_204x44.png",
         "rack_dropdown": "fx_dropdown_176x40.png",
     }
+
+
+def _gated(component, gates):
+    component["bounds"].update(version=2, showWhenDataModelInvalid="Hide", additionalInvalidatingHandles=list(gates))
+    return component
+
+
+def _list_actions():
+    return [{"version": 1, "onAction": trigger, "handler": "Show Overlay", "handleName": "Data", "additionalData": "nativeListOverlay"}
+            for trigger in ("Mouse Down", "Enter Pressed")]
+
+
+def _dropdown_cell(width, height, face, size_token, *, caption_height=0):
+    """A shaded dropdown of the selector recipe (`selector.dropdown_definition`: face picture, value centred, ending `chevron_gap` before the chevron) with the
+    transparent `ListOpen` Button (id 1 of 2) over the box, opening `nativeListOverlay`; with `caption_height` > 0 a caption label (`Data` name) stands above the box
+    and the box moves down by that height."""
+    cell = dropdown_definition(width, height, actions=_list_actions(), value_name="value", filename=face, size=size_token)
+    face_part, value = cell["componentsData"]
+    face_part["componentData"]["data"]["image"] = face
+    for part in (face_part, value):
+        x, y, w, h = map(int, part["bounds"]["bounds"].split())
+        part["bounds"]["bounds"] = f"{x} {y + caption_height} {w} {h}"
+    parts = [face_part, value]
+    if caption_height:
+        parts.insert(1, _label_component("caption", "Name", "Data", (0, 0, width, caption_height), _host_font_height(_size("fx_panel.choice_font")),
+                                         _argb("text.caption"), "left verticallyCentred"))
+    list_open = _button("list open", (0, caption_height, width, height), TRANSPARENT_HIT, count=2)
+    list_open["componentData"]["data"]["handleName"] = "ListOpen"
+    parts.append(list_open)
+    cell["componentsData"] = parts
+    return cell
+
+
+def build_rack_dropdown_definition():
+    """`fxPanelRackDropdown`: the RACK (move to rack) dropdown of the panel header, 176 x 40."""
+    _, _, w, h = _size("fx_panel.rack_rect")
+    return _dropdown_cell(w, h, f"fx_dropdown_{w}x{h}.png", "selector.dropdown.size.40")
+
+
+def build_choice_dropdown_definition():
+    """`fxChoiceDropdown`: one left choice of the panel, the caption above the 204 x 44 box (the effect's own choice name)."""
+    _, y, w, h = _size("fx_panel.choice_box")
+    return _dropdown_cell(w, h, f"fx_dropdown_{w}x{h}.png", "selector.dropdown.size.44", caption_height=y)
+
+
+def _header(field):
+    return f"kFxHeader + fxheader::{field}"
+
+
+def build_effect_panel_definition():
+    """`fxEffectPanel`: the shell of one effect's panel inside the FX editor. Flat keyline and ground, the cyan accent bar, the title (`Title`) and the notice
+    (`Notice`, gated by `HasNotice`), up to three sub-tabs (face off / on, the label `Tab<i>Label`, a transparent Button writing `Page`; the tab `i` shows while the
+    effect has more than `i` tabs: `TabCount`), the RACK dropdown, the four choice dropdowns (each with its exact 0/1 `ChoiceGate`), the `fxPanelControls` slots and the
+    empty hint. Every handle is `fxheader::<Field>` of shell-mpc/native_ui_params.h on the native UI base (components/host_params.py); the gates need `HasSelection`."""
+    fields = ["HasSelection", "Title", "Notice", "HasNotice", "TabCount", "Page", "Rack"] + [f"Tab{i}Label" for i in range(3)] + [f"Choice{i}" for i in range(4)] \
+        + [f"ChoiceGate{i}" for i in range(4)]
+    handle = host_params.parameters(*map(_header, fields))
+    opener = host_params.list_open(*(_header(f"Choice{i}") for i in range(4)), _header("Rack"))
+    h = {field: handle[_header(field)] for field in fields}
+    selected = f"IndexedEnabling/1/2/{h['HasSelection']}"
+
+    _, _, width, height = _size("fx_panel.rect")
+    line = _size("panel.keyline")
+    parts = [_panel_child("Panel keyline", LINE_KIND, (0, 0, width, height)),
+             _panel_child("Panel fill", FILL_KIND, (line, line, width - 2 * line, height - 2 * line))]
+    accent = _gated(_image_component("Accent", "fx_panel_accent_4x32.png", _size("fx_panel.accent_rect")), (selected,))
+    title = _gated(_label_component("Title", "Value", "Data", _size("fx_panel.title_rect"), _host_font_height(_size("fx_panel.title_font")),
+                                    _argb("text.value"), "left verticallyCentred"), (selected,))
+    title["handle remapping"]["map"] = [{"key": "Data", "value": h["Title"]}]
+    notice = _gated(_label_component("Notice", "Value", "Data", _size("fx_panel.notice_rect"), _host_font_height(_size("fx_panel.notice_font")),
+                                     _argb("text.muted"), "left verticallyCentred"), (f"IndexedEnabling/1/2/{h['HasNotice']}",))
+    notice["handle remapping"]["map"] = [{"key": "Data", "value": h["Notice"]}]
+    parts += [accent, title, notice]
+
+    tab_w, tab_h = _size("fx_panel.subtab")
+    tab_y = _size("fx_panel.subtab_y")
+    for index, tab_x in enumerate(_size("fx_panel.subtab_xs")):
+        rect = (tab_x, tab_y, tab_w, tab_h)
+        shown = f"RangedEnabling/{max(2, index + 1)}/3/4/{h['TabCount']}"
+        parts.append(_gated(_image_component(f"Tab {index + 1} off", "fx_subtab_off_%dx%d.png" % (tab_w, tab_h), rect), (shown,)))
+        parts.append(_gated(_image_component(f"Tab {index + 1} on", "fx_subtab_on_%dx%d.png" % (tab_w, tab_h), rect), (shown, f"IndexedEnabling/{index}/3/{h['Page']}")))
+        label = _gated(_label_component(f"Tab {index + 1} name", "Value", "Data", rect, _host_font_height(_size("fx_panel.subtab_font")),
+                                        _argb("text.value"), "horizontallyCentred verticallyCentred"), (shown,))
+        label["handle remapping"]["map"] = [{"key": "Data", "value": h[f"Tab{index}Label"]}]
+        parts.append(label)
+        button = _button(f"Tab {index + 1}", rect, TRANSPARENT_HIT, index=index, count=3, remaps=(("Data", h["Page"]),), gates=(shown,))
+        parts.append(button)
+
+    def dropdown(name, kind, rect, data, list_handle, gate):
+        part = _entry(name, kind, {"version": 1, "handleName": "Data"}, rect,
+                      remaps=(("Data", data), ("ListOpen", list_handle)), gates=(gate,))
+        return part
+
+    parts.append(dropdown("Rack move", "fxPanelRackDropdown", _size("fx_panel.rack_rect"), h["Rack"], opener[_header("Rack")], selected))
+    cell_w, cell_h = _size("fx_panel.choice_cell")
+    for index, y in enumerate(_size("fx_panel.choice_ys")):
+        parts.append(dropdown(f"Choice {index + 1}", "fxChoiceDropdown", (_size("fx_panel.choice_x"), y, cell_w, cell_h), h[f"Choice{index}"],
+                              opener[_header(f"Choice{index}")], f"IndexedEnabling/1/2/{h[f'ChoiceGate{index}']}"))
+    controls = _entry("Controls", "fxPanelControls", {"version": 1, "handleName": "Data"}, (0, 0, width, height), focus="Children")
+    controls["bounds"]["showWhenDataModelInvalid"] = "Show"
+    parts.append(controls)
+    hint = _gated(_label_component("Empty hint", "Text", "Data", _size("fx_panel.hint_rect"), _host_font_height(_size("fx_panel.hint_font")),
+                                   _argb("text.muted"), "horizontallyCentred verticallyCentred"), (f"IndexedEnabling/0/2/{h['HasSelection']}",))
+    hint["componentData"]["data"]["text"] = "TAP + IN THE CHAIN TO ADD AN EFFECT"
+    hint["handle remapping"]["map"] = [{"key": "Data", "value": h["HasSelection"]}]
+    parts.append(hint)
+    background = {"version": 1, "colour": _native_color("transparent"), "image": ""}
+    return {"version": 2, "actions": [], "backgroundData": {"version": 1, "focussed": dict(background), "unfocussed": dict(background)},
+            "ignoreMousePresses": True, "disableCoarseDataWheel": False, "componentsData": parts}
+
+
+def expected_instance(entry, index):
+    """What the FX editor surface places for the effect panel (`Effect panel`, `fx_panel.rect`, children focus); the generator's `--check` compares the hand-placed entry."""
+    part = _entry(entry["componentData"]["name"], "fxEffectPanel", {"version": 1, "handleName": "Data"}, _size("fx_panel.rect"), focus="Children")
+    part["bounds"]["showWhenDataModelInvalid"] = "Show"
+    return part
+
+
+def build_skin_definitions(skins_dir):
+    """The definitions the skin carries for the FX effect panel (`fxEffectPanel`, `fxPanelRackDropdown`, `fxChoiceDropdown`); the pictures are written into `skins_dir`."""
+    emit_skin_assets(skins_dir)
+    write_transparent_hit(skins_dir)
+    return {"fxEffectPanel": build_effect_panel_definition(), "fxPanelRackDropdown": build_rack_dropdown_definition(),
+            "fxChoiceDropdown": build_choice_dropdown_definition()}
 
 
 def _draw_reverb_display_mock(w, h):
@@ -207,6 +338,11 @@ __all__ = [
     "render_choice_dropdown_face",
     "render_rack_dropdown_face",
     "emit_skin_assets",
+    "build_rack_dropdown_definition",
+    "build_choice_dropdown_definition",
+    "build_effect_panel_definition",
+    "build_skin_definitions",
+    "expected_instance",
     "render_header_strip_preview",
     "render_reverb_panel_preview",
     "render_sample",

@@ -207,8 +207,8 @@ class TestSkinSync(unittest.TestCase):
             shutil.copytree(self.skin, skin)
             target = skin / name
             text = target.read_text(encoding="utf-8")
-            at = text.index("RangedEnabling/", text.index(marker)) + len("RangedEnabling/")
-            target.write_text(text[:at] + "5" + text[at + 1:], encoding="utf-8")
+            at = text.index("Parameter 3865", text.index(marker)) + len("Parameter 38")
+            target.write_text(text[:at] + "7" + text[at + 1:], encoding="utf-8")
             result = run("--skin-dir", str(skin))
             self.assertNotEqual(result.returncode, 0, name)
             self.assertIn("Native Keyboard", result.stdout)
@@ -228,6 +228,49 @@ class TestSkinSync(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("generated", result.stdout)
         for name in ("tune_track_on_196x56_disabled.png", "name_value_box_138x40_disabled.png"):
+            skin = Path(self.tmp.name) / name
+            shutil.copytree(REPO_ROOT / "skin", skin)
+            image = Image.open(skin / name).convert("RGBA")
+            image.putpixel((0, 0), (1, 2, 3, 255))
+            image.save(skin / name)
+            result = run("--skin-dir", str(skin))
+            self.assertNotEqual(result.returncode, 0, name)
+            self.assertIn(name, result.stdout)
+
+    def test_fx_definitions_are_generated(self):
+        text = (self.skin / "defs_fx.json").read_text(encoding="utf-8")
+        for key in ("fxChainTile", "fxChainAddTile", "fxChainRow", "fxDialPillUni", "fxDialPillBi", "fxTogglePill", "fxPanelControls", "fxEffectPanel",
+                    "fxPanelRackDropdown", "fxChoiceDropdown"):
+            self.assertIn(f'"key": "{key}"', text)
+
+    def test_changed_fx_definition_fails(self):
+        bounds, parameter = '"bounds": "', '"value": "Parameter '
+        for key, marker in (("fxChainTile", bounds), ("fxChainRow", parameter), ("fxEffectPanel", parameter), ("fxPanelControls", parameter),
+                            ("fxDialPillUni", bounds), ("fxTogglePill", bounds), ("fxChoiceDropdown", bounds), ("fxPanelRackDropdown", bounds),
+                            ("fxChainAddTile", bounds)):
+            skin = Path(self.tmp.name) / key
+            shutil.copytree(self.skin, skin)
+            target = skin / "defs_fx.json"
+            text = target.read_text(encoding="utf-8")
+            at = text.index(marker, text.index(f'"key": "{key}"')) + len(marker)
+            target.write_text(text[:at] + "9" + text[at:], encoding="utf-8")
+            result = run("--skin-dir", str(skin))
+            self.assertNotEqual(result.returncode, 0, key)
+            self.assertIn("generated", result.stdout)
+
+    def test_changed_fx_instance_and_picture_fail(self):
+        from PIL import Image
+        for name in ("Chain row", "Effect panel"):
+            skin = Path(self.tmp.name) / name.replace(" ", "_")
+            shutil.copytree(self.skin, skin)
+            target = skin / "defs_fx.json"
+            text = target.read_text(encoding="utf-8")
+            at = text.index('"bounds": "', text.index(f'"name": "{name}"')) + len('"bounds": "')
+            target.write_text(text[:at] + "9" + text[at:], encoding="utf-8")
+            result = run("--skin-dir", str(skin))
+            self.assertNotEqual(result.returncode, 0, name)
+            self.assertIn(name, result.stdout)
+        for name in ("fx_tile_icons_idle_17f.png", "fx_value_pill_112x36.png", "fx_dropdown_204x44.png"):
             skin = Path(self.tmp.name) / name
             shutil.copytree(REPO_ROOT / "skin", skin)
             image = Image.open(skin / name).convert("RGBA")

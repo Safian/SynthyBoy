@@ -10,10 +10,15 @@ import json
 import math
 from pathlib import Path
 
-from components.native.button.button import gradient_face, semibold
-from components.native.selector.selector import save_png_filter0
+from components import host_params
+from components.native.button.button import TRANSPARENT_HIT, entry as _entry, button as _button, gradient_face, semibold, write_transparent_hit
+from components.native.name_value.name_value import _label_component
+from components.native.selector.selector import _image_component, save_png_filter0
 from components.style import (
+    argb as _argb,
     color as _color,
+    host_font_height as _host_font_height,
+    native_color as _native_color,
     rgb as _rgb,
     rgba as _rgba,
     size as _size,
@@ -254,6 +259,114 @@ def emit_skin_assets(skins_dir):
     return files
 
 
+def _gated(component, gates):
+    component["bounds"].update(version=2, showWhenDataModelInvalid="Hide", additionalInvalidatingHandles=list(gates))
+    return component
+
+
+def _background():
+    background = {"version": 1, "colour": _native_color("transparent"), "image": ""}
+    return {"version": 1, "focussed": dict(background), "unfocussed": dict(background)}
+
+
+def _tile_name(name, colour_token, gates):
+    x, y, w, h = _size("fx_chain.label_rect")
+    label = _label_component(name, "Value", "Data", (x, y, w, h), _host_font_height(_size("fx_chain.label_font")), _argb(colour_token),
+                             "horizontallyCentred verticallyCentred")
+    return _gated(label, gates)
+
+
+def build_chain_tile_definition():
+    """`fxChainTile`: the face of one chain slot. The four faces (idle, selected, bypassed, bypassed selected), the icon strip frame (`Icon`) and the name are
+    gated by the exact 0/1 aliases `SelOn` / `SelOff` (the slot is the selected one) and `PowOn` / `PowOff` (its effect power), and one transparent Button
+    over the whole tile selects it (`Data`)."""
+    tw, th = _size("fx_chain.tile")
+    face_rect = (0, 0, tw, th)
+    icon = tuple(_size("fx_chain.icon_rect"))
+    faces = (("Face idle", "idle", ("SelOff", "PowOn")), ("Face selected", "selected", ("SelOn", "PowOn")),
+             ("Face bypassed", "bypassed", ("SelOff", "PowOff")), ("Face bypassed selected", "bypassed_sel", ("SelOn", "PowOff")))
+    parts = [_gated(_image_component(name, f"fx_tile_{state}_{tw}x{th}.png", face_rect), gates) for name, state, gates in faces]
+    for name, strip, gate in (("Icon idle", "idle", "SelOff"), ("Icon selected", "sel", "SelOn")):
+        part = _gated(_image_component(name, f"fx_tile_icons_{strip}_{_size('fx_chain.icon_frames')}f.png", icon), (gate,))
+        part["componentData"]["data"].update(imageType="FilmStrip", numFrames=_size("fx_chain.icon_frames"), handleName="Data")
+        part["handle remapping"]["map"] = [{"key": "Data", "value": "Icon"}]
+        parts.append(part)
+    parts += [_tile_name("Name idle", "fx_tile.text.idle", ("SelOff", "PowOn")), _tile_name("Name selected", "fx_tile.text.selected", ("SelOn", "PowOn")),
+              _tile_name("Name bypassed", "fx_tile.bypassed.text", ("PowOff",))]
+    parts.append(_button("select", face_rect, TRANSPARENT_HIT))
+    return {"version": 2, "actions": [], "backgroundData": _background(), "ignoreMousePresses": False, "disableCoarseDataWheel": False, "componentsData": parts}
+
+
+def build_add_tile_definition():
+    """`fxChainAddTile`: the `+` tile; a tap anywhere (Mouse Down, Enter Pressed, and the transparent `ListOpen` Button) opens the effect list (`nativeListOverlay`)."""
+    aw, ah = _size("fx_chain.add")
+    rect = (0, 0, aw, ah)
+    list_open = _button("list open", rect, TRANSPARENT_HIT, count=2)
+    list_open["componentData"]["data"]["handleName"] = "ListOpen"
+    actions = [{"version": 1, "onAction": trigger, "handler": "Show Overlay", "handleName": "Data", "additionalData": "nativeListOverlay"}
+               for trigger in ("Mouse Down", "Enter Pressed")]
+    return {"version": 2, "actions": actions, "backgroundData": _background(), "ignoreMousePresses": False, "disableCoarseDataWheel": False,
+            "componentsData": [_image_component("Face add", f"fx_tile_add_{aw}x{ah}.png", rect), list_open]}
+
+
+def write_skin_pictures(skins_dir):
+    """The pictures the skin's chain definitions reference (the bypassed icon strip is not used by the skin and stays unwritten)."""
+    files = emit_skin_assets(skins_dir)
+    write_transparent_hit(skins_dir)
+    (Path(skins_dir) / "fx_tile_icons_bypassed_17f.png").unlink(missing_ok=True)
+    return files
+
+
+def build_chain_row_definition():
+    """`fxChainRow`: the row of the FX editor (`fx_chain.rect`): up to eight `fxChainTile`, the cyan connector after each shown tile, and nine `+` tiles (`fxChainAddTile`),
+    one for every place a tile can be added (count 0..8). The handles are `nativeui::fxchain` of shell-mpc/native_fx_chain.h on the native UI base (components/host_params.py):
+    the tile `i` binds `Select + i` (Data), `Icon + i`, `Selected + i` (exact 0/1: `SelOn` / `SelOff`) and `Power + i` (`PowOn` / `PowOff`); it shows while `Count` >= i + 1.
+    The `+` tile at place `i` shows while the mode is `CanAdd` and `Count` == i; it opens the effect list of `Menu`."""
+    margin, pitch, max_visible = _size("fx_chain.margin_x"), _size("fx_chain.pitch"), _size("fx_chain.max_visible")
+    tile_w, tile_h = _size("fx_chain.tile")
+    add_w, add_h = _size("fx_chain.add")
+    tile_y, conn_w, conn_h, conn_y = _size("fx_chain.tile_y"), _size("fx_chain.connector")[0], _size("fx_chain.connector")[1], _size("fx_chain.connector_y")
+    base = "kFxChain + fxchain::"
+    expressions = [base + "View", base + "Count"] + [f"{base}{field} + {i}" for i in range(max_visible) for field in ("Select", "Icon", "Selected", "Power")]
+    expressions.append(base + "Menu")
+    numbers = host_params.parameters(*expressions)
+    modes = host_params.offsets("fxchain::CanAdd", "fxchain::kModes")
+    view, count = numbers[base + "View"], numbers[base + "Count"]
+    states = max_visible + 1
+    parts = []
+    for i in range(max_visible):
+        remaps = [("Data", numbers[f"{base}Select + {i}"]), ("Icon", numbers[f"{base}Icon + {i}"])]
+        for alias, field in (("Sel", "Selected"), ("Pow", "Power")):
+            remaps += [(f"{alias}On", f"IndexedEnabling/1/2/{numbers[f'{base}{field} + {i}']}"), (f"{alias}Off", f"IndexedEnabling/0/2/{numbers[f'{base}{field} + {i}']}")]
+        parts.append(_entry(f"Tile {i + 1}", "fxChainTile", {"version": 1, "handleName": "Data"}, (margin + i * pitch, tile_y, tile_w, tile_h), remaps=remaps,
+                            gates=(f"RangedEnabling/{i + 1}/{max_visible}/{states}/{count}",)))
+    for i in range(max_visible):
+        gates = [f"RangedEnabling/{i + 1}/{max_visible}/{states}/{count}"]
+        if i == max_visible - 1:
+            gates.append(f"IndexedEnabling/{modes['fxchain::CanAdd']}/{modes['fxchain::kModes']}/{view}")
+        connector = _gated(_image_component(f"Connector {i + 1}", f"fx_tile_connector_{conn_w}x{conn_h}.png", (margin + tile_w + i * pitch, conn_y, conn_w, conn_h)), gates)
+        parts.append(connector)
+    list_open = host_params.list_open(base + "Menu")[base + "Menu"]
+    for i in range(max_visible + 1):
+        parts.append(_entry(f"Add tile at {i}", "fxChainAddTile", {"version": 1, "handleName": "Data"}, (margin + i * pitch, tile_y, add_w, add_h),
+                            remaps=(("Data", numbers[base + "Menu"]), ("ListOpen", list_open)),
+                            gates=(f"IndexedEnabling/{modes['fxchain::CanAdd']}/{modes['fxchain::kModes']}/{view}", f"IndexedEnabling/{i}/{states}/{count}")))
+    return {"version": 2, "actions": [], "backgroundData": _background(), "ignoreMousePresses": True, "disableCoarseDataWheel": False, "componentsData": parts}
+
+
+def expected_instance(entry, index):
+    """What the FX editor surface places for the chain row (`Chain row`, `fx_chain.rect`, children focus); the generator's `--check` compares the hand-placed entry."""
+    part = _entry(entry["componentData"]["name"], "fxChainRow", {"version": 1, "handleName": "Data"}, _size("fx_chain.rect"), focus="Children")
+    part["bounds"]["showWhenDataModelInvalid"] = "Show"
+    return part
+
+
+def build_skin_definitions(skins_dir):
+    """The definitions the skin carries for the chain (`fxChainTile`, `fxChainAddTile`, `fxChainRow`); their pictures are written into `skins_dir`."""
+    write_skin_pictures(skins_dir)
+    return {"fxChainTile": build_chain_tile_definition(), "fxChainAddTile": build_add_tile_definition(), "fxChainRow": build_chain_row_definition()}
+
+
 def render_chain_row_preview():
     """Render the catalogue preview of a 6-effect serial chain + '+' tile matching reverb-target-design."""
     samples = (
@@ -396,6 +509,12 @@ __all__ = [
     "render_icon",
     "render_icon_strip",
     "emit_skin_assets",
+    "write_skin_pictures",
+    "build_chain_tile_definition",
+    "build_add_tile_definition",
+    "build_chain_row_definition",
+    "build_skin_definitions",
+    "expected_instance",
     "render_chain_row_preview",
     "render_states_preview",
     "render_icons_grid_preview",

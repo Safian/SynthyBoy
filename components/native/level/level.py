@@ -467,13 +467,33 @@ def render_dial_preview(diameter, states, *, bipolar=False, active=True, gap=0, 
 
 
 @functools.lru_cache(maxsize=32)
+def _strip_cache_dir():
+    """A per-input directory for rendered filmstrips: the key is the hash of everything the render reads (this file, the style loader, the colour and size tokens,
+    the Pillow and numpy versions), so a changed recipe or token never finds an old strip. The skin generator renders about twenty 127-frame strips on every run."""
+    import hashlib
+    import tempfile
+    import numpy
+    root = Path(__file__).resolve().parents[2]
+    digest = hashlib.sha256()
+    for path in (Path(__file__), root / "style.py", root / "colors.json", root / "sizes.json"):
+        digest.update(path.read_bytes())
+    digest.update(f"{Image.__version__ if Image else ''}/{numpy.__version__}".encode())
+    return Path(tempfile.gettempdir()) / "synthyboy-dial-strips" / digest.hexdigest()[:20]
+
+
+@functools.lru_cache(maxsize=None)
 def _strip_png(frame_size, bipolar, active):
     import io
+    cached = _strip_cache_dir() / f"{frame_size}_{int(bipolar)}_{int(active)}.png"
+    if cached.is_file():
+        return cached.read_bytes()
     strip = Image.new("RGBA", (frame_size, frame_size * FRAMES))
     for i in range(FRAMES):
         strip.paste(render_dial_frame(frame_size, i / (FRAMES - 1), bipolar=bipolar, active=active), (0, i * frame_size))
     buffer = io.BytesIO()
     strip.save(buffer, format="PNG")
+    cached.parent.mkdir(parents=True, exist_ok=True)
+    cached.write_bytes(buffer.getvalue())
     return buffer.getvalue()
 
 

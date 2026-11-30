@@ -137,6 +137,42 @@
         "build_skin_definitions"
       ],
       "target": "skin/defs_osc.json"
+    },
+    {
+      "name": "fx_chain_tile",
+      "module": "components.native.fx_chain_tile.fx_chain_tile",
+      "builders": [
+        "build_skin_definitions"
+      ],
+      "target": "skin/defs_fx.json",
+      "instances": [
+        {
+          "type": "fxChainRow",
+          "expected": "expected_instance"
+        }
+      ]
+    },
+    {
+      "name": "fx_dial_pill",
+      "module": "components.native.fx_dial_pill.fx_dial_pill",
+      "builders": [
+        "build_skin_definitions"
+      ],
+      "target": "skin/defs_fx.json"
+    },
+    {
+      "name": "fx_panel",
+      "module": "components.native.fx_panel.fx_panel",
+      "builders": [
+        "build_skin_definitions"
+      ],
+      "target": "skin/defs_fx.json",
+      "instances": [
+        {
+          "type": "fxEffectPanel",
+          "expected": "expected_instance"
+        }
+      ]
     }
   ]
 }

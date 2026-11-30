@@ -9,6 +9,8 @@ Python side, the same probe technique as scripts/xl-ui-test/native_ui_params.py 
 requested constants. A component that needs a handle asks `parameter("kTextEditContext")`; nothing here or in a component copies a number.
 
     parameter("kTextEditKey")            -> "Parameter 3866"
+    parameter("kFxHeader + fxheader::Rack")             any C++ constant expression of the native UI namespace (`using namespace nativeui`)
+    list_open("kFxHeader + fxheader::Rack")             -> "ResetOnGestureEnd/Parameter 4012": the ListOpen handle of the opener whose Data is that parameter
     parameter("kTextEditKey", "ResetOnGestureEnd/")   -> "ResetOnGestureEnd/Parameter 3866"
     offset("kTextEditKey")               -> 1179
     native_ui_base()                     -> 2687
@@ -22,9 +24,11 @@ ROOT = Path(__file__).resolve().parent.parent
 BASE_EXPRESSION = "hostmap::kLegacyNativeUiBase"
 
 _PROBE = """#include "host_param_map.h"
+#include "native_fx_chain.h"
 #include <cstdio>
 namespace synthyboy {{ const ParamInfo* findParamByKey (const char*) noexcept {{ return nullptr; }} int findParamIndex (uint32_t) noexcept {{ return -1; }} }}
 using namespace synthyboy_mpc;
+using namespace synthyboy_mpc::nativeui;
 int main() {{
 {body}
 }}
@@ -38,20 +42,19 @@ def _values(expressions):
     with tempfile.TemporaryDirectory() as tmp:
         source, exe = Path(tmp) / "probe.cpp", Path(tmp) / "probe"
         source.write_text(_PROBE.format(body=body), encoding="utf-8")
-        subprocess.run(["c++", "-std=c++20", "-w", "-I", str(ROOT / "shell-mpc"), "-I", str(ROOT / "core/include"), str(source), "-o", str(exe)],
-                       check=True, capture_output=True, text=True)
+        build = subprocess.run(["c++", "-std=c++20", "-w", "-I", str(ROOT / "shell-mpc"), "-I", str(ROOT / "core/include"), "-I", str(ROOT / "core/filters-serum/include"), str(source), "-o", str(exe)],
+                               capture_output=True, text=True)
+        if build.returncode:
+            raise RuntimeError("host_params: the header probe does not compile (an unknown constant?):\n" + build.stderr[-1500:])
         out = subprocess.run([str(exe)], check=True, capture_output=True, text=True).stdout.split()
     return dict(zip(expressions, (int(v) for v in out)))
 
 
-def _qualified(name):
-    return name if "::" in name else f"nativeui::{name}"
-
-
 def offsets(*names):
-    """{name: offset inside the native UI bank} for names of shell-mpc/native_ui_params.h (`kTextEditKey`, `liststate::kX`, `kBase + 3` ...)."""
-    values = _values(tuple(_qualified(name) for name in names))
-    return {name: values[_qualified(name)] for name in names}
+    """{expression: offset inside the native UI bank} for C++ constant expressions over shell-mpc/native_ui_params.h
+    (`kTextEditKey`, `liststate::kX`, `kFxHeader + fxheader::Rack`, `kFxValueBase + 3` ...)."""
+    values = _values(tuple(names))
+    return {name: values[name] for name in names}
 
 
 def offset(name):
@@ -65,8 +68,8 @@ def native_ui_base():
 
 def parameter_numbers(*names):
     """{name: the N of `Parameter N`} for native UI offset names, one compile for all of them."""
-    values = _values((BASE_EXPRESSION,) + tuple(_qualified(name) for name in names))
-    return {name: values[BASE_EXPRESSION] + values[_qualified(name)] for name in names}
+    values = _values((BASE_EXPRESSION,) + tuple(names))
+    return {name: values[BASE_EXPRESSION] + values[name] for name in names}
 
 
 def parameter(name, modifier=""):
@@ -77,3 +80,17 @@ def parameter(name, modifier=""):
 def parameters(*names):
     """{name: "Parameter N"} for several names with one compile."""
     return {name: f"Parameter {number}" for name, number in parameter_numbers(*names).items()}
+
+
+def list_open(*names):
+    """{expression: "ResetOnGestureEnd/Parameter N"} for the native UI offsets whose Data handle opens a list (shell-mpc/native_choice_list.h:
+    `choicelist::slotParameter(slotOfHandle(Data host index))`); a handle without an opener slot is an error."""
+    base = native_ui_base()
+    expressions = tuple(f"choicelist::slotParameter (choicelist::slotOfHandle ({base} + ({name})))" for name in names)
+    values = _values(expressions)
+    result = {}
+    for name, expression in zip(names, expressions):
+        if values[expression] <= 0:
+            raise ValueError(f"{name} is not the Data handle of a list opener (native_choice_list.h kSlotHandles)")
+        result[name] = f"ResetOnGestureEnd/Parameter {values[expression]}"
+    return result

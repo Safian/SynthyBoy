@@ -9,12 +9,16 @@ Composes `components/native/level/level.py` (`render_dial_frame`) for the 76 px 
 import json
 from pathlib import Path
 
-from components.native.button.button import action_art, semibold
-from components.native.level.level import render_dial_frame
-from components.native.name_value.name_value import render_name_value_box_face
-from components.native.selector.selector import save_png_filter0
+from components import host_params
+from components.native.button.button import action_art, button as _button, semibold
+from components.native.level.level import render_dial_frame, synthyboy_dial_data
+from components.native.name_value.name_value import _label_component, render_name_value_box_face
+from components.native.selector.selector import _image_component, save_png_filter0
 from components.style import (
+    argb as _argb,
     color as _color,
+    host_font_height as _host_font_height,
+    native_color as _native_color,
     rgba as _rgba,
     size as _size,
 )
@@ -59,6 +63,76 @@ def emit_skin_assets(skins_dir):
         "toggle_on": "fx_toggle_on_112x44.png",
         "toggle_off": "fx_toggle_off_112x44.png",
     }
+
+
+def _passive(parts):
+    background = {"version": 1, "colour": _native_color("transparent"), "image": ""}
+    return {"version": 2, "actions": [], "backgroundData": {"version": 1, "focussed": dict(background), "unfocussed": dict(background)},
+            "ignoreMousePresses": False, "disableCoarseDataWheel": False, "componentsData": parts}
+
+
+def _caption(name, rect, font_token):
+    return _label_component(name, "Name", "Data", rect, _host_font_height(_size(font_token)), _argb("text.caption"), "horizontallyCentred verticallyCentred")
+
+
+def build_dial_pill_definition(polarity, skins_dir=None):
+    """`fxDialPillUni` / `fxDialPillBi` (`polarity` "UniPolar" / "BiPolar"): the 76 px knob (the shared level / pan strip), the centred caption (`Data` is the
+    parameter, its name is the caption) and the value in a rounded pill."""
+    knob = {"version": 2, "componentData": {"version": 1, "name": "knob", "type": "Knob", "data": synthyboy_dial_data(
+                skins_dir, frame_size=_size("fx_dial_pill.knob_diameter"), bipolar=polarity == "BiPolar")},
+            "handle remapping": {"version": 1, "map": []},
+            "bounds": {"version": 1, "acceptsHWFocus": "Yes", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute",
+                       "bounds": " ".join(map(str, _size("fx_dial_pill.knob_rect")))}}
+    pill = _image_component("pill", "fx_value_pill_%dx%d.png" % tuple(_size("fx_dial_pill.pill")), _size("fx_dial_pill.pill_rect"))
+    value = _label_component("value", "Value", "Data", _size("fx_dial_pill.value_rect"), _host_font_height(_size("fx_dial_pill.value_font")),
+                             _argb("text.value"), "horizontallyCentred verticallyCentred")
+    return _passive([knob, _caption("name", _size("fx_dial_pill.caption_rect"), "fx_dial_pill.caption_font"), pill, value])
+
+
+def build_toggle_pill_definition():
+    """`fxTogglePill`: the caption and a 112 x 44 On/Off toggle (the shared button pictures, `Data` is the 0/1 parameter)."""
+    tx, ty, tw, th = _size("fx_dial_pill.toggle_rect")
+    toggle = _button("toggle", (tx, ty, tw, th), "fx_toggle_on_%dx%d.png" % (tw, th), "fx_toggle_off_%dx%d.png" % (tw, th))
+    caption = _caption("name", _size("fx_dial_pill.toggle_caption_rect"), "fx_dial_pill.toggle_font")
+    return _passive([caption, toggle])
+
+
+FX_SLOT_TYPES = {"UniDial": "fxDialPillUni", "BiDial": "fxDialPillBi", "Toggle": "fxTogglePill"}
+
+
+def build_panel_controls_definition():
+    """`fxPanelControls`: the ten control slots of the effect panel in two rows of five (`fx_dial_pill.grid_x`, `col_pitch`, `row_ys`, cell `fx_dial_pill.cell`).
+    A slot holds one definition per kind it may take (`fx_dial_pill.slot_kinds`: the kinds of the skin's slots); the plugin publishes the kind of each slot
+    (`kFxKindBase + slot`: 0 hidden, `kFxSlotUniDial`, `kFxSlotBiDial`, `kFxSlotToggle`, `kFxSlotNumber`) and the entry shows only while its kind is the published one
+    (`IndexedEnabling/<kind>/<kinds>/`). `Data` is the slot's value handle (`kFxValueBase + slot`)."""
+    from components.native.button.button import entry
+    cols, grid_x, pitch, row_ys = _size("fx_dial_pill.cols"), _size("fx_dial_pill.grid_x"), _size("fx_dial_pill.col_pitch"), _size("fx_dial_pill.row_ys")
+    cell_w, cell_h = _size("fx_dial_pill.cell")
+    slot_kinds = _size("fx_dial_pill.slot_kinds")
+    expressions = ["kFxSlotKindLast + 1"] + [f"kFxSlot{kind}" for kind in slot_kinds]
+    expressions += [f"kFxValueBase + {slot - 1}" for slot in range(1, _size("fx_dial_pill.slots") + 1)]
+    expressions += [f"kFxKindBase + {slot - 1}" for slot in range(1, _size("fx_dial_pill.slots") + 1)]
+    values = host_params.offsets(*expressions[:1 + len(slot_kinds)])
+    numbers = host_params.parameters(*expressions[1 + len(slot_kinds):])
+    kinds = values[expressions[0]]
+    parts = []
+    for kind, slots in slot_kinds.items():
+        for slot in slots:
+            column, row = (slot - 1) % cols, (slot - 1) // cols
+            label = {"UniDial": "Uni", "BiDial": "Bi", "Toggle": "Toggle"}[kind]
+            parts.append(entry(f"Slot {slot} {label}", FX_SLOT_TYPES[kind], {"version": 1, "handleName": "Data"},
+                                (grid_x + column * pitch, row_ys[row], cell_w, cell_h), remaps=(("Data", numbers[f"kFxValueBase + {slot - 1}"]),),
+                                gates=(f"IndexedEnabling/{values[f'kFxSlot{kind}']}/{kinds}/{numbers[f'kFxKindBase + {slot - 1}']}",)))
+    background = {"version": 1, "colour": _native_color("transparent"), "image": ""}
+    return {"version": 2, "actions": [], "backgroundData": {"version": 1, "focussed": dict(background), "unfocussed": dict(background)},
+            "ignoreMousePresses": True, "disableCoarseDataWheel": False, "componentsData": parts}
+
+
+def build_skin_definitions(skins_dir):
+    """The definitions the skin carries for the FX dial and toggle pills; the pill and toggle pictures and the 76 px strips are written into `skins_dir`."""
+    emit_skin_assets(skins_dir)
+    return {"fxDialPillUni": build_dial_pill_definition("UniPolar", skins_dir), "fxDialPillBi": build_dial_pill_definition("BiPolar", skins_dir),
+            "fxTogglePill": build_toggle_pill_definition(), "fxPanelControls": build_panel_controls_definition()}
 
 
 def render_dial_pill_cell(caption, value_text, norm_value, *, bipolar=False):
@@ -177,6 +251,10 @@ __all__ = [
     "render_value_pill",
     "render_toggle_face",
     "emit_skin_assets",
+    "build_dial_pill_definition",
+    "build_toggle_pill_definition",
+    "build_panel_controls_definition",
+    "build_skin_definitions",
     "render_dial_pill_cell",
     "render_toggle_pill_cell",
     "render_reverb_row_preview",
