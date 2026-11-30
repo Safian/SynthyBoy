@@ -46,6 +46,17 @@ def keyline_definition():
             "ignoreMousePresses": True, "disableCoarseDataWheel": True, "componentsData": []}
 
 
+def fill_definition():
+    """The ground rectangle (`surface.panel`) inset by panel.keyline on top of the keyline rectangle."""
+    return {"version": 2, "actions": [], "backgroundData": _fill(_style_argb("surface.panel")),
+            "ignoreMousePresses": True, "disableCoarseDataWheel": True, "componentsData": []}
+
+
+def build_skin_definitions(skins_dir):
+    """The definitions the skin carries: the two flat shapes of `inset_panel_parts` / `framed_definition` (no picture)."""
+    return {LINE_KIND: keyline_definition(), FILL_KIND: fill_definition()}
+
+
 def title_rect(size):
     """The title strip of a panel of `size` (panel coordinates)."""
     geometry = _style_size("panel.title")
@@ -161,7 +172,7 @@ def render_panel_preview(size=(360, 160), title="OUTPUT", subtitle=None, output_
     return image
 
 
-__all__ = ["LINE_KIND", "FILL_KIND", "inset_panel_parts", "framed_definition", "keyline_definition", "panel_definition", "panel_definitions", "panel_entry",
+__all__ = ["LINE_KIND", "FILL_KIND", "build_skin_definitions", "fill_definition", "inset_panel_parts", "framed_definition", "keyline_definition", "panel_definition", "panel_definitions", "panel_entry",
            "render_panel_preview", "title_rect"]
 
 

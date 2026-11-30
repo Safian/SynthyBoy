@@ -55,6 +55,14 @@
           ]
         }
       ]
+    },
+    {
+      "name": "panel",
+      "module": "components.native.panel.panel",
+      "builders": [
+        "build_skin_definitions"
+      ],
+      "target": "skin/defs_common.json"
     }
   ]
 }

@@ -123,6 +123,18 @@ class TestSkinSync(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Macro 3 Card", result.stdout)
 
+    def test_changed_panel_definition_fails(self):
+        for key in ("nativePanelKeyline", "nativePanelFill"):
+            skin = Path(self.tmp.name) / key
+            shutil.copytree(self.skin, skin)
+            target = skin / "defs_common.json"
+            text = target.read_text(encoding="utf-8")
+            at = text.index('"colour": "ff', text.index(f'"key": "{key}"')) + len('"colour": "ff')
+            target.write_text(text[:at] + "0" + text[at + 1:], encoding="utf-8")
+            result = run("--skin-dir", str(skin))
+            self.assertNotEqual(result.returncode, 0, key)
+            self.assertIn("generated", result.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()
