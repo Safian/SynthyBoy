@@ -12,7 +12,6 @@
     "text.white": "#ffffff",
     "focus.cyan": "#19c6e0",
     "dial.value": "#4c8dff",
-    "surface.focus": "#172038",
     "surface.panel": "#121930",
     "field.surface": "#12182d",
     "field.border": "#1c2651",
@@ -22,20 +21,15 @@
     "radio.active.border": "#38ecf8",
     "control.border": "#2c456d",
     "radio.active.text": "#06101e",
-    "radio.text": "#d4e0f2",
     "text.muted": "#829bc4",
-    "catalog.background": "#10131a",
-    "preview.divider": "#1a253a",
     "preview.annotation": "#5a7094",
     "catalog.card": "#1b202b",
     "surface.canvas": "#090d19",
-    "route.surface": "#141a38",
     "accent.green": "#5cff9d",
     "route.segment.off": "#19223c",
     "text.status.on": "#70e0a2",
     "selector.wave": "#91aed5",
     "selector.neutral.ink": "#909090",
-    "selector.surface": "#0e1b33",
     "button.gradient.top": "#131930",
     "button.gradient.bottom": "#0d1122",
     "button.gradient.border": "#27306a",
@@ -57,18 +51,10 @@
     "menu.dot.off": "#38527a",
     "panel.border": "#1d2855",
     "tune.accent": "#5bdee9",
-    "tune.saved.surface": "#0f2238",
-    "tune.saved.border": "#1f5078",
-    "tune.saved.text": "#45c8f0",
     "tune.track.off": "#224455",
-    "voice.surface": "#181b2c",
-    "voice.border": "#575a72",
-    "smooth.border.off": "#232d44",
     "smooth.value.on": "#f0f0f0",
     "smooth.value.off": "#6e7a9b",
     "radio.active.bottom": "#127a8a",
-    "radio.surface.top": "#1a2238",
-    "radio.surface.bottom": "#0e1220",
     "selector.neutral.surface": "#202020",
     "selector.neutral.border": "#5a5a5a",
     "meter.warning": "#ffb74a",
@@ -76,19 +62,11 @@
     "meter.peak": "#5dc396",
     "ink.black": "#000000",
     "accent.red": "#ff4f4f",
-    "catalog.text": "#f0f2fa",
-    "catalog.link": "#a9cafe",
-    "catalog.divider": "#465064",
-    "catalog.footer": "#bac2d0",
-    "catalog.swatch.border": "#768299",
-    "catalog.code": "#bec8d9",
-    "route.frame.edge": "#5a585a",
     "inactive.preview.dark": "#101010",
     "inactive.preview.light": "#ababab",
     "active_text.on": "#2ee6f0",
     "active_text.off": "#aab2d8",
     "active_text.disabled": "#565d78",
-    "mod_matrix.header": "#8fa2c0",
     "mod_row.surface": "#121930",
     "mod_row.track": "#1c2350",
     "mod_row.amount_fill": "#2ee6f0",
@@ -103,14 +81,6 @@
     "mod_row.text_label": "#8fa2c0",
     "mod_row.focus": "#202a44",
     "mod_row.button_surface": "#151a2d",
-    "mixer.sentinel": "#141a35",
-    "play.wave.icon": "#91aed5",
-    "filter.pz.active.surface": "#161d31",
-    "filter.pz.active.border": "#525b73",
-    "mod_targets.border.active": "#72d1ec",
-    "mod_targets.arrow.disabled": "#727a90",
-    "master.meter.scale.text": "#c3cbdf",
-    "fx.grey.959595": "#959595",
     "fx_tile.surface": "#121930",
     "fx_tile.surface.bottom": "#0d1122",
     "fx_tile.border": "#26304b",
@@ -243,44 +213,6 @@
     "theme.plasma.filter.1": "#2ee6f0",
     "theme.plasma.negative": "#ff4060"
   },
-  "palette": [
-    {
-      "token": "button.surface",
-      "label": "Gombfelület"
-    },
-    {
-      "token": "button.border",
-      "label": "Gombkeret"
-    },
-    {
-      "token": "accent.green",
-      "label": "Bekapcsolva"
-    },
-    {
-      "token": "accent.red",
-      "label": "Kikapcsolva"
-    },
-    {
-      "token": "text.icon",
-      "label": "Ikon"
-    },
-    {
-      "token": "accent.cyan",
-      "label": "Aktív háttér"
-    },
-    {
-      "token": "radio.active.text",
-      "label": "Aktív szöveg"
-    },
-    {
-      "token": "radio.surface.top",
-      "label": "Inaktív felület"
-    },
-    {
-      "token": "radio.text",
-      "label": "Inaktív szöveg"
-    }
-  ],
   "opacity": {
     "opaque": 255,
     "transparent": 0,

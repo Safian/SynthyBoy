@@ -1,7 +1,6 @@
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Shared native-family design data; bundle this module and its two JSON files together."""
-import copy
 from functools import lru_cache
 import json
 from pathlib import Path
@@ -95,14 +94,6 @@ def native_font_em(height):
     return float(height) / size("font.host.height.per.em")
 
 
-def palette():
-    return copy.deepcopy(_data("colors.json")["palette"])
-
-
-def named_sizes():
-    return copy.deepcopy(_data("sizes.json")["named_sizes"])
-
-
 def opacity(name):
     return _token("colors.json", "opacity", name)
 
@@ -133,43 +124,8 @@ def _dim_artwork(image):
 
 
 def dim_artwork(image):
-    """The disabled look of a rendered control face (public form of the one apply_control_state uses)."""
+    """The disabled look of a rendered control face."""
     return _dim_artwork(image)
-
-
-def apply_control_state(definition, skins_dir, *, active):
-    """Style the original native widgets; never replace controls with Images.
-
-    Input authority remains with the bound UI bank. The MPC schema has no
-    general enabled flag: remove actions/focus and knob drags in this state.
-    """
-    if active:
-        return definition
-    from PIL import Image
-
-    result = copy.deepcopy(definition)
-    result.update(actions=[], ignoreMousePresses=True, disableCoarseDataWheel=True)
-    result["componentsData"] = [c for c in result["componentsData"] if c["componentData"]["type"] != "Focus"]
-    for child in result["componentsData"]:
-        child["bounds"]["acceptsHWFocus"] = "No"
-        widget = child["componentData"]
-        data = widget.get("data", {})
-        if widget["type"] == "Knob":
-            data["dragOrientation"] = "None"
-        for key in ("image", "filmStrip", "onImage", "offImage", "foregroundImage", "backgroundImage"):
-            if not data.get(key):
-                continue
-            asset = Path(data[key])
-            disabled = asset.with_name(asset.stem + "_disabled.png")
-            data[key] = str(disabled)
-            if skins_dir is not None:
-                target = Path(skins_dir) / disabled
-                if not target.exists():
-                    with Image.open(Path(skins_dir) / asset) as image:
-                        _dim_artwork(image).save(target)
-        if widget["type"] == "Label":
-            data["textStyle"]["colour"] = argb("text.status.off")
-    return result
 
 
 def theme_colors(name):
