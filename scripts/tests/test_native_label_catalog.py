@@ -203,6 +203,14 @@ class OrderTests(unittest.TestCase):
         self.assertEqual(titles[-1], "Header")
         self.assertEqual(order["last"], ["header"])
 
+    def test_catalogue_order_numbers_are_unique(self):
+        numbers = {}
+        for path in sorted(NATIVE.glob("*/catalog.json")):
+            number = json.loads(path.read_text(encoding="utf-8")).get("order")
+            if number is not None:
+                numbers.setdefault(number, []).append(path.parent.name)
+        self.assertEqual({n: names for n, names in numbers.items() if len(names) > 1}, {})
+
 
 if __name__ == "__main__":
     unittest.main()
