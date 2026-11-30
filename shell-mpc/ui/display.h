@@ -1,6 +1,6 @@
 // SynthyBoy - MPC plugin-drawn layer: the OSCILLATOR DISPLAY. What the picture of the oscillator in the display rectangle is made of, in the language of theme.h: thin lines of light along a
 // colour gradient. A wavetable has THREE views, a blend by the two weights of Data (`stackWeight`, `fallWeight`; both 0 = the first): 2D = only the current wave (the ground, the grid, the curve with its
-// fill and glow, the discontinuity line, the unison hairlines around it; no frames of the table at all, so none is computed), STACK = the table's frames (`stack`, Detail::stackFrames of them) stacked
+// fill and glow, the unison hairlines around it; no frames of the table at all, so none is computed), STACK = the table's frames (`stack`, Detail::stackFrames of them) stacked
 // behind the current wave with a vertical offset and a fade, WATERFALL = a perspective 3D waterfall of the frames (`fall`, Detail::stackFrames3d of them; tokens `wave3d*`; no unison hairlines there so the depth
 // layers stay legible), the current position standing in it at its depth (so the highlight moves through the depth as the position moves). A steady view has one weight 1; the animation of a view
 // switch (tokens `wave3dSwitchMs`) moves the weights, and the frames of a view are drawn between the 2D place of the current wave (weight 0: collapsed onto it, invisible) and their own place (weight 1),
@@ -326,7 +326,7 @@ inline void draw (gpu::SceneBuilder& sb, const Rect& r, const Data& d, bool cach
         const float mainX0 = static_cast<float> (mainX), mainX1 = static_cast<float> (mainX + mainW);
         const float mainBoost = 0.15f * std::min (1.0f, kS + kF);   // the current wave is a little thicker when frames stand around it
 
-        // the current wave: the bipolar fill to its zero line, the crisp line, and the vertical discontinuity
+        // the current wave: the bipolar fill to its zero line, and the crisp line
         const auto drawMain = [&]
         {
             for (int j = 0; j < m; ++j)
@@ -334,17 +334,9 @@ inline void draw (gpu::SceneBuilder& sb, const Rect& r, const Data& d, bool cach
             mainFirst = sb.curve (rows, m, mainX, mainW);
             sb.fill (mainY, dt::a (rgb (d.colour), static_cast<int> (std::lround (lr (50.0f, static_cast<float> (std::min (255, T.wave3dFillAlpha * 3 / 2)), kF)))));
             dt::glowLine (sb, mainX0, mainX1, st, T.curve * 0.5f + mainBoost, 255, false);
-            // the discontinuity drawn as a vertical line (for saw / square)
-            if (mainRows[m - 1] - mainRows[0] > 0.3f)
-            {
-                dt::glowLine (sb, mainX1, mainX1, st, T.curve * 0.5f + mainBoost, 255, false);
-                sb.line (mainX1, rows[m - 1], mainX1, rows[0], T.curve, dt::a (st[1], 255));
-            }
-            else if (mainRows[0] - mainRows[m - 1] > 0.3f)
-            {
-                dt::glowLine (sb, mainX0, mainX0, st, T.curve * 0.5f + mainBoost, 255, false);
-                sb.line (mainX0, rows[0], mainX0, rows[m - 1], T.curve, dt::a (st[1], 255));
-            }
+            // No vertical line at either edge: a cycle is drawn from its first to its last sample, and the jump from the last sample back to the first is the wrap of the loop, not part of the curve
+            // (a line joining them was a closing edge down to the far end of the wave, and flashed at the left edge when the first sample rose above the last). A real discontinuity of the wave
+            // (a saw or a square inside the cycle) is a steep part of the polyline and is stroked with it.
         };
 
         if (stackOn)
