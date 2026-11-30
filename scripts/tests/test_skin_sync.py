@@ -135,6 +135,50 @@ class TestSkinSync(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0, key)
             self.assertIn("generated", result.stdout)
 
+    def test_level_definitions_are_generated(self):
+        for name, key in (("defs_common.json", "compactNativeDial"), ("defs_common.json", "NativeActive compactNativeRiseDial"),
+                          ("defs_play.json", "compactNativeSmoothReadout56"), ("defs_osc.json", "NativeInactive oscNativeDialBelow_pan"),
+                          ("defs_voice.json", "voiceNativeStepLevel")):
+            self.assertIn(f'"key": "{key}"', (self.skin / name).read_text(encoding="utf-8"))
+
+    def test_changed_level_definition_fails(self):
+        for name, key in (("defs_common.json", "compactNativeDial"), ("defs_play.json", "compactNativeSmoothWithIndicator56"),
+                          ("defs_osc.json", "oscNativeDialBelow_level"), ("defs_voice.json", "voiceNativeStepLevel")):
+            skin = Path(self.tmp.name) / key.replace(" ", "_")
+            shutil.copytree(self.skin, skin)
+            target = skin / name
+            text = target.read_text(encoding="utf-8")
+            at = text.index('"bounds": "', text.index(f'"key": "{key}"')) + len('"bounds": "')
+            target.write_text(text[:at] + "9" + text[at:], encoding="utf-8")
+            result = run("--skin-dir", str(skin))
+            self.assertNotEqual(result.returncode, 0, key)
+            self.assertIn("generated", result.stdout)
+
+    def test_changed_level_strip_fails(self):
+        from PIL import Image
+        for name in ("play_sub_pan_76.png", "play_sub_level_56_disabled.png"):
+            skin = Path(self.tmp.name) / name
+            shutil.copytree(self.skin, skin)
+            image = Image.open(skin / name).convert("RGBA")
+            image.putpixel((0, 0), (1, 2, 3, 255))
+            image.save(skin / name)
+            result = run("--skin-dir", str(skin))
+            self.assertNotEqual(result.returncode, 0, name)
+            self.assertIn(name, result.stdout)
+
+    def test_changed_smooth_instance_fails(self):
+        for name in ("Play LFO Smooth", "Play LFO Smooth Off"):
+            skin = Path(self.tmp.name) / name.replace(" ", "_")
+            shutil.copytree(self.skin, skin)
+            target = skin / "TUI.json"
+            text = target.read_text(encoding="utf-8")
+            start = text.index(f'"name": "{name}"')
+            at = text.index('"value": "Parameter ', start) + len('"value": "Parameter ')
+            target.write_text(text[:at] + "9" + text[at:], encoding="utf-8")
+            result = run("--skin-dir", str(skin))
+            self.assertNotEqual(result.returncode, 0, name)
+            self.assertIn(name, result.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -403,8 +403,6 @@
     "value": {
      "version": 2,
      "actions": [],
-     "ignoreMousePresses": false,
-     "disableCoarseDataWheel": false,
      "backgroundData": {
       "version": 1,
       "focussed": {
@@ -418,6 +416,8 @@
        "image": ""
       }
      },
+     "ignoreMousePresses": false,
+     "disableCoarseDataWheel": false,
      "componentsData": [
       {
        "version": 2,
@@ -456,8 +456,6 @@
         "type": "Label",
         "data": {
          "version": 1,
-         "type": "Name",
-         "handleName": "Caption",
          "textStyle": {
           "version": 1,
           "font": {
@@ -469,7 +467,9 @@
           "colour": "ffeef1ff",
           "justification": "left verticallyCentred",
           "case": "Upper Case"
-         }
+         },
+         "type": "Name",
+         "handleName": "Caption"
         }
        },
        "handle remapping": {
@@ -1347,8 +1347,6 @@
     "value": {
      "version": 2,
      "actions": [],
-     "ignoreMousePresses": true,
-     "disableCoarseDataWheel": true,
      "backgroundData": {
       "version": 1,
       "focussed": {
@@ -1362,6 +1360,8 @@
        "image": ""
       }
      },
+     "ignoreMousePresses": true,
+     "disableCoarseDataWheel": true,
      "componentsData": [
       {
        "version": 2,
@@ -1400,8 +1400,6 @@
         "type": "Label",
         "data": {
          "version": 1,
-         "type": "Name",
-         "handleName": "Caption",
          "textStyle": {
           "version": 1,
           "font": {
@@ -1410,10 +1408,12 @@
            "style": "SemiBold",
            "height": 20.0
           },
-          "colour": "ffa3a3a3",
+          "colour": "ffb9bdc9",
           "justification": "left verticallyCentred",
           "case": "Upper Case"
-         }
+         },
+         "type": "Name",
+         "handleName": "Caption"
         }
        },
        "handle remapping": {
@@ -1445,7 +1445,7 @@
            "style": "SemiBold",
            "height": 20.0
           },
-          "colour": "ffa3a3a3",
+          "colour": "ffb9bdc9",
           "justification": "left verticallyCentred",
           "case": "Original"
          },

@@ -484,6 +484,15 @@ def write_strip(path, frame_size=SIZE, bipolar=False, active=True):
     Path(path).write_bytes(_strip_png(int(frame_size), bool(bipolar), bool(active)))
 
 
+def write_disabled_strip(path, frame_size=SIZE, bipolar=False):
+    """The disabled look of a knob filmstrip (`play_sub_*_disabled.png`): every frame of the active strip through style.dim_artwork."""
+    import io
+    from components.style import dim_artwork
+    if Image is None:
+        raise RuntimeError("Pillow is required to generate dial filmstrips")
+    dim_artwork(Image.open(io.BytesIO(_strip_png(int(frame_size), bool(bipolar), True)))).save(path, format="PNG")
+
+
 def synthyboy_dial_data(skins_dir, *, frame_size=SIZE, bipolar=False, active=True):
     """Knob data of the LEVEL (`play_sub_level_*`) or, bipolar, the PAN (`play_sub_pan_*`) filmstrip; the strip is rendered into `skins_dir`."""
     family = "pan" if bipolar else "level"
@@ -650,6 +659,169 @@ def compact_dial_definition(template, rects=None, polarity="UniPolar", height=No
         a for a in definition.get("actions", []) if a.get("handler") != "Show Overlay"
     ]
     return definition
+
+
+def labelled_dial_definition(rects, *, polarity="UniPolar", skins_dir=None, focus=True):
+    """A dial with its upper case caption and left aligned value beside it (the compact side-label cell): focus ring (when `focus`), knob, name, value;
+    `rects` maps those names to (x, y, w, h); the knob strip is the frame size of the knob rect. The skin's compact dials are this builder with their cell rects."""
+    background = {"version": 1, "colour": _style_native_color("transparent"), "image": ""}
+
+    def part(name, kind, data, rect, hw_focus, when_visible="Always"):
+        return {
+            "version": 2,
+            "componentData": {"version": 1, "name": name, "type": kind, "data": data},
+            "handle remapping": {"version": 1, "map": []},
+            "bounds": {"version": 1, "acceptsHWFocus": hw_focus, "showWhenDataModelInvalid": "Show", "whenVisible": when_visible,
+                       "boundsType": "Absolute", "bounds": "%d %d %d %d" % tuple(rect)},
+        }
+
+    def label(label_type, handle, style):
+        apply_dial_text_style(style)
+        return {"version": 1, "textStyle": style, "type": label_type, "handleName": handle}
+
+    def text_style(case):
+        return {"version": 1, "font": {"version": 1, "name": _style_size('font.family'), "style": _style_size('font.style.semibold')},
+                "colour": None, "justification": "left verticallyCentred", "case": case}
+
+    parts = []
+    if focus:
+        parts.append(part("focus", "Focus", focus_ring_data(), rects["focus"], "Yes", "WhenFocussed"))
+    parts += [
+        part("knob", "Knob", _dial_for_polarity(skins_dir, polarity, rects["knob"][2]), rects["knob"], "Yes"),
+        part("name", "Label", label("Name", "Caption", text_style("Upper Case")), rects["name"], "No"),
+        part("value", "Label", label("Value", "Data", text_style("Original")), rects["value"], "No"),
+    ]
+    return {"version": 2, "actions": [], "backgroundData": {"version": 1, "focussed": dict(background), "unfocussed": dict(background)},
+            "ignoreMousePresses": False, "disableCoarseDataWheel": False, "componentsData": parts}
+
+
+def inactive_dial_definition(definition):
+    """The `NativeInactive` face of a dial definition: no focus ring, no touch, no coarse wheel, the disabled strip and the disabled text colour."""
+    inactive = copy.deepcopy(definition)
+    inactive["ignoreMousePresses"] = True
+    inactive["disableCoarseDataWheel"] = True
+    inactive["componentsData"] = [c for c in inactive["componentsData"] if c["componentData"]["type"] != "Focus"]
+    for item in inactive["componentsData"]:
+        item["bounds"]["acceptsHWFocus"] = "No"
+        kind, data = item["componentData"]["type"], item["componentData"]["data"]
+        if kind == "Knob":
+            data["filmStrip"] = data["filmStrip"].replace(".png", "_disabled.png")
+            data["dragOrientation"] = "None"
+        elif kind == "Label":
+            data["textStyle"]["colour"] = dial_text_colour(True)
+    return inactive
+
+
+def native_active_definition(inactive_key, active_key):
+    """The `NativeActive` wrapper of a dial: the host picks the disabled face (`NativeActiveGate0`) or the live one (`NativeActiveGate1`) of the same cell."""
+    background = {"version": 1, "colour": _style_native_color("transparent"), "image": ""}
+
+    def layer(kind, focus, gate):
+        return {
+            "version": 2,
+            "componentData": {"version": 1, "name": "State", "type": kind, "data": {"version": 1, "handleName": "Data"}},
+            "handle remapping": {"version": 1, "map": []},
+            "bounds": {"version": 2, "acceptsHWFocus": focus, "showWhenDataModelInvalid": "Hide", "whenVisible": "Always",
+                       "boundsType": "Proportional", "bounds": "0 0 1 1", "additionalInvalidatingHandles": [gate]},
+        }
+
+    return {"version": 2, "actions": [], "backgroundData": {"version": 1, "focussed": dict(background), "unfocussed": dict(background)},
+            "ignoreMousePresses": True, "disableCoarseDataWheel": False,
+            "componentsData": [layer(inactive_key, "No", "NativeActiveGate0"), layer(active_key, "Children", "NativeActiveGate1")]}
+
+
+def dial_below_definition(skins_dir, polarity):
+    """The cell with the NAME under the dial and the VALUE under the name (`oscNativeDialBelow_level` / `_pan`): knob, name, value, all centred."""
+    definition = bare_dial_definition(skins_dir, _style_size("osc.dial")["diameter"], polarity=polarity)
+    definition["componentsData"], _ = dial_below_children(0, 0, _style_size("level.skin_dial_below_width"), polarity=polarity)
+    definition["ignoreMousePresses"] = False
+    return definition
+
+
+def _ensure_strips(skins_dir, definitions):
+    """Write every `play_sub_<level|pan>_<n>[_inactive|_disabled].png` the definitions reference (and, once, the whole strip set the skin carries)."""
+    strips = _style_size("level.skin_strips")
+    wanted = set()
+    for family in ("level", "pan"):
+        for size in strips["sizes"]:
+            wanted.update({(family, size, ""), (family, size, "_disabled")})
+        wanted.update((family, size, "_inactive") for size in strips["inactive"].get(family, ()))
+    for family, size, suffix in sorted(wanted):
+        path = Path(skins_dir) / f"play_sub_{family}_{size}{suffix}.png"
+        if suffix == "_disabled":
+            write_disabled_strip(path, size, family == "pan")
+        else:
+            write_strip(path, size, family == "pan", active=suffix == "")
+
+
+def _dial_cell(key, polarity="UniPolar", *, skins_dir, focus=True):
+    return labelled_dial_definition({name: tuple(rect) for name, rect in _style_size("level.skin_cells")[key].items()},
+                                    polarity=polarity, skins_dir=skins_dir, focus=focus)
+
+
+def _skin_dials(skins_dir, family):
+    out = {}
+    if family == "common":
+        for key in ("compactNativeDial", "compactNativeRiseDial"):
+            out[key] = _dial_cell(key, skins_dir=skins_dir)
+            out["NativeInactive " + key] = inactive_dial_definition(out[key])
+            out["NativeActive " + key] = native_active_definition("NativeInactive " + key, key)
+    elif family == "play":
+        for key in ("compactNativeDial56", "compactNativeRiseDial56", "playOscLevel56"):
+            out[key] = _dial_cell(key, skins_dir=skins_dir)
+        out["NativeInactive playOscLevel56"] = inactive_dial_definition(out["playOscLevel56"])
+        out["NativeActive playOscLevel56"] = native_active_definition("NativeInactive playOscLevel56", "playOscLevel56")
+        smooth = dict(rects=PLAY_SMOOTH_RECTS, on_image="on_off_smooth_60x56_on.png", off_image="on_off_smooth_60x56_off.png",
+                      handle_name="Active", value_height=_style_size("smooth.play.value.font"), skins_dir=skins_dir)
+        out["compactNativeSmoothWithIndicator56"] = build_native_smooth_dial_with_indicator_definition(**smooth)
+        out["compactNativeSmoothReadout56"] = build_native_smooth_dial_with_indicator_definition(active=False, **smooth)
+    elif family == "osc":
+        out["oscNativeCompactLevel"] = _dial_cell("oscNativeCompactLevel", skins_dir=skins_dir, focus=False)
+        out["NativeInactive oscNativeCompactLevel"] = inactive_dial_definition(out["oscNativeCompactLevel"])
+        for polarity, name in (("UniPolar", "level"), ("BiPolar", "pan")):
+            out["oscNativeDialBelow_" + name] = dial_below_definition(skins_dir, polarity)
+            out["NativeInactive oscNativeDialBelow_" + name] = inactive_dial_definition(out["oscNativeDialBelow_" + name])
+    elif family == "voice":
+        out["voiceNativeStepLevel"] = bare_dial_definition(skins_dir, _style_size("level.skin_step_level_diameter"), polarity="BiPolar")
+    if family == "common":
+        _ensure_strips(skins_dir, out)   # the one place that writes the whole strip set; the other families only reference it
+    return out
+
+
+def build_skin_definitions_common(skins_dir):
+    """The level-owned definitions of `skin/defs_common.json`: the 90 / 60 px side-label dials with their NativeInactive / NativeActive faces."""
+    return _skin_dials(skins_dir, "common")
+
+
+def build_skin_definitions_play(skins_dir):
+    """The level-owned definitions of `skin/defs_play.json`: the 56 px dials and the SMOOTH pair (the caption stays two pictures on a Button)."""
+    return _skin_dials(skins_dir, "play")
+
+
+def build_skin_definitions_osc(skins_dir):
+    """The level-owned definitions of `skin/defs_osc.json`: the compact Noise level and the dials with name and value below."""
+    return _skin_dials(skins_dir, "osc")
+
+
+def build_skin_definitions_voice(skins_dir):
+    """The level-owned definition of `skin/defs_voice.json`: the Voice step-level knob."""
+    return _skin_dials(skins_dir, "voice")
+
+
+def expected_smooth_instance(entry, index):
+    """What `build_native_smooth_dual_state_pair` makes of a skin `Play LFO Smooth` / `... Off` entry (index 0: the active one, 1: the passive one):
+    its own name, type, rect and extra gates (the pair's own switch gate comes first), the time and switch parameters of its remap."""
+    handles = {item["key"]: item["value"] for item in entry["handle remapping"]["map"]}
+    bounds = entry["bounds"]
+    name, kind = entry["componentData"]["name"], entry["componentData"]["type"]
+    gates = list(bounds["additionalInvalidatingHandles"])
+    active, passive = build_native_smooth_dual_state_pair(
+        int(handles["Data"].rsplit(" ", 1)[1]), int(handles["State"].rsplit(" ", 1)[1]), bounds["bounds"],
+        active_type=kind, passive_type=kind, name_prefix=name[:-len(" Off")] if name.endswith(" Off") else name,
+        extra_gates=gates[1:])
+    result = passive if name.endswith(" Off") else active
+    result["componentData"]["name"] = name
+    return result
 
 
 # -------------------------------------------------------------------------
@@ -826,6 +998,7 @@ def build_native_smooth_dial_with_indicator_definition(
     handle_name="State",
     skins_dir=None,
     active=True,
+    value_height=None,
 ):
     """Construct a native dial whose bright/dim SMOOTH caption is its state control.
 
@@ -933,7 +1106,7 @@ def build_native_smooth_dial_with_indicator_definition(
                 "version": 1,
                 "textStyle": {
                     "version": 1,
-                    "font": {"version": 1, "name": _style_size('font.family'), "style": _style_size('font.style.regular'), "height": float(_SMOOTH_VALUE_HEIGHT)},
+                    "font": {"version": 1, "name": _style_size('font.family'), "style": _style_size('font.style.regular'), "height": float(_SMOOTH_VALUE_HEIGHT if value_height is None else value_height)},
                     "colour": _style_argb("smooth.value.on" if active else "smooth.value.off"),
                     "justification": "left verticallyCentred",
                     "case": "Original",
@@ -974,6 +1147,7 @@ def build_native_smooth_dual_state_pair(
     active_type="compactNativeSmoothWithIndicator",
     passive_type="compactNativeSmoothReadout",
     name_prefix="Play LFO Smooth",
+    extra_gates=(),
 ):
     """Build a pair of active and passive native entries gated via IndexedEnabling.
 
@@ -999,7 +1173,7 @@ def build_native_smooth_dual_state_pair(
             "whenVisible": "Always",
             "boundsType": "Absolute",
             "bounds": bounds_str,
-            "additionalInvalidatingHandles": [f"IndexedEnabling/1/2/Parameter {switch_param_idx}"],
+            "additionalInvalidatingHandles": [f"IndexedEnabling/1/2/Parameter {switch_param_idx}", *extra_gates],
         },
     }
 
@@ -1014,7 +1188,7 @@ def build_native_smooth_dual_state_pair(
             "whenVisible": "Always",
             "boundsType": "Absolute",
             "bounds": bounds_str,
-            "additionalInvalidatingHandles": [f"IndexedEnabling/0/2/Parameter {switch_param_idx}"],
+            "additionalInvalidatingHandles": [f"IndexedEnabling/0/2/Parameter {switch_param_idx}", *extra_gates],
         },
     }
 
@@ -1054,6 +1228,17 @@ __all__ = [
     "instantiate_standalone_smooth_for_tab",
     "build_native_smooth_dial_with_indicator_definition",
     "build_native_smooth_dual_state_pair",
+    # Skin generation
+    "labelled_dial_definition",
+    "inactive_dial_definition",
+    "native_active_definition",
+    "dial_below_definition",
+    "write_disabled_strip",
+    "build_skin_definitions_common",
+    "build_skin_definitions_play",
+    "build_skin_definitions_osc",
+    "build_skin_definitions_voice",
+    "expected_smooth_instance",
 ]
 
 
@@ -1130,7 +1315,9 @@ def _osc_dial_knob(name, rect, handle, polarity, disabled):
     if disabled:
         data["filmStrip"] = data["filmStrip"].replace(".png", "_disabled.png")
         data["dragOrientation"] = "None"
-    return entry(name, "Knob", data, rect, focus="No" if disabled else "Yes")
+    knob = entry(name, "Knob", data, rect, focus="No" if disabled else "Yes")
+    knob["bounds"]["showWhenDataModelInvalid"] = "Show"   # the cell is a definition: its parent instance owns the gate (the skin's cells carry Show)
+    return knob
 
 
 def dial_below_children(x, y, width, *, handle="Data", caption_handle="Caption", polarity="UniPolar",

@@ -63,6 +63,54 @@
         "build_skin_definitions"
       ],
       "target": "skin/defs_common.json"
+    },
+    {
+      "name": "level_common",
+      "module": "components.native.level.level",
+      "builders": [
+        "build_skin_definitions_common"
+      ],
+      "target": "skin/defs_common.json"
+    },
+    {
+      "name": "level_play",
+      "module": "components.native.level.level",
+      "builders": [
+        "build_skin_definitions_play"
+      ],
+      "target": "skin/defs_play.json",
+      "instances": [
+        {
+          "type": "compactNativeSmoothWithIndicator56",
+          "expected": "expected_smooth_instance",
+          "in": [
+            "skin/TUI.json"
+          ]
+        },
+        {
+          "type": "compactNativeSmoothReadout56",
+          "expected": "expected_smooth_instance",
+          "in": [
+            "skin/TUI.json"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "level_osc",
+      "module": "components.native.level.level",
+      "builders": [
+        "build_skin_definitions_osc"
+      ],
+      "target": "skin/defs_osc.json"
+    },
+    {
+      "name": "level_voice",
+      "module": "components.native.level.level",
+      "builders": [
+        "build_skin_definitions_voice"
+      ],
+      "target": "skin/defs_voice.json"
     }
   ]
 }
