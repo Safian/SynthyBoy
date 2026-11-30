@@ -1,8 +1,20 @@
 # Performance
 
-For MPC measurements, use the [device protocol](perf/README.md) and the [measured DSP findings](dsp-knowledge/README.md). The protocol records the workload, device, sampling limits and spread. The desktop benchmark below measures a different workload and serves as a development check.
+Measurements for SynthyBoy, from the desktop benchmark to the MPC Key 61 and XL. Every number on a topic page has its evidence next to it: a measurement with its device, date and method, a source that was opened, or a test in the repository.
 
-The original Key 61 benchmark used the CI artifact `synthyboy-bench-armv7` at 48 kHz with the two patches below. Follow the [sampling rules](dsp-knowledge/measurement.md) when collecting device results.
+## Where to look
+
+| Page | What it covers |
+| :--- | :--- |
+| [Measurement protocol](perf/README.md) | How device runs are made: workload, device, sampling limits, spread, read-only probes |
+| [Measurement rules](dsp-knowledge/measurement.md) | A/B/A runs, drift, spread, what a number is worth |
+| [Key 61 and XL platform](dsp-knowledge/platform-key61.md) | CPU, memory and cores of the two devices; what is fast and slow on the Cortex-A17 |
+| [FX cost budget](dsp-knowledge/fx-budget.md) | Per-effect cost on the Key 61 and how the budget admits effects |
+| [MPC display pipeline](dsp-knowledge/mpc-display.md) | The host's display path, page-loading latency and the plugin's overlay |
+| [Vector paths](dsp-knowledge/vector-paths.md) | Each NEON path, its scalar reference and its bit-identity test |
+| [Denormals](dsp-knowledge/arm-denormals.md) | Flush-to-zero protection on ARM32 and AArch64 |
+
+The desktop benchmark below measures a different workload and serves as a development check, not as a device result.
 
 ## How
 

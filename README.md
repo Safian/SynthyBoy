@@ -6,6 +6,7 @@
   <a href="docs/usermanual/README.md"><b>User Manual</b></a> ·
   <a href="docs/usermanual/INSTALL.md">Installation</a> ·
   <a href="docs/usermanual/en/introduction.md">User Guide (EN)</a> ·
+  <a href="docs/PERFORMANCE.md">Measurements</a> ·
   <a href="#building-from-source">Build</a> ·
   <a href="#license">License</a>
 </p>
