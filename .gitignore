@@ -27,3 +27,4 @@ build-mpc*.log
 
 # Claude Code agent worktrees
 .claude/worktrees/
+tests/vital*
