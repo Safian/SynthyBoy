@@ -23,28 +23,28 @@
 namespace synthyboy_mpc::nativeui::choicelist
 {
 /** "Choice List Open" (read-only: exactly 1 while a choice list is open, else 0; the skin gates the list modal with IndexedEnabling/1/2/Parameter kOpenParameter). */
-constexpr int kOpenParameter = 3903;
+constexpr int kOpenParameter = 3871;
 /** "Choice List 0" .. : the handle the opener of slot s writes is Parameter kFirstSlotParameter + s (for the first kFirstBlockSlots), then Parameter kTailSlotParameter + (s - kFirstBlockSlots)
-    after liststate (4017..4026) so existing handle numbers never shift. */
-constexpr int kFirstSlotParameter = 3904;
+    after liststate (3985..3994) so existing handle numbers never shift. */
+constexpr int kFirstSlotParameter = 3872;
 constexpr int kFirstBlockSlots = 113;
-constexpr int kTailSlotParameter = 4027;
+constexpr int kTailSlotParameter = 3995;
 
 /** The host index (the skin's "Parameter N") of the Data handle each slot opens the list of. Append only: a new opener takes the next slot. */
 inline constexpr int kSlotHandles[] = {
-    21, 45, 69, 86, 1240, 1241, 1242, 1244, 1376, 1377, 1380, 1381, 1564, 1576, 1577, 1595, 2057, 2119, 2772, 2773, 2774, 2775, 2776, 2777, 2778, 2779,
-    2780, 2781, 2782, 2783, 2784, 2785, 2786, 2787, 2788, 2789, 2792, 2793, 2794, 2795, 2796, 2797, 2798, 2799, 2800, 2801, 2802, 2803, 2804, 2805, 2806,
-    2809, 2815, 2816, 2817, 2818, 2819, 2937, 2938, 2962, 2998, 2999, 3002, 3210, 3279, 3434, 3435, 3436, 3437, 3438, 3439, 3440, 3441, 3443, 3763, 3764,
-    3765, 3766, 3767, 3768, 3769, 3770, 3771, 3772, 3773, 3774, 3775, 3776, 3777, 3778, 3779, 3780, 3781, 3782, 3783, 3784, 3785, 3786, 3787, 3788, 3789,
-    3790, 3791, 3792, 3793, 3794, 3795, 3796, 3797, 3798, 3799, 3800, 3801,
-    3012, 3014, 3442,
-    3004, 2979, 2986, 2987,
-    2820, 2821, 2827, 2830, 2831, 2835,
-    3658, 3659, 3660,
-    3273,
-    3061, 3065, 3069, 3073, 3077, 3081, 3085, 3089, 3093, 3097, 3101, 3105, 3109, 3113, 3117, 3121,
-    3125, 3129, 3133, 3137, 3141, 3145, 3149, 3153, 3157, 3161, 3165, 3169, 3173, 3177, 3181, 3185,
-    3010   // Osc page of A, B, C: the voices text of the UNISON block (alias OscAbc-six, the last opener)
+    21, 45, 69, 86, 1240, 1241, 1242, 1244, 1376, 1377, 1380, 1381, 1564, 1576, 1577, 1595, 2057, 2119, 2740, 2741, 2742, 2743, 2744, 2745, 2746, 2747,
+    2748, 2749, 2750, 2751, 2752, 2753, 2754, 2755, 2756, 2757, 2760, 2761, 2762, 2763, 2764, 2765, 2766, 2767, 2768, 2769, 2770, 2771, 2772, 2773, 2774,
+    2777, 2783, 2784, 2785, 2786, 2787, 2905, 2906, 2930, 2966, 2967, 2970, 3178, 3247, 3402, 3403, 3404, 3405, 3406, 3407, 3408, 3409, 3411, 3731, 3732,
+    3733, 3734, 3735, 3736, 3737, 3738, 3739, 3740, 3741, 3742, 3743, 3744, 3745, 3746, 3747, 3748, 3749, 3750, 3751, 3752, 3753, 3754, 3755, 3756, 3757,
+    3758, 3759, 3760, 3761, 3762, 3763, 3764, 3765, 3766, 3767, 3768, 3769,
+    2980, 2982, 3410,
+    2972, 2947, 2954, 2955,
+    2788, 2789, 2795, 2798, 2799, 2803,
+    3626, 3627, 3628,
+    3241,
+    3029, 3033, 3037, 3041, 3045, 3049, 3053, 3057, 3061, 3065, 3069, 3073, 3077, 3081, 3085, 3089,
+    3093, 3097, 3101, 3105, 3109, 3113, 3117, 3121, 3125, 3129, 3133, 3137, 3141, 3145, 3149, 3153,
+    2978   // Osc page of A, B, C: the voices text of the UNISON block (alias OscAbc-six, the last opener)
 };
 constexpr int kSlots = static_cast<int> (sizeof (kSlotHandles) / sizeof (kSlotHandles[0]));
 
@@ -72,9 +72,9 @@ constexpr int kMaxItems = 768;
 /** A name as long as a row of the list page the host reads (nativetext::ListPage), terminator included. */
 constexpr int kNameLen = nativetext::kRowLen;
 
-/** The names the host shows for the two group choices of the Mod page header ("Mod Navigation Source Group" = Parameter 2937, "... Destination Group" = Parameter 2938). The plugin's display string of
+/** The names the host shows for the two group choices of the Mod page header ("Mod Navigation Source Group" = Parameter 2905, "... Destination Group" = Parameter 2906). The plugin's display string of
     these handles is empty: the host draws the skin's replacementStrings of the handle, and these tables are a verbatim copy of them (skin/TUI.json); index = the group (0 = every group). */
-// scripts/validate_synthyboy_skin.py compares both tables with the replacementStrings of Parameter 2937 / 2938, so the list and the closed field cannot show different names.
+// scripts/validate_synthyboy_skin.py compares both tables with the replacementStrings of Parameter 2905 / 2906, so the list and the closed field cannot show different names.
 inline constexpr const char* kModSourceGroupNames[] = { "ALL SOURCES", "ENVELOPES", "LFOS", "MACROS", "PLAYER", "SOUND" };
 inline constexpr const char* kModDestinationGroupNames[] = { "ALL MODULES", "OSC A", "OSC B", "OSC C", "OSC D / NOISE", "FILTER 1", "FILTER 2", "ENVELOPES", "LFOS", "FX", "MASTER" };
 

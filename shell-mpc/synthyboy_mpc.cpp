@@ -3588,9 +3588,9 @@ struct PluginInstance
     // The checks stand in a member function body: the constexpr bases above are complete only inside the class's complete-class contexts.
     static void checkHostBases() noexcept
     {
-        static_assert (playBase() == 2676, "playBase unchanged");
-        static_assert (qBase() == 2703, "qBase unchanged");
-        static_assert (nativeUiBase() == 2719, "nativeUiBase unchanged");
+        static_assert (playBase() == 2644, "playBase unchanged");
+        static_assert (qBase() == 2671, "qBase unchanged");
+        static_assert (nativeUiBase() == 2687, "nativeUiBase unchanged");
         static_assert (nativeUiBase() + nativeui::kCount == synthyboy_mpc::hostmap::kHostEngineTailBase, "engine tail starts directly after nativeUiBase");
     }
 #endif

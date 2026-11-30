@@ -34,18 +34,18 @@ static VstIntPtr hostMaster (AEffect*, VstInt32 opcode, VstInt32, VstIntPtr, voi
 int main()
 {
     // 1. Legacy block bases stay invariant.
-    check (PluginInstance::overlayParamIndex() == 2675, "overlayParamIndex stays at 2675");
-    check (PluginInstance::playBase() == 2676, "playBase stays at 2676");
-    check (PluginInstance::qBase() == 2703, "qBase stays at 2703");
-    check (PluginInstance::nativeUiBase() == 2719, "nativeUiBase stays at 2719");
-    check (hm::kHostEngineTailBase == 4084, "engine tail starts at 4084");
+    check (PluginInstance::overlayParamIndex() == 2643, "overlayParamIndex stays at 2643");
+    check (PluginInstance::playBase() == 2644, "playBase stays at 2644");
+    check (PluginInstance::qBase() == 2671, "qBase stays at 2671");
+    check (PluginInstance::nativeUiBase() == 2687, "nativeUiBase stays at 2687");
+    check (hm::kHostEngineTailBase == 4052, "engine tail starts at 4052");
 
     const size_t nEng = synthyboy::paramCount();
     const synthyboy::ParamInfo* table = synthyboy::paramTable();
     check (nEng == 2784, "engine paramCount is 2784");
     check (hm::hostEngineTailCount() == static_cast<int> (nEng) - hm::kLegacyEngineHostCount - static_cast<int> (std::size (hm::kReusedSubSlots)),
            "tail holds new engine parameters excluding reused sub slots");
-    check (hm::hostParamCount() == 4222, "total host param count is 4222");
+    check (hm::hostParamCount() == 4190, "total host param count is 4190");
 
     // 2. Every legacy engine parameter (excluding the 9 reused inert sub slots) keeps host == engine index.
     for (int i = 0; i < hm::kLegacyEngineHostCount; ++i)

@@ -213,8 +213,8 @@ class TestSkinLabelOverlap(unittest.TestCase):
         self.assertEqual(children[0]["componentData"]["data"]["actions"][0]["handler"], "Focus Lost")
         self.assertEqual(children[0]["bounds"]["bounds"], "0 0 1280 800")
         self.assertEqual(children[0]["bounds"]["acceptsHWFocus"], "Yes")
-        # the popup's handle is the plugin's own (Parameter 3903) and has replacementStrings: the host closes the popup at a tap beside it only then (measured on the XL)
-        self.assertEqual({m["key"]: m["value"] for m in children[0]["handle remapping"]["map"]}, {"Data": "Parameter 3903"})
+        # the popup's handle is the plugin's own (Parameter 3871) and has replacementStrings: the host closes the popup at a tap beside it only then (measured on the XL)
+        self.assertEqual({m["key"]: m["value"] for m in children[0]["handle remapping"]["map"]}, {"Data": "Parameter 3871"})
         self.assertEqual(children[1]["componentData"]["name"], "panel")
         self.assertEqual(children[1]["bounds"]["bounds"], "0 110 426 690")
 
@@ -227,10 +227,10 @@ class TestSkinLabelOverlap(unittest.TestCase):
             self.assertEqual(row_entry["componentData"]["type"], "nativeListRow_426x72")
             self.assertEqual(row_entry["bounds"]["bounds"], f"0 {174 + 72 * k} 426 72")
             self.assertEqual(row_entry["bounds"]["acceptsHWFocus"], "Yes")
-            self.assertEqual(row_entry["bounds"]["additionalInvalidatingHandles"], [f"IndexedEnabling/1/2/Parameter {3590 + k}"])
+            self.assertEqual(row_entry["bounds"]["additionalInvalidatingHandles"], [f"IndexedEnabling/1/2/Parameter {3558 + k}"])
             rmap = {m["key"]: m["value"] for m in row_entry["handle remapping"]["map"]}
-            self.assertEqual(rmap["Current"], f"IndexedEnabling/1/2/Parameter {4077 + k}")
-            self.assertEqual(rmap["Arrow"], f"IndexedEnabling/1/2/Parameter {4017 + k}")
+            self.assertEqual(rmap["Current"], f"IndexedEnabling/1/2/Parameter {4045 + k}")
+            self.assertEqual(rmap["Arrow"], f"IndexedEnabling/1/2/Parameter {3985 + k}")
         for nav_idx in (4, 12, 13):
             self.assertEqual(children[nav_idx]["bounds"]["acceptsHWFocus"], "Yes")
 
@@ -240,7 +240,7 @@ class TestSkinLabelOverlap(unittest.TestCase):
         for tab in pd["tabs"]:
             for entry in tab["componentDefinition"]["componentsData"]:
                 self.assertNotIn(entry["componentData"]["type"], ("nativeListModal", "oscNativeList", "modNative_list_1200x56"))
-                self.assertNotIn("Parameter 3588", json.dumps(entry))
+                self.assertNotIn("Parameter 3556", json.dumps(entry))
 
     def test_validator_rejects_list_open_without_show_overlay(self):
         findings = validator.Findings()

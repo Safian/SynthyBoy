@@ -25,7 +25,7 @@ namespace synthyboy_mpc { namespace hostmap
 {
 
 constexpr int kLegacyEngineHostCount = 2637;
-constexpr int kLegacyLiveCount = 36;           // 4 LFO cursors + 32 spectrum placeholders
+constexpr int kLegacyLiveCount = 4;            // 4 LFO cursors (32 Spectrum placeholders removed)
 constexpr int kLegacyPadPressureCount = 2;
 constexpr int kLegacyOverlayCount = 1;
 constexpr int kLegacyLiveBase = kLegacyEngineHostCount;
@@ -36,10 +36,10 @@ constexpr int kLegacyQBase = kLegacyPlayBase + play::kParams;
 constexpr int kLegacyNativeUiBase = kLegacyQBase + QRouter::kCount;
 constexpr int kHostEngineTailBase = kLegacyNativeUiBase + nativeui::kCount;
 
-static_assert (kLegacyPlayBase == 2676, "Play base must stay at host index 2676");
-static_assert (kLegacyQBase == 2703, "Q proxy base must stay at host index 2703");
-static_assert (kLegacyNativeUiBase == 2719, "Native UI base must stay at host index 2719");
-static_assert (kHostEngineTailBase == 4084, "Appended engine tail starts immediately after nativeui block at 4084");
+static_assert (kLegacyPlayBase == 2644, "Play base must stay at host index 2644");
+static_assert (kLegacyQBase == 2671, "Q proxy base must stay at host index 2671");
+static_assert (kLegacyNativeUiBase == 2687, "Native UI base must stay at host index 2687");
+static_assert (kHostEngineTailBase == 4052, "Appended engine tail starts immediately after nativeui block at 4052");
 
 struct ReusedSlot
 {

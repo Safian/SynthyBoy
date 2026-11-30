@@ -29,12 +29,12 @@ static int checkBases()
     namespace hm = synthyboy_mpc::hostmap;
     static_assert (hm::kLegacyEngineHostCount == 2637, "legacy engine slot count unchanged");
     static_assert (hm::kLegacyLiveBase == 2637, "liveBase unchanged");
-    static_assert (hm::kLegacyPadPressureBase == 2673, "padPressureBase unchanged");
-    static_assert (hm::kLegacyOverlayParamIndex == 2675, "overlayParamIndex unchanged");
-    static_assert (hm::kLegacyPlayBase == 2676, "playBase unchanged");
-    static_assert (hm::kLegacyQBase == 2703, "qBase unchanged");
-    static_assert (hm::kLegacyNativeUiBase == 2719, "nativeUiBase unchanged");
-    static_assert (hm::kHostEngineTailBase == 4084, "engine tail starts at 4084");
+    static_assert (hm::kLegacyPadPressureBase == 2641, "padPressureBase unchanged");
+    static_assert (hm::kLegacyOverlayParamIndex == 2643, "overlayParamIndex unchanged");
+    static_assert (hm::kLegacyPlayBase == 2644, "playBase unchanged");
+    static_assert (hm::kLegacyQBase == 2671, "qBase unchanged");
+    static_assert (hm::kLegacyNativeUiBase == 2687, "nativeUiBase unchanged");
+    static_assert (hm::kHostEngineTailBase == 4052, "engine tail starts at 4052");
     for (const hm::ReusedSlot& s : hm::kReusedSubSlots)
     {
         if (s.hostIndex < 0 || s.hostIndex >= 4096)

@@ -42,34 +42,34 @@ int main()
     // ---- the table and the handle block
     {
         check (cl::kSlots == 163, "163 slots (113 + 3 warp + 4 osc + 6 lfo + 3 filter + 1 fx add + 32 fx rack + 1 osc unison voices)");
-        check (cl::slotOfHandle (21) == 0 && cl::slotOfHandle (3801) == 112 && cl::slotOfHandle (3012) == 113
-               && cl::slotOfHandle (3014) == 114 && cl::slotOfHandle (3442) == 115 && cl::slotOfHandle (22) == -1,
+        check (cl::slotOfHandle (21) == 0 && cl::slotOfHandle (3769) == 112 && cl::slotOfHandle (2980) == 113
+               && cl::slotOfHandle (2982) == 114 && cl::slotOfHandle (3410) == 115 && cl::slotOfHandle (22) == -1,
                "slotOfHandle finds existing and appended warp slots, -1 for no opener");
-        check (cl::slotOfHandle (3004) == 116 && cl::slotOfHandle (2979) == 117 && cl::slotOfHandle (2986) == 118 && cl::slotOfHandle (2987) == 119,
+        check (cl::slotOfHandle (2972) == 116 && cl::slotOfHandle (2947) == 117 && cl::slotOfHandle (2954) == 118 && cl::slotOfHandle (2955) == 119,
                "slotOfHandle resolves Osc TYPE, WAVEFORM, KIND, SOUND");
-        check (cl::slotOfHandle (2820) == 120 && cl::slotOfHandle (2821) == 121 && cl::slotOfHandle (2827) == 122
-               && cl::slotOfHandle (2830) == 123 && cl::slotOfHandle (2831) == 124 && cl::slotOfHandle (2835) == 125,
+        check (cl::slotOfHandle (2788) == 120 && cl::slotOfHandle (2789) == 121 && cl::slotOfHandle (2795) == 122
+               && cl::slotOfHandle (2798) == 123 && cl::slotOfHandle (2799) == 124 && cl::slotOfHandle (2803) == 125,
                "slotOfHandle resolves LFO WAVEFORM, STYLE, DIVISION, MODE, DIRECTION");
-        check (cl::slotOfHandle (3658) == 126 && cl::slotOfHandle (3659) == 127 && cl::slotOfHandle (3660) == 128,
+        check (cl::slotOfHandle (3626) == 126 && cl::slotOfHandle (3627) == 127 && cl::slotOfHandle (3628) == 128,
                "slotOfHandle resolves Filter CHAIN handles");
-        check (cl::slotOfHandle (3273) == 129, "slotOfHandle resolves FX ADD handle");
+        check (cl::slotOfHandle (3241) == 129, "slotOfHandle resolves FX ADD handle");
         bool fxRackOk = true;
         for (int i = 0; i < 32; ++i)
         {
-            const int handle = 3061 + 4 * i;
-            fxRackOk = fxRackOk && cl::slotOfHandle (handle) == 130 + i && cl::slotParameter (130 + i) == 4044 + i;
+            const int handle = 3029 + 4 * i;
+            fxRackOk = fxRackOk && cl::slotOfHandle (handle) == 130 + i && cl::slotParameter (130 + i) == 4012 + i;
         }
         check (fxRackOk, "slotOfHandle and slotParameter resolve all 32 FX Rack handles");
-        check (cl::slotParameter (0) == 3904 && cl::slotParameter (112) == 4016
-               && cl::slotParameter (113) == 4027 && cl::slotParameter (115) == 4029
-               && cl::slotParameter (116) == 4030 && cl::slotParameter (120) == 4034
-               && cl::slotParameter (126) == 4040 && cl::slotParameter (129) == 4043
-               && cl::slotParameter (162) == 4076,
-               "slotParameter keeps 3904..4016 and appends tail 4027..4076 after liststate");
-        check (nu::kChoiceListOpen == 3903 - 2719 && nu::kChoiceList == 3904 - 2719
-               && nu::kListState == 4017 - 2719 && nu::kChoiceListTail == 4027 - 2719
-               && nu::kListCurrent == 4077 - 2719 && nu::kCount == nu::kListCurrent + nu::modboard::kListRows,
-               "liststate stays at 4017..4026, choice-list tail at 4027..4076, and kListCurrent follows at 4077..4083");
+        check (cl::slotParameter (0) == 3872 && cl::slotParameter (112) == 3984
+               && cl::slotParameter (113) == 3995 && cl::slotParameter (115) == 3997
+               && cl::slotParameter (116) == 3998 && cl::slotParameter (120) == 4002
+               && cl::slotParameter (126) == 4008 && cl::slotParameter (129) == 4011
+               && cl::slotParameter (162) == 4044,
+               "slotParameter keeps 3872..3984 and appends tail 3995..4044 after liststate");
+        check (nu::kChoiceListOpen == 3871 - 2687 && nu::kChoiceList == 3872 - 2687
+               && nu::kListState == 3985 - 2687 && nu::kChoiceListTail == 3995 - 2687
+               && nu::kListCurrent == 4045 - 2687 && nu::kCount == nu::kListCurrent + nu::modboard::kListRows,
+               "liststate stays at 3985..3994, choice-list tail at 3995..4044, and kListCurrent follows at 4045..4051");
         check (! nu::isTextGateOffset (nu::kChoiceListOpen) && nu::isChoiceListOffset (nu::kChoiceList) && nu::isChoiceListOffset (nu::kListState - 1)
                && ! nu::isChoiceListOffset (nu::kChoiceListOpen) && ! nu::isChoiceListOffset (nu::kListState)
                && nu::isChoiceListOffset (nu::kChoiceListTail) && nu::isChoiceListOffset (nu::kListCurrent - 1) && ! nu::isChoiceListOffset (nu::kListCurrent)
@@ -106,10 +106,10 @@ int main()
         check (port.take() == -1, "slot 7 was taken at 2000 (then replaced): its own window still drops it");
         port.post (7, 2300.0);
         check (port.take() == 7, "slot 7 after its own window is a new request");
-        port.post (-1, 3000.0);
-        port.post (cl::kSlots, 3000.0);
+        port.post (-1, 2968.0);
+        port.post (cl::kSlots, 2968.0);
         check (port.take() == -1, "slots out of range are ignored");
-        port.post (3, 4000.0);
+        port.post (3, 3968.0);
         port.clear();
         check (port.take() == -1, "clear forgets what is pending");
         port.post (3, 4100.0);
@@ -195,7 +195,7 @@ int main()
         };
 
         auto session = std::make_unique<cl::Session>();
-        const int warpSlot = cl::slotOfHandle (3012);
+        const int warpSlot = cl::slotOfHandle (2980);
 
         // Spectral oscillator (spectralAvailable == true): None + all 10 groups
         check (wg::populateWarpItems (session->items, warpName, warpValue, [] (int) { return true; }), "populateWarpItems succeeds with spectral");
@@ -255,20 +255,20 @@ int main()
         auto session = std::make_unique<cl::Session>();
         float val = -1.0f;
 
-        // Osc TYPE (slot 116 -> 3004): matches kTypeChoices { 0, 4, 1, 2, 3, 5 }
+        // Osc TYPE (slot 116 -> 2972): matches kTypeChoices { 0, 4, 1, 2, 3, 5 }
         static constexpr const char* kOscTypes[6] = { "Wavetable", "Sample", "Granular", "Spectral", "Multisample", "Sub" };
         session->items.clear();
         session->items.setTitle ("TYPE");
         for (int i = 0; i < 6; ++i)
             session->items.add (kOscTypes[nu::osc::kTypeChoices[i]], static_cast<float> (i) / 5.0f);
-        check (session->open (cl::slotOfHandle (3004), 1) && std::strcmp (session->rowName (1), "Multisample") == 0,
+        check (session->open (cl::slotOfHandle (2972), 1) && std::strcmp (session->rowName (1), "Multisample") == 0,
                "Osc TYPE lists Multisample at index 1 in order");
         check (session->choose (1, val) && std::fabs (val - 0.2f) < 1.0e-6f && session->isOpen() && session->rowIsCurrent (1),
                "choosing Osc TYPE Multisample yields 0.2 and keeps popup open");
         check (session->choose (5, val) && std::fabs (val - 1.0f) < 1.0e-6f && std::strcmp (session->rowName (5), "Sub") == 0 && session->rowIsCurrent (5),
                "choosing Osc TYPE Sub yields 1.0 and marks row 5 current");
 
-        // Sub WAVEFORM (2979), Noise KIND (2986), Noise SOUND (2987)
+        // Sub WAVEFORM (2947), Noise KIND (2954), Noise SOUND (2955)
         session->items.clear();
         session->items.setTitle ("SOUND");
         static constexpr const char* kNoiseSounds[9] = {
@@ -276,38 +276,38 @@ int main()
         };
         for (int i = 0; i < 9; ++i)
             session->items.add (kNoiseSounds[i], static_cast<float> (i) / 8.0f);
-        check (session->open (cl::slotOfHandle (2987), 8) && session->first() == 7 && std::strcmp (session->rowName (1), "Atmosphere") == 0,
+        check (session->open (cl::slotOfHandle (2955), 8) && session->first() == 7 && std::strcmp (session->rowName (1), "Atmosphere") == 0,
                "Noise SOUND opens on page 2 for Atmosphere");
         check (session->choose (1, val) && std::fabs (val - 1.0f) < 1.0e-6f && session->isOpen() && session->rowIsCurrent (1),
                "choosing Noise SOUND Atmosphere yields 1.0 and marks row 1 current");
 
-        // LFO WAVEFORM (2820): 13th entry reads "Drawn" (matching effGetParamDisplay)
+        // LFO WAVEFORM (2788): 13th entry reads "Drawn" (matching effGetParamDisplay)
         session->items.clear();
         session->items.setTitle ("WAVEFORM");
         for (int i = 0; i <= nu::lfo::kShapeLast; ++i)
             session->items.add (i == nu::lfo::kShapeLast ? "Drawn" : "Wave", static_cast<float> (i) / nu::lfo::kShapeLast);
-        check (session->open (cl::slotOfHandle (2820), 12) && session->first() == 7 && std::strcmp (session->rowName (5), "Drawn") == 0,
+        check (session->open (cl::slotOfHandle (2788), 12) && session->first() == 7 && std::strcmp (session->rowName (5), "Drawn") == 0,
                "LFO WAVEFORM opens on page 2 with Drawn");
         check (session->choose (5, val) && std::fabs (val - 1.0f) < 1.0e-6f && session->isOpen() && session->rowIsCurrent (5),
                "choosing LFO Drawn yields 1.0 and marks row 5 current");
 
-        // Filter CHAIN (3658/3659/3660): matches kFilterChainNames
+        // Filter CHAIN (3626/3627/3628): matches kFilterChainNames
         session->items.clear();
         session->items.setTitle ("FILTER CHAIN");
         for (int i = 0; i < nu::kFilterChainRoutes; ++i)
             session->items.add (nu::kFilterChainNames[i], static_cast<float> (i) / nu::kFilterChainLastChoice);
-        check (session->open (cl::slotOfHandle (3659), 1) && std::strcmp (session->rowName (1), "F1 to F2") == 0,
+        check (session->open (cl::slotOfHandle (3627), 1) && std::strcmp (session->rowName (1), "F1 to F2") == 0,
                "Filter CHAIN opens with F1 to F2");
         check (session->choose (1, val) && std::fabs (val - 0.5f) < 1.0e-6f && session->isOpen() && session->rowIsCurrent (1),
                "choosing Filter CHAIN F1 to F2 yields 0.5 and marks row 1 current");
 
-        // FX Rack (3061..3185) and FX Add (3273)
+        // FX Rack (3029..3153) and FX Add (3241)
         session->items.clear();
         session->items.setTitle ("RACK");
         static constexpr const char* kRacks[10] = { "MAIN", "BUS 1", "BUS 2", "L/H LOW", "L/H HIGH", "L/M/H LOW", "L/M/H MID", "L/M/H HIGH", "M/S MID", "M/S SIDE" };
         for (int r = 0; r < 10; ++r)
             session->items.add (kRacks[r], static_cast<float> (r) / 9.0f);
-        check (session->open (cl::slotOfHandle (3061), 9) && session->first() == 7 && std::strcmp (session->rowName (2), "M/S SIDE") == 0,
+        check (session->open (cl::slotOfHandle (3029), 9) && session->first() == 7 && std::strcmp (session->rowName (2), "M/S SIDE") == 0,
                "FX Rack opens on page 2 for M/S SIDE");
         check (session->choose (2, val) && std::fabs (val - 1.0f) < 1.0e-6f && session->isOpen() && session->rowIsCurrent (2),
                "choosing FX Rack M/S SIDE yields 1.0 and marks row 2 current");
@@ -319,7 +319,7 @@ int main()
         for (int k = 1; k <= 16; ++k)
             if ((offered & (1u << (k - 1))) != 0)
                 session->items.add (k == 1 ? "Chorus" : "Splitter M/S", static_cast<float> (k) / 16.0f);
-        check (session->open (cl::slotOfHandle (3273), 0) && session->rowsOnPage() == 2 && std::strcmp (session->rowName (1), "Splitter M/S") == 0,
+        check (session->open (cl::slotOfHandle (3241), 0) && session->rowsOnPage() == 2 && std::strcmp (session->rowName (1), "Splitter M/S") == 0,
                "FX Add lists only offered effects");
         check (session->choose (1, val) && std::fabs (val - 1.0f) < 1.0e-6f && session->isOpen() && session->rowIsCurrent (1),
                "choosing FX Add Splitter M/S yields 16/16 and marks row 1 current");
@@ -357,7 +357,7 @@ int main()
         const int osc1Warp1 = paramIndex ("osc1.warp.type");
         const int osc1Warp2 = paramIndex ("osc1.warp2.type");
 
-        check (PluginInstance::nativeUiBase() == 2719, "nativeUiBase matches committed handle layout");
+        check (PluginInstance::nativeUiBase() == 2687, "nativeUiBase matches committed handle layout");
 
         nu::osc::ViewState oscView {};
         oscView.source = 2;   // Osc A
@@ -374,7 +374,7 @@ int main()
         detState.frame = nu::oscdetail::Root;
         detState.source = oscView.source;
         detState.preset = 1;
-        constexpr int kWarp2DetailMenu = 3442 - 2719 - nu::kOscDetail - nu::oscdetail::kMenusBase;
+        constexpr int kWarp2DetailMenu = 3410 - 2687 - nu::kOscDetail - nu::oscdetail::kMenusBase;
         detState.fields[0] = { osc1Warp2, osc1Warp2, nu::oscdetail::kFirstMenuKind + kWarp2DetailMenu };
         plugin->nativeOscDetail.publish (detState, false);
 
@@ -385,8 +385,8 @@ int main()
 
         const int modRowBase = PluginInstance::nativeUiBase() + nu::kModBoardControl + nu::modboard::ListRow;
         const int modNext = PluginInstance::nativeUiBase() + nu::kModBoardControl + nu::modboard::ListNext;
-        const int warp1Slot = cl::slotOfHandle (3012);
-        const int warp2DetailSlot = cl::slotOfHandle (3442);
+        const int warp1Slot = cl::slotOfHandle (2980);
+        const int warp2DetailSlot = cl::slotOfHandle (3410);
 
         auto runDisplayTick = [&]
         {
@@ -442,11 +442,11 @@ int main()
                    "kListCurrent flag marks the tapped row as current");
             check (std::fabs (plugin->paramMirror[osc1Warp1].load() - static_cast<float> (expectedIdx)) < 1.0e-4f,
                    "choosing Sync + Shape row applies warp table index to osc1.warp.type");
-            check (std::fabs (pluginGetParameter (&effect, 3012) - static_cast<float> (expectedIdx) / 98.0f) < 1.0e-6f
+            check (std::fabs (pluginGetParameter (&effect, 2980) - static_cast<float> (expectedIdx) / 98.0f) < 1.0e-6f
                    && std::strcmp (engineDisp, "None") != 0,
-                   "native 3012 value matches applied osc1.warp.type");
-            check (hasAutomated (osc1Warp1) && hasAutomated (3012),
-                   "host receives automation updates for both osc1.warp.type and native 3012");
+                   "native 2980 value matches applied osc1.warp.type");
+            check (hasAutomated (osc1Warp1) && hasAutomated (2980),
+                   "host receives automation updates for both osc1.warp.type and native 2980");
         }
         plugin->choiceListClose();
 
@@ -493,17 +493,17 @@ int main()
 
         // Never-opened popup (markers remain visible past kPopupOpenGuardMs) closes via guard timeout
         plugin->choiceListRequests.post (warp1Slot, 2.5e9);
-        plugin->choiceListPoll (&effect, 3000.0);
+        plugin->choiceListPoll (&effect, 2968.0);
         check (plugin->choiceSession->isOpen(), "freshly opened list stays open at guard start");
-        plugin->choiceListPoll (&effect, 3000.0 + nu::liststate::kPopupOpenGuardMs - 10.0);
+        plugin->choiceListPoll (&effect, 2968.0 + nu::liststate::kPopupOpenGuardMs - 10.0);
         check (plugin->choiceSession->isOpen(), "session stays open just before guard timeout");
-        plugin->choiceListPoll (&effect, 3000.0 + nu::liststate::kPopupOpenGuardMs + 10.0);
+        plugin->choiceListPoll (&effect, 2968.0 + nu::liststate::kPopupOpenGuardMs + 10.0);
         check (! plugin->choiceSession->isOpen(), "guard timeout closes session whose popup never obscured markers");
 
-        // Reset overlay reporting for headless 3442 oscDetail test
+        // Reset overlay reporting for headless 3410 oscDetail test
         plugin->nativeOverlayReporting.store (false, std::memory_order_release);
 
-        // Verify osc1.warp2.type through nativeOscDetail menu 3442 while suspended (row 1 "Sync").
+        // Verify osc1.warp2.type through nativeOscDetail menu 3410 while suspended (row 1 "Sync").
         pluginSetParameter (&effect, osc1Warp2, 0.0f);
         runDisplayTick();
         automated.clear();
@@ -515,8 +515,8 @@ int main()
         check (plugin->choiceSession->isOpen()
                && plugin->choiceSession->rowIsCurrent (0)
                && std::fabs (plugin->paramMirror[osc1Warp2].load() - 1.0f) < 1.0e-4f
-               && hasAutomated (osc1Warp2) && hasAutomated (3442),
-               "3442 oscDetail warp2.type applies row 1 while nativeOscDetail is suspended and keeps open");
+               && hasAutomated (osc1Warp2) && hasAutomated (3410),
+               "3410 oscDetail warp2.type applies row 1 while nativeOscDetail is suspended and keeps open");
     }
     if (fails == 0)
         std::printf ("choice_list_host: all checks passed\n");

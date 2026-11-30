@@ -162,10 +162,10 @@ class TestSkinAliasRules(unittest.TestCase):
         self.assertIn("SomeAlias", findings.errors[0][1])
 
     def test_skin_parameter_limit_below_4096_and_param_count(self):
-        self.assertGreaterEqual(validator.plugin_param_count(), 4222)
+        self.assertGreaterEqual(validator.plugin_param_count(), 4190)
         schema = json.loads(validator.TUI_SCHEMA.read_text(encoding="utf-8"))
         defs = {"W": _definition([_entry("Btn", "Button")])}
-        for bad_n in (4096, 4222):
+        for bad_n in (4096, 4190):
             page = _page([_tab("Tab1", [_entry("Inst", "W", show_invalid="Hide", remap=[{"key": "Data", "value": f"Parameter {bad_n}"}])]),], defs=defs)
             with self.assertRaisesRegex(ValueError, "4096"):
                 validator.check_parameter_handles(page)

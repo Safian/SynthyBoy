@@ -8,7 +8,7 @@
 namespace synthyboy_mpc
 {
 
-constexpr int kSpectrumBands = 32;
+constexpr int kSpectrumBands = 0;
 constexpr int kSpectrumCount = kSpectrumBands;
 constexpr int kSpectrumSteps = 64;
 

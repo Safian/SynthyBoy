@@ -113,13 +113,13 @@ constexpr int tabLabelField (int index) noexcept { return index == 0 ? Tab0Label
 static_assert (kFields <= kHandles);
 }
 constexpr int kFxHeader = kOscAbcSettings + osc::kAbcLegacySlots;
-static_assert (2719 + kFxHeader == 3058);
-static_assert (2719 + kFxHeader + fxheader::Rack == 3061);
-static_assert (2719 + kFxHeader + fxheader::Choice0 == 3065);
-static_assert (2719 + kFxHeader + fxheader::Choice1 == 3069);
-static_assert (2719 + kFxHeader + fxheader::Choice2 == 3073);
-static_assert (2719 + kFxHeader + fxheader::Choice3 == 3077);
-static_assert (2719 + kFxHeader + fxheader::ChoiceGate3 == 3087);
+static_assert (2687 + kFxHeader == 3026);
+static_assert (2687 + kFxHeader + fxheader::Rack == 3029);
+static_assert (2687 + kFxHeader + fxheader::Choice0 == 3033);
+static_assert (2687 + kFxHeader + fxheader::Choice1 == 3037);
+static_assert (2687 + kFxHeader + fxheader::Choice2 == 3041);
+static_assert (2687 + kFxHeader + fxheader::Choice3 == 3045);
+static_assert (2687 + kFxHeader + fxheader::ChoiceGate3 == 3055);
 constexpr int kLfoEditor = kFxHeader + fxheader::kHandles;
 namespace lfoeditor
 {
@@ -127,7 +127,7 @@ constexpr int kView = 0, kValues = 1, kAvailability = 23, kScale = 34, kHandles 
 }
 constexpr int kFxChain = kLfoEditor + lfoeditor::kHandles;
 constexpr int kFxChainHandles = 54;
-static_assert (2719 + kFxChain == 3223);
+static_assert (2687 + kFxChain == 3191);
 constexpr int kLfoDetail = kFxChain + kFxChainHandles;
 constexpr int kLfoDetailHandles = 17;
 constexpr int kPlayEnvLfo = kLfoDetail + kLfoDetailHandles;
@@ -213,14 +213,14 @@ constexpr int textGateLine (int gate) noexcept { return gate == 0 ? nativetext::
 // 6 standard LFO, 7 oscillator selector, 8 envelope selector, 9 oscillator type, 10 route, 11 and 12 reserved (were the Sub wave and the Sub octave), 13 LFO style, 14 LFO sync); stepped integer 0 .. 14, written by the host, never stored (getParameter is always 0). Host index 2719 + offset = Parameter 3902 (the text gates end at 3901).
 constexpr int kPlayList = kTextGate + kTextGates;
 constexpr int kPlayListLastCode = 14;   // == playlist::kLastCode (native_play_list.h; checked in synthyboy_mpc.cpp)
-static_assert (kPlayList == 3902 - 2719, "Play List is Parameter 3902 in skin/defs_play.json: the handle block before it changed");
+static_assert (kPlayList == 3870 - 2687, "Play List is Parameter 3870 in skin/defs_play.json");
 // Appended 2026-11-28 (choice lists): "Choice List Open" (read-only gate of the list modal: exactly 1 while a choice list is open, else 0) and the openers "Choice List 0" .. (one per slot of
 // choicelist::kSlotHandles; a skin Button writes 1 through ResetOnGestureEnd, never stored, getParameter is always 0). native_choice_list.h holds the table and the plain-data model.
 constexpr int kChoiceListOpen = kPlayList + 1;
 constexpr int kChoiceList = kChoiceListOpen + 1;
 constexpr int kChoiceListSlots = choicelist::kFirstBlockSlots;
-static_assert (kChoiceListOpen == choicelist::kOpenParameter - 2719, "Choice List Open is Parameter 3903 in the skin (IndexedEnabling of nativeListModal)");
-static_assert (kChoiceList == choicelist::kFirstSlotParameter - 2719, "Choice List 0 is Parameter 3904 in the skin (the ListOpen handle of every opener)");
+static_assert (kChoiceListOpen == choicelist::kOpenParameter - 2687, "Choice List Open is Parameter 3871 in the skin (IndexedEnabling of nativeListModal)");
+static_assert (kChoiceList == choicelist::kFirstSlotParameter - 2687, "Choice List 0 is Parameter 3872 in the skin (the ListOpen handle of every opener)");
 // Appended 2026-11-28 (two-level list state): exact 0/1 facts of the open native list page (row arrows 0..6, deeper level, previous/next page).
 namespace liststate
 {
@@ -258,12 +258,12 @@ constexpr int kListState = kChoiceList + kChoiceListSlots;
 // Further choice-list openers appended after liststate (Parameter 4027 ..) so Parameter 4017 .. 4026 never renumber.
 constexpr int kChoiceListTail = kListState + liststate::kHandles;
 constexpr int kChoiceListTailSlots = choicelist::kSlots - kChoiceListSlots;
-static_assert (kChoiceListTail == choicelist::kTailSlotParameter - 2719, "Choice List tail starts at Parameter 4027 in the skin");
-// Appended 2026-11-29 (popup list current choice): exact 0/1 flags per row (Parameter 4077 .. 4083), appended after kChoiceListTail so Parameter 4017 .. 4076 never renumber.
+static_assert (kChoiceListTail == choicelist::kTailSlotParameter - 2687, "Choice List tail starts at Parameter 3995 in the skin");
+// Appended 2026-11-29 (popup list current choice): exact 0/1 flags per row (Parameter 4045 .. 4051), appended after kChoiceListTail so Parameter 3985 .. 4044 never renumber.
 constexpr int kListCurrent = kChoiceListTail + kChoiceListTailSlots;
 constexpr int kCount = kListCurrent + modboard::kListRows;
 constexpr bool isListCurrentOffset (int offset) noexcept { return offset >= kListCurrent && offset < kCount; }
-static_assert (kListCurrent == 4077 - 2719, "List Row Current flags start at Parameter 4077 in the skin");
+static_assert (kListCurrent == 4045 - 2687, "List Row Current flags start at Parameter 4045 in the skin");
 constexpr bool isChoiceListOffset (int offset) noexcept
 {
     return (offset >= kChoiceList && offset < kChoiceList + kChoiceListSlots)
