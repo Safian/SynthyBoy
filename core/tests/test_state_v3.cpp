@@ -271,9 +271,9 @@ TEST (content_that_breaks_a_cap_is_rejected_but_the_parameters_apply)
 {
     const std::string h64 (64, 'f');
     const std::vector<std::string> bad = {
-        "{\"wavetables\":[{\"osc\":4,\"pack\":\"p\",\"file\":\"f\"}]}",                                        // osc out of range
+        "{\"wavetables\":[{\"osc\":5,\"pack\":\"p\",\"file\":\"f\"}]}",                                        // osc out of range (four oscillators)
         "{\"wavetables\":[{\"osc\":1},{\"osc\":1}]}",                                                           // osc twice
-        "{\"wavetables\":[{\"osc\":1},{\"osc\":2},{\"osc\":3},{\"osc\":1}]}",                                  // too many
+        "{\"wavetables\":[{\"osc\":1},{\"osc\":2},{\"osc\":3},{\"osc\":4},{\"osc\":1}]}",                         // too many
         "{\"wavetables\":[{\"osc\":\"1\"}]}",                                                                   // wrong type
         "{\"wavetables\":{\"osc\":1}}",                                                                         // wrong container
         "{\"wavetables\":[{\"osc\":1,\"file\":\"../../etc/passwd\"}]}",                                         // path traversal
