@@ -61,8 +61,8 @@ def macro_level_definition(template=None, skins_dir=None, rects=None, *, include
             c["bounds"]["bounds"] = "%d %d %d %d" % rect
             style = c["componentData"]["data"]["textStyle"]
             style["justification"] = "horizontallyCentred verticallyCentred"
-            style["font"]["height"] = _style_size("macro_card.sub_dial_definition.style.font.height"
-                                                  if name == "name" else "macro_card.sub_dial_definition.value")
+            style["font"]["height"] = float(_style_size("macro_card.sub_dial_definition.style.font.height"
+                                                        if name == "name" else "macro_card.sub_dial_definition.value"))
     if not include_name:
         level["componentsData"] = [c for c in level["componentsData"] if c["componentData"]["name"] != "name"]
     return level
@@ -105,8 +105,13 @@ def build_macro_card_definitions(
     }
 
 
+def build_skin_definitions(skins_dir):
+    """The definitions the skin carries (`macroSubLevel`, `macroCard`): the card shows its name in its own field, so the dial has no caption label."""
+    return build_macro_card_definitions(skins_dir, include_name=False)
+
+
 def build_macro_card_instance(
-    name, param_idx, rect, *, target_handle, caption=None, card_type="macroCard", root_gate=None
+    name, param_idx, rect, *, target_handle, caption=None, card_type="macroCard", root_gate=None, gates=()
 ):
     """Bind the continuous value and target action independently for each card."""
     if not target_handle or param_idx < 0:
@@ -123,8 +128,22 @@ def build_macro_card_instance(
         {"version": 1, "handleName": "Data"},
         rect,
         handles,
-        gates=(root_gate,) if root_gate else (),
+        gates=tuple(gates) + ((root_gate,) if root_gate else ()),
         focus="Children",
+    )
+
+
+def expected_instance(entry, index):
+    """What `build_macro_card_instance` makes of a skin card entry (`entry`, its index among the cards): the entry's own name, type, rect, gates and handles
+    (`Data`, the caption name of `Caption`, `Target`). The generator's `--check` compares the hand-placed skin cards with this."""
+    handles = {item["key"]: item["value"] for item in entry["handle remapping"]["map"]}
+    caption = handles["Caption"]
+    bounds = entry["bounds"]
+    return build_macro_card_instance(
+        entry["componentData"]["name"], int(handles["Data"].rsplit(" ", 1)[1]), tuple(int(v) for v in bounds["bounds"].split()),
+        target_handle=handles["Target"], card_type=entry["componentData"]["type"],
+        caption=caption[len("WithName["):caption.index("]/")] if caption.startswith("WithName[") else None,
+        gates=tuple(bounds.get("additionalInvalidatingHandles", ())),
     )
 
 
@@ -273,9 +292,11 @@ __all__ = [
     "FONT_FILE",
     "semibold",
     "macro_level_definition",
+    "build_skin_definitions",
     "build_macro_card_definition",
     "build_macro_card_definitions",
     "build_macro_card_instance",
+    "expected_instance",
     "render_macro_card",
     "render_macro_preview",
     "render_catalog",

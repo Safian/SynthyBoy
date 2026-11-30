@@ -146,8 +146,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_action_7173e95aa36dcda7e4e4.png",
-         "offImage": "native_action_7173e95aa36dcda7e4e4.png",
+         "onImage": "native_action_1f65b6e2adce469e12c4.png",
+         "offImage": "native_action_1f65b6e2adce469e12c4.png",
          "buttonId": 1,
          "numButtonsInGroup": 1,
          "handleName": "Data",

@@ -98,6 +98,31 @@ class TestSkinSync(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0, row)
             self.assertIn(row, result.stdout)
 
+    def test_macro_card_definitions_are_generated(self):
+        text = (self.skin / "defs_macro.json").read_text(encoding="utf-8")
+        self.assertIn('"key": "macroSubLevel"', text)
+        self.assertIn('"key": "macroCard"', text)
+
+    def test_changed_macro_card_definition_fails(self):
+        target = self.skin / "defs_macro.json"
+        text = target.read_text(encoding="utf-8")
+        start = text.index('"key": "macroSubLevel"')
+        at = text.index('"bounds": "', start) + len('"bounds": "')
+        target.write_text(text[:at] + "9" + text[at:], encoding="utf-8")
+        result = run("--skin-dir", str(self.skin))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("generated", result.stdout)
+
+    def test_changed_macro_card_instance_fails(self):
+        target = self.skin / "TUI.json"
+        text = target.read_text(encoding="utf-8")
+        start = text.index('"name": "Macro 3 Card"')
+        at = text.index('"value": "Parameter ', start) + len('"value": "Parameter ')
+        target.write_text(text[:at] + "9" + text[at:], encoding="utf-8")
+        result = run("--skin-dir", str(self.skin))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Macro 3 Card", result.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -4,20 +4,56 @@
     {
       "name": "band_lane",
       "module": "components.native.band_lane.band_lane",
-      "builders": ["build_band_lane_definition"],
+      "builders": [
+        "build_band_lane_definition"
+      ],
       "target": "skin/defs_fx.json",
       "instances": [
-        {"type": "fxNativeBandLane", "expected": "expected_instance"}
+        {
+          "type": "fxNativeBandLane",
+          "expected": "expected_instance"
+        }
       ]
     },
     {
       "name": "mod_row",
       "module": "components.native.mod_row.mod_row",
-      "builders": ["build_mod_row_definitions"],
+      "builders": [
+        "build_mod_row_definitions"
+      ],
       "target": "skin/defs_mod.json",
       "instances": [
-        {"type": "modNativeRowNormal", "expected": "expected_instance", "in": ["skin/TUI.json"]},
-        {"type": "modNativeRowScroll", "expected": "expected_instance", "in": ["skin/TUI.json"]}
+        {
+          "type": "modNativeRowNormal",
+          "expected": "expected_instance",
+          "in": [
+            "skin/TUI.json"
+          ]
+        },
+        {
+          "type": "modNativeRowScroll",
+          "expected": "expected_instance",
+          "in": [
+            "skin/TUI.json"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "macro_card",
+      "module": "components.native.macro_card.macro_card",
+      "builders": [
+        "build_skin_definitions"
+      ],
+      "target": "skin/defs_macro.json",
+      "instances": [
+        {
+          "type": "macroCard",
+          "expected": "expected_instance",
+          "in": [
+            "skin/TUI.json"
+          ]
+        }
       ]
     }
   ]
