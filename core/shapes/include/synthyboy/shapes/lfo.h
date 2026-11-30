@@ -83,6 +83,7 @@ public:
 
 private:
     double sampleRate_ = 44100.0;
+    double phaseInc_ = 1.0 / 44100.0;
     float frequency_ = 1.0f;
     Direction direction_ = Direction::forward;
     SyncType syncType_ = SyncType::retrigger;
@@ -126,8 +127,10 @@ public:
 
 private:
     double sampleRate_ = 44100.0;
+    double invSampleRate_ = 1.0 / 44100.0;
     float delaySeconds_ = 0.0f;
     float fadeInSeconds_ = 0.0f;
+    float invFadeIn_ = 0.0f;
     double elapsedSeconds_ = 0.0;
     bool active_ = false;
 };
@@ -144,6 +147,7 @@ public:
 private:
     double sampleRate_ = 44100.0;
     float frequency_ = 1.0f;
+    float stepDt_ = 6.0f / 44100.0f;
     float x_ = 0.1f;
     float y_ = 0.0f;
     float z_ = 0.0f;
@@ -161,6 +165,7 @@ public:
 private:
     double sampleRate_ = 44100.0;
     float frequency_ = 1.0f;
+    float stepDt_ = 0.0001f;
     float x_ = 0.1f;
     float y_ = 0.0f;
     float z_ = 0.0f;

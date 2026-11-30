@@ -32,6 +32,9 @@ void RemapCurve::clearCustomShape() noexcept
 
 float RemapCurve::evaluate (float input) const noexcept
 {
+    if (! std::isfinite (input))
+        input = 0.0f;
+
     if (bipolar_)
     {
         input = std::clamp (input, -1.0f, 1.0f);

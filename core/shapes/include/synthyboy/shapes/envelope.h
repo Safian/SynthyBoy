@@ -53,7 +53,14 @@ public:
 
 private:
     double sampleRate_ = 44100.0;
+    double invSampleRate_ = 1.0 / 44100.0;
     EnvelopeParameters params_;
+    double invAttack_ = 1.0 / 0.005;
+    double invDecay_ = 1.0 / 0.4;
+    double invRelease_ = 1.0 / 0.2;
+    float attackInvDen_ = 0.0f;
+    float decayInvDen_ = 0.0f;
+    float releaseInvDen_ = 0.0f;
     EnvelopeState state_ = EnvelopeState::idle;
     double elapsed_ = 0.0;
     float currentLevel_ = 0.0f;

@@ -59,17 +59,17 @@ float getBeatDivisionQuarterNotes (size_t divisionIndex, BeatModifier modifier) 
 float beatDivisionToFrequency (size_t divisionIndex, BeatModifier modifier, float bpm) noexcept
 {
     const float qn = getBeatDivisionQuarterNotes (divisionIndex, modifier);
-    if (qn <= 0.0f || bpm <= 0.0f)
+    if (! std::isfinite (bpm) || qn <= 0.0f || bpm <= 0.0f)
         return 1.0f;
 
-    const float beatsPerSecond = bpm / 60.0f;
+    const float beatsPerSecond = bpm * (1.0f / 60.0f);
     return beatsPerSecond / qn;
 }
 
 float beatDivisionToSamples (size_t divisionIndex, BeatModifier modifier, float bpm, double sampleRate) noexcept
 {
     const float freq = beatDivisionToFrequency (divisionIndex, modifier, bpm);
-    if (freq <= 0.0f || sampleRate <= 0.0)
+    if (! std::isfinite (sampleRate) || freq <= 0.0f || sampleRate <= 0.0)
         return 44100.0f;
 
     return static_cast<float> (sampleRate / static_cast<double> (freq));
@@ -81,13 +81,14 @@ float beatDivisionToSamples (size_t divisionIndex, BeatModifier modifier, float 
 
 void PhaseAccumulator::prepare (double sampleRate) noexcept
 {
-    sampleRate_ = sampleRate > 0.0 ? sampleRate : 44100.0;
+    sampleRate_ = (std::isfinite (sampleRate) && sampleRate > 0.0) ? sampleRate : 44100.0;
+    phaseInc_ = static_cast<double> (frequency_) / sampleRate_;
 }
 
 void PhaseAccumulator::reset (float initialPhase, uint32_t seed) noexcept
 {
     rngState_ = seed != 0 ? seed : 123456789;
-    internalPhase_ = std::clamp (static_cast<double> (initialPhase), 0.0, 1.0);
+    internalPhase_ = std::isfinite (initialPhase) ? std::clamp (static_cast<double> (initialPhase), 0.0, 1.0) : 0.0;
     pingPongReverse_ = false;
     finished_ = false;
     noteHeld_ = false;
@@ -97,7 +98,7 @@ void PhaseAccumulator::noteOn (float initialPhase) noexcept
 {
     if (syncType_ != SyncType::freeRun)
     {
-        internalPhase_ = std::clamp (static_cast<double> (initialPhase), 0.0, 1.0);
+        internalPhase_ = std::isfinite (initialPhase) ? std::clamp (static_cast<double> (initialPhase), 0.0, 1.0) : 0.0;
         pingPongReverse_ = false;
         finished_ = false;
     }
@@ -112,6 +113,7 @@ void PhaseAccumulator::noteOff() noexcept
 void PhaseAccumulator::setFrequency (float hz) noexcept
 {
     frequency_ = (std::isfinite (hz) && hz > 0.0f) ? hz : 0.001f;
+    phaseInc_ = static_cast<double> (frequency_) / sampleRate_;
 }
 
 void PhaseAccumulator::setDirection (Direction dir) noexcept
@@ -126,12 +128,12 @@ void PhaseAccumulator::setSyncType (SyncType sync) noexcept
 
 void PhaseAccumulator::setLoopbackPoint (float loopPoint) noexcept
 {
-    loopbackPoint_ = std::clamp (loopPoint, 0.0f, 1.0f);
+    loopbackPoint_ = std::isfinite (loopPoint) ? std::clamp (loopPoint, 0.0f, 1.0f) : 0.0f;
 }
 
 void PhaseAccumulator::syncToHost (double ppq, double /*bpm*/, float beats) noexcept
 {
-    if (beats <= 0.0f)
+    if (! std::isfinite (ppq) || ! std::isfinite (beats) || beats <= 0.0f)
         return;
 
     const double cycle = ppq / static_cast<double> (beats);
@@ -191,7 +193,7 @@ float PhaseAccumulator::next() noexcept
     const float currentPhase = phase();
 
     // Advance phase
-    double dPhase = static_cast<double> (frequency_) / sampleRate_;
+    double dPhase = phaseInc_;
 
     if (direction_ == Direction::pingPong)
     {
@@ -257,18 +259,18 @@ float PhaseAccumulator::next() noexcept
 
 void LfoSmoother::prepare (double sampleRate) noexcept
 {
-    sampleRate_ = sampleRate > 0.0 ? sampleRate : 44100.0;
+    sampleRate_ = (std::isfinite (sampleRate) && sampleRate > 0.0) ? sampleRate : 44100.0;
     setTime (smoothTime_);
 }
 
 void LfoSmoother::reset (float initialValue) noexcept
 {
-    current_ = initialValue;
+    current_ = std::isfinite (initialValue) ? initialValue : 0.0f;
 }
 
 void LfoSmoother::setTime (float seconds) noexcept
 {
-    smoothTime_ = std::max (0.0f, seconds);
+    smoothTime_ = (std::isfinite (seconds) && seconds > 0.0f) ? seconds : 0.0f;
     if (smoothTime_ <= 1.0e-5f)
     {
         coeff_ = 1.0f;
@@ -282,10 +284,12 @@ void LfoSmoother::setTime (float seconds) noexcept
 
 float LfoSmoother::process (float input) noexcept
 {
+    if (! std::isfinite (input))
+        input = 0.0f;
     if (coeff_ >= 0.99999f)
     {
-        current_ = input;
-        return flushDenormal (current_);
+        current_ = flushDenormal (input);
+        return current_;
     }
 
     current_ += coeff_ * (input - current_);
@@ -299,7 +303,8 @@ float LfoSmoother::process (float input) noexcept
 
 void LfoFadeDelay::prepare (double sampleRate) noexcept
 {
-    sampleRate_ = sampleRate > 0.0 ? sampleRate : 44100.0;
+    sampleRate_ = (std::isfinite (sampleRate) && sampleRate > 0.0) ? sampleRate : 44100.0;
+    invSampleRate_ = 1.0 / sampleRate_;
 }
 
 void LfoFadeDelay::reset() noexcept
@@ -316,12 +321,13 @@ void LfoFadeDelay::noteOn() noexcept
 
 void LfoFadeDelay::setDelay (float seconds) noexcept
 {
-    delaySeconds_ = std::max (0.0f, seconds);
+    delaySeconds_ = (std::isfinite (seconds) && seconds > 0.0f) ? seconds : 0.0f;
 }
 
 void LfoFadeDelay::setFadeIn (float seconds) noexcept
 {
-    fadeInSeconds_ = std::max (0.0f, seconds);
+    fadeInSeconds_ = (std::isfinite (seconds) && seconds > 0.0f) ? seconds : 0.0f;
+    invFadeIn_ = fadeInSeconds_ > 1.0e-5f ? (1.0f / fadeInSeconds_) : 0.0f;
 }
 
 float LfoFadeDelay::nextGain() noexcept
@@ -329,16 +335,20 @@ float LfoFadeDelay::nextGain() noexcept
     if (! active_)
         return 1.0f;
 
-    const double dt = 1.0 / sampleRate_;
-    elapsedSeconds_ += dt;
-
-    if (elapsedSeconds_ < static_cast<double> (delaySeconds_))
-        return 0.0f;
-
-    if (fadeInSeconds_ <= 1.0e-5f)
+    const double delay = static_cast<double> (delaySeconds_);
+    const double total = delay + static_cast<double> (fadeInSeconds_);
+    if (elapsedSeconds_ >= total)
         return 1.0f;
 
-    const float progress = static_cast<float> (elapsedSeconds_ - static_cast<double> (delaySeconds_)) / fadeInSeconds_;
+    elapsedSeconds_ += invSampleRate_;
+
+    if (elapsedSeconds_ < delay)
+        return 0.0f;
+
+    if (invFadeIn_ == 0.0f)
+        return 1.0f;
+
+    const float progress = static_cast<float> (elapsedSeconds_ - delay) * invFadeIn_;
     return flushDenormal (std::clamp (progress, 0.0f, 1.0f));
 }
 
@@ -348,7 +358,8 @@ float LfoFadeDelay::nextGain() noexcept
 
 void RosslerAttractor::prepare (double sampleRate) noexcept
 {
-    sampleRate_ = sampleRate > 0.0 ? sampleRate : 44100.0;
+    sampleRate_ = (std::isfinite (sampleRate) && sampleRate > 0.0) ? sampleRate : 44100.0;
+    stepDt_ = std::clamp (frequency_ * 6.0f / static_cast<float> (sampleRate_), 0.00001f, 0.05f);
     reset (1);
 }
 
@@ -364,16 +375,18 @@ void RosslerAttractor::reset (uint32_t seed) noexcept
 void RosslerAttractor::setFrequency (float hz) noexcept
 {
     frequency_ = (std::isfinite (hz) && hz > 0.0f) ? hz : 1.0f;
+    stepDt_ = std::clamp (frequency_ * 6.0f / static_cast<float> (sampleRate_), 0.00001f, 0.05f);
 }
 
 float RosslerAttractor::next() noexcept
 {
     // Time scale for Rossler: 1 oscillation cycle has period approx T = 6.0 units in system time.
-    // So system dt = frequency * 6.0 / sampleRate.
-    const float totalDt = std::clamp (frequency_ * 6.0f / static_cast<float> (sampleRate_), 0.00001f, 0.05f);
+    const float h = stepDt_;
+    const float halfH = 0.5f * h;
+    const float sixthH = h * (1.0f / 6.0f);
 
     // RK4 integration step
-    auto deriv = [] (float px, float py, float pz, float& dx, float& dy, float& dz)
+    auto deriv = [] (float px, float py, float pz, float& dx, float& dy, float& dz) noexcept
     {
         dx = -py - pz;
         dy = px + kRosslerA * py;
@@ -383,19 +396,18 @@ float RosslerAttractor::next() noexcept
     float k1x, k1y, k1z;
     deriv (x_, y_, z_, k1x, k1y, k1z);
 
-    const float h = totalDt;
     float k2x, k2y, k2z;
-    deriv (x_ + 0.5f * h * k1x, y_ + 0.5f * h * k1y, z_ + 0.5f * h * k1z, k2x, k2y, k2z);
+    deriv (x_ + halfH * k1x, y_ + halfH * k1y, z_ + halfH * k1z, k2x, k2y, k2z);
 
     float k3x, k3y, k3z;
-    deriv (x_ + 0.5f * h * k2x, y_ + 0.5f * h * k2y, z_ + 0.5f * h * k2z, k3x, k3y, k3z);
+    deriv (x_ + halfH * k2x, y_ + halfH * k2y, z_ + halfH * k2z, k3x, k3y, k3z);
 
     float k4x, k4y, k4z;
     deriv (x_ + h * k3x, y_ + h * k3y, z_ + h * k3z, k4x, k4y, k4z);
 
-    x_ += (h / 6.0f) * (k1x + 2.0f * k2x + 2.0f * k3x + k4x);
-    y_ += (h / 6.0f) * (k1y + 2.0f * k2y + 2.0f * k3y + k4y);
-    z_ += (h / 6.0f) * (k1z + 2.0f * k2z + 2.0f * k3z + k4z);
+    x_ += sixthH * (k1x + 2.0f * k2x + 2.0f * k3x + k4x);
+    y_ += sixthH * (k1y + 2.0f * k2y + 2.0f * k3y + k4y);
+    z_ += sixthH * (k1z + 2.0f * k2z + 2.0f * k3z + k4z);
 
     // Bounded safety check: if divergence or NaN occurs, recover instantly
     if (! std::isfinite (x_) || ! std::isfinite (y_) || ! std::isfinite (z_) ||
@@ -407,7 +419,7 @@ float RosslerAttractor::next() noexcept
     }
 
     // Normalizing x: standard Rossler x ranges roughly from -11 to +12
-    const float out = std::clamp (x_ / 12.0f, -1.0f, 1.0f);
+    const float out = std::clamp (x_ * (1.0f / 12.0f), -1.0f, 1.0f);
     return flushDenormal (out);
 }
 
@@ -417,7 +429,8 @@ float RosslerAttractor::next() noexcept
 
 void LorenzAttractor::prepare (double sampleRate) noexcept
 {
-    sampleRate_ = sampleRate > 0.0 ? sampleRate : 44100.0;
+    sampleRate_ = (std::isfinite (sampleRate) && sampleRate > 0.0) ? sampleRate : 44100.0;
+    stepDt_ = std::clamp (frequency_ * 2.0f / static_cast<float> (sampleRate_), 0.0001f, 0.02f);
 }
 
 void LorenzAttractor::reset (uint32_t seed) noexcept
@@ -431,13 +444,16 @@ void LorenzAttractor::reset (uint32_t seed) noexcept
 void LorenzAttractor::setFrequency (float hz) noexcept
 {
     frequency_ = (std::isfinite (hz) && hz > 0.0f) ? hz : 1.0f;
+    stepDt_ = std::clamp (frequency_ * 2.0f / static_cast<float> (sampleRate_), 0.0001f, 0.02f);
 }
 
 float LorenzAttractor::next() noexcept
 {
-    const float totalDt = std::clamp (frequency_ * 2.0f / static_cast<float> (sampleRate_), 0.0001f, 0.02f);
+    const float h = stepDt_;
+    const float halfH = 0.5f * h;
+    const float sixthH = h * (1.0f / 6.0f);
 
-    auto deriv = [] (float px, float py, float pz, float& dx, float& dy, float& dz)
+    auto deriv = [] (float px, float py, float pz, float& dx, float& dy, float& dz) noexcept
     {
         dx = kLorenzSigma * (py - px);
         dy = px * (kLorenzRho - pz) - py;
@@ -447,19 +463,18 @@ float LorenzAttractor::next() noexcept
     float k1x, k1y, k1z;
     deriv (x_, y_, z_, k1x, k1y, k1z);
 
-    const float h = totalDt;
     float k2x, k2y, k2z;
-    deriv (x_ + 0.5f * h * k1x, y_ + 0.5f * h * k1y, z_ + 0.5f * h * k1z, k2x, k2y, k2z);
+    deriv (x_ + halfH * k1x, y_ + halfH * k1y, z_ + halfH * k1z, k2x, k2y, k2z);
 
     float k3x, k3y, k3z;
-    deriv (x_ + 0.5f * h * k2x, y_ + 0.5f * h * k2y, z_ + 0.5f * h * k2z, k3x, k3y, k3z);
+    deriv (x_ + halfH * k2x, y_ + halfH * k2y, z_ + halfH * k2z, k3x, k3y, k3z);
 
     float k4x, k4y, k4z;
     deriv (x_ + h * k3x, y_ + h * k3y, z_ + h * k3z, k4x, k4y, k4z);
 
-    x_ += (h / 6.0f) * (k1x + 2.0f * k2x + 2.0f * k3x + k4x);
-    y_ += (h / 6.0f) * (k1y + 2.0f * k2y + 2.0f * k3y + k4y);
-    z_ += (h / 6.0f) * (k1z + 2.0f * k2z + 2.0f * k3z + k4z);
+    x_ += sixthH * (k1x + 2.0f * k2x + 2.0f * k3x + k4x);
+    y_ += sixthH * (k1y + 2.0f * k2y + 2.0f * k3y + k4y);
+    z_ += sixthH * (k1z + 2.0f * k2z + 2.0f * k3z + k4z);
 
     if (! std::isfinite (x_) || ! std::isfinite (y_) || ! std::isfinite (z_) ||
         std::fabs (x_) > 100.0f || std::fabs (y_) > 100.0f || z_ < -10.0f || z_ > 150.0f)
@@ -469,7 +484,7 @@ float LorenzAttractor::next() noexcept
         z_ = 0.0f;
     }
 
-    const float out = std::clamp (x_ / 20.0f, -1.0f, 1.0f);
+    const float out = std::clamp (x_ * (1.0f / 20.0f), -1.0f, 1.0f);
     return flushDenormal (out);
 }
 
@@ -479,7 +494,7 @@ float LorenzAttractor::next() noexcept
 
 void RandomLfoEngine::prepare (double sampleRate) noexcept
 {
-    sampleRate_ = sampleRate > 0.0 ? sampleRate : 44100.0;
+    sampleRate_ = (std::isfinite (sampleRate) && sampleRate > 0.0) ? sampleRate : 44100.0;
     phaseAcc_.prepare (sampleRate_);
     rossler_.prepare (sampleRate_);
     lorenz_.prepare (sampleRate_);
@@ -510,10 +525,10 @@ void RandomLfoEngine::setStyle (RandomLfoStyle style) noexcept
 
 void RandomLfoEngine::setFrequency (float hz) noexcept
 {
-    frequency_ = hz;
-    phaseAcc_.setFrequency (hz);
-    rossler_.setFrequency (hz);
-    lorenz_.setFrequency (hz);
+    frequency_ = (std::isfinite (hz) && hz > 0.0f) ? hz : 0.001f;
+    phaseAcc_.setFrequency (frequency_);
+    rossler_.setFrequency (frequency_);
+    lorenz_.setFrequency (frequency_);
 }
 
 void RandomLfoEngine::syncToHost (double ppq, double bpm, float beats) noexcept
@@ -533,7 +548,7 @@ float RandomLfoEngine::nextFloatBipolar() noexcept
 {
     const uint32_t r = nextRng();
     // Maps uint32 to [-1.0, 1.0]
-    return (static_cast<float> (r) / 2147483648.0f) - 1.0f;
+    return (static_cast<float> (r) * (1.0f / 2147483648.0f)) - 1.0f;
 }
 
 float RandomLfoEngine::next() noexcept
@@ -593,7 +608,7 @@ float RandomLfoEngine::next() noexcept
 
 void LfoEngine::prepare (double sampleRate) noexcept
 {
-    sampleRate_ = sampleRate > 0.0 ? sampleRate : 44100.0;
+    sampleRate_ = (std::isfinite (sampleRate) && sampleRate > 0.0) ? sampleRate : 44100.0;
     phaseAcc_.prepare (sampleRate_);
     smoother_.prepare (sampleRate_);
     fadeDelay_.prepare (sampleRate_);
@@ -654,8 +669,11 @@ void LfoEngine::syncToHost (double ppq, double bpm) noexcept
     if (params_.tempoSync)
     {
         const float qn = getBeatDivisionQuarterNotes (params_.beatDivision, params_.beatModifier);
-        const float freq = beatDivisionToFrequency (params_.beatDivision, params_.beatModifier, bpm);
+        const float freq = beatDivisionToFrequency (params_.beatDivision, params_.beatModifier, static_cast<float> (bpm));
         phaseAcc_.setFrequency (freq);
+        rossler_.setFrequency (freq);
+        lorenz_.setFrequency (freq);
+        randomLfo_.setFrequency (freq);
         phaseAcc_.syncToHost (ppq, bpm, qn);
         randomLfo_.syncToHost (ppq, bpm, qn);
     }

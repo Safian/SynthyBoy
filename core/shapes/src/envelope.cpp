@@ -9,10 +9,43 @@
 
 namespace synthyboy::shapes
 {
+namespace
+{
+inline float sanitizeTime (float t) noexcept
+{
+    return (std::isfinite (t) && t > 0.0f) ? t : 0.0f;
+}
+
+inline float sanitizeCurve (float c) noexcept
+{
+    return std::isfinite (c) ? std::clamp (c, -25.0f, 25.0f) : 0.0f;
+}
+
+inline float precomputeInvExpm1 (float curve) noexcept
+{
+    if (std::fabs (curve) < 0.001f)
+        return 0.0f;
+    const float den = std::expm1 (curve);
+    return std::fabs (den) >= 1.0e-7f ? (1.0f / den) : 0.0f;
+}
+
+inline float powerScaleCached (float t, float curve, float invDen) noexcept
+{
+    if (! (t > 0.0f))
+        return 0.0f;
+    if (t >= 1.0f)
+        return 1.0f;
+    if (invDen == 0.0f)
+        return t;
+    const float val = std::expm1 (curve * t) * invDen;
+    return ! std::isfinite (val) ? t : std::clamp (val, 0.0f, 1.0f);
+}
+} // namespace
 
 void CurveEnvelope::prepare (double sampleRate) noexcept
 {
-    sampleRate_ = sampleRate > 0.0 ? sampleRate : 44100.0;
+    sampleRate_ = (std::isfinite (sampleRate) && sampleRate > 0.0) ? sampleRate : 44100.0;
+    invSampleRate_ = 1.0 / sampleRate_;
 }
 
 void CurveEnvelope::reset() noexcept
@@ -26,12 +59,21 @@ void CurveEnvelope::reset() noexcept
 void CurveEnvelope::setParameters (const EnvelopeParameters& params) noexcept
 {
     params_ = params;
-    params_.delay = std::max (0.0f, params_.delay);
-    params_.attack = std::max (0.0f, params_.attack);
-    params_.hold = std::max (0.0f, params_.hold);
-    params_.decay = std::max (0.0f, params_.decay);
-    params_.sustain = std::clamp (params_.sustain, 0.0f, 1.0f);
-    params_.release = std::max (0.0f, params_.release);
+    params_.delay = sanitizeTime (params_.delay);
+    params_.attack = sanitizeTime (params_.attack);
+    params_.hold = sanitizeTime (params_.hold);
+    params_.decay = sanitizeTime (params_.decay);
+    params_.sustain = std::isfinite (params_.sustain) ? std::clamp (params_.sustain, 0.0f, 1.0f) : 0.0f;
+    params_.release = sanitizeTime (params_.release);
+    params_.attackCurve = sanitizeCurve (params_.attackCurve);
+    params_.decayCurve = sanitizeCurve (params_.decayCurve);
+    params_.releaseCurve = sanitizeCurve (params_.releaseCurve);
+    invAttack_ = params_.attack > 1.0e-5f ? (1.0 / static_cast<double> (params_.attack)) : 0.0;
+    invDecay_ = params_.decay > 1.0e-5f ? (1.0 / static_cast<double> (params_.decay)) : 0.0;
+    invRelease_ = params_.release > 1.0e-5f ? (1.0 / static_cast<double> (params_.release)) : 0.0;
+    attackInvDen_ = precomputeInvExpm1 (params_.attackCurve);
+    decayInvDen_ = precomputeInvExpm1 (params_.decayCurve);
+    releaseInvDen_ = precomputeInvExpm1 (params_.releaseCurve);
 }
 
 void CurveEnvelope::noteOn() noexcept
@@ -84,7 +126,7 @@ void CurveEnvelope::noteOff() noexcept
 
 float CurveEnvelope::next() noexcept
 {
-    const double dt = 1.0 / sampleRate_;
+    const double dt = invSampleRate_;
 
     switch (state_)
     {
@@ -131,8 +173,8 @@ float CurveEnvelope::next() noexcept
             }
             else
             {
-                const float t = std::clamp (static_cast<float> (elapsed_ / static_cast<double> (params_.attack)), 0.0f, 1.0f);
-                currentLevel_ = powerScale (t, params_.attackCurve);
+                const float t = std::clamp (static_cast<float> (elapsed_ * invAttack_), 0.0f, 1.0f);
+                currentLevel_ = powerScaleCached (t, params_.attackCurve, attackInvDen_);
                 if (t >= 1.0f)
                 {
                     currentLevel_ = 1.0f;
@@ -162,8 +204,8 @@ float CurveEnvelope::next() noexcept
             }
             else
             {
-                const float t = std::clamp (static_cast<float> (elapsed_ / static_cast<double> (params_.decay)), 0.0f, 1.0f);
-                const float curved = powerScale (t, params_.decayCurve);
+                const float t = std::clamp (static_cast<float> (elapsed_ * invDecay_), 0.0f, 1.0f);
+                const float curved = powerScaleCached (t, params_.decayCurve, decayInvDen_);
                 currentLevel_ = 1.0f - curved * (1.0f - params_.sustain);
                 if (t >= 1.0f)
                 {
@@ -186,8 +228,8 @@ float CurveEnvelope::next() noexcept
             }
             else
             {
-                const float t = std::clamp (static_cast<float> (elapsed_ / static_cast<double> (params_.release)), 0.0f, 1.0f);
-                const float curved = powerScale (t, params_.releaseCurve);
+                const float t = std::clamp (static_cast<float> (elapsed_ * invRelease_), 0.0f, 1.0f);
+                const float curved = powerScaleCached (t, params_.releaseCurve, releaseInvDen_);
                 currentLevel_ = releaseStartLevel_ * (1.0f - curved);
                 if (t >= 1.0f)
                 {
@@ -225,19 +267,19 @@ float MappingCurve::evaluate (float normalizedInput) const noexcept
 
 float MappingCurve::evaluateMidiNote (int midiNote) const noexcept
 {
-    const float norm = std::clamp (static_cast<float> (midiNote) / 127.0f, 0.0f, 1.0f);
+    const float norm = std::clamp (static_cast<float> (midiNote) * (1.0f / 127.0f), 0.0f, 1.0f);
     return evaluate (norm);
 }
 
 float MappingCurve::evaluateVelocity7Bit (int velocity) const noexcept
 {
-    const float norm = std::clamp (static_cast<float> (velocity) / 127.0f, 0.0f, 1.0f);
+    const float norm = std::clamp (static_cast<float> (velocity) * (1.0f / 127.0f), 0.0f, 1.0f);
     return evaluate (norm);
 }
 
 void MappingCurve::setSmoothTime (float seconds, double sampleRate) noexcept
 {
-    if (seconds <= 1.0e-5f || sampleRate <= 0.0)
+    if (! std::isfinite (seconds) || ! std::isfinite (sampleRate) || seconds <= 1.0e-5f || sampleRate <= 0.0)
     {
         smoothCoeff_ = 1.0f;
     }
@@ -249,7 +291,7 @@ void MappingCurve::setSmoothTime (float seconds, double sampleRate) noexcept
 
 void MappingCurve::resetSmoother (float initialValue) noexcept
 {
-    smoothValue_ = initialValue;
+    smoothValue_ = std::isfinite (initialValue) ? initialValue : 0.0f;
 }
 
 float MappingCurve::evaluateSmoothed (float normalizedInput) noexcept

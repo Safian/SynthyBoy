@@ -19,11 +19,11 @@ inline float sanitizeOutput (float y) noexcept
 
 float powerScale (float t, float power) noexcept
 {
-    if (t <= 0.0f)
+    if (! (t > 0.0f)) // handles <= 0.0f and NaN
         return 0.0f;
     if (t >= 1.0f)
         return 1.0f;
-    if (std::fabs (power) < 0.001f)
+    if (! std::isfinite (power) || std::fabs (power) < 0.001f)
         return t;
 
     float p = power;
@@ -36,6 +36,8 @@ float powerScale (float t, float power) noexcept
         return t;
 
     const float val = num / den;
+    if (! std::isfinite (val))
+        return t;
     return (val < 0.0f) ? 0.0f : ((val > 1.0f) ? 1.0f : val);
 }
 
@@ -120,8 +122,18 @@ void ShapeData::sanitize() noexcept
         points[i].curve = std::clamp (points[i].curve, -25.0f, 25.0f);
     }
 
-    std::stable_sort (points.begin(), points.begin() + static_cast<ptrdiff_t> (numPoints),
-                      [] (const Point& a, const Point& b) { return a.x < b.x; });
+    // In-place stable insertion sort (numPoints <= 128): strictly zero heap allocation (noexcept safe) and O(N) on already-sorted shapes.
+    for (size_t i = 1; i < numPoints; ++i)
+    {
+        const Point key = points[i];
+        size_t j = i;
+        while (j > 0 && key.x < points[j - 1].x)
+        {
+            points[j] = points[j - 1];
+            --j;
+        }
+        points[j] = key;
+    }
 
     points[0].x = 0.0f;
     points[numPoints - 1].x = 1.0f;
@@ -209,10 +221,52 @@ void ShapeData::bake (float* destinationTable, size_t size) const noexcept
     }
 
     const float step = 1.0f / static_cast<float> (size - 1);
+    if (! isValid())
+    {
+        for (size_t i = 0; i < size; ++i)
+            destinationTable[i] = evaluate (static_cast<float> (i) * step);
+        return;
+    }
+
+    // Valid sorted shape: advance segment cursor monotonically in O(size + numPoints) instead of O(size * log(numPoints)).
+    const size_t n = numPoints;
+    size_t seg = 0;
     for (size_t i = 0; i < size; ++i)
     {
-        const float phase = static_cast<float> (i) * step;
-        destinationTable[i] = evaluate (phase);
+        const float phase = std::clamp (static_cast<float> (i) * step, 0.0f, 1.0f);
+        if (phase <= points[0].x)
+        {
+            size_t idx = 0;
+            while (idx + 1 < n && points[idx + 1].x <= phase)
+                ++idx;
+            destinationTable[i] = sanitizeOutput (points[idx].y);
+            continue;
+        }
+        if (phase >= points[n - 1].x)
+        {
+            destinationTable[i] = sanitizeOutput (points[n - 1].y);
+            continue;
+        }
+        while (seg + 1 < n - 1 && points[seg + 1].x <= phase)
+            ++seg;
+        const Point& p0 = points[seg];
+        const Point& p1 = points[seg + 1];
+        const float dx = p1.x - p0.x;
+        if (dx <= 1.0e-7f)
+        {
+            destinationTable[i] = sanitizeOutput (p1.y);
+            continue;
+        }
+        float t = std::clamp ((phase - p0.x) / dx, 0.0f, 1.0f);
+        if (p0.step)
+        {
+            destinationTable[i] = sanitizeOutput (t < 1.0f ? p0.y : p1.y);
+            continue;
+        }
+        if (p0.smooth)
+            t = 0.5f * (1.0f - std::cos (3.14159265358979323846f * t));
+        t = powerScale (t, p0.curve);
+        destinationTable[i] = sanitizeOutput (p0.y + t * (p1.y - p0.y));
     }
 }
 
@@ -229,17 +283,20 @@ float ShapeData::evaluateTable (const float* table, size_t size, float phase) no
         return 0.0f;
 
     if (size == 1)
-        return table[0];
+        return sanitizeOutput (table[0]);
+
+    if (! std::isfinite (phase))
+        phase = 0.0f;
 
     phase = std::clamp (phase, 0.0f, 1.0f);
     const float scaled = phase * static_cast<float> (size - 1);
     const size_t idx = static_cast<size_t> (scaled);
     if (idx >= size - 1)
-        return table[size - 1];
+        return sanitizeOutput (table[size - 1]);
 
     const float frac = scaled - static_cast<float> (idx);
     const float val = table[idx] + frac * (table[idx + 1] - table[idx]);
-    return flushDenormal (val);
+    return sanitizeOutput (val);
 }
 
 } // namespace synthyboy::shapes
