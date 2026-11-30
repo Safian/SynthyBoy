@@ -2064,6 +2064,12 @@ private:
         }
         if (p.crtc_id == 0 && p.fb_id == 0)
         {
+            if (layerBlock_ && sb_lb_load_u32 (&layerBlock_->guard_plane_off, std::memory_order_acquire))
+            {
+                planeOn_ = false;
+                curFb_ = 0;
+                return true;
+            }
             // switched off, not taken (a mode set of the application switches off every plane it does not name): the same framebuffer goes on again
             if (! planeSet (fb))
             {

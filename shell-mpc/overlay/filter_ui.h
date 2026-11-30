@@ -341,6 +341,7 @@ public:
         pzOwner_ = nullptr;
         hideNativeControls (inst);
         inst.setNativePzToolbar (0, nativeui::pz::None);
+        inst.setUiFullOpen (false);
     }
 
     // The Filter already owns its ground inside draw().
@@ -363,7 +364,7 @@ public:
                 p.paintOff();
             });
         }
-        else
+        else if (pageTop_ == 0 || pageTop_ == kPagePz)
             page::ground (sb);
         if (pageTop_ == kPageMods)
         {
@@ -609,12 +610,23 @@ public:
     bool formantMode() const noexcept { return geo_.formantMode(); }
     bool combMode() const noexcept { return geo_.combMode(); }
     int activeGroup() const noexcept { return activeGroup_; }
+    void closePopupList (UiStack& stack, IInstanceView& inst)
+    {
+        listCells_.hide (inst);
+        if (pickingSource_)
+            pickingSource_ = false;
+        else if (pageTop_ == kPageDest)
+        {
+            stack.back();
+            syncPages (stack);
+        }
+    }
 
 private:
 
-    static void coverRootMarkers (gpu::SceneBuilder& sb) noexcept
+    void coverRootMarkers (gpu::SceneBuilder& sb) const noexcept
     {
-        drawNativeMarkerCovers (sb, "filter1");
+        drawNativeMarkerCovers (sb, curveView() ? "filternote" : "filter1");
     }
 
     bool nativePzOpen() const noexcept { return pzButtonShown_ && powerOn_ && nativeControlsActive(); }
@@ -1529,17 +1541,6 @@ private:
     }
     /** The add-target / add-source list is on the screen as the native picker cells (nativeui::modboard; nativeListOverlay). */
     bool listShown() const noexcept { return pageTop_ == kPageDest || (pageTop_ == kPageMods && pickingSource_); }
-    void closePopupList (UiStack& stack, IInstanceView& inst)
-    {
-        listCells_.hide (inst);
-        if (pickingSource_)
-            pickingSource_ = false;
-        else if (pageTop_ == kPageDest)
-        {
-            stack.back();
-            syncPages (stack);
-        }
-    }
     void publishNativeList (IInstanceView& inst, UiStack& stack)
     {
         if (! listShown())

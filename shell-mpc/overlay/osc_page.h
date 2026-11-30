@@ -261,6 +261,7 @@ public:
         osc_.hideNativeModulations (inst);
         osc_.hideNativeNoteMask (inst);
         dropGesture();
+        inst.setUiFullOpen (false);
         const bool wasRoot = nativePublished_ && osc_.topPage() == 0 && sel_ == tabSelection_;
         setSelection (tabSelection_);
         if (wasRoot || (! nativeSelector_ && ! nativeRouting_ && ! osc_.full().hasNativePower()))

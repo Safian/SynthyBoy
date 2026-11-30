@@ -551,7 +551,8 @@ private:
             {
                 nativeParameterModal_ = false;
                 closeNativeActionPopup();
-                keys_[static_cast<size_t> (current_)].forget();
+                if (current_ >= 0)
+                    keys_[static_cast<size_t> (current_)].forget();
                 needFrame_ = true;
             }
             instanceSeen_ = d.instanceSeen;
@@ -1141,6 +1142,7 @@ private:
             case layout::kKindMaster: return "hidden: native Master editor";
             case layout::kKindVoice: return "hidden: native Voice editor";
             case layout::kKindMod: return "hidden: native Mod filter";
+            case layout::kKindMacros: return "hidden: native Macros editor";
             case layout::kKindMixer: return hostBgOn_ || nativeParameterModal_ ? "hidden: native Mixer editor" : nullptr;
             case layout::kKindFx: return hostBgOn_ || nativeParameterModal_ ? "hidden: native FX editor" : nullptr;
             default: return nullptr;
@@ -1157,10 +1159,7 @@ private:
         if (! nativeParameterModal_)
         {
             inst->setQGroup (nullptr, 0);
-            const int kind = pages_.page (current_).kind;
-            if (kind == layout::kKindPlay || kind == layout::kKindEnvUi || kind == layout::kKindVoice || kind == layout::kKindMod
-                || kind == layout::kKindOscUi || kind == layout::kKindLfoUi || kind == layout::kKindFx || kind == layout::kKindMixer)
-                views_[static_cast<size_t> (current_)]->dropGesture();
+            views_[static_cast<size_t> (current_)]->dropGesture();
         }
         return true;
     }

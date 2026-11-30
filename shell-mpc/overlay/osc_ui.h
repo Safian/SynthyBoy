@@ -2103,7 +2103,7 @@ private:
             pageTop_ = top;
             pageSig_ = sig;
             if (top != kPageList)
-                browseMode_ = wtMode_ = false;
+                browseMode_ = wtMode_ = subWaveMode_ = false;
             modsListFilled_ = false;
             if (top != kPageMods)
                 closeModsPicking();
@@ -3082,6 +3082,7 @@ private:
         wtBrowser_.open (std::move (cat), fileTable ? -1 : choice, pack, file);
         wtMode_ = true;
         browseMode_ = false;
+        subWaveMode_ = false;
         return true;
     }
     void fillWavetableList()
@@ -3171,6 +3172,7 @@ private:
         v.contentRoots (roots);
         if (roots.empty())
             return false;
+        subWaveMode_ = false;
         std::vector<ContentBrowser::Root> rs;
         for (const auto& r : roots)
             rs.push_back ({ r.label, r.path });

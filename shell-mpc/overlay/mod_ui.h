@@ -415,6 +415,15 @@ public:
         if (std::strstr (grp, "FX")) return 8;
         return 9;   // master and the others
     }
+    void closePopupList (UiStack& stack, IInstanceView& inst)
+    {
+        listCells_.hide (inst);
+        if (pageTop_ == kPageList)
+        {
+            stack.back();
+            syncTop (stack);
+        }
+    }
 
 private:
     int nativeFieldAt (int x, int y) const noexcept
@@ -1279,15 +1288,6 @@ private:
         if (pageTop_ == kPageList)
             inst.setNativeModBoard (0, nullptr);
         inst.setUiFullOpen (false);
-    }
-    void closePopupList (UiStack& stack, IInstanceView& inst)
-    {
-        listCells_.hide (inst);
-        if (pageTop_ == kPageList)
-        {
-            stack.back();
-            syncTop (stack);
-        }
     }
 
     void drainNativePending (IInstanceView& inst) noexcept

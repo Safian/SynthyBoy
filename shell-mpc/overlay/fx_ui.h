@@ -181,8 +181,8 @@ public:
             readRackStructure (inst);
             refreshEditor (inst, structureSignature());
         }
-        publishNative (inst);
         syncNativeCells (inst);
+        publishNative (inst);
         publishQGroup (inst);
     }
 
@@ -232,6 +232,11 @@ public:
         const bool inTab = bounds.contains (x, y);
         if (! inTab)
             return false;
+        if (bandsShown())
+            for (int l = 0; l < editor_.bands.numBands; ++l)
+                for (int i = 0; i < std::min (editor_.bands.lane[l].numCards, nativeui::fxbands::kVisibleCards); ++i)
+                    if (bandGripRect (l, i).contains (x, y))
+                        return true;
         bool found = editorShown_ && editor_.isNativeControl (x, y);
         visitNativeChainControls ([&] (ui::Rect area) { found = found || area.contains (x, y); });
         return ! found;

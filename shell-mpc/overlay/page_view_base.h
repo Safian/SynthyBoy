@@ -94,6 +94,20 @@ inline bool checkHostBackground (const Ui& ui) noexcept
         return false;
 }
 
+template <class Ui, class = void>
+struct HasDrawPageGround : std::false_type {};
+template <class Ui>
+struct HasDrawPageGround<Ui, decltype (void (std::declval<const Ui&>().drawPageGround (std::declval<gpu::SceneBuilder&>())))> : std::true_type {};
+
+template <class Ui>
+inline void drawPageGround (const Ui& ui, gpu::SceneBuilder& sb)
+{
+    if constexpr (HasDrawPageGround<Ui>::value)
+        ui.drawPageGround (sb);
+    else
+        (void) sb;
+}
+
 } // namespace page
 
 /** The hooks of a page view for a page that needs nothing of the plugin around it (a page of the kit over mpckit::IInstance): no names to load, no loading bar. A plugin with its own
@@ -272,6 +286,7 @@ private:
         sb.clear (0u);
         if (edgeX_ < page::kW)   // the host draws over the right part of the tab (its Q-Link panel): nothing of ours right of its left edge
             sb.clip (0.0f, 0.0f, static_cast<float> (edgeX_), static_cast<float> (page::kH));
+        page::drawPageGround (ui_, sb);
         ui_.draw (sb);
         if (loading_)   // the loading mark: a 4 px amber bar along the top edge of the tab (inside the Q-Link panel cut), drawn over the page, no text, no touch target
         {

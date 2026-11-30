@@ -319,9 +319,11 @@ public:
     void dropGesture() noexcept { gestureDown_ = false; nameDown_ = -1; }
     void leftTab (IInstanceView& inst) noexcept
     {
+        closeKeyboard (inst);
         inst.publishNativeMacroTargets (false);
         nativeTargets_.hide (inst, targets_);
         listCells_.hide (inst);
+        inst.setNativeMacroSubpage (false);
         inst.setUiFullOpen (false);
     }
     /** The page comes on screen again (another view was shown): it starts on BANK 1 (macros 1 .. 4) every time, so what the page shows and what the knobs write on arrival never depend on a bank left from an earlier visit; the group is published again. */

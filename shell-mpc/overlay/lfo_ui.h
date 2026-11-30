@@ -1075,6 +1075,9 @@ public:
     /** The LFO tab was left (page_view_base.h): a selected LFO or random LFO that is neither used nor edited (a `+` pick the user did not touch) falls back to the last used one (uibind::fallbackSelection). */
     void leftTab (IInstanceView& v)
     {
+        if (shapeDirty_ && ! editorContentExternal_)
+            flushShape (v, lastNowMs_);
+        closeKeyboard (v);
         hideNativeTargets (v);
         publishNativeEditor (v, {});
         publishNativeDetail (v, {});
@@ -1083,6 +1086,7 @@ public:
             v.setNativeLfoState ({});
             nativePublished_ = false;
         }
+        v.setUiFullOpen (false);
         if (! page_)   // the sub-tab's LFO is its own: no shared selection to fall back
             uibind::leaveSelector (uibind::SelKind::Lfo, v);
     }
@@ -1097,8 +1101,11 @@ private:
     bool modsContextValid (const IInstanceView& inst) const noexcept
     {
         const Item* control = item (modsTarget_);
+        const int activeLfo = (page_ && pageSlot_ >= 0)
+            ? (pageSlot_ < kLfos ? pageSlot_ + 1 : uibind::kRndBase + (pageSlot_ - kLfos + 1))
+            : uibind::selectedLfo (inst);
         return pageTop_ == kPageMods && modsTargetParam_ >= 0 && modsPreset_ == inst.stateGeneration()
-            && uibind::selectedLfo (inst) == (rnd_ > 0 ? uibind::kRndBase + rnd_ : lfoNum_)
+            && activeLfo == (rnd_ > 0 ? uibind::kRndBase + rnd_ : lfoNum_)
             && control != nullptr && control->param == modsTargetParam_;
     }
 

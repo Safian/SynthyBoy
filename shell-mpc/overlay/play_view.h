@@ -311,6 +311,7 @@ public:
         if (lfo_)
             lfo_->forgetQGroup();
     }
+    void closePopupList (UiStack&, mpckit::IInstance&) override { closeList(); }
     bool fingerDown() const noexcept override
     {
         return (osc_ != nullptr && osc_->fingerDown())

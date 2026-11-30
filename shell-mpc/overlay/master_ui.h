@@ -375,7 +375,7 @@ public:
     /** The cover of the skin's marker squares and instance picture (page_view_base.h drawGround; no drawing of the page: they lie under the transparent plane). */
     void drawPageGround (gpu::SceneBuilder& sb) const
     {
-        drawNativeMarkerCovers (sb, "master");
+        drawNativeMarkerCovers (sb, side_ == SideMain ? "master" : "tuning");
     }
 
     /** The picture: the glide curve (a live display, MAIN side). Its panel, frame, axes and caption are the native masterGlideFrame of the skin (the same rectangle). */

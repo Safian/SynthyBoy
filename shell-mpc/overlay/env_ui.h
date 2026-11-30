@@ -226,6 +226,7 @@ public:
         if (consumeNativeEditor (inst, stack))
         {
             update (inst, 2, stack, nowMs, in.live);
+            syncNativeTargets (inst, stack);
             publishNativeEditor (inst);
         }
     }
@@ -274,7 +275,6 @@ public:
             fullGraph_.draw (sb);
             return;
         }
-        page::ground (sb);
         if (pageTop_ == kPageTargets)
             targets_.draw (sb);
         else if (pageTop_ == kPageMods)
@@ -514,9 +514,18 @@ public:
             v.suspendNativeEnvEditor();   // the sub-tab's envelope is its own: no shared selection to fall back (no leaveSelector)
         else
             uibind::leaveSelector (uibind::SelKind::Env, v);
+        v.setUiFullOpen (false);
     }
     /** The four targets of the ADSR group of the compact view (the Play view maps the groups of the three thirds together). */
     void compactTargets (int* t) const noexcept { for (int i = 0; i < 4; ++i) t[i] = paramOfSlot (i); }
+    void closePopupList (UiStack& stack, IInstanceView& inst)
+    {
+        listCells_.hide (inst);
+        if (pickingSource_)
+            pickingSource_ = false;
+        else if (pageTop_ == kPageList)
+            stack.back();
+    }
 
 private:
     using ModRow = uibind::ModRow;
@@ -1002,14 +1011,6 @@ private:
     }
     /** The add-target / add-source list is on the screen as the native picker cells (nativeui::modboard; nativeListOverlay). */
     bool listShown() const noexcept { return pageTop_ == kPageList || (pageTop_ == kPageMods && pickingSource_); }
-    void closePopupList (UiStack& stack, IInstanceView& inst)
-    {
-        listCells_.hide (inst);
-        if (pickingSource_)
-            pickingSource_ = false;
-        else if (pageTop_ == kPageList)
-            stack.back();
-    }
     void publishNativeList (IInstanceView& inst, UiStack& stack)
     {
         if (! native() || ! listShown())
