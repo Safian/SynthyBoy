@@ -14,7 +14,7 @@ Texts: `Native Osc Missing Compact` (a source that is missing) and `Native Osc M
 
 ## Definitions
 
-`skin/defs_play.json` (41 definitions: the header selectors and the titled `play*Titled` fields, each list field opening `nativeListOverlay` (in `defs_common.json`) via `Show Overlay` and a "list open" Button (`ListOpen`, `buttonId` = list code, isolated in `playOctaveListTrigger` on `playOscNumberField116`), the 56 px dials `compactNativeDial56`, `compactNativeRiseDial56`, `compactNativeSmoothWithIndicator56`, `compactNativeSmoothReadout56` and their NativeActive/NativeInactive pairs).
+`skin/defs_play.json` (41 definitions: the header selectors and the titled `play*Titled` fields (the oscillator's ONE dropdown is `playOscSourceTitled`, 408 px: the source name large, the type name as the caption above it, bound by the instance alias `TypeName` to the type's handle; the former `playOscTypeTitled` is gone), each list field opening `nativeListOverlay` (in `defs_common.json`) via `Show Overlay` and a "list open" Button (`ListOpen`, `buttonId` = list code, isolated in `playOctaveListTrigger` on `playOscNumberField116`), the 56 px dials `compactNativeDial56`, `compactNativeRiseDial56`, `compactNativeSmoothWithIndicator56`, `compactNativeSmoothReadout56` and their NativeActive/NativeInactive pairs).
 
 ## Data
 
@@ -26,7 +26,7 @@ Every Play choice list opens inside the shared `MenuOverlay` popup (`nativeListO
 
 | Code | List (title) | Rows, names from | Applied through |
 |---|---|---|---|
-| 1 | Source | two levels: wavetable categories and tables, content roots/folders/files, or Sub waveforms (`OscUi::openCompactSourceList`) | the Osc list page's browsers / `applySubWaveformRow` |
+| 1 | Source (the ONE list of the oscillator: TYPE and SOURCE are one dropdown, owner 2026-12-01) | three levels: level 1 the six types (every row opens a level), level 2 the wavetable categories, the content roots / folders, or (Sub) the six waveforms, level 3 the tables of a category or the files of a folder; the title is TYPE, the type name, the category or folder | `OscUi::openCompactSourceList` / `chooseCompactSourceRow` / `compactSourceUp`: a type, category or folder row only navigates; a final row writes `oscN.type` first (only when it differs), then the table, the file request or the Sub waveform (`OscUi::selectPickedType`) |
 | 2 | LFO / RND (SELECT LFO) | LFO 1..10, RND 1..4 (fixed names) | `uibind::chooseLfo` |
 | 3 | NOISE SOUND | `noise.sample` choices | `OscUi::applyCompactNativeField` (Noise First) |
 | 4 | LFO SHAPE | the shape choices of the standard LFO | `LfoUi::applyCompactNative` (Shape) |
@@ -34,12 +34,12 @@ Every Play choice list opens inside the shared `MenuOverlay` popup (`nativeListO
 | 6 | SELECT LFO | LFO 1..10 (fixed names) | `uibind::chooseLfo` |
 | 7 | OSCILLATOR | Osc A, Osc B, Osc C, Osc D, Noise (fixed names: "Play Osc" has no choice list) | `IInstanceView::setPlaySelection (0, row + 1)` = `playSetSelector`, the selector write of `setParameter` |
 | 8 | ENVELOPE | Env 1..6 (fixed names) | `uibind::chooseEnv` = `playSetSelector (1, ...)` |
-| 9 | TYPE | `oscN.type` choices in the pictogram order of the native cell (`nativeui::osc::kTypeChoices`: Wavetable, Multisample, Sample, Granular, Spectral, Sub) | `OscUi::applyCompactNativeField` (First: `applyNativeSetting`, row / 5) |
+| 9 | (retired) | was the TYPE list of the oscillator, now level 1 of code 1; the code stays reserved (the skin radio Buttons carry the codes by number) | |
 | 10 | ROUTE | the seven `oscN.destination` / `noise.destination` choices | `OscUi::applyCompactNativeField` (Route: destination index) |
 | 11 | LFO STYLE | `rlfoN.style` choices | `LfoUi::applyCompactNative` (Style) |
 | 12 | LFO SYNC | `rlfoN.sync` choices | `LfoUi::applyCompactNative` (Sync) |
 
-A list of a field opens only while that field is active (`PlayView::fieldListParam`, the NativeActive gates of the compact cells): the oscillator fields (`OscUi::compactFieldParam`) need the shown oscillator ON and the field present (Type & Source: A..D; Route: A..D and Noise; Noise sound: Noise), Style and Sync need a random LFO (a standard LFO's mode is its HZ / BPM / KEY cells), Shape a standard LFO. The host's own handles of these fields only show the value: a host write to them is refused (`playoscui::Bank::listOnly`, `playenvlfo::listOnly`). A tap on a final row applies the choice immediately and keeps the popup open; in a category or folder, the header back arrow goes up one level and restores the page holding the row just left; tapping beside the drawer closes `MenuOverlay` (and any open list also closes on a preset change, when the Play oscillator or shown LFO changes, or when leaving Play). While `MenuOverlay` is open the host dims/blurs the page and hides the plugin display plane.
+A list of a field opens only while that field is active (`PlayView::fieldListParam`, the NativeActive gates of the compact cells): the oscillator fields (`OscUi::compactFieldParam`) need the shown oscillator ON and the field present (Source, the one list of Type and Source: A..D; Route: A..D and Noise; Noise sound: Noise), Style and Sync need a random LFO (a standard LFO's mode is its HZ / BPM / KEY cells), Shape a standard LFO. The host's own handles of these fields only show the value: a host write to them is refused (`playoscui::Bank::listOnly`, `playenvlfo::listOnly`). A tap on a final row applies the choice immediately (the Source list: the type and the source in one gesture) and keeps the popup open (the plugin cannot close the host popup: `skin-host-behaviour.md`, "The popup cannot be closed by the plugin"); in a category or folder, the header back arrow goes up one level and restores the page holding the row just left; tapping beside the drawer closes `MenuOverlay` (and any open list also closes on a preset change, when the Play oscillator or shown LFO changes, or when leaving Play). While `MenuOverlay` is open the host dims/blurs the page and hides the plugin display plane.
 
 ## Tab exit and page loading
 
