@@ -238,10 +238,10 @@ class TestSkinLabelOverlap(unittest.TestCase):
             self.assertEqual(rmap["Arrow"], f"IndexedEnabling/1/2/Parameter {arrow_of(k)}")
             self.assertEqual(rmap["Data"], f"FromGesture/Parameter {data_of(k)}")
         self.assertEqual(children[5 + 8]["bounds"]["bounds"], "0 670 426 62")   # row 9 ends at y 732
-        # the pager is ONE row at y 732..794 styled like the rows (62 px, text 44, same touch behaviour); PREVIOUS left with a left arrow, NEXT right with a right arrow, each its own gate
-        for index, (key, bounds, text, just, image, data, gate) in zip((14, 15), (
-                ("nativeListPagerPrevious_262x62", "0 732 262 62", "PREVIOUS", "left verticallyCentred", "native_list_row_arrow_left.png", 3553, 3993),
-                ("nativeListPagerNext_164x62", "262 732 164 62", "NEXT", "right verticallyCentred", "native_list_row_arrow.png", 3554, 3994))):
+        # the pager is ONE row at y 732..794 styled like the rows (62 px, same touch behaviour), no text (owner, 2026-12-01): « (previous, left) and » (next, right), two equal halves, each its own gate
+        for index, (key, bounds, image, arrow_x, data, gate) in zip((14, 15), (
+                ("nativeListPager_prev_213x62", "0 732 213 62", "native_list_pager_prev.png", 10, 3553, 3993),
+                ("nativeListPager_next_213x62", "213 732 213 62", "native_list_pager_next.png", 147, 3554, 3994))):
             entry = children[index]
             self.assertEqual(entry["componentData"]["type"], key)
             self.assertEqual(entry["bounds"]["bounds"], bounds)
@@ -253,13 +253,13 @@ class TestSkinLabelOverlap(unittest.TestCase):
             pager = defs[key]
             self.assertEqual(pager["actions"][0]["handler"], "Toggle Switch")
             parts = {c["componentData"]["name"]: c for c in pager["componentsData"]}
-            self.assertEqual(list(parts), ["Focus", "Text", "Arrow", "Tap"])
-            label = parts["Text"]["componentData"]["data"]
-            self.assertEqual((label["type"], label["text"], label["textStyle"]["font"]["height"], label["textStyle"]["justification"]), ("Text", text, 44.0, just))
+            self.assertEqual(list(parts), ["Focus", "Arrow", "Tap"])
             self.assertEqual(parts["Arrow"]["componentData"]["data"]["image"], image)
+            self.assertEqual(parts["Arrow"]["bounds"]["bounds"], f"{arrow_x} 6 56 40")
             self.assertEqual(parts["Tap"]["componentData"]["data"]["onImage"], "native_button_hit.png")
-            self.assertEqual(parts["Tap"]["bounds"]["bounds"], f"0 0 {bounds.split()[2]} 62")
+            self.assertEqual(parts["Tap"]["bounds"]["bounds"], "0 0 213 62")
             self.assertTrue((ROOT / "skin" / image).exists())
+        self.assertFalse((ROOT / "skin" / "native_list_row_arrow_left.png").exists())
         for gone in ("native_action_b807511dedf7f804b560.png", "native_action_7968786b3e2720a2d176.png"):
             self.assertFalse((ROOT / "skin" / gone).exists())
         self.assertEqual(Image.open(ROOT / "skin" / "osc_warp_row_selection.png").size, (426, 62))

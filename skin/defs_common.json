@@ -6298,7 +6298,7 @@
     }
    },
    {
-    "key": "nativeListPagerPrevious_262x62",
+    "key": "nativeListPager_prev_213x62",
     "value": {
      "version": 2,
      "actions": [
@@ -6350,45 +6350,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "WhenFocussed",
         "boundsType": "Absolute",
-        "bounds": "0 0 262 62"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Text",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 44.0
-          },
-          "colour": "ffeef1ff",
-          "justification": "left verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Text",
-         "handleName": "Caption",
-         "text": "PREVIOUS"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "56 0 202 62"
+        "bounds": "0 0 213 62"
        }
       },
       {
@@ -6401,7 +6363,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "native_list_row_arrow_left.png"
+         "image": "native_list_pager_prev.png"
         }
        },
        "handle remapping": {
@@ -6414,7 +6376,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "10 11 40 40"
+        "bounds": "10 6 56 40"
        }
       },
       {
@@ -6443,14 +6405,14 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 0 262 62"
+        "bounds": "0 0 213 62"
        }
       }
      ]
     }
    },
    {
-    "key": "nativeListPagerNext_164x62",
+    "key": "nativeListPager_next_213x62",
     "value": {
      "version": 2,
      "actions": [
@@ -6502,45 +6464,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "WhenFocussed",
         "boundsType": "Absolute",
-        "bounds": "0 0 164 62"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Text",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 44.0
-          },
-          "colour": "ffeef1ff",
-          "justification": "right verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Text",
-         "handleName": "Caption",
-         "text": "NEXT"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 108 62"
+        "bounds": "0 0 213 62"
        }
       },
       {
@@ -6553,7 +6477,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "native_list_row_arrow.png"
+         "image": "native_list_pager_next.png"
         }
        },
        "handle remapping": {
@@ -6566,7 +6490,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "114 11 40 40"
+        "bounds": "147 6 56 40"
        }
       },
       {
@@ -6595,7 +6519,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 0 164 62"
+        "bounds": "0 0 213 62"
        }
       }
      ]
@@ -7216,7 +7140,7 @@
        "componentData": {
         "version": 1,
         "name": "PREVIOUS",
-        "type": "nativeListPagerPrevious_262x62",
+        "type": "nativeListPager_prev_213x62",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -7237,7 +7161,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 732 262 62",
+        "bounds": "0 732 213 62",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/2/Parameter 3993"
         ]
@@ -7248,7 +7172,7 @@
        "componentData": {
         "version": 1,
         "name": "NEXT",
-        "type": "nativeListPagerNext_164x62",
+        "type": "nativeListPager_next_213x62",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -7269,7 +7193,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "262 732 164 62",
+        "bounds": "213 732 213 62",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/2/Parameter 3994"
         ]
