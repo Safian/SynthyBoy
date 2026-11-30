@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <limits>
 
 #if defined(__ARM_NEON) && ! defined(SB_NO_NEON)
@@ -111,6 +112,9 @@ void readSample (const SampleView& s, double pos, double rate, float& l, float& 
 /** hermite () with the four taps read directly where they all lie inside the data (the same bits). */
 inline float hermiteFast (const float* d, int n, double pos) noexcept
 {
+    // All four taps lie outside [0, n) when pos < -2 or pos >= n + 1 (also guards static_cast<int> against NaN/overflow UB).
+    if (! (pos >= -2.0 && pos < static_cast<double> (n + 1)))
+        return 0.0f;
     int i = static_cast<int> (pos); // 32 bit integers: a 64 bit conversion of a double is a library call on 32 bit ARM
     if (static_cast<double> (i) > pos)
         --i; // floor () of a negative position
@@ -300,26 +304,43 @@ void GranularVoice::spawn (const GrainParams& p, int delay, int age, double head
     const double span = std::fabs (static_cast<double> (p.regionHi) - static_cast<double> (p.regionLo));
     const double lengthSec = static_cast<double> (p.lengthSec) * (1.0 - static_cast<double> (p.randLength) * static_cast<double> (random01()));
     Grain& g = *slot;
-    g.length = std::max (16, static_cast<int> (lengthSec * sampleRate_));
-    g.age = std::min (age, g.length - 1);
+    const double lenSamples = lengthSec * sampleRate_;
+    g.length = (lenSamples >= 16.0 && lenSamples < 1.0e8) ? static_cast<int> (lenSamples) : (lenSamples >= 1.0e8 ? 100000000 : 16);
+    g.age = std::max (0, std::min (age, g.length - 1));
     g.delay = delay;
     const double offset = (static_cast<double> (random01()) * 2.0 - 1.0) * static_cast<double> (p.randOffset) * 0.5 * span;
     double fraction = headFraction + offset;
     if (! p.loopGrains)
         fraction = std::max (0.0, std::min (1.0, fraction));
     const bool backwards = (random01() < p.randDir) != p.reverseGrains;
-    const double rate = static_cast<double> (p.pitchRatio) * std::exp2 ((static_cast<double> (random01()) * 2.0 - 1.0) * static_cast<double> (p.randPitch) / 12.0);
+    const double pitchRand = static_cast<double> (random01());
+    const double rate = (p.randPitch == 0.0f)
+        ? static_cast<double> (p.pitchRatio)
+        : static_cast<double> (p.pitchRatio) * std::exp2 ((pitchRand * 2.0 - 1.0) * static_cast<double> (p.randPitch) / 12.0);
     const double fileRate = sample_ != nullptr ? sample_->sampleRate : sampleRate_;
     g.inc = std::max (1.0e-4, std::min (64.0, rate)) * fileRate / sampleRate_ * (backwards ? -1.0 : 1.0);
     g.pos = fraction * static_cast<double> (sample_->numFrames) + g.inc * g.age;
-    const float pan = (random01() * 2.0f - 1.0f) * p.randPan;
-    const float angle = (pan + 1.0f) * 0.78539816f;
+    const float panRand = random01();
     const float level = p.gain * (1.0f - p.randGain * random01());
     const double overlap = std::max (1.0, lengthSec * static_cast<double> (p.densityHz));
-    const float norm = static_cast<float> (1.0 / std::sqrt (overlap));
+    const float norm = (overlap == 1.0) ? 1.0f : static_cast<float> (1.0 / std::sqrt (overlap));
     lastNorm_ = norm;
-    g.gl = std::cos (angle) * 1.41421356f * level * norm;
-    g.gr = std::sin (angle) * 1.41421356f * level * norm;
+    static const float kCenterCos = std::cos (0.78539816f) * 1.41421356f;
+    static const float kCenterSin = std::sin (0.78539816f) * 1.41421356f;
+    float panCos, panSin;
+    if (p.randPan == 0.0f)
+    {
+        panCos = kCenterCos;
+        panSin = kCenterSin;
+    }
+    else
+    {
+        const float angle = ((panRand * 2.0f - 1.0f) * p.randPan + 1.0f) * 0.78539816f;
+        panCos = std::cos (angle) * 1.41421356f;
+        panSin = std::sin (angle) * 1.41421356f;
+    }
+    g.gl = panCos * level * norm;
+    g.gr = panSin * level * norm;
     g.windowAmount = clamp01 (p.windowAmount + (random01() * 2.0f - 1.0f) * p.randWindow);
     g.windowSkew = std::max (-1.0f, std::min (1.0f, p.windowSkew + (random01() * 2.0f - 1.0f) * p.randSkew));
     for (int s = 0; s < 2; ++s)
@@ -631,28 +652,33 @@ inline float windowKernel (const GrainWindow& g, float x) noexcept
 template <int U>
 inline void windowKernelN (const GrainWindow& g, int age, float32x4_t* out) noexcept
 {
-    static const int32_t kIota[4] = { 0, 1, 2, 3 };
+    static constexpr int32_t kIota[4] = { 0, 1, 2, 3 };
+    const int32x4_t iota = vld1q_s32 (kIota);
+    const int32x4_t maxIdx = vdupq_n_s32 (kTableSize - 1);
     const float32x4_t peak = vdupq_n_f32 (g.peak), one = vdupq_n_f32 (1.0f), sixtyFour = vdupq_n_f32 (64.0f);
+    const float32x4_t invLen = vdupq_n_f32 (g.invLength), vk1 = vdupq_n_f32 (g.k1), vk2 = vdupq_n_f32 (g.k2);
+    const float32x4_t half = vdupq_n_f32 (0.5f), tabSize = vdupq_n_f32 (static_cast<float> (kTableSize)), vAmt = vdupq_n_f32 (g.amount);
+    const float32x4_t zero = vdupq_n_f32 (0.0f);
     float32x4_t x[U], f[U], a[U], b[U], fr[U], w0[U];
     int32x4_t iv[U];
-    for (int u = 0; u < U; ++u) x[u] = vmulq_f32 (vcvtq_f32_s32 (vaddq_s32 (vdupq_n_s32 (age + 4 * u), vld1q_s32 (kIota))), vdupq_n_f32 (g.invLength));
+    for (int u = 0; u < U; ++u) x[u] = vmulq_f32 (vcvtq_f32_s32 (vaddq_s32 (vdupq_n_s32 (age + 4 * u), iota)), invLen);
     for (int u = 0; u < U; ++u)
     {
         const uint32x4_t first = neoncmp::lt (x[u], peak);   // the IEEE compare on the bit patterns (neon_cmp.h; the float compare is scalar code on 32 bit ARM)
-        const float32x4_t u1 = vmulq_f32 (x[u], vdupq_n_f32 (g.k1));
-        const float32x4_t u2 = vaddq_f32 (vdupq_n_f32 (0.5f), vmulq_f32 (vsubq_f32 (x[u], peak), vdupq_n_f32 (g.k2)));
-        f[u] = vmulq_f32 (vbslq_f32 (first, u1, u2), vdupq_n_f32 (static_cast<float> (kTableSize)));
+        const float32x4_t u1 = vmulq_f32 (x[u], vk1);
+        const float32x4_t u2 = vaddq_f32 (half, vmulq_f32 (vsubq_f32 (x[u], peak), vk2));
+        f[u] = vmulq_f32 (vbslq_f32 (first, u1, u2), tabSize);
     }
-    for (int u = 0; u < U; ++u) iv[u] = vminq_s32 (vcvtq_s32_f32 (f[u]), vdupq_n_s32 (kTableSize - 1));
+    for (int u = 0; u < U; ++u) iv[u] = vminq_s32 (vcvtq_s32_f32 (f[u]), maxIdx);
     // the table cells straight into the lanes (no store of the lanes one by one and load of the vector, which waits for the stores)
     for (int u = 0; u < U; ++u)
     {
         const int i0 = vgetq_lane_s32 (iv[u], 0), i1 = vgetq_lane_s32 (iv[u], 1), i2 = vgetq_lane_s32 (iv[u], 2), i3 = vgetq_lane_s32 (iv[u], 3);
-        a[u] = vld1q_lane_f32 (g.table + i0, vdupq_n_f32 (0.0f), 0);
+        a[u] = vld1q_lane_f32 (g.table + i0, zero, 0);
         a[u] = vld1q_lane_f32 (g.table + i1, a[u], 1);
         a[u] = vld1q_lane_f32 (g.table + i2, a[u], 2);
         a[u] = vld1q_lane_f32 (g.table + i3, a[u], 3);
-        b[u] = vld1q_lane_f32 (g.table + i0 + 1, vdupq_n_f32 (0.0f), 0);
+        b[u] = vld1q_lane_f32 (g.table + i0 + 1, zero, 0);
         b[u] = vld1q_lane_f32 (g.table + i1 + 1, b[u], 1);
         b[u] = vld1q_lane_f32 (g.table + i2 + 1, b[u], 2);
         b[u] = vld1q_lane_f32 (g.table + i3 + 1, b[u], 3);
@@ -661,7 +687,7 @@ inline void windowKernelN (const GrainWindow& g, int age, float32x4_t* out) noex
     for (int u = 0; u < U; ++u) w0[u] = vaddq_f32 (a[u], vmulq_f32 (vsubq_f32 (b[u], a[u]), fr[u]));
     for (int u = 0; u < U; ++u)
     {
-        const float32x4_t wa = vaddq_f32 (one, vmulq_f32 (vsubq_f32 (w0[u], one), vdupq_n_f32 (g.amount)));
+        const float32x4_t wa = vaddq_f32 (one, vmulq_f32 (vsubq_f32 (w0[u], one), vAmt));
         const float32x4_t ramp = vminq_f32 (one, vminq_f32 (vmulq_f32 (sixtyFour, x[u]), vmulq_f32 (sixtyFour, vsubq_f32 (one, x[u]))));
         out[u] = vmulq_f32 (wa, ramp);
     }
@@ -765,6 +791,7 @@ bool GranularVoice::renderGrains (const GrainParams& p, float* left, float* righ
     const bool vectorOk = vectors_ && rateMod == nullptr && ! wrap && ! shaped;
 #endif
 
+    const bool xfadeActive = fwdMode != LoopXFade::none || revMode != LoopXFade::none;
     bool any = false;
     for (Grain& g : grains_)
     {
@@ -773,6 +800,16 @@ bool GranularVoice::renderGrains (const GrainParams& p, float* left, float* righ
         any = true;
         int i = std::max (0, g.delay);
         g.delay = 0;
+
+        const int avail = g.length - g.age;
+        if (avail <= 0)
+        {
+            g.active = false;
+            continue;
+        }
+        const int end = std::min (numFrames, i + avail);
+        if (i >= end)
+            continue;
 
         // the window of this grain
         GrainWindow win;
@@ -784,34 +821,71 @@ bool GranularVoice::renderGrains (const GrainParams& p, float* left, float* righ
         win.invLength = g.invLength;
 
         // the read: one mip level for the whole block unless the rate modulation changes the rate per sample
-        const double rate0 = std::fabs (g.inc);
-        GrainRead read;
-        if (rateMod == nullptr)
-            read.set (smp, g.mip);
         const double step0 = g.inc;
-        const int nRead = read.n;
-
-        while (i < numFrames)
+        const double rate0 = std::fabs (step0);
+        GrainRead read;
+        int curMip = -1;
+        if (rateMod == nullptr)
         {
-            if (g.age >= g.length)
+            curMip = g.mip;
+            read.set (smp, curMip);
+        }
+        const int nRead = read.n;
+        double gPos = g.pos;
+        int gAge = g.age;
+        const float gl = g.gl, gr = g.gr;
+
+        // Fast-skip grains that have already played completely past the sample boundaries (output is guaranteed 0.0f).
+        if (! wrap && rateMod == nullptr && ! shaped)
+        {
+            const double startSc = read.scaled ? gPos * read.invScale : gPos;
+            if ((step0 >= 0.0 && startSc >= static_cast<double> (nRead + 1)) || (step0 <= 0.0 && startSc < -2.0))
             {
-                g.active = false;
-                break;
+                const int skip = end - i;
+                gPos += step0 * static_cast<double> (skip);
+                gAge += skip;
+                g.pos = gPos;
+                g.age = gAge;
+                if (gAge >= g.length)
+                    g.active = false;
+                continue;
             }
+        }
+
 #if SB_GRAIN_NEON
-            if (vectorOk && i + 4 <= numFrames && g.age + 4 <= g.length)
+        const float32x4_t vgl = vdupq_n_f32 (gl), vgr = vdupq_n_f32 (gr);
+        bool blockInside = false;
+        if (vectorOk && i + 4 <= end)
+        {
+            const double endPos = gPos + static_cast<double> (end - i - 1) * step0;
+            const double scA = read.scaled ? gPos * read.invScale : gPos;
+            const double scB = read.scaled ? endPos * read.invScale : endPos;
+            const double lo = std::min (scA, scB), hi = std::max (scA, scB);
+            blockInside = (lo >= 1.0 + 1.0e-6 && hi + 3.0 + 1.0e-6 < static_cast<double> (nRead));
+        }
+#endif
+
+        while (i < end)
+        {
+#if SB_GRAIN_NEON
+            if (vectorOk && i + 4 <= end)
             {
                 // eight samples (two groups of four, interleaved) where they fit, else four: the positions the sample loop would visit (the same additions in the same order), and whether every
                 // tap of them lies inside the data
-                const int groups = (i + 8 <= numFrames && g.age + 8 <= g.length) ? 2 : 1;
+                const int groups = (i + 8 <= end) ? 2 : 1;
                 double pos[8];
-                pos[0] = g.pos;
+                pos[0] = gPos;
                 for (int k = 1; k < 4 * groups; ++k)
                     pos[k] = pos[k - 1] + step0;
                 const double last = pos[4 * groups - 1];
-                const double lowest = std::min (read.scaled ? pos[0] * read.invScale : pos[0], read.scaled ? last * read.invScale : last);
-                const double highest = std::max (read.scaled ? pos[0] * read.invScale : pos[0], read.scaled ? last * read.invScale : last);
-                if (lowest >= 1.0 && highest + 3.0 < static_cast<double> (nRead))
+                bool groupInside = blockInside;
+                if (! groupInside)
+                {
+                    const double scFirst = read.scaled ? pos[0] * read.invScale : pos[0];
+                    const double scLast = read.scaled ? last * read.invScale : last;
+                    groupInside = (std::min (scFirst, scLast) >= 1.0 && std::max (scFirst, scLast) + 3.0 < static_cast<double> (nRead));
+                }
+                if (groupInside)
                 {
                     int32_t idx[8];
                     float32x4_t t[2], w[2], sl[2], sr[2];
@@ -832,7 +906,7 @@ bool GranularVoice::renderGrains (const GrainParams& p, float* left, float* righ
                     }
                     if (groups == 2)
                     {
-                        windowKernelN<2> (win, g.age, w);
+                        windowKernelN<2> (win, gAge, w);
                         hermiteN<2> (read.ch[0], idx, t, sl);
                         if (read.stereo)
                             hermiteN<2> (read.ch[1], idx, t, sr);
@@ -841,7 +915,7 @@ bool GranularVoice::renderGrains (const GrainParams& p, float* left, float* righ
                     }
                     else
                     {
-                        windowKernelN<1> (win, g.age, w);
+                        windowKernelN<1> (win, gAge, w);
                         hermiteN<1> (read.ch[0], idx, t, sl);
                         if (read.stereo)
                             hermiteN<1> (read.ch[1], idx, t, sr);
@@ -850,89 +924,112 @@ bool GranularVoice::renderGrains (const GrainParams& p, float* left, float* righ
                     }
                     for (int u = 0; u < groups; ++u)
                     {
-                        vst1q_f32 (left + i + 4 * u, vaddq_f32 (vld1q_f32 (left + i + 4 * u), vmulq_f32 (vmulq_f32 (sl[u], w[u]), vdupq_n_f32 (g.gl))));
-                        vst1q_f32 (right + i + 4 * u, vaddq_f32 (vld1q_f32 (right + i + 4 * u), vmulq_f32 (vmulq_f32 (sr[u], w[u]), vdupq_n_f32 (g.gr))));
+                        vst1q_f32 (left + i + 4 * u, vaddq_f32 (vld1q_f32 (left + i + 4 * u), vmulq_f32 (vmulq_f32 (sl[u], w[u]), vgl)));
+                        vst1q_f32 (right + i + 4 * u, vaddq_f32 (vld1q_f32 (right + i + 4 * u), vmulq_f32 (vmulq_f32 (sr[u], w[u]), vgr)));
                     }
-                    g.pos = last + step0;
-                    g.age += 4 * groups;
+                    gPos = last + step0;
+                    gAge += 4 * groups;
                     i += 4 * groups;
                     continue;
                 }
             }
 #endif
-            const float x = static_cast<float> (g.age) * win.invLength;
+            const float x = static_cast<float> (gAge) * win.invLength;
             const float w = windowKernel (win, x);
-            double step = g.inc;
+            double step = step0;
             double rate = rate0;
             if (rateMod != nullptr)
             {
                 const double m = std::max (-4.0, std::min (4.0, static_cast<double> (rateMod[i])));
                 step *= m;
                 rate *= std::fabs (m);
-                read.set (smp, mipFor (smp, rate));
+                const int newMip = mipFor (smp, rate);
+                if (newMip != curMip)
+                {
+                    curMip = newMip;
+                    read.set (smp, curMip);
+                }
             }
             if (wrap)
             {
-                while (g.pos >= lg1) g.pos -= loopLen;
-                while (g.pos < lg0) g.pos += loopLen;
+                // Single-subtract fast path (bit-identical for normal steps) + O(1) fmod fallback (prevents audio-thread hang on tiny loopLen).
+                if (gPos >= lg1)
+                {
+                    gPos -= loopLen;
+                    if (gPos >= lg1)
+                        gPos = lg0 + std::fmod (gPos - lg0, loopLen);
+                }
+                else if (gPos < lg0)
+                {
+                    gPos += loopLen;
+                    if (gPos < lg0)
+                    {
+                        gPos = lg1 - std::fmod (lg0 - gPos, loopLen);
+                        if (gPos >= lg1)
+                            gPos = lg0;
+                    }
+                }
             }
             float sl, sr;
-            read.read (g.pos, sl, sr);
-            if (step > 0.0)
+            read.read (gPos, sl, sr);
+            if (xfadeActive)
             {
-                if (fwdMode == LoopXFade::beforeWrap)
+                if (step > 0.0)
                 {
-                    const double toEnd = lg1 - g.pos;
-                    if (toEnd < fwdXf)
+                    if (fwdMode == LoopXFade::beforeWrap)
                     {
-                        const float t = static_cast<float> (1.0 - toEnd / fwdXf);
-                        float al, ar;
-                        read.read (g.pos - loopLen, al, ar);
-                        const float a = std::cos (t * 1.5707963f), b = std::sin (t * 1.5707963f);
-                        sl = sl * a + al * b;
-                        sr = sr * a + ar * b;
+                        const double toEnd = lg1 - gPos;
+                        if (toEnd < fwdXf)
+                        {
+                            const float t = static_cast<float> (1.0 - toEnd / fwdXf);
+                            float al, ar;
+                            read.read (gPos - loopLen, al, ar);
+                            const float a = std::cos (t * 1.5707963f), b = std::sin (t * 1.5707963f);
+                            sl = sl * a + al * b;
+                            sr = sr * a + ar * b;
+                        }
+                    }
+                    else if (fwdMode == LoopXFade::afterWrap)
+                    {
+                        const double fromStart = gPos - lg0;
+                        if (fromStart < fwdXf)
+                        {
+                            const float u = static_cast<float> (fromStart / fwdXf);
+                            float al, ar;
+                            read.read (gPos + loopLen, al, ar);
+                            const float a = std::cos (u * 1.5707963f), b = std::sin (u * 1.5707963f);
+                            sl = al * a + sl * b;
+                            sr = ar * a + sr * b;
+                        }
                     }
                 }
-                else if (fwdMode == LoopXFade::afterWrap)
+                else if (step < 0.0)
                 {
-                    const double fromStart = g.pos - lg0;
-                    if (fromStart < fwdXf)
+                    if (revMode == LoopXFade::beforeWrap)
                     {
-                        const float u = static_cast<float> (fromStart / fwdXf);
-                        float al, ar;
-                        read.read (g.pos + loopLen, al, ar);
-                        const float a = std::cos (u * 1.5707963f), b = std::sin (u * 1.5707963f);
-                        sl = al * a + sl * b;
-                        sr = ar * a + sr * b;
+                        const double toStart = gPos - lg0;
+                        if (toStart < revXf)
+                        {
+                            const float t = static_cast<float> (1.0 - toStart / revXf);
+                            float al, ar;
+                            read.read (gPos + loopLen, al, ar);
+                            const float a = std::cos (t * 1.5707963f), b = std::sin (t * 1.5707963f);
+                            sl = sl * a + al * b;
+                            sr = sr * a + ar * b;
+                        }
                     }
-                }
-            }
-            else if (step < 0.0)
-            {
-                if (revMode == LoopXFade::beforeWrap)
-                {
-                    const double toStart = g.pos - lg0;
-                    if (toStart < revXf)
+                    else if (revMode == LoopXFade::afterWrap)
                     {
-                        const float t = static_cast<float> (1.0 - toStart / revXf);
-                        float al, ar;
-                        read.read (g.pos + loopLen, al, ar);
-                        const float a = std::cos (t * 1.5707963f), b = std::sin (t * 1.5707963f);
-                        sl = sl * a + al * b;
-                        sr = sr * a + ar * b;
-                    }
-                }
-                else if (revMode == LoopXFade::afterWrap)
-                {
-                    const double toEnd = lg1 - g.pos;
-                    if (toEnd < revXf)
-                    {
-                        const float u = static_cast<float> (toEnd / revXf);
-                        float al, ar;
-                        read.read (g.pos - loopLen, al, ar);
-                        const float a = std::cos (u * 1.5707963f), b = std::sin (u * 1.5707963f);
-                        sl = al * a + sl * b;
-                        sr = ar * a + sr * b;
+                        const double toEnd = lg1 - gPos;
+                        if (toEnd < revXf)
+                        {
+                            const float u = static_cast<float> (toEnd / revXf);
+                            float al, ar;
+                            read.read (gPos - loopLen, al, ar);
+                            const float a = std::cos (u * 1.5707963f), b = std::sin (u * 1.5707963f);
+                            sl = al * a + sl * b;
+                            sr = ar * a + sr * b;
+                        }
                     }
                 }
             }
@@ -943,13 +1040,15 @@ bool GranularVoice::renderGrains (const GrainParams& p, float* left, float* righ
                         sl = p.shapeFn (p.shapeType[sIdx], sl, g.warpAmount[sIdx]);
                         sr = p.shapeFn (p.shapeType[sIdx], sr, g.warpAmount[sIdx]);
                     }
-            left[i] += sl * w * g.gl;
-            right[i] += sr * w * g.gr;
-            g.pos += step;
-            ++g.age;
+            left[i] += sl * w * gl;
+            right[i] += sr * w * gr;
+            gPos += step;
+            ++gAge;
             ++i;
         }
-        if (g.age >= g.length)
+        g.pos = gPos;
+        g.age = gAge;
+        if (gAge >= g.length)
             g.active = false;
     }
     return any;
@@ -973,12 +1072,22 @@ void clampFinite (float* a, int n, bool neon) noexcept
 #else
     (void) neon;
 #endif
+    // Bit-pattern fast path (0x41800000 == 16.0f): bit-identical for all 2^32 floats, skips VFP flag stalls and redundant stores in normal range.
     for (; i < n; ++i)
-        a[i] = std::isfinite (a[i]) ? std::max (-16.0f, std::min (16.0f, a[i])) : 0.0f;
+    {
+        uint32_t u;
+        std::memcpy (&u, a + i, 4);
+        const uint32_t mag = u & 0x7fffffffu;
+        if (mag <= 0x41800000u)
+            continue;
+        a[i] = (mag < 0x7f800000u) ? ((u >> 31) != 0u ? -16.0f : 16.0f) : 0.0f;
+    }
 }
 
 void GranularVoice::process (const GrainParams& p, float* left, float* right, int numFrames, const float* rateMod) noexcept
 {
+    if (numFrames <= 0 || left == nullptr || right == nullptr)
+        return;
     std::fill (left, left + numFrames, 0.0f);
     std::fill (right, right + numFrames, 0.0f);
     if (! active_ || sample_ == nullptr || ! sample_->isValid())
@@ -1008,7 +1117,7 @@ void GranularVoice::process (const GrainParams& p, float* left, float* right, in
             i += at + 1;
         }
     }
-    else
+    else if (p.manual || ! headDone_)
     {
         HeadStep hs;   // (nothing it reads changes while the block runs)
         if (! p.manual)
@@ -1022,7 +1131,7 @@ void GranularVoice::process (const GrainParams& p, float* left, float* right, in
             else
                 advanceHead (p, hs);
             if (headDone_ && ! p.manual)
-                continue;
+                break;
             spawnTimer_ -= 1.0;
             if (spawnTimer_ <= 0.0)
             {
@@ -1038,8 +1147,11 @@ void GranularVoice::process (const GrainParams& p, float* left, float* right, in
     else
         any = renderGrains (p, left, right, numFrames, rateMod);
 
-    clampFinite (left, numFrames, ! legacyOutput_ && SB_GRAIN_NEON != 0);
-    clampFinite (right, numFrames, ! legacyOutput_ && SB_GRAIN_NEON != 0);
+    if (any)
+    {
+        clampFinite (left, numFrames, ! legacyOutput_ && SB_GRAIN_NEON != 0);
+        clampFinite (right, numFrames, ! legacyOutput_ && SB_GRAIN_NEON != 0);
+    }
     if (! any && headDone_ && ! p.manual)
         active_ = false;
 }

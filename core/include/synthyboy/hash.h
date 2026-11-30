@@ -13,6 +13,8 @@ namespace synthyboy
  */
 constexpr uint32_t hashKey (const char* key) noexcept
 {
+    if (key == nullptr)
+        return 0u;
     uint32_t h = 0;
     for (; *key != '\0'; ++key)
         h = 31u * h + static_cast<uint32_t> (static_cast<unsigned char> (*key));

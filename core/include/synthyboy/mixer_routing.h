@@ -4,6 +4,7 @@
 #pragma once
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 
 #include "synthyboy/params.h"
@@ -37,15 +38,17 @@ struct MixerRouteParams
         static const MixerRouteParams table = []
         {
             MixerRouteParams p;
-            auto idx = [] (const char* key) { return findParamIndex (hashKey (key)); };
-            const char* const oscKeys[4] = { "osc1", "osc2", "osc3", "osc4" };
+            auto idx = [] (const char* key) noexcept { return findParamIndex (hashKey (key)); };
+            static constexpr const char* const kOscOn[4]    = { "osc1.on", "osc2.on", "osc3.on", "osc4.on" };
+            static constexpr const char* const kOscDest[4]  = { "osc1.destination", "osc2.destination", "osc3.destination", "osc4.destination" };
+            static constexpr const char* const kOscSend1[4] = { "osc1.bus1_send", "osc2.bus1_send", "osc3.bus1_send", "osc4.bus1_send" };
+            static constexpr const char* const kOscSend2[4] = { "osc1.bus2_send", "osc2.bus2_send", "osc3.bus2_send", "osc4.bus2_send" };
             for (int o = 0; o < 4; ++o)
             {
-                const std::string prefix (oscKeys[o]);
-                p.oscOn[o] = findParamIndex (hashKey ((prefix + ".on").c_str()));
-                p.oscDest[o] = findParamIndex (hashKey ((prefix + ".destination").c_str()));
-                p.oscSend1[o] = findParamIndex (hashKey ((prefix + ".bus1_send").c_str()));
-                p.oscSend2[o] = findParamIndex (hashKey ((prefix + ".bus2_send").c_str()));
+                p.oscOn[o] = idx (kOscOn[o]);
+                p.oscDest[o] = idx (kOscDest[o]);
+                p.oscSend1[o] = idx (kOscSend1[o]);
+                p.oscSend2[o] = idx (kOscSend2[o]);
             }
             p.noiseOn = idx ("noise.on");
             p.noiseDest = idx ("noise.destination");
