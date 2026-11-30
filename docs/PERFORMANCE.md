@@ -6,6 +6,7 @@ Measurements for SynthyBoy, from the desktop benchmark to the MPC Key 61 and XL.
 
 | Page | What it covers |
 | :--- | :--- |
+| [Measurement table](measurements/README.md) | Every number as a linkable row (`m-001` …): device, condition, method, evidence |
 | [Measurement protocol](perf/README.md) | How device runs are made: workload, device, sampling limits, spread, read-only probes |
 | [Measurement rules](dsp-knowledge/measurement.md) | A/B/A runs, drift, spread, what a number is worth |
 | [Key 61 and XL platform](dsp-knowledge/platform-key61.md) | CPU, memory and cores of the two devices; what is fast and slow on the Cortex-A17 |
