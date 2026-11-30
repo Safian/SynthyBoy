@@ -39,15 +39,16 @@ def height():
 def layout(width):
     """The hit rectangle (x, y, w, h) of every note in a mask `width` px wide, in note order; the whites share the width in sevenths (integer maths, the last one ends at `width`)."""
     tokens = _style_size("note_mask")
-    row, white = tokens["row_h"], width // tokens["whites"]
+    whites = tokens["whites"]
+    row, white = tokens["row_h"], width // whites
     cells = []
-    for note in range(12):
+    for note in range(tokens["notes"]):
         index = white_index(note)
         if index >= 0:
-            x = index * width // 7
-            cells.append((x, height() - row, (index + 1) * width // 7 - x, row))
+            x = index * width // whites
+            cells.append((x, height() - row, (index + 1) * width // whites - x, row))
         else:
-            border = (white_index(note - 1) + 1) * width // 7   # between the white note below and the one above
+            border = (white_index(note - 1) + 1) * width // whites   # between the white note below and the one above
             cells.append((border - white // 2, 0, white, row))
     return cells
 
@@ -67,6 +68,8 @@ def cell_art(note, lit, rect, enabled=True):
 
 def render_sample(sample):
     """The whole mask as a picture: `sample["mask"]` bit i set = note i lit."""
+    if Image is None:
+        raise RuntimeError("Pillow is required for NoteMask")
     width = sample["width"]
     image = Image.new("RGBA", (width, height()))
     for note, rect in enumerate(layout(width)):
@@ -82,6 +85,7 @@ def build_definition(skins_dir, width):
     """The local definition of one mask `width` px wide: twelve Buttons, note n bound to the handle `Note<n>` (on / off = in the set / not); the instance remaps the handles. The pictures go to `skins_dir`."""
     from pathlib import Path
     directory = Path(skins_dir)
+    directory.mkdir(parents=True, exist_ok=True)
     cells = []
     for note, rect in enumerate(layout(width)):
         names = []
@@ -121,5 +125,32 @@ def catalog_sections(entry):
 def write_catalog_images(entry, directory):
     """Write the catalogue pictures of the entry's samples into `directory` (the component's own img folder): the pictures are the renderer's output, nothing else."""
     from pathlib import Path
+    out = Path(directory)
+    out.mkdir(parents=True, exist_ok=True)
     for sample in mask_samples(entry):
-        render_sample(sample).save(Path(directory) / sample["file"])
+        render_sample(sample).save(out / sample["file"])
+
+
+__all__ = [
+    "NOTES",
+    "STATES",
+    "SAMPLE_KEYS",
+    "is_black",
+    "white_index",
+    "height",
+    "layout",
+    "cell_art",
+    "render_sample",
+    "sample_size",
+    "build_definition",
+    "mask_samples",
+    "catalog_sections",
+    "write_catalog_images",
+]
+
+
+if __name__ == "__main__":
+    import json
+    from pathlib import Path
+    _dir = Path(__file__).resolve().parent
+    write_catalog_images(json.loads((_dir / "catalog.json").read_text(encoding="utf-8"))["note_mask"], _dir / "img")

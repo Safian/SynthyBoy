@@ -7,8 +7,9 @@ page-specific controls, RIGHT = the common buttons (MORE). Every face is rendere
 recipe at the shared content height (header.height - 2 x header.padding: 40 px with padding 8, 48 with padding 4); this module only places them. All sizes come from components/sizes.json
 (header.*), the examples from components/native/header/catalog.json. Docs: docs/ui-components/header.md.
 """
-import math
+import json
 from dataclasses import dataclass
+from pathlib import Path
 
 from components.native.button import button as _button
 from components.native.icon_button import icon_button as _icon_button
@@ -16,9 +17,9 @@ from components.native.selector.selector import render_dropdown_variant
 from components.style import color as _style_color, dim_artwork, size as _style_size
 
 try:
-    from PIL import Image, ImageDraw
+    from PIL import Image
 except ImportError:
-    Image = ImageDraw = None
+    Image = None
 
 ZONES = ("left", "centre", "right")
 CENTRE_KINDS = ("dropdown", "button", "field", "segment", "label")
@@ -138,7 +139,7 @@ def centre_face(item, content, *, enabled=True):
         # A named number field (the Sub OCT): the name left outside the frame, the value box right (name_value recipe).
         from components.native.name_value.name_value import render_name_value_preview
         face = render_name_value_preview(item["name"], item.get("value", ""), item["width_px"], content,
-                                         box_width=item.get("box_px", 68))
+                                         box_width=item.get("box_px", _style_size("name_value.box.width")))
     else:
         raise ValueError(f"centre control must be one of {CENTRE_KINDS}: {kind!r}")
     if face.height > content or (kind != "dropdown" and face.height != content):
@@ -230,6 +231,8 @@ def layout(spec):
 
 def render_header(spec):
     """The header row as one transparent picture: header.page.width / header.panel.width by header.height."""
+    if Image is None:
+        raise RuntimeError("Pillow is required for Header")
     width, placed = layout(spec)
     row = Image.new("RGBA", (width, metrics()["height"]))
     for item in placed:
@@ -272,3 +275,46 @@ def catalog_sections(entry):
     return [{"heading": "Példák (az oldalspecifikus középső tartalom csak példa)", "images": [
         {"presentation": "sample", "file": e["file"], "alt": e["alt"], "caption": e["caption"]}
         for e in header_examples(entry)]}]
+
+
+def render_catalog(output_dir=None):
+    directory = Path(__file__).resolve().parent
+    out = Path(output_dir) if output_dir is not None else directory / "img"
+    for stale in out.glob("*.png"):
+        stale.unlink()
+    out.mkdir(parents=True, exist_ok=True)
+    entry = json.loads((directory / "catalog.json").read_text(encoding="utf-8"))["header"]
+    written = []
+    for example in header_examples(entry):
+        target = out / example["file"]
+        render_header(example).save(target)
+        written.append(target)
+    return tuple(written)
+
+
+__all__ = [
+    "ZONES",
+    "CENTRE_KINDS",
+    "RIGHT_KINDS",
+    "SLOT_KINDS",
+    "POWER_STATES",
+    "WIDTHS",
+    "Placed",
+    "metrics",
+    "header_width",
+    "title_face",
+    "power_face",
+    "segment_face",
+    "right_face",
+    "centre_face",
+    "flat",
+    "layout",
+    "render_header",
+    "header_examples",
+    "catalog_sections",
+    "render_catalog",
+]
+
+
+if __name__ == "__main__":
+    render_catalog()

@@ -11,6 +11,9 @@ the selected one `text.value`, the others `text.caption`): horizontal above the 
 vertical right of the track left aligned at the position height. An optional title is the Label block-title style
 (`panel.title` font, `text.caption`) at the top left. Disabled: `style.dim_artwork`. Docs: docs/ui-components/slide_switch.md.
 """
+import json
+from pathlib import Path
+
 from components.native.button.button import gradient_face
 from components.native.label.label import render_label
 from components.style import color as _style_color, dim_artwork, rgb as _style_rgb, size as _style_size
@@ -44,17 +47,19 @@ def layout(sample):
     tokens, thick = _style_size("slide_switch"), _thickness(sample["size"])
     vertical, count, length = sample["orientation"] == "vertical", len(sample["labels"]), sample["length"]
     line_h = render_label("0", tokens["label_font"], "text.value", unit="em").height
-    title_h = render_label(sample["title"], TITLE_FONT, "text.caption").height + tokens["title_gap"] if sample["title"] else 0
+    title_img = render_label(sample["title"], TITLE_FONT, "text.caption") if sample["title"] else None
+    title_h = title_img.height + tokens["title_gap"] if title_img is not None else 0
+    title_w = title_img.width if title_img is not None else 0
     labels = [_label(t, i == sample["position"]) for i, t in enumerate(sample["labels"])]
     span = length - thick
     centres = [thick / 2 + i * span / (count - 1) for i in range(count)]
     if vertical:
-        width = thick + tokens["label_gap"] + max(l.width for l in labels)
+        width = max(title_w, thick + tokens["label_gap"] + max(l.width for l in labels))
         track = (0, title_h, thick, title_h + length)
         thumb_centres = [(thick / 2, title_h + c) for c in centres]
         boxes = []
         for label, (_, cy) in zip(labels, thumb_centres):
-            ink = label.getchannel("A").getbbox()
+            ink = label.getchannel("A").getbbox() or (0, 0, label.width, label.height)
             boxes.append((thick + tokens["label_gap"], round(cy - (ink[1] + ink[3]) / 2)))
         size = (width, title_h + length)
     else:
@@ -62,9 +67,9 @@ def layout(sample):
         track = (0, top, length, top + thick)
         thumb_centres = [(c, top + thick / 2) for c in centres]
         boxes = [(min(max(round(cx - l.width / 2), 0), length - l.width), title_h) for l, (cx, _) in zip(labels, thumb_centres)]
-        size = (length, top + thick)
+        size = (max(length, title_w), top + thick)
     return {"size": size, "track": track, "diameter": thick - 2 * tokens["inset"], "centres": thumb_centres,
-            "labels": labels, "label_boxes": boxes, "title_h": title_h}
+            "labels": labels, "label_boxes": boxes, "title_h": title_h, "title_img": title_img}
 
 
 def _thumb_layer(size, centre, diameter, vertical, scale):
@@ -95,6 +100,8 @@ def _thumb_layer(size, centre, diameter, vertical, scale):
 
 def render_sample(sample):
     """One position of the switch: track, thumb at the position, labels (and the title); disabled is dimmed."""
+    if Image is None:
+        raise RuntimeError("Pillow is required for SlideSwitch")
     tokens = _style_size("slide_switch")
     scale, geo = tokens["scale"], layout(sample)
     vertical = sample["orientation"] == "vertical"
@@ -113,8 +120,8 @@ def render_sample(sample):
     image = canvas.resize((width, height), Image.Resampling.LANCZOS)
     for label, origin in zip(geo["labels"], geo["label_boxes"]):
         image.alpha_composite(label, origin)
-    if sample["title"]:
-        image.alpha_composite(render_label(sample["title"], TITLE_FONT, "text.caption"), (0, 0))
+    if geo["title_img"] is not None:
+        image.alpha_composite(geo["title_img"], (0, 0))
     return dim_artwork(image) if sample["state"] == "disabled" else image
 
 
@@ -152,3 +159,37 @@ def catalog_sections(entry):
     sections.append({"heading": "Helyigény", "table": {"head": ["Példa", "Méret (px)"], "rows": [
         [i["caption"], "{} × {}".format(*sample_size(i))] for i in samples]}})
     return sections
+
+
+def render_catalog(output_dir=None):
+    directory = Path(__file__).resolve().parent
+    out = Path(output_dir) if output_dir is not None else directory / "img"
+    for stale in out.glob("*.png"):
+        stale.unlink()
+    out.mkdir(parents=True, exist_ok=True)
+    entry = json.loads((directory / "catalog.json").read_text(encoding="utf-8"))["slide_switch"]
+    written = []
+    for sample in slide_samples(entry):
+        target = out / sample["file"]
+        render_sample(sample).save(target)
+        written.append(target)
+    return tuple(written)
+
+
+__all__ = [
+    "ORIENTATIONS",
+    "STATES",
+    "SIZES",
+    "SAMPLE_KEYS",
+    "TITLE_FONT",
+    "layout",
+    "render_sample",
+    "sample_size",
+    "slide_samples",
+    "catalog_sections",
+    "render_catalog",
+]
+
+
+if __name__ == "__main__":
+    render_catalog()

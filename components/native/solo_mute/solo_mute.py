@@ -34,8 +34,8 @@ except ImportError:
 
 from components.native.button.button import gradient_face
 from components.style import (
-    argb as _style_argb,
     control_look as _control_look,
+    native_color as _style_native_color,
     rgb as _style_rgb,
     rgba as _style_rgba,
     size as _style_size,
@@ -107,6 +107,8 @@ def render_button_face(
     image = Image.new("RGBA", (w, h), _style_rgba("ink.black", 0))
     pen = ImageDraw.Draw(image)
     font = semibold(fsz)
+    if font is None:
+        raise FileNotFoundError("Shared Titillium Web SemiBold font file not found")
 
     if state == STATE_NEUTRAL:
         bg = _style_rgb("button.surface")
@@ -124,10 +126,6 @@ def render_button_face(
         bg = _style_rgb("button.surface")
         border = _style_rgb("text.muted")
         fg = _style_rgb("text.muted")
-    elif state == STATE_DISABLED:
-        bg = _style_rgb("button.surface")
-        border = _style_rgb("smooth.border.off")
-        fg = _style_rgb("smooth.caption.off")
     elif state == STATE_PRESSED:
         bg = _style_rgb("surface.focus")
         border = _style_rgb("accent.cyan")
@@ -155,8 +153,7 @@ def render_button_face(
         pen = ImageDraw.Draw(image)
     else:
         pen.rounded_rectangle([0, 0, w - 1, h - 1], radius=radius, fill=bg, outline=border, width=1)
-    if font:
-        pen.text((w // half, h // half), text, font=font, fill=fg, anchor="mm")
+    pen.text((w // half, h // half), text, font=font, fill=fg, anchor="mm")
     return image
 
 
@@ -284,7 +281,7 @@ def build_solo_mute_definitions(skins_dir: Optional[Path] = None) -> Dict[str, A
     if skins_dir:
         write_solo_mute_assets(skins_dir)
 
-    clear = {"version": 1, "colour": _style_argb("ink.black", 0), "image": ""}
+    clear = {"version": 1, "colour": _style_native_color("transparent"), "image": ""}
     rect_solo = tuple(_style_size("mixer_strip.rect.solo_local"))
     rect_mute = tuple(_style_size("mixer_strip.rect.mute_local"))
     rect_fx = tuple(_style_size("mixer_strip.rect.fx_enable_local"))
@@ -329,7 +326,7 @@ def create_solo_mute_instance(
     rect: Tuple[int, int, int, int],
     handles: Dict[str, Union[int, str]],
     gates: Sequence[str] = (),
-    focus: str = "Yes",
+    focus: str = "Children",
     name: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Creates a native instance of the SoloMutePair compound component."""
@@ -339,6 +336,7 @@ def create_solo_mute_instance(
     if variant == VARIANT_MASTER:
         kind = TYPE_SOLO_MUTE_MASTER
         remaps = [
+            {"key": "Data", "value": _val(handles["FxEnable"])},
             {"key": "FxEnable", "value": _val(handles["FxEnable"])},
             {"key": "Mute", "value": _val(handles["Mute"])},
             {"key": "FxVisual", "value": _val(handles["FxVisual"])},
@@ -347,6 +345,7 @@ def create_solo_mute_instance(
     else:
         kind = TYPE_SOLO_MUTE_SOURCE if variant == VARIANT_SOURCE else TYPE_SOLO_MUTE_BUS
         remaps = [
+            {"key": "Data", "value": _val(handles["Solo"])},
             {"key": "Solo", "value": _val(handles["Solo"])},
             {"key": "Mute", "value": _val(handles["Mute"])},
             {"key": "SoloVisual", "value": _val(handles["SoloVisual"])},
@@ -370,7 +369,7 @@ def create_solo_mute_instance(
             "version": 1,
             "name": name or f"SoloMute {variant.capitalize()}",
             "type": kind,
-            "data": {},
+            "data": {"version": 1, "handleName": "Data"},
         },
         "handle remapping": {"version": 1, "map": remaps},
         "bounds": bounds,

@@ -70,6 +70,8 @@ def render_hslider(width, title, value, text, *, bipolar=False, state="enabled")
     pen = ImageDraw.Draw(image)
     caption_font = semibold(round(native_font_em(_style_size("font.caption"))))
     value_font = semibold(round(native_font_em(_style_size("font.body"))))
+    if caption_font is None or value_font is None:
+        raise FileNotFoundError("Shared Titillium Web SemiBold font file not found")
     pen.text((0, g["text_row"] // 2), title.upper(), font=caption_font, fill=_rgb("text.caption"), anchor="lm")
     pen.text((width, g["text_row"] // 2), text, font=value_font, fill=_rgb("text.value"), anchor="rm")
     x, y, w, h = g["slot"]
@@ -107,11 +109,34 @@ def hslider_examples(entry):
 def render_catalog():
     import json
     directory = Path(__file__).resolve().parent
+    out = directory / "img"
+    for stale in out.glob("*.png"):
+        stale.unlink()
+    out.mkdir(parents=True, exist_ok=True)
     for e in hslider_examples(json.loads((directory / "catalog.json").read_text(encoding="utf-8"))["hslider"]):
-        render_example(e).save(directory / "img" / e["file"])
+        render_example(e).save(out / e["file"])
 
 
 def catalog_sections(entry):
-    return [{"heading": "Példák (a fader kontrasztos húzogatójával, 144 px széles)", "images": [
+    width = _style_size("hslider.width")
+    return [{"heading": f"Példák (a fader kontrasztos húzogatójával, {width} px széles)", "images": [
         {"presentation": "sample", "file": e["file"], "alt": e["alt"], "caption": e["caption"]}
         for e in hslider_examples(entry)]}]
+
+
+__all__ = [
+    "STATES",
+    "EXAMPLE_KEYS",
+    "thumb_face",
+    "geometry",
+    "thumb_centre_x",
+    "render_hslider",
+    "render_example",
+    "hslider_examples",
+    "render_catalog",
+    "catalog_sections",
+]
+
+
+if __name__ == "__main__":
+    render_catalog()

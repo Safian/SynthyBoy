@@ -133,7 +133,7 @@ def build_cell_definition(kind, width, height, *, image_name=None, skins_dir=Non
         track_bg = _entry(
             "track_bg",
             "Image",
-            {"version": 2, "imageType": "Regular", "colour": "0", "image": track_img},
+            {"version": 2, "imageType": "Regular", "colour": _style_native_color("transparent"), "image": track_img},
             (left, 0, bar_w, height),
             focus="No",
         )
@@ -387,9 +387,12 @@ def render_standalone_mod_row(slot_num="01", source="LFO 1", target="Filter 1 Cu
     from tempfile import TemporaryDirectory
     im = Image.new("RGBA", (width, height), _style_color("mod_row.surface"))
     pen = ImageDraw.Draw(im)
+    slot_font = semibold(_style_size("mod_row.font.label"))
+    if slot_font is None:
+        raise FileNotFoundError(f"Font file not found in {IMG_DIR}")
     origin = _style_size("mod_matrix.header_center_source") - SOURCE_WIDTH // 2
     pen.text((_style_size("mod_matrix.slot_num_x"), height // 2), slot_num,
-             fill=_style_color("mod_row.text_label"), font=semibold(_style_size("mod_row.font.label")), anchor="mm")
+             fill=_style_color("mod_row.text_label"), font=slot_font, anchor="mm")
     im.alpha_composite(draw_arrow(ARROW_WIDTH, height), (origin + SOURCE_WIDTH + 6, 0))
     values = {"SOURCE": source, "TARGET": target, "AMOUNT": f"{amount * 100:+.1f}".removesuffix(".0") + "%",
               "POLARITY": polarity, "ROUTE": route}
@@ -441,6 +444,7 @@ def extract_historical_before_crop(source_path=HISTORICAL_SOURCE_IMAGE):
 def write_assets(dest_dir=IMG_DIR):
     """Export the runtime assets and standalone component catalog artwork."""
     dest_dir = Path(dest_dir)
+    dest_dir.mkdir(parents=True, exist_ok=True)
     for width in (AMOUNT_WIDTH_NORMAL, AMOUNT_WIDTH_SCROLL):
         write_amount_assets(dest_dir, width, ROW_HEIGHT)
 
@@ -528,7 +532,7 @@ def write_assets(dest_dir=IMG_DIR):
 
 if __name__ == "__main__":
     import sys
-    repo_root = Path(__file__).resolve().parents[2]
+    repo_root = Path(__file__).resolve().parents[3]
     if str(repo_root) not in sys.path:
         sys.path.insert(0, str(repo_root))
     write_assets()
@@ -558,8 +562,11 @@ def write_route_pagination_art(directory, width, height):
                           gradient=True)
         pen = ImageDraw.Draw(image)
         inset = geometry["arrow_inset"]
+        arrow_font = semibold(geometry["arrow_font"])
+        if arrow_font is None:
+            raise FileNotFoundError(f"Font file not found in {IMG_DIR}")
         for arrow, x, active in (("‹", inset, mode <= 2), ("›", width - inset, mode >= 2)):
-            pen.text((x, height / 2), arrow, anchor="mm", font=semibold(geometry["arrow_font"]),
+            pen.text((x, height / 2), arrow, anchor="mm", font=arrow_font,
                      fill=_style_color("text.icon" if active else "mod_targets.arrow.disabled"))
         film.paste(image, (0, height * mode))
     filename = "mod_targets_pages.png"
@@ -603,3 +610,30 @@ def build_editor_cell_definition(kind, w, h, *, choice_menu="fx editor choice me
     return {"version": 2, "actions": actions,
             "backgroundData": {"version": 1, "focussed": dict(default, colour=_style_argb("mod_row.focus")), "unfocussed": default},
             "ignoreMousePresses": False, "disableCoarseDataWheel": kind in ("action", "list", "group"), "componentsData": children}
+
+
+__all__ = [
+    "IMG_DIR",
+    "ROW_HEIGHT",
+    "ROW_WIDTH",
+    "ROW_FULLWIDTH",
+    "ROW_STEP",
+    "ROW_FIELDS_NORMAL",
+    "ROW_FIELDS_SCROLL",
+    "semibold",
+    "build_cell_definition",
+    "build_mod_row_definition",
+    "build_mod_row_definitions",
+    "build_mod_row_instance",
+    "draw_arrow",
+    "amount_track_geometry",
+    "write_amount_assets",
+    "paint_amount_value",
+    "render_standalone_mod_row",
+    "extract_historical_before_crop",
+    "write_assets",
+    "write_route_button_art",
+    "write_route_pagination_art",
+    "editor_label",
+    "build_editor_cell_definition",
+]

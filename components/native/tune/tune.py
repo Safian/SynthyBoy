@@ -56,7 +56,7 @@ from components.style import (
     argb as _style_argb,
     color as _style_color,
     control_look as _control_look,
-    rgb as _style_rgb,
+    native_color as _style_native_color,
     opacity as _style_opacity,
     rgba as _style_rgba,
     size as _style_size,
@@ -181,6 +181,8 @@ VALID_OSC_TABS = ("Osc", "Osc A", "Osc B", "Osc C")
 
 def _get_font(size):
     font = Path(__file__).with_name("img") / _style_size('font.file.semibold')
+    if not font.is_file():
+        raise FileNotFoundError(f"Font file not found: {font}")
     return ImageFont.truetype(str(font), size)
 
 
@@ -347,7 +349,7 @@ def build_standalone_osc_tune_definition(
     if rect is None:
         rect = (*STANDALONE_OSC_TUNE_RECT[:2], DEFAULT_CARD_WIDTH, card_h)
 
-    bg_unfocused = {"version": 1, "colour": _style_argb("ink.black", 0), "image": ""}
+    bg_unfocused = {"version": 1, "colour": _style_native_color("transparent"), "image": ""}
     bg_focused = bg_unfocused.copy()
 
     if skins_dir:
@@ -650,6 +652,20 @@ def render_tune_card(
     return im.resize((_style_size('tune.tune_card.resize'), target_h), Image.Resampling.LANCZOS)
 
 
+def render_catalog(output_path=None):
+    target = Path(output_path) if output_path is not None else Path(__file__).resolve().parent / "img" / "osc-tune-compact-card.png"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    card = render_tune_card(
+        {"oct": "+0", "sem": "+7", "fin": "+0.0", "crs": "1.00"},
+        track_active=True,
+        field_h=DEFAULT_FIELD_HEIGHT,
+        field_gap=DEFAULT_FIELD_GAP,
+        btn_h=DEFAULT_BTN_HEIGHT,
+    )
+    card.save(target)
+    return target
+
+
 __all__ = [
     "DEFAULT_BOX_WIDTH",
     "DEFAULT_BTN_GAP",
@@ -672,8 +688,13 @@ __all__ = [
     "build_standalone_osc_tune_definition",
     "build_standalone_osc_tune_definitions",
     "register_standalone_osc_tune_definitions",
+    "render_catalog",
     "render_tune_card",
     "render_tune_track_button",
     "resolve_native_base",
     "write_tune_assets",
 ]
+
+
+if __name__ == "__main__":
+    render_catalog()

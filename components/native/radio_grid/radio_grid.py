@@ -9,6 +9,9 @@ fills `width`, with `radio_grid.gap` (= `header.gap`, 8 px) between cells. The t
 (`panel.title` font, `text.caption`), left aligned above the grid. Disabled: `style.dim_artwork`. A grid of 1 x N is a
 horizontal row, N x 1 a vertical list. Docs: docs/ui-components/radio_grid.md.
 """
+import json
+from pathlib import Path
+
 from components.native.button.button import action_art
 from components.native.label.label import render_label
 from components.style import color as _style_color, dim_artwork, size as _style_size
@@ -31,20 +34,27 @@ def _height(token):
     return value
 
 
+def _validate_width(width, cols):
+    gap = _style_size("radio_grid")["gap"]
+    room = width - (cols - 1) * gap
+    if room <= 0 or room % cols:
+        raise ValueError(f"width {width} does not divide into {cols} equal buttons with {gap} px gaps")
+    return room // cols
+
+
 def layout(sample):
     """Geometry in final pixels: picture size, equal button width, cell origins (row-major), title height."""
     gap, height = _style_size("radio_grid")["gap"], _height(sample["height"])
     rows, cols, width = sample["rows"], sample["cols"], sample["width"]
-    room = width - (cols - 1) * gap
-    if room % cols:
-        raise ValueError(f"width {width} does not divide into {cols} equal buttons with {gap} px gaps")
+    button = _validate_width(width, cols)
     title_h = 0 if not sample["title"] else render_label(sample["title"], TITLE_FONT, "text.caption").height + _style_size("radio_grid")["title_gap"]
-    button = room // cols
     origins = [((i % cols) * (button + gap), title_h + (i // cols) * (height + gap)) for i in range(rows * cols)]
     return {"size": (width, title_h + rows * height + (rows - 1) * gap), "button": (button, height), "origins": origins, "title_h": title_h}
 
 
 def render_sample(sample):
+    if Image is None:
+        raise RuntimeError("Pillow is required for RadioGrid")
     geo = layout(sample)
     image = Image.new("RGBA", geo["size"])
     if sample["title"]:
@@ -76,7 +86,7 @@ def grid_samples(entry):
             raise ValueError(f"radio grid sample needs exactly {sorted(SAMPLE_KEYS)}, state in {STATES}, 2 to 8 items filling rows x cols "
                              "and a selected index among them")
         _height(item["height"])
-        layout(item)
+        _validate_width(item["width"], item["cols"])
     if len({i["id"] for i in entry["samples"]}) != len(entry["samples"]):
         raise ValueError("radio grid sample ids must be unique")
     return entry["samples"]
@@ -92,3 +102,36 @@ def catalog_sections(entry):
     sections.append({"heading": "Helyigény", "table": {"head": ["Példa", "Méret (px)"], "rows": [
         [i["caption"], "{} × {}".format(*sample_size(i))] for i in samples]}})
     return sections
+
+
+def render_catalog(output_dir=None):
+    directory = Path(__file__).resolve().parent
+    out = Path(output_dir) if output_dir is not None else directory / "img"
+    for stale in out.glob("*.png"):
+        stale.unlink()
+    out.mkdir(parents=True, exist_ok=True)
+    entry = json.loads((directory / "catalog.json").read_text(encoding="utf-8"))["radio_grid"]
+    written = []
+    for sample in grid_samples(entry):
+        target = out / sample["file"]
+        render_sample(sample).save(target)
+        written.append(target)
+    return tuple(written)
+
+
+__all__ = [
+    "STATES",
+    "HEIGHTS",
+    "SAMPLE_KEYS",
+    "TITLE_FONT",
+    "layout",
+    "render_sample",
+    "sample_size",
+    "grid_samples",
+    "catalog_sections",
+    "render_catalog",
+]
+
+
+if __name__ == "__main__":
+    render_catalog()

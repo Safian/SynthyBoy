@@ -10,7 +10,7 @@ page-title size), so a variant states its `unit`. Docs: docs/ui-components/label
 import math
 from pathlib import Path
 
-from components.native.level.level import DIAL_TEXT_LAYOUTS, render_dial_frame, render_dial_labelled
+from components.native.level.level import DIAL_TEXT_LAYOUTS, render_dial_labelled
 from components.style import color as _style_color, native_font_em, size as _style_size
 
 try:
@@ -41,6 +41,8 @@ def font_value(spec):
 
 def _font(em):
     path = Path(__file__).with_name("img") / _style_size("font.file.semibold")
+    if not path.is_file():
+        raise FileNotFoundError(f"Font file not found: {path}")
     return ImageFont.truetype(str(path), max(1, round(em)))
 
 
@@ -55,7 +57,7 @@ def render_label(text, font, colour, *, unit="tui", case="Original"):
     text = text.upper() if case == "Upper Case" else text
     ascent, descent = pen_font.getmetrics()
     left, _, right, _ = ImageDraw.Draw(Image.new("RGBA", (1, 1))).textbbox((0, 0), text, font=pen_font, anchor="ls")
-    image = Image.new("RGBA", (math.ceil(right - left), ascent + descent))
+    image = Image.new("RGBA", (max(1, math.ceil(right - left)), ascent + descent))
     ImageDraw.Draw(image).text((-left, ascent), text, font=pen_font, fill=_style_color(colour), anchor="ls")
     return image
 
@@ -103,8 +105,9 @@ def dial_examples(entry):
     return result
 
 
-def render_dial_example(example, diameter=48):
+def render_dial_example(example, diameter=None):
     """One example: the text-free dial (mid state, `diameter` px) with the Pan title and value in the layout and state."""
+    diameter = _style_size("height.medium") if diameter is None else diameter
     return render_dial_labelled(diameter, DIAL_LAYOUT_STATE, *DIAL_EXAMPLE_TEXT, example["layout"],
                                 gap=_style_size("gap.column"), disabled=example["state"] == "disabled")
 
@@ -124,6 +127,50 @@ def catalog_sections(entry):
                       "JAVASLAT" if s["proposal"] else "ma használt"] for s in sizes]}})
     examples = dial_examples(entry)
     if examples:
-        sections.append({"heading": "48 px-es tárcsa: három elrendezés, engedélyezve és letiltva", "images": [
+        sections.append({"heading": f"{_style_size('height.medium')} px-es tárcsa: három elrendezés, engedélyezve és letiltva", "images": [
             {"presentation": "sample", "file": e["file"], "alt": e["alt"], "caption": e["caption"]} for e in examples]})
     return sections
+
+
+def render_catalog(output_dir=None):
+    import json
+    directory = Path(__file__).resolve().parent
+    out = Path(output_dir) if output_dir is not None else directory / "img"
+    for stale in out.glob("*.png"):
+        stale.unlink()
+    out.mkdir(parents=True, exist_ok=True)
+    entry = json.loads((directory / "catalog.json").read_text(encoding="utf-8"))["label"]
+    written = []
+    for v in label_variants(entry):
+        target = out / v["file"]
+        render_label(v["text"], v["font"], v["colour"], unit=v["unit"], case=v["case"]).save(target)
+        written.append(target)
+    for ex in dial_examples(entry):
+        target = out / ex["file"]
+        render_dial_example(ex).save(target)
+        written.append(target)
+    return tuple(written)
+
+
+__all__ = [
+    "UNITS",
+    "CASES",
+    "VARIANT_KEYS",
+    "DIAL_SIZE_KEYS",
+    "DIAL_EXAMPLE_KEYS",
+    "DIAL_EXAMPLE_STATES",
+    "DIAL_EXAMPLE_TEXT",
+    "DIAL_LAYOUT_STATE",
+    "font_value",
+    "render_label",
+    "label_variants",
+    "dial_sizes",
+    "dial_examples",
+    "render_dial_example",
+    "catalog_sections",
+    "render_catalog",
+]
+
+
+if __name__ == "__main__":
+    render_catalog()

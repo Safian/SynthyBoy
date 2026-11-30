@@ -12,7 +12,9 @@ style (`label.render_label`, `pan.sub_dial_definition.style.font.height`, `text.
 Disabled: inactive dial and `style.dim_artwork` of the whole picture.
 Docs: docs/ui-components/rotary_selector.md.
 """
+import json
 import math
+from pathlib import Path
 
 from components.native.label.label import render_label
 from components.native.selector.selector import WAVE_SHAPES, render_pipa_icon, render_wave_icon
@@ -58,16 +60,21 @@ def layout(sample):
 
 def render_sample(sample):
     """The selector at one position: static pictograms and title, the dial frame with the pointer at the position."""
+    if Image is None:
+        raise RuntimeError("Pillow is required for RotarySelector")
     tokens, geo = _style_size("rotary_selector"), layout(sample)
     count, active = len(sample["icons"]), sample["state"] == "enabled"
     image = Image.new("RGBA", geo["size"])
     title = render_label(sample["title"], tokens["title_font"], "text.caption", unit="tui", case="Upper Case")
     image.alpha_composite(title, ((geo["size"][0] - title.width) // 2, 0))
-    dial = render_frame(geo["diameter"], sample["position"], count, active=active)
+    dial = render_frame(geo["diameter"], sample["position"], count, active=True)
     image.alpha_composite(dial, (round(geo["centre"][0] - geo["diameter"] / 2), round(geo["centre"][1] - geo["diameter"] / 2)))
     for index, (name, box) in enumerate(zip(sample["icons"], geo["icon_boxes"])):
         colour = _style_color("accent.cyan" if index == sample["position"] else "selector.wave")
-        image.alpha_composite(ICONS[name](tokens["icon"]["width"], tokens["icon"]["height"], colour), box[:2])
+        icon_img = ICONS[name](tokens["icon"]["width"], tokens["icon"]["height"], colour)
+        ox = box[0] + (box[2] - box[0] - icon_img.width) // 2
+        oy = box[1] + (box[3] - box[1] - icon_img.height) // 2
+        image.alpha_composite(icon_img, (ox, oy))
     return dim_artwork(image) if not active else image
 
 
@@ -103,3 +110,36 @@ def catalog_sections(entry):
     sections.append({"heading": "Helyigény", "table": {"head": ["Példa", "Méret (px)"], "rows": [
         [i["caption"], "{} × {}".format(*sample_size(i))] for i in samples]}})
     return sections
+
+
+def render_catalog(output_dir=None):
+    directory = Path(__file__).resolve().parent
+    out = Path(output_dir) if output_dir is not None else directory / "img"
+    for stale in out.glob("*.png"):
+        stale.unlink()
+    out.mkdir(parents=True, exist_ok=True)
+    entry = json.loads((directory / "catalog.json").read_text(encoding="utf-8"))["rotary_selector"]
+    written = []
+    for sample in rotary_samples(entry):
+        target = out / sample["file"]
+        render_sample(sample).save(target)
+        written.append(target)
+    return tuple(written)
+
+
+__all__ = [
+    "STATES",
+    "DIAMETERS",
+    "ICONS",
+    "SAMPLE_KEYS",
+    "layout",
+    "render_sample",
+    "sample_size",
+    "rotary_samples",
+    "catalog_sections",
+    "render_catalog",
+]
+
+
+if __name__ == "__main__":
+    render_catalog()

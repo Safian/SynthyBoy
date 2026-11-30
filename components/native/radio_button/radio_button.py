@@ -23,7 +23,10 @@ def render_grid_cell_art(label, active, width, height, *, ends=(True, True), ver
     extent = along - left - right
     across = width if vertical else height
     limit = extent if vertical else across
-    box = max(size for size in (32, 40, 48) if size <= limit) if limit >= 32 else 32
+    sizes = (_style_size("height.small"), _style_size("height.intermediate"), _style_size("height.medium"))
+    if limit < sizes[0]:
+        raise ValueError(f"Radio cell slot ({limit} px) is smaller than minimum button height ({sizes[0]} px)")
+    box = max(size for size in sizes if size <= limit)
     kind = {"look": "active", "colour": _style_color("radio.active.text")} if active else {}
     if vertical:
         face = action_art(text=label, width=width, height=box, **kind)
@@ -99,3 +102,13 @@ def build_radio_button_entries(name, rect, labels, variant, handle, skins_dir, *
     if variant != VARIANT_SEGMENTED:
         raise ValueError(f"Unknown choice group variant: {variant!r}")
     return create_segmented_radio_button_group(name, rect, labels, handle, skins_dir, gates=gates, focus=focus)
+
+
+__all__ = [
+    "VARIANT_SEGMENTED",
+    "render_grid_cell_art",
+    "segmented_radio_entry",
+    "titled_radio_grid",
+    "create_segmented_radio_button_group",
+    "build_radio_button_entries",
+]

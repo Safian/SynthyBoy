@@ -10,6 +10,9 @@ rim and a soft glow (a blurred disc of the same colour); dark LED: `surface.cont
 selected row carries a faint `accent.cyan` highlight. Disabled: `style.dim_artwork` of the whole list. Docs:
 docs/ui-components/radio_list.md.
 """
+import json
+from pathlib import Path
+
 from components.native.button.button import gradient_face
 from components.native.label.label import render_label
 from components.style import color as _style_color, dim_artwork, rgb as _style_rgb, size as _style_size
@@ -66,6 +69,8 @@ def _led(size, layout, lit, scale):
 
 def render_row(text, selected, height, width):
     """One row: gradient face, highlight when selected, LED with glow, label; exactly `width` x `height`."""
+    if Image is None:
+        raise RuntimeError("Pillow is required for RadioList")
     tokens = _style_size("radio_list")
     scale = tokens["scale"]
     layout = row_layout(height, width)
@@ -81,7 +86,7 @@ def render_row(text, selected, height, width):
     face.alpha_composite(_led(size, layout, selected, scale))
     row = face.resize((width, height), Image.Resampling.LANCZOS)
     label = render_label(text, layout["font"], "text.value", unit="em")
-    ink = label.getchannel("A").getbbox()
+    ink = label.getchannel("A").getbbox() or (0, 0, label.width, label.height)
     row.alpha_composite(label, (layout["label_x"], round(height / 2 - (ink[1] + ink[3]) / 2)))
     return row
 
@@ -140,3 +145,38 @@ def catalog_sections(entry):
     sections.append({"heading": "Helyigény", "table": {"head": ["Példa", "Méret (px)"], "rows": [
         [i["caption"], "{} × {}".format(*sample_size(i))] for i in samples]}})
     return sections
+
+
+def render_catalog(output_dir=None):
+    directory = Path(__file__).resolve().parent
+    out = Path(output_dir) if output_dir is not None else directory / "img"
+    for stale in out.glob("*.png"):
+        stale.unlink()
+    out.mkdir(parents=True, exist_ok=True)
+    entry = json.loads((directory / "catalog.json").read_text(encoding="utf-8"))["radio_list"]
+    written = []
+    for sample in radio_samples(entry):
+        target = out / sample["file"]
+        render_sample(sample).save(target)
+        written.append(target)
+    return tuple(written)
+
+
+__all__ = [
+    "ORIENTATIONS",
+    "STATES",
+    "HEIGHTS",
+    "SAMPLE_KEYS",
+    "row_layout",
+    "render_row",
+    "row_origins",
+    "sample_size",
+    "render_sample",
+    "radio_samples",
+    "catalog_sections",
+    "render_catalog",
+]
+
+
+if __name__ == "__main__":
+    render_catalog()

@@ -22,7 +22,6 @@ from components.native.selector.selector import (
 from components.style import (
     color as _color,
     rgb as _rgb,
-    rgba as _rgba,
     size as _size,
 )
 
@@ -39,6 +38,8 @@ SAMPLE_KEYS = {"id", "file", "alt", "caption", "kind"}
 
 def render_accent_bar():
     """Render the 4x32 vertical cyan title accent bar (`accent.cyan`, `fx_panel.accent_radius`)."""
+    if Image is None:
+        raise RuntimeError("Pillow is required for FxPanel")
     _, _, w, h = _size("fx_panel.accent_rect")
     scale = _size("sampling.standard")
     radius = _size("fx_panel.accent_radius") * scale
@@ -118,12 +119,15 @@ def render_header_strip_preview():
     ax, ay, _, _ = _size("fx_panel.accent_rect")
     canvas.alpha_composite(render_accent_bar(), (ax, ay))
     draw = ImageDraw.Draw(canvas)
+    title_font = semibold(_size("fx_panel.title_font"))
+    sub_font = semibold(_size("fx_panel.subtab_font"))
+    if title_font is None or sub_font is None:
+        raise FileNotFoundError("Shared Titillium Web SemiBold font file not found")
     tx, ty, _, th = _size("fx_panel.title_rect")
-    draw.text((tx, ty + th / 2), "REVERB", font=semibold(_size("fx_panel.title_font")),
+    draw.text((tx, ty + th / 2), "REVERB", font=title_font,
               fill=_color("text.value"), anchor="lm")
     sub_w, sub_h = _size("fx_panel.subtab")
     sub_y = _size("fx_panel.subtab_y")
-    sub_font = semibold(_size("fx_panel.subtab_font"))
     for i, (sx, label) in enumerate(zip(_size("fx_panel.subtab_xs"), ("MAIN", "TONE", "MOD"))):
         active = i == 0
         canvas.alpha_composite(render_subtab_face(active), (sx, sub_y))
@@ -192,6 +196,24 @@ def write_catalog_images(directory=IMG_DIR):
     entry = json.loads((COMPONENT_DIR / "catalog.json").read_text(encoding="utf-8"))["fx_panel"]
     for sample in fx_panel_samples(entry):
         render_sample(sample).save(out / sample["file"])
+
+
+__all__ = [
+    "COMPONENT_DIR",
+    "IMG_DIR",
+    "SAMPLE_KEYS",
+    "render_accent_bar",
+    "render_subtab_face",
+    "render_choice_dropdown_face",
+    "render_rack_dropdown_face",
+    "emit_skin_assets",
+    "render_header_strip_preview",
+    "render_reverb_panel_preview",
+    "render_sample",
+    "fx_panel_samples",
+    "catalog_sections",
+    "write_catalog_images",
+]
 
 
 if __name__ == "__main__":

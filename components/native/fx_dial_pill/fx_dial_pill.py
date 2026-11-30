@@ -31,6 +31,8 @@ SAMPLE_KEYS = {"id", "file", "alt", "caption", "kind"}
 
 def render_value_pill():
     """Render the 112x36 rounded value pill (`field.surface` fill, `field.border` border, `radius.field` corners)."""
+    if Image is None:
+        raise RuntimeError("Pillow is required for FxDialPill")
     w, h = _size("fx_dial_pill.pill")
     scale = _size("sampling.standard")
     radius = _size("fx_dial_pill.pill_radius") * scale
@@ -84,6 +86,8 @@ def render_dial_pill_cell(caption, value_text, norm_value, *, bipolar=False):
     draw = ImageDraw.Draw(canvas)
     cap_font = semibold(_size("fx_dial_pill.caption_font"))
     val_font = semibold(_size("fx_dial_pill.value_font"))
+    if cap_font is None or val_font is None:
+        raise FileNotFoundError("Shared Titillium Web SemiBold font file not found")
     draw.text((cx + c_w / 2, cy + c_h / 2), caption, font=cap_font, fill=_color("text.caption"), anchor="mm")
     draw.text((vx + vw / 2, vy + vh / 2), value_text, font=val_font, fill=_color("text.value"), anchor="mm")
     return canvas
@@ -99,6 +103,8 @@ def render_toggle_pill_cell(caption, value_text, on):
     draw = ImageDraw.Draw(canvas)
     cap_font = semibold(_size("fx_dial_pill.caption_font"))
     val_font = semibold(_size("fx_dial_pill.toggle_font"))
+    if cap_font is None or val_font is None:
+        raise FileNotFoundError("Shared Titillium Web SemiBold font file not found")
     draw.text((cx + c_w / 2, cy + c_h / 2), caption, font=cap_font, fill=_color("text.caption"), anchor="mm")
     text_colour = _color("radio.active.text" if on else "text.value")
     draw.text((tx + tw / 2, ty + th / 2), value_text, font=val_font, fill=text_colour, anchor="mm")
@@ -171,6 +177,24 @@ def write_catalog_images(directory=IMG_DIR):
     entry = json.loads((COMPONENT_DIR / "catalog.json").read_text(encoding="utf-8"))["fx_dial_pill"]
     for sample in fx_dial_pill_samples(entry):
         render_sample(sample).save(out / sample["file"])
+
+
+__all__ = [
+    "COMPONENT_DIR",
+    "IMG_DIR",
+    "SAMPLE_KEYS",
+    "render_value_pill",
+    "render_toggle_face",
+    "emit_skin_assets",
+    "render_dial_pill_cell",
+    "render_toggle_pill_cell",
+    "render_reverb_row_preview",
+    "render_variants_preview",
+    "render_sample",
+    "fx_dial_pill_samples",
+    "catalog_sections",
+    "write_catalog_images",
+]
 
 
 if __name__ == "__main__":

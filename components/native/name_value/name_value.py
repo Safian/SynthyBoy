@@ -48,6 +48,8 @@ HEIGHT_PRESETS = {_style_size(height): {key: _style_size(token) for key, token i
 
 def _get_font(size):
     font = Path(__file__).with_name("img") / _style_size('font.file.semibold')
+    if not font.is_file():
+        raise FileNotFoundError(f"Font file not found: {font}")
     return ImageFont.truetype(str(font), size)
 
 
@@ -359,7 +361,6 @@ def build_name_value_definition(
 
 def render_caption_above_preview(caption="OCT", value="+0", width=138):
     """Catalogue picture of the caption-above field (the TUNE fields of the Osc page): the small caption above-left, the box under it with the value centred (osc.font_em sizes)."""
-    from components.style import native_font_em
     geometry = _style_size("osc.field")
     em = _style_size("osc.font_em")
     caption_h, box_h = geometry["caption_height"], geometry["box_height"]
@@ -446,6 +447,8 @@ def create_name_value_entry(
     }
 
 
+label_component = _label_component
+
 __all__ = [
     "BG_CELL",
     "BORDER_CELL",
@@ -462,9 +465,12 @@ __all__ = [
     "HEIGHT_PRESETS",
     "semibold",
     "get_height_preset",
+    "label_component",
     "render_name_value_box_face",
     "render_name_value_face",
     "render_name_value_preview",
+    "render_caption_above_preview",
     "build_name_value_definition",
+    "caption_above_definition",
     "create_name_value_entry",
 ]

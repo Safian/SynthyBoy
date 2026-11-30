@@ -7,9 +7,16 @@ has no fill and no keyline (icon only, transparent). Icons: the recipes POWER, C
 and MOVE_RIGHT (>). States: power on (accent.green) / off (text.icon), disabled (the disabled look of
 style.dim_artwork). Docs: docs/ui-components/icon_button.md.
 """
-from PIL import Image, ImageDraw
+import json
+from pathlib import Path
+
 from components.native.button.button import action_art
 from components.style import color as _style_color, dim_artwork, size as _style_size
+
+try:
+    from PIL import Image, ImageDraw
+except ImportError:
+    Image = ImageDraw = None
 
 ICONS = ("power", "close", "trash", "move_left", "move_right")
 GLYPHS = ("back_arrow", "row_arrow")
@@ -21,6 +28,8 @@ GLYPH_KEYS = {"id", "file", "skin_file", "alt", "caption", "glyph", "box", "glyp
 
 def render_glyph(entry):
     """One transparent list-arrow glyph drawn with the supersampled stroke style of button.action_art."""
+    if Image is None:
+        raise RuntimeError("Pillow is required for IconButton")
     box = entry["box"]
     glyph = entry["glyph"]
     span = entry["glyph_size"]
@@ -79,7 +88,8 @@ def icon_samples(entry):
     for item in entry["samples"]:
         if set(item) != SAMPLE_KEYS or item["icon"] not in ICONS or item["state"] not in STATES or item["look"] not in LOOKS:
             raise ValueError(f"icon button sample needs exactly {sorted(SAMPLE_KEYS)}, icon in {ICONS}, state in {STATES}, look in {LOOKS}")
-        _style_size(f"button.size.{_style_size(item['height'])}")
+        h = item["height"] if isinstance(item["height"], int) else _style_size(item["height"])
+        _style_size(f"button.size.{h}")
     if len({i["id"] for i in entry["samples"]}) != len(entry["samples"]):
         raise ValueError("icon button sample ids must be unique")
     return entry["samples"]
@@ -104,3 +114,43 @@ def glyph_section(catalog):
         return []
     return [{"heading": "Lista-nyilak (átlátszó)",
              "images": [{"presentation": "sample", "file": i["file"], "alt": i["alt"], "caption": i["caption"]} for i in items]}]
+
+
+def render_catalog(output_dir=None):
+    directory = Path(__file__).resolve().parent
+    out = Path(output_dir) if output_dir is not None else directory / "img"
+    for stale in out.glob("*.png"):
+        stale.unlink()
+    out.mkdir(parents=True, exist_ok=True)
+    metadata = json.loads((directory / "catalog.json").read_text(encoding="utf-8"))
+    written = []
+    for sample in icon_samples(metadata["icon_button"]):
+        target = out / sample["file"]
+        render_sample(sample).save(target)
+        written.append(target)
+    for glyph in glyph_samples(metadata):
+        target = out / glyph["file"]
+        render_glyph(glyph).save(target)
+        written.append(target)
+    return tuple(written)
+
+
+__all__ = [
+    "ICONS",
+    "GLYPHS",
+    "STATES",
+    "LOOKS",
+    "SAMPLE_KEYS",
+    "GLYPH_KEYS",
+    "render_glyph",
+    "glyph_samples",
+    "render_sample",
+    "icon_samples",
+    "catalog_sections",
+    "glyph_section",
+    "render_catalog",
+]
+
+
+if __name__ == "__main__":
+    render_catalog()
