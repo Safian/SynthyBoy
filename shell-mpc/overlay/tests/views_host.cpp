@@ -875,25 +875,24 @@ int main()
         pin.instance = 1;   // Osc A
         double now = 100.0;
         page.update (inst, stack, now, pin);
-        const synthyboy_mpc::ui::Rect tr = page.waveViewToggleRect();
+        const synthyboy_mpc::ui::Rect tr = page.waveViewButtonsRect(), b2d = page.waveViewButtonRect (0), bStack = page.waveViewButtonRect (1);
         const synthyboy_mpc::ui::Rect dr = page.ui().displayRect();
-        check (page.hasWaveViewToggle() && tr.w >= 56 && tr.h >= 56 && tr.right() == dr.right() && tr.bottom() == dr.bottom() && dr.contains (tr.x, tr.y),
-               "OscPageUi shows >= 56x56 2D/STACK toggle inside bottom-right of display rect for multi-frame wavetable");
-        const auto& look = synthyboy_mpc::ui::theme::L();
-        const int faceW = tr.w - 2 * look.gap;
-        for (int v : OscDisplay::kWaveViewCycle)
-            check (synthyboy_mpc::ui::Pen::textWidth (OscDisplay::waveViewName (v), look.fLabel) + 2 * look.gap <= static_cast<float> (faceW),
-                   std::string ("waveViewToggle fits view label ") + OscDisplay::waveViewName (v) + " without clipping");
-        const int cx = tr.x + tr.w / 2, cy = tr.y + tr.h / 2;
-        check (page.covers (cx, cy), "OscPageUi::covers returns true inside the toggle rect");
+        check (page.hasWaveViewToggle() && b2d.w >= 56 && b2d.h >= 56 && bStack.w >= 56 && bStack.h >= 56 && bStack.right() == dr.right() && bStack.bottom() == dr.bottom()
+                   && dr.contains (tr.x, tr.y) && b2d.right() < bStack.x && b2d.y == bStack.y,
+               "OscPageUi shows two >= 56x56 icon buttons (2D left of STACK) inside bottom-right of display rect for multi-frame wavetable");
+        const int cx = bStack.x + bStack.w / 2, cy = bStack.y + bStack.h / 2, cx2d = b2d.x + b2d.w / 2, cy2d = b2d.y + b2d.h / 2;
+        check (page.covers (cx, cy) && page.covers (cx2d, cy2d), "OscPageUi::covers returns true inside both buttons");
 
         TouchEvent down { TouchEvent::Down, cx, cy, static_cast<uint64_t> (now * 1000.0) };
         TouchEvent up { TouchEvent::Up, cx, cy, static_cast<uint64_t> ((now + 20.0) * 1000.0) };
-        check (page.display().view() == 0 && OscDisplay::waveViewNext (0) == 1 && OscDisplay::waveViewNext (1) == 0,
-               "the toggle cycles kWaveViewCycle: 2D -> STACK -> 2D");
-        check (std::string (OscDisplay::waveViewName (OscDisplay::waveViewNext (0))) == "STACK" && std::string (OscDisplay::waveViewName (OscDisplay::waveViewNext (1))) == "2D", "the toggle's label names the NEXT view (STACK, 2D)");
-        check (page.touch (down, stack, inst, now) && page.touch (up, stack, inst, now + 20.0), "tap in toggle rect is handled");
-        check (inst.tabView (IInstanceView::kTabViewWaveView) == 1, "tap in toggle rect steps tabView(kTabViewWaveView) from 2D to STACK (1)");
+        TouchEvent down2d { TouchEvent::Down, cx2d, cy2d, static_cast<uint64_t> (now * 1000.0) };
+        TouchEvent up2d { TouchEvent::Up, cx2d, cy2d, static_cast<uint64_t> ((now + 20.0) * 1000.0) };
+        check (page.display().view() == 0, "the page starts in 2D");
+        page.touch (down2d, stack, inst, now);
+        page.touch (up2d, stack, inst, now + 20.0);
+        check (inst.tabView (IInstanceView::kTabViewWaveView) == 0 && page.display().view() == 0, "a tap on the lit 2D button changes nothing");
+        check (page.touch (down, stack, inst, now) && page.touch (up, stack, inst, now + 20.0), "tap on the STACK button is handled");
+        check (inst.tabView (IInstanceView::kTabViewWaveView) == 1, "tap on the STACK button sets tabView(kTabViewWaveView) to STACK (1)");
         page.update (inst, stack, (now += 50.0), pin);
         check (page.display().view() == 1 && page.display().animating(), "OscPageUi display animates to STACK after the toggle tap");
 
@@ -905,18 +904,18 @@ int main()
         check (inst.tabView (IInstanceView::kTabViewWaveView) == 1, "tap elsewhere does not change the wave view");
 
         // Drag (> 6 px) starting in toggle rect does not flip
-        TouchEvent dragDown { TouchEvent::Down, cx, cy, static_cast<uint64_t> (now * 1000.0) };
-        TouchEvent dragMove { TouchEvent::Move, cx - 12, cy, static_cast<uint64_t> ((now + 10.0) * 1000.0) };
-        TouchEvent dragUp { TouchEvent::Up, cx - 12, cy, static_cast<uint64_t> ((now + 20.0) * 1000.0) };
+        TouchEvent dragDown { TouchEvent::Down, cx2d, cy2d, static_cast<uint64_t> (now * 1000.0) };
+        TouchEvent dragMove { TouchEvent::Move, cx2d - 12, cy2d, static_cast<uint64_t> ((now + 10.0) * 1000.0) };
+        TouchEvent dragUp { TouchEvent::Up, cx2d - 12, cy2d, static_cast<uint64_t> ((now + 20.0) * 1000.0) };
         page.touch (dragDown, stack, inst, now);
         page.touch (dragMove, stack, inst, now + 10.0);
         page.touch (dragUp, stack, inst, now + 20.0);
         check (inst.tabView (IInstanceView::kTabViewWaveView) == 1, "drag from toggle rect (> 6 px) cancels tap and does not change the wave view");
 
-        // Second tap: STACK -> 2D
-        page.touch (down, stack, inst, now);
-        page.touch (up, stack, inst, now + 20.0);
-        check (inst.tabView (IInstanceView::kTabViewWaveView) == 0, "second tap in toggle rect steps STACK -> 2D (0)");
+        // Second tap: the 2D button
+        page.touch (down2d, stack, inst, now);
+        page.touch (up2d, stack, inst, now + 20.0);
+        check (inst.tabView (IInstanceView::kTabViewWaveView) == 0, "tap on the 2D button sets 2D (0)");
         page.update (inst, stack, (now += 50.0), pin);
         page.update (inst, stack, (now += 300.0), pin);
         check (page.display().view() == 0 && ! page.display().animating() && page.hasWaveViewToggle(), "in 2D the toggle stays shown (the table's frames are known from the probe)");
@@ -933,7 +932,7 @@ int main()
         inst.set ("osc1.on", 1.0f);
         inst.set ("osc1.wavetable", 1.0f);   // saw (single cycle)
         page.update (inst, stack, (now += 300.0), pin);
-        check (! page.hasWaveViewToggle() && page.waveViewToggleRect().empty(), "toggle hidden for single-cycle wavetable");
+        check (! page.hasWaveViewToggle() && page.waveViewButtonsRect().empty(), "toggle hidden for single-cycle wavetable");
         inst.set ("osc1.wavetable", static_cast<float> (table));
         inst.set ("osc1.type", 1.0f);        // sample
         page.update (inst, stack, (now += 300.0), pin);
@@ -1025,6 +1024,7 @@ int main()
         namespace uth = synthyboy_mpc::ui::theme;
         using URect = synthyboy_mpc::ui::Rect;
         constexpr int kN = 256;
+        constexpr float kRowMargin = 32.0f;   // display.h kRowMargin: the curve rows are bounded to this margin around the frame, clipped at the frame
         std::vector<float> cyc (kN), stk[7];
         for (int i = 0; i < kN; ++i)
         {
@@ -1084,7 +1084,7 @@ int main()
                         if (op.f[2] < rx0 || op.f[2] + op.f[3] > rx1)
                             inside = false;
                         for (int j = 0; j < pts; ++j)
-                            if (scene->y[first + j] < ry0 || scene->y[first + j] > ry1)
+                            if (scene->y[first + j] < ry0 - kRowMargin || scene->y[first + j] > ry1 + kRowMargin)   // the rows may run out of the frame by the margin of display.h; the scissor clips them there
                                 inside = false;
                     }
                     else if (op.op == gpu::kOpLine)

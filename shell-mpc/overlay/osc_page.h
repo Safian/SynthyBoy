@@ -1,7 +1,7 @@
 // SynthyBoy - MPC overlay: a page of the OSC tab, the element PageView (page_view.h) shows for the views Osc A, Osc B, Osc C, Sub and Noise (overlay_layout.json, kind "oscui"; the view's index is the
 // oscillator selector's number: 1 Sub, 2 A, 3 B, 4 C, 5 Noise). It is the page mode of the oscillator UI (osc_ui.h: the same class the Play page draws its compact view with) with
 // the display of the oscillator (osc_display.h: the same class the Play view draws its picture with): the Basic group, the type bar, the tuning column, the knob panel with its Q groups, the detail
-// pages (unison, grain window, envelope, modulations), the route popup, the lists and the content browser, the live read-outs, and the bottom-right wavetable view toggle (switches 2D, STACK: osc_display.h kWaveViewCycle; its label names the next view; root
+// pages (unison, grain window, envelope, modulations), the route popup, the lists and the content browser, the live read-outs, and the bottom-right wavetable view buttons (two icon buttons, 2D and STACK; the lit one is the view shown; root
 // page, multi-frame wavetable only, active even when the oscillator is off per rule 18). The tab names the default source; the native selector changes only the open page.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -126,7 +126,7 @@ public:
 
     bool covers (int x, int y) const noexcept
     {
-        if (waveViewToggleRect().contains (x, y))
+        if (waveViewButtonsRect().contains (x, y))
             return true;
         if (inActiveAperture (x, y))
             return false;
@@ -139,11 +139,14 @@ public:
             if (ev.kind == TouchEvent::Up)
             {
                 waveViewPointer_ = false;
-                const ui::Rect target = waveViewToggleRect();
+                const ui::Rect target = waveViewButtonRect (waveViewPressView_);
                 if (std::abs (ev.x - waveViewPressX_) + std::abs (ev.y - waveViewPressY_) <= 6 && target.contains (ev.x, ev.y))
                 {
-                    inst.setTabView (IInstanceView::kTabViewWaveView, OscDisplay::waveViewNext (inst.tabView (IInstanceView::kTabViewWaveView)));   // 2D <-> STACK (kWaveViewCycle)
-                    display_.forceRecompute();
+                    if (inst.tabView (IInstanceView::kTabViewWaveView) != waveViewPressView_)   // the lit button is the view already shown: nothing to change
+                    {
+                        inst.setTabView (IInstanceView::kTabViewWaveView, waveViewPressView_);
+                        display_.forceRecompute();
+                    }
                     return true;
                 }
                 return false;
@@ -169,13 +172,15 @@ public:
             nativePointer_ = false;
             nativePress_ = {-1, -1};
             nativeMenu_ = -1;
-            if (waveViewToggleRect().contains (ev.x, ev.y))
-            {
-                waveViewPointer_ = true;
-                waveViewPressX_ = ev.x;
-                waveViewPressY_ = ev.y;
-                return true;
-            }
+            for (int view = 0; view < OscDisplay::kWaveViews; ++view)
+                if (waveViewButtonRect (view).contains (ev.x, ev.y))
+                {
+                    waveViewPointer_ = true;
+                    waveViewPressView_ = view;
+                    waveViewPressX_ = ev.x;
+                    waveViewPressY_ = ev.y;
+                    return true;
+                }
         }
         if (ev.kind == TouchEvent::Down && inActiveAperture (ev.x, ev.y))
         {
@@ -294,22 +299,25 @@ public:
     {
         return osc_.topPage() == 0 && ! osc_.displayRect().empty() && display_.valid() && display_.hasFrames();
     }
-    /** >= 56x56 touch target in the bottom-right corner of the Osc display rect, wide enough for every kWaveViewCycle label (clear of native cells in skin/defs_osc.json and power/routing corners). */
-    ui::Rect waveViewToggleRect() const noexcept
+    /** The two view buttons in the bottom-right corner of the Osc display rect: view 0 (2D, one wave) left of view 1 (STACK, three stacked waves). Each is a square touch target of at least 56 px
+        (clear of native cells in skin/defs_osc.json and power/routing corners), the pair separated by the theme gap. Empty while the toggle is not shown. */
+    ui::Rect waveViewButtonRect (int view) const noexcept
     {
-        if (! hasWaveViewToggle())
+        if (! hasWaveViewToggle() || view < 0 || view >= OscDisplay::kWaveViews)
             return {};
         const ui::Rect r = osc_.displayRect();
         const ui::theme::Look& T = ui::theme::L();
-        float maxW = 0.0f;
-        for (int v : OscDisplay::kWaveViewCycle)
-            maxW = std::max (maxW, ui::Pen::textWidth (OscDisplay::waveViewName (v), T.fLabel));
-        const int faceW = static_cast<int> (std::ceil (maxW)) + 2 * T.gap;
-        const int w = std::max (56, faceW + 2 * T.gap);
-        const int h = std::max (56, static_cast<int> (std::ceil (T.fLabel)) + 2 * T.pad);
-        if (r.w < w || r.h < h)
+        const int side = std::max (56, static_cast<int> (std::ceil (T.fLabel)) + 2 * T.pad);
+        const int total = OscDisplay::kWaveViews * side + (OscDisplay::kWaveViews - 1) * T.gap;
+        if (r.w < total || r.h < side)
             return {};
-        return { r.right() - w, r.bottom() - h, w, h };
+        return { r.right() - total + view * (side + T.gap), r.bottom() - side, side, side };
+    }
+    /** The rectangle that holds both buttons. */
+    ui::Rect waveViewButtonsRect() const noexcept
+    {
+        const ui::Rect a = waveViewButtonRect (0), b = waveViewButtonRect (OscDisplay::kWaveViews - 1);
+        return a.empty() || b.empty() ? ui::Rect {} : ui::Rect { a.x, a.y, b.right() - a.x, a.h };
     }
 
     // ---- standalone native instance choice and OFF navigation
@@ -563,23 +571,55 @@ private:
         return inSettingAperture (x, y);
     }
 
+    /** The two view buttons: a face (the block gradient, a keyline) with the picture of the view drawn in the pen's own stroke style: 2D = one wave, STACK = three waves of the same shape stacked with a
+        vertical offset, the back ones fainter. The lit button (keyline and picture at full strength) is the view shown. Sizes come from the theme: the face is the touch target inset by `gap`, the
+        wave spans `pad`-based margins of the face, the stroke is `curveHi`, the offset between stacked waves is a fraction of the face height. */
     void drawWaveViewToggle (gpu::SceneBuilder& sb) const
     {
-        const ui::Rect target = waveViewToggleRect();
-        if (target.empty())
+        if (waveViewButtonsRect().empty())
             return;
         const ui::theme::Look& T = ui::theme::L();
-        const int view = display_.view();   // the toggle labels the view a tap goes to
-        const bool activeView = view != 0;
-        const ui::Rect face { target.x + T.gap, target.y + T.pad, target.w - 2 * T.gap, target.h - 2 * T.pad };   // the face inside the touch target, from the theme's spacing
-        ui::Cell cell (sb, target);
-        ui::Pen pen (sb, true);
-        pen.plain();
-        pen.paintY2 (static_cast<float> (face.y), static_cast<float> (face.bottom()), T.panel0, T.panel1, 235);
-        pen.rrect (face, T.rChip, 0xffffffffu);
-        pen.paintOff();
-        pen.rrect (face, T.rChip, pen.c (activeView ? T.keylineHi : T.keyline, 255), T.frame);
-        pen.textCentered (face, OscDisplay::waveViewName (OscDisplay::waveViewNext (view)), T.fLabel, pen.c (activeView ? T.text : T.textDim, 255), T.fMin);
+        const int shown = display_.view();
+        for (int view = 0; view < OscDisplay::kWaveViews; ++view)
+        {
+            const ui::Rect target = waveViewButtonRect (view);
+            const bool lit = view == shown;
+            const ui::Rect face = target.inset (T.gap);
+            ui::Cell cell (sb, target);
+            ui::Pen pen (sb, true);
+            pen.plain();
+            pen.paintY2 (static_cast<float> (face.y), static_cast<float> (face.bottom()), T.panel0, T.panel1, 235);
+            pen.rrect (face, T.rChip, 0xffffffffu);
+            pen.paintOff();
+            pen.rrect (face, T.rChip, pen.c (lit ? T.keylineHi : T.keyline, 255), T.frame);
+            const uint32_t ink = lit ? T.text : T.textDim;
+            const float cx = static_cast<float> (face.x) + static_cast<float> (face.w) * 0.5f, cy = static_cast<float> (face.y) + static_cast<float> (face.h) * 0.5f;
+            const float halfW = static_cast<float> (face.w) * 0.5f - static_cast<float> (T.pad) * 0.5f;
+            const float amp = static_cast<float> (face.h) * 0.14f, offset = static_cast<float> (face.h) * 0.22f;
+            const int waves = view == 0 ? 1 : 3;
+            pen.style (1.0f, true);
+            for (int k = 0; k < waves; ++k)   // k = 0 is the back wave (the highest and the faintest), the last one the front wave
+            {
+                const float yMid = cy + offset * (static_cast<float> (k) - static_cast<float> (waves - 1) * 0.5f);
+                const int alpha = waves == 1 ? 255 : 90 + (255 - 90) * k / (waves - 1);
+                drawWaveIcon (pen, cx, yMid, halfW, amp, T.curveHi, pen.c (ink, alpha));
+            }
+            pen.plain();
+        }
+    }
+    /** One period of a sine as a polyline of round capped segments from (cx - halfW) to (cx + halfW), `amp` pixels high, in the stroke style of the other pen icons. */
+    static void drawWaveIcon (ui::Pen& pen, float cx, float cy, float halfW, float amp, float width, uint32_t col)
+    {
+        constexpr int kSegments = 24;
+        float px = cx - halfW, py = cy;
+        for (int i = 1; i <= kSegments; ++i)
+        {
+            const float t = static_cast<float> (i) / static_cast<float> (kSegments);
+            const float x = cx - halfW + 2.0f * halfW * t, y = cy - amp * std::sin (6.28318530718f * t);
+            pen.line (px, py, x, y, width, col);
+            px = x;
+            py = y;
+        }
     }
 
     std::unique_ptr<OscUi> ownedOsc_;
@@ -592,7 +632,7 @@ private:
     uint64_t preset_ = 0;
     std::pair<int, int> nativePress_ {-1, -1};
     bool nativePointer_ = false, nativeDetailPublished_ = false, nativeModal_ = false, waveViewPointer_ = false;
-    int pressX_ = 0, pressY_ = 0, waveViewPressX_ = 0, waveViewPressY_ = 0, nativeMenu_ = -1;
+    int pressX_ = 0, pressY_ = 0, waveViewPressX_ = 0, waveViewPressY_ = 0, waveViewPressView_ = 0, nativeMenu_ = -1;
     double pressAt_ = 0.0;
     bool nativeSelector_ = false, nativeRouting_ = false, nativePublished_ = false, nativeGroundReady_ = false;
     bool nativeSettingsPublished_ = false, nativeSettingsPowered_ = false;

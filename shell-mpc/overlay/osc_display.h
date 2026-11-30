@@ -4,7 +4,7 @@
 // the table has frames that differ), 1 = STACK (`Detail::stackFrames` 7/3 frames). A change of the view is an ANIMATION (token `waveViewSwitchMs`, smoothstep):
 // the weight of the frame view (ui::display::Data stackWeight) moves from where it is to the new view's; the frames the animation needs are computed when it starts, the frames of
 // a view that has faded out are dropped when it ends; while it runs the data is drawn hot (not cached) and every update reports a change (so the page asks for a picture each frame, and the page's scene hash
-// follows). The toggle of the OSC page cycles `kWaveViewCycle`. Also a faint spectrum, the min / max overview of a sample, multisample
+// follows). The OSC page has one icon button for each view (osc_page.h). Also a faint spectrum, the min / max overview of a sample, multisample
 // or granular oscillator, the colour of the noise, the waveform of the sub oscillator; and the live read-outs of the engine (the read heads and grains, the phases of the sub, the read head of a
 // sample noise). One implementation: nothing of it is kept twice.
 // Copyright (C) 2026 Safian Szabolcs
@@ -37,19 +37,8 @@ public:
     static constexpr int kDisplayPoints = 256;      // the points of a min / max overview (two polylines of this many vertices)
     static constexpr double kStaleMs = 500.0;       // an update after a longer gap means the page was not on screen: a changed view is adopted at once, not animated
     static constexpr int kProbeFrames = 5;          // frames of the table (0, 25, 50, 75, 100 %) that tell whether it has frames that differ while no view computes frames (2D)
-    /** The wave views (the values of `tabView (kTabViewWaveView)`): 0 = 2D (the current wave only), 1 = STACK. The toggle of the OSC page steps through this list in this order (the ONE place that defines it). */
-    static constexpr int kWaveViewCycle[] = { 0, 1 };
-    static constexpr int kWaveViews = static_cast<int> (sizeof (kWaveViewCycle) / sizeof (kWaveViewCycle[0]));
-    /** The view after `view` in the cycle (a value outside the list gives its first). */
-    static constexpr int waveViewNext (int view) noexcept
-    {
-        for (int i = 0; i < kWaveViews; ++i)
-            if (kWaveViewCycle[i] == view)
-                return kWaveViewCycle[(i + 1) % kWaveViews];
-        return kWaveViewCycle[0];
-    }
-    /** The name of a view as the toggle labels it (the toggle shows the NEXT view's name): "2D", "STACK". */
-    static constexpr const char* waveViewName (int view) noexcept { return view == 1 ? "STACK" : "2D"; }
+    /** The wave views (the values of `tabView (kTabViewWaveView)`): 0 = 2D (the current wave only), 1 = STACK. The OSC page shows one button for each. */
+    static constexpr int kWaveViews = 2;
 
     explicit OscDisplay (double fixedCostMs = -1.0)
     {
@@ -507,7 +496,7 @@ private:
     std::unique_ptr<ParamGroup> group_;
     ComputeBudget budget_;
     bool have_ = false, forced_ = true, hot_ = false, animating_ = false, hasMultiFrame_ = false;
-    int view_ = -1;                        // the wave view (kWaveViewCycle), -1 until the first update
+    int view_ = -1;                        // the wave view (0 .. kWaveViews - 1), -1 until the first update
     float wStack_ = 0.0f;   // the weight of the STACK frames now; wStack0_: where the running switch started
     float wStack0_ = 0.0f;
     double animStartMs_ = 0.0, lastUpdateMs_ = -1.0e9;
