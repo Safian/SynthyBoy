@@ -18,7 +18,7 @@ void testMixerStereoSignalAndReadonlyBridge()
     {
         auto e = synthyboy::createOwnEngine();
         e->setParam (synthyboy::kParamMasterPolyphony, 32.0f);
-        for (const char* source : { "sub", "osc1", "osc2", "osc3", "noise" })
+        for (const char* source : { "osc4", "osc1", "osc2", "osc3", "noise" })
         {
             set (*e, std::string (source) + ".on", allSources || std::strcmp (source, "osc1") == 0 ? 1.0f : 0.0f);
             set (*e, std::string (source) + ".level", 35.0f);
@@ -27,7 +27,7 @@ void testMixerStereoSignalAndReadonlyBridge()
             set (*e, std::string (source) + ".bus1_send", 25.0f);
             set (*e, std::string (source) + ".bus2_send", 20.0f);
         }
-        for (const char* source : { "osc1", "osc2", "osc3" })
+        for (const char* source : { "osc1", "osc2", "osc3", "osc4" })
         {
             set (*e, std::string (source) + ".wavetable", 0.0f);
             set (*e, std::string (source) + ".random_phase", 0.0f);
@@ -75,25 +75,25 @@ void testMixerStereoSignalAndReadonlyBridge()
     }
     auto centered = make (0.0f);
     auto center = sound (*centered, true);
-    check (center.stripPeakL[1] > .1f && std::fabs (center.stripPeakL[1] - center.stripPeakR[1]) < .0001f,
+    check (center.stripPeakL[0] > .1f && std::fabs (center.stripPeakL[0] - center.stripPeakR[0]) < .0001f,
            "center source reports both real channels equally");
     auto quiet = make (-100.0f);
     set (*quiet, "osc1.level", 10);
     const auto low = sound (*quiet, true);
-    check (low.stripClipL[1] == 0 && low.stripClipR[1] == 0, "quiet waveform does not light clip");
+    check (low.stripClipL[0] == 0 && low.stripClipR[0] == 0, "quiet waveform does not light clip");
     auto hot = make (-100.0f);
     set (*hot, "osc1.level", 10);
     set (*hot, "master.volume", -60);
     const auto clipped = sound (*hot, true, 24);
-    check (clipped.stripClipL[1] == 1 && clipped.stripClipR[1] == 0,
+    check (clipped.stripClipL[0] == 1 && clipped.stripClipR[0] == 0,
            "same fader clips only the genuinely over-range polyphonic left waveform");
     check (clipped.stripClipL[9] == 0 && clipped.stripClipR[9] == 0, "quiet final Master is not inferred clipped from upstream gain");
-    check (clipped.stripHoldL[1] >= clipped.stripPeakL[1] && clipped.stripHoldR[1] == 0,
+    check (clipped.stripHoldL[0] >= clipped.stripPeakL[0] && clipped.stripHoldR[0] == 0,
            "peak holds remain independent per side");
     hot->reset();
     synthyboy::LiveValues reset;
     hot->copyReadout (reset);
-    check (reset.stripClipL[1] == 0 && reset.stripHoldL[1] == 0, "reset clears stereo clip and hold");
+    check (reset.stripClipL[0] == 0 && reset.stripHoldL[0] == 0, "reset clears stereo clip and hold");
 
     auto measured = make (0.0f), reference = make (0.0f);
     synthyboy::Event note; note.type = synthyboy::Event::NoteOn; note.key = 67; note.value = .83f;
@@ -110,11 +110,11 @@ void testMixerStereoSignalAndReadonlyBridge()
 
     Rig rig;
     namespace ns = synthyboy_mpc::nativeui;
-    check (ns::kMixerStereoBase == 900 && ns::kMasterScaleInput == 960, "new stereo fields append after all existing native IDs");
+    check (ns::kMixerStereoBase == 878 && ns::kMasterScaleInput == 938, "new stereo fields append after all existing native IDs");
     for (int strip = 0; strip < 10; ++strip)
     {
         const float fields[] { leftTap.stripPeakL[strip], leftTap.stripPeakR[strip], leftTap.stripHoldL[strip],
-                               leftTap.stripHoldR[strip], strip == 1 ? clipped.stripClipL[1] : leftTap.stripClipL[strip], leftTap.stripClipR[strip] };
+                               leftTap.stripHoldR[strip], strip == 0 ? clipped.stripClipL[0] : leftTap.stripClipL[strip], leftTap.stripClipR[strip] };
         rig.plugin.overlayView.setNativeMixerStereoMeter (strip, fields);
         for (int field = 0; field < 6; ++field)
         {

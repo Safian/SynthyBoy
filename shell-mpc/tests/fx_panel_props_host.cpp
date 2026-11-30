@@ -78,10 +78,10 @@ int main()
     effect.numParams = PluginInstance::nativeUiBase() + nu::kCount;
     const auto generation = [&] { return plugin->stateGeneration.load (std::memory_order_acquire); };
 
-    // ---- the handle contract: the fields sit where the skin binds them (Parameter 3058 + field)
-    check (PluginInstance::nativeUiBase() + nu::kFxHeader + h::Power == 3060 && PluginInstance::nativeUiBase() + nu::kFxHeader + h::Rack == 3061
-           && PluginInstance::nativeUiBase() + nu::kFxHeader + h::MoveLeft == 3064 && PluginInstance::nativeUiBase() + nu::kFxHeader + h::MoveRight == 3066
-           && PluginInstance::nativeUiBase() + nu::kFxHeader + h::ActiveRack == 3070, "header handles match the skin contract");
+    // ---- the handle contract: the fields sit where the skin binds them (Parameter 3026 + field)
+    check (PluginInstance::nativeUiBase() + nu::kFxHeader + h::Power == 3028 && PluginInstance::nativeUiBase() + nu::kFxHeader + h::Rack == 3029
+           && PluginInstance::nativeUiBase() + nu::kFxHeader + h::MoveLeft == 3032 && PluginInstance::nativeUiBase() + nu::kFxHeader + h::MoveRight == 3034
+           && PluginInstance::nativeUiBase() + nu::kFxHeader + h::ActiveRack == 3038, "header handles match the skin contract");
 
     // ---- VST properties
     {
