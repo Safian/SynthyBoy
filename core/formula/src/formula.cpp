@@ -858,6 +858,8 @@ private:
                     Error err = parseExpression (depth + 1);
                     if (! err.ok)
                         return err;
+                    if (count >= 255 || static_cast<size_t> (count) >= kMaxStackSize)
+                        return { false, current_.position, "Too many function arguments" };
                     ++count;
 
                     if (current_.type == TokenType::Comma)
@@ -968,15 +970,18 @@ float Formula::evaluate (const EvalContext& ctx) const noexcept
     double stack[kMaxStackSize];
     int sp = 0;
     size_t ip = 0;
+    const Instruction* const code = instructions_.data ();
+    const size_t codeSize = instructions_.size ();
+    const double* const consts = constants_.data ();
 
-    while (ip < instructions_.size ())
+    while (ip < codeSize)
     {
-        const Instruction& inst = instructions_[ip++];
+        const Instruction& inst = code[ip++];
         switch (inst.op)
         {
             case Opcode::PushConst:
                 if (sp < static_cast<int> (kMaxStackSize))
-                    stack[sp++] = constants_[inst.arg16];
+                    stack[sp++] = consts[inst.arg16];
                 break;
 
             case Opcode::PushVar:
@@ -1201,22 +1206,43 @@ Error renderFrames (const Formula& formula, int numFrames, float* out,
         }
 
         // Built-in additive synthesis default for FFT mode
-        float randBins[kFFTBins];
-        uint32_t rng = 123456789u;
-        for (int q = 0; q < kFFTBins; ++q)
+        float randBins[kFFTBins] = {};
+        if (formula.usesRand ())
         {
-            rng = rng * 1664525u + 1013904223u;
-            randBins[q] = static_cast<float> (static_cast<double> (rng) / 4294967296.0 * 2.0 - 1.0);
+            uint32_t rng = 123456789u;
+            for (int q = 0; q < kFFTBins; ++q)
+            {
+                rng = rng * 1664525u + 1013904223u;
+                randBins[q] = static_cast<float> (static_cast<double> (rng) / 4294967296.0 * 2.0 - 1.0);
+            }
         }
 
-        constexpr double kTwoPi = 6.28318530717958647692;
+        // Exact sin(2*pi * k / kSamplesPerFrame) table: replaces up to 256*512*2048 = 268M std::sin() calls with table lookups.
+        static const struct SinTable
+        {
+            float v[kSamplesPerFrame];
+            SinTable () noexcept
+            {
+                constexpr double kTwoPi = 6.28318530717958647692;
+                for (int s = 0; s < kSamplesPerFrame; ++s)
+                    v[s] = static_cast<float> (std::sin (kTwoPi * static_cast<double> (s) / static_cast<double> (kSamplesPerFrame)));
+            }
+        } sinTab;
+        static_assert ((kSamplesPerFrame & (kSamplesPerFrame - 1)) == 0, "kSamplesPerFrame must be a power of two");
+        constexpr int kSampleMask = kSamplesPerFrame - 1;
 
-        for (int f = 0; f < numFrames; ++f)
+        const bool frameInvariant = ! formula.isMultiFrame () && ! (formula.usesIn () && existingFrames != nullptr);
+        const int framesToCompute = frameInvariant ? 1 : numFrames;
+        const bool hasSel = existingFrames != nullptr && selectedFrame >= 0 && selectedFrame < numFrames;
+        const float* const selBase = hasSel ? (existingFrames + selectedFrame * kSamplesPerFrame) : nullptr;
+
+        for (int f = 0; f < framesToCompute; ++f)
         {
             const double y = (numFrames > 1) ? static_cast<double> (f) / static_cast<double> (numFrames - 1) : 0.0;
             const double z = (y * 2.0) - 1.0;
             float* frameOut = &out[f * kSamplesPerFrame];
             std::fill_n (frameOut, kSamplesPerFrame, 0.0f);
+            const float* const inBase = (existingFrames != nullptr) ? (existingFrames + f * kSamplesPerFrame) : nullptr;
 
             float amps[kFFTBins];
             for (int q = 1; q <= kFFTBins; ++q)
@@ -1227,10 +1253,8 @@ Error renderFrames (const Formula& formula, int numFrames, float* out,
                 ctx.y = y;
                 ctx.z = z;
                 ctx.q = static_cast<double> (q);
-                ctx.inVal = (existingFrames != nullptr) ? existingFrames[f * kSamplesPerFrame + (q - 1)] : 0.0;
-                ctx.selVal = (existingFrames != nullptr && selectedFrame >= 0 && selectedFrame < numFrames)
-                                 ? existingFrames[selectedFrame * kSamplesPerFrame + (q - 1)]
-                                 : 0.0;
+                ctx.inVal = (inBase != nullptr) ? inBase[q - 1] : 0.0;
+                ctx.selVal = (selBase != nullptr) ? selBase[q - 1] : 0.0;
                 ctx.randVal = randBins[q - 1];
                 amps[q - 1] = formula.evaluate (ctx);
             }
@@ -1241,9 +1265,12 @@ Error renderFrames (const Formula& formula, int numFrames, float* out,
                 if (std::fabs (a) < 1e-6f)
                     continue;
 
-                const double step = kTwoPi * static_cast<double> (q) / static_cast<double> (kSamplesPerFrame);
+                int idx = 0;
                 for (int s = 0; s < kSamplesPerFrame; ++s)
-                    frameOut[s] += a * static_cast<float> (std::sin (step * s));
+                {
+                    frameOut[s] += a * sinTab.v[idx];
+                    idx = (idx + q) & kSampleMask;
+                }
             }
 
             float peak = 0.0f;
@@ -1258,28 +1285,40 @@ Error renderFrames (const Formula& formula, int numFrames, float* out,
                     frameOut[s] *= invPeak;
             }
         }
+        for (int f = framesToCompute; f < numFrames; ++f)
+            std::memcpy (&out[f * kSamplesPerFrame], out, static_cast<size_t> (kSamplesPerFrame) * sizeof (float));
 
         return { true, 0, "" };
     }
 
     // Time domain rendering
-    float randSamples[kSamplesPerFrame];
-    uint32_t rng = 987654321u;
-    for (int s = 0; s < kSamplesPerFrame; ++s)
+    float randSamples[kSamplesPerFrame] = {};
+    if (formula.usesRand ())
     {
-        rng = rng * 1664525u + 1013904223u;
-        randSamples[s] = static_cast<float> (static_cast<double> (rng) / 4294967296.0 * 2.0 - 1.0);
+        uint32_t rng = 987654321u;
+        for (int s = 0; s < kSamplesPerFrame; ++s)
+        {
+            rng = rng * 1664525u + 1013904223u;
+            randSamples[s] = static_cast<float> (static_cast<double> (rng) / 4294967296.0 * 2.0 - 1.0);
+        }
     }
 
-    for (int f = 0; f < numFrames; ++f)
+    const bool frameInvariant = ! formula.isMultiFrame () && ! (formula.usesIn () && existingFrames != nullptr);
+    const int framesToCompute = frameInvariant ? 1 : numFrames;
+    const bool hasSel = existingFrames != nullptr && selectedFrame >= 0 && selectedFrame < numFrames;
+    const float* const selBase = hasSel ? (existingFrames + selectedFrame * kSamplesPerFrame) : nullptr;
+    constexpr double kInvSamplesM1 = 1.0 / static_cast<double> (kSamplesPerFrame - 1);
+
+    for (int f = 0; f < framesToCompute; ++f)
     {
         const double y = (numFrames > 1) ? static_cast<double> (f) / static_cast<double> (numFrames - 1) : 0.0;
         const double z = (y * 2.0) - 1.0;
         float* frameOut = &out[f * kSamplesPerFrame];
+        const float* const inBase = (existingFrames != nullptr) ? (existingFrames + f * kSamplesPerFrame) : nullptr;
 
         for (int s = 0; s < kSamplesPerFrame; ++s)
         {
-            const double w = static_cast<double> (s) / static_cast<double> (kSamplesPerFrame - 1);
+            const double w = static_cast<double> (s) * kInvSamplesM1;
             const double x = -1.0 + 2.0 * w;
 
             EvalContext ctx;
@@ -1288,15 +1327,15 @@ Error renderFrames (const Formula& formula, int numFrames, float* out,
             ctx.y = y;
             ctx.z = z;
             ctx.q = 1.0;
-            ctx.inVal = (existingFrames != nullptr) ? existingFrames[f * kSamplesPerFrame + s] : 0.0;
-            ctx.selVal = (existingFrames != nullptr && selectedFrame >= 0 && selectedFrame < numFrames)
-                             ? existingFrames[selectedFrame * kSamplesPerFrame + s]
-                             : 0.0;
+            ctx.inVal = (inBase != nullptr) ? inBase[s] : 0.0;
+            ctx.selVal = (selBase != nullptr) ? selBase[s] : 0.0;
             ctx.randVal = randSamples[s];
 
             frameOut[s] = std::clamp (formula.evaluate (ctx), -1.0f, 1.0f);
         }
     }
+    for (int f = framesToCompute; f < numFrames; ++f)
+        std::memcpy (&out[f * kSamplesPerFrame], out, static_cast<size_t> (kSamplesPerFrame) * sizeof (float));
 
     return { true, 0, "" };
 }

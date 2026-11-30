@@ -65,7 +65,7 @@ void Utility::process (float* l, float* r, int n) noexcept
         return;
 
     const float targetMix = std::clamp (params_.mix, 0.0f, 1.0f);
-    const float targetLevel = dbToGain (params_.levelDb);
+    const float targetLevel = (params_.levelDb == 0.0f) ? 1.0f : dbToGain (params_.levelDb);
     const float targetWidth = std::clamp (params_.width, 0.0f, 2.0f);
     const float targetPan = std::clamp (params_.pan, -1.0f, 1.0f);
 
@@ -100,53 +100,69 @@ void Utility::process (float* l, float* r, int n) noexcept
     }
 
     const float invN = 1.0f / static_cast<float> (n);
-    const float stepMix = (targetMix - currentMix_) * invN;
-    const float stepLevel = (targetLevel - currentLevel_) * invN;
-    const float stepWidth = (targetWidth - currentWidth_) * invN;
-    const float stepPan = (targetPan - currentPan_) * invN;
+    float cMix = currentMix_;
+    float cLevel = currentLevel_;
+    float cWidth = currentWidth_;
+    float cPan = currentPan_;
+    const float stepMix = (targetMix - cMix) * invN;
+    const float stepLevel = (targetLevel - cLevel) * invN;
+    const float stepWidth = (targetWidth - cWidth) * invN;
+    const float stepPan = (targetPan - cPan) * invN;
+
+    // Hoist mode flags & smoothers into local registers (avoids aliasing reloads against l/r on every sample).
+    const bool dcOn = params_.dcFilter;
+    const bool invL = params_.invertL;
+    const bool invR = params_.invertR;
+    const bool hpfOn = params_.hpfEnabled;
+    const bool lpfOn = params_.lpfEnabled;
+    const bool monoBassOn = params_.monoBassEnabled;
+    const bool needWidth = !(stepWidth == 0.0f && cWidth == 1.0f);
+    const bool needPan = !(stepPan == 0.0f && cPan == 0.0f);
+    const bool fullWet = (stepMix == 0.0f && cMix == 1.0f);
+    const bool unityLevel = (stepLevel == 0.0f && cLevel == 1.0f);
 
     for (int i = 0; i < n; ++i)
     {
         const float inL = l[i];
         const float inR = r[i];
 
-        currentMix_ += stepMix;
-        currentLevel_ += stepLevel;
-        currentWidth_ += stepWidth;
-        currentPan_ += stepPan;
+        cMix += stepMix;
+        cLevel += stepLevel;
+        cWidth += stepWidth;
+        cPan += stepPan;
 
         float sigL = inL;
         float sigR = inR;
 
         // 1. DC Filter
-        if (params_.dcFilter)
+        if (dcOn)
         {
             sigL = dcBlockerL_.process (sigL);
             sigR = dcBlockerR_.process (sigR);
         }
 
         // 2. Polarity inversion
-        if (params_.invertL)
+        if (invL)
             sigL = -sigL;
-        if (params_.invertR)
+        if (invR)
             sigR = -sigR;
 
         // 3. High-Pass Filter
-        if (params_.hpfEnabled)
+        if (hpfOn)
         {
             sigL = hpfL_.process (sigL);
             sigR = hpfR_.process (sigR);
         }
 
         // 4. Low-Pass Filter
-        if (params_.lpfEnabled)
+        if (lpfOn)
         {
             sigL = lpfL_.process (sigL);
             sigR = lpfR_.process (sigR);
         }
 
         // 5. Mono Bass
-        if (params_.monoBassEnabled)
+        if (monoBassOn)
         {
             const float lowL = monoBassLpL_.process (sigL);
             const float lowR = monoBassLpR_.process (sigR);
@@ -159,32 +175,30 @@ void Utility::process (float* l, float* r, int n) noexcept
         }
 
         // 6. Stereo Width
-        const float mid = 0.5f * (sigL + sigR);
-        const float side = 0.5f * (sigL - sigR);
-        const float modSide = side * currentWidth_;
-        sigL = mid + modSide;
-        sigR = mid - modSide;
+        if (needWidth)
+        {
+            const float mid = 0.5f * (sigL + sigR);
+            const float side = 0.5f * (sigL - sigR);
+            const float modSide = side * cWidth;
+            sigL = mid + modSide;
+            sigR = mid - modSide;
+        }
 
         // 7. Pan balance
-        float panGainL = 1.0f;
-        float panGainR = 1.0f;
-        if (currentPan_ < 0.0f)
+        if (needPan)
         {
-            panGainR = 1.0f + currentPan_;
+            if (cPan < 0.0f)
+                sigR *= 1.0f + cPan;
+            else if (cPan > 0.0f)
+                sigL *= 1.0f - cPan;
         }
-        else if (currentPan_ > 0.0f)
-        {
-            panGainL = 1.0f - currentPan_;
-        }
-        sigL *= panGainL;
-        sigR *= panGainR;
 
         // 8. Mix & Level
-        const float wetL = inL + (sigL - inL) * currentMix_;
-        const float wetR = inR + (sigR - inR) * currentMix_;
+        const float wetL = fullWet ? sigL : (inL + (sigL - inL) * cMix);
+        const float wetR = fullWet ? sigR : (inR + (sigR - inR) * cMix);
 
-        l[i] = flushDenormal (wetL * currentLevel_);
-        r[i] = flushDenormal (wetR * currentLevel_);
+        l[i] = flushDenormal (unityLevel ? wetL : (wetL * cLevel));
+        r[i] = flushDenormal (unityLevel ? wetR : (wetR * cLevel));
     }
 
     currentMix_ = targetMix;

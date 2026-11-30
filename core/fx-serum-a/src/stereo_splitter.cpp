@@ -52,46 +52,79 @@ void StereoSplitter::merge (const float* leftCh, const float* rightCh,
     if (n <= 0)
         return;
 
-    const float targetLeftGain = params_.leftBypass ? 0.0f : dbToGain (params_.leftGainDb);
-    const float targetRightGain = params_.rightBypass ? 0.0f : dbToGain (params_.rightGainDb);
+    const float targetLeftGain = params_.leftBypass ? 0.0f : (params_.leftGainDb == 0.0f ? 1.0f : dbToGain (params_.leftGainDb));
+    const float targetRightGain = params_.rightBypass ? 0.0f : (params_.rightGainDb == 0.0f ? 1.0f : dbToGain (params_.rightGainDb));
     const float targetLeftPan = std::clamp (params_.leftPan, -1.0f, 1.0f);
     const float targetRightPan = std::clamp (params_.rightPan, -1.0f, 1.0f);
     const float targetMix = std::clamp (params_.mix, 0.0f, 1.0f);
-    const float targetLevel = dbToGain (params_.levelDb);
+    const float targetLevel = (params_.levelDb == 0.0f) ? 1.0f : dbToGain (params_.levelDb);
 
     const float invN = 1.0f / static_cast<float> (n);
-    const float stepLeftGain = (targetLeftGain - currentLeftGain_) * invN;
-    const float stepRightGain = (targetRightGain - currentRightGain_) * invN;
-    const float stepLeftPan = (targetLeftPan - currentLeftPan_) * invN;
-    const float stepRightPan = (targetRightPan - currentRightPan_) * invN;
-    const float stepMix = (targetMix - currentMix_) * invN;
-    const float stepLevel = (targetLevel - currentLevel_) * invN;
+    float cLeftGain = currentLeftGain_;
+    float cRightGain = currentRightGain_;
+    float cLeftPan = currentLeftPan_;
+    float cRightPan = currentRightPan_;
+    float cMix = currentMix_;
+    float cLevel = currentLevel_;
+    const float stepLeftGain = (targetLeftGain - cLeftGain) * invN;
+    const float stepRightGain = (targetRightGain - cRightGain) * invN;
+    const float stepLeftPan = (targetLeftPan - cLeftPan) * invN;
+    const float stepRightPan = (targetRightPan - cRightPan) * invN;
+    const float stepMix = (targetMix - cMix) * invN;
+    const float stepLevel = (targetLevel - cLevel) * invN;
+
+    // Hoist cos/sin out of the sample loop when pan is steady (saves 4 libm trig calls per sample).
+    const bool steadyPanL = (stepLeftPan == 0.0f);
+    const bool steadyPanR = (stepRightPan == 0.0f);
+    float cosL = 1.0f, sinL = 0.0f, cosR = 0.0f, sinR = 1.0f;
+    if (steadyPanL)
+    {
+        const float angleL = (cLeftPan + 1.0f) * (0.25f * kPi);
+        cosL = std::cos (angleL);
+        sinL = std::sin (angleL);
+    }
+    if (steadyPanR)
+    {
+        const float angleR = (cRightPan + 1.0f) * (0.25f * kPi);
+        cosR = std::cos (angleR);
+        sinR = std::sin (angleR);
+    }
 
     for (int i = 0; i < n; ++i)
     {
-        currentLeftGain_ += stepLeftGain;
-        currentRightGain_ += stepRightGain;
-        currentLeftPan_ += stepLeftPan;
-        currentRightPan_ += stepRightPan;
-        currentMix_ += stepMix;
-        currentLevel_ += stepLevel;
+        cLeftGain += stepLeftGain;
+        cRightGain += stepRightGain;
+        cMix += stepMix;
+        cLevel += stepLevel;
 
-        const float lSig = leftCh[i] * currentLeftGain_;
-        const float rSig = rightCh[i] * currentRightGain_;
+        if (! steadyPanL)
+        {
+            cLeftPan += stepLeftPan;
+            const float angleL = (cLeftPan + 1.0f) * (0.25f * kPi);
+            cosL = std::cos (angleL);
+            sinL = std::sin (angleL);
+        }
+        if (! steadyPanR)
+        {
+            cRightPan += stepRightPan;
+            const float angleR = (cRightPan + 1.0f) * (0.25f * kPi);
+            cosR = std::cos (angleR);
+            sinR = std::sin (angleR);
+        }
 
-        const float angleL = (currentLeftPan_ + 1.0f) * (0.25f * kPi);
-        const float angleR = (currentRightPan_ + 1.0f) * (0.25f * kPi);
-
-        const float wetL = lSig * std::cos (angleL) + rSig * std::cos (angleR);
-        const float wetR = lSig * std::sin (angleL) + rSig * std::sin (angleR);
         const float dryL = leftCh[i];
         const float dryR = rightCh[i];
+        const float lSig = dryL * cLeftGain;
+        const float rSig = dryR * cRightGain;
 
-        const float outSampleL = dryL + (wetL - dryL) * currentMix_;
-        const float outSampleR = dryR + (wetR - dryR) * currentMix_;
+        const float wetL = lSig * cosL + rSig * cosR;
+        const float wetR = lSig * sinL + rSig * sinR;
 
-        outL[i] = flushDenormal (outSampleL * currentLevel_);
-        outR[i] = flushDenormal (outSampleR * currentLevel_);
+        const float outSampleL = dryL + (wetL - dryL) * cMix;
+        const float outSampleR = dryR + (wetR - dryR) * cMix;
+
+        outL[i] = flushDenormal (outSampleL * cLevel);
+        outR[i] = flushDenormal (outSampleR * cLevel);
     }
 
     currentLeftGain_ = targetLeftGain;
@@ -111,7 +144,7 @@ void StereoSplitter::process (float* l, float* r, int n) noexcept
         return;
 
     const float targetMix = std::clamp (params_.mix, 0.0f, 1.0f);
-    const float targetLevel = dbToGain (params_.levelDb);
+    const float targetLevel = (params_.levelDb == 0.0f) ? 1.0f : dbToGain (params_.levelDb);
 
     const bool isBypassed = (targetMix == 0.0f && targetLevel == 1.0f
                              && currentMix_ == 0.0f && currentLevel_ == 1.0f);

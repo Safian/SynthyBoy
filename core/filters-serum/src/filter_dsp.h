@@ -33,11 +33,13 @@ inline float sanitize (float x) noexcept
 
 inline float softClip (float x) noexcept
 {
-    // Fast polynomial tanh approximation for small inputs, clamp at extremes
-    if (x <= -3.0f)
-        return -1.0f;
-    if (x >= 3.0f)
-        return 1.0f;
+    // Fast polynomial tanh approximation for small inputs, clamp at extremes.
+    // Bit-pattern range check for |x| >= 3.0f (0x40400000) and not NaN (<= 0x7f800000):
+    // bit-identical to float compares for all 2^32 floats, avoiding 2 VFP flag transfers on ARMv7.
+    uint32_t u;
+    std::memcpy (&u, &x, 4);
+    if ((u & 0x7fffffffu) - 0x40400000u <= 0x7f800000u - 0x40400000u)
+        return (u >> 31) != 0u ? -1.0f : 1.0f;
     const float x2 = x * x;
     return x * (27.0f + x2) / (27.0f + 9.0f * x2);
 }
@@ -45,19 +47,17 @@ inline float softClip (float x) noexcept
 /** softClip (x) and its slope 9 (9 - x^2)^2 / (27 + 9 x^2)^2 (0 outside (-3, 3)) with one division: both share r = 1 / (27 + 9 x^2). */
 inline float softClipAndSlope (float x, float& slope) noexcept
 {
-    if (x <= -3.0f)
+    uint32_t u;
+    std::memcpy (&u, &x, 4);
+    if ((u & 0x7fffffffu) - 0x40400000u <= 0x7f800000u - 0x40400000u)
     {
         slope = 0.0f;
-        return -1.0f;
-    }
-    if (x >= 3.0f)
-    {
-        slope = 0.0f;
-        return 1.0f;
+        return (u >> 31) != 0u ? -1.0f : 1.0f;
     }
     const float x2 = x * x;
     const float r = 1.0f / (27.0f + 9.0f * x2);
-    slope = 9.0f * (9.0f - x2) * (9.0f - x2) * r * r;
+    const float nmx2 = 9.0f - x2;
+    slope = 9.0f * nmx2 * nmx2 * r * r;
     return x * (27.0f + x2) * r;
 }
 
@@ -125,15 +125,17 @@ struct SVFTPT
 
         // Clamping g to avoid extreme numerical issues near Nyquist
         const float gSafe = std::max (1e-5f, std::min (g, 50.0f));
-        const float d = 1.0f / (1.0f + 2.0f * R * gSafe + gSafe * gSafe);
         // FAT: the damping grows with the band-pass amplitude (a dissipative nonlinearity in the feedback path), so the resonance saturates instead
         // of growing; the earlier version clipped the integrator input, which broke the trapezoidal relation and ran away at high resonance
-        const float damping = 2.0f * R * (1.0f + (fat > 0.001f ? std::min (4.0f * fat * s1 * s1, 30.0f) : 0.0f));
-        float dEff;
+        float damping, dEff;
         if (fat > 0.001f)
+        {
+            damping = 2.0f * R * (1.0f + std::min (4.0f * fat * s1 * s1, 30.0f));
             dEff = 1.0f / (1.0f + damping * gSafe + gSafe * gSafe); // the same linear filter with the momentary damping: stable for any damping > 0
+        }
         else
         {
+            damping = 2.0f * R;
             // without FAT the damping is a function of R alone: the division is redone only when g or R change
             if (!(haveD && gSafe == dG && R == dR))
             {
@@ -145,7 +147,6 @@ struct SVFTPT
             dEff = dCached;
         }
         const float hp_val = (in - (damping + gSafe) * s1 - s2) * dEff;
-        (void) d;
         const float v1 = gSafe * hp_val;
         float bp_val = v1 + s1;
         s1 = sanitize (v1 + bp_val);
@@ -322,13 +323,17 @@ struct DiodeLadder
     }
 };
 
-/** Standard biquad filter section (Audio EQ Cookbook). */
+/** Standard biquad filter section (Audio EQ Cookbook) with bit-exact coefficient memoization. */
 struct Biquad
 {
+    enum class CoefKind : uint8_t { none = 0, lowShelf, peaking, highShelf };
+
     float b0 = 1.0f, b1 = 0.0f, b2 = 0.0f;
     float a1 = 0.0f, a2 = 0.0f;
     float x1 = 0.0f, x2 = 0.0f;
     float y1 = 0.0f, y2 = 0.0f;
+    CoefKind coefKind = CoefKind::none;
+    uint32_t kFc = 0, kSr = 0, kGain = 0, kQ = 0;
 
     void reset() noexcept
     {
@@ -336,6 +341,23 @@ struct Biquad
         x2 = 0.0f;
         y1 = 0.0f;
         y2 = 0.0f;
+    }
+
+    bool coefHit (CoefKind kind, float fc, float sampleRate, float gainDb, float Q) noexcept
+    {
+        uint32_t bFc, bSr, bGain, bQ;
+        std::memcpy (&bFc, &fc, 4);
+        std::memcpy (&bSr, &sampleRate, 4);
+        std::memcpy (&bGain, &gainDb, 4);
+        std::memcpy (&bQ, &Q, 4);
+        if (coefKind == kind && kFc == bFc && kSr == bSr && kGain == bGain && kQ == bQ)
+            return true;
+        coefKind = kind;
+        kFc = bFc;
+        kSr = bSr;
+        kGain = bGain;
+        kQ = bQ;
+        return false;
     }
 
     float process (float in) noexcept
@@ -355,12 +377,15 @@ struct Biquad
 
     void setLowShelf (float fc, float sampleRate, float gainDb, float Q) noexcept
     {
-        const float A = std::pow (10.0f, gainDb / 40.0f);
+        if (coefHit (CoefKind::lowShelf, fc, sampleRate, gainDb, Q))
+            return;
+        const float A = (gainDb == 0.0f) ? 1.0f : std::pow (10.0f, gainDb / 40.0f);
+        const float sqrtA = (gainDb == 0.0f) ? 1.0f : std::sqrt (A);
         const float w0 = 2.0f * kPi * std::max (20.0f, std::min (fc, sampleRate * 0.49f)) / sampleRate;
         const float cosw0 = std::cos (w0);
         const float sinw0 = std::sin (w0);
         const float alpha = sinw0 / (2.0f * std::max (0.1f, Q));
-        const float twoSqrtAAlpha = 2.0f * std::sqrt (A) * alpha;
+        const float twoSqrtAAlpha = 2.0f * sqrtA * alpha;
 
         const float a0 = (A + 1.0f) + (A - 1.0f) * cosw0 + twoSqrtAAlpha;
         b0 = (A * ((A + 1.0f) - (A - 1.0f) * cosw0 + twoSqrtAAlpha)) / a0;
@@ -372,7 +397,9 @@ struct Biquad
 
     void setPeakingEQ (float fc, float sampleRate, float gainDb, float Q) noexcept
     {
-        const float A = std::pow (10.0f, gainDb / 40.0f);
+        if (coefHit (CoefKind::peaking, fc, sampleRate, gainDb, Q))
+            return;
+        const float A = (gainDb == 0.0f) ? 1.0f : std::pow (10.0f, gainDb / 40.0f);
         const float w0 = 2.0f * kPi * std::max (20.0f, std::min (fc, sampleRate * 0.49f)) / sampleRate;
         const float cosw0 = std::cos (w0);
         const float sinw0 = std::sin (w0);
@@ -388,12 +415,15 @@ struct Biquad
 
     void setHighShelf (float fc, float sampleRate, float gainDb, float Q) noexcept
     {
-        const float A = std::pow (10.0f, gainDb / 40.0f);
+        if (coefHit (CoefKind::highShelf, fc, sampleRate, gainDb, Q))
+            return;
+        const float A = (gainDb == 0.0f) ? 1.0f : std::pow (10.0f, gainDb / 40.0f);
+        const float sqrtA = (gainDb == 0.0f) ? 1.0f : std::sqrt (A);
         const float w0 = 2.0f * kPi * std::max (20.0f, std::min (fc, sampleRate * 0.49f)) / sampleRate;
         const float cosw0 = std::cos (w0);
         const float sinw0 = std::sin (w0);
         const float alpha = sinw0 / (2.0f * std::max (0.1f, Q));
-        const float twoSqrtAAlpha = 2.0f * std::sqrt (A) * alpha;
+        const float twoSqrtAAlpha = 2.0f * sqrtA * alpha;
 
         const float a0 = (A + 1.0f) - (A - 1.0f) * cosw0 + twoSqrtAAlpha;
         b0 = (A * ((A + 1.0f) + (A - 1.0f) * cosw0 + twoSqrtAAlpha)) / a0;
@@ -490,6 +520,17 @@ public:
         t.frac = d - static_cast<float> (t.intD);
         return t;
     }
+    float readInt (size_t intD) const noexcept
+    {
+        if (size_ == 0)
+            return 0.0f;
+        const size_t size = size_;
+        size_t i1 = writeIndex_ + size - intD;
+        if (i1 >= size)
+            i1 -= size;
+        return data_[i1];
+    }
+
     float readTap (const Tap& t) const noexcept
     {
         const size_t intD = t.intD;
@@ -498,9 +539,7 @@ public:
         size_t i1 = writeIndex_ + size - intD;
         if (i1 >= size)
             i1 -= size;
-        size_t i2 = writeIndex_ + size - intD - 1;
-        if (i2 >= size)
-            i2 -= size;
+        const size_t i2 = (i1 == 0 ? size : i1) - 1;
         return data_[i1] * (1.0f - frac) + data_[i2] * frac;
     }
 
@@ -515,13 +554,11 @@ public:
         const float frac = d - static_cast<float> (intD);
 
         const size_t size = size_;
-        // intD <= size - 2 and writeIndex_ < size, so both sums are in [1, 2 size): one subtraction is the same as the remainder
+        // intD <= size - 2 and writeIndex_ < size, so i1 is in [0, size) and i2 = (i1 - 1) mod size.
         size_t i1 = writeIndex_ + size - intD;
         if (i1 >= size)
             i1 -= size;
-        size_t i2 = writeIndex_ + size - intD - 1;
-        if (i2 >= size)
-            i2 -= size;
+        const size_t i2 = (i1 == 0 ? size : i1) - 1;
 
         return data_[i1] * (1.0f - frac) + data_[i2] * frac;
     }
@@ -560,7 +597,7 @@ struct AllpassDiffuser
 
     float process (float in) noexcept
     {
-        const float delayed = delay.read (1.0f);
+        const float delayed = delay.readInt (1);
         const float x = in - gain * delayed;
         const float out = delayed + gain * x;
         delay.write (x);

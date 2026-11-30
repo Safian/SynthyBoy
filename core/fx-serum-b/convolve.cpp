@@ -6,7 +6,15 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <cstring>
+
+#if defined(__ARM_NEON) && !defined(SB_NO_NEON)
+ #include <arm_neon.h>
+ #define SB_CONVOLVE_NEON 1
+#else
+ #define SB_CONVOLVE_NEON 0
+#endif
 
 namespace synthyboy::fx
 {
@@ -17,9 +25,57 @@ constexpr double kTwoPi = 6.28318530717958647692;
 
 inline float sanitize (float v) noexcept
 {
-    if (std::abs (v) < 1.0e-15f || ! std::isfinite (v))
-        return 0.0f;
-    return v;
+    constexpr float kTiny = 1.0e-15f;
+    uint32_t u, tiny;
+    std::memcpy (&u, &v, 4);
+    std::memcpy (&tiny, &kTiny, 4);
+    return ((u & 0x7fffffffu) - tiny < 0x7f800000u - tiny) ? v : 0.0f;
+}
+
+inline void accumulateComplexSoA (const float* xRe, const float* xIm,
+                                  const float* hRe, const float* hIm,
+                                  float* sumRe, float* sumIm, int stride) noexcept
+{
+#if SB_CONVOLVE_NEON
+    for (int k = 0; k < stride; k += 4)
+    {
+        const float32x4_t xr = vld1q_f32 (xRe + k);
+        const float32x4_t xi = vld1q_f32 (xIm + k);
+        const float32x4_t hr = vld1q_f32 (hRe + k);
+        const float32x4_t hi = vld1q_f32 (hIm + k);
+        float32x4_t sr = vld1q_f32 (sumRe + k);
+        float32x4_t si = vld1q_f32 (sumIm + k);
+        sr = vmlaq_f32 (sr, xr, hr);
+        sr = vmlsq_f32 (sr, xi, hi);
+        si = vmlaq_f32 (si, xr, hi);
+        si = vmlaq_f32 (si, xi, hr);
+        vst1q_f32 (sumRe + k, sr);
+        vst1q_f32 (sumIm + k, si);
+    }
+#else
+    for (int k = 0; k < stride; ++k)
+    {
+        const float xr = xRe[k], xi = xIm[k], hr = hRe[k], hi = hIm[k];
+        sumRe[k] += xr * hr - xi * hi;
+        sumIm[k] += xr * hi + xi * hr;
+    }
+#endif
+}
+
+inline float dotProduct (const float* a, const float* b, int count) noexcept
+{
+    int k = 0;
+    float acc = 0.0f;
+#if SB_CONVOLVE_NEON
+    float32x4_t vsum = vdupq_n_f32 (0.0f);
+    for (; k + 4 <= count; k += 4)
+        vsum = vmlaq_f32 (vsum, vld1q_f32 (a + k), vld1q_f32 (b + k));
+    const float32x2_t pair = vadd_f32 (vget_low_f32 (vsum), vget_high_f32 (vsum));
+    acc = vget_lane_f32 (vpadd_f32 (pair, pair), 0);
+#endif
+    for (; k < count; ++k)
+        acc += a[k] * b[k];
+    return acc;
 }
 
 /** 8-tap windowed-sinc resampler for high quality IR rate conversion and time stretching. */
@@ -68,10 +124,6 @@ void resampleSignal (const float* in, int inFrames, float* out, int outFrames, d
 
 Convolve::Convolve()
 {
-    m_fft.init (kFftSize);
-    m_scratchComplexIn.resize (kFftSize);
-    m_scratchComplexSum.resize (kFftSize);
-
     // Default to a unit impulse so processing without loadIr() acts as identity
     m_rawIr = { 1.0f };
     m_rawFrames = 1;
@@ -86,9 +138,20 @@ void Convolve::prepare (double sampleRate, int maxBlock)
     m_sampleRate = std::clamp (sampleRate, 22050.0, 192000.0);
     m_maxBlock = std::clamp (maxBlock, 1, 4096);
 
-    m_fft.init (kFftSize);
-    m_scratchComplexIn.resize (kFftSize);
-    m_scratchComplexSum.resize (kFftSize);
+    m_realFft.init (kFftSize);
+    m_scratchSumRe.assign (static_cast<size_t> (kBinStride), 0.0f);
+    m_scratchSumIm.assign (static_cast<size_t> (kBinStride), 0.0f);
+    m_scratchTime.assign (static_cast<size_t> (kFftSize), 0.0f);
+
+    // Pre-allocate all real-time state buffers once so reset() never allocates
+    m_headHistoryL.assign (static_cast<size_t> (kPartitionSize * 2), 0.0f);
+    m_headHistoryR.assign (static_cast<size_t> (kPartitionSize * 2), 0.0f);
+    m_blockInL.assign (static_cast<size_t> (kPartitionSize), 0.0f);
+    m_blockInR.assign (static_cast<size_t> (kPartitionSize), 0.0f);
+    m_currentTailBlockL.assign (static_cast<size_t> (kPartitionSize), 0.0f);
+    m_currentTailBlockR.assign (static_cast<size_t> (kPartitionSize), 0.0f);
+    m_overlapL.assign (static_cast<size_t> (kPartitionSize), 0.0f);
+    m_overlapR.assign (static_cast<size_t> (kPartitionSize), 0.0f);
 
     // Pre-delay buffer (up to 2.5 seconds)
     m_preDelayCapacity = static_cast<int> (std::ceil (2.5 * m_sampleRate));
@@ -96,29 +159,32 @@ void Convolve::prepare (double sampleRate, int maxBlock)
     m_preDelayBufR.assign (static_cast<size_t> (m_preDelayCapacity), 0.0f);
     m_preDelayWritePos = 0;
 
+    m_tiltAlpha = static_cast<float> (1.0 - std::exp (-kTwoPi * 1000.0 / m_sampleRate));
+    m_toneCacheValid = false;
+
     rebuildPartitions();
     reset();
 }
 
 void Convolve::reset() noexcept
 {
-    m_headHistoryL.assign (static_cast<size_t> (kPartitionSize * 2), 0.0f);
-    m_headHistoryR.assign (static_cast<size_t> (kPartitionSize * 2), 0.0f);
+    std::fill (m_headHistoryL.begin(), m_headHistoryL.end(), 0.0f);
+    std::fill (m_headHistoryR.begin(), m_headHistoryR.end(), 0.0f);
     m_headHistPos = 0;
 
-    m_blockInL.assign (static_cast<size_t> (kPartitionSize), 0.0f);
-    m_blockInR.assign (static_cast<size_t> (kPartitionSize), 0.0f);
+    std::fill (m_blockInL.begin(), m_blockInL.end(), 0.0f);
+    std::fill (m_blockInR.begin(), m_blockInR.end(), 0.0f);
     m_blockPos = 0;
 
-    m_currentTailBlockL.assign (static_cast<size_t> (kPartitionSize), 0.0f);
-    m_currentTailBlockR.assign (static_cast<size_t> (kPartitionSize), 0.0f);
-    m_overlapL.assign (static_cast<size_t> (kPartitionSize), 0.0f);
-    m_overlapR.assign (static_cast<size_t> (kPartitionSize), 0.0f);
+    std::fill (m_currentTailBlockL.begin(), m_currentTailBlockL.end(), 0.0f);
+    std::fill (m_currentTailBlockR.begin(), m_currentTailBlockR.end(), 0.0f);
+    std::fill (m_overlapL.begin(), m_overlapL.end(), 0.0f);
+    std::fill (m_overlapR.begin(), m_overlapR.end(), 0.0f);
 
-    for (auto& v : m_tailFftHistL)
-        std::fill (v.begin(), v.end(), Complex (0.0f, 0.0f));
-    for (auto& v : m_tailFftHistR)
-        std::fill (v.begin(), v.end(), Complex (0.0f, 0.0f));
+    std::fill (m_tailHistReL.begin(), m_tailHistReL.end(), 0.0f);
+    std::fill (m_tailHistImL.begin(), m_tailHistImL.end(), 0.0f);
+    std::fill (m_tailHistReR.begin(), m_tailHistReR.end(), 0.0f);
+    std::fill (m_tailHistImR.begin(), m_tailHistImR.end(), 0.0f);
     m_tailFftHistHead = 0;
 
     std::fill (m_preDelayBufL.begin(), m_preDelayBufL.end(), 0.0f);
@@ -327,11 +393,16 @@ int Convolve::shapeIr (std::vector<float>& irL, std::vector<float>& irR) const
     {
         const double decaySec = std::max (params.serumLaw ? 0.0005 : 0.001, static_cast<double> (params.decay));
         const double decayFactor = (params.serumLaw ? 6.907755278982137 : 3.0) / (decaySec * m_sampleRate);
+        const double step = std::exp (-decayFactor);
+        double envD = 1.0;
         for (int i = 0; i < targetFrames; ++i)
         {
-            const float env = static_cast<float> (std::exp (-decayFactor * static_cast<double> (i)));
+            if ((i & 4095) == 0)
+                envD = std::exp (-decayFactor * static_cast<double> (i));
+            const float env = static_cast<float> (envD);
             irL[static_cast<size_t> (i)] *= env;
             irR[static_cast<size_t> (i)] *= env;
+            envD *= step;
         }
     }
 
@@ -417,113 +488,133 @@ int Convolve::shapeIr (std::vector<float>& irL, std::vector<float>& irR) const
 
 void Convolve::rebuildPartitions()
 {
+    m_headRevL.assign (static_cast<size_t> (kPartitionSize), 0.0f);
+    m_headRevR.assign (static_cast<size_t> (kPartitionSize), 0.0f);
+
     if (m_rawIr.empty() || m_rawFrames <= 0)
     {
-        m_headL.assign (static_cast<size_t> (kPartitionSize), 0.0f);
-        m_headR.assign (static_cast<size_t> (kPartitionSize), 0.0f);
-        m_headL[0] = 1.0f;
-        m_headR[0] = 1.0f;
-        m_numTailPartitions = 1;
-        m_tailSpectraL.assign (1, std::vector<Complex> (static_cast<size_t> (kFftSize), Complex (0.0f, 0.0f)));
-        m_tailSpectraR.assign (1, std::vector<Complex> (static_cast<size_t> (kFftSize), Complex (0.0f, 0.0f)));
-        m_tailFftHistL.assign (1, std::vector<Complex> (static_cast<size_t> (kFftSize), Complex (0.0f, 0.0f)));
-        m_tailFftHistR.assign (1, std::vector<Complex> (static_cast<size_t> (kFftSize), Complex (0.0f, 0.0f)));
+        m_headRevL[static_cast<size_t> (kPartitionSize - 1)] = 1.0f;
+        m_headRevR[static_cast<size_t> (kPartitionSize - 1)] = 1.0f;
+        m_headStart = (kPartitionSize - 1) & ~3;
+        m_numTailPartitions = 0;
+        m_hasTail = false;
+        m_tailSpecReL.clear();
+        m_tailSpecImL.clear();
+        m_tailSpecReR.clear();
+        m_tailSpecImR.clear();
+        m_tailHistReL.clear();
+        m_tailHistImL.clear();
+        m_tailHistReR.clear();
+        m_tailHistImR.clear();
+        m_tailFftHistHead = 0;
         return;
     }
 
     std::vector<float> irL, irR;
     const int targetFrames = shapeIr (irL, irR);
 
-    // 7. Partition into Head (first kPartitionSize samples) and Tail (remaining partitions)
-    m_headL.assign (static_cast<size_t> (kPartitionSize), 0.0f);
-    m_headR.assign (static_cast<size_t> (kPartitionSize), 0.0f);
+    // 7. Partition into Head (first kPartitionSize samples, stored time-reversed) and Tail (remaining partitions)
     const int headCopy = std::min (targetFrames, kPartitionSize);
-    std::copy (irL.begin(), irL.begin() + headCopy, m_headL.begin());
-    std::copy (irR.begin(), irR.begin() + headCopy, m_headR.begin());
+    int headLen = 0;
+    for (int k = 0; k < headCopy; ++k)
+    {
+        const float vL = irL[static_cast<size_t> (k)];
+        const float vR = irR[static_cast<size_t> (k)];
+        m_headRevL[static_cast<size_t> (kPartitionSize - 1 - k)] = vL;
+        m_headRevR[static_cast<size_t> (kPartitionSize - 1 - k)] = vR;
+        if (vL != 0.0f || vR != 0.0f)
+            headLen = k + 1;
+    }
+    m_headStart = headLen > 0 ? ((kPartitionSize - headLen) & ~3) : kPartitionSize;
 
     const int tailFrames = std::max (0, targetFrames - kPartitionSize);
-    m_numTailPartitions = std::max (1, (tailFrames + kPartitionSize - 1) / kPartitionSize);
+    m_hasTail = tailFrames > 0;
+    m_numTailPartitions = m_hasTail ? (tailFrames + kPartitionSize - 1) / kPartitionSize : 0;
 
-    m_tailSpectraL.assign (static_cast<size_t> (m_numTailPartitions),
-                           std::vector<Complex> (static_cast<size_t> (kFftSize), Complex (0.0f, 0.0f)));
-    m_tailSpectraR.assign (static_cast<size_t> (m_numTailPartitions),
-                           std::vector<Complex> (static_cast<size_t> (kFftSize), Complex (0.0f, 0.0f)));
+    const size_t totalBins = static_cast<size_t> (m_numTailPartitions) * static_cast<size_t> (kBinStride);
+    m_tailSpecReL.assign (totalBins, 0.0f);
+    m_tailSpecImL.assign (totalBins, 0.0f);
+    m_tailSpecReR.assign (totalBins, 0.0f);
+    m_tailSpecImR.assign (totalBins, 0.0f);
 
     for (int p = 0; p < m_numTailPartitions; ++p)
     {
         const int startFrame = kPartitionSize + p * kPartitionSize;
-        float partitionBufL[kFftSize] = {};
-        float partitionBufR[kFftSize] = {};
-        for (int k = 0; k < kPartitionSize; ++k)
-        {
-            const int idx = startFrame + k;
-            if (idx < targetFrames)
-            {
-                partitionBufL[k] = irL[static_cast<size_t> (idx)];
-                partitionBufR[k] = irR[static_cast<size_t> (idx)];
-            }
-        }
-        m_fft.forwardReal (partitionBufL, kFftSize, m_tailSpectraL[static_cast<size_t> (p)].data());
-        m_fft.forwardReal (partitionBufR, kFftSize, m_tailSpectraR[static_cast<size_t> (p)].data());
+        const int count = std::min (kPartitionSize, targetFrames - startFrame);
+        const size_t off = static_cast<size_t> (p) * static_cast<size_t> (kBinStride);
+        m_realFft.forward (irL.data() + startFrame, count, m_tailSpecReL.data() + off, m_tailSpecImL.data() + off);
+        m_realFft.forward (irR.data() + startFrame, count, m_tailSpecReR.data() + off, m_tailSpecImR.data() + off);
     }
 
-    // Allocate tail FFT delay line history
-    m_tailFftHistL.assign (static_cast<size_t> (m_numTailPartitions),
-                           std::vector<Complex> (static_cast<size_t> (kFftSize), Complex (0.0f, 0.0f)));
-    m_tailFftHistR.assign (static_cast<size_t> (m_numTailPartitions),
-                           std::vector<Complex> (static_cast<size_t> (kFftSize), Complex (0.0f, 0.0f)));
+    // Allocate flat SoA tail FFT delay line history (4 contiguous vectors instead of 2*P heap allocations)
+    m_tailHistReL.assign (totalBins, 0.0f);
+    m_tailHistImL.assign (totalBins, 0.0f);
+    m_tailHistReR.assign (totalBins, 0.0f);
+    m_tailHistImR.assign (totalBins, 0.0f);
     m_tailFftHistHead = 0;
 }
 
 void Convolve::computeTailFftBlock() noexcept
 {
-    // Channel L
-    m_fft.forwardReal (m_blockInL.data(), kPartitionSize, m_scratchComplexIn.data());
-    m_tailFftHistL[static_cast<size_t> (m_tailFftHistHead)] = m_scratchComplexIn;
+    if (! m_hasTail)
+        return;
 
-    for (int k = 0; k < kFftSize; ++k)
-        m_scratchComplexSum[static_cast<size_t> (k)] = Complex (0.0f, 0.0f);
+    const int numP = m_numTailPartitions;
+    const size_t headOff = static_cast<size_t> (m_tailFftHistHead) * static_cast<size_t> (kBinStride);
+    float* const sumRe = m_scratchSumRe.data();
+    float* const sumIm = m_scratchSumIm.data();
+    float* const timeOut = m_scratchTime.data();
 
-    for (int p = 0; p < m_numTailPartitions; ++p)
+    // Channel L: real FFT directly into FDL slot (no intermediate copy), then SoA complex MAC over 129 unique bins
+    m_realFft.forward (m_blockInL.data(), kPartitionSize, m_tailHistReL.data() + headOff, m_tailHistImL.data() + headOff);
+    std::fill_n (sumRe, kBinStride, 0.0f);
+    std::fill_n (sumIm, kBinStride, 0.0f);
+
+    int histIdx = m_tailFftHistHead;
+    for (int p = 0; p < numP; ++p)
     {
-        const int histIdx = (m_tailFftHistHead - p + m_numTailPartitions) % m_numTailPartitions;
-        const auto& X = m_tailFftHistL[static_cast<size_t> (histIdx)];
-        const auto& H = m_tailSpectraL[static_cast<size_t> (p)];
-        for (int k = 0; k < kFftSize; ++k)
-            m_scratchComplexSum[static_cast<size_t> (k)] = m_scratchComplexSum[static_cast<size_t> (k)] + X[static_cast<size_t> (k)] * H[static_cast<size_t> (k)];
+        const size_t xOff = static_cast<size_t> (histIdx) * static_cast<size_t> (kBinStride);
+        const size_t hOff = static_cast<size_t> (p) * static_cast<size_t> (kBinStride);
+        accumulateComplexSoA (m_tailHistReL.data() + xOff, m_tailHistImL.data() + xOff,
+                              m_tailSpecReL.data() + hOff, m_tailSpecImL.data() + hOff,
+                              sumRe, sumIm, kBinStride);
+        if (--histIdx < 0)
+            histIdx = numP - 1;
     }
 
-    m_fft.ifft (m_scratchComplexSum.data());
+    m_realFft.inverse (sumRe, sumIm, timeOut);
     for (int k = 0; k < kPartitionSize; ++k)
     {
-        m_currentTailBlockL[static_cast<size_t> (k)] = m_scratchComplexSum[static_cast<size_t> (k)].r + m_overlapL[static_cast<size_t> (k)];
-        m_overlapL[static_cast<size_t> (k)] = m_scratchComplexSum[static_cast<size_t> (k + kPartitionSize)].r;
+        m_currentTailBlockL[static_cast<size_t> (k)] = timeOut[k] + m_overlapL[static_cast<size_t> (k)];
+        m_overlapL[static_cast<size_t> (k)] = timeOut[k + kPartitionSize];
     }
 
     // Channel R
-    m_fft.forwardReal (m_blockInR.data(), kPartitionSize, m_scratchComplexIn.data());
-    m_tailFftHistR[static_cast<size_t> (m_tailFftHistHead)] = m_scratchComplexIn;
+    m_realFft.forward (m_blockInR.data(), kPartitionSize, m_tailHistReR.data() + headOff, m_tailHistImR.data() + headOff);
+    std::fill_n (sumRe, kBinStride, 0.0f);
+    std::fill_n (sumIm, kBinStride, 0.0f);
 
-    for (int k = 0; k < kFftSize; ++k)
-        m_scratchComplexSum[static_cast<size_t> (k)] = Complex (0.0f, 0.0f);
-
-    for (int p = 0; p < m_numTailPartitions; ++p)
+    histIdx = m_tailFftHistHead;
+    for (int p = 0; p < numP; ++p)
     {
-        const int histIdx = (m_tailFftHistHead - p + m_numTailPartitions) % m_numTailPartitions;
-        const auto& X = m_tailFftHistR[static_cast<size_t> (histIdx)];
-        const auto& H = m_tailSpectraR[static_cast<size_t> (p)];
-        for (int k = 0; k < kFftSize; ++k)
-            m_scratchComplexSum[static_cast<size_t> (k)] = m_scratchComplexSum[static_cast<size_t> (k)] + X[static_cast<size_t> (k)] * H[static_cast<size_t> (k)];
+        const size_t xOff = static_cast<size_t> (histIdx) * static_cast<size_t> (kBinStride);
+        const size_t hOff = static_cast<size_t> (p) * static_cast<size_t> (kBinStride);
+        accumulateComplexSoA (m_tailHistReR.data() + xOff, m_tailHistImR.data() + xOff,
+                              m_tailSpecReR.data() + hOff, m_tailSpecImR.data() + hOff,
+                              sumRe, sumIm, kBinStride);
+        if (--histIdx < 0)
+            histIdx = numP - 1;
     }
 
-    m_fft.ifft (m_scratchComplexSum.data());
+    m_realFft.inverse (sumRe, sumIm, timeOut);
     for (int k = 0; k < kPartitionSize; ++k)
     {
-        m_currentTailBlockR[static_cast<size_t> (k)] = m_scratchComplexSum[static_cast<size_t> (k)].r + m_overlapR[static_cast<size_t> (k)];
-        m_overlapR[static_cast<size_t> (k)] = m_scratchComplexSum[static_cast<size_t> (k + kPartitionSize)].r;
+        m_currentTailBlockR[static_cast<size_t> (k)] = timeOut[k] + m_overlapR[static_cast<size_t> (k)];
+        m_overlapR[static_cast<size_t> (k)] = timeOut[k + kPartitionSize];
     }
 
-    m_tailFftHistHead = (m_tailFftHistHead + 1) % m_numTailPartitions;
+    if (++m_tailFftHistHead == numP)
+        m_tailFftHistHead = 0;
 }
 
 namespace
@@ -560,16 +651,31 @@ void Convolve::process (float* l, float* r, int n) noexcept
         return;
 
     const float mix = std::clamp (params.mix, 0.0f, 1.0f);
-    const float outGain = std::pow (10.0f, std::clamp (params.level, -60.0f, 24.0f) / 20.0f);
+    const float omMix = 1.0f - mix;
+    const float clampedLevel = std::clamp (params.level, -60.0f, 24.0f);
+    const float outGain = (clampedLevel == 0.0f) ? 1.0f : std::pow (10.0f, clampedLevel * 0.05f);
+    const bool fullWetUnity = (mix == 1.0f && outGain == 1.0f);
 
-    // Tone tilt filter parameter
+    // Tone tilt / Serum LP-HP filter parameters (cached across calls to avoid per-block pow/exp)
     const float tone = std::clamp (params.tone, -1.0f, 1.0f);
-    const float lowGain = std::pow (10.0f, (-tone * 6.0f) / 20.0f);
-    const float highGain = std::pow (10.0f, (tone * 6.0f) / 20.0f);
-    // Filter coefficient for 1 kHz tilt center
-    const float tiltAlpha = static_cast<float> (1.0 - std::exp (-kTwoPi * 1000.0 / m_sampleRate));
-    // the Serum law: a first order low pass (TONE < 0) or high pass (TONE > 0) at the measured corner
-    const float serumAlpha = params.serumLaw ? static_cast<float> (1.0 - std::exp (-kTwoPi * std::min (serumToneCorner (static_cast<double> (tone) * 100.0), 0.45 * m_sampleRate) / m_sampleRate)) : 0.0f;
+    const bool serumLaw = params.serumLaw;
+    if (tone != 0.0f && (! m_toneCacheValid || m_cachedTone != tone || m_cachedSerumLaw != serumLaw))
+    {
+        if (serumLaw)
+            m_cachedSerumAlpha = static_cast<float> (1.0 - std::exp (-kTwoPi * std::min (serumToneCorner (static_cast<double> (tone) * 100.0), 0.45 * m_sampleRate) / m_sampleRate));
+        else
+        {
+            m_cachedLowGain = std::pow (10.0f, -tone * 0.3f);
+            m_cachedHighGain = 1.0f / m_cachedLowGain;
+        }
+        m_cachedTone = tone;
+        m_cachedSerumLaw = serumLaw;
+        m_toneCacheValid = true;
+    }
+    const float lowGain = m_cachedLowGain;
+    const float highGain = m_cachedHighGain;
+    const float tiltAlpha = m_tiltAlpha;
+    const float serumAlpha = m_cachedSerumAlpha;
 
     // Pre-delay in samples
     double preDelaySec = 0.0;
@@ -579,9 +685,28 @@ void Convolve::process (float* l, float* r, int n) noexcept
         preDelaySec = static_cast<double> (params.preDelay);
     preDelaySec = std::clamp (preDelaySec, 0.0, 2.0);
     const int preDelaySamples = static_cast<int> (std::round (preDelaySec * m_sampleRate));
+    const int preDelayCap = m_preDelayCapacity;
+    const bool hasPreDelay = preDelaySamples > 0 && preDelayCap > 0;
 
-    const float* hL = m_headL.data();
-    const float* hR = m_headR.data();
+    const int headStart = m_headStart;
+    const int headCount = kPartitionSize - headStart;
+    const float* const hRevL = m_headRevL.data() + headStart;
+    const float* const hRevR = m_headRevR.data() + headStart;
+    float* const histL = m_headHistoryL.data();
+    float* const histR = m_headHistoryR.data();
+    float* const blockInL = m_blockInL.data();
+    float* const blockInR = m_blockInR.data();
+    const float* const tailL = m_currentTailBlockL.data();
+    const float* const tailR = m_currentTailBlockR.data();
+    float* const preBufL = hasPreDelay ? m_preDelayBufL.data() : nullptr;
+    float* const preBufR = hasPreDelay ? m_preDelayBufR.data() : nullptr;
+
+    int headHistPos = m_headHistPos;
+    int blockPos = m_blockPos;
+    int preDelayWritePos = m_preDelayWritePos;
+    float toneStateL = m_toneStateL;
+    float toneStateR = m_toneStateR;
+    const bool hasTail = m_hasTail;
 
     for (int i = 0; i < n; ++i)
     {
@@ -589,87 +714,104 @@ void Convolve::process (float* l, float* r, int n) noexcept
         const float inR = sanitize (r[i]);
 
         // Push input into duplicate ring buffer for branchless contiguous access
-        m_headHistoryL[static_cast<size_t> (m_headHistPos)] = inL;
-        m_headHistoryL[static_cast<size_t> (m_headHistPos + kPartitionSize)] = inL;
-        m_headHistoryR[static_cast<size_t> (m_headHistPos)] = inR;
-        m_headHistoryR[static_cast<size_t> (m_headHistPos + kPartitionSize)] = inR;
+        histL[headHistPos] = inL;
+        histL[headHistPos + kPartitionSize] = inL;
+        histR[headHistPos] = inR;
+        histR[headHistPos + kPartitionSize] = inR;
 
-        // Head FIR convolution
+        // Forward sequential Head FIR convolution (SIMD dot product over non-zero tail of reversed head)
         float headOutL = 0.0f;
         float headOutR = 0.0f;
-        const float* pL = m_headHistoryL.data() + (m_headHistPos + 1);
-        const float* pR = m_headHistoryR.data() + (m_headHistPos + 1);
-
-        for (int k = 0; k < kPartitionSize; ++k)
+        if (headCount > 0)
         {
-            headOutL += hL[k] * pL[kPartitionSize - 1 - k];
-            headOutR += hR[k] * pR[kPartitionSize - 1 - k];
+            const float* const pL = histL + (headHistPos + 1 + headStart);
+            const float* const pR = histR + (headHistPos + 1 + headStart);
+            headOutL = dotProduct (hRevL, pL, headCount);
+            headOutR = dotProduct (hRevR, pR, headCount);
         }
 
-        m_headHistPos = (m_headHistPos + 1) & (kPartitionSize - 1);
+        headHistPos = (headHistPos + 1) & (kPartitionSize - 1);
 
-        // Add tail block output
-        float wetL = headOutL + m_currentTailBlockL[static_cast<size_t> (m_blockPos)];
-        float wetR = headOutR + m_currentTailBlockR[static_cast<size_t> (m_blockPos)];
-
-        // Store into tail block input accumulator
-        m_blockInL[static_cast<size_t> (m_blockPos)] = inL;
-        m_blockInR[static_cast<size_t> (m_blockPos)] = inR;
-        ++m_blockPos;
-
-        if (m_blockPos == kPartitionSize)
+        // Add tail block output (skipped when IR fits inside head partition)
+        float wetL = headOutL;
+        float wetR = headOutR;
+        if (hasTail)
         {
-            computeTailFftBlock();
-            m_blockPos = 0;
+            wetL += tailL[blockPos];
+            wetR += tailR[blockPos];
+
+            blockInL[blockPos] = inL;
+            blockInR[blockPos] = inR;
+            ++blockPos;
+
+            if (blockPos == kPartitionSize)
+            {
+                computeTailFftBlock();
+                blockPos = 0;
+            }
         }
 
         // Apply Tone (1-pole spectral tilt; the Serum law: a 1-pole low / high pass)
-        if (params.serumLaw)
+        if (tone != 0.0f)
         {
-            if (tone != 0.0f)
+            if (serumLaw)
             {
-                m_toneStateL += serumAlpha * (wetL - m_toneStateL);
-                m_toneStateR += serumAlpha * (wetR - m_toneStateR);
+                toneStateL = sanitize (toneStateL + serumAlpha * (wetL - toneStateL));
+                toneStateR = sanitize (toneStateR + serumAlpha * (wetR - toneStateR));
                 if (tone < 0.0f)
                 {
-                    wetL = m_toneStateL;
-                    wetR = m_toneStateR;
+                    wetL = toneStateL;
+                    wetR = toneStateR;
                 }
                 else
                 {
-                    wetL -= m_toneStateL;
-                    wetR -= m_toneStateR;
+                    wetL -= toneStateL;
+                    wetR -= toneStateR;
                 }
             }
-        }
-        else if (tone != 0.0f)
-        {
-            m_toneStateL += tiltAlpha * (wetL - m_toneStateL);
-            m_toneStateR += tiltAlpha * (wetR - m_toneStateR);
-            const float lowL = m_toneStateL;
-            const float highL = wetL - lowL;
-            const float lowR = m_toneStateR;
-            const float highR = wetR - lowR;
-            wetL = lowL * lowGain + highL * highGain;
-            wetR = lowR * lowGain + highR * highGain;
+            else
+            {
+                toneStateL = sanitize (toneStateL + tiltAlpha * (wetL - toneStateL));
+                toneStateR = sanitize (toneStateR + tiltAlpha * (wetR - toneStateR));
+                const float highL = wetL - toneStateL;
+                const float highR = wetR - toneStateR;
+                wetL = toneStateL * lowGain + highL * highGain;
+                wetR = toneStateR * lowGain + highR * highGain;
+            }
         }
 
-        // Apply Pre-Delay
-        if (preDelaySamples > 0 && m_preDelayCapacity > 0)
+        // Apply Pre-Delay (branchless wrap, no integer division)
+        if (hasPreDelay)
         {
-            const int readPos = (m_preDelayWritePos - preDelaySamples + m_preDelayCapacity) % m_preDelayCapacity;
-            const float delayedL = m_preDelayBufL[static_cast<size_t> (readPos)];
-            const float delayedR = m_preDelayBufR[static_cast<size_t> (readPos)];
-            m_preDelayBufL[static_cast<size_t> (m_preDelayWritePos)] = wetL;
-            m_preDelayBufR[static_cast<size_t> (m_preDelayWritePos)] = wetR;
-            m_preDelayWritePos = (m_preDelayWritePos + 1) % m_preDelayCapacity;
+            int readPos = preDelayWritePos - preDelaySamples;
+            if (readPos < 0) readPos += preDelayCap;
+            const float delayedL = preBufL[readPos];
+            const float delayedR = preBufR[readPos];
+            preBufL[preDelayWritePos] = wetL;
+            preBufR[preDelayWritePos] = wetR;
+            if (++preDelayWritePos == preDelayCap)
+                preDelayWritePos = 0;
             wetL = delayedL;
             wetR = delayedR;
         }
 
         // Wet/Dry mix and output level
-        l[i] = sanitize (((1.0f - mix) * inL + mix * wetL) * outGain);
-        r[i] = sanitize (((1.0f - mix) * inR + mix * wetR) * outGain);
+        if (fullWetUnity)
+        {
+            l[i] = sanitize (wetL);
+            r[i] = sanitize (wetR);
+        }
+        else
+        {
+            l[i] = sanitize ((omMix * inL + mix * wetL) * outGain);
+            r[i] = sanitize ((omMix * inR + mix * wetR) * outGain);
+        }
     }
+
+    m_headHistPos = headHistPos;
+    m_blockPos = blockPos;
+    m_preDelayWritePos = preDelayWritePos;
+    m_toneStateL = toneStateL;
+    m_toneStateR = toneStateR;
 }
 } // namespace synthyboy::fx

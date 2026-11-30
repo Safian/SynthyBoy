@@ -75,7 +75,8 @@ bool readWav (const uint8_t* data, size_t sizeBytes, WavAudio& out)
         const uint32_t chunkSize = readU32LE (data + offset + 4);
         offset += 8;
 
-        if (offset + chunkSize > sizeBytes)
+        // Overflow-safe bounds check (protects 32-bit size_t from chunkSize wraparound).
+        if (chunkSize > sizeBytes - offset)
             return false;
 
         if (std::strcmp (chunkId, "fmt ") == 0 && chunkSize >= 16)
@@ -98,11 +99,13 @@ bool readWav (const uint8_t* data, size_t sizeBytes, WavAudio& out)
             dataLength = chunkSize;
         }
 
-        // Chunks are padded to word boundary (even number of bytes)
-        offset += (chunkSize + 1) & ~static_cast<size_t> (1);
+        // Chunks are padded to word boundary (even number of bytes); tolerate unpadded final odd chunk at EOF.
+        offset += chunkSize;
+        if ((chunkSize & 1u) != 0u && offset < sizeBytes)
+            ++offset;
     }
 
-    if (dataPtr == nullptr || numChannels == 0 || sampleRate == 0)
+    if (dataPtr == nullptr || numChannels == 0 || numChannels > 64 || sampleRate == 0)
         return false;
 
     const bool isFloat = (audioFormat == 3);
@@ -138,15 +141,17 @@ bool readWav (const uint8_t* data, size_t sizeBytes, WavAudio& out)
     }
     else if (isPcm && bitsPerSample == 16)
     {
+        constexpr float kScale16 = 1.0f / 32768.0f;
         for (size_t i = 0; i < totalSamples; ++i)
         {
             const int16_t s = static_cast<int16_t> (readU16LE (p));
-            out.samples[i] = static_cast<float> (s) / 32768.0f;
+            out.samples[i] = static_cast<float> (s) * kScale16;
             p += 2;
         }
     }
     else if (isPcm && bitsPerSample == 24)
     {
+        constexpr float kScale24 = 1.0f / 8388608.0f;
         for (size_t i = 0; i < totalSamples; ++i)
         {
             uint32_t val = static_cast<uint32_t> (p[0])
@@ -155,16 +160,17 @@ bool readWav (const uint8_t* data, size_t sizeBytes, WavAudio& out)
             if (val & 0x00800000u)
                 val |= 0xFF000000u; // Sign extension
             const int32_t s = static_cast<int32_t> (val);
-            out.samples[i] = static_cast<float> (s) / 8388608.0f;
+            out.samples[i] = static_cast<float> (s) * kScale24;
             p += 3;
         }
     }
     else if (isPcm && bitsPerSample == 32)
     {
+        constexpr float kScale32 = 1.0f / 2147483648.0f;
         for (size_t i = 0; i < totalSamples; ++i)
         {
             const int32_t s = static_cast<int32_t> (readU32LE (p));
-            out.samples[i] = static_cast<float> (s) / 2147483648.0f;
+            out.samples[i] = static_cast<float> (s) * kScale32;
             p += 4;
         }
     }
@@ -205,14 +211,18 @@ bool writeWav (std::vector<uint8_t>& out,
     if (interleavedData == nullptr || frames <= 0 || channels <= 0 || sampleRate <= 0)
         return false;
 
-    if (bitDepth != 16 && bitDepth != 24 && bitDepth != 32)
+    if (isFloat ? (bitDepth != 32) : (bitDepth != 16 && bitDepth != 24 && bitDepth != 32))
         return false;
 
     out.clear();
     const size_t bytesPerSample = static_cast<size_t> (bitDepth / 8);
     const size_t bytesPerFrame = bytesPerSample * static_cast<size_t> (channels);
-    const uint32_t dataBytes = static_cast<uint32_t> (frames) * static_cast<uint32_t> (bytesPerFrame);
+    const uint64_t dataBytes64 = static_cast<uint64_t> (frames) * static_cast<uint64_t> (bytesPerFrame);
+    if (dataBytes64 > 0xFFFFFFFFu - 36u)
+        return false;
+    const uint32_t dataBytes = static_cast<uint32_t> (dataBytes64);
     const uint32_t riffChunkSize = 36u + dataBytes;
+    out.reserve (44u + static_cast<size_t> (dataBytes));
 
     writeFourCC (out, "RIFF");
     writeU32LE (out, riffChunkSize);
@@ -234,25 +244,25 @@ bool writeWav (std::vector<uint8_t>& out,
     writeFourCC (out, "data");
     writeU32LE (out, dataBytes);
 
-    const size_t totalSamples = static_cast<size_t> (frames * channels);
-    out.reserve (out.size() + dataBytes);
+    const size_t totalSamples = static_cast<size_t> (frames) * static_cast<size_t> (channels);
 
     if (isFloat && bitDepth == 32)
     {
         for (size_t i = 0; i < totalSamples; ++i)
         {
-            float f = interleavedData[i];
-            uint8_t b[4];
-            std::memcpy (b, &f, 4);
-            out.insert (out.end(), b, b + 4);
+            const float f = std::isfinite (interleavedData[i]) ? interleavedData[i] : 0.0f;
+            uint32_t bits = 0;
+            std::memcpy (&bits, &f, 4);
+            writeU32LE (out, bits);
         }
     }
     else if (! isFloat && bitDepth == 16)
     {
         for (size_t i = 0; i < totalSamples; ++i)
         {
-            const float clamped = std::clamp (interleavedData[i], -1.0f, 1.0f);
-            const int16_t s = static_cast<int16_t> (std::round (clamped * 32767.0f));
+            const float v = interleavedData[i];
+            const float clamped = std::isfinite (v) ? std::clamp (v, -1.0f, 1.0f) : 0.0f;
+            const int16_t s = static_cast<int16_t> (std::lround (clamped * 32767.0f));
             writeU16LE (out, static_cast<uint16_t> (s));
         }
     }
@@ -260,8 +270,9 @@ bool writeWav (std::vector<uint8_t>& out,
     {
         for (size_t i = 0; i < totalSamples; ++i)
         {
-            const float clamped = std::clamp (interleavedData[i], -1.0f, 1.0f);
-            const int32_t s = static_cast<int32_t> (std::round (clamped * 8388607.0f));
+            const float v = interleavedData[i];
+            const float clamped = std::isfinite (v) ? std::clamp (v, -1.0f, 1.0f) : 0.0f;
+            const int32_t s = static_cast<int32_t> (std::lround (clamped * 8388607.0f));
             out.push_back (static_cast<uint8_t> (s & 0xFF));
             out.push_back (static_cast<uint8_t> ((s >> 8) & 0xFF));
             out.push_back (static_cast<uint8_t> ((s >> 16) & 0xFF));
@@ -269,10 +280,12 @@ bool writeWav (std::vector<uint8_t>& out,
     }
     else if (! isFloat && bitDepth == 32)
     {
+        // Scale in double: 2147483647.0f rounds to 2147483648.0f in float32, which caused signed int32 overflow at +1.0f.
         for (size_t i = 0; i < totalSamples; ++i)
         {
-            const float clamped = std::clamp (interleavedData[i], -1.0f, 1.0f);
-            const int32_t s = static_cast<int32_t> (std::round (clamped * 2147483647.0f));
+            const float v = interleavedData[i];
+            const double clamped = std::isfinite (v) ? std::clamp (static_cast<double> (v), -1.0, 1.0) : 0.0;
+            const int32_t s = static_cast<int32_t> (std::llround (clamped * 2147483647.0));
             writeU32LE (out, static_cast<uint32_t> (s));
         }
     }

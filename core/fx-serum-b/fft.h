@@ -57,6 +57,7 @@ public:
 
 private:
     int m_size = 0;
+    float m_invSize = 1.0f;
     std::vector<int> m_bitRev;
     std::vector<Complex> m_twiddles;
 };

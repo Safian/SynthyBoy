@@ -137,6 +137,8 @@ public:
 
         smoothedCutoff_ = std::max (20.0f, std::min (params_.cutoff, static_cast<float> (sampleRate_ * 0.49)));
         smoothedRes_ = std::max (0.0f, std::min (params_.resonance, 1.0f));
+        heldCutoff_ = smoothedCutoff_;
+        heldRes_ = smoothedRes_;
     }
 
     void setType (int type) noexcept
@@ -250,13 +252,16 @@ public:
         smoothedCutoff_ += smoothCoeff * (targetCutoff - smoothedCutoff_);
         smoothedRes_ += smoothCoeff * (targetRes - smoothedRes_);
 
-        const float out = processInternal (in, smoothedCutoff_, smoothedRes_, tanM (kPi * smoothedCutoff_ / srFloat), callParams());
+        const float g = needsPrimaryG (type_) ? tanM (kPi * smoothedCutoff_ / srFloat) : 0.0f;
+        const float out = processInternal (in, smoothedCutoff_, smoothedRes_, g, callParams());
         return sanitize (out);
     }
 
     void processBlock (const float* in, float* out, int numSamples,
                        const float* cutoffMod, const float* resMod) noexcept
     {
+        if (numSamples <= 0 || in == nullptr || out == nullptr)
+            return;
         const auto srFloat = static_cast<float> (sampleRate_);
         const float smoothCoeff = std::min (0.05f, 180.0f / srFloat);
         const int hold = params_.coefHold;
@@ -266,7 +271,8 @@ public:
         const CallParams k = callParams();
         const float fixedTargetCutoff = std::max (20.0f, std::min (params_.cutoff, srFloat * 0.49f));
         const float fixedTargetRes = std::max (0.0f, std::min (params_.resonance, 1.0f));
-        // g = tanM (pi cutoff / sr) of processInternal (): redone only when the cutoff it runs on changes (bit for bit), which with a coefficient hold is once per hold
+        // g = tanM (pi cutoff / sr) of processInternal (): skipped for the 22 types that never read g, and redone only when cutoff changes (bit for bit).
+        const bool useG = needsPrimaryG (type_);
         uint32_t gCutoffBits = 0;
         bool haveG = false;
         float g = 0.0f;
@@ -292,13 +298,16 @@ public:
                 holdCount = 0;
 
             const float cutoff = hold <= 1 ? smoothedCutoff_ : heldCutoff_;
-            uint32_t cutoffBits;
-            std::memcpy (&cutoffBits, &cutoff, 4);
-            if (!haveG || cutoffBits != gCutoffBits)
+            if (useG)
             {
-                g = tanM (kPi * cutoff / srFloat);
-                gCutoffBits = cutoffBits;
-                haveG = true;
+                uint32_t cutoffBits;
+                std::memcpy (&cutoffBits, &cutoff, 4);
+                if (!haveG || cutoffBits != gCutoffBits)
+                {
+                    g = tanM (kPi * cutoff / srFloat);
+                    gCutoffBits = cutoffBits;
+                    haveG = true;
+                }
             }
             const float sampleIn = sanitize (in[i]);
             out[i] = sanitize (processInternal (sampleIn, cutoff, hold <= 1 ? smoothedRes_ : heldRes_, g, k));
@@ -308,7 +317,7 @@ public:
     /** The values lane 0 of the pair kernel computed at the numbered sites of the code (`have` bit set), for lane 1 to take when it asks for the same argument. */
     struct LaneShare
     {
-        float x[10] = {}, y[10] = {};
+        float x[12] = {}, y[12] = {};
         unsigned have = 0;
     };
     static bool sameBitsF (float a, float b) noexcept
@@ -341,6 +350,19 @@ public:
         if (l == 0)
         {
             sh.x[site] = x;
+            sh.y[site] = y;
+            sh.have |= 1u << site;
+        }
+        return y;
+    }
+    static float flgDelayLanes (LaneShare& sh, FilterImpl* const* f, int l, int site, float c, float srFloat) noexcept
+    {
+        if (l == 1 && (sh.have >> site & 1u) != 0u && sameBitsF (sh.x[site], c))
+            return sh.y[site];
+        const float y = f[l]->flgDelaySamplesM (c, srFloat);
+        if (l == 0)
+        {
+            sh.x[site] = c;
             sh.y[site] = y;
             sh.have |= 1u << site;
         }
@@ -587,20 +609,23 @@ public:
                 }
                 else
                 {
-                    // Flanges: the delay of the comb or the flanger (processInternal () computes it, with its log10, every sample) and the HL feedback filters
+                    // Flanges: the delay of the comb or the flanger (cached per cutoff & shared across stereo lanes) and the HL feedback filters
                     if (comb)
                     {
-                        float delaySamples = srFloat / std::max (20.0f, c);
-                        if (flg)
-                        {
-                            const float delaySec = 0.0002f + 0.0098f * (1.0f - std::log10 (std::max (20.0f, c) / 20.0f) / 3.0f);
-                            delaySamples = std::max (2.0f, delaySec * srFloat);
-                        }
+                        const float delaySamples = flg ? flgDelayLanes (share, f, l, 10, c, srFloat) : (srFloat / std::max (20.0f, c));
                         taps[l][0] = f[l]->combDelay1_.tapFor (delaySamples);
                     }
                     else
-                        for (int k = 0; k < 6; ++k)
-                            onePoleCoef (f[l]->phaserAP_[k], g[l]);
+                    {
+                        onePoleCoef (f[l]->phaserAP_[0], g[l]);
+                        const float pc = f[l]->phaserAP_[0].lastCoef;
+                        for (int k = 1; k < 6; ++k)
+                        {
+                            f[l]->phaserAP_[k].lastG = g[l];
+                            f[l]->phaserAP_[k].lastCoef = pc;
+                            f[l]->phaserAP_[k].haveCoef = true;
+                        }
+                    }
                     if (fbBand)
                     {
                         const float fLP = std::min (c * (1.0f + bwFactor[l]), srFloat * 0.49f);
@@ -655,7 +680,7 @@ public:
             {
                 // SVFTPT::process without FAT: the damping is 2 R, its division is redone when g or R change
                 const V R = vOne - V::all (0.96f) * res;
-                const V damping = V::all (2.0f) * R * vOne;
+                const V damping = V::all (2.0f) * R;
                 bool dChanged = false;
                 for (int l = 0; l < 2 && newHold; ++l)
                 {
@@ -897,18 +922,38 @@ private:
         a2 = V::sanitized (v2 + lp);
     }
 
+    /** True for filter types whose processInternal () reads the primary g = tan (pi * cutoff / sr). */
+    static bool needsPrimaryG (FilterType t) noexcept
+    {
+        switch (t)
+        {
+            case FilterType::CmbL: case FilterType::FlgL: case FilterType::CmbH: case FilterType::FlgH: case FilterType::CmbHL: case FilterType::FlgHL:
+            case FilterType::LowEQ12: case FilterType::BandEQ12: case FilterType::HighEQ12:
+            case FilterType::RingMod: case FilterType::RingModX2:
+            case FilterType::SampHold: case FilterType::SampHoldMinus:
+            case FilterType::Combs: case FilterType::Allpasses: case FilterType::Reverb:
+            case FilterType::FormantI: case FilterType::FormantII: case FilterType::FormantIII:
+            case FilterType::DJMixerXfer: case FilterType::Diffusor: case FilterType::Comb2:
+                return false;
+            default:
+                return true;
+        }
+    }
+
     /** The parameters processInternal () uses besides cutoff and resonance, clamped as it clamped them every sample: the same for a whole call. */
     struct CallParams
     {
-        float drive, var, blend, mix;
+        float drive, driveGain, var, blend, mix, oneMinusMix;
     };
     CallParams callParams() const noexcept
     {
         CallParams k;
         k.drive = std::max (0.0f, std::min (params_.drive, 1.0f));
+        k.driveGain = 1.0f + 2.5f * k.drive;
         k.var = std::max (0.0f, std::min (params_.var, 1.0f));
         k.blend = std::max (0.0f, std::min (params_.blend, 1.0f));
         k.mix = std::max (0.0f, std::min (params_.mix, 1.0f));
+        k.oneMinusMix = 1.0f - k.mix;
         return k;
     }
     /** One sample of the type; g = tanM (pi cutoff / sr) and the clamped parameters are given by the caller (computed once per cutoff and once per call). */
@@ -924,8 +969,20 @@ private:
  #define SYNTHYBOY_FILTER_INLINE inline
 #endif
     struct MemoEntry { float x = 0.0f, y = 0.0f; bool valid = false; };
+    struct DjMemo { bool valid = false; uint32_t cutBits = 0, srBits = 0; int mode = 0; float g = 0.0f; };
+    struct FormantMemo { bool valid = false; int type = -1; uint32_t cutBits = 0, varBits = 0, srBits = 0; float g1 = 0.0f, g2 = 0.0f, g3 = 0.0f; };
+    struct FlgMemo { bool valid = false; uint32_t cutBits = 0, srBits = 0; float delay = 2.0f; };
+    struct VarMemo { bool valid = false; uint32_t varBits = 0, srBits = 0; float val = 0.0f; };
     static constexpr int kMemo = 16;
-    struct MemoSet { MemoEntry tan[kMemo], pow2[kMemo], pow10[kMemo]; };
+    struct MemoSet
+    {
+        MemoEntry tan[kMemo], pow2[kMemo], pow10[kMemo];
+        MemoEntry sqrtR;
+        DjMemo dj;
+        FormantMemo formant;
+        FlgMemo flg;
+        VarMemo bandrejectR, distCombDelay;
+    };
     MemoSet ownMemo_;
     MemoSet* memo_ = &ownMemo_; // the memo this filter reads and writes: its own, or for the length of a Filter::processBoth () call the one of the other side of the pair
 public:
@@ -972,6 +1029,63 @@ private:
             e.valid = true;
         }
         return e.y;
+    }
+    SYNTHYBOY_FILTER_INLINE float sqrtRM (float R) noexcept
+    {
+        MemoEntry& e = memo_->sqrtR;
+        if (!(e.valid && e.x == R))
+        {
+            e.x = R;
+            e.y = std::sqrt (R);
+            e.valid = true;
+        }
+        return e.y;
+    }
+    SYNTHYBOY_FILTER_INLINE float flgDelaySamplesM (float cutoff, float srFloat) noexcept
+    {
+        uint32_t cb, sb;
+        std::memcpy (&cb, &cutoff, 4);
+        std::memcpy (&sb, &srFloat, 4);
+        FlgMemo& m = memo_->flg;
+        if (!(m.valid && m.cutBits == cb && m.srBits == sb))
+        {
+            const float delaySec = 0.0002f + 0.0098f * (1.0f - std::log10 (std::max (20.0f, cutoff) / 20.0f) / 3.0f);
+            m.delay = std::max (2.0f, delaySec * srFloat);
+            m.cutBits = cb;
+            m.srBits = sb;
+            m.valid = true;
+        }
+        return m.delay;
+    }
+    SYNTHYBOY_FILTER_INLINE float bandrejectRM (float var) noexcept
+    {
+        uint32_t vb;
+        std::memcpy (&vb, &var, 4);
+        VarMemo& m = memo_->bandrejectR;
+        if (!(m.valid && m.varBits == vb))
+        {
+            const float qVal = 0.2f * std::pow (75.0f, var);
+            m.val = 1.0f / (2.0f * qVal);
+            m.varBits = vb;
+            m.valid = true;
+        }
+        return m.val;
+    }
+    SYNTHYBOY_FILTER_INLINE float distCombDelayM (float var, float srFloat) noexcept
+    {
+        uint32_t vb, sb;
+        std::memcpy (&vb, &var, 4);
+        std::memcpy (&sb, &srFloat, 4);
+        VarMemo& m = memo_->distCombDelay;
+        if (!(m.valid && m.varBits == vb && m.srBits == sb))
+        {
+            const float fComb = std::max (20.0f, std::min (20.0f * std::pow (500.0f, var), srFloat * 0.49f));
+            m.val = srFloat / fComb;
+            m.varBits = vb;
+            m.srBits = sb;
+            m.valid = true;
+        }
+        return m.val;
     }
 
     double sampleRate_ = 44100.0;
@@ -1023,8 +1137,7 @@ float FilterImpl::processInternal (float in, float cutoff, float res, float g, c
     const float mix = k.mix;
 
     // Input drive
-    const float driveGain = 1.0f + 2.5f * drive;
-    const float drivenIn = softClip (driveGain * in);
+    const float drivenIn = softClip (k.driveGain * in);
 
     float rawOut = 0.0f;
 
@@ -1074,7 +1187,7 @@ float FilterImpl::processInternal (float in, float cutoff, float res, float g, c
     {
         float lp1 = 0.0f, bp1 = 0.0f, hp1 = 0.0f, notch1 = 0.0f, peak1 = 0.0f;
         float lp2 = 0.0f, bp2 = 0.0f, hp2 = 0.0f, notch2 = 0.0f, peak2 = 0.0f;
-        const float R1 = std::sqrt (R);
+        const float R1 = sqrtRM (R);
         svf1_.process (drivenIn, g, R1, var, lp1, bp1, hp1, notch1, peak1);
         svf2_.process (lp1, g, R1, var, lp2, bp2, hp2, notch2, peak2);
         rawOut = lp2;
@@ -1104,7 +1217,7 @@ float FilterImpl::processInternal (float in, float cutoff, float res, float g, c
     {
         float lp1 = 0.0f, bp1 = 0.0f, hp1 = 0.0f, notch1 = 0.0f, peak1 = 0.0f;
         float lp2 = 0.0f, bp2 = 0.0f, hp2 = 0.0f, notch2 = 0.0f, peak2 = 0.0f;
-        const float R1 = std::sqrt (R);
+        const float R1 = sqrtRM (R);
         svf1_.process (drivenIn, g, R1, var, lp1, bp1, hp1, notch1, peak1);
         svf2_.process (hp1, g, R1, var, lp2, bp2, hp2, notch2, peak2);
         rawOut = hp2;
@@ -1121,7 +1234,7 @@ float FilterImpl::processInternal (float in, float cutoff, float res, float g, c
     {
         float lp1 = 0.0f, bp1 = 0.0f, hp1 = 0.0f, notch1 = 0.0f, peak1 = 0.0f;
         float lp2 = 0.0f, bp2 = 0.0f, hp2 = 0.0f, notch2 = 0.0f, peak2 = 0.0f;
-        const float R1 = std::sqrt (R);
+        const float R1 = sqrtRM (R);
         svf1_.process (drivenIn, g, R1, var, lp1, bp1, hp1, notch1, peak1);
         svf2_.process (bp1, g, R1, var, lp2, bp2, hp2, notch2, peak2);
         rawOut = bp2;
@@ -1268,13 +1381,7 @@ float FilterImpl::processInternal (float in, float cutoff, float res, float g, c
 
         if (isComb || isFlg)
         {
-            float delaySamples = srFloat / std::max (20.0f, cutoff);
-            if (isFlg)
-            {
-                // Flanger range: 0.2 ms to 10 ms
-                const float delaySec = 0.0002f + 0.0098f * (1.0f - std::log10 (std::max (20.0f, cutoff) / 20.0f) / 3.0f);
-                delaySamples = std::max (2.0f, delaySec * srFloat);
-            }
+            const float delaySamples = isFlg ? flgDelaySamplesM (cutoff, srFloat) : (srFloat / std::max (20.0f, cutoff));
 
             const float delayed = combDelay1_.read (delaySamples);
 
@@ -1429,7 +1536,7 @@ float FilterImpl::processInternal (float in, float cutoff, float res, float g, c
         shPhase_ += cutoff / srFloat;
         if (shPhase_ >= 1.0f)
         {
-            shPhase_ -= std::floor (shPhase_);
+            shPhase_ -= (shPhase_ < 2.0f) ? 1.0f : std::floor (shPhase_);
             shHeld_ = drivenIn;
         }
         rawOut = shHeld_;
@@ -1440,7 +1547,7 @@ float FilterImpl::processInternal (float in, float cutoff, float res, float g, c
         shPhase_ += cutoff / srFloat;
         if (shPhase_ >= 1.0f)
         {
-            shPhase_ -= std::floor (shPhase_);
+            shPhase_ -= (shPhase_ < 2.0f) ? 1.0f : std::floor (shPhase_);
             shHeld_ = drivenIn;
         }
         rawOut = drivenIn - shHeld_;
@@ -1541,55 +1648,70 @@ float FilterImpl::processInternal (float in, float cutoff, float res, float g, c
     case FilterType::FormantII:
     case FilterType::FormantIII:
     {
-        // Vowel formants
-        // Normalized vowel position from cutoff: 20..20000 -> 0..4
-        const float normVowel = std::max (0.0f, std::min (std::log10 (cutoff / 20.0f) / 3.0f, 1.0f)) * 4.0f;
-        const auto vIdx = static_cast<size_t> (normVowel);
-        const float vFrac = normVowel - static_cast<float> (vIdx);
-
-        // Formant frequencies for Set 1 (A, E, I, O, U)
-        static constexpr float kF1_1[5] = { 800.0f, 400.0f, 300.0f, 500.0f, 350.0f };
-        static constexpr float kF2_1[5] = { 1200.0f, 2000.0f, 2500.0f, 900.0f, 700.0f };
-        static constexpr float kF3_1[5] = { 2500.0f, 2800.0f, 3200.0f, 2500.0f, 2400.0f };
-
-        // Set 2 (A, I, U, O)
-        static constexpr float kF1_2[5] = { 800.0f, 300.0f, 350.0f, 500.0f, 800.0f };
-        static constexpr float kF2_2[5] = { 1200.0f, 2500.0f, 700.0f, 900.0f, 1200.0f };
-        static constexpr float kF3_2[5] = { 2500.0f, 3200.0f, 2400.0f, 2500.0f, 2500.0f };
-
-        // Set 3 (Vocal tract / nasal)
-        static constexpr float kF1_3[5] = { 300.0f, 550.0f, 750.0f, 450.0f, 250.0f };
-        static constexpr float kF2_3[5] = { 900.0f, 1400.0f, 1900.0f, 1100.0f, 850.0f };
-        static constexpr float kF3_3[5] = { 2200.0f, 2500.0f, 2900.0f, 2400.0f, 2100.0f };
-
-        const float* f1Table = kF1_1;
-        const float* f2Table = kF2_1;
-        const float* f3Table = kF3_1;
-        if (type_ == FilterType::FormantII)
+        // Vowel formants (memoized on type, cutoff, var, sr — shared across stereo pair in processBoth).
+        uint32_t cb, vb, sb;
+        std::memcpy (&cb, &cutoff, 4);
+        std::memcpy (&vb, &var, 4);
+        std::memcpy (&sb, &srFloat, 4);
+        FormantMemo& fm = memo_->formant;
+        const int typeInt = static_cast<int> (type_);
+        if (!(fm.valid && fm.type == typeInt && fm.cutBits == cb && fm.varBits == vb && fm.srBits == sb))
         {
-            f1Table = kF1_2;
-            f2Table = kF2_2;
-            f3Table = kF3_2;
+            // Normalized vowel position from cutoff: 20..20000 -> 0..4
+            const float normVowel = std::max (0.0f, std::min (std::log10 (std::max (20.0f, cutoff) / 20.0f) / 3.0f, 1.0f)) * 4.0f;
+            const auto vIdx = static_cast<size_t> (normVowel);
+            const size_t i0 = std::min (vIdx, size_t (3));
+            const size_t i1 = i0 + 1;
+            // Fix endpoint jump at cutoff >= 20000 Hz (vIdx == 4 -> vFrac = 1.0f so vowel 4 is reached smoothly).
+            const float vFrac = (vIdx >= 4) ? 1.0f : (normVowel - static_cast<float> (i0));
+
+            // Formant frequencies for Set 1 (A, E, I, O, U)
+            static constexpr float kF1_1[5] = { 800.0f, 400.0f, 300.0f, 500.0f, 350.0f };
+            static constexpr float kF2_1[5] = { 1200.0f, 2000.0f, 2500.0f, 900.0f, 700.0f };
+            static constexpr float kF3_1[5] = { 2500.0f, 2800.0f, 3200.0f, 2500.0f, 2400.0f };
+
+            // Set 2 (A, I, U, O)
+            static constexpr float kF1_2[5] = { 800.0f, 300.0f, 350.0f, 500.0f, 800.0f };
+            static constexpr float kF2_2[5] = { 1200.0f, 2500.0f, 700.0f, 900.0f, 1200.0f };
+            static constexpr float kF3_2[5] = { 2500.0f, 3200.0f, 2400.0f, 2500.0f, 2500.0f };
+
+            // Set 3 (Vocal tract / nasal)
+            static constexpr float kF1_3[5] = { 300.0f, 550.0f, 750.0f, 450.0f, 250.0f };
+            static constexpr float kF2_3[5] = { 900.0f, 1400.0f, 1900.0f, 1100.0f, 850.0f };
+            static constexpr float kF3_3[5] = { 2200.0f, 2500.0f, 2900.0f, 2400.0f, 2100.0f };
+
+            const float* f1Table = kF1_1;
+            const float* f2Table = kF2_1;
+            const float* f3Table = kF3_1;
+            if (type_ == FilterType::FormantII)
+            {
+                f1Table = kF1_2;
+                f2Table = kF2_2;
+                f3Table = kF3_2;
+            }
+            else if (type_ == FilterType::FormantIII)
+            {
+                f1Table = kF1_3;
+                f2Table = kF2_3;
+                f3Table = kF3_3;
+            }
+
+            // Formant shift from Var (FORMNT: -1 to +1 octave)
+            const float shift = pow2M ((var - 0.5f) * 2.0f);
+            const float f1 = (f1Table[i0] * (1.0f - vFrac) + f1Table[i1] * vFrac) * shift;
+            const float f2 = (f2Table[i0] * (1.0f - vFrac) + f2Table[i1] * vFrac) * shift;
+            const float f3 = (f3Table[i0] * (1.0f - vFrac) + f3Table[i1] * vFrac) * shift;
+
+            fm.g1 = tanM (kPi * std::min (f1, srFloat * 0.49f) / srFloat);
+            fm.g2 = tanM (kPi * std::min (f2, srFloat * 0.49f) / srFloat);
+            fm.g3 = tanM (kPi * std::min (f3, srFloat * 0.49f) / srFloat);
+            fm.type = typeInt;
+            fm.cutBits = cb;
+            fm.varBits = vb;
+            fm.srBits = sb;
+            fm.valid = true;
         }
-        else if (type_ == FilterType::FormantIII)
-        {
-            f1Table = kF1_3;
-            f2Table = kF2_3;
-            f3Table = kF3_3;
-        }
-
-        const size_t i0 = std::min (vIdx, size_t (3));
-        const size_t i1 = i0 + 1;
-
-        // Formant shift from Var (FORMNT: -1 to +1 octave)
-        const float shift = pow2M ((var - 0.5f) * 2.0f);
-        const float f1 = (f1Table[i0] * (1.0f - vFrac) + f1Table[i1] * vFrac) * shift;
-        const float f2 = (f2Table[i0] * (1.0f - vFrac) + f2Table[i1] * vFrac) * shift;
-        const float f3 = (f3Table[i0] * (1.0f - vFrac) + f3Table[i1] * vFrac) * shift;
-
-        const float g1 = tanM (kPi * std::min (f1, srFloat * 0.49f) / srFloat);
-        const float g2_f = tanM (kPi * std::min (f2, srFloat * 0.49f) / srFloat);
-        const float g3 = tanM (kPi * std::min (f3, srFloat * 0.49f) / srFloat);
+        const float g1 = fm.g1, g2_f = fm.g2, g3 = fm.g3;
 
         const float formR = 1.0f - 0.98f * (0.3f + 0.7f * res);
         float lpA = 0.0f, bpA = 0.0f, hpA = 0.0f, nA = 0.0f, pA = 0.0f;
@@ -1606,8 +1728,7 @@ float FilterImpl::processInternal (float in, float cutoff, float res, float g, c
     case FilterType::Bandreject:
     {
         // Width controlled by Var (WIDTH: Q from 0.2 to 15.0)
-        const float qVal = 0.2f * std::pow (75.0f, var);
-        const float customR = 1.0f / (2.0f * qVal);
+        const float customR = bandrejectRM (var);
         float lp = 0.0f, bp = 0.0f, hp = 0.0f, notch = 0.0f, peak = 0.0f;
         svf1_.process (drivenIn, g, customR, 0.0f, lp, bp, hp, notch, peak);
         rawOut = notch;
@@ -1622,9 +1743,8 @@ float FilterImpl::processInternal (float in, float cutoff, float res, float g, c
         const float sign = (type_ == FilterType::DistComb1LP || type_ == FilterType::DistComb1BP) ? 1.0f : -1.0f;
         const bool isBP = (type_ == FilterType::DistComb1BP || type_ == FilterType::DistComb2BP);
 
-        // Comb frequency from Var (COMBFRQ: 20 Hz to 10 kHz)
-        const float fComb = std::max (20.0f, std::min (20.0f * std::pow (500.0f, var), srFloat * 0.49f));
-        const float delaySamples = srFloat / fComb;
+        // Comb frequency from Var (COMBFRQ: 20 Hz to 10 kHz), memoized per var & sr
+        const float delaySamples = distCombDelayM (var, srFloat);
         const float delayed = combDelay1_.read (delaySamples);
 
         float lp = 0.0f, bp = 0.0f, hp = 0.0f, notch = 0.0f, peak = 0.0f;
@@ -1686,32 +1806,53 @@ float FilterImpl::processInternal (float in, float cutoff, float res, float g, c
     case FilterType::DJMixerXfer:
     {
         // Center (cutoff ~ 1000 Hz) is flat bypass. Left = LP, Right = HP.
-        const float normC = std::log10 (std::max (20.0f, cutoff) / 20.0f) / 3.0f; // 0..1
-        if (normC < 0.48f)
+        // Memoized on (cutoff, sr) and shared across stereo pair in processBoth; hpCutoff clamped to 0.49*sr to prevent tan() wraparound at 22050 Hz.
+        uint32_t cb, sb;
+        std::memcpy (&cb, &cutoff, 4);
+        std::memcpy (&sb, &srFloat, 4);
+        DjMemo& dm = memo_->dj;
+        if (!(dm.valid && dm.cutBits == cb && dm.srBits == sb))
         {
-            // Low-pass side
-            const float lpCutoff = 20.0f * std::pow (1000.0f / 20.0f, normC / 0.48f);
-            const float lpG = tanM (kPi * lpCutoff / srFloat);
+            const float normC = std::log10 (std::max (20.0f, cutoff) / 20.0f) / 3.0f; // 0..1
+            if (normC < 0.48f)
+            {
+                const float lpCutoff = std::min (20.0f * std::pow (1000.0f / 20.0f, normC / 0.48f), srFloat * 0.49f);
+                dm.mode = -1;
+                dm.g = tanM (kPi * lpCutoff / srFloat);
+            }
+            else if (normC > 0.52f)
+            {
+                const float hpCutoff = std::min (1000.0f * std::pow (20000.0f / 1000.0f, (normC - 0.52f) / 0.48f), srFloat * 0.49f);
+                dm.mode = 1;
+                dm.g = tanM (kPi * hpCutoff / srFloat);
+            }
+            else
+            {
+                dm.mode = 0;
+                dm.g = 0.0f;
+            }
+            dm.cutBits = cb;
+            dm.srBits = sb;
+            dm.valid = true;
+        }
+        if (dm.mode < 0)
+        {
             float lp1 = 0.0f, bp1 = 0.0f, hp1 = 0.0f, notch1 = 0.0f, peak1 = 0.0f;
             float lp2 = 0.0f, bp2 = 0.0f, hp2 = 0.0f, notch2 = 0.0f, peak2 = 0.0f;
-            svf1_.process (drivenIn, lpG, R, 0.0f, lp1, bp1, hp1, notch1, peak1);
-            svf2_.process (lp1, lpG, R, 0.0f, lp2, bp2, hp2, notch2, peak2);
+            svf1_.process (drivenIn, dm.g, R, 0.0f, lp1, bp1, hp1, notch1, peak1);
+            svf2_.process (lp1, dm.g, R, 0.0f, lp2, bp2, hp2, notch2, peak2);
             rawOut = lp2;
         }
-        else if (normC > 0.52f)
+        else if (dm.mode > 0)
         {
-            // High-pass side
-            const float hpCutoff = 1000.0f * std::pow (20000.0f / 1000.0f, (normC - 0.52f) / 0.48f);
-            const float hpG = tanM (kPi * hpCutoff / srFloat);
             float lp1 = 0.0f, bp1 = 0.0f, hp1 = 0.0f, notch1 = 0.0f, peak1 = 0.0f;
             float lp2 = 0.0f, bp2 = 0.0f, hp2 = 0.0f, notch2 = 0.0f, peak2 = 0.0f;
-            svf1_.process (drivenIn, hpG, R, 0.0f, lp1, bp1, hp1, notch1, peak1);
-            svf2_.process (hp1, hpG, R, 0.0f, lp2, bp2, hp2, notch2, peak2);
+            svf1_.process (drivenIn, dm.g, R, 0.0f, lp1, bp1, hp1, notch1, peak1);
+            svf2_.process (hp1, dm.g, R, 0.0f, lp2, bp2, hp2, notch2, peak2);
             rawOut = hp2;
         }
         else
         {
-            // Flat pass-through near 1 kHz center
             rawOut = drivenIn;
         }
         break;
@@ -1824,7 +1965,7 @@ float FilterImpl::processInternal (float in, float cutoff, float res, float g, c
     }
 
     // Dry / Wet Mix
-    return (1.0f - mix) * in + mix * rawOut;
+    return k.oneMinusMix * in + mix * rawOut;
 }
 
 // ==========================================

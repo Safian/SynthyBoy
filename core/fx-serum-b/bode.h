@@ -75,6 +75,8 @@ private:
 
     // Hilbert FIR filter coefficients (Blackman-windowed anti-symmetric odd taps)
     std::array<float, kHilbertTaps> m_hilbertCoeffs {};
+    // Contiguous packed non-zero odd half-taps m_hilbertCoeffs[M + 1, M + 3, ..., M + 63]
+    std::array<float, kHilbertLatency / 2> m_hilbertOdd {};
 
     // Ring buffers for Hilbert FIR
     std::vector<float> m_histL;

@@ -69,28 +69,34 @@ void SplitterMS::merge (const float* midL, const float* midR,
     const float targetLevel = levelCache_.get (params_.levelDb);
 
     const float invN = 1.0f / static_cast<float> (n);
-    const float stepMidGain = (targetMidGain - currentMidGain_) * invN;
-    const float stepSideGain = (targetSideGain - currentSideGain_) * invN;
-    const float stepMix = (targetMix - currentMix_) * invN;
-    const float stepLevel = (targetLevel - currentLevel_) * invN;
+    float cMid = currentMidGain_;
+    float cSide = currentSideGain_;
+    float cMix = currentMix_;
+    float cLevel = currentLevel_;
+    const float stepMidGain = (targetMidGain - cMid) * invN;
+    const float stepSideGain = (targetSideGain - cSide) * invN;
+    const float stepMix = (targetMix - cMix) * invN;
+    const float stepLevel = (targetLevel - cLevel) * invN;
 
+    // Register-resident smoothers (avoids aliasing reloads against outL/outR; bit-identical to member loop).
     for (int i = 0; i < n; ++i)
     {
-        currentMidGain_ += stepMidGain;
-        currentSideGain_ += stepSideGain;
-        currentMix_ += stepMix;
-        currentLevel_ += stepLevel;
+        cMid += stepMidGain;
+        cSide += stepSideGain;
+        cMix += stepMix;
+        cLevel += stepLevel;
 
-        const float wetL = midL[i] * currentMidGain_ + sideL[i] * currentSideGain_;
-        const float wetR = midR[i] * currentMidGain_ + sideR[i] * currentSideGain_;
-        const float dryL = midL[i] + sideL[i];
-        const float dryR = midR[i] + sideR[i];
+        const float mL = midL[i], mR = midR[i], sL = sideL[i], sR = sideR[i];
+        const float wetL = mL * cMid + sL * cSide;
+        const float wetR = mR * cMid + sR * cSide;
+        const float dryL = mL + sL;
+        const float dryR = mR + sR;
 
-        const float outSampleL = dryL + (wetL - dryL) * currentMix_;
-        const float outSampleR = dryR + (wetR - dryR) * currentMix_;
+        const float outSampleL = dryL + (wetL - dryL) * cMix;
+        const float outSampleR = dryR + (wetR - dryR) * cMix;
 
-        outL[i] = flushDenormal (outSampleL * currentLevel_);
-        outR[i] = flushDenormal (outSampleR * currentLevel_);
+        outL[i] = flushDenormal (outSampleL * cLevel);
+        outR[i] = flushDenormal (outSampleR * cLevel);
     }
 
     currentMidGain_ = targetMidGain;

@@ -17,13 +17,23 @@ constexpr std::array<float, HyperDimension::kMaxUnison> kRateSpreads = {
     0.85f, 0.93f, 1.0f, 1.07f, 1.15f, 1.22f, 1.30f
 };
 
-inline float readCubicFromBuffer (const float* buf, int mask, int writeIdx, float delaySamples) noexcept
+struct CubicTap
+{
+    int dInt = 1;
+    float frac = 0.0f;
+};
+
+inline CubicTap makeCubicTap (float delaySamples) noexcept
 {
     if (delaySamples < 1.0f)
         delaySamples = 1.0f;
     const int dInt = static_cast<int> (delaySamples);
-    const float frac = delaySamples - static_cast<float> (dInt);
-    const int i0 = (writeIdx - 1 - dInt) & mask;
+    return { dInt, delaySamples - static_cast<float> (dInt) };
+}
+
+inline float readCubicTap (const float* buf, int mask, int writeIdx, const CubicTap& tap) noexcept
+{
+    const int i0 = (writeIdx - 1 - tap.dInt) & mask;
     const int im1 = (i0 + 1) & mask;
     const int i1 = (i0 - 1) & mask;
     const int i2 = (i0 - 2) & mask;
@@ -38,7 +48,12 @@ inline float readCubicFromBuffer (const float* buf, int mask, int writeIdx, floa
     const float c2 = y_m1 - 2.5f * y_0 + 2.0f * y_1 - 0.5f * y_2;
     const float c3 = 0.5f * (y_2 - y_m1) + 1.5f * (y_0 - y_1);
 
-    return ((c3 * frac + c2) * frac + c1) * frac + c0;
+    return ((c3 * tap.frac + c2) * tap.frac + c1) * tap.frac + c0;
+}
+
+inline float readCubicFromBuffer (const float* buf, int mask, int writeIdx, float delaySamples) noexcept
+{
+    return readCubicTap (buf, mask, writeIdx, makeCubicTap (delaySamples));
 }
 } // namespace
 
@@ -100,7 +115,7 @@ void HyperDimension::process (float* l, float* r, int n) noexcept
 
     const float targetHyperMix = std::clamp (params_.hyperMix, 0.0f, 1.0f);
     const float targetDimMix = std::clamp (params_.dimMix, 0.0f, 1.0f);
-    const float targetLevel = dbToGain (params_.levelDb);
+    const float targetLevel = (params_.levelDb == 0.0f) ? 1.0f : dbToGain (params_.levelDb);
 
     // Bypass check: if mix is 0 and level is unity (0 dB), output is bit-for-bit identical to dry
     const bool isBypassed = (targetHyperMix == 0.0f && targetDimMix == 0.0f && targetLevel == 1.0f
@@ -121,20 +136,25 @@ void HyperDimension::process (float* l, float* r, int n) noexcept
 
     const float hyperVoiceNorm = (unison > 0) ? (1.0f / std::sqrt (static_cast<float> (unison))) : 0.0f;
 
-    // Dimension base delays
-    const float dimBase1 = (0.0050f + 0.0120f * std::clamp (params_.dimSize, 0.0f, 1.0f)) * static_cast<float> (sampleRate_);
-    const float dimBase2 = (0.0085f + 0.0180f * std::clamp (params_.dimSize, 0.0f, 1.0f)) * static_cast<float> (sampleRate_);
-    const float dimBase3 = (0.0125f + 0.0150f * std::clamp (params_.dimSize, 0.0f, 1.0f)) * static_cast<float> (sampleRate_);
-    const float dimBase4 = (0.0175f + 0.0220f * std::clamp (params_.dimSize, 0.0f, 1.0f)) * static_cast<float> (sampleRate_);
+    // Dimension base delays (fixed for the block: pre-split int/frac once instead of 4x per sample)
+    const float srF = static_cast<float> (sampleRate_);
+    const float dimSize = std::clamp (params_.dimSize, 0.0f, 1.0f);
+    const CubicTap dimTap1 = makeCubicTap ((0.0050f + 0.0120f * dimSize) * srF);
+    const CubicTap dimTap2 = makeCubicTap ((0.0085f + 0.0180f * dimSize) * srF);
+    const CubicTap dimTap3 = makeCubicTap ((0.0125f + 0.0150f * dimSize) * srF);
+    const CubicTap dimTap4 = makeCubicTap ((0.0175f + 0.0220f * dimSize) * srF);
 
     // What depends only on the parameters, once per call (the same expressions as per sample before): the voice delays, pans and LFO increments
-    const float maxExcursion = detune * 0.003f * static_cast<float> (sampleRate_);
+    const float maxExcursion = detune * 0.003f * srF;
+    const bool hasExcursion = maxExcursion != 0.0f;
     float baseDelay[kMaxUnison] = {}, panL[kMaxUnison] = {}, panR[kMaxUnison] = {}, lfoStep[kMaxUnison] = {};
+    CubicTap baseTap[kMaxUnison];
     for (int v = 0; v < unison; ++v)
     {
         const size_t uv = static_cast<size_t> (v);
         const float vCenter = 0.012f + 0.0025f * (static_cast<float> (v) - static_cast<float> (unison - 1) * 0.5f);
-        baseDelay[uv] = vCenter * static_cast<float> (sampleRate_);
+        baseDelay[uv] = vCenter * srF;
+        baseTap[uv] = makeCubicTap (baseDelay[uv]);
         float pan = 0.0f;
         if (unison > 1)
             pan = -1.0f + 2.0f * static_cast<float> (v) / static_cast<float> (unison - 1);
@@ -148,6 +168,14 @@ void HyperDimension::process (float* l, float* r, int n) noexcept
     const bool hypActive = currentHyperMix_ != 0.0f || targetHyperMix != 0.0f; // (with unison 0 the voices add nothing, and the blend still pulls the dry signal down)
     const bool dimActive = currentDimMix_ != 0.0f || targetDimMix != 0.0f;
 
+    float* const buf = buf_.data();
+    const int mask = mask_;
+    int wr = wr_;
+    float curHyperMix = currentHyperMix_;
+    float curDimMix = currentDimMix_;
+    float curLevel = currentLevel_;
+    float dimPhase = dimLfoPhase_;
+
     for (int i = 0; i < n; ++i)
     {
         const float inL = l[i];
@@ -155,27 +183,28 @@ void HyperDimension::process (float* l, float* r, int n) noexcept
         const float monoIn = 0.5f * (inL + inR);
 
         // Advance smoothers
-        currentHyperMix_ += stepHyperMix;
-        currentDimMix_ += stepDimMix;
-        currentLevel_ += stepLevel;
+        curHyperMix += stepHyperMix;
+        curDimMix += stepDimMix;
+        curLevel += stepLevel;
 
         // The one delay line: written before the voices and the taps read it
-        buf_[static_cast<size_t> (wr_)] = monoIn;
-        wr_ = (wr_ + 1) & mask_;
+        buf[static_cast<size_t> (wr)] = monoIn;
+        wr = (wr + 1) & mask;
 
         // Process Hyper
         float hypL = 0.0f;
         float hypR = 0.0f;
 
-        if (hypActive)
+        if (hypActive && unison > 0)
         {
             for (int v = 0; v < unison; ++v)
             {
                 const size_t uv = static_cast<size_t> (v);
                 float& phase = hyperLfoPhases_[uv];
 
-                const float delaySamples = baseDelay[uv] + maxExcursion * std::sin (phase);
-                const float voiceSample = readCubicFromBuffer (buf_.data(), mask_, wr_, delaySamples);
+                const float voiceSample = hasExcursion
+                    ? readCubicFromBuffer (buf, mask, wr, baseDelay[uv] + maxExcursion * std::sin (phase))
+                    : readCubicTap (buf, mask, wr, baseTap[uv]);
 
                 // Stereo spread
                 hypL += voiceSample * panL[uv];
@@ -190,7 +219,7 @@ void HyperDimension::process (float* l, float* r, int n) noexcept
             hypL *= hyperVoiceNorm;
             hypR *= hyperVoiceNorm;
         }
-        else
+        else if (unison > 0)
         {
             for (int v = 0; v < unison; ++v)
             {
@@ -202,36 +231,39 @@ void HyperDimension::process (float* l, float* r, int n) noexcept
         }
 
         // Hyper blend
-        const float hyperOutL = hypActive ? inL + (hypL - inL) * currentHyperMix_ : inL;
-        const float hyperOutR = hypActive ? inR + (hypR - inR) * currentHyperMix_ : inR;
+        const float hyperOutL = hypActive ? inL + (hypL - inL) * curHyperMix : inL;
+        const float hyperOutR = hypActive ? inR + (hypR - inR) * curHyperMix : inR;
 
         // Process Dimension: feeds from the input signal (mono sum), which is in the delay line
         float dimL = 0.0f, dimR = 0.0f;
         if (dimActive)
         {
-            const float tap1 = readCubicFromBuffer (buf_.data(), mask_, wr_, dimBase1);
-            const float tap2 = readCubicFromBuffer (buf_.data(), mask_, wr_, dimBase2);
-            const float tap3 = readCubicFromBuffer (buf_.data(), mask_, wr_, dimBase3);
-            const float tap4 = readCubicFromBuffer (buf_.data(), mask_, wr_, dimBase4);
+            const float tap1 = readCubicTap (buf, mask, wr, dimTap1);
+            const float tap2 = readCubicTap (buf, mask, wr, dimTap2);
+            const float tap3 = readCubicTap (buf, mask, wr, dimTap3);
+            const float tap4 = readCubicTap (buf, mask, wr, dimTap4);
 
             // Slow subtle amplitude modulation
-            const float modSin = std::sin (dimLfoPhase_);
-            const float modCos = std::cos (dimLfoPhase_);
+            const float modSin = std::sin (dimPhase);
+            const float modCos = std::cos (dimPhase);
             dimL = (tap1 * (1.0f + 0.12f * modSin) - tap2 * (1.0f + 0.12f * modCos)) * 0.5f;
             dimR = (-tap3 * (1.0f - 0.12f * modSin) + tap4 * (1.0f - 0.12f * modCos)) * 0.5f;
         }
-        dimLfoPhase_ += dimLfoInc;
-        if (dimLfoPhase_ >= kTwoPi)
-            dimLfoPhase_ -= kTwoPi;
+        dimPhase += dimLfoInc;
+        if (dimPhase >= kTwoPi)
+            dimPhase -= kTwoPi;
 
         // Dimension blend
-        const float wetL = dimActive ? hyperOutL + dimL * currentDimMix_ : hyperOutL;
-        const float wetR = dimActive ? hyperOutR + dimR * currentDimMix_ : hyperOutR;
+        const float wetL = dimActive ? hyperOutL + dimL * curDimMix : hyperOutL;
+        const float wetR = dimActive ? hyperOutR + dimR * curDimMix : hyperOutR;
 
         // Apply final level
-        l[i] = flushDenormal (wetL * currentLevel_);
-        r[i] = flushDenormal (wetR * currentLevel_);
+        l[i] = flushDenormal (wetL * curLevel);
+        r[i] = flushDenormal (wetR * curLevel);
     }
+
+    wr_ = wr;
+    dimLfoPhase_ = dimPhase;
 
     currentHyperMix_ = targetHyperMix;
     currentDimMix_ = targetDimMix;

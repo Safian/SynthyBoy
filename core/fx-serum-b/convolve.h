@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "fft.h"
+#include "real_fft.h"
 
 namespace synthyboy::fx
 {
@@ -83,10 +84,13 @@ public:
     static double serumToneCornerHz (double toneKnob) noexcept;
 
 private:
+    static constexpr int kBins = kFftSize / 2 + 1;      // 129 unique real-FFT bins
+    static constexpr int kBinStride = (kBins + 3) & ~3; // 132: 4-float SIMD aligned stride (padding bins stay 0)
+
     double m_sampleRate = 48000.0;
     int m_maxBlock = 512;
 
-    Radix2FFT m_fft;
+    RealFft m_realFft;
 
     // Stored raw IR
     std::vector<float> m_rawIr;
@@ -95,14 +99,16 @@ private:
     double m_rawIrRate = 48000.0;
 
     // Active partitioned IR
-    // Head: first kPartitionSize samples (time domain FIR)
-    std::vector<float> m_headL;
-    std::vector<float> m_headR;
+    // Head: first kPartitionSize samples stored time-reversed for forward sequential SIMD dot product
+    std::vector<float> m_headRevL;
+    std::vector<float> m_headRevR;
+    int m_headStart = 0; // first index in [0, kPartitionSize] with non-zero head tap (4-aligned)
 
-    // Tail: frequency domain spectra of size kFftSize
-    std::vector<std::vector<Complex>> m_tailSpectraL;
-    std::vector<std::vector<Complex>> m_tailSpectraR;
+    // Tail: flat SoA real-FFT spectra (m_numTailPartitions * kBinStride floats each)
+    std::vector<float> m_tailSpecReL, m_tailSpecImL;
+    std::vector<float> m_tailSpecReR, m_tailSpecImR;
     int m_numTailPartitions = 0;
+    bool m_hasTail = false;
 
     // Real-time state
     // Head history circular buffer (size kPartitionSize * 2 for seamless linear access)
@@ -115,9 +121,9 @@ private:
     std::vector<float> m_blockInR;
     int m_blockPos = 0;
 
-    // Tail FFT spectrum delay line (FIFO of length m_numTailPartitions)
-    std::vector<std::vector<Complex>> m_tailFftHistL;
-    std::vector<std::vector<Complex>> m_tailFftHistR;
+    // Tail FFT spectrum delay line (flat SoA FIFO: m_numTailPartitions * kBinStride floats each)
+    std::vector<float> m_tailHistReL, m_tailHistImL;
+    std::vector<float> m_tailHistReR, m_tailHistImR;
     int m_tailFftHistHead = 0;
 
     // Tail time-domain output blocks and overlap buffer (size kPartitionSize)
@@ -126,9 +132,10 @@ private:
     std::vector<float> m_overlapL;
     std::vector<float> m_overlapR;
 
-    // Pre-allocated scratch buffers for FFT in process() (size kFftSize)
-    std::vector<Complex> m_scratchComplexIn;
-    std::vector<Complex> m_scratchComplexSum;
+    // Pre-allocated scratch buffers for RealFft in process()
+    std::vector<float> m_scratchSumRe;
+    std::vector<float> m_scratchSumIm;
+    std::vector<float> m_scratchTime;
 
     // Pre-delay buffer
     std::vector<float> m_preDelayBufL;
@@ -136,9 +143,16 @@ private:
     int m_preDelayCapacity = 0;
     int m_preDelayWritePos = 0;
 
-    // Real-time 1-pole tilt filter states
+    // Real-time 1-pole tilt filter states and cached coefficients
     float m_toneStateL = 0.0f;
     float m_toneStateR = 0.0f;
+    float m_tiltAlpha = 0.1f;
+    float m_cachedTone = 0.0f;
+    bool m_cachedSerumLaw = false;
+    bool m_toneCacheValid = false;
+    float m_cachedLowGain = 1.0f;
+    float m_cachedHighGain = 1.0f;
+    float m_cachedSerumAlpha = 0.0f;
 
     int shapeIr (std::vector<float>& irL, std::vector<float>& irR) const;
     void rebuildPartitions();
