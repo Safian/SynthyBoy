@@ -14,27 +14,32 @@
     {
       "name": "osc_a",
       "title": "Osc A",
-      "status": "MPC Key 61 hardverfelvétel · Acid Saw Reso · ARMv7 d7bda6a435b3"
+      "status": "MPC XL hardverfelvétel · EMS Squelch Bass · AArch64 17f3e282dfeb"
     },
     {
       "name": "osc_b",
       "title": "Osc B",
-      "status": "MPC Key 61 hardverfelvétel · Acid Saw Reso · ARMv7 d7bda6a435b3"
+      "status": "MPC XL hardverfelvétel · EMS Squelch Bass · AArch64 17f3e282dfeb"
     },
     {
       "name": "osc_c",
       "title": "Osc C",
-      "status": "MPC Key 61 hardverfelvétel · Acid Saw Reso · ARMv7 d7bda6a435b3"
+      "status": "MPC XL hardverfelvétel · EMS Squelch Bass · AArch64 17f3e282dfeb"
     },
     {
       "name": "osc_d",
       "title": "Osc D",
-      "status": "MPC Key 61 hardverfelvétel · Acid Saw Reso · ARMv7 d7bda6a435b3"
+      "status": "MPC XL hardverfelvétel · EMS Squelch Bass · AArch64 17f3e282dfeb"
+    },
+    {
+      "name": "sub",
+      "title": "Sub",
+      "status": "MPC XL hardverfelvétel · EMS Squelch Bass · AArch64 17f3e282dfeb"
     },
     {
       "name": "noise",
       "title": "Noise",
-      "status": "MPC Key 61 hardverfelvétel · Acid Saw Reso · ARMv7 d7bda6a435b3"
+      "status": "MPC XL hardverfelvétel · EMS Squelch Bass · AArch64 17f3e282dfeb"
     },
     {
       "name": "env",
