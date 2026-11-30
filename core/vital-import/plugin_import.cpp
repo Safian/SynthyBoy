@@ -8,7 +8,6 @@
 #include <cmath>
 #include <filesystem>
 #include <fstream>
-#include <iterator>
 #include <new>
 
 #include "vital_import_internal.h"
@@ -28,11 +27,26 @@ bool writeTextFile (const fs::path& path, const std::string& text)
 {
     std::error_code ec;
     fs::create_directories (path.parent_path(), ec);
-    std::ofstream out (path, std::ios::binary | std::ios::trunc);
-    if (! out)
+    const fs::path tmp = path.string() + ".tmp";
+    {
+        std::ofstream out (tmp, std::ios::binary | std::ios::trunc);
+        if (! out)
+            return false;
+        out.write (text.data(), static_cast<std::streamsize> (text.size()));
+        out.close();
+        if (! out.good())
+        {
+            fs::remove (tmp, ec);
+            return false;
+        }
+    }
+    fs::rename (tmp, path, ec);
+    if (ec)
+    {
+        fs::remove (tmp, ec);
         return false;
-    out.write (text.data(), static_cast<std::streamsize> (text.size()));
-    return out.good();
+    }
+    return true;
 }
 
 /** PresetStore on the user preset directory: "Bank/Name.sbpreset" and the report next to it as "Name.report.json". */
@@ -49,8 +63,18 @@ public:
             return false;
         if (srcTag.empty())
             return true;
+        const auto sz = fs::file_size (file, ec);
+        if (ec || sz == 0 || sz > (1u << 20))
+            return false;
         std::ifstream in (file, std::ios::binary);
-        const std::string text ((std::istreambuf_iterator<char> (in)), std::istreambuf_iterator<char>());
+        if (! in)
+            return false;
+        std::string text (static_cast<size_t> (sz), '\0');
+        in.read (&text[0], static_cast<std::streamsize> (sz));
+        const auto got = in.gcount();
+        if (got <= 0)
+            return false;
+        text.resize (static_cast<size_t> (got));
         return text.find (srcTag) != std::string::npos;
     }
 
@@ -158,13 +182,12 @@ VitalPluginImport importVitalFileForPlugin (const std::string& fileName, const s
             const ImportedWavetable& wt = r.wavetables.front();
             out.name = wt.name.empty() ? stem : wt.name;
             // the user library keeps the table as a 16-bit WAV like every saved table
-            std::vector<uint8_t> wav = wt.wavBytes;
-            if (wav.empty())
+            if (wt.wavBytes.empty())
             {
                 out.error = "the table has no frames";
                 return out;
             }
-            if (! store.addFile (ContentKind::wavetable, out.name, wav, out.tableRef))
+            if (! store.addFile (ContentKind::wavetable, out.name, wt.wavBytes, out.tableRef))
             {
                 out.error = "the content store refused the table";
                 return out;
@@ -197,8 +220,8 @@ VitalPluginImport importVitalFileForPlugin (const std::string& fileName, const s
 
         // a preset
         ImportResult r = importVitalPreset (bytes.data(), bytes.size(), options);
-        out.report = r.report;
         out.reportJson = r.report.toJson();
+        out.report = std::move (r.report);
         if (r.status != ImportStatus::ok)
         {
             out.error = r.error.empty() ? std::string ("the preset did not import") : r.error;

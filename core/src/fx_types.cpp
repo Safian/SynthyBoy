@@ -140,14 +140,14 @@ bool fxInstanceOfParam (size_t paramIndex, int& slot, int& number) noexcept
 {
     const Tables& t = tables();
     const int first = t.firstSlotIndex;
-    if (first < 0)
+    if (first < 0 || paramIndex < static_cast<size_t> (first))
         return false;
-    constexpr int perSlot = 4 + kFxInstanceParams;
-    const int rel = static_cast<int> (paramIndex) - first;
-    if (rel < 0 || rel >= perSlot * kNumFxInstances)
+    constexpr size_t perSlot = static_cast<size_t> (4 + kFxInstanceParams);
+    const size_t rel = paramIndex - static_cast<size_t> (first);
+    if (rel >= perSlot * static_cast<size_t> (kNumFxInstances))
         return false;
-    slot = rel / perSlot;
-    const int field = rel % perSlot;
+    slot = static_cast<int> (rel / perSlot);
+    const int field = static_cast<int> (rel % perSlot);
     number = field < 4 ? -1 : field - 4;
     return true;
 }
@@ -174,6 +174,8 @@ float fxInstancePlain (int type, int number, float normalised) noexcept
 
 void fxInstanceDefaults (int type, float* out) noexcept
 {
+    if (out == nullptr)
+        return;
     for (int k = 0; k < kFxInstanceParams; ++k)
     {
         const ParamInfo* src = fxInstanceSource (type, k);
@@ -203,6 +205,8 @@ constexpr OldRange kOldRanges[] = {
 
 void fxPoolMigrateFromV3 (double* value, bool* has, bool* derived) noexcept
 {
+    if (value == nullptr || has == nullptr || derived == nullptr)
+        return;
     const ParamInfo* table = paramTable();
     const size_t n = paramCount();
     for (size_t i = kNumKeysV3; i < n; ++i)
@@ -215,9 +219,9 @@ void fxPoolMigrateFromV3 (double* value, bool* has, bool* derived) noexcept
     for (int slot = 0; slot < kNumFxInstances; ++slot)
     {
         const FxInstanceKeys& keys = fxInstanceKeys (slot);
-        if (keys.type < 0 || ! has[keys.type])
+        if (keys.type < 0 || ! has[keys.type] || ! std::isfinite (value[keys.type]))
             continue;
-        const int type = static_cast<int> (std::lround (value[keys.type]));
+        const int type = static_cast<int> (std::lround (std::clamp (value[keys.type], 0.0, static_cast<double> (kNumFxInstanceTypes))));
         const FxTypeDescriptor& d = fxTypeDescriptor (type);
         for (int k = 0; k < d.count; ++k)
         {
@@ -237,7 +241,8 @@ void fxPoolMigrateFromV3 (double* value, bool* has, bool* derived) noexcept
             for (const OldRange& r : kOldRanges)
                 if (std::strcmp (r.key, table[source].key) == 0)
                 {
-                    const float old = r.min + std::min (1.0f, std::max (0.0f, static_cast<float> (value[index]))) * (r.max - r.min);
+                    const float norm = std::isfinite (value[index]) ? std::clamp (static_cast<float> (value[index]), 0.0f, 1.0f) : 0.0f;
+                    const float old = r.min + norm * (r.max - r.min);
                     value[index] = static_cast<double> (toNormalised (table[source], old));
                     break;
                 }

@@ -28,7 +28,10 @@ struct TimedEvent
 
 size_t framesOf (double seconds, double sampleRate) noexcept
 {
-    return seconds <= 0.0 ? 0u : static_cast<size_t> (std::llround (seconds * sampleRate));
+    if (! std::isfinite (seconds) || seconds <= 0.0 || ! std::isfinite (sampleRate) || sampleRate <= 0.0)
+        return 0u;
+    const double clamped = std::min (seconds, kMaxOfflineSeconds);
+    return static_cast<size_t> (std::llround (clamped * sampleRate));
 }
 
 void append (OfflineAudio& out, const float* l, const float* r, int n)
@@ -46,9 +49,15 @@ bool runOfflineRequest (IEngine& twin, const OfflineRequest& request, OfflineAud
     out = OfflineAudio {};
     if (! (request.sampleRate >= 8000.0 && request.sampleRate <= 384000.0) || request.steps.empty())
         return false;
+    if (! std::isfinite (request.tailSeconds))
+        return false;
     double total = std::max (0.0, request.tailSeconds);
     for (const auto& step : request.steps)
+    {
+        if (! std::isfinite (step.seconds))
+            return false;
         total += std::max (0.0, step.seconds);
+    }
     if (! (total > 0.0) || total > kMaxOfflineSeconds)
         return false;
 
@@ -65,10 +74,11 @@ bool runOfflineRequest (IEngine& twin, const OfflineRequest& request, OfflineAud
     for (const auto& o : request.overrides)
         twin.setParam (o.id, o.value);
     TransportInfo transport;
-    transport.bpm = request.bpm > 0.0 ? request.bpm : 120.0;
+    transport.bpm = (std::isfinite (request.bpm) && request.bpm > 0.0) ? std::clamp (request.bpm, 1.0, 999.0) : 120.0;
     twin.setTransport (transport);
 
     out.sampleRate = request.sampleRate;
+    out.stepStart.reserve (request.steps.size());
     out.left.reserve (static_cast<size_t> (total * request.sampleRate) + kBlock);
     out.right.reserve (out.left.capacity());
     std::vector<float> l (kBlock), r (kBlock);
@@ -88,6 +98,8 @@ bool runOfflineRequest (IEngine& twin, const OfflineRequest& request, OfflineAud
         std::vector<TimedEvent> events;
         for (const auto& note : step.notes)
         {
+            if (! std::isfinite (note.startSeconds) || ! std::isfinite (note.lengthSeconds))
+                continue;
             const int64_t on = static_cast<int64_t> (framesOf (note.startSeconds, request.sampleRate));
             if (on >= static_cast<int64_t> (stepFrames))
                 continue;
@@ -97,7 +109,7 @@ bool runOfflineRequest (IEngine& twin, const OfflineRequest& request, OfflineAud
             e.key = static_cast<int16_t> (std::clamp (note.key, 0, 127));
             e.noteId = noteId++;
             e.type = Event::NoteOn;
-            e.value = std::clamp (note.velocity, 0.0f, 1.0f);
+            e.value = std::isfinite (note.velocity) ? std::clamp (note.velocity, 0.0f, 1.0f) : 0.8f;
             events.push_back ({ on, e });
             e.type = Event::NoteOff;
             e.value = 0.0f;
@@ -135,7 +147,11 @@ bool runOfflineRequest (IEngine& twin, const OfflineRequest& request, OfflineAud
             twin.process (nullptr, 0, l.data(), r.data(), n);
             float peak = 0.0f;
             for (int i = 0; i < n; ++i)
-                peak = std::max ({ peak, std::fabs (l[static_cast<size_t> (i)]), std::fabs (r[static_cast<size_t> (i)]) });
+            {
+                const float sl = std::isfinite (l[static_cast<size_t> (i)]) ? std::fabs (l[static_cast<size_t> (i)]) : 0.0f;
+                const float sr = std::isfinite (r[static_cast<size_t> (i)]) ? std::fabs (r[static_cast<size_t> (i)]) : 0.0f;
+                peak = std::max (peak, std::max (sl, sr));
+            }
             append (out, l.data(), r.data(), n);
             done += static_cast<size_t> (n);
             silentRun = peak < kSilent ? silentRun + static_cast<size_t> (n) : 0;

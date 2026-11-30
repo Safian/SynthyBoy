@@ -20,6 +20,7 @@ constexpr char kTunComment = ';';
 enum class TunSection
 {
     none,
+    information,
     tuning,
     exactTuning,
     functionalTuning,
@@ -36,6 +37,8 @@ ParseResult parseTun (const char* text, size_t size, Tuning& out) noexcept
     if (size > kMaxTuningFileSize)
         return { ParseError::tooLarge, 0, "Input exceeds maximum size limit" };
 
+    try
+    {
     const auto lines = detail::splitLines (text, size);
     if (lines.empty())
         return { ParseError::emptyInput, 0, "Input contains no lines" };
@@ -87,9 +90,29 @@ ParseResult parseTun (const char* text, size_t size, Tuning& out) noexcept
                 section = TunSection::functionalTuning;
                 hasSeenValidSection = true;
             }
+            else if (secName == "information" || secName == "info")
+            {
+                section = TunSection::information;
+            }
             else
             {
                 section = TunSection::other;
+            }
+            continue;
+        }
+
+        if (section == TunSection::information)
+        {
+            const size_t eqPos = line.find ('=');
+            if (eqPos != std::string::npos)
+            {
+                const std::string key = detail::toLower (detail::trim (line.substr (0, eqPos)));
+                if (key == "name")
+                {
+                    const std::string val = detail::trim (line.substr (eqPos + 1));
+                    if (! val.empty())
+                        tuningName = val;
+                }
             }
             continue;
         }
@@ -170,6 +193,11 @@ ParseResult parseTun (const char* text, size_t size, Tuning& out) noexcept
     temp.setDirectFrequencies (table, tuningName);
     out = std::move (temp);
     return { ParseError::ok, 0, "Success" };
+    }
+    catch (...)
+    {
+        return { ParseError::tooLarge, 0, "Out of memory while parsing .tun" };
+    }
 }
 
 ParseResult Tuning::loadTun (const char* text, size_t size) noexcept

@@ -72,9 +72,15 @@ bool Wavetable::moveFrame(size_t fromIndex, size_t toIndex)
 {
     if (fromIndex >= frames_.size() || toIndex >= frames_.size() || fromIndex == toIndex)
         return false;
-    Frame f = frames_[fromIndex];
-    frames_.erase(frames_.begin() + static_cast<std::ptrdiff_t>(fromIndex));
-    frames_.insert(frames_.begin() + static_cast<std::ptrdiff_t>(toIndex), f);
+    const auto first = frames_.begin();
+    if (fromIndex < toIndex)
+        std::rotate(first + static_cast<std::ptrdiff_t>(fromIndex),
+                    first + static_cast<std::ptrdiff_t>(fromIndex + 1),
+                    first + static_cast<std::ptrdiff_t>(toIndex + 1));
+    else
+        std::rotate(first + static_cast<std::ptrdiff_t>(toIndex),
+                    first + static_cast<std::ptrdiff_t>(fromIndex),
+                    first + static_cast<std::ptrdiff_t>(fromIndex + 1));
     return true;
 }
 

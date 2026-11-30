@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <vector>
 
 #include "synthyboy/wavetable_render.h"
@@ -125,11 +126,12 @@ constexpr double kDbFloor = -90.0;
 
 void dbProfile (const float* frame, double* out)
 {
-    std::vector<float> n (frame, frame + kN);
-    normalise (n.data()); // SPEC-GAP: the design does not say whether the compared frames are level normalised; they are, so that the
-                          // distance measures the spectral shape
+    float n[kN];
+    std::memcpy (n, frame, sizeof (n));
+    normalise (n); // SPEC-GAP: the design does not say whether the compared frames are level normalised; they are, so that the
+                   // distance measures the spectral shape
     double mag[kDistHarmonics + 1];
-    wtrender::harmonicMagnitudes (n.data(), kDistHarmonics, mag);
+    wtrender::harmonicMagnitudes (n, kDistHarmonics, mag);
     for (int k = 1; k <= kDistHarmonics; ++k)
         out[k - 1] = std::max (kDbFloor, 20.0 * std::log10 (mag[k] + 1.0e-12));
 }
@@ -216,6 +218,11 @@ void builtinLfoShape (int shape, float* out) noexcept
 
 int nearestBuiltinWavetable (const float* frames, int numFrames, double& distance)
 {
+    if (frames == nullptr || numFrames < 1)
+    {
+        distance = 0.0;
+        return 0;
+    }
     double mine[5][kDistHarmonics];
     for (int p = 0; p < 5; ++p)
     {
@@ -244,45 +251,74 @@ int nearestBuiltinWavetable (const float* frames, int numFrames, double& distanc
 
 int matchBuiltinSingleCycle (const float* frames, int numFrames, bool allowSawDown)
 {
-    if (numFrames < 1)
+    if (frames == nullptr || numFrames < 1)
         return -1;
     for (int f = 1; f < numFrames; ++f)
     {
-        double m = 0.0;
+        const float* const row = frames + static_cast<size_t> (f) * kN;
         for (int i = 0; i < kN; ++i)
-            m = std::max (m, static_cast<double> (std::fabs (frames[static_cast<size_t> (f) * kN + static_cast<size_t> (i)] - frames[i])));
-        if (m > 1.0e-4)
-            return -1;
+            if (std::fabs (row[i] - frames[i]) > 1.0e-4f)
+                return -1;
     }
     constexpr int kCompare = 40; // SPEC-GAP: compared up to harmonic 40: a table sampled naively (half a sample of phase offset, Gibbs ripple) must still match
-    std::vector<float> a (frames, frames + kN);
-    normalise (a.data());
-    std::vector<double> ac (kCompare + 1), as (kCompare + 1), bc (kCompare + 1), bs (kCompare + 1);
-    wtrender::analyzeHarmonics (a.data(), kCompare, ac.data(), as.data());
-    std::vector<float> ref (kN);
+    // Precompute the 6 unit-energy normalized reference spectra once (saves 6x 1023-harmonic synthesis + analysis per imported wavetable).
+    static const struct SingleCycleRefs
+    {
+        double c[6][kCompare + 1];
+        double s[6][kCompare + 1];
+        double den[6];
+        SingleCycleRefs()
+        {
+            float ref[kN];
+            for (int t = 0; t < 6; ++t)
+            {
+                double bc[kCompare + 1] = {}, bs[kCompare + 1] = {};
+                builtinWavetableFrame (t == 5 ? 13 : t, 0.0, ref);   // candidate 5 is Saw Down (slot 13)
+                wtrender::analyzeHarmonics (ref, kCompare, bc, bs);
+                double eb = 0.0;
+                for (int k = 1; k <= kCompare; ++k)
+                    eb += bc[k] * bc[k] + bs[k] * bs[k];
+                const double gb = eb > 0.0 ? 1.0 / std::sqrt (eb) : 0.0;
+                double d = 0.0;
+                c[t][0] = s[t][0] = 0.0;
+                for (int k = 1; k <= kCompare; ++k)
+                {
+                    c[t][k] = bc[k] * gb;
+                    s[t][k] = bs[k] * gb;
+                    d += c[t][k] * c[t][k] + s[t][k] * s[t][k];
+                }
+                den[t] = d;
+            }
+        }
+    } refs;
+    float a[kN];
+    std::memcpy (a, frames, sizeof (a));
+    normalise (a);
+    double ac[kCompare + 1] = {}, as[kCompare + 1] = {};
+    wtrender::analyzeHarmonics (a, kCompare, ac, as);
+    // SPEC-GAP: the level is not part of the comparison (a band limited reference has Gibbs overshoot, so a peak normalised naive table
+    // would differ by its level alone): both coefficient vectors are scaled to unit energy over the compared harmonics.
+    double ea = 0.0;
+    for (int k = 1; k <= kCompare; ++k)
+        ea += ac[k] * ac[k] + as[k] * as[k];
+    const double ga = ea > 0.0 ? 1.0 / std::sqrt (ea) : 0.0;
+    for (int k = 1; k <= kCompare; ++k)
+    {
+        ac[k] *= ga;
+        as[k] *= ga;
+    }
     int best = -1;
     double bestErr = 0.01;
-    for (int t = 0; t < (allowSawDown ? 6 : 5); ++t)
+    const int count = allowSawDown ? 6 : 5;
+    for (int t = 0; t < count; ++t)
     {
-        builtinWavetableFrame (t == 5 ? 13 : t, 0.0, ref.data());   // candidate 5 is Saw Down (slot 13)
-        wtrender::analyzeHarmonics (ref.data(), kCompare, bc.data(), bs.data());
-        // SPEC-GAP: the level is not part of the comparison (a band limited reference has Gibbs overshoot, so a peak normalised naive table
-        // would differ by its level alone): both coefficient vectors are scaled to unit energy over the compared harmonics.
-        double ea = 0.0, eb = 0.0;
+        double num = 0.0;
         for (int k = 1; k <= kCompare; ++k)
         {
-            ea += ac[static_cast<size_t> (k)] * ac[static_cast<size_t> (k)] + as[static_cast<size_t> (k)] * as[static_cast<size_t> (k)];
-            eb += bc[static_cast<size_t> (k)] * bc[static_cast<size_t> (k)] + bs[static_cast<size_t> (k)] * bs[static_cast<size_t> (k)];
-        }
-        const double ga = ea > 0.0 ? 1.0 / std::sqrt (ea) : 0.0, gb = eb > 0.0 ? 1.0 / std::sqrt (eb) : 0.0;
-        double num = 0.0, den = 0.0;
-        for (int k = 1; k <= kCompare; ++k)
-        {
-            const double dc = ac[static_cast<size_t> (k)] * ga - bc[static_cast<size_t> (k)] * gb, ds = as[static_cast<size_t> (k)] * ga - bs[static_cast<size_t> (k)] * gb;
+            const double dc = ac[k] - refs.c[t][k], ds = as[k] - refs.s[t][k];
             num += dc * dc + ds * ds;
-            den += (bc[static_cast<size_t> (k)] * gb) * (bc[static_cast<size_t> (k)] * gb) + (bs[static_cast<size_t> (k)] * gb) * (bs[static_cast<size_t> (k)] * gb);
         }
-        const double err = den > 0.0 ? std::sqrt (num / den) : 1.0;
+        const double err = refs.den[t] > 0.0 ? std::sqrt (num / refs.den[t]) : 1.0;
         if (err <= bestErr)
         {
             bestErr = err;
@@ -294,15 +330,32 @@ int matchBuiltinSingleCycle (const float* frames, int numFrames, bool allowSawDo
 
 int matchBuiltinLfoShape (const float* s, int& nearest, double& error)
 {
-    float ref[kLfoRefSamples];
+    if (s == nullptr)
+    {
+        nearest = 0;
+        error = 0.0;
+        return -1;
+    }
+    static const struct LfoRefs
+    {
+        float ref[kBuiltinLfoShapes][kLfoRefSamples];
+        LfoRefs() noexcept
+        {
+            for (int shape = 0; shape < kBuiltinLfoShapes; ++shape)
+                builtinLfoShape (shape, ref[shape]);
+        }
+    } refs;
     nearest = 0;
     error = 1.0e300;
     for (int shape = 0; shape < kBuiltinLfoShapes; ++shape)
     {
-        builtinLfoShape (shape, ref);
+        const float* const r = refs.ref[shape];
         double sum = 0.0;
         for (int i = 0; i < kLfoRefSamples; ++i)
-            sum += (static_cast<double> (s[i]) - ref[i]) * (static_cast<double> (s[i]) - ref[i]);
+        {
+            const double d = static_cast<double> (s[i]) - r[i];
+            sum += d * d;
+        }
         const double e = std::sqrt (sum / kLfoRefSamples); // values span 0..1: the RMS error is relative to full scale
         if (e < error)
         {

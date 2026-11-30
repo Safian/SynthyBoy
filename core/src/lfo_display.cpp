@@ -55,7 +55,8 @@ bool LfoDisplay::compute (const ParamValues& values, const StateContent* content
     const int dir = static_cast<int> (P (li.direction) + 0.5f);
     const bool smooth = P (li.smooth) >= 0.5f;
     const float half = 0.2f * P (li.smoothTime) * 0.001f;
-    const float rate = own::lfoRateHz (sync, P (li.rate), static_cast<int> (P (li.division) + 0.5f), r.bpm, 440.0f, 60.0f, P (li.keyTranspose), P (li.keyTune));
+    const double bpm = (std::isfinite (r.bpm) && r.bpm >= 1.0) ? r.bpm : 120.0;
+    const float rate = own::lfoRateHz (sync, P (li.rate), static_cast<int> (P (li.division) + 0.5f), bpm, 440.0f, 60.0f, P (li.keyTranspose), P (li.keyTune));
 
     own::CompiledShape custom;
     bool haveCustom = false;
@@ -82,24 +83,27 @@ bool LfoDisplay::compute (const ParamValues& values, const StateContent* content
             default: return x + knob;
         }
     };
-    auto laneAt = [&] (float x) // -1 .. 1
+    auto laneAt = [&] (float x) noexcept // -1 .. 1
     {
         const float u = positionAt (x) + stereo;
-        return 2.0f * own::lfoShapeAt (shape, u, wrap, swing, dir, haveCustom ? &custom : nullptr, src, scratch, 0u) - 1.0f;
+        const float v = 2.0f * own::lfoShapeAt (shape, u, wrap, swing, dir, haveCustom ? &custom : nullptr, src, scratch, 0u) - 1.0f;
+        return std::isfinite (v) ? v : 0.0f;
     };
 
     // the smoothing runs in time: the picture of it needs the rate. In the key follow sync (4) the rate is the note's (the engine computes it per voice from the key), so there is no rate the picture could be drawn at:
     // it shows the SHAPE (the picture used to apply the smoothing at the rate of a made-up note, which rounded a cycle of a few ms into a small shifted wave at 45 % of the height)
-    const bool filtered = smooth && half >= 0.0002f && rate > 0.0f && sync != 4;
-    if (!filtered)
+    const bool filtered = smooth && half >= 0.0002f && std::isfinite (rate) && rate > 0.0f && sync != 4;
+    if (! filtered)
     {
+        const float invN = 1.0f / static_cast<float> (n - 1);
         for (int i = 0; i < n; ++i)
-            out[i] = laneAt (static_cast<float> (i) / static_cast<float> (n - 1));
+            out[i] = laneAt (static_cast<float> (i) * invN);
         return true;
     }
     // the one pole smoothing in time: steps of dt = 1 / (rate * steps per cycle), cycles run one after the other (the free types), the last one is shown
     const int stepsPerCycle = kSubSteps * (n - 1);
-    const float dt = 1.0f / (rate * static_cast<float>(stepsPerCycle));
+    const float invSteps = 1.0f / static_cast<float> (stepsPerCycle);
+    const float dt = invSteps / rate;
     const float k = 1.0f - std::exp2 (-dt / half);
     const int cycles = wrap ? kCycles : 1;
     float state = 0.0f;
@@ -110,12 +114,9 @@ bool LfoDisplay::compute (const ParamValues& values, const StateContent* content
         {
             if (s == stepsPerCycle && c + 1 < cycles)
                 break; // the first step of the next cycle is this position
-            const float x = static_cast<float> (s) / static_cast<float> (stepsPerCycle);
-            const float target = laneAt (wrap ? x : x);
-            if (c == 0 && s == 0)
-                state = state + (target - state) * k; // the voice's first period already moves towards the shape
-            else
-                state += (target - state) * k;
+            const float x = static_cast<float> (s) * invSteps;
+            const float target = laneAt (x);
+            state += (target - state) * k; // the voice's first period already moves towards the shape
             prevY = state;
             if (c == cycles - 1 && s % kSubSteps == 0 && outIdx < n)
                 out[outIdx++] = prevY;

@@ -5,11 +5,11 @@
 #include "synthyboy/preferences.h"
 
 #include <cctype>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
-#include <iterator>
 
 #include "synthyboy/params.h"
 #include "synthyboy/shell_features.h"
@@ -59,6 +59,26 @@ struct Cursor
         }
         if (p >= end) return false;
         ++p;
+        return true;
+    }
+    /** Parses a decimal integer strictly bounded by `end` (safe on non-null-terminated buffers). */
+    bool integer (int& out) noexcept
+    {
+        ws();
+        if (p >= end) return false;
+        const char* start = p;
+        bool neg = false;
+        if (*p == '-') { neg = true; ++p; }
+        else if (*p == '+') { ++p; }
+        if (p >= end || ! std::isdigit (static_cast<unsigned char> (*p))) { p = start; return false; }
+        long long acc = 0;
+        while (p < end && std::isdigit (static_cast<unsigned char> (*p)))
+        {
+            if (acc < 1000000000LL)
+                acc = acc * 10 + (*p - '0');
+            ++p;
+        }
+        out = static_cast<int> (neg ? -acc : acc);
         return true;
     }
     /** Skips one value of any kind. */
@@ -125,9 +145,18 @@ bool readFile (const std::filesystem::path& path, std::string& text)
         std::error_code ec;
         if (! std::filesystem::is_regular_file (path, ec))
             return false;
+        const auto sz = std::filesystem::file_size (path, ec);
+        if (ec || sz == 0 || sz > kMaxFileBytes)
+            return false;
         std::ifstream in (path, std::ios::binary);
-        text.assign ((std::istreambuf_iterator<char> (in)), std::istreambuf_iterator<char>());
-        return ! text.empty() && text.size() <= kMaxFileBytes;
+        if (! in)
+            return false;
+        text.resize (static_cast<size_t> (sz));
+        in.read (&text[0], static_cast<std::streamsize> (sz));
+        const auto got = in.gcount();
+        if (got <= 0) { text.clear(); return false; }
+        text.resize (static_cast<size_t> (got));
+        return true;
     }
     catch (...)
     {
@@ -140,8 +169,10 @@ void putString (std::string& s, const std::string& text)
     s += '"';
     for (const char c : text)
     {
-        if (c == '"' || c == '\\') s += '\\';
-        s += c;
+        const unsigned char u = static_cast<unsigned char> (c);
+        if (c == '"' || c == '\\') { s += '\\'; s += c; }
+        else if (u < 0x20) { char esc[8]; std::snprintf (esc, sizeof esc, "\\u%04x", static_cast<unsigned> (u)); s += esc; }
+        else s += c;
     }
     s += '"';
 }
@@ -290,7 +321,7 @@ int parseMidiMap (const char* data, size_t size, std::vector<std::pair<int, std:
                                     std::string member;
                                     if (! c.string (member) || ! c.eat (':')) return -1;
                                     c.ws();
-                                    if (member == "cc") { char* e = nullptr; cc = static_cast<int> (std::strtol (c.p, &e, 10)); if (e == c.p) return -1; c.p = e; }
+                                    if (member == "cc") { if (! c.integer (cc)) return -1; }
                                     else if (member == "key") { if (! c.string (k)) return -1; }
                                     else if (! c.skip()) return -1;
                                     if (c.eat (',')) continue;

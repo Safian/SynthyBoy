@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <cstdio>
 #include <new>
 
@@ -52,6 +53,11 @@ std::string safeFileName (const std::string& text, const std::string& fallback)
         if (s.size() >= 80)
             break;
     }
+    // Never leave a truncated UTF-8 multibyte sequence at the 80-byte cut.
+    while (! s.empty() && (static_cast<unsigned char> (s.back()) & 0xC0u) == 0x80u)
+        s.pop_back();
+    if (! s.empty() && static_cast<unsigned char> (s.back()) >= 0xC0u)
+        s.pop_back();
     while (! s.empty() && (s.front() == '.' || s.front() == ' '))
         s.erase (s.begin());
     while (! s.empty() && (s.back() == '.' || s.back() == ' '))
@@ -130,9 +136,10 @@ std::string serializeImportedLfoShape (const ImportedLfoShape& shape)
     for (size_t i = 0; i < shape.points.size(); ++i)
     {
         char buf[96];
-        const float power = std::max (-20.0f, std::min (20.0f, shape.points[i][2]));
-        std::snprintf (buf, sizeof buf, "%s{\"x\":%.9g,\"y\":%.9g,\"power\":%.9g}", i > 0 ? "," : "", static_cast<double> (shape.points[i][0]),
-                       static_cast<double> (shape.points[i][1]), static_cast<double> (power));
+        const double px = std::isfinite (shape.points[i][0]) ? static_cast<double> (shape.points[i][0]) : 0.0;
+        const double py = std::isfinite (shape.points[i][1]) ? static_cast<double> (shape.points[i][1]) : 0.0;
+        const double pw = std::isfinite (shape.points[i][2]) ? static_cast<double> (std::max (-20.0f, std::min (20.0f, shape.points[i][2]))) : 0.0;
+        std::snprintf (buf, sizeof buf, "%s{\"x\":%.9g,\"y\":%.9g,\"power\":%.9g}", i > 0 ? "," : "", px, py, pw);
         s += buf;
     }
     s += "]}";
@@ -222,23 +229,23 @@ BatchRow importVitalDocument (const std::string& source, const std::string& file
         std::string fileStem = safeFileName (meta.name, stem);
 
         // the store is asked with the path inside the store, without the extension ("Bank/Name"), so two banks may hold the same name
-        const auto taken = [&] (const std::string& stem, const std::string& tag) { return presets.exists (joinPath (folder, stem), tag); };
-        if (taken (fileStem, srcTag) && batch.duplicate != BatchOptions::replace)
+        if (batch.duplicate != BatchOptions::replace)
         {
-            row.outcome = BatchOutcome::skippedSame;
-            row.relPath = joinPath (folder, fileStem + ".sbpreset");
-            return row;
-        }
-        if (taken (fileStem, {}) && ! taken (fileStem, srcTag))
-        {
-            if (batch.duplicate == BatchOptions::ask)
+            const auto taken = [&] (const std::string& stem, const std::string& tag) { return presets.exists (joinPath (folder, stem), tag); };
+            if (taken (fileStem, {}))
             {
-                row.outcome = BatchOutcome::needsDecision;
-                row.relPath = joinPath (folder, fileStem + ".sbpreset");
-                return row;
-            }
-            if (batch.duplicate != BatchOptions::replace) // skipSame and keepBoth: nothing of the other preset is lost
-            {
+                if (taken (fileStem, srcTag))
+                {
+                    row.outcome = BatchOutcome::skippedSame;
+                    row.relPath = joinPath (folder, fileStem + ".sbpreset");
+                    return row;
+                }
+                if (batch.duplicate == BatchOptions::ask)
+                {
+                    row.outcome = BatchOutcome::needsDecision;
+                    row.relPath = joinPath (folder, fileStem + ".sbpreset");
+                    return row;
+                }
                 const std::string base = fileStem;
                 for (int n = 2; n < 10000 && taken (fileStem, {}); ++n)
                     fileStem = base + " (" + std::to_string (n) + ")";

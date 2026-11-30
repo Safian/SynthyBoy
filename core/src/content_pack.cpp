@@ -68,12 +68,16 @@ public:
         bool hasKind = false;
         bool hasRequires = false;
         bool hasFiles = false;
+        bool closed = false;
 
         while (p < end)
         {
             skipWs();
             if (consume ('}'))
+            {
+                closed = true;
                 break;
+            }
 
             char key[64];
             bool truncated = false;
@@ -154,11 +158,14 @@ public:
             if (consume (','))
                 continue;
             if (consume ('}'))
+            {
+                closed = true;
                 break;
+            }
             return false;
         }
 
-        return hasId && hasVersion && hasSchema && hasLicense && hasAttribution && hasKind && hasRequires && hasFiles;
+        return closed && hasId && hasVersion && hasSchema && hasLicense && hasAttribution && hasKind && hasRequires && hasFiles;
     }
 
 private:
@@ -204,6 +211,23 @@ private:
             ++p;
         }
         out = static_cast<int> (neg ? -v : v);
+        return true;
+    }
+
+    bool parseSize (size_t& out) noexcept
+    {
+        skipWs();
+        if (p >= end || *p < '0' || *p > '9') return false;
+        uint64_t v = 0;
+        constexpr uint64_t kMaxFileSize = 4ull * 1024ull * 1024ull * 1024ull;
+        while (p < end && *p >= '0' && *p <= '9')
+        {
+            const uint64_t d = static_cast<uint64_t> (*p - '0');
+            if (v > (kMaxFileSize - d) / 10ull) return false;
+            v = v * 10ull + d;
+            ++p;
+        }
+        out = static_cast<size_t> (v);
         return true;
     }
 
@@ -345,9 +369,9 @@ private:
                 }
                 else if (std::strcmp (k, "size") == 0)
                 {
-                    int sz = 0;
-                    if (! parseInt (sz)) return false;
-                    f.size = static_cast<size_t> (sz >= 0 ? sz : 0);
+                    size_t sz = 0;
+                    if (! parseSize (sz)) return false;
+                    f.size = sz;
                 }
                 else if (std::strcmp (k, "category") == 0 || std::strcmp (k, "title") == 0)
                 {
@@ -399,9 +423,20 @@ bool parseContentPackManifest (const void* data, size_t size, ContentPackInfo& o
     if (data == nullptr || size == 0 || size > kMaxManifestBytes)
         return false;
 
-    const char* b = static_cast<const char*> (data);
-    ManifestParser parser (b, b + size);
-    return parser.parse (out);
+    try
+    {
+        ContentPackInfo parsed;
+        const char* b = static_cast<const char*> (data);
+        ManifestParser parser (b, b + size);
+        if (! parser.parse (parsed))
+            return false;
+        out = std::move (parsed);
+        return true;
+    }
+    catch (...)
+    {
+        return false;
+    }
 }
 
 std::string serializeContentPackManifest (const ContentPackInfo& info)
@@ -544,39 +579,34 @@ void ContentRegistry::rescanPacks()
         if (! std::filesystem::exists (root, ec) || ! std::filesystem::is_directory (root, ec))
             continue;
 
-        // Check if root itself is a pack
-        std::filesystem::path manifestPath = root / "contentpack.json";
-        if (std::filesystem::exists (manifestPath, ec))
+        auto tryLoadManifest = [this] (const std::filesystem::path& manifestPath)
         {
+            std::error_code fec;
+            if (! std::filesystem::is_regular_file (manifestPath, fec))
+                return;
+            const auto fsize = std::filesystem::file_size (manifestPath, fec);
+            if (fec || fsize == 0 || fsize > kMaxManifestBytes)
+                return;
             std::ifstream file (manifestPath.string(), std::ios::binary);
-            if (file)
-            {
-                std::string content ((std::istreambuf_iterator<char> (file)), std::istreambuf_iterator<char>());
-                ContentPackInfo info;
-                if (parseContentPackManifest (content.data(), content.size(), info))
-                    packs_.push_back (std::move (info));
-            }
-        }
+            if (! file)
+                return;
+            std::string content (static_cast<size_t> (fsize), '\0');
+            if (! file.read (content.data(), static_cast<std::streamsize> (fsize)))
+                return;
+            ContentPackInfo info;
+            if (parseContentPackManifest (content.data(), content.size(), info))
+                packs_.push_back (std::move (info));
+        };
+
+        // Check if root itself is a pack
+        tryLoadManifest (root / "contentpack.json");
 
         // Check subdirectories
         for (const auto& sub : std::filesystem::directory_iterator (root, ec))
         {
             if (ec) break;
             if (sub.is_directory (ec))
-            {
-                std::filesystem::path subManifest = sub.path() / "contentpack.json";
-                if (std::filesystem::exists (subManifest, ec))
-                {
-                    std::ifstream file (subManifest.string(), std::ios::binary);
-                    if (file)
-                    {
-                        std::string content ((std::istreambuf_iterator<char> (file)), std::istreambuf_iterator<char>());
-                        ContentPackInfo info;
-                        if (parseContentPackManifest (content.data(), content.size(), info))
-                            packs_.push_back (std::move (info));
-                    }
-                }
-            }
+                tryLoadManifest (sub.path() / "contentpack.json");
         }
     }
 }

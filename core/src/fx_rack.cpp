@@ -41,9 +41,22 @@ const Tables& tables() noexcept
     return t;
 }
 
+inline int safeRound (float v) noexcept
+{
+    return std::isfinite (v) ? static_cast<int> (std::lround (std::clamp (v, -1.0e6f, 1.0e6f))) : 0;
+}
+
+inline bool validItem (FxRackItem item) noexcept
+{
+    return item.pool ? (item.index >= 0 && item.index < kNumFxInstances) : (item.index >= 0 && item.index < kNumFxSlots);
+}
+
 int moduleRack (const float* plain, int module) noexcept
 {
-    int rack = static_cast<int> (std::lround (plain[tables().rack[module]]));
+    if (plain == nullptr || module < 0 || module >= kNumFxSlots)
+        return 0;
+    const int idx = tables().rack[module];
+    int rack = idx >= 0 ? safeRound (plain[idx]) : 0;
     rack = std::clamp (rack, 0, kNumFxRacks - 1);
     if (module >= 13 && rack >= 3)
         rack = 0; // a splitter cannot sit in the band of another splitter (the engine does the same)
@@ -178,6 +191,8 @@ const std::array<int, 3 * kNumFxSlots + 4 * kNumFxInstances>& fxRackStructureInd
 FxRacks fxRacks (const float* plain) noexcept
 {
     FxRacks out;
+    if (plain == nullptr)
+        return out;
     int at[kNumFxSlots];
     repairedOrder (plain, at);
     for (int q = 0; q < kNumFxSlots; ++q)
@@ -189,10 +204,10 @@ FxRacks fxRacks (const float* plain) noexcept
     for (int s = 0; s < kNumFxInstances; ++s)
     {
         const FxInstanceKeys& k = fxInstanceKeys (s);
-        if (static_cast<int> (std::lround (plain[k.type])) == kFxTypeNone)
+        if (k.type < 0 || safeRound (plain[k.type]) == kFxTypeNone)
             continue;
-        const int rack = std::clamp (static_cast<int> (std::lround (plain[k.rack])), 0, kNumPoolRacks - 1);
-        entries[static_cast<size_t> (rack)].push_back ({ static_cast<int> (std::lround (plain[k.order])), 1, s });
+        const int rack = std::clamp (safeRound (plain[k.rack]), 0, kNumPoolRacks - 1);
+        entries[static_cast<size_t> (rack)].push_back ({ safeRound (plain[k.order]), 1, s });
     }
     for (int r = 0; r < kNumFxRacks; ++r)
     {
@@ -206,33 +221,47 @@ FxRacks fxRacks (const float* plain) noexcept
 
 int fxItemRack (const float* plain, FxRackItem item) noexcept
 {
+    if (plain == nullptr || ! validItem (item))
+        return 0;
     if (item.pool)
-        return std::clamp (static_cast<int> (std::lround (plain[fxInstanceKeys (item.index).rack])), 0, kNumPoolRacks - 1);
+        return std::clamp (safeRound (plain[fxInstanceKeys (item.index).rack]), 0, kNumPoolRacks - 1);
     return moduleRack (plain, item.index);
 }
 
 bool fxItemOn (const float* plain, FxRackItem item) noexcept
 {
-    return plain[item.pool ? fxInstanceKeys (item.index).on : tables().on[item.index]] > 0.5f;
+    if (plain == nullptr || ! validItem (item))
+        return false;
+    const int idx = item.pool ? fxInstanceKeys (item.index).on : tables().on[item.index];
+    return idx >= 0 && plain[idx] > 0.5f;
 }
 
 int fxItemType (const float* plain, FxRackItem item) noexcept
 {
+    if (plain == nullptr || ! validItem (item))
+        return kFxTypeNone;
     if (item.pool)
-        return std::clamp (static_cast<int> (std::lround (plain[fxInstanceKeys (item.index).type])), 0, kNumFxInstanceTypes - 1);
+        return std::clamp (safeRound (plain[fxInstanceKeys (item.index).type]), 0, kNumFxInstanceTypes - 1);
     return item.index < 13 ? item.index + 1 : kFxTypeNone; // the splitters have no type of the pool
 }
 
 const char* fxItemName (const float* plain, FxRackItem item) noexcept
 {
+    if (! validItem (item))
+        return "None";
     return item.pool ? fxTypeName (fxItemType (plain, item)) : kModuleName[item.index];
 }
 
 int fxFirstFreeSlot (const float* plain) noexcept
 {
+    if (plain == nullptr)
+        return -1;
     for (int s = 0; s < kNumFxInstances; ++s)
-        if (static_cast<int> (std::lround (plain[fxInstanceKeys (s).type])) == kFxTypeNone)
+    {
+        const int idx = fxInstanceKeys (s).type;
+        if (idx >= 0 && safeRound (plain[idx]) == kFxTypeNone)
             return s;
+    }
     return -1;
 }
 
@@ -326,6 +355,8 @@ bool fxMove (const float* plain, FxRackItem item, int rack, int index, std::vect
 
 void fxSetOn (const float* plain, FxRackItem item, bool on, std::vector<FxWrite>& writes)
 {
+    if (plain == nullptr || ! validItem (item))
+        return;
     push (writes, plain, item.pool ? fxInstanceKeys (item.index).on : tables().on[item.index], on ? 1.0f : 0.0f);
 }
 
@@ -429,7 +460,11 @@ int fxPasteRack (const float* plain, const FxRackClip& clip, int rack, std::vect
 
 void fxApply (float* plain, const std::vector<FxWrite>& writes) noexcept
 {
+    if (plain == nullptr)
+        return;
+    const size_t limit = paramCount();
     for (const FxWrite& w : writes)
-        plain[w.param] = w.value;
+        if (w.param >= 0 && static_cast<size_t> (w.param) < limit)
+            plain[w.param] = w.value;
 }
 } // namespace synthyboy

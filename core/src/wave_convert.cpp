@@ -354,9 +354,11 @@ bool renderOscWarp (const OfflineRunner& run, const ParamValues* values, const W
     // the gain of the chain: RMS of three cycles of the calibration sine (RMS of a unit sine = 1 / sqrt 2)
     double sineEnergy = 0.0;
     const size_t sineFrom = audio.stepStart[0] + static_cast<size_t> (std::llround (2.0 * period)), sineLen = static_cast<size_t> (std::llround (3.0 * period));
-    for (size_t i = sineFrom; i < sineFrom + sineLen && i < mono.size(); ++i)
+    const size_t sineTo = std::min (mono.size(), sineFrom + sineLen);
+    const size_t sineCount = sineTo > sineFrom ? (sineTo - sineFrom) : 0;
+    for (size_t i = sineFrom; i < sineTo; ++i)
         sineEnergy += static_cast<double> (mono[i]) * mono[i];
-    const double chainGain = std::sqrt (2.0 * sineEnergy / static_cast<double> (sineLen));
+    const double chainGain = sineCount > 0 ? std::sqrt (2.0 * sineEnergy / static_cast<double> (sineCount)) : 0.0;
     if (chainGain < 1.0e-6)
     {
         say (error, "the oscillator is silent");
@@ -431,15 +433,17 @@ std::vector<uint8_t> audioToWav (const OfflineAudio& audio, int bits)
     float peak = 0.0f;
     for (size_t i = 0; i < audio.left.size(); ++i)
         peak = std::max ({ peak, std::fabs (audio.left[i]), std::fabs (audio.right[i]) });
-    const float gain = peak > 1.0f ? 1.0f / peak : 1.0f;
-    std::vector<float> l (audio.left), r (audio.right);
-    if (gain != 1.0f)
-        for (size_t i = 0; i < l.size(); ++i)
-        {
-            l[i] *= gain;
-            r[i] *= gain;
-        }
-    return encodeWav (l.data(), r.data(), l.size(), static_cast<int> (std::lround (audio.sampleRate)), bits);
+    const int sr = static_cast<int> (std::lround (audio.sampleRate));
+    if (peak <= 1.0f)
+        return encodeWav (audio.left.data(), audio.right.data(), audio.left.size(), sr, bits);
+    const float gain = 1.0f / peak;
+    std::vector<float> l (audio.left.size()), r (audio.right.size());
+    for (size_t i = 0; i < l.size(); ++i)
+    {
+        l[i] = audio.left[i] * gain;
+        r[i] = audio.right[i] * gain;
+    }
+    return encodeWav (l.data(), r.data(), l.size(), sr, bits);
 }
 
 // ---- WP-16 -----------------------------------------------------------------------------------------------------------------------------------
@@ -504,10 +508,10 @@ bool frameToLfoShape (const wtedit::Frame& frame, int lfo, ContentLfoShape& out,
     {
         const Segment top = queue.top();
         queue.pop();
-        if (top.err <= tolerance || static_cast<int> (keep.size()) >= maxPoints)
+        if (top.err <= tolerance || top.at <= top.lo || top.at >= top.hi || static_cast<int> (keep.size()) >= maxPoints)
         {
             reached = std::max (reached, top.err);
-            continue; // the segments left are all at or below this error (it was the largest)
+            continue; // indivisible or at/below tolerance (cannot loop or insert duplicate x on tolerance <= 0)
         }
         keep.push_back (top.at);
         queue.push (worst (top.lo, top.at));

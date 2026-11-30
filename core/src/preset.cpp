@@ -260,10 +260,21 @@ private:
                         code = (code << 4) | h;
                     }
                     p += 4;
+                    if (code >= 0xd800 && code <= 0xdfff)
+                        code = 0xfffd;
                     if (code <= 0x7f)
                         put (static_cast<char> (code));
+                    else if (code < 0x800)
+                    {
+                        put (static_cast<char> (0xc0 | (code >> 6)));
+                        put (static_cast<char> (0x80 | (code & 0x3f)));
+                    }
                     else
-                        put ('?');
+                    {
+                        put (static_cast<char> (0xe0 | (code >> 12)));
+                        put (static_cast<char> (0x80 | ((code >> 6) & 0x3f)));
+                        put (static_cast<char> (0x80 | (code & 0x3f)));
+                    }
                     break;
                 }
                 default:
@@ -351,19 +362,37 @@ private:
 
             if (p < end && *p == '"')
             {
-                // A value is kept up to 8 KB (it used to be 255 characters: a longer description was silently dropped); a longer one is still skipped whole.
-                std::string val (std::min<size_t> (static_cast<size_t> (end - p) + 1, 8192u), '\0');
-                if (! parseString (&val[0], val.size(), truncated))
+                // Parse into a small stack buffer first (avoids 4-8 KB heap allocations per metadata field while scanning preset folders).
+                char smallBuf[256];
+                const char* const strStart = p;
+                if (! parseString (smallBuf, sizeof smallBuf, truncated))
                     return false;   // also when the buffer ends inside the string: a partial read (the scan's 4 KB prefix) is never taken for a complete meta object
                 if (! truncated)
                 {
-                    val.resize (std::strlen (val.c_str()));
-                    if (std::strcmp (key, "name") == 0) meta.name = val;
-                    else if (std::strcmp (key, "category") == 0) meta.category = val;
-                    else if (std::strcmp (key, "author") == 0) meta.author = val;
-                    else if (std::strcmp (key, "license") == 0) meta.license = val;
-                    else if (std::strcmp (key, "tags") == 0) meta.tags = val;
-                    else if (std::strcmp (key, "description") == 0) meta.description = val;
+                    if (std::strcmp (key, "name") == 0) meta.name = smallBuf;
+                    else if (std::strcmp (key, "category") == 0) meta.category = smallBuf;
+                    else if (std::strcmp (key, "author") == 0) meta.author = smallBuf;
+                    else if (std::strcmp (key, "license") == 0) meta.license = smallBuf;
+                    else if (std::strcmp (key, "tags") == 0) meta.tags = smallBuf;
+                    else if (std::strcmp (key, "description") == 0) meta.description = smallBuf;
+                }
+                else
+                {
+                    // Fallback for long descriptions up to 8 KB.
+                    p = strStart;
+                    std::string val (std::min<size_t> (static_cast<size_t> (end - p) + 1, 8192u), '\0');
+                    if (! parseString (&val[0], val.size(), truncated))
+                        return false;
+                    if (! truncated)
+                    {
+                        val.resize (std::strlen (val.c_str()));
+                        if (std::strcmp (key, "name") == 0) meta.name = std::move (val);
+                        else if (std::strcmp (key, "category") == 0) meta.category = std::move (val);
+                        else if (std::strcmp (key, "author") == 0) meta.author = std::move (val);
+                        else if (std::strcmp (key, "license") == 0) meta.license = std::move (val);
+                        else if (std::strcmp (key, "tags") == 0) meta.tags = std::move (val);
+                        else if (std::strcmp (key, "description") == 0) meta.description = std::move (val);
+                    }
                 }
             }
             else
@@ -436,7 +465,11 @@ bool readPresetMeta (const void* data, size_t size, PresetMeta& metaOut) noexcep
 
     const char* b = static_cast<const char*> (data);
     FastMetaParser parser (b, b + size);
-    return parser.parseMetaOnly (metaOut);
+    PresetMeta parsed;
+    if (! parser.parseMetaOnly (parsed))
+        return false;
+    metaOut = std::move (parsed);
+    return true;
 }
 
 namespace
@@ -494,6 +527,7 @@ std::vector<PresetEntry> scanPresetDirectory (const std::string& directoryPath)
     if (! std::filesystem::exists (root, ec) || ! std::filesystem::is_directory (root, ec))
         return entries;
 
+    std::vector<char> buf (65536);
     for (const auto& item : std::filesystem::recursive_directory_iterator (root, std::filesystem::directory_options::skip_permission_denied, ec))
     {
         if (ec)
@@ -511,16 +545,15 @@ std::vector<PresetEntry> scanPresetDirectory (const std::string& directoryPath)
                 // The meta object is at the start of the document (the container writes it before the state, which is about 50 KB of parameters): the first 4 KB are read and parsed;
                 // only when they do not hold a complete meta object (a long description, another key order) the first 64 KB are, as before. On a cold slow medium reading the 136 files
                 // of the factory bank whole (6.9 MB) was the biggest part of the first open of the plugin.
-                char buf[65536];
                 constexpr size_t kPrefix = 4096;
-                size_t n = std::fread (buf, 1, kPrefix, f);
+                size_t n = std::fread (buf.data(), 1, kPrefix, f);
                 PresetMeta meta;
-                bool ok = n > 0 && readPresetMeta (buf, n, meta);
+                bool ok = n > 0 && readPresetMeta (buf.data(), n, meta);
                 if (! ok && n == kPrefix)
                 {
-                    n += std::fread (buf + n, 1, sizeof buf - n, f);
+                    n += std::fread (buf.data() + n, 1, buf.size() - n, f);
                     meta = PresetMeta();
-                    ok = readPresetMeta (buf, n, meta);
+                    ok = readPresetMeta (buf.data(), n, meta);
                 }
                 std::fclose (f);
                 if (ok)

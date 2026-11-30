@@ -321,6 +321,8 @@ size_t formatFixed1 (float value, char* buf, size_t cap) noexcept
 
 bool parseDecimal (const char* begin, const char* end, bool strictJson, double& value, const char*& next) noexcept
 {
+    if (begin == nullptr || end == nullptr || begin >= end)
+        return false;
     const char* p = begin;
     bool negative = false;
     if (p < end && (*p == '-' || (! strictJson && *p == '+')))

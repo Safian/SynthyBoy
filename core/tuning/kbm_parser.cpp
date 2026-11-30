@@ -27,6 +27,8 @@ ParseResult parseKbm (const char* text, size_t size, Tuning& out) noexcept
     if (size > kMaxTuningFileSize)
         return { ParseError::tooLarge, 0, "Input exceeds maximum size limit" };
 
+    try
+    {
     const auto lines = detail::splitLines (text, size);
     if (lines.empty())
         return { ParseError::emptyInput, 0, "Input contains no lines" };
@@ -144,6 +146,11 @@ ParseResult parseKbm (const char* text, size_t size, Tuning& out) noexcept
     temp.setMapping (mapping);
     out = std::move (temp);
     return { ParseError::ok, 0, "Success" };
+    }
+    catch (...)
+    {
+        return { ParseError::tooLarge, 0, "Out of memory while parsing .kbm" };
+    }
 }
 
 ParseResult Tuning::loadKbm (const char* text, size_t size) noexcept

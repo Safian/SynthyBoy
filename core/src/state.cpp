@@ -945,17 +945,15 @@ private:
             return skipValue (1);
         }
 
-        const char* start = p;
         contentBad = false;
         StateContent c;
         if (! readContent (c))
             return false; // malformed JSON
         if (contentBad || ! validateContent (c))
         {
-            p = start;
             out.contentStatus = ContentStatus::rejected;
             out.content.clear();
-            return skipValue (1);
+            return true; // readContent() has already consumed the full JSON value
         }
         out.contentStatus = ContentStatus::ok;
         out.content = std::move (c);
@@ -1426,7 +1424,7 @@ void putContent (std::string& s, const StateContent& c)
 std::string saveState (const ParamValues& values, const StateContent& content)
 {
     std::string s;
-    s.reserve (32 + paramCount() * 28);
+    s.reserve (64 + paramCount() * 34);
     s += "{\"format\":\"";
     s += kFormatName;
     s += "\",\"version\":";
@@ -1498,6 +1496,8 @@ int applyParsed (const Parsed& parsed, ParamValues& inOut) noexcept
 // interpolated restart point fixed if editing the closing segment would move it.
 void migrateLfoSeam (ContentLfoShape& shape, const ParamValues& values)
 {
+    if (shape.lfo < 1 || shape.lfo > kMaxContentLfoShapes || shape.points.size() < 2)
+        return;
     const auto& ix = own::paramIndex().lfo[shape.lfo - 1];
     if (values.plain[ix.shape] != kLfoShapeCustom)
         return;
@@ -1562,7 +1562,7 @@ void migrateLfoSeam (ContentLfoShape& shape, const ParamValues& values)
         {
             if (pts.size() < kMaxLfoShapePoints)
             {
-                if (shape.loopPoint >= source - pts.begin())
+                if (shape.loopPoint >= 0 && shape.loopPoint >= source - pts.begin())
                     ++shape.loopPoint;
                 pts.insert (source, ContentPoint (from, y));
                 first = lower (to);
@@ -1581,7 +1581,7 @@ void migrateLfoSeam (ContentLfoShape& shape, const ParamValues& values)
     }
     if (pts.size() < kMaxLfoShapePoints)
     {
-        if (shape.loopPoint >= first - pts.begin())
+        if (shape.loopPoint >= 0 && shape.loopPoint >= first - pts.begin())
             ++shape.loopPoint;
         pts.insert (first, ContentPoint (to, y));
     }

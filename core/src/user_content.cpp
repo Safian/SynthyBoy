@@ -13,7 +13,6 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
-#include <iterator>
 #include <new>
 
 #include "sha256.h"
@@ -29,7 +28,7 @@ namespace
 {
 bool safeRelative (const std::string& file)
 {
-    if (file.empty() || file.front() == '/' || file.front() == '\\' || file.find (':') != std::string::npos)
+    if (file.empty() || file.front() == '/' || file.front() == '\\' || file.find (':') != std::string::npos || file.find ('\0') != std::string::npos)
         return false;
     size_t pos = 0;
     while (pos <= file.size())
@@ -122,12 +121,13 @@ void listDirectory (const fs::path& base, const std::string& pack, const std::st
         item.ref.pack = pack;
         item.ref.file = (relBase.empty() ? std::string() : relBase + "/") + fs::relative (p, base, e2).generic_string();
         item.ref.name = p.stem().string();
-        item.size = static_cast<uint64_t>(it->file_size (e2));
-        if (item.size == 0 || item.size > kMaxContentFileBytes)
+        const auto sz = it->file_size (e2);
+        if (e2 || sz == 0 || sz > kMaxContentFileBytes)
             continue;
-        std::ifstream in (p, std::ios::binary);
-        std::vector<uint8_t> bytes ((std::istreambuf_iterator<char> (in)), std::istreambuf_iterator<char>());
-        item.ref.sha256 = Sha256::hashBufferHex (bytes.data(), bytes.size());
+        item.size = static_cast<uint64_t> (sz);
+        item.ref.sha256 = Sha256::hashFileHex (p.string()); // streams in 16 KB chunks instead of loading up to 256 MB into RAM
+        if (item.ref.sha256.empty())
+            continue;
         out.push_back (std::move (item));
     }
 }
@@ -519,9 +519,10 @@ std::vector<uint8_t> encodeWav (const float* left, const float* right, size_t fr
         return {};
     const int channels = right != nullptr ? 2 : 1;
     const size_t bytesPer = static_cast<size_t> (bits / 8);
-    const size_t dataBytes = frames * static_cast<size_t> (channels) * bytesPer;
-    if (dataBytes > 0xFFFFFF00u - 64u)
+    const uint64_t dataBytes64 = static_cast<uint64_t> (frames) * static_cast<uint64_t> (channels) * static_cast<uint64_t> (bytesPer);
+    if (dataBytes64 > 0xFFFFFF00u - 64u)
         return {};
+    const size_t dataBytes = static_cast<size_t> (dataBytes64);
     std::vector<uint8_t> b;
     b.reserve (44 + dataBytes);
     putTag (b, "RIFF");
@@ -741,28 +742,51 @@ void SamplePreview::spectrogram (float startNorm, float endNorm, int columns, in
         return;
     startNorm = std::max (0.0f, std::min (1.0f, startNorm));
     endNorm = std::max (startNorm, std::min (1.0f, endNorm));
+    static const struct HannWindow
+    {
+        float w[kFftSize];
+        HannWindow() noexcept
+        {
+            for (int n = 0; n < kFftSize; ++n)
+                w[n] = 0.5f - 0.5f * std::cos (6.2831853f * static_cast<float> (n) / kFftSize);
+        }
+    } hann;
     std::vector<float> re (kFftSize), im (kFftSize);
     const double binHz = static_cast<double> (sampleRate_) / kFftSize;
+    std::vector<int> rowK0 (static_cast<size_t> (rows)), rowK1 (static_cast<size_t> (rows));
+    double lo = 20.0;
+    for (int r = 0; r < rows; ++r)
+    {
+        const double hi = 20.0 * std::pow (1000.0, static_cast<double> (r + 1) / rows);
+        const int k0 = std::max (1, static_cast<int> (lo / binHz));
+        rowK0[static_cast<size_t> (r)] = k0;
+        rowK1[static_cast<size_t> (r)] = std::min (kBins - 1, std::max (k0, static_cast<int> (hi / binHz)));
+        lo = hi;
+    }
+    const int64_t monoLen = static_cast<int64_t> (mono_.size());
     float peak = 1.0e-9f;
     for (int c = 0; c < columns; ++c)
     {
         const double norm = static_cast<double> (startNorm) + (static_cast<double> (endNorm) - startNorm) * (c + 0.5) / columns;
-        const int64_t centre = static_cast<int64_t> (norm * static_cast<double> (mono_.size()));
+        const int64_t centre = static_cast<int64_t> (norm * static_cast<double> (monoLen));
+        const int64_t base = centre - kFftSize / 2;
         for (int n = 0; n < kFftSize; ++n)
         {
-            const int64_t at = centre - kFftSize / 2 + n;
-            const float w = 0.5f - 0.5f * std::cos (6.2831853f * static_cast<float> (n) / kFftSize);
-            re[static_cast<size_t> (n)] = at >= 0 && at < static_cast<int64_t> (mono_.size()) ? mono_[static_cast<size_t> (at)] * w : 0.0f;
+            const int64_t at = base + n;
+            re[static_cast<size_t> (n)] = at >= 0 && at < monoLen ? mono_[static_cast<size_t> (at)] * hann.w[n] : 0.0f;
             im[static_cast<size_t> (n)] = 0.0f;
         }
         Fft::instance().forward (re.data(), im.data());
         for (int r = 0; r < rows; ++r)
         {
-            const double lo = 20.0 * std::pow (1000.0, static_cast<double> (r) / rows), hi = 20.0 * std::pow (1000.0, static_cast<double> (r + 1) / rows);
-            const int k0 = std::max (1, static_cast<int> (lo / binHz)), k1 = std::min (kBins - 1, std::max (k0, static_cast<int> (hi / binHz)));
-            float m = 0.0f;
+            const int k0 = rowK0[static_cast<size_t> (r)], k1 = rowK1[static_cast<size_t> (r)];
+            float m2 = 0.0f;
             for (int k = k0; k <= k1; ++k)
-                m = std::max (m, std::sqrt (re[static_cast<size_t> (k)] * re[static_cast<size_t> (k)] + im[static_cast<size_t> (k)] * im[static_cast<size_t> (k)]));
+            {
+                const float rk = re[static_cast<size_t> (k)], ik = im[static_cast<size_t> (k)];
+                m2 = std::max (m2, rk * rk + ik * ik);
+            }
+            const float m = std::sqrt (m2);
             out[static_cast<size_t> (c) * static_cast<size_t> (rows) + static_cast<size_t> (r)] = m;
             peak = std::max (peak, m);
         }
@@ -839,9 +863,11 @@ std::string serializeLfoShapeFile (const LfoShapeFile& shape)
     s += ",\"points\":[";
     for (size_t i = 0; i < shape.points.size(); ++i)
     {
+        const double px = std::isfinite (shape.points[i].x) ? static_cast<double> (shape.points[i].x) : 0.0;
+        const double py = std::isfinite (shape.points[i].y) ? static_cast<double> (shape.points[i].y) : 0.0;
+        const double pp = std::isfinite (shape.points[i].power) ? static_cast<double> (shape.points[i].power) : 0.0;
         char buf[96];
-        std::snprintf (buf, sizeof buf, "%s{\"x\":%.9g,\"y\":%.9g,\"power\":%.9g}", i > 0 ? "," : "", static_cast<double> (shape.points[i].x),
-                       static_cast<double> (shape.points[i].y), static_cast<double> (shape.points[i].power));
+        std::snprintf (buf, sizeof buf, "%s{\"x\":%.9g,\"y\":%.9g,\"power\":%.9g}", i > 0 ? "," : "", px, py, pp);
         s += buf;
     }
     s += "]}";

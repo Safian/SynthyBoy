@@ -19,7 +19,7 @@ namespace json
 {
 int Doc::find (int object, const char* key) const noexcept
 {
-    if (object < 0 || nodes[static_cast<size_t> (object)].type != Type::object)
+    if (key == nullptr || object < 0 || static_cast<size_t> (object) >= nodes.size() || nodes[static_cast<size_t> (object)].type != Type::object)
         return -1;
     int found = -1;
     for (int c = nodes[static_cast<size_t> (object)].first; c >= 0; c = nodes[static_cast<size_t> (c)].next)
@@ -104,21 +104,45 @@ struct Parser
     int32_t parseString()
     {
         ++p; // opening quote
+        const size_t limit = budget >= sizeof (std::string) ? (budget - sizeof (std::string)) : 0;
+        if (budget < sizeof (std::string))
+        {
+            overBudget = true;
+            return -1;
+        }
         std::string s;
         for (;;)
         {
+            // Scan unescaped runs in bulk (critical for multi-MB base64 wavetables in .vital presets) and enforce budget before allocating.
+            const size_t rem = limit - s.size();
+            const char* const runStart = p;
+            const char* const scanEnd = (static_cast<size_t> (end - p) > rem) ? (p + rem + 1) : end;
+            while (p < scanEnd && *p != '"' && *p != '\\')
+                ++p;
+            const size_t runLen = static_cast<size_t> (p - runStart);
+            if (runLen > rem)
+            {
+                overBudget = true;
+                return -1;
+            }
+            if (runLen > 0)
+                s.append (runStart, runLen);
             if (p >= end)
                 return -1;
             const char c = *p++;
             if (c == '"')
                 break;
-            if (c != '\\')
-            {
-                s += c; // raw control characters and invalid UTF-8 are accepted here and cleaned when the text is used
-                continue;
-            }
             if (p >= end)
                 return -1;
+            if (limit - s.size() < 4)
+            {
+                // Ensure room for up to 4 UTF-8 bytes from an escape sequence before growing.
+                if (s.size() >= limit)
+                {
+                    overBudget = true;
+                    return -1;
+                }
+            }
             const char e = *p++;
             switch (e)
             {
@@ -156,6 +180,11 @@ struct Parser
                     else if (cp >= 0xDC00 && cp <= 0xDFFF)
                         cp = 0xFFFD; // lone low surrogate
                     appendUtf8 (s, cp);
+                    if (s.size() > limit)
+                    {
+                        overBudget = true;
+                        return -1;
+                    }
                     break;
                 }
                 default: return -1;
@@ -207,6 +236,8 @@ Status parse (const char* data, size_t size, int maxDepth, size_t maxWorkingByte
         out.nodes.clear();
         out.strings.clear();
         out.errorOffset = 0;
+        if (data == nullptr || size == 0)
+            return Status::malformed;
         Parser ps { data, data + size, data, out, maxWorkingBytes };
         // BOM
         if (size >= 3 && static_cast<unsigned char> (data[0]) == 0xEF && static_cast<unsigned char> (data[1]) == 0xBB && static_cast<unsigned char> (data[2]) == 0xBF)

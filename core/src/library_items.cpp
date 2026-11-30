@@ -12,6 +12,7 @@
 #include <memory>
 #include <vector>
 
+#include "number.h"
 #include "synthyboy/formula.h"
 #include "synthyboy/fx_types.h"
 #include "synthyboy/params.h"
@@ -48,12 +49,12 @@ bool stringMember (const std::string& text, const char* key, std::string& out)
     while (pos != std::string::npos)
     {
         size_t i = pos + needle.size();
-        while (i < text.size() && (text[i] == ' ' || text[i] == '\n' || text[i] == '\t'))
+        while (i < text.size() && (text[i] == ' ' || text[i] == '\n' || text[i] == '\r' || text[i] == '\t'))
             ++i;
         if (i < text.size() && text[i] == ':')
         {
             ++i;
-            while (i < text.size() && (text[i] == ' ' || text[i] == '\n' || text[i] == '\t'))
+            while (i < text.size() && (text[i] == ' ' || text[i] == '\n' || text[i] == '\r' || text[i] == '\t'))
                 ++i;
             if (i < text.size() && text[i] == '"')
             {
@@ -70,6 +71,8 @@ bool stringMember (const std::string& text, const char* key, std::string& out)
                     if (value.size() > 8192)
                         return false;
                 }
+                if (i >= text.size() || text[i] != '"')
+                    return false;
                 out = std::move (value);
                 return true;
             }
@@ -169,8 +172,9 @@ bool isFxChainKey (const char* key) noexcept
         return true;
     for (int t = 1; t < kNumFxInstanceTypes; ++t)
     {
-        const std::string prefix = std::string (fxTypeDescriptor (t).prefix) + ".";
-        if (startsWith (key, prefix.c_str()))
+        const char* pfx = fxTypeDescriptor (t).prefix;
+        const size_t len = std::strlen (pfx);
+        if (len > 0 && std::strncmp (key, pfx, len) == 0 && key[len] == '.')
             return true;
     }
     return false;
@@ -187,9 +191,14 @@ std::string serializeFxRackPreset (const std::string& name, const ParamValues& v
     {
         if (! isFxChainKey (table[i].key))
             continue;
-        char buf[160];
-        std::snprintf (buf, sizeof buf, "%s\"%s\":%.9g", first ? "" : ",", table[i].key, static_cast<double> (values.plain[i]));
-        s += buf;
+        if (! first)
+            s += ',';
+        s += '"';
+        s += table[i].key;
+        s += "\":";
+        char num[32];
+        const size_t len = number::formatG9 (values.plain[i], num, sizeof num);
+        s.append (num, len);
         first = false;
     }
     s += "}}";
@@ -212,23 +221,32 @@ int applyFxRackPreset (const std::string& json, ParamValues& values)
     // what the document states, by table index (the migration of version 1 needs all of it before anything is written)
     std::vector<double> value (paramCount(), 0.0);
     std::vector<char> inDocument (paramCount(), 0);
+    const char* const dataBegin = json.data();
+    const char* const dataEnd = dataBegin + json.size();
     while (i < json.size())
     {
-        const size_t q1 = json.find ('"', i);
-        if (q1 == std::string::npos)
+        while (i < json.size() && (json[i] == ' ' || json[i] == '\t' || json[i] == '\n' || json[i] == '\r'))
+            ++i;
+        if (i >= json.size() || json[i] == '}')
             break;
+        if (json[i] != '"')
+            break;
+        const size_t q1 = i;
         const size_t q2 = json.find ('"', q1 + 1);
         if (q2 == std::string::npos)
             break;
         const std::string key = json.substr (q1 + 1, q2 - q1 - 1);
-        size_t colon = json.find (':', q2);
+        const size_t colon = json.find (':', q2 + 1);
         if (colon == std::string::npos)
             break;
-        char* end = nullptr;
-        const double v = std::strtod (json.c_str() + colon + 1, &end);
-        if (end == json.c_str() + colon + 1)
+        size_t numPos = colon + 1;
+        while (numPos < json.size() && (json[numPos] == ' ' || json[numPos] == '\t' || json[numPos] == '\n' || json[numPos] == '\r'))
+            ++numPos;
+        double v = 0.0;
+        const char* nextPtr = nullptr;
+        if (! number::parseDecimal (dataBegin + numPos, dataEnd, false, v, nextPtr))
             break;
-        i = static_cast<size_t> (end - json.c_str());
+        i = static_cast<size_t> (nextPtr - dataBegin);
         if (const ParamInfo* info = findParamByKey (key.c_str()); info != nullptr && isFxChainKey (key.c_str()) && std::isfinite (v))
         {
             const int index = findParamIndex (info->id);
@@ -301,9 +319,14 @@ std::string serializeVoiceControlPreset (const std::string& name, const ParamVal
     {
         if (! isVoiceControlKey (table[i].key))
             continue;
-        char buf[160];
-        std::snprintf (buf, sizeof buf, "%s\"%s\":%.9g", first ? "" : ",", table[i].key, static_cast<double> (values.plain[i]));
-        s += buf;
+        if (! first)
+            s += ',';
+        s += '"';
+        s += table[i].key;
+        s += "\":";
+        char num[32];
+        const size_t len = number::formatG9 (values.plain[i], num, sizeof num);
+        s.append (num, len);
         first = false;
     }
     s += "}}";
@@ -326,23 +349,32 @@ int applyVoiceControlPreset (const std::string& json, ParamValues& values)
         if (isVoiceControlKey (paramTable()[k].key))
             values.plain[k] = paramTable()[k].def;
     int taken = 0;
+    const char* const dataBegin = json.data();
+    const char* const dataEnd = dataBegin + json.size();
     while (i < json.size())
     {
-        const size_t q1 = json.find ('"', i);
-        if (q1 == std::string::npos)
+        while (i < json.size() && (json[i] == ' ' || json[i] == '\t' || json[i] == '\n' || json[i] == '\r'))
+            ++i;
+        if (i >= json.size() || json[i] == '}')
             break;
+        if (json[i] != '"')
+            break;
+        const size_t q1 = i;
         const size_t q2 = json.find ('"', q1 + 1);
         if (q2 == std::string::npos)
             break;
         const std::string key = json.substr (q1 + 1, q2 - q1 - 1);
-        const size_t colon = json.find (':', q2);
+        const size_t colon = json.find (':', q2 + 1);
         if (colon == std::string::npos)
             break;
-        char* end = nullptr;
-        const double v = std::strtod (json.c_str() + colon + 1, &end);
-        if (end == json.c_str() + colon + 1)
+        size_t numPos = colon + 1;
+        while (numPos < json.size() && (json[numPos] == ' ' || json[numPos] == '\t' || json[numPos] == '\n' || json[numPos] == '\r'))
+            ++numPos;
+        double v = 0.0;
+        const char* nextPtr = nullptr;
+        if (! number::parseDecimal (dataBegin + numPos, dataEnd, false, v, nextPtr))
             break;
-        i = static_cast<size_t> (end - json.c_str());
+        i = static_cast<size_t> (nextPtr - dataBegin);
         if (const ParamInfo* info = findParamByKey (key.c_str()); info != nullptr && isVoiceControlKey (key.c_str()) && std::isfinite (v))
         {
             const int index = findParamIndex (info->id);

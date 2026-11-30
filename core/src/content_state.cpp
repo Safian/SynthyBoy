@@ -6,9 +6,9 @@
 
 #include <algorithm>
 #include <cmath>
-#include <iterator>
+#include <cstdint>
 #include <cstring>
-#include <set>
+#include <iterator>
 
 #include "synthyboy/modulation.h"
 
@@ -63,12 +63,13 @@ bool safePath (const std::string& s) noexcept
         return true;
     if (s[0] == '/' || s.find ('\\') != std::string::npos || s.find (':') != std::string::npos)
         return false;
+    // Allocation-free segment scan (upholds noexcept).
     size_t pos = 0;
     while (pos <= s.size())
     {
         const size_t next = s.find ('/', pos);
-        const std::string segment = s.substr (pos, next == std::string::npos ? std::string::npos : next - pos);
-        if (segment == "..")
+        const size_t len = (next == std::string::npos) ? (s.size() - pos) : (next - pos);
+        if (len == 2 && s[pos] == '.' && s[pos + 1] == '.')
             return false;
         if (next == std::string::npos)
             break;
@@ -166,128 +167,131 @@ bool operator== (const StateContent& a, const StateContent& b) noexcept
 
 bool validateContent (const StateContent& c) noexcept
 {
-    try
+    auto markBit = [] (uint64_t& mask, int bit) noexcept -> bool
     {
-        if (c.wavetables.size() > static_cast<size_t> (kMaxContentWavetables))
+        const uint64_t m = 1ull << bit;
+        if ((mask & m) != 0u)
             return false;
-        std::set<int> oscs;
-        for (const auto& w : c.wavetables)
-            if (w.osc < 1 || w.osc > 4 || ! oscs.insert (w.osc).second || ! refOk (w.ref) || ! plainString (w.author, kMaxContentStringBytes)
-                || w.frames < 0 || w.frames > 4096)
-                return false;
-
-        if (c.samples.size() > static_cast<size_t> (kMaxContentSamples))
-            return false;
-        oscs.clear();
-        for (const auto& s : c.samples)
-        {
-            if (s.osc < 1 || s.osc > kNoiseSampleOsc || ! oscs.insert (s.osc).second || ! refOk (s.ref) || s.sampleRate < 0 || s.sampleRate > 768000
-                || s.frames < 0 || s.frames > (1 << 30) || s.channels < 0 || s.channels > 2 || s.slices.size() > static_cast<size_t> (kMaxSampleSlices))
-                return false;
-            float previous = 0.0f;
-            for (const float v : s.slices)
-            {
-                if (! inRange (v, 0.0, 1.0) || v < previous)
-                    return false;
-                previous = v;
-            }
-        }
-
-        if (c.lfoShapes.size() > static_cast<size_t> (kMaxContentLfoShapes))
-            return false;
-        std::set<int> lfos;
-        for (const auto& l : c.lfoShapes)
-            if (l.lfo < 1 || l.lfo > kMaxContentLfoShapes || ! lfos.insert (l.lfo).second || ! plainString (l.name, kMaxContentStringBytes)
-                || ! pointsOk (l.points, kMaxLfoShapePoints, true, true) || l.loopPoint < -1 || l.loopPoint >= static_cast<int> (l.points.size())
-                || (l.gridX != 0 && (l.gridX < kMinLfoGrid || l.gridX > kMaxLfoGrid)) || (l.gridY != 0 && (l.gridY < kMinLfoGrid || l.gridY > kMaxLfoGrid)))
-                return false;
-
-        if (! pointsOk (c.velocityCurve, kMaxCurvePoints, false, false) || ! pointsOk (c.noteCurve, kMaxCurvePoints, false, false)
-            || ! pointsOk (c.shaperA, kMaxCurvePoints, false, false) || ! pointsOk (c.shaperB, kMaxCurvePoints, false, false))
-            return false;
-
-        if (c.tuning.present)
-        {
-            const auto text = [] (const std::string& s, size_t maxBytes)
-            {
-                if (s.size() > maxBytes)
-                    return false;
-                for (const char ch : s)
-                {
-                    const auto u = static_cast<unsigned char> (ch);
-                    if (u < 0x20 && ch != '\n' && ch != '\r' && ch != '\t')
-                        return false;
-                }
-                return true;
-            };
-            if (! text (c.tuning.scl, kMaxTuningSclBytes) || ! text (c.tuning.kbm, kMaxTuningKbmBytes) || (! c.tuning.hasKbm && ! c.tuning.kbm.empty()))
-                return false;
-        }
-        else if (c.tuning.hasKbm || ! c.tuning.scl.empty() || ! c.tuning.kbm.empty())
-        {
-            return false;
-        }
-
-        if (c.impulses.size() > static_cast<size_t> (kMaxContentImpulses))
-            return false;
-        for (const auto& r : c.impulses)
-            if (! refOk (r))
-                return false;
-
-        if (c.filterCurves.size() > static_cast<size_t> (kMaxContentFilterCurves))
-            return false;
-        std::set<std::string> filters;
-        for (const auto& f : c.filterCurves)
-        {
-            if ((f.filter != "filter1" && f.filter != "filter2" && f.filter != "fxfilter") || ! filters.insert (f.filter).second || f.points.size() < 2
-                || f.points.size() > static_cast<size_t> (kMaxFilterCurvePoints))
-                return false;
-            float previous = 0.0f;
-            for (const auto& p : f.points)
-            {
-                if (! inRange (p.x, 0.0, 1.0) || ! inRange (p.y, -60.0, 60.0) || p.x < previous)
-                    return false;
-                previous = p.x;
-            }
-        }
-
-        if (c.remaps.size() > static_cast<size_t> (kMaxContentRemaps))
-            return false;
-        std::set<int> remapKeys;
-        for (const auto& r : c.remaps)
-            if (r.osc < 1 || r.osc > 4 || r.slot < 1 || r.slot > kNumRemapSlots || ! remapKeys.insert (r.osc * 10 + r.slot).second
-                || ! plainString (r.name, kMaxContentStringBytes) || ! pointsOk (r.points, kMaxRemapPoints, false, true))
-                return false;
-
-        if (c.spectralFilters.size() > static_cast<size_t> (kMaxContentSpectralFilters))
-            return false;
-        std::set<int> spectralOscs;
-        for (const auto& r : c.spectralFilters)
-            if (r.osc < 1 || r.osc > 4 || r.slot != 1 || ! spectralOscs.insert (r.osc).second || ! plainString (r.name, kMaxContentStringBytes)
-                || ! pointsOk (r.points, kMaxRemapPoints, false, true))
-                return false;
-
-        if (c.instruments.size() > static_cast<size_t> (kMaxContentInstruments))
-            return false;
-        std::set<int> instrumentOscs;
-        for (const auto& in : c.instruments)
-            if (in.osc < 1 || in.osc > 4 || ! instrumentOscs.insert (in.osc).second || ! refOk (in.ref) || in.zones < 0 || in.zones > 4096)
-                return false;
-
-        if (c.modCurves.size() > static_cast<size_t> (kMaxContentModCurves))
-            return false;
-        std::set<int> modCurveSlots;
-        for (const auto& mc : c.modCurves)
-            if (mc.slot < 1 || mc.slot > kMaxContentModCurves || ! modCurveSlots.insert (mc.slot).second
-                || ! (mc.points.empty() ? (mc.riseMs > 0.0f || mc.fallMs > 0.0f) : pointsOk (mc.points, kMaxModCurvePoints, false, true))
-                || ! (mc.riseMs >= 0.0f && mc.riseMs <= kMaxModSlewMs && mc.fallMs >= 0.0f && mc.fallMs <= kMaxModSlewMs)) // (NaN fails both)
-                return false;
+        mask |= m;
         return true;
+    };
+
+    if (c.wavetables.size() > static_cast<size_t> (kMaxContentWavetables))
+        return false;
+    uint64_t oscMask = 0;
+    for (const auto& w : c.wavetables)
+        if (w.osc < 1 || w.osc > 4 || ! markBit (oscMask, w.osc - 1) || ! refOk (w.ref) || ! plainString (w.author, kMaxContentStringBytes)
+            || w.frames < 0 || w.frames > 4096)
+            return false;
+
+    if (c.samples.size() > static_cast<size_t> (kMaxContentSamples))
+        return false;
+    oscMask = 0;
+    for (const auto& s : c.samples)
+    {
+        if (s.osc < 1 || s.osc > kNoiseSampleOsc || ! markBit (oscMask, s.osc - 1) || ! refOk (s.ref) || s.sampleRate < 0 || s.sampleRate > 768000
+            || s.frames < 0 || s.frames > (1 << 30) || s.channels < 0 || s.channels > 2 || s.slices.size() > static_cast<size_t> (kMaxSampleSlices))
+            return false;
+        float previous = 0.0f;
+        for (const float v : s.slices)
+        {
+            if (! inRange (v, 0.0, 1.0) || v < previous)
+                return false;
+            previous = v;
+        }
     }
-    catch (...)
+
+    if (c.lfoShapes.size() > static_cast<size_t> (kMaxContentLfoShapes))
+        return false;
+    uint64_t lfoMask = 0;
+    for (const auto& l : c.lfoShapes)
+        if (l.lfo < 1 || l.lfo > kMaxContentLfoShapes || ! markBit (lfoMask, l.lfo - 1) || ! plainString (l.name, kMaxContentStringBytes)
+            || ! pointsOk (l.points, kMaxLfoShapePoints, true, true) || l.loopPoint < -1 || l.loopPoint >= static_cast<int> (l.points.size())
+            || (l.gridX != 0 && (l.gridX < kMinLfoGrid || l.gridX > kMaxLfoGrid)) || (l.gridY != 0 && (l.gridY < kMinLfoGrid || l.gridY > kMaxLfoGrid)))
+            return false;
+
+    if (! pointsOk (c.velocityCurve, kMaxCurvePoints, false, false) || ! pointsOk (c.noteCurve, kMaxCurvePoints, false, false)
+        || ! pointsOk (c.shaperA, kMaxCurvePoints, false, false) || ! pointsOk (c.shaperB, kMaxCurvePoints, false, false))
+        return false;
+
+    if (c.tuning.present)
+    {
+        const auto text = [] (const std::string& s, size_t maxBytes) noexcept
+        {
+            if (s.size() > maxBytes)
+                return false;
+            for (const char ch : s)
+            {
+                const auto u = static_cast<unsigned char> (ch);
+                if (u < 0x20 && ch != '\n' && ch != '\r' && ch != '\t')
+                    return false;
+            }
+            return true;
+        };
+        if (! text (c.tuning.scl, kMaxTuningSclBytes) || ! text (c.tuning.kbm, kMaxTuningKbmBytes) || (! c.tuning.hasKbm && ! c.tuning.kbm.empty()))
+            return false;
+    }
+    else if (c.tuning.hasKbm || ! c.tuning.scl.empty() || ! c.tuning.kbm.empty())
     {
         return false;
     }
+
+    if (c.impulses.size() > static_cast<size_t> (kMaxContentImpulses))
+        return false;
+    for (const auto& r : c.impulses)
+        if (! refOk (r))
+            return false;
+
+    if (c.filterCurves.size() > static_cast<size_t> (kMaxContentFilterCurves))
+        return false;
+    uint64_t filterMask = 0;
+    for (const auto& f : c.filterCurves)
+    {
+        const int fBit = (f.filter == "filter1") ? 0 : (f.filter == "filter2") ? 1 : (f.filter == "fxfilter") ? 2 : -1;
+        if (fBit < 0 || ! markBit (filterMask, fBit) || f.points.size() < 2
+            || f.points.size() > static_cast<size_t> (kMaxFilterCurvePoints))
+            return false;
+        float previous = 0.0f;
+        for (const auto& p : f.points)
+        {
+            if (! inRange (p.x, 0.0, 1.0) || ! inRange (p.y, -60.0, 60.0) || p.x < previous)
+                return false;
+            previous = p.x;
+        }
+    }
+
+    if (c.remaps.size() > static_cast<size_t> (kMaxContentRemaps))
+        return false;
+    uint64_t remapMask = 0;
+    for (const auto& r : c.remaps)
+        if (r.osc < 1 || r.osc > 4 || r.slot < 1 || r.slot > kNumRemapSlots || ! markBit (remapMask, (r.osc - 1) * kNumRemapSlots + (r.slot - 1))
+            || ! plainString (r.name, kMaxContentStringBytes) || ! pointsOk (r.points, kMaxRemapPoints, false, true))
+            return false;
+
+    if (c.spectralFilters.size() > static_cast<size_t> (kMaxContentSpectralFilters))
+        return false;
+    uint64_t spectralMask = 0;
+    for (const auto& r : c.spectralFilters)
+        if (r.osc < 1 || r.osc > 4 || r.slot != 1 || ! markBit (spectralMask, r.osc - 1) || ! plainString (r.name, kMaxContentStringBytes)
+            || ! pointsOk (r.points, kMaxRemapPoints, false, true))
+            return false;
+
+    if (c.instruments.size() > static_cast<size_t> (kMaxContentInstruments))
+        return false;
+    uint64_t instrumentMask = 0;
+    for (const auto& in : c.instruments)
+        if (in.osc < 1 || in.osc > 4 || ! markBit (instrumentMask, in.osc - 1) || ! refOk (in.ref) || in.zones < 0 || in.zones > 4096)
+            return false;
+
+    if (c.modCurves.size() > static_cast<size_t> (kMaxContentModCurves))
+        return false;
+    uint64_t modCurveMask = 0;
+    for (const auto& mc : c.modCurves)
+        if (mc.slot < 1 || mc.slot > kMaxContentModCurves || ! markBit (modCurveMask, mc.slot - 1)
+            || ! (mc.points.empty() ? (mc.riseMs > 0.0f || mc.fallMs > 0.0f) : pointsOk (mc.points, kMaxModCurvePoints, false, true))
+            || ! (mc.riseMs >= 0.0f && mc.riseMs <= kMaxModSlewMs && mc.fallMs >= 0.0f && mc.fallMs <= kMaxModSlewMs)) // (NaN fails both)
+            return false;
+    return true;
 }
 
 std::string defaultMacroName (int index)

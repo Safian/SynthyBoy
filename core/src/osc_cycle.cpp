@@ -81,7 +81,7 @@ struct OscCycle::Impl
     Impl()
     {
         osc.prepareMorph();
-        L.assign (static_cast<size_t> ((kWarmCycles + 1) * kMaxDisplayPoints + 256), 0.0f);
+        L.assign (static_cast<size_t> ((kWarmCycles + 1) * kMaxDisplayPoints + 256 + own::kControlPeriod), 0.0f);
         R = L;
         specBins.assign (spectral::kBins, 0.0f);
         specFilterGain.assign (spectral::kBins, 1.0f);
@@ -259,7 +259,12 @@ OscCycle::Result OscCycle::computeDisplay (const ParamValues& values, const Requ
             t.wt->buildSpectrum();
         const double f0 = kRate / static_cast<double> (numPoints);
         t.semis = static_cast<float> (69.0 + 12.0 * std::log2 (f0 / 440.0));
-        float frame = own::clamp01 ((r.framePercent ? *r.framePercent : P (oi.frame)) * 0.01f);
+        auto optPct01 = [&] (const std::optional<float>& opt, int paramIdx) noexcept -> float
+        {
+            const float raw = (opt && std::isfinite (*opt)) ? *opt : P (paramIdx);
+            return own::clamp01 (raw * 0.01f);
+        };
+        float frame = optPct01 (r.framePercent, oi.frame);
         if (isSub)
             frame = static_cast<float> (std::clamp (static_cast<int> (std::round (frame * 5.0f)), 0, 5)) * 0.2f;
         t.frameSpread = 0.0f;
@@ -267,12 +272,12 @@ OscCycle::Result OscCycle::computeDisplay (const ParamValues& values, const Requ
         t.pan = t.panRight = 0.0f;
         t.voices = 1;
         t.warp[0] = isSub ? 0 : static_cast<int> (P (oi.warpType) + 0.5f);
-        t.warpAmount[0] = isSub ? 0.0f : own::clamp01 ((r.warpAmountPercent[0] ? *r.warpAmountPercent[0] : P (oi.warpAmount)) * 0.01f);
+        t.warpAmount[0] = isSub ? 0.0f : optPct01 (r.warpAmountPercent[0], oi.warpAmount);
         t.warpPhase[0] = isSub ? 0.0f : P (oi.warpPhase) * (1.0f / 360.0f);
         t.warp[1] = isSub ? 0 : static_cast<int> (P (oi.warp2Type) + 0.5f);
-        t.warpAmount[1] = isSub ? 0.0f : own::clamp01 ((r.warpAmountPercent[1] ? *r.warpAmountPercent[1] : P (oi.warp2Amount)) * 0.01f);
+        t.warpAmount[1] = isSub ? 0.0f : optPct01 (r.warpAmountPercent[1], oi.warp2Amount);
         t.warpPhase[1] = isSub ? 0.0f : P (oi.warp2Phase) * (1.0f / 360.0f);
-        t.morphAmount = isSub ? 0.0f : own::clamp01 ((r.morphAmountPercent ? *r.morphAmountPercent : P (lk.idx[own::lk_morphAmount])) * 0.01f);
+        t.morphAmount = isSub ? 0.0f : optPct01 (r.morphAmountPercent, lk.idx[own::lk_morphAmount]);
         t.morphSpread = 0.0f;
         t.smooth = ! isSub && P (lk.idx[own::lk_smooth]) >= 0.5f;
         const int slot = std::clamp (static_cast<int> (P (lk.idx[own::lk_remapSlot]) + 0.5f), 0, kNumRemapSlots - 1);
@@ -374,9 +379,9 @@ OscCycle::Result OscCycle::computeDisplay (const ParamValues& values, const Requ
 
         const int lmod = static_cast<int> (P (lk.idx[own::lk_gLengthMode]) + 0.5f);
         float lengthSec = std::max (P (lk.idx[own::lk_gLength]), 1.0f) * 0.001f;
-        const double bpm = r.bpm ? *r.bpm : 120.0;
+        const double bpm = (r.bpm && std::isfinite (*r.bpm) && *r.bpm >= 1.0) ? *r.bpm : 120.0;
         if (lmod == 1) // BPM Sync
-            lengthSec = divisionBeats (static_cast<int> (P (lk.idx[own::lk_gLengthSync]) + 0.5f)) * 60.0f / std::max (static_cast<float> (bpm), 1.0f);
+            lengthSec = divisionBeats (static_cast<int> (P (lk.idx[own::lk_gLengthSync]) + 0.5f)) * 60.0f / static_cast<float> (bpm);
         else if (lmod == 2) // Percent
         {
             const int dm = static_cast<int> (P (lk.idx[own::lk_gDensityMode]) + 0.5f);
@@ -389,8 +394,8 @@ OscCycle::Result OscCycle::computeDisplay (const ParamValues& values, const Requ
             lengthSec = std::max (P (lk.idx[own::lk_gLengthPercent]), 5.0f) * 0.01f / density;
         }
         lengthSec = std::clamp (lengthSec, 0.001f, 8.0f);
-        const double fileSec = smp->view.sampleRate > 0.0 ? static_cast<double> (smp->view.numFrames) / smp->view.sampleRate : 1.0;
-        res.grainSize = static_cast<float> (lengthSec / fileSec);
+        const double fileSec = (smp->view.sampleRate > 0.0 && smp->view.numFrames > 0) ? static_cast<double> (smp->view.numFrames) / smp->view.sampleRate : 1.0;
+        res.grainSize = std::clamp (static_cast<float> (lengthSec / fileSec), 0.0f, 1.0f);
 
         res.kind = Kind::granular;
         return res;
@@ -405,7 +410,7 @@ OscCycle::Result OscCycle::computeDisplay (const ParamValues& values, const Requ
             return res;
         }
         const multisample::Instrument& inst = *cs->instrument[o];
-        const int note = r.note;
+        const int note = std::clamp (r.note, 0, 127);
         const int key = multisample::Instrument::timbreKey (note, std::clamp (P (lk.idx[own::lk_mTimbre]) * 0.01f, -1.0f, 1.0f));
         int zoneIdx = -1;
         const int numSelected = inst.selectZones (key, 64, 0.0f, 0, inst.switchDefault(), &zoneIdx, 1);
@@ -462,7 +467,7 @@ OscCycle::Result OscCycle::computeDisplay (const ParamValues& values, const Requ
         sp.freqShiftHz = P (lk.idx[own::lk_pFreqShift]);
 
         const float transposeTune = P (oi.transpose) + P (oi.tune) * 0.01f;
-        const float noteSemis = static_cast<float> (r.note - 60) + transposeTune;
+        const float noteSemis = static_cast<float> (std::clamp (r.note, 0, 127) - 60) + transposeTune;
         sp.pitchRatio = own::semitonesToRatio (noteSemis);
 
         for (int k = 0; k < 2; ++k)
@@ -471,8 +476,9 @@ OscCycle::Result OscCycle::computeDisplay (const ParamValues& values, const Requ
             sp.warpType[k] = wt >= kFirstSpectralWarp && wt <= (kFirstSpectralWarp + spectral::kNumSpectralWarps - 1)
                                  ? wt - kFirstSpectralWarp
                                  : -1;
-            sp.warpAmount[k] = own::clamp01 ((k == 0 ? (r.warpAmountPercent[0] ? *r.warpAmountPercent[0] : P (oi.warpAmount))
-                                                     : (r.warpAmountPercent[1] ? *r.warpAmountPercent[1] : P (oi.warp2Amount))) * 0.01f);
+            const auto& optW = r.warpAmountPercent[k];
+            const float rawW = (optW && std::isfinite (*optW)) ? *optW : P (k == 0 ? oi.warpAmount : oi.warp2Amount);
+            sp.warpAmount[k] = own::clamp01 (rawW * 0.01f);
             sp.warpVar[k] = own::clamp01 ((k == 0 ? P (oi.warpPhase) : P (oi.warp2Phase)) * (1.0f / 360.0f));
         }
 
@@ -485,27 +491,30 @@ OscCycle::Result OscCycle::computeDisplay (const ParamValues& values, const Requ
             const int fltTableChoice = std::clamp (static_cast<int> (P (lk.idx[own::lk_fltTable]) + 0.5f), 0, kNumWavetableChoices - 1);
             fwt = fltTableChoice == kWavetablePresetTable ? (cs != nullptr ? cs->userTable[o].get() : nullptr) : own::builtinWavetable (fltTableChoice);
         }
-        if (fwt != nullptr)
+        if (fwt != nullptr && fwt->numKeys() > 0)
         {
             const float pos = std::round (own::clamp01 (P (lk.idx[own::lk_fltFrame]) * 0.01f) * static_cast<float> (std::max (fwt->numFrames() - 1, 0)) * 256.0f) / 256.0f;
             const own::Wavetable::KeyPair kp = fwt->locate (pos);
             const float sc = fwt->scale();
             const int16_t* a = fwt->cycle (kp.a, 0);
             const int16_t* b = (fwt->numKeys() > 1 && kp.w > 0.0f) ? fwt->cycle (kp.a + 1, 0) : nullptr;
-            for (int j = 0; j < 257; ++j)
+            if (a != nullptr)
             {
-                float sum = 0.0f;
-                for (int k = -4; k < 4; ++k)
+                for (int j = 0; j < 257; ++j)
                 {
-                    const int idx = (j * 8 + k + own::Wavetable::kCycle) % own::Wavetable::kCycle;
-                    const float va = static_cast<float> (a[idx]) * sc;
-                    sum += b != nullptr ? own::lerp (va, static_cast<float> (b[idx]) * sc, kp.w) : va;
+                    float sum = 0.0f;
+                    for (int k = -4; k < 4; ++k)
+                    {
+                        const int idx = (j * 8 + k + own::Wavetable::kCycle) % own::Wavetable::kCycle;
+                        const float va = static_cast<float> (a[idx]) * sc;
+                        sum += b != nullptr ? own::lerp (va, static_cast<float> (b[idx]) * sc, kp.w) : va;
+                    }
+                    m.fltX[static_cast<size_t> (j)] = static_cast<float> (j) / 256.0f;
+                    m.fltY[static_cast<size_t> (j)] = own::clamp01 ((sum * 0.125f + 1.0f) * 0.5f);
                 }
-                m.fltX[static_cast<size_t> (j)] = static_cast<float> (j) / 256.0f;
-                m.fltY[static_cast<size_t> (j)] = own::clamp01 ((sum * 0.125f + 1.0f) * 0.5f);
+                spectral::buildFilterGains (m.specFilterGain.data(), m.fltX.data(), m.fltY.data(), 257, cut, mix, smp->analysis.fileRate() / spectral::kFftSize);
+                sp.filterGain = m.specFilterGain.data();
             }
-            spectral::buildFilterGains (m.specFilterGain.data(), m.fltX.data(), m.fltY.data(), 257, cut, mix, smp->analysis.fileRate() / spectral::kFftSize);
-            sp.filterGain = m.specFilterGain.data();
         }
         else if (cs != nullptr && !cs->specFilterX[o].empty() && cs->specFilterX[o].size() == cs->specFilterY[o].size())
         {
@@ -517,24 +526,21 @@ OscCycle::Result OscCycle::computeDisplay (const ParamValues& values, const Requ
         spectral::computeMagnitudeSpectrum (smp->analysis, sp, frame, m.specBins.data(), m.specScratch);
 
         const double nyq = 0.5 * kRate;
-        const double hostBinHz = kRate / static_cast<double> (spectral::kFftSize);
-        const double logMin = std::log10 (20.0);
-        const double logMax = std::log10 (20000.0);
-        const double logSpan = logMax - logMin;
+        const double invHostBinHz = static_cast<double> (spectral::kFftSize) / kRate;
+        // Geometric frequency progression (20 Hz .. 20 kHz): replaces 3 * numPoints std::pow calls per display frame with 2 pow calls total.
+        const double stepRatio = std::pow (1000.0, 1.0 / static_cast<double> (std::max (numPoints - 1, 1)));
+        const double halfStep = std::sqrt (stepRatio);
+        const double invHalfStep = 1.0 / halfStep;
+        double f = 20.0;
 
-        for (int i = 0; i < numPoints; ++i)
+        for (int i = 0; i < numPoints; ++i, f *= stepRatio)
         {
-            const double fracLog = static_cast<double> (i) / static_cast<double> (std::max (numPoints - 1, 1));
-            const double f = std::pow (10.0, logMin + fracLog * logSpan);
             const double fc = std::min (f, nyq);
+            const double fLo = f * invHalfStep;
+            const double fHi = f * halfStep;
 
-            const double fracLo = (static_cast<double> (i) - 0.5) / static_cast<double> (std::max (numPoints - 1, 1));
-            const double fracHi = (static_cast<double> (i) + 0.5) / static_cast<double> (std::max (numPoints - 1, 1));
-            const double fLo = std::pow (10.0, logMin + fracLo * logSpan);
-            const double fHi = std::pow (10.0, logMin + fracHi * logSpan);
-
-            int kLo = std::max (1, static_cast<int> (fLo / hostBinHz));
-            int kHi = std::min (spectral::kBins - 1, static_cast<int> (std::ceil (fHi / hostBinHz)));
+            const int kLo = std::max (1, static_cast<int> (fLo * invHostBinHz));
+            const int kHi = std::min (spectral::kBins - 1, static_cast<int> (std::ceil (fHi * invHostBinHz)));
 
             float mag = 0.0f;
             for (int k = kLo; k <= kHi; ++k)
@@ -542,14 +548,14 @@ OscCycle::Result OscCycle::computeDisplay (const ParamValues& values, const Requ
 
             if (kLo > kHi || mag == 0.0f)
             {
-                const double bin = fc / hostBinHz;
-                const int k = std::min (static_cast<int> (bin), spectral::kBins - 2);
+                const double bin = fc * invHostBinHz;
+                const int k = std::clamp (static_cast<int> (bin), 0, spectral::kBins - 2);
                 const float u = static_cast<float> (bin - k);
                 mag = (1.0f - u) * m.specBins[static_cast<size_t> (k)] + u * m.specBins[static_cast<size_t> (k + 1)];
             }
 
             const float db = 20.0f * std::log10 (std::max (mag, 1.0e-6f));
-            outMin[i] = std::clamp (db, -120.0f, 60.0f);
+            outMin[i] = std::isfinite (db) ? std::clamp (db, -120.0f, 60.0f) : -120.0f;
         }
 
         if (outMax != nullptr)

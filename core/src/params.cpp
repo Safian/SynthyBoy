@@ -4,6 +4,7 @@
 
 #include "synthyboy/params.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 
@@ -16,11 +17,13 @@ namespace
 {
 float clamp01 (float v) noexcept
 {
-    return v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v);
+    return (v > 0.0f) ? (v < 1.0f ? v : 1.0f) : 0.0f;
 }
 
 float clampRange (const ParamInfo& info, float v) noexcept
 {
+    if (std::isnan (v))
+        return info.def;
     return v < info.min ? info.min : (v > info.max ? info.max : v);
 }
 
@@ -59,18 +62,15 @@ struct IdIndex
     {
         const auto* table = paramTable();
         count = paramCount();
+        struct Entry { uint32_t id; uint16_t idx; };
+        Entry entries[kMaxParams];
+        for (size_t i = 0; i < count; ++i)
+            entries[i] = { table[i].id, static_cast<uint16_t> (i) };
+        std::sort (entries, entries + count, [] (const Entry& a, const Entry& b) noexcept { return a.id < b.id; });
         for (size_t i = 0; i < count; ++i)
         {
-            // insertion sort (the table is built once, n is a few hundred)
-            size_t j = i;
-            while (j > 0 && id[j - 1] > table[i].id)
-            {
-                id[j] = id[j - 1];
-                index[j] = index[j - 1];
-                --j;
-            }
-            id[j] = table[i].id;
-            index[j] = static_cast<uint16_t> (i);
+            id[i] = entries[i].id;
+            index[i] = entries[i].idx;
         }
     }
 };
@@ -113,17 +113,22 @@ const ParamInfo* findParamByKey (const char* key) noexcept
 
 float toNormalised (const ParamInfo& info, float plain) noexcept
 {
-    const float proportion = clamp01 ((plain - info.min) / (info.max - info.min));
-    if (info.scale == Scale::exp_skew && info.skew != 1.0f)
-        return std::pow (proportion, info.skew);
+    const float span = info.max - info.min;
+    if (! (span > 0.0f))
+        return 0.0f;
+    if (std::isnan (plain))
+        plain = info.def;
+    const float proportion = clamp01 ((plain - info.min) / span);
+    if (info.scale == Scale::exp_skew && info.skew > 0.0f && info.skew != 1.0f)
+        return clamp01 (std::pow (proportion, info.skew));
     return proportion;
 }
 
 float fromNormalised (const ParamInfo& info, float normalised) noexcept
 {
     float proportion = clamp01 (normalised);
-    if (info.scale == Scale::exp_skew && info.skew != 1.0f && proportion > 0.0f)
-        proportion = std::exp (std::log (proportion) / info.skew);
+    if (info.scale == Scale::exp_skew && info.skew > 0.0f && info.skew != 1.0f && proportion > 0.0f)
+        proportion = clamp01 (std::exp (std::log (proportion) / info.skew));
     return snapToInterval (info, info.min + (info.max - info.min) * proportion);
 }
 
@@ -195,7 +200,7 @@ size_t valueToText (const ParamInfo& info, float plain, char* buf, size_t cap) n
     if (info.scale == Scale::stepped)
     {
         const float snapped = constrainValue (info, plain);
-        const char* name = choiceName (info, static_cast<size_t> (snapped));
+        const char* name = snapped >= 0.0f ? choiceName (info, static_cast<size_t> (snapped)) : nullptr;
         if (name != nullptr)
         {
             const size_t n = std::strlen (name);
@@ -224,6 +229,8 @@ bool textToValue (const ParamInfo& info, const char* text, float& plain) noexcep
         for (size_t i = 0; i < choiceCount (info); ++i)
         {
             const char* name = choiceName (info, i);
+            if (name == nullptr)
+                continue;
             const char* t = text;
             size_t k = 0;
             while (name[k] != '\0' && lowerAscii (t[k]) == lowerAscii (name[k]))

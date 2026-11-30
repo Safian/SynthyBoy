@@ -128,8 +128,10 @@ void applyDrawingTool(Frame& frame, DrawingTool tool, int gridSize, int stepInde
             break;
         }
 
-        // Clamp to [-1.0, 1.0]
-        if (val > 1.0f)
+        // Clamp to [-1.0, 1.0] and guard against NaN/Inf param
+        if (!std::isfinite(val))
+            val = 0.0f;
+        else if (val > 1.0f)
             val = 1.0f;
         else if (val < -1.0f)
             val = -1.0f;

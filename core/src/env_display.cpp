@@ -29,11 +29,18 @@ bool EnvDisplay::compute (const ParamValues& v, const Request& r, Geometry& g, f
     const own::EnvIdx& e = own::paramIndex().env[r.env - 1];
     if (e.attack < 0 || e.sustain < 0 || e.units < 0 || e.attackBeats < 0)
         return false;
-    auto P = [&] (int i) { return i >= 0 ? static_cast<double> (v.plain[static_cast<size_t> (i)]) : 0.0; };
+    auto P = [&] (int i) noexcept
+    {
+        if (i < 0)
+            return 0.0;
+        const double val = static_cast<double> (v.plain[static_cast<size_t> (i)]);
+        return std::isfinite (val) ? val : 0.0;
+    };
     double t[6] = {};   // seconds: delay, attack, hold, decay, sustain segment, release
     if (P (e.units) >= 0.5)
     {
-        const double spb = 60.0 / std::max (r.bpm, 1.0);
+        const double bpm = (std::isfinite (r.bpm) && r.bpm >= 1.0) ? r.bpm : 120.0;
+        const double spb = 60.0 / bpm;
         t[0] = P (e.delayBeats) * spb; t[1] = P (e.attackBeats) * spb; t[2] = P (e.holdBeats) * spb; t[3] = P (e.decayBeats) * spb; t[5] = P (e.releaseBeats) * spb;
     }
     else
@@ -86,14 +93,18 @@ bool EnvDisplay::compute (const ParamValues& v, const Request& r, Geometry& g, f
 
 bool EnvDisplay::dotFor (const Geometry& g, const float* y, int n, float fineStage, float fraction, double& x, double& level) noexcept
 {
+    if (! std::isfinite (fineStage) || fineStage < 0.5f || fineStage >= 6.5f || y == nullptr || n < 2)
+        return false;
     const int stage = static_cast<int> (fineStage + 0.5f);
-    if (stage < 1 || stage > 6 || y == nullptr || n < 2)
+    if (stage < 1 || stage > 6)
         return false;
     const double x0 = stage == 1 ? 0.0 : g.end[stage - 2], x1 = g.end[stage - 1];
-    const double f = stage == 5 ? 0.5 : std::clamp (static_cast<double> (fraction), 0.0, 1.0);
-    x = x0 + (x1 - x0) * f;
-    const double pos = std::clamp (x, 0.0, 1.0) * (n - 1);
-    const int i = std::min (static_cast<int> (pos), n - 2);
+    if (! std::isfinite (x0) || ! std::isfinite (x1))
+        return false;
+    const double f = stage == 5 ? 0.5 : (std::isfinite (fraction) ? std::clamp (static_cast<double> (fraction), 0.0, 1.0) : 0.0);
+    x = std::clamp (x0 + (x1 - x0) * f, 0.0, 1.0);
+    const double pos = x * static_cast<double> (n - 1);
+    const int i = std::clamp (static_cast<int> (pos), 0, n - 2);
     level = y[i] * (1.0 - (pos - i)) + y[i + 1] * (pos - i);
     return true;
 }

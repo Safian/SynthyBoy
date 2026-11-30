@@ -8,7 +8,6 @@
 #include <cctype>
 #include <filesystem>
 #include <fstream>
-#include <iterator>
 
 #include "synthyboy/user_content.h"
 
@@ -44,9 +43,14 @@ std::vector<std::string> UserLibrary::readFavourites (const std::string& categor
     std::vector<std::string> names;
     if (root_.empty() || ! isCategory (category))
         return names;
-    std::ifstream in (fs::path (root_) / category / "favourites.txt");
+    const fs::path favPath = fs::path (root_) / category / "favourites.txt";
+    std::error_code ec;
+    const auto sz = fs::file_size (favPath, ec);
+    if (ec || sz == 0 || sz > kMaxLibraryItemBytes)
+        return names;
+    std::ifstream in (favPath);
     std::string line;
-    while (std::getline (in, line))
+    while (names.size() < kMaxLibraryItems && std::getline (in, line))
     {
         while (! line.empty() && (line.back() == '\r' || line.back() == ' '))
             line.pop_back();
@@ -61,10 +65,28 @@ bool UserLibrary::writeFavourites (const std::string& category, const std::vecto
     std::error_code ec;
     const fs::path dir = fs::path (root_) / category;
     fs::create_directories (dir, ec);
-    std::ofstream out (dir / "favourites.txt", std::ios::trunc);
-    for (const auto& n : names)
-        out << n << '\n';
-    return out.good();
+    const fs::path target = dir / "favourites.txt";
+    const fs::path tmp = target.string() + ".tmp";
+    {
+        std::ofstream out (tmp, std::ios::binary | std::ios::trunc);
+        if (! out)
+            return false;
+        for (const auto& n : names)
+            out << n << '\n';
+        out.close();
+        if (! out.good())
+        {
+            fs::remove (tmp, ec);
+            return false;
+        }
+    }
+    fs::rename (tmp, target, ec);
+    if (ec)
+    {
+        fs::remove (tmp, ec);
+        return false;
+    }
+    return true;
 }
 
 std::vector<LibraryEntry> UserLibrary::list (const std::string& category) const
@@ -132,12 +154,21 @@ bool UserLibrary::load (const std::string& category, const std::string& name, st
     const std::string path = pathOf (category, name);
     if (path.empty())
         return false;
+    std::error_code ec;
+    if (! fs::is_regular_file (path, ec))
+        return false;
+    const auto sz = fs::file_size (path, ec);
+    if (ec || sz == 0 || sz > kMaxLibraryItemBytes)
+        return false;
     std::ifstream in (path, std::ios::binary);
     if (! in)
         return false;
-    std::string text ((std::istreambuf_iterator<char> (in)), std::istreambuf_iterator<char>());
-    if (text.empty() || text.size() > kMaxLibraryItemBytes)
+    std::string text (static_cast<size_t> (sz), '\0');
+    in.read (&text[0], static_cast<std::streamsize> (sz));
+    const auto got = in.gcount();
+    if (got <= 0)
         return false;
+    text.resize (static_cast<size_t> (got));
     json = std::move (text);
     return true;
 }

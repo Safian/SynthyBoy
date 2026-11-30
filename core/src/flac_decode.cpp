@@ -6,6 +6,7 @@
 // the three stereo decorrelation modes, wasted bits. CRCs are skipped (frames are decoded directly).
 #include "synthyboy/flac_decode.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 
@@ -13,39 +14,123 @@ namespace synthyboy
 {
 namespace
 {
+inline int countLeadingZeros64 (uint64_t x) noexcept
+{
+#if defined(__GNUC__) || defined(__clang__)
+    return __builtin_clzll (x);
+#else
+    int n = 0;
+    while ((x & (1ull << 63)) == 0) { x <<= 1; ++n; }
+    return n;
+#endif
+}
+
+/** Buffered 64-bit MSB-first bit reader (bit-identical to a 1-bit-at-a-time reader, ~10x faster on Rice residuals). */
 struct Bits
 {
     const uint8_t* p;
     size_t n;
-    size_t pos = 0; // bit position
+    size_t bytePos = 0;
+    uint64_t cache = 0;
+    int avail = 0; // valid bits at the MSB end of `cache`; all lower (64 - avail) bits are always 0
     bool bad = false;
+
     Bits (const uint8_t* d, size_t size) noexcept : p (d), n (size) {}
-    uint32_t bit() noexcept
+
+    inline void refill() noexcept
     {
-        if ((pos >> 3) >= n) { bad = true; return 0; }
-        const uint32_t v = (p[pos >> 3] >> (7 - (pos & 7))) & 1u;
-        ++pos;
+        while (avail <= 56 && bytePos < n)
+        {
+            cache |= static_cast<uint64_t> (p[bytePos++]) << (56 - avail);
+            avail += 8;
+        }
+    }
+
+    inline uint32_t bit() noexcept
+    {
+        if (avail == 0)
+        {
+            refill();
+            if (avail == 0) { bad = true; return 0; }
+        }
+        const uint32_t v = static_cast<uint32_t> (cache >> 63);
+        cache <<= 1;
+        --avail;
         return v;
     }
-    uint64_t bits (int count) noexcept
+
+    inline uint64_t bits (int count) noexcept
     {
-        uint64_t v = 0;
-        for (int i = 0; i < count; ++i) v = (v << 1) | bit();
+        if (count <= 0) return 0;
+        if (avail < count)
+            refill();
+        if (avail < count)
+        {
+            bad = true;
+            avail = 0;
+            cache = 0;
+            return 0;
+        }
+        const uint64_t v = cache >> (64 - count);
+        cache <<= count;
+        avail -= count;
         return v;
     }
-    int64_t sbits (int count) noexcept
+
+    inline int64_t sbits (int count) noexcept
     {
-        if (count == 0) return 0;
+        if (count <= 0) return 0;
         const uint64_t v = bits (count);
         const uint64_t sign = 1ull << (count - 1);
         return static_cast<int64_t> (v ^ sign) - static_cast<int64_t> (sign);
     }
-    void align() noexcept { pos = (pos + 7) & ~size_t { 7 }; }
-    uint32_t unary() noexcept // zeros before the first one
+
+    inline void align() noexcept
+    {
+        const int rem = avail & 7;
+        if (rem != 0)
+        {
+            cache <<= rem;
+            avail -= rem;
+        }
+    }
+
+    inline size_t bytesConsumed() const noexcept
+    {
+        return bytePos - static_cast<size_t> (avail >> 3);
+    }
+
+    inline uint32_t unary() noexcept // zeros before the first one
     {
         uint32_t q = 0;
-        while (! bad && bit() == 0) { if (++q > (1u << 24)) { bad = true; break; } }
-        return q;
+        for (;;)
+        {
+            if (avail < 32)
+                refill();
+            if (avail == 0)
+            {
+                bad = true;
+                return q;
+            }
+            if (cache != 0)
+            {
+                const int lz = countLeadingZeros64 (cache);
+                q += static_cast<uint32_t> (lz);
+                const int drop = lz + 1;
+                cache = (drop >= 64) ? 0ull : (cache << drop);
+                avail -= drop;
+                if (q > (1u << 24))
+                    bad = true;
+                return q;
+            }
+            q += static_cast<uint32_t> (avail);
+            avail = 0;
+            if (q > (1u << 24))
+            {
+                bad = true;
+                return q;
+            }
+        }
     }
 };
 
@@ -56,7 +141,8 @@ bool readResidual (Bits& br, int blockSize, int order, std::vector<int64_t>& res
     const int partOrder = static_cast<int> (br.bits (4));
     const int partitions = 1 << partOrder;
     if ((blockSize >> partOrder) < order || (blockSize & (partitions - 1)) != 0) return false;
-    res.assign (static_cast<size_t> (blockSize - order), 0);
+    res.resize (static_cast<size_t> (blockSize - order));
+    int64_t* dst = res.data();
     size_t at = 0;
     for (int part = 0; part < partitions; ++part)
     {
@@ -67,82 +153,109 @@ bool readResidual (Bits& br, int blockSize, int order, std::vector<int64_t>& res
         if (param == escape)
         {
             const int raw = static_cast<int> (br.bits (5));
-            for (int i = 0; i < count; ++i) res[at++] = br.sbits (raw);
+            for (int i = 0; i < count; ++i) dst[at++] = br.sbits (raw);
+        }
+        else if (param == 0)
+        {
+            for (int i = 0; i < count; ++i)
+            {
+                const uint64_t v = br.unary();
+                dst[at++] = static_cast<int64_t> (v >> 1) ^ -static_cast<int64_t> (v & 1);
+            }
         }
         else
+        {
             for (int i = 0; i < count; ++i)
             {
                 const uint64_t q = br.unary();
                 const uint64_t v = (q << param) | br.bits (param);
-                res[at++] = static_cast<int64_t> (v >> 1) ^ -static_cast<int64_t> (v & 1);
+                dst[at++] = static_cast<int64_t> (v >> 1) ^ -static_cast<int64_t> (v & 1);
             }
+        }
         if (br.bad) return false;
     }
     return true;
 }
 
-bool readSubframe (Bits& br, int blockSize, int bps, std::vector<int64_t>& out)
+bool readSubframe (Bits& br, int blockSize, int bps, std::vector<int64_t>& out, std::vector<int64_t>& resScratch)
 {
     if (br.bit() != 0) return false;
     const int type = static_cast<int> (br.bits (6));
     int wasted = 0;
-    if (br.bit()) { wasted = 1; while (br.bit() == 0 && ! br.bad) ++wasted; if (wasted > 32) return false; }
+    if (br.bit())
+    {
+        wasted = 1;
+        while (br.bit() == 0 && ! br.bad)
+            if (++wasted > 32) return false;
+    }
     const int sb = bps - wasted;
     if (sb <= 0 || sb > 33) return false;
-    out.assign (static_cast<size_t> (blockSize), 0);
+    out.resize (static_cast<size_t> (blockSize));
+    int64_t* const o = out.data();
     if (type == 0)
     {
         const int64_t v = br.sbits (sb);
-        for (auto& x : out) x = v;
+        std::fill (o, o + blockSize, v);
     }
     else if (type == 1)
-        for (auto& x : out) x = br.sbits (sb);
+    {
+        for (int i = 0; i < blockSize; ++i) o[i] = br.sbits (sb);
+    }
     else if (type >= 8 && type <= 12)
     {
         const int order = type - 8;
         if (order > blockSize) return false;
-        for (int i = 0; i < order; ++i) out[static_cast<size_t> (i)] = br.sbits (sb);
-        std::vector<int64_t> res;
-        if (! readResidual (br, blockSize, order, res)) return false;
-        for (int i = order; i < blockSize; ++i)
+        for (int i = 0; i < order; ++i) o[i] = br.sbits (sb);
+        if (! readResidual (br, blockSize, order, resScratch)) return false;
+        const int64_t* const r = resScratch.data();
+        // Unsigned wrapping addition prevents signed-overflow UB on corrupt streams while remaining identical on valid FLAC.
+        switch (order)
         {
-            int64_t pred = 0;
-            const size_t s = static_cast<size_t> (i);
-            switch (order)
-            {
-                case 0: pred = 0; break;
-                case 1: pred = out[s - 1]; break;
-                case 2: pred = 2 * out[s - 1] - out[s - 2]; break;
-                case 3: pred = 3 * out[s - 1] - 3 * out[s - 2] + out[s - 3]; break;
-                default: pred = 4 * out[s - 1] - 6 * out[s - 2] + 4 * out[s - 3] - out[s - 4]; break;
-            }
-            out[s] = pred + res[static_cast<size_t> (i - order)];
+            case 0:
+                std::memcpy (o, r, static_cast<size_t> (blockSize) * sizeof (int64_t));
+                break;
+            case 1:
+                for (int i = 1; i < blockSize; ++i)
+                    o[i] = static_cast<int64_t> (static_cast<uint64_t> (o[i - 1]) + static_cast<uint64_t> (r[i - 1]));
+                break;
+            case 2:
+                for (int i = 2; i < blockSize; ++i)
+                    o[i] = static_cast<int64_t> (2ull * static_cast<uint64_t> (o[i - 1]) - static_cast<uint64_t> (o[i - 2]) + static_cast<uint64_t> (r[i - 2]));
+                break;
+            case 3:
+                for (int i = 3; i < blockSize; ++i)
+                    o[i] = static_cast<int64_t> (3ull * static_cast<uint64_t> (o[i - 1]) - 3ull * static_cast<uint64_t> (o[i - 2]) + static_cast<uint64_t> (o[i - 3]) + static_cast<uint64_t> (r[i - 3]));
+                break;
+            default:
+                for (int i = 4; i < blockSize; ++i)
+                    o[i] = static_cast<int64_t> (4ull * static_cast<uint64_t> (o[i - 1]) - 6ull * static_cast<uint64_t> (o[i - 2]) + 4ull * static_cast<uint64_t> (o[i - 3]) - static_cast<uint64_t> (o[i - 4]) + static_cast<uint64_t> (r[i - 4]));
+                break;
         }
     }
     else if (type >= 32)
     {
         const int order = type - 31;
         if (order > blockSize) return false;
-        for (int i = 0; i < order; ++i) out[static_cast<size_t> (i)] = br.sbits (sb);
+        for (int i = 0; i < order; ++i) o[i] = br.sbits (sb);
         const int precision = static_cast<int> (br.bits (4)) + 1;
         if (precision == 16) return false;
         const int shift = static_cast<int> (br.sbits (5));
         if (shift < 0) return false;
-        int64_t coef[32];
-        for (int i = 0; i < order; ++i) coef[i] = br.sbits (precision);
-        std::vector<int64_t> res;
-        if (! readResidual (br, blockSize, order, res)) return false;
+        uint64_t coef[32];
+        for (int i = 0; i < order; ++i) coef[i] = static_cast<uint64_t> (br.sbits (precision));
+        if (! readResidual (br, blockSize, order, resScratch)) return false;
+        const int64_t* const r = resScratch.data();
         for (int i = order; i < blockSize; ++i)
         {
-            int64_t sum = 0;
-            for (int j = 0; j < order; ++j) sum += coef[j] * out[static_cast<size_t> (i - 1 - j)];
-            out[static_cast<size_t> (i)] = (sum >> shift) + res[static_cast<size_t> (i - order)];
+            uint64_t sum = 0;
+            for (int j = 0; j < order; ++j) sum += coef[j] * static_cast<uint64_t> (o[i - 1 - j]);
+            o[i] = static_cast<int64_t> (static_cast<uint64_t> (static_cast<int64_t> (sum) >> shift) + static_cast<uint64_t> (r[i - order]));
         }
     }
     else
         return false;
     if (wasted)
-        for (auto& x : out) x = static_cast<int64_t> (static_cast<uint64_t> (x) << wasted);
+        for (int i = 0; i < blockSize; ++i) o[i] = static_cast<int64_t> (static_cast<uint64_t> (o[i]) << wasted);
     return ! br.bad;
 }
 } // namespace
@@ -186,15 +299,19 @@ bool decodeFlacPcm (const uint8_t* d, size_t size, size_t maxFrames, FlacInfo& i
         info.channels = infoCh;
         info.bitsPerSample = infoBps;
         if (infoTotalSamples > 0)
-            interleaved.reserve (static_cast<size_t> (infoTotalSamples) * static_cast<size_t> (infoCh));
+        {
+            // Cap upfront reserve against input size so a tiny corrupt STREAMINFO cannot trigger multi-GB OOM.
+            const size_t reserveFrames = static_cast<size_t> (std::min<uint64_t> (infoTotalSamples, std::max<uint64_t> (static_cast<uint64_t> (size) * 8ull, 65536ull)));
+            interleaved.reserve (reserveFrames * static_cast<size_t> (infoCh));
+        }
         std::vector<std::vector<int64_t>> ch (static_cast<size_t> (infoCh));
+        std::vector<int64_t> resScratch;
         size_t frames = 0;
         while (pos < size)
         {
             if (size - pos < 7) return false;
             Bits br (d + pos, size - pos);
-            if (br.bits (14) != 0x3FFE) return false;
-            br.bit();
+            if (br.bits (15) != 0x7FFC) return false; // 14-bit sync 0x3FFE + reserved 0 bit (RFC 9639)
             br.bit();
             const int bsCode = static_cast<int> (br.bits (4)), rateCode = static_cast<int> (br.bits (4));
             const int chCode = static_cast<int> (br.bits (4)), sizeCode = static_cast<int> (br.bits (3));
@@ -212,6 +329,7 @@ bool decodeFlacPcm (const uint8_t* d, size_t size, size_t maxFrames, FlacInfo& i
             br.bits (8); // CRC-8
             if (blockSize <= 0 || br.bad) return false;
             int bps = infoBps;
+            if (sizeCode == 3) return false;
             switch (sizeCode) { case 1: bps = 8; break; case 2: bps = 12; break; case 4: bps = 16; break; case 5: bps = 20; break; case 6: bps = 24; break; case 7: bps = 32; break; default: break; }
             const int nch = chCode < 8 ? chCode + 1 : 2;
             if (chCode > 10 || nch != infoCh) return false;
@@ -220,30 +338,50 @@ bool decodeFlacPcm (const uint8_t* d, size_t size, size_t maxFrames, FlacInfo& i
             {
                 int sb = bps;
                 if ((chCode == 8 && c == 1) || (chCode == 9 && c == 0) || (chCode == 10 && c == 1)) sb = bps + 1;
-                if (! readSubframe (br, blockSize, sb, ch[static_cast<size_t> (c)])) return false;
+                if (! readSubframe (br, blockSize, sb, ch[static_cast<size_t> (c)], resScratch)) return false;
             }
             br.align();
             br.bits (16); // CRC-16
             if (br.bad) return false;
-            if (chCode == 8) for (int i = 0; i < blockSize; ++i) ch[1][static_cast<size_t> (i)] = ch[0][static_cast<size_t> (i)] - ch[1][static_cast<size_t> (i)];
-            else if (chCode == 9) for (int i = 0; i < blockSize; ++i) ch[0][static_cast<size_t> (i)] += ch[1][static_cast<size_t> (i)];
+            if (chCode == 8)
+            {
+                int64_t* const c0 = ch[0].data(), * const c1 = ch[1].data();
+                for (int i = 0; i < blockSize; ++i) c1[i] = static_cast<int64_t> (static_cast<uint64_t> (c0[i]) - static_cast<uint64_t> (c1[i]));
+            }
+            else if (chCode == 9)
+            {
+                int64_t* const c0 = ch[0].data(), * const c1 = ch[1].data();
+                for (int i = 0; i < blockSize; ++i) c0[i] = static_cast<int64_t> (static_cast<uint64_t> (c0[i]) + static_cast<uint64_t> (c1[i]));
+            }
             else if (chCode == 10)
+            {
+                int64_t* const c0 = ch[0].data(), * const c1 = ch[1].data();
                 for (int i = 0; i < blockSize; ++i)
                 {
-                    const size_t s = static_cast<size_t> (i);
-                    int64_t mid = ch[0][s], side = ch[1][s];
-                    mid = static_cast<int64_t> (static_cast<uint64_t> (mid) << 1) | (side & 1);
-                    ch[0][s] = (mid + side) >> 1;
-                    ch[1][s] = (mid - side) >> 1;
+                    const uint64_t side = static_cast<uint64_t> (c1[i]);
+                    const uint64_t mid = (static_cast<uint64_t> (c0[i]) << 1) | (side & 1ull);
+                    c0[i] = static_cast<int64_t> (mid + side) >> 1;
+                    c1[i] = static_cast<int64_t> (mid - side) >> 1;
                 }
+            }
             const size_t base = interleaved.size();
             interleaved.resize (base + static_cast<size_t> (blockSize) * static_cast<size_t> (nch));
-            for (int i = 0; i < blockSize; ++i)
-                for (int c = 0; c < nch; ++c)
-                    interleaved[base + static_cast<size_t> (i) * static_cast<size_t> (nch) + static_cast<size_t> (c)] =
-                        ch[static_cast<size_t> (c)][static_cast<size_t> (i)];
+            int64_t* dst = interleaved.data() + base;
+            if (nch == 1)
+                std::memcpy (dst, ch[0].data(), static_cast<size_t> (blockSize) * sizeof (int64_t));
+            else if (nch == 2)
+            {
+                const int64_t* const c0 = ch[0].data(), * const c1 = ch[1].data();
+                for (int i = 0; i < blockSize; ++i) { dst[2 * i] = c0[i]; dst[2 * i + 1] = c1[i]; }
+            }
+            else
+                for (int i = 0; i < blockSize; ++i)
+                    for (int c = 0; c < nch; ++c)
+                        dst[static_cast<size_t> (i) * static_cast<size_t> (nch) + static_cast<size_t> (c)] = ch[static_cast<size_t> (c)][static_cast<size_t> (i)];
             frames += static_cast<size_t> (blockSize);
-            pos += br.pos >> 3;
+            const size_t consumed = br.bytesConsumed();
+            if (consumed == 0) return false;
+            pos += consumed;
         }
         if (frames == 0 || (infoTotalSamples > 0 && frames != infoTotalSamples))
         {
@@ -326,7 +464,8 @@ bool flacToCanonicalWav (const uint8_t* data, size_t size, size_t maxFrames, std
         uint8_t* dst = w + 44;
         for (size_t i = 0; i < pcm.size(); ++i)
         {
-            const uint16_t u = static_cast<uint16_t> (static_cast<int16_t> (pcm[i]));
+            const int64_t clamped = std::clamp<int64_t> (pcm[i], -32768, 32767);
+            const uint16_t u = static_cast<uint16_t> (static_cast<int16_t> (clamped));
             dst[i * 2] = static_cast<uint8_t> (u);
             dst[i * 2 + 1] = static_cast<uint8_t> (u >> 8);
         }

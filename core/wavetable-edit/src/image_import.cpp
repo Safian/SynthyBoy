@@ -56,23 +56,43 @@ bool importImageRgba(const uint8_t* rgba, int width, int height, Wavetable& outW
     if (rgba == nullptr || width <= 0 || height <= 0)
         return false;
 
-    const size_t totalPixels = static_cast<size_t>(width) * static_cast<size_t>(height);
-    std::vector<uint8_t> gray(totalPixels);
+    // Convert only the used region (up to kMaxFrames x kNumFftBins) directly without allocating a full-image buffer.
+    const size_t numFrames = std::min<size_t>(static_cast<size_t>(width), kMaxFrames);
+    const size_t maxHarmonics = std::min<size_t>(static_cast<size_t>(height), kNumFftBins);
 
-    for (size_t i = 0; i < totalPixels; ++i)
+    std::vector<Frame> frames;
+    frames.reserve(numFrames);
+
+    std::array<float, kNumFftBins + 1> mags {};
+    std::array<float, kNumFftBins + 1> phases {};
+
+    for (size_t x = 0; x < numFrames; ++x)
     {
-        const size_t byteIdx = i * 4;
-        const float r = static_cast<float>(rgba[byteIdx]);
-        const float g = static_cast<float>(rgba[byteIdx + 1]);
-        const float b = static_cast<float>(rgba[byteIdx + 2]);
-        const float a = static_cast<float>(rgba[byteIdx + 3]) / 255.0f;
+        mags.fill(0.0f);
+        phases.fill(0.0f);
 
-        // ITU-R BT.601 luminance
-        const float lum = (0.299f * r + 0.587f * g + 0.114f * b) * a;
-        gray[i] = static_cast<uint8_t>(std::max(0.0f, std::min(255.0f, lum)));
+        for (size_t y = 0; y < maxHarmonics; ++y)
+        {
+            const size_t row = static_cast<size_t>(height - 1) - y;
+            const size_t byteIdx = (row * static_cast<size_t>(width) + x) * 4u;
+            const float r = static_cast<float>(rgba[byteIdx]);
+            const float g = static_cast<float>(rgba[byteIdx + 1]);
+            const float b = static_cast<float>(rgba[byteIdx + 2]);
+            const float a = static_cast<float>(rgba[byteIdx + 3]) / 255.0f;
+
+            // ITU-R BT.601 luminance (quantized identically to the grayscale path)
+            const uint8_t gray = static_cast<uint8_t>(std::max(0.0f, std::min(255.0f, (0.299f * r + 0.587f * g + 0.114f * b) * a)));
+            mags[y + 1] = static_cast<float>(gray) / 255.0f;
+        }
+
+        Frame frame;
+        Radix2Fft::polarToReal(mags.data(), phases.data(), frame.sampleData(), kWaveformSize);
+        ops::normalise(frame);
+        frames.push_back(frame);
     }
 
-    return importImageGrayscale(gray.data(), width, height, outWt);
+    outWt.frames() = std::move(frames);
+    return true;
 }
 
 } // namespace synthyboy::wtedit

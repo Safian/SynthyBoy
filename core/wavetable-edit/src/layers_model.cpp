@@ -24,19 +24,18 @@ float catmullRom(float p0, float p1, float p2, float p3, float t) noexcept
                    (-p0 + 3.0f * p1 - 3.0f * p2 + p3) * t3);
 }
 
-// Triangle folding for WaveFoldModifier
+// Triangle folding for WaveFoldModifier (O(1), safe on Inf/NaN/large boost)
 float foldSample(float x, float boost) noexcept
 {
-    float val = x * (1.0f + boost * 5.0f);
-    // Periodically fold into [-1, 1]
-    while (val > 1.0f || val < -1.0f)
-    {
-        if (val > 1.0f)
-            val = 2.0f - val;
-        else if (val < -1.0f)
-            val = -2.0f - val;
-    }
-    return val;
+    const float val = x * (1.0f + boost * 5.0f);
+    if (!std::isfinite(val))
+        return 0.0f;
+    if (val >= -1.0f && val <= 1.0f)
+        return val;
+    float m = std::fmod(val + 1.0f, 4.0f);
+    if (m < 0.0f)
+        m += 4.0f;
+    return m <= 2.0f ? (m - 1.0f) : (3.0f - m);
 }
 } // namespace
 
@@ -293,6 +292,8 @@ void Component::process(float position, Frame& frame) const noexcept
 
     case ComponentType::WaveWarpModifier:
     {
+        if (!std::isfinite(p1) || !std::isfinite(p2))
+            break;
         // p1: horizontal power, p2: vertical power
         const double hPow = (p1 >= 0.0f) ? (1.0 + p1 * 4.0) : (1.0 / (1.0 - p1 * 4.0));
         const double vPow = (p2 >= 0.0f) ? (1.0 + p2 * 4.0) : (1.0 / (1.0 - p2 * 4.0));

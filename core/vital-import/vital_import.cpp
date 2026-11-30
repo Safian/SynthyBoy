@@ -14,6 +14,7 @@
 #include <cstdio>
 #include <cstring>
 #include <new>
+#include <string_view>
 #include <unordered_map>
 #include <unordered_set>
 
@@ -33,15 +34,25 @@ namespace synthyboy
 // Last valid index of a choice list before the WP0 appends, or -1 when the key's list has no appended entries.
 int legacyChoiceMax (const char* key)
 {
-    const std::string k (key);
-    const auto endsWith = [&k] (const char* suffix) { const std::string s (suffix); return k.size() >= s.size() && k.compare (k.size() - s.size(), s.size(), s) == 0; };
-    if ((k.rfind ("filter", 0) == 0 || k.rfind ("fxfilter", 0) == 0) && endsWith (".style")) return 5;
-    if ((k.rfind ("filter", 0) == 0 || k.rfind ("fxfilter", 0) == 0) && endsWith (".model")) return 7;
-    if (k.rfind ("lfo", 0) == 0 && endsWith (".shape")) return 11;
-    if (k.rfind ("rlfo", 0) == 0 && endsWith (".style")) return 3;
-    if (k.rfind ("osc", 0) == 0 && endsWith (".wavetable")) return 12;
-    if ((k.rfind ("osc", 0) == 0 || k.rfind ("noise", 0) == 0) && endsWith (".destination")) return 4;
-    if (k.rfind ("osc", 0) == 0 && (endsWith (".warp.type") || endsWith (".warp2.type"))) return kNumLegacyWarpTypes - 1; // B21 appended 11 .. 51
+    if (key == nullptr)
+        return -1;
+    const std::string_view k (key);
+    const auto startsWith = [k] (std::string_view p) noexcept { return k.size() >= p.size() && k.compare (0, p.size(), p) == 0; };
+    const auto endsWith = [k] (std::string_view s) noexcept { return k.size() >= s.size() && k.compare (k.size() - s.size(), s.size(), s) == 0; };
+    if (startsWith ("filter") || startsWith ("fxfilter"))
+    {
+        if (endsWith (".style")) return 5;
+        if (endsWith (".model")) return 7;
+    }
+    if (startsWith ("lfo") && endsWith (".shape")) return 11;
+    if (startsWith ("rlfo") && endsWith (".style")) return 3;
+    if (startsWith ("osc"))
+    {
+        if (endsWith (".wavetable")) return 12;
+        if (endsWith (".destination")) return 4;
+        if (endsWith (".warp.type") || endsWith (".warp2.type")) return kNumLegacyWarpTypes - 1; // B21 appended 11 .. 51
+    }
+    if (startsWith ("noise") && endsWith (".destination")) return 4;
     return -1;
 }
 
@@ -380,7 +391,7 @@ double fromFile (const VitalRow& r, double x, bool portamentoTime, bool& unmappa
                 return 0.0; // the floor of the portamento time is "off"
             return std::exp2 (std::min (x, 1000.0)) * 1000.0;
         case Conv::log2Hz: return std::exp2 (std::min (x, 1000.0));
-        case Conv::log2PeriodMs: return 1000.0 / std::exp2 (std::min (x, 1000.0));
+        case Conv::log2PeriodMs: return 1000.0 / std::exp2 (std::max (-1000.0, std::min (x, 1000.0)));
         case Conv::noteFromHz: return 8.1757989156437073 * std::exp2 (std::min (x, 12000.0) / 12.0);
         case Conv::index: return std::floor (x + 0.5) - r.b;
         case Conv::indexMap:
@@ -582,10 +593,18 @@ bool looksLikeVitalPreset (const void* data, size_t size) noexcept
         ++i;
     if (i >= n || p[i] != '{')
         return false;
-    static const char kNeedle[] = "\"settings\"";
-    for (; i + sizeof kNeedle - 1 <= n; ++i)
-        if (std::memcmp (p + i, kNeedle, sizeof kNeedle - 1) == 0)
+    static constexpr char kNeedle[] = "\"settings\"";
+    constexpr size_t kNeedleLen = sizeof (kNeedle) - 1;
+    while (i + kNeedleLen <= n)
+    {
+        const void* hit = std::memchr (p + i, '"', n - kNeedleLen - i + 1);
+        if (hit == nullptr)
+            return false;
+        i = static_cast<size_t> (static_cast<const char*> (hit) - p);
+        if (std::memcmp (p + i, kNeedle, kNeedleLen) == 0)
             return true;
+        ++i;
+    }
     return false;
 }
 
@@ -678,6 +697,8 @@ ImportStatus importPresetImpl (Ctx& c, const void* data, size_t size, const char
 
     // ---- settings members (the last duplicate wins) -----------------------------------------------------------------------
     const json::Node& sn = c.doc.nodes[static_cast<size_t> (c.settings)];
+    c.members.reserve (sn.count);
+    rep.imported.reserve (T.count);
     for (int m = sn.first; m >= 0; m = c.doc.nodes[static_cast<size_t> (m)].next)
     {
         const json::Node& mn = c.doc.nodes[static_cast<size_t> (m)];
@@ -944,9 +965,12 @@ ImportStatus importPresetImpl (Ctx& c, const void* data, size_t size, const char
                     // the Vital sample is a fourth source next to the oscillators: it becomes the sample of the noise source (osc slot 4 of the content)
                     ImportedSample is;
                     ContentNotes sampleNotes;
+                    sampleNotes.decodedBytes = notes.decodedBytes;
                     const std::string description = sname + " (" + num (len) + " samples, " + num (sr) + " Hz)";
                     if (parseVitalSample (c.doc, sNode, is, sampleNotes))
                     {
+                        notes.decodedBytes = sampleNotes.decodedBytes;
+                        addContentNotes (c, sampleNotes, "sample");
                         sampleMappedNoise = true;
                         is.osc = kNoiseSampleOsc;
                         res.samples.push_back (std::move (is));
@@ -956,7 +980,10 @@ ImportStatus importPresetImpl (Ctx& c, const void* data, size_t size, const char
                             c.item (ItemKind::dropped, Reason::noEngineEquivalent, "noise", "sample_transpose_quantize", num (sampleTransposeQuantize), "", "", "transpose_quantize_unsupported");
                     }
                     else
+                    {
+                        notes.decodedBytes = sampleNotes.decodedBytes;
                         c.item (sampleOn != 0.0 ? ItemKind::dropped : ItemKind::ignored, Reason::customSample, "noise", "sample", description, "noise.on", "Off", "sample_audio_invalid");
+                    }
                 }
                 else if (opt.caps.sampleOsc)
                 {
@@ -965,14 +992,10 @@ ImportStatus importPresetImpl (Ctx& c, const void* data, size_t size, const char
                     for (int n = 1; n <= 3; ++n)
                     {
                         double onVal = (n == 1 ? 1.0 : 0.0);
-                        bool hasOn = false;
+                        bool mismatch = false;
                         const std::string name = "osc_" + std::to_string (n) + "_on";
-                        if (c.number (c.member (name.c_str()), onVal, hasOn) && onVal == 0.0)
-                        {
-                            targetOsc = n;
-                            break;
-                        }
-                        if (! hasOn && onVal == 0.0)
+                        const bool present = c.number (c.member (name.c_str()), onVal, mismatch);
+                        if (present ? (onVal == 0.0) : (n != 1))
                         {
                             targetOsc = n;
                             break;
@@ -983,8 +1006,11 @@ ImportStatus importPresetImpl (Ctx& c, const void* data, size_t size, const char
                     {
                         ImportedSample is;
                         ContentNotes sampleNotes;
+                        sampleNotes.decodedBytes = notes.decodedBytes;
                         if (parseVitalSample (c.doc, sNode, is, sampleNotes))
                         {
+                            notes.decodedBytes = sampleNotes.decodedBytes;
+                            addContentNotes (c, sampleNotes, "sample");
                             sampleMappedOsc = targetOsc;
                             is.osc = targetOsc;
                             res.samples.push_back (std::move (is));
@@ -998,6 +1024,7 @@ ImportStatus importPresetImpl (Ctx& c, const void* data, size_t size, const char
                         }
                         else
                         {
+                            notes.decodedBytes = sampleNotes.decodedBytes;
                             c.item (sampleOn != 0.0 ? ItemKind::dropped : ItemKind::ignored, Reason::customSample, "noise", "sample",
                                     sname + " (" + num (len) + " samples, " + num (sr) + " Hz)", "noise.on", "Off", "sample_audio_invalid");
                         }
@@ -1143,7 +1170,6 @@ ImportStatus importPresetImpl (Ctx& c, const void* data, size_t size, const char
         if (info.kind == RowKind::modSlot && ! active[info.slot])
             continue; // unused slot: its values are ignored (design 1.1)
         const ParamInfo& pinfo = paramTable()[info.param];
-        const std::string area = areaOf (pinfo.key);
         bool mismatch = false;
         double x = 0.0;
         const int node = c.member (row.control);
@@ -1168,7 +1194,7 @@ ImportStatus importPresetImpl (Ctx& c, const void* data, size_t size, const char
                 {
                     const bool on1 = f1 != 0.0, on2 = f2 != 0.0;
                     def = on1 && on2 ? 2.0f : (on1 ? 0.0f : (on2 ? 1.0f : 3.0f));
-                    c.item (ItemKind::approximated, Reason::legacyMigration, area, row.control, num (f1) + "," + num (f2), pinfo.key, valueText (pinfo, def), "routing_migrated");
+                    c.item (ItemKind::approximated, Reason::legacyMigration, areaOf (pinfo.key), row.control, num (f1) + "," + num (f2), pinfo.key, valueText (pinfo, def), "routing_migrated");
                 }
             }
             V.plain[info.param] = def;
@@ -1176,7 +1202,7 @@ ImportStatus importPresetImpl (Ctx& c, const void* data, size_t size, const char
             continue;
         }
         if (mismatch)
-            c.item (ItemKind::approximated, Reason::typeMismatch, area, row.control, num (x), pinfo.key, "", "number_expected");
+            c.item (ItemKind::approximated, Reason::typeMismatch, areaOf (pinfo.key), row.control, num (x), pinfo.key, "", "number_expected");
 
         bool unmappable = false;
         double want;
@@ -1220,7 +1246,7 @@ ImportStatus importPresetImpl (Ctx& c, const void* data, size_t size, const char
         {
             const bool audibleOff = info.kind == RowKind::warp && reason == Reason::enumRemapped;
             (void) audibleOff;
-            c.item (ItemKind::approximated, remapped ? reason : Reason::clamped, area, row.control, num (x), pinfo.key, valueText (pinfo, got),
+            c.item (ItemKind::approximated, remapped ? reason : Reason::clamped, areaOf (pinfo.key), row.control, num (x), pinfo.key, valueText (pinfo, got),
                     unmappable ? "warp_from_sample_mapped_to_the_noise_source" : (remapped ? "send_to_effect_mapped_to_effects_only" : "outside_our_range"));
         }
         else

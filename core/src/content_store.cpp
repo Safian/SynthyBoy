@@ -38,6 +38,26 @@ std::string replaceWavWithFlac (const std::string& path)
     return path.substr (0, path.size() - 4) + ".flac";
 }
 
+bool isSafeRelPath (const std::string& s) noexcept
+{
+    if (s.empty())
+        return true;
+    if (s[0] == '/' || s.find ('\\') != std::string::npos || s.find (':') != std::string::npos)
+        return false;
+    size_t pos = 0;
+    while (pos <= s.size())
+    {
+        const size_t next = s.find ('/', pos);
+        const size_t len = (next == std::string::npos) ? (s.size() - pos) : (next - pos);
+        if (len == 2 && s[pos] == '.' && s[pos + 1] == '.')
+            return false;
+        if (next == std::string::npos)
+            break;
+        pos = next + 1;
+    }
+    return true;
+}
+
 std::FILE* openPackFile (const std::string& root, const std::string& pack, const std::string& file)
 {
     const std::string path = root + "/" + (pack.empty() ? std::string() : pack + "/") + file;
@@ -54,12 +74,27 @@ std::FILE* openPackFile (const std::string& root, const std::string& pack, const
 bool readFileStreamBounded (std::FILE* f, size_t limit, std::vector<uint8_t>& bytes, bool* tooLarge)
 {
     bytes.clear();
+    if (std::fseek (f, 0, SEEK_END) == 0)
+    {
+        const long endPos = std::ftell (f);
+        if (endPos >= 0)
+        {
+            if (static_cast<uint64_t> (endPos) > static_cast<uint64_t> (limit))
+            {
+                std::fclose (f);
+                if (tooLarge != nullptr)
+                    *tooLarge = true;
+                return false;
+            }
+            bytes.reserve (static_cast<size_t> (endPos));
+        }
+        std::fseek (f, 0, SEEK_SET);
+    }
     uint8_t buffer[65536];
     size_t n;
     while ((n = std::fread (buffer, 1, sizeof buffer, f)) > 0)
     {
-        bytes.insert (bytes.end(), buffer, buffer + n);
-        if (bytes.size() > limit)
+        if (n > limit - bytes.size())
         {
             std::fclose (f);
             bytes.clear();
@@ -67,8 +102,15 @@ bool readFileStreamBounded (std::FILE* f, size_t limit, std::vector<uint8_t>& by
                 *tooLarge = true;
             return false;
         }
+        bytes.insert (bytes.end(), buffer, buffer + n);
     }
+    const bool readErr = std::ferror (f) != 0;
     std::fclose (f);
+    if (readErr)
+    {
+        bytes.clear();
+        return false;
+    }
     return true;
 }
 
@@ -123,14 +165,19 @@ bool DirectoryContentStore::readFileBounded (const ContentFileRef& ref, std::vec
 {
     if (tooLarge != nullptr)
         *tooLarge = false;
-    if (ref.file.empty())
+    if (ref.file.empty() || ! isSafeRelPath (ref.pack) || ! isSafeRelPath (ref.file))
         return false;
     const size_t limit = std::min (maxBytes, kMaxContentFileBytes);
     if (std::FILE* f = openPackFile (root_, ref.pack, ref.file))
     {
         if (! readFileStreamBounded (f, limit, bytes, tooLarge))
             return false;
-        return shaMatches (ref, bytes);
+        if (! shaMatches (ref, bytes))
+        {
+            bytes.clear();
+            return false;
+        }
+        return true;
     }
     if (hasWavSuffix (ref.file))
     {

@@ -10,7 +10,6 @@
 #include <algorithm>
 #include <array>
 #include <cstring>
-#include <memory>
 #include <new>
 
 namespace synthyboy
@@ -36,10 +35,15 @@ constexpr int kMaxLitLenCodes = 286;
 constexpr int kMaxDistCodes = 30;
 constexpr int kFixedLitLenCodes = 288;
 
+constexpr int kFastBits = 9;
+constexpr int kFastSize = 1 << kFastBits;
+constexpr uint32_t kFastMask = static_cast<uint32_t> (kFastSize - 1);
+
 struct Huffman
 {
     std::array<uint16_t, kMaxBits + 1> count {}; // number of codes of each length
     std::array<uint16_t, kFixedLitLenCodes> symbol {}; // symbols ordered by code
+    std::array<uint16_t, kFastSize> fast {}; // (len << 10) | sym for codes with len <= kFastBits, 0 otherwise
 };
 
 class Inflater
@@ -75,28 +79,41 @@ private:
     size_t inLen, inPos = 0;
     uint8_t* out;
     size_t outCap, outPos = 0;
-    uint32_t bitBuf = 0;
+    uint64_t bitBuf = 0;
     int bitCount = 0;
+
+    void refill() noexcept
+    {
+        while (bitCount <= 56 && inPos < inLen)
+        {
+            bitBuf |= static_cast<uint64_t> (in[inPos++]) << bitCount;
+            bitCount += 8;
+        }
+    }
 
     bool bits (int need, int& value) noexcept
     {
-        uint32_t v = bitBuf;
-        while (bitCount < need)
+        if (bitCount < need)
         {
-            if (inPos >= inLen)
+            refill();
+            if (bitCount < need)
                 return false;
-            v |= static_cast<uint32_t> (in[inPos++]) << bitCount;
-            bitCount += 8;
         }
-        bitBuf = v >> need;
+        value = static_cast<int> (bitBuf & ((1ull << need) - 1ull));
+        bitBuf >>= need;
         bitCount -= need;
-        value = static_cast<int> (v & ((1u << need) - 1u));
         return true;
     }
 
     ZipStatus stored() noexcept
     {
-        bitBuf = 0; // drop the rest of the current byte
+        // Rewind any whole unread bytes pulled into bitBuf by refill(), drop only the partial byte bits.
+        const int drop = bitCount & 7;
+        bitBuf >>= drop;
+        bitCount -= drop;
+        const size_t unreadBytes = static_cast<size_t> (bitCount >> 3);
+        inPos -= unreadBytes;
+        bitBuf = 0;
         bitCount = 0;
         if (inLen - inPos < 4)
             return ZipStatus::corrupt;
@@ -111,10 +128,22 @@ private:
         return ZipStatus::ok;
     }
 
-    /** Builds the canonical code of `n` lengths. Returns 0 for a complete code, > 0 incomplete, < 0 over-subscribed. */
+    static uint32_t reverseBits (uint32_t code, int len) noexcept
+    {
+        uint32_t r = 0;
+        for (int i = 0; i < len; ++i)
+        {
+            r = (r << 1) | (code & 1u);
+            code >>= 1;
+        }
+        return r;
+    }
+
+    /** Builds the canonical code of `n` lengths and the kFastBits lookup table. Returns 0 for a complete code, > 0 incomplete, < 0 over-subscribed. */
     static int construct (Huffman& h, const uint8_t* lengths, int n) noexcept
     {
         h.count.fill (0);
+        h.fast.fill (0);
         for (int i = 0; i < n; ++i)
             ++h.count[lengths[i]];
         if (h.count[0] == n)
@@ -133,18 +162,53 @@ private:
         for (int sym = 0; sym < n; ++sym)
             if (lengths[sym] != 0)
                 h.symbol[offs[lengths[sym]]++] = static_cast<uint16_t> (sym);
+
+        // Populate bit-reversed fast lookup table for codes of length 1 .. kFastBits.
+        int code = 0, index = 0;
+        for (int len = 1; len <= kFastBits; ++len)
+        {
+            const int cnt = h.count[len];
+            const int step = 1 << len;
+            for (int i = 0; i < cnt; ++i)
+            {
+                const uint16_t entry = static_cast<uint16_t> ((len << 10) | h.symbol[static_cast<size_t> (index++)]);
+                const uint32_t rev = reverseBits (static_cast<uint32_t> (code++), len);
+                for (uint32_t idx = rev; idx < static_cast<uint32_t> (kFastSize); idx += static_cast<uint32_t> (step))
+                    h.fast[idx] = entry;
+            }
+            code <<= 1;
+        }
         return left;
     }
 
     int decode (const Huffman& h) noexcept
     {
+        if (bitCount < kFastBits)
+            refill();
+        const uint16_t fastEntry = h.fast[static_cast<size_t> (bitBuf & kFastMask)];
+        if (fastEntry != 0)
+        {
+            const int len = fastEntry >> 10;
+            if (bitCount >= len)
+            {
+                bitBuf >>= len;
+                bitCount -= len;
+                return fastEntry & 0x3ff;
+            }
+            return -1;
+        }
         int code = 0, first = 0, index = 0;
         for (int len = 1; len <= kMaxBits; ++len)
         {
-            int bit = 0;
-            if (! bits (1, bit))
-                return -1;
-            code |= bit;
+            if (bitCount == 0)
+            {
+                refill();
+                if (bitCount == 0)
+                    return -1;
+            }
+            code |= static_cast<int> (bitBuf & 1ull);
+            bitBuf >>= 1;
+            --bitCount;
             const int count = h.count[len];
             if (code - count < first)
                 return h.symbol[static_cast<size_t> (index + (code - first))];
@@ -181,37 +245,57 @@ private:
             if (sym >= 29)
                 return ZipStatus::corrupt;
             int extra = 0;
-            if (! bits (kLenExtra[sym], extra))
+            if (kLenExtra[sym] != 0 && ! bits (kLenExtra[sym], extra))
                 return ZipStatus::corrupt;
             const size_t len = static_cast<size_t> (kLenBase[sym] + extra);
 
             const int dsym = decode (dist);
             if (dsym < 0 || dsym >= kMaxDistCodes)
                 return ZipStatus::corrupt;
-            if (! bits (kDistExtra[dsym], extra))
+            extra = 0;
+            if (kDistExtra[dsym] != 0 && ! bits (kDistExtra[dsym], extra))
                 return ZipStatus::corrupt;
             const size_t distance = static_cast<size_t> (kDistBase[dsym] + extra);
             if (distance > outPos || outCap - outPos < len)
                 return ZipStatus::corrupt;
-            for (size_t i = 0; i < len; ++i, ++outPos) // may overlap: byte by byte
-                out[outPos] = out[outPos - distance];
+            if (distance >= len)
+            {
+                std::memcpy (out + outPos, out + outPos - distance, len);
+                outPos += len;
+            }
+            else if (distance == 1)
+            {
+                std::memset (out + outPos, out[outPos - 1], len);
+                outPos += len;
+            }
+            else
+            {
+                for (size_t i = 0; i < len; ++i, ++outPos) // overlapping match
+                    out[outPos] = out[outPos - distance];
+            }
         }
     }
 
     ZipStatus fixedBlock() noexcept
     {
-        uint8_t lengths[kFixedLitLenCodes];
-        int i = 0;
-        for (; i < 144; ++i) lengths[i] = 8;
-        for (; i < 256; ++i) lengths[i] = 9;
-        for (; i < 280; ++i) lengths[i] = 7;
-        for (; i < kFixedLitLenCodes; ++i) lengths[i] = 8;
-        Huffman lit, dist;
-        construct (lit, lengths, kFixedLitLenCodes);
-        uint8_t dl[kMaxDistCodes];
-        std::fill (dl, dl + kMaxDistCodes, static_cast<uint8_t> (5));
-        construct (dist, dl, kMaxDistCodes);
-        return codes (lit, dist);
+        static const struct FixedTables
+        {
+            Huffman lit, dist;
+            FixedTables() noexcept
+            {
+                uint8_t lengths[kFixedLitLenCodes];
+                int i = 0;
+                for (; i < 144; ++i) lengths[i] = 8;
+                for (; i < 256; ++i) lengths[i] = 9;
+                for (; i < 280; ++i) lengths[i] = 7;
+                for (; i < kFixedLitLenCodes; ++i) lengths[i] = 8;
+                construct (lit, lengths, kFixedLitLenCodes);
+                uint8_t dl[kMaxDistCodes];
+                std::fill (dl, dl + kMaxDistCodes, static_cast<uint8_t> (5));
+                construct (dist, dl, kMaxDistCodes);
+            }
+        } fixed;
+        return codes (fixed.lit, fixed.dist);
     }
 
     ZipStatus dynamicBlock() noexcept
@@ -345,6 +429,8 @@ const char* zipStatusName (ZipStatus status) noexcept
 
 uint32_t crc32Of (const void* data, size_t size, uint32_t seed) noexcept
 {
+    if (data == nullptr || size == 0)
+        return seed;
     static const std::array<uint32_t, 256> table = makeCrcTable();
     const auto* p = static_cast<const uint8_t*> (data);
     uint32_t c = seed ^ 0xffffffffu;
@@ -359,15 +445,8 @@ ZipStatus inflateRaw (const uint8_t* in, size_t inSize, uint8_t* out, size_t out
         return ZipStatus::corrupt;
     if (out == nullptr && outSize > 0)
         return ZipStatus::corrupt;
-    try
-    {
-        auto inflater = std::make_unique<Inflater> (in, inSize, out, outSize); // two Huffman tables per block live on the stack, the object is small
-        return inflater->run();
-    }
-    catch (...)
-    {
-        return ZipStatus::corrupt;
-    }
+    Inflater inflater (in, inSize, out, outSize);
+    return inflater.run();
 }
 
 bool looksLikeZip (const void* data, size_t size) noexcept
@@ -393,7 +472,7 @@ ZipStatus ZipArchive::open (const void* data, size_t size, const ZipLimits& limi
     size_t eocd = size;
     const size_t lowest = size > 22 + 65535 ? size - (22 + 65535) : 0;
     for (size_t pos = size - 22 + 1; pos-- > lowest;)
-        if (rd32 (p + pos) == kSigEndOfCentralDir)
+        if (rd32 (p + pos) == kSigEndOfCentralDir && pos + 22u + rd16 (p + pos + 20) == size)
         {
             eocd = pos;
             break;
@@ -420,7 +499,7 @@ ZipStatus ZipArchive::open (const void* data, size_t size, const ZipLimits& limi
         list.reserve (total);
         size_t pos = cdOffset;
         const size_t cdEnd = static_cast<size_t> (cdOffset) + cdSize;
-        size_t declaredTotal = 0;
+        uint64_t declaredTotal = 0;
         for (unsigned i = 0; i < total; ++i)
         {
             if (cdEnd - pos < 46 || rd32 (p + pos) != kSigCentralEntry)
@@ -443,8 +522,8 @@ ZipStatus ZipArchive::open (const void* data, size_t size, const ZipLimits& limi
             e.directory = ! e.name.empty() && e.name.back() == '/';
             e.safePath = pathIsSafe (e.directory ? e.name.substr (0, e.name.size() - 1) : e.name);
             e.encrypted = (flags & 1u) != 0;
-            declaredTotal += e.uncompressedSize;
-            if (declaredTotal > lim.maxTotalBytes)
+            declaredTotal += static_cast<uint64_t> (e.uncompressedSize);
+            if (declaredTotal > static_cast<uint64_t> (lim.maxTotalBytes))
                 return ZipStatus::limitExceeded;
             list.push_back (std::move (e));
             pos += 46 + static_cast<size_t> (nameLen) + extraLen + commentLen;
@@ -487,8 +566,11 @@ ZipStatus ZipArchive::extract (size_t index, std::vector<uint8_t>& out) const no
         return ZipStatus::truncated;
     if (rd32 (base + off) != kSigLocalHeader)
         return ZipStatus::corrupt;
-    const size_t dataStart = off + 30 + rd16 (base + off + 26) + rd16 (base + off + 28);
-    if (dataStart > length || length - dataStart < e.compressedSize)
+    const size_t localHdr = 30u + static_cast<size_t> (rd16 (base + off + 26)) + static_cast<size_t> (rd16 (base + off + 28));
+    if (length - off < localHdr)
+        return ZipStatus::truncated;
+    const size_t dataStart = off + localHdr;
+    if (length - dataStart < e.compressedSize)
         return ZipStatus::truncated;
     const uint8_t* src = base + dataStart;
 

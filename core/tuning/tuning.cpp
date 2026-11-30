@@ -16,18 +16,18 @@ namespace tuning
 {
 namespace
 {
-inline int floorDiv (int a, int b) noexcept
+inline int64_t floorDiv64 (int64_t a, int64_t b) noexcept
 {
-    int q = a / b;
-    int r = a % b;
+    int64_t q = a / b;
+    int64_t r = a % b;
     if (r != 0 && ((r < 0) ^ (b < 0)))
         --q;
     return q;
 }
 
-inline int floorMod (int a, int b) noexcept
+inline int64_t floorMod64 (int64_t a, int64_t b) noexcept
 {
-    int r = a % b;
+    int64_t r = a % b;
     if (r != 0 && ((r < 0) ^ (b < 0)))
         r += b;
     return r;
@@ -118,16 +118,18 @@ double Tuning::frequencyForKey (int midiKey, double a4Hz) const noexcept
     if (baseFreq <= 0.0)
         return 0.0;
 
-    if (std::abs (a4Hz - kDefaultA4) < 1e-12)
+    const double safeA4 = (std::isfinite (a4Hz) && a4Hz > 0.0) ? a4Hz : kDefaultA4;
+    if (std::abs (safeA4 - kDefaultA4) < 1e-12)
         return baseFreq;
 
-    return baseFreq * (a4Hz / kDefaultA4);
+    return baseFreq * (safeA4 / kDefaultA4);
 }
 
 Table Tuning::computeTable (double a4Hz) const noexcept
 {
     Table res {};
-    const double factor = (std::abs (a4Hz - kDefaultA4) < 1e-12) ? 1.0 : (a4Hz / kDefaultA4);
+    const double safeA4 = (std::isfinite (a4Hz) && a4Hz > 0.0) ? a4Hz : kDefaultA4;
+    const double factor = (std::abs (safeA4 - kDefaultA4) < 1e-12) ? 1.0 : (safeA4 / kDefaultA4);
     for (int k = 0; k < kNumKeys; ++k)
     {
         const double f = table_[k];
@@ -193,19 +195,19 @@ void Tuning::recalculateTable() noexcept
         return;
     }
 
-    auto ratioForDegree = [&] (int deg) noexcept -> double
+    auto ratioForDegree = [&] (int64_t deg) noexcept -> double
     {
         if (deg == 0)
             return 1.0;
 
-        const int q = floorDiv (deg, n);
-        const int r = floorMod (deg, n);
+        const int64_t q = floorDiv64 (deg, static_cast<int64_t> (n));
+        const int64_t r = floorMod64 (deg, static_cast<int64_t> (n));
 
-        const double baseRatio = (r == 0) ? 1.0 : scale_[r - 1].ratio;
+        const double baseRatio = (r == 0) ? 1.0 : scale_[static_cast<size_t> (r - 1)].ratio;
         return std::pow (periodRatio, static_cast<double> (q)) * baseRatio;
     };
 
-    const double refRatio = ratioForDegree (mapping_.scaleDegreeForReference);
+    const double refRatio = ratioForDegree (static_cast<int64_t> (mapping_.scaleDegreeForReference));
     if (refRatio <= 0.0 || ! std::isfinite (refRatio))
     {
         setDefault();
@@ -220,26 +222,26 @@ void Tuning::recalculateTable() noexcept
             continue;
         }
 
-        int degree = 0;
+        int64_t degree = 0;
         if (mapping_.mapSize == 0)
         {
-            degree = k - mapping_.middleNote;
+            degree = static_cast<int64_t> (k) - static_cast<int64_t> (mapping_.middleNote);
         }
         else
         {
-            const int m = mapping_.mapSize;
-            const int deltaKey = k - mapping_.middleNote;
-            const int qM = floorDiv (deltaKey, m);
-            const int rM = floorMod (deltaKey, m);
+            const int64_t m = static_cast<int64_t> (mapping_.mapSize);
+            const int64_t deltaKey = static_cast<int64_t> (k) - static_cast<int64_t> (mapping_.middleNote);
+            const int64_t qM = floorDiv64 (deltaKey, m);
+            const int64_t rM = floorMod64 (deltaKey, m);
 
-            const int degInCycle = mapping_.keys[rM];
+            const int degInCycle = mapping_.keys[static_cast<size_t> (rM)];
             if (degInCycle == kUnmappedKey)
             {
                 table_[k] = 0.0;
                 continue;
             }
 
-            degree = qM * n + degInCycle;
+            degree = qM * static_cast<int64_t> (n) + static_cast<int64_t> (degInCycle);
         }
 
         const double keyRatio = ratioForDegree (degree);

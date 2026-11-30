@@ -144,6 +144,8 @@ void addPacks (const ICatalogueFs& fs, const CatalogueSources& sources, Builder&
         bool more = false;
         if (dir.empty() || ! fs.list (dir, kMaxFolderEntries, subs, &more))
             continue;
+        if (more)
+            b.cat.truncated = true;
         std::sort (subs.begin(), subs.end(), [] (const ICatalogueFs::Entry& x, const ICatalogueFs::Entry& y) { return lower (x.name) < lower (y.name); });
         for (const auto& sub : subs)
         {
@@ -337,6 +339,8 @@ bool StdCatalogueFs::readSmall (const std::string& path, size_t maxBytes, std::v
                 break;
             }
         }
+        if (std::ferror (f) != 0)
+            ok = false;
     }
     catch (...)
     {

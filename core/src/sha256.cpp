@@ -188,11 +188,12 @@ std::string Sha256::hashFileHex (const std::string& path)
         return {};
 
     Sha256 ctx;
-    uint8_t buf[4096];
+    uint8_t buf[16384];
     size_t n = 0;
     while ((n = std::fread (buf, 1, sizeof buf, f)) > 0)
         ctx.update (buf, n);
+    const bool readErr = std::ferror (f) != 0;
     std::fclose (f);
-    return ctx.hexDigest();
+    return readErr ? std::string() : ctx.hexDigest();
 }
 } // namespace synthyboy

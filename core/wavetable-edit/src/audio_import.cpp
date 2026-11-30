@@ -42,8 +42,10 @@ float cubicHermite(float y0, float y1, float y2, float y3, float t) noexcept
 // Autocorrelation pitch detector: returns estimated period in samples
 float detectPitchPeriod(const float* signal, size_t length, double sampleRate) noexcept
 {
-    if (length < 64)
+    if (signal == nullptr || length < 64)
         return 2048.0f;
+    if (!std::isfinite(sampleRate) || sampleRate <= 0.0)
+        sampleRate = 44100.0;
 
     // Search range: 20 Hz to 2000 Hz
     size_t minLag = static_cast<size_t>(sampleRate / 2000.0);
@@ -52,49 +54,62 @@ float detectPitchPeriod(const float* signal, size_t length, double sampleRate) n
     if (maxLag >= length / 2) maxLag = length / 2;
     if (minLag >= maxLag) return 2048.0f;
 
+    // Cap analysis window so multi-second WAVs stay responsive on ARMv7 while keeping >= 2 full cycles at 20 Hz.
+    const size_t workLen = std::min<size_t>(length, std::max<size_t>(maxLag * 2 + 1, 8192));
+
     // Normalized Square Difference Function (NSDF). The fundamental is the FIRST peak that comes close to the highest one (McLeod's rule, k = 0.9): the
     // highest peak alone lands on a multiple of the period whenever a longer lag happens to fit the signal better (GROUPD WP-14)
-    std::vector<float> nsdf(maxLag + 2, -1.0f);
-    float bestCorr = -1.0f;
-    size_t bestLag = minLag;
-
-    for (size_t lag = minLag; lag <= maxLag; ++lag)
+    try
     {
-        double sumProd = 0.0;
-        double sumSq1 = 0.0;
-        double sumSq2 = 0.0;
-        const size_t N = length - lag;
-
-        for (size_t i = 0; i < N; ++i)
+        std::vector<double> prefixSq(workLen + 1, 0.0);
+        for (size_t i = 0; i < workLen; ++i)
         {
-            const double s1 = static_cast<double>(signal[i]);
-            const double s2 = static_cast<double>(signal[i + lag]);
-            sumProd += s1 * s2;
-            sumSq1 += s1 * s1;
-            sumSq2 += s2 * s2;
+            const double s = static_cast<double>(signal[i]);
+            prefixSq[i + 1] = prefixSq[i] + s * s;
         }
+        const double totalSq = prefixSq[workLen];
+        if (totalSq <= 1e-12)
+            return static_cast<float>(minLag);
 
-        const double denom = std::sqrt(sumSq1 * sumSq2);
-        if (denom > 1e-12)
+        std::vector<float> nsdf(maxLag + 2, -1.0f);
+        float bestCorr = -1.0f;
+        size_t bestLag = minLag;
+
+        for (size_t lag = minLag; lag <= maxLag; ++lag)
         {
-            nsdf[lag] = static_cast<float>(2.0 * sumProd / (sumSq1 + sumSq2));
-            if (nsdf[lag] > bestCorr)
+            const size_t N = workLen - lag;
+            const double sumSq1 = prefixSq[N];
+            const double sumSq2 = totalSq - prefixSq[lag];
+            if (sumSq1 <= 1e-12 || sumSq2 <= 1e-12)
+                continue;
+
+            double sumProd = 0.0;
+            for (size_t i = 0; i < N; ++i)
+                sumProd += static_cast<double>(signal[i]) * static_cast<double>(signal[i + lag]);
+
+            const float val = static_cast<float>(2.0 * sumProd / (sumSq1 + sumSq2));
+            nsdf[lag] = val;
+            if (val > bestCorr)
             {
-                bestCorr = nsdf[lag];
+                bestCorr = val;
                 bestLag = lag;
             }
         }
+
+        if (bestCorr > 0.0f)
+            for (size_t lag = minLag + 1; lag <= maxLag; ++lag)
+                if (nsdf[lag] >= 0.9f * bestCorr && nsdf[lag] >= nsdf[lag - 1] && nsdf[lag] >= nsdf[lag + 1])
+                {
+                    bestLag = lag;
+                    break;
+                }
+
+        return static_cast<float>(bestLag);
     }
-
-    if (bestCorr > 0.0f)
-        for (size_t lag = minLag + 1; lag <= maxLag; ++lag)
-            if (nsdf[lag] >= 0.9f * bestCorr && nsdf[lag] >= nsdf[lag - 1] && nsdf[lag] >= nsdf[lag + 1])
-            {
-                bestLag = lag;
-                break;
-            }
-
-    return static_cast<float>(bestLag);
+    catch (...)
+    {
+        return static_cast<float>(minLag);
+    }
 }
 
 // NSDF of one lag (the quantity detectPitchPeriod maximises)
@@ -102,8 +117,9 @@ double nsdfAt(const float* signal, size_t length, size_t lag) noexcept
 {
     if (lag == 0 || lag >= length)
         return -1.0;
+    const size_t workLen = std::min<size_t>(length, std::max<size_t>(lag * 2 + 1, 8192));
     double sumProd = 0.0, sumSq1 = 0.0, sumSq2 = 0.0;
-    for (size_t i = 0; i + lag < length; ++i)
+    for (size_t i = 0; i + lag < workLen; ++i)
     {
         const double s1 = static_cast<double>(signal[i]);
         const double s2 = static_cast<double>(signal[i + lag]);
@@ -236,9 +252,9 @@ bool importAudioWav(const uint8_t* wavData, size_t dataSize, const ImportOptions
         const uint32_t chunkSize = readU32(wavData + offset + 4);
         offset += 8;
 
-        if (offset + chunkSize > dataSize)
+        if (static_cast<size_t>(chunkSize) > dataSize - offset)
         {
-            // Truncated chunk: clamp to remaining data
+            // Truncated chunk: clamp to remaining data (subtraction avoids 32-bit size_t wraparound)
             const size_t available = dataSize - offset;
             if (std::strcmp(chunkId, "data") == 0)
             {
@@ -273,7 +289,11 @@ bool importAudioWav(const uint8_t* wavData, size_t dataSize, const ImportOptions
         }
 
         // Chunks are 2-byte aligned in RIFF
-        offset += chunkSize + (chunkSize & 1);
+        const size_t pad = static_cast<size_t>(chunkSize & 1u);
+        offset += static_cast<size_t>(chunkSize);
+        if (pad > dataSize - offset)
+            break;
+        offset += pad;
     }
 
     if (pAudioData == nullptr || audioDataBytes == 0)
@@ -308,7 +328,7 @@ bool importAudioWav(const uint8_t* wavData, size_t dataSize, const ImportOptions
         return false;
     }
 
-    const size_t selectedChannel = (options.channel < numChannels) ? static_cast<size_t>(options.channel) : 0;
+    const size_t selectedChannel = (options.channel >= 0 && static_cast<uint16_t>(options.channel) < numChannels) ? static_cast<size_t>(options.channel) : 0;
     std::vector<float> samples(totalSamples);
 
     if (audioFormat == 1) // PCM integer
@@ -327,9 +347,10 @@ bool importAudioWav(const uint8_t* wavData, size_t dataSize, const ImportOptions
             for (size_t i = 0; i < totalSamples; ++i)
             {
                 const size_t byteIdx = (i * numChannels + selectedChannel) * 3;
-                const int32_t raw = (static_cast<int32_t>(pAudioData[byteIdx + 2]) << 24) |
-                                    (static_cast<int32_t>(pAudioData[byteIdx + 1]) << 16) |
-                                    (static_cast<int32_t>(pAudioData[byteIdx]) << 8);
+                const uint32_t u = (static_cast<uint32_t>(pAudioData[byteIdx + 2]) << 24) |
+                                   (static_cast<uint32_t>(pAudioData[byteIdx + 1]) << 16) |
+                                   (static_cast<uint32_t>(pAudioData[byteIdx]) << 8);
+                const int32_t raw = static_cast<int32_t>(u);
                 samples[i] = static_cast<float>(raw) / 2147483648.0f;
             }
         }
@@ -372,6 +393,8 @@ bool importAudioSamples(const float* samples, size_t numSamples, double sampleRa
 {
     if (samples == nullptr || numSamples == 0)
         return false;
+    if (!std::isfinite(sampleRate) || sampleRate <= 0.0)
+        sampleRate = 44100.0;
 
     std::vector<Frame> importedFrames;
     const size_t maxF = (options.maxFrames > 0) ? std::min(options.maxFrames, kMaxFrames) : kMaxFrames;
@@ -498,14 +521,14 @@ bool importAudioSamples(const float* samples, size_t numSamples, double sampleRa
             window[i] = static_cast<float>(0.5 * (1.0 - std::cos(2.0 * kPi * static_cast<double>(i) / static_cast<double>(fftSize))));
         }
 
+        std::vector<float> windowed(fftSize);
+        std::vector<float> mags((fftSize / 2) + 1);
+        std::vector<float> phases((fftSize / 2) + 1);
         for (size_t f = 0; f < totalF; ++f)
         {
-            std::vector<float> windowed(fftSize);
             for (size_t i = 0; i < fftSize; ++i)
                 windowed[i] = samples[f * fftSize + i] * window[i];
 
-            std::vector<float> mags((fftSize / 2) + 1);
-            std::vector<float> phases((fftSize / 2) + 1);
             Radix2Fft::realToPolar(windowed.data(), mags.data(), phases.data(), fftSize);
 
             // Reconstruct into 2048 samples

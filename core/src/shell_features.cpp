@@ -12,7 +12,6 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
-#include <iterator>
 #include <new>
 
 
@@ -107,12 +106,13 @@ MidiCcMap::Hit MidiCcMap::handleCc (int cc, int value) noexcept
     if (cc < 0 || cc >= kNumCc)
         return hit;
 
-    const int learning = armed.load (std::memory_order_relaxed);
+    int learning = armed.load (std::memory_order_relaxed);
     if (learning >= 0 && isLearnableCc (cc))
     {
         if (assign (cc, learning))
         {
-            armed.store (-1, std::memory_order_relaxed);
+            int expected = learning;
+            armed.compare_exchange_strong (expected, -1, std::memory_order_relaxed);
             hit.paramIndex = learning;
             hit.learned = true;
         }
@@ -203,6 +203,8 @@ bool setLocked (std::vector<std::string>& locks, const std::string& name, bool l
 
 int keepLockedValues (ParamValues& patch, const ParamValues& current, const std::vector<std::string>& locks) noexcept
 {
+    if (locks.empty())
+        return 0;
     int restored = 0;
     const auto* table = paramTable();
     for (size_t i = 0; i < paramCount(); ++i)
@@ -275,9 +277,10 @@ void putString (std::string& s, const std::string& text)
     s += '"';
     for (const char c : text)
     {
-        if (c == '"' || c == '\\')
-            s += '\\';
-        s += c;
+        const unsigned char u = static_cast<unsigned char> (c);
+        if (c == '"' || c == '\\') { s += '\\'; s += c; }
+        else if (u < 0x20) { char esc[8]; std::snprintf (esc, sizeof esc, "\\u%04x", static_cast<unsigned> (u)); s += esc; }
+        else s += c;
     }
     s += '"';
 }
@@ -670,10 +673,20 @@ bool loadUserDefault (const std::string& dir, ParamValues& values, StateContent&
         return false;
     try
     {
-        std::ifstream in (userDefaultPath (dir), std::ios::binary);
-        std::string text ((std::istreambuf_iterator<char> (in)), std::istreambuf_iterator<char>());
-        if (text.empty() || text.size() > kMaxStateBytes)
+        const std::filesystem::path path = userDefaultPath (dir);
+        std::error_code ec;
+        const auto sz = std::filesystem::file_size (path, ec);
+        if (ec || sz == 0 || sz > kMaxStateBytes)
             return false;
+        std::ifstream in (path, std::ios::binary);
+        if (! in)
+            return false;
+        std::string text (static_cast<size_t> (sz), '\0');
+        in.read (&text[0], static_cast<std::streamsize> (sz));
+        const auto got = in.gcount();
+        if (got <= 0)
+            return false;
+        text.resize (static_cast<size_t> (got));
         ParamValues v = ParamValues::defaults();
         StateContent c;
         const auto result = loadStateWithContent (text.data(), text.size(), v, c);

@@ -112,33 +112,66 @@ bool base64Decode (const std::string& in, size_t maxBytes, std::vector<uint8_t>&
         --n;
         ++pad;
     }
-    if (n % 4 == 1)
+    const size_t rem = n & 3u;
+    if (rem == 1)
         return false;
-    if (n / 4 * 3 + 2 > maxBytes + 2)
+    const size_t full = n >> 2;
+    const size_t tailBytes = rem == 0 ? 0u : (rem - 1u);
+    if (full > maxBytes / 3u || full * 3u + tailBytes > maxBytes)
         return false;
-    out.reserve(n / 4 * 3 + 3);
-    uint32_t acc = 0;
-    int bits = 0;
-    for (size_t i = 0; i < n; ++i)
+
+    static constexpr int8_t kDec[256] = {
+        -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,
+        -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,
+        -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,62,-1,-1,-1,63,
+        52,53,54,55,56,57,58,59,60,61,-1,-1,-1,-1,-1,-1,
+        -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9,10,11,12,13,14,
+        15,16,17,18,19,20,21,22,23,24,25,-1,-1,-1,-1,-1,
+        -1,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,
+        41,42,43,44,45,46,47,48,49,50,51,-1,-1,-1,-1,-1,
+        -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,
+        -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,
+        -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,
+        -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,
+        -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,
+        -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,
+        -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,
+        -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,
+    };
+
+    out.resize (full * 3u + tailBytes);
+    const auto* src = reinterpret_cast<const unsigned char*> (in.data());
+    uint8_t* dst = out.data();
+    size_t i = 0;
+    for (size_t g = 0; g < full; ++g, i += 4)
     {
-        const char c = in[i];
-        uint32_t v;
-        if (c >= 'A' && c <= 'Z') v = static_cast<uint32_t> (c - 'A');
-        else if (c >= 'a' && c <= 'z') v = static_cast<uint32_t> (c - 'a' + 26);
-        else if (c >= '0' && c <= '9') v = static_cast<uint32_t> (c - '0' + 52);
-        else if (c == '+') v = 62;
-        else if (c == '/') v = 63;
-        else return false;
-        acc = (acc << 6) | v;
-        bits += 6;
-        if (bits >= 8)
+        const int a = kDec[src[i]], b = kDec[src[i + 1]], c = kDec[src[i + 2]], d = kDec[src[i + 3]];
+        if ((a | b | c | d) < 0)
         {
-            bits -= 8;
-            out.push_back (static_cast<uint8_t> ((acc >> bits) & 0xFF));
-            acc &= (1u << bits) - 1u;
+            out.clear();
+            return false;
         }
+        const uint32_t v = (static_cast<uint32_t> (a) << 18) | (static_cast<uint32_t> (b) << 12)
+                         | (static_cast<uint32_t> (c) << 6) | static_cast<uint32_t> (d);
+        dst[0] = static_cast<uint8_t> (v >> 16);
+        dst[1] = static_cast<uint8_t> (v >> 8);
+        dst[2] = static_cast<uint8_t> (v);
+        dst += 3;
     }
-    return out.size() <= maxBytes;
+    if (rem == 2)
+    {
+        const int a = kDec[src[i]], b = kDec[src[i + 1]];
+        if ((a | b) < 0) { out.clear(); return false; }
+        dst[0] = static_cast<uint8_t> ((a << 2) | (b >> 4));
+    }
+    else if (rem == 3)
+    {
+        const int a = kDec[src[i]], b = kDec[src[i + 1]], c = kDec[src[i + 2]];
+        if ((a | b | c) < 0) { out.clear(); return false; }
+        dst[0] = static_cast<uint8_t> ((a << 2) | (b >> 4));
+        dst[1] = static_cast<uint8_t> (((b & 0x0F) << 4) | (c >> 2));
+    }
+    return true;
 }
 
 bool parseLfoLine (const Doc& doc, int node, ParsedLfo& out, ContentNotes& notes)
@@ -362,16 +395,20 @@ bool parseWavetable (const Doc& doc, int node, ParsedWavetable& out, ContentNote
 std::vector<uint8_t> createWav16 (const int16_t* pcmLeft, const int16_t* pcmRight, size_t numFrames, int sampleRate, int channels)
 {
     std::vector<uint8_t> b;
-    if (pcmLeft == nullptr || numFrames == 0 || channels < 1 || channels > 2)
+    if (pcmLeft == nullptr || numFrames == 0 || sampleRate <= 0 || channels < 1 || channels > 2)
         return b;
 
-    const uint32_t dataSize = static_cast<uint32_t> (numFrames * static_cast<size_t> (channels) * sizeof (int16_t));
-    const uint32_t totalSize = 36 + dataSize;
-    b.reserve (44 + dataSize);
+    const uint64_t dataSize64 = static_cast<uint64_t> (numFrames) * static_cast<uint64_t> (channels) * sizeof (int16_t);
+    if (dataSize64 > 0xFFFFFF00u - 64u)
+        return b;
+    const uint32_t dataSize = static_cast<uint32_t> (dataSize64);
+    const uint32_t totalSize = 36u + dataSize;
+    b.resize (44u + static_cast<size_t> (dataSize));
 
-    const auto put32 = [&] (uint32_t v) { for (int i = 0; i < 4; ++i) b.push_back (static_cast<uint8_t> (v >> (8 * i))); };
-    const auto put16 = [&] (uint16_t v) { b.push_back (static_cast<uint8_t> (v)); b.push_back (static_cast<uint8_t> (v >> 8)); };
-    const auto tag = [&] (const char* t) { for (int i = 0; i < 4; ++i) b.push_back (static_cast<uint8_t> (t[i])); };
+    uint8_t* dst = b.data();
+    const auto put32 = [&] (uint32_t v) { dst[0] = static_cast<uint8_t> (v); dst[1] = static_cast<uint8_t> (v >> 8); dst[2] = static_cast<uint8_t> (v >> 16); dst[3] = static_cast<uint8_t> (v >> 24); dst += 4; };
+    const auto put16 = [&] (uint16_t v) { dst[0] = static_cast<uint8_t> (v); dst[1] = static_cast<uint8_t> (v >> 8); dst += 2; };
+    const auto tag = [&] (const char* t) { std::memcpy (dst, t, 4); dst += 4; };
 
     tag ("RIFF");
     put32 (totalSize);
@@ -382,18 +419,26 @@ std::vector<uint8_t> createWav16 (const int16_t* pcmLeft, const int16_t* pcmRigh
     put16 (1); // PCM
     put16 (static_cast<uint16_t> (channels));
     put32 (static_cast<uint32_t> (sampleRate));
-    put32 (static_cast<uint32_t> (sampleRate * channels * 2));
+    put32 (static_cast<uint32_t> (sampleRate) * static_cast<uint32_t> (channels * 2));
     put16 (static_cast<uint16_t> (channels * 2)); // block align
     put16 (16); // bits per sample
 
     tag ("data");
     put32 (dataSize);
 
-    for (size_t i = 0; i < numFrames; ++i)
+    if (channels == 1)
     {
-        put16 (static_cast<uint16_t> (pcmLeft[i]));
-        if (channels == 2)
-            put16 (static_cast<uint16_t> (pcmRight != nullptr ? pcmRight[i] : pcmLeft[i]));
+        for (size_t i = 0; i < numFrames; ++i)
+            put16 (static_cast<uint16_t> (pcmLeft[i]));
+    }
+    else
+    {
+        const int16_t* const right = pcmRight != nullptr ? pcmRight : pcmLeft;
+        for (size_t i = 0; i < numFrames; ++i)
+        {
+            put16 (static_cast<uint16_t> (pcmLeft[i]));
+            put16 (static_cast<uint16_t> (right[i]));
+        }
     }
     return b;
 }
@@ -424,19 +469,28 @@ bool parseVitalSample (const json::Doc& doc, int node, ImportedSample& out, Cont
         if (! decodeField (doc, sn, rawBytes, notes))
             return false;
 
-        const size_t targetLen = rawLen > 0.0 ? static_cast<size_t> (rawLen) : 0;
-        if (targetLen > 0 && rawBytes.size() >= targetLen * 4)
+        const auto readF32 = [] (const uint8_t* p) noexcept -> int16_t
+        {
+            const uint32_t u = static_cast<uint32_t> (p[0]) | (static_cast<uint32_t> (p[1]) << 8)
+                             | (static_cast<uint32_t> (p[2]) << 16) | (static_cast<uint32_t> (p[3]) << 24);
+            float f;
+            std::memcpy (&f, &u, 4);
+            f = std::isfinite (f) ? std::max (-1.0f, std::min (1.0f, f)) : 0.0f;
+            return static_cast<int16_t> (std::lround (f * 32767.0f));
+        };
+        const size_t maxInt16 = rawBytes.size() / 2u;
+        const size_t targetLen = (rawLen > 0.0 && rawLen <= static_cast<double> (maxInt16)) ? static_cast<size_t> (rawLen) : 0u;
+        if (targetLen > 0 && targetLen <= rawBytes.size() / 4u)
         {
             // float32 little endian
             pcmLeft.resize (targetLen);
-            const float* fptr = reinterpret_cast<const float*> (rawBytes.data());
             for (size_t i = 0; i < targetLen; ++i)
-                pcmLeft[i] = static_cast<int16_t> (std::lround (std::max (-1.0f, std::min (1.0f, fptr[i])) * 32767.0f));
+                pcmLeft[i] = readF32 (rawBytes.data() + i * 4u);
         }
         else
         {
             // int16 little endian
-            const size_t frames = targetLen > 0 ? std::min (targetLen, rawBytes.size() / 2) : (rawBytes.size() / 2);
+            const size_t frames = targetLen > 0 ? std::min (targetLen, maxInt16) : maxInt16;
             if (frames == 0)
                 return false;
             pcmLeft.resize (frames);
@@ -446,6 +500,7 @@ bool parseVitalSample (const json::Doc& doc, int node, ImportedSample& out, Cont
     }
     else if (snNode.type == Type::array)
     {
+        pcmLeft.reserve (snNode.count);
         for (int e = snNode.first; e >= 0; e = doc.nodes[static_cast<size_t> (e)].next)
         {
             double v;
@@ -471,14 +526,21 @@ bool parseVitalSample (const json::Doc& doc, int node, ImportedSample& out, Cont
             std::vector<uint8_t> rawBytes;
             if (decodeField (doc, stn, rawBytes, notes))
             {
-                if (rawBytes.size() >= pcmLeft.size() * 4)
+                if (pcmLeft.size() <= rawBytes.size() / 4u)
                 {
                     pcmRight.resize (pcmLeft.size());
-                    const float* fptr = reinterpret_cast<const float*> (rawBytes.data());
                     for (size_t i = 0; i < pcmLeft.size(); ++i)
-                        pcmRight[i] = static_cast<int16_t> (std::lround (std::max (-1.0f, std::min (1.0f, fptr[i])) * 32767.0f));
+                    {
+                        const uint8_t* p = rawBytes.data() + i * 4u;
+                        const uint32_t u = static_cast<uint32_t> (p[0]) | (static_cast<uint32_t> (p[1]) << 8)
+                                         | (static_cast<uint32_t> (p[2]) << 16) | (static_cast<uint32_t> (p[3]) << 24);
+                        float f;
+                        std::memcpy (&f, &u, 4);
+                        f = std::isfinite (f) ? std::max (-1.0f, std::min (1.0f, f)) : 0.0f;
+                        pcmRight[i] = static_cast<int16_t> (std::lround (f * 32767.0f));
+                    }
                 }
-                else if (rawBytes.size() >= pcmLeft.size() * 2)
+                else if (pcmLeft.size() <= rawBytes.size() / 2u)
                 {
                     pcmRight.resize (pcmLeft.size());
                     for (size_t i = 0; i < pcmLeft.size(); ++i)
@@ -488,6 +550,7 @@ bool parseVitalSample (const json::Doc& doc, int node, ImportedSample& out, Cont
         }
         else if (stNode.type == Type::array)
         {
+            pcmRight.reserve (stNode.count);
             for (int e = stNode.first; e >= 0; e = doc.nodes[static_cast<size_t> (e)].next)
             {
                 double v;
@@ -498,12 +561,15 @@ bool parseVitalSample (const json::Doc& doc, int node, ImportedSample& out, Cont
     }
 
     const int channels = (! pcmRight.empty() && pcmRight.size() == pcmLeft.size()) ? 2 : 1;
+    auto wav = createWav16 (pcmLeft.data(), channels == 2 ? pcmRight.data() : nullptr, pcmLeft.size(), sampleRate, channels);
+    if (wav.empty())
+        return false;
     out.name = std::move (sname);
     out.numFrames = static_cast<int> (pcmLeft.size());
     out.sampleRate = sampleRate;
     out.channels = channels;
-    out.wavBytes = createWav16 (pcmLeft.data(), channels == 2 ? pcmRight.data() : nullptr, pcmLeft.size(), sampleRate, channels);
-    out.sha256 = Sha256::hashBufferHex (out.wavBytes.data(), out.wavBytes.size());
+    out.sha256 = Sha256::hashBufferHex (wav.data(), wav.size());
+    out.wavBytes = std::move (wav);
     return true;
 }
 } // namespace vitalimport
@@ -520,15 +586,25 @@ UserWavetableStore::UserWavetableStore (const std::string& packDirectory)
     std::filesystem::create_directories (packDir_, ec);
 
     const std::filesystem::path manifest = std::filesystem::path (packDir_) / "contentpack.json";
-    if (std::filesystem::exists (manifest, ec))
+    if (std::filesystem::is_regular_file (manifest, ec))
     {
-        std::ifstream f (manifest.string(), std::ios::binary);
-        if (f)
+        const auto sz = std::filesystem::file_size (manifest, ec);
+        if (! ec && sz > 0 && sz <= (4u << 20))
         {
-            std::string content ((std::istreambuf_iterator<char> (f)), std::istreambuf_iterator<char>());
-            ContentPackInfo loaded;
-            if (parseContentPackManifest (content.data(), content.size(), loaded))
-                info_ = std::move (loaded);
+            std::ifstream f (manifest.string(), std::ios::binary);
+            if (f)
+            {
+                std::string content (static_cast<size_t> (sz), '\0');
+                f.read (&content[0], static_cast<std::streamsize> (sz));
+                const auto got = f.gcount();
+                if (got > 0)
+                {
+                    content.resize (static_cast<size_t> (got));
+                    ContentPackInfo loaded;
+                    if (parseContentPackManifest (content.data(), content.size(), loaded))
+                        info_ = std::move (loaded);
+                }
+            }
         }
     }
 
@@ -563,9 +639,10 @@ bool UserWavetableStore::addWavetable (const ImportedWavetable& wt, std::string&
 
     // the file is a 16-bit mono WAV, the only wavetable format the content store reads (docs/ARCHITECTURE.md 4.2); a table that only
     // carries its frames gets its file made here, and the hash of the file bytes is its identity either way
-    std::vector<uint8_t> wav = wt.wavBytes;
-    if (wav.empty())
-        wav = vitalimport::createWav16 (wt.frames.data(), nullptr, wt.frames.size(), 44100, 1);
+    std::vector<uint8_t> generated;
+    if (wt.wavBytes.empty())
+        generated = vitalimport::createWav16 (wt.frames.data(), nullptr, wt.frames.size(), 44100, 1);
+    const std::vector<uint8_t>& wav = wt.wavBytes.empty() ? generated : wt.wavBytes;
     if (wav.empty())
         return false;
     const std::string sha = Sha256::hashBufferHex (wav.data(), wav.size());
@@ -595,15 +672,25 @@ bool UserWavetableStore::addWavetable (const ImportedWavetable& wt, std::string&
     std::filesystem::path full = std::filesystem::path (packDir_) / relPath;
     std::error_code ec;
     std::filesystem::create_directories (full.parent_path(), ec);
-
-    std::ofstream out (full.string(), std::ios::binary);
-    if (! out)
+    const std::filesystem::path tmp = full.string() + ".tmp";
+    {
+        std::ofstream out (tmp.string(), std::ios::binary | std::ios::trunc);
+        if (! out)
+            return false;
+        out.write (reinterpret_cast<const char*> (wav.data()), static_cast<std::streamsize> (wav.size()));
+        out.close();
+        if (! out.good())
+        {
+            std::filesystem::remove (tmp, ec);
+            return false;
+        }
+    }
+    std::filesystem::rename (tmp, full, ec);
+    if (ec)
+    {
+        std::filesystem::remove (tmp, ec);
         return false;
-
-    out.write (reinterpret_cast<const char*> (wav.data()), static_cast<std::streamsize> (wav.size()));
-    out.close();
-    if (! out.good())
-        return false;
+    }
 
     ContentPackFile cpf;
     cpf.path = relPath;
@@ -628,11 +715,14 @@ bool UserWavetableStore::hasSample (const std::string& sha256)
 
 bool UserWavetableStore::addSample (const ImportedSample& s, std::string& packOut, std::string& fileOut)
 {
+    if (s.wavBytes.empty())
+        return false;
     packOut = info_.id.empty() ? "user.imported-vital" : info_.id;
+    const std::string sha = s.sha256.empty() ? Sha256::hashBufferHex (s.wavBytes.data(), s.wavBytes.size()) : s.sha256;
 
     for (const auto& f : info_.files)
     {
-        if (f.sha256 == s.sha256)
+        if (f.sha256 == sha)
         {
             fileOut = f.path;
             return true;
@@ -650,25 +740,35 @@ bool UserWavetableStore::addSample (const ImportedSample& s, std::string& packOu
     if (safeName.empty())
         safeName = "sample";
 
-    const std::string shortHash = s.sha256.size() >= 12 ? s.sha256.substr (0, 12) : s.sha256;
+    const std::string shortHash = sha.size() >= 12 ? sha.substr (0, 12) : sha;
     const std::string relPath = "samples/" + safeName + "_" + shortHash + ".wav";
 
     std::filesystem::path full = std::filesystem::path (packDir_) / relPath;
     std::error_code ec;
     std::filesystem::create_directories (full.parent_path(), ec);
-
-    std::ofstream out (full.string(), std::ios::binary);
-    if (! out)
+    const std::filesystem::path tmp = full.string() + ".tmp";
+    {
+        std::ofstream out (tmp.string(), std::ios::binary | std::ios::trunc);
+        if (! out)
+            return false;
+        out.write (reinterpret_cast<const char*> (s.wavBytes.data()), static_cast<std::streamsize> (s.wavBytes.size()));
+        out.close();
+        if (! out.good())
+        {
+            std::filesystem::remove (tmp, ec);
+            return false;
+        }
+    }
+    std::filesystem::rename (tmp, full, ec);
+    if (ec)
+    {
+        std::filesystem::remove (tmp, ec);
         return false;
-
-    out.write (reinterpret_cast<const char*> (s.wavBytes.data()), static_cast<std::streamsize> (s.wavBytes.size()));
-    out.close();
-    if (! out.good())
-        return false;
+    }
 
     ContentPackFile cpf;
     cpf.path = relPath;
-    cpf.sha256 = s.sha256;
+    cpf.sha256 = sha;
     cpf.size = s.wavBytes.size();
     info_.files.push_back (std::move (cpf));
 

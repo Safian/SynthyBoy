@@ -25,6 +25,8 @@ float pseudoRand(uint32_t& seed) noexcept
 
 float sampleLinear(const Frame& f, double index) noexcept
 {
+    if (!std::isfinite(index))
+        return 0.0f;
     double wrapped = std::fmod(index, static_cast<double>(kWaveformSize));
     if (wrapped < 0.0)
         wrapped += static_cast<double>(kWaveformSize);
@@ -38,10 +40,15 @@ float sampleLinear(const Frame& f, double index) noexcept
 // Wraps angle to [-pi, pi]
 float wrapAngle(float angle) noexcept
 {
-    while (angle > static_cast<float>(kPi))
-        angle -= static_cast<float>(2.0 * kPi);
-    while (angle < static_cast<float>(-kPi))
-        angle += static_cast<float>(2.0 * kPi);
+    if (!std::isfinite(angle))
+        return 0.0f;
+    constexpr float kTwoPi = static_cast<float>(2.0 * kPi);
+    if (angle > static_cast<float>(kPi) || angle < static_cast<float>(-kPi))
+        angle = std::fmod(angle, kTwoPi);
+    if (angle > static_cast<float>(kPi))
+        angle -= kTwoPi;
+    else if (angle < static_cast<float>(-kPi))
+        angle += kTwoPi;
     return angle;
 }
 } // namespace
@@ -269,7 +276,7 @@ bool removeRange(Wavetable& wt, size_t startIndex, size_t endIndex)
 
 bool removeBeginningToSelected(Wavetable& wt, size_t selectedIndex)
 {
-    if (selectedIndex >= wt.numFrames() - 1)
+    if (wt.numFrames() <= 1 || selectedIndex >= wt.numFrames() - 1)
         return false;
     return removeRange(wt, 0, selectedIndex);
 }
@@ -310,7 +317,7 @@ void reduceTo(Wavetable& wt, size_t step)
 bool resizeTablesHalf(Wavetable& wt)
 {
     const size_t origCount = wt.numFrames();
-    if (origCount * 2 > kMaxFrames)
+    if (origCount == 0 || origCount * 2 > kMaxFrames)
         return false;
 
     std::vector<Frame> doubled;
@@ -374,6 +381,8 @@ bool resizeTablesDouble(Wavetable& wt)
 
 void createPwmFromFrame(Wavetable& wt, size_t frameIndex)
 {
+    if (wt.numFrames() == 0)
+        return;
     if (frameIndex >= wt.numFrames())
         frameIndex = 0;
 
@@ -682,34 +691,38 @@ void blurSpectraAdjacentFrames(Wavetable& wt, int gridSize) noexcept
         gridSize = 4;
     const int radius = std::max(1, gridSize / 2);
 
-    const size_t numF = wt.numFrames();
-    std::vector<std::array<float, kNumFftBins + 1>> allMags(numF);
-    std::vector<std::array<float, kNumFftBins + 1>> allPhases(numF);
-
-    for (size_t f = 0; f < numF; ++f)
-        Radix2Fft::realToPolar(wt.getFrame(f).sampleData(), allMags[f].data(), allPhases[f].data(), kWaveformSize);
-
-    for (size_t f = 0; f < numF; ++f)
+    try
     {
-        std::array<float, kNumFftBins + 1> blurredMag {};
-        for (size_t k = 0; k <= kNumFftBins; ++k)
-        {
-            double sum = 0.0;
-            int count = 0;
-            for (int r = -radius; r <= radius; ++r)
-            {
-                const int neighborF = static_cast<int>(f) + r;
-                if (neighborF >= 0 && neighborF < static_cast<int>(numF))
-                {
-                    sum += static_cast<double>(allMags[static_cast<size_t>(neighborF)][k]);
-                    ++count;
-                }
-            }
-            blurredMag[k] = static_cast<float>(sum / static_cast<double>(count));
-        }
+        const size_t numF = wt.numFrames();
+        std::vector<std::array<float, kNumFftBins + 1>> allMags(numF);
+        std::vector<std::array<float, kNumFftBins + 1>> allPhases(numF);
 
-        Radix2Fft::polarToReal(blurredMag.data(), allPhases[f].data(), wt.getFrame(f).sampleData(), kWaveformSize);
+        for (size_t f = 0; f < numF; ++f)
+            Radix2Fft::realToPolar(wt.getFrame(f).sampleData(), allMags[f].data(), allPhases[f].data(), kWaveformSize);
+
+        for (size_t f = 0; f < numF; ++f)
+        {
+            std::array<float, kNumFftBins + 1> blurredMag {};
+            for (size_t k = 0; k <= kNumFftBins; ++k)
+            {
+                double sum = 0.0;
+                int count = 0;
+                for (int r = -radius; r <= radius; ++r)
+                {
+                    const int neighborF = static_cast<int>(f) + r;
+                    if (neighborF >= 0 && neighborF < static_cast<int>(numF))
+                    {
+                        sum += static_cast<double>(allMags[static_cast<size_t>(neighborF)][k]);
+                        ++count;
+                    }
+                }
+                blurredMag[k] = static_cast<float>(sum / static_cast<double>(count));
+            }
+
+            Radix2Fft::polarToReal(blurredMag.data(), allPhases[f].data(), wt.getFrame(f).sampleData(), kWaveformSize);
+        }
     }
+    catch (...) {}
 }
 
 void blurPhasesAdjacentFrames(Wavetable& wt, int gridSize) noexcept
@@ -720,35 +733,39 @@ void blurPhasesAdjacentFrames(Wavetable& wt, int gridSize) noexcept
         gridSize = 4;
     const int radius = std::max(1, gridSize / 2);
 
-    const size_t numF = wt.numFrames();
-    std::vector<std::array<float, kNumFftBins + 1>> allMags(numF);
-    std::vector<std::array<float, kNumFftBins + 1>> allPhases(numF);
-
-    for (size_t f = 0; f < numF; ++f)
-        Radix2Fft::realToPolar(wt.getFrame(f).sampleData(), allMags[f].data(), allPhases[f].data(), kWaveformSize);
-
-    for (size_t f = 0; f < numF; ++f)
+    try
     {
-        std::array<float, kNumFftBins + 1> blurredPhase {};
-        for (size_t k = 0; k <= kNumFftBins; ++k)
-        {
-            double sumSin = 0.0;
-            double sumCos = 0.0;
-            for (int r = -radius; r <= radius; ++r)
-            {
-                const int neighborF = static_cast<int>(f) + r;
-                if (neighborF >= 0 && neighborF < static_cast<int>(numF))
-                {
-                    const float p = allPhases[static_cast<size_t>(neighborF)][k];
-                    sumSin += std::sin(p);
-                    sumCos += std::cos(p);
-                }
-            }
-            blurredPhase[k] = static_cast<float>(std::atan2(sumSin, sumCos));
-        }
+        const size_t numF = wt.numFrames();
+        std::vector<std::array<float, kNumFftBins + 1>> allMags(numF);
+        std::vector<std::array<float, kNumFftBins + 1>> allPhases(numF);
 
-        Radix2Fft::polarToReal(allMags[f].data(), blurredPhase.data(), wt.getFrame(f).sampleData(), kWaveformSize);
+        for (size_t f = 0; f < numF; ++f)
+            Radix2Fft::realToPolar(wt.getFrame(f).sampleData(), allMags[f].data(), allPhases[f].data(), kWaveformSize);
+
+        for (size_t f = 0; f < numF; ++f)
+        {
+            std::array<float, kNumFftBins + 1> blurredPhase {};
+            for (size_t k = 0; k <= kNumFftBins; ++k)
+            {
+                double sumSin = 0.0;
+                double sumCos = 0.0;
+                for (int r = -radius; r <= radius; ++r)
+                {
+                    const int neighborF = static_cast<int>(f) + r;
+                    if (neighborF >= 0 && neighborF < static_cast<int>(numF))
+                    {
+                        const float p = allPhases[static_cast<size_t>(neighborF)][k];
+                        sumSin += std::sin(p);
+                        sumCos += std::cos(p);
+                    }
+                }
+                blurredPhase[k] = static_cast<float>(std::atan2(sumSin, sumCos));
+            }
+
+            Radix2Fft::polarToReal(allMags[f].data(), blurredPhase.data(), wt.getFrame(f).sampleData(), kWaveformSize);
+        }
     }
+    catch (...) {}
 }
 
 void smoothTimeDomain(Frame& frame, int radius) noexcept
@@ -759,17 +776,18 @@ void smoothTimeDomain(Frame& frame, int radius) noexcept
         radius = 128;
 
     Frame smoothed;
-    const double winSize = static_cast<double>(2 * radius + 1);
-
-    for (size_t i = 0; i < kWaveformSize; ++i)
+    constexpr size_t kMask = kWaveformSize - 1;
+    const double invWin = 1.0 / static_cast<double>(2 * radius + 1);
+    double sum = 0.0;
+    for (int r = -radius; r <= radius; ++r)
+        sum += static_cast<double>(frame[static_cast<size_t>(r) & kMask]);
+    smoothed[0] = static_cast<float>(sum * invWin);
+    for (size_t i = 1; i < kWaveformSize; ++i)
     {
-        double sum = 0.0;
-        for (int r = -radius; r <= radius; ++r)
-        {
-            const int idx = (static_cast<int>(i) + r + static_cast<int>(kWaveformSize)) % static_cast<int>(kWaveformSize);
-            sum += static_cast<double>(frame[static_cast<size_t>(idx)]);
-        }
-        smoothed[i] = static_cast<float>(sum / winSize);
+        const size_t dropIdx = (i - static_cast<size_t>(radius) - 1) & kMask;
+        const size_t addIdx = (i + static_cast<size_t>(radius)) & kMask;
+        sum += static_cast<double>(frame[addIdx]) - static_cast<double>(frame[dropIdx]);
+        smoothed[i] = static_cast<float>(sum * invWin);
     }
     frame = smoothed;
 }

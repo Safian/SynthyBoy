@@ -31,8 +31,11 @@ bool parsePitchToken (const std::string& token, PitchEntry& out) noexcept
         if (! std::isfinite (cents))
             return false;
 
+        const double ratio = std::pow (2.0, cents / 1200.0);
+        if (! (ratio > 0.0) || ! std::isfinite (ratio))
+            return false;
         out.cents = cents;
-        out.ratio = std::pow (2.0, cents / 1200.0);
+        out.ratio = ratio;
         out.text = token;
         return true;
     }
@@ -84,6 +87,8 @@ ParseResult parseScl (const char* text, size_t size, Tuning& out) noexcept
     if (size > kMaxTuningFileSize)
         return { ParseError::tooLarge, 0, "Input exceeds maximum size limit" };
 
+    try
+    {
     const auto lines = detail::splitLines (text, size);
     if (lines.empty())
         return { ParseError::emptyInput, 0, "Input contains no lines" };
@@ -161,6 +166,11 @@ ParseResult parseScl (const char* text, size_t size, Tuning& out) noexcept
 
     out = std::move (temp);
     return { ParseError::ok, 0, "Success" };
+    }
+    catch (...)
+    {
+        return { ParseError::tooLarge, 0, "Out of memory while parsing .scl" };
+    }
 }
 
 ParseResult Tuning::loadScl (const char* text, size_t size) noexcept
