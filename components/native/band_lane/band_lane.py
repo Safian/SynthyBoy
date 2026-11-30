@@ -239,7 +239,8 @@ def build_band_lane_definition(skins_dir):
         entry = native_entry(f"Card {index + 1}", "fxNativeBandCard", {"version": 1, "handleName": "Present"},
                              (lane_card_x(index), 0) + card_size, gates=(f"Present{index}",))
         entry["bounds"]["acceptsHWFocus"] = "Children"
-        entry["handle remapping"]["map"] = [{"key": key, "value": f"{key}{index}"} for key in CARD_KEYS]
+        entry["handle remapping"]["map"] = ([{"key": "Data", "value": f"Select{index}"}]
+                                            + [{"key": key, "value": f"{key}{index}"} for key in CARD_KEYS])
         children.append(entry)
         grip = _size("band_lane.grip")
         children.append(image_entry(f"Move {index + 1}", grip_image, (lane_card_x(index) + grip[0], grip[1], grip[2], grip[3]),
@@ -258,7 +259,7 @@ def lane_handles(base_parameter, lane):
     first = base_parameter + lane * from_native["lane"]
     fields = from_native["fields"]
     parameter = lambda field: f"Parameter {first + field}"
-    values = {"State": parameter(fields["State"]), "Open": parameter(fields["Open"]), "Add": parameter(fields["Add"]),
+    values = {"Data": parameter(fields["State"]), "State": parameter(fields["State"]), "Open": parameter(fields["Open"]), "Add": parameter(fields["Add"]),
               "AddAvail": f"IndexedEnabling/1/2/{parameter(fields['AddAvail'])}",
               "Shown": f"RangedEnabling/1/{STATES - 1}/{STATES}/{parameter(fields['State'])}"}
     count = parameter(fields["Count"])
