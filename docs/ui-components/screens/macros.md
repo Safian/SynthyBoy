@@ -9,7 +9,7 @@
 
 ## Header
 
-The title `MACROS` is the Header component (`Macro Header`, form `macroHeader`; [../header.md](../header.md)).
+The title `MACROS` is the hand-kept header (`Macro Header`, form `macroHeader`).
 
 ## Definitions
 

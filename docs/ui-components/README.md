@@ -20,21 +20,15 @@ Ugyanez a bejegyzés adja az állapotképeket (`dial.state_images`: állapotonk�
 
 ### Sorrend, Label, On/Off label, legördülő-változatok
 
-A katalógus sorrendje a `components/native/catalog-order.json` adata (`first`: Label, On/Off label, Pan, Level, Button, Selector; `last`: Header; a többi a `catalog.json` `order` mezője szerint). Részletek: [label.md](label.md), [on_off_label.md](on_off_label.md). A Selector `dropdown` bejegyzése három elrendezést mutat egymás mellett (`selector.render_dropdown_variant`: `placement` none|above|inside, `align` center|left); képek: `r.render_dropdown_cards()`.
+A katalógus sorrendje a `components/native/catalog-order.json` adata (`first`: Label, On/Off label, Pan, Level, Button, Selector; `last`: üres; a többi a `catalog.json` `order` mezője szerint). Részletek: [label.md](label.md), [on_off_label.md](on_off_label.md). A Selector `dropdown` bejegyzése három elrendezést mutat egymás mellett (`selector.render_dropdown_variant`: `placement` none|above|inside, `align` center|left); képek: `r.render_dropdown_cards()`.
 
-### Button, IconButton
+### Button, RadioGrid
 
-Kompakt választó család (RadioList, RadioGrid, SlideSwitch, RotarySelector; a régi RadioButton törölve, a natív definíciók a RadioGrid-ben): [radio_family.md](radio_family.md).
-
-Régi külsejű szöveges és ikonos gomb 32/40/48/56 px-en, ghost és disabled állapottal: [button.md](button.md), [icon_button.md](icon_button.md).
+Régi külsejű szöveges gomb 32/40/48/56 px-en, ghost és disabled állapottal: [button.md](button.md). Gombrács (a régi RadioButton törölve, a natív definíciók a RadioGrid-ben): [radio_grid.md](radio_grid.md).
 
 ### Selector: Filter lánc-gomb és útvonal-cella
 
 A Filter-oldali lánc-gomb (56 × 48 px, két lámpaszegmenssel) és az Osc fejléc 150 × 40 px útvonal-cellája a Selector komponens része: [selector.md](selector.md).
-
-### Header
-
-A fejléc-komponens (`components/native/header/`, [header.md](header.md)) adja a képernyők egységes felső fejléc-sorát. A skinben az Osc (Osc A/B/C, Sub, Noise), az Env 1–6, az LFO 1–10 és RND 1–4, a Note és Velo görbelapok, a Mod mátrix, valamint a Master, Tuning, Voice és Macros lapok használják (a skinben kézzel karbantartott fejlécként, generátor nélkül); az FX és a Play egyedi, a Filter 1/2 pedig katalógus-példaként szerepel. Specifikáció és részletek: [header.md](header.md).
 
 The catalogue pictures are redrawn with the component's own recipe on explicit command (output committed); the catalogue page `docs/ui-components/kepes-katalogus.html` is hand-maintained: edit it directly. The tool for it: `python3 scripts/render-component-images.py` (table of identical / changed images; `--write` updates the changed ones; images without a renderer are listed). After a changed image, update its `?v=` hash in the page (first 12 hex digits of its sha256).
 

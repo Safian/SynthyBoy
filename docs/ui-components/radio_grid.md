@@ -1,6 +1,6 @@
 # RADIO GRID (catalogue)
 
-A group of text buttons in rows x columns, exactly one selected, with an optional group title (the "gombrács"). Source: `components/native/radio_grid/radio_grid.py`; samples: `components/native/radio_grid/catalog.json` (`radio_grid.samples`); test: `scripts/tests/test_native_radio_grid_catalog.py`. Which radio-family component when, with the footprint comparison: [radio_family.md](radio_family.md). It replaces the deleted flat RadioButton: the native MPC definition builders (`create_segmented_radio_button_group`, `titled_radio_grid`, `segmented_radio_entry`, `render_grid_cell_art`) are in `radio_grid.py` and draw each cell with the Button recipe.
+A group of text buttons in rows x columns, exactly one selected, with an optional group title (the "gombrács"). Source: `components/native/radio_grid/radio_grid.py`; samples: `components/native/radio_grid/catalog.json` (`radio_grid.samples`); test: `scripts/tests/test_native_radio_grid_catalog.py`. It replaces the deleted flat RadioButton: the native MPC definition builders (`create_segmented_radio_button_group`, `titled_radio_grid`, `segmented_radio_entry`, `render_grid_cell_art`) are in `radio_grid.py` and draw each cell with the Button recipe.
 
 ## Structure
 

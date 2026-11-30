@@ -8,7 +8,7 @@ Four blocks: SEQUENCE (`voiceNativeBlock_sequence`, 8 66 1264 296: the row list 
 
 ## Header
 
-The header row is the Header component (`Voice Header`, form `voiceHeader`; [../header.md](../header.md)): the title `VOICE CONTROL`, the step selector (`voiceHeaderStep`), LENGTH (`voiceHeaderLength`) and the selected step value (`voiceHeaderStepValue`).
+The header row is the hand-kept header (`Voice Header`, form `voiceHeader`): the title `VOICE CONTROL`, the step selector (`voiceHeaderStep`), LENGTH (`voiceHeaderLength`) and the selected step value (`voiceHeaderStepValue`).
 
 ## Definitions
 

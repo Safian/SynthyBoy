@@ -5,16 +5,11 @@
     "pan",
     "level",
     "button",
-    "icon_button",
     "selector",
-    "mixer_strip",
     "hslider",
-    "dial_block",
     "fx_chain_tile",
     "fx_dial_pill",
     "fx_panel"
   ],
-  "last": [
-    "header"
-  ]
+  "last": []
 }

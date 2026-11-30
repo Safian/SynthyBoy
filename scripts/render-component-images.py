@@ -12,7 +12,7 @@ skin/ (same file name) are compared with the skin copy and reported as findings 
   python3 scripts/render-component-images.py                  # table only
   python3 scripts/render-component-images.py --write          # also update the changed images
   python3 scripts/render-component-images.py --only label,pan  # a subset
-  python3 scripts/render-component-images.py --skip header     # the header has its own owner
+  python3 scripts/render-component-images.py --skip meter      # leave a component out
 """
 import argparse
 import importlib
@@ -55,27 +55,6 @@ def stage_button(out):
     m = mod("button")
     for s in m.button_samples(entry("button", "button")):
         m.render_sample(s).save(out / s["file"])
-
-
-def stage_icon_button(out):
-    m = mod("icon_button")
-    for s in m.icon_samples(entry("icon_button", "icon_button")):
-        m.render_sample(s).save(out / s["file"])
-    catalog = json.loads((NATIVE / "icon_button/catalog.json").read_text(encoding="utf-8"))
-    for glyph in m.glyph_samples(catalog):
-        m.render_glyph(glyph).save(out / glyph["file"])
-
-
-def stage_dial_block(out):
-    m = mod("dial_block")
-    for e in m.dial_block_examples(entry("dial_block", "dial_block")):
-        m.render_example(e).save(out / e["file"])
-
-
-def stage_header(out):
-    m = mod("header")
-    for e in m.header_examples(entry("header", "header")):
-        m.render_header(e).save(out / e["file"])
 
 
 def stage_label(out):
@@ -128,12 +107,6 @@ def stage_hslider(out):
     m = mod("hslider")
     for e in m.hslider_examples(entry("hslider", "hslider")):
         m.render_example(e).save(out / e["file"])
-
-
-def stage_mixer_strip(out):
-    m = mod("mixer_strip")
-    for e in m.strip_examples(entry("mixer_strip", "mixer_strip")):
-        m.render_strip(e).save(out / e["file"])
 
 
 def stage_macro_card(out):
@@ -203,20 +176,16 @@ STAGES = {
     "active_text": stage_active_text,
     "band_lane": stage_band_lane,
     "button": stage_button,
-    "dial_block": stage_dial_block,
     "fader": stage_fader,
     "fx_chain_tile": samples("fx_chain_tile", "fx_chain_tile_samples"),
     "fx_dial_pill": samples("fx_dial_pill", "fx_dial_pill_samples"),
     "fx_panel": samples("fx_panel", "fx_panel_samples"),
-    "header": stage_header,
     "hslider": stage_hslider,
-    "icon_button": stage_icon_button,
     "keyboard": stage_keyboard,
     "label": stage_label,
     "level": stage_dial("level"),
     "macro_card": stage_macro_card,
     "meter": stage_meter,
-    "mixer_strip": stage_mixer_strip,
     "mod_row": stage_mod_row,
     "name_value": stage_name_value,
     "note_mask": samples("note_mask", "mask_samples"),
@@ -224,14 +193,9 @@ STAGES = {
     "pan": stage_dial("pan"),
     "panel": stage_panel,
     "radio_grid": samples("radio_grid", "grid_samples"),
-    "radio_list": samples("radio_list", "radio_samples"),
-    "rotary_selector": samples("rotary_selector", "rotary_samples"),
     "selector": stage_selector,
-    "slide_switch": samples("slide_switch", "slide_samples"),
     "solo_mute": stage_solo_mute,
-    "stepped_dial": samples("stepped_dial", "stepped_samples"),
     "tune": stage_tune,
-    "wave_icons": samples("wave_icons", "sheet_samples"),
 }
 
 

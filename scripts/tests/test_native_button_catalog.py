@@ -1,6 +1,6 @@
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Button and IconButton catalogue entries: shaded look (measured colours), sizes, ghost, disabled, order."""
+"""Button catalogue entries: shaded look (measured colours), sizes, ghost, disabled, order."""
 import json
 import re
 import sys
@@ -14,12 +14,10 @@ sys.path.insert(0, str(ROOT))
 
 from components import style
 from components.native.button import button
-from components.native.icon_button import icon_button
 
 NATIVE = ROOT / "components/native"
 HTML = ROOT / "docs/ui-components/kepes-katalogus.html"
 BUTTONS = button.button_samples(json.loads((NATIVE / "button/catalog.json").read_text(encoding="utf-8"))["button"])
-ICONS = icon_button.icon_samples(json.loads((NATIVE / "icon_button/catalog.json").read_text(encoding="utf-8"))["icon_button"])
 
 
 def stored(component, file):
@@ -83,24 +81,7 @@ class ButtonTests(unittest.TestCase):
             button.action_art(text="X", icon="power")
 
 
-class IconButtonTests(unittest.TestCase):
-    def test_samples_are_square_at_32_40_48_56(self):
-        sizes = {style.size(s["height"]) for s in ICONS}
-        self.assertEqual(sizes, {32, 40, 48, 56})
-        for sample in ICONS:
-            image = stored("icon_button", sample["file"])
-            self.assertEqual(image.size, (style.size(sample["height"]),) * 2, sample["id"])
-            self.assertEqual(image.tobytes(), icon_button.render_sample(sample).tobytes(), sample["id"])
-
-    def test_states_listed_in_the_catalogue_data(self):
-        states = {(s["icon"], s["state"], s["look"]) for s in ICONS}
-        for wanted in (("power", "on", "filled"), ("power", "off", "filled"), ("power", "disabled", "filled"),
-                       ("power", "on", "ghost"), ("power", "off", "ghost")):
-            self.assertIn(wanted, states)
-        self.assertEqual({style.size(s["height"]) for s in ICONS if s["look"] == "ghost"}, {40, 48})
-        for wanted in (("close", "off", "filled"), ("close", "disabled", "filled"), ("close", "off", "ghost")):
-            self.assertIn(wanted, states)
-
+class ButtonIconTests(unittest.TestCase):
     def test_close_is_an_x_at_40_percent_of_the_height(self):
         art = style.size("button.art")
         self.assertAlmostEqual(2 * art["close"]["half"] / art["height"], 0.4, places=2)
@@ -113,47 +94,13 @@ class IconButtonTests(unittest.TestCase):
         self.assertEqual(face.getpixel((24, 24))[3] > 128, True)            # the diagonals cross in the middle
         self.assertEqual(face.getpixel((24, 10))[3], 0)                     # nothing above the X on the axis
 
-    def test_ghost_has_no_fill_and_no_keyline(self):
-        background = (12, 17, 31, 255)
-        for sample in (s for s in ICONS if s["look"] == "ghost"):
-            image = stored("icon_button", sample["file"])
-            clear = sum(1 for p in image.getdata() if p[3] == 0)
-            self.assertGreater(clear, 0.6 * image.width * image.height, sample["id"])   # only the icon has ink
-            for point in ((0, 0), (image.width // 2, 0), (0, image.height // 2), (image.width - 1, image.height - 1)):
-                self.assertEqual(image.getpixel(point)[3], 0, (sample["id"], point))   # no edge, no corner
-            flat = Image.new("RGBA", image.size, background)
-            composed = flat.copy()
-            composed.alpha_composite(image)
-            same = sum(1 for a, b in zip(flat.getdata(), composed.getdata()) if a == b)
-            self.assertGreaterEqual(same, clear)                                       # background shows through exactly
-            filled = icon_button.render_sample(dict(sample, look="filled"))
-            self.assertGreater(filled.getpixel((filled.width // 2, 0))[3], 0)          # the filled face has a keyline
-
-    def test_on_is_green_off_is_plain_and_disabled_differs(self):
-        by_id = {s["id"]: s for s in ICONS}
-        on = icon_button.render_sample(by_id["power-on-filled-48"])
-        off = icon_button.render_sample(by_id["power-off-filled-48"])
-        dim = icon_button.render_sample(by_id["power-disabled-filled-48"])
-        self.assertEqual(len({on.tobytes(), off.tobytes(), dim.tobytes()}), 3)
-        brightest = lambda im: max(im.getdata(), key=lambda p: p[3] and p[1] - p[0])
-        self.assertTrue(near(brightest(on), style.rgb("accent.green"), 40))
-
-    def test_invalid_samples_are_refused(self):
-        with self.assertRaises(ValueError):
-            icon_button.icon_samples({"samples": [dict(ICONS[0], look="glass")]})
-        with self.assertRaises(ValueError):
-            icon_button.icon_samples({"samples": [dict(ICONS[0], icon="more")]})    # no MORE icon recipe
-
 
 class OrderTests(unittest.TestCase):
-    def test_button_pages_in_order_and_flat_examples_are_gone(self):
-        titles = re.findall(r"<h3>([^<]*)</h3>", HTML.read_text(encoding="utf-8"))
-        self.assertEqual(titles[titles.index("Button") + 1], "IconButton")
+    def test_flat_examples_are_gone(self):
         html = HTML.read_text(encoding="utf-8")
         self.assertNotIn("catalog-button-48", html)
         self.assertNotIn("filter-catalog-active", html)
-        for component in ("button", "icon_button"):
-            self.assertIn(f"components/native/{component}/img/", html)
+        self.assertIn("components/native/button/img/", html)
 
 
 if __name__ == "__main__":

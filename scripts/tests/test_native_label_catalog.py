@@ -166,13 +166,6 @@ class DropdownTests(unittest.TestCase):
         top = [x for y in range(0, 10) for x in range(220) if image.getpixel((x, y))[3] > 120]
         self.assertLessEqual(min(top), 2)
 
-    def test_header_dropdowns_are_the_value_only_centred_40_px_variant(self):
-        plain = selector.render_dropdown_variant(220, 40, "Env 1")
-        from components.native.header import header
-        face = header.centre_face({"kind": "dropdown", "value": "Env 1", "width": "header.dropdown.min_width"}, 40)
-        self.assertEqual(face.tobytes(), plain.tobytes())
-        self.assertEqual(face.height, 40)
-
     def test_shaded_fill_has_the_voice_selector_contrast_and_neon_is_untouched(self):
         face = selector.render_dropdown_face(220, 48, look="shaded", size="selector.dropdown.size.48").convert("RGB")
         self.assertEqual(face.getpixel((20, 8)), (20, 26, 56))    # constant upper part: #141a38
@@ -199,9 +192,8 @@ class OrderTests(unittest.TestCase):
     def test_catalogue_order_comes_from_the_order_list(self):
         titles = re.findall(r"<h3>([^<]*)</h3>", HTML.read_text(encoding="utf-8"))
         order = json.loads((NATIVE / "catalog-order.json").read_text(encoding="utf-8"))
-        self.assertEqual(titles[:6], ["Label", "On/Off label", "Pan", "Level", "Button", "IconButton"])
-        self.assertEqual(titles[-1], "Header")
-        self.assertEqual(order["last"], ["header"])
+        self.assertEqual(titles[:5], ["Label", "On/Off label", "Pan", "Level", "Button"])
+        self.assertEqual(order["last"], [])
 
     def test_catalogue_order_numbers_are_unique(self):
         numbers = {}

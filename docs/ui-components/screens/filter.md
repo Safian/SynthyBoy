@@ -18,13 +18,13 @@
 
 ## Filter header
 
-The Filter 1 / 2 header row (title, POWER, chain, F1 + F2, MODEL, STYLE, CLEAN) is in the skin since 2026-11-29: [../header.md](../header.md), section "Filter 1 / 2". Device check open (TODO.md).
+The Filter 1 / 2 header row (title, POWER, chain, F1 + F2, MODEL, STYLE, CLEAN) is in the skin since 2026-11-29 (`filterHeader` in `skin/defs_filter.json`). Device check open (TODO.md).
 
 ## Note and Velo
 
 **Tabs:** Note (`filternote`), Velo (`filtervelo`): one tab body each, not instances of `filterScreen`; the view index 3 / 4 is the curve source. **Picture:** none.
 
-**Shows.** The title and the INIT / UNDO / DEL POINT row are the Header component (instances `Note Header` / `Velo Header`, `curveHeader*` in `defs_mod.json`; [../header.md](../header.md)). The modulation editor and targets title (shared), `filterNativeGlide` (874 82 396 36; read-only GLIDE chip), `filterNativeCurveSurface` (`defs_mod.json`: the curve editor controls), the block labels (`Curve Native Block 0/1`), and the "USED BY" list of up to four destinations with dots, names and amounts and a "more" and an empty line (`Curve Native Used *`). Target picking opens `nativeListOverlay` via `ADD TARGET`. The curve canvas is drawn by the plugin (`scalar-curve-editor`, [../scalar-curve-editor.md](../scalar-curve-editor.md)).
+**Shows.** The title and the INIT / UNDO / DEL POINT row are the hand-kept header (instances `Note Header` / `Velo Header`, `curveHeader*` in `defs_mod.json`). The modulation editor and targets title (shared), `filterNativeGlide` (874 82 396 36; read-only GLIDE chip), `filterNativeCurveSurface` (`defs_mod.json`: the curve editor controls), the block labels (`Curve Native Block 0/1`), and the "USED BY" list of up to four destinations with dots, names and amounts and a "more" and an empty line (`Curve Native Used *`). Target picking opens `nativeListOverlay` via `ADD TARGET`. The curve canvas is drawn by the plugin (`scalar-curve-editor`, [../scalar-curve-editor.md](../scalar-curve-editor.md)).
 
 **Q groups.** EDIT [POINT, X, Y, CURVE]; LEGATO AND GRID [LEGATO, GRID X, GRID Y, SNAP].
 

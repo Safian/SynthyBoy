@@ -3,7 +3,7 @@
 """HSLIDER: a small horizontal (left-right) slider: title and value text above, slot with the contrasty fader thumb below.
 
 Unipolar (0..100 %, a send level) or bipolar (a pan: -100 L .. +100 R, with a centre tick at 50 % of the travel). The
-thumb is the contrasty fader thumb (`thumb_face`, colours fader.thumb.*); the vertical fader of the MixerStrip uses
+thumb is the contrasty fader thumb (`thumb_face`, colours fader.thumb.*); the vertical fader uses
 the same face. Geometry only from components/sizes.json (hslider.*), colours from colors.json. Disabled = the
 disabled look of style.dim_artwork. Docs: docs/ui-components/hslider.md.
 """

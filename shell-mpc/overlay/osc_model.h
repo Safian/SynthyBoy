@@ -483,7 +483,7 @@ inline FullLayout layoutFull (const Rect& rect, const FullState& s, const bool* 
     if (column)
     {
         const int x = L.top.x, y = L.top.y, right = L.top.right() - 286;
-        // the cells of the Header component (skin: oscHeaderAbc, components/native/header): content row 40 px at y + 8, TYPE 220, SOURCE 580, OPTIONS 83, DETAIL 76, ROUTE 150, 8 px gaps
+        // the cells of the header (skin: oscHeaderAbc): content row 40 px at y + 8, TYPE 220, SOURCE 580, OPTIONS 83, DETAIL 76, ROUTE 150, 8 px gaps
         L.tSelector = { x + 131, y + 8, 220, 40 };
         L.tSource = page ? Rect { x + 359, y + 8, 580, 40 } : Rect { x + 359, y + 8, 755, 40 };
         if (page)
