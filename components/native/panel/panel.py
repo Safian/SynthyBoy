@@ -8,9 +8,10 @@ native Text label in `text.caption`. The panel takes no touch and no focus; the
 controls of the block are siblings placed above it (the panel is listed first).
 """
 
+from pathlib import Path
+
 from components.style import (
     argb as _style_argb,
-    native_color as _style_native_color,
     size as _style_size,
 )
 
@@ -144,7 +145,6 @@ def render_panel_preview(size=(360, 160), title="OUTPUT", subtitle=None, output_
     """Catalog picture: the card as the host draws it (fill, keyline, title)."""
     if Image is None:
         raise RuntimeError("Pillow is required for render_panel_preview")
-    from pathlib import Path
     from components.style import color, rgb
     width, height = size
     line = _style_size("panel.keyline")
@@ -152,14 +152,18 @@ def render_panel_preview(size=(360, 160), title="OUTPUT", subtitle=None, output_
     pen = ImageDraw.Draw(image)
     pen.rectangle((0, 0, width - 1, height - 1), outline=rgb("panel.border"), width=line)
     font_file = Path(__file__).resolve().parent / "img" / _style_size("font.file.semibold")
-    if title and font_file.is_file():
+    if title:
+        if not font_file.is_file():
+            raise FileNotFoundError(f"Font file not found: {font_file}")
         x, y, w, h = title_rect(size)
         font = ImageFont.truetype(str(font_file), _style_size("panel.title")["font"])
         pen.text((x, y + h / 2), title, font=font, fill=rgb("text.caption"), anchor="lm")
         if subtitle:
             pen.text((x + w, y + h / 2), subtitle, font=font, fill=rgb("text.caption"), anchor="rm")
     if output_path is not None:
-        image.save(output_path)
+        out = Path(output_path)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        image.save(out)
     return image
 
 
@@ -168,5 +172,4 @@ __all__ = ["LINE_KIND", "FILL_KIND", "fill_definition", "inset_panel_parts", "fr
 
 
 if __name__ == "__main__":
-    from pathlib import Path
     render_panel_preview(output_path=Path(__file__).resolve().parent / "img" / "catalog-panel.png")

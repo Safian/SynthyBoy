@@ -12,7 +12,6 @@ from components.style import (
     native_color as _style_native_color,
     color as _style_color,
     opacity as _style_opacity,
-    rgb as _style_rgb,
     rgba as _style_rgba,
     rect as _style_rect,
     size as _style_size,
@@ -395,6 +394,8 @@ def render_dial_labelled(diameter, state, caption, value, layout, *, bipolar=Fal
     from components.style import native_font_em
     text_style = text_style or DIAL_TEXT_STYLE
     font_file = Path(__file__).with_name("img") / _style_size("font.file.semibold")
+    if not font_file.is_file():
+        raise FileNotFoundError(f"Font file not found: {font_file}")
     font = ImageFont.truetype(str(font_file), round(native_font_em(_style_size(text_style["font"]))))
     colour = _style_color(text_style["colour"])
     if disabled:
@@ -795,6 +796,8 @@ def _get_pil():
 def _get_font(size):
     _, _, ImageFont = _get_pil()
     font_path = Path(__file__).resolve().parent / "img" / _style_size('font.file.semibold')
+    if not font_path.is_file():
+        raise FileNotFoundError(f"Font file not found: {font_path}")
     return ImageFont.truetype(str(font_path), size)
 
 

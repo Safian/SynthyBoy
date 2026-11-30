@@ -15,7 +15,6 @@ Key features:
 """
 
 import copy
-from hashlib import sha256
 import math
 from pathlib import Path
 
@@ -1704,3 +1703,20 @@ def catalog_sections(entry):
     return [{"heading": "Legördülő: felirat és érték elrendezése", "images": [
         {"presentation": "sample", "file": v["file"], "alt": v["alt"], "caption": v["caption"]}
         for v in dropdown_variants(entry)]}]
+
+
+def render_catalog(output_dir=None):
+    """Write dropdown and filter selector catalogue pictures directly into selector/img/."""
+    import json
+    directory = Path(__file__).resolve().parent
+    out = Path(output_dir) if output_dir is not None else directory / "img"
+    out.mkdir(parents=True, exist_ok=True)
+    meta = json.loads((directory / "catalog.json").read_text(encoding="utf-8"))
+    for v in dropdown_variants(meta["dropdown"]):
+        render_dropdown_variant(_style_size(v["width"]), _style_size(v.get("height", "height.medium")), v["value"],
+                                label=v.get("label"), placement=v["placement"], align=v["align"]).save(out / v["file"])
+    write_filter_catalog_images(out)
+
+
+if __name__ == "__main__":
+    render_catalog()

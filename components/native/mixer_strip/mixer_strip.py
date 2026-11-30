@@ -16,16 +16,22 @@ try:
 except ImportError:
     Image = ImageDraw = ImageFont = None
 
-from components.style import size as _style_size
+from components.native.button.button import action_art
 from components.native.fader.fader import (
     SCALE_LINEAR_DB,
     SCALE_PERCENT,
     SCALE_SKEW_DB,
     render_fader_scale,
 )
+from components.native.hslider.hslider import render_hslider, thumb_face
+from components.native.icon_button import icon_button as _icon_button
+from components.native.label.label import render_label
+from components.native.level.level import render_dial_labelled
 from components.native.meter.meter import render_stereo_meter
+from components.native.selector.selector import render_dropdown_variant
+from components.style import color as _color, dim_artwork, native_font_em, rgb as _rgb, size as _size
 
-FONT_FILE = Path(__file__).resolve().parent / "img" / _style_size("font.file.semibold")
+FONT_FILE = Path(__file__).resolve().parent / "img" / _size("font.file.semibold")
 
 
 def semibold(size_px: int):
@@ -38,15 +44,6 @@ def semibold(size_px: int):
         return ImageFont.truetype("Arial", size_px)
     except Exception:
         return ImageFont.load_default()
-
-
-from components.native.button.button import action_art
-from components.native.hslider.hslider import render_hslider, thumb_face
-from components.native.icon_button import icon_button as _icon_button
-from components.native.label.label import render_label
-from components.native.level.level import render_dial_labelled
-from components.native.selector.selector import render_dropdown_variant
-from components.style import color as _color, dim_artwork, native_font_em, rgb as _rgb, size as _size
 
 DIRECTORY = Path(__file__).resolve().parent
 SCALES = {"percent": SCALE_PERCENT, "linear_db": SCALE_LINEAR_DB, "skew_db": SCALE_SKEW_DB}
@@ -118,7 +115,10 @@ def layout(example):
 
 
 def _text(draw, xy, text, size, colour, anchor):
-    draw.text(xy, text, font=semibold(round(native_font_em(_size(size)))), fill=_rgb(colour), anchor=anchor)
+    font = semibold(round(native_font_em(_size(size))))
+    if font is None:
+        raise FileNotFoundError(f"Font file not found: {FONT_FILE}")
+    draw.text(xy, text, font=font, fill=_rgb(colour), anchor=anchor)
 
 
 def sm_face(letter, state, width):

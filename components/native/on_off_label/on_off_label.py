@@ -6,6 +6,7 @@ ON is the shared active colour (active_text.on, cyan), OFF the dim one (active_t
 disabled look (style.dim_artwork). The faces are drawn by the ActiveText recipe; the dial is the Pan/Level dial graphic.
 Docs: docs/ui-components/on_off_label.md.
 """
+import json
 from pathlib import Path
 
 from components.native.active_text.active_text import render_active_text_art
@@ -110,6 +111,8 @@ def on_off_label_definition(
 
 def render_example(example):
     """Alone (no dial) or next to the text-free dial: layout right (label centred beside) or bottom (centred below)."""
+    if Image is None:
+        raise RuntimeError("Pillow is required for OnOffLabel")
     text = example.get("text", "SMOOTH")
     state = example["state"]
     if "dial" not in example:
@@ -158,3 +161,39 @@ def catalog_sections(entry):
     if beside:
         sections.append({"heading": "Tárcsa mellett (szöveg nélküli tárcsa)", "images": [image(i) for i in beside]})
     return sections
+
+
+def render_catalog(output_dir=None):
+    directory = Path(__file__).resolve().parent
+    out = Path(output_dir) if output_dir is not None else directory / "img"
+    for stale in out.glob("*.png"):
+        stale.unlink()
+    out.mkdir(parents=True, exist_ok=True)
+    entry = json.loads((directory / "catalog.json").read_text(encoding="utf-8"))["on_off"]
+    written = []
+    for item in examples(entry):
+        target = out / item["file"]
+        render_example(item).save(target)
+        written.append(target)
+    return tuple(written)
+
+
+__all__ = [
+    "STATES",
+    "LAYOUTS",
+    "DIALS",
+    "EXAMPLE_KEYS",
+    "EXAMPLE_OPTIONAL",
+    "DIAL_STATE",
+    "label_face",
+    "on_off_label_child",
+    "on_off_label_definition",
+    "render_example",
+    "examples",
+    "catalog_sections",
+    "render_catalog",
+]
+
+
+if __name__ == "__main__":
+    render_catalog()

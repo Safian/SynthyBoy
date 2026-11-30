@@ -61,6 +61,15 @@ def stage_icon_button(out):
     m = mod("icon_button")
     for s in m.icon_samples(entry("icon_button", "icon_button")):
         m.render_sample(s).save(out / s["file"])
+    catalog = json.loads((NATIVE / "icon_button/catalog.json").read_text(encoding="utf-8"))
+    for glyph in m.glyph_samples(catalog):
+        m.render_glyph(glyph).save(out / glyph["file"])
+
+
+def stage_dial_block(out):
+    m = mod("dial_block")
+    for e in m.dial_block_examples(entry("dial_block", "dial_block")):
+        m.render_example(e).save(out / e["file"])
 
 
 def stage_header(out):
@@ -91,8 +100,8 @@ def stage_dial(name):
         level = mod("level")
         committed = NATIVE / name / "img"
         for path in sorted(committed.glob(f"play_sub_{name}_*.png")):
-            kwargs = {"active": not path.stem.endswith("_inactive")} if name == "level" else {}
-            m.write_strip(out / path.name, frame_size=int(path.stem.split("_")[3]), **kwargs)
+            m.write_strip(out / path.name, frame_size=int(path.stem.split("_")[3]),
+                          active=not path.stem.endswith("_inactive"))
         dial = entry(name, "dial")
         variants = level.dial_variants(dial)
         for v in variants:
@@ -162,6 +171,8 @@ def stage_meter(out):
     """catalog-active.png: the idle meter with the lower half of the peak meter pasted over it (as the catalogue card shows)."""
     m = mod("meter")
     m.write_meter_assets(out)
+    for height in (_size("mixer_strip.fader.height_source"), _size("mixer_strip.fader.height_bus")):
+        m.write_stereo_meter_assets(out, height)
     with Image.open(out / "mixer_meter_idle.png") as idle, Image.open(out / "mixer_meter_peak.png") as peak:
         card = idle.convert("RGBA")
         start = card.height // 2
@@ -170,18 +181,20 @@ def stage_meter(out):
 
 
 def stage_active_text(out):
-    # the card pictures are the ON and OFF face of the 50 x 24 default at the catalogue text
-    m = mod("active_text")
-    m.write_active_text_assets(out, on_name="active-text-on.png", off_name="active-text-off.png")
+    # render ON, OFF and DISABLED catalogue faces of the 50 x 24 default
+    mod("active_text").render_active_text_catalog(out)
 
 
 def stage_name_value(out):
     m = mod("name_value")
     m.render_name_value_preview("OCT", "-1", width=112, height=40).save(out / "catalog-name-value-40.png")
+    m.render_caption_above_preview().save(out / "catalog-name-value-caption-above.png")
 
 
 def stage_fader(out):
-    mod("fader").write_fader_assets(out)
+    m = mod("fader")
+    m.write_fader_assets(out)
+    m.render_catalog(out / "catalog-fader.png")
 
 
 def stage_solo_mute(out):
@@ -192,7 +205,11 @@ STAGES = {
     "active_text": stage_active_text,
     "band_lane": stage_band_lane,
     "button": stage_button,
+    "dial_block": stage_dial_block,
     "fader": stage_fader,
+    "fx_chain_tile": samples("fx_chain_tile", "fx_chain_tile_samples"),
+    "fx_dial_pill": samples("fx_dial_pill", "fx_dial_pill_samples"),
+    "fx_panel": samples("fx_panel", "fx_panel_samples"),
     "header": stage_header,
     "hslider": stage_hslider,
     "icon_button": stage_icon_button,
@@ -274,6 +291,7 @@ def main():
                     if file in referenced:
                         rows.append((name, file, "new", ""))
                         if args.write:
+                            old_path.parent.mkdir(parents=True, exist_ok=True)
                             shutil.copyfile(out / file, old_path)
                     continue
                 diff = differing_pixels(new, Image.open(old_path))

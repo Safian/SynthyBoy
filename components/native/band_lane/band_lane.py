@@ -90,6 +90,8 @@ def _tile_box(size, fill_tokens, border_token, frame_px=1):
 
 
 def _card_art(skins_dir, prefix, name, size, glyph="", active=False, inactive=False, power_height=None):
+    if Image is None:
+        raise RuntimeError("Pillow is required for BandLane")
     filename = f"{prefix}_{name}.png"
     if glyph == "power":
         face = action_art(icon="power", colour=_color("text.status.off" if inactive else "text.status.on"), height=power_height)
@@ -104,7 +106,10 @@ def _card_art(skins_dir, prefix, name, size, glyph="", active=False, inactive=Fa
         image = _tile_box(size, fill, border, frame_px=2 if active else 1)
         if glyph != "box":
             pen = ImageDraw.Draw(image)
-            pen.text((size[0] / 2, size[1] / 2), glyph, font=semibold(_size("font.caption")), fill=_color("fx_tile.add.glyph"), anchor="mm")
+            glyph_font = semibold(_size("font.caption"))
+            if glyph_font is None:
+                raise FileNotFoundError("Shared Titillium Web SemiBold font file not found")
+            pen.text((size[0] / 2, size[1] / 2), glyph, font=glyph_font, fill=_color("fx_tile.add.glyph"), anchor="mm")
     else:
         image = Image.new("RGBA", size)
     save_png_filter0(image, Path(skins_dir) / filename)
@@ -284,6 +289,8 @@ def lane_rect(lane):
 
 def render_band_lane(path, skins_dir=None):
     """Three lanes of an L/M/H splitter as the skin draws them (faces from the recipes above, sample texts)."""
+    if Image is None:
+        raise RuntimeError("Pillow is required for BandLane")
     import tempfile
     samples = (("LOW", "below 220 Hz", "1 effect", 0, False, [("Distortion", True)]),
                ("MID", "220 Hz to 2.5 kHz", "2 effects", 1, False, [("Utility", True), ("Chorus", False)]),
@@ -306,8 +313,14 @@ def render_band_lane(path, skins_dir=None):
             canvas.alpha_composite(strip.crop((0, state_idx * tile_h, tile_w, (state_idx + 1) * tile_h)), (pad, top))
             for text, rect, font, token in _size("band_lane.tile_labels"):
                 value = {"State": name, "Range": span, "Info": info}[text]
-                draw.text((pad + rect[0], top + rect[1] + rect[3] / 2), value, font=semibold(font), fill=_color(token), anchor="lm")
+                lbl_font = semibold(font)
+                if lbl_font is None:
+                    raise FileNotFoundError("Shared Titillium Web SemiBold font file not found")
+                draw.text((pad + rect[0], top + rect[1] + rect[3] / 2), value, font=lbl_font, fill=_color(token), anchor="lm")
             card_font = _size("band_lane.card_labels")[0][2]
+            card_label_font = semibold(card_font)
+            if card_label_font is None:
+                raise FileNotFoundError("Shared Titillium Web SemiBold font file not found")
             for index, (label, on) in enumerate(cards):
                 x = pad + lane_card_x(index)
                 power = _card_art(out, "band_lane", "on" if on else "off", tuple(_size("band_lane.card_power")), "power",
@@ -316,7 +329,7 @@ def render_band_lane(path, skins_dir=None):
                 grip = _size("band_lane.grip")
                 canvas.alpha_composite(Image.open(out / "band_lane_move.png"), (x + grip[0], top + grip[1]))
                 canvas.alpha_composite(idle_face, (x, top + _size("band_lane.card_power")[1]))
-                draw.text((x + sel_w / 2, top + _size("band_lane.card_power")[1] + sel_h / 2), label, font=semibold(card_font),
+                draw.text((x + sel_w / 2, top + _size("band_lane.card_power")[1] + sel_h / 2), label, font=card_label_font,
                           fill=_color("text.value" if on else "fx_tile.bypassed.text"), anchor="mm")
             add = _size("band_lane.add")
             canvas.alpha_composite(Image.open(out / "band_lane_add.png"), (pad + add[0], top + add[1]))
@@ -330,6 +343,38 @@ class BandLane:
     build_definitions = staticmethod(build_band_lane_definition)
     build_instance = staticmethod(build_band_lane_instance)
     render_preview = staticmethod(render_band_lane)
+
+
+__all__ = [
+    "COMPONENT_DIR",
+    "IMG_DIR",
+    "DEFINITION",
+    "FLOW_TOKENS",
+    "STATES",
+    "CARDS",
+    "LANES",
+    "CARD_KEYS",
+    "LANE_KEYS",
+    "native_entry",
+    "native_label",
+    "empty_background",
+    "transparent_definition",
+    "image_entry",
+    "filmstrip_entry",
+    "grip_face",
+    "add_face",
+    "fx_card_definition",
+    "tile_art",
+    "tile_filmstrip",
+    "emit_skin_assets",
+    "lane_card_x",
+    "build_band_lane_definition",
+    "lane_handles",
+    "build_band_lane_instance",
+    "lane_rect",
+    "render_band_lane",
+    "BandLane",
+]
 
 
 if __name__ == "__main__":

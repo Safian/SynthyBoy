@@ -177,6 +177,8 @@ def render_macro_card(
     name_font_size = round(name_style["font"]["height"])
     name_colour_hex = "#" + name_style["colour"][-6:]
     f_name = semibold(name_font_size)
+    if f_name is None:
+        raise FileNotFoundError(f"Font file not found: {FONT_FILE}")
     y_name = name_bounds[1] + name_bounds[3] // 2
     if "horizontallyCentred" in name_style.get("justification", ""):
         draw.text((name_bounds[0] + name_bounds[2] // 2, y_name), name, font=f_name, fill=name_colour_hex, anchor="mm")
@@ -192,6 +194,8 @@ def render_macro_card(
     val_font_size = round(val_style["font"]["height"])
     val_colour_hex = "#" + val_style["colour"][-6:]
     f_val = semibold(val_font_size)
+    if f_val is None:
+        raise FileNotFoundError(f"Font file not found: {FONT_FILE}")
     y_val = val_bounds[1] + val_bounds[3] // 2
     if "horizontallyCentred" in val_style.get("justification", ""):
         draw.text((val_bounds[0] + val_bounds[2] // 2, y_val), f"{round(percent)}%", font=f_val, fill=val_colour_hex, anchor="mm")
@@ -249,3 +253,49 @@ class MacroCard:
     level_definition = staticmethod(macro_level_definition)
     render_card = staticmethod(render_macro_card)
     render_preview = staticmethod(render_macro_preview)
+
+
+def render_catalog(output_path=None):
+    """Write catalog-macro-card.png directly into macro_card/img/."""
+    target = Path(output_path) if output_path is not None else Path(__file__).resolve().parent / "img" / "catalog-macro-card.png"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory() as td:
+        level_def = macro_level_definition(None, Path(td))
+        with Image.open(Path(td) / "play_sub_level_90.png") as strip:
+            render_macro_card(level_def, strip, "MACRO 1", 50, "F1 CUTOFF", width=CARD_WIDTH, height=CARD_HEIGHT).save(target)
+    return target
+
+
+__all__ = [
+    "CARD_WIDTH",
+    "CARD_HEIGHT",
+    "DIAL_RECT",
+    "KNOB_RECT",
+    "NATIVE_KNOB_RECT",
+    "NAME_RECT",
+    "NAME_HIT_RECT",
+    "VALUE_RECT",
+    "TARGET_RECT",
+    "DIAL_HEIGHT",
+    "ACTION_SLOT_HEIGHT",
+    "DIAL_BUTTON_GAP",
+    "SUB_DIAL_SIZE",
+    "MACRO_CARD_POSITIONS",
+    "DEFAULT_MACRO_DIAL_RECTS",
+    "FONT_FILE",
+    "TARGET_X",
+    "TARGET_SLOT_WIDTH",
+    "semibold",
+    "macro_level_definition",
+    "build_macro_card_definition",
+    "build_macro_card_definitions",
+    "build_macro_card_instance",
+    "render_macro_card",
+    "render_macro_preview",
+    "render_catalog",
+    "MacroCard",
+]
+
+
+if __name__ == "__main__":
+    render_catalog()

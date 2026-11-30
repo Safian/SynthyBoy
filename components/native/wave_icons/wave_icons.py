@@ -7,6 +7,9 @@ amplitude, stroke (`stroke.icon`) and rounding. A sheet is one picture of all ic
 (24 x 12), `wave_icons.gap` apart, the selected one `accent.cyan` and the others `selector.wave` (as in the RotarySelector);
 `zoom` N shows the same pixels magnified N times (nearest neighbour). Docs: docs/ui-components/wave_icons.md.
 """
+import json
+from pathlib import Path
+
 from components.native.selector.selector import WAVE_SHAPES, render_wave_icon
 from components.style import color as _style_color, size as _style_size
 
@@ -35,6 +38,8 @@ def sheet_origins():
 
 
 def render_sheet(sheet):
+    if Image is None:
+        raise RuntimeError("Pillow is required for WaveIcons")
     width, height = icon_box()
     gap = _style_size("wave_icons")["gap"]
     image = Image.new("RGBA", (len(WAVE_SHAPES) * width + (len(WAVE_SHAPES) - 1) * gap, height))
@@ -74,3 +79,36 @@ def catalog_sections(entry):
     sections.append({"heading": "Helyigény", "table": {"head": ["Példa", "Méret (px)"], "rows": [
         [i["caption"], "{} × {}".format(*sheet_size(i))] for i in samples]}})
     return sections
+
+
+def render_catalog(output_dir=None):
+    directory = Path(__file__).resolve().parent
+    out = Path(output_dir) if output_dir is not None else directory / "img"
+    for stale in out.glob("*.png"):
+        stale.unlink()
+    out.mkdir(parents=True, exist_ok=True)
+    entry = json.loads((directory / "catalog.json").read_text(encoding="utf-8"))["wave_icons"]
+    written = []
+    for sample in sheet_samples(entry):
+        target = out / sample["file"]
+        render_sample(sample).save(target)
+        written.append(target)
+    return tuple(written)
+
+
+__all__ = [
+    "SHEET_KEYS",
+    "icon_box",
+    "render_icon",
+    "sheet_origins",
+    "render_sheet",
+    "sheet_size",
+    "sheet_samples",
+    "render_sample",
+    "catalog_sections",
+    "render_catalog",
+]
+
+
+if __name__ == "__main__":
+    render_catalog()

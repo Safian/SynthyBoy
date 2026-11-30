@@ -430,17 +430,20 @@ def render_standalone_mod_row(slot_num="01", source="LFO 1", target="Filter 1 Cu
                     style = data["textStyle"]
                     right = "right" in style["justification"]
                     font = {"bar": _style_size("mod_row.font.amount_preview"), "list": _style_size("selector.dropdown.preview_font")}.get(kind, style["font"]["height"])
+                    label_font = semibold(font)
+                    if label_font is None:
+                        raise FileNotFoundError(f"Font file not found in {IMG_DIR}")
                     pen.text((cx + (cw if right else cw // 2), cy + ch // 2), values[caption],
-                             fill="#" + style["colour"][-6:], font=semibold(font), anchor="rm" if right else "mm")
+                             fill="#" + style["colour"][-6:], font=label_font, anchor="rm" if right else "mm")
     return im
 
 
 def write_assets(dest_dir=IMG_DIR):
     """Export the runtime assets and standalone component catalog artwork; every stale PNG of the folder is deleted first."""
     dest_dir = Path(dest_dir)
+    dest_dir.mkdir(parents=True, exist_ok=True)
     for stale in dest_dir.glob("*.png"):
         stale.unlink()
-    dest_dir.mkdir(parents=True, exist_ok=True)
     for width in (AMOUNT_WIDTH_NORMAL, AMOUNT_WIDTH_SCROLL):
         write_amount_assets(dest_dir, width, ROW_HEIGHT)
 

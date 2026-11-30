@@ -15,7 +15,6 @@ Follows the design verified in docs/review/TEXT-ENTRY-NATIVE-KEYBOARD-2026-11-27
 - Read-only Labels for context title (TextEdit Context) and text display (TextEdit Text).
 """
 import hashlib
-import math
 from pathlib import Path
 
 from components.native.button.button import action_art, entry, in_slot
@@ -23,7 +22,7 @@ from components.native.name_value.name_value import _bounds, _label_component
 from components.style import (
     argb as _style_argb,
     color as _style_color,
-    rgb as _style_rgb,
+    native_color as _style_native_color,
     size as _style_size,
 )
 
@@ -115,6 +114,8 @@ def store_key_face(skins_dir, rect, *, icon=None, text=None, colour=None, look=N
 
 def store_panel_art(skins_dir, rect, *, fill_color, border_color, radius=12, frame=1):
     """Generate and store panel background image."""
+    if Image is None:
+        raise RuntimeError("Pillow is required for Keyboard")
     width, height = rect[2], rect[3]
     scale = 2
     sw, sh = width * scale, height * scale
@@ -190,9 +191,10 @@ def build_keyboard_overlay_definition(
             "name": "Keyboard Panel Box",
             "type": "Image",
             "data": {
-                "version": 1,
+                "version": 2,
                 "image": panel_bg,
                 "imageType": "Regular",
+                "colour": _style_native_color("transparent"),
             },
         },
         "handle remapping": {"version": 1, "map": []},
@@ -242,9 +244,10 @@ def build_keyboard_overlay_definition(
             "name": "Keyboard Text Field Frame",
             "type": "Image",
             "data": {
-                "version": 1,
+                "version": 2,
                 "image": field_bg,
                 "imageType": "Regular",
+                "colour": _style_native_color("transparent"),
             },
         },
         "handle remapping": {"version": 1, "map": []},
@@ -470,7 +473,7 @@ def build_keyboard_overlay_definition(
     ))
 
     # An inline modal component: the instance covers the whole tab and consumes the touches the keys do not take; the tab shows it while "TextEdit Context" is in range (the instance bounds).
-    background = {"version": 1, "colour": "c0000000", "image": ""}
+    background = {"version": 1, "colour": _style_argb("ink.black", 0xC0), "image": ""}
     return {
         "version": 2,
         "actions": [],
@@ -505,8 +508,10 @@ def render_sample(sample=None):
 
     # 2. Title
     font_title = semibold(14)
-    if font_title:
-        pen.text((40, 24), "NAME MACRO 1", font=font_title, fill=_style_color("text.caption"), anchor="ls")
+    font_text = semibold(18)
+    if font_title is None or font_text is None:
+        raise FileNotFoundError(f"Font file not found: {FONT_FILE}")
+    pen.text((40, 24), "NAME MACRO 1", font=font_title, fill=_style_color("text.caption"), anchor="ls")
 
     # 3. Close (X) icon at top right
     close_art = action_art(icon="close", width=32, height=32, look="ghost", colour=_style_color("text.muted"))
@@ -523,9 +528,7 @@ def render_sample(sample=None):
         outline=_style_color("field.border"),
         width=1,
     )
-    font_text = semibold(18)
-    if font_text:
-        pen.text((field_x + 16, field_y + 26), "Filter Cutoff |", font=font_text, fill=_style_color("text.value"), anchor="ls")
+    pen.text((field_x + 16, field_y + 26), "Filter Cutoff |", font=font_text, fill=_style_color("text.value"), anchor="ls")
 
     # 5. Row 1 keys
     r1_keys = ["q", "w", "e", "r", "t", "y", "u", "i", "o", "p"]
@@ -586,3 +589,54 @@ def catalog_sections(entry=None):
             ],
         }
     ]
+
+
+def render_catalog(output_dir=None):
+    """Write keyboard-preview.png into the component's own img/ folder."""
+    out = Path(output_dir) if output_dir is not None else Path(__file__).resolve().parent / "img"
+    out.mkdir(parents=True, exist_ok=True)
+    target = out / "keyboard-preview.png"
+    render_sample().save(target)
+    return target
+
+
+__all__ = [
+    "OVERLAY_NAME",
+    "NATIVE_KEYBOARD_OVERLAY_NAME",
+    "OVERLAY_WIDTH",
+    "OVERLAY_HEIGHT",
+    "PANEL_X",
+    "PANEL_Y",
+    "PANEL_WIDTH",
+    "PANEL_HEIGHT",
+    "PANEL_RECT",
+    "KEYS_X",
+    "KEYS_WIDTH",
+    "KEY_HEIGHT",
+    "KEY_GAP",
+    "NUM_KEY_BUTTONS",
+    "KEY_IDLE",
+    "KEY_SPACE",
+    "KEY_BACKSPACE",
+    "KEY_CLEAR",
+    "KEY_OK",
+    "KEY_CANCEL",
+    "LAYER_HANDLE",
+    "NUM_LAYERS",
+    "ROW_Y",
+    "FONT_FILE",
+    "semibold",
+    "ascii_to_key_code",
+    "key_code_to_ascii",
+    "layer_gate",
+    "store_key_face",
+    "store_panel_art",
+    "build_keyboard_overlay_definition",
+    "render_sample",
+    "catalog_sections",
+    "render_catalog",
+]
+
+
+if __name__ == "__main__":
+    render_catalog()

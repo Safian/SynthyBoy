@@ -14,9 +14,9 @@ from components.native.level.level import (
 )
 
 
-def write_strip(path, frame_size=SIZE, bipolar=True):
+def write_strip(path, frame_size=SIZE, bipolar=True, active=True):
     """The PAN filmstrip: the level dial recipe, bipolar."""
-    return _write_strip(path, frame_size=frame_size, bipolar=bipolar)
+    return _write_strip(path, frame_size=frame_size, bipolar=bipolar, active=active)
 
 
 def synthyboy_dial_data(skins_dir, *, frame_size=SIZE, bipolar=True, active=True):

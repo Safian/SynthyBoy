@@ -270,6 +270,8 @@ def render_meter_scale(
 
 def render_stereo_meter(height, values):
     """Offline composition of the same full-size SDK Meter images and read-only fields."""
+    if Image is None:
+        raise RuntimeError("Pillow is required for Meter")
     width = _style_size('mixer_strip.meter.width')
     channel_w = _style_size('meter.stereo.channel_width')
     gap = _style_size('meter.stereo.channel_gap')
@@ -293,6 +295,24 @@ def render_stereo_meter(height, values):
     return out
 
 
+def render_catalog(output_dir=None):
+    """Write meter assets, stereo strips, and catalog-active.png into meter/img/."""
+    if Image is None:
+        raise RuntimeError("Pillow is required for Meter")
+    from pathlib import Path
+    out = Path(output_dir) if output_dir is not None else Path(__file__).resolve().parent / "img"
+    out.mkdir(parents=True, exist_ok=True)
+    write_meter_assets(out)
+    for height in (_style_size("mixer_strip.fader.height_source"), _style_size("mixer_strip.fader.height_bus")):
+        write_stereo_meter_assets(out, height)
+    with Image.open(out / "mixer_meter_idle.png") as idle, Image.open(out / "mixer_meter_peak.png") as peak:
+        card = idle.convert("RGBA")
+        start = card.height // 2
+        card.paste(peak.crop((0, start, card.width, card.height)), (0, start))
+    card.save(out / "catalog-active.png")
+    return out / "catalog-active.png"
+
+
 __all__ = [
     "TYPE_METER_BLOCK_SOURCE",
     "TYPE_METER_BLOCK_BUS",
@@ -310,4 +330,9 @@ __all__ = [
     "stereo_meter_assets",
     "write_stereo_meter_assets",
     "write_peak_scale",
+    "render_catalog",
 ]
+
+
+if __name__ == "__main__":
+    render_catalog()
