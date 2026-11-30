@@ -131,6 +131,8 @@
     "wave_icons": {"sh_levels": [0.6, -0.5, 0.9, -0.9, 0.3], "noise_levels": [0.2, 0.8, -0.5, 0.5, -0.9, 0.1, 0.9, -0.3, -0.8, 0.6, -0.2], "zoom": 4, "gap": 12},
     "stepped_dial": {"diameters": [36, 40, 48, 56], "max_stops": 8},
     "rotary_selector": {"icon": {"width": 24, "height": 12}, "ring_gap": 4, "title_gap": 4, "margin": 1, "title_font": {"ref": "pan.sub_dial_definition.style.font.height"}},
+    "icon_button.glyph.back_arrow": {"box": 64, "glyph_size": 28, "stroke": 2.6},
+    "icon_button.glyph.row_arrow": {"box": 40, "glyph_size": 20, "stroke": 2.2},
     "radio_grid": {"title_gap": 6, "gap": {"ref": "header.gap"}},
     "note_mask": {"row_h": 56, "gap": {"ref": "header.gap"}, "inset": 2, "notes": 12, "whites": 7},
     "selector.dropdown.size.32": {"height": {"ref": "height.small"}, "font_em": 18, "inset": 0, "pad_x": 10, "chevron_width": 10, "chevron_height": 6, "chevron_stroke": 2},
@@ -187,8 +189,6 @@
     "tune.field.height": {
       "ref": "height.small"
     },
-    "button.icon_button.in_slot": 64,
-    "button.icon_button.in_slot.offset1": 56,
     "level.compact_48_rects.focus": [
       0,
       0,
@@ -851,7 +851,6 @@
     "mod_row.draw_arrow.head_width": 5,
     "mod_row.draw_slider_track.unit": 4,
     "mod_row.draw_slider_thumb.width": 16,
-    "button.switch.face": {"size": [64, 32], "radius": 16, "stroke": 1, "thumb_on_x": 34, "thumb_off_x": 2, "thumb_y": 2, "thumb_size": 27},
     "band_lane.x": 16,
     "band_lane.y": 232,
     "band_lane.pitch": 70,

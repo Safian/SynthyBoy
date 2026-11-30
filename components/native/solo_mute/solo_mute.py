@@ -28,19 +28,18 @@ from pathlib import Path
 from typing import Any, Dict, Optional, Sequence, Tuple, Union
 
 try:
-    from PIL import Image, ImageDraw
+    from PIL import Image
 except ImportError:
-    Image = ImageDraw = None
+    Image = None
 
-from components.native.button.button import gradient_face
+from components.native.button.button import TRANSPARENT_HIT as ASSET_HIT, action_art, write_transparent_hit
+from components.native.selector.selector import save_png_filter0
 from components.style import (
-    control_look as _control_look,
+    color as _style_color,
+    dim_artwork,
     native_color as _style_native_color,
-    rgb as _style_rgb,
-    rgba as _style_rgba,
     size as _style_size,
 )
-from components.native.button.button import TRANSPARENT_HIT as ASSET_HIT, semibold, write_transparent_hit
 
 # Component state constants (indices 0..4 align 1:1 with FilmStrip frames & mixer_visual ABI)
 STATE_NEUTRAL = "neutral"
@@ -83,78 +82,35 @@ ALL_ASSETS = (
 )
 
 
+# Per state: (look, text colour token, keyline accent token or None) of the Button recipe (`button.action_art`).
+_FACE_LOOKS = {
+    STATE_NEUTRAL: ("shaded", "text.icon", None),
+    STATE_SOLO: ("shaded", "accent.cyan", "accent.cyan"),
+    STATE_MUTE: ("shaded", "accent.red", "accent.red"),
+    STATE_IMPLICIT_SOLO_MUTE: ("shaded", "text.muted", "text.muted"),
+    STATE_PRESSED: ("active", "radio.active.text", None),
+    "fx_on": ("shaded", "dial.value", "dial.value"),
+}
+
+
 def render_button_face(
     text: str,
     state: str,
     width: Optional[int] = None,
     height: Optional[int] = None,
-    font_size: Optional[int] = None,
 ) -> Any:
-    """Renders a single button face PNG for the given multi-state using central style tokens."""
+    """One button face of the multi-state strip, drawn by the Button recipe (`button.action_art`): the shaded gradient box
+    with the state's keyline and text colour; PRESSED is the accent (`active`) look; DISABLED is `style.dim_artwork` of NEUTRAL."""
     if Image is None:
         raise RuntimeError("Pillow is required for render_button_face")
-
     w = _style_size("mixer_strip.button.solo_w") if width is None else width
     h = _style_size("mixer_strip.button.solo_h") if height is None else height
-    fsz = _style_size("mixer_strip.font.sm") if font_size is None else font_size
-    radius = _style_size("radius.field")
-    half = 2  # integer center
-
     if state == STATE_DISABLED:
-        from components.style import dim_artwork
-        return dim_artwork(render_button_face(text, STATE_NEUTRAL, w, h, font_size=font_size))
-
-    image = Image.new("RGBA", (w, h), _style_rgba("ink.black", 0))
-    pen = ImageDraw.Draw(image)
-    font = semibold(fsz)
-    if font is None:
-        raise FileNotFoundError("Shared Titillium Web SemiBold font file not found")
-
-    if state == STATE_NEUTRAL:
-        bg = _style_rgb("button.surface")
-        border = _style_rgb("button.border")
-        fg = _style_rgb("text.icon")
-    elif state == STATE_SOLO:
-        bg = _style_rgb("button.surface")
-        border = _style_rgb("accent.cyan")
-        fg = _style_rgb("accent.cyan")
-    elif state == STATE_MUTE:
-        bg = _style_rgb("button.surface")
-        border = _style_rgb("accent.red")
-        fg = _style_rgb("accent.red")
-    elif state == STATE_IMPLICIT_SOLO_MUTE:
-        bg = _style_rgb("button.surface")
-        border = _style_rgb("text.muted")
-        fg = _style_rgb("text.muted")
-    elif state == STATE_PRESSED:
-        bg = _style_rgb("surface.focus")
-        border = _style_rgb("accent.cyan")
-        fg = _style_rgb("text.white")
-    elif state == "fx_on":
-        bg = _style_rgb("button.surface")
-        border = _style_rgb("dial.value")
-        fg = _style_rgb("dial.value")
-    else:
-        bg = _style_rgb("button.surface")
-        border = _style_rgb("button.border")
-        fg = _style_rgb("text.icon")
-
-    if _control_look() == "shaded":
-        # The shared button gradient (button.gradient.*); the state keyline colour stays, the pressed fill is its own.
-        scale = _style_size("sampling.standard")
-        fill = (bg, bg) if state == STATE_PRESSED else (_style_rgb("button.gradient.top"), _style_rgb("button.gradient.bottom"))
-        if state == STATE_NEUTRAL:
-            line = (_style_rgb("button.gradient.border"), _style_rgb("button.gradient.border.bottom"))
-        else:
-            line = (border, border)
-        face, _ = gradient_face((w * scale, h * scale), inset=0, radius=radius * scale, frame=scale,
-                                span=_style_size("control.gradient"), fill=fill, line=line)
-        image = face.resize((w, h), Image.Resampling.LANCZOS)
-        pen = ImageDraw.Draw(image)
-    else:
-        pen.rounded_rectangle([0, 0, w - 1, h - 1], radius=radius, fill=bg, outline=border, width=1)
-    pen.text((w // half, h // half), text, font=font, fill=fg, anchor="mm")
-    return image
+        return dim_artwork(render_button_face(text, STATE_NEUTRAL, w, h))
+    if state not in _FACE_LOOKS:
+        raise ValueError(f"Unknown solo/mute face state: {state!r}")
+    look, colour, accent = _FACE_LOOKS[state]
+    return action_art(text=text, width=w, height=h, look=look, colour=_style_color(colour), accent=accent)
 
 
 def render_filmstrip_sheet(text: str, active_state: str) -> Any:
@@ -171,13 +127,34 @@ def render_filmstrip_sheet(text: str, active_state: str) -> Any:
 
 
 def write_solo_mute_assets(directory: Path) -> None:
-    """Generates multi-state FilmStrip sheets and transparent touch hitbox asset."""
+    """Generates multi-state FilmStrip sheets and transparent touch hitbox asset; its own files are deleted first."""
     directory = Path(directory)
+    for stale in ALL_ASSETS:
+        (directory / stale).unlink(missing_ok=True)
     directory.mkdir(parents=True, exist_ok=True)
-    render_filmstrip_sheet("S", STATE_SOLO).save(directory / ASSET_SOLO_STATES, format="PNG")
-    render_filmstrip_sheet("M", STATE_MUTE).save(directory / ASSET_MUTE_STATES, format="PNG")
-    render_filmstrip_sheet("FX", "fx_on").save(directory / ASSET_FX_STATES, format="PNG")
+    save_png_filter0(render_filmstrip_sheet("S", STATE_SOLO), directory / ASSET_SOLO_STATES)
+    save_png_filter0(render_filmstrip_sheet("M", STATE_MUTE), directory / ASSET_MUTE_STATES)
+    save_png_filter0(render_filmstrip_sheet("FX", "fx_on"), directory / ASSET_FX_STATES)
     write_transparent_hit(directory)
+
+
+def render_catalog(output_dir: Optional[Path] = None) -> Tuple[Path, ...]:
+    """The component's own img/ folder: the three FilmStrip sheets, the touch hitbox and the catalogue hero (the three
+    sheets side by side). Every stale PNG of the folder is deleted first."""
+    out = Path(output_dir) if output_dir is not None else Path(__file__).resolve().parent / "img"
+    for stale in out.glob("*.png"):
+        stale.unlink()
+    write_solo_mute_assets(out)
+    sheets = [Image.open(out / name).convert("RGBA") for name in (ASSET_SOLO_STATES, ASSET_MUTE_STATES, ASSET_FX_STATES)]
+    gap = _style_size("mixer_strip.design.cell_gap")
+    hero = Image.new("RGBA", (sum(sheet.width for sheet in sheets) + gap * (len(sheets) - 1), sheets[0].height))
+    x = 0
+    for sheet in sheets:
+        hero.alpha_composite(sheet, (x, 0))
+        x += sheet.width + gap
+    target = out / "catalog-solo-mute.png"
+    save_png_filter0(hero, target)
+    return tuple(out / name for name in ALL_ASSETS) + (target,)
 
 
 def derive_channel_presentation_state(
@@ -399,6 +376,7 @@ __all__ = [
     "render_button_face",
     "render_filmstrip_sheet",
     "write_solo_mute_assets",
+    "render_catalog",
     "derive_channel_presentation_state",
     "build_solo_mute_definitions",
     "create_solo_mute_instance",

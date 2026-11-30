@@ -23,17 +23,16 @@ GLYPHS = ("back_arrow", "row_arrow")
 STATES = ("on", "off", "disabled")
 LOOKS = ("filled", "ghost")
 SAMPLE_KEYS = {"id", "file", "alt", "caption", "icon", "height", "state", "look"}
-GLYPH_KEYS = {"id", "file", "skin_file", "alt", "caption", "glyph", "box", "glyph_size", "stroke"}
+GLYPH_KEYS = {"id", "file", "skin_file", "alt", "caption", "glyph"}
 
 
 def render_glyph(entry):
-    """One transparent list-arrow glyph drawn with the supersampled stroke style of button.action_art."""
+    """One transparent list-arrow glyph (box, arrow size and stroke from the `icon_button.glyph.<glyph>` tokens) drawn with the supersampled stroke style of button.action_art."""
     if Image is None:
         raise RuntimeError("Pillow is required for IconButton")
-    box = entry["box"]
     glyph = entry["glyph"]
-    span = entry["glyph_size"]
-    stroke_w = entry["stroke"]
+    metrics = _style_size(f"icon_button.glyph.{glyph}")
+    box, span, stroke_w = metrics["box"], metrics["glyph_size"], metrics["stroke"]
     scale = _style_size("button.art")["scale"]
     colour = _style_color("text.icon")
     image = Image.new("RGBA", (box * scale, box * scale))

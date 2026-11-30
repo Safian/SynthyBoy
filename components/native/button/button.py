@@ -266,10 +266,6 @@ def mode_button(ctx, name, rect, handle, *, on_text, off_text, gates=(), height=
     return button(name, rect, on, off, remaps=(("Data", handle),), gates=gates)
 
 
-def icon_button(symbol, colour):
-    return in_slot(action_art(icon=symbol, colour=colour), (_style_size('button.icon_button.in_slot'), _style_size('button.icon_button.in_slot.offset1')))
-
-
 # -------------------------------------------------------------------------
 # FilterPower variant API
 # -------------------------------------------------------------------------
@@ -338,25 +334,6 @@ def text_face(label, size, *, geometry, surface, border, text, gradient=False, a
     return image
 
 
-def write_switch_asset(path, active):
-    """Shared native switch face used only when an SDK switch asset is absent."""
-    geometry = _style_size("button.switch.face")
-    width, height = geometry["size"]
-    scale = _style_size("sampling.standard")
-    image = Image.new("RGBA", (width * scale, height * scale))
-    pen = ImageDraw.Draw(image)
-    shaded = _control_look() == "shaded"
-    pen.rounded_rectangle((0, 0, width * scale - 1, height * scale - 1), radius=geometry["radius"] * scale,
-                           fill=_style_color("accent.cyan" if active else ("button.gradient.top" if shaded else "button.surface")),
-                           outline=_style_color("button.gradient.border" if shaded else "button.switch.border"),
-                           width=geometry["stroke"] * scale)
-    x = geometry["thumb_on_x" if active else "thumb_off_x"]
-    y, size = geometry["thumb_y"], geometry["thumb_size"]
-    pen.ellipse((x * scale, y * scale, (x + size + 1) * scale - 1, (y + size + 1) * scale - 1),
-                fill=_style_color("text.icon"))
-    image.resize((width, height), Image.Resampling.LANCZOS).save(path)
-
-
 SAMPLE_KEYS = {"id", "file", "alt", "caption", "height", "text", "state"}
 SAMPLE_STATES = ("enabled", "disabled")
 
@@ -420,11 +397,9 @@ __all__ = [
     "button",
     "action_button",
     "mode_button",
-    "icon_button",
     "filter_power_param_key",
     "sanitize_tab_navigation",
     "text_face",
-    "write_switch_asset",
     "render_sample",
     "button_samples",
     "catalog_sections",

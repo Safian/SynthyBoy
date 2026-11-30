@@ -14,6 +14,6 @@ POWER on and off and CLOSE at 32 / 40 / 48 / 56; POWER and CLOSE disabled at 48;
 
 The 40 px FX header skin faces emitted from `icon_button.render_sample` live in `skin/hdr_fx_{power_on,power_off,power_dis,trash,trash_dis,left,left_dis,right,right_dis}_40x40.png`.
 
-Two transparent list-arrow glyphs live under `glyphs` in `catalog.json` (`render_glyph`): `back_arrow` (64x64 cell, 28 px arrow, `skin/native_list_back_arrow.png`) for the deeper-level list header and `row_arrow` (40x40, 20 px arrow, `skin/native_list_row_arrow.png`) for rows that open a deeper level.
+Two transparent list-arrow glyphs live under `glyphs` in `catalog.json` (`render_glyph`; box, arrow size and stroke are the tokens `icon_button.glyph.back_arrow` / `icon_button.glyph.row_arrow` in `components/sizes.json`): `back_arrow` (64x64 cell, 28 px arrow, `skin/native_list_back_arrow.png`) for the deeper-level list header and `row_arrow` (40x40, 20 px arrow, `skin/native_list_row_arrow.png`) for rows that open a deeper level.
 
 The catalogue pictures are redrawn with the component's own recipe on explicit command (output committed); the catalogue page `docs/ui-components/kepes-katalogus.html` is hand-maintained: edit it directly.
