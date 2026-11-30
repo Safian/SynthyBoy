@@ -788,7 +788,7 @@ def check_choice_lists(page, definitions, findings):
                         findings.error(where, f"{owner} / {name}: {key} routes to {value!r} but {data} routes to {mapping[data]!r} (expected {expect!r})")
     header = (ROOT / "shell-mpc/native_choice_list.h").read_text(encoding="utf-8")
     replacements = {r.get("key"): r.get("value") for r in page.get("replacementStrings", [])}
-    for name, handle in (("kModSourceGroupNames", "Parameter 2937"), ("kModDestinationGroupNames", "Parameter 2938")):
+    for name, handle in (("kModSourceGroupNames", "Parameter 2905"), ("kModDestinationGroupNames", "Parameter 2906")):
         found = re.search(name + r"\[\]\s*=\s*\{(.*?)\};", header, re.S)
         names = re.findall(r'"([^"]*)"', found[1]) if found else None
         if names != replacements.get(handle):

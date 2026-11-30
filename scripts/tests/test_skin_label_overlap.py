@@ -246,8 +246,8 @@ class TestSkinLabelOverlap(unittest.TestCase):
         findings = validator.Findings()
         page = {
             "replacementStrings": [
-                {"key": "Parameter 2937", "value": []},
-                {"key": "Parameter 2938", "value": []},
+                {"key": "Parameter 2905", "value": []},
+                {"key": "Parameter 2906", "value": []},
             ],
             "tabs": [],
         }
