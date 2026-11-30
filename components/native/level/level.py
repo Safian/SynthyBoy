@@ -169,17 +169,22 @@ def default_level_template():
 DIAL_LOOK = "neon"
 
 
-def apply_dial_text_style(text_style):
+def dial_text_colour(disabled=False):
+    """The ARGB colour of a dial's caption and value: DIAL_TEXT_STYLE, or text.status.off when the dial is disabled / inactive (the one disabled dial text colour)."""
+    return _style_argb("text.status.off" if disabled else DIAL_TEXT_STYLE["colour"])
+
+
+def apply_dial_text_style(text_style, disabled=False):
     """The one text style of a dial's caption and value (DIAL_TEXT_STYLE: font.value, text.value), whatever the screen:
-    every dial definition (level, pan, compact, blue, stacked) sets its labels through this function."""
+    every dial definition (level, pan, compact, stacked) sets its labels through this function."""
     text_style.setdefault("font", {})["height"] = float(_style_size(DIAL_TEXT_STYLE["font"]))
-    text_style["colour"] = _style_argb(DIAL_TEXT_STYLE["colour"])
+    text_style["colour"] = dial_text_colour(disabled)
     return text_style
 
 
-def dial_caption_style(text_style):
+def dial_caption_style(text_style, disabled=False):
     """The name of a dial: the dial text style, upper case (the caption is the same style as the value, owner 2026-11-27)."""
-    apply_dial_text_style(text_style)
+    apply_dial_text_style(text_style, disabled)
     text_style["case"] = "Upper Case"
     return text_style
 
@@ -479,15 +484,11 @@ def write_strip(path, frame_size=SIZE, bipolar=False, active=True):
 
 
 def synthyboy_dial_data(skins_dir, *, frame_size=SIZE, bipolar=False, active=True):
-    filename = f"play_sub_level_{frame_size}.png" if active else f"play_sub_level_{frame_size}_inactive.png"
+    """Knob data of the LEVEL (`play_sub_level_*`) or, bipolar, the PAN (`play_sub_pan_*`) filmstrip; the strip is rendered into `skins_dir`."""
+    family = "pan" if bipolar else "level"
+    filename = f"play_sub_{family}_{frame_size}.png" if active else f"play_sub_{family}_{frame_size}_inactive.png"
     if skins_dir is not None:
-        output = Path(skins_dir) / filename
-        bundled = Path(__file__).resolve().parent / "img" / filename
-        if bundled.is_file() and not bipolar:
-            if bundled.resolve() != output.resolve():
-                output.write_bytes(bundled.read_bytes())
-        else:
-            write_strip(output, frame_size=frame_size, bipolar=bipolar, active=active)
+        write_strip(Path(skins_dir) / filename, frame_size=frame_size, bipolar=bipolar, active=active)
     return {
         "version": 3,
         "knobType": "FilmStrip",
@@ -513,7 +514,7 @@ def sub_dial_definition(template, skins_dir, *, bipolar=False):
     style = caption["componentData"]["data"]["textStyle"]
     dial_caption_style(style)
     style["justification"] = "left verticallyCentred"
-    value = _value_label("value", (_style_size('level.sub_dial_definition.value.offset1'), _style_size('level.sub_dial_definition.value.offset2'), _style_size('level.sub_dial_definition.value.offset3'), _style_size('level.sub_dial_definition.value.offset4')), _style_size('level.sub_dial_definition.value'))
+    value = _value_label("value", _style_size("level.sub_dial_definition.value.rect"))
     value_style = value["componentData"]["data"]["textStyle"]
     apply_dial_text_style(value_style)
     value_style.update(justification="left verticallyCentred")
@@ -524,7 +525,8 @@ def sub_dial_definition(template, skins_dir, *, bipolar=False):
     return definition
 
 
-def level_definition(template=None, skins_dir=None, rects=None):
+def dial_definition(template=None, skins_dir=None, rects=None, *, bipolar=False):
+    """The shared Play sub dial (LEVEL, or PAN when bipolar): knob, upper case caption, value under it."""
     if template is None:
         template = default_level_template()
     dial_rects = copy.deepcopy(rects if rects is not None else DEFAULT_DIAL_RECTS)
@@ -541,18 +543,21 @@ def level_definition(template=None, skins_dir=None, rects=None):
             item["bounds"]["bounds"] = "%d %d %d %d" % tuple(dial_rects[name])
         if name == "name":
             control["data"]["handleName"] = "Caption"
-            font = control["data"].setdefault("textStyle", {}).setdefault("font", {})
-            font["height"] = _style_size('level.level_definition.font.height')
-            dial_caption_style(control["data"]["textStyle"])
+            dial_caption_style(control["data"].setdefault("textStyle", {}))
 
     definition["actions"] = [
         a for a in definition.get("actions", []) if a.get("handler") != "Show Overlay"
     ]
 
-    return sub_dial_definition(definition, skins_dir, bipolar=False)
+    return sub_dial_definition(definition, skins_dir, bipolar=bipolar)
 
 
-def compact_level_definition(template=None, skins_dir=None):
+def level_definition(template=None, skins_dir=None, rects=None):
+    return dial_definition(template, skins_dir, rects, bipolar=False)
+
+
+def compact_side_dial_definition(template=None, skins_dir=None, *, bipolar=False):
+    """The 48 px side-label dial (knob left, caption and value at its side): LEVEL, or PAN when bipolar."""
     if template is None:
         template = default_level_template()
     definition = copy.deepcopy(template)
@@ -570,14 +575,10 @@ def compact_level_definition(template=None, skins_dir=None):
             item["bounds"]["bounds"] = "%d %d %d %d" % tuple(rects[name])
         if name == "name":
             control["data"]["handleName"] = "Caption"
-            font = control["data"].setdefault("textStyle", {}).setdefault("font", {})
-            font["height"] = _style_size('level.compact_level_definition.font.height')
-            dial_caption_style(control["data"]["textStyle"])
+            dial_caption_style(control["data"].setdefault("textStyle", {}))
         elif name == "value":
             control["data"]["handleName"] = "Data"
-            font = control["data"].setdefault("textStyle", {}).setdefault("font", {})
-            font["height"] = _style_size('level.compact_level_definition.font.height.offset1')
-            apply_dial_text_style(control["data"]["textStyle"])
+            apply_dial_text_style(control["data"].setdefault("textStyle", {}))
             control["data"]["textStyle"]["justification"] = "left verticallyCentred"
 
     definition["actions"] = [
@@ -586,14 +587,18 @@ def compact_level_definition(template=None, skins_dir=None):
 
     controls = {item["componentData"]["name"]: item for item in definition["componentsData"]}
     controls["knob"]["componentData"]["data"] = synthyboy_dial_data(
-        skins_dir, frame_size=COMPACT_48_RECTS["knob"][2], bipolar=False
+        skins_dir, frame_size=COMPACT_48_RECTS["knob"][2], bipolar=bipolar
     )
     if "value" not in controls:
-        val = _value_label("value", COMPACT_48_RECTS["value"], _style_size('level.compact_level_definition._value_label'))
+        val = _value_label("value", COMPACT_48_RECTS["value"])
         apply_dial_text_style(val["componentData"]["data"]["textStyle"])
         val["componentData"]["data"]["textStyle"]["justification"] = "left verticallyCentred"   # side-label dial: the value stands under the caption, left aligned (owner, 2026-11-29)
         definition["componentsData"].append(val)
     return definition
+
+
+def compact_level_definition(template=None, skins_dir=None):
+    return compact_side_dial_definition(template, skins_dir, bipolar=False)
 
 
 # -------------------------------------------------------------------------
@@ -601,12 +606,9 @@ def compact_level_definition(template=None, skins_dir=None):
 # -------------------------------------------------------------------------
 
 def _dial_for_polarity(skins_dir, polarity, frame_size):
-    if polarity == "BiPolar":
-        from components.native.pan.pan import synthyboy_dial_data as pan_dial_data
-        return pan_dial_data(skins_dir, frame_size=frame_size)
-    if polarity == "UniPolar":
-        return synthyboy_dial_data(skins_dir, frame_size=frame_size)
-    raise ValueError(f"Unsupported native dial polarity: {polarity}")
+    if polarity not in ("BiPolar", "UniPolar"):
+        raise ValueError(f"Unsupported native dial polarity: {polarity}")
+    return synthyboy_dial_data(skins_dir, frame_size=frame_size, bipolar=polarity == "BiPolar")
 
 
 def compact_dial_definition(template, rects=None, polarity="UniPolar", height=None, *, skins_dir=None):
@@ -627,8 +629,6 @@ def compact_dial_definition(template, rects=None, polarity="UniPolar", height=No
             c for c in definition["componentsData"] if c["componentData"]["name"] != "value"
         ]
 
-    is_compact = rects.get("focus", (0, 0, 0, _style_size('level.compact_dial_definition.is.compact.offset1')))[3] <= _style_size('level.compact_dial_definition.is.compact')
-
     for item in definition["componentsData"]:
         control = item["componentData"]
         if control.get("type") == "Focus":
@@ -640,14 +640,10 @@ def compact_dial_definition(template, rects=None, polarity="UniPolar", height=No
             control["data"] = _dial_for_polarity(skins_dir, polarity, rects["knob"][2])
         elif name == "name":
             control["data"]["handleName"] = "Caption"
-            font = control["data"].setdefault("textStyle", {}).setdefault("font", {})
-            font["height"] = _style_size('level.compact_dial_definition.font.height') if is_compact else _style_size('level.compact_dial_definition.font.height.offset1')
-            dial_caption_style(control["data"]["textStyle"])
+            dial_caption_style(control["data"].setdefault("textStyle", {}))
         elif name == "value":
             control["data"]["handleName"] = "Data"
-            font = control["data"].setdefault("textStyle", {}).setdefault("font", {})
-            font["height"] = _style_size('level.compact_dial_definition.font.height.offset2') if is_compact else _style_size('level.compact_dial_definition.font.height.offset3')
-            apply_dial_text_style(control["data"]["textStyle"])
+            apply_dial_text_style(control["data"].setdefault("textStyle", {}))
 
     definition["actions"] = [
         a for a in definition.get("actions", []) if a.get("handler") != "Show Overlay"
@@ -1034,13 +1030,16 @@ __all__ = [
     "write_strip",
     "synthyboy_dial_data",
     "sub_dial_definition",
+    "dial_definition",
     "level_definition",
+    "compact_side_dial_definition",
     "compact_level_definition",
     # CompactDial API
     "DEFAULT_RECTS",
     "compact_dial_definition",
     "bare_dial_definition",
     "stacked_dial_definition",
+    "dial_text_colour",
     "dial_below_children",
     "dial_side_children",
     # Smooth API
@@ -1054,33 +1053,6 @@ __all__ = [
     "build_native_smooth_dial_with_indicator_definition",
     "build_native_smooth_dual_state_pair",
 ]
-
-
-def blue_dial_definition(skins_dir, width, height, frame_size, knob_rect, name_rect, value_rect, *,
-                         caption_text=None, caption_height=None, value_height=None):
-    """Compose the shared LEVEL filmstrip, focus and native name/value labels."""
-    from components.native.name_value.name_value import _label_component
-
-    rects = {"focus": (0, 0, width, height), "knob": tuple(knob_rect),
-             "name": tuple(name_rect), "value": tuple(value_rect)}
-    definition = build_native_smooth_dial_with_indicator_definition(rects=rects, skins_dir=skins_dir)
-    focus, knob = definition["componentsData"][:2]
-    focus["bounds"]["acceptsHWFocus"] = "No"
-    knob["bounds"]["acceptsHWFocus"] = "Yes"
-    knob["componentData"]["data"] = synthyboy_dial_data(skins_dir, frame_size=frame_size, bipolar=False)
-    caption_height = _style_size("level.blue.caption.font") if caption_height is None else caption_height
-    value_height = _style_size("level.blue.value.font") if value_height is None else value_height
-    name = _label_component("name", "Text" if caption_text is not None else "Name",
-                            "Data" if caption_text is not None else "Caption", rects["name"],
-                            caption_height, _style_argb("text.caption"), "left verticallyCentred")
-    dial_caption_style(name["componentData"]["data"]["textStyle"])
-    if caption_text is not None:
-        name["componentData"]["data"]["text"] = caption_text
-    value = _label_component("value", "Value", "Data", rects["value"], value_height,
-                             _style_argb("text.value"), "left verticallyCentred")
-    apply_dial_text_style(value["componentData"]["data"]["textStyle"])
-    definition["componentsData"] = [focus, knob, name, value]
-    return definition
 
 
 def bare_dial_definition(skins_dir, diameter, *, polarity):
@@ -1140,15 +1112,12 @@ def stacked_dial_definition(skins_dir, size, *, diameter, caption_height,
     return definition
 
 
-def _osc_dial_label(name, kind, handle, rect, em, colour, justification, upper=False, disabled=False):
+def _osc_dial_label(name, kind, handle, rect, em, justification, upper=False, disabled=False):
     from components.native.name_value.name_value import _label_component
     from components.style import host_font_height
-    label = _label_component(name, kind, handle, rect, host_font_height(em), colour, justification)
-    style = label["componentData"]["data"]["textStyle"]
+    label = _label_component(name, kind, handle, rect, host_font_height(em), dial_text_colour(disabled), justification)
     if upper:
-        style["case"] = "Upper Case"
-    if disabled:
-        style["colour"] = _style_argb("text.status.off")
+        label["componentData"]["data"]["textStyle"]["case"] = "Upper Case"
     return label
 
 
@@ -1173,9 +1142,9 @@ def dial_below_children(x, y, width, *, handle="Data", caption_handle="Caption",
     parts = [
         _osc_dial_knob("knob" + suffix, (x + (width - diameter) // 2, y, diameter, diameter), handle, polarity, disabled),
         _osc_dial_label("name" + suffix, "Name", caption_handle, (x, y + diameter, width, name_h), em["dial_name"],
-                        _style_argb("text.value"), centre, upper=True, disabled=disabled),
+                        centre, upper=True, disabled=disabled),
         _osc_dial_label("value" + suffix, "Value", handle, (x, y + diameter + name_h, width, value_h), em["dial_value"],
-                        _style_argb("text.value"), centre, disabled=disabled),
+                        centre, disabled=disabled),
     ]
     return parts, diameter + name_h + value_h
 
@@ -1194,21 +1163,20 @@ def dial_side_children(x, y, width, *, handle="Data", caption_handle="Caption", 
     if show_name:
         top = y + (diameter - name_h - value_h) // 2
         parts.append(_osc_dial_label("name" + suffix, "Name", caption_handle, (text_x, top, text_w, name_h), em["dial_name"],
-                                     _style_argb("text.value"), left, upper=True, disabled=disabled))
+                                     left, upper=True, disabled=disabled))
         parts.append(_osc_dial_label("value" + suffix, "Value", handle, (text_x, top + name_h, text_w, value_h), em["dial_value"],
-                                     _style_argb("text.value"), left, disabled=disabled))
+                                     left, disabled=disabled))
     else:
         parts.append(_osc_dial_label("value" + suffix, "Value", handle, (text_x, y + (diameter - value_h) // 2, text_w, value_h),
-                                     em["dial_value"], _style_argb("text.value"), left, disabled=disabled))
+                                     em["dial_value"], left, disabled=disabled))
     return parts, diameter
 
 
 def unify_dial_text(tui):
     """Give every dial of the skin the one dial text style: each Name and Value label next to a Knob in a component definition
-    takes DIAL_TEXT_STYLE (caption upper case); the inactive states (Off / NativeInactive) get the dimmed colour of the same style.
+    takes DIAL_TEXT_STYLE (caption upper case); the inactive states (Off / NativeInactive) get `dial_text_colour(disabled=True)`, the same disabled colour as `dial_below_children` / `dial_side_children`.
     Geometry, bindings and texts are untouched. Returns the number of labels set."""
     count = 0
-    dim = None
     for definition in tui["pageData"]["componentDefinitions"]["localComponentDefinitions"]:
         children = definition["value"].get("componentsData", [])
         if not any(c["componentData"]["type"] == "Knob" for c in children):
@@ -1225,13 +1193,6 @@ def unify_dial_text(tui):
             if data["type"] != "Label" or data["data"].get("type") not in ("Name", "Value"):
                 continue
             text_style = data["data"]["textStyle"]
-            (dial_caption_style if data["data"]["type"] == "Name" else apply_dial_text_style)(text_style)
-            if inactive:
-                if dim is None:
-                    from components.style import dim_artwork
-                    from PIL import Image
-                    r, g, b = _style_rgb(DIAL_TEXT_STYLE["colour"])
-                    dim = "ff%02x%02x%02x" % dim_artwork(Image.new("RGBA", (1, 1), (r, g, b, 255))).getpixel((0, 0))[:3]
-                text_style["colour"] = dim
+            (dial_caption_style if data["data"]["type"] == "Name" else apply_dial_text_style)(text_style, disabled=inactive)
             count += 1
     return count

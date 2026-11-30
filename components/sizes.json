@@ -338,6 +338,7 @@
       }
     ],
     "level._value_label.geometry": 20.0,
+    "level.sub_dial_definition.value.rect": [100, 54, 100, 32],
     "level.sub_dial_definition.caption.bounds.bounds": [
       100,
       32,
@@ -345,18 +346,9 @@
       22
     ],
     "level._render_smooth_caption.geometry": 1,
-    "level.sub_dial_definition.value": 24,
-    "level.compact_dial_definition.is.compact": 56,
-    "level.sub_dial_definition.value.offset1": 100,
-    "level.sub_dial_definition.value.offset2": 54,
-    "level.sub_dial_definition.value.offset3": 100,
-    "level.sub_dial_definition.value.offset4": 32,
     "level.compact_dial_definition.geometry": {
       "ref": "height.medium"
     },
-    "level.level_definition.font.height": 15.0,
-    "level.compact_level_definition.font.height": 14,
-    "level.compact_level_definition._value_label": 16,
     "focus.ring.inset": 2.0,
     "focus.ring.stroke": 1.0,
     "level.default_level_template.geometry": [
@@ -371,12 +363,6 @@
       100,
       22
     ],
-    "level.compact_level_definition.font.height.offset1": 16,
-    "level.compact_dial_definition.is.compact.offset1": 108,
-    "level.compact_dial_definition.font.height": 14,
-    "level.compact_dial_definition.font.height.offset1": 20,
-    "level.compact_dial_definition.font.height.offset2": 16,
-    "level.compact_dial_definition.font.height.offset3": 22,
     "macro_card.sub_dial_definition.style.font.height": 15.0,
     "macro_card.sub_dial_definition.value": 20,
     "macro_card.macro_preview.pad.x.pad.y": 16,
@@ -407,93 +393,8 @@
     "name_value.name_value_box_face.rounded_rectangle": 1,
     "name_value.name_value_preview.bw": 20,
     "name_value.name_value_preview.rounded_rectangle": 1,
-    "pan.compact_48_rects.focus": [
-      0,
-      0,
-      {
-        "ref": "control.width"
-      },
-      {
-        "ref": "height.medium"
-      }
-    ],
-    "pan.compact_48_rects.knob": [
-      2,
-      4,
-      40,
-      {
-        "ref": "height.intermediate"
-      }
-    ],
-    "pan.compact_48_rects.name": [
-      48,
-      2,
-      150,
-      20
-    ],
-    "pan.compact_48_rects.value": [
-      48,
-      24,
-      150,
-      22
-    ],
-    "pan.default_dial_rects.focus": [
-      0,
-      0,
-      {
-        "ref": "control.width"
-      },
-      {
-        "ref": "dial.cell.height"
-      }
-    ],
-    "pan.default_dial_rects.knob": [
-      2,
-      9,
-      {
-        "ref": "dial.diameter"
-      },
-      {
-        "ref": "dial.diameter"
-      }
-    ],
-    "pan.default_dial_rects.name": [
-      96,
-      33,
-      104,
-      {
-        "ref": "height.intermediate"
-      }
-    ],
-    "pan._value_label.geometry": 20.0,
-    "pan.sub_dial_definition.caption.bounds.bounds": [
-      100,
-      32,
-      100,
-      22
-    ],
     "pan.sub_dial_definition.style.font.height": 15.0,
     "pan.sub_dial_definition.value": 24,
-    "pan.sub_dial_definition.value.offset1": 100,
-    "pan.sub_dial_definition.value.offset2": 54,
-    "pan.sub_dial_definition.value.offset3": 100,
-    "pan.sub_dial_definition.value.offset4": 32,
-    "pan.pan_definition.font.height": 15.0,
-    "pan.compact_pan_definition.font.height": 14,
-    "pan.compact_pan_definition._value_label": 16,
-    "pan.default_pan_template.geometry": [
-      2,
-      9,
-      90,
-      90
-    ],
-    "pan.default_pan_template.geometry.offset1": [
-      100,
-      32,
-      100,
-      22
-    ],
-    "pan.compact_pan_definition.font.height.offset1": 16,
     "radio_button.segmented_button_art.geometry": 4,
     "radio_button.segmented_button_art.pad": 2,
     "radio_button.segmented_button_art.rounded_rectangle": 1,
@@ -744,7 +645,7 @@
     "header.panel.width": 400,
     "header.dropdown.min_width": 220,
     "label.dial.36": {"diameter": 36, "caption": {"ref": "font.annotation"}, "value": {"ref": "font.small"}, "proposal": true},
-    "label.dial.40": {"diameter": {"ref": "dial.compact.diameter"}, "caption": {"ref": "pan.compact_pan_definition.font.height"}, "value": {"ref": "pan.compact_pan_definition.font.height.offset1"}, "proposal": false},
+    "label.dial.40": {"diameter": {"ref": "dial.compact.diameter"}, "caption": 14, "value": 16, "proposal": false},
     "label.dial.48": {"diameter": 48, "caption": {"ref": "font.caption"}, "value": {"ref": "font.value"}, "proposal": true},
     "label.dial.56": {"diameter": 56, "caption": {"ref": "font.caption"}, "value": {"ref": "font.value.large"}, "proposal": true},
     "label.dial.90": {"diameter": {"ref": "dial.diameter"}, "caption": {"ref": "pan.sub_dial_definition.style.font.height"}, "value": {"ref": "pan.sub_dial_definition.value"}, "proposal": false},
@@ -927,8 +828,6 @@
     "meter.stereo.segment_gap": 1,
     "play.wave.source_size": [112, 96],
     "play.wave.icon_size": [28, 24],
-    "level.blue.caption.font": 14.0,
-    "level.blue.value.font": 20.0,
     "selector.choice.rows": {"font": 27, "header": [436, 27, 550, 56], "back": [24, 18, 14, 28, 24, 38], "stroke": 3, "title": [41, 28], "row": [520, 105, 360, 58], "stride": 65},
     "filter.pz.button": {"font": 19, "radius": 6, "stroke": 2, "inset": 1, "end_inset": 2},
     "play.osc.source.art_size": [56, 90, 72],

@@ -1,235 +1,41 @@
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Native MPC PAN dial component and generator."""
-import copy
-from pathlib import Path
+"""Native MPC PAN dial: the bipolar face of the shared dial in components/native/level/level.py.
 
-from components.native.level.level import apply_dial_text_style, dial_caption_style, value_label, write_strip as write_dial_strip
-from components.style import (
-    focus_ring_data,
-    argb as _style_argb,
-    native_color as _style_native_color,
-    rect as _style_rect,
-    size as _style_size,
+Level owns every dial builder (rects, templates, text style, strips); these are the bipolar entry points, so PAN and LEVEL cannot drift apart.
+"""
+from components.native.level.level import (
+    SIZE,
+    compact_side_dial_definition,
+    dial_definition,
+    sub_dial_definition as _sub_dial_definition,
+    synthyboy_dial_data as _dial_data,
+    write_strip as _write_strip,
 )
-
-SIZE = _style_size('dial.diameter')
-FRAMES = 127
-
-COMPACT_48_RECTS = {
-    "focus": tuple(_style_size('pan.compact_48_rects.focus')),
-    "knob": tuple(_style_size('pan.compact_48_rects.knob')),
-    "name": tuple(_style_size('pan.compact_48_rects.name')),
-    "value": tuple(_style_size('pan.compact_48_rects.value')),
-}
-
-DEFAULT_DIAL_RECTS = {
-    "focus": tuple(_style_size('pan.default_dial_rects.focus')),
-    "knob": tuple(_style_size('pan.default_dial_rects.knob')),
-    "name": tuple(_style_size('pan.default_dial_rects.name')),
-}
-
-
-def _value_label(name, rect, height=_style_size('pan._value_label.geometry')):
-    return value_label(name, rect, height)
-
-
-def default_pan_template():
-    return {
-        "version": 2,
-        "actions": [],
-        "ignoreMousePresses": False,
-        "disableCoarseDataWheel": False,
-        "backgroundData": {
-            "version": 1,
-            "focussed": {"version": 1, "colour": _style_native_color("transparent"), "image": ""},
-            "unfocussed": {"version": 1, "colour": _style_native_color("transparent"), "image": ""},
-        },
-        "componentsData": [
-            {
-                "version": 2,
-                "componentData": {
-                    "version": 1,
-                    "name": "knob",
-                    "type": "Knob",
-                    "data": synthyboy_dial_data(None),
-                },
-                "handle remapping": {"version": 1, "map": []},
-                "bounds": {
-                    "version": 1,
-                    "acceptsHWFocus": "Yes",
-                    "showWhenDataModelInvalid": "Show",
-                    "whenVisible": "Always",
-                    "boundsType": "Absolute",
-                    "bounds": _style_rect("pan.default_pan_template.geometry"),
-                },
-            },
-            {
-                "version": 2,
-                "componentData": {
-                    "version": 1,
-                    "name": "name",
-                    "type": "Label",
-                    "data": {
-                        "version": 1,
-                        "type": "Name",
-                        "handleName": "Caption",
-                        "textStyle": {
-                            "version": 1,
-                            "font": {
-                                "version": 1,
-                                "name": _style_size('font.family'),
-                                "style": _style_size('font.style.semibold'),
-                                "height": _style_size('font.caption'),
-                            },
-                            "colour": _style_argb("text.caption"),
-                            "justification": "left verticallyCentred",
-                            "case": "Upper Case",
-                        },
-                    },
-                },
-                "handle remapping": {"version": 1, "map": []},
-                "bounds": {
-                    "version": 1,
-                    "acceptsHWFocus": "No",
-                    "showWhenDataModelInvalid": "Show",
-                    "whenVisible": "Always",
-                    "boundsType": "Absolute",
-                    "bounds": _style_rect("pan.default_pan_template.geometry.offset1"),
-                },
-            },
-        ],
-    }
 
 
 def write_strip(path, frame_size=SIZE, bipolar=True):
-    return write_dial_strip(path, frame_size=frame_size, bipolar=bipolar)
+    """The PAN filmstrip: the level dial recipe, bipolar."""
+    return _write_strip(path, frame_size=frame_size, bipolar=bipolar)
 
 
 def synthyboy_dial_data(skins_dir, *, frame_size=SIZE, bipolar=True, active=True):
-    filename = f"play_sub_pan_{frame_size}.png" if active else f"play_sub_pan_{frame_size}_inactive.png"
-    if skins_dir is not None:
-        output = Path(skins_dir) / filename
-        bundled = Path(__file__).with_name("img") / filename
-        if bundled.is_file() and bipolar:
-            if bundled.resolve() != output.resolve():
-                output.write_bytes(bundled.read_bytes())
-        else:
-            write_dial_strip(output, frame_size=frame_size, bipolar=bipolar, active=active)
-    return {
-        "version": 3,
-        "knobType": "FilmStrip",
-        "filmStrip": filename,
-        "numFrames": FRAMES,
-        "invert": False,
-        "dragOrientation": "Vertical" if active else "None",
-        "handleName": "Data",
-    }
+    return _dial_data(skins_dir, frame_size=frame_size, bipolar=bipolar, active=active)
 
 
 def sub_dial_definition(template, skins_dir, *, bipolar=True):
-    definition = copy.deepcopy(template)
-    for item in definition["componentsData"]:
-        if item["componentData"].get("type") == "Focus":
-            item["componentData"]["data"] = focus_ring_data()
-    controls = {item["componentData"]["name"]: item for item in definition["componentsData"]}
-    controls["knob"]["componentData"]["data"] = synthyboy_dial_data(
-        skins_dir, frame_size=SIZE, bipolar=bipolar
-    )
-    caption = controls["name"]
-    caption["bounds"]["bounds"] = _style_rect("pan.sub_dial_definition.caption.bounds.bounds")
-    style = caption["componentData"]["data"]["textStyle"]
-    dial_caption_style(style)
-    style["justification"] = "left verticallyCentred"
-    value = _value_label("value", (_style_size('pan.sub_dial_definition.value.offset1'), _style_size('pan.sub_dial_definition.value.offset2'), _style_size('pan.sub_dial_definition.value.offset3'), _style_size('pan.sub_dial_definition.value.offset4')), _style_size('pan.sub_dial_definition.value'))
-    value_style = value["componentData"]["data"]["textStyle"]
-    apply_dial_text_style(value_style)
-    value_style.update(justification="left verticallyCentred")
-    definition["componentsData"] = [
-        c for c in definition["componentsData"] if c["componentData"]["name"] != "value"
-    ]
-    definition["componentsData"].append(value)
-    return definition
+    return _sub_dial_definition(template, skins_dir, bipolar=bipolar)
 
 
 def pan_definition(template=None, skins_dir=None, rects=None):
-    if template is None:
-        template = default_pan_template()
-    dial_rects = copy.deepcopy(rects if rects is not None else DEFAULT_DIAL_RECTS)
-    definition = copy.deepcopy(template)
-
-    for state in ("focussed", "unfocussed"):
-        if state in definition.get("backgroundData", {}):
-            definition["backgroundData"][state].update(colour=_style_native_color("transparent"), image="")
-
-    for item in definition["componentsData"]:
-        control = item["componentData"]
-        name = control["name"]
-        if name in dial_rects:
-            item["bounds"]["bounds"] = "%d %d %d %d" % tuple(dial_rects[name])
-        if name == "name":
-            control["data"]["handleName"] = "Caption"
-            font = control["data"].setdefault("textStyle", {}).setdefault("font", {})
-            font["height"] = _style_size('pan.pan_definition.font.height')
-            dial_caption_style(control["data"]["textStyle"])
-
-    definition["actions"] = [
-        a for a in definition.get("actions", []) if a.get("handler") != "Show Overlay"
-    ]
-
-    return sub_dial_definition(definition, skins_dir, bipolar=True)
+    return dial_definition(template, skins_dir, rects, bipolar=True)
 
 
 def compact_pan_definition(template=None, skins_dir=None):
-    if template is None:
-        template = default_pan_template()
-    definition = copy.deepcopy(template)
-    for state in ("focussed", "unfocussed"):
-        if state in definition.get("backgroundData", {}):
-            definition["backgroundData"][state].update(colour=_style_native_color("transparent"), image="")
-
-    rects = copy.deepcopy(COMPACT_48_RECTS)
-    for item in definition["componentsData"]:
-        control = item["componentData"]
-        if control.get("type") == "Focus":
-            control["data"] = focus_ring_data()
-        name = control["name"]
-        if name in rects:
-            item["bounds"]["bounds"] = "%d %d %d %d" % tuple(rects[name])
-        if name == "name":
-            control["data"]["handleName"] = "Caption"
-            font = control["data"].setdefault("textStyle", {}).setdefault("font", {})
-            font["height"] = _style_size('pan.compact_pan_definition.font.height')
-            dial_caption_style(control["data"]["textStyle"])
-        elif name == "value":
-            control["data"]["handleName"] = "Data"
-            font = control["data"].setdefault("textStyle", {}).setdefault("font", {})
-            font["height"] = _style_size('pan.compact_pan_definition.font.height.offset1')
-            apply_dial_text_style(control["data"]["textStyle"])
-            control["data"]["textStyle"]["justification"] = "left verticallyCentred"
-
-    definition["actions"] = [
-        a for a in definition.get("actions", []) if a.get("handler") != "Show Overlay"
-    ]
-
-    controls = {item["componentData"]["name"]: item for item in definition["componentsData"]}
-    controls["knob"]["componentData"]["data"] = synthyboy_dial_data(
-        skins_dir, frame_size=COMPACT_48_RECTS["knob"][2], bipolar=True
-    )
-    if "value" not in controls:
-        val = _value_label("value", COMPACT_48_RECTS["value"], _style_size('pan.compact_pan_definition._value_label'))
-        apply_dial_text_style(val["componentData"]["data"]["textStyle"])
-        val["componentData"]["data"]["textStyle"]["justification"] = "left verticallyCentred"
-        definition["componentsData"].append(val)
-    return definition
+    return compact_side_dial_definition(template, skins_dir, bipolar=True)
 
 
 __all__ = [
-    "SIZE",
-    "FRAMES",
-    "COMPACT_48_RECTS",
-    "DEFAULT_DIAL_RECTS",
-    "default_pan_template",
     "write_strip",
     "synthyboy_dial_data",
     "sub_dial_definition",
