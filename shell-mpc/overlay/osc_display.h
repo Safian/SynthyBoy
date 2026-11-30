@@ -413,8 +413,10 @@ public:
         }
         else if (nativeHeader != nullptr)
         {
-            // The native Play skin supplies the graph frame and ground. Only
-            // the curve is dimmed when OFF, never the ground around controls.
+            // The frame and ground are the overlay's own, the same recipe as the Env graph and the LFO curve (ui::drawNativeGraphFrame: the native canvas, the
+            // keyline, the block radius, cut around the native header cells); the host skin has no oscillator frame since the baked background was removed. The
+            // ground is a cached cell, never dimmed; only the curve is dimmed when OFF.
+            ui::display::draw (sb, r, d, true, ui::display::Part::Ground);
             if (! hot_ || kind_ == K::off)
                 ui::display::draw (sb, r, d, true, ui::display::Part::Data);
         }
