@@ -4,9 +4,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include <chrono>
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
+#include <fstream>
 #include <set>
 #include <sstream>
+#include <unistd.h>
 
 #include "fakes.h"
 #include "fixtures/test_layout.h"
@@ -55,6 +58,20 @@ void lineRows (const std::vector<uint32_t>& cv, int w, int h, int x, int& first,
 
 int countIf (const std::vector<uint32_t>& cv, bool (*f) (uint32_t)) { int n = 0; for (uint32_t p : cv) n += f (p); return n; }
 }
+
+// The ONE source list of an oscillator (osc_ui.h "the ONE source list"): a fake instance with one content root that logs every write in order (the parameters by key, the content requests).
+struct PickerInstance : FakeInstance
+{
+    std::string root;
+    std::vector<std::string> log;
+    void contentRoots (std::vector<ContentRoot>& out) const override { out.assign (1, ContentRoot { "TEST", root }); }
+    void requestContent (int osc, int kind, const std::string& path) override { log.push_back ("content " + std::to_string (osc) + " " + std::to_string (kind) + " " + path.substr (root.size())); }
+    void writeParam (int i, float norm) noexcept override
+    {
+        FakeInstance::writeParam (i, norm);
+        log.push_back (std::string (synthyboy::paramTable()[i].key) + "=" + std::to_string (static_cast<int> (std::lround (param (i)))));
+    }
+};
 
 int main()
 {
@@ -1017,6 +1034,86 @@ int main()
         env.update (inst, stack, (envNow += 50.0), envIn);
         env.update (inst, stack, (envNow += 50.0), envIn);
         check (! inst.listState.deeperLevel && inst.listState.hasPrev && inst.listState.rowOpensLevel[0], "Env back arrow returns to the page holding the group just left");
+    }
+    // ---- the ONE source list (owner, 2026-12-01: TYPE and SOURCE are one dropdown): three levels, nothing is written until a final row is touched, a final row writes the type FIRST and then the source
+    {
+        namespace nb = synthyboy_mpc::nativeui::modboard;
+        PickerInstance inst;
+        char dir[] = "/tmp/sb-picker-XXXXXX";
+        const bool made = mkdtemp (dir) != nullptr;
+        check (made, "picker test: a scratch directory");
+        inst.root = dir;
+        { std::ofstream (inst.root + "/kick.wav") << "x"; }
+        inst.set ("osc1.on", 1.0f);
+        inst.set ("osc1.type", 0.0f);
+        inst.set ("osc1.wavetable", 1.0f);
+        inst.playSel[0].store (1);
+        OscUi osc;
+        UiStack stack;
+        double now = 0.0;
+        osc.update (inst, 1, stack, (now += 50.0), 1, 1);
+        check (osc.typeRaw() == synthyboy::kOscTypeWavetable, "picker: the oscillator is a wavetable");
+        auto list = [&] { return osc.compactSourceList(); };
+        auto settle = [&] { osc.update (inst, 1, stack, (now += 50.0), 1, 1); };
+
+        // opens at the level of the current table's parent (level 3: the tables of its category), the back arrow climbs to level 2 and to the type list, every move is a no-write
+        check (osc.openCompactSourceList (inst) && list().headerBack && list().markOpenRows && ! list().allRowsOpenLevel && list().current >= 0, "picker: opens on the tables of the current table's category, the table marked");
+        const std::string category = list().header != nullptr ? list().header : "";
+        check (osc.compactSourceUp (inst) && list().allRowsOpenLevel && std::strcmp (list().header, "Wavetable") == 0 && list().headerBack && list().current >= 0, "picker: level 2 is titled by the type, every row opens a level, the current category is marked");
+        check (osc.compactSourceUp (inst) && std::strcmp (list().header, "TYPE") == 0 && list().count == 6 && ! list().headerBack && list().allRowsOpenLevel && list().current == 0 && list().markOpenRows,
+               "picker: level 1 is the six types, no back arrow, the current type (Wavetable, first row) marked");
+        check (! osc.compactSourceUp (inst), "picker: nothing above the type list");
+        check (inst.log.empty(), "picker: moving up through the levels writes nothing");
+        // the type row only navigates: Sub's six waveforms (a final level), nothing written, nothing marked (the oscillator is no Sub)
+        check (osc.chooseCompactSourceRow (5, inst) == OscUi::PickResult::Navigated && std::strcmp (list().header, "Sub") == 0 && list().count == 6 && list().current == -1, "picker: the Sub row opens the six waveforms");
+        check (inst.log.empty() && inst.get ("osc1.type") == 0.0f, "picker: a type row writes no parameter");
+        // a final row: the type is written first, then the source, in that order, once each
+        check (osc.chooseCompactSourceRow (3, inst) == OscUi::PickResult::Leaf, "picker: a Sub waveform is a final row");
+        check (inst.log.size() == 2 && inst.log[0] == "osc1.type=5" && inst.log[1] == "osc1.frame=60", "picker: the type is written before the waveform (osc1.type, then osc1.frame)");
+        settle();
+        check (osc.typeRaw() == synthyboy::kOscTypeSub && list().current == 3, "picker: the oscillator follows, the touched waveform is the current row");
+        // the oscillator is a Sub now: another waveform writes the frame only
+        inst.log.clear();
+        check (osc.chooseCompactSourceRow (1, inst) == OscUi::PickResult::Leaf && inst.log.size() == 1 && inst.log[0] == "osc1.frame=20", "picker: the type of the oscillator is not written again");
+        // up to the type list: the current type is Sub (last row), a content type: roots, then a folder with the file
+        check (osc.compactSourceUp (inst) && std::strcmp (list().header, "TYPE") == 0 && list().current == 5, "picker: the current type (Sub) is marked after the type change");
+        inst.log.clear();
+        check (osc.chooseCompactSourceRow (2, inst) == OscUi::PickResult::Navigated && std::strcmp (list().header, "Sample") == 0 && list().count == 1 && list().allRowsOpenLevel == false && list().rowOpensLevel != nullptr && list().rowOpensLevel[0] == 1,
+               "picker: the Sample row shows the roots (level 2)");
+        check (osc.chooseCompactSourceRow (0, inst) == OscUi::PickResult::Navigated && std::strcmp (list().header, "TEST") == 0 && list().count == 1 && list().rowOpensLevel[0] == 0, "picker: the root opens its files (level 3)");
+        check (inst.log.empty() && inst.get ("osc1.type") == 5.0f, "picker: roots and folders write nothing");
+        check (osc.chooseCompactSourceRow (0, inst) == OscUi::PickResult::Leaf, "picker: a file is a final row");
+        check (inst.log.size() == 2 && inst.log[0] == "osc1.type=1" && inst.log[1] == "content 1 1 /kick.wav", "picker: the type is written before the file request");
+        settle();
+        // the back arrow of a folder goes up to the roots and to the type list; the root that holds the loaded file is marked, as is the type
+        check (osc.compactSourceUp (inst) && list().current == 0 && list().markOpenRows, "picker: the root that holds the current file is marked");
+        check (osc.compactSourceUp (inst) && std::strcmp (list().header, "TYPE") == 0 && list().current == 2, "picker: the Sample type is the current one");
+        // Wavetable from another type: the tables of a category; the type first, then the table
+        inst.log.clear();
+        check (osc.chooseCompactSourceRow (0, inst) == OscUi::PickResult::Navigated && std::strcmp (list().header, "Wavetable") == 0 && list().allRowsOpenLevel && list().current == -1, "picker: the Wavetable row shows the categories, none is current for another type");
+        check (osc.chooseCompactSourceRow (0, inst) == OscUi::PickResult::Navigated && ! list().allRowsOpenLevel && list().count > 0, "picker: a category row shows its tables");
+        check (inst.log.empty(), "picker: a type row and a category row write nothing");
+        check (osc.chooseCompactSourceRow (2, inst) == OscUi::PickResult::Leaf && inst.log.size() == 2 && inst.log[0] == "osc1.type=0" && inst.log[1].rfind ("osc1.wavetable=", 0) == 0, "picker: a table writes the type, then the table choice");
+        std::remove ((inst.root + "/kick.wav").c_str());
+        rmdir (dir);
+        // the list cells mark a current row that opens a level only when the data says so
+        {
+            NativeListCells cells;
+            std::array<const char*, 3> rows { { "A", "B", "C" } };
+            NativeListCells::Data d;
+            d.header = "TYPE";
+            d.items = rows.data();
+            d.count = 3;
+            d.current = 1;
+            d.allRowsOpenLevel = true;
+            auto noop = [] {}; auto noopRow = [] (int) {};
+            cells.publish (inst, d, noopRow, noop, noop);
+            check (! inst.listState.rowCurrent[1], "list cells: the current row that opens a level carries no mark by default");
+            d.markOpenRows = true;
+            cells.publish (inst, d, noopRow, noop, noop);
+            check (inst.listState.rowCurrent[1] && ! inst.listState.rowCurrent[0] && inst.listState.rowOpensLevel[1], "list cells: markOpenRows marks the current row of a level list");
+        }
+        (void) nb::kListRows;
     }
     // ---- the wave views scale with the display (owner, 2026-11-29): the size of the display may change; everything drawn is a fraction of the plot rect (except the 56 px touch target and hairline widths)
     {

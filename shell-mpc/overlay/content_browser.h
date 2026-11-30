@@ -97,11 +97,13 @@ public:
         return Action::Chosen;
     }
     const std::string& chosen() const noexcept { return chosen_; }
-    /** The header of the list: "SOURCES" at the roots, else the path below the root's name: "SD CARD / Samples / Drums". */
+    /** The header over the roots (default "SOURCES"): the one SOURCE list names this level after the type. */
+    void setRootTitle (std::string title) { rootTitle_ = std::move (title); }
+    /** The header of the list: the root title at the roots, else the path below the root's name: "SD CARD / Samples / Drums". */
     std::string title() const
     {
         if (rootIdx_ < 0)
-            return "SOURCES";
+            return rootTitle_;
         const Root& r = roots_[static_cast<size_t> (rootIdx_)];
         std::string t = r.label;
         if (folder_.size() > r.path.size())
@@ -203,7 +205,7 @@ private:
     std::vector<Root> roots_;
     std::vector<Row> rows_;
     std::vector<const char*> ptrs_;
-    std::string folder_, chosen_;
+    std::string folder_, chosen_, rootTitle_ = "SOURCES";
     int kind_ = 1, rootIdx_ = -1;
 };
 

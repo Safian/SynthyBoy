@@ -10,7 +10,7 @@
 // What it does with a touch: the host's native cell writes the value (native bridge: applyNativeSetting / applyNativeDetail, the id of the cell says which parameter and how the value converts); the write goes through
 // IInstanceView::writeParam (normalised; the plugin tells the host). Every update () reads every parameter back into the cells, so host automation, presets and the host's own widgets show on the next frame.
 // Controls whose engine parameter does not exist or is not read by the engine are DISABLED (WARP Var, phase memory, the source list of the sample types, the source dropdown).
-// The lists (the content browser, the wavetable browser, the source of a new modulation) are the native cells of the modulation picker (nativeui::modboard, names through IInstanceView::setNativeListText) and the mask of the transpose snap is
+// The lists (the ONE source list of an oscillator: the types, the wavetable categories / content roots / Sub waveforms, the tables / files; the source of a new modulation) are the native cells of the modulation picker (nativeui::modboard, names through IInstanceView::setNativeListText) and the mask of the transpose snap is
 // twelve native toggle cells (nativeui::kNoteMask): the plugin holds the data of both (listData_, maskItem_) and takes their gestures (publishNativeLists, publishNativeNoteMask).
 #pragma once
 
@@ -517,7 +517,7 @@ public:
         const int count = listData_.count;
         const int lastFirst = std::max (0, ((count - 1) / nb::kListRows) * nb::kListRows);
         nativeListFirst_ = std::clamp (nativeListFirst_ - nativeListFirst_ % nb::kListRows, 0, lastFirst);
-        const bool up = pageTop_ == kPageList && (wtMode_ || browseMode_);   // a browser: its header is the way UP
+        const bool up = pageTop_ == kPageList && sourceListOpen();   // the source list: its header is the way UP
         nativeui::nativetext::ListPage page;
         std::snprintf (page.title, sizeof page.title, "%s", listData_.header != nullptr ? listData_.header : up ? "" : "SELECT MODULATION SOURCE");
         page.up = false;
@@ -536,7 +536,7 @@ public:
             mix (page.rows[row]);
             const bool opens = listData_.rowOpensLevel != nullptr ? listData_.rowOpensLevel[nativeListFirst_ + row] != 0 : listData_.allRowsOpenLevel;
             state.rowOpensLevel[row] = opens;
-            state.rowCurrent[row] = ! opens && (nativeListFirst_ + row) == listData_.current;
+            state.rowCurrent[row] = (listData_.markOpenRows || ! opens) && (nativeListFirst_ + row) == listData_.current;
             if (opens)
                 signature = (signature ^ static_cast<uint32_t> (0x100u + row)) * 16777619u;
             if (state.rowCurrent[row])
@@ -802,8 +802,17 @@ public:
         return false;
     }
 
-    // ---- the lists of the Play page (play_view.h, nativeui::playlist): no stack page, the Play page shows the list with its own NativeListCells
-    /** What the Play page's Source list shows: the header (the browser's title), the rows, whether the header is a way up, the current row (-1: none). */
+    // ---- the ONE source list of an oscillator A .. D (owner, 2026-12-01: the TYPE and the SOURCE dropdown are one). Three levels, shown by the Play page (play_view.h, nativeui::playlist: no stack page, its own NativeListCells)
+    // and by the list page of the standalone Osc tabs (publishNativeLists):
+    //   level 1  the six TYPES (every row opens a level; the current type is marked),
+    //   level 2  what the type browses: Wavetable the categories, Multisample / Sample / Granular / Spectral the roots and folders of the content, Sub the six waveforms (a final level),
+    //   level 3  the tables of a category, the files of a folder (a final level; a folder may hold folders: the browser goes on one level a folder).
+    // Moving through the levels (a type row, a category or folder row, the back arrow) writes nothing. A FINAL row writes the type (when it is not the oscillator's now) and then the source, in one gesture
+    // (selectPickedType, then the table / the file request / the Sub waveform): the engine keeps every source of every type, so the source ends up as the row touched, and "LOADING ..." is the text of a file
+    // that was asked for in the same call. The list opens at the level of the parent of the current leaf (the category of the current table), the back arrow climbs to the type list.
+    /** What a row of the source list did. */
+    enum class PickResult { None, Navigated, Leaf };
+    /** What the Play page's source list shows: the header (the level's name), the rows, whether the header is a way up, the current row (-1: none; marked also on a row that opens a level), the row whose page opens (-1: the current). */
     struct CompactList
     {
         const char* header = nullptr;
@@ -812,56 +821,42 @@ public:
         bool headerBack = false;
         bool allRowsOpenLevel = false;
         const uint8_t* rowOpensLevel = nullptr;
+        bool markOpenRows = false;
+        int focus = -1;
     };
-    /** Opens the source browser of the shown oscillator A / B / C without a list page (the same browsers and code as the list page): the wavetable categories and tables, or the content roots, folders and
-        files. false: the oscillator has no source field (Sub, Noise) or the instance offers no content root. */
+    /** Opens the source list of the shown oscillator A .. D (the Play page's list; the standalone page's list page opens the same list) at the level of the current leaf's parent. false: the oscillator has no
+        source list (Noise). A type with nothing to browse (no content root) opens the type list instead. */
     bool openCompactSourceList (IInstanceView& v)
     {
-        const Item* src = item (kBasic + 1);
-        if (src == nullptr || (src->type != T::Table && src->type != T::Source))
+        if (sel_ == playosc::kNoise || ! nativeui::osc::isAbcSource (sel_))
             return false;
-        if (src->type == T::Table)
-        {
-            if (! startWavetableBrowser (v))
-                return false;
-            fillWavetableList();
-        }
-        else if (typeRaw_ == synthyboy::kOscTypeSub)
-        {
-            startSubWaveformList (v);
-        }
-        else
-        {
-            if (! startContentBrowser (v))
-                return false;
-            fillBrowserList();
-        }
+        if (! startPicker (typeRaw_, true, v))
+            showTypeList();
         return true;
     }
     CompactList compactSourceList() const noexcept
     {
-        if (! wtMode_ && ! browseMode_ && ! subWaveMode_)
+        if (! sourceListOpen())
             return {};
-        return { listData_.header, listData_.items, listData_.count, listData_.current, listData_.headerBack, listData_.allRowsOpenLevel, listData_.rowOpensLevel };
+        return { listData_.header, listData_.items, listData_.count, listData_.current, listData_.headerBack, listData_.allRowsOpenLevel, listData_.rowOpensLevel, listData_.markOpenRows, listData_.focus };
     }
-    /** A row of the Play page's Source list: true when a final choice was made (the list closes); false when a category or folder opened or the row was refused. */
-    bool chooseCompactSourceRow (int row, IInstanceView& v)
+    /** A row of the Play page's source list (the rows of the list as shown). Leaf: a final choice was written (the type and the source); that row is the current one then. */
+    PickResult chooseCompactSourceRow (int row, IInstanceView& v)
     {
-        if (wtMode_)
-            return applyWavetableRow (row, v);
-        if (subWaveMode_)
-            return applySubWaveformRow (row, v);
-        return browseMode_ && applyBrowserRow (row, v);
+        const PickResult result = pickRow (row, v);
+        if (result == PickResult::Leaf)
+            listData_.current = row;
+        return result;
     }
-    /** The way up of the Play page's Source list: false at the top level (the list closes). */
-    bool compactSourceUp (IInstanceView&) { return browserUp(); }
-    /** The Play page closed its Source list (a list page of the standalone tabs keeps its own state). */
+    /** The way up of the Play page's source list: one level up, the type list over the roots. false at the type list. */
+    bool compactSourceUp (IInstanceView&) { return pickerUp(); }
+    /** The Play page closed its source list (a list page of the standalone tabs keeps its own state). */
     void closeCompactSourceList() noexcept
     {
         if (pageTop_ != kPageList)
-            wtMode_ = browseMode_ = subWaveMode_ = false;
+            wtMode_ = browseMode_ = subWaveMode_ = typesMode_ = false;
     }
-    void setCompactSourceCurrent (int row) noexcept { listData_.current = row; }
+    bool sourceListOpen() const noexcept { return wtMode_ || browseMode_ || subWaveMode_ || typesMode_; }
 
     nativeui::osc::SettingsView nativeSettingsView() const noexcept
     {
@@ -1271,7 +1266,7 @@ public:
             if (value < 0.5f)
                 return false;
             if (cell.target == kSpecLoad)
-                openBrowser (stack, v);
+                openSourceListPage (stack, v);
             else
                 handle (ui::Change::request (cell.source), stack, v);
             return true;
@@ -2103,7 +2098,7 @@ private:
             pageTop_ = top;
             pageSig_ = sig;
             if (top != kPageList)
-                browseMode_ = wtMode_ = subWaveMode_ = false;
+                browseMode_ = wtMode_ = subWaveMode_ = typesMode_ = false;
             modsListFilled_ = false;
             if (top != kPageMods)
                 closeModsPicking();
@@ -2130,7 +2125,9 @@ private:
                 bindSpec (pageTop_);
                 break;
             case kPageList:
-                if (wtMode_)
+                if (typesMode_)
+                    showTypeList();
+                else if (wtMode_)
                     fillWavetableList();
                 else if (browseMode_)
                     fillBrowserList();
@@ -2287,6 +2284,8 @@ private:
             listData_.headerBack = false;
             listData_.allRowsOpenLevel = true;
             listData_.rowOpensLevel = nullptr;
+            listData_.markOpenRows = false;
+            listData_.focus = -1;
             listData_.current = focusGroup > 0 && focusGroup <= uibind::kSourceGroups ? focusGroup - 1 : -1;
         }
         else
@@ -2301,6 +2300,8 @@ private:
             listData_.headerBack = true;
             listData_.allRowsOpenLevel = false;
             listData_.rowOpensLevel = nullptr;
+            listData_.markOpenRows = false;
+            listData_.focus = -1;
             listData_.current = -1;
         }
         listData_.items = modsListNames_.data();
@@ -2608,24 +2609,11 @@ private:
                         }
                     }
                     else
-                        browserUp();
+                        pickerUp();
                     return;
                 case kBasic + 1:
-                {
-                    const Item* src = item (kBasic + 1);
-                    if (src != nullptr && src->type == T::Source)
-                    {
-                        if (typeRaw_ == synthyboy::kOscTypeSub)
-                        {
-                            startSubWaveformList (v);
-                            stack.openDetail (kPageList);
-                        }
-                        else
-                            openBrowser (stack, v);
-                    }
-                    else if (src != nullptr && src->type == T::Table) openWavetableBrowser (stack, v);
+                    openSourceListPage (stack, v);   // the one SOURCE list: the types, what a type browses, the leaves
                     return;
-                }
                 default: break;
             }
             if (id == kUnisonGear) { stack.openDetail (kPageUnison); return; }
@@ -2695,21 +2683,9 @@ private:
                 chooseModsSource (c.index, v);
                 return;
             }
-            if (wtMode_)
+            if (sourceListOpen())
             {
-                chooseWavetableRow (c.index, stack, v);
-                return;
-            }
-            if (subWaveMode_)
-            {
-                if (applySubWaveformRow (c.index, v))
-                    listData_.current = c.index;
-                return;
-            }
-            if (browseMode_)
-            {
-                if (applyBrowserRow (c.index, v))
-                    listData_.current = c.index;
+                chooseCompactSourceRow (c.index, v);
                 return;
             }
             stack.back();
@@ -3048,29 +3024,140 @@ private:
             }
         }
     }
-    /** The wavetable browser in the native list rows (over the full screen of a standalone page): the categories, the tables of one, the current one marked. */
-    void openWavetableBrowser (UiStack& stack, IInstanceView& v)
+    /** The source list on the list page of a standalone tab (over the full screen): the same list as the Play page's, opened at the level of the current leaf's parent. */
+    void openSourceListPage (UiStack& stack, IInstanceView& v)
     {
         if (stack.depth() == 0)
             return;   // the compact Play view opens no list page; the Play page opens its own list through openCompactSourceList (play_view.h)
-        if (! startWavetableBrowser (v))
-            return;
-        stack.openDetail (kPageList);
-        fillWavetableList();
+        if (openCompactSourceList (v))
+            stack.openDetail (kPageList);
     }
-    /** Opens the wavetable browser on the catalogue of the instance (shared by the list page and the Play page's list); false when the oscillator has no table field. */
-    bool startWavetableBrowser (IInstanceView& v)
+    /** Starts the list of `type`: level 2 (the categories, the roots, the Sub waveforms), or with `atCurrent` the level of the current leaf's parent (the category of the current table, the folder of the file).
+        Nothing is written. false: nothing to browse for that type (the list stays as it was). */
+    bool startPicker (int type, bool atCurrent, IInstanceView& v)
     {
-        const Item* it = item (kBasic + 1);
-        if (it == nullptr || it->type != T::Table || it->param < 0)
+        const int before = pickType_;
+        pickType_ = type;
+        std::snprintf (pickTitle_, sizeof pickTitle_, "%s", typeName (type));
+        if (type == synthyboy::kOscTypeWavetable)
+        {
+            if (startWavetableBrowser (v, atCurrent))
+            {
+                fillWavetableList();
+                return true;
+            }
+        }
+        else if (type == synthyboy::kOscTypeSub)
+        {
+            startSubWaveformList (v);
+            return true;
+        }
+        else if (startContentBrowser (v, type, atCurrent))
+        {
+            fillBrowserList();
+            return true;
+        }
+        pickType_ = before;
+        return false;
+    }
+    /** The name of an oscillator type as the type parameter shows it. */
+    const char* typeName (int type) const noexcept
+    {
+        const int ti = typeParam (sel_);
+        if (ti < 0 || type < 0 || type >= info (ti).numChoices)
+            return "";
+        return ui::shownChoice (info (ti).key, type, info (ti).choices[type]);
+    }
+    /** Level 1: the six types, the current one marked; every row opens a level. */
+    void showTypeList() noexcept
+    {
+        namespace osc = nativeui::osc;
+        typesMode_ = true;
+        wtMode_ = browseMode_ = subWaveMode_ = false;
+        int current = -1;
+        for (size_t i = 0; i < std::size (osc::kTypeChoices); ++i)
+        {
+            typeNames_[i] = typeName (osc::kTypeChoices[i]);
+            if (osc::kTypeChoices[i] == typeRaw_)
+                current = static_cast<int> (i);
+        }
+        listData_.header = "TYPE";
+        listData_.headerBack = false;
+        listData_.allRowsOpenLevel = true;
+        listData_.rowOpensLevel = nullptr;
+        listData_.markOpenRows = true;
+        listData_.focus = -1;
+        listData_.items = typeNames_.data();
+        listData_.count = static_cast<int> (typeNames_.size());
+        listData_.current = current;
+        showCurrentRow();
+    }
+    /** A row of the source list, whatever level is on: a type row opens that type's level 2 (nothing is written), a category or folder row opens it, a final row writes the type and the source. */
+    PickResult pickRow (int row, IInstanceView& v)
+    {
+        if (typesMode_)
+        {
+            if (row < 0 || row >= static_cast<int> (typeNames_.size()))
+                return PickResult::None;
+            return startPicker (nativeui::osc::kTypeChoices[row], false, v) ? PickResult::Navigated : PickResult::None;
+        }
+        if (wtMode_)
+            return applyWavetableRow (row, v);
+        if (subWaveMode_)
+            return applySubWaveformRow (row, v) ? PickResult::Leaf : PickResult::None;
+        if (browseMode_)
+            return applyBrowserRow (row, v);
+        return PickResult::None;
+    }
+    /** The way up (the header's back arrow): one level, the type list over the roots; false at the type list (the back arrow is not shown there). */
+    bool pickerUp()
+    {
+        if (typesMode_)
+            return false;
+        if (wtMode_ && wtBrowser_.up() == WavetableBrowser::Action::Changed)
+        {
+            fillWavetableList();
+            return true;
+        }
+        if (browseMode_)
+        {
+            const std::string leftFolder = browser_.folder();
+            if (browser_.tap (0) == ContentBrowser::Action::Changed)
+            {
+                fillBrowserList (leftFolder);
+                return true;
+            }
+        }
+        showTypeList();   // the roots, the categories and the Sub waveforms are level 2: one more up is the type list
+        return true;
+    }
+    /** The type the list is showing the levels of is the oscillator's now (its marks are the oscillator's own). */
+    bool pickIsCurrentType() const noexcept { return pickType_ == typeRaw_; }
+    /** A final row: the type first (when the list is of another type than the oscillator's), then the source of the row, so the source the oscillator ends with is the row touched. The type parameter is
+        written; the oscillator's items follow it at the next update (typeRaw_). */
+    void selectPickedType (IInstanceView& v)
+    {
+        if (pickIsCurrentType())
+            return;
+        if (const int ti = typeParam (sel_); ti >= 0)
+            writePlain (v, ti, pickType_);
+    }
+
+    /** Starts the wavetable browser (level 2 = the categories, `atCurrent`: the category of the current table) on the catalogue of the instance. The oscillator needs no table field now: the table of the
+        oscillator is `oscN.wavetable` whatever its type is. false when there is none. */
+    bool startWavetableBrowser (IInstanceView& v, bool atCurrent)
+    {
+        const int param = indexOfKey (prefix_ + "wavetable");
+        if (param < 0)
             return false;
         synthyboy::CatalogueSources src;
         v.wavetableSources (src);
         synthyboy::WavetableCatalogue cat = synthyboy::buildWavetableCatalogue (synthyboy::StdCatalogueFs {}, src);
-        const synthyboy::ParamInfo& pi = info (it->param);
-        const int choice = std::clamp (static_cast<int> (std::lround (v.param (it->param) - pi.min)), 0, std::max (0, pi.numChoices - 1));
+        const synthyboy::ParamInfo& pi = info (param);
+        const int choice = std::clamp (static_cast<int> (std::lround (v.param (param) - pi.min)), 0, std::max (0, pi.numChoices - 1));
         std::string pack, file, title;
-        const bool fileTable = choice == synthyboy::kWavetablePresetTable && contentTable (v, pack, file, title);
+        const bool playsTable = typeRaw_ == synthyboy::kOscTypeWavetable;   // the marks are the oscillator's own only while it plays tables
+        const bool fileTable = playsTable && choice == synthyboy::kWavetablePresetTable && contentTable (v, pack, file, title);
         if (fileTable)
         {
             stepCat_ = cat;
@@ -3079,44 +3166,52 @@ private:
             stepFile_ = file;
             stepValid_ = true;
         }
-        wtBrowser_.open (std::move (cat), fileTable ? -1 : choice, pack, file);
+        wtBrowser_.setRootTitle (pickTitle_);
+        if (playsTable)
+            wtBrowser_.open (std::move (cat), fileTable ? -1 : choice, pack, file, atCurrent);
+        else
+            wtBrowser_.open (std::move (cat), -1, std::string(), std::string(), false);
         wtMode_ = true;
         browseMode_ = false;
         subWaveMode_ = false;
+        typesMode_ = false;
         return true;
     }
     void fillWavetableList()
     {
         // the header is the list's own bar (the way up and the title), the rows are the categories or the tables
         listData_.header = wtBrowser_.title().c_str();
-        listData_.headerBack = ! wtBrowser_.atCategories();
+        listData_.headerBack = true;   // over the categories the way up is the type list
         listData_.allRowsOpenLevel = wtBrowser_.atCategories();
         listData_.rowOpensLevel = nullptr;
+        listData_.markOpenRows = true;
+        listData_.focus = -1;
         listData_.items = wtBrowser_.items();
         listData_.count = wtBrowser_.count();
         listData_.current = wtBrowser_.currentRow();
         showCurrentRow();
     }
-    void chooseWavetableRow (int row, UiStack&, IInstanceView& v)
-    {
-        if (applyWavetableRow (row, v))
-            listData_.current = row;
-    }
-    /** A row of the wavetable browser: a category opens (false), a table is chosen and loaded (true: the list closes), a refused file changes nothing (false). */
-    bool applyWavetableRow (int row, IInstanceView& v)
+    /** A row of the wavetable browser: a category opens (Navigated), a table is chosen and loaded (Leaf: the type first, then the table), a refused file changes nothing (None). */
+    PickResult applyWavetableRow (int row, IInstanceView& v)
     {
         using A = WavetableBrowser::Action;
-        const Item* it = item (kBasic + 1);
+        const int param = indexOfKey (prefix_ + "wavetable");
         const A a = wtBrowser_.tap (row);
         if (a == A::Changed)
+        {
             fillWavetableList();
-        else if (a == A::ChoseBuiltin && it != nullptr && it->param >= 0)
-        {
-            writeBuiltinTable (v, it->param, info (it->param).min + wtBrowser_.chosenChoice());   // as the stepper did: the choice parameter, the old table plays until the new one is built
-            return true;
+            return PickResult::Navigated;
         }
-        else if (a == A::ChoseFile)
+        if (a == A::ChoseBuiltin && param >= 0)
         {
+            selectPickedType (v);
+            writeBuiltinTable (v, param, info (param).min + wtBrowser_.chosenChoice());   // as the stepper did: the choice parameter, the old table plays until the new one is built
+            wtBrowser_.setCurrent (wtBrowser_.chosenChoice(), std::string(), std::string());
+            return PickResult::Leaf;
+        }
+        if (a == A::ChoseFile)
+        {
+            selectPickedType (v);
             requestFile (v, wtBrowser_.chosenEntry());
             stepCat_ = wtBrowser_.catalogue();
             stepCategory_ = wtBrowser_.chosenCategory();
@@ -3124,26 +3219,32 @@ private:
             stepPack_ = wtBrowser_.chosenEntry().ref.pack;
             stepFile_ = wtBrowser_.chosenEntry().ref.file;
             stepValid_ = true;
-            return true;
+            wtBrowser_.setCurrent (-1, stepPack_, stepFile_);
+            return PickResult::Leaf;
         }
         // A::Refused: the row says why, nothing changes
-        return false;
+        return PickResult::None;
     }
 
+    /** Level 2 of the Sub type: the six waveforms (a final level). */
     void startSubWaveformList (IInstanceView& v)
     {
-        listData_.header = "WAVEFORM";
-        listData_.headerBack = false;
+        listData_.header = pickTitle_;
+        listData_.headerBack = true;
         listData_.allRowsOpenLevel = false;
         listData_.rowOpensLevel = nullptr;
+        listData_.markOpenRows = false;
+        listData_.focus = -1;
         listData_.items = kSubWaveformNames;
         listData_.count = 6;
-        listData_.current = subWaveformIndex (v);
+        listData_.current = typeRaw_ == synthyboy::kOscTypeSub ? subWaveformIndex (v) : -1;
         subWaveMode_ = true;
         wtMode_ = false;
         browseMode_ = false;
+        typesMode_ = false;
         showCurrentRow();
     }
+    /** A Sub waveform: the type first, then oscN.frame (0, 20 .. 100 % = the six waveforms). */
     bool applySubWaveformRow (int row, IInstanceView& v)
     {
         if (row < 0 || row >= 6)
@@ -3151,79 +3252,60 @@ private:
         const int fi = indexOfKey (prefix_ + "frame");
         if (fi < 0)
             return false;
+        selectPickedType (v);
         writePlain (v, fi, static_cast<double> (row * 20));
         return true;
     }
 
-    /** The content browser in the native list rows (over the full screen of a standalone page): the roots the instance offers, the folders, the files. */
-    void openBrowser (UiStack& stack, IInstanceView& v)
-    {
-        if (stack.depth() == 0)
-            return;   // the compact Play view opens no list page; the Play page opens its own list through openCompactSourceList (play_view.h)
-        if (! startContentBrowser (v))
-            return;
-        stack.openDetail (kPageList);
-        fillBrowserList();
-    }
-    /** Opens the content browser on the roots the instance offers (shared by the list page and the Play page's list); false when there is none. */
-    bool startContentBrowser (IInstanceView& v)
+    /** Starts the content browser of `type` on the roots the instance offers (level 2), `atCurrent`: in the folder of the file loaded last; false when there is no root. */
+    bool startContentBrowser (IInstanceView& v, int type, bool atCurrent)
     {
         std::vector<IInstanceView::ContentRoot> roots;
         v.contentRoots (roots);
         if (roots.empty())
             return false;
-        subWaveMode_ = false;
         std::vector<ContentBrowser::Root> rs;
         for (const auto& r : roots)
             rs.push_back ({ r.label, r.path });
         browser_.setRoots (std::move (rs));
-        const int kind = typeRaw_ == 4 ? 2 : 1;
-        if (! lastChosen_[kind - 1].empty())
+        browser_.setRootTitle (pickTitle_);
+        const int kind = type == synthyboy::kOscTypeMultisample ? 2 : 1;
+        if (atCurrent && ! lastChosen_[kind - 1].empty())
             browser_.openAt (kind, lastChosen_[kind - 1]);
         else
             browser_.open (kind);
         browseMode_ = true;
         wtMode_ = false;
+        subWaveMode_ = false;
+        typesMode_ = false;
         return true;
     }
-    /** A row of the content browser (the rows after its header): a folder opens (false), a file is chosen and requested (true: the list closes). */
-    bool applyBrowserRow (int row, IInstanceView& v)
+    /** A row of the content browser (the rows after its header): a folder opens (Navigated), a file is chosen and requested (Leaf: the type first, then the file). */
+    PickResult applyBrowserRow (int row, IInstanceView& v)
     {
         const ContentBrowser::Action a = browser_.tap (row + 1);   // the list shows the rows after the header
         if (a == ContentBrowser::Action::Changed)
-            fillBrowserList();
-        else if (a == ContentBrowser::Action::Chosen)
         {
+            fillBrowserList();
+            return PickResult::Navigated;
+        }
+        if (a == ContentBrowser::Action::Chosen)
+        {
+            selectPickedType (v);
             lastChosen_[browser_.kind() - 1] = browser_.chosen();
             v.requestContent (playosc::oscNumber (sel_), browser_.kind(), browser_.chosen());
-            return true;
+            return PickResult::Leaf;
         }
-        return false;
-    }
-    /** The way up of a browser list (its header): true when the list changed, false at the top level or when no browser is open. */
-    bool browserUp()
-    {
-        if (wtMode_ && wtBrowser_.up() == WavetableBrowser::Action::Changed)
-            fillWavetableList();
-        else if (browseMode_)
-        {
-            const std::string leftFolder = browser_.folder();
-            if (browser_.tap (0) == ContentBrowser::Action::Changed)
-                fillBrowserList (leftFolder);
-            else
-                return false;
-        }
-        else
-            return false;
-        return true;
+        return PickResult::None;
     }
     void fillBrowserList (const std::string& focusPath = {})
     {
         // the header (the way up and the path) is the list's own bar, the rows are the ones below the first
         browserTitle_ = browser_.title();
         listData_.header = browserTitle_.c_str();
-        listData_.headerBack = ! browser_.atRoots();
+        listData_.headerBack = true;   // over the roots the way up is the type list
         listData_.allRowsOpenLevel = false;
+        listData_.markOpenRows = true;
         listData_.items = browser_.items() + 1;
         listData_.count = std::max (0, browser_.count() - 1);
         browserRowOpens_.resize (static_cast<size_t> (listData_.count));
@@ -3231,15 +3313,27 @@ private:
         for (int i = 0; i < listData_.count; ++i)
             browserRowOpens_[static_cast<size_t> (i)] = rows[static_cast<size_t> (i + 1)].kind == 1 ? 1 : 0;
         listData_.rowOpensLevel = browserRowOpens_.data();
-        const int cur = browser_.rowOf (! focusPath.empty() ? focusPath : lastChosen_[browser_.kind() - 1]);
-        listData_.current = cur > 0 ? cur - 1 : -1;
+        // the current path: the file loaded last (a file row) and the root or folder that holds it (a row that opens a level), marked only while the list is of the oscillator's own type
+        const std::string& loaded = lastChosen_[browser_.kind() - 1];
+        int mark = -1;
+        if (pickIsCurrentType() && ! loaded.empty())
+            for (int i = 0; i < listData_.count && mark < 0; ++i)
+            {
+                const ContentBrowser::Row& r = rows[static_cast<size_t> (i + 1)];
+                if (r.path == loaded || (r.kind == 1 && loaded.size() > r.path.size() && loaded.compare (0, r.path.size(), r.path) == 0 && loaded[r.path.size()] == '/'))
+                    mark = i;
+            }
+        listData_.current = mark;
+        const int left = browser_.rowOf (focusPath);
+        listData_.focus = left > 0 ? left - 1 : -1;
         showCurrentRow();
     }
 
     /** The page of the list that holds the current row (the list opens there). */
     void showCurrentRow() noexcept
     {
-        nativeListFirst_ = listData_.current > 0 ? listData_.current - listData_.current % nativeui::modboard::kListRows : 0;
+        const int row = listData_.focus >= 0 ? listData_.focus : listData_.current;
+        nativeListFirst_ = row > 0 ? row - row % nativeui::modboard::kListRows : 0;
     }
 
     /** The detail page a page button opens (by the token of its key in osc_spec_page.h). */
@@ -3413,6 +3507,8 @@ private:
         const uint8_t* rowOpensLevel = nullptr;
         const char* const* items = nullptr;
         int count = 0, current = -1;
+        bool markOpenRows = false;   // the current row is marked also when it opens a level (the one SOURCE list: the current type, category, folder)
+        int focus = -1;              // the row whose page opens (-1: the current row's)
     };
     ListData listData_;
     std::vector<uint8_t> browserRowOpens_;
@@ -3445,7 +3541,10 @@ private:
     std::string browserTitle_;
     bool browseMode_ = false;
     WavetableBrowser wtBrowser_;
-    bool wtMode_ = false, subWaveMode_ = false;  // the list is the wavetable browser or Sub waveform picker
+    bool wtMode_ = false, subWaveMode_ = false, typesMode_ = false;  // the list is the wavetable browser, the Sub waveform picker or the type list (level 1)
+    int pickType_ = 0;                                                  // the type whose levels 2 and 3 the source list shows (not written until a final row is touched)
+    char pickTitle_[32] = {};                                           // its name: the title of level 2
+    std::array<const char*, 6> typeNames_ {};                           // level 1: the six type names in the order of nativeui::osc::kTypeChoices
     // the stepping through the files of one category (the arrows of the table cell, the Q knob): the catalogue as it was when the file table was loaded or the browser opened, and where the table is in it
     synthyboy::WavetableCatalogue stepCat_;
     std::string stepPack_, stepFile_, wtLastPack_, wtLastFile_;

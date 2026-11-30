@@ -496,7 +496,7 @@ private:
     // ---- the Play lists (native_play_list.h): one list at a time, in the modulation picker's cells; the data are the page's (the names of a parameter's choices, the LFO names) or the oscillator's
     // source browser (OscUi::openCompactSourceList: the same browsers as the Osc pages' list page)
     /** Every update while the page UI runs: takes one request of the "Play List" handle and opens that list, publishes the open list and takes its gesture; closes it on a final choice, on BACK at the top
-        level, on a preset change, when the Play oscillator changes (and a list of an oscillator field when that field is no longer active: the oscillator was switched off, its type changed), when the
+        level, on a preset change, when the Play oscillator changes (and a list of an oscillator field when that field is no longer active: the oscillator was switched off), when the
         shown LFO changes (the lists of an LFO field) and while a full screen covers the page. true: a list opened or closed. */
     bool updateList (IInstanceView& io, UiStack& stack)
     {
@@ -511,7 +511,6 @@ private:
         }
         if (listCode_ != pl::None
             && (io.stateGeneration() != listPreset_ || sel_[0] != listOsc_
-                || (listCode_ == pl::Source && osc_->typeRaw() != listType_)
                 || (oscFieldOf (listCode_) >= 0 && fieldListParam (listCode_) != listParam_)
                 || (lfoList (listCode_) && uibind::selectedLfo (io) != listLfo_)))
             closeList();
@@ -529,7 +528,7 @@ private:
         namespace n = nativeui::playoscui;
         switch (code)
         {
-            case pl::NoiseSound: case pl::OscType: return n::First;
+            case pl::NoiseSound: return n::First;
             case pl::OscRoute: return n::Route;
             default: return -1;
         }
@@ -552,7 +551,6 @@ private:
         switch (code)
         {
             case pl::NoiseSound: return noise ? osc_->compactFieldParam (n::First) : -1;
-            case pl::OscType: return abc ? osc_->compactFieldParam (n::First) : -1;
             case pl::OscRoute: return abc || noise ? osc_->compactFieldParam (n::Route) : -1;
             case pl::LfoShape: return lfo_->random() ? -1 : lfo_->compactNativeTarget (playenvlfo::Shape);
             case pl::LfoDivision: return lfo_->compactNativeTarget (playenvlfo::Division);
@@ -592,7 +590,7 @@ private:
                 listNames_.assign (pl::envSelectNames(), pl::envSelectNames() + pl::kEnvSelectRows);
                 current = std::clamp (io.playSelection (1), 1, pl::kEnvSelectRows) - 1;
                 break;
-            case pl::NoiseSound: case pl::OscType: case pl::OscRoute:
+            case pl::NoiseSound: case pl::OscRoute:
             case pl::LfoShape: case pl::LfoDivision: case pl::LfoStyle: case pl::LfoSync:
                 listParam_ = fieldListParam (code);
                 if (listParam_ < 0 || ! fieldListNames (code, io, current))
@@ -607,35 +605,19 @@ private:
         listIo_ = &io;
         listPreset_ = io.stateGeneration();
         listOsc_ = sel_[0];
-        listType_ = osc_->typeRaw();
         listLfo_ = uibind::selectedLfo (io);
         listCurrent_ = current;
         list_.restart();
         list_.showRow (current);
     }
-    /** The rows of the list of a field (listParam_) and its current row: the names of the parameter's choices (ui::shownChoice), the Type in the order of its native cell
-        (nativeui::osc::kTypeChoices), the route's seven destinations. false: the parameter has no names for this list. */
+    /** The rows of the list of a field (listParam_) and its current row: the names of the parameter's choices (ui::shownChoice), the route's seven destinations. false: the parameter has no names for this list. */
     bool fieldListNames (int code, IInstanceView& io, int& current)
     {
         namespace pl = nativeui::playlist;
         namespace osc = nativeui::osc;
         const synthyboy::ParamInfo& pi = synthyboy::paramTable()[listParam_];
-        const int raw = static_cast<int> (std::lround (io.param (listParam_)));
         if (pi.choices == nullptr || pi.numChoices < 2)
             return false;
-        if (code == pl::OscType)
-        {
-            constexpr int rows = static_cast<int> (std::size (osc::kTypeChoices));
-            if (pi.numChoices != rows)
-                return false;
-            for (int i = 0; i < rows; ++i)
-            {
-                listNames_.push_back (ui::shownChoice (pi.key, osc::kTypeChoices[i], pi.choices[osc::kTypeChoices[i]]));
-                if (osc::kTypeChoices[i] == raw)
-                    current = i;
-            }
-            return true;
-        }
         if (code == pl::OscRoute && pi.numChoices != osc::kLastRoute + 1)
             return false;
         for (int i = 0; i < pi.numChoices; ++i)
@@ -660,6 +642,7 @@ private:
             data.headerBack = src.headerBack;
             data.allRowsOpenLevel = src.allRowsOpenLevel;
             data.rowOpensLevel = src.rowOpensLevel;
+            data.markOpenRows = src.markOpenRows;
         }
         else
         {
@@ -674,10 +657,10 @@ private:
             {
                 if (source)
                 {
-                    if (osc_->chooseCompactSourceRow (row, io))
-                        osc_->setCompactSourceCurrent (row);
+                    // a type, category or folder row only moves between the levels (nothing is written); a final row wrote the type and the source and is the current row now
+                    osc_->chooseCompactSourceRow (row, io);
                     const auto now = osc_->compactSourceList();
-                    moved = now.count != src.count || header != (now.header != nullptr ? now.header : "");
+                    moved = now.items != src.items || now.count != src.count || header != (now.header != nullptr ? now.header : "");
                 }
                 else
                 {
@@ -690,7 +673,10 @@ private:
         if (close)
             closeList();
         else if (moved)
-            list_.showRow (osc_->compactSourceList().current);
+        {
+            const OscUi::CompactList now = osc_->compactSourceList();
+            list_.showRow (now.focus >= 0 ? now.focus : now.current);
+        }
     }
     /** A row of a flat list: the choice applied through the path of the host writing that value into the field's own handle: the selectors as "Play Osc" / "Play Env" (IInstanceView::setPlaySelection,
         the selector write of setParameter), a compact oscillator field as its native cell (OscUi::applyCompactNativeField: row / (rows - 1), the Type the pictogram index, the route the destination index),
@@ -707,7 +693,7 @@ private:
             case pl::LfoChoose: case pl::LfoStandard: uibind::chooseLfo (io, row + 1); break;
             case pl::OscSelect: io.setPlaySelection (0, row + 1); break;
             case pl::EnvSelect: uibind::chooseEnv (io, row + 1); break;
-            case pl::NoiseSound: case pl::OscType:
+            case pl::NoiseSound:
                 osc_->applyCompactNativeField (io, stack, oscFieldOf (listCode_), value);
                 break;
             case pl::OscRoute:   // the route handle is the destination index 0 .. kLastRoute
@@ -853,7 +839,7 @@ private:
     int listCurrent_ = -1;                 // current choice row of a flat Play list
     IInstanceView* listIo_ = nullptr;      // the instance the list is published to
     uint64_t listPreset_ = 0;
-    int listOsc_ = 0, listType_ = 0, listLfo_ = 0, listParam_ = -1;   // what the list was opened for (a change closes it); the parameter of a choice list
+    int listOsc_ = 0, listLfo_ = 0, listParam_ = -1;   // what the list was opened for (a change closes it); the parameter of a choice list
     std::vector<const char*> listNames_;   // the rows of a flat list (static names: the LFO names, the engine's or choice_names.h's names of the choices)
 };
 

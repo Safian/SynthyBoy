@@ -17,7 +17,7 @@ namespace synthyboy_mpc::nativeui::playlist
 enum Code
 {
     None = 0,
-    Source = 1,        // the source of the shown oscillator A / B / C: wavetable categories and tables, or the roots, folders and files of the content (two levels, like the Osc pages)
+    Source = 1,        // the ONE list of the shown oscillator A .. D (owner, 2026-12-01: TYPE and SOURCE are one dropdown): the six types, then what the type browses (the wavetable categories, the roots and folders of the content, the Sub waveforms), then the tables or files; osc_ui.h "the ONE source list"
     LfoChoose = 2,     // LFO 1 .. 10, RND 1 .. 4 (uibind::chooseLfo (row + 1))
     NoiseSound = 3,    // the nine choices of noise.sample (through the compact Noise "First" item)
     LfoShape = 4,      // the shape of the shown standard LFO (playenvlfo::Shape)
@@ -25,9 +25,8 @@ enum Code
     LfoStandard = 6,   // LFO 1 .. 10 (uibind::chooseLfo (row + 1))
     OscSelect = 7,     // the Play oscillator selector "Play Osc" (Parameter 2676): Oscillator A, B, C, D, Noise (row k = instance k + 1, the value k / 4 the host's Button k of 5 writes)
     EnvSelect = 8,     // the Play envelope selector "Play Env" (Parameter 2677): Env 1 .. 6 (row k = instance k + 1, the value k / 5)
-    OscType = 9,       // the TYPE of the shown oscillator A .. D (compact "First" field, e.g. Parameter 3305): the six types (nativeui::osc::kTypeChoices)
     OscRoute = 10,     // the destination of the shown oscillator A .. D or Noise (compact "Route" field, e.g. Parameter 3304): the seven destinations
-    // 11 and 12 are reserved: they were the Sub wave and the Sub octave lists. The skin's radio Buttons carry the codes by number (numButtonsInGroup 15), so the later codes keep their numbers.
+    // 9 (the TYPE list of the oscillator, now level 1 of Source), 11 and 12 are reserved: they were the TYPE, the Sub wave and the Sub octave lists. The skin's radio Buttons carry the codes by number (numButtonsInGroup 15), so the later codes keep their numbers.
     LfoStyle = 13,     // the style of the shown random LFO (playenvlfo::Style)
     LfoSync = 14,      // the sync mode of the shown random LFO (playenvlfo::Sync); a standard LFO's mode is its HZ / BPM / KEY cells (playenvlfo::StandardSync)
     kLastCode = LfoSync
@@ -56,7 +55,6 @@ inline const char* title (int code) noexcept
         case LfoDivision: return "LFO DIVISION";
         case OscSelect: return "OSCILLATOR";
         case EnvSelect: return "ENVELOPE";
-        case OscType: return "TYPE";
         case OscRoute: return "ROUTE";
         case LfoStyle: return "LFO STYLE";
         case LfoSync: return "LFO SYNC";
