@@ -8530,12 +8530,12 @@
       "version": 1,
       "focussed": {
        "version": 1,
-       "colour": "00000000",
+       "colour": "0",
        "image": ""
       },
       "unfocussed": {
        "version": 1,
-       "colour": "00000000",
+       "colour": "0",
        "image": ""
       }
      },
@@ -8875,12 +8875,12 @@
       "version": 1,
       "focussed": {
        "version": 1,
-       "colour": "00000000",
+       "colour": "0",
        "image": ""
       },
       "unfocussed": {
        "version": 1,
-       "colour": "00000000",
+       "colour": "0",
        "image": ""
       }
      },

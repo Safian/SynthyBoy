@@ -128,6 +128,18 @@ def dim_artwork(image):
     return _dim_artwork(image)
 
 
+def veil_artwork(image):
+    """The off look of a face placed on the Osc page: the page ground (`surface.canvas`) laid over its colour at `opacity.veil`, the picture's own alpha kept
+    (the same veil as `osc_off_veil.png`, the dimmed TRACK button and number box). A colour (r, g, b[, a]) gets the same treatment."""
+    from PIL import Image
+    ground, alpha = rgb("surface.canvas"), opacity("veil") / 255
+    if isinstance(image, tuple):
+        return tuple(round(v * (1 - alpha) + g * alpha) for v, g in zip(image[:3], ground)) + tuple(image[3:])
+    image = image.convert("RGBA")
+    bands = [band.point([round(v * (1 - alpha) + g * alpha) for v in range(256)]) for band, g in zip(image.split()[:3], ground)]
+    return Image.merge("RGBA", (*bands, image.getchannel("A")))
+
+
 def theme_colors(name):
     """Resolve a named C++ graph theme from the shared color token family."""
     result = {}

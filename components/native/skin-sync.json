@@ -129,6 +129,14 @@
           ]
         }
       ]
+    },
+    {
+      "name": "tune",
+      "module": "components.native.tune.tune",
+      "builders": [
+        "build_skin_definitions"
+      ],
+      "target": "skin/defs_osc.json"
     }
   ]
 }

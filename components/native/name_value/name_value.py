@@ -396,6 +396,31 @@ def caption_above_definition(width, skins_dir=None, *, popup=POPUP_NUMBER_MENU, 
             "ignoreMousePresses": False, "disableCoarseDataWheel": False, "componentsData": [focus, face, name, value]}
 
 
+def caption_above_inactive_definition(width, skins_dir=None, *, handle="Data", caption_handle="Caption"):
+    """The read-only face of `caption_above_definition` (`NativeInactive ...`, a disabled oscillator or a Sub's SEM / FIN): no focus ring, no number menu, no touch,
+    the box picture and both texts under the Osc page veil (`style.veil_artwork`); the value text is the status-off grey (`text.status.off`) before the veil."""
+    from components.style import veil_artwork
+    definition = caption_above_definition(width, None, handle=handle, caption_handle=caption_handle)
+    box_h = _style_size("osc.field")["box_height"]
+    filename = f"name_value_box_{width}x{box_h}_disabled.png"
+    if skins_dir:
+        Path(skins_dir).mkdir(parents=True, exist_ok=True)
+        veil_artwork(render_name_value_box_face(width, box_h, radius=get_height_preset(box_h)["radius"])).save(Path(skins_dir) / filename)
+    definition["actions"] = []
+    definition["ignoreMousePresses"] = True
+    definition["disableCoarseDataWheel"] = True
+    definition["componentsData"] = [part for part in definition["componentsData"] if part["componentData"]["type"] != "Focus"]
+    for part in definition["componentsData"]:
+        data = part["componentData"]["data"]
+        if part["componentData"]["name"] == "Face":
+            data["image"] = filename
+        elif part["componentData"]["name"] == "name":
+            data["textStyle"]["colour"] = "ff%02x%02x%02x" % veil_artwork(_style_rgba("text.label")[:3])
+        elif part["componentData"]["name"] == "value":
+            data["textStyle"]["colour"] = "ff%02x%02x%02x" % veil_artwork(_style_rgba("text.status.off")[:3])
+    return definition
+
+
 def create_name_value_entry(
     name,
     kind,
@@ -458,5 +483,6 @@ __all__ = [
     "render_caption_above_preview",
     "build_name_value_definition",
     "caption_above_definition",
+    "caption_above_inactive_definition",
     "create_name_value_entry",
 ]

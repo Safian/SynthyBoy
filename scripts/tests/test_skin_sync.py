@@ -213,6 +213,30 @@ class TestSkinSync(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0, name)
             self.assertIn("Native Keyboard", result.stdout)
 
+    def test_tune_definitions_are_generated(self):
+        text = (self.skin / "defs_osc.json").read_text(encoding="utf-8")
+        for key in ("oscNativeTune", "NativeInactive oscNativeTune", "NativeActive oscNativeTune", "oscNativeTuneField_138", "NativeInactive oscNativeTuneField_138"):
+            self.assertIn(f'"key": "{key}"', text)
+
+    def test_changed_tune_definition_and_pictures_fail(self):
+        from PIL import Image
+        target = self.skin / "defs_osc.json"
+        text = target.read_text(encoding="utf-8")
+        at = text.index('"bounds": "', text.index('"name": "tune_sem_disabled"')) + len('"bounds": "')
+        target.write_text(text[:at] + "9" + text[at:], encoding="utf-8")
+        result = run("--skin-dir", str(self.skin))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("generated", result.stdout)
+        for name in ("tune_track_on_196x56_disabled.png", "name_value_box_138x40_disabled.png"):
+            skin = Path(self.tmp.name) / name
+            shutil.copytree(REPO_ROOT / "skin", skin)
+            image = Image.open(skin / name).convert("RGBA")
+            image.putpixel((0, 0), (1, 2, 3, 255))
+            image.save(skin / name)
+            result = run("--skin-dir", str(skin))
+            self.assertNotEqual(result.returncode, 0, name)
+            self.assertIn(name, result.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

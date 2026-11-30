@@ -1,58 +1,25 @@
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Standalone Oscillator native TUNE block component, SDK definitions, and tab bindings.
+"""The TUNE block of the Osc page: `oscNativeTune` with its caption-above number fields (OCT, SEM, FIN, CRS) and the TRACK button.
 
-Enforces Owner Decisions and Architecture Specifications:
-- Approved Base Layout (1d6a118b):
-  * Outer card dimensions: 278 x 154 px (saves 157 px, -50.5% vs original 311 px).
-  * 32 px fields: 2x2 grid of OCT, SEM, FIN, CRS (125 x 32 px cells).
-  * 4 px vertical and horizontal gaps between fields (0 px hitbox overlap, >= 4 px physical deadband).
-  * Shared bottom row: TRACK toggle button and MORE action button strictly 48 px (125 x 48 px cells).
-- Layout Comparison Support:
-  * 48 px reference (278 x 190 px, 6 px field gap) and 40 px compact (278 x 170 px, 4 px field gap)
-    remain fully supported via parameterization.
-- Clean Component Hierarchy (No Raw Definition Inlining):
-  * The parent TUNE component definition contains regular component entries in componentsData,
-    referencing sharedNativeNameValue for the 4 fields and Button for TRACK and MORE.
-  * Real shared native name-value component:
-    - Short parameter name on the left OUTSIDE the frame (#8fa2c0 on #121930 card background).
-    - ONLY the host-formatted value is inside the framed box (#12182d fill, #1c2651 border).
-    - Touch gesture opens 'fx editor number menu' on the value box.
-- Real Numeric Host Parameter IDs (from docs/params.json, no fictitious 'Parameter oscN.*'):
-  * Osc A (Osc 1): Transpose=14, FIN=15, CRS=1508, TRACK=1509
-  * Osc B (Osc 2): Transpose=38, FIN=39, CRS=1520, TRACK=1521
-  * Osc C (Osc 3): Transpose=62, FIN=63, CRS=1532, TRACK=1533
-- Transposition Route for OCT and SEM:
-  * SEM: maps directly to the semitone Transpose parameter (14, 38, 62).
-  * OCT: maps to the AbcOctave setting (base + OSC_ABC_SETTINGS + abc_oct_slot) where:
-    Osc A slot=3 (source 0), Osc B slot=21 (source 1), Osc C slot=39 (source 2).
-    Preserves signed semitone remainder across octave changes.
-- Proven Native OSC_DETAIL MORE Offset (No Fallback 97):
-  * Navigation offset is proven from shell-mpc/native_osc_detail.h (kNavigation = kKind + kCells)
-    (base + 1 + 3 * count + 0):
-    OSC_DETAIL_MORE_OFFSET = 1 + 3 * OSC_DETAIL_CELLS = 97.
-  * MORE parameter handle: FromGesture/Parameter {base + OSC_DETAIL + 97}.
-  * Strict error handling: If base cannot be resolved from base or param_count,
-    a ValueError is raised. There is NEVER a bogus fallback to 97 (which is filter1.formant.x).
-- Strict Tab Validation (No Fallback to Osc A):
-  * Only ('Osc', 'Osc A', 'Osc B', 'Osc C') are valid oscillator tab names ('Osc' aliases to 'Osc A').
-  * Any unknown tab name raises KeyError immediately; never silently defaults to Osc A.
-- Real SDK Buttons and Renderer-Derived Assets:
-  * TRACK: LED indicator dot button (cyan #45c8f0 when active, #224455 when inactive).
-  * MORE: action button triggering native detail page (oscspec::kMore).
-  * Renderer functions produce exact 125x48 px PNG assets for skin directories.
-- Full Set of Standalone SDK Definitions:
-  * build_standalone_osc_tune_definitions() and register_standalone_osc_tune_definitions()
-    provide both sharedNativeNameValue and oscNativeTune definitions for registration.
-- Strictly NO visible Q-Link numbers, chips, or dedicated number lanes (0 yellow pixels).
+The component is the source of the skin definitions (`oscNativeTuneField_138` and its read-only twin, `oscNativeTune`, `NativeInactive oscNativeTune`,
+`NativeActive oscNativeTune`) and of the pictures they use (`name_value_box_138x40[_disabled].png`, `tune_track_{on,off}_196x{40,56}[_disabled].png`);
+`scripts/sync-skin-from-components.py` writes them (`build_skin_definitions`). The block is laid on the tab: the field places and the TRACK places are
+tokens (`tune.osc_page`). Gates and handles are aliases the instance resolves (`TuneOtherGate`, `TuneSubGate`, `TrackOtherGate`, `TrackWtGate`,
+`Data_<Oct|Sem|Fin|Crs|Track>`, `Caption_<...>`).
+- SEM and FIN have a live field (`TuneOtherGate`) and a read-only twin (`TuneSubGate`: the Sub type has no semitone or fine tune).
+- TRACK: the 40 px button for the sample types (`TrackOtherGate`), the 56 px one at the wavetable place (`TrackWtGate`) and a veiled disabled one (`TuneSubGate`);
+  the read-only faces (`style.veil_artwork`) are the same veil as `osc_off_veil.png`.
+- `render_tune_card` / `render_catalog` draw the older compact catalogue card (preview only).
 """
 
+import copy
 from pathlib import Path
 
 from components.native.button.button import button, shaded_box
 from components.native.name_value import name_value
 from components.native.selector.selector import save_png_filter0
-from components.native.name_value.name_value import create_name_value_entry, get_height_preset
+from components.native.name_value.name_value import get_height_preset
 from components.style import (
     argb as _style_argb,
     color as _style_color,
@@ -81,21 +48,6 @@ DEFAULT_BOX_WIDTH = _style_size('name_value.box.width')
 DEFAULT_FIELD_HEIGHT = _style_size('tune.field.height')
 DEFAULT_FIELD_GAP = _style_size('gap.field')
 DEFAULT_BTN_HEIGHT = _style_size('height.medium')
-
-# Host parameter offset constants (shell-mpc/native_ui_params.h)
-HOST_EXTRAS = 82
-
-
-def native_base_index(param_count):
-    return param_count + HOST_EXTRAS
-
-
-OSC_ABC_SETTINGS = 292
-OSC_DETAIL = 629
-OSC_DETAIL_CELLS = 32
-
-# Native detail navigation offsets proven from shell-mpc/native_osc_detail.h
-
 
 POPUP_NUMBER_MENU = name_value.POPUP_NUMBER_MENU
 
@@ -240,190 +192,107 @@ def _header_label(name, text, rect):
     }
 
 
-def build_standalone_osc_tune_definition(
-    component_name="oscNativeTune",
-    rect=None,
-    skins_dir=None,
-    *,
-    field_h=DEFAULT_FIELD_HEIGHT,
-    field_gap=DEFAULT_FIELD_GAP,
-    btn_gap=None,
-    btn_h=DEFAULT_BTN_HEIGHT,
-    name_value_kind="sharedNativeNameValue",
-    with_face_art=True,
-    with_button_art=True,
-):
-    """Build the Akai MPC native component definition dictionary for the compact TUNE block."""
-    col_w = DEFAULT_COL_WIDTH
-    gap_x = _style_size('tune.build_standalone_osc_tune_definition.gap.x')
-    gap_y = field_gap
-    gap_b = field_gap if btn_gap is None else btn_gap
+def _osc_track_filename(active, width, height, disabled=False):
+    return f"tune_track_{'on' if active else 'off'}_{width}x{height}{'_disabled' if disabled else ''}.png"
 
-    x0 = _style_size('tune.build_standalone_osc_tune_definition.x0')
-    x1 = x0 + col_w + gap_x
 
-    y_r1 = _style_size('tune.build_standalone_osc_tune_definition.y.r1')
-    y_r2 = y_r1 + field_h + gap_y
-    y_r3 = y_r2 + field_h + gap_b
+def write_osc_track_art(skins_dir):
+    """The TRACK button pictures of the Osc page (196 x 40 and 196 x 56, on / off, and their veiled `_disabled` twins) at osc.font_em.dial_value."""
+    from components.style import veil_artwork
+    page = _style_size("tune.osc_page")
+    font_em = _style_size("osc.font_em")["dial_value"]
+    path = Path(skins_dir)
+    path.mkdir(parents=True, exist_ok=True)
+    for height in (page["track_height"], page["track_wt_height"]):
+        for active in (True, False):
+            face = render_tune_track_button(active, page["track_width"], height, font_em=font_em)
+            save_png_filter0(face, path / _osc_track_filename(active, page["track_width"], height))
+            save_png_filter0(veil_artwork(face), path / _osc_track_filename(active, page["track_width"], height, True))
 
-    card_h = y_r3 + btn_h + _style_size('tune.build_standalone_osc_tune_definition.card.h')
-    if rect is None:
-        rect = (*STANDALONE_OSC_TUNE_RECT[:2], DEFAULT_CARD_WIDTH, card_h)
 
-    bg_unfocused = {"version": 1, "colour": _style_native_color("transparent"), "image": ""}
-    bg_focused = bg_unfocused.copy()
-
-    if skins_dir:
-        write_tune_assets(skins_dir, field_h=field_h, box_width=DEFAULT_BOX_WIDTH)
-
-    children = []
-
-    # 1. Header label "TUNE"
-    children.append(_header_label("HeaderTune", "TUNE", (_style_size('tune.build_standalone_osc_tune_definition._header_label'), _style_size('tune.build_standalone_osc_tune_definition._header_label.offset1'), _style_size('tune.build_standalone_osc_tune_definition._header_label.offset2'), _style_size('tune.build_standalone_osc_tune_definition._header_label.offset3'))))
-
-    # 2. 2x2 Grid of regular native name-value child entries
-    children.append(
-        create_name_value_entry(
-            name="tune_oct",
-            kind=name_value_kind,
-            rect=(x0, y_r1, col_w, field_h),
-            data_handle="Data_Oct",
-            caption_handle="Caption_Oct",
-            focus="Yes",
-        )
-    )
-    children.append(
-        create_name_value_entry(
-            name="tune_sem",
-            kind=name_value_kind,
-            rect=(x1, y_r1, col_w, field_h),
-            data_handle="Data_Sem",
-            caption_handle="Caption_Sem",
-            focus="Yes",
-        )
-    )
-    children.append(
-        create_name_value_entry(
-            name="tune_fin",
-            kind=name_value_kind,
-            rect=(x0, y_r2, col_w, field_h),
-            data_handle="Data_Fin",
-            caption_handle="Caption_Fin",
-            focus="Yes",
-        )
-    )
-    children.append(
-        create_name_value_entry(
-            name="tune_crs",
-            kind=name_value_kind,
-            rect=(x1, y_r2, col_w, field_h),
-            data_handle="Data_Crs",
-            caption_handle="Caption_Crs",
-            focus="Yes",
-        )
-    )
-
-    # 3. Row 3: TRACK button (strictly 48 px high; MORE removed)
-    on_img = TRACK_ON_IMAGE if with_button_art else None
-    off_img = TRACK_OFF_IMAGE if with_button_art else None
-    children.append(
-        button(
-            "tune_track",
-            (x0, y_r3, col_w, btn_h),
-            on_img or "",
-            off_img or "",
-            remaps=(("Data", "Data_Track"),),
-        )
-    )
-
+def _tune_field(name, rect, suffix, kind, *, gates=(), focus="Yes"):
+    bounds = {"version": 2 if gates else 1, "acceptsHWFocus": focus, "showWhenDataModelInvalid": "Show", "whenVisible": "Always",
+              "boundsType": "Absolute", "bounds": " ".join(map(str, rect))}
+    if gates:
+        bounds["additionalInvalidatingHandles"] = list(gates)
     return {
         "version": 2,
-        "actions": [],
-        "backgroundData": {
-            "version": 1,
-            "focussed": bg_focused,
-            "unfocussed": bg_unfocused,
-        },
-        "ignoreMousePresses": False,
-        "disableCoarseDataWheel": False,
-        "componentsData": children,
+        "componentData": {"version": 1, "name": name, "type": kind, "data": {"version": 1, "handleName": "Data"}},
+        "handle remapping": {"version": 1, "map": [{"key": "Data", "value": f"Data_{suffix}"}, {"key": "Caption", "value": f"Caption_{suffix}"}]},
+        "bounds": bounds,
     }
 
 
-def build_standalone_osc_tune_definitions(
-    component_name="oscNativeTune",
-    name_value_kind="sharedNativeNameValue",
-    skins_dir=None,
-    *,
-    field_h=DEFAULT_FIELD_HEIGHT,
-    field_gap=DEFAULT_FIELD_GAP,
-    btn_gap=None,
-    btn_h=DEFAULT_BTN_HEIGHT,
-    box_width=DEFAULT_BOX_WIDTH,
-    with_face_art=True,
-    with_button_art=True,
-):
-    """Build the complete, self-contained set of SDK component definitions required for the TUNE block."""
-    defs = {}
-    if skins_dir and with_button_art:
-        _write_tune_button_assets(skins_dir)
-
-    nv_def = build_name_value_definition(
-        name=name_value_kind,
-        rect=(0, 0, DEFAULT_COL_WIDTH, field_h),
-        skins_dir=skins_dir,
-        box_width=box_width,
-        handle="Data",
-        caption_handle="Caption",
-        with_face_art=with_face_art,
-    )
-    defs[name_value_kind] = nv_def
-
-    tune_def = build_standalone_osc_tune_definition(
-        component_name=component_name,
-        skins_dir=None,
-        field_h=field_h,
-        field_gap=field_gap,
-        btn_gap=btn_gap,
-        btn_h=btn_h,
-        name_value_kind=name_value_kind,
-        with_face_art=with_face_art,
-        with_button_art=with_button_art,
-    )
-    defs[component_name] = tune_def
-    return defs
+def _field_kinds():
+    width = _style_size("tune.osc_page")["field_width"]
+    return f"oscNativeTuneField_{width}", f"NativeInactive oscNativeTuneField_{width}"
 
 
-def register_standalone_osc_tune_definitions(
-    ctx,
-    component_name="oscNativeTune",
-    name_value_kind="sharedNativeNameValue",
-    *,
-    field_h=DEFAULT_FIELD_HEIGHT,
-    field_gap=DEFAULT_FIELD_GAP,
-    btn_gap=None,
-    btn_h=DEFAULT_BTN_HEIGHT,
-    box_width=DEFAULT_BOX_WIDTH,
-    with_face_art=True,
-    with_button_art=True,
-):
-    """Register all required TUNE SDK definitions into an MPC skin extras context."""
-    skins_dir = getattr(ctx, "skins_dir", None)
-    defs = build_standalone_osc_tune_definitions(
-        component_name=component_name,
-        name_value_kind=name_value_kind,
-        skins_dir=skins_dir,
-        field_h=field_h,
-        field_gap=field_gap,
-        btn_gap=btn_gap,
-        btn_h=btn_h,
-        box_width=box_width,
-        with_face_art=with_face_art,
-        with_button_art=with_button_art,
-    )
-    for name, definition in defs.items():
-        ctx.add_component_definition(name, definition)
-    return defs
+def build_osc_tune_definition(skins_dir=None):
+    """`oscNativeTune`: the TUNE block of the Osc page, laid on the tab (the owner of the page places ONE instance at 0 0). OCT and CRS always;
+    SEM and FIN as a live field (`TuneOtherGate`) and a read-only twin (`TuneSubGate`, the Sub type has no semitone / fine tune); three TRACK buttons:
+    the 40 px one for the sample types (`TrackOtherGate`), the 56 px one for the wavetable place (`TrackWtGate`) and a disabled 56 px one (`TuneSubGate`).
+    The aliases `Data_<OCT|SEM|FIN|CRS|Track>` / `Caption_<...>` are resolved by the instance of the block."""
+    page = _style_size("tune.osc_page")
+    (x0, x1), (y0, y1), width, height = page["field_x"], page["field_y"], page["field_width"], _style_size("osc.field")["caption_height"] + _style_size("osc.field")["box_height"]
+    live, inactive = _field_kinds()
+    if skins_dir:
+        write_osc_track_art(skins_dir)
+    track_w = page["track_width"]
+    track_remap = (("Data", "Data_Track"),)
+    children = [
+        _tune_field("tune_oct", (x0, y0, width, height), "Oct", live),
+        _tune_field("tune_sem", (x1, y0, width, height), "Sem", live, gates=("TuneOtherGate",)),
+        _tune_field("tune_sem_disabled", (x1, y0, width, height), "Sem", inactive, gates=("TuneSubGate",), focus="No"),
+        _tune_field("tune_fin", (x0, y1, width, height), "Fin", live, gates=("TuneOtherGate",)),
+        _tune_field("tune_fin_disabled", (x0, y1, width, height), "Fin", inactive, gates=("TuneSubGate",), focus="No"),
+        _tune_field("tune_crs", (x1, y1, width, height), "Crs", live),
+        button("tune_track", (page["track_x"], page["track_y"], track_w, page["track_height"]),
+               _osc_track_filename(True, track_w, page["track_height"]), _osc_track_filename(False, track_w, page["track_height"]),
+               remaps=track_remap, gates=("TrackOtherGate",)),
+        button("tune_track_wt", (page["track_x"], page["track_wt_y"], track_w, page["track_wt_height"]),
+               _osc_track_filename(True, track_w, page["track_wt_height"]), _osc_track_filename(False, track_w, page["track_wt_height"]),
+               remaps=track_remap, gates=("TrackWtGate",)),
+        button("tune_track_disabled", (page["track_x"], page["track_wt_y"], track_w, page["track_wt_height"]),
+               _osc_track_filename(True, track_w, page["track_wt_height"], True), _osc_track_filename(False, track_w, page["track_wt_height"], True),
+               remaps=track_remap, gates=("TuneSubGate",)),
+    ]
+    children[-1]["bounds"]["acceptsHWFocus"] = "No"
+    background = {"version": 1, "colour": _style_native_color("transparent"), "image": ""}
+    return {"version": 2, "actions": [], "backgroundData": {"version": 1, "focussed": dict(background), "unfocussed": dict(background)},
+            "ignoreMousePresses": True, "disableCoarseDataWheel": False, "componentsData": children}
+
+
+def build_osc_tune_inactive_definition(definition):
+    """`NativeInactive oscNativeTune`: the read-only face of the block (no coarse wheel, no focus, the fields' read-only twins, the veiled TRACK pictures)."""
+    live, inactive = _field_kinds()
+    twin = copy.deepcopy(definition)
+    twin["disableCoarseDataWheel"] = True
+    for item in twin["componentsData"]:
+        item["bounds"]["acceptsHWFocus"] = "No"
+        data = item["componentData"]["data"]
+        if item["componentData"]["type"] == live:
+            item["componentData"]["type"] = inactive
+        for key in ("onImage", "offImage"):
+            if key in data and not data[key].endswith("_disabled.png"):
+                data[key] = data[key].replace(".png", "_disabled.png")
+    return twin
+
+
+def build_skin_definitions(skins_dir):
+    """The definitions the skin carries for the TUNE block, with their pictures: the caption-above number field (name_value recipe, live and read-only),
+    `oscNativeTune` and its `NativeInactive` / `NativeActive` faces; the TRACK and number box pictures are written into `skins_dir`."""
+    from components.native.level.level import native_active_definition
+    width = _style_size("tune.osc_page")["field_width"]
+    live, inactive = _field_kinds()
+    tune = build_osc_tune_definition(skins_dir)
+    return {
+        live: name_value.caption_above_definition(width, skins_dir),
+        inactive: name_value.caption_above_inactive_definition(width, skins_dir),
+        "oscNativeTune": tune,
+        "NativeInactive oscNativeTune": build_osc_tune_inactive_definition(tune),
+        "NativeActive oscNativeTune": native_active_definition("NativeInactive oscNativeTune", "oscNativeTune"),
+    }
 
 
 def render_tune_card(
@@ -519,9 +388,10 @@ __all__ = [
     "STANDALONE_OSC_TUNE_RECT",
     "TRACK_OFF_IMAGE",
     "TRACK_ON_IMAGE",
-    "build_standalone_osc_tune_definition",
-    "build_standalone_osc_tune_definitions",
-    "register_standalone_osc_tune_definitions",
+    "build_osc_tune_definition",
+    "build_osc_tune_inactive_definition",
+    "build_skin_definitions",
+    "write_osc_track_art",
     "render_catalog",
     "render_tune_card",
     "render_tune_track_button",
