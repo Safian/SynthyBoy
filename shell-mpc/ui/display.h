@@ -291,6 +291,19 @@ inline void draw (gpu::SceneBuilder& sb, const Rect& r, const Data& d, bool cach
         int mainFirst = -1;
         const float pos = std::clamp (d.pos, 0.0f, 1.0f);
 
+        // The curves are CLIPPED at the frame, not flattened at the plot area: a row is only bounded to a margin around the frame (a frame of a table may be many times taller than the current wave),
+        // and everything below is scissored to the inside of the frame. A curve that leaves the frame at the top or at the bottom is cut there, and the fill between it and its baseline runs to the
+        // frame edge exactly where the curve leaves (the same at the top as at the bottom). Flattening the rows at the plot edge moved the curve and its fill away from the frame, and the fill of a
+        // curve that was bounded at the top ended at the plot's top row instead of the frame's.
+        constexpr float kRowMargin = 32.0f;
+        const float rowLo = static_cast<float> (r.y) - kRowMargin, rowHi = static_cast<float> (r.bottom()) + kRowMargin;
+        const auto rowOf = [rowLo, rowHi] (float row) { return std::clamp (row, rowLo, rowHi); };
+        std::optional<gpu::ScopedClip> frameClip;
+        {
+            const Rect inner = r.inset (1);
+            frameClip.emplace (sb, static_cast<float> (inner.x), static_cast<float> (inner.y), static_cast<float> (inner.right()), static_cast<float> (inner.bottom()));
+        }
+
         // the waterfall's geometry (only when it is shown) and the place of the current wave: its 2D place (full width, centred) moved to its depth place by the waterfall's weight
         const float plotHeight = bottom - top;
         float baseline = 0.0f, waveScale3d = 0.0f;
@@ -330,7 +343,7 @@ inline void draw (gpu::SceneBuilder& sb, const Rect& r, const Data& d, bool cach
         const auto drawMain = [&]
         {
             for (int j = 0; j < m; ++j)
-                rows[j] = std::clamp (mainY - mainRows[j] * mainAmp, top + 1.0f, bottom - 1.0f);
+                rows[j] = rowOf (mainY - mainRows[j] * mainAmp);
             mainFirst = sb.curve (rows, m, mainX, mainW);
             sb.fill (mainY, dt::a (rgb (d.colour), static_cast<int> (std::lround (lr (50.0f, static_cast<float> (std::min (255, T.wave3dFillAlpha * 3 / 2)), kF)))));
             dt::glowLine (sb, mainX0, mainX1, st, T.curve * 0.5f + mainBoost, 255, false);
@@ -356,7 +369,7 @@ inline void draw (gpu::SceneBuilder& sb, const Rect& r, const Data& d, bool cach
                 const int fx = ix, fw = iw;                                                                  // the stack frames cover the same x range as the current wave in 2D
                 const float fx0 = x0, fx1 = x1;
                 for (int j = 0; j < m; ++j)
-                    rows[j] = std::clamp (fy - smoothed[j] * famp, top + 1.0f, bottom - 1.0f);   // a frame of the table that is taller than the main cycle stays in the display (it flattens at the edge)
+                    rows[j] = rowOf (fy - smoothed[j] * famp);   // a frame of the table that is taller than the main cycle runs out of the frame and is clipped there
                 const int fr = sb.curve (rows, m, fx, fw);
                 if (lit > 0.05f)
                     addLit (fr, m, fx, fw, lit * kS);
@@ -385,7 +398,7 @@ inline void draw (gpu::SceneBuilder& sb, const Rect& r, const Data& d, bool cach
                 const float side = (k % 2 == 1 ? 1.0f : -1.0f) * static_cast<float> ((k + 1) / 2) / static_cast<float> ((v + 1) / 2);
                 const float yOff = side * (0.005f + 0.015f * d.detune) * plotHeight;   // a fraction of the plot's height, so the spread scales with the display
                 for (int j = 0; j < m; ++j)
-                    rows[j] = std::clamp (mainY + yOff - mainRows[j] * mainAmp, top + 1.0f, bottom - 1.0f);
+                    rows[j] = rowOf (mainY + yOff - mainRows[j] * mainAmp);
                 sb.curve (rows, m, mainX, mainW);
                 dt::paintLine (sb, mainX0, mainX1, st, 255);
                 sb.style (1.0f, false);
@@ -429,7 +442,7 @@ inline void draw (gpu::SceneBuilder& sb, const Rect& r, const Data& d, bool cach
                 for (int j = 0; j < pts; ++j)
                 {
                     const int sj = std::min (m - 1, j * stride);
-                    rows[j] = std::clamp (y0p - smoothed[sj] * famp, top + 1.0f, bottom - 1.0f);
+                    rows[j] = rowOf (y0p - smoothed[sj] * famp);
                 }
                 const int fr = sb.curve (rows, pts, fx, fw);
                 const uint32_t frameCol = rgb (theme::mix (d.colour, T.flow[3], z));
@@ -457,6 +470,7 @@ inline void draw (gpu::SceneBuilder& sb, const Rect& r, const Data& d, bool cach
         if (! mainDrawn)
             drawMain();
         sb.paintOff();
+        frameClip.reset();   // the light below is bounded by the display rectangle itself
         // the light: the main curve and the lit frames drawn into the bloom layer (a quarter of the size), blurred, added over the picture inside the display: one cheap pass for all the lines
         if (T.backGlow > 0.0f && theme::D().glow && mainFirst >= 0)
         {
