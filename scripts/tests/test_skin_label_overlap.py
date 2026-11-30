@@ -198,7 +198,7 @@ class TestSkinLabelOverlap(unittest.TestCase):
         for obsolete in ("nativeListModal", "oscNativeList", "nativeListRow_640x72", "modNative_list_1200x56"):
             self.assertNotIn(obsolete, defs)
 
-        row_def = defs["nativeListRow_426x72"]
+        row_def = defs["nativeListRow_426x62"]
         self.assertEqual(row_def["actions"][0]["onAction"], "Enter Pressed")
         self.assertEqual(row_def["actions"][0]["handler"], "Toggle Switch")
         row_children = [c["componentData"] for c in row_def["componentsData"]]
@@ -220,18 +220,50 @@ class TestSkinLabelOverlap(unittest.TestCase):
 
         names = [c["componentData"]["name"] for c in children]
         self.assertEqual(names, ["overlay", "panel", "Title", "Title Deeper", "Back Arrow",
-                                 "Row 1", "Row 2", "Row 3", "Row 4", "Row 5", "Row 6", "Row 7",
+                                 "Row 1", "Row 2", "Row 3", "Row 4", "Row 5", "Row 6", "Row 7", "Row 8", "Row 9",
                                  "PREVIOUS", "NEXT"])
-        for k in range(7):
+        # nine rows of 62 px (owner, 2026-12-01): rows 1..7 keep their Parameter numbers, rows 8 and 9 sit in the appended host cells 4052..4059
+        gate_of = lambda k: 3558 + k if k < 7 else 4058 + (k - 7)
+        current_of = lambda k: 4045 + k if k < 7 else 4052 + (k - 7)
+        arrow_of = lambda k: 3985 + k if k < 7 else 4054 + (k - 7)
+        data_of = lambda k: 3545 + k if k < 7 else 4056 + (k - 7)
+        for k in range(9):
             row_entry = children[5 + k]
-            self.assertEqual(row_entry["componentData"]["type"], "nativeListRow_426x72")
-            self.assertEqual(row_entry["bounds"]["bounds"], f"0 {174 + 72 * k} 426 72")
+            self.assertEqual(row_entry["componentData"]["type"], "nativeListRow_426x62")
+            self.assertEqual(row_entry["bounds"]["bounds"], f"0 {174 + 62 * k} 426 62")
             self.assertEqual(row_entry["bounds"]["acceptsHWFocus"], "Yes")
-            self.assertEqual(row_entry["bounds"]["additionalInvalidatingHandles"], [f"IndexedEnabling/1/2/Parameter {3558 + k}"])
+            self.assertEqual(row_entry["bounds"]["additionalInvalidatingHandles"], [f"IndexedEnabling/1/2/Parameter {gate_of(k)}"])
             rmap = {m["key"]: m["value"] for m in row_entry["handle remapping"]["map"]}
-            self.assertEqual(rmap["Current"], f"IndexedEnabling/1/2/Parameter {4045 + k}")
-            self.assertEqual(rmap["Arrow"], f"IndexedEnabling/1/2/Parameter {3985 + k}")
-        for nav_idx in (4, 12, 13):
+            self.assertEqual(rmap["Current"], f"IndexedEnabling/1/2/Parameter {current_of(k)}")
+            self.assertEqual(rmap["Arrow"], f"IndexedEnabling/1/2/Parameter {arrow_of(k)}")
+            self.assertEqual(rmap["Data"], f"FromGesture/Parameter {data_of(k)}")
+        self.assertEqual(children[5 + 8]["bounds"]["bounds"], "0 670 426 62")   # row 9 ends at y 732
+        # the pager is ONE row at y 732..794 styled like the rows (62 px, text 44, same touch behaviour); PREVIOUS left with a left arrow, NEXT right with a right arrow, each its own gate
+        for index, (key, bounds, text, just, image, data, gate) in zip((14, 15), (
+                ("nativeListPagerPrevious_262x62", "0 732 262 62", "PREVIOUS", "left verticallyCentred", "native_list_row_arrow_left.png", 3553, 3993),
+                ("nativeListPagerNext_164x62", "262 732 164 62", "NEXT", "right verticallyCentred", "native_list_row_arrow.png", 3554, 3994))):
+            entry = children[index]
+            self.assertEqual(entry["componentData"]["type"], key)
+            self.assertEqual(entry["bounds"]["bounds"], bounds)
+            self.assertGreaterEqual(int(bounds.split()[2]), 56)
+            self.assertGreaterEqual(int(bounds.split()[3]), 56)
+            self.assertEqual(entry["bounds"]["acceptsHWFocus"], "Yes")
+            self.assertEqual(entry["bounds"]["additionalInvalidatingHandles"], [f"IndexedEnabling/1/2/Parameter {gate}"])
+            self.assertEqual({m["key"]: m["value"] for m in entry["handle remapping"]["map"]}, {"Data": f"FromGesture/Parameter {data}"})
+            pager = defs[key]
+            self.assertEqual(pager["actions"][0]["handler"], "Toggle Switch")
+            parts = {c["componentData"]["name"]: c for c in pager["componentsData"]}
+            self.assertEqual(list(parts), ["Focus", "Text", "Arrow", "Tap"])
+            label = parts["Text"]["componentData"]["data"]
+            self.assertEqual((label["type"], label["text"], label["textStyle"]["font"]["height"], label["textStyle"]["justification"]), ("Text", text, 44.0, just))
+            self.assertEqual(parts["Arrow"]["componentData"]["data"]["image"], image)
+            self.assertEqual(parts["Tap"]["componentData"]["data"]["onImage"], "native_button_hit.png")
+            self.assertEqual(parts["Tap"]["bounds"]["bounds"], f"0 0 {bounds.split()[2]} 62")
+            self.assertTrue((ROOT / "skin" / image).exists())
+        for gone in ("native_action_b807511dedf7f804b560.png", "native_action_7968786b3e2720a2d176.png"):
+            self.assertFalse((ROOT / "skin" / gone).exists())
+        self.assertEqual(Image.open(ROOT / "skin" / "osc_warp_row_selection.png").size, (426, 62))
+        for nav_idx in (4,):
             self.assertEqual(children[nav_idx]["bounds"]["acceptsHWFocus"], "Yes")
 
         sel_im = Image.open(ROOT / "skin" / "osc_warp_row_selection.png")
