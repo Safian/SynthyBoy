@@ -29,7 +29,7 @@ constexpr double kPi = 3.14159265358979323846;
 constexpr float kTwoPi = 6.28318530717958647692f;
 constexpr float kOutputScale = 1.0f / 1.5f; // the sum of the squared Hann windows at a quarter overlap
 
-float hannAt (int n) noexcept
+const float* hannTable() noexcept
 {
     static const struct Table
     {
@@ -40,8 +40,10 @@ float hannAt (int n) noexcept
                 w[i] = static_cast<float> (0.5 - 0.5 * std::cos (2.0 * kPi * i / kFftSize));
         }
     } table;
-    return table.w[n];
+    return table.w;
 }
+
+float hannAt (int n) noexcept { return hannTable()[n]; }
 
 float wrapPi (float x) noexcept
 {
@@ -91,20 +93,43 @@ void Fft::run (float* re, float* im, bool inverse) const noexcept
             std::swap (im[i], im[j]);
         }
     }
-    for (int len = 2; len <= kFftSize; len <<= 1)
+    // Stage len == 2: twiddle is exact (1, 0), zero multiplications.
+    for (int start = 0; start < kFftSize; start += 2)
     {
-        const int half = len >> 1, step = kFftSize / len;
+        const float ra = re[start], ia = im[start], rb = re[start + 1], ib = im[start + 1];
+        re[start] = ra + rb;
+        im[start] = ia + ib;
+        re[start + 1] = ra - rb;
+        im[start + 1] = ia - ib;
+    }
+    int step = kFftSize >> 2;
+    for (int len = 4; len <= kFftSize; len <<= 1, step >>= 1)
+    {
+        const int half = len >> 1;
         for (int start = 0; start < kFftSize; start += len)
-            for (int k = 0; k < half; ++k)
+        {
+            // k == 0: twiddle is exact (1, 0)
             {
-                const float wr = cosTable_[k * step], wi = inverse ? -sinTable_[k * step] : sinTable_[k * step];
-                const int a = start + k, b = a + half;
-                const float tr = re[b] * wr - im[b] * wi, ti = re[b] * wi + im[b] * wr;
-                re[b] = re[a] - tr;
-                im[b] = im[a] - ti;
-                re[a] += tr;
-                im[a] += ti;
+                const int b = start + half;
+                const float ra = re[start], ia = im[start], rb = re[b], ib = im[b];
+                re[start] = ra + rb;
+                im[start] = ia + ib;
+                re[b] = ra - rb;
+                im[b] = ia - ib;
             }
+            int tw = step;
+            for (int k = 1; k < half; ++k, tw += step)
+            {
+                const float wr = cosTable_[tw], wi = inverse ? -sinTable_[tw] : sinTable_[tw];
+                const int a = start + k, b = a + half;
+                const float ra = re[a], ia = im[a], rb = re[b], ib = im[b];
+                const float tr = rb * wr - ib * wi, ti = rb * wi + ib * wr;
+                re[b] = ra - tr;
+                im[b] = ia - ti;
+                re[a] = ra + tr;
+                im[a] = ia + ti;
+            }
+        }
     }
     if (inverse)
         for (int i = 0; i < kFftSize; ++i)
@@ -138,6 +163,10 @@ bool Analysis::build (const SampleView& sample)
     data_.assign (static_cast<size_t> (channels_) * static_cast<size_t> (frames_) * 3u * kBins, 0.0f);
 
     const Fft& fft = Fft::instance();
+    const float* const hann = hannTable();
+    constexpr float kBinPhaseStep = kTwoPi * (1.0f / static_cast<float> (kFftSize));
+    constexpr float kInvHop = 1.0f / static_cast<float> (kHop);
+    static constexpr float kQuarterTurns[4] = { 0.0f, 0.25f * kTwoPi, 0.5f * kTwoPi, 0.75f * kTwoPi };
     std::vector<float> re (kFftSize), im (kFftSize);
     for (int ch = 0; ch < channels_; ++ch)
     {
@@ -148,7 +177,7 @@ bool Analysis::build (const SampleView& sample)
             for (int n = 0; n < kFftSize; ++n)
             {
                 const int64_t at = start + n;
-                re[static_cast<size_t> (n)] = at >= 0 && at < sample.numFrames ? source[at] * hannAt (n) : 0.0f;
+                re[static_cast<size_t> (n)] = at >= 0 && at < sample.numFrames ? source[at] * hann[n] : 0.0f;
                 im[static_cast<size_t> (n)] = 0.0f;
             }
             fft.forward (re.data(), im.data());
@@ -158,13 +187,14 @@ bool Analysis::build (const SampleView& sample)
             const float* prev = t > 0 ? data_.data() + offset (ch, t - 1) + kBins : nullptr;
             for (int k = 0; k < kBins; ++k)
             {
-                m[k] = std::sqrt (re[static_cast<size_t> (k)] * re[static_cast<size_t> (k)] + im[static_cast<size_t> (k)] * im[static_cast<size_t> (k)]);
-                ph[k] = std::atan2 (im[static_cast<size_t> (k)], re[static_cast<size_t> (k)]);
-                const float nominal = kTwoPi * static_cast<float> (k) / kFftSize;
+                const float rk = re[static_cast<size_t> (k)], ik = im[static_cast<size_t> (k)];
+                m[k] = std::sqrt (rk * rk + ik * ik);
+                ph[k] = std::atan2 (ik, rk);
+                const float nominal = kBinPhaseStep * static_cast<float> (k);
                 if (prev != nullptr)
                 {
-                    const float expected = nominal * kHop;
-                    fq[k] = nominal + wrapPi (ph[k] - prev[k] - expected) / kHop;
+                    // kHop / kFftSize == 1/4, so nominal * kHop mod 2*pi is exact (k & 3) * (pi / 2): avoids up to 256 while-loop wraps and float32 cancellation at Nyquist.
+                    fq[k] = nominal + wrapPi (ph[k] - prev[k] - kQuarterTurns[k & 3]) * kInvHop;
                 }
                 else
                     fq[k] = nominal;
@@ -232,11 +262,12 @@ void buildFilterGains (float* gains, const float* x, const float* y, int numPoin
         return;
     }
     const float offset = std::max (-1.0f, std::min (1.0f, shift)) * 0.5f;
-    int segment = 0;
+    static const double kInvLog1000 = 1.0 / std::log (1000.0);
+    int segment = 0; // pos is non-decreasing with k, so the walk is O(kBins + numPoints)
     for (int k = 0; k < kBins; ++k)
     {
         const double f = std::max (20.0, static_cast<double> (k) * binHz);
-        const float pos = std::min (1.0f, std::max (0.0f, static_cast<float> (std::log (f / 20.0) / std::log (1000.0)))) - offset;
+        const float pos = std::min (1.0f, std::max (0.0f, static_cast<float> (std::log (f * 0.05) * kInvLog1000))) - offset;
         float value;
         if (pos <= x[0])
             value = y[0];
@@ -244,7 +275,6 @@ void buildFilterGains (float* gains, const float* x, const float* y, int numPoin
             value = y[numPoints - 1];
         else
         {
-            segment = 0;
             while (segment + 1 < numPoints - 1 && pos > x[segment + 1])
                 ++segment;
             const float span = x[segment + 1] - x[segment];
@@ -386,24 +416,49 @@ float applyWarp (int w, float a, float v, float* m, float* f, float* tm, float* 
         }
         case Warp::detune:
         {
-            for (int k = 1; k < kBins; ++k)
+            // Bin hashes depend only on k: precomputed once (saves 1024 sinf + 1024 floorf per frame, bit-identical).
+            static const struct DetuneTable
             {
-                float s = std::sin (static_cast<float> (k) * 12.9898f) * 43758.5453f;
-                s -= std::floor (s);
-                f[k] *= std::exp2 (a * (0.3f + 0.7f * v) * (2.0f * s - 1.0f) * 50.0f / 1200.0f);
-            }
+                float r[kBins];
+                DetuneTable() noexcept
+                {
+                    r[0] = 0.0f;
+                    for (int k = 1; k < kBins; ++k)
+                    {
+                        float s = std::sin (static_cast<float> (k) * 12.9898f) * 43758.5453f;
+                        s -= std::floor (s);
+                        r[k] = 2.0f * s - 1.0f;
+                    }
+                }
+            } tab;
+            const float scale = a * (0.3f + 0.7f * v) * (50.0f / 1200.0f);
+            for (int k = 1; k < kBins; ++k)
+                f[k] *= std::exp2 (scale * tab.r[k]);
             break;
         }
         case Warp::shepardNarrow:
         case Warp::shepardFilter:
         {
+            // log2(k) depends only on k: precomputed once (saves 1024 log2f calls per frame, bit-identical).
+            static const struct Log2BinTable
+            {
+                float v[kBins];
+                Log2BinTable() noexcept
+                {
+                    v[0] = 0.0f;
+                    for (int k = 1; k < kBins; ++k)
+                        v[k] = std::log2 (static_cast<float> (k));
+                }
+            } tab;
             const float centre = 2.0f + 8.0f * v;
             const float sigma = static_cast<Warp> (w) == Warp::shepardNarrow ? 0.12f : 0.3f;
+            const float invNeg2Sigma2 = -1.0f / (2.0f * sigma * sigma);
+            const float omA = 1.0f - a;
             for (int k = 1; k < kBins; ++k)
             {
-                const float l = std::log2 (static_cast<float> (k)) - centre;
+                const float l = tab.v[k] - centre;
                 const float d = l - std::round (l);
-                m[k] *= (1.0f - a) + a * std::exp (-d * d / (2.0f * sigma * sigma));
+                m[k] *= omA + a * std::exp (d * d * invNeg2Sigma2);
             }
             break;
         }
@@ -416,8 +471,8 @@ float applyWarp (int w, float a, float v, float* m, float* f, float* tm, float* 
             peaksOf (peaks, count);
             copyOut();
             const Warp kind = static_cast<Warp> (w);
-            const bool down = kind == Warp::peakOctaveDown || kind == Warp::peakHarmonicDown;
             const float factor = kind == Warp::peakOctaveDown ? 0.5f : kind == Warp::peakOctaveUp ? 2.0f : kind == Warp::peakHarmonicDown ? 2.0f / 3.0f : 1.5f;
+            const float damp = 1.0f - a * 0.8f;
             for (int i = 0; i < count; ++i)
             {
                 const int p = peaks[i];
@@ -430,7 +485,7 @@ float applyWarp (int w, float a, float v, float* m, float* f, float* tm, float* 
                     tm[t] = value;
                     tf[t] = f[p] * factor;
                 }
-                tm[p] = std::min (tm[p], m[p] * (1.0f - a * (down ? 0.8f : 0.8f)));
+                tm[p] = std::min (tm[p], m[p] * damp);
             }
             copyBack();
             break;
@@ -438,12 +493,16 @@ float applyWarp (int w, float a, float v, float* m, float* f, float* tm, float* 
         case Warp::gate:
         {
             float mx = 0.0f;
-            for (int k = 0; k < kBins; ++k)
-                mx = std::max (mx, m[k]);
+            if (cache != nullptr)
+                mx = kernels::maxBins (m, kBins, kernels::haveNeon());
+            else
+                for (int k = 0; k < kBins; ++k)
+                    mx = std::max (mx, m[k]);
             const float threshold = a * mx * 0.3f;
+            const float atten = (1.0f - a) * (1.0f - a);
             for (int k = 0; k < kBins; ++k)
                 if (m[k] < threshold)
-                    m[k] *= (1.0f - a) * (1.0f - a);
+                    m[k] *= atten;
             break;
         }
         case Warp::pitchShift:
@@ -456,16 +515,14 @@ float applyWarp (int w, float a, float v, float* m, float* f, float* tm, float* 
             const int width = 1 + static_cast<int> (a * (2.0f + v * 14.0f));
             if (width <= 1)
                 break;
-            copyOut();
-            float sum = 0.0f;
             const int half = width / 2;
             for (int k = 0; k < kBins; ++k)
             {
-                sum = 0.0f;
-                int n = 0;
-                for (int j = std::max (0, k - half); j <= std::min (kBins - 1, k + half); ++j, ++n)
+                float sum = 0.0f;
+                const int lo = std::max (0, k - half), hi = std::min (kBins - 1, k + half);
+                for (int j = lo; j <= hi; ++j)
                     sum += m[j];
-                tm[k] = sum / static_cast<float> (std::max (1, n));
+                tm[k] = sum / static_cast<float> (hi - lo + 1);
             }
             std::memcpy (m, tm, sizeof (float) * kBins);
             break;
@@ -538,17 +595,18 @@ float applyWarp (int w, float a, float v, float* m, float* f, float* tm, float* 
                 sumE += external[k];
             }
             const float level = sumM / sumE;
+            const float omA = 1.0f - a;
             for (int k = 0; k < kBins; ++k)
             {
                 float envM = 1.0e-9f, envE = 0.0f;
-                int n = 0;
-                for (int j = std::max (0, k - 4); j <= std::min (kBins - 1, k + 4); ++j, ++n)
+                const int lo = std::max (0, k - 4), hi = std::min (kBins - 1, k + 4);
+                for (int j = lo; j <= hi; ++j)
                 {
                     envM += m[j];
-                    envE += external[j] * level;
+                    envE += external[j];
                 }
-                const float ratio = std::min (10.0f, envE / envM);
-                m[k] *= (1.0f - a) + a * ratio;
+                const float ratio = std::min (10.0f, (envE * level) / envM);
+                m[k] *= omA + a * ratio;
             }
             break;
         }
@@ -759,7 +817,10 @@ static void shapeFrame (const SpectralParams& p, const Analysis& an, int src, do
     const bool neon = kernels::haveNeon();
     if (fast)
     {
-        kernels::lerpBins (mag_, m0, m1, fr, kBins, neon);
+        if (i0 == i1)
+            std::memcpy (mag_, m0, sizeof (float) * kBins);
+        else
+            kernels::lerpBins (mag_, m0, m1, fr, kBins, neon);
         std::memcpy (freq_, fq, sizeof (float) * kBins);
         std::memcpy (theta_, ph, sizeof (float) * kBins);
     }
@@ -1408,8 +1469,11 @@ void SpectralVoice::startFrames (const SpectralParams& p, int mask, bool phantom
                         phaseFrame_[ch] = j;
                         phaseInit_[ch] = true;
                     }
-                    for (int n = first; n < kFftSize; ++n)
-                        c.ring[(at + n) & (kFftSize - 1)] += scratch.olaTmp[n];
+                    // Two contiguous runs: first kHop floats -> ring[3*kHop..2047], remaining j*kHop floats -> ring[0..j*kHop-1].
+                    for (int n = 0; n < kHop; ++n)
+                        c.ring[3 * kHop + n] += scratch.olaTmp[first + n];
+                    for (int n = 0; n < j * kHop; ++n)
+                        c.ring[n] += scratch.olaTmp[first + kHop + n];
                     continue;
                 }
             }
@@ -1460,8 +1524,10 @@ void SpectralVoice::startFrames (const SpectralParams& p, int mask, bool phantom
                     // through a zeroed temporary so that the contribution can be kept (0 + x is x, test: the priming overlap add straight into the ring is the old one)
                     std::memset (scratch.olaTmp + first, 0, sizeof (float) * static_cast<size_t> (kFftSize - first));
                     kernels::overlapAdd (scratch.olaTmp, 0, scratch.zr, scratch.zi, kOutputScale, neon, first);
-                    for (int n = first; n < kFftSize; ++n)
-                        c.ring[(at + n) & (kFftSize - 1)] += scratch.olaTmp[n];
+                    for (int n = 0; n < kHop; ++n)
+                        c.ring[3 * kHop + n] += scratch.olaTmp[first + n];
+                    for (int n = 0; n < j * kHop; ++n)
+                        c.ring[n] += scratch.olaTmp[first + kHop + n];
                     cache->put (key, j, scratch.olaTmp, scratch.phaseTmp);
                 }
                 else if (legacyStartOla_)
@@ -1486,8 +1552,9 @@ void SpectralVoice::refreshFirstHop (int from) noexcept
     for (int ch = 0; ch < channels; ++ch)
     {
         Channel& c = channel_[ch];
+        const float* const src = c.ring + 3 * kHop;
         for (int q = from; q < kHop; ++q)
-            c.finished[q] = c.ring[(3 * kHop + q) & (kFftSize - 1)] * gain[q];
+            c.finished[q] = src[q] * gain[q];
     }
 }
 
@@ -1509,8 +1576,7 @@ void SpectralVoice::endFirstHop (const SpectralParams& p) noexcept
     }
     const int channels = analysis_ != nullptr && analysis_->channels() > 1 ? 2 : 1;
     for (int ch = 0; ch < channels; ++ch)
-        for (int q = 0; q < kHop; ++q)
-            channel_[ch].ring[(3 * kHop + q) & (kFftSize - 1)] = 0.0f;
+        std::memset (channel_[ch].ring + 3 * kHop, 0, sizeof (float) * kHop);
     startActive_ = false;
 }
 
@@ -1545,12 +1611,8 @@ void SpectralVoice::primeFast (const SpectralParams& p) noexcept
             renderChannelFast (p, ch, frame, hop == 0 && transientHit, hop > 0 && ! smears, &twist);
             if (hop == 3)
                 break;
-            for (int n = 0; n < kHop; ++n)
-            {
-                const int at = (ola_ + n) & (kFftSize - 1);
-                c.finished[n] = c.ring[at];
-                c.ring[at] = 0.0f;
-            }
+            std::memcpy (c.finished, c.ring + ola_, sizeof (float) * kHop);
+            std::memset (c.ring + ola_, 0, sizeof (float) * kHop);
         }
     }
     ola_ = (3 * kHop) & (kFftSize - 1);
@@ -1599,12 +1661,8 @@ void SpectralVoice::synthesizeHop (const SpectralParams& p, bool advance) noexce
     for (int ch = 0; ch < channels; ++ch)
     {
         Channel& c = channel_[ch];
-        for (int n = 0; n < kHop; ++n)
-        {
-            const int at = (ola_ + n) & (kFftSize - 1);
-            c.finished[n] = c.ring[at];
-            c.ring[at] = 0.0f;
-        }
+        std::memcpy (c.finished, c.ring + ola_, sizeof (float) * kHop);
+        std::memset (c.ring + ola_, 0, sizeof (float) * kHop);
     }
     ola_ = (ola_ + kHop) & (kFftSize - 1);
     if (advance && ! p.manual)
@@ -1613,6 +1671,8 @@ void SpectralVoice::synthesizeHop (const SpectralParams& p, bool advance) noexce
 
 void SpectralVoice::process (const SpectralParams& p, float* left, float* right, int numFrames) noexcept
 {
+    if (numFrames <= 0 || left == nullptr || right == nullptr)
+        return;
     std::fill (left, left + numFrames, 0.0f);
     std::fill (right, right + numFrames, 0.0f);
     if (! active_ || analysis_ == nullptr || p.scratch == nullptr)
@@ -1656,8 +1716,12 @@ void SpectralVoice::process (const SpectralParams& p, float* left, float* right,
             for (int j = 0; j < 3; ++j)
                 if (startJoin_[j] > outPos_)
                     run = std::min (run, startJoin_[j] - outPos_);
-        kernels::gainClamp (left + i, channel_[0].finished + outPos_, p.gain, run, ! legacyOutput_ && kernels::haveNeon());
-        kernels::gainClamp (right + i, (stereo ? channel_[1].finished : channel_[0].finished) + outPos_, p.gain, run, ! legacyOutput_ && kernels::haveNeon());
+        const bool useNeon = ! legacyOutput_ && kernels::haveNeon();
+        kernels::gainClamp (left + i, channel_[0].finished + outPos_, p.gain, run, useNeon);
+        if (stereo)
+            kernels::gainClamp (right + i, channel_[1].finished + outPos_, p.gain, run, useNeon);
+        else
+            std::memcpy (right + i, left + i, sizeof (float) * static_cast<size_t> (run));
         outPos_ += run;
         i += run;
     }

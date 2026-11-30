@@ -106,8 +106,8 @@ void RealIfft::transform (float* re, float* im, bool neon) const noexcept
             float32x4x4_t outR, outI;
             outR.val[0] = vaddq_f32 (x0r, x2r);              outI.val[0] = vaddq_f32 (x0i, x2i);
             outR.val[2] = vsubq_f32 (x0r, x2r);              outI.val[2] = vsubq_f32 (x0i, x2i);
-            outR.val[1] = vaddq_f32 (x1r, vnegq_f32 (x3i));  outI.val[1] = vaddq_f32 (x1i, x3r);
-            outR.val[3] = vsubq_f32 (x1r, vnegq_f32 (x3i));  outI.val[3] = vsubq_f32 (x1i, x3r);
+            outR.val[1] = vsubq_f32 (x1r, x3i);              outI.val[1] = vaddq_f32 (x1i, x3r);
+            outR.val[3] = vaddq_f32 (x1r, x3i);              outI.val[3] = vsubq_f32 (x1i, x3r);
             vst4q_f32 (re + i, outR);
             vst4q_f32 (im + i, outI);
         }
@@ -123,8 +123,8 @@ void RealIfft::transform (float* re, float* im, bool neon) const noexcept
         // the second stage: (x0, x2) with 1, (x1, x3) with +i: i * (x3r + i x3i) = -x3i + i x3r
         re[i] = x0r + x2r;      im[i] = x0i + x2i;
         re[i + 2] = x0r - x2r;  im[i + 2] = x0i - x2i;
-        re[i + 1] = x1r + (-x3i); im[i + 1] = x1i + x3r;
-        re[i + 3] = x1r - (-x3i); im[i + 3] = x1i - x3r;
+        re[i + 1] = x1r - x3i;    im[i + 1] = x1i + x3r;
+        re[i + 3] = x1r + x3i;    im[i + 3] = x1i - x3r;
     }
     // the remaining eight stages in pairs: the stage h and the stage 2 h on the four points of a butterfly of both, so that the data are loaded and stored once for two stages
     // (the second stage's twiddle for the points b, d is i times the one for a, c: the table value of e^(i pi (k + h) / 2 h) is exactly that rotation)
@@ -157,28 +157,30 @@ void RealIfft::transform (float* re, float* im, bool neon) const noexcept
                     vst1q_f32 (im + a, vaddq_f32 (pai, uci));
                     vst1q_f32 (re + c, vsubq_f32 (par, ucr));
                     vst1q_f32 (im + c, vsubq_f32 (pai, uci));
-                    vst1q_f32 (re + b, vaddq_f32 (pbr, vnegq_f32 (udi)));
+                    vst1q_f32 (re + b, vsubq_f32 (pbr, udi));
                     vst1q_f32 (im + b, vaddq_f32 (pbi, udr));
-                    vst1q_f32 (re + d, vsubq_f32 (pbr, vnegq_f32 (udi)));
+                    vst1q_f32 (re + d, vaddq_f32 (pbr, udi));
                     vst1q_f32 (im + d, vsubq_f32 (pbi, udr));
                 }
 #endif
             for (; k < h; ++k)
             {
                 const int a = start + k, b = a + h, c = b + h, d = c + h;
-                const float tbr = re[b] * w1r[k] - im[b] * w1i[k], tbi = re[b] * w1i[k] + im[b] * w1r[k];
-                const float tdr = re[d] * w1r[k] - im[d] * w1i[k], tdi = re[d] * w1i[k] + im[d] * w1r[k];
-                const float par = re[a] + tbr, pai = im[a] + tbi, pbr = re[a] - tbr, pbi = im[a] - tbi;
-                const float pcr = re[c] + tdr, pci = im[c] + tdi, pdr = re[c] - tdr, pdi = im[c] - tdi;
-                const float ucr = pcr * w2r[k] - pci * w2i[k], uci = pcr * w2i[k] + pci * w2r[k];
-                const float udr = pdr * w2r[k] - pdi * w2i[k], udi = pdr * w2i[k] + pdi * w2r[k];
+                const float c1 = w1r[k], s1 = w1i[k], c2 = w2r[k], s2 = w2i[k];
+                const float ra = re[a], ia = im[a], rb = re[b], ib = im[b], rc = re[c], ic = im[c], rd = re[d], id = im[d];
+                const float tbr = rb * c1 - ib * s1, tbi = rb * s1 + ib * c1;
+                const float tdr = rd * c1 - id * s1, tdi = rd * s1 + id * c1;
+                const float par = ra + tbr, pai = ia + tbi, pbr = ra - tbr, pbi = ia - tbi;
+                const float pcr = rc + tdr, pci = ic + tdi, pdr = rc - tdr, pdi = ic - tdi;
+                const float ucr = pcr * c2 - pci * s2, uci = pcr * s2 + pci * c2;
+                const float udr = pdr * c2 - pdi * s2, udi = pdr * s2 + pdi * c2;
                 re[a] = par + ucr;
                 im[a] = pai + uci;
                 re[c] = par - ucr;
                 im[c] = pai - uci;
-                re[b] = pbr + (-udi);
+                re[b] = pbr - udi;
                 im[b] = pbi + udr;
-                re[d] = pbr - (-udi);
+                re[d] = pbr + udi;
                 im[d] = pbi - udr;
             }
         }
@@ -265,21 +267,25 @@ inline void sincosN (const float32x4_t* x, float32x4_t* rs, float32x4_t* rc) noe
     uint32x4_t swap[U], negS[U], negC[U];
     const int32x4_t one = vdupq_n_s32 (1);
     const uint32x4_t sign = vdupq_n_u32 (0x80000000u);
+    const float32x4_t vNegHalf = vdupq_n_f32 (-0.5f), vPosHalf = vdupq_n_f32 (0.5f), vOne = vdupq_n_f32 (1.0f);
+    const float32x4_t vTwoOverPi = vdupq_n_f32 (kTwoOverPi), vC1 = vdupq_n_f32 (kC1), vC2 = vdupq_n_f32 (kC2), vC3 = vdupq_n_f32 (kC3);
+    const float32x4_t vS0 = vdupq_n_f32 (kS0), vS1 = vdupq_n_f32 (kS1), vS2 = vdupq_n_f32 (kS2);
+    const float32x4_t vK0 = vdupq_n_f32 (kK0), vK1 = vdupq_n_f32 (kK1), vK2 = vdupq_n_f32 (kK2);
     // a < 0 as the integer compare (neoncmp::ltZero, the IEEE compare for every bit pattern). Where a is a subnormal (or zero) the choice of the sign of the half does not matter: a * 2/pi
     // + 0.5 and + -0.5 both round to +-0.5, which converts to j = 0, so the flush-to-zero and the IEEE compare give the same j and the same bits.
-    for (int u = 0; u < U; ++u) half[u] = vbslq_f32 (neoncmp::ltZero (x[u]), vdupq_n_f32 (-0.5f), vdupq_n_f32 (0.5f));
-    for (int u = 0; u < U; ++u) j[u] = vcvtq_s32_f32 (vaddq_f32 (vmulq_f32 (x[u], vdupq_n_f32 (kTwoOverPi)), half[u]));
+    for (int u = 0; u < U; ++u) half[u] = vbslq_f32 (neoncmp::ltZero (x[u]), vNegHalf, vPosHalf);
+    for (int u = 0; u < U; ++u) j[u] = vcvtq_s32_f32 (vaddq_f32 (vmulq_f32 (x[u], vTwoOverPi), half[u]));
     for (int u = 0; u < U; ++u) y[u] = vcvtq_f32_s32 (j[u]);
-    for (int u = 0; u < U; ++u) r[u] = vsubq_f32 (x[u], vmulq_f32 (y[u], vdupq_n_f32 (kC1)));
-    for (int u = 0; u < U; ++u) r[u] = vsubq_f32 (r[u], vmulq_f32 (y[u], vdupq_n_f32 (kC2)));
-    for (int u = 0; u < U; ++u) r[u] = vsubq_f32 (r[u], vmulq_f32 (y[u], vdupq_n_f32 (kC3)));
+    for (int u = 0; u < U; ++u) r[u] = vsubq_f32 (x[u], vmulq_f32 (y[u], vC1));
+    for (int u = 0; u < U; ++u) r[u] = vsubq_f32 (r[u], vmulq_f32 (y[u], vC2));
+    for (int u = 0; u < U; ++u) r[u] = vsubq_f32 (r[u], vmulq_f32 (y[u], vC3));
     for (int u = 0; u < U; ++u) z[u] = vmulq_f32 (r[u], r[u]);
-    for (int u = 0; u < U; ++u) ps[u] = vaddq_f32 (vmulq_f32 (vdupq_n_f32 (kS0), z[u]), vdupq_n_f32 (kS1));
-    for (int u = 0; u < U; ++u) pc[u] = vaddq_f32 (vmulq_f32 (vdupq_n_f32 (kK0), z[u]), vdupq_n_f32 (kK1));
-    for (int u = 0; u < U; ++u) ps[u] = vaddq_f32 (vmulq_f32 (ps[u], z[u]), vdupq_n_f32 (kS2));
-    for (int u = 0; u < U; ++u) pc[u] = vaddq_f32 (vmulq_f32 (pc[u], z[u]), vdupq_n_f32 (kK2));
+    for (int u = 0; u < U; ++u) ps[u] = vaddq_f32 (vmulq_f32 (vS0, z[u]), vS1);
+    for (int u = 0; u < U; ++u) pc[u] = vaddq_f32 (vmulq_f32 (vK0, z[u]), vK1);
+    for (int u = 0; u < U; ++u) ps[u] = vaddq_f32 (vmulq_f32 (ps[u], z[u]), vS2);
+    for (int u = 0; u < U; ++u) pc[u] = vaddq_f32 (vmulq_f32 (pc[u], z[u]), vK2);
     for (int u = 0; u < U; ++u) sn[u] = vaddq_f32 (vmulq_f32 (vmulq_f32 (ps[u], z[u]), r[u]), r[u]);
-    for (int u = 0; u < U; ++u) cs[u] = vaddq_f32 (vsubq_f32 (vmulq_f32 (vmulq_f32 (pc[u], z[u]), z[u]), vmulq_f32 (vdupq_n_f32 (0.5f), z[u])), vdupq_n_f32 (1.0f));
+    for (int u = 0; u < U; ++u) cs[u] = vaddq_f32 (vsubq_f32 (vmulq_f32 (vmulq_f32 (pc[u], z[u]), z[u]), vmulq_f32 (vPosHalf, z[u])), vOne);
     for (int u = 0; u < U; ++u) { b0[u] = vandq_s32 (j[u], one); b1[u] = vandq_s32 (vshrq_n_s32 (j[u], 1), one); }
     for (int u = 0; u < U; ++u) { swap[u] = vceqq_s32 (b0[u], one); negS[u] = vceqq_s32 (b1[u], one); negC[u] = vceqq_s32 (veorq_s32 (b0[u], b1[u]), one); }
     for (int u = 0; u < U; ++u) { os[u] = vbslq_f32 (swap[u], cs[u], sn[u]); oc[u] = vbslq_f32 (swap[u], sn[u], cs[u]); }
@@ -550,10 +556,17 @@ void gainClamp (float* out, const float* in, float gain, int n, bool neon) noexc
 #else
     (void) neon;
 #endif
+    // Bit-pattern fast path (0x41800000 == 16.0f): bit-identical for all 2^32 floats, avoids VFP flag stalls on ARMv7.
     for (; i < n; ++i)
     {
         const float x = in[i] * gain;
-        out[i] = std::isfinite (x) ? std::max (-16.0f, std::min (16.0f, x)) : 0.0f;
+        uint32_t u;
+        std::memcpy (&u, &x, 4);
+        const uint32_t mag = u & 0x7fffffffu;
+        if (mag <= 0x41800000u)
+            out[i] = x;
+        else
+            out[i] = (mag < 0x7f800000u) ? ((u >> 31) != 0u ? -16.0f : 16.0f) : 0.0f;
     }
 }
 
@@ -568,12 +581,12 @@ void overlapAdd (float* ring, int at, const float* zr, const float* zi, float sc
     const float* w = windowTable();
     int n = first;
 #if SB_SPECTRAL_NEON
-    if (neon)
+    if (neon && (at & 7) == 0 && (first & 1) == 0)
     {
         const float32x4_t vs = vdupq_n_f32 (scale);
-        for (; n < kFftSize; n += 8)
+        for (; n + 8 <= kFftSize; n += 8)
         {
-            const float32x4x2_t x = vzipq_f32 (vld1q_f32 (zr + n / 2), vld1q_f32 (zi + n / 2));
+            const float32x4x2_t x = vzipq_f32 (vld1q_f32 (zr + (n >> 1)), vld1q_f32 (zi + (n >> 1)));
             const int p = (at + n) & (kFftSize - 1);
             vst1q_f32 (ring + p, vaddq_f32 (vld1q_f32 (ring + p), vmulq_f32 (vmulq_f32 (x.val[0], vld1q_f32 (w + n)), vs)));
             vst1q_f32 (ring + p + 4, vaddq_f32 (vld1q_f32 (ring + p + 4), vmulq_f32 (vmulq_f32 (x.val[1], vld1q_f32 (w + n + 4)), vs)));
@@ -582,7 +595,7 @@ void overlapAdd (float* ring, int at, const float* zr, const float* zi, float sc
 #else
     (void) neon;
 #endif
-    for (; n < kFftSize; n += 2)
+    for (; n + 2 <= kFftSize; n += 2)
     {
         const int p = (at + n) & (kFftSize - 1);
         ring[p] += zr[n / 2] * w[n] * scale;
@@ -651,15 +664,26 @@ float maxBins (const float* a, int n, bool neon) noexcept
     if (neon && n >= 4)
     {
         // vmaxq_f32 returns a NaN where one operand is a NaN, std::max (top, a) keeps top: a NaN lane is masked to +0 first (neoncmp::absLe on the bits: |x| <= infinity is false for a
-        // NaN), so a NaN does not change the maximum, as in the scalar loop (top starts at 0, so a +0 is neutral).
-        float32x4_t v = vdupq_n_f32 (0.0f);
+        // NaN), so a NaN does not change the maximum, as in the scalar loop (top starts at 0, so a +0 is neutral). Two accumulators hide vmaxq latency on Cortex-A17.
+        float32x4_t v0 = vdupq_n_f32 (0.0f), v1 = vdupq_n_f32 (0.0f);
+        for (; k + 8 <= n; k += 8)
+        {
+            const float32x4_t x0 = vld1q_f32 (a + k), x1 = vld1q_f32 (a + k + 4);
+            v0 = vmaxq_f32 (v0, vreinterpretq_f32_u32 (vandq_u32 (vreinterpretq_u32_f32 (x0), neoncmp::absLe (x0, std::numeric_limits<float>::infinity()))));
+            v1 = vmaxq_f32 (v1, vreinterpretq_f32_u32 (vandq_u32 (vreinterpretq_u32_f32 (x1), neoncmp::absLe (x1, std::numeric_limits<float>::infinity()))));
+        }
+        float32x4_t v = vmaxq_f32 (v0, v1);
         for (; k + 4 <= n; k += 4)
         {
             const float32x4_t x = vld1q_f32 (a + k);
             v = vmaxq_f32 (v, vreinterpretq_f32_u32 (vandq_u32 (vreinterpretq_u32_f32 (x), neoncmp::absLe (x, std::numeric_limits<float>::infinity()))));
         }
+ #if defined(__aarch64__)
+        top = vmaxvq_f32 (v);
+ #else
         const float32x2_t m = vpmax_f32 (vget_low_f32 (v), vget_high_f32 (v));
         top = std::max (vget_lane_f32 (m, 0), vget_lane_f32 (m, 1));
+ #endif
     }
 #else
     (void) neon;
@@ -795,7 +819,7 @@ void placeAll (const float* mag, const float* freq, const float* theta, float* o
         const double target = static_cast<double> (centre) * r + shiftBins;
         // lround (target) without the library call for the usual target >= 0: the truncation and the exact remainder (half rounds up, as lround rounds half away from zero)
         int rounded;
-        if (target >= 0.0)
+        if (target >= 0.0 && target < 2147483647.0)
         {
             const int t = static_cast<int> (target);
             rounded = t + (target - static_cast<double> (t) >= 0.5 ? 1 : 0);

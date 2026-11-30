@@ -55,6 +55,8 @@ public:
     /** The contribution of frame `j` (written to `contrib` from index (3 - j) * kHop on) and the phases after it (kBins values) under `key`. False: not there. */
     bool get (const uint64_t* key, int j, float* contrib, float* phase) noexcept
     {
+        if (j < 1 || j > 3)
+            return false;
         Entry* const table = table_.load (std::memory_order_acquire);
         if (table == nullptr)
             return false;
@@ -81,6 +83,8 @@ public:
     /** Stores the frame just computed: `contrib` holds the values that were added to the ring at index (3 - j) * kHop ..; `phase` the kBins phases after the frame. */
     void put (const uint64_t* key, int j, const float* contrib, const float* phase) noexcept
     {
+        if (j < 1 || j > 3)
+            return;
         Entry* const table = table_.load (std::memory_order_acquire);
         if (table == nullptr)
             return;
@@ -117,8 +121,10 @@ public:
         if (victim == nullptr)
             return;
         uint32_t expected = victim->seq.load (std::memory_order_relaxed);
-        if ((expected & 1u) != 0u || ! victim->seq.compare_exchange_strong (expected, expected + 1u, std::memory_order_acquire, std::memory_order_relaxed))
+        if ((expected & 1u) != 0u || ! victim->seq.compare_exchange_strong (expected, expected + 1u, std::memory_order_acq_rel, std::memory_order_relaxed))
             return;
+        // Order the odd seq store before payload writes on weakly ordered ARM (seqlock writer barrier).
+        std::atomic_thread_fence (std::memory_order_release);
         for (int i = 0; i < kWords; ++i)
             victim->key[i].store (key[i], std::memory_order_relaxed);
         std::memcpy (victim->phase, phase, sizeof (float) * kBins);
@@ -175,7 +181,10 @@ private:
 
     static bool equal (const Entry& e, const uint64_t* key) noexcept
     {
-        for (int i = 0; i < kWords; ++i)
+        // Check channel/frame (last word) and analysis id (word 0) first to reject same-note collisions in 1-2 loads.
+        if (e.key[kWords - 1].load (std::memory_order_relaxed) != key[kWords - 1])
+            return false;
+        for (int i = 0; i < kWords - 1; ++i)
             if (e.key[i].load (std::memory_order_relaxed) != key[i])
                 return false;
         return true;

@@ -43,10 +43,11 @@ public:
     /** Switches the ledger and sets the budget; a change of either resets everything. Called when the quality is applied, never per block. */
     void configure (bool enabled, int budgetUs) noexcept
     {
-        if (enabled == enabled_ && budgetUs == budget_)
+        const int clampedBudget = std::max (0, budgetUs);
+        if (enabled == enabled_ && clampedBudget == budget_)
             return;
         enabled_ = enabled;
-        budget_ = budgetUs;
+        budget_ = clampedBudget;
         reset();
     }
 
