@@ -1,0 +1,253 @@
+/* SynthyBoy user manual. Palette from components/colors.json (surface.canvas, theme.neon.*). Font: Titillium Web SemiBold, SIL OFL 1.1 (see OFL.txt). */
+
+@font-face {
+  font-family: "Titillium Web";
+  src: url("TitilliumWeb-SemiBold.ttf") format("truetype");
+  font-weight: 600;
+  font-style: normal;
+}
+
+:root {
+  --canvas: #090d19;
+  --ground: #0b1026;
+  --panel: #141a38;
+  --keyline: #27306a;
+  --rule: #1c2350;
+  --text: #eef1ff;
+  --body: #c5cde6;
+  --muted: #8f9bc4;
+  --faint: #6c76a8;
+  --cyan: #2ee6f0;
+  --blue: #6c9bff;
+  --yellow: #ffc23d;
+  --green: #5cff9d;
+  --side: 248px;
+}
+
+* { box-sizing: border-box; }
+
+html { background: var(--canvas); }
+
+body {
+  margin: 0;
+  color: var(--body);
+  background: var(--canvas);
+  font: 15px/1.65 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  padding-left: var(--side);
+  min-height: 100vh;
+}
+
+/* navigation */
+
+nav.side {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: var(--side);
+  height: 100vh;
+  overflow-y: auto;
+  padding: 28px 22px 32px 26px;
+  background: var(--ground);
+  border-right: 1px solid var(--rule);
+}
+
+nav.side .brand {
+  display: block;
+  font: 600 19px/1.1 "Titillium Web", sans-serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text);
+  text-decoration: none;
+  margin-bottom: 30px;
+}
+
+nav.side .brand span {
+  display: block;
+  margin-top: 4px;
+  font: 600 11px/1 "Titillium Web", sans-serif;
+  letter-spacing: 0.18em;
+  color: var(--cyan);
+}
+
+nav.side .sec {
+  font: 600 10px/1 "Titillium Web", sans-serif;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--faint);
+  margin: 22px 0 8px;
+}
+
+nav.side ul { list-style: none; margin: 0; padding: 0; }
+
+nav.side li a {
+  display: block;
+  padding: 5px 0 5px 12px;
+  color: var(--muted);
+  text-decoration: none;
+  font-size: 14px;
+  border-left: 2px solid transparent;
+}
+
+nav.side li a:hover { color: var(--text); }
+
+nav.side li a.on {
+  color: var(--cyan);
+  border-left-color: var(--cyan);
+}
+
+/* content */
+
+body > :not(nav) {
+  width: 100%;
+  max-width: 780px;
+  margin: 0;
+  padding: 56px 56px 96px;
+}
+
+h1, h2, h3, h4 {
+  color: var(--text);
+  font-family: "Titillium Web", -apple-system, sans-serif;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+}
+
+h1 {
+  font-size: 30px;
+  margin: 0 0 14px;
+  padding-bottom: 18px;
+  position: relative;
+}
+
+h1::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 56px;
+  height: 2px;
+  background: var(--cyan);
+}
+
+h2 {
+  font-size: 20px;
+  margin: 46px 0 14px;
+  padding-top: 22px;
+  border-top: 1px solid var(--rule);
+}
+
+h3 {
+  font-size: 16px;
+  margin: 30px 0 10px;
+  color: var(--cyan);
+  letter-spacing: 0.04em;
+}
+
+h4 {
+  font-size: 14px;
+  margin: 22px 0 8px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+
+p { margin: 0 0 14px; }
+
+a { color: var(--blue); text-decoration: none; border-bottom: 1px solid rgba(108, 155, 255, 0.3); }
+a:hover { color: var(--cyan); border-bottom-color: var(--cyan); }
+
+strong { color: var(--text); font-weight: 600; }
+
+em { color: var(--muted); }
+
+ul, ol { padding-left: 22px; margin: 0 0 16px; }
+li { margin: 4px 0; }
+
+code {
+  font: 13px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: #b9c6ff;
+  background: var(--ground);
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  padding: 1px 5px;
+}
+
+pre {
+  background: var(--ground);
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  padding: 14px 16px;
+  overflow-x: auto;
+}
+
+pre code { border: 0; padding: 0; background: none; }
+
+blockquote {
+  margin: 18px 0;
+  padding: 10px 16px;
+  border-left: 2px solid var(--yellow);
+  background: var(--ground);
+  color: var(--muted);
+}
+
+blockquote p:last-child { margin-bottom: 0; }
+
+img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 22px 0;
+  border: 1px solid var(--keyline);
+  border-radius: 4px;
+}
+
+hr {
+  border: 0;
+  border-top: 1px solid var(--rule);
+  margin: 36px 0;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 18px 0 26px;
+  font-size: 14px;
+}
+
+thead th {
+  text-align: left;
+  font: 600 11px/1.2 "Titillium Web", sans-serif;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--faint);
+  padding: 8px 12px 8px 0;
+  border-bottom: 1px solid var(--keyline);
+}
+
+tbody td {
+  padding: 9px 12px 9px 0;
+  vertical-align: top;
+  border-bottom: 1px solid var(--rule);
+  color: var(--body);
+}
+
+tbody tr:last-child td { border-bottom: 0; }
+
+/* small screens: the navigation moves above the text */
+
+@media (max-width: 900px) {
+  body { padding-left: 0; }
+  nav.side {
+    position: static;
+    width: auto;
+    height: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--rule);
+    padding: 20px 22px;
+  }
+  nav.side ul { display: flex; flex-wrap: wrap; gap: 0 14px; }
+  nav.side li a { border-left: 0; padding: 3px 0; }
+  nav.side li a.on { border-bottom: 1px solid var(--cyan); }
+  body > :not(nav) { padding: 36px 22px 72px; }
+}
