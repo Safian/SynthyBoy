@@ -1,6 +1,6 @@
 # RADIO LIST (catalogue)
 
-A list of 2 or more named options, each a row with a small round LED and a label; exactly one row is selected (its LED is lit). Vertical or horizontal. Source: `components/native/radio_list/radio_list.py`; samples: `components/native/radio_list/catalog.json` (`radio_list.samples`); test: `scripts/tests/test_native_radio_list_catalog.py`. The existing [RadioButton](radio-kizaro-valaszto-preview.md) entry is unchanged.
+A list of 2 or more named options, each a row with a small round LED and a label; exactly one row is selected (its LED is lit). Vertical or horizontal. Source: `components/native/radio_list/radio_list.py`; samples: `components/native/radio_list/catalog.json` (`radio_list.samples`); test: `scripts/tests/test_native_radio_list_catalog.py`.
 
 ## Structure
 

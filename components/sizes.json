@@ -395,9 +395,6 @@
     "name_value.name_value_preview.rounded_rectangle": 1,
     "pan.sub_dial_definition.style.font.height": 15.0,
     "pan.sub_dial_definition.value": 24,
-    "radio_button.segmented_button_art.geometry": 4,
-    "radio_button.segmented_button_art.pad": 2,
-    "radio_button.segmented_button_art.rounded_rectangle": 1,
     "selector.standalone_osc_size": [
       200,
       56

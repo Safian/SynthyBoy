@@ -99,11 +99,13 @@ class RadioListTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             radio_list.radio_samples({"samples": [dict(sample, height="height.high")]})
 
-    def test_radio_family_order_and_old_radiobutton_marked_for_removal(self):
+    def test_radio_family_order_and_old_radiobutton_gone(self):
         html = HTML.read_text(encoding="utf-8")
         titles = re.findall(r"<h3>([^<]*)</h3>", html)
         first = titles.index("RadioList")
-        self.assertEqual(titles[first:first + 6], ["RadioList", "RadioGrid", "SlideSwitch", "SteppedDial", "RotarySelector", "RadioButton (KIVEZETÉSRE)"])
+        self.assertEqual(titles[first:first + 5], ["RadioList", "RadioGrid", "SlideSwitch", "SteppedDial", "RotarySelector"])
+        self.assertNotIn("RadioButton", html)
+        self.assertNotIn("components/native/radio_button/", html)
         self.assertIn("components/native/radio_list/img/", html)
 
 

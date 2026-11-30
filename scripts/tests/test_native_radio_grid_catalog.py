@@ -3,6 +3,7 @@
 """RadioGrid catalogue entry: one selected, equal button size, the grid fills the width, selected differs, disabled."""
 import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -89,6 +90,20 @@ class RadioGridTests(unittest.TestCase):
                     dict(base, items=["HZ"] * 9, cols=9)):
             with self.assertRaises(ValueError):
                 radio_grid.grid_samples({"samples": [bad]})
+
+    def test_distinct_radio_labels_keep_their_own_art_across_groups(self):
+        with tempfile.TemporaryDirectory(dir=ROOT) as tmp:
+            first = radio_grid.create_segmented_radio_button_group("First", (0, 0, 240, 48),
+                ("A-B", "OTHER"), "Parameter 10", tmp)
+            second = radio_grid.create_segmented_radio_button_group("Second", (0, 0, 240, 48),
+                ("A B", "OTHER"), "Parameter 20", tmp)
+            one = first[0]["componentData"]["data"]
+            two = second[0]["componentData"]["data"]
+            self.assertNotEqual(one["onImage"], two["onImage"])
+            for data, label in ((one, "A-B"), (two, "A B")):
+                for active, key in ((True, "onImage"), (False, "offImage")):
+                    with Image.open(Path(tmp) / data[key]) as actual:
+                        self.assertEqual(actual.tobytes(), radio_grid.render_grid_cell_art(label, active, 120, 48, ends=(True, False)).tobytes())
 
 
 if __name__ == "__main__":

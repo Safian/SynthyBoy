@@ -27,7 +27,7 @@ On every screen the left/right chooser (stepper, carousel, the stepper half of t
 
 ## Radio family replaces the old RadioButton (owner, 2026-11-27)
 
-The old RadioButton (segmented faces) takes too much room and is being phased out. The compact family in our own design replaces it: RadioList (LED rows, many options), RadioGrid (titled button matrix, 2 to 8 options), SlideSwitch (2 to 4 ordered positions) and RotarySelector (stepped dial with pictograms, few options). Dropdowns remain for long lists. The catalogue keeps the old RadioButton entry marked "KIVEZETÉSRE" until the screens are migrated.
+The old RadioButton (segmented faces) takes too much room and is being phased out. The compact family in our own design replaces it: RadioList (LED rows, many options), RadioGrid (titled button matrix, 2 to 8 options), SlideSwitch (2 to 4 ordered positions) and RotarySelector (stepped dial with pictograms, few options). Dropdowns remain for long lists. The old RadioButton component is deleted; its native definition builders (segmented cells bound to a handle, titled group) live in `components/native/radio_grid/radio_grid.py`.
 
 ## Every control comes from its component (owner, 2026-11-27)
 

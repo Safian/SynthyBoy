@@ -20,21 +20,6 @@ def load(name):
 
 
 class NativeComponentReviewTest(unittest.TestCase):
-    def test_distinct_radio_labels_keep_their_own_art_across_groups(self):
-        radio = load("radio_button")
-        with tempfile.TemporaryDirectory(dir=ROOT) as tmp:
-            first = radio.build_radio_button_entries("First", (0, 0, 240, 48),
-                ("A-B", "OTHER"), radio.VARIANT_SEGMENTED, "Parameter 10", tmp)
-            second = radio.build_radio_button_entries("Second", (0, 0, 240, 48),
-                ("A B", "OTHER"), radio.VARIANT_SEGMENTED, "Parameter 20", tmp)
-            one = first[0]["componentData"]["data"]
-            two = second[0]["componentData"]["data"]
-            self.assertNotEqual(one["onImage"], two["onImage"])
-            for data, label in ((one, "A-B"), (two, "A B")):
-                for active, key in ((True, "onImage"), (False, "offImage")):
-                    with Image.open(Path(tmp) / data[key]) as actual:
-                        self.assertEqual(actual.tobytes(), radio.render_grid_cell_art(label, active, 120, 48, ends=(True, False)).tobytes())
-
     def test_gated_name_value_hides_invalid_model(self):
         nv = load("name_value")
         gated = nv.create_name_value_entry("Value", "sharedNativeNameValue", (0, 0, 125, 48),

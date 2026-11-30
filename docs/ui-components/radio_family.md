@@ -1,6 +1,6 @@
 # RADIO FAMILY: which component when
 
-The current [RadioButton](radio-kizaro-valaszto-preview.md) entry (segmented 88 x 56 flat cells, `radio_button.py`) is marked KIVEZETÉSRE: it takes too much room and it bypasses the Button component. The compact family below replaces it, all built from the Button / Label recipes in the old gradient look. The switch of the skin is a separate round; the catalogue pages keep the old RadioButton at the end of the list.
+The old RadioButton (segmented 88 x 56 flat cells) took too much room and bypassed the Button component; it is deleted, its native definition builders now live in `radio_grid.py`. The compact family below replaces it, all built from the Button / Label recipes in the old gradient look.
 
 | Component | Use | Page |
 |---|---|---|
@@ -12,7 +12,7 @@ The current [RadioButton](radio-kizaro-valaszto-preview.md) entry (segmented 88 
 
 ## Footprint (px, width x height), the same task: 4 choices (HZ BPM KEY FREE)
 
-Numbers come from the renderers (`sample_size`) and from the old RadioButton pictures (`catalog-radio-56.png` 88 x 56; the ENV group of 6 is 528 x 56). Row / button height 40 px, track 40 px, dial 48 px.
+Numbers come from the renderers (`sample_size`) and from the old RadioButton pictures (88 x 56 per cell; the ENV group of 6 was 528 x 56). Row / button height 40 px, track 40 px, dial 48 px.
 
 | Component, arrangement | Size | Area (px^2) | Compared with today (352 x 56 = 19 712) |
 |---|---|---|---|
@@ -27,4 +27,4 @@ Numbers come from the renderers (`sample_size`) and from the old RadioButton pic
 | SlideSwitch vertical (160 long) | 78 x 160 | 12 480 | 63% |
 | RotarySelector 4 stops, 48 px dial, title WAVE | 109 x 129 | 14 061 | 71% |
 
-SlideSwitch and RotarySelector vary the choice by position rather than by naming every option as a button; their area includes the labels or pictograms. The vertical SlideSwitch with the PWM title (3 positions, 40 px track, 120 high) is 78 x 120 + the title row: see the catalogue table of SlideSwitch. Every example of the four new entries has its own "Helyigény" table on the catalogue page; the old RadioButton entry carries its three examples and the 4-in-a-row figure.
+SlideSwitch and RotarySelector vary the choice by position rather than by naming every option as a button; their area includes the labels or pictograms. The vertical SlideSwitch with the PWM title (3 positions, 40 px track, 120 high) is 78 x 120 + the title row: see the catalogue table of SlideSwitch. Every example of the four new entries has its own "Helyigény" table on the catalogue page.
