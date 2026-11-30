@@ -46,7 +46,7 @@ float noiseSample (int colour, float* s, Rng& r, float level, bool fast) noexcep
             return (s[0] + s[1] + s[2] + w * 0.1848f) * 0.25f * 0.82f;
         }
         case 2: // brown
-            s[0] = (s[0] + 0.02f * w) / 1.02f;
+            s[0] = (s[0] + 0.02f * w) * (1.0f / 1.02f);
             return s[0] * 3.5f * 1.12f;
         case 3: // Geiger counter: sparse clicks
             return r.uni() < 0.0008f ? r.bi() * 6.3f : 0.0f;
@@ -203,7 +203,7 @@ void Voice::prepare (double sampleRate)
 {
     sr = sampleRate;
     groupOf = paramGroups();
-    (void) oscFieldMasks();   // built here, never on the audio thread
+    oscFieldMask = oscFieldMasks();   // built here, never on the audio thread
     pidx = &paramIndex();
     for (int o = 0; o < 4; ++o)
         libk[o] = &libKeys (o);
@@ -216,9 +216,11 @@ void Voice::prepare (double sampleRate)
     modRP = modR.data();
     filt[0].prepare (sampleRate);
     filt[1].prepare (sampleRate);
+    if (!voiceMorphScratch)
+        voiceMorphScratch = std::make_unique<MorphScratch>();
     for (int o = 0; o < 4; ++o)
     {
-        osc[o].prepareMorph();
+        osc[o].prepareMorph (voiceMorphScratch.get());
         lib[o].prepare (sampleRate);
     }
     noiseSv.prepare (sampleRate, 64);
@@ -278,7 +280,15 @@ float Voice::curvedSource (float x, const CompiledModCurve* curve, float& state,
     if (!glide || curveFresh || portSeconds <= 1.0e-4f)
         state = target;
     else
-        state += (target - state) * (1.0f - std::exp (-dt / portSeconds));
+    {
+        if (curveCoefDt != dt || curveCoefPort != portSeconds)
+        {
+            curveCoefDt = dt;
+            curveCoefPort = portSeconds;
+            curveCoef = 1.0f - std::exp (-dt / portSeconds);
+        }
+        state += (target - state) * curveCoef;
+    }
     return state;
 }
 
@@ -386,6 +396,7 @@ void Voice::start (const NoteStart& n, float lastOutL, float lastOutR) noexcept
         o.clearState();
     for (auto& l : lib)
         l.resetForNote();
+    noiseBound = nullptr;
     for (int i = 0; i < 4; ++i)
         pitchTapOn[i] = false;
     fresh = true;
@@ -426,7 +437,10 @@ void Voice::release (float velocity) noexcept
         e.noteOff();
     if (gl != nullptr)
         for (int o = 0; o < 4; ++o)
-            lib[o].noteOff (P (libk[o]->idx[lk_sLoopExit]) >= 0.5f);
+        {
+            const int loopExitIdx = libk[o]->idx[lk_sLoopExit];
+            lib[o].noteOff (loopExitIdx >= 0 && P (loopExitIdx) >= 0.5f);
+        }
 }
 
 void Voice::kill() noexcept
@@ -695,6 +709,8 @@ void Voice::fillOscPart (int o, OscPart& op, uint32_t fields) noexcept
     {
         op.dest = static_cast<int> (P (oi.destination) + 0.5f);
         op.blend = oi.filterBlend >= 0 ? clamp01 (P (oi.filterBlend) * 0.01f) : 0.0f;
+        op.blendCos = op.dest == 5 ? std::cos (op.blend * 1.5707963f) : 1.0f;
+        op.blendSin = op.dest == 5 ? std::sin (op.blend * 1.5707963f) : 0.0f;
         op.send[0] = oi.bus1Send >= 0 ? std::max (0.0f, P (oi.bus1Send) * 0.01f) : 0.0f;
         op.send[1] = oi.bus2Send >= 0 ? std::max (0.0f, P (oi.bus2Send) * 0.01f) : 0.0f;
         op.env1 = P (oi.env1) >= 0.5f;
@@ -1261,7 +1277,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
             oscFieldsNow[0] = oscFieldsNow[1] = oscFieldsNow[2] = oscFieldsNow[3] = kOfAll;
         else
         {
-            const uint16_t* masks = oscFieldMasks();
+            const uint16_t* masks = oscFieldMask;
             for (int i = 0; i < numTouched; ++i)
             {
                 const int gi = static_cast<int> (groupOf[touched[i]]) - kGroupOsc;
@@ -1346,6 +1362,8 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
         }
         oscDest[o] = op.dest;
         oscBlend[o] = op.blend;
+        oscBlendCos[o] = op.blendCos;
+        oscBlendSin[o] = op.blendSin;
         oscSend[o][0] = op.send[0];
         oscSend[o][1] = op.send[1];
         oscEnv1[o] = op.env1;
@@ -1488,7 +1506,15 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
                 if (fresh || !remapInit[o] || ms <= 0.0f)
                     remapCur[o] = target;
                 else
-                    remapCur[o] += (target - remapCur[o]) * (1.0f - std::exp (-fdt * 1000.0f / ms));
+                {
+                    if (remapCoefMs[o] != ms || remapCoefDt[o] != fdt)
+                    {
+                        remapCoefMs[o] = ms;
+                        remapCoefDt[o] = fdt;
+                        remapCoef[o] = 1.0f - std::exp (-fdt * 1000.0f / ms);
+                    }
+                    remapCur[o] += (target - remapCur[o]) * remapCoef[o];
+                }
                 remapInit[o] = true;
                 t.frame = clamp01 (remapCur[o]);
             }
@@ -1570,15 +1596,36 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
         noiseCh.on = P (ni.on) >= 0.5f;
         noiseCh.dest = static_cast<int> (P (ni.destination) + 0.5f);
         noiseBlend = ni.filterBlend >= 0 ? clamp01 (P (ni.filterBlend) * 0.01f) : 0.0f;
+        if (noiseCh.dest == 5)
+        {
+            uint32_t nbBits;
+            std::memcpy (&nbBits, &noiseBlend, sizeof nbBits);
+            if (nbBits != noiseBlendKey)
+            {
+                noiseBlendCos = std::cos (noiseBlend * 1.5707963f);
+                noiseBlendSin = std::sin (noiseBlend * 1.5707963f);
+                noiseBlendKey = nbBits;
+            }
+        }
         noiseSend[0] = ni.bus1Send >= 0 ? std::max (0.0f, P (ni.bus1Send) * 0.01f) : 0.0f;
         noiseSend[1] = ni.bus2Send >= 0 ? std::max (0.0f, P (ni.bus2Send) * 0.01f) : 0.0f;
         noiseCh.env1 = P (ni.env1) >= 0.5f;
         noiseGainPrev = noiseGain;
         noiseGain = noiseCh.on ? std::max (0.0f, P (ni.level) * 0.01f) : 0.0f;
         noisePan = std::clamp (P (ni.pan) * 0.01f + (vc.mask[4] ? vc.pan : 0.0f), -1.0f, 1.0f);
+        {
+            uint32_t npBits;
+            std::memcpy (&npBits, &noisePan, sizeof npBits);
+            if (npBits != noisePanKey)
+            {
+                panGains (noisePan, noisePanL, noisePanR);
+                noisePanKey = npBits;
+            }
+        }
         noiseStereo = clamp01 (P (ni.stereo) * 0.01f);
         noiseColour = std::clamp (static_cast<int> (P (ni.sample) + 0.5f), 0, 8);
-        noiseFilterAmount = noiseFilterKey >= 0 ? clamp01 (std::fabs (P (noiseFilterKey) * 0.01f)) * (P (noiseFilterKey) < 0.0f ? -1.0f : 1.0f) : 0.0f;
+        const float nf = noiseFilterKey >= 0 ? P (noiseFilterKey) : 0.0f;
+        noiseFilterAmount = noiseFilterKey >= 0 ? clamp01 (std::fabs (nf * 0.01f)) * (nf < 0.0f ? -1.0f : 1.0f) : 0.0f;
         // Voice DETUNE is an added tuning offset, independent of keyboard tracking.
         noisePitchSemis = P (ni.pitch) + P (ni.fine) * 0.01f + (P (ni.keytrack) >= 0.5f ? noteSemis - 60.0f : 0.0f)
                           + (vc.mask[4] ? vc.detuneSemis : 0.0f);
@@ -1605,6 +1652,8 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
             noiseSv.setParams (sp);
             noiseSv.setSemitoneOffset (noisePitchSemis);
         }
+        else
+            noiseBound = nullptr;
     }
     // ---- filters
     routing = static_cast<int> (g.base[pi.filterRouting] + 0.5f);
@@ -1703,11 +1752,8 @@ void Voice::render (const MixOut& out, int n, int t0) noexcept
     const auto meterSource = [&] (int strip, const float* left, const float* right)
     {
         if (out.meterL == nullptr || out.meterR == nullptr) return;
-        for (int i = 0; i < n; ++i)
-        {
-            out.meterL[strip][i] += left[i];
-            out.meterR[strip][i] += right[i];
-        }
+        simd::addTo (out.meterL[strip], left, n);
+        simd::addTo (out.meterR[strip], right, n);
     };
 
     if (!active)
@@ -1727,7 +1773,7 @@ void Voice::render (const MixOut& out, int n, int t0) noexcept
     if (ref)
         std::memset (extNextRef, 0, sizeof extNextRef);
     float (*const extNext)[kControlPeriod] = ref ? extNextRef : extMono;
-    bool extWritten[2] = {};   // Noise, Sub
+    bool extNoiseWritten = false;
     bool usedT[2][4] = {}; // [through env 1][target]
     bool usedFin[2] = {};
     // V6: the first write into a buffer is 0 + a * g (firstScaled), no fill with zeros before it; a buffer read with nothing written into it (a filter input) is zeroed then
@@ -1783,63 +1829,57 @@ void Voice::render (const MixOut& out, int n, int t0) noexcept
     // Mute flags
     const bool f0Muted = (muteMask & (1u << 5)) != 0;
     const bool f1Muted = (muteMask & (1u << 6)) != 0;
-    const bool b1Muted = (muteMask & (1u << 7)) != 0;
-    const bool b2Muted = (muteMask & (1u << 8)) != 0;
 
-    // Solo bits
-    const bool b1Solo = (effectiveSolo & (1u << 7)) != 0;
-    const bool b2Solo = (effectiveSolo & (1u << 8)) != 0;
-    const bool f1Solo = (effectiveSolo & (1u << 5)) != 0;
-    const bool f2Solo = (effectiveSolo & (1u << 6)) != 0;
-
-    const ParamIndex& pIdx = *pidx; // (the member set by prepare (): paramIndex () is a guarded static, tested on every call)
-    const int b1Dest = (gl != nullptr && gl->base != nullptr && pIdx.bus1Dest >= 0) ? static_cast<int> (gl->base[static_cast<size_t> (pIdx.bus1Dest)] + 0.5f) : 0;
-    const int b2Dest = (gl != nullptr && gl->base != nullptr && pIdx.bus2Dest >= 0) ? static_cast<int> (gl->base[static_cast<size_t> (pIdx.bus2Dest)] + 0.5f) : 0;
-
-    // Upstream bus reachability to an active solo
-    const bool b1LeadsToSolo = b1Solo || (b2Solo && b1Dest == 2 && !b1Muted);
-    const bool b2LeadsToSolo = b2Solo || (b1Solo && b2Dest == 2 && b1Dest != 2 && !b2Muted);
-
-    // Upstream filter reachability to an active solo
-    bool f1LeadsToSolo = f1Solo || (!f0Muted && ((filtSend[0][0] > 0.0f && b1LeadsToSolo) || (filtSend[0][1] > 0.0f && b2LeadsToSolo)));
-    bool f2LeadsToSolo = f2Solo || (!f1Muted && ((filtSend[1][0] > 0.0f && b1LeadsToSolo) || (filtSend[1][1] > 0.0f && b2LeadsToSolo)));
-    if (routing == 1) // Series 1 -> 2: Filter 0 feeds Filter 1
+    bool b1LeadsToSolo = false, b2LeadsToSolo = false;
+    bool f1LeadsToSolo = false, f2LeadsToSolo = false;
+    bool f1Reached = false, f2Reached = false;
+    auto isSrcSolo = [effectiveSolo] (int srcId) noexcept { return (effectiveSolo & (1u << srcId)) != 0; };
+    if (anySolo)
     {
-        if (!f0Muted && f2LeadsToSolo)
+        const bool b1Muted = (muteMask & (1u << 7)) != 0;
+        const bool b2Muted = (muteMask & (1u << 8)) != 0;
+        const bool b1Solo = (effectiveSolo & (1u << 7)) != 0;
+        const bool b2Solo = (effectiveSolo & (1u << 8)) != 0;
+        const bool f1Solo = (effectiveSolo & (1u << 5)) != 0;
+        const bool f2Solo = (effectiveSolo & (1u << 6)) != 0;
+
+        const ParamIndex& pIdx = *pidx;
+        const int b1Dest = (gl != nullptr && gl->base != nullptr && pIdx.bus1Dest >= 0) ? static_cast<int> (gl->base[static_cast<size_t> (pIdx.bus1Dest)] + 0.5f) : 0;
+        const int b2Dest = (gl != nullptr && gl->base != nullptr && pIdx.bus2Dest >= 0) ? static_cast<int> (gl->base[static_cast<size_t> (pIdx.bus2Dest)] + 0.5f) : 0;
+
+        b1LeadsToSolo = b1Solo || (b2Solo && b1Dest == 2 && !b1Muted);
+        b2LeadsToSolo = b2Solo || (b1Solo && b2Dest == 2 && b1Dest != 2 && !b2Muted);
+        f1LeadsToSolo = f1Solo || (!f0Muted && ((filtSend[0][0] > 0.0f && b1LeadsToSolo) || (filtSend[0][1] > 0.0f && b2LeadsToSolo)));
+        f2LeadsToSolo = f2Solo || (!f1Muted && ((filtSend[1][0] > 0.0f && b1LeadsToSolo) || (filtSend[1][1] > 0.0f && b2LeadsToSolo)));
+        if (routing == 1 && !f0Muted && f2LeadsToSolo)
             f1LeadsToSolo = true;
-    }
-    else if (routing == 2) // Series 2 -> 1: Filter 1 feeds Filter 0
-    {
-        if (!f1Muted && f1LeadsToSolo)
+        else if (routing == 2 && !f1Muted && f1LeadsToSolo)
             f2LeadsToSolo = true;
-    }
 
-    auto isSrcSolo = [&] (int srcId) { return (effectiveSolo & (1u << srcId)) != 0; };
-    auto feedsFilter = [] (int dest, int f) { return dest == f || dest == 2 || dest == 5; };
-
-    // Downstream reachability from an active soloed source or filter
-    bool f1Reached = f1Solo;
-    bool f2Reached = f2Solo;
-    for (int o = 0; o < 4; ++o)
-    {
-        if (isSrcSolo (o))
+        auto feedsFilter = [] (int dest, int f) noexcept { return dest == f || dest == 2 || dest == 5; };
+        f1Reached = f1Solo;
+        f2Reached = f2Solo;
+        for (int o = 0; o < 4; ++o)
         {
-            if (feedsFilter (oscDest[o], 0)) f1Reached = true;
-            if (feedsFilter (oscDest[o], 1)) f2Reached = true;
+            if (isSrcSolo (o))
+            {
+                if (feedsFilter (oscDest[o], 0)) f1Reached = true;
+                if (feedsFilter (oscDest[o], 1)) f2Reached = true;
+            }
         }
+        if (isSrcSolo (4))
+        {
+            if (feedsFilter (noiseCh.dest, 0)) f1Reached = true;
+            if (feedsFilter (noiseCh.dest, 1)) f2Reached = true;
+        }
+        if (routing == 1 && f1Reached && !f0Muted)
+            f2Reached = true;
+        else if (routing == 2 && f2Reached && !f1Muted)
+            f1Reached = true;
     }
-    if (isSrcSolo (4))
-    {
-        if (feedsFilter (noiseCh.dest, 0)) f1Reached = true;
-        if (feedsFilter (noiseCh.dest, 1)) f2Reached = true;
-    }
-    if (routing == 1 && f1Reached && !f0Muted)
-        f2Reached = true;
-    else if (routing == 2 && f2Reached && !f1Muted)
-        f1Reached = true;
 
     // a source: its destination (0 Filter 1, 1 Filter 2, 2 both, 3 Effects, 4 Direct Out, 5 Filter blend, 6 None) and its taps to the buses
-    auto route = [&] (int srcId, int dest, bool env1, const float* a, const float* b, float blend, float send1, float send2)
+    auto route = [&] (int srcId, int dest, bool env1, const float* a, const float* b, float blendCos, float blendSin, float send1, float send2)
     {
         const bool srcMuted = srcId >= 0 && (muteMask & (1u << srcId)) != 0;
         if (srcMuted)
@@ -1875,8 +1915,8 @@ void Voice::render (const MixOut& out, int n, int t0) noexcept
             case 3: if (gMain > 0.0f) toTarget (0, env1, a, b, gMain); break;
             case 4: if (gDirect > 0.0f) toTarget (3, env1, a, b, gDirect); break;
             case 5: // filter blend: an equal power crossfade between the filters (0 = Filter 1 only)
-                if (gFin1 > 0.0f) toFin (0, a, b, std::cos (blend * 1.5707963f) * gFin1);
-                if (gFin2 > 0.0f) toFin (1, a, b, std::sin (blend * 1.5707963f) * gFin2);
+                if (gFin1 > 0.0f) toFin (0, a, b, blendCos * gFin1);
+                if (gFin2 > 0.0f) toFin (1, a, b, blendSin * gFin2);
                 break;
             default: break;
         }
@@ -1928,11 +1968,8 @@ void Voice::render (const MixOut& out, int n, int t0) noexcept
         {
             float tl[kControlPeriod], tr[kControlPeriod];
             { SB_SECTION (sections::oscLib); lib[o].render (t0, n, tl, tr, cross); }
-            for (int k = 0; k < n; ++k)
-            {
-                oscL[o][k] += tl[k];
-                oscR[o][k] += tr[k];
-            }
+            simd::addTo (oscL[o], tl, n);
+            simd::addTo (oscR[o], tr, n);
         }
         simd::halfSum (oscMono[o] + t0, oscL[o], oscR[o], n);
         srcLevel[o] = oscMono[o][t0 + n - 1];
@@ -1944,7 +1981,7 @@ void Voice::render (const MixOut& out, int n, int t0) noexcept
             out.srcSq[o] += pk * pk;   // the strips of the mixer: A 0, B 1, C 2, D 3, Noise 4, Filter 1 5, Filter 2 6
         }
         meterSource (o, oscL[o], oscR[o]);
-        route (o, oscDest[o], oscEnv1[o], oscL[o], oscR[o], oscBlend[o], oscSend[o][0], oscSend[o][1]);
+        route (o, oscDest[o], oscEnv1[o], oscL[o], oscR[o], oscBlendCos[o], oscBlendSin[o], oscSend[o][0], oscSend[o][1]);
     }
     if (noiseCh.on && (noiseGain > 0.0f || noiseGainPrev > 0.0f))
     {
@@ -1975,8 +2012,7 @@ void Voice::render (const MixOut& out, int n, int t0) noexcept
             r = shapeNoiseCh (1, r);
         };
         float nl[kControlPeriod], nr[kControlPeriod];
-        float gl2, gr2;
-        panGains (noisePan, gl2, gr2);
+        const float gl2 = noisePanL, gr2 = noisePanR;
         if (noiseUseSample)
         {
             noiseSv.process (nl, nr, n);
@@ -1989,20 +2025,24 @@ void Voice::render (const MixOut& out, int n, int t0) noexcept
             }
         }
         else
-        for (int k = 0; k < n; ++k)
         {
-            const float t = static_cast<float> (t0 + k + 1) * invP;
-            const float g = lerp (noiseGainPrev, noiseGain, t);
-            float a = noiseSample (noiseColour, noiseState[0], noiseRng, g, (gl->economy & kEconomyMath) != 0);
-            float b = noiseStereo > 0.0f ? lerp (a, noiseSample (noiseColour, noiseState[1], noiseRng, g, (gl->economy & kEconomyMath) != 0), noiseStereo) : a;
-            if (noiseColour <= 3)
-                shapeNoise (a, b);
-            nl[k] = a * g * 1.41421356f * gl2;
-            nr[k] = b * g * 1.41421356f * gr2;
+            const bool fastNoise = (gl->economy & kEconomyMath) != 0;
+            const float lScale = 1.41421356f * gl2;
+            const float rScale = 1.41421356f * gr2;
+            for (int k = 0; k < n; ++k)
+            {
+                const float t = static_cast<float> (t0 + k + 1) * invP;
+                const float g = lerp (noiseGainPrev, noiseGain, t);
+                float a = noiseSample (noiseColour, noiseState[0], noiseRng, g, fastNoise);
+                float b = noiseStereo > 0.0f ? lerp (a, noiseSample (noiseColour, noiseState[1], noiseRng, g, fastNoise), noiseStereo) : a;
+                if (noiseColour <= 3)
+                    shapeNoise (a, b);
+                nl[k] = a * g * lScale;
+                nr[k] = b * g * rScale;
+            }
         }
-        for (int k = 0; k < n; ++k)
-            extNext[0][t0 + k] = 0.5f * (nl[k] + nr[k]);
-        extWritten[0] = true;
+        simd::halfSum (extNext[0] + t0, nl, nr, n);
+        extNoiseWritten = true;
         srcLevel[4] = 0.5f * (nl[n - 1] + nr[n - 1]);
         if (out.srcSq != nullptr)
         {
@@ -2010,7 +2050,7 @@ void Voice::render (const MixOut& out, int n, int t0) noexcept
             out.srcSq[4] += pk * pk;
         }
         meterSource (4, nl, nr);
-        route (4, noiseCh.dest, noiseCh.env1, nl, nr, noiseBlend, noiseSend[0], noiseSend[1]);
+        route (4, noiseCh.dest, noiseCh.env1, nl, nr, noiseBlendCos, noiseBlendSin, noiseSend[0], noiseSend[1]);
     }
 
     // ---- filters (series routing feeds one into the other)
@@ -2125,9 +2165,8 @@ void Voice::render (const MixOut& out, int n, int t0) noexcept
         for (int j = 0; j < 4; ++j)
             std::copy (extNext[j] + t0, extNext[j] + t0 + n, extMono[j] + t0);
     else
-        for (int j = 0; j < 2; ++j)
-            if (!extWritten[j])
-                std::fill (extMono[j] + t0, extMono[j] + t0 + n, 0.0f); // (Filter 1 and 2 are written by runFilter in every routing)
+        if (!extNoiseWritten)
+            std::fill (extMono[0] + t0, extMono[0] + t0 + n, 0.0f); // extMono[1] is unused; Filter 1 and 2 are written by runFilter in every routing
     // ---- amplitude, velocity, declick, fade (only the targets that received something are mixed: the others would add exact zeros)
     SB_SECTION (sections::renderFinal);
     float lastL = 0.0f, lastR = 0.0f;
@@ -2138,7 +2177,7 @@ void Voice::render (const MixOut& out, int n, int t0) noexcept
     {
         const bool ue = usedT[1][tg], un = usedT[0][tg];
         const bool hasDeclick = declickPos > 0 && (declickL[tg] != 0.0f || declickR[tg] != 0.0f);
-        if (tg != 0 && !ue && !un && !hasDeclick)
+        if ((!ref || tg != 0) && !ue && !un && !hasDeclick)
         {
             lastBusL[tg] = lastBusR[tg] = 0.0f;
             continue;

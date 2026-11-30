@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <memory>
 #include <vector>
 
 #include "../dsp/noise_coeff.h"
@@ -265,6 +266,7 @@ private:
         int dest = 0, wtChoice = 0, pmode = 0, ratioSrc = -1, transposeSnap = 0, voicesRaw = 1, stack = 0, stackRepeat = 0, mode = 0, law = 0, morphType = 0, remapSlot = 0;
         int warp[2] = {};
         float blend = 0, send[2] = {}, fixedNote = 0, coarseSemis = 0, rawCoarseSemis = 0, transpose = 0, tune001 = 0, frame = 0, frameSpread = 0, level = 0, pan = 0, panRight = 0, detuneSemis = 0, curve = 0,
+              blendCos = 1.0f, blendSin = 0.0f,
               blendShape = 0, spread = 0, uniBlend = 0, morphAmount = 0, morphSpread = 0, remapRise = 0, remapFall = 0;
         float warpAmount[2] = {}, warpPhase[2] = {}, warpSpread[2] = {};
         bool env1 = true, track = true, bendTrack = true, smooth = false, remapOn = false;
@@ -295,6 +297,7 @@ private:
     const DestLaw* laws = nullptr;       // destLawOf (i) == laws[i] for every table index
     const ParamInfo* infos = nullptr;
     int noiseFilterKey = -1;             // noise.filter
+    const uint16_t* oscFieldMask = nullptr; // oscFieldMasks (), looked up once in prepare ()
     double sr = 48000.0;
     bool active = false, released = false;
     int keyNum = 60, chan = 0, played = 60;
@@ -312,6 +315,7 @@ private:
     float velCurved = 0.0f, noteCurved = 0.0f;   // the velocity and note sources after their curves (content.curves), gliding on a legato transition when curve.*.legato is On
     bool curveFresh = true;                       // the next tick starts the curved sources at their targets (a new note)
     float curvedSource (float x, const CompiledModCurve* curve, float& state, bool glide, float dt, float portSeconds) noexcept;
+    float curveCoefDt = 0.0f, curveCoefPort = 0.0f, curveCoef = 1.0f;
     float vel = 1.0f, releaseVel = 0.0f, tuneExpr = 0.0f, polyPressure = 0.0f, smoothedPressure = 0.0f, padCoefDt = 0.0f, padCoef = 0.0f, slide = 0.0f, exprX = 0.0f;
     float glideOffset = 0.0f, glideTime = 0.0f, glideElapsed = 0.0f, glideSlope = 0.0f; // semitones left, seconds
     float lastSemis = 60.0f;
@@ -361,9 +365,11 @@ private:
     float src[kNumSourceIds] = {};
 
     // sound sources
+    std::unique_ptr<MorphScratch> voiceMorphScratch; // shared sequentially by osc[0..3] (saves 3x 24.6 KB per voice)
     WtOsc osc[4];
     LibOsc lib[4];
     float remapCur[4] = {};
+    float remapCoefMs[4] = {}, remapCoefDt[4] = {}, remapCoef[4] = {};
     bool remapInit[4] = {};
     float pitchTap[4] = {};   // pitch of oscillators 1 .. 4 (0..3) of the last period (Ratio SRC)
     bool pitchTapOn[4] = {};
@@ -379,11 +385,15 @@ private:
     float noiseFilterAmount = 0.0f, noisePitchSemis = 0.0f;
     NoiseCoeffCache noiseCoeffs;   // pitch gain, pitch low pass and filter pole of the noise (they change with their parameters only)
     float noiseGain = 0.0f, noiseGainPrev = 0.0f, noisePan = 0.0f, noiseStereo = 0.0f;
+    uint32_t noisePanKey = 0xFFFFFFFFu;
+    float noisePanL = 0.70710678f, noisePanR = 0.70710678f;
     int noiseColour = 0;
     struct Chan { float level = 0, levelPrev = 0, gl = 0, gr = 0, glPrev = 0, grPrev = 0; int dest = 3; bool env1 = true, on = false; };
     Chan noiseCh;
     int oscDest[4] = { 0, 0, 0, 0 };
-    float oscBlend[4] = {}, oscSend[4][2] = {}, noiseBlend = 0.0f, noiseSend[2] = {}, filtSend[2][2] = {};
+    float oscBlend[4] = {}, oscBlendCos[4] = { 1.0f, 1.0f, 1.0f, 1.0f }, oscBlendSin[4] = {}, oscSend[4][2] = {};
+    float noiseBlend = 0.0f, noiseBlendCos = 1.0f, noiseBlendSin = 0.0f, noiseSend[2] = {}, filtSend[2][2] = {};
+    uint32_t noiseBlendKey = 0u;
     bool oscEnv1[4] = { true, true, true, true };
     bool oscOn[4] = { true, false, false, false };
     uint32_t missingBits = 0;   // bits 0..2 = osc 1..3 missing sample/inst, bit 8 = osc 4 missing sample/inst

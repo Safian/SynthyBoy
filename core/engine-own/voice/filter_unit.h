@@ -47,6 +47,8 @@ public:
         prevPR = curPR;
         sameStartLR = sameEndLR;
         steadyL = steadyR = true; // (a set compared with itself)
+        prevMix = curMix;
+        prevClean = curClean;
     }
 
     /** The FilterType of a (model, style) pair; the classic models 0 .. 7 map onto the closest types of the collection. */
@@ -139,10 +141,7 @@ public:
         if (s.cutoffHzR > 0.0f)
             p.cutoff = std::clamp (s.cutoffHzR, 20.0f, 20000.0f);
         right.setParams (p);
-        // loudness of the classic models matched to the reference engine's by measurement (tools/own-oracle), dB
-        static const float kTrimDb[8] = { 1.5f, -11.5f, 3.5f, 0.0f, 4.0f, 2.0f, 0.5f, 1.0f };
         trim = 1.0f;
-        (void) kTrimDb;
     }
 
     /** Filters a stereo block. Some of the collection's types can run away at extreme settings (resonance and drive at the maximum on loud input): a
@@ -155,16 +154,29 @@ public:
             const float invP = 1.0f / static_cast<float> (kControlPeriod);
             float tmpL[kControlPeriod], tmpR[kControlPeriod];
             const bool cleaning = curClean > 0.5f || prevClean > 0.5f;
+            const bool steadyClean = (prevClean == curClean);
             const float* srcL = inL;
             const float* srcR = inR;
             if (cleaning)
             {
-                for (int k = 0; k < n; ++k)
+                if (steadyClean)
                 {
-                    const float c = lerp (prevClean, curClean, static_cast<float> (t0 + k + 1) * invP);
-                    const float g = cleanIn.get (-24.0f * c);
-                    tmpL[k] = inL[k] * g;
-                    tmpR[k] = inR[k] * g;
+                    const float g = cleanIn.get (-24.0f * curClean);
+                    for (int k = 0; k < n; ++k)
+                    {
+                        tmpL[k] = inL[k] * g;
+                        tmpR[k] = inR[k] * g;
+                    }
+                }
+                else
+                {
+                    for (int k = 0; k < n; ++k)
+                    {
+                        const float c = lerp (prevClean, curClean, static_cast<float> (t0 + k + 1) * invP);
+                        const float g = cleanIn.get (-24.0f * c);
+                        tmpL[k] = inL[k] * g;
+                        tmpR[k] = inR[k] * g;
+                    }
                 }
                 srcL = tmpL;
                 srcR = tmpR;
@@ -197,11 +209,13 @@ public:
                 simd::clampTo (outR, -16.0f, 16.0f, n);
                 return;
             }
+            const float steadyC = (cleaning && steadyClean) ? cleanOut.get (24.0f * curClean) : 1.0f;
+            const bool steadyMix = (prevMix == curMix);
             for (int k = 0; k < n; ++k)
             {
                 const float t = static_cast<float> (t0 + k + 1) * invP;
-                const float c = cleaning ? cleanOut.get (24.0f * lerp (prevClean, curClean, t)) : 1.0f;
-                const float m = lerp (prevMix, curMix, t);
+                const float c = cleaning ? (steadyClean ? steadyC : cleanOut.get (24.0f * lerp (prevClean, curClean, t))) : 1.0f;
+                const float m = steadyMix ? curMix : lerp (prevMix, curMix, t);
                 outL[k] = std::clamp (outL[k] * c, -16.0f, 16.0f);
                 outR[k] = std::clamp (outR[k] * c, -16.0f, 16.0f);
                 if (m < 1.0f)
@@ -214,15 +228,28 @@ public:
         }
         {
             const bool cleaning = curClean > 0.5f || prevClean > 0.5f;
+            const bool steadyClean = (prevClean == curClean);
             const float invP = 1.0f / static_cast<float> (kControlPeriod);
             float tmpL[kControlPeriod], tmpR[kControlPeriod];
             if (cleaning)
             {
-                for (int k = 0; k < n; ++k)
+                if (steadyClean)
                 {
-                    const float g = cleanIn.get (-24.0f * lerp (prevClean, curClean, static_cast<float> (t0 + k + 1) * invP));
-                    tmpL[k] = inL[k] * g;
-                    tmpR[k] = inR[k] * g;
+                    const float g = cleanIn.get (-24.0f * curClean);
+                    for (int k = 0; k < n; ++k)
+                    {
+                        tmpL[k] = inL[k] * g;
+                        tmpR[k] = inR[k] * g;
+                    }
+                }
+                else
+                {
+                    for (int k = 0; k < n; ++k)
+                    {
+                        const float g = cleanIn.get (-24.0f * lerp (prevClean, curClean, static_cast<float> (t0 + k + 1) * invP));
+                        tmpL[k] = inL[k] * g;
+                        tmpR[k] = inR[k] * g;
+                    }
                 }
                 if (scalarOnly || !filters::Filter::processPair (left, right, tmpL, outL, tmpR, outR, n))
                 {
@@ -234,11 +261,23 @@ public:
                     else
                         filters::Filter::processBoth (left, right, tmpL, outL, tmpR, outR, n); // the right side finds the left one's tangents in the shared cache
                 }
-                for (int k = 0; k < n; ++k)
+                if (steadyClean)
                 {
-                    const float g = cleanOut.get (24.0f * lerp (prevClean, curClean, static_cast<float> (t0 + k + 1) * invP));
-                    outL[k] *= g;
-                    outR[k] *= g;
+                    const float g = cleanOut.get (24.0f * curClean);
+                    for (int k = 0; k < n; ++k)
+                    {
+                        outL[k] *= g;
+                        outR[k] *= g;
+                    }
+                }
+                else
+                {
+                    for (int k = 0; k < n; ++k)
+                    {
+                        const float g = cleanOut.get (24.0f * lerp (prevClean, curClean, static_cast<float> (t0 + k + 1) * invP));
+                        outL[k] *= g;
+                        outR[k] *= g;
+                    }
                 }
             }
             else
@@ -298,7 +337,6 @@ private:
     filters::Filter left, right;
     ClassicFilter cl[2];
     ClassicParams prevP, curP, prevPR, curPR;
-    filters::FilterParams paramsR;
     /** dbToGain of the clean mode's gains, remembered for the last argument: the clean setting is 0 or 1, so the argument is the same for every sample of a block that has no switch in it
         (lerp (x, x, t) is x exactly) and the pow runs once for the block instead of once per sample. The same value for the same argument: the output does not change. */
     struct GainMemo

@@ -73,23 +73,6 @@ public:
                 continue;
             compileLfoShape (s, o->lfo[static_cast<size_t> (s.lfo - 1)]);
         }
-        for (const auto& m : c.modCurves)
-        {
-            if (m.slot < 1 || m.slot > 64 || m.points.size() < 2)
-                continue;
-            CompiledModCurve& d = o->modCurve[static_cast<size_t> (m.slot - 1)];
-            d.present = true;
-            shapes::ShapeData sd;
-            sd.numPoints = std::min<size_t> (m.points.size(), shapes::ShapeData::kMaxPoints);
-            for (size_t i = 0; i < sd.numPoints; ++i)
-            {
-                sd.points[i].x = m.points[i].x;
-                sd.points[i].y = m.points[i].y;
-                sd.points[i].curve = m.points[i].power;
-            }
-            sd.sanitize();
-            sd.bake (d.table.data(), d.table.size());
-        }
         auto compileCurve = [] (const std::vector<ContentPoint>& pts, CompiledModCurve& d)
         {
             if (pts.size() < 2)
@@ -106,6 +89,9 @@ public:
             sd.sanitize();
             sd.bake (d.table.data(), d.table.size());
         };
+        for (const auto& m : c.modCurves)
+            if (m.slot >= 1 && m.slot <= 64)
+                compileCurve (m.points, o->modCurve[static_cast<size_t> (m.slot - 1)]);
         compileCurve (c.velocityCurve, o->velocityCurve);
         compileCurve (c.noteCurve, o->noteCurve);
 
@@ -177,9 +163,9 @@ private:
     static_assert (std::atomic<unsigned>::is_always_lock_free);
 
     std::array<Slot, 3> slots;
-    std::atomic<unsigned> exchangeSlot { 1 };
-    unsigned readerSlot = 0;
-    std::mutex publishMutex;
+    alignas(64) std::atomic<unsigned> exchangeSlot { 1 };
+    alignas(64) unsigned readerSlot = 0;
+    alignas(64) std::mutex publishMutex;
     unsigned writerSlot = 2;
     uint64_t publishedGeneration = 0;
 };

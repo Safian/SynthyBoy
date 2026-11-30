@@ -7,6 +7,8 @@
 #include <array>
 #include <atomic>
 #include <cmath>
+#include <cstdint>
+#include <cstring>
 #include <vector>
 
 #include "synthyboy/content_state.h"
@@ -19,21 +21,18 @@ namespace own
 /** `master.scale.*`: the notes of the scale (semitones above the key) of every scale type 1 .. 19, in the order of the choice list. */
 inline int conformKey (int key, int rootKey, int scaleType) noexcept
 {
-    static const int kLen[20] = { 12, 7, 7, 7, 7, 7, 7, 7, 7, 7, 5, 5, 6, 6, 8, 8, 7, 7, 7, 5 };
-    static const int kSteps[20][8] = {
-        { 0, 1, 2, 3, 4, 5, 6, 7 }, { 0, 2, 4, 5, 7, 9, 11 }, { 0, 2, 3, 5, 7, 8, 10 }, { 0, 2, 3, 5, 7, 8, 11 }, { 0, 2, 3, 5, 7, 9, 11 },
-        { 0, 2, 3, 5, 7, 9, 10 }, { 0, 1, 3, 5, 7, 8, 10 }, { 0, 2, 4, 6, 7, 9, 11 }, { 0, 2, 4, 5, 7, 9, 10 }, { 0, 1, 3, 5, 6, 8, 10 },
-        { 0, 2, 4, 7, 9 }, { 0, 3, 5, 7, 10 }, { 0, 3, 5, 6, 7, 10 }, { 0, 2, 4, 6, 8, 10 }, { 0, 1, 3, 4, 6, 7, 9, 10 },
-        { 0, 2, 3, 5, 6, 8, 9, 11 }, { 0, 1, 4, 5, 7, 8, 10 }, { 0, 2, 3, 6, 7, 8, 11 }, { 0, 1, 4, 5, 7, 8, 11 }, { 0, 2, 3, 7, 8 } };
+    // 12-bit pitch-class masks for scaleType 0 .. 19 (exact bitmask equivalent of kSteps/kLen).
+    static constexpr uint16_t kScaleMask[20] = {
+        0xfffu, 0xab5u, 0x5adu, 0x9adu, 0xaadu, 0x6adu, 0x5abu, 0xad5u, 0x6b5u, 0x56bu,
+        0x295u, 0x4a9u, 0x4e9u, 0x555u, 0x6dbu, 0xb6du, 0x5b3u, 0x9cdu, 0x9b3u, 0x18du
+    };
     if (scaleType <= 0 || scaleType > 19)
         return key;
-    auto inScale = [&] (int k)
+    const uint16_t mask = kScaleMask[scaleType];
+    auto inScale = [mask, rootKey] (int k) noexcept
     {
         const int pc = ((k - rootKey) % 12 + 12) % 12;
-        for (int i = 0; i < kLen[scaleType]; ++i)
-            if (kSteps[scaleType][i] == pc)
-                return true;
-        return false;
+        return ((mask >> pc) & 1u) != 0u;
     };
     for (int d = 0; d < 12; ++d) // the nearest in-scale key, a tie goes down (A7 of 13-new-keys.md)
     {
@@ -94,7 +93,7 @@ public:
     /** Audio thread: fills `out[128]`. scaleChoice: 0 12-TET, 1 Pythagorean, 2 Just intonation, 3 User file. */
     void compute (float* out, int scaleChoice, float a4Hz, bool useMts) noexcept
     {
-        const float shift = static_cast<float> (12.0 * std::log2 (std::max (a4Hz, 1.0f) / 440.0f));
+        const float shift = (a4Hz == 440.0f) ? 0.0f : static_cast<float> (12.0 * std::log2 (std::max (a4Hz, 1.0f) * (1.0f / 440.0f)));
         const std::array<float, 128>* tab = nullptr;
         if (scaleChoice == 1)
             tab = &pyth;
@@ -118,9 +117,24 @@ public:
         {
             std::array<double, tuning::kNumKeys> f {};
             if (src->query128Keys (f))
+            {
+                if (!lastMtsValid || std::memcmp (f.data(), lastMtsHz.data(), sizeof (f)) != 0)
+                {
+                    for (int k = 0; k < 128; ++k)
+                    {
+                        const double hz = f[static_cast<size_t> (k)];
+                        if (!lastMtsValid || hz != lastMtsHz[static_cast<size_t> (k)])
+                        {
+                            lastMtsHz[static_cast<size_t> (k)] = hz;
+                            lastMtsNotes[static_cast<size_t> (k)] = hz > 0.0 ? static_cast<float> (69.0 + 12.0 * std::log2 (hz * (1.0 / 440.0))) : -1000.0f;
+                        }
+                    }
+                    lastMtsValid = true;
+                }
                 for (int k = 0; k < 128; ++k)
-                    if (f[static_cast<size_t> (k)] > 0.0)
-                        out[k] = static_cast<float> (69.0 + 12.0 * std::log2 (f[static_cast<size_t> (k)] / 440.0));
+                    if (lastMtsHz[static_cast<size_t> (k)] > 0.0)
+                        out[k] = lastMtsNotes[static_cast<size_t> (k)];
+            }
         }
     }
 
@@ -147,6 +161,9 @@ private:
     std::array<std::atomic<float>, 128> userNote;
     std::atomic<bool> userPresent { false };
     std::atomic<const tuning::ITuningSource*> source { nullptr };
+    std::array<double, 128> lastMtsHz {};
+    std::array<float, 128> lastMtsNotes {};
+    bool lastMtsValid = false;
 };
 } // namespace own
 } // namespace synthyboy

@@ -78,10 +78,10 @@ inline void fillFilterSettings (FilterSettings& s, const FilterIdx& fi, GetL&& P
     }
     else
     {
-        kt = semitonesToRatio (ktArg);
-        vcCut = semitonesToRatio (vcCutSemis);
-        panMinus = std::exp2 (-panShift);
-        panPlus = std::exp2 (panShift);
+        kt = (ktArg == 0.0f) ? 1.0f : semitonesToRatio (ktArg);
+        vcCut = (vcCutSemis == 0.0f) ? 1.0f : semitonesToRatio (vcCutSemis);
+        panMinus = (panShift == 0.0f) ? 1.0f : std::exp2 (-panShift);
+        panPlus = (panShift == 0.0f) ? 1.0f : std::exp2 (panShift);
     }
     s.cutoffHz = P (fi.cutoff) * kt * vcCut * panMinus;
     s.cutoffHzR = PR (fi.cutoff) * kt * vcCut * panPlus;

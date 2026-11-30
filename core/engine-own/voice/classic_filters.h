@@ -6,7 +6,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <complex>
 #include <cstdint>
 #include <cstring>
 #include <vector>
@@ -220,7 +219,7 @@ public:
     static ClassicParams pieceParams (const ClassicParams& a, const ClassicParams& b, float t) noexcept
     {
         ClassicParams p = b;
-        p.cutoffHz = a.cutoffHz * std::pow (b.cutoffHz / std::max (a.cutoffHz, 1.0f), t);
+        p.cutoffHz = (a.cutoffHz == b.cutoffHz && a.cutoffHz >= 1.0f) ? a.cutoffHz : a.cutoffHz * std::pow (b.cutoffHz / std::max (a.cutoffHz, 1.0f), t);
         p.res = lerp (a.res, b.res, t);
         p.driveDb = lerp (a.driveDb, b.driveDb, t);
         p.blendRaw = lerp (a.blendRaw, b.blendRaw, t);
@@ -264,7 +263,7 @@ public:
         cmbValid = false;
         phsValid = false;
         mf = std::clamp (p.cutoffHz, 8.0f, static_cast<float> (sr) * 0.45f);
-        md = std::pow (10.0f, p.driveDb * 0.05f);
+        md = (p.driveDb == 0.0f) ? 1.0f : std::pow (10.0f, p.driveDb * 0.05f);
         mr = clamp01 (p.res);
         mbraw = std::clamp (p.blendRaw, 0.0f, 2.0f);
     }
@@ -358,8 +357,8 @@ public:
         const float32x2_t waLp = pair (za.wa.lp, zb.wa.lp), waBp = pair (za.wa.bp, zb.wa.bp), waHp = pair (za.wa.hp, zb.wa.hp);
         const float32x2_t wbLp = pair (za.wb.lp, zb.wb.lp), wbBp = pair (za.wb.bp, zb.wb.bp), wbHp = pair (za.wb.hp, zb.wb.hp);
         // the denominators of tpt (): 1 + g Rloop + g g, with Rloop = R1 in the first section and R in the last (the same expression, once instead of per sample)
-        const float32x2_t den1 = pair (1.0f + za.g * za.R1 + za.g * za.g, 1.0f + zb.g * zb.R1 + zb.g * zb.g);
-        const float32x2_t den2 = pair (1.0f + za.g * za.R + za.g * za.g, 1.0f + zb.g * zb.R + zb.g * zb.g);
+        const float32x2_t den1 = (!Recip && two) ? pair (1.0f + za.g * za.R1 + za.g * za.g, 1.0f + zb.g * zb.R1 + zb.g * zb.g) : vdup_n_f32 (1.0f);
+        const float32x2_t den2 = !Recip ? pair (1.0f + za.g * za.R + za.g * za.g, 1.0f + zb.g * zb.R + zb.g * zb.g) : vdup_n_f32 (1.0f);
         // tier low: the reciprocals, by the scalar divisions of svfPairLoopScalar () (one per denominator and call), not a vector estimate: the same values
         const float32x2_t inv1 = Recip && two ? pair (1.0f / (1.0f + za.g * za.R1 + za.g * za.g), 1.0f / (1.0f + zb.g * zb.R1 + zb.g * zb.g)) : vdup_n_f32 (1.0f);
         const float32x2_t inv2 = Recip ? pair (1.0f / (1.0f + za.g * za.R + za.g * za.g), 1.0f / (1.0f + zb.g * zb.R + zb.g * zb.g)) : vdup_n_f32 (1.0f);
@@ -430,8 +429,8 @@ public:
                 B.tpt (0, ub, zb.g, zb.R1, model == 3 ? zb.R : zb.R1, lpb, bpb, hpb, false, recip, invb1);
                 const float y1a = za.wa.lp * lpa + za.wa.bp * bpa + za.wa.hp * hpa;
                 const float y1b = zb.wa.lp * lpb + zb.wa.bp * bpb + zb.wa.hp * hpb;
-                ua = linearHard ? A.hardtanh (y1a) : (model == 1 ? y1a : A.th (y1a * kMidSat) / kMidSat);
-                ub = linearHard ? B.hardtanh (y1b) : (model == 1 ? y1b : B.th (y1b * kMidSat) / kMidSat);
+                ua = linearHard ? A.hardtanh (y1a) : (model == 1 ? y1a : (kMidSat == 1.0f ? A.th (y1a) : A.th (y1a * kMidSat) * kInvMidSat));
+                ub = linearHard ? B.hardtanh (y1b) : (model == 1 ? y1b : (kMidSat == 1.0f ? B.th (y1b) : B.th (y1b * kMidSat) * kInvMidSat));
             }
             float lpa, bpa, hpa, lpb, bpb, hpb;
             A.tpt (two ? 3 : 0, ua, za.g, za.R, za.R, lpa, bpa, hpa, sat, recip, inva2);
@@ -554,7 +553,7 @@ private:
                 float lp, bp, hp;
                 tpt (0, u, g, R1, model == 3 ? R : R1, lp, bp, hp, false, recip, inv1);
                 float y1 = wa.lp * lp + wa.bp * bp + wa.hp * hp;
-                u = linearHard ? hardtanh (y1) : (model == 1 ? y1 : th (y1 * kMidSat) / kMidSat);
+                u = linearHard ? hardtanh (y1) : (model == 1 ? y1 : (kMidSat == 1.0f ? th (y1) : th (y1 * kMidSat) * kInvMidSat));
             }
             float lp, bp, hp;
             tpt (two ? 3 : 0, u, g, R, R, lp, bp, hp, satLoop, recip, inv2);
@@ -567,7 +566,7 @@ private:
     SvfSetup svfSetupFor (const ClassicParams& p) const noexcept
     {
         const float f = std::clamp (p.cutoffHz, 8.0f, static_cast<float> (sr) * 0.45f);
-        const float d = p.fast ? fastmath::pow10 (p.driveDb * 0.05f) : std::pow (10.0f, p.driveDb * 0.05f);
+        const float d = (p.driveDb == 0.0f) ? 1.0f : (p.fast ? fastmath::pow10 (p.driveDb * 0.05f) : std::pow (10.0f, p.driveDb * 0.05f));
         const float r = clamp01 (p.res);
         switch (p.model)
         {
@@ -622,14 +621,7 @@ private:
             const int pos = t0 + i;
             const int m = std::min (8 - (pos % 8), n - i);
             const float t = static_cast<float> ((pos / 8) * 8 + 8) / static_cast<float> (kControlPeriod);
-            SvfSetup z = svfRampB; // the flags (two, shelf) are those of the end of the period
-            z.g = lerp (svfRampA.g, svfRampB.g, t);
-            z.R = lerp (svfRampA.R, svfRampB.R, t);
-            z.R1 = lerp (svfRampA.R1, svfRampB.R1, t);
-            z.dEff = lerp (svfRampA.dEff, svfRampB.dEff, t);
-            z.post = lerp (svfRampA.post, svfRampB.post, t);
-            z.wa = { lerp (svfRampA.wa.lp, svfRampB.wa.lp, t), lerp (svfRampA.wa.bp, svfRampB.wa.bp, t), lerp (svfRampA.wa.hp, svfRampB.wa.hp, t) };
-            z.wb = { lerp (svfRampA.wb.lp, svfRampB.wb.lp, t), lerp (svfRampA.wb.bp, svfRampB.wb.bp, t), lerp (svfRampA.wb.hp, svfRampB.wb.hp, t) };
+            const SvfSetup z = svfRampAt (svfRampA, svfRampB, t);
             svfRun (z, in + i, out + i, m, b.model, linearHard);
             i += m;
         }
@@ -675,8 +667,8 @@ private:
         z.post = post;
         return z;
     }
-    static constexpr float kMidSat = SB_MID_SAT;
-    static constexpr float kDirtyQ1 = SB_DIRTY_Q1, kDirtySat = SB_DIRTY_SAT;
+    static constexpr float kMidSat = SB_MID_SAT, kInvMidSat = 1.0f / SB_MID_SAT;
+    static constexpr float kDirtyQ1 = SB_DIRTY_Q1, kDirtySat = SB_DIRTY_SAT, kInvDirtySat = 1.0f / SB_DIRTY_SAT;
     bool satLoop = false;
     /** One sample of a state variable section. With `recip` (tier low) the division by 1 + g Rloop + g g is the multiplication by `inv`, the caller's reciprocal of that
         denominator: the result differs from the quotient by at most one unit in the last place per step (the quotient is rounded once, the reciprocal and the product twice;
@@ -688,7 +680,7 @@ private:
         const float v3 = u - ic2;
         const float v1 = recip ? (ic1 + g * v3) * inv : (ic1 + g * v3) / (1.0f + g * Rloop + g * g);
         const float v2 = ic2 + g * v1;
-        ic1 = flushDenormal (2.0f * (saturate ? th (v1 * kDirtySat) / kDirtySat : v1) - ic1);
+        ic1 = flushDenormal (2.0f * (saturate ? th (v1 * kDirtySat) * kInvDirtySat : v1) - ic1);
         ic2 = flushDenormal (2.0f * v2 - ic2);
         lp = v2;
         bp = v1;
@@ -742,10 +734,13 @@ private:
     {
         const float G = z.G, k = z.k, pre = z.pre, post = z.post;
         const float c0 = z.c[0], c1 = z.c[1], c2 = z.c[2], c3 = z.c[3], c4 = z.c[4];
+        const float omG = 1.0f - G, g2 = G * G, g3 = g2 * G;
+        const float den = 1.0f + k * g2 * g2;
+        const bool quick = fastMath;
         for (int i = 0; i < n; ++i)
         {
-            const float S = (1.0f - G) * (G * G * G * s[0] + G * G * s[1] + G * s[2] + s[3]); // what the four stages add to the input's share G^4 u (y = G x + (1 - G) s per stage)
-            const float u = th ((fastMath ? (pre * in[i] - k * S) * z.invDen : (pre * in[i] - k * S) / (1.0f + k * G * G * G * G)) * 0.9f) * 1.1f;
+            const float S = omG * (g3 * s[0] + g2 * s[1] + G * s[2] + s[3]); // what the four stages add to the input's share G^4 u (y = G x + (1 - G) s per stage)
+            const float u = th ((quick ? (pre * in[i] - k * S) * z.invDen : (pre * in[i] - k * S) / den) * 0.9f) * 1.1f;
             float x = u, st[4];
             for (int j = 0; j < 4; ++j)
             {
@@ -762,7 +757,7 @@ private:
     LadderSetup ladderSetupFor (const ClassicParams& p) const noexcept
     {
         const float f = std::clamp (p.cutoffHz, 8.0f, static_cast<float> (sr) * 0.45f);
-        const float d = p.fast ? fastmath::pow10 (p.driveDb * 0.05f) : std::pow (10.0f, p.driveDb * 0.05f);
+        const float d = (p.driveDb == 0.0f) ? 1.0f : (p.fast ? fastmath::pow10 (p.driveDb * 0.05f) : std::pow (10.0f, p.driveDb * 0.05f));
         return ladderSetup (f, clamp01 (p.res), d, p.style, std::clamp (p.blendRaw, 0.0f, 2.0f) - 1.0f);
     }
     /** Tier low, Ladder with moving parameters: the setup (tan, sin, sqrt) is computed at the two ends of the period and its coefficients are interpolated linearly over the
@@ -811,14 +806,7 @@ private:
             const int pos = t0 + i;
             const int m = std::min (8 - (pos % 8), n - i);
             const float t = static_cast<float> ((pos / 8) * 8 + 8) / static_cast<float> (kControlPeriod);
-            LadderSetup z;
-            z.G = lerp (rampA.G, rampB.G, t);
-            z.k = lerp (rampA.k, rampB.k, t);
-            z.pre = lerp (rampA.pre, rampB.pre, t);
-            z.post = lerp (rampA.post, rampB.post, t);
-            z.invDen = lerp (rampA.invDen, rampB.invDen, t);
-            for (int j = 0; j < 5; ++j)
-                z.c[j] = lerp (rampA.c[j], rampB.c[j], t);
+            const LadderSetup z = rampAt (rampA, rampB, t);
             ladderRun (z, in + i, out + i, m);
             i += m;
         }
@@ -844,12 +832,17 @@ public:
     /** Two channels of the Ladder in one loop, the setups given. */
     static void ladderPairLoop (ClassicFilter& A, ClassicFilter& B, const LadderSetup& za, const LadderSetup& zb, const float* inA, float* outA, const float* inB, float* outB, int n) noexcept
     {
+        const float omGa = 1.0f - za.G, ga2 = za.G * za.G, ga3 = ga2 * za.G;
+        const float omGb = 1.0f - zb.G, gb2 = zb.G * zb.G, gb3 = gb2 * zb.G;
+        const float denA = 1.0f + za.k * ga2 * ga2;
+        const float denB = 1.0f + zb.k * gb2 * gb2;
+        const bool qA = A.fastMath, qB = B.fastMath;
         for (int i = 0; i < n; ++i)
         {
-            const float Sa = (1.0f - za.G) * (za.G * za.G * za.G * A.s[0] + za.G * za.G * A.s[1] + za.G * A.s[2] + A.s[3]);
-            const float Sb = (1.0f - zb.G) * (zb.G * zb.G * zb.G * B.s[0] + zb.G * zb.G * B.s[1] + zb.G * B.s[2] + B.s[3]);
-            const float ua = A.th ((A.fastMath ? (za.pre * inA[i] - za.k * Sa) * za.invDen : (za.pre * inA[i] - za.k * Sa) / (1.0f + za.k * za.G * za.G * za.G * za.G)) * 0.9f) * 1.1f;
-            const float ub = B.th ((B.fastMath ? (zb.pre * inB[i] - zb.k * Sb) * zb.invDen : (zb.pre * inB[i] - zb.k * Sb) / (1.0f + zb.k * zb.G * zb.G * zb.G * zb.G)) * 0.9f) * 1.1f;
+            const float Sa = omGa * (ga3 * A.s[0] + ga2 * A.s[1] + za.G * A.s[2] + A.s[3]);
+            const float Sb = omGb * (gb3 * B.s[0] + gb2 * B.s[1] + zb.G * B.s[2] + B.s[3]);
+            const float ua = A.th ((qA ? (za.pre * inA[i] - za.k * Sa) * za.invDen : (za.pre * inA[i] - za.k * Sa) / denA) * 0.9f) * 1.1f;
+            const float ub = B.th ((qB ? (zb.pre * inB[i] - zb.k * Sb) * zb.invDen : (zb.pre * inB[i] - zb.k * Sb) / denB) * 0.9f) * 1.1f;
             float xa = ua, xb = ub, sta[4], stb[4];
             for (int j = 0; j < 4; ++j)
             {
@@ -973,7 +966,7 @@ private:
             if (dioRampValid && sameParams (dioRampP, a))
                 startSetup = dioRampB;
             else
-                startSetup = diodeBase (std::clamp (a.cutoffHz, 8.0f, static_cast<float> (sr) * 0.45f), clamp01 (a.res), std::pow (10.0f, a.driveDb * 0.05f), a);
+                startSetup = diodeBase (std::clamp (a.cutoffHz, 8.0f, static_cast<float> (sr) * 0.45f), clamp01 (a.res), a.driveDb == 0.0f ? 1.0f : fastmath::pow10 (a.driveDb * 0.05f), a);
             dioRampA = startSetup;
             const float fb = std::clamp (b.cutoffHz, 8.0f, static_cast<float> (sr) * 0.45f);
             if (onlyCutoffDiffers (a, b))
@@ -982,7 +975,7 @@ private:
                 diodeCutoffTerms (dioRampB, fb, b);
             }
             else
-                dioRampB = diodeBase (fb, clamp01 (b.res), std::pow (10.0f, b.driveDb * 0.05f), b);
+                dioRampB = diodeBase (fb, clamp01 (b.res), b.driveDb == 0.0f ? 1.0f : fastmath::pow10 (b.driveDb * 0.05f), b);
             dioRampP = b;
             dioRampValid = true;
             dioRampPa = a;
@@ -1031,6 +1024,10 @@ private:
         const float* const invD = z.invD;
         const bool quick = fastMath;
         const float invBb = z.invBb, hpA = z.hpA, hfA = z.hfA;
+        const float omG = 1.0f - g;
+        const float gLo = g * lo;
+        const float kFb = k * kDiodeFb;
+        const float diag[4] = { bb, bb + gLo * cp[0], bb + gLo * cp[1], bb + gLo * cp[2] };
         for (int i = 0; i < n; ++i)
         {
             const float x = in[i];
@@ -1055,16 +1052,16 @@ private:
                 dPre += gp / (1.0f + gp) * (xin - dPre);
                 xp = dPre;
             }
-            const float u = th (0.5f * (dIn * xp - k * kDiodeFb * fb)) * kDiodeGain;
+            const float u = th (0.5f * (dIn * xp - kFb * fb)) * kDiodeGain;
             // right hand side with the old states (the neighbours through the algebraic saturator)
             const float s0 = sat (dv[0]), s1 = sat (dv[1]), s2 = sat (dv[2]), s3 = sat (dv[3]);
             const float in0 = up * (dU + s1), in1 = up * (s0 + s2), in2 = up * (s1 + s3), in3 = lo * s2;
-            float rhs[4] = { (1.0f - g) * dv[0] + g * in0 + g * lo * u, (1.0f - g) * dv[1] + g * in1, (1.0f - g) * dv[2] + g * in2, (1.0f - g) * dv[3] + g * in3 };
+            float rhs[4] = { omG * dv[0] + g * in0 + gLo * u, omG * dv[1] + g * in1, omG * dv[2] + g * in2, omG * dv[3] + g * in3 };
             dU = u;
             float dp[4];
             dp[0] = quick ? rhs[0] * invBb : rhs[0] / bb;
             for (int j = 1; j < 4; ++j)
-                dp[j] = quick ? (rhs[j] + g * lo * dp[j - 1]) * invD[j] : (rhs[j] + g * lo * dp[j - 1]) / (bb + g * lo * cp[j - 1]);
+                dp[j] = quick ? (rhs[j] + gLo * dp[j - 1]) * invD[j] : (rhs[j] + gLo * dp[j - 1]) / diag[j];
             float v[4];
             v[3] = dp[3];
             for (int j = 2; j >= 0; --j)
@@ -1121,7 +1118,7 @@ private:
             const float hz = 8.1757989f * std::exp2 (note[k] / 12.0f);
             kq[k] = 1.0f / q[k];
             cf[k] = Svf::coefficients (Svf::coefficient (hz, sr), kq[k]);
-            bpGain[k] = 1.0f / q[k];
+            bpGain[k] = kq[k];
         }
         fmtValid = true;
         }
@@ -1137,7 +1134,8 @@ private:
             auto four = [] (float a, float b, float c, float d) noexcept { const float t[4] = { a, b, c, d }; return vld1q_f32 (t); };
             auto flush = [] (float32x4_t v) noexcept { return neoncmp::flushTiny (v); }; // flushDenormal () on the bit patterns (dsp/neon_cmp.h)
             const float32x4_t a1 = four (cf[0].a1, cf[1].a1, cf[2].a1, cf[3].a1), a2 = four (cf[0].a2, cf[1].a2, cf[2].a2, cf[3].a2), a3 = four (cf[0].a3, cf[1].a3, cf[2].a3, cf[3].a3);
-            const float32x4_t vk = vld1q_f32 (kq), vgain = vld1q_f32 (gain), vbpGain = vld1q_f32 (bpGain), two = vdupq_n_f32 (2.0f), eight = vdupq_n_f32 (8.0f);
+            const float32x4_t vk = vld1q_f32 (kq), vgain8 = vmulq_f32 (vld1q_f32 (gain), vdupq_n_f32 (8.0f)); // * 8 is exact power-of-2
+            const float32x4_t vbpGain = vld1q_f32 (bpGain), two = vdupq_n_f32 (2.0f);
             float32x4_t s1 = four (fm[0].s1, fm[1].s1, fm[2].s1, fm[3].s1), s2 = four (fm[0].s2, fm[1].s2, fm[2].s2, fm[3].s2);
             float32x4_t v1 = vdupq_n_f32 (0.0f), v2 = v1, x = v1;
             for (int i = 0; i < n; ++i)
@@ -1148,13 +1146,12 @@ private:
                 v2 = vaddq_f32 (vaddq_f32 (s2, vmulq_f32 (a2, s1)), vmulq_f32 (a3, v3));
                 s1 = flush (vsubq_f32 (vmulq_f32 (two, v1), s1));
                 s2 = flush (vsubq_f32 (vmulq_f32 (two, v2), s2));
-                float t[4];
-                vst1q_f32 (t, vmulq_f32 (vmulq_f32 (vmulq_f32 (v1, vgain), vbpGain), eight));
+                const float32x4_t wv = vmulq_f32 (vmulq_f32 (v1, vgain8), vbpGain);
                 float y = 0.0f;
-                y += t[0];
-                y += t[1];
-                y += t[2];
-                y += t[3];
+                y += vgetq_lane_f32 (wv, 0);
+                y += vgetq_lane_f32 (wv, 1);
+                y += vgetq_lane_f32 (wv, 2);
+                y += vgetq_lane_f32 (wv, 3);
                 if (p.style >= 2)
                 {
                     tilt += 0.35f * (y - tilt);
@@ -1266,19 +1263,33 @@ private:
             z.aB = OnePole::coefficient (std::clamp (fc * std::exp2 (-octaves), 1.0f, edge), sr);
         }
         // the loop filter delays the signal at the pitch: its phase delay is taken off the delay line (as for the plain comb), so the comb rings at sr / T
-        using Cx = std::complex<float>;
+        // Inline 2-float complex ops avoid libgcc __mulsc3 / __divsc3 calls on ARM.
+        struct Cx { float r, i; };
+        auto cmul = [] (Cx x, Cx y) noexcept -> Cx { return { x.r * y.r - x.i * y.i, x.r * y.i + x.i * y.r }; };
         const float w0 = kTwoPif * fe / srf;
-        const Cx zi = std::polar (1.0f, -w0);
-        auto onePole = [&] (float a) { return Cx (a) / (Cx (1.0f) - Cx (1.0f - a) * zi); };
+        const float cw = std::cos (w0), sw = std::sin (w0); // zi = (cw, -sw)
+        auto onePole = [cw, sw] (float a) noexcept -> Cx
+        {
+            const float b = 1.0f - a;
+            const float dr = 1.0f - b * cw;
+            const float di = b * sw;
+            const float inv = a / (dr * dr + di * di);
+            return { dr * inv, -di * inv };
+        };
         Cx H;
         if (!z.band)
         {
             const Cx lp = onePole (z.aA);
-            H = (z.lowGain * lp + z.highGain * (Cx (1.0f) - lp)) * (Cx (1.0f) - onePole (z.aB));
+            const Cx hpB = onePole (z.aB);
+            const Cx mixA { z.lowGain * lp.r + z.highGain * (1.0f - lp.r), (z.lowGain - z.highGain) * lp.i };
+            H = cmul (mixA, { 1.0f - hpB.r, -hpB.i });
         }
         else
-            H = (Cx (1.0f) - onePole (z.aB)) * onePole (z.aA);
-        const float loopDelay = -std::arg (H) / w0;
+        {
+            const Cx hpB = onePole (z.aB);
+            H = cmul ({ 1.0f - hpB.r, -hpB.i }, onePole (z.aA));
+        }
+        const float loopDelay = -std::atan2 (H.i, H.r) / w0;
         const float lineT = z.fbStyle == 2 ? 0.5f * T : T;
         z.readAt = std::max (lineT - 1.0f - loopDelay, 0.0f);
         if (z.fbStyle == 0)
@@ -1385,20 +1396,23 @@ private:
         for (int i = 0; i < n; ++i)
         {
             float x = hardtanh (drive * in[i] + inv * fbState);
-            float tap[3] = { 0, 0, 0 };
-            for (int st = 0; st < 12; ++st)
+            auto stage4 = [&] (int base) noexcept
             {
-                const float v = (x - ap[st]) * a;
-                const float lp = v + ap[st];
-                ap[st] = flushDenormal (lp + v);
-                x = x - 2.0f * lp;
-                if (st == 3) tap[0] = x;
-                if (st == 7) tap[1] = x;
-                if (st == 11) tap[2] = x;
-            }
-            const float outAp = p1 * tap[0] + p3 * tap[1] + p5 * tap[2];
-            lpA += c2 * (outAp - lpA);
-            lpB += c1 * (lpA - lpB);
+                for (int st = base; st < base + 4; ++st)
+                {
+                    const float v = (x - ap[st]) * a;
+                    const float lp = v + ap[st];
+                    ap[st] = flushDenormal (lp + v);
+                    x = x - 2.0f * lp;
+                }
+                return x;
+            };
+            const float tap0 = stage4 (0);
+            const float tap1 = stage4 (4);
+            const float tap2 = stage4 (8);
+            const float outAp = p1 * tap0 + p3 * tap1 + p5 * tap2;
+            lpA = flushDenormal (lpA + c2 * (outAp - lpA));
+            lpB = flushDenormal (lpB + c1 * (lpA - lpB));
             fbState = flushDenormal (r * (lpA - lpB));
             out[i] = 0.5f * (in[i] + inv * outAp);
         }
