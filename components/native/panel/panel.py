@@ -98,12 +98,6 @@ def panel_entry(name, kind, rect, *, gates=(), model="Parameter 0"):
     return entry
 
 
-def fill_definition():
-    """The one-colour ground of every inset panel: `surface.panel`, a little lighter than the page."""
-    return {"version": 2, "actions": [], "backgroundData": _fill(_style_argb("surface.panel")),
-            "ignoreMousePresses": True, "disableCoarseDataWheel": True, "componentsData": []}
-
-
 def inset_panel_parts(rect, title=None, *, title_handle=None, title_case="Upper Case", gates=()):
     """A titled panel as TWO shapes and one label (3 nodes, the page-loading rule: fewer nodes): a border-coloured rectangle (`nativePanelKeyline`,
     panel.border) with the ground (`nativePanelFill`, surface.panel) inset by panel.keyline on top of it, then the title at osc.panel (18 px em,
@@ -167,7 +161,7 @@ def render_panel_preview(size=(360, 160), title="OUTPUT", subtitle=None, output_
     return image
 
 
-__all__ = ["LINE_KIND", "FILL_KIND", "fill_definition", "inset_panel_parts", "framed_definition", "keyline_definition", "panel_definition", "panel_definitions", "panel_entry",
+__all__ = ["LINE_KIND", "FILL_KIND", "inset_panel_parts", "framed_definition", "keyline_definition", "panel_definition", "panel_definitions", "panel_entry",
            "render_panel_preview", "title_rect"]
 
 

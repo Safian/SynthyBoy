@@ -31,10 +31,6 @@ try:
 except ImportError:
     Image = ImageDraw = ImageFont = None
 
-OVERLAY_NAME = "native keyboard overlay"
-NATIVE_KEYBOARD_OVERLAY_NAME = OVERLAY_NAME
-OVERLAY_WIDTH = 1280
-OVERLAY_HEIGHT = 800
 
 PANEL_X = 164
 PANEL_Y = 220
@@ -57,7 +53,6 @@ KEY_OK = 98
 KEY_CANCEL = 99
 
 LAYER_HANDLE = "Local/3/layer"
-NUM_LAYERS = 3
 
 ROW_Y = [
     PANEL_Y + 100,  # Row 1: y = 320
@@ -601,10 +596,6 @@ def render_catalog(output_dir=None):
 
 
 __all__ = [
-    "OVERLAY_NAME",
-    "NATIVE_KEYBOARD_OVERLAY_NAME",
-    "OVERLAY_WIDTH",
-    "OVERLAY_HEIGHT",
     "PANEL_X",
     "PANEL_Y",
     "PANEL_WIDTH",
@@ -622,7 +613,6 @@ __all__ = [
     "KEY_OK",
     "KEY_CANCEL",
     "LAYER_HANDLE",
-    "NUM_LAYERS",
     "ROW_Y",
     "FONT_FILE",
     "semibold",

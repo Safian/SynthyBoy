@@ -259,49 +259,10 @@ def action_button(ctx, name, rect, action, *, icon=None, text=None, width=None, 
     return button(name, rect, filename, remaps=remaps, gates=gates)
 
 
-def mode_button(ctx, name, rect, handle, *, on_text, off_text, gates=(), height=None, look=None):
-    width = rect[2]
-    on = _store_action_face(ctx, rect, text=on_text, width=width, colour=_style_color("accent.cyan"), height=height, look=look)
-    off = _store_action_face(ctx, rect, text=off_text, width=width, height=height, look=look)
-    return button(name, rect, on, off, remaps=(("Data", handle),), gates=gates)
-
-
 # -------------------------------------------------------------------------
 # FilterPower variant API
 # -------------------------------------------------------------------------
 
-def filter_power_param_key(filter_num):
-    """The engine parameter key for filter power: 'filter1.on' / 'filter2.on'.
-
-    Note: In current source the parameter key is 'filterN.on' (docs/params.json,
-    core/include/synthyboy/params.h), NOT 'filterN.power'.
-    """
-    return "filter%d.on" % filter_num
-
-
-def sanitize_tab_navigation(tab, filter_power_params):
-    """Ensures standalone filter tab navigation is not locked out when power is OFF.
-
-    Strips any IndexedEnabling handle pointing to filter power parameters from the tab
-    or its function key definitions.
-    """
-    for param_idx in filter_power_params.values():
-        if param_idx < 0:
-            continue
-        target_suffix = "Parameter %d" % param_idx
-        # Strip from tab invalidating handles
-        handles = tab.get("additionalInvalidatingHandles", [])
-        if handles:
-            tab["additionalInvalidatingHandles"] = [
-                h for h in handles if not h.endswith(target_suffix)
-            ]
-        # Also check componentDefinition if present
-        comp_def = tab.get("componentDefinition", {})
-        cd_handles = comp_def.get("additionalInvalidatingHandles", [])
-        if cd_handles:
-            comp_def["additionalInvalidatingHandles"] = [
-                h for h in cd_handles if not h.endswith(target_suffix)
-            ]
 
 
 def text_face(label, size, *, geometry, surface, border, text, gradient=False, accent=None):
@@ -396,9 +357,6 @@ __all__ = [
     "entry",
     "button",
     "action_button",
-    "mode_button",
-    "filter_power_param_key",
-    "sanitize_tab_navigation",
     "text_face",
     "render_sample",
     "button_samples",

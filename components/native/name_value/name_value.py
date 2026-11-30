@@ -36,11 +36,8 @@ TEXT_VALUE = _style_color("field.value")
 DEFAULT_HEIGHT = _style_size('height.medium')
 DEFAULT_WIDTH = _style_size('name_value.width')
 DEFAULT_BOX_WIDTH = _style_size('name_value.box.width')
-DEFAULT_RADIUS = _style_size('radius.field')
-DEFAULT_PAD_X = _style_size('name_value.pad')
 POPUP_NUMBER_MENU = "fx editor number menu"
 
-HEIGHT_VARIANTS = tuple(_style_size('name_value.height_variants'))
 
 HEIGHT_PRESETS = {_style_size(height): {key: _style_size(token) for key, token in preset.items()}
                   for height, preset in _style_size('name_value.presets').items()}
@@ -87,10 +84,6 @@ def render_name_value_box_face(width=DEFAULT_BOX_WIDTH, height=DEFAULT_HEIGHT, *
         width=scale,
     )
     return im.resize((width, height), Image.Resampling.LANCZOS)
-
-
-# Alias for backwards compatibility
-render_name_value_face = render_name_value_box_face
 
 
 def render_name_value_preview(
@@ -447,8 +440,6 @@ def create_name_value_entry(
     }
 
 
-label_component = _label_component
-
 __all__ = [
     "BG_CELL",
     "BORDER_CELL",
@@ -458,16 +449,11 @@ __all__ = [
     "DEFAULT_HEIGHT",
     "DEFAULT_WIDTH",
     "DEFAULT_BOX_WIDTH",
-    "DEFAULT_RADIUS",
-    "DEFAULT_PAD_X",
     "POPUP_NUMBER_MENU",
-    "HEIGHT_VARIANTS",
     "HEIGHT_PRESETS",
     "semibold",
     "get_height_preset",
-    "label_component",
     "render_name_value_box_face",
-    "render_name_value_face",
     "render_name_value_preview",
     "render_caption_above_preview",
     "build_name_value_definition",

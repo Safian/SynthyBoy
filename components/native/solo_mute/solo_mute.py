@@ -56,7 +56,6 @@ STATES = (
     STATE_PRESSED,
 )
 
-NUM_VISUAL_FRAMES = 5
 
 # Multi-state FilmStrip asset filenames + transparent 56x56 touch hitbox
 ASSET_SOLO_STATES = "solo_mute_s_states.png"
@@ -186,7 +185,6 @@ __all__ = [
     "STATE_DISABLED",
     "STATE_PRESSED",
     "STATES",
-    "NUM_VISUAL_FRAMES",
     "ASSET_SOLO_STATES",
     "ASSET_MUTE_STATES",
     "ASSET_FX_STATES",

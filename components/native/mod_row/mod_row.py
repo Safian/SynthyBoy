@@ -38,10 +38,7 @@ IMG_DIR = Path(__file__).resolve().parent / "img"
 
 # Style semantic dimensions
 ROW_HEIGHT = _style_size("mod_row.height")
-ROW_WIDTH = _style_size("mod_row.width")
 ROW_FULLWIDTH = _style_size("mod_row.fullwidth")
-ROW_STEP = _style_size("mod_row.step")
-SLOT_WIDTH = _style_size("mod_row.slot_width")
 SOURCE_WIDTH = _style_size("mod_row.source_width")
 ARROW_WIDTH = _style_size("mod_row.arrow_width")
 TARGET_WIDTH = _style_size("mod_row.target_width")
@@ -484,41 +481,6 @@ if __name__ == "__main__":
     print("ModRow assets and previews generated successfully.")
 
 
-def write_route_button_art(directory, key, caption, rect, active):
-    """Shared route editor action face with native button state palette."""
-    from components.native.button.button import text_face
-    image = text_face(caption, tuple(rect[2:]), geometry="filter.pz.button",
-                      surface="filter.pz.active.surface",
-                      border="mod_targets.border.active" if active else "filter.pz.active.border",
-                      text="text.icon", gradient=True, accent="mod_targets.border.active" if active else None)
-    filename = f"mod_targets_{key}.png"
-    image.save(Path(directory) / filename)
-    return filename
-
-
-def write_route_pagination_art(directory, width, height):
-    """Availability filmstrip; page value and hit targets remain native widgets."""
-    from components.native.button.button import text_face
-    geometry = _style_size("mod_targets.pagination")
-    film = Image.new("RGBA", (width, height * 4))
-    for mode in range(1, 4):
-        image = text_face("", (width, height), geometry="filter.pz.button",
-                          surface="filter.pz.active.surface", border="filter.pz.active.border", text="text.icon",
-                          gradient=True)
-        pen = ImageDraw.Draw(image)
-        inset = geometry["arrow_inset"]
-        arrow_font = semibold(geometry["arrow_font"])
-        if arrow_font is None:
-            raise FileNotFoundError(f"Font file not found in {IMG_DIR}")
-        for arrow, x, active in (("‹", inset, mode <= 2), ("›", width - inset, mode >= 2)):
-            pen.text((x, height / 2), arrow, anchor="mm", font=arrow_font,
-                     fill=_style_color("text.icon" if active else "mod_targets.arrow.disabled"))
-        film.paste(image, (0, height * mode))
-    filename = "mod_targets_pages.png"
-    film.save(Path(directory) / filename)
-    return filename
-
-
 def editor_label(kind, rect, just="horizontallyCentred verticallyCentred"):
     name = kind == "Name"
     font_h = _style_size("mod_row.font.label") if name else _style_size("mod_row.font.value")
@@ -560,9 +522,7 @@ def build_editor_cell_definition(kind, w, h, *, skins_dir=None):
 __all__ = [
     "IMG_DIR",
     "ROW_HEIGHT",
-    "ROW_WIDTH",
     "ROW_FULLWIDTH",
-    "ROW_STEP",
     "ROW_FIELDS_NORMAL",
     "ROW_FIELDS_SCROLL",
     "semibold",
@@ -578,8 +538,6 @@ __all__ = [
     "paint_amount_value",
     "render_standalone_mod_row",
     "write_assets",
-    "write_route_button_art",
-    "write_route_pagination_art",
     "editor_label",
     "build_editor_cell_definition",
 ]

@@ -1044,7 +1044,6 @@ __all__ = [
     "stacked_dial_definition",
     "dial_text_colour",
     "dial_below_children",
-    "dial_side_children",
     # Smooth API
     "PLAY_SMOOTH_RECTS",
     "clone",
@@ -1151,51 +1150,3 @@ def dial_below_children(x, y, width, *, handle="Data", caption_handle="Caption",
     ]
     return parts, diameter + name_h + value_h
 
-
-def dial_side_children(x, y, width, *, handle="Data", caption_handle="Caption", polarity="UniPolar", disabled=False,
-                       suffix="", show_name=True):
-    """A dial with its NAME and its VALUE at its side, both labels left aligned at one x (AGENTS.md: dial with labels at its side),
-    in a cell `width` wide at (x, y); show_name=False keeps the value only (the panel title carries the name). Returns (children, height)."""
-    d = _style_size("osc.dial")
-    em = _style_size("osc.font_em")
-    diameter, name_h, value_h = d["diameter"], d["name_height"], d["value_height"]
-    text_x = x + diameter + d["side_gap"]
-    text_w = x + width - text_x
-    left = "left verticallyCentred"
-    parts = [_osc_dial_knob("knob" + suffix, (x, y, diameter, diameter), handle, polarity, disabled)]
-    if show_name:
-        top = y + (diameter - name_h - value_h) // 2
-        parts.append(_osc_dial_label("name" + suffix, "Name", caption_handle, (text_x, top, text_w, name_h), em["dial_name"],
-                                     left, upper=True, disabled=disabled))
-        parts.append(_osc_dial_label("value" + suffix, "Value", handle, (text_x, top + name_h, text_w, value_h), em["dial_value"],
-                                     left, disabled=disabled))
-    else:
-        parts.append(_osc_dial_label("value" + suffix, "Value", handle, (text_x, y + (diameter - value_h) // 2, text_w, value_h),
-                                     em["dial_value"], left, disabled=disabled))
-    return parts, diameter
-
-
-def unify_dial_text(tui):
-    """Give every dial of the skin the one dial text style: each Name and Value label next to a Knob in a component definition
-    takes DIAL_TEXT_STYLE (caption upper case); the inactive states (Off / NativeInactive) get `dial_text_colour(disabled=True)`, the same disabled colour as `dial_below_children` / `dial_side_children`.
-    Geometry, bindings and texts are untouched. Returns the number of labels set."""
-    count = 0
-    for definition in tui["pageData"]["componentDefinitions"]["localComponentDefinitions"]:
-        children = definition["value"].get("componentsData", [])
-        if not any(c["componentData"]["type"] == "Knob" for c in children):
-            continue
-        import re
-        key = definition["key"]
-        inactive = (
-            bool(re.search(r"(?:Off|Inactive|Disabled|Readout)|_off_", key))
-            or definition["value"].get("ignoreMousePresses", False)
-            or any(c["componentData"]["type"] == "Knob" and c["componentData"]["data"].get("dragOrientation") == "None" for c in children)
-        )
-        for child in children:
-            data = child["componentData"]
-            if data["type"] != "Label" or data["data"].get("type") not in ("Name", "Value"):
-                continue
-            text_style = data["data"]["textStyle"]
-            (dial_caption_style if data["data"]["type"] == "Name" else apply_dial_text_style)(text_style, disabled=inactive)
-            count += 1
-    return count

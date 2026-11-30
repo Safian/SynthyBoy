@@ -106,26 +106,6 @@ def render_active_text_preview(text="SMOOTH", width=None, height=None, output_pa
     return canvas
 
 
-def write_active_text_assets(
-    directory,
-    text="SMOOTH",
-    width=None,
-    height=None,
-    *,
-    on_name="active_text_on.png",
-    off_name="active_text_off.png",
-    font_size=None,
-):
-    """Write ON and OFF state image assets to the specified skin directory."""
-    dir_path = Path(directory)
-    dir_path.mkdir(parents=True, exist_ok=True)
-    img_on = render_active_text_art(text, True, width=width, height=height, font_size=font_size)
-    img_off = render_active_text_art(text, False, width=width, height=height, font_size=font_size)
-    img_on.save(dir_path / on_name)
-    img_off.save(dir_path / off_name)
-    return on_name, off_name
-
-
 def render_active_text_catalog(output_dir=IMG_DIR, text="SMOOTH", width=None, height=None, *, font_size=None):
     """Write the catalogue state images (ON, OFF, DISABLED) directly into the component's img/ folder."""
     out = Path(output_dir)
@@ -179,58 +159,6 @@ def active_text_child(name, on_image, off_image, rect, handle="Active"):
             "bounds": bounds_str,
         },
     }
-
-
-def active_text_entry(name, on_image, off_image, rect, handle="Active", gates=()):
-    """Top-level MPC page entry for ActiveText."""
-    bounds_str = "%d %d %d %d" % tuple(rect) if isinstance(rect, (tuple, list)) else str(rect)
-    bounds = {
-        "version": 2 if gates else 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": bounds_str,
-    }
-    if gates:
-        bounds["additionalInvalidatingHandles"] = list(gates)
-    return {
-        "version": 2,
-        "componentData": {
-            "version": 1,
-            "name": name,
-            "type": "Button",
-            "data": active_text_data(on_image, off_image, handle=handle),
-        },
-        "handle remapping": {"version": 1, "map": []},
-        "bounds": bounds,
-    }
-
-
-def active_text_definition(name, on_image, off_image, size, handle="Active", actions=None):
-    """Complete native component definition dictionary for standalone registration."""
-    w, h = size
-    child = active_text_child("button", on_image, off_image, (0, 0, w, h), handle=handle)
-    bg = {"version": 1, "colour": _style_native_color("transparent"), "image": ""}
-    return {
-        "version": 2,
-        "actions": list(actions or []),
-        "backgroundData": {"version": 1, "focussed": bg, "unfocussed": bg},
-        "ignoreMousePresses": False,
-        "disableCoarseDataWheel": True,
-        "componentsData": [child],
-    }
-
-
-def build_active_text_toggle(skins_dir, name, caption, size, *, font_size=None):
-    """Register both faces of a standalone wheel-editable ActiveText toggle."""
-    on, off = write_active_text_assets(skins_dir, caption, *size, on_name=name + "_on.png",
-                                       off_name=name + "_off.png", font_size=font_size)
-    enter = {"version": 1, "onAction": "Enter Pressed", "handler": "Toggle Switch",
-             "handleName": "Data", "additionalData": ""}
-    result = active_text_definition(name, on, off, size, handle="Data", actions=[enter])
-    result["disableCoarseDataWheel"] = False
-    return result
 
 
 def build_titled_active_text_group_definition(
@@ -410,9 +338,6 @@ def build_titled_active_text_group_definition(
     }
 
 
-titled_active_text_group_definition = build_titled_active_text_group_definition
-
-
 def titled_active_text_group_entry(
     name,
     definition_type,
@@ -464,14 +389,9 @@ __all__ = [
     "render_active_text_art",
     "render_active_text_preview",
     "render_active_text_catalog",
-    "write_active_text_assets",
     "active_text_data",
     "active_text_child",
-    "active_text_entry",
-    "active_text_definition",
-    "build_active_text_toggle",
     "build_titled_active_text_group_definition",
-    "titled_active_text_group_definition",
     "titled_active_text_group_entry",
 ]
 

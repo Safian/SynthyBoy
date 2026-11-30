@@ -32,7 +32,6 @@ STATES = _size("band_lane.states")      # State handle: 0 hidden, then 1 + colou
 CARDS = _size("band_lane.max_cards")
 LANES = _size("band_lane.max_lanes")
 CARD_KEYS = ("Present", "Select", "Power")
-LANE_KEYS = ("State", "Open", "Add", "AddAvail", "Shown")
 
 
 # ---- the small JSON builders every FX recipe shares ---------------------------------------------------------------------------------------------------
@@ -181,13 +180,6 @@ def _tile_image(colour, dim, size=None):
     border = _mix(flow, ground, _size("band_lane.tile_border_alpha")[1 if dim else 0])
     return tile_box(size, (_mix(flow, ground, alpha + spread), _mix(flow, ground, max(0.0, alpha - spread))), (border, border),
                     radius=_size("band_lane.tile_radius"), frame=1, scale=_size("button.art")["scale"])
-
-
-def tile_art(skins_dir, colour, dim, size=None):
-    """Write a single tile face PNG (used by preview helpers) and return the file name."""
-    filename = f"band_lane_tile_{colour}_{'dim' if dim else 'lit'}.png"
-    save_png_filter0(_tile_image(colour, dim, size=size), Path(skins_dir) / filename)
-    return filename
 
 
 def tile_filmstrip(skins_dir, size=None):
@@ -354,7 +346,6 @@ __all__ = [
     "CARDS",
     "LANES",
     "CARD_KEYS",
-    "LANE_KEYS",
     "native_entry",
     "native_label",
     "empty_background",
@@ -364,7 +355,6 @@ __all__ = [
     "grip_face",
     "add_face",
     "fx_card_definition",
-    "tile_art",
     "tile_filmstrip",
     "emit_skin_assets",
     "lane_card_x",

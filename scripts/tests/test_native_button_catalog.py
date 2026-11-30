@@ -2,7 +2,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Button catalogue entries: shaded look (measured colours), sizes, ghost, disabled, order."""
 import json
-import re
 import sys
 import unittest
 from pathlib import Path

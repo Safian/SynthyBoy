@@ -29,11 +29,7 @@ NAME_RECT = tuple(_style_size('macro_card.name_rect'))
 NAME_HIT_RECT = tuple(_style_size('macro_card.name_hit_rect'))
 VALUE_RECT = tuple(_style_size('macro_card.value_rect'))
 TARGET_RECT = tuple(_style_size('macro_card.target_rect'))
-DIAL_HEIGHT = DIAL_RECT[3]
-ACTION_SLOT_HEIGHT = TARGET_RECT[3]
-DIAL_BUTTON_GAP = _style_size('macro_card.action.gap')
 SUB_DIAL_SIZE = KNOB_RECT[2]
-MACRO_CARD_POSITIONS = [tuple(pos) for pos in _style_size('macros.card_positions')]
 DEFAULT_MACRO_DIAL_RECTS = {
     "focus": DIAL_RECT,
     "knob": KNOB_RECT,
@@ -70,10 +66,6 @@ def macro_level_definition(template=None, skins_dir=None, rects=None, *, include
     if not include_name:
         level["componentsData"] = [c for c in level["componentsData"] if c["componentData"]["name"] != "name"]
     return level
-
-
-TARGET_X = TARGET_RECT[0]
-TARGET_SLOT_WIDTH = TARGET_RECT[2]
 
 
 def build_macro_card_definition(skins_dir, action_text="NO TARGET", *, level_type="macroSubLevel"):
@@ -276,15 +268,9 @@ __all__ = [
     "NAME_HIT_RECT",
     "VALUE_RECT",
     "TARGET_RECT",
-    "DIAL_HEIGHT",
-    "ACTION_SLOT_HEIGHT",
-    "DIAL_BUTTON_GAP",
     "SUB_DIAL_SIZE",
-    "MACRO_CARD_POSITIONS",
     "DEFAULT_MACRO_DIAL_RECTS",
     "FONT_FILE",
-    "TARGET_X",
-    "TARGET_SLOT_WIDTH",
     "semibold",
     "macro_level_definition",
     "build_macro_card_definition",

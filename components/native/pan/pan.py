@@ -7,7 +7,6 @@ Level owns every dial builder (rects, templates, text style, strips); these are 
 from components.native.level.level import (
     SIZE,
     compact_side_dial_definition,
-    dial_definition,
     sub_dial_definition as _sub_dial_definition,
     synthyboy_dial_data as _dial_data,
     write_strip as _write_strip,
@@ -27,10 +26,6 @@ def sub_dial_definition(template, skins_dir, *, bipolar=True):
     return _sub_dial_definition(template, skins_dir, bipolar=bipolar)
 
 
-def pan_definition(template=None, skins_dir=None, rects=None):
-    return dial_definition(template, skins_dir, rects, bipolar=True)
-
-
 def compact_pan_definition(template=None, skins_dir=None):
     return compact_side_dial_definition(template, skins_dir, bipolar=True)
 
@@ -39,6 +34,5 @@ __all__ = [
     "write_strip",
     "synthyboy_dial_data",
     "sub_dial_definition",
-    "pan_definition",
     "compact_pan_definition",
 ]

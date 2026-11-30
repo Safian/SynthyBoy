@@ -40,9 +40,6 @@ import tempfile
 import zlib
 from PIL import Image, ImageDraw, ImageFont
 
-# Standard dimensions
-STANDALONE_OSC_SIZE = tuple(_style_size('selector.standalone_osc_size'))
-COMPACT_SELECTOR_HEIGHT = _style_size('height.medium')
 
 
 def semibold(size):
@@ -224,21 +221,6 @@ def save_png_filter0(image, path, neutral=False):
     Path(path).write_bytes(png)
 
 
-def render_pipa_icon(size=_style_size('selector.pipa_icon.geometry'), color=_style_color("text.status.on")):
-    """Renders a high-contrast checkmark (pipa) for the active list item."""
-    scale = _style_size('selector.pipa_icon.scale')
-    s = size * scale
-    im = Image.new("RGBA", (s, s), _style_rgba("ink.black", _style_opacity("transparent")))
-    draw = ImageDraw.Draw(im)
-    points = [
-        (int(s * 0.20), int(s * 0.52)),
-        (int(s * 0.42), int(s * 0.78)),
-        (int(s * 0.82), int(s * 0.26)),
-    ]
-    draw.line(points, fill=color, width=_style_size('selector.pipa_icon.line') * scale // 2, joint="curve")
-    return im.resize((size, size), Image.Resampling.LANCZOS)
-
-
 WAVE_SHAPES = ("sine", "saw", "square", "pulse", "triangle", "sh", "noise")
 
 
@@ -416,31 +398,6 @@ def dropdown_definition(width, height, *, actions, skins_dir=None, value_handle=
     definition = passive_layer([face, value])
     definition.update(ignoreMousePresses=False, actions=copy.deepcopy(list(actions)))
     return definition
-
-
-def list_dropdown_children(x, y, width, *, skins_dir=None, size="selector.dropdown.size.40", value_handle="Data",
-                           opener_remaps=(("Data", "ChoiceData"), ("ListOpen", "ChoiceDataList")), suffix=""):
-    """The parts of a dropdown that opens the popup list of its choices, at (x, y), `width` wide, as high as the size token says (40):
-    the dropdown face picture, the value text (centred, font_em of the size token, kept clear of the chevron by selector.dropdown.chevron_gap)
-    and the transparent `nativeListTrigger` that opens the list. Returns (face_and_value, opener): the opener is the LAST child of a block (a Label above
-    a control takes its touch on the device). The value handle is bound to the choice (`Data` alias of the block)."""
-    from components.style import host_font_height
-    geometry = _style_size(size)
-    height = geometry["height"]
-    filename = dropdown_asset_name(width, height).replace(".png", f"_{size.rsplit('.', 1)[-1]}.png")
-    if skins_dir is not None:
-        save_png_filter0(render_dropdown_face(width, height, size=size), Path(skins_dir) / filename)
-    lane = _style_size("selector.dropdown")["chevron_lane"]
-    rect = (x + geometry["pad_x"], y, width - geometry["pad_x"] - lane - _style_size("selector.dropdown.chevron_gap"), height)
-    value = _value_label("choice" + suffix, rect, host_font_height(geometry["font_em"]))
-    value["componentData"]["data"]["handleName"] = value_handle
-    value["componentData"]["data"]["textStyle"]["colour"] = _style_argb("theme.neon.text")
-    value["componentData"]["data"]["textStyle"]["justification"] = "horizontallyCentred verticallyCentred"
-    face = _image_component("face" + suffix, filename, (x, y, width, height))
-    opener = _entry("list open" + suffix, "nativeListTrigger", {"version": 1, "handleName": "Data"}, (x, y, width, height),
-                    remaps=opener_remaps)
-    opener["bounds"]["showWhenDataModelInvalid"] = "Show"
-    return [face, value], opener
 
 
 def selector_definition(
@@ -797,14 +754,6 @@ def build_titled_selector(
 titled_selector_definition = build_titled_selector
 
 
-def build_native_list_overlay(name):
-    """The host drawer owns the checkmark, single selection and dismissal."""
-    overlay = _choice_overlay(name)
-    overlay["componentsData"] = [child for child in overlay["componentsData"]
-                                 if child["componentData"]["type"] == "MenuOverlay"]
-    return overlay
-
-
 FILTER_CHAIN_STATES = (
     # id, Filter 1 on, Filter 2 on, picture, caption (shown in the HTML, never in the picture)
     ("f1-on-f2-off", True, False, "filter-selector-f1-on-f2-off.png", "F1 be, F2 ki"),
@@ -975,15 +924,6 @@ def write_filter_catalog_images(directory):
         render_filter_route_sample(active=active, value=value).save(directory / file)
 
 
-def bind_list_choices(tui, parameter_index, title, choices):
-    """Supply the drawer labels and return its titled, instance-specific handle."""
-    choices = tuple(choices)
-    if parameter_index < 0 or len(choices) < 2 or not title or "]" in title:
-        raise ValueError("Expected a parameter index, a drawer title and at least two choices")
-    ensure_routing_replacement_strings(tui, [parameter_index], choices)
-    return f"WithName[{title}]/Parameter {parameter_index}"
-
-
 OSC_INSTANCE_NAMES = ("Sub", "Osc A", "Osc B", "Osc C", "Noise")
 # the rows of the Osc source list (oscNativeSourceChoices); the tabs and the selector face keep OSC_INSTANCE_NAMES
 OSC_SOURCE_LIST_NAMES = ("Sub", "Oscillator A", "Oscillator B", "Oscillator C", "Noise")
@@ -998,38 +938,9 @@ OSC_ROUTING_CHOICES = (
     "None",
 )
 
-OSC_ROUTING_TAB_SPECS = {
-    "Osc": ("osc1.destination", "osc1.on"),
-    "Osc A": ("osc1.destination", "osc1.on"),
-    "Osc B": ("osc2.destination", "osc2.on"),
-    "Osc C": ("osc3.destination", "osc3.on"),
-    "Sub": ("sub.destination", "sub.on"),
-    "Noise": ("noise.destination", "noise.on"),
-}
 
-OSC_ROUTING_PARAM_KEYS = (
-    "sub.destination",
-    "osc1.destination",
-    "osc2.destination",
-    "osc3.destination",
-    "noise.destination",
-)
 
-OSC_PAN_PARAM_KEYS = (
-    "sub.pan",
-    "osc1.pan",
-    "osc2.pan",
-    "osc3.pan",
-    "noise.pan",
-)
 
-OSC_LEVEL_PARAM_KEYS = (
-    "sub.level",
-    "osc1.level",
-    "osc2.level",
-    "osc3.level",
-    "noise.level",
-)
 
 STANDALONE_OSC_ROUTING_RECT = tuple(_style_size('selector.standalone_osc_routing_rect'))
 
@@ -1037,17 +948,13 @@ COMPACT_OSC_ROUTING_HEIGHT = _style_size('height.medium')
 
 STANDALONE_COMPACT_OSC_ROUTING_RECT = tuple(_style_size('selector.standalone_compact_osc_routing_rect'))
 
-STANDALONE_COMPACT_OSC_PAN_RECT = tuple(_style_size('selector.standalone_compact_osc_pan_rect'))
 
-STANDALONE_COMPACT_OSC_LEVEL_RECT = tuple(_style_size('selector.standalone_compact_osc_level_rect'))
 
 OSC_ROUTING_COMPONENT_TYPE = "oscNativeRouting"
 
 OSC_COMPACT_ROUTING_COMPONENT_TYPE = "oscNativeCompactRouting"
 
-OSC_COMPACT_PAN_COMPONENT_TYPE = "oscNativeCompactPan"
 
-OSC_COMPACT_LEVEL_COMPONENT_TYPE = "oscNativeCompactLevel"
 
 OSC_ROUTING_OVERLAY_NAME = "oscNativeRoutingChoices"
 
@@ -1055,25 +962,17 @@ OSC_SOURCE_OVERLAY_NAME = "oscNativeSourceChoices"
 
 OSC_ROUTING_CONTROL_NAME = "Osc Native Routing"
 
-OSC_PAN_CONTROL_NAME = "Osc Native Pan"
 
-OSC_LEVEL_CONTROL_NAME = "Osc Native Level"
 
-OSC_PAN_LAYER = "oscNativePanLayer"
 
-OSC_LEVEL_LAYER = "oscNativeLevelLayer"
 
 
 
 OSC_ROUTING_OVERLAY_BG_IMAGE = "osc_routing_overlay_bg.png"
-LIST_PANEL_IMAGE = "native_list_panel_640x628.png"
-LIST_DIM_IMAGE = "native_list_dim_1280x628.png"
 
 BG_RGB = _style_rgb("menu.background")
 
-FRAME_FILL_RGB = _style_rgb("route.surface")
 
-FRAME_EDGE_RGB = _style_rgb("route.frame.edge")
 
 def _encode_rgb_png(width, height, rgb_bytes):
     """Encodes an opaque RGB buffer (width * height * 3 bytes) as a valid PNG."""
@@ -1106,33 +1005,11 @@ def write_routing_assets(skins_dir):
     (skins / OSC_ROUTING_OVERLAY_BG_IMAGE).write_bytes(png_solid(_style_size('selector.write_routing_assets.png_solid'), _style_size('selector.write_routing_assets.png_solid'), BG_RGB))
 
 
-def write_list_modal_assets(skins_dir):
-    """Writes the opaque 640x628 list panel and 1280x628 dim backdrop PNGs from theme tokens."""
-    skins = Path(skins_dir)
-    skins.mkdir(parents=True, exist_ok=True)
-    pw, ph = _style_size("list_panel.width"), _style_size("list_panel.height")
-    sw = _style_size("screen.width")
-    panel = Image.new("RGB", (pw, ph), _style_rgb("surface.panel"))
-    border = _style_rgb("panel.border")
-    for y in range(ph):
-        panel.putpixel((pw - 1, y), border)
-    panel.save(skins / LIST_PANEL_IMAGE)
-    dim_rgb = _style_rgb("surface.canvas")
-    dim_alpha = _style_size("list_backdrop.alpha")
-    Image.new("RGBA", (sw, ph), dim_rgb + (dim_alpha,)).save(skins / LIST_DIM_IMAGE)
-
-
 def build_compact_osc_routing_definition(source_def, skins_dir):
     width, height = STANDALONE_COMPACT_OSC_ROUTING_RECT[2:]
     return selector_definition(source_def, OSC_ROUTING_OVERLAY_NAME, (width, height), skins_dir,
                                filename=f"selector_face_{width}x{height}.png")
 
-
-def build_standalone_osc_routing_choice_overlay(
-    overlay_name=OSC_ROUTING_OVERLAY_NAME,
-):
-    """Builds the host-native routing menu with cancellation."""
-    return _choice_overlay(overlay_name)
 
 def labelled_choice_drawer(name, choices, *, columns=1, power_indices=None):
     """Bind each visible native row to an explicit choice of the drawer's Data handle."""
@@ -1174,11 +1051,6 @@ def labelled_choice_drawer(name, choices, *, columns=1, power_indices=None):
 def build_standalone_osc_source_overlay():
     """The Osc source list: names only (no ON/OFF badges); the check mark is drawn by the host."""
     return labelled_choice_drawer(OSC_SOURCE_OVERLAY_NAME, OSC_SOURCE_LIST_NAMES)
-
-
-def build_standalone_osc_source_definitions():
-    """The local definitions of the Osc source list: the drawer."""
-    return [{"key": OSC_SOURCE_OVERLAY_NAME, "value": build_standalone_osc_source_overlay()}]
 
 
 def build_standalone_osc_routing_component(
@@ -1280,7 +1152,6 @@ OSC_ROUTING_SHORT_NAMES = (
     "OFF",
 )
 
-BG_DARK = _style_color("surface.canvas")
 
 CYAN_F1 = _style_color("accent.cyan")
 
@@ -1410,25 +1281,6 @@ def render_choice_overlay_art(
     return im.resize((width, total_h // scale), Image.Resampling.LANCZOS)
 
 
-def ensure_routing_replacement_strings(tui, dest_param_indices, choices=OSC_ROUTING_CHOICES):
-    """Populates replacementStrings entries for each destination parameter index."""
-    replacement = tui["pageData"].setdefault("replacementStrings", [])
-    choice_list = list(choices)
-    for idx in dest_param_indices:
-        if idx is None or idx < 0:
-            continue
-        pkey = "Parameter %d" % idx
-        entry = next((r for r in replacement if r.get("key") == pkey), None)
-        if entry is None:
-            replacement.append({"key": pkey, "value": list(choice_list)})
-        else:
-            entry["value"] = list(choice_list)
-
-
-OSC_POWER_PARAM_KEYS = ("sub.on", "osc1.on", "osc2.on", "osc3.on", "noise.on")
-OSC_TAB_NAMES = OSC_INSTANCE_NAMES
-
-
 def passive_layer(children):
     """Share the active source's widgets across the standalone oscillator tabs."""
     background = {"version": 1, "colour": _style_native_color("transparent"), "image": ""}
@@ -1440,33 +1292,6 @@ def passive_layer(children):
         "disableCoarseDataWheel": False,
         "componentsData": children,
     }
-
-
-def format_osc_choice_label(name, is_on):
-    """Formats dynamic oscillator choice label indicating active/inactive state."""
-    return ("%s (Active)" if is_on else "%s (Inactive)") % name
-
-
-def sanitize_osc_tab_navigation(tab, osc_power_params):
-    """Ensures standalone oscillator tab navigation is not locked out when power is OFF.
-
-    Strips any IndexedEnabling handles pointing to oscillator power parameters.
-    """
-    for param_idx in osc_power_params.values():
-        if param_idx is None or param_idx < 0:
-            continue
-        target_suffix = "Parameter %d" % param_idx
-        handles = tab.get("additionalInvalidatingHandles", [])
-        if handles:
-            tab["additionalInvalidatingHandles"] = [
-                h for h in handles if not h.endswith(target_suffix)
-            ]
-        comp_def = tab.get("componentDefinition", {})
-        cd_handles = comp_def.get("additionalInvalidatingHandles", [])
-        if cd_handles:
-            comp_def["additionalInvalidatingHandles"] = [
-                h for h in cd_handles if not h.endswith(target_suffix)
-            ]
 
 
 def macro_bank_definition(template):
@@ -1486,106 +1311,6 @@ def macro_bank_definition(template):
         if name in rects:
             item["bounds"]["bounds"] = "%d %d %d %d" % tuple(rects[name])
     return definition
-
-
-def append_choice_rows(ctx, definition, labels, field, *, header_title=None, marks=()):
-    """Native explicit rows for hosts whose drawer loses proxy step metadata.
-
-    The existing host drawer header remains the commit/dismiss target.
-    """
-    from components.native.button.button import button
-
-    geometry = _style_size("selector.choice.rows")
-    definition["ignoreMousePresses"] = False
-    font = semibold(geometry["font"])
-    prefix = field if header_title else f"play_sub_{field}"
-    hint = f"{prefix}_apply.png"
-    header_rect = geometry["header"]
-    header = Image.new("RGBA", tuple(header_rect[2:]))
-    draw = ImageDraw.Draw(header)
-    draw.line(tuple(geometry["back"]), fill=_style_color("text.white"), width=geometry["stroke"])
-    title = header_title or ("PLAY SUB WAVEFORM" if field == "wave" else "PLAY SUB OCTAVE")
-    draw.text(tuple(geometry["title"]), f"Tap {title} to apply", anchor="lm", font=font,
-              fill=_style_color("text.white"))
-    header.save(ctx.skins_dir / hint)
-    definition["componentsData"].append(_entry("Apply hint", "Image", {
-        "version": 2, "imageType": "Regular", "colour": _style_native_color("transparent"), "image": hint
-    }, header_rect, focus="No"))
-    x, y, width, height = geometry["row"]
-    for i, label in enumerate(labels):
-        rect = (x, y + i * geometry["stride"], width, height)
-        images = []
-        for state in ("on", "off"):
-            filename = f"{prefix}_{i}_{state}.png"
-            # A drawer row is the Button recipe (shaded face; the highlighted row is look "active"), centred in its row slot.
-            from components.native.button.button import action_art
-            face = (action_art(text=label, width=width, height=48, look="active", colour=_style_color("radio.active.text"))
-                    if state == "on" else action_art(text=label, width=width, height=48, look="shaded"))
-            image = Image.new("RGBA", (width, height))
-            image.alpha_composite(face, (0, (height - 48) // 2))
-            image.save(ctx.skins_dir / filename)
-            images.append(filename)
-        if marks:
-            # Place checkmark below the row button in paint order so the Image never intercepts touch on hardware.
-            parameter, frames = marks[i]
-            tick = render_pipa_icon()
-            strip = Image.new("RGBA", (tick.width, tick.height * len(frames)))
-            for frame, marked in enumerate(frames):
-                if marked:
-                    strip.paste(tick, (0, frame * tick.height))
-            filename = f"{prefix}_mark_{i}.png"
-            save_png_filter0(strip, ctx.skins_dir / filename)
-            tx = x + width - 2 * tick.width
-            ty = rect[1] + (height - tick.height) // 2
-            definition["componentsData"].append(_entry(label + " current", "Image", {
-                "version": 2, "imageType": "FilmStrip", "image": filename, "numFrames": len(frames),
-                "colour": _style_native_color("transparent"), "handleName": "Data"
-            }, (tx, ty, tick.width, tick.height), remaps=(("Data", f"Parameter {parameter}"),), focus="No"))
-        definition["componentsData"].append(button(label, rect, *images, index=i, count=len(labels)))
-
-
-
-def write_source_navigation_assets(skins_dir):
-    """Shared source selector chevrons and transparent center hit artwork."""
-    artwork = {"empty": write_transparent_hit(skins_dir)}
-    arrow_w, _, art_h = _style_size("play.osc.source.art_size")
-    low, high, top, middle, bottom, stroke = _style_size("play.osc.source.arrow_geometry")
-    for key in ("left", "right"):
-        filename = f"play_osc_source_{key}.png"
-        image = Image.new("RGBA", (arrow_w, art_h))
-        front, back = (low, high) if key == "left" else (high, low)
-        ImageDraw.Draw(image).line((back, top, front, middle, back, bottom),
-                                   fill=_style_color("text.icon"), width=stroke)
-        image.save(Path(skins_dir) / filename)
-        artwork[key] = filename
-    return artwork
-
-
-def write_wave_selector_icon(skins_dir):
-    """Shared waveform selector glyph, independent of the live waveform graph."""
-    filename = "play_selector_wave.png"
-    image = Image.new("RGBA", tuple(_style_size("play.wave.source_size")))
-    mid, amplitude, left, right, period, stroke = _style_size("play.wave.geometry")
-    points = [(x, mid - amplitude * math.sin((x - left) * math.tau / period)) for x in range(left, right)]
-    ImageDraw.Draw(image).line(points, fill=_style_color("play.wave.icon"), width=stroke)
-    image.resize(tuple(_style_size("play.wave.icon_size")), Image.Resampling.LANCZOS).save(Path(skins_dir) / filename)
-    return filename
-
-
-def command_stepper_definition(skins_dir, slot, caption):
-    """Show the bound value and dispatch previous/open/next as command IDs 1/2/3."""
-    width, height = slot
-    face = selector_definition(None, "", slot, skins_dir, arrows=True, caption_text=caption, justification="horizontallyCentred verticallyCentred")   # a dropdown face; the Previous / Open / Next hit zones below stay
-    face["actions"] = []
-    hit = write_transparent_hit(skins_dir)
-    edge = _style_size("selector.hit.minimum")
-    for command, (name, x, span) in enumerate((
-        ("Previous", 0, edge),
-        ("Open", edge, width - 2 * edge),
-        ("Next", width - edge, edge),
-    ), 1):
-        face["componentsData"].append(button(name, (x, 0, span, height), hit, index=command, count=4))
-    return face
 
 
 def _ellipsize(draw, text, font, room):

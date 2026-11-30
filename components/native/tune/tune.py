@@ -64,30 +64,23 @@ from components.style import (
 )
 from PIL import Image, ImageDraw, ImageFont
 
-# Visual theme palette matching the reference image and SynthyBoy MPC dark theme
-BG_CANVAS = _style_color("surface.canvas")
 BG_CELL = _style_color("field.surface")
 BORDER_CELL = _style_color("field.border")
 BG_CELL_FOCUS = _style_color("field.focus")
 TEXT_LABEL = _style_color("text.label")
 TEXT_VALUE = _style_color("field.value")
 CYAN_ACCENT = _style_color("tune.accent")
-SAVED_BG = _style_color("tune.saved.surface")
-SAVED_BORDER = _style_color("tune.saved.border")
-SAVED_TEXT = _style_color("tune.saved.text")
 
 # Approved default geometry on 1280 x 628 tab surface (tab origin y=110)
 # 278 x 154 px card (1d6a118b approved minimal layout)
 STANDALONE_OSC_TUNE_RECT = tuple(_style_size('tune.standalone_osc_tune_rect'))
 
 DEFAULT_CARD_WIDTH = _style_size('tune.width')
-DEFAULT_CARD_HEIGHT = _style_size('tune.height')
 DEFAULT_COL_WIDTH = _style_size('name_value.width')
 DEFAULT_BOX_WIDTH = _style_size('name_value.box.width')
 DEFAULT_FIELD_HEIGHT = _style_size('tune.field.height')
 DEFAULT_FIELD_GAP = _style_size('gap.field')
 DEFAULT_BTN_HEIGHT = _style_size('height.medium')
-DEFAULT_BTN_GAP = _style_size('gap.field')
 
 # Host parameter offset constants (shell-mpc/native_ui_params.h)
 HOST_EXTRAS = 82
@@ -98,87 +91,18 @@ def native_base_index(param_count):
 
 
 OSC_ABC_SETTINGS = 292
-OSC_ABC_SETTINGS_FIELDS = 18
 OSC_DETAIL = 629
 OSC_DETAIL_CELLS = 32
 
 # Native detail navigation offsets proven from shell-mpc/native_osc_detail.h
 
-# kNavigation = kKind + kCells = 1 + 3 * kCells = 1 + 3 * 32 = 97 (reserved: removed MORE)
-OSC_DETAIL_BACK_OFFSET = 1 + 3 * OSC_DETAIL_CELLS + 1  # 98
-OSC_DETAIL_LOAD_OFFSET = OSC_DETAIL_BACK_OFFSET + 1  # 99
 
 POPUP_NUMBER_MENU = name_value.POPUP_NUMBER_MENU
 
 TRACK_ON_IMAGE = "tune_track_on.png"
 TRACK_OFF_IMAGE = "tune_track_off.png"
 
-# Exact numeric host parameter IDs from docs/params.json:
-# Osc 1 (A): transpose=14, tune=15, pitch_coarse=1508, pitch_track=1509
-# Osc 2 (B): transpose=38, tune=39, pitch_coarse=1520, pitch_track=1521
-# Osc 3 (C): transpose=62, tune=63, pitch_coarse=1532, pitch_track=1533
-OSC_TUNE_PARAM_IDS = {
-    "Osc A": {
-        "transpose": 14,
-        "oct": 14,
-        "sem": 14,
-        "fin": 15,
-        "crs": 1508,
-        "track": 1509,
-        "abc_oct_slot": 3,
-        "source_index": 0,
-    },
-    "Osc B": {
-        "transpose": 38,
-        "oct": 38,
-        "sem": 38,
-        "fin": 39,
-        "crs": 1520,
-        "track": 1521,
-        "abc_oct_slot": OSC_ABC_SETTINGS_FIELDS + 3,  # 18 + 3 = 21
-        "source_index": 1,
-    },
-    "Osc C": {
-        "transpose": 62,
-        "oct": 62,
-        "sem": 62,
-        "fin": 63,
-        "crs": 1532,
-        "track": 1533,
-        "abc_oct_slot": 2 * OSC_ABC_SETTINGS_FIELDS + 3,  # 36 + 3 = 39
-        "source_index": 2,
-    },
-}
 
-# Real schema parameter keys corresponding to docs/params.json
-OSC_TUNE_PARAM_KEYS = {
-    "Osc A": {
-        "transpose": "osc1.transpose",
-        "oct": "osc1.transpose",
-        "sem": "osc1.transpose",
-        "fin": "osc1.tune",
-        "crs": "osc1.pitch_coarse",
-        "track": "osc1.pitch_track",
-    },
-    "Osc B": {
-        "transpose": "osc2.transpose",
-        "oct": "osc2.transpose",
-        "sem": "osc2.transpose",
-        "fin": "osc2.tune",
-        "crs": "osc2.pitch_coarse",
-        "track": "osc2.pitch_track",
-    },
-    "Osc C": {
-        "transpose": "osc3.transpose",
-        "oct": "osc3.transpose",
-        "sem": "osc3.transpose",
-        "fin": "osc3.tune",
-        "crs": "osc3.pitch_coarse",
-        "track": "osc3.pitch_track",
-    },
-}
-
-VALID_OSC_TABS = ("Osc", "Osc A", "Osc B", "Osc C")
 
 def _get_font(size):
     font = Path(__file__).with_name("img") / _style_size('font.file.semibold')
@@ -211,15 +135,6 @@ def _bounds(rect, focus="No", relative=False):
         "boundsType": "Proportional" if relative else "Absolute",
         "bounds": f"{bx} {by} {bw} {bh}",
     }
-
-
-def resolve_native_base(base=None, param_count=None):
-    """Resolve the MPC handle base from the host configuration supplied by the caller."""
-    if base is not None:
-        return base
-    if param_count is not None:
-        return native_base_index(param_count)
-    raise ValueError("Supply the native host base or parameter count to bind TUNE.")
 
 
 def _gradient_button_face(size, scale, pad, *, pressed=False):
@@ -511,70 +426,6 @@ def register_standalone_osc_tune_definitions(
     return defs
 
 
-def build_standalone_osc_tune(
-    tab_name,
-    rect=STANDALONE_OSC_TUNE_RECT,
-    component_type="oscNativeTune",
-    name="Osc Native Tune",
-    focus="Children",
-    *,
-    base=None,
-    param_count=None,
-    gates=(),
-):
-    """Instantiate a native OSC TUNE component entry for placement on an MPC tab."""
-    if tab_name not in VALID_OSC_TABS:
-        raise KeyError(
-            f"Unknown oscillator tab name: {tab_name!r}. Expected one of {VALID_OSC_TABS}; "
-            "refusing fallback to Osc A."
-        )
-
-    key_tab = "Osc A" if tab_name == "Osc" else tab_name
-    spec = OSC_TUNE_PARAM_IDS[key_tab]
-
-    transpose_id = spec["transpose"]
-    fin_id = spec["fin"]
-    crs_id = spec["crs"]
-    track_id = spec["track"]
-
-    resolved_base = resolve_native_base(base=base, param_count=param_count)
-
-    oct_id = resolved_base + OSC_ABC_SETTINGS + spec["abc_oct_slot"]
-
-    sem_id = transpose_id
-
-    handle_map = [
-        {"key": "Data", "value": f"Parameter {oct_id}"},
-        {"key": "Data_Oct", "value": f"Parameter {oct_id}"},
-        {"key": "Caption_Oct", "value": f"WithName[OCT]/Parameter {oct_id}"},
-        {"key": "Data_Sem", "value": f"Parameter {sem_id}"},
-        {"key": "Caption_Sem", "value": f"WithName[SEM]/Parameter {sem_id}"},
-        {"key": "Data_Fin", "value": f"Parameter {fin_id}"},
-        {"key": "Caption_Fin", "value": f"WithName[FIN]/Parameter {fin_id}"},
-        {"key": "Data_Crs", "value": f"Parameter {crs_id}"},
-        {"key": "Caption_Crs", "value": f"WithName[CRS]/Parameter {crs_id}"},
-        {"key": "Data_Track", "value": f"Parameter {track_id}"},
-    ]
-
-    bounds = _bounds(rect, focus=focus)
-    if gates:
-        bounds["version"] = 2
-        bounds["showWhenDataModelInvalid"] = "Hide"
-        bounds["additionalInvalidatingHandles"] = list(gates)
-
-    return {
-        "version": 2,
-        "componentData": {
-            "version": 1,
-            "name": name,
-            "type": component_type,
-            "data": {"version": 1, "handleName": "Data"},
-        },
-        "handle remapping": {"version": 1, "map": handle_map},
-        "bounds": bounds,
-    }
-
-
 def render_tune_card(
     values,
     track_active=True,
@@ -659,30 +510,21 @@ def render_catalog(output_path=None):
 
 __all__ = [
     "DEFAULT_BOX_WIDTH",
-    "DEFAULT_BTN_GAP",
     "DEFAULT_BTN_HEIGHT",
-    "DEFAULT_CARD_HEIGHT",
     "DEFAULT_CARD_WIDTH",
     "DEFAULT_COL_WIDTH",
     "DEFAULT_FIELD_GAP",
     "DEFAULT_FIELD_HEIGHT",
-    "OSC_DETAIL_BACK_OFFSET",
-    "OSC_DETAIL_LOAD_OFFSET",
-    "OSC_TUNE_PARAM_IDS",
-    "OSC_TUNE_PARAM_KEYS",
     "POPUP_NUMBER_MENU",
     "STANDALONE_OSC_TUNE_RECT",
     "TRACK_OFF_IMAGE",
     "TRACK_ON_IMAGE",
-    "VALID_OSC_TABS",
-    "build_standalone_osc_tune",
     "build_standalone_osc_tune_definition",
     "build_standalone_osc_tune_definitions",
     "register_standalone_osc_tune_definitions",
     "render_catalog",
     "render_tune_card",
     "render_tune_track_button",
-    "resolve_native_base",
     "write_tune_assets",
 ]
 
