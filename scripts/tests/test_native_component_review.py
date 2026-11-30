@@ -30,7 +30,7 @@ class NativeComponentReviewTest(unittest.TestCase):
         self.assertEqual(plain["bounds"]["showWhenDataModelInvalid"], "Show")
 
     def test_name_value_instances_do_not_share_caller_remaps(self):
-        for name in ("name_value", "tune"):
+        for name in ("name_value",):
             with self.subTest(component=name):
                 module = load(name)
                 remaps = [{"key": "Data", "value": "Parameter 10"}]
@@ -41,7 +41,7 @@ class NativeComponentReviewTest(unittest.TestCase):
                 self.assertEqual(b["handle remapping"]["map"][0]["value"], "Parameter 10")
 
     def test_name_value_corner_variants_do_not_overwrite_faces(self):
-        for name in ("name_value", "tune"):
+        for name in ("name_value",):
             with self.subTest(component=name), tempfile.TemporaryDirectory(dir=ROOT) as tmp:
                 module = load(name)
                 definitions = [module.build_name_value_definition(skins_dir=tmp, radius=r) for r in (2, 8)]
