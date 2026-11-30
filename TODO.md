@@ -121,6 +121,8 @@
 - [ ] Kétsávos/többsávos próba valós hardveren (`docs/MPC.md`, `docs/release/OPEN-QUESTIONS.md` A11); a Spectral indítási keret (1700 µs) példányonkénti: 2–4 sáv egyszerre ütött akkordcsúcsa Key 61-en, ha összeadódik, a keret folyamatszintű legyen; negyedik sáv memóriamérése és a pluginlista görgetésekor tapasztalt összeomlás (`docs/MPC.md` „Memory on the Key 61”).
 - [ ] Memórialapok és tartalom: kell-e `mlock`, meddig marad az elavult tartalom (`page_faults:` sor, Key 61 startbudget-futások).
 - [ ] Kiadási képek: a végleges build után pár jó kép a főképernyőről XL-en és Key 61-en (`docs/release/`, az owner választ).
+- [ ] Az egy SOURCE-lista (típus + forrás egy legördülő, 2026-12-01) XL-ellenőrzése: Play Osc A és Osc A..D fejléc, 808 / 408 px-es mező (a forrásnév nagy, a típusnév kis felirat), három szint (TYPE / típusnév / kategória vagy mappa), a levélsor típust és forrást ír, a lépegetés semmit; a felirat-elrendezés (14 px-es típusnév a 40 px-es mező bal felső sarkában az Osc fejlécben) fényképpel kész; a Sub és a fájltípusok (root -> mappa -> fájl) is.
+- [ ] A lista popup programozott bezárása levélsor után (2026-12-01): a plugin nem tudja (`docs/dsp-knowledge/skin-host-behaviour.md`, „Can the plugin close the list popup?"); kész = egy XL-próba, hogy a `Parameter 3871` értékének változtatása (a MenuOverlay kötése) bezárja-e a popupot, vagy egy `Focus Lost` az egyik levélsor-rétegen megtartja-e az írást; addig a levélsor alkalmaz és nyitva marad.
 
 ## Owner-döntésre vagy meghallgatásra váró
 
