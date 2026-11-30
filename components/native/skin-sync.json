@@ -9,6 +9,16 @@
       "instances": [
         {"type": "fxNativeBandLane", "expected": "expected_instance"}
       ]
+    },
+    {
+      "name": "mod_row",
+      "module": "components.native.mod_row.mod_row",
+      "builders": ["build_mod_row_definitions"],
+      "target": "skin/defs_mod.json",
+      "instances": [
+        {"type": "modNativeRowNormal", "expected": "expected_instance", "in": ["skin/TUI.json"]},
+        {"type": "modNativeRowScroll", "expected": "expected_instance", "in": ["skin/TUI.json"]}
+      ]
     }
   ]
 }

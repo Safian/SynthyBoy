@@ -60,6 +60,44 @@ class TestSkinSync(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Band lane 2", result.stdout)
 
+    def test_mod_row_definition_is_generated(self):
+        text = (self.skin / "defs_mod.json").read_text(encoding="utf-8")
+        self.assertIn('"key": "modRow"', text)
+        self.assertIn('"key": "modNative_action_76x56"', text)
+
+    def test_changed_mod_row_definition_fails(self):
+        target = self.skin / "defs_mod.json"
+        text = target.read_text(encoding="utf-8")
+        start = text.index('"key": "modNativeRowNormal"')
+        at = text.index('"bounds": "', start) + len('"bounds": "')
+        target.write_text(text[:at] + "9" + text[at:], encoding="utf-8")
+        result = run("--skin-dir", str(self.skin))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("generated", result.stdout)
+
+    def test_changed_mod_row_picture_fails(self):
+        from PIL import Image
+        picture = self.skin / "mod_action_edit.png"
+        image = Image.open(picture).convert("RGBA")
+        image.putpixel((0, 0), (1, 2, 3, 255))
+        image.save(picture)
+        result = run("--skin-dir", str(self.skin))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("mod_action_edit.png", result.stdout)
+
+    def test_changed_mod_row_instance_fails(self):
+        for row in ("Mod Native Normal Row 2", "Mod Native Scroll Row 3"):
+            skin = Path(self.tmp.name) / row.replace(" ", "_")
+            shutil.copytree(self.skin, skin)
+            target = skin / "TUI.json"
+            text = target.read_text(encoding="utf-8")
+            start = text.index(f'"name": "{row}"')
+            at = text.index('"value": "Parameter ', start) + len('"value": "Parameter ')
+            target.write_text(text[:at] + "9" + text[at:], encoding="utf-8")
+            result = run("--skin-dir", str(skin))
+            self.assertNotEqual(result.returncode, 0, row)
+            self.assertIn(row, result.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

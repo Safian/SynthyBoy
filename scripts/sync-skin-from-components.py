@@ -5,7 +5,8 @@
     python3 scripts/sync-skin-from-components.py --check    # write nothing; unified diff + exit 1 if skin/ differs from the generator output
 
 Registry entry: {"name", "module", "builders": [function(skins_dir) -> {definition key: definition dict}, ...], "target": "skin/defs_<family>.json",
-"instances": [{"type": <definition key>, "expected": <module function(skin entry, index) -> the entry the component builds>}]}.
+"instances": [{"type": <definition key>, "expected": <module function(skin entry, index) -> the entry the component builds>, "in": ["skin/TUI.json"]}]}.
+"in" lists the skin files the hand-placed instances live in (read only; default: the target file).
 Builders write their pictures into the `skins_dir` they get; only pictures whose pixels differ are copied into skin/.
 Only the registered keys of `componentDefinitions.localComponentDefinitions` are replaced (same list position, appended when new); the file is
 dumped with skin-format.py's own formatter, so every other byte stays. Instances placed by hand inside larger definitions are only checked.
@@ -105,10 +106,14 @@ def find_instances(node, type_name, found):
     return found
 
 
-def check_instances(entry, module, data):
+def check_instances(entry, module, data, skin_dir):
     problems = []
     for spec in entry.get("instances", []):
-        found = find_instances(data, spec["type"], [])
+        found = []
+        for name in spec.get("in", ()):
+            find_instances(load_skin(skin_dir / Path(name).name), spec["type"], found)
+        if "in" not in spec:
+            find_instances(data, spec["type"], found)
         for index, instance in enumerate(found):
             expected = text_of(to_obj(getattr(module, spec["expected"])(json.loads(text_of(instance), object_pairs_hook=dict), index)))
             actual = text_of(instance)
@@ -143,7 +148,7 @@ def main():
                 targets[target] = (target.read_text(encoding="utf-8"), load_skin(target))
             data = targets[target][1]
             apply_definitions(data, built)
-            problems += check_instances(entry, module, data)
+            problems += check_instances(entry, module, data, skin_dir)
             for image in sorted(out.glob("*.png")):
                 current = skin_dir / image.name
                 if current.exists() and same_pixels(image, current):

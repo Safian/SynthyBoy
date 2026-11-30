@@ -290,33 +290,55 @@ def build_mod_row_instance(
         ("Data", slot),
         ("Caption", f"WithName[{caption}]/{slot}" if caption else slot),
     ]
+    caps = []
     if amount_handle is not None:
         amt = f"Parameter {amount_handle}" if isinstance(amount_handle, int) else amount_handle
-        bindings.extend([("AMOUNT", amt), ("Amount", amt), (caption_alias("AMOUNT"), f"WithName[AMOUNT]/{amt}")])
+        bindings.extend([("AMOUNT", amt), ("Amount", amt)])
+        caps.append((caption_alias("AMOUNT"), f"WithName[AMOUNT]/{amt}"))
     if polarity_handle is not None:
         pol = f"Parameter {polarity_handle}" if isinstance(polarity_handle, int) else polarity_handle
-        bindings.extend([("POLARITY", pol), ("Polarity", pol), (caption_alias("POLARITY"), f"WithName[POLARITY]/{pol}")])
+        bindings.extend([("POLARITY", pol), ("Polarity", pol)])
+        caps.append((caption_alias("POLARITY"), f"WithName[POLARITY]/{pol}"))
     if route_handle is not None:
         rt = f"Parameter {route_handle}" if isinstance(route_handle, int) else route_handle
-        bindings.extend([("ROUTE", rt), ("Route", rt), ("Bypass", rt), (caption_alias("ROUTE"), f"WithName[ROUTE]/{rt}")])
+        bindings.extend([("ROUTE", rt), ("Route", rt), ("Bypass", rt)])
+        caps.append((caption_alias("ROUTE"), f"WithName[ROUTE]/{rt}"))
     if source_handle is not None:
         src = f"Parameter {source_handle}" if isinstance(source_handle, int) else source_handle
-        bindings.extend([("SOURCE", src), ("Source", src), (caption_alias("SOURCE"), f"WithName[SOURCE]/{src}")])
+        bindings.extend([("SOURCE", src), ("Source", src)])
+        caps.append((caption_alias("SOURCE"), f"WithName[SOURCE]/{src}"))
     if target_handle is not None:
         dst = f"Parameter {target_handle}" if isinstance(target_handle, int) else target_handle
-        bindings.extend([("TARGET", dst), ("Target", dst), (caption_alias("TARGET"), f"WithName[TARGET]/{dst}")])
+        bindings.extend([("TARGET", dst), ("Target", dst)])
+        caps.append((caption_alias("TARGET"), f"WithName[TARGET]/{dst}"))
     action_h = edit_handle if edit_handle is not None else more_handle
     if action_h is not None:
         mr = f"Parameter {action_h}" if isinstance(action_h, int) else action_h
-        bindings.extend([
-            ("EDIT", mr), ("Edit", mr),
-            ("MORE", mr), ("More", mr), ("OpenMore", mr),
-            (caption_alias("MORE"), f"WithName[EDIT]/{mr}"),
-        ])
+        bindings.extend([("EDIT", mr), ("Edit", mr), ("MORE", mr), ("More", mr), ("OpenMore", mr)])
+        caps.append((caption_alias("MORE"), f"WithName[EDIT]/{mr}"))
+    bindings.extend(caps)  # the plain handles first, then the Cap* aliases (the order of the skin's rows)
 
     entry = _entry(name, row_type, {"version": 1, "handleName": "Data"}, rect, bindings, gates=gates)
     entry["bounds"]["acceptsHWFocus"] = "Children"
     return entry
+
+
+def expected_instance(entry, index):
+    """What `build_mod_row_instance` makes of a skin row entry (`entry`, its index among the instances of its type): the entry's own name, type, rect, gates
+    and handles (the `Data` handle, the caption name of `Caption`, and the Amount / Polarity / Route / Source / Target / Edit handles). The generator's
+    `--check` compares the hand-placed skin instances with this."""
+    handles = {item["key"]: item["value"] for item in entry["handle remapping"]["map"]}
+    caption = handles["Caption"]
+    bounds = entry["bounds"]
+    return build_mod_row_instance(
+        entry["componentData"]["name"], index, tuple(int(v) for v in bounds["bounds"].split()),
+        row_type=entry["componentData"]["type"],
+        slot_handle=handles["Data"],
+        caption=caption[len("WithName["):caption.index("]/")] if caption.startswith("WithName[") else None,
+        amount_handle=handles.get("AMOUNT"), polarity_handle=handles.get("POLARITY"), route_handle=handles.get("ROUTE"),
+        source_handle=handles.get("SOURCE"), target_handle=handles.get("TARGET"), edit_handle=handles.get("EDIT"),
+        gates=tuple(bounds.get("additionalInvalidatingHandles", ())),
+    )
 
 
 def draw_arrow(width=_style_size("mod_row.draw_arrow.width"), height=_style_size("mod_row.draw_arrow.height")):
@@ -555,6 +577,7 @@ __all__ = [
     "build_mod_row_definition",
     "build_mod_row_definitions",
     "build_mod_row_instance",
+    "expected_instance",
     "draw_arrow",
     "amount_track_geometry",
     "write_amount_assets",
