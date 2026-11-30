@@ -87,7 +87,7 @@
            "height": 20.0
           },
           "colour": "ffeef1ff",
-          "justification": "left verticallyCentred",
+          "justification": "horizontallyCentred verticallyCentred",
           "case": "Upper Case"
          }
         }
@@ -122,7 +122,7 @@
            "height": 20.0
           },
           "colour": "ffeef1ff",
-          "justification": "left verticallyCentred",
+          "justification": "horizontallyCentred verticallyCentred",
           "case": "Original"
          },
          "type": "Value",
@@ -229,7 +229,7 @@
            "height": 20.0
           },
           "colour": "ffeef1ff",
-          "justification": "left verticallyCentred",
+          "justification": "horizontallyCentred verticallyCentred",
           "case": "Upper Case"
          }
         }
@@ -264,7 +264,7 @@
            "height": 20.0
           },
           "colour": "ffeef1ff",
-          "justification": "left verticallyCentred",
+          "justification": "horizontallyCentred verticallyCentred",
           "case": "Original"
          },
          "type": "Value",

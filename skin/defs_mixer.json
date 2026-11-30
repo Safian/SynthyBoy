@@ -107,7 +107,7 @@
            "height": 20.0
           },
           "colour": "ffeef1ff",
-          "justification": "horizontallyCentred verticallyCentred",
+          "justification": "left verticallyCentred",
           "case": "Original"
          },
          "type": "Value",
@@ -234,7 +234,7 @@
            "height": 20.0
           },
           "colour": "ffeef1ff",
-          "justification": "horizontallyCentred verticallyCentred",
+          "justification": "left verticallyCentred",
           "case": "Original"
          },
          "type": "Value",
@@ -361,7 +361,7 @@
            "height": 20.0
           },
           "colour": "ffeef1ff",
-          "justification": "horizontallyCentred verticallyCentred",
+          "justification": "left verticallyCentred",
           "case": "Original"
          },
          "type": "Value",
@@ -452,7 +452,7 @@
            "style": "SemiBold",
            "height": 20.0
           },
-          "colour": "ffa3a3a3",
+          "colour": "ffb9bdc9",
           "justification": "left verticallyCentred",
           "case": "Upper Case"
          }
@@ -487,8 +487,8 @@
            "style": "SemiBold",
            "height": 20.0
           },
-          "colour": "ffa3a3a3",
-          "justification": "horizontallyCentred verticallyCentred",
+          "colour": "ffb9bdc9",
+          "justification": "left verticallyCentred",
           "case": "Original"
          },
          "type": "Value",
@@ -579,7 +579,7 @@
            "style": "SemiBold",
            "height": 20.0
           },
-          "colour": "ffa3a3a3",
+          "colour": "ffb9bdc9",
           "justification": "left verticallyCentred",
           "case": "Upper Case"
          }
@@ -614,8 +614,8 @@
            "style": "SemiBold",
            "height": 20.0
           },
-          "colour": "ffa3a3a3",
-          "justification": "horizontallyCentred verticallyCentred",
+          "colour": "ffb9bdc9",
+          "justification": "left verticallyCentred",
           "case": "Original"
          },
          "type": "Value",
@@ -706,7 +706,7 @@
            "style": "SemiBold",
            "height": 20.0
           },
-          "colour": "ffa3a3a3",
+          "colour": "ffb9bdc9",
           "justification": "left verticallyCentred",
           "case": "Upper Case"
          }
@@ -741,8 +741,8 @@
            "style": "SemiBold",
            "height": 20.0
           },
-          "colour": "ffa3a3a3",
-          "justification": "horizontallyCentred verticallyCentred",
+          "colour": "ffb9bdc9",
+          "justification": "left verticallyCentred",
           "case": "Original"
          },
          "type": "Value",

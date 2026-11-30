@@ -797,7 +797,7 @@
            "style": "SemiBold",
            "height": 20.0
           },
-          "colour": "ffa3a3a3",
+          "colour": "ffb9bdc9",
           "justification": "left verticallyCentred",
           "case": "Upper Case"
          }
@@ -832,7 +832,7 @@
            "style": "SemiBold",
            "height": 20.0
           },
-          "colour": "ffa3a3a3",
+          "colour": "ffb9bdc9",
           "justification": "left verticallyCentred",
           "case": "Original"
          },
@@ -7979,7 +7979,7 @@
        "componentData": {
         "version": 1,
         "name": "noise_blend",
-        "type": "oscNativeSetting_dial_uni",
+        "type": "oscNativeSetting_dial_uni_173x128",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -8004,7 +8004,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "1088 398 173 128",
+        "bounds": "1088 446 173 128",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/2/6/Parameter 3302",
          "IndexedEnabling/2/10/Parameter 2946"
@@ -8016,7 +8016,7 @@
        "componentData": {
         "version": 1,
         "name": "noise_sample_blend",
-        "type": "oscNativeSetting_dial_uni",
+        "type": "oscNativeSetting_dial_uni_107x128",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -8041,7 +8041,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "692 398 107 128",
+        "bounds": "692 446 107 128",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/2/6/Parameter 3302",
          "IndexedEnabling/3/10/Parameter 2946"

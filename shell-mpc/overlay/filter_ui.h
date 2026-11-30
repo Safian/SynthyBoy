@@ -626,7 +626,11 @@ private:
 
     void coverRootMarkers (gpu::SceneBuilder& sb) const noexcept
     {
-        drawNativeMarkerCovers (sb, curveView() ? "filternote" : "filter1");
+        const char* const viewName = view_ == kViewF2 ? "filter2"
+            : view_ == kViewNote ? "filternote"
+            : view_ == kViewVelo ? "filtervelo"
+            : "filter1";
+        drawNativeMarkerCovers (sb, viewName);
     }
 
     bool nativePzOpen() const noexcept { return pzButtonShown_ && powerOn_ && nativeControlsActive(); }

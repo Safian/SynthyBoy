@@ -21,7 +21,7 @@ class FilterGeometry
 public:
     static constexpr int kMaxGroups = 4;   // MAIN, TRACK, OUT, FORMANT
     static constexpr int kRoutingW = 150;  // the ROUTING cell: dot, "Series 1 to 2", padding
-    static constexpr int kTopH = 56, kTopBarH = ui::kQLane + kTopH, kMarkerBandH = 8, kBandH = 214, kBlockTitleH = 34, kBlockPad = 2, kBlockGap = 4, kSlotGap = 0, kBandMargin = 4;
+    static constexpr int kTopH = 56, kMarkerBandH = 8, kTopBarH = kMarkerBandH + kTopH, kBandH = 214, kBlockTitleH = 34, kBlockPad = 2, kBlockGap = 4, kSlotGap = 0, kBandMargin = 4;
     static constexpr int kViewCellW = 72, kCurveSideW = 400;   // the width of one cell of the VIEW selector; the side column of the NOTE / VELO editor (ScalarCurveEditor::kSideW)
     static constexpr int kToggleBandW = 100;                   // the width of a toggle that sits in the slot of a band of knobs
     static constexpr int kHdrTitleW = 128, kHdrPowerX = 140, kHdrPowerSize = 40, kHdrDualX = 248, kHdrModelX = 348, kHdrModelW = 391, kHdrStyleX = 743, kHdrStyleW = 313, kHdrCleanX = 1060;   // the header row of the filter page (px from the left of the page; the title is at x 8)
@@ -86,7 +86,7 @@ private:
         clearCells();
         const int m = 8, W = rect_.w;
         const bool isExpCurve = curveView_;
-        const ui::Rect top { rect_.x + m, rect_.y + ui::kQLane, W - 2 * m - (isExpCurve ? 62 : 0), kTopH };
+        const ui::Rect top { rect_.x + m, rect_.y + kMarkerBandH, W - 2 * m - (isExpCurve ? 62 : 0), kTopH };
         ui::Rect r[7];
         const int fixed[7] = { pageMode_ ? 0 : 84, isExpCurve ? 0 : 56, 4 * kViewCellW, toggleWidthFor ("F1+F2"), 0, 0, toggleWidthFor ("CLEAN") }, weight[7] = { 0, 0, 0, 0, 5, 4, 0 };
         pagegeo::layoutRow (top, fixed, weight, 7, pagegeo::kGap, r);
