@@ -82,7 +82,6 @@ public:
     {
         for (auto& d : line) d.reset();
         for (auto& b : band) b.reset();
-        fbRead[0] = fbRead[1] = 0.0f;
         primed = false;
     }
     void set (const Params& np) noexcept { p = np; }
@@ -92,8 +91,6 @@ public:
         const float sr = static_cast<float> (sampleRate);
         // the target periods (seconds) of the two sides; Mid ping pong adds the right time to the left side
         float tL = p.timeL * p.offsetL, tR = (p.style == 0 ? p.timeL : p.timeR) * p.offsetR;
-        if (p.style == 0)
-            tR = p.timeL * p.offsetR;
         if (p.style == 3)
             tL = tL + tR;
         const float fTarget[2] = { 1.0f / std::clamp (tL, 3.0f / sr, 4.0f), 1.0f / std::clamp (tR, 3.0f / sr, 4.0f) };
@@ -208,7 +205,7 @@ private:
     double sampleRate = 48000.0;
     std::array<DelayLine, 2> line;
     LoopBand band[2];
-    float fLast[2] = {}, fbRead[2] = {};
+    float fLast[2] = {};
     bool primed = false;
     TapCache tapCache[2];
     float glide = 0.0f, glideSr = 0.0f, bandCutoff = 0.0f, bandSpread = 0.0f, bandSr = 0.0f;
@@ -292,6 +289,7 @@ public:
         const float depth = p.depth;
 #if SB_NEON
         const bool laneRefresh = fast && !scalarLoops; // tier low: the four taps of a voice pair in one register (refreshFour)
+        const float32x4_t vFb = vdupq_n_f32 (fb), vAHi = vdupq_n_f32 (coef.aHi), vALo = vdupq_n_f32 (coef.aLo), vBGain = vdupq_n_f32 (coef.gain);
 #endif
         for (int s = 0; s < n; ++s)
         {
@@ -320,12 +318,16 @@ public:
             // the four taps of a voice pair (left / right of delay 1, left / right of delay 2) are one group: read the cubic, add the feedback, limit, band pass, write.
             // A tap only touches its own delay line and its own filter state, so the groups (and the lanes of the NEON version) are independent; acc is summed in the order of
             // the scalar loop (voice pair, delay, channel).
+#if SB_NEON
+            const float32x2_t vIn2 = vld1_f32 (in);
+            const float32x4_t vIn = vcombine_f32 (vIn2, vIn2);
+#endif
             for (int i = 0; i < V; ++i)
             {
                 const int k0 = i * 4;
                 float rd[4];
 #if SB_NEON
-                tapGroupNeon (k0, period + k0, in, fb, rd);
+                tapGroupNeon (k0, period + k0, vIn, vFb, vAHi, vALo, vBGain, rd);
 #else
                 readGroup (k0, period + k0, rd);
                 float x[4];
@@ -393,15 +395,16 @@ public:
         const int32x4_t i = vminq_s32 (vcvtq_s32_f32 (pos), vdupq_n_s32 (1023));
         const float32x4_t fr = vsubq_f32 (pos, vcvtq_f32_s32 (i));
         const float* const tab = fastmath::kSine.v;
+        const int32_t i0 = vgetq_lane_s32 (i, 0), i1 = vgetq_lane_s32 (i, 1), i2 = vgetq_lane_s32 (i, 2), i3 = vgetq_lane_s32 (i, 3);
         float32x4_t lo = vdupq_n_f32 (0.0f), hi = lo;
-        lo = vld1q_lane_f32 (tab + vgetq_lane_s32 (i, 0), lo, 0);
-        lo = vld1q_lane_f32 (tab + vgetq_lane_s32 (i, 1), lo, 1);
-        lo = vld1q_lane_f32 (tab + vgetq_lane_s32 (i, 2), lo, 2);
-        lo = vld1q_lane_f32 (tab + vgetq_lane_s32 (i, 3), lo, 3);
-        hi = vld1q_lane_f32 (tab + vgetq_lane_s32 (i, 0) + 1, hi, 0);
-        hi = vld1q_lane_f32 (tab + vgetq_lane_s32 (i, 1) + 1, hi, 1);
-        hi = vld1q_lane_f32 (tab + vgetq_lane_s32 (i, 2) + 1, hi, 2);
-        hi = vld1q_lane_f32 (tab + vgetq_lane_s32 (i, 3) + 1, hi, 3);
+        lo = vld1q_lane_f32 (tab + i0, lo, 0);
+        lo = vld1q_lane_f32 (tab + i1, lo, 1);
+        lo = vld1q_lane_f32 (tab + i2, lo, 2);
+        lo = vld1q_lane_f32 (tab + i3, lo, 3);
+        hi = vld1q_lane_f32 (tab + i0 + 1, hi, 0);
+        hi = vld1q_lane_f32 (tab + i1 + 1, hi, 1);
+        hi = vld1q_lane_f32 (tab + i2 + 1, hi, 2);
+        hi = vld1q_lane_f32 (tab + i3 + 1, hi, 3);
         return vaddq_f32 (lo, vmulq_f32 (vsubq_f32 (hi, lo), fr));
     }
     /** The LFO refresh of the four taps of voice pair i (tier low, the table sine) in one register: lane j is tap (vi, c) = (j / 2, j % 2), and every lane does the
@@ -481,7 +484,7 @@ private:
     }
 #if SB_NEON
     /** The whole work of four taps in vector registers: the cubic read (four values gathered per tap), the feedback, the limiter, the band pass and the write. */
-    void tapGroupNeon (int k0, const float* d, const float* in, float fb, float* rdOut) noexcept
+    void tapGroupNeon (int k0, const float* d, float32x4_t vIn, float32x4_t vFb, float32x4_t aHi, float32x4_t aLo, float32x4_t gain, float* rdOut) noexcept
     {
         const float32x4_t one = vdupq_n_f32 (1.0f);
         const float32x4_t dd = vmaxq_f32 (vld1q_f32 (d), one);
@@ -518,11 +521,9 @@ private:
         const float32x4_t rd = vaddq_f32 (vmulq_f32 (vaddq_f32 (vmulq_f32 (vaddq_f32 (vmulq_f32 (c3, tv), c2), tv), c1), tv), y1);
         vst1q_f32 (rdOut, rd);
         // the feedback and the limiter: x = 8 * clamp ((in + fb * rd) / 8, -1, 1)
-        const float inArr[4] = { in[0], in[1], in[0], in[1] };
-        float32x4_t x = vaddq_f32 (vld1q_f32 (inArr), vmulq_f32 (vdupq_n_f32 (fb), rd));
+        float32x4_t x = vaddq_f32 (vIn, vmulq_f32 (vFb, rd));
         x = vmulq_f32 (vminq_f32 (vmaxq_f32 (vmulq_f32 (x, vdupq_n_f32 (0.125f)), vdupq_n_f32 (-1.0f)), one), vdupq_n_f32 (8.0f));
-        // the band pass
-        const float32x4_t aHi = vdupq_n_f32 (coefBand.aHi), aLo = vdupq_n_f32 (coefBand.aLo), gain = vdupq_n_f32 (coefBand.gain);
+        // the band pass (coefficients hoisted out of the sample loop)
         float32x4_t hi = vld1q_f32 (hiY + k0), lo = vld1q_f32 (loY + k0);
         hi = vaddq_f32 (hi, vmulq_f32 (aHi, vsubq_f32 (vmulq_f32 (x, gain), hi)));
         hi = neoncmp::flushTiny (hi); // flushDenormal () on the bit patterns (dsp/neon_cmp.h: a float compare is made lane by lane through the VFP flags on 32 bit ARM)
@@ -627,6 +628,8 @@ public:
             mixValid = true;
         }
         const float wetG = wetGain, dryG = dryGain;
+        const float phaseOff = p.phaseOffset, halfOff = 0.5f * phaseOff, depth = p.depth;
+        const float dcSpan = dc - 0.0005f, maxPeriod = 0.1f * sr;
         float* io[2] = { l, r };
         for (int i = 0; i < n; ++i)
         {
@@ -634,12 +637,12 @@ public:
             phase -= ffloor (phase);
             for (int c = 0; c < 2; ++c)
             {
-                const float ph = phase - 0.5f * p.phaseOffset + (c == 1 ? p.phaseOffset : 0.0f);
+                const float ph = phase - halfOff + (c == 1 ? phaseOff : 0.0f);
                 const float x = ph + 0.75f;
                 const float tri = std::fabs (2.0f * (x - ffloor (x)) - 1.0f);
-                const float mod = p.depth * (2.0f * tri - 1.0f) + 1.0f;
-                const float delay = std::max ((dc - 0.0005f) * mod + 0.0005f, 1.0f / 20000.0f);
-                const float period = std::clamp (delay * sr, 2.0f, 0.1f * sr);
+                const float mod = depth * (2.0f * tri - 1.0f) + 1.0f;
+                const float delay = std::max (dcSpan * mod + 0.0005f, 1.0f / 20000.0f);
+                const float period = std::clamp (delay * sr, 2.0f, maxPeriod);
                 const float rd = line[c].readCubic (period);
                 const float in = io[c][i];
                 line[c].push (loopLimit (in + f * rd));
@@ -663,7 +666,7 @@ public:
     bool fast = false; // tier low: tanh, sin, exp, exp2 and pow by the cheaper forms of dsp/fastmath.h
     static constexpr int kStages = 12;
     struct Params { float mix = 0.5f, feedback = 0.5f, rate = 0.12f, depthSemis = 24.0f, centerHz = 2000.0f, blend = 0.5f, phaseOffset = 120.0f / 360.0f, depth2 = 0.0f; };
-    void prepare (double sr) { sampleRate = sr; refresh[0].valid = refresh[1].valid = false; reset(); }
+    void prepare (double sr) { sampleRate = sr; refresh[0].valid = refresh[1].valid = false; centreValid = false; reset(); }
     void reset() noexcept { for (auto& c : z) for (auto& x : c) x = 0.0f; phase = 0.0f; fb[0] = fb[1] = 0.0f; for (auto& x : bpA) x = 0.0f; for (auto& x : bpB) x = 0.0f; }
     /** The LFO runs on while the module is skipped on silence (FxChain, tier low): the same per sample steps as process (). */
     void idle (int n) noexcept
@@ -686,8 +689,17 @@ public:
         const float fbk = clamp01 (p.feedback);
         const float braw = clamp01 (p.blend) * 2.0f;
         const float p1 = clamp01 (1.0f - braw), p5 = clamp01 (braw - 1.0f), p3 = 1.0f - p1 - p5;
-        const float centreNote = 12.0f * std::log2 (std::max (p.centerHz, 1.0f) / 8.1757989f);
+        if (!centreValid || std::memcmp (&p.centerHz, &centreHzKey, 4) != 0 || makeup::legacyCaches())
+        {
+            centreNoteCached = 12.0f * std::log2 (std::max (p.centerHz, 1.0f) / 8.1757989f);
+            centreHzKey = p.centerHz;
+            centreValid = true;
+        }
+        const float centreNote = centreNoteCached;
         const bool spread = std::fabs (p.depth2) > 1.0e-4f;
+        const float depthSemis = p.depthSemis, phaseOff = p.phaseOffset, depth2 = p.depth2;
+        const float mixV = p.mix, dryV = 1.0f - p.mix, inDrive = 1.0f + 0.5f * fbk;
+        const bool fastMode = fast;
         float* io[2] = { l, r };
         float hc1[2] = {}, hc2[2] = {}, hS[2][kStages] = {};
         for (int i = 0; i < n; ++i)
@@ -705,22 +717,25 @@ public:
             {
                 // the cutoff of the stages, and the coefficients of the feedback band pass, follow the LFO: every sample, at tier low every eighth (the LFO moves the
                 // cutoff by a few thousandths of an octave in that time)
-                if (!fast || (i & 7) == 0)
+                if (!fastMode || (i & 7) == 0)
                 {
-                    const float ph = phase + (c == 1 ? p.phaseOffset : -p.phaseOffset) * 0.5f;
+                    const float ph = phase + (c == 1 ? phaseOff : -phaseOff) * 0.5f;
                     const float x01 = ph - ffloor (ph);
                     const float v = 2.0f * std::fabs (2.0f * x01 - 1.0f) - 1.0f; // triangle -1 .. 1
-                    const float e2 = (centreNote + p.depthSemis * v) * (1.0f / 12.0f);
-                    const float hz = std::clamp (8.1757989f * (fast ? fastmath::exp2 (e2) : std::exp2 (e2)), 20.0f, 0.45f * sr);
+                    const float e2 = (centreNote + depthSemis * v) * (1.0f / 12.0f);
+                    const float hz = std::clamp (8.1757989f * (fastMode ? fastmath::exp2 (e2) : std::exp2 (e2)), 20.0f, 0.45f * sr);
                     // the coefficients are a function of the cutoff, the depth 2 and the rate alone: the ones of the last refresh of this channel are kept while those are the same (the exact
                     // bits: a static LFO, a cutoff at a clamp, and the refresh that every call starts with)
                     Refresh& rc = refresh[c];
-                    if (rc.valid && rc.hz == hz && std::memcmp (&rc.depth2, &p.depth2, 4) == 0 && !makeup::legacyCaches())
+                    if (rc.valid && rc.hz == hz && std::memcmp (&rc.depth2, &depth2, 4) == 0 && !makeup::legacyCaches())
                     {
                         hc1[c] = rc.hc1;
                         hc2[c] = rc.hc2;
-                        for (int s = 0; s < kStages; ++s)
-                            hS[c][s] = rc.stage[s];
+                        if (spread)
+                            for (int s = 0; s < kStages; ++s)
+                                hS[c][s] = rc.stage[s];
+                        else
+                            hS[c][0] = rc.stage[0];
                     }
                     else
                     {
@@ -731,48 +746,72 @@ public:
                             // depth 2: the stage cutoffs spread linearly in semitones over [-depth2 / 2, +depth2 / 2] around the centre (stage 0 lowest for a positive value)
                             for (int s = 0; s < kStages; ++s)
                             {
-                                const float hs = std::max (hz * std::exp2 (p.depth2 * (static_cast<float> (s) / 11.0f - 0.5f) * (1.0f / 12.0f)), 5.0f);
+                                const float hs = std::max (hz * std::exp2 (depth2 * (static_cast<float> (s) / 11.0f - 0.5f) * (1.0f / 12.0f)), 5.0f);
                                 const float g = phaserStageG (hs, sampleRate);
                                 hS[c][s] = g / (1.0f + g);
+                                rc.stage[s] = hS[c][s];
                             }
                         }
                         else
                         {
                             const float g = phaserStageG (hz, sampleRate);
                             const float a0 = g / (1.0f + g);
-                            for (int s = 0; s < kStages; ++s)
-                                hS[c][s] = a0;
+                            hS[c][0] = rc.stage[0] = a0;
                         }
                         rc.valid = !std::isnan (hz); // (a NaN cutoff never compares equal: nothing to keep)
                         rc.hz = hz;
-                        rc.depth2 = p.depth2;
+                        rc.depth2 = depth2;
                         rc.hc1 = hc1[c];
                         rc.hc2 = hc2[c];
-                        for (int s = 0; s < kStages; ++s)
-                            rc.stage[s] = hS[c][s];
                     }
                 }
                 const float c1 = hc1[c], c2 = hc2[c];
-                const float* aS = hS[c];
+                float* const zc = z[c];
                 const float dry = io[c][i];
-                float x = dry * (1.0f + 0.5f * fbk) + fb[c];
-                float tap[3] = { 0.0f, 0.0f, 0.0f };
-                for (int s = 0; s < kStages; ++s)
+                float x = dry * inDrive + fb[c];
+                float tap0, tap1, tap2;
+                if (!spread)
                 {
-                    const float vv = (x - z[c][s]) * aS[s];
-                    const float lp = vv + z[c][s];
-                    z[c][s] = lp + vv;
-                    x = x - 2.0f * lp;
-                    if (s == 3) tap[0] = x;
-                    if (s == 7) tap[1] = x;
-                    if (s == 11) tap[2] = x;
+                    const float a0 = hS[c][0];
+                    auto run4 = [&] (int base) noexcept
+                    {
+                        for (int s = base; s < base + 4; ++s)
+                        {
+                            const float vv = (x - zc[s]) * a0;
+                            const float lp = vv + zc[s];
+                            zc[s] = lp + vv;
+                            x = x - 2.0f * lp;
+                        }
+                        return x;
+                    };
+                    tap0 = run4 (0);
+                    tap1 = run4 (4);
+                    tap2 = run4 (8);
                 }
-                const float ap = p1 * tap[0] + p3 * tap[1] + p5 * tap[2];
+                else
+                {
+                    const float* const aS = hS[c];
+                    auto run4 = [&] (int base) noexcept
+                    {
+                        for (int s = base; s < base + 4; ++s)
+                        {
+                            const float vv = (x - zc[s]) * aS[s];
+                            const float lp = vv + zc[s];
+                            zc[s] = lp + vv;
+                            x = x - 2.0f * lp;
+                        }
+                        return x;
+                    };
+                    tap0 = run4 (0);
+                    tap1 = run4 (4);
+                    tap2 = run4 (8);
+                }
+                const float ap = p1 * tap0 + p3 * tap1 + p5 * tap2;
                 bpA[c] = flushDenormal (bpA[c] + c2 * (ap - bpA[c]));
                 bpB[c] = flushDenormal (bpB[c] + c1 * (bpA[c] - bpB[c]));
-                fb[c] = fast ? fastmath::tanh (fbk * (bpA[c] - bpB[c])) : std::tanh (fbk * (bpA[c] - bpB[c]));
+                fb[c] = fastMode ? fastmath::tanh (fbk * (bpA[c] - bpB[c])) : std::tanh (fbk * (bpA[c] - bpB[c]));
                 const float wet = 0.5f * (dry + ap);
-                io[c][i] = dry * (1.0f - p.mix) + wet * p.mix; // linear crossfade (document 06, section 1)
+                io[c][i] = dry * dryV + wet * mixV; // linear crossfade (document 06, section 1)
             }
         }
     }
@@ -784,6 +823,8 @@ private:
     double sampleRate = 48000.0;
     float z[2][kStages] = {};
     float phase = 0.0f, fb[2] = {}, bpA[2] = {}, bpB[2] = {};
+    float centreHzKey = 0.0f, centreNoteCached = 0.0f;
+    bool centreValid = false;
     Refresh refresh[2];
 };
 
@@ -794,7 +835,7 @@ public:
     bool fast = false; // tier low: tanh, sin, exp, exp2 and pow by the cheaper forms of dsp/fastmath.h
     struct Params { int type = 0; float driveDb = 0.0f, mix = 1.0f, cutoff = 4000.0f, resonance = 0.5f, blend = 0.0f; int order = 0; bool os2 = false; };
     int latencySamples() const noexcept { return p.os2 ? kLatency : 0; }
-    void prepare (double sr) { sampleRate = sr; dcValid = false; reset(); }
+    void prepare (double sr) { sampleRate = sr; dcValid = false; filtKeyValid = false; driveLawValid = false; reset(); }
     void reset() noexcept
     {
         for (auto& s : svf) s.reset();
@@ -805,7 +846,6 @@ public:
         for (auto& o : oversampler) o.reset();
         for (auto& d : dryDelay) d.reset();
         for (auto& d : lofiDelay) d.reset();
-        counter = 0;
         primed = false;
     }
     /** The drive of the new control period: it is reached at the end of the period (process (): linear across it, nothing is stepped, docs/engine-spec/06-effects.md section 1), the
@@ -844,7 +884,16 @@ public:
         const float k = 2.0f - 1.9f * clamp01 (p.resonance);
         Svf::Coef co = { 0.0f, 0.0f, 0.0f };
         if (p.order != 0)
-            co = Svf::coefficients (Svf::coefficient (p.cutoff, sampleRate), k);
+        {
+            if (!filtKeyValid || std::memcmp (&p.cutoff, &filtCutKey, 4) != 0 || std::memcmp (&k, &filtKKey, 4) != 0 || makeup::legacyCaches())
+            {
+                filtCo = Svf::coefficients (Svf::coefficient (p.cutoff, sampleRate), k);
+                filtCutKey = p.cutoff;
+                filtKKey = k;
+                filtKeyValid = true;
+            }
+            co = filtCo;
+        }
         const float blend = std::clamp (p.blend, 0.0f, 2.0f);
         const bool ramp = period > 0 && (prevLaw.g != curLaw.g || prevLaw.u != curLaw.u || prevLaw.d != curLaw.d); // a still drive: the same values as without the ramp, bit for bit
         const float invP = 1.0f / static_cast<float> (std::max (period, 1));
@@ -972,13 +1021,22 @@ private:
     };
     /** What the drive in dB makes of the shaper: the gain, the morph / bit depth position and the divisor of the sample rate and bit laws. */
     struct DriveLaw { float g = 1.0f, u = 0.5f, d = 1.0f; };
-    DriveLaw driveLaw (float driveDb) const noexcept
+    DriveLaw driveLaw (float driveDb) noexcept
     {
+        if (driveLawValid && driveLawFast == fast && std::memcmp (&driveDb, &driveLawDbKey, 4) == 0 && !makeup::legacyCaches())
+            return driveLawCached;
         DriveLaw w;
-        w.g = std::pow (10.0f, driveDb * 0.05f);
+        w.g = driveDb == 0.0f ? 1.0f : std::pow (10.0f, driveDb * 0.05f);
         w.u = clamp01 ((driveDb + 30.0f) / 60.0f);
-        const float dExp = std::clamp (driveDb, -30.0f, 30.0f) * 0.05f;
-        w.d = fast ? fastmath::pow10 (dExp) : std::pow (10.0f, dExp);
+        const float dClamped = std::clamp (driveDb, -30.0f, 30.0f);
+        if (!fast && dClamped == driveDb)
+            w.d = w.g;
+        else
+            w.d = dClamped == 0.0f ? 1.0f : (fast ? fastmath::pow10 (dClamped * 0.05f) : std::pow (10.0f, dClamped * 0.05f));
+        driveLawDbKey = driveDb;
+        driveLawFast = fast;
+        driveLawCached = w;
+        driveLawValid = true;
         return w;
     }
     /** The state variable filter of the effect, with the coefficients of the call (Svf::step is Svf::process with them made once: the same arithmetic). */
@@ -1065,7 +1123,12 @@ private:
     bool aaOn = true;
     float dcCoef = 0.0f;   // the DC blocker coefficient of the asymmetric laws for the rate and the math form it was made for
     bool dcValid = false, dcFast = false;
-    unsigned counter = 0;
+    Svf::Coef filtCo { 0.0f, 0.0f, 0.0f };
+    float filtCutKey = 0.0f, filtKKey = 0.0f;
+    bool filtKeyValid = false;
+    DriveLaw driveLawCached;
+    float driveLawDbKey = 0.0f;
+    bool driveLawValid = false, driveLawFast = false;
 };
 
 } // namespace own

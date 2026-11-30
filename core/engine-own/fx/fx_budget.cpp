@@ -123,7 +123,7 @@ int fxSlotCostCenti (int slot, const float* base) noexcept
     return costOf (type - 1, [&] (int idx)
     {
         for (int k = 0; k < d.count; ++k)
-            if (d.source[k] == idx)
+            if (d.source[k] == idx && sk.p[k] >= 0)
                 return fxInstancePlain (type, k, std::clamp (base[sk.p[k]], 0.0f, 1.0f));
         return 0.0f; // a key the type does not map: its first choice
     });
@@ -184,13 +184,13 @@ FxBudgetResult FxBudget::evaluate (const float* base, uint32_t fxMask, int budge
     for (int s = 0; s < FxPool::kSlots; ++s)
     {
         const FxInstanceKeys& k = fxInstanceKeys (s);
-        if (k.type < 0 || base[k.on] < 0.5f)
+        if (k.type < 0 || k.on < 0 || base[k.on] < 0.5f)
             continue;
         const int type = std::clamp (static_cast<int> (base[k.type] + 0.5f), 0, kNumFxInstanceTypes - 1);
         if (type == 0 || (fxMask & (1u << (type - 1))) == 0)
             continue;
-        const int r = std::clamp (static_cast<int> (base[k.rack] + 0.5f), 0, kNumPoolRacks - 1);
-        const int order = std::clamp (static_cast<int> (base[k.order] + 0.5f), 0, kFxOrderMax);
+        const int r = k.rack >= 0 ? std::clamp (static_cast<int> (base[k.rack] + 0.5f), 0, kNumPoolRacks - 1) : 0;
+        const int order = k.order >= 0 ? std::clamp (static_cast<int> (base[k.order] + 0.5f), 0, kFxOrderMax) : 0;
         items[count++] = Item { r, order, 0, order, 1, s, fxSlotCostCenti (s, base), type - 1 };
     }
     for (int i = 1; i < count; ++i) // insertion sort (at most 32 items, no allocation)

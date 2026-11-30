@@ -40,8 +40,9 @@ enum class DestKind : uint8_t { lin, sqrtLevel, quart, log2Seconds, log2Hz, note
 struct DestLaw
 {
     DestKind kind = DestKind::lin;
-    float scale = 1.0f; // lin: control = plain * scale
-    float width = 1.0f; // width D of the control range
+    float scale = 1.0f;    // lin: control = plain * scale
+    float invScale = 1.0f; // 1 / scale
+    float width = 1.0f;    // width D of the control range
 };
 
 /** Law of the table entry (computed once per index, cached). */
@@ -60,8 +61,9 @@ struct CompiledSlot
     int amountSlot = -1;                  // ... of this slot (0 .. 63)
     int index = 0;                        // this slot's number (0 .. 63)
     float riseMs = 0.0f, fallMs = 0.0f;   // slew of the source
-    float delayMs = 0.0f, delayBeats = 0.0f;
-    bool delaySync = false;
+    float delayMs = 0.0f, delayBeats = 0.0f, delaySec = 0.0f;
+    bool delaySync = false, hasDelay = false, hasSlew = false;
+    uint64_t sourceBits = 0;              // (1 << source) | (aux ? (1 << aux) : 0)
     const CompiledModCurve* curve = nullptr;
     bool hasPower = false, hasAuxPower = false;
     float powerDen = 1.0f, auxPowerDen = 1.0f;
@@ -121,8 +123,12 @@ public:
 
 private:
     CompiledSlot slots[kNumModSlots];
-    int count = 0;
-    uint64_t srcMask = 0, globalSrcMask = 0;
+    uint8_t voiceIdx[kNumModSlots] = {};
+    uint8_t globalIdx[kNumModSlots] = {};
+    uint8_t amountIdx[kNumModSlots] = {};
+    int count = 0, voiceCount = 0, globalCount = 0, amountCount = 0;
+    uint64_t srcMask = 0, globalSrcMask = 0, amountTargetMask = 0;
+    bool hasSyncDelay = false;
     bool hasPolyAftertouchToCutoff = false;
     const OwnContent* content = nullptr;
 };

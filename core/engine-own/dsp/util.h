@@ -32,12 +32,12 @@ inline float flushDenormal (float v) noexcept
 
 inline float dbToGain (float db) noexcept
 {
-    return std::pow (10.0f, db * 0.05f);
+    return db == 0.0f ? 1.0f : std::pow (10.0f, db * 0.05f);
 }
 
 inline float semitonesToRatio (float st) noexcept
 {
-    return std::exp2 (st * (1.0f / 12.0f));
+    return st == 0.0f ? 1.0f : std::exp2 (st * (1.0f / 12.0f));
 }
 
 inline float clamp01 (float v) noexcept

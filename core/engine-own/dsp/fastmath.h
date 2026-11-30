@@ -37,7 +37,7 @@ inline float exp2 (float x) noexcept
             return x;
         x = 120.0f;
     }
-    const float r = x < 0.0f ? x - 0.5f : x + 0.5f;
+    const float r = x + std::copysign (0.5f, x);
     const int n = static_cast<int> (r); // round to nearest (ties away from zero)
     const float f = x - static_cast<float> (n);
     const float p = 1.0f + f * (0.693147207f + f * (0.240226512f + f * (0.0555032721f + f * (0.0096180256f + f * (0.00134004322f + f * 0.00015469732f)))));
@@ -51,6 +51,9 @@ inline float log2 (float x) noexcept
 {
     uint32_t u;
     std::memcpy (&u, &x, sizeof u);
+    // Single unsigned range check: non-positive, subnormal, Inf and NaN fall back to std::log2 instead of returning garbage.
+    if ((u - 0x00800000u) >= 0x7f000000u)
+        return std::log2 (x);
     const int e = static_cast<int> (u >> 23) - 127;
     u = (u & 0x007fffffu) | 0x3f800000u;
     float m;
@@ -83,10 +86,12 @@ inline float sinCycles (float c) noexcept
     // At |c| >= 2^23, IEEE binary32 has no fractional bits left (all 24
     // significand bits are consumed by the integer part), so c is an
     // exact integer number of cycles and sin(2 pi * int) == 0.
-    // Guarding here also avoids undefined signed-int overflow when casting
-    // |c| >= 2^31 to int.
-    if (! (c > -8388608.0f && c < 8388608.0f))
-        return std::isnan (c) ? c : 0.0f;
+    // Single integer magnitude compare avoids VFP flag stalls on ARMv7 (0x4b000000 == 8388608.0f).
+    uint32_t bits;
+    std::memcpy (&bits, &c, sizeof bits);
+    const uint32_t mag = bits & 0x7fffffffu;
+    if (mag >= 0x4b000000u)
+        return mag > 0x7f800000u ? c : 0.0f;
     float w = c - static_cast<float> (static_cast<int> (c)); // (-1, 1)
     if (w < 0.0f)
         w += 1.0f;

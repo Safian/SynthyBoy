@@ -123,10 +123,14 @@ public:
         }
         const float serumAtkCo = pre.serumAtkCo, serumRelCo = pre.serumRelCo, peakDecay = pre.peakDecay;
         const BandConst* const bc = pre.bc;
-        auto powG = [this] (float x, float y) noexcept { return fast ? (y == 0.0f ? 1.0f : fastmath::pow (x, y)) : std::pow (x, y); }; // tier low: exp2 / log2 forms
+        const int bFirst = (p.bands == 3) ? 1 : 0;
+        const int bLast = (p.bands == 0) ? 3 : 2;
+        const bool fastMode = fast;
+        const float mixV = p.mix;
+        auto powG = [fastMode] (float x, float y) noexcept { return fastMode ? (y == 0.0f ? 1.0f : fastmath::pow (x, y)) : std::pow (x, y); }; // tier low: exp2 / log2 forms
         if (limitMode)
-            for (auto& b : lim)
-                b.resumNext(); // the running sum of the limiter's box filter is made exactly once per call (at most one control period of samples between two exact sums)
+            for (int b = bFirst; b < bLast; ++b)
+                lim[b].resumNext(); // the running sum of the limiter's box filter is made exactly once per call (at most one control period of samples between two exact sums)
         for (int i = 0; i < n; ++i)
         {
             const float in[2] = { l[i], r[i] };
@@ -158,65 +162,64 @@ public:
                     sig[0][c] = lowS; sig[1][c] = midS; sig[2][c] = highS;
                 }
             }
-            for (int b = 0; b < 3; ++b)
+            for (int b = bFirst; b < bLast; ++b)
             {
-                const bool skip = (p.bands == 1 && b == 2) || (p.bands == 2 && b == 2) || (p.bands == 3 && b != 1);
-                if (skip)
-                    continue;
-                const int tb = use[b];
-                const Band& bd = p.band[tb];
                 const BandConst& k = bc[b];
                 const float thrUdb = k.thrUdb, thrU = k.thrU, thrL = k.thrL;
                 const float x2 = 0.5f * (sig[b][0] * sig[b][0] + sig[b][1] * sig[b][1]);
                 const float Na = k.Na, Nr = k.Nr;
-                // the lower (upward) envelope: the same in all the modes (skip pow when ratio is 0)
+                // the lower (upward) envelope: the same in all the modes (skip div + pow when ratio is 0 or envelope is at thrL)
                 float gLo = 1.0f;
-                if (bd.lowerRatio != 0.0f)
+                if (k.lowerExp != 0.0f)
                 {
                     float& el = envLo[b];
-                    el = std::min ((x2 + el * (x2 > el ? Na : Nr)) / ((x2 > el ? Na : Nr) + 1.0f), thrL);
-                    el = flushDenormal (std::max (el, 1.0e-20f));
-                    gLo = powG (thrL / el, std::clamp (bd.lowerRatio, -1.0f, 1.0f) * 0.5f);
+                    const bool rising = x2 > el;
+                    const float N = rising ? Na : Nr;
+                    const float nextEl = fastMode ? (x2 + el * N) * (rising ? k.invNa1 : k.invNr1) : (x2 + el * N) / (N + 1.0f);
+                    el = flushDenormal (std::max (std::min (nextEl, thrL), 1.0e-20f));
+                    gLo = (el == thrL) ? 1.0f : powG (thrL / el, k.lowerExp);
                 }
                 float gHi = 1.0f;
                 if (!limitMode && !serumMode)
                 {
                     float& eh = envHi[b];
-                    const float N = x2 > eh ? Na : Nr;
-                    eh = std::max ((x2 + eh * N) / (N + 1.0f), thrU);
-                    eh = flushDenormal (eh);
-                    gHi = powG (thrU / eh, clamp01 (bd.upperRatio) * 0.5f);
+                    const bool rising = x2 > eh;
+                    const float N = rising ? Na : Nr;
+                    const float nextEh = fastMode ? (x2 + eh * N) * (rising ? k.invNa1 : k.invNr1) : (x2 + eh * N) / (N + 1.0f);
+                    eh = flushDenormal (std::max (nextEh, thrU));
+                    gHi = (eh == thrU || k.upperExp == 0.0f) ? 1.0f : powG (thrU / eh, k.upperExp);
                 }
                 else if (serumMode)
                 {
                     // the peak of the stereo pair, held with a decay of 1 ms; a hard knee; the gain reduction in dB is smoothed (attack / release time constants)
                     const float inst = std::max (std::fabs (sig[b][0]), std::fabs (sig[b][1]));
                     float& pk = serumPeak[b];
-                    pk = std::max (inst, pk * peakDecay);
-                    pk = flushDenormal (pk);
-                    const float levelDb = 20.0f * std::log10 (std::max (pk, 1.0e-9f));
-                    const float target = clamp01 (bd.upperRatio) * std::max (levelDb - thrUdb, 0.0f);
+                    pk = flushDenormal (std::max (inst, pk * peakDecay));
+                    float target = 0.0f;
+                    if (k.upperRatio > 0.0f && pk > k.serumLogThr)
+                    {
+                        const float pks = std::max (pk, 1.0e-9f);
+                        const float levelDb = fastMode ? (6.0205999f * fastmath::log2 (pks)) : (20.0f * std::log10 (pks));
+                        target = k.upperRatio * std::max (levelDb - thrUdb, 0.0f);
+                    }
                     float& gr = serumGr[b];
-                    gr += (target - gr) * (target > gr ? serumAtkCo : serumRelCo);
-                    gr = flushDenormal (gr);
-                    gHi = fast ? fastmath::pow10 (-gr * 0.05f) : std::pow (10.0f, -gr * 0.05f);
+                    gr = flushDenormal (gr + (target - gr) * (target > gr ? serumAtkCo : serumRelCo));
+                    gHi = (gr == 0.0f) ? 1.0f : (fastMode ? fastmath::pow10 (-gr * 0.05f) : std::pow (10.0f, -gr * 0.05f));
                 }
-                const float gain = std::clamp (gHi * gLo, 0.0f, 32.0f);
                 const float makeup = k.makeup;
                 if (limitMode)
                 {
                     // the look-ahead limiter at the ceiling thrU (the downward stage is replaced), stereo linked; the makeup comes after the limiter
-                    const float ceilAmp = k.ceilAmp;
-                    const float relN = k.Nr;
                     float lo[2];
-                    lim[b].process (sig[b][0] * gLo, sig[b][1] * gLo, ceilAmp, 1.0f / relN, lookAhead, lo[0], lo[1]);
+                    lim[b].process (sig[b][0] * gLo, sig[b][1] * gLo, k.ceilAmp, k.invNr, lookAhead, lo[0], lo[1]);
                     out[0] += lo[0] * makeup;
                     out[1] += lo[1] * makeup;
                 }
                 else
                 {
-                    out[0] += sig[b][0] * gain * makeup;
-                    out[1] += sig[b][1] * gain * makeup;
+                    const float totalGain = std::clamp (gHi * gLo, 0.0f, 32.0f) * makeup;
+                    out[0] += sig[b][0] * totalGain;
+                    out[1] += sig[b][1] * totalGain;
                 }
             }
             float d[2] = { p.bands == 3 ? in[0] : sig[0][0] + sig[1][0] + sig[2][0],
@@ -225,10 +228,10 @@ public:
                 for (int c = 0; c < 2; ++c)
                 {
                     dry[c].push (d[c]);
-                    d[c] = dry[c].read (static_cast<float> (lookAhead));
+                    d[c] = dry[c].readInt (lookAhead);
                 }
-            l[i] = d[0] + (out[0] - d[0]) * p.mix;
-            r[i] = d[1] + (out[1] - d[1]) * p.mix;
+            l[i] = d[0] + (out[0] - d[0]) * mixV;
+            r[i] = d[1] + (out[1] - d[1]) * mixV;
         }
     }
 
@@ -476,7 +479,7 @@ private:
     };
 
     /** Per band, the same for every sample of a call: the thresholds, the make-up gain, the ceiling and the time constants of the two envelopes. */
-    struct BandConst { float thrUdb = 0.0f, thrLdb = 0.0f, thrU = 1.0f, thrL = 1.0f, makeup = 1.0f, ceilAmp = 1.0f, Na = 5.0f, Nr = 5.0f; };
+    struct BandConst { float thrUdb = 0.0f, thrLdb = 0.0f, thrU = 1.0f, thrL = 1.0f, makeup = 1.0f, ceilAmp = 1.0f, serumLogThr = 0.0f, Na = 5.0f, Nr = 5.0f, invNa1 = 1.0f / 6.0f, invNr1 = 1.0f / 6.0f, invNr = 0.2f, lowerExp = 0.0f, upperExp = 0.0f, upperRatio = 0.0f; };
     struct Pre { float serumAtkCo = 0.0f, serumRelCo = 0.0f, peakDecay = 0.0f; BandConst bc[3]; };
     /** The parameters Pre is made from (floats and ints only: compared with memcmp). */
     struct PreKey { float attack = 0.0f, release = 0.0f, srf = 0.0f; int mode = 0, bands = 0; Band band[3]; };
@@ -506,9 +509,16 @@ private:
             k.thrU = (limitMode || serumMode) && !everything ? 1.0f : std::pow (10.0f, k.thrUdb * 0.1f);   // read by the Compress mode only
             k.thrL = bd.lowerRatio != 0.0f || everything ? std::pow (10.0f, k.thrLdb * 0.1f) : 1.0f;   // read when the lower ratio is not 0
             k.makeup = bd.gainDb != 0.0f || everything ? std::pow (10.0f, bd.gainDb * 0.05f) : 1.0f;    // (the power of 0 is exactly 1)
-            k.ceilAmp = limitMode ? std::pow (10.0f, k.thrUdb * 0.05f) : 1.0f;
+            k.ceilAmp = (limitMode || serumMode || everything) ? std::pow (10.0f, k.thrUdb * 0.05f) : 1.0f;
+            k.serumLogThr = k.ceilAmp * 0.99999f;
             k.Na = std::max (5.0f, kAtk[tb] * sr * 0.001f * expoA);
             k.Nr = std::max (5.0f, kRel[tb] * sr * 0.001f * expoR);
+            k.invNa1 = 1.0f / (k.Na + 1.0f);
+            k.invNr1 = 1.0f / (k.Nr + 1.0f);
+            k.invNr = 1.0f / k.Nr;
+            k.lowerExp = std::clamp (bd.lowerRatio, -1.0f, 1.0f) * 0.5f;
+            k.upperRatio = clamp01 (bd.upperRatio);
+            k.upperExp = k.upperRatio * 0.5f;
         }
     }
 

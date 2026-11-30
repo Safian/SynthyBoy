@@ -2688,6 +2688,7 @@ void OwnEngine::publishStats() noexcept
 
 bool OwnEngine::voiceStats (VoiceStats& out) const noexcept
 {
+    std::memset (&out, 0, sizeof out);
     if (readoutDemand.load (std::memory_order_relaxed) < kReadoutDemandBlocks / 2)
         readoutDemand.store (kReadoutDemandBlocks, std::memory_order_relaxed);
     out.active = stIntegers[0].load (std::memory_order_relaxed);

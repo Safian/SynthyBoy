@@ -140,24 +140,27 @@ void ProgramMeter::reset() noexcept
 
 void ProgramMeter::accumulate (const float* l, const float* r, int n) noexcept
 {
-    float a[kMeterBands] = {};
-    float side = 0.0f;
+    float a0 = 0.0f, a1 = 0.0f, a2 = 0.0f, a3 = 0.0f, a4 = 0.0f, side = 0.0f;
+    float lp0 = lp[0], lp1 = lp[1], lp2 = lp[2], lp3 = lp[3];
+    const float c0 = coef[0], c1 = coef[1], c2 = coef[2], c3 = coef[3];
     for (int i = 0; i < n; ++i)
     {
         const float m = 0.5f * (l[i] + r[i]), sd = 0.5f * (l[i] - r[i]);
         side += sd * sd;
-        lp[0] += coef[0] * (m - lp[0]);
-        lp[1] += coef[1] * (m - lp[1]);
-        lp[2] += coef[2] * (m - lp[2]);
-        lp[3] += coef[3] * (m - lp[3]);
-        const float b0 = lp[0], b1 = lp[1] - lp[0], b2 = lp[2] - lp[1], b3 = lp[3] - lp[2], b4 = m - lp[3];
-        a[0] += b0 * b0; a[1] += b1 * b1; a[2] += b2 * b2; a[3] += b3 * b3; a[4] += b4 * b4;
+        lp0 += c0 * (m - lp0);
+        lp1 += c1 * (m - lp1);
+        lp2 += c2 * (m - lp2);
+        lp3 += c3 * (m - lp3);
+        const float b0 = lp0, b1 = lp1 - lp0, b2 = lp2 - lp1, b3 = lp3 - lp2, b4 = m - lp3;
+        a0 += b0 * b0; a1 += b1 * b1; a2 += b2 * b2; a3 += b3 * b3; a4 += b4 * b4;
     }
-    for (int i = 0; i < kMeterBands; ++i)
-        sum[i] += a[i];
+    sum[0] += a0; sum[1] += a1; sum[2] += a2; sum[3] += a3; sum[4] += a4;
     sumSide += side;
     count += n;
-    for (auto& v : lp) v = flushDenormal (v);
+    lp[0] = flushDenormal (lp0);
+    lp[1] = flushDenormal (lp1);
+    lp[2] = flushDenormal (lp2);
+    lp[3] = flushDenormal (lp3);
 }
 
 void ProgramMeter::endPeriod (int periodSamples) noexcept
@@ -272,12 +275,14 @@ float reverbWetDb (const ReverbIn& in) noexcept
     db += interp (kLcHz, kLcDb, 9, std::clamp (in.lowCutHz, 20.0f, 12000.0f));
     db += interp (kHcHz, kHcDb, 9, std::clamp (in.highCutHz, 20.0f, 12000.0f));
     // the shelves: the high shelf (default -1 dB at 1.4 kHz) moves the power by 0.05 dB per dB, 0.2 dB per dB when it sits at 300 Hz; the low shelf by -0.48 dB per dB
-    const float hsCoef = 0.05f + 0.15f * std::clamp (std::log (1400.0f / std::max (in.highShelfHz, 20.0f)) / std::log (1400.0f / 300.0f), 0.0f, 1.0f);
+    static const float kInvLogHsSpan = 1.0f / std::log (1400.0f / 300.0f);
+    const float hsCoef = 0.05f + 0.15f * std::clamp (std::log (1400.0f / std::max (in.highShelfHz, 20.0f)) * kInvLogHsSpan, 0.0f, 1.0f);
     db += hsCoef * (std::clamp (in.highShelfDb, -6.0f, 0.0f) + 1.0f);
     db += 0.48f * std::clamp (in.lowShelfDb, -6.0f, 0.0f);
     // the width scales the side of the wet signal: mid and side carry equal power, so the power is (1 + w^2) / 2 (measured: 2.1 dB at 150 %, 4.0 dB at 200 %)
     const float w = std::clamp (in.widthPct, 0.0f, 200.0f) * 0.01f;
-    db += 10.0f * std::log10 ((1.0f + w * w) * 0.5f);
+    if (w != 1.0f)
+        db += 10.0f * std::log10 ((1.0f + w * w) * 0.5f);
     return db;
 }
 
@@ -318,10 +323,12 @@ BandGains flangerBandGains (float feedbackPct, float centreHz) noexcept
     int i, j;
     float fi, fj;
     locate (kFlangerFbPct, kFlangerFb, std::clamp (feedbackPct, -100.0f, 100.0f), i, fi);
-    float lg[kFlangerCentre];
-    for (int k = 0; k < kFlangerCentre; ++k)
-        lg[k] = std::log (kFlangerCentreHz[k]);
-    locate (lg, kFlangerCentre, std::clamp (std::log (std::max (centreHz, 20.0f)), lg[0], lg[kFlangerCentre - 1]), j, fj);
+    static const struct LogCentres
+    {
+        float v[kFlangerCentre];
+        LogCentres() { for (int k = 0; k < kFlangerCentre; ++k) v[k] = std::log (kFlangerCentreHz[k]); }
+    } lg;
+    locate (lg.v, kFlangerCentre, std::clamp (std::log (std::max (centreHz, 20.0f)), lg.v[0], lg.v[kFlangerCentre - 1]), j, fj);
     return mixGains (mixGains (fromCell (kFlangerBands[i][j]), fromCell (kFlangerBands[i][j + 1]), fj),
                      mixGains (fromCell (kFlangerBands[i + 1][j]), fromCell (kFlangerBands[i + 1][j + 1]), fj), fi);
 }
@@ -440,17 +447,31 @@ void convolveBandPowers (const BandSpectrum& spec, const WetShaping& sh, float m
     const float a = clamp01 (mix) * (kPif * 0.5f);
     const float c = std::cos (a), s = std::sin (a);
     const bool tone = sh.tone != 0.0f;
-    const float lowGain = std::pow (10.0f, -sh.tone * 6.0f / 20.0f), highGain = std::pow (10.0f, sh.tone * 6.0f / 20.0f);
-    const double alpha = 1.0 - std::exp (-kTwoPi * (sh.serumLaw ? std::max (sh.serumCornerHz, 1.0f) : 1000.0f) / sampleRate);
+    float lowGain = 1.0f, highGain = 1.0f;
+    double alpha = 0.0;
+    if (tone)
+    {
+        if (!sh.serumLaw)
+        {
+            lowGain = std::pow (10.0f, -sh.tone * 0.3f);
+            highGain = 1.0f / lowGain;
+        }
+        alpha = 1.0 - std::exp (-kTwoPi * (sh.serumLaw ? std::max (sh.serumCornerHz, 1.0f) : 1000.0f) / sampleRate);
+    }
+    static const double kBandWidthFrac = std::exp2 (1.0 / kBandsPerOctave) - 1.0;
+    const double delaySamples = static_cast<double> (sh.delaySeconds) * sampleRate;
+    const double invSr = 1.0 / sampleRate;
+    const Table& tab = table();
     for (int b = 0; b < kBands; ++b)
     {
-        const double w = kTwoPi * table().freq[b] / sampleRate; // rad per sample
+        const double w = kTwoPi * tab.freq[b] * invSr; // rad per sample
         double hr = spec.re[b], hi = spec.im[b], pw = spec.power[b];
         if (tone)
         {
             // the one pole low pass L(z) = alpha / (1 - (1 - alpha) z^-1) at the band centre
             const double zr = std::cos (w), zi = -std::sin (w); // z^-1
-            const double dr = 1.0 - (1.0 - alpha) * zr, di = -(1.0 - alpha) * zi;
+            const double omAlpha = 1.0 - alpha;
+            const double dr = 1.0 - omAlpha * zr, di = -omAlpha * zi;
             const double dd = dr * dr + di * di;
             const double lr = alpha * dr / dd, li = -alpha * di / dd;
             double tr, ti;
@@ -462,7 +483,7 @@ void convolveBandPowers (const BandSpectrum& spec, const WetShaping& sh, float m
             else
             {
                 tr = lowGain * lr + highGain * (1.0 - lr);
-                ti = lowGain * li - highGain * li;
+                ti = (lowGain - highGain) * li;
             }
             const double nr = hr * tr - hi * ti, ni = hr * ti + hi * tr;
             hr = nr;
@@ -472,8 +493,8 @@ void convolveBandPowers (const BandSpectrum& spec, const WetShaping& sh, float m
         if (sh.delaySeconds > 0.0f)
         {
             // pre delay: the phase of the band centre, and the loss of coherence across the width of the band (a sinc of half the phase spread)
-            const double ph = w * sh.delaySeconds * sampleRate;
-            const double spread = 0.5 * w * (std::exp2 (1.0 / kBandsPerOctave) - 1.0) * sh.delaySeconds * sampleRate;
+            const double ph = w * delaySamples;
+            const double spread = 0.5 * w * kBandWidthFrac * delaySamples;
             const double sinc = spread > 1.0e-6 ? std::sin (spread) / spread : 1.0;
             const double cr = std::cos (ph) * sinc, ci = -std::sin (ph) * sinc;
             const double nr = hr * cr - hi * ci, ni = hr * ci + hi * cr;
@@ -484,32 +505,6 @@ void convolveBandPowers (const BandSpectrum& spec, const WetShaping& sh, float m
         out[b] = static_cast<float> (std::max (static_cast<double> (c) * c + 2.0 * c * s * hr + static_cast<double> (s) * s * pw, 0.0));
     }
 }
-
-static float weightedMean (const float (&v)[kBands], const ProgramDesc& d) noexcept
-{
-    float weight[kBands];
-    if (d.valid)
-    {
-        double inBand[kMeterBands] = {};
-        for (int b = 0; b < kBands; ++b)
-            inBand[meterBandOf (bandFreq (b))] += table().weight[b];
-        for (int b = 0; b < kBands; ++b)
-        {
-            const int mb = meterBandOf (bandFreq (b));
-            weight[b] = static_cast<float> (d.share[mb] * table().weight[b] / std::max (inBand[mb], 1.0e-30));
-        }
-    }
-    else
-        for (int b = 0; b < kBands; ++b)
-            weight[b] = table().weight[b];
-    double total = 0.0;
-    for (int b = 0; b < kBands; ++b)
-        total += static_cast<double> (weight[b]) * v[b];
-    return static_cast<float> (total);
-}
-
-float convolvePower (const float (&bandPower)[kBands], const ProgramDesc& d) noexcept { return std::max (weightedMean (bandPower, d), 1.0e-6f); }
-float convolveCoherent (const float (&coherent)[kBands], const ProgramDesc& d) noexcept { return weightedMean (coherent, d); }
 
 namespace
 {
@@ -543,7 +538,30 @@ float weightedMeanW (const float (&v)[kBands], const BandWeights& w) noexcept
         total += static_cast<double> (w.w[b]) * v[b];
     return static_cast<float> (total);
 }
+
+float weightedMean (const float (&v)[kBands], const ProgramDesc& d) noexcept
+{
+    const Table& t = table();
+    double total = 0.0;
+    if (d.valid)
+    {
+        const MeterMap& m = meterMap();
+        for (int b = 0; b < kBands; ++b)
+        {
+            const int mb = m.meterBand[b];
+            const float wb = static_cast<float> (d.share[mb] * t.weight[b] / m.inBand[mb]);
+            total += static_cast<double> (wb) * v[b];
+        }
+    }
+    else
+        for (int b = 0; b < kBands; ++b)
+            total += static_cast<double> (t.weight[b]) * v[b];
+    return static_cast<float> (total);
+}
 } // namespace
+
+float convolvePower (const float (&bandPower)[kBands], const ProgramDesc& d) noexcept { return std::max (weightedMean (bandPower, d), 1.0e-6f); }
+float convolveCoherent (const float (&coherent)[kBands], const ProgramDesc& d) noexcept { return weightedMean (coherent, d); }
 
 void updateWeights (BandWeights& out, const ProgramDesc& d) noexcept
 {

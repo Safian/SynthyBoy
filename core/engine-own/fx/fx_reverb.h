@@ -105,6 +105,7 @@ public:
         arena.assign (coreOffset + most, 0.0f);
         layoutLines (arena.data());
         activeGroup = -1;
+        fdnValid = shelfValid = cutValid = coreValid = false;
         reset();
     }
     /** The heap bytes of the delay lines (one block) and the number of blocks. */
@@ -135,6 +136,7 @@ public:
         for (auto& s : netDamp) s.reset();
         for (int k = 0; k < 8; ++k)
             netLen[k] = -1.0f;
+        coreValid = false;
         phase = 0.0f;
         pdCur = -1.0f;
     }
@@ -142,11 +144,11 @@ public:
     /** Advances the phase of the tail's modulation by n samples without processing (the module is skipped): the same steps as the sample loops take. */
     void idle (int n) noexcept
     {
-        const float sr = static_cast<float> (sampleRate);
+        const float inc = std::min (p.chorusRate, 16.0f) / static_cast<float> (sampleRate);
         for (int s = 0; s < n; ++s)
         {
-            phase += std::min (p.chorusRate, 16.0f) / sr;
-            phase -= std::floor (phase);
+            phase += inc;
+            phase -= ffloor (phase);
         }
     }
 
@@ -201,34 +203,49 @@ public:
             }
         }
         else
-            prepareCore (type, aHs, aLs);
+        {
+            const float ckey[12] = { static_cast<float> (type), static_cast<float> (p.room), p.size, p.decay, p.feedback, p.highShelfDb, p.lowShelfDb, aHs, aLs, p.erSize, p.chorusAmount, p.diffA };
+            if (!coreValid || std::memcmp (ckey, coreKey, sizeof ckey) != 0 || !sameBits (p.diffB, coreDiffB) || coreRate != sampleRate)
+            {
+                prepareCore (type, aHs, aLs);
+                std::memcpy (coreKey, ckey, sizeof ckey);
+                coreDiffB = p.diffB;
+                coreRate = sampleRate;
+                coreValid = true;
+            }
+        }
         const float pd = pdCur;
+        const bool usePd = pd > 0.5f;
+        const DelayLine::CubicTap pdTap = usePd ? DelayLine::cubicTap (pd) : DelayLine::CubicTap {};
+        const float phaseInc = std::min (p.chorusRate, 16.0f) / sr;
+        const float width = p.width;
+        const float cHi = coefs.cHi, cLo = coefs.cLo;
         for (int i = 0; i < n; ++i)
         {
             float in[2] = { l[i], r[i] }, bp[2];
             for (int c = 0; c < 2; ++c)
             {
-                inLp[c] += coefs.cHi * (in[c] - inLp[c]);
-                inLp[c + 2] += coefs.cLo * (in[c] - inLp[c + 2]);
+                inLp[c] += cHi * (in[c] - inLp[c]);
+                inLp[c + 2] += cLo * (in[c] - inLp[c + 2]);
                 inLp[c] = flushDenormal (inLp[c]);
                 inLp[c + 2] = flushDenormal (inLp[c + 2]);
                 bp[c] = inLp[c + 2] - inLp[c]; // the polarity inverted band pass
             }
             float wl, wr;
             if (type == 0)
-                fdnSample (bp[0] * 0.25f, bp[1] * 0.25f, wl, wr);
+                fdnSample (bp[0] * 0.25f, bp[1] * 0.25f, phaseInc, wl, wr);
             else
             {
                 const float mono = 0.5f * (bp[0] + bp[1]) * kCoreIn;
-                coreSample (type, mono, wl, wr);
+                coreSample (type, mono, phaseInc, wl, wr);
             }
             float m = 0.5f * (wl + wr), sd = 0.5f * (wl - wr);
             if (useWidth)
-                sd *= p.width;
+                sd *= width;
             const float xl = m + sd, xr = m - sd;
             pre[0].push (xl);
             pre[1].push (xr);
-            const float ol = pd > 0.5f ? pre[0].readCubic (pd) : xl, orr = pd > 0.5f ? pre[1].readCubic (pd) : xr;
+            const float ol = usePd ? pre[0].readCubicAt (pdTap) : xl, orr = usePd ? pre[1].readCubicAt (pdTap) : xr;
             l[i] = mg.apply (in[0], ol);
             r[i] = mg.apply (in[1], orr);
         }
@@ -353,6 +370,7 @@ private:
                 for (auto& s : netDamp) s.reset();
                 for (int k = 0; k < 8; ++k)
                     netLen[k] = -1.0f;
+                coreValid = false;
                 break;
             default:
                 for (int c = 0; c < 2; ++c)
@@ -383,29 +401,31 @@ private:
         fdnCLs = OnePole::coefficient (p.lowShelfHz, sampleRate);
         fdnDepth = p.chorusAmount * p.chorusAmount * 2500.0f * rate;
     }
-    void fdnSample (float inL, float inR, float& outL, float& outR) noexcept
+    void fdnSample (float inL, float inR, float phaseInc, float& outL, float& outR) noexcept
     {
-        static const float kA[kLines] = { 1001, 799, 933, 876, 895, 807, 907, 853, 957, 1019, 711, 567, 833, 779, 663, 997 };
-        const float sr = static_cast<float> (sampleRate);
-        phase += std::min (p.chorusRate, 16.0f) / sr;
-        phase -= std::floor (phase);
+        static constexpr int kA[kLines] = { 1001, 799, 933, 876, 895, 807, 907, 853, 957, 1019, 711, 567, 833, 779, 663, 997 };
+        phase += phaseInc;
+        phase -= ffloor (phase);
         float v[kLines];
-        // the four groups share the four lane phases: group 0 and 1 take the cosine (group 1 negated), group 2 and 3 the sine (group 3 negated), of the same argument: 4 cosines and
-        // 4 sines per sample instead of 16 calls (the same values: bit identical)
-        float lcos[4], lsin[4];
-        for (int lane = 0; lane < 4; ++lane)
+        // the four groups share the four lane phases: group 0 and 1 take the cosine (group 1 negated), group 2 and 3 the sine (group 3 negated); skipped when fdnDepth == 0.
+        float lcos[4] = {}, lsin[4] = {};
+        if (fdnDepth != 0.0f)
         {
-            const float ph = kTwoPif * (phase + static_cast<float> (lane) / 16.0f);
-            lcos[lane] = std::cos (ph);
-            lsin[lane] = std::sin (ph);
+            for (int lane = 0; lane < 4; ++lane)
+            {
+                const float ph = kTwoPif * (phase + static_cast<float> (lane) * 0.0625f);
+                lcos[lane] = std::cos (ph);
+                lsin[lane] = std::sin (ph);
+            }
         }
         for (int k = 0; k < kLines; ++k)
         {
-            const int group = k / 4, lane = k % 4;
-            const float mod = fdnDepth * (group == 0 ? lcos[lane] : (group == 1 ? -lcos[lane] : (group == 2 ? lsin[lane] : -lsin[lane])));
+            const int group = k >> 2, lane = k & 3;
+            const float mod = fdnDepth != 0.0f ? fdnDepth * (group == 0 ? lcos[lane] : (group == 1 ? -lcos[lane] : (group == 2 ? lsin[lane] : -lsin[lane]))) : 0.0f;
             const float lenK = std::max (fdnLen[k] + mod, 32.0f);
             const float rd = line[k].readLagrange4 (std::max (lenK - 1.0f, 1.0f));
-            const float aRead = apLine[k].line.readCubic (std::max (kA[k] * static_cast<float> (scale) - 1.0f, 1.0f));
+            // kA[k] * scale - 1 is an exact integer >= 566: readInt is bit-identical to readCubic (t == 0 -> y1) and skips 16 cubic interpolations per sample.
+            const float aRead = apLine[k].line.readInt (kA[k] * scale - 1);
             const float w = rd - 0.6f * aRead;
             apLine[k].line.push (flushDenormal ((k < 8 ? inL : inR) + w));
             v[k] = aRead + 0.6f * w;
@@ -444,6 +464,10 @@ private:
         // type 3 (vintage): everything that depends only on the parameters and the sample rate, once per call of process ()
         float vRatio = 1.0f, vInDelay = 0.0f, vInC = 0.3f, vApC = 0.3f, vLpCoef = 0.0f, vApDelay[4] = {}, vLen[2][8] = {}, vGain[2][8] = {};
         DelayLine::CubicTap vInTap, vApTap[4]; // the cubic read positions of the input all-pass and of the four in the row (made from vInDelay and vApDelay)
+        DelayLine::CubicTap erTapL[6], erTapR[6];
+        // type 1 (plate): hoisted per-block constants and fixed cubic taps (avoids per-sample exp + 22 tap splits)
+        float plInC0 = 0.73f, plInC1 = 0.63f, plApMod = -0.67f, plApFix = 0.5025f, plGain = 0.5f, plModBase[2] = {};
+        DelayLine::CubicTap plInTap[4], plD1Tap[2], plAp2Tap[2], plD2Tap[2], plOutTapL[7], plOutTapR[7];
     };
     static constexpr int kC[8] = { 1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617 }; // the comb lengths of the vintage type (samples at 44.1 kHz)
     static constexpr int kAp[4] = { 556, 441, 341, 225 };                             // its all-pass lengths
@@ -473,6 +497,16 @@ private:
         static const float kEr[6] = { 0.30f, 0.30f, 0.45f, 0.25f, 0.0f, 0.25f }; // by type (Nitrous by room below)
         static const float kErRoom[5] = { 0.15f, 0.60f, 0.40f, 0.40f, 0.45f };
         c.erLevel = type == 4 ? kErRoom[std::clamp (p.room, 0, 4)] : kEr[type];
+        {
+            static constexpr float kL[6] = { 7.3f, 13.1f, 19.7f, 29.3f, 37.9f, 47.1f };
+            static constexpr float kR[6] = { 9.1f, 15.7f, 23.3f, 31.9f, 41.3f, 53.3f };
+            const float erMul = 0.001f * sr * c.erScale;
+            for (int t = 0; t < 6; ++t)
+            {
+                c.erTapL[t] = DelayLine::cubicTap (std::max (kL[t] * erMul, 1.0f));
+                c.erTapR[t] = DelayLine::cubicTap (std::max (kR[t] * erMul, 1.0f));
+            }
+        }
         const float ca = clamp01 (p.chorusAmount);
         const float chorus = ca * ca; // the stored value of the squared knob
         if (type == 2 || type == 4 || type == 5)
@@ -487,6 +521,33 @@ private:
         else if (type == 1)
         {
             c.depth = chorus * 16.0f * sr / 29761.0f;
+            const float sc = std::max (sr / 29761.0f * c.sizeScale, 0.0f);
+            auto S = [sc] (float v) noexcept { return std::max (v * sc, 2.0f); };
+            c.plInC0 = 0.45f + 0.40f * p.diffA;
+            c.plInC1 = 0.35f + 0.40f * p.diffA;
+            c.plApMod = -(0.4f + 0.45f * p.diffB);
+            c.plApFix = 0.75f * (0.4f + 0.45f * p.diffB);
+            const float p0 = (672.0f + 4453.0f + 1800.0f + 3720.0f) / 29761.0f * c.sizeScale;
+            const float p1 = (908.0f + 4217.0f + 2656.0f + 3163.0f) / 29761.0f * c.sizeScale;
+            c.plGain = gainFor (0.5f * (p0 + p1), c.T);
+            static constexpr float kInD[4] = { 142, 107, 379, 277 };
+            for (int i = 0; i < 4; ++i)
+                c.plInTap[i] = DelayLine::cubicTap (std::max (S (kInD[i]) - 1.0f, 1.0f));
+            static constexpr float kMod[2] = { 672, 908 }, kD1[2] = { 4453, 4217 }, kAp2[2] = { 1800, 2656 }, kD2[2] = { 3720, 3163 };
+            for (int b = 0; b < 2; ++b)
+            {
+                c.plModBase[b] = S (kMod[b]);
+                c.plD1Tap[b] = DelayLine::cubicTap (std::max (S (kD1[b]) - 1.0f, 1.0f));
+                c.plAp2Tap[b] = DelayLine::cubicTap (std::max (S (kAp2[b]) - 1.0f, 1.0f));
+                c.plD2Tap[b] = DelayLine::cubicTap (std::max (S (kD2[b]) - 1.0f, 1.0f));
+            }
+            static constexpr float kOutL[7] = { 266.0f, 2974.0f, 606.5f, 1996.0f, 1990.0f, 187.0f, 1066.0f };
+            static constexpr float kOutR[7] = { 353.0f, 3627.0f, 1228.0f, 2673.0f, 2111.0f, 335.0f, 121.0f };
+            for (int t = 0; t < 7; ++t)
+            {
+                c.plOutTapL[t] = DelayLine::cubicTap (std::max (kOutL[t] * sc, 1.0f));
+                c.plOutTapR[t] = DelayLine::cubicTap (std::max (kOutR[t] * sc, 1.0f));
+            }
         }
         else
         {
@@ -523,9 +584,15 @@ private:
         static const float kRooms[5][3] = { { 24, 32, 18 }, { 6.3f, 4.1f, 3.0f }, { 9.0f, 5.5f, 3.5f }, { 7.5f, 6.5f, 3.8f }, { 5, 5, 5 } };
         float base[8];
         for (int k = 0; k < 8; ++k)
+        {
             apDelay[k] = (type == 5 ? kApBasin[k] : (type == 2 ? kApHall[k] : 0.5f * kApHall[k])) * 0.001f * sr;
+            netApTap[k] = DelayLine::cubicTap (std::max (apDelay[k] - 1.0f, 1.0f));
+        }
         for (int k = 0; k < 4; ++k)
+        {
             inDelay[k] = (type == 5 ? kInBasin[k] : kInHall[k]) * 0.001f * sr;
+            inApTap[k] = DelayLine::cubicTap (std::max (inDelay[k] - 1.0f, 1.0f));
+        }
         if (type == 4)
         {
             const float* rm = kRooms[std::clamp (p.room, 0, 4)];
@@ -547,22 +614,35 @@ private:
         }
     }
 
-    void coreSample (int type, float mono, float& outL, float& outR) noexcept
+    /** Eight phase-offset sines sin(2*pi*(ph + k/8)) from a single sin/cos pair (2 trig calls instead of 8 or 16). */
+    static void octSines (float ph, float (&s)[8]) noexcept
     {
-        const float sr = static_cast<float> (sampleRate);
-        // early reflections of every type
+        const float w = kTwoPif * ph;
+        const float s0 = std::sin (w), c0 = std::cos (w);
+        constexpr float kInvSqrt2 = 0.70710678f;
+        const float s1 = (s0 + c0) * kInvSqrt2;
+        const float s3 = (c0 - s0) * kInvSqrt2;
+        s[0] = s0; s[1] = s1; s[2] = c0; s[3] = s3;
+        s[4] = -s0; s[5] = -s1; s[6] = -c0; s[7] = -s3;
+    }
+
+    void coreSample (int type, float mono, float phaseInc, float& outL, float& outR) noexcept
+    {
+        // early reflections of every type (fixed taps precomputed in prepareCore)
         erLine.push (mono);
-        static const float kL[6] = { 7.3f, 13.1f, 19.7f, 29.3f, 37.9f, 47.1f }, kR[6] = { 9.1f, 15.7f, 23.3f, 31.9f, 41.3f, 53.3f };
-        static const float kG[6] = { 0.8f, -0.7f, 0.6f, -0.5f, 0.4f, -0.35f };
         float erL = 0.0f, erR = 0.0f;
-        for (int t = 0; t < 6; ++t)
+        if (cfg.erLevel > 0.0f)
         {
-            erL += kG[t] * erLine.readCubic (std::max (kL[t] * 0.001f * sr * cfg.erScale, 1.0f));
-            erR -= kG[t] * erLine.readCubic (std::max (kR[t] * 0.001f * sr * cfg.erScale, 1.0f));
+            static constexpr float kG[6] = { 0.8f, -0.7f, 0.6f, -0.5f, 0.4f, -0.35f };
+            for (int t = 0; t < 6; ++t)
+            {
+                erL += kG[t] * erLine.readCubicAt (cfg.erTapL[t]);
+                erR -= kG[t] * erLine.readCubicAt (cfg.erTapR[t]);
+            }
         }
         const float er = 0.5f * cfg.erLevel;
-        phase += std::min(p.chorusRate, 16.0f) / sr;
-        phase -= std::floor (phase);
+        phase += phaseInc;
+        phase -= ffloor (phase);
         float wl = 0.0f, wr = 0.0f;
         if (type == 2 || type == 4 || type == 5)
             netSample (type, mono, wl, wr);
@@ -576,38 +656,36 @@ private:
 
     void netSample (int type, float mono, float& outL, float& outR) noexcept
     {
-        const float sr = static_cast<float> (sampleRate);
+        const float maxD = 0.5f * static_cast<float> (sampleRate);
         float x = mono;
         for (int i = 0; i < 4; ++i)
-            x = inAp[i].process (x, inDelay[i], cfg.apIn);
-        static const float kA[8] = { 1, 1, -1, -1, 1, 1, -1, -1 }, kB[8] = { 1, -1, 1, -1, -1, 1, -1, 1 };
+            x = inAp[i].processTap (x, inApTap[i], cfg.apIn);
+        float s8[8] = {};
+        if (cfg.depth != 0.0f)
+            octSines (phase, s8);
         float y[8];
         for (int k = 0; k < 8; ++k)
         {
             netLen[k] += (netTarget[k] - netLen[k]) * 0.002f;
-            const float d = netLen[k] + cfg.depth * std::sin (kTwoPif * (phase + static_cast<float> (k) / 8.0f));
-            y[k] = net[k].readCubic (std::clamp (d - 1.0f, 2.0f, 0.5f * sr));
+            const float d = netLen[k] + cfg.depth * s8[k];
+            y[k] = net[k].readCubic (std::clamp (d - 1.0f, 2.0f, maxD));
         }
-        float l = 0.0f, r = 0.0f;
+        const float l = (y[0] + y[1] - y[2] - y[3]) + (y[4] + y[5] - y[6] - y[7]);
+        const float r = (y[0] - y[1] + y[2] - y[3]) + (-y[4] + y[5] - y[6] + y[7]);
+        // 3-stage Fast Walsh-Hadamard Transform (24 adds/subs instead of 64-iteration bit-parity loop)
+        const float a0 = y[0] + y[1], a1 = y[0] - y[1], a2 = y[2] + y[3], a3 = y[2] - y[3];
+        const float a4 = y[4] + y[5], a5 = y[4] - y[5], a6 = y[6] + y[7], a7 = y[6] - y[7];
+        const float b0 = a0 + a2, b1 = a1 + a3, b2 = a0 - a2, b3 = a1 - a3;
+        const float b4 = a4 + a6, b5 = a5 + a7, b6 = a4 - a6, b7 = a5 - a7;
+        constexpr float kHScale = 0.35355339f;
+        const float h[8] = { (b0 + b4) * kHScale, (b1 + b5) * kHScale, (b2 + b6) * kHScale, (b3 + b7) * kHScale,
+                             (b0 - b4) * kHScale, (b1 - b5) * kHScale, (b2 - b6) * kHScale, (b3 - b7) * kHScale };
+        const float cx = kHScale * x;
         for (int k = 0; k < 8; ++k)
         {
-            l += kA[k] * y[k];
-            r += kB[k] * y[k];
-        }
-        // the Walsh Hadamard feedback (orthonormal)
-        float h[8];
-        for (int i = 0; i < 8; ++i)
-        {
-            float s = 0.0f;
-            for (int j = 0; j < 8; ++j)
-                s += (((((i & j) & 1) + (((i & j) >> 1) & 1) + (((i & j) >> 2) & 1)) & 1) ? -y[j] : y[j]);
-            h[i] = s * 0.35355339f;
-        }
-        for (int k = 0; k < 8; ++k)
-        {
-            const float sigma = k < 4 ? 1.0f : -1.0f, ck = sigma * ((k & 1) ? -1.0f : 1.0f) * 0.35355339f;
-            float v = h[k] + ck * x;
-            v = netAp[k].process (v, apDelay[k], cfg.apLine);
+            const float sgn = ((k < 4) == ((k & 1) == 0)) ? 1.0f : -1.0f;
+            float v = h[k] + sgn * cx;
+            v = netAp[k].processTap (v, netApTap[k], cfg.apLine);
             v = netDamp[k].process (v, cfg.aH, cfg.aHs, cfg.aL, cfg.aLs);
             net[k].push (flushDenormal (v * netGain[k]));
         }
@@ -618,53 +696,52 @@ private:
 
     void plateSample (float mono, float& outL, float& outR) noexcept
     {
-        const float sr = static_cast<float> (sampleRate);
-        const float sc = std::max (sr / 29761.0f * cfg.sizeScale, 0.0f);
-        auto S = [&] (float v) { return std::max (v * sc, 2.0f); };
         float x = 0.5f * mono;
-        static const float kInD[4] = { 142, 107, 379, 277 };
         for (int i = 0; i < 4; ++i)
-            x = plIn[i].process (x, std::max (kInD[i] * sc, 2.0f), i < 2 ? 0.45f + 0.40f * p.diffA : 0.35f + 0.40f * p.diffA);
-        static const float kMod[2] = { 672, 908 }, kD1[2] = { 4453, 4217 }, kAp2[2] = { 1800, 2656 }, kD2[2] = { 3720, 3163 };
-        const float p0 = (672.0f + 4453.0f + 1800.0f + 3720.0f) / 29761.0f * cfg.sizeScale, p1 = (908.0f + 4217.0f + 2656.0f + 3163.0f) / 29761.0f * cfg.sizeScale;
-        const float g = gainFor (0.5f * (p0 + p1), cfg.T);
+            x = plIn[i].processTap (x, cfg.plInTap[i], i < 2 ? cfg.plInC0 : cfg.plInC1);
+        const float modS = cfg.depth != 0.0f ? cfg.depth * std::sin (kTwoPif * phase) : 0.0f;
         float outBranch[2];
-        const float apMod = -(0.4f + 0.45f * p.diffB), apFix = 0.75f * (0.4f + 0.45f * p.diffB);
         for (int b = 0; b < 2; ++b)
         {
             const float in = x + plFeed[1 - b];
-            const float modD = S (kMod[b]) + cfg.depth * std::sin (kTwoPif * (phase + 0.5f * static_cast<float> (b)));
-            float v = plModAp[b].process (in, modD, apMod);
+            const float modD = cfg.plModBase[b] + (b == 0 ? modS : -modS);
+            float v = plModAp[b].process (in, modD, cfg.plApMod);
             plDel1[b].push (flushDenormal (v));
-            v = plDel1[b].readCubic (std::max (S (kD1[b]) - 1.0f, 1.0f));
-            v = plDamp[b].process (v, cfg.aH, cfg.aHs, cfg.aL, cfg.aLs) * g;
-            v = plAp2[b].process (v, S (kAp2[b]), apFix);
+            v = plDel1[b].readCubicAt (cfg.plD1Tap[b]);
+            v = plDamp[b].process (v, cfg.aH, cfg.aHs, cfg.aL, cfg.aLs) * cfg.plGain;
+            v = plAp2[b].processTap (v, cfg.plAp2Tap[b], cfg.plApFix);
             plDel2[b].push (flushDenormal (v));
-            outBranch[b] = plDel2[b].readCubic (std::max (S (kD2[b]) - 1.0f, 1.0f));
+            outBranch[b] = plDel2[b].readCubicAt (cfg.plD2Tap[b]);
         }
         plFeed[0] = outBranch[0];
         plFeed[1] = outBranch[1];
-        auto tapDel = [&] (DelayLine& d, float pos) { return d.readCubic (std::max (pos * sc, 1.0f)); };
-        auto tapAp = [&] (AllPassLine& a, float pos) { return a.line.readCubic (std::max (pos * sc, 1.0f)); };
-        const float l = tapDel (plDel1[0], 266) + tapDel (plDel1[0], 2974) - tapAp (plModAp[0], 606.5f) + tapDel (plDel2[0], 1996)
-                      - tapDel (plDel1[1], 1990) - tapAp (plAp2[1], 187) - tapDel (plDel2[1], 1066);
-        const float r = tapDel (plDel1[1], 353) + tapDel (plDel1[1], 3627) - tapAp (plAp2[1], 1228) + tapDel (plDel2[1], 2673)
-                      - tapDel (plDel1[0], 2111) - tapAp (plAp2[0], 335) - tapDel (plDel2[0], 121);
+        const float l = plDel1[0].readCubicAt (cfg.plOutTapL[0]) + plDel1[0].readCubicAt (cfg.plOutTapL[1])
+                      - plModAp[0].line.readCubicAt (cfg.plOutTapL[2]) + plDel2[0].readCubicAt (cfg.plOutTapL[3])
+                      - plDel1[1].readCubicAt (cfg.plOutTapL[4]) - plAp2[1].line.readCubicAt (cfg.plOutTapL[5])
+                      - plDel2[1].readCubicAt (cfg.plOutTapL[6]);
+        const float r = plDel1[1].readCubicAt (cfg.plOutTapR[0]) + plDel1[1].readCubicAt (cfg.plOutTapR[1])
+                      - plAp2[1].line.readCubicAt (cfg.plOutTapR[2]) + plDel2[1].readCubicAt (cfg.plOutTapR[3])
+                      - plDel1[0].readCubicAt (cfg.plOutTapR[4]) - plAp2[0].line.readCubicAt (cfg.plOutTapR[5])
+                      - plDel2[0].readCubicAt (cfg.plOutTapR[6]);
         outL = l * 0.75f * kOutPlate;
         outR = r * 0.75f * kOutPlate;
     }
 
     void vintageSample (float mono, float& outL, float& outR) noexcept
     {
+        float s8[8] = {};
+        if (cfg.depth != 0.0f)
+            octSines (phase, s8);
         float out[2];
         for (int c = 0; c < 2; ++c)
         {
             float x = vInAp[c].processTap (mono, cfg.vInTap, cfg.vInC);
+            const float cSign = c == 0 ? 1.0f : -1.0f;
             float sum = 0.0f;
             for (int k = 0; k < 8; ++k)
             {
                 const float len = cfg.vLen[c][k];
-                const float mod = cfg.depth * std::sin (kTwoPif * (phase + static_cast<float> (k) / 8.0f + 0.5f * static_cast<float> (c)));
+                const float mod = cfg.depth * (cSign * s8[k]);
                 const float rd = vComb[c][k].readCubic (std::max (len + mod - 1.0f, 2.0f));
                 const float damped = vDamp[c][k].process (rd, cfg.aH, cfg.aHs, cfg.aL, cfg.aLs);
                 vComb[c][k].push (flushDenormal (x + damped * cfg.vGain[c][k]));
@@ -701,15 +778,16 @@ private:
     float fdnLen[kLines] = {}, fdnGain[kLines] = {}, fdnAHs = 1.0f, fdnALs = 0.0f, fdnCHs = 0.1f, fdnCLs = 0.01f, fdnDepth = 0.0f;
     // the settings the per call coefficients were made for (process ())
     static bool sameBits (float a, float b) noexcept { return std::memcmp (&a, &b, 4) == 0; }
-    float fdnKey[7] = {}, shelfKey[2] = {}, shelfCoef[2] = {}, cutKey[2] = {};
-    double fdnRate = 0.0, shelfRate = 0.0, cutRate = 0.0;
-    bool fdnValid = false, shelfValid = false, cutValid = false;
+    float fdnKey[7] = {}, shelfKey[2] = {}, shelfCoef[2] = {}, cutKey[2] = {}, coreKey[12] = {}, coreDiffB = 0.0f;
+    double fdnRate = 0.0, shelfRate = 0.0, cutRate = 0.0, coreRate = 0.0;
+    bool fdnValid = false, shelfValid = false, cutValid = false, coreValid = false;
     float phase = 0.0f, pdCur = -1.0f;
     // network cores
     DelayLine net[8], erLine;
     AllPassLine netAp[8], inAp[4];
     DampStage netDamp[8];
     float netLen[8] = {}, netTarget[8] = {}, netGain[8] = {}, apDelay[8] = {}, inDelay[4] = {};
+    DelayLine::CubicTap netApTap[8], inApTap[4];
     // plate
     AllPassLine plIn[4], plModAp[2], plAp2[2];
     DelayLine plDel1[2], plDel2[2];

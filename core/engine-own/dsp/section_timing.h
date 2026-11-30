@@ -78,7 +78,7 @@ struct Scope
     {
         const uint64_t elapsed = nowNs() - start;
         Totals& t = totals();
-        t.ns[id] += elapsed - child;
+        t.ns[id] += elapsed > child ? (elapsed - child) : 0ull;
         t.calls[id] += 1;
         current() = parent;
         if (parent != nullptr)
@@ -87,7 +87,7 @@ struct Scope
             t.childCalls[parent->id] += 1;
         }
     }
-    static Scope*& current() noexcept { static Scope* p = nullptr; return p; }
+    static Scope*& current() noexcept { thread_local Scope* p = nullptr; return p; }
     Id id;
     Scope* parent;
     uint64_t start;

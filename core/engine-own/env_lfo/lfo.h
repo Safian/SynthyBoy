@@ -28,12 +28,15 @@ inline float lfoShape (int shape, float p, uint32_t stepSeed) noexcept
         case 7: return 1.0f - 2.0f * ffloor (p * 4.0f) / 3.0f;             // 4 steps down
         case 8: // eight fixed levels over eighths of a cycle (docs/engine-spec/03-envelopes-lfos.md 3.2)
         {
-            static const float kLevels[8] = { 0.2f, 0.9f, 0.5f, 1.0f, 0.1f, 0.7f, 0.35f, 0.8f };
+            static constexpr float kBipolar[8] = {
+                2.0f * 0.2f - 1.0f, 2.0f * 0.9f - 1.0f, 2.0f * 0.5f - 1.0f, 2.0f * 1.0f - 1.0f,
+                2.0f * 0.1f - 1.0f, 2.0f * 0.7f - 1.0f, 2.0f * 0.35f - 1.0f, 2.0f * 0.8f - 1.0f
+            };
             (void) stepSeed;
-            return 2.0f * kLevels[std::min (static_cast<int> (p * 8.0f), 7)] - 1.0f;
+            return kBipolar[std::clamp (static_cast<int> (p * 8.0f), 0, 7)];
         }
         case 9: return 2.0f * p * p * p - 1.0f;                        // exp up
-        case 10: return 2.0f * (1.0f - p) * (1.0f - p) * (1.0f - p) - 1.0f;                // exp down
+        case 10: { const float q = 1.0f - p; return 2.0f * q * q * q - 1.0f; } // exp down
         case 11: return std::sin (kPif * p) * 2.0f - 1.0f;                      // half sine (rectified), spans -1 .. 1
         default: return 0.0f;
     }
@@ -42,16 +45,17 @@ inline float lfoShape (int shape, float p, uint32_t stepSeed) noexcept
 /** The rate in Hz of an LFO or random LFO from its sync mode (docs/engine-spec/03-envelopes-lfos.md 2): 0 free, 1 tempo, 2 dotted, 3 triplet, 4 key follow. */
 inline float lfoRateHz (int sync, float rateHz, int division, double bpm, float concertA, float keyNote, float keyTranspose, float keyTuneCents) noexcept
 {
-    static const float kBeats[13] = { 0.0f, 128.0f, 64.0f, 32.0f, 16.0f, 8.0f, 4.0f, 2.0f, 1.0f, 0.5f, 0.25f, 0.125f, 0.0625f };
+    // Exact IEEE-754 power-of-two reciprocals of { 0, 128 .. 0.0625 }: bit-identical to dividing by kBeats without FP divide.
+    static constexpr float kInvBeats[13] = { 0.0f, 1.0f / 128.0f, 1.0f / 64.0f, 1.0f / 32.0f, 1.0f / 16.0f, 0.125f, 0.25f, 0.5f, 1.0f, 2.0f, 4.0f, 8.0f, 16.0f };
     if (sync == 0)
         return rateHz;
     if (sync == 4)
         return concertA * std::exp2 ((keyNote + keyTranspose + keyTuneCents * 0.01f - 69.0f) * (1.0f / 12.0f));
-    const float b = kBeats[std::clamp (division, 0, 12)];
-    if (!(b > 0.0f))
+    const float invB = kInvBeats[std::clamp (division, 0, 12)];
+    if (invB == 0.0f)
         return 0.0f; // Freeze
     const float bps = static_cast<float> (std::max (bpm, 0.0) / 60.0);
-    return bps / b * (sync == 2 ? 1.0f / 1.5f : (sync == 3 ? 1.5f : 1.0f));
+    return (bps * invB) * (sync == 2 ? 1.0f / 1.5f : (sync == 3 ? 1.5f : 1.0f));
 }
 
 /** Swing (document 03, 3.3): the cycle is four pairs of slots; inside a pair the boundary between the two halves moves from 1/2 to 1/2 + sw / 4. */
@@ -105,10 +109,16 @@ struct LfoCore
                 if (held)
                 {
                     offset += inc;
-                    if (knob > 1.0e-4f)
+                    if (knob > 1.0e-4f && offset >= knob)
                     {
-                        while (offset >= knob)
-                            offset -= knob;
+                        if (offset < 2.0f * knob)
+                            offset -= knob; // common single-wrap case: bit-identical to loop
+                        else
+                        {
+                            offset -= knob * ffloor (offset / knob); // O(1) wrap for huge rate / tiny knob
+                            if (offset < 0.0f) offset = 0.0f;
+                            else if (offset >= knob) offset -= knob;
+                        }
                     }
                 }
                 else
@@ -145,7 +155,6 @@ public:
         ly = 0.0f;
         lz = 0.0f;
         phase = 0.0f;
-        held = prev;
         grad0 = rng.bi();
         grad1 = rng.bi();
     }
@@ -153,6 +162,57 @@ public:
     /** Advances `cycles` (rate * time) and returns -1 .. 1. */
     float advance (int style, float cycles) noexcept
     {
+        if (style == 3 || style == 4)
+        {
+            const float totalT = std::clamp (cycles, 0.0f, 0.25f) * 8.0f;
+            const float hMax = (style == 3) ? 0.01f : 0.05f;
+            const int steps = totalT > 0.0f ? std::clamp (static_cast<int> (std::ceil (totalT / hMax)), 1, 64) : 0;
+            const float h = steps > 0 ? totalT / static_cast<float> (steps) : 0.0f;
+            const float halfH = 0.5f * h;
+            const float sixthH = h * (1.0f / 6.0f);
+            float x = lx, y = ly, z = lz;
+            if (style == 3) // Lorenz attractor
+            {
+                constexpr float kBeta = 8.0f / 3.0f;
+                for (int i = 0; i < steps; ++i)
+                {
+                    const float k1x = 10.0f * (y - x), k1y = x * (28.0f - z) - y, k1z = x * y - kBeta * z;
+                    const float x2 = x + halfH * k1x, y2 = y + halfH * k1y, z2 = z + halfH * k1z;
+                    const float k2x = 10.0f * (y2 - x2), k2y = x2 * (28.0f - z2) - y2, k2z = x2 * y2 - kBeta * z2;
+                    const float x3 = x + halfH * k2x, y3 = y + halfH * k2y, z3 = z + halfH * k2z;
+                    const float k3x = 10.0f * (y3 - x3), k3y = x3 * (28.0f - z3) - y3, k3z = x3 * y3 - kBeta * z3;
+                    const float x4 = x + h * k3x, y4 = y + h * k3y, z4 = z + h * k3z;
+                    const float k4x = 10.0f * (y4 - x4), k4y = x4 * (28.0f - z4) - y4, k4z = x4 * y4 - kBeta * z4;
+                    x += sixthH * (k1x + 2.0f * (k2x + k3x) + k4x);
+                    y += sixthH * (k1y + 2.0f * (k2y + k3y) + k4y);
+                    z += sixthH * (k1z + 2.0f * (k2z + k3z) + k4z);
+                }
+            }
+            else // Rossler attractor
+            {
+                for (int i = 0; i < steps; ++i)
+                {
+                    const float k1x = -y - z, k1y = x + 0.2f * y, k1z = 0.2f + z * (x - 5.7f);
+                    const float x2 = x + halfH * k1x, y2 = y + halfH * k1y, z2 = z + halfH * k1z;
+                    const float k2x = -y2 - z2, k2y = x2 + 0.2f * y2, k2z = 0.2f + z2 * (x2 - 5.7f);
+                    const float x3 = x + halfH * k2x, y3 = y + halfH * k2y, z3 = z + halfH * k2z;
+                    const float k3x = -y3 - z3, k3y = x3 + 0.2f * y3, k3z = 0.2f + z3 * (x3 - 5.7f);
+                    const float x4 = x + h * k3x, y4 = y + h * k3y, z4 = z + h * k3z;
+                    const float k4x = -y4 - z4, k4y = x4 + 0.2f * y4, k4z = 0.2f + z4 * (x4 - 5.7f);
+                    x += sixthH * (k1x + 2.0f * (k2x + k3x) + k4x);
+                    y += sixthH * (k1y + 2.0f * (k2y + k3y) + k4y);
+                    z += sixthH * (k1z + 2.0f * (k2z + k3z) + k4z);
+                }
+            }
+            if (!std::isfinite (x) || !std::isfinite (y) || !std::isfinite (z)
+                || std::fabs (x) > 100.0f || std::fabs (y) > 100.0f || std::fabs (z) > 200.0f)
+            {
+                x = 0.1f;
+                y = z = 0.0f;
+            }
+            lx = x; ly = y; lz = z;
+            return std::clamp (x * (style == 3 ? 0.05f : 0.09f), -1.0f, 1.0f);
+        }
         phase += cycles;
         int wraps = 0;
         while (phase >= 1.0f && wraps < 64)
@@ -179,56 +239,6 @@ public:
                 return prev;
             case 2: // sine interpolation between random values
                 return lerp (prev, next, 0.5f - 0.5f * std::cos (kPif * phase));
-            case 3: // Lorenz attractor
-            case 4: // Rossler attractor
-            {
-                const float totalT = std::clamp (cycles, 0.0f, 0.25f) * 8.0f;
-                const float hMax = (style == 3) ? 0.01f : 0.05f;
-                const int steps = totalT > 0.0f ? std::clamp (static_cast<int> (std::ceil (totalT / hMax)), 1, 64) : 0;
-                const float h = steps > 0 ? totalT / static_cast<float> (steps) : 0.0f;
-
-                auto deriv = [style] (float x, float y, float z, float& dx, float& dy, float& dz) noexcept
-                {
-                    if (style == 3)
-                    {
-                        dx = 10.0f * (y - x);
-                        dy = x * (28.0f - z) - y;
-                        dz = x * y - (8.0f / 3.0f) * z;
-                    }
-                    else
-                    {
-                        dx = -y - z;
-                        dy = x + 0.2f * y;
-                        dz = 0.2f + z * (x - 5.7f);
-                    }
-                };
-
-                for (int i = 0; i < steps; ++i)
-                {
-                    float k1x = 0.0f, k1y = 0.0f, k1z = 0.0f;
-                    deriv (lx, ly, lz, k1x, k1y, k1z);
-
-                    float k2x = 0.0f, k2y = 0.0f, k2z = 0.0f;
-                    deriv (lx + 0.5f * h * k1x, ly + 0.5f * h * k1y, lz + 0.5f * h * k1z, k2x, k2y, k2z);
-
-                    float k3x = 0.0f, k3y = 0.0f, k3z = 0.0f;
-                    deriv (lx + 0.5f * h * k2x, ly + 0.5f * h * k2y, lz + 0.5f * h * k2z, k3x, k3y, k3z);
-
-                    float k4x = 0.0f, k4y = 0.0f, k4z = 0.0f;
-                    deriv (lx + h * k3x, ly + h * k3y, lz + h * k3z, k4x, k4y, k4z);
-
-                    lx += (h / 6.0f) * (k1x + 2.0f * k2x + 2.0f * k3x + k4x);
-                    ly += (h / 6.0f) * (k1y + 2.0f * k2y + 2.0f * k3y + k4y);
-                    lz += (h / 6.0f) * (k1z + 2.0f * k2z + 2.0f * k3z + k4z);
-                }
-                if (!std::isfinite (lx) || !std::isfinite (ly) || !std::isfinite (lz)
-                    || std::fabs (lx) > 100.0f || std::fabs (ly) > 100.0f || std::fabs (lz) > 200.0f)
-                {
-                    lx = 0.1f;
-                    ly = lz = 0.0f;
-                }
-                return std::clamp (lx * (style == 3 ? 0.05f : 0.09f), -1.0f, 1.0f);
-            }
             default:
                 return 0.0f;
         }
@@ -236,7 +246,7 @@ public:
 
 private:
     Rng rng;
-    float prev = 0, next = 0, phase = 0, held = 0, grad0 = 0, grad1 = 0, lx = 0.1f, ly = 0, lz = 0;
+    float prev = 0, next = 0, phase = 0, grad0 = 0, grad1 = 0, lx = 0.1f, ly = 0, lz = 0;
 };
 } // namespace own
 } // namespace synthyboy

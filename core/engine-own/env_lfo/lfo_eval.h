@@ -22,12 +22,15 @@ namespace own
     neighbours, the end points keep x): 13-new-keys.md A45. */
 inline float evaluateCustomShape (const CompiledShape& cs, const float* src, shapes::ShapeData& scratch, float u) noexcept
 {
-    if (!cs.anyMod)
+    if (!cs.anyMod || src == nullptr)
         return cs.fixed.evaluate (u);
-    auto srcValue = [&] (int choice)
+    // Bitmask for LFO 1..10 and RLFO 1..4 (kSrcLfo1..kSrcLfo1+7, kSrcRlfo1..kSrcRlfo1+3, kSrcLfo9, kSrcLfo10)
+    static constexpr uint64_t kBipolarLfoMask = 0x60007ff80ull;
+    auto srcValue = [src] (int choice) noexcept
     {
-        const float v = src[std::clamp (choice, 0, kNumSourceIds - 1)];
-        const bool bipolar = (choice >= kSrcLfo1 && choice < kSrcLfo1 + 8) || (choice >= kSrcRlfo1 && choice < kSrcRlfo1 + 4) || choice == kSrcLfo9 || choice == kSrcLfo10;
+        const int idx = std::clamp (choice, 0, kNumSourceIds - 1);
+        const float v = src[idx];
+        const bool bipolar = ((kBipolarLfoMask >> idx) & 1ull) != 0ull;
         return bipolar ? 2.0f * v - 1.0f : v;
     };
     scratch.numPoints = static_cast<size_t> (cs.num);

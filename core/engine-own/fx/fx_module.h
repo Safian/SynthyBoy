@@ -162,8 +162,12 @@ public:
             probing = true;
             configure (f, base, delta);
             mixNow = 0.0f;
+            if (quietRate_ != sampleRate_)
+            {
+                quietNeeded = static_cast<int> (flushSeconds() * static_cast<float> (sampleRate_));
+                quietRate_ = sampleRate_;
+            }
         }
-        quietNeeded = static_cast<int> (flushSeconds() * static_cast<float> (sampleRate_));
     }
     /** The module and its output trim (ramped across the period); t0 = position of this call in the period, period = its length.
         A muted module (update ()) is not run: its output is its input. While its state is clean (never fed since it was made, or flushed) that costs nothing but the
@@ -196,16 +200,28 @@ public:
         }
         if (levelGain != 1.0f || levelPrev != 1.0f)
         {
-            const float invP = 1.0f / static_cast<float> (std::max (period, 1));
-            for (int i = 0; i < n; ++i)
+            if (levelPrev == levelGain)
             {
-                const float g = lerp (levelPrev, levelGain, static_cast<float> (t0 + i + 1) * invP);
-                l[i] *= g;
-                r[i] *= g;
+                const float g = levelGain;
+                for (int i = 0; i < n; ++i)
+                {
+                    l[i] *= g;
+                    r[i] *= g;
+                }
+            }
+            else
+            {
+                const float invP = 1.0f / static_cast<float> (std::max (period, 1));
+                for (int i = 0; i < n; ++i)
+                {
+                    const float g = lerp (levelPrev, levelGain, static_cast<float> (t0 + i + 1) * invP);
+                    l[i] *= g;
+                    r[i] *= g;
+                }
             }
         }
     }
-    void clearLevel() noexcept { levelSeen = false; }
+    void clearLevel() noexcept { levelSeen = false; clean = true; quietRun = 0; }
     /** The module is muted and skipped in this control period (tests, statistics). */
     bool skippedNow() const noexcept { return muted && clean; }
 
@@ -240,7 +256,7 @@ private:
     bool muted = false, probing = false, mixSeen = false;
     bool clean = true;        // nothing was fed since the module was made, or it was flushed
     int quietRun = 0, quietNeeded = 44100;
-    double sampleRate_ = 44100.0;
+    double sampleRate_ = 44100.0, quietRate_ = -1.0;
     int t0Now = 0, periodNow = kControlPeriod;
     float levelGain = 1.0f, levelPrev = 1.0f;
     bool levelSeen = false;

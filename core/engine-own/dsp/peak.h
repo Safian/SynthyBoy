@@ -57,8 +57,12 @@ inline float32x4_t magnitude (float32x4_t x, uint32x4_t& keep) noexcept
 }
 inline float horizontalMax (float32x4_t a) noexcept
 {
+#if defined(__aarch64__)
+    return vmaxvq_f32 (a);
+#else
     const float32x2_t h = vpmax_f32 (vget_low_f32 (a), vget_high_f32 (a));
     return vget_lane_f32 (vpmax_f32 (h, h), 0);
+#endif
 }
 #endif
 
@@ -70,7 +74,14 @@ inline float peakAbs (const float* x, int n) noexcept
 #if SB_PEAK_NEON
     if (n >= 4)
     {
-        float32x4_t acc = vdupq_n_f32 (0.0f);
+        float32x4_t acc0 = vdupq_n_f32 (0.0f), acc1 = vdupq_n_f32 (0.0f);
+        for (; k + 8 <= n; k += 8)
+        {
+            uint32x4_t keep0, keep1;
+            acc0 = vmaxq_f32 (acc0, magnitude (vld1q_f32 (x + k), keep0));
+            acc1 = vmaxq_f32 (acc1, magnitude (vld1q_f32 (x + k + 4), keep1));
+        }
+        float32x4_t acc = vmaxq_f32 (acc0, acc1);
         for (; k + 4 <= n; k += 4)
         {
             uint32x4_t keep;

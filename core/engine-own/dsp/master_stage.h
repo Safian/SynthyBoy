@@ -11,6 +11,7 @@
 
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 
 #include "simd.h"
 #include "util.h"
@@ -25,9 +26,15 @@ namespace master
     approaches +-2 (any patch stays bounded). A knee that starts at 1 distorts a signal with peaks of 1.5 and aliases the distortion (a high-pass warp measured -58 dB). */
 inline float outputLimit (float y) noexcept
 {
+    // Bit-pattern fast path (0x3fe66666 == 1.8f): avoids two VFP flag transfers per sample on ARMv7, bit-identical for all 2^32 floats.
+    uint32_t u;
+    std::memcpy (&u, &y, sizeof u);
+    const uint32_t mag = u & 0x7fffffffu;
+    if (mag <= 0x3fe66666u)
+        return y;
+    if (mag > 0x7f800000u)
+        return 0.0f;
     const float a = std::fabs (y);
-    if (!(a > 1.8f))
-        return y == y ? y : 0.0f;
     return std::copysign (1.8f + 0.2f * std::tanh ((a - 1.8f) * 5.0f), y);
 }
 
@@ -108,8 +115,15 @@ inline float32x4_t limit4 (float32x4_t y, bool* clip = nullptr) noexcept
 template <bool Route>
 inline int lanes (float* left, float* right, const float* directL, const float* directR, int i, int n, float g, const Params& p, bool* clip) noexcept
 {
-    const float32x4_t vg = vdupq_n_f32 (g), vc = vdupq_n_f32 (p.routeCos), vs = vdupq_n_f32 (p.routeSin), vp = vdupq_n_f32 (p.directPrev), vn = vdupq_n_f32 (p.directNow);
-    const float invP = 1.0f / static_cast<float> (kControlPeriod);
+    const float32x4_t vg = vdupq_n_f32 (g), vc = vdupq_n_f32 (p.routeCos), vs = vdupq_n_f32 (p.routeSin);
+    const float32x4_t vp = vdupq_n_f32 (p.directPrev), vdiff = vsubq_f32 (vdupq_n_f32 (p.directNow), vp);
+    const bool steadyDirect = (p.directPrev == p.directNow) && std::isfinite (p.directPrev);
+    const float32x4_t dgConst = vaddq_f32 (vp, vdupq_n_f32 (0.0f)); // bit-identical to vp + (vp - vp) * t even for -0.0f
+    const float32x4_t vInvP = vdupq_n_f32 (1.0f / static_cast<float> (kControlPeriod));
+    static constexpr int32_t kIota[4] = { 0, 1, 2, 3 };
+    int32x4_t vidx = vaddq_s32 (vdupq_n_s32 (p.controlPos + i + 1), vld1q_s32 (kIota));
+    const int32x4_t vfour = vdupq_n_s32 (4);
+    const uint32x4_t absMask = vdupq_n_u32 (0x7fffffffu), infBits = vdupq_n_u32 (0x7f800000u), limBits = vdupq_n_u32 (0x3fe66666u);
     for (; i + 4 <= n; i += 4)
     {
         float32x4_t l = vld1q_f32 (left + i), r = vld1q_f32 (right + i);
@@ -120,11 +134,33 @@ inline int lanes (float* left, float* right, const float* directL, const float* 
             l = l1;
             r = r1;
         }
-        const float32x4_t dg = simd::lerp4 (vp, vn, simd::ramp4 (p.controlPos, i, invP));
+        float32x4_t dg;
+        if (steadyDirect)
+            dg = dgConst;
+        else
+        {
+            const float32x4_t t = vmulq_f32 (vcvtq_f32_s32 (vidx), vInvP);
+            vidx = vaddq_s32 (vidx, vfour);
+            dg = vaddq_f32 (vp, vmulq_f32 (vdiff, t));
+        }
         const float32x4_t yl = vmulq_f32 (vaddq_f32 (l, vmulq_f32 (vld1q_f32 (directL + i), dg)), vg);
         const float32x4_t yr = vmulq_f32 (vaddq_f32 (r, vmulq_f32 (vld1q_f32 (directR + i), dg)), vg);
-        vst1q_f32 (left + i, limit4 (yl, clip));
-        vst1q_f32 (right + i, limit4 (yr, clip));
+        // Combined L+R safety check: one horizontal test & branch per 4 stereo samples in the common unclipped case.
+        const uint32x4_t ul = vandq_u32 (vreinterpretq_u32_f32 (yl), absMask);
+        const uint32x4_t ur = vandq_u32 (vreinterpretq_u32_f32 (yr), absMask);
+        const uint32x4_t nanL = vcgtq_u32 (ul, infBits), nanR = vcgtq_u32 (ur, infBits);
+        const uint32x4_t bigAny = vorrq_u32 (vbicq_u32 (vcgtq_u32 (ul, limBits), nanL), vbicq_u32 (vcgtq_u32 (ur, limBits), nanR));
+        const uint32x2_t any = vorr_u32 (vget_low_u32 (bigAny), vget_high_u32 (bigAny));
+        if ((vget_lane_u32 (any, 0) | vget_lane_u32 (any, 1)) != 0u)
+        {
+            vst1q_f32 (left + i, limit4 (yl, clip));
+            vst1q_f32 (right + i, limit4 (yr, clip));
+        }
+        else
+        {
+            vst1q_f32 (left + i, vreinterpretq_f32_u32 (vbicq_u32 (vreinterpretq_u32_f32 (yl), nanL)));
+            vst1q_f32 (right + i, vreinterpretq_f32_u32 (vbicq_u32 (vreinterpretq_u32_f32 (yr), nanR)));
+        }
     }
     return i;
 }

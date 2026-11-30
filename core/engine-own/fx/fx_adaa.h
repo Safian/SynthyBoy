@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 
 #include "../dsp/fastmath.h"
 #include "../dsp/util.h"
@@ -52,13 +53,15 @@ inline const float kLncoshSatFast = [] { volatile float one = 1.0f; return kLn2 
 /** ln cosh (t) - |t| = L (|t|) - ln 2 with L (s) = log1p (exp (-2 s)): bounded, between -0.7 and 0. */
 inline float lncoshBnd (float t, bool fast) noexcept
 {
-    // From |t| = 8.8 on, e = exp (-2 |t|) is below 2.3e-8: 1 + e is exactly 1, the library's log1p (e) is e, which is under half the spacing (5.96e-8) of the floats just below kLn2 = 0.6931472,
-    // so L (s) - kLn2 is exactly -kLn2; on the fast form 1 + e is 1 as well and the result is the constant of the polynomial log2 at 1 (kLncoshSatFast). The exp and the log are not computed.
-    // An infinity gives the same, a NaN is not above the limit and goes the long way. The test (test_fxopt_cpu_distortion.cpp) compares every float from 8 to 32 and a dense sample up to
-    // infinity with the old formula, for both forms.
-    if (std::fabs (t) >= kLncoshSaturated)
+    // From |t| = 8.8 on (0x410ccccd), e = exp (-2 |t|) is below 2.3e-8: L (s) - kLn2 is bit-identical to -kLn2 (or kLncoshSatFast in fast mode).
+    // Single unsigned integer range compare avoids VFP flag stalls on ARMv7 while sending NaN down the normal path.
+    uint32_t u;
+    std::memcpy (&u, &t, sizeof u);
+    const uint32_t mag = u & 0x7fffffffu;
+    if (mag - 0x410ccccdu <= 0x7f800000u - 0x410ccccdu)
         return fast ? kLncoshSatFast : -kLn2;
-    const float e = fast ? fastmath::exp (-2.0f * std::fabs (t)) : std::exp (-2.0f * std::fabs (t));
+    const float at = std::fabs (t);
+    const float e = fast ? fastmath::exp (-2.0f * at) : std::exp (-2.0f * at);
     const float l = fast ? kLn2 * fastmath::log2 (1.0f + e) : std::log1p (e);
     return l - kLn2;
 }
@@ -66,6 +69,8 @@ inline float lncoshBnd (float t, bool fast) noexcept
 /** E (s) = 1 - exp (-s), s >= 0. */
 inline float oneMinusExp (float s, bool fast) noexcept
 {
+    if (s >= 18.0f) // exp(-18) < 0.5 ulp of 1.0f: bit-identical to 1.0f
+        return 1.0f;
     return 1.0f - (fast ? fastmath::exp (-s) : std::exp (-s));
 }
 
@@ -216,36 +221,47 @@ inline float shaperI (const float* y, const float* I, float u) noexcept
 /** One sample of the X-Shaper (types 12 and 13): x = raw input, m = morph in [0, 1], curves A and B with their cumulative integrals. */
 inline float stepShaper (int type, State& s, float x, float m, const float* yA, const float* IA, const float* yB, const float* IB) noexcept
 {
-    auto evalNaive = [type, m, yA, yB] (float v) noexcept -> float
+    const float omM = 1.0f - m;
+    auto evalNaive = [type, m, omM, yA, yB] (float v) noexcept -> float
     {
+        auto mixC = [m, omM, yA, yB] (float u) noexcept -> float
+        {
+            if (m == 0.0f) return shaperC (yA, u);
+            if (m == 1.0f) return shaperC (yB, u);
+            return omM * shaperC (yA, u) + m * shaperC (yB, u);
+        };
         if (type == 13)
         {
             const float u = 0.5f * (v + 1.0f);
-            const float c = (1.0f - m) * shaperC (yA, u) + m * shaperC (yB, u);
-            return 2.0f * c - 1.0f;
+            return 2.0f * mixC (u) - 1.0f;
         }
         else
         {
             if (v == 0.0f)
                 return 0.0f;
             const float u = std::min (std::fabs (v), 1.0f);
-            const float c = (1.0f - m) * shaperC (yA, u) + m * shaperC (yB, u);
+            const float c = mixC (u);
             return v > 0.0f ? c : -c;
         }
     };
 
-    auto evalF = [type, m, yA, IA, yB, IB] (float v) noexcept -> float
+    auto evalF = [type, m, omM, yA, IA, yB, IB] (float v) noexcept -> float
     {
+        auto mixI = [m, omM, yA, IA, yB, IB] (float u) noexcept -> float
+        {
+            if (m == 0.0f) return shaperI (yA, IA, u);
+            if (m == 1.0f) return shaperI (yB, IB, u);
+            return omM * shaperI (yA, IA, u) + m * shaperI (yB, IB, u);
+        };
         if (type == 13)
         {
             const float u = 0.5f * (v + 1.0f);
-            const float C = (1.0f - m) * shaperI (yA, IA, u) + m * shaperI (yB, IB, u);
-            return 4.0f * C - 2.0f * u;
+            return 4.0f * mixI (u) - 2.0f * u;
         }
         else
         {
             const float u = std::fabs (v);
-            return (1.0f - m) * shaperI (yA, IA, u) + m * shaperI (yB, IB, u);
+            return mixI (u);
         }
     };
 

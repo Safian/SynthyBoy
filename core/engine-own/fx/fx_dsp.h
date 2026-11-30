@@ -64,6 +64,11 @@ public:
     /** Forgets the write position without touching the storage (the owner has zeroed it). */
     void rewind() noexcept { pos = 0; }
     void push (float x) noexcept { pos = (pos + 1) & mask; ptr[static_cast<size_t> (pos)] = x; }
+    /** Exact integer delay read (`d` samples ago, d >= 0). */
+    float readInt (int d) const noexcept
+    {
+        return ptr[static_cast<size_t> ((pos - d) & mask)];
+    }
     /** The sample written `d` samples ago (d >= 0, fractional). */
     float read (float d) const noexcept
     {
@@ -113,8 +118,9 @@ public:
         const float y0 = ptr[static_cast<size_t> ((pos - i + 1) & mask)], y1 = ptr[static_cast<size_t> ((pos - i) & mask)];
         const float y2 = ptr[static_cast<size_t> ((pos - i - 1) & mask)], y3 = ptr[static_cast<size_t> ((pos - i - 2) & mask)];
         // nodes at -1, 0, 1, 2 around y1
-        const float c0 = -t * (t - 1.0f) * (t - 2.0f) * (1.0f / 6.0f), c1 = (t + 1.0f) * (t - 1.0f) * (t - 2.0f) * 0.5f,
-                    c2 = -(t + 1.0f) * t * (t - 2.0f) * 0.5f, c3 = (t + 1.0f) * t * (t - 1.0f) * (1.0f / 6.0f);
+        const float tm1 = t - 1.0f, tm2 = t - 2.0f, tp1 = t + 1.0f;
+        const float c0 = -t * tm1 * tm2 * (1.0f / 6.0f), c1 = tp1 * tm1 * tm2 * 0.5f,
+                    c2 = -tp1 * t * tm2 * 0.5f, c3 = tp1 * t * tm1 * (1.0f / 6.0f);
         return c0 * y0 + c1 * y1 + c2 * y2 + c3 * y3;
     }
     /** The split of a delay time for the 8 point Lagrange read, with its eight weights (the weights depend on the fraction only: a caller whose time did not change keeps them). */
@@ -259,7 +265,7 @@ struct OnePole
     float y = 0.0f;
     void reset() noexcept { y = 0.0f; }
     float process (float x, float a) noexcept { y += a * (x - y); y = flushDenormal (y); return y; }
-    static float coefficient (float hz, double sr) noexcept { return 1.0f - std::exp (-kTwoPif * std::min (hz, static_cast<float> (sr) * 0.45f) / static_cast<float> (sr)); }
+    static float coefficient (float hz, double sr) noexcept { const float srf = static_cast<float> (sr); return 1.0f - std::exp (-kTwoPif * std::min (hz, srf * 0.45f) / srf); }
 };
 
 /** RBJ biquad (direct form 2 transposed). */
@@ -287,7 +293,7 @@ struct Biquad
         const float cs = std::cos (w0), sn = std::sin (w0);
         const float alpha = sn / (2.0f * std::max (q, 0.05f));
         // the amplitude of the gain types only (the power of ten of a low pass, high pass, notch or all pass was computed and not used)
-        const float A = (type == peak || type == lowShelf || type == highShelf) ? std::pow (10.0f, gainDb / 40.0f) : 1.0f;
+        const float A = ((type == peak || type == lowShelf || type == highShelf) && gainDb != 0.0f) ? std::pow (10.0f, gainDb * 0.025f) : 1.0f;
         switch (type)
         {
             case lowpass: set ((1 - cs) / 2, 1 - cs, (1 - cs) / 2, 1 + alpha, -2 * cs, 1 - alpha); break;

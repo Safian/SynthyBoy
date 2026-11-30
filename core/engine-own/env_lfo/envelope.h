@@ -31,7 +31,7 @@ struct EnvSettings
     {
         if (!dens)
             return powerShape (x, curve);
-        if (std::fabs (curve) < 1.0e-4f)
+        if (den == 0.0f) // fillDens () already tested |curve| < 1e-4
             return x;
         return std::expm1 (curve * x) / den;
     }
@@ -154,7 +154,10 @@ public:
                         break;
                     }
                     pos += left;
-                    value = lerp (startLevel, 1.0f, s.shape (static_cast<float> (pos / s.attack), s.attackCurve, s.attackDen));
+                    if (s.dens && startLevel == 1.0f && std::fabs (s.attackCurve) <= 80.0f)
+                        value = 1.0f;
+                    else
+                        value = lerp (startLevel, 1.0f, s.shape (static_cast<float> (pos / s.attack), s.attackCurve, s.attackDen));
                     return value;
                 case Stage::hold:
                     if (!(s.hold > 0.0f) || pos + left >= s.hold)
@@ -195,7 +198,10 @@ public:
                         return value;
                     }
                     pos += left;
-                    value = releaseFrom * (1.0f - s.shape (static_cast<float> (pos / s.release), s.releaseCurve, s.releaseDen));
+                    if (s.dens && releaseFrom == 0.0f && std::fabs (s.releaseCurve) <= 80.0f)
+                        value = releaseFrom;
+                    else
+                        value = releaseFrom * (1.0f - s.shape (static_cast<float> (pos / s.release), s.releaseCurve, s.releaseDen));
                     return value;
             }
         }
@@ -205,6 +211,8 @@ public:
     void kill() noexcept
     {
         stage = Stage::done;
+        gate = false;
+        pos = 0.0;
         value = 0.0f;
     }
 

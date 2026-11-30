@@ -59,7 +59,7 @@ bool FxWorker::submit (Fn fn, void* ctx) noexcept
 void FxWorker::loop()
 {
     runHelperThreadStartHook ("sb-fx-job");   // the shell's scheduling class and cores, not those of the thread that first used a Convolve (dsp/helper_thread.h)
-    while (!stop.load())
+    while (!stop.load (std::memory_order_acquire))
     {
         // a submit () that comes while the jobs are being run sets the flag again, so the wait below returns at once: no wake-up is lost, and nothing wakes the thread when there is no work
         for (auto& j : jobs)
@@ -68,7 +68,7 @@ void FxWorker::loop()
                 j.fn (j.ctx);
                 j.state.store (0, std::memory_order_release);
             }
-        if (stop.load())
+        if (stop.load (std::memory_order_acquire))
             break;
         wake.wait();
     }
@@ -78,7 +78,19 @@ namespace
 {
 int K (const char* key) noexcept { return findParamIndex (hashKey (key)); }
 
-constexpr float kDivisionBeats[13] = { 0.0f, 128.0f, 64.0f, 32.0f, 16.0f, 8.0f, 4.0f, 2.0f, 1.0f, 0.5f, 0.25f, 0.125f, 0.0625f };
+// Exact power-of-two reciprocals of { 0, 128 .. 0.0625 } (bit-identical to dividing by beats).
+constexpr float kInvDivisionBeats[13] = { 0.0f, 1.0f / 128.0f, 1.0f / 64.0f, 1.0f / 32.0f, 1.0f / 16.0f, 0.125f, 0.25f, 0.5f, 1.0f, 2.0f, 4.0f, 8.0f, 16.0f };
+// Exact power-of-two beats for delay/bode/convolve divisions 0 .. 8 (16 / 2^i).
+constexpr float kDelayDivBeats[9] = { 16.0f, 8.0f, 4.0f, 2.0f, 1.0f, 0.5f, 0.25f, 0.125f, 0.0625f };
+
+inline float delayDivisionBeats (const float* base, int idx) noexcept
+{
+    if (idx < 0)
+        return 1.0f;
+    const float v = std::clamp (base[idx], 0.0f, 8.0f);
+    const int iv = static_cast<int> (v);
+    return (static_cast<float> (iv) == v) ? kDelayDivBeats[iv] : 16.0f / std::exp2 (v);
+}
 
 float V (const float* base, const float* delta, int idx) noexcept { return fxValue (base, delta, idx); }
 float pct (const float* base, const float* delta, int idx) noexcept { return fxValue (base, delta, idx) * 0.01f; }
@@ -115,9 +127,9 @@ float lfoRate (const float* base, const float* delta, int rateIdx, int syncIdx, 
     const int sync = choice (base, syncIdx);
     if (sync == 0)
         return V (base, delta, rateIdx);
-    const float beats = kDivisionBeats[std::clamp (choice (base, divIdx), 0, 12)];
-    const float r = beats > 0.0f ? static_cast<float> (bpm / 60.0) / beats : 0.0f;
-    return sync == 2 ? r / 1.5f : (sync == 3 ? r * 1.5f : r);
+    const float invBeats = kInvDivisionBeats[std::clamp (choice (base, divIdx), 0, 12)];
+    const float r = invBeats > 0.0f ? static_cast<float> (bpm / 60.0) * invBeats : 0.0f;
+    return sync == 2 ? r * (1.0f / 1.5f) : (sync == 3 ? r * 1.5f : r);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------- chorus
@@ -241,9 +253,9 @@ public:
         {
             // 9 divisions from 4 bars to 1/64 note: beats = 16 / 2^i
             const float sc = s == 2 ? 1.5f : (s == 3 ? 2.0f / 3.0f : 1.0f);
-            const float spb = 60.0f / static_cast<float> (f.bpm);
-            p.timeL = 16.0f / std::exp2 (std::clamp (b[division], 0.0f, 8.0f)) * spb * sc;
-            p.timeR = 16.0f / std::exp2 (std::clamp (b[division2], 0.0f, 8.0f)) * spb * sc;
+            const float spb = 60.0f / static_cast<float> (std::max (f.bpm, 1.0));
+            p.timeL = delayDivisionBeats (b, division) * spb * sc;
+            p.timeR = delayDivisionBeats (b, division2) * spb * sc;
         }
         p.cutoff = V (b, d, cutoff);
         p.spread = clamp01 (pct (b, d, spread));
@@ -279,8 +291,9 @@ public:
         p.driveDb = V (b, d, drive);
         p.mix = wetMix (clamp01 (pct (b, d, mix)));
         p.order = choice (b, order);
-        const float kt = keytrack >= 0 ? pct (b, d, keytrack) : 0.0f;
-        p.cutoff = V (b, d, cutoff) * std::exp2 (kt * (f.lastNote - 60.0f) * (1.0f / 12.0f));
+        const float cutRaw = V (b, d, cutoff);
+        const float kt = (p.order != 0 && keytrack >= 0) ? pct (b, d, keytrack) : 0.0f;
+        p.cutoff = (kt != 0.0f && f.lastNote != 60.0f) ? cutRaw * std::exp2 (kt * (f.lastNote - 60.0f) * (1.0f / 12.0f)) : cutRaw;
         p.resonance = clamp01 (pct (b, d, res));
         p.blend = clamp01 (pct (b, d, blend)) * 2.0f;
         p.os2 = f.distOs2;
@@ -377,6 +390,8 @@ public:
     {
         FilterSettings s;
         s.noSmoothing = f.noSmoothing;
+        s.fast = f.lowCost;
+        s.scalarOnly = f.scalarLoops;
         s.model = choice (b, model);
         s.style = choice (b, style);
         s.cutoffHz = V (b, d, cutoff);
@@ -399,8 +414,9 @@ public:
         s.formantSpread = pct (b, d, formantSpread);
         s.formantTranspose = V (b, d, formantTranspose);
         s.resonance = pct (b, d, res);
-        s.drive = V (b, d, drive) * (1.0f / 20.0f);
-        s.driveDb = V (b, d, drive); // the classic models (0 .. 7) read the drive in dB (the voice filters set both); it was left at 0 here, so the drive of the FX filter did nothing for them
+        const float drvDb = V (b, d, drive);
+        s.drive = drvDb * (1.0f / 20.0f);
+        s.driveDb = drvDb; // the classic models (0 .. 7) read the drive in dB (the voice filters set both)
         s.blend = pct (b, d, blend);
         s.mix = 1.0f;
         s.var = pct (b, d, var);
@@ -410,11 +426,23 @@ public:
     void run (float* l, float* r, int n) noexcept override
     {
         float wl[kControlPeriod], wr[kControlPeriod];
-        fx.process (l, r, wl, wr, n);
-        for (int i = 0; i < n; ++i) // the filters mix linearly (document 06, 1)
+        const int t0Base = callOffset();
+        for (int pos = 0; pos < n;)
         {
-            l[i] = l[i] + (wl[i] - l[i]) * wetGain;
-            r[i] = r[i] + (wr[i] - r[i]) * wetGain;
+            const int chunk = std::min (n - pos, kControlPeriod);
+            fx.process (l + pos, r + pos, wl, wr, chunk, (t0Base + pos) % kControlPeriod);
+            if (wetGain == 1.0f)
+            {
+                std::copy (wl, wl + chunk, l + pos);
+                std::copy (wr, wr + chunk, r + pos);
+            }
+            else
+                for (int i = 0; i < chunk; ++i) // the filters mix linearly (document 06, 1)
+                {
+                    l[pos + i] = l[pos + i] + (wl[i] - l[pos + i]) * wetGain;
+                    r[pos + i] = r[pos + i] + (wr[i] - r[pos + i]) * wetGain;
+                }
+            pos += chunk;
         }
     }
 
@@ -701,7 +729,7 @@ public:
         p.bpm = s != 0;
         p.tempoBpm = f.bpm;
         p.delay = V (b, d, delay) * 0.001f;
-        p.delayBeats = 16.0 / std::exp2 (std::clamp (b[division], 0.0f, 8.0f)) * (s == 2 ? 1.5 : (s == 3 ? 2.0 / 3.0 : 1.0));
+        p.delayBeats = static_cast<double> (delayDivisionBeats (b, division)) * (s == 2 ? 1.5 : (s == 3 ? 2.0 / 3.0 : 1.0));
         p.feedback = clamp01 (pct (b, d, feed)) * 0.95f;
         p.balance = std::clamp (pct (b, d, balance), -1.0f, 1.0f);
         p.blur = clamp01 (pct (b, d, blur));
@@ -751,7 +779,7 @@ public:
     ~ConvolveModule() override
     {
         while (jobBusy.load (std::memory_order_acquire) != 0 || specBusy.load (std::memory_order_acquire) != 0)
-            std::this_thread::yield();
+            std::this_thread::sleep_for (std::chrono::microseconds (200));
         delete ready.exchange (nullptr);
         delete retired.exchange (nullptr);
         delete retiredLate.exchange (nullptr);
@@ -761,7 +789,7 @@ public:
     void prepare (double sr) override
     {
         while (jobBusy.load (std::memory_order_acquire) != 0 || specBusy.load (std::memory_order_acquire) != 0)
-            std::this_thread::yield();
+            std::this_thread::sleep_for (std::chrono::microseconds (200));
         sampleRate = sr;
         block = kControlPeriod;
         specReady.store (false);
@@ -771,6 +799,8 @@ public:
         weights = makeup::BandWeights();
         keyCache = KeyCache();
         delete ready.exchange (nullptr);
+        delete retired.exchange (nullptr);
+        delete retiredLate.exchange (nullptr);
         delete active;
         active = nullptr;
         builtKey = Key();
@@ -796,7 +826,7 @@ public:
         live.bpm = s != 0;
         live.tempoBpm = f.bpm;
         live.preDelay = V (b, d, predelay) * 0.001f;
-        live.preDelayBeats = 16.0 / std::exp2 (std::clamp (b[division], 0.0f, 8.0f)) * (s == 2 ? 1.5 : (s == 3 ? 2.0 / 3.0 : 1.0));
+        live.preDelayBeats = static_cast<double> (delayDivisionBeats (b, division)) * (s == 2 ? 1.5 : (s == 3 ? 2.0 / 3.0 : 1.0));
         if (jobBusy.load (std::memory_order_acquire) == 0)
         {
             // Consume the completed job before reusing its key. A refused submission has no ready result
@@ -863,7 +893,7 @@ public:
         const int s = choice (b, sync);
         double delay = V (b, d, predelay) * 0.001;
         if (s != 0 && f.bpm > 10.0)
-            delay = 16.0 / std::exp2 (std::clamp (b[division], 0.0f, 8.0f)) * (s == 2 ? 1.5 : (s == 3 ? 2.0 / 3.0 : 1.0)) * (60.0 / f.bpm);
+            delay = static_cast<double> (delayDivisionBeats (b, division)) * (s == 2 ? 1.5 : (s == 3 ? 2.0 / 3.0 : 1.0)) * (60.0 / f.bpm);
         sh.delaySeconds = static_cast<float> (std::clamp (delay, 0.0, 2.0));
         const float mixNow = clamp01 (pct (b, d, mix));
         SpecCache& c = specCache;
@@ -897,15 +927,20 @@ public:
     {
         if (!present || active == nullptr)
             return;
-        float wl[kControlPeriod], wr[kControlPeriod];
-        std::copy (l, l + n, wl);
-        std::copy (r, r + n, wr);
-        active->process (wl, wr, n);
         const MixGains mg (live.mix);
-        for (int i = 0; i < n; ++i)
+        float wl[kControlPeriod], wr[kControlPeriod];
+        for (int pos = 0; pos < n;)
         {
-            l[i] = mg.apply (l[i], wl[i]);
-            r[i] = mg.apply (r[i], wr[i]);
+            const int chunk = std::min (n - pos, kControlPeriod);
+            std::copy (l + pos, l + pos + chunk, wl);
+            std::copy (r + pos, r + pos + chunk, wr);
+            active->process (wl, wr, chunk);
+            for (int i = 0; i < chunk; ++i)
+            {
+                l[pos + i] = mg.apply (l[pos + i], wl[i]);
+                r[pos + i] = mg.apply (r[pos + i], wr[i]);
+            }
+            pos += chunk;
         }
     }
 
@@ -1003,9 +1038,12 @@ private:
         active = fresh;
         builtKey = job.key;
         // the old convolver is freed by the next build job (on the helper thread)
-        fx::Convolve* prev = retired.exchange (old, std::memory_order_acq_rel);
-        if (prev != nullptr)
-            retiredLate.store (prev, std::memory_order_release);
+        if (old != nullptr)
+        {
+            fx::Convolve* prev = retired.exchange (old, std::memory_order_acq_rel);
+            if (prev != nullptr)
+                retiredLate.store (prev, std::memory_order_release);
+        }
     }
     void startBuild (const FxFrame& f, const Key& k) noexcept
     {

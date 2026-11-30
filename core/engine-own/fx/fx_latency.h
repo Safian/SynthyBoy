@@ -28,28 +28,39 @@ public:
     }
     void clear() noexcept
     {
+        if (!dirty)
+            return;
         bufL.fill (0.0f);
         bufR.fill (0.0f);
+        pos = 0;
+        dirty = false;
     }
     int get() const noexcept { return delay; }
     void process (float* l, float* r, int n) noexcept
     {
         if (delay == 0)
             return;
+        dirty = true;
+        int p = pos;
+        const int d = delay;
         for (int i = 0; i < n; ++i)
         {
-            bufL[static_cast<size_t> (pos & kMask)] = l[i];
-            bufR[static_cast<size_t> (pos & kMask)] = r[i];
-            l[i] = bufL[static_cast<size_t> ((pos - delay) & kMask)];
-            r[i] = bufR[static_cast<size_t> ((pos - delay) & kMask)];
-            ++pos;
+            const size_t wi = static_cast<size_t> (p & kMask);
+            const size_t ri = static_cast<size_t> ((p - d) & kMask);
+            bufL[wi] = l[i];
+            bufR[wi] = r[i];
+            l[i] = bufL[ri];
+            r[i] = bufR[ri];
+            p = (p + 1) & kMask; // never overflows signed int on multi-hour uptime
         }
+        pos = p;
     }
 
 private:
     static constexpr int kMask = 511;
     std::array<float, 512> bufL {}, bufR {};
     int delay = 0, pos = 0;
+    bool dirty = false;
 };
 
 /** The latencies of the paths of the mixer and the delays that line them up (document 06, 11). All values are integer samples of the chain rate. */

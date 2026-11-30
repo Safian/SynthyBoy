@@ -88,9 +88,9 @@ inline void mulRampScalar (float* d, const float* g, int n) noexcept
 #if SB_NEON
 inline float32x4_t ramp4 (int t0, int k0, float invP) noexcept
 {
-    const int32_t base = t0 + k0 + 1;
-    const int32_t idx[4] = { base, base + 1, base + 2, base + 3 };
-    return vmulq_f32 (vcvtq_f32_s32 (vld1q_s32 (idx)), vdupq_n_f32 (invP));
+    static constexpr int32_t kIota[4] = { 0, 1, 2, 3 };
+    const int32x4_t idx = vaddq_s32 (vdupq_n_s32 (t0 + k0 + 1), vld1q_s32 (kIota));
+    return vmulq_f32 (vcvtq_f32_s32 (idx), vdupq_n_f32 (invP));
 }
 /** a + (b - a) * t */
 inline float32x4_t lerp4 (float32x4_t a, float32x4_t b, float32x4_t t) noexcept
@@ -102,15 +102,32 @@ inline float32x4_t lerp4 (float32x4_t a, float32x4_t b, float32x4_t t) noexcept
 /** out[k] = a + (b - a) * ((t0 + k + 1) * invP) */
 inline void rampLerp (float* out, float a, float b, int t0, int n, float invP) noexcept
 {
+    if (a == b && std::isfinite (a) && std::isfinite (invP))
+    {
+        const float c = a + 0.0f; // bit-identical to a + (a - a) * t even when a is -0.0f
+        int k = 0;
+#if SB_NEON
+        const float32x4_t vc = vdupq_n_f32 (c);
+        for (; k + 4 <= n; k += 4)
+            vst1q_f32 (out + k, vc);
+#endif
+        for (; k < n; ++k)
+            out[k] = c;
+        return;
+    }
     int k = 0;
 #if SB_NEON
-    // the lane offsets stay in a register for the whole loop: ramp4 () builds its four integers on the stack and loads them as one vector, a 128 bit load from two pending 64 bit
-    // stores that cannot be forwarded (CPU-REVIEW-VOICE-MOD.md V2). The same integers t0 + k + 1 + lane, the same conversion and multiply as ramp4 ().
-    static const int32_t kIota[4] = { 0, 1, 2, 3 };
-    const int32x4_t iota = vld1q_s32 (kIota);
-    const float32x4_t va = vdupq_n_f32 (a), vb = vdupq_n_f32 (b), vInvP = vdupq_n_f32 (invP);
+    // Keep the running lane index and (b - a) in registers for the whole loop (no per-iteration vsub or stack store-forwarding stall).
+    static constexpr int32_t kIota[4] = { 0, 1, 2, 3 };
+    int32x4_t vidx = vaddq_s32 (vdupq_n_s32 (t0 + 1), vld1q_s32 (kIota));
+    const int32x4_t vfour = vdupq_n_s32 (4);
+    const float32x4_t va = vdupq_n_f32 (a), vdiff = vsubq_f32 (vdupq_n_f32 (b), va), vInvP = vdupq_n_f32 (invP);
     for (; k + 4 <= n; k += 4)
-        vst1q_f32 (out + k, lerp4 (va, vb, vmulq_f32 (vcvtq_f32_s32 (vaddq_s32 (vdupq_n_s32 (t0 + k + 1), iota)), vInvP)));
+    {
+        const float32x4_t t = vmulq_f32 (vcvtq_f32_s32 (vidx), vInvP);
+        vidx = vaddq_s32 (vidx, vfour);
+        vst1q_f32 (out + k, vaddq_f32 (va, vmulq_f32 (vdiff, t)));
+    }
 #endif
     for (; k < n; ++k)
         out[k] = a + (b - a) * (static_cast<float> (t0 + k + 1) * invP);

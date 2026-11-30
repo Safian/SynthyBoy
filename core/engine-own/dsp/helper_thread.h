@@ -66,21 +66,32 @@ public:
     }
 
 private:
-    std::atomic<uint32_t> word { 0u };
+    alignas(64) std::atomic<uint32_t> word { 0u }; // own cache line: avoids false sharing between audio thread notify () and adjacent buffers
     static_assert (sizeof (std::atomic<uint32_t>) == sizeof (uint32_t) && std::atomic<uint32_t>::is_always_lock_free, "the wake word");
 #if defined(__linux__)
+ #if !defined(SYS_futex) && defined(SYS_futex_time64)
+  #define SB_SYS_FUTEX SYS_futex_time64
+ #else
+  #define SB_SYS_FUTEX SYS_futex
+ #endif
     void osWake() noexcept
     {
-        (void) ::syscall (SYS_futex, reinterpret_cast<uint32_t*> (&word), FUTEX_WAKE_PRIVATE, 1, nullptr, nullptr, 0);
+        (void) ::syscall (SB_SYS_FUTEX, reinterpret_cast<uint32_t*> (&word), FUTEX_WAKE_PRIVATE, 1, nullptr, nullptr, 0);
     }
     void osWait() noexcept
     {
-        (void) ::syscall (SYS_futex, reinterpret_cast<uint32_t*> (&word), FUTEX_WAIT_PRIVATE, 2u, nullptr, nullptr, 0); // EAGAIN, EINTR: the caller looks at the word again
+        (void) ::syscall (SB_SYS_FUTEX, reinterpret_cast<uint32_t*> (&word), FUTEX_WAIT_PRIVATE, 2u, nullptr, nullptr, 0); // EAGAIN, EINTR: the caller looks at the word again
     }
+ #undef SB_SYS_FUTEX
 #elif defined(__APPLE__)
     dispatch_semaphore_t sem = dispatch_semaphore_create (0);
 public:
-    ~WakeSignal() { dispatch_release (sem); }   // signal and wait are paired one to one, so the count is back at 0 and the release does not trap
+    ~WakeSignal()
+    {
+ #if !defined(__has_feature) || !__has_feature(objc_arc)
+        dispatch_release (sem); // signal and wait are paired one to one, so the count is back at 0 and the release does not trap
+ #endif
+    }
 private:
     void osWake() noexcept { dispatch_semaphore_signal (sem); }
     void osWait() noexcept { dispatch_semaphore_wait (sem, DISPATCH_TIME_FOREVER); }

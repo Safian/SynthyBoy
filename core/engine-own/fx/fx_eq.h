@@ -71,16 +71,32 @@ public:
         const bool mid2On = p.mid2.mode != 0;
         if (p.law == 0)
         {
-            for (int c = 0; c < 2; ++c)
-                for (int i = 0; i < n; ++i)
+            // Band-by-band with state & coefficients held in local registers (avoids aliasing reloads against io[c] and 8 FP divides/sample).
+            for (int b = 0; b < 4; ++b)
+            {
+                if (b == 2 && !mid2On)
+                    continue;
+                for (int c = 0; c < 2; ++c)
                 {
-                    float x = io[c][i];
-                    x = svfProcess (svf[c][0], x);
-                    x = svfProcess (svf[c][1], x);
-                    if (mid2On)
-                        x = svfProcess (svf[c][2], x);
-                    io[c][i] = svfProcess (svf[c][3], x);
+                    Sv& s = svf[c][b];
+                    const float g = s.g, R = s.R, invDen = s.invDen, wl = s.wl, wb = s.wb, wh = s.wh;
+                    float ic1 = s.ic1, ic2 = s.ic2;
+                    float* const x = io[c];
+                    for (int i = 0; i < n; ++i)
+                    {
+                        const float u = x[i];
+                        const float v3 = u - ic2;
+                        const float v1 = (ic1 + g * v3) * invDen;
+                        const float v2 = ic2 + g * v1;
+                        ic1 = flushDenormal (2.0f * v1 - ic1);
+                        ic2 = flushDenormal (2.0f * v2 - ic2);
+                        const float hp = u - R * v1 - v2;
+                        x[i] = wh * hp + wb * v1 + wl * v2;
+                    }
+                    s.ic1 = ic1;
+                    s.ic2 = ic2;
                 }
+            }
             return;
         }
         const float invP = 1.0f / static_cast<float> (std::max (period, 1));
@@ -97,14 +113,18 @@ public:
                 for (int c = 0; c < 2; ++c)
                 {
                     Biquad& q = bq[c][b];
+                    float z1 = q.z1, z2 = q.z2;
                     float* const x = io[c];
                     for (int i = 0; i < n; ++i)
                     {
-                        const float y = c0 * x[i] + q.z1;
-                        q.z1 = flushDenormal (c1 * x[i] - c3 * y + q.z2);
-                        q.z2 = flushDenormal (c2 * x[i] - c4 * y);
+                        const float xi = x[i];
+                        const float y = c0 * xi + z1;
+                        z1 = flushDenormal (c1 * xi - c3 * y + z2);
+                        z2 = flushDenormal (c2 * xi - c4 * y);
                         x[i] = y;
                     }
+                    q.z1 = z1;
+                    q.z2 = z2;
                 }
                 continue;
             }
@@ -136,7 +156,7 @@ private:
     /** One section of the Digital state variable filter of document 05 section 2, in its simple form (no limiter, no drive compensation), with the output weights. */
     struct Sv
     {
-        float g = 0.1f, R = 1.0f, wl = 1.0f, wb = 0.0f, wh = 0.0f, ic1 = 0.0f, ic2 = 0.0f;
+        float g = 0.1f, R = 1.0f, invDen = 1.0f / (1.0f + 0.1f + 0.01f), wl = 1.0f, wb = 0.0f, wh = 0.0f, ic1 = 0.0f, ic2 = 0.0f;
     };
     /** The inputs of a band design, compared by their bits: a design that was made for the same inputs is not made again (pow, tan, sin, cos, sqrt per band and control period). */
     struct DesignKey
@@ -170,7 +190,6 @@ private:
         svfKey[band].store (kind, b);
         const float r = clamp01 (b.res);
         const float Q = 0.5f + 15.5f * r * r * r, R = 1.0f / Q;
-        const float A = std::pow (10.0f, std::clamp (b.gainDb, -24.0f, 24.0f) * 0.05f);
         float hz = std::max (b.hz, 1.0f);
         float blend = 0.0f;
         float wl = 1.0f, wb = 0.0f, wh = 0.0f;
@@ -185,34 +204,27 @@ private:
         }
         if (kind == kLowShelf || kind == kHighShelf || kind == kBell)
         {
+            const float clampedDb = std::clamp (b.gainDb, -24.0f, 24.0f);
+            const float A = clampedDb == 0.0f ? 1.0f : std::pow (10.0f, clampedDb * 0.05f);
+            const float sqA = clampedDb == 0.0f ? 1.0f : std::sqrt (A);
             wl = lerp (A, 1.0f, std::clamp (blend + 1.0f, 0.0f, 1.0f));
             wh = lerp (1.0f, A, std::clamp (blend, 0.0f, 1.0f));
-            wb = R * std::sqrt (A) * lerp (1.0f, std::sqrt (A), 1.0f - blend * blend);
+            wb = R * sqA * lerp (1.0f, sqA, 1.0f - blend * blend);
             // (document 06 5 / 05 2.1 state a corner shift of 3 b log2 A semitones; the measured vectors E3 and E4 match the response WITHOUT it, see QUESTIONS.md)
         }
-        Sv& s0 = svf[0][band];
         const float nyq = static_cast<float> (sampleRate);
         const float g = std::tan (kPif * std::min (hz / nyq, 0.499f));
+        const float invDen = 1.0f / (1.0f + g * R + g * g);
         for (int c = 0; c < 2; ++c)
         {
             Sv& s = svf[c][band];
             s.g = g;
             s.R = R;
+            s.invDen = invDen;
             s.wl = wl;
             s.wb = wb;
             s.wh = wh;
         }
-        (void) s0;
-    }
-    static float svfProcess (Sv& s, float u) noexcept
-    {
-        const float v3 = u - s.ic2;
-        const float v1 = (s.ic1 + s.g * v3) / (1.0f + s.g * s.R + s.g * s.g);
-        const float v2 = s.ic2 + s.g * v1;
-        s.ic1 = flushDenormal (2.0f * v1 - s.ic1);
-        s.ic2 = flushDenormal (2.0f * v2 - s.ic2);
-        const float hp = u - s.R * v1 - v2;
-        return s.wh * hp + s.wb * v1 + s.wl * v2;
     }
     void designRbj (int band, Biquad::Type type, const Band& b, bool shelf) noexcept
     {

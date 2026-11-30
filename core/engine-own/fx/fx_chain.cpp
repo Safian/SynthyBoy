@@ -51,9 +51,31 @@ FxIndex build()
 
 bool finiteBlock (const float* l, const float* r, int n) noexcept
 {
-    for (int i = 0; i < n; ++i)
-        if (!std::isfinite (l[i]) || !std::isfinite (r[i]))
+    int i = 0;
+#if SB_PEAK_NEON
+    if (n >= 4)
+    {
+        const uint32x4_t expMask = vdupq_n_u32 (0x7f800000u);
+        uint32x4_t bad = vdupq_n_u32 (0u);
+        for (; i + 4 <= n; i += 4)
+        {
+            const uint32x4_t el = vandq_u32 (vreinterpretq_u32_f32 (vld1q_f32 (l + i)), expMask);
+            const uint32x4_t er = vandq_u32 (vreinterpretq_u32_f32 (vld1q_f32 (r + i)), expMask);
+            bad = vorrq_u32 (bad, vorrq_u32 (vceqq_u32 (el, expMask), vceqq_u32 (er, expMask)));
+        }
+        const uint32x2_t any = vorr_u32 (vget_low_u32 (bad), vget_high_u32 (bad));
+        if ((vget_lane_u32 (any, 0) | vget_lane_u32 (any, 1)) != 0u)
             return false;
+    }
+#endif
+    for (; i < n; ++i)
+    {
+        uint32_t ul, ur;
+        std::memcpy (&ul, l + i, 4);
+        std::memcpy (&ur, r + i, 4);
+        if ((ul & 0x7f800000u) == 0x7f800000u || (ur & 0x7f800000u) == 0x7f800000u)
+            return false;
+    }
     return true;
 }
 } // namespace
@@ -154,8 +176,11 @@ void FxPool::typeChanged (int slot, int type)
         }
     }
     s.handedOver = m != nullptr;
-    FxModule* old = s.pending.exchange (m.release(), std::memory_order_acq_rel);
+    // Drain any unconsumed pending module and publish pendingType BEFORE storing the new pending pointer
+    // so the audio thread's pending.exchange() never observes a stale pendingType.
+    delete s.pending.exchange (nullptr, std::memory_order_acq_rel);
     s.pendingType.store (type, std::memory_order_release);
+    FxModule* old = s.pending.exchange (m.release(), std::memory_order_acq_rel);
     delete old;
 }
 
@@ -165,8 +190,8 @@ void FxPool::resetAll() noexcept
     {
         if (s.cur != nullptr)
             s.cur->reset();
-        if (s.from != nullptr)
-            s.from->reset();
+        if (s.from != nullptr && s.from != s.cur)
+            retire (s, s.from); // do not leak an outgoing crossfade module on reset/silence
         s.fading = false;
         s.from = nullptr;
         s.running = nullptr;
@@ -208,6 +233,7 @@ void FxChain::reset() noexcept
     for (auto& d : dlLmh) { d.set (0); d.clear(); }
     for (auto& d : dlMs) { d.set (0); d.clear(); }
     idleSettled = 0;
+    quietRun = 0;
     derivedSettled = 0;
     derivedKeyValid = false;
     latencyKeyValid = false;
@@ -300,10 +326,12 @@ void FxChain::configureSlot (int s, const float* base, const float* delta, const
     {
         // the parameters: the plain values of the source keys from the normalised p01 .. p24 (the modulation is added in the normalised domain)
         const FxTypeDescriptor& d = fxTypeDescriptor (typeKey);
+        const ParamInfo* const ptbl = paramTable();
         for (int k = 0; k < d.count; ++k)
         {
             const int pk = keys.p[k];
-            const float norm = clamp01 (modulatedValue (paramTable()[static_cast<size_t> (pk)], destLawOf (static_cast<size_t> (pk)), base[pk], delta != nullptr ? delta[pk] : 0.0f));
+            const float dval = delta != nullptr ? delta[pk] : 0.0f;
+            const float norm = clamp01 (dval == 0.0f ? base[pk] : modulatedValue (ptbl[static_cast<size_t> (pk)], destLawOf (static_cast<size_t> (pk)), base[pk], dval));
             vbase[static_cast<size_t> (d.source[k])] = fxInstancePlain (typeKey, k, norm);
         }
         if (sl.running != nullptr)
@@ -421,13 +449,11 @@ void FxChain::update (const float* base, const float* delta, const FxFrame& fram
     const bool keySame = derivedKeyValid && key == derivedKey;
     if (!legacy && inputsSame && keySame && derivedSettled >= 2 && !derivedBusy && (pool == nullptr || !pool->anyPending()))
     {
+        FxFrame f = frame;
+        f.sampleRate = sr;
         for (int m = 0; m < kNumFxModules; ++m)
             if (on[m])
-            {
-                FxFrame f = frame;
-                f.sampleRate = sr;
                 inst[m]->update (f, base, delta);
-            }
         // what the modules report is not part of the derivation (a latency can follow the content or the quality), so it is compared here: the engine derives the latency plan again only when it moved
         const bool latencyMoved = refreshLatencyKey();
         configured = latencyMoved || !latencyKeyOn;
@@ -523,6 +549,8 @@ void FxChain::update (const float* base, const float* delta, const FxFrame& fram
         }
     }
     // modules: configure the ones that are on (a module that was off starts clean and fades in over one period)
+    FxFrame modFrame = frame;
+    modFrame.sampleRate = sr;
     for (int m = 0; m < kNumFxModules; ++m)
     {
         if (on[m])
@@ -533,9 +561,7 @@ void FxChain::update (const float* base, const float* delta, const FxFrame& fram
                 inst[m]->clearLevel();
                 fadeIn[m] = true;
             }
-            FxFrame f = frame;
-            f.sampleRate = sr;
-            inst[m]->update (f, base, delta);
+            inst[m]->update (modFrame, base, delta);
         }
         prevOn[m] = on[m];
     }
@@ -738,12 +764,24 @@ void FxChain::runModule (int m, float* l, float* r, int n, int t0, int depth) no
     }
     if (levelGain[m] != 1.0f || levelGainPrev[m] != 1.0f)
     {
-        const float invP = 1.0f / static_cast<float> (period);
-        for (int i = 0; i < n; ++i)
+        if (levelGainPrev[m] == levelGain[m])
         {
-            const float g = lerp (levelGainPrev[m], levelGain[m], static_cast<float> (t0 + i + 1) * invP);
-            l[i] *= g;
-            r[i] *= g;
+            const float g = levelGain[m];
+            for (int i = 0; i < n; ++i)
+            {
+                l[i] *= g;
+                r[i] *= g;
+            }
+        }
+        else
+        {
+            const float invP = 1.0f / static_cast<float> (period);
+            for (int i = 0; i < n; ++i)
+            {
+                const float g = lerp (levelGainPrev[m], levelGain[m], static_cast<float> (t0 + i + 1) * invP);
+                l[i] *= g;
+                r[i] *= g;
+            }
         }
     }
 }
@@ -771,6 +809,15 @@ void FxChain::runMakeup (float prev, float now, float* l, float* r, int n, int t
     meter.accumulate (l, r, n); // the input of the gain: the program the effect would have seen
     if (prev == 1.0f && now == 1.0f)
         return;
+    if (prev == now)
+    {
+        for (int i = 0; i < n; ++i)
+        {
+            l[i] *= now;
+            r[i] *= now;
+        }
+        return;
+    }
     const float invP = 1.0f / static_cast<float> (period);
     for (int i = 0; i < n; ++i)
     {

@@ -69,6 +69,6 @@ double ownSectionClockCostNs() noexcept
         (void) sink2;
     }
     const uint64_t t1 = own::sections::nowNs();
-    return static_cast<double> (t1 - t0) / kN / 2.0 * 2.0; // two reads per scope
+    return static_cast<double> (t1 - t0) / static_cast<double> (kN); // two reads per scope
 }
 } // namespace synthyboy
