@@ -61,7 +61,11 @@ class NativeComponentReviewTest(unittest.TestCase):
             def record(image, path, *args, **kwargs):
                 saved.append(Path(path).name)
                 return original(image, path, *args, **kwargs)
-            with patch.object(Image.Image, "save", record):
+            original_filter0 = tune.save_png_filter0
+            def record_filter0(image, path, *args, **kwargs):
+                saved.append(Path(path).name)
+                return original_filter0(image, path, *args, **kwargs)
+            with patch.object(Image.Image, "save", record), patch.object(tune, "save_png_filter0", record_filter0):
                 definitions = tune.build_standalone_osc_tune_definitions(skins_dir=tmp)
             referenced = []
             for definition in definitions.values():
