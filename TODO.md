@@ -122,6 +122,8 @@
 - [ ] Memórialapok és tartalom: kell-e `mlock`, meddig marad az elavult tartalom (`page_faults:` sor, Key 61 startbudget-futások).
 - [ ] Kiadási képek: a végleges build után pár jó kép a főképernyőről XL-en és Key 61-en (`docs/release/`, az owner választ).
 - [ ] Az egy SOURCE-lista (típus + forrás egy legördülő, 2026-12-01) XL-ellenőrzése: Play Osc A és Osc A..D fejléc, 808 / 408 px-es mező (a forrásnév nagy, a típusnév kis felirat), három szint (TYPE / típusnév / kategória vagy mappa), a levélsor típust és forrást ír, a lépegetés semmit; a felirat-elrendezés (14 px-es típusnév a 40 px-es mező bal felső sarkában az Osc fejlécben) fényképpel kész; a Sub és a fájltípusok (root -> mappa -> fájl) is.
+- [ ] Lista adatkerék-léptetés (2026-12-01): nyitott lista alatt a kerék lépjen a levélsorokon (csoportokon és oldalakon át); kész = `hwctl` próba arról, hogyan ér a kerék a sorokhoz (a sorok `kFxDial` cellák, `acceptsHWFocus: "Yes"`, a plugin 0.5 alatti értéket eldob), utána a megvalósítás a közös listakódban.
+- [ ] Mezőnév a popup címsorában (2026-12-01): `WithName[<MEZŐ>]/Parameter 3871` megtartja-e a bezárási viselkedést (`replacementStrings`); kész = egy XL-fénykép, utána az opener-definíciók mezőnként; addig a cím `SELECT` (`docs/dsp-knowledge/skin-host-behaviour.md`).
 - [ ] A lista popup programozott bezárása levélsor után (2026-12-01): a plugin nem tudja (`docs/dsp-knowledge/skin-host-behaviour.md`, „Can the plugin close the list popup?"); kész = egy XL-próba, hogy a `Parameter 3871` értékének változtatása (a MenuOverlay kötése) bezárja-e a popupot, vagy egy `Focus Lost` az egyik levélsor-rétegen megtartja-e az írást; addig a levélsor alkalmaz és nyitva marad.
 
 ## Owner-döntésre vagy meghallgatásra váró

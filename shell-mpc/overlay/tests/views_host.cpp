@@ -1112,6 +1112,19 @@ int main()
             d.markOpenRows = true;
             cells.publish (inst, d, noopRow, noop, noop);
             check (inst.listState.rowCurrent[1] && ! inst.listState.rowCurrent[0] && inst.listState.rowOpensLevel[1], "list cells: markOpenRows marks the current row of a level list");
+            // a list opens on the page of its current leaf (7 rows a page): row 15 of 22 is on the third page, second row, marked
+            std::array<const char*, 22> many {};
+            many.fill ("Row");
+            NativeListCells paged;
+            NativeListCells::Data pd;
+            pd.header = "T";
+            pd.items = many.data();
+            pd.count = 22;
+            pd.current = 15;
+            paged.showRow (pd.current);
+            paged.publish (inst, pd, noopRow, noop, noop);
+            check (inst.listState.hasPrev && inst.listState.hasNext && inst.listState.rowCurrent[1] && ! inst.listState.rowCurrent[0] && ! inst.listState.rowOpensLevel[1],
+                   "list cells: the list opens on the page of the current leaf (row 15 of 22 -> page 3, second row marked), a single level has no arrows");
         }
         (void) nb::kListRows;
     }

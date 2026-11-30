@@ -170,6 +170,11 @@ Question (owner, 2026-12-01): a final row of the ONE source list should apply an
 - What the plugin does when the popup goes away (any way): the page markers return (`view >= 0` after they were hidden) or `kPopupOpenGuardMs` (1500 ms) passes without the popup ever hiding them, then `Controller::closePopupListLocked` ends the list session (`closePopupList` of the view). An early session end leaves the host popup open and empty, so the source list never ends its own session after a final row (the Play list does not close on the type change any more).
 - The final row writes `oscN.type` first and the source after it, in one call (no engine reset of the source on a type change: the engine keeps the table, the sample, the instrument and the Sub waveform of every type; checked in `core/src/osc_cycle.cpp` and `osc_ui.h`). A file is asked for in the same call, so the page shows "LOADING ..." and never the file of the old source.
 
+## The popup's title bar names the MenuOverlay handle (sources read 2026-12-01; nothing measured)
+
+- SDK `ui-reference.md` 7.2: `WithName[Label]/<h>` "replaces the parameter name shown by `Name` labels and overlays". The title bar of our popup shows `SELECT`, the name the plugin reports for the handle the `MenuOverlay` is bound to (`Parameter 3871`). Per-field titles would need either one popup definition per field name (the opener names the overlay in `additionalData`; the openers are shared definitions used by many fields, so each field would need its own opener definition) or a dynamic parameter name from the plugin (the host reads VST2 names when it builds the parameter list; no re-read is documented).
+- HYPOTHESIS, not measured: the closing behaviour (needs `replacementStrings` on the handle, see "The list popup") survives `WithName[...]/Parameter 3871`; the SDK says nothing about how `replacementStrings` keys match a modified handle. A probe on the XL would settle it (one popup with `WithName[TYPE]/Parameter 3871`, a tap beside it, one photo). Until then the title stays `SELECT` and the first row of the drawer names the field.
+
 ## The skin's `Parameter N` handle stops at 4096 (XL, 2026-11-29)
 
 - FACT (XL, firmware 3.10.1.12): a plugin that reports 4250 VST2 parameters loads and runs; the host reads every parameter (`getParameter`, name, display up to index 4249).
