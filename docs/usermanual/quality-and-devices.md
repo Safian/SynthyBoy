@@ -10,7 +10,7 @@ The hardware differences between generations reflect the available processing po
 
 | Feature / Setting | MPC XL (Gen 2) | MPC Key 61 | Practical Impact for Musicians |
 |---|---|---|---|
-| **CPU Architecture** | 64-bit AArch64 (8-core RK3588, audio runs on A76 cores @ 2.4 GHz) | 32-bit ARMv7 (Cortex-A17 @ 1.6 GHz) | The two devices have different voice and unison limits. |
+| **CPU Architecture** | 64-bit AArch64 (8-core RK3588; the clock of the audio cores to confirm) | 32-bit ARMv7 (the core and clock to confirm) | The two devices have different voice and unison limits. |
 | **Quality Profile** | `high,voices=16,control=economy` | `low,startbudget=900` | The XL runs the high engine tier; Key 61 runs the low engine tier. |
 | **Polyphony Cap** | **16 voices** | **8 voices** | Two-handed chords with sustain pedal steal voices earlier on Key 61. |
 | **Unison Voices** | Up to **16 unison voices** per oscillator | Capped at **3 unison voices** per oscillator | Supersaws and detuned pads are denser on XL, leaner on Key 61. |
@@ -87,7 +87,7 @@ In Sound Set Batch 2, several presets use the Convolve effect to add amplifier c
 
 ### 5. Presets Affected by the Unison Cap (3 Voices on Key 61 vs. Up to 16 on XL)
 
-Fourteen factory presets request between 4 and 7 unison voices per oscillator. On the Key 61, the engine caps unison at **3 voices per oscillator**:
+About sixteen factory presets (a rough count on the current 184-preset set, to be recounted with a script) request between 4 and 7 unison voices per oscillator. On the Key 61, the engine caps unison at **3 voices per oscillator**:
 
 - **Hyper Saw Lead**: Asks for 2 oscillators with 7 unison voices each (14 voices per note). On the Key 61, this is capped to 3 voices each (6 voices per note). The lead remains punchy and in tune, but the wall-of-sound stadium trance texture is noticeably leaner.
 - **Lush Analog Pad**: Asks for 6 unison voices per oscillator (12 voices per chord note). On the Key 61, it plays with 3 voices per oscillator (6 voices per note).
