@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """RADIO LIST: rows of a small round LED plus a label, exactly one row selected (lit), catalogue pictures.
 
-Every row is the Button's shaded gradient face (`button.gradient_face`, `control.gradient`, `button.gradient.*`) at
+Every row is the Button's shaded gradient face (`button.shaded_box`, `control.gradient`, `button.gradient.*`) at
 32 / 40 / 48 px with that size's radius; the LED is `radio_list.led_ratio` (40%) of the row height, centred vertically,
 `radio_list.pad_x` from the left edge; the label is the Label component (`label.render_label`, `text.value`, the font
 of `button.size.<px>` as em) `radio_list.led_gap` right of the LED. Lit LED: `accent.cyan` with the `radio.active.border`
@@ -13,7 +13,7 @@ docs/ui-components/radio_list.md.
 import json
 from pathlib import Path
 
-from components.native.button.button import gradient_face
+from components.native.button.button import shaded_box
 from components.native.label.label import render_label
 from components.style import color as _style_color, dim_artwork, rgb as _style_rgb, size as _style_size
 
@@ -75,10 +75,7 @@ def render_row(text, selected, height, width):
     scale = tokens["scale"]
     layout = row_layout(height, width)
     size = (width * scale, height * scale)
-    face, _ = gradient_face(
-        size, inset=0, radius=layout["radius"] * scale, frame=scale, span=_style_size("control.gradient"),
-        fill=(_style_rgb("button.gradient.top"), _style_rgb("button.gradient.bottom")),
-        line=(_style_rgb("button.gradient.border"), _style_rgb("button.gradient.border.bottom")))
+    face, _ = shaded_box(size, radius=layout["radius"] * scale, frame=scale)
     if selected:
         tint = Image.new("RGBA", size, _style_rgb("accent.cyan") + (0,))
         tint.putalpha(face.getchannel("A").point(lambda v: v * tokens["highlight_alpha"] // 255))
