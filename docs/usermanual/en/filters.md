@@ -1,6 +1,6 @@
 # Filters 1 and 2
 
-Chapter 5.7 of the [user guide](../SynthyBoy-MPC-User-Guide.md). Checked against `core/src/param_table.cpp` and `shell-mpc/overlay/filter_ui.h`.
+Checked against `core/src/param_table.cpp` and `shell-mpc/overlay/filter_ui.h`.
 
 The Filter tab shows **one filter at a time**. Its sub-pages are Filter 1, Filter 2 and the note and velocity curve editors; the first page the tab opens depends on the sub-page you chose last.
 
@@ -31,8 +31,8 @@ The Filter tab shows **one filter at a time**. Its sub-pages are Filter 1, Filte
 
 LEVEL (-60 .. +12 dB) and PAN (-100 .. +100 percent) of the filter are not edited on this page: they are on the Mixer. A control that does not apply to the current model is hidden, not dimmed.
 
-With the model **Formant** a FORMANT group appears with X and Y (0 .. 100), TRANSPOSE (-12 .. +12 semitones) and SPREAD (-100 .. +100). The formant pad has no picture yet (chapter 11).
+With the model **Formant** a FORMANT group appears with X and Y (0 .. 100), TRANSPOSE (-12 .. +12 semitones) and SPREAD (-100 .. +100). The formant pad has no picture yet.
 
-A long press on a knob opens its modulation page (chapter 6).
+A long press on a knob opens its modulation page.
 
-To confirm on the device (chapter 11): what the combined F1+F2 curve shows on the display, and the exact labels of the note and velocity editors.
+To confirm on the device: what the combined F1+F2 curve shows on the display, and the exact labels of the note and velocity editors.

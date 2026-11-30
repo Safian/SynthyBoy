@@ -1,6 +1,6 @@
 # Master and voice control
 
-Chapter 5.12 and 5.13 of the [user guide](../SynthyBoy-MPC-User-Guide.md). Ranges and defaults are checked against `core/src/param_table.cpp`; the limiter against `core/include/synthyboy/output_stage.h`; the device voice caps against `core/include/synthyboy/quality.h` and `shell-mpc/device_profile.h`.
+Ranges and defaults are checked against `core/src/param_table.cpp`; the limiter against `core/include/synthyboy/output_stage.h`; the device voice caps against `core/include/synthyboy/quality.h` and `shell-mpc/device_profile.h`.
 
 ## Master
 
@@ -32,7 +32,7 @@ The Master page has two sides, chosen by the buttons **MAIN** and **TUNING & MPE
 
 **Voices and the device.** The page lets you set up to 32 voices, but the device caps the number: **8 on the MPC Key 61, 16 on the MPC XL**. A preset saved with more plays with the device's number.
 
-**Output limiter.** LIMIT is off by default. When it is on, the plugin keeps its output under the -0.5 dBFS ceiling. To confirm on the device (chapter 11): whether the MPC's own output stage still clips after the plugin when LIMIT is off.
+**Output limiter.** LIMIT is off by default. When it is on, the plugin keeps its output under the -0.5 dBFS ceiling. To confirm on the device: whether the MPC's own output stage still clips after the plugin when LIMIT is off.
 
 ### TUNING & MPE side
 
@@ -49,7 +49,7 @@ The XL pads send a pressure value for each held pad. There are two ways to use i
 
 For pad pressure to arrive, the pad's **Full Level** must be off. Only per-pad (polyphonic) pressure counts; channel aftertouch is ignored by PAD PRESS.
 
-To confirm on the device (chapter 11): how far PAD PRESS opens the cutoff at 35 and 100 percent.
+To confirm on the device: how far PAD PRESS opens the cutoff at 35 and 100 percent.
 
 ## Voice control
 
@@ -65,4 +65,4 @@ Voice control is a sequencer of per-voice offsets: eight steps and six rows. Eve
 
 **How the steps are used.** Note 1 plays step 1, note 2 step 2, and after LENGTH steps the sequence starts again. A chord takes one step per note. The count starts again from step 1 when the plugin's audio starts again, for example after a project load.
 
-To confirm on the device (chapter 11): the RANDOM and SCALING effects on a sustained chord.
+To confirm on the device: the RANDOM and SCALING effects on a sustained chord.

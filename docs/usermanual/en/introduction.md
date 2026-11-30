@@ -1,6 +1,6 @@
 # What it is, the first start, the screen
 
-Chapters 1 to 3 of the [user guide](../SynthyBoy-MPC-User-Guide.md). Checked against `skin/TUI.json`, `shell-mpc/overlay/overlay_layout.h` and `docs/MPC.md`. Host menu paths are from the Akai manuals and are marked *to confirm*.
+Checked against `skin/TUI.json`, `shell-mpc/overlay/overlay_layout.h` and `docs/MPC.md`. Host menu paths are from the Akai manuals and are marked *to confirm*.
 
 ## What it is
 

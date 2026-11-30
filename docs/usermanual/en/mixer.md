@@ -1,6 +1,6 @@
 # Mixer
 
-Chapter 5.6 of the [user guide](../SynthyBoy-MPC-User-Guide.md). Checked against `shell-mpc/overlay/mixer_ui.h` and `core/src/param_table.cpp`.
+Checked against `shell-mpc/overlay/mixer_ui.h` and `core/src/param_table.cpp`.
 
 Ten channel strips, side by side, from left to right: **A, B, C, D, NOISE, F1, F2, BUS1, BUS2, MASTER**. A tap on a strip selects it.
 
@@ -24,4 +24,4 @@ Ten channel strips, side by side, from left to right: **A, B, C, D, NOISE, F1, F
 
 **Q-Link knobs.** The Q-Links turn the LEVEL faders only, not PAN or the sends (those are touch only). On the Key 61 the four knobs follow the banks: [A B C D], [NOISE F1 F2 MASTER], [BUS1 BUS2]. Touching a strip makes its bank the active one. On the XL the strips map to knobs 1 - 4 (A to D), 5 - 8 (NOISE to MASTER) and 9 - 10 (BUS1, BUS2) in strip order, with the active bank on knobs 1 - 4.
 
-To confirm on the device (chapter 11): the meter scale and colours, and the routing text that the old guide described above the strips (it is not in the code).
+To confirm on the device: the meter scale and colours, and the routing text that the old guide described above the strips (it is not in the code).

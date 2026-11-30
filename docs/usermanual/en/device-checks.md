@@ -1,6 +1,6 @@
 # Device checks
 
-Chapter 11 of the [user guide](../SynthyBoy-MPC-User-Guide.md). These points are written from the code, the developer notes or rendered pictures, and have **not** been checked on a device, or not on both devices. Until they are, treat them as the design, not as a promise.
+These points are written from the code, the developer notes or rendered pictures, and have **not** been checked on a device, or not on both devices. Until they are, treat them as the design, not as a promise.
 
 **Oscillators**
 - The pictures of the sample, grain, spectral and multisample pages are renders with a test sample, not device pictures. Confirm the layout on both devices.

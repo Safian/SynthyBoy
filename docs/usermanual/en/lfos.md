@@ -1,6 +1,6 @@
 # LFOs and the drawn-shape editor
 
-Chapter 5.9 of the [user guide](../SynthyBoy-MPC-User-Guide.md). The ranges and choices are checked against `core/src/param_table.cpp` and `shell-mpc/ui/lfo_names.h`. The editor gestures, menus and file handling below are from the earlier draft and are **not yet checked**; see chapter 11.
+The ranges and choices are checked against `core/src/param_table.cpp` and `shell-mpc/ui/lfo_names.h`. The editor gestures, menus and file handling below are from the earlier draft and are **not yet checked**; see chapter 11.
 
 The LFO page shows one LFO. The buttons at the top show the LFOs in use (**1 .. 10**) and the random LFOs (**R1 .. R4**), and the one you are editing. **+** offers the next free LFO or random LFO; choosing writes nothing. The Play page shows the same LFO, and a project remembers which one. The engine has 10 shape LFOs and 4 random LFOs: 14 LFO sources in all (see [Modulation](modulation.md)).
 
@@ -55,4 +55,4 @@ Each tool gives a different touch gesture. Every touch is one undo step. Summary
 
 **SHAPES and MORE.** SHAPES opens the factory shapes, your saved shapes, and the save, replace, rename and delete actions. MORE opens EDIT actions (select all, flip, shift, reset curves), GRID actions (quick grids, halve, double) and COPY actions (to another LFO, an oscillator cycle to the LFO, the shape to an oscillator as a single-frame WAV).
 
-**To confirm on the device (chapter 11):** the editor gestures and menus described in this section, the Q-Link layout of the editor on the XL and Key 61, saved shape files (their location and format), and the point modulation.
+**To confirm on the device:** the editor gestures and menus described in this section, the Q-Link layout of the editor on the XL and Key 61, saved shape files (their location and format), and the point modulation.

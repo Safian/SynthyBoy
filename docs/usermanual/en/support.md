@@ -1,6 +1,6 @@
 # Limitations and troubleshooting
 
-Chapters 8 and 9 of the [user guide](../SynthyBoy-MPC-User-Guide.md). Items marked *to confirm* come from the earlier draft and are not yet checked on a device (see [Device checks](device-checks.md)).
+Items marked *to confirm* come from the earlier draft and are not yet checked on a device (see [Device checks](device-checks.md)).
 
 ## Known limitations
 

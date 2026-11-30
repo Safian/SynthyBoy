@@ -1,6 +1,6 @@
 # Modulation
 
-Chapter 6 of the [user guide](../SynthyBoy-MPC-User-Guide.md). Source and destination counts are checked against `core/src/modulation.cpp` and `core/include/synthyboy/modulation.h`.
+Source and destination counts are checked against `core/src/modulation.cpp` and `core/include/synthyboy/modulation.h`.
 
 A **modulation** connects a **source** to a **destination** (a parameter) with a **depth** (-100 .. +100 percent), a polarity (UNI or BI) and an on/off switch. The engine has **64 slots** (see [Mod matrix](mod-matrix.md)).
 
@@ -25,4 +25,4 @@ Knobs show the modulation: a marker at the live value, and an arc from the value
 
 **Macros.** A macro (0 .. 100 percent, default 0) is a source only: it does nothing until it has a target.
 
-To confirm on the device (chapter 11): the wording of the empty-card hint on the Macros page, the long-press page's layout, and the tab colours.
+To confirm on the device: the wording of the empty-card hint on the Macros page, the long-press page's layout, and the tab colours.

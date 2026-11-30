@@ -1,6 +1,6 @@
 # Controls: touch, Q-Links, mouse and values
 
-Chapter 4 of the [user guide](../SynthyBoy-MPC-User-Guide.md). The behaviour described here is from the plugin's code and the earlier draft; the sections on the host's Q-Link pop-up and the mouse are **not yet checked on the device** (chapter 11).
+The behaviour described here is from the plugin's code and the earlier draft; the sections on the host's Q-Link pop-up and the mouse are **not yet checked on the device**.
 
 ## Touch
 
@@ -14,7 +14,7 @@ The touch screen follows **one finger**: while a finger is down, a second one is
 | Horizontal drag on a bar (modulation depth) | Changes the value; the whole bar is the whole range. |
 | Vertical drag on a fader (Mixer) | Changes the level. |
 | Double tap (two taps within 0.4 s and 30 pixels) | Sets a knob, number field, fader or depth bar to its default. |
-| Long press (0.6 s without moving) on a knob or number field | Opens its modulation page (chapter 6). |
+| Long press (0.6 s without moving) on a knob or number field | Opens its modulation page. |
 
 ## The Q frame and the numbered chips
 
@@ -34,7 +34,7 @@ Controls are grouped in **Q groups** of four. One group is **active**: it has a 
 
 **Names.** The name and value a knob shows are those of the parameter it currently controls. A knob without a target shows "Q n".
 
-**Key 61 pop-up.** On the Key 61 the host can show a "Q-Link Status" pop-up when a knob is touched. The setting to switch it off is in Preferences; see [Known limitations](../SynthyBoy-MPC-User-Guide.md#8-known-limitations) (to confirm on the device, chapter 11).
+**Key 61 pop-up.** On the Key 61 the host can show a "Q-Link Status" pop-up when a knob is touched. The setting to switch it off is in Preferences; see [Known limitations](support.md) (to confirm on the device, chapter 11).
 
 ## USB mouse
 
@@ -44,7 +44,7 @@ A USB mouse works like a finger on the plugin's pages. The pointer you see is th
 - **Wheel = Q-Link step** for the control under the pointer: one notch is one step; a button takes no wheel step.
 - Other mouse buttons belong to the MPC.
 
-To confirm on the device (chapter 11): the mouse behaviour on the Key 61 and the XL.
+To confirm on the device: the mouse behaviour on the Key 61 and the XL.
 
 ## Value displays
 

@@ -36,4 +36,4 @@ The Hungarian guide still follows the old structure and is not yet mirrored from
 - [Felhasználói kézikönyv](hu/SynthyBoy-MPC-felhasznaloi-kezikonyv.md)
 - [MPC-E padok](hu/mpce-padok.md)
 
-Chapters 1 to 3 of the English guide (what it is, the first start, the screen) are still in the old [user guide](SynthyBoy-MPC-User-Guide.md); they are not yet checked.
+All English chapters are now checked against the code.

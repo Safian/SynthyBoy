@@ -1,6 +1,6 @@
 # FX: effects, racks and splitters
 
-Chapter 5.11 of the [user guide](../SynthyBoy-MPC-User-Guide.md). Block and row names are checked against `shell-mpc/ui/fx_layout.h`; ranges, defaults and choice lists against `core/src/param_table.cpp`; device limits against `core/include/synthyboy/quality.h`.
+Block and row names are checked against `shell-mpc/ui/fx_layout.h`; ranges, defaults and choice lists against `core/src/param_table.cpp`; device limits against `core/include/synthyboy/quality.h`.
 
 ## Racks and slots
 
@@ -18,7 +18,7 @@ There are **ten racks**: **MAIN**, **BUS 1**, **BUS 2** and seven band racks ins
 Every effect has one table page, laid out in rows of four cells, with one row per block and one Q group per row (see [Controls](controls.md)). The header holds the power switch, the place and name, the **RACK** stepper, a **PAGE n / m** stepper if the effect needs more rows than fit, and **REMOVE**.
 
 - A knob shows the parameter's name and value; whole numbers are number fields; switches are LED switches; short lists show all their choices as an LED list, and longer lists are steppers with a popup.
-- A control that does not apply in the current state shares its cell with the one that does (for example RATE or DIVISION, switched by SYNC), or is hidden and the rows close up. To confirm on the device (chapter 11): the exact hide and dim rules per effect.
+- A control that does not apply in the current state shares its cell with the one that does (for example RATE or DIVISION, switched by SYNC), or is hidden and the rows close up. To confirm on the device: the exact hide and dim rules per effect.
 
 ## Device limits
 
@@ -36,11 +36,11 @@ Block names are as shown on the screen.
 6. **FX Filter** is a filter on the whole signal, with the same models as the voice filters. Blocks: FILTER (MODEL, STYLE, CUTOFF, RESONANCE); DRIVE & SHAPE (DRIVE, MIX, BLEND, KEY TRACK); OUTPUT (PAN, LEVEL, VAR, CLEAN); FORMANT (X, Y, RESONANCE, SPREAD and TRANSPOSE with the formant model).
 7. **Flanger** sweeps a very short delay with feedback. Blocks: MODULATION (RATE 0.04 .. 4 Hz or DIVISION, SYNC, DEPTH, CENTER 20 .. 16000 Hz); FEEDBACK & OUT (FEEDBACK -100 .. +100, PHASE, MIX, LEVEL).
 8. **Phaser** sweeps notches through the sound. Blocks: MODULATION (RATE 0.04 .. 4 Hz or DIVISION, SYNC, DEPTH, CENTER); FEEDBACK & OUT (FEEDBACK, PHASE, MIX, LEVEL); SWEEP (DEPTH 2, BLEND).
-9. **Reverb** adds the space of a room or hall. Its table page has four rows: REVERB (MIX, SIZE, DECAY 20 .. 30000 ms, PRE-DELAY, and the ALGORITHM choice: Dense, Plate, Hall, Vintage, Nitrous, Basin); MIX & SPACE; INPUT & LOW; DIFFUSION & MOD. ROOM is shown only in Nitrous, FEEDBACK only in Nitrous and Basin. **FORCE ON** (in the tone panel) lets the reverb run on a device that would skip it; it is stored with the preset and costs processing power. To confirm on the device (chapter 11): which of the diffusion and damping controls each algorithm shows.
+9. **Reverb** adds the space of a room or hall. Its table page has four rows: REVERB (MIX, SIZE, DECAY 20 .. 30000 ms, PRE-DELAY, and the ALGORITHM choice: Dense, Plate, Hall, Vintage, Nitrous, Basin); MIX & SPACE; INPUT & LOW; DIFFUSION & MOD. ROOM is shown only in Nitrous, FEEDBACK only in Nitrous and Basin. **FORCE ON** (in the tone panel) lets the reverb run on a device that would skip it; it is stored with the preset and costs processing power. To confirm on the device: which of the diffusion and damping controls each algorithm shows.
 10. **Hyper/Dimension.** Hyper thickens the sound with detuned copies (RATE 0.05 .. 10 Hz, UNISON 0 .. 7). Dimension widens the stereo picture. Blocks: HYPER (RATE, UNISON, DETUNE, RETRIGGER); DIMENSION (DIM SIZE, DIM MIX, HYPER MIX, LEVEL).
 11. **Utility** holds the housekeeping: polarity, stereo width, pan and filters. Blocks: STEREO & FILTERS (WIDTH 0 .. 200 percent, the low and high filters HPF and LPF, MONO BASS with its FREQUENCY 20 .. 500 Hz); MONO & MIX; POLARITY (L, R).
 12. **Bode** shifts all frequencies of the sound by a fixed amount, a frequency shifter, with delay and feedback. Blocks: SHIFT (SHIFT, RANGE, DIRECTION, BALANCE); FEEDBACK & MIX; DELAY (DELAY or DIVISION, SYNC); STEREO (WIDTH, MONO INPUT, RETRIGGER).
 13. **Convolve** gives the sound the character of a recorded space by convolving it with an impulse response. Blocks: IMPULSE (IR: None or Preset IR; SIZE; TONE; PRE-DELAY); ENVELOPE (ATTACK, DECAY, MIX, SCALING); TAIL (SYNC, MIN PHASE, DAMP, IR GAIN); OUTPUT (LEVEL). **SCALING** is Relative (size and decay relative to the impulse) or Seconds (absolute times).
 14. **Splitter L/H**, 15. **Splitter L/M/H**, 16. **Splitter M/S** divide the sound into bands. L/H has SPLIT FREQUENCY and a bypass switch per band; L/M/H has LOW and HIGH SPLIT and the bypass switches of its three bands; M/S splits into the middle (what both channels share) and the sides, with its own bypass and LEVEL.
 
-To confirm on the device (chapter 11): the display of each effect (the EQ and compressor curves, the delay taps, the FX filter response, the distortion transfer curve), and whether the curves are drawn from the settings or from the sound.
+To confirm on the device: the display of each effect (the EQ and compressor curves, the delay taps, the FX filter response, the distortion transfer curve), and whether the curves are drawn from the settings or from the sound.

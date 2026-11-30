@@ -1,6 +1,6 @@
 # Envelopes 1 to 6
 
-Chapter 5.8 of the [user guide](../SynthyBoy-MPC-User-Guide.md). Checked against `core/src/param_table.cpp` and `shell-mpc/overlay/env_ui.h`.
+Checked against `core/src/param_table.cpp` and `shell-mpc/overlay/env_ui.h`.
 
 The Env page shows one envelope. The buttons **1 .. 6** at the top show the envelopes in use (routed somewhere, or changed from their defaults) and the one you are editing. **+** selects the next free envelope; choosing writes nothing. A dot under a button marks an envelope in use. The Play page shows the same envelope, and a project remembers which one. An envelope shapes a value over the time of a note: Env 1 is switched on by default and shapes the amplitude; the others are free for the filter, the pitch or anything else you route them to (see [Modulation](modulation.md)).
 
@@ -19,6 +19,6 @@ The Env page shows one envelope. The buttons **1 .. 6** at the top show the enve
 - **TIME:**
   - DELAY 0 .. 4000 ms and HOLD 0 .. 4000 ms.
   - **BEATS** (LED switch): the times are in beats instead of milliseconds. Ranges in beats: delay 0 .. 8, attack 0 .. 16, hold 0 .. 8, decay 0 .. 16, release 0 .. 16.
-  - **RETRIG** (LED switch; its parameter is "Legato Inverted"): what an envelope does when a note starts while another is held. Its exact behaviour in combination with the Legato switch of the Master page is to confirm on the device (chapter 11).
+  - **RETRIG** (LED switch; its parameter is "Legato Inverted"): what an envelope does when a note starts while another is held. Its exact behaviour in combination with the Legato switch of the Master page is to confirm on the device.
 
-To confirm on the device (chapter 11): the RETRIG behaviour, and the Init sound's envelope routing.
+To confirm on the device: the RETRIG behaviour, and the Init sound's envelope routing.

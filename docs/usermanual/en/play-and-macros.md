@@ -1,6 +1,5 @@
 # Play and Macros
 
-Chapter 5.1 and 5.2 of the [user guide](../SynthyBoy-MPC-User-Guide.md).
 
 ## Play
 
@@ -44,4 +43,4 @@ Eight macros, shown as cards in two rows of four. A macro is one knob that moves
 - **Q-Links.** Bank 1 is macros 1 - 4 and bank 2 is macros 5 - 8. On the Key 61 the Q-Link button steps between the two rows. On the XL the other row is also on knobs 5 - 8 (see [Controls, section 4.3](controls.md)).
 - **Names.** Each macro has a name of up to 16 characters, stored in the preset; the default is "Macro n". A tap on the name opens a keyboard page to type a new name; the name is used on the Mod page, in the pickers and on the knob displays.
 
-To confirm on the device (chapter 11): the wording of the empty-card hint (no targets), the keyboard page's button labels, and whether a drag that starts on the name still turns the knob.
+To confirm on the device: the wording of the empty-card hint (no targets), the keyboard page's button labels, and whether a drag that starts on the name still turns the knob.

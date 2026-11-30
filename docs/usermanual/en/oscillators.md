@@ -1,6 +1,6 @@
 # Oscillators: Osc A to D, the types, Sub and Noise
 
-Chapter 5.3, 5.4 and 5.5 of the [user guide](../SynthyBoy-MPC-User-Guide.md). The four oscillators are identical; Sub is one of their types, not a separate tab.
+The four oscillators are identical; Sub is one of their types, not a separate tab.
 
 ## Osc A to D
 
@@ -41,13 +41,13 @@ Every setting of an oscillator is on its page or on one of its detail pages, and
 **Right column.** At the top stands the position dial: FRAME for wavetables, TIMBRE for MULTI, SCAN for SAMPLE and GRAIN, POSITION for SPEC. Under it stand **MAP** (wavetable only) and **TRACK** (a LED switch, default on; off means the oscillator does not follow the keyboard). Below them stand the page buttons of the type (ENV, REGION, SLICE, FILTER, SCAN, GRAIN, WINDOW) and their controls. OPTIONS and DETAIL are in the header.
 
 **Bottom row:** UNISON, PHASE, WARP 1, WARP 2.
-- **UNISON** holds VOICES (1 .. 16, a list), DETUNE (0 .. 100 percent, default 25) and BLEND (0 .. 100 percent, default 80). More voices make a wider, thicker sound. **How many voices you really get depends on the device (chapter 7.3).**
+- **UNISON** holds VOICES (1 .. 16, a list), DETUNE (0 .. 100 percent, default 25) and BLEND (0 .. 100 percent, default 80). More voices make a wider, thicker sound. **How many voices you really get depends on the device.**
 - **PHASE** holds PHASE and RAND (wavetable), PHASE (sample, spectral) or RAND (multisample).
 - **WARP 1** and **WARP 2** each hold an amount (0 .. 100 percent, default 50), a type (99 types; "None" is off and the block is drawn dim; a tap on the name opens the list) and a PHASE knob (0 .. 360 degrees, default 180) of that warp. Two warps in a row give far more shapes than one.
 
 **Unison page** (DETAIL in the header). UNISON: MODE (Linear, Super, Exp, Inv, Random), STACK (Unison, Center Drop 12, Center Drop 24, Octaves, Two Octaves, Power Chord, Two Power Chords, Major Chord, Minor Chord, Harmonic Series, Odd Harmonics), WIDTH (0 .. 100 percent) and RANGE (0 .. 48 semitones, default 2). VOICE SPREAD: WT POS, WARP 1 and WARP 2, each -100 .. +100 percent (how much these differ from voice to voice). For SAMPLE, GRAIN and SPEC the page also has START and SPAN.
 
-**Modulation of a control.** A long press (0.6 seconds) on a knob or number field opens its modulation page (chapter 6).
+**Modulation of a control.** A long press (0.6 seconds) on a knob or number field opens its modulation page.
 
 **Q groups of the page** (in reading order, up to four controls each): Basic (type, source, position), the bottom blocks (UNISON, WARP, PHASE; for multisample also Velocity; for granular GRAIN, PLAYBACK, Velocity, Random).
 
@@ -77,17 +77,17 @@ Any of the four oscillators can be switched to **SUB** in its header TYPE select
 - **Header:** the power switch, TYPE (Sub), **SOURCE** (the six waveforms; the choice is stored in Osc N Frame at 0, 20 .. 100 percent), **OPTIONS** and the route button. There is no DETAIL.
 - **Display:** one cycle of the selected waveform.
 - **Left column:** read-only LEVEL and PAN. Under TUNE, OCT, SEM, FIN and CRS are active.
-- **Right column:** the position dial is not shown for Sub. MAP and TRACK: to confirm on the device (chapter 11).
+- **Right column:** the position dial is not shown for Sub. MAP and TRACK: to confirm on the device.
 - **Bottom row:** **MONO** (Osc N Lowest Note Only: the oscillator plays only the lowest held note) in the place of UNISON, and PHASE. RAND and the WARP blocks are not available for Sub.
 - Key Zone and Velocity Zone do not apply to Sub.
-- The Q groups of the Sub page: to confirm on the device (chapter 11).
+- The Q groups of the Sub page: to confirm on the device.
 
 ## Noise
 
 The noise generator. Header: the power button (Noise On), the **SOUND** stepper (White Noise, Pink Noise, Brown Noise, Geiger, Tape Hiss, Vinyl Clicks, Digital Hash, Velvet Noise, Atmosphere), **FILTER** (-100 .. +100 percent), **PAN**, **LEVEL** (0 .. 100 percent, default 25) and the route button. The display draws the colour of the noise, faint while the noise is off.
 
 - **TUNE:** PITCH (-48 .. +48 semitones) and FINE (-100 .. +100 cents), and **KEY TRACK** (LED switch).
-- **Two different steppers.** The header **SOUND** stepper chooses which of the nine noise sources the generator plays. The **KIND** stepper in the bottom block (Noise / Sample) chooses whether the source is that generated noise or a sample file from the plugin's content. With KIND = Sample and no sample file loaded, the generated noise plays instead: to confirm on the device (chapter 11).
+- **Two different steppers.** The header **SOUND** stepper chooses which of the nine noise sources the generator plays. The **KIND** stepper in the bottom block (Noise / Sample) chooses whether the source is that generated noise or a sample file from the plugin's content. With KIND = Sample and no sample file loaded, the generated noise plays instead: to confirm on the device.
 - **Layouts:**
   - With **KIND = Noise**, the display spans the full width; under it, **TUNE** (PITCH, FINE, KEY TRACK) and **NOISE** (KIND, STEREO 0 .. 100 percent, and the ENV 1 switch).
   - With **KIND = Sample**, the display is on the left with the TUNE column beside it; the bottom row holds **SOURCE** (KIND, START = Noise Phase 0 .. 100 percent, STEREO, ENV 1) and **PLAYBACK** (RANDOM, LOOP, BOUNCE).

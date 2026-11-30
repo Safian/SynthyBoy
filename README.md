@@ -5,7 +5,7 @@
 <p align="center">
   <a href="docs/usermanual/README.md"><b>User Manual</b></a> ·
   <a href="docs/usermanual/INSTALL.md">Installation</a> ·
-  <a href="docs/usermanual/SynthyBoy-MPC-User-Guide.md">User Guide (EN)</a> ·
+  <a href="docs/usermanual/en/introduction.md">User Guide (EN)</a> ·
   <a href="docs/usermanual/hu/SynthyBoy-MPC-felhasznaloi-kezikonyv.md">Felhasználói kézikönyv (HU)</a> ·
   <a href="#building-from-source">Build</a> ·
   <a href="#license">License</a>
