@@ -179,6 +179,40 @@ class TestSkinSync(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0, name)
             self.assertIn(name, result.stdout)
 
+    def test_keyboard_definition_is_generated(self):
+        self.assertIn('"key": "native keyboard overlay"', (self.skin / "defs_common.json").read_text(encoding="utf-8"))
+
+    def test_changed_keyboard_definition_and_picture_fail(self):
+        from PIL import Image
+        target = self.skin / "defs_common.json"
+        text = target.read_text(encoding="utf-8")
+        at = text.index('Parameter 3866', text.index('"key": "native keyboard overlay"')) + len("Parameter ")
+        target.write_text(text[:at] + "9" + text[at:], encoding="utf-8")
+        result = run("--skin-dir", str(self.skin))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("generated", result.stdout)
+        shutil.rmtree(self.skin)
+        shutil.copytree(REPO_ROOT / "skin", self.skin)
+        picture = sorted(self.skin.glob("native_kbd_*.png"))[0]
+        image = Image.open(picture).convert("RGBA")
+        image.putpixel((0, 0), (1, 2, 3, 255))
+        image.save(picture)
+        result = run("--skin-dir", str(self.skin))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(picture.name, result.stdout)
+
+    def test_changed_keyboard_instance_fails(self):
+        for name, marker in (("TUI.json", '"name": "Native Keyboard"'), ("defs_lfo.json", '"name": "Native Keyboard"')):
+            skin = Path(self.tmp.name) / name
+            shutil.copytree(self.skin, skin)
+            target = skin / name
+            text = target.read_text(encoding="utf-8")
+            at = text.index("RangedEnabling/", text.index(marker)) + len("RangedEnabling/")
+            target.write_text(text[:at] + "5" + text[at + 1:], encoding="utf-8")
+            result = run("--skin-dir", str(skin))
+            self.assertNotEqual(result.returncode, 0, name)
+            self.assertIn("Native Keyboard", result.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -151,14 +151,22 @@ def _key_button(name, rect, on_img, off_img, key_code, num_buttons=NUM_KEY_BUTTO
 
 def build_keyboard_overlay_definition(
     skins_dir=None,
-    context_param="Parameter 3897",
-    key_param="ResetOnGestureEnd/Parameter 3898",
-    text_param="Parameter 3899",
+    context_param=None,
+    key_param=None,
+    text_param=None,
 ):
     """Construct the native MPC keyboard component definition.
 
-    Returns the canonical dictionary structure for localComponentDefinitions.
+    Returns the canonical dictionary structure for localComponentDefinitions. The three host handles default to the plugin's own
+    (components/host_params.py: `kTextEditContext`, `kTextEditKey`, `kTextEditText` of shell-mpc/native_ui_params.h on the native UI base);
+    a caller may pass others (an int N or a handle string).
     """
+    if None in (context_param, key_param, text_param):
+        from components import host_params
+        own = host_params.parameters("kTextEditContext", "kTextEditKey", "kTextEditText")
+        context_param = own["kTextEditContext"] if context_param is None else context_param
+        key_param = own["kTextEditKey"] if key_param is None else key_param
+        text_param = own["kTextEditText"] if text_param is None else text_param
     ctx_handle = f"Parameter {context_param}" if isinstance(context_param, int) else str(context_param)
     txt_handle = f"Parameter {text_param}" if isinstance(text_param, int) else str(text_param)
     if isinstance(key_param, int):
@@ -483,6 +491,33 @@ def build_keyboard_overlay_definition(
     }
 
 
+def build_skin_definitions(skins_dir):
+    """The definition the skin carries (`native keyboard overlay`) and its `native_kbd_*.png` pictures, written into `skins_dir`."""
+    return {"native keyboard overlay": build_keyboard_overlay_definition(skins_dir)}
+
+
+def build_keyboard_instance(name, rect, first_context, last_context):
+    """A hand-placed `native keyboard overlay` instance: shown while the keyboard context (`TextEdit Context`, the host display string is the title)
+    lies in `first_context`..`last_context` of the plugin's `kTextEditContexts` contexts (components/host_params.py)."""
+    from components import host_params
+    contexts = host_params.offset("kTextEditContexts")
+    gate = f"RangedEnabling/{first_context}/{last_context}/{contexts}/{host_params.parameter('kTextEditContext')}"
+    return {
+        "version": 2,
+        "componentData": {"version": 1, "name": name, "type": "native keyboard overlay", "data": {"version": 1, "handleName": "Data"}},
+        "handle remapping": {"version": 1, "map": []},
+        "bounds": {"version": 2, "acceptsHWFocus": "Children", "showWhenDataModelInvalid": "Hide", "whenVisible": "Always",
+                   "boundsType": "Absolute", "bounds": " ".join(map(str, rect)), "additionalInvalidatingHandles": [gate]},
+    }
+
+
+def expected_instance(entry, index):
+    """What `build_keyboard_instance` makes of a skin keyboard entry (its name, rect and context range); the generator's `--check` compares them."""
+    bounds = entry["bounds"]
+    _, first, last, _, _ = bounds["additionalInvalidatingHandles"][0].split("/")
+    return build_keyboard_instance(entry["componentData"]["name"], tuple(int(v) for v in bounds["bounds"].split()), int(first), int(last))
+
+
 def render_sample(sample=None):
     """Render a standalone preview of the keyboard card for documentation and catalog."""
     if Image is None:
@@ -622,6 +657,9 @@ __all__ = [
     "store_key_face",
     "store_panel_art",
     "build_keyboard_overlay_definition",
+    "build_skin_definitions",
+    "build_keyboard_instance",
+    "expected_instance",
     "render_sample",
     "catalog_sections",
     "render_catalog",

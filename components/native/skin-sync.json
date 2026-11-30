@@ -111,6 +111,24 @@
         "build_skin_definitions_voice"
       ],
       "target": "skin/defs_voice.json"
+    },
+    {
+      "name": "keyboard",
+      "module": "components.native.keyboard.keyboard",
+      "builders": [
+        "build_skin_definitions"
+      ],
+      "target": "skin/defs_common.json",
+      "instances": [
+        {
+          "type": "native keyboard overlay",
+          "expected": "expected_instance",
+          "in": [
+            "skin/TUI.json",
+            "skin/defs_lfo.json"
+          ]
+        }
+      ]
     }
   ]
 }

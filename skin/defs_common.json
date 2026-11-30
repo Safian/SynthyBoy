@@ -2523,9 +2523,9 @@
         "type": "Image",
         "data": {
          "version": 2,
+         "image": "native_kbd_bg_4054647d803b45aa6657.png",
          "imageType": "Regular",
-         "colour": "0",
-         "image": "native_kbd_bg_4054647d803b45aa6657.png"
+         "colour": "0"
         }
        },
        "handle remapping": {
@@ -2620,9 +2620,9 @@
         "type": "Image",
         "data": {
          "version": 2,
+         "image": "native_kbd_bg_52f05d8358c5d6fe39be.png",
          "imageType": "Regular",
-         "colour": "0",
-         "image": "native_kbd_bg_52f05d8358c5d6fe39be.png"
+         "colour": "0"
         }
        },
        "handle remapping": {
