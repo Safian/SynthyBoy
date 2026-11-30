@@ -30,7 +30,8 @@ constexpr int kFirstSlotParameter = 3872;
 constexpr int kFirstBlockSlots = 113;
 constexpr int kTailSlotParameter = 3995;
 
-/** The host index (the skin's "Parameter N") of the Data handle each slot opens the list of. Append only: a new opener takes the next slot. */
+/** The host index (the skin's "Parameter N") of the Data handle each slot opens the list of. Append only: a new opener takes the next slot. Retired slots keep their place so the numbers after them do not shift:
+    Parameter 2972 (the Osc TYPE dropdown) has no opener since 2026-12-01, the type is level 1 of the one SOURCE list. (Keep digits out of comments inside the table: scripts/validate_synthyboy_skin.py reads every number between the braces.) */
 inline constexpr int kSlotHandles[] = {
     21, 45, 69, 86, 1240, 1241, 1242, 1244, 1376, 1377, 1380, 1381, 1564, 1576, 1577, 1595, 2057, 2119, 2740, 2741, 2742, 2743, 2744, 2745, 2746, 2747,
     2748, 2749, 2750, 2751, 2752, 2753, 2754, 2755, 2756, 2757, 2760, 2761, 2762, 2763, 2764, 2765, 2766, 2767, 2768, 2769, 2770, 2771, 2772, 2773, 2774,
@@ -38,7 +39,7 @@ inline constexpr int kSlotHandles[] = {
     3733, 3734, 3735, 3736, 3737, 3738, 3739, 3740, 3741, 3742, 3743, 3744, 3745, 3746, 3747, 3748, 3749, 3750, 3751, 3752, 3753, 3754, 3755, 3756, 3757,
     3758, 3759, 3760, 3761, 3762, 3763, 3764, 3765, 3766, 3767, 3768, 3769,
     2980, 2982, 3410,
-    2972, 2947, 2954, 2955,   // 2972 (the Osc TYPE) is retired: the type is level 1 of the one SOURCE list now (owner, 2026-12-01); the slot stays so the numbers after it do not shift
+    2972, 2947, 2954, 2955,
     2788, 2789, 2795, 2798, 2799, 2803,
     3626, 3627, 3628,
     3241,
