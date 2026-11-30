@@ -203,7 +203,11 @@ OwnEngine::OwnEngine() : fxReverbForceIndex (findParamIndex (hashKey ("reverb.fo
     for (size_t i = 0; i < kMaxParams; ++i)
         params[i].store (i < paramCount() ? table[i].def : 0.0f, std::memory_order_relaxed);
     for (int i = 0; i < kNumFxInstances; ++i)
+    {
         fxiTypeIndex[i] = fxInstanceKeys (i).type;
+        if (fxiTypeIndex[i] >= 0 && fxiTypeIndex[i] < static_cast<int> (kMaxParams))
+            paramHook[static_cast<size_t> (fxiTypeIndex[i])] |= kHookFxType;
+    }
     {
         static const char* const kWtKeys[8] = { "osc1.wavetable", "osc2.wavetable", "osc3.wavetable", "osc4.wavetable",
                                                 "osc1.spec.flt_table", "osc2.spec.flt_table", "osc3.spec.flt_table", "osc4.spec.flt_table" };
@@ -211,18 +215,24 @@ OwnEngine::OwnEngine() : fxReverbForceIndex (findParamIndex (hashKey ("reverb.fo
         {
             const ParamInfo* info = findParamByKey (kWtKeys[i]);
             wtParamIdx[i] = info != nullptr ? findParamIndex (info->id) : -1;
+            if (wtParamIdx[i] >= 0 && wtParamIdx[i] < static_cast<int> (kMaxParams))
+                paramHook[static_cast<size_t> (wtParamIdx[i])] |= kHookWt;
         }
         static const char* const kOscTypeKeys[4] = { "osc1.type", "osc2.type", "osc3.type", "osc4.type" };
         for (int i = 0; i < 4; ++i)
         {
             const ParamInfo* info = findParamByKey (kOscTypeKeys[i]);
             oscTypeParamIdx[i] = info != nullptr ? findParamIndex (info->id) : -1;
+            if (oscTypeParamIdx[i] >= 0 && oscTypeParamIdx[i] < static_cast<int> (kMaxParams))
+                paramHook[static_cast<size_t> (oscTypeParamIdx[i])] |= kHookOscType;
         }
         static const char* const kMorphKeys[4] = { "osc1.morph.type", "osc2.morph.type", "osc3.morph.type", "osc4.morph.type" };
         for (int i = 0; i < 4; ++i)
         {
             const ParamInfo* info = findParamByKey (kMorphKeys[i]);
             morphTypeParamIdx[i] = info != nullptr ? findParamIndex (info->id) : -1;
+            if (morphTypeParamIdx[i] >= 0 && morphTypeParamIdx[i] < static_cast<int> (kMaxParams))
+                paramHook[static_cast<size_t> (morphTypeParamIdx[i])] |= kHookMorphType;
             userSpecSlot[i] = registerUserWavetableSlot();
         }
     }
@@ -453,9 +463,13 @@ bool OwnEngine::storeParamAt (int i, float plain) noexcept
     std::memcpy (&heldBits, &held, sizeof heldBits);
     const bool changed = newBits != heldBits; // the bit pattern, as the snapshot compares: -0 and +0 are different values
     params[static_cast<size_t> (i)].store (v, std::memory_order_relaxed);
-    for (int k = 0; k < 8; ++k)
-        if (wtParamIdx[k] == i)
-        {
+    const uint8_t hook = paramHook[static_cast<size_t> (i)];
+    if (hook == 0)
+        return changed;
+    if (hook & kHookWt)
+        for (int k = 0; k < 8; ++k)
+            if (wtParamIdx[k] == i)
+            {
             const int choice = std::clamp (static_cast<int> (v + 0.5f), 0, kNumWavetableChoices - 1);
             requestBuiltinWavetable (k, choice);   // lock free: the background builder takes the latest request of each slot; until the table is built the oscillator keeps playing the one it had
             if (k < 4 && prepared && morphTypeParamIdx[k] >= 0
@@ -482,69 +496,72 @@ bool OwnEngine::storeParamAt (int i, float plain) noexcept
             }
             break;
         }
-    for (int o = 0; o < 4; ++o)
-        if (oscTypeParamIdx[o] == i)
-        {
-            if (prepared && ! realtimeFlag && static_cast<int> (v + 0.5f) == kOscTypeSpectral)
+    if (hook & kHookOscType)
+        for (int o = 0; o < 4; ++o)
+            if (oscTypeParamIdx[o] == i)
             {
-                if (auto cs = preparedOscContent())
-                    if (cs->sample[o].valid && ! cs->sample[o].analysis.valid())
-                    {
-                        std::lock_guard<std::mutex> lock (contentWriterMutex);
-                        rebuildContent();
-                    }
-            }
-            break;
-        }
-    for (int o = 0; o < 4; ++o)
-        if (morphTypeParamIdx[o] == i)
-        {
-            if (prepared && static_cast<int> (v + 0.5f) != 0)
-            {
-                const int choice = wtParamIdx[o] >= 0
-                    ? std::clamp (static_cast<int> (params[static_cast<size_t> (wtParamIdx[o])].load (std::memory_order_relaxed) + 0.5f), 0, kNumWavetableChoices - 1)
-                    : kWavetableSaw;
-                if (! realtimeFlag)
+                if (prepared && ! realtimeFlag && static_cast<int> (v + 0.5f) == kOscTypeSpectral)
                 {
-                    if (choice == kWavetablePresetTable)
+                    if (auto cs = preparedOscContent())
+                        if (cs->sample[o].valid && ! cs->sample[o].analysis.valid())
+                        {
+                            std::lock_guard<std::mutex> lock (contentWriterMutex);
+                            rebuildContent();
+                        }
+                }
+                break;
+            }
+    if (hook & kHookMorphType)
+        for (int o = 0; o < 4; ++o)
+            if (morphTypeParamIdx[o] == i)
+            {
+                if (prepared && static_cast<int> (v + 0.5f) != 0)
+                {
+                    const int choice = wtParamIdx[o] >= 0
+                        ? std::clamp (static_cast<int> (params[static_cast<size_t> (wtParamIdx[o])].load (std::memory_order_relaxed) + 0.5f), 0, kNumWavetableChoices - 1)
+                        : kWavetableSaw;
+                    if (! realtimeFlag)
                     {
-                        if (auto cs = preparedOscContent())
-                            if (cs->userTable[o])
-                                cs->userTable[o]->buildSpectrum();
+                        if (choice == kWavetablePresetTable)
+                        {
+                            if (auto cs = preparedOscContent())
+                                if (cs->userTable[o])
+                                    cs->userTable[o]->buildSpectrum();
+                        }
+                        else
+                            ensureBuiltinWavetableSpectra (1u << choice);
+                    }
+                    else if (lazyBank)
+                    {
+                        if (choice == kWavetablePresetTable)
+                            requestUserWavetableSpectrum (userSpecSlot[o]);
+                        else
+                            requestBuiltinWavetableSpectrum (choice);
+                    }
+                }
+                break;
+            }
+    if (hook & kHookFxType)
+        for (int s = 0; s < kNumFxInstances; ++s)
+            if (fxiTypeIndex[s] == i)
+            {
+                try
+                {
+                    if (fxWorker.joinable())
+                    {
+                        // live run: no allocation on this thread (it may be the host's audio thread); the worker builds the module
+                        fxWant[s].store (static_cast<int> (v + 0.5f), std::memory_order_release);
+                        fxWorkDue.store (true, std::memory_order_release);
+                        fxWake.notify();   // lock free (dsp/helper_thread.h)
                     }
                     else
-                        ensureBuiltinWavetableSpectra (1u << choice);
+                        fxPool.typeChanged (s, static_cast<int> (v + 0.5f)); // offline: at once
                 }
-                else if (lazyBank)
+                catch (...)
                 {
-                    if (choice == kWavetablePresetTable)
-                        requestUserWavetableSpectrum (userSpecSlot[o]);
-                    else
-                        requestBuiltinWavetableSpectrum (choice);
                 }
+                break;
             }
-            break;
-        }
-    for (int s = 0; s < kNumFxInstances; ++s)
-        if (fxiTypeIndex[s] == i)
-        {
-            try
-            {
-                if (fxWorker.joinable())
-                {
-                    // live run: no allocation on this thread (it may be the host's audio thread); the worker builds the module
-                    fxWant[s].store (static_cast<int> (v + 0.5f), std::memory_order_release);
-                    fxWorkDue.store (true, std::memory_order_release);
-                    fxWake.notify();   // lock free (dsp/helper_thread.h)
-                }
-                else
-                    fxPool.typeChanged (s, static_cast<int> (v + 0.5f)); // offline: at once
-            }
-            catch (...)
-            {
-            }
-            break;
-        }
     return changed;
 }
 
@@ -623,7 +640,7 @@ void OwnEngine::makeupOfBus (int b, int n, float& prev, float& now) noexcept
     double* st = busStat[b];
     if (sm + sb > 1.0e-12 * static_cast<double> (n))
     {
-        const double k = busMkSeen[b] ? 1.0 - std::exp (-static_cast<double> (n) / (0.1 * sampleRate)) : 1.0;
+        const double k = busMkSeen[b] ? (n == kControlPeriod ? busMkAlpha32 : 1.0 - std::exp (-static_cast<double> (n) / (0.1 * sampleRate))) : 1.0;
         st[0] += (sm / n - st[0]) * k;
         st[1] += (sb / n - st[1]) * k;
         st[2] += (sc / n - st[2]) * k;
@@ -650,7 +667,7 @@ void OwnEngine::makeupOfBus (int b, int n, float& prev, float& now) noexcept
     else
     {
         busMkPrev[b] = busMkNow[b];
-        busMkNow[b] += (target - busMkNow[b]) * (1.0f - std::exp (-static_cast<float> (n) / (0.02f * static_cast<float> (sampleRate))));
+        busMkNow[b] += (target - busMkNow[b]) * (n == kControlPeriod ? busMkSmooth32 : (1.0f - std::exp (-static_cast<float> (n) / (0.02f * static_cast<float> (sampleRate)))));
     }
     prev = busMkPrev[b];
     now = busMkNow[b];
@@ -666,6 +683,9 @@ void OwnEngine::setTransport (const TransportInfo& t) noexcept
 void OwnEngine::prepare (double newSampleRate, int maxBlockFrames, const Quality& quality)
 {
     sampleRate = newSampleRate > 0.0 ? newSampleRate : 44100.0;
+    busMkAlpha32 = 1.0 - std::exp (-static_cast<double> (kControlPeriod) / (0.1 * sampleRate));
+    busMkSmooth32 = 1.0f - std::exp (-static_cast<float> (kControlPeriod) / (0.02f * static_cast<float> (sampleRate)));
+    cachedReadoutFrames = -1;
     setQuality (quality);
     realtimeFlag = quality.realtime;
     // The built-in tables (allocates, FFTs: not on the audio thread). Offline (tests, renders) and every shell that does not ask for lazyTables: all of them here, as always. Lazy (the MPC shell): the one cycle
@@ -720,7 +740,7 @@ void OwnEngine::prepare (double newSampleRate, int maxBlockFrames, const Quality
         voices.back()->prepare (sampleRate);
         voices.back()->attachPool (&activeMask, i);
     }
-    sustainPending.assign (voices.size(), static_cast<uint8_t> (0));
+    sustainPendingMask = 0;
     base.assign (paramCount(), 0.0f);
     classifyParams (paramClass);
     gdelta.assign (paramCount(), 0.0f);
@@ -880,7 +900,7 @@ void OwnEngine::silence() noexcept
     for (auto& f : fx)
         f.reset();
     clearLatencyDelays();
-    std::fill (sustainPending.begin(), sustainPending.end(), static_cast<uint8_t> (0));
+    sustainPendingMask = 0;
     numPressed = 0;
 }
 
@@ -926,7 +946,7 @@ void OwnEngine::reset()
         bendSemis[c] = modWheel[c] = aftertouch[c] = 0.0f;
         sustainDown[c] = false;
     }
-    std::fill (sustainPending.begin(), sustainPending.end(), static_cast<uint8_t> (0));
+    sustainPendingMask = 0;
     noteCounter = 0;
     voiceCtlCounter = 0;
     spectralScratch->start.reset();
@@ -1016,7 +1036,7 @@ Voice* OwnEngine::pickVictim (bool includeKilling) noexcept
         Voice* v = voices[i].get();
         if (!v->isActive() || (v->killing() && !includeKilling))
             continue;
-        const int rank = v->killing() ? 0 : (v->isReleased() ? 1 : (sustainPending[i] != 0 ? 2 : 3));
+        const int rank = v->killing() ? 0 : (v->isReleased() ? 1 : ((sustainPendingMask & (uint64_t (1) << i)) != 0 ? 2 : 3));
         bool better = best == nullptr || rank < bestRank;
         if (!better && rank == bestRank)
         {
@@ -1239,7 +1259,7 @@ void OwnEngine::startNote (const Pressed& n, bool fromRecall, const Voice* relea
         return;
     for (size_t i = 0; i < voices.size(); ++i)
         if (voices[i].get() == chosen)
-            sustainPending[i] = 0; // a pedal hold that belonged to the voice's previous note does not carry over to the new one
+            sustainPendingMask &= ~(uint64_t (1) << i); // a pedal hold that belonged to the voice's previous note does not carry over to the new one
     // poly legato: a note played while another is held continues that voice's envelopes instead of attacking again
     const Voice* heldVoice = nullptr;
     if (base[static_cast<size_t> (mi.polyLegato)] >= 0.5f && !legato)
@@ -1386,7 +1406,7 @@ void OwnEngine::noteOff (const Event& e) noexcept
         matched = true;
         if (sustainDown[channel])
         {
-            sustainPending[i] = 1;
+            sustainPendingMask |= (uint64_t (1) << i);
             continue;
         }
         // all voices were busy and a pressed note has none: the releasing voice plays it (mono behaviour with polyphony 1, document 01, 3.4)
@@ -1437,12 +1457,17 @@ void OwnEngine::setSustain (int channel, bool down) noexcept
         sustainDown[c] = down;
     if (down)
         return;
-    for (size_t i = 0; i < voices.size(); ++i)
-        if (sustainPending[i] != 0 && (channel < 0 || voices[i]->channel() == channel))
+    uint64_t pending = sustainPendingMask;
+    while (pending != 0)
+    {
+        const int i = __builtin_ctzll (pending);
+        pending &= pending - 1;
+        if (channel < 0 || voices[static_cast<size_t> (i)]->channel() == channel)
         {
-            sustainPending[i] = 0;
-            voices[i]->release (0.0f);
+            sustainPendingMask &= ~(uint64_t (1) << i);
+            voices[static_cast<size_t> (i)]->release (0.0f);
         }
+    }
 }
 
 /** The MPE axes (13-new-keys.md 4.28): axis 0 = X (pan), 1 = Y (slide), 2 = Z (pressure); value 0 .. 1. */
@@ -1514,7 +1539,7 @@ void OwnEngine::handleEvent (const Event& e) noexcept
                 }
             if (e.value >= 0.5f && e.channel < 0)
                 std::fill (std::begin (sustainDown), std::end (sustainDown), false);
-            std::fill (sustainPending.begin(), sustainPending.end(), static_cast<uint8_t> (0));
+            sustainPendingMask = 0;
             numPressed = 0;
             break;
         case Event::SustainPedal:
@@ -1604,9 +1629,14 @@ void OwnEngine::controlTick() noexcept
             ? clamp01 (modulatedValue (paramTable()[static_cast<size_t> (idx)], destLawOf (static_cast<size_t> (idx)), base[static_cast<size_t> (idx)], gdelta[static_cast<size_t> (idx)]) * 0.01f)
             : knob;
     }
-    for (size_t i = 0; i < voices.size(); ++i)
-        if (sustainPending[i] != 0 && (!voices[i]->isActive() || voices[i]->killing()))
-            sustainPending[i] = 0; // a voice that was stolen or killed keeps no pending pedal release
+    sustainPendingMask &= activeMask;
+    for (uint64_t m = sustainPendingMask; m != 0;)
+    {
+        const int i = __builtin_ctzll (m);
+        m &= m - 1;
+        if (voices[static_cast<size_t> (i)]->killing())
+            sustainPendingMask &= ~(uint64_t (1) << i); // a voice that was stolen or killed keeps no pending pedal release
+    }
     killExcess();
     {
         const bool mpe = base[static_cast<size_t> (pi.master.mpeOn)] >= 0.5f;
@@ -1614,14 +1644,19 @@ void OwnEngine::controlTick() noexcept
             effBend[c] = bendSemis[c] + (mpe && c > 0 ? bendSemis[0] : 0.0f);
     }
     globals.activeVoices = activeCount.load (std::memory_order_relaxed);
-    updateLowestNote();
+    // the voice the display reads (the newest, as writeReadout and the global modulation find it): the other voices skip what only the display of an unused LFO needs
+    globals.lfoDisplaySkip = !globals.referenceControl && (savingsOff.load (std::memory_order_relaxed) & kOwnSavingLfoDisplay) == 0;
+    float lowest = 1000.0f;
+    uint32_t newestSerial = 0;
+    forEachActive ([&] (int i)
     {
-        // the voice the display reads (the newest, as writeReadout and the global modulation find it): the other voices skip what only the display of an unused LFO needs
-        globals.lfoDisplaySkip = !globals.referenceControl && (savingsOff.load (std::memory_order_relaxed) & kOwnSavingLfoDisplay) == 0;
-        uint32_t newestSerial = 0;
-        forEachActive ([&] (int i) { newestSerial = std::max (newestSerial, voices[static_cast<size_t> (i)]->serial()); });
-        globals.newestSerial = newestSerial;
-    }
+        const Voice& v = *voices[static_cast<size_t> (i)];
+        if (!v.killing())
+            lowest = std::min (lowest, v.tunedKeyNote());
+        newestSerial = std::max (newestSerial, v.serial());
+    });
+    globals.lowestNote = lowest;
+    globals.newestSerial = newestSerial;
     forEachActive ([&] (int i) { voices[static_cast<size_t> (i)]->tick (globals, i); });
     // the global modulation (sources that do not belong to a voice) of the global parameters
     for (int i = 0; i < gnumTouched; ++i)
@@ -2206,16 +2241,21 @@ void OwnEngine::process (const Event* events, int numEvents, float* left, float*
                     else if (targetDb > voiceCountGainDb)
                         voiceCountGainDb = std::min (voiceCountGainDb + maxUpDb, targetDb);
                     // the third call: the gain of the stepped level, the same value once the level has reached its target
-                    uint32_t dBits;
-                    std::memcpy (&dBits, &voiceCountGainDb, sizeof dBits);
-                    if (vcgCache && vcgGainOk && vcgKeyDb == dBits)
-                        voiceCountGainCur = vcgDbGain;
+                    if (voiceCountGainDb == targetDb)
+                        voiceCountGainCur = T;
                     else
                     {
-                        voiceCountGainCur = std::pow (10.0f, voiceCountGainDb * 0.05f);
-                        vcgKeyDb = dBits;
-                        vcgDbGain = voiceCountGainCur;
-                        vcgGainOk = true;
+                        uint32_t dBits;
+                        std::memcpy (&dBits, &voiceCountGainDb, sizeof dBits);
+                        if (vcgCache && vcgGainOk && vcgKeyDb == dBits)
+                            voiceCountGainCur = vcgDbGain;
+                        else
+                        {
+                            voiceCountGainCur = std::pow (10.0f, voiceCountGainDb * 0.05f);
+                            vcgKeyDb = dBits;
+                            vcgDbGain = voiceCountGainCur;
+                            vcgGainOk = true;
+                        }
                     }
                 }
                 if (std::fabs (voiceCountGainCur - T) < 1e-6f)
@@ -2310,122 +2350,108 @@ void OwnEngine::process (const Event* events, int numEvents, float* left, float*
         dlDirect.process (mixL[3], mixR[3], n);
         dlBusIn[0].process (mixL[1], mixR[1], n); // a bus that is fed by the other waits for what the first sends into it
         dlBusIn[1].process (mixL[2], mixR[2], n);
-        auto runBus = [&] (int b) // b = 1, 2
+        auto computeBusSoloGain = [&] (int b) noexcept -> float
         {
             const int busStrip = 6 + b; // b=1 -> strip 7, b=2 -> strip 8
             const bool busMuted = (globals.mixerMuteMask & (1u << busStrip)) != 0;
             const bool busSolo = (globals.mixerSoloMask & (1u << busStrip)) != 0;
             const bool anySolo = (globals.mixerSoloMask & 0x1ffu) != 0;
 
-            float busSoloGain = 1.0f;
             if (busMuted)
+                return 0.0f;
+            if (!anySolo)
+                return 1.0f;
+
+            bool busHasActiveSolo = busSolo;
+            if (!busHasActiveSolo)
             {
-                busSoloGain = 0.0f;
-            }
-            else if (anySolo)
-            {
-                bool busHasActiveSolo = busSolo;
-                if (!busHasActiveSolo)
+                const uint32_t solo = globals.mixerSoloMask;
+                const uint32_t mute = globals.mixerMuteMask;
+
+                const auto sendVal = [&] (int p) { return (p >= 0 && base[static_cast<size_t> (p)] > 0.0f); };
+                const auto destVal = [&] (int p) { return p >= 0 ? static_cast<int> (base[static_cast<size_t> (p)] + 0.5f) : 0; };
+
+                const bool f0Muted = (mute & (1u << 5)) != 0;
+                const bool f1Muted = (mute & (1u << 6)) != 0;
+                const bool b1Muted = (mute & (1u << 7)) != 0;
+                const bool b2Muted = (mute & (1u << 8)) != 0;
+
+                const bool oscSolo[4] = { (solo & (1u << 0)) != 0, (solo & (1u << 1)) != 0, (solo & (1u << 2)) != 0, (solo & (1u << 3)) != 0 };
+                const bool noiseSolo = (solo & (1u << 4)) != 0;
+
+                auto feedsFilter = [] (int dest, int f) { return dest == f || dest == 2 || dest == 5; };
+
+                bool f1Reached = (solo & (1u << 5)) != 0;
+                bool f2Reached = (solo & (1u << 6)) != 0;
+
+                for (int o = 0; o < 4; ++o)
                 {
-                    const uint32_t solo = globals.mixerSoloMask;
-                    const uint32_t mute = globals.mixerMuteMask;
-
-                    const auto sendVal = [&] (int p) { return (p >= 0 && base[static_cast<size_t> (p)] > 0.0f); };
-                    const auto destVal = [&] (int p) { return p >= 0 ? static_cast<int> (base[static_cast<size_t> (p)] + 0.5f) : 0; };
-
-                    // Mute flags
-                    const bool f0Muted = (mute & (1u << 5)) != 0;
-                    const bool f1Muted = (mute & (1u << 6)) != 0;
-                    const bool b1Muted = (mute & (1u << 7)) != 0;
-                    const bool b2Muted = (mute & (1u << 8)) != 0;
-
-                    // Which sources are soloed?
-                    const bool oscSolo[4] = { (solo & (1u << 0)) != 0, (solo & (1u << 1)) != 0, (solo & (1u << 2)) != 0, (solo & (1u << 3)) != 0 };
-                    const bool noiseSolo = (solo & (1u << 4)) != 0;
-
-                    auto feedsFilter = [] (int dest, int f) { return dest == f || dest == 2 || dest == 5; };
-
-                    bool f1Reached = (solo & (1u << 5)) != 0;
-                    bool f2Reached = (solo & (1u << 6)) != 0;
-
-                    for (int o = 0; o < 4; ++o)
+                    if (oscSolo[o])
                     {
-                        if (oscSolo[o])
-                        {
-                            const int d = destVal (pi.osc[o].destination);
-                            if (feedsFilter (d, 0)) f1Reached = true;
-                            if (feedsFilter (d, 1)) f2Reached = true;
-                        }
-                    }
-                    if (noiseSolo)
-                    {
-                        const int d = destVal (pi.noise.destination);
+                        const int d = destVal (pi.osc[o].destination);
                         if (feedsFilter (d, 0)) f1Reached = true;
                         if (feedsFilter (d, 1)) f2Reached = true;
                     }
+                }
+                if (noiseSolo)
+                {
+                    const int d = destVal (pi.noise.destination);
+                    if (feedsFilter (d, 0)) f1Reached = true;
+                    if (feedsFilter (d, 1)) f2Reached = true;
+                }
 
-                    // Series filter routing propagation
-                    const int fRouting = destVal (pi.filterRouting);
-                    if (fRouting == 1 && f1Reached && !f0Muted)
-                        f2Reached = true;
-                    else if (fRouting == 2 && f2Reached && !f1Muted)
-                        f1Reached = true;
+                const int fRouting = destVal (pi.filterRouting);
+                if (fRouting == 1 && f1Reached && !f0Muted)
+                    f2Reached = true;
+                else if (fRouting == 2 && f2Reached && !f1Muted)
+                    f1Reached = true;
 
-                    if (b == 1)
+                if (b == 1)
+                {
+                    for (int o = 0; o < 4 && !busHasActiveSolo; ++o)
+                        if (oscSolo[o] && sendVal (pi.osc[o].bus1Send)) busHasActiveSolo = true;
+                    if (!busHasActiveSolo && noiseSolo && sendVal (pi.noise.bus1Send)) busHasActiveSolo = true;
+                    if (!busHasActiveSolo && f1Reached && !f0Muted && sendVal (pi.filter[0].bus1Send)) busHasActiveSolo = true;
+                    if (!busHasActiveSolo && f2Reached && !f1Muted && sendVal (pi.filter[1].bus1Send)) busHasActiveSolo = true;
+                    if (!busHasActiveSolo && busDest[1] == 2 && busDest[0] != 2 && !b2Muted)
                     {
-                        // Direct source sends to Bus 1
-                        for (int o = 0; o < 4 && !busHasActiveSolo; ++o)
-                            if (oscSolo[o] && sendVal (pi.osc[o].bus1Send)) busHasActiveSolo = true;
-                        if (!busHasActiveSolo && noiseSolo && sendVal (pi.noise.bus1Send)) busHasActiveSolo = true;
-
-                        // Filter sends to Bus 1
-                        if (!busHasActiveSolo && f1Reached && !f0Muted && sendVal (pi.filter[0].bus1Send)) busHasActiveSolo = true;
-                        if (!busHasActiveSolo && f2Reached && !f1Muted && sendVal (pi.filter[1].bus1Send)) busHasActiveSolo = true;
-
-                        // Other bus: Bus 2 feeds Bus 1
-                        if (!busHasActiveSolo && busDest[1] == 2 && busDest[0] != 2 && !b2Muted)
-                        {
-                            if (solo & (1u << 8)) busHasActiveSolo = true;
-                            for (int o = 0; o < 4 && !busHasActiveSolo; ++o)
-                                if (oscSolo[o] && sendVal (pi.osc[o].bus2Send)) busHasActiveSolo = true;
-                            if (!busHasActiveSolo && noiseSolo && sendVal (pi.noise.bus2Send)) busHasActiveSolo = true;
-                            if (!busHasActiveSolo && f1Reached && !f0Muted && sendVal (pi.filter[0].bus2Send)) busHasActiveSolo = true;
-                            if (!busHasActiveSolo && f2Reached && !f1Muted && sendVal (pi.filter[1].bus2Send)) busHasActiveSolo = true;
-                        }
-
-                        // Upstream: Bus 1 feeds Bus 2 and Bus 2 is soloed
-                        if (!busHasActiveSolo && busDest[0] == 2 && (solo & (1u << 8)))
-                            busHasActiveSolo = true;
-                    }
-                    else
-                    {
-                        // Direct source sends to Bus 2
+                        if (solo & (1u << 8)) busHasActiveSolo = true;
                         for (int o = 0; o < 4 && !busHasActiveSolo; ++o)
                             if (oscSolo[o] && sendVal (pi.osc[o].bus2Send)) busHasActiveSolo = true;
                         if (!busHasActiveSolo && noiseSolo && sendVal (pi.noise.bus2Send)) busHasActiveSolo = true;
-
-                        // Filter sends to Bus 2
                         if (!busHasActiveSolo && f1Reached && !f0Muted && sendVal (pi.filter[0].bus2Send)) busHasActiveSolo = true;
                         if (!busHasActiveSolo && f2Reached && !f1Muted && sendVal (pi.filter[1].bus2Send)) busHasActiveSolo = true;
-
-                        // Other bus: Bus 1 feeds Bus 2
-                        if (!busHasActiveSolo && busDest[0] == 2 && !b1Muted)
-                        {
-                            if (solo & (1u << 7)) busHasActiveSolo = true;
-                            for (int o = 0; o < 4 && !busHasActiveSolo; ++o)
-                                if (oscSolo[o] && sendVal (pi.osc[o].bus1Send)) busHasActiveSolo = true;
-                            if (!busHasActiveSolo && noiseSolo && sendVal (pi.noise.bus1Send)) busHasActiveSolo = true;
-                            if (!busHasActiveSolo && f1Reached && !f0Muted && sendVal (pi.filter[0].bus1Send)) busHasActiveSolo = true;
-                            if (!busHasActiveSolo && f2Reached && !f1Muted && sendVal (pi.filter[1].bus1Send)) busHasActiveSolo = true;
-                        }
-
-                        // Upstream: Bus 2 feeds Bus 1 and Bus 1 is soloed
-                        if (!busHasActiveSolo && busDest[1] == 2 && busDest[0] != 2 && (solo & (1u << 7)))
-                            busHasActiveSolo = true;
                     }
+                    if (!busHasActiveSolo && busDest[0] == 2 && (solo & (1u << 8)))
+                        busHasActiveSolo = true;
                 }
-                busSoloGain = busHasActiveSolo ? 1.0f : 0.0f;
+                else
+                {
+                    for (int o = 0; o < 4 && !busHasActiveSolo; ++o)
+                        if (oscSolo[o] && sendVal (pi.osc[o].bus2Send)) busHasActiveSolo = true;
+                    if (!busHasActiveSolo && noiseSolo && sendVal (pi.noise.bus2Send)) busHasActiveSolo = true;
+                    if (!busHasActiveSolo && f1Reached && !f0Muted && sendVal (pi.filter[0].bus2Send)) busHasActiveSolo = true;
+                    if (!busHasActiveSolo && f2Reached && !f1Muted && sendVal (pi.filter[1].bus2Send)) busHasActiveSolo = true;
+                    if (!busHasActiveSolo && busDest[0] == 2 && !b1Muted)
+                    {
+                        if (solo & (1u << 7)) busHasActiveSolo = true;
+                        for (int o = 0; o < 4 && !busHasActiveSolo; ++o)
+                            if (oscSolo[o] && sendVal (pi.osc[o].bus1Send)) busHasActiveSolo = true;
+                        if (!busHasActiveSolo && noiseSolo && sendVal (pi.noise.bus1Send)) busHasActiveSolo = true;
+                        if (!busHasActiveSolo && f1Reached && !f0Muted && sendVal (pi.filter[0].bus1Send)) busHasActiveSolo = true;
+                        if (!busHasActiveSolo && f2Reached && !f1Muted && sendVal (pi.filter[1].bus1Send)) busHasActiveSolo = true;
+                    }
+                    if (!busHasActiveSolo && busDest[1] == 2 && busDest[0] != 2 && (solo & (1u << 7)))
+                        busHasActiveSolo = true;
+                }
             }
+            return busHasActiveSolo ? 1.0f : 0.0f;
+        };
+        const float busSoloGains[2] = { computeBusSoloGain (1), computeBusSoloGain (2) };
+        auto runBus = [&] (int b) // b = 1, 2
+        {
+            const int busStrip = 6 + b; // b=1 -> strip 7, b=2 -> strip 8
+            const float busSoloGain = busSoloGains[b - 1];
 
             // the makeup of the bypassed effects of this bus (Quality::fxMakeup): the gain that makes what the bus adds to Main as loud as the active effects would have, given how much
             // of the bus input is a copy of what Main carries (a send of a source that also plays in Main): see makeupOfBus
@@ -2436,12 +2462,24 @@ void OwnEngine::process (const Event* events, int numEvents, float* left, float*
                 fx[b].process (mixL[b], mixR[b], n, controlPos);
             }
             float outL[kControlPeriod], outR[kControlPeriod];
-            for (int i = 0; i < n; ++i)
+            if (busGainPrev[b] == busGain[b] && mkGain == 1.0f && mkPrev == 1.0f)
             {
-                const float g = lerp (busGainPrev[b], busGain[b], static_cast<float> (controlPos + i + 1) * (1.0f / static_cast<float> (kControlPeriod)));
-                const float mk = mkGain == 1.0f && mkPrev == 1.0f ? 1.0f : lerp (mkPrev, mkGain, static_cast<float> (i + 1) / static_cast<float> (n));
-                outL[i] = mixL[b][i] * g * mk * busSoloGain;
-                outR[i] = mixR[b][i] * g * mk * busSoloGain;
+                const float c = busGain[b] * busSoloGain;
+                for (int i = 0; i < n; ++i)
+                {
+                    outL[i] = mixL[b][i] * c;
+                    outR[i] = mixR[b][i] * c;
+                }
+            }
+            else
+            {
+                for (int i = 0; i < n; ++i)
+                {
+                    const float g = lerp (busGainPrev[b], busGain[b], static_cast<float> (controlPos + i + 1) * (1.0f / static_cast<float> (kControlPeriod)));
+                    const float mk = mkGain == 1.0f && mkPrev == 1.0f ? 1.0f : lerp (mkPrev, mkGain, static_cast<float> (i + 1) / static_cast<float> (n));
+                    outL[i] = mixL[b][i] * g * mk * busSoloGain;
+                    outR[i] = mixR[b][i] * g * mk * busSoloGain;
+                }
             }
             const auto busPeaks = peak::stereoPeaks (outL, outR, n);
             stereoBlock[0][busStrip] = std::max (stereoBlock[0][busStrip], busPeaks.left);
@@ -2642,7 +2680,8 @@ void OwnEngine::setReadoutTargets (const int* idx, int count) noexcept
 
 bool OwnEngine::copyReadout (LiveValues& out) const noexcept
 {
-    readoutDemand.store (kReadoutDemandBlocks, std::memory_order_relaxed);
+    if (readoutDemand.load (std::memory_order_relaxed) < kReadoutDemandBlocks / 2)
+        readoutDemand.store (kReadoutDemandBlocks, std::memory_order_relaxed);
     out.block = blockCounter.load (std::memory_order_relaxed);
     out.activeVoices = activeCount.load (std::memory_order_relaxed);
     for (int i = 0; i < LiveValues::kMaxSources; ++i)
@@ -2708,12 +2747,25 @@ void OwnEngine::writeReadout() noexcept
     const ParamIndex& pi = paramIndex();
     // the meters of the mixer: the peak of the block on a scale of 60 dB (0 = -60 dBFS, 1 = full scale), a fast attack and a release of about 300 ms; published to the display thread through atomics (no lock)
     {
-        const float release = std::exp (-static_cast<float> (std::max (lastBlockFrames, 1)) / static_cast<float> (std::max (sampleRate, 1.0) * 0.3));
-        auto shownPeak = [release] (float pk, float previous)
+        const int frames = std::max (lastBlockFrames, 1);
+        if (frames != cachedReadoutFrames)
         {
-            const float level = pk > 1.0e-3f ? std::clamp (1.0f + 20.0f * std::log10 (pk) / 60.0f, 0.0f, 1.0f) : 0.0f;
+            cachedReadoutFrames = frames;
+            cachedReadoutRelease = std::exp (-static_cast<float> (frames) / static_cast<float> (std::max (sampleRate, 1.0) * 0.3));
+        }
+        const float release = cachedReadoutRelease;
+        auto toNorm = [] (float pk) noexcept
+        {
+            return pk > 1.0e-3f ? std::clamp (1.0f + 20.0f * std::log10 (pk) / 60.0f, 0.0f, 1.0f) : 0.0f;
+        };
+        auto decayNorm = [release] (float level, float previous) noexcept
+        {
             const float shown = std::max (level, previous * release);
             return shown < 0.002f ? 0.0f : shown;
+        };
+        auto shownPeak = [&toNorm, &decayNorm] (float pk, float previous) noexcept
+        {
+            return decayNorm (toNorm (pk), previous);
         };
         for (int s = 0; s < LiveValues::kMasterStrip; ++s)
         {
@@ -2730,8 +2782,8 @@ void OwnEngine::writeReadout() noexcept
             for (int s = 0; s < LiveValues::kMaxStrips; ++s)
             {
                 const float raw = s < 7 && ! sourceMeters ? 0.0f : stereoBlock[ch][s];
-                stereoShown[ch][s] = s < 7 && ! sourceMeters ? 0.0f : shownPeak (raw, stereoShown[ch][s]);
-                const float norm = raw > 1.0e-3f ? std::clamp (1.0f + 20.0f * std::log10 (raw) / 60.0f, 0.0f, 1.0f) : 0.0f;
+                const float norm = toNorm (raw);
+                stereoShown[ch][s] = s < 7 && ! sourceMeters ? 0.0f : decayNorm (norm, stereoShown[ch][s]);
                 if (norm >= stereoHold[ch][s])
                 {
                     stereoHold[ch][s] = norm;
@@ -2740,7 +2792,7 @@ void OwnEngine::writeReadout() noexcept
                 else
                 {
                     stereoHoldFrames[ch][s] = std::max (0, stereoHoldFrames[ch][s] - lastBlockFrames);
-                    if (stereoHoldFrames[ch][s] == 0) stereoHold[ch][s] = shownPeak (raw, stereoHold[ch][s]);
+                    if (stereoHoldFrames[ch][s] == 0) stereoHold[ch][s] = decayNorm (norm, stereoHold[ch][s]);
                 }
                 if (raw >= 1.0f) stereoClipFrames[ch][s] = static_cast<int> (2.0 * sampleRate);
                 else stereoClipFrames[ch][s] = std::max (0, stereoClipFrames[ch][s] - lastBlockFrames);

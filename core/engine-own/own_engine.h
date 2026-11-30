@@ -223,9 +223,9 @@ private:
     // A block makes at most kContentAnnounceTries attempts to pin the newest set (read current, pin it in the other slot, read current again); when every attempt lost against a publication it
     // keeps the set it already pinned (valid by construction). The publisher frees a set only when it is neither the current one nor in either slot.
     static constexpr int kContentAnnounceTries = 3;
-    std::atomic<const ContentSet*> contentCurrent { nullptr };
-    std::atomic<const ContentSet*> contentHold[2] = { { nullptr }, { nullptr } };
-    const ContentSet* contentHeld = nullptr; // audio thread only: the set this engine reads (pinned in contentHold[contentHeldSlot])
+    alignas(64) std::atomic<const ContentSet*> contentCurrent { nullptr };
+    alignas(64) std::atomic<const ContentSet*> contentHold[2] = { { nullptr }, { nullptr } };
+    alignas(64) const ContentSet* contentHeld = nullptr; // audio thread only: the set this engine reads (pinned in contentHold[contentHeldSlot])
     int contentHeldSlot = 0;                 // audio thread only
     std::atomic<void (*) (void*)> announceHook { nullptr };
     std::atomic<void*> announceHookArg { nullptr };
@@ -263,11 +263,11 @@ private:
     std::vector<std::unique_ptr<Voice>> voices;
     float heldSrc[kNumSourceIds] = {};   // the source values of the voice the global modulation read last (the held values while no voice sounds, document 04, 3.1)
     bool heldSrcValid = false;
-    std::vector<uint8_t> sustainPending;
+    uint64_t sustainPendingMask = 0;
     std::vector<float> base;       // snapshot of all parameters for the block
     // The audio thread rebuilds the parameter snapshot, matrix and tuning table when the parameter or content generation changes.
-    std::atomic<uint32_t> paramGen { 1 };
-    uint32_t snapGen = 0;
+    alignas(64) std::atomic<uint32_t> paramGen { 1 };
+    alignas(64) uint32_t snapGen = 0;
     uint64_t snapContentGen = 0;
     bool snapValid = false;
     uint32_t baseEpoch = 0;        // counts the rebuilds of the snapshot that a voice can see (a changed parameter a voice reads, new content); a voice keeps what it derived from the parameters while it is the same
@@ -300,6 +300,8 @@ private:
     FxPool fxPool;                 // the 16 slots of the effect instance pool
     int fxiTypeIndex[kNumFxInstances] = {};
     std::atomic<double> prepareVoicesMs { 0.0 }, prepareFxMs { 0.0 };   // what the last prepare () spent on the voice pool and on the effects (the start-up record of the shell)
+    enum HookBits : uint8_t { kHookWt = 1, kHookOscType = 2, kHookMorphType = 4, kHookFxType = 8 };
+    std::array<uint8_t, kMaxParams> paramHook {};
     int wtParamIdx[8] = { -1, -1, -1, -1, -1, -1, -1, -1 };   // table positions of osc1..4.wavetable and osc1..4.spec.flt_table: the keys that name a built-in table (set once in the constructor)
     int oscTypeParamIdx[4] = { -1, -1, -1, -1 };              // table positions of osc1..4.type
     int morphTypeParamIdx[4] = { -1, -1, -1, -1 };    // table positions of osc1..4.morph.type (set once in the constructor)
@@ -338,8 +340,8 @@ private:
     // shown level (the peak with a slow release); stripMixL/R collect actual stereo voice samples for one control period.
     // the source strips (0 .. 6) are measured while meterHold > 0: requestMeters () sets it, every measured block takes one off (a request that arrives meanwhile is not overwritten: compare and exchange)
     static constexpr int kMeterHoldBlocks = 256;
-    std::atomic<int> meterHold { 0 };
-    bool sourceMeters = false;   // this block measures the source strips (audio thread)
+    alignas(64) std::atomic<int> meterHold { 0 };
+    alignas(64) bool sourceMeters = false;   // this block measures the source strips (audio thread)
     float stripBlockPeak[LiveValues::kMaxStrips] = {}, stripShown[LiveValues::kMaxStrips] = {};
     float stripMixL[7][kControlPeriod] = {}, stripMixR[7][kControlPeriod] = {};
     // Channel-major [L/R][strip]; all mutable state is audio-thread-owned until atomically published.
@@ -355,10 +357,14 @@ private:
     // requestMeters sets meterHold), every block that writes takes one off, and a block with none left does not write. A display that polls (about 30 times a second) keeps it going: the
     // readout is written every block, as it was. After blocks without a write the meters start from nothing (the memory of a peak from before the pause is not shown).
     static constexpr int kReadoutDemandBlocks = 256;
-    mutable std::atomic<int> readoutDemand { kReadoutDemandBlocks };
-    bool readoutIdle = false;  // the last block did not write the readout
+    alignas(64) mutable std::atomic<int> readoutDemand { kReadoutDemandBlocks };
+    alignas(64) bool readoutIdle = false;  // the last block did not write the readout
+    int cachedReadoutFrames = -1;
+    float cachedReadoutRelease = 0.0f;
     // the makeup of the bypassed effects of a bus (docs/release/TIER-LEVEL-COMPENSATION.md section 9): the powers of Main, of the bus input and their cross term, smoothed over 100 ms, and the gain
     double busStat[3][3] = {};
+    double busMkAlpha32 = 0.0;
+    float busMkSmooth32 = 0.0f;
     float busMkNow[3] = { 1.0f, 1.0f, 1.0f }, busMkPrev[3] = { 1.0f, 1.0f, 1.0f };
     bool busMkSeen[3] = {};
     float busGain[3] = { 1.0f, 1.0f, 1.0f }, busGainPrev[3] = { 1.0f, 1.0f, 1.0f }, directGain = 1.0f, directGainPrev = 1.0f;
@@ -370,10 +376,10 @@ private:
     int soundingAtPeriodStart = 0;
     int vcgRampStart = 0, vcgRampLen = kControlPeriod;
     int busDest[2] = {}, mainBypass = 0, busBypass[2] = {};
-    std::atomic<uint32_t> fxMask { kFxAll };
-    std::atomic<bool> fxMakeup { true };
-    std::atomic<uint32_t> mixerSoloMask { 0u };
-    std::atomic<uint32_t> mixerMuteMask { 0u };
+    alignas(64) std::atomic<uint32_t> fxMask { kFxAll };
+    alignas(64) std::atomic<bool> fxMakeup { true };
+    alignas(64) std::atomic<uint32_t> mixerSoloMask { 0u };
+    alignas(64) std::atomic<uint32_t> mixerMuteMask { 0u };
     void makeupOfBus (int b, int n, float& prev, float& now) noexcept;
     MorphCache morphCache;
     TickGlobals globals;
