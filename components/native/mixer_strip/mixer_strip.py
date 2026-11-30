@@ -96,7 +96,7 @@ from components.native.fader.fader import (
     unity_normalized,
     FADER_CAP_ASSET,
 )
-from components.native.meter_block.meter_block import (
+from components.native.meter.meter import (
     build_meter_block_definition,
     render_stereo_meter,
     create_meter_block_instance,

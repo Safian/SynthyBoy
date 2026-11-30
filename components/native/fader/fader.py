@@ -286,7 +286,7 @@ def render_catalog(output_path: Optional[Path] = None) -> Path:
     """Render the dark-theme calibrated fader catalogue image with white cap and shared stereo L/R meter."""
     if Image is None:
         raise RuntimeError("Pillow is required for render_catalog")
-    from components.native.meter_block.meter_block import render_stereo_meter
+    from components.native.meter.meter import render_stereo_meter
 
     title_font = semibold(_style_size("font.body"))
     header_font = semibold(_style_size("mixer_strip.font.header"))

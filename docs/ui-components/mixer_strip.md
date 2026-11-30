@@ -9,7 +9,7 @@ One channel strip composed from existing recipes; no screen, skin or overlay use
 | Name + POWER | name: Label (`font.value.large`, `text.value`) at the left; POWER: IconButton, ghost look (no fill, no keyline), green when on, plain icon colour when off | row 32 (`mixer_strip.design.row` = `height.small`) |
 | S and M | Button recipe (legacy look), 32 px, each (inner width - gap) / 2 wide, one row | 32; on every channel strip, NOT on MASTER |
 | Destination | dropdown (`selector.render_dropdown_variant`: value only, centred) | 32 |
-| Fader + meter | scale (`fader.render_fader_scale`) and groove left, contrasty thumb, the stereo meter (`meter_block.render_stereo_meter`: two bars L/R, clip lamps) right | takes the rest of the height |
+| Fader + meter | scale (`fader.render_fader_scale`) and groove left, contrasty thumb, the stereo meter (`meter.render_stereo_meter`: two bars L/R, clip lamps) right | takes the rest of the height |
 | Readout | box (`surface.control`, `field.border`), `font.value`, `text.value`: `25.0%` or `-12.0 dB` | `mixer_strip.design.readout` 24 |
 | Bottom | variant A: old rotary cells PAN, B1, B2 (56 px cells, `voice.surface` / `voice.border`, `level.render_dial_labelled`); variant B: three HSliders (40 px, 8 gap) | 176 / 136 |
 
