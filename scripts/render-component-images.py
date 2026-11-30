@@ -146,9 +146,7 @@ def stage_macro_card(out):
 
 
 def stage_tune(out):
-    m = mod("tune")
-    m.render_tune_card({"oct": "-1", "sem": "+7", "fin": "-25", "crs": "-12.50"}, track_active=True,
-                       field_h=_size("tune.field.height"), field_gap=_size("gap.field")).save(out / "osc-tune-compact-card.png")
+    mod("tune").render_catalog(out / "osc-tune-compact-card.png")
 
 
 def stage_panel(out):
