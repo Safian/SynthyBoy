@@ -24,7 +24,7 @@ Every setting of an oscillator is on its page or on one of its detail pages, and
 **Source selector.**
 - WAVE: the built-in wavetables (Sine, Saw, Square, Triangle, Pulse 25%, Saw to Square, Sine to Saw, Harmonic Series, Odd Harmonics, Formant Sweep, FM Sweep, PWM Sweep, Bell Partials, Preset table, Saw Down), or the title of a table from a file. Tapping the field opens the **wavetable browser**: categories, their tables, and the current one marked. A tap loads a table and you hear it at once while the popup stays open. Turning the assigned Q-Link steps the built-in tables; for a file table it steps through the tables of its category.
 - The other types: the loaded file or instrument. Tapping the field opens the **content browser** (below).
-- To add your own wavetables, copy WAV files into `SynthyBoy/Wavetables/<Category>/` on the SD card, a USB drive or the plugin's Content folder (see [factory-content.md](factory-content.md)).
+- To add your own wavetables, copy WAV files into `SynthyBoy/Wavetables/<Category>/` on the SD card, a USB drive or the plugin's Content folder (see [factory-content.md](../factory-content.md)).
 
 **PAN** (-100 .. 100 percent, default 0) and **LEVEL** (0 .. 100 percent, default 50) are read-only dials on this page; they are edited in the Mixer.
 
