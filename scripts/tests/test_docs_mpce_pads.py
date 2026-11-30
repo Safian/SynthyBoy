@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SynthyBoy - checks docs/user-guide/mpce-pads.md: required sections, manual citations, plugin details, recipes, and comparison table.
+# SynthyBoy - checks docs/usermanual/mpce-pads.md: required sections, manual citations, plugin details, recipes, and comparison table.
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
@@ -8,13 +8,13 @@ import re
 import unittest
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-DOC_PATH = os.path.join(ROOT, "docs", "user-guide", "mpce-pads.md")
+DOC_PATH = os.path.join(ROOT, "docs", "usermanual", "mpce-pads.md")
 
 
 class MpcePadsDocTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.assertTrue(cls, os.path.exists(DOC_PATH), "docs/user-guide/mpce-pads.md must exist")
+        cls.assertTrue(cls, os.path.exists(DOC_PATH), "docs/usermanual/mpce-pads.md must exist")
         with open(DOC_PATH, "r", encoding="utf-8") as f:
             cls.text = f.read()
 

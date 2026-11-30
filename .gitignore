@@ -28,3 +28,6 @@ build-mpc*.log
 # Claude Code agent worktrees
 .claude/worktrees/
 tests/vital*
+
+# Gitignored archive of non-public docs (see .archive/MANIFEST.md); local only, never committed
+/.archive/
