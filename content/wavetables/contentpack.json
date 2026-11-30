@@ -7,7 +7,7 @@
   "attribution": "Safian Szabolcs",
   "kind": "wavetables",
   "requires_plugin": ">=0.1.0",
-  "description": "32 formula-generated wavetables in 4 categories (Analog, Digital, Spectral, Vowel) with Serum clm chunks.",
+  "description": "32 formula-generated wavetables in 4 categories (Analog, Digital, Spectral, Vowel) with clm chunks.",
   "files": [
     {
       "path": "Analog/Basic_shapes.wav",

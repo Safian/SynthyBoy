@@ -39,7 +39,7 @@ Create `content-src/addons/<dir>/pack.json` (`id` like `com.safian.synthyboy.add
 `scripts/wavetable-lab.py` generates candidates from per-category grammars, scores them, renders audition files and promotes the chosen ones. The agent-neutral manual (commands, full schema, guidance) is `.agents/skills/wavetable-lab/SKILL.md`; the summary:
 
 ```
-python3 scripts/wavetable-lab.py generate --seed 1 --per-category 40     # -> /Users/szabi/Documents/Projects/Safian/.hw-local/wavetable-lab/<date>-1/ (outside the repository)
+python3 scripts/wavetable-lab.py generate --seed 1 --per-category 40     # -> ../.hw-local/wavetable-lab/<date>-1/ (outside the repository)
 python3 scripts/wavetable-lab.py score    --run DIR --keep 8             # scores.json, kept list
 python3 scripts/wavetable-lab.py preview  --run DIR                      # preview/*.wav and index.html (open it, tick the ones you like)
 python3 scripts/wavetable-lab.py promote  NAME --run DIR --category Vocal --title "Soft Choir"

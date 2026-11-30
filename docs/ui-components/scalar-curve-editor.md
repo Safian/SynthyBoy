@@ -1,7 +1,7 @@
 # ScalarCurveEditor (the NOTE / VELO curve editor)
 
 ## What it is
-The editor of the two transfer curves the modulation sources `Note` (24) and `Velocity` (23) are read through (step 5 of the Env / Filter / LFO merges). One component for both sources (`setSource`). A Serum-like small graph with the curve, point handles and the fields of the selected point, LEGATO with a read-only GLIDE chip, and the list of the mod slots that use the source. It is a component and its page logic only: the Filter tab (step 4) embeds it as its NOTE and VELO states.
+The editor of the two transfer curves the modulation sources `Note` (24) and `Velocity` (23) are read through (step 5 of the Env / Filter / LFO merges). One component for both sources (`setSource`). A wavetable-synth-like small graph with the curve, point handles and the fields of the selected point, LEGATO with a read-only GLIDE chip, and the list of the mod slots that use the source. It is a component and its page logic only: the Filter tab (step 4) embeds it as its NOTE and VELO states.
 
 ## Files
 - `shell-mpc/ui/scalar_curve_editor.h`: `scurve::ScalarCurve` (model), `scurve::History` (undo), `ScalarCurveCanvas` (graph and touch), `ScalarCurveEditor` (the screen, a `Composite`), `ScalarCurveEvent`.

@@ -1,10 +1,10 @@
 # 05 Filters, drive, keytrack, routing, oversampling
 
 Status: final (2026-11-12). Covers the two voice filters and the effect-rack filter (`filter1.*`, `filter2.*`, `fxfilter.*`): common frame (cutoff
-composition, keytrack, drive, blend, mix, level, clean mode, routing, series/parallel), the eight models of the Vital engine (`*.model` 0 .. 7:
+composition, keytrack, drive, blend, mix, level, clean mode, routing, series/parallel), the eight models of the earlier engine (`*.model` 0 .. 7:
 Analog, Dirty, Ladder, Digital, Diode, Formant, Comb, Phaser) and the oversampling / decimation of the whole engine.
-The models 8 and up (`Multi SVF`, `Slope`, ..., the Serum 2 families) are **not** in this document: `core/filters-serum` implements them (see its `CATALOGUE.md`) and the own engine links it.
-Which of the Serum families the product offers is a `filters-serum` matter. The `*.style` choices mean different things per model (section 2.1 for the SVF-based models, the model sections for the others).
+The models 8 and up (`Multi SVF`, `Slope`, ..., a modern wavetable synth families) are **not** in this document: `core/filters-serum` implements them (see its `CATALOGUE.md`) and the own engine links it.
+Which of the wavetable-synth families the product offers is a `filters-serum` matter. The `*.style` choices mean different things per model (section 2.1 for the SVF-based models, the model sections for the others).
 
 Conventions: cutoff is a MIDI note number `n` (fractional); frequency `f = 8.1757989 * 2^(n/12)` Hz; `P` power scale, README. `sr_i` = the internal sample rate (document 6, section 1).
 
@@ -16,7 +16,7 @@ Conventions: cutoff is a MIDI note number `n` (fractional); frequency `f = 8.175
 x_in --> [clean: x * 10^(-24/20)] --> model --> [clean: * 10^(24/20)] --> mix with dry --> * level --> routing/sends
 ```
 
-* **Clean mode** (`filterN.clean_mode`, Serum 2 behaviour): the model sees its input at -24 dB and the +24 dB follow after it (so the drive saturates less); not for Comb and Formant (no drive stage). The gains are ramped across the block.
+* **Clean mode** (`filterN.clean_mode`, modern wavetable-synth behaviour): the model sees its input at -24 dB and the +24 dB follow after it (so the drive saturates less); not for Comb and Formant (no drive stage). The gains are ramped across the block.
 * **Mix** (`filterN.mix`, 0 .. 1): `out = lerp(dry, wet, mix)` where `dry` is the filter's input (before the clean gain) and `wet` the model's output including the clean +24 dB. Ramped across the block.
 * **Level** (`filterN.level`, -60 .. 12 dB): linear gain `10^(dB/20)`, `-59.9 dB` and below = 0; ramped across the block. It comes after the mix.
 * `filterN.on` Off: the filter outputs 0, and sources routed to it go to the effects instead (doc 1 sec 1.1).
@@ -117,7 +117,7 @@ With drive 0 dB and resonance 0 (all the vectors below) the compensation is 1 an
 
 **Style 5, Shelving (Digital).** A single section without drive and without post gain (`d = 1`, gain 1). With the shelf gain `G` (dB, clamped to +-24; **in every voice filter and in the FX filter the gain is 0 dB**, so `A = 10^(G/20) = 1`):
 the weights above with `A = 1` are `a_LP = a_HP = 1`, `a_BP = R`: the output is `LP + HP + R BP = u` exactly -- **style 5 is a bit-exact identity at 0 dB whatever the blend, cutoff and resonance** (measured: 0.0 dB at all eight frequencies, resonance 0 and 50 %).
-For a gain `G != 0` (the Serum equalizer use; not reachable from a voice filter) the weights above give: at `b = -1` a **low shelf** (`a_LP = A`, `a_HP = 1`, `a_BP = R sqrt(A)`), at `b = 0` a **bell** (`a_LP = a_HP = 1`, `a_BP = R A`, i.e. `u + (A - 1) R BP`: gain `A` at the cutoff, the width set by the resonance),
+For a gain `G != 0` (the wavetable-synth equalizer use; not reachable from a voice filter) the weights above give: at `b = -1` a **low shelf** (`a_LP = A`, `a_HP = 1`, `a_BP = R sqrt(A)`), at `b = 0` a **bell** (`a_LP = a_HP = 1`, `a_BP = R A`, i.e. `u + (A - 1) R BP`: gain `A` at the cutoff, the width set by the resonance),
 at `b = +1` a **high shelf** (`a_LP = 1`, `a_HP = A`, `a_BP = R sqrt(A)`), crossfading in between; the cutoff is moved by `3 b log2(A)` semitones (down for a low shelf boost, up for a high shelf boost) so that the shelf corner stays near the audible edge of the gain.
 
 **Ladder tap sets.** The ladder has the (drive-scaled, saturated) input `x` and the four stage outputs `s1 .. s4`; the output is `c_0 x + c_1 s1 + c_2 s2 + c_3 s3 + c_4 s4` times the post gain. Let `Lw = max(-b, 0)`, `Bw = sqrt(1 - b^2)`, `Hw = max(b, 0)`, `H = min(1 + b, 1)`, `L = min(1 - b, 1)`,
@@ -266,7 +266,7 @@ The per-vowel data (formant 1 .. 4: gain dB, resonance share, centre note):
 * The centre note of each formant is shifted by `formant.transpose` (-12 .. 12 st) and pulled toward the middle note 80 by `formant.spread` (`lerp(note, 80, spread)`, spread -1 .. 1: negative moves away).
 * The resonance of each band: `r_band = formant.resonance (0.3 .. 1, default 0.85) * vowel resonance share`, mapped to Q with the SVF bounds **4 .. 30** (`Q = 4 + 26 r^3`); the band gain is the vowel gain in dB, the sum of the four bands is the output.
 * The filter has no cutoff knob, no drive and no resonance knob of the filter (`filterN.cutoff`, `resonance` do nothing in this model; the measured responses are identical for resonance 0 and 50 %); `blend` is unused.
-* Style 2 (the vocal-tract style) is **not implemented** in the Vital engine: the block does not write its output, the model is silent (measured: the filtered noise is 105 .. 143 dB below the unfiltered one at 125 Hz .. 16 kHz; what remains audible in the engine is only the other, unfiltered sources). There is therefore no reference behaviour for style 2.
+* Style 2 (the vocal-tract style) is **not implemented** in the earlier engine: the block does not write its output, the model is silent (measured: the filtered noise is 105 .. 143 dB below the unfiltered one at 125 Hz .. 16 kHz; what remains audible in the engine is only the other, unfiltered sources). There is therefore no reference behaviour for style 2.
   **Decision (answers the implementer's question on style 2): the own engine's vocal-tract style (vowels E, U, O, A at the corners, narrower resonators, a glottal tilt) is accepted as the definition of style 2.** Constraints so that it fits the family: the same XY pad (`formant.x`, `formant.y`: bilinear between the four corner vowels, in the corner order of style 0), the same `formant.transpose` / `formant.spread` / `formant.resonance` semantics as styles 0 and 1,
   no dependence on `cutoff`, `resonance`, `drive`, `blend` (as styles 0 and 1), the output level at the pad centre within +-3 dB of style 0 at the same setting (noise source), and the states cleared at a note start. The glottal tilt is a fixed spectral tilt of the source (a low-pass of about -6 dB/oct above 1 kHz is right for a tract model) and must not be steered by a key.
 
@@ -336,7 +336,7 @@ Same method and columns as the table above (125 Hz .. 16 kHz). Tolerance +-1 dB.
 
 ## 13. Which styles a model really has (the own engine; audit of 2026-11-17)
 
-`filterN.style` has twelve slots (A .. L) for every model, but a model defines only the styles of its own list. The query `filters::filterModelStyleCount (model)` (`core/filters-serum/include/synthyboy/filters/filter_types.h`) returns the count; the UI offers `0 .. count - 1` and hides the rest. A slot above the count is not a style of its own: it repeats another one (table), bit for bit where the test `own_filter_styles_above_the_count_repeat_another_style` says so. For the Serum models 8 .. 26 the repeat is by definition (13-new-keys.md 4.11: a style beyond the model's own count clamps to the last).
+`filterN.style` has twelve slots (A .. L) for every model, but a model defines only the styles of its own list. The query `filters::filterModelStyleCount (model)` (`core/filters-serum/include/synthyboy/filters/filter_types.h`) returns the count; the UI offers `0 .. count - 1` and hides the rest. A slot above the count is not a style of its own: it repeats another one (table), bit for bit where the test `own_filter_styles_above_the_count_repeat_another_style` says so. For the wavetable-synth models 8 .. 26 the repeat is by definition (13-new-keys.md 4.11: a style beyond the model's own count clamps to the last).
 
 | Model | Styles offered | Implemented | Slots above the count |
 |-------|---------------:|-------------|-----------------------|
@@ -362,6 +362,6 @@ Same method and columns as the table above (125 Hz .. 16 kHz). Tolerance +-1 dB.
 | 25 Misc | 12 | Low EQ 12, Band EQ 12, High EQ 12 (**again the Var knob is the gain: flat at 50 %**), German LP, Formant I / II / III, Bandreject, Dist.Comb 1 / 2 LP / BP | (none) |
 | 26 New | 6 | MG Ladder, Acid Ladder, MG Dirty, Comb 2, Exp MM, Exp BPF | G .. L: fall back to Exp BPF |
 
-All 80 types of the Serum collection have a case in the DSP (`core/filters-serum/src/filter.cpp`); none is a pass-through. **DJ Mixer (18)** is a DJ crossfader filter by design, not a plain low or high pass: the cutoff knob is the position of the sweep, a low pass below about 550 Hz (`log10 (cutoff / 20) / 3 < 0.48`), flat between about 550 and 725 Hz, a high pass above (measured: low pass below about 600 Hz, high pass above about 800 Hz).
+All 80 types of the wavetable-synth collection have a case in the DSP (`core/filters-serum/src/filter.cpp`); none is a pass-through. **DJ Mixer (18)** is a DJ crossfader filter by design, not a plain low or high pass: the cutoff knob is the position of the sweep, a low pass below about 550 Hz (`log10 (cutoff / 20) / 3 < 0.48`), flat between about 550 and 725 Hz, a high pass above (measured: low pass below about 600 Hz, high pass above about 800 Hz).
 
 No style index is unwired and no table is off by one: what the survey found as "twelve identical styles" are the slots above the count of the table, and `EQ 6 dB` / `Misc` 0 .. 2 sit at 0 dB until Var moves. **Open (not built, not invented):** styles G .. L of Analog, Dirty, Ladder and Digital, C .. L of Diode, D .. L of Formant, C .. L of Phaser exist only as repeats. `FilterUnit::typeFor` (`core/engine-own/voice/filter_unit.h`) maps the classic models 5 .. 7 onto the Flange / Formant types, but the classic models never reach it (they run in `classic_filters.h`).

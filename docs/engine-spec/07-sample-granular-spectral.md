@@ -1,6 +1,6 @@
 # 07 The sample, granular, spectral and multisample oscillator types in the voice
 
-Status: final (2026-11-12). The four non-wavetable oscillator types (`oscN.type` = Sample, Granular, Spectral, Multisample) are implemented by Vital-free libraries (`core/sample-osc`, `core/granular`, `core/spectral`, `core/multisample`, namespaces
+Status: final (2026-11-12). The four non-wavetable oscillator types (`oscN.type` = Sample, Granular, Spectral, Multisample) are implemented by free of earlier-engine code libraries (`core/sample-osc`, `core/granular`, `core/spectral`, `core/multisample`, namespaces
 `synthyboy::sampleosc`, `granular`, `spectral`, `multisample`) that the own engine links. This document is the **glue**: how a voice of the engine drives one of those library voices, what it feeds them, how they share the oscillator's controls, and how their output
 joins the rest of the voice. What each library does inside (windowed-sinc resampling, grain scheduling, spectral analysis/resynthesis, zone selection) is in its headers and tests.
 
@@ -26,7 +26,7 @@ joins the rest of the voice. What each library does inside (windowed-sinc resamp
 | `sample.scan` | read speed | - | - | - |
 | `pitch_track` / `pitch_bend_track` | yes | yes | yes | yes |
 | `warp.*`, `warp2.*` | FM/RM/AM/quantize/shaper (4) | grain warps (4) | spectral warps (5) | - (not applied) |
-| `frame`, `frame_spread`, `morph.*`, `pitch_mode`, `pitch_coarse`, `fixed_pitch`, `unison.mode`, `unison.stack`, `transpose_snap`, the Serum unison law | ignored | ignored | ignored | ignored |
+| `frame`, `frame_spread`, `morph.*`, `pitch_mode`, `pitch_coarse`, `fixed_pitch`, `unison.mode`, `unison.stack`, `transpose_snap`, the wavetable-synth unison law | ignored | ignored | ignored | ignored |
 
 (The wavetable-only controls keep their values; the UI dims them by type.)
 
@@ -85,7 +85,7 @@ raw_L += sl_u * pos_u,L * norm * w_u * g ; raw_R += sr_u * pos_u,R * norm * w_u 
 g = 1 (or the normalisation gain of the sample when the sample's "normalize" is on)
 ```
 
-This is **not** the Vital unison law of document 1 section 9 (no pair layout, no `blend_shape`, no Serum table). The stereo field of a stereo sample is kept (each side through its own pan position).
+This is **not** the earlier engine unison law of document 1 section 9 (no pair layout, no `blend_shape`, no wavetable-synth table). The stereo field of a stereo sample is kept (each side through its own pan position).
 
 ## 6. Per-type notes
 
@@ -93,7 +93,7 @@ This is **not** the Vital unison law of document 1 section 9 (no pair layout, no
   region/target length ratio with length-to-BPM) and `processModulated` (the FM rate modulation). Mono samples play as dual mono.
 * **Granular**: the library's `GranularVoice`; grain parameters from the `oscN.gran.*` keys per chunk (position, density, length, randomisations, window, warps applied per grain); the spawn pattern across unison voices staggers the grain clocks (none / u/U / `2^(u/U) - 1`); the
   grains of the voice are capped by `max_grains / U`. Output gain: the granular level (a function of density and window so that the level stays steady) and the unison weights above.
-* **Spectral**: the library's `SpectralVoice` (analysis of the sample once, resynthesis per note), at most 4 unison voices; output gain `spec_level * 5.3703` (**+14.6 dB**, a calibration against Serum 2: the spectral oscillator is that much louder than the raw engine level at the same volume).
+* **Spectral**: the library's `SpectralVoice` (analysis of the sample once, resynthesis per note), at most 4 unison voices; output gain `spec_level * 5.3703` (**+14.6 dB**, a calibration against a modern wavetable synth: the spectral oscillator is that much louder than the raw engine level at the same volume).
   The spectral warps (Spectral Comb ... Vocode from Noise) are parameters of the library voice; a few use external spectra (the analysis of Osc 2/3 or the Noise sample, refreshed per block).
   **Phase Lock** (`spec.phase_lock`): identity phase locking (Laroche and Dolson 1999). Per frame, after the phases are advanced by the bins' frequencies: the peaks are the bins `j` (1 .. 1023) with `|X_j| > |X_(j-1)|`, `|X_j| >= |X_(j+1)|` and `|X_j| > 1e-6` of the shaped (placed) magnitudes; each peak has a region of influence centred on it with its boundaries at the midpoints between neighbouring peaks: between the peaks `a < b` the bins `a + 1 .. floor((a + b) / 2)` belong to `a` and `floor((a + b) / 2) + 1 .. b - 1` to `b`; bins `1 .. first peak - 1` belong to the first peak and `last peak + 1 .. 1024` to the last (the same midpoints as the regions the pitch shift moves together). Every bin `q` of a region takes `phi_syn(q) = phi_syn(peak) + (phi_an(q) - phi_an(peak))` (the analysis phase relation to its peak), in both halves of the region; only bin 0 and the peaks keep their own advanced phase. No peak: nothing is locked. The same at the start (the priming frames lock the analysis phase before advancing it). Both halves are asserted in `spectral_phase_lock_locks_both_halves_of_every_peak_region` (every bin of every region after the lock, both halves, a harmonic tone, frozen and scanning, pitch ratio 1 and 1.5, the fast, legacy and reference paths: largest deviation 3.9e-6 rad).
 * **Multisample**: an **instrument** (zones with key/velocity ranges, round-robin and switch rules, release triggers, choke groups, per-zone envelopes) is the content; the engine asks the instrument for the zones for `(key, velocity, random, counter, switch)` at the note on, and

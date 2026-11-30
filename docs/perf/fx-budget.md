@@ -25,8 +25,8 @@ Calibration: Key 61, 1608 MHz, core 3, tier low, Acid Saw Reso 8 notes, 16 ident
 
 | Module | Config | Cost % |
 |---|---|---|
-| Compressor | Multiband: Compress / Limit / Serum | 5.55 / 9.44 / 5.49 |
-| Compressor | Single band: Compress / Limit / Serum | 2.55 / 3.72 / 2.58 |
+| Compressor | Multiband: Compress / Limit / a wavetable synth | 5.55 / 9.44 / 5.49 |
+| Compressor | Single band: Compress / Limit / a wavetable synth | 2.55 / 3.72 / 2.58 |
 | Compressor | Low / High band (two bands) | not measured: the Multiband figures |
 | Chorus | default settings | 6.01 |
 | Phaser | default settings | 4.28 |
@@ -35,7 +35,7 @@ Calibration: Key 61, 1608 MHz, core 3, tier low, Acid Saw Reso 8 notes, 16 ident
 | Delay | hq on, same styles | 4.05 / 4.06 / 4.06 / 4.12 / 4.07 |
 | Distortion | type 0 .. 13, no filter | 2.86 .91 1.53 1.98 .78 1.22 3.06 2.46 2.83 1.30 2.28 1.45 1.17 1.71 |
 | Distortion | type 0 .. 13, filter Pre (Post: not measured, the Pre figure) | 3.39 1.95 2.45 2.78 1.96 2.10 3.60 3.07 2.97 2.25 2.93 2.45 2.17 2.56 |
-| EQ | law Vital with the second mid band / law Serum with it (without it: not measured, the same) | 2.98 / 2.13 |
+| EQ | law earlier engine with the second mid band / law wavetable-synth with it (without it: not measured, the same) | 2.98 / 2.13 |
 | FX filter | model 0 .. 26 | .97 2.76 3.19 .84 4.48 1.25 2.02 4.06 2.53 3.58 2.18 1.60 1.68 6.50 3.72 2.73 2.36 2.93 4.90 2.63 2.68 2.37 3.57 2.50 1.94 3.69 2.54 |
 | Utility | mono bass on (off: not measured, the same) | 1.50 |
 | Reverb, Hyper / Dimension, Bode, Convolve | not measured on the device | 20.00 (twice the dearest measured) |

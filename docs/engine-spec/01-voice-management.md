@@ -91,7 +91,7 @@ while playing therefore fades the excess voices out in 50 ms rather than cutting
 
 ### 3.3 Priority order (`master.voice.steal_priority`)
 
-The setting names the kind of voice that is **kept** (Serum 2 convention); the order is of the *stolen-first* list:
+The setting names the kind of voice that is **kept** (a modern wavetable synth convention); the order is of the *stolen-first* list:
 
 | Setting | Stolen first | Rule |
 |---------|--------------|------|
@@ -257,7 +257,7 @@ The master volume sits **after** the effects. Measured: Sine, filter off, level 
 
 Keys: `oscN.unison.voices` U (1..16; capped by the tier `maxUnison`), `.detune` D (0..100), `.range` R (0..48 st, default 2),
 `.detune_curve` c (-5..5, default 1.5), `.mode` (Linear, Super, Exp, Inv, Random), `.blend` b (0..1, default 0.8), `.blend_shape` s
-(-1..1), `.spread` w (0..1, default 1), `.stack` (+ `.stack_repeat`), `.law` (Vital 0 / Serum 1), `oscN.frame_spread`,
+(-1..1), `.spread` w (0..1, default 1), `.stack` (+ `.stack_repeat`), `.law` (earlier engine 0 / a wavetable synth 1), `oscN.frame_spread`,
 `oscN.warp.spread`, `oscN.morph.spread`, the per-unison phases.
 
 ### 9.1 Layout of the voices
@@ -316,7 +316,7 @@ shorter, 8 entries) *in addition* to the detune ratio:
 pair share the multiplier. `stack_repeat` (1x/2x/3x) applies to Octaves and Power Chord only: Octaves -> `2^(i mod (n+1))` with
 n = repeat + 1 octaves, Power Chord -> step `s = i mod (2n+1)`, `2^(s/2 floor) * (1.4983 if s odd else 1)`.
 
-### 9.4 Blend law (Vital law, `oscN.unison.law` = 0) and amplitudes
+### 9.4 Blend law (earlier engine law, `oscN.unison.law` = 0) and amplitudes
 
 Amplitudes are set per pair class: *centre pair* (index 0; the single centre voice for odd U) with amplitude `a_c` and *all other pairs*
 with `a_d`. For U <= 2: `a_c = 1`, `a_d = 0` (no blend; a pair of two is one pair). For U >= 3:
@@ -353,9 +353,9 @@ w goes from 1 to 0 (measured U = 1: -5.99 dB at w = 100 %, -2.97 dB at w = 0). *
 otherwise change level. Measured U = 3, w = 50 %: centre -8.78 dB, near outer voice -8.27 dB, far outer -15.94 dB
 (= -5.99 + 20 log(0.5547 * (0.9239 + 0.3827)), 0.8321 * 0.9239, 0.8321 * 0.3827).
 
-### 9.6 The "Serum" unison law (`oscN.unison.law` = 1, our extension)
+### 9.6 The "a wavetable synth" unison law (`oscN.unison.law` = 1, our extension)
 
-A measured table replaces 9.4 and 9.5 (fitted to the real Serum 2.1.5, numbers in the engine source and readable black-box): per voice count a gain `g(U)` (U = 2: 0.3200, 3: 0.4384, 4: 0.4260, 5: 0.4139,
+A measured table replaces 9.4 and 9.5 (fitted to the real modern wavetable synth 2.1.5, numbers in the engine source and readable black-box): per voice count a gain `g(U)` (U = 2: 0.3200, 3: 0.4384, 4: 0.4260, 5: 0.4139,
 6: 0.4021, 7: 0.3907, 8: 0.3796, 9: 0.3689, 10: 0.3584, 11: 0.3482, 12: 0.3384, 13: 0.3288, 14: 0.3194, 15: 0.3104, 16: 0.3016;
 U = 1: 1), centre-voice and outer-voice gain tables on the blend axis 0, 10, ..., 100 %:
 

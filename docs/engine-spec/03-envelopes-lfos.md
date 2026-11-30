@@ -62,7 +62,7 @@ are interpolated linearly across the chunk, and the note-on position inside the 
 
 ### 1.3a The envelope times under modulation: the delay at the note start (audio rate against the control period)
 
-Question answered: what does the Vital engine do for a matrix-modulated `envN.delay` when a note starts, and does "audio rate" change it?
+Question answered: what does the earlier engine do for a matrix-modulated `envN.delay` when a note starts, and does "audio rate" change it?
 
 * **The time keys are read once per chunk, whatever the rate.** `delay`, `attack`, `hold`, `decay`, `release` (base value plus the matrix, summed in the control domain of the key: `c = c_base + sum(amount * width * source)`, `seconds = max(c, 0)^4`, times the voice time factor of doc 1 sec 11) are per-voice **control-rate** values: one number per voice and chunk (a chunk is at most 128 samples at the host rate and is cut at every note event, doc 1).
   The envelope uses the **first value of the chunk** as the time for the whole chunk, **also when the envelope runs at audio rate** (envelope 1, or any envelope connected to an audio-rate destination, 1.3). Audio rate changes only (a) where the envelope's own output moves sample by sample, and (b) the position of the note-on inside the chunk; it does **not** make the time inputs audio rate.

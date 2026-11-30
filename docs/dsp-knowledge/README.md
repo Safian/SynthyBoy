@@ -6,7 +6,7 @@ display path reads the topic files below that touch its work **before** writing 
 
 ## Rules
 
-1. **Clean room.** Nothing here comes from Vital, Serum or any other product's code. No code
+1. **Clean room.** Nothing here comes from the code of other synthesizers or any other product. No code
    excerpts from third-party synths, no reading of `core/vital-import/` or
    `/Users/szabi/Documents/Projects/Safian/.hw-local/synth-knowledge/` to write these files.
    Published papers, books, datasheets and standards are fine, cited.

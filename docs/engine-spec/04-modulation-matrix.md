@@ -141,7 +141,7 @@ All in 0 .. 1 unless noted. "Per voice" unless noted.
 * Exceptions that are one chunk late by design: the oscillator warps that read Filter 1 / Filter 2 (document 2 sec 6.4) and the oscillator-to-oscillator FM/RM when two oscillators modulate each other (the second one gets the previous block).
 * The matrix is evaluated for the active voices only; a note start resets the per-slot interpolation, rise/fall state and delay timer of its voice.
 
-## 7. Extensions of a slot (our design, Serum 2 behaviour)
+## 7. Extensions of a slot (our design, modern wavetable-synth behaviour)
 
 * **Aux source** (`aux_source`, `aux_inv`, `aux_power`, `aux_output`): `aux = a * aux_output/100` with `a = clamp(aux_x, 0, 1)` (a bipolar aux source first mapped `(x + 1)/2`), inverted `1 - a` if `aux_inv`,
   and if `aux_power != 0` `a = P(a, -aux_power)`. The slot amount is multiplied by `aux`. Without an aux source `aux = 1`.

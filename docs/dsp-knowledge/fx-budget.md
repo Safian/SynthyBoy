@@ -5,7 +5,7 @@
 - The worst allowed effect stacks do not fit the block at tier low on the Key 61 (2026-11-21, Acid Saw Reso 8 notes, block 2.902 ms, 3 runs, core 3, 1608 MHz): base without effects 21.0 % median / 44.5 % p99
   of the block; 16 multiband Limit compressors 175.7 / 230.8 %, every block over 100 %; the 16 dearest distinct configs 103.4 / 143.5 %; two of the dearest of each type 103.1 / 147.2 %.
   `measured: .hw-local/mpc-perf/key61-night-2026-11-21/fx-stack/final-table.md`
-- Per-instance cost, % of the block, median of 16 identical instances minus the base, divided by 16: multiband Limit compressor 9.44, chorus 6.0, FX filter model 13 (Smear) 5.8-6.5, Compress / Serum 5.5, model 18
+- Per-instance cost, % of the block, median of 16 identical instances minus the base, divided by 16: multiband Limit compressor 9.44, chorus 6.0, FX filter model 13 (Smear) 5.8-6.5, Compress / a wavetable synth 5.5, model 18
   4.9, phaser 4.3, delay hq 4.1 (hq off 2.2), distortion 06 with the pre filter 3.6, EQ with the second mid band 3.0, utility mono bass 1.5; the screened configs in `docs/perf/fx-budget.md`.
   `measured: fx-stack/screen-table.md`
 - The p99 of a stack is about 1.2-1.25 times its summed median cost above the base p99: 16 Limit compressors summed 154.7 %, p99 +186.3 % (1.20); the 16 dearest distinct 82.4 %, +99.0 % (1.20); two of the
@@ -32,9 +32,9 @@
 |---|---|---|---|
 | Compressor, single band Limit | 144 014 | 70 441 | 0.49 |
 | Compressor, Multiband Limit | 453 749 | 210 421 | 0.46 |
-| Compressor, Multiband Compress / Serum | 184 282 / 215 129 | 160 122 / 188 281 | 0.87 / 0.88 |
+| Compressor, Multiband Compress / a wavetable synth | 184 282 / 215 129 | 160 122 / 188 281 | 0.87 / 0.88 |
 | Delay, cubic / hq | 38 386 / 83 442 | 33 523 / 37 106 | 0.87 / 0.44 |
-| EQ, law Vital / law Serum, 4 bands | 50 005 / 43 362 | 39 650 / 34 378 | 0.79 / 0.79 |
+| EQ, law earlier engine / law a wavetable synth, 4 bands | 50 005 / 43 362 | 39 650 / 34 378 | 0.79 / 0.79 |
 | Distortion, type 0 / 0 with the filter / 9 with the filter / 6 / 3 | 67 271 / 84 192 / 82 884 / 70 088 / 55 059 | 43 799 / 59 280 / 48 353 / 44 999 / 37 695 | 0.65 / 0.70 / 0.58 / 0.64 / 0.68 |
 | Distortion type 0, 2x oversampled | 162 699 | 117 396 | 0.72 |
 | Phaser (fast, moving LFO) / Chorus / Flanger | 76 873 / 236 318 / 33 470 | 71 034 / 235 658 / 33 141 | 0.92 / 1.00 / 0.99 |

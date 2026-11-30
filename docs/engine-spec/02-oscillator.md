@@ -213,7 +213,7 @@ cycles for the modes that use it (marked "p" below); default 180 deg -> delta = 
 The modes (list index in `oscN.warp.type`, the other oscillator named by the choice list: for osc 1 "Osc 2" is the *first* modulator and "Osc 3" the *second*, for osc 2 they are osc 1 and
 osc 3, for osc 3 osc 1 and osc 2):
 
-### 6.1 The Vital warps
+### 6.1 The earlier engine warps
 
 `s` = the signed phase that reaches the warp (accumulator + start offset), `u = s + 0.5`.
 
@@ -235,7 +235,7 @@ The noise-sourced FM/RM of the original is not offered.
 
 Amount smoothing: the amount (and `delta`) is interpolated linearly per sample across the block; at a note start it starts at its target.
 
-### 6.2 Phase-domain warps added by SynthyBoy (Serum 2 names)
+### 6.2 Phase-domain warps added by SynthyBoy (modern wavetable-synth names)
 
 `u = fract(s)`, `a` the amount. Result `read = f(u)`:
 
@@ -286,7 +286,7 @@ voice halves is active the modulator of that half is used for both.
 ### 6.5 Spectral warps
 
 The 23 modes after the modulator group (Spectral Comb ... Vocode from Noise) act in the frequency domain on the **spectral oscillator
-type only**; a wavetable oscillator ignores them. They are specified in `core/spectral` (Vital-free) and document 7.
+type only**; a wavetable oscillator ignores them. They are specified in `core/spectral` (free of earlier-engine code) and document 7.
 
 ### 6.6 Order of the stages in one sample
 
@@ -354,7 +354,7 @@ morph off the own engine can use precomputed mips.
 
 ## 9. Sub oscillator (`sub.*`)
 
-Not part of the Vital baseline (SynthyBoy addition, original design). Per voice and channel:
+Not part of the earlier engine baseline (SynthyBoy addition, original design). Per voice and channel:
 
 * `f = 8.1757989156 * 2^(n/12)`, `n = clamp(n_v + 12 sub.octave + sub.tune/100 + voice-control detune, -24, 136)`; `d = min(f/sr_i, 0.499)`. Note
   `sub.mono` On: only the voice with the lowest note of the active voices sounds (within 0.5 st), the gate is ramped across the block.

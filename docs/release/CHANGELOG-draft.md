@@ -83,7 +83,7 @@ This change log covers the MPC release (README.md#synthyboy).
 - **Wavetable lab**: Python command-line tooling (`scripts/wavetable-lab.py`) generates, scores, auditions, and promotes wavetable candidates from procedural JSON grammar recipes into factory or add-on content packs (docs/CONTENT-PACKS.md#the-wavetable-lab, db8d0b3d).
 
 ### Known Problems and Limits
-- **Denormal warning in SDK simulator**: `host_sim` reports 32 denormal samples during parameter sweeps with Vital engine due to simulator threshold discrepancy with IEEE 754; harmless on hardware (docs/MPC.md#denormal-warning-in-host-simulator).
+- **Denormal warning in SDK simulator**: `host_sim` reports 32 denormal samples during parameter sweeps with earlier engine due to simulator threshold discrepancy with IEEE 754; harmless on hardware (docs/MPC.md#denormal-warning-in-host-simulator).
 - **Key 61 Q-Link panel flicker**: Rapid knob turning previously caused reference drops and flickering on Key 61; the key was reworked in code and reads the host option from `MPC.settings`, but the flicker is a known open bug: the rework is verified by host tests only, not on the device; the user-side way around it is to switch the host's pop-up off (docs/MPC.md#overlay-pages-overlay-build, b0b8cc69, 909).
 - **Mouse pointer on the XL**: the zpos rule and the pointer hot spot of the XL are not measured on a device (only the Key 61 has a measured hot spot in `mouse_router.h`) (docs/MPC.md#overlay-experimental, 597, 891).
 - **Single overlay plane**: Multi-instance environments support overlay display for only one active instance at a time; instances beyond the 16th receive no overlay slot (docs/MPC.md#several-instances).

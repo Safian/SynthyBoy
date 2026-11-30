@@ -1,6 +1,6 @@
 # engine-own
 
-The engine written for this project (original code, no Vital-derived content, clean-room process of `docs/ARCHITECTURE.md` 2.2): a Serum-class
+The engine written for this project (original code, no earlier engine-derived content, clean-room process of `docs/ARCHITECTURE.md` 2.2): a wavetable-synth class
 subtractive wavetable synth behind `synthyboy::IEngine`. It is always built and the only engine of iOS builds. Its sources are the public
 documents (`docs/engine-spec/*.md`, the manuals), DSP literature and black-box measurements through `IEngine`.
 
@@ -29,7 +29,7 @@ built in `prepare()`).
 Tuning (A4, Pythagorean / Just / user .scl + .kbm, MTS-ESP seam, key scale), MPE (member channel bend, axes to macros / mod wheel), Kill mode with the 50 ms fade, note recall,
 poly legato, voice control, LFO sync types 2 .. 5, swing, stereo offset, HOST lock, mono LFOs, custom LFO shapes with point modulation, rise / fall / delay of a slot, the amount of a
 slot as a destination, the stereo source, the cycle check, the mixer graph (sends, filter blend, buses, Direct, bypasses), filter pan / clean mode / level, the Diode ladder with the
-high pass in front, the delay with the tape glide, the chorus and flanger of document 06, the phaser of document 06 section 8, the Serum unison law.
+high pass in front, the delay with the tape glide, the chorus and flanger of document 06, the phaser of document 06 section 8, a wavetable synth unison law.
 Tests: `core/tests/test_own_voice.cpp` (vectors M1 .., L1 .., D1 / D2, F1 .. F7, P1 and an off / on probe for every capability bit this branch reports).
 
 ## What is not there yet (see docs/ui-design/OWN-ENGINE-GAP.md, generated)
@@ -44,16 +44,16 @@ set only when it is neither current nor announced. A voice whose set changed sto
 type change. Memory of the library voices (granular clouds, spectral voices, multisample layers) is allocated in `prepare ()` for all 32 voices (about 25 MB); the analysis of a sample
 (`spectral::Analysis`, up to 12 KB per frame and channel, 16 s at most) is built when the content is set.
 
-## Known differences to the former Vital engine
+## Known differences to the earlier engine
 
 Wavetable names with several frames (Saw to Square, Sine to Saw, Harmonic Series, Odd Harmonics, Formant Sweep, FM Sweep, PWM Sweep, Bell Partials) are defined
-here, not matched frame by frame. The warps are original definitions; they alias less than the former Vital engine (measured, see the report of the work).
+here, not matched frame by frame. The warps are original definitions; they alias less than the earlier engine (measured, see the report of the work).
 The filters-serum types can run away at resonance and drive 100 %: `voice/filter_unit.h` guards the output.
 
 ## The effects (branch engine-own-d)
 
 Every effect is an `FxModule` (`fx/fx_module.h`, `fx_modules.cpp`): instance 0 of the chain and the 16 slots of the instance pool (`fxiNN`, `FxPool` in `fx_chain.*`) run the same
-code. The reverb has its six algorithms (`fx_reverb.h`), the EQ both laws (`fx_eq.h`), the compressor the Compress / Limit / Serum modes (`fx_compressor.h`), Convolve builds its
+code. The reverb has its six algorithms (`fx_reverb.h`), the EQ both laws (`fx_eq.h`), the compressor the Compress / Limit / a wavetable synth modes (`fx_compressor.h`), Convolve builds its
 convolver on a helper thread from the impulse of the content store. `fx_latency.h` holds the compensation delays between the paths of the mixer (Bode, the limiter). The SVF styles
 2 .. 5 of the four SVF models are in `voice/classic_filters.h`, the envelope delay in chunks in `env_lfo/envelope.h`. The vectors of documents 03, 05 and 06 are tests in
 `core/tests/test_own_fx.cpp`; assumptions A714 .. A725, open points in `docs/engine-spec/QUESTIONS.md` (rows 9 .. 13).

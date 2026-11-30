@@ -120,7 +120,7 @@ class MpcDocTests(unittest.TestCase):
             self.assertIn(value, observed)
         self.assertIn("nobody has listened", unverified)
         body = section("Sound differences at tier low") or ""
-        for word in ("Unison cap", "Warps", "Spectral morph", "tanh", "sin and cos", "Moving filters", "Serum filters", "Economy modulators", "Chorus and phaser", "Noise",
+        for word in ("Unison cap", "Warps", "Spectral morph", "tanh", "sin and cos", "Moving filters", "wavetable-synth filters", "Economy modulators", "Chorus and phaser", "Noise",
                      "Effect racks on silence", "Stolen voices", "Events", "Bypassed effects"):
             self.assertIn("**%s" % word, body, "the tier low list lacks %s" % word)
         self.assertIn("at most 3 unison voices", body)

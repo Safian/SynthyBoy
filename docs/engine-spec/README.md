@@ -1,13 +1,13 @@
 # Engine specification for the own (iOS) engine
 
-This directory is the **only** specification channel from the Vital-derived engine (no longer in repository) to the own engine (`core/engine-own/`, original code,
+This directory is the **only** specification channel from the earlier engine (no longer in repository) to the own engine (`core/engine-own/`, original code,
 the only engine of iOS builds, `docs/ARCHITECTURE.md` 2.2). It describes the **behaviour and the algorithms** in prose and mathematics so that a competent DSP engineer can build an engine that is as good or better without ever opening external GPL source.
 
 ## Process rules (clean room)
 
 1. **Two roles.** The *spec author* wrote `docs/engine-spec/*.md`. The
-   *implementer* writes only `core/engine-own/` (and tests), and **must never open external Vital sources.** The implementer
-   may use: these documents, `docs/PARAMETERS.md` / `docs/params.json` (our own parameter table), the Vital-free libraries in
+   *implementer* writes only `core/engine-own/` (and tests), and **must never open external earlier engine sources.** The implementer
+   may use: these documents, `docs/PARAMETERS.md` / `docs/params.json` (our own parameter table), the free of earlier-engine code libraries in
    `core/` (`filters-serum`, `fx-serum-a`, `fx-serum-b`, `sample-osc`, `granular`, `spectral`, `multisample`, `shapes`, `formula`,
    `wavetable-edit`, `wavetable-render`, `tuning`), and black-box measurements through `synthyboy::IEngine`. Reading the *output* of the reference engine is allowed and
    encouraged; reading its *code* is not.
@@ -66,9 +66,9 @@ and runs the vectors against `EngineKind::own`.
 | 6 | [06-effects.md](06-effects.md) | final | chorus, delay, reverb, distortion, EQ, compressor, phaser, flanger, filter FX, chain order and mix laws |
 | 7 | [07-sample-granular-spectral.md](07-sample-granular-spectral.md) | final | how the sample/granular/spectral/multisample oscillators plug into the voice |
 
-## Scope note: what "the Vital engine" means here
+## Scope note: what "the earlier engine" means here
 
-The Vital engine additions are our own design (with the Serum 2 manual
+The earlier engine additions are our own design (with a modern wavetable synth manual
 as the public reference); a document covers an addition only where the reference path is what defines its sound, or where the
 addition changes the behaviour of the baseline. The own-engine gap list is `docs/ui-design/OWN-ENGINE-GAP.md`.
 

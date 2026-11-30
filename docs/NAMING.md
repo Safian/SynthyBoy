@@ -6,8 +6,7 @@ trademark of Steinberg Media Technologies GmbH; only the factual compatibility s
 ## Rules
 
 - Product / plugin name: `SynthyBoy`. Plugin id: `com.safian.synthyboy`. MPC package folder: `Safian - VST - SynthyBoy`.
-- Do not use "Vital", "Vital Audio", "Tytel", "Matt Tytel" in the product name or marketing (upstream README). The factual
-  statement "the engine is derived from Vital" was allowed in `NOTICE`/About while the Vital-derived engine existed; it is removed and the statement is no longer made.
+- Do not use the names of other synthesizers or their developers in the product name or marketing. No text states that the engine is derived from another product: the engine is original (see `docs/ARCHITECTURE.md`).
 - Do not use "VST" in the product name; do not use the VST3 logo.
 - Avoid a Nintendo-flavoured presentation (no game-console iconography, no "Game Boy" wording) because of the `-Boy` suffix.
 

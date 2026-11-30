@@ -47,7 +47,7 @@ Two things follow before any single candidate:
 
 | test | alone | what it asserts |
 |---|---|---|
-| `own_filter_savings` | 72 s full, 3.8 s quick | optimised classic filter loops against copies of the code they replaced (bit for bit or a stated bound): twin channels, Diode dead terms, SVF reciprocal, Serum pair kernels, 2^32 sweep of the integer compare forms, the Diode ramp within 0.5 dB |
+| `own_filter_savings` | 72 s full, 3.8 s quick | optimised classic filter loops against copies of the code they replaced (bit for bit or a stated bound): twin channels, Diode dead terms, SVF reciprocal, wavetable-synth pair kernels, 2^32 sweep of the integer compare forms, the Diode ramp within 0.5 dB |
 | `own_voice_opt` | 328 s full, 20 s quick | the voice, matrix, envelope, display-skip and `ffloor` optimisations: whole engines with and without the saving, bit for bit, on random patches and every factory preset |
 | `own_filter_styles` | 0.05 s | styles above the style count of a model repeat another style bit for bit; delay arena memory |
 | `own_filter_response`, `_rates`, `_review` | 6.2, 14.9 (5.5 quick), 0.3 | the `FilterResponse` curve of the real filter code (UI display), rates, validation |
