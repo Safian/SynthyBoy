@@ -3,8 +3,8 @@
 Status: final (2026-11-12). Covers the two voice filters and the effect-rack filter (`filter1.*`, `filter2.*`, `fxfilter.*`): common frame (cutoff
 composition, keytrack, drive, blend, mix, level, clean mode, routing, series/parallel), the eight models of the earlier engine (`*.model` 0 .. 7:
 Analog, Dirty, Ladder, Digital, Diode, Formant, Comb, Phaser) and the oversampling / decimation of the whole engine.
-The models 8 and up (`Multi SVF`, `Slope`, ..., a modern wavetable synth families) are **not** in this document: `core/filters-serum` implements them (see its `CATALOGUE.md`) and the own engine links it.
-Which of the wavetable-synth families the product offers is a `filters-serum` matter. The `*.style` choices mean different things per model (section 2.1 for the SVF-based models, the model sections for the others).
+The models 8 and up (`Multi SVF`, `Slope`, ..., a modern wavetable synth families) are **not** in this document: `core/filters-extra` implements them (see its `CATALOGUE.md`) and the own engine links it.
+Which of the wavetable-synth families the product offers is a `filters-extra` matter. The `*.style` choices mean different things per model (section 2.1 for the SVF-based models, the model sections for the others).
 
 Conventions: cutoff is a MIDI note number `n` (fractional); frequency `f = 8.1757989 * 2^(n/12)` Hz; `P` power scale, README. `sr_i` = the internal sample rate (document 6, section 1).
 
@@ -336,7 +336,7 @@ Same method and columns as the table above (125 Hz .. 16 kHz). Tolerance +-1 dB.
 
 ## 13. Which styles a model really has (the own engine; audit of 2026-11-17)
 
-`filterN.style` has twelve slots (A .. L) for every model, but a model defines only the styles of its own list. The query `filters::filterModelStyleCount (model)` (`core/filters-serum/include/synthyboy/filters/filter_types.h`) returns the count; the UI offers `0 .. count - 1` and hides the rest. A slot above the count is not a style of its own: it repeats another one (table), bit for bit where the test `own_filter_styles_above_the_count_repeat_another_style` says so. For the wavetable-synth models 8 .. 26 the repeat is by definition (13-new-keys.md 4.11: a style beyond the model's own count clamps to the last).
+`filterN.style` has twelve slots (A .. L) for every model, but a model defines only the styles of its own list. The query `filters::filterModelStyleCount (model)` (`core/filters-extra/include/synthyboy/filters/filter_types.h`) returns the count; the UI offers `0 .. count - 1` and hides the rest. A slot above the count is not a style of its own: it repeats another one (table), bit for bit where the test `own_filter_styles_above_the_count_repeat_another_style` says so. For the wavetable-synth models 8 .. 26 the repeat is by definition (13-new-keys.md 4.11: a style beyond the model's own count clamps to the last).
 
 | Model | Styles offered | Implemented | Slots above the count |
 |-------|---------------:|-------------|-----------------------|
@@ -362,6 +362,6 @@ Same method and columns as the table above (125 Hz .. 16 kHz). Tolerance +-1 dB.
 | 25 Misc | 12 | Low EQ 12, Band EQ 12, High EQ 12 (**again the Var knob is the gain: flat at 50 %**), German LP, Formant I / II / III, Bandreject, Dist.Comb 1 / 2 LP / BP | (none) |
 | 26 New | 6 | MG Ladder, Acid Ladder, MG Dirty, Comb 2, Exp MM, Exp BPF | G .. L: fall back to Exp BPF |
 
-All 80 types of the wavetable-synth collection have a case in the DSP (`core/filters-serum/src/filter.cpp`); none is a pass-through. **DJ Mixer (18)** is a DJ crossfader filter by design, not a plain low or high pass: the cutoff knob is the position of the sweep, a low pass below about 550 Hz (`log10 (cutoff / 20) / 3 < 0.48`), flat between about 550 and 725 Hz, a high pass above (measured: low pass below about 600 Hz, high pass above about 800 Hz).
+All 80 types of the wavetable-synth collection have a case in the DSP (`core/filters-extra/src/filter.cpp`); none is a pass-through. **DJ Mixer (18)** is a DJ crossfader filter by design, not a plain low or high pass: the cutoff knob is the position of the sweep, a low pass below about 550 Hz (`log10 (cutoff / 20) / 3 < 0.48`), flat between about 550 and 725 Hz, a high pass above (measured: low pass below about 600 Hz, high pass above about 800 Hz).
 
 No style index is unwired and no table is off by one: what the survey found as "twelve identical styles" are the slots above the count of the table, and `EQ 6 dB` / `Misc` 0 .. 2 sit at 0 dB until Var moves. **Open (not built, not invented):** styles G .. L of Analog, Dirty, Ladder and Digital, C .. L of Diode, D .. L of Formant, C .. L of Phaser exist only as repeats. `FilterUnit::typeFor` (`core/engine-own/voice/filter_unit.h`) maps the classic models 5 .. 7 onto the Flange / Formant types, but the classic models never reach it (they run in `classic_filters.h`).

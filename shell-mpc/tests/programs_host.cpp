@@ -195,9 +195,6 @@ int main (int argc, char** argv)
         select (e, pa);
         e->dispatcher (e, effSetChunk, 0, static_cast<VstIntPtr> (plain.size()), const_cast<char*> (plain.data()), 0.0f);
         check (program (e) == pa && matches (e, defaults, "plain chunk"), "a chunk without a program number loads its values and keeps the current program number");
-        const std::string oldStyle = "{\"mpcProgram\":" + std::to_string (pb) + "," + plain.substr (1);
-        e->dispatcher (e, effSetChunk, 0, static_cast<VstIntPtr> (oldStyle.size()), const_cast<char*> (oldStyle.data()), 0.0f);
-        check (program (e) == pb, "an older chunk with only the program number still restores that program number");
         check (saved.find ("\"mpcProgramName\":\"" + want[static_cast<size_t> (pa - 1)].meta.name + "\",") != std::string::npos, "the chunk carries the program's name");
 
         // "no program": the chunk names a program this plugin does not have
@@ -215,7 +212,7 @@ int main (int argc, char** argv)
         const std::string wild = "{\"mpcProgram\":100000," + plain.substr (1);
         select (e, pa);
         e->dispatcher (e, effSetChunk, 0, static_cast<VstIntPtr> (wild.size()), const_cast<char*> (wild.data()), 0.0f);
-        check (program (e) == 0 && currentName() == "Init", "an old chunk with a number beyond the list: no program (index 0, shown as Init)");
+        check (program (e) == 0 && currentName() == "Init", "a chunk with a number beyond the list and no name: no program (index 0, shown as Init)");
 
         // a second plugin whose preset list differs (fewer presets, so the indices moved)
         if (argc >= 5)

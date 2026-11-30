@@ -318,7 +318,7 @@ TEST (fx_eq_vital_law_vectors_e1_e7)
     expectGains (fxGain (with ({ { "eq.mid.mode", 1 }, { "eq.mid.cutoff", 1000 } }), kEqFreqs), { 0.0, -0.1, -0.4, -1.9, -28.3, -1.8, -0.3, -0.1, 0.0 }, 1.2, "E7");
 }
 
-TEST (fx_eq_serum_law_and_second_band)
+TEST (fx_eq_extra_law_and_second_band)
 {
     const KV on = { { "eq.on", 1 }, { "eq.law", 1 } };
     auto with = [&] (KV more) { KV k = on; for (auto& m : more) k.push_back (m); return k; };
@@ -392,7 +392,7 @@ TEST (fx_compressor_static_laws_c1_c2)
     }
 }
 
-TEST (fx_compressor_serum_mode_and_limiter)
+TEST (fx_compressor_extra_mode_and_limiter)
 {
     // Serum mode: a hard knee at the threshold, the slope above it is 1 - rho
     const double in = sinePeakDb ({}, 100);
@@ -1072,9 +1072,9 @@ TEST (fx_every_new_capability_bit_has_an_audible_probe)
         { "fx_compressor_limit", { { "compressor.on", 1 }, { "compressor.bands", 3 }, { "compressor.mid.upper_threshold", -20 }, { "compressor.mid.upper_ratio", 100 } }, "compressor.limit", 0, 1, 60, Tier::high, false, false },
         { "fx_distortion_extras", { { "distortion.on", 1 }, { "distortion.filter_order", 1 }, { "distortion.filter_cutoff", 400 }, { "distortion.drive", 12 } }, "distortion.filter_keytrack", 0, 100, 84, Tier::high, false, false },
         { "fx_convolve", { { "convolve.on", 1 }, { "convolve.mix", 80 } }, "convolve.ir", 0, 1, 60, Tier::high, true, false },
-        { "serum_eq (word 2)", { { "eq.on", 1 }, { "eq.mid.gain", 12 }, { "eq.mid.cutoff", 400 }, { "eq.mid.resonance", 60 } }, "eq.law", 0, 1, 60, Tier::high, false, false },
-        { "serum_compressor (word 2)", { { "compressor.on", 1 }, { "compressor.bands", 3 }, { "compressor.mid.upper_threshold", -20 }, { "compressor.mid.upper_ratio", 75 } }, "compressor.limit", 0, 2, 60, Tier::high, false, false },
-        { "serum_convolve (word 2)", { { "convolve.on", 1 }, { "convolve.ir", 1 }, { "convolve.mix", 80 } }, "convolve.law", 0, 1, 60, Tier::high, true, false },
+        { "extra_eq (word 2)", { { "eq.on", 1 }, { "eq.mid.gain", 12 }, { "eq.mid.cutoff", 400 }, { "eq.mid.resonance", 60 } }, "eq.law", 0, 1, 60, Tier::high, false, false },
+        { "extra_compressor (word 2)", { { "compressor.on", 1 }, { "compressor.bands", 3 }, { "compressor.mid.upper_threshold", -20 }, { "compressor.mid.upper_ratio", 75 } }, "compressor.limit", 0, 2, 60, Tier::high, false, false },
+        { "extra_convolve (word 2)", { { "convolve.on", 1 }, { "convolve.ir", 1 }, { "convolve.mix", 80 } }, "convolve.law", 0, 1, 60, Tier::high, true, false },
         { "eq_band2 (word 2)", { { "eq.on", 1 }, { "eq.mid2.gain", 12 }, { "eq.mid2.cutoff", 500 }, { "eq.mid2.resonance", 60 } }, "eq.mid2.mode", 0, 1, 60, Tier::high, false, false },
     };
     std::vector<float> ir (static_cast<size_t> (0.3 * kSr), 0.0f);

@@ -8,7 +8,7 @@ the only engine of iOS builds, `docs/ARCHITECTURE.md` 2.2). It describes the **b
 1. **Two roles.** The *spec author* wrote `docs/engine-spec/*.md`. The
    *implementer* writes only `core/engine-own/` (and tests), and **must never open external earlier engine sources.** The implementer
    may use: these documents, `docs/PARAMETERS.md` / `docs/params.json` (our own parameter table), the free of earlier-engine code libraries in
-   `core/` (`filters-serum`, `fx-serum-a`, `fx-serum-b`, `sample-osc`, `granular`, `spectral`, `multisample`, `shapes`, `formula`,
+   `core/` (`filters-extra`, `fx-extra-a`, `fx-extra-b`, `sample-osc`, `granular`, `spectral`, `multisample`, `shapes`, `formula`,
    `wavetable-edit`, `wavetable-render`, `tuning`), and black-box measurements through `synthyboy::IEngine`. Reading the *output* of the reference engine is allowed and
    encouraged; reading its *code* is not.
 2. **What the documents contain.** Prose, mathematics, numeric constants and tables where the behaviour depends on them (functional
@@ -62,7 +62,7 @@ and runs the vectors against `EngineKind::own`.
 | 2 | [02-oscillator.md](02-oscillator.md) | final | wavetable reading, band-limiting, frame interpolation, phase, pitch laws, every warp mode, spectral morph, sub, noise |
 | 3 | [03-envelopes-lfos.md](03-envelopes-lfos.md) | final | envelope stages and curves, timing, retrigger/loop, LFO shapes, sync, fade, delay, random LFOs |
 | 4 | [04-modulation-matrix.md](04-modulation-matrix.md) | final | sources, destinations, amount/power/bipolar/stereo law, ramp, macros, evaluation order |
-| 5 | [05-filters.md](05-filters.md) | final | filter models not in `core/filters-serum`, oversampling, drive, keytrack, blend, formant/comb/phaser |
+| 5 | [05-filters.md](05-filters.md) | final | filter models not in `core/filters-extra`, oversampling, drive, keytrack, blend, formant/comb/phaser |
 | 6 | [06-effects.md](06-effects.md) | final | chorus, delay, reverb, distortion, EQ, compressor, phaser, flanger, filter FX, chain order and mix laws |
 | 7 | [07-sample-granular-spectral.md](07-sample-granular-spectral.md) | final | how the sample/granular/spectral/multisample oscillators plug into the voice |
 

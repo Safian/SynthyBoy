@@ -5507,7 +5507,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                 applyState (inst, newValues, std::move(newContent));
                 inst->restoreOpen();   // the restore window: the host's write-back of the saved parameter values is an echo (PluginInstance::restoreActive)
                 {
-                    // the selectors of the project; a chunk without them (an older one) leaves them as they are. The display thread tells the host (the proxies' values follow the instances)
+                    // the selectors of the project; a chunk without them leaves them as they are. The display thread tells the host (the proxies' values follow the instances)
                     int sel[3] = { inst->playSel[0].load (std::memory_order_relaxed), inst->playSel[1].load (std::memory_order_relaxed), inst->playSel[2].load (std::memory_order_relaxed) };
                     if (synthyboy_mpc::play::playFromChunk (chunk, static_cast<size_t>(size), sel))
                         for (int g = 0; g < 3; ++g)
@@ -5515,7 +5515,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                                     inst->playSelectFirstActiveOsc();   // a restored project shows its first active oscillator too
                 }
                 {
-                    // the view state of the merged tabs: a project reload restores it exactly; a chunk without it (an older one) gives the defaults. A program change (effSetProgram) leaves it: the selector shows the selected item even when the new preset does not use it
+                    // the view state of the merged tabs: a project reload restores it exactly; a chunk without it gives the defaults. A program change (effSetProgram) leaves it: the selector shows the selected item even when the new preset does not use it
                     int tv[synthyboy_mpc::tabview::kFields] = { 0, 0 };
                     synthyboy_mpc::tabview::tabViewFromChunk (chunk, static_cast<size_t>(size), tv);
                     for (int f = 0; f < synthyboy_mpc::tabview::kFields; ++f)
@@ -5523,7 +5523,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                 }
                 inst->preparePlayPresentation();
                 {
-                    // the output limiter setting rides in the chunk; a chunk without it (an older one) leaves the setting as it is (the default, kOutputLimiterDefaultOn: off);
+                    // the output limiter setting rides in the chunk; a chunk without it leaves the setting as it is (the default, kOutputLimiterDefaultOn: off);
                     // applyOutputLimiter marks the reported latency stale, the next dispatcher call tells the host
                     bool limiterOn = inst->outputLimiter.load (std::memory_order_relaxed);
                     if (synthyboy_mpc::outputLimiterFromChunk (chunk, static_cast<size_t>(size), limiterOn))
@@ -5533,7 +5533,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                 }
 #if SYNTHYBOY_MPC_PAD_PRESSURE
                 {
-                    // the player's pad setting rides in the chunk; a chunk without it (an older one) leaves the setting as it is
+                    // the player's pad setting rides in the chunk; a chunk without it leaves the setting as it is
                     bool on = inst->padPressure.load (std::memory_order_relaxed);
                     float percent = inst->padPressureAmount.load (std::memory_order_relaxed);
                     if (synthyboy_mpc::padPressureFromChunk (chunk, static_cast<size_t>(size), on, percent))

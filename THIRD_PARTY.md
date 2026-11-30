@@ -19,7 +19,7 @@ implementation is ours; the manuals of other products were used as a description
 | `core/wavetable-edit/`, `core/wavetable-render/` | wavetable data model and tools, clean-room renderer of the ten component types of the `.vitaltable` wavetable format |
 | `core/vital-import/` | `.vital` / `.vitaltable` / `.vitallfo` importer (own JSON reader, see the next section for the control-name table) |
 | `core/sample-osc/` | sample oscillator DSP and WAV reader |
-| `core/filters-serum/`, `core/fx-serum-a/`, `core/fx-serum-b/` | additional filter types and effects; `fx-serum-b` has its own radix-2 FFT (`fft.cpp`) and partitioned convolution |
+| `core/filters-extra/`, `core/fx-extra-a/`, `core/fx-extra-b/` | additional filter types and effects; `fx-extra-b` has its own radix-2 FFT (`fft.cpp`) and partitioned convolution |
 | `core/src/sha256.cpp` | SHA-256 (RFC 6234), own implementation |
 | `core/tests/fuzz_smoke.cpp`, `tools/preset-render/` | fuzz smoke test and the factory preset render gate |
 

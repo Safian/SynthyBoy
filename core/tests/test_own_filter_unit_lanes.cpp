@@ -28,7 +28,7 @@ struct HRng
 };
 } // namespace
 
-TEST (filter_unit_with_its_vector_forms_equals_its_scalar_loops_for_every_serum_model)
+TEST (filter_unit_with_its_vector_forms_equals_its_scalar_loops_for_every_extra_model)
 {
     // every Serum model and style; random settings (the two sides apart or not, clean mode, mix, tier low or not), cutoffs that move every block, and inputs with
     // loud bursts (runaways), silence, subnormals, tiny values, NaN and infinities

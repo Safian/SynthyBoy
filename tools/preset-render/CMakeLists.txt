@@ -5,8 +5,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 add_executable(synthyboy_preset_render preset_render.cpp)
-target_link_libraries(synthyboy_preset_render PRIVATE synthyboy_core synthyboy_fx_serum_b)
-target_include_directories(synthyboy_preset_render PRIVATE "${PROJECT_SOURCE_DIR}/core/fx-serum-b")
+target_link_libraries(synthyboy_preset_render PRIVATE synthyboy_core synthyboy_fx_extra_b)
+target_include_directories(synthyboy_preset_render PRIVATE "${PROJECT_SOURCE_DIR}/core/fx-extra-b")
 set_target_properties(synthyboy_preset_render PROPERTIES CXX_EXTENSIONS OFF)
 if(MSVC)
     target_compile_options(synthyboy_preset_render PRIVATE /W4)

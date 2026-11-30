@@ -64,14 +64,6 @@ int main (int argc, char** argv)
     check (synthyboy_mpc::programNameFromChunk (c.data(), c.size(), nm) && nm == "Acid \"Saw\" \\ Reso", "programNameFromChunk reads the name back (unescaped)");
     const std::string ctl = synthyboy_mpc::chunkWithProgram (state, 1, std::string ("a\tb\x01") + "\xc3\xa9");
     check (ctl.find ("\"mpcProgramName\":\"a\\u0009b\\u0001\xc3\xa9\",") != std::string::npos, "control characters are written as \\u00XX, UTF-8 bytes stay as they are");
-    {
-        check (synthyboy_mpc::stripModifiedMark ("Acid Saw Reso *") == "Acid Saw Reso" && synthyboy_mpc::stripModifiedMark ("Acid Saw Reso*") == "Acid Saw Reso" && synthyboy_mpc::stripModifiedMark ("Acid Saw Reso  **") == "Acid Saw Reso"
-                   && synthyboy_mpc::stripModifiedMark ("Acid Saw Reso") == "Acid Saw Reso" && synthyboy_mpc::stripModifiedMark ("A*B") == "A*B" && synthyboy_mpc::stripModifiedMark ("") == "" && synthyboy_mpc::stripModifiedMark ("Init *") == "Init",
-               "stripModifiedMark cuts a trailing \" *\" / \"*\" and nothing else");
-        const std::string marked = "{\"mpcProgram\":20,\"mpcProgramName\":\"Acid Saw Reso *\",\"x\":1}";
-        std::string got;
-        check (synthyboy_mpc::programNameFromChunk (marked.data(), marked.size(), got) && got == "Acid Saw Reso", "a chunk saved with \"Name *\" is read as \"Name\"");
-    }
     check (synthyboy_mpc::programNameFromChunk (ctl.data(), ctl.size(), nm) && nm == std::string ("a\tb\x01") + "\xc3\xa9", "and they are read back");
     const std::string old = "{\"mpcProgram\":5," + state.substr (1);
     nm = "untouched";
@@ -93,8 +85,7 @@ int main (int argc, char** argv)
         check (resolveProgram (l, 4, true, "Twin") == 4 && resolveProgram (l, 1, true, "Twin") == 3, "two programs of one name: the stored index if it has that name, else the first");
         check (resolveProgram (l, 0, true, "Init") == 0, "index 0 named Init is program 0");
         check (resolveProgram (l, 2, true, "Gone") == -1 && resolveProgram (l, 0, true, "Gone") == -1, "an unknown name is no program (-1)");
-        check (resolveProgram (l, 3, false, "") == 3 && resolveProgram (l, 0, false, "") == 0, "no name (old chunk): the stored index if it is in the list");
-        check (resolveProgram (l, 5, false, "") == -1 && resolveProgram (l, -1, false, "") == -1, "no name and an index outside the list: no program (-1)");
+        check (resolveProgram (l, 3, false, "") == -1 && resolveProgram (l, 0, false, "") == -1, "no name in the chunk: no program (-1)");
     }
     check (synthyboy_mpc::programFromChunk (c.data(), c.size()) == 37, "programFromChunk reads it back");
     check (synthyboy_mpc::programFromChunk (state.data(), state.size()) == -1, "a plain state document has no program number (-1)");
@@ -121,18 +112,15 @@ int main (int argc, char** argv)
         for (size_t i = 1; i < list.size(); ++i) if (list[i].name.size() > list[longest].name.size()) longest = i;
         check (list[longest].name.size() <= kProgramNameMax, "our longest preset name fits the host's buffer");
 
-        // the "modified" mark is gone by design: no name the host reads ends with "*"; a project saved with the old " *" still finds its preset
-        bool noStar = true, markLoads = true;
+        // the "modified" mark is gone by design: no name the host reads ends with "*"
+        bool noStar = true;
         const int N = static_cast<int> (list.size());
         for (int i = 0; i < N; ++i)
         {
             const std::string& nm2 = list[static_cast<size_t> (i)].name;
             noStar = noStar && ! nm2.empty() && nm2.back() != '*';
-            const int plain = resolveProgram (list, i + 1, true, nm2);
-            markLoads = markLoads && resolveProgram (list, i + 1, true, stripModifiedMark (nm2 + " *")) == plain && resolveProgram (list, 9999, true, stripModifiedMark (nm2 + "*")) == plain;
         }
         check (noStar, "no preset name ends with \"*\"");
-        check (markLoads, "a save with \"Name *\" / \"Name*\" resolves to the preset \"Name\"");
         // the host-saved fixture (scripts/tests/data/synthyboy-host-saved-Space-Wobble-Bass.xpl: {"mpcProgram":20,"mpcProgramName":"Space Wobble Bass",...})
         {
             const int r = resolveProgram (list, 20, true, "Space Wobble Bass");

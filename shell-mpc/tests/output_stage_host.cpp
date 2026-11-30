@@ -373,7 +373,7 @@ int main()
             check (synthyboy_mpc::outputLimiterFromChunk (withPad.data(), withPad.size(), got2) && got2 == v, "chunk: the member is found before the pad pressure members");
         }
         bool keep = true;
-        check (! synthyboy_mpc::outputLimiterFromChunk (base.data(), base.size(), keep) && keep, "chunk: an older chunk without the member leaves the setting as it is (the default: off)");
+        check (! synthyboy_mpc::outputLimiterFromChunk (base.data(), base.size(), keep) && keep, "chunk: a chunk without the member leaves the setting as it is (the default: off)");
         keep = false;
         const std::string off = synthyboy_mpc::chunkWithOutputLimiter (base, false);
         bool v = true;

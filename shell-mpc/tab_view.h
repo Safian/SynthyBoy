@@ -2,7 +2,7 @@
 //   rnd     0 .. 4   the random LFO being edited on the LFO tab (0 = a standard LFO; the standard one is the Play LFO selector)
 //   waveView 0 .. 1  the oscillator wavetable display view (0 = 2D: only the current wave, 1 = STACK: the frames stacked with a vertical offset)
 // The chunk member is `,"mpcTabView":{"rnd":2,"waveView":1}` before the last closing brace, after the Play selectors (and before the limiter and pad pressure members, which are read from the tail).
-// A chunk without it gives the defaults (0, 0) at a project reload. A member `{"rnd":2}` or `{"rnd":2,"filter":1}` is still read (missing view gives 0; the retired `filter` number is ignored: the Filter tab state is the sub-tab's).
+// A chunk without it gives the defaults (0, 0) at a project reload.
 // Pure functions: no OS headers.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -33,7 +33,7 @@ inline std::string chunkWithTabView (std::string chunk, const int v[kFields])
 }
 
 /** Reads the member from the last 400 bytes of a chunk (the tail holds the Play selectors, the limiter and the pad pressure members after it at most). true: it is there and well formed (v is set, values in range);
-    false leaves `v` as it is. The member of an older chunk (`{"rnd":N}` or `{"rnd":N,"filter":M}`) is accepted (the view defaults to 0, `filter` is ignored). Never reads outside `size`. */
+    false leaves `v` as it is. Never reads outside `size`. */
 inline bool tabViewFromChunk (const void* data, size_t size, int v[kFields]) noexcept
 {
     if (data == nullptr || size < 40)
@@ -41,7 +41,6 @@ inline bool tabViewFromChunk (const void* data, size_t size, int v[kFields]) noe
     const size_t tailLen = size < 400 ? size : 400;
     const std::string tail (static_cast<const char*> (data) + (size - tailLen), tailLen);
     static const char kKey[] = "\"mpcTabView\":{\"rnd\":";
-    static const char kFilter[] = ",\"filter\":";
     static const char kWaveView[] = ",\"waveView\":";
     const size_t a = tail.rfind (kKey);
     if (a == std::string::npos)
@@ -54,27 +53,16 @@ inline bool tabViewFromChunk (const void* data, size_t size, int v[kFields]) noe
     if (q == p || n > kMax[0])
         return false;
     p = q;
-    if (tail.compare (p, sizeof (kFilter) - 1, kFilter) == 0)   // the old member: skip the number of the retired field
-    {
-        p += sizeof (kFilter) - 1;
-        q = p;
-        while (q < tail.size() && tail[q] >= '0' && tail[q] <= '9' && q - p < 3)
-            ++q;
-        if (q == p)
-            return false;
-        p = q;
-    }
+    if (tail.compare (p, sizeof (kWaveView) - 1, kWaveView) != 0)
+        return false;
+    p += sizeof (kWaveView) - 1;
+    q = p;
     int w = 0;
-    if (tail.compare (p, sizeof (kWaveView) - 1, kWaveView) == 0)
-    {
-        p += sizeof (kWaveView) - 1;
-        q = p;
-        while (q < tail.size() && tail[q] >= '0' && tail[q] <= '9' && q - p < 3)
-            w = w * 10 + (tail[q++] - '0');
-        if (q == p || w > kMax[1])
-            return false;
-        p = q;
-    }
+    while (q < tail.size() && tail[q] >= '0' && tail[q] <= '9' && q - p < 3)
+        w = w * 10 + (tail[q++] - '0');
+    if (q == p || w > kMax[1])
+        return false;
+    p = q;
     if (p >= tail.size() || tail[p] != '}')
         return false;
     v[0] = n;

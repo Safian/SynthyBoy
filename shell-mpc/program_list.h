@@ -335,22 +335,6 @@ inline std::string truncateUtf8 (const std::string& s, size_t maxBytes)
     return s.substr (0, n);
 }
 
-/** The mark of a "modified" program that older plugin versions appended to the name ("Name *"; saved in the chunk of a project): a trailing "*" and the spaces before it are cut off. The plugin never writes the mark
-    (it is gone by design, docs/MPC.md "Q proxies"), but a project saved earlier still carries it, and the name is looked up in the program list. Only the trailing marks go; a "*" inside a name stays. */
-inline std::string stripModifiedMark (std::string name)
-{
-    bool cut = false;
-    while (! name.empty() && name.back() == '*')
-    {
-        name.pop_back();
-        cut = true;
-    }
-    if (cut)
-        while (! name.empty() && name.back() == ' ')
-            name.pop_back();
-    return name;
-}
-
 // ---------------------------------------------------------------------------
 // Chunk helpers: store program number + name in the chunk, resolve by name.
 // ---------------------------------------------------------------------------
@@ -554,7 +538,7 @@ inline bool programNameFromChunk (const void* data, size_t size, std::string& na
         if (name.size() > 256)
             return false;
 
-        nameOut = stripModifiedMark (std::move (name));   // a project saved with the old " *" mark loads without it
+        nameOut = std::move (name);
         return true;
     }
     catch (...)
@@ -571,9 +555,6 @@ inline int resolveProgram (const std::vector<ProgramEntry>& list, int storedInde
 {
     if (! hasName)
     {
-        // Old chunk: just use the stored index if in range
-        if (storedIndex >= 0 && storedIndex <= static_cast<int> (list.size()))
-            return storedIndex;
         return -1;
     }
 

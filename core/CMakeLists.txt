@@ -68,7 +68,7 @@ endif()
 
 add_subdirectory(tuning)
 add_subdirectory(formula)
-add_subdirectory(filters-serum)
+add_subdirectory(filters-extra)
 add_subdirectory(wavetable-edit)
 add_subdirectory(shapes)
 # the custom LFO shapes and the velocity / note curves are evaluated with the shapes package
@@ -82,8 +82,8 @@ endif()
 add_subdirectory(wavetable-render)
 add_subdirectory(vital-import)
 add_subdirectory(serum-import)
-add_subdirectory(fx-serum-a)
-add_subdirectory(fx-serum-b)
+add_subdirectory(fx-extra-a)
+add_subdirectory(fx-extra-b)
 
 add_subdirectory(sample-osc)
 add_subdirectory(granular)
@@ -91,5 +91,5 @@ add_subdirectory(spectral)
 add_subdirectory(multisample)
 # the user content library decodes WAV files with the sample oscillator's reader (also in the own-engine-only build)
 target_link_libraries(synthyboy_core PUBLIC synthyboy_sampleosc synthyboy_granular synthyboy_spectral synthyboy_multisample)
-# the own engine runs Hyper/Dimension and Utility of fx-serum-a (and, later, Bode and Convolve of fx-serum-b) in its effect chain
-target_link_libraries(synthyboy_core PUBLIC synthyboy_fx_serum_a synthyboy_fx_serum_b)
+# the own engine runs Hyper/Dimension and Utility of fx-extra-a (and, later, Bode and Convolve of fx-extra-b) in its effect chain
+target_link_libraries(synthyboy_core PUBLIC synthyboy_fx_extra_a synthyboy_fx_extra_b)

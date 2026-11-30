@@ -394,7 +394,7 @@ struct ReferenceSerumUnit
 } // namespace
 
 /** Item 7 for the Serum models (the clean gain around the collection's filter): the unit against ReferenceSerumUnit with the per sample dbToGain loops. */
-TEST (own_filter_savings_serum_clean_steady_matches_the_per_sample_gain)
+TEST (own_filter_savings_extra_clean_steady_matches_the_per_sample_gain)
 {
     const int models[] = { 8, 9, 12, 20, 26 };
     for (int model : models)
@@ -839,7 +839,7 @@ TEST (own_filter_savings_svf_pair_loop_equals_the_single_channel_loop)
 
 /** Filter::processBoth (the right side reads and writes the left side's cache of tangents and powers) against two plain process () calls, every type of the collection, equal and
     different cutoffs on the two sides, coefficient hold 1 and 4, moving parameters, noise with the specials of a recursion. */
-TEST (own_filter_savings_serum_process_both_matches_two_process_calls)
+TEST (own_filter_savings_extra_process_both_matches_two_process_calls)
 {
     using synthyboy::filters::Filter;
     using synthyboy::filters::FilterParams;
@@ -888,7 +888,7 @@ TEST (own_filter_savings_serum_process_both_matches_two_process_calls)
 
 /** The pair kernel (its reference lanes, which run on every platform) takes lane 0's tangents for lane 1 when the arguments are bit-equal: against two plain process () calls, equal
     sides (pan 0), different cutoffs, and equal cutoffs with different var (the powers differ, the tangents of the cutoff do not). */
-TEST (own_filter_savings_serum_pair_kernel_shared_tangents_match_two_process_calls)
+TEST (own_filter_savings_extra_pair_kernel_shared_tangents_match_two_process_calls)
 {
     using synthyboy::filters::Filter;
     using synthyboy::filters::FilterParams;

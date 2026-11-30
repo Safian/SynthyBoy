@@ -106,7 +106,7 @@ TEST (own_filter_styles_above_the_count_repeat_another_style)
 // ---- The delay lines of the three families (combs, diffuser stages, reverb combs) share one arena (docs/plans/memory-footprint.md, task T2) ----
 namespace synthyboy::filters
 {
-// defined in core/filters-serum/src/filter.cpp: the heap bytes and blocks the delay lines of a filter own
+// defined in core/filters-extra/src/filter.cpp: the heap bytes and blocks the delay lines of a filter own
 size_t filterDelayBytes (const Filter& f) noexcept;
 size_t filterDelayAllocs (const Filter& f) noexcept;
 } // namespace synthyboy::filters

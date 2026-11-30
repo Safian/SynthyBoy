@@ -720,7 +720,7 @@ TEST (effect_mix_zero_is_the_dry_signal)
         }
         else if (std::string (fx) == "hyperdim")
         {
-            // Own law (core/fx-serum-a/src/hyper_dimension.cpp, docs/engine-spec/06-effects.md 1): mix 0 with the dimension mix 0 is the dry sum, bit for bit, once the mix has glided from its
+            // Own law (core/fx-extra-a/src/hyper_dimension.cpp, docs/engine-spec/06-effects.md 1): mix 0 with the dimension mix 0 is the dry sum, bit for bit, once the mix has glided from its
             // previous value (the default 50 %) across the first chunk: those 30 samples differ by up to -59.5 dB re peak (measured), every later sample is identical.
             double late = 0.0;
             for (size_t i = 64; i < zero.l.size(); ++i)
@@ -864,7 +864,7 @@ TEST (portamento_glides_between_notes)
 
 // ---- regression tests of the defects the audit found ------------------------------------------------------------------------------------------------------------------------
 
-TEST (regression_modulation_reaches_the_serum_effects_the_splitters_and_the_level_trims)
+TEST (regression_modulation_reaches_the_extra_effects_the_splitters_and_the_level_trims)
 {
     // Found by the audit (PARAM-AUDIT-REPORT.md 4.1): the keys of Hyper / Dimension, Utility, Bode, Convolve, the three splitters were flagged modulatable but the modulation never
     // reached the DSP (StereoFxModule / SplitterBase did not run the control processors of the module). Macro 1 at 0 and at 100 % through slot 64 must sound different (more than

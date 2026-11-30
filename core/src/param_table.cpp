@@ -96,10 +96,10 @@ constexpr const char* const kDistortionFilterOrder[] = { "None", "Pre", "Post" }
 constexpr const char* const kEqLowModes[] = { "Shelf", "High pass" };
 constexpr const char* const kEqBandModes[] = { "Peak", "Notch" };
 constexpr const char* const kEqHighModes[] = { "Shelf", "Low pass" };
-constexpr const char* const kCompressorModes[] = { "Compress", "Limit", "Serum" }; // B17 / B34
+constexpr const char* const kCompressorModes[] = { "Compress", "Limit", "Modern" }; // B17 / B34
 constexpr const char* const kEqBand2Modes[] = { "Off", "Peak", "Notch" };   // B34
-constexpr const char* const kEqLaws[] = { "Vital", "Serum" };               // B34
-constexpr const char* const kConvolveLaws[] = { "Vital", "Serum" };         // B35
+constexpr const char* const kEqLaws[] = { "Classic", "Modern" };               // B34
+constexpr const char* const kConvolveLaws[] = { "Classic", "Modern" };         // B35
 constexpr const char* const kFilterRouting[] = { "Parallel", "Series 1 to 2", "Series 2 to 1" };
 constexpr const char* const kFxNames[kNumFxSlots] = { "Chorus", "Compressor", "Delay", "Distortion", "EQ", "FX Filter", "Flanger", "Phaser",
                                                       "Reverb", "Hyper/Dimension", "Utility", "Bode", "Convolve", "Splitter L/H",
@@ -136,10 +136,10 @@ constexpr const char* const kRemapSlots[] = { "Curve 1", "Curve 2", "Curve 3", "
 constexpr const char* const kPitchModes[] = { "Semitones", "Harmonics", "Ratio", "Step" };
 constexpr const char* const kUnisonModes[] = { "Linear", "Super", "Exp", "Inv", "Random" };
 constexpr const char* const kUnisonStackRepeats[] = { "1x", "2x", "3x" };
-constexpr const char* const kUnisonLaws[] = { "Vital", "Serum" };
+constexpr const char* const kUnisonLaws[] = { "Classic", "Modern" };
 constexpr const char* const kPhaseMemories[] = { "All Voices", "Contiguous", "Per Voice" };
 // B17: reverb algorithms and room modes (13-new-keys.md 4.17, G77)
-constexpr const char* const kReverbTypes[] = { "Vital", "Plate", "Hall", "Vintage", "Nitrous", "Basin" };
+constexpr const char* const kReverbTypes[] = { "Classic", "Plate", "Hall", "Vintage", "Nitrous", "Basin" };
 constexpr const char* const kReverbRooms[] = { "Space", "Marble", "Rectangle", "Hexagon", "Box" };
 constexpr const char* const kSameNoteModes[] = { "Steal", "Stack", "Ignore" };
 constexpr const char* const kVoiceStealPriorities[] = { "Newest", "Oldest", "Highest", "Lowest", "Velocity" };

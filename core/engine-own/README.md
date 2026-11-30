@@ -12,8 +12,8 @@ documents (`docs/engine-spec/*.md`, the manuals), DSP literature and black-box m
 | `osc/` | band-limited built-in wavetables (additive spectra, inverse FFT, 18 mip levels (1024 .. 256 harmonics in octaves, 181 .. 1 in half octaves) stored at >= 8x their band with a 256 sample floor: 55.6 KB time + 8.2 KB spectrum = 63.8 KB per frame; 32.65 MB (31.14 MiB) for the eight 64 frame tables and 33.10 MB (31.57 MiB) for all 15 built-in tables, shared once per process, `own_wavetable_bank_memory`), the unison wavetable oscillator, the warp modes (4x oversampled with a decimator when a warp is active), the spectral morph (`morph.*`: an inverse FFT of the morphed spectrum every 256 samples, cross-faded), the content set (`content_set.*`: user tables, samples with their analysis, multisample instruments, drawn curves, decoded off the audio thread and handed over without a lock), and the sample / granular / spectral / multisample oscillator types of the voice (`lib_osc.*`, the glue of `docs/engine-spec/07-sample-granular-spectral.md` around core/sample-osc, granular, spectral, multisample) |
 | `env_lfo/` | DAHDSR envelope (output squared as the amplitude, power curves), the LFO shape table, the random LFOs |
 | `matrix/` | the 64 slot modulation matrix: slot law, aux source, destination control domains (`DestLaw`: lin / sqrt / fourth root / log2 / note / volume) |
-| `voice/` | the voice (4 oscillators, noise, 2 filters on `core/filters-serum`, 6 envelopes, 10 LFOs, 4 random LFOs, sources, voice control, the mixer outputs Main / Bus 1 / Bus 2 / Direct), the classic filter models, the tuning (`note_tuning.h`: A4, scales, user file, MTS-ESP seam, key scale), the content the voice reads (`own_content.h`: custom LFO shapes with point modulation, per slot curves), the table positions of the keys |
-| `fx/` | the effect racks (Main, Bus 1, Bus 2 and the bands of the three splitters, one `FxChain` per bus) in `fx.order` order: chorus, compressor, delay, distortion, EQ, FX filter, flanger, phaser, reverb (written here), Hyper/Dimension, Utility and the splitters (`core/fx-serum-a`), Bode (`core/fx-serum-b`) |
+| `voice/` | the voice (4 oscillators, noise, 2 filters on `core/filters-extra`, 6 envelopes, 10 LFOs, 4 random LFOs, sources, voice control, the mixer outputs Main / Bus 1 / Bus 2 / Direct), the classic filter models, the tuning (`note_tuning.h`: A4, scales, user file, MTS-ESP seam, key scale), the content the voice reads (`own_content.h`: custom LFO shapes with point modulation, per slot curves), the table positions of the keys |
+| `fx/` | the effect racks (Main, Bus 1, Bus 2 and the bands of the three splitters, one `FxChain` per bus) in `fx.order` order: chorus, compressor, delay, distortion, EQ, FX filter, flanger, phaser, reverb (written here), Hyper/Dimension, Utility and the splitters (`core/fx-extra-a`), Bode (`core/fx-extra-b`) |
 | `own_engine.*` | events, voice allocation (polyphony, same-note rule, steal priority, legato, portamento), the control grid, the master stage |
 | `own_support.*` | which keys the engine acts on (`supportsParam`) and the capability bits it reports |
 
@@ -48,7 +48,7 @@ type change. Memory of the library voices (granular clouds, spectral voices, mul
 
 Wavetable names with several frames (Saw to Square, Sine to Saw, Harmonic Series, Odd Harmonics, Formant Sweep, FM Sweep, PWM Sweep, Bell Partials) are defined
 here, not matched frame by frame. The warps are original definitions; they alias less than the earlier engine (measured, see the report of the work).
-The filters-serum types can run away at resonance and drive 100 %: `voice/filter_unit.h` guards the output.
+The filters-extra types can run away at resonance and drive 100 %: `voice/filter_unit.h` guards the output.
 
 ## The effects (branch engine-own-d)
 

@@ -249,7 +249,7 @@ int main (int argc, char** argv)
 
     {
         // the chunk-only view state of the merged tabs (shell-mpc/tab_view.h "mpcTabView": rnd, waveView): in the chunk right after the Play selectors, restored exactly by a project reload,
-        // the defaults for a chunk without it (an older project), left alone by a program change
+        // the defaults for a chunk without it, left alone by a program change
         const std::string member0 = ",\"mpcTabView\":{\"rnd\":0,\"waveView\":0}", member = ",\"mpcTabView\":{\"rnd\":3,\"waveView\":1}";
         const size_t at = s1.chunk.find (member0);
         check (at != std::string::npos && at >= 14 && s1.chunk.compare (at - 14, 14, "\"mpcPlayLfo\":4") == 0, "the chunk has the view state (0, 0) right after the Play selectors");
@@ -265,17 +265,7 @@ int main (int argc, char** argv)
         if (at != std::string::npos)
             old.erase (at, member0.size());
         setChunk (e, old);
-        check (getChunk (e).find (member0) != std::string::npos, "an old chunk without the member gives the defaults (0, 0) at the reload");
-        std::string oldNoView = withState;   // an older chunk member without the view
-        if (at != std::string::npos)
-            oldNoView.replace (oldNoView.find (member), member.size(), ",\"mpcTabView\":{\"rnd\":3}");
-        setChunk (e, oldNoView);
-        check (getChunk (e).find (",\"mpcTabView\":{\"rnd\":3,\"waveView\":0}") != std::string::npos, "the older member without the view is read (rnd 3 restored, waveView defaults to 0)");
-        std::string oldMember = withState;   // the member of an older plugin build, with the retired filter number
-        if (at != std::string::npos)
-            oldMember.replace (oldMember.find (member), member.size(), ",\"mpcTabView\":{\"rnd\":3,\"filter\":2}");
-        setChunk (e, oldMember);
-        check (getChunk (e).find (",\"mpcTabView\":{\"rnd\":3,\"waveView\":0}") != std::string::npos, "the older member with the filter number is still read (rnd 3 restored, filter ignored, waveView 0)");
+        check (getChunk (e).find (member0) != std::string::npos, "a chunk without the member gives the defaults (0, 0) at the reload");
         std::string badRnd = withState;
         if (at != std::string::npos)
             badRnd.replace (badRnd.find ("\"rnd\":3"), 7, "\"rnd\":9");

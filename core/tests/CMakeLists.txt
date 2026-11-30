@@ -79,10 +79,10 @@ file(GLOB SYNTHYBOY_FXOPT_TEST_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE
 foreach(fxopt_src ${SYNTHYBOY_FXOPT_TEST_SOURCES})
     get_filename_component(fxopt_name "${fxopt_src}" NAME_WE)
     synthyboy_add_test(synthyboy_${fxopt_name} "${fxopt_src}")
-    target_include_directories(synthyboy_${fxopt_name} PRIVATE "${PROJECT_SOURCE_DIR}/core/engine-own" "${PROJECT_SOURCE_DIR}/core/fx-serum-b" "${PROJECT_SOURCE_DIR}/core/tests")
+    target_include_directories(synthyboy_${fxopt_name} PRIVATE "${PROJECT_SOURCE_DIR}/core/engine-own" "${PROJECT_SOURCE_DIR}/core/fx-extra-b" "${PROJECT_SOURCE_DIR}/core/tests")
 endforeach()
-synthyboy_add_test(synthyboy_test_preset_render_output test_preset_render_output.cpp LINK synthyboy_fx_serum_b)   # the files of synthyboy_preset_render --float32 / --hash
-target_include_directories(synthyboy_test_preset_render_output PRIVATE "${PROJECT_SOURCE_DIR}/tools/preset-render" "${PROJECT_SOURCE_DIR}/core/fx-serum-b")
+synthyboy_add_test(synthyboy_test_preset_render_output test_preset_render_output.cpp LINK synthyboy_fx_extra_b)   # the files of synthyboy_preset_render --float32 / --hash
+target_include_directories(synthyboy_test_preset_render_output PRIVATE "${PROJECT_SOURCE_DIR}/tools/preset-render" "${PROJECT_SOURCE_DIR}/core/fx-extra-b")
 synthyboy_add_test(synthyboy_test_own_helper_thread test_own_helper_thread.cpp)   # the wake-up flag and the helper threads of the engine
 target_include_directories(synthyboy_test_own_helper_thread PRIVATE "${PROJECT_SOURCE_DIR}/core/engine-own")
 synthyboy_add_test(synthyboy_test_own_fx_worker_race test_own_fx_worker_race.cpp)   # the FX builder thread against the audio thread (a ThreadSanitizer test: the slot's module is owned by the audio thread)
@@ -143,12 +143,12 @@ if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm64|aarch64|ARM64|arm|armv7.*)$" AND NOT 
     target_compile_options(synthyboy_test_own_master_stage PRIVATE -Wall -Wextra -Wpedantic -ffp-contract=off)
     target_link_libraries(synthyboy_test_own_master_stage PRIVATE Threads::Threads)
     add_test(NAME synthyboy_test_own_master_stage COMMAND synthyboy_test_own_master_stage)
-    # The voice filter (FilterUnit) and the chorus with their vector forms against their scalar loops (the --scalar-filters switch): the filters-serum sources compiled
+    # The voice filter (FilterUnit) and the chorus with their vector forms against their scalar loops (the --scalar-filters switch): the filters-extra sources compiled
     # into the test with the pair kernels and the NEON loops on, without fused multiply-add.
-    add_executable(synthyboy_test_own_filter_unit_lanes test_own_filter_unit_lanes.cpp test_own_chorus_lanes.cpp "${PROJECT_SOURCE_DIR}/core/filters-serum/src/filter.cpp"
-        "${PROJECT_SOURCE_DIR}/core/filters-serum/src/filter_types.cpp" "${PROJECT_SOURCE_DIR}/core/tests/test_main.cpp")
+    add_executable(synthyboy_test_own_filter_unit_lanes test_own_filter_unit_lanes.cpp test_own_chorus_lanes.cpp "${PROJECT_SOURCE_DIR}/core/filters-extra/src/filter.cpp"
+        "${PROJECT_SOURCE_DIR}/core/filters-extra/src/filter_types.cpp" "${PROJECT_SOURCE_DIR}/core/tests/test_main.cpp")
     target_include_directories(synthyboy_test_own_filter_unit_lanes PRIVATE "${PROJECT_SOURCE_DIR}/core/tests" "${PROJECT_SOURCE_DIR}/core/include" "${PROJECT_SOURCE_DIR}/core/engine-own"
-        "${PROJECT_SOURCE_DIR}/core/filters-serum/include" "${PROJECT_SOURCE_DIR}/core/filters-serum/src")
+        "${PROJECT_SOURCE_DIR}/core/filters-extra/include" "${PROJECT_SOURCE_DIR}/core/filters-extra/src")
     target_compile_features(synthyboy_test_own_filter_unit_lanes PRIVATE cxx_std_17)
     target_compile_definitions(synthyboy_test_own_filter_unit_lanes PRIVATE SB_TEST_NEON=1 SYNTHYBOY_FILTER_TEST_NEON=1)
     target_compile_options(synthyboy_test_own_filter_unit_lanes PRIVATE -Wall -Wextra -Wpedantic -ffp-contract=off)
@@ -319,9 +319,9 @@ endforeach()
 # Fuzz smoke (garbage / mutated documents into every parser, fixed seeds, bounded; part of the sanitizer jobs). Seeds: the factory presets
 # and the Vital fixtures of the importer's tests. SYNTHYBOY_FUZZ_SCALE=N in the environment multiplies the iterations.
 synthyboy_add_test(synthyboy_fuzz_smoke fuzz_smoke.cpp "${PROJECT_SOURCE_DIR}/core/vital-import/tests/fixtures.cpp"
-    LINK synthyboy_fx_serum_b synthyboy_sampleosc)
+    LINK synthyboy_fx_extra_b synthyboy_sampleosc)
 target_include_directories(synthyboy_fuzz_smoke PRIVATE "${PROJECT_SOURCE_DIR}/core/vital-import" "${PROJECT_SOURCE_DIR}/core/vital-import/tests"
-    "${PROJECT_SOURCE_DIR}/core/fx-serum-b")
+    "${PROJECT_SOURCE_DIR}/core/fx-extra-b")
 target_compile_definitions(synthyboy_fuzz_smoke PRIVATE SYNTHYBOY_FUZZ_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 
 # The user content library of the shells (WP-01): store, references, Missing Files logic, library, Vital import inside the plugin (synthetic fixtures)
@@ -340,12 +340,12 @@ synthyboy_add_test(synthyboy_test_own_comb_pitch test_own_comb_pitch.cpp)
 target_include_directories(synthyboy_test_own_comb_pitch PRIVATE "${PROJECT_SOURCE_DIR}/core/engine-own")
 synthyboy_add_test(synthyboy_test_own_engine_fixes test_own_engine_fixes.cpp)
 synthyboy_add_test(synthyboy_test_own_filter_styles test_own_filter_styles.cpp)
-target_include_directories(synthyboy_test_own_filter_styles PRIVATE "${PROJECT_SOURCE_DIR}/core/engine-own" "${PROJECT_SOURCE_DIR}/core/filters-serum/include")
+target_include_directories(synthyboy_test_own_filter_styles PRIVATE "${PROJECT_SOURCE_DIR}/core/engine-own" "${PROJECT_SOURCE_DIR}/core/filters-extra/include")
 synthyboy_add_test(synthyboy_test_own_diode_probe test_own_diode_probe.cpp)
-target_include_directories(synthyboy_test_own_diode_probe PRIVATE "${PROJECT_SOURCE_DIR}/core/engine-own" "${PROJECT_SOURCE_DIR}/core/filters-serum/include")
+target_include_directories(synthyboy_test_own_diode_probe PRIVATE "${PROJECT_SOURCE_DIR}/core/engine-own" "${PROJECT_SOURCE_DIR}/core/filters-extra/include")
 synthyboy_add_test(synthyboy_test_own_filter_savings test_own_filter_savings.cpp)   # the CPU savings of the classic voice filters against the code they replaced (bit for bit, or within a stated bound)
 synthyboy_add_full_run(synthyboy_test_own_filter_savings)
-target_include_directories(synthyboy_test_own_filter_savings PRIVATE "${PROJECT_SOURCE_DIR}/core/engine-own" "${PROJECT_SOURCE_DIR}/core/filters-serum/include")
+target_include_directories(synthyboy_test_own_filter_savings PRIVATE "${PROJECT_SOURCE_DIR}/core/engine-own" "${PROJECT_SOURCE_DIR}/core/filters-extra/include")
 target_compile_options(synthyboy_test_own_filter_savings PRIVATE -ffp-contract=off)
 synthyboy_add_test(synthyboy_test_own_keys_claimed test_own_keys_claimed.cpp)
 synthyboy_add_test(synthyboy_test_own_note_storm test_own_note_storm.cpp)

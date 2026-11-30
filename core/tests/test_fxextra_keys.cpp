@@ -97,7 +97,7 @@ TEST (b17_choice_lists_and_names)
     CHECK (std::strcmp (choiceName (byKey ("delay.style"), 4), "Tap->Delay") == 0);
     CHECK (std::strcmp (choiceName (byKey ("delay.style"), 3), "Mid ping pong") == 0);
     CHECK_EQ (choiceCount (byKey ("reverb.type")), static_cast<size_t> (6));
-    CHECK (std::strcmp (choiceName (byKey ("reverb.type"), 0), "Vital") == 0);
+    CHECK (std::strcmp (choiceName (byKey ("reverb.type"), 0), "Classic") == 0);
     CHECK (std::strcmp (choiceName (byKey ("reverb.type"), 5), "Basin") == 0);
     CHECK_EQ (choiceCount (byKey ("reverb.room")), static_cast<size_t> (5));
     CHECK (std::strcmp (choiceName (byKey ("reverb.room"), 0), "Space") == 0);

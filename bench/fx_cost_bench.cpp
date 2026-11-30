@@ -31,7 +31,7 @@
  #include <sched.h>
 #endif
 
-#include "../core/fx-serum-b/convolve.h"
+#include "../core/fx-extra-b/convolve.h"
 #include "fx/fx_reverb.h"
 #include "synthyboy/fx/hyper_dimension.h"
 

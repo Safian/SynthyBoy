@@ -231,7 +231,7 @@ int main (int argc, char** argv)
     check (e->getParameter (e, pp + 1) >= 0.0f && e->getParameter (e, pp + 1) <= 1.0f, "an out of range or NaN write stays within 0 .. 1");
     e->setParameter (e, pp + 1, 0.8f);
 
-    // ---- the state chunk: members at the end, round trip, older chunks, programs
+    // ---- the state chunk: members at the end, round trip, chunks without the members, programs
     const std::string c1 = getChunk (e);
     const std::string tail = "\"mpcPadPressure\":0,\"mpcPadPressureAmount\":80.00}";
     check (c1.size() > tail.size() && c1.compare (c1.size() - tail.size(), tail.size(), tail) == 0, "chunk: the settings are saved at the end");
@@ -246,11 +246,11 @@ int main (int argc, char** argv)
     e->setParameter (e, pp, 1.0f);
     e->setParameter (e, pp + 1, 0.35f);
     check (old.find ("mpcPadPressure") == std::string::npos && setChunk (e, old) && e->getParameter (e, pp) == 1.0f && std::fabs (e->getParameter (e, pp + 1) - 0.35f) < 1e-6f,
-           "chunk: an older chunk without the members leaves ON setting as it is");
+           "chunk: a chunk without the members leaves ON setting as it is");
     e->setParameter (e, pp, 0.0f);
     e->setParameter (e, pp + 1, 0.5f);
     check (setChunk (e, old) && e->getParameter (e, pp) == 0.0f && std::fabs (e->getParameter (e, pp + 1) - 0.5f) < 1e-6f,
-           "chunk: an older chunk without the members leaves OFF setting as it is");
+           "chunk: a chunk without the members leaves OFF setting as it is");
     e->dispatcher (e, effSetProgram, 0, 0, nullptr, 0.0f);
     check (e->getParameter (e, pp) == 0.0f && std::fabs (e->getParameter (e, pp + 1) - 0.5f) < 1e-6f, "a program change leaves the pad settings alone");
     check (getChunk (e).find ("\"mpcProgram\":0,") == 1, "chunk: the program prefix is still first");

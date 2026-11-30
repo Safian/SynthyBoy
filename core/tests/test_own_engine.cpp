@@ -490,8 +490,8 @@ TEST (own_filter_responses_match_document_05)
     }
 }
 
-// The filters-serum collection itself (no guard): every type stays bounded at the extreme settings on loud noise.
-TEST (own_filters_serum_raw_stays_bounded)
+// The filters-extra collection itself (no guard): every type stays bounded at the extreme settings on loud noise.
+TEST (own_filters_extra_raw_stays_bounded)
 {
     int bad = 0;
     for (int type = 0; type < filters::kFilterTypeCount; ++type)

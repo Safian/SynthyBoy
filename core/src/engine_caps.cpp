@@ -377,11 +377,11 @@ const char* capName2 (EngineCaps2Mask bit) noexcept
         case kCap2ModSlew:       return "mod_slew";
         case kCap2ModDelay:      return "mod_delay";
         case kCap2SpectralFilterTable: return "spectral_filter_table";
-        case kCap2SerumUnison:   return "serum_unison";
+        case kCap2SerumUnison:   return "extra_unison";
         case kCap2EqBand2:       return "eq_band2";
-        case kCap2SerumEq:       return "serum_eq";
-        case kCap2SerumCompressor: return "serum_compressor";
-        case kCap2SerumConvolve:   return "serum_convolve";
+        case kCap2SerumEq:       return "extra_eq";
+        case kCap2SerumCompressor: return "extra_compressor";
+        case kCap2SerumConvolve:   return "extra_convolve";
         case kCap2Osc4:            return "osc4";
         case kCap2None:            break;
     }

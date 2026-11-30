@@ -230,7 +230,7 @@ Modulation: parameters marked *mod* can be the destination of a modulation slot.
 | `osc1.spec.flt_use` | Osc 1 Spectral Filter From Wavetable | 0 Off, 1 On | Off | Osc 1 / Spectral |  | yes |
 | `osc1.spec.flt_table` | Osc 1 Spectral Filter Wavetable | 15 choices: 0 Sine, 1 Saw, 2 Square, ... , 14 Saw Down | Saw | Osc 1 / Spectral |  | yes |
 | `osc1.spec.flt_frame` | Osc 1 Spectral Filter Wavetable Frame | 0 .. 100 % | 0 % | Osc 1 / Spectral | mod | yes |
-| `osc1.unison.law` | Osc 1 Unison Law | 0 Vital, 1 Serum | Vital | Osc 1 / Unison |  | yes |
+| `osc1.unison.law` | Osc 1 Unison Law | 0 Classic, 1 Modern | Classic | Osc 1 / Unison |  | yes |
 
 ### Osc 2
 
@@ -366,7 +366,7 @@ Modulation: parameters marked *mod* can be the destination of a modulation slot.
 | `osc2.spec.flt_use` | Osc 2 Spectral Filter From Wavetable | 0 Off, 1 On | Off | Osc 2 / Spectral |  | yes |
 | `osc2.spec.flt_table` | Osc 2 Spectral Filter Wavetable | 15 choices: 0 Sine, 1 Saw, 2 Square, ... , 14 Saw Down | Saw | Osc 2 / Spectral |  | yes |
 | `osc2.spec.flt_frame` | Osc 2 Spectral Filter Wavetable Frame | 0 .. 100 % | 0 % | Osc 2 / Spectral | mod | yes |
-| `osc2.unison.law` | Osc 2 Unison Law | 0 Vital, 1 Serum | Vital | Osc 2 / Unison |  | yes |
+| `osc2.unison.law` | Osc 2 Unison Law | 0 Classic, 1 Modern | Classic | Osc 2 / Unison |  | yes |
 
 ### Osc 3
 
@@ -502,7 +502,7 @@ Modulation: parameters marked *mod* can be the destination of a modulation slot.
 | `osc3.spec.flt_use` | Osc 3 Spectral Filter From Wavetable | 0 Off, 1 On | Off | Osc 3 / Spectral |  | yes |
 | `osc3.spec.flt_table` | Osc 3 Spectral Filter Wavetable | 15 choices: 0 Sine, 1 Saw, 2 Square, ... , 14 Saw Down | Saw | Osc 3 / Spectral |  | yes |
 | `osc3.spec.flt_frame` | Osc 3 Spectral Filter Wavetable Frame | 0 .. 100 % | 0 % | Osc 3 / Spectral | mod | yes |
-| `osc3.unison.law` | Osc 3 Unison Law | 0 Vital, 1 Serum | Vital | Osc 3 / Unison |  | yes |
+| `osc3.unison.law` | Osc 3 Unison Law | 0 Classic, 1 Modern | Classic | Osc 3 / Unison |  | yes |
 
 ### Noise
 
@@ -1210,7 +1210,7 @@ The matrix has 64 identical slots `mod01` .. `mod64` (only the first is listed).
 | `flanger.level` | Flanger Level | -24 .. 12 dB | 0 dB | FX / Flanger | mod | yes |
 | `phaser.level` | Phaser Level | -24 .. 12 dB | 0 dB | FX / Phaser | mod | yes |
 | `reverb.level` | Reverb Level | -24 .. 12 dB | 0 dB | FX / Reverb | mod | yes |
-| `compressor.limit` | Compressor Mode | 0 Compress, 1 Limit, 2 Serum | Compress | FX / Compressor |  | yes |
+| `compressor.limit` | Compressor Mode | 0 Compress, 1 Limit, 2 Modern | Compress | FX / Compressor |  | yes |
 | `compressor.limit_latency_comp` | Compressor Limiter Latency Comp | 0 Off, 1 On | On | FX / Compressor |  | yes |
 | `compressor.crossover_low` | Compressor Low Crossover | 20 .. 1000 Hz (skew 0.400000006) | 120 Hz | FX / Compressor | mod | yes |
 | `compressor.crossover_high` | Compressor High Crossover | 200 .. 16000 Hz (skew 0.400000006) | 2500 Hz | FX / Compressor | mod | yes |
@@ -1218,7 +1218,7 @@ The matrix has 64 identical slots `mod01` .. `mod64` (only the first is listed).
 | `delay.offset` | Delay Offset | 0.25 .. 4 (skew 0.5) | 1 | FX / Delay | mod | yes |
 | `distortion.filter_keytrack` | Distortion Filter Key Track | -100 .. 100 % | 0 % | FX / Distortion | mod | yes |
 | `phaser.depth2` | Phaser Depth 2 | -48 .. 48 st | 0 st | FX / Phaser | mod | yes |
-| `reverb.type` | Reverb Type | 0 Vital, 1 Plate, 2 Hall, 3 Vintage, 4 Nitrous, 5 Basin | Vital | FX / Reverb |  | yes |
+| `reverb.type` | Reverb Type | 0 Classic, 1 Plate, 2 Hall, 3 Vintage, 4 Nitrous, 5 Basin | Classic | FX / Reverb |  | yes |
 | `reverb.room` | Reverb Room | 0 Space, 1 Marble, 2 Rectangle, 3 Hexagon, 4 Box | Rectangle | FX / Reverb |  | yes |
 | `reverb.width` | Reverb Width | 0 .. 200 % | 100 % | FX / Reverb | mod | yes |
 | `reverb.er_size` | Reverb ER Size | 0 .. 100 % | 50 % | FX / Reverb |  | yes |
@@ -1678,8 +1678,8 @@ The matrix has 64 identical slots `mod01` .. `mod64` (only the first is listed).
 | `eq.mid2.cutoff` | EQ Mid 2 Cutoff | 20 .. 20000 Hz (skew 0.300000012) | 3000 Hz | FX / EQ | mod | yes |
 | `eq.mid2.gain` | EQ Mid 2 Gain | -24 .. 24 dB | 0 dB | FX / EQ | mod | yes |
 | `eq.mid2.resonance` | EQ Mid 2 Resonance | 0 .. 100 % | 30 % | FX / EQ | mod | yes |
-| `eq.law` | EQ Law | 0 Vital, 1 Serum | Vital | FX / EQ |  | yes |
-| `convolve.law` | Convolve Law | 0 Vital, 1 Serum | Vital | FX / Convolve |  | yes |
+| `eq.law` | EQ Law | 0 Classic, 1 Modern | Classic | FX / EQ |  | yes |
+| `convolve.law` | Convolve Law | 0 Classic, 1 Modern | Classic | FX / Convolve |  | yes |
 
 ### LFO 9
 

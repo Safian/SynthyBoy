@@ -42,7 +42,7 @@ def _values(expressions):
     with tempfile.TemporaryDirectory() as tmp:
         source, exe = Path(tmp) / "probe.cpp", Path(tmp) / "probe"
         source.write_text(_PROBE.format(body=body), encoding="utf-8")
-        build = subprocess.run(["c++", "-std=c++20", "-w", "-I", str(ROOT / "shell-mpc"), "-I", str(ROOT / "core/include"), "-I", str(ROOT / "core/filters-serum/include"), str(source), "-o", str(exe)],
+        build = subprocess.run(["c++", "-std=c++20", "-w", "-I", str(ROOT / "shell-mpc"), "-I", str(ROOT / "core/include"), "-I", str(ROOT / "core/filters-extra/include"), str(source), "-o", str(exe)],
                                capture_output=True, text=True)
         if build.returncode:
             raise RuntimeError("host_params: the header probe does not compile (an unknown constant?):\n" + build.stderr[-1500:])

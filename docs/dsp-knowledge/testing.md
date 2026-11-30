@@ -125,7 +125,7 @@ Tests of 2 s or more (seconds; "alone, full" is the time of the coverage as it w
 | synthyboy_test_spectral | 7.3 | 7.2 | same | Passed |
 | synthyboy_test_clap_content | 6.8 | 6.8 | same | Passed |
 | synthyboy_test_own_filter_response | 6.6 | 6.2 | same | Failed |
-| synthyboy_test_filters_serum | 6.4 | 6.5 | same | Passed |
+| synthyboy_test_filters_extra | 6.4 | 6.5 | same | Passed |
 | synthyboy_test_wavetable_render | 4.8 | 5.7 | same | Passed |
 | synthyboy_test_own_note_storm | 5.0 | 5.3 | same | Passed |
 | synthyboy_test_own_voice | 4.9 | 4.9 | same | Passed |
@@ -267,7 +267,7 @@ ctest --preset full                                        # or: ctest --test-di
   `core/tests/CMakeLists.txt`. `skippedChecks` is `full - quick` measured with `./<binary> <case>` with and without `SB_TEST_FULL=1`; the two sums must stay equal to the full count.
   Under a sanitizer or `SBTEST_INSTRUMENTED=1` the existing `sbtest::instrumented ()` reduction is still used first.
 - **Only the tests of a changed area**: `ctest --test-dir build -R <regex>`, with `-j2`. The quick entry only: anchor it, `-R '^synthyboy_test_own_voice_opt$'`; both entries: `-R own_voice_opt`.
-  Examples: filters `-R 'own_filter|own_diode|filters_serum|filter_pair'`, oscillators `-R 'own_osc|wt_osc|own_content_opt|own_lib_'`, effects `-R 'own_fx|fxopt|own_alias|own_compressor'`,
+  Examples: filters `-R 'own_filter|own_diode|filters_extra|filter_pair'`, oscillators `-R 'own_osc|wt_osc|own_content_opt|own_lib_'`, effects `-R 'own_fx|fxopt|own_alias|own_compressor'`,
   voice and matrix `-R 'own_voice|own_param_snapshot|own_engine'`. One case of one binary: `build/core/tests/synthyboy_test_own_voice_opt <part of the case name>` (add `SB_TEST_FULL=1` for the
   full case).
 - **Timing-sensitive tests** (`own_filter_response`, `own_osc_displays`, `own_helper_thread`, `fxopt_hyper`, `fxopt_reverb_vintage`, `tier_bench_evict_flag`) have `RUN_SERIAL`: ctest never

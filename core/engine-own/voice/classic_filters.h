@@ -1,5 +1,5 @@
 // SynthyBoy - own engine: the eight classic filter models (Analog, Dirty, Ladder, Digital, Diode, Formant, Comb, Phaser), written from
-// docs/engine-spec/05-filters.md and its measured responses (original code). Models 8 and up are the filters-serum collection.
+// docs/engine-spec/05-filters.md and its measured responses (original code). Models 8 and up are the filters-extra collection.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once

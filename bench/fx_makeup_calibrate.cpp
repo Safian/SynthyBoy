@@ -22,7 +22,7 @@
 #include <string>
 #include <vector>
 
-#include "../core/fx-serum-b/fft.h"
+#include "../core/fx-extra-b/fft.h"
 #include "fx/fx_module.h"
 #include "fx/fx_makeup.h"
 #include "synthyboy/params.h"

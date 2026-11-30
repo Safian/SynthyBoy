@@ -217,7 +217,7 @@ TEST (neon_flush_of_tiny_values_equals_flush_denormal)
 #endif
 }
 
-TEST (runaway_test_and_limit_of_the_serum_filter_unit_equal_the_scalar_loops)
+TEST (runaway_test_and_limit_of_the_extra_filter_unit_equal_the_scalar_loops)
 {
     // FilterUnit::process (): simd::allAbsBelow (200) against the scalar runaway loop, and, where it passes, simd::clampTo against std::clamp (x * 1, -16, 16)
     using synthyboy::own::simd::allAbsBelow;
