@@ -19,6 +19,12 @@ SynthyBoy is a wavetable synthesizer for standalone Akai MPC hardware. It runs o
 
 ![SynthyBoy PLAY page on the MPC](docs/screens/play.jpg)
 
+## Why it exists
+
+The MPC's built-in controls are drawn by the host in software and are limited in how often they can animate, so waveforms and curves can only move a few times a second. SynthyBoy draws its own pages on a separate display layer, and the goal is richer animated interfaces: live waveforms, smooth curves and visual feedback while you play.
+
+The plugin's pages are drawn on the device's graphics hardware where that is possible. An official GPU-backed drawing surface for plugins would make this possible without the workarounds the plugin uses today; if you are interested in that, the project is a good place to start the conversation.
+
 ## What is in the box
 
 - **Synthesis engine.** Voice management, oscillators (wavetable, sample, granular, spectral and multisample), envelopes and LFOs, a modulation matrix, filters and effects. Each part is described in [docs/engine-spec](docs/engine-spec/README.md).
