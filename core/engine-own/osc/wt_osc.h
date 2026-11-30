@@ -452,18 +452,6 @@ public:
                     haveFreq[n] = true;
                 }
             }
-            {
-                f = 440.0 * std::exp2 ((static_cast<double> (semis) - 69.0) / 12.0);
-                inc = static_cast<float> (std::min (f, nyq) / sampleRate);
-                if (n < kMaxVoices)
-                {
-                    freqSemis[n] = semis;
-                    freqHz[n] = f;
-                    freqInc[n] = inc;
-                    incRate[n] = sampleRate;
-                    haveFreq[n] = true;
-                }
-            }
             curInc[n] = inc;
             curGainL[n] = amp * gainL * panL * t.level;
             curGainR[n] = amp * gainR * panR * t.level;
@@ -814,6 +802,7 @@ public:
                 const double adv = static_cast<double> (curInc[0]) * 4294967296.0 * n;
                 const uint32_t wraps = static_cast<uint32_t> (adv * (1.0 / 4294967296.0));
                 phase[0] += static_cast<uint32_t> (adv - static_cast<double> (wraps) * 4294967296.0);
+                saveLastCross (cross, n);
                 SB_SECTION (sections::oscTable);
                 ++simpleCalls_;
                 return;
@@ -871,6 +860,7 @@ public:
                 SB_SECTION (sections::oscTable);
                 renderSimple (L, R, t0, n, phase[0], simpleCycle, static_cast<float> (N), N, prevGainL[0], curGainL[0], prevGainR[0], curGainR[0],
                               prevInc[0], curInc[0], invP, wt.scale());
+                saveLastCross (cross, n);
                 ++simpleCalls_;
                 return;
             }
@@ -1617,10 +1607,7 @@ public:
                 L[k] += decimate (sumL + k * os + 1);
                 R[k] += decimate (sumR + k * os + 1);
             }
-        if (cross != nullptr)
-            for (int c = 0; c < 6; ++c)
-                if (cross[c] != nullptr)
-                    lastCross[c] = cross[c][n - 1];
+        saveLastCross (cross, n);
         // the morph age advances at the end of the period
         if (morphActive && t0 + n >= kControlPeriod)
             morphAge += kControlPeriod;
@@ -2402,6 +2389,13 @@ private:
     float curWarpA[2][kMaxVoices] = {};
     float prevFrame = 0.0f, curFrame = 0.0f;
     float lastCross[6] = {};
+    void saveLastCross (const float* const* cross, int n) noexcept
+    {
+        if (cross != nullptr && n > 0)
+            for (int c = 0; c < 6; ++c)
+                if (cross[c] != nullptr)
+                    lastCross[c] = cross[c][n - 1];
+    }
     int curCount = 1, prevCount = 1;
     bool havePrev = false;
     // a silent tick that update () has not yet applied (see deferSilent ())

@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <complex>
 #include <cstdint>
 #include <cstring>
 #include <vector>
@@ -1263,33 +1264,19 @@ private:
             z.aB = OnePole::coefficient (std::clamp (fc * std::exp2 (-octaves), 1.0f, edge), sr);
         }
         // the loop filter delays the signal at the pitch: its phase delay is taken off the delay line (as for the plain comb), so the comb rings at sr / T
-        // Inline 2-float complex ops avoid libgcc __mulsc3 / __divsc3 calls on ARM.
-        struct Cx { float r, i; };
-        auto cmul = [] (Cx x, Cx y) noexcept -> Cx { return { x.r * y.r - x.i * y.i, x.r * y.i + x.i * y.r }; };
+        using Cx = std::complex<float>;
         const float w0 = kTwoPif * fe / srf;
-        const float cw = std::cos (w0), sw = std::sin (w0); // zi = (cw, -sw)
-        auto onePole = [cw, sw] (float a) noexcept -> Cx
-        {
-            const float b = 1.0f - a;
-            const float dr = 1.0f - b * cw;
-            const float di = b * sw;
-            const float inv = a / (dr * dr + di * di);
-            return { dr * inv, -di * inv };
-        };
+        const Cx zi = std::polar (1.0f, -w0);
+        auto onePole = [&] (float a) { return Cx (a) / (Cx (1.0f) - Cx (1.0f - a) * zi); };
         Cx H;
         if (!z.band)
         {
             const Cx lp = onePole (z.aA);
-            const Cx hpB = onePole (z.aB);
-            const Cx mixA { z.lowGain * lp.r + z.highGain * (1.0f - lp.r), (z.lowGain - z.highGain) * lp.i };
-            H = cmul (mixA, { 1.0f - hpB.r, -hpB.i });
+            H = (z.lowGain * lp + z.highGain * (Cx (1.0f) - lp)) * (Cx (1.0f) - onePole (z.aB));
         }
         else
-        {
-            const Cx hpB = onePole (z.aB);
-            H = cmul ({ 1.0f - hpB.r, -hpB.i }, onePole (z.aA));
-        }
-        const float loopDelay = -std::atan2 (H.i, H.r) / w0;
+            H = (Cx (1.0f) - onePole (z.aB)) * onePole (z.aA);
+        const float loopDelay = -std::arg (H) / w0;
         const float lineT = z.fbStyle == 2 ? 0.5f * T : T;
         z.readAt = std::max (lineT - 1.0f - loopDelay, 0.0f);
         if (z.fbStyle == 0)
