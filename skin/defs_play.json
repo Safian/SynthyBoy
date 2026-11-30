@@ -3259,8 +3259,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "on_off_smooth_60x56_on.png",
-         "offImage": "on_off_smooth_60x56_off.png",
+         "onImage": "on_off_smooth_110x22_on.png",
+         "offImage": "on_off_smooth_110x22_off.png",
          "buttonId": 1,
          "numButtonsInGroup": 1,
          "handleName": "Active",
@@ -3277,7 +3277,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "62 2 60 56"
+        "bounds": "66 4 110 22"
        }
       },
       {
@@ -3293,8 +3293,8 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "Regular",
-           "height": 22.0
+           "style": "SemiBold",
+           "height": 20.0
           },
           "colour": "fff0f0f0",
           "justification": "left verticallyCentred",
@@ -3314,7 +3314,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "126 16 66 28"
+        "bounds": "66 28 110 28"
        }
       }
      ]
@@ -3406,8 +3406,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "on_off_smooth_60x56_on.png",
-         "offImage": "on_off_smooth_60x56_off.png",
+         "onImage": "on_off_smooth_110x22_on.png",
+         "offImage": "on_off_smooth_110x22_off.png",
          "buttonId": 1,
          "numButtonsInGroup": 1,
          "handleName": "Active",
@@ -3424,7 +3424,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "62 2 60 56"
+        "bounds": "66 4 110 22"
        }
       },
       {
@@ -3440,8 +3440,8 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "Regular",
-           "height": 22.0
+           "style": "SemiBold",
+           "height": 20.0
           },
           "colour": "ff6e7a9b",
           "justification": "left verticallyCentred",
@@ -3461,7 +3461,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "126 16 66 28"
+        "bounds": "66 28 110 28"
        }
       }
      ]

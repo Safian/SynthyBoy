@@ -39,7 +39,9 @@
     "smooth.caption.hitbox.height": 56,
     "smooth.play.value.width": 66,
     "smooth.play.value.height": 28,
-    "smooth.play.value.font": 22,
+    "smooth.play.value.font": 20,
+    "smooth.play.caption.font": 13,
+    "smooth.play.caption.pad": 6,
     "name_value.width": 125,
     "name_value.box.width": 68,
     "name_value.pad": 8,
@@ -301,24 +303,16 @@
       56
     ],
     "level.play_smooth_rects.name": [
-      62,
-      2,
-      {
-        "ref": "smooth.caption.hitbox.width"
-      },
-      {
-        "ref": "smooth.caption.hitbox.height"
-      }
+      66,
+      4,
+      110,
+      22
     ],
     "level.play_smooth_rects.value": [
-      126,
-      16,
-      {
-        "ref": "smooth.play.value.width"
-      },
-      {
-        "ref": "smooth.play.value.height"
-      }
+      66,
+      28,
+      110,
+      28
     ],
     "level._value_label.geometry": 20.0,
     "level.sub_dial_definition.value.rect": [100, 54, 100, 32],

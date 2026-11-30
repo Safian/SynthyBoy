@@ -791,8 +791,10 @@ def _skin_dials(skins_dir, family):
             out[key] = _dial_cell(key, skins_dir=skins_dir)
         out["NativeInactive playOscLevel56"] = inactive_dial_definition(out["playOscLevel56"])
         out["NativeActive playOscLevel56"] = native_active_definition("NativeInactive playOscLevel56", "playOscLevel56")
-        smooth = dict(rects=PLAY_SMOOTH_RECTS, on_image="on_off_smooth_60x56_on.png", off_image="on_off_smooth_60x56_off.png",
-                      handle_name="Active", value_height=_style_size("smooth.play.value.font"), skins_dir=skins_dir)
+        smooth = dict(rects=PLAY_SMOOTH_RECTS, on_image="on_off_smooth_110x22_on.png", off_image="on_off_smooth_110x22_off.png",
+                      handle_name="Active", value_height=_style_size("smooth.play.value.font"),
+                      value_style=_style_size("font.style.semibold"), skins_dir=skins_dir)
+        _write_smooth_title_images(skins_dir, smooth["on_image"], smooth["off_image"])
         out["compactNativeSmoothWithIndicator56"] = build_native_smooth_dial_with_indicator_definition(**smooth)
         out["compactNativeSmoothReadout56"] = build_native_smooth_dial_with_indicator_definition(active=False, **smooth)
     elif family == "osc":
@@ -1009,6 +1011,23 @@ def _render_smooth_caption(on, scale=_style_size('level._render_smooth_caption.g
 
 
 
+def _write_smooth_title_images(skins_dir, on_name, off_name):
+    """The SMOOTH title of the Play cell as two pictures (a Button: bright = the smoothing is on, dim = off): left aligned text on the rectangle of the
+    name, the same place and size as the title Label of the RISE dial (title above, value below)."""
+    if skins_dir is None:
+        return
+    Image, ImageDraw, _ = _get_pil()
+    _, _, width, height = PLAY_SMOOTH_RECTS["name"]
+    scale = _style_size("sampling.standard")
+    pad = _style_size("smooth.play.caption.pad")
+    for name, on in ((on_name, True), (off_name, False)):
+        image = Image.new("RGBA", (width * scale, height * scale), _style_rgba("ink.black", _style_opacity("transparent")))
+        ImageDraw.Draw(image).text((pad * scale, height * scale / 2), "SMOOTH", anchor="lm",
+                                   font=_get_font(_style_size("smooth.play.caption.font") * scale),
+                                   fill=_style_color("accent.cyan") if on else _style_color("active_text.off"))
+        image.resize((width, height), Image.Resampling.LANCZOS).save(Path(skins_dir) / name, format="PNG")
+
+
 def build_native_smooth_dial_with_indicator_definition(
     unipolar_template=None,
     rects=None,
@@ -1019,6 +1038,7 @@ def build_native_smooth_dial_with_indicator_definition(
     skins_dir=None,
     active=True,
     value_height=None,
+    value_style=None,
 ):
     """Construct a native dial whose bright/dim SMOOTH caption is its state control.
 
@@ -1126,7 +1146,7 @@ def build_native_smooth_dial_with_indicator_definition(
                 "version": 1,
                 "textStyle": {
                     "version": 1,
-                    "font": {"version": 1, "name": _style_size('font.family'), "style": _style_size('font.style.regular'), "height": float(_SMOOTH_VALUE_HEIGHT if value_height is None else value_height)},
+                    "font": {"version": 1, "name": _style_size('font.family'), "style": _style_size('font.style.regular') if value_style is None else value_style, "height": float(_SMOOTH_VALUE_HEIGHT if value_height is None else value_height)},
                     "colour": _style_argb("smooth.value.on" if active else "smooth.value.off"),
                     "justification": "left verticallyCentred",
                     "case": "Original",
