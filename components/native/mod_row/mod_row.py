@@ -98,6 +98,18 @@ def caption_alias(caption):
 
 
 LIST_OVERLAY = "nativeListOverlay"
+ACTION_EDIT_IMAGE = "mod_action_edit.png"
+
+
+def action_face(text, width, height=ROW_HEIGHT):
+    """The picture of a row action button: `text` on the shared Button face, in the row's value colour."""
+    return in_slot(action_art(text=text, width=width, colour=_style_color("mod_row.text_value")), (width, height))
+
+
+def write_action_face(directory, filename, width, height):
+    """Write the MORE/EDIT face the `modNative_action_76x56` cell shows (the text of `filename` is EDIT)."""
+    Path(directory).mkdir(parents=True, exist_ok=True)
+    action_face("EDIT", width, height).save(Path(directory) / filename)
 
 
 def build_cell_definition(kind, width, height, *, image_name=None, skins_dir=None):
@@ -175,8 +187,16 @@ def build_cell_definition(kind, width, height, *, image_name=None, skins_dir=Non
         return definition
 
     elif kind == "action":
-        # Action button (e.g. MORE)
-        children = [_label_entry("Name", (0, 0, width, height), font_size=_style_size("mod_row.font.label"))]
+        # Action button (e.g. MORE). With an image_name the face is that picture (text baked in, the shared Button look) and the
+        # cell holds no label; without one the cell draws a flat Name label.
+        if image_name:
+            if skins_dir is not None:
+                write_action_face(skins_dir, image_name, width, height)
+            children = []
+            bg_unfocussed = {"version": 1, "colour": _style_native_color("transparent"), "image": image_name}
+            bg_focussed = {"version": 1, "colour": _style_argb("mod_row.focus"), "image": image_name}
+        else:
+            children = [_label_entry("Name", (0, 0, width, height), font_size=_style_size("mod_row.font.label"))]
         actions = [
             {"version": 1, "onAction": trigger, "handler": "Toggle Switch", "handleName": "Data", "additionalData": ""}
             for trigger in ("Mouse Down", "Enter Pressed")
@@ -236,7 +256,7 @@ def build_mod_row_definitions(skins_dir=None):
     defs["modNative_toggle_72x56"] = build_cell_definition("toggle", POLARITY_WIDTH, ROW_HEIGHT)
     defs["modNative_list_176x56"] = build_cell_definition("list", SOURCE_WIDTH, ROW_HEIGHT, skins_dir=skins_dir)
     defs["modNative_list_244x56"] = build_cell_definition("list", TARGET_WIDTH, ROW_HEIGHT, skins_dir=skins_dir)
-    defs["modNative_action_76x56"] = build_cell_definition("action", MORE_WIDTH, ROW_HEIGHT)
+    defs["modNative_action_76x56"] = build_cell_definition("action", MORE_WIDTH, ROW_HEIGHT, image_name=ACTION_EDIT_IMAGE, skins_dir=skins_dir)
 
     # 2. Compound row definitions
     row_normal = build_mod_row_definition(skins_dir, layout="normal")
@@ -527,6 +547,9 @@ __all__ = [
     "ROW_FIELDS_SCROLL",
     "semibold",
     "LIST_OVERLAY",
+    "ACTION_EDIT_IMAGE",
+    "action_face",
+    "write_action_face",
     "caption_alias",
     "build_cell_definition",
     "build_mod_row_definition",
