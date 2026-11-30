@@ -38,14 +38,14 @@ int main()
     check (PluginInstance::playBase() == 2644, "playBase stays at 2644");
     check (PluginInstance::qBase() == 2671, "qBase stays at 2671");
     check (PluginInstance::nativeUiBase() == 2687, "nativeUiBase stays at 2687");
-    check (hm::kHostEngineTailBase == 4052, "engine tail starts at 4052");
+    check (hm::kHostEngineTailBase == 4060, "engine tail starts at 4060");
 
     const size_t nEng = synthyboy::paramCount();
     const synthyboy::ParamInfo* table = synthyboy::paramTable();
     check (nEng == 2784, "engine paramCount is 2784");
     check (hm::hostEngineTailCount() == static_cast<int> (nEng) - hm::kLegacyEngineHostCount - static_cast<int> (std::size (hm::kReusedSubSlots)),
            "tail holds new engine parameters excluding reused sub slots");
-    check (hm::hostParamCount() == 4190, "total host param count is 4190");
+    check (hm::hostParamCount() == 4198, "total host param count is 4198");
 
     // 2. Every legacy engine parameter (excluding the 9 reused inert sub slots) keeps host == engine index.
     for (int i = 0; i < hm::kLegacyEngineHostCount; ++i)
@@ -80,7 +80,7 @@ int main()
         check (seenHosts.insert (h).second, std::string ("unique host index for ") + table[e].key);
     }
 
-    // Check explicit keys: osc4.on / destination / pan / level / lowest_only (< 4096) and tail keys (>= 4084).
+    // Check explicit keys: osc4.on / destination / pan / level / lowest_only (< 4096) and tail keys (after the native UI bank).
     const auto engOf = [] (const char* k) { return synthyboy::findParamIndex (synthyboy::hashKey (k)); };
     check (hm::engineToHost (engOf ("osc4.on")) == 1558, "osc4.on -> host 1558");
     check (hm::engineToHost (engOf ("osc4.level")) == 1562, "osc4.level -> host 1562");

@@ -2,15 +2,15 @@
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// Host parameter indices 0 .. 4083 keep their legacy positions so saved MPC projects, Q-Link maps, and skin bindings never shift:
+// Host parameter indices 0 .. 4091 keep their legacy positions so saved MPC projects, Q-Link maps, and skin bindings never shift:
 //   0 .. 2636   : legacy engine positions (the 9 inert sub.* slots that match osc4.* stand for those osc4.* engine parameters here)
 //   2637 .. 2672: LFO cursors (4) + Spectrum placeholders (32)
 //   2673 .. 2674: Pad Pressure, Pad Pressure Amount
 //   2675        : Overlay Instance
 //   2676 .. 2702: Play selectors (3) + Play proxies (24)
 //   2703 .. 2718: Q 1 .. Q 16 proxies
-//   2719 .. 4083: Native UI handle bank (1365 parameters; skin Parameter N ceiling is 4096)
-//   4084 ..     : Remaining appended engine parameters (osc4.* excluding the 9 reused slots, and osc1..3.lowest_only)
+//   2719 .. 4059: Native UI handle bank (1373 parameters; skin Parameter N ceiling is 4096; the nine-row list page appended Parameter 4052 .. 4059)
+//   4060 ..     : Remaining appended engine parameters (osc4.* excluding the 9 reused slots, and osc1..3.lowest_only)
 #pragma once
 
 #include <array>
@@ -39,7 +39,7 @@ constexpr int kHostEngineTailBase = kLegacyNativeUiBase + nativeui::kCount;
 static_assert (kLegacyPlayBase == 2644, "Play base must stay at host index 2644");
 static_assert (kLegacyQBase == 2671, "Q proxy base must stay at host index 2671");
 static_assert (kLegacyNativeUiBase == 2687, "Native UI base must stay at host index 2687");
-static_assert (kHostEngineTailBase == 4052, "Appended engine tail starts immediately after nativeui block at 4052");
+static_assert (kHostEngineTailBase == 4060, "Appended engine tail starts immediately after nativeui block at 4060");
 
 struct ReusedSlot
 {

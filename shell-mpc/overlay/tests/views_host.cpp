@@ -970,12 +970,12 @@ int main()
         namespace nb = synthyboy_mpc::nativeui::modboard;
         FakeInstance inst;
         NativeListCells cells;
-        std::array<const char*, 17> items {};
-        for (int i = 0; i < 17; ++i) items[static_cast<size_t> (i)] = i == 0 ? "Basic \xe2\x96\xb6" : "Row";
+        std::array<const char*, 22> items {};   // nine rows a page: three pages (9, 9, 4)
+        for (int i = 0; i < 22; ++i) items[static_cast<size_t> (i)] = i == 0 ? "Basic \xe2\x96\xb6" : "Row";
         NativeListCells::Data catData;
         catData.header = "TEST";
         catData.items = items.data();
-        catData.count = 17;
+        catData.count = 22;
         catData.headerBack = false;
         catData.allRowsOpenLevel = true;
         auto noop = [] {}; auto noopRow = [] (int) {};
@@ -1112,7 +1112,7 @@ int main()
             d.markOpenRows = true;
             cells.publish (inst, d, noopRow, noop, noop);
             check (inst.listState.rowCurrent[1] && ! inst.listState.rowCurrent[0] && inst.listState.rowOpensLevel[1], "list cells: markOpenRows marks the current row of a level list");
-            // a list opens on the page of its current leaf (7 rows a page): row 15 of 22 is on the third page, second row, marked
+            // a list opens on the page of its current leaf (9 rows a page): row 15 of 22 is on the second page, seventh row, marked
             std::array<const char*, 22> many {};
             many.fill ("Row");
             NativeListCells paged;
@@ -1123,8 +1123,8 @@ int main()
             pd.current = 15;
             paged.showRow (pd.current);
             paged.publish (inst, pd, noopRow, noop, noop);
-            check (inst.listState.hasPrev && inst.listState.hasNext && inst.listState.rowCurrent[1] && ! inst.listState.rowCurrent[0] && ! inst.listState.rowOpensLevel[1],
-                   "list cells: the list opens on the page of the current leaf (row 15 of 22 -> page 3, second row marked), a single level has no arrows");
+            check (inst.listState.hasPrev && inst.listState.hasNext && inst.listState.rowCurrent[6] && ! inst.listState.rowCurrent[0] && ! inst.listState.rowOpensLevel[6],
+                   "list cells: the list opens on the page of the current leaf (row 15 of 22 -> page 2, seventh row marked), a single level has no arrows");
         }
         (void) nb::kListRows;
     }

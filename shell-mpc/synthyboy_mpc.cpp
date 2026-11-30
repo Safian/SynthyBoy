@@ -1818,9 +1818,9 @@ struct PluginInstance
             for (int r = 0; r < nativeui::modboard::kListRows; ++r)
             {
                 if (state.rowOpensLevel[r])
-                    bits |= (1u << (nativeui::liststate::kRowArrow + r));
+                    bits |= (1u << nativeui::liststate::arrowBit (r));
                 if (state.rowCurrent[r])
-                    bits |= (1u << (nativeui::liststate::kHandles + r));
+                    bits |= (1u << nativeui::liststate::currentBit (r));
             }
             if (state.deeperLevel)
                 bits |= (1u << nativeui::liststate::kDeeperLevel);
@@ -1835,7 +1835,7 @@ struct PluginInstance
     void choiceListClose() noexcept;
     std::atomic<float> nativeMacroSubpage { 0.0f };   // exactly 0 on the cards page of the Macros tab, exactly 1 while its targets / list / keyboard page is open (the gate of the native base page)
     nativeui::nativetext::ListText nativeListText;    // the rows of the lists of the oscillator pages (the modulation picker's cells)
-    std::atomic<uint32_t> nativeListStateBits { 0 };  // 0/1 flags of the open list page (nativeui::liststate): row arrows 0..6, deeper level, has prev, has next
+    std::atomic<uint32_t> nativeListStateBits { 0 };  // 0/1 flags of the open list page (nativeui::liststate): row arrows, current flags, deeper level, has prev, has next
     nativeui::NativeCellBank<nativeui::kNoteMaskHandles> nativeNoteMask;   // the twelve notes of the transpose snap and the gate
     std::atomic<uint64_t> nativeNoteMaskPreset { 0 };
     std::atomic<bool> nativeNoteMaskDue { false };
@@ -2098,7 +2098,7 @@ struct PluginInstance
         }
         if (nativeui::isModBoardControlOffset (offset))
         {
-            const int field = offset - nativeui::kModBoardControl;
+            const int field = nativeui::modBoardField (offset);
             if (field == nativeui::modboard::Gate)
                 return nativeModBoard.layout() == 1 ? 1.0f : 0.0f;
             if (field == nativeui::modboard::ListGate)
@@ -2107,16 +2107,8 @@ struct PluginInstance
                 return nativeModBoard.layout() == 2 && nativeModBoard.at (field).cell().target >= 0 ? 1.0f : 0.0f;
             return 0.0f;
         }
-        if (nativeui::isListStateOffset (offset))
-        {
-            const int bit = offset - nativeui::kListState;
+        if (const int bit = nativeui::listFlagBit (offset); bit >= 0)
             return (nativeListStateBits.load (std::memory_order_acquire) & (1u << bit)) != 0 ? 1.0f : 0.0f;
-        }
-        if (nativeui::isListCurrentOffset (offset))
-        {
-            const int bit = nativeui::liststate::kHandles + (offset - nativeui::kListCurrent);
-            return (nativeListStateBits.load (std::memory_order_acquire) & (1u << bit)) != 0 ? 1.0f : 0.0f;
-        }
         if (nativeui::isMixerSoloVisualOffset (offset))
         {
             if (! nativeMixerActive.load (std::memory_order_relaxed))
@@ -2912,13 +2904,15 @@ struct PluginInstance
         {
             for (int i = 0; i < nativeui::liststate::kHandles; ++i)   // the row arrows, back arrow and pager flags before the cells and the list gate (CLAUDE.md page-load item 8)
                 reportNativeValue (e, nativeui::kListState + i, nativeUiValue (nativeui::kListState + i));
-            for (int i = 0; i < nativeui::modboard::kListRows; ++i)   // exact 0/1 current-choice flags per popup row (appended after kChoiceListTail)
+            for (int i = 0; i < nativeui::modboard::kBaseRows; ++i)   // exact 0/1 current-choice flags per popup row (appended after kChoiceListTail)
                 reportNativeValue (e, nativeui::kListCurrent + i, nativeUiValue (nativeui::kListCurrent + i));
+            for (int i = 0; i < nativeui::liststate::kMoreHandles; ++i)   // the current flags and arrows of rows 8 and 9 (appended after kListCurrent)
+                reportNativeValue (e, nativeui::kListMore + i, nativeUiValue (nativeui::kListMore + i));
             for (int i = 0; i < nativeui::modboard::kHandles; ++i)
             {
                 const auto link = nativeModBoard.at (i);
-                const float val = nativeUiValue (nativeui::kModBoardControl + i);
-                reportNativeValue (e, nativeui::kModBoardControl + i, val,
+                const float val = nativeUiValue (nativeui::modBoardOffset (i));
+                reportNativeValue (e, nativeui::modBoardOffset (i), val,
                                    nativeModBoard.needsReport (link));
                 nativeModBoard.report (link);
             }
@@ -3443,7 +3437,7 @@ struct PluginInstance
     /** The last display parameter, "Overlay Instance" (only in a build with the overlay). */
     static bool isOverlayParam (VstInt32 index) noexcept { return index == overlayParamIndex(); }
     /** Parameter order of the shell (docs/MPC.md "Parameter order"): legacy engine positions, 4 "LFO n Cursor", 32 "Spectrum n", "Pad Pressure", "Pad Pressure Amount",
-        "Overlay Instance", Play, Q, native UI handles, and the appended engine tail at 4084 upward. */
+        "Overlay Instance", Play, Q, native UI handles, and the appended engine tail (host_param_map.h) upward. */
     static constexpr VstInt32 overlayParamIndex() noexcept
     {
         return static_cast<VstInt32> (synthyboy_mpc::hostmap::kLegacyEngineHostCount) + kLiveParams
@@ -4197,12 +4191,10 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                 }
                 return 1;   // the display stays empty
             }
-            if (nativeui::isListStateOffset (offset) || nativeui::isListCurrentOffset (offset))
+            if (const int field = nativeui::listFlagBit (offset); field >= 0)
             {
                 namespace ls = nativeui::liststate;
-                const int field = nativeui::isListCurrentOffset (offset)
-                    ? ls::kHandles + (offset - nativeui::kListCurrent)
-                    : offset - nativeui::kListState;
+                namespace nb = nativeui::modboard;
                 if (opcode == effGetParamName)
                 {
                     if (field < ls::kDeeperLevel)
@@ -4211,8 +4203,12 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                         synthyboy_mpc::putBounded (buf, kCap, "List Deeper Level");
                     else if (field == ls::kHasPrev || field == ls::kHasNext)
                         synthyboy_mpc::putBounded (buf, kCap, field == ls::kHasPrev ? "List Has Previous" : "List Has Next");
-                    else
+                    else if (field < ls::kMoreBits)
                         std::snprintf (buf, kCap, "List Row Current %d", field - ls::kHandles + 1);
+                    else if (field < ls::kMoreBits + nb::kExtraRows)
+                        std::snprintf (buf, kCap, "List Row Current %d", nb::kBaseRows + field - ls::kMoreBits + 1);
+                    else
+                        std::snprintf (buf, kCap, "List Row Arrow %d", nb::kBaseRows + field - ls::kMoreBits - nb::kExtraRows + 1);
                 }
                 else if (opcode == effGetParamDisplay)
                     synthyboy_mpc::putBounded (buf, kCap, inst->nativeUiValue (offset) > 0.0f ? "On" : "Off");
@@ -4335,7 +4331,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
             }
             if (nativeui::isModBoardControlOffset (offset))
             {
-                const int field = offset - nativeui::kModBoardControl;
+                const int field = nativeui::modBoardField (offset);
                 if (opcode == effGetParamName)
                 {
                     synthyboy_mpc::putBounded (buf, kCap, nativeui::modboard::fieldName (field));
@@ -5619,7 +5615,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
             return 1;
         }
         if (nativeui::isChoiceListOffset (nativeOffset)
-            || nativeui::isListStateOffset (nativeOffset) || nativeui::isListCurrentOffset (nativeOffset))   // the gate of the list overlay, the openers (native_choice_list.h) and the list state flags: integers 0 .. 1
+            || nativeui::listFlagBit (nativeOffset) >= 0)   // the gate of the list overlay, the openers (native_choice_list.h) and the list state flags: integers 0 .. 1
         {
             std::memset (props, 0, sizeof (*props));
             props->flags = kVstParameterUsesIntegerMinMax;
@@ -5680,7 +5676,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
         }
         if (nativeui::isModBoardControlOffset (nativeOffset))
         {
-            const int field = nativeOffset - nativeui::kModBoardControl;
+            const int field = nativeui::modBoardField (nativeOffset);
             std::memset (props, 0, sizeof (*props));
             props->flags = kVstParameterUsesIntegerMinMax;
             props->maxInteger = field == nativeui::modboard::Source
@@ -6544,11 +6540,11 @@ static void pluginSetParameter(AEffect* e, VstInt32 index, float parameter)
                     }
                     return;
                 }
-                if (nativeui::isListStateOffset (offset) || nativeui::isListCurrentOffset (offset))
+                if (nativeui::listFlagBit (offset) >= 0)
                     return;   // read-only 0/1 facts of the open list page (nativeui::liststate)
                 if (nativeui::isModBoardControlOffset (offset))
                 {
-                    const int field = offset - nativeui::kModBoardControl;
+                    const int field = nativeui::modBoardField (offset);
                     if (field >= nativeui::modboard::ListGate || field == nativeui::modboard::Gate)
                         return;
                     if (field >= nativeui::modboard::ListRow && parameter < 0.5f)

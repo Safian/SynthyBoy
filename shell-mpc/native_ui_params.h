@@ -163,7 +163,7 @@ constexpr int kModDetailControl = kMixerControl + mixer::kHandles;
 constexpr int kMixerSoloVisual = kModDetailControl + moddetail::kHandles;
 constexpr int kMixerMuteVisual = kMixerSoloVisual + kMixerStrips;
 constexpr int kModBoardControl = kMixerMuteVisual + kMixerStrips;
-constexpr int kMixerStereoBase = kModBoardControl + modboard::kHandles;
+constexpr int kMixerStereoBase = kModBoardControl + modboard::kBaseHandles;   // rows 8 and 9 of a list page live in the appended tail (kModBoardMore), so nothing after this renumbers
 constexpr int kMixerStereoFields = 6; // PeakL, PeakR, HoldL, HoldR, ClipL, ClipR (10 strips each)
 constexpr int kMasterScaleInput = kMixerStereoBase + kMixerStereoFields * kMixerStrips;
 // The SDK menu labels are fixed per handle. One five-choice menu per routing state
@@ -224,11 +224,17 @@ static_assert (kChoiceList == choicelist::kFirstSlotParameter - 2687, "Choice Li
 // Appended 2026-11-28 (two-level list state): exact 0/1 facts of the open native list page (row arrows 0..6, deeper level, previous/next page).
 namespace liststate
 {
-constexpr int kRowArrow = 0;                            // 0 .. modboard::kListRows - 1 (Parameter 4017 .. 4023): 1 when row opens a deeper level, else 0
-constexpr int kDeeperLevel = modboard::kListRows;       // 7 (Parameter 4024): 1 when on a deeper level (header shows the back arrow), else 0
-constexpr int kHasPrev = kDeeperLevel + 1;              // 8 (Parameter 4025): 1 when there is a previous page, else 0
-constexpr int kHasNext = kHasPrev + 1;                  // 9 (Parameter 4026): 1 when there is a next page, else 0
+// The flags are read from ONE 32 bit set (bit = the position below): bits 0 .. 9 are the host block kListState, bits 10 .. 16 the current flags of rows 1 .. 7 (kListCurrent),
+// bits 17 .. 20 the appended tail kListMore: the current flags of rows 8 and 9, then the arrows of rows 8 and 9 (nine rows a page, owner 2026-12-01; the host indices of the older cells never move).
+constexpr int kRowArrow = 0;                            // 0 .. modboard::kBaseRows - 1 (Parameter 3985 .. 3991): 1 when row opens a deeper level, else 0 (rows 8, 9: kMoreBits + kExtraRows + n)
+constexpr int kDeeperLevel = modboard::kBaseRows;       // 7 (Parameter 3992): 1 when on a deeper level (header shows the back arrow), else 0
+constexpr int kHasPrev = kDeeperLevel + 1;              // 8 (Parameter 3993): 1 when there is a previous page, else 0
+constexpr int kHasNext = kHasPrev + 1;                  // 9 (Parameter 3994): 1 when there is a next page, else 0
 constexpr int kHandles = kHasNext + 1;                  // 10
+constexpr int kMoreBits = kHandles + modboard::kBaseRows;   // 17: first bit of the appended tail
+constexpr int kMoreHandles = 2 * modboard::kExtraRows;      // 4: current 8, 9, arrow 8, 9
+constexpr int arrowBit (int row) noexcept { return row < modboard::kBaseRows ? kRowArrow + row : kMoreBits + modboard::kExtraRows + (row - modboard::kBaseRows); }
+constexpr int currentBit (int row) noexcept { return row < modboard::kBaseRows ? kHandles + row : kMoreBits + (row - modboard::kBaseRows); }
 // Guard between ListOpen write and host blurring the primary FB for MenuOverlay (docs/dsp-knowledge/mpc-display.md: ~7.5x max 198.4 ms host commit gap).
 constexpr double kPopupOpenGuardMs = 1500.0;
 
@@ -259,11 +265,42 @@ constexpr int kListState = kChoiceList + kChoiceListSlots;
 constexpr int kChoiceListTail = kListState + liststate::kHandles;
 constexpr int kChoiceListTailSlots = choicelist::kSlots - kChoiceListSlots;
 static_assert (kChoiceListTail == choicelist::kTailSlotParameter - 2687, "Choice List tail starts at Parameter 3995 in the skin");
-// Appended 2026-11-29 (popup list current choice): exact 0/1 flags per row (Parameter 4045 .. 4051), appended after kChoiceListTail so Parameter 3985 .. 4044 never renumber.
+// Appended 2026-11-29 (popup list current choice): exact 0/1 flags per row (Parameter 4045 .. 4051 = rows 1 .. 7), appended after kChoiceListTail so Parameter 3985 .. 4044 never renumber.
 constexpr int kListCurrent = kChoiceListTail + kChoiceListTailSlots;
-constexpr int kCount = kListCurrent + modboard::kListRows;
-constexpr bool isListCurrentOffset (int offset) noexcept { return offset >= kListCurrent && offset < kCount; }
 static_assert (kListCurrent == 4045 - 2687, "List Row Current flags start at Parameter 4045 in the skin");
+// Appended 2026-12-01 (nine rows a page): the further rows keep every older index in place. kListMore (Parameter 4052 .. 4055): current flags of rows 8, 9, then the arrow flags of rows 8, 9;
+// kModBoardMore (Parameter 4056 .. 4059): the choice cells of rows 8, 9, then their gates. Eight new skin-bindable indices (the engine tail moves up by eight).
+constexpr int kListMore = kListCurrent + modboard::kBaseRows;
+constexpr int kModBoardMore = kListMore + liststate::kMoreHandles;
+constexpr int kCount = kModBoardMore + modboard::kExtraHandles;
+static_assert (kListMore == 4052 - 2687 && kModBoardMore == 4056 - 2687 && kCount == 4060 - 2687, "the nine-row tail is Parameter 4052 .. 4059");
+constexpr bool isListCurrentOffset (int offset) noexcept { return offset >= kListCurrent && offset < kListMore; }
+constexpr bool isListMoreOffset (int offset) noexcept { return offset >= kListMore && offset < kModBoardMore; }
+/** The bit of nativeListStateBits that a list-flag offset reads (the block kListState, kListCurrent or kListMore), or -1. */
+constexpr int listFlagBit (int offset) noexcept
+{
+    if (offset >= kListState && offset < kChoiceListTail) return offset - kListState;
+    if (isListCurrentOffset (offset)) return liststate::kHandles + (offset - kListCurrent);
+    if (isListMoreOffset (offset)) return liststate::kMoreBits + (offset - kListMore);
+    return -1;
+}
+/** The host offset of the current-choice flag / the deeper-level arrow flag of row `row` (0 .. modboard::kListRows - 1) of a list page. */
+constexpr int listCurrentOffset (int row) noexcept { return row < modboard::kBaseRows ? kListCurrent + row : kListMore + (row - modboard::kBaseRows); }
+constexpr int listArrowOffset (int row) noexcept { return row < modboard::kBaseRows ? kListState + liststate::kRowArrow + row : kListMore + modboard::kExtraRows + (row - modboard::kBaseRows); }
+/** The host offset of a LOGICAL modboard field (modboard::Field) and its inverse. */
+constexpr int modBoardOffset (int field) noexcept
+{
+    const int slot = modboard::baseSlot (field);
+    return slot >= 0 ? kModBoardControl + slot : kModBoardMore + modboard::extraSlot (field);
+}
+constexpr bool isModBoardControlOffset (int offset) noexcept
+{
+    return (offset >= kModBoardControl && offset < kMixerStereoBase) || (offset >= kModBoardMore && offset < kCount);
+}
+constexpr int modBoardField (int offset) noexcept
+{
+    return offset < kMixerStereoBase ? modboard::fieldOfBaseSlot (offset - kModBoardControl) : modboard::fieldOfExtraSlot (offset - kModBoardMore);
+}
 constexpr bool isChoiceListOffset (int offset) noexcept
 {
     return (offset >= kChoiceList && offset < kChoiceList + kChoiceListSlots)
@@ -292,7 +329,6 @@ constexpr bool isMixerControlOffset (int offset) noexcept { return offset >= kMi
 constexpr bool isMixerSoloVisualOffset (int offset) noexcept { return offset >= kMixerSoloVisual && offset < kMixerMuteVisual; }
 constexpr bool isMixerMuteVisualOffset (int offset) noexcept { return offset >= kMixerMuteVisual && offset < kModBoardControl; }
 constexpr bool isModDetailControlOffset (int offset) noexcept { return offset >= kModDetailControl && offset < kMixerSoloVisual; }
-constexpr bool isModBoardControlOffset (int offset) noexcept { return offset >= kModBoardControl && offset < kMixerStereoBase; }
 constexpr bool isMixerStereoOffset (int offset) noexcept { return offset >= kMixerStereoBase && offset < kMasterScaleInput; }
 namespace pz
 {
