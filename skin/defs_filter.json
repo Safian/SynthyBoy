@@ -43,15 +43,13 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Edited filter",
+        "name": "Chain face",
         "type": "Image",
         "data": {
          "version": 2,
-         "imageType": "FilmStrip",
+         "imageType": "Regular",
          "image": "filter_chain_selected.png",
-         "colour": "0",
-         "numFrames": 4,
-         "handleName": "Edited"
+         "colour": "0"
         }
        },
        "handle remapping": {
@@ -4945,10 +4943,6 @@
           "value": "Parameter 3626"
          },
          {
-          "key": "Edited",
-          "value": "Parameter 2840"
-         },
-         {
           "key": "Power1",
           "value": "Parameter 87"
          },
@@ -4994,10 +4988,6 @@
           "value": "Parameter 3627"
          },
          {
-          "key": "Edited",
-          "value": "Parameter 2840"
-         },
-         {
           "key": "Power1",
           "value": "Parameter 87"
          },
@@ -5041,10 +5031,6 @@
          {
           "key": "Data",
           "value": "Parameter 3628"
-         },
-         {
-          "key": "Edited",
-          "value": "Parameter 2840"
          },
          {
           "key": "Power1",
