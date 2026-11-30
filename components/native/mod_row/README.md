@@ -1,6 +1,6 @@
 # ModRow Native Component
 
-Host-native MPC compound component for modulation matrix rows. [Historical Mod screen](../../../docs/screens/mod_old.jpg).
+Host-native MPC compound component for modulation matrix rows.
 
 ## Public API (`mod_row.py`)
 
@@ -8,20 +8,18 @@ Host-native MPC compound component for modulation matrix rows. [Historical Mod s
   Builds local component definitions for row cells:
   - `"bar"`: full 56 px high Slider input hitbox (`sliderType`: `TrackAndThumb`, `isBipolar`: `True`, touch target >= 56 px) with a 5 px bipolar rail, a 16 px round thumb and signed readout.
   - `"toggle"`: compact button for POLARITY (`UNI`/`BI`) and ROUTE (`ON`/`OFF`), single value label without repeated header.
-  - `"list"` / `"group"`: shared Selector dropdown with centered value and chevron.
+  - `"list"` / `"group"`: shared Selector dropdown with centered value and chevron; `Show Overlay` -> `nativeListOverlay` (`LIST_OVERLAY`) on Mouse Down and Enter Pressed.
   - `"action"`: MORE button with instant toggle action.
 - `build_mod_row_definition(skins_dir=None, *, layout="normal", row_type=None)`:
-  Constructs the compound row definition containing all 6 interactive controls (`AMOUNT`, `POLARITY`, `ROUTE`, `SOURCE`, `TARGET`, `MORE`) with individual 56 px touch hitboxes.
+  Constructs the compound row definition containing all 6 interactive controls (`AMOUNT`, `POLARITY`, `ROUTE`, `SOURCE`, `TARGET`, `MORE`) with individual 56 px touch hitboxes. A cell's `Caption` is bound to a plain alias (`caption_alias`: `CapAmount` ... `CapEdit`); the instance maps it to `WithName[...]/Parameter N`.
 - `build_mod_row_definitions(skins_dir=None)`:
   Exports the canonical set of definitions required by ModRow compounds (`modNative_bar_*`, `modNative_toggle_*`, `modNative_list_*`, `modNative_action_*`, `modNativeRowNormal`, `modNativeRowScroll`, and canonical `modRow`).
 - `build_mod_row_instance(name, row_idx, rect, *, row_type="modNativeRowNormal", ...)`:
-  Creates an instance entry binding the continuous amount value, route state, polarity, source and target navigation handles, and MORE action handle.
+  Creates an instance entry (with the `Cap*` `WithName[...]` remaps) binding the continuous amount value, route state, polarity, source and target navigation handles, and MORE action handle.
 - `write_assets(dest_dir=IMG_DIR)`:
-  Generates all verified PNG assets: dropdown selectors, arrows, buttons, 56 px slider track/revealed/thumb art, fullwidth before/after comparisons, and standalone previews.
+  Generates all verified PNG assets: dropdown selectors, arrows, buttons, 56 px slider track/revealed/thumb art, the fullwidth catalogue row and its dimmed inactive look (`style.dim_artwork`). Stale PNGs of the folder are deleted first.
 - `render_standalone_mod_row(...)`:
   Authentic offline renderer generating fullwidth (1280 px) row previews with zero right-edge clipping.
-- `extract_historical_before_crop(source_path)`:
-  Extracts the real historical first-row crop from `docs/screens/mod_old.jpg`, preserving the original yellow Q-Link bank frame and numbered Q badges.
 
 ## Verification & Limitations
 

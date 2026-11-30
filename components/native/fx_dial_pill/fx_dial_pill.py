@@ -11,6 +11,7 @@ from pathlib import Path
 
 from components.native.button.button import action_art, semibold
 from components.native.level.level import render_dial_frame
+from components.native.name_value.name_value import render_name_value_box_face
 from components.native.selector.selector import save_png_filter0
 from components.style import (
     color as _color,
@@ -30,24 +31,12 @@ SAMPLE_KEYS = {"id", "file", "alt", "caption", "kind"}
 
 
 def render_value_pill():
-    """Render the 112x36 rounded value pill (`field.surface` fill, `field.border` border, `radius.field` corners)."""
+    """Render the 112x36 rounded value pill: the shared name-value box face (`field.surface` fill, `field.border` border,
+    `radius.field` corners)."""
     if Image is None:
         raise RuntimeError("Pillow is required for FxDialPill")
     w, h = _size("fx_dial_pill.pill")
-    scale = _size("sampling.standard")
-    radius = _size("fx_dial_pill.pill_radius") * scale
-    border = _size("fx_dial_pill.pill_border") * scale
-    sw, sh = w * scale, h * scale
-    img = Image.new("RGBA", (sw, sh))
-    pen = ImageDraw.Draw(img)
-    pen.rounded_rectangle(
-        (0, 0, sw - 1, sh - 1),
-        radius=radius,
-        fill=_color("field.surface"),
-        outline=_color("field.border"),
-        width=border,
-    )
-    return img.resize((w, h), Image.Resampling.LANCZOS)
+    return render_name_value_box_face(w, h, radius=_size("fx_dial_pill.pill_radius"))
 
 
 def render_toggle_face(on):
@@ -173,6 +162,8 @@ def catalog_sections(entry):
 
 def write_catalog_images(directory=IMG_DIR):
     out = Path(directory)
+    for stale in out.glob("*.png"):
+        stale.unlink()
     out.mkdir(parents=True, exist_ok=True)
     entry = json.loads((COMPONENT_DIR / "catalog.json").read_text(encoding="utf-8"))["fx_dial_pill"]
     for sample in fx_dial_pill_samples(entry):

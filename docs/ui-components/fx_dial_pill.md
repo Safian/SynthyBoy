@@ -7,7 +7,7 @@ The control cell of the FX effect panel: a 76 px rotary dial, a centred caption 
 - Cell: `fx_dial_pill.cell` 136 x 164; the grid starts at `fx_dial_pill.grid_x` 544 with `fx_dial_pill.col_pitch` 142 and rows at `fx_dial_pill.row_ys` 72 and 252 (panel coordinates), 5 columns (`fx_dial_pill.cols`), 10 slots (`fx_dial_pill.slots`).
 - Dial: `fx_dial_pill.knob_diameter` 76 at `fx_dial_pill.knob_rect` (30 4 76 76).
 - Caption: `fx_dial_pill.caption_rect` (0 86 136 24), centred, font `fx_dial_pill.caption_font` (= `font.caption`), colour `text.caption`.
-- Value pill: `fx_dial_pill.pill` 112 x 36 at `fx_dial_pill.pill_rect` (12 114), radius `fx_dial_pill.pill_radius` (= `radius.field`), border 1, fill `field.surface`, border `field.border`; the value text sits in `fx_dial_pill.value_rect` (16 114 104 36), font `fx_dial_pill.value_font` (= `font.label`), colour `text.value`.
+- Value pill: `fx_dial_pill.pill` 112 x 36 at `fx_dial_pill.pill_rect` (12 114), radius `fx_dial_pill.pill_radius` (= `radius.field`), drawn by the shared `name_value.render_name_value_box_face` (fill `field.surface`, border `field.border`); the value text sits in `fx_dial_pill.value_rect` (16 114 104 36), font `fx_dial_pill.value_font` (= `font.label`), colour `text.value`.
 - Toggle: `fx_dial_pill.toggle` 112 x 44 at `fx_dial_pill.toggle_rect` (12 60), caption `fx_dial_pill.toggle_caption_rect` (0 30 136 24), font `fx_dial_pill.toggle_font` (= `font.body`).
 
 ## Variants and states

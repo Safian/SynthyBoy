@@ -51,6 +51,7 @@ from pathlib import Path
 
 from components.native.button.button import button, shaded_box
 from components.native.name_value import name_value
+from components.native.selector.selector import save_png_filter0
 from components.native.name_value.name_value import create_name_value_entry, get_height_preset
 from components.style import (
     argb as _style_argb,
@@ -228,8 +229,8 @@ def _gradient_button_face(size, scale, pad, *, pressed=False):
                       accent="accent.cyan" if pressed else None)
 
 
-def render_tune_track_button(active=True, width=DEFAULT_COL_WIDTH, height=DEFAULT_BTN_HEIGHT, scale=_style_size('tune.tune_track_button.geometry'), font_em=None):
-    """Render the TRACK toggle button face image with cyan LED indicator dot. font_em: the text size in px (default font.label; the Osc page uses osc.font_em.dial_value)."""
+def _track_button_art(active, width, height, scale, font_em):
+    """The TRACK button supersampled at `scale` (width * scale x height * scale): the shared shaded face, LED dot and text."""
     w, h = width * scale, height * scale
     im = Image.new("RGBA", (w, h), _style_rgba("ink.black", _style_opacity("transparent")))
     draw = ImageDraw.Draw(im)
@@ -263,7 +264,12 @@ def render_tune_track_button(active=True, width=DEFAULT_COL_WIDTH, height=DEFAUL
         font=font_btn,
         anchor="lm",
     )
-    return im.resize((width, height), Image.Resampling.LANCZOS)
+    return im
+
+
+def render_tune_track_button(active=True, width=DEFAULT_COL_WIDTH, height=DEFAULT_BTN_HEIGHT, scale=_style_size('tune.tune_track_button.geometry'), font_em=None):
+    """Render the TRACK toggle button face image with cyan LED indicator dot. font_em: the text size in px (default font.label; the Osc page uses osc.font_em.dial_value)."""
+    return _track_button_art(active, width, height, scale, font_em).resize((width, height), Image.Resampling.LANCZOS)
 
 
 def write_tune_assets(skins_dir, field_h=DEFAULT_FIELD_HEIGHT, box_width=DEFAULT_BOX_WIDTH):
@@ -273,7 +279,7 @@ def write_tune_assets(skins_dir, field_h=DEFAULT_FIELD_HEIGHT, box_width=DEFAULT
 
     preset = get_height_preset(field_h)
     box_im = render_name_value_box_face(box_width, field_h, radius=preset["radius"])
-    box_im.save(path / f"name_value_box_{box_width}x{field_h}.png")
+    save_png_filter0(box_im, path / f"name_value_box_{box_width}x{field_h}.png")
 
     _write_tune_button_assets(path)
 
@@ -282,10 +288,10 @@ def _write_tune_button_assets(path):
     path = Path(path)
     path.mkdir(parents=True, exist_ok=True)
     track_on = render_tune_track_button(active=True)
-    track_on.save(path / TRACK_ON_IMAGE)
+    save_png_filter0(track_on, path / TRACK_ON_IMAGE)
 
     track_off = render_tune_track_button(active=False)
-    track_off.save(path / TRACK_OFF_IMAGE)
+    save_png_filter0(track_off, path / TRACK_OFF_IMAGE)
 
 
 def _header_label(name, text, rect):
@@ -572,13 +578,11 @@ def build_standalone_osc_tune(
 def render_tune_card(
     values,
     track_active=True,
-    q_style="none",
-    track_framed=True,
     scale=_style_size('tune.tune_card.geometry'),
-    field_h=_style_size('tune.tune_card.geometry.offset1'),
-    field_gap=_style_size('tune.tune_card.geometry.offset2'),
+    field_h=DEFAULT_FIELD_HEIGHT,
+    field_gap=DEFAULT_FIELD_GAP,
     btn_gap=None,
-    btn_h=_style_size('tune.tune_card.geometry.offset3'),
+    btn_h=DEFAULT_BTN_HEIGHT,
 ):
     """Render a compact OSC TUNE card using real native name-value components."""
     col_w = _style_size('tune.tune_card.col.w') * scale
@@ -606,8 +610,6 @@ def render_tune_card(
     font_header = _get_font(_style_size('font.small') * scale)
     draw.text((_style_size('tune.tune_card.text') * scale, _style_size('tune.tune_card.text.offset1') * scale), "TUNE", fill=TEXT_LABEL, font=font_header)
 
-    font_btn = _get_font(_style_size('font.label') * scale)
-
     x0 = _style_size('tune.tune_card.x0') * scale
     x1 = x0 + col_w + gap_x
 
@@ -633,20 +635,8 @@ def render_tune_card(
     draw_cell(x0, y_r2, "FIN", values["fin"])
     draw_cell(x1, y_r2, "CRS", values["crs"])
 
-    if track_framed:
-        draw.rounded_rectangle(
-            (x0, y_r3, x0 + col_w - _style_size('tune.tune_card.rounded_rectangle'), y_r3 + btn_h_s - _style_size('tune.tune_card.rounded_rectangle')),
-            radius=_style_size('radius.field') * scale,
-            fill=BG_CELL,
-            outline=BORDER_CELL,
-            width=scale,
-        )
-    dot_r = _style_size('tune.tune_card.dot.r') * scale
-    dot_cx = x0 + _style_size('tune.tune_card.dot.cx') * scale
-    dot_cy = y_r3 + btn_h_s // 2
-    dot_col = CYAN_ACCENT if track_active else _style_color("tune.track.off")
-    draw.ellipse((dot_cx - dot_r, dot_cy - dot_r, dot_cx + dot_r, dot_cy + dot_r), fill=dot_col)
-    draw.text((dot_cx + dot_r + _style_size('tune.tune_card.text.offset2') * scale, dot_cy), "TRACK", fill=TEXT_VALUE, font=font_btn, anchor="lm")
+    track = _track_button_art(track_active, col_w // scale, btn_h, scale, None)
+    im.alpha_composite(track, (x0, y_r3))
 
     target_h = card_h // scale
     return im.resize((_style_size('tune.tune_card.resize'), target_h), Image.Resampling.LANCZOS)
@@ -654,6 +644,7 @@ def render_tune_card(
 
 def render_catalog(output_path=None):
     target = Path(output_path) if output_path is not None else Path(__file__).resolve().parent / "img" / "osc-tune-compact-card.png"
+    target.unlink(missing_ok=True)
     target.parent.mkdir(parents=True, exist_ok=True)
     card = render_tune_card(
         {"oct": "+0", "sem": "+7", "fin": "+0.0", "crs": "1.00"},
@@ -662,7 +653,7 @@ def render_catalog(output_path=None):
         field_gap=DEFAULT_FIELD_GAP,
         btn_h=DEFAULT_BTN_HEIGHT,
     )
-    card.save(target)
+    save_png_filter0(card, target)
     return target
 
 

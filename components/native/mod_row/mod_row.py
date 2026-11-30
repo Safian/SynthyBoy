@@ -20,6 +20,7 @@ from components.style import (
     argb as _style_argb,
     native_color as _style_native_color,
     color as _style_color,
+    dim_artwork,
     control_look as _control_look,
     size as _style_size,
 )
@@ -34,11 +35,6 @@ except ImportError:
     Image = ImageDraw = ImageFont = None
 
 IMG_DIR = Path(__file__).resolve().parent / "img"
-HISTORICAL_SOURCE_IMAGE = (
-    Path(__file__).resolve().parents[3] / "docs/screens/mod_old.jpg"
-    if (Path(__file__).resolve().parents[3] / "docs/screens/mod_old.jpg").is_file()
-    else Path(__file__).resolve().parents[3] / "docs/user-guide/img/mod.png"
-)
 
 # Style semantic dimensions
 ROW_HEIGHT = _style_size("mod_row.height")
@@ -98,7 +94,16 @@ def _button_surface_token():
     return "button.gradient.top" if _control_look() == "shaded" else "mod_row.button_surface"
 
 
-def build_cell_definition(kind, width, height, *, image_name=None, skins_dir=None, choice_menu="fx editor choice menu"):
+def caption_alias(caption):
+    """The plain alias a row definition binds a cell's Caption to (`CapAmount`, `CapEdit` for MORE); the instance maps it to
+    `WithName[<caption>]/Parameter N` (a modifier is never written inside a definition)."""
+    return "CapEdit" if caption == "MORE" else f"Cap{caption.title()}"
+
+
+LIST_OVERLAY = "nativeListOverlay"
+
+
+def build_cell_definition(kind, width, height, *, image_name=None, skins_dir=None):
     """Factory for standard cell definitions used within a ModRow.
     
     Ensures all interactive components have a touch hitbox of at least 56px.
@@ -163,9 +168,8 @@ def build_cell_definition(kind, width, height, *, image_name=None, skins_dir=Non
         ]
 
     elif kind in ("list", "group"):
-        handler, extra = ("Show Overlay", choice_menu) if kind == "group" else ("Toggle Switch", "")
         actions = [
-            {"version": 1, "onAction": trigger, "handler": handler, "handleName": "Data", "additionalData": extra}
+            {"version": 1, "onAction": trigger, "handler": "Show Overlay", "handleName": "Data", "additionalData": LIST_OVERLAY}
             for trigger in ("Mouse Down", "Enter Pressed")
         ]
 
@@ -205,14 +209,13 @@ def build_mod_row_definition(skins_dir=None, *, layout="normal", row_type=None):
     for caption, kind, rect in fields:
         w, h = rect[2], rect[3]
         cell_def_name = f"modNative_{kind}_{w}x{h}"
-        caption_name = "EDIT" if caption == "MORE" else caption
         children.append(
             _entry(
                 caption,
                 cell_def_name,
                 {"version": 1, "handleName": "Data"},
                 rect,
-                [("Data", caption), ("Caption", f"WithName[{caption_name}]/{caption}")],
+                [("Data", caption), ("Caption", caption_alias(caption))],
                 focus="Yes",
             )
         )
@@ -272,25 +275,26 @@ def build_mod_row_instance(
     ]
     if amount_handle is not None:
         amt = f"Parameter {amount_handle}" if isinstance(amount_handle, int) else amount_handle
-        bindings.extend([("AMOUNT", amt), ("Amount", amt)])
+        bindings.extend([("AMOUNT", amt), ("Amount", amt), (caption_alias("AMOUNT"), f"WithName[AMOUNT]/{amt}")])
     if polarity_handle is not None:
         pol = f"Parameter {polarity_handle}" if isinstance(polarity_handle, int) else polarity_handle
-        bindings.extend([("POLARITY", pol), ("Polarity", pol)])
+        bindings.extend([("POLARITY", pol), ("Polarity", pol), (caption_alias("POLARITY"), f"WithName[POLARITY]/{pol}")])
     if route_handle is not None:
         rt = f"Parameter {route_handle}" if isinstance(route_handle, int) else route_handle
-        bindings.extend([("ROUTE", rt), ("Route", rt), ("Bypass", rt)])
+        bindings.extend([("ROUTE", rt), ("Route", rt), ("Bypass", rt), (caption_alias("ROUTE"), f"WithName[ROUTE]/{rt}")])
     if source_handle is not None:
         src = f"Parameter {source_handle}" if isinstance(source_handle, int) else source_handle
-        bindings.extend([("SOURCE", src), ("Source", src)])
+        bindings.extend([("SOURCE", src), ("Source", src), (caption_alias("SOURCE"), f"WithName[SOURCE]/{src}")])
     if target_handle is not None:
         dst = f"Parameter {target_handle}" if isinstance(target_handle, int) else target_handle
-        bindings.extend([("TARGET", dst), ("Target", dst)])
+        bindings.extend([("TARGET", dst), ("Target", dst), (caption_alias("TARGET"), f"WithName[TARGET]/{dst}")])
     action_h = edit_handle if edit_handle is not None else more_handle
     if action_h is not None:
         mr = f"Parameter {action_h}" if isinstance(action_h, int) else action_h
         bindings.extend([
             ("EDIT", mr), ("Edit", mr),
             ("MORE", mr), ("More", mr), ("OpenMore", mr),
+            (caption_alias("MORE"), f"WithName[EDIT]/{mr}"),
         ])
 
     entry = _entry(name, row_type, {"version": 1, "handleName": "Data"}, rect, bindings, gates=gates)
@@ -431,49 +435,29 @@ def render_standalone_mod_row(slot_num="01", source="LFO 1", target="Filter 1 Cu
     return im
 
 
-def extract_historical_before_crop(source_path=HISTORICAL_SOURCE_IMAGE):
-    """Crop the real first row from docs/screens/mod_old.jpg preserving original historical Q badges."""
-    if Image is None or not Path(source_path).is_file():
-        return None
-    with Image.open(source_path) as im:
-        y0 = 196 if im.height == 800 else 86
-        y1 = y0 + 72
-        return im.crop((0, y0, im.width, y1)).convert("RGBA")
-
-
 def write_assets(dest_dir=IMG_DIR):
-    """Export the runtime assets and standalone component catalog artwork."""
+    """Export the runtime assets and standalone component catalog artwork; every stale PNG of the folder is deleted first."""
     dest_dir = Path(dest_dir)
+    for stale in dest_dir.glob("*.png"):
+        stale.unlink()
     dest_dir.mkdir(parents=True, exist_ok=True)
     for width in (AMOUNT_WIDTH_NORMAL, AMOUNT_WIDTH_SCROLL):
         write_amount_assets(dest_dir, width, ROW_HEIGHT)
 
-    # 1. Standalone row previews at fullwidth (1280px)
+    # Standalone row at fullwidth (1280px) and its inactive (disabled) look
     row_populated = render_standalone_mod_row(
         slot_num="01", source="LFO 1", target="Filter 1 Cutoff", amount=0.65, polarity="BI", route="ON"
     )
-    if row_populated:
-        row_populated.save(dest_dir / "mod_row_preview.png")
-        row_populated.save(dest_dir / "catalog-mod-row.png")
-        row_populated.save(dest_dir / "mod_row_after.png")
-
-    # Real historical crop from mod.png
-    row_before = extract_historical_before_crop()
-    if row_before:
-        row_before.save(dest_dir / "mod_row_before.png")
-
-    # Inactive state
-    row_inactive = render_standalone_mod_row(
+    row_populated.save(dest_dir / "catalog-mod-row.png")
+    dim_artwork(render_standalone_mod_row(
         slot_num="--", source="---", target="---", amount=0.0, polarity="UNI", route="OFF"
-    )
-    if row_inactive:
-        row_inactive.save(dest_dir / "inactive.png")
+    )).save(dest_dir / "inactive.png")
 
     arr = draw_arrow(ARROW_WIDTH, ROW_HEIGHT)
     if arr:
         arr.save(dest_dir / "mod_arrow_22x56.png")
 
-    # 4. Compact Buttons
+    # Compact Buttons
     for txt, col_key, filename in (
         ("UNI", "mod_row.text_value", "mod_btn_uni.png"),
         ("BI", "mod_row.text_value", "mod_btn_bi.png"),
@@ -486,48 +470,6 @@ def write_assets(dest_dir=IMG_DIR):
         w = MORE_WIDTH if txt in ("EDIT", "MORE") else (120 if txt == "+ ADD" else POLARITY_WIDTH)
         art = in_slot(action_art(text=txt, width=w, colour=_style_color(col_key)), (w, ROW_HEIGHT))
         art.save(dest_dir / filename)
-
-    # 5. Standalone Row Before / After Comparison (fullwidth, NO clipping of MORE right edge)
-    if row_before and row_populated:
-        comp_w = 1280
-        comp_h = 72 + ROW_HEIGHT + 110
-        comp_im = Image.new("RGBA", (comp_w, comp_h), _style_color("surface.canvas"))
-        draw_comp = ImageDraw.Draw(comp_im)
-        font_cap = semibold(_style_size("mod_row.font.caption")) or ImageFont.load_default()
-        font_sub = semibold(_style_size("mod_row.font.sub")) or font_cap
-
-        # Before section
-        draw_comp.text(
-            (16, 12),
-            "HISTORICAL BEFORE (GEN 1): REAL FIRST-ROW CROP FROM docs/screens/mod_old.jpg",
-            fill=_style_color("accent.cyan"),
-            font=font_cap,
-        )
-        draw_comp.text(
-            (16, 30),
-            "Original Akai MPC standalone screenshot · Yellow Q-Link bank frame & numbered Q badges preserved",
-            fill=_style_color("text.muted"),
-            font=font_sub,
-        )
-        comp_im.alpha_composite(row_before, (0, 48))
-
-        # After section
-        after_y = 48 + 72 + 20
-        draw_comp.text(
-            (16, after_y),
-            "CURRENT AFTER: HOST-NATIVE REUSABLE MODROW COMPOUND CONTROL (OFFLINE PREVIEW)",
-            fill=_style_color("accent.cyan"),
-            font=font_cap,
-        )
-        draw_comp.text(
-            (16, after_y + 18),
-            "1280x56 fullwidth · Full 56px Slider hitbox · Authentic thin bipolar track & signed readout · Frameless Gen 2 physical routing",
-            fill=_style_color("text.muted"),
-            font=font_sub,
-        )
-        comp_im.alpha_composite(row_populated, (0, after_y + 36))
-
-        comp_im.save(dest_dir / "mod_row_before_after.png")
 
 
 if __name__ == "__main__":
@@ -580,9 +522,9 @@ def editor_label(kind, rect, just="horizontallyCentred verticallyCentred"):
     return _label_entry(kind, rect, justification=just, font_size=font_h)
 
 
-def build_editor_cell_definition(kind, w, h, *, choice_menu="fx editor choice menu", skins_dir=None):
+def build_editor_cell_definition(kind, w, h, *, skins_dir=None):
     if kind in ("bar", "toggle", "list", "group", "action", "delete"):
-        return build_cell_definition("action" if kind == "delete" else kind, w, h, skins_dir=skins_dir, choice_menu=choice_menu)
+        return build_cell_definition("action" if kind == "delete" else kind, w, h, skins_dir=skins_dir)
     actions = []
     if kind.startswith("mode"):
         mode = native_button("mode", (0, 0, w, h), f"mod_mode_{kind}_on.png",
@@ -621,6 +563,8 @@ __all__ = [
     "ROW_FIELDS_NORMAL",
     "ROW_FIELDS_SCROLL",
     "semibold",
+    "LIST_OVERLAY",
+    "caption_alias",
     "build_cell_definition",
     "build_mod_row_definition",
     "build_mod_row_definitions",
@@ -630,7 +574,6 @@ __all__ = [
     "write_amount_assets",
     "paint_amount_value",
     "render_standalone_mod_row",
-    "extract_historical_before_crop",
     "write_assets",
     "write_route_button_art",
     "write_route_pagination_art",
