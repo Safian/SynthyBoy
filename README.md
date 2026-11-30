@@ -6,7 +6,6 @@
   <a href="docs/usermanual/README.md"><b>User Manual</b></a> ·
   <a href="docs/usermanual/INSTALL.md">Installation</a> ·
   <a href="docs/usermanual/en/introduction.md">User Guide (EN)</a> ·
-  <a href="docs/usermanual/hu/SynthyBoy-MPC-felhasznaloi-kezikonyv.md">Felhasználói kézikönyv (HU)</a> ·
   <a href="#building-from-source">Build</a> ·
   <a href="#license">License</a>
 </p>
@@ -47,7 +46,7 @@ Download the release archive that matches your hardware, then follow the [instal
 
 ## User manual
 
-Everything for users lives in the manual: [docs/usermanual/README.md](docs/usermanual/README.md). It has an English guide and a Hungarian guide (`hu/`), plus the factory content and quality notes.
+Everything for users lives in the manual: [docs/usermanual/README.md](docs/usermanual/README.md). It is written in English.
 
 ## Building from source
 

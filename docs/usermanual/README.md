@@ -27,13 +27,3 @@ Status key: **checked** = written against the code (device checks are listed in 
 | Limitations and troubleshooting | [support.md](en/support.md) | checked (items marked to confirm) |
 | MPCe pads (second-generation devices) | [mpce-pads.md](mpce-pads.md) | to write (checked separately) |
 | Device checks | [device-checks.md](en/device-checks.md) | open checklist |
-
-## Magyar
-
-The Hungarian guide still follows the old structure and is not yet mirrored from the checked English pages.
-
-- [Telepítés](hu/TELEPITES.md)
-- [Felhasználói kézikönyv](hu/SynthyBoy-MPC-felhasznaloi-kezikonyv.md)
-- [MPC-E padok](hu/mpce-padok.md)
-
-All English chapters are now checked against the code.
