@@ -13,17 +13,12 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from components.native.solo_mute.solo_mute import (
-    build_solo_mute_definitions,
-    create_solo_mute_instance,
     derive_channel_presentation_state,
     STATE_NEUTRAL,
     STATE_SOLO,
     STATE_MUTE,
     STATE_IMPLICIT_SOLO_MUTE,
     STATE_DISABLED,
-    TYPE_SOLO_MUTE_SOURCE,
-    TYPE_SOLO_MUTE_BUS,
-    TYPE_SOLO_MUTE_MASTER,
 )
 from components.native.fader.fader import (
     build_fader_definition,
@@ -43,24 +38,6 @@ from components.native.meter.meter import (
 
 
 class TestNativeMixerComponents(unittest.TestCase):
-    def test_solo_mute_pair_definitions(self):
-        defs = build_solo_mute_definitions()
-        self.assertIn(TYPE_SOLO_MUTE_SOURCE, defs)
-        self.assertIn(TYPE_SOLO_MUTE_BUS, defs)
-        self.assertIn(TYPE_SOLO_MUTE_MASTER, defs)
-
-        # Source variant exposes FilmStrip visual Layers + 56x56 Button hitboxes
-        src_comps = defs[TYPE_SOLO_MUTE_SOURCE]["componentsData"]
-        self.assertEqual(len(src_comps), 4)
-        self.assertEqual([c["componentData"]["name"] for c in src_comps],
-                         ["Solo Visual", "Mute Visual", "Solo Button", "Mute Button"])
-
-        # Master variant exposes FX Enable + Mute FilmStrip visual layers + 56x56 Button hitboxes
-        mst_comps = defs[TYPE_SOLO_MUTE_MASTER]["componentsData"]
-        self.assertEqual(len(mst_comps), 4)
-        self.assertEqual([c["componentData"]["name"] for c in mst_comps],
-                         ["FX Enable Visual", "Master Mute Visual", "FX Enable Button", "Master Mute Button"])
-
     def test_solo_mute_multi_state_derivation(self):
         # 1. Normal active channel: neutral
         s, m = derive_channel_presentation_state(is_source_on=True, user_solo=False, user_mute=False, any_solo_active=False, is_routing_active=True)

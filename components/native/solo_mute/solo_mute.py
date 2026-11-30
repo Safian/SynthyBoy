@@ -1,9 +1,9 @@
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Shared native SoloMutePair compound component and multi-state modeling.
+"""Native SoloMutePair multi-state faces: the S / M / FX FilmStrips the skin's mixer definitions use, and the presentation-state helper.
 
-Implements the dedicated, reusable host-native compound S/M button pair for
-Akai MPC hardware (Key 61 and XL) per owner feedback:
+The compound component definitions that once wrapped these faces had no caller in the skin and were removed (owner, 2026-11-30).
+Owner feedback the faces follow (Akai MPC Key 61 and XL):
 - Width 115 px supports two 56x56 px touch targets with 3 px spacing:
   Solo (S): x=0, y=0, w=56, h=56
   Mute (M): x=59, y=0, w=56, h=56
@@ -23,9 +23,8 @@ Akai MPC hardware (Key 61 and XL) per owner feedback:
   Does NOT hold authoritative state or compute routing graphs internally.
 """
 
-import copy
 from pathlib import Path
-from typing import Any, Dict, Optional, Sequence, Tuple, Union
+from typing import Any, Optional, Tuple
 
 try:
     from PIL import Image
@@ -37,7 +36,6 @@ from components.native.selector.selector import save_png_filter0
 from components.style import (
     color as _style_color,
     dim_artwork,
-    native_color as _style_native_color,
     size as _style_size,
 )
 
@@ -59,15 +57,6 @@ STATES = (
 )
 
 NUM_VISUAL_FRAMES = 5
-
-# Variants
-VARIANT_SOURCE = "source"
-VARIANT_BUS = "bus"
-VARIANT_MASTER = "master"
-
-TYPE_SOLO_MUTE_SOURCE = "soloMutePairSource"
-TYPE_SOLO_MUTE_BUS = "soloMutePairBus"
-TYPE_SOLO_MUTE_MASTER = "soloMutePairMaster"
 
 # Multi-state FilmStrip asset filenames + transparent 56x56 touch hitbox
 ASSET_SOLO_STATES = "solo_mute_s_states.png"
@@ -189,170 +178,6 @@ def derive_channel_presentation_state(
     return solo_state, mute_state
 
 
-def _filmstrip_entry(name: str, rect: Tuple[int, int, int, int], film_asset: str, param: str) -> Dict[str, Any]:
-    return {
-        "version": 2,
-        "componentData": {
-            "version": 1,
-            "name": name,
-            "type": "Knob",
-            "data": {
-                "version": 3,
-                "knobType": "FilmStrip",
-                "filmStrip": film_asset,
-                "invert": False,
-                "dragOrientation": "None",
-                "numFrames": NUM_VISUAL_FRAMES,
-                "handleName": "Data",
-            },
-        },
-        "handle remapping": {
-            "version": 1,
-            "map": [{"key": "Data", "value": param}],
-        },
-        "bounds": {
-            "version": 1,
-            "acceptsHWFocus": "No",
-            "showWhenDataModelInvalid": "Hide",
-            "whenVisible": "Always",
-            "boundsType": "Absolute",
-            "bounds": "%d %d %d %d" % rect,
-        },
-    }
-
-
-def _btn_entry(name: str, rect: Tuple[int, int, int, int], on_art: str, off_art: str, param: str) -> Dict[str, Any]:
-    return {
-        "version": 2,
-        "componentData": {
-            "version": 1,
-            "name": name,
-            "type": "Button",
-            "data": {
-                "version": 2,
-                "onImage": on_art,
-                "offImage": off_art,
-                "buttonId": 1,
-                "numButtonsInGroup": 1,
-                "handleName": "Data",
-                "gestureBehaviour": "Instant",
-            },
-        },
-        "handle remapping": {
-            "version": 1,
-            "map": [{"key": "Data", "value": param}],
-        },
-        "bounds": {
-            "version": 1,
-            "acceptsHWFocus": "Yes",
-            "showWhenDataModelInvalid": "Hide",
-            "whenVisible": "Always",
-            "boundsType": "Absolute",
-            "bounds": "%d %d %d %d" % rect,
-        },
-    }
-
-
-def build_solo_mute_definitions(skins_dir: Optional[Path] = None) -> Dict[str, Any]:
-    """Produces shared SDK definitions with FilmStrip visuals and 56x56 transparent Button hitboxes."""
-    if skins_dir:
-        write_solo_mute_assets(skins_dir)
-
-    clear = {"version": 1, "colour": _style_native_color("transparent"), "image": ""}
-    rect_solo = tuple(_style_size("mixer_strip.rect.solo_local"))
-    rect_mute = tuple(_style_size("mixer_strip.rect.mute_local"))
-    rect_fx = tuple(_style_size("mixer_strip.rect.fx_enable_local"))
-
-    solo_vis = _filmstrip_entry("Solo Visual", rect_solo, ASSET_SOLO_STATES, "SoloVisual")
-    mute_vis = _filmstrip_entry("Mute Visual", rect_mute, ASSET_MUTE_STATES, "MuteVisual")
-    solo_btn = _btn_entry("Solo Button", rect_solo, ASSET_HIT, ASSET_HIT, "Solo")
-    mute_btn = _btn_entry("Mute Button", rect_mute, ASSET_HIT, ASSET_HIT, "Mute")
-
-    sm_pair_def = {
-        "version": 2,
-        "actions": [],
-        "backgroundData": {"version": 1, "focussed": clear.copy(), "unfocussed": clear.copy()},
-        "ignoreMousePresses": True,
-        "disableCoarseDataWheel": False,
-        "componentsData": [solo_vis, mute_vis, solo_btn, mute_btn],
-    }
-
-    fx_vis = _filmstrip_entry("FX Enable Visual", rect_fx, ASSET_FX_STATES, "FxVisual")
-    master_mute_vis = _filmstrip_entry("Master Mute Visual", rect_mute, ASSET_MUTE_STATES, "MuteVisual")
-    fx_btn = _btn_entry("FX Enable Button", rect_fx, ASSET_HIT, ASSET_HIT, "FxEnable")
-    master_mute_btn = _btn_entry("Master Mute Button", rect_mute, ASSET_HIT, ASSET_HIT, "Mute")
-
-    master_pair_def = {
-        "version": 2,
-        "actions": [],
-        "backgroundData": {"version": 1, "focussed": clear.copy(), "unfocussed": clear.copy()},
-        "ignoreMousePresses": True,
-        "disableCoarseDataWheel": False,
-        "componentsData": [fx_vis, master_mute_vis, fx_btn, master_mute_btn],
-    }
-
-    return {
-        TYPE_SOLO_MUTE_SOURCE: sm_pair_def,
-        TYPE_SOLO_MUTE_BUS: copy.deepcopy(sm_pair_def),
-        TYPE_SOLO_MUTE_MASTER: master_pair_def,
-    }
-
-
-def create_solo_mute_instance(
-    variant: str,
-    rect: Tuple[int, int, int, int],
-    handles: Dict[str, Union[int, str]],
-    gates: Sequence[str] = (),
-    focus: str = "Children",
-    name: Optional[str] = None,
-) -> Dict[str, Any]:
-    """Creates a native instance of the SoloMutePair compound component."""
-    def _val(h):
-        return f"Parameter {h}" if isinstance(h, int) else str(h)
-
-    if variant == VARIANT_MASTER:
-        kind = TYPE_SOLO_MUTE_MASTER
-        remaps = [
-            {"key": "Data", "value": _val(handles["FxEnable"])},
-            {"key": "FxEnable", "value": _val(handles["FxEnable"])},
-            {"key": "Mute", "value": _val(handles["Mute"])},
-            {"key": "FxVisual", "value": _val(handles["FxVisual"])},
-            {"key": "MuteVisual", "value": _val(handles["MuteVisual"])},
-        ]
-    else:
-        kind = TYPE_SOLO_MUTE_SOURCE if variant == VARIANT_SOURCE else TYPE_SOLO_MUTE_BUS
-        remaps = [
-            {"key": "Data", "value": _val(handles["Solo"])},
-            {"key": "Solo", "value": _val(handles["Solo"])},
-            {"key": "Mute", "value": _val(handles["Mute"])},
-            {"key": "SoloVisual", "value": _val(handles["SoloVisual"])},
-            {"key": "MuteVisual", "value": _val(handles["MuteVisual"])},
-        ]
-
-    bounds: Dict[str, Any] = {
-        "version": 2 if gates else 1,
-        "acceptsHWFocus": focus,
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "%d %d %d %d" % rect,
-    }
-    if gates:
-        bounds["additionalInvalidatingHandles"] = list(gates)
-
-    return {
-        "version": 2,
-        "componentData": {
-            "version": 1,
-            "name": name or f"SoloMute {variant.capitalize()}",
-            "type": kind,
-            "data": {"version": 1, "handleName": "Data"},
-        },
-        "handle remapping": {"version": 1, "map": remaps},
-        "bounds": bounds,
-    }
-
-
 __all__ = [
     "STATE_NEUTRAL",
     "STATE_SOLO",
@@ -361,12 +186,6 @@ __all__ = [
     "STATE_DISABLED",
     "STATE_PRESSED",
     "STATES",
-    "VARIANT_SOURCE",
-    "VARIANT_BUS",
-    "VARIANT_MASTER",
-    "TYPE_SOLO_MUTE_SOURCE",
-    "TYPE_SOLO_MUTE_BUS",
-    "TYPE_SOLO_MUTE_MASTER",
     "NUM_VISUAL_FRAMES",
     "ASSET_SOLO_STATES",
     "ASSET_MUTE_STATES",
@@ -378,6 +197,4 @@ __all__ = [
     "write_solo_mute_assets",
     "render_catalog",
     "derive_channel_presentation_state",
-    "build_solo_mute_definitions",
-    "create_solo_mute_instance",
 ]
