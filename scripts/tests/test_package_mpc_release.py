@@ -457,11 +457,11 @@ class TestPackageMpcRelease(unittest.TestCase):
         self.assertIn("theme.plasma.rBlock", proc2.stderr)
 
         sizes = json.loads((ROOT / "components" / "sizes.json").read_text(encoding="utf-8"))
-        del sizes["sizes"]["theme.neon"]["wave3dSwitchMs"]
+        del sizes["sizes"]["theme.neon"]["waveViewSwitchMs"]
         (self.plugin_dir / "Content" / "sizes.json").write_text(json.dumps(sizes), encoding="utf-8")
         proc3 = self._run_packager()
         self.assertEqual(proc3.returncode, 1)
-        self.assertIn("theme.neon.wave3dSwitchMs", proc3.stderr)
+        self.assertIn("theme.neon.waveViewSwitchMs", proc3.stderr)
 
     def test_failure_empty_source_url(self):
         proc = self._run_packager("--source-url", "")

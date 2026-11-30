@@ -198,9 +198,6 @@ inline bool populateLookSizes (const json::Doc& doc, int sizesObj, const char* l
         { "rBlock",       &Look::rBlock },
         { "rControl",     &Look::rControl },
         { "rChip",        &Look::rChip },
-        { "wave3dDepthX", &Look::wave3dDepthX },
-        { "wave3dDepthY", &Look::wave3dDepthY },
-        { "wave3dShrink", &Look::wave3dShrink },
     };
     for (const FloatField& f : kFloatFields)
     {
@@ -214,11 +211,7 @@ inline bool populateLookSizes (const json::Doc& doc, int sizesObj, const char* l
     static constexpr IntField kIntFields[] = {
         { "gap",                 &Look::gap },
         { "pad",                 &Look::pad },
-        { "wave3dFillAlpha",     &Look::wave3dFillAlpha },
-        { "wave3dFillAlphaBack", &Look::wave3dFillAlphaBack },
-        { "wave3dLineAlpha",     &Look::wave3dLineAlpha },
-        { "wave3dLineAlphaBack", &Look::wave3dLineAlphaBack },
-        { "wave3dSwitchMs",      &Look::wave3dSwitchMs },
+        { "waveViewSwitchMs",    &Look::waveViewSwitchMs },
     };
     for (const IntField& f : kIntFields)
     {

@@ -21,10 +21,10 @@ The tokens live only in `components/colors.json` and `components/sizes.json`. `c
 | light | `backGlow`, `afterglow` |
 | type (pixels per em) | `fTitle` 28, `fValue` 24, `fLabel` 15, `fItem` 22, `fSmall` 12, `fMin` 9 |
 | shape | `rBlock`, `rControl`, `rChip`, `gap`, `pad` |
-| 3D waterfall | `wave3dDepthX`, `wave3dDepthY`, `wave3dShrink`, `wave3dFillAlpha`, `wave3dFillAlphaBack`, `wave3dLineAlpha`, `wave3dLineAlphaBack`, `wave3dSwitchMs` |
+| wave view | `waveViewSwitchMs` |
 Colours are `0xRRGGBB`; alpha is the drawing's business (`theme::rgba (rgb, a)` makes `0xRRGGBBAA`).
 
-`Detail`: `name`, `stackFrames` (wavetable frames the STACK view shows behind the current one; the 2D view shows none), `stackFrames3d` (frames of the WATERFALL view), `unisonHairs`, `spectrum`, `glow`, `afterglow`. "full" = 7, 24, 6, true, true, true; "reduced" = 3, 12, 2, false, false, false.
+`Detail`: `name`, `stackFrames` (wavetable frames the STACK view shows behind the current one; the 2D view shows none), `unisonHairs`, `spectrum`, `glow`, `afterglow`. "full" = 7, 6, true, true, true; "reduced" = 3, 2, false, false, false.
 
 ## Functions
 | Function | Meaning |

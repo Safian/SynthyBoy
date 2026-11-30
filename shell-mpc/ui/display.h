@@ -1,12 +1,9 @@
 // SynthyBoy - MPC plugin-drawn layer: the OSCILLATOR DISPLAY. What the picture of the oscillator in the display rectangle is made of, in the language of theme.h: thin lines of light along a
-// colour gradient. A wavetable has THREE views, a blend by the two weights of Data (`stackWeight`, `fallWeight`; both 0 = the first): 2D = only the current wave (the ground, the grid, the curve with its
+// colour gradient. A wavetable has TWO views, a blend by the weight of Data (`stackWeight`; 0 = the first): 2D = only the current wave (the ground, the grid, the curve with its
 // fill and glow, the unison hairlines around it; no frames of the table at all, so none is computed), STACK = the table's frames (`stack`, Detail::stackFrames of them) stacked
-// behind the current wave with a vertical offset and a fade, WATERFALL = a perspective 3D waterfall of the frames (`fall`, Detail::stackFrames3d of them; tokens `wave3d*`; no unison hairlines there so the depth
-// layers stay legible), the current position standing in it at its depth (so the highlight moves through the depth as the position moves). A steady view has one weight 1; the animation of a view
-// switch (tokens `wave3dSwitchMs`) moves the weights, and the frames of a view are drawn between the 2D place of the current wave (weight 0: collapsed onto it, invisible) and their own place (weight 1),
-// their alpha following the weight, the current wave moving from its 2D place to its depth place with the waterfall's weight, the floor rails fading in. Also the min / max picture of a sample, the
-// loop range, the grain window, a faint spectrum under the wave. The data comes in a plain struct (Data); nothing here knows an engine. Every curve is a few hundred vertices (back frames are
-// decimated above 512 points): the whole picture stays inside the frame budget measured on the device (docs/MPC.md "Observed on the device", D plan trial 17). No allocation in draw (rule 10).
+// behind the current wave with a vertical offset and a fade, the current position lighting the frames near it. A steady view has the weight 0 or 1; the animation of a view switch
+// moves it, and the frames are drawn between the 2D place of the current wave (weight 0: collapsed onto it, invisible) and their own place (weight 1), their alpha following the weight. Also the min / max picture of a sample, the
+// loop range, the grain window, a faint spectrum under the wave. The data comes in a plain struct (Data); nothing here knows an engine. Every curve is a few hundred vertices: the whole picture stays inside the frame budget measured on the device (docs/MPC.md "Observed on the device", D plan trial 17). No allocation in draw (rule 10).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
@@ -27,8 +24,8 @@ struct Data
     const float* cycle = nullptr;
     const float* cycleMax = nullptr;
     int n = 0;
-    // the wavetable: numStack (STACK view) and numFall (WATERFALL view, below) frames of the table at the fixed positions i / (num - 1), `pos` = the current position 0 .. 1 (the frames near it light up, so
-    // moving the position makes the highlight run through the stack / across the depth of the waterfall)
+    // the wavetable: numStack (STACK view) frames of the table at the fixed positions i / (num - 1), `pos` = the current position 0 .. 1 (the frames near it light up, so
+    // moving the position makes the highlight run through the stack)
     const float* stack[kMaxStack] = {};
     int numStack = 0;
     float pos = 0.0f;
@@ -58,10 +55,8 @@ struct Data
     // picture and a small OFF tag in its corner)
     int noiseColour = 0;
     bool dim = false;
-    // the weights of the two frame views (0 .. 1; both 0 = 2D, the current wave alone): a steady view has one weight 1, the animation of a view switch moves them (see draw)
-    float stackWeight = 0.0f, fallWeight = 0.0f;
-    const float* fall[kMaxStack] = {};   // the frames of the waterfall (WATERFALL view: Detail::stackFrames3d of them, `stack` holds the STACK view's Detail::stackFrames)
-    int numFall = 0;
+    // the weight of the STACK view (0 .. 1; 0 = 2D, the current wave alone): a steady view has 0 or 1, the animation of a view switch moves it (see draw)
+    float stackWeight = 0.0f;
     // The plot area (the compact view of the Play page: playrows::plotRect, below the header band that holds the buttons): when it is not empty the picture (grid, curves, fills, the live read-outs) is drawn inside it, edge to edge,
     // and nothing of it lies in the band; empty = the whole display rectangle with its inner margin (the pages of the tabs).
     Rect area;
@@ -266,18 +261,16 @@ inline void draw (gpu::SceneBuilder& sb, const Rect& r, const Data& d, bool cach
         const float targetAmp = static_cast<float> (refHeight (r, d)) * 0.42f;
         const float waveScale = targetAmp / peak;
 
-        // The frames of the table, only when they differ from the current one (a single cycle table has none to show). The picture is a blend of the three views by the weights of Data (stackWeight,
-        // fallWeight; 2D is neither): a steady view has one weight 1, the animation of a view switch moves them. 2D = the current wave alone (no frames, nothing computed for them). STACK = the frames of
-        // the table stacked behind the current wave with a vertical offset and a fade, same x range. WATERFALL = a perspective waterfall shrinking and rising into the back, the current wave standing in
-        // it at its depth (no unison hairlines there, so the layers stay legible). While a weight is between 0 and 1 the frames of that view are drawn between the 2D place of the current wave (weight 0:
-        // collapsed onto it, invisible) and their own place (weight 1), and their alpha follows the weight; the current wave itself moves from its 2D place to its depth place with the waterfall's weight.
-        const float wS = std::clamp (d.stackWeight, 0.0f, 1.0f), wF = std::clamp (d.fallWeight, 0.0f, 1.0f);
-        const int nStack = std::min (d.numStack, static_cast<int> (kMaxStack)), nFall = std::min (d.numFall, static_cast<int> (kMaxStack));
+        // The frames of the table, only when they differ from the current one (a single cycle table has none to show). The picture is a blend of the two views by the weight of Data (stackWeight):
+        // 0 = 2D = the current wave alone (no frames, nothing computed for them), 1 = STACK = the frames of the table stacked behind the current wave with a vertical offset and a fade, same x range.
+        // The animation of a view switch moves the weight; while it is between 0 and 1 the frames are drawn between the 2D place of the current wave (weight 0: collapsed onto it, invisible) and their
+        // own place (weight 1), their alpha following the weight.
+        const float wS = std::clamp (d.stackWeight, 0.0f, 1.0f);
+        const int nStack = std::min (d.numStack, static_cast<int> (kMaxStack));
         const bool stackOn = wS > 0.0f && nStack >= 2 && framesDiffer (d.cycle, d.stack, nStack, n);
-        const bool fallOn = wF > 0.0f && nFall >= 2 && framesDiffer (d.cycle, d.fall, nFall, n);
-        const float kS = stackOn ? wS : 0.0f, kF = fallOn ? wF : 0.0f;
+        const float kS = stackOn ? wS : 0.0f;
         const auto lr = [] (float a, float b, float t) { return a * (1.0f - t) + b * t; };   // exact at t = 0 and t = 1
-        constexpr int kMaxLit = 2 * kMaxStack;
+        constexpr int kMaxLit = kMaxStack;
         int litFirst[kMaxLit], litPts[kMaxLit], litX[kMaxLit], litW[kMaxLit], numLit = 0;
         float litAmount[kMaxLit];
         const auto addLit = [&] (int first, int points, int x, int w, float amount)
@@ -289,7 +282,6 @@ inline void draw (gpu::SceneBuilder& sb, const Rect& r, const Data& d, bool cach
             }
         };
         int mainFirst = -1;
-        const float pos = std::clamp (d.pos, 0.0f, 1.0f);
 
         // The curves are CLIPPED at the frame, not flattened at the plot area: a row is only bounded to a margin around the frame (a frame of a table may be many times taller than the current wave),
         // and everything below is scissored to the inside of the frame. A curve that leaves the frame at the top or at the bottom is cut there, and the fill between it and its baseline runs to the
@@ -304,40 +296,11 @@ inline void draw (gpu::SceneBuilder& sb, const Rect& r, const Data& d, bool cach
             frameClip.emplace (sb, static_cast<float> (inner.x), static_cast<float> (inner.y), static_cast<float> (inner.right()), static_cast<float> (inner.bottom()));
         }
 
-        // the waterfall's geometry (only when it is shown) and the place of the current wave: its 2D place (full width, centred) moved to its depth place by the waterfall's weight
         const float plotHeight = bottom - top;
-        float baseline = 0.0f, waveScale3d = 0.0f;
-        int stride = 1, pts = m;
-        float mainY = mid, mainAmp = waveScale;
-        int mainX = ix, mainW = iw;
-        if (fallOn)
-        {
-            float peak3d = peak;
-            for (int i = 0; i < nFall; ++i)
-            {
-                if (d.fall[i] == nullptr)
-                    continue;
-                for (int j = 0; j < n; ++j)
-                    peak3d = std::max (peak3d, std::fabs (d.fall[i][j]));
-            }
-            const float availH = std::max (0.06f * plotHeight, plotHeight - 2.0f * T.hair);   // proportional to the plot; the guard is a fraction of it
-            const float maxAmp = std::max (0.03f * plotHeight, (availH - T.wave3dDepthY * plotHeight) / (1.0f + T.wave3dShrink));
-            baseline = bottom - 1.0f - maxAmp;
-            waveScale3d = maxAmp / peak3d;
-            // Decimate back frames only if m > 512 so 24 frames always stay far below kMaxVertices
-            stride = m > 512 ? (m + 255) / 256 : 1;
-            pts = stride > 1 ? (m + stride - 1) / stride : m;
-            const float zPos = 1.0f - pos;
-            const float sPos = 1.0f - zPos * (1.0f - T.wave3dShrink);
-            const int mx3 = static_cast<int> (std::lround (static_cast<float> (ix) + zPos * T.wave3dDepthX * static_cast<float> (iw)));
-            const int mw3 = std::max (2, std::min (ix + iw - mx3, static_cast<int> (std::lround (static_cast<float> (iw) * sPos))));
-            mainX = static_cast<int> (std::lround (lr (static_cast<float> (ix), static_cast<float> (mx3), kF)));
-            mainW = static_cast<int> (std::lround (lr (static_cast<float> (iw), static_cast<float> (mw3), kF)));
-            mainY = lr (mid, baseline - zPos * T.wave3dDepthY * plotHeight, kF);
-            mainAmp = lr (waveScale, waveScale3d * sPos, kF);
-        }
+        const float mainY = mid, mainAmp = waveScale;
+        const int mainX = ix, mainW = iw;
         const float mainX0 = static_cast<float> (mainX), mainX1 = static_cast<float> (mainX + mainW);
-        const float mainBoost = 0.15f * std::min (1.0f, kS + kF);   // the current wave is a little thicker when frames stand around it
+        const float mainBoost = 0.15f * kS;   // the current wave is a little thicker when frames stand around it
 
         // the current wave: the bipolar fill to its zero line, and the crisp line
         const auto drawMain = [&]
@@ -345,7 +308,7 @@ inline void draw (gpu::SceneBuilder& sb, const Rect& r, const Data& d, bool cach
             for (int j = 0; j < m; ++j)
                 rows[j] = rowOf (mainY - mainRows[j] * mainAmp);
             mainFirst = sb.curve (rows, m, mainX, mainW);
-            sb.fill (mainY, dt::a (rgb (d.colour), static_cast<int> (std::lround (lr (50.0f, static_cast<float> (std::min (255, T.wave3dFillAlpha * 3 / 2)), kF)))));
+            sb.fill (mainY, dt::a (rgb (d.colour), 50));
             dt::glowLine (sb, mainX0, mainX1, st, T.curve * 0.5f + mainBoost, 255, false);
             // No vertical line at either edge: a cycle is drawn from its first to its last sample, and the jump from the last sample back to the first is the wrap of the loop, not part of the curve
             // (a line joining them was a closing edge down to the far end of the wave, and flashed at the left edge when the first sample rose above the last). A real discontinuity of the wave
@@ -388,11 +351,11 @@ inline void draw (gpu::SceneBuilder& sb, const Rect& r, const Data& d, bool cach
             sb.paintOff();
             sb.style (1.0f, false);
         }
-        // the unison voices: hairlines only as a thin spread around the current wave over the same x range (rule V1 of review-osc-ui-2), off at UNISON 1; they fade out as the waterfall comes in
-        if (d.voices > 1 && kF < 1.0f)
+        // the unison voices: hairlines only as a thin spread around the current wave over the same x range (rule V1 of review-osc-ui-2), off at UNISON 1
+        if (d.voices > 1)
         {
             const int v = std::min (std::min (d.voices, 7) - 1, theme::D().unisonHairs);
-            const int alpha = static_cast<int> ((30.0f + 90.0f * d.blend) * (1.0f - kF));
+            const int alpha = static_cast<int> ((30.0f + 90.0f * d.blend));
             for (int k = 1; k <= v; ++k)
             {
                 const float side = (k % 2 == 1 ? 1.0f : -1.0f) * static_cast<float> ((k + 1) / 2) / static_cast<float> ((v + 1) / 2);
@@ -406,69 +369,7 @@ inline void draw (gpu::SceneBuilder& sb, const Rect& r, const Data& d, bool cach
             }
             sb.paintOff();
         }
-        bool mainDrawn = false;
-        if (fallOn)
-        {
-            // Perspective side rails on the floor from front corners to back corners (they fade in with the waterfall)
-            const float xBackL = static_cast<float> (ix) + T.wave3dDepthX * static_cast<float> (iw);
-            const float wBack = static_cast<float> (iw) * T.wave3dShrink;
-            const float yBack = baseline - T.wave3dDepthY * plotHeight;
-            const uint32_t railCol = dt::a (rgb (T.grid), static_cast<int> (std::lround (255.0f * kF)));
-            sb.line (x0, baseline, xBackL, yBack, T.hair, railCol);
-            sb.line (x1, baseline, xBackL + wBack, yBack, T.hair, railCol);
-
-            const int N = nFall;
-            for (int i = 0; i < N; ++i)     // from the back (i = 0) to the front (i = N - 1)
-            {
-                const float pct = static_cast<float> (i) / static_cast<float> (N - 1);
-                if (! mainDrawn && pos < pct)
-                {
-                    drawMain();
-                    mainDrawn = true;
-                }
-                if (d.fall[i] == nullptr)
-                    continue;
-                const float z = static_cast<float> (N - 1 - i) / static_cast<float> (N - 1);   // 1 = back, 0 = front
-                const float s = 1.0f - z * (1.0f - T.wave3dShrink);
-                const int fx3 = static_cast<int> (std::lround (static_cast<float> (ix) + z * T.wave3dDepthX * static_cast<float> (iw)));
-                const int fw3 = std::max (2, std::min (ix + iw - fx3, static_cast<int> (std::lround (static_cast<float> (iw) * s))));
-                const int fx = static_cast<int> (std::lround (lr (static_cast<float> (ix), static_cast<float> (fx3), kF)));   // from the 2D place of the current wave (collapsed, weight 0) to the frame's depth place
-                const int fw = static_cast<int> (std::lround (lr (static_cast<float> (iw), static_cast<float> (fw3), kF)));
-                const float fx0 = static_cast<float> (fx), fx1 = static_cast<float> (fx + fw);
-                const float y0p = lr (mid, baseline - z * T.wave3dDepthY * plotHeight, kF);
-                const float famp = lr (waveScale, waveScale3d * s, kF);
-                const float lit = std::max (0.0f, 1.0f - std::fabs (pct - pos) * static_cast<float> (N - 1));
-                smoothCycle (d.fall[i], smoothed, n);
-                for (int j = 0; j < pts; ++j)
-                {
-                    const int sj = std::min (m - 1, j * stride);
-                    rows[j] = rowOf (y0p - smoothed[sj] * famp);
-                }
-                const int fr = sb.curve (rows, pts, fx, fw);
-                const uint32_t frameCol = rgb (theme::mix (d.colour, T.flow[3], z));
-                const int fillAlpha = static_cast<int> (std::lround (static_cast<float> (T.wave3dFillAlpha + z * static_cast<float> (T.wave3dFillAlphaBack - T.wave3dFillAlpha)) * kF));
-                const int lineAlpha = static_cast<int> (std::lround (static_cast<float> (std::min (255, static_cast<int> (std::lround (static_cast<float> (T.wave3dLineAlpha) + z * static_cast<float> (T.wave3dLineAlphaBack - T.wave3dLineAlpha) + 55.0f * lit)))) * kF));
-                sb.fill (y0p, dt::a (frameCol, fillAlpha));
-                if (lit > 0.05f)
-                    addLit (fr, pts, fx, fw, lit * kF);
-                if (lit > 0.01f)
-                {
-                    const uint32_t ls[4] = { theme::mix (frameCol, st[0], lit), theme::mix (frameCol, st[1], lit), theme::mix (frameCol, st[2], lit), theme::mix (frameCol, st[3], lit) };
-                    dt::glowLine (sb, fx0, fx1, ls, T.curveBack * 0.5f + 0.5f * lit * T.curve, lineAlpha, false);
-                }
-                else
-                {
-                    const uint32_t ds[4] = { frameCol, frameCol, frameCol, frameCol };
-                    dt::paintLine (sb, fx0, fx1, ds, 255);
-                    sb.style (1.0f, false);
-                    sb.stroke (T.curveBack * 0.5f, static_cast<uint32_t> (lineAlpha));
-                }
-            }
-            sb.paintOff();
-            sb.style (1.0f, false);
-        }
-        if (! mainDrawn)
-            drawMain();
+        drawMain();
         sb.paintOff();
         frameClip.reset();   // the light below is bounded by the display rectangle itself
         // the light: the main curve and the lit frames drawn into the bloom layer (a quarter of the size), blurred, added over the picture inside the display: one cheap pass for all the lines

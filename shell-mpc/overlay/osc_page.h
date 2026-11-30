@@ -1,7 +1,7 @@
 // SynthyBoy - MPC overlay: a page of the OSC tab, the element PageView (page_view.h) shows for the views Osc A, Osc B, Osc C, Sub and Noise (overlay_layout.json, kind "oscui"; the view's index is the
 // oscillator selector's number: 1 Sub, 2 A, 3 B, 4 C, 5 Noise). It is the page mode of the oscillator UI (osc_ui.h: the same class the Play page draws its compact view with) with
 // the display of the oscillator (osc_display.h: the same class the Play view draws its picture with): the Basic group, the type bar, the tuning column, the knob panel with its Q groups, the detail
-// pages (unison, grain window, envelope, modulations), the route popup, the lists and the content browser, the live read-outs, and the bottom-right wavetable view toggle (cycles 2D, STACK, 3D: osc_display.h kWaveViewCycle; its label names the next view; root
+// pages (unison, grain window, envelope, modulations), the route popup, the lists and the content browser, the live read-outs, and the bottom-right wavetable view toggle (switches 2D, STACK: osc_display.h kWaveViewCycle; its label names the next view; root
 // page, multi-frame wavetable only, active even when the oscillator is off per rule 18). The tab names the default source; the native selector changes only the open page.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -110,7 +110,7 @@ public:
             display_.draw (sb, r, true, osc_.plotArea());
             if (marks_.any())
                 marks_.draw (sb, r);
-            drawWave3dToggle (sb);
+            drawWaveViewToggle (sb);
         }
     }
 
@@ -126,7 +126,7 @@ public:
 
     bool covers (int x, int y) const noexcept
     {
-        if (wave3dToggleRect().contains (x, y))
+        if (waveViewToggleRect().contains (x, y))
             return true;
         if (inActiveAperture (x, y))
             return false;
@@ -134,22 +134,22 @@ public:
     }
     bool touch (const TouchEvent& ev, UiStack& stack, IInstanceView& inst, double nowMs)
     {
-        if (ev.kind != TouchEvent::Down && wave3dPointer_)
+        if (ev.kind != TouchEvent::Down && waveViewPointer_)
         {
             if (ev.kind == TouchEvent::Up)
             {
-                wave3dPointer_ = false;
-                const ui::Rect target = wave3dToggleRect();
-                if (std::abs (ev.x - wave3dPressX_) + std::abs (ev.y - wave3dPressY_) <= 6 && target.contains (ev.x, ev.y))
+                waveViewPointer_ = false;
+                const ui::Rect target = waveViewToggleRect();
+                if (std::abs (ev.x - waveViewPressX_) + std::abs (ev.y - waveViewPressY_) <= 6 && target.contains (ev.x, ev.y))
                 {
-                    inst.setTabView (IInstanceView::kTabViewWaveView, OscDisplay::waveViewNext (inst.tabView (IInstanceView::kTabViewWaveView)));   // 2D -> STACK -> 3D -> 2D (kWaveViewCycle)
+                    inst.setTabView (IInstanceView::kTabViewWaveView, OscDisplay::waveViewNext (inst.tabView (IInstanceView::kTabViewWaveView)));   // 2D <-> STACK (kWaveViewCycle)
                     display_.forceRecompute();
                     return true;
                 }
                 return false;
             }
-            if (std::abs (ev.x - wave3dPressX_) + std::abs (ev.y - wave3dPressY_) > 6)
-                wave3dPointer_ = false;
+            if (std::abs (ev.x - waveViewPressX_) + std::abs (ev.y - waveViewPressY_) > 6)
+                waveViewPointer_ = false;
             return true;
         }
         if (ev.kind != TouchEvent::Down && nativePointer_)
@@ -165,15 +165,15 @@ public:
         }
         if (ev.kind == TouchEvent::Down)
         {
-            wave3dPointer_ = false;
+            waveViewPointer_ = false;
             nativePointer_ = false;
             nativePress_ = {-1, -1};
             nativeMenu_ = -1;
-            if (wave3dToggleRect().contains (ev.x, ev.y))
+            if (waveViewToggleRect().contains (ev.x, ev.y))
             {
-                wave3dPointer_ = true;
-                wave3dPressX_ = ev.x;
-                wave3dPressY_ = ev.y;
+                waveViewPointer_ = true;
+                waveViewPressX_ = ev.x;
+                waveViewPressY_ = ev.y;
                 return true;
             }
         }
@@ -245,8 +245,8 @@ public:
             hideNativeSettings (inst);
         }
     }
-    bool fingerDown() const noexcept { return osc_.fingerDown() || nativePress_.first >= 0 || wave3dPointer_; }
-    void dropGesture() noexcept { osc_.dropGesture(); nativePress_ = {-1, -1}; nativePointer_ = false; nativeMenu_ = -1; wave3dPointer_ = false; }
+    bool fingerDown() const noexcept { return osc_.fingerDown() || nativePress_.first >= 0 || waveViewPointer_; }
+    void dropGesture() noexcept { osc_.dropGesture(); nativePress_ = {-1, -1}; nativePointer_ = false; nativeMenu_ = -1; waveViewPointer_ = false; }
     void setNativeActionPopup (IInstanceView& inst, int action) noexcept
     {
         if (action == -1 || ! nativeModal_)
@@ -290,14 +290,14 @@ public:
     const OscUi& ui() const noexcept { return osc_; }
     const OscDisplay& display() const noexcept { return display_; }
     int selection() const noexcept { return sel_; }
-    bool hasWave3dToggle() const noexcept
+    bool hasWaveViewToggle() const noexcept
     {
-        return osc_.topPage() == 0 && ! osc_.displayRect().empty() && display_.valid() && display_.has3dStack();
+        return osc_.topPage() == 0 && ! osc_.displayRect().empty() && display_.valid() && display_.hasFrames();
     }
     /** >= 56x56 touch target in the bottom-right corner of the Osc display rect, wide enough for every kWaveViewCycle label (clear of native cells in skin/defs_osc.json and power/routing corners). */
-    ui::Rect wave3dToggleRect() const noexcept
+    ui::Rect waveViewToggleRect() const noexcept
     {
-        if (! hasWave3dToggle())
+        if (! hasWaveViewToggle())
             return {};
         const ui::Rect r = osc_.displayRect();
         const ui::theme::Look& T = ui::theme::L();
@@ -563,14 +563,14 @@ private:
         return inSettingAperture (x, y);
     }
 
-    void drawWave3dToggle (gpu::SceneBuilder& sb) const
+    void drawWaveViewToggle (gpu::SceneBuilder& sb) const
     {
-        const ui::Rect target = wave3dToggleRect();
+        const ui::Rect target = waveViewToggleRect();
         if (target.empty())
             return;
         const ui::theme::Look& T = ui::theme::L();
         const int view = display_.view();   // the toggle labels the view a tap goes to
-        const bool active3d = view != 0;
+        const bool activeView = view != 0;
         const ui::Rect face { target.x + T.gap, target.y + T.pad, target.w - 2 * T.gap, target.h - 2 * T.pad };   // the face inside the touch target, from the theme's spacing
         ui::Cell cell (sb, target);
         ui::Pen pen (sb, true);
@@ -578,8 +578,8 @@ private:
         pen.paintY2 (static_cast<float> (face.y), static_cast<float> (face.bottom()), T.panel0, T.panel1, 235);
         pen.rrect (face, T.rChip, 0xffffffffu);
         pen.paintOff();
-        pen.rrect (face, T.rChip, pen.c (active3d ? T.keylineHi : T.keyline, 255), T.frame);
-        pen.textCentered (face, OscDisplay::waveViewName (OscDisplay::waveViewNext (view)), T.fLabel, pen.c (active3d ? T.text : T.textDim, 255), T.fMin);
+        pen.rrect (face, T.rChip, pen.c (activeView ? T.keylineHi : T.keyline, 255), T.frame);
+        pen.textCentered (face, OscDisplay::waveViewName (OscDisplay::waveViewNext (view)), T.fLabel, pen.c (activeView ? T.text : T.textDim, 255), T.fMin);
     }
 
     std::unique_ptr<OscUi> ownedOsc_;
@@ -591,8 +591,8 @@ private:
     int sel_ = 0, tabSelection_ = 0;
     uint64_t preset_ = 0;
     std::pair<int, int> nativePress_ {-1, -1};
-    bool nativePointer_ = false, nativeDetailPublished_ = false, nativeModal_ = false, wave3dPointer_ = false;
-    int pressX_ = 0, pressY_ = 0, wave3dPressX_ = 0, wave3dPressY_ = 0, nativeMenu_ = -1;
+    bool nativePointer_ = false, nativeDetailPublished_ = false, nativeModal_ = false, waveViewPointer_ = false;
+    int pressX_ = 0, pressY_ = 0, waveViewPressX_ = 0, waveViewPressY_ = 0, nativeMenu_ = -1;
     double pressAt_ = 0.0;
     bool nativeSelector_ = false, nativeRouting_ = false, nativePublished_ = false, nativeGroundReady_ = false;
     bool nativeSettingsPublished_ = false, nativeSettingsPowered_ = false;

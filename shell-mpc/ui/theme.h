@@ -45,11 +45,8 @@ struct Look
     // ---- shape (pixels)
     float rBlock, rControl, rChip;
     int gap, pad;
-    // ---- 3D wavetable waterfall
-    float wave3dDepthX, wave3dDepthY, wave3dShrink; // back frame x/y shift (fraction of plot width/height) and width/amplitude scale
-    int wave3dFillAlpha, wave3dFillAlphaBack;        // fill alpha under a frame (0..255): front and back
-    int wave3dLineAlpha, wave3dLineAlphaBack;        // hairline stroke alpha (0..255): front and back
-    int wave3dSwitchMs;                              // the animated switch between the three wave views (2D, STACK, WATERFALL): its duration in milliseconds
+    // ---- wavetable view
+    int waveViewSwitchMs;   // the animated switch between the two wave views (2D, STACK): its duration in milliseconds
 };
 
 // Theme values live only in components/colors.json + components/sizes.json and are filled at start by theme_loader.h.
@@ -75,14 +72,13 @@ struct Detail
 {
     const char* name;
     int stackFrames;      // frames of the wavetable the STACK view shows behind the current wave (0 = none; the 2D view shows no frames and computes none)
-    int stackFrames3d;    // frames of the wavetable the WATERFALL view shows in 3D perspective (0 = none)
     int unisonHairs;      // at most this many unison hairlines around the main curve
     bool spectrum;        // the faint spectrum under a wave
     bool glow;            // the soft light passes (curves, arcs, dots)
     bool afterglow;       // the feedback layer under the displays
 };
-inline const Detail kDetailFull = { "full", 7, 24, 6, true, true, true };
-inline const Detail kDetailReduced = { "reduced", 3, 12, 2, false, false, false };
+inline const Detail kDetailFull = { "full", 7, 6, true, true, true };
+inline const Detail kDetailReduced = { "reduced", 3, 2, false, false, false };
 inline const Detail* g_detail = &kDetailFull;
 /** 1 = full, 2 = reduced (anything else: full). */
 inline void setDetail (int n) noexcept { g_detail = n == 2 ? &kDetailReduced : &kDetailFull; }

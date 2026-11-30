@@ -1,9 +1,8 @@
 // SynthyBoy - MPC shell: the chunk-only view state of the merged tabs ("mpcTabView", docs/MPC.md "Tab view state"). Small numbers, no host parameter and no engine parameter:
 //   rnd     0 .. 4   the random LFO being edited on the LFO tab (0 = a standard LFO; the standard one is the Play LFO selector)
-//   waveView 0 .. 2  the oscillator wavetable display view (0 = 2D: only the current wave, 1 = STACK: the frames stacked with a vertical offset, 2 = WATERFALL: the perspective 3D waterfall)
-// The chunk member is `,"mpcTabView":{"rnd":2,"waveView":2}` before the last closing brace, after the Play selectors (and before the limiter and pad pressure members, which are read from the tail).
-// A chunk without it (an older one) gives the defaults (0, 0) at a project reload. An older chunk's member `{"rnd":2}` or `{"rnd":2,"filter":1}` is still read (missing view gives 0; the retired
-// `filter` number is ignored: the Filter tab state is the sub-tab's). The member of the first 3D build `{"rnd":2,"wave3d":W}` is read too: `wave3d` 1 is waveView 2 (the waterfall), `wave3d` 0 is 0.
+//   waveView 0 .. 1  the oscillator wavetable display view (0 = 2D: only the current wave, 1 = STACK: the frames stacked with a vertical offset)
+// The chunk member is `,"mpcTabView":{"rnd":2,"waveView":1}` before the last closing brace, after the Play selectors (and before the limiter and pad pressure members, which are read from the tail).
+// A chunk without it gives the defaults (0, 0) at a project reload. A member `{"rnd":2}` or `{"rnd":2,"filter":1}` is still read (missing view gives 0; the retired `filter` number is ignored: the Filter tab state is the sub-tab's).
 // Pure functions: no OS headers.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -18,8 +17,7 @@
 namespace synthyboy_mpc { namespace tabview {
 
 constexpr int kFields = 2;                    // rnd, waveView
-constexpr int kMax[kFields] = { 4, 2 };       // the largest value of each field
-constexpr int kMaxLegacyWave3d = 1;           // the retired `wave3d` member: 0 (2D) or 1 (the waterfall, now waveView 2)
+constexpr int kMax[kFields] = { 4, 1 };       // the largest value of each field
 
 /** The chunk with the member before the last closing brace. Values outside the range are clamped. */
 inline std::string chunkWithTabView (std::string chunk, const int v[kFields])
@@ -35,7 +33,7 @@ inline std::string chunkWithTabView (std::string chunk, const int v[kFields])
 }
 
 /** Reads the member from the last 400 bytes of a chunk (the tail holds the Play selectors, the limiter and the pad pressure members after it at most). true: it is there and well formed (v is set, values in range);
-    false leaves `v` as it is. The member of an older chunk (`{"rnd":N}` or `{"rnd":N,"filter":M}`) is accepted (the view defaults to 0, `filter` is ignored; the retired `wave3d` 1 is read as waveView 2). Never reads outside `size`. */
+    false leaves `v` as it is. The member of an older chunk (`{"rnd":N}` or `{"rnd":N,"filter":M}`) is accepted (the view defaults to 0, `filter` is ignored). Never reads outside `size`. */
 inline bool tabViewFromChunk (const void* data, size_t size, int v[kFields]) noexcept
 {
     if (data == nullptr || size < 40)
@@ -45,7 +43,6 @@ inline bool tabViewFromChunk (const void* data, size_t size, int v[kFields]) noe
     static const char kKey[] = "\"mpcTabView\":{\"rnd\":";
     static const char kFilter[] = ",\"filter\":";
     static const char kWaveView[] = ",\"waveView\":";
-    static const char kWave3d[] = ",\"wave3d\":";   // the member of the first 3D build
     const size_t a = tail.rfind (kKey);
     if (a == std::string::npos)
         return false;
@@ -68,18 +65,14 @@ inline bool tabViewFromChunk (const void* data, size_t size, int v[kFields]) noe
         p = q;
     }
     int w = 0;
-    const bool isView = tail.compare (p, sizeof (kWaveView) - 1, kWaveView) == 0;
-    const bool isLegacy = ! isView && tail.compare (p, sizeof (kWave3d) - 1, kWave3d) == 0;
-    if (isView || isLegacy)
+    if (tail.compare (p, sizeof (kWaveView) - 1, kWaveView) == 0)
     {
-        p += (isView ? sizeof (kWaveView) : sizeof (kWave3d)) - 1;
+        p += sizeof (kWaveView) - 1;
         q = p;
         while (q < tail.size() && tail[q] >= '0' && tail[q] <= '9' && q - p < 3)
             w = w * 10 + (tail[q++] - '0');
-        if (q == p || w > (isView ? kMax[1] : kMaxLegacyWave3d))
+        if (q == p || w > kMax[1])
             return false;
-        if (isLegacy)
-            w = w == 1 ? 2 : 0;   // the old 3D flag: the waterfall is mode 2
         p = q;
     }
     if (p >= tail.size() || tail[p] != '}')
