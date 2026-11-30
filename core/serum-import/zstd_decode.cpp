@@ -60,12 +60,18 @@ inline int highBit (uint32_t v) { int r = 0; while (v >>= 1) ++r; return r; }
 struct FwdBits
 {
     const uint8_t* p;
+    size_t nBytes;
     size_t nBits;
     size_t pos = 0;
     bool over = false;
-    FwdBits (const uint8_t* d, size_t n) : p (d), nBits (n * 8) {}
+    FwdBits (const uint8_t* d, size_t n) : p (d), nBytes (n), nBits (n * 8) {}
     uint32_t peek (int n) const
     {
+        if (n <= 0) return 0;
+        const size_t byteIdx = pos >> 3;
+        const int bitOff = static_cast<int> (pos & 7);
+        if (byteIdx + 8 <= nBytes)
+            return static_cast<uint32_t> ((rd64 (p + byteIdx) >> bitOff) & ((1ull << n) - 1));
         uint32_t v = 0;
         for (int i = 0; i < n; ++i)
         {
@@ -82,18 +88,31 @@ struct FwdBits
 struct BackBits
 {
     const uint8_t* p = nullptr;
+    size_t nBytes = 0;
     int64_t pos = 0; // number of unread bits (index of the next bit + 1)
     bool init (const uint8_t* d, size_t n)
     {
         p = d;
+        nBytes = n;
         if (n == 0 || d[n - 1] == 0) return false;
         pos = static_cast<int64_t> (n) * 8 - (8 - highBit (d[n - 1])); // the sentinel bit and the padding above it are not data
         return true;
     }
     uint64_t peek (int n) const // the n bits ending at pos (zero where the stream has no more bits)
     {
-        uint64_t v = 0;
+        if (n <= 0) return 0;
         const int64_t start = pos - n;
+        if (start >= 0 && nBytes >= 8)
+        {
+            const uint64_t mask = (1ull << n) - 1;
+            const size_t byteIdx = static_cast<size_t> (start >> 3);
+            if (byteIdx + 8 <= nBytes)
+                return (rd64 (p + byteIdx) >> (start & 7)) & mask;
+            const size_t baseByte = nBytes - 8;
+            const int shift = static_cast<int> (start - static_cast<int64_t> (baseByte) * 8);
+            return (rd64 (p + baseByte) >> shift) & mask;
+        }
+        uint64_t v = 0;
         for (int i = 0; i < n; ++i)
         {
             const int64_t b = start + i;
@@ -267,6 +286,7 @@ size_t readHufTree (const uint8_t* d, size_t n, HufTable& t)
         BackBits bb;
         if (! bb.init (d + 1 + tb, static_cast<size_t> (hb) - tb)) return 0;
         uint32_t s1 = static_cast<uint32_t> (bb.read (ft.log)), s2 = static_cast<uint32_t> (bb.read (ft.log));
+        if (bb.overflow()) return 0;
         for (;;)
         {
             if (nw >= 255) return 0;
@@ -289,11 +309,14 @@ bool decodeHufStream (const HufTable& t, const uint8_t* d, size_t n, uint8_t* ou
 {
     BackBits bb;
     if (! bb.init (d, n)) return false;
+    const int maxBits = t.maxBits;
+    const uint8_t* const sym = t.sym.data();
+    const uint8_t* const bits = t.bits.data();
     for (size_t i = 0; i < count; ++i)
     {
-        const size_t idx = static_cast<size_t> (bb.peek (t.maxBits));
-        out[i] = t.sym[idx];
-        bb.pos -= t.bits[idx];
+        const size_t idx = static_cast<size_t> (bb.peek (maxBits));
+        out[i] = sym[idx];
+        bb.pos -= bits[idx];
         if (bb.pos < 0) return false;
     }
     return bb.pos == 0;
@@ -350,7 +373,7 @@ bool selectTable (int mode, int which, int maxLog, int maxSym, const uint8_t*& p
     return true;
 }
 
-ZstdStatus decodeBlock (const uint8_t* b, size_t n, std::vector<uint8_t>& out, size_t maxOut, State& st, std::vector<uint8_t>& lit)
+ZstdStatus decodeBlock (const uint8_t* b, size_t n, std::vector<uint8_t>& out, size_t frameStart, size_t maxOut, State& st, std::vector<uint8_t>& lit)
 {
     const uint8_t* p = b;
     const uint8_t* end = b + n;
@@ -359,7 +382,8 @@ ZstdStatus decodeBlock (const uint8_t* b, size_t n, std::vector<uint8_t>& out, s
     const int ltype = p[0] & 3, sf = (p[0] >> 2) & 3;
     size_t regen = 0, comp = 0;
     int streams = 1;
-    lit.clear();
+    const uint8_t* litPtr = nullptr;
+    size_t litLen = 0;
     if (ltype <= 1)
     {
         if (sf == 0 || sf == 2) { regen = p[0] >> 3; p += 1; }
@@ -369,13 +393,16 @@ ZstdStatus decodeBlock (const uint8_t* b, size_t n, std::vector<uint8_t>& out, s
         if (ltype == 0)
         {
             if (static_cast<size_t> (end - p) < regen) return ZstdStatus::malformed;
-            lit.assign (p, p + regen);
+            litPtr = p; // zero-copy slice of raw literals
+            litLen = regen;
             p += regen;
         }
         else
         {
             if (p >= end) return ZstdStatus::malformed;
             lit.assign (regen, *p++);
+            litPtr = lit.data();
+            litLen = regen;
         }
     }
     else
@@ -405,7 +432,7 @@ ZstdStatus decodeBlock (const uint8_t* b, size_t n, std::vector<uint8_t>& out, s
         }
         else if (! st.huf.valid())
             return ZstdStatus::malformed;
-        lit.assign (regen, 0);
+        lit.resize (regen);
         if (streams == 1)
         {
             if (! decodeHufStream (st.huf, sec, secLen, lit.data(), regen)) return ZstdStatus::malformed;
@@ -429,6 +456,8 @@ ZstdStatus decodeBlock (const uint8_t* b, size_t n, std::vector<uint8_t>& out, s
                 off += cn[k];
             }
         }
+        litPtr = lit.data();
+        litLen = regen;
         p += comp;
     }
     // sequences section
@@ -442,8 +471,8 @@ ZstdStatus decodeBlock (const uint8_t* b, size_t n, std::vector<uint8_t>& out, s
     size_t litPos = 0;
     if (numSeq == 0)
     {
-        if (out.size() + lit.size() > maxOut) return ZstdStatus::tooLarge;
-        out.insert (out.end(), lit.begin(), lit.end());
+        if (litLen > maxOut - out.size()) return ZstdStatus::tooLarge;
+        if (litLen > 0) out.insert (out.end(), litPtr, litPtr + litLen);
         return ZstdStatus::ok;
     }
     if (p >= end) return ZstdStatus::malformed;
@@ -455,11 +484,15 @@ ZstdStatus decodeBlock (const uint8_t* b, size_t n, std::vector<uint8_t>& out, s
     BackBits bb;
     if (! bb.init (p, static_cast<size_t> (end - p))) return ZstdStatus::malformed;
     uint32_t sLL = static_cast<uint32_t> (bb.read (st.ll.log)), sOF = static_cast<uint32_t> (bb.read (st.of.log)), sML = static_cast<uint32_t> (bb.read (st.ml.log));
+    if (bb.overflow()) return ZstdStatus::malformed;
+    const FseEntry* const llTab = st.ll.e.data();
+    const FseEntry* const ofTab = st.of.e.data();
+    const FseEntry* const mlTab = st.ml.e.data();
     for (size_t q = 0; q < numSeq; ++q)
     {
-        const FseEntry& eLL = st.ll.e[sLL];
-        const FseEntry& eOF = st.of.e[sOF];
-        const FseEntry& eML = st.ml.e[sML];
+        const FseEntry& eLL = llTab[sLL];
+        const FseEntry& eOF = ofTab[sOF];
+        const FseEntry& eML = mlTab[sML];
         const int ofCode = eOF.sym, mlCode = eML.sym, llCode = eLL.sym;
         if (ofCode > 31 || mlCode > 52 || llCode > 35) return ZstdStatus::malformed;
         const uint64_t ofVal = (1ull << ofCode) + bb.read (ofCode);
@@ -486,20 +519,31 @@ ZstdStatus decodeBlock (const uint8_t* b, size_t n, std::vector<uint8_t>& out, s
                 else { st.rep[2] = st.rep[1]; st.rep[1] = st.rep[0]; st.rep[0] = offset; }
             }
         }
-        if (ll > lit.size() - litPos) return ZstdStatus::malformed;
-        if (out.size() + ll + ml > maxOut) return ZstdStatus::tooLarge;
-        out.insert (out.end(), lit.begin() + static_cast<std::ptrdiff_t> (litPos), lit.begin() + static_cast<std::ptrdiff_t> (litPos + ll));
-        litPos += ll;
-        if (offset == 0 || offset > out.size()) return ZstdStatus::malformed;
-        size_t from = out.size() - offset;
-        const size_t base = out.size();
+        if (ll > litLen - litPos) return ZstdStatus::malformed;
+        if (ll > maxOut - out.size() || ml > maxOut - out.size() - ll) return ZstdStatus::tooLarge;
+        const size_t outBefore = out.size();
+        const size_t base = outBefore + ll;
+        // RFC 8878: back-references may not reach before the current frame's start.
+        if (offset == 0 || offset > base - frameStart) return ZstdStatus::malformed;
         out.resize (base + ml);
-        for (size_t k = 0; k < ml; ++k) out[base + k] = out[from + k];
+        uint8_t* const outPtr = out.data();
+        if (ll > 0)
+        {
+            std::memcpy (outPtr + outBefore, litPtr + litPos, ll);
+            litPos += ll;
+        }
+        const size_t from = base - offset;
+        if (offset >= ml)
+            std::memcpy (outPtr + base, outPtr + from, ml);
+        else if (offset == 1)
+            std::memset (outPtr + base, outPtr[from], ml);
+        else
+            for (size_t k = 0; k < ml; ++k) outPtr[base + k] = outPtr[from + k];
     }
     if (bb.pos != 0) return ZstdStatus::malformed;
-    const size_t restLit = lit.size() - litPos;
-    if (out.size() + restLit > maxOut) return ZstdStatus::tooLarge;
-    out.insert (out.end(), lit.begin() + static_cast<std::ptrdiff_t> (litPos), lit.end());
+    const size_t restLit = litLen - litPos;
+    if (restLit > maxOut - out.size()) return ZstdStatus::tooLarge;
+    if (restLit > 0) out.insert (out.end(), litPtr + litPos, litPtr + litLen);
     return ZstdStatus::ok;
 }
 } // namespace
@@ -508,6 +552,8 @@ ZstdStatus zstdDecompress (const uint8_t* src, size_t size, size_t maxOut, std::
 {
     try
     {
+        if (src == nullptr) return size == 0 ? ZstdStatus::truncated : ZstdStatus::malformed;
+        if (out.size() > maxOut) return ZstdStatus::tooLarge;
         const uint16_t probe = 1;
         if (*reinterpret_cast<const uint8_t*> (&probe) != 1) return ZstdStatus::malformed; // the checksum code reads little endian words
         size_t pos = 0;
@@ -540,7 +586,13 @@ ZstdStatus zstdDecompress (const uint8_t* src, size_t size, size_t maxOut, std::
             for (size_t i = 0; i < fcsBytes; ++i) fcs |= static_cast<uint64_t> (src[pos + i]) << (8 * i);
             if (fcsFlag == 1) fcs += 256;
             pos += fcsBytes;
-            if (fcsBytes && fcs > maxOut - std::min (maxOut, out.size())) return ZstdStatus::tooLarge;
+            if (fcsBytes && fcs > maxOut - out.size()) return ZstdStatus::tooLarge;
+            if (fcsBytes)
+            {
+                // Cap pre-reservation against untrusted headers claiming huge content size in a tiny truncated buffer.
+                const size_t hint = static_cast<size_t> (std::min<uint64_t> (fcs, std::max<uint64_t> (static_cast<uint64_t> (size) * 8u, 65536u)));
+                out.reserve (out.size() + hint);
+            }
             const size_t frameStart = out.size();
             State st;
             for (;;)
@@ -555,21 +607,21 @@ ZstdStatus zstdDecompress (const uint8_t* src, size_t size, size_t maxOut, std::
                 if (type == 0)
                 {
                     if (size - pos < bsz) return ZstdStatus::truncated;
-                    if (out.size() + bsz > maxOut) return ZstdStatus::tooLarge;
+                    if (bsz > maxOut - out.size()) return ZstdStatus::tooLarge;
                     out.insert (out.end(), src + pos, src + pos + bsz);
                     pos += bsz;
                 }
                 else if (type == 1)
                 {
                     if (pos >= size) return ZstdStatus::truncated;
-                    if (out.size() + bsz > maxOut) return ZstdStatus::tooLarge;
+                    if (bsz > maxOut - out.size()) return ZstdStatus::tooLarge;
                     out.insert (out.end(), bsz, src[pos]);
                     ++pos;
                 }
                 else
                 {
                     if (size - pos < bsz) return ZstdStatus::truncated;
-                    const ZstdStatus s = decodeBlock (src + pos, bsz, out, maxOut, st, lit);
+                    const ZstdStatus s = decodeBlock (src + pos, bsz, out, frameStart, maxOut, st, lit);
                     if (s != ZstdStatus::ok) return s;
                     pos += bsz;
                 }

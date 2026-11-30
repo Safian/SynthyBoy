@@ -29,21 +29,23 @@ bool decodeWavFloat (const uint8_t* d, size_t size, size_t maxFrames, DecodedAud
     try
     {
         out = DecodedAudio {};
-        if (size < 12 || std::memcmp (d, "RIFF", 4) != 0 || std::memcmp (d + 8, "WAVE", 4) != 0) return false;
+        if (d == nullptr || size < 12 || std::memcmp (d, "RIFF", 4) != 0 || std::memcmp (d + 8, "WAVE", 4) != 0) return false;
         size_t pos = 12;
-        int tag = 0, channels = 0, bits = 0, rate = 0;
+        int tag = 0, channels = 0, bits = 0;
+        uint32_t rateU = 0;
         const uint8_t* data = nullptr;
         size_t dataLen = 0;
-        while (size - pos >= 8)
+        while (pos <= size && size - pos >= 8)
         {
-            const size_t len = static_cast<size_t> (d[pos + 4]) | (static_cast<size_t> (d[pos + 5]) << 8) | (static_cast<size_t> (d[pos + 6]) << 16) | (static_cast<size_t> (d[pos + 7]) << 24);
+            const uint32_t len32 = static_cast<uint32_t> (d[pos + 4]) | (static_cast<uint32_t> (d[pos + 5]) << 8) | (static_cast<uint32_t> (d[pos + 6]) << 16) | (static_cast<uint32_t> (d[pos + 7]) << 24);
+            const size_t rem = size - (pos + 8);
             const uint8_t* c = d + pos + 8;
-            const size_t avail = std::min (len, size - pos - 8);
+            const size_t avail = std::min<size_t> (len32, rem);
             if (std::memcmp (d + pos, "fmt ", 4) == 0 && avail >= 16)
             {
                 tag = c[0] | (c[1] << 8);
                 channels = c[2] | (c[3] << 8);
-                rate = c[4] | (c[5] << 8) | (c[6] << 16) | (c[7] << 24);
+                rateU = static_cast<uint32_t> (c[4]) | (static_cast<uint32_t> (c[5]) << 8) | (static_cast<uint32_t> (c[6]) << 16) | (static_cast<uint32_t> (c[7]) << 24);
                 bits = c[14] | (c[15] << 8);
                 if (tag == 0xFFFE && avail >= 26) tag = c[24] | (c[25] << 8);
             }
@@ -53,14 +55,17 @@ bool decodeWavFloat (const uint8_t* d, size_t size, size_t maxFrames, DecodedAud
                 dataLen = avail;
                 break;
             }
-            pos += 8 + len + (len & 1);
+            // Overflow-safe chunk advance (prevents unsigned underflow & 32-bit wraparound OOB reads on malformed chunks).
+            if (len32 >= rem) break;
+            pos += 8u + static_cast<size_t> (len32);
+            if ((len32 & 1u) != 0u && pos < size) ++pos;
         }
-        if (! data || channels <= 0 || channels > 8 || rate <= 0) return false;
+        if (! data || channels <= 0 || channels > 8 || rateU == 0 || rateU > 1000000u) return false;
         const int bytes = bits / 8;
         if (! ((tag == 1 && (bits == 8 || bits == 16 || bits == 24 || bits == 32)) || (tag == 3 && (bits == 32 || bits == 64)))) return false;
         const size_t frames = dataLen / (static_cast<size_t> (bytes) * static_cast<size_t> (channels));
         if (frames == 0 || frames > maxFrames) return false;
-        out.sampleRate = rate;
+        out.sampleRate = static_cast<int> (rateU);
         out.channels = channels;
         out.data.resize (frames * static_cast<size_t> (channels));
         for (size_t i = 0; i < out.data.size(); ++i)
@@ -69,10 +74,19 @@ bool decodeWavFloat (const uint8_t* d, size_t size, size_t maxFrames, DecodedAud
             float v = 0.0f;
             if (tag == 3 && bits == 32) { std::memcpy (&v, s, 4); }
             else if (tag == 3) { double dv; std::memcpy (&dv, s, 8); v = static_cast<float> (dv); }
-            else if (bits == 8) v = (static_cast<int>(s[0]) - 128) / 128.0f;
-            else if (bits == 16) v = static_cast<int16_t> (s[0] | (s[1] << 8)) / 32768.0f;
-            else if (bits == 24) v = ((static_cast<int32_t> ((s[0] << 8) | (s[1] << 16) | (static_cast<uint32_t> (s[2]) << 24))) >> 8) / 8388608.0f;
-            else v = static_cast<int32_t> (s[0] | (s[1] << 8) | (s[2] << 16) | (static_cast<uint32_t> (s[3]) << 24)) / 2147483648.0f;
+            else if (bits == 8) v = (static_cast<int> (s[0]) - 128) * (1.0f / 128.0f);
+            else if (bits == 16) v = static_cast<float> (static_cast<int16_t> (static_cast<uint16_t> (s[0]) | (static_cast<uint16_t> (s[1]) << 8))) * (1.0f / 32768.0f);
+            else if (bits == 24)
+            {
+                uint32_t u = static_cast<uint32_t> (s[0]) | (static_cast<uint32_t> (s[1]) << 8) | (static_cast<uint32_t> (s[2]) << 16);
+                if ((u & 0x800000u) != 0u) u |= 0xFF000000u;
+                v = static_cast<float> (static_cast<int32_t> (u)) * (1.0f / 8388608.0f);
+            }
+            else
+            {
+                const uint32_t u = static_cast<uint32_t> (s[0]) | (static_cast<uint32_t> (s[1]) << 8) | (static_cast<uint32_t> (s[2]) << 16) | (static_cast<uint32_t> (s[3]) << 24);
+                v = static_cast<float> (static_cast<int32_t> (u)) * (1.0f / 2147483648.0f);
+            }
             out.data[i] = std::isfinite (v) ? v : 0.0f;
         }
         return true;
@@ -89,9 +103,9 @@ bool decodeAiff (const uint8_t* d, size_t size, size_t maxFrames, DecodedAudio& 
     try
     {
         out = DecodedAudio {};
-        if (size < 12 || std::memcmp (d, "FORM", 4) != 0 || (std::memcmp (d + 8, "AIFF", 4) != 0 && std::memcmp (d + 8, "AIFC", 4) != 0)) return false;
+        if (d == nullptr || size < 12 || std::memcmp (d, "FORM", 4) != 0 || (std::memcmp (d + 8, "AIFF", 4) != 0 && std::memcmp (d + 8, "AIFC", 4) != 0)) return false;
         const bool aifc = std::memcmp (d + 8, "AIFC", 4) == 0;
-        const auto be32 = [&] (size_t at) { return (static_cast<size_t> (d[at]) << 24) | (static_cast<size_t> (d[at + 1]) << 16) | (static_cast<size_t> (d[at + 2]) << 8) | static_cast<size_t> (d[at + 3]); };
+        const auto be32 = [&] (size_t at) { return (static_cast<uint32_t> (d[at]) << 24) | (static_cast<uint32_t> (d[at + 1]) << 16) | (static_cast<uint32_t> (d[at + 2]) << 8) | static_cast<uint32_t> (d[at + 3]); };
         size_t pos = 12;
         int channels = 0, bits = 0;
         size_t frames = 0;
@@ -99,11 +113,12 @@ bool decodeAiff (const uint8_t* d, size_t size, size_t maxFrames, DecodedAudio& 
         bool littleEndian = false, isFloat = false;
         const uint8_t* data = nullptr;
         size_t dataLen = 0;
-        while (size - pos >= 8)
+        while (pos <= size && size - pos >= 8)
         {
-            const size_t len = be32 (pos + 4);
+            const uint32_t len32 = be32 (pos + 4);
+            const size_t rem = size - (pos + 8);
             const uint8_t* c = d + pos + 8;
-            const size_t avail = std::min (len, size - pos - 8);
+            const size_t avail = std::min<size_t> (len32, rem);
             if (std::memcmp (d + pos, "COMM", 4) == 0 && avail >= 18)
             {
                 channels = (c[0] << 8) | c[1];
@@ -111,6 +126,7 @@ bool decodeAiff (const uint8_t* d, size_t size, size_t maxFrames, DecodedAudio& 
                 bits = (c[6] << 8) | c[7];
                 // the sample rate is an 80 bit extended float: sign / 15 bit exponent, 64 bit mantissa
                 const int exponent = ((c[8] & 0x7F) << 8) | c[9];
+                if ((c[8] & 0x80) != 0 || exponent == 0x7FFF) return false;
                 uint64_t mantissa = 0;
                 for (int k = 0; k < 8; ++k) mantissa = (mantissa << 8) | c[10 + k];
                 rate = std::ldexp (static_cast<double> (mantissa), exponent - 16383 - 63);
@@ -124,13 +140,14 @@ bool decodeAiff (const uint8_t* d, size_t size, size_t maxFrames, DecodedAudio& 
             }
             else if (std::memcmp (d + pos, "SSND", 4) == 0 && avail >= 8)
             {
-                const size_t offset = be32 (pos + 8);
-                if (8 + offset > avail) return false;
+                const uint32_t offset = be32 (pos + 8);
+                if (offset > avail - 8) return false;
                 data = c + 8 + offset;
                 dataLen = avail - 8 - offset;
             }
-            pos += 8 + len + (len & 1);
-            if (pos > size) break;
+            if (len32 >= rem) break;
+            pos += 8u + static_cast<size_t> (len32);
+            if ((len32 & 1u) != 0u && pos < size) ++pos;
         }
         if (! data || channels <= 0 || channels > 8 || rate < 1.0 || rate > 1.0e6) return false;
         if (bits != 8 && bits != 16 && bits != 24 && bits != 32) return false;
@@ -167,6 +184,7 @@ bool decodeAiff (const uint8_t* d, size_t size, size_t maxFrames, DecodedAudio& 
 
 bool decodeAudio (const uint8_t* data, size_t size, size_t maxFrames, DecodedAudio& out) noexcept
 {
+    if (data == nullptr || size == 0) { out = DecodedAudio {}; return false; }
     if (size >= 4 && std::memcmp (data, "FORM", 4) == 0) return decodeAiff (data, size, maxFrames, out);
     if (size >= 4 && std::memcmp (data, "fLaC", 4) == 0) return decodeFlac (data, size, maxFrames, out);
     return decodeWavFloat (data, size, maxFrames, out);

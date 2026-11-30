@@ -164,7 +164,7 @@ private:
     Stage stage_ = Stage::done;
     EnvelopeSettings env_;
     float level_ = 0.0f, gain_ = 1.0f, pan_ = 0.0f, panL_ = 1.0f, panR_ = 1.0f;
-    double stageSamples_ = 0.0, stageLength_ = 0.0;
+    double stageSamples_ = 0.0, stageLength_ = 0.0, invStageLength_ = 1.0;
     float releaseFrom_ = 0.0f;
     int group_ = 0, offBy_ = 0, offMode_ = 0, zone_ = -1;
     uint32_t startSequence_ = 0;

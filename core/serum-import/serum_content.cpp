@@ -191,7 +191,8 @@ bool Importer::loadSample (const std::string& area, const std::string& relPath, 
     R.samples.erase (std::remove_if (R.samples.begin(), R.samples.end(), [osc] (const ImportedSample& x) { return x.osc == osc; }), R.samples.end());
     R.samples.push_back (std::move (s));
     // GROUPC: a granular oscillator keeps its type (the sample file is its content as well)
-    const int typeNow = static_cast<int> (R.values.plain[static_cast<size_t> (indexOf (okey + ".type"))] + 0.5);
+    const int typeIdx = indexOf (okey + ".type");
+    const int typeNow = typeIdx >= 0 ? static_cast<int> (R.values.plain[static_cast<size_t> (typeIdx)] + 0.5) : 0;
     const bool granular = typeNow == kOscTypeGranular, spectralType = typeNow == kOscTypeSpectral;
     store (okey + ".type", granular ? kOscTypeGranular : (spectralType ? kOscTypeSpectral : kOscTypeSample));
     store (okey + ".sample.root", std::max (0, std::min (127, baseNote)));
@@ -237,6 +238,7 @@ bool Importer::noiseSampleFromFile (const std::string& relPath, const std::strin
 // embeddedNoiseData: a list with one array of samples per channel (numChannels, numFrames, sampleRate beside it)
 bool Importer::noiseSampleFromEmbedded (int embNode, int metaNode, const std::string& path)
 {
+    if (embNode < 0 || N (embNode).type != cbor::Type::array || N (embNode).floatArray) return false;
     const uint32_t channelCount = d.arraySize (static_cast<uint32_t> (embNode));
     if (channelCount == 0) return false;
     const int ch = static_cast<int> (std::min<uint32_t> (channelCount, 2));
@@ -288,19 +290,8 @@ int noteNumber (const std::string& v, int def)
     char* end = nullptr;
     const long n = std::strtol (v.c_str(), &end, 10);
     if (end != v.c_str() && *end == '\0') return static_cast<int> (n);
-    static const char* const names[] = { "c", "c#", "d", "d#", "e", "f", "f#", "g", "g#", "a", "a#", "b" };
-    std::string lower;
-    for (const char c : v) lower += static_cast<char> (std::tolower (static_cast<unsigned char> (c)));
-    for (int k = 11; k >= 0; --k)
-    {
-        const std::string nm = names[k];
-        if (lower.rfind (nm, 0) == 0)
-        {
-            const long oct = std::strtol (lower.c_str() + nm.size(), nullptr, 10);
-            return static_cast<int> ((oct + 1) * 12 + k);
-        }
-    }
-    return def;
+    const int parsed = multisample::parseNoteName (v);
+    return parsed >= 0 ? parsed : def;
 }
 
 std::vector<SfzRegion> parseSfz (const std::string& text)
@@ -492,6 +483,7 @@ SerumImportResult importSerumImpulse (const void* data, size_t size, const std::
     try
     {
         r.kind = SerumFileKind::impulse;
+        if (data == nullptr || size == 0) { r.error = "the impulse does not decode"; r.status = ImportStatus::malformed; return r; }
         r.sourceSha256 = Sha256::hashBufferHex (data, size);
         int rate = 0, ch = 0;
         size_t frames = 0;

@@ -46,7 +46,7 @@ void Importer::fxRack (int rack, bool fileIsRack)
     if (RK < 0) return;
     const int list = get (RK, "FX");
     const int target = fileIsRack ? std::max (0, std::min (2, opt.fileRack)) : rack;
-    if (list >= 0 && N (list).type == cbor::Type::array)
+    if (list >= 0 && N (list).type == cbor::Type::array && ! N (list).floatArray)
         for (uint32_t k = 0; k < N (list).count && ! cancelled(); ++k)
             fxEntry (target, static_cast<int> (k), static_cast<int> (d.kids[N (list).first + k]), rname + "/FX/" + std::to_string (k));
     if (list >= 0) consume (list);
@@ -77,8 +77,13 @@ void Importer::convolveImpulse (int fx, const std::string& path)
         std::vector<float> l (frames), r (ch == 2 ? frames : 0);
         for (size_t i = 0; i < frames; ++i)
         {
-            l[i] = static_cast<float> (d.arrayNumber (static_cast<uint32_t> (emb), static_cast<uint32_t> (i * static_cast<size_t> (ch))));
-            if (ch == 2) r[i] = static_cast<float> (d.arrayNumber (static_cast<uint32_t> (emb), static_cast<uint32_t> (i * 2 + 1)));
+            const double vl = d.arrayNumber (static_cast<uint32_t> (emb), static_cast<uint32_t> (i * static_cast<size_t> (ch)));
+            l[i] = std::isfinite (vl) ? static_cast<float> (vl) : 0.0f;
+            if (ch == 2)
+            {
+                const double vr = d.arrayNumber (static_cast<uint32_t> (emb), static_cast<uint32_t> (i * 2 + 1));
+                r[i] = std::isfinite (vr) ? static_cast<float> (vr) : 0.0f;
+            }
         }
         const int rate = sr >= 0 ? static_cast<int> (num (sr)) : 44100;
         ir.wavBytes = encodeWav (l.data(), ch == 2 ? r.data() : nullptr, frames, rate > 0 ? rate : 44100, 24);
@@ -608,7 +613,7 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
     });
     // the drawn X-Shaper curves of the distortion
     const int flex = get (node, "flex");
-    if (flex >= 0 && N (flex).type == cbor::Type::array)
+    if (flex >= 0 && N (flex).type == cbor::Type::array && ! N (flex).floatArray)
     {
         const bool shaper = type == kFxTypeDistortion;
         for (uint32_t q = 0; q < N (flex).count && q < 2; ++q)
@@ -915,7 +920,8 @@ void Importer::modSlots()
                 bool cl = false;
                 const std::string key = pfx + "." + tail;
                 const double st = store (key, clampd (num (v) * scale, lo, hi), &cl);
-                setByFile[static_cast<size_t> (indexOf (key))] = 1;
+                const int ki = indexOf (key);
+                if (ki >= 0) setByFile[static_cast<size_t> (ki)] = 1;
                 entry (cl ? ItemKind::approximated : okKind, cl ? Reason::clamped : Reason::exact, area, name + "/plainParams/" + nm, valueText (v), key, fmt (st), detail);
                 consume (v);
             };
@@ -926,16 +932,24 @@ void Importer::modSlots()
                 const int amountNode = get (pp, "kParamAmount");
                 if (dest.dbLaw && amountNode >= 0)
                 {
-                    const ParamInfo& di = paramTable()[static_cast<size_t> (indexOf (dest.srcKey.empty() ? dest.key : dest.srcKey))];
-                    const double range = static_cast<double> (di.max - di.min);
-                    scale = (num (amountNode) < 0 ? 24.0 : 12.0) / range;
-                    if (scale > 1.0) scale = 1.0;
+                    const int diIdx = indexOf (dest.srcKey.empty() ? dest.key : dest.srcKey);
+                    if (diIdx >= 0)
+                    {
+                        const ParamInfo& di = paramTable()[static_cast<size_t> (diIdx)];
+                        const double range = static_cast<double> (di.max - di.min);
+                        if (range > 0.0)
+                        {
+                            scale = (num (amountNode) < 0 ? 24.0 : 12.0) / range;
+                            if (scale > 1.0) scale = 1.0;
+                        }
+                    }
                 }
                 if (scale < 1.0 && amountNode >= 0)
                 {
                     bool cl = false;
                     const double st = store (pfx + ".amount", clampd (num (amountNode) * scale, -100, 100), &cl);
-                    setByFile[static_cast<size_t> (indexOf (pfx + ".amount"))] = 1;
+                    const int ai = indexOf (pfx + ".amount");
+                    if (ai >= 0) setByFile[static_cast<size_t> (ai)] = 1;
                     entry (ItemKind::approximated, Reason::tierNote, area, name + "/plainParams/kParamAmount", valueText (amountNode), pfx + ".amount", fmt (st), "db_destination_depth_limited");
                     consume (amountNode);
                 }
@@ -952,7 +966,7 @@ void Importer::modSlots()
         // drawn curves
         const int flex = get (S, "flex");
         const int mainFlag = get (pp, "kParamMainCurveData"), auxFlag = get (pp, "kParamAuxCurveData");
-        if (flex >= 0 && N (flex).type == cbor::Type::array)
+        if (flex >= 0 && N (flex).type == cbor::Type::array && ! N (flex).floatArray)
         {
             for (uint32_t q = 0; q < N (flex).count; ++q)
             {
@@ -1039,7 +1053,7 @@ void Importer::modSlots()
     }
     // the assignments of bus values to LFO points
     const int as = get (0, "lfoPointModAssignments");
-    if (as >= 0 && N (as).type == cbor::Type::array)
+    if (as >= 0 && N (as).type == cbor::Type::array && ! N (as).floatArray)
     {
         for (uint32_t q = 0; q < N (as).count; ++q)
         {

@@ -21,10 +21,15 @@ std::string lower (std::string s)
     return s;
 }
 
-bool endsWith (const std::string& s, const char* suffix)
+bool endsWith (const std::string& s, const char* suffix) noexcept
 {
     const size_t n = std::strlen (suffix);
-    return s.size() >= n && lower (s.substr (s.size() - n)) == suffix;
+    if (s.size() < n) return false;
+    const size_t off = s.size() - n;
+    for (size_t i = 0; i < n; ++i)
+        if (std::tolower (static_cast<unsigned char> (s[off + i])) != static_cast<unsigned char> (suffix[i]))
+            return false;
+    return true;
 }
 
 const char* kindName (ItemKind k)
@@ -78,7 +83,7 @@ SerumFileKind serumFileKindFromName (const std::string& n) noexcept
     return SerumFileKind::unknown;
 }
 
-bool looksLikeSerumFile (const void* data, size_t size) noexcept { return size >= 17 && std::memcmp (data, "XferJson\0", 9) == 0; }
+bool looksLikeSerumFile (const void* data, size_t size) noexcept { return data != nullptr && size >= 17 && std::memcmp (data, "XferJson\0", 9) == 0; }
 
 SerumImportResult importSerumFile (const void* data, size_t size, const SerumImportOptions& options) noexcept
 {
@@ -86,6 +91,7 @@ SerumImportResult importSerumFile (const void* data, size_t size, const SerumImp
     try
     {
         r.values = ParamValues::defaults();
+        if (data == nullptr) { r.status = ImportStatus::notVital; r.error = "not a Serum file"; return r; }
         r.sourceSha256 = Sha256::hashBufferHex (data, size);
         if (! looksLikeSerumFile (data, size)) { r.status = ImportStatus::notVital; r.error = "not a Serum file"; return r; }
         serumimport::ContainerLimits lim;
@@ -115,8 +121,7 @@ SerumImportResult importSerumFile (const void* data, size_t size, const SerumImp
         else
         {
             r.kind = ft == "XferPath" ? SerumFileKind::path : ft == "XferClip" ? SerumFileKind::clip : ft == "XferClipBank" ? SerumFileKind::clipBank : ft == "XferArp" ? SerumFileKind::arp
-                     : ft == "XferArpBank" ? SerumFileKind::arpBank : ft.rfind ("XferFilterPZ", 0) == 0 ? SerumFileKind::filterPz
-                     : SerumFileKind::unknown;
+                     : ft == "XferArpBank" ? SerumFileKind::arpBank : SerumFileKind::unknown;
             imp.runUnmapped (ft.c_str());
         }
         if (r.kind == SerumFileKind::preset)
@@ -127,7 +132,6 @@ SerumImportResult importSerumFile (const void* data, size_t size, const SerumImp
         imp.finish();
         if (imp.deadlineHit) { r.status = ImportStatus::cancelled; r.error = "time limit reached"; return r; }
         if (options.cancel && options.cancel()) { r.status = ImportStatus::cancelled; r.error = "cancelled"; return r; }
-        r.report.serumVersion = r.report.serumVersion.empty() ? "" : r.report.serumVersion;
         r.status = ImportStatus::ok;
     }
     catch (const std::bad_alloc&)
@@ -239,7 +243,7 @@ std::string serializeSerumPreset (const SerumImportResult& result, const PresetM
     if (! validateContent (content))
     {
         StateContent keep;
-        const auto ok = [] (StateContent c) { return validateContent (c); };
+        const auto ok = [] (const StateContent& c) { return validateContent (c); };
         for (const auto& w : content.wavetables) { StateContent t; t.wavetables.push_back (w); if (ok (t)) keep.wavetables.push_back (w); }
         for (const auto& w : content.samples) { StateContent t; t.samples.push_back (w); if (ok (t)) keep.samples.push_back (w); }
         for (const auto& w : content.instruments) { StateContent t; t.instruments.push_back (w); if (ok (t)) keep.instruments.push_back (w); }

@@ -5,7 +5,9 @@
 // docs/ui-design/19-serum-preset-format.md. Layout: "XferJson\0", uint64 LE header length N, N bytes of JSON (a trailing NUL is part of N in the old
 // files), uint32 LE size of the decoded body, uint32 LE format (2 = zstd + CBOR, 0 = zlib + UBJSON), then the compressed body.
 #include <algorithm>
+#include <cmath>
 #include <cstring>
+#include <limits>
 
 #include "serum_internal.h"
 #include "vital_import_internal.h"
@@ -56,13 +58,13 @@ struct Huff
         for (int len = 1; len <= 15; ++len)
         {
             code |= static_cast<int> (br.bits (1));
+            if (br.bad) return -1;
             const int c = count[len];
             if (code - c < first) return symbol[index + (code - first)];
             index += c;
             first += c;
             first <<= 1;
             code <<= 1;
-            if (br.bad) return -1;
         }
         return -1;
     }
@@ -78,7 +80,8 @@ bool inflateZlib (const uint8_t* src, size_t size, size_t maxOut, std::vector<ui
 {
     try
     {
-        if (size < 6 || (src[0] & 15) != 8 || ((src[0] << 8) | src[1]) % 31 != 0 || (src[1] & 0x20)) return false;
+        if (src == nullptr || size < 6 || size - 2 > (std::numeric_limits<size_t>::max() >> 3)
+            || (src[0] & 15) != 8 || ((src[0] << 8) | src[1]) % 31 != 0 || (src[1] & 0x20)) return false;
         InflateBits br { src + 2, size - 2 };
         const size_t base = out.size();
         bool last = false;
@@ -229,12 +232,12 @@ struct Ub
             case 'S': case 'H':
             {
                 uint64_t len;
-                if (! lengthPrefixed (len) || ! need (static_cast<size_t> (len)) || ! charge (static_cast<size_t> (len))) return false;
+                if (! lengthPrefixed (len) || len > static_cast<uint64_t> (end - p) || ! charge (static_cast<size_t> (len))) return false;
                 n.type = Type::text;
                 n.str = static_cast<uint32_t> (doc.blob.size());
                 n.len = static_cast<uint32_t> (len);
-                doc.blob.insert (doc.blob.end(), reinterpret_cast<const char*> (p), reinterpret_cast<const char*> (p) + len);
-                p += len;
+                doc.blob.insert (doc.blob.end(), reinterpret_cast<const char*> (p), reinterpret_cast<const char*> (p) + static_cast<size_t> (len));
+                p += static_cast<size_t> (len);
                 return true;
             }
             default: return fail (cbor::Status::malformed);
@@ -275,6 +278,7 @@ struct Ub
                 }
                 if (elemType >= 0 && numberMarker (static_cast<uint8_t> (elemType)))
                 {
+                    if (! charge (sizeof (double))) return -1;
                     cbor::Node e;
                     if (! scalar (static_cast<uint8_t> (elemType), e)) return -1;
                     nums.push_back (e.d);
@@ -282,6 +286,7 @@ struct Ub
                 }
                 if (allNum && elemType < 0 && need (1) && numberMarker (*p))
                 {
+                    if (! charge (sizeof (double))) return -1;
                     cbor::Node e;
                     const uint8_t mk = *p++;
                     if (! scalar (mk, e)) return -1;
@@ -291,25 +296,27 @@ struct Ub
                 if (allNum)
                 {
                     allNum = false;
-                    if (! charge (nums.size() * sizeof (cbor::Node))) return -1;
+                    budget += nums.size() * sizeof (double);
+                    if (! charge (nums.size() * (sizeof (cbor::Node) + sizeof (uint32_t)))) return -1;
                     for (double d : nums)
                     {
                         cbor::Node e;
-                        e.type = (d == static_cast<double> (static_cast<int64_t> (d))) ? cbor::Type::integer : cbor::Type::real;
+                        const bool isInt = std::isfinite (d) && std::floor (d) == d && std::fabs (d) < 9.0e15;
+                        e.type = isInt ? cbor::Type::integer : cbor::Type::real;
                         e.d = d;
-                        e.i = static_cast<int64_t> (d);
+                        e.i = isInt ? static_cast<int64_t> (d) : 0;
                         doc.nodes.push_back (e);
                         tmp.push_back (static_cast<uint32_t> (doc.nodes.size() - 1));
                     }
                     nums.clear();
                 }
+                if (! charge (sizeof (uint32_t))) return -1;
                 const long c = value (depth + 1, elemType);
                 if (c < 0) return -1;
                 tmp.push_back (static_cast<uint32_t> (c));
             }
             if (allNum && ! nums.empty())
             {
-                if (! charge (nums.size() * sizeof (double))) return -1;
                 n.floatArray = true;
                 n.count = static_cast<uint32_t> (nums.size());
                 n.numFirst = static_cast<uint32_t> (doc.nums.size());
@@ -317,7 +324,6 @@ struct Ub
             }
             else
             {
-                if (! charge (tmp.size() * 4)) return -1;
                 n.count = static_cast<uint32_t> (tmp.size());
                 n.first = static_cast<uint32_t> (doc.kids.size());
                 doc.kids.insert (doc.kids.end(), tmp.begin(), tmp.end());
@@ -340,20 +346,20 @@ struct Ub
                     if (*p == '}') { ++p; break; }
                 }
                 uint64_t klen;
-                if (! lengthPrefixed (klen) || ! need (static_cast<size_t> (klen)) || ! charge (static_cast<size_t> (klen) + sizeof (cbor::Node))) return -1;
+                if (! lengthPrefixed (klen) || klen > static_cast<uint64_t> (end - p)
+                    || ! charge (static_cast<size_t> (klen) + sizeof (cbor::Node) + 2 * sizeof (uint32_t))) return -1;
                 cbor::Node key;
                 key.type = cbor::Type::text;
                 key.str = static_cast<uint32_t> (doc.blob.size());
                 key.len = static_cast<uint32_t> (klen);
-                doc.blob.insert (doc.blob.end(), reinterpret_cast<const char*> (p), reinterpret_cast<const char*> (p) + klen);
-                p += klen;
+                doc.blob.insert (doc.blob.end(), reinterpret_cast<const char*> (p), reinterpret_cast<const char*> (p) + static_cast<size_t> (klen));
+                p += static_cast<size_t> (klen);
                 doc.nodes.push_back (key);
                 tmp.push_back (static_cast<uint32_t> (doc.nodes.size() - 1));
                 const long v = value (depth + 1, elemType);
                 if (v < 0) return -1;
                 tmp.push_back (static_cast<uint32_t> (v));
             }
-            if (! charge (tmp.size() * 4)) return -1;
             n.count = static_cast<uint32_t> (tmp.size() / 2);
             n.first = static_cast<uint32_t> (doc.kids.size());
             doc.kids.insert (doc.kids.end(), tmp.begin(), tmp.end());
@@ -403,7 +409,7 @@ ContainerStatus openContainer (const uint8_t* data, size_t size, const Container
     try
     {
         out = Container {};
-        if (size < 17 || std::memcmp (data, "XferJson\0", 9) != 0) return ContainerStatus::notSerum;
+        if (data == nullptr || size < 17 || std::memcmp (data, "XferJson\0", 9) != 0) return ContainerStatus::notSerum;
         if (size > limits.maxFileBytes) return ContainerStatus::tooLarge;
         uint64_t n = 0;
         for (int i = 7; i >= 0; --i) n = (n << 8) | data[9 + i];

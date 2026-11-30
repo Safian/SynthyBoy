@@ -8,7 +8,9 @@
 // patch resolve at once. Message thread.
 #pragma once
 
+#include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "synthyboy/engine_caps.h"

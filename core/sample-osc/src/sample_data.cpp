@@ -75,6 +75,7 @@ void SampleData::clear() noexcept
     loopType_ = 0;
     hasSmplLoop_ = false;
     numMipLevels_ = 0;
+    normalizeGain_ = 1.0f;
 
     for (int m = 0; m < kMaxMipLevels; ++m)
     {
@@ -176,17 +177,32 @@ std::vector<SampleData::Onset> SampleData::detectOnsets (int maxOnsets) const
     const int64_t blocks = numFrames_ / hop;
     if (blocks < 4)
         return out;
+    const bool stereo = numChannels_ == 2 && rightData_[0].size() >= static_cast<size_t> (numFrames_);
+    const float* const pL = leftData_[0].data();
+    const float* const pR = stereo ? rightData_[0].data() : nullptr;
+    const double invHop = 1.0 / static_cast<double> (hop);
     std::vector<float> env (static_cast<size_t> (blocks), 0.0f);
     for (int64_t b = 0; b < blocks; ++b)
     {
         double sum = 0.0;
-        for (int64_t i = b * hop; i < (b + 1) * hop; ++i)
+        const int64_t start = b * hop, end = start + hop;
+        if (stereo)
         {
-            const double l = leftData_[0][static_cast<size_t> (i)];
-            const double r = (numChannels_ == 2 && ! rightData_[0].empty()) ? rightData_[0][static_cast<size_t> (i)] : l;
-            sum += 0.5 * (l * l + r * r);
+            for (int64_t i = start; i < end; ++i)
+            {
+                const double l = pL[i], r = pR[i];
+                sum += 0.5 * (l * l + r * r);
+            }
         }
-        env[static_cast<size_t> (b)] = static_cast<float> (std::sqrt (sum / static_cast<double> (hop)));
+        else
+        {
+            for (int64_t i = start; i < end; ++i)
+            {
+                const double l = pL[i];
+                sum += l * l;
+            }
+        }
+        env[static_cast<size_t> (b)] = static_cast<float> (std::sqrt (sum * invHop));
     }
     // rise of the envelope against the mean of the previous 10 blocks (20 ms)
     std::vector<float> rise (static_cast<size_t> (blocks), 0.0f);
@@ -234,32 +250,40 @@ void SampleData::buildMipLevels()
     if (leftData_[0].empty())
         return;
 
+    const bool stereo = numChannels_ == 2;
     float peak = 0.0f;
     for (float v : leftData_[0])
         peak = std::max (peak, std::fabs (v));
-    for (float v : rightData_[0])
-        peak = std::max (peak, std::fabs (v));
+    if (stereo)
+        for (float v : rightData_[0])
+            peak = std::max (peak, std::fabs (v));
     normalizeGain_ = peak > 1.0e-9f ? 1.0f / peak : 1.0f;
 
-    // Design a 101-tap Kaiser low-pass filter with cutoff at 0.42 * pi and beta = 8.0
+    // 101-tap symmetric Kaiser low-pass filter (cutoff 0.42 * pi, beta = 8.0), computed once statically.
     constexpr int kTaps = 101;
     constexpr int kM = (kTaps - 1) / 2;
-    constexpr double kBeta = 8.0;
-    const double i0Beta = besselI0 (kBeta);
-
-    double h[kTaps];
-    double sumH = 0.0;
-    for (int k = 0; k < kTaps; ++k)
+    static const struct Kaiser101
     {
-        const double d = static_cast<double> (k - kM);
-        const double sinc = (d == 0.0) ? 0.42 : std::sin (0.42 * kPi * d) / (kPi * d);
-        const double arg = 1.0 - (d / static_cast<double> (kM)) * (d / static_cast<double> (kM));
-        const double win = (arg >= 0.0) ? besselI0 (kBeta * std::sqrt (arg)) / i0Beta : 0.0;
-        h[k] = sinc * win;
-        sumH += h[k];
-    }
-    for (int k = 0; k < kTaps; ++k)
-        h[k] /= sumH;
+        double h[kTaps];
+        Kaiser101() noexcept
+        {
+            constexpr double kBeta = 8.0;
+            const double i0Beta = besselI0 (kBeta);
+            double sumH = 0.0;
+            for (int k = 0; k < kTaps; ++k)
+            {
+                const double d = static_cast<double> (k - kM);
+                const double sinc = (d == 0.0) ? 0.42 : std::sin (0.42 * kPi * d) / (kPi * d);
+                const double arg = 1.0 - (d / static_cast<double> (kM)) * (d / static_cast<double> (kM));
+                const double win = (arg >= 0.0) ? besselI0 (kBeta * std::sqrt (arg)) / i0Beta : 0.0;
+                h[k] = sinc * win;
+                sumH += h[k];
+            }
+            for (int k = 0; k < kTaps; ++k)
+                h[k] /= sumH;
+        }
+    } kFilter;
+    const double* const h = kFilter.h;
 
     for (int m = 1; m < kMaxMipLevels; ++m)
     {
@@ -273,21 +297,69 @@ void SampleData::buildMipLevels()
         auto& outL = leftData_[m];
         auto& outR = rightData_[m];
         outL.resize (static_cast<size_t> (outFrames));
-        outR.resize (static_cast<size_t> (outFrames));
+        const float* const pL = parentL.data();
+        float* const oL = outL.data();
 
-        for (int64_t j = 0; j < outFrames; ++j)
+        // Mono samples share leftData_[m] in updateViews(): skip redundant right-channel allocation & convolution.
+        if (stereo)
         {
-            const int64_t c = 2 * j;
-            double sumL = 0.0;
-            double sumR = 0.0;
-            for (int k = 0; k < kTaps; ++k)
+            outR.resize (static_cast<size_t> (outFrames));
+            const float* const pR = parentR.data();
+            float* const oR = outR.data();
+            for (int64_t j = 0; j < outFrames; ++j)
             {
-                const int64_t idx = std::max<int64_t> (0, std::min<int64_t> (pFrames - 1, c + k - kM));
-                sumL += h[k] * static_cast<double> (parentL[static_cast<size_t> (idx)]);
-                sumR += h[k] * static_cast<double> (parentR[static_cast<size_t> (idx)]);
+                const int64_t c = 2 * j;
+                double sumL, sumR;
+                if (c >= kM && c + kM < pFrames)
+                {
+                    sumL = h[kM] * static_cast<double> (pL[c]);
+                    sumR = h[kM] * static_cast<double> (pR[c]);
+                    for (int k = 0; k < kM; ++k)
+                    {
+                        const double hk = h[k];
+                        const int64_t lo = c - kM + k, hi = c + kM - k;
+                        sumL += hk * (static_cast<double> (pL[lo]) + static_cast<double> (pL[hi]));
+                        sumR += hk * (static_cast<double> (pR[lo]) + static_cast<double> (pR[hi]));
+                    }
+                }
+                else
+                {
+                    sumL = sumR = 0.0;
+                    for (int k = 0; k < kTaps; ++k)
+                    {
+                        const int64_t idx = std::max<int64_t> (0, std::min<int64_t> (pFrames - 1, c + k - kM));
+                        sumL += h[k] * static_cast<double> (pL[idx]);
+                        sumR += h[k] * static_cast<double> (pR[idx]);
+                    }
+                }
+                oL[j] = sanitizeFloat (static_cast<float> (sumL));
+                oR[j] = sanitizeFloat (static_cast<float> (sumR));
             }
-            outL[static_cast<size_t> (j)] = sanitizeFloat (static_cast<float> (sumL));
-            outR[static_cast<size_t> (j)] = sanitizeFloat (static_cast<float> (sumR));
+        }
+        else
+        {
+            outR.clear();
+            for (int64_t j = 0; j < outFrames; ++j)
+            {
+                const int64_t c = 2 * j;
+                double sumL;
+                if (c >= kM && c + kM < pFrames)
+                {
+                    sumL = h[kM] * static_cast<double> (pL[c]);
+                    for (int k = 0; k < kM; ++k)
+                        sumL += h[k] * (static_cast<double> (pL[c - kM + k]) + static_cast<double> (pL[c + kM - k]));
+                }
+                else
+                {
+                    sumL = 0.0;
+                    for (int k = 0; k < kTaps; ++k)
+                    {
+                        const int64_t idx = std::max<int64_t> (0, std::min<int64_t> (pFrames - 1, c + k - kM));
+                        sumL += h[k] * static_cast<double> (pL[idx]);
+                    }
+                }
+                oL[j] = sanitizeFloat (static_cast<float> (sumL));
+            }
         }
 
         ++numMipLevels_;

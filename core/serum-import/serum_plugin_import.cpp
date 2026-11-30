@@ -15,6 +15,7 @@ namespace fs = std::filesystem;
 
 bool SerumFolderResolver::read (const std::string& area, const std::string& relPath, std::vector<uint8_t>& bytes)
 {
+    if (root_.empty()) return false;
     std::string sub;
     if (area == "Tables") sub = "Tables";
     else if (area == "Samples") sub = "Samples";
@@ -31,6 +32,7 @@ bool SerumFolderResolver::read (const std::string& area, const std::string& relP
         {
             if (c.empty() || c == ".") return true;
             if (c == "..") { if (parts.empty()) return false; parts.pop_back(); return true; }
+            if (c.find (':') != std::string::npos || c.find ('\0') != std::string::npos) return false;
             parts.push_back (c);
             return true;
         };
@@ -51,11 +53,16 @@ bool SerumFolderResolver::read (const std::string& area, const std::string& relP
     std::error_code ec;
     const fs::path file = fs::path (root_) / rel;
     if (! fs::is_regular_file (file, ec)) return false;
-    if (fs::file_size (file, ec) > (512u << 20)) return false;
+    const auto sz = fs::file_size (file, ec);
+    if (ec || sz == 0 || sz > (512u << 20)) return false;
     std::ifstream in (file, std::ios::binary);
     if (! in) return false;
-    bytes.assign (std::istreambuf_iterator<char> (in), std::istreambuf_iterator<char>());
-    return ! bytes.empty();
+    bytes.resize (static_cast<size_t> (sz));
+    in.read (reinterpret_cast<char*> (bytes.data()), static_cast<std::streamsize> (sz));
+    const auto got = in.gcount();
+    if (got <= 0) { bytes.clear(); return false; }
+    bytes.resize (static_cast<size_t> (got));
+    return true;
 }
 
 std::string findSerumContentRoot (const std::string& filePath)
@@ -183,9 +190,9 @@ SerumPluginImport importSerumFileForPlugin (const std::string& fileName, const s
         PresetMeta meta = r.meta;
         if (meta.name.empty()) meta.name = stem;
         // the text goes through the same writer as every preset; the patch is read back from it, so what the plugin loads is what the file holds
-        SerumImportResult asPreset = r;
-        asPreset.kind = SerumFileKind::preset;
-        const std::string text = serializeSerumPreset (asPreset, meta, refs, r.impulses.empty() ? nullptr : &impulseRef);
+        // Mutate r.kind in place (out.kind is already latched above) instead of deep-copying tens of MB of decoded WAV buffers & report entries.
+        r.kind = SerumFileKind::preset;
+        const std::string text = serializeSerumPreset (r, meta, refs, r.impulses.empty() ? nullptr : &impulseRef);
         PresetMeta loadedMeta;
         if (text.empty() || loadPreset (text.data(), text.size(), loadedMeta, out.values, out.content).status != LoadStatus::ok)
         {

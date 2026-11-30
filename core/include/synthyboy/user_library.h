@@ -7,6 +7,7 @@
 // line). The library stores and lists text; the formats belong to their users. Message thread.
 #pragma once
 
+#include <cstddef>
 #include <string>
 #include <vector>
 

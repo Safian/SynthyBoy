@@ -172,6 +172,8 @@ inline void readSampleStereo (const SampleView& sample, double pos, double stepR
 template <QualityTier Tier>
 inline float interpBlock (const float* buf, int numFrames, double pos, const float* table) noexcept
 {
+    if (buf == nullptr || numFrames <= 0)
+        return 0.0f;
     pos = std::max (0.0, std::min (static_cast<double> (numFrames - 1), pos));
     const int i = static_cast<int> (pos); // pos >= 0: the truncation is the floor
     const double frac = pos - static_cast<double> (i);
@@ -768,9 +770,14 @@ void SampleVoice::renderFrame (float& outL, float& outR, double rateMult) noexce
             {
                 if (lLen > 1.0)
                 {
+                    const double span = std::max (1.0, lLen - xLen);
                     playhead_ = lStart + xLen + (playhead_ - lEnd);
-                    while (playhead_ >= lEnd)
-                        playhead_ -= std::max (1.0, lLen - xLen);
+                    if (playhead_ >= lEnd)
+                    {
+                        playhead_ -= span;
+                        if (playhead_ >= lEnd)
+                            playhead_ -= std::floor ((playhead_ - lEnd) / span + 1.0) * span;
+                    }
                 }
                 else
                 {
@@ -914,19 +921,25 @@ void SampleVoice::renderBlockT (float* outLeft, float* outRight, int numFrames, 
 
     const auto& tables = SincTables::instance();
     const float* const table = Tier == QualityTier::low ? tables.low : (Tier == QualityTier::medium ? tables.med : tables.high);
-    // (the logarithm of the ratio and the pan gains are functions of values that rarely change from one block to the next: made again only when those change)
-    const double baseRatio = std::fabs (pitchRatio_ * speed_);
+    // (the logarithm of the ratio and the pan gains are functions of values that rarely change from one block to the next: made again only when those change;
+    // skipped when rateMod != nullptr because modulated calls select mip levels per sample in readSampleStereo)
+    const double stepBase = pitchRatio_ * speed_;
+    const double baseRatio = std::fabs (stepBase);
     double rho = 0.0;
-    if (sample_->numMipLevels > 1 && baseRatio > 1.0)
+    ReadPlan plan;
+    if (rateMod == nullptr)
     {
-        if (! (baseRatio == cachedLogKey_) || legacyCaches_)
+        if (sample_->numMipLevels > 1 && baseRatio > 1.0)
         {
-            cachedLog_ = std::log2 (baseRatio);
-            cachedLogKey_ = baseRatio;
+            if (! (baseRatio == cachedLogKey_) || legacyCaches_)
+            {
+                cachedLog_ = std::log2 (baseRatio);
+                cachedLogKey_ = baseRatio;
+            }
+            rho = cachedLog_;
         }
-        rho = cachedLog_;
+        plan = makePlan (*sample_, baseRatio, Tier, rho);
     }
-    const ReadPlan plan = makePlan (*sample_, baseRatio, Tier, rho);
 
     const LoopMode mode = params_.loopMode == LoopMode::tailed ? LoopMode::forward : params_.loopMode;
     const double xLen = (mode == LoopMode::forward && lLen > 2.0)
@@ -1186,7 +1199,7 @@ void SampleVoice::renderBlockT (float* outLeft, float* outRight, int numFrames, 
         }
 
         // Advance playhead
-        const double step = pitchRatio_ * speed_ * (rateMod != nullptr ? static_cast<double> (rateMod[i]) : 1.0) * direction_;
+        const double step = stepBase * (rateMod != nullptr ? static_cast<double> (rateMod[i]) : 1.0) * direction_;
         playhead_ += step;
         const double dir = step >= 0.0 ? 1.0 : -1.0;
 
@@ -1207,9 +1220,14 @@ void SampleVoice::renderBlockT (float* outLeft, float* outRight, int numFrames, 
                 {
                     if (lLen > 1.0)
                     {
+                        const double span = std::max (1.0, lLen - xLen);
                         playhead_ = lStart + xLen + (playhead_ - lEnd);
-                        while (playhead_ >= lEnd)
-                            playhead_ -= std::max (1.0, lLen - xLen);
+                        if (playhead_ >= lEnd)
+                        {
+                            playhead_ -= span;
+                            if (playhead_ >= lEnd)
+                                playhead_ -= std::floor ((playhead_ - lEnd) / span + 1.0) * span;
+                        }
                     }
                     else
                         active_ = false;

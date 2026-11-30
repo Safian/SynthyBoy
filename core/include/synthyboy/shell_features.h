@@ -47,11 +47,15 @@ public:
 
     /** Learn mode: the next learnable CC that arrives is mapped to this parameter. -1 (disarm) / an index outside the table disarms. */
     void armLearn (int paramIndex) noexcept;
-    void disarm() noexcept { armed.store (-1, std::memory_order_relaxed); }
+    void disarm() noexcept
+    {
+        if (armed.exchange (-1, std::memory_order_relaxed) != -1)
+            rev.fetch_add (1u, std::memory_order_release);
+    }
     int armedParam() const noexcept { return armed.load (std::memory_order_relaxed); }
 
     /** Bumped on every change of the table or of the learn state (the UI polls it to redraw). */
-    uint32_t revision() const noexcept { return rev.load (std::memory_order_relaxed); }
+    uint32_t revision() const noexcept { return rev.load (std::memory_order_acquire); }
 
     struct Hit
     {

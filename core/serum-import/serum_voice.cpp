@@ -1038,11 +1038,12 @@ void Importer::pzFilter (int pzNode, int params, const std::string& filter, bool
     };
     if (N (pzNode).type == cbor::Type::array)
     {
-        for (uint32_t q = 0; q < N (pzNode).count && q < 4; ++q)
-        {
-            PzSet set;
-            if (readSet (static_cast<int> (d.kids[N (pzNode).first + q]), set)) sets.push_back (set);
-        }
+        if (! N (pzNode).floatArray)
+            for (uint32_t q = 0; q < N (pzNode).count && q < 4; ++q)
+            {
+                PzSet set;
+                if (readSet (static_cast<int> (d.kids[N (pzNode).first + q]), set)) sets.push_back (set);
+            }
     }
     else
     {

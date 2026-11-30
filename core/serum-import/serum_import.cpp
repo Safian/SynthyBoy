@@ -332,8 +332,13 @@ void Importer::applyScope (std::initializer_list<const char*> scopes, int plain,
                         handled = applyRuleValue (*r, value, n, area, path + "/" + name);
                         if (handled) used[static_cast<size_t> (keyNode)] = 1;
                     }
-                    else if (r->conv != Conv::enumName)
-                        store (keyOf (r->key, n), convert (*r, num (value)));
+                    else if (r->conv != Conv::enumName && isNumber (value))
+                    {
+                        const std::string extraKey = keyOf (r->key, n);
+                        const int extraIdx = indexOf (extraKey);
+                        store (extraKey, convert (*r, num (value)));
+                        if (extraIdx >= 0) setByFile[static_cast<size_t> (extraIdx)] = 1; // prevent applyDefaults from overwriting secondary bands
+                    }
                 }
             if (! handled)
                 unmapped.push_back ({ name, value });
@@ -441,7 +446,7 @@ void Importer::runPreset()
 // ("Macros CC14-21" is the map of the factory presets that carry one), every other id is reported and left out.
 void Importer::midiMapSection (int arrayNode, const std::string& path)
 {
-    if (arrayNode < 0 || N (arrayNode).type != cbor::Type::array)
+    if (arrayNode < 0 || N (arrayNode).type != cbor::Type::array || N (arrayNode).floatArray)
         return;
     const cbor::Node& list = N (arrayNode);
     for (uint32_t k = 0; k < list.count; ++k)
@@ -619,6 +624,8 @@ void Importer::global()
             {
                 bool cl = false;
                 const double st = store ("master.bend_down_range", -v, &cl);
+                const int dnIdx = indexOf ("master.bend_down_range");
+                if (dnIdx >= 0) setByFile[static_cast<size_t> (dnIdx)] = 1;
                 done (cl ? ItemKind::approximated : ItemKind::imported, cl ? Reason::clamped : Reason::exact, "master.bend_down_range", fmt (st), "");
             }
             else if (u.name == "kParamMonoToggle")
@@ -655,9 +662,12 @@ void Importer::global()
             else if (u.name == "kParamPolyCount") {}
         }
     }
-    // absent Serum defaults of the voice settings
-    if (! setByFile[static_cast<size_t> (indexOf ("master.bend_range"))]) store ("master.bend_range", 2), store ("master.bend_down_range", 2);
-    store ("master.bend_down_link", [&] { const int up = indexOf ("master.bend_range"), dn = indexOf ("master.bend_down_range"); return R.values.plain[up] == R.values.plain[dn] ? 1 : 0; }());
+    // absent Serum defaults of the voice settings (each bend direction defaults independently so kParamBendRangeDn alone is not clobbered)
+    const int bendUpIdx = indexOf ("master.bend_range"), bendDnIdx = indexOf ("master.bend_down_range");
+    if (bendUpIdx >= 0 && ! setByFile[static_cast<size_t> (bendUpIdx)]) store ("master.bend_range", 2);
+    if (bendDnIdx >= 0 && ! setByFile[static_cast<size_t> (bendDnIdx)]) store ("master.bend_down_range", 2);
+    if (bendUpIdx >= 0 && bendDnIdx >= 0)
+        store ("master.bend_down_link", R.values.plain[static_cast<size_t> (bendUpIdx)] == R.values.plain[static_cast<size_t> (bendDnIdx)] ? 1 : 0);
     dropUnmapped (um, "voice", path, "serum_feature_not_modelled");
     // MPE and tuning at the top level
     const int mpe = get (0, "mpeEnabled");

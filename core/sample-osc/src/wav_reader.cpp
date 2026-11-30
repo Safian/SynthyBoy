@@ -43,9 +43,9 @@ inline float readFloatLE (const uint8_t* p) noexcept
     return sanitizeFloat (v);
 }
 
-// GUID: 00000001-0000-0010-8000-00AA00389B71 (PCM) and 00000003-0000-0010-8000-00AA00389B71 (Float)
+// GUID tail (bytes 2..15 in LE) of 00000001-0000-0010-8000-00AA00389B71 (PCM) and 00000003-0000-0010-8000-00AA00389B71 (Float)
 constexpr uint8_t kSubFormatTail[14] = {
-    0x00, 0x00, 0x10, 0x00, 0x80, 0x00, 0x00, 0xAA, 0x00, 0x38, 0x9B, 0x71
+    0x00, 0x00, 0x00, 0x00, 0x10, 0x00, 0x80, 0x00, 0x00, 0xAA, 0x00, 0x38, 0x9B, 0x71
 };
 } // namespace
 
@@ -57,33 +57,52 @@ int parseRootNoteFromFilename (const char* filename, float* fineTune) noexcept
     if (filename == nullptr || filename[0] == '\0')
         return -1;
 
-    std::string s (filename);
+    // Allocation-free parsing (upholds noexcept).
+    const size_t totalLen = std::strlen (filename);
+    size_t start = 0;
+    for (size_t i = totalLen; i > 0; --i)
+    {
+        if (filename[i - 1] == '/' || filename[i - 1] == '\\')
+        {
+            start = i;
+            break;
+        }
+    }
 
-    // Strip path components
-    const auto lastSlash = s.find_last_of ("/\\");
-    if (lastSlash != std::string::npos)
-        s = s.substr (lastSlash + 1);
+    size_t end = totalLen;
+    for (size_t i = totalLen; i > start; --i)
+    {
+        if (filename[i - 1] == '.')
+        {
+            if (i - 1 > start && totalLen - (i - 1) <= 6)
+                end = i - 1;
+            break;
+        }
+    }
 
-    // Strip common audio extension
-    const auto lastDot = s.find_last_of ('.');
-    if (lastDot != std::string::npos && lastDot > 0 && s.size() - lastDot <= 6)
-        s = s.substr (0, lastDot);
+    while (end > start && std::isspace (static_cast<unsigned char> (filename[end - 1])))
+        --end;
 
-    // Trim trailing spaces
-    while (! s.empty() && std::isspace (static_cast<unsigned char> (s.back())))
-        s.pop_back();
-
-    if (s.empty())
+    if (end <= start)
         return -1;
 
     // Search backward for separator (space or underscore)
-    const auto lastSep = s.find_last_of (" _");
-    if (lastSep == std::string::npos || lastSep + 1 >= s.size())
+    size_t tokStart = end;
+    for (size_t i = end; i > start; --i)
+    {
+        if (filename[i - 1] == ' ' || filename[i - 1] == '_')
+        {
+            tokStart = i;
+            break;
+        }
+    }
+    if (tokStart >= end)
         return -1;
 
-    const std::string token = s.substr (lastSep + 1);
-    if (token.size() < 2 || token.size() > 5)
+    const size_t tokLen = end - tokStart;
+    if (tokLen < 2 || tokLen > 5)
         return -1;
+    const char* const token = filename + tokStart;
 
     // First char: note letter
     const char letter = static_cast<char> (std::toupper (static_cast<unsigned char> (token[0])));
@@ -113,7 +132,7 @@ int parseRootNoteFromFilename (const char* filename, float* fineTune) noexcept
         ++idx;
     }
 
-    if (idx >= token.size())
+    if (idx >= tokLen)
         return -1;
 
     // Parse octave integer (supports -2, -1, 0..9)
@@ -124,11 +143,11 @@ int parseRootNoteFromFilename (const char* filename, float* fineTune) noexcept
         ++idx;
     }
 
-    if (idx >= token.size() || ! std::isdigit (static_cast<unsigned char> (token[idx])))
+    if (idx >= tokLen || ! std::isdigit (static_cast<unsigned char> (token[idx])))
         return -1;
 
     int octave = 0;
-    while (idx < token.size())
+    while (idx < tokLen)
     {
         if (! std::isdigit (static_cast<unsigned char> (token[idx])))
             return -1;
@@ -198,7 +217,7 @@ bool readWavInfo (const void* data, size_t size, WavInfo& outInfo) noexcept
                 if (chunkSize >= 40)
                 {
                     const uint16_t subFormat = readU16LE (bytes + chunkDataOffset + 24);
-                    if (std::memcmp (bytes + chunkDataOffset + 26, kSubFormatTail, 12) == 0)
+                    if (std::memcmp (bytes + chunkDataOffset + 26, kSubFormatTail, sizeof (kSubFormatTail)) == 0)
                         formatTag = subFormat;
                 }
             }
@@ -260,10 +279,9 @@ bool readWavInfo (const void* data, size_t size, WavInfo& outInfo) noexcept
             }
         }
 
-        const size_t paddedSize = chunkSize + (chunkSize & 1u);
-        if (chunkDataOffset + paddedSize < offset)
-            break; // Overflow protection
-        offset = chunkDataOffset + paddedSize;
+        offset = chunkDataOffset + static_cast<size_t> (chunkSize);
+        if ((chunkSize & 1u) != 0u && offset < size)
+            ++offset;
     }
 
     if (! foundFmt || ! foundData || dataOffset <= 0)
@@ -316,8 +334,9 @@ bool readWav (const void* data, size_t size, std::vector<float>& left, std::vect
             break;
         }
 
-        const size_t paddedSize = chunkSize + (chunkSize & 1u);
-        offset = chunkDataOffset + paddedSize;
+        offset = chunkDataOffset + static_cast<size_t> (chunkSize);
+        if ((chunkSize & 1u) != 0u && offset < size)
+            ++offset;
     }
 
     if (dataOffset == 0 || dataOffset + dataSize > size)
@@ -338,45 +357,55 @@ bool readWav (const void* data, size_t size, std::vector<float>& left, std::vect
         right.resize (static_cast<size_t> (numFrames));
 
     const uint8_t* p = bytes + dataOffset;
+    float* const dstL = left.data();
+    float* const dstR = (channels == 2) ? right.data() : nullptr;
 
-    for (int64_t i = 0; i < numFrames; ++i)
+    // Hoist format/bit-depth dispatch outside the sample loop and multiply by exact power-of-two reciprocals.
+    if (formatTag == 1 && bits == 16)
     {
-        float samples[2] = { 0.0f, 0.0f };
-        for (int ch = 0; ch < channels; ++ch)
+        constexpr float kScale16 = 1.0f / 32768.0f;
+        for (int64_t i = 0; i < numFrames; ++i, p += bytesPerFrame)
         {
-            const uint8_t* sptr = p + ch * bytesPerSample;
-            if (formatTag == 1) // PCM integer
-            {
-                if (bits == 16)
-                {
-                    const int16_t v = static_cast<int16_t> (readU16LE (sptr));
-                    samples[ch] = static_cast<float> (v) / 32768.0f;
-                }
-                else if (bits == 24)
-                {
-                    int32_t v = static_cast<int32_t> (sptr[0] | (static_cast<uint32_t> (sptr[1]) << 8) | (static_cast<uint32_t> (sptr[2]) << 16));
-                    if (v & 0x800000)
-                        v |= static_cast<int32_t> (0xFF000000);
-                    samples[ch] = static_cast<float> (v) / 8388608.0f;
-                }
-                else if (bits == 32)
-                {
-                    const int32_t v = static_cast<int32_t> (readU32LE (sptr));
-                    samples[ch] = static_cast<float> (v) / 2147483648.0f;
-                }
-            }
-            else if (formatTag == 3) // IEEE Float
-            {
-                samples[ch] = readFloatLE (sptr);
-            }
-            samples[ch] = sanitizeFloat (samples[ch]);
+            dstL[i] = sanitizeFloat (static_cast<float> (static_cast<int16_t> (readU16LE (p))) * kScale16);
+            if (dstR != nullptr)
+                dstR[i] = sanitizeFloat (static_cast<float> (static_cast<int16_t> (readU16LE (p + 2))) * kScale16);
         }
-
-        left[static_cast<size_t> (i)] = samples[0];
-        if (channels == 2)
-            right[static_cast<size_t> (i)] = samples[1];
-
-        p += bytesPerFrame;
+    }
+    else if (formatTag == 1 && bits == 24)
+    {
+        constexpr float kScale24 = 1.0f / 8388608.0f;
+        auto read24 = [] (const uint8_t* sptr) noexcept -> float
+        {
+            uint32_t u = static_cast<uint32_t> (sptr[0]) | (static_cast<uint32_t> (sptr[1]) << 8) | (static_cast<uint32_t> (sptr[2]) << 16);
+            if ((u & 0x800000u) != 0u)
+                u |= 0xFF000000u;
+            return sanitizeFloat (static_cast<float> (static_cast<int32_t> (u)) * kScale24);
+        };
+        for (int64_t i = 0; i < numFrames; ++i, p += bytesPerFrame)
+        {
+            dstL[i] = read24 (p);
+            if (dstR != nullptr)
+                dstR[i] = read24 (p + 3);
+        }
+    }
+    else if (formatTag == 1 && bits == 32)
+    {
+        constexpr float kScale32 = 1.0f / 2147483648.0f;
+        for (int64_t i = 0; i < numFrames; ++i, p += bytesPerFrame)
+        {
+            dstL[i] = sanitizeFloat (static_cast<float> (static_cast<int32_t> (readU32LE (p))) * kScale32);
+            if (dstR != nullptr)
+                dstR[i] = sanitizeFloat (static_cast<float> (static_cast<int32_t> (readU32LE (p + 4))) * kScale32);
+        }
+    }
+    else if (formatTag == 3 && bits == 32)
+    {
+        for (int64_t i = 0; i < numFrames; ++i, p += bytesPerFrame)
+        {
+            dstL[i] = readFloatLE (p);
+            if (dstR != nullptr)
+                dstR[i] = readFloatLE (p + 4);
+        }
     }
 
     if (channels == 1)

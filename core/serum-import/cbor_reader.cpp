@@ -5,6 +5,7 @@
 // Definite lengths only (the Serum writer never emits indefinite ones; they are rejected). Numeric arrays are stored compactly. Depth and memory are bounded.
 #include <cmath>
 #include <cstring>
+#include <limits>
 
 #include "serum_internal.h"
 
@@ -88,7 +89,11 @@ struct Parser
         switch (major)
         {
             case 0: n.type = Type::integer; n.i = static_cast<int64_t> (arg); n.d = static_cast<double> (arg); break;
-            case 1: n.type = Type::integer; n.i = -1 - static_cast<int64_t> (arg); n.d = static_cast<double> (n.i); break;
+            case 1:
+                n.type = Type::integer;
+                n.i = (arg <= 0x7FFFFFFFFFFFFFFFull) ? (-1 - static_cast<int64_t> (arg)) : std::numeric_limits<int64_t>::min();
+                n.d = -1.0 - static_cast<double> (arg);
+                break;
             case 2:
             case 3:
             {
@@ -113,6 +118,8 @@ struct Parser
             {
                 n.type = Type::map;
                 if (arg > static_cast<uint64_t> (end - p) / 2) { fail (Status::malformed); return -1; }
+                // Charge kid storage before reserving/allocating to enforce maxWorkingBytes strictly.
+                if (! charge (static_cast<size_t> (arg) * 2 * sizeof (uint32_t))) return -1;
                 n.count = static_cast<uint32_t> (arg);
                 std::vector<uint32_t> tmp;
                 tmp.reserve (static_cast<size_t> (arg) * 2);
@@ -122,7 +129,6 @@ struct Parser
                     if (c < 0) return -1;
                     tmp.push_back (static_cast<uint32_t> (c));
                 }
-                if (! charge (tmp.size() * 4)) return -1;
                 n.first = static_cast<uint32_t> (doc.kids.size());
                 doc.kids.insert (doc.kids.end(), tmp.begin(), tmp.end());
                 break;
@@ -152,9 +158,10 @@ struct Parser
         std::vector<double> nums;
         const uint64_t count = n.count;
         uint64_t k = 0;
-        // fast path: numbers only
+        // fast path: numbers only (charge per element so a large numeric array cannot overshoot budget before charging)
         while (k < count && p < end && numericHead (*p))
         {
+            if (! charge (sizeof (double))) return false;
             int major, ai;
             uint64_t arg;
             if (! head (major, ai, arg)) return false;
@@ -167,15 +174,15 @@ struct Parser
         }
         if (k == count && count > 0)
         {
-            if (! charge (nums.size() * sizeof (double))) return false;
             n.floatArray = true;
             n.numFirst = static_cast<uint32_t> (doc.nums.size());
             doc.nums.insert (doc.nums.end(), nums.begin(), nums.end());
             return true;
         }
-        // mixed: the numbers read so far become integer / real nodes
+        // mixed: refund the double budget and charge kid indices + converted nodes upfront
+        budget += nums.size() * sizeof (double);
+        if (! charge (static_cast<size_t> (count) * sizeof (uint32_t) + nums.size() * sizeof (Node))) return false;
         tmp.reserve (static_cast<size_t> (count));
-        if (! charge (nums.size() * sizeof (Node))) return false;
         for (double d : nums)
         {
             Node e;
@@ -191,7 +198,6 @@ struct Parser
             if (c < 0) return false;
             tmp.push_back (static_cast<uint32_t> (c));
         }
-        if (! charge (tmp.size() * 4)) return false;
         n.first = static_cast<uint32_t> (doc.kids.size());
         doc.kids.insert (doc.kids.end(), tmp.begin(), tmp.end());
         return true;
@@ -204,6 +210,8 @@ Status parse (const uint8_t* data, size_t size, int maxDepth, size_t maxWorkingB
     try
     {
         out = Doc {};
+        if (data == nullptr || size == 0)
+            return Status::malformed;
         Parser ps { data, data + size, out, maxDepth, maxWorkingBytes };
         const long root = ps.item (0);
         if (root < 0) { out.errorOffset = static_cast<size_t> (ps.p - data); return ps.status == Status::ok ? Status::malformed : ps.status; }
@@ -218,6 +226,7 @@ Status parse (const uint8_t* data, size_t size, int maxDepth, size_t maxWorkingB
 
 std::string Doc::text (uint32_t node) const
 {
+    if (node >= nodes.size()) return {};
     const Node& n = nodes[node];
     if (n.type != Type::text) return {};
     return std::string (blob.data() + n.str, n.len);
@@ -225,12 +234,14 @@ std::string Doc::text (uint32_t node) const
 
 bool Doc::isText (uint32_t node, const char* s) const
 {
+    if (node >= nodes.size() || s == nullptr) return false;
     const Node& n = nodes[node];
     return n.type == Type::text && n.len == std::strlen (s) && std::memcmp (blob.data() + n.str, s, n.len) == 0;
 }
 
 int Doc::find (uint32_t map, const char* key) const noexcept
 {
+    if (map >= nodes.size() || key == nullptr) return -1;
     const Node& m = nodes[map];
     if (m.type != Type::map) return -1;
     int found = -1;
@@ -241,12 +252,14 @@ int Doc::find (uint32_t map, const char* key) const noexcept
 
 uint32_t Doc::arraySize (uint32_t node) const noexcept
 {
+    if (node >= nodes.size()) return 0;
     const Node& n = nodes[node];
     return n.type == Type::array ? n.count : 0;
 }
 
 double Doc::arrayNumber (uint32_t node, uint32_t k) const noexcept
 {
+    if (node >= nodes.size()) return 0.0;
     const Node& n = nodes[node];
     if (n.type != Type::array || k >= n.count) return 0.0;
     if (n.floatArray) return nums[n.numFirst + k];
@@ -255,6 +268,7 @@ double Doc::arrayNumber (uint32_t node, uint32_t k) const noexcept
 
 double Doc::number (uint32_t node, double fallback) const noexcept
 {
+    if (node >= nodes.size()) return fallback;
     const Node& n = nodes[node];
     return (n.type == Type::integer || n.type == Type::real) ? n.d : fallback;
 }

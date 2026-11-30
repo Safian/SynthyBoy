@@ -9,6 +9,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <map>
 #include <set>
 
@@ -71,10 +72,22 @@ double number (const std::string& text, double fallback) noexcept
     return end != text.c_str() && std::isfinite (v) ? v : fallback;
 }
 
+inline float flushDenormal (float x) noexcept
+{
+    constexpr float kTiny = 1.0e-18f;
+    uint32_t u, tiny;
+    std::memcpy (&u, &x, 4);
+    std::memcpy (&tiny, &kTiny, 4);
+    return ((u & 0x7fffffffu) - tiny < 0x7f800000u - tiny) ? x : 0.0f;
+}
+
 int noteOrNumber (const std::string& text, int fallback) noexcept
 {
     const int n = parseNoteName (text);
-    return n >= 0 ? n : (std::isfinite (number (text, -1.0)) && number (text, -1.0) >= 0.0 ? static_cast<int> (number (text, -1.0)) : fallback);
+    if (n >= 0)
+        return n;
+    const double v = number (text, -1.0);
+    return (v >= 0.0 && v <= 1.0e6) ? static_cast<int> (v) : fallback;
 }
 
 std::string normalisePath (std::string p)
@@ -185,20 +198,38 @@ Region regionFrom (const std::vector<const Opcodes*>& layers, const std::string&
 
 int parseNoteName (const std::string& text) noexcept
 {
-    const std::string t = lower (trim (text));
-    if (t.size() < 2 || t[0] < 'a' || t[0] > 'g')
+    // Allocation-free so noexcept is genuinely upheld.
+    size_t a = 0, b = text.size();
+    while (a < b && std::isspace (static_cast<unsigned char> (text[a]))) ++a;
+    while (b > a && std::isspace (static_cast<unsigned char> (text[b - 1]))) --b;
+    if (b - a < 2)
         return -1;
-    static const int base[7] = { 9, 11, 0, 2, 4, 5, 7 }; // a b c d e f g
-    int pc = base[t[0] - 'a'];
-    size_t i = 1;
-    if (i < t.size() && (t[i] == '#' || t[i] == 's')) { ++pc; ++i; }
-    else if (i < t.size() && t[i] == 'b') { --pc; ++i; }
-    if (i >= t.size())
+    const char c0 = static_cast<char> (std::tolower (static_cast<unsigned char> (text[a])));
+    if (c0 < 'a' || c0 > 'g')
         return -1;
-    char* end = nullptr;
-    const long octave = std::strtol (t.c_str() + i, &end, 10);
-    if (end == t.c_str() + i || *end != '\0')
+    static constexpr int base[7] = { 9, 11, 0, 2, 4, 5, 7 }; // a b c d e f g
+    int pc = base[c0 - 'a'];
+    size_t i = a + 1;
+    const char c1 = static_cast<char> (std::tolower (static_cast<unsigned char> (text[i])));
+    if (c1 == '#' || c1 == 's') { ++pc; ++i; }
+    else if (c1 == 'b') { --pc; ++i; }
+    if (i >= b)
         return -1;
+    bool neg = false;
+    if (text[i] == '-') { neg = true; ++i; }
+    else if (text[i] == '+') { ++i; }
+    if (i >= b || ! std::isdigit (static_cast<unsigned char> (text[i])))
+        return -1;
+    long octave = 0;
+    for (; i < b; ++i)
+    {
+        if (! std::isdigit (static_cast<unsigned char> (text[i])))
+            return -1;
+        if (octave < 1000)
+            octave = octave * 10 + (text[i] - '0');
+    }
+    if (neg)
+        octave = -octave;
     const long midi = (octave + 1) * 12 + pc;
     return midi >= 0 && midi <= 127 ? static_cast<int> (midi) : -1;
 }
@@ -299,8 +330,16 @@ SfzInstrument parseSfz (const std::string& rawText)
             valueEnd = scan;
             std::string value = trim (line.substr (nameEnd + 1, valueEnd - nameEnd - 1));
             for (const auto& d : defines)
+            {
+                if (d.first.empty())
+                    continue;
                 for (size_t at = value.find (d.first); at != std::string::npos; at = value.find (d.first, at + d.second.size()))
+                {
+                    if (value.size() + d.second.size() > 4096)
+                        break;
                     value.replace (at, d.first.size(), d.second);
+                }
+            }
             i = valueEnd;
             if (name == "default_path" && where == inControl) defaultPath = normalisePath (value);
             else if (name == "sw_default" && out.swDefault < 0) out.swDefault = noteOrNumber (value, -1);
@@ -378,7 +417,7 @@ std::string writeSfz (const SfzInstrument& instrument)
         out += "tune=" + num (r.tuneCents) + " transpose=" + std::to_string (r.transpose) + " volume=" + num (r.volumeDb) + " pan=" + num (r.pan * 100.0f) + "\n";
         out += "offset=" + std::to_string (r.offset) + " end=" + std::to_string (r.end) + "\n";
         static const char* const modes[] = { "no_loop", "one_shot", "loop_continuous", "loop_sustain" };
-        if (r.loopMode >= 0)
+        if (r.loopMode >= 0 && r.loopMode <= 3)
             out += std::string ("loop_mode=") + modes[r.loopMode] + "\n";
         if (r.loopStart >= 0) out += "loop_start=" + std::to_string (r.loopStart) + "\n";
         if (r.loopEnd >= 0) out += "loop_end=" + std::to_string (r.loopEnd) + "\n";
@@ -399,7 +438,7 @@ std::string writeSfz (const SfzInstrument& instrument)
         if (r.xfInLoKey >= 0 || r.xfInHiKey >= 0 || r.xfOutLoKey >= 0 || r.xfOutHiKey >= 0 || r.xfInLoVel >= 0 || r.xfInHiVel >= 0 || r.xfOutLoVel >= 0 || r.xfOutHiVel >= 0)
             out += "xfin_lokey=" + std::to_string (r.xfInLoKey) + " xfin_hikey=" + std::to_string (r.xfInHiKey) + " xfout_lokey=" + std::to_string (r.xfOutLoKey) + " xfout_hikey=" + std::to_string (r.xfOutHiKey)
                  + " xfin_lovel=" + std::to_string (r.xfInLoVel) + " xfin_hivel=" + std::to_string (r.xfInHiVel) + " xfout_lovel=" + std::to_string (r.xfOutLoVel) + " xfout_hivel=" + std::to_string (r.xfOutHiVel) + "\n";
-        if (r.filType > 0)
+        if (r.filType > 0 && r.filType <= 6)
         {
             static const char* const types[] = { "none", "lpf_1p", "lpf_2p", "hpf_1p", "hpf_2p", "bpf_2p", "brf_2p" };
             out += std::string ("fil_type=") + types[r.filType] + " cutoff=" + num (r.filCutoffHz) + " resonance=" + num (r.filResonanceDb) + " fil_keytrack=" + num (r.filKeytrackCents)
@@ -499,14 +538,16 @@ int Instrument::build (const SfzInstrument& sfz, const SampleReader& reader, int
         z.sample = sampleOf != loaded.end() ? sampleOf->second : (it != loaded.end() ? it->second : -1);
         if (z.sample >= 0)
         {
+            // Use z.region (not r) so over-budget fallback zones get the borrowed sample's offset/end/loop parameters.
+            const Region& zr = z.region;
             const sampleosc::SampleData& d = *samples_[static_cast<size_t> (z.sample)];
             const double frames = static_cast<double> (d.numFrames());
-            z.startFraction = static_cast<float> (std::min (1.0, static_cast<double> (r.offset) / frames));
-            z.endFraction = r.end > 0 ? static_cast<float> (std::min (1.0, static_cast<double> (r.end + 1) / frames)) : 1.0f;
+            z.startFraction = static_cast<float> (std::min (1.0, static_cast<double> (zr.offset) / frames));
+            z.endFraction = zr.end > 0 ? static_cast<float> (std::min (1.0, static_cast<double> (zr.end + 1) / frames)) : 1.0f;
             if (z.endFraction <= z.startFraction + 1.0e-6f)
                 z.endFraction = 1.0f;
-            int mode = r.loopMode;
-            int64_t ls = r.loopStart, le = r.loopEnd;
+            int mode = zr.loopMode;
+            int64_t ls = zr.loopStart, le = zr.loopEnd;
             if (mode < 0)
                 mode = d.hasSmplLoop() ? 2 : 0;
             if ((mode == 2 || mode == 3) && (ls < 0 || le < 0))
@@ -585,6 +626,8 @@ int Instrument::selectZones (int key, int velocity, float rand, uint32_t counter
 
 int Instrument::selectZonesOf (bool release, int key, int velocity, float rand, uint32_t counter, int switchKey, int* out, int maxOut) const noexcept
 {
+    if (out == nullptr || maxOut <= 0)
+        return 0;
     int n = 0;
     for (int i = 0; i < static_cast<int> (zones_.size()) && n < maxOut; ++i)
     {
@@ -624,12 +667,18 @@ void LayerVoice::enter (Stage stage, double seconds) noexcept
 {
     stage_ = stage;
     stageSamples_ = 0.0;
-    stageLength_ = std::max(0.0, seconds * rate_);
+    stageLength_ = std::max (0.0, seconds * rate_);
+    invStageLength_ = 1.0 / std::max (1.0, stageLength_);
 }
 
 void LayerVoice::noteOn (const Instrument& instrument, int zoneIndex, int key, int velocity, const EnvelopeSettings* envelope, float velTrackPercent, uint32_t startSequence,
                          sampleosc::QualityTier quality) noexcept
 {
+    if (zoneIndex < 0 || zoneIndex >= instrument.numZones())
+    {
+        active_ = false;
+        return;
+    }
     const Instrument::Zone& z = instrument.zone (zoneIndex);
     const sampleosc::SampleView* view = instrument.view (z.sample);
     if (view == nullptr)
@@ -685,12 +734,24 @@ void LayerVoice::noteOn (const Instrument& instrument, int zoneIndex, int key, i
     }
     const float track = (velTrackPercent >= 0.0f ? velTrackPercent : r.velTrack) * 0.01f;
     const float velocityGain = 1.0f - track + track * curve;
-    gain_ = std::pow (10.0f, (r.volumeDb + r.keyTrackDb * static_cast<float> (key - r.center)) / 20.0f) * std::max (0.0f, velocityGain) * instrument.crossfadeGain (zoneIndex, key, velocity);
+    const float gainDb = r.volumeDb + r.keyTrackDb * static_cast<float> (key - r.center);
+    const float dbGain = (gainDb == 0.0f) ? 1.0f : std::pow (10.0f, gainDb * 0.05f);
+    gain_ = dbGain * std::max (0.0f, velocityGain) * instrument.crossfadeGain (zoneIndex, key, velocity);
     setupFilter (r, key, velocity);
     pan_ = r.pan;
-    const float angle = (std::max (-1.0f, std::min (1.0f, pan_)) + 1.0f) * 0.78539816f;
-    panL_ = std::cos (angle) * 1.41421356f;
-    panR_ = std::sin (angle) * 1.41421356f;
+    if (pan_ == 0.0f)
+    {
+        static const float kCenterPanL = std::cos (0.78539816f) * 1.41421356f;
+        static const float kCenterPanR = std::sin (0.78539816f) * 1.41421356f;
+        panL_ = kCenterPanL;
+        panR_ = kCenterPanR;
+    }
+    else
+    {
+        const float angle = (std::max (-1.0f, std::min (1.0f, pan_)) + 1.0f) * 0.78539816f;
+        panL_ = std::cos (angle) * 1.41421356f;
+        panR_ = std::sin (angle) * 1.41421356f;
+    }
 
     // the envelope: the override, or the SFZ's (a zone without ampeg_* plays at once and releases in 3 ms)
     if (envelope != nullptr)
@@ -728,8 +789,9 @@ void LayerVoice::setupFilter (const Region& r, int key, int velocity) noexcept
     fzl_[0] = fzl_[1] = fzr_[0] = fzr_[1] = 0.0f;
     if (r.filType <= 0 || r.filCutoffHz <= 0.0f)
         return;
-    const double cents = static_cast<double> (r.filKeytrackCents) * (key - r.filKeycenter) + static_cast<double> (r.filVeltrackCents) * velocity / 127.0;
-    const double cutoff = std::min (0.45 * rate_, std::max (10.0, static_cast<double> (r.filCutoffHz) * std::pow (2.0, cents / 1200.0)));
+    const double cents = static_cast<double> (r.filKeytrackCents) * (key - r.filKeycenter) + static_cast<double> (r.filVeltrackCents) * velocity * (1.0 / 127.0);
+    const double trackedCutoff = (cents == 0.0) ? static_cast<double> (r.filCutoffHz) : static_cast<double> (r.filCutoffHz) * std::exp2 (cents * (1.0 / 1200.0));
+    const double cutoff = std::min (0.45 * rate_, std::max (10.0, trackedCutoff));
     if (r.filType == 1 || r.filType == 3)
     {
         const double g = std::tan (3.14159265358979323846 * cutoff / rate_);
@@ -740,7 +802,7 @@ void LayerVoice::setupFilter (const Region& r, int key, int velocity) noexcept
     }
     const double w0 = 6.283185307179586 * cutoff / rate_;
     const double cosw = std::cos (w0), sinw = std::sin (w0);
-    const double q = 0.70710678 * std::pow (10.0, std::max (0.0, static_cast<double> (r.filResonanceDb)) / 20.0);
+    const double q = (r.filResonanceDb <= 0.0f) ? 0.70710678 : (0.70710678 * std::pow (10.0, static_cast<double> (r.filResonanceDb) * 0.05));
     const double alpha = sinw / (2.0 * q);
     double b0 = 1.0, b1 = 0.0, b2 = 0.0, a0 = 1.0, a1 = 0.0, a2 = 0.0;
     switch (r.filType)
@@ -770,95 +832,134 @@ void LayerVoice::noteOff (bool fast) noexcept
 
 void LayerVoice::processAdd (float* left, float* right, float* tmpLeft, float* tmpRight, int numFrames, float semitones, const float* rateMod, float gainLeft, float gainRight) noexcept
 {
-    if (! active_)
+    if (! active_ || numFrames <= 0)
         return;
     voice_.setSemitoneOffset (semitones + tuneSemitones_);
     voice_.setSpeedMultiplier (1.0);
     voice_.processModulated (tmpLeft, tmpRight, numFrames, rateMod);
     if (filType_ == 1)
+    {
+        const float a = fb0_;
+        float zl = fzl_[0], zr = fzr_[0];
         for (int i = 0; i < numFrames; ++i)
         {
             const float xl = tmpLeft[i], xr = tmpRight[i];
-            const float vl = (xl - fzl_[0]) * fb0_;
-            const float yl = vl + fzl_[0];
-            fzl_[0] = yl + vl;
-            const float vr = (xr - fzr_[0]) * fb0_;
-            const float yr = vr + fzr_[0];
-            fzr_[0] = yr + vr;
+            const float vl = (xl - zl) * a;
+            const float yl = vl + zl;
+            zl = yl + vl;
+            const float vr = (xr - zr) * a;
+            const float yr = vr + zr;
+            zr = yr + vr;
             tmpLeft[i] = yl;
             tmpRight[i] = yr;
         }
+        fzl_[0] = flushDenormal (zl);
+        fzr_[0] = flushDenormal (zr);
+    }
     else if (filType_ == 3)
+    {
+        const float a = fb0_;
+        float zl = fzl_[0], zr = fzr_[0];
         for (int i = 0; i < numFrames; ++i)
         {
             const float xl = tmpLeft[i], xr = tmpRight[i];
-            const float vl = (xl - fzl_[0]) * fb0_;
-            const float lpL = vl + fzl_[0];
-            fzl_[0] = lpL + vl;
-            const float yl = xl - lpL;
-            const float vr = (xr - fzr_[0]) * fb0_;
-            const float lpR = vr + fzr_[0];
-            fzr_[0] = lpR + vr;
-            const float yr = xr - lpR;
-            tmpLeft[i] = yl;
-            tmpRight[i] = yr;
+            const float vl = (xl - zl) * a;
+            const float lpL = vl + zl;
+            zl = lpL + vl;
+            const float vr = (xr - zr) * a;
+            const float lpR = vr + zr;
+            zr = lpR + vr;
+            tmpLeft[i] = xl - lpL;
+            tmpRight[i] = xr - lpR;
         }
+        fzl_[0] = flushDenormal (zl);
+        fzr_[0] = flushDenormal (zr);
+    }
     else if (filType_ > 0)
+    {
+        const float b0 = fb0_, b1 = fb1_, b2 = fb2_, a1 = fa1_, a2 = fa2_;
+        float zl0 = fzl_[0], zl1 = fzl_[1], zr0 = fzr_[0], zr1 = fzr_[1];
         for (int i = 0; i < numFrames; ++i)   // transposed direct form II
         {
             const float xl = tmpLeft[i], xr = tmpRight[i];
-            const float yl = fb0_ * xl + fzl_[0];
-            fzl_[0] = fb1_ * xl - fa1_ * yl + fzl_[1];
-            fzl_[1] = fb2_ * xl - fa2_ * yl;
-            const float yr = fb0_ * xr + fzr_[0];
-            fzr_[0] = fb1_ * xr - fa1_ * yr + fzr_[1];
-            fzr_[1] = fb2_ * xr - fa2_ * yr;
+            const float yl = b0 * xl + zl0;
+            zl0 = b1 * xl - a1 * yl + zl1;
+            zl1 = b2 * xl - a2 * yl;
+            const float yr = b0 * xr + zr0;
+            zr0 = b1 * xr - a1 * yr + zr1;
+            zr1 = b2 * xr - a2 * yr;
             tmpLeft[i] = yl;
             tmpRight[i] = yr;
         }
-    for (int i = 0; i < numFrames; ++i)
+        fzl_[0] = flushDenormal (zl0);
+        fzl_[1] = flushDenormal (zl1);
+        fzr_[0] = flushDenormal (zr0);
+        fzr_[1] = flushDenormal (zr1);
+    }
+
+    const float scaleL = gain_ * panL_ * gainLeft;
+    const float scaleR = gain_ * panR_ * gainRight;
+    if (stage_ == Stage::sustain)
     {
-        // advance the envelope one sample
-        switch (stage_)
+        level_ = env_.sustain;
+        const float gL = level_ * scaleL;
+        const float gR = level_ * scaleR;
+        for (int i = 0; i < numFrames; ++i)
         {
-            case Stage::delay:
-                level_ = 0.0f;
-                if (++stageSamples_ >= stageLength_)
-                {
-                    if (env_.attack > 0.0f) enter (Stage::attack, env_.attack);
-                    else { level_ = 1.0f; enter (Stage::hold, env_.hold); }
-                }
-                break;
-            case Stage::attack:
-                level_ = static_cast<float> (std::min (1.0, ++stageSamples_ / std::max (1.0, stageLength_)));
-                if (stageSamples_ >= stageLength_) enter (Stage::hold, env_.hold);
-                break;
-            case Stage::hold:
-                level_ = 1.0f;
-                if (stageLength_ <= 0.0 || ++stageSamples_ >= stageLength_)
-                {
-                    if (env_.decay > 0.0f && env_.sustain < 1.0f) enter (Stage::decay, env_.decay);
-                    else { level_ = env_.sustain; stage_ = Stage::sustain; }
-                }
-                break;
-            case Stage::decay:
-                level_ = 1.0f + (env_.sustain - 1.0f) * static_cast<float> (std::min (1.0, ++stageSamples_ / std::max (1.0, stageLength_)));
-                if (stageSamples_ >= stageLength_) { level_ = env_.sustain; stage_ = Stage::sustain; }
-                break;
-            case Stage::sustain:
-                level_ = env_.sustain;
-                break;
-            case Stage::release:
-                level_ = releaseFrom_ * static_cast<float> (std::max (0.0, 1.0 - ++stageSamples_ / std::max (1.0, stageLength_)));
-                if (stageSamples_ >= stageLength_) { level_ = 0.0f; stage_ = Stage::done; }
-                break;
-            case Stage::done:
-                level_ = 0.0f;
+            left[i] += tmpLeft[i] * gL;
+            right[i] += tmpRight[i] * gR;
+        }
+    }
+    else if (stage_ != Stage::done)
+    {
+        for (int i = 0; i < numFrames; ++i)
+        {
+            // advance the envelope one sample (uses precomputed invStageLength_ instead of per-sample double division)
+            switch (stage_)
+            {
+                case Stage::delay:
+                    level_ = 0.0f;
+                    if (++stageSamples_ >= stageLength_)
+                    {
+                        if (env_.attack > 0.0f) enter (Stage::attack, env_.attack);
+                        else { level_ = 1.0f; enter (Stage::hold, env_.hold); }
+                    }
+                    break;
+                case Stage::attack:
+                    level_ = static_cast<float> (std::min (1.0, ++stageSamples_ * invStageLength_));
+                    if (stageSamples_ >= stageLength_) enter (Stage::hold, env_.hold);
+                    break;
+                case Stage::hold:
+                    level_ = 1.0f;
+                    if (stageLength_ <= 0.0 || ++stageSamples_ >= stageLength_)
+                    {
+                        if (env_.decay > 0.0f && env_.sustain < 1.0f) enter (Stage::decay, env_.decay);
+                        else { level_ = env_.sustain; stage_ = Stage::sustain; }
+                    }
+                    break;
+                case Stage::decay:
+                    level_ = 1.0f + (env_.sustain - 1.0f) * static_cast<float> (std::min (1.0, ++stageSamples_ * invStageLength_));
+                    if (stageSamples_ >= stageLength_) { level_ = env_.sustain; stage_ = Stage::sustain; }
+                    break;
+                case Stage::sustain:
+                    level_ = env_.sustain;
+                    break;
+                case Stage::release:
+                    level_ = releaseFrom_ * static_cast<float> (std::max (0.0, 1.0 - ++stageSamples_ * invStageLength_));
+                    if (stageSamples_ >= stageLength_) { level_ = 0.0f; stage_ = Stage::done; }
+                    break;
+                case Stage::done:
+                    level_ = 0.0f;
+                    break;
+            }
+            if (level_ != 0.0f)
+            {
+                left[i] += tmpLeft[i] * (level_ * scaleL);
+                right[i] += tmpRight[i] * (level_ * scaleR);
+            }
+            else if (stage_ == Stage::done)
                 break;
         }
-        const float g = level_ * gain_;
-        left[i] += tmpLeft[i] * g * panL_ * gainLeft;
-        right[i] += tmpRight[i] * g * panR_ * gainRight;
     }
     if (stage_ == Stage::done || ! voice_.isActive())
         active_ = false;

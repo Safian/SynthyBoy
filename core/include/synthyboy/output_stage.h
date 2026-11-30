@@ -180,13 +180,17 @@ public:
         const float tg = targetGain.load (std::memory_order_relaxed);
         minG = 1.0f;
         int i = 0;
+    if (! scalarOnly)
+    {
 #if SYNTHYBOY_OUT_NEON
-        if (! scalarOnly)
-            i = processLanes (l, r, n, tg);
+        i = processLanes (l, r, n, tg);
+#else
+        i = processSteadyScalar (l, r, n, tg);
 #endif
-        for (; i < n; ++i)
-            step (l, r, i, tg);
-        lastMinGain.store (minG, std::memory_order_relaxed);
+    }
+    for (; i < n; ++i)
+        step (l, r, i, tg);
+    lastMinGain.store (minG, std::memory_order_relaxed);
     }
 
 private:
@@ -292,19 +296,28 @@ private:
         return g;
     }
 
+    static uint32_t bitsOf (float c) noexcept
+    {
+        uint32_t u;
+        std::memcpy (&u, &c, 4);
+        return u;
+    }
+
+    /** Non-finite float -> +0.0f on the bit pattern (bit-identical to std::isfinite, avoids VFP flag stalls on ARMv7). */
+    static float finiteZero (float x) noexcept
+    {
+        return (bitsOf (x) & 0x7f800000u) != 0x7f800000u ? x : 0.0f;
+    }
+
     static float clip (float x, uint32_t& count) noexcept
     {
-        if (x > kCeiling)
-        {
-            ++count;
-            return kCeiling;
-        }
-        if (x < -kCeiling)
-        {
-            ++count;
-            return -kCeiling;
-        }
-        return x;
+        // Bit-pattern fast path (0x3f71adf9 == kCeiling): bit-identical for all 2^32 floats, avoids two VFP compares on every unclipped sample.
+        const uint32_t u = bitsOf (x);
+        const uint32_t mag = u & 0x7fffffffu;
+        if (mag <= bitsOf (kCeiling) || mag > 0x7f800000u)
+            return x;
+        ++count;
+        return (u >> 31) != 0u ? -kCeiling : kCeiling;
     }
 
     /** One sample: the reference loop body, also what the NEON form falls back to wherever its conditions do not hold.
@@ -317,27 +330,28 @@ private:
             if (std::fabs (curGain - tg) < 1e-6f * tg)
                 curGain = tg;
         }
-        float a = (l != nullptr) ? l[i] : 0.0f;
-        float b = (r != nullptr) ? r[i] : 0.0f;
-        if (! std::isfinite (a)) a = 0.0f;
-        if (! std::isfinite (b)) b = 0.0f;
-        a *= curGain;
-        b *= curGain;
-        if (! std::isfinite (a)) a = 0.0f;
-        if (! std::isfinite (b)) b = 0.0f;
+        float a = (l != nullptr) ? finiteZero (l[i]) * curGain : 0.0f;
+        float b = (r != nullptr) ? finiteZero (r[i]) * curGain : 0.0f;
+        if (curGain > 1.0f) // finite * (<= 1.0f) can never overflow to infinity
+        {
+            a = finiteZero (a);
+            b = finiteZero (b);
+        }
 
+        const int rd = (w - D) & kMask;
         dl[w] = a;
         dr[w] = b;
-        const int rd = (w - D) & kMask;
-        const float da = dl[rd], db = dr[rd];
         w = (w + 1) & kMask;
 
-        const float p = std::max (std::fabs (a), std::fabs (b));
+        // Bit-pattern ceiling test on finite a, b: avoids VFP flag stalls on the common idle path.
+        const uint32_t magA = bitsOf (a) & 0x7fffffffu;
+        const uint32_t magB = bitsOf (b) & 0x7fffffffu;
+        const uint32_t ceilBits = bitsOf (kCeiling);
         float g = 1.0f;
-        if (! idle || p > kCeiling)
+        if (! idle || magA > ceilBits || magB > ceilBits)
         {
             idle = false;
-            g = detect (p);
+            g = detect (std::max (std::fabs (a), std::fabs (b)));
         }
         lastG = g;
 
@@ -356,6 +370,7 @@ private:
         }
         else
         {
+            const float da = dl[rd], db = dr[rd]; // loaded only when the limited path contributes (skipped in default limiter-OFF mode)
             if (g < minG)
                 minG = g;
             float la = da, lb = db;
@@ -375,7 +390,7 @@ private:
                 ob = b + (lb - b) * mix;
                 if (target)
                 {
-                    uint32_t fadeClips = 0;   // the unlimited path in the crossfade towards ON is clipped: not a fault of the limiter
+                    uint32_t fadeClips = 0; // the unlimited path in the crossfade towards ON is clipped: not a fault of the limiter
                     oa = clip (oa, fadeClips);
                     ob = clip (ob, fadeClips);
                 }
@@ -386,21 +401,18 @@ private:
     }
 
 #if SYNTHYBOY_OUT_NEON
-    /** x with a non finite lane turned into +0, multiplied by g, and a result that overflowed to infinity turned into +0: the two isfinite tests and the multiply of step (), four samples
+    /** x with a non finite lane turned into +0, multiplied by g, and (when CheckOverflow) a result that overflowed to infinity turned into +0: the isfinite tests and multiply of step (), four samples
         at a time (integer compares on the bit patterns: GCC for 32 bit ARM has no NEON float compare). The multiply is always made, so flush-to-zero acts on it like on the scalar one. */
+    template <bool CheckOverflow>
     static float32x4_t finiteMul (float32x4_t x, float32x4_t g) noexcept
     {
         const uint32x4_t inf = vdupq_n_u32 (0x7f800000u), absMask = vdupq_n_u32 (0x7fffffffu);
         const uint32x4_t fin = vcltq_u32 (vandq_u32 (vreinterpretq_u32_f32 (x), absMask), inf);
         const float32x4_t y = vmulq_f32 (vreinterpretq_f32_u32 (vandq_u32 (vreinterpretq_u32_f32 (x), fin)), g);
+        if (! CheckOverflow)
+            return y;
         const uint32x4_t fin2 = vcltq_u32 (vandq_u32 (vreinterpretq_u32_f32 (y), absMask), inf);
         return vreinterpretq_f32_u32 (vandq_u32 (vreinterpretq_u32_f32 (y), fin2));
-    }
-    static uint32_t bitsOf (float c) noexcept
-    {
-        uint32_t u;
-        std::memcpy (&u, &c, 4);
-        return u;
     }
     /** The groups of four in the steady state: the make-up gain settled, no crossfade, the detector idle, no sample of the group above the ceiling (|x| <= kCeiling as an integer compare
         of the magnitude bits: the samples are finite here) and the four slots of the delay ring contiguous. There the output is the delayed samples (limiter on) or the gained ones (off)
@@ -410,37 +422,45 @@ private:
         int i = 0;
         const uint32x4_t absMask = vdupq_n_u32 (0x7fffffffu), c = vdupq_n_u32 (bitsOf (kCeiling));
         const float32x4_t zero = vdupq_n_f32 (0.0f);
+        const float32x4_t g = vdupq_n_f32 (tg);
+        const float onTarget = target ? 1.0f : 0.0f;
+        const bool canOverflow = tg > 1.0f;
+        const bool limOn = target;
+        bool steady = idle && curGain == tg && mix == onTarget;
         while (i < n)
         {
             const int rd = (w - D) & kMask;
-            if (i + 4 > n || ! idle || curGain != tg || mix != (target ? 1.0f : 0.0f) || w + 4 > kRing || rd + 4 > kRing)
+            if (i + 4 > n || ! steady || w + 4 > kRing || (limOn && rd + 4 > kRing))
             {
                 step (l, r, i, tg);
+                steady = idle && curGain == tg && mix == onTarget;
                 ++i;
                 continue;
             }
-            const float32x4_t g = vdupq_n_f32 (curGain);
-            const float32x4_t a = l != nullptr ? finiteMul (vld1q_f32 (l + i), g) : finiteMul (zero, g);
-            const float32x4_t b = r != nullptr ? finiteMul (vld1q_f32 (r + i), g) : finiteMul (zero, g);
-            const uint32x4_t under = vandq_u32 (vcleq_u32 (vandq_u32 (vreinterpretq_u32_f32 (a), absMask), c), vcleq_u32 (vandq_u32 (vreinterpretq_u32_f32 (b), absMask), c));
+            const float32x4_t a = l != nullptr ? (canOverflow ? finiteMul<true> (vld1q_f32 (l + i), g) : finiteMul<false> (vld1q_f32 (l + i), g)) : zero;
+            const float32x4_t b = r != nullptr ? (canOverflow ? finiteMul<true> (vld1q_f32 (r + i), g) : finiteMul<false> (vld1q_f32 (r + i), g)) : zero;
+            uint32x4_t under = vcleq_u32 (vandq_u32 (vreinterpretq_u32_f32 (a), absMask), c);
+            if (r != nullptr)
+                under = vandq_u32 (under, vcleq_u32 (vandq_u32 (vreinterpretq_u32_f32 (b), absMask), c));
             const uint32x2_t hh = vand_u32 (vget_low_u32 (under), vget_high_u32 (under));
             if ((vget_lane_u32 (hh, 0) & vget_lane_u32 (hh, 1)) == 0u)
             {
                 for (int k = 0; k < 4; ++k)
                     step (l, r, i + k, tg);
+                steady = idle && curGain == tg && mix == onTarget;
                 i += 4;
                 continue;
             }
             vst1q_f32 (dl + w, a);
             vst1q_f32 (dr + w, b);
-            const float32x4_t da = vld1q_f32 (dl + rd), db = vld1q_f32 (dr + rd);   // after the store: a look-ahead below 4 reads this group's own samples, as step () does
             w = (w + 4) & kMask;
             lastG = 1.0f;
             ++laneGroups;
-            if (mix == 1.0f)
+            if (limOn)
             {
-                if (l != nullptr) vst1q_f32 (l + i, da);
-                if (r != nullptr) vst1q_f32 (r + i, db);
+                // Loaded after the store: a look-ahead below 4 reads this group's own samples, as step () does; skipped completely when limiter is OFF.
+                if (l != nullptr) vst1q_f32 (l + i, vld1q_f32 (dl + rd));
+                if (r != nullptr) vst1q_f32 (r + i, vld1q_f32 (dr + rd));
             }
             else
             {
@@ -448,6 +468,52 @@ private:
                 if (r != nullptr) vst1q_f32 (r + i, b);
             }
             i += 4;
+        }
+        return i;
+    }
+#else
+    /** Steady-state scalar fast path (gain settled, no crossfade, detector idle, |sample| <= kCeiling): keeps ring index and gain in registers, bit-identical to step (). */
+    int processSteadyScalar (float* l, float* r, int n, float tg) noexcept
+    {
+        const float onTarget = target ? 1.0f : 0.0f;
+        if (! idle || curGain != tg || mix != onTarget)
+            return 0;
+        const bool limOn = target;
+        const bool canOverflow = tg > 1.0f;
+        const uint32_t ceilBits = bitsOf (kCeiling);
+        const int d = D;
+        int wp = w;
+        int i = 0;
+        for (; i < n; ++i)
+        {
+            float a = (l != nullptr) ? finiteZero (l[i]) * tg : 0.0f;
+            float b = (r != nullptr) ? finiteZero (r[i]) * tg : 0.0f;
+            if (canOverflow)
+            {
+                a = finiteZero (a);
+                b = finiteZero (b);
+            }
+            if ((bitsOf (a) & 0x7fffffffu) > ceilBits || (bitsOf (b) & 0x7fffffffu) > ceilBits)
+                break;
+            dl[wp] = a;
+            dr[wp] = b;
+            if (limOn)
+            {
+                const int rd = (wp - d) & kMask;
+                if (l != nullptr) l[i] = dl[rd];
+                if (r != nullptr) r[i] = dr[rd];
+            }
+            else
+            {
+                if (l != nullptr) l[i] = a;
+                if (r != nullptr) r[i] = b;
+            }
+            wp = (wp + 1) & kMask;
+        }
+        if (i > 0)
+        {
+            w = wp;
+            lastG = 1.0f;
         }
         return i;
     }
