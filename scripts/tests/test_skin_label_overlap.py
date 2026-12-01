@@ -274,6 +274,33 @@ class TestSkinLabelOverlap(unittest.TestCase):
                 self.assertNotIn(entry["componentData"]["type"], ("nativeListModal", "oscNativeList", "modNative_list_1200x56"))
                 self.assertNotIn("Parameter 3556", json.dumps(entry))
 
+    def test_source_popup_is_a_copy_titled_source_and_named_by_the_merged_openers(self):
+        # The ONE oscillator source list (TYPE and SOURCE merged) opens `nativeListOverlaySource`: the same popup, only the MenuOverlay handle is
+        # `WithName[SOURCE]/Parameter 3871` (XL, 2026-12-01: the host title bar shows SOURCE, a tap beside still closes). Every other list keeps `nativeListOverlay` (SELECT).
+        findings = validator.Findings()
+        page = validator.load_skin_tui(ROOT / "skin" / "TUI.json", findings)
+        self.assertEqual(findings.errors, [])
+        defs = {d["key"]: d["value"] for d in page["pageData"]["componentDefinitions"]["localComponentDefinitions"]}
+        plain, source = defs["nativeListOverlay"], defs["nativeListOverlaySource"]
+        remap = lambda d: d["componentsData"][0]["handle remapping"]["map"]
+        self.assertEqual(remap(plain), [{"key": "Data", "value": "Parameter 3871"}])
+        self.assertEqual(remap(source), [{"key": "Data", "value": "WithName[SOURCE]/Parameter 3871"}])
+        # identical rows, pager, gates and handles: everything but the one remap value
+        strip = lambda d: json.loads(json.dumps(d).replace("WithName[SOURCE]/Parameter 3871", "Parameter 3871"))
+        self.assertEqual(strip(source), plain)
+
+        def opened_overlays(key):
+            return {a.get("additionalData") for a in defs[key]["actions"] if a.get("handler") == "Show Overlay"}
+        for key in ("playOscSourceTitled", "oscHeaderTable", "oscHeaderSource"):
+            self.assertEqual(opened_overlays(key), {"nativeListOverlaySource"}, key)
+            self.assertEqual([a["onAction"] for a in defs[key]["actions"] if a.get("handler") == "Show Overlay"], ["Mouse Down", "Enter Pressed"], key)
+        # no other opener names the source popup, and the wrappers of the Play opener open nothing themselves
+        users = sorted(k for k, v in defs.items() if k != "nativeListOverlaySource"
+                       and any(a.get("additionalData") == "nativeListOverlaySource" for a in v.get("actions", [])))
+        self.assertEqual(users, ["oscHeaderSource", "oscHeaderTable", "playOscSourceTitled"])
+        for key in ("NativeInactive playOscSourceTitled", "NativeActive playOscSourceTitled", "oscHeaderAbc"):
+            self.assertEqual(opened_overlays(key), set(), key)
+
     def test_validator_rejects_list_open_without_show_overlay(self):
         findings = validator.Findings()
         page = {
