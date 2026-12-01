@@ -30,6 +30,7 @@
 
 #include <sys/stat.h>
 
+#include "../host_popup_close.h"
 #include "../native_lfo_detail.h"
 #include "../native_lfo_editor.h"
 #include "../native_lfo_pick.h"
@@ -2800,12 +2801,18 @@ private:
             if (field == n::Source)
             {
                 if (index > 0)
+                {
                     setPointSource (index, v);
+                    hostpopup::requestClose();
+                }
             }
             else if (field == n::AddSourceChoice)
             {
                 if (index > 0)
+                {
                     addModulation (v, index);
+                    hostpopup::requestClose();
+                }
             }
             else if (field == n::Group)
                 pickGroup_ = index;
@@ -2814,7 +2821,10 @@ private:
                 const auto& choices = uibind::DestIndex::get().choices;
                 const auto group = static_cast<size_t> (field - n::FirstTarget);
                 if (group < choices.size() && index <= static_cast<int> (choices[group].size()))
+                {
                     addTarget (v, choices[group][static_cast<size_t> (index) - 1]);
+                    hostpopup::requestClose();
+                }
                 pickGroup_ = 0;
             }
             state = nativePickView (v, stack);

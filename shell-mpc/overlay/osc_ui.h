@@ -24,6 +24,7 @@
 #include <utility>
 #include <vector>
 
+#include "../host_popup_close.h"
 #include "../native_osc_controls.h"
 #include "../play_osc_native_contract.h"
 #include "../ui/choice_names.h"
@@ -844,7 +845,10 @@ public:
     {
         const PickResult result = pickRow (row, v);
         if (result == PickResult::Leaf)
+        {
             listData_.current = row;
+            hostpopup::requestClose();   // a final row (never a level, never a refused file): the host's popup closes (host_popup_close.h); also the standalone list page (kList below)
+        }
         return result;
     }
     /** The way up of the Play page's source list: one level up, the type list over the roots. false at the type list. */
@@ -2730,7 +2734,10 @@ private:
             fillModsSources();
         }
         else if (sel > 0)
+        {
             addModulation (v, sel);
+            hostpopup::requestClose();
+        }
     }
 
     /** The name of the file the type plays, "" when none is loaded. */

@@ -26,6 +26,7 @@
 #include "../core/engine-own/osc/content_set.h"
 #include "../core/engine-own/osc/wavetable_registry.h"
 #include "synthyboy/content_store.h"
+#include "host_popup_close.h"
 #include "synthyboy/engine.h"
 #include "synthyboy/events.h"
 #include "synthyboy/helper_thread_hook.h"
@@ -7606,7 +7607,10 @@ void PluginInstance::choiceListPoll (AEffect* e, double nowMsOverride)
             int current = 0;
             const uint32_t opened = session.signature();
             if (choiceItems (handle, *choiceCheck, current) && choiceCheck->signature() == opened)
+            {
                 applyChoiceSelection (e, handle, chosen);
+                synthyboy_mpc::hostpopup::requestClose();   // a final row: the host's popup closes (host_popup_close.h); every choice list of the plugin ends here (FX, filter, voice, mixer, tuning, osc, WARP, ...)
+            }
         }
         return;
     }

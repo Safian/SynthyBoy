@@ -48,6 +48,7 @@
 #include "renderer.h"
 #include "touch_input.h"
 #include "../safe_file.h"
+#include "../host_popup_close.h"
 #include "../write_files.h"
 #include "../startup_timing.h"
 #include "ui_stack.h"
@@ -365,6 +366,8 @@ public:
                 wait = guardRetry_.limit (wait, guardWatch_, guardWatchEpoch_);   // woken on the vblank timer ONLY while a guard is pending (counted); at rest the wait is the step's own
             if ((touchIn_ != nullptr || mouse_) && current_ >= 0 && isUiPage (current_) && activeSlot_ >= 0)
                 wait = std::min (wait, kTouchPollMs);   // the overlay pages are on screen: look at the touch screen often
+            if (popupTapDown_ || hostpopup::pending())
+                wait = std::min (wait, kPopupCloseStepMs);   // a closing tap waits for its time, or is held: the next step releases it
             tickMaxMs_ = std::max (tickMaxMs_, std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now() - tickStartedAt_).count());
             return wait;
         }
@@ -419,6 +422,7 @@ private:
             }
         }
         readTouch (nowMs);   // read now, delivered after the page check below (a touch is judged by the check of its own step)
+        serviceHostPopupClose();
         // a GPU picture is on the plane: the next scene goes FIRST, before any call that can wait for the display's locks (the page detection below reads the CRTC, which waits while the helper's
         // plane update holds them for a vblank): the scenes then come at the rhythm of the pace grid, whatever the rest of the step takes
         double early = 0.0;
@@ -1267,6 +1271,33 @@ private:
             touchIn_->poll ([this, nowMs] (const TouchEvent& ev) { if (! nativeTabTouch (ev, nowMs)) noteHostTouch (ev); });
     }
 
+    /** Closes the host's list popup after a leaf row was applied (host_popup_close.h): one tap beside the drawer injected into the touch screen's own node. A due request is acted on only while NO page of ours is
+        on screen (the popup hides it); with our page on screen the popup is closed already and the request is dropped: a tap is never injected onto a page. The release of the tap comes in a later step, about
+        hostpopup::kHoldMs after the press (no sleeping, no thread). */
+    void serviceHostPopupClose()
+    {
+        const long long now = hostpopup::steadyMs();
+        if (popupTapDown_)
+        {
+            if (now - popupTapAtMs_ >= hostpopup::kHoldMs && touchIn_ != nullptr)
+                touchIn_->injectTapUp();
+            if (now - popupTapAtMs_ >= hostpopup::kHoldMs || touchIn_ == nullptr)
+                popupTapDown_ = false;
+            return;
+        }
+        if (! hostpopup::takeDue (now))
+            return;
+        if (touchIn_ == nullptr || touchEligible())
+            return;   // our page is on screen: the popup is closed already (or nothing can be injected)
+        touchIn_->configure (presenter_.panelWidth(), presenter_.panelHeight(), rotation_);
+        if (touchIn_->injectTapDown (hostpopup::kTapX, hostpopup::kTapY))
+        {
+            popupTapDown_ = true;
+            popupTapAtMs_ = now;
+            ++popupCloseTaps_;
+        }
+    }
+
     /** Second part, after the page check of this step (current_ is what the check found, the one source of the touch and of the picture): the kept events go to the view on screen, or are the host's. A running
         finger gets the clock for the long press. */
     void deliverTouch (double nowMs)
@@ -1932,7 +1963,7 @@ private:
             std::lock_guard<std::mutex> g (mu_);
             const UiStack& u = activeSlot_ >= 0 ? ui_[activeSlot_] : ui_[0];
             o << "ui_state: " << (activeSlot_ < 0 || u.isMain() ? "main" : (u.level() == UiStack::Level::full ? "full" : "detail")) << "\nui_depth: " << (activeSlot_ < 0 ? 0 : u.depth())
-              << "\nui_auto_closes: " << uiAutoCloses_ << "\ngpu_clock_boost: " << (clock_.boosted() ? "yes" : "no") << "\ngpu_rate_stride: " << rateStride_ << "\ngpu_rate_source: " << rateSource_ << "\nui_look: " << look_ << "\nui_detail: " << ui::theme::D().name << "\nui_detail_source: " << detailSource_ << "\nui_detail_helper_render_ms: " << detailMeanMs_ << "\nqlink_panel: " << (keyEdge_ < PanelKey::kNoKey ? "yes" : "no") << "\nqlink_panel_changes: " << qlinkPanelChanges_ << "\nkey_active: " << (keyEdge_ < PanelKey::kNoKey ? "yes" : "no") << "\nkey_pixels: " << (PanelKey::kNoKey - keyEdge_) << "\nkey_reference_taken: " << keyReferences_ << "\nkey_reference_retakes: " << keyRetakes_ << "\nqlink_status_option: " << qlinkSettingText (qlinkOpt_.value()) << "\nkey_enabled: " << (qlinkOpt_.keyOn() ? "yes" : "no") << "\nqlink_status_option_reads: " << qlinkOpt_.reads() << " (of " << qlinkOpt_.polls() << " checks)\nkey_holds: " << keyHolds_ << "\nkey_blind_ticks: " << keyBlindTicks_ << "\nkey_cost_ms: " << (keyMeasures_ > 0 ? keyCostSum_ / static_cast<double> (keyMeasures_) : 0.0) << " (max " << keyCostMax_ << ")\nview_hides: " << viewHides_ << "\ntouch_input: " << (touchIn_ != nullptr ? "yes" : "no") << "\ntouch_events: " << touchEvents_ << "\ntouch_taken: " << touchTaken_ << "\nwheel_events: " << wheelEvents_ << "\nwheel_taken: " << wheelTaken_ << "\nmouse_input: " << (mouse_ ? "yes" : "no") << "\n" << (mouse_ ? mouse_->describe() : std::string()) << (touchIn_ != nullptr ? touchIn_->describe() : std::string());
+              << "\nui_auto_closes: " << uiAutoCloses_ << "\ngpu_clock_boost: " << (clock_.boosted() ? "yes" : "no") << "\ngpu_rate_stride: " << rateStride_ << "\ngpu_rate_source: " << rateSource_ << "\nui_look: " << look_ << "\nui_detail: " << ui::theme::D().name << "\nui_detail_source: " << detailSource_ << "\nui_detail_helper_render_ms: " << detailMeanMs_ << "\nqlink_panel: " << (keyEdge_ < PanelKey::kNoKey ? "yes" : "no") << "\nqlink_panel_changes: " << qlinkPanelChanges_ << "\nkey_active: " << (keyEdge_ < PanelKey::kNoKey ? "yes" : "no") << "\nkey_pixels: " << (PanelKey::kNoKey - keyEdge_) << "\nkey_reference_taken: " << keyReferences_ << "\nkey_reference_retakes: " << keyRetakes_ << "\nqlink_status_option: " << qlinkSettingText (qlinkOpt_.value()) << "\nkey_enabled: " << (qlinkOpt_.keyOn() ? "yes" : "no") << "\nqlink_status_option_reads: " << qlinkOpt_.reads() << " (of " << qlinkOpt_.polls() << " checks)\nkey_holds: " << keyHolds_ << "\nkey_blind_ticks: " << keyBlindTicks_ << "\nkey_cost_ms: " << (keyMeasures_ > 0 ? keyCostSum_ / static_cast<double> (keyMeasures_) : 0.0) << " (max " << keyCostMax_ << ")\nview_hides: " << viewHides_ << "\ntouch_input: " << (touchIn_ != nullptr ? "yes" : "no") << "\ntouch_events: " << touchEvents_ << "\ntouch_taken: " << touchTaken_ << "\npopup_close_taps: " << popupCloseTaps_ << "\nwheel_events: " << wheelEvents_ << "\nwheel_taken: " << wheelTaken_ << "\nmouse_input: " << (mouse_ ? "yes" : "no") << "\n" << (mouse_ ? mouse_->describe() : std::string()) << (touchIn_ != nullptr ? touchIn_->describe() : std::string());
         }
         o << "frames_last_second: " << (final_ ? 0u : framesLast_) << "\n";
         o << "frames_total: " << framesTotal() << "\n";
@@ -2071,6 +2102,10 @@ private:
     MarkerSpec backgrounds_[Detection::kMaxViews] {};
     Rect regions_[Detection::kMaxViews];
     ITouchInput* touchIn_ = nullptr;
+    bool popupTapDown_ = false;          // the tap that closes the host's list popup is down (released by serviceHostPopupClose)
+    long long popupTapAtMs_ = 0;         // hostpopup::steadyMs() of its press
+    unsigned popupCloseTaps_ = 0;
+    static constexpr double kPopupCloseStepMs = 20.0;
     std::unique_ptr<MouseRouter> mouse_;
     bool autoReduced_ = false, wasWhole_ = false;
     static constexpr double kKeySettleMs = 600.0, kKeyFreshMs = 250.0, kKeyQuietMs = 800.0, kKeyStaleMs = 300.0, kKeyStableMs = 250.0;   // the page must be whole and still this long before the reference is taken, the look at it this fresh, no knob write this lately
