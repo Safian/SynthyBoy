@@ -31,12 +31,12 @@ Scratchpad paths below are the session scratchpad
   node or of the idle sysex was found under `.hw-local/mpc-perf/xl-qlink-turn-2026-11-21/` (it holds only
   `pq.sh` and `shots/final-composed.png`) nor in `docs/`.
 - **An `LD_PRELOAD` shim (hwctl) could inject MIDI, but the host ignored CC ticks**: the shim exists
-  (`docs/MPC.md` line ~928, `docs/release/DEVICE-CHECKLIST.md` line 9: on the Key 61 `hwctl` / `stepq.py`
-  inject knob increments; the XL has no knob injector there). The "host ignored CC ticks" result on the XL
-  is HYPOTHESIS: no raw log was found in the evidence dirs searched.
-- **No path found for a plugin to change the host tab or page.** `docs/release/DEVICE-CHECKLIST.md` line 86
-  lists the `audioMaster` attempt as still `[OPEN]` (so "not found" = not tried / not found, not
-  "proven impossible"). Skin action strings present in the host: `SubTab/`, `CurrentSubTab`,
+  (`docs/MPC.md`: on the Key 61 `hwctl` / `stepq.py` inject knob increments; the XL has no knob
+  injector). The "host ignored CC ticks" result on the XL is HYPOTHESIS: no raw log was found in
+  the evidence dirs searched.
+- **No path found for a plugin to change the host tab or page.** The `audioMaster` attempt remains
+  unverified on a device (`docs/MPC.md` "Per the SDK documentation / not yet verified on the device";
+  so "not found" = not tried / not found, not "proven impossible"). Skin action strings present in the host: `SubTab/`, `CurrentSubTab`,
   `PageIndex/Set/`, `PageIndex ` (`$SP/MPC.strings` lines ~129700-129706). `SubTab/<n>` is only reached
   by a host touch (HYPOTHESIS: from skin behaviour; no script/plugin route seen). `PageIndex/Set/1,N` is
   the Q-Link bank selector (HYPOTHESIS: matches the skin generator's use, not re-checked on the device).
@@ -64,5 +64,5 @@ Opened sources: the XL and Key 61 project originals under `.hw-local/mpc-perf/xl
 
 ## Open questions
 
-- Does any `audioMaster` opcode switch tab / page (DEVICE-CHECKLIST line 86)?
+- Does any `audioMaster` opcode switch tab / page (unverified on hardware, see `docs/MPC.md`)?
 - Re-measure and keep a raw log for the XL rawmidi node and the CC-tick injection.
