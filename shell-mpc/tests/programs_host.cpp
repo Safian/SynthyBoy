@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cctype>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -25,6 +26,7 @@
 #include <string>
 #include <thread>
 #include <vector>
+#include "../host_param_map.h"
 
 static std::atomic<int> displayUpdates { 0 };
 static VstIntPtr hostCallback (AEffect*, VstInt32 opcode, VstInt32, VstIntPtr, void*, float)
@@ -65,7 +67,10 @@ static bool matches (AEffect* e, const synthyboy::ParamValues& want, const char*
     for (size_t i = 0; i < count; ++i)
     {
         const float expect = synthyboy::toNormalised (table[i], want.plain[i]);
-        const float got = e->getParameter (e, static_cast<VstInt32> (i));
+        const int host = synthyboy_mpc::hostmap::engineToHost (static_cast<int> (i));   // the host surface: the osc4.* engine parameters stand in the nine reused sub.* slots and the tail
+        if (host < 0)
+            continue;
+        const float got = e->getParameter (e, static_cast<VstInt32> (host));
         if (std::fabs (expect - got) > 1.0e-5f)
         {
             std::printf ("      %s: parameter %zu (%s): expected %.6f, plugin has %.6f\n", label, i, table[i].name, static_cast<double> (expect), static_cast<double> (got));
@@ -144,6 +149,10 @@ int main (int argc, char** argv)
             if (! load (index, values)) { std::printf ("      the test could not read preset %d\n", index); loaded = false; continue; }
             const int before = displayUpdates.load();
             select (e, index);
+            // With the overlay attached the host is told on the display thread's trailing edge (effSetProgram sets programNameRefreshDue, f45416652), without it at once: either way exactly one audioMasterUpdateDisplay per program change.
+            for (int waited = 0; waited < 4000 && displayUpdates.load() == before; waited += 20)
+                std::this_thread::sleep_for (std::chrono::milliseconds (20));
+            std::this_thread::sleep_for (std::chrono::milliseconds (1200));   // a second (late) update would land within the trailing edge
             once = once && displayUpdates.load() == before + 1;
             current = current && program (e) == index;
             loaded = loaded && matches (e, values, want[static_cast<size_t> (index - 1)].meta.name.c_str());
@@ -262,7 +271,10 @@ int main (int argc, char** argv)
                     synthyboy::ParamValues vm; load (onlyFirst, vm);
                     bool sound = true;
                     for (size_t i = 0; i < synthyboy::paramCount(); ++i)
-                        sound = sound && std::fabs (e2->getParameter (e2, static_cast<VstInt32> (i)) - synthyboy::toNormalised (synthyboy::paramTable()[i], vm.plain[i])) < 1.0e-5f;
+                    {
+                        const int host = synthyboy_mpc::hostmap::engineToHost (static_cast<int> (i));
+                        sound = sound && (host < 0 || std::fabs (e2->getParameter (e2, static_cast<VstInt32> (host)) - synthyboy::toNormalised (synthyboy::paramTable()[i], vm.plain[i])) < 1.0e-5f);
+                    }
                     check (sound, "... and its sound is the chunk's");
                 }
                 e2->dispatcher (e2, effMainsChanged, 0, 0, nullptr, 0.0f);

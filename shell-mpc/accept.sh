@@ -32,10 +32,17 @@ d = json.load(open(sys.argv[1])); p = json.load(open(sys.argv[2]))
 a = [x["name"] for x in d["params"]]; b = [x["name"] for x in p["params"]]
 b = subprocess.run([sys.argv[3]], input="\n".join(b) + "\n", capture_output=True, text=True, check=True).stdout.split("\n")[:-1]   # the names as the host gets them
 ok = True
-extra = ["LFO %d Cursor" % n for n in (1, 2, 3, 4)] + ["Spectrum %d" % n for n in range(1, 33)] + ["Pad Pressure", "Pad Pressure Amount"]   # SYNTHYBOY_MPC_LFO_LIVE and SYNTHYBOY_MPC_SPECTRUM (default ON): display-only parameters after the engine's list, then the two SYNTHYBOY_MPC_PAD_PRESSURE parameters
-if len(a) < p["count"] + len(extra) or a[p["count"]:p["count"] + len(extra)] != extra: print(f"param count {len(a)}: the {len(extra)} display parameters do not follow the {p['count']} engine parameters: {a[p['count']:]}"); ok = False   # (the overlay parameters come after them)
-for i, (x, y) in enumerate(zip(a, b)):
-    if x != y: print(f"param {i}: plugin '{x}' != docs '{y}'"); ok = False; break
+import re
+hm = open("shell-mpc/host_param_map.h").read()   # the host map: legacy engine positions, the nine inert sub.* slots that stand for osc4.* parameters, the display block, the appended tail
+legacy = int(re.search(r"kLegacyEngineHostCount = (\d+);", hm).group(1)); tail = int(re.search(r"kHostEngineTailBase == (\d+)", hm).group(1))
+reused = {int(m.group(1)) for m in re.finditer(r"\{ (\d+), \"sub\.[a-z0-9_]+\",\s+\"osc4\.[a-z0-9_]+\" \}", hm)}
+if p["count"] != legacy: print(f"docs/params.json has {p['count']} parameters, the host map keeps {legacy} legacy engine positions"); ok = False
+display = ["LFO %d Cursor" % n for n in (1, 2, 3, 4)] + ["Pad Pressure", "Pad Pressure Amount", "Overlay Instance"]   # the host indices after the legacy engine block (SYNTHYBOY_MPC_LFO_LIVE, SYNTHYBOY_MPC_PAD_PRESSURE; the Play, Q and native UI banks follow)
+if len(a) <= tail or a[legacy:legacy + len(display)] != display: print(f"param count {len(a)}: the display parameters do not follow the {legacy} legacy engine positions: {a[legacy:legacy + len(display) + 3]}"); ok = False
+for i in range(min(legacy, len(a))):   # the legacy positions carry the names of docs/params.json; a reused sub.* slot carries the name of its osc4.* parameter
+    if i in reused:
+        if not a[i].startswith("Osc 4"): print(f"param {i}: plugin '{a[i]}' is not the osc4.* parameter that stands for docs '{b[i]}'"); ok = False; break
+    elif a[i] != b[i]: print(f"param {i}: plugin '{a[i]}' != docs '{b[i]}'"); ok = False; break
 for k, v in (("name", "SynthyBoy"), ("vendor", "Safian"), ("uid", "SfSB"), ("isInstrument", True), ("numInputs", 0), ("numOutputs", 2)):
     if d.get(k) != v: print(f"{k}: {d.get(k)!r} != {v!r}"); ok = False
 if "Init" not in d.get("programs", []): print("no program named Init:", d.get("programs")); ok = False
