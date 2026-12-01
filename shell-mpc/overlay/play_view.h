@@ -643,7 +643,6 @@ private:
             data.allRowsOpenLevel = src.allRowsOpenLevel;
             data.rowOpensLevel = src.rowOpensLevel;
             data.markOpenRows = src.markOpenRows;
-            data.closePopupAfterLeaf = true;   // the merged source list takes part in the close-after-leaf probe
         }
         else
         {
@@ -659,8 +658,7 @@ private:
                 if (source)
                 {
                     // a type, category or folder row only moves between the levels (nothing is written); a final row wrote the type and the source and is the current row now
-                    if (osc_->chooseCompactSourceRow (row, io) == OscUi::PickResult::Leaf)
-                        list_.markLeafApplied();
+                    osc_->chooseCompactSourceRow (row, io);
                     const auto now = osc_->compactSourceList();
                     moved = now.items != src.items || now.count != src.count || header != (now.header != nullptr ? now.header : "");
                 }

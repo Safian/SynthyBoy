@@ -539,52 +539,6 @@ int main()
                && std::fabs (plugin->paramMirror[osc1Warp2].load() - 1.0f) < 1.0e-4f
                && hasAutomated (osc1Warp2) && hasAutomated (3410),
                "3410 oscDetail warp2.type applies row 1 while nativeOscDetail is suspended and keeps open");
-
-        // ---- PROBE kClosePopupAfterLeaf (2026-12-01): a screen list of the probe (the merged source list) reports "Choice List Open" (Parameter 3871) 1 while it is open, 0 after a final row, 1 again at the
-        // next gesture; the host is told at every change; a choice list session is not touched by it
-        {
-            auto publish = [&] (bool active, bool closes, bool leaf)
-            {
-                nu::liststate::State state;
-                state.active = active;
-                state.closesAfterLeaf = closes;
-                state.leafApplied = leaf;
-                const std::lock_guard<std::mutex> owner (plugin->choiceListMutex);
-                plugin->publishListState (state);
-            };
-            const int openHandle = cl::kOpenParameter;
-            plugin->choiceListClose();
-            runDisplayTick();
-            check (pluginGetParameter (&effect, openHandle) == 0.0f, "probe: no list, the open handle is 0");
-            publish (true, false, false);   // a screen list that does not take part (any other list): the handle stays 0 as before the probe
-            runDisplayTick();
-            check (pluginGetParameter (&effect, openHandle) == 0.0f, "probe: a screen list outside the probe keeps the open handle at 0");
-            automated.clear();
-            publish (true, true, false);
-            runDisplayTick();
-            check (pluginGetParameter (&effect, openHandle) == 1.0f && plugin->nativeUiValue (nu::kChoiceListOpen) == 1.0f && hasAutomated (openHandle),
-                   "probe: the source list open reports 1 and the host is told");
-            automated.clear();
-            publish (true, true, true);     // a final row was applied
-            runDisplayTick();
-            check (pluginGetParameter (&effect, openHandle) == 0.0f && hasAutomated (openHandle),
-                   "probe: after a final row the open handle is 0 and the host is told");
-            automated.clear();
-            publish (true, true, false);    // the next gesture (a level, a page, back, a row that opens a level): 1 again, so the rows keep working when the host stays open
-            runDisplayTick();
-            check (pluginGetParameter (&effect, openHandle) == 1.0f && hasAutomated (openHandle), "probe: the next gesture restores the open handle to 1");
-            automated.clear();
-            publish (true, true, true);
-            runDisplayTick();
-            publish (false, false, false);  // the list went away (the host closed the popup, or the owner closed it)
-            runDisplayTick();
-            check (pluginGetParameter (&effect, openHandle) == 0.0f, "probe: a list that is off the page reports 0");
-            // a choice list session keeps its own value 1 while it is open, whatever a screen list published
-            plugin->choiceListRequests.post (warp1Slot, 4.5e9);
-            runDisplayTick();
-            check (plugin->choiceSession->isOpen() && pluginGetParameter (&effect, openHandle) == 1.0f, "probe: a choice list reports 1 while it is open");
-            plugin->choiceListClose();
-        }
     }
     if (fails == 0)
         std::printf ("choice_list_host: all checks passed\n");

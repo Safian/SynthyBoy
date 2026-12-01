@@ -32,8 +32,6 @@ public:
         const uint8_t* rowOpensLevel = nullptr;
         /** true: the current row is marked also when it opens a level (the one SOURCE list marks the current type, category and folder on its way to the current table); false: only a final row carries the mark. */
         bool markOpenRows = false;
-        /** The list is the merged oscillator source list: it takes part in the close-after-leaf probe (nativeui::liststate::kClosePopupAfterLeaf). */
-        bool closePopupAfterLeaf = false;
     };
 
     /** Publishes the list and takes one gesture: onRow (index in the whole list), onBack (), onGroups () are called for it; returns true when a gesture was used (the owner may have changed its page). */
@@ -50,8 +48,6 @@ public:
         page.count = std::clamp (count - first_, 0, nb::kListRows);
         nativeui::liststate::State state;
         state.active = true;
-        state.closesAfterLeaf = data.closePopupAfterLeaf && nativeui::liststate::kClosePopupAfterLeaf;
-        state.leafApplied = state.closesAfterLeaf && leaf_;
         state.deeperLevel = data.headerBack;
         state.hasPrev = first_ > 0;
         state.hasNext = first_ + nb::kListRows < count;
@@ -96,7 +92,6 @@ public:
                 continue;
             // Bump serial_ so the next publish gets fresh cell codes while keeping layout 2 uninterrupted (the host popup stays open).
             serial_ = (serial_ + 1) % 8000;
-            leaf_ = false;   // every gesture is a move first: a final row says so again (markLeafApplied) from inside onRow
             if (field < nb::ListBack)
                 onRow (first_ + field - nb::ListRow);
             else if (field == nb::ListBack)
@@ -119,13 +114,10 @@ public:
         inst.setNativeListText (nullptr);
         inst.setNativeListState ({});
         published_ = false;
-        leaf_ = false;
     }
-    /** The row that onRow just handled was a final row (it wrote its value): the next publish reports State::leafApplied (the close-after-leaf probe). Call it from inside onRow only. */
-    void markLeafApplied() noexcept { leaf_ = true; }
 
     /** A new list (the first page again). */
-    void restart() noexcept { first_ = 0; leaf_ = false; }
+    void restart() noexcept { first_ = 0; }
     /** Shows the page that holds `row` (index in the whole list; < 0: the first page). The next publish clamps it to the list. */
     void showRow (int row) noexcept { first_ = row > 0 ? row - row % nativeui::modboard::kListRows : 0; }
 
@@ -133,7 +125,6 @@ private:
     int first_ = 0, serial_ = 0;
     uint32_t signature_ = 0;
     bool published_ = false;
-    bool leaf_ = false;   // the last gesture was a final row
 };
 
 }} // namespace synthyboy_mpc::overlay

@@ -237,19 +237,10 @@ constexpr int arrowBit (int row) noexcept { return row < modboard::kBaseRows ? k
 constexpr int currentBit (int row) noexcept { return row < modboard::kBaseRows ? kHandles + row : kMoreBits + (row - modboard::kBaseRows); }
 // Guard between ListOpen write and host blurring the primary FB for MenuOverlay (docs/dsp-knowledge/mpc-display.md: ~7.5x max 198.4 ms host commit gap).
 constexpr double kPopupOpenGuardMs = 1500.0;
-/** PROBE (2026-12-01, unmeasured): close the host popup after a LEAF of the merged oscillator source list. The hypothesis is that the host closes a MenuOverlay when the plugin changes the value of
-    its bound handle, "Choice List Open" (`Parameter 3871`), from 1 to 0 while the popup is open. true: while the source list is open the plugin reports 1 for that handle, and 0 from the update after a final
-    row (State::leafApplied) until the next gesture of the list (a level, a page, back: 1 again, so the rows keep working when the host does NOT close the popup). false: the handle is 1 only for the
-    choice lists (choiceListOpen), 0 for every screen list, as before the probe. The main thread flips this after the measurement on the XL (docs/dsp-knowledge/skin-host-behaviour.md, "Can the plugin close the list popup?"). */
-constexpr bool kClosePopupAfterLeaf = true;
 
 struct State
 {
     bool active = false;
-    /** The owner of this list takes part in the close-after-leaf probe (kClosePopupAfterLeaf): the handle 3871 is 1 while the list is on the page and `! leafApplied`. */
-    bool closesAfterLeaf = false;
-    /** The last gesture of the list was a final row that wrote its value; the next gesture (a level, a page, back, another row that opens a level) clears it. */
-    bool leafApplied = false;
     bool deeperLevel = false;
     bool hasPrev = false;
     bool hasNext = false;

@@ -1126,48 +1126,6 @@ int main()
             check (inst.listState.hasPrev && inst.listState.hasNext && inst.listState.rowCurrent[6] && ! inst.listState.rowCurrent[0] && ! inst.listState.rowOpensLevel[6],
                    "list cells: the list opens on the page of the current leaf (row 15 of 22 -> page 2, seventh row marked), a single level has no arrows");
         }
-        // the close-after-leaf PROBE (nativeui::liststate::kClosePopupAfterLeaf): the source list reports a final row once, the next gesture (a page, a level, back, a row) clears it
-        {
-            constexpr bool probe = synthyboy_mpc::nativeui::liststate::kClosePopupAfterLeaf;
-            NativeListCells cells;
-            std::array<const char*, 22> rows {};
-            rows.fill ("Row");
-            NativeListCells::Data d;
-            d.header = "TYPE";
-            d.items = rows.data();
-            d.count = 22;
-            d.closePopupAfterLeaf = true;
-            auto noop = [] {}; auto noopRow = [] (int) {};
-            cells.publish (inst, d, noopRow, noop, noop);
-            check (inst.listState.closesAfterLeaf == probe && ! inst.listState.leafApplied, "probe: the source list takes part and no final row yet");
-            inst.injectModBoardTap (nb::ListRow + 2);
-            cells.publish (inst, d, [&] (int) { cells.markLeafApplied(); }, noop, noop);
-            check (! inst.listState.leafApplied, "probe: the gesture that applied the final row is published at the next update");
-            cells.publish (inst, d, noopRow, noop, noop);
-            check (inst.listState.leafApplied == probe, "probe: after a final row the state says so");
-            cells.publish (inst, d, noopRow, noop, noop);
-            check (inst.listState.leafApplied == probe, "probe: it stays until the next gesture");
-            inst.injectModBoardTap (nb::ListNext);
-            cells.publish (inst, d, noopRow, noop, noop);
-            cells.publish (inst, d, noopRow, noop, noop);
-            check (! inst.listState.leafApplied && inst.listState.hasPrev, "probe: paging clears it (the open value is 1 again)");
-            inst.injectModBoardTap (nb::ListRow + 1);
-            cells.publish (inst, d, [&] (int) { cells.markLeafApplied(); }, noop, noop);
-            cells.publish (inst, d, noopRow, noop, noop);
-            check (inst.listState.leafApplied == probe, "probe: a final row on the next page reports again");
-            inst.injectModBoardTap (nb::ListRow + 0);
-            cells.publish (inst, d, noopRow, noop, noop);   // a row that only moves between levels (the owner does not mark it)
-            cells.publish (inst, d, noopRow, noop, noop);
-            check (! inst.listState.leafApplied, "probe: a row that opens a level clears it");
-            cells.hide (inst);
-            cells.publish (inst, d, noopRow, noop, noop);
-            check (! inst.listState.leafApplied, "probe: nothing stays after the list was hidden");
-            NativeListCells::Data other = d;
-            other.closePopupAfterLeaf = false;
-            cells.markLeafApplied();
-            cells.publish (inst, other, noopRow, noop, noop);
-            check (! inst.listState.closesAfterLeaf && ! inst.listState.leafApplied, "probe: another list never reports it");
-        }
         (void) nb::kListRows;
     }
     // ---- the wave views scale with the display (owner, 2026-11-29): the size of the display may change; everything drawn is a fraction of the plot rect (except the 56 px touch target and hairline widths)

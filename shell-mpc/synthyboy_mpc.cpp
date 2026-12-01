@@ -1829,16 +1829,12 @@ struct PluginInstance
             if (state.hasNext)
                 bits |= (1u << nativeui::liststate::kHasNext);
         }
-        // PROBE (nativeui::liststate::kClosePopupAfterLeaf): the open gate of a screen list that takes part is 1 while it is on the page and 0 after a final row, so the host may close its popup at the 1 -> 0 change.
-        const bool openGate = state.active && state.closesAfterLeaf && ! state.leafApplied;
-        const bool gateChanged = nativeScreenListOpenGate.exchange (openGate, std::memory_order_release) != openGate;
-        if (nativeListStateBits.exchange (bits, std::memory_order_release) != bits || gateChanged)
-            nativeModBoardDue.store (true, std::memory_order_release);   // the report of the cells also reports "Choice List Open" (nativeUiPoll), which the host is told about by reportNativeValue
+        if (nativeListStateBits.exchange (bits, std::memory_order_release) != bits)
+            nativeModBoardDue.store (true, std::memory_order_release);
     }
     void choiceListClose() noexcept;
     std::atomic<float> nativeMacroSubpage { 0.0f };   // exactly 0 on the cards page of the Macros tab, exactly 1 while its targets / list / keyboard page is open (the gate of the native base page)
     nativeui::nativetext::ListText nativeListText;    // the rows of the lists of the oscillator pages (the modulation picker's cells)
-    std::atomic<bool> nativeScreenListOpenGate { false };   // PROBE: "Choice List Open" for a screen list of the close-after-leaf probe: true while it is open and no final row was applied since the last gesture
     std::atomic<uint32_t> nativeListStateBits { 0 };  // 0/1 flags of the open list page (nativeui::liststate): row arrows, current flags, deeper level, has prev, has next
     nativeui::NativeCellBank<nativeui::kNoteMaskHandles> nativeNoteMask;   // the twelve notes of the transpose snap and the gate
     std::atomic<uint64_t> nativeNoteMaskPreset { 0 };
@@ -2065,7 +2061,7 @@ struct PluginInstance
         if (offset == nativeui::kTextEditKey || offset == nativeui::kPlayList || nativeui::isChoiceListOffset (offset))
             return 0.0f;
         if (offset == nativeui::kChoiceListOpen)
-            return choiceListOpen.load (std::memory_order_acquire) || nativeScreenListOpenGate.load (std::memory_order_acquire) ? 1.0f : 0.0f;
+            return choiceListOpen.load (std::memory_order_acquire) ? 1.0f : 0.0f;
         if (offset == nativeui::kTextEditText)
             return nativeTextEntryLines.value (1);
         if (nativeui::isNoteMaskOffset (offset))
