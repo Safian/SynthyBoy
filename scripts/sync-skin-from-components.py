@@ -8,7 +8,8 @@ Registry entry: {"name", "module", "builders": [function(skins_dir) -> {definiti
 "instances": [{"type": <definition key>, "expected": <module function(skin entry, index) -> the entry the component builds>, "in": ["skin/TUI.json"]}]}.
 "in" lists the skin files the hand-placed instances live in (read only; default: the target file).
 Builders write their pictures into the `skins_dir` they get; only pictures whose pixels differ are copied into skin/.
-Only the registered keys of `componentDefinitions.localComponentDefinitions` are replaced (same list position, appended when new); the file is
+Optional "transform": "<module function>(files)": runs once after every component was applied, on ALL skin/*.json files ({file name: data}); used by
+choice_list (one popup per title, the openers retyped). Only the registered keys of `componentDefinitions.localComponentDefinitions` are replaced (same list position, appended when new); the file is
 dumped with skin-format.py's own formatter, so every other byte stays. Instances placed by hand inside larger definitions are only checked.
 """
 import argparse
@@ -142,6 +143,8 @@ def main():
         for entry in registry["components"]:
             out = Path(tmp) / entry["name"]
             out.mkdir()
+            if not entry.get("builders"):
+                continue
             module, built = build(entry, out)
             target = skin_dir / Path(entry["target"]).name
             if target not in targets:
@@ -158,6 +161,13 @@ def main():
                 else:
                     shutil.copyfile(image, current)
                     wrote.append(image.name)
+    for entry in registry["components"]:
+        if "transform" not in entry:
+            continue
+        for path in sorted(skin_dir.glob("*.json")):
+            if path.name != "Q-Links.json" and path not in targets:
+                targets[path] = (path.read_text(encoding="utf-8"), load_skin(path))
+        getattr(importlib.import_module(entry["module"]), entry["transform"])({path.name: pair[1] for path, pair in targets.items()})
     for target, (before, data) in targets.items():
         after = text_of(data) + "\n"
         if after == before:

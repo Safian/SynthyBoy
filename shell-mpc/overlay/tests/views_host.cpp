@@ -964,7 +964,7 @@ int main()
         namespace nb = synthyboy_mpc::nativeui::modboard;
         FakeInstance inst;
         NativeListCells cells;
-        std::array<const char*, 22> items {};   // nine rows a page: three pages (9, 9, 4)
+        std::array<const char*, 22> items {};   // a flat list has no header row: ten items a page, three pages (10, 10, 2)
         for (int i = 0; i < 22; ++i) items[static_cast<size_t> (i)] = i == 0 ? "Basic \xe2\x96\xb6" : "Row";
         NativeListCells::Data catData;
         catData.header = "TEST";
@@ -979,6 +979,13 @@ int main()
         bool allArrows = true;
         for (int r = 0; r < nb::kListRows; ++r) allArrows = allArrows && inst.listState.rowOpensLevel[static_cast<size_t> (r)];
         check (allArrows, "category list reports arrow on every row");
+        {
+            // ten item rows on a flat page: the tenth row (Parameter 4060 / 4061) has its text, its choice cell and its gate
+            bool tenRows = inst.listPage.count == 10 && std::strcmp (inst.listPage.rows[9], "Row") == 0;
+            for (int r = 0; r < 10; ++r)
+                tenRows = tenRows && inst.modBoardFields[static_cast<size_t> (nb::ListRow + r)].target == nb::kChoiceBias + r && inst.modBoardFields[static_cast<size_t> (nb::ListRowGate + r)].target >= 0;
+            check (tenRows, "a flat list shows ten item rows from row 0 (no header row)");
+        }
 
         inst.injectModBoardTap (nb::ListNext);
         cells.publish (inst, catData, noopRow, noop, noop);
@@ -988,7 +995,8 @@ int main()
         inst.injectModBoardTap (nb::ListNext);
         cells.publish (inst, catData, noopRow, noop, noop);
         cells.publish (inst, catData, noopRow, noop, noop);
-        check (inst.listState.hasPrev && ! inst.listState.hasNext && inst.listState.rowOpensLevel[0] && inst.listState.rowOpensLevel[2], "list cells last page: has prev, no next, trailing rows carry arrows");
+        check (inst.listState.hasPrev && ! inst.listState.hasNext && inst.listState.rowOpensLevel[0] && inst.listState.rowOpensLevel[1] && inst.modBoardFields[static_cast<size_t> (nb::ListRowGate + 2)].target < 0,
+              "list cells last page (two items): has prev, no next, the two rows carry arrows, the third has no gate");
 
         NativeListCells::Data finalData;
         finalData.header = "BASIC";
@@ -1002,6 +1010,28 @@ int main()
         bool noArrows = true;
         for (int r = 0; r < nb::kListRows; ++r) noArrows = noArrows && ! inst.listState.rowOpensLevel[static_cast<size_t> (r)];
         check (noArrows, "final list reports no row arrows");
+        check (inst.listPage.count == 6 && std::strcmp (inst.listPage.rows[0], "") == 0 && std::strcmp (inst.listPage.rows[1], "Basic") == 0
+               && inst.modBoardFields[static_cast<size_t> (nb::ListRow + 0)].target < 0 && inst.modBoardFields[static_cast<size_t> (nb::ListRowGate + 0)].target < 0
+               && inst.modBoardFields[static_cast<size_t> (nb::ListRow + 1)].target == nb::kChoiceBias + 0 && inst.modBoardFields[static_cast<size_t> (nb::ListRow + 5)].target == nb::kChoiceBias + 4,
+               "a deeper level keeps row 0 for the back arrow: its five items sit in rows 1 .. 5");
+        {
+            std::array<const char*, 12> deep {};
+            deep.fill ("Leaf");
+            NativeListCells::Data deepData;
+            deepData.header = "GROUP";
+            deepData.items = deep.data();
+            deepData.count = 12;
+            deepData.headerBack = true;
+            cells.restart();
+            cells.publish (inst, deepData, noopRow, noop, noop);
+            check (inst.listState.hasNext && inst.modBoardFields[static_cast<size_t> (nb::ListRow + 9)].target == nb::kChoiceBias + 8 && inst.listPage.count == 10,
+                   "a deeper level holds nine items a page (rows 1 .. 9), the twelve items need a second page");
+            int tapped = -1;
+            inst.injectModBoardTap (nb::ListRow + 9);
+            cells.publish (inst, deepData, [&] (int row) { tapped = row; }, noop, noop);
+            check (tapped == 8, "a tap on the last row of a deeper level is item 8 (the row number minus the back arrow row)");
+            cells.restart();
+        }
 
         cells.hide (inst);
         check (! inst.listState.active && ! inst.listState.deeperLevel && ! inst.listState.hasPrev && ! inst.listState.hasNext, "hide clears list state flags");
@@ -1023,7 +1053,10 @@ int main()
         inst.injectModBoardTap (nb::ListRow + 1);
         env.update (inst, stack, (envNow += 50.0), envIn);
         env.update (inst, stack, (envNow += 50.0), envIn);
-        check (inst.listState.deeperLevel && ! inst.listState.rowOpensLevel[0], "Env target items: deeperLevel is 1 and rows have no arrows");
+        bool itemArrows = false;
+        for (int row = 1; row < nb::kListRows; ++row)   // row 0 of a deeper level is the back arrow row, the items sit below it
+            itemArrows = itemArrows || inst.listState.rowOpensLevel[row];
+        check (inst.listState.deeperLevel && ! inst.listState.rowOpensLevel[0] && ! itemArrows, "Env target items: deeperLevel is 1 and none of the item rows (1 .. 9) has an arrow");
         inst.injectModBoardTap (nb::ListGroups);
         env.update (inst, stack, (envNow += 50.0), envIn);
         env.update (inst, stack, (envNow += 50.0), envIn);
@@ -1088,6 +1121,23 @@ int main()
         check (osc.chooseCompactSourceRow (0, inst) == OscUi::PickResult::Navigated && ! list().allRowsOpenLevel && list().count > 0, "picker: a category row shows its tables");
         check (inst.log.empty(), "picker: a type row and a category row write nothing");
         check (osc.chooseCompactSourceRow (2, inst) == OscUi::PickResult::Leaf && inst.log.size() == 2 && inst.log[0] == "osc1.type=0" && inst.log[1].rfind ("osc1.wavetable=", 0) == 0, "picker: a table writes the type, then the table choice");
+        // OscUi::publishNativeLists (the list page of the standalone Osc tabs, a copy of NativeListCells::publish), over its own stack: the tables of a category are a deeper level (the back arrow row 0 is empty, items in
+        // rows 1 .. 9, no arrows), and the type list above is a flat page of six rows (every row opens a level, the current type marked, row 0 is an item)
+        {
+            UiStack listStack;
+            listStack.openFull (1);
+            listStack.openDetail (OscUi::kPageList);
+            osc.update (inst, 1, listStack, (now += 50.0), 1, 1);
+            bool noItemArrow = true;
+            for (int row = 0; row < nb::kListRows; ++row)
+                noItemArrow = noItemArrow && ! inst.listState.rowOpensLevel[static_cast<size_t> (row)];
+            check (inst.listState.active && inst.listState.deeperLevel && noItemArrow && ! inst.listState.rowCurrent[0],
+                   "OscUi::publishNativeLists: the tables of a category are a deeper level, the back arrow row 0 is neither an arrow nor current, the items have no arrows");
+            check (osc.compactSourceUp (inst) && osc.compactSourceUp (inst), "picker: back to the type list");
+            osc.update (inst, 1, listStack, (now += 50.0), 1, 1);
+            check (! inst.listState.deeperLevel && inst.listState.rowOpensLevel[0] && inst.listState.rowOpensLevel[5] && ! inst.listState.rowOpensLevel[6] && inst.listState.rowCurrent[0] && ! inst.listState.rowCurrent[1],
+                   "OscUi::publishNativeLists: the type list is a flat page, the six rows open a level, the current type (Wavetable) is marked");
+        }
         std::remove ((inst.root + "/kick.wav").c_str());
         rmdir (dir);
         // the list cells mark a current row that opens a level only when the data says so
@@ -1106,7 +1156,7 @@ int main()
             d.markOpenRows = true;
             cells.publish (inst, d, noopRow, noop, noop);
             check (inst.listState.rowCurrent[1] && ! inst.listState.rowCurrent[0] && inst.listState.rowOpensLevel[1], "list cells: markOpenRows marks the current row of a level list");
-            // a list opens on the page of its current leaf (9 rows a page): row 15 of 22 is on the second page, seventh row, marked
+            // a list opens on the page of its current leaf (10 rows a page): row 15 of 22 is on the second page, sixth row (index 5), marked
             std::array<const char*, 22> many {};
             many.fill ("Row");
             NativeListCells paged;
@@ -1117,8 +1167,8 @@ int main()
             pd.current = 15;
             paged.showRow (pd.current);
             paged.publish (inst, pd, noopRow, noop, noop);
-            check (inst.listState.hasPrev && inst.listState.hasNext && inst.listState.rowCurrent[6] && ! inst.listState.rowCurrent[0] && ! inst.listState.rowOpensLevel[6],
-                   "list cells: the list opens on the page of the current leaf (row 15 of 22 -> page 2, seventh row marked), a single level has no arrows");
+            check (inst.listState.hasPrev && inst.listState.hasNext && inst.listState.rowCurrent[5] && ! inst.listState.rowCurrent[0] && ! inst.listState.rowOpensLevel[5],
+                   "list cells: the list opens on the page of the current leaf (row 15 of 22 -> page 2, sixth row marked), a single level has no arrows");
         }
         (void) nb::kListRows;
     }

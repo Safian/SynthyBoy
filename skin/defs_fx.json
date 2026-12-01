@@ -984,6 +984,100 @@
     }
    },
    {
+    "key": "fxChainAddTile__add_effect",
+    "value": {
+     "version": 2,
+     "actions": [
+      {
+       "version": 1,
+       "onAction": "Mouse Down",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay_add_effect"
+      },
+      {
+       "version": 1,
+       "onAction": "Enter Pressed",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay_add_effect"
+      }
+     ],
+     "backgroundData": {
+      "version": 1,
+      "focussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      },
+      "unfocussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      }
+     },
+     "ignoreMousePresses": false,
+     "disableCoarseDataWheel": false,
+     "componentsData": [
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Face add",
+        "type": "Image",
+        "data": {
+         "version": 2,
+         "imageType": "Regular",
+         "colour": "0",
+         "image": "fx_tile_add_72x84.png"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 0 72 84"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "list open",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "native_button_hit.png",
+         "offImage": "native_button_hit.png",
+         "buttonId": 1,
+         "numButtonsInGroup": 2,
+         "handleName": "ListOpen",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 0 72 84"
+       }
+      }
+     ]
+    }
+   },
+   {
     "key": "fxChainRow",
     "value": {
      "version": 2,
@@ -1658,7 +1752,7 @@
        "componentData": {
         "version": 1,
         "name": "Add tile at 0",
-        "type": "fxChainAddTile",
+        "type": "fxChainAddTile__add_effect",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -1695,7 +1789,7 @@
        "componentData": {
         "version": 1,
         "name": "Add tile at 1",
-        "type": "fxChainAddTile",
+        "type": "fxChainAddTile__add_effect",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -1732,7 +1826,7 @@
        "componentData": {
         "version": 1,
         "name": "Add tile at 2",
-        "type": "fxChainAddTile",
+        "type": "fxChainAddTile__add_effect",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -1769,7 +1863,7 @@
        "componentData": {
         "version": 1,
         "name": "Add tile at 3",
-        "type": "fxChainAddTile",
+        "type": "fxChainAddTile__add_effect",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -1806,7 +1900,7 @@
        "componentData": {
         "version": 1,
         "name": "Add tile at 4",
-        "type": "fxChainAddTile",
+        "type": "fxChainAddTile__add_effect",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -1843,7 +1937,7 @@
        "componentData": {
         "version": 1,
         "name": "Add tile at 5",
-        "type": "fxChainAddTile",
+        "type": "fxChainAddTile__add_effect",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -1880,7 +1974,7 @@
        "componentData": {
         "version": 1,
         "name": "Add tile at 6",
-        "type": "fxChainAddTile",
+        "type": "fxChainAddTile__add_effect",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -1917,7 +2011,7 @@
        "componentData": {
         "version": 1,
         "name": "Add tile at 7",
-        "type": "fxChainAddTile",
+        "type": "fxChainAddTile__add_effect",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -1954,7 +2048,7 @@
        "componentData": {
         "version": 1,
         "name": "Add tile at 8",
-        "type": "fxChainAddTile",
+        "type": "fxChainAddTile__add_effect",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -2534,6 +2628,137 @@
        "handler": "Show Overlay",
        "handleName": "Data",
        "additionalData": "nativeListOverlay"
+      }
+     ],
+     "backgroundData": {
+      "version": 1,
+      "focussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      },
+      "unfocussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      }
+     },
+     "ignoreMousePresses": false,
+     "disableCoarseDataWheel": false,
+     "componentsData": [
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Selector face",
+        "type": "Image",
+        "data": {
+         "version": 2,
+         "imageType": "Regular",
+         "colour": "0",
+         "image": "fx_dropdown_176x40.png"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 0 176 40"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "value",
+        "type": "Label",
+        "data": {
+         "version": 1,
+         "textStyle": {
+          "version": 1,
+          "font": {
+           "version": 1,
+           "name": "Titillium Web",
+           "style": "SemiBold",
+           "height": 33.5
+          },
+          "colour": "ffeef1ff",
+          "justification": "horizontallyCentred verticallyCentred",
+          "case": "Original"
+         },
+         "type": "Value",
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "12 0 132 40"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "list open",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "native_button_hit.png",
+         "offImage": "native_button_hit.png",
+         "buttonId": 1,
+         "numButtonsInGroup": 2,
+         "handleName": "ListOpen",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 0 176 40"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "fxPanelRackDropdown__rack",
+    "value": {
+     "version": 2,
+     "actions": [
+      {
+       "version": 1,
+       "onAction": "Mouse Down",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay_rack"
+      },
+      {
+       "version": 1,
+       "onAction": "Enter Pressed",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay_rack"
       }
      ],
      "backgroundData": {
@@ -3959,7 +4184,7 @@
        "componentData": {
         "version": 1,
         "name": "Rack move",
-        "type": "fxPanelRackDropdown",
+        "type": "fxPanelRackDropdown__rack",
         "data": {
          "version": 1,
          "handleName": "Data"

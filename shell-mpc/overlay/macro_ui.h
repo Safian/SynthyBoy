@@ -428,6 +428,7 @@ private:
         data.items = listNames_.data();
         data.count = static_cast<int> (listNames_.size());
         data.current = listGroup_ >= 0 ? listCurrent_ : -1;
+        data.hasCurrent = false;   // SELECT TARGET: a command list, no row is current
         data.headerBack = listGroup_ >= 0;
         data.allRowsOpenLevel = listGroup_ < 0;
         listCells_.publish (inst, data,

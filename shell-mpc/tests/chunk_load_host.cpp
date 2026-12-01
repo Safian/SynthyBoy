@@ -34,7 +34,7 @@ static int checkBases()
     static_assert (hm::kLegacyPlayBase == 2644, "playBase unchanged");
     static_assert (hm::kLegacyQBase == 2671, "qBase unchanged");
     static_assert (hm::kLegacyNativeUiBase == 2687, "nativeUiBase unchanged");
-    static_assert (hm::kHostEngineTailBase == 4060, "engine tail starts at 4060");
+    static_assert (hm::kHostEngineTailBase == 4064, "engine tail starts at 4064");
     for (const hm::ReusedSlot& s : hm::kReusedSubSlots)
     {
         if (s.hostIndex < 0 || s.hostIndex >= 4096)

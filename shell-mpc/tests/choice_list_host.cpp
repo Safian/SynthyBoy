@@ -8,6 +8,12 @@
 #include "../synthyboy_mpc.cpp"
 
 #include <cmath>
+#include <cstdlib>
+#include <fstream>
+#include <iterator>
+#include <map>
+#include <set>
+#include <string>
 #include <cstdio>
 #include <cstring>
 #include <memory>
@@ -68,13 +74,13 @@ int main()
                "slotParameter keeps 3872..3984 and appends tail 3995..4044 after liststate");
         check (nu::kChoiceListOpen == 3871 - 2687 && nu::kChoiceList == 3872 - 2687
                && nu::kListState == 3985 - 2687 && nu::kChoiceListTail == 3995 - 2687
-               && nu::kListCurrent == 4045 - 2687 && nu::kListMore == 4052 - 2687 && nu::kModBoardMore == 4056 - 2687 && nu::kCount == 4060 - 2687
-               && nu::modboard::kListRows == 9,
-               "liststate stays at 3985..3994, choice-list tail at 3995..4044, kListCurrent follows at 4045..4051 and the rows 8, 9 of a nine-row page sit at 4052..4059");
+               && nu::kListCurrent == 4045 - 2687 && nu::kListMore == 4052 - 2687 && nu::kModBoardMore == 4056 - 2687 && nu::kListLate == 4062 - 2687 && nu::kCount == 4064 - 2687
+               && nu::modboard::kListRows == 10,
+               "liststate stays at 3985..3994, choice-list tail at 3995..4044, kListCurrent follows at 4045..4051 and the rows 8, 9, 10 of a ten-row page sit at 4052..4063");
         {
-            // every logical modboard field has exactly one host offset, the old block keeps its layout, and rows 8 / 9 (and the two list flags of each) are the eight appended indices
+            // every logical modboard field has exactly one host offset, the old block keeps its layout, and rows 8 / 9 (and the two list flags of each) are the twelve appended indices
             bool bijection = true, flagsDistinct = true;
-            int baseMoved = 0;
+            int baseMoved = 0, controlOffsets = 0;
             for (int field = 0; field < nu::modboard::kHandles; ++field)
             {
                 const int offset = nu::modBoardOffset (field);
@@ -82,16 +88,35 @@ int main()
                 if (nu::modboard::baseSlot (field) >= 0 && offset - nu::kModBoardControl != nu::modboard::baseSlot (field))
                     ++baseMoved;
             }
+            for (int offset = 0; offset < nu::kCount; ++offset)
+                if (nu::isModBoardControlOffset (offset))
+                    ++controlOffsets;   // no other host offset is taken for a modboard field
+            uint32_t seen = (1u << nu::liststate::kDeeperLevel) | (1u << nu::liststate::kHasPrev) | (1u << nu::liststate::kHasNext);   // the three page flags
             for (int row = 0; row < nu::modboard::kListRows; ++row)
             {
                 const int bitA = nu::liststate::arrowBit (row), bitC = nu::liststate::currentBit (row);
-                flagsDistinct = flagsDistinct && bitA >= 0 && bitC >= 0 && bitA != bitC && bitA < 32 && bitC < 32;
+                flagsDistinct = flagsDistinct && bitA >= 0 && bitC >= 0 && bitA < 32 && bitC < 32 && bitA != bitC;
+                if (bitA >= 0 && bitA < 32 && bitC >= 0 && bitC < 32)
+                {
+                    flagsDistinct = flagsDistinct && (seen & (1u << bitA)) == 0;   // not the bit of another row's flag, nor of a page flag
+                    seen |= 1u << bitA;
+                    flagsDistinct = flagsDistinct && (seen & (1u << bitC)) == 0;
+                    seen |= 1u << bitC;
+                }
             }
-            check (bijection && baseMoved == 0 && flagsDistinct, "modBoardOffset / modBoardField are a bijection over the 27 logical fields, the old 23 cells keep their offsets, the 18 row flags have distinct bits");
+            bijection = bijection && controlOffsets == nu::modboard::kHandles;
+            check (bijection && baseMoved == 0 && flagsDistinct && __builtin_popcount (seen) == 3 + 2 * nu::modboard::kListRows,
+                   "modBoardOffset / modBoardField are a bijection over the logical fields (no other offset is a modboard field), the base cells keep their offsets, the arrow and current flags of the ten rows and the three page flags are 23 distinct bits");
             check (nu::modBoardOffset (nu::modboard::ListRow + 6) == nu::kModBoardControl + 9 && nu::modBoardOffset (nu::modboard::ListRow + 7) == 4056 - 2687
                    && nu::modBoardOffset (nu::modboard::ListRow + 8) == 4057 - 2687 && nu::modBoardOffset (nu::modboard::ListRowGate + 7) == 4058 - 2687
-                   && nu::modBoardOffset (nu::modboard::ListRowGate + 8) == 4059 - 2687,
-                   "rows 8 and 9: choice 4056, 4057, gates 4058, 4059; rows 1..7 stay");
+                   && nu::modBoardOffset (nu::modboard::ListRowGate + 8) == 4059 - 2687
+                   && nu::modBoardOffset (nu::modboard::ListRow + 9) == 4060 - 2687 && nu::modBoardOffset (nu::modboard::ListRowGate + 9) == 4061 - 2687,
+                   "rows 8 and 9: choice 4056, 4057, gates 4058, 4059; row 10: choice 4060, gate 4061; rows 1..7 stay");
+            check (nu::liststate::currentBit (9) == nu::liststate::kLateBits && nu::liststate::arrowBit (9) == nu::liststate::kLateBits + 1
+                   && nu::listFlagBit (nu::kListLate) == nu::liststate::currentBit (9) && nu::listFlagBit (nu::kListLate + 1) == nu::liststate::arrowBit (9)
+                   && nu::isListLateOffset (nu::kListLate) && nu::isListLateOffset (nu::kCount - 1) && ! nu::isListLateOffset (nu::kCount)
+                   && nu::modboard::rowsPerPage (false) == 10 && nu::modboard::rowsPerPage (true) == 9 && nu::modboard::firstItemRow (true) == 1,
+                   "row 10: current flag Parameter 4062, arrow flag 4063; ten item rows on a flat page, nine below the back arrow row");
         }
         check (! nu::isTextGateOffset (nu::kChoiceListOpen) && nu::isChoiceListOffset (nu::kChoiceList) && nu::isChoiceListOffset (nu::kListState - 1)
                && ! nu::isChoiceListOffset (nu::kChoiceListOpen) && ! nu::isChoiceListOffset (nu::kListState)
@@ -164,29 +189,29 @@ int main()
         check (session->open (1, 0) && ! session->deeperLevel() && ! session->hasPrevious() && ! session->hasNext(), "single-page choice list: not deeper, no prev, no next");
         for (int r = 0; r < cl::kRows; ++r)
             check (! session->rowOpensLevel (r), "choice list rows are always final");
-        fill (session->items, 22);   // pages of 9: 0..8, 9..17, 18..21
+        fill (session->items, 22);   // a flat list has no header row: pages of 10: 0..9, 10..19, 20..21
         check (session->open (4, 0) && ! session->hasPrevious() && session->hasNext(), "first page of 3: no prev, has next");
         check (session->open (4, 12) && session->isOpen() && session->slot() == 4, "opens for its slot");
-        check (session->first() == 9 && session->rowsOnPage() == 9 && std::strcmp (session->rowName (3), "Item 12") == 0, "opens on the page that holds the current row");
+        check (session->first() == 10 && session->rowsOnPage() == 10 && std::strcmp (session->rowName (2), "Item 12") == 0, "opens on the page that holds the current row");
         check (session->hasPrevious() && session->hasNext() && ! session->deeperLevel(), "middle page of 3: has prev, has next, not deeper");
-        check (session->next() && session->first() == 18 && session->rowsOnPage() == 4, "NEXT: the last page holds the rest");
+        check (session->next() && session->first() == 20 && session->rowsOnPage() == 2, "NEXT: the last page holds the rest");
         check (session->hasPrevious() && ! session->hasNext(), "last page of 3: has prev, no next");
-        check (! session->next() && session->first() == 18, "no page after the last one");
+        check (! session->next() && session->first() == 20, "no page after the last one");
         check (std::strcmp (session->rowName (4), "") == 0, "a row past the end shows nothing");
         float value = -1.0f;
         check (! session->choose (4, value) && session->isOpen() && value == -1.0f, "a tap on an empty row does nothing");
         check (session->previous() && session->previous() && session->first() == 0 && ! session->previous(), "PREVIOUS down to the first page, not past it");
         check (! session->hasPrevious() && session->hasNext(), "back to first page: no prev, has next");
-        check (session->choose (8, value) && value == 8.0f / 21.0f && session->isOpen() && session->slot() == 4 && session->rowIsCurrent (8) && ! session->rowIsCurrent (4),
-               "one tap on the ninth row gives its value, marks current and keeps session open");
-        check (session->choose (4, value) && value == 4.0f / 21.0f && session->isOpen() && session->rowIsCurrent (4) && ! session->rowIsCurrent (8),
+        check (session->choose (9, value) && value == 9.0f / 21.0f && session->isOpen() && session->slot() == 4 && session->rowIsCurrent (9) && ! session->rowIsCurrent (4),
+               "one tap on the tenth row gives its value, marks current and keeps session open");
+        check (session->choose (4, value) && value == 4.0f / 21.0f && session->isOpen() && session->rowIsCurrent (4) && ! session->rowIsCurrent (9),
                "a second tap in the same open popup updates value and current mark");
         check (! session->hasPrevious() && session->hasNext(), "still open on page 1: no prev, has next");
         session->close();
         check (! session->choose (0, value), "a closed list takes no row");
         check (session->open (2, 99) && session->first() == 0, "a current row out of range opens the first page");
         check (session->open (2, -1) && session->first() == 0, "no current row opens the first page");
-        check (session->open (2, 21) && session->first() == 18, "the current last row opens the last page");
+        check (session->open (2, 21) && session->first() == 20, "the current last row opens the last page");
         session->close();   // BACK
         check (! session->isOpen() && session->rowsOnPage() == 0, "BACK closes");
         check (! session->open (cl::kSlots, 0), "a slot out of range does not open");
@@ -223,21 +248,21 @@ int main()
         check (wg::populateWarpItems (session->items, warpName, warpValue, [] (int) { return true; }), "populateWarpItems succeeds with spectral");
         check (session->open (warpSlot, 0) && session->isOpen(), "WARP opens at None");
         check (std::strcmp (session->title(), "WARP") == 0 && ! session->deeperLevel(), "Level 1 title is WARP");
-        check (session->first() == 0 && session->rowsOnPage() == 9 && ! session->hasPrevious() && session->hasNext(), "Level 1 page 1 of 2 holds nine rows");
+        check (session->first() == 0 && session->rowsOnPage() == 10 && session->perPage() == 10 && ! session->hasPrevious() && session->hasNext(), "Level 1 page 1 of 2 holds ten rows (no header row on Level 1)");
         check (std::strcmp (session->rowName (0), "None") == 0 && ! session->rowOpensLevel (0), "row 0 is final None");
         check (std::strcmp (session->rowName (1), "Sync + Shape") == 0 && session->rowOpensLevel (1), "row 1 is Sync + Shape with arrow");
         check (std::strcmp (session->rowName (6), "FM") == 0 && session->rowOpensLevel (6), "row 6 is FM with arrow");
         check (std::strcmp (session->rowName (7), "PD") == 0 && std::strcmp (session->rowName (8), "AM + RM") == 0 && session->rowOpensLevel (8), "row 9 is AM + RM with arrow");
-        check (session->next() && session->first() == 9 && session->rowsOnPage() == 2 && session->hasPrevious() && ! session->hasNext(), "Level 1 page 2 holds Spectral, Mask + Vocode");
-        check (std::strcmp (session->rowName (0), "Spectral") == 0 && session->rowOpensLevel (0), "Spectral on page 2");
-        check (std::strcmp (session->rowName (1), "Mask + Vocode") == 0 && session->rowOpensLevel (1), "Mask + Vocode on page 2");
+        check (std::strcmp (session->rowName (9), "Spectral") == 0 && session->rowOpensLevel (9), "Spectral is the tenth row of page 1");
+        check (session->next() && session->first() == 10 && session->rowsOnPage() == 1 && session->hasPrevious() && ! session->hasNext(), "Level 1 page 2 holds Mask + Vocode");
+        check (std::strcmp (session->rowName (0), "Mask + Vocode") == 0 && session->rowOpensLevel (0), "Mask + Vocode on page 2");
 
         // Enter Mask + Vocode (page 2 row 2) -> Level 2 -> header back arrow returns to Level 1 page 2
         float val = -1.0f;
-        check (! session->choose (1, val) && session->isOpen() && session->deeperLevel(), "tapping group enters Level 2 without closing");
+        check (! session->choose (0, val) && session->isOpen() && session->deeperLevel() && session->perPage() == 9, "tapping group enters Level 2 (nine rows a page) without closing");
         check (std::strcmp (session->title(), "Mask + Vocode") == 0 && session->rowsOnPage() == 6 && ! session->rowOpensLevel (0), "Mask + Vocode has 6 final rows");
         check (std::strcmp (session->rowName (0), "Warp 93") == 0 && std::strcmp (session->rowName (5), "Warp 98") == 0, "Mask + Vocode entries 93..98");
-        check (session->up() && ! session->deeperLevel() && std::strcmp (session->title(), "WARP") == 0 && session->first() == 9,
+        check (session->up() && ! session->deeperLevel() && std::strcmp (session->title(), "WARP") == 0 && session->first() == 10,
                "header back arrow returns to Level 1 on page 2 holding Mask + Vocode");
 
         // Choose None on page 1 -> yields index 0 and keeps list open with row 0 marked current
@@ -309,10 +334,10 @@ int main()
         session->items.setTitle ("WAVEFORM");
         for (int i = 0; i <= nu::lfo::kShapeLast; ++i)
             session->items.add (i == nu::lfo::kShapeLast ? "Drawn" : "Wave", static_cast<float> (i) / nu::lfo::kShapeLast);
-        check (session->open (cl::slotOfHandle (2788), 12) && session->first() == 9 && std::strcmp (session->rowName (3), "Drawn") == 0,
+        check (session->open (cl::slotOfHandle (2788), 12) && session->first() == 10 && std::strcmp (session->rowName (2), "Drawn") == 0,
                "LFO WAVEFORM opens on page 2 with Drawn");
-        check (session->choose (3, val) && std::fabs (val - 1.0f) < 1.0e-6f && session->isOpen() && session->rowIsCurrent (3),
-               "choosing LFO Drawn yields 1.0 and marks row 4 current");
+        check (session->choose (2, val) && std::fabs (val - 1.0f) < 1.0e-6f && session->isOpen() && session->rowIsCurrent (2),
+               "choosing LFO Drawn yields 1.0 and marks row 3 current");
 
         // Filter CHAIN (3626/3627/3628): matches kFilterChainNames
         session->items.clear();
@@ -330,10 +355,10 @@ int main()
         static constexpr const char* kRacks[10] = { "MAIN", "BUS 1", "BUS 2", "L/H LOW", "L/H HIGH", "L/M/H LOW", "L/M/H MID", "L/M/H HIGH", "M/S MID", "M/S SIDE" };
         for (int r = 0; r < 10; ++r)
             session->items.add (kRacks[r], static_cast<float> (r) / 9.0f);
-        check (session->open (cl::slotOfHandle (3029), 9) && session->first() == 9 && std::strcmp (session->rowName (0), "M/S SIDE") == 0,
-               "FX Rack opens on page 2 for M/S SIDE");
-        check (session->choose (0, val) && std::fabs (val - 1.0f) < 1.0e-6f && session->isOpen() && session->rowIsCurrent (0),
-               "choosing FX Rack M/S SIDE yields 1.0 and marks row 1 current");
+        check (session->open (cl::slotOfHandle (3029), 9) && session->first() == 0 && session->rowsOnPage() == 10 && std::strcmp (session->rowName (9), "M/S SIDE") == 0,
+               "FX Rack: all ten racks on one page, M/S SIDE is the tenth row");
+        check (session->choose (9, val) && std::fabs (val - 1.0f) < 1.0e-6f && session->isOpen() && session->rowIsCurrent (9),
+               "choosing FX Rack M/S SIDE yields 1.0 and marks row 10 current");
 
         session->items.clear();
         session->items.setTitle ("ADD EFFECT");
@@ -342,10 +367,89 @@ int main()
         for (int k = 1; k <= 16; ++k)
             if ((offered & (1u << (k - 1))) != 0)
                 session->items.add (k == 1 ? "Chorus" : "Splitter M/S", static_cast<float> (k) / 16.0f);
+        session->items.hasCurrent = false;   // a command list
         check (session->open (cl::slotOfHandle (3241), 0) && session->rowsOnPage() == 2 && std::strcmp (session->rowName (1), "Splitter M/S") == 0,
                "FX Add lists only offered effects");
-        check (session->choose (1, val) && std::fabs (val - 1.0f) < 1.0e-6f && session->isOpen() && session->rowIsCurrent (1),
-               "choosing FX Add Splitter M/S yields 16/16 and marks row 1 current");
+        check (! session->rowIsCurrent (0) && ! session->rowIsCurrent (1), "a command list opens with no row current, even when the owner passes a current index");
+        check (session->choose (1, val) && std::fabs (val - 1.0f) < 1.0e-6f && session->isOpen() && ! session->rowIsCurrent (0) && ! session->rowIsCurrent (1),
+               "choosing FX Add Splitter M/S yields 16/16 and marks no row current (a command list has no current value)");
+    }
+
+    // ---- the title table (components/native/choice_list/titles.json: one popup definition per title, generated into the skin) against the slot table and the titles the plugin publishes
+    {
+        std::string path = __FILE__;
+        path = path.substr (0, path.find_last_of ('/')) + "/../../components/native/choice_list/titles.json";
+        std::ifstream in (path);
+        const std::string text ((std::istreambuf_iterator<char> (in)), std::istreambuf_iterator<char>());
+        check (! text.empty(), "titles.json is readable");
+        const size_t slotsAt = text.find ("\"slots\": {"), slotsEnd = text.find ('}', slotsAt);
+        std::map<int, std::string> table;   // handle -> title ("" for null: the generic popup)
+        bool parsed = slotsAt != std::string::npos && slotsEnd != std::string::npos;
+        for (size_t at = slotsAt + 10; parsed && at < slotsEnd;)
+        {
+            const size_t q = text.find ('"', at);
+            if (q == std::string::npos || q >= slotsEnd)
+                break;
+            const size_t qe = text.find ('"', q + 1);
+            const int handle = std::atoi (text.substr (q + 1, qe - q - 1).c_str());
+            const size_t colon = text.find (':', qe);
+            const size_t vq = text.find_first_not_of (' ', colon + 1);
+            if (text.compare (vq, 4, "null") == 0)
+            {
+                table[handle] = "";
+                at = vq + 4;
+            }
+            else
+            {
+                const size_t ve = text.find ('"', vq + 1);
+                table[handle] = text.substr (vq + 1, ve - vq - 1);
+                at = ve + 1;
+            }
+        }
+        std::set<int> dynamicTitle;
+        {
+            const size_t d = text.find ("\"slotsWithStateDependentCppTitle\": [");
+            const size_t e = text.find (']', d);
+            for (size_t at = text.find ('[', d) + 1; at < e;)
+            {
+                char* end = nullptr;
+                const long v = std::strtol (text.c_str() + at, &end, 10);
+                if (end == text.c_str() + at)
+                    break;
+                dynamicTitle.insert (static_cast<int> (v));
+                at = static_cast<size_t> (end - text.c_str()) + 1;
+            }
+        }
+        check (parsed && static_cast<int> (table.size()) == cl::kSlots, "titles.json has exactly one entry per opener slot");
+        bool known = true, lengths = true, covered = true;
+        for (const auto& entry : table)
+        {
+            known = known && cl::slotOfHandle (entry.first) >= 0;   // no unknown slot
+            lengths = lengths && entry.second.size() <= 31;          // the host's name buffer
+        }
+        for (int slot = 0; slot < cl::kSlots; ++slot)
+            covered = covered && table.count (cl::kSlotHandles[slot]) == 1;
+        check (known, "every handle of titles.json is an opener slot");
+        check (lengths, "every title is at most 31 characters");
+        check (covered, "every opener slot has a title entry (null: the generic popup)");
+        auto probe = std::make_unique<PluginInstance>();
+        int compared = 0;
+        bool same = true;
+        for (int slot = 0; slot < cl::kSlots; ++slot)
+        {
+            const int handle = cl::kSlotHandles[slot];
+            cl::Items items;
+            int current = 0;
+            if (dynamicTitle.count (handle) != 0 || ! probe->choiceItems (handle, items, current))
+                continue;   // closed here (no page state) or a title that depends on the page: only the table's own rules apply
+            ++compared;
+            if (table[handle] != items.title)
+            {
+                std::printf ("title of slot %d (handle %d): table '%s', plugin '%s'\n", slot, handle, table[handle].c_str(), items.title);
+                same = false;
+            }
+        }
+        check (same && compared >= 20, "the title table equals the title the plugin publishes for every list that opens without page state");
     }
 
     // ---- PluginInstance reproduction: two-level WARP list through pluginSetParameter + choiceListPoll
@@ -407,6 +511,8 @@ int main()
         plugin->nativeOscDetail.suspend();
 
         auto modRow = [] (int row) { return PluginInstance::nativeUiBase() + nu::modBoardOffset (nu::modboard::ListRow + row); };
+        // the cell rows of the popup: Level 1 and flat lists start at row 0, a deeper level keeps the back arrow row as row 0 and its items sit in rows 1 ..
+        auto currentFlag = [&] (int cellRow) { return plugin->nativeUiValue (cellRow < nu::modboard::kBaseRows ? nu::kListCurrent + cellRow : cellRow < nu::modboard::kNineRows ? nu::kListMore + (cellRow - nu::modboard::kBaseRows) : nu::kListLate); };
         const int warp1Slot = cl::slotOfHandle (2980);
         const int warp2DetailSlot = cl::slotOfHandle (3410);
 
@@ -424,7 +530,7 @@ int main()
             runDisplayTick();
         };
 
-        // Open WARP 1 (current None), enter "Sync + Shape", choose every entry (entries 1, 11, 2, 3, 5, 6, 18, 19: all eight rows fit one nine-row page; the eighth sits in the appended cells of row 8).
+        // Open WARP 1 (current None), enter "Sync + Shape", choose every entry (entries 1, 11, 2, 3, 5, 6, 18, 19: all eight rows fit one nine-row page below the back arrow row; the eighth sits in the appended cells of row 9).
         constexpr int kSyncShape[] { 1, 11, 2, 3, 5, 6, 18, 19 };
         for (int k = 0; k < 8; ++k)
         {
@@ -449,14 +555,14 @@ int main()
 
             check (plugin->choiceSession->first() == 0 && ! plugin->choiceSession->hasNext (), "Sync + Shape is one page of nine rows");
 
-            fastTap (modRow (k));
+            fastTap (modRow (k + 1));   // the items of a deeper level start below the back arrow row
 
             char engineDisp[128] {};
             pluginDispatcher (&effect, effGetParamDisplay, osc1Warp1, 0, engineDisp, 0);
             check (plugin->choiceSession->isOpen() && plugin->overlayView.nativeChoiceListOpen(),
                    "choosing final Sync + Shape row keeps session open");
             check (plugin->choiceSession->rowIsCurrent (k)
-                   && plugin->nativeUiValue (k < nu::modboard::kBaseRows ? nu::kListCurrent + k : nu::kListMore + (k - nu::modboard::kBaseRows)) == 1.0f,
+                   && currentFlag (k + 1) == 1.0f,
                    "kListCurrent flag marks the tapped row as current");
             check (std::fabs (plugin->paramMirror[osc1Warp1].load() - static_cast<float> (expectedIdx)) < 1.0e-4f,
                    "choosing Sync + Shape row applies warp table index to osc1.warp.type");
@@ -487,16 +593,23 @@ int main()
         plugin->overlayView.nativeScreenShown (2);
         plugin->choiceListRequests.post (warp1Slot, 1.5e9);
         runDisplayTickAt (1000.0);
-        check (plugin->choiceSession->isOpen() && plugin->nativeUiValue (nu::kListCurrent + 0) == 1.0f,
+        check (plugin->choiceSession->isOpen() && currentFlag (0) == 1.0f,
                "WARP 1 opens with None (row 0) marked current");
+        {
+            // the title bar of the generic popup: the fixed name of Parameter 3871 (lists with a title open their own popup definition)
+            char name[64] {};
+            pluginDispatcher (&effect, effGetParamName, 2687 + nu::kChoiceListOpen, 0, name, 0);
+            check (std::strcmp (name, "Select") == 0, "the name of Choice List Open is fixed");
+        }
         fastTapAt (modRow (1), 1050.0);   // enter Sync + Shape
-        fastTapAt (modRow (0), 1100.0);   // Sync (1)
-        check (plugin->choiceSession->isOpen() && plugin->nativeUiValue (nu::kListCurrent + 0) == 1.0f
+        fastTapAt (modRow (1), 1100.0);   // Sync (1): the first item, below the back arrow row
+        check (plugin->choiceSession->isOpen() && currentFlag (1) == 1.0f
                && std::fabs (plugin->paramMirror[osc1Warp1].load() - 1.0f) < 1.0e-4f,
-               "first final tap writes warp 1 and marks row 0 current");
-        fastTapAt (modRow (2), 1150.0);   // Sync Sharp (2)
-        check (plugin->choiceSession->isOpen() && plugin->nativeUiValue (nu::kListCurrent + 2) == 1.0f
-               && plugin->nativeUiValue (nu::kListCurrent + 0) == 0.0f
+               "first final tap writes warp 1 and marks the first item (cell row 1, below the back arrow row) current");
+        check (currentFlag (0) == 0.0f, "the back arrow row of a deeper level is never marked current");
+        fastTapAt (modRow (3), 1150.0);   // Sync Sharp (2): the third item
+        check (plugin->choiceSession->isOpen() && currentFlag (3) == 1.0f
+               && currentFlag (1) == 0.0f
                && std::fabs (plugin->paramMirror[osc1Warp1].load() - 2.0f) < 1.0e-4f,
                "second final tap in same popup writes warp 2 and moves current mark");
         plugin->choiceListPoll (&effect, 1500.0);
@@ -529,12 +642,52 @@ int main()
         plugin->choiceListRequests.post (warp2DetailSlot, 3.5e9);
         runDisplayTick();
         fastTap (modRow (1));   // Sync + Shape
-        fastTap (modRow (0));   // row 1: Sync (index 1)
+        fastTap (modRow (1));   // item 1: Sync (index 1), below the back arrow row
         check (plugin->choiceSession->isOpen()
                && plugin->choiceSession->rowIsCurrent (0)
                && std::fabs (plugin->paramMirror[osc1Warp2].load() - 1.0f) < 1.0e-4f
                && hasAutomated (osc1Warp2) && hasAutomated (3410),
                "3410 oscDetail warp2.type applies row 1 while nativeOscDetail is suspended and keeps open");
+
+        // a command list marks nothing: the ADD EFFECT list publishes no current flag (every row stays in the regular weight), a value list does
+        plugin->choiceListClose();
+        nu::fxchain::State chain {};
+        chain.mode = nu::fxchain::CanAdd;
+        chain.offered = (1u << 0) | (1u << 1) | (1u << 2);
+        plugin->nativeFxChain.publish (chain, plugin->stateGeneration.load (std::memory_order_acquire), true);
+        auto items = std::make_unique<cl::Items>();
+        int current = 7;
+        check (plugin->choiceItems (PluginInstance::nativeUiBase() + nu::kFxChain + nu::fxchain::Menu, *items, current) && items->count > 0 && current == -1
+                   && std::strcmp (items->title, "ADD EFFECT") == 0,
+               "the ADD EFFECT list is a command list: it has no current row");
+        auto addSession = std::make_unique<cl::Session>();
+        addSession->items = *items;
+        check (addSession->open (cl::slotOfHandle (3241), current) && ! addSession->rowIsCurrent (0) && addSession->current() == -1,
+               "the ADD EFFECT session marks no row current, so no current flag is published");
+        // through the plugin: open ADD EFFECT (slot of Parameter 3241), publish, tap a row: no current flag of any of the ten rows is ever 1
+        plugin->choiceListRequests.post (cl::slotOfHandle (3241), 3.0e9);
+        runDisplayTick();
+        bool noFlag = plugin->choiceSession->isOpen() && std::strcmp (plugin->choiceSession->title(), "ADD EFFECT") == 0;
+        for (int r = 0; r < nu::modboard::kListRows; ++r)
+            noFlag = noFlag && currentFlag (r) == 0.0f;
+        check (noFlag, "ADD EFFECT opened through the plugin publishes no current flag");
+        fastTap (modRow (1));
+        noFlag = true;
+        for (int r = 0; r < nu::modboard::kListRows; ++r)
+            noFlag = noFlag && currentFlag (r) == 0.0f;
+        check (noFlag, "a tap on an ADD EFFECT row marks no row current (every row stays regular)");
+        plugin->choiceListClose();
+        // cell row 10 (Parameter 4060 .. 4063) of a flat page: the SCALE KEY list (Parameter 1240) has twelve rows, so its tenth is published, gated on, marked current after a tap, and a next page follows
+        plugin->choiceListRequests.post (cl::slotOfHandle (1240), 4.0e9);
+        runDisplayTick();
+        check (plugin->choiceSession->isOpen() && ! plugin->choiceSession->deeperLevel() && plugin->choiceSession->rowsOnPage() == nu::modboard::kListRows && plugin->choiceSession->hasNext(),
+               "SCALE KEY fills the ten rows of a flat page and has a next page");
+        check (plugin->nativeUiValue (nu::modBoardOffset (nu::modboard::ListRowGate + 9)) == 1.0f, "the gate of cell row 10 (Parameter 4061) is on");
+        check (currentFlag (9) == 0.0f && plugin->nativeUiValue (nu::kListLate + 1) == 0.0f, "cell row 10 is not current and has no arrow before the tap");
+        fastTap (modRow (9));
+        check (plugin->choiceSession->isOpen() && plugin->choiceSession->rowIsCurrent (9) && currentFlag (9) == 1.0f && plugin->nativeUiValue (nu::kListLate + 1) == 0.0f,
+               "a tap on cell row 10 (Parameter 4060) is taken: it is the current row (Parameter 4062 = 1) and has no arrow");
+        plugin->choiceListClose();
     }
     if (fails == 0)
         std::printf ("choice_list_host: all checks passed\n");

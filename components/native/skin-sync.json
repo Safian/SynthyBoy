@@ -173,6 +173,13 @@
           "expected": "expected_instance"
         }
       ]
+    },
+    {
+      "name": "choice_list",
+      "module": "components.native.choice_list.choice_list",
+      "builders": [],
+      "target": "skin/defs_common.json",
+      "transform": "retitle_popups"
     }
   ]
 }

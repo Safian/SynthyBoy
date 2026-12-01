@@ -66,7 +66,7 @@ constexpr int slotOfHandle (int handle) noexcept
 
 /** The host delivers one tap as two press events 30..140 ms apart with no release between (Key 61 measurement, textentry::kDebounceMs): the same slot inside this window is one request. */
 constexpr double kDebounceMs = 250.0;
-/** The rows of a page: the modulation picker's list cells (nativeui::modboard). */
+/** The rows of a page: the modulation picker's list cells (nativeui::modboard). A flat list and Level 1 use all of them, a deeper level keeps the back arrow row as row 0 (modboard::rowsPerPage). */
 constexpr int kRows = modboard::kListRows;
 /** The longest list of the table is the FX group of the LFO's ADD TARGET (514 destinations); the cap leaves room for the matrix to grow. */
 constexpr int kMaxItems = 768;
@@ -151,9 +151,12 @@ struct Items
     int groupCount = 0;
     RootRow root[kMaxRootRows] {};
     int rootCount = 0;
+    /** false for a command list (ADD EFFECT, ADD SOURCE / ADD TARGET): it has no current value, so no row is ever marked, neither when it opens nor after a tap. */
+    bool hasCurrent = true;
 
     void clear() noexcept
     {
+        hasCurrent = true;
         count = 0;
         title[0] = '\0';
         groupCount = 0;
@@ -243,11 +246,12 @@ public:
         slot_ = open_ ? slot : -1;
         openGroup_ = -1;
         first_ = 0;
-        current_ = open_ && current >= 0 && current < items.count ? current : -1;
+        markCurrent_ = items.hasCurrent;
+        current_ = open_ && markCurrent_ && current >= 0 && current < items.count ? current : -1;
         if (open_)
         {
             if (items.rootCount == 0)
-                first_ = current > 0 && current < items.count ? current - current % kRows : 0;
+                first_ = current > 0 && current < items.count ? current - current % kRows : 0;   // a flat list has no header row: ten items a page
             else
                 locateCurrent (current);
         }
@@ -261,6 +265,7 @@ public:
         openGroup_ = -1;
         first_ = 0;
         current_ = -1;
+        markCurrent_ = true;
     }
     bool isOpen() const noexcept { return open_; }
     int slot() const noexcept { return slot_; }
@@ -274,8 +279,10 @@ public:
     }
     /** The index of the first row of the page shown. */
     int first() const noexcept { return first_; }
-    /** The rows of the page shown (0 .. kRows). */
-    int rowsOnPage() const noexcept { return open_ ? std::clamp (levelCount() - first_, 0, kRows) : 0; }
+    /** The item rows a page of the level shown holds: ten, or nine below the back arrow row of a deeper level. */
+    int perPage() const noexcept { return modboard::rowsPerPage (deeperLevel()); }
+    /** The item rows of the page shown (0 .. perPage()). */
+    int rowsOnPage() const noexcept { return open_ ? std::clamp (levelCount() - first_, 0, perPage()) : 0; }
     const char* rowName (int row) const noexcept
     {
         if (! open_ || row < 0 || row >= rowsOnPage())
@@ -292,7 +299,7 @@ public:
     int lastFirst() const noexcept
     {
         const int n = levelCount();
-        return n > 0 ? ((n - 1) / kRows) * kRows : 0;
+        return n > 0 ? ((n - 1) / perPage()) * perPage() : 0;
     }
     bool deeperLevel() const noexcept { return open_ && openGroup_ >= 0; }
     bool rowOpensLevel (int row) const noexcept
@@ -314,10 +321,10 @@ public:
         return rr.group < 0 && rr.item == current_;
     }
     bool hasPrevious() const noexcept { return open_ && first_ > 0; }
-    bool hasNext() const noexcept { return open_ && first_ + kRows < levelCount(); }
+    bool hasNext() const noexcept { return open_ && first_ + perPage() < levelCount(); }
     /** PREVIOUS / NEXT: false when there is no page that way (nothing changes). */
-    bool previous() noexcept { return page (-kRows); }
-    bool next() noexcept { return page (kRows); }
+    bool previous() noexcept { return page (-perPage()); }
+    bool next() noexcept { return page (perPage()); }
     /** Header back arrow: returns from Level 2 to Level 1 on the page that holds the group just left. */
     bool up() noexcept
     {
@@ -333,11 +340,11 @@ public:
             }
         }
         openGroup_ = -1;
-        first_ = rootRow - rootRow % kRows;
+        first_ = rootRow - rootRow % perPage();
         return true;
     }
     /** A tap on row `row` of the page shown:
-        - final row: returns true with that row's value, updates current and keeps the list open;
+        - final row: returns true with that row's value, updates current (a command list has none: `Items::hasCurrent`) and keeps the list open;
         - arrow row (Level 1 group): enters Level 2 on its first page, returns false;
         - empty/out-of-range row: returns false (nothing changes). */
     bool choose (int row, float& value) noexcept
@@ -348,14 +355,16 @@ public:
         if (items.rootCount == 0)
         {
             value = items.values[idx];
-            current_ = idx;
+            if (markCurrent_)
+                current_ = idx;
             return true;
         }
         if (openGroup_ >= 0 && openGroup_ < items.groupCount)
         {
             const int entry = items.groups[openGroup_].entries[idx];
             value = items.values[entry];
-            current_ = entry;
+            if (markCurrent_)
+                current_ = entry;
             return true;
         }
         const auto& rr = items.root[idx];
@@ -366,7 +375,8 @@ public:
             return false;
         }
         value = items.values[rr.item];
-        current_ = rr.item;
+        if (markCurrent_)
+            current_ = rr.item;
         return true;
     }
 
@@ -390,7 +400,7 @@ private:
             if (items.root[r].item == current)
             {
                 openGroup_ = -1;
-                first_ = r - r % kRows;
+                first_ = r - r % modboard::rowsPerPage (false);
                 return;
             }
         }
@@ -405,7 +415,7 @@ private:
                 if (grp.entries[e] == current)
                 {
                     openGroup_ = g;
-                    first_ = e - e % kRows;
+                    first_ = e - e % modboard::rowsPerPage (true);
                     return;
                 }
             }
@@ -421,6 +431,7 @@ private:
     }
 
     int slot_ = -1, openGroup_ = -1, first_ = 0, current_ = -1;
+    bool markCurrent_ = true;   // Items::hasCurrent of the open list
     uint32_t signature_ = 0;
     bool open_ = false;
 };

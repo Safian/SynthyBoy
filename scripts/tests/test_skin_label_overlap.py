@@ -202,7 +202,18 @@ class TestSkinLabelOverlap(unittest.TestCase):
         self.assertEqual(row_def["actions"][0]["onAction"], "Enter Pressed")
         self.assertEqual(row_def["actions"][0]["handler"], "Toggle Switch")
         row_children = [c["componentData"] for c in row_def["componentsData"]]
-        self.assertEqual([c["name"] for c in row_children], ["Focus", "Value", "Arrow", "Tap"])   # no current-row marker (owner, 2026-12-01)
+        # no current-row marker (owner, 2026-12-01): the row that holds the current value is drawn in the heavier weight, every other row in the regular one
+        self.assertEqual([c["name"] for c in row_children], ["Focus", "Value", "Value current", "Arrow", "Tap"])
+        weight = {c["componentData"]["name"]: c["componentData"]["data"]["textStyle"]["font"] for c in row_def["componentsData"] if c["componentData"]["name"].startswith("Value")}
+        self.assertEqual({k: (f["name"], f["style"], f["height"]) for k, f in weight.items()},
+                         {"Value": ("Titillium Web", "Regular", 44.0), "Value current": ("Titillium Web", "SemiBold", 44.0)})
+        value, value_current = row_def["componentsData"][1], row_def["componentsData"][2]
+        self.assertEqual(value["bounds"]["bounds"], value_current["bounds"]["bounds"])   # same text handle and bounds: the two labels never differ in place
+        self.assertEqual(value["componentData"]["data"]["handleName"], value_current["componentData"]["data"]["handleName"])
+        # the gates: the heavy label is shown only while the row's current flag is 1, the regular one only while it is 0 (IndexedEnabling forms, proven on the XL for the old marker and `Title`)
+        for comp, alias in ((value, "NotCurrent"), (value_current, "Current")):
+            self.assertEqual(comp["bounds"]["showWhenDataModelInvalid"], "Hide")
+            self.assertEqual(comp["bounds"]["additionalInvalidatingHandles"], [alias])
         self.assertEqual(row_children[-1]["type"], "Button")
         self.assertEqual(row_def["componentsData"][-1]["bounds"]["acceptsHWFocus"], "No")
 
@@ -218,25 +229,27 @@ class TestSkinLabelOverlap(unittest.TestCase):
         self.assertEqual(children[1]["bounds"]["bounds"], "0 110 426 690")
 
         names = [c["componentData"]["name"] for c in children]
-        self.assertEqual(names, ["overlay", "panel", "Title", "Title Deeper", "Back Arrow",
-                                 "Row 1", "Row 2", "Row 3", "Row 4", "Row 5", "Row 6", "Row 7", "Row 8", "Row 9",
+        # no flat-list title row any more (owner, 2026-12-01: the host title bar names the list through its own popup definition): only the deeper level keeps its back arrow row
+        self.assertEqual(names, ["overlay", "panel", "Title Deeper", "Back Arrow",
+                                 "Row 1", "Row 2", "Row 3", "Row 4", "Row 5", "Row 6", "Row 7", "Row 8", "Row 9", "Row 10",
                                  "PREVIOUS", "NEXT"])
-        # nine rows of 62 px (owner, 2026-12-01): rows 1..7 keep their Parameter numbers, rows 8 and 9 sit in the appended host cells 4052..4059
-        gate_of = lambda k: 3558 + k if k < 7 else 4058 + (k - 7)
-        current_of = lambda k: 4045 + k if k < 7 else 4052 + (k - 7)
-        arrow_of = lambda k: 3985 + k if k < 7 else 4054 + (k - 7)
-        data_of = lambda k: 3545 + k if k < 7 else 4056 + (k - 7)
-        for k in range(9):
-            row_entry = children[5 + k]
+        # ten rows of 62 px (owner, 2026-12-01): rows 1..7 keep their Parameter numbers, rows 8 and 9 sit in the appended host cells 4052..4059, row 10 in 4060..4063
+        gate_of = lambda k: 3558 + k if k < 7 else 4058 + (k - 7) if k < 9 else 4061
+        current_of = lambda k: 4045 + k if k < 7 else 4052 + (k - 7) if k < 9 else 4062
+        arrow_of = lambda k: 3985 + k if k < 7 else 4054 + (k - 7) if k < 9 else 4063
+        data_of = lambda k: 3545 + k if k < 7 else 4056 + (k - 7) if k < 9 else 4060
+        for k in range(10):
+            row_entry = children[4 + k]
             self.assertEqual(row_entry["componentData"]["type"], "nativeListRow_426x62")
-            self.assertEqual(row_entry["bounds"]["bounds"], f"0 {174 + 62 * k} 426 62")
+            self.assertEqual(row_entry["bounds"]["bounds"], f"0 {112 + 62 * k} 426 62")
             self.assertEqual(row_entry["bounds"]["acceptsHWFocus"], "Yes")
             self.assertEqual(row_entry["bounds"]["additionalInvalidatingHandles"], [f"IndexedEnabling/1/2/Parameter {gate_of(k)}"])
             rmap = {m["key"]: m["value"] for m in row_entry["handle remapping"]["map"]}
             self.assertEqual(rmap["Current"], f"IndexedEnabling/1/2/Parameter {current_of(k)}")
+            self.assertEqual(rmap["NotCurrent"], f"IndexedEnabling/0/2/Parameter {current_of(k)}")
             self.assertEqual(rmap["Arrow"], f"IndexedEnabling/1/2/Parameter {arrow_of(k)}")
             self.assertEqual(rmap["Data"], f"FromGesture/Parameter {data_of(k)}")
-        self.assertEqual(children[5 + 8]["bounds"]["bounds"], "0 670 426 62")   # row 9 ends at y 732
+        self.assertEqual(children[4 + 9]["bounds"]["bounds"], "0 670 426 62")   # row 10 ends at y 732
         # the pager is ONE row at y 732..794 styled like the rows (62 px, same touch behaviour), no text (owner, 2026-12-01): « (previous, left) and » (next, right), two equal halves, each its own gate
         for index, (key, bounds, image, arrow_x, data, gate) in zip((14, 15), (
                 ("nativeListPager_prev_213x62", "0 732 213 62", "native_list_pager_prev.png", 10, 3553, 3993),
@@ -262,7 +275,7 @@ class TestSkinLabelOverlap(unittest.TestCase):
         for gone in ("native_action_b807511dedf7f804b560.png", "native_action_7968786b3e2720a2d176.png"):
             self.assertFalse((ROOT / "skin" / gone).exists())
         self.assertFalse((ROOT / "skin" / "osc_warp_row_selection.png").exists())
-        for nav_idx in (4,):
+        for nav_idx in (3,):
             self.assertEqual(children[nav_idx]["bounds"]["acceptsHWFocus"], "Yes")
 
         for tab in pd["tabs"]:
@@ -270,32 +283,46 @@ class TestSkinLabelOverlap(unittest.TestCase):
                 self.assertNotIn(entry["componentData"]["type"], ("nativeListModal", "oscNativeList", "modNative_list_1200x56"))
                 self.assertNotIn("Parameter 3556", json.dumps(entry))
 
-    def test_source_popup_is_a_copy_titled_source_and_named_by_the_merged_openers(self):
-        # The ONE oscillator source list (TYPE and SOURCE merged) opens `nativeListOverlaySource`: the same popup, only the MenuOverlay handle is
-        # `WithName[SOURCE]/Parameter 3871` (XL, 2026-12-01: the host title bar shows SOURCE, a tap beside still closes). Every other list keeps `nativeListOverlay` (SELECT).
+    def test_title_popups_are_copies_named_by_their_openers(self):
+        # One popup per title (owner + Neon, 2026-12-01; the host does not re-read a name the plugin changes): `nativeListOverlay_<slug>` is `nativeListOverlay` with the
+        # MenuOverlay handle `WithName[<TITLE>]/Parameter 3871` (XL: the title bar shows the title, a tap beside still closes). Every other list keeps `nativeListOverlay` (SELECT).
         findings = validator.Findings()
         page = validator.load_skin_tui(ROOT / "skin" / "TUI.json", findings)
         self.assertEqual(findings.errors, [])
         defs = {d["key"]: d["value"] for d in page["pageData"]["componentDefinitions"]["localComponentDefinitions"]}
-        plain, source = defs["nativeListOverlay"], defs["nativeListOverlaySource"]
+        self.assertNotIn("nativeListOverlaySource", defs)
+        plain = defs["nativeListOverlay"]
         remap = lambda d: d["componentsData"][0]["handle remapping"]["map"]
         self.assertEqual(remap(plain), [{"key": "Data", "value": "Parameter 3871"}])
-        self.assertEqual(remap(source), [{"key": "Data", "value": "WithName[SOURCE]/Parameter 3871"}])
-        # identical rows, pager, gates and handles: everything but the one remap value
-        strip = lambda d: json.loads(json.dumps(d).replace("WithName[SOURCE]/Parameter 3871", "Parameter 3871"))
-        self.assertEqual(strip(source), plain)
+        popups = {k: v for k, v in defs.items() if k.startswith("nativeListOverlay_")}
+        self.assertGreater(len(popups), 20)
+        for key, popup in popups.items():
+            title = remap(popup)[0]["value"]
+            self.assertTrue(title.startswith("WithName[") and title.endswith("]/Parameter 3871"), key)
+            name = title[len("WithName["):-len("]/Parameter 3871")]
+            self.assertLessEqual(len(name), 31, key)
+            # identical rows, pager, gates and handles: everything but the one remap value
+            self.assertEqual(json.loads(json.dumps(popup).replace(title, "Parameter 3871")), plain, key)
 
         def opened_overlays(key):
-            return {a.get("additionalData") for a in defs[key]["actions"] if a.get("handler") == "Show Overlay"}
-        for key in ("playOscSourceTitled", "oscHeaderTable", "oscHeaderSource"):
-            self.assertEqual(opened_overlays(key), {"nativeListOverlaySource"}, key)
-            self.assertEqual([a["onAction"] for a in defs[key]["actions"] if a.get("handler") == "Show Overlay"], ["Mouse Down", "Enter Pressed"], key)
-        # no other opener names the source popup, and the wrappers of the Play opener open nothing themselves
-        users = sorted(k for k, v in defs.items() if k != "nativeListOverlaySource"
-                       and any(a.get("additionalData") == "nativeListOverlaySource" for a in v.get("actions", [])))
-        self.assertEqual(users, ["oscHeaderSource", "oscHeaderTable", "playOscSourceTitled"])
+            return [a.get("additionalData") for a in defs[key]["actions"] if a.get("handler") == "Show Overlay"]
+        used = set()
+        for key, definition in defs.items():
+            names = opened_overlays(key)
+            if not names:
+                continue
+            for name in names:
+                self.assertTrue(name == "nativeListOverlay" or name in popups or name == "fx editor number menu", f"{key} names {name}")
+            if "__" in key:   # a generated opener variant: both events open the popup of its title
+                self.assertEqual(len(set(names)), 1, key)
+                self.assertIn(names[0], popups, key)
+                self.assertEqual([a["onAction"] for a in definition["actions"] if a.get("handler") == "Show Overlay"], ["Mouse Down", "Enter Pressed"], key)
+                used.add(names[0])
+        self.assertEqual(used, set(popups), "every generated popup has an opener")
+        # the merged oscillator source list opens the SOURCE popup; the wrappers of the Play opener open nothing themselves
+        self.assertEqual(opened_overlays("playOscSourceTitled__source"), ["nativeListOverlay_source"] * 2)
         for key in ("NativeInactive playOscSourceTitled", "NativeActive playOscSourceTitled", "oscHeaderAbc"):
-            self.assertEqual(opened_overlays(key), set(), key)
+            self.assertEqual(opened_overlays(key), [], key)
 
     def test_validator_rejects_list_open_without_show_overlay(self):
         findings = validator.Findings()
