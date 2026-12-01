@@ -952,8 +952,9 @@ def validate_package(package, *, check_live=False, require_theme_json=True):
             raise ValueError(f"{name}: expected exactly one known detector view, found {sorted(found)}")
         view = next(iter(found))
         detected.add(view)
+        # the surface may be an opener whose instance components/native/choice_list retyped to its per-title variant (<surface>__<slug>)
         markers = {f"Overlay Marker {view} left", f"Overlay Marker {view} right", f"Overlay Instance {view}"}
-        if SURFACES[name] not in types or not markers <= images or tab["qlinkBoundsData"] != []:
+        if not any(t == SURFACES[name] or t.startswith(SURFACES[name] + "__") for t in types) or not markers <= images or tab["qlinkBoundsData"] != []:
             raise ValueError(f"{name}: missing custom surface, detector images or unexpected stock highlight")
 
     if detected != view_names:
