@@ -8,6 +8,12 @@
 #include "../synthyboy_mpc.cpp"
 
 #include <cmath>
+#include <cstdlib>
+#include <fstream>
+#include <iterator>
+#include <map>
+#include <set>
+#include <string>
 #include <cstdio>
 #include <cstring>
 #include <memory>
@@ -352,6 +358,83 @@ int main()
                "FX Add lists only offered effects");
         check (session->choose (1, val) && std::fabs (val - 1.0f) < 1.0e-6f && session->isOpen() && session->rowIsCurrent (1),
                "choosing FX Add Splitter M/S yields 16/16 and marks row 1 current");
+    }
+
+    // ---- the title table (components/native/choice_list/titles.json: one popup definition per title, generated into the skin) against the slot table and the titles the plugin publishes
+    {
+        std::string path = __FILE__;
+        path = path.substr (0, path.find_last_of ('/')) + "/../../components/native/choice_list/titles.json";
+        std::ifstream in (path);
+        const std::string text ((std::istreambuf_iterator<char> (in)), std::istreambuf_iterator<char>());
+        check (! text.empty(), "titles.json is readable");
+        const size_t slotsAt = text.find ("\"slots\": {"), slotsEnd = text.find ('}', slotsAt);
+        std::map<int, std::string> table;   // handle -> title ("" for null: the generic popup)
+        bool parsed = slotsAt != std::string::npos && slotsEnd != std::string::npos;
+        for (size_t at = slotsAt + 10; parsed && at < slotsEnd;)
+        {
+            const size_t q = text.find ('"', at);
+            if (q == std::string::npos || q >= slotsEnd)
+                break;
+            const size_t qe = text.find ('"', q + 1);
+            const int handle = std::atoi (text.substr (q + 1, qe - q - 1).c_str());
+            const size_t colon = text.find (':', qe);
+            const size_t vq = text.find_first_not_of (' ', colon + 1);
+            if (text.compare (vq, 4, "null") == 0)
+            {
+                table[handle] = "";
+                at = vq + 4;
+            }
+            else
+            {
+                const size_t ve = text.find ('"', vq + 1);
+                table[handle] = text.substr (vq + 1, ve - vq - 1);
+                at = ve + 1;
+            }
+        }
+        std::set<int> dynamicTitle;
+        {
+            const size_t d = text.find ("\"slotsWithStateDependentCppTitle\": [");
+            const size_t e = text.find (']', d);
+            for (size_t at = text.find ('[', d) + 1; at < e;)
+            {
+                char* end = nullptr;
+                const long v = std::strtol (text.c_str() + at, &end, 10);
+                if (end == text.c_str() + at)
+                    break;
+                dynamicTitle.insert (static_cast<int> (v));
+                at = static_cast<size_t> (end - text.c_str()) + 1;
+            }
+        }
+        check (parsed && static_cast<int> (table.size()) == cl::kSlots, "titles.json has exactly one entry per opener slot");
+        bool known = true, lengths = true, covered = true;
+        for (const auto& entry : table)
+        {
+            known = known && cl::slotOfHandle (entry.first) >= 0;   // no unknown slot
+            lengths = lengths && entry.second.size() <= 31;          // the host's name buffer
+        }
+        for (int slot = 0; slot < cl::kSlots; ++slot)
+            covered = covered && table.count (cl::kSlotHandles[slot]) == 1;
+        check (known, "every handle of titles.json is an opener slot");
+        check (lengths, "every title is at most 31 characters");
+        check (covered, "every opener slot has a title entry (null: the generic popup)");
+        auto probe = std::make_unique<PluginInstance>();
+        int compared = 0;
+        bool same = true;
+        for (int slot = 0; slot < cl::kSlots; ++slot)
+        {
+            const int handle = cl::kSlotHandles[slot];
+            cl::Items items;
+            int current = 0;
+            if (dynamicTitle.count (handle) != 0 || ! probe->choiceItems (handle, items, current))
+                continue;   // closed here (no page state) or a title that depends on the page: only the table's own rules apply
+            ++compared;
+            if (table[handle] != items.title)
+            {
+                std::printf ("title of slot %d (handle %d): table '%s', plugin '%s'\n", slot, handle, table[handle].c_str(), items.title);
+                same = false;
+            }
+        }
+        check (same && compared >= 20, "the title table equals the title the plugin publishes for every list that opens without page state");
     }
 
     // ---- PluginInstance reproduction: two-level WARP list through pluginSetParameter + choiceListPoll

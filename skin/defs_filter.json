@@ -154,6 +154,156 @@
     }
    },
    {
+    "key": "filterNativeChain__filter_chain",
+    "value": {
+     "version": 2,
+     "actions": [
+      {
+       "version": 1,
+       "onAction": "Mouse Down",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay_filter_chain"
+      },
+      {
+       "version": 1,
+       "onAction": "Enter Pressed",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay_filter_chain"
+      }
+     ],
+     "backgroundData": {
+      "version": 1,
+      "focussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      },
+      "unfocussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      }
+     },
+     "ignoreMousePresses": false,
+     "disableCoarseDataWheel": true,
+     "componentsData": [
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Chain face",
+        "type": "Image",
+        "data": {
+         "version": 2,
+         "imageType": "Regular",
+         "image": "filter_chain_selected.png",
+         "colour": "0"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 9 56 39"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "F1 power",
+        "type": "Image",
+        "data": {
+         "version": 2,
+         "imageType": "FilmStrip",
+         "image": "filter_chain_power.png",
+         "colour": "0",
+         "numFrames": 2,
+         "handleName": "Power1"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 1 26 5"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "F2 power",
+        "type": "Image",
+        "data": {
+         "version": 2,
+         "imageType": "FilmStrip",
+         "image": "filter_chain_power.png",
+         "colour": "0",
+         "numFrames": 2,
+         "handleName": "Power2"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "30 1 26 5"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "list open",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "native_button_hit.png",
+         "offImage": "native_button_hit.png",
+         "buttonId": 1,
+         "numButtonsInGroup": 2,
+         "handleName": "ListOpen",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Proportional",
+        "bounds": "0 0 1 1"
+       }
+      }
+     ]
+    }
+   },
+   {
     "key": "filterNativePzToolbar",
     "value": {
      "version": 2,
@@ -1320,6 +1470,175 @@
     }
    },
    {
+    "key": "filterNativeModel__model",
+    "value": {
+     "version": 2,
+     "actions": [
+      {
+       "version": 1,
+       "onAction": "Mouse Down",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay_model"
+      },
+      {
+       "version": 1,
+       "onAction": "Enter Pressed",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay_model"
+      }
+     ],
+     "backgroundData": {
+      "version": 1,
+      "focussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      },
+      "unfocussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      }
+     },
+     "ignoreMousePresses": false,
+     "disableCoarseDataWheel": false,
+     "componentsData": [
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Selector face",
+        "type": "Image",
+        "data": {
+         "version": 2,
+         "imageType": "Regular",
+         "colour": "0",
+         "image": "filter_selector_391x56.png"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 0 391 56"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Title",
+        "type": "Label",
+        "data": {
+         "version": 1,
+         "textStyle": {
+          "version": 1,
+          "font": {
+           "version": 1,
+           "name": "Titillium Web",
+           "style": "SemiBold",
+           "height": 18.0
+          },
+          "colour": "ffeef1ff",
+          "justification": "left verticallyCentred",
+          "case": "Original"
+         },
+         "type": "Value",
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "14 22 345 28"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Name",
+        "type": "Label",
+        "data": {
+         "version": 1,
+         "textStyle": {
+          "version": 1,
+          "font": {
+           "version": 1,
+           "name": "Titillium Web",
+           "style": "SemiBold",
+           "height": 13.0
+          },
+          "colour": "ff829bc4",
+          "justification": "left verticallyCentred",
+          "case": "Original"
+         },
+         "type": "Text",
+         "handleName": "Data",
+         "text": "MODEL"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "14 4 345 18"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "list open",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "native_button_hit.png",
+         "offImage": "native_button_hit.png",
+         "buttonId": 1,
+         "numButtonsInGroup": 2,
+         "handleName": "ListOpen",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 0 391 56"
+       }
+      }
+     ]
+    }
+   },
+   {
     "key": "filterNativeModelOff",
     "value": {
      "version": 2,
@@ -1462,6 +1781,175 @@
        "handler": "Show Overlay",
        "handleName": "Data",
        "additionalData": "nativeListOverlay"
+      }
+     ],
+     "backgroundData": {
+      "version": 1,
+      "focussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      },
+      "unfocussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      }
+     },
+     "ignoreMousePresses": false,
+     "disableCoarseDataWheel": false,
+     "componentsData": [
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Selector face",
+        "type": "Image",
+        "data": {
+         "version": 2,
+         "imageType": "Regular",
+         "colour": "0",
+         "image": "filter_selector_313x56.png"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 0 313 56"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Title",
+        "type": "Label",
+        "data": {
+         "version": 1,
+         "textStyle": {
+          "version": 1,
+          "font": {
+           "version": 1,
+           "name": "Titillium Web",
+           "style": "SemiBold",
+           "height": 18.0
+          },
+          "colour": "ffeef1ff",
+          "justification": "left verticallyCentred",
+          "case": "Original"
+         },
+         "type": "Value",
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "14 22 267 28"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Name",
+        "type": "Label",
+        "data": {
+         "version": 1,
+         "textStyle": {
+          "version": 1,
+          "font": {
+           "version": 1,
+           "name": "Titillium Web",
+           "style": "SemiBold",
+           "height": 13.0
+          },
+          "colour": "ff829bc4",
+          "justification": "left verticallyCentred",
+          "case": "Original"
+         },
+         "type": "Text",
+         "handleName": "Data",
+         "text": "STYLE"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "14 4 267 18"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "list open",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "native_button_hit.png",
+         "offImage": "native_button_hit.png",
+         "buttonId": 1,
+         "numButtonsInGroup": 2,
+         "handleName": "ListOpen",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 0 313 56"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "filterNativeStyle__style",
+    "value": {
+     "version": 2,
+     "actions": [
+      {
+       "version": 1,
+       "onAction": "Mouse Down",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay_style"
+      },
+      {
+       "version": 1,
+       "onAction": "Enter Pressed",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay_style"
       }
      ],
      "backgroundData": {
@@ -4932,7 +5420,7 @@
        "componentData": {
         "version": 1,
         "name": "Filter Native Chain",
-        "type": "filterNativeChain",
+        "type": "filterNativeChain__filter_chain",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -4977,7 +5465,7 @@
        "componentData": {
         "version": 1,
         "name": "Filter Native Chain 1",
-        "type": "filterNativeChain",
+        "type": "filterNativeChain__filter_chain",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -5022,7 +5510,7 @@
        "componentData": {
         "version": 1,
         "name": "Filter Native Chain 2",
-        "type": "filterNativeChain",
+        "type": "filterNativeChain__filter_chain",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -5140,7 +5628,7 @@
        "componentData": {
         "version": 1,
         "name": "Filter Native Model",
-        "type": "filterNativeModel",
+        "type": "filterNativeModel__model",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -5242,7 +5730,7 @@
        "componentData": {
         "version": 1,
         "name": "Filter Native Style 0",
-        "type": "filterNativeStyle",
+        "type": "filterNativeStyle__style",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -5279,7 +5767,7 @@
        "componentData": {
         "version": 1,
         "name": "Filter Native Style 1",
-        "type": "filterNativeStyle",
+        "type": "filterNativeStyle__style",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -5316,7 +5804,7 @@
        "componentData": {
         "version": 1,
         "name": "Filter Native Style 2",
-        "type": "filterNativeStyle",
+        "type": "filterNativeStyle__style",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -5353,7 +5841,7 @@
        "componentData": {
         "version": 1,
         "name": "Filter Native Style 3",
-        "type": "filterNativeStyle",
+        "type": "filterNativeStyle__style",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -5390,7 +5878,7 @@
        "componentData": {
         "version": 1,
         "name": "Filter Native Style 4",
-        "type": "filterNativeStyle",
+        "type": "filterNativeStyle__style",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -5427,7 +5915,7 @@
        "componentData": {
         "version": 1,
         "name": "Filter Native Style 5",
-        "type": "filterNativeStyle",
+        "type": "filterNativeStyle__style",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -5464,7 +5952,7 @@
        "componentData": {
         "version": 1,
         "name": "Filter Native Style 6",
-        "type": "filterNativeStyle",
+        "type": "filterNativeStyle__style",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -5501,7 +5989,7 @@
        "componentData": {
         "version": 1,
         "name": "Filter Native Style 7",
-        "type": "filterNativeStyle",
+        "type": "filterNativeStyle__style",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -5538,7 +6026,7 @@
        "componentData": {
         "version": 1,
         "name": "Filter Native Style 8",
-        "type": "filterNativeStyle",
+        "type": "filterNativeStyle__style",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -5575,7 +6063,7 @@
        "componentData": {
         "version": 1,
         "name": "Filter Native Style 9",
-        "type": "filterNativeStyle",
+        "type": "filterNativeStyle__style",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -5612,7 +6100,7 @@
        "componentData": {
         "version": 1,
         "name": "Filter Native Style 10",
-        "type": "filterNativeStyle",
+        "type": "filterNativeStyle__style",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -5649,7 +6137,7 @@
        "componentData": {
         "version": 1,
         "name": "Filter Native Style 11",
-        "type": "filterNativeStyle",
+        "type": "filterNativeStyle__style",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -5686,7 +6174,7 @@
        "componentData": {
         "version": 1,
         "name": "Filter Native Style 12",
-        "type": "filterNativeStyle",
+        "type": "filterNativeStyle__style",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -5723,7 +6211,7 @@
        "componentData": {
         "version": 1,
         "name": "Filter Native Style 13",
-        "type": "filterNativeStyle",
+        "type": "filterNativeStyle__style",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -5760,7 +6248,7 @@
        "componentData": {
         "version": 1,
         "name": "Filter Native Style 16",
-        "type": "filterNativeStyle",
+        "type": "filterNativeStyle__style",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -5797,7 +6285,7 @@
        "componentData": {
         "version": 1,
         "name": "Filter Native Style 22",
-        "type": "filterNativeStyle",
+        "type": "filterNativeStyle__style",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -5834,7 +6322,7 @@
        "componentData": {
         "version": 1,
         "name": "Filter Native Style 23",
-        "type": "filterNativeStyle",
+        "type": "filterNativeStyle__style",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -5871,7 +6359,7 @@
        "componentData": {
         "version": 1,
         "name": "Filter Native Style 24",
-        "type": "filterNativeStyle",
+        "type": "filterNativeStyle__style",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -5908,7 +6396,7 @@
        "componentData": {
         "version": 1,
         "name": "Filter Native Style 25",
-        "type": "filterNativeStyle",
+        "type": "filterNativeStyle__style",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -5945,7 +6433,7 @@
        "componentData": {
         "version": 1,
         "name": "Filter Native Style 26",
-        "type": "filterNativeStyle",
+        "type": "filterNativeStyle__style",
         "data": {
          "version": 1,
          "handleName": "Data"
