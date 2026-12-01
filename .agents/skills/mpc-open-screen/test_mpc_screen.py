@@ -20,10 +20,13 @@ class FakeDevice:
     pages: "k61" = keys 0..4 and ">", then "<" and keys 5..9; "xl" = a window of four keys between "<" and ">" (five keys and ">"
     on the first page), moved by four."""
 
-    def __init__(self, profile, on_selector=True, view="play1", start=0, unknown=False, style="k61"):
+    def __init__(self, profile, on_selector=True, view="play1", start=0, unknown=False, style="k61", host=None):
         self.profile = profile
         self.on_selector = on_selector
         self.unknown = unknown              # an unknown host screen: neither the selector nor a plugin screen
+        self.host = host                    # "main" (the host's main screen) or "instruments" (the plugin switcher): no plugin screen shown yet
+        if host:
+            self.on_selector = False
         self.view = view
         self.start = start                  # the first function key the footer shows
         self.style = style
@@ -45,12 +48,18 @@ class FakeDevice:
 
     # ---- what mpc-screen.py may call
     def status(self):
-        if self.on_selector or self.unknown:
+        if self.on_selector or self.unknown or self.host:
             return (None, None)
         return ("visible", self.view)
 
     def on_project_selector(self):
         return (self.on_selector and not self.unknown, "/nonexistent/fake.png")
+
+    def on_host_main(self):
+        return (self.host == "main", "/nonexistent/fake.png")
+
+    def on_host_instruments(self):
+        return (self.host == "instruments", "/nonexistent/fake.png")
 
     def screenshot(self, name):
         return "/nonexistent/%s.png" % name
@@ -66,6 +75,14 @@ class FakeDevice:
         if self.unknown:
             raise AssertionError("tapped on an unknown screen")
         p = self.profile
+        if self.host == "main":
+            if (x, y) == tuple(p["host_menu"]):
+                self.host = "instruments"
+            return
+        if self.host == "instruments":
+            if (x, y) == tuple(p["edit_button"]):
+                self.host = None
+            return
         if self.on_selector:
             if (x, y) == tuple(p["recent_project"]):
                 self.on_selector = False
@@ -173,6 +190,27 @@ class Navigation(unittest.TestCase):
     def test_already_there_taps_nothing(self):
         dev, got = self.reach(ms.PROFILES["k61"], "env3", on_selector=False, view="env3")
         self.assertEqual(dev.taps, [])
+
+
+class FromTheHostMainScreen(unittest.TestCase):
+    def test_the_editor_is_opened_through_the_instruments_screen(self):
+        for name in ("k61", "xl"):
+            profile = ms.PROFILES[name]
+            dev = FakeDevice(profile, host="main", view="play1", style=name)
+            self.assertEqual(ms.navigate(dev, "play", sleep=no_sleep), "play1")
+            self.assertEqual(dev.taps[:2], [tuple(profile["host_menu"]), tuple(profile["edit_button"])])
+
+    def test_open_without_a_screen_only_opens_the_editor(self):
+        dev = FakeDevice(ms.PROFILES["k61"], host="main", view="osca")
+        self.assertEqual(ms.navigate(dev, None, sleep=no_sleep), "osca")
+        self.assertEqual(len(dev.taps), 2)
+
+    def test_the_menu_icon_not_opening_the_instruments_screen_stops_the_taps(self):
+        dev = FakeDevice(ms.PROFILES["k61"], host="main")
+        dev.tap = lambda x, y: dev.taps.append((x, y))      # the icon does nothing
+        with self.assertRaises(SystemExit):
+            ms.navigate(dev, "play", sleep=no_sleep)
+        self.assertEqual(len(dev.taps), 1)
 
 
 class Footer(unittest.TestCase):

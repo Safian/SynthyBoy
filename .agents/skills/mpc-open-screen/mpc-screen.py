@@ -49,6 +49,8 @@ PROFILES = {
         "footer_x": (107, 319, 532, 745, 958, 1172),
         "key_y": 770,
         "recent_project": (187, 640),
+        "host_menu": (60, 545),          # the main screen's left menu, the second icon from the bottom: the INSTRUMENTS screen (the plugin switcher)
+        "edit_button": (1172, 770),      # EDIT INSTRUMENT at the bottom right of the INSTRUMENTS screen: opens the plugin's editor
         "ref": "select-project-ref.png",
         "touch": ("/tmp/mtouch", None),  # the touch injector on the device (path, local binary to copy when missing)
         "pgrab": "pgrab-arm32",          # the grabber of one display plane (the plugin's overlay), copied to /tmp/pgrab when missing
@@ -60,6 +62,8 @@ PROFILES = {
         "footer_x": (107, 319, 532, 745, 958, 1172),
         "key_y": 770,
         "recent_project": (187, 640),
+        "host_menu": (60, 545),
+        "edit_button": (1172, 770),
         "ref": "select-project-ref-xl.png",
         "touch": ("/tmp/xtouch", "xtouch-arm64"),   # the XL touch panel is turned 180 degrees against the Key 61: its own injector
         "pgrab": "pgrab-arm64",
@@ -171,6 +175,27 @@ done
             return False, path
         diff = sum(ImageStat.Stat(ImageChops.difference(got, ref)).mean) / 3.0
         return diff < 10.0, path
+
+
+    def _matches(self, ref_name, box):
+        from PIL import Image, ImageChops, ImageStat
+        path = self.screenshot("mpc-screen-check")
+        try:
+            got = Image.open(path).convert("RGB").crop(box)
+            ref = Image.open(os.path.join(HERE, ref_name)).convert("RGB")
+        except OSError:
+            return False, path
+        if got.size != ref.size:
+            return False, path
+        return sum(ImageStat.Stat(ImageChops.difference(got, ref)).mean) / 3.0 < 12.0, path
+
+    def on_host_main(self):
+        """The host's main screen (project name on top, the menu icons on the left): the left menu is compared with host-main-ref.png."""
+        return self._matches("host-main-ref.png", (10, 130, 110, 700))
+
+    def on_host_instruments(self):
+        """The host's INSTRUMENTS screen (the plugin switcher): its header is compared with host-instruments-ref.png."""
+        return self._matches("host-instruments-ref.png", (0, 0, 430, 110))
 
 
 def decode_raw(data, rotation):
@@ -296,13 +321,12 @@ def navigate(dev, target, sleep=time.sleep):
     _, view = dev.status()
     if not view:
         selector, path = dev.on_project_selector()
-        if not selector:
-            sys.exit("mpc-screen: the screen is neither a plugin page nor the project selector; nothing tapped. Screenshot: " + path)
-        dev.tap(*profile["recent_project"])
-        sleep(8)
-        view = _wait_view(dev, sleep)
+        if selector:
+            dev.tap(*profile["recent_project"])
+            sleep(8)
+            view = _wait_view(dev, sleep)
         if not view:
-            sys.exit("mpc-screen: the project was tapped but no plugin page appeared. Screenshot: " + dev.screenshot("mpc-screen-check"))
+            view = open_editor_from_host(dev, sleep)
     if target is None:
         return view
 
@@ -346,6 +370,30 @@ def navigate(dev, target, sleep=time.sleep):
             sys.exit("mpc-screen: after the tap no plugin page is shown. Screenshot: " + dev.screenshot("mpc-screen-check"))
         view = seen
     sys.exit("mpc-screen: could not reach %s (now on %s). Screenshot: %s" % (target, view, dev.screenshot("mpc-screen-check")))
+
+
+def open_editor_from_host(dev, sleep):
+    """From the host's main screen to the plugin's editor, the way the owner does it (2026-12-01): the second icon from the bottom of the
+    left menu opens the INSTRUMENTS screen (the plugin switcher), EDIT INSTRUMENT at its bottom right opens the editor of the plugin of the
+    track. Each screen is recognised from the picture before the next tap; on any other screen nothing is tapped. Returns the plugin's view."""
+    profile = dev.profile
+    main, path = dev.on_host_main()
+    if not main:
+        sys.exit("mpc-screen: the screen is neither a plugin page, the project selector nor the host's main screen; nothing tapped. Screenshot: " + path)
+    dev.tap(*profile["host_menu"])
+    for _ in range(8):
+        sleep(1.0)
+        instruments, path = dev.on_host_instruments()
+        if instruments:
+            break
+    else:
+        sys.exit("mpc-screen: the main screen's menu icon did not open the INSTRUMENTS screen; nothing more tapped. Screenshot: " + path)
+    dev.tap(*profile["edit_button"])
+    sleep(3.0)
+    view = _wait_view(dev, sleep)
+    if not view:
+        sys.exit("mpc-screen: EDIT INSTRUMENT was tapped but no plugin page appeared. Screenshot: " + dev.screenshot("mpc-screen-check"))
+    return view
 
 
 def _wait_change(dev, before, sleep):
