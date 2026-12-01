@@ -217,7 +217,7 @@ inline const Layout& layoutOf (int kind) noexcept
                      c (when2 ("delay.division2", "delay.sync", kSyncTempo, "delay.style", kStyleSecondTime, "DIV R"))),
                  c (when ("delay.time", "delay.sync", kSyncFree, "TIME L")),
                  c (when2 ("delay.time2", "delay.sync", kSyncFree, "delay.style", kStyleSecondTime, "TIME R")),
-                 c ("delay.feedback", "FEEDBACK"), c ("delay.filter_cutoff", "FILTER"), c ("delay.mix", "MIX"),
+                 c ("delay.feedback", "FEEDBACK"), c ("delay.filter_cutoff", "CUTOFF"), c ("delay.mix", "MIX"),
                  c ("delay.filter_spread", "SPREAD")),
             pan ("OUTPUT",
                  ch (),
@@ -233,8 +233,8 @@ inline const Layout& layoutOf (int kind) noexcept
         Layout { synthyboy::kFxTypeDistortion, "Distortion", 1, {
             pan ("MAIN",
                  ch (c ("distortion.type", "TYPE"), c ("distortion.filter_order", "FILTER")),
-                 c ("distortion.drive", "DRIVE"), c ("distortion.mix", "MIX"), c ("distortion.level", "OUTPUT"), none(), none(),
-                 c (when ("distortion.filter_cutoff", "distortion.filter_order", (1u << 1) | (1u << 2), "TONE")),
+                 c ("distortion.drive", "DRIVE"), c ("distortion.mix", "MIX"), c ("distortion.level", "LEVEL"), none(), none(),
+                 c (when ("distortion.filter_cutoff", "distortion.filter_order", (1u << 1) | (1u << 2), "CUTOFF")),
                  c (when ("distortion.filter_resonance", "distortion.filter_order", (1u << 1) | (1u << 2), "RESO")),
                  c (when ("distortion.filter_blend", "distortion.filter_order", (1u << 1) | (1u << 2), "BLEND")),
                  none(),
@@ -294,10 +294,10 @@ inline const Layout& layoutOf (int kind) noexcept
                 row ("FILTER", c ("fxfilter.model"), c ("fxfilter.style"), c ("fxfilter.cutoff"), c ("fxfilter.resonance", "RESO")),
                 row ("DRIVE & SHAPE", c ("fxfilter.drive"), c ("fxfilter.mix"), c ("fxfilter.blend"), c ("fxfilter.keytrack", "KEY TRACK")),
                 row ("OUTPUT", c ("fxfilter.pan"), c ("fxfilter.level"), c ("fxfilter.var"), c ("fxfilter.clean_mode", "CLEAN")),
-                row ("FORMANT", pair (when ("fxfilter.comb_offset", "fxfilter.model", 1u << 6, "COMB OFF"), when ("fxfilter.formant.x", "fxfilter.model", 1u << 5, "X")),
-                     when ("fxfilter.formant.y", "fxfilter.model", 1u << 5, "Y"),
-                     when ("fxfilter.formant.resonance", "fxfilter.model", 1u << 5, "RESO"),
-                     when ("fxfilter.formant.spread", "fxfilter.model", 1u << 5, "SPREAD")) },
+                row ("FORMANT", pair (when ("fxfilter.comb_offset", "fxfilter.model", 1u << 6, "COMB OFF"), when ("fxfilter.formant.x", "fxfilter.model", 1u << 5)),
+                     when ("fxfilter.formant.y", "fxfilter.model", 1u << 5),
+                     when ("fxfilter.formant.resonance", "fxfilter.model", 1u << 5),
+                     when ("fxfilter.formant.spread", "fxfilter.model", 1u << 5)) },
             { 0, 0, 1, 1 } },
         // 7: Flanger (9 params)
         Layout { synthyboy::kFxTypeFlanger, "Flanger", 1, {
@@ -391,7 +391,7 @@ inline const Layout& layoutOf (int kind) noexcept
                  ch (),
                  c ("convolve.damp", "DAMP"), c ("convolve.ir_gain", "IR GAIN"), c ("convolve.level", "LEVEL"), c ("convolve.phi_min", "MIN PHASE")) },
             4, {
-                row ("IMPULSE", c ("convolve.ir", "IR"), c ("convolve.size"), c ("convolve.tone"),
+                row ("IMPULSE", c ("convolve.ir"), c ("convolve.size"), c ("convolve.tone"),
                      rate ("convolve.predelay", "convolve.division", "convolve.sync", "PRE-DELAY", "PRE-DELAY")),
                 row ("ENVELOPE", c ("convolve.attack"), c ("convolve.decay"), c ("convolve.mix"), c ("convolve.law", "SCALING")),
                 row ("TAIL", c ("convolve.sync"), c ("convolve.phi_min", "MIN PHASE"), c ("convolve.damp", "DAMP"), c ("convolve.ir_gain", "IR GAIN")),
@@ -484,12 +484,36 @@ inline const char* rackName (int rack) noexcept
     return rack >= 0 && rack < kNumRacks ? k[rack] : "";
 }
 
-/** The label of a control: the table's name, else the engine's name for it in capitals without the name of its effect in front ("Delay Time" -> TIME); the laws and types with their own label (choice_names.h). */
+/** The name the panel of the effect gives the control of `key` (the label on the screen), or null when no panel names it: a control has ONE label, the Q-Link rows and the host's parameter names use it too. */
+inline const char* panelNameOf (const char* key) noexcept
+{
+    if (key == nullptr)
+        return nullptr;
+    for (int kind = 1; kind < kNumKinds; ++kind)
+    {
+        const Layout& l = layoutOf (kind);
+        for (int p = 0; p < std::clamp (l.numPanels, 1, kMaxPanels); ++p)
+        {
+            for (const Cell& c : l.panel[p].choice)
+                for (const Alt& a : c.alt)
+                    if (a.key != nullptr && a.name != nullptr && std::strcmp (a.key, key) == 0)
+                        return a.name;
+            for (const Cell& c : l.panel[p].slot)
+                for (const Alt& a : c.alt)
+                    if (a.key != nullptr && a.name != nullptr && std::strcmp (a.key, key) == 0)
+                        return a.name;
+        }
+    }
+    return nullptr;
+}
+
+/** The label of a control: the table's name, else the name the panel gives it (one label per control), else the engine's name for it in capitals without the name of its effect in front ("Delay Time" -> TIME); the laws and types with their own label (choice_names.h). */
 inline void controlName (const Alt& a, const synthyboy::ParamInfo& pi, const char* typeName, char* out, size_t cap)
 {
-    if (a.name != nullptr)
+    const char* named = a.name != nullptr ? a.name : panelNameOf (a.key);
+    if (named != nullptr)
     {
-        std::snprintf (out, cap, "%.*s", static_cast<int> (cap) - 1, a.name);
+        std::snprintf (out, cap, "%.*s", static_cast<int> (cap) - 1, named);
         return;
     }
     if (const char* lab = shownLabel (pi.key))
