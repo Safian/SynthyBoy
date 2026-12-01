@@ -1834,6 +1834,19 @@ struct PluginInstance
             nativeModBoardDue.store (true, std::memory_order_release);
     }
     void choiceListClose() noexcept;
+    char listTitleReported[nativeui::nativetext::kRowLen] = "SELECT";   // display thread only: the title the host was last told (listTitlePoll)
+    /** The host caches the VST2 names (SDK ui-reference 7.2): when the title of the open list differs from the one the host last read, tell it ONCE (audioMasterUpdateDisplay, display thread). A close keeps the title, so
+        reopening the same list asks nothing. */
+    void listTitlePoll (AEffect* e)
+    {
+        char now[nativeui::nativetext::kRowLen];
+        nativeListText.copyTitle (now, sizeof now);
+        if (std::strcmp (now, listTitleReported) == 0)
+            return;
+        std::snprintf (listTitleReported, sizeof listTitleReported, "%s", now);
+        if (audioMaster)
+            qNotifyGroup (e);
+    }
     std::atomic<float> nativeMacroSubpage { 0.0f };   // exactly 0 on the cards page of the Macros tab, exactly 1 while its targets / list / keyboard page is open (the gate of the native base page)
     nativeui::nativetext::ListText nativeListText;    // the rows of the lists of the oscillator pages (the modulation picker's cells)
     std::atomic<uint32_t> nativeListStateBits { 0 };  // 0/1 flags of the open list page (nativeui::liststate): row arrows, current flags, deeper level, has prev, has next
@@ -2909,6 +2922,8 @@ struct PluginInstance
                 reportNativeValue (e, nativeui::kListCurrent + i, nativeUiValue (nativeui::kListCurrent + i));
             for (int i = 0; i < nativeui::liststate::kMoreHandles; ++i)   // the current flags and arrows of rows 8 and 9 (appended after kListCurrent)
                 reportNativeValue (e, nativeui::kListMore + i, nativeUiValue (nativeui::kListMore + i));
+            for (int i = 0; i < nativeui::liststate::kLateHandles; ++i)   // the current flag and the arrow of row 10 (appended after the cells of rows 8 .. 10)
+                reportNativeValue (e, nativeui::kListLate + i, nativeUiValue (nativeui::kListLate + i));
             for (int i = 0; i < nativeui::modboard::kHandles; ++i)
             {
                 const auto link = nativeModBoard.at (i);
@@ -3475,6 +3490,7 @@ struct PluginInstance
         display.add ("overlay report", [&] { overlayPoll (e, PluginInstance::overlayParamIndex()); });   // "Overlay Instance": the first parameter of the overlay block (after the spectrum columns and the pad pressure parameters)
         display.add ("Play proxies", [&] { playPoll (e, PluginInstance::playBase()); });                     // the Play page: the selectors and the proxies after it
         display.add ("choice list", [&] { choiceListPoll (e); });                                              // the native choice lists (native_choice_list.h): before the report of the cells it fills
+        display.add ("list title", [&] { listTitlePoll (e); });                                                // the name of the list popup's handle changed: the host reads it again (once)
         display.add ("Native UI", [&] { nativeUiPoll (e); });
         display.add ("macro name", [&] { macroNamePoll(); });
         display.add ("Q proxies", [&] { qPoll (e); });                                                          // the Q proxies after them
@@ -4182,7 +4198,12 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                 if (opcode == effGetParamName)
                 {
                     if (offset == nativeui::kChoiceListOpen)
-                        synthyboy_mpc::putBounded (buf, kCap, "Select");   // the host draws this name in the title bar of the list popup (the MenuOverlay of `nativeListOverlay` is bound to this handle)
+                    {
+                        // the host draws this name in the title bar of the list popup (the MenuOverlay of `nativeListOverlay` is bound to this handle): the title of the list that is open now
+                        char title[nativeui::nativetext::kRowLen];
+                        inst->nativeListText.copyTitle (title, sizeof title);
+                        synthyboy_mpc::putBounded (buf, kCap, title);
+                    }
                     else
                         std::snprintf (buf, kCap, "Choice List %d", nativeui::choiceListSlotOfOffset (offset));
                 }
@@ -4202,10 +4223,12 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                         synthyboy_mpc::putBounded (buf, kCap, field == ls::kHasPrev ? "List Has Previous" : "List Has Next");
                     else if (field < ls::kMoreBits)
                         std::snprintf (buf, kCap, "List Row Current %d", field - ls::kHandles + 1);
-                    else if (field < ls::kMoreBits + nb::kExtraRows)
+                    else if (field < ls::kMoreBits + nb::kMidRows)
                         std::snprintf (buf, kCap, "List Row Current %d", nb::kBaseRows + field - ls::kMoreBits + 1);
+                    else if (field < ls::kLateBits)
+                        std::snprintf (buf, kCap, "List Row Arrow %d", nb::kBaseRows + field - ls::kMoreBits - nb::kMidRows + 1);
                     else
-                        std::snprintf (buf, kCap, "List Row Arrow %d", nb::kBaseRows + field - ls::kMoreBits - nb::kExtraRows + 1);
+                        std::snprintf (buf, kCap, (field - ls::kLateBits) % 2 == 0 ? "List Row Current %d" : "List Row Arrow %d", nb::kNineRows + (field - ls::kLateBits) / 2 + 1);
                 }
                 else if (opcode == effGetParamDisplay)
                     synthyboy_mpc::putBounded (buf, kCap, inst->nativeUiValue (offset) > 0.0f ? "On" : "Off");
@@ -7157,7 +7180,7 @@ bool PluginInstance::choiceItems (int hostIndex, nativeui::choicelist::Items& it
         for (int k = 1; k <= c::kTypes; ++k)
             if ((offered & (1u << (k - 1))) != 0)
                 items.add (fx::layoutOf (k).name, static_cast<float> (k) / c::kTypes);
-        current = 0;
+        current = -1;   // a command list: no row is current (every row stays in the regular weight)
         title ("ADD EFFECT");
         return items.count > 0;
     }
@@ -7397,7 +7420,7 @@ bool PluginInstance::choiceItems (int hostIndex, nativeui::choicelist::Items& it
             }
             items.add (text, range.encode (i));
         }
-        current = std::max (0, now - 1);
+        current = field == n::Source ? std::max (0, now - 1) : -1;   // ADD SOURCE / ADD TARGET (the group and the target lists) are command lists: no row is current
         if (field == n::Source)
             title ("Source");
         else if (field == n::AddSourceChoice)
@@ -7423,17 +7446,19 @@ void PluginInstance::choiceListPublish() noexcept
     nativeui::nativetext::ListPage page;
     std::snprintf (page.title, sizeof page.title, "%s", session.title());
     page.up = false;
-    page.count = session.rowsOnPage();
-    for (int row = 0; row < page.count; ++row)
-        std::snprintf (page.rows[row], sizeof page.rows[row], "%s", session.rowName (row));
+    const int firstRow = nb::firstItemRow (session.deeperLevel());   // a deeper level keeps the back arrow row as row 0: the items start at row 1
+    const int items = session.rowsOnPage();
+    page.count = firstRow + items;
+    for (int row = 0; row < items; ++row)
+        std::snprintf (page.rows[firstRow + row], sizeof page.rows[firstRow + row], "%s", session.rowName (row));
     nativeListText.set (page);
     choiceListSerial = (choiceListSerial + 1) % 8000;
     const int identity = choiceListSerial + 1;
     std::array<nativeui::FxCell, nb::kHandles> fields {};
-    for (int row = 0; row < page.count; ++row)
+    for (int row = 0; row < items; ++row)
     {
-        fields[nb::ListRow + row] = { nb::kChoiceBias + session.first() + row, identity, nativeui::kFxDial };
-        fields[nb::ListRowGate + row] = { 1, 1, nativeui::kFxToggle };
+        fields[nb::ListRow + firstRow + row] = { nb::kChoiceBias + session.first() + row, identity, nativeui::kFxDial };
+        fields[nb::ListRowGate + firstRow + row] = { 1, 1, nativeui::kFxToggle };
     }
     for (int field : { nb::ListBack, nb::ListPrev, nb::ListNext, nb::ListGroups, nb::ListGate, nb::ListTitle })
         fields[field] = { 1, identity, nativeui::kFxToggle };
@@ -7445,10 +7470,10 @@ void PluginInstance::choiceListPublish() noexcept
     state.deeperLevel = session.deeperLevel();
     state.hasPrev = session.hasPrevious();
     state.hasNext = session.hasNext();
-    for (int row = 0; row < page.count; ++row)
+    for (int row = 0; row < items; ++row)
     {
-        state.rowOpensLevel[static_cast<size_t> (row)] = session.rowOpensLevel (row);
-        state.rowCurrent[static_cast<size_t> (row)] = session.rowIsCurrent (row);
+        state.rowOpensLevel[static_cast<size_t> (firstRow + row)] = session.rowOpensLevel (row);
+        state.rowCurrent[static_cast<size_t> (firstRow + row)] = session.rowIsCurrent (row);
     }
     publishListState (state);
     nativeModBoard.publish (2, fields.data());
@@ -7586,7 +7611,7 @@ void PluginInstance::choiceListPoll (AEffect* e, double nowMsOverride)
         {
             const std::lock_guard<std::mutex> owner (choiceListMutex);
             if (field < nb::ListBack)
-                apply = session.choose (field - nb::ListRow, chosen);
+                apply = session.choose (field - nb::ListRow - nb::firstItemRow (session.deeperLevel()), chosen);   // the cell row minus the back arrow row of a deeper level
             else if (field == nb::ListBack)
                 session.close();
             else if (field == nb::ListGroups)

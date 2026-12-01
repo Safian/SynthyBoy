@@ -705,7 +705,7 @@ private:
             const int count = static_cast<int> (listChoices_.size());
             listRowOpens_.resize (static_cast<size_t> (count));
             int curRow = -1;
-            const int curChoice = listKind_ == ListKind::NewTarget ? listLastTarget_ : listCurrent (inst);
+            const int curChoice = listKind_ == ListKind::NewTarget ? -1 : listCurrent (inst);   // a command list (+ ADD): nothing is current, every row stays regular
             for (int i = 0; i < count; ++i)
             {
                 const int sel = listChoices_[static_cast<size_t> (i)];
@@ -847,7 +847,6 @@ private:
         listSlot_ = -1;
         listParam_ = -1;
         listGroup_ = -1;
-        listLastTarget_ = -1;
         fillList (0);
         if (stack.openDetail (kPageList))
             pageTop_ = kPageList;
@@ -1094,7 +1093,6 @@ private:
             if (listKind_ == ListKind::NewTarget)
             {
                 addTargetSlot (inst, targetsSource_, sel);
-                listLastTarget_ = sel;
                 loadTargets (inst, true);
                 hostpopup::requestClose();
                 return;
@@ -1272,7 +1270,7 @@ private:
 
     ListKind listKind_ = ListKind::Source;
     NativeListCells listCells_;
-    int listSlot_ = -1, listParam_ = -1, listGroup_ = -1, listLastTarget_ = -1;
+    int listSlot_ = -1, listParam_ = -1, listGroup_ = -1;
     std::vector<const char*> listNames_;
     std::vector<int> listChoices_;   // per row: the choice value, 0 NONE, a negative number a group
     std::vector<uint8_t> listRowOpens_;

@@ -505,7 +505,7 @@ public:
     }
 
     // ---- the lists and the note mask as native cells
-    /** The list on the screen as the cells of the modulation picker (nativeui::modboard, the skin of 72_osc_lists.py): kListRows rows a page, BACK, the way UP (the header of a browser) or the groups of the sources, PREVIOUS and NEXT.
+    /** The list on the screen as the cells of the modulation picker (nativeui::modboard, the skin of 72_osc_lists.py): ten rows a page (nine below the back arrow row of a deeper level), BACK, the way UP (the header of a browser) or the groups of the sources, PREVIOUS and NEXT.
         The names are the plugin's (IInstanceView::setNativeListText), the taps come back through takeNativeModBoard and make the same changes the overlay list made (kList, kListBackdrop, kListHeader). */
     void publishNativeLists (IInstanceView& inst, UiStack& stack)
     {
@@ -516,28 +516,32 @@ public:
             return;
         }
         const int count = listData_.count;
-        const int lastFirst = std::max (0, ((count - 1) / nb::kListRows) * nb::kListRows);
-        nativeListFirst_ = std::clamp (nativeListFirst_ - nativeListFirst_ % nb::kListRows, 0, lastFirst);
+        const int perPage = nb::rowsPerPage (listData_.headerBack);       // ten items on a flat list, nine below the back arrow row of a deeper level
+        const int firstRow = nb::firstItemRow (listData_.headerBack);     // the row (cell) of the first item
+        const int lastFirst = std::max (0, ((count - 1) / perPage) * perPage);
+        nativeListFirst_ = std::clamp (nativeListFirst_ - nativeListFirst_ % perPage, 0, lastFirst);
         const bool up = pageTop_ == kPageList && sourceListOpen();   // the source list: its header is the way UP
         nativeui::nativetext::ListPage page;
         std::snprintf (page.title, sizeof page.title, "%s", listData_.header != nullptr ? listData_.header : up ? "" : "SELECT MODULATION SOURCE");
         page.up = false;
-        page.count = std::clamp (count - nativeListFirst_, 0, nb::kListRows);
+        const int items = std::clamp (count - nativeListFirst_, 0, perPage);
+        page.count = firstRow + items;
         nativeui::liststate::State state;
         state.active = true;
         state.deeperLevel = listData_.headerBack;
         state.hasPrev = nativeListFirst_ > 0;
-        state.hasNext = nativeListFirst_ + nb::kListRows < count;
+        state.hasNext = nativeListFirst_ + perPage < count;
         uint32_t signature = 2166136261u;
         auto mix = [&] (const char* text) { for (const char* c = text; *c != '\0'; ++c) signature = (signature ^ static_cast<unsigned char> (*c)) * 16777619u; signature = (signature ^ 0xffu) * 16777619u; };
         mix (page.title);
-        for (int row = 0; row < page.count; ++row)
+        for (int row = firstRow; row < page.count; ++row)
         {
-            nativeui::liststate::copyRowName (page.rows[row], sizeof page.rows[row], listData_.items != nullptr ? listData_.items[nativeListFirst_ + row] : nullptr);
+            const int item = nativeListFirst_ + row - firstRow;
+            nativeui::liststate::copyRowName (page.rows[row], sizeof page.rows[row], listData_.items != nullptr ? listData_.items[item] : nullptr);
             mix (page.rows[row]);
-            const bool opens = listData_.rowOpensLevel != nullptr ? listData_.rowOpensLevel[nativeListFirst_ + row] != 0 : listData_.allRowsOpenLevel;
+            const bool opens = listData_.rowOpensLevel != nullptr ? listData_.rowOpensLevel[item] != 0 : listData_.allRowsOpenLevel;
             state.rowOpensLevel[row] = opens;
-            state.rowCurrent[row] = (listData_.markOpenRows || ! opens) && (nativeListFirst_ + row) == listData_.current;
+            state.rowCurrent[row] = (listData_.markOpenRows || ! opens) && item == listData_.current;
             if (opens)
                 signature = (signature ^ static_cast<uint32_t> (0x100u + row)) * 16777619u;
             if (state.rowCurrent[row])
@@ -554,10 +558,10 @@ public:
         inst.setNativeListState (state);
         const int identity = nativeListSerial_ + 1;   // a new page: new cell codes, so the host reads the names again
         std::array<nativeui::FxCell, nb::kHandles> fields {};
-        for (int row = 0; row < page.count; ++row)
+        for (int row = 0; row < items; ++row)
         {
-            fields[nb::ListRow + row] = { nb::kChoiceBias + nativeListFirst_ + row, identity, nativeui::kFxDial };
-            fields[nb::ListRowGate + row] = { 1, 1, nativeui::kFxToggle };
+            fields[nb::ListRow + firstRow + row] = { nb::kChoiceBias + nativeListFirst_ + row, identity, nativeui::kFxDial };
+            fields[nb::ListRowGate + firstRow + row] = { 1, 1, nativeui::kFxToggle };
         }
         for (int field : { nb::ListBack, nb::ListPrev, nb::ListNext, nb::ListGroups, nb::ListGate, nb::ListTitle })
             fields[field] = { 1, identity, nativeui::kFxToggle };
@@ -569,13 +573,13 @@ public:
                 continue;
             nativeListSerial_ = (nativeListSerial_ + 1) % 8000;
             if (field < nb::ListBack)
-                handle (ui::Change::indexed (kList, nativeListFirst_ + field - nb::ListRow, value), stack, inst);
+                handle (ui::Change::indexed (kList, nativeListFirst_ + field - nb::ListRow - firstRow, value), stack, inst);
             else if (field == nb::ListBack)
                 handle (ui::Change::request (kListBackdrop), stack, inst);
             else if (field == nb::ListGroups)
                 handle (ui::Change::request (kListHeader), stack, inst);
             else
-                nativeListFirst_ = std::clamp (nativeListFirst_ + (field == nb::ListPrev ? -nb::kListRows : nb::kListRows), 0, lastFirst);
+                nativeListFirst_ = std::clamp (nativeListFirst_ + (field == nb::ListPrev ? -perPage : perPage), 0, lastFirst);
             return;
         }
     }
@@ -3339,7 +3343,7 @@ private:
     void showCurrentRow() noexcept
     {
         const int row = listData_.focus >= 0 ? listData_.focus : listData_.current;
-        nativeListFirst_ = row > 0 ? row - row % nativeui::modboard::kListRows : 0;
+        nativeListFirst_ = row > 0 ? row : 0;   // publishNativeLists aligns it to the page size of the level
     }
 
     /** The detail page a page button opens (by the token of its key in osc_spec_page.h). */
