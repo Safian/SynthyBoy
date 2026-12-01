@@ -29,49 +29,63 @@ You are completely free to use all factory wavetables, samples, instruments, pre
 
 ## 2. Factory Wavetables (`com.safian.synthyboy.factory-wavetables`)
 
-The wavetable pack contains **86 wavetables in six categories**, one sub folder each: `Analog` (26 tables), `Digital`, `Spectral`, `Vocal`, `Metallic`, `Noise` (12 tables each). Every table is a mono FLAC file with 2048 samples per single-cycle frame (bit depth and frame counts per table: to confirm against the files), conforming to the format read by `core/engine-own/osc/content_set.cpp`. The manifest gives every file a `category` and a human `title`; the wavetable browser lists them by these.
+The wavetable pack contains **86 wavetables in six categories**, one sub folder each: `Analog` (26 tables), `Digital`, `Spectral`, `Vocal`, `Metallic`, `Noise` (12 tables each). Every table is a 16-bit mono lossless FLAC file at 44.1 kHz with 2048 samples per single-cycle frame (70 tables have 256 frames; 16 shorter tables keep their natural frame counts: twelve at 64 frames, two at 48, one at 32, and one at 31), conforming to the format read by `core/engine-own/osc/content_set.cpp`. The 256-frame tables are levelled to 0.35 RMS per frame with a 0.9 peak limit so loudness stays steady while scanning; the 16 shorter tables are peak-normalised per frame to 0.9. Total pack size is 17.45 MB (17,450,459 bytes of FLAC audio; 17,470,585 bytes with `contentpack.json`). The manifest gives every file a `category` and a human `title`; the wavetable browser lists them by these.
 
-They are designed for the **Wavetable oscillator** (Osc A, B, C) and can also serve as spectral filter tables in the **Spectral oscillator**. Every table is a *scan*: moving the frame position (with an LFO, an envelope, velocity or a macro) sweeps the sound smoothly from the first frame to the last, and the loudness stays roughly even along the way. Vocal tables are made for one pitch (stated in the description): play them within about an octave of it.
+They are designed for the **Wavetable oscillator** (Osc A, B, C) and can also serve as spectral filter tables in the **Spectral oscillator**. Every table is a *scan*: moving the frame position (with an LFO, an envelope, velocity or a macro) sweeps the sound smoothly from the first frame to the last, and the loudness stays roughly even along the way. Vocal tables are made for one pitch (stated in the description): play them within about an octave of it. Inharmonic metallic tables split non-integer partial positions between two neighbouring integer harmonics, which sounds slightly chorus-like on slow scans. The oscillator band-limits each table across its mip levels at high notes.
 
-All tables are written by `scripts/gen-content-pack.py` from small JSON recipes (`content-src/wavetables/<Category>/<name>.json`); see `docs/CONTENT-PACKS.md` for how to add a table or an add-on pack, and `docs/release/WAVETABLE-PACK.md` for the measurements.
+All tables are written by `scripts/gen-content-pack.py` from small JSON recipes (`content-src/wavetables/<Category>/<name>.json`); see `docs/CONTENT-PACKS.md` for how to add a table or an add-on pack.
 
 <!-- wavetable-catalogue:begin -->
 
 _Edited by hand._
 
-### Analog (26 tables; this list gives 12, the other 14 are to be described)
+### Analog (26 tables)
 
 | Table | File | Frames | What the scan does |
 |---|---|---|---|
-| Octave Saw Stack | `Analog/octave_saw_stack.flac` | 64 | A saw to which a saw an octave up and one two octaves up are added (the 2x weight 0 to 1, the 4x weight 0 to 0.8): the layered octaves of an organ-like analog stack; transpose down for a sub-octave blend. |
-| Pulse Width Sweep | `Analog/pulse_width_sweep.flac` | 64 | A plain pulse whose width narrows from 50 % (square) to 5 % (thin reedy pulse). |
+| Octave Saw Stack | `Analog/octave_saw_stack.flac` | 256 | A saw to which a saw an octave up and one two octaves up are added (the 2x weight 0 to 1, the 4x weight 0 to 0.8): the layered octaves of an organ-like analog stack; transpose down for a sub-octave blend. |
+| Pulse Hard Sync | `Analog/pulse_hard_sync.flac` | 256 | A synced square slave from 1 to 10 times the master: a pulse that grows a bright edge. |
+| Pulse Stack Spread | `Analog/pulse_stack_spread.flac` | 256 | Three stacked pulses whose widths spread apart from one 40 % pulse to a wide fan. |
+| Pulse Width Narrow | `Analog/pulse_width_narrow.flac` | 256 | A pulse narrowing from a 50 % square to a thin 3 % pulse. |
+| Pulse Width Sweep | `Analog/pulse_width_sweep.flac` | 256 | A plain pulse whose width narrows from 50 % (square) to 5 % (thin reedy pulse). |
 | PWM Dual Phase | `Analog/pwm_dual_phase.flac` | 64 | Two opposite saws, the second a variable distance behind: the distance breathes 8 % to 50 % to 8 %, pulse to thin comb. |
 | PWM Saw Blend | `Analog/pwm_saw_blend.flac` | 64 | A pulse whose width sweeps 50 % to 4 % while a saw fades in under it: the width modulated saw of string machines. |
 | PWM Triple Stack | `Analog/pwm_triple_stack.flac` | 64 | Three pulse waves stacked, their widths walking apart from 50 % towards 6 % and 94 %: a PWM unison in one table. |
-| Saw Filter Sweep | `Analog/saw_filter_sweep.flac` | 64 | A saw through a resonant 4 pole low pass: the cutoff opens from the 2nd to the 150th harmonic (slow start, fast end), resonance peak riding on it. |
-| Saw Soft Clip | `Analog/saw_soft_clip.flac` | 64 | A saw driven into a tanh soft clipper, the drive rising 0.5 to 14: saw to a rounded square-like overdrive. |
-| Saw Stack Spread | `Analog/saw_stack_spread.flac` | 64 | Seven saws whose phases fan out from together to +-0.45 cycle: a single saw thins into a staircase and a comb, the supersaw look frozen in one cycle. |
-| Sync Saw Sweep | `Analog/sync_saw_sweep.flac` | 64 | Hard sync with a saw slave, ratio 1 to 7: a rougher, brighter sweep than the sine slave. |
-| Sync Sine Sweep | `Analog/sync_sine_sweep.flac` | 64 | Hard sync: a sine slave resets every cycle and its ratio rises 1 to 9; the classic searing formant sweep. |
-| Triangle Fold | `Analog/triangle_fold.flac` | 64 | A triangle through a folder, the gain 1 to 7.5: triangle, then folded humps appear (the west coast fold on a smooth source). |
-| Triangle To Saw | `Analog/triangle_to_saw.flac` | 64 | A cross fade, level matched, from a pure triangle (frame 0) to a saw (frame 63): the odd-only soft tone grows the even partials. |
+| Saw Filter Sweep | `Analog/saw_filter_sweep.flac` | 256 | A saw through a resonant 4 pole low pass: the cutoff opens from the 2nd to the 150th harmonic (slow start, fast end), resonance peak riding on it. |
+| Saw Hard Sync | `Analog/saw_hard_sync.flac` | 256 | A synced saw slave from 1 to 12 times the master, with a fade window. |
+| Saw Harmonic Build | `Analog/saw_harmonic_build.flac` | 256 | A saw built up harmonic by harmonic: from the fundamental alone to 300 harmonics, each new one fading in. |
+| Saw Lowpass Sweep | `Analog/saw_lowpass_sweep.flac` | 256 | A saw through a resonant low pass whose cutoff opens from harmonic 2 to 360. |
+| Saw Soft Clip | `Analog/saw_soft_clip.flac` | 256 | A saw driven into a tanh soft clipper, the drive rising 0.5 to 14: saw to a rounded square-like overdrive. |
+| Saw Stack Spread | `Analog/saw_stack_spread.flac` | 256 | Seven saws whose phases fan out from together to +-0.45 cycle: a single saw thins into a staircase and a comb, the supersaw look frozen in one cycle. |
+| Saw To Square | `Analog/saw_to_square.flac` | 256 | A saw morphs into a square: the saw weight falls as the square weight rises. |
+| Sine Hard Sync | `Analog/sine_hard_sync.flac` | 256 | A hard synced sine whose slave runs from 1 to 8 times the master, with a fade window against clicks. |
+| Sine Shape Walk | `Analog/sine_shape_walk.flac` | 256 | Sine, triangle, saw and square in turn, cross faded smoothly. |
+| Sine Wavefolder | `Analog/sine_wavefolder.flac` | 256 | A sine through a wave folder whose drive rises from 1 to 8: more and more folds. |
+| Square Hard Sync | `Analog/square_hard_sync.flac` | 256 | A synced square slave from 1 to 12 times the master, with a Hann window for a smooth bright sweep. |
+| Square Odd Build | `Analog/square_odd_build.flac` | 256 | A square built from its odd harmonics: from the fundamental alone to 300 harmonics. |
+| Sync Saw Sweep | `Analog/sync_saw_sweep.flac` | 256 | Hard sync with a saw slave, ratio 1 to 7: a rougher, brighter sweep than the sine slave. |
+| Sync Sine Sweep | `Analog/sync_sine_sweep.flac` | 256 | Hard sync: a sine slave resets every cycle and its ratio rises 1 to 9; the classic searing formant sweep. |
+| Triangle Fold | `Analog/triangle_fold.flac` | 256 | A triangle through a folder, the gain 1 to 7.5: triangle, then folded humps appear (the west coast fold on a smooth source). |
+| Triangle Skew | `Analog/triangle_skew.flac` | 256 | A triangle whose peak leans from the middle to the start: triangle to a soft saw. |
+| Triangle To Saw | `Analog/triangle_to_saw.flac` | 256 | A cross fade, level matched, from a pure triangle (frame 0) to a saw (frame 255): the odd-only soft tone grows the even partials. |
+| Triangle Wavefolder | `Analog/triangle_wavefolder.flac` | 256 | A triangle through a wave folder with drive 1 to 7: from smooth to many sharp folds. |
 
 ### Digital (12 tables)
 
 | Table | File | Frames | What the scan does |
 |---|---|---|---|
-| Bit Reduced Sine | `Digital/bit_reduced_sine.flac` | 64 | A sine with a little saw, quantised to fewer and fewer bits (about 10 down to 1.8): smooth tone to a stepped, gritty one. |
-| FM Chain 1-2-3 | `Digital/fm_chain_123.flac` | 64 | A three operator chain: carrier 1, modulator 2 (index 0 to 3) itself modulated by an operator at 3 (index 0 to 2.5): the sweep passes through brass-like and bell-like colours. |
+| Bit Reduced Sine | `Digital/bit_reduced_sine.flac` | 256 | A sine with a little saw, quantised to fewer and fewer bits (about 10 down to 1.8): smooth tone to a stepped, gritty one. |
+| FM Chain 1-2-3 | `Digital/fm_chain_123.flac` | 256 | A three operator chain: carrier 1, modulator 2 (index 0 to 3) itself modulated by an operator at 3 (index 0 to 2.5): the sweep passes through brass-like and bell-like colours. |
 | FM Feedback Saw | `Digital/fm_feedback_saw.flac` | 64 | One operator with feedback 0 to 1.9: sine, saw, noisy saw. |
 | FM Index Sweep | `Digital/fm_index_sweep.flac` | 64 | 2:1 FM, the index rising 0 to 9: sine, brass, metal. |
 | FM Ratio Ladder | `Digital/fm_ratio_ladder.flac` | 64 | Modulator ratios 1 to 8, eight frames each, the index rising 1 to 5 inside each step: the character jumps at every step and sweeps inside it. |
-| FM 3 To 1 Index | `Digital/fm_triple_index.flac` | 64 | FM with the modulator at 3 times the carrier, the index rising 0 to 8 (slow start): sine, hollow odd-ish tone, bright glassy FM. |
-| Gauss Formant Sweep | `Digital/gauss_formant_sweep.flac` | 64 | A gaussian windowed cosine burst once per cycle (a digital formant), its centre frequency swept 1.5 to 26 harmonics: a hard, nasal, vowel-less formant sweep. |
-| Phase Distortion Knee | `Digital/pd_knee.flac` | 64 | A cosine whose phase has a knee moved from the middle (0.5) to 0.04 of the cycle: sine to a pulse-like pinched wave. |
-| Phase Distortion Resonance | `Digital/pd_resonance.flac` | 64 | A sine with a falling window whose frequency is swept 1 to 16 cycles per period: the resonant filter sweep of phase distortion synthesis. |
+| FM 3 To 1 Index | `Digital/fm_triple_index.flac` | 256 | FM with the modulator at 3 times the carrier, the index rising 0 to 8 (slow start): sine, hollow odd-ish tone, bright glassy FM. |
+| Gauss Formant Sweep | `Digital/gauss_formant_sweep.flac` | 256 | A gaussian windowed cosine burst once per cycle (a digital formant), its centre frequency swept 1.5 to 26 harmonics: a hard, nasal, vowel-less formant sweep. |
+| Phase Distortion Knee | `Digital/pd_knee.flac` | 256 | A cosine whose phase has a knee moved from the middle (0.5) to 0.04 of the cycle: sine to a pulse-like pinched wave. |
+| Phase Distortion Resonance | `Digital/pd_resonance.flac` | 256 | A sine with a falling window whose frequency is swept 1 to 16 cycles per period: the resonant filter sweep of phase distortion synthesis. |
 | Sine Fold Sweep | `Digital/sine_fold_sweep.flac` | 64 | A sine through a wave folder, the gain 0.4 to 14: sine, triangle, dense folded metal. |
-| Sine To Square Shaper | `Digital/sine_to_square_shaper.flac` | 64 | A sine pushed through a power-law shaper, the exponent falling 1.0 to 0.06: sine, rounded square, hard square. |
-| Step Sequence Morph | `Digital/step_sequence_morph.flac` | 64 | Eight levels per cycle read like a step sequencer pattern that morphs through five random patterns (slewed corners): wave sequencing staircases. |
+| Sine To Square Shaper | `Digital/sine_to_square_shaper.flac` | 256 | A sine pushed through a power-law shaper, the exponent falling 1.0 to 0.06: sine, rounded square, hard square. |
+| Step Sequence Morph | `Digital/step_sequence_morph.flac` | 256 | Eight levels per cycle read like a step sequencer pattern that morphs through five random patterns (slewed corners): wave sequencing staircases. |
 
 ### Spectral (12 tables)
 
@@ -79,67 +93,67 @@ _Edited by hand._
 |---|---|---|---|
 | Bell Strike | `Spectral/additive_bell_strike.flac` | 64 | Additive bell partials (a hum, a prime, a tierce, a nominal cluster) whose high members fade as the frames go on. |
 | Glass Harmonica | `Spectral/additive_glass_harmonica.flac` | 48 | A sparse set of partials (1 3 5 7 ...) that opens one by one and closes again. |
-| Bore Odd To Even | `Spectral/bore_odd_to_even.flac` | 64 | A cross fade from odd harmonics only (a cylindrical reed) to the full series (a conical bore), level matched: clarinet colour to saxophone colour. |
-| Comb Spectrum Slide | `Spectral/comb_spectrum_slide.flac` | 64 | A comb of period 6 harmonics, depth 90 %, slides across the spectrum of a gently falling series by one full period: the notches walk through the partials. |
-| Dispersion Sweep | `Spectral/dispersion_sweep.flac` | 64 | A flat 1/n spectrum whose partial phases rotate with n squared: the magnitudes never change, the waveform sweeps from a saw through chirps to noise-like ripples (a phase-only scan). |
-| Even Harmonic Ladder | `Spectral/even_harmonic_ladder.flac` | 64 | The fundamental plus even harmonics only (octave, 4th, 6th ...) up to the 60th: a sine grows an octave-stacked, reedy tone. |
-| Harmonic Band Sweep | `Spectral/harmonic_band_sweep.flac` | 64 | A 1/n series with one band of harmonics lifted 24 dB, its centre rising from the 1.5th to the 120th partial (accelerating): a swept bandpass written into the cycle. |
+| Bore Odd To Even | `Spectral/bore_odd_to_even.flac` | 256 | A cross fade from odd harmonics only (a cylindrical reed) to the full series (a conical bore), level matched: clarinet colour to saxophone colour. |
+| Comb Spectrum Slide | `Spectral/comb_spectrum_slide.flac` | 256 | A comb of period 6 harmonics, depth 90 %, slides across the spectrum of a gently falling series by one full period: the notches walk through the partials. |
+| Dispersion Sweep | `Spectral/dispersion_sweep.flac` | 256 | A flat 1/n spectrum whose partial phases rotate with n squared: the magnitudes never change, the waveform sweeps from a saw through chirps to noise-like ripples (a phase-only scan). |
+| Even Harmonic Ladder | `Spectral/even_harmonic_ladder.flac` | 256 | The fundamental plus even harmonics only (octave, 4th, 6th ...) up to the 60th: a sine grows an octave-stacked, reedy tone. |
+| Harmonic Band Sweep | `Spectral/harmonic_band_sweep.flac` | 256 | A 1/n series with one band of harmonics lifted 24 dB, its centre rising from the 1.5th to the 120th partial (accelerating): a swept bandpass written into the cycle. |
 | Harmonic Sieve | `Spectral/harmonic_sieve.flac` | 32 | A saw with only every n-th harmonic kept, n = 1 to 16, two frames each: octaves, fifths, ghost chords. |
-| Odd Harmonic Ladder | `Spectral/odd_harmonic_ladder.flac` | 64 | Odd harmonics (1/n) are added one after the other, 1 up to the 60th: a pure sine grows into a hollow square-like tone. |
+| Odd Harmonic Ladder | `Spectral/odd_harmonic_ladder.flac` | 256 | Odd harmonics (1/n) are added one after the other, 1 up to the 60th: a pure sine grows into a hollow square-like tone. |
 | Organ Drawbars | `Spectral/organ_drawbars_16.flac` | 31 | Sixteen drawbar registrations of a tonewheel organ with an interpolated frame between each (31 frames); the cycle is the 16 foot fundamental: transpose +12. |
-| Prime Harmonics | `Spectral/prime_harmonics.flac` | 64 | Only prime-numbered harmonics (2 3 5 7 11 ...) plus the fundamental, more of them as the frames go on: an irregular, bell-ish spectrum that is still a pitch. |
-| Spectral Tilt Sweep | `Spectral/spectral_tilt_sweep.flac` | 64 | The harmonic roll-off steepens from 0.3 (buzzy) to 2.6 (almost a sine): the brightness control as a table. |
+| Prime Harmonics | `Spectral/prime_harmonics.flac` | 256 | Only prime-numbered harmonics (2 3 5 7 11 ...) plus the fundamental, more of them as the frames go on: an irregular, bell-ish spectrum that is still a pitch. |
+| Spectral Tilt Sweep | `Spectral/spectral_tilt_sweep.flac` | 256 | The harmonic roll-off steepens from 0.3 (buzzy) to 2.6 (almost a sine): the brightness control as a table. |
 
 ### Vocal (12 tables)
 
 | Table | File | Frames | What the scan does |
 |---|---|---|---|
-| Breathy To Pressed | `Vocal/breathy_to_pressed.flac` | 64 | One vowel (ah, men, 150 Hz) with the voice source changing: steep tilt, boosted fundamental and noise (breathy) to a flat tilt (pressed, shouted). |
-| Choir Blend | `Vocal/choir_blend.flac` | 64 | Men, women and children sing the vowel sequence ah, aw, oo, eh, ee, ah together (scattered phases, level matched mix) at 175 Hz. |
+| Breathy To Pressed | `Vocal/breathy_to_pressed.flac` | 256 | One vowel (ah, men, 150 Hz) with the voice source changing: steep tilt, boosted fundamental and noise (breathy) to a flat tilt (pressed, shouted). |
+| Choir Blend | `Vocal/choir_blend.flac` | 256 | Men, women and children sing the vowel sequence ah, aw, oo, eh, ee, ah together (scattered phases, level matched mix) at 175 Hz. |
 | Choir Singers Shift | `Vocal/choir_singers_shift.flac` | 48 | The vowels A, O, U through a male, a female and a child's vocal tract and back: a choir whose singers change (48 frames). |
-| Diphthong Series | `Vocal/diphthong_series.flac` | 64 | Eight diphthongs of eight frames each (ah-ih, ah-oo, aw-ih, eh-ih, ee-oo, oo-ah, ae-aw, eh-ah), each gliding from its first to its second vowel; a stepped table, the jump between diphthongs is intended. |
+| Diphthong Series | `Vocal/diphthong_series.flac` | 256 | Eight diphthongs of 32 frames each (ah-ih, ah-oo, aw-ih, eh-ih, ee-oo, oo-ah, ae-aw, eh-ah), each gliding from its first to its second vowel; a stepped table, the jump between diphthongs is intended. |
 | Vowel Sweep AEIOU | `Vocal/formant_sweep_aeiou.flac` | 64 | The vowels A E I O U in turn through the formants of a voice at 220 Hz (best range A2 to A4). |
-| Overtone Duet | `Vocal/overtone_duet.flac` | 64 | Two narrow resonances over the same drone cross in opposite directions: one climbs from the 4th to the 20th partial while the other falls from the 20th to the 4th. |
+| Overtone Duet | `Vocal/overtone_duet.flac` | 256 | Two narrow resonances over the same drone cross in opposite directions: one climbs from the 4th to the 20th partial while the other falls from the 20th to the 4th. |
 | Overtone Throat Sweep | `Vocal/overtone_throat_sweep.flac` | 64 | A narrow resonance walks up the harmonic series from the 4th to the 20th partial and back over a fixed drone. |
-| Tract Length Sweep | `Vocal/tract_length_sweep.flac` | 64 | The vowel ah with all formants scaled 0.6 to 1.7: a giant to a chipmunk (the vocal tract length), pitch fixed at 150 Hz. |
-| Vowel Cycle Children | `Vocal/vowel_cycle_children.flac` | 64 | The vowel triangle walked in eight steps (ee, ih, eh, ae, ah, aw, uh-oo, oo) with the average formants of children (Peterson and Barney 1952), voice at 262 Hz; best range about an octave around that pitch. |
-| Vowel Cycle Men | `Vocal/vowel_cycle_men.flac` | 64 | The vowel triangle walked in eight steps (ee, ih, eh, ae, ah, aw, uh-oo, oo) with the average formants of men (Peterson and Barney 1952), voice at 130 Hz; best range about an octave around that pitch. |
-| Vowel Cycle Women | `Vocal/vowel_cycle_women.flac` | 64 | The vowel triangle walked in eight steps (ee, ih, eh, ae, ah, aw, uh-oo, oo) with the average formants of women (Peterson and Barney 1952), voice at 220 Hz; best range about an octave around that pitch. |
-| Whisper To Voiced | `Vocal/whisper_to_voiced.flac` | 64 | The vowel ah (men, 150 Hz): frame 0 is a whisper (formant shaped noise: random phases and amplitudes), the last frame the voiced pulse train; a level matched cross fade. |
+| Tract Length Sweep | `Vocal/tract_length_sweep.flac` | 256 | The vowel ah with all formants scaled 0.6 to 1.7: a giant to a chipmunk (the vocal tract length), pitch fixed at 150 Hz. |
+| Vowel Cycle Children | `Vocal/vowel_cycle_children.flac` | 256 | The vowel triangle walked in eight steps (ee, ih, eh, ae, ah, aw, uh-oo, oo) with the average formants of children (Peterson and Barney 1952), voice at 262 Hz; best range about an octave around that pitch. |
+| Vowel Cycle Men | `Vocal/vowel_cycle_men.flac` | 256 | The vowel triangle walked in eight steps (ee, ih, eh, ae, ah, aw, uh-oo, oo) with the average formants of men (Peterson and Barney 1952), voice at 130 Hz; best range about an octave around that pitch. |
+| Vowel Cycle Women | `Vocal/vowel_cycle_women.flac` | 256 | The vowel triangle walked in eight steps (ee, ih, eh, ae, ah, aw, uh-oo, oo) with the average formants of women (Peterson and Barney 1952), voice at 220 Hz; best range about an octave around that pitch. |
+| Whisper To Voiced | `Vocal/whisper_to_voiced.flac` | 256 | The vowel ah (men, 150 Hz): frame 0 is a whisper (formant shaped noise: random phases and amplitudes), the last frame the voiced pulse train; a level matched cross fade. |
 
 ### Metallic (12 tables)
 
 | Table | File | Frames | What the scan does |
 |---|---|---|---|
-| Bell Pitch Walk | `Metallic/bell_pitch_walk.flac` | 64 | A church-bell family of twelve partials (hum 0.5, prime, tierce 1.18, quint 1.5, nominal 2 ...) whose prime walks from the 2nd to the 12th harmonic: the bell grows from a dull clang to a bright shimmer. |
-| Bowl Beating Pairs | `Metallic/bowl_beating_pairs.flac` | 64 | Singing bowl modes (1, 2.7, 5.2, 8.4 ...) each split into a close pair whose spacing opens from 0 to 1.4 harmonics: the slow beating of a rubbed bowl becomes a wide chorus. |
-| Cymbal Cloud | `Metallic/cymbal_cloud.flac` | 64 | Thirty-six partials scattered between the 6th and the 160th harmonic (seeded), each wobbling by up to 6 harmonics once over the scan: a shimmering, never repeating metal cloud. |
-| Drum Membrane Modes | `Metallic/drum_membrane_modes.flac` | 64 | The modes of an ideal circular membrane (1, 1.59, 2.14, 2.30, 2.65 ...) with the fundamental walking from harmonic 2 to 10: a tom to a metallic tambourine-like drum. |
-| Free Bar Modes | `Metallic/free_bar_modes.flac` | 64 | The modes of a free bar (1, 2.756, 5.404, 8.933, 13.34, 18.64 ...) with the fundamental walking from harmonic 1 to 6: vibraphone and marimba bar colours from soft to bright. |
-| Gong Modes Swell | `Metallic/gong_modes_swell.flac` | 64 | The thirteen modes of the factory gong sample around the 3rd harmonic; the upper modes swell from 45 % to full weight (bright^n): the bloom of a struck gong. |
+| Bell Pitch Walk | `Metallic/bell_pitch_walk.flac` | 256 | A church-bell family of twelve partials (hum 0.5, prime, tierce 1.18, quint 1.5, nominal 2 ...) whose prime walks from the 2nd to the 12th harmonic: the bell grows from a dull clang to a bright shimmer. |
+| Bowl Beating Pairs | `Metallic/bowl_beating_pairs.flac` | 256 | Singing bowl modes (1, 2.7, 5.2, 8.4 ...) each split into a close pair whose spacing opens from 0 to 1.4 harmonics: the slow beating of a rubbed bowl becomes a wide chorus. |
+| Cymbal Cloud | `Metallic/cymbal_cloud.flac` | 256 | Thirty-six partials scattered between the 6th and the 160th harmonic (seeded), each wobbling by up to 6 harmonics once over the scan: a shimmering, never repeating metal cloud. |
+| Drum Membrane Modes | `Metallic/drum_membrane_modes.flac` | 256 | The modes of an ideal circular membrane (1, 1.59, 2.14, 2.30, 2.65 ...) with the fundamental walking from harmonic 2 to 10: a tom to a metallic tambourine-like drum. |
+| Free Bar Modes | `Metallic/free_bar_modes.flac` | 256 | The modes of a free bar (1, 2.756, 5.404, 8.933, 13.34, 18.64 ...) with the fundamental walking from harmonic 1 to 6: vibraphone and marimba bar colours from soft to bright. |
+| Gong Modes Swell | `Metallic/gong_modes_swell.flac` | 256 | The thirteen modes of the factory gong sample around the 3rd harmonic; the upper modes swell from 45 % to full weight (bright^n): the bloom of a struck gong. |
 | Metal Comb Sweep | `Metallic/metal_comb_sweep.flac` | 64 | A comb sweeps through a saw's spectrum (spacing 3 to 16 harmonics): ringing metal. |
-| Random Metal Morph | `Metallic/random_metal_morph.flac` | 64 | Six seeded random sets of 14 inharmonic partials (5th to 150th harmonic) cross faded one into the next: an anvil, a pipe, a can, each blending into the following. |
-| Resonant Comb Metal | `Metallic/resonant_comb_metal.flac` | 64 | A falling saw spectrum through a resonant (feedback) comb, delay 0.03 to 0.4 of the cycle, feedback 0.9, phases scattered: sharp ringing peaks that drift like a flanged cymbal. |
-| Ring Mod Glide | `Metallic/ring_mod_glide.flac` | 64 | A sine with its octave, ring modulated by a sine whose ratio glides continuously from 1 to 9.5: the sum and difference lines slide through the spectrum (non-integer ratios give inharmonic clang). |
+| Random Metal Morph | `Metallic/random_metal_morph.flac` | 256 | Six seeded random sets of 14 inharmonic partials (5th to 150th harmonic) cross faded one into the next: an anvil, a pipe, a can, each blending into the following. |
+| Resonant Comb Metal | `Metallic/resonant_comb_metal.flac` | 256 | A falling saw spectrum through a resonant (feedback) comb, delay 0.03 to 0.4 of the cycle, feedback 0.9, phases scattered: sharp ringing peaks that drift like a flanged cymbal. |
+| Ring Mod Glide | `Metallic/ring_mod_glide.flac` | 256 | A sine with its octave, ring modulated by a sine whose ratio glides continuously from 1 to 9.5: the sum and difference lines slide through the spectrum (non-integer ratios give inharmonic clang). |
 | Ring Mod Ladder | `Metallic/ring_mod_ladder.flac` | 64 | Ring modulation of two sines at the integer ratios 2 to 17, four frames each, the depth rising inside a step. |
-| Ring Mod Saw Glide | `Metallic/ring_mod_saw_glide.flac` | 64 | A 24 harmonic saw ring modulated by a sine gliding 0.5 to 12.5 harmonics (with a quarter of the dry saw kept): dense, inharmonic metal that resolves at the integer ratios. |
+| Ring Mod Saw Glide | `Metallic/ring_mod_saw_glide.flac` | 256 | A 24 harmonic saw ring modulated by a sine gliding 0.5 to 12.5 harmonics (with a quarter of the dry saw kept): dense, inharmonic metal that resolves at the integer ratios. |
 
 ### Noise (12 tables)
 
 | Table | File | Frames | What the scan does |
 |---|---|---|---|
-| Breath Air Bumps | `Noise/breath_air_bumps.flac` | 64 | Noise through two broad resonances (like the chiff and tube of a flute): the lower rises from the 18th to the 60th harmonic, the upper from the 70th to the 190th. |
-| Colour Tilt Sweep | `Noise/colour_tilt_sweep.flac` | 64 | One frozen noise spectrum whose tilt moves from -1 (blue, hissy) through white and pink to 2.2 (brown, rumbling): the colour of noise as a scan. |
-| Crackle Pulses | `Noise/crackle_pulses.flac` | 64 | Three clicks per cycle growing to 64 clicks (seeded positions, signs and a short decay tail): a few ticks become a crackling, then a dense rattle. |
-| Frozen Noise Variations | `Noise/frozen_noise_variations.flac` | 64 | Four different frozen noises (seeds 11 to 14) cross faded one into the next: the texture changes character while the colour stays the same. |
-| Noise Band Sweep | `Noise/noise_band_sweep.flac` | 64 | Frozen white noise with one narrow band (a quarter octave) lifted 30 dB, its centre rising from the 3rd to the 300th harmonic: whistling wind sweeping up. |
-| Noise Burst Widening | `Noise/noise_burst_widening.flac` | 64 | A gaussian burst of noise once per cycle that widens from 6 % to the whole cycle: a click, a puff, a steady noise (the scan is the duty cycle of a noise gate). |
-| Noise Notch Sweep | `Noise/noise_notch_sweep.flac` | 64 | Frozen noise (slightly dark) with a deep notch (34 dB) sweeping from the 4th to the 250th harmonic: the phaser-on-noise sound. |
-| Noise To Saw | `Noise/noise_to_saw.flac` | 64 | A level matched cross fade from frozen noise to a 200 harmonic saw: noise that gathers into a buzzing tone. |
-| Noise To Sine | `Noise/noise_to_sine.flac` | 64 | A level matched cross fade from frozen noise to a pure sine: a breath that condenses into a tone. |
-| Pink Lowpass Sweep | `Noise/pink_lowpass_sweep.flac` | 64 | Frozen pink noise through a resonant 4 pole low pass whose cutoff falls from the 300th to the 2nd harmonic (quickly at first): a filter closing on noise. |
-| Rumble To Hiss | `Noise/rumble_to_hiss.flac` | 64 | A cross fade, level matched, from low rumble (noise below the 14th harmonic) to bright hiss (noise above the 120th): the energy moves from the bottom to the top. |
-| Sparse Spectrum Fill | `Noise/sparse_spectrum_fill.flac` | 64 | A noise spectrum with only 2 % of the harmonics present, filling to 100 %: a few ringing lines, a crackling comb, then full noise. |
+| Breath Air Bumps | `Noise/breath_air_bumps.flac` | 256 | Noise through two broad resonances (like the chiff and tube of a flute): the lower rises from the 18th to the 60th harmonic, the upper from the 70th to the 190th. |
+| Colour Tilt Sweep | `Noise/colour_tilt_sweep.flac` | 256 | One frozen noise spectrum whose tilt moves from -1 (blue, hissy) through white and pink to 2.2 (brown, rumbling): the colour of noise as a scan. |
+| Crackle Pulses | `Noise/crackle_pulses.flac` | 256 | Three clicks per cycle growing to 64 clicks (seeded positions, signs and a short decay tail): a few ticks become a crackling, then a dense rattle. |
+| Frozen Noise Variations | `Noise/frozen_noise_variations.flac` | 256 | Four different frozen noises (seeds 11 to 14) cross faded one into the next: the texture changes character while the colour stays the same. |
+| Noise Band Sweep | `Noise/noise_band_sweep.flac` | 256 | Frozen white noise with one narrow band (a quarter octave) lifted 30 dB, its centre rising from the 3rd to the 300th harmonic: whistling wind sweeping up. |
+| Noise Burst Widening | `Noise/noise_burst_widening.flac` | 256 | A gaussian burst of noise once per cycle that widens from 6 % to the whole cycle: a click, a puff, a steady noise (the scan is the duty cycle of a noise gate). |
+| Noise Notch Sweep | `Noise/noise_notch_sweep.flac` | 256 | Frozen noise (slightly dark) with a deep notch (34 dB) sweeping from the 4th to the 250th harmonic: the phaser-on-noise sound. |
+| Noise To Saw | `Noise/noise_to_saw.flac` | 256 | A level matched cross fade from frozen noise to a 200 harmonic saw: noise that gathers into a buzzing tone. |
+| Noise To Sine | `Noise/noise_to_sine.flac` | 256 | A level matched cross fade from frozen noise to a pure sine: a breath that condenses into a tone. |
+| Pink Lowpass Sweep | `Noise/pink_lowpass_sweep.flac` | 256 | Frozen pink noise through a resonant 4 pole low pass whose cutoff falls from the 300th to the 2nd harmonic (quickly at first): a filter closing on noise. |
+| Rumble To Hiss | `Noise/rumble_to_hiss.flac` | 256 | A cross fade, level matched, from low rumble (noise below the 14th harmonic) to bright hiss (noise above the 120th): the energy moves from the bottom to the top. |
+| Sparse Spectrum Fill | `Noise/sparse_spectrum_fill.flac` | 256 | A noise spectrum with only 2 % of the harmonics present, filling to 100 %: a few ringing lines, a crackling comb, then full noise. |
 
 <!-- wavetable-catalogue:end -->
 
