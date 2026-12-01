@@ -233,9 +233,8 @@ inline const Layout& layoutOf (int kind) noexcept
         Layout { synthyboy::kFxTypeDistortion, "Distortion", 1, {
             pan ("MAIN",
                  ch (c ("distortion.type", "TYPE"), c ("distortion.filter_order", "FILTER")),
-                 c ("distortion.drive", "DRIVE"),
+                 c ("distortion.drive", "DRIVE"), c ("distortion.mix", "MIX"), c ("distortion.level", "OUTPUT"), none(), none(),
                  c (when ("distortion.filter_cutoff", "distortion.filter_order", (1u << 1) | (1u << 2), "TONE")),
-                 c ("distortion.mix", "MIX"), c ("distortion.level", "OUTPUT"), none(),
                  c (when ("distortion.filter_resonance", "distortion.filter_order", (1u << 1) | (1u << 2), "RESO")),
                  c (when ("distortion.filter_blend", "distortion.filter_order", (1u << 1) | (1u << 2), "BLEND")),
                  none(),
