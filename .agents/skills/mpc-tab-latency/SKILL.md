@@ -8,13 +8,12 @@ description: Measure SynthyBoy tab-switch latency (tap to overlay view arrival) 
 Uses `.agents/skills/mpc-open-screen/mpc-screen.py` for safe screen verification and footer reading, then measures actual tap-to-view-arrival latency over a multiplexed SSH connection (`ControlMaster`) by polling `/tmp/synthyboy-overlay-status.txt`.
 
 ```bash
-python3 .agents/skills/mpc-tab-latency/mpc-tab-latency.py [--device k61|xl] [--reps 3] [--tabs "Play 1,Osc A,Filter 1,Env 1,LFO 1"]
+python3 .agents/skills/mpc-tab-latency/mpc-switch-latency.py [--device k61|xl] [--passes 2] [--pages 1,2] [--raw FILE]
 ```
 
 - `--device k61|xl`: target device (`k61` default, `xl` for MPC XL).
-- `--reps N`: repetitions per tab transition (default `3`).
-- `--tabs LIST`: comma-separated tab names or view ids (default: measures all visible tabs on the current/Play 1 footer page, cycling around).
-- `--no-lock`: skip `DEVICE-LOCK` creation/removal when the caller already holds the lock.
+- `--passes N`: passes over the footer pages (default `2`); `--pages 1,2`: which footer pages; `--raw FILE`: keep the raw steps.
+- The timed loop runs in ONE shell on the device (no SSH round trip in the timing); it measures tabs (another footer key) and sub-tabs (the same key again) as "tap until the plugin status names the new view" (detection grid 100 ms). The older `mpc-tab-latency.py` was replaced by `mpc-switch-latency.py` (2026-12-01).
 
 ## Rules
 
