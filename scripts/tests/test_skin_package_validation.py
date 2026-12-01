@@ -25,8 +25,35 @@ class TestSkinPackageValidation(unittest.TestCase):
             shutil.copyfile(path, skins / path.name)
         return package
 
-    def run_validator(self, package):
-        return subprocess.run([sys.executable, str(VALIDATOR), "--skin-only", "--check-display-bindings", str(package)], capture_output=True, text=True)
+    def stage_full(self, tmp):
+        """What scripts/install-mpc-package.sh validates when the package has VST/ or Content/ (no --skin-only): the Content tokens and a VST folder next to the skin."""
+        package = self.stage(tmp)
+        (package / "Content").mkdir()
+        (package / "VST").mkdir()
+        for name in ("colors.json", "sizes.json"):
+            shutil.copyfile(ROOT / "components" / name, package / "Content" / name)
+        return package
+
+    def run_validator(self, package, *args):
+        return subprocess.run([sys.executable, str(VALIDATOR), *(args or ("--skin-only", "--check-display-bindings")), str(package)], capture_output=True, text=True)
+
+    def test_repo_skin_passes_the_full_installer_validation_with_no_error(self):
+        # the installer's own invocation: no --skin-only; every schema / semantic rule (ListOpen -> Show Overlay nativeListOverlay or nativeListOverlay_<slug>, ...) holds for the generated skin
+        with tempfile.TemporaryDirectory() as tmp:
+            result = self.run_validator(self.stage_full(tmp), "--check-display-bindings")
+        self.assertEqual(result.returncode, 0, result.stdout[-3000:] + result.stderr[-3000:])
+        self.assertNotIn("ERROR", result.stdout + result.stderr)
+
+    def test_full_validation_rejects_a_list_opener_naming_an_unknown_popup(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            package = self.stage_full(tmp)
+            skin = package / "Plugin Skins" / "defs_common.json"
+            text = skin.read_text(encoding="utf-8")
+            marker = '"additionalData": "nativeListOverlay_warp"'
+            self.assertIn(marker, text)
+            skin.write_text(text.replace(marker, '"additionalData": "somethingElse"'), encoding="utf-8")
+            result = self.run_validator(package, "--check-display-bindings")
+        self.assertNotEqual(result.returncode, 0)
 
     def test_repo_skin_passes_the_build_validation(self):
         with tempfile.TemporaryDirectory() as tmp:
