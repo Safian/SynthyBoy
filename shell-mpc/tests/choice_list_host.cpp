@@ -351,11 +351,14 @@ int main()
     // ---- PluginInstance reproduction: two-level WARP list through pluginSetParameter + choiceListPoll
     {
         static std::vector<std::pair<int, float>> automated;
+        static int updateDisplays = 0;
         automated.clear();
         auto hostMaster = [] (AEffect*, VstInt32 opcode, VstInt32 index, VstIntPtr, void*, float opt) -> VstIntPtr
         {
             if (opcode == audioMasterAutomate)
                 automated.emplace_back (index, opt);
+            if (opcode == audioMasterUpdateDisplay)
+                ++updateDisplays;
             return 0;
         };
         auto hasAutomated = [] (int index)
@@ -489,7 +492,25 @@ int main()
         runDisplayTickAt (1000.0);
         check (plugin->choiceSession->isOpen() && plugin->nativeUiValue (nu::kListCurrent + 0) == 1.0f,
                "WARP 1 opens with None (row 0) marked current");
+        {
+            // the title bar of the host popup: the name of Parameter 3871 is the title of the list that is open now; the host is told once per change
+            char name[64] {};
+            pluginDispatcher (&effect, effGetParamName, 2687 + nu::kChoiceListOpen, 0, name, 0);
+            check (name[0] != '\0' && std::strcmp (name, plugin->choiceSession->title()) == 0 && std::strcmp (name, "SELECT") != 0, "the name of Choice List Open is the title of the open list");
+            const int before = updateDisplays;
+            plugin->listTitlePoll (&effect);
+            plugin->listTitlePoll (&effect);
+            check (updateDisplays == before + 1, "a new list title tells the host once (audioMasterUpdateDisplay)");
+        }
         fastTapAt (modRow (1), 1050.0);   // enter Sync + Shape
+        {
+            char name[64] {};
+            pluginDispatcher (&effect, effGetParamName, 2687 + nu::kChoiceListOpen, 0, name, 0);
+            const int before = updateDisplays;
+            plugin->listTitlePoll (&effect);
+            plugin->listTitlePoll (&effect);
+            check (std::strcmp (name, "Sync + Shape") == 0 && updateDisplays == before + 1, "a deeper level names the popup after its group, once");
+        }
         fastTapAt (modRow (0), 1100.0);   // Sync (1)
         check (plugin->choiceSession->isOpen() && plugin->nativeUiValue (nu::kListCurrent + 0) == 1.0f
                && std::fabs (plugin->paramMirror[osc1Warp1].load() - 1.0f) < 1.0e-4f,
