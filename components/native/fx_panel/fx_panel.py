@@ -191,7 +191,9 @@ def build_effect_panel_definition():
     parts.append(dropdown("Rack move", "fxPanelRackDropdown", _size("fx_panel.rack_rect"), h["Rack"], opener[_header("Rack")], selected))
     cell_w, cell_h = _size("fx_panel.choice_cell")
     for index, y in enumerate(_size("fx_panel.choice_ys")):
-        parts.append(dropdown(f"Choice {index + 1}", "fxChoiceDropdown", (_size("fx_panel.choice_x"), y, cell_w, cell_h), h[f"Choice{index}"],
+        header_xs = _size("fx_panel.choice_header_xs")
+        cx = header_xs[index] if index < len(header_xs) else _size("fx_panel.choice_x")   # the first two choices sit in the header after the title
+        parts.append(dropdown(f"Choice {index + 1}", "fxChoiceDropdown", (cx, y, cell_w, cell_h), h[f"Choice{index}"],
                               opener[_header(f"Choice{index}")], f"IndexedEnabling/1/2/{h[f'ChoiceGate{index}']}"))
     controls = _entry("Controls", "fxPanelControls", {"version": 1, "handleName": "Data"}, (0, 0, width, height), focus="Children")
     controls["bounds"]["showWhenDataModelInvalid"] = "Show"

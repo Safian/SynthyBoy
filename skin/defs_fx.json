@@ -2444,44 +2444,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 20 204 44"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "caption",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 19.8
-          },
-          "colour": "ffaab2d8",
-          "justification": "left verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Name",
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 204 20"
+        "bounds": "0 0 204 44"
        }
       },
       {
@@ -2518,7 +2481,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "13 20 159 44"
+        "bounds": "13 0 159 44"
        }
       },
       {
@@ -2547,7 +2510,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 20 204 44"
+        "bounds": "0 0 204 44"
        }
       }
      ]
@@ -4057,7 +4020,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "16 72 204 64",
+        "bounds": "190 6 204 44",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/2/Parameter 3052"
         ]
@@ -4093,7 +4056,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "16 152 204 64",
+        "bounds": "402 6 204 44",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/2/Parameter 3053"
         ]
@@ -4129,7 +4092,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "16 232 204 64",
+        "bounds": "614 6 204 44",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/2/Parameter 3054"
         ]
@@ -4165,7 +4128,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "16 312 204 64",
+        "bounds": "826 6 204 44",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/2/Parameter 3055"
         ]
