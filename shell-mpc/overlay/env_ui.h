@@ -1026,6 +1026,7 @@ private:
         data.items = listNames_.data();
         data.count = static_cast<int> (listNames_.size());
         data.current = listCurrent_;
+        data.hasCurrent = false;   // ADD SOURCE / SELECT TARGET: a command list, no row is current
         data.headerBack = listHeaderBack_;
         data.allRowsOpenLevel = ! pickingSource_ && listGroup_ < 0;
         listCells_.publish (inst, data,

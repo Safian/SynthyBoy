@@ -705,7 +705,8 @@ private:
             const int count = static_cast<int> (listChoices_.size());
             listRowOpens_.resize (static_cast<size_t> (count));
             int curRow = -1;
-            const int curChoice = listKind_ == ListKind::NewTarget ? -1 : listCurrent (inst);   // a command list (+ ADD): nothing is current, every row stays regular
+            const bool commandList = listKind_ == ListKind::NewTarget || listKind_ == ListKind::BoardSource;   // + ADD and ALL SOURCES: nothing is current, every row stays regular
+            const int curChoice = commandList ? -1 : listCurrent (inst);
             for (int i = 0; i < count; ++i)
             {
                 const int sel = listChoices_[static_cast<size_t> (i)];
@@ -731,6 +732,7 @@ private:
             data.items = listNames_.data();
             data.count = count;
             data.current = curRow;
+            data.hasCurrent = ! commandList;
             data.headerBack = listGroup_ >= 0;
             data.rowOpensLevel = listRowOpens_.data();
             if (! consume)

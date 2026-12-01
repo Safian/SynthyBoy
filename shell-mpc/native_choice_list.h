@@ -151,9 +151,12 @@ struct Items
     int groupCount = 0;
     RootRow root[kMaxRootRows] {};
     int rootCount = 0;
+    /** false for a command list (ADD EFFECT, ADD SOURCE / ADD TARGET): it has no current value, so no row is ever marked, neither when it opens nor after a tap. */
+    bool hasCurrent = true;
 
     void clear() noexcept
     {
+        hasCurrent = true;
         count = 0;
         title[0] = '\0';
         groupCount = 0;
@@ -243,7 +246,8 @@ public:
         slot_ = open_ ? slot : -1;
         openGroup_ = -1;
         first_ = 0;
-        current_ = open_ && current >= 0 && current < items.count ? current : -1;
+        markCurrent_ = items.hasCurrent;
+        current_ = open_ && markCurrent_ && current >= 0 && current < items.count ? current : -1;
         if (open_)
         {
             if (items.rootCount == 0)
@@ -261,6 +265,7 @@ public:
         openGroup_ = -1;
         first_ = 0;
         current_ = -1;
+        markCurrent_ = true;
     }
     bool isOpen() const noexcept { return open_; }
     int slot() const noexcept { return slot_; }
@@ -339,7 +344,7 @@ public:
         return true;
     }
     /** A tap on row `row` of the page shown:
-        - final row: returns true with that row's value, updates current and keeps the list open;
+        - final row: returns true with that row's value, updates current (a command list has none: `Items::hasCurrent`) and keeps the list open;
         - arrow row (Level 1 group): enters Level 2 on its first page, returns false;
         - empty/out-of-range row: returns false (nothing changes). */
     bool choose (int row, float& value) noexcept
@@ -350,14 +355,16 @@ public:
         if (items.rootCount == 0)
         {
             value = items.values[idx];
-            current_ = idx;
+            if (markCurrent_)
+                current_ = idx;
             return true;
         }
         if (openGroup_ >= 0 && openGroup_ < items.groupCount)
         {
             const int entry = items.groups[openGroup_].entries[idx];
             value = items.values[entry];
-            current_ = entry;
+            if (markCurrent_)
+                current_ = entry;
             return true;
         }
         const auto& rr = items.root[idx];
@@ -368,7 +375,8 @@ public:
             return false;
         }
         value = items.values[rr.item];
-        current_ = rr.item;
+        if (markCurrent_)
+            current_ = rr.item;
         return true;
     }
 
@@ -423,6 +431,7 @@ private:
     }
 
     int slot_ = -1, openGroup_ = -1, first_ = 0, current_ = -1;
+    bool markCurrent_ = true;   // Items::hasCurrent of the open list
     uint32_t signature_ = 0;
     bool open_ = false;
 };

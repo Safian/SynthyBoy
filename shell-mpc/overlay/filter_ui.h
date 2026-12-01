@@ -1560,6 +1560,7 @@ private:
         data.items = destNames_.data();
         data.count = static_cast<int> (destNames_.size());
         data.current = destCurrent_;
+        data.hasCurrent = false;   // ADD SOURCE / SELECT TARGET: a command list, no row is current
         data.headerBack = destHeaderBack_;
         data.allRowsOpenLevel = ! pickingSource_ && destGroup_ < 0;
         listCells_.publish (inst, data,

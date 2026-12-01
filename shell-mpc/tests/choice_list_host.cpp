@@ -354,10 +354,12 @@ int main()
         for (int k = 1; k <= 16; ++k)
             if ((offered & (1u << (k - 1))) != 0)
                 session->items.add (k == 1 ? "Chorus" : "Splitter M/S", static_cast<float> (k) / 16.0f);
+        session->items.hasCurrent = false;   // a command list
         check (session->open (cl::slotOfHandle (3241), 0) && session->rowsOnPage() == 2 && std::strcmp (session->rowName (1), "Splitter M/S") == 0,
                "FX Add lists only offered effects");
-        check (session->choose (1, val) && std::fabs (val - 1.0f) < 1.0e-6f && session->isOpen() && session->rowIsCurrent (1),
-               "choosing FX Add Splitter M/S yields 16/16 and marks row 1 current");
+        check (! session->rowIsCurrent (0) && ! session->rowIsCurrent (1), "a command list opens with no row current, even when the owner passes a current index");
+        check (session->choose (1, val) && std::fabs (val - 1.0f) < 1.0e-6f && session->isOpen() && ! session->rowIsCurrent (0) && ! session->rowIsCurrent (1),
+               "choosing FX Add Splitter M/S yields 16/16 and marks no row current (a command list has no current value)");
     }
 
     // ---- the title table (components/native/choice_list/titles.json: one popup definition per title, generated into the skin) against the slot table and the titles the plugin publishes

@@ -541,7 +541,7 @@ public:
             mix (page.rows[row]);
             const bool opens = listData_.rowOpensLevel != nullptr ? listData_.rowOpensLevel[item] != 0 : listData_.allRowsOpenLevel;
             state.rowOpensLevel[row] = opens;
-            state.rowCurrent[row] = (listData_.markOpenRows || ! opens) && item == listData_.current;
+            state.rowCurrent[row] = listData_.hasCurrent && (listData_.markOpenRows || ! opens) && item == listData_.current;
             if (opens)
                 signature = (signature ^ static_cast<uint32_t> (0x100u + row)) * 16777619u;
             if (state.rowCurrent[row])
@@ -2293,6 +2293,7 @@ private:
             listData_.rowOpensLevel = nullptr;
             listData_.markOpenRows = false;
             listData_.focus = -1;
+            listData_.hasCurrent = false;   // ADD MODULATION: a command list
             listData_.current = focusGroup > 0 && focusGroup <= uibind::kSourceGroups ? focusGroup - 1 : -1;
         }
         else
@@ -2309,6 +2310,7 @@ private:
             listData_.rowOpensLevel = nullptr;
             listData_.markOpenRows = false;
             listData_.focus = -1;
+            listData_.hasCurrent = false;   // ADD MODULATION: a command list
             listData_.current = -1;
         }
         listData_.items = modsListNames_.data();
@@ -3092,6 +3094,7 @@ private:
                 current = static_cast<int> (i);
         }
         listData_.header = "TYPE";
+        listData_.hasCurrent = true;
         listData_.headerBack = false;
         listData_.allRowsOpenLevel = true;
         listData_.rowOpensLevel = nullptr;
@@ -3191,6 +3194,7 @@ private:
     {
         // the header is the list's own bar (the way up and the title), the rows are the categories or the tables
         listData_.header = wtBrowser_.title().c_str();
+        listData_.hasCurrent = true;
         listData_.headerBack = true;   // over the categories the way up is the type list
         listData_.allRowsOpenLevel = wtBrowser_.atCategories();
         listData_.rowOpensLevel = nullptr;
@@ -3240,6 +3244,7 @@ private:
     void startSubWaveformList (IInstanceView& v)
     {
         listData_.header = pickTitle_;
+        listData_.hasCurrent = true;
         listData_.headerBack = true;
         listData_.allRowsOpenLevel = false;
         listData_.rowOpensLevel = nullptr;
@@ -3313,6 +3318,7 @@ private:
         // the header (the way up and the path) is the list's own bar, the rows are the ones below the first
         browserTitle_ = browser_.title();
         listData_.header = browserTitle_.c_str();
+        listData_.hasCurrent = true;
         listData_.headerBack = true;   // over the roots the way up is the type list
         listData_.allRowsOpenLevel = false;
         listData_.markOpenRows = true;
@@ -3518,6 +3524,7 @@ private:
         int count = 0, current = -1;
         bool markOpenRows = false;   // the current row is marked also when it opens a level (the one SOURCE list: the current type, category, folder)
         int focus = -1;              // the row whose page opens (-1: the current row's)
+        bool hasCurrent = true;      // false for a command list (the modulation source picker): no row is marked, whatever `current` says
     };
     ListData listData_;
     std::vector<uint8_t> browserRowOpens_;

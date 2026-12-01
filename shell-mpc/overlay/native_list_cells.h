@@ -32,6 +32,8 @@ public:
         const uint8_t* rowOpensLevel = nullptr;
         /** true: the current row is marked also when it opens a level (the one SOURCE list marks the current type, category and folder on its way to the current table); false: only a final row carries the mark. */
         bool markOpenRows = false;
+        /** false for a command list (ADD SOURCE, SELECT TARGET, + ADD, ADD MODULATION): it has no current value, so no row is marked whatever the owner's `current` says (a tap on a row changes nothing about it). */
+        bool hasCurrent = true;
     };
 
     /** Publishes the list and takes one gesture: onRow (index in the whole list), onBack (), onGroups () are called for it; returns true when a gesture was used (the owner may have changed its page). */
@@ -64,7 +66,7 @@ public:
             mix (page.rows[row]);
             const bool opens = data.rowOpensLevel != nullptr ? data.rowOpensLevel[item] != 0 : data.allRowsOpenLevel;
             state.rowOpensLevel[row] = opens;
-            state.rowCurrent[row] = (data.markOpenRows || ! opens) && item == data.current;
+            state.rowCurrent[row] = data.hasCurrent && (data.markOpenRows || ! opens) && item == data.current;
             if (opens)
                 signature = (signature ^ static_cast<uint32_t> (0x100u + row)) * 16777619u;
             if (state.rowCurrent[row])
