@@ -964,7 +964,7 @@ int main()
         namespace nb = synthyboy_mpc::nativeui::modboard;
         FakeInstance inst;
         NativeListCells cells;
-        std::array<const char*, 22> items {};   // nine rows a page: three pages (9, 9, 4)
+        std::array<const char*, 22> items {};   // a flat list has no header row: ten items a page, three pages (10, 10, 2)
         for (int i = 0; i < 22; ++i) items[static_cast<size_t> (i)] = i == 0 ? "Basic \xe2\x96\xb6" : "Row";
         NativeListCells::Data catData;
         catData.header = "TEST";
@@ -979,6 +979,13 @@ int main()
         bool allArrows = true;
         for (int r = 0; r < nb::kListRows; ++r) allArrows = allArrows && inst.listState.rowOpensLevel[static_cast<size_t> (r)];
         check (allArrows, "category list reports arrow on every row");
+        {
+            // ten item rows on a flat page: the tenth row (Parameter 4060 / 4061) has its text, its choice cell and its gate
+            bool tenRows = inst.listPage.count == 10 && std::strcmp (inst.listPage.rows[9], "Row") == 0;
+            for (int r = 0; r < 10; ++r)
+                tenRows = tenRows && inst.modBoardFields[static_cast<size_t> (nb::ListRow + r)].target == nb::kChoiceBias + r && inst.modBoardFields[static_cast<size_t> (nb::ListRowGate + r)].target >= 0;
+            check (tenRows, "a flat list shows ten item rows from row 0 (no header row)");
+        }
 
         inst.injectModBoardTap (nb::ListNext);
         cells.publish (inst, catData, noopRow, noop, noop);
@@ -988,7 +995,8 @@ int main()
         inst.injectModBoardTap (nb::ListNext);
         cells.publish (inst, catData, noopRow, noop, noop);
         cells.publish (inst, catData, noopRow, noop, noop);
-        check (inst.listState.hasPrev && ! inst.listState.hasNext && inst.listState.rowOpensLevel[0] && inst.listState.rowOpensLevel[2], "list cells last page: has prev, no next, trailing rows carry arrows");
+        check (inst.listState.hasPrev && ! inst.listState.hasNext && inst.listState.rowOpensLevel[0] && inst.listState.rowOpensLevel[1] && inst.modBoardFields[static_cast<size_t> (nb::ListRowGate + 2)].target < 0,
+              "list cells last page (two items): has prev, no next, the two rows carry arrows, the third has no gate");
 
         NativeListCells::Data finalData;
         finalData.header = "BASIC";
@@ -1002,6 +1010,28 @@ int main()
         bool noArrows = true;
         for (int r = 0; r < nb::kListRows; ++r) noArrows = noArrows && ! inst.listState.rowOpensLevel[static_cast<size_t> (r)];
         check (noArrows, "final list reports no row arrows");
+        check (inst.listPage.count == 6 && std::strcmp (inst.listPage.rows[0], "") == 0 && std::strcmp (inst.listPage.rows[1], "Basic") == 0
+               && inst.modBoardFields[static_cast<size_t> (nb::ListRow + 0)].target < 0 && inst.modBoardFields[static_cast<size_t> (nb::ListRowGate + 0)].target < 0
+               && inst.modBoardFields[static_cast<size_t> (nb::ListRow + 1)].target == nb::kChoiceBias + 0 && inst.modBoardFields[static_cast<size_t> (nb::ListRow + 5)].target == nb::kChoiceBias + 4,
+               "a deeper level keeps row 0 for the back arrow: its five items sit in rows 1 .. 5");
+        {
+            std::array<const char*, 12> deep {};
+            deep.fill ("Leaf");
+            NativeListCells::Data deepData;
+            deepData.header = "GROUP";
+            deepData.items = deep.data();
+            deepData.count = 12;
+            deepData.headerBack = true;
+            cells.restart();
+            cells.publish (inst, deepData, noopRow, noop, noop);
+            check (inst.listState.hasNext && inst.modBoardFields[static_cast<size_t> (nb::ListRow + 9)].target == nb::kChoiceBias + 8 && inst.listPage.count == 10,
+                   "a deeper level holds nine items a page (rows 1 .. 9), the twelve items need a second page");
+            int tapped = -1;
+            inst.injectModBoardTap (nb::ListRow + 9);
+            cells.publish (inst, deepData, [&] (int row) { tapped = row; }, noop, noop);
+            check (tapped == 8, "a tap on the last row of a deeper level is item 8 (the row number minus the back arrow row)");
+            cells.restart();
+        }
 
         cells.hide (inst);
         check (! inst.listState.active && ! inst.listState.deeperLevel && ! inst.listState.hasPrev && ! inst.listState.hasNext, "hide clears list state flags");
@@ -1117,8 +1147,8 @@ int main()
             pd.current = 15;
             paged.showRow (pd.current);
             paged.publish (inst, pd, noopRow, noop, noop);
-            check (inst.listState.hasPrev && inst.listState.hasNext && inst.listState.rowCurrent[6] && ! inst.listState.rowCurrent[0] && ! inst.listState.rowOpensLevel[6],
-                   "list cells: the list opens on the page of the current leaf (row 15 of 22 -> page 2, seventh row marked), a single level has no arrows");
+            check (inst.listState.hasPrev && inst.listState.hasNext && inst.listState.rowCurrent[5] && ! inst.listState.rowCurrent[0] && ! inst.listState.rowOpensLevel[5],
+                   "list cells: the list opens on the page of the current leaf (row 15 of 22 -> page 2, sixth row marked), a single level has no arrows");
         }
         (void) nb::kListRows;
     }

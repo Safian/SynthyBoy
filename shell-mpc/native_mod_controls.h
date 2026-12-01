@@ -44,17 +44,25 @@ constexpr const char* kNavigationNames[] { "Back", "Delete", "Source", "Target",
 
 namespace synthyboy_mpc::nativeui::modboard
 {
-// Rows of a list page: nine rows of 62 px (owner, 2026-12-01). The cells of rows 1 .. kBaseRows keep their place inside the host block
-// (nativeui::kModBoardControl, kBaseHandles cells), the cells of the further rows sit in the appended tail (nativeui::kModBoardMore, kExtraHandles cells), so no
-// skin Parameter N of another cell renumbers. A Field is the LOGICAL number (rows contiguous); baseSlot / extraSlot map it to the host block.
-constexpr int kListRows = 9;
+// Rows of a list page: ten rows of 62 px (owner, 2026-12-01: a flat list shows ten item rows, a list on a deeper level keeps its back arrow row as row 0 and shows nine). The cells of rows 1 .. kBaseRows keep their place
+// inside the host block (nativeui::kModBoardControl, kBaseHandles cells), the cells of rows 8 .. 10 sit in the appended tail (nativeui::kModBoardMore, kExtraHandles cells), so no skin Parameter N of another cell
+// renumbers. A Field is the LOGICAL number (rows contiguous); baseSlot / extraSlot map it to the host block. The tail holds rows 8 and 9 first (the nine-row page: kMidRows, choice cells then gates, Parameter 4056 ..
+// 4059) and row 10 after them (kLateRows, its choice cell and its gate, Parameter 4060, 4061).
+constexpr int kListRows = 10;
 constexpr int kBaseRows = 7;
 constexpr int kExtraRows = kListRows - kBaseRows;
+constexpr int kNineRows = 9;                                   // the page of the earlier build: rows 8 and 9 are the first appended rows
+constexpr int kMidRows = kNineRows - kBaseRows;
+constexpr int kLateRows = kListRows - kNineRows;
 enum Field { Source, Group, Gate, ListRow, ListBack = ListRow + kListRows,
              ListPrev, ListNext, ListGroups, ListGate, ListTitle, ListRowGate,
              kHandles = ListRowGate + kListRows };
 constexpr int kExtraHandles = 2 * kExtraRows;          // the choice cells and the gates of the further rows
 constexpr int kBaseHandles = kHandles - kExtraHandles;
+/** The item rows of a page: a list on a deeper level keeps its back arrow row as row 0, a flat list uses all rows. */
+constexpr int rowsPerPage (bool deeperLevel) noexcept { return deeperLevel ? kListRows - 1 : kListRows; }
+/** The row (cell) of the first item of a page. */
+constexpr int firstItemRow (bool deeperLevel) noexcept { return deeperLevel ? 1 : 0; }
 /** The slot of a field inside the host block of kBaseHandles cells, or -1 for the cells of the further rows. */
 constexpr int baseSlot (int field) noexcept
 {
@@ -63,15 +71,29 @@ constexpr int baseSlot (int field) noexcept
     if (field < ListRowGate + kBaseRows) return field - kExtraRows;
     return -1;
 }
-/** The slot of a further-row field inside the appended tail (choice cells first, then the gates), or -1. */
+/** The slot of a further-row field inside the appended tail (rows 8, 9: choice cells then gates; row 10: choice cell, gate), or -1. */
 constexpr int extraSlot (int field) noexcept
 {
-    if (field >= ListRow + kBaseRows && field < ListBack) return field - (ListRow + kBaseRows);
-    if (field >= ListRowGate + kBaseRows) return kExtraRows + field - (ListRowGate + kBaseRows);
+    if (field >= ListRow + kBaseRows && field < ListBack)
+    {
+        const int row = field - ListRow;
+        return row < kNineRows ? row - kBaseRows : 2 * kMidRows + 2 * (row - kNineRows);
+    }
+    if (field >= ListRowGate + kBaseRows)
+    {
+        const int row = field - ListRowGate;
+        return row < kNineRows ? kMidRows + row - kBaseRows : 2 * kMidRows + 2 * (row - kNineRows) + 1;
+    }
     return -1;
 }
 constexpr int fieldOfBaseSlot (int slot) noexcept { return slot < ListRow + kBaseRows ? slot : slot + kExtraRows; }
-constexpr int fieldOfExtraSlot (int slot) noexcept { return slot < kExtraRows ? ListRow + kBaseRows + slot : ListRowGate + kBaseRows + slot - kExtraRows; }
+constexpr int fieldOfExtraSlot (int slot) noexcept
+{
+    if (slot < kMidRows) return ListRow + kBaseRows + slot;
+    if (slot < 2 * kMidRows) return ListRowGate + kBaseRows + slot - kMidRows;
+    const int late = slot - 2 * kMidRows;
+    return (late % 2 == 0 ? ListRow : ListRowGate) + kNineRows + late / 2;
+}
 constexpr int kChoiceBias = 1024;
 constexpr const char* fieldName (int field) noexcept
 {

@@ -2922,6 +2922,8 @@ struct PluginInstance
                 reportNativeValue (e, nativeui::kListCurrent + i, nativeUiValue (nativeui::kListCurrent + i));
             for (int i = 0; i < nativeui::liststate::kMoreHandles; ++i)   // the current flags and arrows of rows 8 and 9 (appended after kListCurrent)
                 reportNativeValue (e, nativeui::kListMore + i, nativeUiValue (nativeui::kListMore + i));
+            for (int i = 0; i < nativeui::liststate::kLateHandles; ++i)   // the current flag and the arrow of row 10 (appended after the cells of rows 8 .. 10)
+                reportNativeValue (e, nativeui::kListLate + i, nativeUiValue (nativeui::kListLate + i));
             for (int i = 0; i < nativeui::modboard::kHandles; ++i)
             {
                 const auto link = nativeModBoard.at (i);
@@ -4221,10 +4223,12 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                         synthyboy_mpc::putBounded (buf, kCap, field == ls::kHasPrev ? "List Has Previous" : "List Has Next");
                     else if (field < ls::kMoreBits)
                         std::snprintf (buf, kCap, "List Row Current %d", field - ls::kHandles + 1);
-                    else if (field < ls::kMoreBits + nb::kExtraRows)
+                    else if (field < ls::kMoreBits + nb::kMidRows)
                         std::snprintf (buf, kCap, "List Row Current %d", nb::kBaseRows + field - ls::kMoreBits + 1);
+                    else if (field < ls::kLateBits)
+                        std::snprintf (buf, kCap, "List Row Arrow %d", nb::kBaseRows + field - ls::kMoreBits - nb::kMidRows + 1);
                     else
-                        std::snprintf (buf, kCap, "List Row Arrow %d", nb::kBaseRows + field - ls::kMoreBits - nb::kExtraRows + 1);
+                        std::snprintf (buf, kCap, (field - ls::kLateBits) % 2 == 0 ? "List Row Current %d" : "List Row Arrow %d", nb::kNineRows + (field - ls::kLateBits) / 2 + 1);
                 }
                 else if (opcode == effGetParamDisplay)
                     synthyboy_mpc::putBounded (buf, kCap, inst->nativeUiValue (offset) > 0.0f ? "On" : "Off");
@@ -7442,17 +7446,19 @@ void PluginInstance::choiceListPublish() noexcept
     nativeui::nativetext::ListPage page;
     std::snprintf (page.title, sizeof page.title, "%s", session.title());
     page.up = false;
-    page.count = session.rowsOnPage();
-    for (int row = 0; row < page.count; ++row)
-        std::snprintf (page.rows[row], sizeof page.rows[row], "%s", session.rowName (row));
+    const int firstRow = nb::firstItemRow (session.deeperLevel());   // a deeper level keeps the back arrow row as row 0: the items start at row 1
+    const int items = session.rowsOnPage();
+    page.count = firstRow + items;
+    for (int row = 0; row < items; ++row)
+        std::snprintf (page.rows[firstRow + row], sizeof page.rows[firstRow + row], "%s", session.rowName (row));
     nativeListText.set (page);
     choiceListSerial = (choiceListSerial + 1) % 8000;
     const int identity = choiceListSerial + 1;
     std::array<nativeui::FxCell, nb::kHandles> fields {};
-    for (int row = 0; row < page.count; ++row)
+    for (int row = 0; row < items; ++row)
     {
-        fields[nb::ListRow + row] = { nb::kChoiceBias + session.first() + row, identity, nativeui::kFxDial };
-        fields[nb::ListRowGate + row] = { 1, 1, nativeui::kFxToggle };
+        fields[nb::ListRow + firstRow + row] = { nb::kChoiceBias + session.first() + row, identity, nativeui::kFxDial };
+        fields[nb::ListRowGate + firstRow + row] = { 1, 1, nativeui::kFxToggle };
     }
     for (int field : { nb::ListBack, nb::ListPrev, nb::ListNext, nb::ListGroups, nb::ListGate, nb::ListTitle })
         fields[field] = { 1, identity, nativeui::kFxToggle };
@@ -7464,10 +7470,10 @@ void PluginInstance::choiceListPublish() noexcept
     state.deeperLevel = session.deeperLevel();
     state.hasPrev = session.hasPrevious();
     state.hasNext = session.hasNext();
-    for (int row = 0; row < page.count; ++row)
+    for (int row = 0; row < items; ++row)
     {
-        state.rowOpensLevel[static_cast<size_t> (row)] = session.rowOpensLevel (row);
-        state.rowCurrent[static_cast<size_t> (row)] = session.rowIsCurrent (row);
+        state.rowOpensLevel[static_cast<size_t> (firstRow + row)] = session.rowOpensLevel (row);
+        state.rowCurrent[static_cast<size_t> (firstRow + row)] = session.rowIsCurrent (row);
     }
     publishListState (state);
     nativeModBoard.publish (2, fields.data());
@@ -7605,7 +7611,7 @@ void PluginInstance::choiceListPoll (AEffect* e, double nowMsOverride)
         {
             const std::lock_guard<std::mutex> owner (choiceListMutex);
             if (field < nb::ListBack)
-                apply = session.choose (field - nb::ListRow, chosen);
+                apply = session.choose (field - nb::ListRow - nb::firstItemRow (session.deeperLevel()), chosen);   // the cell row minus the back arrow row of a deeper level
             else if (field == nb::ListBack)
                 session.close();
             else if (field == nb::ListGroups)

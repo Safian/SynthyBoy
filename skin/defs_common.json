@@ -6587,51 +6587,6 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Title",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 44.0
-          },
-          "colour": "ffeef1ff",
-          "justification": "left verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Value",
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 3557"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "24 110 386 64",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/0/2/Parameter 3992"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
         "name": "Title Deeper",
         "type": "Label",
         "data": {
@@ -6748,7 +6703,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 174 426 62",
+        "bounds": "0 112 426 62",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/2/Parameter 3558"
         ]
@@ -6792,7 +6747,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 236 426 62",
+        "bounds": "0 174 426 62",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/2/Parameter 3559"
         ]
@@ -6836,7 +6791,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 298 426 62",
+        "bounds": "0 236 426 62",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/2/Parameter 3560"
         ]
@@ -6880,7 +6835,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 360 426 62",
+        "bounds": "0 298 426 62",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/2/Parameter 3561"
         ]
@@ -6924,7 +6879,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 422 426 62",
+        "bounds": "0 360 426 62",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/2/Parameter 3562"
         ]
@@ -6968,7 +6923,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 484 426 62",
+        "bounds": "0 422 426 62",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/2/Parameter 3563"
         ]
@@ -7012,7 +6967,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 546 426 62",
+        "bounds": "0 484 426 62",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/2/Parameter 3564"
         ]
@@ -7056,7 +7011,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 608 426 62",
+        "bounds": "0 546 426 62",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/2/Parameter 4058"
         ]
@@ -7100,9 +7055,53 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 670 426 62",
+        "bounds": "0 608 426 62",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/2/Parameter 4059"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Row 10",
+        "type": "nativeListRow_426x62",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "FromGesture/Parameter 4060"
+         },
+         {
+          "key": "Caption",
+          "value": "WithName[]/Parameter 4060"
+         },
+         {
+          "key": "Arrow",
+          "value": "IndexedEnabling/1/2/Parameter 4063"
+         },
+         {
+          "key": "Current",
+          "value": "IndexedEnabling/1/2/Parameter 4062"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 670 426 62",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/2/Parameter 4061"
         ]
        }
       },
@@ -7264,51 +7263,6 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Title",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 44.0
-          },
-          "colour": "ffeef1ff",
-          "justification": "left verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Value",
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 3557"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "24 110 386 64",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/0/2/Parameter 3992"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
         "name": "Title Deeper",
         "type": "Label",
         "data": {
@@ -7425,7 +7379,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 174 426 62",
+        "bounds": "0 112 426 62",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/2/Parameter 3558"
         ]
@@ -7469,7 +7423,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 236 426 62",
+        "bounds": "0 174 426 62",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/2/Parameter 3559"
         ]
@@ -7513,7 +7467,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 298 426 62",
+        "bounds": "0 236 426 62",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/2/Parameter 3560"
         ]
@@ -7557,7 +7511,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 360 426 62",
+        "bounds": "0 298 426 62",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/2/Parameter 3561"
         ]
@@ -7601,7 +7555,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 422 426 62",
+        "bounds": "0 360 426 62",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/2/Parameter 3562"
         ]
@@ -7645,7 +7599,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 484 426 62",
+        "bounds": "0 422 426 62",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/2/Parameter 3563"
         ]
@@ -7689,7 +7643,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 546 426 62",
+        "bounds": "0 484 426 62",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/2/Parameter 3564"
         ]
@@ -7733,7 +7687,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 608 426 62",
+        "bounds": "0 546 426 62",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/2/Parameter 4058"
         ]
@@ -7777,9 +7731,53 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 670 426 62",
+        "bounds": "0 608 426 62",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/2/Parameter 4059"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Row 10",
+        "type": "nativeListRow_426x62",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "FromGesture/Parameter 4060"
+         },
+         {
+          "key": "Caption",
+          "value": "WithName[]/Parameter 4060"
+         },
+         {
+          "key": "Arrow",
+          "value": "IndexedEnabling/1/2/Parameter 4063"
+         },
+         {
+          "key": "Current",
+          "value": "IndexedEnabling/1/2/Parameter 4062"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 670 426 62",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/2/Parameter 4061"
         ]
        }
       },

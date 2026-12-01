@@ -223,16 +223,30 @@ static_assert (kChoiceList == choicelist::kFirstSlotParameter - 2687, "Choice Li
 namespace liststate
 {
 // The flags are read from ONE 32 bit set (bit = the position below): bits 0 .. 9 are the host block kListState, bits 10 .. 16 the current flags of rows 1 .. 7 (kListCurrent),
-// bits 17 .. 20 the appended tail kListMore: the current flags of rows 8 and 9, then the arrows of rows 8 and 9 (nine rows a page, owner 2026-12-01; the host indices of the older cells never move).
+// bits 17 .. 20 the appended tail kListMore: the current flags of rows 8 and 9, then the arrows of rows 8 and 9 (nine rows a page, owner 2026-12-01), bits 21, 22 the tail kListLate: the current flag and the arrow of
+// row 10 (ten rows a page; the host indices of the older cells never move).
 constexpr int kRowArrow = 0;                            // 0 .. modboard::kBaseRows - 1 (Parameter 3985 .. 3991): 1 when row opens a deeper level, else 0 (rows 8, 9: kMoreBits + kExtraRows + n)
 constexpr int kDeeperLevel = modboard::kBaseRows;       // 7 (Parameter 3992): 1 when on a deeper level (header shows the back arrow), else 0
 constexpr int kHasPrev = kDeeperLevel + 1;              // 8 (Parameter 3993): 1 when there is a previous page, else 0
 constexpr int kHasNext = kHasPrev + 1;                  // 9 (Parameter 3994): 1 when there is a next page, else 0
 constexpr int kHandles = kHasNext + 1;                  // 10
 constexpr int kMoreBits = kHandles + modboard::kBaseRows;   // 17: first bit of the appended tail
-constexpr int kMoreHandles = 2 * modboard::kExtraRows;      // 4: current 8, 9, arrow 8, 9
-constexpr int arrowBit (int row) noexcept { return row < modboard::kBaseRows ? kRowArrow + row : kMoreBits + modboard::kExtraRows + (row - modboard::kBaseRows); }
-constexpr int currentBit (int row) noexcept { return row < modboard::kBaseRows ? kHandles + row : kMoreBits + (row - modboard::kBaseRows); }
+constexpr int kMoreHandles = 2 * modboard::kMidRows;        // 4: current 8, 9, arrow 8, 9
+constexpr int kLateBits = kMoreBits + kMoreHandles;         // 21: first bit of the second appended tail
+constexpr int kLateHandles = 2 * modboard::kLateRows;       // 2: current 10, arrow 10
+constexpr int arrowBit (int row) noexcept
+{
+    if (row < modboard::kBaseRows) return kRowArrow + row;
+    if (row < modboard::kNineRows) return kMoreBits + modboard::kMidRows + (row - modboard::kBaseRows);
+    return kLateBits + 2 * (row - modboard::kNineRows) + 1;
+}
+constexpr int currentBit (int row) noexcept
+{
+    if (row < modboard::kBaseRows) return kHandles + row;
+    if (row < modboard::kNineRows) return kMoreBits + (row - modboard::kBaseRows);
+    return kLateBits + 2 * (row - modboard::kNineRows);
+}
+static_assert (kLateBits + kLateHandles <= 32, "the list flags are read from one 32 bit set");
 // Guard between ListOpen write and host blurring the primary FB for MenuOverlay (docs/dsp-knowledge/mpc-display.md: ~7.5x max 198.4 ms host commit gap).
 constexpr double kPopupOpenGuardMs = 1500.0;
 
@@ -267,19 +281,24 @@ static_assert (kChoiceListTail == choicelist::kTailSlotParameter - 2687, "Choice
 constexpr int kListCurrent = kChoiceListTail + kChoiceListTailSlots;
 static_assert (kListCurrent == 4045 - 2687, "List Row Current flags start at Parameter 4045 in the skin");
 // Appended 2026-12-01 (nine rows a page): the further rows keep every older index in place. kListMore (Parameter 4052 .. 4055): current flags of rows 8, 9, then the arrow flags of rows 8, 9;
-// kModBoardMore (Parameter 4056 .. 4059): the choice cells of rows 8, 9, then their gates. Eight new skin-bindable indices (the engine tail moves up by eight).
+// kModBoardMore (Parameter 4056 .. 4061): the choice cells of rows 8, 9, then their gates, then the choice cell and the gate of row 10. Eight new skin-bindable indices (the engine tail moved up by eight).
+// Appended 2026-12-01 (ten rows a page): kListLate (Parameter 4062, 4063): the current flag and the arrow flag of row 10 (the engine tail moves up by four more, to 4064).
 constexpr int kListMore = kListCurrent + modboard::kBaseRows;
 constexpr int kModBoardMore = kListMore + liststate::kMoreHandles;
-constexpr int kCount = kModBoardMore + modboard::kExtraHandles;
-static_assert (kListMore == 4052 - 2687 && kModBoardMore == 4056 - 2687 && kCount == 4060 - 2687, "the nine-row tail is Parameter 4052 .. 4059");
+constexpr int kListLate = kModBoardMore + modboard::kExtraHandles;
+constexpr int kCount = kListLate + liststate::kLateHandles;
+static_assert (kListMore == 4052 - 2687 && kModBoardMore == 4056 - 2687 && kListLate == 4062 - 2687 && kCount == 4064 - 2687, "the ten-row tail is Parameter 4052 .. 4063");
+static_assert (kCount + 2687 <= 4096, "every skin Parameter N stays below 4096");
 constexpr bool isListCurrentOffset (int offset) noexcept { return offset >= kListCurrent && offset < kListMore; }
 constexpr bool isListMoreOffset (int offset) noexcept { return offset >= kListMore && offset < kModBoardMore; }
-/** The bit of nativeListStateBits that a list-flag offset reads (the block kListState, kListCurrent or kListMore), or -1. */
+constexpr bool isListLateOffset (int offset) noexcept { return offset >= kListLate && offset < kCount; }
+/** The bit of nativeListStateBits that a list-flag offset reads (the block kListState, kListCurrent, kListMore or kListLate), or -1. */
 constexpr int listFlagBit (int offset) noexcept
 {
     if (offset >= kListState && offset < kChoiceListTail) return offset - kListState;
     if (isListCurrentOffset (offset)) return liststate::kHandles + (offset - kListCurrent);
     if (isListMoreOffset (offset)) return liststate::kMoreBits + (offset - kListMore);
+    if (isListLateOffset (offset)) return liststate::kLateBits + (offset - kListLate);
     return -1;
 }
 /** The host offset of the current-choice flag / the deeper-level arrow flag of row `row` (0 .. modboard::kListRows - 1) of a list page. */
@@ -291,7 +310,7 @@ constexpr int modBoardOffset (int field) noexcept
 }
 constexpr bool isModBoardControlOffset (int offset) noexcept
 {
-    return (offset >= kModBoardControl && offset < kMixerStereoBase) || (offset >= kModBoardMore && offset < kCount);
+    return (offset >= kModBoardControl && offset < kMixerStereoBase) || (offset >= kModBoardMore && offset < kListLate);
 }
 constexpr int modBoardField (int offset) noexcept
 {
