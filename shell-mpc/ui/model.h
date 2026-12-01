@@ -109,22 +109,6 @@ struct ModInput
         return nullptr;
     }
 };
-/** The ends (0 .. 1) of the depth arc around the value position v: unidirectional v .. v + depth, bidirectional v - |depth| .. v + |depth|, clamped to the range; from <= to. false when
-    the selected source is not in the entries or is bypassed (no arc). */
-inline bool depthArc (const ModInput& m, double v, double& from, double& to) noexcept
-{
-    const ModEntry* e = m.selected();
-    if (! e || e->bypassed)
-        return false;
-    v = std::clamp (v, 0.0, 1.0);
-    const double d = std::clamp (e->depth, -1.0, 1.0);
-    double a, b;
-    if (e->bidirectional) { a = v - std::fabs (d); b = v + std::fabs (d); }
-    else { a = std::min (v, v + d); b = std::max (v, v + d); }
-    from = std::clamp (a, 0.0, 1.0);
-    to = std::clamp (b, 0.0, 1.0);
-    return true;
-}
 /** The name on the tab: the selected source when it is among the entries, else the first entry (the source that modulates the control, so the tab always says WHAT it is). */
 inline const char* tabName (const ModInput& m) noexcept
 {
@@ -154,7 +138,6 @@ public:
     Rect rect() const noexcept { return rect_; }
     virtual void place (const Rect& r) { rect_ = r; }
     virtual Size minSize() const { return { 0, 0 }; }
-    virtual bool sizeOk() const noexcept { const Size m = minSize(); return rect_.w >= m.w && rect_.h >= m.h; }
 
     // ---- state flags
     bool enabled() const noexcept { return enabled_; }
@@ -200,7 +183,6 @@ protected:
     Rect rect_ = {};
     bool enabled_ = true, visible_ = true, qFrame_ = false, inactive_ = false;
     int qIndex_ = 0, id_ = 0, param_ = -1;
-    const char* paramKey_ = "";
 };
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------------------------

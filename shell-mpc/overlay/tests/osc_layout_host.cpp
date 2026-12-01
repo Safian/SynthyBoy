@@ -272,7 +272,7 @@ std::vector<Named> cellsOf (const OscFullView& v)
     namespace a = oscmodel::abcpage;
     if (v.kind() == Kind::Wavetable)
         add ("MAP", L.tWaveMap, kRight);
-    add ("TRACK", v.kind() == Kind::Wavetable ? Rect { kTab.x + a::kTrackWt.x, kTab.y + a::kTrackWt.y, a::kTrackWt.w, a::kTrackWt.h }
+    add ("TRACK", v.kind() == Kind::Wavetable ? Rect { kTab.x + 1060, kTab.y + 252, 196, 56 }
                                               : Rect { kTab.x + a::kTrackOther.x, kTab.y + a::kTrackOther.y, a::kTrackOther.w, a::kTrackOther.h }, kRight);
     if (v.kind() == Kind::Wavetable || v.kind() == Kind::Sample || v.kind() == Kind::Spectral || v.kind() == Kind::Sub)
         add ("PHASE", L.tStartPhase, kRows);
@@ -327,7 +327,7 @@ void testPage()
             {
                 const Kind kind = static_cast<Kind> (k);
                 const OscFullView v = pageOf (inst, kind, (w & 1) != 0, (w & 2) != 0);
-                const std::string tag = std::string (oscmodel::instanceName (inst)) + " kind " + std::to_string (k) + " warp mask " + std::to_string (w);
+                const std::string tag = "inst " + std::to_string (static_cast<int> (inst)) + " kind " + std::to_string (k) + " warp mask " + std::to_string (w);
                 ++pages;
                 check (v.displayRect() == Rect { kTab.x + 352, kTab.y + 66, 680, 326 }, tag + ": the display is 680 x 326 at 352, 66 (2 px inside its frame)");
                 check (a::kDisplay.x - 2 == a::kLeft.right() + 14 && a::kDisplay.right() + 2 + 14 == a::kRight.x && a::kDisplay.y - 2 == 64 && a::kDisplay.bottom() + 2 + 12 == a::kRows.y, tag + ": the display frame fills the room between the left panels, the position panel and the bottom row (14 px and 12 px gaps)");

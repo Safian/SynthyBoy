@@ -26,8 +26,6 @@ constexpr int kGap = modmodel::kGap, kQLane = ui::kQLane;
 
 enum class Instance : uint8_t { A, B, C, D, Noise };
 enum class Kind : uint8_t { Wavetable, Multisample, Granular, Sample, Spectral, Sub };   // the six types of A .. D (engine oscN.type 0, 4, 2, 1, 3, 5)
-inline const char* instanceName (Instance i) noexcept { static const char* const n[5] = { "A", "B", "C", "D", "NOISE" }; return n[static_cast<int> (i)]; }
-inline const char* const* sourceNames() noexcept { static const char* const n[5] = { "Osc A", "Osc B", "Osc C", "Osc D", "Noise" }; return n; }
 
 /** The number format of a number cell. */
 enum class NumberFormat : uint8_t { IntSigned, Decimal2, Degrees, IntPlain };
@@ -310,7 +308,7 @@ constexpr Rect kLevel { 28, 94, kCellW, kCellH }, kPan { 190, 94, kCellW, kCellH
 constexpr Rect kTune { 12, 226, 324, 168 };                 // TUNE panel: caption above each field (OCT SEM / FIN CRS, 138 x 60 each)
 constexpr Rect kTuneOct { 26, 254, 138, 60 };
 constexpr Rect kFrame { 1060, 100, 196, 76 }, kScan { 1060, 100, 196, 76 }, kMap { 1060, 190, 196, 56 };   // the position dial with its value at its side; MAP
-constexpr Rect kTrackWt { 1060, 252, 196, 56 }, kTrackOther { 1060, 338, 196, 40 };
+constexpr Rect kTrackOther { 1060, 338, 196, 40 };
 constexpr Rect kOptions { 947, 8, 83, 40 }, kDetail { 1038, 8, 76, 40 };   // OPTIONS and DETAIL in oscHeaderAbc before Route
 /** The block in the bottom row (col 0..3: UNISON, PHASE/RAND, WARP 1, WARP 2). */
 constexpr Rect blockAt (int col) noexcept { return { kBlockX[col], kRows.y, kBlockW[col], kBlockH }; }

@@ -33,35 +33,4 @@ inline std::string display (const std::string& title, const std::string& file)
     return s;
 }
 
-/** Writes `s` into out[cap]: whole when it is not wider than maxW at `size` (pixels per em) and goes into cap, else the longest start and end that fit together with the ellipsis between them (the start one character longer than the end when
-    the number of kept characters is odd). Cuts only at the beginning of a UTF-8 character. */
-inline void middleFit (const char* s, float size, float maxW, char* out, int cap)
-{
-    const int n = static_cast<int> (std::strlen (s));
-    // whole when it fits the room AND the buffer of the pen (96 bytes: Pen::text* cut what does not go into it, at the end, without a sign): a long name is cut in its middle for either reason
-    if (cap < 8 || (n < cap && overlay::sdf::textWidth (s, n, size) <= maxW))
-    {
-        const int c = std::min (n, std::max (0, cap - 1));
-        std::memcpy (out, s, static_cast<size_t> (c));
-        out[c] = '\0';
-        return;
-    }
-    static const char kEll[] = "\xE2\x80\xA6";
-    auto boundary = [&] (int i) { return i <= 0 || i >= n || (static_cast<unsigned char> (s[i]) & 0xC0) != 0x80; };
-    std::string best = std::string (kEll);
-    for (int keep = n - 1; keep >= 1; --keep)
-    {
-        int head = (keep + 1) / 2, tail = keep / 2;
-        while (head > 0 && ! boundary (head)) --head;
-        while (tail > 0 && ! boundary (n - tail)) --tail;
-        const std::string cand = std::string (s, static_cast<size_t> (head)) + kEll + std::string (s + n - tail, static_cast<size_t> (tail));
-        if (static_cast<int> (cand.size()) < cap && overlay::sdf::textWidth (cand.c_str(), static_cast<int> (cand.size()), size) <= maxW)
-        {
-            best = cand;
-            break;
-        }
-    }
-    std::memcpy (out, best.c_str(), best.size() + 1);
-}
-
 }}} // namespace synthyboy_mpc::ui::contentname

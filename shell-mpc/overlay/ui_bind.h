@@ -349,17 +349,6 @@ inline void cellsFromSelector (SelKind kind, const binding::SelectorSet& sel, Se
         out.names[k] = out.text[k];
     }
 }
-/** The id a tap on cell `pos` selects: the candidate of the cell, or for the `+` cell the lowest free one of the FIRST group (the only one for an envelope; for the LFO with two free kinds the owner opens the list instead: `plusChoices`);
-    0 when there is nothing to select. */
-inline int cellChoice (const binding::SelectorSet& sel, const SelectorCells& cells, int pos) noexcept
-{
-    if (pos < 0 || pos >= cells.n)
-        return 0;
-    if (cells.id[pos] != SelectorCells::kPlusCell)
-        return cells.id[pos];
-    int ch[binding::SelectorSet::kMaxChoices];
-    return sel.plusChoices (ch, binding::SelectorSet::kMaxChoices) > 0 ? sel.state.items[ch[0]].id : 0;
-}
 /** The id the selection falls back to when the tab is LEFT while an item that is neither used nor edited is selected (a `+` pick the user did not edit; decided 2026-11-21): the last used item
     in number order before it, else the first used one after it, else the first candidate (ENV 1, LFO 1). 0: the selection is used (or `always`): nothing changes. Pure: no parameter is written, the owner changes the view state only. */
 inline int fallbackSelection (const binding::SelectorSet& sel) noexcept

@@ -24,7 +24,7 @@ public:
     static constexpr int kTopH = 56, kMarkerBandH = 8, kTopBarH = kMarkerBandH + kTopH, kBandH = 214, kBlockTitleH = 34, kBlockPad = 2, kBlockGap = 4, kSlotGap = 0, kBandMargin = 4;
     static constexpr int kViewCellW = 72, kCurveSideW = 400;   // the width of one cell of the VIEW selector; the side column of the NOTE / VELO editor (ScalarCurveEditor::kSideW)
     static constexpr int kToggleBandW = 100;                   // the width of a toggle that sits in the slot of a band of knobs
-    static constexpr int kHdrTitleW = 128, kHdrPowerX = 140, kHdrPowerSize = 40, kHdrDualX = 248, kHdrModelX = 348, kHdrModelW = 391, kHdrStyleX = 743, kHdrStyleW = 313, kHdrCleanX = 1060;   // the header row of the filter page (px from the left of the page; the title is at x 8)
+    static constexpr int kHdrPowerX = 140, kHdrPowerSize = 40, kHdrDualX = 248, kHdrModelX = 348, kHdrModelW = 391, kHdrStyleX = 743, kHdrStyleW = 313, kHdrCleanX = 1060;   // the header row of the filter page (px from the left of the page; the title is at x 8)
     static constexpr int kSlots = nativeui::FilterPoint;       // the cells of the filter part: FilterPower .. FilterStyle
 
     // ---- the state the layout depends on
@@ -40,7 +40,6 @@ public:
     void setCombMode (bool on) { const bool eff = on && ! formant_; if (comb_ != eff) { comb_ = eff; relayout(); } }
     bool curveView() const noexcept { return curveView_; }
     bool subTabPage() const noexcept { return subTabPage_; }
-    bool pageMode() const noexcept { return pageMode_; }
     bool formantMode() const noexcept { return formant_; }
     bool combMode() const noexcept { return comb_; }
 

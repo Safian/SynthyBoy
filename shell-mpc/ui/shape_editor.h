@@ -812,7 +812,6 @@ public:
         rects_[kLoopLink] = { colX + linkW + kGap, y, kColW - linkW - kGap, 56 };
     }
     Rect rect (int field) const noexcept { return field >= 0 && field < kFields ? rects_[field] : Rect {}; }
-    Rect canvasRect() const noexcept { return canvas.rect(); }
     /** The caption rectangles over the three groups: 0 SELECTED POINT (EDIT), 1 GRID, 2 TRIGGER. */
     Rect titleRect (int g) const noexcept { return titles_[std::clamp (g, 0, kGroups - 1)]; }
     /** The rectangle of a Q group: the union of its members. */

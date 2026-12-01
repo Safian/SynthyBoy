@@ -264,7 +264,6 @@ public:
     }
     bool isOpen() const noexcept { return open_; }
     int slot() const noexcept { return slot_; }
-    int openGroup() const noexcept { return open_ ? openGroup_ : -1; }
     int current() const noexcept { return open_ ? current_ : -1; }
     /** Title of the level currently shown (Level 1 title, or the open group's name on Level 2). */
     const char* title() const noexcept

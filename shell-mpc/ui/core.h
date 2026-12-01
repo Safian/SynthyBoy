@@ -108,7 +108,6 @@ public:
     void paintArc (const uint32_t rgb[4], int alpha) { sb_.paintArc (c (rgb[0], alpha), c (rgb[1], alpha), c (rgb[2], alpha), c (rgb[3], alpha)); }
     /** A two colour gradient (the colours repeated into four stops). */
     void paintY2 (float y0, float y1, uint32_t a, uint32_t b, int alpha) { sb_.paintY (y0, y1, c (a, alpha), c (a, alpha), c (b, alpha), c (b, alpha)); }
-    void paintX2 (float x0, float x1, uint32_t a, uint32_t b, int alpha) { sb_.paintX (x0, x1, c (a, alpha), c (a, alpha), c (b, alpha), c (b, alpha)); }
     void rrect (const Rect& r, float radius, uint32_t col, float outline = 0.0f) { if (! r.empty()) sb_.rrect (static_cast<float> (r.x), static_cast<float> (r.y), static_cast<float> (r.right()), static_cast<float> (r.bottom()), radius, col, outline); }
     /** A block (panel): rounded, a vertical gradient fill, a keyline; `hi` = the keyline of a focused block. */
     void block (const Rect& r, bool hi = false)
@@ -182,12 +181,6 @@ public:
         }
         line (p0x, p0y, p1x, p1y, width, col);
         line (p1x, p1y, p2x, p2y, width, col);
-    }
-    void iconEnvelope (float cx, float cy, uint32_t col)   // an ADSR outline
-    {
-        const float x[6] = { -13.0f, -8.0f, -3.0f, 3.0f, 8.0f, 13.0f }, y[6] = { 8.0f, -8.0f, -2.0f, -2.0f, 8.0f, 8.0f };
-        for (int i = 0; i < 5; ++i)
-            line (cx + x[i], cy + y[i], cx + x[i + 1], cy + y[i + 1], 2.0f, col);
     }
     /** Place the marker on the top edge, clear of the highlighted control's interior. */
     static constexpr Rect qMarkerRect (const Rect& frame) noexcept

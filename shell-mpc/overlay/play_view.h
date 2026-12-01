@@ -394,7 +394,6 @@ public:
     }
     int selection (int p) const noexcept { return sel_[p]; }
     /** The code of the open Play list (nativeui::playlist::Code), 0 when none is open. */
-    int listCode() const noexcept { return listCode_; }
     int highlight() const noexcept { return highlight_; }
     static constexpr int kGroups = 4;   // oscillator, envelope, LFO, and the extra group (extraTargets)
     /** The four groups of the page in reading order (oscillator, envelope, LFO, extra), mapped to the sixteen Q slots together while all three thirds show their compact views: the active third's group on Q 1 .. 4, the next ones on 5 .. 8,
@@ -717,7 +716,6 @@ private:
         listIo_ = nullptr;
         listNames_.clear();
     }
-    bool hasOpenList() const noexcept { return listCode_ != nativeui::playlist::None; }
 
     const ui::lfodisplay::Data* pageLfoData() const noexcept
     {

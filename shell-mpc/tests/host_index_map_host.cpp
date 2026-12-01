@@ -43,14 +43,15 @@ int main()
     const size_t nEng = synthyboy::paramCount();
     const synthyboy::ParamInfo* table = synthyboy::paramTable();
     check (nEng == 2784, "engine paramCount is 2784");
-    check (hm::hostEngineTailCount() == static_cast<int> (nEng) - hm::kLegacyEngineHostCount - static_cast<int> (std::size (hm::kReusedSubSlots)),
-           "tail holds new engine parameters excluding reused sub slots");
     check (hm::hostParamCount() == 4198, "total host param count is 4198");
 
     // 2. Every legacy engine parameter (excluding the 9 reused inert sub slots) keeps host == engine index.
     for (int i = 0; i < hm::kLegacyEngineHostCount; ++i)
     {
-        if (hm::isReusedSubHost (i))
+        bool reused = false;
+        for (const hm::ReusedSlot& s : hm::kReusedSubSlots)
+            reused = reused || s.hostIndex == i;
+        if (reused)
             continue;
         check (hm::hostToEngine (i) == i, "legacy hostToEngine identity at " + std::to_string (i));
         check (hm::engineToHost (i) == i, "legacy engineToHost identity at " + std::to_string (i));

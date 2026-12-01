@@ -52,7 +52,6 @@ class MacroUi
 {
 public:
     static constexpr int kElementPage = 8;           // the page of the Macros tab
-    static constexpr int kElementMacros = kElementPage;
     enum Page { kPageTargets = 50, kPageList = 51, kPageKeyboard = 52 };
 
     using ModRow = uibind::ModRow;

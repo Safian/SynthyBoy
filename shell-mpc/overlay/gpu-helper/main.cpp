@@ -931,8 +931,6 @@ private:
         add (x1, y0, d0b, d1a); add (x1, y1, d0b, d1b); add (x0, y1, d0a, d1b);
     }
 
-    static void premulStyle (uint32_t rgba, float* c) { premul (rgba, c); }
-
     void setPaintU (PaintU& u, const PaintState& p)
     {
         u.mode = static_cast<float> (p.mode);

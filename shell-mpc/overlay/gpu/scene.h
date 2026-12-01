@@ -101,7 +101,6 @@ constexpr float kMaxSoft = 64.0f;
 // XL popup measurements: docs/dsp-knowledge/mpc-display.md.
 constexpr uint32_t kPopupBackdrop = 1; // GlowBegin rgba; unused by the GPU shader
 constexpr int kBackdropRadius = 4;
-constexpr float kBackdropBrightness = 0.2f;
 
 struct SceneOp
 {
@@ -190,15 +189,6 @@ struct SceneBuilder
     void clipOff() { clip ({}); }
     const std::array<float, 4>& clipBounds() const noexcept { return clip_; }
     void feedback (float x0, float y0, float x1, float y1, float gain) { if (SceneOp* o = add (kOpFeedback, 0)) { o->f[0] = x0; o->f[1] = y0; o->f[2] = x1; o->f[3] = y1; o->f[4] = gain; } }
-    void backdropBegin()
-    {
-        if (SceneOp* o = add (kOpGlowBegin, kPopupBackdrop))
-            o->f[0] = 2; // half-size target, 9-tap separable blur
-    }
-    void backdropEnd (int x0, int y0, int x1, int y1)
-    {
-        glowEnd (kBackdropBrightness, 0.6f, 0xffffffffu, x0, y0, x1, y1);
-    }
     void glowBegin (int divisor) { if (SceneOp* o = add (kOpGlowBegin, 0)) o->f[0] = static_cast<float> (divisor); }
     void glowEnd (float gain, float blur, uint32_t tint = 0xffffffffu, int x0 = 0, int y0 = 0, int x1 = 0, int y1 = 0)
     {
@@ -388,7 +378,6 @@ constexpr float kMinText = 4.0f, kMaxTextSize = 512.0f;
 inline bool coordOk (float v) noexcept { return std::isfinite (v) && v >= -kMaxCoord && v <= kMaxCoord; }
 
 inline float arcWidth (const SceneOp& o) noexcept { return bitsFloat (o.rgba2); }
-inline void setArcWidth (SceneOp& o, float width) noexcept { std::memcpy (&o.rgba2, &width, 4); }
 
 /** The style state: the feather (>= 1) and the caps. */
 struct StyleState { float soft = 1.0f; bool round = false; };

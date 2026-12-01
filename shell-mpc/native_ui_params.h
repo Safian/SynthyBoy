@@ -108,8 +108,6 @@ enum Field
 constexpr int kItems = 32;
 constexpr int kHandles = 130;
 constexpr int choiceField (int index) noexcept { return Choice0 + index * 4; }
-constexpr int choiceGateField (int index) noexcept { return ChoiceGate0 + index; }
-constexpr int tabLabelField (int index) noexcept { return index == 0 ? Tab0Label : (index == 1 ? Tab1Label : Tab2Label); }
 static_assert (kFields <= kHandles);
 }
 constexpr int kFxHeader = kOscAbcSettings + osc::kAbcLegacySlots;
@@ -285,8 +283,6 @@ constexpr int listFlagBit (int offset) noexcept
     return -1;
 }
 /** The host offset of the current-choice flag / the deeper-level arrow flag of row `row` (0 .. modboard::kListRows - 1) of a list page. */
-constexpr int listCurrentOffset (int row) noexcept { return row < modboard::kBaseRows ? kListCurrent + row : kListMore + (row - modboard::kBaseRows); }
-constexpr int listArrowOffset (int row) noexcept { return row < modboard::kBaseRows ? kListState + liststate::kRowArrow + row : kListMore + modboard::kExtraRows + (row - modboard::kBaseRows); }
 /** The host offset of a LOGICAL modboard field (modboard::Field) and its inverse. */
 constexpr int modBoardOffset (int field) noexcept
 {
@@ -314,13 +310,11 @@ constexpr int nativeTextHandle (int line) noexcept { return line < nativetext::k
 constexpr bool isDrawTextOffset (int offset) noexcept { return offset >= kDrawText && offset < kTextEdit; }
 constexpr bool isTextEditOffset (int offset) noexcept { return offset >= kTextEdit && offset < kTextGate; }
 constexpr bool isTextGateOffset (int offset) noexcept { return offset >= kTextGate && offset < kPlayList; }
-constexpr bool isListStateOffset (int offset) noexcept { return offset >= kListState && offset < kChoiceListTail; }
 constexpr int nativeTextLine (int offset) noexcept { return offset < kNoteMask ? offset - kNativeText : nativetext::kLegacyLines + (offset - kDrawText); }
 constexpr bool isNativeTextOffset (int offset) noexcept { return (offset >= kNativeText && offset < kNoteMask) || isDrawTextOffset (offset); }
 constexpr bool isNoteMaskOffset (int offset) noexcept { return offset >= kNoteMask && offset < kNoteMask + kNoteMaskHandles; }
 constexpr bool isFilterChainMenu (int offset) noexcept { return offset >= kFilterChainMenu && offset < kFxEditorPower; }
 constexpr bool isOscDetailOffset (int offset) noexcept { return offset >= kOscDetail && offset < kOscDetail + kOscDetailHandles; }
-constexpr bool isFxBandOffset (int offset) noexcept { return offset >= kFxBandBase && offset <= kFxBandMode; }
 constexpr bool isPzToolbarOffset (int offset) noexcept { return offset >= kPzAction && offset <= kPzAvailability; }
 constexpr bool isOscRootLoadOffset (int offset) noexcept { return offset >= kOscRootLoad && offset <= kOscRootLoadView; }
 constexpr bool isModTargetsOffset (int offset) noexcept { return offset >= kModTargets && offset < kMacroTarget; }

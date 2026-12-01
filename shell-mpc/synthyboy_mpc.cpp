@@ -3073,7 +3073,6 @@ struct PluginInstance
     void qFakeGroup() noexcept {}
     void qFakeWrite (AEffect*) noexcept {}
     void qStepTravelFile() noexcept {}
-    void remoteProgramSelectPoll (AEffect*) noexcept {}
     /** The display thread, every tick: the host is told the Q values after a group change or a change of a target, and the real parameter a Q write changed. */
     void qPoll (AEffect* e)
     {
@@ -3578,16 +3577,6 @@ struct PluginInstance
     }
 #endif
 
-#if SYNTHYBOY_MPC_LFO_LIVE && SYNTHYBOY_MPC_SPECTRUM && SYNTHYBOY_MPC_PAD_PRESSURE
-    // The checks stand in a member function body: the constexpr bases above are complete only inside the class's complete-class contexts.
-    static void checkHostBases() noexcept
-    {
-        static_assert (playBase() == 2644, "playBase unchanged");
-        static_assert (qBase() == 2671, "qBase unchanged");
-        static_assert (nativeUiBase() == 2687, "nativeUiBase unchanged");
-        static_assert (nativeUiBase() + nativeui::kCount == synthyboy_mpc::hostmap::kHostEngineTailBase, "engine tail starts directly after nativeUiBase");
-    }
-#endif
 
 
     PluginInstance()
@@ -3708,6 +3697,13 @@ struct PluginInstance
             engine->setContentStore(nullptr);
     }
 };
+
+#if SYNTHYBOY_MPC_LFO_LIVE && SYNTHYBOY_MPC_SPECTRUM && SYNTHYBOY_MPC_PAD_PRESSURE
+static_assert (PluginInstance::playBase() == 2644, "playBase unchanged");
+static_assert (PluginInstance::qBase() == 2671, "qBase unchanged");
+static_assert (PluginInstance::nativeUiBase() == 2687, "nativeUiBase unchanged");
+static_assert (PluginInstance::nativeUiBase() + nativeui::kCount == synthyboy_mpc::hostmap::kHostEngineTailBase, "engine tail starts directly after nativeUiBase");
+#endif
 
 // ---------------------------------------------------------------------------
 // Helper: get instance from AEffect

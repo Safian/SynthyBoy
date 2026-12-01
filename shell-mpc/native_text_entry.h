@@ -17,7 +17,7 @@ namespace synthyboy_mpc::textentry
 // The key codes of the parameter: 0 idle, 1..95 the printable ASCII characters 32..126 (code = character - 31), then the four actions.
 constexpr int kKeyIdle = 0, kKeyFirstChar = 1, kKeyLastChar = 95, kKeyBackspace = 96, kKeyClear = 97, kKeyOk = 98, kKeyCancel = 99;
 // The contexts of the parameter: 0 closed, 1..8 the name of macro 1..8, then the LFO shape names.
-constexpr int kCtxClosed = 0, kCtxMacroFirst = 1, kCtxMacroLast = 8, kCtxShapeSaveAs = 9, kCtxShapeRename = 10;
+constexpr int kCtxMacroFirst = 1, kCtxMacroLast = 8, kCtxShapeSaveAs = 9, kCtxShapeRename = 10;
 /** The host delivers one tap as two press events 30..140 ms apart with no release between (Key 61 measurement): the same key inside this window is one press. */
 constexpr double kDebounceMs = 250.0;
 
@@ -33,10 +33,6 @@ inline int keyOfValue (float value, int steps = 100) noexcept
 inline float valueOfContext (int context, int steps = 11) noexcept
 {
     return static_cast<float> (std::clamp (context, 0, steps - 1)) / static_cast<float> (steps - 1);
-}
-inline int contextOfValue (float value, int steps = 11) noexcept
-{
-    return !(value > 0.0f) ? 0 : std::clamp (static_cast<int> (value * static_cast<float> (steps - 1) + 0.5f), 0, steps - 1);
 }
 
 enum class Outcome { None, Edited, Ok, Cancel };

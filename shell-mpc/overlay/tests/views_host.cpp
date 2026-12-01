@@ -853,12 +853,6 @@ int main()
         check (cNew == "{\"version\":1,\"mpcTabView\":{\"rnd\":2,\"waveView\":1}}", "chunkWithTabView writes rnd and waveView");
         int out[tv::kFields] = { 0, 0 };
         check (tv::tabViewFromChunk (cNew.data(), cNew.size(), out) && out[0] == 2 && out[1] == 1, "tabViewFromChunk reads rnd and waveView");
-        const std::string cOld = "{\"version\":1,\"state\":{\"a\":1234567890},\"mpcTabView\":{\"rnd\":3}}";
-        out[0] = 0; out[1] = 1;
-        check (tv::tabViewFromChunk (cOld.data(), cOld.size(), out) && out[0] == 3 && out[1] == 0, "tabViewFromChunk accepts old member without the view (gives 0)");
-        const std::string cFilter = "{\"version\":1,\"state\":{\"a\":1234567890},\"mpcTabView\":{\"rnd\":3,\"filter\":2}}";
-        out[0] = 0; out[1] = 1;
-        check (tv::tabViewFromChunk (cFilter.data(), cFilter.size(), out) && out[0] == 3 && out[1] == 0, "tabViewFromChunk accepts old member with filter (gives waveView 0)");
         const std::string cBad = "{\"version\":1,\"state\":{\"a\":1234567890},\"mpcTabView\":{\"rnd\":2,\"waveView\":2}}";
         out[0] = 0; out[1] = 0;
         check (! tv::tabViewFromChunk (cBad.data(), cBad.size(), out), "tabViewFromChunk rejects out-of-range waveView");

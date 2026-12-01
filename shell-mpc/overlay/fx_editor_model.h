@@ -171,7 +171,6 @@ public:
     int numPages() const noexcept { return std::clamp (lay_->numPanels, 1, ui::fxl::kMaxPanels); }
     int pageIndex() const noexcept { return page_; }
     const char* pageName (int p) const noexcept { return p >= 0 && p < numPages() && lay_->panel[p].name != nullptr ? lay_->panel[p].name : ""; }
-    bool isMoreView() const noexcept { return page_ != 0; }
     int firstRowOfPage() const noexcept { return panelStart_[page_]; }
     int rowsOnPage() const noexcept { return panelStart_[page_ + 1] - panelStart_[page_]; }
     bool hasDisplay() const noexcept { return ! hasBands() && display.kind != ui::FxDisplay::Kind::None; }

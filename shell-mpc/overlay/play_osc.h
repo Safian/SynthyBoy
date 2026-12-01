@@ -13,7 +13,5 @@ constexpr const char* kKeys[kInstances] = { "a", "b", "c", "sub", "noise" };
 
 /** The number N of the engine's "oscN.*" parameters of a selector instance (1 ..): 1 .. 4 for A, B, C, D; 0 for Noise and for a value outside 1 .. 5. */
 constexpr int oscNumber (int instance) noexcept { return instance >= kA && instance <= kD ? instance : 0; }
-/** The selector instance of the engine's oscillator N (1 .. 4), 0 outside. */
-constexpr int instanceOfOsc (int n) noexcept { return n >= 1 && n <= 4 ? n : 0; }
 
 }} // namespace synthyboy_mpc::playosc

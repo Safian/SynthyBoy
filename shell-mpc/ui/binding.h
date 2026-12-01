@@ -89,39 +89,6 @@ constexpr bool toggleOn (double plain, bool inverted) noexcept { return (plain >
 /** The value to store for a shown state. */
 constexpr double toggleStore (bool on, bool inverted) noexcept { return (on != inverted) ? 1.0 : 0.0; }
 
-/** A value that rounds to zero has no sign ("-0.0 dB" is written "0.0 dB"). */
-inline double noNegZero (double v, int decimals) noexcept
-{
-    const double scale = std::pow (10.0, decimals);
-    return std::round (v * scale) == 0.0 ? 0.0 : v;
-}
-
-/** Writes `plain` by the row's own rule into out (always zero terminated). Format::Engine and ChoiceName are written by the page (it knows the parameter table): here they give "" and return false. */
-inline bool formatPlain (Format f, double plain, char* out, size_t cap) noexcept
-{
-    if (out == nullptr || cap == 0)
-        return false;
-    out[0] = '\0';
-    switch (f)
-    {
-        case Format::PanLR:
-            if (std::fabs (plain) < 0.5)
-                std::snprintf (out, cap, "C");
-            else
-                std::snprintf (out, cap, plain < 0.0 ? "L %.0f" : "R %.0f", std::fabs (plain));
-            return true;
-        case Format::Percent: std::snprintf (out, cap, "%.0f%%", noNegZero (plain, 0)); return true;
-        case Format::Db: std::snprintf (out, cap, "%.1f dB", noNegZero (plain, 1)); return true;
-        case Format::IntSigned: { const long n = std::lround (plain); if (n == 0) std::snprintf (out, cap, "0"); else std::snprintf (out, cap, "%+ld", n); return true; }
-        case Format::IntPlain: std::snprintf (out, cap, "%ld", std::lround (plain)); return true;
-        case Format::Decimal2: std::snprintf (out, cap, "%.2f", noNegZero (plain, 2)); return true;
-        case Format::Degrees: std::snprintf (out, cap, "%ld\xc2\xb0", std::lround (plain)); return true;
-        case Format::Engine:
-        case Format::ChoiceName: return false;
-    }
-    return false;
-}
-
 // ---- the "used + one free" candidate set of the merged Env / LFO tabs: the DATA behind the native instance selector, no control -----------------------------------
 /** Every candidate that is USED, the SELECTED one and a candidate marked `always`, in the order given, then ONE "+" cell while a candidate is neither used, always nor selected. A candidate has a `group` (0 standard, 1 random LFO): the
     "+" offers the lowest free candidate of each group (at most kMaxChoices). Pure: the same input gives the same cells. */
@@ -191,7 +158,6 @@ struct SelectorSet
     }
     int cells (int* out, int max) const noexcept { return cellsOf (state, out, max); }
     int plusChoices (int* out, int max) const noexcept { return choicesOf (state, out, max); }
-    int numCells() const noexcept { int c[kMaxCells]; return cells (c, kMaxCells); }
 };
 
 }} // namespace synthyboy_mpc::binding

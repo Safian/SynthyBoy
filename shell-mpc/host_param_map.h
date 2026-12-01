@@ -139,14 +139,6 @@ inline int engineToHost (int engineIndex) noexcept
     return t.engineToHost[static_cast<size_t> (engineIndex)];
 }
 
-inline bool isReusedSubHost (int hostIndex) noexcept
-{
-    if (hostIndex < 0 || hostIndex >= kLegacyEngineHostCount)
-        return false;
-    return instance().reusedHost[static_cast<size_t> (hostIndex)];
-}
-
-inline int hostEngineTailCount() noexcept { return instance().tailCount; }
 inline int hostParamCount() noexcept { return kHostEngineTailBase + instance().tailCount; }
 
 }} // namespace synthyboy_mpc::hostmap

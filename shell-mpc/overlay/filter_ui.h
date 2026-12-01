@@ -138,7 +138,7 @@ public:
     static constexpr int kCanvasW = 1280, kCanvasH = 800, kTabY = 110, kTabH = 628;
     static constexpr int kModelFormant = 5, kModelComb = 6, kModelPz = 21;   // the model indices shared by the engine and the patch format
     static constexpr double kModsRefreshMs = 100.0;
-    static constexpr int kViewF1 = 0, kViewF2 = 1, kViewNote = 2, kViewVelo = 3;   // the states of the page (the selector's candidate id is the state + 1)
+    static constexpr int kViewF2 = 1, kViewNote = 2, kViewVelo = 3;   // the states of the page (the selector's candidate id is the state + 1)
 
     FilterUi()
     {
@@ -165,7 +165,6 @@ public:
         return nativeGround_ && nativeControlsActive() && w_ == page::kW && h_ == page::kH
             && &ui::theme::L() == &ui::theme::kLook1;
     }
-    ui::Rect nativePowerRect() const noexcept { return geo_.cell (nativeui::FilterPower); }
 
     int nativeViewFrame() const noexcept
     {

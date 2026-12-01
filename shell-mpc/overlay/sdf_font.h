@@ -161,7 +161,6 @@ inline float coverage (float v, float size) noexcept
 }
 
 /** The height of the capital letters and the x height at `size`, the baseline row for a text whose capitals are centred on `centre` (row). */
-inline float capHeight (float size) noexcept { return kCapHeight * size; }
 inline float baselineForCentre (float centre, float size) noexcept { return centre + 0.5f * kCapHeight * size; }
 
 }}} // namespace synthyboy_mpc::overlay::sdf

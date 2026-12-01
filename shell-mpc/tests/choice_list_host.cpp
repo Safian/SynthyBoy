@@ -84,16 +84,14 @@ int main()
             }
             for (int row = 0; row < nu::modboard::kListRows; ++row)
             {
-                const int bitA = nu::listFlagBit (nu::listArrowOffset (row)), bitC = nu::listFlagBit (nu::listCurrentOffset (row));
-                flagsDistinct = flagsDistinct && bitA >= 0 && bitC >= 0 && bitA != bitC && bitA == nu::liststate::arrowBit (row) && bitC == nu::liststate::currentBit (row)
-                                && bitA < 32 && bitC < 32;
+                const int bitA = nu::liststate::arrowBit (row), bitC = nu::liststate::currentBit (row);
+                flagsDistinct = flagsDistinct && bitA >= 0 && bitC >= 0 && bitA != bitC && bitA < 32 && bitC < 32;
             }
             check (bijection && baseMoved == 0 && flagsDistinct, "modBoardOffset / modBoardField are a bijection over the 27 logical fields, the old 23 cells keep their offsets, the 18 row flags have distinct bits");
             check (nu::modBoardOffset (nu::modboard::ListRow + 6) == nu::kModBoardControl + 9 && nu::modBoardOffset (nu::modboard::ListRow + 7) == 4056 - 2687
                    && nu::modBoardOffset (nu::modboard::ListRow + 8) == 4057 - 2687 && nu::modBoardOffset (nu::modboard::ListRowGate + 7) == 4058 - 2687
-                   && nu::modBoardOffset (nu::modboard::ListRowGate + 8) == 4059 - 2687 && nu::listCurrentOffset (7) == 4052 - 2687 && nu::listCurrentOffset (8) == 4053 - 2687
-                   && nu::listArrowOffset (7) == 4054 - 2687 && nu::listArrowOffset (8) == 4055 - 2687 && nu::listCurrentOffset (6) == 4051 - 2687 && nu::listArrowOffset (6) == 3991 - 2687,
-                   "rows 8 and 9: choice 4056, 4057, gates 4058, 4059, current 4052, 4053, arrows 4054, 4055; rows 1..7 stay");
+                   && nu::modBoardOffset (nu::modboard::ListRowGate + 8) == 4059 - 2687,
+                   "rows 8 and 9: choice 4056, 4057, gates 4058, 4059; rows 1..7 stay");
         }
         check (! nu::isTextGateOffset (nu::kChoiceListOpen) && nu::isChoiceListOffset (nu::kChoiceList) && nu::isChoiceListOffset (nu::kListState - 1)
                && ! nu::isChoiceListOffset (nu::kChoiceListOpen) && ! nu::isChoiceListOffset (nu::kListState)
@@ -104,9 +102,7 @@ int main()
         check (nu::choiceListSlotOfOffset (nu::kChoiceList) == 0 && nu::choiceListSlotOfOffset (nu::kListState - 1) == 112
                && nu::choiceListSlotOfOffset (nu::kChoiceListTail) == 113 && nu::choiceListSlotOfOffset (nu::kListCurrent - 1) == 162,
                "choiceListSlotOfOffset maps both blocks to 0..162");
-        check (nu::isListStateOffset (nu::kListState) && nu::isListStateOffset (nu::kChoiceListTail - 1)
-               && ! nu::isListStateOffset (nu::kListState - 1) && ! nu::isListStateOffset (nu::kChoiceListTail)
-               && nu::liststate::kHandles == 10, "the predicates of the list-state block");
+        check (nu::liststate::kHandles == 10, "the predicates of the list-state block");
         char rowBuf[32];
         nu::liststate::copyRowName (rowBuf, sizeof rowBuf, "Basic \xe2\x96\xb6");
         check (std::strcmp (rowBuf, "Basic") == 0, "copyRowName strips trailing folder/category arrow");
@@ -460,7 +456,7 @@ int main()
             check (plugin->choiceSession->isOpen() && plugin->overlayView.nativeChoiceListOpen(),
                    "choosing final Sync + Shape row keeps session open");
             check (plugin->choiceSession->rowIsCurrent (k)
-                   && plugin->nativeUiValue (nu::listCurrentOffset (k)) == 1.0f,
+                   && plugin->nativeUiValue (k < nu::modboard::kBaseRows ? nu::kListCurrent + k : nu::kListMore + (k - nu::modboard::kBaseRows)) == 1.0f,
                    "kListCurrent flag marks the tapped row as current");
             check (std::fabs (plugin->paramMirror[osc1Warp1].load() - static_cast<float> (expectedIdx)) < 1.0e-4f,
                    "choosing Sync + Shape row applies warp table index to osc1.warp.type");

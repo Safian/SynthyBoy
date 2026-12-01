@@ -24,7 +24,6 @@ public:
     struct Row { std::string text, path; int kind = 0; };
 
     static constexpr size_t kMaxRows = 4000;                       // a folder with more entries shows the first ones (sorted)
-    static constexpr const char* kSampleKind = "wav";             // kind 1: a sample file for the granular oscillator
     // kind 2 (an instrument for the multisample oscillator): an SFZ file, or a WAV (one zone over the whole keyboard)
 
     void setRoots (std::vector<Root> roots) { roots_ = std::move (roots); }

@@ -17,11 +17,4 @@ inline const char* name (int shape) noexcept
 }
 }
 
-/** The name of a style of a random LFO (Perlin noise, sample and hold, sine interpolation, the Lorenz attractor, the Rossler attractor). */
-inline const char* styleName (int style) noexcept
-{
-    static const char* const n[5] = { "PERLIN", "S & H", "SINE INT", "LORENZ", "ROSSLER" };
-    return style >= 0 && style < 5 ? n[style] : "";
-}
-
 }} // namespace synthyboy_mpc::ui

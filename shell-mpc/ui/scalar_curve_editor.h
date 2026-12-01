@@ -796,7 +796,6 @@ public:
         return out;
     }
     Rect nativeGlideRect() const noexcept { return ! compact_ && legato.state.on ? glideRect().inset (2) : Rect {}; }
-    Rect nativeExpandRect() const noexcept { return compact_ ? expandBtn.rect() : Rect {}; }
 
 protected:
     void drawBody (Pen&) const override {}

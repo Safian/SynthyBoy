@@ -54,7 +54,6 @@ public:
     using Echo = fxdisp::DelayEcho;
 
     static constexpr int kPoints = 192;
-    static constexpr int kMaxEchoes = fxdisp::kMaxDelayEchoes;
 
     Kind kind = Kind::None;
     EqState eq;

@@ -660,7 +660,7 @@ public:
     }
 
 private:
-    static constexpr int kGroundX0 = 852, kGroundX1 = 1280;
+    static constexpr int kGroundX1 = 1280;
     using ModRow = uibind::ModRow;
     enum class Gesture : uint8_t { None, Canvas, Menu, Ground };
     enum class SyncPart : uint8_t { Mode, Trip, Dot };

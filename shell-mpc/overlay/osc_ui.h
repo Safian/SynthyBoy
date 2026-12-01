@@ -627,7 +627,6 @@ public:
     }
     const std::vector<Item>& items() const noexcept { return main_; }
     using CompactNativeCells = std::array<ui::Rect, nativeui::playoscui::kFields>;
-    const CompactNativeCells& compactNativeCells() const noexcept { return compactNativeCells_; }
 
     std::array<const Item*, nativeui::playoscui::kFields> compactNativeItems() const noexcept
     {
@@ -3378,7 +3377,6 @@ public:   // the Play view reads the targets of the compact group and sets its b
     }
     /** The block of knobs the Basic group of the compact view has (the Play view maps the groups of the three thirds together). */
     void setCompactBlock (int block) noexcept { compactBlock_ = block; }
-    int compactBlock() const noexcept { return compactBlock_; }
 private:
     int paramOfId (int id, bool full) const noexcept
     {
