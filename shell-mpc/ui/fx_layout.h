@@ -155,8 +155,8 @@ inline const Layout& layoutOf (int kind) noexcept
         Layout { synthyboy::kFxTypeChorus, "Chorus", 1, {
             pan ("MAIN",
                  ch (c ("chorus.voices", "VOICES"), c ("chorus.sync", "SYNC"), c (when ("chorus.division", "chorus.sync", kSyncTempo, "DIVISION"))),
-                 c (when ("chorus.rate", "chorus.sync", kSyncFree, "RATE")), c ("chorus.depth", "DEPTH"), c ("chorus.feedback", "FEEDBACK"), c ("chorus.mix", "MIX"), c ("chorus.level", "LEVEL"),
-                 c ("chorus.delay1", "DELAY 1"), c ("chorus.delay2", "DELAY 2"), c ("chorus.filter_cutoff", "CUTOFF"), c ("chorus.filter_spread", "SPREAD")) },
+                 c (when ("chorus.rate", "chorus.sync", kSyncFree, "RATE")), c ("chorus.depth", "DEPTH"), c ("chorus.delay1", "DELAY"), c ("chorus.feedback", "FEEDBACK"), c ("chorus.mix", "MIX"),
+                 c ("chorus.delay2", "DELAY 2"), c ("chorus.filter_cutoff", "CUTOFF"), c ("chorus.filter_spread", "SPREAD"), c ("chorus.level", "LEVEL")) },
             3, {
                 row ("MODULATION", rate ("chorus.rate", "chorus.division", "chorus.sync"), c ("chorus.sync"), c ("chorus.depth"), c ("chorus.feedback")),
                 row ("VOICES & MIX", c ("chorus.voices"), c ("chorus.delay1"), c ("chorus.delay2"), c ("chorus.mix")),
@@ -217,8 +217,8 @@ inline const Layout& layoutOf (int kind) noexcept
                      c (when2 ("delay.division2", "delay.sync", kSyncTempo, "delay.style", kStyleSecondTime, "DIV R"))),
                  c (when ("delay.time", "delay.sync", kSyncFree, "TIME L")),
                  c (when2 ("delay.time2", "delay.sync", kSyncFree, "delay.style", kStyleSecondTime, "TIME R")),
-                 c ("delay.feedback", "FEEDBACK"), c ("delay.mix", "MIX"), none(),
-                 c ("delay.filter_cutoff", "CUTOFF"), c ("delay.filter_spread", "SPREAD")),
+                 c ("delay.feedback", "FEEDBACK"), c ("delay.filter_cutoff", "FILTER"), c ("delay.mix", "MIX"),
+                 c ("delay.filter_spread", "SPREAD")),
             pan ("OUTPUT",
                  ch (),
                  c ("delay.offset_left", "OFFSET L"), c ("delay.offset", "OFFSET R"), c ("delay.level", "LEVEL"), c ("delay.hq", "HQ")) },
@@ -233,10 +233,12 @@ inline const Layout& layoutOf (int kind) noexcept
         Layout { synthyboy::kFxTypeDistortion, "Distortion", 1, {
             pan ("MAIN",
                  ch (c ("distortion.type", "TYPE"), c ("distortion.filter_order", "FILTER")),
-                 c ("distortion.drive", "DRIVE"), c ("distortion.mix", "MIX"), c ("distortion.level", "LEVEL"), none(), none(),
-                 c (when ("distortion.filter_cutoff", "distortion.filter_order", (1u << 1) | (1u << 2), "CUTOFF")),
+                 c ("distortion.drive", "DRIVE"),
+                 c (when ("distortion.filter_cutoff", "distortion.filter_order", (1u << 1) | (1u << 2), "TONE")),
+                 c ("distortion.mix", "MIX"), c ("distortion.level", "OUTPUT"), none(),
                  c (when ("distortion.filter_resonance", "distortion.filter_order", (1u << 1) | (1u << 2), "RESO")),
                  c (when ("distortion.filter_blend", "distortion.filter_order", (1u << 1) | (1u << 2), "BLEND")),
+                 none(),
                  c (when ("distortion.filter_keytrack", "distortion.filter_order", (1u << 1) | (1u << 2), "KEY TRACK"))) },
             3, {
                 row ("DISTORTION", c ("distortion.type"), c ("distortion.drive"), c ("distortion.mix"), c ("distortion.level")),
