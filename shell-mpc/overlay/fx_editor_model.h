@@ -491,7 +491,7 @@ private:
 
     void layout()
     {
-        displayRect_ = hasDisplay() ? ui::Rect { 244, 350, 292, 248 } : ui::Rect {};
+        displayRect_ = hasDisplay() ? ui::Rect { 16, 340, 530, 380 } : ui::Rect {};
         display.place (displayRect_);
     }
 
