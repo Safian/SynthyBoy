@@ -202,8 +202,7 @@ class TestSkinLabelOverlap(unittest.TestCase):
         self.assertEqual(row_def["actions"][0]["onAction"], "Enter Pressed")
         self.assertEqual(row_def["actions"][0]["handler"], "Toggle Switch")
         row_children = [c["componentData"] for c in row_def["componentsData"]]
-        self.assertEqual([c["name"] for c in row_children], ["Focus", "Current", "Value", "Arrow", "Tap"])
-        self.assertEqual(row_children[1]["data"]["image"], "osc_warp_row_selection.png")
+        self.assertEqual([c["name"] for c in row_children], ["Focus", "Value", "Arrow", "Tap"])   # no current-row marker (owner, 2026-12-01)
         self.assertEqual(row_children[-1]["type"], "Button")
         self.assertEqual(row_def["componentsData"][-1]["bounds"]["acceptsHWFocus"], "No")
 
@@ -262,12 +261,9 @@ class TestSkinLabelOverlap(unittest.TestCase):
         self.assertFalse((ROOT / "skin" / "native_list_row_arrow_left.png").exists())
         for gone in ("native_action_b807511dedf7f804b560.png", "native_action_7968786b3e2720a2d176.png"):
             self.assertFalse((ROOT / "skin" / gone).exists())
-        self.assertEqual(Image.open(ROOT / "skin" / "osc_warp_row_selection.png").size, (426, 62))
+        self.assertFalse((ROOT / "skin" / "osc_warp_row_selection.png").exists())
         for nav_idx in (4,):
             self.assertEqual(children[nav_idx]["bounds"]["acceptsHWFocus"], "Yes")
-
-        sel_im = Image.open(ROOT / "skin" / "osc_warp_row_selection.png")
-        sel_im.verify()
 
         for tab in pd["tabs"]:
             for entry in tab["componentDefinition"]["componentsData"]:
