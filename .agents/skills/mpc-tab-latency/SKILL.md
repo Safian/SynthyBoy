@@ -17,6 +17,6 @@ python3 .agents/skills/mpc-tab-latency/mpc-switch-latency.py [--device k61|xl] [
 
 ## Rules
 
-1. Acquires `/Users/szabi/Documents/Projects/Safian/.hw-local/mpc-tools/DEVICE-LOCK` (`DEVICE-LOCK-XL` for XL) and releases it on exit.
+1. The caller takes the device lock before and releases it after (`mkdir`/`rmdir` of `/Users/szabi/Documents/Projects/Safian/.hw-local/mpc-tools/DEVICE-LOCK`, `DEVICE-LOCK-XL` for the XL); the script itself does not.
 2. Never sends blind taps: confirms the screen via `mpc-screen.py` first and reads the current footer cells before tapping.
 3. Never writes files into the repository; temporary SSH control sockets live in `/tmp/`.
