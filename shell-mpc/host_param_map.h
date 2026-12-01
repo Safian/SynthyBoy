@@ -9,7 +9,7 @@
 //   2675        : Overlay Instance
 //   2676 .. 2702: Play selectors (3) + Play proxies (24)
 //   2703 .. 2718: Q 1 .. Q 16 proxies
-//   2719 .. 4063: Native UI handle bank (1345 parameters; skin Parameter N ceiling is 4096; the ten-row list page appended Parameter 4052 .. 4063)
+//   2687 .. 4063: Native UI handle bank (1377 parameters = nativeui::kCount, hostmap::kLegacyNativeUiBase 2687; skin Parameter N ceiling is 4096; the ten-row list page appended Parameter 4052 .. 4063)
 //   4064 ..     : Remaining appended engine parameters (osc4.* excluding the 9 reused slots, and osc1..3.lowest_only)
 #pragma once
 

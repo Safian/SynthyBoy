@@ -161,7 +161,7 @@ constexpr int kModDetailControl = kMixerControl + mixer::kHandles;
 constexpr int kMixerSoloVisual = kModDetailControl + moddetail::kHandles;
 constexpr int kMixerMuteVisual = kMixerSoloVisual + kMixerStrips;
 constexpr int kModBoardControl = kMixerMuteVisual + kMixerStrips;
-constexpr int kMixerStereoBase = kModBoardControl + modboard::kBaseHandles;   // rows 8 and 9 of a list page live in the appended tail (kModBoardMore), so nothing after this renumbers
+constexpr int kMixerStereoBase = kModBoardControl + modboard::kBaseHandles;   // rows 8, 9 and 10 of a list page live in the appended tail (kModBoardMore), so nothing after this renumbers
 constexpr int kMixerStereoFields = 6; // PeakL, PeakR, HoldL, HoldR, ClipL, ClipR (10 strips each)
 constexpr int kMasterScaleInput = kMixerStereoBase + kMixerStereoFields * kMixerStrips;
 // The SDK menu labels are fixed per handle. One five-choice menu per routing state
@@ -225,7 +225,7 @@ namespace liststate
 // The flags are read from ONE 32 bit set (bit = the position below): bits 0 .. 9 are the host block kListState, bits 10 .. 16 the current flags of rows 1 .. 7 (kListCurrent),
 // bits 17 .. 20 the appended tail kListMore: the current flags of rows 8 and 9, then the arrows of rows 8 and 9 (nine rows a page, owner 2026-12-01), bits 21, 22 the tail kListLate: the current flag and the arrow of
 // row 10 (ten rows a page; the host indices of the older cells never move).
-constexpr int kRowArrow = 0;                            // 0 .. modboard::kBaseRows - 1 (Parameter 3985 .. 3991): 1 when row opens a deeper level, else 0 (rows 8, 9: kMoreBits + kExtraRows + n)
+constexpr int kRowArrow = 0;                            // 0 .. modboard::kBaseRows - 1 (Parameter 3985 .. 3991): 1 when row opens a deeper level, else 0 (rows 8, 9, 10: kMoreBits / kLateBits, see arrowBit)
 constexpr int kDeeperLevel = modboard::kBaseRows;       // 7 (Parameter 3992): 1 when on a deeper level (header shows the back arrow), else 0
 constexpr int kHasPrev = kDeeperLevel + 1;              // 8 (Parameter 3993): 1 when there is a previous page, else 0
 constexpr int kHasNext = kHasPrev + 1;                  // 9 (Parameter 3994): 1 when there is a next page, else 0
@@ -281,7 +281,7 @@ static_assert (kChoiceListTail == choicelist::kTailSlotParameter - 2687, "Choice
 constexpr int kListCurrent = kChoiceListTail + kChoiceListTailSlots;
 static_assert (kListCurrent == 4045 - 2687, "List Row Current flags start at Parameter 4045 in the skin");
 // Appended 2026-12-01 (nine rows a page): the further rows keep every older index in place. kListMore (Parameter 4052 .. 4055): current flags of rows 8, 9, then the arrow flags of rows 8, 9;
-// kModBoardMore (Parameter 4056 .. 4061): the choice cells of rows 8, 9, then their gates, then the choice cell and the gate of row 10. Eight new skin-bindable indices (the engine tail moved up by eight).
+// kModBoardMore (Parameter 4056 .. 4061): the choice cells of rows 8, 9, then their gates, then the choice cell and the gate of row 10. Twelve new skin-bindable indices, Parameter 4052 .. 4063 (the engine tail moved up by twelve, to 4064).
 // Appended 2026-12-01 (ten rows a page): kListLate (Parameter 4062, 4063): the current flag and the arrow flag of row 10 (the engine tail moves up by four more, to 4064).
 constexpr int kListMore = kListCurrent + modboard::kBaseRows;
 constexpr int kModBoardMore = kListMore + liststate::kMoreHandles;

@@ -80,7 +80,7 @@ int main()
         {
             // every logical modboard field has exactly one host offset, the old block keeps its layout, and rows 8 / 9 (and the two list flags of each) are the twelve appended indices
             bool bijection = true, flagsDistinct = true;
-            int baseMoved = 0;
+            int baseMoved = 0, controlOffsets = 0;
             for (int field = 0; field < nu::modboard::kHandles; ++field)
             {
                 const int offset = nu::modBoardOffset (field);
@@ -88,12 +88,25 @@ int main()
                 if (nu::modboard::baseSlot (field) >= 0 && offset - nu::kModBoardControl != nu::modboard::baseSlot (field))
                     ++baseMoved;
             }
+            for (int offset = 0; offset < nu::kCount; ++offset)
+                if (nu::isModBoardControlOffset (offset))
+                    ++controlOffsets;   // no other host offset is taken for a modboard field
+            uint32_t seen = (1u << nu::liststate::kDeeperLevel) | (1u << nu::liststate::kHasPrev) | (1u << nu::liststate::kHasNext);   // the three page flags
             for (int row = 0; row < nu::modboard::kListRows; ++row)
             {
                 const int bitA = nu::liststate::arrowBit (row), bitC = nu::liststate::currentBit (row);
-                flagsDistinct = flagsDistinct && bitA >= 0 && bitC >= 0 && bitA != bitC && bitA < 32 && bitC < 32;
+                flagsDistinct = flagsDistinct && bitA >= 0 && bitC >= 0 && bitA < 32 && bitC < 32 && bitA != bitC;
+                if (bitA >= 0 && bitA < 32 && bitC >= 0 && bitC < 32)
+                {
+                    flagsDistinct = flagsDistinct && (seen & (1u << bitA)) == 0;   // not the bit of another row's flag, nor of a page flag
+                    seen |= 1u << bitA;
+                    flagsDistinct = flagsDistinct && (seen & (1u << bitC)) == 0;
+                    seen |= 1u << bitC;
+                }
             }
-            check (bijection && baseMoved == 0 && flagsDistinct, "modBoardOffset / modBoardField are a bijection over the 29 logical fields, the old 23 cells keep their offsets, the 20 row flags have distinct bits");
+            bijection = bijection && controlOffsets == nu::modboard::kHandles;
+            check (bijection && baseMoved == 0 && flagsDistinct && __builtin_popcount (seen) == 3 + 2 * nu::modboard::kListRows,
+                   "modBoardOffset / modBoardField are a bijection over the logical fields (no other offset is a modboard field), the base cells keep their offsets, the arrow and current flags of the ten rows and the three page flags are 23 distinct bits");
             check (nu::modBoardOffset (nu::modboard::ListRow + 6) == nu::kModBoardControl + 9 && nu::modBoardOffset (nu::modboard::ListRow + 7) == 4056 - 2687
                    && nu::modBoardOffset (nu::modboard::ListRow + 8) == 4057 - 2687 && nu::modBoardOffset (nu::modboard::ListRowGate + 7) == 4058 - 2687
                    && nu::modBoardOffset (nu::modboard::ListRowGate + 8) == 4059 - 2687
@@ -592,7 +605,8 @@ int main()
         fastTapAt (modRow (1), 1100.0);   // Sync (1): the first item, below the back arrow row
         check (plugin->choiceSession->isOpen() && currentFlag (1) == 1.0f
                && std::fabs (plugin->paramMirror[osc1Warp1].load() - 1.0f) < 1.0e-4f,
-               "first final tap writes warp 1 and marks row 0 current");
+               "first final tap writes warp 1 and marks the first item (cell row 1, below the back arrow row) current");
+        check (currentFlag (0) == 0.0f, "the back arrow row of a deeper level is never marked current");
         fastTapAt (modRow (3), 1150.0);   // Sync Sharp (2): the third item
         check (plugin->choiceSession->isOpen() && currentFlag (3) == 1.0f
                && currentFlag (1) == 0.0f
@@ -650,6 +664,30 @@ int main()
         addSession->items = *items;
         check (addSession->open (cl::slotOfHandle (3241), current) && ! addSession->rowIsCurrent (0) && addSession->current() == -1,
                "the ADD EFFECT session marks no row current, so no current flag is published");
+        // through the plugin: open ADD EFFECT (slot of Parameter 3241), publish, tap a row: no current flag of any of the ten rows is ever 1
+        plugin->choiceListRequests.post (cl::slotOfHandle (3241), 3.0e9);
+        runDisplayTick();
+        bool noFlag = plugin->choiceSession->isOpen() && std::strcmp (plugin->choiceSession->title(), "ADD EFFECT") == 0;
+        for (int r = 0; r < nu::modboard::kListRows; ++r)
+            noFlag = noFlag && currentFlag (r) == 0.0f;
+        check (noFlag, "ADD EFFECT opened through the plugin publishes no current flag");
+        fastTap (modRow (1));
+        noFlag = true;
+        for (int r = 0; r < nu::modboard::kListRows; ++r)
+            noFlag = noFlag && currentFlag (r) == 0.0f;
+        check (noFlag, "a tap on an ADD EFFECT row marks no row current (every row stays regular)");
+        plugin->choiceListClose();
+        // cell row 10 (Parameter 4060 .. 4063) of a flat page: the SCALE KEY list (Parameter 1240) has twelve rows, so its tenth is published, gated on, marked current after a tap, and a next page follows
+        plugin->choiceListRequests.post (cl::slotOfHandle (1240), 4.0e9);
+        runDisplayTick();
+        check (plugin->choiceSession->isOpen() && ! plugin->choiceSession->deeperLevel() && plugin->choiceSession->rowsOnPage() == nu::modboard::kListRows && plugin->choiceSession->hasNext(),
+               "SCALE KEY fills the ten rows of a flat page and has a next page");
+        check (plugin->nativeUiValue (nu::modBoardOffset (nu::modboard::ListRowGate + 9)) == 1.0f, "the gate of cell row 10 (Parameter 4061) is on");
+        check (currentFlag (9) == 0.0f && plugin->nativeUiValue (nu::kListLate + 1) == 0.0f, "cell row 10 is not current and has no arrow before the tap");
+        fastTap (modRow (9));
+        check (plugin->choiceSession->isOpen() && plugin->choiceSession->rowIsCurrent (9) && currentFlag (9) == 1.0f && plugin->nativeUiValue (nu::kListLate + 1) == 0.0f,
+               "a tap on cell row 10 (Parameter 4060) is taken: it is the current row (Parameter 4062 = 1) and has no arrow");
+        plugin->choiceListClose();
     }
     if (fails == 0)
         std::printf ("choice_list_host: all checks passed\n");

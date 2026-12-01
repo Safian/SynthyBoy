@@ -1053,7 +1053,10 @@ int main()
         inst.injectModBoardTap (nb::ListRow + 1);
         env.update (inst, stack, (envNow += 50.0), envIn);
         env.update (inst, stack, (envNow += 50.0), envIn);
-        check (inst.listState.deeperLevel && ! inst.listState.rowOpensLevel[0], "Env target items: deeperLevel is 1 and rows have no arrows");
+        bool itemArrows = false;
+        for (int row = 1; row < nb::kListRows; ++row)   // row 0 of a deeper level is the back arrow row, the items sit below it
+            itemArrows = itemArrows || inst.listState.rowOpensLevel[row];
+        check (inst.listState.deeperLevel && ! inst.listState.rowOpensLevel[0] && ! itemArrows, "Env target items: deeperLevel is 1 and none of the item rows (1 .. 9) has an arrow");
         inst.injectModBoardTap (nb::ListGroups);
         env.update (inst, stack, (envNow += 50.0), envIn);
         env.update (inst, stack, (envNow += 50.0), envIn);
@@ -1118,6 +1121,23 @@ int main()
         check (osc.chooseCompactSourceRow (0, inst) == OscUi::PickResult::Navigated && ! list().allRowsOpenLevel && list().count > 0, "picker: a category row shows its tables");
         check (inst.log.empty(), "picker: a type row and a category row write nothing");
         check (osc.chooseCompactSourceRow (2, inst) == OscUi::PickResult::Leaf && inst.log.size() == 2 && inst.log[0] == "osc1.type=0" && inst.log[1].rfind ("osc1.wavetable=", 0) == 0, "picker: a table writes the type, then the table choice");
+        // OscUi::publishNativeLists (the list page of the standalone Osc tabs, a copy of NativeListCells::publish), over its own stack: the tables of a category are a deeper level (the back arrow row 0 is empty, items in
+        // rows 1 .. 9, no arrows), and the type list above is a flat page of six rows (every row opens a level, the current type marked, row 0 is an item)
+        {
+            UiStack listStack;
+            listStack.openFull (1);
+            listStack.openDetail (OscUi::kPageList);
+            osc.update (inst, 1, listStack, (now += 50.0), 1, 1);
+            bool noItemArrow = true;
+            for (int row = 0; row < nb::kListRows; ++row)
+                noItemArrow = noItemArrow && ! inst.listState.rowOpensLevel[static_cast<size_t> (row)];
+            check (inst.listState.active && inst.listState.deeperLevel && noItemArrow && ! inst.listState.rowCurrent[0],
+                   "OscUi::publishNativeLists: the tables of a category are a deeper level, the back arrow row 0 is neither an arrow nor current, the items have no arrows");
+            check (osc.compactSourceUp (inst) && osc.compactSourceUp (inst), "picker: back to the type list");
+            osc.update (inst, 1, listStack, (now += 50.0), 1, 1);
+            check (! inst.listState.deeperLevel && inst.listState.rowOpensLevel[0] && inst.listState.rowOpensLevel[5] && ! inst.listState.rowOpensLevel[6] && inst.listState.rowCurrent[0] && ! inst.listState.rowCurrent[1],
+                   "OscUi::publishNativeLists: the type list is a flat page, the six rows open a level, the current type (Wavetable) is marked");
+        }
         std::remove ((inst.root + "/kick.wav").c_str());
         rmdir (dir);
         // the list cells mark a current row that opens a level only when the data says so
@@ -1136,7 +1156,7 @@ int main()
             d.markOpenRows = true;
             cells.publish (inst, d, noopRow, noop, noop);
             check (inst.listState.rowCurrent[1] && ! inst.listState.rowCurrent[0] && inst.listState.rowOpensLevel[1], "list cells: markOpenRows marks the current row of a level list");
-            // a list opens on the page of its current leaf (9 rows a page): row 15 of 22 is on the second page, seventh row, marked
+            // a list opens on the page of its current leaf (10 rows a page): row 15 of 22 is on the second page, sixth row (index 5), marked
             std::array<const char*, 22> many {};
             many.fill ("Row");
             NativeListCells paged;
