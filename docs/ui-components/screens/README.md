@@ -6,23 +6,23 @@ The repeating screens are ONE component each. The tab holds an instance (`Screen
 
 Lists: every choice and browser list opens inside the host's popup overlay (`nativeListOverlay` in `defs_common.json`: full-screen `MenuOverlay` + `Focus Lost`, 110 px host title bar above our 426 px drawer, nine `nativeListRow_426x62` rows (62 px, `y = 174 + 62*k`) and one pager row (`PREVIOUS` / `NEXT`, `y 732`), deeper-level back arrow and title via `kListState` `Parameter 3985..3994`, current-row mark via `kListCurrent` `Parameter 4045..4051`; rows 8 and 9 sit in the appended `Parameter 4052..4059`; see [AGENTS.md](../../../.agents/skills/synthyboy-skin-lists-ui/SKILL.md#lists-owner-2026-11-28-popup-decision-2026-11-29)). Tapping a final row applies the choice immediately while the popup stays open for auditioning; tapping beside the drawer closes it. Dropdown choice lists write `ListOpen` (`shell-mpc/native_choice_list.h`) alongside `Show Overlay`; Play drives the same `nativeListOverlay` cells via `kPlayList` ([play.md](play.md)), and screen browsers/target/source pickers run via `NativeListCells` / `OscUi` / `ModUi` kept active by `Controller::pumpPopupList` while `MenuOverlay` hides the display plane.
 
-| Screen component | Tabs (view names) | Definitions file | Picture | Q groups (reading order) | Page |
-|---|---|---|---|---|---|
-| `oscScreen` + `oscScreenTop`, two forms | Osc A, Osc B, Osc C, Osc D (`osca`, `oscb`, `oscc`, `oscd`), Noise (`oscnoise`) | `defs_osc.json` | `osc_a.jpg`, `osc_b.jpg`, `osc_c.jpg`, `osc_d.jpg`, `noise.jpg` | Basic, then the blocks of the bottom band | [osc.md](osc.md) |
-| `envScreen` + `envScreenTop` | Env 1 .. Env 6 (`env1` .. `env6`) | `defs_env.json` | `env.jpg` | ADSR, SHAPE, TIME | [env.md](env.md) |
-| `lfoScreen` + `lfoScreenTop`, `Top2`, `Top3` | LFO 1 .. LFO 10 (`lfo1` .. `lfo10`), RND 1 .. RND 4 (`rnd1` .. `rnd4`) | `defs_lfo.json` | `lfo.jpg`, `rnd.jpg` | RATE, TIMING, MOTION, KEY FOLLOW, SHAPE; RANDOM, TRIGGER | [lfo.md](lfo.md) |
-| `filterScreen` + `filterScreenTop` | Filter 1, Filter 2 (`filter1`, `filter2`) | `defs_filter.json` | `filter.jpg` | MAIN, TRACK, OUT, FORMANT | [filter.md](filter.md) |
-| Note and Velo curve screens (tab bodies) | Note, Velo (`filternote`, `filtervelo`) | `defs_filter.json`, `defs_mod.json` | none | EDIT, LEGATO AND GRID | [filter.md](filter.md) |
-| Play (tab body) | Play (`play1`) | `defs_play.json` | `play.jpg` | oscillator Basic, envelope ADSR, LFO RATE, a fourth group | [play.md](play.md) |
-| Macros (tab body) | Macros (`macros`) | `defs_macro.json` | `macros.jpg` | MACROS 1-4, MACROS 5-8 | [macros.md](macros.md) |
-| Mixer (tab body) | Mix (`mixer`) | `defs_mixer.json` | `mixer.jpg` | the ten LEVEL faders, banks of four | [mixer.md](mixer.md) |
-| FX (tab body) | FX (`fx`) | `defs_fx.json` | `fx.jpg` | the rows of four values of the open effect | [fx.md](fx.md) |
-| Mod (tab body) | Mod (`mod`) | `defs_mod.json` | `mod.jpg` | matrix groups, slot page, targets rows | [mod.md](mod.md) |
-| Master (tab body) | Master (`master`) | `defs_master.json` | `master.jpg` | OUTPUT, PITCH, VOICES, GLIDE | [master.md](master.md) |
-| Tuning (tab body) | Tuning (`tuning`) | `defs_tuning.json` | none | SCALE, TUNING, MPE, MPE Y | [master.md](master.md) |
-| Voice (tab body) | Voice (`voice`) | `defs_voice.json` | `voice.jpg` | STEP, RANDOM, SCALING, TARGETS | [voice.md](voice.md) |
+| Screen component | Tabs (view names) | Definitions file | Picture | Page logic (`shell-mpc/overlay/`) | Q groups (reading order) | Page |
+|---|---|---|---|---|---|---|
+| `oscScreen` + `oscScreenTop`, two forms | Osc A, Osc B, Osc C, Osc D (`osca`, `oscb`, `oscc`, `oscd`), Noise (`oscnoise`) | `defs_osc.json` | `osc_a.jpg`, `osc_b.jpg`, `osc_c.jpg`, `osc_d.jpg`, `noise.jpg` | `osc_ui.h`, `osc_model.h`, `osc_page.h`, `osc_spec_page.h` | Basic, then the blocks of the bottom band | [osc.md](osc.md) |
+| `envScreen` + `envScreenTop` | Env 1 .. Env 6 (`env1` .. `env6`) | `defs_env.json` | `env.jpg` | `env_ui.h` | ADSR, SHAPE, TIME | [env.md](env.md) |
+| `lfoScreen` + `lfoScreenTop`, `Top2`, `Top3` | LFO 1 .. LFO 10 (`lfo1` .. `lfo10`), RND 1 .. RND 4 (`rnd1` .. `rnd4`) | `defs_lfo.json` | `lfo.jpg`, `rnd.jpg` | `lfo_ui.h`, `lfo_layout.h` | RATE, TIMING, MOTION, KEY FOLLOW, SHAPE; RANDOM, TRIGGER | [lfo.md](lfo.md) |
+| `filterScreen` + `filterScreenTop` | Filter 1, Filter 2 (`filter1`, `filter2`) | `defs_filter.json` | `filter.jpg` | `filter_ui.h`, `filter_geometry.h` | MAIN, TRACK, OUT, FORMANT | [filter.md](filter.md) |
+| Note and Velo curve screens (tab bodies) | Note, Velo (`filternote`, `filtervelo`) | `defs_filter.json`, `defs_mod.json` | none | `filter_ui.h`, `scalar_curve_ui.h` | EDIT, LEGATO AND GRID | [filter.md](filter.md) |
+| Play (tab body) | Play (`play1`) | `defs_play.json` | `play.jpg` | `play_view.h`, `play_osc.h`, `play_env_lfo.h` | oscillator Basic, envelope ADSR, LFO RATE, a fourth group | [play.md](play.md) |
+| Macros (tab body) | Macros (`macros`) | `defs_macro.json` | `macros.jpg` | `macro_ui.h` | MACROS 1-4, MACROS 5-8 | [macros.md](macros.md) |
+| Mixer (tab body) | Mix (`mixer`) | `defs_mixer.json` | `mixer.jpg` | `mixer_ui.h` | the ten LEVEL faders, banks of four | [mixer.md](mixer.md) |
+| FX (tab body) | FX (`fx`) | `defs_fx.json` | `fx.jpg` | `fx_ui.h`, `fx_editor_model.h` | the rows of four values of the open effect | [fx.md](fx.md) |
+| Mod (tab body) | Mod (`mod`) | `defs_mod.json` | `mod.jpg` | `mod_ui.h`, `mod_model.h`, `mod_rows_page.h` | matrix groups, slot page, targets rows | [mod.md](mod.md) |
+| Master (tab body) | Master (`master`) | `defs_master.json` | `master.jpg` | `master_ui.h` | OUTPUT, PITCH, VOICES, GLIDE | [master.md](master.md) |
+| Tuning (tab body) | Tuning (`tuning`) | `defs_tuning.json` | none | `master_ui.h` | SCALE, TUNING, MPE, MPE Y | [master.md](master.md) |
+| Voice (tab body) | Voice (`voice`) | `defs_voice.json` | `voice.jpg` | `voice_ui.h` | STEP, RANDOM, SCALING, TARGETS | [voice.md](voice.md) |
 
-Pictures are `docs/screens/<name>.jpg` (relative to this folder: `../../screens/<name>.jpg`). Definitions used by several families (the modulation editor, the targets title and keyline, the compact Play dial family, the picker list rows) are in `defs_common.json`.
+The tab names are the `tabName` values of `skin/TUI.json`; view IDs, `tabOriginY`, the marker squares and the region of every view are in `shell-mpc/overlay/overlay_layout.json`. Pictures are `docs/screens/<name>.jpg` (relative to this folder: `../../screens/<name>.jpg`); a page listed as `none` has no current capture yet. Definitions used by several families (the modulation editor, the targets title and keyline, the compact Play dial family, the picker list rows) are in `defs_common.json`.
 
 ## What every page of this folder states
 
