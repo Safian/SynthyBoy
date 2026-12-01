@@ -202,7 +202,18 @@ class TestSkinLabelOverlap(unittest.TestCase):
         self.assertEqual(row_def["actions"][0]["onAction"], "Enter Pressed")
         self.assertEqual(row_def["actions"][0]["handler"], "Toggle Switch")
         row_children = [c["componentData"] for c in row_def["componentsData"]]
-        self.assertEqual([c["name"] for c in row_children], ["Focus", "Value", "Arrow", "Tap"])   # no current-row marker (owner, 2026-12-01)
+        # no current-row marker (owner, 2026-12-01): the row that holds the current value is drawn in the heavier weight, every other row in the regular one
+        self.assertEqual([c["name"] for c in row_children], ["Focus", "Value", "Value current", "Arrow", "Tap"])
+        weight = {c["componentData"]["name"]: c["componentData"]["data"]["textStyle"]["font"] for c in row_def["componentsData"] if c["componentData"]["name"].startswith("Value")}
+        self.assertEqual({k: (f["name"], f["style"], f["height"]) for k, f in weight.items()},
+                         {"Value": ("Titillium Web", "Regular", 44.0), "Value current": ("Titillium Web", "SemiBold", 44.0)})
+        value, value_current = row_def["componentsData"][1], row_def["componentsData"][2]
+        self.assertEqual(value["bounds"]["bounds"], value_current["bounds"]["bounds"])   # same text handle and bounds: the two labels never differ in place
+        self.assertEqual(value["componentData"]["data"]["handleName"], value_current["componentData"]["data"]["handleName"])
+        # the gates: the heavy label is shown only while the row's current flag is 1, the regular one only while it is 0 (IndexedEnabling forms, proven on the XL for the old marker and `Title`)
+        for comp, alias in ((value, "NotCurrent"), (value_current, "Current")):
+            self.assertEqual(comp["bounds"]["showWhenDataModelInvalid"], "Hide")
+            self.assertEqual(comp["bounds"]["additionalInvalidatingHandles"], [alias])
         self.assertEqual(row_children[-1]["type"], "Button")
         self.assertEqual(row_def["componentsData"][-1]["bounds"]["acceptsHWFocus"], "No")
 
@@ -235,6 +246,7 @@ class TestSkinLabelOverlap(unittest.TestCase):
             self.assertEqual(row_entry["bounds"]["additionalInvalidatingHandles"], [f"IndexedEnabling/1/2/Parameter {gate_of(k)}"])
             rmap = {m["key"]: m["value"] for m in row_entry["handle remapping"]["map"]}
             self.assertEqual(rmap["Current"], f"IndexedEnabling/1/2/Parameter {current_of(k)}")
+            self.assertEqual(rmap["NotCurrent"], f"IndexedEnabling/0/2/Parameter {current_of(k)}")
             self.assertEqual(rmap["Arrow"], f"IndexedEnabling/1/2/Parameter {arrow_of(k)}")
             self.assertEqual(rmap["Data"], f"FromGesture/Parameter {data_of(k)}")
         self.assertEqual(children[4 + 9]["bounds"]["bounds"], "0 670 426 62")   # row 10 ends at y 732

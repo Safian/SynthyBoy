@@ -6183,6 +6183,46 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
+           "style": "Regular",
+           "height": 44.0
+          },
+          "colour": "ffeef1ff",
+          "justification": "left verticallyCentred",
+          "case": "Original"
+         },
+         "type": "Value",
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "24 0 344 62",
+        "additionalInvalidatingHandles": [
+         "NotCurrent"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Value current",
+        "type": "Label",
+        "data": {
+         "version": 1,
+         "textStyle": {
+          "version": 1,
+          "font": {
+           "version": 1,
+           "name": "Titillium Web",
            "style": "SemiBold",
            "height": 44.0
           },
@@ -6199,12 +6239,15 @@
         "map": []
        },
        "bounds": {
-        "version": 1,
+        "version": 2,
         "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
+        "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "24 0 344 62"
+        "bounds": "24 0 344 62",
+        "additionalInvalidatingHandles": [
+         "Current"
+        ]
        }
       },
       {
@@ -6694,6 +6737,10 @@
          {
           "key": "Current",
           "value": "IndexedEnabling/1/2/Parameter 4045"
+         },
+         {
+          "key": "NotCurrent",
+          "value": "IndexedEnabling/0/2/Parameter 4045"
          }
         ]
        },
@@ -6738,6 +6785,10 @@
          {
           "key": "Current",
           "value": "IndexedEnabling/1/2/Parameter 4046"
+         },
+         {
+          "key": "NotCurrent",
+          "value": "IndexedEnabling/0/2/Parameter 4046"
          }
         ]
        },
@@ -6782,6 +6833,10 @@
          {
           "key": "Current",
           "value": "IndexedEnabling/1/2/Parameter 4047"
+         },
+         {
+          "key": "NotCurrent",
+          "value": "IndexedEnabling/0/2/Parameter 4047"
          }
         ]
        },
@@ -6826,6 +6881,10 @@
          {
           "key": "Current",
           "value": "IndexedEnabling/1/2/Parameter 4048"
+         },
+         {
+          "key": "NotCurrent",
+          "value": "IndexedEnabling/0/2/Parameter 4048"
          }
         ]
        },
@@ -6870,6 +6929,10 @@
          {
           "key": "Current",
           "value": "IndexedEnabling/1/2/Parameter 4049"
+         },
+         {
+          "key": "NotCurrent",
+          "value": "IndexedEnabling/0/2/Parameter 4049"
          }
         ]
        },
@@ -6914,6 +6977,10 @@
          {
           "key": "Current",
           "value": "IndexedEnabling/1/2/Parameter 4050"
+         },
+         {
+          "key": "NotCurrent",
+          "value": "IndexedEnabling/0/2/Parameter 4050"
          }
         ]
        },
@@ -6958,6 +7025,10 @@
          {
           "key": "Current",
           "value": "IndexedEnabling/1/2/Parameter 4051"
+         },
+         {
+          "key": "NotCurrent",
+          "value": "IndexedEnabling/0/2/Parameter 4051"
          }
         ]
        },
@@ -7002,6 +7073,10 @@
          {
           "key": "Current",
           "value": "IndexedEnabling/1/2/Parameter 4052"
+         },
+         {
+          "key": "NotCurrent",
+          "value": "IndexedEnabling/0/2/Parameter 4052"
          }
         ]
        },
@@ -7046,6 +7121,10 @@
          {
           "key": "Current",
           "value": "IndexedEnabling/1/2/Parameter 4053"
+         },
+         {
+          "key": "NotCurrent",
+          "value": "IndexedEnabling/0/2/Parameter 4053"
          }
         ]
        },
@@ -7090,6 +7169,10 @@
          {
           "key": "Current",
           "value": "IndexedEnabling/1/2/Parameter 4062"
+         },
+         {
+          "key": "NotCurrent",
+          "value": "IndexedEnabling/0/2/Parameter 4062"
          }
         ]
        },
@@ -7370,6 +7453,10 @@
          {
           "key": "Current",
           "value": "IndexedEnabling/1/2/Parameter 4045"
+         },
+         {
+          "key": "NotCurrent",
+          "value": "IndexedEnabling/0/2/Parameter 4045"
          }
         ]
        },
@@ -7414,6 +7501,10 @@
          {
           "key": "Current",
           "value": "IndexedEnabling/1/2/Parameter 4046"
+         },
+         {
+          "key": "NotCurrent",
+          "value": "IndexedEnabling/0/2/Parameter 4046"
          }
         ]
        },
@@ -7458,6 +7549,10 @@
          {
           "key": "Current",
           "value": "IndexedEnabling/1/2/Parameter 4047"
+         },
+         {
+          "key": "NotCurrent",
+          "value": "IndexedEnabling/0/2/Parameter 4047"
          }
         ]
        },
@@ -7502,6 +7597,10 @@
          {
           "key": "Current",
           "value": "IndexedEnabling/1/2/Parameter 4048"
+         },
+         {
+          "key": "NotCurrent",
+          "value": "IndexedEnabling/0/2/Parameter 4048"
          }
         ]
        },
@@ -7546,6 +7645,10 @@
          {
           "key": "Current",
           "value": "IndexedEnabling/1/2/Parameter 4049"
+         },
+         {
+          "key": "NotCurrent",
+          "value": "IndexedEnabling/0/2/Parameter 4049"
          }
         ]
        },
@@ -7590,6 +7693,10 @@
          {
           "key": "Current",
           "value": "IndexedEnabling/1/2/Parameter 4050"
+         },
+         {
+          "key": "NotCurrent",
+          "value": "IndexedEnabling/0/2/Parameter 4050"
          }
         ]
        },
@@ -7634,6 +7741,10 @@
          {
           "key": "Current",
           "value": "IndexedEnabling/1/2/Parameter 4051"
+         },
+         {
+          "key": "NotCurrent",
+          "value": "IndexedEnabling/0/2/Parameter 4051"
          }
         ]
        },
@@ -7678,6 +7789,10 @@
          {
           "key": "Current",
           "value": "IndexedEnabling/1/2/Parameter 4052"
+         },
+         {
+          "key": "NotCurrent",
+          "value": "IndexedEnabling/0/2/Parameter 4052"
          }
         ]
        },
@@ -7722,6 +7837,10 @@
          {
           "key": "Current",
           "value": "IndexedEnabling/1/2/Parameter 4053"
+         },
+         {
+          "key": "NotCurrent",
+          "value": "IndexedEnabling/0/2/Parameter 4053"
          }
         ]
        },
@@ -7766,6 +7885,10 @@
          {
           "key": "Current",
           "value": "IndexedEnabling/1/2/Parameter 4062"
+         },
+         {
+          "key": "NotCurrent",
+          "value": "IndexedEnabling/0/2/Parameter 4062"
          }
         ]
        },

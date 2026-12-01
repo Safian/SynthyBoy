@@ -7180,7 +7180,7 @@ bool PluginInstance::choiceItems (int hostIndex, nativeui::choicelist::Items& it
         for (int k = 1; k <= c::kTypes; ++k)
             if ((offered & (1u << (k - 1))) != 0)
                 items.add (fx::layoutOf (k).name, static_cast<float> (k) / c::kTypes);
-        current = 0;
+        current = -1;   // a command list: no row is current (every row stays in the regular weight)
         title ("ADD EFFECT");
         return items.count > 0;
     }
@@ -7420,7 +7420,7 @@ bool PluginInstance::choiceItems (int hostIndex, nativeui::choicelist::Items& it
             }
             items.add (text, range.encode (i));
         }
-        current = std::max (0, now - 1);
+        current = field == n::Source ? std::max (0, now - 1) : -1;   // ADD SOURCE / ADD TARGET (the group and the target lists) are command lists: no row is current
         if (field == n::Source)
             title ("Source");
         else if (field == n::AddSourceChoice)

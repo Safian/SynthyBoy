@@ -564,6 +564,22 @@ int main()
                && std::fabs (plugin->paramMirror[osc1Warp2].load() - 1.0f) < 1.0e-4f
                && hasAutomated (osc1Warp2) && hasAutomated (3410),
                "3410 oscDetail warp2.type applies row 1 while nativeOscDetail is suspended and keeps open");
+
+        // a command list marks nothing: the ADD EFFECT list publishes no current flag (every row stays in the regular weight), a value list does
+        plugin->choiceListClose();
+        nu::fxchain::State chain {};
+        chain.mode = nu::fxchain::CanAdd;
+        chain.offered = (1u << 0) | (1u << 1) | (1u << 2);
+        plugin->nativeFxChain.publish (chain, plugin->stateGeneration.load (std::memory_order_acquire), true);
+        auto items = std::make_unique<cl::Items>();
+        int current = 7;
+        check (plugin->choiceItems (PluginInstance::nativeUiBase() + nu::kFxChain + nu::fxchain::Menu, *items, current) && items->count > 0 && current == -1
+                   && std::strcmp (items->title, "ADD EFFECT") == 0,
+               "the ADD EFFECT list is a command list: it has no current row");
+        auto addSession = std::make_unique<cl::Session>();
+        addSession->items = *items;
+        check (addSession->open (cl::slotOfHandle (3241), current) && ! addSession->rowIsCurrent (0) && addSession->current() == -1,
+               "the ADD EFFECT session marks no row current, so no current flag is published");
     }
     if (fails == 0)
         std::printf ("choice_list_host: all checks passed\n");
