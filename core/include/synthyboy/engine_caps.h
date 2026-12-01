@@ -136,15 +136,6 @@ inline bool capsCover2 (EngineCaps2Mask caps, EngineCaps2Mask needed) noexcept {
 /** Short stable name of a single bit of the second word ("granular"), "" for anything else. */
 const char* capName2 (EngineCaps2Mask bit) noexcept;
 
-/** The bits of block B21 that belong to the warp list (kCapEnv1Toggle is the switch of the mixer channels). */
-constexpr EngineCapsMask kCapWarpAll = kCapWarpAlt | kCapWarpFilter | kCapWarpDist | kCapWarpFm | kCapWarpPdAm;
-
-/** The bits of block B17. */
-constexpr EngineCapsMask kCapFxExtrasAll = kCapFxCompressorLimit | kCapFxDelayExtras | kCapFxDistortionExtras | kCapFxPhaserDepth2 | kCapFxReverbAlgos;
-
-/** Every defined bit (for tests and for masking a capability word read from somewhere else). */
-constexpr EngineCapsMask kCapAllKnown = ~0ull; // all 64 bits are defined
-
 /** The bits a key of the table needs to be live: 0 for the 880 keys of state version 2 (every engine knows them). Total, no allocation. */
 EngineCapsMask requiredCaps (size_t paramIndex) noexcept;
 

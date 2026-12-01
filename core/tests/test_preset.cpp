@@ -48,8 +48,8 @@ TEST (preset_save_load_round_trip)
 
     ParamValues orig = ParamValues::defaults();
     const int volIdx = findParamIndex (kParamMasterVolume);
-    const int cutIdx = findParamIndex (kParamFilter1Cutoff);
-    const int onIdx  = findParamIndex (kParamFilter1On);
+    const int cutIdx = findParamIndex (hashKey ("filter1.cutoff"));
+    const int onIdx  = findParamIndex (hashKey ("filter1.on"));
     CHECK (volIdx >= 0 && cutIdx >= 0 && onIdx >= 0);
 
     orig.plain[volIdx] = -6.5f;

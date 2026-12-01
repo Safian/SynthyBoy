@@ -1404,7 +1404,7 @@ TEST (vi_import_serialize_load_round_trip)
     const LoadResult loadRes = loadPreset (sbpreset.data(), sbpreset.size(), metaOut, loadedValues, loadedContent);
     CHECK (loadRes.status == LoadStatus::ok);
     CHECK_EQ (metaOut.author, "");
-    CHECK_EQ (val (r, "osc1.wavetable"), loadedValues.plain[findParamIndex (kParamOsc1Wavetable)]);
+    CHECK_EQ (val (r, "osc1.wavetable"), loadedValues.plain[findParamIndex (hashKey ("osc1.wavetable"))]);
     CHECK_EQ (val (r, "lfo3.shape"), loadedValues.plain[findParamIndex (hashKey ("lfo3.shape"))]);
 
     // Content round-trip verification
@@ -1795,7 +1795,7 @@ TEST (vi_mod_amount_stereo_source_and_line_mapping_imported)
 
     // Slot 2: stereo (choice 39) -> Filter 1 Cutoff
     CHECK_EQ (val (r, "mod02.source"), 39.0f);
-    const auto cutoffChoice = modDestinationChoiceOf (static_cast<size_t> (findParamIndex (kParamFilter1Cutoff)));
+    const auto cutoffChoice = modDestinationChoiceOf (static_cast<size_t> (findParamIndex (hashKey ("filter1.cutoff"))));
     CHECK_EQ (val (r, "mod02.destination"), static_cast<float> (cutoffChoice));
     CHECK_NEAR (val (r, "mod02.amount"), 50.0f, 1e-2);
 

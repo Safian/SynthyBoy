@@ -42,9 +42,9 @@ int indexOf (uint32_t id)
 }
 
 const size_t kVolume = static_cast<size_t> (indexOf (kParamMasterVolume));
-const size_t kWavetable = static_cast<size_t> (indexOf (kParamOsc1Wavetable));
-const size_t kCutoff = static_cast<size_t> (indexOf (kParamFilter1Cutoff));
-const size_t kFilterOn = static_cast<size_t> (indexOf (kParamFilter1On));
+const size_t kWavetable = static_cast<size_t> (indexOf (hashKey ("osc1.wavetable")));
+const size_t kCutoff = static_cast<size_t> (indexOf (hashKey ("filter1.cutoff")));
+const size_t kFilterOn = static_cast<size_t> (indexOf (hashKey ("filter1.on")));
 
 /** Three parameters with values that differ from their defaults: a loader that touches nothing leaves them alone. */
 ParamValues marker()

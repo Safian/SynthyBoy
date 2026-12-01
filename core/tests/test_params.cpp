@@ -85,8 +85,6 @@ TEST (hash_matches_juce_string_hashcode)
     CHECK_EQ (hashKey ("waveform"), 604207933u);
     CHECK_EQ (hashKey ("cutoff"), 2945903597u);
     CHECK_EQ (kParamMasterVolume, hashKey ("master.volume"));
-    CHECK_EQ (kParamFilter1Cutoff, hashKey ("filter1.cutoff"));
-    CHECK_EQ (kParamOsc1Wavetable, hashKey ("osc1.wavetable"));
 }
 
 TEST (table_sanity)
@@ -236,7 +234,7 @@ TEST (modulation_destinations_are_listed)
     // a destination text parses back to its choice
     float v = 0.0f;
     CHECK (textToValue (byKey ("mod02.destination"), "Filter 1 Cutoff", v));
-    CHECK_EQ (static_cast<int> (v), static_cast<int> (modDestinationChoiceOf (static_cast<size_t> (findParamIndex (kParamFilter1Cutoff)))));
+    CHECK_EQ (static_cast<int> (v), static_cast<int> (modDestinationChoiceOf (static_cast<size_t> (findParamIndex (hashKey ("filter1.cutoff"))))));
 
     // the sources
     CHECK_EQ (modSourceCount(), static_cast<size_t> (kNumModSources));

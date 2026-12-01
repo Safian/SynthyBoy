@@ -166,9 +166,6 @@ public:
     /** Returns true if the formula was successfully compiled and is ready for evaluation. */
     bool isValid () const noexcept { return valid_; }
 
-    /** Returns the bitmask of all variables referenced by the formula. */
-    uint32_t variableMask () const noexcept { return variableMask_; }
-
     bool usesX () const noexcept { return (variableMask_ & kVarX) != 0; }
     bool usesW () const noexcept { return (variableMask_ & kVarW) != 0; }
     bool usesY () const noexcept { return (variableMask_ & kVarY) != 0; }

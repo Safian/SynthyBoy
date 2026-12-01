@@ -86,12 +86,6 @@ constexpr size_t kNumKeysV2 = 880;
 /** Ids of the parameters the engines and tests address by name (== hashKey of the keys, see core/src/param_table.cpp). */
 constexpr uint32_t kParamMasterVolume   = hashKey ("master.volume");
 constexpr uint32_t kParamMasterPolyphony = hashKey ("master.polyphony");
-constexpr uint32_t kParamMasterBendRange = hashKey ("master.bend_range");
-constexpr uint32_t kParamMasterTranspose = hashKey ("master.transpose");
-constexpr uint32_t kParamMasterTune      = hashKey ("master.tune");
-constexpr uint32_t kParamOsc1Wavetable   = hashKey ("osc1.wavetable");
-constexpr uint32_t kParamFilter1On       = hashKey ("filter1.on");
-constexpr uint32_t kParamFilter1Cutoff   = hashKey ("filter1.cutoff");
 
 /** The built-in wavetables of oscillator 1..4 (the first choice names of oscN.wavetable); index 0 = Sine, 1 = Saw. */
 constexpr int kNumBuiltinWavetables = 13;

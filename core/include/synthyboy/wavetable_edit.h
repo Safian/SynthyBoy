@@ -448,11 +448,9 @@ namespace layers
         const std::string& name() const noexcept { return name_; }
         void setName(const std::string& n) { name_ = n; }
 
-        bool isEnabled() const noexcept { return enabled_; }
         void setEnabled(bool en) noexcept { enabled_ = en; }
 
         InterpolationStyle interpolationStyle() const noexcept { return interpStyle_; }
-        void setInterpolationStyle(InterpolationStyle style) noexcept { interpStyle_ = style; }
 
         size_t numKeyframes() const noexcept { return keyframes_.size(); }
         const Keyframe& getKeyframe(size_t index) const { return keyframes_[index]; }
@@ -460,7 +458,6 @@ namespace layers
 
         void insertKeyframe(const Keyframe& kf);
         void removeKeyframe(size_t index);
-        void clearKeyframes() { keyframes_.clear(); }
 
         /// Renders component output at frame position (0.0 .. 255.0).
         void process(float position, Frame& frame) const noexcept;
@@ -485,7 +482,6 @@ namespace layers
 
         void addComponent(std::unique_ptr<Component> component);
         void removeComponent(size_t index);
-        void clearComponents() { components_.clear(); }
 
         /// Renders a single frame at position (0.0 .. 255.0) through the component chain.
         void renderFrame(float position, Frame& outFrame) const noexcept;

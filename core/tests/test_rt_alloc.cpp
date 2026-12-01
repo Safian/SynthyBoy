@@ -94,8 +94,8 @@ TEST (process_does_not_allocate)
 
             // parameter changes from the "UI thread" (here: the same thread) between blocks
             engine->setParam (kParamMasterVolume, -40.0f + static_cast<float> (rng.uniform()) * 40.0f);
-            engine->setParam (kParamFilter1Cutoff, 100.0f + static_cast<float> (rng.uniform()) * 10000.0f);
-            engine->setParam (kParamOsc1Wavetable, (block / 25) % 2 == 0 ? 0.0f : 1.0f);
+            engine->setParam (hashKey ("filter1.cutoff"), 100.0f + static_cast<float> (rng.uniform()) * 10000.0f);
+            engine->setParam (hashKey ("osc1.wavetable"), (block / 25) % 2 == 0 ? 0.0f : 1.0f);
             (void) engine->getParam (kParamMasterVolume);
 
             engine->process (events, n, left, right, blockSize);

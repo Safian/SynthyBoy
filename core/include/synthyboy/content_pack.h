@@ -57,8 +57,6 @@ public:
     void addSearchPath (const std::string& path);
     void rescanPacks();
 
-    const std::vector<ContentPackInfo>& installedPacks() const noexcept { return packs_; }
-
     /** Returns true if any content reference could not be resolved since last clear. */
     bool hasMissingContent() const noexcept { return missingContentFlag_; }
     void clearMissingContentFlag() noexcept { missingContentFlag_ = false; }

@@ -46,7 +46,6 @@ enum FxMask : uint32_t
     kFxSplitterLh = 1u << 13,
     kFxSplitterLmh = 1u << 14,
     kFxSplitterMs = 1u << 15,
-    kFxLegacy     = (1u << 9) - 1u,   // the nine effects of state version 2
     kFxAll        = (1u << 16) - 1u
 };
 
@@ -157,10 +156,4 @@ constexpr Quality qualityForTier (Tier tier) noexcept
     }
     return Quality {};
 }
-
-/** The tier the shell runs with (CMake: -DSYNTHYBOY_DEFAULT_TIER=low|medium|high). */
-#ifndef SYNTHYBOY_DEFAULT_TIER
- #define SYNTHYBOY_DEFAULT_TIER high
-#endif
-constexpr Tier kDefaultTier = Tier::SYNTHYBOY_DEFAULT_TIER;
 } // namespace synthyboy

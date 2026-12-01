@@ -450,7 +450,7 @@ TEST (vital_import_inside_the_plugin_with_synthetic_fixtures)
 
     // a .vital preset: the patch is returned, its table is in the library and the references resolve
     const std::string preset = presetWithTableAndShape();
-    const auto imported = importVitalFileForPlugin ("Fixture Pad.vital", bytesOf (preset), store, user, kCapAllKnown);
+    const auto imported = importVitalFileForPlugin ("Fixture Pad.vital", bytesOf (preset), store, user, ~0ull);
     CHECK (imported.ok);
     CHECK (imported.kind == VitalFileKind::preset);
     CHECK_EQ (imported.name, std::string ("Fixture Pad"));
@@ -476,7 +476,7 @@ TEST (vital_import_inside_the_plugin_with_synthetic_fixtures)
 
     // a stand-alone table lands in the library
     const std::string tableOnly = sbfx::wavetable ("Alone", { sbfx::component ("Wave Source", "\"interpolation\":0", { sbfx::waveKeyframe (0, sbfx::sineWave (1)), sbfx::waveKeyframe (255, sbfx::sineWave (3)) }) });
-    const auto t = importVitalFileForPlugin ("Alone.vitaltable", bytesOf (tableOnly), store, user, kCapAllKnown);
+    const auto t = importVitalFileForPlugin ("Alone.vitaltable", bytesOf (tableOnly), store, user, ~0ull);
     CHECK (t.ok);
     CHECK (t.kind == VitalFileKind::wavetable);
     CHECK (t.tableFrames > 1);
@@ -484,15 +484,15 @@ TEST (vital_import_inside_the_plugin_with_synthetic_fixtures)
 
     // a stand-alone LFO shape comes back as points for a slot
     const std::string lfo = sbfx::lineObject ({ { 0.0, 1.0 }, { 0.5, 0.0 }, { 1.0, 1.0 } }, { 0.0, 0.0, 0.0 }, true);
-    const auto l = importVitalFileForPlugin ("Wave.vitallfo", bytesOf (lfo), store, user, kCapAllKnown);
+    const auto l = importVitalFileForPlugin ("Wave.vitallfo", bytesOf (lfo), store, user, ~0ull);
     CHECK (l.ok);
     CHECK (l.kind == VitalFileKind::lfo);
     CHECK_EQ (l.lfoShape.points.size(), static_cast<size_t> (3));
 
     // garbage and unknown files fail with a reason instead of changing anything
-    CHECK (! importVitalFileForPlugin ("x.vital", bytesOf ("{\"nothing\":1}"), store, user, kCapAllKnown).ok);
-    CHECK (! importVitalFileForPlugin ("x.txt", bytesOf ("hello"), store, user, kCapAllKnown).ok);
-    CHECK (! importVitalFileForPlugin ("x.vitaltable", bytesOf ("{}"), store, user, kCapAllKnown).error.empty());
+    CHECK (! importVitalFileForPlugin ("x.vital", bytesOf ("{\"nothing\":1}"), store, user, ~0ull).ok);
+    CHECK (! importVitalFileForPlugin ("x.txt", bytesOf ("hello"), store, user, ~0ull).ok);
+    CHECK (! importVitalFileForPlugin ("x.vitaltable", bytesOf ("{}"), store, user, ~0ull).error.empty());
 }
 
 // GROUPA2 (WP-07): the voice control as an item of the user library

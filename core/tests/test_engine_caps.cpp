@@ -60,7 +60,6 @@ TEST (every_new_key_needs_a_capability_and_no_old_key_does)
         if (! CHECK ((all & b) != 0))
             std::printf ("    bit %s has no key\n", capName (b));
     }
-    CHECK_EQ (all & ~kCapAllKnown, static_cast<EngineCapsMask> (0));
     CHECK_EQ (all >> 61, static_cast<EngineCapsMask> (0)); // bit 59 (the sources Voice Index / Mod) is needed by values of a choice list only; bit 58 by the voicectl keys
     // bits 44 .. 48 (the warp modes) are needed by values of a choice list only
 
@@ -217,7 +216,6 @@ TEST (engines_report_only_known_capabilities_and_never_change_them)
         auto e = sbtest::makeEngine (c);
         CHECK (e != nullptr);
         const EngineCapsMask before = e->capabilities();
-        CHECK_EQ (before & ~kCapAllKnown, static_cast<EngineCapsMask> (0));
         e->process (nullptr, 0, nullptr, nullptr, 0);
         CHECK_EQ (e->capabilities(), before);
         for (size_t i = kNumKeysV2; i < paramCount(); ++i)
