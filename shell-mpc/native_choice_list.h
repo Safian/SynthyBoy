@@ -22,7 +22,7 @@
 
 namespace synthyboy_mpc::nativeui::choicelist
 {
-/** "Choice List Open" (read-only: exactly 1 while a choice list is open, else 0; the skin gates the list modal with IndexedEnabling/1/2/Parameter kOpenParameter). */
+/** "Choice List Open" (read-only: exactly 1 while a choice list is open, else 0; PROBE kClosePopupAfterLeaf: also 1 while the merged source list is open, 0 after its final row; the skin gates the list modal with IndexedEnabling/1/2/Parameter kOpenParameter). */
 constexpr int kOpenParameter = 3871;
 /** "Choice List 0" .. : the handle the opener of slot s writes is Parameter kFirstSlotParameter + s (for the first kFirstBlockSlots), then Parameter kTailSlotParameter + (s - kFirstBlockSlots)
     after liststate (3985..3994) so existing handle numbers never shift. */

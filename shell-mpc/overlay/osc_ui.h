@@ -524,6 +524,8 @@ public:
         page.count = std::clamp (count - nativeListFirst_, 0, nb::kListRows);
         nativeui::liststate::State state;
         state.active = true;
+        state.closesAfterLeaf = up && nativeui::liststate::kClosePopupAfterLeaf;   // the merged source list takes part in the close-after-leaf probe
+        state.leafApplied = state.closesAfterLeaf && nativeListLeaf_;
         state.deeperLevel = listData_.headerBack;
         state.hasPrev = nativeListFirst_ > 0;
         state.hasNext = nativeListFirst_ + nb::kListRows < count;
@@ -567,6 +569,7 @@ public:
             if (! inst.takeNativeModBoard (field, fields[field], value) || value < 0.5f)
                 continue;
             nativeListSerial_ = (nativeListSerial_ + 1) % 8000;
+            nativeListLeaf_ = false;   // every gesture is a move first: a final row of the source list says so again in handle (kList)
             if (field < nb::ListBack)
                 handle (ui::Change::indexed (kList, nativeListFirst_ + field - nb::ListRow, value), stack, inst);
             else if (field == nb::ListBack)
@@ -586,6 +589,7 @@ public:
         inst.setNativeListText (nullptr);
         inst.setNativeListState ({});
         listPublished_ = false;
+        nativeListLeaf_ = false;
     }
     void hideNativeNoteMask (IInstanceView& inst)
     {
@@ -2685,7 +2689,7 @@ private:
             }
             if (sourceListOpen())
             {
-                chooseCompactSourceRow (c.index, v);
+                nativeListLeaf_ = chooseCompactSourceRow (c.index, v) == PickResult::Leaf;
                 return;
             }
             stack.back();
@@ -3516,6 +3520,7 @@ private:
     uint32_t nativeListSignature_ = 0;   // what the host was told last (the names, the page): a new one makes new cells and a new text page
     int nativeListSerial_ = 0;
     bool listPublished_ = false, maskPublished_ = false;
+    bool nativeListLeaf_ = false;   // the last gesture of the source list was a final row (the close-after-leaf probe, nativeui::liststate::kClosePopupAfterLeaf)
     Item* maskItem_ = nullptr;           // the note mask of the transpose snap on the detail page now (the item holds the parameter)
     ui::Rect maskArea_;
     static constexpr int kMaskHeight = 120;   // two rows of 56 and a gap of 8 (components/native/note_mask)
