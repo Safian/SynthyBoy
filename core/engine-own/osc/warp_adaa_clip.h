@@ -127,13 +127,6 @@ inline bool stepClip (int type, State& s, float y, float a, bool fast, float& ou
     return true;
 }
 
-/** The antiderivative of the Quantize staircase round (L y) / L: F = k y / L - k^2 / (2 L^2), k = floor (L y + 0.5). */
-inline float quantizeF (float y, float levels) noexcept
-{
-    const float k = ffloor (levels * y + 0.5f);
-    return k * y / levels - k * k / (2.0f * levels * levels);
-}
-
 /** One sample of Quantize: levels = 2 + (1 - a)^2 * 62 (warp.h). */
 inline float stepQuantize (State& s, float y, float levels) noexcept
 {

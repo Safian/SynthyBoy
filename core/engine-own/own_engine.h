@@ -57,13 +57,11 @@ public:
     void setLowTierUnisonCap (int voices) noexcept { lowUnisonCap.store (std::max (0, voices), std::memory_order_relaxed); }
     /** Pad pressure to Filter 1 cutoff modulation depth (0 = off, 1 = +36 semitones at full pressure). Any thread, lock free. */
     void setPadPressureToCutoff (float amount01) noexcept { padPressureToCutoff.store (std::clamp (amount01, 0.0f, 1.0f), std::memory_order_relaxed); }
-    float getPadPressureToCutoff() const noexcept { return padPressureToCutoff.load (std::memory_order_relaxed); }
     /** Tier low: true keeps the spectral morph spread across the unison voices (two morph cycles, as at medium / high), false shares one cycle between them (about half the
         morph build cost, the morph spread knob then does nothing at tier low). Any thread, lock free. */
     void setLowTierMorphSpread (bool keep) noexcept { lowKeepMorphSpread.store (keep, std::memory_order_relaxed); }
     /** Tier low: the fade of a stolen voice in seconds (0.05 = the 50 ms of medium / high). Any thread, lock free. */
     void setLowTierKillFade (float seconds) noexcept { lowKillSeconds.store (std::max (0.0005f, seconds), std::memory_order_relaxed); }
-    int lowTierUnisonCap() const noexcept { return lowUnisonCap.load (std::memory_order_relaxed); }
     /** Measurements only (setOwnSavingsOff): the OwnSaving bits that are switched off. Any thread, lock free; read at the start of every block. */
     void setSavingsOff (uint32_t off) noexcept { savingsOff.store (off, std::memory_order_relaxed); }
     /** Tests and measurements: how often the block snapshot rebuilt each consumer since the engine was made. Any thread, lock free. */

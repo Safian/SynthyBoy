@@ -39,7 +39,6 @@ namespace own
 class WakeSignal
 {
 public:
-    static constexpr bool kNotifyLockFree = true;
 
     WakeSignal() = default;
     WakeSignal (const WakeSignal&) = delete;

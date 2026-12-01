@@ -71,7 +71,6 @@ public:
     void collect (int slot) noexcept;
     Slot& slot (int i) noexcept { return slots[static_cast<size_t> (i)]; }
     const Slot& slot (int i) const noexcept { return slots[static_cast<size_t> (i)]; }
-    bool isPrepared() const noexcept { return prepared.load(); }
     void resetAll() noexcept;
     void retire (Slot& s, FxModule* m) noexcept;
     /** True while a module that the message thread created waits to be taken over by the audio thread. */
@@ -112,8 +111,6 @@ public:
     /** The FX budget (fx_budget.h): the modules of instance 0 (bit m) and the pool slots (bit s) that are over budget are bypassed like an effect the mask switches off (the crossfade, the loudness left as a gain).
         Set by the engine before update () whenever FxBudget::evaluate found something new; read only for the UI. */
     void setOverBudget (uint32_t modules, uint32_t slots) noexcept { overModules = modules; overSlots = slots; }
-    uint32_t overBudgetModules() const noexcept { return overModules; }
-    uint32_t overBudgetSlots() const noexcept { return overSlots; }
     /** True if the last update () did the work (it did not return early): latency and plan may have changed. A settled update (nothing in the derivation moved) reports true only when the latency of this
         chain's own rack, as the modules report it now (both `reported` forms of rackLatency), differs from the one of the update before: a module can change its latency with the content or the
         quality without a parameter changing, and the engine redoes the latency plan only for a chain that says so. */

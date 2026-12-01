@@ -83,7 +83,6 @@ public:
     int unusedLeaves (int node) const; // leaves below the node that no rule consumed yet
     /** One entry for all the leaves below `node` that are still unconsumed (count = their number), then the whole subtree is consumed. */
     void acctRest (int node, ItemKind kind, Reason reason, const std::string& area, const std::string& path, const std::string& key, const std::string& ours, const std::string& detail);
-    void consumeLeaf (int node);      // just this node (a leaf or the shell of a container)
     bool isDefaultBlock (int plain) const; // plainParams: "default"
     /** A block the file stores as the text "default": one leaf, ignored (reported once for the file). */
     void noteDefault (int node);
@@ -128,7 +127,6 @@ public:
     void unmappedTopLevel();
     void fxRack (int rack, bool fileIsRack);
     void fxEntry (int rack, int entry, int node, const std::string& path);
-    void lfoPointAssignments();
     void convolveImpulse (int fxMap, const std::string& path);
     void lfoShapeOf (int lfoIndex, int lfoNode);
 

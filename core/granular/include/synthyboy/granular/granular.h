@@ -27,7 +27,6 @@ constexpr int kNumWindowShapes = 10;
 
 /** The timing offset at which the grains of the unison clouds are spawned (manual p.95, oscN.gran.spawn_pattern). */
 enum class SpawnPattern : uint8_t { together, even, exponential, random };
-constexpr int kNumSpawnPatterns = 4;
 
 /** A pointwise warp that is applied to every grain (the distortion group of the warp list): shape (type, x, amount) -> y. May be null. */
 using ShapeFn = float (*) (int type, float x, float amount);

@@ -58,8 +58,6 @@ public:
         mask = pow2Size - 1;
         pos = 0;
     }
-    /** Heap bytes this line owns (0 for a bound line). */
-    size_t allocatedBytes() const noexcept { return buf.capacity() * sizeof (float); }
     void reset() noexcept { if (ptr != nullptr) std::fill (ptr, ptr + (static_cast<size_t> (mask) + 1), 0.0f); pos = 0; }
     /** Forgets the write position without touching the storage (the owner has zeroed it). */
     void rewind() noexcept { pos = 0; }

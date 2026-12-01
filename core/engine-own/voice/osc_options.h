@@ -32,20 +32,6 @@ inline float snapSingle (uint32_t mask12, int idx) noexcept
 }
 } // namespace detail
 
-/** The snapped note of every semitone offset 0 .. 12 inside an octave for the scale `mask` (bits 0 .. 11): the nearest allowed note, a tie goes down; octave end 12 may snap to the first note of the next octave. */
-inline void fillSnapTable (int mask, float* snap13) noexcept
-{
-    const uint32_t m = static_cast<uint32_t> (mask) & 4095u;
-    if (m == 0u)
-    {
-        for (int i = 0; i <= 12; ++i)
-            snap13[i] = 0.0f;
-        return;
-    }
-    for (int i = 0; i <= 12; ++i)
-        snap13[i] = detail::snapSingle (m, i);
-}
-
 /** The transpose in semitones an oscillator plays after the snap. `mask` 0 (or no note bit) leaves it as it is. Local (bit 12 clear): the transpose alone is snapped to the scale, the note is then added;
     global (bit 12 set): the sum of the note `midi` and the transpose is snapped, so the played note always lies in the scale. */
 inline float snapTranspose (int mask, float midi, float transpose) noexcept

@@ -28,43 +28,6 @@ inline float dbToGain (float db) noexcept
     return std::pow (10.0f, db * 0.05f);
 }
 
-/** Linear parameter smoother over an n-sample block. */
-class ParamSmoother
-{
-public:
-    void reset (float value) noexcept
-    {
-        current_ = value;
-        target_ = value;
-    }
-
-    void setTarget (float target) noexcept
-    {
-        target_ = target;
-    }
-
-    float current() const noexcept { return current_; }
-    float target() const noexcept { return target_; }
-
-    /** Computes step per sample for an n-sample block. */
-    float computeStep (int n) const noexcept
-    {
-        if (n <= 0)
-            return 0.0f;
-        return (target_ - current_) / static_cast<float> (n);
-    }
-
-    void advance (int n) noexcept
-    {
-        (void) n;
-        current_ = target_;
-    }
-
-private:
-    float current_ = 0.0f;
-    float target_ = 0.0f;
-};
-
 /** Delay line with power-of-two capacity and cubic Hermite interpolation. */
 class DelayLine
 {
@@ -89,19 +52,6 @@ public:
     {
         buffer_[static_cast<size_t> (writeIndex_)] = flushDenormal (sample);
         writeIndex_ = (writeIndex_ + 1) & mask_;
-    }
-
-    float readLinear (float delaySamples) const noexcept
-    {
-        if (delaySamples < 0.0f)
-            delaySamples = 0.0f;
-        const int dInt = static_cast<int> (delaySamples);
-        const float frac = delaySamples - static_cast<float> (dInt);
-        const int i0 = (writeIndex_ - 1 - dInt) & mask_;
-        const int i1 = (i0 - 1) & mask_;
-        const float s0 = buffer_[static_cast<size_t> (i0)];
-        const float s1 = buffer_[static_cast<size_t> (i1)];
-        return s0 + frac * (s1 - s0);
     }
 
     float readCubic (float delaySamples) const noexcept
@@ -142,15 +92,6 @@ public:
     {
         s1_ = 0.0f;
         s2_ = 0.0f;
-    }
-
-    void setCoefficients (float b0, float b1, float b2, float a1, float a2) noexcept
-    {
-        b0_ = b0;
-        b1_ = b1;
-        b2_ = b2;
-        a1_ = a1;
-        a2_ = a2;
     }
 
     /** 2nd-order Butterworth Low-Pass (Q = 1 / sqrt(2)). */
@@ -301,32 +242,6 @@ public:
 
 private:
     Biquad stage_;
-};
-
-/** 4th-Order All-Pass Filter: two cascaded 2nd-order Butterworth AP biquads. */
-class LinkwitzRiley4AP
-{
-public:
-    void reset() noexcept
-    {
-        stage1_.reset();
-        stage2_.reset();
-    }
-
-    void setCutoff (float cutoffHz, double sampleRate) noexcept
-    {
-        stage1_.setButterworthAP (cutoffHz, sampleRate);
-        stage2_.setButterworthAP (cutoffHz, sampleRate);
-    }
-
-    float process (float in) noexcept
-    {
-        return stage2_.process (stage1_.process (in));
-    }
-
-private:
-    Biquad stage1_;
-    Biquad stage2_;
 };
 
 /** 1st-order DC Blocker: y[n] = x[n] - x[n-1] + R * y[n-1] (cutoff ~10 Hz). */

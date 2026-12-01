@@ -135,7 +135,6 @@ public:
     void noteOff (bool loopExit) noexcept;
     /** The content under the voices changed: stop every player (they point into the old set). */
     void stopAll() noexcept;
-    bool hasContentFor (const ContentSet* c) const noexcept { return c == boundSet; }
 
     /** Renders samples t0 .. t0 + n - 1 of the period into L / R (overwritten). `cross` = the signals of the other two oscillators (may be null). */
     void render (int t0, int n, float* L, float* R, const float* const* cross) noexcept;
