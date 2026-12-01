@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // Usage: stub_host <plugin library>. Links the core only to build a state document that has content. Run the ThreadSanitizer build of it too.
+#include "../host_param_map.h"
 #include "mpc_vst2_abi.h"
 #include "synthyboy/content_state.h"
 #include "synthyboy/state.h"
@@ -79,7 +80,9 @@ int main (int argc, char** argv)
     std::vector<float> left (256), right (256);
     float* outs[2] = { left.data(), right.data() };
     std::atomic<bool> run { true };
-    const VstInt32 n = e->numParams;
+    // The writers hit the engine parameters (host indices below the legacy engine count), the display and play parameters and the tail of osc4 as the MPC does; the native UI handle bank (the Mixer SOLO / MUTE handles among them) is
+    // left out on purpose: those handles drive the engine's transient monitoring masks (mixerMuteMask, mixerSoloMask), which no state load clears, and random writes to them mute the sound of section 4 (Neon review, 2026-12-01).
+    const VstInt32 n = synthyboy_mpc::hostmap::kLegacyEngineHostCount;
     auto writer = [&] (unsigned seed)
     {
         unsigned s = seed;
