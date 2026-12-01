@@ -59,6 +59,22 @@ class HostSimRunTest(unittest.TestCase):
     def test_nonzero_exit_without_fail_lines_is_not_accepted(self):
         self.assertEqual(self.run_with("PASS  x\nResult: FAIL  (1 passed, 0 warnings, 0 failures)\n"), 1)
 
+    CAPPED = '''PASS  something
+FAIL  param 2708 "FX Cell 2": saved 0.00000 but after effSetChunk it is 0.40554 ("1.50 s")
+FAIL  param 2709 "FX Cell 3": saved 0.00000 but after effSetChunk it is 0.83333 ("-1.0 dB")
+FAIL  param 2710 "FX Cell 4": saved 0.00000 but after effSetChunk it is 0.50000 ("100.0%")
+FAIL  param 2711 "FX Cell 5": saved 0.00000 but after effSetChunk it is 0.25000 ("25.0%")
+FAIL  param 3043 "": saved 0.00000 but after effSetChunk it is 0.00398 ("MAIN")
+FAIL  state round-trip: 25 parameter(s) did not come back from the saved chunk
+Result: FAIL  (18 passed, 1 warnings, 6 failures)
+'''
+
+    def test_native_ui_cells_with_host_sim_cap_are_accepted(self):
+        self.assertEqual(self.run_with(self.CAPPED, n=2637), 0)
+
+    def test_engine_parameter_among_the_capped_five_is_not_accepted(self):
+        self.assertEqual(self.run_with(self.CAPPED.replace('param 2708 "FX Cell 2"', 'param 40 "Osc 1 Level"'), n=2637), 1)
+
 
 if __name__ == "__main__":
     unittest.main()
