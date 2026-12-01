@@ -1834,19 +1834,6 @@ struct PluginInstance
             nativeModBoardDue.store (true, std::memory_order_release);
     }
     void choiceListClose() noexcept;
-    char listTitleReported[nativeui::nativetext::kRowLen] = "SELECT";   // display thread only: the title the host was last told (listTitlePoll)
-    /** The host caches the VST2 names (SDK ui-reference 7.2): when the title of the open list differs from the one the host last read, tell it ONCE (audioMasterUpdateDisplay, display thread). A close keeps the title, so
-        reopening the same list asks nothing. */
-    void listTitlePoll (AEffect* e)
-    {
-        char now[nativeui::nativetext::kRowLen];
-        nativeListText.copyTitle (now, sizeof now);
-        if (std::strcmp (now, listTitleReported) == 0)
-            return;
-        std::snprintf (listTitleReported, sizeof listTitleReported, "%s", now);
-        if (audioMaster)
-            qNotifyGroup (e);
-    }
     std::atomic<float> nativeMacroSubpage { 0.0f };   // exactly 0 on the cards page of the Macros tab, exactly 1 while its targets / list / keyboard page is open (the gate of the native base page)
     nativeui::nativetext::ListText nativeListText;    // the rows of the lists of the oscillator pages (the modulation picker's cells)
     std::atomic<uint32_t> nativeListStateBits { 0 };  // 0/1 flags of the open list page (nativeui::liststate): row arrows, current flags, deeper level, has prev, has next
@@ -3490,7 +3477,6 @@ struct PluginInstance
         display.add ("overlay report", [&] { overlayPoll (e, PluginInstance::overlayParamIndex()); });   // "Overlay Instance": the first parameter of the overlay block (after the spectrum columns and the pad pressure parameters)
         display.add ("Play proxies", [&] { playPoll (e, PluginInstance::playBase()); });                     // the Play page: the selectors and the proxies after it
         display.add ("choice list", [&] { choiceListPoll (e); });                                              // the native choice lists (native_choice_list.h): before the report of the cells it fills
-        display.add ("list title", [&] { listTitlePoll (e); });                                                // the name of the list popup's handle changed: the host reads it again (once)
         display.add ("Native UI", [&] { nativeUiPoll (e); });
         display.add ("macro name", [&] { macroNamePoll(); });
         display.add ("Q proxies", [&] { qPoll (e); });                                                          // the Q proxies after them
@@ -4198,12 +4184,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                 if (opcode == effGetParamName)
                 {
                     if (offset == nativeui::kChoiceListOpen)
-                    {
-                        // the host draws this name in the title bar of the list popup (the MenuOverlay of `nativeListOverlay` is bound to this handle): the title of the list that is open now
-                        char title[nativeui::nativetext::kRowLen];
-                        inst->nativeListText.copyTitle (title, sizeof title);
-                        synthyboy_mpc::putBounded (buf, kCap, title);
-                    }
+                        synthyboy_mpc::putBounded (buf, kCap, "Select");   // the host draws this name in the title bar of the generic list popup (the MenuOverlay of `nativeListOverlay` is bound to this handle); lists with a title open their own popup (`nativeListOverlay_<slug>`, WithName)
                     else
                         std::snprintf (buf, kCap, "Choice List %d", nativeui::choiceListSlotOfOffset (offset));
                 }

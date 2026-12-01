@@ -13,7 +13,6 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <cstdio>
 #include <cstring>
 #include <mutex>
 
@@ -111,24 +110,11 @@ struct ListPage
 class ListText
 {
 public:
-    /** The title the host title bar shows while no list has named itself (the name of Parameter 3871 "Choice List Open"). */
-    static constexpr const char* kDefaultTitle = "SELECT";
-
-    ListText() noexcept { std::snprintf (title_, sizeof title_, "%s", kDefaultTitle); }
     void set (const ListPage& page) noexcept
     {
         std::lock_guard<std::mutex> guard (mutex_);
         page_ = page;
         active_ = true;
-        std::snprintf (title_, sizeof title_, "%s", page.title[0] != '\0' ? page.title : kDefaultTitle);   // kept after clear (): the host caches the name, so it changes only when another list names itself
-    }
-    /** The title of the list that is open now (or was open last), kDefaultTitle before any list: the name the plugin reports for the list popup's handle. Any thread. */
-    void copyTitle (char* out, size_t cap) const noexcept
-    {
-        if (out == nullptr || cap == 0)
-            return;
-        std::lock_guard<std::mutex> guard (mutex_);
-        std::snprintf (out, cap, "%s", title_);
     }
     void clear() noexcept
     {
@@ -164,7 +150,6 @@ public:
 private:
     mutable std::mutex mutex_;
     ListPage page_;
-    char title_[kRowLen] {};
     bool active_ = false;
 };
 }

@@ -229,7 +229,7 @@ class TestSkinLabelOverlap(unittest.TestCase):
         self.assertEqual(children[1]["bounds"]["bounds"], "0 110 426 690")
 
         names = [c["componentData"]["name"] for c in children]
-        # no flat-list title row any more (owner, 2026-12-01: the host title bar names the list, the plugin reports the name of Parameter 3871): only the deeper level keeps its back arrow row
+        # no flat-list title row any more (owner, 2026-12-01: the host title bar names the list through its own popup definition): only the deeper level keeps its back arrow row
         self.assertEqual(names, ["overlay", "panel", "Title Deeper", "Back Arrow",
                                  "Row 1", "Row 2", "Row 3", "Row 4", "Row 5", "Row 6", "Row 7", "Row 8", "Row 9", "Row 10",
                                  "PREVIOUS", "NEXT"])
