@@ -21,6 +21,7 @@
 #include <string>
 #include <vector>
 
+#include "../host_popup_close.h"
 #include "../native_mod_controls.h"
 #include "../q_router.h"
 #include "../ui/native_apertures.h"
@@ -1087,6 +1088,7 @@ private:
                 syncTop (stack);
                 beginTargets (inst, stack, sel);
                 listCells_.restart();
+                hostpopup::requestClose();   // the source is chosen: a final row of the ALL SOURCES list
                 return;
             }
             if (listKind_ == ListKind::NewTarget)
@@ -1094,10 +1096,12 @@ private:
                 addTargetSlot (inst, targetsSource_, sel);
                 listLastTarget_ = sel;
                 loadTargets (inst, true);
+                hostpopup::requestClose();
                 return;
             }
             if (listParam_ >= 0)
                 uibind::writePlain (inst, listParam_, sel);
+            hostpopup::requestClose();
             return;
         }
 

@@ -13,6 +13,7 @@
 
 #include <memory>
 
+#include "../host_popup_close.h"
 #include "../native_play_list.h"
 #include "../play_params.h"
 #include "../ui/display.h"
@@ -665,6 +666,7 @@ private:
                 {
                     applyListRow (row, data.count, io, stack);
                     listCurrent_ = row;
+                    hostpopup::requestClose();   // a flat list: every row is final (host_popup_close.h); the source list closes in OscUi::chooseCompactSourceRow
                 }
             },
             [&] { close = true; },

@@ -197,6 +197,47 @@ public:
         }
     }
 
+    /** The exact inverse of mapPanelToUi: upright UI pixels (clamped onto the screen) to a position of the touch device (sx, sy: ABS units), so that mapPanelToUi (sx, sy) gives the same pixel back whenever
+        the ABS range has at least as many steps as the panel has pixels on that axis (the Key 61 panel: 0 .. 2048 for 800 x 1280). */
+    void mapUiToPanel (int uiX, int uiY, int& sx, int& sy) const noexcept
+    {
+        const int W = panelW_ > 0 ? panelW_ : 1;
+        const int H = panelH_ > 0 ? panelH_ : 1;
+        // the upright screen is H wide and W high for 90 / 270 degrees, W wide and H high for 0 / 180
+        const bool turned = rotation_ == 90 || rotation_ == 270;
+        const int uprightW = turned ? H : W;
+        const int uprightH = turned ? W : H;
+        uiX = uiX < 0 ? 0 : (uiX > uprightW - 1 ? uprightW - 1 : uiX);
+        uiY = uiY < 0 ? 0 : (uiY > uprightH - 1 ? uprightH - 1 : uiY);
+        int rx = 0, ry = 0;
+        switch (rotation_)
+        {
+            case 0:
+                rx = uiX;
+                ry = uiY;
+                break;
+            case 180:
+                rx = W - 1 - uiX;
+                ry = H - 1 - uiY;
+                break;
+            case 270:
+                ry = uiX;
+                rx = W - 1 - uiY;
+                break;
+            case 90:
+            default:
+                ry = H - 1 - uiX;
+                rx = uiY;
+                break;
+        }
+        const int64_t spanX = static_cast<int64_t> (maxX_) - minX_;
+        const int64_t spanY = static_cast<int64_t> (maxY_) - minY_;
+        const int64_t dx = W > 1 ? W - 1 : 1;
+        const int64_t dy = H > 1 ? H - 1 : 1;
+        sx = minX_ + static_cast<int> ((static_cast<int64_t> (rx) * spanX * 2 + dx) / (dx * 2));
+        sy = minY_ + static_cast<int> ((static_cast<int64_t> (ry) * spanY * 2 + dy) / (dy * 2));
+    }
+
     static constexpr int normaliseRotation (int degrees) noexcept
     {
         return (degrees == 0 || degrees == 90 || degrees == 180 || degrees == 270) ? degrees : 90;

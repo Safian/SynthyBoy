@@ -25,6 +25,7 @@
 #include <string>
 #include <vector>
 
+#include "../host_popup_close.h"
 #include "../q_router.h"
 #include "../ui/binding.h"
 #include "../ui/choice_names.h"
@@ -1345,6 +1346,7 @@ private:
                 {
                     addModulation (inst, sourceIds_[c.index]);
                     destCurrent_ = c.index;
+                    hostpopup::requestClose();
                 }
                 return;
             }
@@ -1360,6 +1362,7 @@ private:
                 {
                     addTarget (inst, ch[static_cast<size_t> (c.index)]);
                     destCurrent_ = c.index;
+                    hostpopup::requestClose();
                 }
             }
             return;

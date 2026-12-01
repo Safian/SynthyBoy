@@ -21,6 +21,7 @@
 #include <string>
 #include <vector>
 
+#include "../host_popup_close.h"
 #include "../native_mod_targets.h"
 #include "../native_ui_params.h"
 #include "../q_router.h"
@@ -560,6 +561,7 @@ private:
             {
                 addTarget (v, ch[static_cast<size_t> (c.index)]);   // written at once; the popup stays open with the row marked (AGENTS.md "Lists")
                 listCurrent_ = c.index;
+                hostpopup::requestClose();
             }
             return;
         }
