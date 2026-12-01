@@ -864,7 +864,8 @@ private:
             if (live != nullptr)
             {
                 const int e = sel_ - 1;
-                for (int i = 0; i < synthyboy::LiveValues::kReadVoices && st.numDots < ui::EnvGraph::kMaxDots; ++i)
+                const int maxDots = gi == 0 ? 1 : ui::EnvGraph::kMaxDots;   // Play (compact): one key press, one dot (the newest note); the full page shows every voice
+                for (int i = 0; i < synthyboy::LiveValues::kReadVoices && st.numDots < maxDots; ++i)
                 {
                     const int stage = static_cast<int> (live->envVoiceStage[e][i] + 0.5f);
                     if (stage >= 1 && stage <= 6)

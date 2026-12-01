@@ -10,7 +10,7 @@
 // A dragged time handle follows the finger (the picture fits the plot again at every step: the value that puts the handle under the finger is found on the refitted picture); the release handle and
 // everything in the unlocked state move by the distance of the finger at the scale the drag started with.
 // Handles (touch targets of at least 56 x 56): the ends of delay, attack, hold, decay (two dimensions: its time and the sustain level at once) and release, and one small curve handle on the middle of
-// attack, decay and release (a vertical drag bends the stage: the handle follows the finger).
+// attack, decay and release (not in the compact Play display: no curve handles there) (a vertical drag bends the stage: the handle follows the finger).
 // In:  State { shape (normalised times, sustain level 0 .. 1, curves -20 .. 20), defaults (a double tap on a handle), the ghost shape (envelope 1 behind another one), the dots of the voices (engine fine
 //      stage 1 .. 6 and the fraction of the stage that has run), the value text of every handle (the owner formats it with the unit), the colour }.
 // Out: a Value change on every move that changed something (id = the graph's id); `edit ()` says what: { handle, t, level, curve }. A double tap on a handle is the same with the default. The owner writes
@@ -183,6 +183,7 @@ public:
     bool handleOffered (const Geom& g, int h) const noexcept
     {
         const Rect pl = plot();
+        if (h >= envgraph::CurveA && compactChrome()) return false;   // the small Play display is not touched: no curve handles (only the stage ends stay as markers)
         if (h == envgraph::CurveA && g.x[2] - g.x[1] < kCurveRoom) return false;
         if (h == envgraph::CurveD && g.x[4] - g.x[3] < kCurveRoom) return false;
         if (h == envgraph::CurveR && g.x[6] - g.x[5] < kCurveRoom) return false;
