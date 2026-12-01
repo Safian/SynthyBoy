@@ -259,4 +259,3 @@
 
 - LWQ Dynamic EQ hardware measurement (XL): LWQ folder is in /nvme/VST2 Plugins (copied 2026-12-01); the insert on Plugin 001 and the cold/warm start and param-latency runs are not done. Blocker: no way to operate the host UI without the Remote Screen password (only the owner can enter it in MPC Remote Screen Viewer; no uinput in the kernel). Done = 3-5 runs per protocol item in docs/measurements/measurements.csv.
 - accept.sh fails on develop already (baseline e16210690 and with the FX display change identical): host_sim "param 3043 (MAIN) saved 0.00000 but after effSetChunk 0.00398" + "state round-trip: 25 parameter(s) did not come back", so the later gates never run; done = accept.sh passes.
-- core/tests/test_rt_alloc.cpp:442,469: `convolve->prepare (48000.0, 128)` does not compile (prepare takes one argument, sampleRate): synthyboy_test_rt does not build on develop; done = it builds and passes.

@@ -439,7 +439,7 @@ TEST (convolve_failed_submit_frees_nothing_on_the_audio_thread)
 TEST (convolve_retries_the_same_impulse_after_queue_refusal_and_reprepare)
 {
     auto convolve = own::makeFxModule (12);
-    convolve->prepare (48000.0, 128);
+    convolve->prepare (48000.0);
     std::vector<float> base (paramCount());
     for (size_t i = 0; i < paramCount(); ++i)
         base[i] = paramTable()[i].def;
@@ -466,7 +466,7 @@ TEST (convolve_retries_the_same_impulse_after_queue_refusal_and_reprepare)
     for (int pass = 0; pass < 2; ++pass)
     {
         if (pass == 1)
-            convolve->prepare (48000.0, 128);   // discard the previous build and request the same IR
+            convolve->prepare (48000.0);   // discard the previous build and request the same IR
         convolve->configure (frame, base.data(), nullptr);
         float delayedPeak = 0.0f;
         for (int block = 0; block < 64; ++block)
