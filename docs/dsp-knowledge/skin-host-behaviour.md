@@ -85,6 +85,14 @@ Layout in use: `TUI.json` keeps `pageData.tabs`, `info`, `replacementStrings` an
 - A plugin-side state mirror (read-only cache on leaving a tab) only removes the blank first frame; it does not shorten the host's build.
 - Open (no source, not measured): whether a skin mechanism exists that does not build the closed parts of a tab (`SubTab/N`, `PageIndex`, the `Local/.../layer` state): `Local` layer id other than `synthyboyWarpPage` is not proven (validator warning).
 
+## One LFO page with a selector (dropdown or dial) instead of LFO 1..10 sub-tabs: rejected (Key 61, 2026-12-01)
+
+- Question: is it cheaper to keep one LFO page and switch LFO 1..N with a dropdown (or a dial) than to keep sub-tabs?
+- Measured (Key 61, Sbtest, develop 37d41f57 ARM32): the sub-tab switch LFO 1 -> LFO 2..10 settles in 0.24-0.26 s, the same for every step (m-029). The closest existing rebind is the Play LFO dropdown (one page, controls re-bound to the chosen LFO): 0.15-0.19 s in 4 of 7 switches, 0.54-0.90 s in the other 3 (2 -> 3 twice, 4 -> 1) (m-030). Method: tap a list row, host and overlay plane md5 every ~0.04-0.07 s, settle = first frame equal to the final one.
+- Finding: a rebind in one page is not reliably faster than the host's tab switch and has a long tail; a dial would repeat the rebind on every detent. The sub-tab switch is flat at 0.25 s, so there is nothing to win.
+- Decision (owner, 2026-12-01): rejected in this form; LFO 1..10 stay sub-tabs. Preset change, not LFO switching, was the slow part.
+- Not measured: the rebind of the full LFO tab (more controls than the Play page); the cause of the slow 2 -> 3 and 4 -> 1 switches. Evidence: `.hw-local/mpc-perf/key61-lfo-switch-20261201/` (only the last run's raw trace kept).
+
 ## A Label drawn above a control takes its touch (Key 61, 2026-11-28)
 
 - FACT (Key 61, MPC 3.10.1.12, owner's finger, 2026-11-28): the Osc header cells TYPE, SOURCE, BROWSE and ROUTE did not react while the full-width `Native Osc Detail Title` Label of `oscScreenTop` (`140 4 1130 56`, `acceptsHWFocus: "No"`, no gate, empty text, later in paint order than the header) lay over them. After the Label took its presence gate (`IndexedEnabling/1/2/Parameter 3901`: exactly 1 while the title has text, 0 while empty) TYPE opens its list and the choice applies. A Label is a touch target for the host even when it shows no text and accepts no focus; a gated-off Label is not. POWER (x 83..123), outside the Label, was not on the fault list. Evidence: `.hw-local/mpc-perf/key61-osc-header-touch-20261128/README.md`.
