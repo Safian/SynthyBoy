@@ -49,10 +49,12 @@ PROFILES = {
         "footer_x": (107, 319, 532, 745, 958, 1172),
         "key_y": 770,
         "recent_project": (187, 640),
-        "host_menu": (60, 545),          # the main screen's left menu, the second icon from the bottom: the INSTRUMENTS screen (the plugin switcher)
+        "host_menu": (60, 420),          # the main screen's left menu, the second icon from the bottom (the Key 61's menu has four icons, the XL's five): the INSTRUMENTS screen (the plugin switcher)
+        "host_main_ref": "host-main-ref-k61.png",
         "edit_button": (1172, 770),      # EDIT INSTRUMENT at the bottom right of the INSTRUMENTS screen: opens the plugin's editor
         "ref": "select-project-ref.png",
-        "touch": ("/tmp/mtouch", None),  # the touch injector on the device (path, local binary to copy when missing)
+        "touch": ("/tmp/mtouch", "mtouch"),  # the touch injector on the device (path, local binary to copy when missing)
+        "drmgrab": "drmgrab",            # the host screen grabber (copied to /tmp/drmgrab when missing: an app restart or an install clears /tmp)
         "pgrab": "pgrab-arm32",          # the grabber of one display plane (the plugin's overlay), copied to /tmp/pgrab when missing
     },
     "xl": {
@@ -63,9 +65,11 @@ PROFILES = {
         "key_y": 770,
         "recent_project": (187, 640),
         "host_menu": (60, 545),
+        "host_main_ref": "host-main-ref.png",
         "edit_button": (1172, 770),
         "ref": "select-project-ref-xl.png",
         "touch": ("/tmp/xtouch", "xtouch-arm64"),   # the XL touch panel is turned 180 degrees against the Key 61: its own injector
+        "drmgrab": "arm64/drmgrab",
         "pgrab": "pgrab-arm64",
     },
 }
@@ -84,6 +88,15 @@ class Device:
     def _ssh(self, command, text=True):
         """Runs one shell command line on the device; returns its stdout (str, or bytes with text=False)."""
         return subprocess.run(self._argv(command), capture_output=True, text=text).stdout
+
+    def _ensure_tool(self, device_path, local_name):
+        """Copies a helper binary of the tools folder to the device when it is missing there."""
+        if not local_name or getattr(self, "_have_" + os.path.basename(device_path), False):
+            return
+        if "ok" not in self._ssh("test -x %s && echo ok" % device_path):
+            with open(os.path.join(TOOLS, local_name), "rb") as f:
+                subprocess.run(self._argv("cat > %s && chmod +x %s" % (device_path, device_path)), input=f.read(), capture_output=True)
+        setattr(self, "_have_" + os.path.basename(device_path), True)
 
     def status(self):
         """(state, view) of the plugin, or (state, None) when the plugin shows no screen. A status file older than STATUS_MAX_AGE_S
@@ -116,6 +129,7 @@ class Device:
         self._ssh("%s tap %d %d" % (tool, x, y))
 
     def screenshot(self, name):
+        self._ensure_tool("/tmp/drmgrab", self.profile.get("drmgrab"))
         """Grabs the screen into <MPC_SHOT_DIR>/<name>.png and returns that path; a failed grab writes no file."""
         path = os.path.join(SHOT_DIR, name + ".png")
         data = self._ssh("for c in /dev/dri/card*; do /tmp/drmgrab $c 2>/dev/null && break; done", text=False)
@@ -131,6 +145,7 @@ class Device:
         <outbase>-host.png (the host alone). Returns (path of the composed picture, a note). When the overlay plane cannot be grabbed
         (no plugin screen, the app just restarted, no grabber for this device) the composed picture is the host alone and the note says so."""
         outbase = outbase[:-4] if outbase.lower().endswith(".png") else outbase
+        self._ensure_tool("/tmp/drmgrab", self.profile.get("drmgrab"))
         grabber = self.profile.get("pgrab")
         if grabber and "ok" not in self._ssh("test -x /tmp/pgrab && echo ok"):
             with open(os.path.join(TOOLS, grabber), "rb") as f:
@@ -155,6 +170,7 @@ done
 
     def _host_frame(self):
         """The host picture now as an upright PIL image (ValueError when the grab fails)."""
+        self._ensure_tool("/tmp/drmgrab", self.profile.get("drmgrab"))
         data = self._ssh("for c in /dev/dri/card*; do /tmp/drmgrab $c 2>/dev/null && break; done", text=False)
         return decode_raw(data, self.profile["rotation"])
 
@@ -191,7 +207,7 @@ done
 
     def on_host_main(self):
         """The host's main screen (project name on top, the menu icons on the left): the left menu is compared with host-main-ref.png."""
-        return self._matches("host-main-ref.png", (10, 130, 110, 700))
+        return self._matches(self.profile.get("host_main_ref", "host-main-ref.png"), (10, 130, 110, 700))
 
     def on_host_instruments(self):
         """The host's INSTRUMENTS screen (the plugin switcher): its header is compared with host-instruments-ref.png."""
