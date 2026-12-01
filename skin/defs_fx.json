@@ -93,7 +93,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "120 8 80 40",
+        "bounds": "160 8 80 40",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/0/2/Parameter 3039"
         ]
@@ -130,7 +130,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "208 8 80 40",
+        "bounds": "248 8 80 40",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/0/2/Parameter 3039"
         ]
@@ -167,7 +167,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "296 8 80 40",
+        "bounds": "336 8 80 40",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/0/2/Parameter 3039"
         ]
@@ -204,7 +204,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "120 8 116 40",
+        "bounds": "160 8 116 40",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/2/Parameter 3039"
         ]
@@ -249,7 +249,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "244 8 360 40",
+        "bounds": "284 8 320 40",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/2/Parameter 3039"
         ]
@@ -286,7 +286,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "1080 8 40 40",
+        "bounds": "1128 8 40 40",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/2/Parameter 3035"
         ]
@@ -315,7 +315,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "1080 8 40 40",
+        "bounds": "1128 8 40 40",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/0/2/Parameter 3035"
         ]
@@ -352,7 +352,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "1128 8 40 40",
+        "bounds": "1176 8 40 40",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/2/Parameter 3036"
         ]
@@ -381,7 +381,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "1128 8 40 40",
+        "bounds": "1176 8 40 40",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/0/2/Parameter 3036"
         ]
@@ -418,7 +418,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "1176 8 40 40",
+        "bounds": "108 8 40 40",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/2/Parameter 3051"
         ]
@@ -447,7 +447,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "1176 8 40 40",
+        "bounds": "108 8 40 40",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/0/2/Parameter 3051"
         ]
@@ -2019,7 +2019,7 @@
         "data": {
          "version": 3,
          "knobType": "FilmStrip",
-         "filmStrip": "play_sub_level_76.png",
+         "filmStrip": "play_sub_level_96.png",
          "numFrames": 127,
          "invert": false,
          "dragOrientation": "Vertical",
@@ -2036,7 +2036,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "30 4 76 76"
+        "bounds": "20 4 96 96"
        }
       },
       {
@@ -2073,7 +2073,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 86 136 24"
+        "bounds": "0 102 136 22"
        }
       },
       {
@@ -2099,7 +2099,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "12 114 112 36"
+        "bounds": "12 126 112 36"
        }
       },
       {
@@ -2136,7 +2136,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "16 114 104 36"
+        "bounds": "16 126 104 36"
        }
       }
      ]
@@ -2172,7 +2172,7 @@
         "data": {
          "version": 3,
          "knobType": "FilmStrip",
-         "filmStrip": "play_sub_pan_76.png",
+         "filmStrip": "play_sub_pan_96.png",
          "numFrames": 127,
          "invert": false,
          "dragOrientation": "Vertical",
@@ -2189,7 +2189,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "30 4 76 76"
+        "bounds": "20 4 96 96"
        }
       },
       {
@@ -2226,7 +2226,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 86 136 24"
+        "bounds": "0 102 136 22"
        }
       },
       {
@@ -2252,7 +2252,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "12 114 112 36"
+        "bounds": "12 126 112 36"
        }
       },
       {
@@ -2289,7 +2289,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "16 114 104 36"
+        "bounds": "16 126 104 36"
        }
       }
      ]
@@ -2731,7 +2731,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "544 72 136 164",
+        "bounds": "544 72 136 166",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/5/Parameter 2723"
         ]
@@ -2763,7 +2763,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "686 72 136 164",
+        "bounds": "686 72 136 166",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/5/Parameter 2724"
         ]
@@ -2795,7 +2795,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "828 72 136 164",
+        "bounds": "828 72 136 166",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/5/Parameter 2725"
         ]
@@ -2827,7 +2827,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "970 72 136 164",
+        "bounds": "970 72 136 166",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/5/Parameter 2726"
         ]
@@ -2859,7 +2859,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "1112 72 136 164",
+        "bounds": "1112 72 136 166",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/5/Parameter 2727"
         ]
@@ -2891,7 +2891,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "544 284 136 164",
+        "bounds": "544 284 136 166",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/5/Parameter 2728"
         ]
@@ -2923,7 +2923,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "686 284 136 164",
+        "bounds": "686 284 136 166",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/5/Parameter 2729"
         ]
@@ -2955,7 +2955,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "828 284 136 164",
+        "bounds": "828 284 136 166",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/5/Parameter 2730"
         ]
@@ -2987,7 +2987,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "970 284 136 164",
+        "bounds": "970 284 136 166",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/5/Parameter 2731"
         ]
@@ -3019,7 +3019,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "544 72 136 164",
+        "bounds": "544 72 136 166",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/2/5/Parameter 2723"
         ]
@@ -3051,7 +3051,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "686 72 136 164",
+        "bounds": "686 72 136 166",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/2/5/Parameter 2724"
         ]
@@ -3083,7 +3083,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "828 72 136 164",
+        "bounds": "828 72 136 166",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/2/5/Parameter 2725"
         ]
@@ -3115,7 +3115,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "970 72 136 164",
+        "bounds": "970 72 136 166",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/2/5/Parameter 2726"
         ]
@@ -3147,7 +3147,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "1112 72 136 164",
+        "bounds": "1112 72 136 166",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/2/5/Parameter 2727"
         ]
@@ -3179,7 +3179,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "544 284 136 164",
+        "bounds": "544 284 136 166",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/2/5/Parameter 2728"
         ]
@@ -3211,7 +3211,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "686 284 136 164",
+        "bounds": "686 284 136 166",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/2/5/Parameter 2729"
         ]
@@ -3243,7 +3243,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "970 284 136 164",
+        "bounds": "970 284 136 166",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/2/5/Parameter 2731"
         ]
@@ -3275,7 +3275,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "970 72 136 164",
+        "bounds": "970 72 136 166",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/3/5/Parameter 2726"
         ]
@@ -3307,7 +3307,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "828 284 136 164",
+        "bounds": "828 284 136 166",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/3/5/Parameter 2730"
         ]
@@ -3339,7 +3339,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "970 284 136 164",
+        "bounds": "970 284 136 166",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/3/5/Parameter 2731"
         ]
@@ -3371,7 +3371,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "1112 284 136 164",
+        "bounds": "1112 284 136 166",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/3/5/Parameter 2732"
         ]

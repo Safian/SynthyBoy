@@ -70,7 +70,7 @@ public:
     static constexpr ui::Rect slotRect (int slot) noexcept
     {
         return slot >= 0 && slot < nativeui::kFxSlotCount
-            ? ui::Rect { 552 + (slot % 5) * 142, kTabY + 240 + (slot / 5) * 212, 136, 164 }
+            ? ui::Rect { 552 + (slot % 5) * 142, kTabY + 240 + (slot / 5) * 212, 136, 166 }
             : ui::Rect {};
     }
     static constexpr ui::Rect bandLaneRect (int lane) noexcept
