@@ -92,7 +92,6 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 ## B08 — Mixer: code
 
-- [ ] T-060 [OWNER] Owner decision on adding a host-layer page title to `Mixer` screen.
 
 ## B09 — skin generators: code
 
