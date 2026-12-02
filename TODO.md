@@ -25,8 +25,8 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 - [ ] T-009 FX displays ignore touch drags (EQ nodes, Compressor threshold, Delay, FX Filter, Distortion drive): map display touches in `shell-mpc/overlay/fx_ui.h` to the same engine keys as native cells (inactive when OFF), verified on device.
 - [ ] T-010 Reverb/Convolve DSP & measurement: finish V0 trig prep/damping and R2/R4/R6/C3 Reverb work, replace uniform 128-sample Convolve partitions & click-free impulse switch (`core/fx-extra-b/convolve.cpp`, `fx_reverb.h`; `live.tone` race already fixed in `7b60bb1fa`), and verify on device.
-- [ ] T-011 Distortion regression baselines: record per-profile ADAA / 2x OS / X-Shaper alias baselines (`test_own_alias_*`) into `docs/measurements/measurements.csv`; the filter damping `k = 1/Q` fix is in (`fx_effects.h`), re-freeze any golden that hashes a distortion-filter patch (`test_new_keys`, `test_state_v3`) if it fails. Done = baselines recorded, goldens green.
-- [ ] T-012 Bode frequency shifter & EQ precision: the Hilbert FIR low-frequency roll-off (`core/fx-extra-b/bode.h` `kHilbertTaps`, `< 800 Hz`) needs a measured redesign; EQ Nyquist distortion not yet investigated (`fx_eq.h:192` division is cached by `svfKey`, not per sample). Done = measured roll-off fixed or accepted with a `m-NNN` row, Nyquist checked.
+- [ ] T-011 Distortion regression baselines: record per-profile ADAA / 2x OS / X-Shaper alias baselines (`test_own_alias_*`) into `docs/measurements/measurements.csv`; the filter damping `k = 1/Q` fix is in (`fx_effects.h`), re-freeze any golden that hashes a distortion-filter patch (`test_new_keys`, `test_state_v3`) if it fails. Done = baselines recorded, goldens green. (running: agy/w9-dsp)
+- [ ] T-012 Bode frequency shifter & EQ precision: the Hilbert FIR low-frequency roll-off (`core/fx-extra-b/bode.h` `kHilbertTaps`, `< 800 Hz`) needs a measured redesign; EQ Nyquist distortion not yet investigated (`fx_eq.h:192` division is cached by `svfKey`, not per sample). Done = measured roll-off fixed or accepted with a `m-NNN` row, Nyquist checked. (running: agy/w9-dsp)
 - [ ] T-014 FX host test for list pick across tab leave/return: add a test case in `shell-mpc/tests/fx_panel_props_host.cpp` covering leaving and returning to FX while a popup list is open.
 
 ## B02 — Osc: code
@@ -49,8 +49,8 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 ## B04 — Filter: code
 
 - [ ] T-030 Make Filter `NOTE`/`VELO` point editing push a single step to MPC Undo History (`scalar_curve_editor.h:201` currently has local undo only) and verify via XL host logs.
-- [ ] T-032 Pass `StateContent::filterCurves` from the engine into `Filter::setPZCurve` (`core/engine-own/own_engine.cpp`, `voice/filter_unit.h`, `fx/fx_modules.cpp`); the PZ SVF EQ bank itself and its test are in `core/filters-extra`. Done = the curve is audible through the engine, preset regressions unchanged.
-- [ ] T-033 Remaining per-sample cost in filter loops: `> medium` SVF division and the Diode PMU profile (`core/engine-own/voice/classic_filters.h`, `tier_bench --pmu --sections` on Key 61; Allpasses/Diffusor divisions are hoisted). Done = measured rows in `measurements.csv`.
+- [ ] T-032 Pass `StateContent::filterCurves` from the engine into `Filter::setPZCurve` (`core/engine-own/own_engine.cpp`, `voice/filter_unit.h`, `fx/fx_modules.cpp`); the PZ SVF EQ bank itself and its test are in `core/filters-extra`. Done = the curve is audible through the engine, preset regressions unchanged. (running: agy/w9-dsp)
+- [ ] T-033 Remaining per-sample cost in filter loops: `> medium` SVF division and the Diode PMU profile (`core/engine-own/voice/classic_filters.h`, `tier_bench --pmu --sections` on Key 61; Allpasses/Diffusor divisions are hoisted). Done = measured rows in `measurements.csv`. (running: agy/w9-dsp)
 
 ## B05 — Master/Voice: code
 
