@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// Every number of a table is an assumption of docs/ui-design/13-new-keys.md section 4.26 (A325 ..); the comment of a row names it.
+// Every number of a table is an assumption of archived-doc section 4.26 (A325 ..); the comment of a row names it.
 #pragma once
 
 #include <cstddef>

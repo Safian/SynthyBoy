@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// Header only, no allocation. The mapping (docs/ui-design/13-new-keys.md 6):
+// Header only, no allocation. The mapping (archived-doc 6):
 //   0x9n vel > 0 -> NoteOn            0x9n vel 0, 0x8n -> NoteOff, value = release velocity / 127
 //   0xEn         -> PitchBend         0xDn -> Aftertouch (channel pressure)      0xAn -> NoteExpression Pressure (key = note)
 //   CC 10 -> NoteExpression Pan (X, key = -1)    CC 1 -> ModWheel    CC 64 -> SustainPedal (>= 64 down)    CC 74 -> NoteExpression Brightness (key = -1: the whole channel)

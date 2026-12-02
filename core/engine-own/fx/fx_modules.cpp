@@ -429,7 +429,7 @@ public:
         s.model = choice (b, model);
         s.style = choice (b, style);
         s.cutoffHz = V (b, d, cutoff);
-        // the keys the voice filters have as well (docs/ui-design/13-new-keys 4.11): key tracking follows the last played note (relative to 60), pan moves the two channels'
+        // the keys the voice filters have as well (archived-doc 4.11): key tracking follows the last played note (relative to 60), pan moves the two channels'
         // cutoffs in opposite directions (+-100 % = +-12 semitones), the model settings, clean mode. At their defaults (0, 0, 42, 50, 50, 85, 0, 0, off) nothing changes.
         const float kt = V (b, d, keytrack);
         if (kt != 0.0f)

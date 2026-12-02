@@ -25,7 +25,7 @@ constexpr ModSourceInfo kSources[kNumModSources] = {
     { "macro4", "Macro 4", false },
     { "velocity", "Velocity", false }, { "note", "Note", false },        { "aftertouch", "Aftertouch", false },
     { "pitch_wheel", "Pitch Wheel", true }, { "mod_wheel", "Mod Wheel", false }, { "random", "Random per Note", false },
-    // appended in state version 3 (choice values 29 .. 38), docs/ui-design/13-new-keys.md section 2
+    // appended in state version 3 (choice values 29 .. 38), archived-doc section 2
     { "macro5", "Macro 5", false },   { "macro6", "Macro 6", false },   { "macro7", "Macro 7", false },   { "macro8", "Macro 8", false },
     { "lfo9", "LFO 9", true },        { "lfo10", "LFO 10", true },
     { "lift", "Lift", false },        { "slide", "Slide", false },      { "oct_note", "Oct Note", false },

@@ -1,4 +1,4 @@
-// SynthyBoy - own engine tests: the aliasing meter (docs/plans/distortion-antialiasing.md task A1).
+// SynthyBoy - own engine tests: the aliasing meter (archived-doc task A1).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include <cmath>

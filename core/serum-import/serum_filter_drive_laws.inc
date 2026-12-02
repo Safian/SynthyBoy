@@ -1,4 +1,4 @@
-// Committed source, measured against Serum (data: docs/ui-design/refcompare-filter-laws.json): the level the drive adds (Serum 2.1.5 - ours, dB) by the Serum drive
+// Committed source, measured against Serum (data: archived-doc): the level the drive adds (Serum 2.1.5 - ours, dB) by the Serum drive
 // (rows 0 / 25 / 50 / 75 / 100) and resonance (columns 0 / 30 / 60 / 100) on top of filterResoLevelDb and filterDriveMakeupDb.
 { "B12", { { -0.0f, -0.1f, 0.1f, 3.3f }, { -0.1f, -0.3f, -0.1f, 2.5f }, { 0.9f, 0.5f, 0.7f, 2.3f }, { 1.6f, 0.8f, 1.0f, 2.1f }, { 1.5f, 0.4f, 0.4f, 1.6f } } },
 { "DirtyMg", { { 0.1f, 0.1f, 0.2f, 0.0f }, { -2.6f, -2.5f, -2.4f, -7.5f }, { -3.6f, -3.6f, -3.1f, -9.2f }, { -3.0f, -3.1f, -2.7f, -8.3f }, { -1.8f, -1.9f, -1.4f, -6.9f } } },

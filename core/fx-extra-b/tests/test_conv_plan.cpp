@@ -1,4 +1,4 @@
-// SynthyBoy - core/fx-extra-b tests: the partition plan of the non-uniform convolution (docs/plans/reverb-convolve.md task C2).
+// SynthyBoy - core/fx-extra-b tests: the partition plan of the non-uniform convolution (archived-doc task C2).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include <algorithm>

@@ -1,4 +1,4 @@
-// SynthyBoy - param-audit: the harness library of the parameter effect audit (docs/ui-design/PARAM-AUDIT-REPORT.md).
+// SynthyBoy - param-audit: the harness library of the parameter effect audit (archived-doc).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //

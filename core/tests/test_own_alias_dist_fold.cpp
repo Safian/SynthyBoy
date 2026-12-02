@@ -1,4 +1,4 @@
-// SynthyBoy - own engine tests: first-order ADAA of the distortion types 2 (Linear Fold) and 3 (Sine Fold) (docs/plans/distortion-antialiasing.md task E4).
+// SynthyBoy - own engine tests: first-order ADAA of the distortion types 2 (Linear Fold) and 3 (Sine Fold) (archived-doc task E4).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include <algorithm>

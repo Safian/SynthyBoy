@@ -80,7 +80,7 @@ public:
 
     /** Restarts the free running phases of the effects (the LFOs of chorus, flanger, phaser) at the beginning of their cycle, as at time 0 (message thread or between two process () calls). reset ()
         does not do it (the frozen goldens of the version 2 sound depend on the phase a reset leaves); a caller that wants a render that does not depend on the renders before it (the parameter
-        audit, docs/ui-design/PARAM-AUDIT-REPORT.md 4.3) calls it after reset (). The default does nothing (engine-own has no such effects). */
+        audit, archived-doc 4.3) calls it after reset (). The default does nothing (engine-own has no such effects). */
     virtual void restartEffectPhases() noexcept {}
 
     /** Silences the sounding notes and flushes the tails of the effects at once (the host transport stopped, preferences.h silenceOnStop). Audio thread,
@@ -130,7 +130,7 @@ public:
     virtual std::shared_ptr<const own::ContentSet> preparedOscContent() { return {}; }
     virtual void setContentStore (const IContentStore*) {}
 
-    /** The MTS-ESP seam (docs/ui-design/13-new-keys.md 4.7): an external dynamic tuning source that master.tuning.mts_esp uses while it
+    /** The MTS-ESP seam (archived-doc 4.7): an external dynamic tuning source that master.tuning.mts_esp uses while it
         reports itself connected. The pointer is not owned and must stay valid until it is replaced by nullptr; the shell links the
         MTS-ESP client library (the core never does) and wraps it in a tuning::ITuningSource. Any thread, lock free. */
     virtual void setTuningSource (const tuning::ITuningSource*) noexcept {}

@@ -1,4 +1,4 @@
-// SynthyBoy - core: batch import of Vital files and .vitalbank archives (docs/ui-design/11-vital-preset-import.md 2.6).
+// SynthyBoy - core: batch import of Vital files and .vitalbank archives (archived-doc 2.6).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //

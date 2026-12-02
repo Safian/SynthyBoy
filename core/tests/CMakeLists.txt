@@ -74,7 +74,7 @@ target_include_directories(synthyboy_test_own_lib_quantize_levels PRIVATE "${PRO
 synthyboy_add_test(synthyboy_test_own_compressor_opt test_own_compressor_opt.cpp)   # the CPU optimisation of the Compressor limiter changes no output sample
 target_include_directories(synthyboy_test_own_compressor_opt PRIVATE "${PROJECT_SOURCE_DIR}/core/engine-own")
 target_compile_options(synthyboy_test_own_compressor_opt PRIVATE $<$<NOT:$<BOOL:${MSVC}>>:-ffp-contract=off>)
-# The tests of the effect optimisation (docs/plans/reverb-convolve.md): every core/tests/test_fxopt_<name>.cpp is the executable synthyboy_test_fxopt_<name> (a new task adds no line here).
+# The tests of the effect optimisation (archived-doc): every core/tests/test_fxopt_<name>.cpp is the executable synthyboy_test_fxopt_<name> (a new task adds no line here).
 file(GLOB SYNTHYBOY_FXOPT_TEST_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/test_fxopt_*.cpp")
 foreach(fxopt_src ${SYNTHYBOY_FXOPT_TEST_SOURCES})
     get_filename_component(fxopt_name "${fxopt_src}" NAME_WE)
@@ -355,7 +355,7 @@ synthyboy_add_test(synthyboy_test_own_note_storm test_own_note_storm.cpp)
 synthyboy_add_test(synthyboy_test_own_content_policy test_own_content_policy.cpp)
 synthyboy_add_test(synthyboy_test_own_convolve_bypass test_own_convolve_bypass.cpp)
 target_include_directories(synthyboy_test_own_convolve_bypass PRIVATE "${PROJECT_SOURCE_DIR}/core/engine-own")   # Convolve is bypassed at tier low (quality.h) also with an impulse loaded
-# The aliasing tests of docs/plans/distortion-antialiasing.md: every core/tests/test_own_alias_<name>.cpp is registered as synthyboy_test_own_alias_<name> (a new task adds no line here).
+# The aliasing tests of archived-doc every core/tests/test_own_alias_<name>.cpp is registered as synthyboy_test_own_alias_<name> (a new task adds no line here).
 file(GLOB SYNTHYBOY_ALIAS_TEST_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/test_own_alias_*.cpp")
 foreach(alias_src ${SYNTHYBOY_ALIAS_TEST_SOURCES})
     get_filename_component(alias_name "${alias_src}" NAME_WE)

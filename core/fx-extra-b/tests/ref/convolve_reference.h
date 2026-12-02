@@ -1,4 +1,4 @@
-// SynthyBoy - core/fx-extra-b tests: the FROZEN REFERENCE of Convolve (docs/plans/reverb-convolve.md task T05): convolve.h + convolve.cpp of today merged into one header (all member functions inline)
+// SynthyBoy - core/fx-extra-b tests: the FROZEN REFERENCE of Convolve (archived-doc task T05): convolve.h + convolve.cpp of today merged into one header (all member functions inline)
 // in namespace synthyboy::fx::ref. It uses the live Radix2FFT / Complex (fft.h). Test only; never edit it (test_conv_ref.cpp pins its output). Include it from one translation unit only: the helper
 // functions of the old source file keep their internal linkage.
 // Copyright (C) 2026 Safian Szabolcs

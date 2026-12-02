@@ -1,4 +1,4 @@
-// SynthyBoy - core tests: the aliasing meter (docs/plans/distortion-antialiasing.md task A1, section 2 M-A and M-B).
+// SynthyBoy - core tests: the aliasing meter (archived-doc task A1, section 2 M-A and M-B).
 // A coherent periodic signal of the fundamental f0 is windowed (4-term Blackman-Harris, side lobes -92 dB), transformed (radix 2) and its power is split into the harmonic bins
 // (within excludeBins of h * f0, h * f0 < fs / 2) and every other bin from firstBin to n / 2 (the non-harmonic bins: the aliasing and the noise).
 // Copyright (C) 2026 Safian Szabolcs

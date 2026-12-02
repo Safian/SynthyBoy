@@ -24,7 +24,7 @@ struct Compact
 };
 inline Compact compact (const ui::Rect& third, bool random) noexcept
 {
-    // Play phase 2 (docs/review/PLAY-PHASE2-PLAN-2026-11-27.md): the selector stands in the header band of the third, the display has no band, the controls are 60 px rows with 8 px gaps
+    // Play phase 2 (archived-doc): the selector stands in the header band of the third, the display has no band, the controls are 60 px rows with 8 px gaps
     namespace pr = ui::playrows;
     Compact c;
     const int m = kMargin, W = third.w - 2 * m, rowH = pr::kCompactRowH, g = pr::kControlGap;

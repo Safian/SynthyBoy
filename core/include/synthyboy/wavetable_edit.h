@@ -174,7 +174,7 @@ enum class SortMode
 };
 
 //==============================================================================
-/// Non-destructive and destructive frame operations matching docs/ui-design/03-wavetable.md.
+/// Non-destructive and destructive frame operations matching archived-doc
 namespace ops
 {
     /// Normalises the single frame to maximum absolute peak of 1.0.

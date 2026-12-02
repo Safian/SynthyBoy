@@ -1693,7 +1693,7 @@ TEST (spectral_deterministic_note_serial_offsets)
     // Comparison of v1 and v2 output would follow.
 }
 
-// docs/plans/spectral-start.md S3: the cost model of a note start (frames and shapings by quad, a quad = 4 chunks of 32 samples = 128 samples) is what the voice really makes. The counters
+// archived-doc S3: the cost model of a note start (frames and shapings by quad, a quad = 4 chunks of 32 samples = 128 samples) is what the voice really makes. The counters
 // of the voice count the frames and the shapings of the start (not the regular frames of the hops), the model is the pure function startWork / startPattern.
 TEST (spectral_the_start_work_by_quad_is_what_the_voice_makes)
 {
@@ -1776,7 +1776,7 @@ TEST (spectral_the_start_work_by_quad_is_what_the_voice_makes)
 }
 
 
-// docs/plans/spectral-start-cache.md: the start cache returns the bits the computation makes. A note is struck again on other start offsets (the quarter moves with the note serial): the cache
+// archived-doc the start cache returns the bits the computation makes. A note is struck again on other start offsets (the quarter moves with the note serial): the cache
 // must answer every frame (no new miss, the voice computes no frame), and the output must be the memcmp-identical output of the voice with the cache off. Smear and external warps do not use the cache.
 TEST (spectral_the_start_cache_is_bit_identical_and_the_second_strike_makes_no_frame)
 {

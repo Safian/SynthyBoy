@@ -1,4 +1,4 @@
-// SynthyBoy - MPC overlay: the state machine of a page whose static part is a picture of the HOST's skin (docs/plans/host-skin-background.md, "sentinel").
+// SynthyBoy - MPC overlay: the state machine of a page whose static part is a picture of the HOST's skin (archived-doc, "sentinel").
 // A view that has a background in the skin starts every time OPAQUE: our own plane draws the whole page, ground included (the host's own picture of the tab, its native widgets or the tab before the
 // switch, is covered completely). Only when the page detector has read the SENTINEL (a 5 x 5 square of a colour the background has and the host's own picture does not) on the host's primary framebuffer
 // does the page switch to the live pass alone (a transparent plane over the host's background). Any page change, a hidden page or a sentinel that is gone puts it back to opaque in the same step.

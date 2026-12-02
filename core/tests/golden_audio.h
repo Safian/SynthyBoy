@@ -1,4 +1,4 @@
-// SynthyBoy - core tests: audio fingerprint of the sound of state version 2 (R5 of docs/ui-design/13-new-keys.md: a version 2
+// SynthyBoy - core tests: audio fingerprint of the sound of state version 2 (R5 of archived-doc a version 2
 // document must still render the same audio after the table gained its version 3 keys).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later

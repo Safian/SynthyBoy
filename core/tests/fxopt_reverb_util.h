@@ -1,4 +1,4 @@
-// SynthyBoy - core tests: helpers of the reverb optimisation tests (docs/plans/reverb-convolve.md sections 4.0 and 4.2): the parameter sets D, S, P and D0, the type list and a render of
+// SynthyBoy - core tests: helpers of the reverb optimisation tests (archived-doc sections 4.0 and 4.2): the parameter sets D, S, P and D0, the type list and a render of
 // the live reverb or of the frozen reference in chunks.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later

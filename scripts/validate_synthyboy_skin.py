@@ -245,7 +245,7 @@ def schema_errors(schema_path, document, findings):
 
 COVER_OVERLAP_PX = 4.0
 # Confirmed false-positive passive covers (and deferred REAL covers needing bounds/Button->actions changes,
-# tracked in docs/review/LABEL-OVERLAP-AUDIT-2026-11-28.md): (cover_source, cover_name) -> reason.
+# tracked in archived-doc): (cover_source, cover_name) -> reason.
 COVER_ALLOWLIST = {
     ("TUI.json:tab:Osc A", "Overlay Marker osca right"): "FALSE POSITIVE: 6x6 page-detector sentinel (shell-mpc/overlay/overlay_layout.h:27); oscDetailGrid slot 31 (col=7, row=3) is never populated (osc_spec_page.h:53,64).",
     ("TUI.json:tab:Osc B", "Overlay Marker oscb right"): "FALSE POSITIVE: 6x6 page-detector sentinel (shell-mpc/overlay/overlay_layout.h:28); oscDetailGrid slot 31 (col=7, row=3) is never populated (osc_spec_page.h:53,64).",
@@ -699,7 +699,7 @@ def tui_semantics(page, schema, skins, findings, sources=None):
     check_alias_rules(page, findings, sources=sources, as_error=True)
 
 
-# The FX redesign (docs/review/fx-chain-redesign-plan.md, 3.3) retired two groups of openers: the 28 per-item Rack openers (the handles 3081, 3085 .. 3185: ONE retargeted header serves every effect) and the FX
+# The FX redesign (archived-doc, 3.3) retired two groups of openers: the 28 per-item Rack openers (the handles 3081, 3085 .. 3185: ONE retargeted header serves every effect) and the FX
 # domain choice openers (2773 .. 2789, 2792: the four panel choices Parameter 3065 / 3069 / 3073 / 3077 replace the 48 domain cells). Their slots stay in shell-mpc/native_choice_list.h kSlotHandles because
 # the table is append-only (the openers after them keep their Parameter numbers), so they have no opener in the skin on purpose.
 RETIRED_CHOICE_HANDLES = frozenset([*range(3081, 3186, 4), *range(2773, 2790), 2792])

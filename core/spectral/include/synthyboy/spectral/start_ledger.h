@@ -1,4 +1,4 @@
-// SynthyBoy - core/spectral: the start ledger. It spreads the start work of the Spectral voices over the host blocks (docs/plans/spectral-start.md).
+// SynthyBoy - core/spectral: the start ledger. It spreads the start work of the Spectral voices over the host blocks (archived-doc).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //

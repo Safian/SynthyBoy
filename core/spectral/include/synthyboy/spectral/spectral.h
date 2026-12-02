@@ -1,4 +1,4 @@
-// SynthyBoy - core/spectral: the spectral oscillator DSP (classic wavetable synth manual p.104 - 122, docs/ui-design/13-new-keys.md 4.38).
+// SynthyBoy - core/spectral: the spectral oscillator DSP (classic wavetable synth manual p.104 - 122, archived-doc 4.38).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //

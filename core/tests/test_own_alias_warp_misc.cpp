@@ -1,4 +1,4 @@
-// SynthyBoy - own engine tests: the ADAA kernels of the other sample-domain warps (docs/plans/distortion-antialiasing.md task W2).
+// SynthyBoy - own engine tests: the ADAA kernels of the other sample-domain warps (archived-doc task W2).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include <cmath>

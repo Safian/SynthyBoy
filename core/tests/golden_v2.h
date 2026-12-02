@@ -1,4 +1,4 @@
-// SynthyBoy - core tests: fingerprint of the 880 keys of state version 2 (append-only rule R2/R3 of docs/ui-design/13-new-keys.md).
+// SynthyBoy - core tests: fingerprint of the 880 keys of state version 2 (append-only rule R2/R3 of archived-doc).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
@@ -46,7 +46,7 @@ inline void mixInt (uint64_t& h, T v)
     mix (h, &w, sizeof w);
 }
 
-/** Number of choice names key had in state version 2 (the list sizes of docs/ui-design/13-new-keys.md section 3). */
+/** Number of choice names key had in state version 2 (the list sizes of archived-doc section 3). */
 inline size_t choicesInV2 (const synthyboy::ParamInfo& p)
 {
     size_t n = p.numChoices;

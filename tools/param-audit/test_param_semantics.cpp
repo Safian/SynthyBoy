@@ -1,6 +1,6 @@
 // SynthyBoy - param-audit stage 2: the semantic checks. For each parameter family a measurement with an EXPECTED direction and magnitude is asserted over a full sweep of the
 // key (the curve of the measurement is compared with the expected function point by point). Run: synthyboy_test_param_semantics [name filter]; SYNTHYBOY_AUDIT_VERBOSE=1 prints
-// the measured curves. The tolerances are stated at each check with their reason; where the manual defines the behaviour the comment cites the page (docs/ui-design/_manuals/,
+// the measured curves. The tolerances are stated at each check with their reason; where the manual defines the behaviour the comment cites the page (archived-doc,
 // not in the repository). Slow tests (the ones that sweep more than ~100 renders each) are named *_slow_* and labelled `slow` by the CMake file.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later

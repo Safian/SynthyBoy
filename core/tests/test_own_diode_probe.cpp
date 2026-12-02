@@ -1,4 +1,4 @@
-// SynthyBoy - own engine tests: probe of the classic Diode (filter model 4) BEFORE any change (docs/plans/diode-ladder.md, task Z3).
+// SynthyBoy - own engine tests: probe of the classic Diode (filter model 4) BEFORE any change (archived-doc, task Z3).
 // Prints checksums and the response peak for the two shipped Diode presets and one high-cutoff setting, and asserts them against the values
 // recorded on 2026-11-29 (sum of |y| within 0.5 %, response peak within 0.5 dB; the fast and the exact loop agree to 1e-5 so one table serves both).
 // Copyright (C) 2026 Safian Szabolcs

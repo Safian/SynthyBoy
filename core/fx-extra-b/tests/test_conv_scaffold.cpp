@@ -1,4 +1,4 @@
-// SynthyBoy - core/fx-extra-b tests: the helpers of the Convolve optimisation tests (docs/plans/reverb-convolve.md task T03).
+// SynthyBoy - core/fx-extra-b tests: the helpers of the Convolve optimisation tests (archived-doc task T03).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include <cmath>

@@ -32,7 +32,7 @@ slot as a destination, the stereo source, the cycle check, the mixer graph (send
 high pass in front, the delay with the tape glide, the chorus and flanger of document 06, the phaser of document 06 section 8, a wavetable synth unison law.
 Tests: `core/tests/test_own_voice.cpp` (vectors M1 .., L1 .., D1 / D2, F1 .. F7, P1 and an off / on probe for every capability bit this branch reports).
 
-## What is not there yet (see docs/ui-design/OWN-ENGINE-GAP.md, generated)
+## What is not there yet (see archived-doc, generated)
 
 The audio rate evaluation of the matrix (the control period is 32 samples). The effects of branch `engine-own-d` are listed below.
 ## Content and the sample-type oscillators

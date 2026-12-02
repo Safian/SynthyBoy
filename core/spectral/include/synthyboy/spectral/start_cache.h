@@ -1,4 +1,4 @@
-// SynthyBoy - core/spectral: the start cache (docs/plans/spectral-start-cache.md).
+// SynthyBoy - core/spectral: the start cache (archived-doc).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //

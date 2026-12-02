@@ -99,7 +99,7 @@ else()
     target_compile_options(synthyboy_fx_makeup_calibrate PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 
-# The cost of one effect object on its own: Reverb (six algorithms), Convolve (five impulse lengths), Hyper / Dimension (bench/fx_cost_bench.cpp, docs/plans/reverb-convolve.md section 2.2).
+# The cost of one effect object on its own: Reverb (six algorithms), Convolve (five impulse lengths), Hyper / Dimension (bench/fx_cost_bench.cpp, archived-doc section 2.2).
 add_executable(synthyboy_fx_cost_bench fx_cost_bench.cpp)
 target_link_libraries(synthyboy_fx_cost_bench PRIVATE synthyboy_core Threads::Threads)
 target_include_directories(synthyboy_fx_cost_bench PRIVATE "${PROJECT_SOURCE_DIR}/core/engine-own")
@@ -121,7 +121,7 @@ set_tests_properties(synthyboy_libm_probe PROPERTIES PASS_REGULAR_EXPRESSION "LI
 add_test(NAME synthyboy_pmu_probe COMMAND synthyboy_pmu_probe)
 set_tests_properties(synthyboy_pmu_probe PROPERTIES PASS_REGULAR_EXPRESSION "PMU-PROBE-RESULT" TIMEOUT 120)
 
-# The synthetic loads of docs/plans/distortion-antialiasing.md (task A3): dist:<type> and warp:<type>:<amount> are known load names (--list prints them).
+# The synthetic loads of archived-doc (task A3): dist:<type> and warp:<type>:<amount> are known load names (--list prints them).
 add_test(NAME tier_bench_alias_load_dist COMMAND synthyboy_tier_bench --list --config low --load dist:1)
 set_tests_properties(tier_bench_alias_load_dist PROPERTIES PASS_REGULAR_EXPRESSION "load +dist:1 " TIMEOUT 120)
 add_test(NAME tier_bench_alias_load_warp COMMAND synthyboy_tier_bench --list --config low --load warp:1:35)

@@ -1,4 +1,4 @@
-// SynthyBoy - core tests: the 604 keys appended in state version 3 (docs/ui-design/13-new-keys.md, WP0): counts, append positions,
+// SynthyBoy - core tests: the 604 keys appended in state version 3 (archived-doc, WP0): counts, append positions,
 // the unchanged first 880 keys, choice appends, destination numbers, mod source extension, v2 audio, engines ignoring the new keys.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later

@@ -42,7 +42,7 @@ inline Rect plotRect (const Rect& display) noexcept
     return { display.x + kPlotPadX, y, std::max (0, display.w - 2 * kPlotPadX), std::max (0, display.bottom() - kPlotPadBottom - y) };
 }
 
-// ---- Play phase 2 (docs/review/PLAY-PHASE2-PLAN-2026-11-27.md): the HEADER BAND of a third holds the buttons and the selector of the panel; the display below it has no band of its own
+// ---- Play phase 2 (archived-doc): the HEADER BAND of a third holds the buttons and the selector of the panel; the display below it has no band of its own
 constexpr int kHeaderPad = 8, kHeaderGap = 8;               // header.padding / header.gap: the 40 px visual faces sit inside 56 px touch slots (8 + 40 + 8)
 constexpr int kHeaderButtonSlot = 56, kHeaderRouteSlot = 72; // the touch slots of the power button and of the route cell
 constexpr int kCompactRowH = 60, kCompactTwoRowH = 94;      // a titled dropdown / 56 px dial row and a two row dial cell (the 8 px gap lies between the two rows of the block)

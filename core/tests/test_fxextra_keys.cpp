@@ -1,4 +1,4 @@
-// SynthyBoy - core tests: block B17 (compressor, delay, distortion, phaser, reverb extras; docs/ui-design/13-new-keys.md 4.17): the 14 keys,
+// SynthyBoy - core tests: block B17 (compressor, delay, distortion, phaser, reverb extras; archived-doc 4.17): the 14 keys,
 // their positions, neutral defaults, destination numbers, the appended distortion types and the X-Shaper curves of the
 // content section.
 // Copyright (C) 2026 Safian Szabolcs

@@ -1,4 +1,4 @@
-// SynthyBoy - core: Vital import inside the plugin (WP-01 e, docs/ui-design/11-vital-preset-import.md, 13-new-keys.md 4.25).
+// SynthyBoy - core: Vital import inside the plugin (WP-01 e, archived-doc, 13-new-keys.md 4.25).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //

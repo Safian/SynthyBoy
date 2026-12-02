@@ -1,4 +1,4 @@
-// SynthyBoy - core/fx-extra-b tests: the real input FFT (docs/plans/reverb-convolve.md task C1).
+// SynthyBoy - core/fx-extra-b tests: the real input FFT (archived-doc task C1).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include <algorithm>

@@ -1039,7 +1039,7 @@ TEST (own_filter_savings_extra_pair_kernel_shared_tangents_match_two_process_cal
             }
 }
 
-// ---- Item 2: the Diode ramp at tier low (not bit identical: the 0.5 dB criterion of docs/plans/diode-ladder.md) ----
+// ---- Item 2: the Diode ramp at tier low (not bit identical: the 0.5 dB criterion of archived-doc) ----
 
 namespace
 {
@@ -1150,7 +1150,7 @@ RampResult rampAgainstExact (const DiodeCase& c, int style, float step, int what
 } // namespace
 
 /** The two shipped Diode presets at tier low with the parameters moving every control period: the ramp (setup at the two ends of the period, interpolated per 8 sample piece) against
-    the generic piece loop it replaced. The criterion is that of docs/plans/diode-ladder.md: the peak of the response within 0.5 dB (and, stricter, every bin within 30 dB of the peak). Asserted up to 4 semitones of cutoff per control period; the table also lists 8 and 12. */
+    the generic piece loop it replaced. The criterion is that of archived-doc the peak of the response within 0.5 dB (and, stricter, every bin within 30 dB of the peak). Asserted up to 4 semitones of cutoff per control period; the table also lists 8 and 12. */
 TEST (own_filter_savings_diode_ramp_stays_within_half_a_db_of_the_piece_loop)
 {
     // the quick run takes the steps 0.5 and 4 semitones per period (the 4 semitone step is where the asserted worst case sits) and leaves out 2, 8 and 12 (8 and 12 are only listed); SB_TEST_FULL=1 runs all five

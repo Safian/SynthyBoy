@@ -38,7 +38,7 @@ Two things follow before any single candidate:
 - 3.1 s, 1 check, and that check is `CHECK (true)` (`core/tests/test_own_diode_probe.cpp` line 142). Its header says it prints checksums "BEFORE any change" so that a build worker can compare
   the printed `DIODECL-CHECKSUM` lines of two builds; it asserts nothing itself.
 - Evidence: it passed mutation A and B, both of which change the Diode output.
-- `docs/plans/diode-ladder.md` names it as a task Z3 probe. If the build worker no longer compares its lines, it checks nothing and costs 3 s of every full run.
+- archived-doc names it as a task Z3 probe. If the build worker no longer compares its lines, it checks nothing and costs 3 s of every full run.
 - Recommendation: **candidate for deletion** after the owner confirms that no worker still diffs the `DIODECL-CHECKSUM` lines; otherwise keep it, label it, and do not count it as a test.
   The same applies to `own_alias_baseline` (3.4 s, "asserts only that the meter works", it records baseline numbers for the distortion antialiasing plan; it does have 1100
   checks of the meter being finite and a hard clip reading above -90 dB, so it is a weak test and a recorder, not an empty one): **keep, low priority**.

@@ -1,4 +1,4 @@
-// SynthyBoy - own engine tests: Hyper / Dimension, hoists, one delay buffer and skipped blocks (docs/plans/reverb-convolve.md task H1).
+// SynthyBoy - own engine tests: Hyper / Dimension, hoists, one delay buffer and skipped blocks (archived-doc task H1).
 // The output must stay bit identical to the frozen reference while `unison` is constant; the memory and the cost fall; a change of `unison` reads the real recent input (on purpose).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later

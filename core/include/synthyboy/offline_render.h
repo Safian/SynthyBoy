@@ -1,4 +1,4 @@
-// SynthyBoy - core: the offline render entry of the engine (GROUPD WP-15, docs/ui-design/13-new-keys.md 4.40).
+// SynthyBoy - core: the offline render entry of the engine (GROUPD WP-15, archived-doc 4.40).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //

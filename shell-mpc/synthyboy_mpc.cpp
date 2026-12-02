@@ -1336,7 +1336,7 @@ struct PluginInstance
         publishOverlayContent();
     }
 
-    // ---- the names of the macros (docs/ui-design/macro-names.md): the Macros page posts a rename, the display thread puts it into the content (under `contentMutex`, the engine does not need it), publishes the overlay's
+    // ---- the names of the macros (archived-doc): the Macros page posts a rename, the display thread puts it into the content (under `contentMutex`, the engine does not need it), publishes the overlay's
     // copy and tells the host the names of the Q proxies changed (audioMasterUpdateDisplay). A load of a program, preset or chunk that brings other names sets macroNamesDue in applyState: the host is told too.
     synthyboy_mpc::MacroNameQueue macroNameQueue;
     std::atomic<bool> macroNamesDue { false };

@@ -4,7 +4,7 @@
 
 find_package(Threads REQUIRED)
 
-# The tests of the Convolve optimisation (docs/plans/reverb-convolve.md): every test_conv_<x>.cpp joins the executable (a new task adds no line here).
+# The tests of the Convolve optimisation (archived-doc): every test_conv_<x>.cpp joins the executable (a new task adds no line here).
 file(GLOB SYNTHYBOY_CONV_TESTS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/test_conv_*.cpp")
 
 synthyboy_add_test(synthyboy_test_fx_extra_b

@@ -83,6 +83,14 @@ MPC plugin: `./scripts/build-mpc.sh`. It needs the MPC plugin SDK; see [docs/MPC
 - [MPC build and hardware notes](docs/MPC.md)
 - [UI component catalogue](docs/ui-components/README.md)
 
+## Feedback and bug reports
+
+Report bugs, crashes, audio glitches, or hardware UI issues on [GitHub Issues](../../issues).
+
+- Include your MPC model (Key 61 or XL), firmware version, SynthyBoy version, and steps to reproduce.
+- Attach a `.sbpreset` or minimal test project if the issue is preset- or sound-specific.
+- Feature requests and workflow suggestions are welcome in [GitHub Issues](../../issues) as well; please check existing open issues first.
+
 ## License
 
 Copyright (C) 2026 Safian Szabolcs.

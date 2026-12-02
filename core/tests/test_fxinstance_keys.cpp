@@ -1,5 +1,5 @@
 // SynthyBoy - core tests: the keys of block B22 (the pool of effect instances) and the type descriptor table
-// (docs/ui-design/13-new-keys.md 4.23, docs/ui-design/18-FX-INSTANCES.md).
+// (archived-doc 4.23, archived-doc).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 

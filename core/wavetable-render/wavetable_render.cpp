@@ -1,4 +1,4 @@
-// SynthyBoy - core: clean-room wavetable renderer (docs/ui-design/11-vital-preset-import.md 1.3.1, Annex A.5).
+// SynthyBoy - core: clean-room wavetable renderer (archived-doc 1.3.1, Annex A.5).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //

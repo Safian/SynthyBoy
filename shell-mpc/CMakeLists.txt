@@ -256,7 +256,7 @@ if(NOT CMAKE_CROSSCOMPILING)
 
     # the automatic layout lint of the plugin-drawn pages (every page, Init and every factory preset): a finding that is not in the baseline fails it, a baseline entry that no longer occurs too
 
-    # the names of the macros on the overlay pages: short forms, cards, chips, the keyboard page (docs/ui-design/macro-names.md)
+    # the names of the macros on the overlay pages: short forms, cards, chips, the keyboard page (archived-doc)
 
 
 

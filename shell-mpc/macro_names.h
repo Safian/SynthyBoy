@@ -1,4 +1,4 @@
-// SynthyBoy - MPC shell: the names of the macros on the host's side (docs/ui-design/macro-names.md): the name a Q proxy reports to the host when its target is a macro, the queue of the renames the
+// SynthyBoy - MPC shell: the names of the macros on the host's side (archived-doc): the name a Q proxy reports to the host when its target is a macro, the queue of the renames the
 // overlay Macros page asks for, and the cut of a UTF-8 text into a buffer of the host. Pure: no host headers, no threads of its own (the queue has a mutex).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later

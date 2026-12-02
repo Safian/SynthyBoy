@@ -1026,7 +1026,7 @@ TEST (own_osc_xy_keys_are_claimed)
             CHECK (info != nullptr && e->supportsParam (info->id));
         }
     }
-    // docs/ui-design/13-new-keys.md A39: loop_link is an editor action without DSP effect
+    // archived-doc A39: loop_link is an editor action without DSP effect
     const ParamInfo* loopLink = findParamByKey ("osc1.sample.loop_link");
     CHECK (loopLink != nullptr && ! e->supportsParam (loopLink->id));
 }
@@ -1526,7 +1526,7 @@ TEST (own_osc_spectral_external_warp_checksum)
     }
 }
 
-// docs/plans/spectral-start.md S4: the engine owns the start ledger. It runs only where the quality asks for it and has the 32 sample event grid (tier low): one tick per control period of 32
+// archived-doc S4: the engine owns the start ledger. It runs only where the quality asks for it and has the 32 sample event grid (tier low): one tick per control period of 32
 // samples whatever the host block size; tier high and a low quality without the control economy leave it disabled (no tick, nothing stored).
 TEST (own_spectral_start_ledger_runs_with_the_control_grid_only_at_tier_low)
 {
@@ -1564,7 +1564,7 @@ TEST (own_spectral_start_ledger_runs_with_the_control_grid_only_at_tier_low)
     }
 }
 
-// ---- docs/plans/spectral-start.md S5: the Spectral note start is spread over the blocks at tier low --------------------------------------------------------------------------------------
+// ---- archived-doc S5: the Spectral note start is spread over the blocks at tier low --------------------------------------------------------------------------------------
 // The numbers are those of the cost model at the budget of 1700 us a block (spectral::kStartBudgetUs, fixed by the device budget sweep of 2026-11-21; the plan's first figures were for 810 us): a voice's
 // start work is 156 .. 245 us warm (mono), so 8 voices of a chord start at once (1604 us) and the others in the next quads; a tick = a control period = 32 samples = 0.7256 ms at 44.1 kHz,
 // a quad = 4 ticks = 128 samples = 2.9025 ms.
@@ -2121,7 +2121,7 @@ TEST (own_sample_loop_exit_leaves_loop_on_release)
     CHECK (d3 > -20.0);
 }
 
-// docs/plans/spectral-start-cache.md: a chord struck again (the note serials move on, so the voices start on other quarters) renders the same bits with the start cache on as with it off, and its
+// archived-doc a chord struck again (the note serials move on, so the voices start on other quarters) renders the same bits with the start cache on as with it off, and its
 // second strike makes no start frame: every (inputs, channel, frame) is answered by the cache (the engine's ledger books the same either way, so the timing is the one of the cache off).
 TEST (own_spectral_start_cache_repeated_chord_is_bit_identical_and_second_strike_hits)
 {

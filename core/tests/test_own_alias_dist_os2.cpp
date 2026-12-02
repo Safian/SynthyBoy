@@ -1,4 +1,4 @@
-// SynthyBoy - own engine tests: 2x oversampled ADAA in Distortion (docs/plans/distortion-antialiasing.md task E8).
+// SynthyBoy - own engine tests: 2x oversampled ADAA in Distortion (archived-doc task E8).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include <algorithm>

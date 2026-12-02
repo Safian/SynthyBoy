@@ -1,4 +1,4 @@
-// SynthyBoy - core tests: the event contract (WP1 of docs/ui-design/13-new-keys.md): MIDI translation, sustain pedal, note expression,
+// SynthyBoy - core tests: the event contract (WP1 of archived-doc): MIDI translation, sustain pedal, note expression,
 // note-off velocity. The engine checks run against every engine that reports kCapEventContract and assert an audible difference.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later

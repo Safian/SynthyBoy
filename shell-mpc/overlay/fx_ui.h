@@ -4,7 +4,7 @@
 // power, the trash, the rack move dropdown, the choice dropdowns, the dials, the toggles) is a native component of the host skin; this page holds the DATA behind them (FxEditorModel: the table of the effect, the live controls,
 // the geometry the skin lays out) and the native bridge (the chain, the header, the choices, the cells and the band lanes), the Q-Link groups (one per row of the effect) and the displays (ui::FxDisplay: the graph of every
 // effect the host cannot draw). One object per (page view, plugin instance). Pure: no OS headers, no threads of its own; the overlay thread calls update () / touch () / tick () / draw (), with the instance as IInstanceView.
-// Docs: docs/MPC.md "Mixer and FX UI", docs/review/fx-chain-redesign-plan.md.
+// Docs: docs/MPC.md "Mixer and FX UI", archived-doc
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
@@ -66,7 +66,7 @@ public:
 
     enum class DrawPass : uint8_t { All, LiveOnly };
 
-    // ---- the geometry of the native header and chain row (tab space + kTabY = screen; docs/review/fx-chain-redesign-plan.md 2.2: the rectangles the plugin leaves open) -----------------------------------------------
+    // ---- the geometry of the native header and chain row (tab space + kTabY = screen; archived-doc 2.2: the rectangles the plugin leaves open) -----------------------------------------------
     static constexpr int kHeaderH = 56, kChainY = 64, kChainH = 96;
     static constexpr int kTileX = 12, kTileW = 132, kTileH = 84, kTilePitch = 148, kTileTop = 6, kAddTileW = 72;
     static constexpr int kVisibleTiles = nativeui::fxchain::kVisibleSlots;

@@ -1,4 +1,4 @@
-// SynthyBoy - core/serum-import: the importer for a .SerumPreset (docs/ui-design/19-serum-preset-format.md, 13-new-keys.md 4.26).
+// SynthyBoy - core/serum-import: the importer for a .SerumPreset (archived-doc, 13-new-keys.md 4.26).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //

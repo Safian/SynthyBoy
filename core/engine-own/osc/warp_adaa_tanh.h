@@ -1,4 +1,4 @@
-// SynthyBoy - own engine: first-order ADAA kernels of the tanh family of the oscillator warps (Tube, Soft Clip, Diode 1, Asym) (docs/plans/distortion-antialiasing.md section 3.5).
+// SynthyBoy - own engine: first-order ADAA kernels of the tanh family of the oscillator warps (Tube, Soft Clip, Diode 1, Asym) (archived-doc section 3.5).
 // The antiderivative of tanh is ln cosh; ln cosh (t) = |t| - ln 2 + L (|t|) with L (s) = log1p (exp (-2 s)), so the difference of two large values is taken on the linear part (exact)
 // and on the bounded part (below 0.7) separately.
 // Copyright (C) 2026 Safian Szabolcs

@@ -1,4 +1,4 @@
-// SynthyBoy - own engine tests: the frozen reference of the reverb (docs/plans/reverb-convolve.md task T04).
+// SynthyBoy - own engine tests: the frozen reference of the reverb (archived-doc task T04).
 // fxopt_reverb_ref_matches_live_at_pin proves, while nothing has changed yet, that the copy equals the live reverb bit for bit (gate V0 then pins the checksums into kGolden and deletes this case).
 // fxopt_reverb_reference_is_original asserts the checksums against kGolden for ever after (while kGolden is empty it prints UNPINNED and passes).
 // Copyright (C) 2026 Safian Szabolcs

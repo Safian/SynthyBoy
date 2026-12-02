@@ -1,4 +1,4 @@
-// SynthyBoy - core tests: EngineCaps (docs/ui-design/13-new-keys.md 6 and 11): which bit a key of state version 3 needs.
+// SynthyBoy - core tests: EngineCaps (archived-doc 6 and 11): which bit a key of state version 3 needs.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 

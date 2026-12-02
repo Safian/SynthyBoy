@@ -1,4 +1,4 @@
-// SynthyBoy - core: the additive `content` section of the state / preset document (state version 3), docs/ui-design/13-new-keys.md 5.
+// SynthyBoy - core: the additive `content` section of the state / preset document (state version 3), archived-doc 5.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
@@ -73,7 +73,7 @@ struct ContentInstrument
     int zones = 0;
 };
 
-/** Point modulation of a custom LFO point (G65): a modulation source key of docs/ui-design/13-new-keys.md section 2 and an amount. */
+/** Point modulation of a custom LFO point (G65): a modulation source key of archived-doc section 2 and an amount. */
 struct ContentModRef
 {
     bool present = false;
@@ -162,7 +162,7 @@ struct StateContent
     std::vector<ContentRemap> spectralFilters;
     std::vector<ContentInstrument> instruments;
     std::vector<ContentModCurve> modCurves;
-    /** The names of the eight macros (docs/ui-design/macro-names.md): "" = the default name "Macro n". A stored name is always in the form sanitizeMacroName makes of it
+    /** The names of the eight macros (archived-doc): "" = the default name "Macro n". A stored name is always in the form sanitizeMacroName makes of it
         (the loader and the writer both clean it), never equal to the default of its own macro. The member of the document is `content.macro_names`. */
     std::string macroNames[kNumMacros];
 

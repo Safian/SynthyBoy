@@ -1,4 +1,4 @@
-// SynthyBoy - core tests: the state text (docs/ui-design/13-new-keys.md 5 and 10): round trips of all keys,
+// SynthyBoy - core tests: the state text (archived-doc 5 and 10): round trips of all keys,
 // the additive `content` section (round trip, rejection, fuzz), presets with content, the factory presets.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later

@@ -1,4 +1,4 @@
-// SynthyBoy - own engine tests: the ADAA kernels of the tanh family warps (docs/plans/distortion-antialiasing.md task W1).
+// SynthyBoy - own engine tests: the ADAA kernels of the tanh family warps (archived-doc task W1).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include <cmath>

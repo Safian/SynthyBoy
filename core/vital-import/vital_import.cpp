@@ -1,4 +1,4 @@
-// SynthyBoy - core: Vital preset (.vital) importer (docs/ui-design/11-vital-preset-import.md).
+// SynthyBoy - core: Vital preset (.vital) importer (archived-doc).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //

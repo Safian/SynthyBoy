@@ -1,4 +1,4 @@
-// SynthyBoy - core/fx-extra-b: real input FFT on top of Radix2FFT (docs/plans/reverb-convolve.md section 3.4.3).
+// SynthyBoy - core/fx-extra-b: real input FFT on top of Radix2FFT (archived-doc section 3.4.3).
 // A real transform of n points is a complex transform of n/2 points (the even samples as the real part, the odd samples as the imaginary part) plus one untangling pass; the output is the
 // n/2 + 1 independent bins. About 2.2 times fewer operations than the complex transform of the zero padded input.
 // Copyright (C) 2026 Safian Szabolcs

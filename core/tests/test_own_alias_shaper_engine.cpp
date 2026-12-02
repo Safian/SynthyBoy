@@ -1,4 +1,4 @@
-// SynthyBoy - own engine tests: X-Shaper transfer curves handed from content to Distortion in engine (docs/plans/distortion-antialiasing.md task X3).
+// SynthyBoy - own engine tests: X-Shaper transfer curves handed from content to Distortion in engine (archived-doc task X3).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include <algorithm>

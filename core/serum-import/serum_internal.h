@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// docs/ui-design/19-serum-preset-format.md describes the container; everything here is bounded, allocation-checked and never throws.
+// archived-doc describes the container; everything here is bounded, allocation-checked and never throws.
 #pragma once
 
 #include <cstddef>

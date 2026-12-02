@@ -180,7 +180,7 @@ TEST (process_does_not_allocate_while_patches_change)
     }
 }
 
-// WP1 to WP3 (docs/ui-design/13-new-keys.md): the new events (sustain pedal, note expression, release velocity), the host transport, the content
+// WP1 to WP3 (archived-doc): the new events (sustain pedal, note expression, release velocity), the host transport, the content
 // (custom LFO shapes with point modulation, velocity / note curves, a user tuning), an MTS-ESP style tuning source and every new key at random
 // values (aux sources, LFO options, beat units, scale, MPE, oscillator mapping) must not allocate in process() either. setContent () itself runs
 // on the "message thread" (allocation allowed, not counted).

@@ -1,4 +1,4 @@
-// SynthyBoy - own engine tests: the helpers of the effect optimisation tests (docs/plans/reverb-convolve.md task T02).
+// SynthyBoy - own engine tests: the helpers of the effect optimisation tests (archived-doc task T02).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include <cmath>

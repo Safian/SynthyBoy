@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// The expected grant ticks are those of the cost model of docs/plans/spectral-start.md section 3.4 (89 us a frame, 67 us a shaping) at the
+// The expected grant ticks are those of the cost model of archived-doc section 3.4 (89 us a frame, 67 us a shaping) at the
 // budget of 1700 us a block that the device budget sweep of 2026-11-21 fixed (.hw-local/mpc-perf/noteon-burst/budget-sweep-results.md); a loop over the pattern table
 // (a python port of StartLedger::request / beginTick / cancelSerial, checked against the old budget of 2400 first) gave them, the engine is not involved. Tick = one control period (32 samples), quad = 4 ticks = one 128 frame host block.
 

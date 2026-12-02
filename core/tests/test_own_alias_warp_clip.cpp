@@ -1,4 +1,4 @@
-// SynthyBoy - own engine tests: the ADAA kernels of the clip family warps and Quantize (docs/plans/distortion-antialiasing.md task W0).
+// SynthyBoy - own engine tests: the ADAA kernels of the clip family warps and Quantize (archived-doc task W0).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include <cmath>

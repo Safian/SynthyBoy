@@ -113,7 +113,7 @@ struct ModelTypes {
   FilterType types[12];
 };
 
-// docs/ui-design/13-new-keys.md 4.11 & 4.21: the model of the table (8 + index) -> the types of its styles
+// archived-doc 4.11 & 4.21: the model of the table (8 + index) -> the types of its styles
 const ModelTypes kModels[19] = {
   { 12, { FilterType::LH, FilterType::LB, FilterType::LP, FilterType::LN, FilterType::HB, FilterType::HP, FilterType::HN, FilterType::BP,
           FilterType::BN, FilterType::PP, FilterType::PN, FilterType::NN } },                                          // 8  Multi SVF

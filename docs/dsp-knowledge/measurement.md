@@ -34,7 +34,7 @@
 
 ## Overlay thread split on the Key 61 (2026-11-21)
 
-- Measured with an instrumented package (CPU scope timer per section, overhead about 0.25 pt of a core): the sb-overlay thread costs 5.4-9.7 % of one core, the helper 5-7 %; the FFT is 40 % of the thread on Macros (2.7 pt of a core), 0 elsewhere; `view.update` + `describe` are 45-88 % of the thread; about 83 % of a Macros / FX picture's wall time is `glFinish` (GPU-bound). The full table: `docs/plans/overlay-static-anim-layers.md` ('Measured baseline').
+- Measured with an instrumented package (CPU scope timer per section, overhead about 0.25 pt of a core): the sb-overlay thread costs 5.4-9.7 % of one core, the helper 5-7 %; the FFT is 40 % of the thread on Macros (2.7 pt of a core), 0 elsewhere; `view.update` + `describe` are 45-88 % of the thread; about 83 % of a Macros / FX picture's wall time is `glFinish` (GPU-bound). The full table: archived-doc ('Measured baseline').
 - A GPU-compute FFT is not worth it: it would save at most 2.7 pt of a core and adds driver CPU and latency.
 
 

@@ -1,4 +1,4 @@
-// SynthyBoy - core: the user content library (WP-01, docs/ui-design/13-new-keys.md 4.25).
+// SynthyBoy - core: the user content library (WP-01, archived-doc 4.25).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //

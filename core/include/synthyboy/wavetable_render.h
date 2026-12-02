@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// docs/ui-design/11-vital-preset-import.md 1.3.1 and Annex A.5 (approved: docs/ui-design/12-decisions.md Q31). Written from the
+// archived-doc 1.3.1 and Annex A.5 (approved: archived-doc Q31). Written from the
 // procedure of that design only; nothing is taken from the imported modern wavetable synth sources. Where the design does not define a behaviour the
 // code carries a "// SPEC-GAP:" comment (list: grep SPEC-GAP core/). No I/O, no globals.
 #pragma once

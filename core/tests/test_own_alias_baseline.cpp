@@ -1,6 +1,6 @@
-// SynthyBoy - own engine tests: the aliasing baseline recorder (docs/plans/distortion-antialiasing.md task A2, sections 2 M-A and M-B).
+// SynthyBoy - own engine tests: the aliasing baseline recorder (archived-doc task A2, sections 2 M-A and M-B).
 // It prints the aliasing level of the distortion effect and of rendered notes with the legacy path (aa::kAll) and asserts only that the meter works. The build worker runs it once on the
-// unchanged tree and once after the last batch and stores both outputs in docs/plans/distortion-antialiasing-baseline.txt.
+// unchanged tree and once after the last batch and stores both outputs in archived-doc
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include <algorithm>

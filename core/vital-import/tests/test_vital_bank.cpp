@@ -1,4 +1,4 @@
-// SynthyBoy - tests of the zip reader and of the batch / .vitalbank import (docs/ui-design/11-vital-preset-import.md 2.6, Q5).
+// SynthyBoy - tests of the zip reader and of the batch / .vitalbank import (archived-doc 2.6, Q5).
 // The archives are built in the test (stored and deflate entries); one deflate stream was made by zlib (dynamic Huffman blocks). The real
 // bank in tests/vital-presets/ (gitignored) is optional.
 // Copyright (C) 2026 Safian Szabolcs

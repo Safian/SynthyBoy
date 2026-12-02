@@ -1,4 +1,4 @@
-// SynthyBoy - own engine: first-order antiderivative anti-aliasing (ADAA) of the distortion laws (docs/plans/distortion-antialiasing.md sections 3.0 and 3.2).
+// SynthyBoy - own engine: first-order antiderivative anti-aliasing (ADAA) of the distortion laws (archived-doc sections 3.0 and 3.2).
 // For a memoryless law f with the antiderivative F the output is the average of f over the straight line between two input samples, (F (a) - F (b)) / (a - b), and f of the
 // midpoint when the two samples are closer than kEps. F is split into a piecewise linear part Lin (exact in float for neighbouring samples) and a bounded part Bnd, so that the
 // difference of two large values does not lose precision. The formulas are derived in the plan from public texts (Parker, Zavalishin, Le Bivic 2016; Bilbao et al. 2017).

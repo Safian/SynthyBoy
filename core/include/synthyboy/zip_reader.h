@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // Reads the archive from bytes the host handed over (no I/O, no globals, no threads, never throws). Made for .vitalbank (a zip of
-// .vital files, docs/ui-design/11-vital-preset-import.md Q5) but generic. What it supports: the central directory, method 0 (stored)
+// .vital files, archived-doc Q5) but generic. What it supports: the central directory, method 0 (stored)
 // and 8 (deflate), CRC-32 checked on every extraction. What it refuses (ZipStatus::unsupported): encryption, zip64, other methods,
 // multi-disk archives. Bomb limits: entry count, size of one entry, sum of all declared sizes; an entry is inflated into a buffer of
 // exactly its declared size and the stream must end there, so the output can never exceed what the limits allowed.
@@ -32,7 +32,7 @@ const char* zipStatusName (ZipStatus status) noexcept;
 
 struct ZipLimits
 {
-    size_t maxEntries = 5000;                 // docs/ui-design/11 section 2.6: at most 5000 files per batch
+    size_t maxEntries = 5000;                 // archived-doc section 2.6: at most 5000 files per batch
     size_t maxEntryBytes = 32u << 20;         // one entry, uncompressed (VitalImportLimits::maxFileBytes)
     size_t maxTotalBytes = 1024u << 20;       // all entries, uncompressed, as declared
     size_t maxNameBytes = 1024;

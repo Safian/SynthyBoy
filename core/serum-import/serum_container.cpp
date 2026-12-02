@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// docs/ui-design/19-serum-preset-format.md. Layout: "XferJson\0", uint64 LE header length N, N bytes of JSON (a trailing NUL is part of N in the old
+// archived-doc Layout: "XferJson\0", uint64 LE header length N, N bytes of JSON (a trailing NUL is part of N in the old
 // files), uint32 LE size of the decoded body, uint32 LE format (2 = zstd + CBOR, 0 = zlib + UBJSON), then the compressed body.
 #include <algorithm>
 #include <cmath>

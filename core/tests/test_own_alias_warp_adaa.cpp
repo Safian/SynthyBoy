@@ -1,4 +1,4 @@
-// SynthyBoy - own engine tests: the ADAA of the sample-domain oscillator warps (docs/plans/distortion-antialiasing.md task O2, dispatcher in warp_adaa.h and WtOsc::sampleAt in wt_osc.h).
+// SynthyBoy - own engine tests: the ADAA of the sample-domain oscillator warps (archived-doc task O2, dispatcher in warp_adaa.h and WtOsc::sampleAt in wt_osc.h).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include <algorithm>
