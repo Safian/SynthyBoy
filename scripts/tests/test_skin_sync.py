@@ -280,6 +280,18 @@ class TestSkinSync(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0, name)
             self.assertIn(name, result.stdout)
 
+    def test_changed_active_text_pictures_fail(self):
+        from PIL import Image
+        for name in ("active_text_on.png", "active_text_off.png"):
+            skin = Path(self.tmp.name) / name
+            shutil.copytree(REPO_ROOT / "skin", skin)
+            image = Image.open(skin / name).convert("RGBA")
+            image.putpixel((0, 0), (1, 2, 3, 255))
+            image.save(skin / name)
+            result = run("--skin-dir", str(skin))
+            self.assertNotEqual(result.returncode, 0, name)
+            self.assertIn(name, result.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

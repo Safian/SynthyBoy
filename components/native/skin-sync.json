@@ -182,6 +182,14 @@
       ],
       "target": "skin/defs_common.json",
       "transform": "retitle_popups"
+    },
+    {
+      "name": "active_text",
+      "module": "components.native.active_text.active_text",
+      "builders": [
+        "build_skin_definitions"
+      ],
+      "target": "skin/defs_common.json"
     }
   ]
 }
