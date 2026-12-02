@@ -136,9 +136,13 @@ public:
             dropGesture();
             modsDirty_ = true;
             macroInit_ = false;
+            historyHead_ = 0;
+            historyCount_ = 0;
+            lastSampleMs_ = -1.0;
         }
         presetGeneration_ = generation;
         presetSeen_ = true;
+        recordMacroHistory (inst, nowMs);
         const bool nativeTargets = nativeControls_ && inst.nativeMacroTargetsSupported();
         const bool nativeRoot = nativeTargets && stack.depth() == 1;
         inst.publishNativeMacroTargets (nativeRoot);
@@ -227,10 +231,12 @@ public:
         drawNativeMarkerCovers (sb, "macros");
     }
 
-    /** The picture: only the Q frame of the active row of the targets page (ModRowsPage::draw); the cards, the title, the rows and the rename keyboard are native cells of the skin. */
+    /** The picture: the live macro movement curve graph on the root page, or the Q frame of the active row of the targets page (ModRowsPage::draw). */
     void draw (gpu::SceneBuilder& sb) const
     {
-        if (pageTop_ == kPageTargets)
+        if (pageTop_ == 0)
+            drawMacroGraph (sb);
+        else if (pageTop_ == kPageTargets)
             targets_.draw (sb);
     }
 
@@ -660,6 +666,74 @@ private:
         }
     }
 
+    void recordMacroHistory (IInstanceView& inst, double nowMs)
+    {
+        if (lastSampleMs_ >= 0.0 && (nowMs - lastSampleMs_) < kSampleIntervalMs)
+            return;
+        lastSampleMs_ = nowMs;
+        for (int m = 0; m < kNumMacros; ++m)
+        {
+            const float v = (macroParams_[m] >= 0) ? inst.param (macroParams_[m]) : 0.0f;
+            history_[m][static_cast<size_t> (historyHead_)] = std::clamp (v, 0.0f, 1.0f);
+        }
+        historyHead_ = (historyHead_ + 1) % kHistoryLen;
+        if (historyCount_ < kHistoryLen)
+            ++historyCount_;
+    }
+
+    void drawMacroGraph (gpu::SceneBuilder& sb) const
+    {
+        const ui::Rect r { 8, kTabY + 56, 1264, 214 };
+        ui::Cell cell (sb, r, 0);
+        const float x0 = static_cast<float> (r.x);
+        const float y0 = static_cast<float> (r.y);
+        const float x1 = static_cast<float> (r.x + r.w);
+        const float y1 = static_cast<float> (r.y + r.h);
+        sb.rect (x0, y0, x1, y1, 0xff0d1222u);
+        sb.line (x0, y0, x1, y0, 1.0f, 0xff1e2942u);
+        sb.line (x0, y1, x1, y1, 1.0f, 0xff1e2942u);
+        sb.line (x0, y0, x0, y1, 1.0f, 0xff1e2942u);
+        sb.line (x1, y0, x1, y1, 1.0f, 0xff1e2942u);
+
+        const int padX = 8;
+        const int padY = 10;
+        const float gx = static_cast<float> (r.x + padX);
+        const float gy = static_cast<float> (r.y + padY);
+        const float gw = static_cast<float> (r.w - 2 * padX);
+        const float gh = static_cast<float> (r.h - 2 * padY);
+
+        for (int g = 0; g <= 2; ++g)
+        {
+            const float y = gy + gh * (static_cast<float> (g) * 0.5f);
+            sb.line (gx, y, gx + gw, y, 1.0f, 0x334a5aa8u);
+        }
+
+        if (historyCount_ < 2)
+            return;
+
+        static constexpr uint32_t kColors[kNumMacros] = {
+            0xff4ecdc4u, 0xffff6b6bu, 0xffffe66du, 0xffa8e6cfu,
+            0xff74b9ffu, 0xffa29bfeu, 0xfffd79a8u, 0xfffdcb6eu
+        };
+
+        const int start = (historyCount_ < kHistoryLen) ? 0 : historyHead_;
+        const float dx = gw / static_cast<float> (kHistoryLen - 1);
+        for (int m = 0; m < kNumMacros; ++m)
+        {
+            float prevX = gx;
+            float prevY = gy + gh * (1.0f - history_[m][static_cast<size_t> (start)]);
+            for (int i = 1; i < historyCount_; ++i)
+            {
+                const int idx = (start + i) % kHistoryLen;
+                const float curX = gx + static_cast<float> (i) * dx;
+                const float curY = gy + gh * (1.0f - history_[m][static_cast<size_t> (idx)]);
+                sb.line (prevX, prevY, curX, curY, 2.0f, kColors[m]);
+                prevX = curX;
+                prevY = curY;
+            }
+        }
+    }
+
     int w_ = kCanvasW, h_ = kCanvasH;
     int pageTop_ = 0, underList_ = 0, listGroup_ = -1, targetMacro_ = 0, targetsPageIndex_ = 0, bank_ = 0;
     int macroParams_[kNumMacros] = { -1, -1, -1, -1, -1, -1, -1, -1 };
@@ -688,6 +762,12 @@ private:
     bool macroInit_ = false;
     unsigned long lastQWriteCount_ = 0;
     float prevMacroVal_[kNumMacros] = {};
+    static constexpr int kHistoryLen = 128;
+    static constexpr double kSampleIntervalMs = 33.0;
+    std::array<std::array<float, kHistoryLen>, kNumMacros> history_ {};
+    int historyHead_ = 0;
+    int historyCount_ = 0;
+    double lastSampleMs_ = -1.0;
 };
 
 }} // namespace synthyboy_mpc::overlay
