@@ -17,7 +17,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 ## B00 — List UI v2 and owner decisions (code and decisions)
 - [ ] T-207 [DEVICE] XL `SCREEN` Q-Link OLEDs show `FX cell` / `MIXER HOLD` instead of plugin Q-Link parameters (`q_knob_1..16` are published by the plugin and `Q-Links.json` works on Key 61; Drum track OLEDs work on XL; check XL `37 > 32` tabs / `Q-Links.json` / XL host disassembly with `mpc-expert`). Done = XL `SCREEN` Q-Links display and control plugin Q-Link targets.
-- [ ] T-206 [DEVICE] Device check of list v2 (code merged; `9d9fa2e8` + `8aae7437e` verified 2026-12-02 on BOTH XL and Key 61: `Mod` row 0 `SELECT SOURCE` opens populated with `NONE`, `ENVELOPES`, `LFOS`, `MACROS`, `PLAYER`, `SOUND`, and tapping `NONE` (row 0) clears the slot and closes cleanly; Key 61 2026-12-02: FX Distortion type list, LFO 1 `WAVEFORM` + `MODE`, RND 1 `STYLE` all open/apply/close; XL 2026-12-02: `LFO 1` header `WAVEFORM` opens/applies/closes; open: 250 ms opening guard, Play/Osc/Env/Filter/Macro/40 slots): on XL and Key 61 open lists on Play/Osc/Env/Filter/Macro/Mod/FX pages, tap a leaf (applies, closes), the 250 ms opening guard does not eat the opener's second press event, 40 slots keep the generic title (macro targets 3402..3411, 32 FX rack slots). Done = verified on both devices.
+- [ ] T-206 [DEVICE] Device check of list v2 (code merged; `9d9fa2e8` + `8aae7437e` verified 2026-12-02 on BOTH XL and Key 61: `Mod` row 0 `SELECT SOURCE` opens populated with `NONE`, `ENVELOPES`, `LFOS`, `MACROS`, `PLAYER`, `SOUND`, and tapping `NONE` (row 0) clears the slot and closes cleanly; Key 61 2026-12-02: FX Distortion type list, LFO 1 `WAVEFORM` + `MODE`, RND 1 `STYLE` all open/apply/close; XL 2026-12-02: `LFO 1` header `WAVEFORM` opens/applies/closes, BUT `Filter 1` `MODEL` (`xtouch tap 420 145`) opened with empty rows (`xl-filter1-model-open.png`); open: fix `Filter 1` `MODEL` empty rows on XL, 250 ms opening guard, Play/Osc/Env/Macro/40 slots): on XL and Key 61 open lists on Play/Osc/Env/Filter/Macro/Mod/FX pages, tap a leaf (applies, closes), the 250 ms opening guard does not eat the opener's second press event, 40 slots keep the generic title (macro targets 3402..3411, 32 FX rack slots). Done = verified on both devices.
 
 - [ ] T-002 Általános `SELECT` popup marad az Osc részletes menükre (3402..3411), az FX panel választóira (3033..3045), a megosztott Add listára (3454), a Play Env/LFO választóra, az Osc LOAD listákra; a filter MODEL/STYLE rögzített szavakat használ. Kész = oldalankénti nyitó-változat vagy mért döntés.
 - [ ] T-003 A 4,49 MB-os skin betöltési ideje (XL és Key 61), és a `WithName[...]` címek szóközzel/számmal (csak TYPE, SOURCE, LFO SHAPE, ADD EFFECT igazolt). Kész = mért számok a `docs/measurements/measurements.csv`-ben.
@@ -67,7 +67,6 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 ## B06 — Mod: code
 
 - [ ] T-052 Device check of the Mod live modulation dot (code in: 7 read-only handles 4074..4080, 16 px `Indicator`): Key 61 + XL benchmark of the 7 extra reported handles, dot position vs scroll layout/scrollbar, look. Done = measured row in `measurements.csv`, dot verified on both devices.
-- [ ] T-054 Owner decided (2026-12-02): the upper Macros area emptied by the Spectrum removal gets BOTH: the macro cards become larger AND a graph of the macro movement (the curve of the macro values over time, drawn from the real macro values) fills the freed space. Design a mock first (components/native generator + skin; the graph is plugin-drawn only if it cannot be native), then implement. Done = the page shows bigger cards and the macro graph on both devices.
 - [ ] T-055 Measure audio-rate mod-matrix cost on Key 61 (`tier_bench`), then implement audio-rate pitch/cutoff modulation on XL.
 
 ## B07 — Play: code
@@ -100,19 +99,16 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 ## B10 — docs/tests: code
 
 - [ ] T-083 Review the 40 unverified limits in `.archive/` copy of `SELF-IMPOSED-LIMITS-2026-11-28.md` sec 1 (`0f64aaaf2`) and replace guesses with measured/SDK limits or delete them.
-- [ ] T-084 [DEVICE] Update `docs/screens/macros.jpg` (`SYNTHYBOY_MPC_SPECTRUM` guards removed & `accept.sh` green `24e85455`).
-- [ ] T-085 Refresh stale hardware screenshots in `docs/screens/` (`master.jpg`/`voice.jpg` synthetic `6303a2f5b`, `macros.jpg` `9aa85d4e1`, `env.jpg` `847aaf1ea`, `filter/mod/mixer` `63015e5f1`), update `scripts/screen-catalog.json` (`fx` no longer synthetic `0f7039780`), and sync `docs/ui-components/kepes-katalogus.html`.
+- [ ] T-085 Sync `scripts/screen-catalog.json` (`fx` no longer synthetic `0f7039780`) and `docs/ui-components/kepes-katalogus.html` (`docs/screens/{macros,master,voice,env,filter,mod,mixer}.jpg` refreshed from XL hardware captures 2026-12-02).
 - [ ] T-086 Owner decision/posting on factual corrections for Andy's vlog comment (`2026-11-28`).
 - [ ] T-087 Post-1.0 backlog (`param lock`, `MIDI learn`, high-res wavetable, RR voice priority, per-env start point, wavetable-to-noise): triage after release.
 - [ ] T-088 Clean up tests per `docs/dsp-knowledge/test-overlap-report.md`: share one render pass between `output_stage_presets` and `preset_sanity`, compile `test_main.cpp` once as object library, and trim 11–20 s quick runs.
 - [ ] T-089 Fix `fxopt_vintage_speed` (`core/tests/test_fxopt_reverb_vintage.cpp:33`) on x86 using per-platform bounds or instruction counts (`docs/dsp-knowledge/testing.md:187-201`).
 - [ ] T-090 Audit/close remaining unchecked items in legacy `.hw-local/TODO-MPC.md` (`Envelope Quadratic`, `G3/G5/G9`, `MPCe`, `pad LED`, `auto rec`, 1:1 preset sample, Open MPC catalog).
-- [ ] T-092 Complete pre-public-snapshot release audit: asset provenance & `THIRD_PARTY.md` licenses (`A19`), PII/internal cleanup, `docs/NAMING.md` (`A18`), git author, CI, branch protection, `CONTRIBUTING`.
+- [ ] T-092 Complete pre-public-snapshot release audit (`README.md`/`THIRD_PARTY.md`/`docs/usermanual/` PII, internal-path & brand audit clean `2bd9dae3`): asset provenance & `THIRD_PARTY.md` licenses (`A19`), `docs/NAMING.md` (`A18`), git author, CI, branch protection, `CONTRIBUTING`.
 - [ ] T-093 Post-release tasks on owner go-ahead: catalog listing with release shot & tag, Open MPC PR, community post (checklist C3–C8).
 - [ ] T-094 Align bench `libm` with shipping plugin and evaluate disabling exceptions/RTTI in DSP library CMake targets (`CMakeLists.txt`, `core/CMakeLists.txt`).
 - [ ] T-095 Open and summarize remaining sources in `docs/dsp-knowledge/sources.md:124` (BLAMP paper, Bencina, Dattorro Part 2, ARM Cortex-A17 timing) and migrate verified plan facts.
-- [ ] T-097 Enable/configure GitHub Issues policy and add feedback link/policy to `README.md:1-93`.
-- [ ] T-098 Replace or delete stale references to `.archive/`-moved paths (`docs/{plans,review,ui-design,screens/old}/`, `OWNER-FEEDBACK.md`) still present in 159 non-`TODO`/`!.archive` files.
 - [ ] T-099 Decide whether `docs/release/` moves to `.archive/`, updating `scripts/tests/test_docs_release.py` and `shell-mpc/accept.sh` if moved.
 - [ ] T-100 Decide archive vs keep for `docs/perf/`, `docs/ui-map/`, `docs/community/`, and `docs/wavetable-recipe-prompt.md` (`files_to_one.command` already absent).
 
@@ -121,12 +117,11 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 - [ ] T-111 Measure and reduce `audioMasterUpdateDisplay` multi-second Key 61 stalls (investigate direct Q-Link binding, skipping name updates, or faster `dispatcher` replies alongside host parameter compaction).
 - [ ] T-113 Test `numPrograms = 1` on Key 61 (`synthyboy_mpc.cpp:252`) to determine if host builds two-level grouped `PRESET` list from `.xpl` filenames (`docs/dsp-knowledge/skin-host-behaviour.md:139`).
 - [ ] T-116 Identify raw measurement lines behind XL `"2/3"` edited vs factory read (`-17.3 dB` vs `-13.6 dB`).
-- [ ] T-117 Add visible host-UI error banner/state when overlay layer fails (`synthyboy_mpc.cpp`) and verify `README`/`INSTALL`/UI docs match accepted package.
 - [ ] T-118 Profile/test GPU helper `mediump` fragment shaders (`fp16`), atomic `IN_FENCE_FD` replacing `glFinish`, and 100 vs 600 MHz fill-rate bottleneck.
 - [ ] T-119 Implement & measure static-vs-animated display layer split (drawing only animated curve rects per frame) on Key 61 + XL.
-- [ ] T-121 Apply page-load node reductions on LFO (`36` `lfoNativePickTarget`, `defs_lfo.json:11890`) & Filter (`20` `filterNativeStyle`, `defs_filter.json:1448`), keep Mixer Solo/Mute visual across `leftTab` (`mixer_ui.h:242`), verify Key 61 Osc Detail (`<= 0.65 s`), and re-measure settle/trailing-edge timings post-`e3ba773ad`.
+- [ ] T-121 [DEVICE] Verify Key 61 Osc Detail (`<= 0.65 s`) and re-measure settle/trailing-edge timings post-`e3ba773ad` (LFO `36` & Filter `20` node reductions + Mixer `leftTab` merged `7cbf2dfe`, 15/15 skin tests + `views_host: OK`).
 - [ ] T-122 Update Key 61 `mtouch` latency script (`runlat.py`) to tap body controls after `cb7bd5b1` and re-run.
-- [ ] T-125 Benchmark & fix overlay curve startup lag & sleep/wake disappearance: test static host-plane curve fallback and wake rebuild speed A/B/A on XL + Key 61 (`measurements.csv`, `mpc-display.md`).
+- [ ] T-125 [DEVICE] Benchmark & test sleep/wake plane recovery on XL + Key 61 (`measurements.csv`, `mpc-display.md`; fast wake plane/FB re-acquire merged `96fc89d6`, `display_host: OK`).
 
 ## B12 — FX: device session
 
@@ -222,7 +217,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 - [ ] T-192 Test `2–4` simultaneous SynthyBoy tracks on Key 61 (verify multi-track Spectral start spike, 4th-track RAM, and plugin-list scroll crash).
 - [ ] T-193 Measure `page_faults` on Key 61 `startbudget` runs to decide whether `mlock` is needed.
 - [ ] T-194 Capture final release hero screenshots on Key 61 and XL (`docs/release/`, owner selects).
-- [ ] T-195 Build official RC `armv7` & `aarch64` zips via Open MPC `release.py`, compute SHA-256, install from ZIP onto Key 61 + XL, verify CPU, and write matching `tested.json`.
+- [ ] T-195 [DEVICE] Test clean ZIP installs onto Key 61 + XL, verify CPU, and write `tested.json` (RC zips built for `3f52792b` in `.hw-local/mpc-builds/rc-3f52792b/`: `armv7` sha256 `3eb58e4b5065584a5b71090af45bd975c74cd95ac76cb374b5085acba79bec4e`, `aarch64` sha256 `0742145f94b80a484715dcd407be3e5f8a67f9c5e3084a7de254839040349f10`).
 - [ ] T-196 Measure GPU helper `EGL_KHR_partial_update` `M1–M5` (`shell-mpc/overlay/gpu-helper/main.cpp:2116-2142`) on Key 61 + XL, log to `docs/MPC.md`, and drop 300 MHz min-freq boost if `< 14 ms` without it.
 - [ ] T-197 Benchmark generic ARMv7 vs Cortex-A17 tuned + `-fno-math-errno` + LTO A/B/A on Key 61 and verify identical renders.
 - [ ] T-198 Run Key 61 batch preset-load audio continuity & tap-to-first-note latency check (spinlock already removed in `shell-mpc/event_inbox.h:1-73`).
