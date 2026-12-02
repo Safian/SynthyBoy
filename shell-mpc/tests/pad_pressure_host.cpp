@@ -3,15 +3,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // Usage: pad_pressure_host <plugin library> <own> [off] [DISPLAY_PARAMS] [overlay]
-//   DISPLAY_PARAMS: the display parameters between the engine's list and the pad pressure parameters (default 36 = 4 LFO cursors + 32 spectrum columns; 0 = LFO_LIVE=OFF).
-//   The plugin must be built with SYNTHYBOY_MPC_PAD_PRESSURE=ON and SYNTHYBOY_MPC_LFO_LIVE / SPECTRUM as in the default of the shell (the two parameters are the last two of the list).
-//   overlay: the overlay is always built in: the overlay parameters follow the two pad pressure parameters (their indexes do not move).
+//   DISPLAY_PARAMS: the display parameters between the legacy engine block and the pad pressure parameters (default hm::kLegacyLiveCount = 4 LFO cursors; 0 = LFO_LIVE=OFF).
+//   The plugin must be built with SYNTHYBOY_MPC_PAD_PRESSURE=ON and SYNTHYBOY_MPC_LFO_LIVE as in the default of the shell (the two parameters are the last two before Overlay Instance).
+//   overlay: the overlay is always built in: Overlay Instance, Play, Q, native UI, and the appended engine tail follow the two pad pressure parameters.
 //   own:   the own engine (the engine of the MPC package): the pressure of a note opens Filter 1 (checked on the audio).
 //   off:   a build with SYNTHYBOY_MPC_PAD_PRESSURE=OFF: nothing after the display parameters, no member in the chunk.
 // Also checks the pure functions of pad_pressure.h. Links the core (paramCount, parameter table). Run the TSan build too.
+#include "host_param_map.h"
 #include "mpc_vst2_abi.h"
 #include "native_ui_params.h"
 #include "pad_pressure.h"
+#include "play_params.h"
+#include "q_router.h"
 #include "synthyboy/modulation.h"
 #include "synthyboy/params.h"
 
@@ -71,7 +74,10 @@ static void setEngineParam (AEffect* e, const char* key, float plain)
 {
     const synthyboy::ParamInfo* info = synthyboy::findParamByKey (key);
     if (info == nullptr) { std::printf ("FAIL  no parameter %s\n", key); ++fails; return; }
-    e->setParameter (e, static_cast<VstInt32> (info - synthyboy::paramTable()), synthyboy::toNormalised (*info, plain));
+    const int eng = static_cast<int> (info - synthyboy::paramTable());
+    const int host = synthyboy_mpc::hostmap::engineToHost (eng);
+    if (host < 0) { std::printf ("FAIL  no host parameter %s\n", key); ++fails; return; }
+    e->setParameter (e, host, synthyboy::toNormalised (*info, plain));
 }
 
 /** Holds key 60 for ~1.2 s with a poly aftertouch message of `pressure` in every block (256 frames at 44.1 kHz = about 172 a second, the rate of the pad). Returns the brightness
@@ -123,10 +129,11 @@ int main (int argc, char** argv)
         if (std::string (argv[i]) == "overlay") overlay = true;
         else rest.emplace_back (argv[i]);
     }
+    namespace hm = synthyboy_mpc::hostmap;
     const bool off = ! rest.empty() && rest[0] == "off";
     const size_t dpos = off ? 1 : 0;
-    const int display = rest.size() > dpos ? std::atoi (rest[dpos].c_str()) : 36;
-    const int ovl = overlay ? 1 + 27 + 16 + synthyboy_mpc::nativeui::kCount : 0;
+    const int display = rest.size() > dpos ? std::atoi (rest[dpos].c_str()) : hm::kLegacyLiveCount;
+    const int ovl = overlay ? 1 + synthyboy_mpc::play::kParams + synthyboy_mpc::QRouter::kCount + synthyboy_mpc::nativeui::kCount + hm::instance().tailCount : 0;
 
     // ---- the pure functions and locale-independence
     {
@@ -175,7 +182,7 @@ int main (int argc, char** argv)
     void* lib = dlopen (argv[1], RTLD_NOW | RTLD_LOCAL);
     if (! lib) { std::fprintf (stderr, "dlopen: %s\n", dlerror()); return 2; }
     AEffect* e = make (lib);
-    const int n = static_cast<int> (synthyboy::paramCount());
+    const int n = hm::kLegacyEngineHostCount;
     const int pp = n + display;   // "Pad Pressure"; "Pad Pressure Amount" follows
 
     const std::string initial = getChunk (e);
@@ -192,9 +199,9 @@ int main (int argc, char** argv)
     }
 
     // ---- the list: the display parameters keep their places, the two pad pressure parameters follow them
-    check (e->numParams == pp + 2 + ovl, "numParams is the engine's count + the display parameters (4 cursors, 32 spectrum columns) + 2 (+ overlay parameters)");
+    check (e->numParams == pp + 2 + ovl, "numParams is the legacy engine block + the display parameters (4 cursors) + 2 (+ overlay parameters and engine tail)");
     check (display == 0 || (text (e, effGetParamName, n) == "LFO 1 Cursor" && text (e, effGetParamName, n + 3) == "LFO 4 Cursor"
-           && (display == 4 || (text (e, effGetParamName, n + 4) == "Spectrum 1" && text (e, effGetParamName, pp - 1) == "Spectrum 32"))), "the cursors and the spectrum columns keep their places");
+           && (display == 4 || (text (e, effGetParamName, n + 4) == "Spectrum 1" && text (e, effGetParamName, pp - 1) == "Spectrum 32"))), "the cursors keep their places");
     bool ok[3] = {};
     check (text (e, effGetParamName, pp, ok) == "Pad Pressure" && text (e, effGetParamName, pp + 1, ok + 1) == "Pad Pressure Amount" && ok[0] && ok[1], "names");
     if (overlay)
