@@ -852,7 +852,7 @@ struct PluginInstance
         {
             const std::lock_guard<std::mutex> owner (inst.choiceListMutex);
             if (inst.choiceListOpen.load (std::memory_order_relaxed))
-                return;   // a native choice list owns the flags (choiceListPublish)
+                return;   // a native choice list owns the flags (ChoiceList::publishSession)
             inst.publishListState (state);
         }
         void setNativeNoteMask (bool shown, const nativeui::FxCell* fields) noexcept override

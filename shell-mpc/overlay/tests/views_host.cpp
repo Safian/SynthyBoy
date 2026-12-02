@@ -1156,7 +1156,7 @@ int main()
         check (osc.chooseCompactSourceRow (0, inst) == OscUi::PickResult::Navigated && ! list().allRowsOpenLevel && list().count > 0, "picker: a category row shows its tables");
         check (inst.log.empty(), "picker: a type row and a category row write nothing");
         check (osc.chooseCompactSourceRow (2, inst) == OscUi::PickResult::Leaf && inst.log.size() == 2 && inst.log[0] == "osc1.type=0" && inst.log[1].rfind ("osc1.wavetable=", 0) == 0, "picker: a table writes the type, then the table choice");
-        // OscUi::publishNativeLists (the list page of the standalone Osc tabs, a copy of synthyboy_mpc::nativeui::choicelist::ChoiceList::publish), over its own stack: the tables of a category are a deeper level (the back arrow row 0 is empty, items in
+        // OscUi::publishNativeLists (the list page of the standalone Osc tabs, a thin caller of synthyboy_mpc::nativeui::choicelist::ChoiceList::publish), over its own stack: the tables of a category are a deeper level (the back arrow row 0 is empty, items in
         // rows 1 .. 9, no arrows), and the type list above is a flat page of six rows (every row opens a level, the current type marked, row 0 is an item)
         {
             UiStack listStack;
