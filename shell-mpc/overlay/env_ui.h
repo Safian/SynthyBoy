@@ -100,7 +100,7 @@ public:
     static constexpr double kModsRefreshMs = 100.0;
 
     // ---- the geometry of the native cells
-    static constexpr int kTopH = 72, kBottomH = 176, kBlockGap = 8, kBlockTitleH = 38, kBlockPad = 6, kKnobH = 84;
+    static constexpr int kTopH = 64, kBottomH = 176, kBlockGap = 8, kBlockTitleH = 38, kBlockPad = 6, kKnobH = 84;
     /** The cells of the page of an Env tab: the nine dials, BEATS, RETRIG, the graph, the blocks. */
     struct FullGeometry
     {
