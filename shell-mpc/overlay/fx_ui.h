@@ -267,6 +267,8 @@ public:
                             break;
                         }
             gestureDown_ = true;   // the touch of a part of the page the overlay owns (the display, a MOVE grip): swallowed
+            if (bandDrag_.lane < 0)
+                beginDisplayDrag (ev, inst);
             return true;
         }
         if (bandDrag_.lane >= 0)
@@ -293,6 +295,13 @@ public:
         }
         if (! gestureDown_)
             return false;
+        if (displayDrag_.active)
+        {
+            applyDisplayDrag (ev, inst);
+            if (ev.kind == TouchEvent::Up)
+                dropGesture();
+            return true;
+        }
         if (ev.kind == TouchEvent::Up)
             gestureDown_ = false;
         return true;
@@ -308,6 +317,7 @@ public:
     {
         gestureDown_ = false;
         bandDrag_ = {};
+        displayDrag_ = {};
     }
     void forgetQGroup() noexcept { qSlots_.forget(); }
     /** The hardware knob `knobIndex` (0 .. 3) of the active row turned by `delta`: the member of the row in that slot. A knob moves by `delta` (normalised units), a number or a choice by whole steps, a toggle on / off by the sign. */
@@ -1655,6 +1665,162 @@ private:
     double filterRate_ = 0.0;
     bool haveFilter_ = false;
 
+    void writePlainOfKey (IInstanceView& inst, const char* key, float plain) const
+    {
+        if (selectedSlot_ < 0 || selectedSlot_ >= numCards())
+            return;
+        const Item item = cardItems_[static_cast<size_t> (selectedSlot_)];
+        const int p = editor_.controlOfKey (key);
+        const int idx = p >= 0 ? paramIndexOf (item, p) : -1;
+        if (idx < 0)
+            return;
+        const synthyboy::ParamInfo& pi = uibind::info (idx);
+        inst.writeParam (idx, static_cast<float> (synthyboy::toNormalised (pi, plain)));
+    }
+
+    void writeNormOfKey (IInstanceView& inst, const char* key, float norm) const
+    {
+        if (selectedSlot_ < 0 || selectedSlot_ >= numCards())
+            return;
+        const Item item = cardItems_[static_cast<size_t> (selectedSlot_)];
+        const int p = editor_.controlOfKey (key);
+        const int idx = p >= 0 ? paramIndexOf (item, p) : -1;
+        if (idx >= 0)
+            inst.writeParam (idx, std::clamp (norm, 0.0f, 1.0f));
+    }
+
+    void beginDisplayDrag (const TouchEvent& ev, IInstanceView& inst)
+    {
+        if (! editorShown_ || ! editor_.powerOn || ! editor_.hasDisplay())
+            return;
+        const ui::FxDisplay& d = editor_.display;
+        if (d.kind == ui::FxDisplay::Kind::None)
+            return;
+        const ui::Rect plot = ui::fxdisp::innerRect (d.rect(), 12, 12);
+        if (plot.w < 40 || plot.h < 30 || ! d.rect().contains (ev.x, ev.y))
+            return;
+        using K = ui::FxDisplay::Kind;
+        switch (d.kind)
+        {
+            case K::Eq:
+            {
+                const ui::fxdisp::EqBand* bands[4] = { &d.eq.low, &d.eq.mid, &d.eq.mid2, &d.eq.high };
+                int best = -1;
+                float bestD2 = 1.0e12f;
+                for (int b = 0; b < 4; ++b)
+                {
+                    if (! bands[b]->used)
+                        continue;
+                    const float x = ui::fxdisp::xOfHz (std::clamp (bands[b]->freq, 20.0f, 20000.0f), plot);
+                    const float y = static_cast<float> (plot.y) + (0.5f - std::clamp (bands[b]->gainDb, -24.0f, 24.0f) / 48.0f) * static_cast<float> (plot.h);
+                    const float dx = static_cast<float> (ev.x) - x, dy = static_cast<float> (ev.y) - y;
+                    const float d2 = dx * dx + dy * dy;
+                    if (d2 < bestD2) { bestD2 = d2; best = b; }
+                }
+                if (best >= 0)
+                {
+                    displayDrag_ = { true, d.kind, best, 0 };
+                    applyDisplayDrag (ev, inst);
+                }
+                break;
+            }
+            case K::Compressor:
+            {
+                const ui::Rect sq { plot.x, plot.y + 18, plot.w, std::max (30, plot.h - 18) };
+                const int b = std::clamp (d.comp.activeBand, 0, 2);
+                const float lo = -72.0f, hi = 0.0f;
+                const float xu = static_cast<float> (sq.x) + std::clamp ((d.comp.band[b].upperThr - lo) / (hi - lo), 0.0f, 1.0f) * static_cast<float> (sq.w);
+                const float xl = static_cast<float> (sq.x) + std::clamp ((d.comp.band[b].lowerThr - lo) / (hi - lo), 0.0f, 1.0f) * static_cast<float> (sq.w);
+                const int thrKind = std::fabs (static_cast<float> (ev.x) - xu) <= std::fabs (static_cast<float> (ev.x) - xl) ? 0 : 1;
+                displayDrag_ = { true, d.kind, b, thrKind };
+                applyDisplayDrag (ev, inst);
+                break;
+            }
+            case K::Delay:
+            {
+                const float yL = static_cast<float> (plot.y) + static_cast<float> (plot.h) * 0.34f;
+                const float yR = static_cast<float> (plot.y) + static_cast<float> (plot.h) * 0.68f;
+                const int rail = (d.delay.style == 0 || std::fabs (static_cast<float> (ev.y) - yL) <= std::fabs (static_cast<float> (ev.y) - yR)) ? 0 : 1;
+                displayDrag_ = { true, d.kind, rail, 0 };
+                applyDisplayDrag (ev, inst);
+                break;
+            }
+            case K::Filter:
+            case K::Distortion:
+                displayDrag_ = { true, d.kind, 0, 0 };
+                applyDisplayDrag (ev, inst);
+                break;
+            default:
+                break;
+        }
+    }
+
+    void applyDisplayDrag (const TouchEvent& ev, IInstanceView& inst) const
+    {
+        if (! displayDrag_.active || ! editorShown_ || ! editor_.powerOn)
+            return;
+        const ui::Rect plot = ui::fxdisp::innerRect (editor_.display.rect(), 12, 12);
+        if (plot.w < 40 || plot.h < 30)
+            return;
+        using K = ui::FxDisplay::Kind;
+        switch (displayDrag_.kind)
+        {
+            case K::Eq:
+            {
+                static const char* const kBase[4] = { "eq.low", "eq.mid", "eq.mid2", "eq.high" };
+                const int b = std::clamp (displayDrag_.part, 0, 3);
+                const float u = std::clamp (static_cast<float> (ev.x - plot.x) / static_cast<float> (plot.w), 0.0f, 1.0f);
+                const float hz = 20.0f * std::pow (1000.0f, u);
+                const float v = std::clamp (0.5f - static_cast<float> (ev.y - plot.y) / static_cast<float> (plot.h), -0.5f, 0.5f);
+                const float db = v * 48.0f;
+                char key[40];
+                std::snprintf (key, sizeof key, "%s.cutoff", kBase[b]);
+                writePlainOfKey (inst, key, hz);
+                std::snprintf (key, sizeof key, "%s.gain", kBase[b]);
+                writePlainOfKey (inst, key, db);
+                break;
+            }
+            case K::Compressor:
+            {
+                static const char* const kBand[3] = { "low", "mid", "high" };
+                const int b = std::clamp (displayDrag_.part, 0, 2);
+                const ui::Rect sq { plot.x, plot.y + 18, plot.w, std::max (30, plot.h - 18) };
+                const float u = std::clamp (static_cast<float> (ev.x - sq.x) / static_cast<float> (sq.w), 0.0f, 1.0f);
+                const float thrDb = -72.0f + u * 72.0f;
+                char key[48];
+                std::snprintf (key, sizeof key, "compressor.%s.%s", kBand[b], displayDrag_.sub == 0 ? "upper_threshold" : "lower_threshold");
+                writePlainOfKey (inst, key, thrDb);
+                break;
+            }
+            case K::Delay:
+            {
+                const float railX0 = static_cast<float> (plot.x + 24);
+                const float railW = std::max (20.0f, static_cast<float> (plot.right() - 6) - railX0);
+                const float u = std::clamp ((static_cast<float> (ev.x) - railX0) / railW, 0.0f, 1.0f);
+                writeNormOfKey (inst, displayDrag_.part == 0 ? "delay.time" : "delay.time2", u);
+                break;
+            }
+            case K::Filter:
+            {
+                const float u = std::clamp (static_cast<float> (ev.x - plot.x) / static_cast<float> (plot.w), 0.0f, 1.0f);
+                const float hz = 20.0f * std::pow (1000.0f, u);
+                const float v = std::clamp (1.0f - static_cast<float> (ev.y - plot.y) / static_cast<float> (plot.h), 0.0f, 1.0f);
+                writePlainOfKey (inst, "fxfilter.cutoff", hz);
+                writeNormOfKey (inst, "fxfilter.resonance", v);
+                break;
+            }
+            case K::Distortion:
+            {
+                const float v = std::clamp (1.0f - static_cast<float> (ev.y - plot.y) / static_cast<float> (plot.h), 0.0f, 1.0f);
+                writeNormOfKey (inst, "distortion.drive", v);
+                break;
+            }
+            default:
+                break;
+        }
+    }
+
+    struct DisplayDrag { bool active = false; ui::FxDisplay::Kind kind = ui::FxDisplay::Kind::None; int part = 0; int sub = 0; } displayDrag_;
     struct BandDrag { int lane = -1, card = -1; } bandDrag_;   // the card of a lane whose MOVE grip the finger holds
     uint32_t dragSignature_ = 0;
     bool gestureDown_ = false;
