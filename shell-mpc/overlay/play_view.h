@@ -416,9 +416,8 @@ public:
             if (g == 0) osc_->compactTargets (t); else if (g == 1) env_->compactTargets (t); else if (g == 2) lfo_->compactTargets (t); else extraTargets (t);
         });
     }
-    /** The fourth group of the page, on Q 13 .. 16 of the XL and the bank 4 of the Key 61 (no chips: its controls are the compact views' own): [LFO SYNC, OSC POWER, LFO MONO, -] of the LFO and the oscillator that are shown. All
-        three are STEPPED targets: a Q-Link steps them relatively, one step per 6 clicks (QRouter::hostWrite), so a single click cannot switch an oscillator off. The MONO member exists only for a standard LFO (a random LFO has no mono parameter: the slot stays empty). A fourth member (a selector) is not published: the open question is
-        which of the three selectors it is. */
+    /** The fourth group of the page, on Q 13 .. 16 of the XL and the bank 4 of the Key 61 (no chips: its controls are the compact views' own): [LFO SYNC, OSC POWER, LFO MONO, LFO RETRIG] of the LFO and the oscillator that are shown. All
+        four are STEPPED targets: a Q-Link steps them relatively, one step per 6 clicks (QRouter::hostWrite), so a single click cannot switch an oscillator off. The MONO member exists only for a standard LFO (a random LFO has no mono parameter: the slot stays empty), while LFO RETRIG (`sync_type`) exists for both standard and random LFOs. */
     void extraTargets (int* t) const
     {
         t[0] = t[1] = t[2] = t[3] = -1;
@@ -427,9 +426,10 @@ public:
         const std::string lfoPre = (lfo_->random() ? "rlfo" : "lfo") + std::to_string (lfo) + ".";
         t[0] = uibind::indexOfKey (lfoPre + "sync");
         t[1] = uibind::indexOfKey (oscKey);
-        // MONO exists for the standard LFOs only: the random LFOs have no `rlfoN.mono` parameter (the table has none), so for a random LFO the member is EMPTY by design (hidden: the group is [LFO SYNC, OSC POWER, -, -])
+        // MONO exists for the standard LFOs only: the random LFOs have no `rlfoN.mono` parameter (the table has none), so for a random LFO the member is EMPTY by design (hidden: the group is [LFO SYNC, OSC POWER, -, LFO RETRIG])
         if (! lfo_->random())
             t[2] = uibind::indexOfKey (lfoPre + "mono");
+        t[3] = uibind::indexOfKey (lfoPre + "sync_type");
     }
     const int* qTargets() const noexcept { return qs_.data(); }
     void writeStatus (std::ostream& o) const override
