@@ -43,7 +43,7 @@ int main()
     const size_t nEng = synthyboy::paramCount();
     const synthyboy::ParamInfo* table = synthyboy::paramTable();
     check (nEng == 2784, "engine paramCount is 2784");
-    check (hm::hostParamCount() == 4202, "total host param count is 4202");
+    check (hm::hostParamCount() == 4219, "total host param count is 4219");
 
     // 2. Every legacy engine parameter (excluding the 9 reused inert sub slots) keeps host == engine index.
     for (int i = 0; i < hm::kLegacyEngineHostCount; ++i)
