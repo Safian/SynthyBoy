@@ -164,7 +164,12 @@
     "3145": null,
     "3149": null,
     "3153": null,
-    "2978": "VOICES"
+    "2978": "VOICES",
+    "4064": "MODE",
+    "4065": "MODE",
+    "4066": "PLAY",
+    "4067": "MODE",
+    "4068": "MODE"
   },
   "slotsWithStateDependentCppTitle": [
     2740,
@@ -228,6 +233,7 @@
     "oscPanelWarp_302/nativeListTrigger": "WARP",
     "oscPanelWarp_302_one/nativeListTrigger": "WARP",
     "oscNativeSetting_listAction": null,
+    "oscRootLoadAction": null,
     "playOscHeaderSelectorRoutedW288": "OSCILLATOR",
     "playEnvHeaderSelectorW388": "ENVELOPE",
     "playLfoHeaderSelectorW396": "SELECT LFO",

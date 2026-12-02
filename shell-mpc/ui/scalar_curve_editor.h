@@ -397,7 +397,8 @@ protected:
         for (int k = 0; k < 3; ++k)
         {
             const int y = pl.y + static_cast<int> (std::lround (static_cast<double> (k) * (pl.h - 1) / 2.0));
-            p.textRight ({ rect_.x + 2, y - 8, kLeft - 8, 16 }, kPct[k], T.fSmall, p.c (T.textDim, 255), T.fMin);
+            const int labelY = std::clamp (y - 8, pl.y - 4, pl.bottom() - 16);
+            p.textRight ({ rect_.x + 2, labelY, kLeft - 8, 16 }, kPct[k], T.fSmall, p.c (T.textDim, 255), T.fMin);
         }
         p.textCentered ({ pl.x, pl.bottom() + 21, pl.w, 16 }, state.source == scurve::Source::Note ? "NOTE (KEY IN)" : "VELOCITY (IN)", T.fSmall, p.c (T.textFaint, 255), T.fMin);
         // the identity diagonal, faint, when the curve is a custom one

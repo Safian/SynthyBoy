@@ -64,8 +64,22 @@ struct PickerInstance : FakeInstance
 {
     std::string root;
     std::vector<std::string> log;
+    std::shared_ptr<const synthyboy::StateContent> contentState;
+    std::array<float, 10> qVirt {};
+    std::array<bool, 10> qVirtPending {};
+    std::shared_ptr<const synthyboy::StateContent> content() const override { return contentState; }
     void contentRoots (std::vector<ContentRoot>& out) const override { out.assign (1, ContentRoot { "TEST", root }); }
     void requestContent (int osc, int kind, const std::string& path) override { log.push_back ("content " + std::to_string (osc) + " " + std::to_string (kind) + " " + path.substr (root.size())); }
+    void setQVirtual (int id, float v) noexcept override { if (id >= 0 && id < 10) qVirt[static_cast<size_t> (id)] = v; }
+    bool takeQVirtual (int id, float& v) noexcept override
+    {
+        if (id < 0 || id >= 10 || ! qVirtPending[static_cast<size_t> (id)])
+            return false;
+        qVirtPending[static_cast<size_t> (id)] = false;
+        v = qVirt[static_cast<size_t> (id)];
+        return true;
+    }
+    void pushQVirtual (int id, float v) noexcept { qVirt[static_cast<size_t> (id)] = v; qVirtPending[static_cast<size_t> (id)] = true; }
     void writeParam (int i, float norm) noexcept override
     {
         FakeInstance::writeParam (i, norm);
@@ -1140,7 +1154,54 @@ int main()
         }
         std::remove ((inst.root + "/kick.wav").c_str());
         rmdir (dir);
-        // the list cells mark a current row that opens a level only when the data says so
+        // ---- T-017: Q2 SOURCE knob steps through files of the current source on Sample, Granular, Spectral, Multisample
+        {
+            PickerInstance inst2;
+        char dir[] = "/tmp/sb-q2src-XXXXXX";
+        check (mkdtemp (dir) != nullptr, "q2 source test: scratch dir");
+        inst2.root = dir;
+        { std::ofstream (inst2.root + "/a.wav") << "x"; }
+        { std::ofstream (inst2.root + "/b.wav") << "x"; }
+        { std::ofstream (inst2.root + "/c.wav") << "x"; }
+        { std::ofstream (inst2.root + "/p1.sfz") << "x"; }
+        { std::ofstream (inst2.root + "/p2.sfz") << "x"; }
+        auto sc = std::make_shared<synthyboy::StateContent>();
+        sc->samples.push_back ({ 1, { {}, inst2.root + "/b.wav", "b", {} } });
+        sc->instruments.push_back ({ 1, { {}, inst2.root + "/p1.sfz", "p1", {} } });
+        inst2.contentState = sc;
+        inst2.set ("osc1.on", 1.0f);
+        inst2.playSel[0].store (1);
+        OscUi osc;
+        osc.setPage (1);
+        UiStack stack;
+        stack.openFull (1);
+        double now = 0.0;
+        for (int t : { synthyboy::kOscTypeSample, synthyboy::kOscTypeGranular, synthyboy::kOscTypeSpectral, synthyboy::kOscTypeMultisample })
+        {
+            inst2.set ("osc1.type", static_cast<float> (t));
+            osc.update (inst2, 1, stack, (now += 50.0), 1, 1);
+            const auto* src = osc.item (OscUi::kBasic + 1);
+            check (src != nullptr && src->type == OscUi::T::Source, "q2 source: T::Source item exists");
+            if (t == synthyboy::kOscTypeMultisample)
+                check (src->cell.count == 5 && src->cell.index == 3 && ! src->cell.wrap, "q2 source: multisample leaf count/index/wrap");
+            else
+                check (src->cell.count == 3 && src->cell.index == 1 && ! src->cell.wrap, "q2 source: sample/granular/spectral leaf count/index/wrap");
+            check (osc.qTargets()[1] == synthyboy_mpc::QRouter::encode (OscUi::kVirtualSource, synthyboy_mpc::QRouter::kVirtual), "q2 source: Q2 bound to kVirtualSource");
+        }
+        inst2.set ("osc1.type", static_cast<float> (synthyboy::kOscTypeSample));
+        osc.update (inst2, 1, stack, (now += 50.0), 1, 1);
+        inst2.log.clear();
+        inst2.pushQVirtual (OscUi::kVirtualSource, 1.0f);
+        osc.update (inst2, 1, stack, (now += 50.0), 1, 1);
+        check (inst2.log.size() == 1 && inst2.log[0] == "content 1 1 /c.wav", "q2 source: turning Q2 requests the stepped leaf file");
+        std::remove ((inst2.root + "/a.wav").c_str());
+        std::remove ((inst2.root + "/b.wav").c_str());
+        std::remove ((inst2.root + "/c.wav").c_str());
+        std::remove ((inst2.root + "/p1.sfz").c_str());
+        std::remove ((inst2.root + "/p2.sfz").c_str());
+        rmdir (dir);
+    }
+    // ---- the list cells mark a current row that opens a level only when the data says so
         {
             NativeListCells cells;
             std::array<const char*, 3> rows { { "A", "B", "C" } };

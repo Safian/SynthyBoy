@@ -39,7 +39,7 @@ constexpr int kHostEngineTailBase = kLegacyNativeUiBase + nativeui::kCount;
 static_assert (kLegacyPlayBase == 2644, "Play base must stay at host index 2644");
 static_assert (kLegacyQBase == 2671, "Q proxy base must stay at host index 2671");
 static_assert (kLegacyNativeUiBase == 2687, "Native UI base must stay at host index 2687");
-static_assert (kHostEngineTailBase == 4064, "Appended engine tail starts immediately after nativeui block at 4064");
+static_assert (kHostEngineTailBase == 4074, "Appended engine tail starts immediately after nativeui block at 4074");
 
 struct ReusedSlot
 {

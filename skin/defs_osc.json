@@ -7237,162 +7237,6 @@
     }
    },
    {
-    "key": "oscDetailStepper",
-    "value": {
-     "version": 2,
-     "actions": [],
-     "backgroundData": {
-      "version": 1,
-      "focussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      },
-      "unfocussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      }
-     },
-     "ignoreMousePresses": true,
-     "disableCoarseDataWheel": false,
-     "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Previous",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "play_osc_source_left.png",
-         "offImage": "play_osc_source_left.png",
-         "buttonId": 1,
-         "numButtonsInGroup": 4,
-         "handleName": "Step",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Proportional",
-        "bounds": "0 0.39 0.39 0.61"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Next",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "play_osc_source_right.png",
-         "offImage": "play_osc_source_right.png",
-         "buttonId": 3,
-         "numButtonsInGroup": 4,
-         "handleName": "Step",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Proportional",
-        "bounds": "0.61 0.39 0.39 0.61"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Name",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "type": "Name",
-         "handleName": "Data",
-         "textStyle": {
-          "version": 1,
-          "colour": "ffaab2d8",
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 14
-          },
-          "justification": "horizontallyCentred verticallyCentred",
-          "case": "Original"
-         }
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Proportional",
-        "bounds": "0.02 0 0.96 0.2"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Value",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "type": "Value",
-         "handleName": "Data",
-         "textStyle": {
-          "version": 1,
-          "colour": "ffe6e6e6",
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 17
-          },
-          "justification": "horizontallyCentred verticallyCentred",
-          "case": "Original"
-         }
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Proportional",
-        "bounds": "0.02 0.2 0.96 0.2"
-       }
-      }
-     ]
-    }
-   },
-   {
     "key": "oscNativeSetting_menuDetailValue",
     "value": {
      "version": 2,
@@ -7410,6 +7254,216 @@
        "handler": "Show Overlay",
        "handleName": "Data",
        "additionalData": "nativeListOverlay"
+      }
+     ],
+     "backgroundData": {
+      "version": 1,
+      "focussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      },
+      "unfocussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      }
+     },
+     "ignoreMousePresses": false,
+     "disableCoarseDataWheel": false,
+     "componentsData": [
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Title",
+        "type": "Label",
+        "data": {
+         "version": 1,
+         "textStyle": {
+          "version": 1,
+          "font": {
+           "version": 1,
+           "name": "Titillium Web",
+           "style": "SemiBold",
+           "height": 19.0
+          },
+          "colour": "ffeef1ff",
+          "justification": "left verticallyCentred",
+          "case": "Original"
+         },
+         "type": "Value",
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "14 21 79 29"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "list open",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "native_button_hit.png",
+         "offImage": "native_button_hit.png",
+         "buttonId": 1,
+         "numButtonsInGroup": 2,
+         "handleName": "ListOpen",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Proportional",
+        "bounds": "0 0 1 1"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "oscNativeSetting_menuDetailValue__mode",
+    "value": {
+     "version": 2,
+     "actions": [
+      {
+       "version": 1,
+       "onAction": "Mouse Down",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay_mode"
+      },
+      {
+       "version": 1,
+       "onAction": "Enter Pressed",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay_mode"
+      }
+     ],
+     "backgroundData": {
+      "version": 1,
+      "focussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      },
+      "unfocussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      }
+     },
+     "ignoreMousePresses": false,
+     "disableCoarseDataWheel": false,
+     "componentsData": [
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Title",
+        "type": "Label",
+        "data": {
+         "version": 1,
+         "textStyle": {
+          "version": 1,
+          "font": {
+           "version": 1,
+           "name": "Titillium Web",
+           "style": "SemiBold",
+           "height": 19.0
+          },
+          "colour": "ffeef1ff",
+          "justification": "left verticallyCentred",
+          "case": "Original"
+         },
+         "type": "Value",
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "14 21 79 29"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "list open",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "native_button_hit.png",
+         "offImage": "native_button_hit.png",
+         "buttonId": 1,
+         "numButtonsInGroup": 2,
+         "handleName": "ListOpen",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Proportional",
+        "bounds": "0 0 1 1"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "oscNativeSetting_menuDetailValue__play",
+    "value": {
+     "version": 2,
+     "actions": [
+      {
+       "version": 1,
+       "onAction": "Mouse Down",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay_play"
+      },
+      {
+       "version": 1,
+       "onAction": "Enter Pressed",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay_play"
       }
      ],
      "backgroundData": {
@@ -7734,32 +7788,32 @@
           "value": "FromGesture/Parameter {Increment:Base=3335,Step=4}"
          },
          {
-          "key": "Step",
-          "value": "FromGesture/Parameter {Increment:Base=3367,Step=4}"
+          "key": "KindMenu",
+          "value": "RangedEnabling/7/21/22/Parameter {Increment:Base=3399,Step=4}"
          },
          {
           "key": "Kind1",
-          "value": "IndexedEnabling/1/17/Parameter {Increment:Base=3399,Step=4}"
+          "value": "IndexedEnabling/1/22/Parameter {Increment:Base=3399,Step=4}"
          },
          {
           "key": "Kind2",
-          "value": "IndexedEnabling/2/17/Parameter {Increment:Base=3399,Step=4}"
+          "value": "IndexedEnabling/2/22/Parameter {Increment:Base=3399,Step=4}"
          },
          {
           "key": "Kind3",
-          "value": "IndexedEnabling/3/17/Parameter {Increment:Base=3399,Step=4}"
+          "value": "IndexedEnabling/3/22/Parameter {Increment:Base=3399,Step=4}"
          },
          {
           "key": "Kind4",
-          "value": "IndexedEnabling/4/17/Parameter {Increment:Base=3399,Step=4}"
-         },
-         {
-          "key": "Kind5",
-          "value": "IndexedEnabling/5/17/Parameter {Increment:Base=3399,Step=4}"
+          "value": "IndexedEnabling/4/22/Parameter {Increment:Base=3399,Step=4}"
          },
          {
           "key": "Kind6",
-          "value": "IndexedEnabling/6/17/Parameter {Increment:Base=3399,Step=4}"
+          "value": "IndexedEnabling/6/22/Parameter {Increment:Base=3399,Step=4}"
+         },
+         {
+          "key": "Kind17",
+          "value": "IndexedEnabling/17/22/Parameter {Increment:Base=3399,Step=4}"
          }
         ]
        },
@@ -7771,7 +7825,7 @@
         "boundsType": "Absolute",
         "bounds": "0 0 158 92",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/1/16/17/Parameter {Increment:Base=3399,Step=4}"
+         "RangedEnabling/1/21/22/Parameter {Increment:Base=3399,Step=4}"
         ]
        }
       },
@@ -7798,60 +7852,64 @@
           "value": "FromGesture/Parameter {Increment:Base=3336,Step=4}"
          },
          {
-          "key": "Step",
-          "value": "FromGesture/Parameter {Increment:Base=3368,Step=4}"
-         },
-         {
           "key": "KindMenu",
-          "value": "RangedEnabling/7/16/17/Parameter {Increment:Base=3400,Step=4}"
+          "value": "RangedEnabling/7/21/22/Parameter {Increment:Base=3400,Step=4}"
          },
          {
           "key": "Kind1",
-          "value": "IndexedEnabling/1/17/Parameter {Increment:Base=3400,Step=4}"
+          "value": "IndexedEnabling/1/22/Parameter {Increment:Base=3400,Step=4}"
          },
          {
           "key": "Kind2",
-          "value": "IndexedEnabling/2/17/Parameter {Increment:Base=3400,Step=4}"
+          "value": "IndexedEnabling/2/22/Parameter {Increment:Base=3400,Step=4}"
          },
          {
           "key": "Kind3",
-          "value": "IndexedEnabling/3/17/Parameter {Increment:Base=3400,Step=4}"
+          "value": "IndexedEnabling/3/22/Parameter {Increment:Base=3400,Step=4}"
          },
          {
           "key": "Kind4",
-          "value": "IndexedEnabling/4/17/Parameter {Increment:Base=3400,Step=4}"
-         },
-         {
-          "key": "Kind5",
-          "value": "IndexedEnabling/5/17/Parameter {Increment:Base=3400,Step=4}"
+          "value": "IndexedEnabling/4/22/Parameter {Increment:Base=3400,Step=4}"
          },
          {
           "key": "Kind6",
-          "value": "IndexedEnabling/6/17/Parameter {Increment:Base=3400,Step=4}"
+          "value": "IndexedEnabling/6/22/Parameter {Increment:Base=3400,Step=4}"
          },
          {
           "key": "Kind7",
-          "value": "IndexedEnabling/7/17/Parameter {Increment:Base=3400,Step=4}"
+          "value": "IndexedEnabling/7/22/Parameter {Increment:Base=3400,Step=4}"
          },
          {
           "key": "Kind8",
-          "value": "IndexedEnabling/8/17/Parameter {Increment:Base=3400,Step=4}"
+          "value": "IndexedEnabling/8/22/Parameter {Increment:Base=3400,Step=4}"
          },
          {
           "key": "Kind9",
-          "value": "IndexedEnabling/9/17/Parameter {Increment:Base=3400,Step=4}"
+          "value": "IndexedEnabling/9/22/Parameter {Increment:Base=3400,Step=4}"
          },
          {
           "key": "Kind11",
-          "value": "IndexedEnabling/11/17/Parameter {Increment:Base=3400,Step=4}"
+          "value": "IndexedEnabling/11/22/Parameter {Increment:Base=3400,Step=4}"
          },
          {
           "key": "Kind14",
-          "value": "IndexedEnabling/14/17/Parameter {Increment:Base=3400,Step=4}"
+          "value": "IndexedEnabling/14/22/Parameter {Increment:Base=3400,Step=4}"
          },
          {
           "key": "Kind15",
-          "value": "IndexedEnabling/15/17/Parameter {Increment:Base=3400,Step=4}"
+          "value": "IndexedEnabling/15/22/Parameter {Increment:Base=3400,Step=4}"
+         },
+         {
+          "key": "Kind18",
+          "value": "IndexedEnabling/18/22/Parameter {Increment:Base=3400,Step=4}"
+         },
+         {
+          "key": "Kind20",
+          "value": "IndexedEnabling/20/22/Parameter {Increment:Base=3400,Step=4}"
+         },
+         {
+          "key": "Kind21",
+          "value": "IndexedEnabling/21/22/Parameter {Increment:Base=3400,Step=4}"
          }
         ]
        },
@@ -7863,7 +7921,7 @@
         "boundsType": "Absolute",
         "bounds": "0 116 158 92",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/1/16/17/Parameter {Increment:Base=3400,Step=4}"
+         "RangedEnabling/1/21/22/Parameter {Increment:Base=3400,Step=4}"
         ]
        }
       },
@@ -7890,48 +7948,44 @@
           "value": "FromGesture/Parameter {Increment:Base=3337,Step=4}"
          },
          {
-          "key": "Step",
-          "value": "FromGesture/Parameter {Increment:Base=3369,Step=4}"
-         },
-         {
           "key": "KindMenu",
-          "value": "RangedEnabling/7/16/17/Parameter {Increment:Base=3401,Step=4}"
+          "value": "RangedEnabling/7/21/22/Parameter {Increment:Base=3401,Step=4}"
          },
          {
           "key": "Kind1",
-          "value": "IndexedEnabling/1/17/Parameter {Increment:Base=3401,Step=4}"
+          "value": "IndexedEnabling/1/22/Parameter {Increment:Base=3401,Step=4}"
          },
          {
           "key": "Kind2",
-          "value": "IndexedEnabling/2/17/Parameter {Increment:Base=3401,Step=4}"
+          "value": "IndexedEnabling/2/22/Parameter {Increment:Base=3401,Step=4}"
          },
          {
           "key": "Kind3",
-          "value": "IndexedEnabling/3/17/Parameter {Increment:Base=3401,Step=4}"
+          "value": "IndexedEnabling/3/22/Parameter {Increment:Base=3401,Step=4}"
          },
          {
           "key": "Kind4",
-          "value": "IndexedEnabling/4/17/Parameter {Increment:Base=3401,Step=4}"
-         },
-         {
-          "key": "Kind5",
-          "value": "IndexedEnabling/5/17/Parameter {Increment:Base=3401,Step=4}"
+          "value": "IndexedEnabling/4/22/Parameter {Increment:Base=3401,Step=4}"
          },
          {
           "key": "Kind6",
-          "value": "IndexedEnabling/6/17/Parameter {Increment:Base=3401,Step=4}"
+          "value": "IndexedEnabling/6/22/Parameter {Increment:Base=3401,Step=4}"
          },
          {
           "key": "Kind12",
-          "value": "IndexedEnabling/12/17/Parameter {Increment:Base=3401,Step=4}"
+          "value": "IndexedEnabling/12/22/Parameter {Increment:Base=3401,Step=4}"
          },
          {
           "key": "Kind13",
-          "value": "IndexedEnabling/13/17/Parameter {Increment:Base=3401,Step=4}"
+          "value": "IndexedEnabling/13/22/Parameter {Increment:Base=3401,Step=4}"
          },
          {
           "key": "Kind16",
-          "value": "IndexedEnabling/16/17/Parameter {Increment:Base=3401,Step=4}"
+          "value": "IndexedEnabling/16/22/Parameter {Increment:Base=3401,Step=4}"
+         },
+         {
+          "key": "Kind19",
+          "value": "IndexedEnabling/19/22/Parameter {Increment:Base=3401,Step=4}"
          }
         ]
        },
@@ -7943,7 +7997,7 @@
         "boundsType": "Absolute",
         "bounds": "0 232 158 92",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/1/16/17/Parameter {Increment:Base=3401,Step=4}"
+         "RangedEnabling/1/21/22/Parameter {Increment:Base=3401,Step=4}"
         ]
        }
       },
@@ -7970,40 +8024,32 @@
           "value": "FromGesture/Parameter {Increment:Base=3338,Step=4}"
          },
          {
-          "key": "Step",
-          "value": "FromGesture/Parameter {Increment:Base=3370,Step=4}"
-         },
-         {
           "key": "KindMenu",
-          "value": "RangedEnabling/7/16/17/Parameter {Increment:Base=3402,Step=4}"
+          "value": "RangedEnabling/7/21/22/Parameter {Increment:Base=3402,Step=4}"
          },
          {
           "key": "Kind1",
-          "value": "IndexedEnabling/1/17/Parameter {Increment:Base=3402,Step=4}"
+          "value": "IndexedEnabling/1/22/Parameter {Increment:Base=3402,Step=4}"
          },
          {
           "key": "Kind2",
-          "value": "IndexedEnabling/2/17/Parameter {Increment:Base=3402,Step=4}"
+          "value": "IndexedEnabling/2/22/Parameter {Increment:Base=3402,Step=4}"
          },
          {
           "key": "Kind3",
-          "value": "IndexedEnabling/3/17/Parameter {Increment:Base=3402,Step=4}"
+          "value": "IndexedEnabling/3/22/Parameter {Increment:Base=3402,Step=4}"
          },
          {
           "key": "Kind4",
-          "value": "IndexedEnabling/4/17/Parameter {Increment:Base=3402,Step=4}"
-         },
-         {
-          "key": "Kind5",
-          "value": "IndexedEnabling/5/17/Parameter {Increment:Base=3402,Step=4}"
+          "value": "IndexedEnabling/4/22/Parameter {Increment:Base=3402,Step=4}"
          },
          {
           "key": "Kind6",
-          "value": "IndexedEnabling/6/17/Parameter {Increment:Base=3402,Step=4}"
+          "value": "IndexedEnabling/6/22/Parameter {Increment:Base=3402,Step=4}"
          },
          {
           "key": "Kind10",
-          "value": "IndexedEnabling/10/17/Parameter {Increment:Base=3402,Step=4}"
+          "value": "IndexedEnabling/10/22/Parameter {Increment:Base=3402,Step=4}"
          }
         ]
        },
@@ -8015,8 +8061,98 @@
         "boundsType": "Absolute",
         "bounds": "0 348 158 92",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/1/16/17/Parameter {Increment:Base=3402,Step=4}"
+         "RangedEnabling/1/21/22/Parameter {Increment:Base=3402,Step=4}"
         ]
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "oscRootLoadAction",
+    "value": {
+     "version": 2,
+     "actions": [
+      {
+       "version": 1,
+       "onAction": "Mouse Down",
+       "handler": "Toggle Switch",
+       "handleName": "Data",
+       "additionalData": ""
+      },
+      {
+       "version": 1,
+       "onAction": "Enter Pressed",
+       "handler": "Toggle Switch",
+       "handleName": "Data",
+       "additionalData": ""
+      },
+      {
+       "version": 1,
+       "onAction": "Mouse Down",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay"
+      },
+      {
+       "version": 1,
+       "onAction": "Enter Pressed",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay"
+      }
+     ],
+     "backgroundData": {
+      "version": 1,
+      "focussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      },
+      "unfocussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      }
+     },
+     "ignoreMousePresses": false,
+     "disableCoarseDataWheel": false,
+     "componentsData": [
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "name",
+        "type": "Label",
+        "data": {
+         "version": 1,
+         "type": "Name",
+         "handleName": "Caption",
+         "textStyle": {
+          "version": 1,
+          "colour": "ffeef1ff",
+          "font": {
+           "version": 1,
+           "name": "Titillium Web",
+           "style": "SemiBold",
+           "height": 22
+          },
+          "justification": "horizontallyCentred verticallyCentred",
+          "case": "Original"
+         }
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Proportional",
+        "bounds": "0.04 0.04 0.92 0.92"
        }
       }
      ]
@@ -8190,7 +8326,7 @@
        "componentData": {
         "version": 1,
         "name": "load",
-        "type": "oscNativeSetting_listAction",
+        "type": "oscRootLoadAction",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -8226,7 +8362,7 @@
        "componentData": {
         "version": 1,
         "name": "LOAD A",
-        "type": "oscNativeSetting_listAction",
+        "type": "oscRootLoadAction",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -8262,7 +8398,7 @@
        "componentData": {
         "version": 1,
         "name": "LOAD B",
-        "type": "oscNativeSetting_listAction",
+        "type": "oscRootLoadAction",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -8298,7 +8434,7 @@
        "componentData": {
         "version": 1,
         "name": "LOAD C",
-        "type": "oscNativeSetting_listAction",
+        "type": "oscRootLoadAction",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -14048,46 +14184,6 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "5",
-        "type": "oscDetailStepper",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Data"
-         },
-         {
-          "key": "Step",
-          "value": "Step"
-         },
-         {
-          "key": "Caption",
-          "value": "Data"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Children",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Proportional",
-        "bounds": "0 0 1 1",
-        "additionalInvalidatingHandles": [
-         "Kind5"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
         "name": "6",
         "type": "oscNativeSetting_action",
         "data": {
@@ -14117,6 +14213,82 @@
         "bounds": "0 0 1 1",
         "additionalInvalidatingHandles": [
          "Kind6"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Menu face",
+        "type": "oscDetailMenuFace",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Data"
+         },
+         {
+          "key": "Caption",
+          "value": "Data"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Proportional",
+        "bounds": "0 0 1 1",
+        "additionalInvalidatingHandles": [
+         "KindMenu"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "17",
+        "type": "oscNativeSetting_menuDetailValue__mode",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Caption",
+          "value": "Data"
+         },
+         {
+          "key": "Data",
+          "value": "Parameter 4064"
+         },
+         {
+          "key": "ListOpen",
+          "value": "ResetOnGestureEnd/Parameter 4069"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Proportional",
+        "bounds": "0 0 1 1",
+        "additionalInvalidatingHandles": [
+         "Kind17"
         ]
        }
       }
@@ -14285,46 +14457,6 @@
         "bounds": "0 0 1 1",
         "additionalInvalidatingHandles": [
          "Kind4"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "5",
-        "type": "oscDetailStepper",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Data"
-         },
-         {
-          "key": "Step",
-          "value": "Step"
-         },
-         {
-          "key": "Caption",
-          "value": "Data"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Children",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Proportional",
-        "bounds": "0 0 1 1",
-        "additionalInvalidatingHandles": [
-         "Kind5"
         ]
        }
       },
@@ -14639,6 +14771,126 @@
          "Kind15"
         ]
        }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "18",
+        "type": "oscNativeSetting_menuDetailValue__mode",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Caption",
+          "value": "Data"
+         },
+         {
+          "key": "Data",
+          "value": "Parameter 4065"
+         },
+         {
+          "key": "ListOpen",
+          "value": "ResetOnGestureEnd/Parameter 4070"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Proportional",
+        "bounds": "0 0 1 1",
+        "additionalInvalidatingHandles": [
+         "Kind18"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "20",
+        "type": "oscNativeSetting_menuDetailValue__mode",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Caption",
+          "value": "Data"
+         },
+         {
+          "key": "Data",
+          "value": "Parameter 4067"
+         },
+         {
+          "key": "ListOpen",
+          "value": "ResetOnGestureEnd/Parameter 4072"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Proportional",
+        "bounds": "0 0 1 1",
+        "additionalInvalidatingHandles": [
+         "Kind20"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "21",
+        "type": "oscNativeSetting_menuDetailValue__mode",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Caption",
+          "value": "Data"
+         },
+         {
+          "key": "Data",
+          "value": "Parameter 4068"
+         },
+         {
+          "key": "ListOpen",
+          "value": "ResetOnGestureEnd/Parameter 4073"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Proportional",
+        "bounds": "0 0 1 1",
+        "additionalInvalidatingHandles": [
+         "Kind21"
+        ]
+       }
       }
      ]
     }
@@ -14805,46 +15057,6 @@
         "bounds": "0 0 1 1",
         "additionalInvalidatingHandles": [
          "Kind4"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "5",
-        "type": "oscDetailStepper",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Data"
-         },
-         {
-          "key": "Step",
-          "value": "Step"
-         },
-         {
-          "key": "Caption",
-          "value": "Data"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Children",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Proportional",
-        "bounds": "0 0 1 1",
-        "additionalInvalidatingHandles": [
-         "Kind5"
         ]
        }
       },
@@ -15039,6 +15251,46 @@
          "Kind16"
         ]
        }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "19",
+        "type": "oscNativeSetting_menuDetailValue__play",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Caption",
+          "value": "Data"
+         },
+         {
+          "key": "Data",
+          "value": "Parameter 4066"
+         },
+         {
+          "key": "ListOpen",
+          "value": "ResetOnGestureEnd/Parameter 4071"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Proportional",
+        "bounds": "0 0 1 1",
+        "additionalInvalidatingHandles": [
+         "Kind19"
+        ]
+       }
       }
      ]
     }
@@ -15205,46 +15457,6 @@
         "bounds": "0 0 1 1",
         "additionalInvalidatingHandles": [
          "Kind4"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "5",
-        "type": "oscDetailStepper",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Data"
-         },
-         {
-          "key": "Step",
-          "value": "Step"
-         },
-         {
-          "key": "Caption",
-          "value": "Data"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Children",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Proportional",
-        "bounds": "0 0 1 1",
-        "additionalInvalidatingHandles": [
-         "Kind5"
         ]
        }
       },
