@@ -517,6 +517,15 @@ private:
             for (int i = 0; i < d.count && i < Detection::kMaxViews; ++i)
                 for (int m = 0; m < 2; ++m)
                     seen_[i][m] = d.seen[i][m];
+            const bool dispOn = backend_.displayOn();
+            if (dispOn && ! wasDisplayOn_)
+            {
+                if (presenter_.planeOn())
+                    verifyPlane (nowMs);
+                if (presenter_.planeOn() || gpuShown_)
+                    needFrame_ = true;
+            }
+            wasDisplayOn_ = dispOn;
             if (! d.readable)
             {
                 const std::string fatal = frames_.fatalError();
@@ -525,7 +534,7 @@ private:
                     disable (fatal);
                     return 1000.0;
                 }
-                if (! backend_.displayOn())
+                if (! dispOn)
                     unreadable_ = 0;   // the screen sleeps (no mode, no framebuffer): nothing to read, and nothing wrong
                 else if (++unreadable_ >= timing_.unreadableLimit)
                 {
@@ -2097,6 +2106,7 @@ private:
     int rotationOverride_ = -1, rotationFound_ = -1;
     bool rotationAmbiguous_ = false, paceApplied_ = false;
     unsigned planeLosses_ = 0, planeRefreshes_ = 0;
+    bool wasDisplayOn_ = true;
     std::string planeNote_ = "not on yet";
     MarkerSpec markers_[Detection::kMaxViews * 2];
     MarkerSpec backgrounds_[Detection::kMaxViews] {};
