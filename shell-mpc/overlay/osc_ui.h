@@ -266,6 +266,7 @@ public:
         updateMissing (inst);
         publishTexts (inst);
         updateWavetable (inst);
+        updateSource (inst);
         pull (inst, main_);
         pull (inst, page_);
 
@@ -2367,8 +2368,9 @@ private:
             }
             if (it.type == T::Source)
             {
-                c.count = 0;
-                c.index = 0;
+                ensureSourceFiles (v);
+                c.count = static_cast<int> (sourceFiles_.size());
+                c.index = c.count > 0 ? std::clamp (sourceIndex_, 0, c.count - 1) : 0;
                 c.wrap = false;
                 sourceText (v, c);
                 c.enabled = true;
@@ -3036,6 +3038,87 @@ private:
             }
         }
     }
+    static constexpr int kVirtualSource = 0;
+
+    std::string currentSourcePath (const IInstanceView& v) const
+    {
+        const int kind = typeRaw_ == synthyboy::kOscTypeMultisample ? 2 : 1;
+        const int osc = playosc::oscNumber (sel_);
+        if (const std::shared_ptr<const synthyboy::StateContent> c = v.content(); c != nullptr)
+        {
+            if (kind == 2)
+            {
+                for (const synthyboy::ContentInstrument& i : c->instruments)
+                    if (i.osc == osc && ! i.ref.file.empty())
+                        return i.ref.file;
+            }
+            else
+            {
+                for (const synthyboy::ContentSample& s : c->samples)
+                    if (s.osc == osc && ! s.ref.file.empty())
+                        return s.ref.file;
+            }
+        }
+        return lastChosen_[kind - 1];
+    }
+
+    void ensureSourceFiles (const IInstanceView& v) const
+    {
+        const int kind = typeRaw_ == synthyboy::kOscTypeMultisample ? 2 : 1;
+        const std::string current = currentSourcePath (v);
+        if (sourceValid_ && sourceKind_ == kind && sourceFile_ == current)
+            return;
+        sourceValid_ = true;
+        sourceKind_ = kind;
+        sourceFile_ = current;
+        sourceFiles_.clear();
+        sourceIndex_ = 0;
+        if (current.empty())
+            return;
+        std::vector<IInstanceView::ContentRoot> roots;
+        v.contentRoots (roots);
+        if (roots.empty())
+            return;
+        ContentBrowser b;
+        std::vector<ContentBrowser::Root> rs;
+        for (const auto& r : roots)
+            rs.push_back ({ r.label, r.path });
+        b.setRoots (std::move (rs));
+        b.openAt (kind, current);
+        for (const auto& row : b.rows())
+            if (row.kind == 2)
+                sourceFiles_.push_back (row.path);
+        for (size_t i = 0; i < sourceFiles_.size(); ++i)
+            if (sourceFiles_[i] == current)
+            {
+                sourceIndex_ = static_cast<int> (i);
+                break;
+            }
+    }
+
+    void updateSource (IInstanceView& v)
+    {
+        const Item* it = lookup (main_, kBasic + 1, true);
+        if (it == nullptr || it->type != T::Source)
+            return;
+        float x = 0.0f;
+        if (! v.takeQVirtual (kVirtualSource, x))
+            return;
+        ensureSourceFiles (v);
+        const int n = static_cast<int> (sourceFiles_.size());
+        if (n <= 1)
+            return;
+        const int next = std::clamp (static_cast<int> (std::lround (x * static_cast<float> (n - 1))), 0, n - 1);
+        if (next == sourceIndex_)
+            return;
+        sourceIndex_ = next;
+        sourceFile_ = sourceFiles_[static_cast<size_t> (next)];
+        const int kind = typeRaw_ == synthyboy::kOscTypeMultisample ? 2 : 1;
+        lastChosen_[kind - 1] = sourceFile_;
+        v.requestContent (playosc::oscNumber (sel_), kind, sourceFile_);
+        v.setQVirtual (kVirtualSource, static_cast<float> (next) / static_cast<float> (n - 1));
+    }
+
     /** The source list on the list page of a standalone tab (over the full screen): the same list as the Play page's, opened at the level of the current leaf's parent. */
     void openSourceListPage (UiStack& stack, IInstanceView& v)
     {
@@ -3420,6 +3503,8 @@ private:
             return -1;   // (the WARP menu of the granular oscillator is a button with a parameter: warp.type, a Q member of the GRAIN group)
         if (it.type == T::SnapBit)
             return -1;   // (SnapBit: bit 12 of the parameter the mask editor of its block already is the Q member of)
+        if (it.type == T::Source)
+            return QRouter::encode (kVirtualSource, QRouter::kVirtual);
         if (it.type == T::NumberOct && it.param >= 0)
             return QRouter::encode (it.param, QRouter::kOct);   // Q 1 of the Tune group: the octaves of the transpose
         if (it.type == T::NumberSem && it.param >= 0)
@@ -3492,6 +3577,8 @@ private:
                 }
             });
             qActive_ = active;
+            if (const Item* src = lookup (main_, kBasic + 1, true); src != nullptr && src->type == T::Source)
+                v.setQVirtual (kVirtualSource, src->cell.count > 1 ? static_cast<float> (src->cell.index) / static_cast<float> (src->cell.count - 1) : 0.0f);
         }
         if (pageTop_ != 0)
             qActive_ = 0;
@@ -3567,6 +3654,10 @@ private:
     int stepCategory_ = -1, stepEntry_ = -1;
     int pendingOsc_ = 0;   // the oscillator (1 .. 4) of the last wavetable file request (requestFile), 0 once a built-in choice withdrew it: the step cursor follows a loading file only for that oscillator
     bool stepValid_ = false;
+    mutable std::vector<std::string> sourceFiles_;
+    mutable std::string sourceFile_;
+    mutable int sourceKind_ = 0, sourceIndex_ = 0;
+    mutable bool sourceValid_ = false;
     std::string lastChosen_[2];   // the file that was loaded last for the granular (0) and multisample (1) type: the browser opens in its folder
     std::vector<Item> main_, page_;
     bool bindingFull_ = false;   // bind () marks the rows of the full screen
