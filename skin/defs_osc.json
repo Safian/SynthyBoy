@@ -8069,6 +8069,96 @@
     }
    },
    {
+    "key": "oscRootLoadAction",
+    "value": {
+     "version": 2,
+     "actions": [
+      {
+       "version": 1,
+       "onAction": "Mouse Down",
+       "handler": "Toggle Switch",
+       "handleName": "Data",
+       "additionalData": ""
+      },
+      {
+       "version": 1,
+       "onAction": "Enter Pressed",
+       "handler": "Toggle Switch",
+       "handleName": "Data",
+       "additionalData": ""
+      },
+      {
+       "version": 1,
+       "onAction": "Mouse Down",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay"
+      },
+      {
+       "version": 1,
+       "onAction": "Enter Pressed",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay"
+      }
+     ],
+     "backgroundData": {
+      "version": 1,
+      "focussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      },
+      "unfocussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      }
+     },
+     "ignoreMousePresses": false,
+     "disableCoarseDataWheel": false,
+     "componentsData": [
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "name",
+        "type": "Label",
+        "data": {
+         "version": 1,
+         "type": "Name",
+         "handleName": "Caption",
+         "textStyle": {
+          "version": 1,
+          "colour": "ffeef1ff",
+          "font": {
+           "version": 1,
+           "name": "Titillium Web",
+           "style": "SemiBold",
+           "height": 22
+          },
+          "justification": "horizontallyCentred verticallyCentred",
+          "case": "Original"
+         }
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Proportional",
+        "bounds": "0.04 0.04 0.92 0.92"
+       }
+      }
+     ]
+    }
+   },
+   {
     "key": "oscNativeDetail",
     "value": {
      "version": 2,
@@ -8236,7 +8326,7 @@
        "componentData": {
         "version": 1,
         "name": "load",
-        "type": "oscNativeSetting_listAction",
+        "type": "oscRootLoadAction",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -8272,7 +8362,7 @@
        "componentData": {
         "version": 1,
         "name": "LOAD A",
-        "type": "oscNativeSetting_listAction",
+        "type": "oscRootLoadAction",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -8308,7 +8398,7 @@
        "componentData": {
         "version": 1,
         "name": "LOAD B",
-        "type": "oscNativeSetting_listAction",
+        "type": "oscRootLoadAction",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -8344,7 +8434,7 @@
        "componentData": {
         "version": 1,
         "name": "LOAD C",
-        "type": "oscNativeSetting_listAction",
+        "type": "oscRootLoadAction",
         "data": {
          "version": 1,
          "handleName": "Data"
