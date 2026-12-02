@@ -19,7 +19,7 @@ set_target_properties(synthyboy_sampleosc PROPERTIES POSITION_INDEPENDENT_CODE O
 if(MSVC)
     target_compile_options(synthyboy_sampleosc PRIVATE /W4)
 else()
-    target_compile_options(synthyboy_sampleosc PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_options(synthyboy_sampleosc PRIVATE -Wall -Wextra -Wpedantic -ffp-contract=off)
 endif()
 
 if(SYNTHYBOY_BUILD_TESTS)

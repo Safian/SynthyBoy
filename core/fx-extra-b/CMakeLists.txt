@@ -19,7 +19,7 @@ set_target_properties(synthyboy_fx_extra_b PROPERTIES POSITION_INDEPENDENT_CODE 
 if(MSVC)
     target_compile_options(synthyboy_fx_extra_b PRIVATE /W4)
 else()
-    target_compile_options(synthyboy_fx_extra_b PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_options(synthyboy_fx_extra_b PRIVATE -Wall -Wextra -Wpedantic -ffp-contract=off)
 endif()
 
 if(SYNTHYBOY_BUILD_TESTS)
