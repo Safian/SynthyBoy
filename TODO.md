@@ -48,7 +48,6 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 ## B03 — Env/LFO: code
 
 - [ ] T-027 Convert `LFO 1 Native Editor SMOOTH` (`skin/defs_lfo.json:10101`, `lfoEditToggle10` at `4552-4605`) to the shared On/Off Label definition and verify on device.
-- [ ] T-028 [OWNER] Decide Key 61 `"LFO 2"` function key displaying `"LFO 9"` after tab leave: document acceptance of host behavior (`docs/MPC.md`) or implement workaround.
 - [ ] T-029 Raise `Env 1–6` curve container in `skin/defs_env.json` + `shell-mpc/overlay/env_ui.h`/`env_graph.h` so Header gap matches other pages, and verify on Key 61.
 
 ## B04 — Filter: code
