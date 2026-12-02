@@ -952,8 +952,8 @@ public:
             return 1.0f;
         makeup::WetShaping sh;
         sh.tone = std::clamp (pct (b, d, tone), -1.0f, 1.0f);
-        sh.serumLaw = choice (b, law) == 1;
-        sh.serumCornerHz = sh.serumLaw && sh.tone != 0.0f ? static_cast<float> (fx::Convolve::serumToneCornerHz (static_cast<double> (sh.tone) * 100.0)) : 0.0f;
+        sh.classicLaw = choice (b, law) == 1;
+        sh.makeupCornerHz = sh.classicLaw && sh.tone != 0.0f ? static_cast<float> (fx::Convolve::toneCornerHz (static_cast<double> (sh.tone) * 100.0)) : 0.0f;
         const int s = choice (b, sync);
         double delay = V (b, d, predelay) * 0.001;
         if (s != 0 && f.bpm > 10.0)
@@ -961,7 +961,7 @@ public:
         sh.delaySeconds = static_cast<float> (std::clamp (delay, 0.0, 2.0));
         const float mixNow = clamp01 (pct (b, d, mix));
         SpecCache& c = specCache;
-        if (!(c.valid && c.generation == specGeneration && c.mix == mixNow && c.tone == sh.tone && c.delay == sh.delaySeconds && c.corner == sh.serumCornerHz && c.serum == sh.serumLaw && c.rate == sampleRate))
+        if (!(c.valid && c.generation == specGeneration && c.mix == mixNow && c.tone == sh.tone && c.delay == sh.delaySeconds && c.corner == sh.makeupCornerHz && c.serum == sh.classicLaw && c.rate == sampleRate))
         {
             makeup::convolveBandPowers (specLive, sh, mixNow, sampleRate, c.bands, c.coherent);
             c.valid = true;
@@ -969,8 +969,8 @@ public:
             c.mix = mixNow;
             c.tone = sh.tone;
             c.delay = sh.delaySeconds;
-            c.corner = sh.serumCornerHz;
-            c.serum = sh.serumLaw;
+            c.corner = sh.makeupCornerHz;
+            c.serum = sh.classicLaw;
             c.rate = sampleRate;
         }
         if (makeup::legacyCaches())
@@ -1136,7 +1136,7 @@ private:
         p.damp = j->key.damp;
         p.irGain = j->key.irGain;
         p.mix = 1.0f;
-        p.serumLaw = j->key.serum;
+        p.classicLaw = j->key.serum;
         p.hostRate = m->sampleRate;
         c->params = p;
         c->loadIr (j->impulse->data.data(), j->impulse->frames, 2, j->impulse->rate);
@@ -1173,7 +1173,7 @@ private:
         p.damp = j->key.damp;
         p.irGain = j->key.irGain;
         p.mix = 1.0f;
-        p.serumLaw = j->key.serum;
+        p.classicLaw = j->key.serum;
         p.hostRate = m->sampleRate;
         c.params = p;
         std::vector<float> irL, irR;

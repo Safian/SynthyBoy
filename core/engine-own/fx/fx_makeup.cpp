@@ -451,12 +451,12 @@ void convolveBandPowers (const BandSpectrum& spec, const WetShaping& sh, float m
     double alpha = 0.0;
     if (tone)
     {
-        if (!sh.serumLaw)
+        if (!sh.classicLaw)
         {
             lowGain = std::pow (10.0f, -sh.tone * 0.3f);
             highGain = 1.0f / lowGain;
         }
-        alpha = 1.0 - std::exp (-kTwoPi * (sh.serumLaw ? std::max (sh.serumCornerHz, 1.0f) : 1000.0f) / sampleRate);
+        alpha = 1.0 - std::exp (-kTwoPi * (sh.classicLaw ? std::max (sh.makeupCornerHz, 1.0f) : 1000.0f) / sampleRate);
     }
     static const double kBandWidthFrac = std::exp2 (1.0 / kBandsPerOctave) - 1.0;
     const double delaySamples = static_cast<double> (sh.delaySeconds) * sampleRate;
@@ -475,7 +475,7 @@ void convolveBandPowers (const BandSpectrum& spec, const WetShaping& sh, float m
             const double dd = dr * dr + di * di;
             const double lr = alpha * dr / dd, li = -alpha * di / dd;
             double tr, ti;
-            if (sh.serumLaw)
+            if (sh.classicLaw)
             {
                 tr = sh.tone < 0.0f ? lr : 1.0 - lr;
                 ti = sh.tone < 0.0f ? li : -li;

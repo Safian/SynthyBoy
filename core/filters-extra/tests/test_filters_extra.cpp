@@ -430,39 +430,39 @@ TEST (extra_filters_model_style_table_reaches_every_type_exactly_once)
     int total = 0;
     for (int model = kFirstSerumModel; model <= kLastSerumModel; ++model)
     {
-        const int styles = serumModelStyleCount (model);
+        const int styles = extraModelStyleCount (model);
         CHECK (styles >= 1 && styles <= 12);
         for (int style = 0; style < styles; ++style)
         {
-            const int type = serumFilterTypeOf (model, style);
+            const int type = extraFilterTypeOf (model, style);
             CHECK (type >= 0 && type < kFilterTypeCount);
             if (type >= 0 && type < kFilterTypeCount)
                 ++hits[static_cast<size_t> (type)];
             ++total;
         }
         // a style beyond the last clamps to the last, a negative one to the first
-        CHECK_EQ (serumFilterTypeOf (model, styles + 5), serumFilterTypeOf (model, styles - 1));
-        CHECK_EQ (serumFilterTypeOf (model, -3), serumFilterTypeOf (model, 0));
+        CHECK_EQ (extraFilterTypeOf (model, styles + 5), extraFilterTypeOf (model, styles - 1));
+        CHECK_EQ (extraFilterTypeOf (model, -3), extraFilterTypeOf (model, 0));
     }
     CHECK_EQ (total, kFilterTypeCount);
     for (int t = 0; t < kFilterTypeCount; ++t)
         CHECK_EQ (hits[static_cast<size_t> (t)], 1);
-    CHECK_EQ (serumModelStyleCount (7), 0);
-    CHECK_EQ (serumModelStyleCount (27), 0);
+    CHECK_EQ (extraModelStyleCount (7), 0);
+    CHECK_EQ (extraModelStyleCount (27), 0);
     // the query of the UI: the styles a model really has (classic models 0 .. 7, then the Serum table)
     const int kExpected[8] = { 6, 6, 6, 6, 2, 3, 6, 2 };
     for (int model = 0; model < kFirstSerumModel; ++model)
         CHECK_EQ (filterModelStyleCount (model), kExpected[model]);
     for (int model = kFirstSerumModel; model <= kLastSerumModel; ++model)
-        CHECK_EQ (filterModelStyleCount (model), serumModelStyleCount (model));
+        CHECK_EQ (filterModelStyleCount (model), extraModelStyleCount (model));
     CHECK_EQ (filterModelStyleCount (-1), 0);
     CHECK_EQ (filterModelStyleCount (27), 0);
     // the names of the new models' styles
-    CHECK (std::string (getFilterTypeName (serumFilterTypeOf (22, 4))) == "High 12");
-    CHECK (std::string (getFilterTypeName (serumFilterTypeOf (23, 3))) == "BPN");
-    CHECK (std::string (getFilterTypeName (serumFilterTypeOf (24, 8))) == "Phs HL");
-    CHECK (std::string (getFilterTypeName (serumFilterTypeOf (25, 11))) == "Dist.Comb 2 BP");
-    CHECK (std::string (getFilterTypeName (serumFilterTypeOf (26, 5))) == "Exp BPF");
+    CHECK (std::string (getFilterTypeName (extraFilterTypeOf (22, 4))) == "High 12");
+    CHECK (std::string (getFilterTypeName (extraFilterTypeOf (23, 3))) == "BPN");
+    CHECK (std::string (getFilterTypeName (extraFilterTypeOf (24, 8))) == "Phs HL");
+    CHECK (std::string (getFilterTypeName (extraFilterTypeOf (25, 11))) == "Dist.Comb 2 BP");
+    CHECK (std::string (getFilterTypeName (extraFilterTypeOf (26, 5))) == "Exp BPF");
 
     // filterModelStyleNames and filterModelStyleName queries
     CHECK (filterModelStyleNames (-1) == nullptr);
@@ -484,7 +484,7 @@ TEST (extra_filters_model_style_table_reaches_every_type_exactly_once)
             CHECK_EQ (std::string (name), std::string (names[s]));
             if (model >= kFirstSerumModel)
             {
-                const char* expected = getFilterTypeName (serumFilterTypeOf (model, s));
+                const char* expected = getFilterTypeName (extraFilterTypeOf (model, s));
                 CHECK_EQ (std::string (name), std::string (expected));
             }
         }

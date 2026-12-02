@@ -77,7 +77,7 @@ bool clearDefaultMidiMap (const std::string& dir);
 
 /** The key a Serum 2 parameter id (`module * 1,000,000 + index * 1,000 + parameter`) of a MIDI CC map stands for: only the macros (module 7, "Macros CC14-21") are known, "" for
     every other id. */
-std::string serumMidiParamKey (long long paramId);
+std::string legacyMidiParamKey (long long paramId);
 
 // ---- the transport (S p.315) ----------------------------------------------------------------------------------------------------------
 

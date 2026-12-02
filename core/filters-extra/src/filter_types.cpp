@@ -273,7 +273,7 @@ const char* getFilterVarName (int type) noexcept
     return "N/A";
 }
 
-int serumModelStyleCount (int model) noexcept
+int extraModelStyleCount (int model) noexcept
 {
     return model >= kFirstSerumModel && model <= kLastSerumModel ? kModels[model - kFirstSerumModel].count : 0;
 }
@@ -283,7 +283,7 @@ int filterModelStyleCount (int model) noexcept
     static constexpr int kClassic[kFirstSerumModel] = { 6, 6, 6, 6, 2, 3, 6, 2 }; // Analog, Dirty, Ladder, Digital, Diode, Formant, Comb, Phaser
     if (model >= 0 && model < kFirstSerumModel)
         return kClassic[model];
-    return serumModelStyleCount (model);
+    return extraModelStyleCount (model);
 }
 
 const char* const* filterModelStyleNames (int model) noexcept
@@ -302,7 +302,7 @@ const char* filterModelStyleName (int model, int style) noexcept
     return names != nullptr && names[style] != nullptr ? names[style] : "";
 }
 
-int serumFilterTypeOf (int model, int style) noexcept
+int extraFilterTypeOf (int model, int style) noexcept
 {
     const int index = model < kFirstSerumModel ? 0 : (model > kLastSerumModel ? kLastSerumModel - kFirstSerumModel : model - kFirstSerumModel);
     const ModelTypes& m = kModels[index];

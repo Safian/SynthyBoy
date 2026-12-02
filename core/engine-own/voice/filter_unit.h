@@ -57,7 +57,7 @@ public:
         using filters::FilterType;
         morph = -1.0f;
         if (model >= filters::kFirstSerumModel)
-            return filters::serumFilterTypeOf (model, style);
+            return filters::extraFilterTypeOf (model, style);
         auto morphing = [&] (FilterType plain12, FilterType plain24)
         {
             if (style == 1)

@@ -35,7 +35,7 @@ TEST (filter_unit_with_its_vector_forms_equals_its_scalar_loops_for_every_extra_
     const int blocks = 200;
     long long bad = 0, total = 0, runaways = 0;
     for (int model = synthyboy::filters::kFirstSerumModel; model <= synthyboy::filters::kLastSerumModel; ++model)
-        for (int style = 0; style < synthyboy::filters::serumModelStyleCount (model); ++style)
+        for (int style = 0; style < synthyboy::filters::extraModelStyleCount (model); ++style)
             for (int run = 0; run < 6; ++run)
             {
                 HRng r (static_cast<uint32_t> (model * 1000 + style * 10 + run));

@@ -136,11 +136,11 @@ TEST (midi_map_files_default_map_and_serum_ids)
 
     // the Serum 2 ids of "Macros CC14-21"
     for (int m = 0; m < 8; ++m)
-        CHECK_EQ (serumMidiParamKey (7000000LL + m * 1000LL), "macro." + std::to_string (m + 1));
-    CHECK_EQ (serumMidiParamKey (7008000LL), std::string());   // no macro 9
-    CHECK_EQ (serumMidiParamKey (7000001LL), std::string());   // another parameter of the module
-    CHECK_EQ (serumMidiParamKey (3001000LL), std::string());   // another module: not decoded
-    CHECK_EQ (serumMidiParamKey (-5), std::string());
+        CHECK_EQ (legacyMidiParamKey (7000000LL + m * 1000LL), "macro." + std::to_string (m + 1));
+    CHECK_EQ (legacyMidiParamKey (7008000LL), std::string());   // no macro 9
+    CHECK_EQ (legacyMidiParamKey (7000001LL), std::string());   // another parameter of the module
+    CHECK_EQ (legacyMidiParamKey (3001000LL), std::string());   // another module: not decoded
+    CHECK_EQ (legacyMidiParamKey (-5), std::string());
     std::filesystem::remove_all (dir);
 }
 

@@ -529,8 +529,8 @@ bool filterTypeFromName (const std::string& name, int& model, int& style, Fid& f
         if (name == f.name)
         {
             for (int m = filters::kFirstSerumModel; m <= filters::kLastSerumModel; ++m)
-                for (int s = 0; s < filters::serumModelStyleCount (m); ++s)
-                    if (filters::serumFilterTypeOf (m, s) == f.type)
+                for (int s = 0; s < filters::extraModelStyleCount (m); ++s)
+                    if (filters::extraFilterTypeOf (m, s) == f.type)
                     {
                         model = m;
                         style = s;

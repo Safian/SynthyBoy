@@ -463,12 +463,12 @@ void Importer::midiMapSection (int arrayNode, const std::string& path)
             {
                 if (N (ids).floatArray) // an array of numbers is stored compactly
                 {
-                    key = serumMidiParamKey (static_cast<long long> (d.arrayNumber (static_cast<uint32_t> (ids), j)));
+                    key = legacyMidiParamKey (static_cast<long long> (d.arrayNumber (static_cast<uint32_t> (ids), j)));
                     continue;
                 }
                 const int idNode = static_cast<int> (d.kids[N (ids).first + j]);
                 if (isNumber (idNode))
-                    key = serumMidiParamKey (static_cast<long long> (num (idNode)));
+                    key = legacyMidiParamKey (static_cast<long long> (num (idNode)));
             }
         const std::string where = path + "/" + std::to_string (k);
         if (! key.empty() && MidiCcMap::isLearnableCc (cc))

@@ -51,8 +51,8 @@ public:
         for (auto& e : envLo) e = 1.0f;
         for (auto& b : lim) b.reset();
         for (auto& d : dry) d.reset();
-        for (auto& x : serumPeak) x = 0.0f;
-        for (auto& x : serumGr) x = 0.0f;
+        for (auto& x : compPeak) x = 0.0f;
+        for (auto& x : compGr) x = 0.0f;
         mixRamp.reset();
     }
     void set (const Params& np) noexcept
@@ -105,7 +105,7 @@ public:
         if (p.bands == 1) { use[0] = 0; use[1] = 1; use[2] = 1; }
         if (p.bands == 2) { use[0] = 1; use[1] = 2; use[2] = 2; }
         if (p.bands == 3) { use[0] = use[1] = use[2] = 1; }
-        const bool limitMode = p.mode == 1, serumMode = p.mode == 2;
+        const bool limitMode = p.mode == 1, compMode = p.mode == 2;
         // what the call needs of libm (the envelope times, the thresholds, the makeup and the ceiling, the Serum smoothing constants) depends on the parameters only: made again only when
         // one of the keys changed (the exact bits), and only what the mode reads
         PreKey key;
@@ -121,9 +121,9 @@ public:
         {
             preKey = key;
             preValid = true;
-            buildPre (use, sr, limitMode, serumMode, legacy);
+            buildPre (use, sr, limitMode, compMode, legacy);
         }
-        const float serumAtkCo = pre.serumAtkCo, serumRelCo = pre.serumRelCo, peakDecay = pre.peakDecay;
+        const float compAtkCo = pre.compAtkCo, compRelCo = pre.compRelCo, peakDecay = pre.peakDecay;
         const BandConst* const bc = pre.bc;
         const int bFirst = (p.bands == 3) ? 1 : 0;
         const int bLast = (p.bands == 0) ? 3 : 2;
@@ -184,7 +184,7 @@ public:
                     gLo = (el == thrL) ? 1.0f : powG (thrL / el, k.lowerExp);
                 }
                 float gHi = 1.0f;
-                if (!limitMode && !serumMode)
+                if (!limitMode && !compMode)
                 {
                     float& eh = envHi[b];
                     const bool rising = x2 > eh;
@@ -193,21 +193,21 @@ public:
                     eh = flushDenormal (std::max (nextEh, thrU));
                     gHi = (eh == thrU || k.upperExp == 0.0f) ? 1.0f : powG (thrU / eh, k.upperExp);
                 }
-                else if (serumMode)
+                else if (compMode)
                 {
                     // the peak of the stereo pair, held with a decay of 1 ms; a hard knee; the gain reduction in dB is smoothed (attack / release time constants)
                     const float inst = std::max (std::fabs (sig[b][0]), std::fabs (sig[b][1]));
-                    float& pk = serumPeak[b];
+                    float& pk = compPeak[b];
                     pk = flushDenormal (std::max (inst, pk * peakDecay));
                     float target = 0.0f;
-                    if (k.upperRatio > 0.0f && pk > k.serumLogThr)
+                    if (k.upperRatio > 0.0f && pk > k.compLogThr)
                     {
                         const float pks = std::max (pk, 1.0e-9f);
                         const float levelDb = fastMode ? (6.0205999f * fastmath::log2 (pks)) : (20.0f * std::log10 (pks));
                         target = k.upperRatio * std::max (levelDb - thrUdb, 0.0f);
                     }
-                    float& gr = serumGr[b];
-                    gr = flushDenormal (gr + (target - gr) * (target > gr ? serumAtkCo : serumRelCo));
+                    float& gr = compGr[b];
+                    gr = flushDenormal (gr + (target - gr) * (target > gr ? compAtkCo : compRelCo));
                     gHi = (gr == 0.0f) ? 1.0f : (fastMode ? fastmath::pow10 (-gr * 0.05f) : std::pow (10.0f, -gr * 0.05f));
                 }
                 const float makeup = k.makeup;
@@ -484,21 +484,21 @@ private:
     };
 
     /** Per band, the same for every sample of a call: the thresholds, the make-up gain, the ceiling and the time constants of the two envelopes. */
-    struct BandConst { float thrUdb = 0.0f, thrLdb = 0.0f, thrU = 1.0f, thrL = 1.0f, makeup = 1.0f, ceilAmp = 1.0f, serumLogThr = 0.0f, Na = 5.0f, Nr = 5.0f, invNa1 = 1.0f / 6.0f, invNr1 = 1.0f / 6.0f, invNr = 0.2f, lowerExp = 0.0f, upperExp = 0.0f, upperRatio = 0.0f; };
-    struct Pre { float serumAtkCo = 0.0f, serumRelCo = 0.0f, peakDecay = 0.0f; BandConst bc[3]; };
+    struct BandConst { float thrUdb = 0.0f, thrLdb = 0.0f, thrU = 1.0f, thrL = 1.0f, makeup = 1.0f, ceilAmp = 1.0f, compLogThr = 0.0f, Na = 5.0f, Nr = 5.0f, invNa1 = 1.0f / 6.0f, invNr1 = 1.0f / 6.0f, invNr = 0.2f, lowerExp = 0.0f, upperExp = 0.0f, upperRatio = 0.0f; };
+    struct Pre { float compAtkCo = 0.0f, compRelCo = 0.0f, peakDecay = 0.0f; BandConst bc[3]; };
     /** The parameters Pre is made from (floats and ints only: compared with memcmp). */
     struct PreKey { float attack = 0.0f, release = 0.0f, srf = 0.0f; int mode = 0, bands = 0; Band band[3]; };
     static bool sameBits (float a, float b) noexcept { return std::memcmp (&a, &b, 4) == 0; }
-    void buildPre (const int* use, float sr, bool limitMode, bool serumMode, bool everything) noexcept
+    void buildPre (const int* use, float sr, bool limitMode, bool compMode, bool everything) noexcept
     {
         static const float kAtk[3] = { 2.8f, 1.4f, 0.7f }, kRel[3] = { 40.0f, 28.0f, 15.0f };
         const float expoA = std::exp (8.0f * p.attack - 4.0f), expoR = std::exp (8.0f * p.release - 4.0f);
-        if (serumMode || everything)
+        if (compMode || everything)
         {
-            const float serumAtkMs = 0.1f * std::pow (10.0f, 4.0f * p.attack), serumRelMs = 0.1f * std::pow (10.0f, 4.0f * p.release);
-            const float serumAtkTau = 0.37f * serumAtkMs * serumAtkMs / (serumAtkMs + 4.0f);
-            pre.serumAtkCo = 1.0f - std::exp (-1.0f / std::max (serumAtkTau * 0.001f * sr, 1.0e-3f));
-            pre.serumRelCo = 1.0f - std::exp (-1.0f / std::max (serumRelMs * 0.001f * sr, 1.0f));
+            const float compAtkMs = 0.1f * std::pow (10.0f, 4.0f * p.attack), compRelMs = 0.1f * std::pow (10.0f, 4.0f * p.release);
+            const float compAtkTau = 0.37f * compAtkMs * compAtkMs / (compAtkMs + 4.0f);
+            pre.compAtkCo = 1.0f - std::exp (-1.0f / std::max (compAtkTau * 0.001f * sr, 1.0e-3f));
+            pre.compRelCo = 1.0f - std::exp (-1.0f / std::max (compRelMs * 0.001f * sr, 1.0f));
             pre.peakDecay = std::exp (-1.0f / (0.001f * sr));
         }
         for (int b = 0; b < 3; ++b)
@@ -511,11 +511,11 @@ private:
             BandConst& k = pre.bc[b];
             k.thrUdb = std::clamp (bd.upperDb, -120.0f, 12.0f);
             k.thrLdb = std::clamp (bd.lowerDb, -120.0f, 12.0f);
-            k.thrU = (limitMode || serumMode) && !everything ? 1.0f : std::pow (10.0f, k.thrUdb * 0.1f);   // read by the Compress mode only
+            k.thrU = (limitMode || compMode) && !everything ? 1.0f : std::pow (10.0f, k.thrUdb * 0.1f);   // read by the Compress mode only
             k.thrL = bd.lowerRatio != 0.0f || everything ? std::pow (10.0f, k.thrLdb * 0.1f) : 1.0f;   // read when the lower ratio is not 0
             k.makeup = bd.gainDb != 0.0f || everything ? std::pow (10.0f, bd.gainDb * 0.05f) : 1.0f;    // (the power of 0 is exactly 1)
-            k.ceilAmp = (limitMode || serumMode || everything) ? std::pow (10.0f, k.thrUdb * 0.05f) : 1.0f;
-            k.serumLogThr = k.ceilAmp * 0.99999f;
+            k.ceilAmp = (limitMode || compMode || everything) ? std::pow (10.0f, k.thrUdb * 0.05f) : 1.0f;
+            k.compLogThr = k.ceilAmp * 0.99999f;
             k.Na = std::max (5.0f, kAtk[tb] * sr * 0.001f * expoA);
             k.Nr = std::max (5.0f, kRel[tb] * sr * 0.001f * expoR);
             k.invNa1 = 1.0f / (k.Na + 1.0f);
@@ -536,7 +536,7 @@ private:
     PreKey preKey;
     Pre pre;
     Biquad lr[2][8], lowAp[2];
-    float envHi[3] = {}, envLo[3] = { 1.0f, 1.0f, 1.0f }, serumPeak[3] = {}, serumGr[3] = {};
+    float envHi[3] = {}, envLo[3] = { 1.0f, 1.0f, 1.0f }, compPeak[3] = {}, compGr[3] = {};
     Limiter lim[3];
     DelayLine dry[2];
     ControlRamp mixRamp;

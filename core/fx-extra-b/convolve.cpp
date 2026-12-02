@@ -275,7 +275,7 @@ namespace
 {
 /** The damping of Serum 2.1.5 (measured with an impulse of exponentially decaying noise: the wet signal at times 0.4 .. 4 s for the knob 0 .. 100 %, bands 300 Hz .. 17 kHz, fitted with three equal
     one pole low passes): the corner (log10 Hz) by knob and time. Below 50 % the corner stays above 20 kHz for the first seconds (the effect starts around 30 %). */
-double serumDampLogCorner (double knob, double t) noexcept
+double dampLogCorner (double knob, double t) noexcept
 {
     static const double kD[] = { 0.0, 30.0, 50.0, 60.0, 70.0, 80.0, 90.0, 100.0 };
     static const double kT[] = { 0.4, 1.0, 2.0, 3.0, 4.0 };
@@ -307,7 +307,7 @@ double serumDampLogCorner (double knob, double t) noexcept
 }
 
 /** The level offset that goes with the damping of Serum (dB). */
-double serumDampGainDb (double knob) noexcept
+double dampGainDb (double knob) noexcept
 {
     static const double kD[] = { 0.0, 25.0, 50.0, 75.0, 90.0, 100.0 };
     static const double kG[] = { 0.0, -0.1, -0.7, -1.1, -1.4, -1.7 };
@@ -325,7 +325,7 @@ int Convolve::shapeIr (std::vector<float>& irL, std::vector<float>& irR) const
     // 0. The Serum law: the impulse is normalised to the peak 1 over both channels (measured: the level of the wet signal is the level of the convolution with the peak
     //    normalised impulse times IR GAIN, whatever the level of the file; the default IR GAIN of Serum is -18 dB)
     float normalise = 1.0f;
-    if (params.serumLaw)
+    if (params.classicLaw)
     {
         float peak = 0.0f;
         for (const float v : m_rawIr)
@@ -338,7 +338,7 @@ int Convolve::shapeIr (std::vector<float>& irL, std::vector<float>& irR) const
     }
 
     // 1. Resample raw IR to engine sample rate and stretch/contract by params.size
-    const float sizeParam = params.serumLaw ? std::clamp (params.size, 0.1f, 10.0f) : std::clamp (params.size, 0.25f, 4.0f);
+    const float sizeParam = params.classicLaw ? std::clamp (params.size, 0.1f, 10.0f) : std::clamp (params.size, 0.25f, 4.0f);
     const double resampleRatio = (m_rawIrRate / m_sampleRate) / static_cast<double> (sizeParam);
     const int targetFrames = std::clamp (static_cast<int> (std::round (static_cast<double> (m_rawFrames) / resampleRatio)),
                                          1,
@@ -367,7 +367,7 @@ int Convolve::shapeIr (std::vector<float>& irL, std::vector<float>& irR) const
     }
 
     // 2. Attack fade-in (the Serum law: an amplitude ramp (t / attack) ^ 0.6, measured)
-    if (params.attack > 0.0f && params.serumLaw)
+    if (params.attack > 0.0f && params.classicLaw)
     {
         const int attFrames = std::min (targetFrames, static_cast<int> (std::round (params.attack * m_sampleRate)));
         for (int i = 0; i < attFrames; ++i)
@@ -391,8 +391,8 @@ int Convolve::shapeIr (std::vector<float>& irL, std::vector<float>& irR) const
     // 3. Decay shortening (the Serum law: exp (-6.9078 t / T60) with the T60 = decay, measured on Serum 2.1.5; ours: -26 dB after `decay` seconds)
     if (params.decay > 0.0f)
     {
-        const double decaySec = std::max (params.serumLaw ? 0.0005 : 0.001, static_cast<double> (params.decay));
-        const double decayFactor = (params.serumLaw ? 6.907755278982137 : 3.0) / (decaySec * m_sampleRate);
+        const double decaySec = std::max (params.classicLaw ? 0.0005 : 0.001, static_cast<double> (params.decay));
+        const double decayFactor = (params.classicLaw ? 6.907755278982137 : 3.0) / (decaySec * m_sampleRate);
         const double step = std::exp (-decayFactor);
         double envD = 1.0;
         for (int i = 0; i < targetFrames; ++i)
@@ -407,17 +407,17 @@ int Convolve::shapeIr (std::vector<float>& irL, std::vector<float>& irR) const
     }
 
     // 4. Damp (high frequency damping across time; the Serum law: three one pole low passes whose corner falls with the time of the impulse, measured)
-    if (params.damp > 0.0f && params.serumLaw)
+    if (params.damp > 0.0f && params.classicLaw)
     {
         const double knob = static_cast<double> (std::clamp (params.damp, 0.0f, 1.0f)) * 100.0;
-        const float gain = static_cast<float> (std::pow (10.0, serumDampGainDb (knob) / 20.0));
+        const float gain = static_cast<float> (std::pow (10.0, dampGainDb (knob) / 20.0));
         float sL[3] = { 0.0f, 0.0f, 0.0f }, sR[3] = { 0.0f, 0.0f, 0.0f };
         float alpha = 1.0f;
         for (int i = 0; i < targetFrames; ++i)
         {
             if ((i & 255) == 0)
             {
-                const double fc = std::min (std::pow (10.0, serumDampLogCorner (knob, static_cast<double> (i) / m_sampleRate)), 0.45 * m_sampleRate);
+                const double fc = std::min (std::pow (10.0, dampLogCorner (knob, static_cast<double> (i) / m_sampleRate)), 0.45 * m_sampleRate);
                 alpha = static_cast<float> (1.0 - std::exp (-kTwoPi * fc / m_sampleRate));
             }
             float xL = irL[static_cast<size_t> (i)], xR = irR[static_cast<size_t> (i)];
@@ -453,7 +453,7 @@ int Convolve::shapeIr (std::vector<float>& irL, std::vector<float>& irR) const
     {
         // Find next power of 2 >= targetFrames
         int minFftSize = 256;
-        if (params.serumLaw)
+        if (params.classicLaw)
         {
             while (minFftSize < 2 * targetFrames && minFftSize < (1 << 21))   // the whole impulse and room for the cepstrum (no time aliasing)
                 minFftSize <<= 1;
@@ -464,7 +464,7 @@ int Convolve::shapeIr (std::vector<float>& irL, std::vector<float>& irR) const
         Radix2FFT minFft (minFftSize);
         convertToMinimumPhase (irL, minFft);
         convertToMinimumPhase (irR, minFft);
-        if (params.serumLaw)
+        if (params.classicLaw)
         {
             // Serum normalises the impulse after the minimum phase conversion (measured: the level of the wet signal falls by the ratio of the peaks, 0 .. 17 dB)
             float peak = 0.0f;
@@ -621,7 +621,7 @@ namespace
 {
 /** The corner of the TONE filter of Serum 2.1.5 (measured with an impulse of exponentially decaying noise: first order filters, fitted to the transfer function of the wet signal): TONE < 0 a low pass,
     TONE > 0 a high pass, log10 (Hz) piecewise linear over the knob (-100 .. 100); 0 is off. */
-double serumToneCorner (double toneKnob) noexcept
+double toneCorner (double toneKnob) noexcept
 {
     static const double kKnob[] = { -100.0, -80.0, -70.0, -60.0, -40.0, -20.0, -10.0, 0.0, 20.0, 40.0, 60.0, 80.0, 90.0, 95.0, 100.0 };
     static const double kLog[]  = {   1.497,  2.374,  2.70, 3.019, 3.613, 4.178, 4.471, 5.0, 1.50, 2.305, 2.797, 3.508, 3.846, 4.123, 4.561 };
@@ -643,7 +643,7 @@ double serumToneCorner (double toneKnob) noexcept
 }
 } // namespace
 
-double Convolve::serumToneCornerHz (double toneKnob) noexcept { return serumToneCorner (toneKnob); }
+double Convolve::toneCornerHz (double toneKnob) noexcept { return toneCorner (toneKnob); }
 
 void Convolve::process (float* l, float* r, int n) noexcept
 {
@@ -658,24 +658,24 @@ void Convolve::process (float* l, float* r, int n) noexcept
 
     // Tone tilt / Serum LP-HP filter parameters (cached across calls to avoid per-block pow/exp)
     const float tone = std::clamp (params.tone, -1.0f, 1.0f);
-    const bool serumLaw = params.serumLaw;
-    if (tone != 0.0f && (! m_toneCacheValid || m_cachedTone != tone || m_cachedSerumLaw != serumLaw))
+    const bool classicLaw = params.classicLaw;
+    if (tone != 0.0f && (! m_toneCacheValid || m_cachedTone != tone || m_cachedSerumLaw != classicLaw))
     {
-        if (serumLaw)
-            m_cachedSerumAlpha = static_cast<float> (1.0 - std::exp (-kTwoPi * std::min (serumToneCorner (static_cast<double> (tone) * 100.0), 0.45 * m_sampleRate) / m_sampleRate));
+        if (classicLaw)
+            m_cachedSerumAlpha = static_cast<float> (1.0 - std::exp (-kTwoPi * std::min (toneCorner (static_cast<double> (tone) * 100.0), 0.45 * m_sampleRate) / m_sampleRate));
         else
         {
             m_cachedLowGain = std::pow (10.0f, -tone * 0.3f);
             m_cachedHighGain = 1.0f / m_cachedLowGain;
         }
         m_cachedTone = tone;
-        m_cachedSerumLaw = serumLaw;
+        m_cachedSerumLaw = classicLaw;
         m_toneCacheValid = true;
     }
     const float lowGain = m_cachedLowGain;
     const float highGain = m_cachedHighGain;
     const float tiltAlpha = m_tiltAlpha;
-    const float serumAlpha = m_cachedSerumAlpha;
+    const float dampAlpha = m_cachedSerumAlpha;
 
     // Pre-delay in samples
     double preDelaySec = 0.0;
@@ -754,10 +754,10 @@ void Convolve::process (float* l, float* r, int n) noexcept
         // Apply Tone (1-pole spectral tilt; the Serum law: a 1-pole low / high pass)
         if (tone != 0.0f)
         {
-            if (serumLaw)
+            if (classicLaw)
             {
-                toneStateL = sanitize (toneStateL + serumAlpha * (wetL - toneStateL));
-                toneStateR = sanitize (toneStateR + serumAlpha * (wetR - toneStateR));
+                toneStateL = sanitize (toneStateL + dampAlpha * (wetL - toneStateL));
+                toneStateR = sanitize (toneStateR + dampAlpha * (wetR - toneStateR));
                 if (tone < 0.0f)
                 {
                     wetL = toneStateL;

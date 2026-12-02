@@ -53,7 +53,7 @@ public:
         float mix = 1.0f;          // 0.0 (dry) .. 1.0 (wet)
         float level = 0.0f;        // output level in dB
         double hostRate = 0.0;     // the rate of the host (the engine runs the effects oversampled): the Serum law scales the impulse by hostRate / sampleRate, the level of Serum, which convolves at the host rate
-        bool serumLaw = false;     // convolve.law = Serum (13-new-keys.md 4.49): the impulse is normalised to the peak 1 before IR GAIN, `decay` is the T60 of an exponential envelope in seconds, `size` reaches 0.1 .. 10
+        bool classicLaw = false;     // convolve.law = Serum (13-new-keys.md 4.49): the impulse is normalised to the peak 1 before IR GAIN, `decay` is the T60 of an exponential envelope in seconds, `size` reaches 0.1 .. 10
     };
 
     Params params;
@@ -81,7 +81,7 @@ public:
     int shapedIr (const float* data, int frames, int channels, double irRate, std::vector<float>& irL, std::vector<float>& irR);
 
     /** The corner (Hz) of the first order TONE filter of the Serum law for a knob of -100 .. 100. */
-    static double serumToneCornerHz (double toneKnob) noexcept;
+    static double toneCornerHz (double toneKnob) noexcept;
 
 private:
     static constexpr int kBins = kFftSize / 2 + 1;      // 129 unique real-FFT bins

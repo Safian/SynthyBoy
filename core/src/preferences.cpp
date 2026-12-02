@@ -384,7 +384,7 @@ bool clearDefaultMidiMap (const std::string& dir)
     return ! hasDefaultMidiMap (dir);
 }
 
-std::string serumMidiParamKey (long long paramId)
+std::string legacyMidiParamKey (long long paramId)
 {
     // module * 1,000,000 + index * 1,000 + parameter; module 7 is the macro module ("Macros CC14-21": 7000000, 7001000 ... 7007000)
     if (paramId < 0)
