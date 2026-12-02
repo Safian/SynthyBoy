@@ -480,7 +480,18 @@ struct PluginInstance
             std::lock_guard<std::mutex> guard (inst.playPresentationMutex);
             return inst.nativePlayEnvLfo.take (state, field, value);
         }
-        void setNativeLfoState (const nativeui::lfo::ViewState& state) noexcept override { inst.nativeLfo.publish (state); }
+        /** The host list popup takes the page's markers off the screen, and the page then leaves its tab and withdraws its state. The list of an LFO field (choiceItems, and the check before a row is applied)
+            and the write of the chosen row need that state: a withdrawal that comes while a list is open or was just requested is held (nativeLfoPoll withdraws it after the list closed). */
+        void setNativeLfoState (const nativeui::lfo::ViewState& state) noexcept override
+        {
+            if (state.layout == 0 && inst.choiceListHeld())
+            {
+                inst.nativeLfoRetireDue.store (true, std::memory_order_release);
+                return;
+            }
+            inst.nativeLfoRetireDue.store (false, std::memory_order_release);
+            inst.nativeLfo.publish (state);
+        }
         bool takeNativeLfo (const nativeui::lfo::ViewState& wanted, int field, float& value) noexcept override
         {
             return inst.nativeLfo.take (wanted, field, value);
@@ -1808,6 +1819,13 @@ struct PluginInstance
     // thread one owner at a time (neither is the audio thread; nobody calls the host under it).
     std::mutex choiceListMutex;
     std::atomic<bool> choiceListOpen { false };   // "Choice List Open": written under choiceListMutex by the display thread, read anywhere
+    std::atomic<long long> choiceListRequestedAtMs { -1000000 };   // the last opener write of the host (steadyMs): the list is about to open
+    std::atomic<bool> nativeLfoRetireDue { false };   // the LFO page withdrew its state while a list was up or requested: nativeLfoPoll withdraws it once none is
+    /** A choice list is open, or its opener was written a moment ago (the display thread has not taken it yet): the state of the page that hid under the popup must stay. */
+    bool choiceListHeld() const noexcept
+    {
+        return choiceListOpen.load (std::memory_order_acquire) || steadyMs() - choiceListRequestedAtMs.load (std::memory_order_acquire) < 1500;
+    }
     std::atomic<bool> screenListRequested { false };   // set on host write to a screen-owned list opener until view consumes/closes it
     std::atomic<bool> nativeOverlayReporting { false };
     std::atomic<int> nativeScreen { -1 };         // the overlay view of this instance's page on screen (IInstance::nativeScreenShown): -1 none identified / hidden, -2 another instance's page
@@ -2589,6 +2607,11 @@ struct PluginInstance
     void nativeLfoPoll (AEffect* e)
     {
         namespace n = nativeui::lfo;
+        if (nativeLfoRetireDue.load (std::memory_order_acquire) && ! choiceListHeld())
+        {
+            nativeLfoRetireDue.store (false, std::memory_order_release);
+            nativeLfo.retire();
+        }
         const uint64_t active = nativeLfo.publication();
         if (active == 0 && nativeLfoAnnounced == 0)
             return;
@@ -6524,7 +6547,10 @@ static void pluginSetParameter(AEffect* e, VstInt32 index, float parameter)
                 if (nativeui::isChoiceListOffset (offset))   // an opener of a choice list: one tap comes as 1.0 (twice, ChoiceList debounces it) and 0.0 at the end of the gesture; never stored
                 {
                     if (parameter > 0.5f)
+                    {
+                        inst->choiceListRequestedAtMs.store (PluginInstance::steadyMs(), std::memory_order_release);
                         inst->choiceSession->post (nativeui::choiceListSlotOfOffset (offset));
+                    }
                     return;
                 }
                 if (offset == nativeui::kChoiceListOpen)   // the plugin's gate
@@ -7607,6 +7633,7 @@ void PluginInstance::choiceListPoll (AEffect* e, double nowMsOverride)
             choiceListClose();   // the new opener replaces the open list, also when it lists nothing
         else
             session.close();
+        choiceListRequestedAtMs.store (-1000000, std::memory_order_release);   // answered (opened or not): only an open list holds the page state now
         return;
     }
     if (! session.isOpen())

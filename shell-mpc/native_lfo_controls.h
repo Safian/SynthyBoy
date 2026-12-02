@@ -53,7 +53,7 @@ class Bank
 public:
     void publish (const ViewState& next) noexcept
     {
-        const bool changed = !(view_ == next);
+        const bool changed = !(view_ == next) || retired_.exchange (false, std::memory_order_acq_rel);
         if (changed)
         {
             publication_.store (0, std::memory_order_release);
@@ -65,6 +65,14 @@ public:
             values_[field].store (next.values[field], std::memory_order_relaxed);
         if (changed)
             publication_.store (next.layout > 0 ? (static_cast<uint64_t> (revision_) << 32) | next.fields : 0, std::memory_order_release);
+    }
+
+    /** Withdraws the publication from the display thread (the overlay thread's publish () stays the only writer of view_): writes are disarmed at once and the next publish () announces its view again,
+        also when it equals the last one. */
+    void retire() noexcept
+    {
+        retired_.store (true, std::memory_order_release);
+        publication_.store (0, std::memory_order_release);
     }
 
     float value (int field) const noexcept { return values_[field].load (std::memory_order_relaxed); }
@@ -107,6 +115,7 @@ private:
     ViewState view_;  // only the overlay thread uses this
     uint32_t revision_ = 0;
     std::atomic<uint64_t> publication_ { 0 }, announced_ { 0 }, pending_[kCount] {};
+    std::atomic<bool> retired_ { false };
     std::atomic<float> values_[kCount] {};
 };
 }
