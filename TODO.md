@@ -97,7 +97,6 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 - [ ] T-061 Skin generator 2026-11-30 follow-up: delete dead 196 px `compactNativeSmooth*` (`skin/defs_common.json:498,644`) and stray `ffa3a3a3` (`766`), formalize `fx_dial_pill.slot_kinds` proof from `native_fx_cells.h`, and XL-verify `play_sub_pan_*` & reverb tile icon.
 - [ ] T-062 Complete remaining 2026-11-27 review SHOULD FIX items: remove dead `SYNTHYBOY_CONTROL_LOOK=flat` branches (`components/style.py:44-46`), migrate `modNative_toggle_*`, align `button.py:279-280` `text_face` vs `tune.py:92-96`, fix `selector.py:1346` `dropdown_look`, remove 4 orphan PNGs in `components/native/meter/img/`, and add 36/48/56 px & inactive variants to `level`/`pan` `catalog.json:15-89`.
-- [ ] T-063 Replace remaining `popup="fx editor choice menu"` default in `components/native/selector/selector.py:630` with `ListOpen` variant & catalog entry.
 - [ ] T-064 Finish Mod matrix header lines/slot borders (`skin/defs_mod.json:567`), `lfoModulations` row name clipping, and verify Mod/Osc/LFO native replacements on Key 61 + XL (`drawNativeDetail` & `oscNoteMask` done).
 - [ ] T-065 Convert Filter point editor toolbar (`filterNativePzToolbar`, `skin/defs_filter.json:157`) into a shared generator under `components/` (`nativeModulationEditor` already shared).
 - [ ] T-066 Move remaining static frames, panels, labels & Q-numbers across Filter/Mod/Osc into native skin and verify single input path on Play.
@@ -112,7 +111,6 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 - [ ] T-077 Eliminate the 3 remaining deferred real entries in `COVER_ALLOWLIST` (`scripts/validate_synthyboy_skin.py:252-254`: `lfoDetailRow`, `lfoEditAction`, `lfoScreenTop2`) and verify `LOAD A/B/C` 5 px overlap (`defs_osc.json:8123`).
 - [ ] T-078 Device-test touch swallowing on 104 non-header definitions (`macroCard`, `oscNativeTune`, etc.), then generalize `HEADER_FORMS` check or document exception in `docs/dsp-knowledge/`.
 - [ ] T-079 Verify on XL whether FX, LFO, Env & Filter list rows routed via `pluginSetParameter` apply immediately under an open popup menu (or convert to direct write like Osc TYPE).
-- [ ] T-080 Require `bounds.version == 2` whenever `additionalInvalidatingHandles` is present in `schemas/skin-tui.schema.json:1202-1215` + `scripts/validate_synthyboy_skin.py` (+ test), document in `skin-host-behaviour.md`, and run `mpc-expert index`.
 - [ ] T-081 Owner decided (2026-12-02): delete the dead `meter.build_meter_block_definition` / `create_meter_block_instance` / `render_meter_scale` (`components/native/meter/meter.py:121,172,217` and the export list) together with their tests in `scripts/tests/test_native_mixer_components.py`. Done = the code and its tests are gone, `scripts/sync-skin-from-components.py --check` and the remaining tests pass.
 - [ ] T-082 Implement List UI v2: measure `3871` name re-read on K61 & generate per-field `WithName[...]` titles (`SOURCE` done in `5176b8855`), replace header row with 10 item rows on flat lists, style active value via weight (`SemiBold` vs `Regular`) with none on `+ADD`, and merge `NativeListCells`, `choicelist::Session`, `native_play_list.h`, & `synthyboy_mpc.cpp` mod picker (`f930777ee` close & `3b5f113fd` green-mark removal done).
 
@@ -126,23 +124,17 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 - [ ] T-088 Clean up tests per `docs/dsp-knowledge/test-overlap-report.md`: share one render pass between `output_stage_presets` and `preset_sanity`, compile `test_main.cpp` once as object library, and trim 11–20 s quick runs.
 - [ ] T-089 Fix `fxopt_vintage_speed` (`core/tests/test_fxopt_reverb_vintage.cpp:33`) on x86 using per-platform bounds or instruction counts (`docs/dsp-knowledge/testing.md:187-201`).
 - [ ] T-090 Audit/close remaining unchecked items in legacy `.hw-local/TODO-MPC.md` (`Envelope Quadratic`, `G3/G5/G9`, `MPCe`, `pad LED`, `auto rec`, 1:1 preset sample, Open MPC catalog).
-- [ ] T-091 Remove `--arch all` from dev/worker docs & skill `.agents/skills/akai-mpc-ssh-deploy/SKILL.md:35` (`--arch arm32` / `--arch arm64` only; keep dual arch only for RC/release).
 - [ ] T-092 Complete pre-public-snapshot release audit: asset provenance & `THIRD_PARTY.md` licenses (`A19`), PII/internal cleanup, `docs/NAMING.md` (`A18`), git author, CI, branch protection, `CONTRIBUTING`.
 - [ ] T-093 Post-release tasks on owner go-ahead: catalog listing with release shot & tag, Open MPC PR, community post (checklist C3–C8).
 - [ ] T-094 Align bench `libm` with shipping plugin and evaluate disabling exceptions/RTTI in DSP library CMake targets (`CMakeLists.txt`, `core/CMakeLists.txt`).
 - [ ] T-095 Open and summarize remaining sources in `docs/dsp-knowledge/sources.md:124` (BLAMP paper, Bencina, Dattorro Part 2, ARM Cortex-A17 timing) and migrate verified plan facts.
-- [ ] T-096 Reconcile `72` (`6×12`) vs `86` (`Analog` 26, others `12`) factory wavetables in `docs/usermanual/INSTALL.md:31` & `docs/release/CHANGELOG-draft.md:6,37` against `content/factory-wavetables/`.
 - [ ] T-097 Enable/configure GitHub Issues policy and add feedback link/policy to `README.md:1-93`.
 - [ ] T-098 Replace or delete stale references to `.archive/`-moved paths (`docs/{plans,review,ui-design,screens/old}/`, `OWNER-FEEDBACK.md`) still present in 159 non-`TODO`/`!.archive` files.
 - [ ] T-099 Decide whether `docs/release/` moves to `.archive/`, updating `scripts/tests/test_docs_release.py` and `shell-mpc/accept.sh` if moved.
 - [ ] T-100 Decide archive vs keep for `docs/perf/`, `docs/ui-map/`, `docs/community/`, and `docs/wavetable-recipe-prompt.md` (`files_to_one.command` already absent).
 - [ ] T-102 Rename remaining `237` prose `Serum`/`Vital` occurrences & `118` `serum[A-Z]` C++ identifiers outside `core/{serum,vital}-import` (currently 239 `rg '\b(Serum\|Vital)\b'` incl. `AGENTS.md:9`) and run tests.
 - [ ] T-103 Regenerate `docs/params.json` (`synthyboy_paramdump`) & `docs/PARAMETERS.md` from `2637` -> `2784` params (`osc4.*`), and remove obsolete `+ 32` Spectrum in `test_docs_release.py:133`.
-- [ ] T-104 Update `CHECK_EQ (paramCount, 2780)` -> `2784` in `core/tests/test_fxextra_keys.cpp:79`.
 - [ ] T-105 Fix failing `synthyboy_test_fx_extra_b` / `conv_reference_matches_live_at_pin` (`2adce13b1`) or justify/update reference assertion after FFT optimization.
-- [ ] T-106 Verify `docs/usermanual/factory-sounds.md` category & 184 preset counts directly from `content/presets/` files (`Bass 34, FX 21, Keys 29, Lead 37, Pad 40, Pluck 23`).
-- [ ] T-107 Fix `docs/usermanual/mpce-pads.md` §6 (`lines 175–195`): recompute or delete unverified preset `%` values, cite manual/measured sources cleanly, and mark unmeasured recipe audio.
-- [ ] T-108 Move remaining raw measured numbers (`72.4 MB`, `4761` allocs, `2.54 GB` in `platform-key61.md:10-12`, plus `measurement.md`, `mpc-display.md`, `vector-paths.md`, `arm-denormals.md`) into `docs/measurements/measurements.csv` `m-NNN` rows.
 
 ## B11 — host/device: code
 
