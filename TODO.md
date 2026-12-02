@@ -81,7 +81,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 - [ ] T-052 Add Mod matrix live modulation dot (7-handle read-only ABI extension, 16 px passive `Indicator` in `defs_mod.json`, hardware benchmark).
 - [ ] T-053 Fix remaining Mod `synthyboy_mpc.cpp` page-load items: suspend `nativeMod`/`nativeModNavigation`/`nativeModDetailNavigation` & call `renewInputRevisions` in `ModUi::suspendNative` (`shell-mpc/overlay/mod_ui.h:1287-1295`) plus cold pre-population.
-- [ ] T-054 [OWNER] Design & implement replacement content for upper Macros area emptied by Spectrum removal (owner choice among A–D).
+- [ ] T-054 Owner decided (2026-12-02): the upper Macros area emptied by the Spectrum removal gets BOTH: the macro cards become larger AND a graph of the macro movement (the curve of the macro values over time, drawn from the real macro values) fills the freed space. Design a mock first (components/native generator + skin; the graph is plugin-drawn only if it cannot be native), then implement. Done = the page shows bigger cards and the macro graph on both devices.
 - [ ] T-055 Measure audio-rate mod-matrix cost on Key 61 (`tier_bench`), then implement audio-rate pitch/cutoff modulation on XL.
 
 ## B07 — Play: code
