@@ -59,13 +59,9 @@ if(SYNTHYBOY_MPC_LFO_LIVE)
 endif()
 
 # Spectrum placeholders (docs/MPC.md "Spectrum"): the spectrum display is removed (owner, 2026-11-28); the 32 display-only parameters "Spectrum 1" .. "Spectrum 32" keep their
-# place after the four LFO cursors and always read 0, so every later parameter keeps the index the skin binds. The MPC package needs this ON. Needs SYNTHYBOY_MPC_LFO_LIVE.
-option(SYNTHYBOY_MPC_SPECTRUM "MPC shell: the 32 placeholder parameters of the removed spectrum display (needs SYNTHYBOY_MPC_LFO_LIVE)" ON)
-if(SYNTHYBOY_MPC_SPECTRUM)
-    if(NOT SYNTHYBOY_MPC_LFO_LIVE)
-        message(FATAL_ERROR "SYNTHYBOY_MPC_SPECTRUM needs SYNTHYBOY_MPC_LFO_LIVE (the placeholders follow the LFO cursors)")
-    endif()
-    target_compile_definitions(synthyboy_mpc PRIVATE SYNTHYBOY_MPC_SPECTRUM=1)
+# place after the four LFO cursors and always read 0, so every later parameter keeps the index the skin binds.
+if(NOT SYNTHYBOY_MPC_LFO_LIVE)
+    message(FATAL_ERROR "The 32 spectrum placeholder parameters need SYNTHYBOY_MPC_LFO_LIVE (they follow the LFO cursors)")
 endif()
 
 # Live filter curve on a free display plane (docs/MPC.md "Overlay (experimental)"): the module shell-mpc/overlay/ draws the response of Filter 1 on an overlay plane above the MPC's
