@@ -1166,8 +1166,18 @@ int main()
         { std::ofstream (inst2.root + "/p1.sfz") << "x"; }
         { std::ofstream (inst2.root + "/p2.sfz") << "x"; }
         auto sc = std::make_shared<synthyboy::StateContent>();
-        sc->samples.push_back ({ 1, { {}, inst2.root + "/b.wav", "b", {} } });
-        sc->instruments.push_back ({ 1, { {}, inst2.root + "/p1.sfz", "p1", {} } });
+        {
+            synthyboy::ContentSample cs;
+            cs.osc = 1;
+            cs.ref.file = inst2.root + "/b.wav";
+            cs.ref.name = "b";
+            sc->samples.push_back (cs);
+            synthyboy::ContentInstrument ci;
+            ci.osc = 1;
+            ci.ref.file = inst2.root + "/p1.sfz";
+            ci.ref.name = "p1";
+            sc->instruments.push_back (ci);
+        }
         inst2.contentState = sc;
         inst2.set ("osc1.on", 1.0f);
         inst2.playSel[0].store (1);
