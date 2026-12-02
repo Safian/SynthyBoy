@@ -153,7 +153,6 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 - [ ] T-117 Add visible host-UI error banner/state when overlay layer fails (`synthyboy_mpc.cpp`) and verify `README`/`INSTALL`/UI docs match accepted package.
 - [ ] T-118 Profile/test GPU helper `mediump` fragment shaders (`fp16`), atomic `IN_FENCE_FD` replacing `glFinish`, and 100 vs 600 MHz fill-rate bottleneck.
 - [ ] T-119 Implement & measure static-vs-animated display layer split (drawing only animated curve rects per frame) on Key 61 + XL.
-- [ ] T-120 [OWNER] Decide display readout cadence (`writeReadout`/`publishStats` every 4th block: ~20 ms latency vs PMU gain) and measure on Key 61.
 - [ ] T-121 Apply page-load node reductions on LFO (`36` `lfoNativePickTarget`, `defs_lfo.json:11890`) & Filter (`20` `filterNativeStyle`, `defs_filter.json:1448`), keep Mixer Solo/Mute visual across `leftTab` (`mixer_ui.h:242`), verify Key 61 Osc Detail (`<= 0.65 s`), and re-measure settle/trailing-edge timings post-`e3ba773ad`.
 - [ ] T-122 Update Key 61 `mtouch` latency script (`runlat.py`) to tap body controls after `cb7bd5b1` and re-run.
 - [ ] T-123 [OWNER] Measure host CPU/frame delta for exclusive fullscreen editor mode (`agy/overlay-probe`) and decide native popup vs drawn fullscreen path.
