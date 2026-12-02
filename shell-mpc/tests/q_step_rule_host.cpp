@@ -109,9 +109,53 @@ void testNudge()
     }
 }
 
+void testStepCooldown()
+{
+    using synthyboy_mpc::QRouter;
+    const synthyboy::ParamInfo* table = synthyboy::paramTable();
+    const size_t count = synthyboy::paramCount();
+    int idx = -1;
+    for (size_t i = 0; i < count; ++i)
+        if (std::string (table[i].key) == "lfo1.sync_type")
+            idx = static_cast<int> (i);
+    check (idx >= 0, "cooldown test finds lfo1.sync_type");
+    if (idx < 0) return;
+    const int n = stepCountOf (table[idx]);
+    auto stepsOf = [&] (int t) noexcept { return t == idx ? n : 0; };
+    float value = 0.0f, host = 0.0f;
+    QRouter r;
+    auto rd = [&] (int) noexcept { return value; };
+    auto wr = [&] (int, float v) noexcept { value = v; };
+    auto pollAll = [&] { r.poll (rd, [&] (int q, float v) { if (q == 0) host = v; }, [] (int) {}); };
+    const int g[4] = { idx, -1, -1, -1 };
+    r.setGroup (g, 4, static_cast<int> (count));
+    pollAll();
+
+    // First step at t=100ms succeeds
+    host = std::clamp (host + QRouter::kStepTravelDefault, 0.0f, 1.0f);
+    const auto w1 = r.hostWrite (0, host, false, rd, wr, stepsOf, 100.0);
+    pollAll();
+    const float expected1 = 1.0f / static_cast<float> (n - 1);
+    check (w1 == QRouter::Write::written && std::fabs (value - expected1) < 1.0e-6f, "cooldown: first step at 100 ms writes");
+
+    // Rapid reversal within < 100 ms (t=140ms) is suppressed
+    host = std::clamp (host - QRouter::kStepTravelDefault, 0.0f, 1.0f);
+    const auto w2 = r.hostWrite (0, host, false, rd, wr, stepsOf, 140.0);
+    pollAll();
+    check (w2 == QRouter::Write::none && std::fabs (value - expected1) < 1.0e-6f, "cooldown: rapid turn within 40 ms is suppressed");
+
+    // After >= 100 ms (t=250ms), next step succeeds
+    host = std::clamp (host + QRouter::kStepTravelDefault, 0.0f, 1.0f);
+    const auto w3 = r.hostWrite (0, host, false, rd, wr, stepsOf, 250.0);
+    pollAll();
+    const float expected2 = 2.0f / static_cast<float> (n - 1);
+    check (w3 == QRouter::Write::written && std::fabs (value - expected2) < 1.0e-6f, "cooldown: step after >= 100 ms writes");
+}
+
 int main()
 {
     testNudge();
+    testStepCooldown();
 
     const synthyboy::ParamInfo* table = synthyboy::paramTable();
     const size_t n = synthyboy::paramCount();

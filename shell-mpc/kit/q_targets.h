@@ -118,9 +118,9 @@ public:
     float value (int q) const noexcept { return router_.value (q, [this] (int t) noexcept { return readNorm (t); }); }
     /** setParameter of proxy q. `write (parameterIndex, normalised)` is the plugin's host-side write of a real parameter (mirror and engine; no report: the poll tells the host). */
     template <class Write>
-    QRouter::Write hostWrite (int q, float host, bool restoring, Write&& write) noexcept
+    QRouter::Write hostWrite (int q, float host, bool restoring, Write&& write, double nowMs = 0.0) noexcept
     {
-        return router_.hostWrite (q, host, restoring, [this] (int t) noexcept { return readNorm (t); }, write, [this] (int t) noexcept { return params_.stepCount (t); });
+        return router_.hostWrite (q, host, restoring, [this] (int t) noexcept { return readNorm (t); }, write, [this] (int t) noexcept { return params_.stepCount (t); }, nowMs);
     }
     /** The display thread, every tick (QRouter::poll): reportQ (q, value) tells the host the value of a proxy, reportReal (parameterIndex) that a real parameter changed, groupChanged () that the names,
         units and texts of the proxies are other now (audioMasterUpdateDisplay). */

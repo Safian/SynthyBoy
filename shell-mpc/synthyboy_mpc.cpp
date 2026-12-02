@@ -6975,8 +6975,9 @@ static void pluginSetParameter(AEffect* e, VstInt32 index, float parameter)
         if (PluginInstance::isQParam (index))
         {
             const int q = index - PluginInstance::qBase();
+            const double nowMs = static_cast<double> (synthyboy_mpc::StartupTimes::nowNs()) * 1.0e-6;
             const synthyboy_mpc::QRouter::Write w = inst->qBank.hostWrite (q, parameter, restoring || ! inst->qBindingsReady(),
-                                                                          [inst] (int t, float v) { inst->qWrite (t, v); });
+                                                                          [inst] (int t, float v) { inst->qWrite (t, v); }, nowMs);
             if (logging)
             {
                 static const char* const kOutcome[] = { "no target", "echo, nothing changed", "ignored (restore or stale Q map)", "written" };

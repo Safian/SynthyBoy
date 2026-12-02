@@ -30,6 +30,7 @@ public:
     static constexpr int kCount = kGroupSize * kGroups;   // 16 proxies "Q 1" .. "Q 16"
     static constexpr int kNone = -1;
     static constexpr float kTolerance = 1.0e-6f;   // an echo / a change smaller than this is none (one millionth: as for the Play proxies)
+    static constexpr double kStepCooldownMs = 100.0;   // settle window after a stepped write to prevent rapid back-and-forth jitter / load spam
 
     enum class Write { none, echo, restoring, written };
 
@@ -208,7 +209,7 @@ public:
         steps happen in the direction of the turn, a change of direction starts the travel again, at the ends nothing happens; the poll then reports the target's real position to the host, so the host's own value never
         runs into its limit while steps are left. The virtual targets have no step count here and stay absolute (setVirtualSteps gives one). */
     template <class Read, class WriteFn, class StepsOf>
-    Write hostWrite (int q, float host, bool restoring, Read&& readNorm, WriteFn&& write, StepsOf&& stepsOf) noexcept
+    Write hostWrite (int q, float host, bool restoring, Read&& readNorm, WriteFn&& write, StepsOf&& stepsOf, double nowMs = 0.0) noexcept
     {
         if (q < 0 || q >= kCount)
             return hostWrite (q, host, restoring, readNorm, write);
@@ -226,6 +227,7 @@ public:
         {
             const float now = valueOfCode (e, readNorm);
             acc_[q].store (0.0f, std::memory_order_relaxed);
+            lastStepMs_[q].store (0.0, std::memory_order_relaxed);
             base_[q].store (now, std::memory_order_relaxed);
             rep_[q].store (now, std::memory_order_relaxed);
             seenGen_[q].store (gen, std::memory_order_relaxed);
@@ -293,16 +295,24 @@ public:
             acc = 0.0f;   // more travel than the bound allows is dropped (it cannot come from one write: the bound above is the same number)
         if (steps > 0)
         {
-            const int dir = delta > 0.0f ? 1 : -1;
-            const int idx = static_cast<int> (std::lround (cur * static_cast<float> (n - 1)));
-            const int next = std::clamp (idx + dir * steps, 0, n - 1);
-            if (next == idx)
-                acc = 0.0f;   // the end of a list: further turning does nothing
+            const double prevMs = lastStepMs_[q].load (std::memory_order_relaxed);
+            if (nowMs > 0.0 && prevMs > 0.0 && nowMs >= prevMs && (nowMs - prevMs) < kStepCooldownMs)
+                acc = 0.0f;   // settle window after a step: drop rapid back-and-forth jitter
             else
             {
-                cur = static_cast<float> (next) / static_cast<float> (n - 1);
-                write (t, cur);
-                wrote = true;
+                const int dir = delta > 0.0f ? 1 : -1;
+                const int idx = static_cast<int> (std::lround (cur * static_cast<float> (n - 1)));
+                const int next = std::clamp (idx + dir * steps, 0, n - 1);
+                if (next == idx)
+                    acc = 0.0f;   // the end of a list: further turning does nothing
+                else
+                {
+                    cur = static_cast<float> (next) / static_cast<float> (n - 1);
+                    write (t, cur);
+                    wrote = true;
+                    if (nowMs > 0.0)
+                        lastStepMs_[q].store (nowMs, std::memory_order_relaxed);
+                }
             }
         }
         acc_[q].store (acc, std::memory_order_relaxed);
@@ -412,6 +422,7 @@ private:
     std::atomic<float> rep_[kCount] = {};   // the last value reported to the host
     std::atomic<bool> repDue_[kCount] = {};
     std::atomic<float> acc_[kCount] = {};   // the travel accumulated for the next step of a stepped target (signed)
+    std::atomic<double> lastStepMs_[kCount] = {};   // steady ms of the last stepped write for post-step debounce
     std::atomic<float> dbgRaw_[kCount] = {}, dbgDelta_[kCount] = {}, dbgSum_[kCount] = {};
     std::atomic<float> stepTravel_ { kStepTravelDefault };
     std::atomic<float> last_[kCount];       // the value of each Q as the host last heard it (a host write or a report)
