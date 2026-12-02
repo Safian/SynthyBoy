@@ -23,7 +23,7 @@ constexpr int kRootLoad = kLoad + 1, kRootLoads = 3, kBindings = kRootLoad + kRo
 constexpr int kView = 0, kValue = 1, kStep = kValue + kCells, kKind = kStep + kCells;
 constexpr int kNavigation = kKind + kCells, kMenusBase = kNavigation + 3, kHandles = kMenusBase + kBaseMenus;
 static_assert (kHandles == kOscDetailHandles && kOscRootLoad + kRootLoads == kOscRootLoadView);
-static_assert (kExtraMenus == kOscDetailExtraMenuCount && kBaseMenus == 10 && kMenusBase == 97);
+static_assert (kExtraMenus == kOscDetailExtraMenuCount && kBaseMenus == 10 && kMenusBase == 100);
 constexpr int kLeft = 8, kWidth = 158, kHeight = 92, kTop = 172, kRowStep = 116;
 constexpr int kGraphY = 68, kGraphHeight = 200;
 constexpr int kBackX = 4, kBackY = 4, kBackW = 120, kBackH = 56;

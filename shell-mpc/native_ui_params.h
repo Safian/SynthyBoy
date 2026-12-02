@@ -348,13 +348,13 @@ constexpr bool isOscDetailOffset (int offset) noexcept
 }
 constexpr int oscDetailHandle (int offset) noexcept
 {
-    constexpr int kBaseMenus = 10, kMenusBase = 97;
+    constexpr int kBaseMenus = 10, kMenusBase = 100;
     return offset >= kOscDetailExtraMenus ? kMenusBase + kBaseMenus + (offset - kOscDetailExtraMenus)
                                           : offset - kOscDetail;
 }
 constexpr int oscDetailMenuOffset (int menu) noexcept
 {
-    constexpr int kBaseMenus = 10, kMenusBase = 97;
+    constexpr int kBaseMenus = 10, kMenusBase = 100;
     return menu < kBaseMenus ? kOscDetail + kMenusBase + menu
                              : kOscDetailExtraMenus + (menu - kBaseMenus);
 }

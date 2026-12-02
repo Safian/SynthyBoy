@@ -64,8 +64,10 @@ struct PickerInstance : FakeInstance
 {
     std::string root;
     std::vector<std::string> log;
+    std::shared_ptr<const synthyboy::StateContent> contentState;
     std::array<float, 10> qVirt {};
     std::array<bool, 10> qVirtPending {};
+    std::shared_ptr<const synthyboy::StateContent> content() const override { return contentState; }
     void contentRoots (std::vector<ContentRoot>& out) const override { out.assign (1, ContentRoot { "TEST", root }); }
     void requestContent (int osc, int kind, const std::string& path) override { log.push_back ("content " + std::to_string (osc) + " " + std::to_string (kind) + " " + path.substr (root.size())); }
     void setQVirtual (int id, float v) noexcept override { if (id >= 0 && id < 10) qVirt[static_cast<size_t> (id)] = v; }
@@ -1170,7 +1172,7 @@ int main()
         inst2.set ("osc1.on", 1.0f);
         inst2.playSel[0].store (1);
         OscUi osc;
-        osc.setPage (2);
+        osc.setPage (1);
         UiStack stack;
         stack.openFull (1);
         double now = 0.0;
@@ -1184,7 +1186,7 @@ int main()
                 check (src->cell.count == 5 && src->cell.index == 3 && ! src->cell.wrap, "q2 source: multisample leaf count/index/wrap");
             else
                 check (src->cell.count == 3 && src->cell.index == 1 && ! src->cell.wrap, "q2 source: sample/granular/spectral leaf count/index/wrap");
-            check (osc.qTargets()[1] == QRouter::encode (OscUi::kVirtualSource, QRouter::kVirtual), "q2 source: Q2 bound to kVirtualSource");
+            check (osc.qTargets()[1] == synthyboy_mpc::QRouter::encode (OscUi::kVirtualSource, synthyboy_mpc::QRouter::kVirtual), "q2 source: Q2 bound to kVirtualSource");
         }
         inst2.set ("osc1.type", static_cast<float> (synthyboy::kOscTypeSample));
         osc.update (inst2, 1, stack, (now += 50.0), 1, 1);

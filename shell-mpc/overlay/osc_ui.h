@@ -3038,7 +3038,10 @@ private:
             }
         }
     }
+public:
     static constexpr int kVirtualSource = 0;
+
+private:
 
     std::string currentSourcePath (const IInstanceView& v) const
     {
