@@ -27,23 +27,22 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 - [ ] T-009 FX displays ignore touch drags (EQ nodes, Compressor threshold, Delay, FX Filter, Distortion drive): map display touches in `shell-mpc/overlay/fx_ui.h` to the same engine keys as native cells (inactive when OFF), verified on device.
 - [ ] T-010 Reverb/Convolve DSP & measurement: finish V0 trig prep/damping and R2/R4/R6/C3 Reverb work, replace uniform 128-sample Convolve partitions & click-free impulse switch (`core/fx-extra-b/convolve.cpp`, `fx_reverb.h`; `live.tone` race already fixed in `7b60bb1fa`), and verify on device.
-- [ ] T-011 Distortion filter Q & ADAA/OS baseline: fix linear filter `k = 2 - 1.9r` in `core/engine-own/fx/fx_effects.h:884` to match spec and record per-profile ADAA / 2x OS / X-Shaper regression baselines. (running: agy/w2-fxdsp)
-- [ ] T-012 Bode frequency shifter & EQ precision: replace 64 int modulos + 4 per-sample trig calls (`core/fx-extra-b/bode.cpp`) and `< 800 Hz` Hilbert roll-off, and resolve EQ per-sample law-0 division (`core/engine-own/fx/fx_eq.h:192`) & Nyquist distortion. (running: agy/w2-fxdsp)
-- [ ] T-013 Effect chain smoothing & edge bugs: eliminate 32-sample zipper steps (Chorus 4/Phaser 8 on `low`), Hyper 11 redundant buffers & 0% CPU run, off fade-out/reorder crossfade, >255-sample delay clip, muted splitter band execution, Chorus wet-gain scaling, Phaser feedback denormals, BPM-synced LFO phase align, 0% low bypass, and uniform 20 s tail. (running: agy/w2-fxdsp)
+- [ ] T-011 Distortion regression baselines: record per-profile ADAA / 2x OS / X-Shaper alias baselines (`test_own_alias_*`) into `docs/measurements/measurements.csv`; the filter damping `k = 1/Q` fix is in (`fx_effects.h`), re-freeze any golden that hashes a distortion-filter patch (`test_new_keys`, `test_state_v3`) if it fails. Done = baselines recorded, goldens green.
+- [ ] T-012 Bode frequency shifter & EQ precision: the Hilbert FIR low-frequency roll-off (`core/fx-extra-b/bode.h` `kHilbertTaps`, `< 800 Hz`) needs a measured redesign; EQ Nyquist distortion not yet investigated (`fx_eq.h:192` division is cached by `svfKey`, not per sample). Done = measured roll-off fixed or accepted with a `m-NNN` row, Nyquist checked.
+- [ ] T-013 Effect chain smoothing & edge bugs: eliminate 32-sample zipper steps (Chorus 4/Phaser 8 on `low`), Hyper 11 redundant buffers & 0% CPU run, off fade-out/reorder crossfade, >255-sample delay clip, muted splitter band execution, Chorus wet-gain scaling, Phaser feedback denormals, BPM-synced LFO phase align, 0% low bypass, and uniform 20 s tail.
 - [ ] T-014 FX host test for list pick across tab leave/return: add a test case in `shell-mpc/tests/fx_panel_props_host.cpp` covering leaving and returning to FX while a popup list is open.
 
 ## B02 — Osc: code
 
-- [ ] T-015 Remove remaining `< value >` steppers (`oscDetailStepper` at `skin/defs_osc.json:7240,13075,13319,13839,14239`): replace with `ListOpen` choice lists so zero steppers remain in skin. (running: agy/w2-oscui)
-- [ ] T-016 Fix Osc Q-frame/title overlap on Key 61 (`osc_ui.h`) & Filter `Note/Velo` `"0%"` axis label baseline (`skin/defs_mod.json:2361`), and verify `NOISE` title & XL sentinel on device. (running: agy/w2-oscui)
-- [ ] T-017 The Q2 SOURCE knob (`Basic` group, `topRowMembers`, `osc_model.h:396`, `osc_ui.h:2368`) is dead on Multi/Sample/Spectral/Granular (the `T::Source` cell has `count = 0`). Owner (2026-12-02): it steps through the files of the current source (the list the SOURCE tap opens), applying each step like a leaf pick; the tap still opens the list. Give the cell `count`/`index`/`wrap` from the current source's leaf list, update `qslots_host`. Done = turning Q2 steps the files on those four types, the Wavetable/Sub behaviour is unchanged, and the test passes. (running: agy/w2-oscui)
+- [ ] T-016 Device check of the Osc Q-frame top overlap fix (`osc_ui.h:1492`) and the Filter `Note/Velo` `0%` baseline (`scalar_curve_editor.h:400`) on Key 61, and verify `NOISE` title & XL sentinel. Done = screens photographed, `docs/screens` refreshed.
+- [ ] T-017 Device check: Q2 SOURCE steps the files on Sample/Granular/Spectral/Multisample (code in, `views_host` covers it); Wavetable/Sub unchanged. Done = verified on Key 61 and XL.
 - [ ] T-018 Fix x86 vs ARM factory wavetable generation drift (`fm_feedback_saw.wav` / `contentpack.json` `libm`) and verify `test_own_osc_options` x86 golden checksums (`test_own_osc_options.cpp:178-192`) against ARM reference.
 - [ ] T-019 Oscillator savings round 2 (`antialiasing.md`): implement AArch64 4x decimator transpose, 4x halfband redesign, Spectral phase prefetch & `update` `exp2` ratios (`MorphScratch` already done in `2714070f1`), and run Key 61/XL A/B/A `tier_bench`.
 - [ ] T-020 `O5` bandwidth cap & warp aliasing (`wt_osc.h`, `warp.h`): measure `3.2 * sampleRate` hypothesis at 4x OS and replace per-sample `libm` hard nonlinearities/sync with ADAA/BLEP + polynomial approximations.
 - [ ] T-021 Decimation filter per unison voice (`wt_osc.h`): optimize remaining `low`, `2x`, `Math` economy, and gain-ramping paths beyond 4x warp.
 - [ ] T-022 Spectral morph & noise polish: fix `5.5 ms` linear Hz filter smoothing, 44.1 kHz fixed noise coeffs, and crossfade mip-level switches (`RealIfft` already done at `core/spectral/src/spectral.cpp:1136`).
 - [ ] T-025 Finish `Osc D` / `Sub` type follow-ups: run `osc_layout_host`, `views_host`, `mixer_binding_host`, `play_render_fixture`; decide Sub->WT `FRAME` & disabled readouts; delete dead `playOscNumberField116`/`playOctaveListTrigger` (`skin/defs_play.json:1864,4834`); resolve `4e-5` preset match diff; check Mod/LFO/Mixer D lists on device; compile `armv7` & measure Key 61 perf.
-- [ ] T-026 Finish redesigned Osc screen follow-ups: enlarge `LOAD SAMPLE`/`LOAD INSTRUMENT` text (`osc_ui.h:2825`); review granular centering, automate/verify `_disabled.png`, and fix 7 failing `osc_layout_host` cases; decide square panel corners/background color & compact Sub/Noise parity; compile & test on Key 61. (running: agy/w2-oscui)
+- [ ] T-026 Osc screen device follow-ups: compile & check `LOAD SAMPLE`/`LOAD INSTRUMENT` text (now 22), granular centering, `_disabled.png`, square panel look and compact Sub/Noise parity on Key 61; the code review part is done. Done = verified on Key 61, `docs/screens` refreshed.
 
 ## B03 — Env/LFO: code
 
@@ -53,10 +52,8 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 ## B04 — Filter: code
 
 - [ ] T-030 Make Filter `NOTE`/`VELO` point editing push a single step to MPC Undo History (`scalar_curve_editor.h:201` currently has local undo only) and verify via XL host logs.
-- [ ] T-031 Revisit Filter delay-arena sharing (`2c6f282b`/`f8b208f5`): fix style-switch test failure (`core/tests/test_own_filter_styles.cpp`) and prove memory savings before re-integrating. (running: agy/w2-filter)
-- [ ] T-032 Wire `content.filterCurves` points into the own-engine PZ SVF audio path (`core/filters-extra/src/filter.cpp`) and verify audible curve effect & preset regressions. (running: agy/w2-filter)
-- [ ] T-033 Reduce remaining per-sample `pow`/`tan`/trig & divisions in filter inner loops (`>` `medium` SVF division, Comb/Phaser setup, Diode PMU profile; `docs/dsp-knowledge/filters.md`). (running: agy/w2-filter)
-- [ ] T-034 Owner decided (2026-12-02): delete the Filter expand/collapse C++ stubs (`native_filter_controls.h:22`, `filter_geometry.h:51`, `filter_ui.h:288,772,980`, `scalar_curve_editor.h:601`). Done = the stubs and anything only they used are gone, the Filter tests build and pass. (running: agy/w2-filter)
+- [ ] T-032 Pass `StateContent::filterCurves` from the engine into `Filter::setPZCurve` (`core/engine-own/own_engine.cpp`, `voice/filter_unit.h`, `fx/fx_modules.cpp`); the PZ SVF EQ bank itself and its test are in `core/filters-extra`. Done = the curve is audible through the engine, preset regressions unchanged.
+- [ ] T-033 Remaining per-sample cost in filter loops: `> medium` SVF division and the Diode PMU profile (`core/engine-own/voice/classic_filters.h`, `tier_bench --pmu --sections` on Key 61; Allpasses/Diffusor divisions are hoisted). Done = measured rows in `measurements.csv`.
 
 ## B05 — Master/Voice: code
 
