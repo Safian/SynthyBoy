@@ -62,7 +62,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 - [ ] T-035 Find/implement host read path for Master `KEY` mode active Pad Perform assignment (`XPJ` `padPerformSettings`, `docs/dsp-knowledge/mpc-host-scripting.md:54-57`) before key strike.
 - [ ] T-036 Complete Voice XL+Key 61 acceptance (`STEP` list, `6x8` grid drag, `ActiveText`, `Percent/Rate`, Q-bank/focus, presets, LFO/Noise-detune) AND add missing regression tests (`all6ENV` release/beats, `random4` independence/steal, seed/steal/reset bit parity) in `core/tests/test_own_voice.cpp`.
-- [ ] T-037 [OWNER] Owner layout decision on moving/referencing Voice `SCALING` and `TARGETS` blocks in `Master -> VOICES`.
+- [ ] T-037 Owner decided (2026-12-02): MOVE the Voice `SCALING` and `TARGETS` blocks into `Master -> VOICES` (not a link): the Voice tab keeps only what remains; move the skin blocks, the Q-Link groups and the host tests together. Done = the blocks live only on Master -> VOICES, the Voice tab and Q-Links match, the tests pass and both devices show it.
 - [ ] T-038 [OWNER] Owner sign-off (approve or revert) on `Master GLIDE` replacing `VOICE OPTS` in Q-Links (`shell-mpc/overlay/master_ui.h:116`).
 - [ ] T-039 [OWNER] Owner decision on handling the 18 presets with > 14 dB `v127–v64` dynamic spread (`Breakbeat Slice Keys` 18.6, `Lo-Fi Rhodes` 18.4, etc.).
 - [ ] T-040 Investigate/fix 6 preset outliers in Key 61 level sweep (Dyno EP, Lo-Fi Rhodes, Utility Width, Vintage Tine, Vocaloid, Lorenz).
