@@ -9,14 +9,8 @@
 #pragma once
 
 #if defined(SYNTHYBOY_MPC_UI_GEN)
-  #if SYNTHYBOY_MPC_UI_GEN == 2
-    #ifndef SYNTHYBOY_MPC_QFRAME_ENABLED
-      #define SYNTHYBOY_MPC_QFRAME_ENABLED 0
-    #endif
-  #else
-    #ifndef SYNTHYBOY_MPC_QFRAME_ENABLED
-      #define SYNTHYBOY_MPC_QFRAME_ENABLED 1
-    #endif
+  #ifndef SYNTHYBOY_MPC_QFRAME_ENABLED
+    #define SYNTHYBOY_MPC_QFRAME_ENABLED 1
   #endif
 #elif defined(SYNTHYBOY_MPC_QFRAME_ENABLED)
   #if SYNTHYBOY_MPC_QFRAME_ENABLED
@@ -27,11 +21,10 @@
 #else
   #if defined(__aarch64__) && defined(__linux__)
     #define SYNTHYBOY_MPC_UI_GEN 2
-    #define SYNTHYBOY_MPC_QFRAME_ENABLED 0
   #else
     #define SYNTHYBOY_MPC_UI_GEN 1
-    #define SYNTHYBOY_MPC_QFRAME_ENABLED 1
   #endif
+  #define SYNTHYBOY_MPC_QFRAME_ENABLED 1
 #endif
 
 namespace synthyboy_mpc { namespace ui {

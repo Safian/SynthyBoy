@@ -40,7 +40,7 @@ public:
         if (active_ && c)
         {
 #if SYNTHYBOY_MPC_QFRAME_ENABLED
-            c->setQ (! wideDevice(), slot + 1);
+            c->setQ (true, slot + 1);
 #else
             c->setQ (false, slot + 1);
 #endif
@@ -54,7 +54,7 @@ public:
     {
         active_ = a;
 #if SYNTHYBOY_MPC_QFRAME_ENABLED
-        const bool mark = a && ! wideDevice();   // the 16 knob device: no active group, nobody's labels in the Q colour
+        const bool mark = a;
 #else
         const bool mark = false;
 #endif
@@ -79,8 +79,6 @@ public:
     void draw (gpu::SceneBuilder& sb, const Rect* around = nullptr) const
     {
 #if SYNTHYBOY_MPC_QFRAME_ENABLED
-        if (wideDevice())   // the 16 knob device (the XL): all knobs are mapped, no active group frame
-            return;
         if (! active_)
             return;
         const Rect m = frameRect_.empty() ? rect() : frameRect_;

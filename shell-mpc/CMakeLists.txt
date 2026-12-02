@@ -42,11 +42,7 @@ else()
     message(FATAL_ERROR "SYNTHYBOY_MPC_UI_GEN must be auto, gen1, or gen2, not '${SYNTHYBOY_MPC_UI_GEN}'")
 endif()
 
-if(SYNTHYBOY_MPC_UI_GEN_N EQUAL 2)
-    set(SYNTHYBOY_MPC_QFRAME_ENABLED_N 0)
-else()
-    set(SYNTHYBOY_MPC_QFRAME_ENABLED_N 1)
-endif()
+set(SYNTHYBOY_MPC_QFRAME_ENABLED_N 1)
 
 target_compile_definitions(synthyboy_mpc PRIVATE
     SYNTHYBOY_MPC_UI_GEN=${SYNTHYBOY_MPC_UI_GEN_N}
