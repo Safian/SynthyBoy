@@ -36,7 +36,7 @@ SURFACES = {
     "FX": "fxNativeEditorSurface", "Mix": "mixerStripSourceFrame", "Filter 1": "filterNativeEditorSurface", "Filter 2": "filterNativeEditorSurface", "Note": "filterNativeCurveSurface", "Velo": "filterNativeCurveSurface",
     "Mod": "modNativeRowNormal", "Master": "masterNativeOutputMeters", "Tuning": "masterNativeBlock_scale", "Voice": "voiceNativeStepLevel",
 }
-BUILTINS = {"Button", "Focus", "Image", "Knob", "Label", "MenuOverlay", "Meter", "NumericOverlay", "Slider"}
+BUILTINS = {"Button", "Focus", "Image", "Indicator", "Knob", "Label", "MenuOverlay", "Meter", "NumericOverlay", "Slider"}
 SDK_TEMPLATES = {"knobUni", "knobBi", "knob overlay", "menu overlay", "toggle", "faderUni", "faderBi",
                  "radio3", "radio4", "sliderWithFocus", "sliderWithFocusMenu"}
 
@@ -1002,6 +1002,8 @@ def validate_package(package, *, check_live=False, require_theme_json=True):
                 raise ValueError(f"{item['name']}: custom slider appearance required")
         if kind == "Focus" and data.get("outlineColour") == "ffd31145":
             raise ValueError(f"{item['name']}: SDK default focus artwork")
+        if kind == "Indicator" and not (data.get("onImage") and data.get("offImage") and data.get("numIndicatorsInGroup", 0) >= 2):
+            raise ValueError(f"{item['name']}: Indicator needs its own lamp images and numIndicatorsInGroup >= 2 (SDK ui-reference 6.18)")
         if kind == "Button" and not (data.get("onImage") and data.get("offImage")):
             raise ValueError(f"{item['name']}: custom button artwork required")
     for name in sorted(assets):

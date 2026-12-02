@@ -246,7 +246,7 @@ def build_mod_row_definition(skins_dir=None, *, layout="normal", row_type=None):
         _entry(
             "live",
             "Indicator",
-            {"version": 1, "onImage": LIVE_ON_IMAGE, "offImage": LIVE_OFF_IMAGE, "indicatorId": 1, "numIndicatorsInGroup": 1, "handleName": "Data"},
+            {"version": 1, "onImage": LIVE_ON_IMAGE, "offImage": LIVE_OFF_IMAGE, "indicatorId": 1, "numIndicatorsInGroup": 2, "handleName": "Data"},
             (more_right + LIVE_GAP, (ROW_HEIGHT - LIVE_SIZE) // 2, LIVE_SIZE, LIVE_SIZE),
             [("Data", "Live")],
             focus="No",

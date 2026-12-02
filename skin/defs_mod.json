@@ -997,7 +997,7 @@
          "onImage": "mod_live_on_16.png",
          "offImage": "mod_live_off_16.png",
          "indicatorId": 1,
-         "numIndicatorsInGroup": 1,
+         "numIndicatorsInGroup": 2,
          "handleName": "Data"
         }
        },
@@ -1252,7 +1252,7 @@
          "onImage": "mod_live_on_16.png",
          "offImage": "mod_live_off_16.png",
          "indicatorId": 1,
-         "numIndicatorsInGroup": 1,
+         "numIndicatorsInGroup": 2,
          "handleName": "Data"
         }
        },
@@ -4817,7 +4817,7 @@
          "onImage": "mod_live_on_16.png",
          "offImage": "mod_live_off_16.png",
          "indicatorId": 1,
-         "numIndicatorsInGroup": 1,
+         "numIndicatorsInGroup": 2,
          "handleName": "Data"
         }
        },
