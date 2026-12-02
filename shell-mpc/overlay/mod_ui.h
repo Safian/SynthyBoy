@@ -97,6 +97,31 @@ public:
         return Hidden;
     }
 
+    /** Cold pre-population (page-load pattern rule 7): the slots are read and the matrix and navigation bindings of the first page are published through `inst` BEFORE the tab is shown, then the three Mod banks
+        are suspended (display values readable, no write armed). No gesture, no Q group, no full-open claim. Meant for a private ModUi. */
+    void prepareSnapshot (IInstanceView& inst)
+    {
+        nativeControls_ = true;
+        pageTop_ = 0;
+        openSlot_ = -1;
+        stateGeneration_ = inst.stateGeneration();
+        for (int s = 0; s < synthyboy::kNumModSlots; ++s)
+        {
+            const synthyboy::ModSlotParams sp = synthyboy::modSlotParams (s);
+            if (sp.source < 0 || sp.destination < 0)
+                continue;
+            const int srcVal = static_cast<int> (std::lround (inst.param (sp.source)));
+            const int dstVal = static_cast<int> (std::lround (inst.param (sp.destination)));
+            matrix_.setSlotData (s, sourceName (srcVal), destName (dstVal), static_cast<double> (inst.param (sp.amount)) / 100.0,
+                                 uibind::sourceGroup (srcVal), destModuleOf (dstVal));
+        }
+        matrix_.refresh();
+        UiStack stack;
+        publishNativeNavigation (inst, stack, false);
+        publishNativeMatrix (inst, false);
+        inst.suspendNativeMod();
+    }
+
     void leftTab (IInstanceView& inst) noexcept
     {
         dropGesture();
@@ -419,6 +444,7 @@ public:
     void closePopupList (UiStack& stack, IInstanceView& inst)
     {
         listCells_.hide (inst);
+        inst.suspendNativeMod();
         if (pageTop_ == kPageList)
         {
             stack.back();

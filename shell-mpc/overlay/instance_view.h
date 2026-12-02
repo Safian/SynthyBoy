@@ -177,6 +177,8 @@ public:
     virtual bool takeNativeModNavigation (int /*field*/, const nativeui::FxCell& /*expected*/, float& /*value*/) noexcept { return false; }
     virtual void setNativeModDetailNavigation (const nativeui::FxCell* /*fields*/) noexcept {}
     virtual bool takeNativeModDetailNavigation (int /*field*/, const nativeui::FxCell& /*expected*/, float& /*value*/) noexcept { return false; }
+    /** The Mod tab was left (page-load pattern rule 6): the three Mod banks stay readable, writes are disarmed and the input revisions renewed. */
+    virtual void suspendNativeMod() noexcept {}
     virtual void setNativeModBoard (int /*gate*/, const nativeui::FxCell* /*fields*/) noexcept {}
     virtual bool takeNativeModBoard (int /*field*/, const nativeui::FxCell& /*expected*/, float& /*value*/) noexcept { return false; }
     /** The text lines of the Mod page (nativeui::nativetext::Line) the host skin shows with native Labels. */

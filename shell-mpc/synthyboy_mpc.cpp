@@ -759,6 +759,15 @@ struct PluginInstance
         {
             return inst.nativeMod.take (field, expected, value);
         }
+        void suspendNativeMod() noexcept override
+        {
+            inst.nativeMod.suspend();
+            inst.nativeModNavigation.suspend();
+            inst.nativeModDetailNavigation.suspend();
+            inst.nativeMod.renewInputRevisions();
+            inst.nativeModNavigation.renewInputRevisions();
+            inst.nativeModDetailNavigation.renewInputRevisions();
+        }
         void setNativeModNavigation (int mode, int source, int destination, const nativeui::FxCell* fields) noexcept override
         {
             inst.nativeModSourceGroup.store (source, std::memory_order_relaxed);
@@ -2483,10 +2492,21 @@ struct PluginInstance
         preparedFxDue.store (true, std::memory_order_release);
     }
 
+    /** Cold pre-population of the Mod tab (page-load pattern rule 7): a private ModUi publishes the matrix/navigation banks, which are then suspended. A live Mod tab is left alone. */
+    void prepareModPresentation()
+    {
+        namespace ov = synthyboy_mpc::overlay;
+        if (nativeMod.layout() > 0 && ! nativeMod.suspended())
+            return;
+        auto mod = std::make_unique<ov::ModUi>();
+        mod->prepareSnapshot (overlayView);
+    }
+
     void preparePlayPresentation()
     {
         namespace ov = synthyboy_mpc::overlay;
         prepareFxPresentation();
+        prepareModPresentation();
         // Private models build the exact same compact bindings as Play without touching
         // the displayed page, its Q group, pending gestures or the audio engine.
         auto osc = std::make_unique<ov::OscUi>();
