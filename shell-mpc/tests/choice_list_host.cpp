@@ -47,7 +47,7 @@ int main()
 {
     // ---- the table and the handle block
     {
-        check (cl::kSlots == 163, "163 slots (113 + 3 warp + 4 osc + 6 lfo + 3 filter + 1 fx add + 32 fx rack + 1 osc unison voices)");
+        check (cl::kSlots == 168, "168 slots (113 + 3 warp + 4 osc + 6 lfo + 3 filter + 1 fx add + 32 fx rack + 1 osc unison voices + 5 osc detail menus)");
         check (cl::slotOfHandle (21) == 0 && cl::slotOfHandle (3769) == 112 && cl::slotOfHandle (2980) == 113
                && cl::slotOfHandle (2982) == 114 && cl::slotOfHandle (3410) == 115 && cl::slotOfHandle (22) == -1,
                "slotOfHandle finds existing and appended warp slots, -1 for no opener");
@@ -136,7 +136,7 @@ int main()
     }
     // ---- the port: one tap is one request, latest wins, per-slot debounce
     {
-        cl::RequestPort port;
+        cl::ChoiceList port;
         check (port.take() == -1, "nothing pending at first");
         port.post (5, 1000.0);
         port.post (5, 1080.0);   // the second press event of the same tap
@@ -182,14 +182,14 @@ int main()
     }
     // ---- the session: open on the page of the current row, paging, row -> value + close, BACK
     {
-        auto session = std::make_unique<cl::Session>();
-        fill (session->items, 0);
+        auto session = std::make_unique<cl::ChoiceList>();
+        fill (session->items(), 0);
         check (! session->open (4, 0) && ! session->isOpen(), "an empty list does not open");
-        fill (session->items, 5);    // single page: no prev, no next
+        fill (session->items(), 5);    // single page: no prev, no next
         check (session->open (1, 0) && ! session->deeperLevel() && ! session->hasPrevious() && ! session->hasNext(), "single-page choice list: not deeper, no prev, no next");
         for (int r = 0; r < cl::kRows; ++r)
             check (! session->rowOpensLevel (r), "choice list rows are always final");
-        fill (session->items, 22);   // a flat list has no header row: pages of 10: 0..9, 10..19, 20..21
+        fill (session->items(), 22);   // a flat list has no header row: pages of 10: 0..9, 10..19, 20..21
         check (session->open (4, 0) && ! session->hasPrevious() && session->hasNext(), "first page of 3: no prev, has next");
         check (session->open (4, 12) && session->isOpen() && session->slot() == 4, "opens for its slot");
         check (session->first() == 10 && session->rowsOnPage() == 10 && std::strcmp (session->rowName (2), "Item 12") == 0, "opens on the page that holds the current row");
@@ -241,11 +241,11 @@ int main()
             return static_cast<float> (idx) / static_cast<float> (wg::kNumWarpTypes - 1);
         };
 
-        auto session = std::make_unique<cl::Session>();
+        auto session = std::make_unique<cl::ChoiceList>();
         const int warpSlot = cl::slotOfHandle (2980);
 
         // Spectral oscillator (spectralAvailable == true): None + all 10 groups
-        check (wg::populateWarpItems (session->items, warpName, warpValue, [] (int) { return true; }), "populateWarpItems succeeds with spectral");
+        check (wg::populateWarpItems (session->items(), warpName, warpValue, [] (int) { return true; }), "populateWarpItems succeeds with spectral");
         check (session->open (warpSlot, 0) && session->isOpen(), "WARP opens at None");
         check (std::strcmp (session->title(), "WARP") == 0 && ! session->deeperLevel(), "Level 1 title is WARP");
         check (session->first() == 0 && session->rowsOnPage() == 10 && session->perPage() == 10 && ! session->hasPrevious() && session->hasNext(), "Level 1 page 1 of 2 holds ten rows (no header row on Level 1)");
@@ -288,10 +288,10 @@ int main()
         const uint32_t specSig = session->signature();
 
         // Spectral-less oscillator (no Spectral / Mask + Vocode group)
-        check (wg::populateWarpItems (session->items, warpName, warpValue, [] (int idx) { return idx < wg::kFirstSpectralWarp; }),
+        check (wg::populateWarpItems (session->items(), warpName, warpValue, [] (int idx) { return idx < wg::kFirstSpectralWarp; }),
                "populateWarpItems succeeds without spectral");
         check (session->open (warpSlot, 0) && session->signature() != specSig, "spectral-less signature differs");
-        check (session->items.rootCount == 9 && session->items.groupCount == 8, "spectral-less Level 1 has None + 8 non-spectral groups");
+        check (session->items().rootCount == 9 && session->items().groupCount == 8, "spectral-less Level 1 has None + 8 non-spectral groups");
         check (session->rowsOnPage() == 9 && ! session->hasNext()
                && std::strcmp (session->rowName (7), "PD") == 0 && std::strcmp (session->rowName (8), "AM + RM") == 0,
                "spectral-less Level 1 is one page that ends at AM + RM (no Spectral / Mask + Vocode)");
@@ -300,15 +300,15 @@ int main()
     }
     // ---- migrated flat choice lists (Osc TYPE/WAVEFORM/KIND/SOUND, LFO, Filter CHAIN, FX RACK/ADD)
     {
-        auto session = std::make_unique<cl::Session>();
+        auto session = std::make_unique<cl::ChoiceList>();
         float val = -1.0f;
 
         // Osc TYPE (slot 116 -> 2972): matches kTypeChoices { 0, 4, 1, 2, 3, 5 }
         static constexpr const char* kOscTypes[6] = { "Wavetable", "Sample", "Granular", "Spectral", "Multisample", "Sub" };
-        session->items.clear();
-        session->items.setTitle ("TYPE");
+        session->items().clear();
+        session->items().setTitle ("TYPE");
         for (int i = 0; i < 6; ++i)
-            session->items.add (kOscTypes[nu::osc::kTypeChoices[i]], static_cast<float> (i) / 5.0f);
+            session->items().add (kOscTypes[nu::osc::kTypeChoices[i]], static_cast<float> (i) / 5.0f);
         check (session->open (cl::slotOfHandle (2972), 1) && std::strcmp (session->rowName (1), "Multisample") == 0,
                "Osc TYPE lists Multisample at index 1 in order");
         check (session->choose (1, val) && std::fabs (val - 0.2f) < 1.0e-6f && session->isOpen() && session->rowIsCurrent (1),
@@ -317,57 +317,57 @@ int main()
                "choosing Osc TYPE Sub yields 1.0 and marks row 5 current");
 
         // Sub WAVEFORM (2947), Noise KIND (2954), Noise SOUND (2955)
-        session->items.clear();
-        session->items.setTitle ("SOUND");
+        session->items().clear();
+        session->items().setTitle ("SOUND");
         static constexpr const char* kNoiseSounds[9] = {
             "White Noise", "Pink Noise", "Brown Noise", "Geiger", "Tape Hiss", "Vinyl Clicks", "Digital Hash", "Velvet Noise", "Atmosphere"
         };
         for (int i = 0; i < 9; ++i)
-            session->items.add (kNoiseSounds[i], static_cast<float> (i) / 8.0f);
+            session->items().add (kNoiseSounds[i], static_cast<float> (i) / 8.0f);
         check (session->open (cl::slotOfHandle (2955), 8) && session->first() == 0 && std::strcmp (session->rowName (8), "Atmosphere") == 0,
                "Noise SOUND: all nine sounds on one page, Atmosphere is row 9");
         check (session->choose (8, val) && std::fabs (val - 1.0f) < 1.0e-6f && session->isOpen() && session->rowIsCurrent (8),
                "choosing Noise SOUND Atmosphere yields 1.0 and marks row 9 current");
 
         // LFO WAVEFORM (2788): 13th entry reads "Drawn" (matching effGetParamDisplay)
-        session->items.clear();
-        session->items.setTitle ("WAVEFORM");
+        session->items().clear();
+        session->items().setTitle ("WAVEFORM");
         for (int i = 0; i <= nu::lfo::kShapeLast; ++i)
-            session->items.add (i == nu::lfo::kShapeLast ? "Drawn" : "Wave", static_cast<float> (i) / nu::lfo::kShapeLast);
+            session->items().add (i == nu::lfo::kShapeLast ? "Drawn" : "Wave", static_cast<float> (i) / nu::lfo::kShapeLast);
         check (session->open (cl::slotOfHandle (2788), 12) && session->first() == 10 && std::strcmp (session->rowName (2), "Drawn") == 0,
                "LFO WAVEFORM opens on page 2 with Drawn");
         check (session->choose (2, val) && std::fabs (val - 1.0f) < 1.0e-6f && session->isOpen() && session->rowIsCurrent (2),
                "choosing LFO Drawn yields 1.0 and marks row 3 current");
 
         // Filter CHAIN (3626/3627/3628): matches kFilterChainNames
-        session->items.clear();
-        session->items.setTitle ("FILTER CHAIN");
+        session->items().clear();
+        session->items().setTitle ("FILTER CHAIN");
         for (int i = 0; i < nu::kFilterChainRoutes; ++i)
-            session->items.add (nu::kFilterChainNames[i], static_cast<float> (i) / nu::kFilterChainLastChoice);
+            session->items().add (nu::kFilterChainNames[i], static_cast<float> (i) / nu::kFilterChainLastChoice);
         check (session->open (cl::slotOfHandle (3627), 1) && std::strcmp (session->rowName (1), "F1 to F2") == 0,
                "Filter CHAIN opens with F1 to F2");
         check (session->choose (1, val) && std::fabs (val - 0.5f) < 1.0e-6f && session->isOpen() && session->rowIsCurrent (1),
                "choosing Filter CHAIN F1 to F2 yields 0.5 and marks row 1 current");
 
         // FX Rack (3029..3153) and FX Add (3241)
-        session->items.clear();
-        session->items.setTitle ("RACK");
+        session->items().clear();
+        session->items().setTitle ("RACK");
         static constexpr const char* kRacks[10] = { "MAIN", "BUS 1", "BUS 2", "L/H LOW", "L/H HIGH", "L/M/H LOW", "L/M/H MID", "L/M/H HIGH", "M/S MID", "M/S SIDE" };
         for (int r = 0; r < 10; ++r)
-            session->items.add (kRacks[r], static_cast<float> (r) / 9.0f);
+            session->items().add (kRacks[r], static_cast<float> (r) / 9.0f);
         check (session->open (cl::slotOfHandle (3029), 9) && session->first() == 0 && session->rowsOnPage() == 10 && std::strcmp (session->rowName (9), "M/S SIDE") == 0,
                "FX Rack: all ten racks on one page, M/S SIDE is the tenth row");
         check (session->choose (9, val) && std::fabs (val - 1.0f) < 1.0e-6f && session->isOpen() && session->rowIsCurrent (9),
                "choosing FX Rack M/S SIDE yields 1.0 and marks row 10 current");
 
-        session->items.clear();
-        session->items.setTitle ("ADD EFFECT");
+        session->items().clear();
+        session->items().setTitle ("ADD EFFECT");
         // Offered bitmask with Chorus (1) and Splitter M/S (16) enabled
         const uint32_t offered = (1u << 0) | (1u << 15);
         for (int k = 1; k <= 16; ++k)
             if ((offered & (1u << (k - 1))) != 0)
-                session->items.add (k == 1 ? "Chorus" : "Splitter M/S", static_cast<float> (k) / 16.0f);
-        session->items.hasCurrent = false;   // a command list
+                session->items().add (k == 1 ? "Chorus" : "Splitter M/S", static_cast<float> (k) / 16.0f);
+        session->items().hasCurrent = false;   // a command list
         check (session->open (cl::slotOfHandle (3241), 0) && session->rowsOnPage() == 2 && std::strcmp (session->rowName (1), "Splitter M/S") == 0,
                "FX Add lists only offered effects");
         check (! session->rowIsCurrent (0) && ! session->rowIsCurrent (1), "a command list opens with no row current, even when the owner passes a current index");
@@ -543,7 +543,7 @@ int main()
             if (k == 0)
                 pluginSetParameter (&effect, cl::slotParameter (warp1Slot), 1.0f);
             else
-                plugin->choiceListRequests.post (warp1Slot, 1.0e9 + static_cast<double> (k) * 300.0);
+                plugin->choiceSession->post (warp1Slot, 1.0e9 + static_cast<double> (k) * 300.0);
             runDisplayTick();
             check (plugin->overlayView.nativeChoiceListOpen() && plugin->choiceSession->isOpen() && ! plugin->choiceSession->deeperLevel(),
                    "WARP 1 opens at Level 1 even while nativeOscSettings is suspended");
@@ -591,7 +591,7 @@ int main()
         pluginSetParameter (&effect, osc1Warp1, 0.0f);
         runDisplayTick();
         plugin->overlayView.nativeScreenShown (2);
-        plugin->choiceListRequests.post (warp1Slot, 1.5e9);
+        plugin->choiceSession->post (warp1Slot, 1.5e9);
         runDisplayTickAt (1000.0);
         check (plugin->choiceSession->isOpen() && currentFlag (0) == 1.0f,
                "WARP 1 opens with None (row 0) marked current");
@@ -623,7 +623,7 @@ int main()
                "markers returning after popup blur close choice session");
 
         // Never-opened popup (markers remain visible past kPopupOpenGuardMs) closes via guard timeout
-        plugin->choiceListRequests.post (warp1Slot, 2.5e9);
+        plugin->choiceSession->post (warp1Slot, 2.5e9);
         plugin->choiceListPoll (&effect, 2968.0);
         check (plugin->choiceSession->isOpen(), "freshly opened list stays open at guard start");
         plugin->choiceListPoll (&effect, 2968.0 + nu::liststate::kPopupOpenGuardMs - 10.0);
@@ -639,7 +639,7 @@ int main()
         runDisplayTick();
         automated.clear();
 
-        plugin->choiceListRequests.post (warp2DetailSlot, 3.5e9);
+        plugin->choiceSession->post (warp2DetailSlot, 3.5e9);
         runDisplayTick();
         fastTap (modRow (1));   // Sync + Shape
         fastTap (modRow (1));   // item 1: Sync (index 1), below the back arrow row
@@ -660,12 +660,12 @@ int main()
         check (plugin->choiceItems (PluginInstance::nativeUiBase() + nu::kFxChain + nu::fxchain::Menu, *items, current) && items->count > 0 && current == -1
                    && std::strcmp (items->title, "ADD EFFECT") == 0,
                "the ADD EFFECT list is a command list: it has no current row");
-        auto addSession = std::make_unique<cl::Session>();
-        addSession->items = *items;
+        auto addSession = std::make_unique<cl::ChoiceList>();
+        addSession->items() = *items;
         check (addSession->open (cl::slotOfHandle (3241), current) && ! addSession->rowIsCurrent (0) && addSession->current() == -1,
                "the ADD EFFECT session marks no row current, so no current flag is published");
         // through the plugin: open ADD EFFECT (slot of Parameter 3241), publish, tap a row: no current flag of any of the ten rows is ever 1
-        plugin->choiceListRequests.post (cl::slotOfHandle (3241), 3.0e9);
+        plugin->choiceSession->post (cl::slotOfHandle (3241), 3.0e9);
         runDisplayTick();
         bool noFlag = plugin->choiceSession->isOpen() && std::strcmp (plugin->choiceSession->title(), "ADD EFFECT") == 0;
         for (int r = 0; r < nu::modboard::kListRows; ++r)
@@ -678,7 +678,7 @@ int main()
         check (noFlag, "a tap on an ADD EFFECT row marks no row current (every row stays regular)");
         plugin->choiceListClose();
         // cell row 10 (Parameter 4060 .. 4063) of a flat page: the SCALE KEY list (Parameter 1240) has twelve rows, so its tenth is published, gated on, marked current after a tap, and a next page follows
-        plugin->choiceListRequests.post (cl::slotOfHandle (1240), 4.0e9);
+        plugin->choiceSession->post (cl::slotOfHandle (1240), 4.0e9);
         runDisplayTick();
         check (plugin->choiceSession->isOpen() && ! plugin->choiceSession->deeperLevel() && plugin->choiceSession->rowsOnPage() == nu::modboard::kListRows && plugin->choiceSession->hasNext(),
                "SCALE KEY fills the ten rows of a flat page and has a next page");
