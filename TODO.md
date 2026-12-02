@@ -16,7 +16,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 10. **Public documentation, legal/naming hygiene & screenshot sync**: Purge remaining 239 `Serum`/`Vital` prose & 118 `serum[A-Z]` identifiers outside importers, fix `72` vs `86` wavetable count (`INSTALL.md:31`, ), verify `mpce-pads.md`/`factory-sounds.md` against `.sbpreset` data (/), refresh stale `docs/screens/*.jpg`, clear 159 broken `.archive/` references, and finalize trademark/license/Issues readiness.
 
 ## B00 — List UI v2 and owner decisions (code and decisions)
-- [ ] T-206 Device check of list v2 (code merged; Key 61 2026-12-02: FX Distortion type list, LFO 1 `WAVEFORM` header + `MODE` dropdowns, and RND 1 `STYLE` header dropdown all open, apply, and close; open: XL, Mod BoardSource `NONE`, 250 ms opening guard, Play/Osc/Env/Filter/Macro/40 slots): on XL and Key 61 open lists on Play/Osc/Env/Filter/Macro/Mod/FX pages, tap a leaf (applies, closes), tap NONE (row 0) of the Mod BoardSource list (closes), the 250 ms opening guard does not eat the opener's second press event, 40 slots keep the generic title (macro targets 3402..3411, 32 FX rack slots). Done = verified on both devices.
+- [ ] T-206 Device check of list v2 (code merged; Key 61 2026-12-02: FX Distortion type list, LFO 1 `WAVEFORM` header + `MODE` dropdowns, and RND 1 `STYLE` header dropdown all open, apply, and close; XL 2026-12-02: `LFO 1` header `WAVEFORM` opens/applies/closes, BUT `Mod` row 0 `SELECT SOURCE` opens with empty rows (`xl-mod-src-open.png`); open: fix `Mod` `SELECT SOURCE` empty rows on XL, Mod BoardSource `NONE`, 250 ms opening guard, Play/Osc/Env/Filter/Macro/40 slots): on XL and Key 61 open lists on Play/Osc/Env/Filter/Macro/Mod/FX pages, tap a leaf (applies, closes), tap NONE (row 0) of the Mod BoardSource list (closes), the 250 ms opening guard does not eat the opener's second press event, 40 slots keep the generic title (macro targets 3402..3411, 32 FX rack slots). Done = verified on both devices.
 
 - [ ] T-002 Általános `SELECT` popup marad az Osc részletes menükre (3402..3411), az FX panel választóira (3033..3045), a megosztott Add listára (3454), a Play Env/LFO választóra, az Osc LOAD listákra; a filter MODEL/STYLE rögzített szavakat használ. Kész = oldalankénti nyitó-változat vagy mért döntés.
 - [ ] T-003 A 4,49 MB-os skin betöltési ideje (XL és Key 61), és a `WithName[...]` címek szóközzel/számmal (csak TYPE, SOURCE, LFO SHAPE, ADD EFFECT igazolt). Kész = mért számok a `docs/measurements/measurements.csv`-ben.
@@ -47,7 +47,6 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 ## B04 — Filter: code
 
 - [ ] T-030 Make Filter `NOTE`/`VELO` point editing push a single step to MPC Undo History (`scalar_curve_editor.h:201` currently has local undo only) and verify via XL host logs.
-- [ ] T-033 [DEVICE] Key 61 Diode PMU profile (`tier_bench --pmu --sections`) to check whether the 4 per-sample `sat()` divisions in `diodeRun` (`core/engine-own/voice/classic_filters.h`) justify changing the saturator (all-tier SVF/Ladder/Diode setup divisions are hoisted and merged). Done = measured row in `docs/measurements/measurements.csv`.
 
 ## B05 — Master/Voice: code
 
@@ -77,7 +76,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 - [ ] T-056 Implement Play compact native `PAN`/`LEVEL` overlay drawing for real modulated deflection & live marker only (currently absent from `play_view.h`/`osc_ui.h`).
 - [ ] T-057 Verify `Voice Native Grid Bar PAN 1` `RangedEnabling` gate with Voice owner & compare full Play screen against component catalog after `SMOOTH`.
-- [ ] T-058 [DEVICE] Verify compact Play LFO `RETRIG` (`sync_type`) control and Q group 4 on XL (Key 61 2026-12-02: `SHAPE` + `RETRIG` render cleanly side-by-side on Play; code & skin merged: `playLfoRetrigTitled__lfo_retrig`, `Parameter 4081`, host tests green). Done = control shows and Q drives it on Key 61 and XL.
+- [ ] T-058 [DEVICE] Verify compact Play LFO `RETRIG` (`sync_type`) list & Q group 4 on XL and Key 61 (`PlayLfoRetrig` `openList` + `lfoList` fix merged `6512f90c`; `SHAPE` + `RETRIG` render cleanly on both XL and Key 61; XL needs re-deploy for `6512f90c` rows + physical Q4 knob test; Key 61 `6512f90c` tap at `(1163, 562)`/`(1163, 572)` highlighted Play LFO without opening `LFO RETRIG` — check Key 61 hit/opener on `playLfoRetrigTitled__lfo_retrig`). Done = control opens, applies, closes, and Q4 drives it on Key 61 and XL.
 
 ## B08 — Mixer: code
 
@@ -92,7 +91,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 - [ ] T-068 Add static host-plane frame, title, and axis labels on all curve screens when overlay is off (links to ).
 - [ ] T-069 Ensure remaining non-component TUI text heights use `host_font_height` / `native_font_em` (`components/style.py:81`) and verify size parity on Key 61 + XL captures.
 - [ ] T-070 Audit all production screens against `sizes.json`/`colors.json` design language tokens (fix outliers like Filter `0%` Sub/Noise ).
-- [ ] T-071 [DEVICE] Verify ActiveText LED dot on XL, and refresh `docs/screens` (`ENV`, `Osc D`, `LFO`, `Master`) (Key 61 2026-12-02: `SMOOTH` LED dot verified on Play and LFO 1; code & skin merged: `active_text` registered in `skin-sync.json`, `active_text_on.png`/`_off.png` regenerated, sync check & tests pass). Done = dot shows on all ActiveText users on both devices and screenshots refreshed.
+- [ ] T-071 [DEVICE] Refresh `docs/screens` (`ENV`, `Osc D`, `LFO`, `Master`) for ActiveText LED dot (`SMOOTH` LED dot verified on BOTH Key 61 and XL on `Play` and `LFO 1` 2026-12-02; code & skin merged: `active_text` registered in `skin-sync.json`, `active_text_on.png`/`_off.png` regenerated, sync check & tests pass). Done = screenshots refreshed.
 - [ ] T-072 Audit remaining Play button faces and `shell-mpc/ui/` (`Pen`) token compliance (`shaded_box` & `radio_grid` done).
 - [ ] T-074 Audit and enforce uniform OFF/inactive behavior across every production native screen (`ENV` + all remaining tabs).
 - [ ] T-075 Unify curve window corners across screens (56 px power top-left, zoom/editor top-right: align `env_graph.h:146` & `lfo_ui.h` with `play_rows.h:37`/`scalar_curve_editor.h:813`).

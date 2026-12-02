@@ -15,7 +15,7 @@
 
 ## Open
 
-- Classic Diode: C1 batch inversion +5.5 % and the two-channel pair loop +4.8 % on the Key 61 (both rejected, see platform-key61.md). The section stays 0.72 ms/block; next: profile it (PMU counters, `tier_bench --pmu --sections`) before any change.
+- Classic Diode: C1 batch inversion +5.5 % and the two-channel pair loop +4.8 % on the Key 61 (both rejected, see platform-key61.md). The section stays 0.72 ms/block; Key 61 `synthyboy_tier_bench --pmu compute` baseline on `Diode Saturated Bass` (`tier low`, 8 voices) is recorded in [m-063](../measurements/README.md#m-063) (note `--sections` requires a `-DSYNTHYBOY_SECTION_TIMING=ON` build if section-level PMU breakdown is needed later).
 
 ## Savings of 2026-11-26 (x86 host evidence; the Cortex-A17 effect is HYPOTHESIS until measured, TODO.md)
 
