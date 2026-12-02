@@ -155,7 +155,6 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 - [ ] T-119 Implement & measure static-vs-animated display layer split (drawing only animated curve rects per frame) on Key 61 + XL.
 - [ ] T-121 Apply page-load node reductions on LFO (`36` `lfoNativePickTarget`, `defs_lfo.json:11890`) & Filter (`20` `filterNativeStyle`, `defs_filter.json:1448`), keep Mixer Solo/Mute visual across `leftTab` (`mixer_ui.h:242`), verify Key 61 Osc Detail (`<= 0.65 s`), and re-measure settle/trailing-edge timings post-`e3ba773ad`.
 - [ ] T-122 Update Key 61 `mtouch` latency script (`runlat.py`) to tap body controls after `cb7bd5b1` and re-run.
-- [ ] T-124 [OWNER] Owner decision + PRESET bisect on accidental shared-checkout commits `335abd47b` & `37d41f579` (`shell-mpc/program_list.h`, `core/src/state.cpp` migration removal).
 - [ ] T-125 Benchmark & fix overlay curve startup lag & sleep/wake disappearance: test static host-plane curve fallback and wake rebuild speed A/B/A on XL + Key 61 (`measurements.csv`, `mpc-display.md`).
 
 ## B12 — FX: device session
@@ -165,7 +164,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 ## B13 — Osc: device session
 
-- [ ] T-128 [OWNER] Install 256-frame factory wavetable XL package (`.hw-local/mpc-builds/claude-project-thread-0h6yaw-3b582183-aarch64`) on owner approval (and Key 61 later) and verify jumpy-scored tables.
+- [ ] T-128 [DEVICE] The 256-frame factory wavetables ship in every current build (no separate install needed any more): verify on the XL (and later the Key 61) the tables the wavetable-lab scored as jumpy (frame-to-frame jumps), by ear and with the probes; fix or re-score what jumps. Done = the jumpy-scored tables are checked on a device and listed in the report.
 - [ ] T-129 Benchmark `int16` vs `float` wavetable audio CPU (`6705e1e9` vs `4cb7934a`) A/B on XL (and Key 61) and record difference in `docs/dsp-knowledge/`.
 - [ ] T-130 Key 61 256-frame wavetable RAM/perf checks: measure (1) `int16` per-voice A/B/A CPU, (2) cold build & `.sbwt` cache load times (and pick `cacheMaxBytes`), (3) host RSS with shared & 3× 256f tables, (4) click-free live table switch by ear.
 - [ ] T-131 Verify `OSC A -> UNISON DETAIL` (`MODE`/`STACK`, dials) and reload retention on Key 61 (`osc_ui.h:1160,1725,2122`).
