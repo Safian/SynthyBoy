@@ -29,7 +29,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 - [ ] T-010 Reverb/Convolve DSP & measurement: finish V0 trig prep/damping and R2/R4/R6/C3 Reverb work, replace uniform 128-sample Convolve partitions & click-free impulse switch (`core/fx-extra-b/convolve.cpp`, `fx_reverb.h`; `live.tone` race already fixed in `7b60bb1fa`), and verify on device.
 - [ ] T-011 Distortion regression baselines: record per-profile ADAA / 2x OS / X-Shaper alias baselines (`test_own_alias_*`) into `docs/measurements/measurements.csv`; the filter damping `k = 1/Q` fix is in (`fx_effects.h`), re-freeze any golden that hashes a distortion-filter patch (`test_new_keys`, `test_state_v3`) if it fails. Done = baselines recorded, goldens green.
 - [ ] T-012 Bode frequency shifter & EQ precision: the Hilbert FIR low-frequency roll-off (`core/fx-extra-b/bode.h` `kHilbertTaps`, `< 800 Hz`) needs a measured redesign; EQ Nyquist distortion not yet investigated (`fx_eq.h:192` division is cached by `svfKey`, not per sample). Done = measured roll-off fixed or accepted with a `m-NNN` row, Nyquist checked.
-- [ ] T-013 Effect chain smoothing & edge bugs: eliminate 32-sample zipper steps (Chorus 4/Phaser 8 on `low`), Hyper 11 redundant buffers & 0% CPU run, off fade-out/reorder crossfade, >255-sample delay clip, muted splitter band execution, Chorus wet-gain scaling, Phaser feedback denormals, BPM-synced LFO phase align, 0% low bypass, and uniform 20 s tail. (running: agy/w3-fxchain)
+- [ ] T-013 Effect chain smoothing & edge bugs: eliminate 32-sample zipper steps (Chorus 4/Phaser 8 on `low`), Hyper 11 redundant buffers & 0% CPU run, off fade-out/reorder crossfade, >255-sample delay clip, muted splitter band execution, Chorus wet-gain scaling, Phaser feedback denormals, BPM-synced LFO phase align, 0% low bypass, and uniform 20 s tail. (code merged; running: agy/w5-fxfix for the frozen-reference refresh and the fx test audit)
 - [ ] T-014 FX host test for list pick across tab leave/return: add a test case in `shell-mpc/tests/fx_panel_props_host.cpp` covering leaving and returning to FX while a popup list is open.
 
 ## B02 — Osc: code
@@ -59,7 +59,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 - [ ] T-035 Find/implement host read path for Master `KEY` mode active Pad Perform assignment (`XPJ` `padPerformSettings`, `docs/dsp-knowledge/mpc-host-scripting.md:54-57`) before key strike.
 - [ ] T-036 Complete Voice XL+Key 61 acceptance (`STEP` list, `6x8` grid drag, `ActiveText`, `Percent/Rate`, Q-bank/focus, presets, LFO/Noise-detune) AND add missing regression tests (`all6ENV` release/beats, `random4` independence/steal, seed/steal/reset bit parity) in `core/tests/test_own_voice.cpp`.
-- [ ] T-037 Owner decided (2026-12-02): MOVE the Voice `SCALING` and `TARGETS` blocks into `Master -> VOICES` (not a link): the Voice tab keeps only what remains; move the skin blocks, the Q-Link groups and the host tests together. Done = the blocks live only on Master -> VOICES, the Voice tab and Q-Links match, the tests pass and both devices show it. (running: agy/w3-voice)
+- [ ] T-037 [OWNER] Voice `SCALING`+`TARGETS` -> Master -> VOICES: BLOCKED, no room: the Master body is full (OUTPUT 756x252, PITCH 500x252, VOICES 756x294 with 9 controls, GLIDE 500x294), the two Voice blocks need 748x252. Owner (2026-12-02) decided to move them; needs a layout choice (e.g. a second Master sub-tab for VOICES+SCALING+TARGETS) before any change; Q groups would grow to 6 on Master.
 - [ ] T-039 Owner decided (2026-12-02): tame the 18 presets whose `v127–v64` spread is above 14 dB (`Breakbeat Slice Keys` 18.6, `Lo-Fi Rhodes` 18.4, ... the full list from the preset level probe): retune their velocity response / level so that the spread is at most 14 dB without changing the character (14 dB is now the owner's target); do it in the preset-level investigation batch with T-040..T-043. Done = the probe lists no preset above 14 dB and the factory preset checks pass.
 - [ ] T-040 Investigate/fix 6 preset outliers in Key 61 level sweep (Dyno EP, Lo-Fi Rhodes, Utility Width, Vintage Tine, Vocaloid, Lorenz).
 - [ ] T-041 Resolve shot-to-shot fluctuating presets (Lo-Fi Rhodes 5.2 dB, Spectral Vowel Freeze 3.2, etc.) in leveller or engine while keeping un-limited `-0.55 dBFS` chord margin.
@@ -76,8 +76,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 ## B06 — Mod: code
 
-- [ ] T-052 Add Mod matrix live modulation dot (7-handle read-only ABI extension, 16 px passive `Indicator` in `defs_mod.json`, hardware benchmark). (running: agy/w3-mod)
-- [ ] T-053 Fix remaining Mod `synthyboy_mpc.cpp` page-load items: suspend `nativeMod`/`nativeModNavigation`/`nativeModDetailNavigation` & call `renewInputRevisions` in `ModUi::suspendNative` (`shell-mpc/overlay/mod_ui.h:1287-1295`) plus cold pre-population. (running: agy/w3-mod)
+- [ ] T-052 Device check of the Mod live modulation dot (code in: 7 read-only handles 4074..4080, 16 px `Indicator`): Key 61 + XL benchmark of the 7 extra reported handles, dot position vs scroll layout/scrollbar, look. Done = measured row in `measurements.csv`, dot verified on both devices.
 - [ ] T-054 Owner decided (2026-12-02): the upper Macros area emptied by the Spectrum removal gets BOTH: the macro cards become larger AND a graph of the macro movement (the curve of the macro values over time, drawn from the real macro values) fills the freed space. Design a mock first (components/native generator + skin; the graph is plugin-drawn only if it cannot be native), then implement. Done = the page shows bigger cards and the macro graph on both devices.
 - [ ] T-055 Measure audio-rate mod-matrix cost on Key 61 (`tier_bench`), then implement audio-rate pitch/cutoff modulation on XL.
 
@@ -85,7 +84,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 - [ ] T-056 Implement Play compact native `PAN`/`LEVEL` overlay drawing for real modulated deflection & live marker only (currently absent from `play_view.h`/`osc_ui.h`).
 - [ ] T-057 Verify `Voice Native Grid Bar PAN 1` `RangedEnabling` gate with Voice owner & compare full Play screen against component catalog after `SMOOTH`.
-- [ ] T-058 Owner decided (2026-12-02): the 4th member of the Play Q-Link group 4 (`shell-mpc/overlay/play_view.h:419-420`, slot 4 now `-`, `extraTargets`) is LFO RETRIG (stepped like the other three: one step per 6 clicks via QRouter::hostWrite); find the LFO retrigger parameter, bind it, show it on the compact LFO view if it has no control there, update the Q host tests. Done = the fourth Q of the group drives LFO RETRIG on both devices and the tests pass.
+- [ ] T-058 Owner decided (2026-12-02): the 4th member of the Play Q-Link group 4 (`shell-mpc/overlay/play_view.h:419-420`, slot 4 now `-`, `extraTargets`) is LFO RETRIG (stepped like the other three: one step per 6 clicks via QRouter::hostWrite); find the LFO retrigger parameter, bind it, show it on the compact LFO view if it has no control there, update the Q host tests. Done = the fourth Q of the group drives LFO RETRIG on both devices and the tests pass. (running: agy/w5-play)
 
 ## B08 — Mixer: code
 
@@ -100,7 +99,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 - [ ] T-068 Add static host-plane frame, title, and axis labels on all curve screens when overlay is off (links to ).
 - [ ] T-069 Ensure remaining non-component TUI text heights use `host_font_height` / `native_font_em` (`components/style.py:81`) and verify size parity on Key 61 + XL captures.
 - [ ] T-070 Audit all production screens against `sizes.json`/`colors.json` design language tokens (fix outliers like Filter `0%` Sub/Noise ).
-- [ ] T-071 Owner decided (2026-12-02): `ActiveText` gets a LED dot beside the text (on = lit, off = dim) in `components/native/active_text/active_text.py` (spec: small round dot, the token colours of the other LED switches, `active_text.disabled` for the disabled look); regenerate the skin and refresh the states in `docs/screens` (`ENV`, `Osc D`, `LFO`, `Master`). Done = the dot shows on all ActiveText users on both devices, sync check and tests pass.
+- [ ] T-071 Owner decided (2026-12-02): `ActiveText` gets a LED dot beside the text (on = lit, off = dim) in `components/native/active_text/active_text.py` (spec: small round dot, the token colours of the other LED switches, `active_text.disabled` for the disabled look); regenerate the skin and refresh the states in `docs/screens` (`ENV`, `Osc D`, `LFO`, `Master`). Done = the dot shows on all ActiveText users on both devices, sync check and tests pass. (running: agy/w5-play)
 - [ ] T-072 Audit remaining Play button faces and `shell-mpc/ui/` (`Pen`) token compliance (`shaded_box` & `radio_grid` done).
 - [ ] T-074 Audit and enforce uniform OFF/inactive behavior across every production native screen (`ENV` + all remaining tabs).
 - [ ] T-075 Unify curve window corners across screens (56 px power top-left, zoom/editor top-right: align `env_graph.h:146` & `lfo_ui.h` with `play_rows.h:37`/`scalar_curve_editor.h:813`).
