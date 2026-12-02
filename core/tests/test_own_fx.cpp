@@ -1901,3 +1901,172 @@ TEST (fx_t013_muted_splitter_band_skips_execution_and_0_pct_low_bypasses)
     for (int i = 0; i < 32; ++i)
         CHECK (std::isfinite (l[i]) && std::isfinite (r[i]));
 }
+
+TEST (fx_t012_eq_nyquist_behavior)
+{
+    using own::Equalizer;
+    const double rates[] = { 44100.0, 48000.0 };
+    const float cutoffs[] = { 16000.0f, 18000.0f, 20000.0f, 21500.0f, 22000.0f, 23952.0f };
+    double worstSvfThdDb = -200.0, worstRbjMidThdDb = -200.0, worstRbjNyqThdDb = -200.0, worstHarmDb = -200.0;
+    for (double sr : rates)
+    {
+        // Integer-bin tone near 19 kHz; long settle (131072 samples) clears Q<=19 near-Nyquist ringing.
+        const int settle = 131072;
+        const int len = 4096;
+        const int total = settle + len;
+        const int bin = static_cast<int> (std::llround (19000.0 * len / sr));
+        const double fTest = static_cast<double> (bin) * sr / len;
+        auto foldBin = [] (int b) -> int
+        {
+            int k = b % len;
+            if (k < 0) k += len;
+            return k > len / 2 ? len - k : k;
+        };
+        const int h2Bin = foldBin (2 * bin);
+        const int h3Bin = foldBin (3 * bin);
+
+        for (int law : { 0, 1 })
+        {
+            for (int mode : { 0, 1 }) // high: 0 = Shelf, 1 = Low pass; mid: 0 = Peak, 1 = Notch
+            {
+                for (float fc : cutoffs)
+                {
+                    if (fc >= 0.4999f * static_cast<float> (sr))
+                        continue;
+                    for (float res : { 0.0f, 0.5f, 1.0f })
+                    {
+                        Equalizer eq;
+                        eq.prepare (sr);
+                        Equalizer::Params p;
+                        p.law = law;
+                        p.high.mode = mode;
+                        p.high.hz = fc;
+                        p.high.gainDb = (mode == 0) ? 12.0f : 0.0f;
+                        p.high.res = res;
+                        p.mid.mode = mode;
+                        p.mid.hz = fc;
+                        p.mid.gainDb = (mode == 0) ? 12.0f : 0.0f;
+                        p.mid.res = res;
+                        eq.set (p);
+
+                        std::vector<float> l (total), r (total);
+                        for (int i = 0; i < total; ++i)
+                        {
+                            const float s = 0.25f * static_cast<float> (std::sin (2.0 * 3.14159265358979323846 * fTest * i / sr));
+                            l[i] = r[i] = s;
+                        }
+                        for (int pos = 0; pos < total; pos += 32)
+                            eq.process (l.data() + pos, r.data() + pos, 32, 0, 32);
+
+                        double peak = 0.0, totalSq = 0.0;
+                        double re = 0.0, im = 0.0, h2Re = 0.0, h2Im = 0.0, h3Re = 0.0, h3Im = 0.0;
+                        for (int i = 0; i < len; ++i)
+                        {
+                            const double v = l[settle + i];
+                            peak = std::max (peak, std::fabs (v));
+                            totalSq += v * v;
+                            const double ph1 = 2.0 * 3.14159265358979323846 * bin * i / len;
+                            const double ph2 = 2.0 * 3.14159265358979323846 * h2Bin * i / len;
+                            const double ph3 = 2.0 * 3.14159265358979323846 * h3Bin * i / len;
+                            re += v * std::cos (ph1);
+                            im -= v * std::sin (ph1);
+                            h2Re += v * std::cos (ph2);
+                            h2Im -= v * std::sin (ph2);
+                            h3Re += v * std::cos (ph3);
+                            h3Im -= v * std::sin (ph3);
+                        }
+                        const double mag = 2.0 * std::sqrt (re * re + im * im) / len;
+                        const double h2Mag = 2.0 * std::sqrt (h2Re * h2Re + h2Im * h2Im) / len;
+                        const double h3Mag = 2.0 * std::sqrt (h3Re * h3Re + h3Im * h3Im) / len;
+                        const double harmDb = 20.0 * std::log10 (std::max (std::hypot (h2Mag, h3Mag), 1e-12) / 0.25);
+                        worstHarmDb = std::max (worstHarmDb, harmDb);
+                        const double fundSq = 0.5 * mag * mag * len;
+                        const double residSq = std::max (0.0, totalSq - fundSq);
+                        // Input-referenced floor (0.25 amplitude) avoids artificially inflating SNR when a deep notch nulls 19 kHz.
+                        const double refSq = std::max (fundSq, 0.5 * 0.25 * 0.25 * len);
+                        const double thdN = std::sqrt (residSq / refSq);
+                        const double thdNDb = 20.0 * std::log10 (std::max (thdN, 1e-12));
+                        CHECK (std::isfinite (peak));
+                        CHECK (peak < 20.0);
+                        CHECK (harmDb < -115.0);
+                        if (law == 0)
+                        {
+                            worstSvfThdDb = std::max (worstSvfThdDb, thdNDb);
+                            CHECK (thdNDb < -105.0);
+                        }
+                        else if (fc <= 0.46f * static_cast<float> (sr))
+                        {
+                            worstRbjMidThdDb = std::max (worstRbjMidThdDb, thdNDb);
+                            CHECK (thdNDb < -95.0);
+                        }
+                        else
+                        {
+                            // Float32 DF2T amplifies rounding noise by 1/(1 - a1 + a2) near 0.499*sr (narrowband around fc, non-harmonic).
+                            worstRbjNyqThdDb = std::max (worstRbjNyqThdDb, thdNDb);
+                            CHECK (thdNDb < -45.0);
+                        }
+                        if (res == 1.0f && (fc == 20000.0f || fc >= 21900.0f))
+                            std::printf ("EQ-NYQ sr=%.0f law=%d mode=%d fc=%.0f res=%.1f: peak=%.4f mag=%.4f thdN=%.2f dB harm=%.2f dB\n",
+                                         sr, law, mode, static_cast<double> (fc), static_cast<double> (res), peak, mag, thdNDb, harmDb);
+                    }
+                }
+            }
+        }
+    }
+    std::printf ("EQ-NYQ worst steady-state THD+N: svf=%.2f dB, rbj<=0.46sr=%.2f dB, rbj@0.499sr=%.2f dB, harmonics=%.2f dB\n",
+                 worstSvfThdDb, worstRbjMidThdDb, worstRbjNyqThdDb, worstHarmDb);
+    // Swept modulation across Nyquist in law 0 and law 1 (both alternating jump and smooth ramp).
+    for (int law : { 0, 1 })
+    {
+        Equalizer eq;
+        eq.prepare (44100.0);
+        double maxPeakJump = 0.0, maxPeakRamp = 0.0;
+        for (int blk = 0; blk < 100; ++blk)
+        {
+            Equalizer::Params p;
+            p.law = law;
+            p.mid.mode = 0;
+            p.mid.hz = (blk % 2 == 0) ? 16000.0f : 22000.0f;
+            p.mid.gainDb = 24.0f;
+            p.mid.res = 1.0f;
+            p.high.mode = 1;
+            p.high.hz = (blk % 2 == 0) ? 16000.0f : 22000.0f;
+            p.high.res = 1.0f;
+            eq.set (p);
+            float l[32], r[32];
+            for (int i = 0; i < 32; ++i)
+                l[i] = r[i] = 0.25f * std::sin (2.0f * 3.14159265f * 19000.0f * static_cast<float> (blk * 32 + i) / 44100.0f);
+            eq.process (l, r, 32, 0, 32);
+            for (int i = 0; i < 32; ++i)
+            {
+                CHECK (std::isfinite (l[i]));
+                maxPeakJump = std::max (maxPeakJump, static_cast<double> (std::fabs (l[i])));
+            }
+        }
+        eq.reset();
+        for (int blk = 0; blk < 100; ++blk)
+        {
+            Equalizer::Params p;
+            p.law = law;
+            const float fc = 16000.0f + (22000.0f - 16000.0f) * (static_cast<float> (blk) / 99.0f);
+            p.mid.mode = 0;
+            p.mid.hz = fc;
+            p.mid.gainDb = 24.0f;
+            p.mid.res = 1.0f;
+            p.high.mode = 1;
+            p.high.hz = fc;
+            p.high.res = 1.0f;
+            eq.set (p);
+            float l[32], r[32];
+            for (int i = 0; i < 32; ++i)
+                l[i] = r[i] = 0.25f * std::sin (2.0f * 3.14159265f * 19000.0f * static_cast<float> (blk * 32 + i) / 44100.0f);
+            eq.process (l, r, 32, 0, 32);
+            for (int i = 0; i < 32; ++i)
+            {
+                CHECK (std::isfinite (l[i]));
+                maxPeakRamp = std::max (maxPeakRamp, static_cast<double> (std::fabs (l[i])));
+            }
+        }
+        std::printf ("EQ-NYQ-SWEEP law=%d jumpPeak=%.4f rampPeak=%.4f\n", law, maxPeakJump, maxPeakRamp);
+    }
+}

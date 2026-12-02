@@ -73,7 +73,7 @@ private:
     double m_sampleRate = 48000.0;
     int m_maxBlock = 512;
 
-    // Hilbert FIR filter coefficients (Blackman-windowed anti-symmetric odd taps)
+    // Hilbert FIR filter coefficients (Kaiser-windowed anti-symmetric odd taps, beta = 4.5)
     std::array<float, kHilbertTaps> m_hilbertCoeffs {};
     // Contiguous packed non-zero odd half-taps m_hilbertCoeffs[M + 1, M + 3, ..., M + 63]
     std::array<float, kHilbertLatency / 2> m_hilbertOdd {};

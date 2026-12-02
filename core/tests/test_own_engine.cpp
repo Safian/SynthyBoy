@@ -906,3 +906,98 @@ TEST (own_engine_take_clip_flag_reports_safety_limit)
     CHECK_EQ (quiet->takeClipFlag(), false);
     CHECK_EQ (quiet->takeClipFlag(), false);
 }
+
+TEST (own_engine_pz_svf_filter_curves_audible_and_flat_regression)
+{
+    auto setupSlot = [] (IEngine& e, int slot)
+    {
+        set (e, "master.volume", -6.0f);
+        set (e, "osc1.on", 1.0f);
+        set (e, "osc1.level", 50.0f);
+        set (e, "osc2.on", 0.0f);
+        set (e, "osc3.on", 0.0f);
+        set (e, "filter1.on", slot == 0 ? 1.0f : 0.0f);
+        set (e, "filter2.on", slot == 1 ? 1.0f : 0.0f);
+        set (e, "fxfilter.on", slot == 2 ? 1.0f : 0.0f);
+        if (slot == 0)
+        {
+            set (e, "osc1.destination", 0.0f); // Filter 1
+            set (e, "filter1.model", 21.0f);    // PZ SVF
+            set (e, "filter1.cutoff", 18000.0f);
+            set (e, "filter1.resonance", 0.0f);
+            set (e, "filter1.mix", 100.0f);
+        }
+        else if (slot == 1)
+        {
+            set (e, "osc1.destination", 1.0f); // Filter 2
+            set (e, "filter2.model", 21.0f);    // PZ SVF
+            set (e, "filter2.cutoff", 18000.0f);
+            set (e, "filter2.resonance", 0.0f);
+            set (e, "filter2.mix", 100.0f);
+        }
+        else
+        {
+            set (e, "osc1.destination", 3.0f); // Direct/Main (bypass voice filters)
+            set (e, "fxfilter.model", 21.0f);   // PZ SVF
+            set (e, "fxfilter.cutoff", 18000.0f);
+            set (e, "fxfilter.resonance", 0.0f);
+            set (e, "fxfilter.mix", 100.0f);
+        }
+    };
+
+    const char* slotNames[3] = { "filter1", "filter2", "fxfilter" };
+    for (int slot = 0; slot < 3; ++slot)
+    {
+        auto baseEng = make();
+        setupSlot (*baseEng, slot);
+        const Out baseOut = renderNote (*baseEng, 36, 1.0f, 0.08, 0.1, 48000.0);
+
+        StateContent flatContent;
+        flatContent.filterCurves.push_back ({ slotNames[slot], { { 0.0f, 0.0f }, { 0.5f, 0.0f }, { 1.0f, 0.0f } } });
+        auto flatEng = make();
+        setupSlot (*flatEng, slot);
+        flatEng->setContent (flatContent);
+        const Out flatOut = renderNote (*flatEng, 36, 1.0f, 0.08, 0.1, 48000.0);
+        CHECK (flatOut.l == baseOut.l);
+        CHECK (flatOut.r == baseOut.r);
+
+        // +12 dB low boost, -24 dB high cut: strong audible boost on MIDI 36 (65 Hz fundamental)
+        StateContent shapedContent;
+        shapedContent.filterCurves.push_back ({ slotNames[slot], { { 0.0f, 12.0f }, { 0.5f, 0.0f }, { 1.0f, -24.0f } } });
+        auto shapedEng = make();
+        setupSlot (*shapedEng, slot);
+        shapedEng->setContent (shapedContent);
+        const Out shapedOut = renderNote (*shapedEng, 36, 1.0f, 0.08, 0.1, 48000.0);
+
+        const double baseRms = rmsOf (baseOut.l, 1200, 3600);
+        const double shapedRms = rmsOf (shapedOut.l, 1200, 3600);
+        CHECK (baseRms > 1.0e-3);
+        CHECK (shapedRms > baseRms * 1.3);
+    }
+
+    // Settled FX chain picks up a setContent update without any parameter write
+    auto liveEng = make();
+    setupSlot (*liveEng, 2);
+    const size_t block = 256;
+    std::vector<float> l (block, 0.0f), r (block, 0.0f);
+    Event on = sbtest::noteOn (0, 36, 1.0f);
+    liveEng->process (&on, 1, l.data(), r.data(), static_cast<int> (block));
+    for (int b = 0; b < 8; ++b)
+        liveEng->process (nullptr, 0, l.data(), r.data(), static_cast<int> (block));
+    double beforeRms = 0.0;
+    for (float s : l) beforeRms += static_cast<double> (s) * s;
+    beforeRms = std::sqrt (beforeRms / static_cast<double> (block));
+
+    StateContent cutContent;
+    cutContent.filterCurves.push_back ({ "fxfilter", { { 0.0f, -24.0f }, { 0.5f, -24.0f }, { 1.0f, -24.0f } } });
+    liveEng->setContent (cutContent);
+    for (int b = 0; b < 4; ++b)
+        liveEng->process (nullptr, 0, l.data(), r.data(), static_cast<int> (block));
+    double afterRms = 0.0;
+    for (float s : l) afterRms += static_cast<double> (s) * s;
+    afterRms = std::sqrt (afterRms / static_cast<double> (block));
+    if (!(afterRms < beforeRms * 0.25))
+        std::fprintf (stderr, "liveEng beforeRms=%g afterRms=%g\n", beforeRms, afterRms);
+    CHECK (beforeRms > 1.0e-3);
+    CHECK (afterRms < beforeRms * 0.25);
+}

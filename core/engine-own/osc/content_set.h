@@ -9,6 +9,7 @@
 
 #include "synthyboy/content_state.h"
 #include "synthyboy/content_store.h"
+#include "synthyboy/filters/filter.h"
 #include "synthyboy/multisample/multisample.h"
 #include "synthyboy/sampleosc/sample_data.h"
 #include "synthyboy/spectral/spectral.h"
@@ -38,6 +39,7 @@ struct ContentSet
     std::vector<float> remap[4][4];                           // 257 points or empty (identity)
     std::vector<float> specFilterX[4], specFilterY[4];        // the drawn spectral filter mask (empty = flat)
     std::vector<float> shaper[2], shaperInt[2];               // the X-Shaper curves A and B: 513 points, and their cumulative integral (513 values); empty = the identity
+    std::vector<filters::PZCurvePoint> filterCurve[3];        // PZ SVF drawn curves: 0 = filter1, 1 = filter2, 2 = fxfilter (empty = flat/identity)
     /** The impulse response of Convolve (content.impulses[0]): interleaved stereo float frames. Shared so a rebuild running on the helper thread keeps it alive. */
     struct Impulse
     {

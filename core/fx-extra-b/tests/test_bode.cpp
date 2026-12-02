@@ -332,3 +332,66 @@ TEST (bode_feedback_loop_limit_and_clean_headroom_linearity)
     }
 }
 
+TEST (bode_hilbert_low_frequency_response)
+{
+    const double sr = 48000.0;
+    const double shiftHz = 100.0;
+    const double freqs[] = { 50.0, 100.0, 150.0, 200.0, 300.0, 400.0, 500.0, 600.0, 800.0, 1000.0, 2000.0, 5000.0, 10000.0 };
+    for (double f : freqs)
+    {
+        Bode bode;
+        bode.prepare (sr, 512);
+        bode.params.shift = 0.1f;
+        bode.params.range = 1000.0f; // +100 Hz
+        bode.params.dir = 1.0f;
+        bode.params.width = 1.0f;
+        bode.params.mix = 1.0f;
+        bode.params.level = 0.0f;
+
+        const int totalFrames = 14400; // 300 ms
+        auto sigL = makeSine (totalFrames, f, sr);
+        auto sigR = sigL;
+        for (int start = 0; start < totalFrames; start += 240)
+            bode.process (sigL.data() + start, sigR.data() + start, 240);
+
+        // Coherent DFT over last 9600 samples (200 ms: exact integer cycles for all frequencies above, step 5 Hz)
+        auto dftMag = [&] (double targetHz) -> double
+        {
+            if (targetHz <= 0.0 || targetHz >= 0.5 * sr)
+                return 0.0;
+            double re = 0.0, im = 0.0;
+            const size_t from = 4800, len = 9600;
+            for (size_t i = 0; i < len; ++i)
+            {
+                const double ph = 2.0 * kPi * targetHz * static_cast<double> (from + i) / sr;
+                re += static_cast<double> (sigL[from + i]) * std::cos (ph);
+                im -= static_cast<double> (sigL[from + i]) * std::sin (ph);
+            }
+            return 2.0 * std::sqrt (re * re + im * im) / static_cast<double> (len);
+        };
+
+        const double magWant = dftMag (f + shiftHz);
+        const double magImg = dftMag (std::fabs (f - shiftHz));
+        const double gainDb = 20.0 * std::log10 (std::max (magWant, 1e-12));
+        const double imgRejDb = 20.0 * std::log10 (std::max (magImg, 1e-12) / std::max (magWant, 1e-12));
+        std::printf ("BODE-HILBERT f=%5.0f Hz: shifted gain=%.2f dB, image=%.2f dBc (magWant=%.5f, magImg=%.5f)\n",
+                     f, gainDb, imgRejDb, magWant, magImg);
+        CHECK (std::isfinite (gainDb) && std::isfinite (imgRejDb));
+        if (f >= 600.0)
+        {
+            CHECK (std::fabs (gainDb) < 0.15);
+            CHECK (imgRejDb < -45.0);
+        }
+        else if (f == 500.0)
+        {
+            CHECK (gainDb > -0.25);
+            CHECK (imgRejDb < -35.0);
+        }
+        else if (f == 400.0)
+        {
+            CHECK (gainDb > -0.6);
+            CHECK (imgRejDb < -24.0);
+        }
+    }
+}
+
