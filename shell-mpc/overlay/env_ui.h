@@ -7,7 +7,7 @@
 //
 // What it shows (UiStack, ui_stack.h; the element id of this UI is kElementEnv, the pages above it are ours): main = the compact view in the middle third of the Play page (the graph; the four ADSR dials and the selector
 // are native cells of the Play skin); full = the page of an Env tab (the graph; every control is a native cell); detail pages above it: the targets of the envelope (the modulation matrix seen from the source), the list that
-// picks a new target (groups, then the parameters of a group; the native picker cells: native_list_cells.h), the modulations of one control (a long press on a dial).
+// picks a new target (groups, then the parameters of a group; the native picker cells: native_choice_list.h), the modulations of one control (a long press on a dial).
 // What it does with a touch: the graph gives a Change { id, kind, value } (a handle moved); a native cell of the skin writes its value through the native bridge (consumeNativeEditor) into the row it stands for (row.key, the
 // engine table); the write goes through IInstanceView::writeParam (normalised; the plugin tells the host). Every update () reads every parameter back, so host automation, presets and the host's own widgets show on the next frame.
 // Units: the time dials and the graph follow `envN.units`: milliseconds (envN.attack ..) or beats (envN.attack_beats ..); the sustain and the three curves have one parameter each.
@@ -32,7 +32,7 @@
 #include "instance_view.h"
 #include "mod_rows_page.h"
 #include "modulation_window.h"
-#include "native_list_cells.h"
+#include "../native_choice_list.h"
 #include "native_marker_covers.h"
 #include "native_mod_targets_ui.h"
 #include "page_layout.h"
@@ -1020,7 +1020,7 @@ private:
             listCells_.hide (inst);
             return;
         }
-        NativeListCells::Data data;
+        nativeui::choicelist::ChoiceList::Data data;
         data.header = listHeader_;
         data.fallbackTitle = pickingSource_ ? "ADD SOURCE" : "SELECT TARGET";
         data.items = listNames_.data();
@@ -1370,7 +1370,7 @@ private:
     ModRowsPage targets_ { ModRowsPage::Kind::Targets };
     NativeModTargets nativeTargets_;
     ModRowsPage mods_ { ModRowsPage::Kind::Modulations };
-    NativeListCells listCells_;
+    nativeui::choicelist::ChoiceList listCells_;
     const char* listHeader_ = nullptr;
     bool listHeaderBack_ = false;
     int listCurrent_ = -1;

@@ -1,39 +1,49 @@
-// SynthyBoy - MPC native choice lists: one tap on a dropdown opens the plugin's own paged list of that control's choices, one tap on a row applies it and closes the list (owner rule 2026-11-28,
-// AGENTS.md "Lists: one tap chooses and closes"). The host MenuOverlay shows no names for a VST2's choices (docs/dsp-knowledge/skin-host-behaviour.md "Host list: who draws the names").
-// Skin: every opener definition holds a transparent Button (handle ListOpen, id 1 of 2); each instance maps ListOpen to "ResetOnGestureEnd/Parameter <kFirstSlotParameter + slot>", where slot is the index of the
-// instance's Data handle in kSlotHandles. scripts/validate_synthyboy_skin.py checks that pairing against this table, so the table and the skin cannot drift apart.
+// SynthyBoy - MPC unified native choice list (`ChoiceList`): the ONE list driver for slot-opened choice lists, Play lists, and screen-owned browser/modulation lists (`nativeListOverlay`).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// The rest of this file is the plain-data half of the lists (no host, no threads but the port's mutex; tests/choice_list_host.cpp): the debounced port of the openers (RequestPort), the rows of one list
-// (Items: the shown names and, per row, the normalised value the host itself writes into the control's handle for that choice) and the paged session (Session: open on the page holding the current
-// row, PREVIOUS / NEXT, one row tap gives its value and closes, BACK closes). The plugin's display thread drives it (synthyboy_mpc.cpp, PluginInstance::choiceListPoll).
+// Skin: every choice opener definition holds a transparent Button (handle ListOpen, id 1 of 2) alongside Show Overlay -> nativeListOverlay_<slug>; each instance maps ListOpen to
+// "ResetOnGestureEnd/Parameter <slotParameter(slot)>", where slot is the index of the instance's Data handle in kSlotHandles. scripts/validate_synthyboy_skin.py checks that pairing.
+// Screen-owned lists (Play via kPlayList, Osc browsers / +ADD, Env / Filter / Macro / Mod target & source pickers) open the same generated nativeListOverlay popups and publish into the
+// same 10-row cell bank (nativeui::modboard layout 2 + nativeui::liststate + nativeui::nativetext::ListText) through ChoiceList.
 #pragma once
 
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <memory>
 #include <mutex>
 
 #include "native_text.h"
 
+namespace synthyboy_mpc::nativeui
+{
+struct FxCell;
+namespace liststate
+{
+struct State;
+void copyRowName (char* out, size_t cap, const char* text) noexcept;
+}
+}
+
 namespace synthyboy_mpc::nativeui::choicelist
 {
-/** "Choice List Open" (read-only: exactly 1 while a choice list is open, else 0; the skin gates the list modal with IndexedEnabling/1/2/Parameter kOpenParameter). */
+/** "Choice List Open" (read-only: 1 while a slot-opened choice list is open, else 0; MenuOverlay of nativeListOverlay* binds this handle). */
 constexpr int kOpenParameter = 3871;
-/** "Choice List 0" .. : the handle the opener of slot s writes is Parameter kFirstSlotParameter + s (for the first kFirstBlockSlots), then Parameter kTailSlotParameter + (s - kFirstBlockSlots)
-    after liststate (3985..3994) so existing handle numbers never shift. */
+/** "Choice List 0" .. : Parameter kFirstSlotParameter + s (first kFirstBlockSlots), Parameter kTailSlotParameter + (s - kFirstBlockSlots)
+    (next kTailBlockSlots, after liststate 3985..3994), then Parameter kLateSlotParameter + ... so existing handle numbers never shift. */
 constexpr int kFirstSlotParameter = 3872;
 constexpr int kFirstBlockSlots = 113;
 constexpr int kTailSlotParameter = 3995;
 constexpr int kTailBlockSlots = 50;
 constexpr int kLateSlotParameter = 4069;
 
-/** The host index (the skin's "Parameter N") of the Data handle each slot opens the list of. Append only: a new opener takes the next slot. Retired slots keep their place so the numbers after them do not shift:
-    Parameter 2972 (the Osc TYPE dropdown) has no opener since 2026-12-01, the type is level 1 of the one SOURCE list. (Keep digits out of comments inside the table: scripts/validate_synthyboy_skin.py reads every number between the braces.) */
+/** The host index (the skin's "Parameter N") of the Data handle each slot opens the list of. Append only: a new opener takes the next slot. Retired slots keep their place so the numbers after them do not shift.
+    (Keep digits out of comments inside the table: scripts/validate_synthyboy_skin.py reads every number between the braces.) */
 inline constexpr int kSlotHandles[] = {
     21, 45, 69, 86, 1240, 1241, 1242, 1244, 1376, 1377, 1380, 1381, 1564, 1576, 1577, 1595, 2057, 2119, 2740, 2741, 2742, 2743, 2744, 2745, 2746, 2747,
     2748, 2749, 2750, 2751, 2752, 2753, 2754, 2755, 2756, 2757, 2760, 2761, 2762, 2763, 2764, 2765, 2766, 2767, 2768, 2769, 2770, 2771, 2772, 2773, 2774,
@@ -69,198 +79,277 @@ constexpr int slotOfHandle (int handle) noexcept
     return -1;
 }
 
-/** The host delivers one tap as two press events 30..140 ms apart with no release between (Key 61 measurement, textentry::kDebounceMs): the same slot inside this window is one request. */
+/** The host delivers one tap as two press events 30..140 ms apart with no release between (Key 61 measurement, textentry::kDebounceMs): the same opener inside this window is one request. */
 constexpr double kDebounceMs = 250.0;
-/** The rows of a page: the modulation picker's list cells (nativeui::modboard). A flat list and Level 1 use all of them, a deeper level keeps the back arrow row as row 0 (modboard::rowsPerPage). */
+/** The rows of a page: ten on a flat list or Level 1, nine below the back arrow row 0 on a deeper level (modboard::rowsPerPage). */
 constexpr int kRows = modboard::kListRows;
 /** The longest list of the table is the FX group of the LFO's ADD TARGET (514 destinations); the cap leaves room for the matrix to grow. */
 constexpr int kMaxItems = 768;
 /** A name as long as a row of the list page the host reads (nativetext::ListPage), terminator included. */
 constexpr int kNameLen = nativetext::kRowLen;
-
-/** The names the host shows for the two group choices of the Mod page header ("Mod Navigation Source Group" = Parameter 2905, "... Destination Group" = Parameter 2906). The plugin's display string of
-    these handles is empty: the host draws the skin's replacementStrings of the handle, and these tables are a verbatim copy of them (skin/TUI.json); index = the group (0 = every group). */
-// scripts/validate_synthyboy_skin.py compares both tables with the replacementStrings of Parameter 2905 / 2906, so the list and the closed field cannot show different names.
-inline constexpr const char* kModSourceGroupNames[] = { "ALL SOURCES", "ENVELOPES", "LFOS", "MACROS", "PLAYER", "SOUND" };
-inline constexpr const char* kModDestinationGroupNames[] = { "ALL MODULES", "OSC A", "OSC B", "OSC C", "OSC D / NOISE", "FILTER 1", "FILTER 2", "ENVELOPES", "LFOS", "FX", "MASTER" };
-
-/** Host parameter thread -> display thread: the slots whose opener the host wrote (post), debounced per slot, the latest one taken by the driver (take). Plain data and a mutex (never the audio thread). */
-class RequestPort
-{
-public:
-    RequestPort() noexcept { lastMs_.fill (-1.0); }
-    /** `nowMs`: a steady clock. A slot out of range is ignored; the same slot inside kDebounceMs of its own last accepted request is dropped (the second press event of one tap); another slot replaces
-        what is pending (latest wins). */
-    void post (int slot, double nowMs) noexcept
-    {
-        if (slot < 0 || slot >= kSlots)
-            return;
-        std::lock_guard<std::mutex> g (mutex_);
-        const double last = lastMs_[static_cast<size_t> (slot)];
-        if (last >= 0.0 && nowMs >= last && nowMs - last < kDebounceMs)
-            return;
-        lastMs_[static_cast<size_t> (slot)] = nowMs;
-        pending_ = slot;
-    }
-    void post (int slot) noexcept
-    {
-        post (slot, std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now().time_since_epoch()).count());
-    }
-    /** The latest slot not taken yet, -1 when there is none. */
-    int take() noexcept
-    {
-        std::lock_guard<std::mutex> g (mutex_);
-        const int slot = pending_;
-        pending_ = -1;
-        return slot;
-    }
-    /** Forgets what is pending (the debounce times stay: a late second press of a tap is still one tap). */
-    void clear() noexcept
-    {
-        std::lock_guard<std::mutex> g (mutex_);
-        pending_ = -1;
-    }
-
-private:
-    std::mutex mutex_;
-    int pending_ = -1;
-    std::array<double, kSlots> lastMs_ {};
-};
-
 /** Bounds for optional two-level grouping on a choice list (flat lists have rootCount == 0). */
 constexpr int kMaxGroups = 16;
 constexpr int kMaxGroupEntries = 32;
 constexpr int kMaxRootRows = 32;
+constexpr int kMaxOpenerIds = 256;
 
-/** The rows of one list: the title, every row's shown name and the normalised value that selects it (exactly what the host writes into the handle for that choice).
-    When `rootCount > 0`, Level 1 shows `root[0..rootCount-1]` (each either a direct final item or a group opening Level 2 `groups[g]`). Fixed storage: no allocation. */
-struct Items
-{
-    struct Group
-    {
-        char name[kNameLen] {};
-        int entries[kMaxGroupEntries] {};
-        int count = 0;
-    };
-    struct RootRow
-    {
-        int item = -1;
-        int group = -1;
-    };
+/** Verbatim copies of the skin's replacementStrings for Parameter 2905 / 2906 (checked by scripts/validate_synthyboy_skin.py). */
+inline constexpr const char* kModSourceGroupNames[] = { "ALL SOURCES", "ENVELOPES", "LFOS", "MACROS", "PLAYER", "SOUND" };
+inline constexpr const char* kModDestinationGroupNames[] = { "ALL MODULES", "OSC A", "OSC B", "OSC C", "OSC D / NOISE", "FILTER 1", "FILTER 2", "ENVELOPES", "LFOS", "FX", "MASTER" };
 
-    char title[kNameLen] {};
-    char names[kMaxItems][kNameLen] {};
-    float values[kMaxItems] {};
-    int count = 0;
-    Group groups[kMaxGroups] {};
-    int groupCount = 0;
-    RootRow root[kMaxRootRows] {};
-    int rootCount = 0;
-    /** false for a command list (ADD EFFECT, ADD SOURCE / ADD TARGET): it has no current value, so no row is ever marked, neither when it opens nor after a tap. */
-    bool hasCurrent = true;
-
-    void clear() noexcept
-    {
-        hasCurrent = true;
-        count = 0;
-        title[0] = '\0';
-        groupCount = 0;
-        rootCount = 0;
-    }
-    void setTitle (const char* text) noexcept { std::snprintf (title, sizeof title, "%s", text != nullptr ? text : ""); }
-    /** Appends a row; false when the list is full (the row is dropped). */
-    bool add (const char* name, float value) noexcept
-    {
-        if (count >= kMaxItems)
-            return false;
-        std::snprintf (names[count], sizeof names[count], "%s", name != nullptr ? name : "");
-        values[count] = value;
-        ++count;
-        return true;
-    }
-    /** Appends a direct final item row to Level 1 (`itemIndex` in 0..count-1). */
-    bool addRootItem (int itemIndex) noexcept
-    {
-        if (rootCount >= kMaxRootRows || itemIndex < 0 || itemIndex >= count)
-            return false;
-        root[rootCount++] = { itemIndex, -1 };
-        return true;
-    }
-    /** Appends a Level 2 group and its arrow row on Level 1. */
-    bool addGroup (const char* name, const int* entries, int entryCount) noexcept
-    {
-        if (groupCount >= kMaxGroups || rootCount >= kMaxRootRows || entries == nullptr || entryCount <= 0 || entryCount > kMaxGroupEntries)
-            return false;
-        auto& g = groups[groupCount];
-        std::snprintf (g.name, sizeof g.name, "%s", name != nullptr ? name : "");
-        g.count = 0;
-        for (int i = 0; i < entryCount; ++i)
-        {
-            const int idx = entries[i];
-            if (idx < 0 || idx >= count)
-                return false;
-            g.entries[g.count++] = idx;
-        }
-        root[rootCount++] = { -1, groupCount };
-        ++groupCount;
-        return true;
-    }
-    /** FNV-1a over the title, the names, the values and any two-level groups: the same list gives the same number (the driver checks that the control still lists the same choices before it applies a row). */
-    uint32_t signature() const noexcept
-    {
-        uint32_t h = 2166136261u;
-        auto mix = [&h] (const char* text) { for (const char* c = text; *c != '\0'; ++c) h = (h ^ static_cast<unsigned char> (*c)) * 16777619u; h = (h ^ 0xffu) * 16777619u; };
-        mix (title);
-        for (int i = 0; i < count; ++i)
-        {
-            mix (names[i]);
-            uint32_t bits = 0;
-            static_assert (sizeof bits == sizeof values[i]);
-            std::memcpy (&bits, &values[i], sizeof bits);
-            h = (h ^ bits) * 16777619u;
-        }
-        h = (h ^ static_cast<uint32_t> (rootCount)) * 16777619u;
-        h = (h ^ static_cast<uint32_t> (groupCount)) * 16777619u;
-        for (int r = 0; r < rootCount; ++r)
-        {
-            h = (h ^ static_cast<uint32_t> (root[r].item + 2)) * 16777619u;
-            h = (h ^ static_cast<uint32_t> (root[r].group + 2)) * 16777619u;
-        }
-        for (int g = 0; g < groupCount; ++g)
-        {
-            mix (groups[g].name);
-            h = (h ^ static_cast<uint32_t> (groups[g].count)) * 16777619u;
-            for (int e = 0; e < groups[g].count; ++e)
-                h = (h ^ static_cast<uint32_t> (groups[g].entries[e])) * 16777619u;
-        }
-        return (h ^ static_cast<uint32_t> (count)) * 16777619u;
-    }
-};
-
-/** One open list: the slot it was opened for, its rows, active level and page shown. The owner fills `items`, then opens; a final row tap gives the row's value, marks it as current and keeps the list open,
-    an arrow row enters Level 2, header back arrow returns to Level 1 on the group's page, PREVIOUS / NEXT page. */
-class Session
+/** The ONE native list driver of the plugin: debounced opener port (slot indices and Play radio codes), owned or borrowed list rows, flat 10-row / deeper 9-row paging,
+    cell-bank & state-flag publication, and cell gesture consumption. */
+class ChoiceList
 {
 public:
-    Items items;
-
-    /** Opens the list of `slot` on the level and page that hold item `current` (out of range or unavailable: Level 1, first page). Nothing opens for an empty list (false). */
-    bool open (int slot, int current) noexcept
+    /** Stepped codes of the Play page's shared "Play List" radio opener (`nativeui::kPlayList`, Parameter 3870; numButtonsInGroup 15 in skin/defs_play.json). */
+    enum PlayCode
     {
-        open_ = slot >= 0 && slot < kSlots && items.count > 0;
+        PlayNone = 0,
+        PlaySource = 1,
+        PlayLfoChoose = 2,
+        PlayNoiseSound = 3,
+        PlayLfoShape = 4,
+        PlayLfoDivision = 5,
+        PlayLfoStandard = 6,
+        PlayOscSelect = 7,
+        PlayEnvSelect = 8,
+        PlayOscRoute = 10,
+        // 9, 11 and 12 are retired (former Osc TYPE, Sub wave and Sub octave); later codes keep their radio buttonId numbers.
+        PlayLfoStyle = 13,
+        PlayLfoSync = 14,
+        kLastPlayCode = PlayLfoSync
+    };
+    static constexpr int kLfoChooseRows = 14, kLfoStandardRows = 10, kOscSelectRows = 5, kEnvSelectRows = 6;
+
+    static int playCodeOfValue (float value) noexcept
+    {
+        if (! (value > 0.0f) || value > 1.0f)
+            return PlayNone;
+        return std::clamp (static_cast<int> (std::lround (value * static_cast<float> (kLastPlayCode))), 0, static_cast<int> (kLastPlayCode));
+    }
+    static const char* playTitle (int code) noexcept
+    {
+        switch (code)
+        {
+            case PlaySource: return "SOURCE";
+            case PlayLfoChoose: case PlayLfoStandard: return "SELECT LFO";
+            case PlayNoiseSound: return "NOISE SOUND";
+            case PlayLfoShape: return "LFO SHAPE";
+            case PlayLfoDivision: return "LFO DIVISION";
+            case PlayOscSelect: return "OSCILLATOR";
+            case PlayEnvSelect: return "ENVELOPE";
+            case PlayOscRoute: return "ROUTE";
+            case PlayLfoStyle: return "LFO STYLE";
+            case PlayLfoSync: return "LFO SYNC";
+            default: return "";
+        }
+    }
+    static const char* const* playLfoNames() noexcept
+    {
+        static const char* const names[kLfoChooseRows] = { "LFO 1", "LFO 2", "LFO 3", "LFO 4", "LFO 5", "LFO 6", "LFO 7", "LFO 8", "LFO 9", "LFO 10", "RND 1", "RND 2", "RND 3", "RND 4" };
+        return names;
+    }
+    static const char* const* playOscSelectNames() noexcept
+    {
+        static const char* const names[kOscSelectRows] = { "Oscillator A", "Oscillator B", "Oscillator C", "Oscillator D", "Noise" };
+        return names;
+    }
+    static const char* const* playEnvSelectNames() noexcept
+    {
+        static const char* const names[kEnvSelectRows] = { "Env 1", "Env 2", "Env 3", "Env 4", "Env 5", "Env 6" };
+        return names;
+    }
+
+    /** Borrowed descriptor of one active list level (used by screen-owned lists: Osc, Play, Mod, Env, Filter, Macros). */
+    struct Data
+    {
+        const char* header = nullptr;
+        const char* fallbackTitle = "";
+        const char* const* items = nullptr;
+        int count = 0;
+        int current = -1;
+        bool headerBack = false;
+        bool allRowsOpenLevel = false;
+        const uint8_t* rowOpensLevel = nullptr;
+        bool markOpenRows = false;
+        bool hasCurrent = true;
+    };
+
+    /** Fixed-capacity owned item and optional two-level group table (used by slot-opened choice lists, allocated lazily on heap). */
+    struct Items
+    {
+        struct Group
+        {
+            char name[kNameLen] {};
+            int entries[kMaxGroupEntries] {};
+            int count = 0;
+        };
+        struct RootRow
+        {
+            int item = -1;
+            int group = -1;
+        };
+
+        char title[kNameLen] {};
+        char names[kMaxItems][kNameLen] {};
+        float values[kMaxItems] {};
+        int count = 0;
+        Group groups[kMaxGroups] {};
+        int groupCount = 0;
+        RootRow root[kMaxRootRows] {};
+        int rootCount = 0;
+        bool hasCurrent = true;
+
+        void clear() noexcept
+        {
+            hasCurrent = true;
+            count = 0;
+            title[0] = '\0';
+            groupCount = 0;
+            rootCount = 0;
+        }
+        void setTitle (const char* text) noexcept { std::snprintf (title, sizeof title, "%s", text != nullptr ? text : ""); }
+        bool add (const char* name, float value) noexcept
+        {
+            if (count >= kMaxItems)
+                return false;
+            std::snprintf (names[count], sizeof names[count], "%s", name != nullptr ? name : "");
+            values[count] = value;
+            ++count;
+            return true;
+        }
+        bool addRootItem (int itemIndex) noexcept
+        {
+            if (rootCount >= kMaxRootRows || itemIndex < 0 || itemIndex >= count)
+                return false;
+            root[rootCount++] = { itemIndex, -1 };
+            return true;
+        }
+        bool addGroup (const char* name, const int* entries, int entryCount) noexcept
+        {
+            if (groupCount >= kMaxGroups || rootCount >= kMaxRootRows || entries == nullptr || entryCount <= 0 || entryCount > kMaxGroupEntries)
+                return false;
+            auto& g = groups[groupCount];
+            std::snprintf (g.name, sizeof g.name, "%s", name != nullptr ? name : "");
+            g.count = 0;
+            for (int i = 0; i < entryCount; ++i)
+            {
+                const int idx = entries[i];
+                if (idx < 0 || idx >= count)
+                    return false;
+                g.entries[g.count++] = idx;
+            }
+            root[rootCount++] = { -1, groupCount };
+            ++groupCount;
+            return true;
+        }
+        uint32_t signature() const noexcept
+        {
+            uint32_t h = 2166136261u;
+            auto mix = [&h] (const char* text) { for (const char* c = text; *c != '\0'; ++c) h = (h ^ static_cast<unsigned char> (*c)) * 16777619u; h = (h ^ 0xffu) * 16777619u; };
+            mix (title);
+            for (int i = 0; i < count; ++i)
+            {
+                mix (names[i]);
+                uint32_t bits = 0;
+                static_assert (sizeof bits == sizeof values[i]);
+                std::memcpy (&bits, &values[i], sizeof bits);
+                h = (h ^ bits) * 16777619u;
+            }
+            h = (h ^ static_cast<uint32_t> (rootCount)) * 16777619u;
+            h = (h ^ static_cast<uint32_t> (groupCount)) * 16777619u;
+            for (int r = 0; r < rootCount; ++r)
+            {
+                h = (h ^ static_cast<uint32_t> (root[r].item + 2)) * 16777619u;
+                h = (h ^ static_cast<uint32_t> (root[r].group + 2)) * 16777619u;
+            }
+            for (int g = 0; g < groupCount; ++g)
+            {
+                mix (groups[g].name);
+                h = (h ^ static_cast<uint32_t> (groups[g].count)) * 16777619u;
+                for (int e = 0; e < groups[g].count; ++e)
+                    h = (h ^ static_cast<uint32_t> (groups[g].entries[e])) * 16777619u;
+            }
+            return (h ^ static_cast<uint32_t> (count)) * 16777619u;
+        }
+    };
+
+    static_assert (kSlots <= kMaxOpenerIds && kLastPlayCode + 1 <= kMaxOpenerIds, "opener debounce table covers both slot indices and Play codes");
+
+    ChoiceList() noexcept { lastOpenerMs_.fill (-1.0); }
+
+    // ---- Debounced opener queue (host parameter thread -> display / overlay thread; never the audio thread)
+    void post (int id, double nowMs, int minId = 0, int limit = kSlots) noexcept
+    {
+        if (id < minId || id >= limit || id < 0 || id >= kMaxOpenerIds)
+            return;
+        std::lock_guard<std::mutex> g (openerMutex_);
+        const double last = lastOpenerMs_[static_cast<size_t> (id)];
+        if (last >= 0.0 && nowMs >= last && nowMs - last < kDebounceMs)
+            return;
+        lastOpenerMs_[static_cast<size_t> (id)] = nowMs;
+        pendingOpener_ = id;
+    }
+    void post (int id, int minId = 0, int limit = kSlots) noexcept
+    {
+        post (id, nowSteadyMs(), minId, limit);
+    }
+    void postPlay (int code, double nowMs) noexcept { post (code, nowMs, 1, kLastPlayCode + 1); }
+    void postPlay (int code) noexcept { postPlay (code, nowSteadyMs()); }
+    int take (int empty = -1) noexcept
+    {
+        std::lock_guard<std::mutex> g (openerMutex_);
+        const int id = pendingOpener_;
+        pendingOpener_ = -1;
+        return id >= 0 ? id : empty;
+    }
+    void clear() noexcept
+    {
+        std::lock_guard<std::mutex> g (openerMutex_);
+        pendingOpener_ = -1;
+    }
+
+    // ---- Owned-items session (slot-opened choice lists)
+    Items& items()
+    {
+        if (! items_)
+            items_ = std::make_unique<Items>();
+        return *items_;
+    }
+    const Items& items() const noexcept
+    {
+        static const Items empty {};
+        return items_ ? *items_ : empty;
+    }
+
+    /** The window after a list opens in which its cell gestures are ignored: the host sends one tap as two press events 30..140 ms apart (kDebounceMs); the first opens the list, the second
+        lands on what the list now covers (a row, the scrim, BACK). A host test that taps right after an opening sets it to 0 (T-005, from the dropped in-page list branch, patch 0010). */
+    static double& openGuardMs() noexcept
+    {
+        static double ms = kDebounceMs;
+        return ms;
+    }
+
+    bool open (int slot, int current, double nowMs = -1.0) noexcept
+    {
+        openedAtMs_ = nowMs >= 0.0 ? nowMs : nowSteadyMs();
+        const auto& it = items();
+        open_ = slot >= 0 && slot < kSlots && it.count > 0;
         slot_ = open_ ? slot : -1;
         openGroup_ = -1;
         first_ = 0;
-        markCurrent_ = items.hasCurrent;
-        current_ = open_ && markCurrent_ && current >= 0 && current < items.count ? current : -1;
+        markCurrent_ = it.hasCurrent;
+        current_ = open_ && markCurrent_ && current >= 0 && current < it.count ? current : -1;
         if (open_)
         {
-            if (items.rootCount == 0)
-                first_ = current > 0 && current < items.count ? current - current % kRows : 0;   // a flat list has no header row: ten items a page
+            if (it.rootCount == 0)
+                first_ = current > 0 && current < it.count ? current - current % kRows : 0;
             else
                 locateCurrent (current);
         }
-        signature_ = open_ ? items.signature() : 0;
+        signature_ = open_ ? it.signature() : 0;
+        published_ = false;
         return open_;
     }
     void close() noexcept
@@ -275,30 +364,21 @@ public:
     bool isOpen() const noexcept { return open_; }
     int slot() const noexcept { return slot_; }
     int current() const noexcept { return open_ ? current_ : -1; }
-    /** Title of the level currently shown (Level 1 title, or the open group's name on Level 2). */
     const char* title() const noexcept
     {
-        if (open_ && openGroup_ >= 0 && openGroup_ < items.groupCount)
-            return items.groups[openGroup_].name;
-        return items.title;
+        const auto& it = items();
+        if (open_ && openGroup_ >= 0 && openGroup_ < it.groupCount)
+            return it.groups[openGroup_].name;
+        return it.title;
     }
-    /** The index of the first row of the page shown. */
     int first() const noexcept { return first_; }
-    /** The item rows a page of the level shown holds: ten, or nine below the back arrow row of a deeper level. */
     int perPage() const noexcept { return modboard::rowsPerPage (deeperLevel()); }
-    /** The item rows of the page shown (0 .. perPage()). */
     int rowsOnPage() const noexcept { return open_ ? std::clamp (levelCount() - first_, 0, perPage()) : 0; }
     const char* rowName (int row) const noexcept
     {
         if (! open_ || row < 0 || row >= rowsOnPage())
             return "";
-        const int idx = first_ + row;
-        if (items.rootCount == 0)
-            return items.names[idx];
-        if (openGroup_ >= 0 && openGroup_ < items.groupCount)
-            return items.names[items.groups[openGroup_].entries[idx]];
-        const auto& rr = items.root[idx];
-        return rr.group >= 0 ? items.groups[rr.group].name : items.names[rr.item];
+        return sessionItemName (first_ + row);
     }
     uint32_t signature() const noexcept { return signature_; }
     int lastFirst() const noexcept
@@ -309,36 +389,29 @@ public:
     bool deeperLevel() const noexcept { return open_ && openGroup_ >= 0; }
     bool rowOpensLevel (int row) const noexcept
     {
-        if (! open_ || items.rootCount == 0 || openGroup_ >= 0 || row < 0 || row >= rowsOnPage())
+        if (! open_ || items().rootCount == 0 || openGroup_ >= 0 || row < 0 || row >= rowsOnPage())
             return false;
-        return items.root[first_ + row].group >= 0;
+        return items().root[first_ + row].group >= 0;
     }
     bool rowIsCurrent (int row) const noexcept
     {
         if (! open_ || current_ < 0 || row < 0 || row >= rowsOnPage())
             return false;
-        const int idx = first_ + row;
-        if (items.rootCount == 0)
-            return idx == current_;
-        if (openGroup_ >= 0 && openGroup_ < items.groupCount)
-            return items.groups[openGroup_].entries[idx] == current_;
-        const auto& rr = items.root[idx];
-        return rr.group < 0 && rr.item == current_;
+        return sessionItemCurrent (first_ + row);
     }
     bool hasPrevious() const noexcept { return open_ && first_ > 0; }
     bool hasNext() const noexcept { return open_ && first_ + perPage() < levelCount(); }
-    /** PREVIOUS / NEXT: false when there is no page that way (nothing changes). */
     bool previous() noexcept { return page (-perPage()); }
     bool next() noexcept { return page (perPage()); }
-    /** Header back arrow: returns from Level 2 to Level 1 on the page that holds the group just left. */
     bool up() noexcept
     {
+        const auto& it = items();
         if (! open_ || openGroup_ < 0)
             return false;
         int rootRow = 0;
-        for (int r = 0; r < items.rootCount; ++r)
+        for (int r = 0; r < it.rootCount; ++r)
         {
-            if (items.root[r].group == openGroup_)
+            if (it.root[r].group == openGroup_)
             {
                 rootRow = r;
                 break;
@@ -348,73 +421,309 @@ public:
         first_ = rootRow - rootRow % perPage();
         return true;
     }
-    /** A tap on row `row` of the page shown:
-        - final row: returns true with that row's value, updates current (a command list has none: `Items::hasCurrent`) and keeps the list open;
-        - arrow row (Level 1 group): enters Level 2 on its first page, returns false;
-        - empty/out-of-range row: returns false (nothing changes). */
     bool choose (int row, float& value) noexcept
     {
+        const auto& it = items();
         if (! open_ || row < 0 || row >= rowsOnPage())
             return false;
         const int idx = first_ + row;
-        if (items.rootCount == 0)
+        if (it.rootCount == 0)
         {
-            value = items.values[idx];
+            value = it.values[idx];
             if (markCurrent_)
                 current_ = idx;
             return true;
         }
-        if (openGroup_ >= 0 && openGroup_ < items.groupCount)
+        if (openGroup_ >= 0 && openGroup_ < it.groupCount)
         {
-            const int entry = items.groups[openGroup_].entries[idx];
-            value = items.values[entry];
+            const int entry = it.groups[openGroup_].entries[idx];
+            value = it.values[entry];
             if (markCurrent_)
                 current_ = entry;
             return true;
         }
-        const auto& rr = items.root[idx];
+        const auto& rr = it.root[idx];
         if (rr.group >= 0)
         {
             openGroup_ = rr.group;
             first_ = 0;
             return false;
         }
-        value = items.values[rr.item];
+        value = it.values[rr.item];
         if (markCurrent_)
             current_ = rr.item;
         return true;
     }
 
+    // ---- Shared paging & unified cell-bank publication / gesture consumption (screen-owned Data lists & slot-opened Sessions)
+    void restart() noexcept { first_ = 0; }
+    void showRow (int row) noexcept { first_ = row > 0 ? row : 0; }
+
+    template <class Inst, class Row, class Back, class Groups, class Cell = nativeui::FxCell, class State = nativeui::liststate::State>
+    bool publish (Inst& inst, const Data& data, Row&& onRow, Back&& onBack, Groups&& onGroups)
+    {
+        namespace nb = nativeui::modboard;
+        if (! dataLive_)
+        {
+            dataLive_ = true;
+            openedAtMs_ = nowSteadyMs();
+        }
+        std::array<Cell, nb::kHandles> fields {};
+        const int per = nb::rowsPerPage (data.headerBack);
+        const int firstRow = nb::firstItemRow (data.headerBack);
+        const int last = std::max (0, ((data.count - 1) / per) * per);
+        writeCells<Cell, State> (
+            data.header != nullptr ? data.header : data.fallbackTitle,
+            data.count,
+            data.headerBack,
+            [&] (int item) { return data.items != nullptr ? data.items[item] : nullptr; },
+            [&] (int item) { return data.rowOpensLevel != nullptr ? data.rowOpensLevel[item] != 0 : data.allRowsOpenLevel; },
+            [&] (int item, bool opens) { return data.hasCurrent && (data.markOpenRows || ! opens) && item == data.current; },
+            fields,
+            [&] (const nativeui::nativetext::ListPage* p) { inst.setNativeListText (p); },
+            [&] (const State& s) { inst.setNativeListState (s); },
+            [&] (int gate, const Cell* f) { inst.setNativeModBoard (gate, f); });
+
+        for (int field = nb::ListRow; field < nb::ListGate; ++field)
+        {
+            float value = 0.0f;
+            if (! inst.takeNativeModBoard (field, fields[field], value) || value < 0.5f)
+                continue;
+            if (nowSteadyMs() - openedAtMs_ < openGuardMs())
+                return false;   // the second press event of the tap that opened the list
+            serial_ = (serial_ + 1) % 8000;
+            if (field < nb::ListBack)
+                onRow (first_ + field - nb::ListRow - firstRow);
+            else if (field == nb::ListBack)
+                onBack();
+            else if (field == nb::ListGroups)
+                onGroups();
+            else
+                first_ = std::clamp (first_ + (field == nb::ListPrev ? -per : per), 0, last);
+            return true;
+        }
+        return false;
+    }
+
+    template <class SetText, class SetState, class SetCells, class Cell = nativeui::FxCell, class State = nativeui::liststate::State>
+    void publishSession (SetText&& setText, SetState&& setState, SetCells&& setCells)
+    {
+        namespace nb = nativeui::modboard;
+        if (! open_)
+            return;
+        published_ = false;   // fresh cell identity on open or session gesture so the host re-reads names and re-arms row cells
+        std::array<Cell, nb::kHandles> fields {};
+        writeCells<Cell, State> (
+            title(),
+            levelCount(),
+            deeperLevel(),
+            [this] (int item) { return sessionItemName (item); },
+            [this] (int item) { return items().rootCount > 0 && openGroup_ < 0 && items().root[item].group >= 0; },
+            [this] (int item, bool) { return sessionItemCurrent (item); },
+            fields,
+            setText,
+            setState,
+            setCells);
+    }
+
+    template <class TakeCell, class SetText, class SetState, class SetCells, class OnClose, class OnLeaf>
+    bool pollSession (TakeCell&& takeCell, SetText&& setText, SetState&& setState, SetCells&& setCells, OnClose&& onClose, OnLeaf&& onLeaf, double nowMs = -1.0)
+    {
+        namespace nb = nativeui::modboard;
+        if (! open_)
+            return false;
+        for (int field = nb::ListRow; field < nb::ListGate; ++field)
+        {
+            float value = 0.0f;
+            if (! takeCell (field, value) || value < 0.5f)
+                continue;
+            if ((nowMs >= 0.0 ? nowMs : nowSteadyMs()) - openedAtMs_ < openGuardMs())
+                return true;   // taken and dropped: the second press event of the tap that opened the list
+            const int openedSlot = slot_;
+            const uint32_t openedSig = signature_;
+            float chosen = 0.0f;
+            bool apply = false;
+            if (field < nb::ListBack)
+                apply = choose (field - nb::ListRow - nb::firstItemRow (deeperLevel()), chosen);
+            else if (field == nb::ListBack)
+                close();
+            else if (field == nb::ListGroups)
+                up();
+            else if (field == nb::ListPrev)
+                previous();
+            else if (field == nb::ListNext)
+                next();
+            if (open_)
+                publishSession (setText, setState, setCells);
+            else
+                onClose();
+            if (apply)
+                onLeaf (openedSlot, openedSig, chosen);
+            return true;
+        }
+        return false;
+    }
+
+    template <class SetText, class SetState, class SetCells, class Cell = nativeui::FxCell, class State = nativeui::liststate::State>
+    void closeAndHide (SetText&& setText, SetState&& setState, SetCells&& setCells) noexcept
+    {
+        close();
+        published_ = false;
+        lastDeeper_ = false;
+        setCells (0, static_cast<const Cell*> (nullptr));
+        setText (static_cast<const nativeui::nativetext::ListPage*> (nullptr));
+        setState (State {});
+    }
+
+    template <class Inst, class State = nativeui::liststate::State>
+    void hide (Inst& inst)
+    {
+        dataLive_ = false;
+        if (! published_)
+            return;
+        inst.setNativeModBoard (0, nullptr);
+        inst.setNativeListText (nullptr);
+        inst.setNativeListState (State {});
+        published_ = false;
+        lastDeeper_ = false;
+    }
+
 private:
+    static constexpr int kCellDial = 1, kCellToggle = 2;
+
+    static double nowSteadyMs() noexcept
+    {
+        return std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now().time_since_epoch()).count();
+    }
+
+    template <class Cell, class State, class NameFn, class OpensFn, class CurFn, class SetText, class SetState, class SetCells>
+    void writeCells (const char* headerText, int count, bool deeper, NameFn&& nameOf, OpensFn&& opensOf, CurFn&& curOf,
+                     std::array<Cell, nativeui::modboard::kHandles>& fields,
+                     SetText&& setText, SetState&& setState, SetCells&& setCells)
+    {
+        namespace nb = nativeui::modboard;
+        const int per = nb::rowsPerPage (deeper);
+        const int firstRow = nb::firstItemRow (deeper);
+        const int last = std::max (0, ((count - 1) / per) * per);
+        first_ = std::clamp (first_ - first_ % per, 0, last);
+
+        nativeui::nativetext::ListPage page;
+        std::snprintf (page.title, sizeof page.title, "%s", headerText != nullptr ? headerText : "");
+        page.up = false;
+        const int onPage = std::clamp (count - first_, 0, per);
+        page.count = firstRow + onPage;
+
+        State state;
+        state.active = true;
+        state.deeperLevel = deeper;
+        state.hasPrev = first_ > 0;
+        state.hasNext = first_ + per < count;
+
+        uint32_t sig = 2166136261u;
+        auto mix = [&] (const char* text)
+        {
+            for (const char* c = text; *c != '\0'; ++c)
+                sig = (sig ^ static_cast<unsigned char> (*c)) * 16777619u;
+            sig = (sig ^ 0xffu) * 16777619u;
+        };
+        mix (page.title);
+        for (int row = firstRow; row < page.count; ++row)
+        {
+            const int item = first_ + row - firstRow;
+            nativeui::liststate::copyRowName (page.rows[row], sizeof page.rows[row], nameOf (item));
+            mix (page.rows[row]);
+            const bool opens = opensOf (item);
+            state.rowOpensLevel[static_cast<size_t> (row)] = opens;
+            state.rowCurrent[static_cast<size_t> (row)] = curOf (item, opens);
+            if (opens)
+                sig = (sig ^ static_cast<uint32_t> (0x100u + row)) * 16777619u;
+            if (state.rowCurrent[static_cast<size_t> (row)])
+                sig = (sig ^ static_cast<uint32_t> (0x200u + row)) * 16777619u;
+        }
+        sig = (sig ^ static_cast<uint32_t> (first_ * 4 + count * 64 + (deeper ? 2 : 0))) * 16777619u;
+        if (! published_ || pubSignature_ != sig)
+        {
+            pubSignature_ = sig;
+            serial_ = (serial_ + 1) % 8000;
+            setText (&page);
+            published_ = true;
+        }
+        const int identity = serial_ + 1;
+        for (int row = 0; row < onPage; ++row)
+        {
+            fields[static_cast<size_t> (nb::ListRow + firstRow + row)] = { nb::kChoiceBias + first_ + row, identity, kCellDial };
+            fields[static_cast<size_t> (nb::ListRowGate + firstRow + row)] = { 1, 1, kCellToggle };
+        }
+        for (int field : { nb::ListBack, nb::ListPrev, nb::ListNext, nb::ListGroups, nb::ListGate, nb::ListTitle })
+            fields[static_cast<size_t> (field)] = { 1, identity, kCellToggle };
+        // The host reads the state flags and the cell bank separately. The header of a deeper level (Title Deeper, Back Arrow) sits where row 1 of a flat page does, so the two must never both
+        // show: entering a deeper level hides the rows first (cells, then the flag that shows the header), leaving it hides the header first (flag, then the cells that show row 1). T-004.
+        if (deeper && ! lastDeeper_)
+        {
+            setCells (2, fields.data());
+            setState (state);
+        }
+        else
+        {
+            setState (state);
+            setCells (2, fields.data());
+        }
+        lastDeeper_ = deeper;
+    }
+
     int levelCount() const noexcept
     {
+        const auto& it = items();
         if (! open_)
             return 0;
-        if (items.rootCount == 0)
-            return items.count;
-        if (openGroup_ >= 0 && openGroup_ < items.groupCount)
-            return items.groups[openGroup_].count;
-        return items.rootCount;
+        if (it.rootCount == 0)
+            return it.count;
+        if (openGroup_ >= 0 && openGroup_ < it.groupCount)
+            return it.groups[openGroup_].count;
+        return it.rootCount;
+    }
+    const char* sessionItemName (int idx) const noexcept
+    {
+        const auto& it = items();
+        if (it.rootCount == 0)
+            return it.names[idx];
+        if (openGroup_ >= 0 && openGroup_ < it.groupCount)
+            return it.names[it.groups[openGroup_].entries[idx]];
+        const auto& rr = it.root[idx];
+        return rr.group >= 0 ? it.groups[rr.group].name : it.names[rr.item];
+    }
+    bool sessionItemCurrent (int idx) const noexcept
+    {
+        const auto& it = items();
+        if (current_ < 0)
+            return false;
+        if (it.rootCount == 0)
+            return idx == current_;
+        if (openGroup_ >= 0 && openGroup_ < it.groupCount)
+            return it.groups[openGroup_].entries[idx] == current_;
+        const auto& rr = it.root[idx];
+        return rr.group < 0 && rr.item == current_;
     }
     void locateCurrent (int current) noexcept
     {
-        if (current < 0 || current >= items.count)
+        const auto& it = items();
+        if (current < 0 || current >= it.count)
             return;
-        for (int r = 0; r < items.rootCount; ++r)
+        for (int r = 0; r < it.rootCount; ++r)
         {
-            if (items.root[r].item == current)
+            if (it.root[r].item == current)
             {
                 openGroup_ = -1;
                 first_ = r - r % modboard::rowsPerPage (false);
                 return;
             }
         }
-        for (int r = 0; r < items.rootCount; ++r)
+        for (int r = 0; r < it.rootCount; ++r)
         {
-            const int g = items.root[r].group;
-            if (g < 0 || g >= items.groupCount)
+            const int g = it.root[r].group;
+            if (g < 0 || g >= it.groupCount)
                 continue;
-            const auto& grp = items.groups[g];
+            const auto& grp = it.groups[g];
             for (int e = 0; e < grp.count; ++e)
             {
                 if (grp.entries[e] == current)
@@ -435,9 +744,16 @@ private:
         return true;
     }
 
-    int slot_ = -1, openGroup_ = -1, first_ = 0, current_ = -1;
-    bool markCurrent_ = true;   // Items::hasCurrent of the open list
-    uint32_t signature_ = 0;
-    bool open_ = false;
+    std::mutex openerMutex_;
+    int pendingOpener_ = -1;
+    std::array<double, kMaxOpenerIds> lastOpenerMs_ {};
+
+    std::unique_ptr<Items> items_;
+    int slot_ = -1, openGroup_ = -1, first_ = 0, current_ = -1, serial_ = 0;
+    bool markCurrent_ = true, open_ = false, published_ = false, lastDeeper_ = false, dataLive_ = false;
+    double openedAtMs_ = -1.0e9;
+    uint32_t signature_ = 0, pubSignature_ = 0;
 };
-}
+
+using Items = ChoiceList::Items;
+} // namespace synthyboy_mpc::nativeui::choicelist

@@ -9,7 +9,7 @@
 // a hardware bank knob on a 4-knob device moves the visual bank focus without swapping Bank 1/2 Q-Link slot targets. On the targets page: the depth, polarity and switch of the active row.
 //
 // The targets page and the ADD TARGET list are the shared components of every source page (Env, LFO, Filter): ModRowsPage + NativeModTargets (the rows, the title, the count and the empty hint as the shared native
-// Labels `Native Targets *`) and NativeListCells (the two-level list of destination groups and parameters in the host popup `nativeListOverlay`).
+// Labels `Native Targets *`) and nativeui::choicelist::ChoiceList (the two-level list of destination groups and parameters in the host popup `nativeListOverlay`).
 #pragma once
 
 #include <algorithm>
@@ -32,7 +32,7 @@
 #include "../native_text_entry.h"
 #include "../ui/theme.h"
 #include "instance_view.h"
-#include "native_list_cells.h"
+#include "../native_choice_list.h"
 #include "native_marker_covers.h"
 #include "macro_names.h"
 #include "mod_rows_page.h"
@@ -387,7 +387,7 @@ public:
     }
 
 private:
-    // ---- the ADD TARGET list: the groups of the destinations, then the parameters of a group (NativeListCells in the host popup `nativeListOverlay`, as on the Env, LFO and Filter pages)
+    // ---- the ADD TARGET list: the groups of the destinations, then the parameters of a group (nativeui::choicelist::ChoiceList in the host popup `nativeListOverlay`, as on the Env, LFO and Filter pages)
     void openGroupList()
     {
         listGroup_ = -1;
@@ -422,7 +422,7 @@ private:
             listCells_.hide (inst);
             return;
         }
-        NativeListCells::Data data;
+        nativeui::choicelist::ChoiceList::Data data;
         data.header = listHeader_;
         data.fallbackTitle = "SELECT TARGET";
         data.items = listNames_.data();
@@ -674,7 +674,7 @@ private:
     double modsAtMs_ = -1000.0;
     bool modsDirty_ = true;
     bool gestureDown_ = false;
-    NativeListCells listCells_;
+    nativeui::choicelist::ChoiceList listCells_;
     std::vector<const char*> listNames_;
     int listCurrent_ = -1;   // the row just added in the open group (marked current while the popup stays open)
     const char* listHeader_ = nullptr;

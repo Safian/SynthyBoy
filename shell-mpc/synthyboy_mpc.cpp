@@ -133,7 +133,6 @@ namespace nativeui = synthyboy_mpc::nativeui;
 #include "q_router.h"
 #include "macro_names.h"
 #include "native_text_entry.h"
-#include "native_play_list.h"
 #include "filter_curve_edits.h"
 #include "q_step_rule.h"
 #include "host_param_map.h"
@@ -823,7 +822,7 @@ struct PluginInstance
             inst.nativeTextEntryLines.set (1, context != 0 ? text : "");
         }
         int takeNativeTextKey() noexcept override { return inst.nativeTextKeys.take(); }
-        int takePlayListRequest() noexcept override { return inst.playListRequests.take(); }
+        int takePlayListRequest() noexcept override { return inst.playListPort.take (nativeui::choicelist::ChoiceList::PlayNone); }
         bool nativeChoiceListOpen() const noexcept override { return inst.choiceListOpen.load (std::memory_order_acquire); }
         bool nativeScreenListOpen() const noexcept override
         {
@@ -853,7 +852,7 @@ struct PluginInstance
         {
             const std::lock_guard<std::mutex> owner (inst.choiceListMutex);
             if (inst.choiceListOpen.load (std::memory_order_relaxed))
-                return;   // a native choice list owns the flags (choiceListPublish)
+                return;   // a native choice list owns the flags (ChoiceList::publishSession)
             inst.publishListState (state);
         }
         void setNativeNoteMask (bool shown, const nativeui::FxCell* fields) noexcept override
@@ -1803,21 +1802,21 @@ struct PluginInstance
     std::atomic<int> nativeTextEntryContext { 0 };   // the native text keyboard: 0 closed, else textentry::kCtx* (the overlay thread writes, the display thread reports)
     nativeui::nativetext::BasicLines<2> nativeTextEntryLines;   // line 0 the title (the display string of the context), line 1 the text with its caret (the display string of the text)
     synthyboy_mpc::textentry::KeyPort nativeTextKeys;   // the key codes the host wrote (debounced), taken by the overlay page
-    synthyboy_mpc::nativeui::playlist::RequestPort playListRequests;   // the "Play List" codes the host wrote (debounced), taken by the Play page (native_play_list.h)
-    // ---- the native choice lists (native_choice_list.h): an opener's slot the host wrote (any host thread posts) is taken by choiceListPoll on the display thread, which fills the modulation picker's
-    // list cells (nativeModBoard layout 2 and nativeListText) and applies a row. While a list is open the overlay pages' modboard calls are ignored: choiceListMutex makes the driver and the overlay
+    nativeui::choicelist::ChoiceList playListPort;   // the "Play List" codes the host wrote (debounced), taken by the Play page (native_choice_list.h)
+    // ---- the native choice lists (native_choice_list.h): an opener's slot the host wrote (any host thread posts) is taken by choiceListPoll on the display thread, which fills the list cells
+    // (nativeModBoard layout 2 and nativeListText) and applies a row through ChoiceList. While a list is open the overlay pages' modboard calls are ignored: choiceListMutex makes the driver and the overlay
     // thread one owner at a time (neither is the audio thread; nobody calls the host under it).
-    nativeui::choicelist::RequestPort choiceListRequests;
     std::mutex choiceListMutex;
     std::atomic<bool> choiceListOpen { false };   // "Choice List Open": written under choiceListMutex by the display thread, read anywhere
     std::atomic<bool> screenListRequested { false };   // set on host write to a screen-owned list opener until view consumes/closes it
     std::atomic<bool> nativeOverlayReporting { false };
     std::atomic<int> nativeScreen { -1 };         // the overlay view of this instance's page on screen (IInstance::nativeScreenShown): -1 none identified / hidden, -2 another instance's page
-    std::unique_ptr<nativeui::choicelist::Session> choiceSession = std::make_unique<nativeui::choicelist::Session>();   // display thread only (54 KB: not on a stack)
+    std::unique_ptr<nativeui::choicelist::ChoiceList> choiceSession = std::make_unique<nativeui::choicelist::ChoiceList>();
     std::unique_ptr<nativeui::choicelist::Items> choiceCheck = std::make_unique<nativeui::choicelist::Items>();          // display thread only: the rows again when a row is applied
+    bool nativeListWasUp = false;            // display thread only: a list was shown at the last poll (the edges schedule the host's program-name refresh)
+    double nativeListRefreshAtMs = -1.0;     // display thread only: when to ask the host to read the program name again (-1: nothing due)
     uint64_t choiceListPreset = 0;   // display thread only: the state generation the open list was built for
     int choiceListScreen = -1;       // display thread only: the overlay view it was opened on (-1: not known)
-    int choiceListSerial = 0;        // display thread only: a new identity of the cells per page (the host reads the names again)
     double choiceListOpenedAtMs = 0.0;   // display thread only: when the current session opened (for the MenuOverlay open guard)
     bool choiceListPopupSeen = false;    // display thread only: true once markers went off (nativeScreen == -1) while the session is open
     bool choiceItems (int hostIndex, nativeui::choicelist::Items& items, int& current) const;
@@ -4394,32 +4393,9 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                 if (opcode == effGetParamDisplay && inst->nativeModBoard.layout() == 2)
                 {
                     namespace nb = nativeui::modboard;
-                    const auto cell = inst->nativeModBoard.at (field).cell();
-                    const char* text = "";
+                    buf[0] = '\0';
                     if (field == nb::ListTitle || (field >= nb::ListRow && field < nb::ListBack))
-                    {
-                        // a list of the oscillator pages (the file browsers, the source of a new modulation) carries its own names
-                        if (inst->nativeListText.copy (field == nb::ListTitle ? -1 : field - nb::ListRow, buf, kCap))
-                            return 1;
-                    }
-                    if (field == nb::ListTitle) text = "SELECT MODULATION";
-                    else if (field >= nb::ListRow && field < nb::ListBack && cell.target >= 0)
-                    {
-                        const int choice = cell.target - nb::kChoiceBias;
-                        const bool destination = cell.kind == nativeui::kFxToggle;
-                        if (choice < 0)
-                        {
-                            if (destination)
-                            {
-                                const auto& groups = synthyboy_mpc::overlay::uibind::DestIndex::get().groups;
-                                const int group = -1 - choice;
-                                if (group >= 0 && group < static_cast<int> (groups.size())) text = groups[group].c_str();
-                            }
-                            else text = synthyboy_mpc::overlay::uibind::sourceGroupName (-choice);
-                        }
-                        else text = choice == 0 ? "NONE" : destination ? synthyboy_mpc::overlay::ModUi::destName (choice) : synthyboy_mpc::overlay::uibind::sourceName (choice);
-                    }
-                    synthyboy_mpc::putBounded (buf, kCap, text);
+                        inst->nativeListText.copy (field == nb::ListTitle ? -1 : field - nb::ListRow, buf, kCap);
                     return 1;
                 }
                 buf[0] = '\0';
@@ -5650,9 +5626,9 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
             std::memset (props, 0, sizeof (*props));
             return 1;
         }
-        if (nativeOffset == nativeui::kPlayList)   // the code of the Play list a skin radio Button opens (native_play_list.h): a stepped integer 0 .. 14
+        if (nativeOffset == nativeui::kPlayList)   // the code of the Play list a skin radio Button opens (native_choice_list.h): a stepped integer 0 .. 14
         {
-            static_assert (nativeui::kPlayListLastCode == synthyboy_mpc::nativeui::playlist::kLastCode, "the Play List handle's range is the list codes");
+            static_assert (nativeui::kPlayListLastCode == synthyboy_mpc::nativeui::choicelist::ChoiceList::kLastPlayCode, "the Play List handle's range is the list codes");
             std::memset (props, 0, sizeof (*props));
             props->flags = kVstParameterUsesIntegerMinMax;
             props->maxInteger = nativeui::kPlayListLastCode;
@@ -6537,18 +6513,18 @@ static void pluginSetParameter(AEffect* e, VstInt32 index, float parameter)
                     inst->nativeTextKeys.post (synthyboy_mpc::textentry::keyOfValue (parameter, nativeui::kTextEditKeys));
                     return;
                 }
-                if (offset == nativeui::kPlayList)   // a radio Button of the Play page opens one of its lists: the codes of one tap come twice, the port debounces them; never stored
+                if (offset == nativeui::kPlayList)   // a radio Button of the Play page opens one of its lists: the codes of one tap come twice, ChoiceList debounces them; never stored
                 {
-                    const int code = synthyboy_mpc::nativeui::playlist::codeOfValue (parameter);
+                    const int code = synthyboy_mpc::nativeui::choicelist::ChoiceList::playCodeOfValue (parameter);
                     if (code != 0)
                         inst->screenListRequested.store (true, std::memory_order_release);
-                    inst->playListRequests.post (code);
+                    inst->playListPort.postPlay (code);
                     return;
                 }
-                if (nativeui::isChoiceListOffset (offset))   // an opener of a choice list: one tap comes as 1.0 (twice, the port debounces it) and 0.0 at the end of the gesture; never stored
+                if (nativeui::isChoiceListOffset (offset))   // an opener of a choice list: one tap comes as 1.0 (twice, ChoiceList debounces it) and 0.0 at the end of the gesture; never stored
                 {
                     if (parameter > 0.5f)
-                        inst->choiceListRequests.post (nativeui::choiceListSlotOfOffset (offset));
+                        inst->choiceSession->post (nativeui::choiceListSlotOfOffset (offset));
                     return;
                 }
                 if (offset == nativeui::kChoiceListOpen)   // the plugin's gate
@@ -7489,46 +7465,17 @@ bool PluginInstance::choiceItems (int hostIndex, nativeui::choicelist::Items& it
     return false;
 }
 
-/** Publishes the page of the open list into the modulation picker's list cells exactly as NativeListCells::publish does (the names first, then the cells: rows with kChoiceBias + index, their gates, BACK,
+/** Publishes the page of the open list into the modulation picker's list cells exactly as nativeui::choicelist::ChoiceList::publish does (the names first, then the cells: rows with kChoiceBias + index, their gates, BACK,
     PREVIOUS, NEXT, GROUPS / back arrow, the list gate and the title, all with a fresh identity per page so the host reads the names again). Display thread, under choiceListMutex. */
 void PluginInstance::choiceListPublish() noexcept
 {
-    namespace nb = nativeui::modboard;
-    const auto& session = *choiceSession;
-    nativeui::nativetext::ListPage page;
-    std::snprintf (page.title, sizeof page.title, "%s", session.title());
-    page.up = false;
-    const int firstRow = nb::firstItemRow (session.deeperLevel());   // a deeper level keeps the back arrow row as row 0: the items start at row 1
-    const int items = session.rowsOnPage();
-    page.count = firstRow + items;
-    for (int row = 0; row < items; ++row)
-        std::snprintf (page.rows[firstRow + row], sizeof page.rows[firstRow + row], "%s", session.rowName (row));
-    nativeListText.set (page);
-    choiceListSerial = (choiceListSerial + 1) % 8000;
-    const int identity = choiceListSerial + 1;
-    std::array<nativeui::FxCell, nb::kHandles> fields {};
-    for (int row = 0; row < items; ++row)
-    {
-        fields[nb::ListRow + firstRow + row] = { nb::kChoiceBias + session.first() + row, identity, nativeui::kFxDial };
-        fields[nb::ListRowGate + firstRow + row] = { 1, 1, nativeui::kFxToggle };
-    }
-    for (int field : { nb::ListBack, nb::ListPrev, nb::ListNext, nb::ListGroups, nb::ListGate, nb::ListTitle })
-        fields[field] = { 1, identity, nativeui::kFxToggle };
     const auto preset = stateGeneration.load (std::memory_order_acquire);
     if (nativeModBoardPreset.load (std::memory_order_relaxed) != preset)
         nativeModBoard.invalidate();
-    nativeui::liststate::State state;   // row arrows, current mark, deeper-level header back arrow and PREVIOUS / NEXT flags from the active session level
-    state.active = true;
-    state.deeperLevel = session.deeperLevel();
-    state.hasPrev = session.hasPrevious();
-    state.hasNext = session.hasNext();
-    for (int row = 0; row < items; ++row)
-    {
-        state.rowOpensLevel[static_cast<size_t> (firstRow + row)] = session.rowOpensLevel (row);
-        state.rowCurrent[static_cast<size_t> (firstRow + row)] = session.rowIsCurrent (row);
-    }
-    publishListState (state);
-    nativeModBoard.publish (2, fields.data());
+    choiceSession->publishSession (
+        [this] (const nativeui::nativetext::ListPage* p) { if (p != nullptr) nativeListText.set (*p); else nativeListText.clear(); },
+        [this] (const nativeui::liststate::State& s) { publishListState (s); },
+        [this] (int gate, const nativeui::FxCell* f) { nativeModBoard.publish (gate, f); });
     nativeModBoardPreset.store (preset, std::memory_order_release);
     nativeModBoardDue.store (true, std::memory_order_release);
     nativePagePaintUntil = steadyMs() + kNativePaintWindowMs;   // a layout entry or a new page: the host paints before any metadata refresh (CLAUDE.md page-load item 9)
@@ -7537,13 +7484,13 @@ void PluginInstance::choiceListPublish() noexcept
 /** Closes the open list: the gate goes to 0 and the cells go back to layout 0 with no names, so the overlay pages publish theirs again. Display thread, under choiceListMutex. */
 void PluginInstance::choiceListClose() noexcept
 {
-    choiceSession->close();
     choiceListPopupSeen = false;
     choiceListOpenedAtMs = 0.0;
     choiceListOpen.store (false, std::memory_order_release);
-    nativeModBoard.publish (0, nullptr);
-    nativeListText.clear();
-    publishListState ({});
+    choiceSession->closeAndHide (
+        [this] (const nativeui::nativetext::ListPage*) { nativeListText.clear(); },
+        [this] (const nativeui::liststate::State& s) { publishListState (s); },
+        [this] (int gate, const nativeui::FxCell* f) { nativeModBoard.publish (gate, f); });
     nativeModBoardDue.store (true, std::memory_order_release);
 }
 
@@ -7606,6 +7553,21 @@ void PluginInstance::choiceListPoll (AEffect* e, double nowMsOverride)
     const double now = nowMsOverride >= 0.0 ? nowMsOverride : steadyMs();
     const uint64_t preset = stateGeneration.load (std::memory_order_acquire);
     const int screen = nativeScreen.load (std::memory_order_acquire);
+    // The tap that opens a list (and the tap on a row) is a write of the host's own button, and the host puts its "*" after the preset name for it. The plugin shows no modified mark by design:
+    // the host drops its "*" when it reads the program name again, so that is asked once at each edge of a list, after the writes of the tap are over (T-005, patch 0011).
+    {
+        const bool listUp = choiceListOpen.load (std::memory_order_acquire) || nativeModBoard.layout() == 2;
+        if (listUp != nativeListWasUp)
+        {
+            nativeListWasUp = listUp;
+            nativeListRefreshAtMs = now + cl::kDebounceMs;
+        }
+        if (nativeListRefreshAtMs >= 0.0 && now >= nativeListRefreshAtMs)
+        {
+            nativeListRefreshAtMs = -1.0;
+            programNameRefreshDue.store (true, std::memory_order_release);
+        }
+    }
     const bool reporting = nativeOverlayReporting.load (std::memory_order_acquire);
     if (session.isOpen())
     {
@@ -7626,13 +7588,13 @@ void PluginInstance::choiceListPoll (AEffect* e, double nowMsOverride)
         }
     }
 
-    const int request = choiceListRequests.take();
+    const int request = session.take();
     if (request >= 0)
     {
         int current = 0;
         const int handle = cl::kSlotHandles[request];
         const std::lock_guard<std::mutex> owner (choiceListMutex);
-        if (choiceItems (handle, session.items, current) && session.open (request, current))
+        if (choiceItems (handle, session.items(), current) && session.open (request, current, now))
         {
             choiceListPreset = preset;
             choiceListScreen = screen >= 0 ? screen : -1;
@@ -7650,46 +7612,43 @@ void PluginInstance::choiceListPoll (AEffect* e, double nowMsOverride)
     if (! session.isOpen())
         return;
 
-    for (int field = nb::ListRow; field < nb::ListGate; ++field)
+    int applySlot = -1;
+    uint32_t openedSig = 0;
+    float chosen = 0.0f;
+    bool apply = false;
     {
-        const auto link = nativeModBoard.at (field);
-        const auto cell = link.cell();
-        float value = 0.0f;
-        if (cell.target < 0 || ! nativeModBoard.take (field, cell, value) || value < 0.5f)
-            continue;
-        const int slot = session.slot();
-        float chosen = 0.0f;
-        bool apply = false;
-        {
-            const std::lock_guard<std::mutex> owner (choiceListMutex);
-            if (field < nb::ListBack)
-                apply = session.choose (field - nb::ListRow - nb::firstItemRow (session.deeperLevel()), chosen);   // the cell row minus the back arrow row of a deeper level
-            else if (field == nb::ListBack)
-                session.close();
-            else if (field == nb::ListGroups)
-                session.up();
-            else if (field == nb::ListPrev)
-                session.previous();
-            else if (field == nb::ListNext)
-                session.next();
-            if (session.isOpen())
-                choiceListPublish();   // stays open on final row with updated current mark, or navigates levels/pages
-            else
-                choiceListClose();
-        }
-        if (apply)
-        {
-            // the control must still list the same rows (its cell may have been rebound since the list opened: another oscillator, effect, LFO): otherwise nothing is written
-            const int handle = cl::kSlotHandles[slot];
-            int current = 0;
-            const uint32_t opened = session.signature();
-            if (choiceItems (handle, *choiceCheck, current) && choiceCheck->signature() == opened)
+        const std::lock_guard<std::mutex> owner (choiceListMutex);
+        session.pollSession (
+            [this] (int field, float& val)
             {
-                applyChoiceSelection (e, handle, chosen);
-                synthyboy_mpc::hostpopup::requestClose();   // a final row: the host's popup closes (host_popup_close.h); every choice list of the plugin ends here (FX, filter, voice, mixer, tuning, osc, WARP, ...)
-            }
+                const auto link = nativeModBoard.at (field);
+                const auto cell = link.cell();
+                return cell.target >= 0 && nativeModBoard.take (field, cell, val);
+            },
+            [this] (const nativeui::nativetext::ListPage* p) { if (p != nullptr) nativeListText.set (*p); else nativeListText.clear(); },
+            [this] (const nativeui::liststate::State& s) { publishListState (s); },
+            [this, preset] (int gate, const nativeui::FxCell* f)
+            {
+                if (nativeModBoardPreset.load (std::memory_order_relaxed) != preset)
+                    nativeModBoard.invalidate();
+                nativeModBoard.publish (gate, f);
+                nativeModBoardPreset.store (preset, std::memory_order_release);
+                nativeModBoardDue.store (true, std::memory_order_release);
+                nativePagePaintUntil = steadyMs() + kNativePaintWindowMs;
+            },
+            [this] { choiceListClose(); },
+            [&] (int slot, uint32_t sig, float val) { applySlot = slot; openedSig = sig; chosen = val; apply = true; },
+            now);
+    }
+    if (apply)
+    {
+        const int handle = cl::kSlotHandles[applySlot];
+        int current = 0;
+        if (choiceItems (handle, *choiceCheck, current) && choiceCheck->signature() == openedSig)
+        {
+            applyChoiceSelection (e, handle, chosen);
+            synthyboy_mpc::hostpopup::requestClose();
         }
-        return;
     }
 }
 
