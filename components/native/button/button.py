@@ -100,7 +100,7 @@ def action_art(*, icon=None, text=None, width=None, colour=None, height=None, lo
 
     height: None keeps the 48 px face every skin button uses; 32 / 40 / 48 / 56 take their `button.size.<px>`
             tokens (font, radius, text padding) and scale the icon about the box centre.
-    look:   None     the skin default: `control.look` (shaded; SYNTHYBOY_CONTROL_LOOK=flat gives the flat face back);
+    look:   None     the skin default: `control.look` (shaded);
             "flat"   the flat face (button.surface / button.border);
             "shaded" the old Play-panel face: the control.gradient fill and keyline (button.gradient.* colours);
             "active" the shaded gradient shape filled with the accent (accent.cyan to radio.active.bottom, keyline
@@ -276,8 +276,8 @@ def text_face(label, size, *, geometry, surface, border, text, gradient=False, a
     if gradient and _control_look() == "shaded":
         scale = _style_size("sampling.standard")
         image, pen = shaded_box(
-            (width * scale, height * scale), radius=metrics["radius"] * scale,
-            frame=metrics["stroke"] * scale // 2, accent=accent)
+            (width * scale, height * scale), inset=scale // 2,
+            radius=metrics["radius"] * scale, frame=scale, accent=accent)
         image = image.resize(size, Image.Resampling.LANCZOS)
         pen = ImageDraw.Draw(image)
     else:
