@@ -3239,8 +3239,8 @@ struct PluginInstance
             playGroupDue[group].store (true, std::memory_order_release);
         }
     }
-    /** The Play oscillator selector (re)initialisation rule (owner, 2026-11-28): show the FIRST oscillator that is ON, in the selector's order (Sub, Osc A, B, C, Noise), never an offline one. Called when the instance starts,
-        after a preset load and after a state restore, NOT while the player works (switching the shown oscillator off does not move the selector). When none is on the selector stays as it is. */
+    /** The Play oscillator selector (re)initialisation rule (owner, 2026-11-28): show the FIRST oscillator that is ON, in the selector's order (Osc A, B, C, D, Noise), never an offline one. Called when the instance starts,
+        after a preset load and after a state restore that does not carry saved selectors, NOT while the player works (switching the shown oscillator off does not move the selector). When none is on the selector stays as it is. */
     void playSelectFirstActiveOsc() noexcept
     {
         namespace pl = synthyboy_mpc::play;
@@ -5532,7 +5532,8 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                     if (synthyboy_mpc::play::playFromChunk (chunk, static_cast<size_t>(size), sel))
                         for (int g = 0; g < 3; ++g)
                             inst->playSetSelector (g, sel[g]);
-                                    inst->playSelectFirstActiveOsc();   // a restored project shows its first active oscillator too
+                    else
+                        inst->playSelectFirstActiveOsc();   // a plain state chunk without saved selectors shows its first active oscillator
                 }
                 {
                     // the view state of the merged tabs: a project reload restores it exactly; a chunk without it gives the defaults. A program change (effSetProgram) leaves it: the selector shows the selected item even when the new preset does not use it
