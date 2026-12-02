@@ -77,7 +77,7 @@ enum EngineCaps : EngineCapsMask
     // block B22 (fx-instances, 13-new-keys.md 4.23); bit 50 follows the B21 bits
     kCapFxInstances      = 1ull << 50, // G73: the pool of 16 effect instance slots fxi01 .. fxi16 (several instances of one effect)
     // block B23 (filters80, 13-new-keys.md); bit 51 follows the B22 bit
-    kCapFilterModels2    = 1ull << 51, // WP-03 (FILTERS80): filter models 22..26 and styles for the remaining 43 Serum types
+    kCapFilterModels2    = 1ull << 51, // WP-03 (FILTERS80): filter models 22..26 and styles for the remaining 43 classic wavetable synth types
     // block B23 (GROUPA1, 13-new-keys.md 4.27); bits 52 .. 54 follow the WP-03 bit
     kCapSubPhase         = 1ull << 52, // WP-04: sub.phase, sub.phase_contiguous
     kCapNoiseColour      = 1ull << 53, // WP-04: noise.stereo, noise.filter (the colour samples White / Pink / Brown / Geiger)
@@ -117,12 +117,12 @@ enum EngineCaps2 : EngineCaps2Mask
     // block B32 (REMAINDER item 2, 13-new-keys.md 4.42)
     kCap2SpectralFilterTable = 1ull << 6, // REMAINDER item 2: oscN.spec.flt_use / flt_table / flt_frame (a wavetable acts as the spectral filter)
     // block B33 (REFCOMPARE, 13-new-keys.md 4.47)
-    kCap2SerumUnison     = 1ull << 7, // REFCOMPARE: oscN.unison.law = Serum (the level of the centre / outer voices by blend and voice count, the stereo spread of Serum 2.1.5)
+    kCap2SerumUnison     = 1ull << 7, // REFCOMPARE: oscN.unison.law = classic wavetable synth (the level of the centre / outer voices by blend and voice count, the stereo spread of classic wavetable synth)
     // block B34 (REFCOMPARE round 3, 13-new-keys.md 4.48)
     kCap2EqBand2         = 1ull << 8, // REFCOMPARE round 3: eq.mid2.* (the second peak / notch band of the EQ)
-    kCap2SerumEq         = 1ull << 9, // REFCOMPARE round 3: eq.law = Serum (the RBJ biquads of Serum 2.1.5: shelf / peak / high pass / low pass with the measured Q laws, gains to +-24 dB)
-    kCap2SerumConvolve   = 1ull << 11, // REFCOMPARE round 3: convolve.law = Serum (the impulse is normalised to the peak 1, decay is a T60 in seconds, size 0.1 .. 10x)
-    kCap2SerumCompressor = 1ull << 10, // REFCOMPARE round 3: compressor.limit = Serum (the peak compressor of Serum 2.1.5: peak detector, dB gain smoothing, thresholds to -120 dB)
+    kCap2SerumEq         = 1ull << 9, // REFCOMPARE round 3: eq.law = classic wavetable synth (the RBJ biquads of classic wavetable synth: shelf / peak / high pass / low pass with the measured Q laws, gains to +-24 dB)
+    kCap2SerumConvolve   = 1ull << 11, // REFCOMPARE round 3: convolve.law = classic wavetable synth (the impulse is normalised to the peak 1, decay is a T60 in seconds, size 0.1 .. 10x)
+    kCap2SerumCompressor = 1ull << 10, // REFCOMPARE round 3: compressor.limit = classic wavetable synth (the peak compressor of classic wavetable synth: peak detector, dB gain smoothing, thresholds to -120 dB)
     kCap2Osc4            = 1ull << 12, // Osc 4 (Osc D), osc1..4.lowest_only, oscN.type = Sub, wavetable = Sub
 };
 

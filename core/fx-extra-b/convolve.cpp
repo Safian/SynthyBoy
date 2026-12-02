@@ -1,4 +1,4 @@
-// SynthyBoy - core/fx-extra-b: Serum FX 'Convolve' implementation.
+// SynthyBoy - core/fx-extra-b: classic wavetable synth FX 'Convolve' implementation.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
@@ -273,7 +273,7 @@ void Convolve::convertToMinimumPhase (std::vector<float>& ir, const Radix2FFT& f
 
 namespace
 {
-/** The damping of Serum 2.1.5 (measured with an impulse of exponentially decaying noise: the wet signal at times 0.4 .. 4 s for the knob 0 .. 100 %, bands 300 Hz .. 17 kHz, fitted with three equal
+/** The damping of classic wavetable synth (measured with an impulse of exponentially decaying noise: the wet signal at times 0.4 .. 4 s for the knob 0 .. 100 %, bands 300 Hz .. 17 kHz, fitted with three equal
     one pole low passes): the corner (log10 Hz) by knob and time. Below 50 % the corner stays above 20 kHz for the first seconds (the effect starts around 30 %). */
 double dampLogCorner (double knob, double t) noexcept
 {
@@ -306,7 +306,7 @@ double dampLogCorner (double knob, double t) noexcept
     return at (di) + (at (di + 1) - at (di)) * fd;
 }
 
-/** The level offset that goes with the damping of Serum (dB). */
+/** The level offset that goes with the damping of classic wavetable synth (dB). */
 double dampGainDb (double knob) noexcept
 {
     static const double kD[] = { 0.0, 25.0, 50.0, 75.0, 90.0, 100.0 };
@@ -322,8 +322,8 @@ double dampGainDb (double knob) noexcept
 /** Steps 0 .. 6 of the impulse: the stretched, shaped, gain scaled impulse (what the partitions are cut from). */
 int Convolve::shapeIr (std::vector<float>& irL, std::vector<float>& irR) const
 {
-    // 0. The Serum law: the impulse is normalised to the peak 1 over both channels (measured: the level of the wet signal is the level of the convolution with the peak
-    //    normalised impulse times IR GAIN, whatever the level of the file; the default IR GAIN of Serum is -18 dB)
+    // 0. The classic wavetable synth law: the impulse is normalised to the peak 1 over both channels (measured: the level of the wet signal is the level of the convolution with the peak
+    //    normalised impulse times IR GAIN, whatever the level of the file; the default IR GAIN of classic wavetable synth is -18 dB)
     float normalise = 1.0f;
     if (params.classicLaw)
     {
@@ -332,7 +332,7 @@ int Convolve::shapeIr (std::vector<float>& irL, std::vector<float>& irR) const
             peak = std::max (peak, std::fabs (v));
         if (peak > 1.0e-9f)
             normalise = 1.0f / peak;
-        // Serum convolves at the rate of the host; the engine at the oversampled rate: an impulse resampled to twice the rate has twice the samples, so it is scaled to keep the gain
+        // classic wavetable synth convolves at the rate of the host; the engine at the oversampled rate: an impulse resampled to twice the rate has twice the samples, so it is scaled to keep the gain
         if (params.hostRate > 0.0)
             normalise *= static_cast<float> (params.hostRate / m_sampleRate);
     }
@@ -366,7 +366,7 @@ int Convolve::shapeIr (std::vector<float>& irL, std::vector<float>& irR) const
         resampleSignal (srcR.data(), m_rawFrames, irR.data(), targetFrames, resampleRatio);
     }
 
-    // 2. Attack fade-in (the Serum law: an amplitude ramp (t / attack) ^ 0.6, measured)
+    // 2. Attack fade-in (the classic wavetable synth law: an amplitude ramp (t / attack) ^ 0.6, measured)
     if (params.attack > 0.0f && params.classicLaw)
     {
         const int attFrames = std::min (targetFrames, static_cast<int> (std::round (params.attack * m_sampleRate)));
@@ -388,7 +388,7 @@ int Convolve::shapeIr (std::vector<float>& irL, std::vector<float>& irR) const
         }
     }
 
-    // 3. Decay shortening (the Serum law: exp (-6.9078 t / T60) with the T60 = decay, measured on Serum 2.1.5; ours: -26 dB after `decay` seconds)
+    // 3. Decay shortening (the classic wavetable synth law: exp (-6.9078 t / T60) with the T60 = decay, measured on classic wavetable synth; ours: -26 dB after `decay` seconds)
     if (params.decay > 0.0f)
     {
         const double decaySec = std::max (params.classicLaw ? 0.0005 : 0.001, static_cast<double> (params.decay));
@@ -406,7 +406,7 @@ int Convolve::shapeIr (std::vector<float>& irL, std::vector<float>& irR) const
         }
     }
 
-    // 4. Damp (high frequency damping across time; the Serum law: three one pole low passes whose corner falls with the time of the impulse, measured)
+    // 4. Damp (high frequency damping across time; the classic wavetable synth law: three one pole low passes whose corner falls with the time of the impulse, measured)
     if (params.damp > 0.0f && params.classicLaw)
     {
         const double knob = static_cast<double> (std::clamp (params.damp, 0.0f, 1.0f)) * 100.0;
@@ -466,7 +466,7 @@ int Convolve::shapeIr (std::vector<float>& irL, std::vector<float>& irR) const
         convertToMinimumPhase (irR, minFft);
         if (params.classicLaw)
         {
-            // Serum normalises the impulse after the minimum phase conversion (measured: the level of the wet signal falls by the ratio of the peaks, 0 .. 17 dB)
+            // classic wavetable synth normalises the impulse after the minimum phase conversion (measured: the level of the wet signal falls by the ratio of the peaks, 0 .. 17 dB)
             float peak = 0.0f;
             for (int i = 0; i < targetFrames; ++i)
                 peak = std::max ({ peak, std::fabs (irL[static_cast<size_t> (i)]), std::fabs (irR[static_cast<size_t> (i)]) });
@@ -619,7 +619,7 @@ void Convolve::computeTailFftBlock() noexcept
 
 namespace
 {
-/** The corner of the TONE filter of Serum 2.1.5 (measured with an impulse of exponentially decaying noise: first order filters, fitted to the transfer function of the wet signal): TONE < 0 a low pass,
+/** The corner of the TONE filter of classic wavetable synth (measured with an impulse of exponentially decaying noise: first order filters, fitted to the transfer function of the wet signal): TONE < 0 a low pass,
     TONE > 0 a high pass, log10 (Hz) piecewise linear over the knob (-100 .. 100); 0 is off. */
 double toneCorner (double toneKnob) noexcept
 {
@@ -656,7 +656,7 @@ void Convolve::process (float* l, float* r, int n) noexcept
     const float outGain = (clampedLevel == 0.0f) ? 1.0f : std::pow (10.0f, clampedLevel * 0.05f);
     const bool fullWetUnity = (mix == 1.0f && outGain == 1.0f);
 
-    // Tone tilt / Serum LP-HP filter parameters (cached across calls to avoid per-block pow/exp)
+    // Tone tilt / classic wavetable synth LP-HP filter parameters (cached across calls to avoid per-block pow/exp)
     const float tone = std::clamp (params.tone, -1.0f, 1.0f);
     const bool classicLaw = params.classicLaw;
     if (tone != 0.0f && (! m_toneCacheValid || m_cachedTone != tone || m_cachedSerumLaw != classicLaw))
@@ -751,7 +751,7 @@ void Convolve::process (float* l, float* r, int n) noexcept
             }
         }
 
-        // Apply Tone (1-pole spectral tilt; the Serum law: a 1-pole low / high pass)
+        // Apply Tone (1-pole spectral tilt; the classic wavetable synth law: a 1-pole low / high pass)
         if (tone != 0.0f)
         {
             if (classicLaw)

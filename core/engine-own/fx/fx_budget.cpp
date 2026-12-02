@@ -15,7 +15,7 @@ namespace
 {
 /* The cost table, in hundredths of a percent of a 128 frame block at 44.1 kHz. Calibration: the MPC Key 61 (Cortex-A17, 1608 MHz, core 3), tier low, Acid Saw Reso with 8 notes, 16 identical instances in
    slots fxi01..16 of the Main rack, cost = (median of the load - median of the base) / 16, one run per config (`.hw-local/mpc-perf/key61-night-2026-11-21/fx-stack/screen-table.md`, 2026-11-21); the
-   numbers of the summary of the final runs (compressor multiband Limit 9.4, FX filter model 13 6.5, model 18 4.9, chorus 6.0, Compress / Serum 5.5, phaser 4.3, delay hq 4.1, distortion 06 with the pre filter
+   numbers of the summary of the final runs (compressor multiband Limit 9.4, FX filter model 13 6.5, model 18 4.9, chorus 6.0, Compress / classic wavetable synth 5.5, phaser 4.3, delay hq 4.1, distortion 06 with the pre filter
    3.6, EQ with the second mid band 3.0, utility mono bass 1.5) are used where they are higher than the screening run.
    What was not measured gets a conservative value from the nearest measured one (each is marked "not measured"):
      - compressor bands 1 / 2 (Low / High band, two bands): the Multiband figure;
@@ -26,14 +26,14 @@ namespace
      - Reverb, Hyper / Dimension, Bode, Convolve: not measured on the device; 20 %, twice the dearest measured instance, until they are (the Mac figures of bench/fx_cost_bench do not carry over to the A17);
      - Splitters: 1.5 % (Low/High, Mid/Side) and 3 % (Low/Mid/High: two crossovers), the utility mono bass figure per crossover, not measured. */
 constexpr int kChorus = 601, kPhaser = 428, kFlanger = kChorus, kHeavyUnmeasured = 2000, kUtility = 150;
-// compressor: [single band (bands 3) ? 1 : 0][mode 0 Compress, 1 Limit, 2 Serum]
+// compressor: [single band (bands 3) ? 1 : 0][mode 0 Compress, 1 Limit, 2 classic wavetable synth]
 constexpr int kCompressor[2][3] = { { 555, 944, 549 }, { 255, 372, 258 } };
 // delay: [style 0 Mono, 1 Stereo, 2 Ping pong, 3 Mid ping pong, 4 Tap->Delay][hq]
 constexpr int kDelay[5][2] = { { 217, 405 }, { 222, 406 }, { 218, 406 }, { 214, 412 }, { 219, 407 } };
 // distortion: [type 0 .. 13][filter order None, Pre (Post uses Pre)]
 constexpr int kDistortion[14][2] = { { 286, 339 }, { 91, 195 }, { 153, 245 }, { 198, 278 }, { 78, 196 }, { 122, 210 }, { 306, 360 }, { 246, 307 },
                                      { 283, 297 }, { 130, 225 }, { 228, 293 }, { 145, 245 }, { 117, 217 }, { 171, 256 } };
-// EQ: [law 0 Vital, 1 Serum][second mid band on]; the second mid band off was not measured: the figure with it
+// EQ: [law 0 modern wavetable synth, 1 classic wavetable synth][second mid band on]; the second mid band off was not measured: the figure with it
 constexpr int kEq[2][2] = { { 298, 298 }, { 213, 213 } };
 // FX filter model 0 .. 26 (the choices of fxfilter.model)
 constexpr int kFilterModel[27] = { 97, 276, 319, 84, 448, 125, 202, 406, 253, 358, 218, 160, 168, 650, 372, 273, 236, 293, 490, 263, 268, 237, 357, 250, 194, 369, 254 };

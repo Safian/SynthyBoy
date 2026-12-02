@@ -1,4 +1,4 @@
-// SynthyBoy - own engine: the equalizer with the two laws of document 06 section 5 (Vital: state variable shelves; Serum: the RBJ cookbook). Original code.
+// SynthyBoy - own engine: the equalizer with the two laws of document 06 section 5 (modern wavetable synth: state variable shelves; classic wavetable synth: the RBJ cookbook). Original code.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
@@ -64,7 +64,7 @@ public:
             }
         }
     }
-    /** t0 / period: the position of the call in the control period (the coefficients of the Serum law are interpolated across it). */
+    /** t0 / period: the position of the call in the control period (the coefficients of the classic wavetable synth law are interpolated across it). */
     void process (float* l, float* r, int n, int t0, int period) noexcept
     {
         float* io[2] = { l, r };

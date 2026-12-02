@@ -159,7 +159,7 @@ static constexpr const char* const kClassicPhaserStyles[2] = {
     "Positive Feedback", "Negative Feedback"
 };
 
-// Serum filter model style names (models 8 .. 26)
+// classic wavetable synth filter model style names (models 8 .. 26)
 static constexpr const char* const kMultiSvfStyles[12] = {
     "LH", "LB", "LP", "LN", "HB", "HP", "HN", "BP", "BN", "PP", "PN", "NN"
 };

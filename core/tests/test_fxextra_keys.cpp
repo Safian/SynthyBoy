@@ -35,7 +35,7 @@ int positionOf (const char* key)
 
 struct Key { const char* key; float def, min, max; bool mod; };
 const Key kKeys[] = {
-    { "compressor.limit", 0.0f, 0.0f, 2.0f, false },   // REFCOMPARE round 3: Compress | Limit | Serum (B34, 13-new-keys.md 4.48)
+    { "compressor.limit", 0.0f, 0.0f, 2.0f, false },   // REFCOMPARE round 3: Compress | Limit | classic wavetable synth (B34, 13-new-keys.md 4.48)
     { "compressor.limit_latency_comp", 1.0f, 0.0f, 1.0f, false },
     { "compressor.crossover_low", 120.0f, 20.0f, 1000.0f, true },
     { "compressor.crossover_high", 2500.0f, 200.0f, 16000.0f, true },
@@ -92,7 +92,7 @@ TEST (b17_choice_lists_and_names)
     for (size_t i = 0; i < 14; ++i)
         CHECK (std::strcmp (choiceName (type, i), names[i]) == 0);
     CHECK_EQ (kNumLegacyDistortionTypes, 6);
-    // Serum 2 manual p.166: the delay mode Tap->Delay is appended to the Vital styles
+    // classic wavetable synth manual p.166: the delay mode Tap->Delay is appended to the modern wavetable synth styles
     CHECK_EQ (choiceCount (byKey ("delay.style")), static_cast<size_t> (5));
     CHECK (std::strcmp (choiceName (byKey ("delay.style"), 4), "Tap->Delay") == 0);
     CHECK (std::strcmp (choiceName (byKey ("delay.style"), 3), "Mid ping pong") == 0);

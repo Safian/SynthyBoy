@@ -190,12 +190,12 @@ TEST (fx_reverb_levels_and_tails_of_the_six_types)
 
 TEST (fx_reverb_vital_rt60_table_r1)
 {
-    // document 06, 9.2: RT60 of the Vital type by decay and size (the shape: size 100 % -> about the decay, smaller sizes decay longer)
+    // document 06, 9.2: RT60 of the modern wavetable synth type by decay and size (the shape: size 100 % -> about the decay, smaller sizes decay longer)
     struct Row { int decay; int size; double rt; };
     const Row rows[] = { { 500, 20, 1.81 }, { 500, 50, 0.90 }, { 500, 100, 0.54 }, { 1000, 20, 3.21 }, { 1000, 50, 1.59 }, { 1000, 100, 1.06 },
                          { 2000, 20, 6.87 }, { 2000, 50, 2.80 }, { 2000, 100, 2.14 }, { 4000, 50, 7.24 }, { 4000, 100, 4.97 } };
     // quick run: every 2nd row; SB_TEST_FULL=1: all rows
-    const int rowStride = sbtest::quickScaled ("own_fx reverb Vital RT60 table, every Nth row", 1, 2, 120);
+    const int rowStride = sbtest::quickScaled ("own_fx reverb modern wavetable synth RT60 table, every Nth row", 1, 2, 120);
     int rowIndex = 0;
     for (const Row& row : rows)
     {
@@ -334,7 +334,7 @@ TEST (fx_eq_extra_law_and_second_band)
 }
 
 // ------------------------------------------------------------------------------------------------------------------------------------
-// compressor: the static laws (document 06, 6 and 6.1), the limiter, the Serum mode, the latency
+// compressor: the static laws (document 06, 6 and 6.1), the limiter, the classic wavetable synth mode, the latency
 
 namespace
 {
@@ -396,7 +396,7 @@ TEST (fx_compressor_static_laws_c1_c2)
 
 TEST (fx_compressor_extra_mode_and_limiter)
 {
-    // Serum mode: a hard knee at the threshold, the slope above it is 1 - rho
+    // classic wavetable synth mode: a hard knee at the threshold, the slope above it is 1 - rho
     const double in = sinePeakDb ({}, 100);
     const double s = sinePeakDb ([&] { auto k = compSingle (-20, 75, -120, 0); k.push_back ({ "compressor.limit", 2 }); return k; }(), 100);
     if (verbose())
@@ -1047,7 +1047,7 @@ TEST (fx_convolve_impulse_from_the_store_and_the_two_laws)
     CHECK (energy (vital, 0.0, 0.2) < 1.0e-12); // nothing before the note
     const double ev = energy (vital, 0.2, 0.8), es = energy (serum, 0.2, 0.8);
     if (verbose())
-        std::printf ("    wet energy: Vital law %.3g, Serum law (-18 dB) %.3g\n", ev, es);
+        std::printf ("    wet energy: modern wavetable synth law %.3g, classic wavetable synth law (-18 dB) %.3g\n", ev, es);
     CHECK (es > 0.0 && std::fabs (es - ev) > 1.0e-3 * ev); // the laws differ
     // the helper thread: an offline render is the same twice (the audio thread waits for the build)
     const auto again = run (1, 1, 1, -18, true);

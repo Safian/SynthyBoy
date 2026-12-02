@@ -1,4 +1,4 @@
-# Report: core/fx-extra-a (Serum FX Modules)
+# Report: core/fx-extra-a (classic wavetable synth FX Modules)
 
 ## 1. Elkészült feladatok (Completed)
 
@@ -141,4 +141,4 @@ Direct test runner execution:
 ## 5. Élőben ellenőrizendők (Live Verification)
 
 - A/B listening and phase alignment tests with host automation in a DAW environment once high-level parameter bindings are linked.
-- Preset import mapping against Serum patches using Hyper/Dimension and Utility modules.
+- Preset import mapping against classic wavetable synth patches using Hyper/Dimension and Utility modules.

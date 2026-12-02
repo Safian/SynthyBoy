@@ -1,4 +1,4 @@
-// SynthyBoy - own engine: the multiband compressor (document 06 section 6) with the look-ahead limiter and the peak compressor of Serum (document 13-new-keys 4.17, 4.48).
+// SynthyBoy - own engine: the multiband compressor (document 06 section 6) with the look-ahead limiter and the peak compressor of classic wavetable synth (document 13-new-keys 4.17, 4.48).
 // Original code.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -23,7 +23,7 @@ class Compressor
 public:
     bool fast = false; // tier low: the per sample powers by dsp/fastmath.h (relative error about 1e-6)
     struct Band { float lowerDb = -40, upperDb = -20, lowerRatio = 0, upperRatio = 0.5f, gainDb = 0; };
-    /** mode 0 Compress, 1 Limit (look-ahead brickwall at the upper threshold), 2 Serum (peak compressor). */
+    /** mode 0 Compress, 1 Limit (look-ahead brickwall at the upper threshold), 2 classic wavetable synth (peak compressor). */
     struct Params { float mix = 1.0f, attack = 0.5f, release = 0.5f, crossLow = 120.0f, crossHigh = 2500.0f; int bands = 0, mode = 0; Band band[3]; };
     static constexpr float kLookAheadSeconds = 0.0015f;
 
@@ -106,7 +106,7 @@ public:
         if (p.bands == 2) { use[0] = 1; use[1] = 2; use[2] = 2; }
         if (p.bands == 3) { use[0] = use[1] = use[2] = 1; }
         const bool limitMode = p.mode == 1, compMode = p.mode == 2;
-        // what the call needs of libm (the envelope times, the thresholds, the makeup and the ceiling, the Serum smoothing constants) depends on the parameters only: made again only when
+        // what the call needs of libm (the envelope times, the thresholds, the makeup and the ceiling, the classic wavetable synth smoothing constants) depends on the parameters only: made again only when
         // one of the keys changed (the exact bits), and only what the mode reads
         PreKey key;
         key.attack = p.attack;

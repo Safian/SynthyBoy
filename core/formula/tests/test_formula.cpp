@@ -240,7 +240,7 @@ TEST (formula_each_function_in_manual)
     CHECK (err.ok);
     CHECK_NEAR (f.evaluate (0.0), 2.0f, 1e-5f);
 
-    // 15. log (logarithm base 10 per Serum manual p. 305)
+    // 15. log (logarithm base 10 per classic wavetable synth manual p. 305)
     err = Formula::compile ("log(1000)", f);
     CHECK (err.ok);
     CHECK_NEAR (f.evaluate (0.0), 3.0f, 1e-5f);

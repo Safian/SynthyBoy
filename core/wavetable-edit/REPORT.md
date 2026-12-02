@@ -17,7 +17,7 @@
 - Metadata: `name`, `author`, `comment`, `sampleRate` (default 44100.0).
 - Operations: `insertFrame`, `duplicateFrame`, `removeFrame`, `moveFrame`, `initDefault` (standard saw), `clear` (silence). Minimum 1 frame and maximum 256 frames invariants strictly enforced.
 
-### 2.2 Vital Group / Component / Keyframe Model
+### 2.2 modern wavetable synth Group / Component / Keyframe Model
 - `vital::ComponentType`:
   - Signal Sources: `WaveSource`, `LineSource`, `FileSource`.
   - Modifiers: `PhaseModifier` (Normal, EvenOdd, Harmonic, HarmonicEvenOdd, Clear), `WaveWindowModifier` (Cos, HalfSin, Linear, Square, Wiggle), `FrequencyFilterModifier` (LowPass, HighPass, BandPass, Comb), `SlewLimitModifier`, `WaveFoldModifier`, `WaveWarpModifier` (horizontal & vertical power warping).
@@ -73,12 +73,12 @@ Every operation documented with dedicated documentation comments:
 - Luminance maps to harmonic amplitude.
 - Reconstructs frames via inverse FFT with peak normalized <= 1.0.
 
-### 2.8 Audio Export & Serum Chunk
+### 2.8 Audio Export & classic wavetable synth Chunk
 - `Wav16Bit`: 16-bit PCM mono WAV (44100 Hz, 2048 samples/frame).
 - `Wav32BitFloat`: 32-bit IEEE float mono WAV (44100 Hz, 2048 samples/frame).
 - `SingleCycle`: single 2048-sample WAV export.
-- Serum 'clm ' Chunk: Includes RIFF chunk `"clm "` with `"<!>2048 10000000 wavetable (created in SynthyBoy)\0"`.
-- **Documented Gap**: Serum manual (pages 285-286) references "extra header information" without publishing the binary specification of the 'clm ' chunk. We implement the standard RIFF wavetable format with the widely compatible `clm ` chunk.
+- classic wavetable synth 'clm ' Chunk: Includes RIFF chunk `"clm "` with `"<!>2048 10000000 wavetable (created in SynthyBoy)\0"`.
+- **Documented Gap**: classic wavetable synth manual (pages 285-286) references "extra header information" without publishing the binary specification of the 'clm ' chunk. We implement the standard RIFF wavetable format with the widely compatible `clm ` chunk.
 
 ### 2.9 Standalone DSP / Real-Time Safe Player
 - `PlayerParams`: `framePosition` (smooth morphing), `frequency` (20..24000 Hz), `phaseOffset` (0..1), `gain`.

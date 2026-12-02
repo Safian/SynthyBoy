@@ -2,7 +2,7 @@
 
 ## 1. Kész / Implementált funkciók
 - **Grammar & Specifikáció (`core/formula/GRAMMAR.md`)**:
-  - A Serum 2 kézikönyv (pp. 304–311) alapján parafrazeált, tiszta specifikáció.
+  - A classic wavetable synth kézikönyv (pp. 304–311) alapján parafrazeált, tiszta specifikáció.
   - Tartalmazza a lexikai szabályokat, az operátor-precedenciát, az összes változót és konstanst (`pi`, `e`, `x`, `w`, `y`, `z`, `q`, `in`, `sel`, `rand`).
   - Tartalmazza az összes 1-argumentumos függvényt (21 db) és variadikus függvényt (4 db: `min`, `max`, `sum`, `avg`).
   - Részletesen jelöli a kézikönyv kétértelműségeit `[S unclear]` címkével:

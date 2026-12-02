@@ -1,4 +1,4 @@
-# Report: Serum FX 'Bode' and 'Convolve' Implementation (`core/fx-extra-b`)
+# Report: classic wavetable synth FX 'Bode' and 'Convolve' Implementation (`core/fx-extra-b`)
 
 ## 1. Summary of Completed Work
 - **Package Created:** `core/fx-extra-b/`, namespace `synthyboy::fx`.
@@ -11,14 +11,14 @@
   - Supports 16-bit signed integer PCM, 24-bit signed integer PCM, 32-bit signed integer PCM, and 32-bit IEEE float (standard tag 3 and extensible format).
   - Used in tests to verify impulse responses and audio file loading without third-party dependencies.
 - **Bode Frequency Shifter (`bode.h`, `bode.cpp`):**
-  - Hilbert-transform-based single-sideband frequency shifter matching Serum 2 Bode FX module (Serum manual p.161).
+  - Hilbert-transform-based single-sideband frequency shifter matching classic wavetable synth Bode FX module (classic wavetable synth manual p.161).
   - Controls: `monoInput`, `shift`, `range`, `dir`, `width`, `delay`, `bpm`, `tempoBpm`, `delayBeats`, `feedback`, `balance`, `blur`, `mix`, `level`, and `retrig()`.
   - 129-tap Blackman-windowed FIR Hilbert transformer with constant linear phase and >70 dB unwanted sideband suppression.
   - Reports constant latency of 64 frames (`latency() == 64`), with internal phase alignment for the dry path.
   - Real-time safe: no memory allocations or mutexes in `process()`.
   - Denormal-safe and NaN/inf-safe with feedback soft-limiting.
 - **Convolve Partitioned Convolution Reverb (`convolve.h`, `convolve.cpp`):**
-  - Zero-latency uniform partitioned convolution reverb matching Serum 2 Convolve FX module (Serum manual p.164–165).
+  - Zero-latency uniform partitioned convolution reverb matching classic wavetable synth Convolve FX module (classic wavetable synth manual p.164–165).
   - Controls: `size` (time-stretch/contract), `tone` (1-pole spectral tilt), `minimumPhase` ($\phi$ MIN via cepstrum), `preDelay`, `bpm`, `tempoBpm`, `preDelayBeats`, `attack`, `decay`, `damp`, `irGain`, `mix`, `level`.
   - `loadIr(const float* data, int frames, int channels, double irRate)` (non-RT) with documented IR length cap (`kMaxIrFrames = 524288`, ~10.9s at 48 kHz).
   - Windowed sinc interpolator for sample-rate conversion (`irRate` to `sampleRate`).
@@ -34,7 +34,7 @@
 `cmake -S . -B build && cmake --build build -j8`
 ```
 -- CLAP version: 1.2.7
--- SYNTHYBOY_WITH_VITAL=ON: Vital-derived engine is built (core/engine-vital)
+-- SYNTHYBOY_WITH_VITAL=ON: modern wavetable synth-derived engine is built (core/engine-vital)
 -- Configuring done (0.5s)
 -- Generating done (0.1s)
 -- Build files have been written to: /Users/szabi/Documents/Projects/Safian/SynthyBoyVST/.claude/worktrees/agy-fxB/build

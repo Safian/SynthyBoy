@@ -1,4 +1,4 @@
-// SynthyBoy - core/filters-extra: Unified Serum filter interface.
+// SynthyBoy - core/filters-extra: Unified classic wavetable synth filter interface.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
@@ -16,7 +16,7 @@ struct PZCurvePoint
     float y = 0.0f; // gain in dB [-60, +60]
 };
 
-/** Plain C++ parameter struct for Serum filter models. */
+/** Plain C++ parameter struct for classic wavetable synth filter models. */
 struct FilterParams
 {
     float cutoff = 1000.0f;  // Primary cutoff / center frequency in Hz [20.0f, 20000.0f]
@@ -32,9 +32,9 @@ struct FilterParams
 class FilterImpl;
 
 /**
- * Real-time safe Serum filter instance.
+ * Real-time safe classic wavetable synth filter instance.
  *
- * All 80 filter types from the Serum 2 manual are supported.
+ * All 80 filter types from the classic wavetable synth manual are supported.
  * Memory allocation is performed only during prepare(); process() is lock-free and allocation-free.
  */
 class Filter

@@ -1,4 +1,4 @@
-// SynthyBoy - core: the global preferences (Serum 2 manual p.313 - 315, GROUPA2 WP-02) and the MIDI CC map files. No engine, no parameter keys.
+// SynthyBoy - core: the global preferences (classic wavetable synth manual p.313 - 315, GROUPA2 WP-02) and the MIDI CC map files. No engine, no parameter keys.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
@@ -21,7 +21,7 @@ struct Preferences
     bool mouseWheel = true;             // "Mouse wheel param control": the wheel turns the control under the pointer
     bool keyboardShortcuts = true;      // "Keyboard shortcuts": respond to the computer keyboard (Appendix G)
     bool waveform3d = false;            // "Default waveform view": 2D (false) or 3D (true) in the oscillator panels
-    bool freqSemitones = false;         // frequency units (Vital p.42): cutoff readouts in semitones from middle C instead of Hz
+    bool freqSemitones = false;         // frequency units (modern wavetable synth p.42): cutoff readouts in semitones from middle C instead of Hz
     // ---- MPE (S p.314): the defaults of a new instance ----
     bool mpeByDefault = false;          // "MPE enabled by default": master.mpe.on of a new instance
     bool mpeBendToX = false;            // "MPE Pitch Bend (also) maps to Expr X": master.mpe.bend_to_x of a new instance
@@ -64,7 +64,7 @@ bool savePreferences (const std::string& dir, const Preferences& prefs);
 
 /** {"format":"synthyboy-midi-map","version":1,"midi_cc":[{"cc":21,"key":"filter1.cutoff"}]} */
 std::string serializeMidiMap (const std::vector<std::pair<int, std::string>>& bindings);
-/** Reads a map file of ours (a Serum 2 `.SerumMIDIMap` is CBOR: the Serum importer reads it). Entries with an unknown key or a CC that cannot be learned are
+/** Reads a map file of ours (a classic wavetable synth `.SerumMIDIMap` is CBOR: the classic wavetable synth importer reads it). Entries with an unknown key or a CC that cannot be learned are
     skipped. Returns the number of entries taken, -1 when the text is not a map document (`bindings` unchanged). */
 int parseMidiMap (const char* data, size_t size, std::vector<std::pair<int, std::string>>& bindings) noexcept;
 
@@ -75,7 +75,7 @@ bool saveDefaultMidiMap (const std::string& dir, const std::vector<std::pair<int
 bool loadDefaultMidiMap (const std::string& dir, std::vector<std::pair<int, std::string>>& bindings);
 bool clearDefaultMidiMap (const std::string& dir);
 
-/** The key a Serum 2 parameter id (`module * 1,000,000 + index * 1,000 + parameter`) of a MIDI CC map stands for: only the macros (module 7, "Macros CC14-21") are known, "" for
+/** The key a classic wavetable synth parameter id (`module * 1,000,000 + index * 1,000 + parameter`) of a MIDI CC map stands for: only the macros (module 7, "Macros CC14-21") are known, "" for
     every other id. */
 std::string legacyMidiParamKey (long long paramId);
 

@@ -171,7 +171,7 @@ private:
     float z_ = 0.0f;
 };
 
-/** Random LFO styles matching 05-envelopes-lfos.md and Serum/Vital. */
+/** Random LFO styles matching 05-envelopes-lfos.md and classic wavetable synth/modern wavetable synth. */
 enum class RandomLfoStyle
 {
     perlin = 0,

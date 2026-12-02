@@ -1,4 +1,4 @@
-// SynthyBoy - core: Serum-style wavetable formula parser and frame evaluator.
+// SynthyBoy - core: classic wavetable synth-style wavetable formula parser and frame evaluator.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 

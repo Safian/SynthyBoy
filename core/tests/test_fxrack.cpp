@@ -425,7 +425,7 @@ TEST (fxrack_set_on_writes_the_power_of_instance_zero_and_of_a_slot)
     CHECK (w.empty()); // no write for no change
 }
 
-// ---- GROUPA1 (WP-10): cut / copy / paste / clear a bus (Serum 2 manual p.158) ----------------------------------------------------------------------
+// ---- GROUPA1 (WP-10): cut / copy / paste / clear a bus (classic wavetable synth manual p.158) ----------------------------------------------------------------------
 
 namespace
 {

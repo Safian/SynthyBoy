@@ -1,4 +1,4 @@
-// SynthyBoy - DSP utility functions and primitives for Serum FX modules.
+// SynthyBoy - DSP utility functions and primitives for classic wavetable synth FX modules.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 

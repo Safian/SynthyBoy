@@ -1,4 +1,4 @@
-// SynthyBoy - core/fx-extra-b: Serum FX 'Bode' (Bode frequency shifter).
+// SynthyBoy - core/fx-extra-b: classic wavetable synth FX 'Bode' (Bode frequency shifter).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
@@ -9,8 +9,8 @@
 
 namespace synthyboy::fx
 {
-/** Hilbert-based single-sideband frequency shifter matching the Serum 2 Bode FX module.
-    Controls per Serum manual p.161:
+/** Hilbert-based single-sideband frequency shifter matching the classic wavetable synth Bode FX module.
+    Controls per classic wavetable synth manual p.161:
       - MONO INPUT: Enable to route mono input to the module.
       - SHIFT: Percentage of range (-1.0 .. +1.0).
       - Retrig: Context menu action to restart oscillator phase.
@@ -60,7 +60,7 @@ public:
     /** Clears all delay and filter histories. (RT safe) */
     void reset() noexcept;
 
-    /** Resets the carrier oscillator phase. Serum right-click "Retrig" function. (RT safe) */
+    /** Resets the carrier oscillator phase. classic wavetable synth right-click "Retrig" function. (RT safe) */
     void retrig() noexcept;
 
     /** Processes stereo in-place audio blocks. Block size n can be 1 to maxBlock. (RT safe) */

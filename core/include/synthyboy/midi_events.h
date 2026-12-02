@@ -78,7 +78,7 @@ inline bool translateMidiMessage (const uint8_t* bytes, int numBytes, int frame,
             }
             if (d1 == 10)
             {
-                // GROUPA1 (WP-09): CC 10 (pan) is the X axis of an MPE member channel (Serum 2 manual p.314); 0.5 = centre
+                // GROUPA1 (WP-09): CC 10 (pan) is the X axis of an MPE member channel (classic wavetable synth manual p.314); 0.5 = centre
                 out.type = Event::NoteExpression;
                 out.expression = Event::Pan;
                 out.key = -1;

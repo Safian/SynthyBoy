@@ -320,14 +320,14 @@ foreach(timing_test synthyboy_test_own_filter_response synthyboy_test_own_osc_di
 endforeach()
 
 # Fuzz smoke (garbage / mutated documents into every parser, fixed seeds, bounded; part of the sanitizer jobs). Seeds: the factory presets
-# and the Vital fixtures of the importer's tests. SYNTHYBOY_FUZZ_SCALE=N in the environment multiplies the iterations.
+# and the modern wavetable synth fixtures of the importer's tests. SYNTHYBOY_FUZZ_SCALE=N in the environment multiplies the iterations.
 synthyboy_add_test(synthyboy_fuzz_smoke fuzz_smoke.cpp "${PROJECT_SOURCE_DIR}/core/vital-import/tests/fixtures.cpp"
     LINK synthyboy_fx_extra_b synthyboy_sampleosc)
 target_include_directories(synthyboy_fuzz_smoke PRIVATE "${PROJECT_SOURCE_DIR}/core/vital-import" "${PROJECT_SOURCE_DIR}/core/vital-import/tests"
     "${PROJECT_SOURCE_DIR}/core/fx-extra-b")
 target_compile_definitions(synthyboy_fuzz_smoke PRIVATE SYNTHYBOY_FUZZ_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 
-# The user content library of the shells (WP-01): store, references, Missing Files logic, library, Vital import inside the plugin (synthetic fixtures)
+# The user content library of the shells (WP-01): store, references, Missing Files logic, library, modern wavetable synth import inside the plugin (synthetic fixtures)
 synthyboy_add_test(synthyboy_test_wavetable_file test_wavetable_file.cpp)
 target_compile_definitions(synthyboy_test_wavetable_file PRIVATE SYNTHYBOY_TEST_SOURCE_DIR="${PROJECT_SOURCE_DIR}" SYNTHYBOY_TEST_CONTENT_STORE="${SYNTHYBOY_OUTPUT_STAGE_STORE}")
 synthyboy_add_test(synthyboy_test_wavetable_catalogue test_wavetable_catalogue.cpp)

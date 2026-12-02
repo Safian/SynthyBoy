@@ -825,7 +825,7 @@ private:
 };
 
 // ---------------------------------------------------------------------------------------------------------------------------------- Convolve
-/** The impulse response convolution of document 06 (the Vital-free partitioned convolver of core/fx-extra-b). A change of the impulse or of a parameter that shapes
+/** The impulse response convolution of document 06 (the modern wavetable synth-free partitioned convolver of core/fx-extra-b). A change of the impulse or of a parameter that shapes
     it is built on the helper thread (never on the audio thread); the audio thread takes the new convolver over when it is ready, or, when `Quality::realtime` is off,
     waits for it so that an offline render does not depend on the thread timing. */
 class ConvolveModule final : public FxModule

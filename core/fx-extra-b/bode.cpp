@@ -1,4 +1,4 @@
-// SynthyBoy - core/fx-extra-b: Serum FX 'Bode' implementation.
+// SynthyBoy - core/fx-extra-b: classic wavetable synth FX 'Bode' implementation.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 

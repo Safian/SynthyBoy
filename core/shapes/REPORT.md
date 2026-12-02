@@ -2,7 +2,7 @@
 
 ## 1. Summary of Completed Work
 
-Implemented the standalone DSP/data package `core/shapes/` in namespace `synthyboy::shapes` fulfilling all owner decision Q17 items and Serum modulation chapter specifications:
+Implemented the standalone DSP/data package `core/shapes/` in namespace `synthyboy::shapes` fulfilling all owner decision Q17 items and classic wavetable synth modulation chapter specifications:
 
 1. **Free-form shape (`ShapeData`, `Point`)**:
    - Point list representation: $x$, $y$, segment curvature `curve` (power scale $-25..25$), `step` (hold mode), `smooth` (cosine S-curve).
@@ -72,7 +72,7 @@ Command executed:
 
 ```text
 -- CLAP version: 1.2.7
--- SYNTHYBOY_WITH_VITAL=ON: Vital-derived engine is built (core/engine-vital)
+-- SYNTHYBOY_WITH_VITAL=ON: modern wavetable synth-derived engine is built (core/engine-vital)
 -- Configuring done (0.5s)
 -- Generating done (0.1s)
 -- Build files have been written to: /Users/szabi/Documents/Projects/Safian/SynthyBoyVST/.claude/worktrees/agy-shapes/build

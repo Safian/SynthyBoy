@@ -1,6 +1,6 @@
 // SynthyBoy - core tests: the Equalizer after the CPU review item 4 (2026-11-26) is bit identical to the code before it (ref/fx_eq_before.h):
 //  - a band design is made again only when the band's mode, frequency, gain or resonance changed (the exact bits), not on every control period;
-//  - the Serum law does not interpolate the coefficients of a band whose previous and current values are the same finite bits (prev + (cur - prev) * t is exactly prev), and runs the bands
+//  - the classic wavetable synth law does not interpolate the coefficients of a band whose previous and current values are the same finite bits (prev + (cur - prev) * t is exactly prev), and runs the bands
 //    one after the other over the whole call.
 // Every output sample of both laws is compared with memcmp over random parameter walks that keep the parameters for some periods (the cache and the steady path) and change some of them,
 // over block splits, a period that is not the block, a reset and a law switch in the middle of a run.

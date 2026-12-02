@@ -449,7 +449,7 @@ TEST (extra_filters_model_style_table_reaches_every_type_exactly_once)
         CHECK_EQ (hits[static_cast<size_t> (t)], 1);
     CHECK_EQ (extraModelStyleCount (7), 0);
     CHECK_EQ (extraModelStyleCount (27), 0);
-    // the query of the UI: the styles a model really has (classic models 0 .. 7, then the Serum table)
+    // the query of the UI: the styles a model really has (classic models 0 .. 7, then the classic wavetable synth table)
     const int kExpected[8] = { 6, 6, 6, 6, 2, 3, 6, 2 };
     for (int model = 0; model < kFirstSerumModel; ++model)
         CHECK_EQ (filterModelStyleCount (model), kExpected[model]);

@@ -361,7 +361,7 @@ EngineCaps2Mask requiredCapsForValue2 (size_t paramIndex, float plain) noexcept
         caps |= kCap2Osc4;
     else if (startsWith (key, "osc") && (endsWith (key, ".warp.type") || endsWith (key, ".warp2.type")) && v >= kFirstSpectralWarp)
         caps |= kCap2SpectralWarps;
-    else if (std::strcmp (key, "compressor.limit") == 0 && v >= 2)   // block B34: the peak compressor of Serum 2.1.5
+    else if (std::strcmp (key, "compressor.limit") == 0 && v >= 2)   // block B34: the peak compressor of classic wavetable synth
         caps |= kCap2SerumCompressor;
     return caps;
 }

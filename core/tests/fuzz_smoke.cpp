@@ -10,7 +10,7 @@
 // verdict of the plain and the content loader agree, a failed load leaves the target untouched, an accepted one is inside the
 // parameter ranges. Longer runs: SYNTHYBOY_FUZZ_SCALE=10 (multiplies every iteration count).
 //
-// Seeds: the factory presets (content/presets), a state of defaults, a synthesised Vital preset, small valid documents of every format.
+// Seeds: the factory presets (content/presets), a state of defaults, a synthesised modern wavetable synth preset, small valid documents of every format.
 
 #include <algorithm>
 #include <cmath>

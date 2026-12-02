@@ -1,4 +1,4 @@
-# SynthyBoy - core/fx-extra-a: Serum-exclusive FX modules (Hyper/Dimension, Utility, Splitters).
+# SynthyBoy - core/fx-extra-a: classic wavetable synth-exclusive FX modules (Hyper/Dimension, Utility, Splitters).
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
 

@@ -104,7 +104,7 @@ TEST (sub_table_matches_sub_oscillator_per_frame_within_half_db)
         CHECK (std::fabs (diffDb) <= 0.5);
     }
 
-    // Also report default unison.spread = 100% difference transparently (Sub hardcodes spread = 0 -> +3.0103 dB in Vital single-voice gain sa+sb).
+    // Also report default unison.spread = 100% difference transparently (Sub hardcodes spread = 0 -> +3.0103 dB in modern wavetable synth single-voice gain sa+sb).
     std::printf ("    -- osc4 with default unison.spread = 100 vs Sub (expected -3.0103 dB difference):\n");
     std::printf ("    frame | waveform     | sub peak | osc4 peak |  sub RMS | osc4 RMS | delta dB\n");
     std::printf ("    ------+--------------+----------+-----------+----------+----------+---------\n");

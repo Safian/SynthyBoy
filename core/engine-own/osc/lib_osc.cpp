@@ -23,7 +23,7 @@ namespace own
 {
 namespace
 {
-constexpr float kSpectralGain = 1.957f; // calibrated on vector S4 (-2.90 dB): the library voice is 8.7 dB below the sample level, the vector wants -2.90 (the +14.6 dB of the spec is relative to Vital's own wrapper)
+constexpr float kSpectralGain = 1.957f; // calibrated on vector S4 (-2.90 dB): the library voice is 8.7 dB below the sample level, the vector wants -2.90 (the +14.6 dB of the spec is relative to modern wavetable synth's own wrapper)
 constexpr float kGranularGain = 1.0f; // S4: -1.52 dB measured against the vector -1.49 dB
 constexpr int kFirstSpectralWarp = 76, kLastSpectralWarp = 98;
 

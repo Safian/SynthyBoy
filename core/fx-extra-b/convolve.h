@@ -1,4 +1,4 @@
-// SynthyBoy - core/fx-extra-b: Serum FX 'Convolve' (Partitioned FFT convolution reverb/IR processor).
+// SynthyBoy - core/fx-extra-b: classic wavetable synth FX 'Convolve' (Partitioned FFT convolution reverb/IR processor).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
@@ -11,8 +11,8 @@
 
 namespace synthyboy::fx
 {
-/** Zero-latency uniform partitioned FFT convolution reverb matching the Serum 2 Convolve FX module.
-    Controls per Serum manual p.164-165:
+/** Zero-latency uniform partitioned FFT convolution reverb matching the classic wavetable synth Convolve FX module.
+    Controls per classic wavetable synth manual p.164-165:
       - IMPULSE: loaded via loadIr(data, frames, channels, irRate)
       - SIZE: Time stretch / contract factor (0.25 .. 4.0)
       - TONE: Spectral tilt filter (-1.0 .. +1.0)
@@ -52,8 +52,8 @@ public:
         float irGain = 0.0f;       // dB (-40 .. +24)
         float mix = 1.0f;          // 0.0 (dry) .. 1.0 (wet)
         float level = 0.0f;        // output level in dB
-        double hostRate = 0.0;     // the rate of the host (the engine runs the effects oversampled): the Serum law scales the impulse by hostRate / sampleRate, the level of Serum, which convolves at the host rate
-        bool classicLaw = false;     // convolve.law = Serum (13-new-keys.md 4.49): the impulse is normalised to the peak 1 before IR GAIN, `decay` is the T60 of an exponential envelope in seconds, `size` reaches 0.1 .. 10
+        double hostRate = 0.0;     // the rate of the host (the engine runs the effects oversampled): the classic wavetable synth law scales the impulse by hostRate / sampleRate, the level of classic wavetable synth, which convolves at the host rate
+        bool classicLaw = false;     // convolve.law = classic wavetable synth (13-new-keys.md 4.49): the impulse is normalised to the peak 1 before IR GAIN, `decay` is the T60 of an exponential envelope in seconds, `size` reaches 0.1 .. 10
     };
 
     Params params;
@@ -76,11 +76,11 @@ public:
     /** Loads and partitions an impulse response. Channels: 1 (mono) or 2 (interleaved stereo). (non-RT) */
     bool loadIr (const float* data, int frames, int channels, double irRate);
 
-    /** The impulse as loadIr () would cut it into partitions (stretched by `size`, shaped by attack, decay, damp and phi MIN, scaled by IR GAIN and the Serum law), without the partitions:
+    /** The impulse as loadIr () would cut it into partitions (stretched by `size`, shaped by attack, decay, damp and phi MIN, scaled by IR GAIN and the classic wavetable synth law), without the partitions:
         `params` as set, the raw impulse as given. Returns the number of frames of both channels. (non-RT) For the loudness model of a bypassed Convolve (fx_makeup.h). */
     int shapedIr (const float* data, int frames, int channels, double irRate, std::vector<float>& irL, std::vector<float>& irR);
 
-    /** The corner (Hz) of the first order TONE filter of the Serum law for a knob of -100 .. 100. */
+    /** The corner (Hz) of the first order TONE filter of the classic wavetable synth law for a knob of -100 .. 100. */
     static double toneCornerHz (double toneKnob) noexcept;
 
 private:

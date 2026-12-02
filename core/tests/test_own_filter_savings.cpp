@@ -323,7 +323,7 @@ TEST (own_filter_savings_unit_booleans_and_steady_clean_match_the_reference)
 
 namespace
 {
-/** The Serum branch of FilterUnit as it was (the collection's two filters with the clean gain computed per sample): the reference of the Serum clean test. */
+/** The classic wavetable synth branch of FilterUnit as it was (the collection's two filters with the clean gain computed per sample): the reference of the classic wavetable synth clean test. */
 struct ReferenceSerumUnit
 {
     synthyboy::filters::Filter left, right;
@@ -393,7 +393,7 @@ struct ReferenceSerumUnit
 };
 } // namespace
 
-/** Item 7 for the Serum models (the clean gain around the collection's filter): the unit against ReferenceSerumUnit with the per sample dbToGain loops. */
+/** Item 7 for the classic wavetable synth models (the clean gain around the collection's filter): the unit against ReferenceSerumUnit with the per sample dbToGain loops. */
 TEST (own_filter_savings_extra_clean_steady_matches_the_per_sample_gain)
 {
     const int models[] = { 8, 9, 12, 20, 26 };
@@ -937,7 +937,7 @@ TEST (own_filter_savings_svf_pair_loop_equals_the_single_channel_loop)
             }
 }
 
-// ---- Item 5: the Serum filters' tangents and powers shared between the two sides of a stereo pair ----
+// ---- Item 5: the classic wavetable synth filters' tangents and powers shared between the two sides of a stereo pair ----
 
 /** Filter::processBoth (the right side reads and writes the left side's cache of tangents and powers) against two plain process () calls, every type of the collection, equal and
     different cutoffs on the two sides, coefficient hold 1 and 4, moving parameters, noise with the specials of a recursion. */

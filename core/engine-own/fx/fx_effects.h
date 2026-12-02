@@ -1004,7 +1004,7 @@ public:
         shaperIntB = IB;
     }
     /** t0 / period: the position of the call in the control period (the gain, the morph and the divisor of the drive are interpolated across it from the period before to this one,
-        like the Serum law of the EQ); period 0 (a caller without periods): the drive of the last set () at once. */
+        like the classic wavetable synth law of the EQ); period 0 (a caller without periods): the drive of the last set () at once. */
     void process (float* l, float* r, int n, int t0 = 0, int period = 0) noexcept
     {
         periodNow = period;

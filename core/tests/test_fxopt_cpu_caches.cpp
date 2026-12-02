@@ -1,5 +1,5 @@
 // SynthyBoy - core tests: the per control period caches of the effects (CPU review item 5, 2026-11-26) are bit identical to computing everything every period.
-// What is cached (on the exact bits of what it is computed from): the compressor's crossover designs and its libm prelude (envelope times, thresholds, makeup, ceiling, Serum constants;
+// What is cached (on the exact bits of what it is computed from): the compressor's crossover designs and its libm prelude (envelope times, thresholds, makeup, ceiling, classic wavetable synth constants;
 // and the designs / constants the mode does not read are not made), the delay's glide and loop filter coefficients, the chorus' loop filter coefficients, the flanger's equal power mix
 // gains, the phaser's refresh of the stage and feedback coefficients. makeup::setLegacyCachesForTest (true) is the old path: every cache is bypassed and every design and constant is
 // made on every call (also those a mode does not read). Each effect runs the same random parameter walk (parameters kept for a few periods, then changed) twice, once each way, and every

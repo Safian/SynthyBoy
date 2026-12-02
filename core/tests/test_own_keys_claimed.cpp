@@ -307,7 +307,7 @@ TEST (own_mts_note_on_only_keeps_the_started_tuning)
     CHECK (line (held, 0.25, 0.31, f0) > 3.0 * line (held, 0.25, 0.31, f1));
 }
 
-// quality.no_smoothing reaches the Serum-collection filters (model 22, Normal) and the FX filter: a step of the cutoff applies at once instead of over the 30 Hz smoother
+// quality.no_smoothing reaches the classic wavetable synth-collection filters (model 22, Normal) and the FX filter: a step of the cutoff applies at once instead of over the 30 Hz smoother
 TEST (own_no_smoothing_reaches_the_extra_filters_and_the_fx_filter)
 {
     auto firstBlock = [] (bool fx, bool noSmoothing)

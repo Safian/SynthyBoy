@@ -1,4 +1,4 @@
-// SynthyBoy - own engine tests: the Serum-class engine (voices, oscillators, filters, envelopes, LFOs, matrix) through IEngine only.
+// SynthyBoy - own engine tests: the classic wavetable synth-class engine (voices, oscillators, filters, envelopes, LFOs, matrix) through IEngine only.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include <cmath>
@@ -749,7 +749,7 @@ TEST (own_same_note_rule_has_an_audible_effect)
     CHECK (o[0].l != o[1].l);
 }
 
-// The factory behaviour of the default patch: a saw at the pitch of the key, level within 1 dB of the measured Vital default (-24.5 dB rms at A4).
+// The factory behaviour of the default patch: a saw at the pitch of the key, level within 1 dB of the measured modern wavetable synth default (-24.5 dB rms at A4).
 TEST (own_default_patch_pitch_and_level)
 {
     auto e = make();

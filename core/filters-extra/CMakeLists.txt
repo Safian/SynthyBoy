@@ -1,4 +1,4 @@
-# SynthyBoy - core/filters-extra: Serum filter collection.
+# SynthyBoy - core/filters-extra: classic wavetable synth filter collection.
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
 

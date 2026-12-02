@@ -1,6 +1,6 @@
-# Serum-Style Wavetable Formula Grammar Specification
+# classic wavetable synth-Style Wavetable Formula Grammar Specification
 
-This document specifies the lexical structure, grammar, operator precedence, built-in functions, variables, and evaluation semantics for the SynthyBoy wavetable formula parser (`synthyboy::formula`), based on the Xfer Serum 2 manual (Chapter *Using the Formula Parser*, pages 304–311) and the UI design decisions (Q11: full grammar).
+This document specifies the lexical structure, grammar, operator precedence, built-in functions, variables, and evaluation semantics for the SynthyBoy wavetable formula parser (`synthyboy::formula`), based on the Xfer classic wavetable synth manual (Chapter *Using the Formula Parser*, pages 304–311) and the UI design decisions (Q11: full grammar).
 
 > [!NOTE]
 > All descriptions in this document paraphrase the manual's concepts and syntax. No copyrighted text is copied verbatim. Ambiguities or omissions in the manual are explicitly designated with `[S unclear]`.
@@ -46,7 +46,7 @@ Formulas are also categorized by scope:
 | `pi` | `3.14159265358979323846` | Archimedes' constant $\pi$ (ratio of circumference to diameter) |
 | `e` | `2.71828182845904523536` | Euler's number $e$ (base of the natural logarithm) |
 
-> `[S unclear]`: The Serum manual lists `pi` as `3.141592658979323846264338` (note the digits `58979...` instead of `53589...`). SynthyBoy provides the mathematically correct standard $\pi$ constant, which matches standard mathematical libraries.
+> `[S unclear]`: The classic wavetable synth manual lists `pi` as `3.141592658979323846264338` (note the digits `58979...` instead of `53589...`). SynthyBoy provides the mathematically correct standard $\pi$ constant, which matches standard mathematical libraries.
 
 ### 3.2 Variables
 | Symbol | Domain | Description |
@@ -116,7 +116,7 @@ The operator precedence hierarchy is defined as follows (ordered from lowest pri
 
 ### Precedence and Grammar Clarifications `[S unclear]`
 1. **Operator Precedence of `&&` and `||`**:
-   The Serum manual table (p. 305) lists `&&` with Priority 1 and `||` with Priority 2. In standard logic, C/C++, and the underlying muParser engine (`prLOR = 1`, `prLAND = 2`), logical OR has *lower* precedence than logical AND. The manual's table numbering inverted the convention (listing lower binding as 1 or reversing the pair). SynthyBoy implements standard boolean binding where `&&` binds tighter than `||`, and both bind below comparisons.
+   The classic wavetable synth manual table (p. 305) lists `&&` with Priority 1 and `||` with Priority 2. In standard logic, C/C++, and the underlying muParser engine (`prLOR = 1`, `prLAND = 2`), logical OR has *lower* precedence than logical AND. The manual's table numbering inverted the convention (listing lower binding as 1 or reversing the pair). SynthyBoy implements standard boolean binding where `&&` binds tighter than `||`, and both bind below comparisons.
 2. **Modulo `%` and Ternary `?:`**:
    The operator table on p. 305 of the manual omits `%` and `?:`. However, both operators appear explicitly in example formulas on p. 310 (e.g., `((q%2)==1)?in:0`). SynthyBoy implements `%` at multiplicative precedence (Level 6) and `?:` at ternary conditional precedence (Level 1, right-associative with short-circuit evaluation), matching C/muParser.
 3. **FFT Reconstruction & Phase `[S unclear]`**:

@@ -119,7 +119,7 @@ BandGains bodeBandGains (float mixPct, float feedPct, float shiftHz) noexcept;
 float bodePower (const BandGains& whole, bool monoInput, const ProgramDesc& d) noexcept;
 
 /** The tone and pre delay of Convolve on the wet path: the tilt of the engine's law (`classicLaw` false: +-6 dB around 1 kHz, a one pole split) or the first order low / high pass of the
-    Serum law (corner `makeupCornerHz`), and `delaySeconds` of pre delay. */
+    classic wavetable synth law (corner `makeupCornerHz`), and `delaySeconds` of pre delay. */
 struct WetShaping
 {
     float tone = 0.0f;           // -1 .. 1

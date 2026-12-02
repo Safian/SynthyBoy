@@ -40,8 +40,8 @@ constexpr const char* const kMorphTypes[] = {
     "None", "Vocode", "Formant Scale", "Harmonic Stretch", "Inharmonic Stretch", "Smear", "Random Amplitudes", "Low Pass",
     "High Pass", "Phase Disperse", "Shepard Tone", "Time Skew"
 };
-// Block B21 (13-new-keys.md 4.22): the Serum 2 warp modes appended to the shared warp list of both slots (index 11 on). X and Y are the
-// two other oscillators in the order of the Vital FM / RM entries. The legacy ids 0 .. 10 never move (legacyChoiceMax).
+// Block B21 (13-new-keys.md 4.22): the classic wavetable synth warp modes appended to the shared warp list of both slots (index 11 on). X and Y are the
+// two other oscillators in the order of the modern wavetable synth FM / RM entries. The legacy ids 0 .. 10 never move (legacyChoiceMax).
 #define SB_WARP_APPENDED(X, Y, Z)                                                                                                                \
     "Sync Var", "Bend +", "Bend -", "Bend +/-", "Asym +", "Asym -", "Asym +/-", "Flip", "Mirror", "Remap 1", "Remap 2", "Remap 3", "Remap 4",     \
     "Odd/Even", "Filter LPF", "Filter HPF", "Dist Tube", "Dist Soft Clip", "Dist Hard Clip", "Dist Diode 1", "Dist Diode 2",                      \
@@ -73,7 +73,7 @@ constexpr const char* const kWarpTypes4[] = { "None", "Sync", "Formant", "Quanti
 constexpr const char* const kFilterModels[] = { "Analog", "Dirty", "Ladder", "Digital", "Diode", "Formant", "Comb", "Phaser", "Multi SVF",
                                                 "Slope", "EQ 6 dB", "Ring Mod", "Sample Hold", "Smear", "French LP", "Add Bass", "Scream",
                                                 "New Wsp", "DJ Mixer", "Diffusor", "EMS Ladder", "PZ SVF",
-                                                // WP-03 (FILTERS80): the remaining 43 Serum filter types
+                                                // WP-03 (FILTERS80): the remaining 43 classic wavetable synth filter types
                                                 "Normal", "Multi Morph", "Flanges", "Misc", "New" };
 constexpr const char* const kFilterStyles[] = { "Style A (12 dB)", "Style B (24 dB)", "Style C (notch swap)", "Style D (dual notch)",
                                                 "Style E (band peak notch)", "Style F (shelf)", "Style G", "Style H", "Style I", "Style J",
@@ -86,7 +86,7 @@ constexpr const char* const kLfoSyncTypes[] = { "Retrigger", "Free-run", "Envelo
 constexpr const char* const kRandomSyncTypes[] = { "Retrigger", "Free-run" };
 constexpr const char* const kRandomStyles[] = { "Perlin", "Sample and hold", "Sine interpolate", "Lorenz attractor", "Rossler attractor" };
 constexpr const char* const kDelayStyles[] = { "Mono", "Stereo", "Ping pong", "Mid ping pong",
-                                                // appended (Serum 2 manual p.166): both delays mono and in series
+                                                // appended (classic wavetable synth manual p.166): both delays mono and in series
                                                 "Tap->Delay" };
 constexpr const char* const kCompressorBands[] = { "Multiband", "Low band", "High band", "Single band" };
 constexpr const char* const kDistortionTypes[] = { "Soft clip", "Hard clip", "Linear fold", "Sine fold", "Bit crush", "Down sample",
@@ -132,7 +132,7 @@ constexpr const char* const kBusDestinations[] = { "Main", "Direct", "Other bus"
 constexpr const char* const kRacks[] = { "Main", "Bus 1", "Bus 2", "Splitter L/H low", "Splitter L/H high", "Splitter L/M/H low",
                                          "Splitter L/M/H mid", "Splitter L/M/H high", "Splitter M/S mid", "Splitter M/S side" };
 constexpr const char* const kConvolveImpulses[] = { "None", "Preset IR" };
-constexpr const char* const kRemapSlots[] = { "Curve 1", "Curve 2", "Curve 3", "Curve 4" }; // (not Serum's warp modes Remap 1-4, 13-new-keys.md 4.14)
+constexpr const char* const kRemapSlots[] = { "Curve 1", "Curve 2", "Curve 3", "Curve 4" }; // (not classic wavetable synth's warp modes Remap 1-4, 13-new-keys.md 4.14)
 constexpr const char* const kPitchModes[] = { "Semitones", "Harmonics", "Ratio", "Step" };
 constexpr const char* const kUnisonModes[] = { "Linear", "Super", "Exp", "Inv", "Random" };
 constexpr const char* const kUnisonStackRepeats[] = { "1x", "2x", "3x" };
@@ -151,11 +151,11 @@ constexpr const char* const kFxInstanceTypes[] = { "None", "Chorus", "Compressor
 constexpr const char* const kPoolRacks[] = { "Main", "Bus 1", "Bus 2" };
 // B23 (GROUPA1, WP-04): the noise source plays a generator or a user sample
 constexpr const char* const kNoiseTypes[] = { "Noise", "Sample" };
-// B24 (GROUPA1, WP-09): the MPE axis mappings to the macros (Serum 2 manual p.326)
+// B24 (GROUPA1, WP-09): the MPE axis mappings to the macros (classic wavetable synth manual p.326)
 constexpr const char* const kMpeMacroMaps[] = { "Off", "XYZ -> Macro 1, 2, 3", "YZ -> Macro 1, 2" };
-// B27 (GROUPB, WP-05): the Ratio SRC of an oscillator (Serum 2 manual p.30) and its smooth interpolation of the frame position
+// B27 (GROUPB, WP-05): the Ratio SRC of an oscillator (classic wavetable synth manual p.30) and its smooth interpolation of the frame position
 constexpr const char* const kRatioSources[] = { "Base note", "Osc 1", "Osc 2", "Osc 3", "Osc 4" };
-// B28 (GROUPC, WP-11): the granular oscillator (Serum 2 manual p.85 - 103, 13-new-keys.md 4.37)
+// B28 (GROUPC, WP-11): the granular oscillator (classic wavetable synth manual p.85 - 103, 13-new-keys.md 4.37)
 constexpr const char* const kGrainWindows[] = { "Hann", "Welch", "Gaussian", "Blackman-Harris", "Sinc", "Tukey", "Triangle", "Trapezoid", "ExpDec", "Exp Dec Rev" };
 constexpr const char* const kGrainRateModes[] = { "Free", "BPM Sync", "Grains" };
 constexpr const char* const kGrainLengthModes[] = { "Free", "BPM Sync", "Percent" };
@@ -164,9 +164,9 @@ constexpr const char* const kGrainDivisions[] = { "1/1", "1/1T", "1/1.", "1/2", 
 constexpr const char* const kSpawnPatterns[] = { "Together", "Even", "Exp", "Random" };
 constexpr const char* const kGrainYAxes[] = { "None", "Level", "Warp", "Warp 2", "Density", "Grain Length", "Window Amt", "Window Skew", "Rand Offset", "Rand Dir",
                                               "Rand Pitch", "Rand Length", "Rand Pan", "Rand Gain", "Rand Window", "Rand Skew", "Rand Warp", "Rand Warp 2" };
-// B29 (GROUPC, WP-12): the spectral oscillator (Serum 2 manual p.104 - 122, 13-new-keys.md 4.38)
+// B29 (GROUPC, WP-12): the spectral oscillator (classic wavetable synth manual p.104 - 122, 13-new-keys.md 4.38)
 constexpr const char* const kSpecYAxes[] = { "None", "Level", "Warp", "Warp 2", "Spec Flt Cutoff", "Spec Flt Wet/Dry", "Freq Lo", "Freq Hi" };
-// B26 (GROUPA2, WP-07): the voice control LFO scaling is set as a percentage of the time or as a rate (Serum 2 manual p.318)
+// B26 (GROUPA2, WP-07): the voice control LFO scaling is set as a percentage of the time or as a rate (classic wavetable synth manual p.318)
 constexpr const char* const kVoiceCtlLfoScaleModes[] = { "Percent", "Rate" };
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -346,7 +346,7 @@ constexpr ParamInfo modDestination (const char* key, const char* name, const cha
     onOff ("osc" #N ".smooth_interp", "Osc " #N " Smooth Interpolation", "Oscillator " #N, false),                                   \
     SB_PCT_RANGE ("osc" #N ".sample.slice", "Osc " #N " Sample Slice Select", "Osc " #N " / Sample", -100.0f, 100.0f, 0.0f, kMod)
 
-// B26 (GROUPA2, WP-07): one step of the voice control sequence (Serum 2 manual p.316 - 318): the six per voice values of step N
+// B26 (GROUPA2, WP-07): one step of the voice control sequence (classic wavetable synth manual p.316 - 318): the six per voice values of step N
 #define SB_VCTL_STEP(N)                                                                                                                          \
     SB_PCT_RANGE ("voicectl.s" #N ".pan", "Voice Control Step " #N " Pan", "Voice Control / Step " #N, -100.0f, 100.0f, 0.0f, kAuto),            \
     cont ("voicectl.s" #N ".detune", "Voice Control Step " #N " Detune", "Voice Control / Step " #N, -100.0f, 100.0f, 0.0f, Unit::cents, kAuto), \
@@ -374,8 +374,8 @@ constexpr ParamInfo modDestination (const char* key, const char* name, const cha
     cont ("env" #N ".release_beats", "Env " #N " Release (Beats)", "Envelope " #N " / Beat Units", 0.0f, 16.0f, 0.5f, Unit::beats, kMod, 3,    \
           0.3f)
 
-// B31 (REMAINDER item 1, 13-new-keys.md 4.41): per slot of the modulation matrix the RISE / FALL slew limiter on the source (Serum 2 manual p.211) and the DELAY before
-// the connection acts (the DelayOffset / DelayBeatSync of the Serum slots). All modulatable, like the other time controls.
+// B31 (REMAINDER item 1, 13-new-keys.md 4.41): per slot of the modulation matrix the RISE / FALL slew limiter on the source (classic wavetable synth manual p.211) and the DELAY before
+// the connection acts (the DelayOffset / DelayBeatSync of the classic wavetable synth slots). All modulatable, like the other time controls.
 #define SB_SLOT_SLEW(S)                                                                                                                          \
     cont ("mod" #S ".rise", "Mod " #S " Rise", "Mod Matrix / Slot " #S, 0.0f, 5000.0f, 0.0f, Unit::ms, kMod, 1, 0.3f),                           \
     cont ("mod" #S ".fall", "Mod " #S " Fall", "Mod Matrix / Slot " #S, 0.0f, 5000.0f, 0.0f, Unit::ms, kMod, 1, 0.3f),                           \
@@ -483,9 +483,9 @@ constexpr ParamInfo modDestination (const char* key, const char* name, const cha
     pick ("osc" #N ".spec.y_axis", "Osc " #N " Spectral Y Axis", "Osc " #N " / Spectral", kSpecYAxes, 0),                                        \
     SB_PCT ("osc" #N ".spec.xy_y", "Osc " #N " Spectral Y Position", "Osc " #N " / Spectral", 50.0f, kMod)
 
-// B32 (REMAINDER item 2, 13-new-keys.md 4.42): per oscillator the wavetable as the spectral filter (Serum 2 manual p.120): the switch, the table (the list of oscN.wavetable, Preset table = the
+// B32 (REMAINDER item 2, 13-new-keys.md 4.42): per oscillator the wavetable as the spectral filter (classic wavetable synth manual p.120): the switch, the table (the list of oscN.wavetable, Preset table = the
 // table of the oscillator) and the frame position over its frames
-// B33 (REFCOMPARE, 13-new-keys.md 4.47): per oscillator the unison law: Vital (the centre / detuned weights of the Vital oscillator) or the law measured on the real Serum 2.1.5
+// B33 (REFCOMPARE, 13-new-keys.md 4.47): per oscillator the unison law: modern wavetable synth (the centre / detuned weights of the modern wavetable synth oscillator) or the law measured on the real classic wavetable synth
 #define SB_OSC_UNILAW(N)                                                                                                                         \
     pick ("osc" #N ".unison.law", "Osc " #N " Unison Law", "Osc " #N " / Unison", kUnisonLaws, 0)
 
@@ -494,7 +494,7 @@ constexpr ParamInfo modDestination (const char* key, const char* name, const cha
     pick ("osc" #N ".spec.flt_table", "Osc " #N " Spectral Filter Wavetable", "Osc " #N " / Spectral", kWavetables, kWavetableSaw),             \
     SB_PCT ("osc" #N ".spec.flt_frame", "Osc " #N " Spectral Filter Wavetable Frame", "Osc " #N " / Spectral", 0.0f, kMod)
 
-// B30 (GROUPC, WP-13): per oscillator the keys of the multisample oscillator (Serum 2 manual p.58 - 67; the instrument is content.instruments[], RAND is oscN.random_phase,
+// B30 (GROUPC, WP-13): per oscillator the keys of the multisample oscillator (classic wavetable synth manual p.58 - 67; the instrument is content.instruments[], RAND is oscN.random_phase,
 // the pan, level, unison and warp keys are the oscillator's own)
 #define SB_OSC_MULTI(N)                                                                                                                          \
     onOff ("osc" #N ".multi.override", "Osc " #N " Multisample Envelope Override", "Osc " #N " / Multisample", false),                          \
@@ -524,7 +524,7 @@ constexpr ParamInfo modDestination (const char* key, const char* name, const cha
     cont ("osc" #N ".remap.rise", "Osc " #N " Remap Rise", "Osc " #N " / Remap", 0.0f, 2000.0f, 0.0f, Unit::ms, kAuto, 1, 0.3f),                \
     cont ("osc" #N ".remap.fall", "Osc " #N " Remap Fall", "Osc " #N " / Remap", 0.0f, 2000.0f, 0.0f, Unit::ms, kAuto, 1, 0.3f)
 
-// B16: the output LEVEL trim of one of the Vital effects (G72)
+// B16: the output LEVEL trim of one of the modern wavetable synth effects (G72)
 #define SB_FXLEVEL(KEY, NAME) cont (KEY ".level", NAME " Level", "FX / " NAME, -24.0f, 12.0f, 0.0f, Unit::dB, kMod)
 
 #define SB_FXRACK(KEY, NAME) pick (KEY ".rack", NAME " Rack", "FX / Racks", kRacks, 0)
@@ -848,7 +848,7 @@ constexpr ParamInfo kRaw[] = {
     cont ("convolve.attack", "Convolve Attack", "FX / Convolve", 0.0f, 2000.0f, 0.0f, Unit::ms, kMod, 1, 0.4f),
     SB_PCT ("convolve.decay", "Convolve Decay", "FX / Convolve", 100.0f, kMod),
     SB_PCT ("convolve.damp", "Convolve Damping", "FX / Convolve", 0.0f, kMod),
-    cont ("convolve.ir_gain", "Convolve IR Gain", "FX / Convolve", -40.0f, 24.0f, 0.0f, Unit::dB, kMod),   // REFCOMPARE round 3: -24 .. 24 before (the knob of Serum reaches -34 dB)
+    cont ("convolve.ir_gain", "Convolve IR Gain", "FX / Convolve", -40.0f, 24.0f, 0.0f, Unit::dB, kMod),   // REFCOMPARE round 3: -24 .. 24 before (the knob of classic wavetable synth reaches -34 dB)
     SB_PCT ("convolve.mix", "Convolve Mix", "FX / Convolve", 30.0f, kMod),
     cont ("convolve.level", "Convolve Level", "FX / Convolve", -24.0f, 12.0f, 0.0f, Unit::dB, kMod),
 
@@ -886,7 +886,7 @@ constexpr ParamInfo kRaw[] = {
     SB_OSC_PITCH_UNI (3),
     onOff ("voice.phase_legato", "Voice Phase Legato", "Master / Voicing", false),
     // --- B17: compressor / delay / distortion / phaser / reverb extras (1544..1557) ------------------------------------------------------
-    pick ("compressor.limit", "Compressor Mode", "FX / Compressor", kCompressorModes, 0),   // B17 On / Off, REFCOMPARE round 3: Compress | Limit | Serum (peak compressor of Serum 2.1.5, 13-new-keys.md 4.48)
+    pick ("compressor.limit", "Compressor Mode", "FX / Compressor", kCompressorModes, 0),   // B17 On / Off, REFCOMPARE round 3: Compress | Limit | classic wavetable synth (peak compressor of classic wavetable synth, 13-new-keys.md 4.48)
     onOff ("compressor.limit_latency_comp", "Compressor Limiter Latency Comp", "FX / Compressor", true),
     cont ("compressor.crossover_low", "Compressor Low Crossover", "FX / Compressor", 20.0f, 1000.0f, 120.0f, Unit::Hz, kMod, 0, 0.4f),
     cont ("compressor.crossover_high", "Compressor High Crossover", "FX / Compressor", 200.0f, 16000.0f, 2500.0f, Unit::Hz, kMod, 0, 0.4f),
@@ -1012,12 +1012,12 @@ constexpr ParamInfo kRaw[] = {
     SB_SLOT_SLEW (57), SB_SLOT_SLEW (58), SB_SLOT_SLEW (59), SB_SLOT_SLEW (60), SB_SLOT_SLEW (61), SB_SLOT_SLEW (62), SB_SLOT_SLEW (63), SB_SLOT_SLEW (64),
     // --- B32: REMAINDER item 2: a wavetable as the spectral filter (13-new-keys.md 4.42, positions 2619..2627) ----------------------------------------------
     SB_OSC_SPECFLT (1), SB_OSC_SPECFLT (2), SB_OSC_SPECFLT (3),
-    // --- B33: REFCOMPARE: the unison law of Serum 2.1.5 (13-new-keys.md 4.47, positions 2628..2630) ---------------------------------------------------------
+    // --- B33: REFCOMPARE: the unison law of classic wavetable synth (13-new-keys.md 4.47, positions 2628..2630) ---------------------------------------------------------
     SB_OSC_UNILAW (1), SB_OSC_UNILAW (2), SB_OSC_UNILAW (3),
-    // --- B34: REFCOMPARE round 3: the second peak band of the EQ and the EQ law of Serum 2.1.5 (13-new-keys.md 4.48, positions 2631..2635) ---------------------
+    // --- B34: REFCOMPARE round 3: the second peak band of the EQ and the EQ law of classic wavetable synth (13-new-keys.md 4.48, positions 2631..2635) ---------------------
     SB_EQ ("mid2", "Mid 2", kEqBand2Modes, 3000.0f),
     pick ("eq.law", "EQ Law", "FX / EQ", kEqLaws, 0),
-    // --- B35: REFCOMPARE round 3: the convolution of Serum 2.1.5 (13-new-keys.md 4.49, position 2636) ---------------------------------------------------------
+    // --- B35: REFCOMPARE round 3: the convolution of classic wavetable synth (13-new-keys.md 4.49, position 2636) ---------------------------------------------------------
     pick ("convolve.law", "Convolve Law", "FX / Convolve", kConvolveLaws, 0),
     // --- Prototype Osc 4 ("Osc D", positions 2637..2779): appended at end so existing positions/IDs never shift ------------------------------------------
     SB_OSC (4, kWarpTypes4),

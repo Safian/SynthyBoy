@@ -1,9 +1,9 @@
-# Serum Filter Collection – Catalogue
+# classic wavetable synth Filter Collection – Catalogue
 
-This catalogue documents every filter type listed in the Serum 2 User Guide (Chapter "Using the Filter Modules", pages 133–143) implemented in `synthyboy::filters`.
+This catalogue documents every filter type listed in the classic wavetable synth User Guide (Chapter "Using the Filter Modules", pages 133–143) implemented in `synthyboy::filters`.
 
 Each entry details:
-1. **Exact Manual Name**: The verbatim name in Serum.
+1. **Exact Manual Name**: The verbatim name in classic wavetable synth.
 2. **Family**: Grouping (Normal, Multi, Flanges, Misc, New).
 3. **Topology**: The DSP structure implemented (e.g. SVF, Moog ladder, diode ladder, cascaded biquad/SVF, delay-line comb, all-pass diffuser, formant resonator bank, etc.).
 4. **Parameter Meaning**:

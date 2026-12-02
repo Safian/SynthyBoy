@@ -10,7 +10,7 @@
 //   <root>/samples/<sha12>/<name>.wav        pack "user.samples"      24-bit PCM or the original WAV (the file name keeps the root note: "Piano Eb3.wav")
 //   <root>/impulses/<sha12>/<name>.wav       pack "user.impulses"
 //   <root>/embedded/<sha12>/<name>.wav       pack "user.embedded"     content that "Embed in Preset" saved (not listed in the library)
-//   <root>/<pack>/...                        any other pack directory (user.imported-vital of the Vital importer, installed packs)
+//   <root>/<pack>/...                        any other pack directory (user.imported-vital of the modern wavetable synth importer, installed packs)
 #pragma once
 
 #include <cstdint>
@@ -205,7 +205,7 @@ enum class SnapMode : uint8_t { off, zero, beats, loop };
     of the file one beat lasts: region length / length_beats), loop = the nearer of the two loop markers when within `loopTolerance`. */
 float snapMarker (SnapMode mode, float norm, const SamplePreview* sample, float beatGrid, float loopStart, float loopEnd, float loopTolerance = 0.01f);
 
-// ---- Vital files ---------------------------------------------------------------------------------------------------------------------
+// ---- modern wavetable synth files ---------------------------------------------------------------------------------------------------------------------
 
 struct LfoShapeFile
 {

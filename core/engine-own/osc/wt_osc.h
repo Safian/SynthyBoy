@@ -40,7 +40,7 @@ struct OscTick
     int stack = 0, stackRepeat = 0;       // stack style
     float blendShape = 0.0f;
     float spread = 1.0f, blend = 1.0f;    // 0 .. 1
-    int law = 0;                          // unison law: 0 Vital, 1 Serum (document 01, 9.6)
+    int law = 0;                          // unison law: 0 modern wavetable synth, 1 classic wavetable synth (document 01, 9.6)
     int warp[2] = { 0, 0 };
     int warpSrc[2] = { -1, -1 };          // index in the cross list of the modulator of each slot (set by update ())
     float warpAmount[2] = { 0, 0 }, warpPhase[2] = { 0, 0 }, warpSpread[2] = { 0, 0 };
@@ -319,7 +319,7 @@ public:
         const bool odd = (U & 1) != 0;
         const int pairs = (U + 1) / 2;
         const double nyq = 0.5 * sampleRate;
-        // blend law (Vital): amplitudes of the centre pair and of the others, normalised to unit power
+        // blend law (modern wavetable synth): amplitudes of the centre pair and of the others, normalised to unit power
         float ac = 1.0f, ad = 0.0f;
         if (U >= 3)
         {
@@ -332,7 +332,7 @@ public:
         }
         // stereo spread: own channel a, other channel b (equal power)
         const float w = clamp01 (t.spread);
-        // the two sines depend on the spread only, and the Serum law below overwrites them: they are computed (and kept for the next full update) only when they are used
+        // the two sines depend on the spread only, and the classic wavetable synth law below overwrites them: they are computed (and kept for the next full update) only when they are used
         float sa = 0.0f, sb = 0.0f;
         if (reference_)
         {
@@ -353,7 +353,7 @@ public:
         }
         if (t.law == 1)
         {
-            // the Serum law (document 01, 9.6): a measured gain per voice count, centre and outer gains on the blend axis, the own / other channel gains of the spread
+            // the classic wavetable synth law (document 01, 9.6): a measured gain per voice count, centre and outer gains on the blend axis, the own / other channel gains of the spread
             static const float kG[17] = { 1.0f, 1.0f, 0.3200f, 0.4384f, 0.4260f, 0.4139f, 0.4021f, 0.3907f, 0.3796f, 0.3689f, 0.3584f, 0.3482f, 0.3384f, 0.3288f, 0.3194f, 0.3104f, 0.3016f };
             static const float kCentre[11] = { 1.0000f, 0.9945f, 0.9778f, 0.9501f, 0.9112f, 0.8613f, 0.8003f, 0.7281f, 0.6449f, 0.5506f, 0.4451f };
             static const float kOuter[11] = { 0.0445f, 0.0573f, 0.0948f, 0.1543f, 0.2314f, 0.3200f, 0.4119f, 0.4975f, 0.5653f, 0.6018f, 0.5921f };

@@ -1,6 +1,6 @@
-# core/fx-extra-b: Serum 2 FX Modules (Bode & Convolve)
+# core/fx-extra-b: classic wavetable synth FX Modules (Bode & Convolve)
 
-Standalone real-time DSP library implementing the Serum 2-exclusive FX modules **Bode** (frequency shifter) and **Convolve** (partitioned FFT convolution reverb/IR processor) per the Serum 2 manual (pages 161, 164–165).
+Standalone real-time DSP library implementing the classic wavetable synth-exclusive FX modules **Bode** (frequency shifter) and **Convolve** (partitioned FFT convolution reverb/IR processor) per the classic wavetable synth manual (pages 161, 164–165).
 
 ## Modules
 
@@ -21,7 +21,7 @@ Hilbert-transform-based single-sideband frequency shifter with delay feedback lo
   - `blur`: Modulation for chorus and wow/flutter effects (0.0 to 1.0).
   - `mix`: Wet/dry mix (0.0 to 1.0).
   - `level`: Output trim in decibels.
-  - `retrig()`: Restart carrier oscillator phase (Serum right-click Retrig function).
+  - `retrig()`: Restart carrier oscillator phase (classic wavetable synth right-click Retrig function).
 - **DSP Architecture:**
   - 129-tap Blackman-windowed FIR Hilbert transformer with constant linear phase.
   - Constant latency of 64 frames (`latency() == 64`), with internal phase alignment for the dry path.

@@ -262,7 +262,7 @@ TEST (choice_lists_are_append_only)
     CHECK_EQ (choiceCount (byKey ("mod01.destination")), static_cast<size_t> (1320));
     CHECK_EQ (byKey ("mod64.destination").max, 1319.0f);
 
-    // MANUALCHECK: the delay mode Tap->Delay of Serum 2 (manual p.166) is appended to the four Vital styles
+    // MANUALCHECK: the delay mode Tap->Delay of classic wavetable synth (manual p.166) is appended to the four modern wavetable synth styles
     {
         const auto n = namesOf ("delay.style");
         CHECK_EQ (n.size(), static_cast<size_t> (5));
@@ -272,7 +272,7 @@ TEST (choice_lists_are_append_only)
 
     // lists that stay unchanged
     CHECK_EQ (namesOf ("lfo1.sync").size(), static_cast<size_t> (5));
-    // the warp lists grew in block B21 (4.22): the eleven Vital modes keep their places, 41 modes are appended; GROUPB WP-06 (4.34) appended 24 more
+    // the warp lists grew in block B21 (4.22): the eleven modern wavetable synth modes keep their places, 41 modes are appended; GROUPB WP-06 (4.34) appended 24 more
     CHECK_EQ (namesOf ("osc1.warp.type").size(), static_cast<size_t> (kNumWarpTypes));
     CHECK_EQ (namesOf ("osc1.warp2.type").size(), static_cast<size_t> (kNumWarpTypes));
     CHECK_EQ (namesOf ("osc1.warp.type")[10], std::string ("RM from Osc 3"));

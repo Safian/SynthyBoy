@@ -1,4 +1,4 @@
-// SynthyBoy - core/multisample: the multisample oscillator (Serum 2 manual p.58 - 67, docs/ui-design/13-new-keys.md 4.39): an SFZ parser, the instrument (zones and their
+// SynthyBoy - core/multisample: the multisample oscillator (classic wavetable synth manual p.58 - 67, docs/ui-design/13-new-keys.md 4.39): an SFZ parser, the instrument (zones and their
 // decoded samples), the choice of the zones for a note and a layer voice with the SFZ / override envelope.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later

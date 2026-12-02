@@ -228,7 +228,7 @@ TEST (engine_determinism_two_instances_bit_identical)
         }
         else
         {
-            // Vital's voices keep tiny filter residues from earlier notes (not cleared at note start), and its
+            // modern wavetable synth's voices keep tiny filter residues from earlier notes (not cleared at note start), and its
             // smoothers only approach their targets: the second run is the same sound, not the same bits
             const double relative = relativeRms (ra.left, rc.left);
             if (! CHECK (relative <= c.resetTolerance))
@@ -272,7 +272,7 @@ TEST (engine_block_size_independence)
                     const double tolerance = withBends ? (waveform == 0.0f ? c.bentBlockTolerance : -1.0) : c.blockTolerance;
                     if (tolerance < 0.0)
                     {
-                        // Vital moves a bend over the processed chunk (control rate), and the chunk boundaries depend on
+                        // modern wavetable synth moves a bend over the processed chunk (control rate), and the chunk boundaries depend on
                         // the host block size: the pitch glide differs by a few samples. The saw's edge turns any shift
                         // into a large RMS error, so for the saw only the level is compared.
                         CHECK (sbtest::peak (out.left) > 0.5f * sbtest::peak (ref.left) && sbtest::peak (out.left) < 2.0f * sbtest::peak (ref.left));
@@ -480,7 +480,7 @@ TEST (engine_voice_stealing_and_limits)
             }
             else
             {
-                // Vital keeps a stolen voice alive for a few milliseconds (fade-out) next to its replacement, so more
+                // modern wavetable synth keeps a stolen voice alive for a few milliseconds (fade-out) next to its replacement, so more
                 // voices than the limit are counted while notes arrive faster than they fade (its own pool is 32 + 2)
                 CHECK (maxActive >= q.maxVoices && maxActive <= kMaxVoices + 4);
                 std::printf ("    [%s] tier %d: voice limit %d, most voices counted %d\n", c.name, static_cast<int> (tier), q.maxVoices, maxActive);
@@ -601,7 +601,7 @@ TEST (engine_set_quality_changes_the_voice_cap_while_playing)
         for (int i = 0; i < 6; ++i)
             next.push_back (noteOn (i, 60 + i));
         sbtest::render (*e, next, 4800, 512);
-        sbtest::render (*e, {}, 48000, 512); // the released voices end (the longest release is 0.25 s, Vital's kill fade 50 ms)
+        sbtest::render (*e, {}, 48000, 512); // the released voices end (the longest release is 0.25 s, modern wavetable synth's kill fade 50 ms)
         std::printf ("    [%s] voices after the cap was lowered to 3: %d\n", c.name, e->activeVoices());
         CHECK_EQ (e->activeVoices(), 3); // measured for both engines: the surplus voices are released, the three newest keep sounding
         const int held = e->activeVoices();

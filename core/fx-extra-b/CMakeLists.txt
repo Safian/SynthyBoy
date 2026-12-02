@@ -1,4 +1,4 @@
-# SynthyBoy - core/fx-extra-b: Serum-exclusive FX modules (Bode and Convolve).
+# SynthyBoy - core/fx-extra-b: classic wavetable synth-exclusive FX modules (Bode and Convolve).
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
 

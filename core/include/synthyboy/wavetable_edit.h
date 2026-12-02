@@ -532,7 +532,7 @@ private:
 };
 
 //==============================================================================
-/// Audio import modes matching Serum manual (pages 291-294) and Vital.
+/// Audio import modes matching classic wavetable synth manual (pages 291-294) and modern wavetable synth.
 enum class ImportMode
 {
     FixedSingleCycle,       ///< Slices first cycle or 2048 samples as a single frame.
@@ -566,7 +566,7 @@ bool importAudioSamples(const float* samples, size_t numSamples, double sampleRa
 void resampleBuffer(const float* in, size_t inLength, float* out, size_t outLength = kWaveformSize) noexcept;
 
 //==============================================================================
-/// Image import: raw RGBA or Grayscale pixel buffer -> additive spectrum (Serum manual p. 300-301).
+/// Image import: raw RGBA or Grayscale pixel buffer -> additive spectrum (classic wavetable synth manual p. 300-301).
 /// Width determines frame count (<= 256); height maps to harmonic bins; luminance maps to amplitude.
 bool importImageRgba(const uint8_t* rgba, int width, int height, Wavetable& outWt);
 bool importImageGrayscale(const uint8_t* grayscale, int width, int height, Wavetable& outWt);
@@ -585,7 +585,7 @@ struct ExportOptions
     ExportFormat format { ExportFormat::Wav32BitFloat };
     size_t singleFrameIndex { 0 };      ///< Frame index when format == SingleCycle.
     uint32_t sampleRate { 44100 };
-    bool writeSerumClmChunk { true };   ///< Writes Serum-compatible 'clm ' RIFF chunk with "<!>2048".
+    bool writeSerumClmChunk { true };   ///< Writes classic wavetable synth-compatible 'clm ' RIFF chunk with "<!>2048".
 };
 
 /// Encodes wavetable into WAV byte buffer.

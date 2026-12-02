@@ -134,7 +134,7 @@ TEST (midi_map_files_default_map_and_serum_ids)
     CHECK (! hasDefaultMidiMap (dir));
     CHECK (clearDefaultMidiMap (dir));   // nothing to remove is fine
 
-    // the Serum 2 ids of "Macros CC14-21"
+    // the classic wavetable synth ids of "Macros CC14-21"
     for (int m = 0; m < 8; ++m)
         CHECK_EQ (legacyMidiParamKey (7000000LL + m * 1000LL), "macro." + std::to_string (m + 1));
     CHECK_EQ (legacyMidiParamKey (7008000LL), std::string());   // no macro 9

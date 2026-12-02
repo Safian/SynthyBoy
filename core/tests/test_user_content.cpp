@@ -1,5 +1,5 @@
 // SynthyBoy - tests of the user content library (WP-01): the content store, references with SHA-256, the Missing Files logic, root notes, WAV helpers,
-// the sample preview, the JSON item library, the library item formats and the Vital import inside the plugin (synthetic fixtures only).
+// the sample preview, the JSON item library, the library item formats and the modern wavetable synth import inside the plugin (synthetic fixtures only).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 

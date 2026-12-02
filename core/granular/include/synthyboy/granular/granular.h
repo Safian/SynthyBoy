@@ -1,4 +1,4 @@
-// SynthyBoy - core/granular: the granular oscillator DSP (Serum 2 manual p.85 - 103, docs/ui-design/13-new-keys.md 4.37).
+// SynthyBoy - core/granular: the granular oscillator DSP (classic wavetable synth manual p.85 - 103, docs/ui-design/13-new-keys.md 4.37).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //

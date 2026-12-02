@@ -1,8 +1,8 @@
-# REPORT: Serum Filters Package (`core/filters-extra`)
+# REPORT: classic wavetable synth Filters Package (`core/filters-extra`)
 
 ## 1. Summary of Work Done
 
-- **Full Serum Filter Collection Implemented**: Real DSP implementation for all 80 Serum filter types across all 5 families:
+- **Full classic wavetable synth Filter Collection Implemented**: Real DSP implementation for all 80 classic wavetable synth filter types across all 5 families:
   1. **Normal (18 types)**: `MG Low 6/12/18/24`, `Low 6/12/18/24`, `High 6/12/18/24`, `Band 12/24`, `Peak 12/24`, `Notch 12/24`. All feature FAT saturation in resonance feedback.
   2. **Multi (16 types)**: 12 dual SVF cascades (`LH`, `LB`, `LP`, `LN`, `HB`, `HP`, `HN`, `BP`, `BN`, `PP`, `PN`, `NN`) with secondary cutoff controlled by FREQ, and 4 continuous morphing SVFs (`LBH`, `LPH`, `LNH`, `BPN`) with MORPH blend.
   3. **Flanges (9 types)**: Tuned Comb, Flanger, and 6-stage Phaser topologies with internal feedback filters (`Cmb L/H/HL`, `Flg L/H/HL`, `Phs L/H/HL`) controlled by LP FREQ, HP FREQ, and HL WID.
@@ -23,7 +23,7 @@
 ## 2. Status: What is Done / What Remains
 
 - **Kész**:
-  - [x] All 80 Serum filter types implemented and catalogued in `CATALOGUE.md`.
+  - [x] All 80 classic wavetable synth filter types implemented and catalogued in `CATALOGUE.md`.
   - [x] Standalone `FilterParams` and `Filter` class with per-sample and block processing, optional cutoff/res modulation arrays.
   - [x] Comprehensive test suite `synthyboy_test_filters_extra` (5 test cases, 1,324,644 checks passed, 0 failures):
     1. Metadata and type registration.
@@ -100,4 +100,4 @@ Test project /Users/szabi/Documents/Projects/Safian/SynthyBoyVST/.claude/worktre
 ```
 
 ## 5. Élőben ellenőrizendők
-- A/B összehasonlító meghallgatás eredeti Serum filterekkel a paraméterleképezés végső finomhangolásakor.
+- A/B összehasonlító meghallgatás eredeti classic wavetable synth filterekkel a paraméterleképezés végső finomhangolásakor.

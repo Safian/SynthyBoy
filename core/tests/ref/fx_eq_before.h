@@ -1,5 +1,5 @@
 // SynthyBoy - core tests: the FROZEN REFERENCE of the equalizer before the CPU review item 4 (2026-11-26): Equalizer as it was at 391febd (every band designed on every set (), the
-// coefficients of the Serum law interpolated every sample whether they moved or not, sample by sample over the bands). Test only; never edit it (test_fxopt_cpu_eq.cpp compares the
+// coefficients of the classic wavetable synth law interpolated every sample whether they moved or not, sample by sample over the bands). Test only; never edit it (test_fxopt_cpu_eq.cpp compares the
 // Equalizer with it). Namespace synthyboy::own::cpuref.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -62,7 +62,7 @@ public:
             }
         }
     }
-    /** t0 / period: the position of the call in the control period (the coefficients of the Serum law are interpolated across it). */
+    /** t0 / period: the position of the call in the control period (the coefficients of the classic wavetable synth law are interpolated across it). */
     void process (float* l, float* r, int n, int t0, int period) noexcept
     {
         float* io[2] = { l, r };

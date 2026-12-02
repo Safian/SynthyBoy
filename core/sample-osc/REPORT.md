@@ -3,7 +3,7 @@
 ## 1. Overview and Status
 - **Namespace**: `synthyboy::sampleosc`
 - **Package**: `core/sample-osc`
-- **Design alignment**: Implements owner decision Q6 (Sample oscillator) and Serum manual sample oscillator chapter (pages 68-84).
+- **Design alignment**: Implements owner decision Q6 (Sample oscillator) and classic wavetable synth manual sample oscillator chapter (pages 68-84).
 - **Status**: 100% COMPLETE. All required features, data structures, voice rendering DSP, WAV parsing, mipmap generation, interpolation tiers, anti-click handling, and tests are implemented and passing.
 
 ## 2. Key Components Delivered
