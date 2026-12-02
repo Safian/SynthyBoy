@@ -51,19 +51,20 @@ def render_active_text_art(
     anchor=None,
     disabled=False,
 ):
-    """Render antialiased plain text in active, inactive, or disabled state color on a transparent background."""
+    """Render antialiased plain text with a leading LED dot in active, inactive, or disabled state color on a transparent background."""
     if Image is None:
         raise RuntimeError("Pillow is required for render_active_text_art")
     width = width if width is not None else _style_size("active_text.default.width")
     height = height if height is not None else _style_size("active_text.default.height")
     scale = scale if scale is not None else _style_size("active_text.scale")
+    aa = max(scale, _style_size("sampling.standard"))
     font_size = font_size if font_size is not None else _style_size("active_text.font")
 
-    w, h = width * scale, height * scale
+    w, h = width * aa, height * aa
     image = Image.new("RGBA", (w, h), _style_rgba("ink.black", _style_opacity("transparent")))
     draw = ImageDraw.Draw(image)
 
-    font = semibold(font_size * scale)
+    font = semibold(font_size * aa)
     if font is None:
         raise FileNotFoundError(f"Font file not found: {FONT_FILE}")
     fill_color = (
@@ -71,13 +72,37 @@ def render_active_text_art(
         if disabled
         else (_style_color("active_text.on") if active else _style_color("active_text.off"))
     )
+    dot_color = (
+        _style_color("active_text.disabled")
+        if disabled
+        else (_style_color("accent.cyan") if active else _style_color("tune.track.off"))
+    )
+
+    dot_r = max(2.0, font_size * 0.18) * aa
+    dot_d = dot_r * 2.0
+    gap = max(3.0, font_size * 0.28) * aa
+    text_w = font.getlength(text)
 
     effective_anchor = anchor or ("mm" if width > _style_size("active_text.default.width") else "lm")
-    # "rm": the text ends at the right edge (a caption that sits next to the control on its right)
-    pos = (w / 2, h / 2) if effective_anchor == "mm" else (w - _style_size("gap.field") * scale, h / 2) if effective_anchor == "rm" else (0, h / 2)
-    draw.text(pos, text, font=font, fill=fill_color, anchor=effective_anchor)
-    if scale == 1:
-        return image
+    if effective_anchor == "mm":
+        x0 = (w - (dot_d + gap + text_w)) / 2.0
+        dot_cx = x0 + dot_r
+        text_x = x0 + dot_d + gap
+        text_anchor = "lm"
+    elif effective_anchor == "rm":
+        # "rm": the text ends at the right edge (a caption that sits next to the control on its right)
+        right_x = w - _style_size("gap.field") * aa
+        text_x = right_x
+        dot_cx = right_x - text_w - gap - dot_r
+        text_anchor = "rm"
+    else:
+        dot_cx = dot_r
+        text_x = dot_d + gap
+        text_anchor = "lm"
+
+    dot_cy = h / 2.0
+    draw.ellipse((dot_cx - dot_r, dot_cy - dot_r, dot_cx + dot_r, dot_cy + dot_r), fill=dot_color)
+    draw.text((text_x, h / 2.0), text, font=font, fill=fill_color, anchor=text_anchor)
     return image.resize((width, height), Image.Resampling.LANCZOS)
 
 
