@@ -136,7 +136,6 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 - [ ] T-093 Post-release tasks on owner go-ahead: catalog listing with release shot & tag, Open MPC PR, community post (checklist C3–C8).
 - [ ] T-094 Align bench `libm` with shipping plugin and evaluate disabling exceptions/RTTI in DSP library CMake targets (`CMakeLists.txt`, `core/CMakeLists.txt`).
 - [ ] T-095 Open and summarize remaining sources in `docs/dsp-knowledge/sources.md:124` (BLAMP paper, Bencina, Dattorro Part 2, ARM Cortex-A17 timing) and migrate verified plan facts.
-- [ ] T-096 Reconcile `72` (`6×12`) vs `86` (`Analog` 26, others `12`) factory wavetables in `docs/usermanual/INSTALL.md:31` & `docs/release/CHANGELOG-draft.md:6,37` against `content/factory-wavetables/`.
 - [ ] T-097 Enable/configure GitHub Issues policy and add feedback link/policy to `README.md:1-93`.
 - [ ] T-098 Replace or delete stale references to `.archive/`-moved paths (`docs/{plans,review,ui-design,screens/old}/`, `OWNER-FEEDBACK.md`) still present in 159 non-`TODO`/`!.archive` files.
 - [ ] T-099 Decide whether `docs/release/` moves to `.archive/`, updating `scripts/tests/test_docs_release.py` and `shell-mpc/accept.sh` if moved.
