@@ -1212,6 +1212,23 @@
        "additionalInvalidatingHandles"
       ]
      }
+    },
+    {
+     "if": {
+      "required": [
+       "additionalInvalidatingHandles"
+      ]
+     },
+     "then": {
+      "properties": {
+       "version": {
+        "const": 2
+       }
+      },
+      "required": [
+       "version"
+      ]
+     }
     }
    ]
   },
