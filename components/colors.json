@@ -1,6 +1,7 @@
 {
   "version": 1,
   "colors": {
+    "choice_list.panel": "#0c0f18",
     "text.icon": "#e6e6e6",
     "button.surface": "#151a2d",
     "button.border": "#26304b",

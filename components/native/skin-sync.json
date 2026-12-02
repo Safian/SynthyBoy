@@ -177,7 +177,9 @@
     {
       "name": "choice_list",
       "module": "components.native.choice_list.choice_list",
-      "builders": [],
+      "builders": [
+        "build_skin_definitions"
+      ],
       "target": "skin/defs_common.json",
       "transform": "retitle_popups"
     }
