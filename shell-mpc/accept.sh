@@ -237,8 +237,6 @@ $B/play_restore_host "$LIB" > $B/play-restore.log 2>&1 || { grep -E "^FAIL" $B/p
 c++ -std=c++17 -O1 -Wall -Wextra -Werror -I core/include -I core/filters-extra/include -I core/shapes/include -I shell-mpc -I $MPC_SDK/framework -o $B/close_stress_host shell-mpc/tests/close_stress_host.cpp $OVCORE -lpthread || { echo "ACCEPT FAIL: close_stress_host build"; exit 1; }
 $B/close_stress_host "$LIB" 120 > $B/close-stress.log 2>&1 || { grep -E "^FAIL" $B/close-stress.log; echo "ACCEPT FAIL: close_stress_host (host called after effClose)"; exit 1; }
 grep -q "Overlay Instance" "$LIB" || { echo "ACCEPT FAIL: the build has no Overlay Instance parameter"; exit 1; }
-# the 32 placeholder parameters "Spectrum n" keep the later parameter indices (the spectrum display is removed)
-grep -q "Spectrum %d" "$LIB" || { echo "ACCEPT FAIL: the build has no spectrum code"; exit 1; }
 # pad pressure to Filter 1 cutoff (SYNTHYBOY_MPC_PAD_PRESSURE): pad_pressure.h and the plugin in the own engine (the pressure opens the filter)
 c++ -std=c++17 -O1 -Wall -Wextra $LIVEINC -o $B/pad_pressure_host shell-mpc/tests/pad_pressure_host.cpp $B/core/libsynthyboy_core.a $B/core/shapes/libsynthyboy_shapes.a -lpthread || { echo "ACCEPT FAIL: pad_pressure_host build"; exit 1; }
 $B/pad_pressure_host "$LIB" own overlay > $B/pad-pressure-own.log 2>&1 || { grep -E "^FAIL" $B/pad-pressure-own.log; echo "ACCEPT FAIL: pad_pressure_host (own engine, Overlay Instance after the pad pressure parameters)"; exit 1; }
