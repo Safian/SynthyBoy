@@ -26,6 +26,35 @@
         "diameter": "dial.compact.diameter",
         "file": "pan-dial-compact.png",
         "alt": "Pan, kompakt méret: minimum, közép, maximum"
+      },
+      {
+        "id": "36px",
+        "label": "36 px",
+        "diameter": "label.dial.36.diameter",
+        "file": "pan-dial-36.png",
+        "alt": "Pan, 36 px méret: minimum, közép, maximum"
+      },
+      {
+        "id": "48px",
+        "label": "48 px",
+        "diameter": "label.dial.48.diameter",
+        "file": "pan-dial-48.png",
+        "alt": "Pan, 48 px méret: minimum, közép, maximum"
+      },
+      {
+        "id": "56px",
+        "label": "56 px",
+        "diameter": "label.dial.56.diameter",
+        "file": "pan-dial-56.png",
+        "alt": "Pan, 56 px méret: minimum, közép, maximum"
+      },
+      {
+        "id": "inactive",
+        "label": "Inaktív",
+        "diameter": "dial.diameter",
+        "inactive": true,
+        "file": "pan-dial-inactive.png",
+        "alt": "Pan, inaktív állapot"
       }
     ],
     "state_images": [

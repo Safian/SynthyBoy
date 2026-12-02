@@ -26,6 +26,35 @@
         "diameter": "dial.compact.diameter",
         "file": "level-dial-compact.png",
         "alt": "Level, kompakt méret: minimum, közép, maximum"
+      },
+      {
+        "id": "36px",
+        "label": "36 px",
+        "diameter": "label.dial.36.diameter",
+        "file": "level-dial-36.png",
+        "alt": "Level, 36 px méret: minimum, közép, maximum"
+      },
+      {
+        "id": "48px",
+        "label": "48 px",
+        "diameter": "label.dial.48.diameter",
+        "file": "level-dial-48.png",
+        "alt": "Level, 48 px méret: minimum, közép, maximum"
+      },
+      {
+        "id": "56px",
+        "label": "56 px",
+        "diameter": "label.dial.56.diameter",
+        "file": "level-dial-56.png",
+        "alt": "Level, 56 px méret: minimum, közép, maximum"
+      },
+      {
+        "id": "inactive",
+        "label": "Inaktív",
+        "diameter": "dial.diameter",
+        "inactive": true,
+        "file": "level-dial-inactive.png",
+        "alt": "Level, inaktív állapot"
       }
     ],
     "state_images": [

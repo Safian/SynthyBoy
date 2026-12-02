@@ -335,7 +335,7 @@ def render_dropdown_face(width, height, *, chevron=True, look="neon", size=None,
     `inset` overrides the inset (0: the box fills the slot, as the Play-panel selectors do). `radius` overrides the corner radius (the Play selectors use radius.control). `neutral` is the inactive / read-only
     face (selector.neutral.surface and border, flat grey): the Play OSC source selector and the disabled variants."""
     if look == "neon" and _control_look() == "shaded":
-        look = "shaded"   # the skin default follows control.look (A/B: SYNTHYBOY_CONTROL_LOOK=flat)
+        look = "shaded"   # the skin default follows control.look
     top_token, bottom_token, keyline_token, keyline_bottom_token, gradient_token = DROPDOWN_LOOKS[look]
     span = _style_size(gradient_token)
     geometry = _style_size("selector.dropdown")
@@ -1345,7 +1345,7 @@ def render_selector_face(width, height, *, name=None, value="Sine", ellipsis=Fal
         skins = Path(tmp)
         definition = selector_definition(
             None, "catalog list", (width, height), skins,
-            caption_text=name, **variants,
+            caption_text=name, **({"dropdown_look": "shaded"} | variants),
         )
         result = Image.new("RGBA", (width, height))
         for item in definition["componentsData"]:
