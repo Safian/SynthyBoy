@@ -88,7 +88,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 - [ ] T-056 Implement Play compact native `PAN`/`LEVEL` overlay drawing for real modulated deflection & live marker only (currently absent from `play_view.h`/`osc_ui.h`).
 - [ ] T-057 Verify `Voice Native Grid Bar PAN 1` `RangedEnabling` gate with Voice owner & compare full Play screen against component catalog after `SMOOTH`.
-- [ ] T-058 [OWNER] Pick 4th member of Play's 4th Q-Link group (`shell-mpc/overlay/play_view.h:419-420` slot 4 currently `-`).
+- [ ] T-058 Owner decided (2026-12-02): the 4th member of the Play Q-Link group 4 (`shell-mpc/overlay/play_view.h:419-420`, slot 4 now `-`, `extraTargets`) is LFO RETRIG (stepped like the other three: one step per 6 clicks via QRouter::hostWrite); find the LFO retrigger parameter, bind it, show it on the compact LFO view if it has no control there, update the Q host tests. Done = the fourth Q of the group drives LFO RETRIG on both devices and the tests pass.
 
 ## B08 — Mixer: code
 
