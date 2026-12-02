@@ -16,7 +16,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 10. **Public documentation, legal/naming hygiene & screenshot sync**: Purge remaining 239 `Serum`/`Vital` prose & 118 `serum[A-Z]` identifiers outside importers, fix `72` vs `86` wavetable count (`INSTALL.md:31`, ), verify `mpce-pads.md`/`factory-sounds.md` against `.sbpreset` data (/), refresh stale `docs/screens/*.jpg`, clear 159 broken `.archive/` references, and finalize trademark/license/Issues readiness.
 
 ## B00 — List UI v2 and owner decisions (code and decisions)
-- [ ] T-206 Device check of list v2 (code merged; Key 61 2026-12-02: FX Distortion type list opens with 10 rows, current value bold, leaf tap applies and closes; open: the LFO 1 `Sine` shape and `Mode` dropdowns do not open a list at all on Key 61 (same on the previous build a6f3134ea, so not from list v2: find why), XL, the rest): on XL and Key 61 open lists on Play/Osc/Env/Filter/Macro/Mod/FX pages, tap a leaf (applies, closes), tap NONE (row 0) of the Mod BoardSource list (closes), the 250 ms opening guard does not eat the opener's second press event, 40 slots keep the generic title (macro targets 3402..3411, 32 FX rack slots). Done = verified on both devices.
+- [ ] T-206 Device check of list v2 (code merged; Key 61 2026-12-02: FX Distortion type list and LFO 1 lower `MODE` dropdown open, apply, close; LFO/RND header `WAVEFORM`/`STYLE` skin fix merged (`lfoHeader`/`rndHeader` split + `Focus` child removed) — verify on Key 61; open: XL, the rest): on XL and Key 61 open lists on Play/Osc/Env/Filter/Macro/Mod/FX/LFO pages, tap a leaf (applies, closes), tap NONE (row 0) of the Mod BoardSource list (closes), the 250 ms opening guard does not eat the opener's second press event, 40 slots keep the generic title (macro targets 3402..3411, 32 FX rack slots). Done = verified on both devices.
 
 - [ ] T-002 Általános `SELECT` popup marad az Osc részletes menükre (3402..3411), az FX panel választóira (3033..3045), a megosztott Add listára (3454), a Play Env/LFO választóra, az Osc LOAD listákra; a filter MODEL/STYLE rögzített szavakat használ. Kész = oldalankénti nyitó-változat vagy mért döntés.
 - [ ] T-003 A 4,49 MB-os skin betöltési ideje (XL és Key 61), és a `WithName[...]` címek szóközzel/számmal (csak TYPE, SOURCE, LFO SHAPE, ADD EFFECT igazolt). Kész = mért számok a `docs/measurements/measurements.csv`-ben.
@@ -25,8 +25,6 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 - [ ] T-009 FX displays ignore touch drags (EQ nodes, Compressor threshold, Delay, FX Filter, Distortion drive): map display touches in `shell-mpc/overlay/fx_ui.h` to the same engine keys as native cells (inactive when OFF), verified on device.
 - [ ] T-010 Reverb/Convolve DSP & measurement: finish V0 trig prep/damping and R2/R4/R6/C3 Reverb work, replace uniform 128-sample Convolve partitions & click-free impulse switch (`core/fx-extra-b/convolve.cpp`, `fx_reverb.h`; `live.tone` race already fixed in `7b60bb1fa`), and verify on device.
-- [ ] T-011 Distortion regression baselines: record per-profile ADAA / 2x OS / X-Shaper alias baselines (`test_own_alias_*`) into `docs/measurements/measurements.csv`; the filter damping `k = 1/Q` fix is in (`fx_effects.h`), re-freeze any golden that hashes a distortion-filter patch (`test_new_keys`, `test_state_v3`) if it fails. Done = baselines recorded, goldens green. (running: agy/w9-dsp)
-- [ ] T-012 Bode frequency shifter & EQ precision: the Hilbert FIR low-frequency roll-off (`core/fx-extra-b/bode.h` `kHilbertTaps`, `< 800 Hz`) needs a measured redesign; EQ Nyquist distortion not yet investigated (`fx_eq.h:192` division is cached by `svfKey`, not per sample). Done = measured roll-off fixed or accepted with a `m-NNN` row, Nyquist checked. (running: agy/w9-dsp)
 - [ ] T-014 FX host test for list pick across tab leave/return: add a test case in `shell-mpc/tests/fx_panel_props_host.cpp` covering leaving and returning to FX while a popup list is open.
 
 ## B02 — Osc: code
@@ -49,8 +47,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 ## B04 — Filter: code
 
 - [ ] T-030 Make Filter `NOTE`/`VELO` point editing push a single step to MPC Undo History (`scalar_curve_editor.h:201` currently has local undo only) and verify via XL host logs.
-- [ ] T-032 Pass `StateContent::filterCurves` from the engine into `Filter::setPZCurve` (`core/engine-own/own_engine.cpp`, `voice/filter_unit.h`, `fx/fx_modules.cpp`); the PZ SVF EQ bank itself and its test are in `core/filters-extra`. Done = the curve is audible through the engine, preset regressions unchanged. (running: agy/w9-dsp)
-- [ ] T-033 Remaining per-sample cost in filter loops: `> medium` SVF division and the Diode PMU profile (`core/engine-own/voice/classic_filters.h`, `tier_bench --pmu --sections` on Key 61; Allpasses/Diffusor divisions are hoisted). Done = measured rows in `measurements.csv`. (running: agy/w9-dsp)
+- [ ] T-033 [DEVICE] Key 61 Diode PMU profile (`tier_bench --pmu --sections`) to check whether the 4 per-sample `sat()` divisions in `diodeRun` (`core/engine-own/voice/classic_filters.h`) justify changing the saturator (all-tier SVF/Ladder/Diode setup divisions are hoisted and merged). Done = measured row in `docs/measurements/measurements.csv`.
 
 ## B05 — Master/Voice: code
 
@@ -80,7 +77,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 - [ ] T-056 Implement Play compact native `PAN`/`LEVEL` overlay drawing for real modulated deflection & live marker only (currently absent from `play_view.h`/`osc_ui.h`).
 - [ ] T-057 Verify `Voice Native Grid Bar PAN 1` `RangedEnabling` gate with Voice owner & compare full Play screen against component catalog after `SMOOTH`.
-- [ ] T-058 LFO RETRIG is the 4th member of Play Q group 4 (`play_view.h:419`, tests green); the compact Play LFO view has no control for `sync_type` (`skin/TUI.json:4085-4209`, `native_play_env_lfo.h:13`, `lfo_layout.h:21-70`): add a native control there (the compact column y 422..618 is full: decide the fit) and verify the fourth Q on both devices. Done = the control shows and the Q drives it on Key 61 and XL.
+- [ ] T-058 [DEVICE] Verify compact Play LFO `RETRIG` (`sync_type`) control and Q group 4 on Key 61 and XL (code & skin merged: `playLfoRetrigTitled__lfo_retrig`, `Parameter 4081`, host tests green). Done = control shows and Q drives it on Key 61 and XL.
 
 ## B08 — Mixer: code
 
@@ -95,7 +92,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 - [ ] T-068 Add static host-plane frame, title, and axis labels on all curve screens when overlay is off (links to ).
 - [ ] T-069 Ensure remaining non-component TUI text heights use `host_font_height` / `native_font_em` (`components/style.py:81`) and verify size parity on Key 61 + XL captures.
 - [ ] T-070 Audit all production screens against `sizes.json`/`colors.json` design language tokens (fix outliers like Filter `0%` Sub/Noise ).
-- [ ] T-071 ActiveText LED dot: the component art is done (`active_text.py`, `components/native/active_text/img`, `on_off_label/img`), but the skin uses its own static 60x56 `skin/active_text_on.png`/`_off.png` (SMOOTH art, `defs_common.json:582,729`) and `active_text` is not in `skin-sync.json`: register the component (or regenerate those two images with the dot), refresh `docs/screens` (`ENV`, `Osc D`, `LFO`, `Master`). Done = the dot shows on all ActiveText users on both devices, sync check and tests pass.
+- [ ] T-071 [DEVICE] Verify ActiveText LED dot on Key 61 and XL, and refresh `docs/screens` (`ENV`, `Osc D`, `LFO`, `Master`) (code & skin merged: `active_text` registered in `skin-sync.json`, `active_text_on.png`/`_off.png` regenerated, sync check & tests pass). Done = dot shows on all ActiveText users on both devices and screenshots refreshed.
 - [ ] T-072 Audit remaining Play button faces and `shell-mpc/ui/` (`Pen`) token compliance (`shaded_box` & `radio_grid` done).
 - [ ] T-074 Audit and enforce uniform OFF/inactive behavior across every production native screen (`ENV` + all remaining tabs).
 - [ ] T-075 Unify curve window corners across screens (56 px power top-left, zoom/editor top-right: align `env_graph.h:146` & `lfo_ui.h` with `play_rows.h:37`/`scalar_curve_editor.h:813`).
@@ -105,7 +102,6 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 - [ ] T-079 Verify on XL whether FX, LFO, Env & Filter list rows routed via `pluginSetParameter` apply immediately under an open popup menu (or convert to direct write like Osc TYPE).
 
 ## B10 — docs/tests: code
-- [ ] T-204 Six FX bit-identity tests fail at the session-start commit 5595397c4 already (AppleClang arm64 -O3 FMA contraction or unpinned `kGolden`): `own_compressor_opt` (`test_own_compressor_opt.cpp:455`), `fxopt_cpu_eq` (`:192`), `fxopt_cpu_xl` (`:137,:178`), `fxopt_reverb_ref` (`:42`), `fxopt_reverb_vintage` (`:28`), `fx_extra_b` conv ref (`test_conv_ref.cpp:68`). Done = each test passes (build the tests with `-ffp-contract=off` or pin the goldens), tied to T-050.
 
 - [ ] T-083 Review the 40 unverified limits in `.archive/` copy of `SELF-IMPOSED-LIMITS-2026-11-28.md` sec 1 (`0f64aaaf2`) and replace guesses with measured/SDK limits or delete them.
 - [ ] T-084 Remove remaining `SYNTHYBOY_MPC_SPECTRUM` `#if`/CMake switches (`shell-mpc/CMakeLists.txt:67`, `shell-mpc/accept.sh:11`), update `docs/screens/macros.jpg`, and ensure `accept.sh` runs green without Spectrum tests (`260`).
