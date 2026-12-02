@@ -858,6 +858,27 @@ int main()
                 ++playCurves;
         }
         check (playCurves >= synthyboy_mpc::ui::theme::D().stackFrames + 1, "PlayView compact oscillator draws the stack curves when waveView=1 (" + std::to_string (playCurves) + ")");
+        // T-058: Play Q group 4 (extraTargets): [LFO SYNC, OSC POWER, LFO MONO, LFO RETRIG]
+        inst.playSel[0] = 1;
+        inst.playSel[2] = 3;
+        in.nowMs = (now += 500.0);
+        v.update (in);
+        int extra[4] = { -1, -1, -1, -1 };
+        v.extraTargets (extra);
+        check (extra[0] == synthyboy::findParamIndex (synthyboy::findParamByKey ("lfo3.sync")->id)
+               && extra[1] == synthyboy::findParamIndex (synthyboy::findParamByKey ("osc1.on")->id)
+               && extra[2] == synthyboy::findParamIndex (synthyboy::findParamByKey ("lfo3.mono")->id)
+               && extra[3] == synthyboy::findParamIndex (synthyboy::findParamByKey ("lfo3.sync_type")->id),
+               "PlayView extraTargets binds [lfo3.sync, osc1.on, lfo3.mono, lfo3.sync_type] for standard LFO 3");
+        uibind::chooseLfo (inst, uibind::kRndBase + 2);
+        in.nowMs = (now += 500.0);
+        v.update (in);
+        v.extraTargets (extra);
+        check (extra[0] == synthyboy::findParamIndex (synthyboy::findParamByKey ("rlfo2.sync")->id)
+               && extra[1] == synthyboy::findParamIndex (synthyboy::findParamByKey ("osc1.on")->id)
+               && extra[2] == -1
+               && extra[3] == synthyboy::findParamIndex (synthyboy::findParamByKey ("rlfo2.sync_type")->id),
+               "PlayView extraTargets binds [rlfo2.sync, osc1.on, -, rlfo2.sync_type] for random LFO 2");
     }
     // ---- tab_view.h + OscPageUi 2D/STACK toggle ----------------------------------------------------------------------------------------------------------------------------
     {
