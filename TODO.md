@@ -42,7 +42,6 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 - [ ] T-020 `O5` bandwidth cap & warp aliasing (`wt_osc.h`, `warp.h`): measure `3.2 * sampleRate` hypothesis at 4x OS and replace per-sample `libm` hard nonlinearities/sync with ADAA/BLEP + polynomial approximations.
 - [ ] T-021 Decimation filter per unison voice (`wt_osc.h`): optimize remaining `low`, `2x`, `Math` economy, and gain-ramping paths beyond 4x warp.
 - [ ] T-022 Spectral morph & noise polish: fix `5.5 ms` linear Hz filter smoothing, 44.1 kHz fixed noise coeffs, and crossfade mip-level switches (`RealIfft` already done at `core/spectral/src/spectral.cpp:1136`).
-- [ ] T-024 [OWNER] Decide & verify Osc `SEM`/`FIN`/`CRS` format (`+0 st`/`+0 ct`/`+0.00 st` vs bare `0`/`0.0`/`0.00`) on device.
 - [ ] T-025 Finish `Osc D` / `Sub` type follow-ups: run `osc_layout_host`, `views_host`, `mixer_binding_host`, `play_render_fixture`; decide Sub->WT `FRAME` & disabled readouts; delete dead `playOscNumberField116`/`playOctaveListTrigger` (`skin/defs_play.json:1864,4834`); resolve `4e-5` preset match diff; check Mod/LFO/Mixer D lists on device; compile `armv7` & measure Key 61 perf.
 - [ ] T-026 Finish redesigned Osc screen follow-ups: enlarge `LOAD SAMPLE`/`LOAD INSTRUMENT` text (`osc_ui.h:2825`); review granular centering, automate/verify `_disabled.png`, and fix 7 failing `osc_layout_host` cases; decide square panel corners/background color & compact Sub/Noise parity; compile & test on Key 61.
 
