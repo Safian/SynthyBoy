@@ -111,8 +111,8 @@
     },
     {
       "path": "Lead/hyper_saw_lead.sbpreset",
-      "sha256": "06716bc8970218de1b684ce8e801797b8ac07ff519a0cf118baa091a7aec984c",
-      "size": 53830
+      "sha256": "40ffd8116828add26e9abae6c749db1d949478dd315cb7b71d810577654513af",
+      "size": 53847
     },
     {
       "path": "Lead/solo_square_lead.sbpreset",
@@ -131,8 +131,8 @@
     },
     {
       "path": "Lead/warm_vintage_lead.sbpreset",
-      "sha256": "05307f7a9e40fc736411b96d2615f866e30fa3f835944366f9e051a216b84e54",
-      "size": 53794
+      "sha256": "504d27662f9552f2e20b6510d5952e7a14cc1d54ade62b6383687b23c7d941d9",
+      "size": 53788
     },
     {
       "path": "Lead/bell_chime_lead.sbpreset",
@@ -146,8 +146,8 @@
     },
     {
       "path": "Lead/pulse_width_mod_lead.sbpreset",
-      "sha256": "aea4d35bf0926af7baf17d275d9ab7bf76a680d9e3eebf06bf1407ea45d56931",
-      "size": 53780
+      "sha256": "68f1f2ebea87136c14271110cc158e45f8d0f817e0f4a0427ff9636f2e56a211",
+      "size": 53781
     },
     {
       "path": "Lead/fm_digital_lead.sbpreset",
@@ -156,8 +156,8 @@
     },
     {
       "path": "Lead/tri_soft_solo.sbpreset",
-      "sha256": "4baa602d6cf0ce04176ff70d7ac0635eab41bdf6d844adf09c09acc6092b0e24",
-      "size": 53786
+      "sha256": "f580f36d231838bbfbfbfa3cccaaafb598b70338b167cc41e3e26f2ada8558a4",
+      "size": 53803
     },
     {
       "path": "Lead/laser_beam_lead.sbpreset",
@@ -166,8 +166,8 @@
     },
     {
       "path": "Lead/chorused_saw_solo.sbpreset",
-      "sha256": "f9c2586bb798d9fe7b58eb1fbb19fc0850c5a3e5fa9e28f5be520e07174e6498",
-      "size": 53792
+      "sha256": "fe66651f0e9ade939c755f52817a03072cd0ee6b1489363727ad61d545cfd95c",
+      "size": 53802
     },
     {
       "path": "Lead/dual_octave_hero.sbpreset",
@@ -181,13 +181,13 @@
     },
     {
       "path": "Lead/phaser_sweep_lead.sbpreset",
-      "sha256": "f6d1c5d1ec443f52b1dff6032bbe398cb7fdcf92aeba65fc1769aca70e98cb18",
-      "size": 53787
+      "sha256": "f133d6f026640dd1fba843eff762416fea228be915725a1c76d052b0b0974d08",
+      "size": 53804
     },
     {
       "path": "Lead/cosmic_drift_lead.sbpreset",
-      "sha256": "3fa739fa9aa727ef026567802b55fa49b5b08bd9652240f6afa5c5965dfe447a",
-      "size": 53802
+      "sha256": "db227c88023657ffb44665bb5430fb6744d71c51e8b77244c8baa6c68e80b0ff",
+      "size": 53819
     },
     {
       "path": "Lead/staccato_bleep_lead.sbpreset",
@@ -196,8 +196,8 @@
     },
     {
       "path": "Lead/harmonic_shimmer_lead.sbpreset",
-      "sha256": "05b6a36a892d2e6791d9c483222f9a83f79aec43022639b77af9f707d9eb87d8",
-      "size": 53793
+      "sha256": "485f5a700389155e477d173d90ee8c446cbc9e550efc670005b5e8b4096c81cf",
+      "size": 53794
     },
     {
       "path": "Lead/metallic_edge_lead.sbpreset",
@@ -211,73 +211,73 @@
     },
     {
       "path": "Pad/lush_analog_pad.sbpreset",
-      "sha256": "70b50674d43e21377d4c2cc307b63c65a013a61bcf945a96b1f7b44e3db4ea05",
-      "size": 53833
+      "sha256": "b69558ae693b8256dbf3f1312ce404fc35da3161e0ae967f73ba532a9b97db2d",
+      "size": 53844
     },
     {
       "path": "Pad/ethereal_glass.sbpreset",
-      "sha256": "3924ef8c9853c99ce84b981499abb662fa530e86f0b295866ac29816aa3b0d22",
-      "size": 53801
-    },
-    {
-      "path": "Pad/dark_cinema_drone.sbpreset",
-      "sha256": "3f918b964f08b4c9e73e771490dd4f213fb43140f912afc1db2e6bc1d3b38687",
-      "size": 53828
-    },
-    {
-      "path": "Pad/vintage_brass_pad.sbpreset",
-      "sha256": "e4cc4eea4bafd939ebb4cf195181a65a3d21f90e083a5b06d6f6d6d4aa23af66",
-      "size": 53808
-    },
-    {
-      "path": "Pad/harmonic_cloud.sbpreset",
-      "sha256": "ceeeaae5864e51b724d9fd719f2b96412c48bdf43c1f36c747d1b43542181163",
-      "size": 53811
-    },
-    {
-      "path": "Pad/vowel_choir_pad.sbpreset",
-      "sha256": "fc02b558f733a963c1163fe4436a70f61c5e2fbae7e387514450f1da81c1be75",
-      "size": 53794
-    },
-    {
-      "path": "Pad/subtle_tape_drift.sbpreset",
-      "sha256": "1944f4570f67f7295467652d5fb4971320834eaaae99d127a7f5e8472bcf4bca",
-      "size": 53796
-    },
-    {
-      "path": "Pad/space_odyssey_pad.sbpreset",
-      "sha256": "d8724724c36ea31687cf97ddf13415c87fd97f9af22b3db16f2f22620e2d19e4",
-      "size": 53815
-    },
-    {
-      "path": "Pad/golden_dawn_pad.sbpreset",
-      "sha256": "3211b6693961c22511707e5a06fb8861f246ddb7818ca1b771fcd397fd9c9b9c",
-      "size": 53826
-    },
-    {
-      "path": "Pad/deep_sea_ambient.sbpreset",
-      "sha256": "7ba0061d03f687d19121d503d23f3fdf186c8a34bcd563001161fef9ec6acd64",
-      "size": 53813
-    },
-    {
-      "path": "Pad/starlight_shimmer.sbpreset",
-      "sha256": "5d043d27f7fcbbc3dfff0b8e9ec04b57ba1275b3918796f99a400dea3c7afde5",
-      "size": 53808
-    },
-    {
-      "path": "Pad/odd_harmonics_pad.sbpreset",
-      "sha256": "7acf0d9129c4fdd4a9aab7ac5c506eb08a53a5a78fb7e069489ae8ce63f86deb",
-      "size": 53796
-    },
-    {
-      "path": "Pad/frozen_aurora.sbpreset",
-      "sha256": "a85ef7efdf62bce6abc07e2151f789a6ee5a457a9da45cb9d5cea845efa6690d",
+      "sha256": "c23ac371e1778d50bc9a6900a4714536cbdd5fae48d8271e91de083f236565c5",
       "size": 53818
     },
     {
+      "path": "Pad/dark_cinema_drone.sbpreset",
+      "sha256": "cbc57bcfdddbc358449b1bbc2565307a0065d571ceaba8291a85700da10a3463",
+      "size": 53843
+    },
+    {
+      "path": "Pad/vintage_brass_pad.sbpreset",
+      "sha256": "92b23dc906e91245acc48d16733a59a4ad7ec556544bc5a9d2addeae9226f4b0",
+      "size": 53801
+    },
+    {
+      "path": "Pad/harmonic_cloud.sbpreset",
+      "sha256": "c88537f229e0e69eb6c72ec0fe37adb8dc561295541026b66fe528b9884fa5ee",
+      "size": 53828
+    },
+    {
+      "path": "Pad/vowel_choir_pad.sbpreset",
+      "sha256": "8bf2352aee9aa62d89cafcc2da035e60df6454406468bb7243d7962474148318",
+      "size": 53809
+    },
+    {
+      "path": "Pad/subtle_tape_drift.sbpreset",
+      "sha256": "7856b32ae5bf3609a414a4f34d2a43bef68f7541fafc3af154c5ddbf3f1c4c8e",
+      "size": 53797
+    },
+    {
+      "path": "Pad/space_odyssey_pad.sbpreset",
+      "sha256": "b0cdfb9bafd4d7b4f7b35a09454e2304049bc1cc2dfe8da657516d3ddb12c64a",
+      "size": 53832
+    },
+    {
+      "path": "Pad/golden_dawn_pad.sbpreset",
+      "sha256": "d8024df16226b7ed4eee44678d60ab2a3df9752f630404704b8d218c11ca2755",
+      "size": 53841
+    },
+    {
+      "path": "Pad/deep_sea_ambient.sbpreset",
+      "sha256": "b6134ff4f26351759d9a849d70482062cdcfd008246bb513008d555c3a3db06a",
+      "size": 53830
+    },
+    {
+      "path": "Pad/starlight_shimmer.sbpreset",
+      "sha256": "659c6d053840627d79e5869378cedb2737257007db14376727fb51b17e27f6a2",
+      "size": 53825
+    },
+    {
+      "path": "Pad/odd_harmonics_pad.sbpreset",
+      "sha256": "b0fef69e064ebfe49755e6230d0842d16b2c912a5a2b97418f743b56fa4bfe21",
+      "size": 53789
+    },
+    {
+      "path": "Pad/frozen_aurora.sbpreset",
+      "sha256": "2f1dfabb7d329de064e1546df68fdeba3da4ea36938cf6bb3df497449a11fe7b",
+      "size": 53835
+    },
+    {
       "path": "Pad/velvet_strings.sbpreset",
-      "sha256": "51a15cb6ea7b9fe4f0d631842cd1fcdd1d5eb1b54aa63a5f7c1f0496377a703e",
-      "size": 53814
+      "sha256": "1750594cf2c82e38552f4874bb10b307530b0f15943f7ba460dc51e70f7f16c4",
+      "size": 53833
     },
     {
       "path": "Pad/comb_reso_swell.sbpreset",
@@ -286,8 +286,8 @@
     },
     {
       "path": "Pad/cathedral_choir.sbpreset",
-      "sha256": "d50db4989c740545c86a597a0663e3bf0a8d99d5304de531e06bbf2898f78560",
-      "size": 53808
+      "sha256": "083c7659671bc9035244de1bd6fef592c1b3cf3bf5dc44cf7fc2bd9b6d234655",
+      "size": 53825
     },
     {
       "path": "Pad/slow_motion_waves.sbpreset",
@@ -301,13 +301,13 @@
     },
     {
       "path": "Pad/radiant_pulse_pad.sbpreset",
-      "sha256": "78fdadfb26a4409a4f48e742fff85e0b4bd35845777ca275ac045731fc8431a1",
-      "size": 53788
+      "sha256": "7430c666325dd0ba55e59f0ae722c45d3e20293c7e3f34c20fbc5fc5b895e240",
+      "size": 53781
     },
     {
       "path": "Pad/infinite_horizon.sbpreset",
-      "sha256": "ffcba1a51a3314a95feb9bd124b784a878e195292cd3ee13bdbb3b8808023e04",
-      "size": 53838
+      "sha256": "86c30acb222570d8d8cb914d7836a9859f637a5732c1cbe0ba85ac39a851f28a",
+      "size": 53853
     },
     {
       "path": "Pluck/acoustic_style_pluck.sbpreset",
@@ -386,8 +386,8 @@
     },
     {
       "path": "Keys/vintage_electric_tine.sbpreset",
-      "sha256": "3c1d5f520cb52cd3ba0592d6d098bbf1f5aa61d94386de679a04f1cec8657e90",
-      "size": 53825
+      "sha256": "b25aaf48f245a61fbe71230cf124b6c5e2e0b93a8345103039f6540174cac420",
+      "size": 53818
     },
     {
       "path": "Keys/dream_grand_piano.sbpreset",
@@ -401,8 +401,8 @@
     },
     {
       "path": "Keys/rotary_rock_organ.sbpreset",
-      "sha256": "09ec706b1b4d389483952f1fcd570b76da7edf9a46f366c06579e8ce12fd297e",
-      "size": 53809
+      "sha256": "694ea9e5d452c670c6c4a519c7c0ea9c146462771ee4163ffb1cdd9762689318",
+      "size": 53803
     },
     {
       "path": "Keys/harpsichord_bar.sbpreset",
@@ -421,8 +421,8 @@
     },
     {
       "path": "Keys/vibraphone_bars.sbpreset",
-      "sha256": "8bca963d479bd4fd3c61bce629ff5c91efdbf3c03be499a221f0529f33961dc9",
-      "size": 53809
+      "sha256": "91bdaf01f2fe96b0c929fb9aed32c091492ebb0eac393ed811aa1e33f2114952",
+      "size": 53826
     },
     {
       "path": "Keys/muted_honky_tonk.sbpreset",
@@ -431,8 +431,8 @@
     },
     {
       "path": "Keys/accordion_reed.sbpreset",
-      "sha256": "d6e7deec1ef50ce00c7fc7b92837665e34af94b9b2b4199b647b2fab30bf4c00",
-      "size": 53813
+      "sha256": "07cc0b3cc77b14d4d103cfb97838eda8fc90317025a007a2f02fd7474773d7d2",
+      "size": 53807
     },
     {
       "path": "Keys/warm_toy_piano.sbpreset",
@@ -441,13 +441,13 @@
     },
     {
       "path": "Keys/glass_organ_tones.sbpreset",
-      "sha256": "e29ed8c6baf602079f0aa8a095681bab568238f318267247b29b43ab04ae36bb",
-      "size": 53799
+      "sha256": "8e0476a6946724ffcf84d862b74797fd8938f409bd5fede5ffa51d0b9b208a6b",
+      "size": 53816
     },
     {
       "path": "Keys/lo_fi_rhodes.sbpreset",
-      "sha256": "f2834cb4cdc19670aa663143f565e615d97c8dbecabf0708836e02ace92a2a3e",
-      "size": 53781
+      "sha256": "a91d55495736bfcef0299710d17af8523c0ad72ae35be1d39829afca023e217a",
+      "size": 53783
     },
     {
       "path": "Keys/b3_drawbar_organ.sbpreset",
@@ -456,8 +456,8 @@
     },
     {
       "path": "Keys/dyno_electric_piano.sbpreset",
-      "sha256": "8fce1e771df9486f51039c7db67fc54b295c4386586295723146d25bc12535c5",
-      "size": 53798
+      "sha256": "451165e67450d5abc2751aecf6006384c326eb54e3141a518fdb388fdc2b3bde",
+      "size": 53792
     },
     {
       "path": "FX/sci_fi_laser_sweep.sbpreset",
@@ -466,13 +466,13 @@
     },
     {
       "path": "FX/noise_riser.sbpreset",
-      "sha256": "e509cc1459147ccaed29f3000ae9ba5e206f216661865f8b1119e374bb0d6d36",
-      "size": 53798
+      "sha256": "f5ec9194875ea4e9b92651ac11fa51c37c04c41ffd9e34e5771d67e8e8ed6572",
+      "size": 53815
     },
     {
       "path": "FX/metal_gong_strike.sbpreset",
-      "sha256": "495bd1e243ce931462aa8b11549d52db064d363a69d9830b9d377ef2f03bcc10",
-      "size": 53802
+      "sha256": "65e827782a39d9e49d679b051e9b1d1555e3827957b92fc90a6f3a2e439104c0",
+      "size": 53819
     },
     {
       "path": "FX/sub_drop_boom.sbpreset",
@@ -496,8 +496,8 @@
     },
     {
       "path": "FX/sonar_ping.sbpreset",
-      "sha256": "adbe50ba5bcaabec70eaa7a25932c4897f6ce0b5d02fecd4eb5b343d57800638",
-      "size": 53778
+      "sha256": "825cfd9550f23b65e9a47330d719a43457f8161330b7b8717a77907977460d9a",
+      "size": 53795
     },
     {
       "path": "FX/cosmic_teleport.sbpreset",
@@ -516,8 +516,8 @@
     },
     {
       "path": "Pad/diffusor_cloud_pad.sbpreset",
-      "sha256": "c3ed78155c7fe89e0a5ef95bc7eb39c73a7d1724ebf1e5c0308db942aa6368b1",
-      "size": 53866
+      "sha256": "0af8c216ec03699d498b5a5c192d45e68767f86e051b4e6539997c138743851d",
+      "size": 53883
     },
     {
       "path": "Bass/ems_squelch_bass.sbpreset",
@@ -536,18 +536,18 @@
     },
     {
       "path": "Pad/hyper_dimension_pad.sbpreset",
-      "sha256": "fabc63720e402c58dce8ef54910351bcadbf6d5c5a48e33c8461f0e7723a491c",
-      "size": 53831
+      "sha256": "038519c43a38d4d604ad4cd4592cf0e37928106055475156db00d870b7ae6390",
+      "size": 53848
     },
     {
       "path": "Keys/utility_width_keys.sbpreset",
-      "sha256": "a483a129390a327eef000e90ad0fa2e6bcd8ec2109b800f6847fbee3cd30706d",
-      "size": 53894
+      "sha256": "c26a21e77316efed4b872109720dc956f9cd6ab3335b626c329311de8c7f6ed1",
+      "size": 53887
     },
     {
       "path": "FX/bode_shifter_drone.sbpreset",
-      "sha256": "17055b0aaacc084844c167ed5379a8257bbaa7e7388008f6411985e1b835a7d3",
-      "size": 53863
+      "sha256": "a1ab4d39a0b1bf3f149dd9d7efc955a0a211575b03ed3c401f7ca922f3ceb667",
+      "size": 53880
     },
     {
       "path": "Bass/custom_shape_wobble.sbpreset",
@@ -556,18 +556,18 @@
     },
     {
       "path": "Lead/mpe_pressure_lead.sbpreset",
-      "sha256": "036cf30066f4f5dc1916ac87ed297d72defafed79f6c724aecf2a69f8929f384",
-      "size": 53855
+      "sha256": "864aadd5e64781c75e542ce5a9275e607be79f1a09705c22a0045ec16d35adb7",
+      "size": 53870
     },
     {
       "path": "Keys/just_intonation_keys.sbpreset",
-      "sha256": "eb42bd7602e3ac335f9076f348617de65b3e82b21faea46c0bcc1e541b040b20",
-      "size": 53833
+      "sha256": "bfcfa89d631fcb68fc6a869e446d213dc470a06f03462d77e8d710fe80a42f5a",
+      "size": 53827
     },
     {
       "path": "Pad/tri_band_split_texture.sbpreset",
-      "sha256": "2f5cd22b0ae8220cd168c1ee75fdcc91a2b885d4f38f95b3622af08899097fa3",
-      "size": 53892
+      "sha256": "d8c1bbd8d9e1053f8ce909fa0ed81ac5da5be5975d43ef919d92d120b337f639",
+      "size": 53886
     },
     {
       "path": "Bass/subterranean_duo.sbpreset",
@@ -576,8 +576,8 @@
     },
     {
       "path": "Bass/bend_formant_growl.sbpreset",
-      "sha256": "ab8f7df80b093f940951d2e0605a5097861f09be2c7f979e24f13c03111bfee3",
-      "size": 54017
+      "sha256": "9895cf3ba8474b6fd99574a4335de87eefaa7e0b4f335ec4cc62d37a4277d259",
+      "size": 54034
     },
     {
       "path": "Bass/triple_fold_reese.sbpreset",
@@ -591,8 +591,8 @@
     },
     {
       "path": "FX/bode_barber_riser.sbpreset",
-      "sha256": "91da2e30a889746a9dc9b0887ee0ba1b04924b6cc210116ec6cb8dc245d86336",
-      "size": 54053
+      "sha256": "208c16198de7b61f3330b9781b96f0af66bf633dcb896196bc08c5489717e4cb",
+      "size": 54070
     },
     {
       "path": "FX/detonation_tail.sbpreset",
@@ -601,8 +601,8 @@
     },
     {
       "path": "Keys/tine_glass_keys.sbpreset",
-      "sha256": "2ef6ec17845c90c32cb0d62ccfc7c66eee7c34ac2a930a1cf7aff00da6f7d5a5",
-      "size": 54021
+      "sha256": "caa8f8be40611a1458a5b53ac786284147d03c16ebdcaa14e94b693011a11fd7",
+      "size": 54039
     },
     {
       "path": "Pluck/karplus_harp.sbpreset",
@@ -621,23 +621,23 @@
     },
     {
       "path": "Keys/tempo_gate_chords.sbpreset",
-      "sha256": "aafe6afd0580fd89d22f44766767a64325f0fa2c838a6a769a3cb0e29c2c7948",
-      "size": 55066
+      "sha256": "b7e989aee8d7ecf8e0f4bb97e36701f85d4eacf6738c3d6dbfaf40996ef30598",
+      "size": 55077
     },
     {
       "path": "Lead/sync_cry_lead.sbpreset",
-      "sha256": "ca188fe3e50ce0fb2cc1a15fde882e0a003f6256fd21225e76e8c6155c7fb180",
-      "size": 53959
+      "sha256": "2dcce462fa86ca894e6b2be454de80d8a1ae130021deae045eae9a7163b229cb",
+      "size": 53976
     },
     {
       "path": "Lead/vowel_whistle_lead.sbpreset",
-      "sha256": "45c0e9e60c3bb24aefc71c6666bf640e3024ffe281d8eeb80b0f1d23fecc9ab4",
-      "size": 53979
+      "sha256": "bb33eff0a9eb81dab5fdff98f879f0407ed273fcee0edbba311949d991595caa",
+      "size": 53972
     },
     {
       "path": "Lead/triple_fifth_lead.sbpreset",
-      "sha256": "f98e966e41892bb6c772bea7d898f60a889cdb77bce605cc141fb6ee7e2a0f17",
-      "size": 54012
+      "sha256": "8c936fed2cb425936a1b76ebd7651ac8dd701c4669f65b10776bbb7fd2ab2434",
+      "size": 54023
     },
     {
       "path": "Lead/bell_fm_ripple_lead.sbpreset",
@@ -646,13 +646,13 @@
     },
     {
       "path": "Pad/stretched_glass_choir.sbpreset",
-      "sha256": "7b6d3b99c470beeefcb73011a07feecc00d4182b558d71f6b7f40bc93226c641",
-      "size": 53988
+      "sha256": "6920b120d99a0265ea76532f9d50bbc93c6d17b519bf47c65b91a2576e9b3273",
+      "size": 53999
     },
     {
       "path": "Pad/mid_side_halo.sbpreset",
-      "sha256": "708cf4f725d96f72d2075fe50829dd943da3c23f181d15c028c8db5a006b8f34",
-      "size": 54012
+      "sha256": "b0cbc64eef0995479ab5339bb1365b1503c57a7641bac9c3743276e317df1410",
+      "size": 54006
     },
     {
       "path": "Pad/parallel_dusk_pad.sbpreset",
@@ -661,13 +661,13 @@
     },
     {
       "path": "Pad/brass_swell_ensemble.sbpreset",
-      "sha256": "cdbf330d7552f1fde74970c92c811579a5eea0e18ef4c7a68998f70b778b0b85",
-      "size": 54008
+      "sha256": "971c0e3d479e093fb4be4c60683476017740bfb91a26e62736bfc6ceac92870e",
+      "size": 54001
     },
     {
       "path": "Pad/bowed_pressure_strings.sbpreset",
-      "sha256": "bdae07550e27da4b7b2426dca196fa8ed9950bdd11404f972be5c0ef95445565",
-      "size": 54055
+      "sha256": "5f817e145d3c429a5a91c3667eeaa2486189d261f516459cce3d7b0ee9eac304",
+      "size": 54049
     },
     {
       "path": "Keys/wah_pressure_clav.sbpreset",
@@ -676,18 +676,18 @@
     },
     {
       "path": "Pad/shepard_ascent.sbpreset",
-      "sha256": "fcf7555bfe6ea67f60b566a34836a6ede486180847e03bb939d56c49f117e6a9",
-      "size": 54115
+      "sha256": "be43c97501555724719a5c13fec893387e13665a4c94f66e6e5bc539ca899a17",
+      "size": 54125
     },
     {
       "path": "Pad/lorenz_garden.sbpreset",
-      "sha256": "cc51a2ad05e58991513261e3580cb5bb556a47347de39ed8e39b82494fb6d3d0",
-      "size": 54104
+      "sha256": "6e896142122d5534ed7485c3698525873b5ad0a0148bfcb88893e11ce75906cb",
+      "size": 54123
     },
     {
       "path": "FX/breath_of_machines.sbpreset",
-      "sha256": "49496a3d2d903613e04db4e70dd2e24c50aa0c051a4d894606a1a54ebc60dfcb",
-      "size": 54041
+      "sha256": "22520d66c6bb5b5682a85e360170b40bc35ed2d1d3e4901e7a8c2a374e1e3367",
+      "size": 54059
     },
     {
       "path": "Pad/chord_cloud_pad.sbpreset",
@@ -701,17 +701,17 @@
     },
     {
       "path": "Pad/frozen_pluck_drone.sbpreset",
-      "sha256": "9ad4f52d2cd9f9b982394eb42479be4eafab67b1ca3c928fafc467e9b1ba52d0",
-      "size": 54556
+      "sha256": "b4fd2785b68d6032d7f236451beef08c025e6bfd5312989bee0c2fbbecd44a40",
+      "size": 54567
     },
     {
       "path": "FX/gong_grain_swarm.sbpreset",
-      "sha256": "38d4286f1db27cf34167366de2d64c4b34d13470348cfe4b278767f85f4fbc55",
-      "size": 54383
+      "sha256": "115dd786c8d0bf6340070fa7d9c2bd7614dc7df9cbbf13a0e0e4be72b0b9982c",
+      "size": 54400
     },
     {
       "path": "Pluck/stutter_grain_kit.sbpreset",
-      "sha256": "83f58ad86090e9d01a3beaecc5b2041119feff32e3267892b35074540c162f88",
+      "sha256": "cd516f07fa3ccf2532c789f61c2fdaa082274ae9b5cd30562c18dd872492a234",
       "size": 54356
     },
     {
@@ -726,53 +726,53 @@
     },
     {
       "path": "Keys/marimba_layer_keys.sbpreset",
-      "sha256": "98718a42c7da7a162ae1ea421737b6e98f74ee692246b5af0823e6e29d0e9f3f",
-      "size": 54511
+      "sha256": "c93063526dd4e28b42f925112e0936887d38b1a686c0ed4cf773f10af01b4b24",
+      "size": 54528
     },
     {
       "path": "Keys/glass_zone_bells.sbpreset",
-      "sha256": "19e06750a096e69f6b40bdcceddff2ccb3d0e6982fb2f4d2e19f4e6a9abcc172",
-      "size": 54456
+      "sha256": "da7e478d95cfd334ce5ae123bfc17f6044e045ca1cc5e791cc01c50e4b9ece05",
+      "size": 54474
     },
     {
       "path": "Keys/dusty_rhodes_keys.sbpreset",
-      "sha256": "ed5697865ff80b9f0296878d95cef6010ac28551bc5524e82f13c3c2241a65ec",
-      "size": 54741
+      "sha256": "1e1e7dd46676a344d63391ab1b2de4e458743bc1313b50eef1860908bfa34b53",
+      "size": 54735
     },
     {
       "path": "Pluck/glass_ping_pluck.sbpreset",
-      "sha256": "2cba2a859b10b23d95785e2fc7164b32a3000ab1824de816cc475af56666271a",
-      "size": 54448
+      "sha256": "84cf82dd90ada0a0bb638899146a3f42bc76c6475e832f718aa7bac848d6acb3",
+      "size": 54466
     },
     {
       "path": "Keys/breakbeat_slice_keys.sbpreset",
-      "sha256": "0dadb83b0ee43784f951ff3d04fe18810c848406431c97ba7ad8f5ceec9d2593",
-      "size": 54701
+      "sha256": "4ae5390ad12c565ae831a7249e70560578cfd25afa49ba4b486ceca870cdf849",
+      "size": 54719
     },
     {
       "path": "Pad/bowed_mpe_strings.sbpreset",
-      "sha256": "afa61680c1fc359705ed271659e2fa40646f34cd5bab3761d9d903d82f93aaba",
-      "size": 54479
+      "sha256": "4b13aa2f96f39948301030cbcb026616038ffb698020b505eacef6ff14a9043b",
+      "size": 54490
     },
     {
       "path": "FX/reverse_gong_swell.sbpreset",
-      "sha256": "6c271d35932a44f4c33a53cd866c6caeee66cb511fe63252030dbdda43897cea",
-      "size": 54459
+      "sha256": "6d75b275c269ef3fba79d51a76faf564b0ee97c82b55d45eb10f43be0c41ce87",
+      "size": 54477
     },
     {
       "path": "Lead/breath_flute_lead.sbpreset",
-      "sha256": "161c8efe969a9bd81e718082c6c3ca6e62b51fbe8e8c415955674fb4f042de04",
-      "size": 54308
+      "sha256": "c4f47208dfb961bb71c07c1642e2e381268e3659b6813385aedd9350b9c4ed07",
+      "size": 54325
     },
     {
       "path": "Pad/spectral_vowel_freeze.sbpreset",
-      "sha256": "f0660b1fef2f3c913ba8c62eb07da1826333f22d1172d32ea60cf63e536decd4",
-      "size": 54354
+      "sha256": "be66ab8f11270fcc764c5a750538197db5a21caafbefd76484054d0c952dce28",
+      "size": 54371
     },
     {
       "path": "Lead/spectral_bowed_glass.sbpreset",
-      "sha256": "d2bc1e2595a6c8ea73a629c8bdb3c0321ed12bdc0b6bb005cc69cac27a64e75f",
-      "size": 54640
+      "sha256": "2f5e5d6bb0c0423716b2305b318d5669515dec66b72f597cd55ba280650f6d1d",
+      "size": 54657
     },
     {
       "path": "Pad/spectral_gong_pad.sbpreset",
@@ -781,28 +781,28 @@
     },
     {
       "path": "FX/spectral_chord_morph.sbpreset",
-      "sha256": "942aafc352f103ece08e14b88585ef5e135042a3ed360fd96436ee5469f8d0a8",
-      "size": 54362
+      "sha256": "4830538520b939a5cd7639a8d6388908d01bbfa807f748fcae8afb351bbe44e1",
+      "size": 54355
     },
     {
       "path": "Bass/reese_dual_phase_bass.sbpreset",
-      "sha256": "6e6c4ce660109d8e010b544c6d7c21a5a7dc5736524f24dd3b9380b5cbd9482f",
-      "size": 54547
+      "sha256": "33f43d2dd30b02a78a3adc7fac4aab2eaa18ff4b85b4729dc75bc381e3818910",
+      "size": 54564
     },
     {
       "path": "Lead/vowel_table_lead.sbpreset",
-      "sha256": "6b3370cc8b05958e9815d77bc9fe42bf39535302436f35ec3362c7dd14d63783",
-      "size": 54338
+      "sha256": "c7e8ba362ed9d3a7aff72005577d5c24ed2942c7b4e82beb4cb48f6daa79dd53",
+      "size": 54355
     },
     {
       "path": "Keys/drawbar_organ_keys.sbpreset",
-      "sha256": "dd46ecb0ad893441e92fe9f08541a6c4a94cf528ce1d3071aa7f64894681658a",
-      "size": 54416
+      "sha256": "ad17ac4ce6f5a150104efb725b22e547141e921ef142bad046528abf8a1bfccb",
+      "size": 54410
     },
     {
       "path": "Pad/throat_singer_drone.sbpreset",
-      "sha256": "3d5667021d96694793bc8d131b0502181ab13b86b827c8ecc0ef49df471d8b56",
-      "size": 54378
+      "sha256": "980a1736bd9f3a1d64b62a0d7a93e74a9f39bd1b7a0b23a7934f800c505e464c",
+      "size": 54395
     },
     {
       "path": "Bass/ladder_fm_bass.sbpreset",
@@ -816,8 +816,8 @@
     },
     {
       "path": "Lead/trance_stack_lead.sbpreset",
-      "sha256": "1b95160215c50a019826ce7c928112629e58b39e66128e85917889bb2f022419",
-      "size": 54313
+      "sha256": "cdc9648c17a019d421a839a413c223b7cc7dd2a0a038b3293453743e9cc1482d",
+      "size": 54324
     },
     {
       "path": "Lead/sync_sine_screamer.sbpreset",
@@ -831,8 +831,8 @@
     },
     {
       "path": "Keys/fm_chain_tine_keys.sbpreset",
-      "sha256": "c160482af7934bf04ec9e12976997b93e0809bc63ea5bd1b02b3f4f30491ac14",
-      "size": 54359
+      "sha256": "9ae4d1bd0a948fa63b412c8098dd18947caab3eed6b8b2b7eaa2a160d50e6cae",
+      "size": 54369
     },
     {
       "path": "Bass/pd_reso_acid_bass.sbpreset",
@@ -846,23 +846,23 @@
     },
     {
       "path": "Lead/west_coast_wavefold.sbpreset",
-      "sha256": "6e5a22b3e8a18c0b382f6d8492b93c7d9948b7461ed3a7b9930655fbb53be7dc",
-      "size": 54360
+      "sha256": "bcf2a447111fdbc400033535b0b3f409ebf2ad2cfe0c23a60d41bc795f6cfb0b",
+      "size": 54377
     },
     {
       "path": "Keys/shimmer_bell_walk.sbpreset",
-      "sha256": "6bca8faff75c8cf80ca846afe5358b058d0b9da90c46686caaee98293b5b5f6a",
+      "sha256": "e114542ae80d5485af456bab3ed3c9db462b19426dce2ac6e0ae52cae61449f3",
       "size": 54351
     },
     {
       "path": "Keys/free_bar_vibraphone.sbpreset",
-      "sha256": "5defd151b701b27480962ebaf7a12a93d827413deec6c8c55c632453dd176f1a",
-      "size": 54370
+      "sha256": "bb9a19a9c6fc027e267d9d66526b841d5871c8b1938a19eafee4e1a45283d367",
+      "size": 54363
     },
     {
       "path": "Pad/gong_bloom_pad.sbpreset",
-      "sha256": "65f2922d20558c9590717898381f10300886200ed75daa4e49248dc7aaa86ba9",
-      "size": 54364
+      "sha256": "b2bb76ceafc82092a31fbe3ef7e92fb6495e229738c514edb492236d3a34c659",
+      "size": 54381
     },
     {
       "path": "FX/cymbal_cloud_riser.sbpreset",
@@ -871,8 +871,8 @@
     },
     {
       "path": "FX/wind_sweep_riser.sbpreset",
-      "sha256": "551d47f2d6b156562ba94f2b86cda87a50d59c60ad4b71711c1111f3a25d203f",
-      "size": 54381
+      "sha256": "4f9b3a31e6c0d7a3569321af1f0c91a7e7588daec2d299db68dda07252a7340c",
+      "size": 54380
     },
     {
       "path": "Lead/air_chiff_flute.sbpreset",
@@ -891,8 +891,8 @@
     },
     {
       "path": "Lead/acoustic_bore_reed.sbpreset",
-      "sha256": "6fc1e1b5a4f31fecfc83350f8b868e567818fcac6d758a897d140882d8a4d36a",
-      "size": 54469
+      "sha256": "2efa90b89a5817094a6f1e2a8f30d1cbe78bcbaa990fe8ace5315261e0494397",
+      "size": 54480
     },
     {
       "path": "Bass/harmonic_wah_bass.sbpreset",
@@ -901,18 +901,18 @@
     },
     {
       "path": "Keys/cathedral_bell_ring.sbpreset",
-      "sha256": "b9f84e094ce2b22d48c1d87a9bdf3bae6f923bb41e409ad6ab9c9af8fd702c3c",
-      "size": 54398
+      "sha256": "ca1cdf370a50d81004e1a30b5d6f56eb8cdb0acbfc93f8dd6559ff624ea84a0d",
+      "size": 54416
     },
     {
       "path": "Pad/dispersion_phase_pad.sbpreset",
-      "sha256": "378c30476b8ba0813f6a283277bd842ce9b6fef275b508eeeac69d76d9a96e0d",
-      "size": 54622
+      "sha256": "9b2bca0b0969b6e6a3f5f7ab5e2821b8be7a77fa73fdb1c54a3cc4cff03c9962",
+      "size": 54615
     },
     {
       "path": "Pad/soprano_vowel_pad.sbpreset",
-      "sha256": "0a6004299d20aa310b81a2ea6348c52104ab6686d60a8847397c97d2c8adfa95",
-      "size": 54391
+      "sha256": "6985912bd1e7b7143044c818162a436c88c291fc19e11d04c68338a774212f6c",
+      "size": 54384
     },
     {
       "path": "Lead/talk_box_baritone.sbpreset",
@@ -921,8 +921,8 @@
     },
     {
       "path": "Pad/choir_swell_ensemble.sbpreset",
-      "sha256": "669ad3c7bde0512d416cd4208420d2d4c9d732c7c737c14b80d04e9a928bb73f",
-      "size": 54427
+      "sha256": "ce8fd75e0a43a75458741490d38c17bad3320da3f8fecf06ebc9503290fc2b2f",
+      "size": 54437
     },
     {
       "path": "Lead/diphthong_morph_vox.sbpreset",
