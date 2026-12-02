@@ -106,7 +106,6 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 - [ ] T-070 Audit all production screens against `sizes.json`/`colors.json` design language tokens (fix outliers like Filter `0%` Sub/Noise ).
 - [ ] T-071 Owner decided (2026-12-02): `ActiveText` gets a LED dot beside the text (on = lit, off = dim) in `components/native/active_text/active_text.py` (spec: small round dot, the token colours of the other LED switches, `active_text.disabled` for the disabled look); regenerate the skin and refresh the states in `docs/screens` (`ENV`, `Osc D`, `LFO`, `Master`). Done = the dot shows on all ActiveText users on both devices, sync check and tests pass.
 - [ ] T-072 Audit remaining Play button faces and `shell-mpc/ui/` (`Pen`) token compliance (`shaded_box` & `radio_grid` done).
-- [ ] T-073 [OWNER] Build trial TUI & seek owner sign-off on external stock `knobBlue` (`knob_blue.png`) asset import & PAN/LEVEL layout.
 - [ ] T-074 Audit and enforce uniform OFF/inactive behavior across every production native screen (`ENV` + all remaining tabs).
 - [ ] T-075 Unify curve window corners across screens (56 px power top-left, zoom/editor top-right: align `env_graph.h:146` & `lfo_ui.h` with `play_rows.h:37`/`scalar_curve_editor.h:813`).
 - [ ] T-076 Implement Fabric-pattern data-wheel + push navigation on open list rows (`hwctl` probe on `kFxDial`/`acceptsHWFocus: "Yes"` + shared C++ list code for all 4 Fabric rules).
