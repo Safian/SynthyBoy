@@ -262,4 +262,3 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 - [ ] T-198 Run Key 61 batch preset-load audio continuity & tap-to-first-note latency check (spinlock already removed in `shell-mpc/event_inbox.h:1-73`).
 - [ ] T-199 Verify runtime JSON theme-token loading (`colors.json` + `sizes.json`, `theme_loader.h`) on Key 61 boot.
 - [ ] T-200 Complete Key 61 + XL remaining `nativeListOverlay` checks (wheel/Enter, open time, 0th pick, LFO/RND/Mod/FX/Mixer/Master/Tuning/Voice lists).
-- [ ] T-201 [OWNER] Test `develop-37d41f57` `armv7` `PRESET` double-tap load on Key 61, capture `/tmp/synthyboy-overlay-status.txt`, and bisect `armv7` builds if hang returns.
