@@ -605,7 +605,7 @@ private:
         g.beats = c[2];
         g.legato = c[3];
         // ---- the middle: the graph (the whole width)
-        const int midY = top.bottom() + m, midH = bandY - m - midY;
+        const int midY = top.bottom() + 4, midH = bandY - m - midY;
         g.graph = { tab.x + m, midY, W, std::max (0, midH) };
         geo_ = g;
         fullGraph_.place (g.graph);
