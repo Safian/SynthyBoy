@@ -63,7 +63,7 @@ set_target_properties(synthyboy_core PROPERTIES POSITION_INDEPENDENT_CODE ON CXX
 if(MSVC)
     target_compile_options(synthyboy_core PRIVATE /W4)
 else()
-    target_compile_options(synthyboy_core PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_options(synthyboy_core PRIVATE -Wall -Wextra -Wpedantic -ffp-contract=off)
 endif()
 
 add_subdirectory(tuning)

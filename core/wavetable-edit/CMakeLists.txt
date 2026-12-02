@@ -24,7 +24,7 @@ set_target_properties(synthyboy_wtedit PROPERTIES POSITION_INDEPENDENT_CODE ON C
 if(MSVC)
     target_compile_options(synthyboy_wtedit PRIVATE /W4)
 else()
-    target_compile_options(synthyboy_wtedit PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_options(synthyboy_wtedit PRIVATE -Wall -Wextra -Wpedantic -ffp-contract=off)
 endif()
 
 target_link_libraries(synthyboy_core PUBLIC synthyboy_wtedit)

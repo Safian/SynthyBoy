@@ -50,6 +50,9 @@ static float sampleOf (int style)
 #if defined(__aarch64__)
 static uint64_t readFpcr() { uint64_t v; asm volatile ("mrs %0, fpcr" : "=r"(v)); return v; }
 static void writeFpcr (uint64_t v) { asm volatile ("msr fpcr, %0" :: "r"(v) : "memory"); }
+#elif defined(__arm__) && defined(__ARM_NEON)
+static uint64_t readFpcr() { uint32_t v; asm volatile ("vmrs %0, fpscr" : "=r"(v)); return v; }
+static void writeFpcr (uint64_t v) { const uint32_t w = static_cast<uint32_t> (v); asm volatile ("vmsr fpscr, %0" :: "r"(w) : "memory"); }
 #endif
 
 static long long compareStage (double sr, int runs, unsigned long long& groups)
@@ -156,9 +159,9 @@ int main()
     check (&synthyboy_mpc::noteDiagnostics() == &synthyboy_mpc::gNoteDiagnostics, "noteDiagnostics() returns the namespace-scope constant-initialised object");
     check (kConstPeak.blocks.load() == 0 && kConstNd.totalNotes.load() == 0, "the compile-time-built objects start at zero");
     runAll ("default float mode");
-#if defined(__aarch64__)
+#if defined(__aarch64__) || (defined(__arm__) && defined(__ARM_NEON))
     const uint64_t saved = readFpcr();
-    writeFpcr (saved | (1ull << 24));   // FPCR.FZ: what the shell sets around the audio callback
+    writeFpcr (saved | (1ull << 24));   // FPCR.FZ / FPSCR.FZ: what the shell sets around the audio callback
     runAll ("flush to zero");
     writeFpcr (saved);
 #endif

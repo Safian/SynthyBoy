@@ -18,7 +18,7 @@ set_target_properties(synthyboy_filters_extra PROPERTIES POSITION_INDEPENDENT_CO
 if(MSVC)
     target_compile_options(synthyboy_filters_extra PRIVATE /W4)
 else()
-    target_compile_options(synthyboy_filters_extra PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_options(synthyboy_filters_extra PRIVATE -Wall -Wextra -Wpedantic -ffp-contract=off)
 endif()
 
 target_link_libraries(synthyboy_core PUBLIC synthyboy_filters_extra)

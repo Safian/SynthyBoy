@@ -18,7 +18,7 @@ set_target_properties(synthyboy_shapes PROPERTIES POSITION_INDEPENDENT_CODE ON C
 if(MSVC)
     target_compile_options(synthyboy_shapes PRIVATE /W4)
 else()
-    target_compile_options(synthyboy_shapes PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_options(synthyboy_shapes PRIVATE -Wall -Wextra -Wpedantic -ffp-contract=off)
 endif()
 
 if(SYNTHYBOY_BUILD_TESTS)

@@ -10,7 +10,7 @@ set_target_properties(synthyboy_granular PROPERTIES POSITION_INDEPENDENT_CODE ON
 if(MSVC)
     target_compile_options(synthyboy_granular PRIVATE /W4)
 else()
-    target_compile_options(synthyboy_granular PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_options(synthyboy_granular PRIVATE -Wall -Wextra -Wpedantic -ffp-contract=off)
 endif()
 
 if(SYNTHYBOY_BUILD_TESTS)

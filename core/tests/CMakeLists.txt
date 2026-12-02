@@ -81,7 +81,7 @@ foreach(fxopt_src ${SYNTHYBOY_FXOPT_TEST_SOURCES})
     synthyboy_add_test(synthyboy_${fxopt_name} "${fxopt_src}")
     target_include_directories(synthyboy_${fxopt_name} PRIVATE "${PROJECT_SOURCE_DIR}/core/engine-own" "${PROJECT_SOURCE_DIR}/core/fx-extra-b" "${PROJECT_SOURCE_DIR}/core/tests")
 endforeach()
-foreach(fxopt_no_fma synthyboy_test_fxopt_cpu_eq synthyboy_test_fxopt_cpu_xl synthyboy_test_fxopt_reverb_ref synthyboy_test_fxopt_reverb_vintage)
+foreach(fxopt_no_fma synthyboy_test_fxopt_cpu_eq synthyboy_test_fxopt_cpu_xl synthyboy_test_fxopt_hyper synthyboy_test_fxopt_hyper_ref synthyboy_test_fxopt_reverb_ref synthyboy_test_fxopt_reverb_vintage)
     target_compile_options(${fxopt_no_fma} PRIVATE $<$<NOT:$<BOOL:${MSVC}>>:-ffp-contract=off>)
 endforeach()
 synthyboy_add_test(synthyboy_test_preset_render_output test_preset_render_output.cpp LINK synthyboy_fx_extra_b)   # the files of synthyboy_preset_render --float32 / --hash
