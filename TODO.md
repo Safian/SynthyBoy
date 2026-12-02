@@ -56,7 +56,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 - [ ] T-031 Revisit Filter delay-arena sharing (`2c6f282b`/`f8b208f5`): fix style-switch test failure (`core/tests/test_own_filter_styles.cpp`) and prove memory savings before re-integrating.
 - [ ] T-032 Wire `content.filterCurves` points into the own-engine PZ SVF audio path (`core/filters-extra/src/filter.cpp`) and verify audible curve effect & preset regressions.
 - [ ] T-033 Reduce remaining per-sample `pow`/`tan`/trig & divisions in filter inner loops (`>` `medium` SVF division, Comb/Phaser setup, Diode PMU profile; `docs/dsp-knowledge/filters.md`).
-- [ ] T-034 [OWNER] Decide on hardware whether `Filter` sub-tabs ever need expand/collapse; if not, delete remaining C++ stubs (`native_filter_controls.h:22`, `filter_geometry.h:51`, `filter_ui.h:288,772,980`, `scalar_curve_editor.h:601`).
+- [ ] T-034 Owner decided (2026-12-02): delete the Filter expand/collapse C++ stubs (`native_filter_controls.h:22`, `filter_geometry.h:51`, `filter_ui.h:288,772,980`, `scalar_curve_editor.h:601`). Done = the stubs and anything only they used are gone, the Filter tests build and pass.
 
 ## B05 — Master/Voice: code
 
