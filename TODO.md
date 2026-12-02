@@ -149,7 +149,6 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 - [ ] T-111 Measure and reduce `audioMasterUpdateDisplay` multi-second Key 61 stalls (investigate direct Q-Link binding, skipping name updates, or faster `dispatcher` replies alongside host parameter compaction).
 - [ ] T-112 Resolve `37 > 32` tab warning & raw `validate.py` stdout noise (`scripts/build-mpc.sh:346-359` prints unfiltered error for expected missing `file32`/`file64` and `37 tabs`).
 - [ ] T-113 Test `numPrograms = 1` on Key 61 (`synthyboy_mpc.cpp:252`) to determine if host builds two-level grouped `PRESET` list from `.xpl` filenames (`docs/dsp-knowledge/skin-host-behaviour.md:139`).
-- [ ] T-114 [OWNER] `[UNSURE]` Confirm whether `7b5a79da` (`2026-11-24`) XL `effSetChunk` `acvs` SEGV was eliminated by later builds or still needs bisect/repro before RC.
 - [ ] T-115 [OWNER] Decide whether uniform 6-detent Q-Link stepping (`q_step_rule_host.cpp:24`) stands for `OSC POWER` or needs stronger accidental-off protection.
 - [ ] T-116 Identify raw measurement lines behind XL `"2/3"` edited vs factory read (`-17.3 dB` vs `-13.6 dB`).
 - [ ] T-117 Add visible host-UI error banner/state when overlay layer fails (`synthyboy_mpc.cpp`) and verify `README`/`INSTALL`/UI docs match accepted package.
