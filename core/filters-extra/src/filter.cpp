@@ -97,6 +97,7 @@ public:
 
         delayGroup_ = delayGroupFor (type_);
 
+        updatePZCurveEq();
         reset();
     }
 
@@ -110,6 +111,8 @@ public:
         diodeLadder_.reset();
         biquad1_.reset();
         biquad2_.reset();
+        for (auto& eq : pzCurveEq_)
+            eq.reset();
 
         combDelay1_.reset();
         combDelay2_.reset();
@@ -236,6 +239,29 @@ public:
     const FilterParams& getParams() const noexcept
     {
         return params_;
+    }
+
+    void setPZCurve (const PZCurvePoint* points, int count) noexcept
+    {
+        const int clamped = (points != nullptr && count > 0) ? std::min (count, kMaxPZCurvePoints) : 0;
+        bool same = (clamped == pzCurveCount_);
+        if (same)
+        {
+            for (int i = 0; i < clamped; ++i)
+            {
+                if (pzCurvePts_[i].x != points[i].x || pzCurvePts_[i].y != points[i].y)
+                {
+                    same = false;
+                    break;
+                }
+            }
+        }
+        if (same)
+            return;
+        pzCurveCount_ = clamped;
+        for (int i = 0; i < clamped; ++i)
+            pzCurvePts_[i] = points[i];
+        updatePZCurveEq();
     }
 
     float processSample (float in) noexcept
@@ -1121,10 +1147,74 @@ private:
     OnePoleTPT combFeedbackHP_;
     OnePoleTPT phaserAP_[6];
 
+    static constexpr int kMaxPZCurvePoints = 16;
+    static constexpr int kPZCurveBands = 6;
+
+    float samplePZCurve (float x) const noexcept
+    {
+        if (pzCurveCount_ <= 0)
+            return 0.0f;
+        if (pzCurveCount_ == 1 || x <= pzCurvePts_[0].x)
+            return pzCurvePts_[0].y;
+        if (x >= pzCurvePts_[pzCurveCount_ - 1].x)
+            return pzCurvePts_[pzCurveCount_ - 1].y;
+        for (int i = 1; i < pzCurveCount_; ++i)
+        {
+            if (x < pzCurvePts_[i].x)
+            {
+                const float dx = pzCurvePts_[i].x - pzCurvePts_[i - 1].x;
+                if (dx <= 1.0e-7f)
+                    return pzCurvePts_[i].y;
+                const float t = (x - pzCurvePts_[i - 1].x) / dx;
+                return pzCurvePts_[i - 1].y + (pzCurvePts_[i].y - pzCurvePts_[i - 1].y) * t * t * (3.0f - 2.0f * t);
+            }
+        }
+        return pzCurvePts_[pzCurveCount_ - 1].y;
+    }
+
+    void updatePZCurveEq() noexcept
+    {
+        if (pzCurveCount_ < 2)
+        {
+            pzCurveActive_ = false;
+            return;
+        }
+        static constexpr float kBandX[kPZCurveBands] = {
+            1.0f / 12.0f, 3.0f / 12.0f, 5.0f / 12.0f, 7.0f / 12.0f, 9.0f / 12.0f, 11.0f / 12.0f
+        };
+        const float sr = static_cast<float> (sampleRate_);
+        bool anyActive = false;
+        float gains[kPZCurveBands] {};
+        for (int i = 0; i < kPZCurveBands; ++i)
+        {
+            gains[i] = std::max (-60.0f, std::min (60.0f, samplePZCurve (kBandX[i])));
+            if (std::fabs (gains[i]) > 1.0e-4f)
+                anyActive = true;
+        }
+        pzCurveActive_ = anyActive;
+        if (! anyActive)
+            return;
+        for (int i = 0; i < kPZCurveBands; ++i)
+        {
+            const float fc = 20.0f * std::pow (1000.0f, kBandX[i]);
+            if (i == 0)
+                pzCurveEq_[i].setLowShelf (fc, sr, gains[i], 0.707f);
+            else if (i == kPZCurveBands - 1)
+                pzCurveEq_[i].setHighShelf (fc, sr, gains[i], 0.707f);
+            else
+                pzCurveEq_[i].setPeakingEQ (fc, sr, gains[i], 1.4f);
+        }
+    }
+
     float ringModPhase1_ = 0.0f;
     float ringModPhase2_ = 0.0f;
     float shPhase_ = 0.0f;
     float shHeld_ = 0.0f;
+
+    std::array<PZCurvePoint, kMaxPZCurvePoints> pzCurvePts_ {};
+    int pzCurveCount_ = 0;
+    std::array<Biquad, kPZCurveBands> pzCurveEq_ {};
+    bool pzCurveActive_ = false;
 };
 
 float FilterImpl::processInternal (float in, float cutoff, float res, float g, const CallParams& k) noexcept
@@ -1908,11 +1998,17 @@ float FilterImpl::processInternal (float in, float cutoff, float res, float g, c
     }
     case FilterType::PZSVF:
     {
-        // Pole-zero SVF with zero placement controlled by blend
+        // Pole-zero SVF with zero placement controlled by blend, plus optional drawn PZ curve EQ
         float lp = 0.0f, bp = 0.0f, hp = 0.0f, notch = 0.0f, peak = 0.0f;
         svf1_.process (drivenIn, g, R, 0.0f, lp, bp, hp, notch, peak);
         // Zero placement blends between pole output and notch
-        rawOut = (1.0f - blend) * lp + blend * notch;
+        float out = (1.0f - blend) * lp + blend * notch;
+        if (pzCurveActive_)
+        {
+            for (auto& eq : pzCurveEq_)
+                out = eq.process (out);
+        }
+        rawOut = out;
         break;
     }
     case FilterType::Comb2:
@@ -2036,6 +2132,11 @@ void Filter::setParams (const FilterParams& params) noexcept
 const FilterParams& Filter::getParams() const noexcept
 {
     return impl_->getParams();
+}
+
+void Filter::setPZCurve (const PZCurvePoint* points, int count) noexcept
+{
+    impl_->setPZCurve (points, count);
 }
 
 float Filter::process (float in) noexcept

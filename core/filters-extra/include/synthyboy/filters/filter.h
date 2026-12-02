@@ -10,6 +10,12 @@
 namespace synthyboy::filters
 {
 
+struct PZCurvePoint
+{
+    float x = 0.0f; // normalized log frequency [0, 1] (20 Hz .. 20 kHz)
+    float y = 0.0f; // gain in dB [-60, +60]
+};
+
 /** Plain C++ parameter struct for Serum filter models. */
 struct FilterParams
 {
@@ -62,6 +68,9 @@ public:
 
     /** Returns current filter parameters. */
     const FilterParams& getParams() const noexcept;
+
+    /** Sets the drawn PZ SVF frequency-response curve (up to 16 ordered log-freq/dB points). Empty/flat = identity. */
+    void setPZCurve (const PZCurvePoint* points, int count) noexcept;
 
     /** Processes a single sample (real-time safe, no allocation). */
     float process (float in) noexcept;
