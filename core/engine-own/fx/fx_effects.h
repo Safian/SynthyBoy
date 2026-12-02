@@ -83,10 +83,23 @@ public:
         for (auto& d : line) d.reset();
         for (auto& b : band) b.reset();
         primed = false;
+        mixDryRamp.reset();
+        mixWetRamp.reset();
+        fbRamp.reset();
     }
-    void set (const Params& np) noexcept { p = np; }
-    void process (float* l, float* r, int n) noexcept
+    void set (const Params& np) noexcept
     {
+        p = np;
+        const MixGains mg (p.mix);
+        mixDryRamp.set (mg.dry);
+        mixWetRamp.set (mg.wet);
+        fbRamp.set (std::clamp (p.feedback, -1.0f, 1.0f));
+    }
+    void process (float* l, float* r, int n, int t0 = 0, int period = 0) noexcept
+    {
+        const bool rampMix = mixDryRamp.active (period) || mixWetRamp.active (period);
+        const bool rampFb = fbRamp.active (period);
+        const float invP = 1.0f / static_cast<float> (std::max (period, 1));
         const MixGains mg (p.mix);
         const float sr = static_cast<float> (sampleRate);
         // the target periods (seconds) of the two sides; Mid ping pong adds the right time to the left side
@@ -152,6 +165,9 @@ public:
                     rd[c] = line[c].readCubicAt (k.cubic);
             }
             const float xl = l[i], xr = r[i];
+            const float fbNow = rampFb ? fbRamp.at (t0, i, invP) : fb;
+            const float dryG = rampMix ? mixDryRamp.at (t0, i, invP) : mg.dry;
+            const float wetG = rampMix ? mixWetRamp.at (t0, i, invP) : mg.wet;
             float wl = 0.0f, wr = 0.0f, outL = 0.0f, outR = 0.0f;
             switch (p.style)
             {
@@ -159,35 +175,35 @@ public:
                 {
                     const float mono = 0.70710678f * (xl + xr);
                     wl = mono;
-                    wr = loopLimit (rd[0] + fb * rd[1]);
+                    wr = loopLimit (rd[0] + fbNow * rd[1]);
                     outL = outR = rd[0] + rd[1];
                     line[0].push (band[0].process (wl));
                     line[1].push (band[1].process (wr));
-                    l[i] = mg.apply (xl, outL);
-                    r[i] = mg.apply (xr, outR);
+                    l[i] = xl * dryG + outL * wetG;
+                    r[i] = xr * dryG + outR * wetG;
                     continue;
                 }
                 case 2: // ping pong: the written values change the channel (the right lane feedback is 1, the left one the knob)
-                    wl = loopLimit (xl + fb * rd[0]);
+                    wl = loopLimit (xl + fbNow * rd[0]);
                     wr = loopLimit (xr + rd[1]);
                     line[0].push (band[0].process (wr));
                     line[1].push (band[1].process (wl));
                     break;
                 case 3: // mid ping pong: the mono sum on the left
-                    wl = loopLimit (0.70710678f * (xl + xr) + fb * rd[0]);
+                    wl = loopLimit (0.70710678f * (xl + xr) + fbNow * rd[0]);
                     wr = loopLimit (rd[1]);
                     line[0].push (band[0].process (wr));
                     line[1].push (band[1].process (wl));
                     break;
                 default: // mono, stereo
-                    wl = loopLimit (xl + fb * rd[0]);
-                    wr = loopLimit (xr + fb * rd[1]);
+                    wl = loopLimit (xl + fbNow * rd[0]);
+                    wr = loopLimit (xr + fbNow * rd[1]);
                     line[0].push (band[0].process (wl));
                     line[1].push (band[1].process (wr));
                     break;
             }
-            l[i] = mg.apply (xl, rd[0]);
-            r[i] = mg.apply (xr, rd[1]);
+            l[i] = xl * dryG + rd[0] * wetG;
+            r[i] = xr * dryG + rd[1] * wetG;
         }
     }
 
@@ -210,6 +226,7 @@ private:
     TapCache tapCache[2];
     float glide = 0.0f, glideSr = 0.0f, bandCutoff = 0.0f, bandSpread = 0.0f, bandSr = 0.0f;
     bool glideValid = false, bandValid = false;
+    ControlRamp mixDryRamp, mixWetRamp, fbRamp;
     static bool sameBits (float a, float b) noexcept { return std::memcmp (&a, &b, 4) == 0; }
 
 public:
@@ -243,6 +260,12 @@ public:
         for (int k = 0; k < kMaxPairs * 4; ++k)
             hiY[k] = loY[k] = 0.0f;
         phase = 0.0f;
+        mixDryRamp.reset();
+        mixWetRamp.reset();
+        fbRamp.reset();
+        depthRamp.reset();
+        d1Ramp.reset();
+        d2Ramp.reset();
     }
     /** The LFO runs on while the module is skipped on silence (FxChain, tier low): the same per sample steps as process (). */
     void idle (int n) noexcept
@@ -255,11 +278,26 @@ public:
             phase -= ffloor (phase);
         }
     }
-    void set (const Params& np) noexcept { p = np; }
+    void set (const Params& np) noexcept
+    {
+        p = np;
+        const MixGains mg (p.mix);
+        mixDryRamp.set (mg.dry);
+        mixWetRamp.set (mg.wet);
+        fbRamp.set (std::clamp (p.feedback, -0.95f, 0.95f));
+        depthRamp.set (p.depth);
+        d1Ramp.set (p.delay1);
+        d2Ramp.set (p.delay2);
+    }
     void setPhase (float ph) noexcept { phase = ph - ffloor (ph); }
     /** `voices` pairs of two delay lines (A with delay 1, B with delay 2), each with a left and a right side (document 06, 2). */
-    void process (float* l, float* r, int n) noexcept
+    void process (float* l, float* r, int n, int t0 = 0, int period = 0) noexcept
     {
+        const bool rampMix = mixDryRamp.active (period) || mixWetRamp.active (period);
+        const bool rampFb = fbRamp.active (period);
+        const bool rampDepth = depthRamp.active (period);
+        const bool rampDel = d1Ramp.active (period) || d2Ramp.active (period);
+        const float invP = 1.0f / static_cast<float> (std::max (period, 1));
         const MixGains mg (p.mix);
         const float sr = static_cast<float> (sampleRate);
         const int V = std::clamp (p.voices, 1, kMaxPairs);
@@ -284,7 +322,7 @@ public:
         }
         baseOf[0] = p.delay1;
         baseOf[1] = p.delay2;
-        float period[kMaxPairs * 4] = {}; // the delay of every tap in samples; tier low holds it for four samples (the LFO moves it by a few thousandths of a sample in that time)
+        float periodBuf[kMaxPairs * 4] = {}; // the delay of every tap in samples; tier low holds it for four samples (the LFO moves it by a few thousandths of a sample in that time)
         // the phase step: the same quotient every sample (p is a member: written through l and r as far as the compiler knows, so it divided every sample)
         const float inc = p.rate / sr;
         const float depth = p.depth;
@@ -299,10 +337,17 @@ public:
             const float in[2] = { l[s], r[s] };
             float acc[2] = { 0.0f, 0.0f };
             const bool refresh = !fast || (s & 3) == 0;
+            const float depthNow = rampDepth ? depthRamp.at (t0, s, invP) : depth;
+            if (rampDel)
+            {
+                baseOf[0] = d1Ramp.at (t0, s, invP);
+                baseOf[1] = d2Ramp.at (t0, s, invP);
+            }
+            const float avgNow = rampDel ? 0.5f * (baseOf[0] + baseOf[1]) : avg;
 #if SB_NEON
             if (refresh && laneRefresh)
                 for (int i = 0; i < V; ++i)
-                    refreshFour (period + i * 4, phase, phOff[i], baseOf, avg, tOf[i], depth, sr);
+                    refreshFour (periodBuf + i * 4, phase, phOff[i], baseOf, avgNow, tOf[i], depthNow, sr);
             else
 #endif
             if (refresh)
@@ -313,27 +358,29 @@ public:
                             float ph = phase + (c == 1 ? 0.25f : 0.0f) + (vi == 1 ? 0.5f : 0.0f) + phOff[i];
                             ph -= ffloor (ph);
                             const float mod = 1.0f + 0.5f * (fast ? fastmath::sinCycles (ph) : std::sin (kTwoPif * ph));
-                            const float delay = mod * 0.03f * depth + lerp (baseOf[vi], avg, tOf[i]);
-                            period[((i * 2 + vi) * 2) + c] = std::clamp (delay * sr, 3.0f, 0.08f * sr);
+                            const float delay = mod * 0.03f * depthNow + lerp (baseOf[vi], avgNow, tOf[i]);
+                            periodBuf[((i * 2 + vi) * 2) + c] = std::clamp (delay * sr, 3.0f, 0.08f * sr);
                         }
             // the four taps of a voice pair (left / right of delay 1, left / right of delay 2) are one group: read the cubic, add the feedback, limit, band pass, write.
             // A tap only touches its own delay line and its own filter state, so the groups (and the lanes of the NEON version) are independent; acc is summed in the order of
             // the scalar loop (voice pair, delay, channel).
+            const float fbNow = rampFb ? fbRamp.at (t0, s, invP) : fb;
 #if SB_NEON
             const float32x2_t vIn2 = vld1_f32 (in);
             const float32x4_t vIn = vcombine_f32 (vIn2, vIn2);
+            const float32x4_t vFbNow = rampFb ? vdupq_n_f32 (fbNow) : vFb;
 #endif
             for (int i = 0; i < V; ++i)
             {
                 const int k0 = i * 4;
                 float rd[4];
 #if SB_NEON
-                tapGroupNeon (k0, period + k0, vIn, vFb, vAHi, vALo, vBGain, rd);
+                tapGroupNeon (k0, periodBuf + k0, vIn, vFbNow, vAHi, vALo, vBGain, rd);
 #else
-                readGroup (k0, period + k0, rd);
+                readGroup (k0, periodBuf + k0, rd);
                 float x[4];
                 for (int j = 0; j < 4; ++j)
-                    x[j] = loopLimit (in[j & 1] + fb * rd[j]);
+                    x[j] = loopLimit (in[j & 1] + fbNow * rd[j]);
                 bandGroup (k0, x, coef);
                 pushGroup (k0, x);
 #endif
@@ -344,8 +391,10 @@ public:
             }
             linePos = (linePos + 1) & lineMask;
             const float wetScale = 0.53f / std::sqrt (static_cast<float> (V));
-            l[s] = mg.apply (in[0], wetScale * acc[0]);
-            r[s] = mg.apply (in[1], wetScale * acc[1]);
+            const float dryG = rampMix ? mixDryRamp.at (t0, s, invP) : mg.dry;
+            const float wetG = rampMix ? mixWetRamp.at (t0, s, invP) : mg.wet;
+            l[s] = in[0] * dryG + (wetScale * acc[0]) * wetG;
+            r[s] = in[1] * dryG + (wetScale * acc[1]) * wetG;
         }
     }
 
@@ -584,6 +633,7 @@ private:
     LoopBand coefBand;                // the coefficients of the band filters of this block
     float coefCutoff = 0.0f, coefSpread = 0.0f, coefSr = 0.0f;
     bool coefValid = false;
+    ControlRamp mixDryRamp, mixWetRamp, fbRamp, depthRamp, d1Ramp, d2Ramp;
     static bool sameBits (float a, float b) noexcept { return std::memcmp (&a, &b, 4) == 0; }
     int lineSize = 16, lineMask = 15, linePos = 0;
     float hiY[kMaxPairs * 4] = {}, loY[kMaxPairs * 4] = {}; // the state of the band filters
@@ -602,7 +652,16 @@ public:
             d.prepare (static_cast<int> (sr * 0.105));
         reset();
     }
-    void reset() noexcept { for (auto& d : line) d.reset(); phase = 0.0f; }
+    void reset() noexcept
+    {
+        for (auto& d : line) d.reset();
+        phase = 0.0f;
+        mixDryRamp.reset();
+        mixWetRamp.reset();
+        fbRamp.reset();
+        depthRamp.reset();
+        dcRamp.reset();
+    }
     /** The LFO runs on while the module is skipped on silence (FxChain, tier low): the same per sample steps as process (). */
     void idle (int n) noexcept
     {
@@ -614,9 +673,25 @@ public:
             phase -= ffloor (phase);
         }
     }
-    void set (const Params& np) noexcept { p = np; }
+    void set (const Params& np) noexcept
+    {
+        p = np;
+        if (!mixValid || std::memcmp (&p.mix, &mixKey, 4) != 0 || makeup::legacyCaches())
+        {
+            const float m = 0.5f * clamp01 (p.mix); // the mix knob runs over half of the equal power law
+            wetGain = std::sin (m * kPif * 0.5f);
+            dryGain = std::cos (m * kPif * 0.5f);
+            mixKey = p.mix;
+            mixValid = true;
+        }
+        mixDryRamp.set (dryGain);
+        mixWetRamp.set (wetGain);
+        fbRamp.set (std::clamp (p.feedback, -1.0f, 1.0f));
+        depthRamp.set (p.depth);
+        dcRamp.set (1.0f / std::clamp (p.centerHz, 20.0f, 16000.0f));
+    }
     void setPhase (float ph) noexcept { phase = ph - ffloor (ph); }
-    void process (float* l, float* r, int n) noexcept
+    void process (float* l, float* r, int n, int t0 = 0, int period = 0) noexcept
     {
         const float sr = static_cast<float> (sampleRate);
         const float inc = p.rate / sr;
@@ -630,6 +705,11 @@ public:
             mixKey = p.mix;
             mixValid = true;
         }
+        const bool rampMix = mixDryRamp.active (period) || mixWetRamp.active (period);
+        const bool rampFb = fbRamp.active (period);
+        const bool rampDepth = depthRamp.active (period);
+        const bool rampDc = dcRamp.active (period);
+        const float invP = 1.0f / static_cast<float> (std::max (period, 1));
         const float wetG = wetGain, dryG = dryGain;
         const float phaseOff = p.phaseOffset, halfOff = 0.5f * phaseOff, depth = p.depth;
         const float dcSpan = dc - 0.0005f, maxPeriod = 0.1f * sr;
@@ -638,18 +718,23 @@ public:
         {
             phase += inc;
             phase -= ffloor (phase);
+            const float fNow = rampFb ? fbRamp.at (t0, i, invP) : f;
+            const float depthNow = rampDepth ? depthRamp.at (t0, i, invP) : depth;
+            const float dcSpanNow = rampDc ? (dcRamp.at (t0, i, invP) - 0.0005f) : dcSpan;
+            const float dryNow = rampMix ? mixDryRamp.at (t0, i, invP) : dryG;
+            const float wetNow = rampMix ? mixWetRamp.at (t0, i, invP) : wetG;
             for (int c = 0; c < 2; ++c)
             {
                 const float ph = phase - halfOff + (c == 1 ? phaseOff : 0.0f);
                 const float x = ph + 0.75f;
                 const float tri = std::fabs (2.0f * (x - ffloor (x)) - 1.0f);
-                const float mod = depth * (2.0f * tri - 1.0f) + 1.0f;
-                const float delay = std::max (dcSpan * mod + 0.0005f, 1.0f / 20000.0f);
-                const float period = std::clamp (delay * sr, 2.0f, maxPeriod);
-                const float rd = line[c].readCubic (period);
+                const float mod = depthNow * (2.0f * tri - 1.0f) + 1.0f;
+                const float delay = std::max (dcSpanNow * mod + 0.0005f, 1.0f / 20000.0f);
+                const float rdPeriod = std::clamp (delay * sr, 2.0f, maxPeriod);
+                const float rd = line[c].readCubic (rdPeriod);
                 const float in = io[c][i];
-                line[c].push (loopLimit (in + f * rd));
-                io[c][i] = dryG * in + wetG * rd;
+                line[c].push (loopLimit (in + fNow * rd));
+                io[c][i] = dryNow * in + wetNow * rd;
             }
         }
     }
@@ -661,6 +746,7 @@ private:
     float phase = 0.0f;
     float mixKey = 0.0f, wetGain = 0.0f, dryGain = 1.0f; // sin and cos of the mix law for the mix they were made for (the exact bits)
     bool mixValid = false;
+    ControlRamp mixDryRamp, mixWetRamp, fbRamp, depthRamp, dcRamp;
 };
 
 class Phaser
@@ -670,7 +756,18 @@ public:
     static constexpr int kStages = 12;
     struct Params { float mix = 0.5f, feedback = 0.5f, rate = 0.12f, depthSemis = 24.0f, centerHz = 2000.0f, blend = 0.5f, phaseOffset = 120.0f / 360.0f, depth2 = 0.0f; };
     void prepare (double sr) { sampleRate = sr; refresh[0].valid = refresh[1].valid = false; centreValid = false; reset(); }
-    void reset() noexcept { for (auto& c : z) for (auto& x : c) x = 0.0f; phase = 0.0f; fb[0] = fb[1] = 0.0f; for (auto& x : bpA) x = 0.0f; for (auto& x : bpB) x = 0.0f; }
+    void reset() noexcept
+    {
+        for (auto& c : z) for (auto& x : c) x = 0.0f;
+        phase = 0.0f;
+        fb[0] = fb[1] = 0.0f;
+        for (auto& x : bpA) x = 0.0f;
+        for (auto& x : bpB) x = 0.0f;
+        mixRamp.reset();
+        fbkRamp.reset();
+        blendRamp.reset();
+        depthRamp.reset();
+    }
     /** The LFO runs on while the module is skipped on silence (FxChain, tier low): the same per sample steps as process (). */
     void idle (int n) noexcept
     {
@@ -682,17 +779,29 @@ public:
             phase -= ffloor (phase);
         }
     }
-    void set (const Params& np) noexcept { p = np; }
+    void set (const Params& np) noexcept
+    {
+        p = np;
+        mixRamp.set (p.mix);
+        fbkRamp.set (clamp01 (p.feedback));
+        blendRamp.set (clamp01 (p.blend) * 2.0f);
+        depthRamp.set (p.depthSemis);
+    }
     void setPhase (float ph) noexcept { phase = ph - ffloor (ph); }
     /** The phaser of document 06, 8: the twelve stage all-pass filter of document 05, 7 (taps after 4, 8 and 12 stages by the blend), fed with a cutoff that follows a
         triangle LFO (the right channel offset by the phase offset), a band passed feedback with tanh, output (x + all-pass) / 2, linear dry / wet. */
-    void process (float* l, float* r, int n) noexcept
+    void process (float* l, float* r, int n, int t0 = 0, int period = 0) noexcept
     {
         const float sr = static_cast<float> (sampleRate);
         const float inc = p.rate / sr;
         const float fbk = clamp01 (p.feedback);
         const float braw = clamp01 (p.blend) * 2.0f;
         const float p1 = clamp01 (1.0f - braw), p5 = clamp01 (braw - 1.0f), p3 = 1.0f - p1 - p5;
+        const bool rampMix = mixRamp.active (period);
+        const bool rampFbk = fbkRamp.active (period);
+        const bool rampBlend = blendRamp.active (period);
+        const bool rampDepth = depthRamp.active (period);
+        const float invP = 1.0f / static_cast<float> (std::max (period, 1));
         if (!centreValid || std::memcmp (&p.centerHz, &centreHzKey, 4) != 0 || makeup::legacyCaches())
         {
             centreNoteCached = 12.0f * std::log2 (std::max (p.centerHz, 1.0f) / 8.1757989f);
@@ -717,6 +826,19 @@ public:
                         z[c][s] = flushDenormal (z[c][s]);
             phase += inc;
             phase -= ffloor (phase);
+            const float fbkNow = rampFbk ? fbkRamp.at (t0, i, invP) : fbk;
+            const float inDriveNow = 1.0f + 0.5f * fbkNow;
+            const float mixNow = rampMix ? mixRamp.at (t0, i, invP) : mixV;
+            const float dryNow = 1.0f - mixNow;
+            const float depthNow = rampDepth ? depthRamp.at (t0, i, invP) : depthSemis;
+            float p1Now = p1, p3Now = p3, p5Now = p5;
+            if (rampBlend)
+            {
+                const float br = blendRamp.at (t0, i, invP);
+                p1Now = clamp01 (1.0f - br);
+                p5Now = clamp01 (br - 1.0f);
+                p3Now = 1.0f - p1Now - p5Now;
+            }
             for (int c = 0; c < 2; ++c)
             {
                 // the cutoff of the stages, and the coefficients of the feedback band pass, follow the LFO: every sample, at tier low every eighth (the LFO moves the
@@ -726,7 +848,7 @@ public:
                     const float ph = phase + (c == 1 ? phaseOff : -phaseOff) * 0.5f;
                     const float x01 = ph - ffloor (ph);
                     const float v = 2.0f * std::fabs (2.0f * x01 - 1.0f) - 1.0f; // triangle -1 .. 1
-                    const float e2 = (centreNote + depthSemis * v) * (1.0f / 12.0f);
+                    const float e2 = (centreNote + depthNow * v) * (1.0f / 12.0f);
                     const float hz = std::clamp (8.1757989f * (fastMode ? fastmath::exp2 (e2) : std::exp2 (e2)), 20.0f, 0.45f * sr);
                     // the coefficients are a function of the cutoff, the depth 2 and the rate alone: the ones of the last refresh of this channel are kept while those are the same (the exact
                     // bits: a static LFO, a cutoff at a clamp, and the refresh that every call starts with)
@@ -772,7 +894,7 @@ public:
                 const float c1 = hc1[c], c2 = hc2[c];
                 float* const zc = z[c];
                 const float dry = io[c][i];
-                float x = dry * inDrive + fb[c];
+                float x = dry * inDriveNow + fb[c];
                 float tap0, tap1, tap2;
                 if (!spread)
                 {
@@ -810,12 +932,12 @@ public:
                     tap1 = run4 (4);
                     tap2 = run4 (8);
                 }
-                const float ap = p1 * tap0 + p3 * tap1 + p5 * tap2;
+                const float ap = p1Now * tap0 + p3Now * tap1 + p5Now * tap2;
                 bpA[c] = flushDenormal (bpA[c] + c2 * (ap - bpA[c]));
                 bpB[c] = flushDenormal (bpB[c] + c1 * (bpA[c] - bpB[c]));
-                fb[c] = flushDenormal (fastMode ? fastmath::tanh (fbk * (bpA[c] - bpB[c])) : std::tanh (fbk * (bpA[c] - bpB[c])));
+                fb[c] = flushDenormal (fastMode ? fastmath::tanh (fbkNow * (bpA[c] - bpB[c])) : std::tanh (fbkNow * (bpA[c] - bpB[c])));
                 const float wet = 0.5f * (dry + ap);
-                io[c][i] = dry * dryV + wet * mixV; // linear crossfade (document 06, section 1)
+                io[c][i] = dry * dryNow + wet * mixNow; // linear crossfade (document 06, section 1)
             }
         }
     }
@@ -830,6 +952,7 @@ private:
     float centreHzKey = 0.0f, centreNoteCached = 0.0f;
     bool centreValid = false;
     Refresh refresh[2];
+    ControlRamp mixRamp, fbkRamp, blendRamp, depthRamp;
 };
 
 class Distortion
@@ -851,6 +974,7 @@ public:
         for (auto& d : dryDelay) d.reset();
         for (auto& d : lofiDelay) d.reset();
         primed = false;
+        mixRamp.reset();
     }
     /** The drive of the new control period: it is reached at the end of the period (process (): linear across it, nothing is stepped, docs/engine-spec/06-effects.md section 1), the
         period before it is where the ramp starts. The first set () after a reset () has no period before: no ramp. */
@@ -869,6 +993,7 @@ public:
         const DriveLaw now = driveLaw (p.driveDb);
         prevLaw = primed ? curLaw : now;
         curLaw = now;
+        mixRamp.set (p.mix);
         primed = true;
     }
     void setShaper (const float* yA, const float* IA, const float* yB, const float* IB) noexcept
@@ -882,6 +1007,7 @@ public:
         like the Serum law of the EQ); period 0 (a caller without periods): the drive of the last set () at once. */
     void process (float* l, float* r, int n, int t0 = 0, int period = 0) noexcept
     {
+        periodNow = period;
         aaOn = (synthyboy::aa::off() & synthyboy::aa::kDistortion) == 0; // the test and benchmark switch, read once per call
         // what a call needs that does not change from sample to sample: the filter coefficients (the cutoff's tan and the reciprocal of the section, only when the filter is in the chain), the
         // blend, the ramp, the DC blocker coefficient (only the types that have one)
@@ -943,6 +1069,7 @@ private:
     {
         const int order = p.order;
         const float mixV = p.mix, dryV = 1.0f - p.mix; // (members: copied, the stores to the output may alias them as far as the compiler knows)
+        const bool rampMix = mixRamp.active (periodNow);
         if (!p.os2)
         {
             for (int c = 0; c < 2; ++c)
@@ -961,7 +1088,8 @@ private:
                     if (order == 1) x = filt (c, x, co, k, blend);
                     x = applyDc<T> (c, shape<T> (c, x, g, u, d), dcA);
                     if (order == 2) x = filt (c, x, co, k, blend);
-                    io[c][i] = dry * dryV + x * mixV;
+                    const float mNow = rampMix ? mixRamp.at (t0, i, invP) : mixV;
+                    io[c][i] = dry * (1.0f - mNow) + x * mNow;
                 }
             return;
         }
@@ -1007,7 +1135,8 @@ private:
                     x = applyDc<T> (c, oversampler[c].down (y0, y1), dcA);
                 }
                 if (order == 2) x = filt (c, x, co, k, blend);
-                io[c][i] = dryDelayed * dryV + x * mixV;
+                const float mNow = rampMix ? mixRamp.at (t0, i, invP) : mixV;
+                io[c][i] = dryDelayed * (1.0f - mNow) + x * mNow;
             }
     }
 
@@ -1134,6 +1263,8 @@ private:
     DriveLaw driveLawCached;
     float driveLawDbKey = 0.0f;
     bool driveLawValid = false, driveLawFast = false;
+    int periodNow = 0;
+    ControlRamp mixRamp;
 };
 
 } // namespace own

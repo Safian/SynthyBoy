@@ -195,7 +195,7 @@ public:
         fx.set (p);
     }
     void idleAdvance (int n) noexcept override { fx.idle (n); }
-    void run (float* l, float* r, int n) noexcept override { fx.process (l, r, n); }
+    void run (float* l, float* r, int n) noexcept override { fx.process (l, r, n, callOffset(), callPeriod()); }
 
 private:
     Chorus fx;
@@ -248,7 +248,7 @@ public:
         fx.set (p);
         reported = limitComp < 0 || b[limitComp] >= 0.5f;
     }
-    void run (float* l, float* r, int n) noexcept override { fx.process (l, r, n); }
+    void run (float* l, float* r, int n) noexcept override { fx.process (l, r, n, callOffset(), callPeriod()); }
     int latency() const noexcept override { return fx.latencySamples(); }
     bool latencyReported() const noexcept override { return reported; }
 
@@ -299,7 +299,7 @@ public:
         p.hq = hq >= 0 && b[hq] >= 0.5f;
         fx.set (p);
     }
-    void run (float* l, float* r, int n) noexcept override { fx.process (l, r, n); }
+    void run (float* l, float* r, int n) noexcept override { fx.process (l, r, n, callOffset(), callPeriod()); }
 
 private:
     Delay fx;
@@ -456,25 +456,36 @@ public:
         s.var = pct (b, d, var);
         fx.set (s);
         wetGain = wetMix (clamp01 (pct (b, d, mix)));
+        wetGainRamp.set (wetGain);
     }
     void run (float* l, float* r, int n) noexcept override
     {
         float wl[kControlPeriod], wr[kControlPeriod];
         const int t0Base = callOffset();
+        const int period = callPeriod();
+        const bool rampMix = wetGainRamp.active (period);
+        const float invP = 1.0f / static_cast<float> (std::max (period, 1));
         for (int pos = 0; pos < n;)
         {
             const int chunk = std::min (n - pos, kControlPeriod);
             fx.process (l + pos, r + pos, wl, wr, chunk, (t0Base + pos) % kControlPeriod);
-            if (wetGain == 1.0f)
+            if (!rampMix && wetGain == 1.0f)
             {
                 std::copy (wl, wl + chunk, l + pos);
                 std::copy (wr, wr + chunk, r + pos);
             }
-            else
+            else if (!rampMix)
                 for (int i = 0; i < chunk; ++i) // the filters mix linearly (document 06, 1)
                 {
                     l[pos + i] = l[pos + i] + (wl[i] - l[pos + i]) * wetGain;
                     r[pos + i] = r[pos + i] + (wr[i] - r[pos + i]) * wetGain;
+                }
+            else
+                for (int i = 0; i < chunk; ++i)
+                {
+                    const float w = wetGainRamp.at (t0Base + pos, i, invP);
+                    l[pos + i] = l[pos + i] + (wl[i] - l[pos + i]) * w;
+                    r[pos + i] = r[pos + i] + (wr[i] - r[pos + i]) * w;
                 }
             pos += chunk;
         }
@@ -483,6 +494,7 @@ public:
 private:
     FilterUnit fx;
     float wetGain = 1.0f;
+    ControlRamp wetGainRamp;
     int model, style, cutoff, res, drive, blend, mix, var, keytrack, pan, combOffset, formantX, formantY, formantRes, formantSpread, formantTranspose, cleanMode;
 };
 
@@ -511,7 +523,7 @@ public:
         fx.set (p);
     }
     void idleAdvance (int n) noexcept override { fx.idle (n); }
-    void run (float* l, float* r, int n) noexcept override { fx.process (l, r, n); }
+    void run (float* l, float* r, int n) noexcept override { fx.process (l, r, n, callOffset(), callPeriod()); }
     bool hasMakeup() const noexcept override { return true; }
     float makeupPower (const FxFrame&, const float* b, const float* d, const makeup::ProgramDesc& program) noexcept override
     {
@@ -561,7 +573,7 @@ public:
         fx.set (p);
     }
     void idleAdvance (int n) noexcept override { fx.idle (n); }
-    void run (float* l, float* r, int n) noexcept override { fx.process (l, r, n); }
+    void run (float* l, float* r, int n) noexcept override { fx.process (l, r, n, callOffset(), callPeriod()); }
 
 private:
     Phaser fx;
@@ -609,7 +621,7 @@ public:
         p.feedback = feedback >= 0 ? clamp01 (pct (b, d, feedback)) : 0.5f;
         fx.set (p);
     }
-    void run (float* l, float* r, int n) noexcept override { fx.process (l, r, n); }
+    void run (float* l, float* r, int n) noexcept override { fx.process (l, r, n, callOffset(), callPeriod()); }
     bool hasMakeup() const noexcept override { return true; }
     float makeupPower (const FxFrame&, const float* b, const float* d, const makeup::ProgramDesc& program) noexcept override
     {

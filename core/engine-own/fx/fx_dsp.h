@@ -13,6 +13,20 @@ namespace synthyboy
 {
 namespace own
 {
+/** Linear parameter ramp across one control period `[t0, t0 + n)` of length `period`; zero cost when steady (`prev == cur`). */
+struct ControlRamp
+{
+    float prev = 0.0f, cur = 0.0f;
+    bool primed = false;
+    void reset() noexcept { primed = false; }
+    void set (float v) noexcept { prev = primed ? cur : v; cur = v; primed = true; }
+    bool active (int period) const noexcept { return period > 0 && prev != cur; }
+    float at (int t0, int i, float invP) const noexcept
+    {
+        return prev + (cur - prev) * std::min (static_cast<float> (t0 + i + 1) * invP, 1.0f);
+    }
+};
+
 /** Circular delay line with linear interpolation (the length is a power of two, set in prepare). */
 class DelayLine
 {

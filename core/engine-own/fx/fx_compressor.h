@@ -53,10 +53,12 @@ public:
         for (auto& d : dry) d.reset();
         for (auto& x : serumPeak) x = 0.0f;
         for (auto& x : serumGr) x = 0.0f;
+        mixRamp.reset();
     }
     void set (const Params& np) noexcept
     {
         p = np;
+        mixRamp.set (p.mix);
         // one split (two bands) for the Low / High band modes, two splits for Multiband; the single band mode uses no crossover
         const float f1 = p.bands == 2 ? p.crossHigh : p.crossLow, f2 = p.crossHigh;
         const bool legacy = makeup::legacyCaches(); // tests: every filter designed on every call, as before the item 5 caches
@@ -96,7 +98,7 @@ public:
     void setReferenceLimiter (bool on) noexcept { for (auto& b : lim) b.reference = on; }
     int latencySamples() const noexcept { return p.mode == 1 ? lookAhead : 0; }
 
-    void process (float* l, float* r, int n) noexcept
+    void process (float* l, float* r, int n, int t0 = 0, int period = 0) noexcept
     {
         const float sr = static_cast<float> (sampleRate);
         int use[3] = { 0, 1, 2 };
@@ -127,6 +129,8 @@ public:
         const int bLast = (p.bands == 0) ? 3 : 2;
         const bool fastMode = fast;
         const float mixV = p.mix;
+        const bool rampMix = mixRamp.active (period);
+        const float invP = 1.0f / static_cast<float> (std::max (period, 1));
         auto powG = [fastMode] (float x, float y) noexcept { return fastMode ? (y == 0.0f ? 1.0f : fastmath::pow (x, y)) : std::pow (x, y); }; // tier low: exp2 / log2 forms
         if (limitMode)
             for (int b = bFirst; b < bLast; ++b)
@@ -230,8 +234,9 @@ public:
                     dry[c].push (d[c]);
                     d[c] = dry[c].readInt (lookAhead);
                 }
-            l[i] = d[0] + (out[0] - d[0]) * mixV;
-            r[i] = d[1] + (out[1] - d[1]) * mixV;
+            const float mNow = rampMix ? mixRamp.at (t0, i, invP) : mixV;
+            l[i] = d[0] + (out[0] - d[0]) * mNow;
+            r[i] = d[1] + (out[1] - d[1]) * mNow;
         }
     }
 
@@ -534,6 +539,7 @@ private:
     float envHi[3] = {}, envLo[3] = { 1.0f, 1.0f, 1.0f }, serumPeak[3] = {}, serumGr[3] = {};
     Limiter lim[3];
     DelayLine dry[2];
+    ControlRamp mixRamp;
 };
 } // namespace own
 } // namespace synthyboy
