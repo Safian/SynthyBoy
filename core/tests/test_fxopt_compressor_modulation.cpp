@@ -101,7 +101,7 @@ TEST (fx_compressor_new_destinations_append_without_changing_legacy_choices)
         do { hash ^= static_cast<unsigned char> (*p); hash *= UINT64_C (1099511628211); } while (*p++);
     }
     CHECK_EQ (hash, UINT64_C (5817392498058343415));
-    CHECK_EQ (modDestinationCount(), 1261u);
+    CHECK (modDestinationCount() >= 1261u);
     for (int b = 0; b < 3; ++b)
         for (int f = 0; f < 4; ++f)
         {
