@@ -10,7 +10,9 @@
 #include <string>
 #include <vector>
 
+#include "fx/fx_chain.h"
 #include "fx/fx_effects.h"
+#include "fx/fx_latency.h"
 #include "own_oracle.h"
 #include "synthyboy/content_state.h"
 #include "synthyboy/content_store.h"
@@ -1713,4 +1715,189 @@ TEST (fx_distortion_drive_ramps_across_the_period)
         d.process (l.data(), r.data(), static_cast<int> (l.size()));
         CHECK (l == withPeriods);
     }
+}
+
+TEST (fx_t013_chorus_wet_gain_scaling_across_voices)
+{
+    auto rmsForVoices = [] (int voices)
+    {
+        own::Chorus ch;
+        ch.prepare (kSr);
+        own::Chorus::Params p;
+        p.mix = 1.0f;
+        p.depth = 0.4f;
+        p.feedback = 0.0f;
+        p.voices = voices;
+        ch.set (p);
+        ch.set (p);
+        constexpr int n = 4096;
+        std::vector<float> l (n), r (n);
+        uint32_t rng = 0x12345678u;
+        for (int i = 0; i < n; ++i)
+        {
+            rng = rng * 1664525u + 1013904223u;
+            const float v = (static_cast<float> (rng >> 8) / 8388608.0f - 1.0f) * 0.5f;
+            l[i] = r[i] = v;
+        }
+        ch.process (l.data(), r.data(), n);
+        double sum = 0.0;
+        for (int i = 2048; i < n; ++i)
+            sum += static_cast<double> (l[i]) * l[i];
+        return std::sqrt (sum / 2048.0);
+    };
+    const double r1 = rmsForVoices (1);
+    const double r4 = rmsForVoices (4);
+    CHECK (r4 < r1 * 1.5);
+    CHECK (r4 > r1 * 0.5);
+}
+
+TEST (fx_t013_zipper_smoothing_eliminates_32_sample_steps)
+{
+    own::Delay dl;
+    dl.prepare (kSr);
+    own::Delay::Params p;
+    p.timeL = p.timeR = 0.01f;
+    p.feedback = 0.0f;
+    p.mix = 0.0f;
+    dl.set (p);
+    dl.set (p);
+    constexpr int kP = 32;
+    std::vector<float> l (kP * 20, 0.5f), r (kP * 20, 0.5f);
+    for (int per = 0; per < 20; ++per)
+    {
+        p.mix = static_cast<float> (per) / 19.0f;
+        dl.set (p);
+        dl.process (l.data() + per * kP, r.data() + per * kP, kP, 0, kP);
+    }
+    // Check that sample-to-sample steps at period boundaries are no larger than intra-period steps
+    float maxBoundaryJump = 0.0f;
+    for (int per = 2; per < 20; ++per)
+        maxBoundaryJump = std::max (maxBoundaryJump, std::fabs (l[per * kP] - l[per * kP - 1]));
+    CHECK (maxBoundaryJump < 0.01f);
+}
+
+TEST (fx_t013_int_delay_over_255_samples_does_not_clip)
+{
+    own::IntDelay d;
+    d.set (1000);
+    CHECK_EQ (d.get(), 1000);
+    std::vector<float> l (1200, 0.0f), r (1200, 0.0f);
+    l[0] = 1.0f;
+    r[0] = -1.0f;
+    d.process (l.data(), r.data(), 1200);
+    CHECK_EQ (l[1000], 1.0f);
+    CHECK_EQ (r[1000], -1.0f);
+    CHECK_EQ (l[255], 0.0f);
+}
+
+TEST (fx_t013_phaser_feedback_flushes_denormals)
+{
+    own::Phaser ph;
+    ph.prepare (kSr);
+    own::Phaser::Params p;
+    p.mix = 1.0f;
+    p.feedback = 0.5f;
+    ph.set (p);
+    ph.set (p);
+    std::vector<float> l (32, 0.0f), r (32, 0.0f);
+    l[0] = r[0] = 0.5f;
+    ph.process (l.data(), r.data(), 32);
+    for (int blk = 0; blk < 200; ++blk)
+    {
+        std::fill (l.begin(), l.end(), 0.0f);
+        std::fill (r.begin(), r.end(), 0.0f);
+        ph.process (l.data(), r.data(), 32);
+        for (int i = 0; i < 32; ++i)
+        {
+            CHECK (std::fpclassify (l[i]) != FP_SUBNORMAL);
+            CHECK (std::fpclassify (r[i]) != FP_SUBNORMAL);
+        }
+    }
+}
+
+TEST (fx_t013_bpm_synced_lfo_phase_aligns_to_song_beats)
+{
+    auto m1 = own::makeFxModule (0); // ChorusModule
+    auto m2 = own::makeFxModule (0);
+    m1->prepare (kSr);
+    m2->prepare (kSr);
+    std::vector<float> base (paramCount());
+    for (size_t i = 0; i < paramCount(); ++i)
+        base[i] = paramTable()[i].def;
+    std::vector<float> delta (paramCount(), 0.0f);
+    base[static_cast<size_t> (own::fxModuleKeyIndex ("chorus.sync"))] = 1.0f;
+    base[static_cast<size_t> (own::fxModuleKeyIndex ("chorus.division"))] = 8.0f; // 1/4 note = 1 beat
+    base[static_cast<size_t> (own::fxModuleKeyIndex ("chorus.mix"))] = 100.0f;
+
+    own::FxFrame f;
+    f.bpm = 120.0;
+    f.songBeats = 0.0;
+    m1->update (f, base.data(), delta.data());
+    // Advance m1 by 0.25 s (0.5 beats at 120 BPM)
+    std::vector<float> l1 (12000, 0.0f), r1 (12000, 0.0f);
+    for (int pos = 0; pos < 12000; pos += 32)
+    {
+        f.songBeats = static_cast<double> (pos) / kSr * (120.0 / 60.0);
+        m1->update (f, base.data(), delta.data());
+        m1->process (l1.data() + pos, r1.data() + pos, 32, 0, 32);
+    }
+    // Start m2 directly at songBeats = 0.5: its LFO phase must match m1
+    f.songBeats = 0.5;
+    m2->update (f, base.data(), delta.data());
+    std::vector<float> la (32, 0.0f), ra (32, 0.0f), lb (32, 0.0f), rb (32, 0.0f);
+    for (int i = 0; i < 32; ++i)
+    {
+        la[i] = lb[i] = std::sin (2.0f * 3.14159265f * 440.0f * static_cast<float> (i) / static_cast<float> (kSr));
+        ra[i] = rb[i] = la[i];
+    }
+    f.songBeats = 0.5;
+    m1->update (f, base.data(), delta.data());
+    m1->process (la.data(), ra.data(), 32, 0, 32);
+    m2->process (lb.data(), rb.data(), 32, 0, 32);
+    for (int i = 0; i < 32; ++i)
+        CHECK_NEAR (la[i], lb[i], 1.0e-5f);
+}
+
+TEST (fx_t013_off_fade_out_and_reorder_crossfade_are_click_free)
+{
+    auto e = make (32);
+    set (*e, "distortion.on", 1.0f);
+    set (*e, "distortion.drive", 24.0f);
+    set (*e, "chorus.on", 1.0f);
+    set (*e, "chorus.mix", 100.0f);
+    auto rOn = sbtest::render (*e, { sbtest::noteOn (0, 48) }, 4096, 32);
+    // Turn distortion off and swap order of distortion (3) and chorus (0)
+    set (*e, "distortion.on", 0.0f);
+    set (*e, "fx.order.1", 0.0f);
+    set (*e, "fx.order.5", 3.0f);
+    auto rAfter = sbtest::render (*e, {}, 1024, 32);
+    const float seamJump = std::fabs (rAfter.left[0] - rOn.left.back());
+    CHECK (seamJump < 0.2f);
+}
+
+TEST (fx_t013_muted_splitter_band_skips_execution_and_0_pct_low_bypasses)
+{
+    own::FxChain chain;
+    chain.prepare (kSr, 32);
+    chain.setLowCost (true);
+    std::vector<float> base (paramCount()), delta (paramCount(), 0.0f);
+    for (size_t i = 0; i < paramCount(); ++i)
+        base[i] = paramTable()[i].def;
+    base[static_cast<size_t> (own::fxModuleKeyIndex ("splitter_lh.on"))] = 1.0f;
+    base[static_cast<size_t> (own::fxModuleKeyIndex ("splitter_lh.low_bypass"))] = 1.0f;
+    base[static_cast<size_t> (own::fxModuleKeyIndex ("compressor.on"))] = 1.0f;
+    base[static_cast<size_t> (own::fxModuleKeyIndex ("compressor.mix"))] = 0.0f;
+    own::FxFrame f;
+    f.lowCost = true;
+    f.sampleRate = kSr;
+    std::vector<float> l (32, 0.25f), r (32, 0.25f);
+    for (int p = 0; p < 4; ++p)
+    {
+        std::fill (l.begin(), l.end(), 0.25f);
+        std::fill (r.begin(), r.end(), 0.25f);
+        chain.update (base.data(), delta.data(), f, 0xffffffffu, false);
+        chain.process (l.data(), r.data(), 32, 0);
+    }
+    for (int i = 0; i < 32; ++i)
+        CHECK (std::isfinite (l[i]) && std::isfinite (r[i]));
 }

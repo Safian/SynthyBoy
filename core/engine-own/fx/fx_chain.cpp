@@ -218,6 +218,9 @@ void FxChain::prepare (double sampleRate, int maxBlk)
     vbase.assign (paramCount(), 0.0f);
     for (auto& m : meter) m.prepare (sr);
     for (auto& m : slotMeter) m.prepare (sr);
+    for (auto& d : dlLh) d.prepare();
+    for (auto& d : dlLmh) d.prepare();
+    for (auto& d : dlMs) d.prepare();
     reset();
 }
 
@@ -232,6 +235,7 @@ void FxChain::reset() noexcept
     for (auto& d : dlLh) { d.set (0); d.clear(); }
     for (auto& d : dlLmh) { d.set (0); d.clear(); }
     for (auto& d : dlMs) { d.set (0); d.clear(); }
+    for (int i = 0; i < 7; ++i) bandMuted[i] = prevBandMuted[i] = false;
     idleSettled = 0;
     quietRun = 0;
     derivedSettled = 0;
@@ -242,8 +246,16 @@ void FxChain::reset() noexcept
         levelGain[i] = levelGainPrev[i] = 1.0f;
         prevOn[i] = false;
         fadeIn[i] = false;
+        fadeOut[i] = false;
+        fadeOutPos[i] = fadeOutLen[i] = fadeOutRack[i] = 0;
         bypassed[i] = makeupSeen[i] = false;
         makeupNow[i] = makeupPrev[i] = 1.0f;
+    }
+    for (int r = 0; r < 10; ++r)
+    {
+        plan[r].count = pendingPlan[r].count = 0;
+        planValid[r] = false;
+        reorderState[r] = reorderPos[r] = reorderLen[r] = 0;
     }
     for (int s = 0; s < FxPool::kSlots; ++s)
     {
@@ -382,13 +394,41 @@ void FxChain::stepMakeup (float target, bool& seen, float& prev, float& now, con
     }
 }
 
+template <typename PlanT>
+static bool plansReordered (const PlanT& prev, const PlanT& next) noexcept
+{
+    int prevPos[2][16];
+    for (int p = 0; p < 2; ++p)
+        for (int i = 0; i < 16; ++i)
+            prevPos[p][i] = -1;
+    for (int i = 0; i < prev.count; ++i)
+        if (!prev.item[static_cast<size_t> (i)].bypass)
+            prevPos[prev.item[static_cast<size_t> (i)].pool ? 1 : 0][prev.item[static_cast<size_t> (i)].index] = i;
+    int lastSeen = -1;
+    int shared = 0;
+    for (int i = 0; i < next.count; ++i)
+    {
+        const auto& it = next.item[static_cast<size_t> (i)];
+        if (it.bypass)
+            continue;
+        const int p = prevPos[it.pool ? 1 : 0][it.index];
+        if (p < 0)
+            continue;
+        ++shared;
+        if (p < lastSeen && shared >= 2)
+            return true;
+        lastSeen = p;
+    }
+    return false;
+}
+
 void FxChain::buildPlan (const float*) noexcept
 {
-    for (auto& p : plan)
+    for (auto& p : pendingPlan)
         p.count = 0;
     auto add = [&] (int rack, bool isPool, int index, int key, bool bypass = false)
     {
-        Plan& p = plan[static_cast<size_t> (rack)];
+        Plan& p = pendingPlan[static_cast<size_t> (rack)];
         if (p.count >= 32)
             return;
         Item it { isPool, index, key, bypass };
@@ -411,6 +451,8 @@ void FxChain::buildPlan (const float*) noexcept
         const int m = order[pos];
         if (on[m])
             add (moduleRack[m], false, m, fxModuleSortKey (pos));
+        else if (fadeOut[m])
+            add (fadeOutRack[m], false, m, fxModuleSortKey (pos));
         else if (bypassed[m])
             add (moduleRack[m], false, m, fxModuleSortKey (pos), true); // the gain of the bypassed effect, at its place in the chain
     }
@@ -548,25 +590,56 @@ void FxChain::update (const float* base, const float* delta, const FxFrame& fram
             makeupPrev[m] = makeupNow[m] = 1.0f;
         }
     }
-    // modules: configure the ones that are on (a module that was off starts clean and fades in over one period)
+    // modules: configure the ones that are on (a module that was off starts clean and fades in over one period; turning off fades out over 10 ms)
     FxFrame modFrame = frame;
     modFrame.sampleRate = sr;
     for (int m = 0; m < kNumFxModules; ++m)
     {
         if (on[m])
         {
-            if (!prevOn[m])
+            if (!prevOn[m] && !fadeOut[m])
             {
                 inst[m]->reset();
                 inst[m]->clearLevel();
                 fadeIn[m] = true;
             }
+            fadeOut[m] = false;
+            fadeOutRack[m] = moduleRack[m];
             inst[m]->update (modFrame, base, delta);
         }
+        else if (prevOn[m] && !frame.noSmoothing)
+        {
+            fadeOut[m] = true;
+            fadeOutPos[m] = 0;
+            fadeOutLen[m] = std::max (1, static_cast<int> (sr * 0.01));
+            fadeIn[m] = false;
+            inst[m]->update (modFrame, base, delta);
+        }
+        else if (fadeOut[m])
+        {
+            inst[m]->update (modFrame, base, delta);
+        }
+        if (fadeOut[m])
+            active = true;
         prevOn[m] = on[m];
     }
     for (int m = 13; m < 16; ++m)
+    {
+        if (on[m])
+        {
+            fadeOut[m] = false;
+            fadeOutRack[m] = moduleRack[m];
+        }
+        else if (prevOn[m] && !frame.noSmoothing)
+        {
+            fadeOut[m] = true;
+            fadeOutPos[m] = 0;
+            fadeOutLen[m] = std::max (1, static_cast<int> (sr * 0.01));
+        }
+        if (fadeOut[m])
+            active = true;
         prevOn[m] = on[m];
+    }
     // the pool
     if (pool != nullptr)
         for (int s = 0; s < FxPool::kSlots; ++s)
@@ -583,7 +656,13 @@ void FxChain::update (const float* base, const float* delta, const FxFrame& fram
         p.lowBypass = base[f.lhLow] >= 0.5f;
         p.highBypass = base[f.lhHigh] >= 0.5f;
         splitLh.setParams (p);
+        prevBandMuted[0] = bandMuted[0]; prevBandMuted[1] = bandMuted[1];
+        bandMuted[0] = p.lowBypass; bandMuted[1] = p.highBypass;
+        if (prevBandMuted[0] && !bandMuted[0]) dlLh[0].clear();
+        if (prevBandMuted[1] && !bandMuted[1]) dlLh[1].clear();
     }
+    else
+        bandMuted[0] = bandMuted[1] = prevBandMuted[0] = prevBandMuted[1] = false;
     if (on[14])
     {
         fx::SplitterLMH::Params p;
@@ -594,7 +673,14 @@ void FxChain::update (const float* base, const float* delta, const FxFrame& fram
         p.midBypass = base[f.lmhMid] >= 0.5f;
         p.highBypass = base[f.lmhHigh] >= 0.5f;
         splitLmh.setParams (p);
+        prevBandMuted[2] = bandMuted[2]; prevBandMuted[3] = bandMuted[3]; prevBandMuted[4] = bandMuted[4];
+        bandMuted[2] = p.lowBypass; bandMuted[3] = p.midBypass; bandMuted[4] = p.highBypass;
+        if (prevBandMuted[2] && !bandMuted[2]) dlLmh[0].clear();
+        if (prevBandMuted[3] && !bandMuted[3]) dlLmh[1].clear();
+        if (prevBandMuted[4] && !bandMuted[4]) dlLmh[2].clear();
     }
+    else
+        bandMuted[2] = bandMuted[3] = bandMuted[4] = prevBandMuted[2] = prevBandMuted[3] = prevBandMuted[4] = false;
     if (on[15])
     {
         fx::SplitterMS::Params p;
@@ -602,8 +688,38 @@ void FxChain::update (const float* base, const float* delta, const FxFrame& fram
         p.midBypass = base[f.msMid] >= 0.5f;
         p.sideBypass = base[f.msSide] >= 0.5f;
         splitMs.setParams (p);
+        prevBandMuted[5] = bandMuted[5]; prevBandMuted[6] = bandMuted[6];
+        bandMuted[5] = p.midBypass; bandMuted[6] = p.sideBypass;
+        if (prevBandMuted[5] && !bandMuted[5]) dlMs[0].clear();
+        if (prevBandMuted[6] && !bandMuted[6]) dlMs[1].clear();
     }
+    else
+        bandMuted[5] = bandMuted[6] = prevBandMuted[5] = prevBandMuted[6] = false;
     buildPlan (base);
+    for (int r = 0; r < 10; ++r)
+    {
+        if (!planValid[r] || frame.noSmoothing)
+        {
+            plan[r] = pendingPlan[r];
+            planValid[r] = true;
+            reorderState[r] = 0;
+        }
+        else if (reorderState[r] == 0)
+        {
+            if (plansReordered (plan[r], pendingPlan[r]))
+            {
+                reorderState[r] = 1;
+                reorderPos[r] = 0;
+                reorderLen[r] = std::max (1, static_cast<int> (sr * 0.005));
+            }
+            else
+                plan[r] = pendingPlan[r];
+        }
+        else if (reorderState[r] == 2)
+            plan[r] = pendingPlan[r];
+        if (reorderState[r] != 0)
+            active = true;
+    }
     {
         const int l0 = rackLatency (3, false), l1 = rackLatency (4, false), mx = std::max (l0, l1);
         dlLh[0].set (mx - l0);
@@ -622,17 +738,17 @@ void FxChain::update (const float* base, const float* delta, const FxFrame& fram
         dlMs[1].set (mx - l1);
     }
     {
-        // the longest gap between two echoes: a delay (4 s, times the offset up to 4) or a pool slot that may hold one; everything else repeats within a second
-        bool echoes = on[2];
-        if (pool != nullptr)
-            for (int s = 0; s < FxPool::kSlots && !echoes; ++s)
-                echoes = slotMine[s] && pool->slot (s).running != nullptr;
-        holdSamples = static_cast<int> ((echoes ? 20.0 : 1.0) * sr);
+        // uniform 20 s tail hold before tier-low idle skip (covers long delays, reverbs, IRs, and high-feedback tails)
+        holdSamples = static_cast<int> (20.0 * sr);
     }
     idleSettled = (inputsSame && !active) ? idleSettled + 1 : 0;
     // the derivation is settled once it ran twice in a row on the same inputs with nothing in the state that moves on its own: no bypassed module (its makeup follows the program), no
     // slot that has a type, runs, fades or holds a makeup, no splitter on (its bands' racks and delays)
     bool busy = on[13] || on[14] || on[15];
+    for (int m = 0; m < 16 && !busy; ++m)
+        busy = fadeOut[m];
+    for (int r = 0; r < 10 && !busy; ++r)
+        busy = reorderState[r] != 0;
     for (int m = 0; m < kNumFxModules && !busy; ++m)
         busy = bypassed[m] || makeupSeen[m];
     if (pool != nullptr)
@@ -712,6 +828,23 @@ void FxChain::runModule (int m, float* l, float* r, int n, int t0, int depth) no
             if (t0 + n >= period)
                 fadeIn[m] = false;
         }
+        else if (fadeOut[m])
+        {
+            float dl[kControlPeriod], dr[kControlPeriod];
+            std::copy (l, l + n, dl);
+            std::copy (r, r + n, dr);
+            inst[m]->process (l, r, n, t0, period);
+            const float inv = 1.0f / static_cast<float> (fadeOutLen[m]);
+            for (int i = 0; i < n; ++i)
+            {
+                const float t = clamp01 (static_cast<float> (fadeOutPos[m] + i + 1) * inv);
+                l[i] = l[i] * (1.0f - t) + dl[i] * t;
+                r[i] = r[i] * (1.0f - t) + dr[i] * t;
+            }
+            fadeOutPos[m] += n;
+            if (fadeOutPos[m] >= fadeOutLen[m])
+                fadeOut[m] = false;
+        }
         else
             inst[m]->process (l, r, n, t0, period);
         if (!finiteBlock (l, r, n))
@@ -723,16 +856,32 @@ void FxChain::runModule (int m, float* l, float* r, int n, int t0, int depth) no
         return;
     }
     SB_SECTION (sections::fxSplitters);
+    float splitDryL[kControlPeriod], splitDryR[kControlPeriod];
+    if (fadeOut[m])
+    {
+        std::copy (l, l + n, splitDryL);
+        std::copy (r, r + n, splitDryR);
+    }
+    auto runBand = [&] (int muteIdx, int rack, float* bl, float* br, IntDelay& dl) noexcept
+    {
+        if (bandMuted[muteIdx] && prevBandMuted[muteIdx])
+        {
+            std::fill (bl, bl + n, 0.0f);
+            std::fill (br, br + n, 0.0f);
+            idleRack (rack, n, depth + 1);
+            return;
+        }
+        runRack (rack, bl, br, n, t0, depth + 1);
+        dl.process (bl, br, n);
+    };
     switch (m)
     {
         case 13: // splitter L/H: the bands run through their racks (3 low, 4 high) and are summed again
         {
             float bl[2][kControlPeriod], br[2][kControlPeriod];
             splitLh.split (l, r, bl[0], br[0], bl[1], br[1], n);
-            runRack (3, bl[0], br[0], n, t0, depth + 1);
-            runRack (4, bl[1], br[1], n, t0, depth + 1);
-            dlLh[0].process (bl[0], br[0], n);
-            dlLh[1].process (bl[1], br[1], n);
+            runBand (0, 3, bl[0], br[0], dlLh[0]);
+            runBand (1, 4, bl[1], br[1], dlLh[1]);
             splitLh.merge (bl[0], br[0], bl[1], br[1], l, r, n);
             break;
         }
@@ -740,12 +889,9 @@ void FxChain::runModule (int m, float* l, float* r, int n, int t0, int depth) no
         {
             float bl[3][kControlPeriod], br[3][kControlPeriod];
             splitLmh.split (l, r, bl[0], br[0], bl[1], br[1], bl[2], br[2], n);
-            runRack (5, bl[0], br[0], n, t0, depth + 1);
-            runRack (6, bl[1], br[1], n, t0, depth + 1);
-            runRack (7, bl[2], br[2], n, t0, depth + 1);
-            dlLmh[0].process (bl[0], br[0], n);
-            dlLmh[1].process (bl[1], br[1], n);
-            dlLmh[2].process (bl[2], br[2], n);
+            runBand (2, 5, bl[0], br[0], dlLmh[0]);
+            runBand (3, 6, bl[1], br[1], dlLmh[1]);
+            runBand (4, 7, bl[2], br[2], dlLmh[2]);
             splitLmh.merge (bl[0], br[0], bl[1], br[1], bl[2], br[2], l, r, n);
             break;
         }
@@ -753,10 +899,8 @@ void FxChain::runModule (int m, float* l, float* r, int n, int t0, int depth) no
         {
             float bl[2][kControlPeriod], br[2][kControlPeriod];
             splitMs.split (l, r, bl[0], br[0], bl[1], br[1], n);
-            runRack (8, bl[0], br[0], n, t0, depth + 1);
-            runRack (9, bl[1], br[1], n, t0, depth + 1);
-            dlMs[0].process (bl[0], br[0], n);
-            dlMs[1].process (bl[1], br[1], n);
+            runBand (5, 8, bl[0], br[0], dlMs[0]);
+            runBand (6, 9, bl[1], br[1], dlMs[1]);
             splitMs.merge (bl[0], br[0], bl[1], br[1], l, r, n);
             break;
         }
@@ -783,6 +927,19 @@ void FxChain::runModule (int m, float* l, float* r, int n, int t0, int depth) no
                 r[i] *= g;
             }
         }
+    }
+    if (fadeOut[m])
+    {
+        const float inv = 1.0f / static_cast<float> (fadeOutLen[m]);
+        for (int i = 0; i < n; ++i)
+        {
+            const float t = clamp01 (static_cast<float> (fadeOutPos[m] + i + 1) * inv);
+            l[i] = l[i] * (1.0f - t) + splitDryL[i] * t;
+            r[i] = r[i] * (1.0f - t) + splitDryR[i] * t;
+        }
+        fadeOutPos[m] += n;
+        if (fadeOutPos[m] >= fadeOutLen[m])
+            fadeOut[m] = false;
     }
 }
 
@@ -899,6 +1056,39 @@ void FxChain::runRack (int rack, float* l, float* r, int n, int t0, int depth) n
         else
             runModule (it.index, l, r, n, t0, depth);
     }
+    const int rState = reorderState[rack];
+    if (rState != 0)
+    {
+        const float inv = 1.0f / static_cast<float> (reorderLen[rack]);
+        if (rState == 1)
+        {
+            for (int i = 0; i < n; ++i)
+            {
+                const float g = 1.0f - clamp01 (static_cast<float> (reorderPos[rack] + i + 1) * inv);
+                l[i] *= g;
+                r[i] *= g;
+            }
+            reorderPos[rack] += n;
+            if (reorderPos[rack] >= reorderLen[rack])
+            {
+                plan[rack] = pendingPlan[rack];
+                reorderState[rack] = 2;
+                reorderPos[rack] = 0;
+            }
+        }
+        else
+        {
+            for (int i = 0; i < n; ++i)
+            {
+                const float g = clamp01 (static_cast<float> (reorderPos[rack] + i + 1) * inv);
+                l[i] *= g;
+                r[i] *= g;
+            }
+            reorderPos[rack] += n;
+            if (reorderPos[rack] >= reorderLen[rack])
+                reorderState[rack] = 0;
+        }
+    }
 }
 
 void FxChain::idleRack (int rack, int n, int depth) noexcept
@@ -937,9 +1127,11 @@ void FxChain::process (float* l, float* r, int n, int t0) noexcept
         return;
     }
     const float peakIn = peak::peakAbsPair (l, r, n);
-    bool settling = false; // a crossfade of a slot or a fade in of a module in progress needs every block
+    bool settling = false; // a crossfade of a slot or a fade in/out or reorder of a module in progress needs every block
     for (int m = 0; m < 16 && !settling; ++m)
-        settling = fadeIn[m];
+        settling = fadeIn[m] || fadeOut[m];
+    for (int r = 0; r < 10 && !settling; ++r)
+        settling = reorderState[r] != 0;
     if (pool != nullptr)
         for (int s = 0; s < FxPool::kSlots && !settling; ++s)
             settling = slotMine[s] && pool->slot (s).fading;

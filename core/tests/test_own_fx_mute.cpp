@@ -346,9 +346,10 @@ TEST (a_mix_that_is_modulated_or_not_reported_or_a_switched_off_rule_never_skips
         CHECK (same);
         CHECK_EQ (skipped, 0);
     }
-    // the compressor (a module with latency that does not report its mix) is never skipped
+    // the compressor in Limit mode (a module with look-ahead latency) is never skipped
     const Case comp { 1, "compressor", "compressor.mix", 1.0f };
     Rig r (comp, true, 0.0f);
+    r.base[static_cast<size_t> (fxModuleKeyIndex ("compressor.limit"))] = 1.0f;
     int skipped = 0;
     for (int p = 0; p < 200; ++p)
     {

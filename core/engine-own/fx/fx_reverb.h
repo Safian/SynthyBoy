@@ -139,8 +139,16 @@ public:
         coreValid = false;
         phase = 0.0f;
         pdCur = -1.0f;
+        mixDryRamp.reset();
+        mixWetRamp.reset();
     }
-    void set (const Params& np) noexcept { p = np; }
+    void set (const Params& np) noexcept
+    {
+        p = np;
+        const MixGains mg (p.mix);
+        mixDryRamp.set (mg.dry);
+        mixWetRamp.set (mg.wet);
+    }
     /** Advances the phase of the tail's modulation by n samples without processing (the module is skipped): the same steps as the sample loops take. */
     void idle (int n) noexcept
     {
@@ -152,9 +160,11 @@ public:
         }
     }
 
-    void process (float* l, float* r, int n) noexcept
+    void process (float* l, float* r, int n, int t0 = 0, int period = 0) noexcept
     {
         const MixGains mg (p.mix);
+        const bool rampMix = mixDryRamp.active (period) || mixWetRamp.active (period);
+        const float invP = 1.0f / static_cast<float> (std::max (period, 1));
         const float sr = static_cast<float> (sampleRate);
         const float pdTarget = std::clamp (p.predelay, 0.0f, 0.3f) * sr;
         if (pdCur < 0.0f)
@@ -246,8 +256,10 @@ public:
             pre[0].push (xl);
             pre[1].push (xr);
             const float ol = usePd ? pre[0].readCubicAt (pdTap) : xl, orr = usePd ? pre[1].readCubicAt (pdTap) : xr;
-            l[i] = mg.apply (in[0], ol);
-            r[i] = mg.apply (in[1], orr);
+            const float dryG = rampMix ? mixDryRamp.at (t0, i, invP) : mg.dry;
+            const float wetG = rampMix ? mixWetRamp.at (t0, i, invP) : mg.wet;
+            l[i] = in[0] * dryG + ol * wetG;
+            r[i] = in[1] * dryG + orr * wetG;
         }
     }
 
@@ -798,6 +810,7 @@ private:
     DelayLine vComb[2][8];
     DampStage vDamp[2][8];
     float vLp[2] = {};
+    ControlRamp mixDryRamp, mixWetRamp;
 };
 } // namespace own
 } // namespace synthyboy

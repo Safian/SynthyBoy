@@ -87,6 +87,7 @@ public:
     {
         sampleRate_ = sampleRate;
     }
+    void prepare (double sampleRate, int) { prepare (sampleRate); }
     void setSampleRate (double sampleRate) noexcept { sampleRate_ = sampleRate; }
     virtual void reset() noexcept = 0;
     /** Reads the keys once per control period. */
@@ -155,7 +156,7 @@ public:
         }
         // Muted: the mix (after its modulation) is exactly 0 in this control period and was in the one before, so nothing of the module reaches its output in this period
         // (every module that reports its mix applies it as one value per period, dry * 1 + wet * 0). Only for a module without latency (a skipped lookahead would move the dry signal).
-        muted = f.muteSkip && mixNow == 0.0f && mixBefore == 0.0f && latency() == 0;
+        muted = (f.muteSkip || f.lowCost) && mixNow == 0.0f && mixBefore == 0.0f && latency() == 0;
         if (muted && !clean)
         {
             // its state still holds a tail: it is flushed, run on silence with the mix opened so that the tail can be watched (process ()); the keys are read once more for that

@@ -132,6 +132,38 @@ float lfoRate (const float* base, const float* delta, int rateIdx, int syncIdx, 
     return sync == 2 ? r * (1.0f / 1.5f) : (sync == 3 ? r * 1.5f : r);
 }
 
+/** Aligns an LFO phase (in cycles [0, 1)) to the host song position when sync != 0 and transport/sync changed. */
+struct LfoSyncAlign
+{
+    bool prevSync = false;
+    int prevDiv = -1;
+    double prevBeats = -1.0;
+
+    void reset() noexcept { prevSync = false; prevDiv = -1; prevBeats = -1.0; }
+
+    template <typename Fx>
+    void apply (Fx& fx, const float* base, int syncIdx, int divIdx, double songBeats) noexcept
+    {
+        const int sync = choice (base, syncIdx);
+        if (sync == 0)
+        {
+            prevSync = false;
+            return;
+        }
+        const int div = std::clamp (choice (base, divIdx), 0, 12);
+        if (!prevSync || div != prevDiv || songBeats != prevBeats)
+        {
+            const double invBeats = static_cast<double> (kInvDivisionBeats[div]);
+            const double cyclesPerBeat = sync == 2 ? invBeats * (1.0 / 1.5) : (sync == 3 ? invBeats * 1.5 : invBeats);
+            const double cyc = songBeats * cyclesPerBeat;
+            fx.setPhase (static_cast<float> (cyc - std::floor (cyc)));
+            prevSync = true;
+            prevDiv = div;
+            prevBeats = songBeats;
+        }
+    }
+};
+
 // ---------------------------------------------------------------------------------------------------------------------------------- chorus
 class ChorusModule final : public FxModule
 {
@@ -144,12 +176,13 @@ public:
     }
     int moduleIndex() const noexcept override { return 0; }
     void prepare (double sr) override { fx.prepare (sr); }
-    void reset() noexcept override { fx.reset(); }
+    void reset() noexcept override { fx.reset(); syncAlign.reset(); }
     void configure (const FxFrame& f, const float* b, const float* d) noexcept override
     {
         Chorus::Params p;
         p.mix = wetMix (clamp01 (pct (b, d, mix)));
         p.rate = lfoRate (b, d, rate, sync, division, f.bpm);
+        syncAlign.apply (fx, b, sync, division, f.songBeats);
         p.depth = clamp01 (pct (b, d, depth));
         p.feedback = pct (b, d, feedback);
         p.delay1 = V (b, d, d1) * 0.001f;
@@ -162,10 +195,11 @@ public:
         fx.set (p);
     }
     void idleAdvance (int n) noexcept override { fx.idle (n); }
-    void run (float* l, float* r, int n) noexcept override { fx.process (l, r, n); }
+    void run (float* l, float* r, int n) noexcept override { fx.process (l, r, n, callOffset(), callPeriod()); }
 
 private:
     Chorus fx;
+    LfoSyncAlign syncAlign;
     int mix, rate, sync, division, depth, feedback, d1, d2, voices, cutoff, spread;
 };
 
@@ -195,7 +229,7 @@ public:
     void configure (const FxFrame& f, const float* b, const float* d) noexcept override
     {
         Compressor::Params p;
-        p.mix = clamp01 (pct (b, d, mix));
+        p.mix = wetMix (clamp01 (pct (b, d, mix)));
         p.attack = clamp01 (pct (b, d, attack));
         p.release = clamp01 (pct (b, d, release));
         p.bands = choice (b, bands);
@@ -214,7 +248,7 @@ public:
         fx.set (p);
         reported = limitComp < 0 || b[limitComp] >= 0.5f;
     }
-    void run (float* l, float* r, int n) noexcept override { fx.process (l, r, n); }
+    void run (float* l, float* r, int n) noexcept override { fx.process (l, r, n, callOffset(), callPeriod()); }
     int latency() const noexcept override { return fx.latencySamples(); }
     bool latencyReported() const noexcept override { return reported; }
 
@@ -265,7 +299,7 @@ public:
         p.hq = hq >= 0 && b[hq] >= 0.5f;
         fx.set (p);
     }
-    void run (float* l, float* r, int n) noexcept override { fx.process (l, r, n); }
+    void run (float* l, float* r, int n) noexcept override { fx.process (l, r, n, callOffset(), callPeriod()); }
 
 private:
     Delay fx;
@@ -422,25 +456,36 @@ public:
         s.var = pct (b, d, var);
         fx.set (s);
         wetGain = wetMix (clamp01 (pct (b, d, mix)));
+        wetGainRamp.set (wetGain);
     }
     void run (float* l, float* r, int n) noexcept override
     {
         float wl[kControlPeriod], wr[kControlPeriod];
         const int t0Base = callOffset();
+        const int period = callPeriod();
+        const bool rampMix = wetGainRamp.active (period);
+        const float invP = 1.0f / static_cast<float> (std::max (period, 1));
         for (int pos = 0; pos < n;)
         {
             const int chunk = std::min (n - pos, kControlPeriod);
             fx.process (l + pos, r + pos, wl, wr, chunk, (t0Base + pos) % kControlPeriod);
-            if (wetGain == 1.0f)
+            if (!rampMix && wetGain == 1.0f)
             {
                 std::copy (wl, wl + chunk, l + pos);
                 std::copy (wr, wr + chunk, r + pos);
             }
-            else
+            else if (!rampMix)
                 for (int i = 0; i < chunk; ++i) // the filters mix linearly (document 06, 1)
                 {
                     l[pos + i] = l[pos + i] + (wl[i] - l[pos + i]) * wetGain;
                     r[pos + i] = r[pos + i] + (wr[i] - r[pos + i]) * wetGain;
+                }
+            else
+                for (int i = 0; i < chunk; ++i)
+                {
+                    const float w = wetGainRamp.at (t0Base + pos, i, invP);
+                    l[pos + i] = l[pos + i] + (wl[i] - l[pos + i]) * w;
+                    r[pos + i] = r[pos + i] + (wr[i] - r[pos + i]) * w;
                 }
             pos += chunk;
         }
@@ -449,6 +494,7 @@ public:
 private:
     FilterUnit fx;
     float wetGain = 1.0f;
+    ControlRamp wetGainRamp;
     int model, style, cutoff, res, drive, blend, mix, var, keytrack, pan, combOffset, formantX, formantY, formantRes, formantSpread, formantTranspose, cleanMode;
 };
 
@@ -463,20 +509,21 @@ public:
     }
     int moduleIndex() const noexcept override { return 6; }
     void prepare (double sr) override { fx.prepare (sr); }
-    void reset() noexcept override { fx.reset(); }
+    void reset() noexcept override { fx.reset(); syncAlign.reset(); }
     void configure (const FxFrame& f, const float* b, const float* d) noexcept override
     {
         Flanger::Params p;
         p.mix = wetMix (clamp01 (pct (b, d, mix)));
         p.feedback = pct (b, d, feedback);
         p.rate = lfoRate (b, d, rate, sync, division, f.bpm);
+        syncAlign.apply (fx, b, sync, division, f.songBeats);
         p.depth = clamp01 (pct (b, d, depth));
         p.centerHz = V (b, d, center);
         p.phaseOffset = V (b, d, phase) / 360.0f;
         fx.set (p);
     }
     void idleAdvance (int n) noexcept override { fx.idle (n); }
-    void run (float* l, float* r, int n) noexcept override { fx.process (l, r, n); }
+    void run (float* l, float* r, int n) noexcept override { fx.process (l, r, n, callOffset(), callPeriod()); }
     bool hasMakeup() const noexcept override { return true; }
     float makeupPower (const FxFrame&, const float* b, const float* d, const makeup::ProgramDesc& program) noexcept override
     {
@@ -492,6 +539,7 @@ public:
 
 private:
     Flanger fx;
+    LfoSyncAlign syncAlign;
     MakeupCache<2> cache;
     makeup::BandGains gains {};
     int mix, feedback, rate, sync, division, depth, center, phase;
@@ -508,13 +556,14 @@ public:
     }
     int moduleIndex() const noexcept override { return 7; }
     void prepare (double sr) override { fx.prepare (sr); }
-    void reset() noexcept override { fx.reset(); }
+    void reset() noexcept override { fx.reset(); syncAlign.reset(); }
     void configure (const FxFrame& f, const float* b, const float* d) noexcept override
     {
         Phaser::Params p;
         p.mix = wetMix (clamp01 (pct (b, d, mix)));
         p.feedback = pct (b, d, feedback);
         p.rate = lfoRate (b, d, rate, sync, division, f.bpm);
+        syncAlign.apply (fx, b, sync, division, f.songBeats);
         p.depthSemis = V (b, d, depth);
         p.centerHz = V (b, d, center);
         p.blend = clamp01 (pct (b, d, blend));
@@ -524,10 +573,11 @@ public:
         fx.set (p);
     }
     void idleAdvance (int n) noexcept override { fx.idle (n); }
-    void run (float* l, float* r, int n) noexcept override { fx.process (l, r, n); }
+    void run (float* l, float* r, int n) noexcept override { fx.process (l, r, n, callOffset(), callPeriod()); }
 
 private:
     Phaser fx;
+    LfoSyncAlign syncAlign;
     int mix, feedback, rate, sync, division, depth, center, blend, phase, depth2;
 };
 
@@ -571,7 +621,7 @@ public:
         p.feedback = feedback >= 0 ? clamp01 (pct (b, d, feedback)) : 0.5f;
         fx.set (p);
     }
-    void run (float* l, float* r, int n) noexcept override { fx.process (l, r, n); }
+    void run (float* l, float* r, int n) noexcept override { fx.process (l, r, n, callOffset(), callPeriod()); }
     bool hasMakeup() const noexcept override { return true; }
     float makeupPower (const FxFrame&, const float* b, const float* d, const makeup::ProgramDesc& program) noexcept override
     {
@@ -626,9 +676,13 @@ public:
         p.hyperRate = V (b, d, rate);
         p.hyperUnison = choice (b, unison);
         p.hyperDetune = clamp01 (pct (b, d, detune));
-        p.hyperMix = clamp01 (pct (b, d, mix));
+        const float hm = clamp01 (pct (b, d, mix));
         p.dimSize = clamp01 (pct (b, d, dimSize));
-        p.dimMix = clamp01 (pct (b, d, dimMix));
+        const float dm = clamp01 (pct (b, d, dimMix));
+        const float wm = wetMix (std::max (hm, dm));
+        const bool forceProbe = (wm == 1.0f && hm == 0.0f && dm == 0.0f);
+        p.hyperMix = forceProbe ? 1.0f : hm;
+        p.dimMix = forceProbe ? 1.0f : dm;
         p.levelDb = 0.0f; // the module applies the level
         fx.setParams (p);
     }
@@ -681,7 +735,7 @@ public:
         p.monoBassFreq = V (b, d, monoFreq);
         p.width = pct (b, d, width);
         p.pan = pct (b, d, pan);
-        p.mix = clamp01 (pct (b, d, mix));
+        p.mix = wetMix (clamp01 (pct (b, d, mix)));
         p.levelDb = 0.0f;
         fx.setParams (p);
     }
@@ -733,7 +787,7 @@ public:
         p.feedback = clamp01 (pct (b, d, feed)) * 0.95f;
         p.balance = std::clamp (pct (b, d, balance), -1.0f, 1.0f);
         p.blur = clamp01 (pct (b, d, blur));
-        p.mix = clamp01 (pct (b, d, mix));
+        p.mix = wetMix (clamp01 (pct (b, d, mix)));
         p.level = 0.0f;
         fx.params = p;
     }
@@ -816,12 +870,15 @@ public:
         const bool haveIr = ir >= 0 && b[ir] >= 0.5f && f.content != nullptr && f.content->impulse != nullptr;
         present = haveIr;
         if (!haveIr)
+        {
+            wetMix (0.0f);
             return;
+        }
         Key k;
         makeKey (f, b, d, k);
         // live parameters
         live.tone = std::clamp (pct (b, d, tone), -1.0f, 1.0f);
-        live.mix = clamp01 (pct (b, d, mix));
+        live.mix = wetMix (clamp01 (pct (b, d, mix)));
         const int s = choice (b, sync);
         live.bpm = s != 0;
         live.tempoBpm = f.bpm;
