@@ -656,8 +656,8 @@
     },
     {
       "path": "Pad/parallel_dusk_pad.sbpreset",
-      "sha256": "6680b08f382d133da47dec27f6af8bf26244429f2adbcbfa7c1fb020505cd18d",
-      "size": 54046
+      "sha256": "61cf4d418b72c54851e16be491b8817925b97a64a24f4348f7ed7e2882483098",
+      "size": 54039
     },
     {
       "path": "Pad/brass_swell_ensemble.sbpreset",
@@ -686,8 +686,8 @@
     },
     {
       "path": "FX/breath_of_machines.sbpreset",
-      "sha256": "d4d7c3f37746de6964fca2bc7bb6550d8ead0f73bd79d71bfdcebdb6128cf68d",
-      "size": 54051
+      "sha256": "49496a3d2d903613e04db4e70dd2e24c50aa0c051a4d894606a1a54ebc60dfcb",
+      "size": 54041
     },
     {
       "path": "Pad/chord_cloud_pad.sbpreset",
@@ -711,8 +711,8 @@
     },
     {
       "path": "Pluck/stutter_grain_kit.sbpreset",
-      "sha256": "35437a974ab8b5029dc791b5fb2f49ac747152fafdfc3b1e17c1d454517426bf",
-      "size": 54366
+      "sha256": "83f58ad86090e9d01a3beaecc5b2041119feff32e3267892b35074540c162f88",
+      "size": 54356
     },
     {
       "path": "FX/rising_grain_riser.sbpreset",
@@ -721,18 +721,18 @@
     },
     {
       "path": "Pluck/nylon_zone_pluck.sbpreset",
-      "sha256": "29606c55bc58c005c50e7d968789d7dc94bce340584a393fe5800e915ab54ec4",
-      "size": 54410
+      "sha256": "ca15665a615dd93987f7ba4a39f60edbad1ba2780ed4df0f284bf69663fd599c",
+      "size": 54402
     },
     {
       "path": "Keys/marimba_layer_keys.sbpreset",
-      "sha256": "8198352ed24787b01fd00c6951869ddcf255ddcdf86a462f89150b2f48910dd9",
-      "size": 54517
+      "sha256": "98718a42c7da7a162ae1ea421737b6e98f74ee692246b5af0823e6e29d0e9f3f",
+      "size": 54511
     },
     {
       "path": "Keys/glass_zone_bells.sbpreset",
-      "sha256": "7e52deb27ec4dd491fc4253bac3f3403b330e3c7147307724cb503e99a976b39",
-      "size": 54465
+      "sha256": "19e06750a096e69f6b40bdcceddff2ccb3d0e6982fb2f4d2e19f4e6a9abcc172",
+      "size": 54456
     },
     {
       "path": "Keys/dusty_rhodes_keys.sbpreset",
@@ -746,8 +746,8 @@
     },
     {
       "path": "Keys/breakbeat_slice_keys.sbpreset",
-      "sha256": "f6ed2d503103fff73742830d282e5113977769bdfa2c7da72519a39bc76d70e2",
-      "size": 54709
+      "sha256": "0dadb83b0ee43784f951ff3d04fe18810c848406431c97ba7ad8f5ceec9d2593",
+      "size": 54701
     },
     {
       "path": "Pad/bowed_mpe_strings.sbpreset",
