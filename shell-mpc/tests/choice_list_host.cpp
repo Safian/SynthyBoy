@@ -153,8 +153,8 @@ int main()
         check (port.take() == -1, "slot 7 was taken at 2000 (then replaced): its own window still drops it");
         port.post (7, 2300.0);
         check (port.take() == 7, "slot 7 after its own window is a new request");
-        port.post (-1, 2968.0);
-        port.post (cl::kSlots, 2968.0);
+        port.post (-1, 12968.0);
+        port.post (cl::kSlots, 12968.0);
         check (port.take() == -1, "slots out of range are ignored");
         port.post (3, 3968.0);
         port.clear();
@@ -268,6 +268,30 @@ int main()
         // Choose None on page 1 -> yields index 0 and keeps list open with row 0 marked current
         check (session->previous() && session->first() == 0, "back to Level 1 page 1");
         check (session->choose (0, val) && val == 0.0f && session->isOpen() && session->rowIsCurrent (0), "choosing None yields 0, keeps open and marks row 0 current");
+
+        // T-004: the header of a deeper level and row 1 of a flat page sit in the same place, so a level change publishes in an order in which they never show together:
+        // entering the deeper level hides the rows first (cells, then the state flag), leaving it hides the header first (state flag, then the cells)
+        {
+            std::string order;
+            auto setText = [] (const nu::nativetext::ListPage*) {};
+            auto setState = [&] (const nu::liststate::State&) { order += 'S'; };
+            auto setCells = [&] (int, const nu::FxCell*) { order += 'C'; };
+            check (session->open (warpSlot, 0), "reopen for the publish order");
+            session->publishSession (setText, setState, setCells);   // top level: state, then cells
+            check (order == "SC", "a flat level publishes the state flag, then the cells");
+            order.clear();
+            float v = 0.0f;
+            session->choose (1, v);   // enter Sync + Shape
+            session->publishSession (setText, setState, setCells);
+            check (order == "CS", "entering a deeper level publishes the cells (rows hidden) before the state flag that shows the header");
+            order.clear();
+            session->publishSession (setText, setState, setCells);
+            check (order == "SC", "staying on the deeper level keeps the usual order");
+            order.clear();
+            session->up();
+            session->publishSession (setText, setState, setCells);
+            check (order == "SC", "leaving the deeper level publishes the state flag (header hidden) before the cells that show row 1");
+        }
 
         // Choose an entry from Sync + Shape (row 1: entries 1, 11, 2, 3, 5, 6, 18, 19)
         check (session->open (warpSlot, 0), "reopen at None");
@@ -516,9 +540,10 @@ int main()
         const int warp1Slot = cl::slotOfHandle (2980);
         const int warp2DetailSlot = cl::slotOfHandle (3410);
 
+        double fakeNow = 5.0e6;   // a clock the test moves by 400 ms a tick: a gesture inside the opening guard (kDebounceMs) of the opening is the opening tap's second press and is ignored
         auto runDisplayTick = [&]
         {
-            plugin->choiceListPoll (&effect);
+            plugin->choiceListPoll (&effect, fakeNow += 400.0);
             plugin->nativeUiPoll (&effect);
             plugin->uiPoll (&effect);
         };
@@ -601,35 +626,49 @@ int main()
             pluginDispatcher (&effect, effGetParamName, 2687 + nu::kChoiceListOpen, 0, name, 0);
             check (std::strcmp (name, "Select") == 0, "the name of Choice List Open is fixed");
         }
-        fastTapAt (modRow (1), 1050.0);   // enter Sync + Shape
-        fastTapAt (modRow (1), 1100.0);   // Sync (1): the first item, below the back arrow row
+        fastTapAt (modRow (1), 1400.0);   // enter Sync + Shape
+        fastTapAt (modRow (1), 1800.0);   // Sync (1): the first item, below the back arrow row
         check (plugin->choiceSession->isOpen() && currentFlag (1) == 1.0f
                && std::fabs (plugin->paramMirror[osc1Warp1].load() - 1.0f) < 1.0e-4f,
                "first final tap writes warp 1 and marks the first item (cell row 1, below the back arrow row) current");
         check (currentFlag (0) == 0.0f, "the back arrow row of a deeper level is never marked current");
-        fastTapAt (modRow (3), 1150.0);   // Sync Sharp (2): the third item
+        fastTapAt (modRow (3), 2200.0);   // Sync Sharp (2): the third item
         check (plugin->choiceSession->isOpen() && currentFlag (3) == 1.0f
                && currentFlag (1) == 0.0f
                && std::fabs (plugin->paramMirror[osc1Warp1].load() - 2.0f) < 1.0e-4f,
                "second final tap in same popup writes warp 2 and moves current mark");
-        plugin->choiceListPoll (&effect, 1500.0);
+        plugin->choiceListPoll (&effect, 2300.0);
         check (plugin->choiceSession->isOpen(), "markers visible before guard timeout keep popup open");
         plugin->overlayView.nativeScreenShown (-1);   // host MenuOverlay blurred markers
-        plugin->choiceListPoll (&effect, 1600.0);
+        plugin->choiceListPoll (&effect, 2350.0);
         check (plugin->choiceSession->isOpen(), "obscured markers keep popup open while user browses");
         plugin->overlayView.nativeScreenShown (2);    // host MenuOverlay closed -> markers returned
-        plugin->choiceListPoll (&effect, 1650.0);
+        plugin->choiceListPoll (&effect, 2400.0);
         check (! plugin->choiceSession->isOpen() && ! plugin->overlayView.nativeChoiceListOpen(),
                "markers returning after popup blur close choice session");
 
+        // the second press event of the opening tap lands on the list that just appeared: it is not a gesture of the list (T-005)
+        plugin->overlayView.nativeScreenShown (2);
+        pluginSetParameter (&effect, osc1Warp1, 0.0f);   // None: the list opens on the top level
+        plugin->choiceSession->post (warp1Slot, 2.2e9);
+        runDisplayTickAt (9000.0);
+        
+        fastTapAt (modRow (1), 9100.0);   // row 1 is the group Sync + Shape: it would enter it
+        check (plugin->choiceSession->isOpen() && ! plugin->choiceSession->deeperLevel(), "a gesture inside the opening guard (kDebounceMs) is dropped");
+        fastTapAt (modRow (1), 9400.0);
+        check (plugin->choiceSession->deeperLevel(), "the same gesture after the guard enters the group");
+        plugin->choiceListClose();
+
         // Never-opened popup (markers remain visible past kPopupOpenGuardMs) closes via guard timeout
         plugin->choiceSession->post (warp1Slot, 2.5e9);
-        plugin->choiceListPoll (&effect, 2968.0);
+        plugin->choiceListPoll (&effect, 12968.0);
         check (plugin->choiceSession->isOpen(), "freshly opened list stays open at guard start");
-        plugin->choiceListPoll (&effect, 2968.0 + nu::liststate::kPopupOpenGuardMs - 10.0);
+        plugin->choiceListPoll (&effect, 12968.0 + nu::liststate::kPopupOpenGuardMs - 10.0);
         check (plugin->choiceSession->isOpen(), "session stays open just before guard timeout");
-        plugin->choiceListPoll (&effect, 2968.0 + nu::liststate::kPopupOpenGuardMs + 10.0);
+        plugin->choiceListPoll (&effect, 12968.0 + nu::liststate::kPopupOpenGuardMs + 10.0);
         check (! plugin->choiceSession->isOpen(), "guard timeout closes session whose popup never obscured markers");
+
+        check (plugin->programNameRefreshDue.exchange (false), "after a list opened or closed the host is asked once to read the program name again (it drops its own modified star)");
 
         // Reset overlay reporting for headless 3410 oscDetail test
         plugin->nativeOverlayReporting.store (false, std::memory_order_release);

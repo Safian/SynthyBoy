@@ -323,8 +323,17 @@ public:
         return items_ ? *items_ : empty;
     }
 
-    bool open (int slot, int current) noexcept
+    /** The window after a list opens in which its cell gestures are ignored: the host sends one tap as two press events 30..140 ms apart (kDebounceMs); the first opens the list, the second
+        lands on what the list now covers (a row, the scrim, BACK). A host test that taps right after an opening sets it to 0 (T-005, from the dropped in-page list branch, patch 0010). */
+    static double& openGuardMs() noexcept
     {
+        static double ms = kDebounceMs;
+        return ms;
+    }
+
+    bool open (int slot, int current, double nowMs = -1.0) noexcept
+    {
+        openedAtMs_ = nowMs >= 0.0 ? nowMs : nowSteadyMs();
         const auto& it = items();
         open_ = slot >= 0 && slot < kSlots && it.count > 0;
         slot_ = open_ ? slot : -1;
@@ -454,6 +463,11 @@ public:
     bool publish (Inst& inst, const Data& data, Row&& onRow, Back&& onBack, Groups&& onGroups)
     {
         namespace nb = nativeui::modboard;
+        if (! dataLive_)
+        {
+            dataLive_ = true;
+            openedAtMs_ = nowSteadyMs();
+        }
         std::array<Cell, nb::kHandles> fields {};
         const int per = nb::rowsPerPage (data.headerBack);
         const int firstRow = nb::firstItemRow (data.headerBack);
@@ -475,6 +489,8 @@ public:
             float value = 0.0f;
             if (! inst.takeNativeModBoard (field, fields[field], value) || value < 0.5f)
                 continue;
+            if (nowSteadyMs() - openedAtMs_ < openGuardMs())
+                return false;   // the second press event of the tap that opened the list
             serial_ = (serial_ + 1) % 8000;
             if (field < nb::ListBack)
                 onRow (first_ + field - nb::ListRow - firstRow);
@@ -511,7 +527,7 @@ public:
     }
 
     template <class TakeCell, class SetText, class SetState, class SetCells, class OnClose, class OnLeaf>
-    bool pollSession (TakeCell&& takeCell, SetText&& setText, SetState&& setState, SetCells&& setCells, OnClose&& onClose, OnLeaf&& onLeaf)
+    bool pollSession (TakeCell&& takeCell, SetText&& setText, SetState&& setState, SetCells&& setCells, OnClose&& onClose, OnLeaf&& onLeaf, double nowMs = -1.0)
     {
         namespace nb = nativeui::modboard;
         if (! open_)
@@ -521,6 +537,8 @@ public:
             float value = 0.0f;
             if (! takeCell (field, value) || value < 0.5f)
                 continue;
+            if ((nowMs >= 0.0 ? nowMs : nowSteadyMs()) - openedAtMs_ < openGuardMs())
+                return true;   // taken and dropped: the second press event of the tap that opened the list
             const int openedSlot = slot_;
             const uint32_t openedSig = signature_;
             float chosen = 0.0f;
@@ -551,6 +569,7 @@ public:
     {
         close();
         published_ = false;
+        lastDeeper_ = false;
         setCells (0, static_cast<const Cell*> (nullptr));
         setText (static_cast<const nativeui::nativetext::ListPage*> (nullptr));
         setState (State {});
@@ -559,12 +578,14 @@ public:
     template <class Inst, class State = nativeui::liststate::State>
     void hide (Inst& inst)
     {
+        dataLive_ = false;
         if (! published_)
             return;
         inst.setNativeModBoard (0, nullptr);
         inst.setNativeListText (nullptr);
         inst.setNativeListState (State {});
         published_ = false;
+        lastDeeper_ = false;
     }
 
 private:
@@ -627,7 +648,6 @@ private:
             setText (&page);
             published_ = true;
         }
-        setState (state);
         const int identity = serial_ + 1;
         for (int row = 0; row < onPage; ++row)
         {
@@ -636,7 +656,19 @@ private:
         }
         for (int field : { nb::ListBack, nb::ListPrev, nb::ListNext, nb::ListGroups, nb::ListGate, nb::ListTitle })
             fields[static_cast<size_t> (field)] = { 1, identity, kCellToggle };
-        setCells (2, fields.data());
+        // The host reads the state flags and the cell bank separately. The header of a deeper level (Title Deeper, Back Arrow) sits where row 1 of a flat page does, so the two must never both
+        // show: entering a deeper level hides the rows first (cells, then the flag that shows the header), leaving it hides the header first (flag, then the cells that show row 1). T-004.
+        if (deeper && ! lastDeeper_)
+        {
+            setCells (2, fields.data());
+            setState (state);
+        }
+        else
+        {
+            setState (state);
+            setCells (2, fields.data());
+        }
+        lastDeeper_ = deeper;
     }
 
     int levelCount() const noexcept
@@ -718,7 +750,8 @@ private:
 
     std::unique_ptr<Items> items_;
     int slot_ = -1, openGroup_ = -1, first_ = 0, current_ = -1, serial_ = 0;
-    bool markCurrent_ = true, open_ = false, published_ = false;
+    bool markCurrent_ = true, open_ = false, published_ = false, lastDeeper_ = false, dataLive_ = false;
+    double openedAtMs_ = -1.0e9;
     uint32_t signature_ = 0, pubSignature_ = 0;
 };
 

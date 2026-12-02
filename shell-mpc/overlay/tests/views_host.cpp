@@ -89,6 +89,7 @@ struct PickerInstance : FakeInstance
 
 int main()
 {
+    synthyboy_mpc::nativeui::choicelist::ChoiceList::openGuardMs() = 0.0;   // the views are tapped right after they publish a list: no opening guard in these tests (the guard has its own check in choice_list_host)
     // ---- the layout: unique marker colours, regions inside the screen --------------------------------------------------------------------------------------------
     {
         bool unique = true, inside = true;

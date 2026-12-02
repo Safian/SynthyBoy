@@ -1813,6 +1813,8 @@ struct PluginInstance
     std::atomic<int> nativeScreen { -1 };         // the overlay view of this instance's page on screen (IInstance::nativeScreenShown): -1 none identified / hidden, -2 another instance's page
     std::unique_ptr<nativeui::choicelist::ChoiceList> choiceSession = std::make_unique<nativeui::choicelist::ChoiceList>();
     std::unique_ptr<nativeui::choicelist::Items> choiceCheck = std::make_unique<nativeui::choicelist::Items>();          // display thread only: the rows again when a row is applied
+    bool nativeListWasUp = false;            // display thread only: a list was shown at the last poll (the edges schedule the host's program-name refresh)
+    double nativeListRefreshAtMs = -1.0;     // display thread only: when to ask the host to read the program name again (-1: nothing due)
     uint64_t choiceListPreset = 0;   // display thread only: the state generation the open list was built for
     int choiceListScreen = -1;       // display thread only: the overlay view it was opened on (-1: not known)
     double choiceListOpenedAtMs = 0.0;   // display thread only: when the current session opened (for the MenuOverlay open guard)
@@ -7551,6 +7553,21 @@ void PluginInstance::choiceListPoll (AEffect* e, double nowMsOverride)
     const double now = nowMsOverride >= 0.0 ? nowMsOverride : steadyMs();
     const uint64_t preset = stateGeneration.load (std::memory_order_acquire);
     const int screen = nativeScreen.load (std::memory_order_acquire);
+    // The tap that opens a list (and the tap on a row) is a write of the host's own button, and the host puts its "*" after the preset name for it. The plugin shows no modified mark by design:
+    // the host drops its "*" when it reads the program name again, so that is asked once at each edge of a list, after the writes of the tap are over (T-005, patch 0011).
+    {
+        const bool listUp = choiceListOpen.load (std::memory_order_acquire) || nativeModBoard.layout() == 2;
+        if (listUp != nativeListWasUp)
+        {
+            nativeListWasUp = listUp;
+            nativeListRefreshAtMs = now + cl::kDebounceMs;
+        }
+        if (nativeListRefreshAtMs >= 0.0 && now >= nativeListRefreshAtMs)
+        {
+            nativeListRefreshAtMs = -1.0;
+            programNameRefreshDue.store (true, std::memory_order_release);
+        }
+    }
     const bool reporting = nativeOverlayReporting.load (std::memory_order_acquire);
     if (session.isOpen())
     {
@@ -7577,7 +7594,7 @@ void PluginInstance::choiceListPoll (AEffect* e, double nowMsOverride)
         int current = 0;
         const int handle = cl::kSlotHandles[request];
         const std::lock_guard<std::mutex> owner (choiceListMutex);
-        if (choiceItems (handle, session.items(), current) && session.open (request, current))
+        if (choiceItems (handle, session.items(), current) && session.open (request, current, now))
         {
             choiceListPreset = preset;
             choiceListScreen = screen >= 0 ? screen : -1;
@@ -7620,7 +7637,8 @@ void PluginInstance::choiceListPoll (AEffect* e, double nowMsOverride)
                 nativePagePaintUntil = steadyMs() + kNativePaintWindowMs;
             },
             [this] { choiceListClose(); },
-            [&] (int slot, uint32_t sig, float val) { applySlot = slot; openedSig = sig; chosen = val; apply = true; });
+            [&] (int slot, uint32_t sig, float val) { applySlot = slot; openedSig = sig; chosen = val; apply = true; },
+            now);
     }
     if (apply)
     {

@@ -1134,7 +1134,14 @@ private:
             }
             if (listKind_ == ListKind::BoardSource)
             {
-                if (sel <= 0) return;
+                if (sel == 0)   // NONE: no source is chosen, the list closes and the board stays as it was
+                {
+                    stack.back();
+                    syncTop (stack);
+                    listCells_.restart();
+                    hostpopup::requestClose();
+                    return;
+                }
                 stack.back();
                 syncTop (stack);
                 beginTargets (inst, stack, sel);
