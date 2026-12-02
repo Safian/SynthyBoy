@@ -835,6 +835,29 @@ struct PluginInstance
         int takeNativeTextKey() noexcept override { return inst.nativeTextKeys.take(); }
         int takePlayListRequest() noexcept override { return inst.playListPort.take (nativeui::choicelist::ChoiceList::PlayNone); }
         bool nativeChoiceListOpen() const noexcept override { return inst.choiceListOpen.load (std::memory_order_acquire); }
+        /** The choice list lines of the overlay status file: read them after one tap (the writes seen, the request taken, what choiceItems said, why the list closed, the LFO page state). */
+        void diagnostics (std::string& out) const override
+        {
+            static const char* const reasons[] = { "none", "preset", "screen", "markers", "guard", "apply", "plugin" };
+            char title[sizeof inst.choiceDiagTitle];
+            {
+                const std::lock_guard<std::mutex> diag (inst.choiceDiagMutex);
+                std::memcpy (title, inst.choiceDiagTitle, sizeof title);
+            }
+            title[sizeof title - 1] = '\0';
+            const int items = inst.choiceDiagItems.load (std::memory_order_acquire);
+            const int reason = std::clamp (inst.choiceDiagCloseReason.load (std::memory_order_acquire), 0, 6);
+            char line[512];
+            std::snprintf (line, sizeof line,
+                           "choice_list_requests: %lu\nchoice_list_last_write: slot %d\nchoice_list_taken: %lu\nchoice_list_last_request: slot %d handle %d\n"
+                           "choice_list_last_items: %s count %d title %s\nchoice_list_last_close_reason: %s\nchoice_list_open: %d\nlfo_publication: %llx\n",
+                           inst.choiceDiagWrites.load (std::memory_order_relaxed), inst.choiceDiagWriteSlot.load (std::memory_order_relaxed),
+                           inst.choiceDiagTaken.load (std::memory_order_relaxed), inst.choiceDiagSlot.load (std::memory_order_relaxed), inst.choiceDiagHandle.load (std::memory_order_relaxed),
+                           items < 0 ? "never" : items != 0 ? "true" : "false", inst.choiceDiagCount.load (std::memory_order_relaxed), title,
+                           reasons[reason], inst.choiceListOpen.load (std::memory_order_acquire) ? 1 : 0,
+                           static_cast<unsigned long long> (inst.nativeLfo.publication()));
+            out += line;
+        }
         bool nativeScreenListOpen() const noexcept override
         {
             return (! inst.choiceListOpen.load (std::memory_order_acquire) && inst.nativeModBoard.layout() == 2)
@@ -1820,6 +1843,16 @@ struct PluginInstance
     std::mutex choiceListMutex;
     std::atomic<bool> choiceListOpen { false };   // "Choice List Open": written under choiceListMutex by the display thread, read anywhere
     std::atomic<long long> choiceListRequestedAtMs { -1000000 };   // the last opener write of the host (steadyMs): the list is about to open
+    // ---- diagnostics of the choice lists (the overlay status file, diagnostics () below): atomics written by the host write path and the display thread, never allocating
+    enum ChoiceCloseReason { kCloseNone, kClosePreset, kCloseScreen, kCloseMarkers, kCloseGuard, kCloseApply, kClosePlugin };
+    std::atomic<unsigned long> choiceDiagWrites { 0 };      // the ListOpen writes of 1 the host made (before the debounce)
+    std::atomic<int> choiceDiagWriteSlot { -1 };            // the slot of the last of them
+    std::atomic<unsigned long> choiceDiagTaken { 0 };       // the requests the display thread took (after the debounce)
+    std::atomic<int> choiceDiagSlot { -1 }, choiceDiagHandle { -1 };   // the last request taken
+    std::atomic<int> choiceDiagItems { -1 }, choiceDiagCount { 0 };    // choiceItems of that request: -1 never, 0 false, 1 true; its row count
+    std::atomic<int> choiceDiagCloseReason { kCloseNone };
+    std::mutex choiceDiagMutex;
+    char choiceDiagTitle[32] = {};                           // the title of the last choiceItems (the mutex)
     std::atomic<bool> nativeLfoRetireDue { false };   // the LFO page withdrew its state while a list was up or requested: nativeLfoPoll withdraws it once none is
     /** A choice list is open, or its opener was written a moment ago (the display thread has not taken it yet): the state of the page that hid under the popup must stay. */
     bool choiceListHeld() const noexcept
@@ -1866,7 +1899,7 @@ struct PluginInstance
         if (nativeListStateBits.exchange (bits, std::memory_order_release) != bits)
             nativeModBoardDue.store (true, std::memory_order_release);
     }
-    void choiceListClose() noexcept;
+    void choiceListClose (int reason = kClosePlugin) noexcept;
     std::atomic<float> nativeMacroSubpage { 0.0f };   // exactly 0 on the cards page of the Macros tab, exactly 1 while its targets / list / keyboard page is open (the gate of the native base page)
     nativeui::nativetext::ListText nativeListText;    // the rows of the lists of the oscillator pages (the modulation picker's cells)
     std::atomic<uint32_t> nativeListStateBits { 0 };  // 0/1 flags of the open list page (nativeui::liststate): row arrows, current flags, deeper level, has prev, has next
@@ -6548,6 +6581,8 @@ static void pluginSetParameter(AEffect* e, VstInt32 index, float parameter)
                 {
                     if (parameter > 0.5f)
                     {
+                        inst->choiceDiagWrites.fetch_add (1, std::memory_order_relaxed);
+                        inst->choiceDiagWriteSlot.store (nativeui::choiceListSlotOfOffset (offset), std::memory_order_relaxed);
                         inst->choiceListRequestedAtMs.store (PluginInstance::steadyMs(), std::memory_order_release);
                         inst->choiceSession->post (nativeui::choiceListSlotOfOffset (offset));
                     }
@@ -7508,8 +7543,9 @@ void PluginInstance::choiceListPublish() noexcept
 }
 
 /** Closes the open list: the gate goes to 0 and the cells go back to layout 0 with no names, so the overlay pages publish theirs again. Display thread, under choiceListMutex. */
-void PluginInstance::choiceListClose() noexcept
+void PluginInstance::choiceListClose (int reason) noexcept
 {
+    choiceDiagCloseReason.store (reason, std::memory_order_release);
     choiceListPopupSeen = false;
     choiceListOpenedAtMs = 0.0;
     choiceListOpen.store (false, std::memory_order_release);
@@ -7599,18 +7635,24 @@ void PluginInstance::choiceListPoll (AEffect* e, double nowMsOverride)
     {
         if (choiceListScreen < 0 && screen >= 0)
             choiceListScreen = screen;   // opened before the overlay identified the page: the first page it identifies is the list's
-        bool closeNow = preset != choiceListPreset || screen == -2 || (choiceListScreen >= 0 && screen >= 0 && screen != choiceListScreen);
-        if (! closeNow && reporting)
+        int closeReason = kCloseNone;
+        if (preset != choiceListPreset)
+            closeReason = kClosePreset;
+        else if (screen == -2 || (choiceListScreen >= 0 && screen >= 0 && screen != choiceListScreen))
+            closeReason = kCloseScreen;
+        if (closeReason == kCloseNone && reporting)
         {
             if (screen < 0)
                 choiceListPopupSeen = true;   // MenuOverlay obscured the page markers
-            else if (choiceListPopupSeen || (now - choiceListOpenedAtMs >= nativeui::liststate::kPopupOpenGuardMs))
-                closeNow = true;   // markers returned after popup closed, or popup never appeared before the guard timeout
+            else if (choiceListPopupSeen)
+                closeReason = kCloseMarkers;   // markers returned after the popup closed
+            else if (now - choiceListOpenedAtMs >= nativeui::liststate::kPopupOpenGuardMs)
+                closeReason = kCloseGuard;     // the popup never appeared before the guard timeout
         }
-        if (closeNow)
+        if (closeReason != kCloseNone)
         {
             const std::lock_guard<std::mutex> owner (choiceListMutex);
-            choiceListClose();
+            choiceListClose (closeReason);
         }
     }
 
@@ -7620,7 +7662,17 @@ void PluginInstance::choiceListPoll (AEffect* e, double nowMsOverride)
         int current = 0;
         const int handle = cl::kSlotHandles[request];
         const std::lock_guard<std::mutex> owner (choiceListMutex);
-        if (choiceItems (handle, session.items(), current) && session.open (request, current, now))
+        choiceDiagTaken.fetch_add (1, std::memory_order_relaxed);
+        choiceDiagSlot.store (request, std::memory_order_relaxed);
+        choiceDiagHandle.store (handle, std::memory_order_relaxed);
+        const bool itemsOk = choiceItems (handle, session.items(), current);
+        {
+            const std::lock_guard<std::mutex> diag (choiceDiagMutex);
+            std::snprintf (choiceDiagTitle, sizeof choiceDiagTitle, "%s", session.items().title);
+        }
+        choiceDiagCount.store (session.items().count, std::memory_order_relaxed);
+        choiceDiagItems.store (itemsOk ? 1 : 0, std::memory_order_release);
+        if (itemsOk && session.open (request, current, now))
         {
             choiceListPreset = preset;
             choiceListScreen = screen >= 0 ? screen : -1;
@@ -7630,7 +7682,7 @@ void PluginInstance::choiceListPoll (AEffect* e, double nowMsOverride)
             choiceListOpen.store (true, std::memory_order_release);
         }
         else if (choiceListOpen.load (std::memory_order_relaxed))
-            choiceListClose();   // the new opener replaces the open list, also when it lists nothing
+            choiceListClose (kClosePlugin);   // the new opener replaces the open list, also when it lists nothing
         else
             session.close();
         choiceListRequestedAtMs.store (-1000000, std::memory_order_release);   // answered (opened or not): only an open list holds the page state now
@@ -7663,7 +7715,7 @@ void PluginInstance::choiceListPoll (AEffect* e, double nowMsOverride)
                 nativeModBoardDue.store (true, std::memory_order_release);
                 nativePagePaintUntil = steadyMs() + kNativePaintWindowMs;
             },
-            [this] { choiceListClose(); },
+            [this] { choiceListClose (kCloseApply); },
             [&] (int slot, uint32_t sig, float val) { applySlot = slot; openedSig = sig; chosen = val; apply = true; },
             now);
     }

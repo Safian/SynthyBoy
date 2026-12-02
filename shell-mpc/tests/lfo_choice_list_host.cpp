@@ -11,6 +11,7 @@
 #include <cstdio>
 #include <cstring>
 #include <memory>
+#include <string>
 
 #include "native_choice_list.h"
 #include "native_ui_params.h"
@@ -73,6 +74,17 @@ int main()
     check (plugin->nativeLfo.publication() != 0, "a page withdrawn while its list is requested keeps its state");
     plugin->choiceListPoll (&effect);
     check (plugin->choiceSession->isOpen() && std::strcmp (plugin->choiceSession->title(), "WAVEFORM") == 0, "Parameter 4002 opens WAVEFORM although the page left its tab");
+    {
+        // the choice list lines of the overlay status file (IInstance::diagnostics)
+        std::string diag;
+        plugin->overlayView.diagnostics (diag);
+        const std::string want = "choice_list_last_request: slot " + std::to_string (shapeSlot) + " handle " + std::to_string (shapeHandle) + "\n";
+        check (diag.find ("choice_list_requests: 1\n") != std::string::npos, "status: one opener write seen");
+        check (diag.find (want) != std::string::npos, "status: the request taken names slot and handle");
+        check (diag.find ("choice_list_last_items: true count 13 title WAVEFORM\n") != std::string::npos, "status: choiceItems true, 13 rows, WAVEFORM");
+        check (diag.find ("choice_list_open: 1\n") != std::string::npos && diag.find ("lfo_publication: ") != std::string::npos
+                   && diag.find ("lfo_publication: 0\n") == std::string::npos, "status: list open, LFO publication non-zero");
+    }
     plugin->overlayView.setNativeLfoState ({});
     plugin->nativeLfoPoll (&effect);
     check (plugin->nativeLfo.publication() != 0, "the state stays while the list is open");
@@ -82,6 +94,11 @@ int main()
     plugin->choiceListClose();
     plugin->nativeLfoPoll (&effect);
     check (plugin->nativeLfo.publication() == 0, "after the list closed the withdrawn state is withdrawn");
+    {
+        std::string diag;
+        plugin->overlayView.diagnostics (diag);
+        check (diag.find ("choice_list_last_close_reason: plugin\n") != std::string::npos && diag.find ("choice_list_open: 0\n") != std::string::npos, "status: closed by the plugin, not open");
+    }
     plugin->overlayView.setNativeLfoState (state);
     check (plugin->nativeLfo.publication() != 0, "the page publishes again when it returns");
     // no list requested: leaving the tab withdraws the state at once, as before
