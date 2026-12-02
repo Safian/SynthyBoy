@@ -38,7 +38,7 @@ int main()
     check (PluginInstance::playBase() == 2644, "playBase stays at 2644");
     check (PluginInstance::qBase() == 2671, "qBase stays at 2671");
     check (PluginInstance::nativeUiBase() == 2687, "nativeUiBase stays at 2687");
-    check (hm::kHostEngineTailBase == 4064, "engine tail starts at 4064");
+    check (hm::kHostEngineTailBase == 4074, "engine tail starts at 4074");
 
     const size_t nEng = synthyboy::paramCount();
     const synthyboy::ParamInfo* table = synthyboy::paramTable();

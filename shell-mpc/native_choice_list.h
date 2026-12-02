@@ -29,6 +29,8 @@ constexpr int kOpenParameter = 3871;
 constexpr int kFirstSlotParameter = 3872;
 constexpr int kFirstBlockSlots = 113;
 constexpr int kTailSlotParameter = 3995;
+constexpr int kTailBlockSlots = 50;
+constexpr int kLateSlotParameter = 4069;
 
 /** The host index (the skin's "Parameter N") of the Data handle each slot opens the list of. Append only: a new opener takes the next slot. Retired slots keep their place so the numbers after them do not shift:
     Parameter 2972 (the Osc TYPE dropdown) has no opener since 2026-12-01, the type is level 1 of the one SOURCE list. (Keep digits out of comments inside the table: scripts/validate_synthyboy_skin.py reads every number between the braces.) */
@@ -45,14 +47,17 @@ inline constexpr int kSlotHandles[] = {
     3241,
     3029, 3033, 3037, 3041, 3045, 3049, 3053, 3057, 3061, 3065, 3069, 3073, 3077, 3081, 3085, 3089,
     3093, 3097, 3101, 3105, 3109, 3113, 3117, 3121, 3125, 3129, 3133, 3137, 3141, 3145, 3149, 3153,
-    2978   // Osc page of A, B, C: the voices text of the UNISON block (alias OscAbc-six, the last opener)
+    2978,  // Osc page of A, B, C: the voices text of the UNISON block (alias OscAbc-six)
+    4064, 4065, 4066, 4067, 4068   // Osc detail choice menus (unison.mode, sample.loop_mode, sample.slice_play, gran.density_mode, gran.length_mode)
 };
 constexpr int kSlots = static_cast<int> (sizeof (kSlotHandles) / sizeof (kSlotHandles[0]));
 
 /** The skin's Parameter N for opener slot `slot`. */
 constexpr int slotParameter (int slot) noexcept
 {
-    return slot < kFirstBlockSlots ? kFirstSlotParameter + slot : kTailSlotParameter + (slot - kFirstBlockSlots);
+    if (slot < kFirstBlockSlots) return kFirstSlotParameter + slot;
+    if (slot < kFirstBlockSlots + kTailBlockSlots) return kTailSlotParameter + (slot - kFirstBlockSlots);
+    return kLateSlotParameter + (slot - kFirstBlockSlots - kTailBlockSlots);
 }
 
 /** The slot of host index `handle`, -1 when no opener lists it. */

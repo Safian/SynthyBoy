@@ -273,9 +273,9 @@ inline void copyRowName (char* out, size_t cap, const char* text) noexcept
 }
 }
 constexpr int kListState = kChoiceList + kChoiceListSlots;
-// Further choice-list openers appended after liststate (Parameter 4027 ..) so Parameter 4017 .. 4026 never renumber.
+// Further choice-list openers appended after liststate (Parameter 3995 .. 4044) so Parameter 3985 .. 3994 never renumber.
 constexpr int kChoiceListTail = kListState + liststate::kHandles;
-constexpr int kChoiceListTailSlots = choicelist::kSlots - kChoiceListSlots;
+constexpr int kChoiceListTailSlots = choicelist::kTailBlockSlots;
 static_assert (kChoiceListTail == choicelist::kTailSlotParameter - 2687, "Choice List tail starts at Parameter 3995 in the skin");
 // Appended 2026-11-29 (popup list current choice): exact 0/1 flags per row (Parameter 4045 .. 4051 = rows 1 .. 7), appended after kChoiceListTail so Parameter 3985 .. 4044 never renumber.
 constexpr int kListCurrent = kChoiceListTail + kChoiceListTailSlots;
@@ -286,8 +286,13 @@ static_assert (kListCurrent == 4045 - 2687, "List Row Current flags start at Par
 constexpr int kListMore = kListCurrent + modboard::kBaseRows;
 constexpr int kModBoardMore = kListMore + liststate::kMoreHandles;
 constexpr int kListLate = kModBoardMore + modboard::kExtraHandles;
-constexpr int kCount = kListLate + liststate::kLateHandles;
-static_assert (kListMore == 4052 - 2687 && kModBoardMore == 4056 - 2687 && kListLate == 4062 - 2687 && kCount == 4064 - 2687, "the ten-row tail is Parameter 4052 .. 4063");
+constexpr int kOscDetailExtraMenus = kListLate + liststate::kLateHandles;
+constexpr int kOscDetailExtraMenuCount = 5;
+constexpr int kChoiceListLate = kOscDetailExtraMenus + kOscDetailExtraMenuCount;
+constexpr int kChoiceListLateSlots = choicelist::kSlots - kChoiceListSlots - kChoiceListTailSlots;
+constexpr int kCount = kChoiceListLate + kChoiceListLateSlots;
+static_assert (kListMore == 4052 - 2687 && kModBoardMore == 4056 - 2687 && kListLate == 4062 - 2687 && kOscDetailExtraMenus == 4064 - 2687, "extra osc detail menus start at Parameter 4064");
+static_assert (kChoiceListLate == choicelist::kLateSlotParameter - 2687, "Choice List late block starts at Parameter 4069 in the skin");
 static_assert (kCount + 2687 <= 4096, "every skin Parameter N stays below 4096");
 constexpr bool isListCurrentOffset (int offset) noexcept { return offset >= kListCurrent && offset < kListMore; }
 constexpr bool isListMoreOffset (int offset) noexcept { return offset >= kListMore && offset < kModBoardMore; }
@@ -319,11 +324,14 @@ constexpr int modBoardField (int offset) noexcept
 constexpr bool isChoiceListOffset (int offset) noexcept
 {
     return (offset >= kChoiceList && offset < kChoiceList + kChoiceListSlots)
-        || (offset >= kChoiceListTail && offset < kChoiceListTail + kChoiceListTailSlots);
+        || (offset >= kChoiceListTail && offset < kChoiceListTail + kChoiceListTailSlots)
+        || (offset >= kChoiceListLate && offset < kChoiceListLate + kChoiceListLateSlots);
 }
 constexpr int choiceListSlotOfOffset (int offset) noexcept
 {
-    return offset < kChoiceList + kChoiceListSlots ? offset - kChoiceList : kChoiceListSlots + (offset - kChoiceListTail);
+    if (offset < kChoiceList + kChoiceListSlots) return offset - kChoiceList;
+    if (offset < kChoiceListLate) return kChoiceListSlots + (offset - kChoiceListTail);
+    return kChoiceListSlots + kChoiceListTailSlots + (offset - kChoiceListLate);
 }
 constexpr int nativeTextHandle (int line) noexcept { return line < nativetext::kLegacyLines ? kNativeText + line : kDrawText + (line - nativetext::kLegacyLines); }
 constexpr bool isDrawTextOffset (int offset) noexcept { return offset >= kDrawText && offset < kTextEdit; }
@@ -333,7 +341,23 @@ constexpr int nativeTextLine (int offset) noexcept { return offset < kNoteMask ?
 constexpr bool isNativeTextOffset (int offset) noexcept { return (offset >= kNativeText && offset < kNoteMask) || isDrawTextOffset (offset); }
 constexpr bool isNoteMaskOffset (int offset) noexcept { return offset >= kNoteMask && offset < kNoteMask + kNoteMaskHandles; }
 constexpr bool isFilterChainMenu (int offset) noexcept { return offset >= kFilterChainMenu && offset < kFxEditorPower; }
-constexpr bool isOscDetailOffset (int offset) noexcept { return offset >= kOscDetail && offset < kOscDetail + kOscDetailHandles; }
+constexpr bool isOscDetailOffset (int offset) noexcept
+{
+    return (offset >= kOscDetail && offset < kOscDetail + kOscDetailHandles)
+        || (offset >= kOscDetailExtraMenus && offset < kOscDetailExtraMenus + kOscDetailExtraMenuCount);
+}
+constexpr int oscDetailHandle (int offset) noexcept
+{
+    constexpr int kBaseMenus = 10, kMenusBase = 97;
+    return offset >= kOscDetailExtraMenus ? kMenusBase + kBaseMenus + (offset - kOscDetailExtraMenus)
+                                          : offset - kOscDetail;
+}
+constexpr int oscDetailMenuOffset (int menu) noexcept
+{
+    constexpr int kBaseMenus = 10, kMenusBase = 97;
+    return menu < kBaseMenus ? kOscDetail + kMenusBase + menu
+                             : kOscDetailExtraMenus + (menu - kBaseMenus);
+}
 constexpr bool isPzToolbarOffset (int offset) noexcept { return offset >= kPzAction && offset <= kPzAvailability; }
 constexpr bool isOscRootLoadOffset (int offset) noexcept { return offset >= kOscRootLoad && offset <= kOscRootLoadView; }
 constexpr bool isModTargetsOffset (int offset) noexcept { return offset >= kModTargets && offset < kMacroTarget; }

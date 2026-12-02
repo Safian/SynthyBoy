@@ -2683,8 +2683,9 @@ struct PluginInstance
                 reportNativeValue (e, base + n::kKind + field, oscDetailValue (n::kKind + field, cell));
                 if (cell.kind >= n::kFirstMenuKind)
                 {
-                    const int menu = n::kMenusBase + cell.kind - n::kFirstMenuKind;
-                    reportNativeValue (e, base + menu, oscDetailValue (menu, cell), rebound);
+                    const int menuIndex = cell.kind - n::kFirstMenuKind;
+                    const int menuHandle = n::kMenusBase + menuIndex;
+                    reportNativeValue (e, nativeui::oscDetailMenuOffset (menuIndex), oscDetailValue (menuHandle, cell), rebound);
                 }
             }
             if (rebound)
@@ -4514,7 +4515,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
             if (nativeui::isOscDetailOffset (offset))
             {
                 namespace n = nativeui::oscdetail;
-                const int handle = offset - nativeui::kOscDetail;
+                const int handle = nativeui::oscDetailHandle (offset);
                 const auto cell = inst->oscDetailCell (handle);
                 const bool parameterValue = cell.target >= 0 && cell.kind != n::Action
                     && ((handle >= n::kValue && handle < n::kStep) || handle >= n::kMenusBase);
@@ -5787,7 +5788,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
         if (nativeui::isOscDetailOffset (nativeOffset))
         {
             namespace n = nativeui::oscdetail;
-            const int handle = nativeOffset - nativeui::kOscDetail;
+            const int handle = nativeui::oscDetailHandle (nativeOffset);
             const auto cell = inst->oscDetailCell (handle);
             std::memset (props, 0, sizeof (*props));
             if (((handle >= n::kValue && handle < n::kStep) || handle >= n::kMenusBase) && cell.target >= 0
@@ -6672,7 +6673,7 @@ static void pluginSetParameter(AEffect* e, VstInt32 index, float parameter)
                 if (nativeui::isOscDetailOffset (offset))
                 {
                     namespace n = nativeui::oscdetail;
-                    const int handle = offset - nativeui::kOscDetail;
+                    const int handle = nativeui::oscDetailHandle (offset);
                     const uint64_t preset = inst->stateGeneration.load (std::memory_order_acquire);
                     if (handle >= n::kMenusBase)
                     {
@@ -7388,10 +7389,10 @@ bool PluginInstance::choiceItems (int hostIndex, nativeui::choicelist::Items& it
     }
 
     // ---- a menu of the oscillator detail page: the choices of the engine parameter bound to it (ui::shownChoice, as effGetParamDisplay)
-    if (nativeui::isOscDetailOffset (offset) && offset - nativeui::kOscDetail >= nativeui::oscdetail::kMenusBase)
+    if (nativeui::isOscDetailOffset (offset) && nativeui::oscDetailHandle (offset) >= nativeui::oscdetail::kMenusBase)
     {
         namespace n = nativeui::oscdetail;
-        const auto cell = oscDetailCell (offset - nativeui::kOscDetail);
+        const auto cell = oscDetailCell (nativeui::oscDetailHandle (offset));
         if (cell.target < 0 || cell.kind == n::Action || cell.kind == n::Semitone || cell.kind == n::Snap || cell.kind == n::Phase)
             return false;
         if (isWarpTypeParam (cell.target))
@@ -7548,9 +7549,9 @@ void PluginInstance::applyChoiceSelection (AEffect* e, int handle, float chosen)
                 return;
             }
         }
-        if (nativeui::isOscDetailOffset (offset) && offset - nativeui::kOscDetail >= nativeui::oscdetail::kMenusBase)
+        if (nativeui::isOscDetailOffset (offset) && nativeui::oscDetailHandle (offset) >= nativeui::oscdetail::kMenusBase)
         {
-            const auto cell = oscDetailCell (offset - nativeui::kOscDetail);
+            const auto cell = oscDetailCell (nativeui::oscDetailHandle (offset));
             if (cell.target >= 0 && cell.kind >= nativeui::oscdetail::kFirstMenuKind)
             {
                 uiWrite (cell.target, chosen);
