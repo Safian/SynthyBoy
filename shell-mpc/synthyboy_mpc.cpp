@@ -3756,6 +3756,12 @@ static std::string buildStateChunk (PluginInstance* inst)
     synthyboy::ParamValues values = synthyboy::ParamValues::defaults();
     for (size_t i = 0; i < synthyboy::paramCount(); ++i)
         values.plain[i] = inst->paramMirror[i].load(std::memory_order_relaxed);
+    if (inst->engine)
+        for (int s = 0; s < synthyboy::kMixerStripCount; ++s)   // the Mixer page's Mute / Solo live in the engine (the handles write there); they are saved with the state
+        {
+            if (inst->engine->mixerMute (s)) values.mixerMute |= 1u << s;
+            if (inst->engine->mixerSolo (s)) values.mixerSolo |= 1u << s;
+        }
     std::lock_guard<std::mutex> contentGuard (inst->contentMutex);
     std::string state = synthyboy::saveState(values, inst->content);
     int prog = static_cast<int> (inst->currentProgram.load (std::memory_order_relaxed));
@@ -3794,7 +3800,11 @@ static void applyState (PluginInstance* inst, const synthyboy::ParamValues& valu
         inst->paramUndo[i].store (std::nanf (""), std::memory_order_relaxed);   // a whole new state: no "value before the last change" any more
     }
     if (inst->engine)
+    {
         inst->engine->setPresetParams (values);
+        inst->engine->setMixerMasks (values.mixerMute, values.mixerSolo);   // a preset / chunk without the "mixer" block clears every mute and solo
+    }
+    inst->refreshNativeMixerVisuals();
     bool namesChanged = false;
     for (int m = 0; m < synthyboy::kNumMacros; ++m)
         namesChanged = namesChanged || inst->content.macroNames[m] != content.macroNames[m];

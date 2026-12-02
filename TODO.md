@@ -22,7 +22,6 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 - [ ] A 4,49 MB-os skin betöltési ideje (XL és Key 61), és a `WithName[...]` címek szóközzel/számmal (csak TYPE, SOURCE, LFO SHAPE, ADD EFFECT igazolt). Kész = mért számok a `docs/measurements/measurements.csv`-ben.
 - [ ] Neon LOW-11: a mélyebb szint fejlécének (`Title Deeper`, `Back Arrow`) átmeneti átfedése az 1. sorral szintváltáskor; a Mod BoardSource listán a NONE sor 0 hatástalan.
 - [ ] A kidobott oldalon belüli lista ötletei (`.hw-local/branch-archive/in-page-list-20261201/`): 250 ms-os fantomkoppintás-védelem megnyitás után, megnyitás-védelem, "csillag" javítás, programnév-újraolvasás. Kész = mindegyik átvéve vagy elvetve a commit-üzenetben.
-- [ ] Owner-kérdés: töröljön-e a preset-/projektbetöltés (`effSetProgram`, `effSetChunk`) a Mixer mute/solo maszkokat (`OwnEngine::clearMixerMute/Solo`-nak nincs hívója a tesztek kívül)? Ma egy némított Master vagy Osc 1 preset-váltás után is némítva marad.
 - [ ] `accept.sh`: a `stub_host` javítva, fusson újra, hogy a következő kapu látszódjon; `docs/PARAMETERS.md` még 2637-et ír (2784 a kód).
 - [ ] Play ENV: egy pont-javítás (`23a77ac30`) arm32 fordítása nem futott és az XL-es élő ellenőrzés hiányzik; tartott hangnál a pont a RELEASE szakaszon ült (EMS Squelch Bass, XL, régi build), az ok ismeretlen.
 

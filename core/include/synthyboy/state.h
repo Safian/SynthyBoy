@@ -18,10 +18,19 @@ constexpr int kStateVersion = 6;
 /** Largest accepted state document. */
 constexpr size_t kMaxStateBytes = 1u << 20;
 
+/** Strips of the Mixer page: the mute / solo masks have this many bits, higher bits are masked off on save and load. */
+constexpr int kMixerStripCount = 10;
+constexpr unsigned kMixerMaskBits = (1u << kMixerStripCount) - 1u;
+
 /** Plain values of all parameters, indexed like paramTable(). */
 struct ParamValues
 {
     float plain[kMaxParams] = {};
+
+    /** The Mixer page's Mute and Solo masks (bit i = strip i: Osc 1..4, Noise, Filter 1, Filter 2, Bus 1, Bus 2, Master). Part of the
+        preset and the project state: saved as the "mixer" block (omitted when both are 0), a load without the block gives 0 (clears). */
+    unsigned mixerMute = 0;
+    unsigned mixerSolo = 0;
 
     /** All parameters at their table defaults. */
     static ParamValues defaults() noexcept;

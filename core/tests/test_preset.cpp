@@ -87,6 +87,32 @@ TEST (preset_save_load_round_trip)
     CHECK_NEAR (loadedValues.plain[onIdx], 1.0f, 0.01);
 }
 
+TEST (preset_keeps_mixer_mute_and_solo)
+{
+    PresetMeta meta;
+    meta.name = "Muted";
+    meta.category = "Bass";
+    meta.author = "Safian Szabolcs";
+    meta.license = "CC0-1.0";
+    ParamValues orig = ParamValues::defaults();
+    orig.mixerMute = 0x1c0;
+    orig.mixerSolo = 0x003;
+    const std::string saved = savePreset (meta, orig);
+    CHECK (saved.find ("\"mixer\":{\"mute\":448,\"solo\":3}") != std::string::npos);
+    PresetMeta back;
+    ParamValues loaded = ParamValues::defaults();
+    loaded.mixerMute = 0x3ff;
+    CHECK (loadPreset (saved.data(), saved.size(), back, loaded).status == LoadStatus::ok);
+    CHECK_EQ (loaded.mixerMute, 0x1c0u);
+    CHECK_EQ (loaded.mixerSolo, 3u);
+    // a preset without the block clears the masks of the destination
+    const std::string plain = savePreset (meta, ParamValues::defaults());
+    CHECK (plain.find ("\"mixer\"") == std::string::npos);
+    CHECK (loadPreset (plain.data(), plain.size(), back, loaded).status == LoadStatus::ok);
+    CHECK_EQ (loaded.mixerMute, 0u);
+    CHECK_EQ (loaded.mixerSolo, 0u);
+}
+
 TEST (preset_empty_author_rule)
 {
     PresetMeta meta;
