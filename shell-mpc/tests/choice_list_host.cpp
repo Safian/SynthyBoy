@@ -73,7 +73,7 @@ int main()
                "slotParameter keeps 3872..3984 and appends tail 3995..4044 after liststate");
         check (nu::kChoiceListOpen == 3871 - 2687 && nu::kChoiceList == 3872 - 2687
                && nu::kListState == 3985 - 2687 && nu::kChoiceListTail == 3995 - 2687
-               && nu::kListCurrent == 4045 - 2687 && nu::kListMore == 4052 - 2687 && nu::kModBoardMore == 4056 - 2687 && nu::kListLate == 4062 - 2687 && nu::kCount == 4082 - 2687
+               && nu::kListCurrent == 4045 - 2687 && nu::kListMore == 4052 - 2687 && nu::kModBoardMore == 4056 - 2687 && nu::kListLate == 4062 - 2687 && nu::kCount == 4083 - 2687
                && nu::modboard::kListRows == 10,
                "liststate stays at 3985..3994, choice-list tail at 3995..4044, kListCurrent follows at 4045..4051 and the rows 8, 9, 10 of a ten-row page sit at 4052..4063");
         {

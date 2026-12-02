@@ -1618,7 +1618,8 @@ private:
         shapeSentMs_ = nowMs;
         editorSentModel_ = editor_.model;
         editorSentValid_ = true;
-        v.setLfoShape (lfoNum_, contentOf (lfoNum_, editor_.model, editor_.canvas.state.gridX, editor_.canvas.state.gridY));
+        v.setLfoShape (lfoNum_, contentOf (lfoNum_, editor_.model, editor_.canvas.state.gridX, editor_.canvas.state.gridY),
+                       ! editor_.canvas.capturing());
         if (editorShapeIdx_ != ui::lfo::kShapeCustom)
         {
             editorShapeIdx_ = ui::lfo::kShapeCustom;

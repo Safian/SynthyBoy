@@ -10,7 +10,7 @@
 //   2676 .. 2702: Play selectors (3) + Play proxies (24)
 //   2703 .. 2718: Q 1 .. Q 16 proxies
 //   2687 .. 4081: Native UI handle bank (1395 parameters = nativeui::kCount, hostmap::kLegacyNativeUiBase 2687; skin Parameter N ceiling is 4096; the ten-row list page appended Parameter 4052 .. 4063)
-//   4082 ..     : Remaining appended engine parameters (osc4.* excluding the 9 reused slots, and osc1..3.lowest_only)
+//   4083 ..     : Remaining appended engine parameters (osc4.* excluding the 9 reused slots, and osc1..3.lowest_only)
 #pragma once
 
 #include <array>
@@ -39,7 +39,7 @@ constexpr int kHostEngineTailBase = kLegacyNativeUiBase + nativeui::kCount;
 static_assert (kLegacyPlayBase == 2644, "Play base must stay at host index 2644");
 static_assert (kLegacyQBase == 2671, "Q proxy base must stay at host index 2671");
 static_assert (kLegacyNativeUiBase == 2687, "Native UI base must stay at host index 2687");
-static_assert (kHostEngineTailBase == 4082, "Appended engine tail starts immediately after nativeui block at 4082");
+static_assert (kHostEngineTailBase == 4083, "Appended engine tail starts immediately after nativeui block at 4083");
 
 struct ReusedSlot
 {

@@ -253,17 +253,21 @@ public:
     /** The steps the Q knob of oscillator `osc` made while its table is a file (-1 / +1 summed since the last call; the Q knob of the stepper does not move the parameter then): the overlay loads the previous / next file of the
         category for them. Lock free, 0 when there are none. */
     virtual int takeWavetableSteps(int /*osc*/) noexcept { return 0; }
+    /** Begins / ends a parameter edit gesture from the overlay thread so the host records one Undo step (audioMasterBeginEdit / audioMasterEndEdit). */
+    virtual void beginParamEdit (int /*tableIndex*/) noexcept {}
+    virtual void endParamEdit (int /*tableIndex*/) noexcept {}
+
     /** The overlay LFO page writes the DRAWN shape of LFO `lfo` (1 .. 10) into the content of the state (a shape with 2 .. 128 points, the loop point, the smooth flag): a request, applied by the plugin's display
         thread (the engine gets the new content, the chunk keeps it, content () shows it a moment later); a newer request for the same LFO replaces an older one that was not applied yet. Called from the overlay
         thread; it only stores the request. */
-    virtual void setLfoShape (int /*lfo*/, const synthyboy::ContentLfoShape& /*shape*/) {}
+    virtual void setLfoShape (int /*lfo*/, const synthyboy::ContentLfoShape& /*shape*/, bool /*final*/ = true) {}
     /** The overlay NOTE / VELO curve editor writes the curve of the source `which` (0 velocity, 1 note) into the content of the state (content.curves.velocity / .note: 2 .. 64 points of x, y, power with ascending x; an EMPTY vector
         is the identity): a request, applied by the plugin's display thread exactly like setLfoShape (the engine gets the new content, the chunk keeps it, content () shows it a moment later; a newer request for the same source
         replaces an older one that was not applied yet; a curve the content validation would refuse is not applied). There is no engine parameter for the points; the two legato keys are ordinary parameters (writeParam). Called from the
         overlay thread; it only stores the request. */
-    virtual void setScalarCurve (int /*which*/, const std::vector<synthyboy::ContentPoint>& /*points*/) {}
+    virtual void setScalarCurve (int /*which*/, const std::vector<synthyboy::ContentPoint>& /*points*/, bool /*final*/ = true) {}
     /** A drawn PZ response for F1 / F2. A queued edit belongs to the preset in which it was made. */
-    virtual void setFilterCurve (int /*filter*/, const std::vector<synthyboy::ContentFilterCurvePoint>& /*points*/, uint64_t /*generation*/) {}
+    virtual void setFilterCurve (int /*filter*/, const std::vector<synthyboy::ContentFilterCurvePoint>& /*points*/, uint64_t /*generation*/, bool /*final*/ = true) {}
     /** The plugin-wide pad pressure layer (shell parameters "Pad Pressure" and "Pad Pressure Amount", docs/MPC.md "Pad pressure"): fills `on` and `percent` (0 .. 100) and returns true, false when this instance has none
         (the Master page then shows the two controls disabled). Lock free. */
     virtual bool padPressure (bool& /*on*/, float& /*percent*/) const noexcept { return false; }

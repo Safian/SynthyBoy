@@ -119,7 +119,7 @@ public:
             case ui::ScalarCurveEvent::Curve:
                 dirty_ = true;
                 if (e.final || nowMs - sentMs_ >= kSendMs)
-                    flush (v, nowMs);
+                    flush (v, nowMs, e.final);
                 break;
             case ui::ScalarCurveEvent::Legato:
                 if (legatoParam_ >= 0)
@@ -135,17 +135,17 @@ public:
         lastNowMs_ = nowMs;
         handle (screen.canvas.tick (nowMs), v, nowMs);
         if (dirty_ && (nowMs - sentMs_ >= kSendMs || ! screen.canvas.capturing()))
-            flush (v, nowMs);
+            flush (v, nowMs, ! screen.canvas.capturing());
     }
     bool dirty() const noexcept { return dirty_; }
-    void flush (IInstanceView& v, double nowMs)
+    void flush (IInstanceView& v, double nowMs, bool final = true)
     {
         if (! dirty_)
             return;
         dirty_ = false;
         sentMs_ = nowMs;
         holdUntilMs_ = nowMs + kHoldMs;
-        v.setScalarCurve (which_, contentOf (screen.canvas.model));
+        v.setScalarCurve (which_, contentOf (screen.canvas.model), final);
     }
 
     // ---- the Q groups: Q1 [POINT, X, Y, CURVE] = virtual 0 .. 3, Q2 [LEGATO, GRID X, GRID Y, SNAP] = the legato parameter, virtual 4 .. 6

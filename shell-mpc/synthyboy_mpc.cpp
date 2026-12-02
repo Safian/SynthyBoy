@@ -956,6 +956,8 @@ struct PluginInstance
             {}
         }
         void writeParam (int tableIndex, float normalised) noexcept override { inst.uiWrite (tableIndex, normalised); }
+        void beginParamEdit (int tableIndex) noexcept override { inst.uiBeginEdit (tableIndex); }
+        void endParamEdit (int tableIndex) noexcept override { inst.uiEndEdit (tableIndex); }
         int lastPlayed (int which) const noexcept override { return which == 1 ? inst.lastNoteOnKey.load (std::memory_order_relaxed) : (which == 0 ? inst.lastNoteOnVelocity.load (std::memory_order_relaxed) : -1); }
         int tabView (int what) const noexcept override { return what >= 0 && what < synthyboy_mpc::tabview::kFields ? inst.tabViewState[what].load (std::memory_order_relaxed) : 0; }
         void setTabView (int what, int value) noexcept override
@@ -987,10 +989,12 @@ struct PluginInstance
         void requestWavetable (int osc, const synthyboy::ContentFileRef& ref) override { inst.requestWavetableLoad (osc, ref); }
         void cancelWavetable (int osc) override { inst.cancelWavetableLoad (osc); }
         int takeWavetableSteps (int osc) noexcept override { return osc >= 1 && osc <= 4 ? inst.wtStepMail[osc - 1].exchange (0, std::memory_order_relaxed) : 0; }
-        void setLfoShape (int lfo, const synthyboy::ContentLfoShape& shape) override { inst.requestLfoShape (lfo, shape); }
-        void setScalarCurve (int which, const std::vector<synthyboy::ContentPoint>& points) override { inst.requestScalarCurve (which, points); }
-        void setFilterCurve (int filter, const std::vector<synthyboy::ContentFilterCurvePoint>& points, uint64_t generation) override
+        void setLfoShape (int lfo, const synthyboy::ContentLfoShape& shape, bool final = true) override { inst.requestLfoShape (lfo, shape, final); }
+        void setScalarCurve (int which, const std::vector<synthyboy::ContentPoint>& points, bool final = true) override { inst.requestScalarCurve (which, points, final); }
+        void setFilterCurve (int filter, const std::vector<synthyboy::ContentFilterCurvePoint>& points, uint64_t generation, bool final = true) override
         {
+            if (filter >= 1 && filter <= 2 && final)
+                inst.filterCurveFinalDue[filter - 1].store (true, std::memory_order_release);
             inst.filterCurveEdits.post (filter, points, generation);
         }
         void setMacroName (int macro, const std::string& name, uint64_t generation) override
@@ -1225,12 +1229,63 @@ struct PluginInstance
         }
         return s;
     }
+    // ---- Unified MPC Undo History ring for StateContent curves/shapes (Parameter 4082 = kContentUndoRev, 0..255) ----
+    static constexpr int kContentUndoSlots = 64;
+    struct ContentUndoSlot { int rev = -1; synthyboy::StateContent content; };
+    ContentUndoSlot contentUndoRing[kContentUndoSlots];
+    int contentUndoWriteIdx = 0;
+    std::atomic<int> contentUndoRev { 0 };
+    std::atomic<bool> filterCurveFinalDue[2] {};
+
+    void resetContentUndoLocked()
+    {
+        for (auto& s : contentUndoRing)
+            s.rev = -1;
+        contentUndoWriteIdx = 0;
+        contentUndoRev.store (0, std::memory_order_release);
+        contentUndoRing[0] = { 0, content };
+        contentUndoWriteIdx = 1;
+    }
+
+    void ensureContentUndoSeedLocked()
+    {
+        const int cur = contentUndoRev.load (std::memory_order_relaxed);
+        for (const auto& s : contentUndoRing)
+            if (s.rev == cur)
+                return;
+        contentUndoRing[contentUndoWriteIdx % kContentUndoSlots] = { cur, content };
+        ++contentUndoWriteIdx;
+    }
+
+    int recordContentUndoCommitLocked (const synthyboy::StateContent& after)
+    {
+        ensureContentUndoSeedLocked();
+        const int cur = contentUndoRev.load (std::memory_order_relaxed);
+        const int nextRev = (cur + 1) & 0xFF;
+        contentUndoRing[contentUndoWriteIdx % kContentUndoSlots] = { nextRev, after };
+        ++contentUndoWriteIdx;
+        contentUndoRev.store (nextRev, std::memory_order_release);
+        return nextRev;
+    }
+
+    void notifyContentUndoHost (AEffect* e, int rev)
+    {
+        if (! e || ! audioMaster || rev < 0)
+            return;
+        const int hostIdx = nativeUiBase() + nativeui::kContentUndoRev;
+        const float norm = static_cast<float> (rev) / 255.0f;
+        audioMaster (e, audioMasterBeginEdit, hostIdx, 0, nullptr, 0.0f);
+        audioMaster (e, audioMasterAutomate, hostIdx, 0, nullptr, norm);
+        audioMaster (e, audioMasterEndEdit, hostIdx, 0, nullptr, 0.0f);
+    }
+
     // ---- the drawn shapes of the LFOs the overlay LFO page writes (overlay/lfo_ui.h): the overlay thread posts the shape (the latest per LFO wins), the display thread puts it into the content (under `contentMutex`
     // like every change of `content`), gives it to the engine and to the overlay's copy. A shape the content validation would refuse (it would make saveState drop the whole section) is not applied.
     std::mutex lfoShapeMutex;
     synthyboy::ContentLfoShape lfoShapeReq[synthyboy::kMaxContentLfoShapes];
     bool lfoShapeDue[synthyboy::kMaxContentLfoShapes] = {};
-    void requestLfoShape (int lfo, const synthyboy::ContentLfoShape& shape)
+    bool lfoShapeFinal[synthyboy::kMaxContentLfoShapes] = {};
+    void requestLfoShape (int lfo, const synthyboy::ContentLfoShape& shape, bool final = true)
     {
         if (lfo < 1 || lfo > synthyboy::kMaxContentLfoShapes)
             return;
@@ -1238,12 +1293,14 @@ struct PluginInstance
         lfoShapeReq[lfo - 1] = shape;
         lfoShapeReq[lfo - 1].lfo = lfo;
         lfoShapeDue[lfo - 1] = true;
+        lfoShapeFinal[lfo - 1] = lfoShapeFinal[lfo - 1] || final;
     }
-    void lfoShapePoll()
+    void lfoShapePoll (AEffect* e)
     {
         synthyboy::ContentLfoShape take[synthyboy::kMaxContentLfoShapes];
         bool have[synthyboy::kMaxContentLfoShapes] = {};
         bool any = false;
+        bool anyFinal = false;
         {
             std::lock_guard<std::mutex> g (lfoShapeMutex);
             for (int i = 0; i < synthyboy::kMaxContentLfoShapes; ++i)
@@ -1251,50 +1308,62 @@ struct PluginInstance
                 {
                     take[i] = lfoShapeReq[i];
                     have[i] = any = true;
+                    anyFinal = anyFinal || lfoShapeFinal[i];
                     lfoShapeDue[i] = false;
+                    lfoShapeFinal[i] = false;
                 }
         }
         if (! any || ! engine)
             return;
-        std::lock_guard<std::mutex> g (contentMutex);
-        synthyboy::StateContent next = content;
-        for (int i = 0; i < synthyboy::kMaxContentLfoShapes; ++i)
+        int commitRev = -1;
         {
-            if (! have[i])
-                continue;
-            bool replaced = false;
-            for (synthyboy::ContentLfoShape& s : next.lfoShapes)
-                if (s.lfo == i + 1)
-                {
-                    s = take[i];
-                    replaced = true;
-                }
-            if (! replaced)
-                next.lfoShapes.push_back (take[i]);
+            std::lock_guard<std::mutex> g (contentMutex);
+            synthyboy::StateContent next = content;
+            for (int i = 0; i < synthyboy::kMaxContentLfoShapes; ++i)
+            {
+                if (! have[i])
+                    continue;
+                bool replaced = false;
+                for (synthyboy::ContentLfoShape& s : next.lfoShapes)
+                    if (s.lfo == i + 1)
+                    {
+                        s = take[i];
+                        replaced = true;
+                    }
+                if (! replaced)
+                    next.lfoShapes.push_back (take[i]);
+            }
+            if (! synthyboy::validateContent (next))
+                return;
+            ensureContentUndoSeedLocked();
+            if (anyFinal)
+                commitRev = recordContentUndoCommitLocked (next);
+            content = std::move (next);
+            engine->setContent (content);
+            publishOverlayContent();
         }
-        if (! synthyboy::validateContent (next))
-            return;
-        content = std::move (next);
-        engine->setContent (content);
-        publishOverlayContent();
+        notifyContentUndoHost (e, commitRev);
     }
     // ---- the NOTE / VELO curves the overlay curve editor writes (overlay/scalar_curve_ui.h): the same hand-over as the LFO shapes (the overlay thread posts, the latest per source wins; the display thread puts the points into the
     // content under `contentMutex`, gives it to the engine and to the overlay's copy; a curve the content validation would refuse is not applied and the old one stays).
     std::mutex scalarCurveMutex;
     std::vector<synthyboy::ContentPoint> scalarCurveReq[2];
     bool scalarCurveDue[2] = {};
-    void requestScalarCurve (int which, const std::vector<synthyboy::ContentPoint>& points)
+    bool scalarCurveFinal[2] = {};
+    void requestScalarCurve (int which, const std::vector<synthyboy::ContentPoint>& points, bool final = true)
     {
         if (which < 0 || which > 1)
             return;
         std::lock_guard<std::mutex> g (scalarCurveMutex);
         scalarCurveReq[which] = points;
         scalarCurveDue[which] = true;
+        scalarCurveFinal[which] = scalarCurveFinal[which] || final;
     }
-    void scalarCurvePoll()
+    void scalarCurvePoll (AEffect* e)
     {
         std::vector<synthyboy::ContentPoint> take[2];
         bool have[2] = {};
+        bool anyFinal = false;
         {
             std::lock_guard<std::mutex> g (scalarCurveMutex);
             for (int i = 0; i < 2; ++i)
@@ -1302,44 +1371,62 @@ struct PluginInstance
                 {
                     take[i] = std::move (scalarCurveReq[i]);
                     have[i] = true;
+                    anyFinal = anyFinal || scalarCurveFinal[i];
                     scalarCurveDue[i] = false;
+                    scalarCurveFinal[i] = false;
                 }
         }
         if ((! have[0] && ! have[1]) || ! engine)
             return;
-        std::lock_guard<std::mutex> g (contentMutex);
-        synthyboy::StateContent next = content;
-        if (have[0]) next.velocityCurve = std::move (take[0]);
-        if (have[1]) next.noteCurve = std::move (take[1]);
-        if (! synthyboy::validateContent (next))
-            return;
-        content = std::move (next);
-        engine->setContent (content);
-        publishOverlayContent();
+        int commitRev = -1;
+        {
+            std::lock_guard<std::mutex> g (contentMutex);
+            synthyboy::StateContent next = content;
+            if (have[0]) next.velocityCurve = std::move (take[0]);
+            if (have[1]) next.noteCurve = std::move (take[1]);
+            if (! synthyboy::validateContent (next))
+                return;
+            ensureContentUndoSeedLocked();
+            if (anyFinal)
+                commitRev = recordContentUndoCommitLocked (next);
+            content = std::move (next);
+            engine->setContent (content);
+            publishOverlayContent();
+        }
+        notifyContentUndoHost (e, commitRev);
     }
     synthyboy_mpc::FilterCurveEdits filterCurveEdits;
-    void filterCurvePoll()
+    void filterCurvePoll (AEffect* e)
     {
         synthyboy_mpc::FilterCurveEdits::Batch batch;
         if (! engine || ! filterCurveEdits.take (batch))
             return;
-        std::lock_guard<std::mutex> guard (contentMutex);
-        const uint64_t generation = stateGeneration.load (std::memory_order_relaxed);
-        const auto editable = [&] (int filter)
+        const bool anyFinal = filterCurveFinalDue[0].exchange (false, std::memory_order_acq_rel)
+                           || filterCurveFinalDue[1].exchange (false, std::memory_order_acq_rel);
+        int commitRev = -1;
         {
-            const auto* model = synthyboy::findParamByKey (filter == 2 ? "filter2.model" : "filter1.model");
-            const auto* power = synthyboy::findParamByKey (filter == 2 ? "filter2.on" : "filter1.on");
-            return model != nullptr && power != nullptr
-                && overlayView.param (model - synthyboy::paramTable()) == synthyboy_mpc::overlay::FilterUi::kModelPz
-                && overlayView.param (power - synthyboy::paramTable()) >= 0.5f;
-        };
-        synthyboy::StateContent next = content;
-        if (! synthyboy_mpc::FilterCurveEdits::apply (next, std::move (batch), generation, editable)
-            || ! synthyboy::validateContent (next))
-            return;
-        content = std::move (next);
-        engine->setContent (content);
-        publishOverlayContent();
+            std::lock_guard<std::mutex> guard (contentMutex);
+            const uint64_t generation = stateGeneration.load (std::memory_order_relaxed);
+            const auto editable = [&] (int filter)
+            {
+                const auto* model = synthyboy::findParamByKey (filter == 2 ? "filter2.model" : "filter1.model");
+                const auto* power = synthyboy::findParamByKey (filter == 2 ? "filter2.on" : "filter1.on");
+                return model != nullptr && power != nullptr
+                    && overlayView.param (model - synthyboy::paramTable()) == synthyboy_mpc::overlay::FilterUi::kModelPz
+                    && overlayView.param (power - synthyboy::paramTable()) >= 0.5f;
+            };
+            synthyboy::StateContent next = content;
+            if (! synthyboy_mpc::FilterCurveEdits::apply (next, std::move (batch), generation, editable)
+                || ! synthyboy::validateContent (next))
+                return;
+            ensureContentUndoSeedLocked();
+            if (anyFinal)
+                commitRev = recordContentUndoCommitLocked (next);
+            content = std::move (next);
+            engine->setContent (content);
+            publishOverlayContent();
+        }
+        notifyContentUndoHost (e, commitRev);
     }
 
     // ---- the names of the macros (archived-doc): the Macros page posts a rename, the display thread puts it into the content (under `contentMutex`, the engine does not need it), publishes the overlay's
@@ -1669,6 +1756,25 @@ struct PluginInstance
     // own widgets follow. The overlay thread sets the dirty bit, the display thread reports it (one value per parameter, the latest).
     std::atomic<int> playLastSel { 0 };                          // 0 none, 1 envelope, 2 LFO: which of the two Play selectors was set last (the modulation source the UI calls "selected")
     std::atomic<uint64_t> uiDirty[synthyboy::kMaxParams / 64] {};
+    std::atomic<uint64_t> uiBeginDirty[synthyboy::kMaxParams / 64] {};
+    std::atomic<uint64_t> uiEndDirty[synthyboy::kMaxParams / 64] {};
+    std::atomic<uint64_t> uiEditing[synthyboy::kMaxParams / 64] {};
+    void uiBeginEdit (int tableIndex) noexcept
+    {
+        if (tableIndex < 0 || tableIndex >= static_cast<int> (synthyboy::paramCount()))
+            return;
+        const uint64_t mask = uint64_t { 1 } << (tableIndex & 63);
+        uiBeginDirty[tableIndex >> 6].fetch_or (mask, std::memory_order_release);
+        uiEditing[tableIndex >> 6].fetch_or (mask, std::memory_order_release);
+    }
+    void uiEndEdit (int tableIndex) noexcept
+    {
+        if (tableIndex < 0 || tableIndex >= static_cast<int> (synthyboy::paramCount()))
+            return;
+        const uint64_t mask = uint64_t { 1 } << (tableIndex & 63);
+        uiEndDirty[tableIndex >> 6].fetch_or (mask, std::memory_order_release);
+        uiEditing[tableIndex >> 6].fetch_and (~mask, std::memory_order_release);
+    }
     void uiWrite (int tableIndex, float normalised) noexcept
     {
         if (tableIndex < 0 || tableIndex >= static_cast<int> (synthyboy::paramCount()))
@@ -1682,11 +1788,28 @@ struct PluginInstance
         uiFakeWrite();
         if (! audioMaster)
             return;
+        uint64_t begunHere[synthyboy::kMaxParams / 64] {};
+        for (size_t w = 0; w < synthyboy::kMaxParams / 64; ++w)
+        {
+            if (uiBeginDirty[w].load (std::memory_order_relaxed) == 0)
+                continue;
+            uint64_t bits = uiBeginDirty[w].exchange (0, std::memory_order_acq_rel);
+            begunHere[w] = bits;
+            while (bits != 0)
+            {
+                const int b = __builtin_ctzll (bits);
+                bits &= bits - 1;
+                const int hostIdx = synthyboy_mpc::hostmap::engineToHost (static_cast<int> (w) * 64 + b);
+                if (hostIdx >= 0)
+                    audioMaster (e, audioMasterBeginEdit, hostIdx, 0, nullptr, 0.0f);
+            }
+        }
         for (size_t w = 0; w < synthyboy::kMaxParams / 64; ++w)
         {
             if (uiDirty[w].load (std::memory_order_relaxed) == 0)
                 continue;
             uint64_t bits = uiDirty[w].exchange (0, std::memory_order_acq_rel);
+            const uint64_t editing = uiEditing[w].load (std::memory_order_acquire) | begunHere[w];
             while (bits != 0)
             {
                 const int b = __builtin_ctzll (bits);
@@ -1694,7 +1817,28 @@ struct PluginInstance
                 const int idx = static_cast<int> (w) * 64 + b;
                 const int hostIdx = synthyboy_mpc::hostmap::engineToHost (idx);
                 if (hostIdx >= 0)
+                {
+                    const bool wrap = (editing & (uint64_t { 1 } << b)) == 0;
+                    if (wrap)
+                        audioMaster (e, audioMasterBeginEdit, hostIdx, 0, nullptr, 0.0f);
                     audioMaster (e, audioMasterAutomate, hostIdx, 0, nullptr, qReadNorm (idx));
+                    if (wrap)
+                        audioMaster (e, audioMasterEndEdit, hostIdx, 0, nullptr, 0.0f);
+                }
+            }
+        }
+        for (size_t w = 0; w < synthyboy::kMaxParams / 64; ++w)
+        {
+            if (uiEndDirty[w].load (std::memory_order_relaxed) == 0)
+                continue;
+            uint64_t bits = uiEndDirty[w].exchange (0, std::memory_order_acq_rel);
+            while (bits != 0)
+            {
+                const int b = __builtin_ctzll (bits);
+                bits &= bits - 1;
+                const int hostIdx = synthyboy_mpc::hostmap::engineToHost (static_cast<int> (w) * 64 + b);
+                if (hostIdx >= 0)
+                    audioMaster (e, audioMasterEndEdit, hostIdx, 0, nullptr, 0.0f);
             }
         }
     }
@@ -2159,6 +2303,8 @@ struct PluginInstance
             return nativeStereoMeters[offset - nativeui::kMixerStereoBase].load (std::memory_order_relaxed);
         if (nativeui::isModLiveOffset (offset))
             return nativeModLive[offset - nativeui::kModLive].load (std::memory_order_relaxed) != 0 ? 1.0f : 0.0f;
+        if (offset == nativeui::kContentUndoRev)
+            return static_cast<float> (contentUndoRev.load (std::memory_order_acquire)) / 255.0f;
         if (nativeui::isModDetailControlOffset (offset))
         {
             const int field = offset - nativeui::kModDetailControl;
@@ -3583,9 +3729,9 @@ struct PluginInstance
         display.add ("Q proxies", [&] { qPoll (e); });                                                          // the Q proxies after them
         display.add ("page writes", [&] { uiPoll (e); });                                                      // what the plugin-drawn pages wrote
         display.add ("content loading", [&] { contentPoll(); });                                          // a sample or an instrument the browser asked for
-        display.add ("LFO shape", [&] { lfoShapePoll(); });                                                 // a drawn LFO shape the LFO page wrote
-        display.add ("Scalar curve", [&] { scalarCurvePoll(); });                                                                  // a NOTE / VELO curve the curve editor wrote
-        display.add ("PZ filter curve", [&] { filterCurvePoll(); });
+        display.add ("LFO shape", [&] { lfoShapePoll (e); });                                                 // a drawn LFO shape the LFO page wrote
+        display.add ("Scalar curve", [&] { scalarCurvePoll (e); });                                                                  // a NOTE / VELO curve the curve editor wrote
+        display.add ("PZ filter curve", [&] { filterCurvePoll (e); });
         display.addUnguarded ([&]
         {
             if (! readoutPublished)   // once, after the first report of the overlay slot above (see publishReadoutTargets)
@@ -3911,6 +4057,7 @@ static void applyState (PluginInstance* inst, const synthyboy::ParamValues& valu
     for (int m = 0; m < synthyboy::kNumMacros; ++m)
         namesChanged = namesChanged || inst->content.macroNames[m] != content.macroNames[m];
     inst->content = std::move(content);
+    inst->resetContentUndoLocked();
     if (inst->engine)
         inst->engine->setContent(inst->content);
     if (inst->engine)
@@ -4386,6 +4533,14 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                     synthyboy_mpc::putBounded (buf, kCap, "FX Editor Power");
                 else if (opcode == effGetParamDisplay)
                     synthyboy_mpc::putBounded (buf, kCap, inst->nativeUiValue (offset) > 0.0f ? "On" : "Off");
+                return 1;
+            }
+            if (offset == nativeui::kContentUndoRev)
+            {
+                if (opcode == effGetParamName)
+                    synthyboy_mpc::putBounded (buf, kCap, "Curve Edit");
+                else if (opcode == effGetParamDisplay)
+                    std::snprintf (buf, kCap, "Step %d", inst->contentUndoRev.load (std::memory_order_acquire));
                 return 1;
             }
             if (nativeui::isFilterChainMenu (offset))
@@ -5523,6 +5678,8 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
 
     case effCanBeAutomated:
     {
+        if (PluginInstance::isNativeUiParam (index) && (index - PluginInstance::nativeUiBase()) == nativeui::kContentUndoRev)
+            return 1;
         if (PluginInstance::isOverlayParam (index) || PluginInstance::isPlayParam (index) || PluginInstance::isQParam (index) || PluginInstance::isNativeUiParam (index))
             return 0;
 #if SYNTHYBOY_MPC_LFO_LIVE
@@ -5740,6 +5897,15 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
             std::memset (props, 0, sizeof (*props));
             props->flags = kVstParameterUsesIntegerMinMax | kVstParameterIsSwitch;
             props->maxInteger = props->stepInteger = 1;
+            return 1;
+        }
+        if (nativeOffset == nativeui::kContentUndoRev)
+        {
+            std::memset (props, 0, sizeof (*props));
+            props->flags = kVstParameterUsesIntegerMinMax;
+            props->minInteger = 0;
+            props->maxInteger = 255;
+            props->stepInteger = 1;
             return 1;
         }
         if (nativeui::isFilterChainMenu (nativeOffset))
@@ -6612,6 +6778,27 @@ static void pluginSetParameter(AEffect* e, VstInt32 index, float parameter)
                 }
                 if (offset == nativeui::kFxEditorPower)
                     return;
+                if (offset == nativeui::kContentUndoRev)
+                {
+                    if (! std::isfinite (parameter) || ! inst->engine)
+                        return;
+                    const int targetRev = std::clamp (static_cast<int> (std::lround (parameter * 255.0f)), 0, 255);
+                    if (targetRev == inst->contentUndoRev.load (std::memory_order_acquire))
+                        return;
+                    std::lock_guard<std::mutex> guard (inst->contentMutex);
+                    for (const auto& s : inst->contentUndoRing)
+                    {
+                        if (s.rev == targetRev)
+                        {
+                            inst->content = s.content;
+                            inst->engine->setContent (inst->content);
+                            inst->publishOverlayContent();
+                            inst->contentUndoRev.store (targetRev, std::memory_order_release);
+                            break;
+                        }
+                    }
+                    return;
+                }
                 if (nativeui::isFilterChainMenu (offset))
                 {
                     if (! std::isfinite (parameter) || parameter < 0.0f || parameter > 1.0f || inst->nativeFilter.layout() == 0)

@@ -291,18 +291,21 @@ constexpr int kChoiceListLate = kOscDetailExtraMenus + kOscDetailExtraMenuCount;
 constexpr int kChoiceListLateSlots = choicelist::kSlots - kChoiceListSlots - kChoiceListTailSlots;
 // Appended 2026-12-02 (T-052, Mod matrix live modulation dot): seven read-only 0/1 handles (Parameter 4074 .. 4080 = rows 1 .. 7), one passive 16 px Indicator per matrix row.
 // Appended 2026-12-02 (T-058, Play LFO RETRIG): Parameter 4081 = sync_type of the compact Play LFO view; the engine tail moves up by one, to 4082.
+// Appended 2026-12-03 (Unified MPC Undo): Parameter 4082 = StateContent revision counter (0..255), automated on final curve/shape edits so physical MPC UNDO/REDO restores StateContent.
 constexpr int kModLive = kChoiceListLate + kChoiceListLateSlots;
 constexpr int kPlayLfoRetrig = kModLive + mod::kRows;
-constexpr int kCount = kPlayLfoRetrig + 1;
+constexpr int kContentUndoRev = kPlayLfoRetrig + 1;
+constexpr int kCount = kContentUndoRev + 1;
 static_assert (kModLive == 4074 - 2687 && mod::kRows == 7, "Mod live dots start at Parameter 4074, one per matrix row");
 static_assert (kPlayLfoRetrig == 4081 - 2687, "Play LFO Retrig (sync_type) is Parameter 4081 in the skin");
+static_assert (kContentUndoRev == 4082 - 2687, "Content Undo Revision is Parameter 4082");
 constexpr bool isModLiveOffset (int offset) noexcept { return offset >= kModLive && offset < kPlayLfoRetrig; }
 static_assert (kListMore == 4052 - 2687 && kModBoardMore == 4056 - 2687 && kListLate == 4062 - 2687 && kOscDetailExtraMenus == 4064 - 2687, "extra osc detail menus start at Parameter 4064");
 static_assert (kChoiceListLate == choicelist::kLateSlotParameter - 2687, "Choice List late block starts at Parameter 4069 in the skin");
 static_assert (kCount + 2687 <= 4096, "every skin Parameter N stays below 4096");
 constexpr bool isListCurrentOffset (int offset) noexcept { return offset >= kListCurrent && offset < kListMore; }
 constexpr bool isListMoreOffset (int offset) noexcept { return offset >= kListMore && offset < kModBoardMore; }
-constexpr bool isListLateOffset (int offset) noexcept { return offset >= kListLate && offset < kCount; }
+constexpr bool isListLateOffset (int offset) noexcept { return offset >= kListLate && offset < kListLate + liststate::kLateHandles; }
 /** The bit of nativeListStateBits that a list-flag offset reads (the block kListState, kListCurrent, kListMore or kListLate), or -1. */
 constexpr int listFlagBit (int offset) noexcept
 {
