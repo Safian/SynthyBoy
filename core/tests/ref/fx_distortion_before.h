@@ -280,6 +280,7 @@ public:
         for (auto& d : lofiDelay) d.reset();
         counter = 0;
         primed = false;
+        mixRamp.reset();
     }
     /** The drive of the new control period: it is reached at the end of the period (process (): linear across it, nothing is stepped, docs/engine-spec/06-effects.md section 1), the
         period before it is where the ramp starts. The first set () after a reset () has no period before: no ramp. */
@@ -298,6 +299,7 @@ public:
         const DriveLaw now = driveLaw (p.driveDb);
         prevLaw = primed ? curLaw : now;
         curLaw = now;
+        mixRamp.set (p.mix);
         primed = true;
     }
     void setShaper (const float* yA, const float* IA, const float* yB, const float* IB) noexcept
@@ -316,6 +318,7 @@ public:
         const float rq = clamp01 (p.resonance); // document 06: Q = 0.5 + 15.5 r^3, the SVF damping k = R = 1 / Q
         const float k = 1.0f / (0.5f + 15.5f * rq * rq * rq);
         const bool ramp = period > 0 && (prevLaw.g != curLaw.g || prevLaw.u != curLaw.u || prevLaw.d != curLaw.d); // a still drive: the same values as without the ramp, bit for bit
+        const bool rampMix = mixRamp.active (period);
         const float invP = 1.0f / static_cast<float> (std::max (period, 1));
         const float dcA = 1.0f - (fast ? fastmath::exp (-kTwoPif * 10.0f / static_cast<float> (sampleRate)) : std::exp (-kTwoPif * 10.0f / static_cast<float> (sampleRate)));
         float* io[2] = { l, r };
@@ -337,7 +340,8 @@ public:
                     if (p.order == 1) x = filt (c, x, cg, k);
                     x = applyDc (c, shape (c, x, g, u, d), dcA);
                     if (p.order == 2) x = filt (c, x, cg, k);
-                    io[c][i] = dry * (1.0f - p.mix) + x * p.mix;
+                    const float mNow = rampMix ? mixRamp.at (t0, i, invP) : p.mix;
+                    io[c][i] = dry * (1.0f - mNow) + x * mNow;
                 }
             return;
         }
@@ -382,7 +386,8 @@ public:
                     x = applyDc (c, oversampler[c].down (y0, y1), dcA);
                 }
                 if (p.order == 2) x = filt (c, x, cg, k);
-                io[c][i] = dryDelayed * (1.0f - p.mix) + x * p.mix;
+                const float mNow = rampMix ? mixRamp.at (t0, i, invP) : p.mix;
+                io[c][i] = dryDelayed * (1.0f - mNow) + x * mNow;
             }
     }
 
@@ -490,6 +495,7 @@ private:
     const float* shaperIntB = nullptr;
     bool aaOn = true;
     unsigned counter = 0;
+    ControlRamp mixRamp;
 };
 
 } // namespace cpuref
