@@ -76,7 +76,7 @@ TEST (b17_keys_are_appended_in_order_with_neutral_defaults)
     }
     CHECK_EQ (position, 1558);
     CHECK_EQ (destination, 432);
-    CHECK_EQ (static_cast<int> (paramCount()), 2780); // 2637 through B35 + 143 appended osc4.* prototype keys
+    CHECK_EQ (static_cast<int> (paramCount()), 2784); // 2637 through B35 + 147 appended osc4.* prototype keys
     CHECK_EQ (modDestinationParamIndex (424), 1546);
     CHECK_EQ (modDestinationParamIndex (431), 1557);
     CHECK_EQ (positionOf ("splitter_ms.level"), 1483); // B12 is unchanged
