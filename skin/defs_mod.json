@@ -985,6 +985,39 @@
         "boundsType": "Absolute",
         "bounds": "1122 0 76 56"
        }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "live",
+        "type": "Indicator",
+        "data": {
+         "version": 1,
+         "onImage": "mod_live_on_16.png",
+         "offImage": "mod_live_off_16.png",
+         "indicatorId": 1,
+         "numIndicatorsInGroup": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Live"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "1206 20 16 16"
+       }
       }
      ]
     }
@@ -1206,6 +1239,39 @@
         "whenVisible": "Always",
         "boundsType": "Absolute",
         "bounds": "1078 0 76 56"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "live",
+        "type": "Indicator",
+        "data": {
+         "version": 1,
+         "onImage": "mod_live_on_16.png",
+         "offImage": "mod_live_off_16.png",
+         "indicatorId": 1,
+         "numIndicatorsInGroup": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Live"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "1162 20 16 16"
        }
       }
      ]
@@ -4738,6 +4804,39 @@
         "whenVisible": "Always",
         "boundsType": "Absolute",
         "bounds": "1122 0 76 56"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "live",
+        "type": "Indicator",
+        "data": {
+         "version": 1,
+         "onImage": "mod_live_on_16.png",
+         "offImage": "mod_live_off_16.png",
+         "indicatorId": 1,
+         "numIndicatorsInGroup": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Live"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "1206 20 16 16"
        }
       }
      ]

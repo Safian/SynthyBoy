@@ -290,7 +290,11 @@ constexpr int kOscDetailExtraMenus = kListLate + liststate::kLateHandles;
 constexpr int kOscDetailExtraMenuCount = 5;
 constexpr int kChoiceListLate = kOscDetailExtraMenus + kOscDetailExtraMenuCount;
 constexpr int kChoiceListLateSlots = choicelist::kSlots - kChoiceListSlots - kChoiceListTailSlots;
-constexpr int kCount = kChoiceListLate + kChoiceListLateSlots;
+// Appended 2026-12-02 (T-052, Mod matrix live modulation dot): seven read-only 0/1 handles (Parameter 4074 .. 4080 = rows 1 .. 7), one passive 16 px Indicator per matrix row; the engine tail moves up by seven, to 4081.
+constexpr int kModLive = kChoiceListLate + kChoiceListLateSlots;
+constexpr int kCount = kModLive + mod::kRows;
+static_assert (kModLive == 4074 - 2687 && mod::kRows == 7, "Mod live dots start at Parameter 4074, one per matrix row");
+constexpr bool isModLiveOffset (int offset) noexcept { return offset >= kModLive && offset < kCount; }
 static_assert (kListMore == 4052 - 2687 && kModBoardMore == 4056 - 2687 && kListLate == 4062 - 2687 && kOscDetailExtraMenus == 4064 - 2687, "extra osc detail menus start at Parameter 4064");
 static_assert (kChoiceListLate == choicelist::kLateSlotParameter - 2687, "Choice List late block starts at Parameter 4069 in the skin");
 static_assert (kCount + 2687 <= 4096, "every skin Parameter N stays below 4096");

@@ -596,6 +596,8 @@
     "active_text.preview.pad": 12,
     "mod_row.height": 56,
     "mod_row.fullwidth": 1280,
+    "mod_row.live.size": 16,
+    "mod_row.live.gap": 8,
     "mod_row.source_width": 176,
     "mod_row.arrow_width": 22,
     "mod_row.target_width": 244,

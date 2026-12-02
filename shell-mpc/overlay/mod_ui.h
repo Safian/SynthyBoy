@@ -233,6 +233,7 @@ public:
         const bool consume = ! resuming;
         publishNativeNavigation (inst, stack, consume);
         publishNativeMatrix (inst, consume);
+        publishNativeLive (inst, live);
         publishNativeBoard (inst, stack, consume);
         publishNativeText (inst);
         const bool full = nativeView() == nativeui::mod::Hidden && (! nativeControls_ || (pageTop_ != 0 && pageTop_ != kPageTargets && pageTop_ != kPageList));
@@ -444,6 +445,7 @@ public:
     void closePopupList (UiStack& stack, IInstanceView& inst)
     {
         listCells_.hide (inst);
+        inst.setNativeModLive (nullptr);
         inst.suspendNativeMod();
         if (pageTop_ == kPageList)
         {
@@ -630,6 +632,28 @@ private:
                 }
             }
     }
+
+    /** T-052: the live modulation dot of each visible matrix row is on while the slot is routed (not bypassed) and its source, scaled by the amount, moves the destination: |source value * amount| above the dead zone. */
+    void publishNativeLive (IInstanceView& inst, const synthyboy::LiveValues* live) const
+    {
+        namespace n = nativeui::mod;
+        bool on[n::kRows] {};
+        if (live != nullptr && nativeView() != n::Hidden && nativeView() != n::DetailDelay && nativeView() != n::DetailBeats)
+            for (int row = 0; row < n::kRows; ++row)
+            {
+                const int slot = matrix_.slotAtWindowIndex (row);
+                if (slot < 0)
+                    continue;
+                const auto sp = synthyboy::modSlotParams (slot);
+                const int src = static_cast<int> (std::lround (inst.param (sp.source)));
+                if (src < 1 || src > synthyboy::LiveValues::kMaxSources || inst.param (sp.bypass) >= 0.5f)
+                    continue;
+                const float amount = inst.param (sp.amount) / 100.0f;
+                on[row] = std::fabs (live->source[src - 1] * amount) > kLiveDeadZone;
+            }
+        inst.setNativeModLive (on);
+    }
+    static constexpr float kLiveDeadZone = 0.005f;
 
     void publishNativeMatrix (IInstanceView& inst, bool consume)
     {
