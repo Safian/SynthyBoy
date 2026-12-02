@@ -76,7 +76,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 - [ ] T-056 Implement Play compact native `PAN`/`LEVEL` overlay drawing for real modulated deflection & live marker only (currently absent from `play_view.h`/`osc_ui.h`).
 - [ ] T-057 Verify `Voice Native Grid Bar PAN 1` `RangedEnabling` gate with Voice owner & compare full Play screen against component catalog after `SMOOTH`.
-- [ ] T-058 [DEVICE] Verify compact Play LFO `RETRIG` (`sync_type`) list & Q group 4 on XL and Key 61 (`PlayLfoRetrig` `openList` + `lfoList` fix merged `6512f90c`; `SHAPE` + `RETRIG` render cleanly on both XL and Key 61; XL needs re-deploy for `6512f90c` rows + physical Q4 knob test; Key 61 `6512f90c` tap at `(1163, 562)`/`(1163, 572)` highlighted Play LFO without opening `LFO RETRIG` — check Key 61 hit/opener on `playLfoRetrigTitled__lfo_retrig`). Done = control opens, applies, closes, and Q4 drives it on Key 61 and XL.
+- [ ] T-058 [DEVICE] Verify compact Play LFO `RETRIG` (`sync_type`) physical Q4 knob on XL & Key 61, plus Key 61 finger tap (`PlayLfoRetrig` `openList` + `lfoList` fix merged `6512f90c`; XL `7d41bf82`: `RETRIG` renders cleanly, `LFO RETRIG` list opens with 6 rows, `Free-run` applies & closes; Key 61 `6512f90c`: `SHAPE` + `RETRIG` render cleanly, synthetic tap at `(1163, 562)`/`(1163, 572)` highlighted Play LFO without opening `LFO RETRIG`). Done = Q4 drives it on both devices and Key 61 tap verified.
 
 ## B08 — Mixer: code
 
