@@ -252,9 +252,6 @@ COVER_ALLOWLIST = {
     ("TUI.json:tab:Osc C", "Overlay Marker oscc right"): "FALSE POSITIVE: 6x6 page-detector sentinel (shell-mpc/overlay/overlay_layout.h:29); oscDetailGrid slot 31 (col=7, row=3) is never populated (osc_spec_page.h:53,64).",
     ("TUI.json:tab:Osc D", "Overlay Marker oscd right"): "FALSE POSITIVE: 6x6 page-detector sentinel (shell-mpc/overlay/overlay_layout.h:30); oscDetailGrid slot 31 (col=7, row=3) is never populated (osc_spec_page.h:53,64).",
     ("TUI.json:tab:Noise", "Overlay Marker oscnoise right"): "FALSE POSITIVE: 6x6 page-detector sentinel (shell-mpc/overlay/overlay_layout.h:31); oscDetailGrid slot 31 (col=7, row=3) is never populated (osc_spec_page.h:53,64).",
-    ("defs_lfo.json:lfoDetailRow", "name"): "DEFERRED REAL (LABEL-OVERLAP-AUDIT-2026-11-28.md): opaque button native_action_e4feb6764923e3caf30d.png; needs Button->Image+actions refactor.",
-    ("defs_lfo.json:lfoEditAction", "name"): "DEFERRED REAL (LABEL-OVERLAP-AUDIT-2026-11-28.md): opaque button native_action_36f4ad4ed373ad966055.png; needs Button->Image+actions refactor.",
-    ("defs_lfo.json:lfoScreenTop2", "Native LFO Point Mod Summary"): "DEFERRED REAL (LABEL-OVERLAP-AUDIT-2026-11-28.md): overlaps LFO 1 Native Detail SOURCE (636 24 220 56) while both are active (Parameter 3277==1); needs bounds shift (x>=864).",
 }
 
 

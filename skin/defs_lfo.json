@@ -3593,7 +3593,22 @@
     "key": "lfoEditAction",
     "value": {
      "version": 2,
-     "actions": [],
+     "actions": [
+      {
+       "version": 1,
+       "onAction": "Mouse Down",
+       "handler": "Toggle Switch",
+       "handleName": "Data",
+       "additionalData": ""
+      },
+      {
+       "version": 1,
+       "onAction": "Enter Pressed",
+       "handler": "Toggle Switch",
+       "handleName": "Data",
+       "additionalData": ""
+      }
+     ],
      "backgroundData": {
       "version": 1,
       "focussed": {
@@ -3615,15 +3630,12 @@
        "componentData": {
         "version": 1,
         "name": " ",
-        "type": "Button",
+        "type": "Image",
         "data": {
          "version": 2,
-         "onImage": "native_action_36f4ad4ed373ad966055.png",
-         "offImage": "native_action_36f4ad4ed373ad966055.png",
-         "buttonId": 1,
-         "numButtonsInGroup": 1,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
+         "imageType": "Regular",
+         "colour": "0",
+         "image": "native_action_36f4ad4ed373ad966055.png"
         }
        },
        "handle remapping": {
@@ -3632,7 +3644,7 @@
        },
        "bounds": {
         "version": 1,
-        "acceptsHWFocus": "Yes",
+        "acceptsHWFocus": "No",
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Proportional",
@@ -7817,7 +7829,22 @@
     "key": "lfoDetailRow",
     "value": {
      "version": 2,
-     "actions": [],
+     "actions": [
+      {
+       "version": 1,
+       "onAction": "Mouse Down",
+       "handler": "Toggle Switch",
+       "handleName": "Data",
+       "additionalData": ""
+      },
+      {
+       "version": 1,
+       "onAction": "Enter Pressed",
+       "handler": "Toggle Switch",
+       "handleName": "Data",
+       "additionalData": ""
+      }
+     ],
      "backgroundData": {
       "version": 1,
       "focussed": {
@@ -7839,15 +7866,12 @@
        "componentData": {
         "version": 1,
         "name": " ",
-        "type": "Button",
+        "type": "Image",
         "data": {
          "version": 2,
-         "onImage": "native_action_e4feb6764923e3caf30d.png",
-         "offImage": "native_action_e4feb6764923e3caf30d.png",
-         "buttonId": 1,
-         "numButtonsInGroup": 1,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
+         "imageType": "Regular",
+         "colour": "0",
+         "image": "native_action_e4feb6764923e3caf30d.png"
         }
        },
        "handle remapping": {
@@ -7856,7 +7880,7 @@
        },
        "bounds": {
         "version": 1,
-        "acceptsHWFocus": "Yes",
+        "acceptsHWFocus": "No",
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Proportional",
@@ -21762,7 +21786,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "640 24 632 56",
+        "bounds": "864 24 408 56",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/4/Parameter 3245"
         ]
