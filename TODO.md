@@ -4,7 +4,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 ## Kiadás-kritikus (első 10)
 
-1. **Run `shell-mpc/accept.sh` to the end**: the gates now pass up to and including `stub_host` (fixed 2026-12-02, section 3 no longer writes the mixer SOLO/MUTE handles) and the retired docs release test; rerun it, fix the next failing gate, and keep it green before every release candidate.
+1. **Keep `shell-mpc/accept.sh` green before every release candidate**: passes end-to-end (`ACCEPT OK`, 2026-12-02, including `stub_host`, TSan, ASan, and updated `2784`-param check).
 2. **Compile & verify major unverified changes on `armv7` Key 61**: `Osc D` replacing `Sub`, redesigned `Osc` screen, `Play ENV` one-dot fix (`23a77ac30`), and Key 61 `PRESET` double-tap hang check were tested only on Mac or XL (`aarch64`), leaving `armv7` build/runtime regressions unexposed.
 3. **Resolve accidental shared-checkout commits & `7b5a79da` XL load SEGV question**: Owner must keep or revert `program_list.h`/`state.cpp` changes swept into `335abd47b` & `37d41f579`, confirm XL `effSetChunk` SEGV is dead, and verify `mixerDestination56LabelStyle` (`e8a6d1219`, ) loads without freezing on Key 61 and XL.
 4. **Fix overlay curve sleep/wake disappearance & startup lag**: Live curves vanish when MPC dims/sleeps and lag on startup; adding a static fallback or speeding wake plane rebuild on both XL and Key 61 prevents blank-display failures in live use.
@@ -17,7 +17,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 ## B00 — List UI v2 and owner decisions (code and decisions)
 - [ ] T-207 [DEVICE] XL `SCREEN` Q-Link OLEDs show `FX cell` / `MIXER HOLD` instead of plugin Q-Link parameters (`q_knob_1..16` are published by the plugin and `Q-Links.json` works on Key 61; Drum track OLEDs work on XL; check XL `37 > 32` tabs / `Q-Links.json` / XL host disassembly with `mpc-expert`). Done = XL `SCREEN` Q-Links display and control plugin Q-Link targets.
-- [ ] T-206 Device check of list v2 (code merged; Key 61 2026-12-02: FX Distortion type list, LFO 1 `WAVEFORM` header + `MODE` dropdowns, and RND 1 `STYLE` header dropdown all open, apply, and close; XL 2026-12-02: `LFO 1` header `WAVEFORM` opens/applies/closes, BUT `Mod` row 0 `SELECT SOURCE` opens with empty rows (`xl-mod-src-open.png`); open: fix `Mod` `SELECT SOURCE` empty rows on XL, Mod BoardSource `NONE`, 250 ms opening guard, Play/Osc/Env/Filter/Macro/40 slots): on XL and Key 61 open lists on Play/Osc/Env/Filter/Macro/Mod/FX pages, tap a leaf (applies, closes), tap NONE (row 0) of the Mod BoardSource list (closes), the 250 ms opening guard does not eat the opener's second press event, 40 slots keep the generic title (macro targets 3402..3411, 32 FX rack slots). Done = verified on both devices.
+- [ ] T-206 Device check of list v2 (code merged; Key 61 2026-12-02: FX Distortion type list, LFO 1 `WAVEFORM` header + `MODE` dropdowns, and RND 1 `STYLE` header dropdown all open, apply, and close; XL 2026-12-02: `LFO 1` header `WAVEFORM` opens/applies/closes, BUT `Mod` row 0 `SELECT SOURCE` opens with empty rows (`xl-mod-src-open.png`); root cause diagnosed 2026-12-02: `skin/TUI.json:24635` maps Mod row 0 `SOURCE` to `Parameter 2908` which collides with `kPlayLfoStandard = 221` while `kModNavigation = 222` (`2909`), `skin/defs_mod.json` `modNative_list_176x56__select_source` lacks `ListOpen`, and `kSlotHandles` capacity in `native_choice_list.h` shifts `kHostEngineTailBase == 4082`; open: fix `Mod` `SELECT SOURCE` empty rows on XL, Mod BoardSource `NONE`, 250 ms opening guard, Play/Osc/Env/Filter/Macro/40 slots): on XL and Key 61 open lists on Play/Osc/Env/Filter/Macro/Mod/FX pages, tap a leaf (applies, closes), tap NONE (row 0) of the Mod BoardSource list (closes), the 250 ms opening guard does not eat the opener's second press event, 40 slots keep the generic title (macro targets 3402..3411, 32 FX rack slots). Done = verified on both devices.
 
 - [ ] T-002 Általános `SELECT` popup marad az Osc részletes menükre (3402..3411), az FX panel választóira (3033..3045), a megosztott Add listára (3454), a Play Env/LFO választóra, az Osc LOAD listákra; a filter MODEL/STYLE rögzített szavakat használ. Kész = oldalankénti nyitó-változat vagy mért döntés.
 - [ ] T-003 A 4,49 MB-os skin betöltési ideje (XL és Key 61), és a `WithName[...]` címek szóközzel/számmal (csak TYPE, SOURCE, LFO SHAPE, ADD EFFECT igazolt). Kész = mért számok a `docs/measurements/measurements.csv`-ben.
@@ -26,7 +26,6 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 - [ ] T-009 FX displays ignore touch drags (EQ nodes, Compressor threshold, Delay, FX Filter, Distortion drive): map display touches in `shell-mpc/overlay/fx_ui.h` to the same engine keys as native cells (inactive when OFF), verified on device.
 - [ ] T-010 Reverb/Convolve DSP & measurement: finish V0 trig prep/damping and R2/R4/R6/C3 Reverb work, replace uniform 128-sample Convolve partitions & click-free impulse switch (`core/fx-extra-b/convolve.cpp`, `fx_reverb.h`; `live.tone` race already fixed in `7b60bb1fa`), and verify on device.
-- [ ] T-014 FX host test for list pick across tab leave/return: add a test case in `shell-mpc/tests/fx_panel_props_host.cpp` covering leaving and returning to FX while a popup list is open.
 
 ## B02 — Osc: code
 
@@ -37,13 +36,13 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 - [ ] T-020 `O5` bandwidth cap & warp aliasing (`wt_osc.h`, `warp.h`): measure `3.2 * sampleRate` hypothesis at 4x OS and replace per-sample `libm` hard nonlinearities/sync with ADAA/BLEP + polynomial approximations.
 - [ ] T-021 Decimation filter per unison voice (`wt_osc.h`): optimize remaining `low`, `2x`, `Math` economy, and gain-ramping paths beyond 4x warp.
 - [ ] T-022 Spectral morph & noise polish: fix `5.5 ms` linear Hz filter smoothing, 44.1 kHz fixed noise coeffs, and crossfade mip-level switches (`RealIfft` already done at `core/spectral/src/spectral.cpp:1136`).
-- [ ] T-025 Finish `Osc D` / `Sub` type follow-ups: run `osc_layout_host`, `views_host`, `mixer_binding_host`, `play_render_fixture`; decide Sub->WT `FRAME` & disabled readouts; delete dead `playOscNumberField116`/`playOctaveListTrigger` (`skin/defs_play.json:1864,4834`); resolve `4e-5` preset match diff; check Mod/LFO/Mixer D lists on device; compile `armv7` & measure Key 61 perf.
+- [ ] T-025 Finish `Osc D` / `Sub` type follow-ups: run `osc_layout_host`, `views_host`, `mixer_binding_host`, `play_render_fixture`; decide Sub->WT `FRAME` & disabled readouts; resolve `4e-5` preset match diff; check Mod/LFO/Mixer D lists on device; compile `armv7` & measure Key 61 perf.
 - [ ] T-026 Osc screen device follow-ups: compile & check `LOAD SAMPLE`/`LOAD INSTRUMENT` text (now 22), granular centering, `_disabled.png`, square panel look and compact Sub/Noise parity on Key 61; the code review part is done. Done = verified on Key 61, `docs/screens` refreshed.
 
 ## B03 — Env/LFO: code
 
 - [ ] T-027 Convert `LFO 1 Native Editor SMOOTH` (`skin/defs_lfo.json:10101`, `lfoEditToggle10` at `4552-4605`) to the shared On/Off Label definition and verify on device.
-- [ ] T-029 Raise `Env 1–6` curve container in `skin/defs_env.json` + `shell-mpc/overlay/env_ui.h`/`env_graph.h` so Header gap matches other pages, and verify on Key 61.
+- [ ] T-029 [DEVICE] Verify raised `Env 1–6` curve container (`EnvUi::kTopH = 64` merged, `views_host: OK`) on Key 61.
 
 ## B04 — Filter: code
 
@@ -59,12 +58,11 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 - [ ] T-042 Identify and eliminate constant Key 61 level drift vs offline table (`Vowel Table Lead +2.0`, `Frozen Aurora +1.7`, `Vocaloid Lead -2.5 dB`) to within `0.5 dB`. Offline part done (Vocaloid Lead depends on host BPM through delay.sync; others see T-013 level shifts); open: Key 61 measurement at HEAD with fixed 120 BPM.
 - [ ] T-043 Identify cause of `Pitch Drop 808` first v64 hit `4.25 dB` vs subsequent `6.09 dB` after load (`master.volume` ramp vs first-hit initialization). Offline part done (Vocaloid Lead depends on host BPM through delay.sync; others see T-013 level shifts); open: Key 61 measurement at HEAD with fixed 120 BPM.
 - [ ] T-044 Reduce engine memory footprint: eliminate per-filter 14 delay-line allocs, `LibOsc` per-voice preallocation, and 33 KB mixed `Voice` layout/allocs (`MorphScratch` already shared in `2714070f1`, `voice.cpp:219-223`).
-- [ ] T-045 Verify `ContentSet` wait-free block handover (`H6a`/`T9`, `own_engine.cpp:327-366`) with `< 32`-frame (`16`/`48`-frame) rapid publish tests under ASan/TSan (`test_own_content_announce.cpp:33` currently tests `kBlock = 32`).
 - [ ] T-046 Verify denormal protection across both ARM targets and decide/mitigate unrestricted 4x OS switch & 5 skipped FX at tier `low`.
 - [ ] T-047 Skip silent buses and FX racks above tier `low` bit-identically (or obtain owner approval for the `low` `-120 dBFS` rule above `low`; `fx_chain.cpp:948`).
 - [ ] T-048 Skip full DSP work on active zero-volume voices (`voice.cpp:1342` defers silent oscillators, not full voices).
 - [ ] T-049 Verify SIMD buffer alignment dependencies & audit `fastmath::log2` callers (`fastmath.h:50-56`, compressor `powG`, extreme inputs).
-- [ ] T-050 Finish scalar/NEON bit identity `(1)-(5)`: add `-ffp-contract=off` to audio library targets + verify via `objdump -d`, unit-test `voice.cpp` helpers, align `simd::clampTo` FTZ handling (`test_granular`), add ARMv7 FTZ case to `output_stage_lanes_host.cpp`, and run `test_neon_cmp` `2^32` on native AArch64 (`7fadf7906`).
+- [ ] T-050 Finish scalar/NEON bit identity `(1)-(5)` (`-ffp-contract=off` applied to all `core/*` audio library targets + `synthyboy_test_fx_extra_a`, ARMv7 `FPSCR.FZ` added to `output_stage_lanes_host.cpp`, `test_conv_ref` `kGolden` aligned): unit-test `voice.cpp` helpers, align `simd::clampTo` FTZ handling (`test_granular`), and run `test_neon_cmp` `2^32` on native AArch64 (`7fadf7906`).
 - [ ] T-051 Finish remaining engine backlog: spectral external FFT throttle, wt scan smooth, sample/granular mip pick, matrix precomputation, splitter delay compensation, multiband comp phase, and re-verify golden renders (`vcgRampStart` done at `own_engine.cpp:2312-2363`).
 
 ## B06 — Mod: code
@@ -84,8 +82,8 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 ## B09 — skin generators: code
 
-- [ ] T-061 Skin generator 2026-11-30 follow-up: delete dead 196 px `compactNativeSmooth*` (`skin/defs_common.json:498,644`) and stray `ffa3a3a3` (`766`), formalize `fx_dial_pill.slot_kinds` proof from `native_fx_cells.h`, and XL-verify `play_sub_pan_*` & reverb tile icon.
-- [ ] T-062 Complete remaining 2026-11-27 review SHOULD FIX items: remove dead `SYNTHYBOY_CONTROL_LOOK=flat` branches (`components/style.py:44-46`), migrate `modNative_toggle_*`, align `button.py:279-280` `text_face` vs `tune.py:92-96`, fix `selector.py:1346` `dropdown_look`, remove 4 orphan PNGs in `components/native/meter/img/`, and add 36/48/56 px & inactive variants to `level`/`pan` `catalog.json:15-89`.
+- [ ] T-061 Skin generator 2026-11-30 follow-up (dead `compactNativeSmooth*` and `ffa3a3a3` deleted `1aa91508`): formalize `fx_dial_pill.slot_kinds` proof from `native_fx_cells.h`, and XL-verify `play_sub_pan_*` & reverb tile icon.
+- [ ] T-062 Complete remaining 2026-11-27 review SHOULD FIX items (`button.py` `text_face`, `selector.py` `dropdown_look`, `level`/`pan` `catalog.json` 36/48/56 px & inactive variants done `b48f3f1b`): remove dead `SYNTHYBOY_CONTROL_LOOK=flat` branch (`components/style.py:44-46`), migrate `modNative_toggle_*`, and remove 4 orphan PNGs in `components/native/meter/img/`.
 - [ ] T-064 Finish Mod matrix header lines/slot borders (`skin/defs_mod.json:567`), `lfoModulations` row name clipping, and verify Mod/Osc/LFO native replacements on Key 61 + XL (`drawNativeDetail` & `oscNoteMask` done).
 - [ ] T-065 Convert Filter point editor toolbar (`filterNativePzToolbar`, `skin/defs_filter.json:157`) into a shared generator under `components/` (`nativeModulationEditor` already shared).
 - [ ] T-066 Move remaining static frames, panels, labels & Q-numbers across Filter/Mod/Osc into native skin and verify single input path on Play.
@@ -97,14 +95,14 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 - [ ] T-074 Audit and enforce uniform OFF/inactive behavior across every production native screen (`ENV` + all remaining tabs).
 - [ ] T-075 Unify curve window corners across screens (56 px power top-left, zoom/editor top-right: align `env_graph.h:146` & `lfo_ui.h` with `play_rows.h:37`/`scalar_curve_editor.h:813`).
 - [ ] T-076 Implement Fabric-pattern data-wheel + push navigation on open list rows (`hwctl` probe on `kFxDial`/`acceptsHWFocus: "Yes"` + shared C++ list code for all 4 Fabric rules).
-- [ ] T-077 Eliminate the 3 remaining deferred real entries in `COVER_ALLOWLIST` (`scripts/validate_synthyboy_skin.py:252-254`: `lfoDetailRow`, `lfoEditAction`, `lfoScreenTop2`) and verify `LOAD A/B/C` 5 px overlap (`defs_osc.json:8123`).
+- [ ] T-077 [DEVICE] Verify `LOAD A/B/C` 5 px overlap (`defs_osc.json:8123`; all 3 `COVER_ALLOWLIST` entries eliminated `1aa91508`).
 - [ ] T-078 Device-test touch swallowing on 104 non-header definitions (`macroCard`, `oscNativeTune`, etc.), then generalize `HEADER_FORMS` check or document exception in `docs/dsp-knowledge/`.
 - [ ] T-079 Verify on XL whether FX, LFO, Env & Filter list rows routed via `pluginSetParameter` apply immediately under an open popup menu (or convert to direct write like Osc TYPE).
 
 ## B10 — docs/tests: code
 
 - [ ] T-083 Review the 40 unverified limits in `.archive/` copy of `SELF-IMPOSED-LIMITS-2026-11-28.md` sec 1 (`0f64aaaf2`) and replace guesses with measured/SDK limits or delete them.
-- [ ] T-084 Remove remaining `SYNTHYBOY_MPC_SPECTRUM` `#if`/CMake switches (`shell-mpc/CMakeLists.txt:67`, `shell-mpc/accept.sh:11`), update `docs/screens/macros.jpg`, and ensure `accept.sh` runs green without Spectrum tests (`260`).
+- [ ] T-084 [DEVICE] Update `docs/screens/macros.jpg` (`SYNTHYBOY_MPC_SPECTRUM` guards removed & `accept.sh` green `24e85455`).
 - [ ] T-085 Refresh stale hardware screenshots in `docs/screens/` (`master.jpg`/`voice.jpg` synthetic `6303a2f5b`, `macros.jpg` `9aa85d4e1`, `env.jpg` `847aaf1ea`, `filter/mod/mixer` `63015e5f1`), update `scripts/screen-catalog.json` (`fx` no longer synthetic `0f7039780`), and sync `docs/ui-components/kepes-katalogus.html`.
 - [ ] T-086 Owner decision/posting on factual corrections for Andy's vlog comment (`2026-11-28`).
 - [ ] T-087 Post-1.0 backlog (`param lock`, `MIDI learn`, high-res wavetable, RR voice priority, per-env start point, wavetable-to-noise): triage after release.
@@ -120,13 +118,10 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 - [ ] T-099 Decide whether `docs/release/` moves to `.archive/`, updating `scripts/tests/test_docs_release.py` and `shell-mpc/accept.sh` if moved.
 - [ ] T-100 Decide archive vs keep for `docs/perf/`, `docs/ui-map/`, `docs/community/`, and `docs/wavetable-recipe-prompt.md` (`files_to_one.command` already absent).
 - [ ] T-102 Rename remaining `237` prose `Serum`/`Vital` occurrences & `118` `serum[A-Z]` C++ identifiers outside `core/{serum,vital}-import` (currently 239 `rg '\b(Serum\|Vital)\b'` incl. `AGENTS.md:9`) and run tests.
-- [ ] T-103 Regenerate `docs/params.json` (`synthyboy_paramdump`) & `docs/PARAMETERS.md` from `2637` -> `2784` params (`osc4.*`), and remove obsolete `+ 32` Spectrum in `test_docs_release.py:133`.
-- [ ] T-105 Fix failing `synthyboy_test_fx_extra_b` / `conv_reference_matches_live_at_pin` (`2adce13b1`) or justify/update reference assertion after FFT optimization.
 
 ## B11 — host/device: code
 
 - [ ] T-111 Measure and reduce `audioMasterUpdateDisplay` multi-second Key 61 stalls (investigate direct Q-Link binding, skipping name updates, or faster `dispatcher` replies alongside host parameter compaction).
-- [ ] T-112 Resolve `37 > 32` tab warning & raw `validate.py` stdout noise (`scripts/build-mpc.sh:346-359` prints unfiltered error for expected missing `file32`/`file64` and `37 tabs`).
 - [ ] T-113 Test `numPrograms = 1` on Key 61 (`synthyboy_mpc.cpp:252`) to determine if host builds two-level grouped `PRESET` list from `.xpl` filenames (`docs/dsp-knowledge/skin-host-behaviour.md:139`).
 - [ ] T-116 Identify raw measurement lines behind XL `"2/3"` edited vs factory read (`-17.3 dB` vs `-13.6 dB`).
 - [ ] T-117 Add visible host-UI error banner/state when overlay layer fails (`synthyboy_mpc.cpp`) and verify `README`/`INSTALL`/UI docs match accepted package.

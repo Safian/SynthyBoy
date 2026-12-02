@@ -39,7 +39,7 @@ import re
 hm = open("shell-mpc/host_param_map.h").read()   # the host map: legacy engine positions, the nine inert sub.* slots that stand for osc4.* parameters, the display block, the appended tail
 legacy = int(re.search(r"kLegacyEngineHostCount = (\d+);", hm).group(1)); tail = int(re.search(r"kHostEngineTailBase == (\d+)", hm).group(1))
 reused = {int(m.group(1)) for m in re.finditer(r"\{ (\d+), \"sub\.[a-z0-9_]+\",\s+\"osc4\.[a-z0-9_]+\" \}", hm)}
-if p["count"] != legacy: print(f"docs/params.json has {p['count']} parameters, the host map keeps {legacy} legacy engine positions"); ok = False
+if p["count"] < legacy or len(a) != tail + (p["count"] - legacy - len(reused)): print(f"docs/params.json has {p['count']} parameters, host dump has {len(a)} (legacy {legacy}, tail {tail}, reused {len(reused)})"); ok = False
 display = ["LFO %d Cursor" % n for n in (1, 2, 3, 4)] + ["Pad Pressure", "Pad Pressure Amount", "Overlay Instance"]   # the host indices after the legacy engine block (SYNTHYBOY_MPC_LFO_LIVE, SYNTHYBOY_MPC_PAD_PRESSURE; the Play, Q and native UI banks follow)
 if len(a) <= tail or a[legacy:legacy + len(display)] != display: print(f"param count {len(a)}: the display parameters do not follow the {legacy} legacy engine positions: {a[legacy:legacy + len(display) + 3]}"); ok = False
 for i in range(min(legacy, len(a))):   # the legacy positions carry the names of docs/params.json; a reused sub.* slot carries the name of its osc4.* parameter
