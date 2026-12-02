@@ -811,7 +811,7 @@ public:
         const float centreNote = centreNoteCached;
         const bool spread = std::fabs (p.depth2) > 1.0e-4f;
         const float depthSemis = p.depthSemis, phaseOff = p.phaseOffset, depth2 = p.depth2;
-        const float mixV = p.mix, dryV = 1.0f - p.mix, inDrive = 1.0f + 0.5f * fbk;
+        const float mixV = p.mix;
         const bool fastMode = fast;
         float* io[2] = { l, r };
         float hc1[2] = {}, hc2[2] = {}, hS[2][kStages] = {};
@@ -1068,7 +1068,7 @@ private:
     void run (float* const* io, int n, int t0, const Svf::Coef& co, float k, float blend, float dcA, bool ramp, float invP) noexcept
     {
         const int order = p.order;
-        const float mixV = p.mix, dryV = 1.0f - p.mix; // (members: copied, the stores to the output may alias them as far as the compiler knows)
+        const float mixV = p.mix; // (members: copied, the stores to the output may alias them as far as the compiler knows)
         const bool rampMix = mixRamp.active (periodNow);
         if (!p.os2)
         {

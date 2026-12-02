@@ -87,6 +87,7 @@ public:
     {
         sampleRate_ = sampleRate;
     }
+    void prepare (double sampleRate, int) { prepare (sampleRate); }
     void setSampleRate (double sampleRate) noexcept { sampleRate_ = sampleRate; }
     virtual void reset() noexcept = 0;
     /** Reads the keys once per control period. */

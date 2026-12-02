@@ -4,7 +4,7 @@
 #pragma once
 
 #include <algorithm>
-#include <array>
+#include <vector>
 
 #include "../dsp/util.h"
 
@@ -17,9 +17,21 @@ class IntDelay
 {
 public:
     static constexpr int kMax = 8191;
+    void prepare()
+    {
+        if (bufL.size() != kSize)
+        {
+            bufL.assign (kSize, 0.0f);
+            bufR.assign (kSize, 0.0f);
+            pos = 0;
+            dirty = false;
+        }
+    }
     void set (int samples) noexcept
     {
         const int d = std::clamp (samples, 0, kMax);
+        if (d > 0 && bufL.size() != kSize)
+            prepare();
         if (d != delay)
         {
             delay = d;
@@ -28,17 +40,17 @@ public:
     }
     void clear() noexcept
     {
-        if (!dirty)
+        if (!dirty || bufL.empty())
             return;
-        bufL.fill (0.0f);
-        bufR.fill (0.0f);
+        std::fill (bufL.begin(), bufL.end(), 0.0f);
+        std::fill (bufR.begin(), bufR.end(), 0.0f);
         pos = 0;
         dirty = false;
     }
     int get() const noexcept { return delay; }
     void process (float* l, float* r, int n) noexcept
     {
-        if (delay == 0)
+        if (delay == 0 || bufL.empty())
             return;
         dirty = true;
         int p = pos;
@@ -57,8 +69,9 @@ public:
     }
 
 private:
+    static constexpr int kSize = 8192;
     static constexpr int kMask = 8191;
-    std::array<float, 8192> bufL {}, bufR {};
+    std::vector<float> bufL, bufR;
     int delay = 0, pos = 0;
     bool dirty = false;
 };

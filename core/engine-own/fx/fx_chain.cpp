@@ -218,6 +218,9 @@ void FxChain::prepare (double sampleRate, int maxBlk)
     vbase.assign (paramCount(), 0.0f);
     for (auto& m : meter) m.prepare (sr);
     for (auto& m : slotMeter) m.prepare (sr);
+    for (auto& d : dlLh) d.prepare();
+    for (auto& d : dlLmh) d.prepare();
+    for (auto& d : dlMs) d.prepare();
     reset();
 }
 
@@ -391,7 +394,8 @@ void FxChain::stepMakeup (float target, bool& seen, float& prev, float& now, con
     }
 }
 
-static bool plansReordered (const auto& prev, const auto& next) noexcept
+template <typename PlanT>
+static bool plansReordered (const PlanT& prev, const PlanT& next) noexcept
 {
     int prevPos[2][16];
     for (int p = 0; p < 2; ++p)
