@@ -53,7 +53,7 @@ SCREEN_FAMILIES = {
 # (leaf Button/Knob cells, macroCard, oscNativeTune, etc.) still use ignoreMousePresses: false with actions: [].
 HEADER_FORMS = (
     "oscHeaderAbc", "oscHeaderNoise", "oscHeaderNoiseSample",
-    "envHeader", "lfoHeader", "curveHeader", "modHeader",
+    "envHeader", "lfoHeader", "rndHeader", "curveHeader", "modHeader",
     "tuningHeader", "voiceHeader", "masterHeader", "macroHeader",
     "fxHeader", "filterHeader",
 )

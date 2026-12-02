@@ -10461,20 +10461,12 @@
           "value": "Parameter 2788"
          },
          {
-          "key": "HdrStyle",
-          "value": "Parameter 2789"
-         },
-         {
           "key": "HdrTargets",
           "value": "FromGesture/Parameter 3630"
          },
          {
           "key": "HdrWaveList",
           "value": "ResetOnGestureEnd/Parameter 4002"
-         },
-         {
-          "key": "HdrStyleList",
-          "value": "ResetOnGestureEnd/Parameter 4003"
          }
         ]
        },
@@ -10756,20 +10748,12 @@
           "value": "Parameter 2788"
          },
          {
-          "key": "HdrStyle",
-          "value": "Parameter 2789"
-         },
-         {
           "key": "HdrTargets",
           "value": "FromGesture/Parameter 3630"
          },
          {
           "key": "HdrWaveList",
           "value": "ResetOnGestureEnd/Parameter 4002"
-         },
-         {
-          "key": "HdrStyleList",
-          "value": "ResetOnGestureEnd/Parameter 4003"
          }
         ]
        },
@@ -11051,20 +11035,12 @@
           "value": "Parameter 2788"
          },
          {
-          "key": "HdrStyle",
-          "value": "Parameter 2789"
-         },
-         {
           "key": "HdrTargets",
           "value": "FromGesture/Parameter 3630"
          },
          {
           "key": "HdrWaveList",
           "value": "ResetOnGestureEnd/Parameter 4002"
-         },
-         {
-          "key": "HdrStyleList",
-          "value": "ResetOnGestureEnd/Parameter 4003"
          }
         ]
        },
@@ -11346,20 +11322,12 @@
           "value": "Parameter 2788"
          },
          {
-          "key": "HdrStyle",
-          "value": "Parameter 2789"
-         },
-         {
           "key": "HdrTargets",
           "value": "FromGesture/Parameter 3630"
          },
          {
           "key": "HdrWaveList",
           "value": "ResetOnGestureEnd/Parameter 4002"
-         },
-         {
-          "key": "HdrStyleList",
-          "value": "ResetOnGestureEnd/Parameter 4003"
          }
         ]
        },
@@ -11641,20 +11609,12 @@
           "value": "Parameter 2788"
          },
          {
-          "key": "HdrStyle",
-          "value": "Parameter 2789"
-         },
-         {
           "key": "HdrTargets",
           "value": "FromGesture/Parameter 3630"
          },
          {
           "key": "HdrWaveList",
           "value": "ResetOnGestureEnd/Parameter 4002"
-         },
-         {
-          "key": "HdrStyleList",
-          "value": "ResetOnGestureEnd/Parameter 4003"
          }
         ]
        },
@@ -11936,20 +11896,12 @@
           "value": "Parameter 2788"
          },
          {
-          "key": "HdrStyle",
-          "value": "Parameter 2789"
-         },
-         {
           "key": "HdrTargets",
           "value": "FromGesture/Parameter 3630"
          },
          {
           "key": "HdrWaveList",
           "value": "ResetOnGestureEnd/Parameter 4002"
-         },
-         {
-          "key": "HdrStyleList",
-          "value": "ResetOnGestureEnd/Parameter 4003"
          }
         ]
        },
@@ -12231,20 +12183,12 @@
           "value": "Parameter 2788"
          },
          {
-          "key": "HdrStyle",
-          "value": "Parameter 2789"
-         },
-         {
           "key": "HdrTargets",
           "value": "FromGesture/Parameter 3630"
          },
          {
           "key": "HdrWaveList",
           "value": "ResetOnGestureEnd/Parameter 4002"
-         },
-         {
-          "key": "HdrStyleList",
-          "value": "ResetOnGestureEnd/Parameter 4003"
          }
         ]
        },
@@ -12526,20 +12470,12 @@
           "value": "Parameter 2788"
          },
          {
-          "key": "HdrStyle",
-          "value": "Parameter 2789"
-         },
-         {
           "key": "HdrTargets",
           "value": "FromGesture/Parameter 3630"
          },
          {
           "key": "HdrWaveList",
           "value": "ResetOnGestureEnd/Parameter 4002"
-         },
-         {
-          "key": "HdrStyleList",
-          "value": "ResetOnGestureEnd/Parameter 4003"
          }
         ]
        },
@@ -12821,20 +12757,12 @@
           "value": "Parameter 2788"
          },
          {
-          "key": "HdrStyle",
-          "value": "Parameter 2789"
-         },
-         {
           "key": "HdrTargets",
           "value": "FromGesture/Parameter 3630"
          },
          {
           "key": "HdrWaveList",
           "value": "ResetOnGestureEnd/Parameter 4002"
-         },
-         {
-          "key": "HdrStyleList",
-          "value": "ResetOnGestureEnd/Parameter 4003"
          }
         ]
        },
@@ -13116,20 +13044,12 @@
           "value": "Parameter 2788"
          },
          {
-          "key": "HdrStyle",
-          "value": "Parameter 2789"
-         },
-         {
           "key": "HdrTargets",
           "value": "FromGesture/Parameter 3630"
          },
          {
           "key": "HdrWaveList",
           "value": "ResetOnGestureEnd/Parameter 4002"
-         },
-         {
-          "key": "HdrStyleList",
-          "value": "ResetOnGestureEnd/Parameter 4003"
          }
         ]
        },
@@ -13389,7 +13309,7 @@
        "componentData": {
         "version": 1,
         "name": "RND 1 Header",
-        "type": "lfoHeader",
+        "type": "rndHeader",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -13407,20 +13327,12 @@
           "value": "WithName[RND 1]/Parameter 2788"
          },
          {
-          "key": "HdrWave",
-          "value": "Parameter 2788"
-         },
-         {
           "key": "HdrStyle",
           "value": "Parameter 2789"
          },
          {
           "key": "HdrTargets",
           "value": "FromGesture/Parameter 3630"
-         },
-         {
-          "key": "HdrWaveList",
-          "value": "ResetOnGestureEnd/Parameter 4002"
          },
          {
           "key": "HdrStyleList",
@@ -13684,7 +13596,7 @@
        "componentData": {
         "version": 1,
         "name": "RND 2 Header",
-        "type": "lfoHeader",
+        "type": "rndHeader",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -13702,20 +13614,12 @@
           "value": "WithName[RND 2]/Parameter 2788"
          },
          {
-          "key": "HdrWave",
-          "value": "Parameter 2788"
-         },
-         {
           "key": "HdrStyle",
           "value": "Parameter 2789"
          },
          {
           "key": "HdrTargets",
           "value": "FromGesture/Parameter 3630"
-         },
-         {
-          "key": "HdrWaveList",
-          "value": "ResetOnGestureEnd/Parameter 4002"
          },
          {
           "key": "HdrStyleList",
@@ -13979,7 +13883,7 @@
        "componentData": {
         "version": 1,
         "name": "RND 3 Header",
-        "type": "lfoHeader",
+        "type": "rndHeader",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -13997,20 +13901,12 @@
           "value": "WithName[RND 3]/Parameter 2788"
          },
          {
-          "key": "HdrWave",
-          "value": "Parameter 2788"
-         },
-         {
           "key": "HdrStyle",
           "value": "Parameter 2789"
          },
          {
           "key": "HdrTargets",
           "value": "FromGesture/Parameter 3630"
-         },
-         {
-          "key": "HdrWaveList",
-          "value": "ResetOnGestureEnd/Parameter 4002"
          },
          {
           "key": "HdrStyleList",
@@ -14274,7 +14170,7 @@
        "componentData": {
         "version": 1,
         "name": "RND 4 Header",
-        "type": "lfoHeader",
+        "type": "rndHeader",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -14292,20 +14188,12 @@
           "value": "WithName[RND 4]/Parameter 2788"
          },
          {
-          "key": "HdrWave",
-          "value": "Parameter 2788"
-         },
-         {
           "key": "HdrStyle",
           "value": "Parameter 2789"
          },
          {
           "key": "HdrTargets",
           "value": "FromGesture/Parameter 3630"
-         },
-         {
-          "key": "HdrWaveList",
-          "value": "ResetOnGestureEnd/Parameter 4002"
          },
          {
           "key": "HdrStyleList",
