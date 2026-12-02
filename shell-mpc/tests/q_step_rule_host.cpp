@@ -29,7 +29,7 @@ void testNudge()
     using synthyboy_mpc::QRouter;
     const synthyboy::ParamInfo* table = synthyboy::paramTable();
     const size_t count = synthyboy::paramCount();
-    const char* const keys[] = { "osc1.on", "osc2.on", "osc3.on", "sub.on", "noise.on", "lfo1.sync", "lfo1.mono", "lfo2.mono", "voicectl.osc.a", "voicectl.osc.sub", "voicectl.osc.noise", "voicectl.rand.detune10x", "mod01.bipolar", "mod01.bypass" };
+    const char* const keys[] = { "osc1.on", "osc2.on", "osc3.on", "osc4.on", "sub.on", "noise.on", "lfo1.sync", "lfo1.mono", "lfo2.mono", "voicectl.osc.a", "voicectl.osc.sub", "voicectl.osc.noise", "voicectl.rand.detune10x", "mod01.bipolar", "mod01.bypass" };
     constexpr float click = QRouter::kOneIncrement;
     for (const char* key : keys)
     {
@@ -135,10 +135,10 @@ int main()
     check (steppedAll && stepped > 1000, "every stepped parameter (" + std::to_string (stepped) + ") is a stepped control with its number of values");
     for (const std::string& k : integerSteppers) std::printf ("INFO  integer stepper (relative): %s\n", k.c_str());
     for (const std::string& k : quantisedAmounts) std::printf ("INFO  quantised amount (stays absolute): %s\n", k.c_str());
-    const std::set<std::string> want = { "master.polyphony", "master.bend_range", "master.bend_down_range", "osc1.unison.voices", "osc2.unison.voices", "osc3.unison.voices", "chorus.voices", "hyperdim.unison", "sub.octave", "voicectl.length" };
-    check (integerSteppers == want, "the integer steppers that are relative are exactly the ten known ones (" + std::to_string (integerSteppers.size()) + ")");
-    check (quantisedAmounts.count ("osc1.gran.density_grains") == 1 && quantisedAmounts.count ("osc2.gran.density_grains") == 1 && quantisedAmounts.count ("osc3.gran.density_grains") == 1, "the grain density (1 .. 64 grains, an amount) stays an absolute knob");
-    check (quantisedAmounts.size() == 63, "the quantised parameters that stay absolute knobs are pinned at 63 (fx order slots, key tracking and other transposes, note and velocity ranges, grain density and count, sample roots): a new one changes this number (" + std::to_string (quantisedAmounts.size()) + ")");
+    const std::set<std::string> want = { "master.polyphony", "master.bend_range", "master.bend_down_range", "osc1.unison.voices", "osc2.unison.voices", "osc3.unison.voices", "osc4.unison.voices", "chorus.voices", "hyperdim.unison", "sub.octave", "voicectl.length" };
+    check (integerSteppers == want, "the integer steppers that are relative are exactly the eleven known ones (" + std::to_string (integerSteppers.size()) + ")");
+    check (quantisedAmounts.count ("osc1.gran.density_grains") == 1 && quantisedAmounts.count ("osc2.gran.density_grains") == 1 && quantisedAmounts.count ("osc3.gran.density_grains") == 1 && quantisedAmounts.count ("osc4.gran.density_grains") == 1, "the grain density (1 .. 64 grains, an amount) stays an absolute knob");
+    check (quantisedAmounts.size() == 73, "the quantised parameters that stay absolute knobs are pinned at 73 (fx order slots, key tracking and other transposes, note and velocity ranges, grain density and count, sample roots): a new one changes this number (" + std::to_string (quantisedAmounts.size()) + ")");
     std::printf (fails ? "q_step_rule_host: FAILED (%d)\n" : "q_step_rule_host: OK\n", fails);
     return fails ? 1 : 0;
 }
