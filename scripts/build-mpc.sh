@@ -344,20 +344,20 @@ python3 "$repo_root/scripts/validate_synthyboy_skin.py" ${skin_checks[@]+"${skin
 if [[ "$validate" == 1 ]]; then
     echo "$me: running SDK validator on $plugin_folder"
     report="$(python3 "$MPC_SDK/tools/validate.py" "$plugin_folder" 2>&1 || true)"
-    echo "$report"
     expected_missing=""
     [[ "$arch" == arm32 ]] && expected_missing="file64"
     [[ "$arch" == arm64 ]] && expected_missing="file32"
-    other="$(echo "$report" | grep '^ERROR' || true)"
     # the number of tabs the skin has: exactly this finding is accepted if > 32
     layout_tabs="$(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1]))["pageData"]["tabs"]))' "$plugin_folder/Plugin Skins/TUI.json" 2>/dev/null || echo 15)"
-    other="$(echo "$other" | grep -v "^ERROR  TUI.json: ${layout_tabs} tabs; at most 32 are supported\$" || true)"
+    filtered_report="$(echo "$report" | grep -v "^ERROR  TUI.json: ${layout_tabs} tabs; at most 32 are supported\$" || true)"
     if [[ "$skin_only" == 1 ]]; then
         # no binary is built: the validator's findings about the missing binaries (the keys, or the files plugin.json names) are expected
-        other="$(echo "$other" | grep -v "plugin.json is missing required keys: " | grep -Ev '^ERROR  plugin.json "file(32|64)" = .* does not exist in the plugin folder$' || true)"
+        filtered_report="$(echo "$filtered_report" | grep -v "plugin.json is missing required keys: " | grep -Ev '^ERROR  plugin.json "file(32|64)" = .* does not exist in the plugin folder$' || true)"
     elif [[ -n "$expected_missing" ]]; then
-        other="$(echo "$other" | grep -v "plugin.json is missing required keys: $expected_missing\$" || true)"
+        filtered_report="$(echo "$filtered_report" | grep -v "plugin.json is missing required keys: $expected_missing\$" || true)"
     fi
+    [[ -n "$filtered_report" ]] && echo "$filtered_report"
+    other="$(echo "$filtered_report" | grep '^ERROR' || true)"
     if [[ -n "$other" ]] || ! echo "$report" | grep -q '^OK'; then echo "$me: SDK validator failed" >&2; exit 1; fi
     if [[ "$skin_only" == 1 ]] && echo "$report" | grep -q '^ERROR'; then
         echo "$me: note: validator reported missing binaries, expected for --skin-only"
