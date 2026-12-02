@@ -232,6 +232,7 @@ void FxChain::reset() noexcept
     for (auto& d : dlLh) { d.set (0); d.clear(); }
     for (auto& d : dlLmh) { d.set (0); d.clear(); }
     for (auto& d : dlMs) { d.set (0); d.clear(); }
+    for (int i = 0; i < 7; ++i) bandMuted[i] = prevBandMuted[i] = false;
     idleSettled = 0;
     quietRun = 0;
     derivedSettled = 0;
@@ -583,7 +584,13 @@ void FxChain::update (const float* base, const float* delta, const FxFrame& fram
         p.lowBypass = base[f.lhLow] >= 0.5f;
         p.highBypass = base[f.lhHigh] >= 0.5f;
         splitLh.setParams (p);
+        prevBandMuted[0] = bandMuted[0]; prevBandMuted[1] = bandMuted[1];
+        bandMuted[0] = p.lowBypass; bandMuted[1] = p.highBypass;
+        if (prevBandMuted[0] && !bandMuted[0]) dlLh[0].clear();
+        if (prevBandMuted[1] && !bandMuted[1]) dlLh[1].clear();
     }
+    else
+        bandMuted[0] = bandMuted[1] = prevBandMuted[0] = prevBandMuted[1] = false;
     if (on[14])
     {
         fx::SplitterLMH::Params p;
@@ -594,7 +601,14 @@ void FxChain::update (const float* base, const float* delta, const FxFrame& fram
         p.midBypass = base[f.lmhMid] >= 0.5f;
         p.highBypass = base[f.lmhHigh] >= 0.5f;
         splitLmh.setParams (p);
+        prevBandMuted[2] = bandMuted[2]; prevBandMuted[3] = bandMuted[3]; prevBandMuted[4] = bandMuted[4];
+        bandMuted[2] = p.lowBypass; bandMuted[3] = p.midBypass; bandMuted[4] = p.highBypass;
+        if (prevBandMuted[2] && !bandMuted[2]) dlLmh[0].clear();
+        if (prevBandMuted[3] && !bandMuted[3]) dlLmh[1].clear();
+        if (prevBandMuted[4] && !bandMuted[4]) dlLmh[2].clear();
     }
+    else
+        bandMuted[2] = bandMuted[3] = bandMuted[4] = prevBandMuted[2] = prevBandMuted[3] = prevBandMuted[4] = false;
     if (on[15])
     {
         fx::SplitterMS::Params p;
@@ -602,7 +616,13 @@ void FxChain::update (const float* base, const float* delta, const FxFrame& fram
         p.midBypass = base[f.msMid] >= 0.5f;
         p.sideBypass = base[f.msSide] >= 0.5f;
         splitMs.setParams (p);
+        prevBandMuted[5] = bandMuted[5]; prevBandMuted[6] = bandMuted[6];
+        bandMuted[5] = p.midBypass; bandMuted[6] = p.sideBypass;
+        if (prevBandMuted[5] && !bandMuted[5]) dlMs[0].clear();
+        if (prevBandMuted[6] && !bandMuted[6]) dlMs[1].clear();
     }
+    else
+        bandMuted[5] = bandMuted[6] = prevBandMuted[5] = prevBandMuted[6] = false;
     buildPlan (base);
     {
         const int l0 = rackLatency (3, false), l1 = rackLatency (4, false), mx = std::max (l0, l1);
@@ -622,12 +642,8 @@ void FxChain::update (const float* base, const float* delta, const FxFrame& fram
         dlMs[1].set (mx - l1);
     }
     {
-        // the longest gap between two echoes: a delay (4 s, times the offset up to 4) or a pool slot that may hold one; everything else repeats within a second
-        bool echoes = on[2];
-        if (pool != nullptr)
-            for (int s = 0; s < FxPool::kSlots && !echoes; ++s)
-                echoes = slotMine[s] && pool->slot (s).running != nullptr;
-        holdSamples = static_cast<int> ((echoes ? 20.0 : 1.0) * sr);
+        // uniform 20 s tail hold before tier-low idle skip (covers long delays, reverbs, IRs, and high-feedback tails)
+        holdSamples = static_cast<int> (20.0 * sr);
     }
     idleSettled = (inputsSame && !active) ? idleSettled + 1 : 0;
     // the derivation is settled once it ran twice in a row on the same inputs with nothing in the state that moves on its own: no bypassed module (its makeup follows the program), no
@@ -723,16 +739,26 @@ void FxChain::runModule (int m, float* l, float* r, int n, int t0, int depth) no
         return;
     }
     SB_SECTION (sections::fxSplitters);
+    auto runBand = [&] (int muteIdx, int rack, float* bl, float* br, IntDelay& dl) noexcept
+    {
+        if (bandMuted[muteIdx] && prevBandMuted[muteIdx])
+        {
+            std::fill (bl, bl + n, 0.0f);
+            std::fill (br, br + n, 0.0f);
+            idleRack (rack, n, depth + 1);
+            return;
+        }
+        runRack (rack, bl, br, n, t0, depth + 1);
+        dl.process (bl, br, n);
+    };
     switch (m)
     {
         case 13: // splitter L/H: the bands run through their racks (3 low, 4 high) and are summed again
         {
             float bl[2][kControlPeriod], br[2][kControlPeriod];
             splitLh.split (l, r, bl[0], br[0], bl[1], br[1], n);
-            runRack (3, bl[0], br[0], n, t0, depth + 1);
-            runRack (4, bl[1], br[1], n, t0, depth + 1);
-            dlLh[0].process (bl[0], br[0], n);
-            dlLh[1].process (bl[1], br[1], n);
+            runBand (0, 3, bl[0], br[0], dlLh[0]);
+            runBand (1, 4, bl[1], br[1], dlLh[1]);
             splitLh.merge (bl[0], br[0], bl[1], br[1], l, r, n);
             break;
         }
@@ -740,12 +766,9 @@ void FxChain::runModule (int m, float* l, float* r, int n, int t0, int depth) no
         {
             float bl[3][kControlPeriod], br[3][kControlPeriod];
             splitLmh.split (l, r, bl[0], br[0], bl[1], br[1], bl[2], br[2], n);
-            runRack (5, bl[0], br[0], n, t0, depth + 1);
-            runRack (6, bl[1], br[1], n, t0, depth + 1);
-            runRack (7, bl[2], br[2], n, t0, depth + 1);
-            dlLmh[0].process (bl[0], br[0], n);
-            dlLmh[1].process (bl[1], br[1], n);
-            dlLmh[2].process (bl[2], br[2], n);
+            runBand (2, 5, bl[0], br[0], dlLmh[0]);
+            runBand (3, 6, bl[1], br[1], dlLmh[1]);
+            runBand (4, 7, bl[2], br[2], dlLmh[2]);
             splitLmh.merge (bl[0], br[0], bl[1], br[1], bl[2], br[2], l, r, n);
             break;
         }
@@ -753,10 +776,8 @@ void FxChain::runModule (int m, float* l, float* r, int n, int t0, int depth) no
         {
             float bl[2][kControlPeriod], br[2][kControlPeriod];
             splitMs.split (l, r, bl[0], br[0], bl[1], br[1], n);
-            runRack (8, bl[0], br[0], n, t0, depth + 1);
-            runRack (9, bl[1], br[1], n, t0, depth + 1);
-            dlMs[0].process (bl[0], br[0], n);
-            dlMs[1].process (bl[1], br[1], n);
+            runBand (5, 8, bl[0], br[0], dlMs[0]);
+            runBand (6, 9, bl[1], br[1], dlMs[1]);
             splitMs.merge (bl[0], br[0], bl[1], br[1], l, r, n);
             break;
         }

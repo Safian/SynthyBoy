@@ -12,11 +12,11 @@ namespace synthyboy
 {
 namespace own
 {
-/** An integer sample delay of a stereo pair, at most 255 samples (a longer one is clamped). A change of the delay clears its history. */
+/** An integer sample delay of a stereo pair, at most 8191 samples (a longer one is clamped). A change of the delay clears its history. */
 class IntDelay
 {
 public:
-    static constexpr int kMax = 255;
+    static constexpr int kMax = 8191;
     void set (int samples) noexcept
     {
         const int d = std::clamp (samples, 0, kMax);
@@ -57,8 +57,8 @@ public:
     }
 
 private:
-    static constexpr int kMask = 511;
-    std::array<float, 512> bufL {}, bufR {};
+    static constexpr int kMask = 8191;
+    std::array<float, 8192> bufL {}, bufR {};
     int delay = 0, pos = 0;
     bool dirty = false;
 };
