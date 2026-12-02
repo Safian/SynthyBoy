@@ -1688,6 +1688,7 @@ struct PluginInstance
     std::atomic<float> nativeStereoMeters[nativeui::kMixerStereoFields * nativeui::kMixerStrips] {};
     std::atomic<bool> nativeMetersDue { false }, nativeModBoardDue { false };
     bool mixerVisualsReported = false;
+    std::atomic<bool> mixerHandlesDue { false };   // the masks were replaced (a state load): the display thread tells the host the 20 handle values (nativeMixerPoll)
     float nativeUiReported[nativeui::kCount] {};   // display thread only
     std::atomic<bool> nativeMixerActive { false };   // the native Mixer strips are on screen
     int nativeVoiceDisplayedRow = -1;   // display thread only
@@ -2831,6 +2832,16 @@ struct PluginInstance
             for (int i = 0; i < nativeui::kMixerStereoFields * nativeui::kMixerStrips; ++i)
                 reportNativeValue (e, nativeui::kMixerStereoBase + i, nativeStereoMeters[i].load (std::memory_order_relaxed));
         }
+        if (mixerHandlesDue.load (std::memory_order_acquire) && mixerHandlesDue.exchange (false, std::memory_order_acq_rel))
+        {
+            // the host's toggle Buttons hold the values they last knew: after a load that replaced the masks the host must get the engine's values (forced: what we reported before is not what
+            // the host holds after the user's own taps), otherwise the next tap would flip a stale state and do nothing
+            for (int s = 0; s < nativeui::kMixerStrips; ++s)
+            {
+                reportNativeValue (e, nativeui::kMixerControl + nativeui::mixer::kSolo + s, nativeUiValue (nativeui::kMixerControl + nativeui::mixer::kSolo + s), true);
+                reportNativeValue (e, nativeui::kMixerControl + nativeui::mixer::kMute + s, nativeUiValue (nativeui::kMixerControl + nativeui::mixer::kMute + s), true);
+            }
+        }
         const bool enabled = nativeMixerActive.load (std::memory_order_relaxed);
         if (! enabled && ! mixerVisualsReported)
             return;
@@ -3805,6 +3816,7 @@ static void applyState (PluginInstance* inst, const synthyboy::ParamValues& valu
         inst->engine->setMixerMasks (values.mixerMute, values.mixerSolo);   // a preset / chunk without the "mixer" block clears every mute and solo
     }
     inst->refreshNativeMixerVisuals();
+    inst->mixerHandlesDue.store (true, std::memory_order_release);   // the host's Mute / Solo handles follow the new masks
     bool namesChanged = false;
     for (int m = 0; m < synthyboy::kNumMacros; ++m)
         namesChanged = namesChanged || inst->content.macroNames[m] != content.macroNames[m];
@@ -6462,6 +6474,21 @@ static void pluginSetParameter(AEffect* e, VstInt32 index, float parameter)
     if (!inst || index < 0)
         return;
 
+    // The Mixer Mute / Solo handles in the restore window behave like the engine parameters: a write that equals the engine's bit is the host's echo of the saved value (ignored), a
+    // different value is the user's own tap: it is applied below and ends the window.
+    if (PluginInstance::isNativeUiParam (index) && inst->engine != nullptr && inst->restoreActive())
+    {
+        const int offset = index - PluginInstance::nativeUiBase();
+        if (nativeui::isMixerControlOffset (offset))
+        {
+            const int idx = offset - nativeui::kMixerControl;
+            const bool current = idx < nativeui::mixer::kMute ? inst->engine->mixerSolo (idx - nativeui::mixer::kSolo)
+                                                               : inst->engine->mixerMute (idx - nativeui::mixer::kMute);
+            if (! std::isfinite (parameter) || (parameter >= 0.5f) == current)
+                return;
+            inst->restoreClose();
+        }
+    }
     {
         // the restore window (PluginInstance::restoreActive) and the log of play_log.h
         const bool restoring = inst->restoreActive();

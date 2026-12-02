@@ -117,36 +117,39 @@ public:
     void silence() noexcept override;
     void setUltraRender (bool on) noexcept override { ultraRender.store (on, std::memory_order_relaxed); }
     bool takeClipFlag() noexcept override { return clipFlag.exchange (false, std::memory_order_relaxed); }
+    // Both masks live in ONE atomic (mute bits 0..9, solo bits 16..25): a load that replaces them (setMixerMasks) is one store, so the audio thread can never run a block on a mix of the old
+    // mute and the new solo mask (with two atomics that was one 32-frame block of a wrong mix at every load that changed both).
+    static constexpr uint32_t kMixerMuteBits = 0x3ffu, kMixerSoloShift = 16u, kMixerSoloBits = kMixerMuteBits << kMixerSoloShift;
     void setMixerSolo (int strip, bool solo) noexcept override
     {
         if (strip >= 0 && strip < 10)
         {
-            if (solo) mixerSoloMask.fetch_or (1u << strip, std::memory_order_relaxed);
-            else mixerSoloMask.fetch_and (~(1u << strip), std::memory_order_relaxed);
+            const uint32_t bit = 1u << (strip + kMixerSoloShift);
+            if (solo) mixerMasks.fetch_or (bit, std::memory_order_relaxed);
+            else mixerMasks.fetch_and (~bit, std::memory_order_relaxed);
         }
     }
     void setMixerMute (int strip, bool mute) noexcept override
     {
         if (strip >= 0 && strip < 10)
         {
-            if (mute) mixerMuteMask.fetch_or (1u << strip, std::memory_order_relaxed);
-            else mixerMuteMask.fetch_and (~(1u << strip), std::memory_order_relaxed);
+            if (mute) mixerMasks.fetch_or (1u << strip, std::memory_order_relaxed);
+            else mixerMasks.fetch_and (~(1u << strip), std::memory_order_relaxed);
         }
     }
     bool mixerSolo (int strip) const noexcept override
     {
-        return strip >= 0 && strip < 10 && (mixerSoloMask.load (std::memory_order_relaxed) & (1u << strip)) != 0;
+        return strip >= 0 && strip < 10 && (mixerMasks.load (std::memory_order_relaxed) & (1u << (strip + kMixerSoloShift))) != 0;
     }
     bool mixerMute (int strip) const noexcept override
     {
-        return strip >= 0 && strip < 10 && (mixerMuteMask.load (std::memory_order_relaxed) & (1u << strip)) != 0;
+        return strip >= 0 && strip < 10 && (mixerMasks.load (std::memory_order_relaxed) & (1u << strip)) != 0;
     }
-    void clearMixerSolo() noexcept override { mixerSoloMask.store (0u, std::memory_order_relaxed); }
-    void clearMixerMute() noexcept override { mixerMuteMask.store (0u, std::memory_order_relaxed); }
+    void clearMixerSolo() noexcept override { mixerMasks.fetch_and (~kMixerSoloBits, std::memory_order_relaxed); }
+    void clearMixerMute() noexcept override { mixerMasks.fetch_and (~kMixerMuteBits, std::memory_order_relaxed); }
     void setMixerMasks (unsigned mute, unsigned solo) noexcept override
     {
-        mixerMuteMask.store (mute & 0x3ffu, std::memory_order_relaxed);
-        mixerSoloMask.store (solo & 0x3ffu, std::memory_order_relaxed);
+        mixerMasks.store ((mute & kMixerMuteBits) | ((solo & kMixerMuteBits) << kMixerSoloShift), std::memory_order_relaxed);
     }
     void setVoiceCountAlpha (float a) noexcept { voiceCountAlpha.store (std::clamp (a, 0.0f, 1.0f), std::memory_order_relaxed); }
     float voiceCountGain() const noexcept { return lastVoiceCountGain.load (std::memory_order_relaxed); }
@@ -383,8 +386,8 @@ private:
     int busDest[2] = {}, mainBypass = 0, busBypass[2] = {};
     alignas(64) std::atomic<uint32_t> fxMask { kFxAll };
     alignas(64) std::atomic<bool> fxMakeup { true };
-    alignas(64) std::atomic<uint32_t> mixerSoloMask { 0u };
-    alignas(64) std::atomic<uint32_t> mixerMuteMask { 0u };
+    alignas(64) std::atomic<uint32_t> mixerMasks { 0u };   // mute bits 0..9, solo bits 16..25 (kMixerSoloShift)
+    float masterMuteGain = 1.0f;                           // audio thread: the gain of the master mute, ramped over one control chunk
     void makeupOfBus (int b, int n, float& prev, float& now) noexcept;
     MorphCache morphCache;
     TickGlobals globals;

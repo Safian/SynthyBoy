@@ -103,6 +103,37 @@ TEST (preset_batch_matches_single_parameter_writes)
         CHECK_EQ (batch->getParam (table[i].id), individual->getParam (table[i].id));
 }
 
+// The mute / solo masks are part of a preset: setPresetParams applies them (ParamValues::defaults() carries none and clears them), and the single/clear calls keep their meaning.
+TEST (preset_params_apply_the_mixer_masks)
+{
+    auto e = createOwnEngine();
+    auto values = ParamValues::defaults();
+    values.mixerMute = 0x201u;   // Osc 1 and Master
+    values.mixerSolo = 0x008u;   // Osc 4
+    e->setPresetParams (values);
+    for (int s = 0; s < 10; ++s)
+    {
+        CHECK_EQ (e->mixerMute (s), s == 0 || s == 9);
+        CHECK_EQ (e->mixerSolo (s), s == 3);
+    }
+    e->setMixerMute (4, true);
+    e->setMixerSolo (4, true);
+    CHECK (e->mixerMute (4) && e->mixerSolo (4) && e->mixerMute (0) && e->mixerSolo (3));
+    e->clearMixerSolo();
+    CHECK (! e->mixerSolo (3) && ! e->mixerSolo (4) && e->mixerMute (4) && e->mixerMute (9));
+    e->setMixerSolo (2, true);
+    e->clearMixerMute();
+    CHECK (! e->mixerMute (4) && ! e->mixerMute (9) && e->mixerSolo (2));
+    e->setMixerMasks (0xfffffc00u, 0xfffffc00u);   // out-of-range bits are dropped
+    for (int s = 0; s < 10; ++s)
+        CHECK (! e->mixerMute (s) && ! e->mixerSolo (s));
+    values.mixerMute = 0x3ffu;
+    e->setPresetParams (values);
+    e->setPresetParams (ParamValues::defaults());   // a preset without masks clears them
+    for (int s = 0; s < 10; ++s)
+        CHECK (! e->mixerMute (s) && ! e->mixerSolo (s));
+}
+
 TEST (own_source_ids_match_the_table)
 {
     const char* expected[] = { "env1", "env2", "env3", "env4", "env5", "env6", "lfo1", "lfo2", "lfo3", "lfo4", "lfo5", "lfo6", "lfo7", "lfo8", "rlfo1", "rlfo2",

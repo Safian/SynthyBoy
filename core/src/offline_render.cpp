@@ -71,6 +71,8 @@ bool runOfflineRequest (IEngine& twin, const OfflineRequest& request, OfflineAud
     if (request.values != nullptr)
         for (size_t i = 0; i < paramCount(); ++i)
             twin.setParam (table[i].id, request.values->plain[i]);
+    if (request.values != nullptr)
+        twin.setMixerMasks (request.values->mixerMute, request.values->mixerSolo);   // what the plugin plays: the mute / solo of the preset
     for (const auto& o : request.overrides)
         twin.setParam (o.id, o.value);
     TransportInfo transport;

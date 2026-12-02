@@ -19,8 +19,17 @@
 #include <thread>
 #include <vector>
 
-static VstIntPtr hostCallback (AEffect*, VstInt32 opcode, VstInt32, VstIntPtr, void*, float)
+static std::atomic<VstInt32> watchedIndex { -1 };   // a host parameter whose automation (the plugin telling the host a new value) is counted and the last value kept
+static std::atomic<int> watchedCount { 0 };
+static std::atomic<float> watchedValue { -1.0f };
+
+static VstIntPtr hostCallback (AEffect*, VstInt32 opcode, VstInt32 index, VstIntPtr, void*, float opt)
 {
+    if (opcode == audioMasterAutomate && index == watchedIndex.load())
+    {
+        watchedValue.store (opt);
+        watchedCount.fetch_add (1);
+    }
     return opcode == audioMasterVersion ? 2400 : 0;
 }
 
@@ -153,11 +162,13 @@ int main (int argc, char** argv)
     // 5. the Mixer MUTE / SOLO handles are part of the state: a load clears them, a saved chunk brings them back
     {
         const VstInt32 muteMaster = synthyboy_mpc::hostmap::kLegacyNativeUiBase + synthyboy_mpc::nativeui::kMixerControl + synthyboy_mpc::nativeui::mixer::kMute + 9;
+        const VstInt32 soloOsc4 = synthyboy_mpc::hostmap::kLegacyNativeUiBase + synthyboy_mpc::nativeui::kMixerControl + synthyboy_mpc::nativeui::mixer::kSolo + 3;
         const std::string init = synthyboy::saveState (synthyboy::ParamValues::defaults());
         auto load = [&] (const std::string& chunk) { e->dispatcher (e, effSetChunk, 0, static_cast<VstIntPtr> (chunk.size()), const_cast<char*> (chunk.data()), 0.0f); };
         // one note held for 40 blocks, then released; the peak of the output
         auto notePeak = [&]
         {
+            for (int b2 = 0; b2 < 4; ++b2) e->processReplacing (e, nullptr, outs, 256);   // the master mute is a short ramp: let it settle before the note
             VstMidiEvent on {};
             on.type = kVstMidiType; on.byteSize = sizeof (VstMidiEvent);
             on.midiData[0] = static_cast<char> (0x90); on.midiData[1] = 60; on.midiData[2] = 100;
@@ -179,7 +190,7 @@ int main (int argc, char** argv)
         };
         load (init);
         check (notePeak() > 1e-3, "mixer: the default sound is audible");
-        std::this_thread::sleep_for (std::chrono::milliseconds (2200));   // the host's write-back window after a chunk load (2 s) ignores writes; a user edit comes after it
+        // no wait for the restore window (2 s after a chunk load): the user's tap right after a load is a real edit
         e->setParameter (e, muteMaster, 1.0f);
         check (e->getParameter (e, muteMaster) >= 0.5f, "mixer: the Master MUTE handle reads back as set");
         check (notePeak() < 1e-6, "mixer: a muted Master is silent");
@@ -193,6 +204,35 @@ int main (int argc, char** argv)
         check (e->getParameter (e, muteMaster) >= 0.5f, "mixer: a chunk with a mute restores it");
         check (notePeak() < 1e-6, "mixer: the restored mute is silent");
         check (getChunk (e) == muted, "mixer: the chunk with a mute is byte-identical after the reload");
+        // the restore window is open right after a load: the host's echo of the saved value changes nothing, the user's opposite tap is applied
+        e->setParameter (e, muteMaster, 1.0f);
+        check (e->getParameter (e, muteMaster) >= 0.5f, "mixer: an echo of the saved mute in the restore window changes nothing");
+        e->setParameter (e, muteMaster, 0.0f);
+        check (e->getParameter (e, muteMaster) < 0.5f, "mixer: a real un-mute tap inside the restore window is applied");
+        check (getChunk (e).find ("\"mixer\"") == std::string::npos, "mixer: the tap in the window reached the saved state");
+        load (init);
+        // Solo handle, right after a load; the saved chunk carries it; a new load clears it
+        e->setParameter (e, soloOsc4, 1.0f);
+        check (e->getParameter (e, soloOsc4) >= 0.5f, "mixer: the Osc 4 SOLO handle reads back as set");
+        const std::string soloed = getChunk (e);
+        check (soloed.find ("\"mixer\":{\"mute\":0,\"solo\":8}") != std::string::npos, "mixer: the saved chunk carries the solo mask");
+        load (init);
+        check (e->getParameter (e, soloOsc4) < 0.5f, "mixer: loading a state without the block clears the solo");
+        load (soloed);
+        check (e->getParameter (e, soloOsc4) >= 0.5f, "mixer: a chunk with a solo restores it");
+        // the Init program (0) replaces the masks: the first effSetProgram after a chunk is the protected re-selection of the saved program (it only disarms the protection), the second one loads
+        load (muted);
+        check (e->getParameter (e, muteMaster) >= 0.5f, "mixer: the mute is back before the Init program");
+        e->dispatcher (e, effSetProgram, 0, 0, nullptr, 0.0f);
+        e->dispatcher (e, effSetProgram, 0, 0, nullptr, 0.0f);
+        check (e->getParameter (e, muteMaster) < 0.5f, "mixer: the Init program clears the mute");
+        check (getChunk (e).find ("\"mixer\"") == std::string::npos, "mixer: the Init program saves no mixer block");
+        // the host is told the handle values after a load (display thread: within a moment), so its toggle Button is not stale
+        watchedIndex.store (muteMaster); watchedCount.store (0); watchedValue.store (-1.0f);
+        load (muted);
+        for (int w = 0; w < 100 && watchedCount.load() == 0; ++w) std::this_thread::sleep_for (std::chrono::milliseconds (20));
+        check (watchedCount.load() > 0 && watchedValue.load() >= 0.5f, "mixer: the host is told the Master MUTE handle value after a load");
+        watchedIndex.store (-1);
         load (init);
     }
 
