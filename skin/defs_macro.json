@@ -135,7 +135,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 0 152 118"
+        "bounds": "0 16 152 124"
        }
       },
       {
@@ -169,7 +169,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "4 178 144 56"
+        "bounds": "4 216 144 104"
        }
       }
      ]
