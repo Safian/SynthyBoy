@@ -683,17 +683,17 @@ private:
 
     void drawMacroGraph (gpu::SceneBuilder& sb) const
     {
-        const ui::Rect r { 8, kTabY + 60, 1264, 154 };
+        const ui::Rect r { 8, kTabY + 62, 1264, 180 };
         ui::Cell cell (sb, r, 0);
         const float x0 = static_cast<float> (r.x);
         const float y0 = static_cast<float> (r.y);
         const float x1 = static_cast<float> (r.x + r.w);
         const float y1 = static_cast<float> (r.y + r.h);
-        sb.rect (x0, y0, x1, y1, 0xff0d1222u);
-        sb.line (x0, y0, x1, y0, 1.0f, 0xff1e2942u);
-        sb.line (x0, y1, x1, y1, 1.0f, 0xff1e2942u);
-        sb.line (x0, y0, x0, y1, 1.0f, 0xff1e2942u);
-        sb.line (x1, y0, x1, y1, 1.0f, 0xff1e2942u);
+        sb.rect (x0, y0, x1, y1, 0xff22120du);
+        sb.line (x0, y0, x1, y0, 1.0f, 0xff42291eu);
+        sb.line (x0, y1, x1, y1, 1.0f, 0xff42291eu);
+        sb.line (x0, y0, x0, y1, 1.0f, 0xff42291eu);
+        sb.line (x1, y0, x1, y1, 1.0f, 0xff42291eu);
 
         const int padX = 8;
         const int padY = 10;
@@ -705,15 +705,15 @@ private:
         for (int g = 0; g <= 2; ++g)
         {
             const float y = gy + gh * (static_cast<float> (g) * 0.5f);
-            sb.line (gx, y, gx + gw, y, 1.0f, 0x334a5aa8u);
+            sb.line (gx, y, gx + gw, y, 1.0f, 0x33a85a4au);
         }
 
         if (historyCount_ < 2)
             return;
 
         static constexpr uint32_t kColors[kNumMacros] = {
-            0xff4ecdc4u, 0xffff6b6bu, 0xffffe66du, 0xffa8e6cfu,
-            0xff74b9ffu, 0xffa29bfeu, 0xfffd79a8u, 0xfffdcb6eu
+            0xffc4cd4eu, 0xff6b6bffu, 0xff6de6ffu, 0xffcfe6a8u,
+            0xffffb974u, 0xfffe9ba2u, 0xffa879fdu, 0xff6ecbfdu
         };
 
         const int start = (historyCount_ < kHistoryLen) ? 0 : historyHead_;
