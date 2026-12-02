@@ -17,7 +17,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 ## B00 — List UI v2 and owner decisions (code and decisions)
 - [ ] T-207 [DEVICE] XL `SCREEN` Q-Link OLEDs show `FX cell` / `MIXER HOLD` instead of plugin Q-Link parameters (`q_knob_1..16` are published by the plugin and `Q-Links.json` works on Key 61; Drum track OLEDs work on XL; check XL `37 > 32` tabs / `Q-Links.json` / XL host disassembly with `mpc-expert`). Done = XL `SCREEN` Q-Links display and control plugin Q-Link targets.
-- [ ] T-206 Device check of list v2 (code merged; Key 61 2026-12-02: FX Distortion type list, LFO 1 `WAVEFORM` header + `MODE` dropdowns, and RND 1 `STYLE` header dropdown all open, apply, and close; XL 2026-12-02: `LFO 1` header `WAVEFORM` opens/applies/closes, BUT `Mod` row 0 `SELECT SOURCE` opens with empty rows (`xl-mod-src-open.png`); root cause diagnosed 2026-12-02: `skin/TUI.json:24635` maps Mod row 0 `SOURCE` to `Parameter 2908` which collides with `kPlayLfoStandard = 221` while `kModNavigation = 222` (`2909`), `skin/defs_mod.json` `modNative_list_176x56__select_source` lacks `ListOpen`, and `kSlotHandles` capacity in `native_choice_list.h` shifts `kHostEngineTailBase == 4082`; open: fix `Mod` `SELECT SOURCE` empty rows on XL, Mod BoardSource `NONE`, 250 ms opening guard, Play/Osc/Env/Filter/Macro/40 slots): on XL and Key 61 open lists on Play/Osc/Env/Filter/Macro/Mod/FX pages, tap a leaf (applies, closes), tap NONE (row 0) of the Mod BoardSource list (closes), the 250 ms opening guard does not eat the opener's second press event, 40 slots keep the generic title (macro targets 3402..3411, 32 FX rack slots). Done = verified on both devices.
+- [ ] T-206 [DEVICE] Device check of list v2 (code merged; `9d9fa2e8` restored `Toggle Switch` (`Data`) on all 6 `modNative_list_*` definitions in `skin/defs_mod.json`, reverting `1406059cc` which caused `Mod` row 0 `SELECT SOURCE` to open empty on XL; Key 61 2026-12-02: FX Distortion type list, LFO 1 `WAVEFORM` header + `MODE` dropdowns, and RND 1 `STYLE` header dropdown all open, apply, and close; open: XL re-test `Mod` row 0 `SELECT SOURCE`, Mod BoardSource `NONE`, 250 ms opening guard, Play/Osc/Env/Filter/Macro/40 slots): on XL and Key 61 open lists on Play/Osc/Env/Filter/Macro/Mod/FX pages, tap a leaf (applies, closes), tap NONE (row 0) of the Mod BoardSource list (closes), the 250 ms opening guard does not eat the opener's second press event, 40 slots keep the generic title (macro targets 3402..3411, 32 FX rack slots). Done = verified on both devices.
 
 - [ ] T-002 Általános `SELECT` popup marad az Osc részletes menükre (3402..3411), az FX panel választóira (3033..3045), a megosztott Add listára (3454), a Play Env/LFO választóra, az Osc LOAD listákra; a filter MODEL/STYLE rögzített szavakat használ. Kész = oldalankénti nyitó-változat vagy mért döntés.
 - [ ] T-003 A 4,49 MB-os skin betöltési ideje (XL és Key 61), és a `WithName[...]` címek szóközzel/számmal (csak TYPE, SOURCE, LFO SHAPE, ADD EFFECT igazolt). Kész = mért számok a `docs/measurements/measurements.csv`-ben.
@@ -83,8 +83,8 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 ## B09 — skin generators: code
 
 - [ ] T-061 Skin generator 2026-11-30 follow-up (dead `compactNativeSmooth*` and `ffa3a3a3` deleted `1aa91508`): formalize `fx_dial_pill.slot_kinds` proof from `native_fx_cells.h`, and XL-verify `play_sub_pan_*` & reverb tile icon.
-- [ ] T-062 Complete remaining 2026-11-27 review SHOULD FIX items (`button.py` `text_face`, `selector.py` `dropdown_look`, `level`/`pan` `catalog.json` 36/48/56 px & inactive variants done `b48f3f1b`): remove dead `SYNTHYBOY_CONTROL_LOOK=flat` branch (`components/style.py:44-46`), migrate `modNative_toggle_*`, and remove 4 orphan PNGs in `components/native/meter/img/`.
-- [ ] T-064 Finish Mod matrix header lines/slot borders (`skin/defs_mod.json:567`), `lfoModulations` row name clipping, and verify Mod/Osc/LFO native replacements on Key 61 + XL (`drawNativeDetail` & `oscNoteMask` done).
+- [ ] T-062 Complete remaining 2026-11-27 review SHOULD FIX item (`button.py` `text_face`, `selector.py` `dropdown_look`, `level`/`pan` `catalog.json` 36/48/56 px & inactive variants done `b48f3f1b`; `SYNTHYBOY_CONTROL_LOOK=flat` already removed & all 5 `meter/img/*.png` referenced): migrate `modNative_toggle_*`.
+- [ ] T-064 Finish `lfoModulations` row name clipping and verify Mod/Osc/LFO native replacements on Key 61 + XL (Mod matrix header keyline/slot borders done `a1fe936b`; `drawNativeDetail` & `oscNoteMask` done).
 - [ ] T-065 Convert Filter point editor toolbar (`filterNativePzToolbar`, `skin/defs_filter.json:157`) into a shared generator under `components/` (`nativeModulationEditor` already shared).
 - [ ] T-066 Move remaining static frames, panels, labels & Q-numbers across Filter/Mod/Osc into native skin and verify single input path on Play.
 - [ ] T-068 Add static host-plane frame, title, and axis labels on all curve screens when overlay is off (links to ).
@@ -93,7 +93,6 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 - [ ] T-071 [DEVICE] Refresh `docs/screens` (`ENV`, `Osc D`, `LFO`, `Master`) for ActiveText LED dot (`SMOOTH` LED dot verified on BOTH Key 61 and XL on `Play` and `LFO 1` 2026-12-02; code & skin merged: `active_text` registered in `skin-sync.json`, `active_text_on.png`/`_off.png` regenerated, sync check & tests pass). Done = screenshots refreshed.
 - [ ] T-072 Audit remaining Play button faces and `shell-mpc/ui/` (`Pen`) token compliance (`shaded_box` & `radio_grid` done).
 - [ ] T-074 Audit and enforce uniform OFF/inactive behavior across every production native screen (`ENV` + all remaining tabs).
-- [ ] T-075 Unify curve window corners across screens (56 px power top-left, zoom/editor top-right: align `env_graph.h:146` & `lfo_ui.h` with `play_rows.h:37`/`scalar_curve_editor.h:813`).
 - [ ] T-076 Implement Fabric-pattern data-wheel + push navigation on open list rows (`hwctl` probe on `kFxDial`/`acceptsHWFocus: "Yes"` + shared C++ list code for all 4 Fabric rules).
 - [ ] T-077 [DEVICE] Verify `LOAD A/B/C` 5 px overlap (`defs_osc.json:8123`; all 3 `COVER_ALLOWLIST` entries eliminated `1aa91508`).
 - [ ] T-078 Device-test touch swallowing on 104 non-header definitions (`macroCard`, `oscNativeTune`, etc.), then generalize `HEADER_FORMS` check or document exception in `docs/dsp-knowledge/`.
@@ -117,7 +116,6 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 - [ ] T-098 Replace or delete stale references to `.archive/`-moved paths (`docs/{plans,review,ui-design,screens/old}/`, `OWNER-FEEDBACK.md`) still present in 159 non-`TODO`/`!.archive` files.
 - [ ] T-099 Decide whether `docs/release/` moves to `.archive/`, updating `scripts/tests/test_docs_release.py` and `shell-mpc/accept.sh` if moved.
 - [ ] T-100 Decide archive vs keep for `docs/perf/`, `docs/ui-map/`, `docs/community/`, and `docs/wavetable-recipe-prompt.md` (`files_to_one.command` already absent).
-- [ ] T-102 Rename remaining `237` prose `Serum`/`Vital` occurrences & `118` `serum[A-Z]` C++ identifiers outside `core/{serum,vital}-import` (currently 239 `rg '\b(Serum\|Vital)\b'` incl. `AGENTS.md:9`) and run tests.
 
 ## B11 — host/device: code
 
@@ -179,7 +177,6 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 - [ ] T-154 Verify 8 Macro cards fixed banks (`1–4` / `5–8`), per-card targets navigation & clean return on hardware.
 - [ ] T-155 Verify host-native Mod matrix & `EDIT` detailer (`mod_ui.h:467-501` `DELETE` confirm, 7 rows, `TrackAndThumb`, Delay/Sync) on Key 61 + XL.
 - [ ] T-156 Verify shared long-press `TARGETS` & control modulations editor on XL (6+ row paging, `ADD`, `X`, Q-Link, zero stale writes).
-- [ ] T-157 Owner XL check: `modNative_list_*` in `skin/defs_mod.json` only opens `nativeListOverlay` on press without toggling value (`1406059cc`).
 
 ## B18 — Play: device session
 
