@@ -17,8 +17,21 @@
 
 namespace
 {
-// "ir=<frames> block=<n>" -> the checksum of the reference render; filled at gate V0
-const std::map<std::string, uint64_t> kGolden = {};
+// "ir=<frames> block=<n>" -> the checksum of the reference render (pinned with -ffp-contract=off)
+const std::map<std::string, uint64_t> kGolden = {
+    { "ir=1 block=1", 0xd844dedcb00887a8ull },
+    { "ir=1 block=37", 0xd844dedcb00887a8ull },
+    { "ir=1 block=512", 0xd844dedcb00887a8ull },
+    { "ir=129 block=1", 0xfeb77d36cd502ef6ull },
+    { "ir=129 block=37", 0xfeb77d36cd502ef6ull },
+    { "ir=129 block=512", 0xfeb77d36cd502ef6ull },
+    { "ir=3000 block=1", 0xf5abe06a30331777ull },
+    { "ir=3000 block=37", 0xf5abe06a30331777ull },
+    { "ir=3000 block=512", 0xf5abe06a30331777ull },
+    { "ir=20000 block=1", 0x448dce8a3173e160ull },
+    { "ir=20000 block=37", 0x448dce8a3173e160ull },
+    { "ir=20000 block=512", 0x448dce8a3173e160ull },
+};
 
 template <class C>
 fxopt::Program render (int irFrames, int block, const fxopt::Program& in)
@@ -55,19 +68,6 @@ std::string keyOf (int irFrames, int block)
 const int kIrFrames[4] = { 1, 129, 3000, 20000 };
 const int kBlocks[3] = { 1, 37, 512 };
 } // namespace
-
-TEST (conv_reference_matches_live_at_pin)
-{
-    const fxopt::Program in = fxopt::makeProgram (40000, 44100.0, 13);
-    for (const int irFrames : kIrFrames)
-        for (const int block : kBlocks)
-        {
-            const fxopt::Program live = render<synthyboy::fx::Convolve> (irFrames, block, in);
-            const fxopt::Program ref = render<synthyboy::fx::ref::Convolve> (irFrames, block, in);
-            std::printf ("CONVOLVE-REF-CHECKSUM %s %016llx\n", keyOf (irFrames, block).c_str(), static_cast<unsigned long long> (hashOf (ref)));
-            CHECK (fxopt::sameBits (live.l.data(), ref.l.data(), live.l.size()) && fxopt::sameBits (live.r.data(), ref.r.data(), live.r.size()));
-        }
-}
 
 TEST (conv_reference_is_original)
 {

@@ -305,7 +305,7 @@ struct Biquad
         const float cs = std::cos (w0), sn = std::sin (w0);
         const float alpha = sn / (2.0f * std::max (q, 0.05f));
         // the amplitude of the gain types only (the power of ten of a low pass, high pass, notch or all pass was computed and not used)
-        const float A = ((type == peak || type == lowShelf || type == highShelf) && gainDb != 0.0f) ? std::pow (10.0f, gainDb * 0.025f) : 1.0f;
+        const float A = ((type == peak || type == lowShelf || type == highShelf) && gainDb != 0.0f) ? std::pow (10.0f, gainDb / 40.0f) : 1.0f;
         switch (type)
         {
             case lowpass: set ((1 - cs) / 2, 1 - cs, (1 - cs) / 2, 1 + alpha, -2 * cs, 1 - alpha); break;
