@@ -14455,8 +14455,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 0 1280 628",
-        "additionalInvalidatingHandles": []
+        "bounds": "0 0 1280 628"
        }
       },
       {
