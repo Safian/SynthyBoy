@@ -323,6 +323,16 @@ if(NOT CMAKE_CROSSCOMPILING)
     target_compile_options(choice_list_host PRIVATE -Wall -Wextra -Wpedantic)
     add_test(NAME choice_list_host COMMAND choice_list_host)
 
+    # The LFO page's header dropdowns (WAVEFORM, MODE, DIRECTION): the opener write through the plugin opens the list.
+    add_executable(lfo_choice_list_host EXCLUDE_FROM_ALL tests/lfo_choice_list_host.cpp)
+    target_include_directories(lfo_choice_list_host PRIVATE
+        "${MPC_SDK_DIR}/framework"
+        "${CMAKE_CURRENT_SOURCE_DIR}")
+    target_link_libraries(lfo_choice_list_host PRIVATE synthyboy_core Threads::Threads ${CMAKE_DL_LIBS})
+    target_compile_features(lfo_choice_list_host PRIVATE cxx_std_17)
+    target_compile_options(lfo_choice_list_host PRIVATE -Wall -Wextra -Wpedantic)
+    add_test(NAME lfo_choice_list_host COMMAND lfo_choice_list_host)
+
     # The ONE retargeted native FX header (fxheader::): VST properties, values, display strings, panel choice lists, read-only cache, cold pre-population.
     add_executable(fx_panel_props_host EXCLUDE_FROM_ALL tests/fx_panel_props_host.cpp)
     target_include_directories(fx_panel_props_host PRIVATE
