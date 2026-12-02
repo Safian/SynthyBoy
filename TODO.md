@@ -111,6 +111,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 - [ ] T-082 Implement List UI v2: measure `3871` name re-read on K61 & generate per-field `WithName[...]` titles (`SOURCE` done in `5176b8855`), replace header row with 10 item rows on flat lists, style active value via weight (`SemiBold` vs `Regular`) with none on `+ADD`, and merge `NativeListCells`, `choicelist::Session`, `native_play_list.h`, & `synthyboy_mpc.cpp` mod picker (`f930777ee` close & `3b5f113fd` green-mark removal done).
 
 ## B10 — docs/tests: code
+- [ ] T-203 `shell-mpc/accept.sh` is not green: `play_restore_host` fails with 73 checks (stale Play selector/Osc D/native-bank expectations, since before 2026-12-02), later gates unknown. Done = `accept.sh` runs to its success line on a clean tree. (running: agy/w4-accept)
 
 - [ ] T-083 Review the 40 unverified limits in `.archive/` copy of `SELF-IMPOSED-LIMITS-2026-11-28.md` sec 1 (`0f64aaaf2`) and replace guesses with measured/SDK limits or delete them.
 - [ ] T-084 Remove remaining `SYNTHYBOY_MPC_SPECTRUM` `#if`/CMake switches (`shell-mpc/CMakeLists.txt:67`, `shell-mpc/accept.sh:11`), update `docs/screens/macros.jpg`, and ensure `accept.sh` runs green without Spectrum tests (`260`).
