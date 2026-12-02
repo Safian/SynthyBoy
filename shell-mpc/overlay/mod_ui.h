@@ -28,7 +28,7 @@
 #include "instance_view.h"
 #include "mod_model.h"
 #include "mod_rows_page.h"
-#include "native_list_cells.h"
+#include "../native_choice_list.h"
 #include "native_mod_targets_ui.h"
 #include "page_view.h"
 #include "native_marker_covers.h"
@@ -776,7 +776,7 @@ private:
                 else
                     groupTitle = uibind::sourceGroupName (listGroup_ + 1);
             }
-            NativeListCells::Data data;
+            nativeui::choicelist::ChoiceList::Data data;
             data.header = groupTitle;
             data.fallbackTitle = destList() ? "SELECT TARGET" : "SELECT SOURCE";
             data.items = listNames_.data();
@@ -1321,7 +1321,7 @@ private:
     int scratchSlots_[uibind::kMaxTargetSlots] = {};
 
     ListKind listKind_ = ListKind::Source;
-    NativeListCells listCells_;
+    nativeui::choicelist::ChoiceList listCells_;
     int listSlot_ = -1, listParam_ = -1, listGroup_ = -1;
     std::vector<const char*> listNames_;
     std::vector<int> listChoices_;   // per row: the choice value, 0 NONE, a negative number a group

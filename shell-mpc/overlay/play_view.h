@@ -4,8 +4,8 @@
 // selected instance ("OSC 2", "ENV 3", "LFO 10"). The picture is drawn once through a sink (CpuSink: the canvas, SceneSink: the GPU helper's display list), so the two renderers
 // cannot drift apart.
 // Every choice list of the page (the oscillator and envelope selectors, the oscillator's source, type, route, the Sub's wave and octave, the noise sound, the LFO / RND selector, the LFO shape, division, style
-// and sync, the standard LFO) is the page's own paged native list (owner, 2026-11-28: one row tap applies and closes): a skin radio Button writes a code into the "Play List" handle (native_play_list.h,
-// IInstanceView::takePlayListRequest), the page opens the list in the modulation picker's cells (NativeListCells, the skin modal nativeListModal over an opaque backdrop) and applies the row tapped through
+// and sync, the standard LFO) is the page's own paged native list (owner, 2026-11-28: one row tap applies and closes): a skin radio Button writes a code into the "Play List" handle (native_choice_list.h,
+// IInstanceView::takePlayListRequest), the page opens the list in the modulation picker's cells (nativeui::choicelist::ChoiceList, the skin modal nativeListModal over an opaque backdrop) and applies the row tapped through
 // the same path as the host writing that value into the field's handle; while the list is open the view draws nothing (the GPU plane is above the host's and must not cover it).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -14,13 +14,12 @@
 #include <memory>
 
 #include "../host_popup_close.h"
-#include "../native_play_list.h"
 #include "../play_params.h"
 #include "../ui/display.h"
 #include "env_ui.h"
 #include "lfo_ui.h"
 #include "macro_names.h"
-#include "native_list_cells.h"
+#include "../native_choice_list.h"
 #include "../ui/choice_names.h"
 #include "native_marker_covers.h"
 #include "osc_display.h"
@@ -248,7 +247,7 @@ public:
     }
     bool onTouch (const TouchEvent& ev, UiStack& stack, mpckit::IInstance& base, double nowMs) override
     {
-        if (listCode_ != nativeui::playlist::None)
+        if (listCode_ != nativeui::choicelist::ChoiceList::PlayNone)
             return false;   // the native list cells and their backdrop take every touch
         IInstanceView& io = static_cast<IInstanceView&> (base);   // every instance of SynthyBoy is an IInstanceView
         const NamesScope scope (names_);
@@ -279,7 +278,7 @@ public:
     }
     bool onWheel (int x, int y, int notches, UiStack& stack, mpckit::IInstance& base, double nowMs) override
     {
-        if (listCode_ != nativeui::playlist::None)
+        if (listCode_ != nativeui::choicelist::ChoiceList::PlayNone)
             return false;
         IInstanceView& io = static_cast<IInstanceView&> (base);
         const NamesScope scope (names_);
@@ -394,7 +393,7 @@ public:
         return h;
     }
     int selection (int p) const noexcept { return sel_[p]; }
-    /** The code of the open Play list (nativeui::playlist::Code), 0 when none is open. */
+    /** The code of the open Play list (nativeui::choicelist::ChoiceList::PlayCode), 0 when none is open. */
     int highlight() const noexcept { return highlight_; }
     static constexpr int kGroups = 4;   // oscillator, envelope, LFO, and the extra group (extraTargets)
     /** The four groups of the page in reading order (oscillator, envelope, LFO, extra), mapped to the sixteen Q slots together while all three thirds show their compact views: the active third's group on Q 1 .. 4, the next ones on 5 .. 8,
@@ -493,14 +492,14 @@ public:
     }
 
 private:
-    // ---- the Play lists (native_play_list.h): one list at a time, in the modulation picker's cells; the data are the page's (the names of a parameter's choices, the LFO names) or the oscillator's
+    // ---- the Play lists (native_choice_list.h): one list at a time, in the modulation picker's cells; the data are the page's (the names of a parameter's choices, the LFO names) or the oscillator's
     // source browser (OscUi::openCompactSourceList: the same browsers as the Osc pages' list page)
     /** Every update while the page UI runs: takes one request of the "Play List" handle and opens that list, publishes the open list and takes its gesture; closes it on a final choice, on BACK at the top
         level, on a preset change, when the Play oscillator changes (and a list of an oscillator field when that field is no longer active: the oscillator was switched off), when the
         shown LFO changes (the lists of an LFO field) and while a full screen covers the page. true: a list opened or closed. */
     bool updateList (IInstanceView& io, UiStack& stack)
     {
-        namespace pl = nativeui::playlist;
+        using CL = nativeui::choicelist::ChoiceList;
         const int before = listCode_;
         if (listIo_ != nullptr && listIo_ != &io)
             closeList();
@@ -509,53 +508,53 @@ private:
             closeList();
             return before != listCode_;
         }
-        if (listCode_ != pl::None
+        if (listCode_ != CL::PlayNone
             && (io.stateGeneration() != listPreset_ || sel_[0] != listOsc_
                 || (oscFieldOf (listCode_) >= 0 && fieldListParam (listCode_) != listParam_)
                 || (lfoList (listCode_) && uibind::selectedLfo (io) != listLfo_)))
             closeList();
         const int request = io.takePlayListRequest();
-        if (request != pl::None)
+        if (request != CL::PlayNone)
             openList (request, io);
-        if (listCode_ != pl::None)
+        if (listCode_ != CL::PlayNone)
             publishList (io, stack);
-        return before != listCode_ || request != pl::None;
+        return before != listCode_ || request != CL::PlayNone;
     }
     /** The compact oscillator field (nativeui::playoscui::Field) a list edits, -1 for a list of no oscillator field. */
     static int oscFieldOf (int code) noexcept
     {
-        namespace pl = nativeui::playlist;
+        using CL = nativeui::choicelist::ChoiceList;
         namespace n = nativeui::playoscui;
         switch (code)
         {
-            case pl::NoiseSound: return n::First;
-            case pl::OscRoute: return n::Route;
+            case CL::PlayNoiseSound: return n::First;
+            case CL::PlayOscRoute: return n::Route;
             default: return -1;
         }
     }
     /** A list of a field of the shown LFO (it closes when the shown LFO changes). */
     static bool lfoList (int code) noexcept
     {
-        namespace pl = nativeui::playlist;
-        return code == pl::LfoShape || code == pl::LfoDivision || code == pl::LfoStyle || code == pl::LfoSync;
+        using CL = nativeui::choicelist::ChoiceList;
+        return code == CL::PlayLfoShape || code == CL::PlayLfoDivision || code == CL::PlayLfoStyle || code == CL::PlayLfoSync;
     }
     /** The parameter a list of a field edits while that field is active for the shown oscillator or LFO (the NativeActive gates of the compact cells: the oscillator is on; the field exists for this
         oscillator or LFO), -1 otherwise: the Type of an oscillator A .. D, the route of A .. D and Noise, the Noise's sound, the shape of a standard LFO, the division of
         an LFO in BPM mode, the style and sync of a random LFO. */
     int fieldListParam (int code) const noexcept
     {
-        namespace pl = nativeui::playlist;
+        using CL = nativeui::choicelist::ChoiceList;
         namespace n = nativeui::playoscui;
         const int source = osc_->selection();
         const bool abc = nativeui::osc::isAbcSource (source), noise = source == playosc::kNoise;
         switch (code)
         {
-            case pl::NoiseSound: return noise ? osc_->compactFieldParam (n::First) : -1;
-            case pl::OscRoute: return abc || noise ? osc_->compactFieldParam (n::Route) : -1;
-            case pl::LfoShape: return lfo_->random() ? -1 : lfo_->compactNativeTarget (playenvlfo::Shape);
-            case pl::LfoDivision: return lfo_->compactNativeTarget (playenvlfo::Division);
-            case pl::LfoStyle: return lfo_->random() ? lfo_->compactNativeTarget (playenvlfo::Style) : -1;
-            case pl::LfoSync: return lfo_->random() ? lfo_->compactNativeTarget (playenvlfo::Sync) : -1;
+            case CL::PlayNoiseSound: return noise ? osc_->compactFieldParam (n::First) : -1;
+            case CL::PlayOscRoute: return abc || noise ? osc_->compactFieldParam (n::Route) : -1;
+            case CL::PlayLfoShape: return lfo_->random() ? -1 : lfo_->compactNativeTarget (playenvlfo::Shape);
+            case CL::PlayLfoDivision: return lfo_->compactNativeTarget (playenvlfo::Division);
+            case CL::PlayLfoStyle: return lfo_->random() ? lfo_->compactNativeTarget (playenvlfo::Style) : -1;
+            case CL::PlayLfoSync: return lfo_->random() ? lfo_->compactNativeTarget (playenvlfo::Sync) : -1;
             default: return -1;
         }
     }
@@ -563,35 +562,35 @@ private:
         LFO: fieldListParam). */
     void openList (int code, IInstanceView& io)
     {
-        namespace pl = nativeui::playlist;
+        using CL = nativeui::choicelist::ChoiceList;
         closeList();
         int current = -1;
         listParam_ = -1;
         switch (code)
         {
-            case pl::Source:
+            case CL::PlaySource:
                 if (! osc_->openCompactSourceList (io))
                     return;
                 current = osc_->compactSourceList().current;
                 break;
-            case pl::LfoChoose:
-                listNames_.assign (pl::lfoNames(), pl::lfoNames() + pl::kLfoChooseRows);
+            case CL::PlayLfoChoose:
+                listNames_.assign (CL::playLfoNames(), CL::playLfoNames() + CL::kLfoChooseRows);
                 current = uibind::selectedLfo (io) - 1;
                 break;
-            case pl::LfoStandard:
-                listNames_.assign (pl::lfoNames(), pl::lfoNames() + pl::kLfoStandardRows);
-                current = std::clamp (io.playSelection (2), 1, pl::kLfoStandardRows) - 1;
+            case CL::PlayLfoStandard:
+                listNames_.assign (CL::playLfoNames(), CL::playLfoNames() + CL::kLfoStandardRows);
+                current = std::clamp (io.playSelection (2), 1, CL::kLfoStandardRows) - 1;
                 break;
-            case pl::OscSelect:
-                listNames_.assign (pl::oscSelectNames(), pl::oscSelectNames() + pl::kOscSelectRows);
-                current = std::clamp (io.playSelection (0), 1, pl::kOscSelectRows) - 1;
+            case CL::PlayOscSelect:
+                listNames_.assign (CL::playOscSelectNames(), CL::playOscSelectNames() + CL::kOscSelectRows);
+                current = std::clamp (io.playSelection (0), 1, CL::kOscSelectRows) - 1;
                 break;
-            case pl::EnvSelect:
-                listNames_.assign (pl::envSelectNames(), pl::envSelectNames() + pl::kEnvSelectRows);
-                current = std::clamp (io.playSelection (1), 1, pl::kEnvSelectRows) - 1;
+            case CL::PlayEnvSelect:
+                listNames_.assign (CL::playEnvSelectNames(), CL::playEnvSelectNames() + CL::kEnvSelectRows);
+                current = std::clamp (io.playSelection (1), 1, CL::kEnvSelectRows) - 1;
                 break;
-            case pl::NoiseSound: case pl::OscRoute:
-            case pl::LfoShape: case pl::LfoDivision: case pl::LfoStyle: case pl::LfoSync:
+            case CL::PlayNoiseSound: case CL::PlayOscRoute:
+            case CL::PlayLfoShape: case CL::PlayLfoDivision: case CL::PlayLfoStyle: case CL::PlayLfoSync:
                 listParam_ = fieldListParam (code);
                 if (listParam_ < 0 || ! fieldListNames (code, io, current))
                 {
@@ -613,12 +612,12 @@ private:
     /** The rows of the list of a field (listParam_) and its current row: the names of the parameter's choices (ui::shownChoice), the route's seven destinations. false: the parameter has no names for this list. */
     bool fieldListNames (int code, IInstanceView& io, int& current)
     {
-        namespace pl = nativeui::playlist;
+        using CL = nativeui::choicelist::ChoiceList;
         namespace osc = nativeui::osc;
         const synthyboy::ParamInfo& pi = synthyboy::paramTable()[listParam_];
         if (pi.choices == nullptr || pi.numChoices < 2)
             return false;
-        if (code == pl::OscRoute && pi.numChoices != osc::kLastRoute + 1)
+        if (code == CL::PlayOscRoute && pi.numChoices != osc::kLastRoute + 1)
             return false;
         for (int i = 0; i < pi.numChoices; ++i)
             listNames_.push_back (ui::shownChoice (pi.key, i, pi.choices[i]));
@@ -627,10 +626,10 @@ private:
     }
     void publishList (IInstanceView& io, UiStack& stack)
     {
-        namespace pl = nativeui::playlist;
-        const bool source = listCode_ == pl::Source;
-        NativeListCells::Data data;
-        data.fallbackTitle = pl::title (listCode_);
+        using CL = nativeui::choicelist::ChoiceList;
+        const bool source = listCode_ == CL::PlaySource;
+        CL::Data data;
+        data.fallbackTitle = CL::playTitle (listCode_);
         OscUi::CompactList src;
         if (source)
         {
@@ -684,26 +683,26 @@ private:
         an LFO field as its native cell (LfoUi::applyCompactNative). Nothing is written when the field is no longer active (fieldListParam). */
     void applyListRow (int row, int count, IInstanceView& io, UiStack& stack)
     {
-        namespace pl = nativeui::playlist;
+        using CL = nativeui::choicelist::ChoiceList;
         namespace n = nativeui::playoscui;
         const float value = count > 1 ? static_cast<float> (row) / static_cast<float> (count - 1) : 0.0f;
         if ((oscFieldOf (listCode_) >= 0 || lfoList (listCode_)) && fieldListParam (listCode_) != listParam_)
             return;
         switch (listCode_)
         {
-            case pl::LfoChoose: case pl::LfoStandard: uibind::chooseLfo (io, row + 1); break;
-            case pl::OscSelect: io.setPlaySelection (0, row + 1); break;
-            case pl::EnvSelect: uibind::chooseEnv (io, row + 1); break;
-            case pl::NoiseSound:
+            case CL::PlayLfoChoose: case CL::PlayLfoStandard: uibind::chooseLfo (io, row + 1); break;
+            case CL::PlayOscSelect: io.setPlaySelection (0, row + 1); break;
+            case CL::PlayEnvSelect: uibind::chooseEnv (io, row + 1); break;
+            case CL::PlayNoiseSound:
                 osc_->applyCompactNativeField (io, stack, oscFieldOf (listCode_), value);
                 break;
-            case pl::OscRoute:   // the route handle is the destination index 0 .. kLastRoute
+            case CL::PlayOscRoute:   // the route handle is the destination index 0 .. kLastRoute
                 osc_->applyCompactNativeField (io, stack, n::Route, static_cast<float> (row) / static_cast<float> (nativeui::osc::kLastRoute));
                 break;
-            case pl::LfoShape: lfo_->applyCompactNative (io, playenvlfo::Shape, value); break;
-            case pl::LfoDivision: lfo_->applyCompactNative (io, playenvlfo::Division, value); break;
-            case pl::LfoStyle: lfo_->applyCompactNative (io, playenvlfo::Style, value); break;
-            case pl::LfoSync: lfo_->applyCompactNative (io, playenvlfo::Sync, value); break;
+            case CL::PlayLfoShape: lfo_->applyCompactNative (io, playenvlfo::Shape, value); break;
+            case CL::PlayLfoDivision: lfo_->applyCompactNative (io, playenvlfo::Division, value); break;
+            case CL::PlayLfoStyle: lfo_->applyCompactNative (io, playenvlfo::Style, value); break;
+            case CL::PlayLfoSync: lfo_->applyCompactNative (io, playenvlfo::Sync, value); break;
             default: break;
         }
     }
@@ -711,9 +710,9 @@ private:
     {
         if (listIo_ != nullptr)
             list_.hide (*listIo_);
-        if (listCode_ == nativeui::playlist::Source && osc_ != nullptr)
+        if (listCode_ == nativeui::choicelist::ChoiceList::PlaySource && osc_ != nullptr)
             osc_->closeCompactSourceList();
-        listCode_ = nativeui::playlist::None;
+        listCode_ = nativeui::choicelist::ChoiceList::PlayNone;
         listCurrent_ = -1;
         listIo_ = nullptr;
         listNames_.clear();
@@ -748,7 +747,7 @@ private:
     void build (gpu::SceneBuilder& sb) const
     {
         sb.clear (0u);   // transparent: the GPU helper keeps the last picture until a Clear op, and the host's own widgets of the Env / LFO thirds must show through
-        if (listCode_ != nativeui::playlist::None)
+        if (listCode_ != nativeui::choicelist::ChoiceList::PlayNone)
             return;   // the native list (host plane) is on the screen: the GPU plane above it stays empty
         if (edgeX_ < play::kRegionW)   // the host draws over the right part of the tab (its Q-Link panel): nothing of ours right of its left edge, the picture is the host's there
             sb.clip (0.0f, 0.0f, static_cast<float> (edgeX_), static_cast<float> (play::kRegionH));
@@ -834,8 +833,8 @@ private:
     int envDotPx_ = -1, lfoCursorPx_ = -1;
     double envDotX_ = 0.0;
     float lfoCursorX_ = -1.0f;
-    NativeListCells list_;                 // the open Play list (nativeListOverlay)
-    int listCode_ = 0;                     // nativeui::playlist::Code of the open list, 0: none
+    nativeui::choicelist::ChoiceList list_;                 // the open Play list (nativeListOverlay)
+    int listCode_ = 0;                     // nativeui::choicelist::ChoiceList::PlayCode of the open list, 0: none
     int listCurrent_ = -1;                 // current choice row of a flat Play list
     IInstanceView* listIo_ = nullptr;      // the instance the list is published to
     uint64_t listPreset_ = 0;

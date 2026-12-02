@@ -25,6 +25,7 @@
 #include <vector>
 
 #include "../host_popup_close.h"
+#include "../native_choice_list.h"
 #include "../native_osc_controls.h"
 #include "../play_osc_native_contract.h"
 #include "../ui/choice_names.h"
@@ -510,88 +511,30 @@ public:
         The names are the plugin's (IInstanceView::setNativeListText), the taps come back through takeNativeModBoard and make the same changes the overlay list made (kList, kListBackdrop, kListHeader). */
     void publishNativeLists (IInstanceView& inst, UiStack& stack)
     {
-        namespace nb = nativeui::modboard;
         if (! listOpen())
         {
             hideNativeLists (inst);
             return;
         }
-        const int count = listData_.count;
-        const int perPage = nb::rowsPerPage (listData_.headerBack);       // ten items on a flat list, nine below the back arrow row of a deeper level
-        const int firstRow = nb::firstItemRow (listData_.headerBack);     // the row (cell) of the first item
-        const int lastFirst = std::max (0, ((count - 1) / perPage) * perPage);
-        nativeListFirst_ = std::clamp (nativeListFirst_ - nativeListFirst_ % perPage, 0, lastFirst);
-        const bool up = pageTop_ == kPageList && sourceListOpen();   // the source list: its header is the way UP
-        nativeui::nativetext::ListPage page;
-        std::snprintf (page.title, sizeof page.title, "%s", listData_.header != nullptr ? listData_.header : up ? "" : "SELECT MODULATION SOURCE");
-        page.up = false;
-        const int items = std::clamp (count - nativeListFirst_, 0, perPage);
-        page.count = firstRow + items;
-        nativeui::liststate::State state;
-        state.active = true;
-        state.deeperLevel = listData_.headerBack;
-        state.hasPrev = nativeListFirst_ > 0;
-        state.hasNext = nativeListFirst_ + perPage < count;
-        uint32_t signature = 2166136261u;
-        auto mix = [&] (const char* text) { for (const char* c = text; *c != '\0'; ++c) signature = (signature ^ static_cast<unsigned char> (*c)) * 16777619u; signature = (signature ^ 0xffu) * 16777619u; };
-        mix (page.title);
-        for (int row = firstRow; row < page.count; ++row)
-        {
-            const int item = nativeListFirst_ + row - firstRow;
-            nativeui::liststate::copyRowName (page.rows[row], sizeof page.rows[row], listData_.items != nullptr ? listData_.items[item] : nullptr);
-            mix (page.rows[row]);
-            const bool opens = listData_.rowOpensLevel != nullptr ? listData_.rowOpensLevel[item] != 0 : listData_.allRowsOpenLevel;
-            state.rowOpensLevel[row] = opens;
-            state.rowCurrent[row] = listData_.hasCurrent && (listData_.markOpenRows || ! opens) && item == listData_.current;
-            if (opens)
-                signature = (signature ^ static_cast<uint32_t> (0x100u + row)) * 16777619u;
-            if (state.rowCurrent[row])
-                signature = (signature ^ static_cast<uint32_t> (0x200u + row)) * 16777619u;
-        }
-        signature = (signature ^ static_cast<uint32_t> (nativeListFirst_ * 4 + count * 64 + (up ? 1 : 0) + (listData_.headerBack ? 2 : 0))) * 16777619u;
-        if (! listPublished_ || signature != nativeListSignature_)
-        {
-            nativeListSignature_ = signature;
-            nativeListSerial_ = (nativeListSerial_ + 1) % 8000;
-            inst.setNativeListText (&page);
-            listPublished_ = true;
-        }
-        inst.setNativeListState (state);
-        const int identity = nativeListSerial_ + 1;   // a new page: new cell codes, so the host reads the names again
-        std::array<nativeui::FxCell, nb::kHandles> fields {};
-        for (int row = 0; row < items; ++row)
-        {
-            fields[nb::ListRow + firstRow + row] = { nb::kChoiceBias + nativeListFirst_ + row, identity, nativeui::kFxDial };
-            fields[nb::ListRowGate + firstRow + row] = { 1, 1, nativeui::kFxToggle };
-        }
-        for (int field : { nb::ListBack, nb::ListPrev, nb::ListNext, nb::ListGroups, nb::ListGate, nb::ListTitle })
-            fields[field] = { 1, identity, nativeui::kFxToggle };
-        inst.setNativeModBoard (2, fields.data());
-        for (int field = nb::ListRow; field < nb::ListGate; ++field)
-        {
-            float value = 0.0f;
-            if (! inst.takeNativeModBoard (field, fields[field], value) || value < 0.5f)
-                continue;
-            nativeListSerial_ = (nativeListSerial_ + 1) % 8000;
-            if (field < nb::ListBack)
-                handle (ui::Change::indexed (kList, nativeListFirst_ + field - nb::ListRow - firstRow, value), stack, inst);
-            else if (field == nb::ListBack)
-                handle (ui::Change::request (kListBackdrop), stack, inst);
-            else if (field == nb::ListGroups)
-                handle (ui::Change::request (kListHeader), stack, inst);
-            else
-                nativeListFirst_ = std::clamp (nativeListFirst_ + (field == nb::ListPrev ? -perPage : perPage), 0, lastFirst);
-            return;
-        }
+        nativeui::choicelist::ChoiceList::Data data;
+        data.header = listData_.header;
+        data.fallbackTitle = pageTop_ == kPageList && sourceListOpen() ? "" : "SELECT MODULATION SOURCE";
+        data.items = listData_.items;
+        data.count = listData_.count;
+        data.current = listData_.current;
+        data.hasCurrent = listData_.hasCurrent;
+        data.headerBack = listData_.headerBack;
+        data.allRowsOpenLevel = listData_.allRowsOpenLevel;
+        data.rowOpensLevel = listData_.rowOpensLevel;
+        data.markOpenRows = listData_.markOpenRows;
+        listCells_.publish (inst, data,
+            [&] (int index) { handle (ui::Change::indexed (kList, index, 1.0), stack, inst); },
+            [&] { handle (ui::Change::request (kListBackdrop), stack, inst); },
+            [&] { handle (ui::Change::request (kListHeader), stack, inst); });
     }
     void hideNativeLists (IInstanceView& inst)
     {
-        if (! listPublished_)
-            return;
-        inst.setNativeModBoard (0, nullptr);
-        inst.setNativeListText (nullptr);
-        inst.setNativeListState ({});
-        listPublished_ = false;
+        listCells_.hide (inst);
     }
     void hideNativeNoteMask (IInstanceView& inst)
     {
@@ -807,7 +750,7 @@ public:
         return false;
     }
 
-    // ---- the ONE source list of an oscillator A .. D (owner, 2026-12-01: the TYPE and the SOURCE dropdown are one). Three levels, shown by the Play page (play_view.h, nativeui::playlist: no stack page, its own NativeListCells)
+    // ---- the ONE source list of an oscillator A .. D (owner, 2026-12-01: the TYPE and the SOURCE dropdown are one). Three levels, shown by the Play page (play_view.h, nativeui::playlist: no stack page, its own nativeui::choicelist::ChoiceList)
     // and by the list page of the standalone Osc tabs (publishNativeLists):
     //   level 1  the six TYPES (every row opens a level; the current type is marked),
     //   level 2  what the type browses: Wavetable the categories, Multisample / Sample / Granular / Spectral the roots and folders of the content, Sub the six waveforms (a final level),
@@ -3435,7 +3378,7 @@ private:
     void showCurrentRow() noexcept
     {
         const int row = listData_.focus >= 0 ? listData_.focus : listData_.current;
-        nativeListFirst_ = row > 0 ? row : 0;   // publishNativeLists aligns it to the page size of the level
+        listCells_.showRow (row);
     }
 
     /** The detail page a page button opens (by the token of its key in osc_spec_page.h). */
@@ -3618,10 +3561,8 @@ private:
     };
     ListData listData_;
     std::vector<uint8_t> browserRowOpens_;
-    int nativeListFirst_ = 0;            // the first row of the page of the list shown
-    uint32_t nativeListSignature_ = 0;   // what the host was told last (the names, the page): a new one makes new cells and a new text page
-    int nativeListSerial_ = 0;
-    bool listPublished_ = false, maskPublished_ = false;
+    nativeui::choicelist::ChoiceList listCells_;
+    bool maskPublished_ = false;
     Item* maskItem_ = nullptr;           // the note mask of the transpose snap on the detail page now (the item holds the parameter)
     ui::Rect maskArea_;
     static constexpr int kMaskHeight = 120;   // two rows of 56 and a gap of 8 (components/native/note_mask)

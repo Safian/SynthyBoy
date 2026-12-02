@@ -998,10 +998,10 @@ int main()
     {
         namespace nb = synthyboy_mpc::nativeui::modboard;
         FakeInstance inst;
-        NativeListCells cells;
+        synthyboy_mpc::nativeui::choicelist::ChoiceList cells;
         std::array<const char*, 22> items {};   // a flat list has no header row: ten items a page, three pages (10, 10, 2)
         for (int i = 0; i < 22; ++i) items[static_cast<size_t> (i)] = i == 0 ? "Basic \xe2\x96\xb6" : "Row";
-        NativeListCells::Data catData;
+        synthyboy_mpc::nativeui::choicelist::ChoiceList::Data catData;
         catData.header = "TEST";
         catData.items = items.data();
         catData.count = 22;
@@ -1033,7 +1033,7 @@ int main()
         check (inst.listState.hasPrev && ! inst.listState.hasNext && inst.listState.rowOpensLevel[0] && inst.listState.rowOpensLevel[1] && inst.modBoardFields[static_cast<size_t> (nb::ListRowGate + 2)].target < 0,
               "list cells last page (two items): has prev, no next, the two rows carry arrows, the third has no gate");
 
-        NativeListCells::Data finalData;
+        synthyboy_mpc::nativeui::choicelist::ChoiceList::Data finalData;
         finalData.header = "BASIC";
         finalData.items = items.data();
         finalData.count = 5;
@@ -1052,7 +1052,7 @@ int main()
         {
             std::array<const char*, 12> deep {};
             deep.fill ("Leaf");
-            NativeListCells::Data deepData;
+            synthyboy_mpc::nativeui::choicelist::ChoiceList::Data deepData;
             deepData.header = "GROUP";
             deepData.items = deep.data();
             deepData.count = 12;
@@ -1156,7 +1156,7 @@ int main()
         check (osc.chooseCompactSourceRow (0, inst) == OscUi::PickResult::Navigated && ! list().allRowsOpenLevel && list().count > 0, "picker: a category row shows its tables");
         check (inst.log.empty(), "picker: a type row and a category row write nothing");
         check (osc.chooseCompactSourceRow (2, inst) == OscUi::PickResult::Leaf && inst.log.size() == 2 && inst.log[0] == "osc1.type=0" && inst.log[1].rfind ("osc1.wavetable=", 0) == 0, "picker: a table writes the type, then the table choice");
-        // OscUi::publishNativeLists (the list page of the standalone Osc tabs, a copy of NativeListCells::publish), over its own stack: the tables of a category are a deeper level (the back arrow row 0 is empty, items in
+        // OscUi::publishNativeLists (the list page of the standalone Osc tabs, a copy of synthyboy_mpc::nativeui::choicelist::ChoiceList::publish), over its own stack: the tables of a category are a deeper level (the back arrow row 0 is empty, items in
         // rows 1 .. 9, no arrows), and the type list above is a flat page of six rows (every row opens a level, the current type marked, row 0 is an item)
         {
             UiStack listStack;
@@ -1234,9 +1234,9 @@ int main()
     }
     // ---- the list cells mark a current row that opens a level only when the data says so
         {
-            NativeListCells cells;
+            synthyboy_mpc::nativeui::choicelist::ChoiceList cells;
             std::array<const char*, 3> rows { { "A", "B", "C" } };
-            NativeListCells::Data d;
+            synthyboy_mpc::nativeui::choicelist::ChoiceList::Data d;
             d.header = "TYPE";
             d.items = rows.data();
             d.count = 3;
@@ -1251,8 +1251,8 @@ int main()
             // a list opens on the page of its current leaf (10 rows a page): row 15 of 22 is on the second page, sixth row (index 5), marked
             std::array<const char*, 22> many {};
             many.fill ("Row");
-            NativeListCells paged;
-            NativeListCells::Data pd;
+            synthyboy_mpc::nativeui::choicelist::ChoiceList paged;
+            synthyboy_mpc::nativeui::choicelist::ChoiceList::Data pd;
             pd.header = "T";
             pd.items = many.data();
             pd.count = 22;

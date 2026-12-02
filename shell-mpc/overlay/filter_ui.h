@@ -8,7 +8,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // What it shows (UiStack, ui_stack.h; the element id of this UI is kElementFilter, the pages above it are ours): the page is always open; detail pages above it: the modulations of one control (a long press on a dial), the
-// targets of NOTE / VELO and the list that picks a new target (the native picker cells, native_list_cells.h), the PZ curve editor. LEVEL, PAN, DEST, BUS 1 and BUS 2 are read-only here (the Mixer is their home); BLEND and ROUTING are editable.
+// targets of NOTE / VELO and the list that picks a new target (the native picker cells, native_choice_list.h), the PZ curve editor. LEVEL, PAN, DEST, BUS 1 and BUS 2 are read-only here (the Mixer is their home); BLEND and ROUTING are editable.
 // The display shows the response the filter really has: shell-mpc/overlay/curve_source.h runs the engine's own filter on an impulse (once per change, with the live, modulated cutoff and resonance of the voice that is
 // heard); F1 + F2 shows both and the resultant by the routing. What it does with a touch: the display gives a Change { id, kind, value } (the finger on the handle); a native cell of the skin writes its value through the native
 // bridge (updateNativeControls) into the row it stands for (row.key, the engine table); the write goes through IInstanceView::writeParam (normalised; the plugin tells the host). Every update () reads every parameter back, so
@@ -37,7 +37,7 @@
 #include "curve_source.h"
 #include "filter_geometry.h"
 #include "mod_rows_page.h"
-#include "native_list_cells.h"
+#include "../native_choice_list.h"
 #include "native_marker_covers.h"
 #include "page_view.h"
 #include "q_publish.h"
@@ -1543,7 +1543,7 @@ private:
             listCells_.hide (inst);
             return;
         }
-        NativeListCells::Data data;
+        nativeui::choicelist::ChoiceList::Data data;
         data.header = destHeader_;
         data.fallbackTitle = pickingSource_ ? "ADD SOURCE" : "SELECT TARGET";
         data.items = destNames_.data();
@@ -1958,7 +1958,7 @@ private:
     FilterGeometry geo_;
     ui::FilterDisplay display_;
     ScalarCurveUi curve_[2];   // [0] velocity (VELO), [1] note (NOTE)
-    NativeListCells listCells_;
+    nativeui::choicelist::ChoiceList listCells_;
     const char* destHeader_ = nullptr;
     bool destHeaderBack_ = false;
     int destCurrent_ = -1;

@@ -71,7 +71,7 @@ public:
     Link at (int field) const noexcept { return links_.at (field); }
     void report (Link link) noexcept { links_.report (link); }
 
-    /** A field whose value is chosen only in the Play page's own list (the Type, the menus: route, Sub wave, noise sound, and the Sub octave number; native_play_list.h): the plugin applies the row
+    /** A field whose value is chosen only in the Play page's own list (the Type, the menus: route, Sub wave, noise sound, and the Sub octave number; native_choice_list.h): the plugin applies the row
         (overlay/play_view.h), the host's handle only shows the value, and a host write to it (a data wheel on the focused field) is refused, as it was while no host popup of the field was open. */
     static bool listOnly (int kind) noexcept
     {
