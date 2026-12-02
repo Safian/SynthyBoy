@@ -910,6 +910,37 @@ int main()
             const auto rndPres = PlayEnvLfo::compactPresentation (inst, lfoUi);
             check (rndPres.fields[nu::playenvlfo::Retrig].target == synthyboy::findParamIndex (synthyboy::findParamByKey ("rlfo2.sync_type")->id),
                    "compactPresentation binds Retrig to rlfo2.sync_type");
+
+            // PlayView::openList(PlayLfoRetrig) must populate rows for both LFO and RND
+            struct PlayListInst final : FakeInstance
+            {
+                int req = 0;
+                std::string lastTitle;
+                int lastRowCount = 0;
+                int takePlayListRequest() noexcept override { const int r = req; req = 0; return r; }
+                void setNativeListText (const nu::nativetext::ListPage* page) noexcept override
+                {
+                    if (page)
+                    {
+                        lastTitle = page->title;
+                        lastRowCount = page->count;
+                    }
+                }
+            } listInst;
+            PlayView pv (0, 20.0);
+            UiStack listUi;
+            listInst.playSel[2] = 1;
+            listInst.req = nu::choicelist::ChoiceList::PlayLfoRetrig;
+            ViewInput lin; lin.instance = &listInst; lin.io = &listInst; lin.ui = &listUi; lin.nowMs = 100.0;
+            pv.update (lin);
+            check (listInst.lastRowCount >= 2 && listInst.lastTitle == "LFO RETRIG",
+                   "PlayView::openList(PlayLfoRetrig) populates rows for standard LFO");
+            listInst.playSel[2] = uibind::kRndBase + 1;
+            listInst.req = nu::choicelist::ChoiceList::PlayLfoRetrig;
+            lin.nowMs = 200.0;
+            pv.update (lin);
+            check (listInst.lastRowCount >= 2 && listInst.lastTitle == "LFO RETRIG",
+                   "PlayView::openList(PlayLfoRetrig) populates rows for random LFO");
         }
     }
     // ---- tab_view.h + OscPageUi 2D/STACK toggle ----------------------------------------------------------------------------------------------------------------------------

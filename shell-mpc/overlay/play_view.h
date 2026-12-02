@@ -536,7 +536,7 @@ private:
     static bool lfoList (int code) noexcept
     {
         using CL = nativeui::choicelist::ChoiceList;
-        return code == CL::PlayLfoShape || code == CL::PlayLfoDivision || code == CL::PlayLfoStyle || code == CL::PlayLfoSync;
+        return code == CL::PlayLfoShape || code == CL::PlayLfoDivision || code == CL::PlayLfoStyle || code == CL::PlayLfoSync || code == CL::PlayLfoRetrig;
     }
     /** The parameter a list of a field edits while that field is active for the shown oscillator or LFO (the NativeActive gates of the compact cells: the oscillator is on; the field exists for this
         oscillator or LFO), -1 otherwise: the Type of an oscillator A .. D, the route of A .. D and Noise, the Noise's sound, the shape of a standard LFO, the division of
@@ -592,6 +592,7 @@ private:
                 break;
             case CL::PlayNoiseSound: case CL::PlayOscRoute:
             case CL::PlayLfoShape: case CL::PlayLfoDivision: case CL::PlayLfoStyle: case CL::PlayLfoSync:
+            case CL::PlayLfoRetrig:
                 listParam_ = fieldListParam (code);
                 if (listParam_ < 0 || ! fieldListNames (code, io, current))
                 {
