@@ -180,6 +180,8 @@ private:
     bool on[16] = {};
     bool prevOn[16] = {};
     bool fadeIn[16] = {};
+    bool fadeOut[16] = {};
+    int fadeOutPos[16] = {}, fadeOutLen[16] = {}, fadeOutRack[16] = {};
     std::unique_ptr<FxModule> inst[kNumFxModules];
     int period = kControlPeriod;
     int rackId = 0;
@@ -199,6 +201,9 @@ private:
     int slotRack[FxPool::kSlots] = {}, slotOrder[FxPool::kSlots] = {}, slotType[FxPool::kSlots] = {};
     bool slotMine[FxPool::kSlots] = {};
     std::array<Plan, 10> plan;
+    std::array<Plan, 10> pendingPlan;
+    bool planValid[10] = {};
+    int reorderState[10] = {}, reorderPos[10] = {}, reorderLen[10] = {};
     std::vector<float> vbase;
     fx::SplitterLH splitLh;
     fx::SplitterLMH splitLmh;

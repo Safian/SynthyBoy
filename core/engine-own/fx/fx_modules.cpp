@@ -229,7 +229,7 @@ public:
     void configure (const FxFrame& f, const float* b, const float* d) noexcept override
     {
         Compressor::Params p;
-        p.mix = clamp01 (pct (b, d, mix));
+        p.mix = wetMix (clamp01 (pct (b, d, mix)));
         p.attack = clamp01 (pct (b, d, attack));
         p.release = clamp01 (pct (b, d, release));
         p.bands = choice (b, bands);
@@ -676,9 +676,13 @@ public:
         p.hyperRate = V (b, d, rate);
         p.hyperUnison = choice (b, unison);
         p.hyperDetune = clamp01 (pct (b, d, detune));
-        p.hyperMix = clamp01 (pct (b, d, mix));
+        const float hm = clamp01 (pct (b, d, mix));
         p.dimSize = clamp01 (pct (b, d, dimSize));
-        p.dimMix = clamp01 (pct (b, d, dimMix));
+        const float dm = clamp01 (pct (b, d, dimMix));
+        const float wm = wetMix (std::max (hm, dm));
+        const bool forceProbe = (wm == 1.0f && hm == 0.0f && dm == 0.0f);
+        p.hyperMix = forceProbe ? 1.0f : hm;
+        p.dimMix = forceProbe ? 1.0f : dm;
         p.levelDb = 0.0f; // the module applies the level
         fx.setParams (p);
     }
@@ -731,7 +735,7 @@ public:
         p.monoBassFreq = V (b, d, monoFreq);
         p.width = pct (b, d, width);
         p.pan = pct (b, d, pan);
-        p.mix = clamp01 (pct (b, d, mix));
+        p.mix = wetMix (clamp01 (pct (b, d, mix)));
         p.levelDb = 0.0f;
         fx.setParams (p);
     }
@@ -783,7 +787,7 @@ public:
         p.feedback = clamp01 (pct (b, d, feed)) * 0.95f;
         p.balance = std::clamp (pct (b, d, balance), -1.0f, 1.0f);
         p.blur = clamp01 (pct (b, d, blur));
-        p.mix = clamp01 (pct (b, d, mix));
+        p.mix = wetMix (clamp01 (pct (b, d, mix)));
         p.level = 0.0f;
         fx.params = p;
     }
@@ -866,12 +870,15 @@ public:
         const bool haveIr = ir >= 0 && b[ir] >= 0.5f && f.content != nullptr && f.content->impulse != nullptr;
         present = haveIr;
         if (!haveIr)
+        {
+            wetMix (0.0f);
             return;
+        }
         Key k;
         makeKey (f, b, d, k);
         // live parameters
         live.tone = std::clamp (pct (b, d, tone), -1.0f, 1.0f);
-        live.mix = clamp01 (pct (b, d, mix));
+        live.mix = wetMix (clamp01 (pct (b, d, mix)));
         const int s = choice (b, sync);
         live.bpm = s != 0;
         live.tempoBpm = f.bpm;
