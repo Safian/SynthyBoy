@@ -759,6 +759,20 @@ struct PluginInstance
         {
             return inst.nativeMod.take (field, expected, value);
         }
+        void suspendNativeMod() noexcept override
+        {
+            inst.nativeMod.suspend();
+            inst.nativeModNavigation.suspend();
+            inst.nativeModDetailNavigation.suspend();
+            inst.nativeMod.renewInputRevisions();
+            inst.nativeModNavigation.renewInputRevisions();
+            inst.nativeModDetailNavigation.renewInputRevisions();
+        }
+        void setNativeModLive (const bool* on) noexcept override
+        {
+            for (int row = 0; row < nativeui::mod::kRows; ++row)
+                inst.nativeModLive[row].store (on != nullptr && on[row] ? 1 : 0, std::memory_order_relaxed);
+        }
         void setNativeModNavigation (int mode, int source, int destination, const nativeui::FxCell* fields) noexcept override
         {
             inst.nativeModSourceGroup.store (source, std::memory_order_relaxed);
@@ -1773,6 +1787,7 @@ struct PluginInstance
     int nativeMasterReportedPolyphony = 0;  // display thread only
     std::atomic<bool> nativeMasterClearPending { false }, nativeMasterClearAck { false };
     std::array<std::atomic<int>, nativeui::mod::kRows> nativeModRows {};
+    std::array<std::atomic<int>, nativeui::mod::kRows> nativeModLive {};   // T-052: 0/1 per matrix row (Parameter 4074 .. 4080), written by ModUi, read-only for the host
     nativeui::NativeCellBank<nativeui::kMacroTargetCount> nativeMacroTargets;
     std::atomic<uint64_t> nativeMacroTargetPreset {};
     int nativeMacroTargetAck = -1;
@@ -2088,6 +2103,8 @@ struct PluginInstance
             return static_cast<float> (filterRoutingChoice()) / nativeui::kFilterChainLastChoice;
         if (nativeui::isMixerStereoOffset (offset))
             return nativeStereoMeters[offset - nativeui::kMixerStereoBase].load (std::memory_order_relaxed);
+        if (nativeui::isModLiveOffset (offset))
+            return nativeModLive[offset - nativeui::kModLive].load (std::memory_order_relaxed) != 0 ? 1.0f : 0.0f;
         if (nativeui::isModDetailControlOffset (offset))
         {
             const int field = offset - nativeui::kModDetailControl;
@@ -2483,10 +2500,21 @@ struct PluginInstance
         preparedFxDue.store (true, std::memory_order_release);
     }
 
+    /** Cold pre-population of the Mod tab (page-load pattern rule 7): a private ModUi publishes the matrix/navigation banks, which are then suspended. A live Mod tab is left alone. */
+    void prepareModPresentation()
+    {
+        namespace ov = synthyboy_mpc::overlay;
+        if (nativeMod.layout() > 0 && ! nativeMod.suspended())
+            return;
+        auto mod = std::make_unique<ov::ModUi>();
+        mod->prepareSnapshot (overlayView);
+    }
+
     void preparePlayPresentation()
     {
         namespace ov = synthyboy_mpc::overlay;
         prepareFxPresentation();
+        prepareModPresentation();
         // Private models build the exact same compact bindings as Play without touching
         // the displayed page, its Q group, pending gestures or the audio engine.
         auto osc = std::make_unique<ov::OscUi>();
@@ -3030,6 +3058,8 @@ struct PluginInstance
             reportNativeValue (e, offset, real >= 0 ? qReadNorm (real) : 0.0f, nativeMod.needsReport (snapshot));
             nativeMod.report (snapshot);
         }
+        for (int row = 0; row < nativeui::mod::kRows; ++row)
+            reportNativeValue (e, nativeui::kModLive + row, nativeUiValue (nativeui::kModLive + row));
         for (int row = nativeui::kModRows; row < nativeui::kModFields; ++row)
             reportNativeValue (e, row, nativeUiValue (row));
         reportNativeValue (e, nativeui::kModView, view);

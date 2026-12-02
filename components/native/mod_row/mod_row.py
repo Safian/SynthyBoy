@@ -49,6 +49,10 @@ POLARITY_WIDTH = _style_size("mod_row.polarity_width")
 ROUTE_WIDTH = _style_size("mod_row.route_width")
 MORE_WIDTH = _style_size("mod_row.more_width")
 READOUT_WIDTH = _style_size("mod_row.readout_width")
+LIVE_SIZE = _style_size("mod_row.live.size")   # T-052: the passive live modulation dot
+LIVE_GAP = _style_size("mod_row.live.gap")
+LIVE_ON_IMAGE = f"mod_live_on_{LIVE_SIZE}.png"
+LIVE_OFF_IMAGE = f"mod_live_off_{LIVE_SIZE}.png"
 
 ROW_FIELDS_NORMAL = [
     ("AMOUNT", "bar", (452, 0, AMOUNT_WIDTH_NORMAL, ROW_HEIGHT)),
@@ -236,6 +240,18 @@ def build_mod_row_definition(skins_dir=None, *, layout="normal", row_type=None):
                 focus="Yes",
             )
         )
+    # T-052: read-only live modulation dot, a passive Indicator right of the MORE cell (no focus, no touch)
+    more_right = max(rect[0] + rect[2] for _, _, rect in fields)
+    children.append(
+        _entry(
+            "live",
+            "Indicator",
+            {"version": 1, "onImage": LIVE_ON_IMAGE, "offImage": LIVE_OFF_IMAGE, "indicatorId": 1, "numIndicatorsInGroup": 1, "handleName": "Data"},
+            (more_right + LIVE_GAP, (ROW_HEIGHT - LIVE_SIZE) // 2, LIVE_SIZE, LIVE_SIZE),
+            [("Data", "Live")],
+            focus="No",
+        )
+    )
     clear = {"version": 1, "colour": _style_native_color("transparent"), "image": ""}
     return {
         "version": 2,
@@ -281,6 +297,7 @@ def build_mod_row_instance(
     target_handle=None,
     more_handle=None,
     edit_handle=None,
+    live_handle=None,
     gates=(),
     caption=None,
 ):
@@ -316,6 +333,8 @@ def build_mod_row_instance(
         mr = f"Parameter {action_h}" if isinstance(action_h, int) else action_h
         bindings.extend([("EDIT", mr), ("Edit", mr), ("MORE", mr), ("More", mr), ("OpenMore", mr)])
         caps.append((caption_alias("MORE"), f"WithName[EDIT]/{mr}"))
+    if live_handle is not None:
+        bindings.append(("Live", f"Parameter {live_handle}" if isinstance(live_handle, int) else live_handle))
     bindings.extend(caps)  # the plain handles first, then the Cap* aliases (the order of the skin's rows)
 
     entry = _entry(name, row_type, {"version": 1, "handleName": "Data"}, rect, bindings, gates=gates)
@@ -336,7 +355,7 @@ def expected_instance(entry, index):
         slot_handle=handles["Data"],
         caption=caption[len("WithName["):caption.index("]/")] if caption.startswith("WithName[") else None,
         amount_handle=handles.get("AMOUNT"), polarity_handle=handles.get("POLARITY"), route_handle=handles.get("ROUTE"),
-        source_handle=handles.get("SOURCE"), target_handle=handles.get("TARGET"), edit_handle=handles.get("EDIT"),
+        source_handle=handles.get("SOURCE"), target_handle=handles.get("TARGET"), edit_handle=handles.get("EDIT"), live_handle=handles.get("Live"),
         gates=tuple(bounds.get("additionalInvalidatingHandles", ())),
     )
 
@@ -477,6 +496,19 @@ def render_standalone_mod_row(slot_num="01", source="LFO 1", target="Filter 1 Cu
     return im
 
 
+def _live_dot(token, size=LIVE_SIZE):
+    """The 16 px round live modulation dot (anti-aliased by 4x supersampling); the off look is the dimmed status colour."""
+    from PIL import Image, ImageDraw
+    scale = 4
+    canvas = Image.new("RGBA", (size * scale, size * scale), (0, 0, 0, 0))
+    inset = 2 * scale
+    ImageDraw.Draw(canvas).ellipse((inset, inset, size * scale - inset - 1, size * scale - inset - 1), fill=_style_color(token))
+    dot = canvas.resize((size, size), Image.LANCZOS)
+    if token == "mod_row.status_off":
+        dot.putalpha(dot.getchannel("A").point(lambda a: a * 2 // 5))
+    return dot
+
+
 def write_assets(dest_dir=IMG_DIR):
     """Export the runtime assets and standalone component catalog artwork; every stale PNG of the folder is deleted first."""
     dest_dir = Path(dest_dir)
@@ -494,6 +526,9 @@ def write_assets(dest_dir=IMG_DIR):
     dim_artwork(render_standalone_mod_row(
         slot_num="--", source="---", target="---", amount=0.0, polarity="UNI", route="OFF"
     )).save(dest_dir / "inactive.png")
+
+    for filename, token in ((LIVE_ON_IMAGE, "mod_row.status_on"), (LIVE_OFF_IMAGE, "mod_row.status_off")):
+        _live_dot(token).save(dest_dir / filename)
 
     arr = draw_arrow(ARROW_WIDTH, ROW_HEIGHT)
     if arr:

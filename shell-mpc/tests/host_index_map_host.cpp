@@ -38,12 +38,12 @@ int main()
     check (PluginInstance::playBase() == 2644, "playBase stays at 2644");
     check (PluginInstance::qBase() == 2671, "qBase stays at 2671");
     check (PluginInstance::nativeUiBase() == 2687, "nativeUiBase stays at 2687");
-    check (hm::kHostEngineTailBase == 4074, "engine tail starts at 4074");
+    check (hm::kHostEngineTailBase == 4081, "engine tail starts at 4081");
 
     const size_t nEng = synthyboy::paramCount();
     const synthyboy::ParamInfo* table = synthyboy::paramTable();
     check (nEng == 2784, "engine paramCount is 2784");
-    check (hm::hostParamCount() == 4202, "total host param count is 4202");
+    check (hm::hostParamCount() == 4219, "total host param count is 4219");
 
     // 2. Every legacy engine parameter (excluding the 9 reused inert sub slots) keeps host == engine index.
     for (int i = 0; i < hm::kLegacyEngineHostCount; ++i)

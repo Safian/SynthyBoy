@@ -173,10 +173,14 @@ public:
     virtual bool takeNativeVoice (const nativeui::voice::ViewState&, int, float&) noexcept { return false; }
     virtual void setNativeModMatrix (int /*view*/, const nativeui::FxCell* /*fields*/, const int* /*rows*/) noexcept {}
     virtual bool takeNativeModField (int /*field*/, const nativeui::FxCell& /*expected*/, float& /*value*/) noexcept { return false; }
+    /** T-052: read-only live modulation dot of each matrix row (nativeui::mod::kRows flags, 1 = the slot is moving its destination now); nullptr clears every dot. */
+    virtual void setNativeModLive (const bool* /*on*/) noexcept {}
     virtual void setNativeModNavigation (int /*mode*/, int /*source*/, int /*destination*/, const nativeui::FxCell* /*fields*/) noexcept {}
     virtual bool takeNativeModNavigation (int /*field*/, const nativeui::FxCell& /*expected*/, float& /*value*/) noexcept { return false; }
     virtual void setNativeModDetailNavigation (const nativeui::FxCell* /*fields*/) noexcept {}
     virtual bool takeNativeModDetailNavigation (int /*field*/, const nativeui::FxCell& /*expected*/, float& /*value*/) noexcept { return false; }
+    /** The Mod tab was left (page-load pattern rule 6): the three Mod banks stay readable, writes are disarmed and the input revisions renewed. */
+    virtual void suspendNativeMod() noexcept {}
     virtual void setNativeModBoard (int /*gate*/, const nativeui::FxCell* /*fields*/) noexcept {}
     virtual bool takeNativeModBoard (int /*field*/, const nativeui::FxCell& /*expected*/, float& /*value*/) noexcept { return false; }
     /** The text lines of the Mod page (nativeui::nativetext::Line) the host skin shows with native Labels. */

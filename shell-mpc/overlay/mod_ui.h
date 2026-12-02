@@ -97,6 +97,31 @@ public:
         return Hidden;
     }
 
+    /** Cold pre-population (page-load pattern rule 7): the slots are read and the matrix and navigation bindings of the first page are published through `inst` BEFORE the tab is shown, then the three Mod banks
+        are suspended (display values readable, no write armed). No gesture, no Q group, no full-open claim. Meant for a private ModUi. */
+    void prepareSnapshot (IInstanceView& inst)
+    {
+        nativeControls_ = true;
+        pageTop_ = 0;
+        openSlot_ = -1;
+        stateGeneration_ = inst.stateGeneration();
+        for (int s = 0; s < synthyboy::kNumModSlots; ++s)
+        {
+            const synthyboy::ModSlotParams sp = synthyboy::modSlotParams (s);
+            if (sp.source < 0 || sp.destination < 0)
+                continue;
+            const int srcVal = static_cast<int> (std::lround (inst.param (sp.source)));
+            const int dstVal = static_cast<int> (std::lround (inst.param (sp.destination)));
+            matrix_.setSlotData (s, sourceName (srcVal), destName (dstVal), static_cast<double> (inst.param (sp.amount)) / 100.0,
+                                 uibind::sourceGroup (srcVal), destModuleOf (dstVal));
+        }
+        matrix_.refresh();
+        UiStack stack;
+        publishNativeNavigation (inst, stack, false);
+        publishNativeMatrix (inst, false);
+        inst.suspendNativeMod();
+    }
+
     void leftTab (IInstanceView& inst) noexcept
     {
         dropGesture();
@@ -208,6 +233,7 @@ public:
         const bool consume = ! resuming;
         publishNativeNavigation (inst, stack, consume);
         publishNativeMatrix (inst, consume);
+        publishNativeLive (inst, live);
         publishNativeBoard (inst, stack, consume);
         publishNativeText (inst);
         const bool full = nativeView() == nativeui::mod::Hidden && (! nativeControls_ || (pageTop_ != 0 && pageTop_ != kPageTargets && pageTop_ != kPageList));
@@ -419,6 +445,8 @@ public:
     void closePopupList (UiStack& stack, IInstanceView& inst)
     {
         listCells_.hide (inst);
+        inst.setNativeModLive (nullptr);
+        inst.suspendNativeMod();
         if (pageTop_ == kPageList)
         {
             stack.back();
@@ -604,6 +632,28 @@ private:
                 }
             }
     }
+
+    /** T-052: the live modulation dot of each visible matrix row is on while the slot is routed (not bypassed) and its source, scaled by the amount, moves the destination: |source value * amount| above the dead zone. */
+    void publishNativeLive (IInstanceView& inst, const synthyboy::LiveValues* live) const
+    {
+        namespace n = nativeui::mod;
+        bool on[n::kRows] {};
+        if (live != nullptr && nativeView() != n::Hidden && nativeView() != n::DetailDelay && nativeView() != n::DetailBeats)
+            for (int row = 0; row < n::kRows; ++row)
+            {
+                const int slot = matrix_.slotAtWindowIndex (row);
+                if (slot < 0)
+                    continue;
+                const auto sp = synthyboy::modSlotParams (slot);
+                const int src = static_cast<int> (std::lround (inst.param (sp.source)));
+                if (src < 1 || src > synthyboy::LiveValues::kMaxSources || inst.param (sp.bypass) >= 0.5f)
+                    continue;
+                const float amount = inst.param (sp.amount) / 100.0f;
+                on[row] = std::fabs (live->source[src - 1] * amount) > kLiveDeadZone;
+            }
+        inst.setNativeModLive (on);
+    }
+    static constexpr float kLiveDeadZone = 0.005f;
 
     void publishNativeMatrix (IInstanceView& inst, bool consume)
     {
