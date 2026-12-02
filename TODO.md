@@ -155,7 +155,6 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 - [ ] T-119 Implement & measure static-vs-animated display layer split (drawing only animated curve rects per frame) on Key 61 + XL.
 - [ ] T-121 Apply page-load node reductions on LFO (`36` `lfoNativePickTarget`, `defs_lfo.json:11890`) & Filter (`20` `filterNativeStyle`, `defs_filter.json:1448`), keep Mixer Solo/Mute visual across `leftTab` (`mixer_ui.h:242`), verify Key 61 Osc Detail (`<= 0.65 s`), and re-measure settle/trailing-edge timings post-`e3ba773ad`.
 - [ ] T-122 Update Key 61 `mtouch` latency script (`runlat.py`) to tap body controls after `cb7bd5b1` and re-run.
-- [ ] T-123 [OWNER] Measure host CPU/frame delta for exclusive fullscreen editor mode (`agy/overlay-probe`) and decide native popup vs drawn fullscreen path.
 - [ ] T-124 [OWNER] Owner decision + PRESET bisect on accidental shared-checkout commits `335abd47b` & `37d41f579` (`shell-mpc/program_list.h`, `core/src/state.cpp` migration removal).
 - [ ] T-125 Benchmark & fix overlay curve startup lag & sleep/wake disappearance: test static host-plane curve fallback and wake rebuild speed A/B/A on XL + Key 61 (`measurements.csv`, `mpc-display.md`).
 
