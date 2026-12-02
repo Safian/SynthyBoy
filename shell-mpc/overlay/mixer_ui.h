@@ -243,6 +243,7 @@ public:
     {
         inst.setNativeMixerActive (false);
         inst.setUiFullOpen (false);   // never leak Frame 24 into the next tab (page-load pattern P7)
+        publishStripVisuals (inst);
         for (int s = 0; s < kStrips; ++s)
         {
             inst.setNativeMixerMeter (s, 0.0f, 0.0f);

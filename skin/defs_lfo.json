@@ -13625,43 +13625,17 @@
       "focussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       },
       "unfocussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       }
      },
      "ignoreMousePresses": false,
      "disableCoarseDataWheel": false,
      "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Selector face",
-        "type": "Image",
-        "data": {
-         "version": 2,
-         "imageType": "Regular",
-         "colour": "0",
-         "image": "selector_face_420x56.png"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 420 56"
-       }
-      },
       {
        "version": 2,
        "componentData": {
@@ -13794,43 +13768,17 @@
       "focussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       },
       "unfocussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       }
      },
      "ignoreMousePresses": false,
      "disableCoarseDataWheel": false,
      "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Selector face",
-        "type": "Image",
-        "data": {
-         "version": 2,
-         "imageType": "Regular",
-         "colour": "0",
-         "image": "selector_face_420x56.png"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 420 56"
-       }
-      },
       {
        "version": 2,
        "componentData": {
@@ -13963,43 +13911,17 @@
       "focussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       },
       "unfocussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       }
      },
      "ignoreMousePresses": false,
      "disableCoarseDataWheel": false,
      "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Selector face",
-        "type": "Image",
-        "data": {
-         "version": 2,
-         "imageType": "Regular",
-         "colour": "0",
-         "image": "selector_face_420x56.png"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 420 56"
-       }
-      },
       {
        "version": 2,
        "componentData": {
@@ -14132,43 +14054,17 @@
       "focussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       },
       "unfocussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       }
      },
      "ignoreMousePresses": false,
      "disableCoarseDataWheel": false,
      "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Selector face",
-        "type": "Image",
-        "data": {
-         "version": 2,
-         "imageType": "Regular",
-         "colour": "0",
-         "image": "selector_face_420x56.png"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 420 56"
-       }
-      },
       {
        "version": 2,
        "componentData": {
@@ -14301,43 +14197,17 @@
       "focussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       },
       "unfocussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       }
      },
      "ignoreMousePresses": false,
      "disableCoarseDataWheel": false,
      "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Selector face",
-        "type": "Image",
-        "data": {
-         "version": 2,
-         "imageType": "Regular",
-         "colour": "0",
-         "image": "selector_face_420x56.png"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 420 56"
-       }
-      },
       {
        "version": 2,
        "componentData": {
@@ -14470,43 +14340,17 @@
       "focussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       },
       "unfocussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       }
      },
      "ignoreMousePresses": false,
      "disableCoarseDataWheel": false,
      "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Selector face",
-        "type": "Image",
-        "data": {
-         "version": 2,
-         "imageType": "Regular",
-         "colour": "0",
-         "image": "selector_face_420x56.png"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 420 56"
-       }
-      },
       {
        "version": 2,
        "componentData": {
@@ -14639,43 +14483,17 @@
       "focussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       },
       "unfocussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       }
      },
      "ignoreMousePresses": false,
      "disableCoarseDataWheel": false,
      "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Selector face",
-        "type": "Image",
-        "data": {
-         "version": 2,
-         "imageType": "Regular",
-         "colour": "0",
-         "image": "selector_face_420x56.png"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 420 56"
-       }
-      },
       {
        "version": 2,
        "componentData": {
@@ -14808,43 +14626,17 @@
       "focussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       },
       "unfocussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       }
      },
      "ignoreMousePresses": false,
      "disableCoarseDataWheel": false,
      "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Selector face",
-        "type": "Image",
-        "data": {
-         "version": 2,
-         "imageType": "Regular",
-         "colour": "0",
-         "image": "selector_face_420x56.png"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 420 56"
-       }
-      },
       {
        "version": 2,
        "componentData": {
@@ -14977,43 +14769,17 @@
       "focussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       },
       "unfocussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       }
      },
      "ignoreMousePresses": false,
      "disableCoarseDataWheel": false,
      "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Selector face",
-        "type": "Image",
-        "data": {
-         "version": 2,
-         "imageType": "Regular",
-         "colour": "0",
-         "image": "selector_face_420x56.png"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 420 56"
-       }
-      },
       {
        "version": 2,
        "componentData": {
@@ -15146,43 +14912,17 @@
       "focussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       },
       "unfocussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       }
      },
      "ignoreMousePresses": false,
      "disableCoarseDataWheel": false,
      "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Selector face",
-        "type": "Image",
-        "data": {
-         "version": 2,
-         "imageType": "Regular",
-         "colour": "0",
-         "image": "selector_face_420x56.png"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 420 56"
-       }
-      },
       {
        "version": 2,
        "componentData": {
@@ -15315,43 +15055,17 @@
       "focussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       },
       "unfocussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       }
      },
      "ignoreMousePresses": false,
      "disableCoarseDataWheel": false,
      "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Selector face",
-        "type": "Image",
-        "data": {
-         "version": 2,
-         "imageType": "Regular",
-         "colour": "0",
-         "image": "selector_face_420x56.png"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 420 56"
-       }
-      },
       {
        "version": 2,
        "componentData": {
@@ -15484,43 +15198,17 @@
       "focussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       },
       "unfocussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       }
      },
      "ignoreMousePresses": false,
      "disableCoarseDataWheel": false,
      "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Selector face",
-        "type": "Image",
-        "data": {
-         "version": 2,
-         "imageType": "Regular",
-         "colour": "0",
-         "image": "selector_face_420x56.png"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 420 56"
-       }
-      },
       {
        "version": 2,
        "componentData": {
@@ -15653,43 +15341,17 @@
       "focussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       },
       "unfocussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       }
      },
      "ignoreMousePresses": false,
      "disableCoarseDataWheel": false,
      "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Selector face",
-        "type": "Image",
-        "data": {
-         "version": 2,
-         "imageType": "Regular",
-         "colour": "0",
-         "image": "selector_face_420x56.png"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 420 56"
-       }
-      },
       {
        "version": 2,
        "componentData": {
@@ -15822,43 +15484,17 @@
       "focussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       },
       "unfocussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       }
      },
      "ignoreMousePresses": false,
      "disableCoarseDataWheel": false,
      "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Selector face",
-        "type": "Image",
-        "data": {
-         "version": 2,
-         "imageType": "Regular",
-         "colour": "0",
-         "image": "selector_face_420x56.png"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 420 56"
-       }
-      },
       {
        "version": 2,
        "componentData": {
@@ -15991,43 +15627,17 @@
       "focussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       },
       "unfocussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       }
      },
      "ignoreMousePresses": false,
      "disableCoarseDataWheel": false,
      "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Selector face",
-        "type": "Image",
-        "data": {
-         "version": 2,
-         "imageType": "Regular",
-         "colour": "0",
-         "image": "selector_face_420x56.png"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 420 56"
-       }
-      },
       {
        "version": 2,
        "componentData": {
@@ -16160,43 +15770,17 @@
       "focussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       },
       "unfocussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       }
      },
      "ignoreMousePresses": false,
      "disableCoarseDataWheel": false,
      "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Selector face",
-        "type": "Image",
-        "data": {
-         "version": 2,
-         "imageType": "Regular",
-         "colour": "0",
-         "image": "selector_face_420x56.png"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 420 56"
-       }
-      },
       {
        "version": 2,
        "componentData": {
@@ -16329,43 +15913,17 @@
       "focussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       },
       "unfocussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       }
      },
      "ignoreMousePresses": false,
      "disableCoarseDataWheel": false,
      "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Selector face",
-        "type": "Image",
-        "data": {
-         "version": 2,
-         "imageType": "Regular",
-         "colour": "0",
-         "image": "selector_face_420x56.png"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 420 56"
-       }
-      },
       {
        "version": 2,
        "componentData": {
@@ -16498,43 +16056,17 @@
       "focussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       },
       "unfocussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       }
      },
      "ignoreMousePresses": false,
      "disableCoarseDataWheel": false,
      "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Selector face",
-        "type": "Image",
-        "data": {
-         "version": 2,
-         "imageType": "Regular",
-         "colour": "0",
-         "image": "selector_face_420x56.png"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 420 56"
-       }
-      },
       {
        "version": 2,
        "componentData": {
@@ -16667,43 +16199,17 @@
       "focussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       },
       "unfocussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       }
      },
      "ignoreMousePresses": false,
      "disableCoarseDataWheel": false,
      "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Selector face",
-        "type": "Image",
-        "data": {
-         "version": 2,
-         "imageType": "Regular",
-         "colour": "0",
-         "image": "selector_face_420x56.png"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 420 56"
-       }
-      },
       {
        "version": 2,
        "componentData": {
@@ -16836,43 +16342,17 @@
       "focussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       },
       "unfocussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       }
      },
      "ignoreMousePresses": false,
      "disableCoarseDataWheel": false,
      "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Selector face",
-        "type": "Image",
-        "data": {
-         "version": 2,
-         "imageType": "Regular",
-         "colour": "0",
-         "image": "selector_face_420x56.png"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 420 56"
-       }
-      },
       {
        "version": 2,
        "componentData": {
@@ -17005,43 +16485,17 @@
       "focussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       },
       "unfocussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       }
      },
      "ignoreMousePresses": false,
      "disableCoarseDataWheel": false,
      "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Selector face",
-        "type": "Image",
-        "data": {
-         "version": 2,
-         "imageType": "Regular",
-         "colour": "0",
-         "image": "selector_face_420x56.png"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 420 56"
-       }
-      },
       {
        "version": 2,
        "componentData": {
@@ -17174,43 +16628,17 @@
       "focussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       },
       "unfocussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       }
      },
      "ignoreMousePresses": false,
      "disableCoarseDataWheel": false,
      "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Selector face",
-        "type": "Image",
-        "data": {
-         "version": 2,
-         "imageType": "Regular",
-         "colour": "0",
-         "image": "selector_face_420x56.png"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 420 56"
-       }
-      },
       {
        "version": 2,
        "componentData": {
@@ -17343,43 +16771,17 @@
       "focussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       },
       "unfocussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       }
      },
      "ignoreMousePresses": false,
      "disableCoarseDataWheel": false,
      "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Selector face",
-        "type": "Image",
-        "data": {
-         "version": 2,
-         "imageType": "Regular",
-         "colour": "0",
-         "image": "selector_face_420x56.png"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 420 56"
-       }
-      },
       {
        "version": 2,
        "componentData": {
@@ -17512,43 +16914,17 @@
       "focussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       },
       "unfocussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       }
      },
      "ignoreMousePresses": false,
      "disableCoarseDataWheel": false,
      "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Selector face",
-        "type": "Image",
-        "data": {
-         "version": 2,
-         "imageType": "Regular",
-         "colour": "0",
-         "image": "selector_face_420x56.png"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 420 56"
-       }
-      },
       {
        "version": 2,
        "componentData": {
@@ -17681,43 +17057,17 @@
       "focussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       },
       "unfocussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       }
      },
      "ignoreMousePresses": false,
      "disableCoarseDataWheel": false,
      "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Selector face",
-        "type": "Image",
-        "data": {
-         "version": 2,
-         "imageType": "Regular",
-         "colour": "0",
-         "image": "selector_face_420x56.png"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 420 56"
-       }
-      },
       {
        "version": 2,
        "componentData": {
@@ -17850,43 +17200,17 @@
       "focussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       },
       "unfocussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       }
      },
      "ignoreMousePresses": false,
      "disableCoarseDataWheel": false,
      "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Selector face",
-        "type": "Image",
-        "data": {
-         "version": 2,
-         "imageType": "Regular",
-         "colour": "0",
-         "image": "selector_face_420x56.png"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 420 56"
-       }
-      },
       {
        "version": 2,
        "componentData": {
@@ -18019,43 +17343,17 @@
       "focussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       },
       "unfocussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       }
      },
      "ignoreMousePresses": false,
      "disableCoarseDataWheel": false,
      "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Selector face",
-        "type": "Image",
-        "data": {
-         "version": 2,
-         "imageType": "Regular",
-         "colour": "0",
-         "image": "selector_face_420x56.png"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 420 56"
-       }
-      },
       {
        "version": 2,
        "componentData": {
@@ -18188,43 +17486,17 @@
       "focussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       },
       "unfocussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       }
      },
      "ignoreMousePresses": false,
      "disableCoarseDataWheel": false,
      "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Selector face",
-        "type": "Image",
-        "data": {
-         "version": 2,
-         "imageType": "Regular",
-         "colour": "0",
-         "image": "selector_face_420x56.png"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 420 56"
-       }
-      },
       {
        "version": 2,
        "componentData": {
@@ -18357,43 +17629,17 @@
       "focussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       },
       "unfocussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       }
      },
      "ignoreMousePresses": false,
      "disableCoarseDataWheel": false,
      "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Selector face",
-        "type": "Image",
-        "data": {
-         "version": 2,
-         "imageType": "Regular",
-         "colour": "0",
-         "image": "selector_face_420x56.png"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 420 56"
-       }
-      },
       {
        "version": 2,
        "componentData": {
@@ -18526,43 +17772,17 @@
       "focussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       },
       "unfocussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       }
      },
      "ignoreMousePresses": false,
      "disableCoarseDataWheel": false,
      "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Selector face",
-        "type": "Image",
-        "data": {
-         "version": 2,
-         "imageType": "Regular",
-         "colour": "0",
-         "image": "selector_face_420x56.png"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 420 56"
-       }
-      },
       {
        "version": 2,
        "componentData": {
@@ -18695,43 +17915,17 @@
       "focussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       },
       "unfocussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       }
      },
      "ignoreMousePresses": false,
      "disableCoarseDataWheel": false,
      "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Selector face",
-        "type": "Image",
-        "data": {
-         "version": 2,
-         "imageType": "Regular",
-         "colour": "0",
-         "image": "selector_face_420x56.png"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 420 56"
-       }
-      },
       {
        "version": 2,
        "componentData": {
@@ -18864,43 +18058,17 @@
       "focussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       },
       "unfocussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       }
      },
      "ignoreMousePresses": false,
      "disableCoarseDataWheel": false,
      "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Selector face",
-        "type": "Image",
-        "data": {
-         "version": 2,
-         "imageType": "Regular",
-         "colour": "0",
-         "image": "selector_face_420x56.png"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 420 56"
-       }
-      },
       {
        "version": 2,
        "componentData": {
@@ -19033,43 +18201,17 @@
       "focussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       },
       "unfocussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       }
      },
      "ignoreMousePresses": false,
      "disableCoarseDataWheel": false,
      "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Selector face",
-        "type": "Image",
-        "data": {
-         "version": 2,
-         "imageType": "Regular",
-         "colour": "0",
-         "image": "selector_face_420x56.png"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 420 56"
-       }
-      },
       {
        "version": 2,
        "componentData": {
@@ -19202,43 +18344,17 @@
       "focussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       },
       "unfocussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       }
      },
      "ignoreMousePresses": false,
      "disableCoarseDataWheel": false,
      "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Selector face",
-        "type": "Image",
-        "data": {
-         "version": 2,
-         "imageType": "Regular",
-         "colour": "0",
-         "image": "selector_face_420x56.png"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 420 56"
-       }
-      },
       {
        "version": 2,
        "componentData": {
@@ -19371,43 +18487,17 @@
       "focussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       },
       "unfocussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       }
      },
      "ignoreMousePresses": false,
      "disableCoarseDataWheel": false,
      "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Selector face",
-        "type": "Image",
-        "data": {
-         "version": 2,
-         "imageType": "Regular",
-         "colour": "0",
-         "image": "selector_face_420x56.png"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 420 56"
-       }
-      },
       {
        "version": 2,
        "componentData": {
@@ -19540,43 +18630,17 @@
       "focussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       },
       "unfocussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       }
      },
      "ignoreMousePresses": false,
      "disableCoarseDataWheel": false,
      "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Selector face",
-        "type": "Image",
-        "data": {
-         "version": 2,
-         "imageType": "Regular",
-         "colour": "0",
-         "image": "selector_face_420x56.png"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 420 56"
-       }
-      },
       {
        "version": 2,
        "componentData": {
@@ -19709,43 +18773,17 @@
       "focussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       },
       "unfocussed": {
        "version": 1,
        "colour": "0",
-       "image": ""
+       "image": "selector_face_420x56.png"
       }
      },
      "ignoreMousePresses": false,
      "disableCoarseDataWheel": false,
      "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Selector face",
-        "type": "Image",
-        "data": {
-         "version": 2,
-         "imageType": "Regular",
-         "colour": "0",
-         "image": "selector_face_420x56.png"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 420 56"
-       }
-      },
       {
        "version": 2,
        "componentData": {
