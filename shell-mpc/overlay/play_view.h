@@ -555,6 +555,7 @@ private:
             case CL::PlayLfoDivision: return lfo_->compactNativeTarget (playenvlfo::Division);
             case CL::PlayLfoStyle: return lfo_->random() ? lfo_->compactNativeTarget (playenvlfo::Style) : -1;
             case CL::PlayLfoSync: return lfo_->random() ? lfo_->compactNativeTarget (playenvlfo::Sync) : -1;
+            case CL::PlayLfoRetrig: return lfo_->compactNativeTarget (playenvlfo::Retrig);
             default: return -1;
         }
     }
@@ -703,6 +704,7 @@ private:
             case CL::PlayLfoDivision: lfo_->applyCompactNative (io, playenvlfo::Division, value); break;
             case CL::PlayLfoStyle: lfo_->applyCompactNative (io, playenvlfo::Style, value); break;
             case CL::PlayLfoSync: lfo_->applyCompactNative (io, playenvlfo::Sync, value); break;
+            case CL::PlayLfoRetrig: lfo_->applyCompactNative (io, playenvlfo::Retrig, value); break;
             default: break;
         }
     }

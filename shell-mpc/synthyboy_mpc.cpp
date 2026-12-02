@@ -1995,6 +1995,8 @@ struct PluginInstance
     {
         if (offset == nativeui::kPlayLfoStandardSync)
             return nativeui::playenvlfo::StandardSync;
+        if (offset == nativeui::kPlayLfoRetrig)
+            return nativeui::playenvlfo::Retrig;
         // The first handle (-1) is the view. Appended or reserved VST handles
         // do not belong to this panel, even when no earlier handler consumed them.
         if (offset < nativeui::kPlayEnvLfo || offset >= nativeui::kPlayOsc)
@@ -2631,7 +2633,9 @@ struct PluginInstance
         {
             const auto link = nativePlayEnvLfo.at (field);
             const bool moved = nativePlayEnvLfo.report (link);
-            const int offset = field == n::StandardSync ? nativeui::kPlayLfoStandardSync : base + 1 + field;
+            const int offset = field == n::StandardSync ? nativeui::kPlayLfoStandardSync
+                             : field == n::Retrig       ? nativeui::kPlayLfoRetrig
+                                                        : base + 1 + field;
             reportNativeValue (e, offset, nativePlayEnvLfoValue (field), moved && view != 0.0f);
         }
         reportNativeValue (e, base, view);
@@ -4735,7 +4739,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                         std::snprintf (buf, kCap, "%s %d", source > n::kStandardLfos ? "RND" : "LFO",
                                        source > n::kStandardLfos ? source - n::kStandardLfos : source);
                 }
-                else if ((field >= 0 && field < n::Choose) || field == n::StandardSync)
+                else if ((field >= 0 && field < n::Choose) || field == n::StandardSync || field == n::Retrig)
                 {
                     const int target = inst->nativePlayEnvLfo.at (field).cell().target;
                     if (target >= 0)
@@ -5957,7 +5961,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                 return 0;
             }
             const int target = inst->nativePlayEnvLfo.at (field).cell().target;
-            if (field >= 0 && field < n::Choose && target >= 0)
+            if (((field >= 0 && field < n::Choose) || field == n::Retrig) && target >= 0)
                 fillParameterProperties (synthyboy::paramTable()[target], props);
             else
             {

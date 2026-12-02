@@ -207,9 +207,9 @@ constexpr int kTextGate = kTextEdit + 3;
 constexpr int kTextGates = 2;   // 0: nativetext::TargetsTitle (Targets / Modulations keyline), 1: nativetext::OscDetailTitle (the oscillator detail keyline)
 constexpr int textGateLine (int gate) noexcept { return gate == 0 ? nativetext::TargetsTitle : nativetext::OscDetailTitle; }
 // Appended 2026-11-28 (play list): "Play List", the code of the Play page's own paged list the skin radio Buttons open (native_choice_list.h: 0 none, 1 source, 2 LFO/RND, 3 noise sound, 4 LFO shape, 5 LFO division,
-// 6 standard LFO, 7 oscillator selector, 8 envelope selector, 9 oscillator type, 10 route, 11 and 12 reserved (were the Sub wave and the Sub octave), 13 LFO style, 14 LFO sync); stepped integer 0 .. 14, written by the host, never stored (getParameter is always 0). Host index 2719 + offset = Parameter 3902 (the text gates end at 3901).
+// 6 standard LFO, 7 oscillator selector, 8 envelope selector, 9 oscillator type, 10 route, 11 and 12 reserved (were the Sub wave and the Sub octave), 13 LFO style, 14 LFO sync, 15 LFO retrig); stepped integer 0 .. 15, written by the host, never stored (getParameter is always 0). Host index 2719 + offset = Parameter 3902 (the text gates end at 3901).
 constexpr int kPlayList = kTextGate + kTextGates;
-constexpr int kPlayListLastCode = 14;   // == choicelist::ChoiceList::kLastPlayCode (native_choice_list.h; checked in synthyboy_mpc.cpp)
+constexpr int kPlayListLastCode = 15;   // == choicelist::ChoiceList::kLastPlayCode (native_choice_list.h; checked in synthyboy_mpc.cpp)
 static_assert (kPlayList == 3870 - 2687, "Play List is Parameter 3870 in skin/defs_play.json");
 // Appended 2026-11-28 (choice lists): "Choice List Open" (read-only gate of the list modal: exactly 1 while a choice list is open, else 0) and the openers "Choice List 0" .. (one per slot of
 // choicelist::kSlotHandles; a skin Button writes 1 through ResetOnGestureEnd, never stored, getParameter is always 0). native_choice_list.h holds the table and the plain-data model.
@@ -289,11 +289,14 @@ constexpr int kOscDetailExtraMenus = kListLate + liststate::kLateHandles;
 constexpr int kOscDetailExtraMenuCount = 5;
 constexpr int kChoiceListLate = kOscDetailExtraMenus + kOscDetailExtraMenuCount;
 constexpr int kChoiceListLateSlots = choicelist::kSlots - kChoiceListSlots - kChoiceListTailSlots;
-// Appended 2026-12-02 (T-052, Mod matrix live modulation dot): seven read-only 0/1 handles (Parameter 4074 .. 4080 = rows 1 .. 7), one passive 16 px Indicator per matrix row; the engine tail moves up by seven, to 4081.
+// Appended 2026-12-02 (T-052, Mod matrix live modulation dot): seven read-only 0/1 handles (Parameter 4074 .. 4080 = rows 1 .. 7), one passive 16 px Indicator per matrix row.
+// Appended 2026-12-02 (T-058, Play LFO RETRIG): Parameter 4081 = sync_type of the compact Play LFO view; the engine tail moves up by one, to 4082.
 constexpr int kModLive = kChoiceListLate + kChoiceListLateSlots;
-constexpr int kCount = kModLive + mod::kRows;
+constexpr int kPlayLfoRetrig = kModLive + mod::kRows;
+constexpr int kCount = kPlayLfoRetrig + 1;
 static_assert (kModLive == 4074 - 2687 && mod::kRows == 7, "Mod live dots start at Parameter 4074, one per matrix row");
-constexpr bool isModLiveOffset (int offset) noexcept { return offset >= kModLive && offset < kCount; }
+static_assert (kPlayLfoRetrig == 4081 - 2687, "Play LFO Retrig (sync_type) is Parameter 4081 in the skin");
+constexpr bool isModLiveOffset (int offset) noexcept { return offset >= kModLive && offset < kPlayLfoRetrig; }
 static_assert (kListMore == 4052 - 2687 && kModBoardMore == 4056 - 2687 && kListLate == 4062 - 2687 && kOscDetailExtraMenus == 4064 - 2687, "extra osc detail menus start at Parameter 4064");
 static_assert (kChoiceListLate == choicelist::kLateSlotParameter - 2687, "Choice List late block starts at Parameter 4069 in the skin");
 static_assert (kCount + 2687 <= 4096, "every skin Parameter N stays below 4096");
