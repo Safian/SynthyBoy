@@ -683,7 +683,7 @@ private:
 
     void drawMacroGraph (gpu::SceneBuilder& sb) const
     {
-        const ui::Rect r { 8, kTabY + 56, 1264, 214 };
+        const ui::Rect r { 8, kTabY + 60, 1264, 154 };
         ui::Cell cell (sb, r, 0);
         const float x0 = static_cast<float> (r.x);
         const float y0 = static_cast<float> (r.y);
