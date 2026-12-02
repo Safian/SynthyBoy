@@ -373,13 +373,13 @@ private:
         return t.tv_sec * 1000.0 + t.tv_nsec / 1e6;
     }
 
-    /** The real refresh period (40 vblanks, about 0.7 s once), the stride of the pace grid. */
+    /** The real refresh period (2 vblanks, ~33 ms once), the stride of the pace grid. */
     void measure()
     {
         LinuxVblankClock clock (own_, info_.crtcIndex);
         double period = 0.0;
         pace_.pipe = info_.crtcIndex;
-        if (measureVblankPeriod (clock, 40, period))
+        if (measureVblankPeriod (clock, 2, period))
         {
             pace_.periodMs = period;
             pace_.vblank = true;

@@ -519,6 +519,34 @@ int main()
         run (4000);
         check (ctl.state().compare (0, 8, "disabled") == 0, "an unreadable framebuffer on a display that is on still disables the module (" + ctl.state() + ")");
     }
+    // ---- sleep/wake plane-loss recovery: idle curve re-attaches immediately on wake without waiting for secondTick or a tab switch ----
+    {
+        TempDir dir;
+        FakePlane fp;
+        FakeFrame frame; frame.views = testlayout::kViews;
+        CpuCurveRenderer renderer;
+        FakeInstance inst;
+        SynthyBoyController ctl (fp, frame, renderer, dir.paths(), Timing(), 10.0, nullptr, nullptr, &testlayout::pageSet());
+        ctl.attach (&inst);
+        frame.setAll (true, 90);
+        double now = 0.0;
+        auto run = [&] (double ms) { const double end = now + ms; while (now < end) { now += 10.0; ctl.tick (now); } };
+        run (600);
+        check (fp.planeOn && ctl.state() == "visible", "wake recovery: initially visible");
+        // Display sleeps and plane is switched off while idle (no parameter changes)
+        fp.displayIsOn = false;
+        frame.readable = false;
+        fp.planeOn = false;
+        const int setsBeforeSleep = fp.countOf ("setplane");
+        run (300);
+        check (fp.countOf ("setplane") == setsBeforeSleep, "wake recovery: no setplane while asleep");
+        // Display wakes: overlay must re-attach within 150 ms (without waiting for 1s secondTick or tab switch)
+        fp.displayIsOn = true;
+        frame.readable = true;
+        run (150);
+        check (fp.planeOn && ctl.state() == "visible", "wake recovery: plane is back on after wake (" + ctl.state() + ")");
+        check (fp.countOf ("setplane") > setsBeforeSleep, "wake recovery: setplane re-issued immediately on wake");
+    }
     // ---- the frame layout of the host's framebuffer: what may be mapped and read ----
     {
         check (frameLayoutReadable (800, 1280, 3200, 0), "an ordinary 800 x 1280 XRGB framebuffer is readable");
