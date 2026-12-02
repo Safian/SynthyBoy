@@ -132,6 +132,38 @@ float lfoRate (const float* base, const float* delta, int rateIdx, int syncIdx, 
     return sync == 2 ? r * (1.0f / 1.5f) : (sync == 3 ? r * 1.5f : r);
 }
 
+/** Aligns an LFO phase (in cycles [0, 1)) to the host song position when sync != 0 and transport/sync changed. */
+struct LfoSyncAlign
+{
+    bool prevSync = false;
+    int prevDiv = -1;
+    double prevBeats = -1.0;
+
+    void reset() noexcept { prevSync = false; prevDiv = -1; prevBeats = -1.0; }
+
+    template <typename Fx>
+    void apply (Fx& fx, const float* base, int syncIdx, int divIdx, double songBeats) noexcept
+    {
+        const int sync = choice (base, syncIdx);
+        if (sync == 0)
+        {
+            prevSync = false;
+            return;
+        }
+        const int div = std::clamp (choice (base, divIdx), 0, 12);
+        if (!prevSync || div != prevDiv || songBeats != prevBeats)
+        {
+            const double invBeats = static_cast<double> (kInvDivisionBeats[div]);
+            const double cyclesPerBeat = sync == 2 ? invBeats * (1.0 / 1.5) : (sync == 3 ? invBeats * 1.5 : invBeats);
+            const double cyc = songBeats * cyclesPerBeat;
+            fx.setPhase (static_cast<float> (cyc - std::floor (cyc)));
+            prevSync = true;
+            prevDiv = div;
+            prevBeats = songBeats;
+        }
+    }
+};
+
 // ---------------------------------------------------------------------------------------------------------------------------------- chorus
 class ChorusModule final : public FxModule
 {
@@ -144,12 +176,13 @@ public:
     }
     int moduleIndex() const noexcept override { return 0; }
     void prepare (double sr) override { fx.prepare (sr); }
-    void reset() noexcept override { fx.reset(); }
+    void reset() noexcept override { fx.reset(); syncAlign.reset(); }
     void configure (const FxFrame& f, const float* b, const float* d) noexcept override
     {
         Chorus::Params p;
         p.mix = wetMix (clamp01 (pct (b, d, mix)));
         p.rate = lfoRate (b, d, rate, sync, division, f.bpm);
+        syncAlign.apply (fx, b, sync, division, f.songBeats);
         p.depth = clamp01 (pct (b, d, depth));
         p.feedback = pct (b, d, feedback);
         p.delay1 = V (b, d, d1) * 0.001f;
@@ -166,6 +199,7 @@ public:
 
 private:
     Chorus fx;
+    LfoSyncAlign syncAlign;
     int mix, rate, sync, division, depth, feedback, d1, d2, voices, cutoff, spread;
 };
 
@@ -463,13 +497,14 @@ public:
     }
     int moduleIndex() const noexcept override { return 6; }
     void prepare (double sr) override { fx.prepare (sr); }
-    void reset() noexcept override { fx.reset(); }
+    void reset() noexcept override { fx.reset(); syncAlign.reset(); }
     void configure (const FxFrame& f, const float* b, const float* d) noexcept override
     {
         Flanger::Params p;
         p.mix = wetMix (clamp01 (pct (b, d, mix)));
         p.feedback = pct (b, d, feedback);
         p.rate = lfoRate (b, d, rate, sync, division, f.bpm);
+        syncAlign.apply (fx, b, sync, division, f.songBeats);
         p.depth = clamp01 (pct (b, d, depth));
         p.centerHz = V (b, d, center);
         p.phaseOffset = V (b, d, phase) / 360.0f;
@@ -492,6 +527,7 @@ public:
 
 private:
     Flanger fx;
+    LfoSyncAlign syncAlign;
     MakeupCache<2> cache;
     makeup::BandGains gains {};
     int mix, feedback, rate, sync, division, depth, center, phase;
@@ -508,13 +544,14 @@ public:
     }
     int moduleIndex() const noexcept override { return 7; }
     void prepare (double sr) override { fx.prepare (sr); }
-    void reset() noexcept override { fx.reset(); }
+    void reset() noexcept override { fx.reset(); syncAlign.reset(); }
     void configure (const FxFrame& f, const float* b, const float* d) noexcept override
     {
         Phaser::Params p;
         p.mix = wetMix (clamp01 (pct (b, d, mix)));
         p.feedback = pct (b, d, feedback);
         p.rate = lfoRate (b, d, rate, sync, division, f.bpm);
+        syncAlign.apply (fx, b, sync, division, f.songBeats);
         p.depthSemis = V (b, d, depth);
         p.centerHz = V (b, d, center);
         p.blend = clamp01 (pct (b, d, blend));
@@ -528,6 +565,7 @@ public:
 
 private:
     Phaser fx;
+    LfoSyncAlign syncAlign;
     int mix, feedback, rate, sync, division, depth, center, blend, phase, depth2;
 };
 

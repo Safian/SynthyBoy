@@ -256,6 +256,7 @@ public:
         }
     }
     void set (const Params& np) noexcept { p = np; }
+    void setPhase (float ph) noexcept { phase = ph - ffloor (ph); }
     /** `voices` pairs of two delay lines (A with delay 1, B with delay 2), each with a left and a right side (document 06, 2). */
     void process (float* l, float* r, int n) noexcept
     {
@@ -342,8 +343,9 @@ public:
                 acc[1] += rd[3];
             }
             linePos = (linePos + 1) & lineMask;
-            l[s] = mg.apply (in[0], 0.53f * acc[0]);
-            r[s] = mg.apply (in[1], 0.53f * acc[1]);
+            const float wetScale = 0.53f / std::sqrt (static_cast<float> (V));
+            l[s] = mg.apply (in[0], wetScale * acc[0]);
+            r[s] = mg.apply (in[1], wetScale * acc[1]);
         }
     }
 
@@ -613,6 +615,7 @@ public:
         }
     }
     void set (const Params& np) noexcept { p = np; }
+    void setPhase (float ph) noexcept { phase = ph - ffloor (ph); }
     void process (float* l, float* r, int n) noexcept
     {
         const float sr = static_cast<float> (sampleRate);
@@ -680,6 +683,7 @@ public:
         }
     }
     void set (const Params& np) noexcept { p = np; }
+    void setPhase (float ph) noexcept { phase = ph - ffloor (ph); }
     /** The phaser of document 06, 8: the twelve stage all-pass filter of document 05, 7 (taps after 4, 8 and 12 stages by the blend), fed with a cutoff that follows a
         triangle LFO (the right channel offset by the phase offset), a band passed feedback with tanh, output (x + all-pass) / 2, linear dry / wet. */
     void process (float* l, float* r, int n) noexcept
@@ -809,7 +813,7 @@ public:
                 const float ap = p1 * tap0 + p3 * tap1 + p5 * tap2;
                 bpA[c] = flushDenormal (bpA[c] + c2 * (ap - bpA[c]));
                 bpB[c] = flushDenormal (bpB[c] + c1 * (bpA[c] - bpB[c]));
-                fb[c] = fastMode ? fastmath::tanh (fbk * (bpA[c] - bpB[c])) : std::tanh (fbk * (bpA[c] - bpB[c]));
+                fb[c] = flushDenormal (fastMode ? fastmath::tanh (fbk * (bpA[c] - bpB[c])) : std::tanh (fbk * (bpA[c] - bpB[c])));
                 const float wet = 0.5f * (dry + ap);
                 io[c][i] = dry * dryV + wet * mixV; // linear crossfade (document 06, section 1)
             }
