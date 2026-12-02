@@ -1677,6 +1677,13 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
                                 keyNum, vc.cutoffSemis, (g.economy & kEconomyMath) != 0, g.referenceControl ? nullptr : &filtMemo[f]);
             s.scalarOnly = g.scalarFilters;
             s.noSmoothing = g.noSmoothing;
+            if (g.content != nullptr)
+            {
+                const auto& fc = g.content->filterCurve[f];
+                filt[f].setPZCurve (fc.empty() ? nullptr : fc.data(), static_cast<int> (fc.size()));
+            }
+            else
+                filt[f].setPZCurve (nullptr, 0);
             filt[f].set (s);
             if (g.noSmoothing)
                 filt[f].set (s); // the same settings twice: the coefficients do not ramp

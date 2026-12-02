@@ -96,6 +96,18 @@ std::unique_ptr<ContentSet> ContentSet::build (const StateContent& content, cons
                 sum += 0.5 * (static_cast<double> (y[i]) + static_cast<double> (y[i + 1]));
         }
     }
+    for (const ContentFilterCurve& fc : content.filterCurves)
+    {
+        const int idx = (fc.filter == "filter1") ? 0 : (fc.filter == "filter2") ? 1 : (fc.filter == "fxfilter") ? 2 : -1;
+        if (idx < 0)
+            continue;
+        auto& dst = set->filterCurve[idx];
+        dst.clear();
+        const size_t n = std::min (fc.points.size(), static_cast<size_t> (kMaxFilterCurvePoints));
+        dst.reserve (n);
+        for (size_t i = 0; i < n; ++i)
+            dst.push_back ({ fc.points[i].x, fc.points[i].y });
+    }
     if (store == nullptr)
         return set;
     std::vector<uint8_t> bytes;

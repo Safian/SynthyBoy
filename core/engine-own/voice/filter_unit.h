@@ -144,6 +144,13 @@ public:
         trim = 1.0f;
     }
 
+    /** Sets the drawn PZ SVF frequency-response curve on both channels (empty/flat = identity). */
+    void setPZCurve (const filters::PZCurvePoint* points, int count) noexcept
+    {
+        left.setPZCurve (points, count);
+        right.setPZCurve (points, count);
+    }
+
     /** Filters a stereo block. Some of the collection's types can run away at extreme settings (resonance and drive at the maximum on loud input): a
         runaway (non finite, or beyond 200) resets the filter and plays silence for that block, everything else is limited to +-16 (+24 dB). */
     void process (const float* inL, const float* inR, float* outL, float* outR, int n, int t0 = 0) noexcept

@@ -454,6 +454,13 @@ public:
         s.blend = pct (b, d, blend);
         s.mix = 1.0f;
         s.var = pct (b, d, var);
+        if (f.content != nullptr)
+        {
+            const auto& fc = f.content->filterCurve[2];
+            fx.setPZCurve (fc.empty() ? nullptr : fc.data(), static_cast<int> (fc.size()));
+        }
+        else
+            fx.setPZCurve (nullptr, 0);
         fx.set (s);
         wetGain = wetMix (clamp01 (pct (b, d, mix)));
         wetGainRamp.set (wetGain);
