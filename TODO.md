@@ -111,7 +111,6 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 - [ ] T-077 Eliminate the 3 remaining deferred real entries in `COVER_ALLOWLIST` (`scripts/validate_synthyboy_skin.py:252-254`: `lfoDetailRow`, `lfoEditAction`, `lfoScreenTop2`) and verify `LOAD A/B/C` 5 px overlap (`defs_osc.json:8123`).
 - [ ] T-078 Device-test touch swallowing on 104 non-header definitions (`macroCard`, `oscNativeTune`, etc.), then generalize `HEADER_FORMS` check or document exception in `docs/dsp-knowledge/`.
 - [ ] T-079 Verify on XL whether FX, LFO, Env & Filter list rows routed via `pluginSetParameter` apply immediately under an open popup menu (or convert to direct write like Osc TYPE).
-- [ ] T-081 Owner decided (2026-12-02): delete the dead `meter.build_meter_block_definition` / `create_meter_block_instance` / `render_meter_scale` (`components/native/meter/meter.py:121,172,217` and the export list) together with their tests in `scripts/tests/test_native_mixer_components.py`. Done = the code and its tests are gone, `scripts/sync-skin-from-components.py --check` and the remaining tests pass.
 - [ ] T-082 Implement List UI v2: measure `3871` name re-read on K61 & generate per-field `WithName[...]` titles (`SOURCE` done in `5176b8855`), replace header row with 10 item rows on flat lists, style active value via weight (`SemiBold` vs `Regular`) with none on `+ADD`, and merge `NativeListCells`, `choicelist::Session`, `native_play_list.h`, & `synthyboy_mpc.cpp` mod picker (`f930777ee` close & `3b5f113fd` green-mark removal done).
 
 ## B10 — docs/tests: code

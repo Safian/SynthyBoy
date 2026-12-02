@@ -31,10 +31,6 @@ from components.native.fader.fader import (
     SCALE_LINEAR_DB,
     SCALE_SKEW_DB,
 )
-from components.native.meter.meter import (
-    build_meter_block_definition,
-    create_meter_block_instance,
-)
 
 
 class TestNativeMixerComponents(unittest.TestCase):
@@ -96,26 +92,6 @@ class TestNativeMixerComponents(unittest.TestCase):
                               edge=style.size("mixer_strip.fader.cap_outline"), line=style.size("mixer_strip.fader.cap_line"),
                               line_inset=style.size("mixer_strip.fader.cap_line_inset"))
         self.assertEqual(cap.tobytes(), expected.tobytes())
-
-    def test_meter_block_composition(self):
-        for hold in (False, True):
-            with self.subTest(hold=hold):
-                rect = (0, 0, 12, 198)
-                mb_def = build_meter_block_definition("testMeterBlock", width=12, height=198, hold=hold, with_clip=False)
-                meter, = mb_def["componentsData"]
-                self.assertEqual(meter["bounds"]["bounds"], "0 0 12 198")
-                self.assertEqual(meter["bounds"]["acceptsHWFocus"], "No")
-                self.assertEqual(meter["componentData"]["type"], "Meter")
-                data = meter["componentData"]["data"]
-                self.assertEqual((data["peakHandle"], data["peakHoldHandle"]), ("Peak", "Hold" if hold else ""))
-                bindings = {"Peak": "Parameter 123"}
-                if hold:
-                    bindings["Hold"] = "Parameter 124"
-                self.assertEqual(meter["handle remapping"]["map"], [{"key": k, "value": k} for k in bindings])
-                instance = create_meter_block_instance("Test", "testMeterBlock", rect, 123, 124 if hold else None)
-                self.assertEqual(instance["handle remapping"]["map"], [{"key": k, "value": v} for k, v in bindings.items()])
-                self.assertTrue(mb_def["ignoreMousePresses"])
-                self.assertEqual(mb_def["actions"], [])
 
     def test_meter_dbfs_calibration_matches_engine(self):
         # OwnEngine writeReadout uses: 1.0 + 20 * log10(pk) / 60.0 (-60 dBFS = 0.0, 0 dBFS = 1.0)
