@@ -881,7 +881,8 @@ public:
         aaOn = (synthyboy::aa::off() & synthyboy::aa::kDistortion) == 0; // the test and benchmark switch, read once per call
         // what a call needs that does not change from sample to sample: the filter coefficients (the cutoff's tan and the reciprocal of the section, only when the filter is in the chain), the
         // blend, the ramp, the DC blocker coefficient (only the types that have one)
-        const float k = 2.0f - 1.9f * clamp01 (p.resonance);
+        const float rq = clamp01 (p.resonance); // document 06: Q = 0.5 + 15.5 r^3, the SVF damping k = R = 1 / Q
+        const float k = 1.0f / (0.5f + 15.5f * rq * rq * rq);
         Svf::Coef co = { 0.0f, 0.0f, 0.0f };
         if (p.order != 0)
         {
