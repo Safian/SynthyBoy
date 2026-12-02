@@ -1665,9 +1665,10 @@ float FilterImpl::processInternal (float in, float cutoff, float res, float g, c
     {
         float ap = drivenIn;
         const float gAp = 0.6f * res;
+        const float baseDelay = srFloat / std::max (20.0f, cutoff);
         for (int i = 0; i < 6; ++i)
         {
-            const float d = std::max (2.0f, (srFloat / std::max (20.0f, cutoff)) * (0.3f + 0.2f * static_cast<float> (i)));
+            const float d = std::max (2.0f, baseDelay * (0.3f + 0.2f * static_cast<float> (i)));
             const float delayed = diffuserDelays_[i].read (d);
             const float x = ap - gAp * delayed;
             ap = delayed + gAp * x;
@@ -1953,9 +1954,10 @@ float FilterImpl::processInternal (float in, float cutoff, float res, float g, c
         const int activeStages = std::max (1, std::min (static_cast<int> (1.0f + 7.0f * var), 8));
         float ap = drivenIn;
         const float gDiff = 0.5f + 0.45f * res;
+        const float baseDelay = srFloat / std::max (20.0f, cutoff);
         for (int i = 0; i < activeStages; ++i)
         {
-            const float d = std::max (2.0f, (srFloat / std::max (20.0f, cutoff)) * (0.2f + 0.15f * static_cast<float> (i)));
+            const float d = std::max (2.0f, baseDelay * (0.2f + 0.15f * static_cast<float> (i)));
             const float delayed = diffuserDelays_[i].read (d);
             const float x = ap - gDiff * delayed;
             ap = delayed + gDiff * x;
