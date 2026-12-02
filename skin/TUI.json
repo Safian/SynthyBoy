@@ -10505,22 +10505,14 @@
           "value": "WithName[LFO 1]/Parameter 2788"
          },
          {
-          "key": "HdrWave",
-          "value": "Parameter 2788"
-         },
-         {
           "key": "HdrTargets",
           "value": "FromGesture/Parameter 3630"
-         },
-         {
-          "key": "HdrWaveList",
-          "value": "ResetOnGestureEnd/Parameter 4002"
          }
         ]
        },
        "bounds": {
         "version": 2,
-        "acceptsHWFocus": "Yes",
+        "acceptsHWFocus": "No",
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
@@ -10792,22 +10784,14 @@
           "value": "WithName[LFO 2]/Parameter 2788"
          },
          {
-          "key": "HdrWave",
-          "value": "Parameter 2788"
-         },
-         {
           "key": "HdrTargets",
           "value": "FromGesture/Parameter 3630"
-         },
-         {
-          "key": "HdrWaveList",
-          "value": "ResetOnGestureEnd/Parameter 4002"
          }
         ]
        },
        "bounds": {
         "version": 2,
-        "acceptsHWFocus": "Yes",
+        "acceptsHWFocus": "No",
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
@@ -11079,22 +11063,14 @@
           "value": "WithName[LFO 3]/Parameter 2788"
          },
          {
-          "key": "HdrWave",
-          "value": "Parameter 2788"
-         },
-         {
           "key": "HdrTargets",
           "value": "FromGesture/Parameter 3630"
-         },
-         {
-          "key": "HdrWaveList",
-          "value": "ResetOnGestureEnd/Parameter 4002"
          }
         ]
        },
        "bounds": {
         "version": 2,
-        "acceptsHWFocus": "Yes",
+        "acceptsHWFocus": "No",
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
@@ -11366,22 +11342,14 @@
           "value": "WithName[LFO 4]/Parameter 2788"
          },
          {
-          "key": "HdrWave",
-          "value": "Parameter 2788"
-         },
-         {
           "key": "HdrTargets",
           "value": "FromGesture/Parameter 3630"
-         },
-         {
-          "key": "HdrWaveList",
-          "value": "ResetOnGestureEnd/Parameter 4002"
          }
         ]
        },
        "bounds": {
         "version": 2,
-        "acceptsHWFocus": "Yes",
+        "acceptsHWFocus": "No",
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
@@ -11653,22 +11621,14 @@
           "value": "WithName[LFO 5]/Parameter 2788"
          },
          {
-          "key": "HdrWave",
-          "value": "Parameter 2788"
-         },
-         {
           "key": "HdrTargets",
           "value": "FromGesture/Parameter 3630"
-         },
-         {
-          "key": "HdrWaveList",
-          "value": "ResetOnGestureEnd/Parameter 4002"
          }
         ]
        },
        "bounds": {
         "version": 2,
-        "acceptsHWFocus": "Yes",
+        "acceptsHWFocus": "No",
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
@@ -11940,22 +11900,14 @@
           "value": "WithName[LFO 6]/Parameter 2788"
          },
          {
-          "key": "HdrWave",
-          "value": "Parameter 2788"
-         },
-         {
           "key": "HdrTargets",
           "value": "FromGesture/Parameter 3630"
-         },
-         {
-          "key": "HdrWaveList",
-          "value": "ResetOnGestureEnd/Parameter 4002"
          }
         ]
        },
        "bounds": {
         "version": 2,
-        "acceptsHWFocus": "Yes",
+        "acceptsHWFocus": "No",
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
@@ -12227,22 +12179,14 @@
           "value": "WithName[LFO 7]/Parameter 2788"
          },
          {
-          "key": "HdrWave",
-          "value": "Parameter 2788"
-         },
-         {
           "key": "HdrTargets",
           "value": "FromGesture/Parameter 3630"
-         },
-         {
-          "key": "HdrWaveList",
-          "value": "ResetOnGestureEnd/Parameter 4002"
          }
         ]
        },
        "bounds": {
         "version": 2,
-        "acceptsHWFocus": "Yes",
+        "acceptsHWFocus": "No",
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
@@ -12514,22 +12458,14 @@
           "value": "WithName[LFO 8]/Parameter 2788"
          },
          {
-          "key": "HdrWave",
-          "value": "Parameter 2788"
-         },
-         {
           "key": "HdrTargets",
           "value": "FromGesture/Parameter 3630"
-         },
-         {
-          "key": "HdrWaveList",
-          "value": "ResetOnGestureEnd/Parameter 4002"
          }
         ]
        },
        "bounds": {
         "version": 2,
-        "acceptsHWFocus": "Yes",
+        "acceptsHWFocus": "No",
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
@@ -12801,22 +12737,14 @@
           "value": "WithName[LFO 9]/Parameter 2788"
          },
          {
-          "key": "HdrWave",
-          "value": "Parameter 2788"
-         },
-         {
           "key": "HdrTargets",
           "value": "FromGesture/Parameter 3630"
-         },
-         {
-          "key": "HdrWaveList",
-          "value": "ResetOnGestureEnd/Parameter 4002"
          }
         ]
        },
        "bounds": {
         "version": 2,
-        "acceptsHWFocus": "Yes",
+        "acceptsHWFocus": "No",
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
@@ -13088,22 +13016,14 @@
           "value": "WithName[LFO 10]/Parameter 2788"
          },
          {
-          "key": "HdrWave",
-          "value": "Parameter 2788"
-         },
-         {
           "key": "HdrTargets",
           "value": "FromGesture/Parameter 3630"
-         },
-         {
-          "key": "HdrWaveList",
-          "value": "ResetOnGestureEnd/Parameter 4002"
          }
         ]
        },
        "bounds": {
         "version": 2,
-        "acceptsHWFocus": "Yes",
+        "acceptsHWFocus": "No",
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
@@ -13375,22 +13295,14 @@
           "value": "WithName[RND 1]/Parameter 2788"
          },
          {
-          "key": "HdrStyle",
-          "value": "Parameter 2789"
-         },
-         {
           "key": "HdrTargets",
           "value": "FromGesture/Parameter 3630"
-         },
-         {
-          "key": "HdrStyleList",
-          "value": "ResetOnGestureEnd/Parameter 4003"
          }
         ]
        },
        "bounds": {
         "version": 2,
-        "acceptsHWFocus": "Yes",
+        "acceptsHWFocus": "No",
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
@@ -13662,22 +13574,14 @@
           "value": "WithName[RND 2]/Parameter 2788"
          },
          {
-          "key": "HdrStyle",
-          "value": "Parameter 2789"
-         },
-         {
           "key": "HdrTargets",
           "value": "FromGesture/Parameter 3630"
-         },
-         {
-          "key": "HdrStyleList",
-          "value": "ResetOnGestureEnd/Parameter 4003"
          }
         ]
        },
        "bounds": {
         "version": 2,
-        "acceptsHWFocus": "Yes",
+        "acceptsHWFocus": "No",
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
@@ -13949,22 +13853,14 @@
           "value": "WithName[RND 3]/Parameter 2788"
          },
          {
-          "key": "HdrStyle",
-          "value": "Parameter 2789"
-         },
-         {
           "key": "HdrTargets",
           "value": "FromGesture/Parameter 3630"
-         },
-         {
-          "key": "HdrStyleList",
-          "value": "ResetOnGestureEnd/Parameter 4003"
          }
         ]
        },
        "bounds": {
         "version": 2,
-        "acceptsHWFocus": "Yes",
+        "acceptsHWFocus": "No",
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
@@ -14236,22 +14132,14 @@
           "value": "WithName[RND 4]/Parameter 2788"
          },
          {
-          "key": "HdrStyle",
-          "value": "Parameter 2789"
-         },
-         {
           "key": "HdrTargets",
           "value": "FromGesture/Parameter 3630"
-         },
-         {
-          "key": "HdrStyleList",
-          "value": "ResetOnGestureEnd/Parameter 4003"
          }
         ]
        },
        "bounds": {
         "version": 2,
-        "acceptsHWFocus": "Yes",
+        "acceptsHWFocus": "No",
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",

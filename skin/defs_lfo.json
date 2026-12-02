@@ -21978,8 +21978,8 @@
         "acceptsHWFocus": "Yes",
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 1085 40"
+        "boundsType": "Proportional",
+        "bounds": "0 0 1 1"
        }
       }
      ]
@@ -22109,8 +22109,8 @@
         "acceptsHWFocus": "Yes",
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 1085 40"
+        "boundsType": "Proportional",
+        "bounds": "0 0 1 1"
        }
       }
      ]
@@ -22240,8 +22240,8 @@
         "acceptsHWFocus": "Yes",
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 1085 40"
+        "boundsType": "Proportional",
+        "bounds": "0 0 1 1"
        }
       }
      ]
@@ -22371,8 +22371,8 @@
         "acceptsHWFocus": "Yes",
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 1085 40"
+        "boundsType": "Proportional",
+        "bounds": "0 0 1 1"
        }
       }
      ]
@@ -22457,11 +22457,11 @@
         "map": [
          {
           "key": "Data",
-          "value": "HdrWave"
+          "value": "Parameter 2788"
          },
          {
           "key": "ListOpen",
-          "value": "HdrWaveList"
+          "value": "ResetOnGestureEnd/Parameter 4002"
          }
         ]
        },
@@ -22588,11 +22588,11 @@
         "map": [
          {
           "key": "Data",
-          "value": "HdrStyle"
+          "value": "Parameter 2789"
          },
          {
           "key": "ListOpen",
-          "value": "HdrStyleList"
+          "value": "ResetOnGestureEnd/Parameter 4003"
          }
         ]
        },
