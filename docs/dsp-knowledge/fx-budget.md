@@ -6,7 +6,7 @@
   of the block; 16 multiband Limit compressors 175.7 / 230.8 %, every block over 100 %; the 16 dearest distinct configs 103.4 / 143.5 %; two of the dearest of each type 103.1 / 147.2 %.
   `measured: .hw-local/mpc-perf/key61-night-2026-11-21/fx-stack/final-table.md`
 - Per-instance cost, % of the block, median of 16 identical instances minus the base, divided by 16: multiband Limit compressor 9.44, chorus 6.0, FX filter model 13 (Smear) 5.8-6.5, Compress / a wavetable synth 5.5, model 18
-  4.9, phaser 4.3, delay hq 4.1 (hq off 2.2), distortion 06 with the pre filter 3.6, EQ with the second mid band 3.0, utility mono bass 1.5; the screened configs in `docs/perf/fx-budget.md`.
+  4.9, phaser 4.3, delay hq 4.1 (hq off 2.2), distortion 06 with the pre filter 3.6, EQ with the second mid band 3.0, utility mono bass 1.5; full screened configs in the calibration table below ([m-005](../measurements/README.md#m-005)–[m-008](../measurements/README.md#m-008), [m-034](../measurements/README.md#m-034)–[m-042](../measurements/README.md#m-042)).
   `measured: fx-stack/screen-table.md`
 - The p99 of a stack is about 1.2-1.25 times its summed median cost above the base p99: 16 Limit compressors summed 154.7 %, p99 +186.3 % (1.20); the 16 dearest distinct 82.4 %, +99.0 % (1.20); two of the
   dearest of each type 82.1 %, +102.7 % (1.25). `measured: final-table.md arithmetic`
@@ -18,10 +18,34 @@
   clock are added. HYPOTHESIS: the 1.25 factor holds for stacks that were not measured; V1–V3 are the three measured stacks above.
 - Prefix admission in the chain order, not "skip the one that does not fit": the later effects are dropped, the user hears the first ones as in the chain; predictable and cheap to explain.
 - A profile with `fx=all` lifts the budget (it asks for every effect); reverb with `reverb.force_enable` and the splitters are counted and never bypassed.
+- Admission rules and implementation live in `Quality::fxBudgetPct` (`core/include/synthyboy/quality.h`) and `core/engine-own/fx/fx_budget.h` / `fx_budget.cpp` (deterministic, allocation-free, evaluated from unmodulated config keys only on parameter snapshot/mask/budget change); `IEngine::fxBudgetStatus` / `FxChain::overBudgetModules() / overBudgetSlots()` report state; `shell-mpc/device_profile.h` sets `kFxBudgetLowPct` (`35` % at `low`) and `tier_bench --fx-budget PCT` / `--fx-budget-status` override and inspect it (`../perf/README.md`).
+
+## Calibration
+
+Key 61, 1608 MHz, core 3, tier `low`, Acid Saw Reso 8 notes, 16 identical instances in the Main rack, cost = `(median - base) / 16`, one run per config (`measured: .hw-local/mpc-perf/key61-night-2026-11-21/fx-stack/screen-table.md`, 2026-11-21; final-run figures where higher; hundredths of a percent in `fx_budget.cpp`). Only default settings of other keys (chorus voices, delay times, drive, etc.) were measured; each module reuses its calibrated value across those settings.
+
+| Module | Config | Measured / Policy |
+|---|---|---|
+| Compressor | Multiband: Compress / wavetable synth / Limit | [m-034](../measurements/README.md#m-034) / [m-005](../measurements/README.md#m-005) |
+| Compressor | Single band: Compress / Limit / wavetable synth | [m-035](../measurements/README.md#m-035) |
+| Compressor | Low / High band (two bands) | not measured: uses Multiband figures |
+| Chorus | default settings | [m-006](../measurements/README.md#m-006) |
+| Phaser | default settings | [m-007](../measurements/README.md#m-007) |
+| Flanger | — | not measured: uses Chorus figure |
+| Delay | hq off, by style (Mono / Stereo / Ping pong / Mid ping pong / Tap) | [m-036](../measurements/README.md#m-036) (summary [m-008](../measurements/README.md#m-008)) |
+| Delay | hq on, same styles | [m-037](../measurements/README.md#m-037) (summary [m-008](../measurements/README.md#m-008)) |
+| Distortion | type 0 .. 13, no filter | [m-038](../measurements/README.md#m-038) |
+| Distortion | type 0 .. 13, filter Pre (Post: not measured, uses Pre figure) | [m-039](../measurements/README.md#m-039) |
+| EQ | law earlier engine / wavetable-synth with second mid band (without: not measured, uses same) | [m-040](../measurements/README.md#m-040) |
+| FX filter | model 0 .. 26 | [m-041](../measurements/README.md#m-041) |
+| Utility | mono bass on (off: not measured, uses same) | [m-042](../measurements/README.md#m-042) |
+| Reverb, Hyper / Dimension, Bode, Convolve | not measured on the device | 20.00 % placeholder (twice the dearest measured) |
+| Splitters | L/H, M/S ; L/M/H (not measured) | 1.50 % ; 3.00 % placeholder |
 
 ## Open
 
-- Measure the outstanding [per-instance cost rows](../perf/fx-budget.md) on the Key 61. The three tested stacks bound the evidence for the 35% budget.
+- Measure the outstanding per-instance cost rows on the Key 61 (Flanger, Reverb, Hyper / Dimension, Bode, Convolve, Splitters, bands 1 / 2 of the compressor, the cheaper forms of EQ and Utility; A/B/A, [measurement.md](measurement.md)).
+- The three V1–V3 admitted stacks were checked on the Key 61 over three rounds above and bound the evidence for the 35 % budget; other combinations remain unmeasured.
 - The device figures above (and the table in `core/engine-own/fx/fx_budget.cpp`) were measured on 2026-11-21, before the CPU review round of 2026-11-26. That round made these cheaper on the host (below), so the table is an upper bound until it is measured again: the Limit rows of the compressor most of all. HYPOTHESIS: the device ratios are of the same order; only a Key 61 A/B/A (`measurement.md`) decides, and the three admitted stacks V1-V3 have to be checked against the 35% budget again with the new table.
 
 ## Host numbers of the CPU review round (2026-11-26, x86-64 VM, labelled host numbers, not the device)
