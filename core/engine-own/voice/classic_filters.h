@@ -310,10 +310,7 @@ public:
 #if SB_NEON
         if (model == 3 && !A.scalarLoops)
         {
-            if (A.fastMath && B.fastMath)
-                svfPairLoopDigitalNeon<true> (A, B, za, zb, inA, outA, inB, outB, n);
-            else
-                svfPairLoopDigitalNeon<false> (A, B, za, zb, inA, outA, inB, outB, n);
+            svfPairLoopDigitalNeon<true> (A, B, za, zb, inA, outA, inB, outB, n);
             return;
         }
 #endif
@@ -416,10 +413,10 @@ public:
         const bool linearHard = model == 3;
         const bool two = za.two;
         const bool sat = A.satLoop;
-        // tier low: the reciprocals of the denominators of tpt () once for the call, as in svfRun () and the NEON Digital loop (svfPairLoopDigitalNeon: the same values)
-        const bool recip = A.fastMath && B.fastMath;
-        const float inva1 = recip && two ? 1.0f / (1.0f + za.g * za.R1 + za.g * za.g) : 1.0f, invb1 = recip && two ? 1.0f / (1.0f + zb.g * zb.R1 + zb.g * zb.g) : 1.0f;
-        const float inva2 = recip ? 1.0f / (1.0f + za.g * za.R + za.g * za.g) : 1.0f, invb2 = recip ? 1.0f / (1.0f + zb.g * zb.R + zb.g * zb.g) : 1.0f;
+        // All tiers multiply by the per-call reciprocals of the tpt () denominators (verified within -103.6 dB RMS / 4.5e-7 abs in test_own_filter_savings.cpp)
+        constexpr bool recip = true;
+        const float inva1 = two ? 1.0f / (1.0f + za.g * za.R1 + za.g * za.g) : 1.0f, invb1 = two ? 1.0f / (1.0f + zb.g * zb.R1 + zb.g * zb.g) : 1.0f;
+        const float inva2 = 1.0f / (1.0f + za.g * za.R + za.g * za.g), invb2 = 1.0f / (1.0f + zb.g * zb.R + zb.g * zb.g);
         for (int i = 0; i < n; ++i)
         {
             float ua = inA[i] * za.dEff, ub = inB[i] * zb.dEff;
@@ -532,7 +529,7 @@ private:
     {
         svfRun (svf, in, out, n, model, linearHard);
     }
-    void svfRun (const SvfSetup& z, const float* in, float* out, int n, int model, bool linearHard) noexcept
+    void svfRun (const SvfSetup& z, const float* in, float* out, int n, int model, bool linearHard, bool recip = true) noexcept
     {
         if (z.shelf)
         {
@@ -542,8 +539,7 @@ private:
         const float g = z.g, R = z.R, R1 = z.R1, dEff = z.dEff, post = z.post;
         const Wt wa = z.wa, wb = z.wb;
         const bool two = z.two;
-        // tier low: the denominators of tpt () are functions of the setup alone, so their reciprocals are made once for the call and tpt () multiplies (see tpt)
-        const bool recip = fastMath;
+        // All tiers multiply by the per-call reciprocals of the tpt () denominators (`recip = false` kept for ClassicFilterTestAccess tolerance comparison)
         const float inv1 = recip && two ? 1.0f / (1.0f + g * R1 + g * g) : 1.0f, inv2 = recip ? 1.0f / (1.0f + g * R + g * g) : 1.0f;
         for (int i = 0; i < n; ++i)
         {
@@ -731,17 +727,16 @@ private:
         }
         ladderRun (lad, in, out, n);
     }
-    void ladderRun (const LadderSetup& z, const float* in, float* out, int n) noexcept
+    void ladderRun (const LadderSetup& z, const float* in, float* out, int n, bool recip = true) noexcept
     {
         const float G = z.G, k = z.k, pre = z.pre, post = z.post;
         const float c0 = z.c[0], c1 = z.c[1], c2 = z.c[2], c3 = z.c[3], c4 = z.c[4];
         const float omG = 1.0f - G, g2 = G * G, g3 = g2 * G;
-        const float den = 1.0f + k * g2 * g2;
-        const bool quick = fastMath;
+        const float den = recip ? 1.0f : (1.0f + k * g2 * g2);
         for (int i = 0; i < n; ++i)
         {
             const float S = omG * (g3 * s[0] + g2 * s[1] + G * s[2] + s[3]); // what the four stages add to the input's share G^4 u (y = G x + (1 - G) s per stage)
-            const float u = th ((quick ? (pre * in[i] - k * S) * z.invDen : (pre * in[i] - k * S) / den) * 0.9f) * 1.1f;
+            const float u = th ((recip ? (pre * in[i] - k * S) * z.invDen : (pre * in[i] - k * S) / den) * 0.9f) * 1.1f;
             float x = u, st[4];
             for (int j = 0; j < 4; ++j)
             {
@@ -835,15 +830,12 @@ public:
     {
         const float omGa = 1.0f - za.G, ga2 = za.G * za.G, ga3 = ga2 * za.G;
         const float omGb = 1.0f - zb.G, gb2 = zb.G * zb.G, gb3 = gb2 * zb.G;
-        const float denA = 1.0f + za.k * ga2 * ga2;
-        const float denB = 1.0f + zb.k * gb2 * gb2;
-        const bool qA = A.fastMath, qB = B.fastMath;
         for (int i = 0; i < n; ++i)
         {
             const float Sa = omGa * (ga3 * A.s[0] + ga2 * A.s[1] + za.G * A.s[2] + A.s[3]);
             const float Sb = omGb * (gb3 * B.s[0] + gb2 * B.s[1] + zb.G * B.s[2] + B.s[3]);
-            const float ua = A.th ((qA ? (za.pre * inA[i] - za.k * Sa) * za.invDen : (za.pre * inA[i] - za.k * Sa) / denA) * 0.9f) * 1.1f;
-            const float ub = B.th ((qB ? (zb.pre * inB[i] - zb.k * Sb) * zb.invDen : (zb.pre * inB[i] - zb.k * Sb) / denB) * 0.9f) * 1.1f;
+            const float ua = A.th (((za.pre * inA[i] - za.k * Sa) * za.invDen) * 0.9f) * 1.1f;
+            const float ub = B.th (((zb.pre * inB[i] - zb.k * Sb) * zb.invDen) * 0.9f) * 1.1f;
             float xa = ua, xb = ub, sta[4], stb[4];
             for (int j = 0; j < 4; ++j)
             {
@@ -1012,23 +1004,23 @@ private:
     DiodeSetup dioRampA, dioRampB;
     ClassicParams dioRampP, dioRampPa, dioRampPb;
     bool dioRampValid = false, dioKey = false;
-    /** The sample loop of the Diode for a setup z (tier low when fastMath is set: the divisions by the constants of the setup are multiplications by their reciprocals). */
-    void diodeRun (const DiodeSetup& z, const float* in, float* out, int n) noexcept
+    /** The sample loop of the Diode for a setup z (all tiers use the precomputed setup reciprocals `hpA`, `hfA`, `invBb`, `invD`; `recip = false` kept for ClassicFilterTestAccess). */
+    void diodeRun (const DiodeSetup& z, const float* in, float* out, int n, bool recip = true) noexcept
     {
-        const float k = z.k, dIn = z.dIn, post = z.post, g = z.g, amount = z.amount, gh = z.gh, gf = z.gf, gp = z.gp, bb = z.bb;
+        const float k = z.k, post = z.post, g = z.g, amount = z.amount, gh = z.gh, gf = z.gf, gp = z.gp, bb = z.bb;
         // w = kDiodeW = 1: every stage averages its two neighbours (up = lo = 1/2) and nothing of the stage itself is added back, so the terms (1 - w) * x of the right hand side
         // below are +-0 and the neighbour of stage 4 above it is 0: they are not computed. The result differs from the form with the zero terms only in the sign of an exact
         // zero (x + (+-0) = x for every other finite x) and where a state is not finite (0 * inf = NaN there); test_own_filter_savings.cpp (diode_dead_terms).
         static_assert (kDiodeW == 1.0f, "the right hand side below is written for w = 1");
-        constexpr float up = 0.5f, lo = 0.5f;
+        constexpr float lo = 0.5f;
         const float* const cp = z.cp;
         const float* const invD = z.invD;
-        const bool quick = fastMath;
         const float invBb = z.invBb, hpA = z.hpA, hfA = z.hfA;
         const float omG = 1.0f - g;
         const float gLo = g * lo;
-        const float kFb = k * kDiodeFb;
-        const float diag[4] = { bb, bb + gLo * cp[0], bb + gLo * cp[1], bb + gLo * cp[2] };
+        const float halfDIn = 0.5f * z.dIn;
+        const float halfKFb = 0.5f * (k * kDiodeFb);
+        const float diag[4] = { bb, recip ? 1.0f : bb + gLo * cp[0], recip ? 1.0f : bb + gLo * cp[1], recip ? 1.0f : bb + gLo * cp[2] };
         for (int i = 0; i < n; ++i)
         {
             const float x = in[i];
@@ -1036,14 +1028,14 @@ private:
             float h = x;
             for (int j = 0; j < 2; ++j)
             {
-                const float v = quick ? (h - dHp[j]) * hpA : (h - dHp[j]) * gh / (1.0f + gh);
+                const float v = recip ? (h - dHp[j]) * hpA : (h - dHp[j]) * gh / (1.0f + gh);
                 const float lp = v + dHp[j];
                 dHp[j] = flushDenormal (lp + v);
                 h = h - lp;
             }
             const float xin = lerp (x, h, amount);
             // 20 Hz high pass of the fed back fourth stage
-            const float vf = quick ? (dv[3] - dFb) * hfA : (dv[3] - dFb) * gf / (1.0f + gf);
+            const float vf = recip ? (dv[3] - dFb) * hfA : (dv[3] - dFb) * gf / (1.0f + gf);
             const float lpf = vf + dFb;
             dFb = flushDenormal (lpf + vf);
             const float fb = dv[3] - lpf;
@@ -1053,16 +1045,15 @@ private:
                 dPre += gp / (1.0f + gp) * (xin - dPre);
                 xp = dPre;
             }
-            const float u = th (0.5f * (dIn * xp - kFb * fb)) * kDiodeGain;
-            // right hand side with the old states (the neighbours through the algebraic saturator)
+            const float u = th (halfDIn * xp - halfKFb * fb) * kDiodeGain;
+            // right hand side with the old states (the neighbours through the algebraic saturator; g * 0.5f == gLo)
             const float s0 = sat (dv[0]), s1 = sat (dv[1]), s2 = sat (dv[2]), s3 = sat (dv[3]);
-            const float in0 = up * (dU + s1), in1 = up * (s0 + s2), in2 = up * (s1 + s3), in3 = lo * s2;
-            float rhs[4] = { omG * dv[0] + g * in0 + gLo * u, omG * dv[1] + g * in1, omG * dv[2] + g * in2, omG * dv[3] + g * in3 };
+            float rhs[4] = { omG * dv[0] + gLo * (dU + s1) + gLo * u, omG * dv[1] + gLo * (s0 + s2), omG * dv[2] + gLo * (s1 + s3), omG * dv[3] + gLo * s2 };
             dU = u;
             float dp[4];
-            dp[0] = quick ? rhs[0] * invBb : rhs[0] / bb;
+            dp[0] = recip ? rhs[0] * invBb : rhs[0] / bb;
             for (int j = 1; j < 4; ++j)
-                dp[j] = quick ? (rhs[j] + gLo * dp[j - 1]) * invD[j] : (rhs[j] + gLo * dp[j - 1]) / diag[j];
+                dp[j] = recip ? (rhs[j] + gLo * dp[j - 1]) * invD[j] : (rhs[j] + gLo * dp[j - 1]) / diag[j];
             float v[4];
             v[3] = dp[3];
             for (int j = 2; j >= 0; --j)

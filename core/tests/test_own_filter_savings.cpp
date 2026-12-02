@@ -669,6 +669,42 @@ struct ReferenceDiode
 };
 } // namespace
 
+namespace synthyboy
+{
+namespace own
+{
+/** Test access to the private setup and loop of the state variable models (friend of ClassicFilter). */
+struct ClassicFilterTestAccess
+{
+    static ClassicFilter::SvfSetup setup (const ClassicFilter& f, const ClassicParams& p) { return f.svfSetupFor (p); }
+    static ClassicFilter::LadderSetup ladderSetup (const ClassicFilter& f, const ClassicParams& p) { return f.ladderSetupFor (p); }
+    static ClassicFilter::DiodeSetup diodeSetup (const ClassicFilter& f, const ClassicParams& p)
+    {
+        ClassicFilter::DiodeSetup z = f.diodeBase (std::clamp (p.cutoffHz, 8.0f, static_cast<float> (f.sr) * 0.45f), clamp01 (p.res), p.driveDb == 0.0f ? 1.0f : std::pow (10.0f, p.driveDb * 0.05f), p);
+        ClassicFilter::diodeDerive (z, false);
+        return z;
+    }
+    static void setFast (ClassicFilter& f, bool on) { f.fastMath = on; } // the limiter of the reference models of item 8
+    static void run (ClassicFilter& f, const ClassicFilter::SvfSetup& z, const float* in, float* out, int n, int model, bool reciprocal)
+    {
+        f.fastMath = reciprocal;
+        f.satLoop = false;
+        f.svfRun (z, in, out, n, model, model == 3, reciprocal);
+    }
+    static void runLadder (ClassicFilter& f, const ClassicFilter::LadderSetup& z, const float* in, float* out, int n, bool reciprocal)
+    {
+        f.fastMath = false;
+        f.ladderRun (z, in, out, n, reciprocal);
+    }
+    static void runDiode (ClassicFilter& f, const ClassicFilter::DiodeSetup& z, const float* in, float* out, int n, bool reciprocal)
+    {
+        f.fastMath = false;
+        f.diodeRun (z, in, out, n, reciprocal);
+    }
+};
+} // namespace own
+} // namespace synthyboy
+
 /** The right hand side without the zero terms against the form with them: every finite output compares equal as a float (only the sign of an exact zero may differ), over noise, the
     specials of a recursion (denormals, signed zeros, huge values) and both tiers. Non-finite outputs are counted and printed: they are where the old zero terms made a NaN of an
     infinite state. */
@@ -699,7 +735,14 @@ TEST (own_filter_savings_diode_dead_terms_are_equal_as_floats)
                                 in[3] = std::numeric_limits<float>::infinity();
                                 in[20] = std::numeric_limits<float>::quiet_NaN();
                             }
-                            now.block (in.data(), a.data(), 32, p);
+                            if (fastI != 0)
+                                now.block (in.data(), a.data(), 32, p);
+                            else
+                            {
+                                // > low now uses precomputed reciprocals (tested in own_filter_savings_ladder_and_diode_reciprocals_stay_within_bound);
+                                // test dead-term equality on the exact-division path as well.
+                                ClassicFilterTestAccess::runDiode (now, ClassicFilterTestAccess::diodeSetup (now, p), in.data(), a.data(), 32, false);
+                            }
                             ref.block (in.data(), b.data(), 32, p);
                             for (size_t i = 0; i < 32; ++i)
                             {
@@ -722,25 +765,6 @@ TEST (own_filter_savings_diode_dead_terms_are_equal_as_floats)
 }
 
 // ---- Item 6: the reciprocal of the SVF denominator at tier low (not bit identical: a stated bound) ----
-
-namespace synthyboy
-{
-namespace own
-{
-/** Test access to the private setup and loop of the state variable models (friend of ClassicFilter). */
-struct ClassicFilterTestAccess
-{
-    static ClassicFilter::SvfSetup setup (const ClassicFilter& f, const ClassicParams& p) { return f.svfSetupFor (p); }
-    static void setFast (ClassicFilter& f, bool on) { f.fastMath = on; } // the limiter of the reference models of item 8
-    static void run (ClassicFilter& f, const ClassicFilter::SvfSetup& z, const float* in, float* out, int n, int model, bool reciprocal)
-    {
-        f.fastMath = reciprocal; // svfRun () multiplies by the reciprocal denominators exactly when fastMath is set (the saturators are not reached at these levels)
-        f.satLoop = false;
-        f.svfRun (z, in, out, n, model, model == 3);
-    }
-};
-} // namespace own
-} // namespace synthyboy
 
 /** The Digital (3) and Analog (0) state variable models, run by the exact division and by the reciprocal over the same setup and the same quiet noise (below the knee of the limiter
     and the saturators, so the only difference is the division): the largest difference and the RMS difference relative to the input RMS. The bound documented in docs/MPC.md is
@@ -795,6 +819,84 @@ TEST (own_filter_savings_svf_reciprocal_stays_within_the_stated_bound)
     std::printf ("SAVINGS-SVF-RECIPROCAL %ld samples, %ld differ; worst RMS difference %.1f dB (re the input RMS), worst single difference %.3g (input peak 0.05)\n", total, different, worstRelDb, worstAbs);
     CHECK (worstRelDb < -100.0);
     CHECK (worstAbs < 1.0e-6);
+}
+
+/** T-033: Ladder and Diode > low loops also multiply by precomputed reciprocals instead of per-sample division: tolerance against exact division and bit-identity of Ladder pair loop. */
+TEST (own_filter_savings_ladder_and_diode_reciprocals_stay_within_bound)
+{
+    const float cutoffs[] = { 60.0f, 420.0f, 3100.0f, 12000.0f };
+    const float resonances[] = { 0.0f, 0.3f, 0.7f, 1.0f };
+
+    double ladWorstRelDb = -1000.0, ladWorstAbs = 0.0;
+    for (int style = 0; style < 5; ++style)
+        for (float cutoff : cutoffs)
+            for (float res : resonances)
+            {
+                ClassicFilter exact, recip, pairA, pairB, seqA, seqB;
+                for (ClassicFilter* f : { &exact, &recip, &pairA, &pairB, &seqA, &seqB })
+                    f->prepare (44100.0);
+                const ClassicParams p = makeParams (2, style, false, cutoff, res, 0.0f, 0.4f);
+                const ClassicFilter::LadderSetup z = ClassicFilterTestAccess::ladderSetup (exact, p);
+                sbtest::Rng rng (0x1ad0ull + static_cast<uint64_t> (style * 1000 + static_cast<int> (cutoff) + static_cast<int> (res * 10)));
+                double errSq = 0.0, inSq = 0.0;
+                for (int block = 0; block < 64; ++block)
+                {
+                    std::vector<float> in (32), inB (32), a (32), b (32), pa (32), pb (32), sa (32), sb (32);
+                    fillInput (rng, in, 0.05f, false);
+                    fillInput (rng, inB, 0.05f, false);
+                    ClassicFilterTestAccess::runLadder (exact, z, in.data(), a.data(), 32, false);
+                    ClassicFilterTestAccess::runLadder (recip, z, in.data(), b.data(), 32, true);
+                    for (size_t i = 0; i < 32; ++i)
+                    {
+                        const double d = static_cast<double> (a[i]) - static_cast<double> (b[i]);
+                        errSq += d * d;
+                        inSq += static_cast<double> (in[i]) * static_cast<double> (in[i]);
+                        ladWorstAbs = std::max (ladWorstAbs, std::fabs (d));
+                    }
+                    const bool did = ClassicFilter::processPairSteady (pairA, pairB, in.data(), pa.data(), inB.data(), pb.data(), 32, p, p);
+                    CHECK (did);
+                    seqA.block (in.data(), sa.data(), 32, p);
+                    seqB.block (inB.data(), sb.data(), 32, p);
+                    CHECK (sameBits (pa, sa));
+                    CHECK (sameBits (pb, sb));
+                }
+                ladWorstRelDb = std::max (ladWorstRelDb, 10.0 * std::log10 (std::max (errSq, 1.0e-300) / inSq));
+            }
+    std::printf ("SAVINGS-LADDER-RECIPROCAL worst RMS %.1f dB re input, worst abs %.3g\n", ladWorstRelDb, ladWorstAbs);
+    CHECK (ladWorstRelDb < -90.0);
+    CHECK (ladWorstAbs < 2.0e-6);
+
+    double dioWorstRelDb = -1000.0, dioWorstAbs = 0.0;
+    for (int style = 0; style < 2; ++style)
+        for (float cutoff : cutoffs)
+            for (float res : resonances)
+            {
+                ClassicFilter exact, recip;
+                exact.prepare (44100.0);
+                recip.prepare (44100.0);
+                const ClassicParams p = makeParams (4, style, false, cutoff, res, 0.0f, 0.4f);
+                const ClassicFilter::DiodeSetup z = ClassicFilterTestAccess::diodeSetup (exact, p);
+                sbtest::Rng rng (0xd10de2ull + static_cast<uint64_t> (style * 1000 + static_cast<int> (cutoff) + static_cast<int> (res * 10)));
+                double errSq = 0.0, inSq = 0.0;
+                for (int block = 0; block < 64; ++block)
+                {
+                    std::vector<float> in (32), a (32), b (32);
+                    fillInput (rng, in, 0.05f, false);
+                    ClassicFilterTestAccess::runDiode (exact, z, in.data(), a.data(), 32, false);
+                    ClassicFilterTestAccess::runDiode (recip, z, in.data(), b.data(), 32, true);
+                    for (size_t i = 0; i < 32; ++i)
+                    {
+                        const double d = static_cast<double> (a[i]) - static_cast<double> (b[i]);
+                        errSq += d * d;
+                        inSq += static_cast<double> (in[i]) * static_cast<double> (in[i]);
+                        dioWorstAbs = std::max (dioWorstAbs, std::fabs (d));
+                    }
+                }
+                dioWorstRelDb = std::max (dioWorstRelDb, 10.0 * std::log10 (std::max (errSq, 1.0e-300) / inSq));
+            }
+    std::printf ("SAVINGS-DIODE-RECIPROCAL worst RMS %.1f dB re input, worst abs %.3g\n", dioWorstRelDb, dioWorstAbs);
+    CHECK (dioWorstRelDb < -90.0);
+    CHECK (dioWorstAbs < 1.0e-5);
 }
 
 /** The pair loop and the single channel loop of the state variable models give the same samples at both tiers (on x86 and in an SB_NEON build, where the Digital model
