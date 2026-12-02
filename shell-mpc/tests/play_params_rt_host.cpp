@@ -46,8 +46,8 @@ int main()
     }
     gCount = false;
     if (gAllocs.load() != 0) { std::printf ("FAIL: lookup allocated %ld times on its first calls (the audio thread must never allocate)\n", gAllocs.load()); ++bad; }
-    // Sub and Noise have four legacy slots plus the two native PAN/LEVEL aliases.
-    if (found != 6 + 6 + 8 * (3 + pl::kInstances[1] + pl::kInstances[2])) { std::printf ("FAIL: %d real parameters found\n", found); ++bad; }
+    // Noise has four legacy slots plus the two native PAN/LEVEL aliases (6); the oscillators A .. D are wavetable-family (Osc D has the Sub type, not its own slot set): 8 each.
+    if (found != 6 + 8 * (4 + pl::kInstances[1] + pl::kInstances[2])) { std::printf ("FAIL: %d real parameters found\n", found); ++bad; }
     if (units != pl::kInstances[1] || beatTargets != 3 * pl::kInstances[1]) { std::printf ("FAIL: %d ENV units parameters, %d beat targets\n", units, beatTargets); ++bad; }
     std::string why;
     if (! pl::uniform (&why)) { std::printf ("FAIL: not uniform: %s\n", why.c_str()); ++bad; }
