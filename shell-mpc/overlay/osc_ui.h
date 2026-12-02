@@ -1489,7 +1489,7 @@ private:
                 }
         if (! frame.empty())
         {
-            frame = frame.inset (-3);
+            frame = { frame.x - 3, frame.y - 1, frame.w + 6, frame.h + 4 };
             ui::Cell cell (sb, ui::Rect::unite (frame, ui::Pen::qMarkerRect (frame)));
             pen.qFocus (frame);
         }
