@@ -549,6 +549,12 @@ struct PluginInstance
         }
         void setNativeFilterControls (int view, const nativeui::FxCell* cells, const float* fields, const int* indicators) noexcept override
         {
+            if (view == 0 && inst.choiceListHeld())
+            {
+                inst.nativeFilterRetireDue.store (true, std::memory_order_release);
+                return;
+            }
+            inst.nativeFilterRetireDue.store (false, std::memory_order_release);
             for (int i = 0; i < 2 * nativeui::kFilterCurveFields; ++i)
                 inst.nativeFilterCurve[i].store (fields != nullptr ? fields[i] : 0.0f, std::memory_order_relaxed);
             for (int i = 0; i < nativeui::kFilterIndicators; ++i)
@@ -1849,6 +1855,7 @@ struct PluginInstance
     std::mutex choiceDiagMutex;
     char choiceDiagTitle[32] = {};                           // the title of the last choiceItems (the mutex)
     std::atomic<bool> nativeLfoRetireDue { false };   // the LFO page withdrew its state while a list was up or requested: nativeLfoPoll withdraws it once none is
+    std::atomic<bool> nativeFilterRetireDue { false };   // the Filter page withdrew its state while a list was up or requested: nativeFilterPoll withdraws it once none is
     /** A choice list is open, or its opener was written a moment ago (the display thread has not taken it yet): the state of the page that hid under the popup must stay. */
     bool choiceListHeld() const noexcept
     {
@@ -2674,6 +2681,15 @@ struct PluginInstance
         }
         reportNativeValue (e, nativeui::kPzAvailability, nativeUiValue (nativeui::kPzAvailability));
         reportNativeValue (e, nativeui::kPzSource, nativeUiValue (nativeui::kPzSource));
+        if (nativeFilterRetireDue.load (std::memory_order_acquire) && ! choiceListHeld())
+        {
+            nativeFilterRetireDue.store (false, std::memory_order_release);
+            for (int i = 0; i < 2 * nativeui::kFilterCurveFields; ++i)
+                nativeFilterCurve[i].store (0.0f, std::memory_order_relaxed);
+            for (int i = 0; i < nativeui::kFilterIndicators; ++i)
+                nativeFilterIndicators[i].store (0, std::memory_order_relaxed);
+            nativeFilter.publish (0, nullptr);
+        }
         const float view = nativeUiValue (nativeui::kFilterBase);
         if (view == 0.0f && nativeUiReported[nativeui::kFilterBase] == 0.0f)
             return;
