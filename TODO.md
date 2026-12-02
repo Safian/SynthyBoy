@@ -17,11 +17,11 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 ## B00 — List UI v2 and owner decisions (code and decisions)
 
-- [ ] T-001 Egy lista-komponens: a négy lista-meghajtó (`NativeListCells`, `choicelist::Session`, `native_play_list.h`, a másolat a `synthyboy_mpc.cpp`-ben a Mod pickerhez) összevonása egybe, a többi törlése. Kész = egy C++ osztály, egy generált skin-komponens (`components/native/choice_list` már generálja a popupokat), a régi utak törölve. (running: agy/w6-list)
+- [ ] T-001 Egy lista-komponens: a négy lista-meghajtó (`NativeListCells`, `choicelist::Session`, `native_play_list.h`, a másolat a `synthyboy_mpc.cpp`-ben a Mod pickerhez) összevonása egybe, a többi törlése. Kész = egy C++ osztály, egy generált skin-komponens (`components/native/choice_list` már generálja a popupokat), a régi utak törölve. (running: agy/w7-list)
 - [ ] T-002 Általános `SELECT` popup marad az Osc részletes menükre (3402..3411), az FX panel választóira (3033..3045), a megosztott Add listára (3454), a Play Env/LFO választóra, az Osc LOAD listákra; a filter MODEL/STYLE rögzített szavakat használ. Kész = oldalankénti nyitó-változat vagy mért döntés.
 - [ ] T-003 A 4,49 MB-os skin betöltési ideje (XL és Key 61), és a `WithName[...]` címek szóközzel/számmal (csak TYPE, SOURCE, LFO SHAPE, ADD EFFECT igazolt). Kész = mért számok a `docs/measurements/measurements.csv`-ben.
-- [ ] T-004 Neon LOW-11: a mélyebb szint fejlécének (`Title Deeper`, `Back Arrow`) átmeneti átfedése az 1. sorral szintváltáskor; a Mod BoardSource listán a NONE sor 0 hatástalan. (running: agy/w6-list)
-- [ ] T-005 A kidobott oldalon belüli lista ötletei (`.hw-local/branch-archive/in-page-list-20261201/`): 250 ms-os fantomkoppintás-védelem megnyitás után, megnyitás-védelem, "csillag" javítás, programnév-újraolvasás. Kész = mindegyik átvéve vagy elvetve a commit-üzenetben. (running: agy/w6-list)
+- [ ] T-004 Neon LOW-11: a mélyebb szint fejlécének (`Title Deeper`, `Back Arrow`) átmeneti átfedése az 1. sorral szintváltáskor; a Mod BoardSource listán a NONE sor 0 hatástalan. (running: agy/w7-list)
+- [ ] T-005 A kidobott oldalon belüli lista ötletei (`.hw-local/branch-archive/in-page-list-20261201/`): 250 ms-os fantomkoppintás-védelem megnyitás után, megnyitás-védelem, "csillag" javítás, programnév-újraolvasás. Kész = mindegyik átvéve vagy elvetve a commit-üzenetben. (running: agy/w7-list)
 
 ## B01 — FX: code
 
@@ -105,7 +105,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 - [ ] T-077 Eliminate the 3 remaining deferred real entries in `COVER_ALLOWLIST` (`scripts/validate_synthyboy_skin.py:252-254`: `lfoDetailRow`, `lfoEditAction`, `lfoScreenTop2`) and verify `LOAD A/B/C` 5 px overlap (`defs_osc.json:8123`).
 - [ ] T-078 Device-test touch swallowing on 104 non-header definitions (`macroCard`, `oscNativeTune`, etc.), then generalize `HEADER_FORMS` check or document exception in `docs/dsp-knowledge/`.
 - [ ] T-079 Verify on XL whether FX, LFO, Env & Filter list rows routed via `pluginSetParameter` apply immediately under an open popup menu (or convert to direct write like Osc TYPE).
-- [ ] T-082 Implement List UI v2: measure `3871` name re-read on K61 & generate per-field `WithName[...]` titles (`SOURCE` done in `5176b8855`), replace header row with 10 item rows on flat lists, style active value via weight (`SemiBold` vs `Regular`) with none on `+ADD`, and merge `NativeListCells`, `choicelist::Session`, `native_play_list.h`, & `synthyboy_mpc.cpp` mod picker (`f930777ee` close & `3b5f113fd` green-mark removal done). (running: agy/w6-list)
+- [ ] T-082 Implement List UI v2: measure `3871` name re-read on K61 & generate per-field `WithName[...]` titles (`SOURCE` done in `5176b8855`), replace header row with 10 item rows on flat lists, style active value via weight (`SemiBold` vs `Regular`) with none on `+ADD`, and merge `NativeListCells`, `choicelist::Session`, `native_play_list.h`, & `synthyboy_mpc.cpp` mod picker (`f930777ee` close & `3b5f113fd` green-mark removal done). (running: agy/w7-list)
 
 ## B10 — docs/tests: code
 - [ ] T-204 Six FX bit-identity tests fail at the session-start commit 5595397c4 already (AppleClang arm64 -O3 FMA contraction or unpinned `kGolden`): `own_compressor_opt` (`test_own_compressor_opt.cpp:455`), `fxopt_cpu_eq` (`:192`), `fxopt_cpu_xl` (`:137,:178`), `fxopt_reverb_ref` (`:42`), `fxopt_reverb_vintage` (`:28`), `fx_extra_b` conv ref (`test_conv_ref.cpp:68`). Done = each test passes (build the tests with `-ffp-contract=off` or pin the goldens), tied to T-050.
