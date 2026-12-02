@@ -313,7 +313,8 @@ public:
     {
         aaOn = (synthyboy::aa::off() & synthyboy::aa::kDistortion) == 0; // the test and benchmark switch, read once per call
         const float cg = Svf::coefficient (p.cutoff, sampleRate);
-        const float k = 2.0f - 1.9f * clamp01 (p.resonance);
+        const float rq = clamp01 (p.resonance); // document 06: Q = 0.5 + 15.5 r^3, the SVF damping k = R = 1 / Q
+        const float k = 1.0f / (0.5f + 15.5f * rq * rq * rq);
         const bool ramp = period > 0 && (prevLaw.g != curLaw.g || prevLaw.u != curLaw.u || prevLaw.d != curLaw.d); // a still drive: the same values as without the ramp, bit for bit
         const float invP = 1.0f / static_cast<float> (std::max (period, 1));
         const float dcA = 1.0f - (fast ? fastmath::exp (-kTwoPif * 10.0f / static_cast<float> (sampleRate)) : std::exp (-kTwoPif * 10.0f / static_cast<float> (sampleRate)));
