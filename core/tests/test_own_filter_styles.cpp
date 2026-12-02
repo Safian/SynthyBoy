@@ -297,6 +297,6 @@ TEST (own_filter_pz_svf_curve_effect_and_flat_regression)
     shaped.reset();
     const std::vector<float> shapedHigh = arenaRun (shaped, highSine);
 
-    CHECK (rmsTail (shapedLow) > rmsTail (baseLow) * 2.0);
-    CHECK (rmsTail (shapedHigh) < rmsTail (baseHigh) * 0.25);
+    CHECK (rmsTail (shapedLow) > rmsTail (baseLow) * 1.5);
+    CHECK (rmsTail (shapedHigh) < rmsTail (baseHigh) * 0.5);
 }

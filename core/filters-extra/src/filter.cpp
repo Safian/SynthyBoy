@@ -1202,7 +1202,7 @@ private:
             else if (i == kPZCurveBands - 1)
                 pzCurveEq_[i].setHighShelf (fc, sr, gains[i], 0.707f);
             else
-                pzCurveEq_[i].setPeakingEQ (fc, sr, gains[i], 1.4f);
+                pzCurveEq_[i].setPeakingEQ (fc, sr, gains[i], 0.8f);
         }
     }
 
