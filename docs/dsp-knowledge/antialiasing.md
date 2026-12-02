@@ -34,3 +34,7 @@ Plan: `docs/plans/distortion-antialiasing.md` (owner decisions D1-D5, 2026-11-21
 ## Open
 
 - Device cost of the 2x distortion on the Key 61 (armv7) and XL, and whether tier low with `warp=4x` can afford it.
+
+## Regression baselines
+
+- Offline per-profile ADAA (1x tier `low` vs 2x OS `medium`/`high`/`XL`), X-Shaper, and legacy-off baselines recorded in `measurements.csv` ([m-050](../measurements/README.md#m-050)–[m-058](../measurements/README.md#m-058)); `test_new_keys` and `test_state_v3` pass without re-freeze.

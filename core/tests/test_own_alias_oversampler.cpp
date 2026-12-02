@@ -34,7 +34,7 @@ double firMagnitude (const float* taps, double f)
 TEST (own_alias_oversampler_halfband_taps)
 {
     // Design parameters from wt_osc.h Kaiser sinc: N=31, cutoff=0.25 (cycles/sample of 2x stream), beta=7.5.
-    const DecimatorTaps<31> raw { 0.25, 7.5 };
+    const detail::HalfBandDecimatorTaps<31> raw { 0.25, 7.5 };
 
     CHECK_EQ (HalfBand2x::kTaps, 31);
     CHECK_EQ (HalfBand2x::kPolyTaps, 16);
@@ -160,7 +160,7 @@ TEST (own_alias_oversampler_impulse_symmetry_and_dc)
 
 TEST (own_alias_oversampler_passband_ripple)
 {
-    const DecimatorTaps<31> raw { 0.25, 7.5 };
+    const detail::HalfBandDecimatorTaps<31> raw { 0.25, 7.5 };
     // Passband from 0 to 0.15 cycles/sample of the 2x stream (up to ~13.2 kHz at 88.2 kHz rate).
     double maxRipple = 0.0;
     for (double f = 0.005; f <= 0.15; f += 0.005)
@@ -176,7 +176,7 @@ TEST (own_alias_oversampler_passband_ripple)
 
 TEST (own_alias_oversampler_stopband_attenuation)
 {
-    const DecimatorTaps<31> raw { 0.25, 7.5 };
+    const detail::HalfBandDecimatorTaps<31> raw { 0.25, 7.5 };
 
     // Stopband of the 2x half-band filter spans [0.35, 0.50] cycles/sample.
     // Theoretical Kaiser stopband attenuation A = 7.5 / 0.1102 + 8.7 = 76.8 dB.
