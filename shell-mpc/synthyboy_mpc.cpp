@@ -5246,6 +5246,10 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                 synthyboy_mpc::putBounded (buf, kCap, "Overlay Instance");
             else if (opcode == effGetParamLabel)
                 buf[0] = '\0';
+            else if (inst->overlayStuck.load (std::memory_order_relaxed))
+                synthyboy_mpc::putBounded (buf, kCap, "error: stuck");
+            else if (inst->overlayAttached && inst->overlaySlot.load (std::memory_order_relaxed) < 0)
+                synthyboy_mpc::putBounded (buf, kCap, "error: unavailable");
             else if (slot == synthyboy_mpc::overlay::kSlotUnknown)
                 synthyboy_mpc::putBounded (buf, kCap, "blank");
             else if (slot == synthyboy_mpc::overlay::kSlotNone)
