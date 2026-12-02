@@ -104,7 +104,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 - [ ] T-068 Add static host-plane frame, title, and axis labels on all curve screens when overlay is off (links to ).
 - [ ] T-069 Ensure remaining non-component TUI text heights use `host_font_height` / `native_font_em` (`components/style.py:81`) and verify size parity on Key 61 + XL captures.
 - [ ] T-070 Audit all production screens against `sizes.json`/`colors.json` design language tokens (fix outliers like Filter `0%` Sub/Noise ).
-- [ ] T-071 [OWNER] Resolve `ActiveText` LED-dot spec (`components/native/active_text/active_text.py` currently has no dot) and verify states in `docs/screens` (`ENV`, `Osc D`, `LFO`, `Master`).
+- [ ] T-071 Owner decided (2026-12-02): `ActiveText` gets a LED dot beside the text (on = lit, off = dim) in `components/native/active_text/active_text.py` (spec: small round dot, the token colours of the other LED switches, `active_text.disabled` for the disabled look); regenerate the skin and refresh the states in `docs/screens` (`ENV`, `Osc D`, `LFO`, `Master`). Done = the dot shows on all ActiveText users on both devices, sync check and tests pass.
 - [ ] T-072 Audit remaining Play button faces and `shell-mpc/ui/` (`Pen`) token compliance (`shaded_box` & `radio_grid` done).
 - [ ] T-073 [OWNER] Build trial TUI & seek owner sign-off on external stock `knobBlue` (`knob_blue.png`) asset import & PAN/LEVEL layout.
 - [ ] T-074 Audit and enforce uniform OFF/inactive behavior across every production native screen (`ENV` + all remaining tabs).
