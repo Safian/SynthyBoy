@@ -451,6 +451,7 @@ void OwnEngine::setPresetParams (const ParamValues& values) noexcept
     for (int i = 0; i < count; ++i)
         if (! std::isnan (values.plain[i]))
             storeParamAt (i, values.plain[i]);
+    setMixerMasks (values.mixerMute, values.mixerSolo);   // the masks are part of the preset: ParamValues::defaults() carries none, so that clears them, as a load does
     paramGen.fetch_add (1u, std::memory_order_release);
 }
 
@@ -2321,8 +2322,9 @@ void OwnEngine::process (const Event* events, int numEvents, float* left, float*
             vcgRampLen = toPeriodEnd;
         }
 
-        globals.mixerSoloMask = computeEffectiveSoloMask (mixerSoloMask.load (std::memory_order_relaxed), base.data(), pi);
-        globals.mixerMuteMask = mixerMuteMask.load (std::memory_order_relaxed);
+        const uint32_t masks = mixerMasks.load (std::memory_order_relaxed);   // one load: the pair is consistent
+        globals.mixerSoloMask = computeEffectiveSoloMask ((masks >> kMixerSoloShift) & kMixerMuteBits, base.data(), pi);
+        globals.mixerMuteMask = masks & kMixerMuteBits;
         // the voices add to Main, Bus 1, Bus 2 and Direct; the buses run through their racks and go to their destination, Main through the Main rack
         for (int t = 0; t < 4; ++t)
         {
@@ -2558,10 +2560,27 @@ void OwnEngine::process (const Event* events, int numEvents, float* left, float*
             master::stage (left + pos, chunkRight, mixL[3], mixR[3], end - pos, mp, smoothedGain);
         }
         const bool masterMuted = (globals.mixerMuteMask & (1u << 9)) != 0;
-        if (masterMuted)
         {
-            std::fill (left + pos, left + end, 0.0f);
-            std::fill (chunkRight, chunkRight + (end - pos), 0.0f);
+            // the master mute is a gain that goes to 0 (or back to 1) over this control chunk: a hard step to zero clicked when a load muted the master while a tail sounded
+            const float target = masterMuted ? 0.0f : 1.0f;
+            if (masterMuteGain != target)
+            {
+                const int len = end - pos;
+                const float step = (target - masterMuteGain) / static_cast<float> (len);
+                float g = masterMuteGain;
+                for (int i = 0; i < len; ++i)
+                {
+                    g += step;
+                    left[pos + i] *= g;
+                    chunkRight[i] *= g;
+                }
+                masterMuteGain = target;
+            }
+            else if (masterMuted)
+            {
+                std::fill (left + pos, left + end, 0.0f);
+                std::fill (chunkRight, chunkRight + (end - pos), 0.0f);
+            }
         }
         // Master L/R in one pass over the output, before any mono fold.
         const auto outputPeak = peak::stereoPeaks (left + pos, chunkRight, n);
