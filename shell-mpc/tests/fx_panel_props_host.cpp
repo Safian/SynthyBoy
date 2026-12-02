@@ -227,6 +227,47 @@ int main()
         check (! plugin->nativeFxHeader.suspended(), "publishing again re-arms the header");
     }
 
+    // ---- T-014: leaving and returning to FX while a popup list (Choice0) is open
+    {
+        const auto* type = synthyboy::findParamByKey ("reverb.type");
+        if (type != nullptr && type->choices != nullptr && type->numChoices >= 2)
+        {
+            const int index = static_cast<int> (type - synthyboy::paramTable());
+            nu::ChoiceSlot slots[nu::kFxChoices];
+            slots[0].target = index;
+            slots[0].source = index;
+            slots[0].kind = nu::fxDomainKind (*type, 0);
+            std::snprintf (slots[0].label, sizeof slots[0].label, "TYPE");
+            const auto state = reverbState (0);
+            plugin->nativeFxHeader.publish (state, generation());
+            plugin->nativeFxChoices.publish (slots, nu::kFxChoices);
+
+            synthyboy_mpc::nativeui::choicelist::Items items;
+            int current = -1;
+            check (plugin->choiceItems (headerIndex (h::Choice0), items, current) && items.count >= 2,
+                   "T-014: Choice0 popup list opens before leaving FX");
+
+            // Leave FX while popup is open: suspendNativeFx blocks stale writes
+            plugin->overlayView.suspendNativeFx();
+            check (plugin->nativeFxChoices.suspended(), "T-014: suspendNativeFx suspends nativeFxChoices");
+            pluginSetParameter (&effect, headerIndex (h::Choice0), 1.0f);
+            float taken = -1.0f;
+            check (! plugin->nativeFxChoices.take (0, slots[0], taken),
+                   "T-014: Choice0 write while suspended is not taken");
+
+            // Return to FX: re-publishing re-arms Choice0 for list open & pick
+            plugin->nativeFxHeader.publish (state, generation());
+            plugin->nativeFxChoices.publish (slots, nu::kFxChoices);
+            check (! plugin->nativeFxChoices.suspended(), "T-014: re-publishing re-arms nativeFxChoices");
+            check (plugin->choiceItems (headerIndex (h::Choice0), items, current) && items.count >= 2,
+                   "T-014: Choice0 popup list opens after returning to FX");
+            plugin->nativeFxChoices.report (plugin->nativeFxChoices.at (0));
+            pluginSetParameter (&effect, headerIndex (h::Choice0), type->numChoices > 2 ? 2.0f / (type->numChoices - 1) : 1.0f);
+            check (plugin->nativeFxChoices.take (0, slots[0], taken),
+                   "T-014: Choice0 pick after returning to FX reaches the editor");
+        }
+    }
+
     // ---- cold pre-population: a private FxUi publishes the Main rack read-only, nothing is armed
     {
         auto cold = std::make_unique<PluginInstance>();
