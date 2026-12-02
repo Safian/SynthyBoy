@@ -284,12 +284,7 @@ public:
         pzButtonShown_ = isPzModel (inst);
         pzOpen_.setEnabled (pzButtonShown_ && pzPowered (inst));
         if (pzButtonShown_)
-        {
-            if (! geo_.expand().empty())
-                pzOpen_.place ({ geo_.expand().x - 64, geo_.expand().y, 56, 56 });
-            else
-                pzOpen_.place ({ geo_.displayRect().right() - 4 - 64, geo_.displayRect().y + 4 + (64 - 56) / 2, 64, 56 });
-        }
+            pzOpen_.place ({ geo_.displayRect().right() - 4 - 64, geo_.displayRect().y + 4 + (64 - 56) / 2, 64, 56 });
         if (nowMs - modsAtMs_ >= kModsRefreshMs || modsDirty_)
         {
             refreshMods (inst);
@@ -769,7 +764,6 @@ private:
             out[idx++] = geo_.view();
             if (! curveView())
                 out[idx++] = geo_.both();
-            out[idx++] = geo_.expand();
             if (! curveView())
             {
                 const auto areas = nativeRects (includeReadouts);
@@ -842,8 +836,7 @@ private:
     void nativeAction (int action, IInstanceView& inst, UiStack& stack)
     {
         using namespace nativeui;
-        if (action == FilterF1 || action == FilterF2 || action == FilterNote || action == FilterVelo
-            || action == FilterExpandFilter || action == FilterExpandCurve)
+        if (action == FilterF1 || action == FilterF2 || action == FilterNote || action == FilterVelo)
             return;   // the hardware sub-tab names the state of the page: no view choice, no split, no expand
         if (action == FilterBoth && ! curveView())
             handle (ui::Change::indexed (kBoth, ! dual_, 0.0), stack, inst);
@@ -977,7 +970,7 @@ private:
         if (geo_.curveView())
             display_.place ({});
         else
-            display_.placeGraph (geo_.displayRect(), ui::Rect {}, geo_.expand());   // the power switch is in the header row, not in the display
+            display_.placeGraph (geo_.displayRect(), ui::Rect {}, ui::Rect {});   // the power switch is in the header row, not in the display
     }
 
     void syncLayoutMode()
@@ -1087,10 +1080,6 @@ private:
     }
     void drainCurveRequests (UiStack& stack, IInstanceView& inst)
     {
-        for (ScalarCurveUi& cu : curve_)
-        {
-            cu.expandRequested = false;   // the sub-tab page has no expand toggle
-        }
         openTargetsIfAsked (stack, inst);
     }
     /** TARGETS of the editor was tapped: the targets page of the source (23 velocity, 24 note) opens. */

@@ -543,7 +543,7 @@ private:
 /** What the owner has to do after a change of any part of the editor. */
 struct ScalarCurveEvent
 {
-    enum Kind { None, Curve, Legato, Targets, Expand } kind = None;
+    enum Kind { None, Curve, Legato, Targets } kind = None;
     bool final = false;     // Curve: the gesture is over (or it was a single step): write at once, do not wait for the throttle
     int value = 0;          // Legato: 0 / 1
 };
@@ -590,7 +590,7 @@ class ScalarCurveEditor : public Component
 {
 public:
     // the ids of the parts (the owner reads them back from the changes)
-    enum Id { kIdCanvas = 1, kIdPoint, kIdX, kIdY, kIdCurve, kIdGridX, kIdGridY, kIdSnap, kIdLegato, kIdInit, kIdUndo, kIdDelete, kIdTargets, kIdExpand };
+    enum Id { kIdCanvas = 1, kIdPoint, kIdX, kIdY, kIdCurve, kIdGridX, kIdGridY, kIdSnap, kIdLegato, kIdInit, kIdUndo, kIdDelete, kIdTargets };
     static constexpr int kMaxGroups = 2, kBandH = 100, kSideW = 400, kMargin = 8, kRowH = ScalarUsedByList::kRowH, kShownRows = ScalarUsedByList::kShownRows, kMaxRows = ScalarUsedBy::kMaxRows, kTitleH = 34, kGap = 4;
 
     ScalarCurveCanvas canvas;
@@ -598,7 +598,6 @@ public:
     NumberFieldModel gridX { "GRID X", NumberFieldModel::Format::IntPlain }, gridY { "GRID Y", NumberFieldModel::Format::IntPlain };
     ToggleModel snap, legato;
     ControlModel init, undoButton, del, targets;   // the command cells (INIT, UNDO, DELETE POINT, TARGETS): the skin's buttons, a Request change each
-    ControlModel expandBtn;
     QGroup groups[kMaxGroups];   // Q1 [POINT, X, Y, CURVE], Q2 [LEGATO, GRID X, GRID Y, SNAP]
 
     using UsedRow = ScalarUsedRow;
@@ -614,7 +613,6 @@ public:
         point.setId (kIdPoint); xField.setId (kIdX); yField.setId (kIdY); curveField.setId (kIdCurve);
         gridX.setId (kIdGridX); gridY.setId (kIdGridY); snap.setId (kIdSnap); legato.setId (kIdLegato);
         init.setId (kIdInit); undoButton.setId (kIdUndo); del.setId (kIdDelete); targets.setId (kIdTargets);
-        expandBtn.setId (kIdExpand);
         snap.setLabel ("SNAP"); legato.setLabel ("LEGATO");
         point.state.min = 1.0; point.state.step = 1.0;
         xField.state.min = 0.0; xField.state.max = scurve::kKeys; xField.state.step = 1.0;
@@ -717,7 +715,6 @@ public:
             case kIdUndo: if (c.kind == ChangeKind::Request && cv.opUndo()) e = { E::Curve, true, 0 }; sync(); break;
             case kIdDelete: if (c.kind == ChangeKind::Request && cv.opDelete()) e = { E::Curve, true, 0 }; sync(); break;
             case kIdTargets: if (c.kind == ChangeKind::Request) e = { E::Targets, false, 0 }; break;
-            case kIdExpand: if (c.kind == ChangeKind::Request) e = { E::Expand, false, 0 }; break;
             default: break;
         }
         return e;
@@ -764,7 +761,7 @@ public:
     void draw (gpu::SceneBuilder& sb) const override
     {
         Pen p (sb, enabled_, inactive_);
-        const std::array<Rect, 2> cutOuts { expandBtn.rect(), titleAperture_ };   // the native collapse button and the page title (a native Label of the skin shows through)
+        const std::array<Rect, 1> cutOuts { titleAperture_ };   // the page title (a native Label of the skin shows through)
         paintAroundNativeCells (sb, graphRect_, cutOuts, [&] { drawNativeGraphFrame (p, graphRect_); });
         canvas.draw (sb);
         if (ownQFrames_)
@@ -810,8 +807,6 @@ protected:
         const int bandY = rect_.bottom() - m - kBandH;
         const Rect gr { rect_.x + m, rect_.y + m, std::max (0, rect_.w - 3 * m - kSideW), std::max (0, bandY - m - (rect_.y + m)) };
         graphRect_ = gr;
-        expandBtn.place ({ gr.right() - 8 - 56, gr.y + 4, 56, 56 });
-        // The Filter owner exposes the native collapse action above the graph.
         canvas.place ({ gr.x, gr.y + 64, gr.w, std::max (0, gr.h - 64) });
         // ---- the side column: the three buttons, the glide chip, the USED BY block with TARGETS at its foot
         const int sx = gr.right() + m, sw = rect_.right() - m - sx;
@@ -856,7 +851,6 @@ protected:
         const int editY = optY - 4 - editH;
         const int graphY = targets.rect().bottom() + 4;
         graphRect_ = { X, graphY, W, std::max (0, editY - 8 - graphY) };
-        expandBtn.place ({ graphRect_.right() - 8 - 56, graphRect_.y + 4, 56, 56 });
         canvas.place ({ graphRect_.x, graphRect_.y + 64, graphRect_.w, std::max (0, graphRect_.h - 64) });
 
         blocks_[0] = { X, editY, W, editH };

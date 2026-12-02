@@ -48,7 +48,6 @@ public:
     /** The cell of a filter control (nativeui::FilterPower .. FilterStyle). */
     ui::Rect cell (int slot) const noexcept { return slot >= 0 && slot < kSlots ? cell_[slot] : ui::Rect {}; }
     ui::Rect displayRect() const noexcept { return graph_; }
-    ui::Rect expand() const noexcept { return expand_; }
     ui::Rect both() const noexcept { return both_; }
     ui::Rect view() const noexcept { return view_; }
     ui::Rect outReadout() const noexcept { return outReadout_; }
@@ -76,7 +75,7 @@ private:
     void clearCells()
     {
         cell_.fill ({});
-        both_ = view_ = outReadout_ = expand_ = graph_ = main_ = track_ = out_ = formantBlock_ = {};
+        both_ = view_ = outReadout_ = graph_ = main_ = track_ = out_ = formantBlock_ = {};
     }
 
     void layout()
@@ -106,8 +105,6 @@ private:
         }
         if (isExpCurve)
         {
-            const int graphRight = rect_.right() - 2 * m - kCurveSideW;
-            expand_ = { graphRight - 8 - 56, top.bottom() + m + 4, 56, 56 };
             cell_[FilterModel] = cell_[FilterStyle] = cell_[FilterClean] = {};
             return;
         }
@@ -166,7 +163,6 @@ private:
         const int fw = formant_ ? std::min (440, (W - 2 * m) * 36 / 100) : 0;
         const int gw = formant_ ? (W - 2 * m - fw - kBlockGap) : (W - 2 * m);
         graph_ = { rect_.x + m, midY, gw, midH };
-        expand_ = { graph_.right() - 8 - 56, graph_.y + 4, 56, 56 };
         if (formant_)
         {
             formantBlock_ = { rect_.right() - m - fw, midY, fw, midH };
@@ -181,7 +177,7 @@ private:
 
     ui::Rect rect_;
     std::array<ui::Rect, nativeui::FilterPoint> cell_ {};
-    ui::Rect both_, view_, outReadout_, expand_, graph_, main_, track_, out_, formantBlock_;
+    ui::Rect both_, view_, outReadout_, graph_, main_, track_, out_, formantBlock_;
     bool curveView_ = false, subTabPage_ = false, pageMode_ = false, formant_ = false, comb_ = false;
 };
 
