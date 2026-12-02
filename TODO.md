@@ -16,15 +16,15 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 10. **Public documentation, legal/naming hygiene & screenshot sync**: Purge remaining 239 `Serum`/`Vital` prose & 118 `serum[A-Z]` identifiers outside importers, fix `72` vs `86` wavetable count (`INSTALL.md:31`, ), verify `mpce-pads.md`/`factory-sounds.md` against `.sbpreset` data (/), refresh stale `docs/screens/*.jpg`, clear 159 broken `.archive/` references, and finalize trademark/license/Issues readiness.
 
 ## B00 — List UI v2 and owner decisions (code and decisions)
-- [ ] T-207 [DEVICE] XL `SCREEN` Q-Link OLEDs show `FX cell` / `MIXER HOLD` instead of plugin Q-Link parameters (`q_knob_1..16` are published by the plugin and `Q-Links.json` works on Key 61; Drum track OLEDs work on XL; check XL `37 > 32` tabs / `Q-Links.json` / XL host disassembly with `mpc-expert`). Done = XL `SCREEN` Q-Links display and control plugin Q-Link targets.
-- [ ] T-206 [DEVICE] Device check of list v2 (code merged; `9d9fa2e8` + `8aae7437e` verified 2026-12-02 on BOTH XL and Key 61: `Mod` row 0 `SELECT SOURCE` opens populated with `NONE`, `ENVELOPES`, `LFOS`, `MACROS`, `PLAYER`, `SOUND`, and tapping `NONE` (row 0) clears the slot and closes cleanly; Key 61 2026-12-02: FX Distortion type list, LFO 1 `WAVEFORM` + `MODE`, RND 1 `STYLE` all open/apply/close; XL 2026-12-02: `LFO 1` header `WAVEFORM` opens/applies/closes, BUT `Filter 1` `MODEL` (`xtouch tap 420 145`) opened with empty rows (`xl-filter1-model-open.png`); open: fix `Filter 1` `MODEL` empty rows on XL, 250 ms opening guard, Play/Osc/Env/Macro/40 slots): on XL and Key 61 open lists on Play/Osc/Env/Filter/Macro/Mod/FX pages, tap a leaf (applies, closes), the 250 ms opening guard does not eat the opener's second press event, 40 slots keep the generic title (macro targets 3402..3411, 32 FX rack slots). Done = verified on both devices.
+- [ ] T-207 [DEVICE] XL `SCREEN` Q-Link OLEDs show `FX cell` / `MIXER HOLD` instead of plugin Q-Link parameters (`q_knob_1..16` are published by the plugin and `Q-Links.json` works on Key 61; Drum track OLEDs work on XL; `capture-qlink.sh xl 5 --dry-run` captured `xl-qlink-capture-20261203-001511/` with 1870 `writes.log` / 46 `reads.log` lines, though `acvs` restarted to home screen so `play1` was not active; check XL `37 > 32` tabs / `Q-Links.json` / XL host disassembly with `mpc-expert`). Done = XL `SCREEN` Q-Links display and control plugin Q-Link targets.
+- [ ] T-206 [DEVICE] Device check of list v2 (code merged; `9d9fa2e8` + `8aae7437e` verified 2026-12-02 on BOTH XL and Key 61: `Mod` row 0 `SELECT SOURCE` opens populated + `NONE` clears & closes; Key 61: FX Distortion, LFO 1 `WAVEFORM` + `MODE`, RND 1 `STYLE` open/apply/close; `fa67fe74` `nativeFilterRetireDue` + `a92640d2` fixed `Filter 1 MODEL` empty rows and verified on BOTH XL (`PZ SVF`) and Key 61 (`Analog`) with populated rows, apply & close; open: 250 ms opening guard, Play/Osc/Env/Macro/40 slots): on XL and Key 61 open lists on Play/Osc/Env/Macro pages, verify 250 ms opening guard does not eat opener's second press, 40 slots keep generic title (3402..3411, 32 FX rack slots). Done = verified on both devices.
 
 - [ ] T-002 Általános `SELECT` popup marad az Osc részletes menükre (3402..3411), az FX panel választóira (3033..3045), a megosztott Add listára (3454), a Play Env/LFO választóra, az Osc LOAD listákra; a filter MODEL/STYLE rögzített szavakat használ. Kész = oldalankénti nyitó-változat vagy mért döntés.
 - [ ] T-003 A 4,49 MB-os skin betöltési ideje (XL és Key 61), és a `WithName[...]` címek szóközzel/számmal (csak TYPE, SOURCE, LFO SHAPE, ADD EFFECT igazolt). Kész = mért számok a `docs/measurements/measurements.csv`-ben.
 
 ## B01 — FX: code
 
-- [ ] T-009 FX displays ignore touch drags (EQ nodes, Compressor threshold, Delay, FX Filter, Distortion drive): map display touches in `shell-mpc/overlay/fx_ui.h` to the same engine keys as native cells (inactive when OFF), verified on device.
+- [ ] T-009 [DEVICE] FX displays touch drags (`shell-mpc/overlay/fx_ui.h` mapped EQ nodes, Compressor threshold, Delay, FX Filter, Distortion drive to engine keys, inactive when OFF, `9069e945`, `views_host` + `geometry_render_host` OK): verify touch drags on device.
 - [ ] T-010 Reverb/Convolve DSP & measurement: finish V0 trig prep/damping and R2/R4/R6/C3 Reverb work, replace uniform 128-sample Convolve partitions & click-free impulse switch (`core/fx-extra-b/convolve.cpp`, `fx_reverb.h`; `live.tone` race already fixed in `7b60bb1fa`), and verify on device.
 
 ## B02 — Osc: code
@@ -45,12 +45,12 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 ## B04 — Filter: code
 
-- [ ] T-030 Make Filter `NOTE`/`VELO` point editing push a single step to MPC Undo History (`scalar_curve_editor.h:201` currently has local undo only) and verify via XL host logs.
+- [ ] T-030 Make Filter `NOTE`/`VELO` point editing push a single step to MPC Undo History (note: `shell-mpc/ui/scalar_curve_editor.h` already has local `scurve::History` undo + `kEditEnd`; `StateContent` `noteCurve`/`velocityCurve` have no VST2/MPC Undo History push API in `synthyboy_mpc.cpp` — needs host-level chunk/undo decision).
 
 ## B05 — Master/Voice: code
 
 - [ ] T-035 Find/implement host read path for Master `KEY` mode active Pad Perform assignment (`XPJ` `padPerformSettings`, `docs/dsp-knowledge/mpc-host-scripting.md:54-57`) before key strike.
-- [ ] T-036 Complete Voice XL+Key 61 acceptance (`STEP` list, `6x8` grid drag, `ActiveText`, `Percent/Rate`, Q-bank/focus, presets, LFO/Noise-detune) AND add missing regression tests (`all6ENV` release/beats, `random4` independence/steal, seed/steal/reset bit parity) in `core/tests/test_own_voice.cpp`.
+- [ ] T-036 [DEVICE] Complete Voice XL+Key 61 acceptance (`STEP` list, `6x8` grid drag, `ActiveText`, `Percent/Rate`, Q-bank/focus, presets, LFO/Noise-detune); regression tests (`all6ENV` release/beats, `random4` independence/steal, seed/steal/reset bit parity) added & passing in `core/tests/test_own_voice.cpp` (`53a28bd5`).
 - [ ] T-039 Device check: the 7 presets retuned offline to <= 14 dB spread (Breakbeat Slice Keys, Marimba Layer Keys, Nylon Zone Pluck, Glass Zone Bells, Breath of Machines, Stutter Grain Kit, Parallel Dusk Pad; `scripts/check-preset-vel-spread.py`) measure <= 14 dB on Key 61 (also watch Bowed Pressure Strings 13.8). Done = Key 61 sweep row in `measurements.csv`.
 - [ ] T-040 Investigate/fix 6 preset outliers in Key 61 level sweep (Dyno EP, Lo-Fi Rhodes, Utility Width, Vintage Tine, Vocaloid, Lorenz). Offline cause found (free-running Chorus LFO and per-note RNG of rlfo/Spectral/Granular, `fx_effects.h:270`, `voice.cpp:336`); open: re-measure N>=5 shots on Key 61 at HEAD and decide with the owner (chorus phase/sync vs metering).
 - [ ] T-041 Resolve shot-to-shot fluctuating presets (Lo-Fi Rhodes 5.2 dB, Spectral Vowel Freeze 3.2, etc.) in leveller or engine while keeping un-limited `-0.55 dBFS` chord margin. Offline cause found (free-running Chorus LFO and per-note RNG of rlfo/Spectral/Granular, `fx_effects.h:270`, `voice.cpp:336`); open: re-measure N>=5 shots on Key 61 at HEAD and decide with the owner (chorus phase/sync vs metering).
@@ -61,7 +61,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 - [ ] T-047 Skip silent buses and FX racks above tier `low` bit-identically (or obtain owner approval for the `low` `-120 dBFS` rule above `low`; `fx_chain.cpp:948`).
 - [ ] T-048 Skip full DSP work on active zero-volume voices (`voice.cpp:1342` defers silent oscillators, not full voices).
 - [ ] T-049 Verify SIMD buffer alignment dependencies & audit `fastmath::log2` callers (`fastmath.h:50-56`, compressor `powG`, extreme inputs).
-- [ ] T-050 Finish scalar/NEON bit identity `(1)-(5)` (`-ffp-contract=off` applied to all `core/*` audio library targets + `synthyboy_test_fx_extra_a`, ARMv7 `FPSCR.FZ` added to `output_stage_lanes_host.cpp`, `test_conv_ref` `kGolden` aligned): unit-test `voice.cpp` helpers, align `simd::clampTo` FTZ handling (`test_granular`), and run `test_neon_cmp` `2^32` on native AArch64 (`7fadf7906`).
+- [ ] T-050 Finish scalar/NEON bit identity `(1)-(5)` (`-ffp-contract=off` applied to all `core/*` audio library targets + `synthyboy_test_fx_extra_a`, ARMv7 `FPSCR.FZ` added to `output_stage_lanes_host.cpp`, `test_conv_ref` `kGolden` aligned, `voice.cpp` helper unit tests added & passing in `core/tests/test_own_voice.cpp` `53a28bd5`): align `simd::clampTo` FTZ handling (`test_granular`) and run `test_neon_cmp` `2^32` on native AArch64 (`7fadf7906`).
 - [ ] T-051 Finish remaining engine backlog: spectral external FFT throttle, wt scan smooth, sample/granular mip pick, matrix precomputation, splitter delay compensation, multiband comp phase, and re-verify golden renders (`vcgRampStart` done at `own_engine.cpp:2312-2363`).
 
 ## B06 — Mod: code
@@ -71,7 +71,6 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 ## B07 — Play: code
 
-- [ ] T-056 Implement Play compact native `PAN`/`LEVEL` overlay drawing for real modulated deflection & live marker only (currently absent from `play_view.h`/`osc_ui.h`).
 - [ ] T-057 Verify `Voice Native Grid Bar PAN 1` `RangedEnabling` gate with Voice owner & compare full Play screen against component catalog after `SMOOTH`.
 - [ ] T-058 [DEVICE] Verify compact Play LFO `RETRIG` (`sync_type`) physical Q4 knob on XL & Key 61 (`PlayLfoRetrig` `openList` + `lfoList` fix merged `6512f90c`; XL `7d41bf82`: `RETRIG` renders cleanly, `LFO RETRIG` list opens with 6 rows, `Free-run` applies & closes; Key 61 `8aae7437e`: `SHAPE` + `RETRIG` render cleanly and `mtouch tap 1163 570` opens `LFO RETRIG` with 6 rows). Done = physical Q4 drives it on both devices.
 
@@ -99,7 +98,6 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 ## B10 — docs/tests: code
 
 - [ ] T-083 Review the 40 unverified limits in `.archive/` copy of `SELF-IMPOSED-LIMITS-2026-11-28.md` sec 1 (`0f64aaaf2`) and replace guesses with measured/SDK limits or delete them.
-- [ ] T-085 Sync `scripts/screen-catalog.json` (`fx` no longer synthetic `0f7039780`) and `docs/ui-components/kepes-katalogus.html` (`docs/screens/{macros,master,voice,env,filter,mod,mixer}.jpg` refreshed from XL hardware captures 2026-12-02).
 - [ ] T-086 Owner decision/posting on factual corrections for Andy's vlog comment (`2026-11-28`).
 - [ ] T-087 Post-1.0 backlog (`param lock`, `MIDI learn`, high-res wavetable, RR voice priority, per-env start point, wavetable-to-noise): triage after release.
 - [ ] T-088 Clean up tests per `docs/dsp-knowledge/test-overlap-report.md`: share one render pass between `output_stage_presets` and `preset_sanity`, compile `test_main.cpp` once as object library, and trim 11–20 s quick runs.
@@ -217,7 +215,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 - [ ] T-192 Test `2–4` simultaneous SynthyBoy tracks on Key 61 (verify multi-track Spectral start spike, 4th-track RAM, and plugin-list scroll crash).
 - [ ] T-193 Measure `page_faults` on Key 61 `startbudget` runs to decide whether `mlock` is needed.
 - [ ] T-194 Capture final release hero screenshots on Key 61 and XL (`docs/release/`, owner selects).
-- [ ] T-195 [DEVICE] Test clean ZIP installs onto Key 61 + XL, verify CPU, and write `tested.json` (RC zips built for `3f52792b` in `.hw-local/mpc-builds/rc-3f52792b/`: `armv7` sha256 `3eb58e4b5065584a5b71090af45bd975c74cd95ac76cb374b5085acba79bec4e`, `aarch64` sha256 `0742145f94b80a484715dcd407be3e5f8a67f9c5e3084a7de254839040349f10`).
+- [ ] T-195 [DEVICE] Test clean ZIP installs onto Key 61 + XL and verify CPU (`--release` `DEV_LOG=OFF` RC zips built & verified with `shasum -a 256`, `unzip -l`, `tested.json` for `fa67fe74` in `.hw-local/mpc-builds/rc-release-fa67fe74/`: `aarch64` sha256 `6ba15aed1de80fa51ff7b199e5d008041a1c3982ae81d78cd64e4411c7279917`, `armv7` sha256 `573dbedcc5718e72d389a5d5ccfdbef969d36ece7825c39d936b9ffeb8c65e5c`).
 - [ ] T-196 Measure GPU helper `EGL_KHR_partial_update` `M1–M5` (`shell-mpc/overlay/gpu-helper/main.cpp:2116-2142`) on Key 61 + XL, log to `docs/MPC.md`, and drop 300 MHz min-freq boost if `< 14 ms` without it.
 - [ ] T-197 Benchmark generic ARMv7 vs Cortex-A17 tuned + `-fno-math-errno` + LTO A/B/A on Key 61 and verify identical renders.
 - [ ] T-198 Run Key 61 batch preset-load audio continuity & tap-to-first-note latency check (spinlock already removed in `shell-mpc/event_inbox.h:1-73`).
