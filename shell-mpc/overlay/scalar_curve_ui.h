@@ -23,9 +23,8 @@ public:
     static constexpr int kVirtualCount = 7;                    // the virtual Q targets: 0 POINT, 1 X, 2 Y, 3 CURVE, 4 GRID X, 5 GRID Y, 6 SNAP (LEGATO is the parameter)
 
     ui::ScalarCurveEditor screen;
-    /** What the owner has to do after handle (): open the TARGETS page of this source, or toggle expand. */
+    /** What the owner has to do after handle (): open the TARGETS page of this source. */
     bool targetsRequested = false;
-    bool expandRequested = false;
 
     /** which: 0 velocity, 1 note. */
     void configure (int which)
@@ -127,7 +126,6 @@ public:
                     uibind::writePlain (v, legatoParam_, e.value);
                 break;
             case ui::ScalarCurveEvent::Targets: targetsRequested = true; break;
-            case ui::ScalarCurveEvent::Expand: expandRequested = true; break;
             default: break;
         }
     }

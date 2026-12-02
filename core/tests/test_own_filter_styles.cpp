@@ -232,3 +232,71 @@ TEST (own_filter_delay_arena_family_switch_leaves_no_residue)
         arenaRun (f, burst);   // dirty the lines of this family before the next switch
     }
 }
+
+TEST (own_filter_pz_svf_curve_effect_and_flat_regression)
+{
+    using synthyboy::filters::PZCurvePoint;
+
+    FilterParams p;
+    p.cutoff = 18000.0f;
+    p.resonance = 0.0f;
+    p.drive = 0.0f;
+    p.var = 0.0f;
+    p.blend = 0.0f;
+    p.mix = 1.0f;
+    p.jump = true;
+
+    const double sr = 48000.0;
+    const int n = 4096;
+    std::vector<float> lowSine (static_cast<size_t> (n)), highSine (static_cast<size_t> (n));
+    for (int i = 0; i < n; ++i)
+    {
+        lowSine[static_cast<size_t> (i)] = 0.25f * std::sin (2.0f * 3.14159265f * 100.0f * static_cast<float> (i) / static_cast<float> (sr));
+        highSine[static_cast<size_t> (i)] = 0.25f * std::sin (2.0f * 3.14159265f * 8000.0f * static_cast<float> (i) / static_cast<float> (sr));
+    }
+
+    auto rmsTail = [] (const std::vector<float>& v)
+    {
+        double sum = 0.0;
+        const size_t start = v.size() / 2;
+        for (size_t i = start; i < v.size(); ++i)
+            sum += static_cast<double> (v[i]) * static_cast<double> (v[i]);
+        return std::sqrt (sum / static_cast<double> (v.size() - start));
+    };
+
+    Filter base;
+    base.prepare (sr);
+    base.setType (static_cast<int> (FilterType::PZSVF));
+    base.setParams (p);
+    base.reset();
+    const std::vector<float> baseLow = arenaRun (base, lowSine);
+    base.reset();
+    const std::vector<float> baseHigh = arenaRun (base, highSine);
+
+    // Flat 0 dB curve must be bit-identical to no curve (zero preset regression)
+    const PZCurvePoint flatPts[3] = { { 0.0f, 0.0f }, { 0.5f, 0.0f }, { 1.0f, 0.0f } };
+    Filter flat;
+    flat.prepare (sr);
+    flat.setType (static_cast<int> (FilterType::PZSVF));
+    flat.setParams (p);
+    flat.setPZCurve (flatPts, 3);
+    flat.reset();
+    CHECK (arenaRun (flat, lowSine) == baseLow);
+    flat.reset();
+    CHECK (arenaRun (flat, highSine) == baseHigh);
+
+    // Non-flat curve: +12 dB at low end, -24 dB at high end
+    const PZCurvePoint shapedPts[3] = { { 0.0f, 12.0f }, { 0.5f, 0.0f }, { 1.0f, -24.0f } };
+    Filter shaped;
+    shaped.prepare (sr);
+    shaped.setType (static_cast<int> (FilterType::PZSVF));
+    shaped.setParams (p);
+    shaped.setPZCurve (shapedPts, 3);
+    shaped.reset();
+    const std::vector<float> shapedLow = arenaRun (shaped, lowSine);
+    shaped.reset();
+    const std::vector<float> shapedHigh = arenaRun (shaped, highSine);
+
+    CHECK (rmsTail (shapedLow) > rmsTail (baseLow) * 1.5);
+    CHECK (rmsTail (shapedHigh) < rmsTail (baseHigh) * 0.5);
+}

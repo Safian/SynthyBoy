@@ -11,7 +11,7 @@
   in [platform-key61.md](platform-key61.md).
 - Ladder clamp: `std::min(g, 50.0f)` for the MG/EMS ladders (diode excluded).
 
-- The preset format stores a PZ SVF drawing as up to 16 ordered log-frequency/dB points in `StateContent::filterCurves`. The JUCE and MPC editors use that content. The current own-engine PZ SVF uses the blend between the low-pass and notch outputs. Its audio path does not evaluate the stored curve. The MPC editor preview draws the saved points, and the ordinary response plot measures the current filter implementation. `source` `core/include/synthyboy/content_state.h`, `core/engine-own/own_engine.cpp`, `core/filters-extra/src/filter.cpp` (PZSVF case), `shell-mpc/ui/pz_curve_editor.h`; `test` `filter_ui_host`.
+- The preset format stores a PZ SVF drawing as up to 16 ordered log-frequency/dB points in `StateContent::filterCurves`. `Filter::setPZCurve` (`core/filters-extra/include/synthyboy/filters/filter.h`, `core/filters-extra/src/filter.cpp`) now realizes those points in the `PZSVF` audio path via a 6-band log-spaced biquad EQ bank (bypassed bit-identically when empty or flat 0 dB; verified in `core/tests/test_own_filter_styles.cpp` `own_filter_pz_svf_curve_effect_and_flat_regression`). Open: wiring `StateContent::filterCurves` from `core/engine-own/` (`own_engine.cpp` / `filter_unit.h` / `fx_modules.cpp`) into `Filter::setPZCurve`. `source` `core/include/synthyboy/content_state.h`, `core/filters-extra/src/filter.cpp` (PZSVF case), `shell-mpc/ui/pz_curve_editor.h`.
 
 ## Open
 

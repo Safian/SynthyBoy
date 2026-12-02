@@ -19,8 +19,8 @@ enum FilterSlot
 enum FilterActionId
 {
     FilterF1 = 1, FilterF2, FilterNote, FilterVelo, FilterBoth, FilterEditPz,
-    FilterExpandFilter = 7, FilterInit = 8, FilterUndo, FilterDelete, FilterTargets, FilterExpandCurve,
-    FilterLastAction = FilterExpandCurve
+    FilterInit = 8, FilterUndo, FilterDelete, FilterTargets,
+    FilterLastAction = FilterTargets
 };
 constexpr int kFilterLastViewFrame = 4;
 constexpr int kFilterIndicators = 5;  // F1, F2, NOTE, VELO and the dual-response toggle
