@@ -17,11 +17,11 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 ## B00 — List UI v2 and owner decisions (code and decisions)
 
-- [ ] T-001 Egy lista-komponens: a négy lista-meghajtó (`NativeListCells`, `choicelist::Session`, `native_play_list.h`, a másolat a `synthyboy_mpc.cpp`-ben a Mod pickerhez) összevonása egybe, a többi törlése. Kész = egy C++ osztály, egy generált skin-komponens (`components/native/choice_list` már generálja a popupokat), a régi utak törölve.
+- [ ] T-001 Egy lista-komponens: a négy lista-meghajtó (`NativeListCells`, `choicelist::Session`, `native_play_list.h`, a másolat a `synthyboy_mpc.cpp`-ben a Mod pickerhez) összevonása egybe, a többi törlése. Kész = egy C++ osztály, egy generált skin-komponens (`components/native/choice_list` már generálja a popupokat), a régi utak törölve. (running: agy/w6-list)
 - [ ] T-002 Általános `SELECT` popup marad az Osc részletes menükre (3402..3411), az FX panel választóira (3033..3045), a megosztott Add listára (3454), a Play Env/LFO választóra, az Osc LOAD listákra; a filter MODEL/STYLE rögzített szavakat használ. Kész = oldalankénti nyitó-változat vagy mért döntés.
 - [ ] T-003 A 4,49 MB-os skin betöltési ideje (XL és Key 61), és a `WithName[...]` címek szóközzel/számmal (csak TYPE, SOURCE, LFO SHAPE, ADD EFFECT igazolt). Kész = mért számok a `docs/measurements/measurements.csv`-ben.
-- [ ] T-004 Neon LOW-11: a mélyebb szint fejlécének (`Title Deeper`, `Back Arrow`) átmeneti átfedése az 1. sorral szintváltáskor; a Mod BoardSource listán a NONE sor 0 hatástalan.
-- [ ] T-005 A kidobott oldalon belüli lista ötletei (`.hw-local/branch-archive/in-page-list-20261201/`): 250 ms-os fantomkoppintás-védelem megnyitás után, megnyitás-védelem, "csillag" javítás, programnév-újraolvasás. Kész = mindegyik átvéve vagy elvetve a commit-üzenetben.
+- [ ] T-004 Neon LOW-11: a mélyebb szint fejlécének (`Title Deeper`, `Back Arrow`) átmeneti átfedése az 1. sorral szintváltáskor; a Mod BoardSource listán a NONE sor 0 hatástalan. (running: agy/w6-list)
+- [ ] T-005 A kidobott oldalon belüli lista ötletei (`.hw-local/branch-archive/in-page-list-20261201/`): 250 ms-os fantomkoppintás-védelem megnyitás után, megnyitás-védelem, "csillag" javítás, programnév-újraolvasás. Kész = mindegyik átvéve vagy elvetve a commit-üzenetben. (running: agy/w6-list)
 
 ## B01 — FX: code
 
@@ -58,11 +58,11 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 - [ ] T-035 Find/implement host read path for Master `KEY` mode active Pad Perform assignment (`XPJ` `padPerformSettings`, `docs/dsp-knowledge/mpc-host-scripting.md:54-57`) before key strike.
 - [ ] T-036 Complete Voice XL+Key 61 acceptance (`STEP` list, `6x8` grid drag, `ActiveText`, `Percent/Rate`, Q-bank/focus, presets, LFO/Noise-detune) AND add missing regression tests (`all6ENV` release/beats, `random4` independence/steal, seed/steal/reset bit parity) in `core/tests/test_own_voice.cpp`.
-- [ ] T-039 Owner decided (2026-12-02): tame the 18 presets whose `v127–v64` spread is above 14 dB (`Breakbeat Slice Keys` 18.6, `Lo-Fi Rhodes` 18.4, ... the full list from the preset level probe): retune their velocity response / level so that the spread is at most 14 dB without changing the character (14 dB is now the owner's target); do it in the preset-level investigation batch with T-040..T-043. Done = the probe lists no preset above 14 dB and the factory preset checks pass.
-- [ ] T-040 Investigate/fix 6 preset outliers in Key 61 level sweep (Dyno EP, Lo-Fi Rhodes, Utility Width, Vintage Tine, Vocaloid, Lorenz).
-- [ ] T-041 Resolve shot-to-shot fluctuating presets (Lo-Fi Rhodes 5.2 dB, Spectral Vowel Freeze 3.2, etc.) in leveller or engine while keeping un-limited `-0.55 dBFS` chord margin.
-- [ ] T-042 Identify and eliminate constant Key 61 level drift vs offline table (`Vowel Table Lead +2.0`, `Frozen Aurora +1.7`, `Vocaloid Lead -2.5 dB`) to within `0.5 dB`.
-- [ ] T-043 Identify cause of `Pitch Drop 808` first v64 hit `4.25 dB` vs subsequent `6.09 dB` after load (`master.volume` ramp vs first-hit initialization).
+- [ ] T-039 Owner decided (2026-12-02): tame the 18 presets whose `v127–v64` spread is above 14 dB (`Breakbeat Slice Keys` 18.6, `Lo-Fi Rhodes` 18.4, ... the full list from the preset level probe): retune their velocity response / level so that the spread is at most 14 dB without changing the character (14 dB is now the owner's target); do it in the preset-level investigation batch with T-040..T-043. Done = the probe lists no preset above 14 dB and the factory preset checks pass. (running: agy/w6-preset)
+- [ ] T-040 Investigate/fix 6 preset outliers in Key 61 level sweep (Dyno EP, Lo-Fi Rhodes, Utility Width, Vintage Tine, Vocaloid, Lorenz). (running: agy/w6-preset)
+- [ ] T-041 Resolve shot-to-shot fluctuating presets (Lo-Fi Rhodes 5.2 dB, Spectral Vowel Freeze 3.2, etc.) in leveller or engine while keeping un-limited `-0.55 dBFS` chord margin. (running: agy/w6-preset)
+- [ ] T-042 Identify and eliminate constant Key 61 level drift vs offline table (`Vowel Table Lead +2.0`, `Frozen Aurora +1.7`, `Vocaloid Lead -2.5 dB`) to within `0.5 dB`. (running: agy/w6-preset)
+- [ ] T-043 Identify cause of `Pitch Drop 808` first v64 hit `4.25 dB` vs subsequent `6.09 dB` after load (`master.volume` ramp vs first-hit initialization). (running: agy/w6-preset)
 - [ ] T-044 Reduce engine memory footprint: eliminate per-filter 14 delay-line allocs, `LibOsc` per-voice preallocation, and 33 KB mixed `Voice` layout/allocs (`MorphScratch` already shared in `2714070f1`, `voice.cpp:219-223`).
 - [ ] T-045 Verify `ContentSet` wait-free block handover (`H6a`/`T9`, `own_engine.cpp:327-366`) with `< 32`-frame (`16`/`48`-frame) rapid publish tests under ASan/TSan (`test_own_content_announce.cpp:33` currently tests `kBlock = 32`).
 - [ ] T-046 Verify denormal protection across both ARM targets and decide/mitigate unrestricted 4x OS switch & 5 skipped FX at tier `low`.
@@ -105,7 +105,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 - [ ] T-077 Eliminate the 3 remaining deferred real entries in `COVER_ALLOWLIST` (`scripts/validate_synthyboy_skin.py:252-254`: `lfoDetailRow`, `lfoEditAction`, `lfoScreenTop2`) and verify `LOAD A/B/C` 5 px overlap (`defs_osc.json:8123`).
 - [ ] T-078 Device-test touch swallowing on 104 non-header definitions (`macroCard`, `oscNativeTune`, etc.), then generalize `HEADER_FORMS` check or document exception in `docs/dsp-knowledge/`.
 - [ ] T-079 Verify on XL whether FX, LFO, Env & Filter list rows routed via `pluginSetParameter` apply immediately under an open popup menu (or convert to direct write like Osc TYPE).
-- [ ] T-082 Implement List UI v2: measure `3871` name re-read on K61 & generate per-field `WithName[...]` titles (`SOURCE` done in `5176b8855`), replace header row with 10 item rows on flat lists, style active value via weight (`SemiBold` vs `Regular`) with none on `+ADD`, and merge `NativeListCells`, `choicelist::Session`, `native_play_list.h`, & `synthyboy_mpc.cpp` mod picker (`f930777ee` close & `3b5f113fd` green-mark removal done).
+- [ ] T-082 Implement List UI v2: measure `3871` name re-read on K61 & generate per-field `WithName[...]` titles (`SOURCE` done in `5176b8855`), replace header row with 10 item rows on flat lists, style active value via weight (`SemiBold` vs `Regular`) with none on `+ADD`, and merge `NativeListCells`, `choicelist::Session`, `native_play_list.h`, & `synthyboy_mpc.cpp` mod picker (`f930777ee` close & `3b5f113fd` green-mark removal done). (running: agy/w6-list)
 
 ## B10 — docs/tests: code
 - [ ] T-204 Six FX bit-identity tests fail at the session-start commit 5595397c4 already (AppleClang arm64 -O3 FMA contraction or unpinned `kGolden`): `own_compressor_opt` (`test_own_compressor_opt.cpp:455`), `fxopt_cpu_eq` (`:192`), `fxopt_cpu_xl` (`:137,:178`), `fxopt_reverb_ref` (`:42`), `fxopt_reverb_vintage` (`:28`), `fx_extra_b` conv ref (`test_conv_ref.cpp:68`). Done = each test passes (build the tests with `-ffp-contract=off` or pin the goldens), tied to T-050.
