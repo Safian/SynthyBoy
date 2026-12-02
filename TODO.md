@@ -132,7 +132,6 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 - [ ] T-088 Clean up tests per `docs/dsp-knowledge/test-overlap-report.md`: share one render pass between `output_stage_presets` and `preset_sanity`, compile `test_main.cpp` once as object library, and trim 11–20 s quick runs.
 - [ ] T-089 Fix `fxopt_vintage_speed` (`core/tests/test_fxopt_reverb_vintage.cpp:33`) on x86 using per-platform bounds or instruction counts (`docs/dsp-knowledge/testing.md:187-201`).
 - [ ] T-090 Audit/close remaining unchecked items in legacy `.hw-local/TODO-MPC.md` (`Envelope Quadratic`, `G3/G5/G9`, `MPCe`, `pad LED`, `auto rec`, 1:1 preset sample, Open MPC catalog).
-- [ ] T-091 Remove `--arch all` from dev/worker docs & skill `.agents/skills/akai-mpc-ssh-deploy/SKILL.md:35` (`--arch arm32` / `--arch arm64` only; keep dual arch only for RC/release).
 - [ ] T-092 Complete pre-public-snapshot release audit: asset provenance & `THIRD_PARTY.md` licenses (`A19`), PII/internal cleanup, `docs/NAMING.md` (`A18`), git author, CI, branch protection, `CONTRIBUTING`.
 - [ ] T-093 Post-release tasks on owner go-ahead: catalog listing with release shot & tag, Open MPC PR, community post (checklist C3–C8).
 - [ ] T-094 Align bench `libm` with shipping plugin and evaluate disabling exceptions/RTTI in DSP library CMake targets (`CMakeLists.txt`, `core/CMakeLists.txt`).

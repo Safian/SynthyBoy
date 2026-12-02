@@ -32,7 +32,7 @@ ssh root@192.168.0.30 'rm -f "/sdcard/VST2 Plugins/._"*'   # macOS AppleDouble j
 (Use `tar | ssh`: the device has BusyBox; scp/rsync may be missing. Use `/nvme/VST2 Plugins` for the XL.)
 
 ## Install the SynthyBoy package
-Build: `scripts/build-mpc.sh --arch all` (see docs/MPC.md); the folder is `Safian - VST - SynthyBoy`. Copy it the same way
+Build: `scripts/build-mpc.sh --arch arm32` (Key 61) or `--arch arm64` (MPC XL) (see docs/MPC.md; use `--arch all` only for RC/release); the folder is `Safian - VST - SynthyBoy`. Copy it the same way
 into `VST2 Plugins/`. Compare md5 of the `.so` after copying. The earlier ov38 deploy also restarted `acvs`.
 
 ## After copying (user does this on the MPC)
