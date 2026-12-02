@@ -2,7 +2,7 @@
 
 This chapter documents the factory sound library for SynthyBoy on Akai MPC standalone hardware and desktop hosts.
 
-The factory pack contains **184 presets**. The first 136 form the original catalogue below. [Batch 2](#sound-set-batch-2) adds 24 sample, multisample and wavetable presets. [Batch 3](#sound-set-batch-3-24-presets-on-the-unused-wavetables) adds 24 sounds built on previously unused factory wavetables.
+The factory pack contains **184 presets** across 6 top-level categories (`Bass`: 34, `FX`: 21, `Keys`: 29, `Lead`: 37, `Pad`: 40, `Pluck`: 23). The first 136 form the original catalogue below. [Batch 2](#sound-set-batch-2) adds 24 sample, multisample and wavetable presets. [Batch 3](#sound-set-batch-3-24-presets-on-the-unused-wavetables) adds 24 sounds built on previously unused factory wavetables.
 
 ---
 

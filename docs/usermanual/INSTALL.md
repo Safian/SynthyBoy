@@ -28,7 +28,7 @@ The release layout specifies an **armv7** archive for the Key 61 and an **aarch6
 - `Presets/` — Standalone MPC preset files (`.xpl`) that allow presets to be browsed and loaded directly through the MPC OS Sounds browser.
 - `Content/` — Installed content packs and factory presets:
   - `Content/packs/`: Factory sound and wavetable packs:
-    - `com.safian.synthyboy.factory-wavetables/<Category>/`: 72 factory wavetables organized across six categories (`Analog`, `Digital`, `Metallic`, `Noise`, `Spectral`, `Vocal`, 12 tables each).
+    - `com.safian.synthyboy.factory-wavetables/<Category>/`: 86 factory wavetables organized across six categories (`Analog` 26, `Digital` 12, `Metallic` 12, `Noise` 12, `Spectral` 12, `Vocal` 12).
     - `com.safian.synthyboy.factory-samples/`: 12 audio samples, 3 multisample SFZ instruments (`instruments/`), and 3 Convolve impulse responses (`impulses/`).
   - `Content/presets/`: 184 factory presets arranged in categories (`Bass/`, `FX/`, `Keys/`, `Lead/`, `Pad/`, `Pluck/`). The plugin resolves these files relative to its `plugin.json` location and exposes them directly as VST programs.
 
