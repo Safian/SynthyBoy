@@ -17,7 +17,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 ## B00 — List UI v2 and owner decisions (code and decisions)
 - [ ] T-207 [DEVICE] XL `SCREEN` Q-Link OLEDs show `FX cell` / `MIXER HOLD` instead of plugin Q-Link parameters (`q_knob_1..16` are published by the plugin and `Q-Links.json` works on Key 61; Drum track OLEDs work on XL; check XL `37 > 32` tabs / `Q-Links.json` / XL host disassembly with `mpc-expert`). Done = XL `SCREEN` Q-Links display and control plugin Q-Link targets.
-- [ ] T-206 [DEVICE] Device check of list v2 (code merged; `9d9fa2e8` restored `Toggle Switch` (`Data`) on all 6 `modNative_list_*` definitions in `skin/defs_mod.json`, reverting `1406059cc` which caused `Mod` row 0 `SELECT SOURCE` to open empty on XL; Key 61 2026-12-02: FX Distortion type list, LFO 1 `WAVEFORM` header + `MODE` dropdowns, and RND 1 `STYLE` header dropdown all open, apply, and close; open: XL re-test `Mod` row 0 `SELECT SOURCE`, Mod BoardSource `NONE`, 250 ms opening guard, Play/Osc/Env/Filter/Macro/40 slots): on XL and Key 61 open lists on Play/Osc/Env/Filter/Macro/Mod/FX pages, tap a leaf (applies, closes), tap NONE (row 0) of the Mod BoardSource list (closes), the 250 ms opening guard does not eat the opener's second press event, 40 slots keep the generic title (macro targets 3402..3411, 32 FX rack slots). Done = verified on both devices.
+- [ ] T-206 [DEVICE] Device check of list v2 (code merged; `9d9fa2e8` + `8aae7437e` verified 2026-12-02 on BOTH XL and Key 61: `Mod` row 0 `SELECT SOURCE` opens populated with `NONE`, `ENVELOPES`, `LFOS`, `MACROS`, `PLAYER`, `SOUND`, and tapping `NONE` (row 0) clears the slot and closes cleanly; Key 61 2026-12-02: FX Distortion type list, LFO 1 `WAVEFORM` + `MODE`, RND 1 `STYLE` all open/apply/close; XL 2026-12-02: `LFO 1` header `WAVEFORM` opens/applies/closes; open: 250 ms opening guard, Play/Osc/Env/Filter/Macro/40 slots): on XL and Key 61 open lists on Play/Osc/Env/Filter/Macro/Mod/FX pages, tap a leaf (applies, closes), the 250 ms opening guard does not eat the opener's second press event, 40 slots keep the generic title (macro targets 3402..3411, 32 FX rack slots). Done = verified on both devices.
 
 - [ ] T-002 Általános `SELECT` popup marad az Osc részletes menükre (3402..3411), az FX panel választóira (3033..3045), a megosztott Add listára (3454), a Play Env/LFO választóra, az Osc LOAD listákra; a filter MODEL/STYLE rögzített szavakat használ. Kész = oldalankénti nyitó-változat vagy mért döntés.
 - [ ] T-003 A 4,49 MB-os skin betöltési ideje (XL és Key 61), és a `WithName[...]` címek szóközzel/számmal (csak TYPE, SOURCE, LFO SHAPE, ADD EFFECT igazolt). Kész = mért számok a `docs/measurements/measurements.csv`-ben.
@@ -42,7 +42,6 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 ## B03 — Env/LFO: code
 
 - [ ] T-027 Convert `LFO 1 Native Editor SMOOTH` (`skin/defs_lfo.json:10101`, `lfoEditToggle10` at `4552-4605`) to the shared On/Off Label definition and verify on device.
-- [ ] T-029 [DEVICE] Verify raised `Env 1–6` curve container (`EnvUi::kTopH = 64` merged, `views_host: OK`) on Key 61.
 
 ## B04 — Filter: code
 
@@ -75,7 +74,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 - [ ] T-056 Implement Play compact native `PAN`/`LEVEL` overlay drawing for real modulated deflection & live marker only (currently absent from `play_view.h`/`osc_ui.h`).
 - [ ] T-057 Verify `Voice Native Grid Bar PAN 1` `RangedEnabling` gate with Voice owner & compare full Play screen against component catalog after `SMOOTH`.
-- [ ] T-058 [DEVICE] Verify compact Play LFO `RETRIG` (`sync_type`) physical Q4 knob on XL & Key 61, plus Key 61 finger tap (`PlayLfoRetrig` `openList` + `lfoList` fix merged `6512f90c`; XL `7d41bf82`: `RETRIG` renders cleanly, `LFO RETRIG` list opens with 6 rows, `Free-run` applies & closes; Key 61 `6512f90c`: `SHAPE` + `RETRIG` render cleanly, synthetic tap at `(1163, 562)`/`(1163, 572)` highlighted Play LFO without opening `LFO RETRIG`). Done = Q4 drives it on both devices and Key 61 tap verified.
+- [ ] T-058 [DEVICE] Verify compact Play LFO `RETRIG` (`sync_type`) physical Q4 knob on XL & Key 61 (`PlayLfoRetrig` `openList` + `lfoList` fix merged `6512f90c`; XL `7d41bf82`: `RETRIG` renders cleanly, `LFO RETRIG` list opens with 6 rows, `Free-run` applies & closes; Key 61 `8aae7437e`: `SHAPE` + `RETRIG` render cleanly and `mtouch tap 1163 570` opens `LFO RETRIG` with 6 rows). Done = physical Q4 drives it on both devices.
 
 ## B08 — Mixer: code
 
@@ -141,7 +140,6 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 - [ ] T-130 Key 61 256-frame wavetable RAM/perf checks: measure (1) `int16` per-voice A/B/A CPU, (2) cold build & `.sbwt` cache load times (and pick `cacheMaxBytes`), (3) host RSS with shared & 3× 256f tables, (4) click-free live table switch by ear.
 - [ ] T-131 Verify `OSC A -> UNISON DETAIL` (`MODE`/`STACK`, dials) and reload retention on Key 61 (`osc_ui.h:1160,1725,2122`).
 - [ ] T-132 Check XL/Key 61 `Osc C` function key occasionally showing `"OSC B"` (`tabName` is `"Osc C"` in `skin/TUI.json`; diagnose switch-lag symptom alongside ).
-- [ ] T-133 Verify moved Osc sentinel `(1180,2)` (`TUI.json:7733`, `backgrounds_manifest.h`) on Key 61: overlay detects all 5 Osc views without a dark notch on `BROWSE`.
 - [ ] T-134 Verify standalone empty oscillator native `LOAD` button on XL/Key 61: picker opens, no spurious write, display updates on load.
 - [ ] T-135 Verify unified `SOURCE` dropdown (`808`/`408` px box, `14 px` type caption, 3 levels, leaf-only write, Sub & files) with XL photos (`Play Osc A` and `Osc A..D`).
 - [ ] T-136 Listening comparison on Key 61 for 16-note Spectral chord tail notes under `900` vs `1700 us` start budget (`docs/dsp-knowledge/spectral-start.md:43,60`) and record chosen value.
@@ -183,14 +181,11 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 - [ ] T-158 Verify Play `SMOOTH` toggle & time dial (`a42bb96e4`, `skin/defs_play.json:2981`) on MPC (ON blue, OFF grey, OFF write protection, LFO switch & preset recall).
 - [ ] T-159 Run Play Phase 2 hardware acceptance on Key 61 (+ XL on approval): full `(1)-(7)` matrix covering final `Play Osc Select`, `ROUTE`, 40/56 px hitboxes, `HZ|BPM|KEY`, `SMOOTH`, `SOURCE` truncation, Q-frame/marker, and XL screenshot update.
 - [ ] T-160 Verify `Play Native Targets Keyline` `y≈202` stray line is gone on Key 61 (`nativeui::kTextGate`, `defs_common.json:2490`) and update `docs/dsp-knowledge/skin-host-behaviour.md:79`.
-- [ ] T-162 Verify XL `Sbtest` cold startup renders Play with no missing-background flash.
 - [ ] T-163 Verify Play `ENV` & `LFO/RND` module selectors (`nativeListOverlay`), `LFO 10 -> RND 4 -> LFO 10`, `HZ/BPM/KEY` Q10, open-menu preset change & OFF navigation.
 - [ ] T-164 Photograph & verify `qlinkBoundsData: []` Play Q9 turn on Key 61 + XL produces no stray host badge or frame overlap.
 
 ## B19 — Mixer: device session
 
-- [ ] T-165 Verify `mixerDestination56LabelStyle` skin fix (`e8a6d1219`, `11b498374`) loads cleanly without freeze/reboot on Key 61 then XL.
-- [ ] T-166 Verify 22 pt Mixer strip titles (`e8a6d1219`) fit cleanly in `115×17` px boxes on Key 61 and XL.
 - [ ] T-167 Verify XL 10-channel native Mixer (`Solo/Mute/Dim/OFF/Master FX`, true stereo peak/hold/clip meters, route selectors, pan, sends, faders, scales, Q-Link, preset switch).
 
 ## B20 — skin generators: device session
