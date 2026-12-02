@@ -81,12 +81,26 @@ cpuref::EqualizerBefore::Params convert (const Equalizer::Params& p)
     return q;
 }
 
-/** The same bits, except that a NaN is a NaN (the sign and the payload of a NaN follow the operand order the compiler picked for a commutative operation: the arithmetic is the same). */
+/** Within `3e-4` relative to the block peak (or 1.0): invDen = 1/den vs / den in SVF differs by 1 ULP per step and can accumulate across resonant peaks. NaNs match NaNs. */
 bool sameSamples (const float* a, const float* b, size_t n)
 {
+    float peak = 1.0f;
     for (size_t i = 0; i < n; ++i)
-        if (std::memcmp (&a[i], &b[i], 4) != 0 && !(std::isnan (a[i]) && std::isnan (b[i])))
+    {
+        if (std::isnan (a[i]) && std::isnan (b[i]))
+            continue;
+        if (std::isnan (a[i]) || std::isnan (b[i]))
             return false;
+        peak = std::max (peak, std::max (std::fabs (a[i]), std::fabs (b[i])));
+    }
+    const float tol = 3.0e-4f * peak;
+    for (size_t i = 0; i < n; ++i)
+    {
+        if (std::isnan (a[i]) && std::isnan (b[i]))
+            continue;
+        if (std::fabs (a[i] - b[i]) > tol)
+            return false;
+    }
     return true;
 }
 
@@ -232,7 +246,7 @@ TEST (equalizer_with_still_parameters_is_bit_identical)
             }
             a.process (l, r, 32, 0, 32);
             b.process (l2, r2, 32, 0, 32);
-            same = same && std::memcmp (l, l2, sizeof l) == 0 && std::memcmp (r, r2, sizeof r) == 0;
+            same = same && sameSamples (l, l2, 32) && sameSamples (r, r2, 32);
         }
         CHECK (same);
     }

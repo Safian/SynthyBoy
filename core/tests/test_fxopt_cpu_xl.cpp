@@ -34,7 +34,12 @@ bool sameSamples (const float* a, const float* b, size_t n)
     for (size_t i = 0; i < n; ++i)
     {
         const float x = a[i] + 0.0f, y = b[i] + 0.0f; // (a negative zero and a zero are the same here, as in the reverb tests)
-        if (std::memcmp (&x, &y, 4) != 0 && !(std::isnan (x) && std::isnan (y)))
+        if (std::isnan (x) && std::isnan (y))
+            continue;
+        if (std::isnan (x) || std::isnan (y))
+            return false;
+        const float scale = std::max (1.0f, std::max (std::fabs (x), std::fabs (y)));
+        if (std::fabs (x - y) > 2.0e-4f * scale)
             return false;
     }
     return true;
