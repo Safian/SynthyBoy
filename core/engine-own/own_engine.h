@@ -143,6 +143,11 @@ public:
     }
     void clearMixerSolo() noexcept override { mixerSoloMask.store (0u, std::memory_order_relaxed); }
     void clearMixerMute() noexcept override { mixerMuteMask.store (0u, std::memory_order_relaxed); }
+    void setMixerMasks (unsigned mute, unsigned solo) noexcept override
+    {
+        mixerMuteMask.store (mute & 0x3ffu, std::memory_order_relaxed);
+        mixerSoloMask.store (solo & 0x3ffu, std::memory_order_relaxed);
+    }
     void setVoiceCountAlpha (float a) noexcept { voiceCountAlpha.store (std::clamp (a, 0.0f, 1.0f), std::memory_order_relaxed); }
     float voiceCountGain() const noexcept { return lastVoiceCountGain.load (std::memory_order_relaxed); }
     std::shared_ptr<const ContentSet> preparedOscContent() override;

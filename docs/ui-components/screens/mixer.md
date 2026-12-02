@@ -12,7 +12,7 @@ Ten strips left to right: A, B, C, D, NOISE (`mixerStripSourceFrame`), F1, F2 (`
 
 ## Data
 
-Blocks of `shell-mpc/native_ui_params.h`: `kMixerPeakBase`, `kMixerHoldBase` (the meters), `kMixerControl` (`mixer::kSolo`, `kMute`), `kMixerSoloVisual`, `kMixerMuteVisual`, `kMixerStereoBase` (PeakL, PeakR, HoldL, HoldR, ClipL, ClipR per strip). The faders, pans, sends and destinations bind engine parameters directly.
+Blocks of `shell-mpc/native_ui_params.h`: `kMixerPeakBase`, `kMixerHoldBase` (the meters), `kMixerControl` (`mixer::kSolo`, `kMute`), `kMixerSoloVisual`, `kMixerMuteVisual`, `kMixerStereoBase` (PeakL, PeakR, HoldL, HoldR, ClipL, ClipR per strip). The faders, pans, sends and destinations bind engine parameters directly. The Solo / Mute handles write the engine's masks (`IEngine::setMixerSolo` / `setMixerMute`, bit i = strip i); the masks are part of the state (`ParamValues::mixerMute` / `mixerSolo`, the `"mixer":{"mute":N,"solo":N}` block, omitted when both are 0): `buildStateChunk` reads them from the engine, `applyState` sets them with `setMixerMasks` (a state without the block clears them).
 
 ## Tab exit and page loading
 

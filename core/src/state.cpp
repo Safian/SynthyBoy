@@ -27,6 +27,8 @@ struct Parsed
     double value[kMaxParams] = {};
     bool has[kMaxParams] = {};
     int version = 0;
+    unsigned mixerMute = 0; // the "mixer" block (absent: 0), already masked to the strips
+    unsigned mixerSolo = 0;
 
     /** The content section (state version 3): its status, and its data when the caller asked for it (loadStateWithContent). */
     ContentStatus contentStatus = ContentStatus::absent;
@@ -91,6 +93,11 @@ public:
                 else if (! truncated && std::strcmp (key, "params") == 0 && p < end && *p == '{')
                 {
                     if (! parseParams (out))
+                        return false;
+                }
+                else if (! truncated && std::strcmp (key, "mixer") == 0 && p < end && *p == '{')
+                {
+                    if (! parseMixer (out))
                         return false;
                 }
                 else if (! truncated && std::strcmp (key, "content") == 0)
@@ -828,6 +835,46 @@ private:
         return true;
     }
 
+    /** p is at the '{' of the "mixer" object: {"mute":N,"solo":N} (integers, bits above the strips are masked off, other keys skipped). */
+    bool parseMixer (Parsed& out) noexcept
+    {
+        consume ('{');
+        skipWs();
+        if (consume ('}'))
+            return true;
+        for (;;)
+        {
+            char key[kMaxKeyChars + 1];
+            bool truncated = false;
+            skipWs();
+            if (! parseString (key, sizeof key, truncated))
+                return false;
+            skipWs();
+            if (! consume (':'))
+                return false;
+            skipWs();
+            const bool isMute = ! truncated && std::strcmp (key, "mute") == 0;
+            const bool isSolo = ! truncated && std::strcmp (key, "solo") == 0;
+            if ((isMute || isSolo) && p < end && *p >= '0' && *p <= '9')
+            {
+                double v = 0.0;
+                if (! parseNumber (v))
+                    return false;
+                // a value that is not a whole number below 2^32 is no mask: nothing muted
+                const unsigned mask = (v == std::floor (v) && v >= 0.0 && v < 4294967296.0) ? static_cast<unsigned> (v) & kMixerMaskBits : 0u;
+                (isMute ? out.mixerMute : out.mixerSolo) = mask;
+            }
+            else if (! skipValue (2))
+            {
+                return false;
+            }
+            skipWs();
+            if (consume (','))
+                continue;
+            return consume ('}');
+        }
+    }
+
     /** p is at the '{' of the "params" object. Numbers for known keys are collected, everything else is skipped. */
     bool parseParams (Parsed& out) noexcept
     {
@@ -1300,6 +1347,14 @@ std::string saveState (const ParamValues& values, const StateContent& content)
         s += buf;
     }
     s += '}';
+    if ((values.mixerMute & kMixerMaskBits) != 0 || (values.mixerSolo & kMixerMaskBits) != 0)
+    {
+        s += ",\"mixer\":{\"mute\":";
+        s += std::to_string (values.mixerMute & kMixerMaskBits);
+        s += ",\"solo\":";
+        s += std::to_string (values.mixerSolo & kMixerMaskBits);
+        s += '}';
+    }
     if (! content.empty() && validateContent (content))
     {
         // the names are written in their clean form whatever the caller put there (they are the only part of the content that may hold free text from a keyboard)
@@ -1331,6 +1386,8 @@ namespace
 int applyParsed (const Parsed& parsed, ParamValues& inOut) noexcept
 {
     int applied = 0;
+    inOut.mixerMute = parsed.mixerMute; // a loaded document is a whole patch: no block = nothing muted, nothing soloed
+    inOut.mixerSolo = parsed.mixerSolo;
     const auto* table = paramTable();
     for (size_t i = 0; i < paramCount(); ++i)
     {

@@ -17,7 +17,7 @@ namespace
 {
 bool sameValues (const ParamValues& a, const ParamValues& b)
 {
-    return std::memcmp (a.plain, b.plain, sizeof a.plain) == 0;
+    return std::memcmp (a.plain, b.plain, sizeof a.plain) == 0 && a.mixerMute == b.mixerMute && a.mixerSolo == b.mixerSolo;
 }
 
 LoadResult load (const std::string& s, ParamValues& v)
@@ -117,6 +117,59 @@ TEST (state_round_trip)
         // byte for byte: save (load (save (x))) == save (x)
         CHECK (saveState (loaded) == s);
     }
+}
+
+TEST (state_mixer_masks)
+{
+    // no masks: no block, so the document is the same bytes as before the masks existed
+    const ParamValues clean = ParamValues::defaults();
+    CHECK (saveState (clean).find ("\"mixer\"") == std::string::npos);
+
+    ParamValues v = ParamValues::defaults();
+    v.mixerMute = 0x201; // Osc 1 and Master
+    v.mixerSolo = 0x008; // Osc 4
+    const auto s = saveState (v);
+    const std::string tail = "},\"mixer\":{\"mute\":513,\"solo\":8}}";
+    CHECK (s.size() > tail.size() && s.compare (s.size() - tail.size(), tail.size(), tail) == 0);
+    ParamValues loaded = marker();
+    loaded.mixerMute = 0x3ff; // what the engine had: the load replaces it
+    CHECK (load (s, loaded).status == LoadStatus::ok);
+    CHECK_EQ (loaded.mixerMute, 513u);
+    CHECK_EQ (loaded.mixerSolo, 8u);
+    CHECK (saveState (loaded) == s);
+
+    // a document without the block clears the masks of the destination
+    ParamValues dirty = ParamValues::defaults();
+    dirty.mixerMute = 5; dirty.mixerSolo = 6;
+    CHECK (load (saveState (clean), dirty).status == LoadStatus::ok);
+    CHECK_EQ (dirty.mixerMute, 0u);
+    CHECK_EQ (dirty.mixerSolo, 0u);
+
+    // bits above the ten strips are masked off on save and on load
+    ParamValues wide = ParamValues::defaults();
+    wide.mixerMute = 0xfffffc01u;
+    wide.mixerSolo = 0x400u;   // only an out-of-range bit: nothing is soloed
+    CHECK (saveState (wide).find ("\"mixer\":{\"mute\":1,\"solo\":0}") != std::string::npos);
+    ParamValues w2 = ParamValues::defaults();
+    const std::string hand = "{\"format\":\"synthyboy-state\",\"version\":6,\"params\":{},\"mixer\":{\"mute\":4294967295,\"solo\":1025,\"other\":[1,2]}}";
+    CHECK (load (hand, w2).status == LoadStatus::ok);
+    CHECK_EQ (w2.mixerMute, 0x3ffu);
+    CHECK_EQ (w2.mixerSolo, 1u);
+    // not a mask (fractional, huge, text, null): nothing muted, and the document still loads
+    for (const char* bad : { "1.5", "1e30", "\"x\"", "null" })
+    {
+        ParamValues w3 = ParamValues::defaults();
+        w3.mixerMute = 7;
+        const std::string doc = std::string ("{\"format\":\"synthyboy-state\",\"version\":6,\"params\":{},\"mixer\":{\"mute\":") + bad + ",\"solo\":2}}";
+        CHECK (load (doc, w3).status == LoadStatus::ok);
+        CHECK_EQ (w3.mixerMute, 0u);
+        CHECK_EQ (w3.mixerSolo, 2u);
+    }
+    // a broken block makes the document invalid and leaves the values alone
+    ParamValues w4 = marker();
+    w4.mixerMute = 9;
+    CHECK (load ("{\"format\":\"synthyboy-state\",\"version\":6,\"params\":{},\"mixer\":{\"mute\":1,}}", w4).status == LoadStatus::invalid);
+    CHECK_EQ (w4.mixerMute, 9u);
 }
 
 TEST (state_empty_input)

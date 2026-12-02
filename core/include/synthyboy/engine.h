@@ -200,6 +200,8 @@ public:
     virtual bool mixerMute (int /*strip*/) const noexcept { return false; }
     virtual void clearMixerSolo() noexcept {}
     virtual void clearMixerMute() noexcept {}
+    /** Sets both masks at once (bit i = strip i, bits above the ten strips are ignored): what a loaded preset or project chunk does. 0, 0 clears. */
+    virtual void setMixerMasks (unsigned /*mute*/, unsigned /*solo*/) noexcept {}
 };
 
 /** The engine written for this project (always built; the only engine on iOS). */

@@ -8,7 +8,10 @@
 #include "synthyboy/content_state.h"
 #include "synthyboy/state.h"
 
+#include <algorithm>
 #include <atomic>
+#include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <dlfcn.h>
@@ -81,7 +84,7 @@ int main (int argc, char** argv)
     float* outs[2] = { left.data(), right.data() };
     std::atomic<bool> run { true };
     // The writers hit the engine parameters (host indices below the legacy engine count), the display and play parameters and the tail of osc4 as the MPC does; the native UI handle bank (the Mixer SOLO / MUTE handles among them) is
-    // left out on purpose: those handles drive the engine's transient monitoring masks (mixerMuteMask, mixerSoloMask), which no state load clears, and random writes to them mute the sound of section 4 (Neon review, 2026-12-01).
+    // left out on purpose: random writes to the Mixer MUTE / SOLO handles would mute the sound of section 4 (they are part of the state now, section 5 tests them).
     const VstInt32 n = synthyboy_mpc::hostmap::kLegacyEngineHostCount;
     auto writer = [&] (unsigned seed)
     {
@@ -145,6 +148,52 @@ int main (int argc, char** argv)
         }
         check (sounded, "event flood: the notes sounded");
         check (tailPeak < 1e-4, "event flood: both note-offs arrived (quiet 4 s later)");
+    }
+
+    // 5. the Mixer MUTE / SOLO handles are part of the state: a load clears them, a saved chunk brings them back
+    {
+        const VstInt32 muteMaster = synthyboy_mpc::hostmap::kLegacyNativeUiBase + synthyboy_mpc::nativeui::kMixerControl + synthyboy_mpc::nativeui::mixer::kMute + 9;
+        const std::string init = synthyboy::saveState (synthyboy::ParamValues::defaults());
+        auto load = [&] (const std::string& chunk) { e->dispatcher (e, effSetChunk, 0, static_cast<VstIntPtr> (chunk.size()), const_cast<char*> (chunk.data()), 0.0f); };
+        // one note held for 40 blocks, then released; the peak of the output
+        auto notePeak = [&]
+        {
+            VstMidiEvent on {};
+            on.type = kVstMidiType; on.byteSize = sizeof (VstMidiEvent);
+            on.midiData[0] = static_cast<char> (0x90); on.midiData[1] = 60; on.midiData[2] = 100;
+            std::vector<char> blk (sizeof (VstEvents) + sizeof (VstEvent*));
+            auto* list = reinterpret_cast<VstEvents*> (blk.data());
+            list->numEvents = 1; list->reserved = 0; list->events[0] = reinterpret_cast<VstEvent*> (&on);
+            e->dispatcher (e, effProcessEvents, 0, 0, list, 0.0f);
+            double peak = 0.0;
+            for (int b2 = 0; b2 < 40; ++b2)
+            {
+                e->processReplacing (e, nullptr, outs, 256);
+                for (int i = 0; i < 256; ++i) peak = std::max (peak, static_cast<double> (std::fabs (left[i])));
+            }
+            VstMidiEvent off = on; off.midiData[0] = static_cast<char> (0x80);
+            list->events[0] = reinterpret_cast<VstEvent*> (&off);
+            e->dispatcher (e, effProcessEvents, 0, 0, list, 0.0f);
+            for (int b2 = 0; b2 < 400; ++b2) e->processReplacing (e, nullptr, outs, 256);   // the release dies
+            return peak;
+        };
+        load (init);
+        check (notePeak() > 1e-3, "mixer: the default sound is audible");
+        std::this_thread::sleep_for (std::chrono::milliseconds (2200));   // the host's write-back window after a chunk load (2 s) ignores writes; a user edit comes after it
+        e->setParameter (e, muteMaster, 1.0f);
+        check (e->getParameter (e, muteMaster) >= 0.5f, "mixer: the Master MUTE handle reads back as set");
+        check (notePeak() < 1e-6, "mixer: a muted Master is silent");
+        const std::string muted = getChunk (e);
+        check (muted.find ("\"mixer\":{\"mute\":512,\"solo\":0}") != std::string::npos, "mixer: the saved chunk carries the mute mask");
+        load (init);
+        check (e->getParameter (e, muteMaster) < 0.5f, "mixer: loading a state without the block clears the mute");
+        check (notePeak() > 1e-3, "mixer: the sound is back after the load");
+        check (getChunk (e).find ("\"mixer\"") == std::string::npos, "mixer: a clean state saves no mixer block");
+        load (muted);
+        check (e->getParameter (e, muteMaster) >= 0.5f, "mixer: a chunk with a mute restores it");
+        check (notePeak() < 1e-6, "mixer: the restored mute is silent");
+        check (getChunk (e) == muted, "mixer: the chunk with a mute is byte-identical after the reload");
+        load (init);
     }
 
     e->dispatcher (e, effMainsChanged, 0, 0, nullptr, 0.0f);
