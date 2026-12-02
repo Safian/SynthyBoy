@@ -144,7 +144,6 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 - [ ] T-103 Regenerate `docs/params.json` (`synthyboy_paramdump`) & `docs/PARAMETERS.md` from `2637` -> `2784` params (`osc4.*`), and remove obsolete `+ 32` Spectrum in `test_docs_release.py:133`.
 - [ ] T-104 Update `CHECK_EQ (paramCount, 2780)` -> `2784` in `core/tests/test_fxextra_keys.cpp:79`.
 - [ ] T-105 Fix failing `synthyboy_test_fx_extra_b` / `conv_reference_matches_live_at_pin` (`2adce13b1`) or justify/update reference assertion after FFT optimization.
-- [ ] T-106 Verify `docs/usermanual/factory-sounds.md` category & 184 preset counts directly from `content/presets/` files (`Bass 34, FX 21, Keys 29, Lead 37, Pad 40, Pluck 23`).
 - [ ] T-107 Fix `docs/usermanual/mpce-pads.md` §6 (`lines 175–195`): recompute or delete unverified preset `%` values, cite manual/measured sources cleanly, and mark unmeasured recipe audio.
 - [ ] T-108 Move remaining raw measured numbers (`72.4 MB`, `4761` allocs, `2.54 GB` in `platform-key61.md:10-12`, plus `measurement.md`, `mpc-display.md`, `vector-paths.md`, `arm-denormals.md`) into `docs/measurements/measurements.csv` `m-NNN` rows.
 
