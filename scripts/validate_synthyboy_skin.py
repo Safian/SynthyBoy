@@ -124,12 +124,14 @@ def read_imports(tui_path, loader=lambda text: json.loads(text), fail=None, sour
 
 
 def check_handle_list_shape(page):
-    """additionalInvalidatingHandles must be a flat list of strings: a nested list made the host drop the whole TUI (blank page, Key 61 2026-11-28)."""
+    """additionalInvalidatingHandles must be a flat list of strings and requires version == 2: a nested list or version != 2 made the host drop the whole TUI (blank page, Key 61 2026-11-28)."""
     for node in walk(page):
         if isinstance(node, dict) and "additionalInvalidatingHandles" in node:
             handles = node["additionalInvalidatingHandles"]
             if not isinstance(handles, list) or not all(isinstance(h, str) for h in handles):
                 raise ValueError("additionalInvalidatingHandles must be a flat list of strings: %r" % (handles,))
+            if node.get("version") != 2:
+                raise ValueError("additionalInvalidatingHandles requires version == 2 (got %r)" % (node.get("version"),))
 
 
 def plugin_param_count():

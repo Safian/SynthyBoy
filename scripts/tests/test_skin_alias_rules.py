@@ -178,6 +178,13 @@ class TestSkinAliasRules(unittest.TestCase):
         validator.tui_semantics(ok_page, schema, ROOT / "skin", findings)
         self.assertFalse(any("4096" in msg for _, msg in findings.errors))
 
+    def test_additional_invalidating_handles_requires_version_2(self):
+        bad_page = _page([_tab("Tab1", [{"name": "Lbl", "additionalInvalidatingHandles": ["H1"], "version": 1}])])
+        with self.assertRaisesRegex(ValueError, "version == 2"):
+            validator.check_handle_list_shape(bad_page)
+        ok_page = _page([_tab("Tab1", [{"name": "Lbl", "additionalInvalidatingHandles": ["H1"], "version": 2}])])
+        validator.check_handle_list_shape(ok_page)
+
 
 if __name__ == "__main__":
     unittest.main()
