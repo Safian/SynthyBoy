@@ -75,11 +75,11 @@ own::OwnEngine& ownOf (std::unique_ptr<IEngine>& e)
     return *dynamic_cast<own::OwnEngine*> (e.get());
 }
 
-std::unique_ptr<IEngine> makeEngine()
+std::unique_ptr<IEngine> makeEngine (int blockSize = kBlock)
 {
     auto e = createOwnEngine();
     e->setParam (kParamMasterPolyphony, 4.0f);
-    e->prepare (48000.0, kBlock, qualityForTier (Tier::high));
+    e->prepare (48000.0, blockSize, qualityForTier (Tier::high));
     // oscillator 1 reads the user wavetable of the content: the engine dereferences the set every block (the voice at its tick, the missing content report)
     for (const char* key : { "osc1.on" })
         if (const ParamInfo* info = findParamByKey (key))
@@ -170,16 +170,16 @@ struct StressResult
     long live = 0;
 };
 
-/** The audio thread renders 32 frame blocks with a held note that reads the set, the publisher thread publishes as fast as it can; `mode`: 0 nothing else, 1 every attempt of the hand over loses against a
+/** The audio thread renders `blockSize`-frame blocks with a held note that reads the set, the publisher thread publishes as fast as it can; `mode`: 0 nothing else, 1 every attempt of the hand over loses against a
     publication (the hook), 2 every other attempt loses. */
-StressResult stress (int mode, int millis)
+StressResult stress (int mode, int millis, int blockSize = kBlock)
 {
     SetFactory factory;
-    auto engine = makeEngine();
+    auto engine = makeEngine (blockSize);
     own::OwnEngine& own = ownOf (engine);
-    float l[kBlock], r[kBlock];
+    std::vector<float> l (static_cast<size_t> (blockSize)), r (static_cast<size_t> (blockSize));
     const Event on = sbtest::noteOn (0, 60, 0.8f, 0, 60);
-    engine->process (&on, 1, l, r, kBlock);
+    engine->process (&on, 1, l.data(), r.data(), blockSize);
     std::atomic<bool> stop { false };
     std::atomic<long> published { 0 };
     std::thread publisher ([&]
@@ -203,7 +203,7 @@ StressResult stress (int mode, int millis)
     const auto start = std::chrono::steady_clock::now();
     while (std::chrono::steady_clock::now() - start < std::chrono::milliseconds (millis))
     {
-        engine->process (nullptr, 0, l, r, kBlock);
+        engine->process (nullptr, 0, l.data(), r.data(), blockSize);
         VoiceStats vs;
         engine->voiceStats (vs);   // keeps the readout going: the end of every block reads the set again
         const own::ContentSet* held = heldOf (engine);
@@ -219,9 +219,10 @@ StressResult stress (int mode, int millis)
     res.publications = published.load();
     res.stats = own.contentStats();
     // the publisher is quiet: the next blocks settle on the last set, and one more publication frees every set but the pinned one and the current one
-    float l2[2 * kBlock], r2[2 * kBlock];
-    engine->process (nullptr, 0, l2, r2, 2 * kBlock);
-    engine->process (nullptr, 0, l2, r2, 2 * kBlock);
+    const int settleBlock = blockSize < 32 ? 64 : 2 * blockSize;
+    std::vector<float> l2 (static_cast<size_t> (settleBlock)), r2 (static_cast<size_t> (settleBlock));
+    engine->process (nullptr, 0, l2.data(), r2.data(), settleBlock);
+    engine->process (nullptr, 0, l2.data(), r2.data(), settleBlock);
     engine->setPreparedContent (StateContent {}, factory.make());
     res.live = factory.created.load() - factory.freed.load();
     if (heldOf (engine)->bytes == kFreedMark)
@@ -270,4 +271,21 @@ TEST (own_content_announce_stress_every_other_attempt_loses)
     CHECK_EQ (res.allocs, 0ul);
     CHECK_EQ (res.frees, 0ul);
     CHECK_EQ (res.live, 2L);
+}
+
+TEST (own_content_announce_stress_16_and_48_frame_blocks)
+{
+    const int millis = sbtest::quickScaled ("own_content_announce stress (16/48-frame rapid publish), run time (ms)", 2000, 150, 0);
+    for (const int blockSize : { 16, 48 })
+    {
+        const StressResult res = stress (0, millis, blockSize);
+        std::printf ("    block=%d: %ld blocks, %ld publications, announce: max %u attempts, %u fallback(s), %u adoption(s)\n",
+                     blockSize, res.blocks, res.publications, res.stats.maxTries, res.stats.fallbacks, res.stats.adoptions);
+        CHECK_EQ (res.violations, 0L);
+        CHECK (res.stats.maxTries >= 1u && res.stats.maxTries <= static_cast<uint32_t> (own::OwnEngine::contentAnnounceTries()));
+        CHECK (res.stats.adoptions > 0u);
+        CHECK_EQ (res.allocs, 0ul);
+        CHECK_EQ (res.frees, 0ul);
+        CHECK_EQ (res.live, 2L);
+    }
 }
