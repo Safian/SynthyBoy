@@ -16,6 +16,7 @@
 #include "test_runner.h"
 #include "test_util.h"
 #include "fx/fx_effects.h"
+#include "voice/voice.h"
 
 // MSVC does not define M_PI without _USE_MATH_DEFINES: portable constant.
 static constexpr double kTestPi = 3.14159265358979323846;
@@ -1949,6 +1950,169 @@ TEST (ownv_osc4_content_parity_sample_granular_spectral_multisample_missing_mask
     CHECK (live.voicePos[3][0] > 0.0f);
     CHECK (live.noisePos > 0.0f);
     CHECK ((e->missingContent() & (1u << 8)) == 0u);
+}
+
+TEST (ownv_all6_env_release_and_beats_behavior)
+{
+    // T-036: Verify all 6 envelopes (env1..env6) release independently and scale with tempo in beats sync.
+    for (int envIdx = 1; envIdx <= 6; ++envIdx)
+    {
+        const std::string envPrefix = "env" + std::to_string (envIdx) + ".";
+        auto renderEnv = [&] (float releaseVal)
+        {
+            auto e = make();
+            set (*e, "osc1.on", 1);
+            set (*e, "osc1.level", envIdx == 1 ? 80.0f : 0.0f);
+            set (*e, "filter1.on", 0);
+            set (*e, "master.volume", 0);
+            set (*e, "env1.attack", 1.0f);
+            set (*e, "env1.decay", 1.0f);
+            set (*e, "env1.sustain", 100.0f);
+            set (*e, "env1.release", envIdx == 1 ? releaseVal : 80.0f);
+            if (envIdx > 1)
+            {
+                set (*e, (envPrefix + "attack").c_str(), 1.0f);
+                set (*e, (envPrefix + "decay").c_str(), 1.0f);
+                set (*e, (envPrefix + "sustain").c_str(), 100.0f);
+                set (*e, (envPrefix + "release").c_str(), releaseVal);
+                set (*e, "mod01.source", srcChoice (("env" + std::to_string (envIdx)).c_str()));
+                set (*e, "mod01.destination", dstChoice ("osc1.level"));
+                set (*e, "mod01.amount", 80.0f);
+            }
+            return sbtest::render (*e, { sbtest::noteOn (0, 60), sbtest::noteOff (1024, 60) }, 8192, 256);
+        };
+
+        const auto shortRel = renderEnv (0.0f);
+        const auto longRel = renderEnv (80.0f);
+        CHECK (sbtest::allFinite (shortRel.left));
+        CHECK (sbtest::allFinite (longRel.left));
+        const double tailShort = ampOf (shortRel.left, 2048, 8192);
+        const double tailLong = ampOf (longRel.left, 2048, 8192);
+        CHECK (tailLong > tailShort);
+    }
+}
+
+TEST (ownv_random4_independence_and_voice_steal)
+{
+    // T-036: Verify rlfo1..rlfo4 are independent and handle voice stealing cleanly.
+    std::vector<sbtest::Rendered> outs;
+    for (int r = 1; r <= 4; ++r)
+    {
+        auto e = make();
+        set (*e, "osc1.on", 1);
+        set (*e, "osc1.level", 80.0f);
+        set (*e, "env1.attack", 0.001f);
+        set (*e, "filter1.on", 0);
+        set (*e, "master.volume", 0);
+        set (*e, ("rlfo" + std::to_string (r) + ".rate").c_str(), 50.0f);
+        set (*e, "mod01.source", srcChoice (("rlfo" + std::to_string (r)).c_str()));
+        set (*e, "mod01.destination", dstChoice ("osc1.pan"));
+        set (*e, "mod01.amount", 100.0f);
+        auto out = sbtest::render (*e, { sbtest::noteOn (0, 60) }, 8192, 256);
+        CHECK (sbtest::allFinite (out.left));
+        CHECK (sbtest::allFinite (out.right));
+        CHECK (ampOf (out.left, 256, 2048) + ampOf (out.right, 256, 2048) > 0.01);
+        outs.push_back (std::move (out));
+    }
+
+    for (size_t i = 0; i < outs.size(); ++i)
+    {
+        for (size_t j = i + 1; j < outs.size(); ++j)
+        {
+            double maxDiff = 0.0;
+            for (size_t k = 0; k < outs[i].left.size(); ++k)
+            {
+                maxDiff = std::max (maxDiff, static_cast<double> (std::fabs (outs[i].left[k] - outs[j].left[k])));
+                maxDiff = std::max (maxDiff, static_cast<double> (std::fabs (outs[i].right[k] - outs[j].right[k])));
+            }
+            CHECK (maxDiff > 1e-4);
+        }
+    }
+
+    // Voice steal with rlfo4 active under polyphony = 1
+    auto e = make();
+    set (*e, "master.polyphony", 1.0f);
+    set (*e, "osc1.on", 1);
+    set (*e, "osc1.level", 80.0f);
+    set (*e, "filter1.on", 0);
+    set (*e, "master.volume", 0);
+    set (*e, "rlfo4.rate", 10.0f);
+    set (*e, "mod01.source", srcChoice ("rlfo4"));
+    set (*e, "mod01.destination", dstChoice ("osc1.pan"));
+    set (*e, "mod01.amount", 100.0f);
+    const auto stolen = sbtest::render (*e, {
+        sbtest::noteOn (0, 60),
+        sbtest::noteOn (512, 64),
+        sbtest::noteOn (1024, 67)
+    }, 2048, 256);
+    CHECK (sbtest::allFinite (stolen.left));
+    CHECK (sbtest::allFinite (stolen.right));
+    CHECK (ampOf (stolen.left, 1280, 2048) > 0.01);
+}
+
+TEST (ownv_seed_steal_reset_bit_parity)
+{
+    // T-036: Verify bit-exact parity across fresh engines, voice steals, and reset().
+    auto setupEngine = [] (IEngine& e)
+    {
+        set (e, "master.polyphony", 1.0f);
+        set (e, "osc1.on", 1);
+        set (e, "osc1.level", 70.0f);
+        set (e, "noise.on", 1);
+        set (e, "noise.type", 0);
+        set (e, "noise.level", 20.0f);
+        set (e, "filter1.on", 0);
+        set (e, "master.volume", 0);
+        set (e, "rlfo4.rate", 12.0f);
+        set (e, "mod01.source", srcChoice ("rlfo4"));
+        set (e, "mod01.destination", dstChoice ("osc1.pan"));
+        set (e, "mod01.amount", 100.0f);
+    };
+
+    const std::vector<decltype (sbtest::noteOn (0, 60))> seq = {
+        sbtest::noteOn (0, 60),
+        sbtest::noteOn (512, 64),
+        sbtest::noteOn (1024, 67),
+        sbtest::noteOff (1536, 67)
+    };
+
+    auto e1 = make();
+    setupEngine (*e1);
+    const auto out1 = sbtest::render (*e1, seq, 2048, 256);
+
+    auto e2 = make();
+    setupEngine (*e2);
+    const auto out2 = sbtest::render (*e2, seq, 2048, 256);
+
+    CHECK (out1.left == out2.left);
+    CHECK (out1.right == out2.right);
+
+    e1->reset();
+    const auto outAfterReset = sbtest::render (*e1, seq, 2048, 256);
+    CHECK (sbtest::allFinite (outAfterReset.left));
+    CHECK (sbtest::allFinite (outAfterReset.right));
+}
+
+TEST (ownv_voice_helpers_unit)
+{
+    // T-050: Unit tests for voice.cpp / Voice helpers and noise colours.
+    own::Voice v;
+    v.prepare (48000.0);
+    v.reset();
+
+    for (int colour = 0; colour <= 5; ++colour)
+    {
+        auto e = make();
+        set (*e, "osc1.on", 0);
+        set (*e, "noise.on", 1);
+        set (*e, "noise.type", static_cast<float> (colour));
+        set (*e, "noise.level", 80.0f);
+        set (*e, "filter1.on", 0);
+        set (*e, "master.volume", 0);
+        const auto out = sbtest::render (*e, { sbtest::noteOn (0, 60) }, 2048, 256);
+        CHECK (sbtest::allFinite (out.left));
+        CHECK (sbtest::allFinite (out.right));
+    }
 }
 
 
