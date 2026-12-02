@@ -37,7 +37,7 @@ public:
             }
         }
         bool changed = false;
-        constexpr int inputOrder[] { n::Sync, n::StandardSync, n::Shape, n::Rate, n::Division, n::Style, n::Stereo };
+        constexpr int inputOrder[] { n::Sync, n::StandardSync, n::Shape, n::Rate, n::Division, n::Style, n::Stereo, n::Retrig };
         static_assert (std::size (inputOrder) + 1 == n::Count);   // + Choose
         for (int field : inputOrder)
         {
@@ -141,6 +141,7 @@ public:
             bind (n::StandardSync);
             bind (n::Shape);
         }
+        bind (n::Retrig);
         return state;
     }
 

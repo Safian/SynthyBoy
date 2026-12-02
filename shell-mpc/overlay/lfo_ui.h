@@ -470,6 +470,7 @@ public:
             case n::Sync: return compG_.sync;
             case n::StandardSync: return compG_.modeCells;
             case n::Stereo: return compG_.stereo;
+            case n::Retrig: return compG_.retrig;
             case n::Choose: return compG_.instance;
             default: return {};
         }
@@ -491,6 +492,8 @@ public:
         namespace n = nativeui::playenvlfo;
         if (field == n::StandardSync && ! random())
             return paramOf ("sync");
+        if (field == n::Retrig)
+            return paramOf ("sync_type");
         const Item* it = item (compactItemOf (field));
         return it != nullptr && it->type != T::Inert ? it->param : -1;
     }
@@ -682,7 +685,7 @@ private:
         }
     }
     /** The row id of the control the native Play view calls `field`. */
-    static int compactItemOf (int field) noexcept
+    int compactItemOf (int field) const noexcept
     {
         namespace n = nativeui::playenvlfo;
         switch (field)
@@ -693,6 +696,7 @@ private:
             case n::Style: return kStyle;
             case n::Sync: return kSync;
             case n::Stereo: return kStereoToggle;
+            case n::Retrig: return random() ? kModeList : kMode;
             default: return 0;
         }
     }

@@ -20,7 +20,7 @@ constexpr int kModeW = 208, kModeH = 56;   // the HZ | BPM | KEY radio grid: thr
 /** The compact view (the right third of the Play page): the rectangle `third`. */
 struct Compact
 {
-    ui::Rect instance, shape, style, sync, rateKnob, division, modeCells, rise, smoothTime, stereo, display;
+    ui::Rect instance, shape, retrig, style, sync, rateKnob, division, modeCells, rise, smoothTime, stereo, display;
 };
 inline Compact compact (const ui::Rect& third, bool random) noexcept
 {
@@ -47,23 +47,25 @@ inline Compact compact (const ui::Rect& third, bool random) noexcept
         const int dh = std::min (c.rateKnob.h, rowH);
         c.division = { c.rateKnob.x, c.rateKnob.y + (c.rateKnob.h - dh) / 2, c.rateKnob.w, dh };
     };
+    const int cw = (W - g) / 2;
     if (random)
     {
         c.style = { third.x + m, y, W, rowH };
         y += rowH + g;
         rateCell ({ third.x + m, y, W, rowH });
+        c.retrig = { third.x + m + cw + g, y, W - cw - g, rowH };
         y += rowH + g;
         c.sync = { third.x + m, y, W, rowH };
         y += rowH + g;
         c.stereo = { third.x + m, y, W, rowH };
         return c;
     }
-    c.shape = { third.x + m, y, W, rowH };
+    c.shape = { third.x + m, y, cw, rowH };
+    c.retrig = { third.x + m + cw + g, y, W - cw - g, rowH };
     y += rowH + g;
     rateCell ({ third.x + m, y, W, rowH });
     y += rowH + g;
     const int h = std::max (0, third.bottom() - m - y);
-    const int cw = (W - g) / 2;
     c.rise = { third.x + m, y, cw, h };
     c.smoothTime = { third.x + m + cw + g, y, W - cw - g, h };
     return c;

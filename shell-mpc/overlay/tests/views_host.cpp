@@ -880,6 +880,37 @@ int main()
                && extra[2] == -1
                && extra[3] == synthyboy::findParamIndex (synthyboy::findParamByKey ("rlfo2.sync_type")->id),
                "PlayView extraTargets binds [rlfo2.sync, osc1.on, -, rlfo2.sync_type] for random LFO 2");
+        {
+            namespace nu = synthyboy_mpc::nativeui;
+            const synthyboy_mpc::ui::Rect third { 858, 114, 408, 620 };
+            const auto stdC = synthyboy_mpc::overlay::lfolayout::compact (third, false);
+            const auto rndC = synthyboy_mpc::overlay::lfolayout::compact (third, true);
+            auto overlaps = [] (const synthyboy_mpc::ui::Rect& a, const synthyboy_mpc::ui::Rect& b)
+            {
+                return a.x < b.right() && b.x < a.right() && a.y < b.bottom() && b.y < a.bottom();
+            };
+            check (stdC.retrig.w > 0 && stdC.retrig.h > 0 && stdC.retrig.right() <= third.right()
+                   && ! overlaps (stdC.retrig, stdC.shape) && ! overlaps (stdC.retrig, stdC.rateKnob)
+                   && ! overlaps (stdC.retrig, stdC.modeCells) && ! overlaps (stdC.retrig, stdC.rise) && ! overlaps (stdC.retrig, stdC.smoothTime),
+                   "compact standard LFO retrig rect fits without overlap");
+            check (rndC.retrig.w > 0 && rndC.retrig.h > 0 && rndC.retrig.right() <= third.right()
+                   && ! overlaps (rndC.retrig, rndC.style) && ! overlaps (rndC.retrig, rndC.rateKnob)
+                   && ! overlaps (rndC.retrig, rndC.sync) && ! overlaps (rndC.retrig, rndC.stereo),
+                   "compact random LFO retrig rect fits without overlap");
+
+            LfoUi lfoUi;
+            uibind::chooseLfo (inst, 3);
+            lfoUi.prepareCompactPresentation (inst);
+            const auto stdPres = PlayEnvLfo::compactPresentation (inst, lfoUi);
+            check (stdPres.fields[nu::playenvlfo::Retrig].target == synthyboy::findParamIndex (synthyboy::findParamByKey ("lfo3.sync_type")->id),
+                   "compactPresentation binds Retrig to lfo3.sync_type");
+
+            uibind::chooseLfo (inst, uibind::kRndBase + 2);
+            lfoUi.prepareCompactPresentation (inst);
+            const auto rndPres = PlayEnvLfo::compactPresentation (inst, lfoUi);
+            check (rndPres.fields[nu::playenvlfo::Retrig].target == synthyboy::findParamIndex (synthyboy::findParamByKey ("rlfo2.sync_type")->id),
+                   "compactPresentation binds Retrig to rlfo2.sync_type");
+        }
     }
     // ---- tab_view.h + OscPageUi 2D/STACK toggle ----------------------------------------------------------------------------------------------------------------------------
     {

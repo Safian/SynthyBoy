@@ -140,7 +140,7 @@
          "onImage": "native_button_hit.png",
          "offImage": "native_button_hit.png",
          "buttonId": 7,
-         "numButtonsInGroup": 15,
+         "numButtonsInGroup": 16,
          "handleName": "ListOpen",
          "gestureBehaviour": "Instant"
         }
@@ -298,7 +298,7 @@
          "onImage": "native_button_hit.png",
          "offImage": "native_button_hit.png",
          "buttonId": 7,
-         "numButtonsInGroup": 15,
+         "numButtonsInGroup": 16,
          "handleName": "ListOpen",
          "gestureBehaviour": "Instant"
         }
@@ -456,7 +456,7 @@
          "onImage": "native_button_hit.png",
          "offImage": "native_button_hit.png",
          "buttonId": 8,
-         "numButtonsInGroup": 15,
+         "numButtonsInGroup": 16,
          "handleName": "ListOpen",
          "gestureBehaviour": "Instant"
         }
@@ -614,7 +614,7 @@
          "onImage": "native_button_hit.png",
          "offImage": "native_button_hit.png",
          "buttonId": 8,
-         "numButtonsInGroup": 15,
+         "numButtonsInGroup": 16,
          "handleName": "ListOpen",
          "gestureBehaviour": "Instant"
         }
@@ -772,7 +772,7 @@
          "onImage": "native_button_hit.png",
          "offImage": "native_button_hit.png",
          "buttonId": 6,
-         "numButtonsInGroup": 15,
+         "numButtonsInGroup": 16,
          "handleName": "ListOpen",
          "gestureBehaviour": "Instant"
         }
@@ -930,7 +930,7 @@
          "onImage": "native_button_hit.png",
          "offImage": "native_button_hit.png",
          "buttonId": 6,
-         "numButtonsInGroup": 15,
+         "numButtonsInGroup": 16,
          "handleName": "ListOpen",
          "gestureBehaviour": "Instant"
         }
@@ -1088,7 +1088,7 @@
          "onImage": "native_button_hit.png",
          "offImage": "native_button_hit.png",
          "buttonId": 2,
-         "numButtonsInGroup": 15,
+         "numButtonsInGroup": 16,
          "handleName": "ListOpen",
          "gestureBehaviour": "Instant"
         }
@@ -1246,7 +1246,7 @@
          "onImage": "native_button_hit.png",
          "offImage": "native_button_hit.png",
          "buttonId": 10,
-         "numButtonsInGroup": 15,
+         "numButtonsInGroup": 16,
          "handleName": "ListOpen",
          "gestureBehaviour": "Instant"
         }
@@ -1404,7 +1404,7 @@
          "onImage": "native_button_hit.png",
          "offImage": "native_button_hit.png",
          "buttonId": 10,
-         "numButtonsInGroup": 15,
+         "numButtonsInGroup": 16,
          "handleName": "ListOpen",
          "gestureBehaviour": "Instant"
         }
@@ -1600,7 +1600,7 @@
          "onImage": "native_button_hit.png",
          "offImage": "native_button_hit.png",
          "buttonId": 3,
-         "numButtonsInGroup": 15,
+         "numButtonsInGroup": 16,
          "handleName": "ListOpen",
          "gestureBehaviour": "Instant"
         }
@@ -1796,7 +1796,7 @@
          "onImage": "native_button_hit.png",
          "offImage": "native_button_hit.png",
          "buttonId": 3,
-         "numButtonsInGroup": 15,
+         "numButtonsInGroup": 16,
          "handleName": "ListOpen",
          "gestureBehaviour": "Instant"
         }
@@ -1964,7 +1964,7 @@
          "onImage": "native_button_hit.png",
          "offImage": "native_button_hit.png",
          "buttonId": 1,
-         "numButtonsInGroup": 15,
+         "numButtonsInGroup": 16,
          "handleName": "ListOpen",
          "gestureBehaviour": "Instant"
         }
@@ -2132,7 +2132,7 @@
          "onImage": "native_button_hit.png",
          "offImage": "native_button_hit.png",
          "buttonId": 1,
-         "numButtonsInGroup": 15,
+         "numButtonsInGroup": 16,
          "handleName": "ListOpen",
          "gestureBehaviour": "Instant"
         }
@@ -2213,7 +2213,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "WhenFocussed",
         "boundsType": "Absolute",
-        "bounds": "0 20 396 40"
+        "bounds": "0 20 194 40"
        }
       },
       {
@@ -2226,7 +2226,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "selector_dropdown_396x40_legacy_40.png"
+         "image": "selector_dropdown_194x40_legacy_40.png"
         }
        },
        "handle remapping": {
@@ -2239,7 +2239,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 20 396 40"
+        "bounds": "0 20 194 40"
        }
       },
       {
@@ -2276,7 +2276,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "12 20 352 40"
+        "bounds": "12 20 150 40"
        }
       },
       {
@@ -2314,7 +2314,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 0 396 16"
+        "bounds": "0 0 194 16"
        }
       },
       {
@@ -2328,7 +2328,7 @@
          "onImage": "native_button_hit.png",
          "offImage": "native_button_hit.png",
          "buttonId": 4,
-         "numButtonsInGroup": 15,
+         "numButtonsInGroup": 16,
          "handleName": "ListOpen",
          "gestureBehaviour": "Instant"
         }
@@ -2343,7 +2343,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 20 396 40"
+        "bounds": "0 20 194 40"
        }
       }
      ]
@@ -2409,7 +2409,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "WhenFocussed",
         "boundsType": "Absolute",
-        "bounds": "0 20 396 40"
+        "bounds": "0 20 194 40"
        }
       },
       {
@@ -2422,7 +2422,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "selector_dropdown_396x40_legacy_40.png"
+         "image": "selector_dropdown_194x40_legacy_40.png"
         }
        },
        "handle remapping": {
@@ -2435,7 +2435,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 20 396 40"
+        "bounds": "0 20 194 40"
        }
       },
       {
@@ -2472,7 +2472,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "12 20 352 40"
+        "bounds": "12 20 150 40"
        }
       },
       {
@@ -2510,7 +2510,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 0 396 16"
+        "bounds": "0 0 194 16"
        }
       },
       {
@@ -2524,7 +2524,7 @@
          "onImage": "native_button_hit.png",
          "offImage": "native_button_hit.png",
          "buttonId": 4,
-         "numButtonsInGroup": 15,
+         "numButtonsInGroup": 16,
          "handleName": "ListOpen",
          "gestureBehaviour": "Instant"
         }
@@ -2539,7 +2539,399 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 20 396 40"
+        "bounds": "0 20 194 40"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "playLfoRetrigTitled",
+    "value": {
+     "version": 2,
+     "actions": [
+      {
+       "version": 1,
+       "onAction": "Mouse Down",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay"
+      },
+      {
+       "version": 1,
+       "onAction": "Enter Pressed",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay"
+      }
+     ],
+     "backgroundData": {
+      "version": 1,
+      "focussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      },
+      "unfocussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      }
+     },
+     "ignoreMousePresses": false,
+     "disableCoarseDataWheel": false,
+     "componentsData": [
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "focus",
+        "type": "Focus",
+        "data": {
+         "version": 1,
+         "backgroundColour": "19ffffff",
+         "outlineColour": "ff19c6e0",
+         "backgroundInset": 2.0,
+         "outlineThickness": 1.0
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "WhenFocussed",
+        "boundsType": "Absolute",
+        "bounds": "0 20 194 40"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Selector face",
+        "type": "Image",
+        "data": {
+         "version": 2,
+         "imageType": "Regular",
+         "colour": "0",
+         "image": "selector_dropdown_194x40_legacy_40.png"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 20 194 40"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Title",
+        "type": "Label",
+        "data": {
+         "version": 1,
+         "textStyle": {
+          "version": 1,
+          "font": {
+           "version": 1,
+           "name": "Titillium Web",
+           "style": "SemiBold",
+           "height": 33.5
+          },
+          "colour": "ffeef1ff",
+          "justification": "horizontallyCentred verticallyCentred",
+          "case": "Original"
+         },
+         "type": "Value",
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "12 20 150 40"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "name",
+        "type": "Label",
+        "data": {
+         "version": 1,
+         "textStyle": {
+          "version": 1,
+          "font": {
+           "version": 1,
+           "name": "Titillium Web",
+           "style": "SemiBold",
+           "height": 15.0
+          },
+          "colour": "ffaab2d8",
+          "justification": "left verticallyCentred",
+          "case": "Upper Case"
+         },
+         "type": "Text",
+         "handleName": "Data",
+         "text": "RETRIG"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 0 194 16"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "list open",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "native_button_hit.png",
+         "offImage": "native_button_hit.png",
+         "buttonId": 15,
+         "numButtonsInGroup": 16,
+         "handleName": "ListOpen",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 20 194 40"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "playLfoRetrigTitled__lfo_retrig",
+    "value": {
+     "version": 2,
+     "actions": [
+      {
+       "version": 1,
+       "onAction": "Mouse Down",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay_lfo_retrig"
+      },
+      {
+       "version": 1,
+       "onAction": "Enter Pressed",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay_lfo_retrig"
+      }
+     ],
+     "backgroundData": {
+      "version": 1,
+      "focussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      },
+      "unfocussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      }
+     },
+     "ignoreMousePresses": false,
+     "disableCoarseDataWheel": false,
+     "componentsData": [
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "focus",
+        "type": "Focus",
+        "data": {
+         "version": 1,
+         "backgroundColour": "19ffffff",
+         "outlineColour": "ff19c6e0",
+         "backgroundInset": 2.0,
+         "outlineThickness": 1.0
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "WhenFocussed",
+        "boundsType": "Absolute",
+        "bounds": "0 20 194 40"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Selector face",
+        "type": "Image",
+        "data": {
+         "version": 2,
+         "imageType": "Regular",
+         "colour": "0",
+         "image": "selector_dropdown_194x40_legacy_40.png"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 20 194 40"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Title",
+        "type": "Label",
+        "data": {
+         "version": 1,
+         "textStyle": {
+          "version": 1,
+          "font": {
+           "version": 1,
+           "name": "Titillium Web",
+           "style": "SemiBold",
+           "height": 33.5
+          },
+          "colour": "ffeef1ff",
+          "justification": "horizontallyCentred verticallyCentred",
+          "case": "Original"
+         },
+         "type": "Value",
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "12 20 150 40"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "name",
+        "type": "Label",
+        "data": {
+         "version": 1,
+         "textStyle": {
+          "version": 1,
+          "font": {
+           "version": 1,
+           "name": "Titillium Web",
+           "style": "SemiBold",
+           "height": 15.0
+          },
+          "colour": "ffaab2d8",
+          "justification": "left verticallyCentred",
+          "case": "Upper Case"
+         },
+         "type": "Text",
+         "handleName": "Data",
+         "text": "RETRIG"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 0 194 16"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "list open",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "native_button_hit.png",
+         "offImage": "native_button_hit.png",
+         "buttonId": 15,
+         "numButtonsInGroup": 16,
+         "handleName": "ListOpen",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 20 194 40"
        }
       }
      ]
@@ -2693,7 +3085,7 @@
          "onImage": "native_button_hit.png",
          "offImage": "native_button_hit.png",
          "buttonId": 13,
-         "numButtonsInGroup": 15,
+         "numButtonsInGroup": 16,
          "handleName": "ListOpen",
          "gestureBehaviour": "Instant"
         }
@@ -2862,7 +3254,7 @@
          "onImage": "native_button_hit.png",
          "offImage": "native_button_hit.png",
          "buttonId": 13,
-         "numButtonsInGroup": 15,
+         "numButtonsInGroup": 16,
          "handleName": "ListOpen",
          "gestureBehaviour": "Instant"
         }
@@ -3031,7 +3423,7 @@
          "onImage": "native_button_hit.png",
          "offImage": "native_button_hit.png",
          "buttonId": 14,
-         "numButtonsInGroup": 15,
+         "numButtonsInGroup": 16,
          "handleName": "ListOpen",
          "gestureBehaviour": "Instant"
         }
@@ -3200,7 +3592,7 @@
          "onImage": "native_button_hit.png",
          "offImage": "native_button_hit.png",
          "buttonId": 14,
-         "numButtonsInGroup": 15,
+         "numButtonsInGroup": 16,
          "handleName": "ListOpen",
          "gestureBehaviour": "Instant"
         }
@@ -3369,7 +3761,7 @@
          "onImage": "native_button_hit.png",
          "offImage": "native_button_hit.png",
          "buttonId": 5,
-         "numButtonsInGroup": 15,
+         "numButtonsInGroup": 16,
          "handleName": "ListOpen",
          "gestureBehaviour": "Instant"
         }
@@ -3538,7 +3930,7 @@
          "onImage": "native_button_hit.png",
          "offImage": "native_button_hit.png",
          "buttonId": 5,
-         "numButtonsInGroup": 15,
+         "numButtonsInGroup": 16,
          "handleName": "ListOpen",
          "gestureBehaviour": "Instant"
         }
@@ -6576,7 +6968,7 @@
          "onImage": "native_button_hit.png",
          "offImage": "native_button_hit.png",
          "buttonId": 12,
-         "numButtonsInGroup": 15,
+         "numButtonsInGroup": 16,
          "handleName": "ListOpen",
          "gestureBehaviour": "Instant"
         }

@@ -118,7 +118,8 @@ public:
         // 9, 11 and 12 are retired (former Osc TYPE, Sub wave and Sub octave); later codes keep their radio buttonId numbers.
         PlayLfoStyle = 13,
         PlayLfoSync = 14,
-        kLastPlayCode = PlayLfoSync
+        PlayLfoRetrig = 15,
+        kLastPlayCode = PlayLfoRetrig
     };
     static constexpr int kLfoChooseRows = 14, kLfoStandardRows = 10, kOscSelectRows = 5, kEnvSelectRows = 6;
 
@@ -142,6 +143,7 @@ public:
             case PlayOscRoute: return "ROUTE";
             case PlayLfoStyle: return "LFO STYLE";
             case PlayLfoSync: return "LFO SYNC";
+            case PlayLfoRetrig: return "LFO RETRIG";
             default: return "";
         }
     }
