@@ -114,6 +114,31 @@ public:
         // ---- oscillator: the picture of the display rectangle of the overlay oscillator UI (osc_display.h: the cycle of a wavetable, the overview of a sample, multisample or granular oscillator, the
         // spectrum of a spectral one, the noise colour, the sub oscillator's waveform, the live read-outs)
         changed = osd_.update (inst, sel_[0], in.targets, live, in.nowMs, counters_) || changed;
+        // ---- Play compact native PAN / LEVEL modulated deflection & live marker
+        {
+            namespace po = nativeui::playoscui;
+            const bool compact = osc_ != nullptr && osc_->isMain();
+            const int panParam = compact ? osc_->compactFieldParam (po::Pan) : -1;
+            const int lvlParam = compact ? osc_->compactFieldParam (po::Level) : -1;
+            const bool panOn = panParam >= 0;
+            const bool lvlOn = lvlParam >= 0;
+            const float panBase = panOn ? inst.param (panParam) : 0.0f;
+            const float lvlBase = lvlOn ? inst.param (lvlParam) : 0.0f;
+            const float panLive = panBase;
+            const float lvlLive = lvlBase;
+            if (panOn != panActive_ || lvlOn != lvlActive_
+                || std::fabs (panBase - panBase_) > 1e-4f || std::fabs (panLive - panLive_) > 1e-4f
+                || std::fabs (lvlBase - lvlBase_) > 1e-4f || std::fabs (lvlLive - lvlLive_) > 1e-4f)
+            {
+                panActive_ = panOn;
+                lvlActive_ = lvlOn;
+                panBase_ = panBase;
+                panLive_ = panLive;
+                lvlBase_ = lvlBase;
+                lvlLive_ = lvlLive;
+                changed = true;
+            }
+        }
         // ---- envelope: the curve (cheap) and the dot
         {
             const bool data = group_[1]->read (inst) || bpm != envBpm_;
@@ -784,8 +809,36 @@ private:
         else
             sb.clipOff();
         osc_->drawOnDisplay (sb);
+        if (osc_->isMain())
+            drawCompactPanLevelLive (sb);
         if (osc_->isMain() && env_ && lfo_)
             nativeEnvLfo_.drawApertures (sb, *env_, *lfo_);
+    }
+
+    /** Draws only the real modulated deflection arc and live marker over the Play compact native PAN / LEVEL 56x56 knobs (no static dial chrome). */
+    void drawCompactPanLevelLive (gpu::SceneBuilder& sb) const
+    {
+        constexpr float kPi = 3.14159265358979323846f;
+        constexpr float kStart = 0.75f * kPi;
+        constexpr float kSweep = 1.5f * kPi;
+        constexpr float kRadius = 25.5f;
+        constexpr float kArcWidth = 2.5f;
+        constexpr float kCy = static_cast<float> (play::kTabY + 524 + 19 + 28);   // TUI.json: y=524, knob y=19, h=56 -> 681
+        const auto drawDial = [&] (float cx, bool active, float base, float live)
+        {
+            if (! active || std::fabs (live - base) <= 0.002f)
+                return;
+            const float aBase = kStart + std::clamp (base, 0.0f, 1.0f) * kSweep;
+            const float aLive = kStart + std::clamp (live, 0.0f, 1.0f) * kSweep;
+            const float a0 = std::min (aBase, aLive);
+            const float a1 = std::max (aBase, aLive);
+            const uint32_t arcCol = live >= base ? 0x19c6e0d8u : 0xf2705ad8u;
+            sb.style (0.8f, true);
+            sb.arc (cx, kCy, kRadius, a0, a1, kArcWidth, arcCol);
+            sb.disc (cx + std::cos (aLive) * kRadius, kCy + std::sin (aLive) * kRadius, 2.5f, 0xffffffffu);
+        };
+        drawDial (static_cast<float> (14 + 2 + 28), panActive_, panBase_, panLive_);     // TUI.json: x=14, knob x=2, w=56 -> 44
+        drawDial (static_cast<float> (222 + 2 + 28), lvlActive_, lvlBase_, lvlLive_);   // TUI.json: x=222, knob x=2, w=56 -> 252
     }
 
     /** The Env and LFO panels: the live graphs only (env_ui.h, lfo_ui.h); the frames, the ground and the titles are native cells of the Play skin. */
@@ -833,6 +886,8 @@ private:
     int edgeX_ = 1280;   // the key (ViewInput::panelEdgeX)
     float lastSources_[kSourceSlots] = {};
     synthyboy::EnvDisplay::Geometry envGeom_;
+    bool panActive_ = false, lvlActive_ = false;
+    float panBase_ = 0.0f, panLive_ = 0.0f, lvlBase_ = 0.0f, lvlLive_ = 0.0f;
     int envDotPx_ = -1, lfoCursorPx_ = -1;
     double envDotX_ = 0.0;
     float lfoCursorX_ = -1.0f;
