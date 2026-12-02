@@ -627,7 +627,7 @@ TITLED_SELECTOR_SIZE = (
 
 def build_titled_selector(
     template,
-    popup="fx editor choice menu",
+    popup=None,
     slot=TITLED_SELECTOR_SIZE,
     skins_dir=None,
     *,
@@ -646,7 +646,7 @@ def build_titled_selector(
 
     Args:
         template: Base template dictionary or None.
-        popup: Choice overlay / drawer name (default: 'fx editor choice menu').
+        popup: Optional choice overlay / drawer name (default: None, uses ListOpen button).
         slot: Total outer (width, height) bounding box (default: (control.width, height.high + active_text.default.height) = (202, 80)).
         skins_dir: Path to directory for generated skin assets.
         title: Handle name for the value/selection parameter (default: 'Data').
@@ -748,6 +748,23 @@ def build_titled_selector(
         title_component["componentData"]["data"]["text"] = title_text
 
     definition["componentsData"].append(title_component)
+    if popup is None:
+        definition["actions"] = []
+        if skins_dir is not None:
+            write_transparent_hit(Path(skins_dir))
+        definition["componentsData"].append({
+            "version": 2,
+            "componentData": {
+                "version": 1, "name": "list open", "type": "Button",
+                "data": {
+                    "version": 2, "onImage": TRANSPARENT_HIT, "offImage": TRANSPARENT_HIT,
+                    "buttonId": 1, "numButtonsInGroup": 2, "handleName": "ListOpen", "gestureBehaviour": "Instant",
+                },
+            },
+            "handle remapping": {"version": 1, "map": []},
+            "bounds": {"version": 1, "acceptsHWFocus": "Yes", "showWhenDataModelInvalid": "Hide",
+                       "whenVisible": "Always", "boundsType": "Absolute", "bounds": f"0 {title_h} {width} {child_h}"},
+        })
     return definition
 
 

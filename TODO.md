@@ -102,7 +102,6 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 - [ ] T-061 Skin generator 2026-11-30 follow-up: delete dead 196 px `compactNativeSmooth*` (`skin/defs_common.json:498,644`) and stray `ffa3a3a3` (`766`), formalize `fx_dial_pill.slot_kinds` proof from `native_fx_cells.h`, and XL-verify `play_sub_pan_*` & reverb tile icon.
 - [ ] T-062 Complete remaining 2026-11-27 review SHOULD FIX items: remove dead `SYNTHYBOY_CONTROL_LOOK=flat` branches (`components/style.py:44-46`), migrate `modNative_toggle_*`, align `button.py:279-280` `text_face` vs `tune.py:92-96`, fix `selector.py:1346` `dropdown_look`, remove 4 orphan PNGs in `components/native/meter/img/`, and add 36/48/56 px & inactive variants to `level`/`pan` `catalog.json:15-89`.
-- [ ] T-063 Replace remaining `popup="fx editor choice menu"` default in `components/native/selector/selector.py:630` with `ListOpen` variant & catalog entry.
 - [ ] T-064 Finish Mod matrix header lines/slot borders (`skin/defs_mod.json:567`), `lfoModulations` row name clipping, and verify Mod/Osc/LFO native replacements on Key 61 + XL (`drawNativeDetail` & `oscNoteMask` done).
 - [ ] T-065 Convert Filter point editor toolbar (`filterNativePzToolbar`, `skin/defs_filter.json:157`) into a shared generator under `components/` (`nativeModulationEditor` already shared).
 - [ ] T-066 Move remaining static frames, panels, labels & Q-numbers across Filter/Mod/Osc into native skin and verify single input path on Play.
