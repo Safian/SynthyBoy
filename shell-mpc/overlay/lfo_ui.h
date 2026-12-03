@@ -485,7 +485,10 @@ public:
         adoptSelection (inst);
         const int sync = paramOf ("sync");
         syncMode_ = ui::lfo::syncModeOf (static_cast<int> (std::lround (inst.param (sync))));
+        const int modeP = paramOf ("sync_type");
+        syncType_ = modeP >= 0 ? static_cast<int> (std::lround (inst.param (modeP))) : 0;
     }
+    bool freeRun() const noexcept { return ! random() && syncType_ == 1; }
 
     int compactNativeTarget (int field) const noexcept
     {
@@ -845,9 +848,10 @@ private:
             case n::kRate: return ! key && ! beats;
             case n::kDivision: return beats;
             case n::kTranspose: case n::kTune: return key;
-            case n::kShape: case n::kSmooth: case n::kSmoothTime: case n::kRise: case n::kMode:
+            case n::kShape: case n::kSmooth: case n::kSmoothTime: case n::kMode:
             case n::kPhase: case n::kDelay: case n::kHost: case n::kDirection: case n::kSwing:
             case n::kStereo: case n::kMono: return ! random();
+            case n::kRise: return ! random() && ! freeRun();
             case n::kStyle: case n::kRandomMode: case n::kRandomStereo: return random();
             default: return true;
         }
@@ -869,7 +873,8 @@ private:
             return false;
         }
         const int target = nativeTargets_[field];
-        if (target < 0 || (field == n::kSmoothTime && inst.param (nativeTargets_[n::kSmooth]) < 0.5f))
+        if (target < 0 || (field == n::kSmoothTime && inst.param (nativeTargets_[n::kSmooth]) < 0.5f)
+            || (field == n::kRise && freeRun()))
             return false;
         const auto& info = uibind::info (target);
         const float plain = synthyboy::constrainValue (info, synthyboy::fromNormalised (info, value));
@@ -1154,7 +1159,7 @@ private:
     {
         switch (id)
         {
-            case kRate: return "RATE"; case kRise: return "RISE"; case kSmoothTime: return "SMOOTH"; case kPhase: return "PHASE"; case kDelay: return "DELAY";
+            case kRate: return "RATE"; case kRise: return "FADE IN"; case kSmoothTime: return "SMOOTH"; case kPhase: return "PHASE"; case kDelay: return "DELAY";
             case kSwing: return "SWING"; case kStereo: return "STEREO"; case kKeyTranspose: return "TRANSPOSE"; case kKeyTune: return "TUNE";
             default: return "MODULATIONS";
         }
@@ -1342,8 +1347,13 @@ private:
             if (hz > 0.0)
             {
                 const double period = 1.0 / hz;
-                d.delayShare = static_cast<float> (std::min (4.0, static_cast<double> (v.param (paramOf ("delay"))) * 0.001 / period));
-                d.riseShare = static_cast<float> (std::min (4.0, static_cast<double> (v.param (paramOf ("fade_in"))) * 0.001 / period));
+                d.delayShare = freeRun() ? 0.0f : static_cast<float> (std::min (4.0, static_cast<double> (v.param (paramOf ("delay"))) * 0.001 / period));
+                d.riseShare = freeRun() ? 0.0f : static_cast<float> (std::min (4.0, static_cast<double> (v.param (paramOf ("fade_in"))) * 0.001 / period));
+            }
+            else
+            {
+                d.delayShare = 0.0f;
+                d.riseShare = 0.0f;
             }
             d.gridX = d.gridY = 0;
             // the cursors: one per sounding voice (the mono LFO has one), the first at the value the LFO really gives now
@@ -3080,7 +3090,7 @@ private:
         const int pick = page_ ? kPagePicker : kPicker;
         if (! random())
         {
-            next ("Rate", 0, pick, keyActive_ ? -1 : kMemberRate, kRise, kSmoothTime);
+            next ("Rate", 0, pick, keyActive_ ? -1 : kMemberRate, freeRun() ? -1 : kRise, kSmoothTime);
             const bool smoothFirst = ui::QGroup::wideDevice() || page_;   // next knob on the XL after the time dial, adjacent in standalone page mode
             if (smoothFirst)
                 next ("Smooth", -1, kSmoothPick);
@@ -3126,6 +3136,8 @@ private:
             return syncMode_ == ui::lfo::SyncMode::Bpm ? paramOf ("division") : paramOf ("rate");   // the rate is the division in the BPM sync
         if (id == kMemberSync)
             return paramOf ("sync");   // the HZ / BPM / KEY row is the member: a knob step moves the selection (the sync values: Free, Tempo, dotted, triplet, Key follow)
+        if (id == kRise && freeRun())
+            return -1;
         if (id < 0)
             return -1;
         for (const Item& it : items_)
@@ -3138,11 +3150,9 @@ public:
     void compactTargets (int* t) const noexcept
     {
         t[0] = paramOfMember (random() ? kStyle : kShape);
-        t[1] = paramOfMember (kMemberRate);
-        t[2] = paramOfMember (random() ? kSync : kRise);
-        t[3] = paramOfMember (random() ? kStereoToggle : kSmoothTime);
-        if (compactNativeKey_)
-            t[1] = -1;
+        t[1] = paramOfMember (random() ? kModeList : kMode);
+        t[2] = compactNativeKey_ ? -1 : paramOfMember (kMemberRate);
+        t[3] = (random() || freeRun()) ? -1 : paramOfMember (kRise);
     }
 private:
     /** The groups of the page in reading order, published to the sixteen Q slots (q_publish.h): the compact view has RATE (RANDOM); the full screen its blocks (RATE, TIMING, MOTION, KEY when it is there, SHAPE; RANDOM,
