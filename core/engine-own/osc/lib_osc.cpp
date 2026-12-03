@@ -146,28 +146,119 @@ LibOsc::~LibOsc() = default;
 LibOsc::LibOsc (LibOsc&&) noexcept = default;
 LibOsc& LibOsc::operator= (LibOsc&&) noexcept = default;
 
-void LibOsc::prepare (double sampleRate)
+LibOsc::TypePayload LibOsc::makeTypePayload (double sampleRate, int maxUnison, int type)
+{
+    TypePayload p;
+    p.type = type;
+    const int cappedU = std::clamp (maxUnison, 1, kMaxU);
+    if (type == kOscTypeSample)
+    {
+        p.sampleVoices.assign (static_cast<size_t> (cappedU), sampleosc::SampleVoice());
+        for (auto& v : p.sampleVoices)
+            v.prepare (sampleRate, 64);
+    }
+    else if (type == kOscTypeGranular)
+    {
+        p.grainVoices.assign (static_cast<size_t> (cappedU), granular::GranularVoice());
+        for (auto& v : p.grainVoices)
+            v.prepare (sampleRate);
+    }
+    else if (type == kOscTypeSpectral)
+    {
+        p.specVoices.assign (static_cast<size_t> (std::min (kSpecU, cappedU)), spectral::SpectralVoice());
+        for (auto& v : p.specVoices)
+            v.prepare (sampleRate);
+        p.filterGain.assign (spectral::kBins, 1.0f);
+        p.ring.assign (3 * 2048, 0.0f);
+        p.extMag.assign (3 * spectral::kBins, 0.0f);
+    }
+    else if (type == kOscTypeMultisample)
+    {
+        p.layers.resize (static_cast<size_t> (kSlots * cappedU));
+        for (auto& l : p.layers)
+            l.voice.prepare (sampleRate);
+    }
+    return p;
+}
+
+void LibOsc::adoptTypePayload (TypePayload&& p) noexcept
+{
+    const uint8_t bit = typeBit (p.type);
+    if (bit == 0)
+        return;
+    if (p.type == kOscTypeSample)
+    {
+        if (sampleVoices.empty())
+            sampleVoices = std::move (p.sampleVoices);
+    }
+    else if (p.type == kOscTypeGranular)
+    {
+        if (grainVoices.empty())
+            grainVoices = std::move (p.grainVoices);
+    }
+    else if (p.type == kOscTypeSpectral)
+    {
+        if (specVoices.empty())
+            specVoices = std::move (p.specVoices);
+        if (filterGain.empty())
+            filterGain = std::move (p.filterGain);
+        if (ring.empty())
+            ring = std::move (p.ring);
+        if (extMag.empty())
+            extMag = std::move (p.extMag);
+    }
+    else if (p.type == kOscTypeMultisample)
+    {
+        if (layers.empty())
+            layers = std::move (p.layers);
+    }
+    preparedTypes_ = static_cast<uint8_t> (preparedTypes_ | bit);
+}
+
+void LibOsc::prepareTypes (uint8_t typesMask)
+{
+    for (int type = kOscTypeSample; type <= kOscTypeMultisample; ++type)
+    {
+        if ((typesMask & typeBit (type)) == 0)
+            continue;
+        const bool already = hasType (type);
+        if (already)
+        {
+            if (type == kOscTypeSample)
+                for (auto& v : sampleVoices)
+                    v.prepare (sr, 64);
+            else if (type == kOscTypeGranular)
+                for (auto& v : grainVoices)
+                    v.prepare (sr);
+            else if (type == kOscTypeSpectral)
+                for (auto& v : specVoices)
+                    v.prepare (sr);
+            else if (type == kOscTypeMultisample)
+                for (auto& l : layers)
+                    l.voice.prepare (sr);
+            continue;
+        }
+        adoptTypePayload (makeTypePayload (sr, maxUnison_, type));
+    }
+}
+
+void LibOsc::prepare (double sampleRate, int maxUnison, uint8_t typesMask)
 {
     sr = sampleRate;
+    const int cappedU = std::clamp (maxUnison, 1, kMaxU);
+    if (cappedU != maxUnison_)
+    {
+        sampleVoices.clear();
+        grainVoices.clear();
+        specVoices.clear();
+        layers.clear();
+        preparedTypes_ = 0;
+        maxUnison_ = cappedU;
+    }
     spectralGain_ = kSpectralGain * std::pow (static_cast<float> (sr / 48000.0), 1.457f);
-    sampleVoices.assign (kMaxU, sampleosc::SampleVoice());
-    grainVoices.assign (kMaxU, granular::GranularVoice());
-    specVoices.assign (kSpecU, spectral::SpectralVoice());
-    layers.clear();
-    layers.resize (static_cast<size_t> (kSlots * kMaxU));
-    for (auto& v : sampleVoices)
-        v.prepare (sampleRate, 64);
-    for (auto& v : grainVoices)
-        v.prepare (sampleRate);
-    for (auto& v : specVoices)
-        v.prepare (sampleRate);
-    for (auto& l : layers)
-        l.voice.prepare (sampleRate);
-    filterGain.assign (spectral::kBins, 1.0f);
+    prepareTypes (static_cast<uint8_t> (typesMask | preparedTypes_));
 
     fadeTotal = std::max (1, static_cast<int> (0.010 * sampleRate));
-    ring.assign (3 * 2048, 0.0f);
-    extMag.assign (3 * (spectral::kBins), 0.0f);
     ringPos = 0;
     for (int e = 0; e < 3; ++e)
     {
@@ -413,7 +504,7 @@ void LibOsc::update (const OscTick& t, const LibParams& p, const ContentSet* con
     else if (lp.bendTrack && !sliced)
         semis += lp.noteSemis - lp.noteRaw;
     // ---- unison
-    const int maxU = type == kOscTypeSpectral ? kSpecU : kMaxU;
+    const int maxU = std::min (maxUnison_, type == kOscTypeSpectral ? kSpecU : kMaxU);
     U = std::clamp (tick.voices, 1, maxU);
     if (! cache_.pan || ! (tick.pan == cache_.panIn) || ! (tick.panRight == cache_.panRightIn) || legacyCaches())
     {
@@ -645,7 +736,7 @@ void LibOsc::update (const OscTick& t, const LibParams& p, const ContentSet* con
             s.external[e] = nullptr;
         const float* hann = extHannWindow();
         for (int k = 0; k < 2; ++k)
-            if (s.warpType[k] >= 0 && spectral::isExternalWarp (s.warpType[k]))
+            if (s.warpType[k] >= 0 && spectral::isExternalWarp (s.warpType[k]) && ! extMag.empty() && ! ring.empty())
             {
                 const int e = spectral::externalSource (s.warpType[k]);
                 if (e < 0 || e >= 3)
@@ -685,7 +776,7 @@ void LibOsc::update (const OscTick& t, const LibParams& p, const ContentSet* con
                     fwt = heldFlt_;
             }
         }
-        if (fwt != nullptr)
+        if (fwt != nullptr && ! filterGain.empty())
         {
             const float pos = std::round (clamp01 (v[lk_fltFrame] * 0.01f) * static_cast<float> (std::max (fwt->numFrames() - 1, 0)) * 256.0f) / 256.0f;
             if (pos != lastFltPos || fltTableChoice != lastFltTable || cut != lastCut || mix != lastMix || lastFilterOsc != -2 - oscIndex)
@@ -695,6 +786,7 @@ void LibOsc::update (const OscTick& t, const LibParams& p, const ContentSet* con
                 const int16_t* a = fwt->cycle (kp.a, 0);
                 const int16_t* b = (fwt->numKeys() > 1 && kp.w > 0.0f) ? fwt->cycle (kp.a + 1, 0) : nullptr;
                 const float invScale = 0.125f * sc;
+                float fltX[257], fltY[257];
                 for (int j = 0; j < 257; ++j)
                 {
                     float sum = 0.0f;
@@ -717,7 +809,7 @@ void LibOsc::update (const OscTick& t, const LibParams& p, const ContentSet* con
             }
             s.filterGain = filterGain.data();
         }
-        else if (content != nullptr && oscIndex >= 0 && oscIndex < 4 && !content->specFilterX[oscIndex].empty() && haveSample)
+        else if (content != nullptr && oscIndex >= 0 && oscIndex < 4 && !content->specFilterX[oscIndex].empty() && haveSample && ! filterGain.empty())
         {
             const std::vector<float>& fx = content->specFilterX[oscIndex];
             if (cut != lastCut || mix != lastMix || lastFilterOsc != oscIndex)
@@ -751,12 +843,13 @@ void LibOsc::update (const OscTick& t, const LibParams& p, const ContentSet* con
         SB_SECTION (sections::libNoteStart);
         startPendingSpectral();   // the voices of the note that did not fit the start budget ask again, once per control period
     }
-    if (type == kOscTypeSample)
+    if (type == kOscTypeSample && ! sampleVoices.empty())
     {
         auto sp = sparams;
         if (loopExited_)
             sp.loopMode = sampleosc::LoopMode::none;
-        for (int u = 0; u < U; ++u)
+        const int lim = std::min (U, static_cast<int> (sampleVoices.size()));
+        for (int u = 0; u < lim; ++u)
         {
             sampleosc::SampleVoice& sv = sampleVoices[static_cast<size_t> (u)];
             sv.setParams (sp);
@@ -812,10 +905,11 @@ void LibOsc::beginType (int type) noexcept
         float f = phase + rp * r0 + clamp01 (v[lk_sUniStart] * 0.01f) * ru + clamp01 (v[lk_sUniSpan] * 0.01f) * tu;
         return f - std::floor (f);
     };
-    if (type == kOscTypeSample && haveSample)
+    if (type == kOscTypeSample && haveSample && ! sampleVoices.empty())
     {
         (void) smp;
-        for (int u = 0; u < U; ++u)
+        const int lim = std::min (U, static_cast<int> (sampleVoices.size()));
+        for (int u = 0; u < lim; ++u)
         {
             sampleosc::SampleVoice& sv = sampleVoices[static_cast<size_t> (u)];
             sv.reset();
@@ -823,12 +917,13 @@ void LibOsc::beginType (int type) noexcept
             sv.seekFraction (startFraction (u));
         }
     }
-    else if (type == kOscTypeGranular && haveSample)
+    else if (type == kOscTypeGranular && haveSample && ! grainVoices.empty())
     {
         const int pattern = static_cast<int>(v[lk_gSpawnPattern] + 0.5f);
-        for (int u = 0; u < U; ++u)
+        const int lim = std::min (U, static_cast<int> (grainVoices.size()));
+        for (int u = 0; u < lim; ++u)
         {
-            const float f = static_cast<float> (u) / static_cast<float> (U);
+            const float f = static_cast<float> (u) / static_cast<float> (lim);
             float spawn = 0.0f;
             if (pattern == 1)
                 spawn = f;
@@ -842,10 +937,10 @@ void LibOsc::beginType (int type) noexcept
                                                          v[lk_gJumpStart] >= 0.5f, startFraction (u));
         }
     }
-    else if (type == kOscTypeSpectral && haveSample && smp->analysis.valid() && lp.scratch != nullptr)
+    else if (type == kOscTypeSpectral && haveSample && smp->analysis.valid() && lp.scratch != nullptr && ! specVoices.empty())
     {
         // the start positions are drawn now, in unison order, whenever a voice may start: the draws do not depend on how long a voice waits for the start ledger
-        const int n = std::min (U, kSpecU);
+        const int n = std::min (U, static_cast<int> (specVoices.size()));
         for (int u = 0; u < n; ++u)
         {
             specVoices[static_cast<size_t> (u)].reset();
@@ -855,7 +950,7 @@ void LibOsc::beginType (int type) noexcept
         specReleasePending_ = false;
         startPendingSpectral();
     }
-    else if (type == kOscTypeMultisample && cs != nullptr && cs->instrument[oi] != nullptr)
+    else if (type == kOscTypeMultisample && cs != nullptr && cs->instrument[oi] != nullptr && ! layers.empty())
     {
         const multisample::Instrument& inst = *cs->instrument[oi];
         for (auto& l : layers)
@@ -890,13 +985,14 @@ void LibOsc::beginType (int type) noexcept
             }
             seq = ++*lp.chokeCounter;
         }
+        const int lim = std::min (U, maxUnison_);
         for (int h = 0; h < numHeld; ++h)
         {
             heldZones[h] = zones[h];
-            layerCount[h] = U;
-            for (int u = 0; u < U; ++u)
-                layers[static_cast<size_t> (h * kMaxU + u)].voice.noteOn (inst, zones[h], lp.key, noteVelocity127, over ? &env : nullptr, velTrack, seq,
-                                                                          static_cast<sampleosc::QualityTier> (std::clamp (lp.quality, 0, 2)));
+            layerCount[h] = lim;
+            for (int u = 0; u < lim; ++u)
+                layers[static_cast<size_t> (h * maxUnison_ + u)].voice.noteOn (inst, zones[h], lp.key, noteVelocity127, over ? &env : nullptr, velTrack, seq,
+                                                                               static_cast<sampleosc::QualityTier> (std::clamp (lp.quality, 0, 2)));
         }
     }
 }
@@ -905,13 +1001,13 @@ void LibOsc::startPendingSpectral() noexcept
 {
     const ContentSet* cs = boundSet;
     const ContentSet::Sample* smp = cs != nullptr && oscIdx >= 0 && oscIdx < 4 ? &cs->sample[oscIdx] : nullptr;
-    if (smp == nullptr || !smp->valid || !smp->analysis.valid() || lp.scratch == nullptr)
+    if (smp == nullptr || !smp->valid || !smp->analysis.valid() || lp.scratch == nullptr || specVoices.empty())
     {
         specPending_ = 0;
         specReleasePending_ = false;
         return;
     }
-    const int n = std::min (U, kSpecU);
+    const int n = std::min (U, static_cast<int> (specVoices.size()));
     specPending_ = static_cast<uint8_t> (specPending_ & ((1u << n) - 1u));   // (the unison voices that are no longer rendered do not start)
     bool smears = false;
     for (int w = 0; w < 2; ++w)
@@ -956,7 +1052,7 @@ void LibOsc::noteOff (bool loopExit) noexcept
             v.releaseLoop();
     if (specPending_ != 0 && (loopExit || specParams.loopMode == sampleosc::LoopMode::tailed))
         specReleasePending_ = true;   // a voice that has not started has nothing to release yet: it is released when it starts
-    if (cur == kOscTypeMultisample && boundSet != nullptr && oscIdx >= 0 && oscIdx < 4 && boundSet->instrument[oscIdx] != nullptr)
+    if (cur == kOscTypeMultisample && ! layers.empty() && boundSet != nullptr && oscIdx >= 0 && oscIdx < 4 && boundSet->instrument[oscIdx] != nullptr)
     {
         const multisample::Instrument& inst = *boundSet->instrument[oscIdx];
         for (auto& l : layers)
@@ -965,10 +1061,11 @@ void LibOsc::noteOff (bool loopExit) noexcept
         int zones[multisample::kMaxLayers];
         const int n = inst.selectReleaseZones (lp.key, noteVelocity127, rng.uni(), lp.serial, lp.switchKey >= 0 ? lp.switchKey : inst.switchDefault(), zones,
                                                multisample::kMaxLayers);
+        const int lim = std::min (U, maxUnison_);
         for (int h = 0; h < n; ++h)
-            for (int u = 0; u < U; ++u)
-                layers[static_cast<size_t> ((multisample::kMaxLayers + h) * kMaxU + u)].voice.noteOn (inst, zones[h], lp.key, noteVelocity127, nullptr, -1.0f, lp.chokeCounter != nullptr ? ++*lp.chokeCounter : lp.serial,
-                                                                                                   static_cast<sampleosc::QualityTier> (std::clamp (lp.quality, 0, 2)));
+            for (int u = 0; u < lim; ++u)
+                layers[static_cast<size_t> ((multisample::kMaxLayers + h) * maxUnison_ + u)].voice.noteOn (inst, zones[h], lp.key, noteVelocity127, nullptr, -1.0f, lp.chokeCounter != nullptr ? ++*lp.chokeCounter : lp.serial,
+                                                                                                         static_cast<sampleosc::QualityTier> (std::clamp (lp.quality, 0, 2)));
     }
 }
 
@@ -1066,9 +1163,10 @@ void LibOsc::renderType (int type, int t0, int n, float* L, float* R, const floa
     };
     const bool anyPost = tick.warp[0] != 0 || tick.warp[1] != 0;
  float a[kControlPeriod], b[kControlPeriod];
-    if (type == kOscTypeSample)
+    if (type == kOscTypeSample && ! sampleVoices.empty())
     {
-        for (int u = 0; u < U; ++u)
+        const int lim = std::min (U, static_cast<int> (sampleVoices.size()));
+        for (int u = 0; u < lim; ++u)
         {
             sampleosc::SampleVoice& sv = sampleVoices[static_cast<size_t> (u)];
             if (!sv.isActive())
@@ -1098,9 +1196,10 @@ void LibOsc::renderType (int type, int t0, int n, float* L, float* R, const floa
             }
         }
     }
-    else if (type == kOscTypeGranular)
+    else if (type == kOscTypeGranular && ! grainVoices.empty())
     {
-        for (int u = 0; u < U; ++u)
+        const int lim = std::min (U, static_cast<int> (grainVoices.size()));
+        for (int u = 0; u < lim; ++u)
         {
             granular::GranularVoice& gv = grainVoices[static_cast<size_t> (u)];
             if (!gv.isActive())
@@ -1126,9 +1225,10 @@ void LibOsc::renderType (int type, int t0, int n, float* L, float* R, const floa
             }
         }
     }
-    else if (type == kOscTypeSpectral)
+    else if (type == kOscTypeSpectral && ! specVoices.empty())
     {
-        for (int u = 0; u < U && u < kSpecU; ++u)
+        const int lim = std::min (U, static_cast<int> (specVoices.size()));
+        for (int u = 0; u < lim; ++u)
         {
             spectral::SpectralVoice& sv = specVoices[static_cast<size_t> (u)];
             if (!sv.isActive() || specParams.scratch == nullptr)
@@ -1141,16 +1241,17 @@ void LibOsc::renderType (int type, int t0, int n, float* L, float* R, const floa
             mixLane (R, b, uni[u].gPrevR, uni[u].gR, t0, n, invP);
         }
     }
-    else if (type == kOscTypeMultisample && boundSet != nullptr && oscIdx >= 0 && oscIdx < 4 && boundSet->instrument[oscIdx] != nullptr)
+    else if (type == kOscTypeMultisample && ! layers.empty() && boundSet != nullptr && oscIdx >= 0 && oscIdx < 4 && boundSet->instrument[oscIdx] != nullptr)
     {
         const multisample::Instrument& inst = *boundSet->instrument[oscIdx];
-        for (int u = 0; u < U; ++u)
+        const int lim = std::min (U, maxUnison_);
+        for (int u = 0; u < lim; ++u)
         {
             float vL[kControlPeriod] = {}, vR[kControlPeriod] = {};
             bool any = false;
             for (int slot = 0; slot < kSlots; ++slot)
             {
-                Layer& l = layers[static_cast<size_t> (slot * kMaxU + u)];
+                Layer& l = layers[static_cast<size_t> (slot * maxUnison_ + u)];
                 if (!l.voice.isActive())
                     continue;
                 const int zi = l.voice.zoneIndex();
@@ -1185,7 +1286,7 @@ void LibOsc::render (int t0, int n, float* L, float* R, const float* const* cros
             if (wt >= kFirstSpectralWarp && wt <= kLastSpectralWarp && spectral::isExternalWarp (wt - kFirstSpectralWarp))
                 needExt = true;
         }
-        if (needExt)
+        if (needExt && ! ring.empty())
         {
             const int first = std::min (n, 2048 - ringPos);
             const int second = n - first;

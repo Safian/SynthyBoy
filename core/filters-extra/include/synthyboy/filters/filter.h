@@ -3,7 +3,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
 
+#include <cstddef>
 #include <memory>
+#include <vector>
 
 #include "synthyboy/filters/filter_types.h"
 
@@ -31,6 +33,18 @@ struct FilterParams
 
 class FilterImpl;
 
+/** Prebuilt delay arena for Filter::adoptDelayArena (built off the audio thread). */
+struct DelayArenaData
+{
+    std::vector<float> buf;
+    double sampleRate = 44100.0;
+    size_t combLen = 0;
+    size_t diffLen[8] = {};
+    size_t revLen[4] = {};
+    size_t ap0Len = 0, ap1Len = 0;
+    size_t groupLen[3] = {};
+};
+
 /**
  * Real-time safe classic wavetable synth filter instance.
  *
@@ -53,6 +67,12 @@ public:
      * Allowed to allocate memory. Safe across sample rates [22050.0, 192000.0].
      */
     void prepare (double sampleRate);
+    void prepare (double sampleRate, bool allocDelays);
+    static bool needsDelays (int type) noexcept;
+    static DelayArenaData makeDelayArena (double sampleRate);
+    void prepareDelays();
+    void adoptDelayArena (DelayArenaData&& arena) noexcept;
+    bool hasDelays() const noexcept;
 
     /** Silences state buffers and resets smoothing filters to current parameter targets. */
     void reset() noexcept;

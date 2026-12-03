@@ -72,7 +72,7 @@ public:
     {
         float k = 0.0f, dIn = 0.0f, post = 1.0f, g = 0.0f, amount = 0.0f, gh = 0.0f, gf = 0.0f, gp = 0.0f, bb = 1.0f, cp[4] = {}, invBb = 1.0f, hpA = 0.0f, hfA = 0.0f, invD[4] = {};
     };
-    void prepare (double sampleRate)
+    void prepare (double sampleRate, bool allocComb = true)
     {
         sr = sampleRate;
         memoValid = false;
@@ -82,8 +82,23 @@ public:
         svfKey = false;
         dioRampValid = false;
         dioKey = false;
-        comb.prepare (static_cast<int> (sampleRate * 0.1));
+        if (allocComb)
+            comb.prepare (static_cast<int> (sampleRate * 0.1));
+        else
+            comb.bind (nullptr, 0);
         reset();
+    }
+
+    bool hasComb() const noexcept { return !comb.empty(); }
+    void ensureComb() { if (comb.empty()) comb.prepare (static_cast<int> (sr * 0.1)); }
+    static std::vector<float> makeCombStorage (double sampleRate)
+    {
+        return std::vector<float> (static_cast<size_t> (static_cast<int> (sampleRate * 0.1)) + 4, 0.0f);
+    }
+    void adoptCombStorage (std::vector<float>&& buf) noexcept
+    {
+        comb.adopt (std::move (buf));
+        combUsed = false;
     }
 
     void reset() noexcept
@@ -1290,6 +1305,11 @@ private:
 
     void combRun (const CombSetup& z, const float* in, float* out, int n) noexcept
     {
+        if (comb.empty())
+        {
+            std::fill (out, out + n, 0.0f);
+            return;
+        }
         combUsed = true;
         if (!z.styled)
         {

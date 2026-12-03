@@ -299,10 +299,14 @@ public:
         // the same inputs as the previous period (the usual case of a held note): the voices below would be computed again to the same values
         // (equal bytes are the common case and cost one compare; ticks that differ in bytes only by the sign of a zero still take the field by field compare, as before)
         if (haveLast && lastRate == sampleRate && ((!reference_ && std::memcmp (&t, &lastT, sizeof (OscTick)) == 0) || sameOscTick (t, lastT)))
+        {
+            silentPitchValid = true;
             return;
+        }
         lastT = t;
         lastRate = sampleRate;
         haveLast = true;
+        silentPitchValid = true;
         tick = t;
         if (tableCrossfade_ && prevAudible && !t.jump && t.active && t.level > 0.0f && prevWt != nullptr && t.wt != nullptr && prevWt != t.wt)
         {
@@ -560,8 +564,188 @@ public:
         pendingRate = sampleRate;
         pendingMorph = withMorph;
         pending = true;
+        silentPitchValid = false;
         wtFadeOld = nullptr;
         return true;
+    }
+
+    /** Variant of deferSilent() used when the oscillator itself is active (`t.level > 0`), but the voice output is muted (T-048):
+        skips morph/blend/spread/pan work and only keeps unison count and frequency increments current so silent phases track bit-accurately. */
+    bool deferSilentVoice (const OscTick& t, double sampleRate, bool withMorph) noexcept
+    {
+        if (reference_ || !t.active || t.wt == nullptr || t.level <= 0.0f)
+            return false;
+        const bool refOk = pending || haveLast;
+        const OscTick& refT = pending ? pendingTick : lastT;
+        const double refR = pending ? pendingRate : lastRate;
+        const bool pitchHit = silentPitchValid && refOk && refR == sampleRate
+            && refT.voices == t.voices && sameBits (refT.semis, t.semis)
+            && refT.stack == t.stack && refT.stackRepeat == t.stackRepeat
+            && refT.mode == t.mode && sameBits (refT.curve, t.curve)
+            && sameBits (refT.detuneSemis, t.detuneSemis);
+        if (pitchHit)
+        {
+            prevCount = curCount;
+            for (int i = 0; i < curCount; ++i)
+                prevInc[i] = curInc[i];
+        }
+        else
+        {
+            const int oldCount = curCount;
+            float oldInc[kMaxVoices];
+            for (int i = 0; i < oldCount; ++i)
+                oldInc[i] = curInc[i];
+            const int U = std::clamp (t.voices, 1, kMaxVoices);
+            const double nyq = 0.5 * sampleRate;
+            const bool odd = (U & 1) != 0;
+            const int pairs = (U + 1) / 2;
+            const int bump = odd ? 0 : 1;
+            const float divisor = static_cast<float> (std::max (1, U - 1));
+            const bool offHit = offOk && offU == U && offMode == t.mode && sameBits (offCurve, t.curve) && sameBits (offRange, t.detuneSemis);
+            if (!offHit)
+            {
+                offU = U;
+                offMode = t.mode;
+                offCurve = t.curve;
+                offRange = t.detuneSemis;
+                offOk = true;
+            }
+            int n = 0;
+            auto addInc = [&] (float semisOffTotal) noexcept
+            {
+                const float semis = t.semis + semisOffTotal;
+                float inc;
+                if (n < kMaxVoices && haveFreq[n] && freqSemis[n] == semis)
+                {
+                    if (!(incRate[n] == sampleRate))
+                    {
+                        freqInc[n] = static_cast<float> (std::min (freqHz[n], nyq) / sampleRate);
+                        incRate[n] = sampleRate;
+                    }
+                    inc = freqInc[n];
+                }
+                else
+                {
+                    const double f = 440.0 * std::exp2 ((static_cast<double> (semis) - 69.0) / 12.0);
+                    inc = static_cast<float> (std::min (f, nyq) / sampleRate);
+                    if (n < kMaxVoices)
+                    {
+                        freqSemis[n] = semis;
+                        freqHz[n] = f;
+                        freqInc[n] = inc;
+                        incRate[n] = sampleRate;
+                        haveFreq[n] = true;
+                    }
+                }
+                curInc[n++] = inc;
+            };
+            for (int i = 0; i < pairs; ++i)
+            {
+                const float stack = stackRatioSemis (t.stack, i, t.stackRepeat);
+                if (odd && i == 0)
+                {
+                    addInc (stack);
+                    continue;
+                }
+                float tt = (static_cast<float> (2 * i + bump)) / divisor;
+                tt = std::clamp (tt, 0.0f, 1.0f);
+                switch (t.mode)
+                {
+                    case 1: tt = tt * tt * tt; break;
+                    case 2: { static constexpr float kInvExp2m1 = 1.0f / (7.38905609893065f - 1.0f); tt = (std::exp (2.0f * tt) - 1.0f) * kInvExp2m1; break; }
+                    case 3: tt = 1.0f - (1.0f - tt) * (1.0f - tt) * (1.0f - tt); break;
+                    case 4:
+                    {
+                        Rng r;
+                        r.seed (static_cast<uint32_t> (i) * 7919u + 13u);
+                        tt = r.uni();
+                        break;
+                    }
+                    default: break;
+                }
+                float semisOff;
+                if (offHit)
+                    semisOff = offValue[i];
+                else
+                {
+                    semisOff = powerShape (tt, t.curve) * t.detuneSemis;
+                    offValue[i] = semisOff;
+                }
+                const bool leftFlat = (i % 2) == 0;
+                const float leftSemis = leftFlat ? -semisOff : semisOff;
+                addInc (stack + leftSemis);
+                addInc (stack - leftSemis);
+            }
+            curCount = n;
+            for (int i = n; i < kMaxVoices; ++i)
+                curInc[i] = curInc[0];
+            if (!havePrev || t.jump)
+            {
+                prevCount = curCount;
+                for (int i = 0; i < kMaxVoices; ++i)
+                    prevInc[i] = curInc[i];
+            }
+            else
+            {
+                prevCount = oldCount;
+                for (int i = 0; i < oldCount; ++i)
+                    prevInc[i] = oldInc[i];
+            }
+            silentPitchValid = true;
+        }
+        pendingTick = t;
+        pendingRate = sampleRate;
+        pendingMorph = withMorph;
+        pending = true;
+        wtFadeOld = nullptr;
+        return true;
+    }
+
+    /** Advances oscillator phases across `[t0, t0 + n)` when the voice output is muted (T-048) without computing waveshapes/morph/filters. */
+    void advanceSilentPhases (int t0, int n) noexcept
+    {
+        if (n <= 0)
+            return;
+        const OscTick& eff = pending ? pendingTick : tick;
+        if (!eff.active || eff.wt == nullptr || eff.level <= 0.0f)
+            return;
+        if (morphActive && t0 + n >= kControlPeriod)
+            morphAge += kControlPeriod;
+        const int count = std::max (curCount, prevCount);
+        const float invP = 1.0f / static_cast<float> (kControlPeriod);
+        for (int v = 0; v < count; ++v)
+        {
+            if (prevInc[v] == curInc[v])
+            {
+                const double adv = static_cast<double> (curInc[v]) * 4294967296.0 * n;
+                const uint32_t wraps = static_cast<uint32_t> (adv * (1.0 / 4294967296.0));
+                phase[v] += static_cast<uint32_t> (adv - static_cast<double> (wraps) * 4294967296.0);
+            }
+            else
+            {
+                uint32_t ph = phase[v];
+                for (int k = 0; k < n; ++k)
+                    ph += static_cast<uint32_t> (lerp (prevInc[v], curInc[v], static_cast<float> (t0 + k + 1) * invP) * 4294967296.0f);
+                phase[v] = ph;
+            }
+        }
+    }
+
+    /** Clears filter/ADAA/BLEP/decimator history so waking from a skipped silent voice cannot emit stale state. */
+    void resetDspState() noexcept
+    {
+        for (auto& fs : filterState)
+            for (auto& x : fs)
+                x = 0.0f;
+        for (auto& wa : warpAa)
+            wa[0] = wa[1] = warpadaa::State{};
+        for (auto& bp : blepPend)
+            bp = BlepPending{};
+        if (historyDirty)
+        {
+            std::fill (history.begin(), history.end(), 0.0f);
+            historyDirty = false;
+        }
     }
 
     /** Semitone offset of the stack style (pair index based, document 01, 9.3). */
@@ -619,9 +803,9 @@ public:
     }
 
     /** Prepares the buffers of the spectral morph (allocates; call from prepare ()). */
-    void prepareMorph (MorphScratch* sharedScratch = nullptr, int maxUnison = kMaxVoices)
+    void prepareMorph (MorphScratch* sharedScratch = nullptr, int maxUnison = kMaxVoices, bool allocMorphBuf = true)
     {
-        if (morphBuf.empty())
+        if (allocMorphBuf && morphBuf.empty())
             morphBuf.assign (static_cast<size_t> (kMorphGroups) * 2 * kMorphStride, 0.0f);
 
         if (sharedScratch != nullptr)
@@ -643,6 +827,25 @@ public:
             historyDirty = false;
         }
     }
+
+    static std::vector<float> makeMorphBuf()
+    {
+        return std::vector<float> (static_cast<size_t> (kMorphGroups) * 2 * kMorphStride, 0.0f);
+    }
+
+    void ensureMorphBuf()
+    {
+        if (morphBuf.empty())
+            morphBuf = makeMorphBuf();
+    }
+
+    void adoptMorphBuf (std::vector<float>&& buf) noexcept
+    {
+        if (morphBuf.empty() && !buf.empty())
+            morphBuf = std::move (buf);
+    }
+
+    bool hasMorphBuf() const noexcept { return !morphBuf.empty(); }
 
     /** The heap memory owned by this oscillator for morphing and oversampling. */
     size_t morphOwnedBytes() const noexcept
@@ -2392,7 +2595,7 @@ private:
     int curCount = 1, prevCount = 1;
     bool havePrev = false;
     // a silent tick that update () has not yet applied (see deferSilent ())
-    bool pending = false, pendingMorph = false;
+    bool pending = false, pendingMorph = false, silentPitchValid = false;
     double pendingRate = 0.0;
     OscTick pendingTick;
     void flushPending() noexcept

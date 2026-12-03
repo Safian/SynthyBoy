@@ -239,11 +239,12 @@ bool setOwnLowTierKillFade (IEngine& engine, float seconds) noexcept;
     are written at the end of every block, also while nothing polls them, and the newest voices are found with a pass over the voices for each (the audio is the same).
     kOwnSavingLfoDisplay = every voice evaluates the shape and the smoothing of an LFO that no slot reads (otherwise only the newest voice, which the display reads, does).
     kOwnSavingOscSimple = single-voice, unwarped, unmorphed, static-frame oscillators take the general renderPlain path instead of renderSimple.
+    kOwnSavingZeroVoice = skip audio DSP on active voices whose output volume is zero while preserving envelope, LFO, modulation, phase, release, and steal progression.
     Default 0 (every saving on). False if `engine` is not an own engine. */
 enum OwnSaving : uint32_t { kOwnSavingFxMute = 1u << 0, kOwnSavingVectorFilters = 1u << 1, kOwnSavingVectorWarp = 1u << 2, kOwnSavingContentKernels = 1u << 3,
                             kOwnSavingVoiceControl = 1u << 4, kOwnSavingParamDiff = 1u << 5,
                             kOwnSavingVcgCache = 1u << 6, kOwnSavingLfoDisplay = 1u << 7, kOwnSavingReadoutCadence = 1u << 8,
-                            kOwnSavingOscSimple = 1u << 9 };
+                            kOwnSavingOscSimple = 1u << 9, kOwnSavingZeroVoice = 1u << 10 };
 bool setOwnSavingsOff (IEngine& engine, uint32_t off) noexcept;
 
 #define SYNTHYBOY_HAS_VOICE_COUNT_GAIN 1

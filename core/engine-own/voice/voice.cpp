@@ -199,7 +199,7 @@ uint32_t Voice::touchedGroups() const noexcept
     return m;
 }
 
-void Voice::prepare (double sampleRate)
+void Voice::prepare (double sampleRate, int maxUnison, MorphScratch* sharedMorph, bool deferPoolAllocs)
 {
     sr = sampleRate;
     groupOf = paramGroups();
@@ -214,22 +214,70 @@ void Voice::prepare (double sampleRate)
     modR.assign (paramCount(), 0.0f);
     modP = mod.data();
     modRP = modR.data();
-    filt[0].prepare (sampleRate);
-    filt[1].prepare (sampleRate);
-    if (!voiceMorphScratch)
+    filt[0].prepare (sampleRate, !deferPoolAllocs, !deferPoolAllocs, !deferPoolAllocs);
+    filt[1].prepare (sampleRate, !deferPoolAllocs, !deferPoolAllocs, !deferPoolAllocs);
+    if (sharedMorph != nullptr)
+        voiceMorphScratch.reset();
+    else if (!voiceMorphScratch)
         voiceMorphScratch = std::make_unique<MorphScratch>();
+    MorphScratch* const morphScratch = sharedMorph != nullptr ? sharedMorph : voiceMorphScratch.get();
     for (int o = 0; o < 4; ++o)
     {
-        osc[o].prepareMorph (voiceMorphScratch.get());
-        lib[o].prepare (sampleRate);
+        osc[o].prepareMorph (morphScratch, maxUnison, !deferPoolAllocs);
+        if (lib[o])
+            lib[o]->prepare (sampleRate, maxUnison, deferPoolAllocs ? 0 : LibOsc::kAllTypesMask);
+        else if (!deferPoolAllocs)
+        {
+            lib[o] = std::make_unique<LibOsc>();
+            lib[o]->prepare (sampleRate, maxUnison, LibOsc::kAllTypesMask);
+        }
     }
     noiseSv.prepare (sampleRate, 64);
+}
+
+void Voice::ensureLibType (int oscIdx, int type, double sampleRate, int maxUnison)
+{
+    const uint8_t bit = LibOsc::typeBit (type);
+    if (bit == 0)
+        return;
+    if (!lib[oscIdx])
+    {
+        lib[oscIdx] = std::make_unique<LibOsc>();
+        lib[oscIdx]->prepare (sampleRate, maxUnison, bit);
+    }
+    else if (!lib[oscIdx]->hasType (type))
+    {
+        lib[oscIdx]->prepareTypes (bit);
+    }
+}
+
+void Voice::adoptLib (int oscIdx, std::unique_ptr<LibOsc>&& slot) noexcept
+{
+    if (!lib[oscIdx] && slot)
+        lib[oscIdx] = std::move (slot);
+}
+
+void Voice::adoptLibPayload (int oscIdx, LibOsc::TypePayload&& p) noexcept
+{
+    if (lib[oscIdx])
+        lib[oscIdx]->adoptTypePayload (std::move (p));
+}
+
+void Voice::ensureFilterResources (int f, bool needComb, bool needExtra, bool needExtraDelays)
+{
+    if (needComb && !filt[f].hasClassicComb())
+        filt[f].ensureClassicComb();
+    if (needExtra && !filt[f].hasExtra())
+        filt[f].ensureExtra (sr, needExtraDelays);
+    else if (needExtraDelays && filt[f].hasExtra() && !filt[f].hasExtraDelays())
+        filt[f].ensureExtra (sr, true);
 }
 
 void Voice::reset() noexcept
 {
     setActive (false);
     released = false;
+    voiceZeroOutput = false;
     for (auto& e : env)
         e.kill();
     filt[0].reset();
@@ -395,10 +443,12 @@ void Voice::start (const NoteStart& n, float lastOutL, float lastOutR) noexcept
     for (auto& o : osc)
         o.clearState();
     for (auto& l : lib)
-        l.resetForNote();
+        if (l)
+            l->resetForNote();
     noiseBound = nullptr;
     for (int i = 0; i < 4; ++i)
         pitchTapOn[i] = false;
+    voiceZeroOutput = false;
     fresh = true;
 }
 
@@ -439,7 +489,8 @@ void Voice::release (float velocity) noexcept
         for (int o = 0; o < 4; ++o)
         {
             const int loopExitIdx = libk[o]->idx[lk_sLoopExit];
-            lib[o].noteOff (loopExitIdx >= 0 && P (loopExitIdx) >= 0.5f);
+            if (lib[o])
+                lib[o]->noteOff (loopExitIdx >= 0 && P (loopExitIdx) >= 0.5f);
         }
 }
 
@@ -447,6 +498,7 @@ void Voice::kill() noexcept
 {
     setActive (false);
     released = true;
+    voiceZeroOutput = false;
     for (auto& e : env)
         e.kill();
     clearMod();
@@ -454,9 +506,21 @@ void Voice::kill() noexcept
     lastLevel = 0.0f;
 }
 
+namespace
+{
+inline float evalLfoShapeFallback (int shape, float u, bool wrap, float swing, int dir, const CompiledShape* custom, const float* src, uint32_t seed) noexcept
+{
+    shapes::ShapeData local;
+    return lfoShapeAt (shape, u, wrap, swing, dir, custom, src, local, seed);
+}
+} // namespace
+
 float Voice::customShape (const CompiledShape& cs, float u) noexcept
 {
-    return evaluateCustomShape (cs, src, scratchShape, u);
+    if (gl != nullptr && gl->shapeScratch != nullptr)
+        return evaluateCustomShape (cs, src, *gl->shapeScratch, u);
+    shapes::ShapeData local;
+    return evaluateCustomShape (cs, src, local, u);
 }
 
 float Voice::lfoValue (int l, const TickGlobals& g, float& valueRight, int steps, bool advanceOnly) noexcept
@@ -573,7 +637,9 @@ float Voice::lfoValue (int l, const TickGlobals& g, float& valueRight, int steps
     const CompiledShape* custom = st.custom;
     auto shapeAt = [&] (float u, bool wrap) -> float // 0 .. 1
     {
-        return lfoShapeAt (shape, u, wrap, swing, dir, custom, src, scratchShape, noteSerial + static_cast<uint32_t> (l));
+        if (g.shapeScratch != nullptr)
+            return lfoShapeAt (shape, u, wrap, swing, dir, custom, src, *g.shapeScratch, noteSerial + static_cast<uint32_t> (l));
+        return evalLfoShapeFallback (shape, u, wrap, swing, dir, custom, src, noteSerial + static_cast<uint32_t> (l));
     };
     const bool wrap = syncType <= 1;
     const bool smoothStep = smooth && st.half >= 0.0002f;
@@ -669,7 +735,9 @@ float Voice::lfoValueReference (int l, const TickGlobals& g, float& valueRight, 
     const CompiledShape* custom = (shape == 12 && g.lfoContent != nullptr && g.lfoContent->lfo[static_cast<size_t> (l)].present) ? &g.lfoContent->lfo[static_cast<size_t> (l)] : nullptr;
     auto shapeAt = [&] (float u, bool wrap) -> float // 0 .. 1
     {
-        return lfoShapeAt (shape, u, wrap, swing, dir, custom, src, scratchShape, noteSerial + static_cast<uint32_t> (l));
+        if (g.shapeScratch != nullptr)
+            return lfoShapeAt (shape, u, wrap, swing, dir, custom, src, *g.shapeScratch, noteSerial + static_cast<uint32_t> (l));
+        return evalLfoShapeFallback (shape, u, wrap, swing, dir, custom, src, noteSerial + static_cast<uint32_t> (l));
     };
     const bool wrap = syncType <= 1;
     auto lane = [&] (float sign, float& smoothed) -> float
@@ -1250,12 +1318,68 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
         if ((ampCur <= 0.0f && ampPrev <= 0.0f) || (killFading && killGain <= 0.0f && ampPrev <= 0.0f))
         {
             setActive (false);
+            voiceZeroOutput = false;
             outL = outR = 0.0f;
             lastLevel = 0.0f;
             return;
         }
     }
 
+    }
+
+    // ---- zero-volume voice skip (T-048): skip DSP render when output is guaranteed zero while keeping envelopes/LFOs/phases exact
+    constexpr uint64_t kAudioSrcMask = ((uint64_t (1) << 7) - 1u) << kSrcOscA;
+    const bool wasZeroOutput = voiceZeroOutput;
+    const bool ampZero = ampCur <= 0.0f && ampPrev <= 0.0f;
+    const bool velZero = velGain <= 0.0f && velGainPrev <= 0.0f;
+    bool canSkipVoice = g.zeroVoiceSkip && !g.referenceControl && !fresh && !g.needSourceMeters
+                        && declickPos == 0 && (g.usedSources & kAudioSrcMask) == 0 && (velZero || ampZero);
+    if (canSkipVoice && !velZero)
+    {
+        const bool f0Env1 = P (pi.filter[0].env1) >= 0.5f;
+        const bool f1Env1 = P (pi.filter[1].env1) >= 0.5f;
+        const int r = static_cast<int> (g.base[pi.filterRouting] + 0.5f);
+        const bool f0Through = f0Env1 && (r != 1 || f1Env1);
+        const bool f1Through = f1Env1 && (r != 2 || f0Env1);
+        auto srcGated = [&] (int destIdx, bool env1, int bus1Idx, int bus2Idx) noexcept
+        {
+            const int dest = static_cast<int> (P (destIdx) + 0.5f);
+            if (!env1)
+            {
+                if (dest == 3 || dest == 4)
+                    return false;
+                if (bus1Idx >= 0 && P (bus1Idx) > 0.0f)
+                    return false;
+                if (bus2Idx >= 0 && P (bus2Idx) > 0.0f)
+                    return false;
+            }
+            if ((dest == 0 || dest == 2 || dest == 5) && !f0Through)
+                return false;
+            if ((dest == 1 || dest == 2 || dest == 5) && !f1Through)
+                return false;
+            return true;
+        };
+        bool allEnv1 = true;
+        for (int o = 0; o < 4 && allEnv1; ++o)
+            if (P (pi.osc[o].on) >= 0.5f)
+                allEnv1 = srcGated (pi.osc[o].destination, P (pi.osc[o].env1) >= 0.5f, pi.osc[o].bus1Send, pi.osc[o].bus2Send);
+        if (allEnv1 && (noiseCh.on || noiseGain > 0.0f || noiseGainPrev > 0.0f || P (pi.noise.on) >= 0.5f))
+            allEnv1 = srcGated (pi.noise.destination, P (pi.noise.env1) >= 0.5f, pi.noise.bus1Send, pi.noise.bus2Send);
+        canSkipVoice = allEnv1;
+    }
+    voiceZeroOutput = canSkipVoice;
+    const bool wakingFromZero = wasZeroOutput && !voiceZeroOutput;
+    if (voiceZeroOutput && !wasZeroOutput)
+    {
+        filt[0].reset();
+        filt[1].reset();
+        filtStale[0] = true;
+        filtStale[1] = true;
+        for (int o = 0; o < 4; ++o)
+        {
+            osc[o].resetDspState();
+            oscPart[o].ok = false;
+        }
     }
     // ---- oscillators
     // the groups of keys this period's matrix touched (V7; the pad pressure layer on the Filter 1 cutoff among them): what the oscillators, the sub and the filters read now
@@ -1304,8 +1428,10 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
         else
             missingBits &= ~missBit;
         const bool isSub = (type == kOscTypeSub);
-        lib[o].setType (isSub ? kOscTypeWavetable : type, fresh);
-        const bool fadingFromWt = lib[o].fadingFromWavetable();
+        const int targetLibType = isSub ? kOscTypeWavetable : type;
+        if (lib[o])
+            lib[o]->setType (targetLibType, fresh);
+        const bool fadingFromWt = lib[o] ? lib[o]->fadingFromWavetable() : false;
         oscOn[o] = P (oi.on) >= 0.5f;
         oscWarpOnly[o] = false;
         float foldSemis = 0.0f;   // Key Fold: the notes outside the key range are played as the note an octave (or more) away that is inside
@@ -1343,7 +1469,8 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
                 if (!osc[o].deferSilent (t, g.sampleRate, false, false))
                     osc[o].update (t, g.sampleRate, rng);
                 pitchTapOn[tapIdx] = false;
-                lib[o].updateOff (g.content);
+                if (lib[o])
+                    lib[o]->updateOff (g.content);
             }
             continue;
         }
@@ -1540,7 +1667,10 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
             // the cross modulation entries of the list name the other two oscillators in order
             SB_SECTION (sections::tickOscUpdate);
             osc[o].setSimpleFast (g.simpleOsc);
-            if (!osc[o].deferSilent (t, g.sampleRate, true, fresh)) // level 0 of this period: the render is exactly zero, the update waits for the next period that is not
+            const bool deferred = voiceZeroOutput
+                ? (t.level > 0.0f && t.wt != nullptr ? osc[o].deferSilentVoice (t, g.sampleRate, true) : osc[o].deferSilent (t, g.sampleRate, true, fresh))
+                : osc[o].deferSilent (t, g.sampleRate, true, fresh);
+            if (!deferred) // level 0 of this period: the render is exactly zero, the update waits for the next period that is not
             {
                 osc[o].update (t, g.sampleRate, rng);
                 if (t.morphType != kMorphNone || osc[o].isMorphActive())
@@ -1553,7 +1683,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
         {
             t.active = false;
         }
-        if ((type != kOscTypeWavetable && ! isSub) || lib[o].libraryRunning())
+        if (lib[o] && ((type != kOscTypeWavetable && ! isSub) || lib[o]->libraryRunning()))
         {
             LibParams lp;
             if (!op.libValid)
@@ -1581,7 +1711,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
             lp.chokeLatest = g.chokeLatest != nullptr ? g.chokeLatest + o * 256 : nullptr;
             lp.chokeCounter = g.chokeCounter != nullptr ? g.chokeCounter + o : nullptr;
             SB_SECTION (sections::tickOscUpdate);
-            lib[o].update (t, lp, cs, o);
+            lib[o]->update (t, lp, cs, o);
         }
     }
 
@@ -1655,10 +1785,17 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
         else
             noiseBound = nullptr;
     }
+    if (wakingFromZero)
+        noiseGainPrev = noiseGain;
     // ---- filters
     routing = static_cast<int> (g.base[pi.filterRouting] + 0.5f);
     for (int f = 0; f < 2; ++f)
     {
+        if (voiceZeroOutput)
+        {
+            filtStale[f] = true;
+            continue;
+        }
         SB_SECTION (sections::tickFilterParams);
         const FilterIdx& fi = pi.filter[f];
         filtOn[f] = P (fi.on) >= 0.5f;
@@ -1713,7 +1850,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
                 filtLevel[f] = lvlGain[f];
             }
         }
-        if (fresh || g.noSmoothing)
+        if (fresh || g.noSmoothing || wakingFromZero)
             filtLevelPrev[f] = filtLevel[f];
     }
     fresh = false;
@@ -1765,6 +1902,30 @@ void Voice::render (const MixOut& out, int n, int t0) noexcept
 
     if (!active)
         return;
+    if (voiceZeroOutput)
+    {
+        const bool ref = gl->referenceControl;
+        for (int o = 0; o < 4; ++o)
+        {
+            if (oscOn[o])
+                osc[o].advanceSilentPhases (t0, n);
+            if (!ref)
+                std::fill (oscMono[o] + t0, oscMono[o] + t0 + n, 0.0f);
+            srcLevel[o] = 0.0f;
+        }
+        if (!ref)
+        {
+            std::fill (extMono[0] + t0, extMono[0] + t0 + n, 0.0f);
+            std::fill (extMono[2] + t0, extMono[2] + t0 + n, 0.0f);
+            std::fill (extMono[3] + t0, extMono[3] + t0 + n, 0.0f);
+        }
+        srcLevel[4] = srcLevel[5] = srcLevel[6] = 0.0f;
+        for (int tg = 0; tg < 4; ++tg)
+            lastBusL[tg] = lastBusR[tg] = 0.0f;
+        outL = outR = 0.0f;
+        lastLevel = 0.0f;
+        return;
+    }
     SB_SECTION (sections::renderOther);
     const float invP = 1.0f / static_cast<float> (kControlPeriod);
     float oscL[4][kControlPeriod], oscR[4][kControlPeriod];
@@ -1948,8 +2109,8 @@ void Voice::render (const MixOut& out, int n, int t0) noexcept
         cross[4] = extMono[2] + t0;                        // Filter 1
         cross[5] = extMono[3] + t0;                        // Filter 2
         float w0 = 1.0f, w1 = 1.0f;
-        if (lib[o].type() != kOscTypeWavetable || lib[o].libraryRunning())
-            lib[o].wavetableWeights (t0, n, w0, w1);
+        if (lib[o] && (lib[o]->type() != kOscTypeWavetable || lib[o]->libraryRunning()))
+            lib[o]->wavetableWeights (t0, n, w0, w1);
         if (w0 > 0.0f || w1 > 0.0f)
         {
             osc[o].render (t0, n, oscL[o], oscR[o], cross, gl->sampleRate);
@@ -1971,10 +2132,10 @@ void Voice::render (const MixOut& out, int n, int t0) noexcept
             std::fill (oscL[o], oscL[o] + n, 0.0f);
             std::fill (oscR[o], oscR[o] + n, 0.0f);
         }
-        if (lib[o].libraryRunning())
+        if (lib[o] && lib[o]->libraryRunning())
         {
             float tl[kControlPeriod], tr[kControlPeriod];
-            { SB_SECTION (sections::oscLib); lib[o].render (t0, n, tl, tr, cross); }
+            { SB_SECTION (sections::oscLib); lib[o]->render (t0, n, tl, tr, cross); }
             simd::addTo (oscL[o], tl, n);
             simd::addTo (oscR[o], tr, n);
         }
