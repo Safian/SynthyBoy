@@ -3413,11 +3413,11 @@ private:
     // the Q group: the four targets the hardware knobs are mapped to
     void resolveQ (IInstanceView&) {}
 public:   // the Play view reads the targets of the compact group and sets its block
-    /** The four targets of the Basic group of the compact view (table indices, -1 none): TYPE (or the noise kind), SOURCE (OCT of the Sub, FILTER of the noise), PAN, LEVEL. */
+    /** The four targets of the Basic group of the compact view (table indices, -1 none): ON/OFF (power), SOURCE (OCT of the Sub, FILTER of the noise), PAN, LEVEL. */
     void compactTargets (int* t) const noexcept
     {
         const bool noise = sel_ == playosc::kNoise;
-        const int ids[4] = { noise ? kBasic + 5 : kBasic, noise ? kBasic + 4 : kBasic + 1, kBasic + 6, kBasic + 7 };
+        const int ids[4] = { kPower, noise ? kBasic + 4 : kBasic + 1, kBasic + 6, kBasic + 7 };
         for (int i = 0; i < 4; ++i)
             t[i] = paramOfId (ids[i], false);
     }
