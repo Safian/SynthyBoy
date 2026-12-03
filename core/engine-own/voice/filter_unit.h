@@ -86,7 +86,7 @@ public:
         else if (allocDelays)
             right->prepareDelays();
     }
-    void adoptExtraFilters (std::unique_ptr<filters::Filter> l, std::unique_ptr<filters::Filter> r) noexcept
+    void adoptExtraFilters (std::unique_ptr<filters::Filter>&& l, std::unique_ptr<filters::Filter>&& r) noexcept
     {
         if (!left && !right)
         {

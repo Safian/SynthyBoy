@@ -496,7 +496,16 @@ void OwnEngine::adoptVoiceBatch (PendingVoiceBatch& batch) noexcept
 
 void OwnEngine::drainVoicePendingBatches() noexcept
 {
-    PendingVoiceBatch* list = voicePendingHead.exchange (nullptr, std::memory_order_acquire);
+    PendingVoiceBatch* raw = voicePendingHead.exchange (nullptr, std::memory_order_acquire);
+    // Reverse the LIFO Treiber stack so dependent batches (e.g. filter/lib before delays/payload) adopt in FIFO order.
+    PendingVoiceBatch* list = nullptr;
+    while (raw != nullptr)
+    {
+        PendingVoiceBatch* next = raw->next;
+        raw->next = list;
+        list = raw;
+        raw = next;
+    }
     while (list != nullptr)
     {
         PendingVoiceBatch* next = list->next;
