@@ -862,7 +862,7 @@ int main()
                 ++playCurves;
         }
         check (playCurves >= synthyboy_mpc::ui::theme::D().stackFrames + 1, "PlayView compact oscillator draws the stack curves when waveView=1 (" + std::to_string (playCurves) + ")");
-        // T-058: Play Q group 4 (extraTargets): [LFO SYNC, OSC POWER, LFO MONO, LFO RETRIG]
+        // Play Q group 4 (extraTargets): [LFO SYNC, LFO SMOOTH, LFO MONO, -]
         inst.playSel[0] = 1;
         inst.playSel[2] = 3;
         in.nowMs = (now += 500.0);
@@ -870,19 +870,139 @@ int main()
         int extra[4] = { -1, -1, -1, -1 };
         v.extraTargets (extra);
         check (extra[0] == synthyboy::findParamIndex (synthyboy::findParamByKey ("lfo3.sync")->id)
-               && extra[1] == synthyboy::findParamIndex (synthyboy::findParamByKey ("osc1.on")->id)
+               && extra[1] == synthyboy::findParamIndex (synthyboy::findParamByKey ("lfo3.smooth_time")->id)
                && extra[2] == synthyboy::findParamIndex (synthyboy::findParamByKey ("lfo3.mono")->id)
-               && extra[3] == synthyboy::findParamIndex (synthyboy::findParamByKey ("lfo3.sync_type")->id),
-               "PlayView extraTargets binds [lfo3.sync, osc1.on, lfo3.mono, lfo3.sync_type] for standard LFO 3");
+               && extra[3] == -1,
+               "PlayView extraTargets binds [lfo3.sync, lfo3.smooth_time, lfo3.mono, -] for standard LFO 3");
         uibind::chooseLfo (inst, uibind::kRndBase + 2);
         in.nowMs = (now += 500.0);
         v.update (in);
         v.extraTargets (extra);
         check (extra[0] == synthyboy::findParamIndex (synthyboy::findParamByKey ("rlfo2.sync")->id)
-               && extra[1] == synthyboy::findParamIndex (synthyboy::findParamByKey ("osc1.on")->id)
+               && extra[1] == -1
                && extra[2] == -1
-               && extra[3] == synthyboy::findParamIndex (synthyboy::findParamByKey ("rlfo2.sync_type")->id),
-               "PlayView extraTargets binds [rlfo2.sync, osc1.on, -, rlfo2.sync_type] for random LFO 2");
+               && extra[3] == -1,
+               "PlayView extraTargets binds [rlfo2.sync, -, -, -] for random LFO 2");
+        {
+            namespace nu = synthyboy_mpc::nativeui;
+            auto keyIdx = [] (const char* k) { return synthyboy::findParamIndex (synthyboy::findParamByKey (k)->id); };
+            LfoUi lfoQ;
+            UiStack lfoStack;
+            int ct[4] = { -1, -1, -1, -1 };
+
+            uibind::chooseLfo (inst, 3);
+            inst.set ("lfo3.sync", 0.0f);
+            inst.set ("lfo3.sync_type", 0.0f);
+            inst.set ("lfo3.fade_in", 250.0f);
+            lfoQ.update (inst, lfoStack, now, nullptr);
+            lfoQ.compactTargets (ct);
+            check (ct[0] == keyIdx ("lfo3.shape") && ct[1] == keyIdx ("lfo3.sync_type")
+                   && ct[2] == keyIdx ("lfo3.rate") && ct[3] == keyIdx ("lfo3.fade_in"),
+                   "LfoUi compactTargets binds [shape, sync_type, rate, fade_in] for standard LFO in Retrigger");
+            check (lfoQ.displayData().riseShare > 0.0f,
+                   "LfoUi displayData populates riseShare > 0 when sync_type != 1 and fade_in > 0");
+
+            inst.set ("lfo3.sync_type", 1.0f);   // Free-run
+            lfoQ.update (inst, lfoStack, (now += 50.0), nullptr);
+            lfoQ.compactTargets (ct);
+            check (ct[0] == keyIdx ("lfo3.shape") && ct[1] == keyIdx ("lfo3.sync_type")
+                   && ct[2] == keyIdx ("lfo3.rate") && ct[3] == -1,
+                   "LfoUi compactTargets disables FADE IN (t[3] == -1) in Free-run");
+            check (lfoQ.freeRun() && lfoQ.displayData().riseShare == 0.0f,
+                   "LfoUi suppresses riseShare in Free-run (sync_type == 1)");
+
+            // Free-run also gates kRise out of nativeView and LFO page Rate Q-group
+            struct NativeLfoInst final : FakeInstance
+            {
+                nu::lfo::ViewState nativeState;
+                void setNativeLfoState (const nu::lfo::ViewState& s) noexcept override { nativeState = s; }
+            } nInst;
+            uibind::chooseLfo (nInst, 3);
+            nInst.set ("lfo3.sync_type", 0.0f);
+            UiStack pageStack;
+            pageStack.openFull (LfoUi::kElementLfo);
+            LfoUi pageLfo;
+            page::Input pageIn;
+            pageIn.instance = 3;
+            pageLfo.update (nInst, pageStack, now, pageIn);
+            check ((nInst.nativeState.fields & nu::lfo::bit (nu::lfo::kRise)) != 0,
+                   "LfoUi nativeView enables kRise when sync_type != 1");
+            nInst.set ("lfo3.sync_type", 1.0f);
+            pageLfo.update (nInst, pageStack, (now += 50.0), pageIn);
+            check ((nInst.nativeState.fields & nu::lfo::bit (nu::lfo::kRise)) == 0,
+                   "LfoUi nativeView disables kRise in Free-run (sync_type == 1)");
+            check (pageLfo.qTargets()[2] == -1,
+                   "LfoUi Rate Q-group disables kRise in Free-run");
+
+            // Key mode clears compactTargets t[2]
+            inst.set ("lfo3.sync_type", 0.0f);
+            lfoQ.update (inst, lfoStack, (now += 50.0), nullptr);
+            nu::playenvlfo::State keyState;
+            keyState.context.view = nu::playenvlfo::LfoKey;
+            lfoQ.setCompactNativeParts (keyState);
+            lfoQ.compactTargets (ct);
+            check (ct[2] == -1 && ct[3] == keyIdx ("lfo3.fade_in"),
+                   "LfoUi compactTargets clears t[2] in Key mode while keeping FADE IN");
+
+            // Random LFO: [style, sync_type, rate, -]
+            uibind::chooseLfo (inst, uibind::kRndBase + 2);
+            inst.set ("rlfo2.sync", 0.0f);
+            lfoQ.update (inst, lfoStack, (now += 50.0), nullptr);
+            keyState.context.view = nu::playenvlfo::RndHz;
+            lfoQ.setCompactNativeParts (keyState);
+            lfoQ.compactTargets (ct);
+            check (ct[0] == keyIdx ("rlfo2.style") && ct[1] == keyIdx ("rlfo2.sync_type")
+                   && ct[2] == keyIdx ("rlfo2.rate") && ct[3] == -1,
+                   "LfoUi compactTargets binds [style, sync_type, rate, -] for random LFO");
+
+            // Option C fade-in envelope rendering inside LfoDisplay plot area
+            const synthyboy_mpc::ui::Rect box { 0, 0, 400, 180 };
+            static constexpr float flatY[64] = {};
+            synthyboy_mpc::ui::lfodisplay::Data d;
+            d.kind = synthyboy_mpc::ui::lfodisplay::Data::Kind::Shape;
+            d.y = flatY;
+            d.n = 64;
+            d.riseShare = 0.5f;
+            check (! synthyboy_mpc::ui::lfodisplay::hasLeadStrip (d)
+                   && synthyboy_mpc::ui::lfodisplay::plotRect (box, d).h == box.inset (8).h - 12,
+                   "LfoDisplay Option C keeps full plot height without top lead strip");
+
+            auto countOps = [] (const gpu::SceneData& sc, uint8_t kind, const char* needle = nullptr)
+            {
+                int n = 0;
+                for (uint32_t k = 0; k < sc.numOps; ++k)
+                {
+                    if (sc.ops[k].op != kind) continue;
+                    if (needle == nullptr) { ++n; continue; }
+                    const char* txt = reinterpret_cast<const char*> (sc.text + static_cast<uint32_t> (sc.ops[k].f[3]));
+                    if (std::strstr (txt, needle) != nullptr) ++n;
+                }
+                return n;
+            };
+            auto fadeScene = std::make_unique<gpu::SceneData>();
+            {
+                gpu::SceneBuilder fsb (*fadeScene);
+                fsb.begin (gpu::kKindPlay, 0, box.w, box.h);
+                synthyboy_mpc::ui::lfodisplay::draw (fsb, box, d, false);
+            }
+            check (countOps (*fadeScene, gpu::kOpCurve) >= 2
+                   && countOps (*fadeScene, gpu::kOpFillGradient) >= 2
+                   && countOps (*fadeScene, gpu::kOpText, "FADE IN") == 1
+                   && countOps (*fadeScene, gpu::kOpRRect) <= 2,
+                   "LfoDisplay Option C draws translucent fade-in envelope ramp + FADE IN inside plot without top strip rrect");
+
+            d.riseShare = 0.0f;
+            d.delayShare = 0.0f;
+            auto cleanScene = std::make_unique<gpu::SceneData>();
+            {
+                gpu::SceneBuilder csb (*cleanScene);
+                csb.begin (gpu::kKindPlay, 0, box.w, box.h);
+                synthyboy_mpc::ui::lfodisplay::draw (csb, box, d, false);
+            }
+            check (countOps (*cleanScene, gpu::kOpCurve) == 1
+                   && countOps (*cleanScene, gpu::kOpText, "FADE IN") == 0,
+                   "LfoDisplay suppresses fade-in envelope when riseShare == 0 and delayShare == 0");
+        }
         {
             namespace nu = synthyboy_mpc::nativeui;
             const synthyboy_mpc::ui::Rect third { 858, 114, 408, 620 };

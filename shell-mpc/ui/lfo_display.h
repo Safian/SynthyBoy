@@ -63,9 +63,9 @@ struct Data
 
 inline uint32_t a (uint32_t rgb, int alpha) noexcept { return (rgb << 8) | static_cast<uint32_t> (std::min (255, std::max (0, alpha))); }
 
-inline bool hasLeadStrip (const Data& d) noexcept
+inline bool hasLeadStrip (const Data&) noexcept
 {
-    return d.kind == Data::Kind::Shape && ! d.editing && (d.delayShare > 0.0f || d.riseShare > 0.0f);
+    return false;
 }
 /** The compact view (the third of the Play page, playrows.h) is the one whose owner gave the plot area (Data::area, not empty). The buttons stand in the header band of the third above the display (playrows::headerBandRect), the plot area
     fills the display (playrows::compactPlotRect: the same for the oscillator wave, the envelope graph and the LFO curve). */
@@ -183,25 +183,31 @@ inline void draw (gpu::SceneBuilder& sb, const Rect& r, const Data& d, bool cach
     float rows[kMaxPoints];
     if (d.kind == Data::Kind::Shape && d.y != nullptr && d.n >= 2)
     {
-        if (hasLeadStrip (d) && rich())
+        if (! d.editing && (d.delayShare > 0.0f || d.riseShare > 0.0f) && rich())
         {
-            const Rect stR = stripRect (r, d);
-            const float sx0 = static_cast<float> (stR.x), sx1 = static_cast<float> (stR.right() - 1);
-            const float sTop = static_cast<float> (stR.y), sBot = static_cast<float> (stR.bottom());
-            const float share = d.delayShare + d.riseShare;
-            const float dFrac = share > 0.0f ? d.delayShare / share : 0.0f;
-            const float dEnd = sx0 + (sx1 - sx0) * dFrac;
-            const uint32_t fc = a (st[1], d.dim ? 40 : 160);
-            sb.style (1.0f, false);
-            sb.paintOff();
-            sb.rrect (sx0, sTop, sx1, sBot, T.rChip, a (T.panel0, 200));
-            sb.rrect (sx0, sTop, sx1, sBot, T.rChip, a (T.keyline, 100), T.hair);
-            sb.line (sx0, sBot - 2.0f, dEnd, sBot - 2.0f, T.hair + 0.3f, fc);
-            sb.line (dEnd, sBot - 2.0f, sx1, sTop + 2.0f, T.hair + 0.5f, fc);
-            // the caption near the right end of the strip, clear of the header band of the compact view: the name of the LFO that the owner writes into the top left of the block must stay clear of it
-            const char* cap = d.delayShare > 0.0f ? "DELAY / RISE" : "RISE";
+            // Option C: subtle translucent left-to-right fade-in envelope ramp inside the LFO plot area
+            constexpr int kEnvPoints = 64;
+            float envRows[kEnvPoints];
+            for (int i = 0; i < kEnvPoints; ++i)
+            {
+                const float t = static_cast<float> (i) / static_cast<float> (kEnvPoints - 1);
+                float env = 1.0f;
+                if (t <= d.delayShare)
+                    env = 0.0f;
+                else if (d.riseShare > 0.0f && t < d.delayShare + d.riseShare)
+                    env = (t - d.delayShare) / d.riseShare;
+                envRows[i] = bottom - env * (bottom - top);
+            }
+            if (sb.curve (envRows, kEnvPoints, plot.x, plot.w) >= 0)
+            {
+                sb.fillGradient (bottom, top, bottom, a (st[1], d.dim ? 12 : 32), a (st[1], 0));
+                sb.style (1.0f, false);
+                sb.stroke (T.hair + 0.3f, a (st[1], d.dim ? 35 : 95));
+                sb.paintOff();
+            }
+            const char* cap = d.delayShare > 0.0f ? "DELAY / FADE IN" : "FADE IN";
             const float capW = static_cast<float> (std::strlen (cap)) * (T.fSmall - 1.0f) * 0.62f;
-            sb.text (std::max (sx0 + 6.0f, sx1 - 80.0f - capW), sTop + 13.0f, T.fSmall - 1.0f, cap, a (T.textDim, 180));
+            sb.text (std::max (x0 + 6.0f, x1 - 80.0f - capW), top + 13.0f, T.fSmall - 1.0f, cap, a (T.textDim, d.dim ? 70 : 150));
         }
         const int step = (rich() || d.editing) ? 1 : 2;   // never decimate in the editor; reduced tier drops every second point but keeps local extremes
         // Preserve both endpoints; decimate only the samples strictly between them.
