@@ -2070,3 +2070,58 @@ TEST (fx_t012_eq_nyquist_behavior)
         std::printf ("EQ-NYQ-SWEEP law=%d jumpPeak=%.4f rampPeak=%.4f\n", law, maxPeakJump, maxPeakRamp);
     }
 }
+
+TEST (fx_t040_chorus_deterministic_reset)
+{
+    own::Chorus ch;
+    ch.prepare (kSr);
+    own::Chorus::Params p;
+    p.mix = 0.5f;
+    p.rate = 0.8f;
+    p.depth = 0.6f;
+    p.feedback = 0.35f;
+    p.voices = 4;
+    ch.set (p);
+
+    constexpr int kN = 2048;
+    std::vector<float> inL (kN), inR (kN);
+    for (int i = 0; i < kN; ++i)
+    {
+        const float s = 0.25f * std::sin (2.0f * 3.14159265f * 220.0f * static_cast<float> (i) / static_cast<float> (kSr));
+        inL[i] = s;
+        inR[i] = s;
+    }
+
+    auto runOnce = [&] (double& peakOut, double& rmsOut)
+    {
+        ch.reset();
+        std::vector<float> l = inL;
+        std::vector<float> r = inR;
+        ch.process (l.data(), r.data(), kN, 0, kN);
+        double peak = 0.0;
+        double sumSq = 0.0;
+        for (int i = 0; i < kN; ++i)
+        {
+            peak = std::max (peak, static_cast<double> (std::fabs (l[i])));
+            peak = std::max (peak, static_cast<double> (std::fabs (r[i])));
+            sumSq += static_cast<double> (l[i]) * l[i] + static_cast<double> (r[i]) * r[i];
+        }
+        peakOut = peak;
+        rmsOut = std::sqrt (sumSq / (2.0 * kN));
+    };
+
+    double peak1 = 0.0, rms1 = 0.0;
+    runOnce (peak1, rms1);
+
+    // Dirty LFO phase and delay state before second reset
+    ch.idle (512);
+    ch.setPhase (0.37f);
+
+    double peak2 = 0.0, rms2 = 0.0;
+    runOnce (peak2, rms2);
+
+    CHECK (peak1 > 0.0);
+    CHECK (rms1 > 0.0);
+    CHECK (peak1 == peak2);
+    CHECK (rms1 == rms2);
+}
