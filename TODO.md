@@ -53,7 +53,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 ## B07 — Play: code
 
-- [ ] T-057 Verify `Voice Native Grid Bar PAN 1` `RangedEnabling` gate with Voice owner & compare full Play screen against component catalog after `SMOOTH`.
+- [ ] T-057 Compare full Play screen against component catalog after `SMOOTH` (`Voice Native Step Knob PAN 1..8` & `Voice Column Values PAN` `RangedEnabling/0/18/33/Parameter 2643` verified uniform 2026-12-03).
 - [ ] T-058 [DEVICE] Verify compact Play LFO `RETRIG` (`sync_type`) physical Q4 knob on XL & Key 61 (`PlayLfoRetrig` `openList` + `lfoList` fix merged `6512f90c`; XL `7d41bf82`: `RETRIG` renders cleanly, `LFO RETRIG` list opens with 6 rows, `Free-run` applies & closes; Key 61 `8aae7437e`: `SHAPE` + `RETRIG` render cleanly and `mtouch tap 1163 570` opens `LFO RETRIG` with 6 rows). Done = physical Q4 drives it on both devices.
 
 ## B08 — Mixer: code
@@ -66,9 +66,9 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 - [ ] T-064 Finish `lfoModulations` row name clipping and verify Mod/Osc/LFO native replacements on Key 61 + XL (Mod matrix header keyline/slot borders done `a1fe936b`; `drawNativeDetail` & `oscNoteMask` done).
 - [ ] T-066 Move remaining static frames, panels, labels & Q-numbers across Filter/Mod/Osc into native skin and verify single input path on Play.
 - [ ] T-068 Add static host-plane frame, title, and axis labels on all curve screens when overlay is off (links to ).
-- [ ] T-069 Ensure remaining non-component TUI text heights use `host_font_height` / `native_font_em` (`components/style.py:81`) and verify size parity on Key 61 + XL captures.
-- [ ] T-070 Audit all production screens against `sizes.json`/`colors.json` design language tokens (fix outliers like Filter `0%` Sub/Noise ).
-- [ ] T-072 Audit remaining Play button faces and `shell-mpc/ui/` (`Pen`) token compliance (`shaded_box` & `radio_grid` done).
+- [ ] T-069 Ensure remaining non-component TUI text heights (25 distinct `font.height` values in `skin/*.json`) use `host_font_height` / `native_font_em` (`components/style.py:81`) and verify size parity on Key 61 + XL captures.
+- [ ] T-070 Audit all production screens against `sizes.json`/`colors.json` design language tokens (33 distinct non-palette hex values in `skin/*.json`, top: `ffeef1ff` 467×, `ffaab2d8` 153×, `ff0c0f18` 89×; fix outliers).
+- [ ] T-072 Audit remaining Play button faces (`shell-mpc/ui/` `Pen` token compliance verified 2026-12-03: 0 hardcoded palette colors).
 - [ ] T-074 Audit and enforce uniform OFF/inactive behavior across every production native screen (`ENV` + all remaining tabs).
 - [ ] T-076 Implement Fabric-pattern data-wheel + push navigation on open list rows (`hwctl` probe on `kFxDial`/`acceptsHWFocus: "Yes"` + shared C++ list code for all 4 Fabric rules).
 - [ ] T-077 [DEVICE] Verify `LOAD A/B/C` 5 px overlap (`defs_osc.json:8123`; all 3 `COVER_ALLOWLIST` entries eliminated `1aa91508`).
@@ -77,7 +77,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 ## B10 — docs/tests: code
 
-- [ ] T-092 Complete pre-public-snapshot release audit (`README.md`/`THIRD_PARTY.md`/`docs/usermanual/` clean `ee35c2e6`, `CONTRIBUTING.md` + `.github/workflows/ci.yml` added `c8e43cd7`, `docs/NAMING.md` exists): remaining: asset provenance & `THIRD_PARTY.md` licenses (`A19`), git author, branch protection.
+- [ ] T-092 Complete pre-public-snapshot release audit (`README.md`/`THIRD_PARTY.md`/`docs/usermanual/` clean `ee35c2e6`, `CONTRIBUTING.md` + `.github/workflows/ci.yml` added `c8e43cd7`, `docs/NAMING.md` exists, all 13 shipped `TitilliumWeb-SemiBold.ttf` assets covered in `THIRD_PARTY.md` 2026-12-03): remaining: `THIRD_PARTY.md` licenses (`A19`), git author, branch protection.
 - [ ] T-093 Post-release tasks on owner go-ahead: catalog listing with release shot & tag, Open MPC PR, community post (checklist C3–C8).
 
 ## B11 — host/device: code
