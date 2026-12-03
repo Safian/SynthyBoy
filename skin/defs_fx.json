@@ -3441,6 +3441,38 @@
        "version": 2,
        "componentData": {
         "version": 1,
+        "name": "Slot 10 Bi",
+        "type": "fxDialPillBi",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 2716"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "1112 284 136 166",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/2/5/Parameter 2732"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
         "name": "Slot 4 Toggle",
         "type": "fxTogglePill",
         "data": {

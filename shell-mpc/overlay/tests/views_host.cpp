@@ -1885,6 +1885,42 @@ int main()
             check (layerDmg.empty() && usePartial && px > 0 && px < 50000, "osca sample steady playhead: 0 cached redraws, tight damage (" + std::to_string (px) + " px)");
         }
     }
+    // T-061: verify every FX type/page slot kind fits components/sizes.json fx_dial_pill.slot_kinds
+    {
+        namespace nu = synthyboy_mpc::nativeui;
+        auto inList = [] (int s1, const int* list, int n) {
+            for (int i = 0; i < n; ++i)
+                if (list[i] == s1) return true;
+            return false;
+        };
+        constexpr int kUni[] = { 1, 2, 3, 4, 5, 6, 7, 8, 9 };
+        constexpr int kBi[]  = { 1, 2, 3, 4, 5, 6, 7, 9, 10 };
+        constexpr int kTog[] = { 4, 8, 9, 10 };
+        FxEditorModel ed;
+        int checked = 0;
+        for (int kind = 0; kind < synthyboy::kNumFxInstanceTypes; ++kind)
+        {
+            ed.setType (kind, true);
+            for (int page = 0; page < ed.numPages(); ++page)
+            {
+                ed.setPage (page);
+                for (int slot = 0; slot < nu::kFxSlotCount; ++slot)
+                {
+                    const int p = ed.slotControl (slot);
+                    const int sk = nu::fxSlotKind (ed.nativeKindOf (p));
+                    const int s1 = slot + 1;
+                    if (sk == nu::kFxSlotUniDial)
+                        check (inList (s1, kUni, 9), "T-061 UniDial slot allowed in fx_dial_pill.slot_kinds");
+                    else if (sk == nu::kFxSlotBiDial)
+                        check (inList (s1, kBi, 9), "T-061 BiDial slot allowed in fx_dial_pill.slot_kinds");
+                    else if (sk == nu::kFxSlotToggle)
+                        check (inList (s1, kTog, 4), "T-061 Toggle slot allowed in fx_dial_pill.slot_kinds");
+                    ++checked;
+                }
+            }
+        }
+        check (checked > 0, "T-061 checked FX slot kinds (" + std::to_string (checked) + ")");
+    }
     std::printf (g_fails ? "views_host: FAILED (%d)\n" : "views_host: OK\n", g_fails);
     return g_fails ? 1 : 0;
 }

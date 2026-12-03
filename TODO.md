@@ -27,7 +27,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 ## B02 — Osc: code
 
 - [ ] T-017 Device check: Q2 SOURCE steps the files on Sample/Granular/Spectral/Multisample (code in, `views_host` covers it); Wavetable/Sub unchanged. Done = verified on Key 61 and XL.
-- [ ] T-018 Fix x86 vs ARM factory wavetable generation drift (`fm_feedback_saw.wav` / `contentpack.json` `libm`); Mac arm64 `synthyboy_test_own_osc_options` (`8/8`, 646 checks) updated for `-ffp-contract=off` (`test_own_osc_options.cpp:192`).
+- [ ] T-018 Pre-rendered `fm_feedback_saw.flac` ships deterministically (`test_own_osc_options` 8/8 PASS on arm64); re-running `gen-content-pack.py` on x86 vs ARM differs because `table_fm_feedback` (`beta=1.9`) chaotic recursion amplifies 1-ULP `math.sin()` differences over 8192 steps.
 - [ ] T-025 Finish `Osc D` / `Sub` type follow-ups (`osc_layout_host`, `views_host`, `mixer_binding_host` all PASS; Key 61 `armv7` `oscd` verified in 16-view sweep): remaining: decide Sub->WT `FRAME` & disabled readouts; resolve `4e-5` preset match diff; check Mod/LFO/Mixer D lists on device.
 - [ ] T-026 Osc screen device follow-ups: compile & check `LOAD SAMPLE`/`LOAD INSTRUMENT` text (now 22), granular centering, `_disabled.png`, square panel look and compact Sub/Noise parity on Key 61; the code review part is done. Done = verified on Key 61, `docs/screens` refreshed.
 
@@ -60,13 +60,12 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 ## B09 — skin generators: code
 
-- [ ] T-061 Skin generator 2026-11-30 follow-up (dead `compactNativeSmooth*` and `ffa3a3a3` deleted `1aa91508`; XL `play_sub_pan_*` verified clean 2026-12-03): formalize `fx_dial_pill.slot_kinds` proof from `native_fx_cells.h`, and XL-verify reverb tile icon.
+- [ ] T-061 XL-verify reverb tile icon (`fx_dial_pill.slot_kinds` proof added & Distortion Slot 10 `BiDial` fixed 2026-12-04 in `views_host.cpp`, `components/sizes.json`, `skin/defs_fx.json`; XL `play_sub_pan_*` verified clean 2026-12-03).
 - [ ] T-062 Complete remaining 2026-11-27 review SHOULD FIX item (`button.py` `text_face`, `selector.py` `dropdown_look`, `level`/`pan` `catalog.json` 36/48/56 px & inactive variants done `b48f3f1b`; `SYNTHYBOY_CONTROL_LOOK=flat` already removed & all 5 `meter/img/*.png` referenced): migrate `modNative_toggle_*`.
 - [ ] T-064 Finish `lfoModulations` row name clipping and verify Mod/Osc/LFO native replacements on Key 61 + XL (Mod matrix header keyline/slot borders done `a1fe936b`; `drawNativeDetail` & `oscNoteMask` done).
 - [ ] T-066 Move remaining static frames, panels, labels & Q-numbers across Filter/Mod/Osc into native skin and verify single input path on Play.
 - [ ] T-068 Add static host-plane frame, title, and axis labels on all curve screens when overlay is off (links to ).
 - [ ] T-069 Ensure remaining non-component TUI text heights (25 distinct `font.height` values in `skin/*.json`) use `host_font_height` / `native_font_em` (`components/style.py:81`) and verify size parity on Key 61 + XL captures.
-- [ ] T-070 Audit all production screens against `sizes.json`/`colors.json` design language tokens (33 distinct non-palette hex values in `skin/*.json`, top: `ffeef1ff` 467×, `ffaab2d8` 153×, `ff0c0f18` 89×; fix outliers).
 - [ ] T-074 Audit and enforce uniform OFF/inactive behavior across every production native screen (`ENV` + all remaining tabs).
 - [ ] T-076 Implement Fabric-pattern data-wheel + push navigation on open list rows (`hwctl` probe on `kFxDial`/`acceptsHWFocus: "Yes"` + shared C++ list code for all 4 Fabric rules).
 - [ ] T-077 [DEVICE] Verify `LOAD A/B/C` 5 px overlap (`defs_osc.json:8123`; all 3 `COVER_ALLOWLIST` entries eliminated `1aa91508`).
