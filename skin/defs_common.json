@@ -1182,7 +1182,7 @@
            "version": 1,
            "name": "Titillium Web",
            "style": "SemiBold",
-           "height": 34.0
+           "height": 33.5
           },
           "colour": "ffeef1ff",
           "justification": "right verticallyCentred",
@@ -2142,7 +2142,7 @@
            "version": 1,
            "name": "Titillium Web",
            "style": "SemiBold",
-           "height": 24.0
+           "height": 24.3
           },
           "colour": "ffaab2d8",
           "justification": "left verticallyCentred",

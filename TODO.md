@@ -61,12 +61,11 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 ## B09 — skin generators: code
 
 - [ ] T-061 XL-verify reverb tile icon (`fx_dial_pill.slot_kinds` proof added & Distortion Slot 10 `BiDial` fixed 2026-12-04 in `views_host.cpp`, `components/sizes.json`, `skin/defs_fx.json`; XL `play_sub_pan_*` verified clean 2026-12-03).
-- [ ] T-062 Complete remaining 2026-11-27 review SHOULD FIX item (`button.py` `text_face`, `selector.py` `dropdown_look`, `level`/`pan` `catalog.json` 36/48/56 px & inactive variants done `b48f3f1b`; `SYNTHYBOY_CONTROL_LOOK=flat` already removed & all 5 `meter/img/*.png` referenced): migrate `modNative_toggle_*`.
-- [ ] T-064 Finish `lfoModulations` row name clipping and verify Mod/Osc/LFO native replacements on Key 61 + XL (Mod matrix header keyline/slot borders done `a1fe936b`; `drawNativeDetail` & `oscNoteMask` done).
+- [ ] T-064 Verify Mod/Osc/LFO native replacements on Key 61 + XL (`lfoModulations` replaced by `ModRowsPage` `kNameW=340`; header keyline/slot borders done `a1fe936b`; `drawNativeDetail` & `oscNoteMask` done).
 - [ ] T-066 Move remaining static frames, panels, labels & Q-numbers across Filter/Mod/Osc into native skin and verify single input path on Play.
 - [ ] T-068 Add static host-plane frame, title, and axis labels on all curve screens when overlay is off (links to ).
-- [ ] T-069 Ensure remaining non-component TUI text heights (25 distinct `font.height` values in `skin/*.json`) use `host_font_height` / `native_font_em` (`components/style.py:81`) and verify size parity on Key 61 + XL captures.
-- [ ] T-074 Audit and enforce uniform OFF/inactive behavior across every production native screen (`ENV` + all remaining tabs).
+- [ ] T-069 Verify font-height parity on Key 61 + XL captures (73 near-token `font.height` outliers across 12 `skin/*.json` files snapped to `host_font_height` tokens 2026-12-04).
+- [ ] T-074 Audit and enforce uniform OFF/inactive visual parity across every production native screen (`Osc`/`Filter`/`FX`/`Mixer` C++ write guards verified 2026-12-04).
 - [ ] T-076 Implement Fabric-pattern data-wheel + push navigation on open list rows (`hwctl` probe on `kFxDial`/`acceptsHWFocus: "Yes"` + shared C++ list code for all 4 Fabric rules).
 - [ ] T-077 [DEVICE] Verify `LOAD A/B/C` 5 px overlap (`defs_osc.json:8123`; all 3 `COVER_ALLOWLIST` entries eliminated `1aa91508`).
 - [ ] T-078 Device-test touch swallowing on 104 non-header definitions (`macroCard`, `oscNativeTune`, etc.), then generalize `HEADER_FORMS` check or document exception in `docs/dsp-knowledge/`.

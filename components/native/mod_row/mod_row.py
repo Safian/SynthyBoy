@@ -167,6 +167,12 @@ def build_cell_definition(kind, width, height, *, image_name=None, skins_dir=Non
         bg_focussed = dict(bg_unfocussed, colour=_style_argb("mod_row.focus"))
 
     elif kind == "toggle":
+        toggle_img = image_name or f"mod_toggle_{width}x{height}.png"
+        if skins_dir is not None:
+            Path(skins_dir).mkdir(parents=True, exist_ok=True)
+            in_slot(action_art(text=" ", width=width), (width, height)).save(Path(skins_dir) / toggle_img)
+        bg_unfocussed = {"version": 1, "colour": _style_native_color("transparent"), "image": toggle_img}
+        bg_focussed = {"version": 1, "colour": _style_argb("mod_row.focus"), "image": toggle_img}
         if width > _style_size("mod_row.build_cell_definition.split_threshold"):
             name_w = int(width * 0.55)
             val_w = width - name_w

@@ -2196,7 +2196,7 @@
    {
     "key": "Parameter 3626",
     "value": [
-     "Parallel ✓",
+     "Parallel \u2713",
      "F1 to F2",
      "F2 to F1"
     ]
@@ -2205,7 +2205,7 @@
     "key": "Parameter 3627",
     "value": [
      "Parallel",
-     "F1 to F2 ✓",
+     "F1 to F2 \u2713",
      "F2 to F1"
     ]
    },
@@ -2214,7 +2214,7 @@
     "value": [
      "Parallel",
      "F1 to F2",
-     "F2 to F1 ✓"
+     "F2 to F1 \u2713"
     ]
    },
    {
@@ -6174,7 +6174,7 @@
            "version": 1,
            "name": "Titillium Web",
            "style": "SemiBold",
-           "height": 24.0
+           "height": 24.3
           },
           "colour": "ffaab2d8",
           "justification": "horizontallyCentred verticallyCentred",
@@ -6695,7 +6695,7 @@
            "version": 1,
            "name": "Titillium Web",
            "style": "SemiBold",
-           "height": 23.0
+           "height": 22.8
           },
           "colour": "ffaab2d8",
           "justification": "horizontallyCentred verticallyCentred",
@@ -6774,7 +6774,7 @@
            "version": 1,
            "name": "Titillium Web",
            "style": "SemiBold",
-           "height": 23.0
+           "height": 22.8
           },
           "colour": "ffaab2d8",
           "justification": "horizontallyCentred verticallyCentred",
@@ -6853,7 +6853,7 @@
            "version": 1,
            "name": "Titillium Web",
            "style": "SemiBold",
-           "height": 23.0
+           "height": 22.8
           },
           "colour": "ffaab2d8",
           "justification": "horizontallyCentred verticallyCentred",
@@ -6932,7 +6932,7 @@
            "version": 1,
            "name": "Titillium Web",
            "style": "SemiBold",
-           "height": 23.0
+           "height": 22.8
           },
           "colour": "ffaab2d8",
           "justification": "horizontallyCentred verticallyCentred",
@@ -7011,7 +7011,7 @@
            "version": 1,
            "name": "Titillium Web",
            "style": "SemiBold",
-           "height": 23.0
+           "height": 22.8
           },
           "colour": "ffaab2d8",
           "justification": "horizontallyCentred verticallyCentred",
@@ -7090,7 +7090,7 @@
            "version": 1,
            "name": "Titillium Web",
            "style": "SemiBold",
-           "height": 23.0
+           "height": 22.8
           },
           "colour": "ffaab2d8",
           "justification": "horizontallyCentred verticallyCentred",
@@ -7169,7 +7169,7 @@
            "version": 1,
            "name": "Titillium Web",
            "style": "SemiBold",
-           "height": 23.0
+           "height": 22.8
           },
           "colour": "ffaab2d8",
           "justification": "horizontallyCentred verticallyCentred",
@@ -7248,7 +7248,7 @@
            "version": 1,
            "name": "Titillium Web",
            "style": "SemiBold",
-           "height": 23.0
+           "height": 22.8
           },
           "colour": "ffaab2d8",
           "justification": "horizontallyCentred verticallyCentred",
@@ -7649,7 +7649,7 @@
            "version": 1,
            "name": "Titillium Web",
            "style": "SemiBold",
-           "height": 24.0
+           "height": 24.3
           },
           "colour": "ffaab2d8",
           "justification": "horizontallyCentred verticallyCentred",
@@ -7930,7 +7930,7 @@
            "version": 1,
            "name": "Titillium Web",
            "style": "SemiBold",
-           "height": 24.0
+           "height": 24.3
           },
           "colour": "ffaab2d8",
           "justification": "horizontallyCentred verticallyCentred",
@@ -8211,7 +8211,7 @@
            "version": 1,
            "name": "Titillium Web",
            "style": "SemiBold",
-           "height": 24.0
+           "height": 24.3
           },
           "colour": "ffaab2d8",
           "justification": "horizontallyCentred verticallyCentred",
@@ -8492,7 +8492,7 @@
            "version": 1,
            "name": "Titillium Web",
            "style": "SemiBold",
-           "height": 24.0
+           "height": 24.3
           },
           "colour": "ffaab2d8",
           "justification": "horizontallyCentred verticallyCentred",
@@ -8774,7 +8774,7 @@
            "version": 1,
            "name": "Titillium Web",
            "style": "SemiBold",
-           "height": 24.0
+           "height": 24.3
           },
           "colour": "ffaab2d8",
           "justification": "horizontallyCentred verticallyCentred",
@@ -22264,7 +22264,7 @@
            "version": 1,
            "name": "Titillium Web",
            "style": "SemiBold",
-           "height": 24.0
+           "height": 24.3
           },
           "colour": "ffeef1ff",
           "justification": "left verticallyCentred",
@@ -22309,7 +22309,7 @@
            "version": 1,
            "name": "Titillium Web",
            "style": "SemiBold",
-           "height": 24.0
+           "height": 24.3
           },
           "colour": "ff6c76a8",
           "justification": "left verticallyCentred",
@@ -22354,7 +22354,7 @@
            "version": 1,
            "name": "Titillium Web",
            "style": "SemiBold",
-           "height": 23.0
+           "height": 22.8
           },
           "colour": "ffaab2d8",
           "justification": "right verticallyCentred",
@@ -22457,7 +22457,7 @@
            "version": 1,
            "name": "Titillium Web",
            "style": "SemiBold",
-           "height": 24.0
+           "height": 24.3
           },
           "colour": "ffeef1ff",
           "justification": "left verticallyCentred",
@@ -22502,7 +22502,7 @@
            "version": 1,
            "name": "Titillium Web",
            "style": "SemiBold",
-           "height": 24.0
+           "height": 24.3
           },
           "colour": "ff6c76a8",
           "justification": "left verticallyCentred",
@@ -22547,7 +22547,7 @@
            "version": 1,
            "name": "Titillium Web",
            "style": "SemiBold",
-           "height": 23.0
+           "height": 22.8
           },
           "colour": "ffaab2d8",
           "justification": "right verticallyCentred",
@@ -22650,7 +22650,7 @@
            "version": 1,
            "name": "Titillium Web",
            "style": "SemiBold",
-           "height": 24.0
+           "height": 24.3
           },
           "colour": "ffeef1ff",
           "justification": "left verticallyCentred",
@@ -22695,7 +22695,7 @@
            "version": 1,
            "name": "Titillium Web",
            "style": "SemiBold",
-           "height": 24.0
+           "height": 24.3
           },
           "colour": "ff6c76a8",
           "justification": "left verticallyCentred",
@@ -22740,7 +22740,7 @@
            "version": 1,
            "name": "Titillium Web",
            "style": "SemiBold",
-           "height": 23.0
+           "height": 22.8
           },
           "colour": "ffaab2d8",
           "justification": "right verticallyCentred",
@@ -22843,7 +22843,7 @@
            "version": 1,
            "name": "Titillium Web",
            "style": "SemiBold",
-           "height": 24.0
+           "height": 24.3
           },
           "colour": "ffeef1ff",
           "justification": "left verticallyCentred",
@@ -22888,7 +22888,7 @@
            "version": 1,
            "name": "Titillium Web",
            "style": "SemiBold",
-           "height": 24.0
+           "height": 24.3
           },
           "colour": "ff6c76a8",
           "justification": "left verticallyCentred",
@@ -22933,7 +22933,7 @@
            "version": 1,
            "name": "Titillium Web",
            "style": "SemiBold",
-           "height": 23.0
+           "height": 22.8
           },
           "colour": "ffaab2d8",
           "justification": "right verticallyCentred",
@@ -22978,7 +22978,7 @@
            "version": 1,
            "name": "Titillium Web",
            "style": "SemiBold",
-           "height": 23.0
+           "height": 22.8
           },
           "colour": "ffaab2d8",
           "justification": "left verticallyCentred",
@@ -23023,7 +23023,7 @@
            "version": 1,
            "name": "Titillium Web",
            "style": "SemiBold",
-           "height": 23.0
+           "height": 22.8
           },
           "colour": "ffaab2d8",
           "justification": "horizontallyCentred verticallyCentred",
@@ -23554,7 +23554,7 @@
            "version": 1,
            "name": "Titillium Web",
            "style": "SemiBold",
-           "height": 24.0
+           "height": 24.3
           },
           "colour": "ffeef1ff",
           "justification": "left verticallyCentred",
@@ -23599,7 +23599,7 @@
            "version": 1,
            "name": "Titillium Web",
            "style": "SemiBold",
-           "height": 24.0
+           "height": 24.3
           },
           "colour": "ff6c76a8",
           "justification": "left verticallyCentred",
@@ -23644,7 +23644,7 @@
            "version": 1,
            "name": "Titillium Web",
            "style": "SemiBold",
-           "height": 23.0
+           "height": 22.8
           },
           "colour": "ffaab2d8",
           "justification": "right verticallyCentred",
@@ -23747,7 +23747,7 @@
            "version": 1,
            "name": "Titillium Web",
            "style": "SemiBold",
-           "height": 24.0
+           "height": 24.3
           },
           "colour": "ffeef1ff",
           "justification": "left verticallyCentred",
@@ -23792,7 +23792,7 @@
            "version": 1,
            "name": "Titillium Web",
            "style": "SemiBold",
-           "height": 24.0
+           "height": 24.3
           },
           "colour": "ff6c76a8",
           "justification": "left verticallyCentred",
@@ -23837,7 +23837,7 @@
            "version": 1,
            "name": "Titillium Web",
            "style": "SemiBold",
-           "height": 23.0
+           "height": 22.8
           },
           "colour": "ffaab2d8",
           "justification": "right verticallyCentred",
@@ -23940,7 +23940,7 @@
            "version": 1,
            "name": "Titillium Web",
            "style": "SemiBold",
-           "height": 24.0
+           "height": 24.3
           },
           "colour": "ffeef1ff",
           "justification": "left verticallyCentred",
@@ -23985,7 +23985,7 @@
            "version": 1,
            "name": "Titillium Web",
            "style": "SemiBold",
-           "height": 24.0
+           "height": 24.3
           },
           "colour": "ff6c76a8",
           "justification": "left verticallyCentred",
@@ -24030,7 +24030,7 @@
            "version": 1,
            "name": "Titillium Web",
            "style": "SemiBold",
-           "height": 23.0
+           "height": 22.8
           },
           "colour": "ffaab2d8",
           "justification": "right verticallyCentred",
@@ -24133,7 +24133,7 @@
            "version": 1,
            "name": "Titillium Web",
            "style": "SemiBold",
-           "height": 24.0
+           "height": 24.3
           },
           "colour": "ffeef1ff",
           "justification": "left verticallyCentred",
@@ -24178,7 +24178,7 @@
            "version": 1,
            "name": "Titillium Web",
            "style": "SemiBold",
-           "height": 24.0
+           "height": 24.3
           },
           "colour": "ff6c76a8",
           "justification": "left verticallyCentred",
@@ -24223,7 +24223,7 @@
            "version": 1,
            "name": "Titillium Web",
            "style": "SemiBold",
-           "height": 23.0
+           "height": 22.8
           },
           "colour": "ffaab2d8",
           "justification": "right verticallyCentred",
@@ -24268,7 +24268,7 @@
            "version": 1,
            "name": "Titillium Web",
            "style": "SemiBold",
-           "height": 23.0
+           "height": 22.8
           },
           "colour": "ffaab2d8",
           "justification": "left verticallyCentred",
@@ -24313,7 +24313,7 @@
            "version": 1,
            "name": "Titillium Web",
            "style": "SemiBold",
-           "height": 23.0
+           "height": 22.8
           },
           "colour": "ffaab2d8",
           "justification": "horizontallyCentred verticallyCentred",
@@ -28363,7 +28363,7 @@
            "version": 1,
            "name": "Titillium Web",
            "style": "SemiBold",
-           "height": 37.0
+           "height": 39.5
           },
           "colour": "ffeef1ff",
           "justification": "left verticallyCentred",
@@ -28408,7 +28408,7 @@
            "version": 1,
            "name": "Titillium Web",
            "style": "SemiBold",
-           "height": 40.0
+           "height": 39.5
           },
           "colour": "ffaab2d8",
           "justification": "horizontallyCentred verticallyCentred",
@@ -28455,7 +28455,7 @@
            "version": 1,
            "name": "Titillium Web",
            "style": "SemiBold",
-           "height": 23.0
+           "height": 22.8
           },
           "colour": "ff8fa2c0",
           "justification": "horizontallyCentred verticallyCentred",
