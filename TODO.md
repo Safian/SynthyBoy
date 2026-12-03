@@ -24,12 +24,11 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 ## B01 — FX: code
 
-- [ ] T-009 [DEVICE] FX displays touch drags (`shell-mpc/overlay/fx_ui.h` mapped EQ nodes, Compressor threshold, Delay, FX Filter, Distortion drive to engine keys, inactive when OFF, `9069e945`, `views_host` + `geometry_render_host` OK): verify touch drags on device.
 - [ ] T-010 Reverb/Convolve DSP & measurement: finish V0 trig prep/damping and R2/R4/R6/C3 Reverb work, replace uniform 128-sample Convolve partitions & click-free impulse switch (`core/fx-extra-b/convolve.cpp`, `fx_reverb.h`; `live.tone` race already fixed in `7b60bb1fa`), and verify on device.
 
 ## B02 — Osc: code
 
-- [ ] T-016 Device check of the Osc Q-frame top overlap fix (`osc_ui.h:1492`) and the Filter `Note/Velo` `0%` baseline (`scalar_curve_editor.h:400`) on Key 61, and verify `NOISE` title & XL sentinel. Done = screens photographed, `docs/screens` refreshed.
+- [ ] T-016 Device check of the Osc Q-frame top overlap fix (`osc_ui.h:1492`) and the Filter `Note/Velo` `0%` baseline (`scalar_curve_editor.h:400`) on Key 61 (verified `782c8769`: `k61-t016-osca.png` NOISE title clean, `k61-t016-filternote.png` `0%` baseline clean; minor: `FILTER NOTE` left `F` clipped), and verify XL sentinel + refresh `docs/screens`.
 - [ ] T-017 Device check: Q2 SOURCE steps the files on Sample/Granular/Spectral/Multisample (code in, `views_host` covers it); Wavetable/Sub unchanged. Done = verified on Key 61 and XL.
 - [ ] T-018 Fix x86 vs ARM factory wavetable generation drift (`fm_feedback_saw.wav` / `contentpack.json` `libm`) and verify `test_own_osc_options` x86 golden checksums (`test_own_osc_options.cpp:178-192`) against ARM reference.
 - [ ] T-019 Oscillator savings round 2 (`antialiasing.md`): implement AArch64 4x decimator transpose, 4x halfband redesign, Spectral phase prefetch & `update` `exp2` ratios (`MorphScratch` already done in `2714070f1`), and run Key 61/XL A/B/A `tier_bench`.
@@ -117,7 +116,6 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 - [ ] T-116 Identify raw measurement lines behind XL `"2/3"` edited vs factory read (`-17.3 dB` vs `-13.6 dB`).
 - [ ] T-118 Profile/test GPU helper `mediump` fragment shaders (`fp16`), atomic `IN_FENCE_FD` replacing `glFinish`, and 100 vs 600 MHz fill-rate bottleneck.
 - [ ] T-119 Implement & measure static-vs-animated display layer split (drawing only animated curve rects per frame) on Key 61 + XL.
-- [ ] T-121 [DEVICE] Verify Key 61 Osc Detail (`<= 0.65 s`) and re-measure settle/trailing-edge timings post-`e3ba773ad` (LFO `36` & Filter `20` node reductions + Mixer `leftTab` merged `7cbf2dfe`, 15/15 skin tests + `views_host: OK`).
 - [ ] T-122 Update Key 61 `mtouch` latency script (`runlat.py`) to tap body controls after `cb7bd5b1` and re-run.
 - [ ] T-125 [DEVICE] Benchmark & test sleep/wake plane recovery on XL + Key 61 (`measurements.csv`, `mpc-display.md`; fast wake plane/FB re-acquire merged `96fc89d6`, `display_host: OK`).
 
@@ -215,7 +213,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 - [ ] T-192 Test `2–4` simultaneous SynthyBoy tracks on Key 61 (verify multi-track Spectral start spike, 4th-track RAM, and plugin-list scroll crash).
 - [ ] T-193 Measure `page_faults` on Key 61 `startbudget` runs to decide whether `mlock` is needed.
 - [ ] T-194 Capture final release hero screenshots on Key 61 and XL (`docs/release/`, owner selects).
-- [ ] T-195 [DEVICE] Test clean ZIP installs onto Key 61 + XL and verify CPU (`--release` `DEV_LOG=OFF` RC zips built & verified with `shasum -a 256`, `unzip -l`, `tested.json` for `fa67fe74` in `.hw-local/mpc-builds/rc-release-fa67fe74/`: `aarch64` sha256 `6ba15aed1de80fa51ff7b199e5d008041a1c3982ae81d78cd64e4411c7279917`, `armv7` sha256 `573dbedcc5718e72d389a5d5ccfdbef969d36ece7825c39d936b9ffeb8c65e5c`).
+- [ ] T-195 [DEVICE] Test clean ZIP installs onto Key 61 + XL and verify CPU (`--release` `DEV_LOG=OFF` RC zips built & verified with `shasum -a 256`, `tested.json` for `782c8769` in `.hw-local/mpc-builds/rc-release-782c8769/`: `aarch64` sha256 `128ccf98ab40e7716e23df1cf745aebddf2d7e7aaed3302e8fd32e26d2b2ee20`, `armv7` sha256 `c10ebd1f989eaa32d926e5fea2ef642083e008a28d621768b6f269f539876260`).
 - [ ] T-196 Measure GPU helper `EGL_KHR_partial_update` `M1–M5` (`shell-mpc/overlay/gpu-helper/main.cpp:2116-2142`) on Key 61 + XL, log to `docs/MPC.md`, and drop 300 MHz min-freq boost if `< 14 ms` without it.
 - [ ] T-197 Benchmark generic ARMv7 vs Cortex-A17 tuned + `-fno-math-errno` + LTO A/B/A on Key 61 and verify identical renders.
 - [ ] T-198 Run Key 61 batch preset-load audio continuity & tap-to-first-note latency check (spinlock already removed in `shell-mpc/event_inbox.h:1-73`).
