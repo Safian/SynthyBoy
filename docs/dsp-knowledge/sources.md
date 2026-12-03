@@ -121,7 +121,11 @@ suggests combining it with modest (2x) oversampling — consistent with our meas
   5. Third dimension (Sec. 2.6, 3.3.5): CC #74 (timbre), at the note and zone level, combined separately. "Initial-position": the value at Note On carries the strike position; "Initial-64": CC 74 starts at 0x40 (64) so movement can go either way.
   6. Other rules: zone-wide messages (e.g. damper pedal, Table 1) go only on the Master Channel, and must be ignored on Member Channels; Pitch Bend, Channel Pressure and CC 74 are both zone and note messages (Sec. 2.3); values on each Member Channel must be remembered even with no note playing, as the initial state of the next note (Sec. 3.3.2-3.3.3); Note On with velocity 0 should be treated as Note Off velocity 64.
 
-**Not opened (to do):** Esqueda/Välimäki/Bilbao "Rounding Corners with BLAMP" (core.ac.uk returned 403), Bencina "Real-time audio programming 101" (connection refused), Dattorro "Effect Design Part 2" (all-pass interpolation), ARM Cortex-A17 VFP/NEON instruction timing (no public table found by search).
+**Not opened (`[external / not locally cached]` in `.hw-local/` or `docs/`, checked 2026-12-03):**
+- Esqueda / Välimäki / Bilbao, *"Rounding Corners with BLAMP"* (external; `core.ac.uk` returned 403).
+- Ross Bencina, *"Real-time audio programming 101: time waits for nothing"* (external; connection refused).
+- Jon Dattorro, *"Effect Design Part 2: Delay-Line Modulation and Chorus"* (external; all-pass interpolation formula referenced by Part 1).
+- ARM Cortex-A17 VFP/NEON instruction timing table (external; no public table found by search; our own Cortex-A17 device measurements are in [platform-key61.md](platform-key61.md) and `measurements.csv` `m-020`, `m-021`, `m-073`).
 
 ## Factory text-entry adapter (opened 2026-11-24)
 
