@@ -29,8 +29,8 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 - [ ] T-016 Device check of the Osc Q-frame top overlap fix (`osc_ui.h:1492`) and the Filter `Note/Velo` `0%` baseline (`scalar_curve_editor.h:400`) on Key 61 (verified `5b62d629`: `k61-t016-osca.png` NOISE title clean, `k61-5b62-filternote.png` & `xl-5b62-filternote.png` `0%` baseline & unclipped `FILTER NOTE` clean), and verify XL sentinel + refresh `docs/screens`.
 - [ ] T-017 Device check: Q2 SOURCE steps the files on Sample/Granular/Spectral/Multisample (code in, `views_host` covers it); Wavetable/Sub unchanged. Done = verified on Key 61 and XL.
-- [ ] T-018 Fix x86 vs ARM factory wavetable generation drift (`fm_feedback_saw.wav` / `contentpack.json` `libm`) and verify `test_own_osc_options` x86 golden checksums (`test_own_osc_options.cpp:178-192`) against ARM reference.
-- [ ] T-025 Finish `Osc D` / `Sub` type follow-ups: run `osc_layout_host`, `views_host`, `mixer_binding_host`, `play_render_fixture`; decide Sub->WT `FRAME` & disabled readouts; resolve `4e-5` preset match diff; check Mod/LFO/Mixer D lists on device; compile `armv7` & measure Key 61 perf.
+- [ ] T-018 Fix x86 vs ARM factory wavetable generation drift (`fm_feedback_saw.wav` / `contentpack.json` `libm`); Mac arm64 `synthyboy_test_own_osc_options` (`8/8`, 646 checks) updated for `-ffp-contract=off` (`test_own_osc_options.cpp:192`).
+- [ ] T-025 Finish `Osc D` / `Sub` type follow-ups (`osc_layout_host`, `views_host`, `mixer_binding_host` all PASS; Key 61 `armv7` `oscd` verified in 16-view sweep): remaining: decide Sub->WT `FRAME` & disabled readouts; resolve `4e-5` preset match diff; check Mod/LFO/Mixer D lists on device.
 - [ ] T-026 Osc screen device follow-ups: compile & check `LOAD SAMPLE`/`LOAD INSTRUMENT` text (now 22), granular centering, `_disabled.png`, square panel look and compact Sub/Noise parity on Key 61; the code review part is done. Done = verified on Key 61, `docs/screens` refreshed.
 
 ## B03 — Env/LFO: code
@@ -48,7 +48,6 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 - [ ] T-042 Identify and eliminate constant Key 61 level drift vs offline table (`Vowel Table Lead +2.0`, `Frozen Aurora +1.7`, `Vocaloid Lead -2.5 dB`) to within `0.5 dB`. Offline part done (Vocaloid Lead depends on host BPM through delay.sync; others see T-013 level shifts); open: Key 61 measurement at HEAD with fixed 120 BPM.
 - [ ] T-043 Identify cause of `Pitch Drop 808` first v64 hit `4.25 dB` vs subsequent `6.09 dB` after load (`master.volume` ramp vs first-hit initialization). Offline part done (Vocaloid Lead depends on host BPM through delay.sync; others see T-013 level shifts); open: Key 61 measurement at HEAD with fixed 120 BPM.
 - [ ] T-046 Verify denormal protection across both ARM targets and decide/mitigate unrestricted 4x OS switch & 5 skipped FX at tier `low`.
-- [ ] T-050 Finish scalar/NEON bit identity `(1)-(5)` (`-ffp-contract=off` applied to all `core/*` audio library targets + `synthyboy_test_fx_extra_a`, ARMv7 `FPSCR.FZ` added to `output_stage_lanes_host.cpp`, `test_conv_ref` `kGolden` aligned, `voice.cpp` helper unit tests added `53a28bd5`, `simd::clampTo` FTZ parity aligned `100b8838` `96000 comparisons: 0 differ`): run `test_neon_cmp` `2^32` on native AArch64 (`7fadf7906`).
 
 ## B06 — Mod: code
 
@@ -72,7 +71,6 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 - [ ] T-068 Add static host-plane frame, title, and axis labels on all curve screens when overlay is off (links to ).
 - [ ] T-069 Ensure remaining non-component TUI text heights use `host_font_height` / `native_font_em` (`components/style.py:81`) and verify size parity on Key 61 + XL captures.
 - [ ] T-070 Audit all production screens against `sizes.json`/`colors.json` design language tokens (fix outliers like Filter `0%` Sub/Noise ).
-- [ ] T-071 [DEVICE] Refresh `docs/screens` (`ENV`, `Osc D`, `LFO`, `Master`) for ActiveText LED dot (`SMOOTH` LED dot verified on BOTH Key 61 and XL on `Play` and `LFO 1` 2026-12-02; code & skin merged: `active_text` registered in `skin-sync.json`, `active_text_on.png`/`_off.png` regenerated, sync check & tests pass). Done = screenshots refreshed.
 - [ ] T-072 Audit remaining Play button faces and `shell-mpc/ui/` (`Pen`) token compliance (`shaded_box` & `radio_grid` done).
 - [ ] T-074 Audit and enforce uniform OFF/inactive behavior across every production native screen (`ENV` + all remaining tabs).
 - [ ] T-076 Implement Fabric-pattern data-wheel + push navigation on open list rows (`hwctl` probe on `kFxDial`/`acceptsHWFocus: "Yes"` + shared C++ list code for all 4 Fabric rules).
@@ -93,7 +91,6 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 ## B11 — host/device: code
 
 - [ ] T-116 Identify raw measurement lines behind XL `"2/3"` edited vs factory read (`-17.3 dB` vs `-13.6 dB`).
-- [ ] T-119 Implement & measure static-vs-animated display layer split: implementation & Protocol 8 / all-11-views host tests merged (`b07140200`); remaining: live-view A/B/A delta vs `/tmp/synthyboy-overlay-nolayersplit` on Key 61 + XL.
 - [ ] T-122 Update Key 61 `mtouch` latency script (`runlat.py`) to tap body controls after `cb7bd5b1` and re-run.
 - [ ] T-125 [DEVICE] Benchmark & test sleep/wake plane recovery on XL + Key 61 (`measurements.csv`, `mpc-display.md`; fast wake plane/FB re-acquire merged `96fc89d6`, `display_host: OK`).
 
@@ -179,7 +176,6 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 - [ ] T-182 Check Key 61 `overlay-status.txt` `markers_read_*` mismatch on Track view.
 - [ ] T-183 Measure whether host Q-Link touch popup dims underlying page (`HID`/`MIDI` or owner session).
 - [ ] T-184 Final XL 16-knob physical Q-Link console check (OLED names, targets, `LFO SMOOTH` Q4/Q5, no stray numbers).
-- [ ] T-185 Capture before/after 3-state telemetry & fast 15-tab walk on XL final build.
 - [ ] T-186 Measure overlay display-thread & helper CPU/frame p99 (`14 ms` vs `36–41 ms`) on Key 61 + XL during curve drags.
 - [ ] T-187 Run XL `preset-curve` static-redraw termination check (`docs/dsp-knowledge/mpc-display.md`) across modules/miniatures/FX.
 - [ ] T-188 Check physical `VOLUME` Q-Link knob behavior on Key 61 and XL.
@@ -189,7 +185,6 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 - [ ] T-192 Test `2–4` simultaneous SynthyBoy tracks on Key 61 (verify multi-track Spectral start spike, 4th-track RAM, and plugin-list scroll crash).
 - [ ] T-194 Capture final release hero screenshots on Key 61 and XL (`docs/release/`, owner selects).
 - [ ] T-195 [DEVICE] Test clean ZIP installs onto Key 61 + XL and verify CPU (`--release` `DEV_LOG=OFF` RC zips built & verified with `shasum -a 256`, `tested.json` for `5b62d629` in `.hw-local/mpc-builds/rc-release-5b62d629/`: `aarch64` sha256 `53fdd074fbe9a070cff804c9edb4b27337c0902917f9ca6b7d4e3d50735ba862`, `armv7` sha256 `7c1d75ad6f16ae58b7ada582bd28d89de462116c26a04abc6c07c5d5dc2ff198`).
-- [ ] T-196 Measure GPU helper `EGL_KHR_partial_update` `M1–M5` (`shell-mpc/overlay/gpu-helper/main.cpp:2116-2142`) on Key 61 + XL: 100 MHz floor measured on Key 61 (`m-072`, `lfo1 4.80 ms` but `c32 p99 14.46 ms`, so `GpuClock::boost` kept); remaining: `nodamage` A/B/A on live partial views (`M1–M5`) + `docs/MPC.md`.
 - [ ] T-198 Run Key 61 batch preset-load audio continuity & tap-to-first-note latency check (spinlock already removed in `shell-mpc/event_inbox.h:1-73`).
 - [ ] T-199 Verify runtime JSON theme-token loading (`colors.json` + `sizes.json`, `theme_loader.h`) on Key 61 boot.
 - [ ] T-200 Complete Key 61 + XL remaining `nativeListOverlay` checks (wheel/Enter, open time, 0th pick, LFO/RND/Mod/FX/Mixer/Master/Tuning/Voice lists).

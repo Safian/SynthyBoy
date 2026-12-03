@@ -141,7 +141,7 @@ public:
         set (std::string (k) + "bypass", bypass ? 1.0f : 0.0f);
     }
     // the NOTE / VELO curve editor's writes (IInstanceView::setScalarCurve): the last curve per source and the number of writes
-    void setScalarCurve (int which, const std::vector<synthyboy::ContentPoint>& pts) override { if (which >= 0 && which < 2) { scalarCurve[which] = pts; ++scalarWrites; } }
+    void setScalarCurve (int which, const std::vector<synthyboy::ContentPoint>& pts, bool /*commit*/ = true) override { if (which >= 0 && which < 2) { scalarCurve[which] = pts; ++scalarWrites; } }
     std::vector<synthyboy::ContentPoint> scalarCurve[2];
     int scalarWrites = 0;
     bool haveLive = false;

@@ -189,7 +189,8 @@ Out scenarioRanges()
 #endif
 constexpr uint64_t kGoldenSaw = 0x0ef8e4c4abd1df0bull, kGoldenPolyLegato = 0x42bca28d2de3e5fbull, kGoldenUntracked = 0xcf4d399a74337f13ull, kGoldenTwo = 0xb878e42115566fd3ull, kGoldenRanges = 0x5bb77b9be7cdb843ull;
 #else
-constexpr uint64_t kGoldenSaw = 0x32f5d84863c090dcull, kGoldenPolyLegato = 0x37cc04676d2854b7ull, kGoldenUntracked = 0x5af5f9de70207243ull, kGoldenTwo = 0x8c227dcce42cab3full, kGoldenRanges = 0xe8bcee2fbc6c19ffull;
+// Re-recorded 2026-12-03 on Apple arm64 after `6c9df6e79` applied `-ffp-contract=off` to `synthyboy_core`.
+constexpr uint64_t kGoldenSaw = 0xdbb46071e6625071ull, kGoldenPolyLegato = 0x0a6d294942db0f57ull, kGoldenUntracked = 0xbf5c4cb532687217ull, kGoldenTwo = 0x2322db8b0275e467ull, kGoldenRanges = 0x5fb7e3335266b20full;
 #endif
 } // namespace
 
