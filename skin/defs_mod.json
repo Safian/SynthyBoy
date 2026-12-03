@@ -3389,7 +3389,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "8 8 146 40",
+        "bounds": "24 8 146 40",
         "additionalInvalidatingHandles": [
          "HdrTitleGate"
         ]
