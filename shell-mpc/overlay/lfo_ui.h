@@ -497,6 +497,14 @@ public:
             return paramOf ("sync");
         if (field == n::Retrig)
             return paramOf ("sync_type");
+        if (field == n::Rate)
+        {
+            if (syncMode_ == ui::lfo::SyncMode::Key)
+                return -1;
+            return syncMode_ == ui::lfo::SyncMode::Bpm ? paramOf ("division") : paramOf ("rate");
+        }
+        if (field == n::Division)
+            return -1;
         const Item* it = item (compactItemOf (field));
         return it != nullptr && it->type != T::Inert ? it->param : -1;
     }
@@ -513,23 +521,37 @@ public:
             uibind::writePlain (v, target, next);
             return true;
         }
+        if (field == n::Rate)
+        {
+            if (syncMode_ == ui::lfo::SyncMode::Key)
+                return false;
+            const Item* it = item (syncMode_ == ui::lfo::SyncMode::Bpm ? kDivision : kRate);
+            if (it == nullptr || it->type == T::Inert || it->param < 0)
+                return false;
+            if (syncMode_ == ui::lfo::SyncMode::Bpm)
+            {
+                const auto& info = uibind::info (it->param);
+                const auto wanted = synthyboy::constrainValue (info, synthyboy::fromNormalised (info, value));
+                if (wanted == v.param (it->param))
+                    return false;
+                write (*it, ui::Change::indexed (it->id, static_cast<int> (std::lround (wanted - info.min)), wanted), v);
+                return true;
+            }
+            if (std::fabs (uibind::normOf (it->param, v.param (it->param)) - value) <= 1.0e-6)
+                return false;
+            write (*it, ui::Change::normalised (it->id, value), v);
+            return true;
+        }
+        if (field == n::Division)
+            return false;
         const Item* it = item (compactItemOf (field));
         if (it == nullptr || it->type == T::Inert || it->param < 0)
             return false;
         const auto& info = uibind::info (it->param);
-        if (field == n::Rate)
-        {
-            if (std::fabs (uibind::normOf (it->param, v.param (it->param)) - value) <= 1.0e-6)
-                return false;
-            write (*it, ui::Change::normalised (it->id, value), v);
-        }
-        else
-        {
-            const auto wanted = synthyboy::constrainValue (info, synthyboy::fromNormalised (info, value));
-            if (wanted == v.param (it->param))
-                return false;
-            write (*it, ui::Change::indexed (it->id, static_cast<int> (std::lround (wanted - info.min)), wanted), v);
-        }
+        const auto wanted = synthyboy::constrainValue (info, synthyboy::fromNormalised (info, value));
+        if (wanted == v.param (it->param))
+            return false;
+        write (*it, ui::Change::indexed (it->id, static_cast<int> (std::lround (wanted - info.min)), wanted), v);
         return true;
     }
     /** What the Play view's native bridge asks of the compact view: the sync mode of its rate (`compact ().rate.mode ()`). */
@@ -3155,7 +3177,7 @@ public:
     {
         t[0] = paramOfMember (random() ? kStyle : kShape);
         t[1] = paramOfMember (random() ? kModeList : kMode);
-        t[2] = compactNativeKey_ ? -1 : paramOfMember (kMemberRate);
+        t[2] = (compactNativeKey_ || syncMode_ == ui::lfo::SyncMode::Key) ? -1 : paramOfMember (kMemberRate);
         t[3] = (random() || freeRun()) ? -1 : paramOfMember (kRise);
     }
 private:

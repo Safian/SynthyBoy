@@ -225,6 +225,25 @@ public:
                 osc_->setCanvas (play::kRegionW, play::kRegionH);
                 scratch_ = std::make_unique<gpu::SceneData>();
             }
+            if (in.ui->isMain() && osc_ && env_ && lfo_ && osc_->isMain() && env_->isMain() && lfo_->isMain())
+            {
+                float qv = 0.0f;
+                if (io->takeQVirtual (kVirtPlayOsc, qv))
+                {
+                    const int idx = std::clamp (static_cast<int> (std::lround (qv * (playosc::kInstances - 1))), 0, playosc::kInstances - 1);
+                    io->setPlaySelection (0, 1 + idx);
+                }
+                if (io->takeQVirtual (kVirtPlayEnv, qv))
+                {
+                    const int idx = std::clamp (static_cast<int> (std::lround (qv * (uibind::kSelEnvs - 1))), 0, uibind::kSelEnvs - 1);
+                    uibind::chooseEnv (*io, 1 + idx);
+                }
+                if (io->takeQVirtual (kVirtPlayLfo, qv))
+                {
+                    const int idx = std::clamp (static_cast<int> (std::lround (qv * nativeui::playenvlfo::kLastChoice)), 0, nativeui::playenvlfo::kLastChoice);
+                    uibind::chooseLfo (*io, 1 + idx);
+                }
+            }
             const auto pullOsc = [&] { osc_->update (*io, highlight_, *in.ui, in.nowMs, sel_[1], sel_[2]); };
             pullOsc();
             const bool nativeOsc = io->nativePlayOscControls();
@@ -252,6 +271,15 @@ public:
             if (nativeOsc)
                 osc_->publishCompactNative (*io, in.ui->isMain());
             changed |= updateList (*io, *in.ui);
+            if (in.ui->isMain() && osc_->isMain() && env_->isMain() && lfo_->isMain())
+            {
+                const int oscIdx = std::clamp (osc_->selection() - 1, 0, playosc::kInstances - 1);
+                const int envIdx = std::clamp (uibind::selectedEnv (*io) - 1, 0, uibind::kSelEnvs - 1);
+                const int lfoIdx = std::clamp (uibind::selectedLfo (*io) - 1, 0, nativeui::playenvlfo::kLastChoice);
+                io->setQVirtual (kVirtPlayOsc, static_cast<float> (oscIdx) / static_cast<float> (playosc::kInstances - 1));
+                io->setQVirtual (kVirtPlayEnv, static_cast<float> (envIdx) / static_cast<float> (uibind::kSelEnvs - 1));
+                io->setQVirtual (kVirtPlayLfo, static_cast<float> (lfoIdx) / static_cast<float> (nativeui::playenvlfo::kLastChoice));
+            }
             publishQ (in);
             const uint32_t h = oscUiHash() ^ (env_->drawHash (*scratch_) * 16777619u) ^ (lfo_->drawHash (*scratch_) * 2246822519u);
             if (h != uiHash_)
@@ -421,6 +449,7 @@ public:
     /** The code of the open Play list (nativeui::choicelist::ChoiceList::PlayCode), 0 when none is open. */
     int highlight() const noexcept { return highlight_; }
     static constexpr int kGroups = 4;   // oscillator, envelope, LFO, and the extra group (extraTargets)
+    static constexpr int kVirtPlayOsc = 1, kVirtPlayEnv = 2, kVirtPlayLfo = 3;
     /** The four groups of the page in reading order (oscillator, envelope, LFO, extra), mapped to the sixteen Q slots together while all three thirds show their compact views: the active third's group on Q 1 .. 4, the next ones on 5 .. 8,
         9 .. 12 and 13 .. 16 (wrapping); on the 16 knob device the order never changes (QRouter::wide). While a full screen is open its own page publishes, and this view publishes again when it closes. */
     void publishQ (const ViewInput& in)
@@ -440,19 +469,15 @@ public:
             if (g == 0) osc_->compactTargets (t); else if (g == 1) env_->compactTargets (t); else if (g == 2) lfo_->compactTargets (t); else extraTargets (t);
         });
     }
-    /** The fourth group of the page, on Q 13 .. 16 of the XL and the bank 4 of the Key 61 (no chips: its controls are the compact views' own): [LFO SYNC, LFO SMOOTH, LFO MONO, -] of the LFO that is shown.
-        SMOOTH (`smooth_time`) and MONO (`mono`) exist for standard LFOs only (random LFOs leave both empty), while Q16 stays empty since OSC ON is on Q1 and LFO RETRIG is on Q10. */
+    /** The fourth group of the page, on Q 13 .. 16 of the XL and the bank 4 of the Key 61: the four top Play dropdowns [PLAY OSC, OSC FILTER, PLAY ENV, PLAY LFO]. */
     void extraTargets (int* t) const
     {
-        t[0] = t[1] = t[2] = t[3] = -1;
-        const int lfo = lfo_->selection();
-        const std::string lfoPre = (lfo_->random() ? "rlfo" : "lfo") + std::to_string (lfo) + ".";
-        t[0] = uibind::indexOfKey (lfoPre + "sync");
-        if (! lfo_->random())
-        {
-            t[1] = uibind::indexOfKey (lfoPre + "smooth_time");
-            t[2] = uibind::indexOfKey (lfoPre + "mono");
-        }
+        t[0] = QRouter::encode (kVirtPlayOsc, QRouter::kVirtual);
+        t[1] = osc_->selection() == playosc::kNoise
+             ? uibind::indexOfKey ("noise.filter")
+             : uibind::indexOfKey ("osc" + std::to_string (playosc::oscNumber (osc_->selection())) + ".destination");
+        t[2] = QRouter::encode (kVirtPlayEnv, QRouter::kVirtual);
+        t[3] = QRouter::encode (kVirtPlayLfo, QRouter::kVirtual);
     }
     const int* qTargets() const noexcept { return qs_.data(); }
     void writeStatus (std::ostream& o) const override

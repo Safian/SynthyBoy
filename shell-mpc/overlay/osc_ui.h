@@ -1951,23 +1951,7 @@ private:
         const bool noise = sel_ == playosc::kNoise, abc = ! noise;
         const bool subType = abc && typeRaw_ == synthyboy::kOscTypeSub;
         {
-            int ids[4] = { -1, -1, -1, -1 };
-            int members[4];
-            oscmodel::FullState st;
-            st.inst = instance();
-            st.kind = kindOfRaw (typeRaw_);
-            st.noiseSample = full_.noiseSample();
-            const int n = oscmodel::topRowMembers (st, members);
-            for (int i = 0; i < n; ++i)
-                switch (members[i])
-                {
-                    case oscmodel::kTopSelector: ids[i] = kBasic; break;
-                    case oscmodel::kTopSource: ids[i] = kBasic + 1; break;
-                    case oscmodel::kTopPos: ids[i] = kPanel + static_cast<int> (positionSlot (kindOfRaw (typeRaw_))); break;
-                    case oscmodel::kTopOct: ids[i] = full_.hasNativeTune() ? -1 : kTuneOct; break;   // the card of the tune is the host's: OCT leaves the group
-                    case oscmodel::kTopKind: ids[i] = kPanel + static_cast<int> (PanelSlot::NoiseType); break;
-                    default: ids[i] = kBasic + 5; break;
-                }
+            const int ids[4] = { kBasic + 7, kBasic + 6, kPower, noise ? kBasic + 5 : kBasic + 1 };
             addFullGroup ("Basic", ids);
         }
         if (subType)
@@ -3413,11 +3397,11 @@ private:
     // the Q group: the four targets the hardware knobs are mapped to
     void resolveQ (IInstanceView&) {}
 public:   // the Play view reads the targets of the compact group and sets its block
-    /** The four targets of the Basic group of the compact view (table indices, -1 none): ON/OFF (power), SOURCE (OCT of the Sub, FILTER of the noise), PAN, LEVEL. */
+    /** The four targets of the Basic group of the compact view (table indices, -1 none): LEVEL, PAN, ON/OFF (power), SOURCE (FILTER of the noise). */
     void compactTargets (int* t) const noexcept
     {
         const bool noise = sel_ == playosc::kNoise;
-        const int ids[4] = { kPower, noise ? kBasic + 4 : kBasic + 1, kBasic + 6, kBasic + 7 };
+        const int ids[4] = { kBasic + 7, kBasic + 6, kPower, noise ? kBasic + 4 : kBasic + 1 };
         for (int i = 0; i < 4; ++i)
             t[i] = paramOfId (ids[i], false);
     }
@@ -3433,6 +3417,9 @@ private:
                 return paramOfItem (*it);
         if (const Item* it = lookup (main_, id, full))
             return paramOfItem (*it);
+        if (full)
+            if (const Item* it = lookup (main_, id, false))
+                return paramOfItem (*it);
         if (const Item* it = lookup (page_, id, false))
             return paramOfItem (*it);
         return -1;

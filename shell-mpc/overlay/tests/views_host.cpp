@@ -862,27 +862,28 @@ int main()
                 ++playCurves;
         }
         check (playCurves >= synthyboy_mpc::ui::theme::D().stackFrames + 1, "PlayView compact oscillator draws the stack curves when waveView=1 (" + std::to_string (playCurves) + ")");
-        // Play Q group 4 (extraTargets): [LFO SYNC, LFO SMOOTH, LFO MONO, -]
+        // Play Q group 4 (extraTargets): [PLAY OSC, OSC FILTER, PLAY ENV, PLAY LFO]
         inst.playSel[0] = 1;
         inst.playSel[2] = 3;
         in.nowMs = (now += 500.0);
         v.update (in);
         int extra[4] = { -1, -1, -1, -1 };
         v.extraTargets (extra);
-        check (extra[0] == synthyboy::findParamIndex (synthyboy::findParamByKey ("lfo3.sync")->id)
-               && extra[1] == synthyboy::findParamIndex (synthyboy::findParamByKey ("lfo3.smooth_time")->id)
-               && extra[2] == synthyboy::findParamIndex (synthyboy::findParamByKey ("lfo3.mono")->id)
-               && extra[3] == -1,
-               "PlayView extraTargets binds [lfo3.sync, lfo3.smooth_time, lfo3.mono, -] for standard LFO 3");
-        uibind::chooseLfo (inst, uibind::kRndBase + 2);
+        check (extra[0] == synthyboy_mpc::QRouter::encode (PlayView::kVirtPlayOsc, synthyboy_mpc::QRouter::kVirtual)
+               && extra[1] == synthyboy::findParamIndex (synthyboy::findParamByKey ("osc1.destination")->id)
+               && extra[2] == synthyboy_mpc::QRouter::encode (PlayView::kVirtPlayEnv, synthyboy_mpc::QRouter::kVirtual)
+               && extra[3] == synthyboy_mpc::QRouter::encode (PlayView::kVirtPlayLfo, synthyboy_mpc::QRouter::kVirtual),
+               "PlayView extraTargets binds [PlayOsc, osc1.destination, PlayEnv, PlayLfo]");
+        inst.playSel[0] = synthyboy_mpc::playosc::kNoise;
         in.nowMs = (now += 500.0);
         v.update (in);
         v.extraTargets (extra);
-        check (extra[0] == synthyboy::findParamIndex (synthyboy::findParamByKey ("rlfo2.sync")->id)
-               && extra[1] == -1
-               && extra[2] == -1
-               && extra[3] == -1,
-               "PlayView extraTargets binds [rlfo2.sync, -, -, -] for random LFO 2");
+        check (extra[0] == synthyboy_mpc::QRouter::encode (PlayView::kVirtPlayOsc, synthyboy_mpc::QRouter::kVirtual)
+               && extra[1] == synthyboy::findParamIndex (synthyboy::findParamByKey ("noise.filter")->id)
+               && extra[2] == synthyboy_mpc::QRouter::encode (PlayView::kVirtPlayEnv, synthyboy_mpc::QRouter::kVirtual)
+               && extra[3] == synthyboy_mpc::QRouter::encode (PlayView::kVirtPlayLfo, synthyboy_mpc::QRouter::kVirtual),
+               "PlayView extraTargets binds [PlayOsc, noise.filter, PlayEnv, PlayLfo] for Noise");
+        inst.playSel[0] = 1;
         {
             namespace nu = synthyboy_mpc::nativeui;
             auto keyIdx = [] (const char* k) { return synthyboy::findParamIndex (synthyboy::findParamByKey (k)->id); };
@@ -1403,14 +1404,14 @@ int main()
                 check (src->cell.count == 5 && src->cell.index == 3 && ! src->cell.wrap, "q2 source: multisample leaf count/index/wrap");
             else
                 check (src->cell.count == 3 && src->cell.index == 1 && ! src->cell.wrap, "q2 source: sample/granular/spectral leaf count/index/wrap");
-            check (osc.qTargets()[1] == synthyboy_mpc::QRouter::encode (OscUi::kVirtualSource, synthyboy_mpc::QRouter::kVirtual), "q2 source: Q2 bound to kVirtualSource");
+            check (osc.qTargets()[3] == synthyboy_mpc::QRouter::encode (OscUi::kVirtualSource, synthyboy_mpc::QRouter::kVirtual), "q4 source: Q4 bound to kVirtualSource");
         }
         inst2.set ("osc1.type", static_cast<float> (synthyboy::kOscTypeSample));
         osc.update (inst2, 1, stack, (now += 50.0), 1, 1);
         inst2.log.clear();
         inst2.pushQVirtual (OscUi::kVirtualSource, 1.0f);
         osc.update (inst2, 1, stack, (now += 50.0), 1, 1);
-        check (inst2.log.size() == 1 && inst2.log[0] == "content 1 1 /c.wav", "q2 source: turning Q2 requests the stepped leaf file");
+        check (inst2.log.size() == 1 && inst2.log[0] == "content 1 1 /c.wav", "q4 source: turning Q4 requests the stepped leaf file");
         std::remove ((inst2.root + "/a.wav").c_str());
         std::remove ((inst2.root + "/b.wav").c_str());
         std::remove ((inst2.root + "/c.wav").c_str());

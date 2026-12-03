@@ -5435,6 +5435,26 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
             // (kit/q_targets.h) answers; a macro keeps the name it has been given ("Filter Sweep"), which only SynthyBoy knows
             const int q = index - PluginInstance::qBase();
             const int real = inst->qBank.target (q);
+            const int vid = real < 0 ? inst->qBank.virtualId (q) : -1;
+            if (vid >= 1 && vid <= 3 && inst->nativePlayEnvLfo.layout() != nativeui::playenvlfo::Hidden)
+            {
+                if (opcode == effGetParamName)
+                    synthyboy_mpc::putBounded (buf, kCap, vid == 1 ? "Play Osc" : (vid == 2 ? "Play Env" : "Play LFO"));
+                else if (opcode == effGetParamLabel)
+                    buf[0] = '\0';
+                else if (vid == 1 || vid == 2)
+                    synthyboy_mpc::putBounded (buf, kCap, synthyboy_mpc::play::selectorText (vid - 1, inst->playSel[vid - 1].load (std::memory_order_relaxed)).c_str());
+                else
+                {
+                    const int src = inst->nativePlayEnvLfo.source();
+                    if (src > 0)
+                        std::snprintf (buf, kCap, "%s %d", src > nativeui::playenvlfo::kStandardLfos ? "RND" : "LFO",
+                                       src > nativeui::playenvlfo::kStandardLfos ? src - nativeui::playenvlfo::kStandardLfos : src);
+                    else
+                        buf[0] = '\0';
+                }
+                return 1;
+            }
             if (opcode == effGetParamName)
             {
                 if (real < 0 || ! synthyboy_mpc::macroParamName (inst->overlayView.content(), real, buf, kCap))
