@@ -26,7 +26,6 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 ## B02 — Osc: code
 
-- [ ] T-016 Device check of the Osc Q-frame top overlap fix (`osc_ui.h:1492`) and the Filter `Note/Velo` `0%` baseline (`scalar_curve_editor.h:400`) on Key 61 (verified `5b62d629`: `k61-t016-osca.png` NOISE title clean, `k61-5b62-filternote.png` & `xl-5b62-filternote.png` `0%` baseline & unclipped `FILTER NOTE` clean), and verify XL sentinel + refresh `docs/screens`.
 - [ ] T-017 Device check: Q2 SOURCE steps the files on Sample/Granular/Spectral/Multisample (code in, `views_host` covers it); Wavetable/Sub unchanged. Done = verified on Key 61 and XL.
 - [ ] T-018 Fix x86 vs ARM factory wavetable generation drift (`fm_feedback_saw.wav` / `contentpack.json` `libm`); Mac arm64 `synthyboy_test_own_osc_options` (`8/8`, 646 checks) updated for `-ffp-contract=off` (`test_own_osc_options.cpp:192`).
 - [ ] T-025 Finish `Osc D` / `Sub` type follow-ups (`osc_layout_host`, `views_host`, `mixer_binding_host` all PASS; Key 61 `armv7` `oscd` verified in 16-view sweep): remaining: decide Sub->WT `FRAME` & disabled readouts; resolve `4e-5` preset match diff; check Mod/LFO/Mixer D lists on device.
@@ -50,7 +49,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 ## B06 — Mod: code
 
-- [ ] T-052 Device check of the Mod live modulation dot (code in: 7 read-only handles 4074..4080, 16 px `Indicator`): Key 61 + XL benchmark of the 7 extra reported handles, dot position vs scroll layout/scrollbar, look. Done = measured row in `measurements.csv`, dot verified on both devices.
+- [ ] T-052 Device check of the Mod live modulation dot (XL layout verified clean 2026-12-03; remaining: Key 61 check + benchmark of the 7 extra reported handles in `measurements.csv`).
 
 ## B07 — Play: code
 
@@ -79,23 +78,16 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 ## B10 — docs/tests: code
 
-- [ ] T-083 Review the 40 unverified limits in `.archive/` copy of `SELF-IMPOSED-LIMITS-2026-11-28.md` sec 1 (`0f64aaaf2`) and replace guesses with measured/SDK limits or delete them.
-- [ ] T-088 Clean up tests per `docs/dsp-knowledge/test-overlap-report.md`: `test_main.cpp` `synthyboy_test_main` OBJECT library done (`c49e0b3f`); remaining: share one render pass between `output_stage_presets` and `preset_sanity`, and trim 11–20 s quick runs.
-- [ ] T-090 Audit/close remaining unchecked items in legacy `.hw-local/TODO-MPC.md` (`Envelope Quadratic`, `G3/G5/G9`, `MPCe`, `pad LED`, `auto rec`, 1:1 preset sample, Open MPC catalog).
 - [ ] T-092 Complete pre-public-snapshot release audit (`README.md`/`THIRD_PARTY.md`/`docs/usermanual/` clean `ee35c2e6`, `CONTRIBUTING.md` + `.github/workflows/ci.yml` added `c8e43cd7`, `docs/NAMING.md` exists): remaining: asset provenance & `THIRD_PARTY.md` licenses (`A19`), git author, branch protection.
 - [ ] T-093 Post-release tasks on owner go-ahead: catalog listing with release shot & tag, Open MPC PR, community post (checklist C3–C8).
-- [ ] T-094 Align bench `libm` with shipping plugin and evaluate disabling exceptions/RTTI in DSP library CMake targets (`CMakeLists.txt`, `core/CMakeLists.txt`).
-- [ ] T-095 Open and summarize remaining sources in `docs/dsp-knowledge/sources.md:124` (BLAMP paper, Bencina, Dattorro Part 2, ARM Cortex-A17 timing) and migrate verified plan facts.
 
 ## B11 — host/device: code
 
-- [ ] T-116 Identify raw measurement lines behind XL `"2/3"` edited vs factory read (`-17.3 dB` vs `-13.6 dB`).
-- [ ] T-122 Update Key 61 `mtouch` latency script (`runlat.py`) to tap body controls after `cb7bd5b1` and re-run.
 - [ ] T-125 [DEVICE] Benchmark & test sleep/wake plane recovery on XL + Key 61 (`measurements.csv`, `mpc-display.md`; fast wake plane/FB re-acquire merged `96fc89d6`, `display_host: OK`).
 
 ## B12 — FX: device session
 
-- [ ] T-126 Key 61 FX CPU budget re-measurement: re-measure `kCompressor` post-limiter (`fx_budget.cpp`), Phaser tier `low` `exp`/`tan`, allowed chains, Reverb/Hyper/Bode/Convolve, and V1–V3 stacks against 35% budget (`docs/dsp-knowledge/fx-budget.md`).
+- [ ] T-126 Key 61 FX CPU budget re-measurement: per-module `low` tier recorded (`m-082`); remaining: `kCompressor` post-limiter (`fx_budget.cpp`), Phaser `low` `exp`/`tan`, allowed chains, and V1–V3 stacks against 35% budget (`docs/dsp-knowledge/fx-budget.md`).
 - [ ] T-127 FX screen XL + Key 61 check: verify Compressor/EQ/Splitter (`band_lane` `nativeui::fxbands`, 3 sub-tabs, `BAND`), Flanger–Convolve displays, `<`/`>`, Row 2 at `y 452`, conditional/OFF/Q-Link behavior, and tab arrival time (using `mpc-expert` nested-handle rule for splitter bands and capturing `docs/screens/fx_splitter_lmh.jpg`).
 
 ## B13 — Osc: device session
@@ -116,11 +108,11 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 - [ ] T-139 XL check of compact `POINT/X/Y/CURVE` & `SCALE`, concurrent `CYCLE/LOOP LINK` modulation by ear (`4bb84e82`), LFO zoom-button/curve overlap, lists, `TARGETS`, Q-Link.
 - [ ] T-140 Verify LFO tab on hardware: sub-tabs, Q-Links following selection, Play sync, reload state, `HOST` in `TIMING`, `EDIT` active only on `DRAWN`.
 - [ ] T-141 Verify `Env 1` `TARGETS` rows and Back button appear cleanly on Key 61 (`NativeModTargets` / `check_alias_rules`).
-- [ ] T-142 Verify `Env 1–6` refactor `(1)-(7)` on XL and Key 61 (`suspend` on tab leave, tag-dot gate, `BEATS/RETRIG` Enter, `TARGETS` heading gates, curve top-right touch) and update `docs/screens/env.jpg` (`847aaf1ea`).
+- [ ] T-142 Verify `Env 1–6` refactor `(1)-(7)` on Key 61 (`BEATS/RETRIG` Enter, `TARGETS` heading gates, curve top-right touch; XL `Env 1` verified clean 2026-12-03).
 
 ## B15 — Filter: device session
 
-- [ ] T-143 Verify `Filter 1/2` header (`filterHeader` `skin/defs_filter.json:4783`, `FILTER n`, `POWER`, chain/route, disabled state, PZ toolbar, Note/Velo titles) on Key 61 + XL and update `docs/screens/filter.jpg` (`63015e5f1`).
+- [ ] T-143 Verify `Filter 1/2` header (`filterHeader` `skin/defs_filter.json:4783`) on Key 61 (XL verified clean & `docs/screens/filter.jpg` refreshed 2026-12-03).
 - [ ] T-144 Verify PZ SVF editor on XL (`F1`/`F2` add, drag, delete, Apply/Back, reload, OFF closure).
 - [ ] T-145 Verify Filter tab on hardware (`F1|F2|NOTE|VELO`, Formant/Comb, `OUT`, Q-Links, project reload, curve edit audio, `LEGATO+GLIDE`, `TARGETS -> ADD TARGET`, live x marker).
 - [ ] T-146 Benchmark Filter CPU savings & `svfPairLoopDigitalNeon<true>` (`classic_filters.h:314`) A/B/A on Key 61 + XL (`docs/dsp-knowledge/filters.md:29`, `platform-key61.md`).
@@ -129,7 +121,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 ## B16 — Master/Voice: device session
 
 - [ ] T-148 Verify Master `KEY` mode muted start, live-vs-sequencer split during playback, and full XL hardware pass.
-- [ ] T-149 Verify redesigned Master & Voice pages on XL + Key 61 (panels pass touch, `MAIN`/`TUNING & MPE` toggle, `GLIDE CURVE` panel Q-frame, sentinel) and replace synthetic `docs/screens/{master,voice}.jpg` (`6303a2f5b`).
+- [ ] T-149 Verify redesigned Master & Voice pages on Key 61 (`MAIN`/`TUNING & MPE` toggle, `GLIDE CURVE` panel Q-frame; XL `Master` & `Voice` verified clean and `docs/screens/{master,voice}.jpg` refreshed).
 - [ ] T-150 Complete hardware auditioning of the remaining 147 factory presets (`docs/release/preset-todo.md:7`) and apply octave/level sign-offs.
 - [ ] T-151 Measure `docs/dsp-knowledge/voice-control.md` control-period caches A/B/A per voice on Key 61 and keep only wins.
 - [ ] T-152 Measure Output stage single-read gain target (`b8fb6a12`) vs prior cost on Key 61.
@@ -145,7 +137,6 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 - [ ] T-158 Verify Play `SMOOTH` toggle & time dial (`a42bb96e4`, `skin/defs_play.json:2981`) on MPC (ON blue, OFF grey, OFF write protection, LFO switch & preset recall).
 - [ ] T-159 Run Play Phase 2 hardware acceptance on Key 61 (+ XL on approval): full `(1)-(7)` matrix covering final `Play Osc Select`, `ROUTE`, 40/56 px hitboxes, `HZ|BPM|KEY`, `SMOOTH`, `SOURCE` truncation, Q-frame/marker, and XL screenshot update.
-- [ ] T-160 Verify `Play Native Targets Keyline` `y≈202` stray line is gone on Key 61 (`nativeui::kTextGate`, `defs_common.json:2490`) and update `docs/dsp-knowledge/skin-host-behaviour.md:79`.
 - [ ] T-163 Verify Play `ENV` & `LFO/RND` module selectors (`nativeListOverlay`), `LFO 10 -> RND 4 -> LFO 10`, `HZ/BPM/KEY` Q10, open-menu preset change & OFF navigation.
 - [ ] T-164 Photograph & verify `qlinkBoundsData: []` Play Q9 turn on Key 61 + XL produces no stray host badge or frame overlap.
 
@@ -155,7 +146,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 ## B20 — skin generators: device session
 
-- [ ] T-168 Key 61 verify `Master` / `Tuning` / `Voice` / `Macros` headers after `tab y 24 -> 1` move (`9ee54745f`), Voice header focus chain, Tuning button 2 texts, and record in `skin-host-behaviour.md`.
+- [ ] T-168 Key 61: headers verified clean after `tab y 24 -> 1` move (2026-12-03); remaining: Voice header focus chain, Tuning button 2 texts, and record in `skin-host-behaviour.md`.
 - [ ] T-169 Probe Mouse Down delivery on transparent-only hit (`native_button_hit.png`) definitions on Key 61 so Header definitions collapse to one per role (`skin-host-behaviour.md`).
 - [ ] T-170 Confirm right/bottom/top dial label placement on device against `level`/`pan` catalog (`catalog.json:59-88`).
 
@@ -166,17 +157,14 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 ## B22 — host/device: device session
 
 - [ ] T-173 Verify native keyboard (`ng/kbd`, `native-text-entry.md:7`) on Key 61 and XL (250 ms debounce, layers, OK/CANCEL, preset recall of names, outside-touch swallow, 40-char tail) and update `mpc-expert`.
-- [ ] T-174 Measure frame-by-frame native state/tab switch latency on Key 61 (`Master->Tuning`, `Osc C`) & XL (`LFO->ENV->LFO`) and document limits or fixes.
 - [ ] T-176 Verify remaining 2026-11-27 fixes on hardware (`Filter OUT/GLIDE`, `Note/Velo LEGATO/SNAP`, `RND`/`LFO` margins, `SET ON MIXER`, fader scale).
-- [ ] T-177 Confirm Key 61 stale-overlay race fixes (`d2460d401`, `e3ba773ad`) prevent wrong-tab frames when switching fast (`Mixer`/`FX`/`Master`).
 - [ ] T-178 Verify saved `OFF` modules across XL project reload (grey visuals, stopped anim, no writes under Q/touch, byte-identical chunk, zero dirty `*`).
 - [ ] T-179 Run two-instance `Macros -> Osc -> Play` transition test on XL confirming 0 stale frames.
-- [ ] T-180 Run `guard_state.h` verification on XL (Load-window 0 re-appear, 12-page × 3-round, delayed plane probe, futex wakeup) and Key 61 (plane 38 5-min stress).
-- [ ] T-182 Check Key 61 `overlay-status.txt` `markers_read_*` mismatch on Track view.
+- [ ] T-180 Run `guard_state.h` verification on XL (Load-window 0 re-appear, delayed plane probe, futex wakeup; 12-page sweep passed `m-080`) and Key 61 (plane 38 5-min stress).
+- [ ] T-182 Check Key 61 `overlay-status.txt` `markers_read_*` on Track view (plugin view `markers_read_*` recorded 2026-12-03; Track view needs manual exit from plugin editor).
 - [ ] T-183 Measure whether host Q-Link touch popup dims underlying page (`HID`/`MIDI` or owner session).
 - [ ] T-184 Final XL 16-knob physical Q-Link console check (OLED names, targets, `LFO SMOOTH` Q4/Q5, no stray numbers).
 - [ ] T-186 Measure overlay display-thread & helper CPU/frame p99 (`14 ms` vs `36–41 ms`) on Key 61 + XL during curve drags.
-- [ ] T-187 Run XL `preset-curve` static-redraw termination check (`docs/dsp-knowledge/mpc-display.md`) across modules/miniatures/FX.
 - [ ] T-188 Check physical `VOLUME` Q-Link knob behavior on Key 61 and XL.
 - [ ] T-189 Verify XL shared `.xpl` tile open/load, USB mouse hotspot/z-order, and Key 61 USB mouse click/wheel (`OPEN-QUESTIONS.md` A5, A6, A15).
 - [ ] T-190 Measure physical pad strike velocities (`Full Level` on/off) on XL and `MIDI 72..98` key/pad response on Key 61 (`DEVICE-CHECKLIST.md:74`).
