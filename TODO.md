@@ -24,17 +24,12 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 ## B01 — FX: code
 
-- [x] T-010 Reverb/Convolve DSP & measurement: click-free 64-sample wet IR switch crossfade (`c0b7c96d`), V0/R2/R4/R6/C3 Reverb + 3-stage non-uniform `ConvPlan` Convolve (`1780a24bc`, up to 18.42x offline speedup), and Key 61 device verification (`m-068`, `m-069`).
 
 ## B02 — Osc: code
 
 - [ ] T-016 Device check of the Osc Q-frame top overlap fix (`osc_ui.h:1492`) and the Filter `Note/Velo` `0%` baseline (`scalar_curve_editor.h:400`) on Key 61 (verified `5b62d629`: `k61-t016-osca.png` NOISE title clean, `k61-5b62-filternote.png` & `xl-5b62-filternote.png` `0%` baseline & unclipped `FILTER NOTE` clean), and verify XL sentinel + refresh `docs/screens`.
 - [ ] T-017 Device check: Q2 SOURCE steps the files on Sample/Granular/Spectral/Multisample (code in, `views_host` covers it); Wavetable/Sub unchanged. Done = verified on Key 61 and XL.
 - [ ] T-018 Fix x86 vs ARM factory wavetable generation drift (`fm_feedback_saw.wav` / `contentpack.json` `libm`) and verify `test_own_osc_options` x86 golden checksums (`test_own_osc_options.cpp:178-192`) against ARM reference.
-- [ ] T-019 Oscillator savings round 2 (`antialiasing.md`): implement AArch64 4x decimator transpose, 4x halfband redesign, Spectral phase prefetch & `update` `exp2` ratios (`MorphScratch` already done in `2714070f1`), and run Key 61/XL A/B/A `tier_bench`.
-- [ ] T-020 `O5` bandwidth cap & warp aliasing (`wt_osc.h`, `warp.h`): measure `3.2 * sampleRate` hypothesis at 4x OS and replace per-sample `libm` hard nonlinearities/sync with ADAA/BLEP + polynomial approximations.
-- [ ] T-021 Decimation filter per unison voice (`wt_osc.h`): optimize remaining `low`, `2x`, `Math` economy, and gain-ramping paths beyond 4x warp.
-- [ ] T-022 Spectral morph & noise polish: fix `5.5 ms` linear Hz filter smoothing, 44.1 kHz fixed noise coeffs, and crossfade mip-level switches (`RealIfft` already done at `core/spectral/src/spectral.cpp:1136`).
 - [ ] T-025 Finish `Osc D` / `Sub` type follow-ups: run `osc_layout_host`, `views_host`, `mixer_binding_host`, `play_render_fixture`; decide Sub->WT `FRAME` & disabled readouts; resolve `4e-5` preset match diff; check Mod/LFO/Mixer D lists on device; compile `armv7` & measure Key 61 perf.
 - [ ] T-026 Osc screen device follow-ups: compile & check `LOAD SAMPLE`/`LOAD INSTRUMENT` text (now 22), granular centering, `_disabled.png`, square panel look and compact Sub/Noise parity on Key 61; the code review part is done. Done = verified on Key 61, `docs/screens` refreshed.
 
@@ -46,25 +41,18 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 ## B05 — Master/Voice: code
 
-- [ ] T-035 Find/implement host read path for Master `KEY` mode active Pad Perform assignment (`XPJ` `padPerformSettings`, `docs/dsp-knowledge/mpc-host-scripting.md:54-57`) before key strike.
 - [ ] T-036 [DEVICE] Complete Voice XL+Key 61 acceptance (`STEP` list, `6x8` grid drag, `ActiveText`, `Percent/Rate`, Q-bank/focus, presets, LFO/Noise-detune); regression tests (`all6ENV` release/beats, `random4` independence/steal, seed/steal/reset bit parity) added & passing in `core/tests/test_own_voice.cpp` (`53a28bd5`).
 - [ ] T-039 Device check: the 7 presets retuned offline to <= 14 dB spread (Breakbeat Slice Keys, Marimba Layer Keys, Nylon Zone Pluck, Glass Zone Bells, Breath of Machines, Stutter Grain Kit, Parallel Dusk Pad; `scripts/check-preset-vel-spread.py`) measure <= 14 dB on Key 61 (also watch Bowed Pressure Strings 13.8). Done = Key 61 sweep row in `measurements.csv`.
 - [ ] T-040 Investigate/fix 6 preset outliers in Key 61 level sweep (Dyno EP, Lo-Fi Rhodes, Utility Width, Vintage Tine, Vocaloid, Lorenz). `Chorus::reset()` deterministic LFO phase test added & passing (`7d787625`, `core/tests/test_own_fx.cpp`); open: re-measure N>=5 shots on Key 61 at HEAD and decide with the owner (chorus phase/sync vs metering).
 - [ ] T-041 Resolve shot-to-shot fluctuating presets (Lo-Fi Rhodes 5.2 dB, Spectral Vowel Freeze 3.2, etc.) in leveller or engine while keeping un-limited `-0.55 dBFS` chord margin. Offline cause found (free-running Chorus LFO and per-note RNG of rlfo/Spectral/Granular, `fx_effects.h:270`, `voice.cpp:336`); open: re-measure N>=5 shots on Key 61 at HEAD and decide with the owner (chorus phase/sync vs metering).
 - [ ] T-042 Identify and eliminate constant Key 61 level drift vs offline table (`Vowel Table Lead +2.0`, `Frozen Aurora +1.7`, `Vocaloid Lead -2.5 dB`) to within `0.5 dB`. Offline part done (Vocaloid Lead depends on host BPM through delay.sync; others see T-013 level shifts); open: Key 61 measurement at HEAD with fixed 120 BPM.
 - [ ] T-043 Identify cause of `Pitch Drop 808` first v64 hit `4.25 dB` vs subsequent `6.09 dB` after load (`master.volume` ramp vs first-hit initialization). Offline part done (Vocaloid Lead depends on host BPM through delay.sync; others see T-013 level shifts); open: Key 61 measurement at HEAD with fixed 120 BPM.
-- [x] T-044 Reduce engine memory footprint: shared `MorphScratch`/`shapeScratch`/tier-sized unison history, lazy `Voice::lib[4]` and `FilterImpl` delay arenas off-thread (`bb61f7d20` + `7931baae9`), live heap reduced `m-066`, device RSS/prepare `m-067`.
 - [ ] T-046 Verify denormal protection across both ARM targets and decide/mitigate unrestricted 4x OS switch & 5 skipped FX at tier `low`.
-- [ ] T-047 Skip silent buses and FX racks above tier `low` bit-identically (or obtain owner approval for the `low` `-120 dBFS` rule above `low`; `fx_chain.cpp:948`).
-- [x] T-048 Skip full DSP work on active zero-volume voices (`bb61f7d20`, `kOwnSavingZeroVoice`, `ownv_t048_zero_volume_voice_skip_parity`, device idle `m-067`).
-- [ ] T-049 Verify SIMD buffer alignment dependencies & audit `fastmath::log2` callers (`fastmath.h:50-56`, compressor `powG`, extreme inputs).
 - [ ] T-050 Finish scalar/NEON bit identity `(1)-(5)` (`-ffp-contract=off` applied to all `core/*` audio library targets + `synthyboy_test_fx_extra_a`, ARMv7 `FPSCR.FZ` added to `output_stage_lanes_host.cpp`, `test_conv_ref` `kGolden` aligned, `voice.cpp` helper unit tests added `53a28bd5`, `simd::clampTo` FTZ parity aligned `100b8838` `96000 comparisons: 0 differ`): run `test_neon_cmp` `2^32` on native AArch64 (`7fadf7906`).
-- [ ] T-051 Finish remaining engine backlog: spectral external FFT throttle, wt scan smooth, sample/granular mip pick, matrix precomputation, splitter delay compensation, multiband comp phase, and re-verify golden renders (`vcgRampStart` done at `own_engine.cpp:2312-2363`).
 
 ## B06 — Mod: code
 
 - [ ] T-052 Device check of the Mod live modulation dot (code in: 7 read-only handles 4074..4080, 16 px `Indicator`): Key 61 + XL benchmark of the 7 extra reported handles, dot position vs scroll layout/scrollbar, look. Done = measured row in `measurements.csv`, dot verified on both devices.
-- [ ] T-055 Measure audio-rate mod-matrix cost on Key 61 (`tier_bench`), then implement audio-rate pitch/cutoff modulation on XL.
 
 ## B07 — Play: code
 
@@ -95,23 +83,16 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 ## B10 — docs/tests: code
 
 - [ ] T-083 Review the 40 unverified limits in `.archive/` copy of `SELF-IMPOSED-LIMITS-2026-11-28.md` sec 1 (`0f64aaaf2`) and replace guesses with measured/SDK limits or delete them.
-- [ ] T-086 Owner decision/posting on factual corrections for Andy's vlog comment (`2026-11-28`).
-- [ ] T-087 Post-1.0 backlog (`param lock`, `MIDI learn`, high-res wavetable, RR voice priority, per-env start point, wavetable-to-noise): triage after release.
 - [ ] T-088 Clean up tests per `docs/dsp-knowledge/test-overlap-report.md`: `test_main.cpp` `synthyboy_test_main` OBJECT library done (`c49e0b3f`); remaining: share one render pass between `output_stage_presets` and `preset_sanity`, and trim 11–20 s quick runs.
 - [ ] T-090 Audit/close remaining unchecked items in legacy `.hw-local/TODO-MPC.md` (`Envelope Quadratic`, `G3/G5/G9`, `MPCe`, `pad LED`, `auto rec`, 1:1 preset sample, Open MPC catalog).
 - [ ] T-092 Complete pre-public-snapshot release audit (`README.md`/`THIRD_PARTY.md`/`docs/usermanual/` clean `ee35c2e6`, `CONTRIBUTING.md` + `.github/workflows/ci.yml` added `c8e43cd7`, `docs/NAMING.md` exists): remaining: asset provenance & `THIRD_PARTY.md` licenses (`A19`), git author, branch protection.
 - [ ] T-093 Post-release tasks on owner go-ahead: catalog listing with release shot & tag, Open MPC PR, community post (checklist C3–C8).
 - [ ] T-094 Align bench `libm` with shipping plugin and evaluate disabling exceptions/RTTI in DSP library CMake targets (`CMakeLists.txt`, `core/CMakeLists.txt`).
 - [ ] T-095 Open and summarize remaining sources in `docs/dsp-knowledge/sources.md:124` (BLAMP paper, Bencina, Dattorro Part 2, ARM Cortex-A17 timing) and migrate verified plan facts.
-- [ ] T-099 Decide whether `docs/release/` moves to `.archive/`, updating `scripts/tests/test_docs_release.py` and `shell-mpc/accept.sh` if moved.
-- [ ] T-100 Decide archive vs keep for `docs/perf/`, `docs/ui-map/`, `docs/community/`, and `docs/wavetable-recipe-prompt.md` (`files_to_one.command` already absent).
 
 ## B11 — host/device: code
 
-- [ ] T-111 Measure and reduce `audioMasterUpdateDisplay` multi-second Key 61 stalls (investigate direct Q-Link binding, skipping name updates, or faster `dispatcher` replies alongside host parameter compaction).
-- [ ] T-113 Test `numPrograms = 1` on Key 61 (`synthyboy_mpc.cpp:252`) to determine if host builds two-level grouped `PRESET` list from `.xpl` filenames (`docs/dsp-knowledge/skin-host-behaviour.md:139`).
 - [ ] T-116 Identify raw measurement lines behind XL `"2/3"` edited vs factory read (`-17.3 dB` vs `-13.6 dB`).
-- [x] T-118 GPU helper `mediump` fragment shaders + atomic `IN_FENCE_FD` replacing `glFinish` (`df94556c3`), benchmarked on Key 61 (`m-070`, `glow` `12.76 -> 4.81 ms`, `finish_ms 7.680 -> 0.001`) and MPC XL (`m-071`).
 - [ ] T-119 Implement & measure static-vs-animated display layer split: implementation & Protocol 8 / all-11-views host tests merged (`b07140200`); remaining: live-view A/B/A delta vs `/tmp/synthyboy-overlay-nolayersplit` on Key 61 + XL.
 - [ ] T-122 Update Key 61 `mtouch` latency script (`runlat.py`) to tap body controls after `cb7bd5b1` and re-run.
 - [ ] T-125 [DEVICE] Benchmark & test sleep/wake plane recovery on XL + Key 61 (`measurements.csv`, `mpc-display.md`; fast wake plane/FB re-acquire merged `96fc89d6`, `display_host: OK`).
@@ -188,7 +169,6 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 ## B22 — host/device: device session
 
-- [ ] T-172 Reproduce ~1m50s SynthyBoy load time from Sounds `INSTRUMENTS` grid on Key 61 (`skin-host-behaviour.md:140`) and record cause/limit.
 - [ ] T-173 Verify native keyboard (`ng/kbd`, `native-text-entry.md:7`) on Key 61 and XL (250 ms debounce, layers, OK/CANCEL, preset recall of names, outside-touch swallow, 40-char tail) and update `mpc-expert`.
 - [ ] T-174 Measure frame-by-frame native state/tab switch latency on Key 61 (`Master->Tuning`, `Osc C`) & XL (`LFO->ENV->LFO`) and document limits or fixes.
 - [ ] T-176 Verify remaining 2026-11-27 fixes on hardware (`Filter OUT/GLIDE`, `Note/Velo LEGATO/SNAP`, `RND`/`LFO` margins, `SET ON MIXER`, fader scale).
@@ -196,7 +176,6 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 - [ ] T-178 Verify saved `OFF` modules across XL project reload (grey visuals, stopped anim, no writes under Q/touch, byte-identical chunk, zero dirty `*`).
 - [ ] T-179 Run two-instance `Macros -> Osc -> Play` transition test on XL confirming 0 stale frames.
 - [ ] T-180 Run `guard_state.h` verification on XL (Load-window 0 re-appear, 12-page × 3-round, delayed plane probe, futex wakeup) and Key 61 (plane 38 5-min stress).
-- [ ] T-181 Break down XL post-flip overlay delay (`53.1 ms` -> target `<= 40 ms`) and collect Key 61 `guard-trace` latencies.
 - [ ] T-182 Check Key 61 `overlay-status.txt` `markers_read_*` mismatch on Track view.
 - [ ] T-183 Measure whether host Q-Link touch popup dims underlying page (`HID`/`MIDI` or owner session).
 - [ ] T-184 Final XL 16-knob physical Q-Link console check (OLED names, targets, `LFO SMOOTH` Q4/Q5, no stray numbers).
@@ -208,11 +187,30 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 - [ ] T-190 Measure physical pad strike velocities (`Full Level` on/off) on XL and `MIDI 72..98` key/pad response on Key 61 (`DEVICE-CHECKLIST.md:74`).
 - [ ] T-191 Record Key 61 >0 dBFS (`+7.11 dB`) loopback audio to distinguish hardware converter clipping vs OS limiter and document.
 - [ ] T-192 Test `2–4` simultaneous SynthyBoy tracks on Key 61 (verify multi-track Spectral start spike, 4th-track RAM, and plugin-list scroll crash).
-- [ ] T-193 Measure `page_faults` on Key 61 `startbudget` runs to decide whether `mlock` is needed.
 - [ ] T-194 Capture final release hero screenshots on Key 61 and XL (`docs/release/`, owner selects).
 - [ ] T-195 [DEVICE] Test clean ZIP installs onto Key 61 + XL and verify CPU (`--release` `DEV_LOG=OFF` RC zips built & verified with `shasum -a 256`, `tested.json` for `5b62d629` in `.hw-local/mpc-builds/rc-release-5b62d629/`: `aarch64` sha256 `53fdd074fbe9a070cff804c9edb4b27337c0902917f9ca6b7d4e3d50735ba862`, `armv7` sha256 `7c1d75ad6f16ae58b7ada582bd28d89de462116c26a04abc6c07c5d5dc2ff198`).
 - [ ] T-196 Measure GPU helper `EGL_KHR_partial_update` `M1–M5` (`shell-mpc/overlay/gpu-helper/main.cpp:2116-2142`) on Key 61 + XL: 100 MHz floor measured on Key 61 (`m-072`, `lfo1 4.80 ms` but `c32 p99 14.46 ms`, so `GpuClock::boost` kept); remaining: `nodamage` A/B/A on live partial views (`M1–M5`) + `docs/MPC.md`.
-- [x] T-197 Benchmark generic ARMv7 vs Cortex-A17 tuned + `-fno-math-errno` + LTO A/B/A on Key 61 (`m-073`: `3.182 vs 3.189 ms/block`, no CPU gain so generic `armv7-a` toolchain kept).
 - [ ] T-198 Run Key 61 batch preset-load audio continuity & tap-to-first-note latency check (spinlock already removed in `shell-mpc/event_inbox.h:1-73`).
 - [ ] T-199 Verify runtime JSON theme-token loading (`colors.json` + `sizes.json`, `theme_loader.h`) on Key 61 boot.
 - [ ] T-200 Complete Key 61 + XL remaining `nativeListOverlay` checks (wheel/Enter, open time, 0th pick, LFO/RND/Mod/FX/Mixer/Master/Tuning/Voice lists).
+
+## Post-1.0 / Backlog
+
+- [ ] T-019 Oscillator savings round 2 (`antialiasing.md`): implement AArch64 4x decimator transpose, 4x halfband redesign, Spectral phase prefetch & `update` `exp2` ratios (`MorphScratch` already done in `2714070f1`), and run Key 61/XL A/B/A `tier_bench`.
+- [ ] T-020 `O5` bandwidth cap & warp aliasing (`wt_osc.h`, `warp.h`): measure `3.2 * sampleRate` hypothesis at 4x OS and replace per-sample `libm` hard nonlinearities/sync with ADAA/BLEP + polynomial approximations.
+- [ ] T-021 Decimation filter per unison voice (`wt_osc.h`): optimize remaining `low`, `2x`, `Math` economy, and gain-ramping paths beyond 4x warp.
+- [ ] T-022 Spectral morph & noise polish: fix `5.5 ms` linear Hz filter smoothing, 44.1 kHz fixed noise coeffs, and crossfade mip-level switches (`RealIfft` already done at `core/spectral/src/spectral.cpp:1136`).
+- [ ] T-035 Find/implement host read path for Master `KEY` mode active Pad Perform assignment (`XPJ` `padPerformSettings`, `docs/dsp-knowledge/mpc-host-scripting.md:54-57`) before key strike.
+- [ ] T-047 Skip silent buses and FX racks above tier `low` bit-identically (or obtain owner approval for the `low` `-120 dBFS` rule above `low`; `fx_chain.cpp:948`).
+- [ ] T-049 Verify SIMD buffer alignment dependencies & audit `fastmath::log2` callers (`fastmath.h:50-56`, compressor `powG`, extreme inputs).
+- [ ] T-051 Finish remaining engine backlog: spectral external FFT throttle, wt scan smooth, sample/granular mip pick, matrix precomputation, splitter delay compensation, multiband comp phase, and re-verify golden renders (`vcgRampStart` done at `own_engine.cpp:2312-2363`).
+- [ ] T-055 Measure audio-rate mod-matrix cost on Key 61 (`tier_bench`), then implement audio-rate pitch/cutoff modulation on XL.
+- [ ] T-086 Owner decision/posting on factual corrections for Andy's vlog comment (`2026-11-28`).
+- [ ] T-087 Post-1.0 backlog (`param lock`, `MIDI learn`, high-res wavetable, RR voice priority, per-env start point, wavetable-to-noise): triage after release.
+- [ ] T-099 Decide whether `docs/release/` moves to `.archive/`, updating `scripts/tests/test_docs_release.py` and `shell-mpc/accept.sh` if moved.
+- [ ] T-100 Decide archive vs keep for `docs/perf/`, `docs/ui-map/`, `docs/community/`, and `docs/wavetable-recipe-prompt.md` (`files_to_one.command` already absent).
+- [ ] T-111 Measure and reduce `audioMasterUpdateDisplay` multi-second Key 61 stalls (investigate direct Q-Link binding, skipping name updates, or faster `dispatcher` replies alongside host parameter compaction).
+- [ ] T-113 Test `numPrograms = 1` on Key 61 (`synthyboy_mpc.cpp:252`) to determine if host builds two-level grouped `PRESET` list from `.xpl` filenames (`docs/dsp-knowledge/skin-host-behaviour.md:139`).
+- [ ] T-172 Reproduce ~1m50s SynthyBoy load time from Sounds `INSTRUMENTS` grid on Key 61 (`skin-host-behaviour.md:140`) and record cause/limit.
+- [ ] T-181 Break down XL post-flip overlay delay (`53.1 ms` -> target `<= 40 ms`) and collect Key 61 `guard-trace` latencies.
+- [ ] T-193 Measure `page_faults` on Key 61 `startbudget` runs to decide whether `mlock` is needed.
