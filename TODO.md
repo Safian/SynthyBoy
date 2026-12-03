@@ -20,7 +20,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 - [ ] T-206 [DEVICE] Device check of list v2 (code merged; `9d9fa2e8` + `8aae7437e` verified 2026-12-02 on BOTH XL and Key 61: `Mod` row 0 `SELECT SOURCE` opens populated + `NONE` clears & closes; Key 61: FX Distortion, LFO 1 `WAVEFORM` + `MODE`, RND 1 `STYLE` open/apply/close; `fa67fe74` `nativeFilterRetireDue` + `a92640d2` fixed `Filter 1 MODEL` empty rows and verified on BOTH XL (`PZ SVF`) and Key 61 (`Analog`) with populated rows, apply & close; open: 250 ms opening guard, Play/Osc/Env/Macro/40 slots): on XL and Key 61 open lists on Play/Osc/Env/Macro pages, verify 250 ms opening guard does not eat opener's second press, 40 slots keep generic title (3402..3411, 32 FX rack slots). Done = verified on both devices.
 
 - [ ] T-002 Általános `SELECT` popup marad az Osc részletes menükre (3402..3411), az FX panel választóira (3033..3045), a megosztott Add listára (3454), a Play Env/LFO választóra, az Osc LOAD listákra; a filter MODEL/STYLE rögzített szavakat használ. Kész = oldalankénti nyitó-változat vagy mért döntés.
-- [ ] T-003 A 4,49 MB-os skin betöltési ideje (XL és Key 61), és a `WithName[...]` címek szóközzel/számmal (csak TYPE, SOURCE, LFO SHAPE, ADD EFFECT igazolt). Kész = mért számok a `docs/measurements/measurements.csv`-ben.
+- [ ] T-003 A 4,49 MB-os skin betöltési ideje (`m-064` XL `515.169 / 57083.244 ms`, `m-065` Key 61 `2419.410 / 56082.291 ms` a `docs/measurements/measurements.csv`-ben), és a `WithName[...]` címek szóközzel/számmal (csak TYPE, SOURCE, LFO SHAPE, ADD EFFECT igazolt). Kész = `WithName[...]` mérés.
 
 ## B01 — FX: code
 
@@ -28,7 +28,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 ## B02 — Osc: code
 
-- [ ] T-016 Device check of the Osc Q-frame top overlap fix (`osc_ui.h:1492`) and the Filter `Note/Velo` `0%` baseline (`scalar_curve_editor.h:400`) on Key 61 (verified `782c8769`: `k61-t016-osca.png` NOISE title clean, `k61-t016-filternote.png` `0%` baseline clean; minor: `FILTER NOTE` left `F` clipped), and verify XL sentinel + refresh `docs/screens`.
+- [ ] T-016 Device check of the Osc Q-frame top overlap fix (`osc_ui.h:1492`) and the Filter `Note/Velo` `0%` baseline (`scalar_curve_editor.h:400`) on Key 61 (verified `5b62d629`: `k61-t016-osca.png` NOISE title clean, `k61-5b62-filternote.png` & `xl-5b62-filternote.png` `0%` baseline & unclipped `FILTER NOTE` clean), and verify XL sentinel + refresh `docs/screens`.
 - [ ] T-017 Device check: Q2 SOURCE steps the files on Sample/Granular/Spectral/Multisample (code in, `views_host` covers it); Wavetable/Sub unchanged. Done = verified on Key 61 and XL.
 - [ ] T-018 Fix x86 vs ARM factory wavetable generation drift (`fm_feedback_saw.wav` / `contentpack.json` `libm`) and verify `test_own_osc_options` x86 golden checksums (`test_own_osc_options.cpp:178-192`) against ARM reference.
 - [ ] T-019 Oscillator savings round 2 (`antialiasing.md`): implement AArch64 4x decimator transpose, 4x halfband redesign, Spectral phase prefetch & `update` `exp2` ratios (`MorphScratch` already done in `2714070f1`), and run Key 61/XL A/B/A `tier_bench`.
@@ -39,8 +39,6 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 - [ ] T-026 Osc screen device follow-ups: compile & check `LOAD SAMPLE`/`LOAD INSTRUMENT` text (now 22), granular centering, `_disabled.png`, square panel look and compact Sub/Noise parity on Key 61; the code review part is done. Done = verified on Key 61, `docs/screens` refreshed.
 
 ## B03 — Env/LFO: code
-
-- [ ] T-027 Convert `LFO 1 Native Editor SMOOTH` (`skin/defs_lfo.json:10101`, `lfoEditToggle10` at `4552-4605`) to the shared On/Off Label definition and verify on device.
 
 ## B04 — Filter: code
 
@@ -60,7 +58,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 - [ ] T-047 Skip silent buses and FX racks above tier `low` bit-identically (or obtain owner approval for the `low` `-120 dBFS` rule above `low`; `fx_chain.cpp:948`).
 - [ ] T-048 Skip full DSP work on active zero-volume voices (`voice.cpp:1342` defers silent oscillators, not full voices).
 - [ ] T-049 Verify SIMD buffer alignment dependencies & audit `fastmath::log2` callers (`fastmath.h:50-56`, compressor `powG`, extreme inputs).
-- [ ] T-050 Finish scalar/NEON bit identity `(1)-(5)` (`-ffp-contract=off` applied to all `core/*` audio library targets + `synthyboy_test_fx_extra_a`, ARMv7 `FPSCR.FZ` added to `output_stage_lanes_host.cpp`, `test_conv_ref` `kGolden` aligned, `voice.cpp` helper unit tests added & passing in `core/tests/test_own_voice.cpp` `53a28bd5`): align `simd::clampTo` FTZ handling (`test_granular`) and run `test_neon_cmp` `2^32` on native AArch64 (`7fadf7906`).
+- [ ] T-050 Finish scalar/NEON bit identity `(1)-(5)` (`-ffp-contract=off` applied to all `core/*` audio library targets + `synthyboy_test_fx_extra_a`, ARMv7 `FPSCR.FZ` added to `output_stage_lanes_host.cpp`, `test_conv_ref` `kGolden` aligned, `voice.cpp` helper unit tests added `53a28bd5`, `simd::clampTo` FTZ parity aligned `100b8838` `96000 comparisons: 0 differ`): run `test_neon_cmp` `2^32` on native AArch64 (`7fadf7906`).
 - [ ] T-051 Finish remaining engine backlog: spectral external FFT throttle, wt scan smooth, sample/granular mip pick, matrix precomputation, splitter delay compensation, multiband comp phase, and re-verify golden renders (`vcgRampStart` done at `own_engine.cpp:2312-2363`).
 
 ## B06 — Mod: code
@@ -99,10 +97,9 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 - [ ] T-083 Review the 40 unverified limits in `.archive/` copy of `SELF-IMPOSED-LIMITS-2026-11-28.md` sec 1 (`0f64aaaf2`) and replace guesses with measured/SDK limits or delete them.
 - [ ] T-086 Owner decision/posting on factual corrections for Andy's vlog comment (`2026-11-28`).
 - [ ] T-087 Post-1.0 backlog (`param lock`, `MIDI learn`, high-res wavetable, RR voice priority, per-env start point, wavetable-to-noise): triage after release.
-- [ ] T-088 Clean up tests per `docs/dsp-knowledge/test-overlap-report.md`: share one render pass between `output_stage_presets` and `preset_sanity`, compile `test_main.cpp` once as object library, and trim 11–20 s quick runs.
-- [ ] T-089 Fix `fxopt_vintage_speed` (`core/tests/test_fxopt_reverb_vintage.cpp:33`) on x86 using per-platform bounds or instruction counts (`docs/dsp-knowledge/testing.md:187-201`).
+- [ ] T-088 Clean up tests per `docs/dsp-knowledge/test-overlap-report.md`: `test_main.cpp` `synthyboy_test_main` OBJECT library done (`c49e0b3f`); remaining: share one render pass between `output_stage_presets` and `preset_sanity`, and trim 11–20 s quick runs.
 - [ ] T-090 Audit/close remaining unchecked items in legacy `.hw-local/TODO-MPC.md` (`Envelope Quadratic`, `G3/G5/G9`, `MPCe`, `pad LED`, `auto rec`, 1:1 preset sample, Open MPC catalog).
-- [ ] T-092 Complete pre-public-snapshot release audit (`README.md`/`THIRD_PARTY.md`/`docs/usermanual/` PII, internal-path & brand audit clean `2bd9dae3`): asset provenance & `THIRD_PARTY.md` licenses (`A19`), `docs/NAMING.md` (`A18`), git author, CI, branch protection, `CONTRIBUTING`.
+- [ ] T-092 Complete pre-public-snapshot release audit (`README.md`/`THIRD_PARTY.md`/`docs/usermanual/` clean `ee35c2e6`, `CONTRIBUTING.md` + `.github/workflows/ci.yml` added `c8e43cd7`, `docs/NAMING.md` exists): remaining: asset provenance & `THIRD_PARTY.md` licenses (`A19`), git author, branch protection.
 - [ ] T-093 Post-release tasks on owner go-ahead: catalog listing with release shot & tag, Open MPC PR, community post (checklist C3–C8).
 - [ ] T-094 Align bench `libm` with shipping plugin and evaluate disabling exceptions/RTTI in DSP library CMake targets (`CMakeLists.txt`, `core/CMakeLists.txt`).
 - [ ] T-095 Open and summarize remaining sources in `docs/dsp-knowledge/sources.md:124` (BLAMP paper, Bencina, Dattorro Part 2, ARM Cortex-A17 timing) and migrate verified plan facts.
@@ -213,7 +210,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 - [ ] T-192 Test `2–4` simultaneous SynthyBoy tracks on Key 61 (verify multi-track Spectral start spike, 4th-track RAM, and plugin-list scroll crash).
 - [ ] T-193 Measure `page_faults` on Key 61 `startbudget` runs to decide whether `mlock` is needed.
 - [ ] T-194 Capture final release hero screenshots on Key 61 and XL (`docs/release/`, owner selects).
-- [ ] T-195 [DEVICE] Test clean ZIP installs onto Key 61 + XL and verify CPU (`--release` `DEV_LOG=OFF` RC zips built & verified with `shasum -a 256`, `tested.json` for `782c8769` in `.hw-local/mpc-builds/rc-release-782c8769/`: `aarch64` sha256 `128ccf98ab40e7716e23df1cf745aebddf2d7e7aaed3302e8fd32e26d2b2ee20`, `armv7` sha256 `c10ebd1f989eaa32d926e5fea2ef642083e008a28d621768b6f269f539876260`).
+- [ ] T-195 [DEVICE] Test clean ZIP installs onto Key 61 + XL and verify CPU (`--release` `DEV_LOG=OFF` RC zips built & verified with `shasum -a 256`, `tested.json` for `5b62d629` in `.hw-local/mpc-builds/rc-release-5b62d629/`: `aarch64` sha256 `53fdd074fbe9a070cff804c9edb4b27337c0902917f9ca6b7d4e3d50735ba862`, `armv7` sha256 `7c1d75ad6f16ae58b7ada582bd28d89de462116c26a04abc6c07c5d5dc2ff198`).
 - [ ] T-196 Measure GPU helper `EGL_KHR_partial_update` `M1–M5` (`shell-mpc/overlay/gpu-helper/main.cpp:2116-2142`) on Key 61 + XL, log to `docs/MPC.md`, and drop 300 MHz min-freq boost if `< 14 ms` without it.
 - [ ] T-197 Benchmark generic ARMv7 vs Cortex-A17 tuned + `-fno-math-errno` + LTO A/B/A on Key 61 and verify identical renders.
 - [ ] T-198 Run Key 61 batch preset-load audio continuity & tap-to-first-note latency check (spinlock already removed in `shell-mpc/event_inbox.h:1-73`).
