@@ -274,3 +274,29 @@ TEST (convolve_nan_inf_safety)
         CHECK (! std::isnan (r[i]));
     }
 }
+
+TEST (convolve_ir_switch_crossfade_is_click_free)
+{
+    const double sr = 48000.0;
+    const float irPlus[1] = { 1.0f };
+    const float irMinus[1] = { -1.0f };
+
+    Convolve c;
+    c.prepare (sr, 128);
+    c.params.mix = 1.0f;
+    c.loadIr (irPlus, 1, 1, sr);
+
+    std::vector<float> l1 (256, 1.0f), r1 (256, 1.0f);
+    c.process (l1.data(), r1.data(), 256);
+    CHECK_NEAR (l1.back(), 1.0f, 1.0e-5f);
+
+    // Switching IR mid-stream must crossfade smoothly over 64 samples without a full-scale step click
+    c.loadIr (irMinus, 1, 1, sr);
+    std::vector<float> l2 (128, 1.0f), r2 (128, 1.0f);
+    c.process (l2.data(), r2.data(), 128);
+    const float firstStep = std::fabs (l2[0] - l1.back());
+    CHECK (firstStep < 0.05f);
+    CHECK (std::fabs (l2[63] - (-1.0f)) < 0.05f);
+    CHECK_NEAR (l2[64], -1.0f, 1.0e-5f);
+    CHECK_NEAR (l2[127], -1.0f, 1.0e-5f);
+}

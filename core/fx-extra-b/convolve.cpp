@@ -122,6 +122,69 @@ void resampleSignal (const float* in, int inFrames, float* out, int outFrames, d
 }
 } // namespace
 
+void Convolve::StageState::clear()
+{
+    blockSize = 0;
+    fftSize = 0;
+    binStride = 0;
+    numPartitions = 0;
+    fdlHead = 0;
+    specReL.clear();
+    specImL.clear();
+    specReR.clear();
+    specImR.clear();
+    fdlReL.clear();
+    fdlImL.clear();
+    fdlReR.clear();
+    fdlImR.clear();
+    overlapL.clear();
+    overlapR.clear();
+    for (int i = 0; i < 2; ++i)
+    {
+        inBufL[i].clear();
+        inBufR[i].clear();
+        outBufL[i].clear();
+        outBufR[i].clear();
+    }
+    accumReL.clear();
+    accumImL.clear();
+    accumReR.clear();
+    accumImR.clear();
+}
+
+void Convolve::StageState::resetState() noexcept
+{
+    std::fill (fdlReL.begin(), fdlReL.end(), 0.0f);
+    std::fill (fdlImL.begin(), fdlImL.end(), 0.0f);
+    std::fill (fdlReR.begin(), fdlReR.end(), 0.0f);
+    std::fill (fdlImR.begin(), fdlImR.end(), 0.0f);
+    std::fill (overlapL.begin(), overlapL.end(), 0.0f);
+    std::fill (overlapR.begin(), overlapR.end(), 0.0f);
+    for (int i = 0; i < 2; ++i)
+    {
+        std::fill (inBufL[i].begin(), inBufL[i].end(), 0.0f);
+        std::fill (inBufR[i].begin(), inBufR[i].end(), 0.0f);
+        std::fill (outBufL[i].begin(), outBufL[i].end(), 0.0f);
+        std::fill (outBufR[i].begin(), outBufR[i].end(), 0.0f);
+    }
+    std::fill (accumReL.begin(), accumReL.end(), 0.0f);
+    std::fill (accumImL.begin(), accumImL.end(), 0.0f);
+    std::fill (accumReR.begin(), accumReR.end(), 0.0f);
+    std::fill (accumImR.begin(), accumImR.end(), 0.0f);
+    fdlHead = 0;
+}
+
+size_t Convolve::StageState::bytes() const noexcept
+{
+    const size_t floats = specReL.size() + specImL.size() + specReR.size() + specImR.size()
+                        + fdlReL.size() + fdlImL.size() + fdlReR.size() + fdlImR.size()
+                        + overlapL.size() + overlapR.size()
+                        + inBufL[0].size() + inBufL[1].size() + inBufR[0].size() + inBufR[1].size()
+                        + outBufL[0].size() + outBufL[1].size() + outBufR[0].size() + outBufR[1].size()
+                        + accumReL.size() + accumImL.size() + accumReR.size() + accumImR.size();
+    return floats * sizeof (float);
+}
+
 Convolve::Convolve()
 {
     // Default to a unit impulse so processing without loadIr() acts as identity
@@ -138,9 +201,7 @@ void Convolve::prepare (double sampleRate, int maxBlock)
     m_sampleRate = std::clamp (sampleRate, 22050.0, 192000.0);
     m_maxBlock = std::clamp (maxBlock, 1, 4096);
 
-    m_realFft.init (kFftSize);
-    m_scratchSumRe.assign (static_cast<size_t> (kBinStride), 0.0f);
-    m_scratchSumIm.assign (static_cast<size_t> (kBinStride), 0.0f);
+    m_realFft[0].init (kFftSize);
     m_scratchTime.assign (static_cast<size_t> (kFftSize), 0.0f);
 
     // Pre-allocate all real-time state buffers once so reset() never allocates
@@ -150,8 +211,6 @@ void Convolve::prepare (double sampleRate, int maxBlock)
     m_blockInR.assign (static_cast<size_t> (kPartitionSize), 0.0f);
     m_currentTailBlockL.assign (static_cast<size_t> (kPartitionSize), 0.0f);
     m_currentTailBlockR.assign (static_cast<size_t> (kPartitionSize), 0.0f);
-    m_overlapL.assign (static_cast<size_t> (kPartitionSize), 0.0f);
-    m_overlapR.assign (static_cast<size_t> (kPartitionSize), 0.0f);
 
     // Pre-delay buffer (up to 2.5 seconds)
     m_preDelayCapacity = static_cast<int> (std::ceil (2.5 * m_sampleRate));
@@ -175,17 +234,13 @@ void Convolve::reset() noexcept
     std::fill (m_blockInL.begin(), m_blockInL.end(), 0.0f);
     std::fill (m_blockInR.begin(), m_blockInR.end(), 0.0f);
     m_blockPos = 0;
+    m_tick = 0;
 
     std::fill (m_currentTailBlockL.begin(), m_currentTailBlockL.end(), 0.0f);
     std::fill (m_currentTailBlockR.begin(), m_currentTailBlockR.end(), 0.0f);
-    std::fill (m_overlapL.begin(), m_overlapL.end(), 0.0f);
-    std::fill (m_overlapR.begin(), m_overlapR.end(), 0.0f);
 
-    std::fill (m_tailHistReL.begin(), m_tailHistReL.end(), 0.0f);
-    std::fill (m_tailHistImL.begin(), m_tailHistImL.end(), 0.0f);
-    std::fill (m_tailHistReR.begin(), m_tailHistReR.end(), 0.0f);
-    std::fill (m_tailHistImR.begin(), m_tailHistImR.end(), 0.0f);
-    m_tailFftHistHead = 0;
+    for (auto& st : m_stages)
+        st.resetState();
 
     std::fill (m_preDelayBufL.begin(), m_preDelayBufL.end(), 0.0f);
     std::fill (m_preDelayBufR.begin(), m_preDelayBufR.end(), 0.0f);
@@ -200,6 +255,18 @@ void Convolve::reset() noexcept
     m_xfadeFromL = 0.0f;
     m_xfadeFromR = 0.0f;
     m_xfadeRemaining = 0;
+}
+
+size_t Convolve::memoryBytes() const noexcept
+{
+    size_t total = (m_rawIr.size() + m_headRevL.size() + m_headRevR.size()
+                    + m_headHistoryL.size() + m_headHistoryR.size()
+                    + m_blockInL.size() + m_blockInR.size()
+                    + m_currentTailBlockL.size() + m_currentTailBlockR.size()
+                    + m_scratchTime.size() + m_preDelayBufL.size() + m_preDelayBufR.size()) * sizeof (float);
+    for (const auto& st : m_stages)
+        total += st.bytes();
+    return total;
 }
 
 bool Convolve::loadIr (const float* data, int frames, int channels, double irRate)
@@ -514,24 +581,17 @@ void Convolve::rebuildPartitions()
         m_headRevL[static_cast<size_t> (kPartitionSize - 1)] = 1.0f;
         m_headRevR[static_cast<size_t> (kPartitionSize - 1)] = 1.0f;
         m_headStart = (kPartitionSize - 1) & ~3;
-        m_numTailPartitions = 0;
+        m_plan = {};
         m_hasTail = false;
-        m_tailSpecReL.clear();
-        m_tailSpecImL.clear();
-        m_tailSpecReR.clear();
-        m_tailSpecImR.clear();
-        m_tailHistReL.clear();
-        m_tailHistImL.clear();
-        m_tailHistReR.clear();
-        m_tailHistImR.clear();
-        m_tailFftHistHead = 0;
+        for (auto& st : m_stages)
+            st.clear();
         return;
     }
 
     std::vector<float> irL, irR;
     const int targetFrames = shapeIr (irL, irR);
 
-    // 7. Partition into Head (first kPartitionSize samples, stored time-reversed) and Tail (remaining partitions)
+    // 7. Partition into Head (first kPartitionSize samples, stored time-reversed) and non-uniform Tail stages
     const int headCopy = std::min (targetFrames, kPartitionSize);
     int headLen = 0;
     for (int k = 0; k < headCopy; ++k)
@@ -545,94 +605,300 @@ void Convolve::rebuildPartitions()
     }
     m_headStart = headLen > 0 ? ((kPartitionSize - headLen) & ~3) : kPartitionSize;
 
-    const int tailFrames = std::max (0, targetFrames - kPartitionSize);
-    m_hasTail = tailFrames > 0;
-    m_numTailPartitions = m_hasTail ? (tailFrames + kPartitionSize - 1) / kPartitionSize : 0;
+    m_plan = planFor (targetFrames);
+    m_hasTail = (m_plan.n[0] > 0 || m_plan.n[1] > 0 || m_plan.n[2] > 0);
+    int maxFftSize = kFftSize;
 
-    const size_t totalBins = static_cast<size_t> (m_numTailPartitions) * static_cast<size_t> (kBinStride);
-    m_tailSpecReL.assign (totalBins, 0.0f);
-    m_tailSpecImL.assign (totalBins, 0.0f);
-    m_tailSpecReR.assign (totalBins, 0.0f);
-    m_tailSpecImR.assign (totalBins, 0.0f);
-
-    for (int p = 0; p < m_numTailPartitions; ++p)
+    for (int s = 0; s < 3; ++s)
     {
-        const int startFrame = kPartitionSize + p * kPartitionSize;
-        const int count = std::min (kPartitionSize, targetFrames - startFrame);
-        const size_t off = static_cast<size_t> (p) * static_cast<size_t> (kBinStride);
-        m_realFft.forward (irL.data() + startFrame, count, m_tailSpecReL.data() + off, m_tailSpecImL.data() + off);
-        m_realFft.forward (irR.data() + startFrame, count, m_tailSpecReR.data() + off, m_tailSpecImR.data() + off);
+        StageState& st = m_stages[s];
+        const int numP = m_plan.n[s];
+        if (numP <= 0)
+        {
+            st.clear();
+            continue;
+        }
+
+        const ConvStageSpec& spec = kConvStages[s];
+        const int fftSize = spec.block * 2;
+        const int bins = spec.block + 1;
+        const int stride = (bins + 3) & ~3;
+        maxFftSize = std::max (maxFftSize, fftSize);
+
+        if (m_realFft[s].size() != fftSize)
+            m_realFft[s].init (fftSize);
+
+        st.blockSize = spec.block;
+        st.fftSize = fftSize;
+        st.binStride = stride;
+        st.numPartitions = numP;
+        st.fdlHead = 0;
+
+        const size_t totalBins = static_cast<size_t> (numP) * static_cast<size_t> (stride);
+        st.specReL.assign (totalBins, 0.0f);
+        st.specImL.assign (totalBins, 0.0f);
+        st.specReR.assign (totalBins, 0.0f);
+        st.specImR.assign (totalBins, 0.0f);
+
+        for (int p = 0; p < numP; ++p)
+        {
+            const int startFrame = spec.offset + p * spec.block;
+            const int count = std::min (spec.block, targetFrames - startFrame);
+            const size_t off = static_cast<size_t> (p) * static_cast<size_t> (stride);
+            m_realFft[s].forward (irL.data() + startFrame, count, st.specReL.data() + off, st.specImL.data() + off);
+            m_realFft[s].forward (irR.data() + startFrame, count, st.specReR.data() + off, st.specImR.data() + off);
+        }
+
+        st.fdlReL.assign (totalBins, 0.0f);
+        st.fdlImL.assign (totalBins, 0.0f);
+        st.fdlReR.assign (totalBins, 0.0f);
+        st.fdlImR.assign (totalBins, 0.0f);
+        st.overlapL.assign (static_cast<size_t> (spec.block), 0.0f);
+        st.overlapR.assign (static_cast<size_t> (spec.block), 0.0f);
+        st.accumReL.assign (static_cast<size_t> (stride), 0.0f);
+        st.accumImL.assign (static_cast<size_t> (stride), 0.0f);
+        st.accumReR.assign (static_cast<size_t> (stride), 0.0f);
+        st.accumImR.assign (static_cast<size_t> (stride), 0.0f);
+
+        for (int b = 0; b < 2; ++b)
+        {
+            if (s > 0)
+            {
+                st.inBufL[b].assign (static_cast<size_t> (spec.block), 0.0f);
+                st.inBufR[b].assign (static_cast<size_t> (spec.block), 0.0f);
+                st.outBufL[b].assign (static_cast<size_t> (spec.block), 0.0f);
+                st.outBufR[b].assign (static_cast<size_t> (spec.block), 0.0f);
+            }
+            else
+            {
+                st.inBufL[b].clear();
+                st.inBufR[b].clear();
+                st.outBufL[b].clear();
+                st.outBufR[b].clear();
+            }
+        }
     }
 
-    // Allocate flat SoA tail FFT delay line history (4 contiguous vectors instead of 2*P heap allocations)
-    m_tailHistReL.assign (totalBins, 0.0f);
-    m_tailHistImL.assign (totalBins, 0.0f);
-    m_tailHistReR.assign (totalBins, 0.0f);
-    m_tailHistImR.assign (totalBins, 0.0f);
-    m_tailFftHistHead = 0;
+    m_scratchTime.assign (static_cast<size_t> (maxFftSize), 0.0f);
 }
 
-void Convolve::computeTailFftBlock() noexcept
+void Convolve::accumulateStageRange (int stageIdx, int channel, int pStart, int pEnd) noexcept
+{
+    StageState& st = m_stages[stageIdx];
+    const int numP = st.numPartitions;
+    const int stride = st.binStride;
+    const float* const fdlRe = (channel == 0 ? st.fdlReL : st.fdlReR).data();
+    const float* const fdlIm = (channel == 0 ? st.fdlImL : st.fdlImR).data();
+    const float* const specRe = (channel == 0 ? st.specReL : st.specReR).data();
+    const float* const specIm = (channel == 0 ? st.specImL : st.specImR).data();
+    float* const sumRe = (channel == 0 ? st.accumReL : st.accumReR).data();
+    float* const sumIm = (channel == 0 ? st.accumImL : st.accumImR).data();
+
+    int histIdx = st.fdlHead - pStart;
+    if (histIdx < 0)
+        histIdx += numP;
+
+    for (int p = pStart; p < pEnd; ++p)
+    {
+        const size_t xOff = static_cast<size_t> (histIdx) * static_cast<size_t> (stride);
+        const size_t hOff = static_cast<size_t> (p) * static_cast<size_t> (stride);
+        accumulateComplexSoA (fdlRe + xOff, fdlIm + xOff, specRe + hOff, specIm + hOff, sumRe, sumIm, stride);
+        if (--histIdx < 0)
+            histIdx = numP - 1;
+    }
+}
+
+void Convolve::finishStageChannel (int stageIdx, int channel, float* outBlock) noexcept
+{
+    StageState& st = m_stages[stageIdx];
+    const int B = st.blockSize;
+    const float* const sumRe = (channel == 0 ? st.accumReL : st.accumReR).data();
+    const float* const sumIm = (channel == 0 ? st.accumImL : st.accumImR).data();
+    float* const overlap = (channel == 0 ? st.overlapL : st.overlapR).data();
+    float* const timeOut = m_scratchTime.data();
+
+    m_realFft[stageIdx].inverse (sumRe, sumIm, timeOut);
+    int k = 0;
+#if SB_CONVOLVE_NEON
+    for (; k + 4 <= B; k += 4)
+        vst1q_f32 (outBlock + k, vaddq_f32 (vld1q_f32 (timeOut + k), vld1q_f32 (overlap + k)));
+#endif
+    for (; k < B; ++k)
+        outBlock[k] = timeOut[k] + overlap[k];
+    std::memcpy (overlap, timeOut + B, static_cast<size_t> (B) * sizeof (float));
+}
+
+void Convolve::advanceTailTick() noexcept
 {
     if (! m_hasTail)
         return;
 
-    const int numP = m_numTailPartitions;
-    const size_t headOff = static_cast<size_t> (m_tailFftHistHead) * static_cast<size_t> (kBinStride);
-    float* const sumRe = m_scratchSumRe.data();
-    float* const sumIm = m_scratchSumIm.data();
-    float* const timeOut = m_scratchTime.data();
+    const uint64_t t = m_tick;
 
-    // Channel L: real FFT directly into FDL slot (no intermediate copy), then SoA complex MAC over 129 unique bins
-    m_realFft.forward (m_blockInL.data(), kPartitionSize, m_tailHistReL.data() + headOff, m_tailHistImL.data() + headOff);
-    std::fill_n (sumRe, kBinStride, 0.0f);
-    std::fill_n (sumIm, kBinStride, 0.0f);
-
-    int histIdx = m_tailFftHistHead;
-    for (int p = 0; p < numP; ++p)
+    // Copy completed 128-sample tick input into active higher-stage collection buffers
+    for (int s = 1; s < 3; ++s)
     {
-        const size_t xOff = static_cast<size_t> (histIdx) * static_cast<size_t> (kBinStride);
-        const size_t hOff = static_cast<size_t> (p) * static_cast<size_t> (kBinStride);
-        accumulateComplexSoA (m_tailHistReL.data() + xOff, m_tailHistImL.data() + xOff,
-                              m_tailSpecReL.data() + hOff, m_tailSpecImL.data() + hOff,
-                              sumRe, sumIm, kBinStride);
-        if (--histIdx < 0)
-            histIdx = numP - 1;
+        StageState& st = m_stages[s];
+        if (st.numPartitions <= 0)
+            continue;
+        const int ticks = kConvStages[s].ticks;
+        const int shift = (s == 1) ? 3 : 6;
+        const int slot = static_cast<int> ((t >> shift) & 1u);
+        const size_t off = static_cast<size_t> (t & static_cast<uint64_t> (ticks - 1)) * static_cast<size_t> (kPartitionSize);
+        std::memcpy (st.inBufL[slot].data() + off, m_blockInL.data(), static_cast<size_t> (kPartitionSize) * sizeof (float));
+        std::memcpy (st.inBufR[slot].data() + off, m_blockInR.data(), static_cast<size_t> (kPartitionSize) * sizeof (float));
     }
 
-    m_realFft.inverse (sumRe, sumIm, timeOut);
-    for (int k = 0; k < kPartitionSize; ++k)
+    // Stage 0 (B=128, ticks=1, offset=128): synchronous per-tick convolution
     {
-        m_currentTailBlockL[static_cast<size_t> (k)] = timeOut[k] + m_overlapL[static_cast<size_t> (k)];
-        m_overlapL[static_cast<size_t> (k)] = timeOut[k + kPartitionSize];
+        StageState& st0 = m_stages[0];
+        if (st0.numPartitions > 0)
+        {
+            const size_t headOff = static_cast<size_t> (st0.fdlHead) * static_cast<size_t> (st0.binStride);
+            m_realFft[0].forward (m_blockInL.data(), kPartitionSize, st0.fdlReL.data() + headOff, st0.fdlImL.data() + headOff);
+            std::fill (st0.accumReL.begin(), st0.accumReL.end(), 0.0f);
+            std::fill (st0.accumImL.begin(), st0.accumImL.end(), 0.0f);
+            accumulateStageRange (0, 0, 0, st0.numPartitions);
+            finishStageChannel (0, 0, m_currentTailBlockL.data());
+
+            m_realFft[0].forward (m_blockInR.data(), kPartitionSize, st0.fdlReR.data() + headOff, st0.fdlImR.data() + headOff);
+            std::fill (st0.accumReR.begin(), st0.accumReR.end(), 0.0f);
+            std::fill (st0.accumImR.begin(), st0.accumImR.end(), 0.0f);
+            accumulateStageRange (0, 1, 0, st0.numPartitions);
+            finishStageChannel (0, 1, m_currentTailBlockR.data());
+
+            if (++st0.fdlHead == st0.numPartitions)
+                st0.fdlHead = 0;
+        }
+        else
+        {
+            std::fill (m_currentTailBlockL.begin(), m_currentTailBlockL.end(), 0.0f);
+            std::fill (m_currentTailBlockR.begin(), m_currentTailBlockR.end(), 0.0f);
+        }
     }
 
-    // Channel R
-    m_realFft.forward (m_blockInR.data(), kPartitionSize, m_tailHistReR.data() + headOff, m_tailHistImR.data() + headOff);
-    std::fill_n (sumRe, kBinStride, 0.0f);
-    std::fill_n (sumIm, kBinStride, 0.0f);
-
-    histIdx = m_tailFftHistHead;
-    for (int p = 0; p < numP; ++p)
+    // Stage 1 (B=1024, ticks=8, stagger=4, offset=3072): FFT on r=0, MACs spread across r=1..6, IFFT on r=7
     {
-        const size_t xOff = static_cast<size_t> (histIdx) * static_cast<size_t> (kBinStride);
-        const size_t hOff = static_cast<size_t> (p) * static_cast<size_t> (kBinStride);
-        accumulateComplexSoA (m_tailHistReR.data() + xOff, m_tailHistImR.data() + xOff,
-                              m_tailSpecReR.data() + hOff, m_tailSpecImR.data() + hOff,
-                              sumRe, sumIm, kBinStride);
-        if (--histIdx < 0)
-            histIdx = numP - 1;
+        StageState& st1 = m_stages[1];
+        if (st1.numPartitions > 0 && t >= 12u)
+        {
+            const uint64_t shifted = t - 4u;
+            const int r = static_cast<int> (shifted & 7u);
+            const int inSlot = static_cast<int> (((shifted >> 3) - 1u) & 1u);
+            const int outSlot = inSlot ^ 1;
+            const int numP = st1.numPartitions;
+            if (r == 0)
+            {
+                const size_t headOff = static_cast<size_t> (st1.fdlHead) * static_cast<size_t> (st1.binStride);
+                m_realFft[1].forward (st1.inBufL[inSlot].data(), st1.blockSize, st1.fdlReL.data() + headOff, st1.fdlImL.data() + headOff);
+                m_realFft[1].forward (st1.inBufR[inSlot].data(), st1.blockSize, st1.fdlReR.data() + headOff, st1.fdlImR.data() + headOff);
+            }
+            else if (r <= 6)
+            {
+                if (r == 1)
+                {
+                    std::fill (st1.accumReL.begin(), st1.accumReL.end(), 0.0f);
+                    std::fill (st1.accumImL.begin(), st1.accumImL.end(), 0.0f);
+                    std::fill (st1.accumReR.begin(), st1.accumReR.end(), 0.0f);
+                    std::fill (st1.accumImR.begin(), st1.accumImR.end(), 0.0f);
+                }
+                const int idx = r - 1;
+                const int pStart = (idx * numP) / 6;
+                const int pEnd = ((idx + 1) * numP) / 6;
+                if (pStart < pEnd)
+                {
+                    accumulateStageRange (1, 0, pStart, pEnd);
+                    accumulateStageRange (1, 1, pStart, pEnd);
+                }
+            }
+            else
+            {
+                finishStageChannel (1, 0, st1.outBufL[outSlot].data());
+                finishStageChannel (1, 1, st1.outBufR[outSlot].data());
+                if (++st1.fdlHead == numP)
+                    st1.fdlHead = 0;
+            }
+        }
     }
 
-    m_realFft.inverse (sumRe, sumIm, timeOut);
-    for (int k = 0; k < kPartitionSize; ++k)
+    // Stage 2 (B=8192, ticks=64, stagger=1, offset=24576): split L/R transforms onto separate ticks so at most one 16384-pt FFT runs per tick
     {
-        m_currentTailBlockR[static_cast<size_t> (k)] = timeOut[k] + m_overlapR[static_cast<size_t> (k)];
-        m_overlapR[static_cast<size_t> (k)] = timeOut[k + kPartitionSize];
+        StageState& st2 = m_stages[2];
+        if (st2.numPartitions > 0 && t >= 65u)
+        {
+            const uint64_t shifted = t - 1u;
+            const int r = static_cast<int> (shifted & 63u);
+            const int inSlot = static_cast<int> (((shifted >> 6) - 1u) & 1u);
+            const int outSlot = inSlot ^ 1;
+            const int numP = st2.numPartitions;
+            if (r == 0)
+            {
+                const size_t headOff = static_cast<size_t> (st2.fdlHead) * static_cast<size_t> (st2.binStride);
+                m_realFft[2].forward (st2.inBufL[inSlot].data(), st2.blockSize, st2.fdlReL.data() + headOff, st2.fdlImL.data() + headOff);
+            }
+            else if (r == 1)
+            {
+                const size_t headOff = static_cast<size_t> (st2.fdlHead) * static_cast<size_t> (st2.binStride);
+                m_realFft[2].forward (st2.inBufR[inSlot].data(), st2.blockSize, st2.fdlReR.data() + headOff, st2.fdlImR.data() + headOff);
+            }
+            else if (r <= 61)
+            {
+                if (r == 2)
+                {
+                    std::fill (st2.accumReL.begin(), st2.accumReL.end(), 0.0f);
+                    std::fill (st2.accumImL.begin(), st2.accumImL.end(), 0.0f);
+                    std::fill (st2.accumReR.begin(), st2.accumReR.end(), 0.0f);
+                    std::fill (st2.accumImR.begin(), st2.accumImR.end(), 0.0f);
+                }
+                const int idx = r - 2;
+                const int pStart = (idx * numP) / 60;
+                const int pEnd = ((idx + 1) * numP) / 60;
+                if (pStart < pEnd)
+                {
+                    accumulateStageRange (2, 0, pStart, pEnd);
+                    accumulateStageRange (2, 1, pStart, pEnd);
+                }
+            }
+            else if (r == 62)
+                finishStageChannel (2, 0, st2.outBufL[outSlot].data());
+            else
+            {
+                finishStageChannel (2, 1, st2.outBufR[outSlot].data());
+                if (++st2.fdlHead == numP)
+                    st2.fdlHead = 0;
+            }
+        }
     }
 
-    if (++m_tailFftHistHead == numP)
-        m_tailFftHistHead = 0;
+    // Fold Stage 1 & Stage 2 128-sample slices for the upcoming tick into m_currentTailBlockL/R
+    const uint64_t tNext = ++m_tick;
+    float* const dstL = m_currentTailBlockL.data();
+    float* const dstR = m_currentTailBlockR.data();
+    for (int s = 1; s < 3; ++s)
+    {
+        const StageState& st = m_stages[s];
+        if (st.numPartitions <= 0)
+            continue;
+        const int ticks = kConvStages[s].ticks;
+        const int shift = (s == 1) ? 3 : 6;
+        const int slot = static_cast<int> ((tNext >> shift) & 1u);
+        const size_t off = static_cast<size_t> (tNext & static_cast<uint64_t> (ticks - 1)) * static_cast<size_t> (kPartitionSize);
+        const float* const srcL = st.outBufL[slot].data() + off;
+        const float* const srcR = st.outBufR[slot].data() + off;
+        int k = 0;
+#if SB_CONVOLVE_NEON
+        for (; k + 4 <= kPartitionSize; k += 4)
+        {
+            vst1q_f32 (dstL + k, vaddq_f32 (vld1q_f32 (dstL + k), vld1q_f32 (srcL + k)));
+            vst1q_f32 (dstR + k, vaddq_f32 (vld1q_f32 (dstR + k), vld1q_f32 (srcR + k)));
+        }
+#endif
+        for (; k < kPartitionSize; ++k)
+        {
+            dstL[k] += srcL[k];
+            dstR[k] += srcR[k];
+        }
+    }
 }
 
 namespace
@@ -769,7 +1035,7 @@ void Convolve::process (float* l, float* r, int n) noexcept
 
             if (blockPos == kPartitionSize)
             {
-                computeTailFftBlock();
+                advanceTailTick();
                 blockPos = 0;
             }
         }
