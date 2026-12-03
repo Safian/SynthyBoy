@@ -24,7 +24,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 ## B01 — FX: code
 
-- [ ] T-010 Reverb/Convolve DSP & measurement: click-free 64-sample wet IR switch crossfade added (`c0b7c96d`, `core/fx-extra-b/convolve.cpp`); remaining: finish V0 trig prep/damping and R2/R4/R6/C3 Reverb work, replace uniform 128-sample Convolve partitions (`core/fx-extra-b/convolve.cpp`, `fx_reverb.h`; `live.tone` race already fixed in `7b60bb1fa`), and verify on device.
+- [x] T-010 Reverb/Convolve DSP & measurement: click-free 64-sample wet IR switch crossfade (`c0b7c96d`), V0/R2/R4/R6/C3 Reverb + 3-stage non-uniform `ConvPlan` Convolve (`1780a24bc`, up to 18.42x offline speedup), and Key 61 device verification (`m-068`, `m-069`).
 
 ## B02 — Osc: code
 
@@ -53,10 +53,10 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 - [ ] T-041 Resolve shot-to-shot fluctuating presets (Lo-Fi Rhodes 5.2 dB, Spectral Vowel Freeze 3.2, etc.) in leveller or engine while keeping un-limited `-0.55 dBFS` chord margin. Offline cause found (free-running Chorus LFO and per-note RNG of rlfo/Spectral/Granular, `fx_effects.h:270`, `voice.cpp:336`); open: re-measure N>=5 shots on Key 61 at HEAD and decide with the owner (chorus phase/sync vs metering).
 - [ ] T-042 Identify and eliminate constant Key 61 level drift vs offline table (`Vowel Table Lead +2.0`, `Frozen Aurora +1.7`, `Vocaloid Lead -2.5 dB`) to within `0.5 dB`. Offline part done (Vocaloid Lead depends on host BPM through delay.sync; others see T-013 level shifts); open: Key 61 measurement at HEAD with fixed 120 BPM.
 - [ ] T-043 Identify cause of `Pitch Drop 808` first v64 hit `4.25 dB` vs subsequent `6.09 dB` after load (`master.volume` ramp vs first-hit initialization). Offline part done (Vocaloid Lead depends on host BPM through delay.sync; others see T-013 level shifts); open: Key 61 measurement at HEAD with fixed 120 BPM.
-- [ ] T-044 Reduce engine memory footprint: eliminate per-filter 14 delay-line allocs, `LibOsc` per-voice preallocation, and 33 KB mixed `Voice` layout/allocs (`MorphScratch` already shared in `2714070f1`, `voice.cpp:219-223`).
+- [x] T-044 Reduce engine memory footprint: shared `MorphScratch`/`shapeScratch`/tier-sized unison history, lazy `Voice::lib[4]` and `FilterImpl` delay arenas off-thread (`bb61f7d20` + `7931baae9`), live heap reduced `m-066`, device RSS/prepare `m-067`.
 - [ ] T-046 Verify denormal protection across both ARM targets and decide/mitigate unrestricted 4x OS switch & 5 skipped FX at tier `low`.
 - [ ] T-047 Skip silent buses and FX racks above tier `low` bit-identically (or obtain owner approval for the `low` `-120 dBFS` rule above `low`; `fx_chain.cpp:948`).
-- [ ] T-048 Skip full DSP work on active zero-volume voices (`voice.cpp:1342` defers silent oscillators, not full voices).
+- [x] T-048 Skip full DSP work on active zero-volume voices (`bb61f7d20`, `kOwnSavingZeroVoice`, `ownv_t048_zero_volume_voice_skip_parity`, device idle `m-067`).
 - [ ] T-049 Verify SIMD buffer alignment dependencies & audit `fastmath::log2` callers (`fastmath.h:50-56`, compressor `powG`, extreme inputs).
 - [ ] T-050 Finish scalar/NEON bit identity `(1)-(5)` (`-ffp-contract=off` applied to all `core/*` audio library targets + `synthyboy_test_fx_extra_a`, ARMv7 `FPSCR.FZ` added to `output_stage_lanes_host.cpp`, `test_conv_ref` `kGolden` aligned, `voice.cpp` helper unit tests added `53a28bd5`, `simd::clampTo` FTZ parity aligned `100b8838` `96000 comparisons: 0 differ`): run `test_neon_cmp` `2^32` on native AArch64 (`7fadf7906`).
 - [ ] T-051 Finish remaining engine backlog: spectral external FFT throttle, wt scan smooth, sample/granular mip pick, matrix precomputation, splitter delay compensation, multiband comp phase, and re-verify golden renders (`vcgRampStart` done at `own_engine.cpp:2312-2363`).
@@ -111,8 +111,8 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 - [ ] T-111 Measure and reduce `audioMasterUpdateDisplay` multi-second Key 61 stalls (investigate direct Q-Link binding, skipping name updates, or faster `dispatcher` replies alongside host parameter compaction).
 - [ ] T-113 Test `numPrograms = 1` on Key 61 (`synthyboy_mpc.cpp:252`) to determine if host builds two-level grouped `PRESET` list from `.xpl` filenames (`docs/dsp-knowledge/skin-host-behaviour.md:139`).
 - [ ] T-116 Identify raw measurement lines behind XL `"2/3"` edited vs factory read (`-17.3 dB` vs `-13.6 dB`).
-- [ ] T-118 Profile/test GPU helper `mediump` fragment shaders (`fp16`), atomic `IN_FENCE_FD` replacing `glFinish`, and 100 vs 600 MHz fill-rate bottleneck.
-- [ ] T-119 Implement & measure static-vs-animated display layer split (drawing only animated curve rects per frame) on Key 61 + XL.
+- [x] T-118 GPU helper `mediump` fragment shaders + atomic `IN_FENCE_FD` replacing `glFinish` (`df94556c3`), benchmarked on Key 61 (`m-070`, `glow` `12.76 -> 4.81 ms`, `finish_ms 7.680 -> 0.001`) and MPC XL (`m-071`).
+- [ ] T-119 Implement & measure static-vs-animated display layer split: implementation & Protocol 8 / all-11-views host tests merged (`b07140200`); remaining: live-view A/B/A delta vs `/tmp/synthyboy-overlay-nolayersplit` on Key 61 + XL.
 - [ ] T-122 Update Key 61 `mtouch` latency script (`runlat.py`) to tap body controls after `cb7bd5b1` and re-run.
 - [ ] T-125 [DEVICE] Benchmark & test sleep/wake plane recovery on XL + Key 61 (`measurements.csv`, `mpc-display.md`; fast wake plane/FB re-acquire merged `96fc89d6`, `display_host: OK`).
 
@@ -211,8 +211,8 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 - [ ] T-193 Measure `page_faults` on Key 61 `startbudget` runs to decide whether `mlock` is needed.
 - [ ] T-194 Capture final release hero screenshots on Key 61 and XL (`docs/release/`, owner selects).
 - [ ] T-195 [DEVICE] Test clean ZIP installs onto Key 61 + XL and verify CPU (`--release` `DEV_LOG=OFF` RC zips built & verified with `shasum -a 256`, `tested.json` for `5b62d629` in `.hw-local/mpc-builds/rc-release-5b62d629/`: `aarch64` sha256 `53fdd074fbe9a070cff804c9edb4b27337c0902917f9ca6b7d4e3d50735ba862`, `armv7` sha256 `7c1d75ad6f16ae58b7ada582bd28d89de462116c26a04abc6c07c5d5dc2ff198`).
-- [ ] T-196 Measure GPU helper `EGL_KHR_partial_update` `M1–M5` (`shell-mpc/overlay/gpu-helper/main.cpp:2116-2142`) on Key 61 + XL, log to `docs/MPC.md`, and drop 300 MHz min-freq boost if `< 14 ms` without it.
-- [ ] T-197 Benchmark generic ARMv7 vs Cortex-A17 tuned + `-fno-math-errno` + LTO A/B/A on Key 61 and verify identical renders.
+- [ ] T-196 Measure GPU helper `EGL_KHR_partial_update` `M1–M5` (`shell-mpc/overlay/gpu-helper/main.cpp:2116-2142`) on Key 61 + XL: 100 MHz floor measured on Key 61 (`m-072`, `lfo1 4.80 ms` but `c32 p99 14.46 ms`, so `GpuClock::boost` kept); remaining: `nodamage` A/B/A on live partial views (`M1–M5`) + `docs/MPC.md`.
+- [x] T-197 Benchmark generic ARMv7 vs Cortex-A17 tuned + `-fno-math-errno` + LTO A/B/A on Key 61 (`m-073`: `3.182 vs 3.189 ms/block`, no CPU gain so generic `armv7-a` toolchain kept).
 - [ ] T-198 Run Key 61 batch preset-load audio continuity & tap-to-first-note latency check (spinlock already removed in `shell-mpc/event_inbox.h:1-73`).
 - [ ] T-199 Verify runtime JSON theme-token loading (`colors.json` + `sizes.json`, `theme_loader.h`) on Key 61 boot.
 - [ ] T-200 Complete Key 61 + XL remaining `nativeListOverlay` checks (wheel/Enter, open time, 0th pick, LFO/RND/Mod/FX/Mixer/Master/Tuning/Voice lists).

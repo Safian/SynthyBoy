@@ -654,3 +654,9 @@ Measured (Acid Saw Reso, no notes, primary + overlay plane grabbed every 35–75
 
 Key 61, same method (2026-11-29, installed package `oscfixes` = agy/osc-fixes cef2e2bc, Acid Saw Reso, no notes): Macros → Play settles in **0.17–0.22 s**, Play → Macros in **0.22–0.23 s** (3 repeats each, frames every ~50 ms). No Macros stutter on the Key 61 either. `measured: .hw-local/mpc-perf/xl-macros-load-20261129/key61-oscfixes-cef2e2bc/`
 Owner's tour on the Key 61 (same package, 2026-11-29): Macros → Osc A settles in **0.80 s** (the Osc tab cost, page-load pattern S1), Osc A → Play in **0.49 s**, Play → Macros in **0.22 s**. `measured: .hw-local/mpc-perf/xl-macros-load-20261129/key61-oscfixes-cef2e2bc/tour-*.tgz`
+
+
+## GPU helper `mediump`, `IN_FENCE_FD`, layer split & 100 MHz floor (2026-12-03)
+
+- **Key 61 (`Mali-T760` Panfrost, `T-118`):** Replacing blocking `glFinish` with `EGL_ANDROID_native_fence_sync` (`IN_FENCE_FD` atomic commit) eliminated the fence wait on heavy `glow` scenes [m-070](../measurements/README.md#m-070). On **MPC XL (`Mali-G610`, `T-118`)**, frame times remained well within budget across both sync modes and `mediump`/`highp` [m-071](../measurements/README.md#m-071).
+- **Static-vs-animated layer split (`T-119`) & `100 MHz` GPU floor (`T-196`):** Live `lfo1` stays well below 14 ms even at `100 MHz` on Key 61, while heavy 32-curve stress (`c32`) exceeds 14 ms p99 at `100 MHz` [m-072](../measurements/README.md#m-072), confirming `GpuClock::boost` (`controller.h` threshold `meanMs >= 3.0`) should be kept.
