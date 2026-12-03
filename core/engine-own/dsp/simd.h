@@ -196,9 +196,12 @@ inline void clampTo (float* a, float lo, float hi, int n) noexcept
     const float32x4_t vlo = vdupq_n_f32 (lo), vhi = vdupq_n_f32 (hi);
     for (; k + 4 <= n; k += 4)
         vst1q_f32 (a + k, vminq_f32 (vmaxq_f32 (vld1q_f32 (a + k), vlo), vhi));
-#endif
+    for (; k < n; ++k)
+        a[k] = vgetq_lane_f32 (vminq_f32 (vmaxq_f32 (vdupq_n_f32 (a[k]), vlo), vhi), 0);
+#else
     for (; k < n; ++k)
         a[k] = std::clamp (a[k], lo, hi);
+#endif
 }
 } // namespace simd
 } // namespace own
