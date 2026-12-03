@@ -5435,7 +5435,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
             // (kit/q_targets.h) answers; a macro keeps the name it has been given ("Filter Sweep"), which only SynthyBoy knows
             const int q = index - PluginInstance::qBase();
             const int real = inst->qBank.target (q);
-            const int vid = real < 0 ? inst->qBank.virtualId (q) : -1;
+            const int vid = real < 0 ? inst->qBank.router().virtualId (q) : -1;
             if (vid >= 1 && vid <= 3 && inst->nativePlayEnvLfo.layout() != nativeui::playenvlfo::Hidden)
             {
                 if (opcode == effGetParamName)
