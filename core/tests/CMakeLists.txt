@@ -4,11 +4,21 @@
 
 find_package(Threads REQUIRED)
 
+add_library(synthyboy_test_main OBJECT "${PROJECT_SOURCE_DIR}/core/tests/test_main.cpp")
+target_include_directories(synthyboy_test_main PRIVATE "${PROJECT_SOURCE_DIR}/core/tests")
+set_target_properties(synthyboy_test_main PROPERTIES CXX_EXTENSIONS OFF)
+target_compile_features(synthyboy_test_main PRIVATE cxx_std_17)
+if(MSVC)
+    target_compile_options(synthyboy_test_main PRIVATE /W4)
+else()
+    target_compile_options(synthyboy_test_main PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+
 # Helper to register a test target with CTest:
 #   synthyboy_add_test(name sources... [LINK libs...])
 function(synthyboy_add_test name)
     cmake_parse_arguments(ARG "" "" "LINK" ${ARGN})
-    add_executable(${name} ${ARG_UNPARSED_ARGUMENTS} "${PROJECT_SOURCE_DIR}/core/tests/test_main.cpp")
+    add_executable(${name} ${ARG_UNPARSED_ARGUMENTS} $<TARGET_OBJECTS:synthyboy_test_main>)
     target_link_libraries(${name} PRIVATE synthyboy_core Threads::Threads ${ARG_LINK})
     target_include_directories(${name} PRIVATE "${PROJECT_SOURCE_DIR}/core/src" "${PROJECT_SOURCE_DIR}/core/tests")
     set_target_properties(${name} PROPERTIES CXX_EXTENSIONS OFF)
@@ -113,7 +123,7 @@ target_compile_definitions(synthyboy_test_own_pad_pressure PRIVATE SYNTHYBOY_TES
 # The four lane form of the warped oscillator samples against the scalar functions: a translation unit of its own with the NEON forms switched on (also on Apple's
 # arm64, where the engine runs the scalar code) and without fused multiply-add, as the ARM builds that use the form are compiled. It links nothing of the engine.
 if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm64|aarch64|ARM64|arm|armv7.*)$" AND NOT MSVC)
-    add_executable(synthyboy_test_own_warp_lanes test_own_warp_lanes.cpp "${PROJECT_SOURCE_DIR}/core/tests/test_main.cpp")
+    add_executable(synthyboy_test_own_warp_lanes test_own_warp_lanes.cpp $<TARGET_OBJECTS:synthyboy_test_main>)
     target_include_directories(synthyboy_test_own_warp_lanes PRIVATE "${PROJECT_SOURCE_DIR}/core/tests" "${PROJECT_SOURCE_DIR}/core/include" "${PROJECT_SOURCE_DIR}/core/engine-own")
     target_compile_features(synthyboy_test_own_warp_lanes PRIVATE cxx_std_17)
     target_compile_definitions(synthyboy_test_own_warp_lanes PRIVATE SB_TEST_NEON=1)
@@ -123,7 +133,7 @@ if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm64|aarch64|ARM64|arm|armv7.*)$" AND NOT 
     synthyboy_add_full_run(synthyboy_test_own_warp_lanes)   # the dense sweep of ffloor4 / sinCycles4 over their whole domain with SB_TEST_FULL=1 (label slow)
     # The integer NEON compares (dsp/neon_cmp.h) against the float compares on every bit pattern, and the simd.h loops built on them (NEON forms on, no fused
     # multiply-add); header only, links nothing of the engine.
-    add_executable(synthyboy_test_neon_cmp test_neon_cmp.cpp "${PROJECT_SOURCE_DIR}/core/tests/test_main.cpp")
+    add_executable(synthyboy_test_neon_cmp test_neon_cmp.cpp $<TARGET_OBJECTS:synthyboy_test_main>)
     target_include_directories(synthyboy_test_neon_cmp PRIVATE "${PROJECT_SOURCE_DIR}/core/tests" "${PROJECT_SOURCE_DIR}/core/engine-own")
     target_compile_features(synthyboy_test_neon_cmp PRIVATE cxx_std_17)
     target_compile_definitions(synthyboy_test_neon_cmp PRIVATE SB_TEST_NEON=1)
@@ -131,7 +141,7 @@ if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm64|aarch64|ARM64|arm|armv7.*)$" AND NOT 
     target_link_libraries(synthyboy_test_neon_cmp PRIVATE Threads::Threads)
     add_test(NAME synthyboy_test_neon_cmp COMMAND synthyboy_test_neon_cmp)
     # The NEON block peak (dsp/peak.h: strip, bus, master and effect chain peaks) against the scalar loops it replaced, on every special value, default and flush-to-zero float mode; header only.
-    add_executable(synthyboy_test_own_peak test_own_peak.cpp "${PROJECT_SOURCE_DIR}/core/tests/test_main.cpp")
+    add_executable(synthyboy_test_own_peak test_own_peak.cpp $<TARGET_OBJECTS:synthyboy_test_main>)
     target_include_directories(synthyboy_test_own_peak PRIVATE "${PROJECT_SOURCE_DIR}/core/tests" "${PROJECT_SOURCE_DIR}/core/engine-own")
     target_compile_features(synthyboy_test_own_peak PRIVATE cxx_std_17)
     target_compile_definitions(synthyboy_test_own_peak PRIVATE SB_TEST_NEON=1)
@@ -139,7 +149,7 @@ if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm64|aarch64|ARM64|arm|armv7.*)$" AND NOT 
     target_link_libraries(synthyboy_test_own_peak PRIVATE Threads::Threads)
     add_test(NAME synthyboy_test_own_peak COMMAND synthyboy_test_own_peak)
     # The engine's master stage (dsp/master_stage.h) in its hoisted scalar and NEON forms against the per sample loop it replaced; header only.
-    add_executable(synthyboy_test_own_master_stage test_own_master_stage.cpp "${PROJECT_SOURCE_DIR}/core/tests/test_main.cpp")
+    add_executable(synthyboy_test_own_master_stage test_own_master_stage.cpp $<TARGET_OBJECTS:synthyboy_test_main>)
     target_include_directories(synthyboy_test_own_master_stage PRIVATE "${PROJECT_SOURCE_DIR}/core/tests" "${PROJECT_SOURCE_DIR}/core/engine-own")
     target_compile_features(synthyboy_test_own_master_stage PRIVATE cxx_std_17)
     target_compile_definitions(synthyboy_test_own_master_stage PRIVATE SB_TEST_NEON=1)
@@ -149,7 +159,7 @@ if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm64|aarch64|ARM64|arm|armv7.*)$" AND NOT 
     # The voice filter (FilterUnit) and the chorus with their vector forms against their scalar loops (the --scalar-filters switch): the filters-extra sources compiled
     # into the test with the pair kernels and the NEON loops on, without fused multiply-add.
     add_executable(synthyboy_test_own_filter_unit_lanes test_own_filter_unit_lanes.cpp test_own_chorus_lanes.cpp "${PROJECT_SOURCE_DIR}/core/filters-extra/src/filter.cpp"
-        "${PROJECT_SOURCE_DIR}/core/filters-extra/src/filter_types.cpp" "${PROJECT_SOURCE_DIR}/core/tests/test_main.cpp")
+        "${PROJECT_SOURCE_DIR}/core/filters-extra/src/filter_types.cpp" $<TARGET_OBJECTS:synthyboy_test_main>)
     target_include_directories(synthyboy_test_own_filter_unit_lanes PRIVATE "${PROJECT_SOURCE_DIR}/core/tests" "${PROJECT_SOURCE_DIR}/core/include" "${PROJECT_SOURCE_DIR}/core/engine-own"
         "${PROJECT_SOURCE_DIR}/core/filters-extra/include" "${PROJECT_SOURCE_DIR}/core/filters-extra/src")
     target_compile_features(synthyboy_test_own_filter_unit_lanes PRIVATE cxx_std_17)
@@ -161,7 +171,7 @@ endif()
 # The integer NEON compares of the wavetable oscillator and of the spectral kernels (dsp/neon_cmp.h: ltZero, belowTruncation, nonNegNormalOrZero, gtNonNeg, geNonNeg) against the float compares they
 # replaced, on every bit pattern (SB_TEST_FULL=1: all 2^32; the entry `..._full` has the label slow). 32 bit ARM too (qemu-user in the cross builds): the integer forms exist for its sake.
 if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm64|aarch64|ARM64|arm|armv7.*)$" AND NOT MSVC)
-    add_executable(synthyboy_test_own_neon_compare_sites test_own_neon_compare_sites.cpp "${PROJECT_SOURCE_DIR}/core/tests/test_main.cpp")
+    add_executable(synthyboy_test_own_neon_compare_sites test_own_neon_compare_sites.cpp $<TARGET_OBJECTS:synthyboy_test_main>)
     target_include_directories(synthyboy_test_own_neon_compare_sites PRIVATE "${PROJECT_SOURCE_DIR}/core/tests" "${PROJECT_SOURCE_DIR}/core/engine-own")
     target_compile_features(synthyboy_test_own_neon_compare_sites PRIVATE cxx_std_17)
     target_compile_options(synthyboy_test_own_neon_compare_sites PRIVATE -Wall -Wextra -Wpedantic -ffp-contract=off)
@@ -172,7 +182,7 @@ endif()
 # The NEON forms of the spectral kernels against their scalar forms on special values (zeros of both signs, subnormals, the neighbours of the constants of the compares, infinities, NaNs, every
 # lane position), default and flush-to-zero float mode; kernels.cpp compiled into the test, no library.
 if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm64|aarch64|ARM64|arm|armv7.*)$" AND NOT MSVC)
-    add_executable(synthyboy_test_own_spectral_lanes test_own_spectral_lanes.cpp "${PROJECT_SOURCE_DIR}/core/spectral/src/kernels.cpp" "${PROJECT_SOURCE_DIR}/core/tests/test_main.cpp")
+    add_executable(synthyboy_test_own_spectral_lanes test_own_spectral_lanes.cpp "${PROJECT_SOURCE_DIR}/core/spectral/src/kernels.cpp" $<TARGET_OBJECTS:synthyboy_test_main>)
     target_include_directories(synthyboy_test_own_spectral_lanes PRIVATE "${PROJECT_SOURCE_DIR}/core/tests" "${PROJECT_SOURCE_DIR}/core/include" "${PROJECT_SOURCE_DIR}/core/spectral/include" "${PROJECT_SOURCE_DIR}/core/sample-osc/include")
     target_compile_features(synthyboy_test_own_spectral_lanes PRIVATE cxx_std_17)
     target_compile_options(synthyboy_test_own_spectral_lanes PRIVATE -Wall -Wextra -Wpedantic -ffp-contract=off)
@@ -181,7 +191,7 @@ if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm64|aarch64|ARM64|arm|armv7.*)$" AND NOT 
 endif()
 # The NEON loops of dsp/simd.h (the routing, the ramps, the clamp, the runaway test) against the scalar loops they stand for, on special values and every length; header only.
 if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm64|aarch64|ARM64|arm|armv7.*)$" AND NOT MSVC)
-    add_executable(synthyboy_test_own_simd_lanes test_own_simd_lanes.cpp "${PROJECT_SOURCE_DIR}/core/tests/test_main.cpp")
+    add_executable(synthyboy_test_own_simd_lanes test_own_simd_lanes.cpp $<TARGET_OBJECTS:synthyboy_test_main>)
     target_include_directories(synthyboy_test_own_simd_lanes PRIVATE "${PROJECT_SOURCE_DIR}/core/tests" "${PROJECT_SOURCE_DIR}/core/engine-own")
     target_compile_features(synthyboy_test_own_simd_lanes PRIVATE cxx_std_17)
     target_compile_definitions(synthyboy_test_own_simd_lanes PRIVATE SB_TEST_NEON=1)
@@ -190,7 +200,7 @@ if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm64|aarch64|ARM64|arm|armv7.*)$" AND NOT 
     add_test(NAME synthyboy_test_own_simd_lanes COMMAND synthyboy_test_own_simd_lanes)
 endif()
 # The vector form of the sample oscillator block kernel (SampleVoice::setVectorKernels) against its scalar form, every tier, loop mode and pitch. Links the sample oscillator library only.
-add_executable(synthyboy_test_own_sample_vector_kernels test_own_sample_vector_kernels.cpp "${PROJECT_SOURCE_DIR}/core/tests/test_main.cpp")
+add_executable(synthyboy_test_own_sample_vector_kernels test_own_sample_vector_kernels.cpp $<TARGET_OBJECTS:synthyboy_test_main>)
 target_include_directories(synthyboy_test_own_sample_vector_kernels PRIVATE "${PROJECT_SOURCE_DIR}/core/tests")
 target_link_libraries(synthyboy_test_own_sample_vector_kernels PRIVATE synthyboy_sampleosc Threads::Threads)
 set_target_properties(synthyboy_test_own_sample_vector_kernels PROPERTIES CXX_EXTENSIONS OFF)
@@ -199,7 +209,7 @@ add_test(NAME synthyboy_test_own_sample_vector_kernels COMMAND synthyboy_test_ow
 # The lane mix of the library players (LibOsc::mixLane: simd::rampLerp + simd::mulAddTo) against the scalar loop, with the NEON forms on (also on Apple's arm64) and without fused multiply-add.
 # 64 bit ARM only: it compares NaN payloads and subnormals in the default float mode, which the NEON of 32 bit ARM does not keep (default NaN, flush); simd_lanes covers 32 bit ARM.
 if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm64|aarch64|ARM64)$" AND NOT MSVC)
-    add_executable(synthyboy_test_own_mix_lanes test_own_mix_lanes.cpp "${PROJECT_SOURCE_DIR}/core/tests/test_main.cpp")
+    add_executable(synthyboy_test_own_mix_lanes test_own_mix_lanes.cpp $<TARGET_OBJECTS:synthyboy_test_main>)
     target_include_directories(synthyboy_test_own_mix_lanes PRIVATE "${PROJECT_SOURCE_DIR}/core/tests" "${PROJECT_SOURCE_DIR}/core/include" "${PROJECT_SOURCE_DIR}/core/engine-own")
     target_compile_features(synthyboy_test_own_mix_lanes PRIVATE cxx_std_17)
     target_compile_definitions(synthyboy_test_own_mix_lanes PRIVATE SB_TEST_NEON=1)
@@ -211,7 +221,7 @@ endif()
 # without fused multiply-add; it links nothing else of the engine.
 if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm64|aarch64|ARM64|arm|armv7.*)$" AND NOT MSVC)
     add_executable(synthyboy_test_own_morph_transform test_own_morph_transform.cpp "${PROJECT_SOURCE_DIR}/core/engine-own/osc/morph.cpp"
-        "${PROJECT_SOURCE_DIR}/core/engine-own/osc/wavetable_bank.cpp" "${PROJECT_SOURCE_DIR}/core/tests/test_main.cpp")
+        "${PROJECT_SOURCE_DIR}/core/engine-own/osc/wavetable_bank.cpp" $<TARGET_OBJECTS:synthyboy_test_main>)
     target_include_directories(synthyboy_test_own_morph_transform PRIVATE "${PROJECT_SOURCE_DIR}/core/tests" "${PROJECT_SOURCE_DIR}/core/include" "${PROJECT_SOURCE_DIR}/core/engine-own"
         "${PROJECT_SOURCE_DIR}/core/src")
     target_compile_features(synthyboy_test_own_morph_transform PRIVATE cxx_std_17)
@@ -223,7 +233,7 @@ endif()
 # The optimised wavetable oscillator (docs/release/CPU-REVIEW-OSC.md) against the code it replaced (WtOsc::setReference), bit for bit on random patches; the NEON forms on, no fused multiply-add.
 if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm64|aarch64|ARM64|arm|armv7.*)$" AND NOT MSVC)
     add_executable(synthyboy_test_own_wt_osc_opt test_own_wt_osc_opt.cpp "${PROJECT_SOURCE_DIR}/core/engine-own/osc/morph.cpp"
-        "${PROJECT_SOURCE_DIR}/core/engine-own/osc/wavetable_bank.cpp" "${PROJECT_SOURCE_DIR}/core/tests/test_main.cpp")
+        "${PROJECT_SOURCE_DIR}/core/engine-own/osc/wavetable_bank.cpp" $<TARGET_OBJECTS:synthyboy_test_main>)
     target_include_directories(synthyboy_test_own_wt_osc_opt PRIVATE "${PROJECT_SOURCE_DIR}/core/tests" "${PROJECT_SOURCE_DIR}/core/include" "${PROJECT_SOURCE_DIR}/core/engine-own"
         "${PROJECT_SOURCE_DIR}/core/src")
     target_compile_features(synthyboy_test_own_wt_osc_opt PRIVATE cxx_std_17)
@@ -235,7 +245,7 @@ endif()
 # The second round of oscillator savings (docs/release/CPU-REVIEW-OSC.md) against the code paths they replaced: bit for bit where the saving is bit identical, within a stated bound
 # where it is not; the NEON forms on (also on Apple's arm64) and no fused multiply-add; the morph and wavetable sources only.
 add_executable(synthyboy_test_own_wt_osc_savings test_own_wt_osc_savings.cpp "${PROJECT_SOURCE_DIR}/core/engine-own/osc/morph.cpp"
-    "${PROJECT_SOURCE_DIR}/core/engine-own/osc/wavetable_bank.cpp" "${PROJECT_SOURCE_DIR}/core/tests/test_main.cpp")
+    "${PROJECT_SOURCE_DIR}/core/engine-own/osc/wavetable_bank.cpp" $<TARGET_OBJECTS:synthyboy_test_main>)
 target_include_directories(synthyboy_test_own_wt_osc_savings PRIVATE "${PROJECT_SOURCE_DIR}/core/tests" "${PROJECT_SOURCE_DIR}/core/include" "${PROJECT_SOURCE_DIR}/core/engine-own"
     "${PROJECT_SOURCE_DIR}/core/src")
 target_compile_features(synthyboy_test_own_wt_osc_savings PRIVATE cxx_std_17)
@@ -247,7 +257,7 @@ target_link_libraries(synthyboy_test_own_wt_osc_savings PRIVATE Threads::Threads
 add_test(NAME synthyboy_test_own_wt_osc_savings COMMAND synthyboy_test_own_wt_osc_savings)
 # Adaptive keyframes, int16 mip storage, O(1) locate, multi-segment step crossfade and on-demand spectrum tests; portable, links morph and wavetable sources.
 add_executable(synthyboy_test_own_wavetable_storage test_own_wavetable_storage.cpp "${PROJECT_SOURCE_DIR}/core/engine-own/osc/morph.cpp"
-    "${PROJECT_SOURCE_DIR}/core/engine-own/osc/wavetable_bank.cpp" "${PROJECT_SOURCE_DIR}/core/tests/test_main.cpp")
+    "${PROJECT_SOURCE_DIR}/core/engine-own/osc/wavetable_bank.cpp" $<TARGET_OBJECTS:synthyboy_test_main>)
 target_include_directories(synthyboy_test_own_wavetable_storage PRIVATE "${PROJECT_SOURCE_DIR}/core/tests" "${PROJECT_SOURCE_DIR}/core/include" "${PROJECT_SOURCE_DIR}/core/engine-own"
     "${PROJECT_SOURCE_DIR}/core/src")
 target_compile_features(synthyboy_test_own_wavetable_storage PRIVATE cxx_std_17)
@@ -266,7 +276,7 @@ synthyboy_add_test(synthyboy_test_spectral_add_harmonics test_spectral_add_harmo
 target_compile_options(synthyboy_test_spectral_add_harmonics PRIVATE $<$<NOT:$<BOOL:${MSVC}>>:-ffp-contract=off>)
 # The shared decimation of the oversampled oscillator path against the decimator per unison voice (bounded float difference); portable, links only the morph and wavetable sources.
 add_executable(synthyboy_test_own_wt_osc_shared_decim test_own_wt_osc_shared_decim.cpp "${PROJECT_SOURCE_DIR}/core/engine-own/osc/morph.cpp"
-    "${PROJECT_SOURCE_DIR}/core/engine-own/osc/wavetable_bank.cpp" "${PROJECT_SOURCE_DIR}/core/tests/test_main.cpp")
+    "${PROJECT_SOURCE_DIR}/core/engine-own/osc/wavetable_bank.cpp" $<TARGET_OBJECTS:synthyboy_test_main>)
 target_include_directories(synthyboy_test_own_wt_osc_shared_decim PRIVATE "${PROJECT_SOURCE_DIR}/core/tests" "${PROJECT_SOURCE_DIR}/core/include" "${PROJECT_SOURCE_DIR}/core/engine-own"
     "${PROJECT_SOURCE_DIR}/core/src")
 target_compile_features(synthyboy_test_own_wt_osc_shared_decim PRIVATE cxx_std_17)

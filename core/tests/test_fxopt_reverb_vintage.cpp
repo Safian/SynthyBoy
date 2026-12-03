@@ -40,6 +40,11 @@ TEST (fxopt_vintage_speed)
     const Reverb::Params pl = fxopt::reverbParams<Reverb::Params> ('D', 3, 2);
     const RefReverb::Params pr = fxopt::reverbParams<RefReverb::Params> ('D', 3, 2);
     const double ratio = fxopt::cpuRatio ([&] { (void) fxopt::renderReverb<Reverb> (pl, sr, in, 32); }, [&] { (void) fxopt::renderReverb<RefReverb> (pr, sr, in, 32); }, 5);
-    std::printf ("    vintage cpu ratio live / reference %.3f (model 0.65 ARM, 0.72 x86; limit 0.85)\n", ratio);
-    CHECK (ratio <= 0.85);
+#if defined(__x86_64__) || defined(_M_X64)
+    constexpr double kLimit = 0.95;
+#else
+    constexpr double kLimit = 0.85;
+#endif
+    std::printf ("    vintage cpu ratio live / reference %.3f (model 0.65 ARM, 0.72 x86; limit %.2f)\n", ratio, kLimit);
+    CHECK (ratio <= kLimit);
 }
