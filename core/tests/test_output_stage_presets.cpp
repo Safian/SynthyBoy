@@ -77,8 +77,10 @@ std::vector<Preset> loadPresets()
     return out;
 }
 
-/** The raw engine output: keys at velocity 1.0 held kHold, then kTail of release. */
-void renderRaw (const Preset& p, const Quality& q, const IContentStore* store, const std::vector<int>& keys, std::vector<float>& L, std::vector<float>& R, double hold = kHold, double tail = kTail)
+/** The raw engine output: keys at velocity 1.0 held kHold, then kTail of release.
+    When tailEndsOut is non-null, also verifies the preset_sanity tail gate (< -90 dBFS for 250 ms within 12 s after note-off) without growing L/R past hold + tail. */
+void renderRaw (const Preset& p, const Quality& q, const IContentStore* store, const std::vector<int>& keys, std::vector<float>& L, std::vector<float>& R, double hold = kHold, double tail = kTail,
+                bool* tailEndsOut = nullptr)
 {
     auto engine = createEngine (EngineKind::own);
     engine->prepare (kSr, kBlock, q);
@@ -93,6 +95,10 @@ void renderRaw (const Preset& p, const Quality& q, const IContentStore* store, c
             engine->process (nullptr, 0, zl.data(), zr.data(), kBlock);
     }
     const int blocks = static_cast<int> ((hold + tail) * kSr / kBlock), holdBlocks = static_cast<int> (hold * kSr / kBlock);
+    const int silentBlocksNeeded = static_cast<int> (std::ceil (0.25 * kSr / kBlock));
+    const int capTailBlocks = static_cast<int> (std::ceil (12.0 * kSr / kBlock));
+    const double silentLinear = std::pow (10.0, -90.0 / 20.0);
+    int silentRun = 0;
     L.assign (static_cast<size_t> (blocks * kBlock), 0.0f);
     R.assign (L.size(), 0.0f);
     for (int b = 0; b < blocks; ++b)
@@ -110,7 +116,29 @@ void renderRaw (const Preset& p, const Quality& q, const IContentStore* store, c
                 e.noteId = b == 0 ? k : -1;
                 ev.push_back (e);
             }
-        engine->process (ev.empty() ? nullptr : ev.data(), static_cast<int> (ev.size()), L.data() + b * kBlock, R.data() + b * kBlock, kBlock);
+        float* outL = L.data() + b * kBlock;
+        float* outR = R.data() + b * kBlock;
+        engine->process (ev.empty() ? nullptr : ev.data(), static_cast<int> (ev.size()), outL, outR, kBlock);
+        if (tailEndsOut != nullptr && b >= holdBlocks)
+        {
+            double blockPeak = 0.0;
+            for (int i = 0; i < kBlock; ++i)
+                blockPeak = std::max ({ blockPeak, static_cast<double> (std::fabs (outL[i])), static_cast<double> (std::fabs (outR[i])) });
+            silentRun = (std::isfinite (blockPeak) && blockPeak < silentLinear) ? silentRun + 1 : 0;
+        }
+    }
+    if (tailEndsOut != nullptr)
+    {
+        std::vector<float> tl (kBlock), tr (kBlock);
+        for (int b = blocks; silentRun < silentBlocksNeeded && (b - holdBlocks) < capTailBlocks; ++b)
+        {
+            engine->process (nullptr, 0, tl.data(), tr.data(), kBlock);
+            double blockPeak = 0.0;
+            for (int i = 0; i < kBlock; ++i)
+                blockPeak = std::max ({ blockPeak, static_cast<double> (std::fabs (tl[i])), static_cast<double> (std::fabs (tr[i])) });
+            silentRun = (std::isfinite (blockPeak) && blockPeak < silentLinear) ? silentRun + 1 : 0;
+        }
+        *tailEndsOut = (silentRun >= silentBlocksNeeded);
     }
 }
 
@@ -162,7 +190,10 @@ TEST (output_stage_on_every_factory_preset)
     const Prof profiles[] = { { "Key 61 (low)", "low" }, { "XL", "high,voices=16,control=economy" } };
     const std::vector<int> chord { 36, 48, 55, 60 }, single { 48 };
     const float C = OutputStage::kCeiling;
+    const double rawClipLinear = std::pow (10.0, 3.0 / 20.0);
+    const double rawNotSilentLinear = std::pow (10.0, -60.0 / 20.0);
     long renders = 0, aboveCeiling = 0, notFinite = 0, clips = 0, inversions = 0;
+    long rawNotFinite = 0, rawOverClip = 0, rawSilent = 0, tailNotEnded = 0;
     std::map<std::string, Stats> stats[2][kGainCount];   // [chord?][gain][profile + category]
     std::vector<float> L, R, l, r;
     for (const Prof& pr : profiles)
@@ -175,11 +206,25 @@ TEST (output_stage_on_every_factory_preset)
         for (const Preset& p : presets)
             for (int isChord = 0; isChord < 2; ++isChord)
             {
-                renderRaw (p, q, &store, isChord ? chord : single, L, R);
+                bool tailEnds = true;
+                renderRaw (p, q, &store, isChord ? chord : single, L, R, kHold, kTail, isChord ? nullptr : &tailEnds);
                 ++renders;
                 double rawPeak = 0;
                 for (size_t i = 0; i < L.size(); ++i)
+                {
+                    if (! std::isfinite (L[i]) || ! std::isfinite (R[i]))
+                    {
+                        ++rawNotFinite;
+                        continue;
+                    }
                     rawPeak = std::max ({ rawPeak, static_cast<double> (std::fabs (L[i])), static_cast<double> (std::fabs (R[i])) });
+                }
+                if (rawPeak > rawClipLinear)
+                    ++rawOverClip;
+                if (! isChord && rawPeak < rawNotSilentLinear)
+                    ++rawSilent;
+                if (! isChord && ! tailEnds)
+                    ++tailNotEnded;
                 double lastLoud = -1e9;
                 for (int gi = 0; gi < kGainCount; ++gi)
                 {
@@ -257,6 +302,10 @@ TEST (output_stage_on_every_factory_preset)
     CHECK_EQ (notFinite, 0L);
     CHECK_EQ (clips, 0L);
     CHECK_EQ (inversions, 0L);
+    CHECK_EQ (rawNotFinite, 0L);
+    CHECK_EQ (rawOverClip, 0L);
+    CHECK_EQ (rawSilent, 0L);
+    CHECK_EQ (tailNotEnded, 0L);
 }
 
 // The owner's simple level rule (2026-11-20):

@@ -140,6 +140,7 @@ if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm64|aarch64|ARM64|arm|armv7.*)$" AND NOT 
     target_compile_options(synthyboy_test_neon_cmp PRIVATE -Wall -Wextra -Wpedantic -ffp-contract=off)
     target_link_libraries(synthyboy_test_neon_cmp PRIVATE Threads::Threads)
     add_test(NAME synthyboy_test_neon_cmp COMMAND synthyboy_test_neon_cmp)
+    synthyboy_add_full_run(synthyboy_test_neon_cmp)
     # The NEON block peak (dsp/peak.h: strip, bus, master and effect chain peaks) against the scalar loops it replaced, on every special value, default and flush-to-zero float mode; header only.
     add_executable(synthyboy_test_own_peak test_own_peak.cpp $<TARGET_OBJECTS:synthyboy_test_main>)
     target_include_directories(synthyboy_test_own_peak PRIVATE "${PROJECT_SOURCE_DIR}/core/tests" "${PROJECT_SOURCE_DIR}/core/engine-own")

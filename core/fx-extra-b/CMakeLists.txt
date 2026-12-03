@@ -19,7 +19,9 @@ set_target_properties(synthyboy_fx_extra_b PROPERTIES POSITION_INDEPENDENT_CODE 
 if(MSVC)
     target_compile_options(synthyboy_fx_extra_b PRIVATE /W4)
 else()
-    target_compile_options(synthyboy_fx_extra_b PRIVATE -Wall -Wextra -Wpedantic -ffp-contract=off)
+    target_compile_options(synthyboy_fx_extra_b PRIVATE -Wall -Wextra -Wpedantic -ffp-contract=off
+        $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions>
+        $<$<COMPILE_LANGUAGE:CXX>:-fno-rtti>)
 endif()
 
 if(SYNTHYBOY_BUILD_TESTS)

@@ -35,6 +35,7 @@ file(MAKE_DIRECTORY "${SYNTHYBOY_CONTENT_STORE}")
 file(CREATE_LINK "${PROJECT_SOURCE_DIR}/content/factory-wavetables" "${SYNTHYBOY_CONTENT_STORE}/com.safian.synthyboy.factory-wavetables" SYMBOLIC COPY_ON_ERROR)
 file(CREATE_LINK "${PROJECT_SOURCE_DIR}/content/factory-samples" "${SYNTHYBOY_CONTENT_STORE}/com.safian.synthyboy.factory-samples" SYMBOLIC COPY_ON_ERROR)
 
+# Low and high tiers are checked on the shared render pass in core/tests/test_output_stage_presets.cpp; preset_sanity checks the medium tier here.
 add_test(NAME synthyboy_preset_sanity
-         COMMAND synthyboy_preset_render --engine own --presets "${PROJECT_SOURCE_DIR}/content/presets" --content-dir "${SYNTHYBOY_CONTENT_STORE}" --summary-only)
+         COMMAND synthyboy_preset_render --engine own --tier medium --presets "${PROJECT_SOURCE_DIR}/content/presets" --content-dir "${SYNTHYBOY_CONTENT_STORE}" --summary-only)
 set_tests_properties(synthyboy_preset_sanity PROPERTIES LABELS slow TIMEOUT 1500)

@@ -63,23 +63,48 @@ std::vector<float> specialValues()
     return v;
 }
 #if SYNTHYBOY_NEON_CMP
-/** All 2^32 bit patterns of x through a vector compare against c and through the scalar compare (as it is, and with x flushed to zero). */
+/** All 2^32 bit patterns of x (stride 1 with SB_TEST_FULL=1; in quick mode every stride-th pattern plus neighbourhoods of 0, +-c, inf, NaN and binade boundaries) through a vector compare against c and through the scalar compare (as it is, and with x flushed to zero). */
 template <class Vec, class Ref>
-void sweep (long long& badIeee, long long& badFtz, float c, Vec vec, Ref ref)
+void sweep (long long& badIeee, long long& badFtz, float c, uint64_t stride, Vec vec, Ref ref)
 {
     uint32_t bits[4], lanes[4];
-    for (uint64_t u = 0; u < (1ull << 32); u += 4)
+    auto test4 = [&] (const uint32_t b[4])
     {
-        for (int l = 0; l < 4; ++l)
-            bits[l] = static_cast<uint32_t> (u + static_cast<uint64_t> (l));
-        vst1q_u32 (lanes, vec (vreinterpretq_f32_u32 (vld1q_u32 (bits)), c));
+        vst1q_u32 (lanes, vec (vreinterpretq_f32_u32 (vld1q_u32 (b)), c));
         for (int l = 0; l < 4; ++l)
         {
-            const float xf = fromBits (bits[l]);
+            const float xf = fromBits (b[l]);
             badIeee += lanes[l] != (ref (xf, c) ? 0xffffffffu : 0u) ? 1 : 0;
             badFtz += lanes[l] != (ref (ftz (xf), c) ? 0xffffffffu : 0u) ? 1 : 0;
         }
+    };
+    if (stride == 1)
+    {
+        for (uint64_t u = 0; u < (1ull << 32); u += 4)
+        {
+            for (int l = 0; l < 4; ++l)
+                bits[l] = static_cast<uint32_t> (u + static_cast<uint64_t> (l));
+            test4 (bits);
+        }
+        return;
     }
+    std::vector<uint32_t> v;
+    v.reserve (17000000);
+    for (uint64_t u = 0; u < (1ull << 32); u += stride)
+        v.push_back (static_cast<uint32_t> (u));
+    const uint32_t cb = bitsOf (c) & 0x7fffffffu;
+    for (uint32_t sign : { 0u, 0x80000000u })
+    {
+        for (int d = -256; d <= 256; ++d)
+            v.push_back ((sign | cb) + static_cast<uint32_t> (d));
+        for (uint32_t e = 0; e < 256u; ++e)
+            for (int d = -4; d <= 4; ++d)
+                v.push_back ((sign | (e << 23)) + static_cast<uint32_t> (d));
+    }
+    while (v.size() % 4 != 0)
+        v.push_back (0u);
+    for (size_t i = 0; i < v.size(); i += 4)
+        test4 (&v[i]);
 }
 #endif
 } // namespace
@@ -88,6 +113,7 @@ TEST (neon_constant_compares_equal_the_float_compares_on_every_bit_pattern)
 {
 #if SYNTHYBOY_NEON_CMP
     using namespace synthyboy::neoncmp;
+    const uint64_t stride = static_cast<uint64_t> (sbtest::quickScaled ("neon_cmp 2^32 pattern sweep (stride)", 1, 257, 0));
     struct Case { const char* name; int kind; float c; };
     // kind: 0 |x| < c, 1 |x| <= c, 2 x >= c, 3 x <= c
     const Case cases[] = { { "|x| < 1e-18", 0, 1.0e-18f }, { "|x| < inf", 0, INFINITY }, { "|x| < 200", 0, 200.0f }, { "|x| <= 0.66", 1, 0.66f },
@@ -97,10 +123,10 @@ TEST (neon_constant_compares_equal_the_float_compares_on_every_bit_pattern)
         long long badIeee = 0, badFtz = 0;
         switch (cs.kind)
         {
-            case 0: sweep (badIeee, badFtz, cs.c, [] (float32x4_t x, float c) { return absLt (x, c); }, [] (float x, float c) { return std::fabs (x) < c; }); break;
-            case 1: sweep (badIeee, badFtz, cs.c, [] (float32x4_t x, float c) { return absLe (x, c); }, [] (float x, float c) { return std::fabs (x) <= c; }); break;
-            case 2: sweep (badIeee, badFtz, cs.c, [] (float32x4_t x, float c) { return geConst (x, c); }, [] (float x, float c) { return x >= c; }); break;
-            default: sweep (badIeee, badFtz, cs.c, [] (float32x4_t x, float c) { return leConst (x, c); }, [] (float x, float c) { return x <= c; }); break;
+            case 0: sweep (badIeee, badFtz, cs.c, stride, [] (float32x4_t x, float c) { return absLt (x, c); }, [] (float x, float c) { return std::fabs (x) < c; }); break;
+            case 1: sweep (badIeee, badFtz, cs.c, stride, [] (float32x4_t x, float c) { return absLe (x, c); }, [] (float x, float c) { return std::fabs (x) <= c; }); break;
+            case 2: sweep (badIeee, badFtz, cs.c, stride, [] (float32x4_t x, float c) { return geConst (x, c); }, [] (float x, float c) { return x >= c; }); break;
+            default: sweep (badIeee, badFtz, cs.c, stride, [] (float32x4_t x, float c) { return leConst (x, c); }, [] (float x, float c) { return x <= c; }); break;
         }
         std::printf ("    %-12s all 2^32 inputs: %lld differ from the IEEE compare, %lld from the flush-to-zero compare\n", cs.name, badIeee, badFtz);
         CHECK_EQ (badIeee, 0);
@@ -278,9 +304,10 @@ TEST (n1_greater_than_and_absolute_range_compares_equal_the_float_compares_on_ev
 {
 #if SYNTHYBOY_NEON_CMP
     using namespace synthyboy::neoncmp;
+    const uint64_t stride = static_cast<uint64_t> (sbtest::quickScaled ("neon_cmp N1 2^32 pattern sweep (stride)", 1, 257, 0));
     {
         long long badIeee = 0, badFtz = 0;
-        sweep (badIeee, badFtz, 0.78539816339f, [] (float32x4_t x, float c) { return gtConst (x, c); }, [] (float x, float c) { return x > c; });
+        sweep (badIeee, badFtz, 0.78539816339f, stride, [] (float32x4_t x, float c) { return gtConst (x, c); }, [] (float x, float c) { return x > c; });
         std::printf ("    x > pi/4  all 2^32 inputs: %lld differ from the IEEE compare, %lld from the flush-to-zero compare\n", badIeee, badFtz);
         CHECK_EQ (badIeee, 0);
         CHECK_EQ (badFtz, 0);
@@ -288,7 +315,7 @@ TEST (n1_greater_than_and_absolute_range_compares_equal_the_float_compares_on_ev
     for (float c : { 1.0e-18f, 0.5f, 3.0f })
     {
         long long badIeee = 0, badFtz = 0;
-        sweep (badIeee, badFtz, c, [] (float32x4_t x, float cc) { return absGeConstFinite (x, cc); }, [] (float x, float cc) { return std::fabs (x) >= cc && std::fabs (x) < INFINITY; });
+        sweep (badIeee, badFtz, c, stride, [] (float32x4_t x, float cc) { return absGeConstFinite (x, cc); }, [] (float x, float cc) { return std::fabs (x) >= cc && std::fabs (x) < INFINITY; });
         std::printf ("    %g <= |x| < inf  all 2^32 inputs: %lld differ from the IEEE compare, %lld from the flush-to-zero compare\n", static_cast<double> (c), badIeee, badFtz);
         CHECK_EQ (badIeee, 0);
         CHECK_EQ (badFtz, 0);
