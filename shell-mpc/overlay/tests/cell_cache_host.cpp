@@ -92,6 +92,12 @@ int main()
         PartialPaint z;
         z.plan (small1, none, clip, 1, true, W, H, out);
         check (z.plan (none, none, clip, 1, true, W, H, out) && out.empty(), "nothing changed, age 1: nothing to paint");
+        // multi-panel live boxes (e.g. PlayView Osc + Env + Lfo): 6 disjoint small boxes stay separate instead of collapsing into one full-width rect
+        PartialPaint multi;
+        const std::vector<DamageRect> liveA = { { 20, 200, 40, 220 }, { 480, 200, 500, 220 }, { 920, 200, 940, 220 } };
+        const std::vector<DamageRect> liveB = { { 120, 200, 140, 220 }, { 580, 200, 600, 220 }, { 1020, 200, 1040, 220 } };
+        multi.plan (none, liveA, clip, 0, true, W, H, out);
+        check (multi.plan (none, liveB, clip, 1, true, W, H, out) && out.size() == 6, "multi-panel live boxes stay separate (" + std::to_string (out.size()) + ")");
     }
     std::printf ("%s: %d failed\n", g_fails ? "FAIL" : "PASS", g_fails);
     return g_fails ? 1 : 0;

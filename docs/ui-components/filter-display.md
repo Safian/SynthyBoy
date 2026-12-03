@@ -40,7 +40,7 @@ The component stores nothing: `state` and the picture are unchanged by every ges
 Not a Q member (the knobs next to it are).
 
 ## Options and variants
-Single, dual (`F1+F2`) and formant modes.
+Single, dual (`F1+F2`) and formant modes. `draw (sb, cached, part)` splits `Part::Ground` (cached frame, grid, axis scale and formant markers) from `Part::Data` (response curves, legend and interactive handles, cached when settled or drawn uncached while animating); `drawLive (sb)` draws modulated live cutoff, voice cutoff lines and the live formant puck in the uncached live pass.
 
 ## Minimal example
 ```cpp

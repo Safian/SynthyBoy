@@ -64,9 +64,12 @@ struct OscMarks
     }
     bool any() const noexcept { return region || remap; }
 
-    /** Over the display rectangle `r` (the plot is the rectangle the display draws in: inset 8). */
+    /** Over the display rectangle `r` (the plot is the rectangle the display draws in: inset 8). Cached cell: static region / remap overlays. */
     void draw (gpu::SceneBuilder& sb, const ui::Rect& r) const
     {
+        if (! any())
+            return;
+        ui::Cell cell (sb, r, 0);
         const ui::theme::Look& T = ui::theme::L();
         const ui::Rect in = r.inset (8);
         const float x0 = static_cast<float> (in.x), x1 = static_cast<float> (in.right()), top = static_cast<float> (in.y) + 6.0f, bottom = static_cast<float> (in.bottom()) - 6.0f;

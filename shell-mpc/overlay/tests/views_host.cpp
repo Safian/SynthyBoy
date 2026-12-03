@@ -13,7 +13,10 @@
 
 #include "fakes.h"
 #include "fixtures/test_layout.h"
+#include "../gpu/cell_cache.h"
+#include "../gpu/cell_plan.h"
 #include "../../tab_view.h"
+#include "synthyboy/content_store.h"
 #include "synthyboy/engine.h"
 #include "synthyboy/filter_response.h"
 #include "synthyboy/lfo_display.h"
@@ -1405,6 +1408,360 @@ int main()
                 if (m.s == 0.0f)
                     check (curves == 1 + std::min (3, uth::D().unisonHairs), "scale: 2D draws only the current wave and its hairlines: " + tag);
             }
+        }
+    }
+    // ---- T-119: static-vs-animated display layer split (protocol 8 across all views) ---------------------------------------------------------------------------
+    {
+        using namespace synthyboy_mpc::overlay::gpu;
+        auto liveRectsOf = [] (const SceneData& s, const CellPlan& plan)
+        {
+            std::vector<DamageRect> out;
+            const uint32_t n = std::min<uint32_t> (s.numOps, static_cast<uint32_t> (kMaxOps));
+            for (uint32_t k = 0; k < n; ++k)
+            {
+                if (k < plan.inCell.size() && plan.inCell[k])
+                    continue;
+                const SceneOp& o = s.ops[k];
+                auto push = [&] (float x0, float y0, float x1, float y1)
+                {
+                    if (x1 > x0 && y1 > y0)
+                        out.push_back ({ static_cast<int> (std::floor (x0)) - 2, static_cast<int> (std::floor (y0)) - 2,
+                                         static_cast<int> (std::ceil (x1)) + 2, static_cast<int> (std::ceil (y1)) + 2 });
+                };
+                switch (o.op)
+                {
+                    case kOpRect: case kOpFrame: case kOpRRect:
+                        push (o.f[0], o.f[1], o.f[2], o.f[3]);
+                        break;
+                    case kOpVLine:
+                        push (o.f[0] - o.f[3] * 0.5f - 2.0f, o.f[1], o.f[0] + o.f[3] * 0.5f + 2.0f, o.f[2]);
+                        break;
+                    case kOpLine:
+                        push (std::min (o.f[0], o.f[2]) - o.f[4], std::min (o.f[1], o.f[3]) - o.f[4],
+                              std::max (o.f[0], o.f[2]) + o.f[4], std::max (o.f[1], o.f[3]) + o.f[4]);
+                        break;
+                    case kOpDisc:
+                        push (o.f[0] - o.f[2] - 2.0f, o.f[1] - o.f[2] - 2.0f, o.f[0] + o.f[2] + 2.0f, o.f[1] + o.f[2] + 2.0f);
+                        break;
+                    case kOpArc:
+                        push (o.f[0] - o.f[2] - 6.0f, o.f[1] - o.f[2] - 6.0f, o.f[0] + o.f[2] + 6.0f, o.f[1] + o.f[2] + 6.0f);
+                        break;
+                    case kOpCurve:
+                    {
+                        int first = 0, pts = 0;
+                        if (curveSpan (o.f[0], o.f[1], first, pts))
+                        {
+                            float lo = 1e9f, hi = -1e9f;
+                            for (int i = 0; i < pts; ++i)
+                            {
+                                lo = std::min (lo, s.y[first + i]);
+                                hi = std::max (hi, s.y[first + i]);
+                            }
+                            push (o.f[2], lo - 4.0f, o.f[2] + o.f[3], hi + 4.0f);
+                        }
+                        break;
+                    }
+                    default:
+                        break;
+                }
+            }
+            return out;
+        };
+        auto areaOf = [] (const std::vector<DamageRect>& rects) -> long long
+        {
+            long long total = 0;
+            for (const DamageRect& r : rects)
+                total += static_cast<long long> (std::max (0, r.x1 - r.x0)) * std::max (0, r.y1 - r.y0);
+            return total;
+        };
+        auto scenePixels = [] (const SceneData& s)
+        {
+            std::vector<uint32_t> px;
+            renderScene (s, px);
+            return px;
+        };
+
+        // 1. FilterDisplay pixel-identity: Part::Ground + Part::Data + drawLive == Part::All + drawLive
+        {
+            namespace uth = synthyboy_mpc::ui::theme;
+            synthyboy_mpc::ui::FilterDisplay fd;
+            fd.placeGraph ({ 20, 120, 900, 320 }, {}, {});
+            std::vector<float> c1 (256), c2 (256), cr (256);
+            for (int i = 0; i < 256; ++i)
+            {
+                c1[static_cast<size_t> (i)] = -6.0f + 18.0f * std::sin (i * 0.04f);
+                c2[static_cast<size_t> (i)] = -12.0f + 12.0f * std::cos (i * 0.03f);
+                cr[static_cast<size_t> (i)] = std::max (c1[static_cast<size_t> (i)], c2[static_cast<size_t> (i)]);
+            }
+            fd.state.dual = true;
+            fd.state.curve1 = c1.data(); fd.state.numPoints1 = 256;
+            fd.state.curve2 = c2.data(); fd.state.numPoints2 = 256;
+            fd.state.curveResult = cr.data(); fd.state.numPointsResult = 256;
+            fd.state.cutoffHz1 = 800.0; fd.state.cutoffHz2 = 3400.0;
+            fd.state.liveCutoffHz = 1500.0;
+            fd.state.numVoices = 2;
+            fd.state.voiceCutoffs[0] = 600.0f;
+            fd.state.voiceCutoffs[1] = 2400.0f;
+
+            auto sAll = std::make_unique<SceneData>(), sSplit = std::make_unique<SceneData>();
+            SceneBuilder bAll (*sAll), bSplit (*sSplit);
+            bAll.begin (kKindUi, 0, 1000, 500);
+            bAll.clear (0u);
+            fd.draw (bAll, true, synthyboy_mpc::ui::FilterDisplay::Part::All);
+            fd.drawLive (bAll);
+            bSplit.begin (kKindUi, 0, 1000, 500);
+            bSplit.clear (0u);
+            fd.draw (bSplit, true, synthyboy_mpc::ui::FilterDisplay::Part::Ground);
+            fd.draw (bSplit, false, synthyboy_mpc::ui::FilterDisplay::Part::Data);
+            fd.drawLive (bSplit);
+            check (scenePixels (*sAll) == scenePixels (*sSplit), "FilterDisplay: Ground + Data + drawLive matches All + drawLive pixel-for-pixel");
+            CellPlan pSplit;
+            check (planCells (*sSplit, pSplit) && pSplit.layer[0] && ! pSplit.layer[1], "FilterDisplay: Ground is cached on Layer 0 and hot Data + drawLive form one contiguous live pass");
+
+            fd.state.isFormant = true;
+            fd.state.formantX = 35.0; fd.state.formantY = 70.0;
+            fd.state.liveFormantX = 62.0; fd.state.liveFormantY = 48.0;
+            SceneBuilder bFAll (*sAll), bFSplit (*sSplit);
+            bFAll.begin (kKindUi, 0, 1000, 500); bFAll.clear (0u);
+            fd.draw (bFAll, true, synthyboy_mpc::ui::FilterDisplay::Part::All);
+            fd.drawLive (bFAll);
+            bFSplit.begin (kKindUi, 0, 1000, 500); bFSplit.clear (0u);
+            fd.draw (bFSplit, true, synthyboy_mpc::ui::FilterDisplay::Part::Ground);
+            fd.draw (bFSplit, false, synthyboy_mpc::ui::FilterDisplay::Part::Data);
+            fd.drawLive (bFSplit);
+            check (scenePixels (*sAll) == scenePixels (*sSplit), "FilterDisplay formant: Ground + Data + drawLive matches All + drawLive pixel-for-pixel");
+            (void) uth::L();
+        }
+
+        // 2. All 11 views satisfy protocol 8 (planCells == true) and steady animated frames only damage tiny live rectangles
+        struct PageProbe
+        {
+            const char* name;
+            int kind;
+            int index;
+        };
+        const PageProbe probes[] = {
+            { "play1",  layout::kKindPlay,     1 },
+            { "osca",   layout::kKindOscUi,    1 },
+            { "filter1",layout::kKindFilterUi, 1 },
+            { "env1",   layout::kKindEnvUi,    1 },
+            { "lfo1",   layout::kKindLfoUi,    1 },
+            { "mod",    layout::kKindMod,      0 },
+            { "macros", layout::kKindMacros,   0 },
+            { "mixer",  layout::kKindMixer,    0 },
+            { "master", layout::kKindMaster,   0 },
+            { "fx",     layout::kKindFx,       0 },
+            { "voice",  layout::kKindVoice,    0 },
+        };
+
+        FakeInstance inst;
+        inst.numTargets = 32;
+        inst.hasLive = true;
+        inst.voices = 1;
+        inst.set ("osc1.on", 1.0f);
+        inst.set ("osc1.type", 0.0f);
+        inst.set ("osc1.wavetable", 1.0f);
+        inst.set ("filter1.on", 1.0f);
+        inst.set ("filter1.cutoff", 1200.0f);
+        inst.set ("distortion.on", 1.0f);
+        inst.set ("fx.order.1", 3.0f);
+        auto content = std::make_shared<synthyboy::StateContent>();
+        inst.setContent (content);
+
+        SynthyBoyPageFactory factory (nullptr, 10.0);
+        auto scene = std::make_unique<SceneData>();
+        const int clipFull[4] = { 0, 0, 1280, 800 };
+
+        for (const PageProbe& p : probes)
+        {
+            mpckit::PageDef def {};
+            def.name = p.name;
+            def.kind = p.kind;
+            def.index = p.index;
+            std::unique_ptr<IView> view = factory.make (def);
+            view->setHostBackground (true);
+            UiStack stack;
+            if (p.kind != layout::kKindPlay)
+                stack.openFull (view->pageElement());
+
+            synthyboy::LiveValues lv {};
+            lv.numTargets = 32;
+            lv.activeVoices = 1;
+            lv.lfoPhase[0] = 0.2f;
+            lv.lfoVoicePhase[0][0] = 0.2f;
+            lv.numLfoVoices = 1;
+            lv.envFineStage[0] = 2.0f;
+            lv.envFineFraction[0] = 0.4f;
+            lv.voiceStep[0] = 1.0f;
+            lv.stripPeak[9] = 0.6f;
+
+            std::vector<float> tgts (32, 0.0f);
+            tgts[0] = 0.3f; tgts[1] = 0.2f; tgts[2] = 0.5f; tgts[3] = 0.1f;
+            tgts[16] = 1200.0f; tgts[17] = 25.0f; tgts[18] = 1200.0f; tgts[19] = 25.0f;
+
+            ViewInput vin;
+            vin.instance = &inst;
+            vin.io = &inst;
+            vin.ui = &stack;
+            vin.live = &lv;
+            vin.targets = tgts.data();
+            vin.nowMs = 1000.0;
+            view->update (vin);
+
+            SceneBuilder sb0 (*scene);
+            const bool desc0 = view->describe (sb0, 0, 1280, 800);
+            CellPlan plan0;
+            const bool planned0 = desc0 && planCells (*scene, plan0);
+            check (planned0, std::string ("layer split: ") + p.name + " follows protocol 8 (planCells true)");
+            if (! planned0)
+                continue;
+
+            // Settle initial 350ms hot-display window so Data cells commit to LayerCache
+            vin.nowMs = 1600.0;
+            view->update (vin);
+            SceneBuilder sbSettle (*scene);
+            const bool descSettle = view->describe (sbSettle, 0, 1280, 800);
+            CellPlan planSettle;
+            const bool plannedSettle = descSettle && planCells (*scene, planSettle);
+            check (plannedSettle, std::string ("layer split settled: ") + p.name + " follows protocol 8");
+            if (! plannedSettle)
+                continue;
+
+            LayerCache cache;
+            PartialPaint partial;
+            std::vector<DamageRect> out;
+            for (int l = 0; l < 2; ++l)
+                if (planSettle.layer[l])
+                    cache.commit (l, LayerCache::keysOf (planSettle, l));
+            std::vector<DamageRect> none;
+            partial.plan (none, liveRectsOf (*scene, planSettle), clipFull, 0, true, 1280, 800, out);
+
+            // Next steady animated frame (move playhead/cursor/dot/step without changing static layout)
+            lv.lfoPhase[0] = 0.55f;
+            lv.lfoVoicePhase[0][0] = 0.55f;
+            lv.envFineFraction[0] = 0.7f;
+            lv.voiceStep[0] = 3.0f;
+            lv.stripPeak[9] = 0.8f;
+            vin.nowMs = 1633.0;
+            view->update (vin);
+
+            SceneBuilder sb1 (*scene);
+            const bool desc1 = view->describe (sb1, 0, 1280, 800);
+            CellPlan plan1;
+            const bool planned1 = desc1 && planCells (*scene, plan1);
+            check (planned1, std::string ("layer split steady frame: ") + p.name + " keeps protocol 8");
+            if (! planned1)
+                continue;
+
+            std::vector<DamageRect> layerDmg;
+            for (int l = 0; l < 2; ++l)
+            {
+                if (! plan1.layer[l])
+                {
+                    cache.forget (l);
+                    continue;
+                }
+                std::vector<DamageRect> d;
+                cache.damage (l, LayerCache::keysOf (plan1, l), d);
+                layerDmg.insert (layerDmg.end(), d.begin(), d.end());
+            }
+            check (layerDmg.empty(), std::string ("layer split steady frame: ") + p.name + " redraws 0 cached cells");
+
+            const bool usePartial = partial.plan (layerDmg, liveRectsOf (*scene, plan1), clipFull, 1, true, 1280, 800, out);
+            const long long px = areaOf (out);
+            check (usePartial && px < 250000, std::string ("layer split steady frame: ") + p.name + " tight partial damage (" + std::to_string (px) + " px)");
+        }
+
+        // 3. OscPageUi in Sample mode with region marks + moving playhead keeps 0 cached cell redraws
+        {
+            const uint32_t samples = 256, dataBytes = samples * 2, riffSize = 36 + dataBytes;
+            std::vector<uint8_t> wavBytes = {
+                'R','I','F','F', static_cast<uint8_t> (riffSize), static_cast<uint8_t> (riffSize >> 8), static_cast<uint8_t> (riffSize >> 16), static_cast<uint8_t> (riffSize >> 24),
+                'W','A','V','E','f','m','t',' ', 16,0,0,0, 1,0, 1,0, 0x80,0xbb,0,0, 0,0x77,1,0, 2,0, 16,0,
+                'd','a','t','a', static_cast<uint8_t> (dataBytes), static_cast<uint8_t> (dataBytes >> 8), static_cast<uint8_t> (dataBytes >> 16), static_cast<uint8_t> (dataBytes >> 24)
+            };
+            for (uint32_t i = 0; i < samples; ++i)
+            {
+                const int16_t s = static_cast<int16_t> (16000.0 * std::sin (6.28318 * i / 32.0));
+                wavBytes.push_back (static_cast<uint8_t> (s & 0xff));
+                wavBytes.push_back (static_cast<uint8_t> ((s >> 8) & 0xff));
+            }
+            synthyboy::MemoryContentStore store;
+            store.add ("p", "test.wav", std::move (wavBytes));
+            struct SampleFakeInstance : FakeInstance
+            {
+                const synthyboy::IContentStore* store = nullptr;
+                const synthyboy::IContentStore* contentStore() const noexcept override { return store; }
+            } sampInst;
+            sampInst.store = &store;
+            sampInst.numTargets = 32;
+            sampInst.set ("osc1.on", 1.0f);
+            sampInst.set ("osc1.type", static_cast<float> (synthyboy::kOscTypeSample));
+            sampInst.set ("osc1.sample.start", 15.0f);
+            sampInst.set ("osc1.sample.end", 85.0f);
+            auto sc = std::make_shared<synthyboy::StateContent>();
+            synthyboy::ContentSample cs;
+            cs.osc = 1;
+            cs.ref.pack = "p";
+            cs.ref.file = "test.wav";
+            cs.sampleRate = 48000;
+            cs.frames = 256;
+            cs.channels = 1;
+            sc->samples.push_back (cs);
+            auto engine = synthyboy::createEngine (synthyboy::EngineKind::own);
+            engine->setContentStore (&store);
+            engine->setContent (*sc);
+            sampInst.setContent (sc);
+            sampInst.preparedOsc = engine->preparedOscContent();
+
+            mpckit::PageDef def {};
+            def.name = "osca"; def.kind = layout::kKindOscUi; def.index = 1;
+            std::unique_ptr<IView> view = factory.make (def);
+            view->setHostBackground (true);
+            UiStack stack;
+            stack.openFull (view->pageElement());
+
+            synthyboy::LiveValues lv {};
+            lv.numTargets = 32;
+            lv.activeVoices = 1;
+            for (int v = 0; v < synthyboy::LiveValues::kReadVoices; ++v)
+                lv.voicePos[0][v] = -1.0f;
+            lv.voicePos[0][0] = 0.30f;
+            std::vector<float> tgts (32, -1.0f);
+            ViewInput vin;
+            vin.instance = &sampInst; vin.io = &sampInst; vin.ui = &stack; vin.live = &lv; vin.targets = tgts.data();
+            vin.nowMs = 1000.0; view->update (vin);
+            vin.nowMs = 1600.0; view->update (vin);
+            SceneBuilder sb0 (*scene);
+            view->describe (sb0, 0, 1280, 800);
+            CellPlan p0;
+            check (planCells (*scene, p0), "osca sample with marks follows protocol 8");
+            LayerCache cache;
+            PartialPaint partial;
+            std::vector<DamageRect> out;
+            for (int l = 0; l < 2; ++l)
+                if (p0.layer[l])
+                    cache.commit (l, LayerCache::keysOf (p0, l));
+            std::vector<DamageRect> none;
+            partial.plan (none, liveRectsOf (*scene, p0), clipFull, 0, true, 1280, 800, out);
+
+            lv.voicePos[0][0] = 0.65f;
+            vin.nowMs = 1633.0; view->update (vin);
+            SceneBuilder sb1 (*scene);
+            view->describe (sb1, 0, 1280, 800);
+            CellPlan p1;
+            check (planCells (*scene, p1), "osca sample steady playhead keeps protocol 8");
+            std::vector<DamageRect> layerDmg;
+            for (int l = 0; l < 2; ++l)
+                if (p1.layer[l])
+                {
+                    std::vector<DamageRect> d;
+                    cache.damage (l, LayerCache::keysOf (p1, l), d);
+                    layerDmg.insert (layerDmg.end(), d.begin(), d.end());
+                }
+            const bool usePartial = partial.plan (layerDmg, liveRectsOf (*scene, p1), clipFull, 1, true, 1280, 800, out);
+            const long long px = areaOf (out);
+            check (layerDmg.empty() && usePartial && px > 0 && px < 50000, "osca sample steady playhead: 0 cached redraws, tight damage (" + std::to_string (px) + " px)");
         }
     }
     std::printf (g_fails ? "views_host: FAILED (%d)\n" : "views_host: OK\n", g_fails);

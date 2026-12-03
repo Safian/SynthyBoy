@@ -295,6 +295,7 @@ public:
             return false;
         sb.begin (gpu::kKindLfo, static_cast<uint32_t> (viewIndex), w, h);
         sb.clear (gpu::rgba8FromRgb (layout::kBackgroundRgb, 255));
+        sb.cellBegin (0.0f, 0.0f, static_cast<float> (w), static_cast<float> (h));
         const int zy = static_cast<int> (valueToY (0.0, h));
         sb.rect (0.0f, static_cast<float> (zy), static_cast<float> (w), static_cast<float> (zy + 1), gpu::rgba8 (255, 255, 255, 90));
         for (int q = 1; q < 4; ++q)
@@ -305,6 +306,7 @@ public:
         sb.polyline (rows, kPoints);
         sb.fill (static_cast<float> (valueToY (0.0, h)), gpu::rgba8 (0xd3, 0x11, 0x45, 64));
         sb.stroke (2.0f, gpu::rgba8 (0xff, 0x2e, 0x63, 255));
+        sb.cellEnd();
         if (cursorPx_ >= 0)
         {
             const double x = cursorX_ * (w - 1);

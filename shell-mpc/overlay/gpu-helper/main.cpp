@@ -1029,7 +1029,7 @@ private:
     void applyScissor()
     {
         const bool pic = curTarget_ < 0;
-        const bool clipWant = clipOn_ && (pic || curTarget_ >= 2), frameWant = frameBoxOn_ && pic;
+        const bool clipWant = clipOn_ && (pic || curTarget_ >= 2), frameWant = frameBoxOn_ && (pic || curTarget_ >= 2);
         if (! clipWant && ! frameWant)
         {
             api_.glDisable (GL_SCISSOR_TEST);
@@ -1887,6 +1887,8 @@ private:
             }
             if (x1 >= x0 && y1 >= y0)
                 drawBox_[di] = { x0, y0, x1, y1 };
+            if (d.target >= 0)
+                continue;                       // glow FBO passes composite onto the picture later; only picture draws bound the live damage
             if (d.kind == 10 && d.tex >= 4)
                 continue;                       // a layer blit: drawn where the layer changed, not a live op
             if (x1 >= x0 && y1 >= y0)
@@ -1927,12 +1929,13 @@ private:
                 pictureTarget_ = target;            // the picture of a cell is the layer (its bloom is added into the layer)
                 buildTarget_ = target;
                 {
+                    ClipGeom g;
+                    g.x0 = r.x0; g.y0 = r.y0; g.x1 = r.x1; g.y1 = r.y1; g.on = true;
+                    scissorBox (g, frameBox_);
+                    frameBoxOn_ = true;
                     Draw c;
                     c.type = 4;
                     c.target = target;
-                    ClipGeom g;
-                    g.x0 = r.x0; g.y0 = r.y0; g.x1 = r.x1; g.y1 = r.y1; g.on = true;
-                    scissorBox (g, c.clipBox);
                     draws_.push_back (c);
                     Draw k;
                     k.type = 1;
@@ -1942,11 +1945,16 @@ private:
                 for (const CellRef& c : plan.cells)
                     if (c.layer == l && c.x0 < r.x1 && r.x0 < c.x1 && c.y0 < r.y1 && r.y0 < c.y1)
                     {
+                        Draw resetClip;
+                        resetClip.type = 4;
+                        resetClip.target = target;
+                        draws_.push_back (resetClip);
                         resetBuildState (s);
                         buildOps (s, static_cast<uint32_t> (c.begin) + 1u, static_cast<uint32_t> (c.end), nullptr);
                         ++lastRedrawn_;
                     }
                 runDraws();
+                frameBoxOn_ = false;
             }
             cache_.commit (l, keys);
         }
@@ -2041,8 +2049,11 @@ private:
                 return false;    // the writer or SHOW is still catching up
         }
         const double tGen = nowMs();
+        const bool layerSplit = ::access ("/tmp/synthyboy-overlay-nolayersplit", F_OK) != 0;
+        if (! layerSplit)
+            cache_.forgetAll();
         Plan plan;
-        bool cached = layersOk_ && planCells (s, plan);
+        bool cached = layersOk_ && layerSplit && planCells (s, plan);
         if (cached && ! renderLayers (s, plan))
         {
             cached = false;           // the layers cannot be made: this scene is drawn whole, and the next ones too
@@ -2311,8 +2322,13 @@ private:
             if (ext != nullptr && hasToken (ext, "EGL_KHR_partial_update") && ::access ("/tmp/synthyboy-overlay-nodamage", F_OK) != 0)
                 eglSetDamageRegion_ = reinterpret_cast<EGLBoolean (*) (EGLDisplay, EGLSurface, EGLint*, EGLint)> (api_.eglGetProcAddress ("eglSetDamageRegionKHR"));
         }
-        if (eglSetDamageRegion_ == nullptr || boxes.empty())
+        if (eglSetDamageRegion_ == nullptr)
             return;
+        if (boxes.empty())
+        {
+            eglSetDamageRegion_ (dpy_, esurf_, nullptr, 0);
+            return;
+        }
         damageRects_.clear();
         for (const DamageRect& b : boxes)
         {

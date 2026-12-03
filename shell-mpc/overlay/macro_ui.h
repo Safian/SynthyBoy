@@ -679,21 +679,26 @@ private:
         historyHead_ = (historyHead_ + 1) % kHistoryLen;
         if (historyCount_ < kHistoryLen)
             ++historyCount_;
+        macroHistoryMoving_ = historyCount_ < kHistoryLen;
+        for (int m = 0; m < kNumMacros && ! macroHistoryMoving_; ++m)
+        {
+            const float v0 = history_[m][0];
+            for (int i = 1; i < kHistoryLen; ++i)
+                if (std::fabs (history_[m][static_cast<size_t> (i)] - v0) > 1.0e-5f)
+                {
+                    macroHistoryMoving_ = true;
+                    break;
+                }
+        }
     }
 
     void drawMacroGraph (gpu::SceneBuilder& sb) const
     {
         const ui::Rect r { 8, kTabY + 62, 1264, 180 };
-        ui::Cell cell (sb, r, 0);
         const float x0 = static_cast<float> (r.x);
         const float y0 = static_cast<float> (r.y);
         const float x1 = static_cast<float> (r.x + r.w);
         const float y1 = static_cast<float> (r.y + r.h);
-        sb.rect (x0, y0, x1, y1, 0xff22120du);
-        sb.line (x0, y0, x1, y0, 1.0f, 0xff42291eu);
-        sb.line (x0, y1, x1, y1, 1.0f, 0xff42291eu);
-        sb.line (x0, y0, x0, y1, 1.0f, 0xff42291eu);
-        sb.line (x1, y0, x1, y1, 1.0f, 0xff42291eu);
 
         const int padX = 8;
         const int padY = 10;
@@ -702,14 +707,25 @@ private:
         const float gw = static_cast<float> (r.w - 2 * padX);
         const float gh = static_cast<float> (r.h - 2 * padY);
 
-        for (int g = 0; g <= 2; ++g)
         {
-            const float y = gy + gh * (static_cast<float> (g) * 0.5f);
-            sb.line (gx, y, gx + gw, y, 1.0f, 0x33a85a4au);
+            ui::Cell ground (sb, r, 0);
+            sb.rect (x0, y0, x1, y1, 0xff22120du);
+            sb.line (x0, y0, x1, y0, 1.0f, 0xff42291eu);
+            sb.line (x0, y1, x1, y1, 1.0f, 0xff42291eu);
+            sb.line (x0, y0, x0, y1, 1.0f, 0xff42291eu);
+            sb.line (x1, y0, x1, y1, 1.0f, 0xff42291eu);
+            for (int g = 0; g <= 2; ++g)
+            {
+                const float y = gy + gh * (static_cast<float> (g) * 0.5f);
+                sb.line (gx, y, gx + gw, y, 1.0f, 0x33a85a4au);
+            }
         }
 
         if (historyCount_ < 2)
             return;
+
+        if (! macroHistoryMoving_)
+            sb.cellBegin (x0, y0, x1, y1);
 
         static constexpr uint32_t kColors[kNumMacros] = {
             0xffc4cd4eu, 0xff6b6bffu, 0xff6de6ffu, 0xffcfe6a8u,
@@ -732,6 +748,8 @@ private:
                 prevY = curY;
             }
         }
+        if (! macroHistoryMoving_)
+            sb.cellEnd();
     }
 
     int w_ = kCanvasW, h_ = kCanvasH;
@@ -768,6 +786,7 @@ private:
     int historyHead_ = 0;
     int historyCount_ = 0;
     double lastSampleMs_ = -1.0;
+    bool macroHistoryMoving_ = false;
 };
 
 }} // namespace synthyboy_mpc::overlay

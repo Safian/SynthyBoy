@@ -51,16 +51,17 @@ public:
         the history, the clip changed, switched off, or the boxes cover 70 percent or more of the picture, where boxes gain nothing). The state moves on either way. */
     bool plan (const std::vector<DamageRect>& layerDamage, const std::vector<DamageRect>& live, const int clip[4], int age, bool enabled, int w, int h, std::vector<DamageRect>& out)
     {
+        static constexpr size_t kMaxPartialBoxes = 8;
         std::vector<DamageRect> liveNow = live;
-        mergeBoxes (liveNow, 6);
+        mergeBoxes (liveNow, kMaxPartialBoxes);
         std::vector<DamageRect> now = layerDamage;
         now.insert (now.end(), liveNow.begin(), liveNow.end());
         now.insert (now.end(), prevLive_.begin(), prevLive_.end());
-        mergeBoxes (now, 6);
+        mergeBoxes (now, kMaxPartialBoxes);
         const bool clipChanged = std::memcmp (clip, lastClip_, sizeof lastClip_) != 0;
         std::memcpy (lastClip_, clip, sizeof lastClip_);
         bool full = false;
-        framePaint (now, hist_, count_, age, out, full);
+        framePaint (now, hist_, count_, age, out, full, kMaxPartialBoxes);
         for (int i = kHistory - 1; i > 0; --i)
             hist_[i] = hist_[i - 1];
         hist_[0] = now;
