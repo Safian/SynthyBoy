@@ -86,6 +86,7 @@ public:
 private:
     static constexpr int kBins = kFftSize / 2 + 1;      // 129 unique real-FFT bins
     static constexpr int kBinStride = (kBins + 3) & ~3; // 132: 4-float SIMD aligned stride (padding bins stay 0)
+    static constexpr int kIrCrossfadeSamples = 64;      // ~1.3 ms at 48 kHz for click-free IR switching
 
     double m_sampleRate = 48000.0;
     int m_maxBlock = 512;
@@ -153,6 +154,14 @@ private:
     float m_cachedLowGain = 1.0f;
     float m_cachedHighGain = 1.0f;
     float m_cachedSerumAlpha = 0.0f;
+
+    // Click-free IR switch crossfade state
+    bool m_hasProcessed = false;
+    float m_lastWetL = 0.0f;
+    float m_lastWetR = 0.0f;
+    float m_xfadeFromL = 0.0f;
+    float m_xfadeFromR = 0.0f;
+    int m_xfadeRemaining = 0;
 
     int shapeIr (std::vector<float>& irL, std::vector<float>& irR) const;
     void rebuildPartitions();

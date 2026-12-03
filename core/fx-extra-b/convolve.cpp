@@ -193,6 +193,13 @@ void Convolve::reset() noexcept
 
     m_toneStateL = 0.0f;
     m_toneStateR = 0.0f;
+
+    m_hasProcessed = false;
+    m_lastWetL = 0.0f;
+    m_lastWetR = 0.0f;
+    m_xfadeFromL = 0.0f;
+    m_xfadeFromR = 0.0f;
+    m_xfadeRemaining = 0;
 }
 
 bool Convolve::loadIr (const float* data, int frames, int channels, double irRate)
@@ -208,8 +215,19 @@ bool Convolve::loadIr (const float* data, int frames, int channels, double irRat
     m_rawChannels = channels;
     m_rawIrRate = irRate;
 
+    const bool shouldCrossfade = m_hasProcessed;
+    const float prevWetL = m_lastWetL;
+    const float prevWetR = m_lastWetR;
+
     rebuildPartitions();
     reset();
+
+    if (shouldCrossfade)
+    {
+        m_xfadeFromL = prevWetL;
+        m_xfadeFromR = prevWetR;
+        m_xfadeRemaining = kIrCrossfadeSamples;
+    }
     return true;
 }
 
@@ -707,6 +725,11 @@ void Convolve::process (float* l, float* r, int n) noexcept
     float toneStateL = m_toneStateL;
     float toneStateR = m_toneStateR;
     const bool hasTail = m_hasTail;
+    int xfadeRemaining = m_xfadeRemaining;
+    const float xfadeFromL = m_xfadeFromL;
+    const float xfadeFromR = m_xfadeFromR;
+    float lastWetL = m_lastWetL;
+    float lastWetR = m_lastWetR;
 
     for (int i = 0; i < n; ++i)
     {
@@ -795,6 +818,16 @@ void Convolve::process (float* l, float* r, int n) noexcept
             wetR = delayedR;
         }
 
+        if (xfadeRemaining > 0)
+        {
+            const float alpha = 1.0f - static_cast<float> (xfadeRemaining) / static_cast<float> (kIrCrossfadeSamples);
+            wetL = xfadeFromL + alpha * (wetL - xfadeFromL);
+            wetR = xfadeFromR + alpha * (wetR - xfadeFromR);
+            --xfadeRemaining;
+        }
+        lastWetL = wetL;
+        lastWetR = wetR;
+
         // Wet/Dry mix and output level
         if (fullWetUnity)
         {
@@ -813,5 +846,9 @@ void Convolve::process (float* l, float* r, int n) noexcept
     m_preDelayWritePos = preDelayWritePos;
     m_toneStateL = toneStateL;
     m_toneStateR = toneStateR;
+    m_xfadeRemaining = xfadeRemaining;
+    m_lastWetL = lastWetL;
+    m_lastWetR = lastWetR;
+    m_hasProcessed = true;
 }
 } // namespace synthyboy::fx
