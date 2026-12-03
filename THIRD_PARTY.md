@@ -1,54 +1,39 @@
-# Third-party software
+# Third-party software and notices
 
-SynthyBoy is licensed under AGPL-3.0-or-later. No third-party source is copied into this repository except the font file below. The MPC plugin is built against the headers of the official MPC plugin SDK (`MPC_SDK_DIR`, not part of this repository).
+SynthyBoy is licensed under AGPL-3.0-or-later (see [LICENSE](LICENSE) and [NOTICE](NOTICE)). The only third-party file in this repository is the display font below. The MPC plugin is built against the headers of the official MPC plugin SDK, which are not part of this repository.
 
-## Font of the display layer
+## Font
 
-`shell-mpc/overlay/fonts/TitilliumWeb-SemiBold.ttf` (`OFL.txt` next to it): Titillium Web SemiBold, licensed under the SIL Open Font License 1.1. `shell-mpc/overlay/sdf_font_data.h` holds the distance-field atlas generated from it; the font software keeps its own licence.
+`shell-mpc/overlay/fonts/TitilliumWeb-SemiBold.ttf` is Titillium Web SemiBold, licensed under the SIL Open Font License 1.1 (`OFL.txt` sits next to it). The distance-field font atlas in `shell-mpc/overlay/sdf_font_data.h` is generated from it; the font keeps its own licence.
 
-## Our own code (no third-party source)
+## Code written for this project
 
-These packages are written for this project (AGPL-3.0-or-later, headers say so) and contain no third-party source. Where an algorithm is a published method, the
-implementation is ours; the manuals of other products were used as a description of features, not copied (each package REPORT says so).
+The packages below are written for SynthyBoy under AGPL-3.0-or-later and contain no third-party source. Where an algorithm is a published method, the implementation is our own. Manuals of other products were used only to understand what a feature does, never copied.
 
 | Path | Content |
-|------|---------|
-| `core/tuning/` | `.scl`, `.kbm`, `.tun` parsers, 128-key table, the `ITuningSource` seam for MTS-ESP (the library is not linked, see below) |
-| `core/formula/` | formula compiler (bytecode) and frame renderer; grammar written for this project (`GRAMMAR.md`) |
-| `core/shapes/` | custom LFO shapes, velocity / note curves |
-| `core/wavetable-edit/`, `core/wavetable-render/` | wavetable data model and tools, clean-room renderer of the ten component types of the `.vitaltable` wavetable format |
-| `core/vital-import/` | `.vital` / `.vitaltable` / `.vitallfo` importer (own JSON reader, see the next section for the control-name table) |
-| `core/sample-osc/` | sample oscillator DSP and WAV reader |
-| `core/filters-extra/`, `core/fx-extra-a/`, `core/fx-extra-b/` | additional filter types and effects; `fx-extra-b` has its own radix-2 FFT (`fft.cpp`) and partitioned convolution |
-| `core/src/sha256.cpp` | SHA-256 (RFC 6234), own implementation |
-| `core/tests/fuzz_smoke.cpp`, `tools/preset-render/` | fuzz smoke test and the factory preset render gate |
+| :--- | :--- |
+| `core/tuning/` | `.scl`, `.kbm` and `.tun` parsers, the 128-key tuning table and an interface for an external tuning source |
+| `core/formula/` | formula compiler and frame renderer, with a grammar written for this project |
+| `core/shapes/` | custom LFO shapes, velocity and note curves |
+| `core/wavetable-edit/`, `core/wavetable-render/` | wavetable data model, tools and renderer (independent implementation of the component types of the `.vitaltable` format) |
+| `core/vital-import/` | importer for `.vital`, `.vitaltable` and `.vitallfo` files, with its own JSON reader |
+| `core/serum-import/` | importer for Serum 2 preset files, with its own container and audio decoders (see below) |
+| `core/sample-osc/` | sample oscillator and WAV reader |
+| `core/filters-extra/`, `core/fx-extra-a/`, `core/fx-extra-b/` | additional filters and effects, including an own FFT and partitioned convolution |
+| `core/src/sha256.cpp` | SHA-256 (RFC 6234) |
 
-## Vital preset file format (interoperability data)
+## Import formats
 
-`core/vital-import/vital_map.cpp` contains a table of the setting names of the `.vital` preset file format
-(730 rows, owner decision Q33). The names are facts of the file format, authored from
-the adapter table of the former Vital-derived engine (removed; git history); no Vital preset, wavetable or LFO file is
-bundled. The wavetable renderer (`core/wavetable-render/`) is a clean-room implementation from the design document; it
-does not contain Vital source code. The table ships in the binary under the AGPL-3.0-or-later of this project.
+The `.vital` importer contains a table of the setting names used in that preset format (730 rows). The names are facts of the file format, that is, interoperability data, and the table is part of the binary under AGPL-3.0-or-later. No preset, wavetable or LFO file from any other product is bundled with SynthyBoy.
 
-## MTS-ESP (not linked, not distributed)
+### File formats read without a library
 
-`master.tuning.mts_esp` (owner decision Q23) is served through a seam only:
-`synthyboy::IEngine::setTuningSource (const tuning::ITuningSource*)` (core/include/synthyboy/engine.h, core/include/synthyboy/tuning.h).
-**No MTS-ESP code or header is part of this repository and the core never links the library.** The ODDSound MTS-ESP client
-library (`libMTSClient`, https://github.com/ODDSound/MTS-ESP) is, as far as we know, published under a permissive licence (believed to be MIT; **not verified in this task**, see the check below; the MTS-ESP
-master library is separate software, and the "MTS-ESP" name is a trademark of ODDSound Ltd). A shell that wants a master
-connection links `libMTSClient` itself (an MIT licensed file, compatible with the AGPL-3.0-or-later of this project; its notice goes
-into this file at that time, if the licence text confirms it), wraps `MTS_HasMaster ()` / `MTS_NoteToFrequency ()` in an `ITuningSource` and hands the pointer to the
-engine. Until a shell does that the key falls back to the scale (the engine behaves as "no master"). **Licence check to do before the
-first shell links the library:** read the licence text of the pinned `libMTSClient` revision and record revision and licence here; this
-work package did not fetch it, so nothing above is a verified copy of the licence.
+The importers read Zstandard (RFC 8878), zlib / DEFLATE (RFC 1950, 1951), CBOR (RFC 8949), UBJSON, FLAC (RFC 9639) and RIFF/WAVE with decoders written from those specifications. No zstd, zlib or FLAC library is linked and no third-party source is included. The reference `zstd` command line tool is used only by the tests to cross-check the decoder and is not distributed. Third-party preset files used for testing are never committed.
 
-## Formats read without a library (own code, nothing copied)
+## MTS-ESP
 
-The Serum 2 importer (`core/serum-import`, WP-21) reads Zstandard (RFC 8878), zlib / DEFLATE (RFC 1950, 1951), CBOR (RFC 8949), UBJSON, FLAC (RFC 9639) and RIFF/WAVE
-with decoders written from those specifications; no zstd, zlib or FLAC library is linked and no third party source is part of the repository. The reference zstd
-command line tool is used by the tests only to cross-check the decoder (not distributed). The real Serum 2 files used for testing
-(`tests/serum-presets`, gitignored) are never committed.
+No MTS-ESP code or header is part of this repository, and SynthyBoy does not link the MTS-ESP client library. The `master.tuning.mts_esp` parameter is served through an interface only (`synthyboy::IEngine::setTuningSource`, declared in `core/include/synthyboy/engine.h` and `core/include/synthyboy/tuning.h`); until a host integration provides a tuning source, the engine behaves as if no master is connected. "MTS-ESP" is a trademark of ODDSound Ltd. If the client library is ever linked, its licence text and the pinned revision will be recorded in this file first.
+
+---
 
 VST is a registered trademark of Steinberg Media Technologies GmbH.

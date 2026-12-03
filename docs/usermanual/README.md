@@ -1,29 +1,49 @@
 # SynthyBoy User Manual
 
-This folder is the only place for user-facing documentation. The [project README](../../README.md) links here.
+Everything you need to install and play SynthyBoy on an Akai MPC. New here? Read [Installation](INSTALL.md), then the [Introduction](en/introduction.md) and [Controls](en/controls.md); after that, pick a chapter as you need it.
 
-Status key: **checked** = written against the code (device checks are listed in [Device checks](en/device-checks.md)); **to write** = not yet rewritten from the old guide.
+## Getting started
 
-## English
+| Page | What it covers |
+| :--- | :--- |
+| [Installation](INSTALL.md) | Copying the plugin to your MPC and the first launch |
+| [Introduction](en/introduction.md) | What SynthyBoy is, the first start and the ten function keys |
+| [Controls](en/controls.md) | Touch, the Q-Link knobs, the USB mouse and value displays |
 
-| Chapter | Page | Status |
-| :--- | :--- | :--- |
-| Installation | [INSTALL.md](INSTALL.md) | to write (install steps to confirm on the device) |
-| Controls: touch, Q-Links, mouse | [controls.md](en/controls.md) | checked (host mouse and pop-up to confirm) |
-| Play and Macros | [play-and-macros.md](en/play-and-macros.md) | checked |
-| Oscillators, Sub and Noise | [oscillators.md](en/oscillators.md) | checked |
-| Mixer | [mixer.md](en/mixer.md) | checked |
-| Filters 1 and 2 | [filters.md](en/filters.md) | checked |
-| Envelopes 1 to 6 | [envelopes.md](en/envelopes.md) | checked |
-| LFOs and the drawn-shape editor | [lfos.md](en/lfos.md) | checked (editor menus to confirm) |
-| Mod matrix | [mod-matrix.md](en/mod-matrix.md) | checked |
-| Modulation | [modulation.md](en/modulation.md) | checked |
-| FX | [fx.md](en/fx.md) | checked (effect displays to confirm) |
-| Master and voice control | [master-and-voice.md](en/master-and-voice.md) | checked |
-| Presets and factory sounds | [presets.md](en/presets.md) | checked |
-| Factory sounds (184 presets) | [factory-sounds.md](factory-sounds.md) | to write (check against the batch tables) |
-| Factory wavetables, samples, impulses | [factory-content.md](factory-content.md) | to write (counts and formats to correct) |
-| Quality and devices | [quality-and-devices.md](quality-and-devices.md) | to write (counts and cross-references to correct) |
-| Limitations and troubleshooting | [support.md](en/support.md) | checked (items marked to confirm) |
-| MPCe pads (second-generation devices) | [mpce-pads.md](mpce-pads.md) | to write (checked separately) |
-| Device checks | [device-checks.md](en/device-checks.md) | open checklist |
+## Sound design, page by page
+
+| Page | What it covers |
+| :--- | :--- |
+| [Play and Macros](en/play-and-macros.md) | The Play page and the eight macros |
+| [Oscillators](en/oscillators.md) | Osc A to D, their six types, Sub and Noise |
+| [Mixer](en/mixer.md) | Levels, pan, routing, buses, mute and solo |
+| [Filters](en/filters.md) | Filter 1 and 2, models and styles |
+| [Envelopes](en/envelopes.md) | Envelopes 1 to 6 |
+| [LFOs](en/lfos.md) | LFOs, random LFOs and the drawn-shape editor |
+| [Modulation](en/modulation.md) | How modulation works and how to add it to a control |
+| [Mod matrix](en/mod-matrix.md) | The Mod page: every route in one list |
+| [FX](en/fx.md) | The 16 effects and the band splitters |
+| [Master and voice control](en/master-and-voice.md) | Master volume, tuning, MPE and voice behaviour |
+
+## Presets and content
+
+| Page | What it covers |
+| :--- | :--- |
+| [Presets](en/presets.md) | Browsing, loading and saving sounds |
+| [Factory sounds](factory-sounds.md) | The 184 factory presets and how to play them |
+| [Factory content](factory-content.md) | Factory wavetables, samples, instruments and impulse responses; adding your own; licence |
+
+## MPC hardware
+
+| Page | What it covers |
+| :--- | :--- |
+| [Quality and devices](quality-and-devices.md) | What the MPC XL and the MPC Key 61 each get |
+| [MPCe pads](mpce-pads.md) | Playing with pad pressure on second-generation hardware |
+
+## Help
+
+| Page | What it covers |
+| :--- | :--- |
+| [Limitations and troubleshooting](en/support.md) | Known limits, fixes for common problems, points not yet verified on hardware |
+
+Back to the [project README](../../README.md).
