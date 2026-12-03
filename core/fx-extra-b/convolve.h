@@ -4,14 +4,16 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <vector>
 
+#include "conv_plan.h"
 #include "fft.h"
 #include "real_fft.h"
 
 namespace synthyboy::fx
 {
-/** Zero-latency uniform partitioned FFT convolution reverb matching the classic wavetable synth Convolve FX module.
+/** Zero-latency non-uniform partitioned FFT convolution reverb matching the classic wavetable synth Convolve FX module.
     Controls per classic wavetable synth manual p.164-165:
       - IMPULSE: loaded via loadIr(data, frames, channels, irRate)
       - SIZE: Time stretch / contract factor (0.25 .. 4.0)
@@ -25,7 +27,8 @@ namespace synthyboy::fx
       - IR GAIN: Impulse gain in dB (-40 .. +24 dB)
       - MIX: Wet/dry mix (0.0 .. 1.0)
       - LEVEL: Output trim in dB
-    Partitions: Uniform partitions of size 128 (head FIR) + size 256 radix-2 FFT (tail).
+    Partitions: 128-sample direct head FIR + 3 non-uniform frequency-domain stages (128 / 1024 / 8192 per conv_plan.h),
+    with staggered multi-tick scheduling to eliminate RT audio spikes.
     True zero latency: latency() == 0.
     Audio thread real-time safe: no allocations, locks, or system calls in process().
     IR length cap: 524,288 frames (~10.9 seconds at 48 kHz). */
@@ -83,15 +86,35 @@ public:
     /** The corner (Hz) of the first order TONE filter of the classic wavetable synth law for a knob of -100 .. 100. */
     static double toneCornerHz (double toneKnob) noexcept;
 
+    /** Total heap bytes held by the active partitions, delay lines and state buffers. */
+    size_t memoryBytes() const noexcept;
+
 private:
-    static constexpr int kBins = kFftSize / 2 + 1;      // 129 unique real-FFT bins
-    static constexpr int kBinStride = (kBins + 3) & ~3; // 132: 4-float SIMD aligned stride (padding bins stay 0)
-    static constexpr int kIrCrossfadeSamples = 64;      // ~1.3 ms at 48 kHz for click-free IR switching
+    static constexpr int kIrCrossfadeSamples = 64; // ~1.3 ms at 48 kHz for click-free IR switching
+
+    struct StageState
+    {
+        int blockSize = 0;
+        int fftSize = 0;
+        int binStride = 0;
+        int numPartitions = 0;
+        int fdlHead = 0;
+        std::vector<float> specReL, specImL, specReR, specImR;
+        std::vector<float> fdlReL, fdlImL, fdlReR, fdlImR;
+        std::vector<float> overlapL, overlapR;
+        std::vector<float> inBufL[2], inBufR[2];
+        std::vector<float> outBufL[2], outBufR[2];
+        std::vector<float> accumReL, accumImL, accumReR, accumImR;
+
+        void clear();
+        void resetState() noexcept;
+        size_t bytes() const noexcept;
+    };
 
     double m_sampleRate = 48000.0;
     int m_maxBlock = 512;
 
-    RealFft m_realFft;
+    RealFft m_realFft[3];
 
     // Stored raw IR
     std::vector<float> m_rawIr;
@@ -105,10 +128,9 @@ private:
     std::vector<float> m_headRevR;
     int m_headStart = 0; // first index in [0, kPartitionSize] with non-zero head tap (4-aligned)
 
-    // Tail: flat SoA real-FFT spectra (m_numTailPartitions * kBinStride floats each)
-    std::vector<float> m_tailSpecReL, m_tailSpecImL;
-    std::vector<float> m_tailSpecReR, m_tailSpecImR;
-    int m_numTailPartitions = 0;
+    // Non-uniform tail stages (stage 0: 128, stage 1: 1024, stage 2: 8192)
+    ConvPlan m_plan {};
+    StageState m_stages[3];
     bool m_hasTail = false;
 
     // Real-time state
@@ -117,25 +139,17 @@ private:
     std::vector<float> m_headHistoryR;
     int m_headHistPos = 0;
 
-    // Input block accumulator for tail FFT (size kPartitionSize)
+    // Input block accumulator for tail ticks (size kPartitionSize)
     std::vector<float> m_blockInL;
     std::vector<float> m_blockInR;
     int m_blockPos = 0;
+    uint64_t m_tick = 0;
 
-    // Tail FFT spectrum delay line (flat SoA FIFO: m_numTailPartitions * kBinStride floats each)
-    std::vector<float> m_tailHistReL, m_tailHistImL;
-    std::vector<float> m_tailHistReR, m_tailHistImR;
-    int m_tailFftHistHead = 0;
-
-    // Tail time-domain output blocks and overlap buffer (size kPartitionSize)
+    // Tail time-domain output block for the active 128-sample tick (size kPartitionSize)
     std::vector<float> m_currentTailBlockL;
     std::vector<float> m_currentTailBlockR;
-    std::vector<float> m_overlapL;
-    std::vector<float> m_overlapR;
 
-    // Pre-allocated scratch buffers for RealFft in process()
-    std::vector<float> m_scratchSumRe;
-    std::vector<float> m_scratchSumIm;
+    // Pre-allocated scratch buffer for RealFft inverse() in process() (max active fftSize)
     std::vector<float> m_scratchTime;
 
     // Pre-delay buffer
@@ -165,7 +179,9 @@ private:
 
     int shapeIr (std::vector<float>& irL, std::vector<float>& irR) const;
     void rebuildPartitions();
-    void computeTailFftBlock() noexcept;
+    void accumulateStageRange (int stageIdx, int channel, int pStart, int pEnd) noexcept;
+    void finishStageChannel (int stageIdx, int channel, float* outBlock) noexcept;
+    void advanceTailTick() noexcept;
     static void convertToMinimumPhase (std::vector<float>& ir, const Radix2FFT& fft);
 };
 } // namespace synthyboy::fx

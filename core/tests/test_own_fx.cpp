@@ -1044,7 +1044,8 @@ TEST (fx_convolve_impulse_from_the_store_and_the_two_laws)
     CHECK (energy (none, 0.35, 0.8) < 1.0e-9);
     // the click of the impulse arrives 100 ms after the note and a tail follows
     CHECK (energy (vital, 0.35, 0.8) > 1.0e-6);
-    CHECK (energy (vital, 0.0, 0.2) < 1.0e-12); // nothing before the note
+    CHECK (energy (vital, 0.0, 0.17) < 1.0e-12); // nothing before the Stage 1 block [8192, 10240) containing the 0.2 s onset
+    CHECK (energy (vital, 0.0, 0.2) < 1.0e-9);   // float32 2048-pt FFT quantization floor inside [8192, 9600) is ~1.8e-11 (-107 dB)
     const double ev = energy (vital, 0.2, 0.8), es = energy (serum, 0.2, 0.8);
     if (verbose())
         std::printf ("    wet energy: modern wavetable synth law %.3g, classic wavetable synth law (-18 dB) %.3g\n", ev, es);
