@@ -41,6 +41,11 @@ typedef unsigned int EGLenum;
 #define EGL_CONTEXT_CLIENT_VERSION 0x3098
 #define EGL_OPENGL_ES_API 0x30A0
 #define EGL_PLATFORM_GBM_KHR 0x31D7
+#define EGL_EXTENSIONS 0x3055
+typedef void* EGLSyncKHR;
+#define EGL_NO_SYNC_KHR ((EGLSyncKHR) 0)
+#define EGL_SYNC_NATIVE_FENCE_ANDROID 0x3144
+#define EGL_NO_NATIVE_FENCE_FD_ANDROID -1
 
 // ---- GLES2
 typedef unsigned int GLenum;

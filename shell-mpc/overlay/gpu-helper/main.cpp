@@ -150,6 +150,22 @@ double nowMs()
 
 constexpr int kSock = 3;
 
+struct ScopedFd
+{
+    int fd = -1;
+    ScopedFd() = default;
+    explicit ScopedFd (int f) noexcept : fd (f) {}
+    ScopedFd (const ScopedFd&) = delete;
+    ScopedFd& operator= (const ScopedFd&) = delete;
+    ~ScopedFd() { reset(); }
+    void reset (int next = -1) noexcept
+    {
+        if (fd >= 0)
+            ::close (fd);
+        fd = next;
+    }
+};
+
 struct Vtx { float x, y, d0, d1; };
 struct PaintU { float mode = 0.0f, a = 0.0f, inv = 1.0f; float c[4][4] = {}; };   // the paint: premultiplied colours, mode 0 none / 1 x / 2 y / 3 arc angle
 /** One GL draw (or a state change of the frame). kind: 0 solid, 1 feathered line (d0 = signed distance from the axis, d1 = distance along it), 2 disc (d0, d1 = offset from the centre), 3 vertical
@@ -197,7 +213,9 @@ public:
         char text[32];
         std::snprintf (text, sizeof text, "%s", reinterpret_cast<const char*> (api_.glGetString (GL_RENDERER)));
         send (makeMsg (kMsgReady, static_cast<uint32_t> (nowMs() - startMs_ + 0.5), 0, 0, 0, 0, 0, text));
-        std::fprintf (stderr, "helper %d: ready in %.1f ms, renderer %s, render node %s, drm fd %d, crtc %u plane %u, pace stride %d vblanks (period %.3f ms, %s)\n", static_cast<int> (getpid()), nowMs() - startMs_, text, renderNode_.c_str(), drmFd_, crtc_, plane_, stride_, periodMs_, (flags_ & kFlagVblank) ? "vblank grid" : "timer");
+        std::fprintf (stderr, "helper %d: ready in %.1f ms, renderer %s, render node %s, drm fd %d, crtc %u plane %u, pace stride %d vblanks (period %.3f ms, %s), fs %s, fence %s\n",
+                      static_cast<int> (getpid()), nowMs() - startMs_, text, renderNode_.c_str(), drmFd_, crtc_, plane_, stride_, periodMs_, (flags_ & kFlagVblank) ? "vblank grid" : "timer",
+                      highpFs_ ? "highp" : "mediump", fenceSync_ ? "IN_FENCE_FD" : "glFinish");
         loop();
         std::fprintf (stderr, "helper %d: leaving (%s), %lu pictures, %lu late SETPLANE calls, %lu skipped vblanks\n",
                       static_cast<int> (getpid()), g_stop ? "signal" : exitCode_ ? "error" : endReason_, frames_, late_, skipped_);
@@ -295,14 +313,13 @@ private:
     static constexpr int kPrograms = 5;
     static constexpr const char* kFsDefines[kPrograms] = { "#define P_SOLID 1\n", "#define P_BASIC 1\n", "#define P_SHAPE 1\n", "#define P_TEXT 1\n", "#define P_TEX 1\n" };
     static constexpr const char* kFs =
-        "precision highp float;\n"
-        "varying vec2 vD; varying vec2 vP; varying vec2 vC;\n"
-        "uniform float uKind; uniform vec4 uC0; uniform vec4 uC1; uniform float uHalf; uniform float uR; uniform vec4 uU; uniform float uSoft;\n"
-        "uniform vec4 uE; uniform vec4 uA; uniform float uLen; uniform float uTextK; uniform vec4 uRR; uniform vec2 uTexel;\n"
-        "uniform vec3 uPm; uniform vec4 uP0; uniform vec4 uP1; uniform vec4 uP2; uniform vec4 uP3; uniform sampler2D uTex;\n"
+        "varying highp vec2 vD; varying highp vec2 vP; varying highp vec2 vC;\n"
+        "uniform float uKind; uniform vec4 uC0; uniform vec4 uC1; uniform highp float uHalf; uniform highp float uR; uniform highp vec4 uU; uniform float uSoft;\n"
+        "uniform highp vec4 uE; uniform highp vec4 uA; uniform highp float uLen; uniform float uTextK; uniform highp vec4 uRR; uniform vec2 uTexel;\n"
+        "uniform highp vec3 uPm; uniform vec4 uP0; uniform vec4 uP1; uniform vec4 uP2; uniform vec4 uP3; uniform sampler2D uTex;\n"
         "#if defined(P_BASIC) || defined(P_SHAPE) || defined(P_TEXT)\n"
         "float edge (float x) { float c = clamp (0.5 + x / uSoft, 0.0, 1.0); return uSoft > 1.0 ? c * c * (3.0 - 2.0 * c) : c; }\n"
-        "float lineCov (float d) { float c = edge (uHalf - d); return uSoft > 1.0 ? c : min (c, 2.0 * uHalf); }\n"
+        "float lineCov (highp float d) { float c = edge (uHalf - d); return uSoft > 1.0 ? c : min (c, 2.0 * uHalf); }\n"
         "vec4 pal (float t) { t = clamp (t, 0.0, 1.0) * 3.0; if (t < 1.0) return mix (uP0, uP1, t); if (t < 2.0) return mix (uP1, uP2, t - 1.0); return mix (uP2, uP3, t - 2.0); }\n"
         "vec4 ink (float t) {\n"
         "  if (uPm.x < 0.5) return uC0;\n"
@@ -316,7 +333,7 @@ private:
         "#elif defined(P_BASIC)\n"
         "  if (uKind < 0.5) { gl_FragColor = ink (0.0); return; }\n"
         "  if (uKind < 1.5) {\n"
-        "    float d = abs (vD.x);\n"
+        "    highp float d = abs (vD.x);\n"
         "    if (uA.z > 0.5) d = length (vec2 (vD.x, max (max (-vD.y, vD.y - uLen), 0.0)));\n"
         "    gl_FragColor = ink (0.0) * lineCov (d); return;\n"
         "  }\n"
@@ -332,11 +349,11 @@ private:
         "    cov = inside ? cov : 0.0;\n"
         "    if (uA.z > 0.5 && uKind < 5.5) { cov = max (cov, lineCov (length (vD - uE.xy))); cov = max (cov, lineCov (length (vD - uE.zw))); }\n"
         "    float t = 0.0;\n"
-        "    if (uPm.x > 2.5) { float a = atan (vD.y, vD.x) - uA.x; a -= 6.28318530718 * floor (a / 6.28318530718); t = a * uA.y; }\n"
+        "    if (uPm.x > 2.5) { highp float a = atan (vD.y, vD.x) - uA.x; a -= 6.28318530718 * floor (a / 6.28318530718); t = a * uA.y; }\n"
         "    gl_FragColor = ink (t) * cov; return;\n"
         "  }\n"
-        "  vec2 q = abs (vD) - uRR.xy;\n"
-        "  float d = length (max (q, 0.0)) + min (max (q.x, q.y), 0.0) - uRR.z;\n"
+        "  highp vec2 q = abs (vD) - uRR.xy;\n"
+        "  highp float d = length (max (q, 0.0)) + min (max (q.x, q.y), 0.0) - uRR.z;\n"
         "  float cov = edge (-d);\n"
         "  if (uRR.w > 0.0) cov = max (cov - edge (-d - uRR.w), 0.0);\n"
         "  gl_FragColor = ink (0.0) * cov;\n"
@@ -544,9 +561,11 @@ private:
         GLuint vs = compile (GL_VERTEX_SHADER, kVs, error);
         if (! vs)
             return false;
+        highpFs_ = ::access ("/tmp/synthyboy-overlay-highp", F_OK) == 0;
+        const char* fsPrec = highpFs_ ? "precision highp float;\n" : "precision mediump float;\n";
         for (int pi = 0; pi < kPrograms; ++pi)
         {
-            const std::string src = std::string (kFsDefines[pi]) + kFs;
+            const std::string src = std::string (kFsDefines[pi]) + fsPrec + kFs;
             GLuint fs = compile (GL_FRAGMENT_SHADER, src.c_str(), error);
             if (! fs)
                 return false;
@@ -591,12 +610,79 @@ private:
         api_.glBlendFunc (GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
         verts_.reserve (8192);
         draws_.reserve (64);
+        initFenceSync();
         return api_.glGetError() == 0;
     }
 
     // ---------------------------------------------------------------------------------------------------------------------------------------------------------
-    // DRM (on the shared descriptor)
-    bool planeSet (uint32_t fb)
+    // DRM (on the shared descriptor) & EGL native fence sync
+    bool probeAtomicPlane()
+    {
+        if (drmFd_ < 0 || plane_ == 0)
+            return false;
+        drm_mode_obj_get_properties g;
+        std::memset (&g, 0, sizeof g);
+        g.obj_id = plane_;
+        g.obj_type = DRM_MODE_OBJECT_PLANE;
+        if (ioctl (drmFd_, DRM_IOCTL_MODE_OBJ_GETPROPERTIES, &g) < 0 || g.count_props == 0 || g.count_props > 1024)
+            return false;
+        std::vector<uint32_t> ids (g.count_props, 0u);
+        std::vector<uint64_t> vals (g.count_props, 0u);
+        const uint32_t count = g.count_props;
+        g.props_ptr = reinterpret_cast<uintptr_t> (ids.data());
+        g.prop_values_ptr = reinterpret_cast<uintptr_t> (vals.data());
+        if (ioctl (drmFd_, DRM_IOCTL_MODE_OBJ_GETPROPERTIES, &g) < 0 || g.count_props > count)
+            return false;
+        AtomicPlaneProps p;
+        for (uint32_t i = 0; i < g.count_props; ++i)
+        {
+            drm_mode_get_property gp;
+            std::memset (&gp, 0, sizeof gp);
+            gp.prop_id = ids[i];
+            if (ioctl (drmFd_, DRM_IOCTL_MODE_GETPROPERTY, &gp) < 0)
+                continue;
+            if      (std::strcmp (gp.name, "FB_ID") == 0)       p.fbId = ids[i];
+            else if (std::strcmp (gp.name, "CRTC_ID") == 0)     p.crtcId = ids[i];
+            else if (std::strcmp (gp.name, "CRTC_X") == 0)      p.crtcX = ids[i];
+            else if (std::strcmp (gp.name, "CRTC_Y") == 0)      p.crtcY = ids[i];
+            else if (std::strcmp (gp.name, "CRTC_W") == 0)      p.crtcW = ids[i];
+            else if (std::strcmp (gp.name, "CRTC_H") == 0)      p.crtcH = ids[i];
+            else if (std::strcmp (gp.name, "SRC_X") == 0)       p.srcX = ids[i];
+            else if (std::strcmp (gp.name, "SRC_Y") == 0)       p.srcY = ids[i];
+            else if (std::strcmp (gp.name, "SRC_W") == 0)       p.srcW = ids[i];
+            else if (std::strcmp (gp.name, "SRC_H") == 0)       p.srcH = ids[i];
+            else if (std::strcmp (gp.name, "IN_FENCE_FD") == 0) p.inFenceFd = ids[i];
+        }
+        if (! p.complete())
+            return false;
+        drm_mode_atomic testReq;
+        std::memset (&testReq, 0, sizeof testReq);
+        testReq.flags = DRM_MODE_ATOMIC_TEST_ONLY;
+        if (ioctl (drmFd_, DRM_IOCTL_MODE_ATOMIC, &testReq) != 0)
+            return false;
+        atomicProps_ = p;
+        return true;
+    }
+
+    void initFenceSync()
+    {
+        fenceSync_ = false;
+        if (::access ("/tmp/synthyboy-overlay-nofence", F_OK) == 0)
+            return;
+        const char* ext = api_.eglQueryString (dpy_, EGL_EXTENSIONS);
+        if (ext == nullptr || ! hasToken (ext, "EGL_ANDROID_native_fence_sync"))
+            return;
+        eglCreateSyncKHR_ = reinterpret_cast<EGLSyncKHR (*) (EGLDisplay, EGLenum, const EGLint*)> (api_.eglGetProcAddress ("eglCreateSyncKHR"));
+        eglDestroySyncKHR_ = reinterpret_cast<EGLBoolean (*) (EGLDisplay, EGLSyncKHR)> (api_.eglGetProcAddress ("eglDestroySyncKHR"));
+        eglDupNativeFenceFDANDROID_ = reinterpret_cast<EGLint (*) (EGLDisplay, EGLSyncKHR)> (api_.eglGetProcAddress ("eglDupNativeFenceFDANDROID"));
+        if (! eglCreateSyncKHR_ || ! eglDestroySyncKHR_ || ! eglDupNativeFenceFDANDROID_)
+            return;
+        if (! probeAtomicPlane())
+            return;
+        fenceSync_ = true;
+    }
+
+    bool planeSetLegacy (uint32_t fb)
     {
         drm_mode_set_plane s;
         std::memset (&s, 0, sizeof s);
@@ -614,11 +700,74 @@ private:
         planeOn_ = true;
         return true;
     }
+
+    bool planeSetAtomic (uint32_t fb, int fenceFd)
+    {
+        uint32_t propIds[11] = {
+            atomicProps_.fbId, atomicProps_.crtcId,
+            atomicProps_.crtcX, atomicProps_.crtcY, atomicProps_.crtcW, atomicProps_.crtcH,
+            atomicProps_.srcX, atomicProps_.srcY, atomicProps_.srcW, atomicProps_.srcH,
+            atomicProps_.inFenceFd
+        };
+        uint64_t propVals[11] = {
+            static_cast<uint64_t> (fb),
+            static_cast<uint64_t> (crtc_),
+            static_cast<uint64_t> (static_cast<int64_t> (panelX_)),
+            static_cast<uint64_t> (static_cast<int64_t> (panelY_)),
+            static_cast<uint64_t> (static_cast<uint32_t> (bw_)),
+            static_cast<uint64_t> (static_cast<uint32_t> (bh_)),
+            0ULL,
+            0ULL,
+            static_cast<uint64_t> (static_cast<uint32_t> (bw_)) << 16,
+            static_cast<uint64_t> (static_cast<uint32_t> (bh_)) << 16,
+            static_cast<uint64_t> (static_cast<int64_t> (fenceFd))
+        };
+        uint32_t objId = plane_;
+        uint32_t countProps = fenceFd >= 0 ? 11u : 10u;
+        drm_mode_atomic req;
+        std::memset (&req, 0, sizeof req);
+        req.flags = 0;
+        req.count_objs = 1;
+        req.objs_ptr = reinterpret_cast<uintptr_t> (&objId);
+        req.count_props_ptr = reinterpret_cast<uintptr_t> (&countProps);
+        req.props_ptr = reinterpret_cast<uintptr_t> (propIds);
+        req.prop_values_ptr = reinterpret_cast<uintptr_t> (propVals);
+        if (ioctl (drmFd_, DRM_IOCTL_MODE_ATOMIC, &req) < 0)
+            return false;
+        planeOn_ = true;
+        return true;
+    }
+
+    bool planeSet (uint32_t fb, int fenceFd = -1)
+    {
+        if (fenceSync_)
+            return planeSetAtomic (fb, fenceFd);
+        return planeSetLegacy (fb);
+    }
     void planeOff()
     {
         curFb_ = 0;
         if (drmFd_ < 0)
             return;
+        if (fenceSync_)
+        {
+            uint32_t propIds[2] = { atomicProps_.fbId, atomicProps_.crtcId };
+            uint64_t propVals[2] = { 0ULL, 0ULL };
+            uint32_t objId = plane_, countProps = 2u;
+            drm_mode_atomic req;
+            std::memset (&req, 0, sizeof req);
+            req.flags = 0;
+            req.count_objs = 1;
+            req.objs_ptr = reinterpret_cast<uintptr_t> (&objId);
+            req.count_props_ptr = reinterpret_cast<uintptr_t> (&countProps);
+            req.props_ptr = reinterpret_cast<uintptr_t> (propIds);
+            req.prop_values_ptr = reinterpret_cast<uintptr_t> (propVals);
+            if (ioctl (drmFd_, DRM_IOCTL_MODE_ATOMIC, &req) == 0)
+            {
+                planeOn_ = false;
+                return;
+            }
+        }
         drm_mode_set_plane s;
         std::memset (&s, 0, sizeof s);
         s.plane_id = plane_;
@@ -1945,14 +2094,34 @@ private:
         }
         prevFeedback_ = sceneFeedback_;
         const double tSubmitted = nowMs();
-        api_.glFinish();    // the buffer must be finished before the display reads it
+        if (! fenceSync_)
+            api_.glFinish();    // the buffer must be finished before the display reads it
         const double tFinished = nowMs();
         probeBufferAge();
         maybeDump (s, seq);
+        EGLSyncKHR sync = EGL_NO_SYNC_KHR;
+        if (fenceSync_)
+        {
+            const EGLint attribs[] = { EGL_NONE };
+            sync = eglCreateSyncKHR_ (dpy_, EGL_SYNC_NATIVE_FENCE_ANDROID, attribs);
+            if (sync == EGL_NO_SYNC_KHR)
+                api_.glFinish();
+        }
         if (! api_.eglSwapBuffers (dpy_, esurf_))
         {
+            if (sync != EGL_NO_SYNC_KHR)
+                eglDestroySyncKHR_ (dpy_, sync);
             sendError ("eglSwapBuffers failed");
             return false;
+        }
+        ScopedFd fence;
+        if (sync != EGL_NO_SYNC_KHR)
+        {
+            fence.reset (eglDupNativeFenceFDANDROID_ (dpy_, sync));
+            eglDestroySyncKHR_ (dpy_, sync);
+            sync = EGL_NO_SYNC_KHR;
+            if (fence.fd < 0)
+                api_.glFinish();
         }
         struct gbm_bo* bo = api_.gbm_surface_lock_front_buffer (gsurf_);
         if (! bo)
@@ -1994,13 +2163,21 @@ private:
             layer_block_publish (layerBlock_, &lf);
         }
 
+        bool fenceReadyAtCall = true;
+        if (fence.fd >= 0)
+        {
+            pollfd pfd { fence.fd, POLLIN, 0 };
+            fenceReadyAtCall = ::poll (&pfd, 1, 0) > 0;
+        }
         const double tCall = nowMs();
-        if (! planeSet (fb))
+        if (! planeSet (fb, fence.fd))
         {
             sendError (std::string ("SETPLANE: ") + std::strerror (errno));
+            fence.reset();
             api_.gbm_surface_release_buffer (gsurf_, bo);
             return false;
         }
+        fence.reset();
         const double t2 = nowMs();
         pacer_->done();
         curFb_ = fb;
@@ -2041,7 +2218,15 @@ private:
         benchLastFrameMs_ = t2;
 #endif
         lastFrameMs_ = t2;
-        renderBudgetMs_ = std::max (0.9 * renderBudgetMs_, t1 - t0);
+        if (fenceSync_)
+        {
+            if (! fenceReadyAtCall && t2 - tCall > 1.2 * periodMs_)
+                renderBudgetMs_ = std::min (periodMs_ * static_cast<double> (stride_), std::max (renderBudgetMs_ + 2.0, t1 - t0 + 2.0));
+            else
+                renderBudgetMs_ = std::max (0.99 * renderBudgetMs_, t1 - t0);
+        }
+        else
+            renderBudgetMs_ = std::max (0.9 * renderBudgetMs_, t1 - t0);
         send (makeMsg (kMsgFrame, static_cast<uint32_t> (frames_), seq, static_cast<uint32_t> ((t1 - t0) * 1000.0), static_cast<uint32_t> ((t2 - tCall) * 1000.0), static_cast<uint32_t> (skipped_),
                        static_cast<uint32_t> (late_)));
         return true;
@@ -2150,6 +2335,20 @@ private:
                 return true;
         return false;
     }
+    bool highpFs_ = false;
+    bool fenceSync_ = false;
+    EGLSyncKHR (*eglCreateSyncKHR_) (EGLDisplay, EGLenum, const EGLint*) = nullptr;
+    EGLBoolean (*eglDestroySyncKHR_) (EGLDisplay, EGLSyncKHR) = nullptr;
+    EGLint (*eglDupNativeFenceFDANDROID_) (EGLDisplay, EGLSyncKHR) = nullptr;
+    struct AtomicPlaneProps
+    {
+        uint32_t fbId = 0, crtcId = 0, crtcX = 0, crtcY = 0, crtcW = 0, crtcH = 0;
+        uint32_t srcX = 0, srcY = 0, srcW = 0, srcH = 0, inFenceFd = 0;
+        bool complete() const noexcept
+        {
+            return fbId && crtcId && crtcX && crtcY && crtcW && crtcH && srcX && srcY && srcW && srcH && inFenceFd;
+        }
+    } atomicProps_;
     bool damageLooked_ = false;
     EGLBoolean (*eglSetDamageRegion_) (EGLDisplay, EGLSurface, EGLint*, EGLint) = nullptr;
     std::vector<EGLint> damageRects_;
