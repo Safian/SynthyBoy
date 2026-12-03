@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -B build -S . -DSYNTHYBOY_BUILD_TESTS=ON
+
+      - name: Build
+        run: cmake --build build --parallel
+
+      - name: Run C++ tests
+        run: ctest --test-dir build -LE slow --output-on-failure
+
+      - name: Run Python skin and docs tests
+        run: >
+          python3 -m unittest
+          scripts/tests/test_skin_package_validation.py
+          scripts/tests/test_skin_label_overlap.py
+          scripts/tests/test_docs_mpc.py
