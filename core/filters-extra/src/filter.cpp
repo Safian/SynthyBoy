@@ -34,68 +34,104 @@ public:
     FilterImpl (const FilterImpl&) = delete;
     FilterImpl& operator= (const FilterImpl&) = delete;
 
-    void prepare (double sampleRate)
+    static DelayArenaData buildDelayArena (double sampleRate)
     {
-        sampleRate_ = std::max (22050.0, std::min (sampleRate, 192000.0));
-        const auto srFloat = static_cast<float> (sampleRate_);
+        DelayArenaData d;
+        d.sampleRate = std::max (22050.0, std::min (sampleRate, 192000.0));
+        const auto srFloat = static_cast<float> (d.sampleRate);
 
-        // The delay lines of three mutually exclusive filter families share ONE arena (the families never run together: a filter has one type). Group 0: the combs of
-        // Cmb / Flg / Phs, DistComb and Comb2 (two lines); group 1: Allpasses and Diffusor (eight stages); group 2: Combs and Reverb (four combs, two allpasses).
-        // Every line is the length DelayLine::prepare (n) would have allocated (n + 4); each group starts at the start of the arena.
+        const size_t maxDelaySamples = static_cast<size_t> (d.sampleRate * 0.06) + 64; // ~11500 samples
+        d.combLen = maxDelaySamples + 4;
 
-        // Allocate maximum delay buffers (min cutoff 20 Hz -> ~9600 samples at 192 kHz)
-        const size_t maxDelaySamples = static_cast<size_t> (sampleRate_ * 0.06) + 64; // ~11500 samples
-        const size_t combLen = maxDelaySamples + 4;
-
-        // Diffuser delays (8 stages with staggered lengths)
         static constexpr float kDiffuserMs[8] = { 1.2f, 2.5f, 4.1f, 6.7f, 9.3f, 13.1f, 17.5f, 23.3f };
-        size_t diffLen[8];
         size_t len1 = 0;
         for (int i = 0; i < 8; ++i)
         {
-            diffLen[i] = static_cast<size_t> (kDiffuserMs[i] * 0.001f * srFloat) + 16 + 4;
-            len1 += diffLen[i];
+            d.diffLen[i] = static_cast<size_t> (kDiffuserMs[i] * 0.001f * srFloat) + 16 + 4;
+            len1 += d.diffLen[i];
         }
 
-        // Reverb comb & allpass delays
         static constexpr float kReverbCombMs[4] = { 29.7f, 37.1f, 41.3f, 43.7f };
-        size_t revLen[4];
         size_t len2 = 0;
         for (int i = 0; i < 4; ++i)
         {
-            revLen[i] = static_cast<size_t> (kReverbCombMs[i] * 0.001f * srFloat) + 16 + 4;
-            len2 += revLen[i];
+            d.revLen[i] = static_cast<size_t> (kReverbCombMs[i] * 0.001f * srFloat) + 16 + 4;
+            len2 += d.revLen[i];
         }
-        const size_t ap0Len = static_cast<size_t> (5.1f * 0.001f * srFloat) + 16 + 4;
-        const size_t ap1Len = static_cast<size_t> (12.7f * 0.001f * srFloat) + 16 + 4;
-        len2 += ap0Len + ap1Len;
+        d.ap0Len = static_cast<size_t> (5.1f * 0.001f * srFloat) + 16 + 4;
+        d.ap1Len = static_cast<size_t> (12.7f * 0.001f * srFloat) + 16 + 4;
+        len2 += d.ap0Len + d.ap1Len;
 
-        const size_t len0 = 2 * combLen;
-        groupLen_[0] = len0;
-        groupLen_[1] = len1;
-        groupLen_[2] = len2;
-        delayArena_.assign (std::max ({ len0, len1, len2 }), 0.0f);   // the only heap block of the delay lines
+        const size_t len0 = 2 * d.combLen;
+        d.groupLen[0] = len0;
+        d.groupLen[1] = len1;
+        d.groupLen[2] = len2;
+        d.buf.assign (std::max ({ len0, len1, len2 }), 0.0f);   // the only heap block of the delay lines
+        return d;
+    }
+
+    void adoptDelayArena (DelayArenaData&& d) noexcept
+    {
+        if (!delayArena_.empty() || d.buf.empty())
+            return;
+        groupLen_[0] = d.groupLen[0];
+        groupLen_[1] = d.groupLen[1];
+        groupLen_[2] = d.groupLen[2];
+        delayArena_ = std::move (d.buf);
 
         float* base = delayArena_.data();
-        combDelay1_.bind (base, combLen);
-        combDelay2_.bind (base + combLen, combLen);
+        combDelay1_.bind (base, d.combLen);
+        combDelay2_.bind (base + d.combLen, d.combLen);
         size_t off = 0;
         for (int i = 0; i < 8; ++i)
         {
-            diffuserDelays_[i].bind (base + off, diffLen[i]);
-            off += diffLen[i];
+            diffuserDelays_[i].bind (base + off, d.diffLen[i]);
+            off += d.diffLen[i];
         }
         off = 0;
         for (int i = 0; i < 4; ++i)
         {
-            reverbCombs_[i].bind (base + off, revLen[i]);
-            off += revLen[i];
+            reverbCombs_[i].bind (base + off, d.revLen[i]);
+            off += d.revLen[i];
         }
-        reverbAP_[0].bind (base + off, ap0Len, 0.7f);
-        off += ap0Len;
-        reverbAP_[1].bind (base + off, ap1Len, 0.7f);
+        reverbAP_[0].bind (base + off, d.ap0Len, 0.7f);
+        off += d.ap0Len;
+        reverbAP_[1].bind (base + off, d.ap1Len, 0.7f);
 
         delayGroup_ = delayGroupFor (type_);
+    }
+
+    bool hasDelays() const noexcept { return !delayArena_.empty(); }
+    void prepareDelays()
+    {
+        if (delayArena_.empty())
+            adoptDelayArena (buildDelayArena (sampleRate_));
+    }
+
+    void prepare (double sampleRate, bool allocDelays = true)
+    {
+        sampleRate_ = std::max (22050.0, std::min (sampleRate, 192000.0));
+        if (allocDelays)
+        {
+            delayArena_.clear();
+            delayArena_.shrink_to_fit();
+            adoptDelayArena (buildDelayArena (sampleRate_));
+        }
+        else
+        {
+            delayArena_.clear();
+            delayArena_.shrink_to_fit();
+            groupLen_[0] = groupLen_[1] = groupLen_[2] = 0;
+            combDelay1_.bind (nullptr, 0);
+            combDelay2_.bind (nullptr, 0);
+            for (auto& dd : diffuserDelays_)
+                dd.bind (nullptr, 0);
+            for (auto& rc : reverbCombs_)
+                rc.bind (nullptr, 0);
+            reverbAP_[0].bind (nullptr, 0, 0.7f);
+            reverbAP_[1].bind (nullptr, 0, 0.7f);
+            delayGroup_ = -1;
+        }
 
         updatePZCurveEq();
         reset();
@@ -2082,7 +2118,37 @@ Filter& Filter::operator= (Filter&&) noexcept = default;
 
 void Filter::prepare (double sampleRate)
 {
-    impl_->prepare (sampleRate);
+    impl_->prepare (sampleRate, true);
+}
+
+void Filter::prepare (double sampleRate, bool allocDelays)
+{
+    impl_->prepare (sampleRate, allocDelays);
+}
+
+bool Filter::needsDelays (int type) noexcept
+{
+    return type >= 0 && type < kFilterTypeCount && FilterImpl::delayGroupFor (static_cast<FilterType> (type)) >= 0;
+}
+
+DelayArenaData Filter::makeDelayArena (double sampleRate)
+{
+    return FilterImpl::buildDelayArena (sampleRate);
+}
+
+void Filter::prepareDelays()
+{
+    impl_->prepareDelays();
+}
+
+void Filter::adoptDelayArena (DelayArenaData&& arena) noexcept
+{
+    impl_->adoptDelayArena (std::move (arena));
+}
+
+bool Filter::hasDelays() const noexcept
+{
+    return impl_->hasDelays();
 }
 
 namespace

@@ -64,6 +64,16 @@ public:
         mask = n - 1;
         pos = 0;
     }
+    bool empty() const noexcept { return ptr == nullptr; }
+    void adopt (std::vector<float>&& storage) noexcept
+    {
+        if (ptr != nullptr || storage.empty())
+            return;
+        buf = std::move (storage);
+        ptr = buf.data();
+        mask = static_cast<int> (buf.size()) - 1;
+        pos = 0;
+    }
     /** The line runs on `pow2Size` floats (a power of two, as storageSize () gives) of storage somebody else owns, which must be zero and outlive the line; the line owns nothing then. */
     void bind (float* externalBuf, int pow2Size) noexcept
     {

@@ -82,6 +82,9 @@ struct TickGlobals
     float padPressureToCutoff = 0.0f;        // MPC shell: depth of the pad pressure to Filter 1 cutoff layer, 0 = off, 1 = kPadPressureSemitones at full pressure
     uint32_t mixerSoloMask = 0;
     uint32_t mixerMuteMask = 0;
+    shapes::ShapeData* shapeScratch = nullptr; // engine-wide scratch for custom shapes (avoids 2 KB per voice)
+    bool zeroVoiceSkip = false;                // T-048: skip audio DSP while voice output volume is zero
+    bool needSourceMeters = false;             // true while pre-amp UI source meters are active
 };
 
 struct NoteStart
@@ -124,20 +127,36 @@ class Voice
 {
     friend struct VoiceOptTest; // core/tests/test_own_voice_opt.cpp
 public:
-    void prepare (double sampleRate);
+    void prepare (double sampleRate, int maxUnison = kMaxUnisonVoices, MorphScratch* sharedMorph = nullptr, bool deferPoolAllocs = false);
     void reset() noexcept;
     void start (const NoteStart& n, float lastOutL, float lastOutR) noexcept;
     /** Legato: a new key on a sounding voice (no envelope retrigger): glide from the old pitch. */
     void legatoTo (const NoteStart& n) noexcept;
     void release (float velocity) noexcept;
     void kill() noexcept;
-    int multisampleZone (int osc) const noexcept { return lib[osc].lastZone(); }
-    int multisampleKey (int osc) const noexcept { return lib[osc].lastKey(); }
-    float sampleHead (int osc) const noexcept { return lib[osc].sampleHead(); }
+    int multisampleZone (int osc) const noexcept { return lib[osc] ? lib[osc]->lastZone() : -1; }
+    int multisampleKey (int osc) const noexcept { return lib[osc] ? lib[osc]->lastKey() : -1; }
+    float sampleHead (int osc) const noexcept { return lib[osc] ? lib[osc]->sampleHead() : -1.0f; }
     /** The read-outs of the display for this voice (called by the audio thread at the end of a block): the read position of oscillator osc (sample, multisample, granular play head; -1 none), the
         grains of its first cloud and the read head of the noise when its source is a sample (-1 otherwise). */
-    float readPosition (int osc) const noexcept { return lib[osc].readPosition(); }
-    int readGrains (int osc, float* pos, float* life, int maxN) const noexcept { return lib[osc].readGrains (pos, life, maxN); }
+    float readPosition (int osc) const noexcept { return lib[osc] ? lib[osc]->readPosition() : -1.0f; }
+    int readGrains (int osc, float* pos, float* life, int maxN) const noexcept { return lib[osc] ? lib[osc]->readGrains (pos, life, maxN) : 0; }
+    bool hasLibSlot (int oscIdx) const noexcept { return lib[oscIdx] != nullptr; }
+    bool hasLibType (int oscIdx, int type) const noexcept { return lib[oscIdx] && lib[oscIdx]->hasType (type); }
+    void ensureLibType (int oscIdx, int type, double sampleRate, int maxUnison);
+    void adoptLib (int oscIdx, std::unique_ptr<LibOsc>&& slot) noexcept;
+    void adoptLibPayload (int oscIdx, LibOsc::TypePayload&& p) noexcept;
+    bool hasOscMorphBuf (int oscIdx) const noexcept { return osc[oscIdx].hasMorphBuf(); }
+    void ensureOscMorphBuf (int oscIdx) { osc[oscIdx].ensureMorphBuf(); }
+    void adoptOscMorphBuf (int oscIdx, std::vector<float>&& buf) noexcept { osc[oscIdx].adoptMorphBuf (std::move (buf)); }
+    bool hasFilterClassicComb (int f) const noexcept { return filt[f].hasClassicComb(); }
+    bool hasFilterExtra (int f) const noexcept { return filt[f].hasExtra(); }
+    bool hasFilterExtraDelays (int f) const noexcept { return filt[f].hasExtraDelays(); }
+    void ensureFilterResources (int f, bool needComb, bool needExtra, bool needExtraDelays);
+    void adoptFilterClassicComb (int f, std::vector<float>&& leftComb, std::vector<float>&& rightComb) noexcept { filt[f].adoptClassicComb (0, std::move (leftComb)); filt[f].adoptClassicComb (1, std::move (rightComb)); }
+    void adoptFilterExtraFilters (int f, std::unique_ptr<filters::Filter>&& l, std::unique_ptr<filters::Filter>&& r) noexcept { filt[f].adoptExtraFilters (std::move (l), std::move (r)); }
+    void adoptFilterExtraDelays (int f, filters::DelayArenaData&& l, filters::DelayArenaData&& r) noexcept { filt[f].adoptExtraDelays (0, std::move (l)); filt[f].adoptExtraDelays (1, std::move (r)); }
+    bool isZeroOutputSkipped() const noexcept { return voiceZeroOutput; }
     /** The phases of the unison voices of wavetable oscillator o (phase memory, phase legato: OwnEngine::startNote). */
     static constexpr int kPhaseCount = WtOsc::kMaxVoices;
     void oscPhases (int o, uint32_t* out) const noexcept { osc[o].getPhases (out); }
@@ -232,30 +251,27 @@ private:
         key of the LFO (the key follow rate, sync 4, reads the pitch of the voice and is computed every time from the kept keys). */
     struct LfoSettings
     {
+        double bpm = 0.0, sampleRate = 0.0;
+        const CompiledShape* custom = nullptr;
+        const OwnContent* content = nullptr;
+        const LfoCore* monoCore = nullptr;
         int shape = 0, sync = 0, syncType = 0, division = 0, dir = 0;
         float rateKnob = 0.0f, keyTranspose = 0.0f, keyTune = 0.0f, rate = 0.0f;   // rate: vc.lfoFactor * lfoRateHz (...) for sync != 4
         float knob = 0.0f, delay = 0.0f, fade = 0.0f, stereo = 0.0f, swing = 0.0f, half = 0.0f;
-        bool mono = false, host = false, smooth = false;
         float dt[2] = {}, coef[2] = {};   // the period of 1 and of 4 control periods (the decimated LFOs of tier low) and 1 - exp2 (-dt / half)
-        const CompiledShape* custom = nullptr;
-        // the key
-        bool ok = false;
         uint32_t epoch = 0, factorBits = 0, concertABits = 0;
-        double bpm = 0.0, sampleRate = 0.0;
-        const OwnContent* content = nullptr;
-        const LfoCore* monoCore = nullptr;
+        bool mono = false, host = false, smooth = false, ok = false;
     };
     LfoSettings lfoSet[10];
     uint16_t lfoSkipped = 0;   // bit l: the output and the smoothing of LFO l were not evaluated in a period since they were last (lfoDisplaySkip)
     /** The same for a random LFO: its keys and the rate (except the key follow rate). */
     struct RlfoSettings
     {
+        double bpm = 0.0;
         int syncType = 0, sync = 0, division = 0, style = 0;
         float rateKnob = 0.0f, keyTranspose = 0.0f, keyTune = 0.0f, rate = 0.0f;
-        bool stereo = false;
-        bool ok = false;
         uint32_t epoch = 0, factorBits = 0, concertABits = 0;
-        double bpm = 0.0;
+        bool stereo = false, ok = false;
     };
     RlfoSettings rlfoSet[4];
     uint32_t lastTouchedGroups = 0;   // touchedGroups () of the last period, as the envelopes and LFOs read it (before this period's matrix)
@@ -269,12 +285,10 @@ private:
               blendCos = 1.0f, blendSin = 0.0f,
               blendShape = 0, spread = 0, uniBlend = 0, morphAmount = 0, morphSpread = 0, remapRise = 0, remapFall = 0;
         float warpAmount[2] = {}, warpPhase[2] = {}, warpSpread[2] = {};
-        bool env1 = true, track = true, bendTrack = true, smooth = false, remapOn = false;
         float libV[kLibKeyCount] = {};   // the keys of the library oscillators, filled when a library type first needs them (libValid)
-        bool libValid = false;
-        bool ok = false;
         uint32_t epoch = 0;
         uint32_t modFields = 0;   // the field groups (OscField) that hold a value read with a modulation delta; the others hold the knob (the delta of the next period must revert them)
+        bool env1 = true, track = true, bendTrack = true, smooth = false, remapOn = false, libValid = false, ok = false;
     };
     OscPart oscPart[4];
     /** Reads the field groups `fields` (OscField bits) of the part of oscillator o: each field is a function of the keys of its own group alone (CPU-REVIEW-VOICE-MOD.md V7, refresh by group). */
@@ -299,13 +313,12 @@ private:
     int noiseFilterKey = -1;             // noise.filter
     const uint16_t* oscFieldMask = nullptr; // oscFieldMasks (), looked up once in prepare ()
     double sr = 48000.0;
-    bool active = false, released = false;
+    uint32_t sequence = 1;
     int keyNum = 60, chan = 0, played = 60;
     float tunedKey = 60.0f, tuneTrack = 60.0f;
-    bool killFading = false;
     float killElapsed = 0.0f;
+    bool active = false, released = false, killFading = false;
     bool legatoInv[6] = {};
-    uint32_t sequence = 1;
     float vcRand[4] = {};  // the draws of the voice control: pan, cutoff, env, detune (-1 .. 1), fixed per note
     // the values of the voice control for this note (evaluated in every tick: edits reach sounding notes)
     struct VoiceCtl { float pan = 0, detuneSemis = 0, cutoffSemis = 0, envFactor = 1, lfoFactor = 1, mod1 = 0, mod2 = 0, index = 0; bool mask[5] = { true, true, true, true, true }; } vc;
@@ -350,7 +363,6 @@ private:
     SlotState slotState[kNumModSlots];
     float voiceAge = 0.0f;
     uint32_t tickCount = 0;   // control periods of this note so far (the phase of the decimation of unused LFOs)
-    shapes::ShapeData scratchShape;
     RandomLfo rlfo[4], rlfoR[4];
     float rlfoOut[4] = {}, rlfoOutR[4] = {};
     float lfoOut[10] = {};
@@ -365,9 +377,9 @@ private:
     float src[kNumSourceIds] = {};
 
     // sound sources
-    std::unique_ptr<MorphScratch> voiceMorphScratch; // shared sequentially by osc[0..3] (saves 3x 24.6 KB per voice)
+    std::unique_ptr<MorphScratch> voiceMorphScratch; // fallback when prepared standalone without an engine-shared MorphScratch
     WtOsc osc[4];
-    LibOsc lib[4];
+    std::unique_ptr<LibOsc> lib[4];                  // allocated lazily when an oscillator uses Sample/Granular/Spectral/Multisample
     float remapCur[4] = {};
     float remapCoefMs[4] = {}, remapCoefDt[4] = {}, remapCoef[4] = {};
     bool remapInit[4] = {};
@@ -418,6 +430,7 @@ private:
     float declickL[4] = {}, declickR[4] = {};
     int declickPos = 0;
     bool fresh = true;
+    bool voiceZeroOutput = false;
     float glideStart = 0.0f;
 };
 } // namespace own

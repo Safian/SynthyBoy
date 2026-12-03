@@ -288,7 +288,7 @@ struct EnginePair
     /** `refSavings`: the savings the reference engine has off (the old code of the item under test); `optSavings`: the savings both engines have off. Every test that edits the patch while voices sound
         keeps the display only evaluation of unused LFOs off in both (an edit that newly routes an LFO starts its smoothing from the value, not from the state of an earlier period: not bit identical by
         design, see the tests of kOwnSavingLfoDisplay). */
-    EnginePair (const std::vector<float>& plain, Tier tier, Rand& r, uint32_t refSavings = kOwnSavingVoiceControl, uint32_t optSavings = kOwnSavingLfoDisplay)
+    EnginePair (const std::vector<float>& plain, Tier tier, Rand& r, uint32_t refSavings = kOwnSavingVoiceControl, uint32_t optSavings = kOwnSavingLfoDisplay | kOwnSavingZeroVoice)
     {
         opt = createOwnEngine();
         ref = createOwnEngine();

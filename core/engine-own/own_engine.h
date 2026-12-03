@@ -308,11 +308,13 @@ private:
     FxPool fxPool;                 // the 16 slots of the effect instance pool
     int fxiTypeIndex[kNumFxInstances] = {};
     std::atomic<double> prepareVoicesMs { 0.0 }, prepareFxMs { 0.0 };   // what the last prepare () spent on the voice pool and on the effects (the start-up record of the shell)
-    enum HookBits : uint8_t { kHookWt = 1, kHookOscType = 2, kHookMorphType = 4, kHookFxType = 8 };
+    enum HookBits : uint8_t { kHookWt = 1, kHookOscType = 2, kHookMorphType = 4, kHookFxType = 8, kHookFilterModel = 16, kHookFilterStyle = 32 };
     std::array<uint8_t, kMaxParams> paramHook {};
     int wtParamIdx[8] = { -1, -1, -1, -1, -1, -1, -1, -1 };   // table positions of osc1..4.wavetable and osc1..4.spec.flt_table: the keys that name a built-in table (set once in the constructor)
     int oscTypeParamIdx[4] = { -1, -1, -1, -1 };              // table positions of osc1..4.type
     int morphTypeParamIdx[4] = { -1, -1, -1, -1 };    // table positions of osc1..4.morph.type (set once in the constructor)
+    int filterModelParamIdx[2] = { -1, -1 };
+    int filterStyleParamIdx[2] = { -1, -1 };
     int userSpecSlot[4] = { -1, -1, -1, -1 };         // background builder slots for userTable[0..3] spectra
     bool lazyBank = false;                              // prepare () took a share of the background builder (stopped in the destructor)
     const Wavetable* wtHeld[4] = { nullptr, nullptr, nullptr, nullptr };   // audio thread: the table each oscillator plays now (the new one when it is ready, else the one it had)
@@ -343,6 +345,19 @@ private:
     WakeSignal fxWake;             // wakes fxWorker: a type key was set, or stop
     void startFxWorker();
     void stopFxWorker() noexcept;
+    struct PendingVoiceBatch;
+    std::atomic<PendingVoiceBatch*> voicePendingHead { nullptr };
+    std::atomic<PendingVoiceBatch*> voiceRetiredHead { nullptr };
+    std::atomic<uint32_t> voiceResWantMask { 0 };
+    std::atomic<uint32_t> voiceResBuiltMask { 0 };
+    uint32_t voiceResWorkerMask = 0; // fxWorker / prepare() thread only
+    uint32_t computeVoiceResourceMask() const noexcept;
+    void ensureVoiceResourcesSync (uint32_t mask);
+    PendingVoiceBatch* buildVoiceResourceBatch (uint32_t mask);
+    void drainVoicePendingBatches() noexcept;
+    void adoptVoiceBatch (PendingVoiceBatch& batch) noexcept;
+    void clearVoiceResourceBatches() noexcept;
+    void serviceVoiceResourceRequests() noexcept;
     float mixL[4][kControlPeriod] = {}, mixR[4][kControlPeriod] = {}; // Main, Bus 1, Bus 2, Direct of the current period
     // the level meters of the mixer (LiveValues::stripPeak, audio thread only until writeReadout publishes them): per strip (Sub, A, B, C, Noise, Filter 1, Filter 2, Bus 1, Bus 2, Master) the peak of this block and the
     // shown level (the peak with a slow release); stripMixL/R collect actual stereo voice samples for one control period.
@@ -390,6 +405,9 @@ private:
     float masterMuteGain = 1.0f;                           // audio thread: the gain of the master mute, ramped over one control chunk
     void makeupOfBus (int b, int n, float& prev, float& now) noexcept;
     MorphCache morphCache;
+    std::unique_ptr<MorphScratch> engineMorphScratch;
+    shapes::ShapeData engineShapeScratch;
+    int preparedMaxUnison = kMaxUnisonVoices;
     TickGlobals globals;
     NoteTuning noteTuning;
     ContentHub ownContent;

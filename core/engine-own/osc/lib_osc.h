@@ -102,8 +102,37 @@ public:
     LibOsc (LibOsc&&) noexcept;
     LibOsc& operator= (LibOsc&&) noexcept;
 
-    /** Allocates the voices (prepare time). */
-    void prepare (double sampleRate);
+    static constexpr uint8_t kAllTypesMask = 0x0Fu;
+    static constexpr uint8_t typeBit (int type) noexcept
+    {
+        return (type >= kOscTypeSample && type <= kOscTypeMultisample) ? static_cast<uint8_t> (1u << (type - kOscTypeSample)) : 0u;
+    }
+
+    struct Layer
+    {
+        multisample::LayerVoice voice;
+        int unison = 0;
+    };
+
+    /** Prebuilt per-type pool payload so audio-thread callers can adopt a library type with zero heap operations. */
+    struct TypePayload
+    {
+        int type = 0;
+        std::vector<sampleosc::SampleVoice> sampleVoices;
+        std::vector<granular::GranularVoice> grainVoices;
+        std::vector<spectral::SpectralVoice> specVoices;
+        std::vector<float> filterGain, ring, extMag;
+        std::vector<Layer> layers;
+    };
+
+    /** Allocates the voices (prepare time). `typesMask` selects which library types are preallocated now (0 = lazy). */
+    void prepare (double sampleRate, int maxUnison = kMaxU, uint8_t typesMask = kAllTypesMask);
+    /** Ensures all library types in `typesMask` are prepared at the current sample rate / unison cap (non-RT). */
+    void prepareTypes (uint8_t typesMask);
+    bool hasType (int type) const noexcept { return (preparedTypes_ & typeBit (type)) != 0; }
+    int preparedMaxUnison() const noexcept { return maxUnison_; }
+    static TypePayload makeTypePayload (double sampleRate, int maxUnison, int type);
+    void adoptTypePayload (TypePayload&& p) noexcept;
     /** A new note on this slot: all state back to start. */
     void resetForNote() noexcept;
     /** Sets the type of the period. A change while the slot sounds starts the new type and fades the old one out over 10 ms. */
@@ -179,10 +208,14 @@ private:
 
     double sr = 48000.0;
     float spectralGain_ = 1.0f;   // kSpectralGain scaled to the host rate (prepare ())
-    int cur = 0, from = -1;
-    int fadePos = 0, fadeTotal = 480;
+    int maxUnison_ = kMaxU;
+    uint8_t preparedTypes_ = 0;
     bool anyPlaying = false;
     bool playersUsed = false;       // a library type has run since the players were last reset (resetForNote skips the reset of idle players)
+    bool specReleasePending_ = false;      // the note was released while voices were pending: they are released when they start
+    uint8_t specPending_ = 0;              // bit u: the Spectral voice u of the note has not started (it waits for the start ledger)
+    int cur = 0, from = -1;
+    int fadePos = 0, fadeTotal = 480;
     const ContentSet* boundSet = nullptr;
     int oscIdx = 0;
     OscTick tick;
@@ -208,22 +241,14 @@ private:
     // Spectral
     std::vector<spectral::SpectralVoice> specVoices;
     spectral::SpectralParams specParams;
-    uint8_t specPending_ = 0;              // bit u: the Spectral voice u of the note has not started (it waits for the start ledger)
-    bool specReleasePending_ = false;      // the note was released while voices were pending: they are released when they start
     float specStartFrac_[kSpecU] = {};     // the start positions drawn at the note start (in unison order, so they do not depend on how long a voice waits)
     std::vector<float> filterGain;
     float lastCut = 1.0e9f, lastMix = 1.0e9f, lastFltPos = -1.0f;
     int lastFltTable = -1;
     const Wavetable* heldFlt_ = nullptr;   // the built-in table the spectral filter of this oscillator played last (kept while a newly chosen one is being built)
-    float fltX[257], fltY[257];
     int lastFilterOsc = -1;
     // Multisample
-    struct Layer
-    {
-        multisample::LayerVoice voice;
-        int unison = 0;
-    };
-    std::vector<Layer> layers;      // kSlots * kMaxU
+    std::vector<Layer> layers;      // kSlots * maxUnison_
     int layerCount[kSlots] = {};
     int heldZones[kSlots] = {};
     int numHeld = 0;

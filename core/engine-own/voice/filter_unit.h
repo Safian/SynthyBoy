@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <memory>
 #include "../dsp/util.h"
 #include "../dsp/simd.h"
 #include "classic_filters.h"
@@ -29,18 +30,84 @@ struct FilterSettings
 class FilterUnit
 {
 public:
-    void prepare (double sampleRate)
+    void prepare (double sampleRate, bool allocClassicComb = true, bool allocExtra = true, bool allocExtraDelays = true)
     {
-        left.prepare (sampleRate);
-        right.prepare (sampleRate);
-        cl[0].prepare (sampleRate);
-        cl[1].prepare (sampleRate);
+        sr_ = sampleRate;
+        if (allocExtra)
+            ensureExtra (sampleRate, allocExtraDelays);
+        else
+        {
+            left.reset();
+            right.reset();
+        }
+        cl[0].prepare (sampleRate, allocClassicComb);
+        cl[1].prepare (sampleRate, allocClassicComb);
+    }
+
+    static bool modelUsesClassicComb (int model) noexcept { return model == 6; }
+    static bool modelUsesExtra (int model) noexcept { return model >= filters::kFirstSerumModel; }
+    static bool modelStyleUsesExtraDelays (int model, int style) noexcept
+    {
+        if (model < filters::kFirstSerumModel)
+            return false;
+        float morph = -1.0f;
+        return filters::Filter::needsDelays (typeFor (model, style, 0.0f, morph));
+    }
+
+    bool hasClassicComb() const noexcept { return cl[0].hasComb() && cl[1].hasComb(); }
+    bool hasExtra() const noexcept { return left != nullptr && right != nullptr; }
+    bool hasExtraDelays() const noexcept { return left != nullptr && right != nullptr && left->hasDelays() && right->hasDelays(); }
+
+    void ensureClassicComb()
+    {
+        cl[0].ensureComb();
+        cl[1].ensureComb();
+    }
+    void adoptClassicComb (int ch, std::vector<float>&& buf) noexcept
+    {
+        if (ch >= 0 && ch < 2)
+            cl[ch].adoptCombStorage (std::move (buf));
+    }
+    void ensureExtra (double sampleRate, bool allocDelays)
+    {
+        sr_ = sampleRate;
+        if (!left)
+        {
+            left = std::make_unique<filters::Filter>();
+            left->prepare (sampleRate, allocDelays);
+        }
+        else if (allocDelays)
+            left->prepareDelays();
+        if (!right)
+        {
+            right = std::make_unique<filters::Filter>();
+            right->prepare (sampleRate, allocDelays);
+        }
+        else if (allocDelays)
+            right->prepareDelays();
+    }
+    void adoptExtraFilters (std::unique_ptr<filters::Filter> l, std::unique_ptr<filters::Filter> r) noexcept
+    {
+        if (!left && !right)
+        {
+            left = std::move (l);
+            right = std::move (r);
+        }
+    }
+    void adoptExtraDelays (int ch, filters::DelayArenaData&& d) noexcept
+    {
+        if (ch == 0 && left)
+            left->adoptDelayArena (std::move (d));
+        else if (ch == 1 && right)
+            right->adoptDelayArena (std::move (d));
     }
 
     void reset() noexcept
     {
-        left.reset();
-        right.reset();
+        if (left)
+            left->reset();
+        if (right)
+            right->reset();
         cl[0].reset();
         cl[1].reset();
         prevP = curP;
@@ -121,12 +188,14 @@ public:
         curClean = (s.clean && s.model != 5 && s.model != 6) ? 1.0f : 0.0f; // not for the Formant and Comb models (no drive stage)
         if (classic)
             return;
+        if (!left || !right)
+            return;
         float morph = -1.0f;
         const int type = typeFor (s.model, s.style, s.blend, morph);
-        if (type != left.getType())
+        if (type != left->getType())
         {
-            left.setType (type);
-            right.setType (type);
+            left->setType (type);
+            right->setType (type);
         }
         filters::FilterParams p;
         p.cutoff = std::clamp (s.cutoffHz, 20.0f, 20000.0f);
@@ -137,18 +206,20 @@ public:
         p.mix = clamp01 (s.mix);
         p.jump = s.noSmoothing;
         p.coefHold = s.fast ? 4 : 1; // tier low: the coefficients follow the smoothed cutoff every fourth sample (the memo of the transcendental functions then hits)
-        left.setParams (p);
+        left->setParams (p);
         if (s.cutoffHzR > 0.0f)
             p.cutoff = std::clamp (s.cutoffHzR, 20.0f, 20000.0f);
-        right.setParams (p);
+        right->setParams (p);
         trim = 1.0f;
     }
 
     /** Sets the drawn PZ SVF frequency-response curve on both channels (empty/flat = identity). */
     void setPZCurve (const filters::PZCurvePoint* points, int count) noexcept
     {
-        left.setPZCurve (points, count);
-        right.setPZCurve (points, count);
+        if (left)
+            left->setPZCurve (points, count);
+        if (right)
+            right->setPZCurve (points, count);
     }
 
     /** Filters a stereo block. Some of the collection's types can run away at extreme settings (resonance and drive at the maximum on loud input): a
@@ -233,6 +304,12 @@ public:
             }
             return;
         }
+        if (!left || !right)
+        {
+            std::fill (outL, outL + n, 0.0f);
+            std::fill (outR, outR + n, 0.0f);
+            return;
+        }
         {
             const bool cleaning = curClean > 0.5f || prevClean > 0.5f;
             const bool steadyClean = (prevClean == curClean);
@@ -258,15 +335,15 @@ public:
                         tmpR[k] = inR[k] * g;
                     }
                 }
-                if (scalarOnly || !filters::Filter::processPair (left, right, tmpL, outL, tmpR, outR, n))
+                if (scalarOnly || !filters::Filter::processPair (*left, *right, tmpL, outL, tmpR, outR, n))
                 {
                     if (scalarOnly)
                     {
-                        left.process (tmpL, outL, n);
-                        right.process (tmpR, outR, n);
+                        left->process (tmpL, outL, n);
+                        right->process (tmpR, outR, n);
                     }
                     else
-                        filters::Filter::processBoth (left, right, tmpL, outL, tmpR, outR, n); // the right side finds the left one's tangents in the shared cache
+                        filters::Filter::processBoth (*left, *right, tmpL, outL, tmpR, outR, n); // the right side finds the left one's tangents in the shared cache
                 }
                 if (steadyClean)
                 {
@@ -290,15 +367,15 @@ public:
             else
             {
                 // the two sides in one pass where the collection has a pair kernel for the type (the same samples), else one after the other
-                if (scalarOnly || !filters::Filter::processPair (left, right, inL, outL, inR, outR, n))
+                if (scalarOnly || !filters::Filter::processPair (*left, *right, inL, outL, inR, outR, n))
                 {
                     if (scalarOnly)
                     {
-                        left.process (inL, outL, n);
-                        right.process (inR, outR, n);
+                        left->process (inL, outL, n);
+                        right->process (inR, outR, n);
                     }
                     else
-                        filters::Filter::processBoth (left, right, inL, outL, inR, outR, n);
+                        filters::Filter::processBoth (*left, *right, inL, outL, inR, outR, n);
                 }
             }
         }
@@ -335,13 +412,16 @@ private:
     /** A runaway (a value not finite or beyond 200): the filters are reset and the block is silence. */
     void runaway_ (float* outL, float* outR, int n) noexcept
     {
-        left.reset();
-        right.reset();
+        if (left)
+            left->reset();
+        if (right)
+            right->reset();
         std::fill (outL, outL + n, 0.0f);
         std::fill (outR, outR + n, 0.0f);
     }
 
-    filters::Filter left, right;
+    double sr_ = 48000.0;
+    std::unique_ptr<filters::Filter> left, right;
     ClassicFilter cl[2];
     ClassicParams prevP, curP, prevPR, curPR;
     /** dbToGain of the clean mode's gains, remembered for the last argument: the clean setting is 0 or 1, so the argument is the same for every sample of a block that has no switch in it

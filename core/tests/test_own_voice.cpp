@@ -2115,4 +2115,180 @@ TEST (ownv_voice_helpers_unit)
     }
 }
 
+TEST (ownv_t048_zero_volume_voice_skip_parity)
+{
+    auto setupCommon = [] (IEngine& e)
+    {
+        set (e, "osc1.on", 1.0f);
+        set (e, "osc1.level", 100.0f);
+        set (e, "filter1.on", 1.0f);
+        set (e, "filter1.cutoff", 1600.0f);
+        set (e, "master.volume", 0.0f);
+    };
+
+    // 1. env1.delay > 0 with LFO pitch modulation + Filter 1: silent during delay, exact LFO phase, click-free fade-in, aligned post-attack phase.
+    {
+        auto eSkip = make();
+        auto eRef = make();
+        CHECK (setOwnSavingsOff (*eRef, kOwnSavingZeroVoice));
+        for (IEngine* e : { eSkip.get(), eRef.get() })
+        {
+            setupCommon (*e);
+            set (*e, "env1.delay", 50.0f);   // 50 ms = 2400 samples at 48 kHz
+            set (*e, "env1.attack", 20.0f);  // 20 ms = 960 samples fade-in
+            set (*e, "lfo1.rate", 3.5f);
+            set (*e, "mod01.source", srcChoice ("lfo1"));
+            set (*e, "mod01.destination", dstChoice ("osc1.tune"));
+            set (*e, "mod01.amount", 25.0f);
+        }
+
+        const auto outSkip = sbtest::render (*eSkip, { sbtest::noteOn (0, 60) }, 6144, 256);
+        const auto outRef = sbtest::render (*eRef, { sbtest::noteOn (0, 60) }, 6144, 256);
+        CHECK (sbtest::allFinite (outSkip.left));
+        CHECK (sbtest::allFinite (outRef.left));
+
+        // Silent region inside delay (up to 2304 samples) must be exact zero on both.
+        double delayPeakSkip = 0.0;
+        for (int i = 0; i < 2304; ++i)
+            delayPeakSkip = std::max (delayPeakSkip, static_cast<double> (std::fabs (outSkip.left[i])));
+        CHECK (delayPeakSkip == 0.0);
+
+        // Fade-in onset region must be click-free (compare against unskipped reference step).
+        float maxStepSkip = 0.0f, maxStepRef = 0.0f;
+        for (int i = 2304; i < 2700; ++i)
+        {
+            maxStepSkip = std::max (maxStepSkip, std::fabs (outSkip.left[i] - outSkip.left[i - 1]));
+            maxStepRef = std::max (maxStepRef, std::fabs (outRef.left[i] - outRef.left[i - 1]));
+        }
+        std::printf ("    T-048 delay->fadein onset maxStep skip=%.6f ref=%.6f\n", maxStepSkip, maxStepRef);
+        CHECK (maxStepSkip < 0.05f);
+        CHECK (maxStepSkip <= maxStepRef + 0.02f);
+
+        // Active region after fade-in and filter settle must stay aligned with ref.
+        double maxDiff = 0.0, refAmp = 0.0;
+        for (int i = 4096; i < 6144; ++i)
+        {
+            maxDiff = std::max (maxDiff, static_cast<double> (std::fabs (outSkip.left[i] - outRef.left[i])));
+            refAmp = std::max (refAmp, static_cast<double> (std::fabs (outRef.left[i])));
+        }
+        CHECK (refAmp > 0.05);
+        CHECK (maxDiff < 0.03);
+
+        LiveValues lSkip, lRef;
+        CHECK (eSkip->copyReadout (lSkip));
+        CHECK (eRef->copyReadout (lRef));
+        CHECK (lSkip.lfoVoicePhase[0][0] == lRef.lfoVoicePhase[0][0]);
+    }
+
+    // 2. Zero-sustain held note, release progression, and voice stealing parity.
+    {
+        auto eSkip = make();
+        auto eRef = make();
+        CHECK (setOwnSavingsOff (*eRef, kOwnSavingZeroVoice));
+        for (IEngine* e : { eSkip.get(), eRef.get() })
+        {
+            setupCommon (*e);
+            set (*e, "master.polyphony", 1.0f);
+            set (*e, "env1.attack", 0.0f);
+            set (*e, "env1.decay", 5.0f);
+            set (*e, "env1.sustain", 0.0f);
+            set (*e, "env1.release", 20.0f);
+        }
+        // Hold past decay so voice skips at 0 sustain, then trigger another note (steal) and release.
+        const std::vector<Event> seq = {
+            sbtest::noteOn (0, 60),
+            sbtest::noteOn (4096, 67),
+            sbtest::noteOff (4200, 60),
+            sbtest::noteOff (8192, 67)
+        };
+        const auto outSkip = sbtest::render (*eSkip, seq, 14336, 256);
+        const auto outRef = sbtest::render (*eRef, seq, 14336, 256);
+        CHECK (sbtest::allFinite (outSkip.left));
+        CHECK (ampOf (outSkip.left, 4096, 5120) > 0.02);
+        double maxStealDiff = 0.0;
+        for (int i = 4352; i < 6144; ++i)
+            maxStealDiff = std::max (maxStealDiff, static_cast<double> (std::fabs (outSkip.left[i] - outRef.left[i])));
+        CHECK (maxStealDiff < 0.02);
+        CHECK (eSkip->activeVoices() == eRef->activeVoices());
+        CHECK (eSkip->activeVoices() == 0);
+    }
+
+    // 3. Zero velocity note skips safely and retires cleanly on noteOff (matches ref).
+    {
+        auto eSkip = make();
+        auto eRef = make();
+        CHECK (setOwnSavingsOff (*eRef, kOwnSavingZeroVoice));
+        for (IEngine* e : { eSkip.get(), eRef.get() })
+        {
+            setupCommon (*e);
+            set (*e, "env1.attack", 0.0f);
+            set (*e, "env1.release", 5.0f);
+            set (*e, "master.velocity_track", 100.0f);
+        }
+        const auto outZeroVel = sbtest::render (*eSkip, { sbtest::noteOn (0, 60, 0.0f) }, 2048, 256);
+        const auto outRefVel = sbtest::render (*eRef, { sbtest::noteOn (0, 60, 0.0f) }, 2048, 256);
+        CHECK (ampOf (outZeroVel.left, 0, 2048) == 0.0);
+        CHECK (ampOf (outRefVel.left, 0, 2048) == 0.0);
+        CHECK (eSkip->activeVoices() == 1);
+        CHECK (eRef->activeVoices() == 1);
+        sbtest::render (*eSkip, { sbtest::noteOff (0, 60) }, 8192, 256);
+        sbtest::render (*eRef, { sbtest::noteOff (0, 60) }, 8192, 256);
+        CHECK (eSkip->activeVoices() == 0);
+        CHECK (eRef->activeVoices() == 0);
+    }
+
+    // 4. Bypassing env1 keeps audio playing even during long env1 delay.
+    {
+        auto eSkip = make();
+        auto eRef = make();
+        CHECK (setOwnSavingsOff (*eRef, kOwnSavingZeroVoice));
+        for (IEngine* e : { eSkip.get(), eRef.get() })
+        {
+            set (*e, "osc1.on", 1.0f);
+            set (*e, "osc1.level", 100.0f);
+            set (*e, "osc1.env1", 0.0f);
+            set (*e, "osc1.destination", 3.0f);
+            set (*e, "env1.delay", 500.0f);
+            set (*e, "master.volume", 0.0f);
+        }
+        const auto outSkip = sbtest::render (*eSkip, { sbtest::noteOn (0, 60) }, 2048, 256);
+        const auto outRef = sbtest::render (*eRef, { sbtest::noteOn (0, 60) }, 2048, 256);
+        CHECK (ampOf (outSkip.left, 256, 2048) > 0.05);
+        CHECK (outSkip.left == outRef.left);
+        CHECK (outSkip.right == outRef.right);
+    }
+}
+
+TEST (ownv_t044_voice_footprint_and_lazy_allocations)
+{
+    std::printf ("    T-044 sizeof(Voice)=%zu, sizeof(LibOsc)=%zu, sizeof(WtOsc)=%zu, sizeof(FilterUnit)=%zu\n",
+                  sizeof (own::Voice), sizeof (own::LibOsc), sizeof (own::WtOsc), sizeof (own::FilterUnit));
+    CHECK (sizeof (own::Voice) < 31000u);
+
+    own::MorphScratch sharedMorph;
+    own::Voice v;
+    v.prepare (44100.0, 3, &sharedMorph, true);
+    for (int o = 0; o < 4; ++o)
+    {
+        CHECK (!v.hasLibSlot (o));
+        CHECK (!v.hasOscMorphBuf (o));
+    }
+    for (int f = 0; f < 2; ++f)
+    {
+        CHECK (!v.hasFilterClassicComb (f));
+        CHECK (!v.hasFilterExtra (f));
+        CHECK (!v.hasFilterExtraDelays (f));
+    }
+
+    v.ensureOscMorphBuf (0);
+    CHECK (v.hasOscMorphBuf (0));
+    v.ensureLibType (0, kOscTypeSample, 44100.0, 3);
+    CHECK (v.hasLibSlot (0));
+    CHECK (v.hasLibType (0, kOscTypeSample));
+    CHECK (!v.hasLibType (0, kOscTypeSpectral));
+    v.ensureFilterResources (0, true, false, false);
+    CHECK (v.hasFilterClassicComb (0));
+    CHECK (!v.hasFilterExtra (0));
+}
+
 

@@ -448,6 +448,18 @@ public:
         written_ = false;
     }
 
+    /** Adopts pre-allocated, zeroed storage off the audio thread without allocating or freeing when currently empty. */
+    void adopt (std::vector<float>&& buf) noexcept
+    {
+        if (!owned_.empty() || buf.empty())
+            return;
+        owned_ = std::move (buf);
+        data_ = owned_.data();
+        size_ = owned_.size();
+        writeIndex_ = 0;
+        written_ = false;
+    }
+
     /** Non-owning form: the line runs on `length` floats of storage somebody else owns (FilterImpl's delay arena; a length is what prepare () would allocate: maxSamples + 4).
         The storage must be zero and outlive the line; the line does not clear it here. Every read / write below is the one of the owning form. */
     void bind (float* externalBuf, size_t length) noexcept
