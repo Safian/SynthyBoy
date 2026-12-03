@@ -292,13 +292,12 @@ public:
             drawNativeMarkerCovers (sb, "voice");
     }
 
-    /** The picture: the sounding-step dots in the grid (a live display). */
+    /** The picture: the sounding-step dots in the grid (live ops after the cached marker covers). */
     void draw (gpu::SceneBuilder& sb) const
     {
-        if (pageTop_ != 0)
+        if (pageTop_ != 0 || voiceStepMask_ == 0)
             return;
         const ui::theme::Look& T = ui::theme::L();
-        ui::Cell cell (sb, sequenceGrid(), 0);
         ui::Pen p (sb, true);
         for (int s = 0; s < kNumSteps; ++s)
             if (voiceStepMask_ & (1 << s))

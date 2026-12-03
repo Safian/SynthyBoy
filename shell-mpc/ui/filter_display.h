@@ -10,6 +10,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <optional>
 #include <string>
 
 #include "core.h"
@@ -171,21 +172,74 @@ public:
         return true;
     }
 
-    void draw (gpu::SceneBuilder& sb) const override
+    enum class Part { All, Ground, Data };
+
+    void draw (gpu::SceneBuilder& sb) const override { draw (sb, true, Part::All); }
+
+    /** Draws the display: `Part::Ground` (frame, grid, axis scale, formant markers) is always cached; `Part::Data` (response curves, legend, interactive handles) is cached when settled (`cached`) or uncached in the live pass while animating. Live voice/modulated markers are drawn separately by `drawLive`. */
+    void draw (gpu::SceneBuilder& sb, bool cached, Part part = Part::All) const
     {
         // Curve polylines are emitted directly through SceneBuilder; pass the
         // inactive look to the Pen so their chromatic strokes are greyed too.
         Pen pen (sb, enabled_ || inactive_, inactive_);
-        paintAroundNativeCells (sb, rect_, headerCorners_, [&] { drawNativeGraphFrame (pen, rect_); });
-        Cell cell (sb, rect_);
+        const Rect in = plot();
+        if (part != Part::Data)
+        {
+            paintAroundNativeCells (sb, rect_, headerCorners_, [&] { drawNativeGraphFrame (pen, rect_); });
+            Cell ground (sb, rect_);
+            if (in.w >= 20 && in.h >= 20)
+            {
+                if (state.isFormant)
+                    drawFormantGround (pen, in);
+                else
+                    drawFilterGround (pen, in);
+            }
+        }
+        if (part == Part::Ground || in.w < 20 || in.h < 20)
+            return;
+
+        std::optional<Cell> dataCell;
+        if (cached)
+            dataCell.emplace (sb, rect_);
+        if (state.isFormant)
+            drawFormantData (pen, in);
+        else
+            drawFilterData (pen, sb, in);
+    }
+
+    /** Modulated live cutoff / voice cutoff lines / live formant puck (uncached: drawn after all cached cells). */
+    void drawLive (gpu::SceneBuilder& sb) const
+    {
         const Rect in = plot();
         if (in.w < 20 || in.h < 20)
             return;
-
+        Pen p (sb, enabled_ || inactive_, inactive_);
+        const theme::Look& T = theme::L();
         if (state.isFormant)
-            drawFormantPad (pen, in);
-        else
-            drawFilterCurve (pen, sb, in);
+        {
+            if (state.liveFormantX >= 0.0 && state.liveFormantY >= 0.0)
+            {
+                const float lx = static_cast<float> (in.x) + static_cast<float> (state.liveFormantX * 0.01 * in.w);
+                const float ly = static_cast<float> (in.bottom()) - static_cast<float> (state.liveFormantY * 0.01 * in.h);
+                p.disc (lx, ly, 3.0f, p.c (T.flow[1], 180));
+                p.arc (lx, ly, 7.0f, 0.0f, 2.0f * kPi, 1.0f, p.c (T.flow[1], 140));
+            }
+            return;
+        }
+        for (int v = 0; v < state.numVoices && v < 8; ++v)
+        {
+            const float hz = state.voiceCutoffs[v];
+            if (hz >= static_cast<float> (kFMin) && hz <= static_cast<float> (kFMax))
+            {
+                const float vx = xOfHz (hz, in);
+                p.line (vx, static_cast<float> (in.y + 4), vx, static_cast<float> (in.bottom() - 4), 1.0f, p.c (T.textDim, 90));
+            }
+        }
+        if (state.liveCutoffHz >= kFMin && state.liveCutoffHz <= kFMax)
+        {
+            const float lx = xOfHz (state.liveCutoffHz, in);
+            p.line (lx, static_cast<float> (in.y + 2), lx, static_cast<float> (in.bottom() - 2), 1.2f, p.c (T.flow[1], 200));
+        }
     }
 
     int touchTargets (Rect* out, int max) const override
@@ -207,14 +261,14 @@ protected:
     static uint32_t dimmed (uint32_t c) noexcept { return theme::mix (c, theme::L().panel0, 0.72f); }
     static uint32_t inactiveRgb (uint32_t c) noexcept { return Pen::inactiveGrey (colour::rgba (c, 255)) >> 8; }
 
-    void drawFilterCurve (Pen& p, gpu::SceneBuilder& sb, const Rect& in) const
+    void drawFilterGround (Pen& p, const Rect& in) const
     {
         const theme::Look& T = theme::L();
         char buf[24];
 
         // 1. The grid: the frequency decades (100 Hz, 1 kHz, 10 kHz) and the dB lines (+24, 0, -24) with their scale
         static const struct { double hz; const char* name; } kDecade[3] = { { 100.0, "100" }, { 1000.0, "1k" }, { 10000.0, "10k" } };
-                for (double hz : { 50.0, 200.0, 500.0, 2000.0, 5000.0 })
+        for (double hz : { 50.0, 200.0, 500.0, 2000.0, 5000.0 })
         {
             const float gx = xOfHz (hz, in);
             p.line (gx, static_cast<float> (in.y), gx, static_cast<float> (in.bottom()), 1.0f, p.c (T.grid, 90));
@@ -236,6 +290,12 @@ protected:
             std::snprintf (buf, sizeof buf, "%+.0f", db);
             p.textRight ({ in.x - 34, std::min (static_cast<int> (gy) - 8, in.bottom() - 12), 30, 16 }, db == 0.0 ? "0 dB" : buf, T.fSmall + 1.0f, p.c (T.textFaint, 255), T.fMin);
         }
+    }
+
+    void drawFilterData (Pen& p, gpu::SceneBuilder& sb, const Rect& in) const
+    {
+        const theme::Look& T = theme::L();
+        char buf[24];
 
         // 2. The curves (thin crisp lines, labelled F1 / F2, resulting curve as main curve)
         if (state.dual)
@@ -272,24 +332,7 @@ protected:
             }
         }
 
-        // 3. The voices: where each sounding voice has its cutoff (up to 8, faint)
-        for (int v = 0; v < state.numVoices && v < 8; ++v)
-        {
-            const float hz = state.voiceCutoffs[v];
-            if (hz >= static_cast<float> (kFMin) && hz <= static_cast<float> (kFMax))
-            {
-                const float vx = xOfHz (hz, in);
-                p.line (vx, static_cast<float> (in.y + 4), vx, static_cast<float> (in.bottom() - 4), 1.0f, p.c (T.textDim, 90));
-            }
-        }
-        // 4. The modulated live cutoff of the voice that is heard
-        if (state.liveCutoffHz >= kFMin && state.liveCutoffHz <= kFMax)
-        {
-            const float lx = xOfHz (state.liveCutoffHz, in);
-            p.line (lx, static_cast<float> (in.y + 2), lx, static_cast<float> (in.bottom() - 2), 1.2f, p.c (T.flow[1], 200));
-        }
-
-        // 5. The cutoff handles on their curves
+        // 3. The cutoff handles on their curves
         if (state.dual)
         {
             float hx1 = 0.0f, hy1 = 0.0f, hx2 = 0.0f, hy2 = 0.0f;
@@ -301,7 +344,6 @@ protected:
             p.arc (hx1, hy1, 8.5f, 0.0f, 2.0f * kPi, 1.6f, p.c (col1, 220));
             p.disc (hx2, hy2, 4.0f, p.c (col2, 255));
             p.arc (hx2, hy2, 8.5f, 0.0f, 2.0f * kPi, 1.6f, p.c (col2, 220));
-
         }
         else
         {
@@ -313,7 +355,7 @@ protected:
         }
     }
 
-    void drawFormantPad (Pen& p, const Rect& in) const
+    void drawFormantGround (Pen& p, const Rect& in) const
     {
         const theme::Look& T = theme::L();
 
@@ -341,23 +383,18 @@ protected:
             p.textCentered ({ static_cast<int> (vx) - 12, static_cast<int> (vy) - 12, 24, 24 }, v.name, T.fLabel, p.c (T.text, 200));
         }
 
-        // Live formant puck if modulated
-        if (state.liveFormantX >= 0.0 && state.liveFormantY >= 0.0)
-        {
-            const float lx = static_cast<float> (in.x) + static_cast<float> (state.liveFormantX * 0.01 * in.w);
-            const float ly = static_cast<float> (in.bottom()) - static_cast<float> (state.liveFormantY * 0.01 * in.h);
-            p.disc (lx, ly, 3.0f, p.c (T.flow[1], 180));
-            p.arc (lx, ly, 7.0f, 0.0f, 2.0f * kPi, 1.0f, p.c (T.flow[1], 140));
-        }
+        p.textLeft ({ in.x + 4, in.y + 2, 140, 16 }, "FORMANT  X / Y", T.fLabel - 2.0f, p.c (T.textDim, 255), T.fMin);
+    }
 
+    void drawFormantData (Pen& p, const Rect& in) const
+    {
+        (void) in;
         // Interactive puck handle
         float hx = 0.0f, hy = 0.0f;
         handlePoint (hx, hy);
         const uint32_t col = filterColour (state.activeFilter);
         p.disc (hx, hy, 5.0f, p.c (col, 255));
         p.arc (hx, hy, 12.0f, 0.0f, 2.0f * kPi, 1.8f, p.c (col, 220));
-
-        p.textLeft ({ in.x + 4, in.y + 2, 140, 16 }, "FORMANT  X / Y", T.fLabel - 2.0f, p.c (T.textDim, 255), T.fMin);
     }
 
     static float dbToY (double db, const Rect& in) noexcept

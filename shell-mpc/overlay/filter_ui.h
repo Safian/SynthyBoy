@@ -268,13 +268,27 @@ public:
         if (! curveView())
         {
             const bool hasTargets = in.targets != nullptr;
-            curve1_->update (inst, hasTargets ? in.targets : nullptr, nowMs);
-            curve2_->update (inst, hasTargets ? in.targets + 2 : nullptr, nowMs);
+            const bool c1Changed = curve1_->update (inst, hasTargets ? in.targets : nullptr, nowMs);
+            const bool c2Changed = curve2_->update (inst, hasTargets ? in.targets + 2 : nullptr, nowMs);
             if (isDual())
                 computeCombinedCurve (inst);
             updateDisplayData (inst, in.live);
             pullControls (inst);
+            const uint32_t sig = staticDisplaySig();
+            if (! displayHotSeen_)
+            {
+                displayHotSeen_ = true;
+                lastStaticDisplaySig_ = sig;
+            }
+            else if (c1Changed || c2Changed || sig != lastStaticDisplaySig_)
+            {
+                lastStaticDisplaySig_ = sig;
+                displayChangedMs_ = nowMs;
+            }
+            displayHot_ = displayChangedMs_ >= 0.0 && (nowMs - displayChangedMs_ < 350.0);
         }
+        else
+            displayHot_ = false;
         if (curveView())
         {
             ScalarCurveUi& cu = curveUi();
@@ -384,6 +398,12 @@ public:
             return;
         }
         drawFilterPage (sb);
+        if (! curveView())
+        {
+            if (displayHot_)
+                display_.draw (sb, false, ui::FilterDisplay::Part::Data);
+            display_.drawLive (sb);
+        }
         if (pageTop_ == 0 && pzButtonShown_)
         {
             if (nativePzOpen())
@@ -1808,12 +1828,12 @@ private:
         display_.setInactive (! powerOn_);
     }
 
-    /** The picture of the filter page: the response display and the frame of the active Q bank (the titles are native Labels). */
+    /** The picture of the filter page: the cached static response display (and data when settled) and the frame of the active Q bank (the titles are native Labels). */
     void drawFilterPage (gpu::SceneBuilder& sb) const
     {
         if (curveView())
             return;   // the NOTE / VELO page is the curve editor
-        display_.draw (sb);
+        display_.draw (sb, ! displayHot_, displayHot_ ? ui::FilterDisplay::Part::Ground : ui::FilterDisplay::Part::All);
         const bool formantBank = geo_.formantMode();
         const int maxG = formantBank ? kGroups : 3;
         if (ui::QGroup::wideDevice() || activeGroup_ < 0 || activeGroup_ >= maxG || activeGroup_ == 2)   // the OUT group is frameless: its members stand in two places
@@ -1955,8 +1975,30 @@ private:
     std::unique_ptr<CurveSource> curve1_, curve2_;
     std::vector<float> curveResult_;
 
+    uint32_t staticDisplaySig() const noexcept
+    {
+        uint32_t h = 2166136261u;
+        const auto& s = display_.state;
+        auto mixU = [&] (uint32_t v) { h = (h ^ v) * 16777619u; };
+        auto mixF = [&] (double v) { float f = static_cast<float> (v); uint32_t b; std::memcpy (&b, &f, 4); mixU (b); };
+        mixU (static_cast<uint32_t> (s.dual));
+        mixU (static_cast<uint32_t> (s.activeFilter));
+        mixU (static_cast<uint32_t> (s.isFormant));
+        mixU (static_cast<uint32_t> (s.filter1On));
+        mixU (static_cast<uint32_t> (s.filter2On));
+        mixU (static_cast<uint32_t> (powerOn_));
+        mixF (s.cutoffHz); mixF (s.resonancePct);
+        mixF (s.cutoffHz1); mixF (s.resonancePct1);
+        mixF (s.cutoffHz2); mixF (s.resonancePct2);
+        mixF (s.formantX); mixF (s.formantY);
+        return h;
+    }
+
     FilterGeometry geo_;
     ui::FilterDisplay display_;
+    double displayChangedMs_ = -1000.0;
+    uint32_t lastStaticDisplaySig_ = 0;
+    bool displayHotSeen_ = false, displayHot_ = false;
     ScalarCurveUi curve_[2];   // [0] velocity (VELO), [1] note (NOTE)
     nativeui::choicelist::ChoiceList listCells_;
     const char* destHeader_ = nullptr;
