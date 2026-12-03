@@ -1581,11 +1581,31 @@ public:
                 {
                     float accs[kControlPeriod];
                     dot32Run (buf + 1, os, n, kDecimator2Rev.c, accs); // the newest sample of the group k is x[nt - 1] (window buf + k * os + 1): four outputs at a time, the same bits
+                    if (steadyGain (v))
+                    {
+                        const float gL = curGainL[v], gR = curGainR[v];
+                        for (int k = 0; k < n; ++k)
+                        {
+                            L[k] += accs[k] * gL;
+                            R[k] += accs[k] * gR;
+                        }
+                    }
+                    else
+                        for (int k = 0; k < n; ++k)
+                        {
+                            const float t = static_cast<float> (t0 + k + 1) * invP;
+                            L[k] += accs[k] * lerp (prevGainL[v], curGainL[v], t);
+                            R[k] += accs[k] * lerp (prevGainR[v], curGainR[v], t);
+                        }
+                }
+                else if (steadyGain (v))
+                {
+                    const float gL = curGainL[v], gR = curGainR[v];
                     for (int k = 0; k < n; ++k)
                     {
-                        const float t = static_cast<float> (t0 + k + 1) * invP;
-                        L[k] += accs[k] * lerp (prevGainL[v], curGainL[v], t);
-                        R[k] += accs[k] * lerp (prevGainR[v], curGainR[v], t);
+                        const float acc = decimate (buf + k * os + 1); // the newest sample of the group is x[nt - 1]
+                        L[k] += acc * gL;
+                        R[k] += acc * gR;
                     }
                 }
                 else
