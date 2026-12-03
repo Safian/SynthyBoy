@@ -1,19 +1,24 @@
 # Filters 1 and 2
 
-Checked against `core/src/param_table.cpp` and `shell-mpc/overlay/filter_ui.h`.
+The Filter tab shapes the sound with two filters and shows **one filter at a time**. Its sub-pages are Filter 1, Filter 2 and the note and velocity curve editors; the tab opens on the sub-page you used last. For gestures and Q-Links, see [Controls](controls.md).
 
-The Filter tab shows **one filter at a time**. Its sub-pages are Filter 1, Filter 2 and the note and velocity curve editors; the first page the tab opens depends on the sub-page you chose last.
+![The Filter page](../../screens/filter.jpg)
 
-**Header:**
+## Header
+
 - **Power** (Filter N On): Filter 1 is on by default, Filter 2 is off.
-- **Model**: 27 models: Analog, Dirty, Ladder, Digital, Diode, Formant, Comb, Phaser, Multi SVF, Slope, EQ 6 dB, Ring Mod, Sample Hold, Smear, French LP, Add Bass, Scream, New Wsp, DJ Mixer, Diffusor, EMS Ladder, PZ SVF, Normal, Multi Morph, Flanges, Misc, New.
-- **Style**: 12 styles, "Style A (12 dB)", "Style B (24 dB)" and so on up to "Style L".
+- **Model:** 27 models: Analog, Dirty, Ladder, Digital, Diode, Formant, Comb, Phaser, Multi SVF, Slope, EQ 6 dB, Ring Mod, Sample Hold, Smear, French LP, Add Bass, Scream, New Wsp, DJ Mixer, Diffusor, EMS Ladder, PZ SVF, Normal, Multi Morph, Flanges, Misc, New.
+- **Style:** 12 styles, from "Style A (12 dB)" and "Style B (24 dB)" up to "Style L".
 - **CLEAN** (LED switch): hidden for Comb and Formant.
-- **OUTPUT** (route button): Filter N Destination: Effects only (the default, shown as M), Direct Out, or None. The popup also offers BUS 1 and BUS 2.
+- **OUTPUT** (route button): Effects only (the default, shown as M), Direct Out or None.
 
-**Display.** The response curve the filter has: log frequency 20 Hz .. 20 kHz; the plot runs from +30 dB down to -48 dB, with gridlines at +24, 0, -24 and -48. It is drawn with the cutoff and resonance of the voice that sounded last, and it moves with the modulation. Drag the handle on the curve to change cutoff and resonance together; a bubble shows the values.
+## Display
 
-**Blocks.** Each block is one Q group.
+The filter's response curve on a log frequency axis from 20 Hz to 20 kHz; the plot runs from +30 dB down to -48 dB, with gridlines at +24, 0, -24 and -48. It is drawn with the cutoff and resonance of the voice that sounded last and moves with the modulation. Drag the handle on the curve to change cutoff and resonance together; a bubble shows the values.
+
+## Blocks
+
+Each block is one group of four controls. A control that does not apply to the current model is hidden, not dimmed.
 
 | Block | Control | Range and default |
 | :--- | :--- | :--- |
@@ -23,16 +28,15 @@ The Filter tab shows **one filter at a time**. Its sub-pages are Filter 1, Filte
 | | MIX | 0 .. 100 percent, default 100 |
 | TRACK | KEYTRACK | -100 .. +100 percent |
 | | ENV 1 | LED switch: Env 1 shapes the filter (default on) |
-| | VAR | 0 .. 100, default 50. With Formant this slot shows RESONANCE instead (30 .. 100, default 85); VAR is hidden there |
-| | COMB | 0 .. 84 semitones, default 42. Shown only when the model is Comb; hidden otherwise |
+| | VAR | 0 .. 100, default 50. With Formant this slot shows RESONANCE instead (30 .. 100, default 85) |
+| | COMB | 0 .. 84 semitones, default 42. Shown only with the Comb model |
 | OUT | BLEND | 0 .. 100 percent |
 | | ROUTING | Parallel, Series 1 to 2, Series 2 to 1 (one setting for both filters) |
-| | MODEL, STYLE | the model and style choices (above) |
+| | MODEL, STYLE | the model and style choices above |
 
-LEVEL (-60 .. +12 dB) and PAN (-100 .. +100 percent) of the filter are not edited on this page: they are on the Mixer. A control that does not apply to the current model is hidden, not dimmed.
+With the **Formant** model a FORMANT block appears: X and Y (0 .. 100), TRANSPOSE (-12 .. +12 semitones) and SPREAD (-100 .. +100).
 
-With the model **Formant** a FORMANT group appears with X and Y (0 .. 100), TRANSPOSE (-12 .. +12 semitones) and SPREAD (-100 .. +100). The formant pad has no picture yet.
+The filter's LEVEL (-60 .. +12 dB) and PAN (-100 .. +100 percent) are on the [Mixer](mixer.md).
 
-A long press on a knob opens its modulation page.
-
-To confirm on the device: what the combined F1+F2 curve shows on the display, and the exact labels of the note and velocity editors.
+See also: [Envelopes](envelopes.md) · [Modulation](modulation.md) · [FX](fx.md) (the FX Filter uses the same models) · [User manual](../README.md)
+</Content>

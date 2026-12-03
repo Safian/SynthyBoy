@@ -1,32 +1,26 @@
-# What it is, the first start, the screen
+# Introduction: first start and the screen
 
-Checked against `skin/TUI.json`, `shell-mpc/overlay/overlay_layout.h` and `docs/MPC.md`. Host menu paths are from the Akai manuals and are marked *to confirm*.
+SynthyBoy is a synthesizer plugin for Akai MPC hardware. This page shows what is inside, how to start it and how the screen is laid out.
 
 ## What it is
 
-SynthyBoy is a synthesizer plugin for Akai MPC hardware. It has three oscillator sections (A, B, C) that each play wavetables, a multisample instrument, a sample, grains or a spectrum, plus a sub-type and a noise generator. It also has two filters, six envelopes, ten LFOs and four random LFOs, eight macros, a 64-slot modulation matrix, 16 effects with three band splitters, and a master section with tuning, MPE and voice control. The plugin comes with 184 factory presets.
+- **Sound sources:** four oscillators (A to D), each playing a wavetable, a multisample instrument, a sample, grains or a spectrum, or a built-in Sub waveform; and a noise generator.
+- **Shaping:** two filters, six envelopes, ten LFOs and four random LFOs, eight macros and a 64-slot modulation matrix.
+- **Finishing:** 16 effects with three band splitters, and a master section with tuning, MPE and voice control.
+- **Content:** 184 factory presets ([Factory sounds](../factory-sounds.md)) plus wavetables, samples and impulse responses ([Factory content](../factory-content.md)).
 
-**One plugin, two hardware generations.** The plugin is built for the first generation of standalone MPC hardware (32-bit ARMv7, the MPC Key 61 and other 32-bit models) and for the second generation (64-bit AArch64, the MPC XL). Each release has two packages, one per architecture; the MPC loads the one that fits its hardware.
+**Two hardware generations.** Each release has two packages: `armv7` for the MPC Key 61 and other 32-bit models, and `aarch64` for the MPC XL. The MPC XL has more processing power, so it plays more voices and runs every effect; see [Quality and devices](../quality-and-devices.md). The Key 61 has four Q-Link knobs and the XL sixteen ([Controls](controls.md)), and only the XL has pressure-sensitive pads ([MPCe pads](../mpce-pads.md)).
 
-**Tested devices.** The plugin was developed and tried on the **MPC Key 61** (MPC OS 3.10.1.12) and on the **MPC XL** (MPC OS 3.10.1.12). It has not been tried on other MPC models. MPC OS 3.10.1 or later is required.
+**Tested devices.** SynthyBoy was developed on the **MPC Key 61** and the **MPC XL**, both with MPC OS 3.10.1.12. It has not been tried on other models. MPC OS 3.10.1 or later is required.
 
-**Where the two generations differ:**
-- Q-Link knobs: four knobs and a bank button on the Key 61; sixteen knobs on the XL ([Controls](controls.md)).
-- The Q-Link Status pop-up appears on the Key 61 only ([Limitations](support.md)).
-- Sound quality: 8 voices, at most 3 unison voices and five effects skipped on the Key 61; 16 voices, up to 16 unison voices and all effects on the XL ([Quality and devices](../quality-and-devices.md)).
-- Pads with pressure: XL only ([MPCe pads](../mpce-pads.md)).
-
-**The display layer is experimental.** The MPC does not let a plugin draw its own screens. SynthyBoy draws its pages on a separate display layer above the MPC's own picture. The MPC's header and tab bar stay the MPC's own. A firmware update, a host pop-up over the page or the MPC dimming its screen can make the plugin's picture disappear for a while. The sound is not affected.
+**The display layer is experimental.** The MPC does not let a plugin draw its own screens, so SynthyBoy draws its pages on a separate layer above the MPC's picture. The MPC's header and tab bar stay the MPC's own. A firmware update, a host pop-up over the page or the MPC dimming its screen can make the plugin's picture disappear for a while; the sound is not affected. See [Limitations](support.md).
 
 ## First start
 
-Install the plugin folder as described in [INSTALL.md](../INSTALL.md). Then:
-
-1. Make a plugin track and choose SynthyBoy as its plugin. *To confirm on the device: the exact menu path of the host's plugin list.*
-2. Choose a preset from the **PRESET** field of the plugin header. Program 0 is **Init**; the other 184 presets follow in the list.
-3. Open the plugin's pages: they appear in the area between the MPC's header and its tab bar (see below). If you see only a dark empty area, check [Troubleshooting](support.md).
-
-A project saved with an older version of the plugin keeps the old Q-Link map of its track until the plugin is inserted on the track again ([Limitations](support.md)).
+1. [Install](../INSTALL.md) the plugin folder.
+2. Make a plugin track and choose SynthyBoy as its plugin.
+3. Choose a preset in the **PRESET** field of the plugin header. Program 0 is **Init**; the 184 factory presets follow.
+4. Open the plugin's pages from the tab bar. They appear between the MPC's header and tab bar. If you see only a dark empty area, check [Troubleshooting](support.md#troubleshooting).
 
 ## The screen
 
@@ -34,11 +28,11 @@ The screen is 1280 x 800 pixels and touch sensitive.
 
 - **Header** (top): the track, the plugin and the PRESET field. Drawn by the MPC.
 - **Tab bar** (bottom): the MPC's function keys. Drawn by the MPC.
-- **Plugin area** (between them, 1280 x 628 pixels): drawn by SynthyBoy. All the pictures in this guide show this area.
+- **Plugin area** (between them, 1280 x 628 pixels): drawn by SynthyBoy. The pictures in this manual show this area.
 
-**Function keys and pages.** SynthyBoy has ten function keys, and each one opens one or more pages. Pressing a function key shows its first page; pressing it again steps to its next page (the dots under the key show how many there are). The table below follows the skin's key order.
+**Function keys and pages.** SynthyBoy has ten function keys, each opening one or more pages. Press a key to see its first page; press it again to step to the next one (the dots under the key show how many there are).
 
-| Function key | Pages (in stepping order) | Chapter |
+| Function key | Pages, in stepping order | Chapter |
 | :--- | :--- | :--- |
 | Play | Play, Macros | [Play and Macros](play-and-macros.md) |
 | Osc | Osc A, Osc B, Osc C, Osc D, Noise | [Oscillators](oscillators.md) |
@@ -51,6 +45,8 @@ The screen is 1280 x 800 pixels and touch sensitive.
 | Mod | Mod | [Mod matrix](mod-matrix.md) |
 | Master | Master, Tuning, Voice | [Master and voice control](master-and-voice.md) |
 
-There are **37 pages** in all. Each Envelope and LFO page is one envelope or LFO; a row of buttons on the page chooses which one. *To confirm on the device: the tab labels shown by the MPC's tab bar, which depend on its firmware.*
+That makes 37 pages. Each Envelope and LFO page shows one envelope or LFO; a row of buttons on the page chooses which one.
 
-**Plugin instances.** Up to 16 instances can draw their pages on the screen. Only the instance whose page is on screen is drawn; the picture follows the track you are looking at.
+Up to 16 plugin instances can draw their pages. Only the instance whose page is on screen is drawn, and the picture follows the track you are looking at.
+
+Next: [Controls](controls.md), then the chapters in the [manual index](../README.md).
