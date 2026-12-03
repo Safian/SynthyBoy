@@ -188,7 +188,7 @@ public:
                 updatePointMod (inst, nowMs);
             else if (nativeDetailView_ != nativeui::lfodetail::Hidden && pageTop_ == kPageList && listKind_ == ListKind::Editor)
                 syncEditorContent();
-            if (shapeDirty_ && ! editorContentExternal_)
+            if ((shapeDirty_ || shapeCommitPending_) && ! editorContentExternal_)
                 flushShape (inst, nowMs);
         }
         if (open)
@@ -430,7 +430,7 @@ public:
             gestureDown_ = false;
             gesture_ = Gesture::None;
             virtualUndoActive_ = false;
-            if (shapeDirty_ && ! editorContentExternal_)
+            if ((shapeDirty_ || shapeCommitPending_) && ! editorContentExternal_)
                 flushShape (inst, nowMs);   // the end of a gesture: the shape goes to the content at once
         }
         return true;
@@ -1080,7 +1080,7 @@ public:
     /** The LFO tab was left (page_view_base.h): a selected LFO or random LFO that is neither used nor edited (a `+` pick the user did not touch) falls back to the last used one (uibind::fallbackSelection). */
     void leftTab (IInstanceView& v)
     {
-        if (shapeDirty_ && ! editorContentExternal_)
+        if ((shapeDirty_ || shapeCommitPending_) && ! editorContentExternal_)
             flushShape (v, lastNowMs_);
         closeKeyboard (v);
         hideNativeTargets (v);
@@ -1451,6 +1451,7 @@ private:
         editor_.setActiveGroup (0);
         editor_.setStatus ("");
         shapeDirty_ = false;
+        shapeCommitPending_ = false;
         syncEditor (v);
         stack.openDetail (kPageEditor);
     }
@@ -1485,6 +1486,7 @@ private:
         editor_.canvas.state.gridY = gy;
         phaseBound_ = false;
         shapeDirty_ = false;
+        shapeCommitPending_ = false;
         editorContent_ = content_;
         editorContentExternal_ = false;
         editorSentValid_ = false;
@@ -1521,6 +1523,7 @@ private:
         {
             // Keep the in-progress picture, but never flush it into the newly arrived preset.
             shapeDirty_ = false;
+            shapeCommitPending_ = false;
             editorContent_ = content_;
             editorContentExternal_ = true;
             return;
@@ -1612,14 +1615,15 @@ private:
     /** Sends the model to the content state (the plugin applies it on its display thread). */
     void flushShape (IInstanceView& v, double nowMs)
     {
-        if (! shapeDirty_)
+        const bool final = ! editor_.canvas.capturing() && ! gestureDown_;
+        if (! shapeDirty_ && ! (final && shapeCommitPending_))
             return;
         shapeDirty_ = false;
+        shapeCommitPending_ = ! final;
         shapeSentMs_ = nowMs;
         editorSentModel_ = editor_.model;
         editorSentValid_ = true;
-        v.setLfoShape (lfoNum_, contentOf (lfoNum_, editor_.model, editor_.canvas.state.gridX, editor_.canvas.state.gridY),
-                       ! editor_.canvas.capturing());
+        v.setLfoShape (lfoNum_, contentOf (lfoNum_, editor_.model, editor_.canvas.state.gridX, editor_.canvas.state.gridY), final);
         if (editorShapeIdx_ != ui::lfo::kShapeCustom)
         {
             editorShapeIdx_ = ui::lfo::kShapeCustom;
@@ -1847,7 +1851,7 @@ private:
                     state = nativeEditorView (v, stack);
                 }
             }
-            if (shapeDirty_ && ! editorContentExternal_ && ! gestureDown_)
+            if ((shapeDirty_ || shapeCommitPending_) && ! editorContentExternal_ && ! gestureDown_)
                 flushShape (v, nowMs);
         }
         publishNativeEditor (v, state);
@@ -1870,7 +1874,7 @@ private:
         syncEditor (v);
         for (int id = 0; id < kVirtEditorCount; ++id)
             v.setQVirtual (id, virtualValue (id));
-        if (shapeDirty_ && (nowMs - shapeSentMs_ >= kShapeSendMs || ! gestureDown_))
+        if ((shapeDirty_ && nowMs - shapeSentMs_ >= kShapeSendMs) || ((shapeDirty_ || shapeCommitPending_) && ! gestureDown_))
             flushShape (v, nowMs);
     }
 
@@ -2728,7 +2732,7 @@ private:
             }
             state = nativeDetailView (v, stack);
         }
-        if (shapeDirty_ && ! editorContentExternal_ && ! gestureDown_ && nativeDetailView_ != n::Hidden)
+        if ((shapeDirty_ || shapeCommitPending_) && ! editorContentExternal_ && ! gestureDown_ && nativeDetailView_ != n::Hidden)
             flushShape (v, nowMs);
         publishNativeDetail (v, state);
     }
@@ -3308,7 +3312,7 @@ private:
     UiStack idle_;                       // an empty stack: the pages are read from it while another element's page is open
     std::vector<Item> items_;
     Gesture gesture_ = Gesture::None;
-    bool gestureDown_ = false, virtualUndoActive_ = false, configured_ = false, modsDirty_ = true, shapeDirty_ = false, editorContentExternal_ = false, editorSentValid_ = false, haveCurve_ = false, displayHot_ = false;
+    bool gestureDown_ = false, virtualUndoActive_ = false, configured_ = false, modsDirty_ = true, shapeDirty_ = false, shapeCommitPending_ = false, editorContentExternal_ = false, editorSentValid_ = false, haveCurve_ = false, displayHot_ = false;
     bool nativePage_ = false, nativeSmooth_ = false, editShown_ = false, keyActive_ = false, smoothOn_ = true;
     int nativeTargets_[nativeui::lfo::kCount] {};
     uint32_t nativeFields_ = 0;

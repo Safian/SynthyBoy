@@ -98,7 +98,7 @@ public:
         ui::ScalarCurveEditor::UsedBy u;
         scanUsedBy (v, source(), u);
         screen.setUsedBy (u);
-        if (! screen.canvas.capturing() && ! dirty_ && nowMs >= holdUntilMs_)
+        if (! screen.canvas.capturing() && ! dirty_ && ! commitPending_ && nowMs >= holdUntilMs_)
         {
             const std::shared_ptr<const synthyboy::StateContent> c = v.content();
             const std::vector<ui::scurve::Pt> pts = c ? ptsOf (which_ == 1 ? c->noteCurve : c->velocityCurve) : std::vector<ui::scurve::Pt> {};
@@ -134,15 +134,17 @@ public:
     {
         lastNowMs_ = nowMs;
         handle (screen.canvas.tick (nowMs), v, nowMs);
-        if (dirty_ && (nowMs - sentMs_ >= kSendMs || ! screen.canvas.capturing()))
-            flush (v, nowMs, ! screen.canvas.capturing());
+        const bool final = ! screen.canvas.capturing();
+        if ((dirty_ && nowMs - sentMs_ >= kSendMs) || ((dirty_ || commitPending_) && final))
+            flush (v, nowMs, final);
     }
-    bool dirty() const noexcept { return dirty_; }
+    bool dirty() const noexcept { return dirty_ || commitPending_; }
     void flush (IInstanceView& v, double nowMs, bool final = true)
     {
-        if (! dirty_)
+        if (! dirty_ && ! (final && commitPending_))
             return;
         dirty_ = false;
+        commitPending_ = ! final;
         sentMs_ = nowMs;
         holdUntilMs_ = nowMs + kHoldMs;
         v.setScalarCurve (which_, contentOf (screen.canvas.model), final);
@@ -220,7 +222,7 @@ public:
 
 private:
     int which_ = 0, legatoParam_ = -1, glideParam_ = -1;
-    bool dirty_ = false;
+    bool dirty_ = false, commitPending_ = false;
     double sentMs_ = -1.0e9, holdUntilMs_ = 0.0, lastNowMs_ = 0.0;
 };
 
