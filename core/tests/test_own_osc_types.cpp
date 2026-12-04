@@ -1542,6 +1542,7 @@ struct ExtCase
     bool noise, osc2, osc3;
     int block;
     bool secondNote;
+    float laterWarp1 = -1.0f;   // >= 0: osc1.warp.type from 0.1 s to 0.3 s (another external source), then warp1 again
 };
 
 struct ExtRun
@@ -1597,6 +1598,14 @@ ExtRun runExternal (const ExtCase& c, bool legacy)
             ev[ne++] = sbtest::noteOn (static_cast<int> (secondAt - pos), 64, 0.8f);
         if (offAt >= pos && offAt < pos + n)
             ev[ne++] = sbtest::noteOff (static_cast<int> (offAt - pos), 69);
+        if (c.laterWarp1 >= 0.0f)
+        {
+            const size_t awayAt = static_cast<size_t> (0.1 * kSr), backAt = static_cast<size_t> (0.3 * kSr);
+            if (awayAt >= pos && awayAt < pos + n)
+                set (*r.e, "osc1.warp.type", c.laterWarp1);
+            if (backAt >= pos && backAt < pos + n)
+                set (*r.e, "osc1.warp.type", c.warp1);
+        }
         r.e->process (ev, ne, run.out.l.data() + pos, run.out.r.data() + pos, static_cast<int> (n));
         pos += n;
     }
@@ -1633,6 +1642,31 @@ TEST (own_osc_spectral_external_spectra_are_computed_when_a_frame_reads_them)
         // the frames of `unison` voices of a note read at most `unison` of the four refresh points of a hop (a few more at a note start: its frames come at once)
         CHECK (lazy.spectra * 4u <= legacy.spectra * static_cast<uint64_t> (std::min (c.unison, 4)) + 4u * 16u);
         CHECK (lazy.spectra <= legacy.spectra);
+    }
+}
+
+// A source the warp no longer reads keeps its refresh point without a frame to read it: its ring goes on while nothing refreshes it, so the kept samples run out and the
+// spectrum is computed before the ring write that would lose them (LibOsc::render, "without room for them"). The warp moves from one source to another and back.
+TEST (own_osc_spectral_external_spectrum_of_a_source_left_behind_is_computed_before_its_ring_moves_on)
+{
+    const ExtCase cases[] = {
+        { "mask_osc2_to_noise_and_back_u1", 1, 93.0f, 100.0f, 0.0f, 0.0f, true, true, false, 64, false, 95.0f },
+        { "mask_osc2_to_noise_and_back_u1_block_37", 1, 93.0f, 100.0f, 0.0f, 0.0f, true, true, false, 37, false, 95.0f },
+        { "vocode_noise_to_osc2_and_back_u2", 2, 98.0f, 100.0f, 0.0f, 0.0f, true, true, false, 100, true, 96.0f },
+    };
+    for (const ExtCase& c : cases)
+    {
+        const uint64_t fallbackBefore = own::LibOsc::externalSpectraLeftBehindForTest();
+        const ExtRun legacy = runExternal (c, true), lazy = runExternal (c, false);
+        const uint64_t fallbacks = own::LibOsc::externalSpectraLeftBehindForTest() - fallbackBefore;
+        const bool same = legacy.out.l.size() == lazy.out.l.size() && std::memcmp (legacy.out.l.data(), lazy.out.l.data(), legacy.out.l.size() * sizeof (float)) == 0
+                          && std::memcmp (legacy.out.r.data(), lazy.out.r.data(), legacy.out.r.size() * sizeof (float)) == 0;
+        std::printf ("SPECEXT-LEFT-BEHIND %-40s: spectra at every refresh point %llu, when read %llu, of them before a ring write %llu, same bits %d\n", c.name,
+                     static_cast<unsigned long long> (legacy.spectra), static_cast<unsigned long long> (lazy.spectra), static_cast<unsigned long long> (fallbacks), same ? 1 : 0);
+        CHECK (same);
+        CHECK (sbtest::allFinite (lazy.out.l));
+        CHECK (rmsOfRange (lazy.out.l, 0, lazy.out.l.size()) > 0.005);
+        CHECK (fallbacks >= 1u);   // (the case reaches the branch)
     }
 }
 

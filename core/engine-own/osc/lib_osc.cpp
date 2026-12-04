@@ -100,6 +100,8 @@ void panLaw (float p, float& l, float& r) noexcept
 
 void LibOsc::setLegacyCachesForTest (bool on) noexcept { gLegacyCaches.store (on, std::memory_order_relaxed); }
 uint64_t LibOsc::externalSpectraForTest() noexcept { return gExternalSpectra.load (std::memory_order_relaxed); }
+std::atomic<uint64_t> gExternalSpectraLeftBehind { 0 };
+uint64_t LibOsc::externalSpectraLeftBehindForTest() noexcept { return gExternalSpectraLeftBehind.load (std::memory_order_relaxed); }
 
 /** The magnitude spectrum of external source `e` as of its refresh point: the Hann windowed 2048 samples the ring held then. The refresh point lies extSamples[e] samples
     back; the samples the ring has lost since are the kept ones (render ()), so the window is the one a transform at the refresh point itself would have read. */
@@ -1326,7 +1328,10 @@ void LibOsc::render (int t0, int n, float* L, float* R, const float* const* cros
                     // the samples this write replaces belong to the window of the spectrum that is not computed yet: they are kept; without room for them (a refresh point
                     // more than kExtKeep samples back: update () was not called in between) the spectrum is computed now
                     if (extSamples[e] + n > kExtKeep)
+                    {
+                        gExternalSpectraLeftBehind.fetch_add (1, std::memory_order_relaxed);
                         computeExternalSpectrum (e);
+                    }
                     else
                     {
                         float* keep = ring.data() + 3 * 2048 + e * kExtKeep + extSamples[e];

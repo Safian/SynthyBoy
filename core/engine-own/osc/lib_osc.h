@@ -99,6 +99,8 @@ public:
     /** Tests and measurements only (process wide): the number of external spectra (2048 point transforms of another oscillator or the noise for the Mask / Vocode warps of
         the Spectral type) computed since the start of the process. */
     static uint64_t externalSpectraForTest() noexcept;
+    /** Tests only: how many of them were computed before a ring write that had no room left to keep the samples (a source the warp left behind). */
+    static uint64_t externalSpectraLeftBehindForTest() noexcept;
 
     LibOsc();
     ~LibOsc();
