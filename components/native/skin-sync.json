@@ -181,7 +181,8 @@
         "build_skin_definitions"
       ],
       "target": "skin/defs_common.json",
-      "transform": "retitle_popups"
+      "transform": "retitle_popups",
+      "templates": "template_keys"
     },
     {
       "name": "active_text",

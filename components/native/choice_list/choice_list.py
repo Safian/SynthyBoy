@@ -10,6 +10,7 @@ header-derived parameter indices (`components.native.host_params.host_params`), 
 `WithName[<TITLE>]/Parameter 3871`) and retyped opener variants (`<opener>__<slug>`).
 """
 import copy
+import importlib.util
 import json
 import re
 import sys
@@ -38,6 +39,7 @@ except ImportError:
 COMPONENT_DIR = Path(__file__).resolve().parent
 IMG_DIR = COMPONENT_DIR / "img"
 TITLES = COMPONENT_DIR / "titles.json"
+TEMPLATES = COMPONENT_DIR / "templates.json"
 
 TRIGGER_KEY = "nativeListTrigger"
 ROW_KEY = "nativeListRow_426x62"
@@ -561,9 +563,36 @@ def resolve_title(table, enclosing, opener, instance):
     return False, None
 
 
-def retitle_popups(files):
-    """Generates the popups, the opener variants and retypes the instances. `files`: {file name: skin data (skin-format Obj)}; mutates it. Raises SystemExit
-    when an opener instance has no entry in titles.json."""
+def _skin_format():
+    """scripts/skin-format.py, the one module instance (the sync registers its own as `skin_format`: its `Obj` class is the one the skin data is made of)."""
+    module = sys.modules.get("skin_format")
+    if module is None:
+        spec = importlib.util.spec_from_file_location("skin_format", Path(_ROOT) / "scripts" / "skin-format.py")
+        module = importlib.util.module_from_spec(spec)
+        sys.modules["skin_format"] = module
+        spec.loader.exec_module(module)
+    return module
+
+
+def template_entries():
+    """[(key, file, after, value or None)] of the store (value None: made by a component builder)."""
+    entries = []
+    for entry in _get(_skin_format().loads(TEMPLATES.read_text(encoding="utf-8")), "templates"):
+        value = next((v for k, v in entry if k == "value"), None)
+        entries.append((_get(entry, "key"), _get(entry, "file"), _get(entry, "after"), value))
+    return entries
+
+
+def template_keys():
+    """The definition keys the sync must not write into the skin: the openers that only exist to be copied."""
+    return {key for key, _, _, _ in template_entries()}
+
+
+def retitle_popups(files, built=None):
+    """Generates the popups, the opener variants and retypes the instances. `files`: {file name: skin data (skin-format Obj)}; mutates it. `built`: the
+    definitions of every component builder ({key: Obj}), the source of the templates the builders make. The openers that exist only to be copied (the
+    template store, templates.json) are not in `files`: their copies are inserted after the live definition each template follows. Raises SystemExit
+    when an opener instance has no entry in titles.json, or when a template is instantiated directly (it belongs into the skin then)."""
     from components.native.host_params.host_params import parameter
 
     popup_handle = parameter("kChoiceListOpen")
@@ -572,11 +601,28 @@ def retitle_popups(files):
     if problems:
         raise SystemExit("choice_list: titles.json: " + "; ".join(problems))
 
+    Obj = _skin_format().Obj
+    templates = {}
+    template_order = []
+    for key, file_name, after, value in template_entries():
+        if value is None:
+            if built is None or key not in built:
+                raise SystemExit(f"choice_list: template {key} is marked builder but no component builder makes it")
+            value = copy.deepcopy(built[key])
+        if file_name not in files:
+            raise SystemExit(f"choice_list: template {key}: the skin file {file_name} does not exist")
+        templates[key] = (file_name, after, Obj([("key", key), ("value", value)]))
+        template_order.append(key)
+
     where = {}
     for name, data in files.items():
         if "componentDefinitions" in dict(data):
             for item in _definitions(data):
                 where[_get(item, "key")] = name
+    for key, (file_name, _, _) in templates.items():
+        if key in where:
+            raise SystemExit(f"choice_list: {key} is a template and also a skin definition")
+        where[key] = file_name
     generated = {
         key
         for key in where
@@ -601,6 +647,8 @@ def retitle_popups(files):
             if key == BASE_POPUP:
                 popup_template = _get(item, "value")
         items[:] = kept
+    for key, (file_name, _, item) in templates.items():
+        definitions[key] = (file_name, item)
     if popup_template is None:
         raise SystemExit(f"choice_list: the base popup {BASE_POPUP} is missing")
 
@@ -609,6 +657,9 @@ def retitle_popups(files):
         for key, (_, item) in definitions.items()
         if any(dict(action).get("additionalData") == BASE_POPUP for action in _show_overlay_actions(_get(item, "value")))
     }
+    for key in templates:
+        if key not in openers:
+            raise SystemExit(f"choice_list: template {key} is not an opener of {BASE_POPUP}")
 
     needed = {}
     missing = []
@@ -624,6 +675,9 @@ def retitle_popups(files):
                 missing.append(f"{enclosing}: {dict(_get(instance, 'componentData')).get('name')!r} ({opener}, Data {_data_remap(instance)})")
                 return
             if title is None:
+                if opener in templates:
+                    missing.append(f"{enclosing}: {dict(_get(instance, 'componentData')).get('name')!r} uses the template {opener} directly (a template without a title belongs into the skin)")
+                    return
                 _set_type(instance, opener)
                 return
             variant = f"{opener}{VARIANT_SEPARATOR}{slug_of(title)}"
@@ -639,8 +693,13 @@ def retitle_popups(files):
                     _walk(_get(item, "value"), retype(_get(item, "key")))
             else:
                 _walk(value, retype("top"))
+    for key, (_, _, item) in templates.items():
+        _walk(_get(item, "value"), retype(key))
     if missing:
         raise SystemExit("choice_list: no title entry in titles.json (slots by Data handle, openers by definition) for:\n  " + "\n  ".join(missing))
+    unused = [key for key in template_order if not any(opener == key for opener, _ in needed)]
+    if unused:
+        raise SystemExit("choice_list: templates without a live copy (delete them from templates.json): " + ", ".join(unused))
 
     titles = sorted({title for _, title in needed})
     popups = {}
@@ -660,24 +719,38 @@ def retitle_popups(files):
         if retargeted != 1:
             raise SystemExit(f"choice_list: {BASE_POPUP} binds {popup_handle} {retargeted} times, expected the MenuOverlay once")
         popups[title] = [("key", f"{POPUP_PREFIX}{slug_of(title)}"), ("value", popup)]
-    popup_file, _ = definitions[BASE_POPUP]
-    items = _definitions(files[popup_file])
-    at = next(i for i, item in enumerate(items) if _get(item, "key") == BASE_POPUP) + 1
-    items[at:at] = [type(items[0])(popups[title]) for title in titles]
 
-    for opener in sorted({o for o, _ in needed}):
-        file_name, _ = definitions[opener]
+    # Where the copies go: after the definition they were cloned from; a template is not in the skin, so its copies follow the live definition it followed
+    # (`after`) and the copies already placed there, in the order of the store.
+    placed = {}
+
+    def insert(file_name, after, new_items):
         items = _definitions(files[file_name])
-        at = next(i for i, item in enumerate(items) if _get(item, "key") == opener) + 1
-        variants = []
+        at = 0 if after is None else next(i for i, item in enumerate(items) if _get(item, "key") == after) + 1
+        at += placed.get((file_name, after), 0)
+        items[at:at] = new_items
+        placed[(file_name, after)] = placed.get((file_name, after), 0) + len(new_items)
+
+    popup_file, _ = definitions[BASE_POPUP]
+    any_item = _definitions(files[popup_file])[0]
+    insert(popup_file, BASE_POPUP, [type(any_item)(popups[title]) for title in titles])
+
+    def copies(opener):
+        out = []
         for (base, title), variant in sorted(needed.items(), key=lambda pair: pair[1]):
             if base != opener:
                 continue
             definition = copy.deepcopy(_get(definitions[opener][1], "value"))
             for action in _show_overlay_actions(definition):
                 _put(action, "additionalData", f"{POPUP_PREFIX}{slug_of(title)}")
-            variants.append(type(items[0])([("key", variant), ("value", definition)]))
-        items[at:at] = variants
+            out.append(type(any_item)([("key", variant), ("value", definition)]))
+        return out
+
+    for opener in sorted({o for o, _ in needed} - set(templates)):
+        insert(definitions[opener][0], opener, copies(opener))
+    for key in template_order:
+        file_name, after, _ = templates[key]
+        insert(file_name, after, copies(key))
 
 
 if __name__ == "__main__":

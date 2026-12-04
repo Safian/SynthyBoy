@@ -563,14 +563,12 @@ def check_alias_rules(page, findings, sources=None, *, as_error=False):
         )
 
 
-VARIANT_SEPARATOR = "__"   # components/native/choice_list: <opener>__<slug> is the per-title copy of the opener definition <opener>
 
 
 def find_unreachable(page, skins):
     """(unreachable definition keys, unreferenced skin pictures). A definition is reached when a string equal to its key (a `type`, a Show Overlay
-    `additionalData`, ...) occurs outside the definitions (the tabs) or inside a reached definition; an opener template `<key>` is reached through its generated
-    per-title copies `<key>__<slug>` (the choice_list transform clones the skin's template, so the template has to stay while a copy is live). A picture is
-    referenced when a `*.png` string occurs outside the definitions or inside a reached definition."""
+    `additionalData`, ...) occurs outside the definitions (the tabs) or inside a reached definition, with no exemption (the openers that exist only to be
+    copied live in components/native/choice_list/templates.json, not in the skin). A picture is referenced when a `*.png` string occurs outside the definitions or inside a reached definition."""
     definitions = {d["key"]: d["value"] for d in page["componentDefinitions"]["localComponentDefinitions"]}
     roots = [value for key, value in page.items() if key != "componentDefinitions"]
     reached, pictures, queue = set(), set(), []
@@ -586,15 +584,8 @@ def find_unreachable(page, skins):
 
     for root in roots:
         scan(root)
-    while True:
-        while queue:
-            scan(definitions[queue.pop()])
-        templates = {key.rpartition(VARIANT_SEPARATOR)[0] for key in reached if VARIANT_SEPARATOR in key} - reached
-        for key in templates & set(definitions):
-            reached.add(key)
-            queue.append(key)
-        if not queue:
-            break
+    while queue:
+        scan(definitions[queue.pop()])
     files = {path.name for path in Path(skins).glob("*.png")}
     return sorted(set(definitions) - reached), sorted(files - pictures)
 

@@ -42,6 +42,10 @@ def _definitions():
     for path in sorted(SKIN.glob("defs_*.json")):
         for entry in json.loads(path.read_text(encoding="utf-8"))["componentDefinitions"]["localComponentDefinitions"]:
             out[entry["key"]] = entry["value"]
+    # the openers that only exist to be copied (components/native/choice_list/templates.json) are not in the skin: their per-title copies are
+    for entry in json.loads((ROOT / "components/native/choice_list/templates.json").read_text(encoding="utf-8"))["templates"]:
+        if "value" in entry:
+            out.setdefault(entry["key"], entry["value"])
     return out
 
 
