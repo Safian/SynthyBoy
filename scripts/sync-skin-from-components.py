@@ -13,6 +13,7 @@ choice_list (one popup per title, the openers retyped). Only the registered keys
 dumped with skin-format.py's own formatter, so every other byte stays. Instances placed by hand inside larger definitions are only checked.
 """
 import argparse
+import copy
 import difflib
 import importlib
 import importlib.util
@@ -57,7 +58,7 @@ def text_of(value, indent=0):
 
 
 def load_skin(path):
-    return json.loads(Path(path).read_text(encoding="utf-8"), object_pairs_hook=lambda pairs: Obj(tuple(p) for p in pairs))
+    return FORMAT.loads(Path(path).read_text(encoding="utf-8"))
 
 
 def get(obj, key):
@@ -131,36 +132,45 @@ def same_pixels(left, right):
     return a.size == b.size and a.tobytes() == b.tobytes()
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--check", action="store_true", help="write nothing; exit 1 with a diff if skin/ differs from the generator output")
-    parser.add_argument("--skin-dir", default=str(ROOT / "skin"), help="skin directory (default: the repo's skin/)")
-    args = parser.parse_args()
-    skin_dir = Path(args.skin_dir)
-    registry = json.loads(REGISTRY.read_text(encoding="utf-8"))
-    problems, targets, wrote = [], {}, []
-    with tempfile.TemporaryDirectory() as tmp:
+_GENERATED = {}
+
+
+def generated(registry, tmp):
+    """[(entry, module, built definitions, picture directory)] of every component with builders. The generator output does not depend on skin/, so one process
+    generates it once (the tests call `run` for many mutated skin copies); `tmp` keeps the pictures."""
+    if "components" not in _GENERATED:
+        result = []
         for entry in registry["components"]:
             out = Path(tmp) / entry["name"]
             out.mkdir()
-            if not entry.get("builders"):
+            if entry.get("builders"):
+                module, built = build(entry, out)
+                result.append((entry, module, built, out))
+        _GENERATED["components"] = result
+    return _GENERATED["components"]
+
+
+def run(skin_dir, check, tmp):
+    """Sync (or, with `check`, only compare) `skin_dir` with the generator output; returns (exit code, stdout text, stderr text)."""
+    skin_dir = Path(skin_dir)
+    registry = json.loads(REGISTRY.read_text(encoding="utf-8"))
+    problems, targets, wrote = [], {}, []
+    for entry, module, built, out in generated(registry, tmp):
+        target = skin_dir / Path(entry["target"]).name
+        if target not in targets:
+            targets[target] = (target.read_text(encoding="utf-8"), load_skin(target))
+        data = targets[target][1]
+        apply_definitions(data, copy.deepcopy(built))
+        problems += check_instances(entry, module, data, skin_dir)
+        for image in sorted(out.glob("*.png")):
+            current = skin_dir / image.name
+            if current.exists() and same_pixels(image, current):
                 continue
-            module, built = build(entry, out)
-            target = skin_dir / Path(entry["target"]).name
-            if target not in targets:
-                targets[target] = (target.read_text(encoding="utf-8"), load_skin(target))
-            data = targets[target][1]
-            apply_definitions(data, built)
-            problems += check_instances(entry, module, data, skin_dir)
-            for image in sorted(out.glob("*.png")):
-                current = skin_dir / image.name
-                if current.exists() and same_pixels(image, current):
-                    continue
-                if args.check:
-                    problems.append(f"{entry['name']}: picture {image.name} {'differs from' if current.exists() else 'is missing in'} {skin_dir}\n")
-                else:
-                    shutil.copyfile(image, current)
-                    wrote.append(image.name)
+            if check:
+                problems.append(f"{entry['name']}: picture {image.name} {'differs from' if current.exists() else 'is missing in'} {skin_dir}\n")
+            else:
+                shutil.copyfile(image, current)
+                wrote.append(image.name)
     for entry in registry["components"]:
         if "transform" not in entry:
             continue
@@ -172,21 +182,29 @@ def main():
         after = text_of(data) + "\n"
         if after == before:
             continue
-        if args.check:
+        if check:
             problems.insert(0, "".join(difflib.unified_diff(before.splitlines(True), after.splitlines(True), f"{target.name} (skin)", f"{target.name} (generated)")))
         else:
             target.write_text(after, encoding="utf-8")
             FORMAT.format_file(target)
             wrote.append(target.name)
-    if args.check:
+    if check:
         if problems:
-            sys.stdout.write("\n".join(problems))
-            print("sync-skin: skin differs from the component generators; run python3 scripts/sync-skin-from-components.py", file=sys.stderr)
-            return 1
-        print("sync-skin: skin matches the generators")
-        return 0
-    print("sync-skin: wrote " + (", ".join(wrote) if wrote else "nothing (already in sync)"))
-    return 0
+            return 1, "\n".join(problems), "sync-skin: skin differs from the component generators; run python3 scripts/sync-skin-from-components.py\n"
+        return 0, "sync-skin: skin matches the generators\n", ""
+    return 0, "sync-skin: wrote " + (", ".join(wrote) if wrote else "nothing (already in sync)") + "\n", ""
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--check", action="store_true", help="write nothing; exit 1 with a diff if skin/ differs from the generator output")
+    parser.add_argument("--skin-dir", default=str(ROOT / "skin"), help="skin directory (default: the repo's skin/)")
+    args = parser.parse_args()
+    with tempfile.TemporaryDirectory() as tmp:
+        code, out, err = run(args.skin_dir, args.check, tmp)
+    sys.stdout.write(out)
+    sys.stderr.write(err)
+    return code
 
 
 if __name__ == "__main__":

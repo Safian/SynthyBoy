@@ -201,7 +201,7 @@ Tests of 2 s or more (seconds; "alone, full" is the time of the coverage as it w
 
 ### Tests that fail on this machine (not caused by the load, not changed by the split)
 
-- `synthyboy_test_release_scripts`: see TODO.md T-230 (skin_sync), the one entry that still carries `known_failing`.
+- `synthyboy_py_skin_sync` (`scripts/sync-skin-from-components.py --check`: skin/ equals what `components/` generate): label `slow`, about 32 s alone (24 cases, each compares a mutated copy of skin/ with the generator output, which is generated once per process; the plain command takes about 1.3 s with a warm probe cache, about 6 s on the first run after a header change). It runs in the full run before a push and in the CI Python step, not in `--preset quick`; run it after every change of a registered component (`components/native/skin-sync.json`) or of `components/sizes.json` / `colors.json`.
 - `synthyboy_test_fxopt_reverb_vintage` fails 3 of 3 runs alone on this VM: `vintage cpu ratio live / reference 0.875 .. 0.880 (model 0.65 ARM, 0.72 x86; limit 0.85)`.
   It is not a flaky test on this machine but a ratio the Xeon does not reach; the limit was not touched. It passed in the owner's runs on other x86 machines.
 

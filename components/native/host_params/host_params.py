@@ -16,6 +16,8 @@ requested constants. A component that needs a handle asks `parameter("kTextEditC
     native_ui_base()                     -> 2687
 """
 import functools
+import hashlib
+import json
 import subprocess
 import tempfile
 from pathlib import Path
@@ -35,9 +37,40 @@ int main() {{
 """
 
 
+_INCLUDE_DIRS = ("shell-mpc", "core/include", "core/filters-extra/include")
+
+
+def _header_digest():
+    """A digest of every header the probe can include (the three -I directories) and of this probe's source text: the key of the on-disk cache."""
+    digest = hashlib.sha256(_PROBE.encode())
+    for directory in _INCLUDE_DIRS:
+        for path in sorted((ROOT / directory).rglob("*.h*")):
+            digest.update(str(path.relative_to(ROOT)).encode())
+            digest.update(path.read_bytes())
+    return digest
+
+
 @functools.lru_cache(maxsize=None)
 def _values(expressions):
-    """{expression: int} for C++ constant expressions (`nativeui::` names are unqualified offsets, `hostmap::` ones the host blocks)."""
+    """{expression: int} for C++ constant expressions (`nativeui::` names are unqualified offsets, `hostmap::` ones the host blocks).
+    One probe compile (about 0.3 s) per distinct expression list and header content: the answer is kept in the temp directory under the digest of the headers, so
+    a later process (the sync `--check` runs about 13 of these lists) reads it instead of compiling; a changed header changes the digest."""
+    key = _header_digest()
+    key.update(json.dumps(expressions).encode())
+    cache = Path(tempfile.gettempdir()) / f"synthyboy-host-params-{key.hexdigest()[:32]}.json"
+    try:
+        return dict(zip(expressions, json.loads(cache.read_text(encoding="utf-8"))))
+    except (OSError, ValueError):
+        pass
+    values = _compile_values(expressions)
+    try:
+        cache.write_text(json.dumps([values[e] for e in expressions]), encoding="utf-8")
+    except OSError:
+        pass
+    return values
+
+
+def _compile_values(expressions):
     body = "\n".join(f'std::printf("%d\\n", (int)({expression}));' for expression in expressions)
     with tempfile.TemporaryDirectory() as tmp:
         source, exe = Path(tmp) / "probe.cpp", Path(tmp) / "probe"

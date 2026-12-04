@@ -30,6 +30,10 @@ NAME_RECT = tuple(_style_size('macro_card.name_rect'))
 NAME_HIT_RECT = tuple(_style_size('macro_card.name_hit_rect'))
 VALUE_RECT = tuple(_style_size('macro_card.value_rect'))
 TARGET_RECT = tuple(_style_size('macro_card.target_rect'))
+# The card as the skin places it (152 x 360 on the Macros page, T-054 c16081d9a): the dial 24 px down, the target button 232 px down and 104 high. DIAL_RECT /
+# TARGET_RECT above are the 152 x 238 preview layout of render_macro_card.
+SKIN_DIAL_RECT = tuple(_style_size('macro_card.skin_dial_rect'))
+SKIN_TARGET_RECT = tuple(_style_size('macro_card.skin_target_rect'))
 SUB_DIAL_SIZE = KNOB_RECT[2]
 DEFAULT_MACRO_DIAL_RECTS = {
     "focus": DIAL_RECT,
@@ -75,16 +79,17 @@ def build_macro_card_definition(skins_dir, action_text="NO TARGET", *, level_typ
         "level",
         level_type,
         {"version": 1, "handleName": "Data"},
-        DIAL_RECT,
+        SKIN_DIAL_RECT,
     )
     target = action_button(
         SimpleNamespace(skins_dir=Path(skins_dir)),
         "target",
-        TARGET_RECT,
+        TARGET_RECT,   # the face picture keeps the 144 x 56 button size ...
         "Target",
         text=action_text,
         width=None,
     )
+    target["bounds"]["bounds"] = " ".join(map(str, SKIN_TARGET_RECT))   # ... while the skin card gives the button the 104 px tall hit area
     background = {"version": 1, "colour": _style_argb("ink.black", 0), "image": ""}
     return {
         "version": 2,
@@ -288,6 +293,8 @@ __all__ = [
     "NAME_HIT_RECT",
     "VALUE_RECT",
     "TARGET_RECT",
+    "SKIN_DIAL_RECT",
+    "SKIN_TARGET_RECT",
     "SUB_DIAL_SIZE",
     "DEFAULT_MACRO_DIAL_RECTS",
     "FONT_FILE",

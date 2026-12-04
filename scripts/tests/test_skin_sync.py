@@ -1,6 +1,7 @@
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """scripts/sync-skin-from-components.py --check: the skin equals the generator output; a changed skin copy fails."""
+import importlib.util
 from pathlib import Path
 import shutil
 import subprocess
@@ -12,8 +13,23 @@ REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 SCRIPT = REPO_ROOT / "scripts/sync-skin-from-components.py"
 
 
+_SYNC = {}
+
+
 def run(*args):
-    return subprocess.run([sys.executable, str(SCRIPT), "--check", *args], capture_output=True, text=True, cwd=REPO_ROOT)
+    """`--check` of the script. With `--skin-dir <dir>` in-process: the generator output does not depend on the skin, so it is generated once for the whole file
+    (about 1 s) and compared with each mutated copy; without arguments the real command line runs once (test_repo_skin_is_clean)."""
+    if not args:
+        return subprocess.run([sys.executable, str(SCRIPT), "--check"], capture_output=True, text=True, cwd=REPO_ROOT)
+    assert args[0] == "--skin-dir" and len(args) == 2, args
+    if "module" not in _SYNC:
+        sys.path[:0] = [str(REPO_ROOT), str(REPO_ROOT / "scripts")]
+        spec = importlib.util.spec_from_file_location("sync_skin_from_components", SCRIPT)
+        _SYNC["module"] = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(_SYNC["module"])
+        _SYNC["tmp"] = tempfile.TemporaryDirectory()
+    code, out, err = _SYNC["module"].run(args[1], True, _SYNC["tmp"].name)
+    return subprocess.CompletedProcess(args, code, out, err)
 
 
 class TestSkinSync(unittest.TestCase):
@@ -28,6 +44,20 @@ class TestSkinSync(unittest.TestCase):
     def test_repo_skin_is_clean(self):
         result = run()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_skin_format_keeps_string_tokens_verbatim(self):
+        """skin-format.py writes strings back as read: a raw U+2713, \\" , \\\\, \\/ and \\u2713 inside strings round-trip byte-identical (the skin is ASCII on purpose)."""
+        spec = importlib.util.spec_from_file_location("skin_format", REPO_ROOT / "scripts/skin-format.py")
+        fmt = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(fmt)
+        text = '{\n "k\\u2713": [\n  "a \u2713 \\" \\\\ \\/ \\u2713",\n  "b"\n ],\n "n": 1.0\n}\n'
+        path = Path(self.tmp.name) / "sample.json"
+        path.write_bytes(text.encode("utf-8"))
+        fmt.format_file(path)
+        self.assertEqual(path.read_bytes(), text.encode("utf-8"))
+        out = []
+        fmt.dump(fmt.loads(text), 0, out)
+        self.assertEqual("".join(out) + "\n", text)
 
     def test_changed_definition_fails(self):
         target = self.skin / "defs_fx.json"
@@ -62,7 +92,7 @@ class TestSkinSync(unittest.TestCase):
 
     def test_mod_row_definition_is_generated(self):
         text = (self.skin / "defs_mod.json").read_text(encoding="utf-8")
-        self.assertIn('"key": "modRow"', text)
+        self.assertIn('"key": "modNativeRowNormal"', text)
         self.assertIn('"key": "modNative_action_76x56"', text)
 
     def test_changed_mod_row_definition_fails(self):
@@ -136,13 +166,13 @@ class TestSkinSync(unittest.TestCase):
             self.assertIn("generated", result.stdout)
 
     def test_level_definitions_are_generated(self):
-        for name, key in (("defs_common.json", "compactNativeDial"), ("defs_common.json", "NativeActive compactNativeRiseDial"),
+        for name, key in (("defs_play.json", "compactNativeDial56"), ("defs_play.json", "NativeActive playOscLevel56"),
                           ("defs_play.json", "compactNativeSmoothReadout56"), ("defs_osc.json", "NativeInactive oscNativeDialBelow_pan"),
                           ("defs_voice.json", "voiceNativeStepLevel")):
             self.assertIn(f'"key": "{key}"', (self.skin / name).read_text(encoding="utf-8"))
 
     def test_changed_level_definition_fails(self):
-        for name, key in (("defs_common.json", "compactNativeDial"), ("defs_play.json", "compactNativeSmoothWithIndicator56"),
+        for name, key in (("defs_play.json", "compactNativeDial56"), ("defs_play.json", "compactNativeSmoothWithIndicator56"),
                           ("defs_osc.json", "oscNativeDialBelow_level"), ("defs_voice.json", "voiceNativeStepLevel")):
             skin = Path(self.tmp.name) / key.replace(" ", "_")
             shutil.copytree(self.skin, skin)

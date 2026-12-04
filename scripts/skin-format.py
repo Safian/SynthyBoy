@@ -5,12 +5,46 @@ Why: with one element per line git merges edits of different screens (tabs) with
     python3 scripts/skin-format.py [path ...]        # default: every skin/*.json
 """
 import json
+import json.decoder
+import json.scanner
 import sys
 from pathlib import Path
 
 
 class Obj(list):
     """A JSON object as a list of (key, value) pairs: keeps duplicate keys and order."""
+
+
+class Raw(str):
+    """A JSON string that remembers its source token (quotes and escapes as read: `\\u2713`, `\\/`, a raw UTF-8 character), so a rewrite writes it back verbatim."""
+    raw = ""
+
+
+_SCANSTRING = json.decoder.scanstring
+
+
+def _parse_string(text, end, strict=True):
+    value, new_end = _SCANSTRING(text, end, strict)
+    result = Raw(value)
+    result.raw = '"' + text[end:new_end]
+    return result, new_end
+
+
+def loads(text):
+    """json.loads into Obj / list / Raw strings / numbers (objects as ordered pair lists, strings keeping their token)."""
+    decoder = json.JSONDecoder(object_pairs_hook=lambda pairs: Obj(tuple(pair) for pair in pairs))
+    decoder.parse_string = _parse_string
+    decoder.scan_once = json.scanner.py_make_scanner(decoder)
+    # object keys are read by json.decoder.scanstring itself, not by decoder.parse_string: swap it for the duration of the parse
+    saved, json.decoder.scanstring = json.decoder.scanstring, lambda text, end, strict=True: _parse_string(text, end, strict)
+    try:
+        return decoder.decode(text)
+    finally:
+        json.decoder.scanstring = saved
+
+
+def _string(value):
+    return value.raw if isinstance(value, Raw) else json.dumps(value, ensure_ascii=False)
 
 
 def dump(o, ind, out):
@@ -21,7 +55,7 @@ def dump(o, ind, out):
             return
         out.append('{\n')
         for i, (k, v) in enumerate(o):
-            out.append(pad + ' ' + json.dumps(k, ensure_ascii=False) + ': ')
+            out.append(pad + ' ' + _string(k) + ': ')
             dump(v, ind + 1, out)
             out.append(',\n' if i < len(o) - 1 else '\n')
         out.append(pad + '}')
@@ -36,7 +70,7 @@ def dump(o, ind, out):
             out.append(',\n' if i < len(o) - 1 else '\n')
         out.append(pad + ']')
     else:
-        out.append(json.dumps(o, ensure_ascii=False))
+        out.append(_string(o))
 
 
 def strip(text):
@@ -60,7 +94,7 @@ def strip(text):
 
 def format_file(path):
     raw = path.read_text(encoding='utf-8')
-    data = json.loads(raw, object_pairs_hook=lambda p: Obj(tuple(x) for x in p))
+    data = loads(raw)
     out = []
     dump(data, 0, out)
     text = ''.join(out) + '\n'
