@@ -72,13 +72,13 @@
 #include "thread_policy.h"
 #include "synthyboy/readout.h"
 
-// Pad pressure to Filter 1 cutoff (docs/MPC.md "Pad pressure"). Two automatable parameters "Pad Pressure" and "Pad Pressure Amount"
-// after the display parameters (the last two of the list; only the overlay build's "Overlay Instance" comes after them), saved in the state chunk (pad_pressure.h). The own engine does the work (setOwnPadPressureToCutoff).
+// Pad pressure to Filter 1 cutoff. Two automatable parameters "Pad Pressure" and "Pad Pressure Amount"
+// after the four LFO cursors (host_param_map.h), saved in the state chunk (pad_pressure.h). The own engine does the work (setOwnPadPressureToCutoff).
 #include "pad_pressure.h"
 
-// Make-up gain of the output stage in dB (docs/MPC.md "Output level"): synthyboy::kMakeupGainDb (core/include/synthyboy/output_stage.h, the one value of every shell) . The look-ahead peak limiter behind it is the plugin setting LIMIT (the environment variable SYNTHYBOY_MPC_OUTPUT_LIMITER forces it for tests).
+// Make-up gain of the output stage in dB: synthyboy::kMakeupGainDb (core/include/synthyboy/output_stage.h, the one value of every shell) . The look-ahead peak limiter behind it is the plugin setting LIMIT (the environment variable SYNTHYBOY_MPC_OUTPUT_LIMITER forces it for tests).
 
-// Live pictures on a free display plane (docs/MPC.md "Overlay (experimental)"). The overlay is always part of the plugin. The module itself is shell-mpc/overlay/; the shell only tells it when an
+// Live pictures on a free display plane (docs/MPC.md "Overlay and display", docs/dsp-knowledge/mpc-display.md). The overlay is always part of the plugin. The module itself is shell-mpc/overlay/; the shell only tells it when an
 // instance exists (attach / detach) and answers its two questions (a parameter value, the live cutoff and resonance of filter 1). Needs a skin made with the overlay layout.
 namespace nativeui = synthyboy_mpc::nativeui;
 #include "kit/q_targets.h"
@@ -236,7 +236,7 @@ struct PluginInstance
         noProgram = on;
         noProgramName = on ? name : std::string();
     }
-    // The program name the host reads never carries a "modified" mark (removed by design, docs/MPC.md "Q proxies"). The host drops its own "*" when it is told to read the program name again
+    // The program name the host reads never carries a "modified" mark (removed by design; docs/dsp-knowledge/skin-host-behaviour.md, the program-change path). The host drops its own "*" when it is told to read the program name again
     // (audioMasterUpdateDisplay): programNameRefreshDue is set by a chunk restore, and the display thread tells the host once.
     std::atomic<bool> programNameRefreshDue { false };
 
@@ -1363,7 +1363,7 @@ struct PluginInstance
         notifyContentUndoHost (e, commitRev);
     }
 
-    // ---- the names of the macros (archived-doc): the Macros page posts a rename, the display thread puts it into the content (under `contentMutex`, the engine does not need it), publishes the overlay's
+    // ---- the names of the macros: the Macros page posts a rename, the display thread puts it into the content (under `contentMutex`, the engine does not need it), publishes the overlay's
     // copy and tells the host the names of the Q proxies changed (audioMasterUpdateDisplay). A load of a program, preset or chunk that brings other names sets macroNamesDue in applyState: the host is told too.
     synthyboy_mpc::MacroNameQueue macroNameQueue;
     std::atomic<bool> macroNamesDue { false };
@@ -1627,7 +1627,7 @@ struct PluginInstance
     }
     bool overlayAttached = false;
 
-    // ---- the Play page (play_params.h, docs/MPC.md "Play selectors and proxies"): three selectors (saved in the chunk) and 24 proxy parameters (the real parameter of the selected instance) ----
+    // ---- the Play page (play_params.h, docs/MPC.md "Play selectors and proxies" (as of ef9bcb8d0)): three selectors (saved in the chunk) and 24 proxy parameters (the real parameter of the selected instance) ----
     std::atomic<int> playSel[synthyboy_mpc::play::kGroups] { { 1 }, { 1 }, { 1 } };
     std::atomic<uint64_t> playOscSelectionRev {};
     /** The chunk-only view state of the merged tabs (tab_view.h "mpcTabView": rnd, waveView): no host parameter. effSetChunk restores it (a chunk without it gives 0), effSetProgram leaves it. */
@@ -1643,7 +1643,7 @@ struct PluginInstance
     int playLastTarget[synthyboy_mpc::play::kProxies] {};                                               // display thread only
     bool playLastValid = false;                                                                         // display thread only
 
-    // The restore window (docs/MPC.md "Project save and reload"): from a successful effSetChunk until the first host write to a real parameter that is not an echo, a program that is really loaded (the protected re-selection of the saved program does not end it), or kRestoreWindowMs. The host may
+    // The restore window (docs/MPC.md "Project save and reload" (as of ef9bcb8d0)): from a successful effSetChunk until the first host write to a real parameter that is not an echo, a program that is really loaded (the protected re-selection of the saved program does not end it), or kRestoreWindowMs. The host may
     // write every parameter back after it restored the chunk (values the plugin reported when the project was saved): in the window a write to a real parameter that equals what the plugin reports
     // is an echo (changes nothing, disarms nothing, even when the float round trip differs in the last bit), and a write to a selector or a Play proxy is ignored (the chunk is the authority for
     // the selectors, and a proxy write could only land on an instance other than the one it was saved for).
@@ -1756,7 +1756,7 @@ struct PluginInstance
         }
     }
 
-    // ---- the Q proxies (q_router.h, docs/MPC.md "Q proxies"): "Q 1" .. "Q 4" after the last Play proxy; what the four knobs of the plugin's own full-screen pages are mapped to ----
+    // ---- the Q proxies (q_router.h, docs/MPC.md "Q proxies" (as of ef9bcb8d0)): "Q 1" .. "Q 4" after the last Play proxy; what the four knobs of the plugin's own full-screen pages are mapped to ----
     /** The sixteen proxies: the kit's bank over SynthyBoy's parameter table (kit/q_targets.h). It reads the values through the overlay view (the parameter mirror). */
     mpckit::QProxyBank qBank { mpckit::synthyboy_adapter::Params::get() };
     // Keep the revision and in-flight restore count in one atomic snapshot.
@@ -3274,8 +3274,8 @@ struct PluginInstance
                     });
         flushProxyNames (e, steadyMs());
     }
-    /** The group changed: the names, units and value texts of the Q proxies are other now. The host keeps what it read for good unless it is told (measured on the Key 61, docs/MPC.md "Q proxies and the
-        overlay pages"): audioMasterUpdateDisplay makes it read them again, audioMasterIOChanged does not. */
+    /** The group changed: the names, units and value texts of the Q proxies are other now. The host keeps what it read for good unless it is told (measured on the Key 61, docs/dsp-knowledge/skin-host-behaviour.md, the program-change path):
+        audioMasterUpdateDisplay makes it read them again, audioMasterIOChanged does not. */
     void qNotifyGroup (AEffect* e)
     {
         const long long t0 = steadyMs();
@@ -3560,7 +3560,7 @@ struct PluginInstance
     }
     /** The last display parameter, "Overlay Instance" (only in a build with the overlay). */
     static bool isOverlayParam (VstInt32 index) noexcept { return index == overlayParamIndex(); }
-    /** Parameter order of the shell (docs/MPC.md "Parameter order"): legacy engine positions, 4 "LFO n Cursor", "Pad Pressure", "Pad Pressure Amount",
+    /** Parameter order of the shell (the bases: shell-mpc/host_param_map.h): legacy engine positions, 4 "LFO n Cursor", "Pad Pressure", "Pad Pressure Amount",
         "Overlay Instance", Play, Q, native UI handles, and the appended engine tail (host_param_map.h) upward. */
     static constexpr VstInt32 overlayParamIndex() noexcept
     {
@@ -3704,7 +3704,7 @@ struct PluginInstance
             MPCKIT_SCOPE ("startup", "scan factory presets");
             if (!contentDir.empty())
             {
-                // the preset index when it is valid and current (one small file, docs/MPC.md "The preset index"), else the scan; user presets outside this folder are not in the index
+                // the preset index when it is valid and current (one small file, program_list.h), else the scan; user presets outside this folder are not in the index
                 std::string source;
                 programs = synthyboy_mpc::loadPrograms (contentDir + "/presets", &source);
                 MPCKIT_LOG ("startup", info, "%zu programs from %s", programs.size(), source.c_str());
@@ -5364,7 +5364,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
         if (std::isfinite(opt) && opt > 0.0f)
         {
             inst->sampleRate = opt;
-            // the look-ahead of the output limiter at this rate: the host reads initialDelay after effSetSampleRate (docs/MPC.md "Output limiter"; it must not rely on it)
+            // the look-ahead of the output limiter at this rate: the host reads initialDelay after effSetSampleRate (it must not rely on it)
             e->initialDelay = static_cast<VstInt32> ((inst->engine ? inst->engine->latencySamples() : 0) + (inst->outputStage.limiter() ? synthyboy::OutputStage::lookaheadFor (opt) : 0));
             inst->latencyReported.store (e->initialDelay, std::memory_order_relaxed);
             inst->overlayRate.store (opt, std::memory_order_relaxed);
@@ -5403,7 +5403,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                 // The quality profile of this device (device_profile.h: a table by device name with overrides, "low" everywhere until the devices are measured), fixed for the life of the process.
                 synthyboy::Quality quality = synthyboy_mpc::fixedProfileQuality (synthyboy_mpc::profileInForce().profile);
                 quality.realtime = true; // live: audio thread never waits for helper thread
-                quality.lazyTables = true; // the 64 frame built-in tables nothing names are built by a low priority thread, not before the host's resume call returns (docs/MPC.md "Start-up time")
+                quality.lazyTables = true; // the 64 frame built-in tables nothing names are built by a low priority thread, not before the host's resume call returns
                 inst->engine->prepare(safeSr, bs, quality);
                 inst->outputStage.prepare (safeSr);
                 inst->prepared = true;

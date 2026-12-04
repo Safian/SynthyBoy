@@ -89,7 +89,7 @@ struct Quality
         three tiers always did. 0 .. kEconomyAll: exactly these groups, whatever the oversampling says. */
     int economy = -1;
     /** false (default): prepare () builds every built-in wavetable before it returns (what every shell did). true (needs `realtime`; the MPC shell sets it): prepare () builds only the one cycle tables and the
-        tables the current parameters name; the others are built by a low priority thread, and a caller that applies a state calls IEngine::readyContent () (docs/MPC.md "Start-up time"). */
+        tables the current parameters name; the others are built by a low priority thread, and a caller that applies a state calls IEngine::readyContent () (docs/MPC.md "Start-up time" (as of ef9bcb8d0)). */
     bool lazyTables = false;
     /** true (default): an effect that is switched ON in the preset but bypassed by `fxMask` leaves its loudness behind as a gain at its place in the chain (the own engine,
         core/engine-own/fx/fx_makeup.h, docs/release/TIER-LEVEL-COMPENSATION.md): the sound keeps the level of the full quality, the character of the effect is still missing. Does nothing

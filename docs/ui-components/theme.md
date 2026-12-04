@@ -58,7 +58,7 @@ theme::setLook (2);                               // calmer look, takes effect o
 const theme::Look& T = theme::L();
 pen.text (x, y, T.fValue, "VALUE", colour::rgba (T.text));
 ```
-The overlay reads the look from the file `/tmp/synthyboy-overlay-look` once a second and the detail from `/tmp/synthyboy-overlay-detail` (see docs/MPC.md "Overlay look and drawing").
+The overlay reads the look from the file `/tmp/synthyboy-overlay-look` once a second and the detail from `/tmp/synthyboy-overlay-detail` (see docs/MPC.md "Overlay look and drawing" (as of ef9bcb8d0)).
 
 ## Used on
 Every component. `shell-mpc/overlay/page_view.h` uses `ui::theme::L()` for the ground of a page.

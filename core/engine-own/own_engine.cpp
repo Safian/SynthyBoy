@@ -986,7 +986,7 @@ void OwnEngine::prepare (double newSampleRate, int maxBlockFrames, const Quality
     realtimeFlag = quality.realtime;
     // The built-in tables (allocates, FFTs: not on the audio thread). Offline (tests, renders) and every shell that does not ask for lazyTables: all of them here, as always. Lazy (the MPC shell): the one cycle
     // tables (a few ms) and the tables the current parameters name are built here; any other table is built when it is first chosen, by a low priority thread that takes the latest request of each
-    // oscillator (docs/MPC.md "Start-up time"). Until it is ready the oscillator keeps playing the table it had (see wtHeld, below).
+    // oscillator (docs/MPC.md "Start-up time" (as of ef9bcb8d0)). Until it is ready the oscillator keeps playing the table it had (see wtHeld, below).
     if (quality.realtime && quality.lazyTables)
     {
         ensureBuiltinSingleCycleTables();

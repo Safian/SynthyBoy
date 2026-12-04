@@ -236,7 +236,7 @@ void setUserWavetableSlot (int slotId, std::shared_ptr<const Wavetable> wt) noex
 void releaseUserWavetableSlot (int slotId) noexcept;
 /** Any thread, lock free: requests on the background builder thread that the user wavetable in `slotId` build its spectral-morph spectrum. */
 void requestUserWavetableSpectrum (int slotId) noexcept;
-/** The tables of one cycle (sine, saw, square, triangle, pulse, saw down, rounded rectangle): a few milliseconds all together; the eight 64 frame tables are the cost (docs/MPC.md "Start-up time"). */
+/** The tables of one cycle (sine, saw, square, triangle, pulse, saw down, rounded rectangle): a few milliseconds all together; the eight 64 frame tables are the cost (docs/MPC.md "Start-up time" (as of ef9bcb8d0)). */
 void ensureBuiltinSingleCycleTables() noexcept;
 /** All tables, on the calling thread and a few helper threads (the former behaviour of the first call of builtinWavetable (); offline rendering). */
 void ensureAllBuiltinWavetables() noexcept;

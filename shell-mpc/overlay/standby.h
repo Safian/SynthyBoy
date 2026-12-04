@@ -1,7 +1,7 @@
 // SynthyBoy - MPC overlay: the host's standby dim. After about ten minutes without input the host repaints its own picture BLURRED (an 8 px box), and on the Key 61 (gen 1) also darkened to half and with the
 // backlight dropped (/sys/class/backlight/<node>/brightness 227 -> 106 in one step); on the MPC XL (gen 2) the picture can blur without darkening even when the physical backlight drops. So the markers of our pages
 // are no longer in the colours the page detector knows. This module lets our picture stay: it finds the backlight node, reads the blurred markers, runs the small state machine that holds the page across
-// the signals that do not change in the same frame, and darkens our scene / canvas to the host's brightness. The numbers are measured: docs/MPC.md "Standby dim".
+// the signals that do not change in the same frame, and darkens our scene / canvas to the host's brightness. The numbers are measured: docs/MPC.md "Standby dim" (as of ef9bcb8d0).
 //
 // Two independent kinds of evidence that the page is dimmed:
 //  (a) backlight + picture (Key 61): the backlight is at or below kDropRatio of its awake value AND the held view's markers look dimmed (`markersLookDimmed`: the marker colour lines at the dim

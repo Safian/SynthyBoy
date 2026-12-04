@@ -100,7 +100,7 @@ int main (int argc, char** argv)
     const synthyboy::LoadResult r = synthyboy::loadStateWithContent (c.data(), c.size(), v, content);
     check (r.status == synthyboy::LoadStatus::ok && synthyboy::saveState (v) == state, "the core still loads a chunk that carries the program number");
 
-    // ---- the program list: one plain list (docs/MPC.md "Preset list of a plugin track") ----
+    // ---- the program list: one plain list (docs/MPC.md "Preset list of a plugin track" (as of ef9bcb8d0)) ----
     {
         using namespace synthyboy_mpc;
         // truncation

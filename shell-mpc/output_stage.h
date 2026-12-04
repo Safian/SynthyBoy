@@ -18,7 +18,7 @@ namespace synthyboy_mpc {
 using SwitchableOutputStage = synthyboy::OutputStage;
 using OutputStage = synthyboy::OutputStage;
 
-// ---- the limiter as a plugin setting (docs/MPC.md "Output limiter") ----
+// ---- the limiter as a plugin setting (docs/MPC.md "Output limiter" (as of ef9bcb8d0)) ----
 /** The default of the setting "LIMIT" on the Master page (OUTPUT block): the one constant to flip. A project saved before the setting existed keeps this default. */
 constexpr bool kOutputLimiterDefaultOn = false;
 

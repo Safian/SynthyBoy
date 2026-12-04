@@ -2,15 +2,16 @@
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// Host parameter indices 0 .. 4091 keep their legacy positions so saved MPC projects, Q-Link maps, and skin bindings never shift:
-//   0 .. 2636   : legacy engine positions (the 9 inert sub.* slots that match osc4.* stand for those osc4.* engine parameters here)
-//   2637 .. 2640: LFO cursors (4)
-//   2673 .. 2674: Pad Pressure, Pad Pressure Amount
-//   2675        : Overlay Instance
-//   2676 .. 2702: Play selectors (3) + Play proxies (24)
-//   2703 .. 2718: Q 1 .. Q 16 proxies
-//   2687 .. 4081: Native UI handle bank (1395 parameters = nativeui::kCount, hostmap::kLegacyNativeUiBase 2687; skin Parameter N ceiling is 4096; the ten-row list page appended Parameter 4052 .. 4063)
-//   4083 ..     : Remaining appended engine parameters (osc4.* excluding the 9 reused slots, and osc1..3.lowest_only)
+// The host parameter list (4221 entries, the indices the VST2 host sees). The skin (skin/*.json, Q-Links.json) binds `Parameter N` to these indices, so the layout is what the skin
+// expects, not a compatibility promise: no saved project exists. The blocks, in order (every base is a static_assert below):
+//   0 .. 2636     : the engine parameters at their table positions (the 9 inert sub.* slots listed in kReusedSubSlots stand for osc4.* engine parameters)
+//   2637 .. 2640  : "LFO n Cursor" (4 placeholders, always 0)
+//   2641 .. 2642  : Pad Pressure, Pad Pressure Amount
+//   2643          : Overlay Instance
+//   2644 .. 2670  : Play selectors (3) + Play proxies (24)  (play::kParams)
+//   2671 .. 2686  : Q 1 .. Q 16 proxies                    (QRouter::kCount)
+//   2687 .. 4082  : the native UI handle bank (nativeui::kCount = 1396; the skin's Parameter N ceiling is 4096)
+//   4083 .. 4220  : the engine parameters that have no position below (osc4.* except the 9 reused slots, osc1..3.lowest_only)
 #pragma once
 
 #include <array>
