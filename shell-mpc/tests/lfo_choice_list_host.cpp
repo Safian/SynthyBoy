@@ -1,4 +1,4 @@
-// The LFO page's header dropdowns (WAVEFORM 2788, STYLE 2789, DIVISION 2795, MODE 2798, DIRECTION 2803): an opener write through pluginSetParameter + choiceListPoll opens the list with the right title and rows.
+// The LFO page's header dropdowns (WAVEFORM 2788, STYLE 2789, DIVISION 2795, MODE 2798, DIRECTION 2803): an opener write through setInternalParameter + choiceListPoll opens the list with the right title and rows.
 // Usage: lfo_choice_list_host
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -65,8 +65,8 @@ int main()
     check (cl::slotParameter (shapeSlot) == synthyboy_mpc::hostmap::kNativeUiBase + nu::kChoiceListTail + (shapeSlot - cl::kFirstBlockSlots), "WAVEFORM is an opener of the choice-list tail block");
     plugin->nativeLfoPoll (&effect);   // the display thread reports the page: writes are armed
     clock = steadyClock();
-    pluginSetParameter (&effect, cl::slotParameter (shapeSlot), 1.0f);
-    pluginSetParameter (&effect, cl::slotParameter (shapeSlot), 0.0f);
+    setInternalParameter (&effect, cl::slotParameter (shapeSlot), 1.0f);
+    setInternalParameter (&effect, cl::slotParameter (shapeSlot), 0.0f);
     plugin->overlayView.setNativeLfoState ({});   // the page leaves its tab under the popup
     check (plugin->nativeLfo.publication() != 0, "a page withdrawn while its list is requested keeps its state");
     plugin->choiceListPoll (&effect);

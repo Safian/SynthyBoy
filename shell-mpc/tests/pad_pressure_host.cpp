@@ -72,7 +72,7 @@ static void setEngineParam (AEffect* e, const char* key, float plain)
     const synthyboy::ParamInfo* info = synthyboy::findParamByKey (key);
     if (info == nullptr) { std::printf ("FAIL  no parameter %s\n", key); ++fails; return; }
     const int eng = static_cast<int> (info - synthyboy::paramTable());
-    const int host = synthyboy_mpc::hostmap::engineToHost (eng);
+    const int host = synthyboy_mpc::hostmap::engineToInternal (eng);
     if (host < 0) { std::printf ("FAIL  no host parameter %s\n", key); ++fails; return; }
     e->setParameter (e, host, synthyboy::toNormalised (*info, plain));
 }

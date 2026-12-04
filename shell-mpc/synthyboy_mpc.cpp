@@ -1244,7 +1244,9 @@ struct PluginInstance
     {
         if (! e || ! audioMaster || rev < 0)
             return;
-        const int hostIdx = nativeUiBase() + nativeui::kContentUndoRev;
+        const int hostIdx = synthyboy_mpc::hostmap::internalToHost (nativeUiBase() + nativeui::kContentUndoRev);
+        if (hostIdx < 0)
+            return;
         const float norm = static_cast<float> (rev) / 255.0f;
         MPCKIT_LOG ("host-edit", info, "notifyContentUndoHost instance=%u rev=%d norm=%.6f", logId, rev, static_cast<double> (norm));
         audioMaster (e, audioMasterBeginEdit, hostIdx, 0, nullptr, 0.0f);
@@ -2568,7 +2570,8 @@ struct PluginInstance
             MPCKIT_LOG ("perf", info, "layout-switch offset=%d %.3f->%.3f paintWindow=%lldms", offset, static_cast<double> (nativeUiReported[offset]), static_cast<double> (value), kNativePaintWindowMs);
         }
         nativeUiReported[offset] = value;
-        audioMaster (e, audioMasterAutomate, nativeUiBase() + offset, 0, nullptr, value);
+        if (const int hostIdx = synthyboy_mpc::hostmap::internalToHost (nativeUiBase() + offset); hostIdx >= 0)   // a handle no skin binds is not on the host list: the host is told nothing
+            audioMaster (e, audioMasterAutomate, hostIdx, 0, nullptr, value);
     }
 
     void nativeLfoEditorPoll (AEffect* e)
@@ -3300,7 +3303,7 @@ struct PluginInstance
         const bool switchedFxCard = std::exchange (fxCardChangedThisPoll, false);
         if (! switchedFxCard && std::exchange (fxQNamesDue, false))
             requestNativeControlNames();
-        qBank.poll ([&] (int q, float v) { audioMaster (e, audioMasterAutomate, base + q, 0, nullptr, v); },
+        qBank.poll ([&] (int q, float v) { audioMaster (e, audioMasterAutomate, synthyboy_mpc::hostmap::internalToHost (base + q), 0, nullptr, v); },
                     [&] (int real) {
                         if (const int hostIdx = synthyboy_mpc::hostmap::engineToHost (real); hostIdx >= 0)
                             audioMaster (e, audioMasterAutomate, hostIdx, 0, nullptr, qReadNorm (real));
@@ -3530,14 +3533,14 @@ struct PluginInstance
         for (int g = 0; g < pl::kGroups; ++g)
             if (playGroupDue[g].exchange (false, std::memory_order_acq_rel))
             {
-                audioMaster (e, audioMasterAutomate, base + g, 0, nullptr, pl::selectorNormalised (g, playSel[g].load (std::memory_order_relaxed)));
+                audioMaster (e, audioMasterAutomate, synthyboy_mpc::hostmap::internalToHost (base + g), 0, nullptr, pl::selectorNormalised (g, playSel[g].load (std::memory_order_relaxed)));
                 for (int s = 0; s < pl::kSlots; ++s)
                 {
                     const int p = g * pl::kSlots + s;
                     playLastTarget[p] = playRealOf (p);
                     const float v = playTargetValue (playLastTarget[p]);
                     playLast[p].store (v, std::memory_order_relaxed);
-                    audioMaster (e, audioMasterAutomate, base + pl::kSelectors + p, 0, nullptr, v);
+                    audioMaster (e, audioMasterAutomate, synthyboy_mpc::hostmap::internalToHost (base + pl::kSelectors + p), 0, nullptr, v);
                 }
             }
         bool targetChanged = false;
@@ -3550,7 +3553,7 @@ struct PluginInstance
             {
                 playLastTarget[p] = real;
                 playLast[p].store (v, std::memory_order_relaxed);
-                audioMaster (e, audioMasterAutomate, base + pl::kSelectors + p, 0, nullptr, v);
+                audioMaster (e, audioMasterAutomate, synthyboy_mpc::hostmap::internalToHost (base + pl::kSelectors + p), 0, nullptr, v);
                 targetChanged |= retargeted;
             }
         }
@@ -3594,7 +3597,7 @@ struct PluginInstance
             return;
         overlayValue.store (overlayWantedValue(), std::memory_order_relaxed);
         if (audioMaster)
-            audioMaster (e, audioMasterAutomate, paramIndex, 0, nullptr, overlayValue.load (std::memory_order_relaxed));
+            audioMaster (e, audioMasterAutomate, synthyboy_mpc::hostmap::internalToHost (paramIndex), 0, nullptr, overlayValue.load (std::memory_order_relaxed));
     }
 
     /** The knobs the views show live (the filters' cutoff and resonance, the oscillators' frame and warp): the audio thread takes the list over at the end of its next block. Building the list constructs every
@@ -4201,6 +4204,16 @@ static VstIntPtr pluginDispatcher(AEffect* e, VstInt32 opcode, VstInt32 index,
     }
     const int64_t t0 = slot >= 0 ? synthyboy_mpc::StartupTimes::nowNs() : 0;
     VstIntPtr result = 0;
+    // The host addresses parameters by its own (dense) list; inside the plugin they have their internal ids (host_param_map.h). A host index that is not on the list has no answer.
+    switch (opcode)
+    {
+        case effGetParamName: case effGetParamLabel: case effGetParamDisplay: case effCanBeAutomated: case effGetParameterProperties: case effString2Parameter:
+            index = synthyboy_mpc::hostmap::hostToInternal (index);
+            if (index < 0)
+                return 0;
+            break;
+        default: break;
+    }
     try { result = dispatch(e, opcode, index, value, ptr, opt); }
     catch (...) { result = 0; }
     if (slot >= 0)
@@ -5529,7 +5542,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                 synthyboy_mpc::putBounded (buf, kCap, inst->padPressure.load (std::memory_order_relaxed) ? "On" : "Off");
                         return 1;
         }
-        const int engIdx = synthyboy_mpc::hostmap::hostToEngine (index);
+        const int engIdx = synthyboy_mpc::hostmap::internalToEngine (index);
         if (engIdx < 0) return 0;
 
         const synthyboy::ParamInfo* info = synthyboy::paramTable() + engIdx;
@@ -6501,7 +6514,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
             }
             return 1;
         }
-        const int engIdx = synthyboy_mpc::hostmap::hostToEngine (index);
+        const int engIdx = synthyboy_mpc::hostmap::internalToEngine (index);
         if (engIdx < 0) return 0;
 
         const synthyboy::ParamInfo* info = synthyboy::paramTable() + engIdx;
@@ -6714,7 +6727,8 @@ static void writeRealParam (PluginInstance* inst, size_t index, float parameter)
 /** True while applyChoiceSelection () forwards a host-list row to pluginSetParameter () on this thread (the FX banks keep such a choice across the tab being left). */
 static thread_local bool applyingListChoice = false;
 
-static void pluginSetParameter(AEffect* e, VstInt32 index, float parameter)
+/** The write of internal parameter `index` (the host's own writes arrive through pluginSetParameter, which translates its host index). */
+static void setInternalParameter(AEffect* e, VstInt32 index, float parameter)
 {
     PluginInstance* inst = getInstance(e);
     if (!inst || index < 0)
@@ -7220,7 +7234,7 @@ static void pluginSetParameter(AEffect* e, VstInt32 index, float parameter)
             inst->playMarkRealDue (static_cast<unsigned> (real));
             return;
         }
-        if (const int engIdx = synthyboy_mpc::hostmap::hostToEngine (index); engIdx >= 0)
+        if (const int engIdx = synthyboy_mpc::hostmap::internalToEngine (index); engIdx >= 0)
         {
 #if MPCKIT_DEV_LOG
             // A restore may replay the whole table. Keep the default trace scoped to the Filter observation.
@@ -7260,7 +7274,7 @@ static void pluginSetParameter(AEffect* e, VstInt32 index, float parameter)
         inst->updateEnginePadPressure();
         return;
     }
-    const int engIdx = synthyboy_mpc::hostmap::hostToEngine (index);
+    const int engIdx = synthyboy_mpc::hostmap::internalToEngine (index);
     if (engIdx < 0)
         return;
     writeRealParam (inst, static_cast<size_t> (engIdx), parameter);
@@ -7356,7 +7370,7 @@ bool PluginInstance::choiceItems (int hostIndex, nativeui::choicelist::Items& it
     };
 
     // ---- an engine parameter: its stepped choices; the row reads as effGetParamDisplay, the value is the normalised plain value (what getParameter reports for it)
-    if (const int engIdx = synthyboy_mpc::hostmap::hostToEngine (hostIndex); engIdx >= 0)
+    if (const int engIdx = synthyboy_mpc::hostmap::internalToEngine (hostIndex); engIdx >= 0)
     {
         if (isWarpTypeParam (engIdx))
             return buildWarpItems (engIdx, items, current);
@@ -7802,9 +7816,9 @@ void PluginInstance::applyChoiceSelection (AEffect* e, int handle, float chosen)
         }
     }
     applyingListChoice = true;
-    pluginSetParameter (e, handle, chosen);
+    setInternalParameter (e, handle, chosen);
     applyingListChoice = false;
-    if (const int engIdx = synthyboy_mpc::hostmap::hostToEngine (handle); engIdx >= 0)
+    if (const int engIdx = synthyboy_mpc::hostmap::internalToEngine (handle); engIdx >= 0)
         uiDirty[engIdx >> 6].fetch_or (uint64_t { 1 } << (engIdx & 63), std::memory_order_release);   // the host learns the engine write (uiPoll)
 }
 
@@ -7932,7 +7946,8 @@ void PluginInstance::choiceListPoll (AEffect* e, double nowMsOverride)
     }
 }
 
-static float pluginGetParameter(AEffect* e, VstInt32 index)
+/** The value of internal parameter `index`. */
+static float getInternalParameter(AEffect* e, VstInt32 index)
 {
     PluginInstance* inst = getInstance(e);
     if (!inst || index < 0)
@@ -7959,7 +7974,7 @@ static float pluginGetParameter(AEffect* e, VstInt32 index)
     if (PluginInstance::isPadPressureParam (index))
         return index == PluginInstance::padPressureBase() ? (inst->padPressure.load (std::memory_order_relaxed) ? 1.0f : 0.0f)
                                                           : inst->padPressureAmount.load (std::memory_order_relaxed) * 0.01f;
-    const int engIdx = synthyboy_mpc::hostmap::hostToEngine (index);
+    const int engIdx = synthyboy_mpc::hostmap::internalToEngine (index);
     if (engIdx < 0)
         return 0.0f;
 
@@ -7990,6 +8005,18 @@ static void renderAudioBlock(PluginInstance* inst, float* out0, float* out1, Vst
         inst->latencyDirty.store (true, std::memory_order_release);   // told to the host by the next dispatcher call off the audio thread
     if (out0 != nullptr)
         synthyboy_mpc::outputPeak().note (out0, out1, sampleFrames);   // the peak for the status file (output_peak.h): one pass, relaxed atomics
+}
+
+static void pluginSetParameter(AEffect* e, VstInt32 hostIndex, float parameter)
+{
+    if (const int index = synthyboy_mpc::hostmap::hostToInternal (hostIndex); index >= 0)
+        setInternalParameter (e, index, parameter);
+}
+
+static float pluginGetParameter(AEffect* e, VstInt32 hostIndex)
+{
+    const int index = synthyboy_mpc::hostmap::hostToInternal (hostIndex);
+    return index >= 0 ? getInternalParameter (e, index) : 0.0f;
 }
 
 static void pluginProcessReplacing(AEffect* e, float** /*inputs*/, float** outputs, VstInt32 sampleFrames)
@@ -8156,6 +8183,7 @@ extern "C"
                 return nullptr;
             }
         }
+        (void) synthyboy_mpc::hostmap::dense();   // the translation tables are built here, never on the audio thread
         // Create the plugin instance. No exception may reach the host: a failure here means "no plugin".
         PluginInstance* inst = nullptr;
         try { inst = new PluginInstance(); }

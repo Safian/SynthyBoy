@@ -26,7 +26,6 @@
 #include <string>
 #include <thread>
 #include <vector>
-#include "../host_param_map.h"
 
 static std::atomic<int> displayUpdates { 0 };
 static VstIntPtr hostCallback (AEffect*, VstInt32 opcode, VstInt32, VstIntPtr, void*, float)
@@ -59,21 +58,28 @@ static std::string nameOf (AEffect* e, int index)
 static int program (AEffect* e) { return static_cast<int> (e->dispatcher (e, effGetProgram, 0, 0, nullptr, 0.0f)); }
 static void select (AEffect* e, int i) { e->dispatcher (e, effSetProgram, 0, i, nullptr, 0.0f); }
 
-/** True when every parameter of the plugin equals `want` (compared as host values). */
+/** The engine parameters of the plugin as its chunk holds them (the host list no longer shows every engine parameter: the state travels in the chunk). */
+static synthyboy::ParamValues engineValues (AEffect* e)
+{
+    synthyboy::ParamValues got = synthyboy::ParamValues::defaults();
+    const std::string chunk = getChunk (e);
+    synthyboy::loadState (chunk.data(), chunk.size(), got);
+    return got;
+}
+
+/** True when every engine parameter of the plugin equals `want` (the chunk, parsed by the core). */
 static bool matches (AEffect* e, const synthyboy::ParamValues& want, const char* label)
 {
     const synthyboy::ParamInfo* table = synthyboy::paramTable();
     const size_t count = synthyboy::paramCount();
+    const synthyboy::ParamValues got = engineValues (e);
     for (size_t i = 0; i < count; ++i)
     {
         const float expect = synthyboy::toNormalised (table[i], want.plain[i]);
-        const int host = synthyboy_mpc::hostmap::engineToHost (static_cast<int> (i));   // the host surface: the osc4.* engine parameters stand in the nine reused sub.* slots and the tail
-        if (host < 0)
-            continue;
-        const float got = e->getParameter (e, static_cast<VstInt32> (host));
-        if (std::fabs (expect - got) > 1.0e-5f)
+        const float have = synthyboy::toNormalised (table[i], got.plain[i]);
+        if (std::fabs (expect - have) > 1.0e-5f)
         {
-            std::printf ("      %s: parameter %zu (%s): expected %.6f, plugin has %.6f\n", label, i, table[i].name, static_cast<double> (expect), static_cast<double> (got));
+            std::printf ("      %s: parameter %zu (%s): expected %.6f, plugin has %.6f\n", label, i, table[i].name, static_cast<double> (expect), static_cast<double> (have));
             return false;
         }
     }
@@ -268,11 +274,9 @@ int main (int argc, char** argv)
                            "a program the second plugin does not have: index 0, the saved name is shown");
                     synthyboy::ParamValues vm; load (onlyFirst, vm);
                     bool sound = true;
+                    const synthyboy::ParamValues have = engineValues (e2);
                     for (size_t i = 0; i < synthyboy::paramCount(); ++i)
-                    {
-                        const int host = synthyboy_mpc::hostmap::engineToHost (static_cast<int> (i));
-                        sound = sound && (host < 0 || std::fabs (e2->getParameter (e2, static_cast<VstInt32> (host)) - synthyboy::toNormalised (synthyboy::paramTable()[i], vm.plain[i])) < 1.0e-5f);
-                    }
+                        sound = sound && std::fabs (synthyboy::toNormalised (synthyboy::paramTable()[i], have.plain[i]) - synthyboy::toNormalised (synthyboy::paramTable()[i], vm.plain[i])) < 1.0e-5f;
                     check (sound, "... and its sound is the chunk's");
                 }
                 e2->dispatcher (e2, effMainsChanged, 0, 0, nullptr, 0.0f);

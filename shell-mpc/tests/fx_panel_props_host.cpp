@@ -28,20 +28,20 @@ static int headerIndex (int field) { return PluginInstance::nativeUiBase() + nu:
 static bool properties (AEffect* effect, int field, VstParameterProperties& out)
 {
     out = {};
-    return pluginDispatcher (effect, effGetParameterProperties, headerIndex (field), 0, &out, 0) != 0;
+    return dispatch (effect, effGetParameterProperties, headerIndex (field), 0, &out, 0) != 0;
 }
 
 static std::string display (AEffect* effect, int field)
 {
     char text[128] {};
-    pluginDispatcher (effect, effGetParamDisplay, headerIndex (field), 0, text, 0);
+    dispatch (effect, effGetParamDisplay, headerIndex (field), 0, text, 0);
     return text;
 }
 
 static std::string name (AEffect* effect, int field)
 {
     char text[128] {};
-    pluginDispatcher (effect, effGetParamName, headerIndex (field), 0, text, 0);
+    dispatch (effect, effGetParamName, headerIndex (field), 0, text, 0);
     return text;
 }
 
@@ -103,20 +103,20 @@ int main()
     {
         plugin->nativeFxHeader.publish (reverbState (tab), generation());
         const auto panels = fxl::panelsOf (synthyboy::kFxTypeReverb);
-        check (pluginGetParameter (&effect, headerIndex (h::Page)) == tab / 2.0f && display (&effect, h::Page) == panels.names[tab], "Page value and tab name follow the published tab");
+        check (getInternalParameter (&effect, headerIndex (h::Page)) == tab / 2.0f && display (&effect, h::Page) == panels.names[tab], "Page value and tab name follow the published tab");
     }
     {
         plugin->nativeFxHeader.publish (reverbState (0), generation());
-        check (pluginGetParameter (&effect, headerIndex (h::ActiveRack)) == 0.5f && display (&effect, h::ActiveRack) == "BUS 1", "ActiveRack reads BUS 1");
-        check (pluginGetParameter (&effect, headerIndex (h::Source)) == 1.0f / h::kItems && pluginGetParameter (&effect, headerIndex (h::Layout)) == 0.5f,
+        check (getInternalParameter (&effect, headerIndex (h::ActiveRack)) == 0.5f && display (&effect, h::ActiveRack) == "BUS 1", "ActiveRack reads BUS 1");
+        check (getInternalParameter (&effect, headerIndex (h::Source)) == 1.0f / h::kItems && getInternalParameter (&effect, headerIndex (h::Layout)) == 0.5f,
                "Source and Layout name the selected item and the effect panel");
-        check (pluginGetParameter (&effect, headerIndex (h::HasSelection)) == 1.0f && pluginGetParameter (&effect, headerIndex (h::CanMoveLeft)) == 1.0f
-                   && pluginGetParameter (&effect, headerIndex (h::CanMoveRight)) == 1.0f, "HasSelection and the move gates are exact 1");
-        check (pluginGetParameter (&effect, headerIndex (h::InBand)) == 0.0f && pluginGetParameter (&effect, headerIndex (h::HasNotice)) == 0.0f, "InBand and HasNotice are exact 0");
+        check (getInternalParameter (&effect, headerIndex (h::HasSelection)) == 1.0f && getInternalParameter (&effect, headerIndex (h::CanMoveLeft)) == 1.0f
+                   && getInternalParameter (&effect, headerIndex (h::CanMoveRight)) == 1.0f, "HasSelection and the move gates are exact 1");
+        check (getInternalParameter (&effect, headerIndex (h::InBand)) == 0.0f && getInternalParameter (&effect, headerIndex (h::HasNotice)) == 0.0f, "InBand and HasNotice are exact 0");
         check (display (&effect, h::Power) == "On" && display (&effect, h::Rack) == "MAIN", "Power and Rack display");
-        check (pluginGetParameter (&effect, headerIndex (h::TabCount)) == 1.0f && std::strcmp (display (&effect, h::Title).c_str(), "REVERB") == 0
+        check (getInternalParameter (&effect, headerIndex (h::TabCount)) == 1.0f && std::strcmp (display (&effect, h::Title).c_str(), "REVERB") == 0
                    && name (&effect, h::Title) == "REVERB", "the title text reaches the host as name and display string");
-        check (pluginGetParameter (&effect, headerIndex (h::ChoiceGate0)) == 1.0f && pluginGetParameter (&effect, headerIndex (h::ChoiceGate1)) == 0.0f,
+        check (getInternalParameter (&effect, headerIndex (h::ChoiceGate0)) == 1.0f && getInternalParameter (&effect, headerIndex (h::ChoiceGate1)) == 0.0f,
                "the choice presence gates are exact 0/1");
 
         // a bypassed effect keeps its actions: Remove, MoveLeft and MoveRight stay bound
@@ -124,7 +124,7 @@ int main()
         const auto off = reverbState (0, false);
         check (off.cell (h::Remove).target >= 0 && off.cell (h::MoveLeft).target >= 0 && off.cell (h::MoveRight).target >= 0 && off.cell (h::Power).target >= 0,
                "Trash, Move and Power stay operable while the effect is off");
-        check (pluginGetParameter (&effect, headerIndex (h::Power)) == 0.0f && display (&effect, h::Power) == "Off", "a bypassed effect reads Power Off");
+        check (getInternalParameter (&effect, headerIndex (h::Power)) == 0.0f && display (&effect, h::Power) == "Off", "a bypassed effect reads Power Off");
     }
 
     // ---- MoveLeft / MoveRight / ActiveRack: a host write is queued and taken by the overlay with the exact published editor
@@ -133,11 +133,11 @@ int main()
         plugin->nativeFxHeader.publish (state, generation());
         for (const int field : { h::MoveLeft, h::MoveRight, h::ActiveRack })
             plugin->nativeFxHeader.report (plugin->nativeFxHeader.at (field));   // what nativeFxHeaderPoll does after reporting the field
-        pluginSetParameter (&effect, headerIndex (h::MoveLeft), 1.0f);
+        setInternalParameter (&effect, headerIndex (h::MoveLeft), 1.0f);
         float taken = -1.0f;
         check (plugin->nativeFxHeader.take (h::MoveLeft, state, taken) && taken == 1.0f, "MoveLeft write reaches the editor");
         check (! plugin->nativeFxHeader.take (h::MoveRight, state, taken), "an untouched MoveRight yields nothing");
-        pluginSetParameter (&effect, headerIndex (h::ActiveRack), 1.0f);
+        setInternalParameter (&effect, headerIndex (h::ActiveRack), 1.0f);
         check (plugin->nativeFxHeader.take (h::ActiveRack, state, taken) && taken == 1.0f, "ActiveRack write (BUS 2) reaches the editor");
     }
 
@@ -170,8 +170,8 @@ int main()
             check (display (&effect, h::Choice0) == expected, "Choice0 displays the current choice name");
             check (name (&effect, h::Choice0) == "TYPE" && name (&effect, h::Choice1) == "BAND", "the closed dropdown names are the slot labels");
             check (display (&effect, h::Choice1) == "MID", "the Compressor BAND choice displays the viewed band");
-            check (pluginGetParameter (&effect, headerIndex (h::Choice1)) == 0.5f, "the BAND choice reads band / 2");
-            check (display (&effect, h::Choice2).empty() && pluginGetParameter (&effect, headerIndex (h::Choice2)) == 0.0f, "a hidden choice slot is empty");
+            check (getInternalParameter (&effect, headerIndex (h::Choice1)) == 0.5f, "the BAND choice reads band / 2");
+            check (display (&effect, h::Choice2).empty() && getInternalParameter (&effect, headerIndex (h::Choice2)) == 0.0f, "a hidden choice slot is empty");
 
             VstParameterProperties p {};
             check (properties (&effect, h::Choice0, p) && p.maxInteger == static_cast<int> (type->max) && p.minInteger == static_cast<int> (type->min),
@@ -189,7 +189,7 @@ int main()
 
             // the host writes the chosen row into the handle: the plugin queues it with the published cell
             plugin->nativeFxChoices.report (plugin->nativeFxChoices.at (0));
-            pluginSetParameter (&effect, headerIndex (h::Choice0), type->numChoices > 2 ? 2.0f / (type->numChoices - 1) : 1.0f);
+            setInternalParameter (&effect, headerIndex (h::Choice0), type->numChoices > 2 ? 2.0f / (type->numChoices - 1) : 1.0f);
             float taken = -1.0f;
             check (plugin->nativeFxChoices.take (0, slots[0], taken), "a Choice0 write reaches the editor");
 
@@ -211,10 +211,10 @@ int main()
         check (plugin->nativeFxHeader.suspended() && plugin->nativeFxCells.suspended() && plugin->nativeFxChoices.suspended()
                    && plugin->nativeFxChain.suspended() && plugin->nativeFxBands.suspended(), "suspendNativeFx suspends all five FX banks");
         const auto panels = fxl::panelsOf (synthyboy::kFxTypeReverb);
-        check (pluginGetParameter (&effect, headerIndex (h::Page)) == 1.0f && display (&effect, h::Page) == panels.names[2]
-                   && pluginGetParameter (&effect, headerIndex (h::ActiveRack)) == 0.5f && display (&effect, h::Title) == "REVERB"
-                   && pluginGetParameter (&effect, headerIndex (h::Layout)) == 0.5f, "a suspended header keeps values, tab name and title readable");
-        pluginSetParameter (&effect, headerIndex (h::MoveLeft), 1.0f);
+        check (getInternalParameter (&effect, headerIndex (h::Page)) == 1.0f && display (&effect, h::Page) == panels.names[2]
+                   && getInternalParameter (&effect, headerIndex (h::ActiveRack)) == 0.5f && display (&effect, h::Title) == "REVERB"
+                   && getInternalParameter (&effect, headerIndex (h::Layout)) == 0.5f, "a suspended header keeps values, tab name and title readable");
+        setInternalParameter (&effect, headerIndex (h::MoveLeft), 1.0f);
         float taken = -1.0f;
         check (! plugin->nativeFxHeader.take (h::MoveLeft, state, taken), "a suspended header takes no write");
         // the tab returns: the next publish re-arms the bank with fresh input revisions
@@ -245,7 +245,7 @@ int main()
             // Leave FX while popup is open: suspendNativeFx blocks stale writes
             plugin->overlayView.suspendNativeFx();
             check (plugin->nativeFxChoices.suspended(), "T-014: suspendNativeFx suspends nativeFxChoices");
-            pluginSetParameter (&effect, headerIndex (h::Choice0), 1.0f);
+            setInternalParameter (&effect, headerIndex (h::Choice0), 1.0f);
             float taken = -1.0f;
             check (! plugin->nativeFxChoices.take (0, slots[0], taken),
                    "T-014: Choice0 write while suspended is not taken");
@@ -257,7 +257,7 @@ int main()
             check (plugin->choiceItems (headerIndex (h::Choice0), items, current) && items.count >= 2,
                    "T-014: Choice0 popup list opens after returning to FX");
             plugin->nativeFxChoices.report (plugin->nativeFxChoices.at (0));
-            pluginSetParameter (&effect, headerIndex (h::Choice0), type->numChoices > 2 ? 2.0f / (type->numChoices - 1) : 1.0f);
+            setInternalParameter (&effect, headerIndex (h::Choice0), type->numChoices > 2 ? 2.0f / (type->numChoices - 1) : 1.0f);
             check (plugin->nativeFxChoices.take (0, slots[0], taken),
                    "T-014: Choice0 pick after returning to FX reaches the editor");
         }

@@ -20,9 +20,9 @@ struct Rig
     Rig()
     {
         effect.object = &plugin;
-        effect.setParameter = pluginSetParameter;
-        effect.getParameter = pluginGetParameter;
-        effect.dispatcher = pluginDispatcher;
+        effect.setParameter = setInternalParameter;
+        effect.getParameter = getInternalParameter;
+        effect.dispatcher = dispatch;
         effect.numParams = PluginInstance::nativeUiBase() + synthyboy_mpc::nativeui::kCount;
         plugin.audioMaster = callback;
         plugin.hostKnows.store (true, std::memory_order_release);

@@ -27,7 +27,7 @@ namespace wg = synthyboy_mpc::nativeui::warpgroups;
 namespace hm = synthyboy_mpc::hostmap;
 
 /** The place on the host list of the engine parameter with this key. */
-static int hostOfEngine (const char* key) { return hm::engineToHost (synthyboy::findParamIndex (synthyboy::hashKey (key))); }
+static int hostOfEngine (const char* key) { return hm::engineToInternal (synthyboy::findParamIndex (synthyboy::hashKey (key))); }
 
 static int fails = 0;
 static void check (bool ok, const char* what) { if (! ok) { std::printf ("FAIL %s\n", what); ++fails; } }
@@ -477,14 +477,14 @@ int main()
         check (same && compared >= 20, "the title table equals the title the plugin publishes for every list that opens without page state");
     }
 
-    // ---- PluginInstance reproduction: two-level WARP list through pluginSetParameter + choiceListPoll
+    // ---- PluginInstance reproduction: two-level WARP list through setInternalParameter + choiceListPoll
     {
         static std::vector<std::pair<int, float>> automated;
         automated.clear();
         auto hostMaster = [] (AEffect*, VstInt32 opcode, VstInt32 index, VstIntPtr, void*, float opt) -> VstIntPtr
         {
             if (opcode == audioMasterAutomate)
-                automated.emplace_back (index, opt);
+                automated.emplace_back (hm::hostToInternal (index), opt);
             return 0;
         };
         auto hasAutomated = [] (int index)
@@ -495,6 +495,8 @@ int main()
             return false;
         };
 
+        // the host hears of a parameter exactly when it is on the host list (hostmap::internalToHost); the entries of `automated` are internal ids
+        auto hostHeard = [&] (int index) { return hasAutomated (index) == (hm::internalToHost (index) >= 0); };
         auto plugin = std::make_unique<PluginInstance>();
         AEffect effect {};
         effect.object = plugin.get();
@@ -551,8 +553,8 @@ int main()
 
         auto fastTap = [&] (int handle)
         {
-            pluginSetParameter (&effect, handle, 1.0f);
-            pluginSetParameter (&effect, handle, 0.0f);
+            setInternalParameter (&effect, handle, 1.0f);
+            setInternalParameter (&effect, handle, 0.0f);
             runDisplayTick();
         };
 
@@ -561,13 +563,13 @@ int main()
         for (int k = 0; k < 8; ++k)
         {
             const int expectedIdx = kSyncShape[k];
-            pluginSetParameter (&effect, osc1On, 1.0f);
-            pluginSetParameter (&effect, osc1Warp1, 0.0f);
+            setInternalParameter (&effect, osc1On, 1.0f);
+            setInternalParameter (&effect, osc1Warp1, 0.0f);
             runDisplayTick();
             automated.clear();
 
             if (k == 0)
-                pluginSetParameter (&effect, cl::slotParameter (warp1Slot), 1.0f);
+                setInternalParameter (&effect, cl::slotParameter (warp1Slot), 1.0f);
             else
                 plugin->choiceSession->post (warp1Slot, 1.0e9 + static_cast<double> (k) * 300.0);
             runDisplayTick();
@@ -584,7 +586,7 @@ int main()
             fastTap (modRow (k + 1));   // the items of a deeper level start below the back arrow row
 
             char engineDisp[128] {};
-            pluginDispatcher (&effect, effGetParamDisplay, osc1Warp1, 0, engineDisp, 0);
+            dispatch (&effect, effGetParamDisplay, osc1Warp1, 0, engineDisp, 0);
             check (plugin->choiceSession->isOpen() && plugin->overlayView.nativeChoiceListOpen(),
                    "choosing final Sync + Shape row keeps session open");
             check (plugin->choiceSession->rowIsCurrent (k)
@@ -592,10 +594,10 @@ int main()
                    "kListCurrent flag marks the tapped row as current");
             check (std::fabs (plugin->paramMirror[osc1Warp1].load() - static_cast<float> (expectedIdx)) < 1.0e-4f,
                    "choosing Sync + Shape row applies warp table index to osc1.warp.type");
-            check (std::fabs (pluginGetParameter (&effect, hm::kNativeUiBase + nu::kOscAbcSettings + 8) - static_cast<float> (expectedIdx) / 98.0f) < 1.0e-6f
+            check (std::fabs (getInternalParameter (&effect, hm::kNativeUiBase + nu::kOscAbcSettings + 8) - static_cast<float> (expectedIdx) / 98.0f) < 1.0e-6f
                    && std::strcmp (engineDisp, "None") != 0,
                    "native osc1 warp1 handle value matches applied osc1.warp.type");
-            check (hasAutomated (osc1Warp1) && hasAutomated (hm::kNativeUiBase + nu::kOscAbcSettings + 8),
+            check (hostHeard (osc1Warp1) && hostHeard (hm::kNativeUiBase + nu::kOscAbcSettings + 8),
                    "host receives automation updates for both osc1.warp.type and its native handle");
         }
         plugin->choiceListClose();
@@ -610,11 +612,11 @@ int main()
         };
         auto fastTapAt = [&] (int handle, double nowMs)
         {
-            pluginSetParameter (&effect, handle, 1.0f);
-            pluginSetParameter (&effect, handle, 0.0f);
+            setInternalParameter (&effect, handle, 1.0f);
+            setInternalParameter (&effect, handle, 0.0f);
             runDisplayTickAt (nowMs);
         };
-        pluginSetParameter (&effect, osc1Warp1, 0.0f);
+        setInternalParameter (&effect, osc1Warp1, 0.0f);
         runDisplayTick();
         plugin->overlayView.nativeScreenShown (2);
         plugin->choiceSession->post (warp1Slot, 1.5e9);
@@ -624,7 +626,7 @@ int main()
         {
             // the title bar of the generic popup: the fixed name of Parameter 3871 (lists with a title open their own popup definition)
             char name[64] {};
-            pluginDispatcher (&effect, effGetParamName, hm::kNativeUiBase + nu::kChoiceListOpen, 0, name, 0);
+            dispatch (&effect, effGetParamName, hm::kNativeUiBase + nu::kChoiceListOpen, 0, name, 0);
             check (std::strcmp (name, "Select") == 0, "the name of Choice List Open is fixed");
         }
         fastTapAt (modRow (1), 1400.0);   // enter Sync + Shape
@@ -650,7 +652,7 @@ int main()
 
         // the second press event of the opening tap lands on the list that just appeared: it is not a gesture of the list (T-005)
         plugin->overlayView.nativeScreenShown (2);
-        pluginSetParameter (&effect, osc1Warp1, 0.0f);   // None: the list opens on the top level
+        setInternalParameter (&effect, osc1Warp1, 0.0f);   // None: the list opens on the top level
         plugin->choiceSession->post (warp1Slot, 2.2e9);
         runDisplayTickAt (9000.0);
         
@@ -675,7 +677,7 @@ int main()
         plugin->nativeOverlayReporting.store (false, std::memory_order_release);
 
         // Verify osc1.warp2.type through nativeOscDetail menu 3410 while suspended (row 1 "Sync").
-        pluginSetParameter (&effect, osc1Warp2, 0.0f);
+        setInternalParameter (&effect, osc1Warp2, 0.0f);
         runDisplayTick();
         automated.clear();
 
@@ -686,7 +688,7 @@ int main()
         check (plugin->choiceSession->isOpen()
                && plugin->choiceSession->rowIsCurrent (0)
                && std::fabs (plugin->paramMirror[osc1Warp2].load() - 1.0f) < 1.0e-4f
-               && hasAutomated (osc1Warp2) && hasAutomated (hm::kNativeUiBase + nu::kOscDetail + 108),
+               && hostHeard (osc1Warp2) && hostHeard (hm::kNativeUiBase + nu::kOscDetail + 108),
                "3410 oscDetail warp2.type applies row 1 while nativeOscDetail is suspended and keeps open");
 
         // a command list marks nothing: the ADD EFFECT list publishes no current flag (every row stays in the regular weight), a value list does

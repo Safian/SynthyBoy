@@ -2,18 +2,19 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The host parameter numbers of the plugin's native UI handles: ONE source, the C++ headers.
 
-A skin handle `Parameter N` of a native UI parameter is `hostmap::kNativeUiBase + nativeui::<offset>`
-(shell-mpc/host_param_map.h: the base is the sum of the engine, Play and Q blocks; shell-mpc/native_ui_params.h: the offsets).
+A skin handle `Parameter N` of a native UI parameter is the HOST index of `hostmap::kNativeUiBase + nativeui::<offset>`: the position of that parameter on the host list
+(shell-mpc/host_list.inc through `hostmap::internalToHost`; shell-mpc/host_param_map.h: the internal bases; shell-mpc/native_ui_params.h: the offsets). A handle that is not on the host list
+(no skin definition binds it) has no number: asking for it is an error.
 Both are `constexpr` sums that include other headers, so they are not parsed: the headers are compiled once (`c++ -std=c++20`, stdlib only on the
 Python side, the same probe technique as scripts/xl-ui-test/native_ui_params.py and scripts/skin-param-extra.cpp) into a probe that prints the
 requested constants. A component that needs a handle asks `parameter("kTextEditContext")`; nothing here or in a component copies a number.
 
-    parameter("kTextEditKey")            -> "Parameter 3866"
+    parameter("kTextEditKey")            -> "Parameter 1204"   (the host index)
     parameter("kFxHeader + fxheader::Rack")             any C++ constant expression of the native UI namespace (`using namespace nativeui`)
     list_open("kFxHeader + fxheader::Rack")             -> "ResetOnGestureEnd/Parameter 4012": the ListOpen handle of the opener whose Data is that parameter
     parameter("kTextEditKey", "ResetOnGestureEnd/")   -> "ResetOnGestureEnd/Parameter 3866"
     offset("kTextEditKey")               -> 1179
-    native_ui_base()                     -> 2687
+    native_ui_base()                     -> 2687  (the INTERNAL id of the first native UI handle, `hostmap::kNativeUiBase`; `offset(...)` values are relative to it)
 """
 import functools
 import hashlib
@@ -121,14 +122,18 @@ def offset(name):
 
 
 def native_ui_base():
-    """The host index of the first native UI handle (`hostmap::kNativeUiBase`)."""
+    """The internal id of the first native UI handle (`hostmap::kNativeUiBase`)."""
     return _values((BASE_EXPRESSION,))[BASE_EXPRESSION]
 
 
 def parameter_numbers(*names):
-    """{name: the N of `Parameter N`} for native UI offset names, one compile for all of them."""
-    values = _values((BASE_EXPRESSION,) + tuple(names))
-    return {name: values[BASE_EXPRESSION] + values[name] for name in names}
+    """{name: the N of `Parameter N` (the host index)} for native UI offset names, one compile for all of them."""
+    expressions = tuple(f"hostmap::internalToHost ({BASE_EXPRESSION} + ({name}))" for name in names)
+    values = _values(expressions)
+    missing = [name for name, e in zip(names, expressions) if values[e] < 0]
+    if missing:
+        raise ValueError(f"not on the host list (shell-mpc/host_list.inc): {', '.join(missing)}")
+    return {name: values[e] for name, e in zip(names, expressions)}
 
 
 def parameter(name, modifier=""):
@@ -145,20 +150,20 @@ def list_open(*names):
     """{expression: "ResetOnGestureEnd/Parameter N"} for the native UI offsets whose Data handle opens a list (shell-mpc/native_choice_list.h:
     `choicelist::slotParameter(slotOfHandle(Data host index))` (choice_list_slots.h)); a handle without an opener slot is an error."""
     base = native_ui_base()
-    expressions = tuple(f"choicelist::slotParameter (choicelist::slotOfHandle ({base} + ({name})))" for name in names)
+    expressions = tuple(f"hostmap::internalToHost (choicelist::slotParameter (choicelist::slotOfHandle ({base} + ({name}))))" for name in names)
     values = _values(expressions)
     result = {}
     for name, expression in zip(names, expressions):
-        if values[expression] <= 0:
-            raise ValueError(f"{name} is not the Data handle of a list opener (native_choice_list.h kSlotHandles)")
+        if values[expression] < 0:
+            raise ValueError(f"{name} is not the Data handle of a list opener (native_choice_list.h kSlotHandles) or its opener is not on the host list")
         result[name] = f"ResetOnGestureEnd/Parameter {values[expression]}"
     return result
 
 
 def slot_handles():
-    """[host index of the Data handle of opener slot s] for every slot of shell-mpc/choice_list_slots.h (-1 for an engine key the probe cannot resolve)."""
+    """[host index of the Data handle of opener slot s] for every slot of shell-mpc/choice_list_slots.h (-1 when the handle is not on the host list)."""
     count = _values(("choicelist::kSlots",))["choicelist::kSlots"]
-    expressions = tuple(f"choicelist::slotHandle ({slot})" for slot in range(count))
+    expressions = tuple(f"hostmap::internalToHost (choicelist::slotHandle ({slot}))" for slot in range(count))
     values = _values(expressions)
     return [values[e] for e in expressions]
 
@@ -166,12 +171,12 @@ def slot_handles():
 def slot_of_parameter(number):
     """The opener slot whose Data handle is host parameter `number`, -1 when none."""
     handles = slot_handles()
-    return handles.index(number) if number in handles else -1
+    return handles.index(number) if number >= 0 and number in handles else -1
 
 
 def slot_parameters():
-    """[the skin's Parameter N of the opener handle `Choice List <slot>` for every slot] (the ListOpen handle of the openers)."""
+    """[the skin's Parameter N of the opener handle `Choice List <slot>` for every slot] (the ListOpen handle of the openers; -1 when it is not on the host list)."""
     count = _values(("choicelist::kSlots",))["choicelist::kSlots"]
-    expressions = tuple(f"choicelist::slotParameter ({slot})" for slot in range(count))
+    expressions = tuple(f"hostmap::internalToHost (choicelist::slotParameter ({slot}))" for slot in range(count))
     values = _values(expressions)
     return [values[e] for e in expressions]

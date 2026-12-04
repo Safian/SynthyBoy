@@ -13,7 +13,7 @@ namespace synthyboy_mpc::nativeui::choicelist
 {
 struct SlotHandle
 {
-    const char* engineKey;   // an engine parameter (its place on the host list: hostmap::engineToHost), else nullptr
+    const char* engineKey;   // an engine parameter (its place on the host list: hostmap::engineToInternal), else nullptr
     int offset;              // the native UI handle offset when engineKey is nullptr
 };
 
@@ -196,7 +196,7 @@ inline int slotHandle (int slot) noexcept
     if (entry.engineKey == nullptr)
         return hostmap::kNativeUiBase + entry.offset;
     const int engine = synthyboy::findParamIndex (synthyboy::hashKey (entry.engineKey));
-    return engine >= 0 ? hostmap::engineToHost (engine) : -1;
+    return engine >= 0 ? hostmap::engineToInternal (engine) : -1;
 }
 
 /** The place on the host list of the handle "Choice List <slot>" the skin's opener writes (the skin's Parameter N of ListOpen). */
