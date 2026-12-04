@@ -388,7 +388,8 @@ private:
     OscTick oscTick[4];
     float oscMono[4][kControlPeriod] = {};
     float extMono[4][kControlPeriod] = {};   // Noise, (unused), Filter 1, Filter 2 of the last chunk: the modulators of the warps from those sources
-    float noiseState[2][4] = {}; // left and right generator
+    float noiseState[2][kNoiseStateSize] = {}; // left and right generator
+    NoiseColour noiseColourK;   // the constants of the noise colours at the prepared sample rate (makeNoiseColour)
     Rng noiseRng;
     sampleosc::SampleVoice noiseSv;   // noise.type = Sample: the content sample of the noise source
     const ContentSet* noiseBound = nullptr;

@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <complex>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -14,6 +15,7 @@
 #include <vector>
 
 #include "dsp/noise_coeff.h"
+#include "ref/noise_colour_before.h"
 #include "alias_measure.h"
 #include "osc/wt_osc.h"
 #include "test_runner.h"
@@ -1450,4 +1452,263 @@ TEST (own_wt_osc_level_blend_timing_report)
                          off[4], on[2], on[0], on[4], on[2] / off[2]);
         }
     CHECK (true);
+}
+
+// ---- the noise colours at any sample rate (T-022(2), dsp/noise_coeff.h NoiseColour) -------------------------------------------------------------------------------------------------
+namespace
+{
+/** In place radix 2 transform (n a power of two). */
+void fftInPlace (std::vector<std::complex<double>>& a)
+{
+    const size_t n = a.size();
+    for (size_t i = 1, j = 0; i < n; ++i)
+    {
+        size_t bit = n >> 1;
+        for (; j & bit; bit >>= 1)
+            j ^= bit;
+        j ^= bit;
+        if (i < j)
+            std::swap (a[i], a[j]);
+    }
+    for (size_t len = 2; len <= n; len <<= 1)
+    {
+        const std::complex<double> wl = std::polar (1.0, -6.283185307179586 / static_cast<double> (len));
+        for (size_t i = 0; i < n; i += len)
+        {
+            std::complex<double> w (1.0, 0.0);
+            for (size_t k = 0; k < len / 2; ++k)
+            {
+                const auto u = a[i + k], v = a[i + k + len / 2] * w;
+                a[i + k] = u + v;
+                a[i + k + len / 2] = u - v;
+                w *= wl;
+            }
+        }
+    }
+}
+
+constexpr int kNoiseBands = 9; // octave bands centred on 62.5 Hz .. 16 kHz
+double noiseBandHz (int b) { return 62.5 * std::pow (2.0, b); }
+
+/** The power per Hz of x in the octave bands, in dB (Hann windowed segments of `seg` samples, averaged). */
+void bandDensityDb (const std::vector<float>& x, double rate, size_t seg, double out[kNoiseBands])
+{
+    std::vector<double> acc (seg / 2, 0.0), win (seg);
+    double sumW2 = 0.0;
+    for (size_t i = 0; i < seg; ++i)
+    {
+        win[i] = 0.5 - 0.5 * std::cos (6.283185307179586 * static_cast<double> (i) / static_cast<double> (seg));
+        sumW2 += win[i] * win[i];
+    }
+    size_t segments = 0;
+    std::vector<std::complex<double>> a (seg);
+    for (size_t off = 0; off + seg <= x.size(); off += seg)
+    {
+        for (size_t i = 0; i < seg; ++i)
+            a[i] = win[i] * static_cast<double> (x[off + i]);
+        fftInPlace (a);
+        for (size_t k = 0; k < seg / 2; ++k)
+            acc[k] += std::norm (a[k]);
+        ++segments;
+    }
+    for (int b = 0; b < kNoiseBands; ++b)
+    {
+        const double lo = noiseBandHz (b) / std::sqrt (2.0), hi = noiseBandHz (b) * std::sqrt (2.0);
+        double p = 0.0;
+        int bins = 0;
+        for (size_t k = 1; k < seg / 2; ++k)
+        {
+            const double f = static_cast<double> (k) * rate / static_cast<double> (seg);
+            if (f >= lo && f < hi)
+            {
+                p += acc[k];
+                ++bins;
+            }
+        }
+        // one sided density: 2 |X|^2 / (rate * sum w^2) per Hz
+        out[b] = bins > 0 ? 10.0 * std::log10 (std::max (1.0e-300, 2.0 * p / static_cast<double> (bins) / static_cast<double> (segments) / (rate * sumW2))) : -300.0;
+    }
+}
+
+std::vector<float> noiseRun (int colour, double rate, size_t n, bool fast, uint32_t seed, float (*stateOut)[kNoiseStateSize] = nullptr)
+{
+    const NoiseColour c = makeNoiseColour (rate);
+    float s[kNoiseStateSize] = {};
+    Rng r;
+    r.seed (seed);
+    std::vector<float> y (n);
+    for (size_t i = 0; i < n; ++i)
+        y[i] = noiseSample (colour, s, r, c, fast);
+    if (stateOut != nullptr)
+        std::memcpy (*stateOut, s, sizeof s);
+    return y;
+}
+
+const double kNoiseRates[] = { 44100.0, 48000.0, 88200.0, 96000.0 };
+} // namespace
+
+// At 44.1 kHz every colour is the very output of the generator with the literal constants (core/tests/ref/noise_colour_before.h), with both forms of the white draw, and it leaves
+// the random generator in the same state.
+TEST (own_noise_colours_at_44k1_are_the_bits_of_the_literal_constants)
+{
+    const NoiseColour c = makeNoiseColour (44100.0);
+    int differ = 0, loud = 0;
+    for (int colour = 0; colour <= 9; ++colour) // 9: an unknown colour takes the default branch
+        for (int fast = 0; fast < 2; ++fast)
+        {
+            float sa[kNoiseStateSize] = {}, sb[4] = {};
+            Rng ra, rb;
+            ra.seed (static_cast<uint32_t> (77 + colour));
+            rb.seed (static_cast<uint32_t> (77 + colour));
+            double sum = 0.0;
+            for (int i = 0; i < 400000; ++i)
+            {
+                const float a = noiseSample (colour, sa, ra, c, fast != 0);
+                const float b = noise_before::noiseSample (colour, sb, rb, 1.0f, fast != 0);
+                differ += std::memcmp (&a, &b, 4) != 0 ? 1 : 0;
+                sum += std::fabs (static_cast<double> (a));
+            }
+            differ += ra.s != rb.s ? 1 : 0;
+            loud += sum > 100.0 ? 1 : 0;
+        }
+    CHECK_EQ (differ, 0);
+    CHECK_EQ (loud, 20);
+    // and the constants at another rate are other numbers
+    const NoiseColour d = makeNoiseColour (48000.0);
+    CHECK (d.pinkA[0] != c.pinkA[0] && d.brownA != c.brownA && d.vinylDecay != c.vinylDecay && d.hashHold != c.hashHold && d.geigerP != c.geigerP);
+}
+
+// The spectra: the power per Hz in octave bands at 48, 88.2 and 96 kHz against the same colour at 44.1 kHz, and the slope of pink (-3 dB per octave) and brown (-6 dB per octave).
+// Tolerances: the band averages of these run lengths scatter by up to 0.3 dB (the 44.1 kHz run against a second seed, checked below; the 62.5 Hz band has the fewest bins); a one pole filter moved to another rate
+// by its pole (a^r) keeps its corner but not its shape near the old Nyquist, so the bands from 8 kHz up of the filtered colours are allowed more (stated per colour).
+TEST (own_noise_colours_keep_their_spectrum_at_other_sample_rates)
+{
+    struct Spec { int colour; const char* name; int bandLo, bandHi; double tol, tolTop; };
+    // bandLo .. bandHi: the bands compared (62.5 Hz * 2^b); tol: up to 4 kHz, tolTop: the 8 and 16 kHz bands
+    const Spec specs[] = {
+        { 0, "white", 0, 8, 0.3, 0.3 },
+        { 1, "pink", 0, 8, 0.5, 2.0 },
+        { 2, "brown", 0, 8, 0.5, 2.0 },
+        { 4, "tape hiss", 0, 8, 0.5, 1.5 },
+        { 6, "digital hash", 0, 6, 0.75, 0.75 },
+        { 8, "atmosphere", 0, 6, 0.5, 0.5 },
+        { 3, "Geiger", 0, 8, 1.5, 1.5 },     // 35 clicks per second: the density of a run scatters by its click count (about 4200 clicks: 0.07 dB) and by their random heights
+        { 5, "vinyl", 0, 8, 1.5, 1.5 },
+        { 7, "velvet", 0, 8, 0.3, 0.3 },
+    };
+    double worstSeed = 0.0;
+    for (const Spec& sp : specs)
+    {
+        double ref[kNoiseBands], other[kNoiseBands];
+        const size_t seconds = (sp.colour == 3 || sp.colour == 5) ? 120 : 40;
+        bandDensityDb (noiseRun (sp.colour, 44100.0, static_cast<size_t> (44100) * seconds, false, 11u), 44100.0, 8192, ref);
+        if (sp.colour != 3 && sp.colour != 5)
+        {
+            bandDensityDb (noiseRun (sp.colour, 44100.0, static_cast<size_t> (44100) * seconds, false, 12u), 44100.0, 8192, other);
+            for (int b = sp.bandLo; b <= sp.bandHi; ++b)
+                worstSeed = std::max (worstSeed, std::fabs (other[b] - ref[b]));
+        }
+        for (int ri = 1; ri < 4; ++ri)
+        {
+            const double rate = kNoiseRates[ri];
+            double d[kNoiseBands];
+            bandDensityDb (noiseRun (sp.colour, rate, static_cast<size_t> (rate) * seconds, ri % 2 == 1, 11u + static_cast<uint32_t> (ri)), rate, rate > 60000.0 ? 16384 : 8192, d);
+            double worst = 0.0, worstTop = 0.0;
+            std::printf ("NOISE-SPECTRUM %-12s %6.0f Hz, dB re 44.1 kHz per band:", sp.name, rate);
+            for (int b = sp.bandLo; b <= sp.bandHi; ++b)
+            {
+                std::printf (" %+.2f", d[b] - ref[b]);
+                (b >= 7 ? worstTop : worst) = std::max (b >= 7 ? worstTop : worst, std::fabs (d[b] - ref[b]));
+            }
+            std::printf ("\n");
+            CHECK (worst <= sp.tol);
+            CHECK (worstTop <= sp.tolTop);
+        }
+    }
+    std::printf ("NOISE-SPECTRUM scatter of a band between two seeds at 44.1 kHz: at most %.3f dB\n", worstSeed);
+    CHECK (worstSeed < 0.3);
+    // the slopes, at every rate: a line through the bands 250 Hz .. 4 kHz (pink) and 500 Hz .. 4 kHz (brown: its corner is at 139 Hz)
+    for (int ri = 0; ri < 4; ++ri)
+        for (int colour = 1; colour <= 2; ++colour)
+        {
+            const double rate = kNoiseRates[ri];
+            double d[kNoiseBands];
+            bandDensityDb (noiseRun (colour, rate, static_cast<size_t> (rate) * 40, false, 21u), rate, rate > 60000.0 ? 16384 : 8192, d);
+            const int b0 = colour == 1 ? 2 : 3, b1 = 6;
+            double sx = 0.0, sy = 0.0, sxx = 0.0, sxy = 0.0;
+            for (int b = b0; b <= b1; ++b)
+            {
+                sx += b; sy += d[b]; sxx += static_cast<double> (b) * b; sxy += b * d[b];
+            }
+            const double m = static_cast<double> (b1 - b0 + 1), slope = (m * sxy - sx * sy) / (m * sxx - sx * sx);
+            std::printf ("NOISE-SLOPE %s %6.0f Hz: %.2f dB per octave\n", colour == 1 ? "pink" : "brown", rate, slope);
+            CHECK_NEAR (slope, colour == 1 ? -3.0 : -6.0, colour == 1 ? 0.35 : 0.35);
+        }
+}
+
+// Event rates and times: Geiger clicks, velvet impulses, vinyl clicks and dust per second, the hold rate of the digital hash, the decay time of a vinyl click and the area of an
+// impulse (height / rate). Counts of a Poisson process of N expected events scatter by sqrt (N): the limit is 4 sqrt (N) (plus, for the vinyl clicks, the 5 % of clicks that are
+// smaller than what is left of the last one and are not seen by the count).
+TEST (own_noise_colours_keep_their_event_rates_and_times)
+{
+    for (double rate : kNoiseRates)
+    {
+        const NoiseColour c = makeNoiseColour (rate);
+        const double seconds = 60.0;
+        const size_t n = static_cast<size_t> (rate * seconds);
+        // Geiger and velvet: the non zero samples
+        for (int colour : { 3, 7 })
+        {
+            const auto y = noiseRun (colour, rate, n, false, 5u);
+            double count = 0.0, peak = 0.0;
+            for (float v : y)
+            {
+                count += v != 0.0f ? 1.0 : 0.0;
+                peak = std::max (peak, std::fabs (static_cast<double> (v)));
+            }
+            const double expected = (colour == 3 ? 0.0008 : 0.015) * 44100.0 * seconds;
+            const double area = peak / rate, areaRef = (colour == 3 ? 6.3 : 1.76) / 44100.0;
+            std::printf ("NOISE-EVENTS %s %6.0f Hz: %.1f per second (44.1 kHz constant: %.1f), impulse area %.4g (%.4g)\n", colour == 3 ? "Geiger" : "velvet", rate, count / seconds,
+                         expected / seconds, area, areaRef);
+            CHECK_NEAR (count, expected, 4.0 * std::sqrt (expected));
+            CHECK_NEAR (area, areaRef, 0.002 * areaRef); // (Geiger: the largest of about 2000 random heights)
+        }
+        // vinyl: the state is the click (it only grows at a click), the rest of the output is dust
+        {
+            float s[kNoiseStateSize] = {};
+            Rng r;
+            r.seed (9u);
+            double clicks = 0.0, dust = 0.0;
+            float last = 0.0f;
+            for (size_t i = 0; i < n; ++i)
+            {
+                const float y = noiseSample (5, s, r, c, false);
+                clicks += std::fabs (s[0]) > std::fabs (last) ? 1.0 : 0.0;
+                dust += y != s[0] * 1.93f ? 1.0 : 0.0;
+                last = s[0];
+            }
+            const double expClicks = 0.0004 * 44100.0 * seconds, expDust = 0.02 * 44100.0 * seconds;
+            std::printf ("NOISE-EVENTS vinyl %6.0f Hz: %.2f clicks and %.1f dust grains per second (44.1 kHz constants: %.2f, %.1f)\n", rate, clicks / seconds, dust / seconds,
+                         expClicks / seconds, expDust / seconds);
+            CHECK_NEAR (clicks, expClicks, 4.0 * std::sqrt (expClicks) + 0.05 * expClicks);
+            CHECK_NEAR (dust, expDust, 4.0 * std::sqrt (expDust));
+            // the decay: a click of 1 after 2 ms (88 samples at 44.1 kHz: 0.96^88.2), with the click and dust draws that would disturb it left out by the state alone
+            float v = 1.0f;
+            const int steps = static_cast<int> (std::lround (0.002 * rate));
+            for (int i = 0; i < steps; ++i)
+                v *= c.vinylDecay;
+            const double expected = std::pow (0.96, static_cast<double> (steps) / rate * 44100.0);
+            std::printf ("NOISE-DECAY vinyl %6.0f Hz: a click after %.4f ms is %.5f (0.96^(t * 44100): %.5f)\n", rate, 1000.0 * steps / rate, static_cast<double> (v), expected);
+            CHECK_NEAR (v, expected, 1.0e-4);
+        }
+        // digital hash: the number of new values per second
+        {
+            const auto y = noiseRun (6, rate, n, false, 3u);
+            double changes = 1.0;
+            for (size_t i = 1; i < n; ++i)
+                changes += y[i] != y[i - 1] ? 1.0 : 0.0;
+            std::printf ("NOISE-EVENTS hash %6.0f Hz: %.2f holds per second (7350)\n", rate, changes / seconds);
+            CHECK_NEAR (changes / seconds, 7350.0, 1.0);
+        }
+    }
 }

@@ -40,6 +40,7 @@ display path reads the topic files below that touch its work **before** writing 
 | [mpc-host-scripting.md](mpc-host-scripting.md) | The host's embedded Lua API (Q-Link Touch / Rotate / SetPosition), device scripts, control surface; fact sheet, not a release path |
 | [spectral-start.md](spectral-start.md) | Note-on spikes of the Spectral oscillator and the start ledger |
 | [antialiasing.md](antialiasing.md) | ADAA, oversampling, band limits: what each bought, measured |
+| [noise.md](noise.md) | The noise source: the colours and their constants at any sample rate |
 | [filters.md](filters.md) | Diode / ladder filters: solvers, cost, accuracy |
 | [fx-modulation.md](fx-modulation.md) | Useful continuous FX modulation destinations and stable stored route numbers |
 | [fx-budget.md](fx-budget.md) | The FX cost budget of a tier: per-instance costs on the Key 61, the budget number, the admission rule |
