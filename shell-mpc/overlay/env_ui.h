@@ -689,7 +689,7 @@ private:
                 const int kind = rowOf (sel_, slot).kind == binding::Kind::Toggle ? nativeui::kFxToggle : nativeui::kFxDial;
                 nativeCells_[field] = { target, target, kind };
             }
-            // The TARGETS press (skin envHeader: HdrTargets -> Parameter 2934) is an action, never a write of an engine parameter. Its cell
+            // The TARGETS press (skin envHeader: HdrTargets, an env::Navigation handle) is an action, never a write of an engine parameter. Its cell
             // targets the sustain parameter only to identify the envelope: a stale press from another envelope is rejected by the bank.
             nativeCells_[n::Targets] = { param_[kSustain], param_[kSustain], nativeui::kFxToggle };
         }

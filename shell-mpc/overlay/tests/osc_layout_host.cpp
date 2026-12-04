@@ -228,7 +228,7 @@ std::vector<std::string> mainKeys (Kind k)
     return keys;
 }
 // ---- every value text on the page belongs to the control of its dial. The host draws the skin's replacementStrings of a handle instead of its display (skin/TUI.json, Parameter 2979 .. 2997 are the Sub / Noise
-// choice and switch handles), so a control that shows a text must stand on a settings slot with none (a BLEND on Parameter 2987 read "Digital Hash"). The skin side is in scripts/tests/test_osc_abc_layout.py.
+// choice and switch handles), so a control that shows a text must stand on a settings slot with none (a BLEND on the noise sound handle read "Digital Hash"). The skin side is in scripts/tests/test_osc_abc_layout.py.
 void testExtraSlots()
 {
     namespace n = nativeui::osc;

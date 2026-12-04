@@ -53,7 +53,7 @@ constexpr int kMaxGroupEntries = 32;
 constexpr int kMaxRootRows = 32;
 constexpr int kMaxOpenerIds = 256;
 
-/** Verbatim copies of the skin's replacementStrings for Parameter 2905 / 2906 (checked by scripts/validate_synthyboy_skin.py). */
+/** Verbatim copies of the skin's replacementStrings for the Mod navigation handles kModNavigation + mod::SourceGroup / DestinationGroup (checked by scripts/validate_synthyboy_skin.py). */
 inline constexpr const char* kModSourceGroupNames[] = { "ALL SOURCES", "ENVELOPES", "LFOS", "MACROS", "PLAYER", "SOUND" };
 inline constexpr const char* kModDestinationGroupNames[] = { "ALL MODULES", "OSC A", "OSC B", "OSC C", "OSC D / NOISE", "FILTER 1", "FILTER 2", "ENVELOPES", "LFOS", "FX", "MASTER" };
 
@@ -62,7 +62,7 @@ inline constexpr const char* kModDestinationGroupNames[] = { "ALL MODULES", "OSC
 class ChoiceList
 {
 public:
-    /** Stepped codes of the Play page's shared "Play List" radio opener (`nativeui::kPlayList`, Parameter 3870; numButtonsInGroup 15 in skin/defs_play.json). */
+    /** Stepped codes of the Play page's shared "Play List" radio opener (`nativeui::kPlayList`; numButtonsInGroup 15 in skin/defs_play.json). */
     enum PlayCode
     {
         PlayNone = 0,

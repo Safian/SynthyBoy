@@ -624,7 +624,7 @@ int main()
         check (plugin->choiceSession->isOpen() && currentFlag (0) == 1.0f,
                "WARP 1 opens with None (row 0) marked current");
         {
-            // the title bar of the generic popup: the fixed name of Parameter 3871 (lists with a title open their own popup definition)
+            // the title bar of the generic popup: the fixed name of kChoiceListOpen (lists with a title open their own popup definition)
             char name[64] {};
             dispatch (&effect, effGetParamName, hm::kNativeUiBase + nu::kChoiceListOpen, 0, name, 0);
             check (std::strcmp (name, "Select") == 0, "the name of Choice List Open is fixed");
@@ -706,7 +706,7 @@ int main()
         addSession->items() = *items;
         check (addSession->open (cl::slotOfHandle (hm::kNativeUiBase + nu::kFxChain + 50), current) && ! addSession->rowIsCurrent (0) && addSession->current() == -1,
                "the ADD EFFECT session marks no row current, so no current flag is published");
-        // through the plugin: open ADD EFFECT (slot of Parameter 3241), publish, tap a row: no current flag of any of the ten rows is ever 1
+        // through the plugin: open ADD EFFECT (slot of the kFxChain Menu handle), publish, tap a row: no current flag of any of the ten rows is ever 1
         plugin->choiceSession->post (cl::slotOfHandle (hm::kNativeUiBase + nu::kFxChain + 50), 3.0e9);
         runDisplayTick();
         bool noFlag = plugin->choiceSession->isOpen() && std::strcmp (plugin->choiceSession->title(), "ADD EFFECT") == 0;
@@ -719,16 +719,16 @@ int main()
             noFlag = noFlag && currentFlag (r) == 0.0f;
         check (noFlag, "a tap on an ADD EFFECT row marks no row current (every row stays regular)");
         plugin->choiceListClose();
-        // cell row 10 (Parameter 4060 .. 4063) of a flat page: the SCALE KEY list (Parameter 1240) has twelve rows, so its tenth is published, gated on, marked current after a tap, and a next page follows
+        // cell row 10 (kModBoardMore, kListLate) of a flat page: the SCALE KEY list (master.scale.key) has twelve rows, so its tenth is published, gated on, marked current after a tap, and a next page follows
         plugin->choiceSession->post (cl::slotOfHandle (hostOfEngine ("master.scale.key")), 4.0e9);
         runDisplayTick();
         check (plugin->choiceSession->isOpen() && ! plugin->choiceSession->deeperLevel() && plugin->choiceSession->rowsOnPage() == nu::modboard::kListRows && plugin->choiceSession->hasNext(),
                "SCALE KEY fills the ten rows of a flat page and has a next page");
-        check (plugin->nativeUiValue (nu::modBoardOffset (nu::modboard::ListRowGate + 9)) == 1.0f, "the gate of cell row 10 (Parameter 4061) is on");
+        check (plugin->nativeUiValue (nu::modBoardOffset (nu::modboard::ListRowGate + 9)) == 1.0f, "the gate of cell row 10 (kModBoardMore gate) is on");
         check (currentFlag (9) == 0.0f && plugin->nativeUiValue (nu::kListLate + 1) == 0.0f, "cell row 10 is not current and has no arrow before the tap");
         fastTap (modRow (9));
         check (plugin->choiceSession->isOpen() && plugin->choiceSession->rowIsCurrent (9) && currentFlag (9) == 1.0f && plugin->nativeUiValue (nu::kListLate + 1) == 0.0f,
-               "a tap on cell row 10 (Parameter 4060) is taken: it is the current row (Parameter 4062 = 1) and has no arrow");
+               "a tap on cell row 10 (kModBoardMore choice cell) is taken: it is the current row (kListLate = 1) and has no arrow");
         plugin->choiceListClose();
     }
     if (fails == 0)

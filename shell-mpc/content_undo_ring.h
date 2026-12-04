@@ -1,4 +1,4 @@
-// The revisions behind the MPC's UNDO / REDO of curve and shape edits (Parameter 4082, 0..255): a fixed ring of {revision, content} slots.
+// The revisions behind the MPC's UNDO / REDO of curve and shape edits (kContentUndoRev, 0..255): a fixed ring of {revision, content} slots.
 // The host keeps the history of the parameter and sets it back or forward; the plugin answers with the content stored for that revision.
 // Threading: rev () may be read by any thread with no lock (the host's getParameter); every other member is called by one thread at a
 // time (the caller holds its own mutex). A commit drops the redo branch: after an undo the next revision number is used again, and the

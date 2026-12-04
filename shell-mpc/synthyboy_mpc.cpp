@@ -1235,7 +1235,7 @@ struct PluginInstance
         }
         return s;
     }
-    // ---- Unified MPC Undo History ring for StateContent curves/shapes (Parameter 4082 = kContentUndoRev, 0..255) ----
+    // ---- Unified MPC Undo History ring for StateContent curves/shapes (kContentUndoRev, 0..255) ----
     // The ring (content_undo_ring.h) holds only the four curve members (content_undo_curves.h); changed under `contentMutex`; its rev () is read by getParameter without it.
     synthyboy_mpc::ContentUndoRing<synthyboy_mpc::ContentCurves> contentUndo;
     std::atomic<bool> filterCurveFinalDue[2] {};
@@ -1922,7 +1922,7 @@ struct PluginInstance
     int nativeMasterReportedPolyphony = 0;  // display thread only
     std::atomic<bool> nativeMasterClearPending { false }, nativeMasterClearAck { false };
     std::array<std::atomic<int>, nativeui::mod::kRows> nativeModRows {};
-    std::array<std::atomic<int>, nativeui::mod::kRows> nativeModLive {};   // T-052: 0/1 per matrix row (Parameter 4074 .. 4080), written by ModUi, read-only for the host
+    std::array<std::atomic<int>, nativeui::mod::kRows> nativeModLive {};   // T-052: 0/1 per matrix row (kModLive + 0 .. 6), written by ModUi, read-only for the host
     nativeui::NativeCellBank<nativeui::kMacroTargetCount> nativeMacroTargets;
     std::atomic<uint64_t> nativeMacroTargetPreset {};
     int nativeMacroTargetAck = -1;

@@ -1,5 +1,5 @@
 // The members the three curve editors write (LFO shapes, NOTE / VELO curves, PZ filter curves) and the only part
-// UNDO / REDO of Parameter 4082 restores, so a sample, a wavetable or a macro name changed between two curve edits stays.
+// UNDO / REDO of the kContentUndoRev handle restores, so a sample, a wavetable or a macro name changed between two curve edits stays.
 #pragma once
 #include "synthyboy/content_state.h"
 #include <vector>

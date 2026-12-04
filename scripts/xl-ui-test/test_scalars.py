@@ -15,9 +15,8 @@ class ScalarsTest(unittest.TestCase):
 
     def test_published_editors_select_their_actual_instance(self):
         engine = {"env5.units":1, "env5.hold_beats":0, "lfo8.swing":.5, "mod40.amount":.1, "filter2.resonance":1}
-        base = native.native_base_index(len(engine))
-        values = {base+native.ENV_TAG_COUNT:2/3, base+native.LFO_OFFSET:7/13,
-                  base+native.MOD_ROWS+2:40/64, base+native.FILTER_STATE_OFFSET:.5}
+        values = {native.ENV_TAG_COUNT:2/3, native.LFO_SELECTION:7/13,
+                  native.mod_row(2):40/64, native.FILTER_STATE:.5}
         for path, key in (("env5/Env Native Hold/knob","env5.hold_beats"),
                           ("lfo1/LFO 1 Native 1-3.17.0/knob","lfo8.swing"),
                           ("mod/Mod Native Scroll Row 3/AMOUNT/amount","mod40.amount"),

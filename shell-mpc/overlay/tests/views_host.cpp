@@ -1202,7 +1202,7 @@ int main()
         for (int r = 0; r < nb::kListRows; ++r) allArrows = allArrows && inst.listState.rowOpensLevel[static_cast<size_t> (r)];
         check (allArrows, "category list reports arrow on every row");
         {
-            // ten item rows on a flat page: the tenth row (Parameter 4060 / 4061) has its text, its choice cell and its gate
+            // ten item rows on a flat page: the tenth row (the kModBoardMore choice cell and gate) has its text, its choice cell and its gate
             bool tenRows = inst.listPage.count == 10 && std::strcmp (inst.listPage.rows[9], "Row") == 0;
             for (int r = 0; r < 10; ++r)
                 tenRows = tenRows && inst.modBoardFields[static_cast<size_t> (nb::ListRow + r)].target == nb::kChoiceBias + r && inst.modBoardFields[static_cast<size_t> (nb::ListRowGate + r)].target >= 0;

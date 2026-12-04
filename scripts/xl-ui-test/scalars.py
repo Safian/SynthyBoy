@@ -57,9 +57,8 @@ def visible(gate, values):
 def expected_key(control, engine, context, vst=None):
     path = control["id"]
     parts = path.split("/")
-    base = native.native_base_index(len(engine))
-    def frame(offset, last):
-        value = (vst or {}).get(base + offset)
+    def frame(offset, last):   # `offset`: the host number of the handle (native_ui_params.py)
+        value = (vst or {}).get(offset)
         if value is None:
             return None
         scaled = value * last
@@ -80,7 +79,7 @@ def expected_key(control, engine, context, vst=None):
     lfo = re.search(r"/LFO 1 Native [0-9-]+\.(\d+)\.0/knob$", path)
     if lfo:
         # native_lfo_controls.h publishes selection as (slot - 1)/13, including Random 1..4.
-        selection = frame(native.LFO_OFFSET, 13)
+        selection = frame(native.LFO_SELECTION, 13)
         suffix = {4:"smooth_time", 7:"rate", 9:"fade_in", 13:"phase", 14:"delay", 17:"swing",18:"stereo"}.get(int(lfo[1]))
         if selection is not None and suffix:
             owner = f"lfo{selection+1}" if selection < 10 else f"rlfo{selection-9}"
@@ -88,13 +87,13 @@ def expected_key(control, engine, context, vst=None):
             return key if key in engine else None
     mod = re.search(r"/Mod Native (?:Scroll |Normal )?Row ([1-7])/AMOUNT/amount$", path)
     if mod:
-        slot = frame(native.MOD_ROWS + int(mod[1]) - 1, 64)
+        slot = frame(native.mod_row(int(mod[1]) - 1), 64)
         if slot:
             key = f"mod{slot:02d}.amount"
             return key if key in engine else None
     filt = re.search(r"/Filter Native (?:Split )?(Cutoff|Reso|Drive|Mix|Keytrack|Var|Comb|Blend|X|Y|Transpose|F Reso|Spread) \d+/knob$", path)
     if filt:
-        instance = frame(native.FILTER_STATE_OFFSET, 4)
+        instance = frame(native.FILTER_STATE, 4)
         if instance in (1,2):
             suffix = {"Reso":"resonance","Comb":"comb_offset","X":"formant.x","Y":"formant.y","F Reso":"formant.resonance",
                       "Transpose":"formant.transpose","Spread":"formant.spread"}.get(filt[1],filt[1].lower())

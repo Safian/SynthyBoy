@@ -292,7 +292,7 @@ private:
 };
 using FxCellBank = NativeCellBank<kFxCells>;
 
-/** Four retargeted left-column choice dropdowns (Parameter 3065, 3069, 3073, 3077). */
+/** Four retargeted left-column choice dropdowns (the fxheader Choice0 .. Choice3 handles). */
 class FxChoiceBank
 {
 public:
