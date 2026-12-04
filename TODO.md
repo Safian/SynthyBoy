@@ -68,13 +68,13 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 ## B17 — Mod: device session
 
-- [ ] T-154 Verify 8 Macro cards fixed banks (`1–4` / `5–8`) & per-card targets navigation on hardware (XL 8 Macro cards & per-card `CUTOFF` targets nav verified clean 2026-12-03/04; remaining: Key 61 & fixed banks 1–4/5–8).
+- [ ] T-154 Verify 8 Macro cards fixed banks (`1–4` / `5–8`) & per-card targets navigation on hardware (8 Macro cards verified clean on BOTH XL and Key 61 + XL per-card `CUTOFF` targets nav 2026-12-03/04; remaining: physical fixed Q-Link banks 1–4 / 5–8).
 - [ ] T-156 Verify shared long-press `TARGETS` & control modulations editor on XL (6+ row paging, `ADD`, `X`, Q-Link, zero stale writes).
 
 ## B18 — Play: device session
 
 - [ ] T-158 Verify Play `SMOOTH` toggle & time dial (`a42bb96e4`, `skin/defs_play.json:2981`) on MPC (XL ON blue <-> OFF grey toggle verified 2026-12-04; remaining: OFF write protection, LFO switch & preset recall).
-- [ ] T-159 Run Play Phase 2 hardware acceptance on Key 61 (+ XL on approval): full `(1)-(7)` matrix covering final `Play Osc Select`, `ROUTE`, 40/56 px hitboxes, `HZ|BPM|KEY`, `SMOOTH`, `SOURCE` truncation, Q-frame/marker, and XL screenshot update.
+- [ ] T-159 Run Play Phase 2 hardware acceptance on Key 61 (+ XL on approval): full `(1)-(7)` matrix covering final `Play Osc Select`, `ROUTE`, 40/56 px hitboxes, `HZ|BPM|KEY` (XL `HZ -> BPM` verified 2026-12-04), `SMOOTH`, `SOURCE` truncation, Q-frame/marker, and XL screenshot update.
 - [ ] T-163 Verify Play `ENV` & `LFO/RND` module selectors (`nativeListOverlay`), `LFO 10 -> RND 4 -> LFO 10`, `HZ/BPM/KEY` Q10, open-menu preset change & OFF navigation (2026-12-04 verified clean on BOTH XL [`Env 1 -> Env 2`, `LFO 1 -> RND 4 -> LFO 10`] and Key 61 [`Env 1 -> Env 2`]; remaining: Q10, open-menu preset change & OFF nav).
 
 ## B22 — host/device: device session
