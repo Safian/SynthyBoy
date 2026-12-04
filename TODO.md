@@ -13,10 +13,10 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 7. **Apply `-ffp-contract=off` on audio targets & resolve Key 61 preset/CPU outliers**: Eliminate scalar-vs-NEON FMA drift on AArch64 (`7fadf7906`), close Key 61 vs offline preset level errors, finish the remaining 147 preset auditions, and run multi-track Key 61 CPU/RAM soak.
 8. **Tame Key 61 `audioMasterUpdateDisplay` stalls, stale-page leaks & build `37 > 32` error output**: Reduce multi-second `audioMasterUpdateDisplay` host freezes (`7.4–11.2 s` ), decide 32- vs 37-tab handling (/`build-mpc.sh:346-354`), finish `Mod` `suspendNative` and LFO/Filter node reductions so Key 61 tab switches don't lag or flash wrong tabs.
 9. **Batch-verify redesigned production screens & fix leftover skin bugs**: Verify `FX` (`11014b943`/`4ce4710f4`), `Env 1–6` (`5cfb07b38`), `Filter 1/2` (`f3645085e`), `Master/Voice`, `Mixer` stereo meters, `Macros`, `Mod`, and `Play` Phase 2 on both units; clean dead Sub defs (`skin/defs_play.json:1864,4834`), `FilterExpand` stubs, `LFO SMOOTH` label, and `Macros` top content.
-10. **Public documentation, legal/naming hygiene & screenshot sync**: Finish `T-092` (virgin public repo export, dev-clutter exclusion, `main` branch protection) and refresh remaining `docs/screens/*.jpg` (`fx_splitter_lmh` after device check; `env`, `osc_d`, `lfo`, `master`, `filter`, `voice`, `fx` already refreshed from XL; `README`/`usermanual` clean `ee35c2e6`).
+10. **Public documentation, legal/naming hygiene & screenshot sync**: Finish `T-092` (virgin public repo export, dev-clutter exclusion, `main` branch protection); `docs/screens/*.jpg` refreshed from XL (`env`, `osc_d`, `lfo`, `master`, `filter`, `voice`, `fx`, `fx_splitter_lmh` 2026-12-04; `README`/`usermanual` clean `ee35c2e6`).
 
 ## B00 — List UI v2 and owner decisions (code and decisions)
-- [ ] T-206 [DEVICE] Device check of list v2 (code merged; `9d9fa2e8` + `8aae7437e` verified 2026-12-02 on BOTH XL and Key 61: `Mod` row 0 `SELECT SOURCE` opens populated + `NONE` clears & closes; Key 61: FX Distortion, LFO 1 `WAVEFORM` + `MODE`, RND 1 `STYLE` open/apply/close; `fa67fe74` `nativeFilterRetireDue` + `a92640d2` fixed `Filter 1 MODEL` empty rows and verified on BOTH XL (`PZ SVF`) and Key 61 (`Analog`) with populated rows, apply & close; open: 250 ms opening guard, Play/Osc/Env/Macro/40 slots): on XL and Key 61 open lists on Play/Osc/Env/Macro pages, verify 250 ms opening guard does not eat opener's second press, 40 slots keep generic title (3402..3411, 32 FX rack slots). Done = verified on both devices.
+- [ ] T-206 [DEVICE] Device check of list v2 (code merged; `9d9fa2e8` + `8aae7437e` verified 2026-12-02 on BOTH XL and Key 61: `Mod` row 0 `SELECT SOURCE` opens populated + `NONE` clears & closes; Key 61: FX Distortion, LFO 1 `WAVEFORM` + `MODE`, RND 1 `STYLE` open/apply/close; `fa67fe74` `nativeFilterRetireDue` + `a92640d2` fixed `Filter 1 MODEL` empty rows and verified on BOTH XL (`PZ SVF`) and Key 61 (`Analog`) with populated rows, apply & close; XL `Play` `OSCILLATOR` list verified clean 2026-12-04; open: 250 ms opening guard, Osc/Env/Macro/40 slots & Key 61 Play): verify 250 ms opening guard does not eat opener's second press, 40 slots keep generic title (3402..3411, 32 FX rack slots). Done = verified on both devices.
 
 ## B02 — Osc: code
 
@@ -47,13 +47,12 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 ## B09 — skin generators: code
 
-- [ ] T-061 XL-verify reverb tile icon (`fx_dial_pill.slot_kinds` proof added & Distortion Slot 10 `BiDial` fixed 2026-12-04 in `views_host.cpp`, `components/sizes.json`, `skin/defs_fx.json`; XL `play_sub_pan_*` verified clean 2026-12-03).
-- [ ] T-064 Verify Mod/Osc/LFO native replacements on Key 61 + XL (`lfoModulations` replaced by `ModRowsPage` `kNameW=340`; header keyline/slot borders done `a1fe936b`; `drawNativeDetail` & `oscNoteMask` done).
-- [ ] T-069 Verify font-height parity on Key 61 + XL captures (73 near-token `font.height` outliers across 12 `skin/*.json` files snapped to `host_font_height` tokens 2026-12-04).
+- [ ] T-064 Verify Mod/Osc/LFO native replacements on Key 61 + XL (`lfoModulations` replaced by `ModRowsPage` `kNameW=340`; header keyline/slot borders done `a1fe936b`; `drawNativeDetail` & `oscNoteMask` done; XL `Mod`/`Osc A`/`LFO 1` verified clean 2026-12-04; remaining: Key 61).
+- [ ] T-069 Verify font-height parity on Key 61 + XL captures (73 near-token `font.height` outliers across 12 `skin/*.json` files snapped to `host_font_height` tokens 2026-12-04; XL 9-screen sweep verified clean 2026-12-04; remaining: Key 61).
 - [ ] T-076 Implement Fabric-pattern data-wheel + push navigation on open list rows (`hwctl` probe on `kFxDial`/`acceptsHWFocus: "Yes"` + shared C++ list code for all 4 Fabric rules).
 - [ ] T-077 [DEVICE] Verify `LOAD A/B/C` 5 px overlap (`defs_osc.json:8123`; all 3 `COVER_ALLOWLIST` entries eliminated `1aa91508`).
 - [ ] T-078 Device-test touch swallowing on 104 non-header definitions (`macroCard`, `oscNativeTune`, etc.), then generalize `HEADER_FORMS` check or document exception in `docs/dsp-knowledge/`.
-- [ ] T-079 Verify on XL whether FX, LFO, Env & Filter list rows routed via `pluginSetParameter` apply immediately under an open popup menu (or convert to direct write like Osc TYPE).
+- [ ] T-079 Verify on XL whether FX, LFO, Env & Filter list rows routed via `pluginSetParameter` apply immediately under an open popup menu (XL `LFO 1 WAVEFORM` `Sine -> Triangle` verified immediate apply & close 2026-12-04; remaining: FX/Env/Filter popups on XL).
 
 ## B10 — docs/tests: code
 
@@ -66,8 +65,8 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 ## B12 — FX: device session
 
-- [ ] T-126 Key 61 FX CPU budget re-measurement: per-module `low` tier recorded (`m-082`); remaining: `kCompressor` post-limiter (`fx_budget.cpp`), Phaser `low` `exp`/`tan`, allowed chains, and V1–V3 stacks against 35% budget (`docs/dsp-knowledge/fx-budget.md`).
-- [ ] T-127 FX screen Key 61 & Splitter check (XL `FX` layout & `docs/screens/fx.jpg` verified clean 2026-12-03): verify Splitter bands (`fx_splitter_lmh.jpg`) and Key 61 Compressor/EQ/Flanger–Convolve displays & tab arrival time.
+- [ ] T-126 Key 61 FX CPU budget re-measurement: full 13-module `low` tier + `fx_cost_bench` (Reverb/Convolve/Hyper-Dim/Flanger/Bode/EQ/Utility) recorded (`m-082`, `m-085`); remaining: `kCompressor` post-limiter (`fx_budget.cpp`), Phaser `low` `exp`/`tan`, allowed chains, and V1–V3 stacks against 35% budget (`docs/dsp-knowledge/fx-budget.md`).
+- [ ] T-127 FX screen Key 61 & Splitter check (XL `FX` layout, `docs/screens/fx.jpg` & Splitter L/M/H `docs/screens/fx_splitter_lmh.jpg` verified clean 2026-12-03/04): verify Key 61 Compressor/EQ/Flanger–Convolve displays & tab arrival time.
 
 ## B13 — Osc: device session
 
@@ -79,7 +78,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 - [ ] T-134 Verify standalone empty oscillator native `LOAD` button on XL/Key 61: picker opens, no spurious write, display updates on load.
 - [ ] T-135 Verify unified `SOURCE` dropdown 3-level popup leaf-only write & Sub/files on device (XL `Play Osc A` & `Osc A..D` unified `SOURCE` box verified clean 2026-12-03).
 - [ ] T-136 Listening comparison on Key 61 for 16-note Spectral chord tail notes under `900` vs `1700 us` start budget (`docs/dsp-knowledge/spectral-start.md:43,60`) and record chosen value.
-- [ ] T-138 Verify two-level `WARP` popup list (`shell-mpc/warp_choice_groups.h`) on `Warp 2`, `Osc B`/`C`, and XL.
+- [ ] T-138 Verify two-level `WARP` popup list (`shell-mpc/warp_choice_groups.h`) on `Warp 2`, `Osc B`/`C`, and XL (XL `Osc A` `WARP 1` 2-level `Sync + Shape >` sublevel verified clean 2026-12-04; remaining: `Warp 2` & active `Osc B`/`C`).
 
 ## B14 — Env/LFO: device session
 
@@ -91,15 +90,13 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 - [ ] T-144 Verify PZ SVF editor on XL (`F1`/`F2` add, drag, delete, Apply/Back, reload, OFF closure).
 - [ ] T-145 Verify Filter tab on hardware (`F1|F2|NOTE|VELO`, Formant/Comb, `OUT`, Q-Links, project reload, curve edit audio, `LEGATO+GLIDE`, `TARGETS -> ADD TARGET`, live x marker).
-- [ ] T-146 Benchmark Filter CPU savings & `svfPairLoopDigitalNeon<true>` (`classic_filters.h:314`) A/B/A on Key 61 + XL (`docs/dsp-knowledge/filters.md:29`, `platform-key61.md`).
-- [ ] T-147 Profile `Diode Saturated Bass` ladder & diode filter sections with Key 61 PMU counters and benchmark speedups.
+- [ ] T-146 Benchmark Filter CPU savings & `svfPairLoopDigitalNeon<true>` (`classic_filters.h:314`) A/B/A on Key 61 + XL (`docs/dsp-knowledge/filters.md:29`, `platform-key61.md`; Key 61 A/B/A recorded `m-086`: `EMS Squelch Bass` `-7.0 pp / -24.7%`; remaining: XL A/B/A).
 
 ## B16 — Master/Voice: device session
 
 - [ ] T-148 Verify Master `KEY` mode muted start, live-vs-sequencer split during playback, and full XL hardware pass.
 - [ ] T-149 Verify `Tuning` sub-tab toggle & touch pass on Key 61 (`Master` & `Voice` verified clean on both XL & Key 61; `docs/screens/{master,voice}.jpg` refreshed).
 - [ ] T-150 Complete hardware auditioning of the remaining 147 factory presets (`docs/release/preset-todo.md:7`) and apply octave/level sign-offs.
-- [ ] T-151 Measure `docs/dsp-knowledge/voice-control.md` control-period caches A/B/A per voice on Key 61 and keep only wins.
 - [ ] T-152 Measure Output stage single-read gain target (`b8fb6a12`) vs prior cost on Key 61.
 
 ## B17 — Mod: device session
@@ -109,7 +106,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 ## B18 — Play: device session
 
-- [ ] T-158 Verify Play `SMOOTH` toggle & time dial (`a42bb96e4`, `skin/defs_play.json:2981`) on MPC (ON blue, OFF grey, OFF write protection, LFO switch & preset recall).
+- [ ] T-158 Verify Play `SMOOTH` toggle & time dial (`a42bb96e4`, `skin/defs_play.json:2981`) on MPC (XL ON blue <-> OFF grey toggle verified 2026-12-04; remaining: OFF write protection, LFO switch & preset recall).
 - [ ] T-159 Run Play Phase 2 hardware acceptance on Key 61 (+ XL on approval): full `(1)-(7)` matrix covering final `Play Osc Select`, `ROUTE`, 40/56 px hitboxes, `HZ|BPM|KEY`, `SMOOTH`, `SOURCE` truncation, Q-frame/marker, and XL screenshot update.
 - [ ] T-163 Verify Play `ENV` & `LFO/RND` module selectors (`nativeListOverlay`), `LFO 10 -> RND 4 -> LFO 10`, `HZ/BPM/KEY` Q10, open-menu preset change & OFF navigation.
 - [ ] T-164 Photograph & verify `qlinkBoundsData: []` Play Q9 turn on Key 61 + XL produces no stray host badge or frame overlap.
