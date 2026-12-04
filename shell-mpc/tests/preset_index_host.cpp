@@ -51,7 +51,7 @@ int main (int argc, char** argv)
     // a preset file added: the listing no longer matches, the scan decides (and finds the new one)
     fs::copy_file (fs::path (dir) / "Bass" / "808_boom.sbpreset", fs::path (dir) / "Bass" / "extra_copy.sbpreset", ec);
     const auto withExtra = loadPrograms (dir, &source);
-    check (source.rfind ("scan", 0) == 0 && withExtra.size() == 161 && same (withExtra, scanPrograms (dir)), "a new file makes the index stale: the scan is used");
+    check (source.rfind ("scan", 0) == 0 && withExtra.size() == scanned.size() + 1 && same (withExtra, scanPrograms (dir)), "a new file makes the index stale: the scan is used");
     fs::remove (fs::path (dir) / "Bass" / "extra_copy.sbpreset", ec);
     check (loadPresetIndex (dir, fromIndex, why), "the index is current again");
 
