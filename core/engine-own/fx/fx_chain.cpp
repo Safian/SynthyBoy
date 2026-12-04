@@ -238,6 +238,7 @@ void FxChain::reset() noexcept
     for (int i = 0; i < 7; ++i) bandMuted[i] = prevBandMuted[i] = false;
     idleSettled = 0;
     quietRun = 0;
+    asleepNow = false;
     derivedSettled = 0;
     derivedKeyValid = false;
     latencyKeyValid = false;
@@ -738,7 +739,7 @@ void FxChain::update (const float* base, const float* delta, const FxFrame& fram
         dlMs[1].set (mx - l1);
     }
     {
-        // uniform 20 s tail hold before tier-low idle skip (covers long delays, reverbs, IRs, and high-feedback tails)
+        // uniform 20 s tail hold before the silent rack skip (covers long delays, reverbs, IRs, and high-feedback tails)
         holdSamples = static_cast<int> (20.0 * sr);
     }
     idleSettled = (inputsSame && !active) ? idleSettled + 1 : 0;
@@ -1120,9 +1121,13 @@ void FxChain::idleRack (int rack, int n, int depth) noexcept
 void FxChain::process (float* l, float* r, int n, int t0) noexcept
 {
     if (!active)
-        return;
-    if (!lowCost)
     {
+        asleepNow = false;
+        return;
+    }
+    if (!silentSkip)
+    {
+        asleepNow = false;
         runRack (rackId, l, r, n, t0, 0);
         return;
     }
@@ -1138,8 +1143,10 @@ void FxChain::process (float* l, float* r, int n, int t0) noexcept
     if (peakIn == 0.0f && !settling && quietRun >= holdSamples)
     {
         idleRack (rackId, n, 0); // the input is zero, the output would be below -120 dBFS: it stays as it is (zero)
+        asleepNow = true;
         return;
     }
+    asleepNow = false;
     runRack (rackId, l, r, n, t0, 0);
     const float peakOut = peak::peakAbsPair (l, r, n);
     quietRun = (peakIn == 0.0f && peakOut < 1.0e-6f) ? std::min (quietRun + n, holdSamples + kControlPeriod) : 0;

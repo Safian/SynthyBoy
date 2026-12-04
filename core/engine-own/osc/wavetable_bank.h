@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <utility>
@@ -145,6 +146,16 @@ public:
     static int maxHarmonics (int level) noexcept;
     /** The coarsest level that keeps every harmonic below `nyquistOverFundamental` (>= 1). */
     static int levelFor (float nyquistOverFundamental) noexcept;
+    /** The blend of two adjacent levels (tier high, WtOsc): the weight 0 .. 1 of `level` = levelFor (nyquistOverFundamental), the rest belongs to the next coarser level
+        `level + 1`. A level becomes legal at the ratio of its harmonic count H (level); from there its weight rises linearly with the ratio and reaches 1 after
+        kLevelBlendZone of the way to the next finer level's H (2 H (0) above level 0), so a pitch sweep fades the new harmonics in instead of switching them on. Both levels
+        are legal (every harmonic below the limit), so the blend aliases no more than `level` alone. No library call. */
+    static float levelBlend (int level, float nyquistOverFundamental) noexcept;
+    /** The part of the ratio interval of a level over which levelBlend () fades it in. Half: the upper half of every interval reads one level (the bits and the cost of the hard
+        pick), the top harmonics are at full level from there (docs/dsp-knowledge/antialiasing.md "Mip level blend"). */
+    static constexpr float kLevelBlendZone = 0.5f;
+    /** cycle (key, level + 1) - cycle (key, level): the same for every key and every table (the level sizes are fixed). */
+    static std::ptrdiff_t levelStep (int level) noexcept { return static_cast<std::ptrdiff_t> (size (level)) + 4; }
 
     /** Pointer to sample 0 of the int16 cycle (index -1 .. size (level) + 2 are valid), indexed by STORED KEY `key`. */
     const int16_t* cycle (int key, int level) const noexcept

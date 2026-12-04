@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <complex>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -14,6 +15,8 @@
 #include <vector>
 
 #include "dsp/noise_coeff.h"
+#include "ref/noise_colour_before.h"
+#include "alias_measure.h"
 #include "osc/wt_osc.h"
 #include "test_runner.h"
 
@@ -1137,3 +1140,575 @@ TEST (own_wt_osc_external_shared_morph_scratch_and_tier_sized_history)
 }
 
 
+
+// ---- the mip level blend of tier high (OscTick::blendLevels, docs/dsp-knowledge/antialiasing.md "Mip level blend") ----------------------------------------------------------------
+namespace
+{
+/** A table of one frame with the given harmonics (sine components). */
+std::unique_ptr<Wavetable> harmonicTable (const std::vector<std::pair<int, float>>& harmonics)
+{
+    std::vector<std::vector<float>> cc (1, std::vector<float> (Wavetable::kCycle / 2 + 1, 0.0f)), ss = cc;
+    for (const auto& h : harmonics)
+        ss[0][static_cast<size_t> (h.first)] = h.second;
+    auto wt = std::make_unique<Wavetable>();
+    wt->build (cc, ss, false);
+    return wt;
+}
+
+OscTick plainTick (const Wavetable* wt, float semis, bool blend)
+{
+    OscTick t;
+    t.wt = wt;
+    t.semis = semis;
+    t.level = 1.0f;
+    t.voices = 1;
+    t.spread = 0.0f;
+    t.active = true;
+    t.blendLevels = blend;
+    return t;
+}
+
+float semisOfRatio (double ratio, double rate) { return static_cast<float> (69.0 + 12.0 * std::log2 (0.5 * rate / ratio / 440.0)); }
+
+uint64_t fnv (uint64_t h, const float* x, int n)
+{
+    for (int i = 0; i < n; ++i)
+    {
+        uint32_t u;
+        std::memcpy (&u, &x[i], 4);
+        for (int b = 0; b < 4; ++b)
+        {
+            h ^= (u >> (8 * b)) & 0xFFu;
+            h *= 0x100000001B3ull;
+        }
+    }
+    return h;
+}
+} // namespace
+
+// The blend is the same bits in the reference oscillator, in the shipped one and with the single voice fast path off; a tick without the flag (tiers low and medium) never reads a
+// second level: its checksum line is the one of the code before the blend (compare the line across builds), and the flag does change the output.
+TEST (own_wt_osc_level_blend_equals_the_reference_and_off_is_untouched)
+{
+    int chunks = 0, mismatch = 0, differsFromOff = 0;
+    uint64_t hashOff = 0xCBF29CE484222325ull;
+    for (int seed = 1; seed <= 24; ++seed)
+    {
+        TestRng r (static_cast<uint64_t> (seed) + 9000);
+        const auto tables = makeTables (r);
+        Patcher P (r, tables);
+        P.warpPercent = seed % 3 == 0 ? 40 : 0; // mostly the plain read: the warps of the plain path (Odd / Even, the filter warps) and the oversampled ones in every third seed
+        P.morphPercent = seed % 4 == 0 ? 30 : 0;
+        WtOsc ref, opt, noSimple, off;
+        ref.setReference (true);
+        noSimple.setSimpleFast (false);
+        WtOsc* all[4] = { &ref, &opt, &noSimple, &off };
+        for (WtOsc* o : all)
+        {
+            o->setLowMorphSingleCycle (false);
+            o->prepareMorph();
+        }
+        Rng rng[4];
+        const double rate = seed % 2 == 0 ? 44100.0 : 96000.0;
+        OscTick t = P.fresh();
+        for (int i = 0; i < 4; ++i)
+            all[i]->start (t.startPhase, 0.5f, rng[i]);
+        bool first = true;
+        for (int per = 0; per < 160; ++per)
+        {
+            if (!first)
+                P.mutate (t);
+            if (per % 3 == 0)
+                t.semis += 0.37f * r.bi(); // the pitch glides across the level boundaries
+            float out[4][2][32];
+            for (int i = 0; i < 4; ++i)
+            {
+                OscTick ti = t;
+                ti.blendLevels = i != 3;
+                all[i]->update (ti, rate, rng[i]);
+                all[i]->updateMorph (rate, first, nullptr);
+            }
+            first = false;
+            int t0 = 0;
+            while (t0 < kControlPeriod)
+            {
+                const int n = seed % 5 == 0 ? kControlPeriod : std::min (kControlPeriod - t0, r.range (1, 32));
+                for (int i = 0; i < 4; ++i)
+                    all[i]->render (t0, n, out[i][0], out[i][1], nullptr, rate);
+                ++chunks;
+                for (int c = 0; c < 2; ++c)
+                {
+                    if (std::memcmp (out[0][c], out[1][c], static_cast<size_t> (n) * 4) != 0)
+                        ++mismatch;
+                    // the fast path writes where the general path adds to zero: equal as values (a -0 of the fast path is +0 there)
+                    for (int k = 0; k < n; ++k)
+                        if (out[1][c][k] != out[2][c][k])
+                        {
+                            ++mismatch;
+                            break;
+                        }
+                    if (std::memcmp (out[1][c], out[3][c], static_cast<size_t> (n) * 4) != 0)
+                        ++differsFromOff;
+                    hashOff = fnv (hashOff, out[3][c], n);
+                }
+                t0 += n;
+            }
+        }
+    }
+    std::printf ("WTOSC-LEVELBLEND-OFF-CHECKSUM %016llx (%d chunks, %d of the channel chunks differ with the blend on)\n", static_cast<unsigned long long> (hashOff), chunks, differsFromOff);
+    CHECK_EQ (mismatch, 0);
+    CHECK (differsFromOff > chunks / 4);
+}
+
+// A slow sweep across two level boundaries. The table holds one harmonic (50) that level 7 (45 harmonics) does not have and levels 6 and 5 (64, 91) have in full, so the output is
+// that harmonic times the weight of the levels that hold it; two oscillators a quarter of its cycle apart give the envelope sample by sample. Hard pick: the harmonic switches on
+// inside one sample. Blend: the envelope follows Wavetable::levelBlend () and no sample step exceeds the bound: the weight moves linearly inside a period, by at most dW (the largest
+// change of levelBlend () between two periods of this sweep), and at a level change it may snap by what the last period still held of its second level, again at most dW; so a step
+// is at most A * dW plus the ripple of the table read, which is measured on the held note before the sweep.
+TEST (own_wt_osc_level_blend_sweep_has_no_step)
+{
+    const double rate = 48000.0;
+    const int harmonic = 50;
+    const float amp = 0.5f;
+    const auto wt = harmonicTable ({ { harmonic, amp } });
+    for (int dir = 0; dir < 2; ++dir)
+    {
+        const double ratioFrom = dir == 0 ? 60.0 : 100.0, ratioTo = dir == 0 ? 100.0 : 60.0; // across 64 (level 7 -> 6) and 91 (level 6 -> 5), and back
+        const int hold = 64, sweep = 6000;
+        double maxStep[2] = { 0.0, 0.0 }, ripple = 0.0, maxDw = 0.0, envErr = 0.0, envLo = 1.0, envHi = 0.0, heldSum = 0.0;
+        int heldCount = 0;
+        for (int blend = 0; blend < 2; ++blend)
+        {
+            WtOsc a, b;
+            a.prepareMorph();
+            b.prepareMorph();
+            Rng ra, rb;
+            a.start (0.0f, 0.0f, ra);
+            b.start (0.25f / static_cast<float> (harmonic), 0.0f, rb);
+            double prevEnv = -1.0;
+            float prevW = -1.0f;
+            // the held note sits where every level in reach holds the harmonic at full weight (ratio 85: level 6, weight 1), so its envelope steps are the ripple of the read
+            for (int per = 0; per < hold + sweep; ++per)
+            {
+                const bool held = per < hold;
+                const double x = held ? 0.0 : static_cast<double> (per - hold) / static_cast<double> (sweep - 1);
+                const double ratio = held ? 85.0 : ratioFrom * std::pow (ratioTo / ratioFrom, x);
+                if (per == hold)
+                {
+                    a.start (0.0f, 0.0f, ra); // the sweep is a new note: no ramp from the held pitch
+                    b.start (0.25f / static_cast<float> (harmonic), 0.0f, rb);
+                    prevEnv = -1.0;
+                    prevW = -1.0f;
+                }
+                const OscTick t = plainTick (wt.get(), semisOfRatio (ratio, rate), blend != 0);
+                a.update (t, rate, ra);
+                b.update (t, rate, rb);
+                float La[32], Ra[32], Lb[32], Rb[32];
+                a.render (0, 32, La, Ra, nullptr, rate);
+                b.render (0, 32, Lb, Rb, nullptr, rate);
+                // what the oscillator computes for this period (the ratio of the larger of the two increments is the period's own; here the float of the tick's pitch)
+                const float fr = static_cast<float> (0.5 * rate) / (440.0f * std::exp2 ((t.semis - 69.0f) / 12.0f));
+                const int level = Wavetable::levelFor (fr);
+                const float w = level <= 6 ? (level == 6 ? Wavetable::levelBlend (6, fr) : 1.0f) : 0.0f; // the share of the levels that hold harmonic 50
+                if (!held && prevW >= 0.0f)
+                    maxDw = std::max (maxDw, static_cast<double> (std::fabs (w - prevW)));
+                prevW = w;
+                for (int k = 0; k < 32; ++k)
+                {
+                    const double env = std::sqrt (static_cast<double> (La[k]) * La[k] + static_cast<double> (Lb[k]) * Lb[k]);
+                    if (prevEnv >= 0.0)
+                    {
+                        const double step = std::fabs (env - prevEnv);
+                        if (held)
+                            ripple = std::max (ripple, step);
+                        else
+                            maxStep[blend] = std::max (maxStep[blend], step);
+                    }
+                    prevEnv = env;
+                    if (held && per >= 2)
+                    {
+                        heldSum += env; // the level of the harmonic at the output (the table's amplitude times the oscillator's gain)
+                        ++heldCount;
+                    }
+                    if (!held && blend != 0)
+                    {
+                        envLo = std::min (envLo, env);
+                        envHi = std::max (envHi, env);
+                        if (k == 31)
+                            envErr = std::max (envErr, std::fabs (env - heldSum / heldCount * w));
+                    }
+                }
+            }
+        }
+        const double A = heldSum / heldCount;
+        const double bound = A * maxDw + 2.0 * ripple;
+        std::printf ("LEVELBLEND-SWEEP dir=%s A=%.4f hard step=%.6f blend step=%.6f bound=%.6f (A*dW=%.6f, read ripple=%.6f) envelope %.4f .. %.4f, error against levelBlend %.5f\n",
+                     dir == 0 ? "down-in-pitch" : "up-in-pitch", A, maxStep[0], maxStep[1], bound, A * maxDw, ripple, envLo, envHi, envErr);
+        CHECK (A > 0.1);
+        CHECK (maxStep[0] > 0.8 * A);       // the hard pick switches the harmonic on (or off) at once
+        CHECK (maxStep[1] <= bound);
+        CHECK (bound < 0.02 * A);           // the bound itself is small against the hard step
+        CHECK (envLo < 0.01 * A && envHi > 0.98 * A); // the sweep goes from none to all of the harmonic
+        CHECK (envErr < 0.02 * A);          // and the envelope is the weight of levelBlend ()
+    }
+}
+
+// The blend aliases no more than the hard pick does: both of its levels keep every harmonic under the limit, and it is a mix of two signals the hard pick plays (this level here,
+// the coarser one just above this pitch). A saw (all harmonics, 1 / h) held at pitches inside the blend zone of several levels, single voice: the power outside the harmonic bins
+// with the blend is at most the larger of the hard pick's at this pitch and the hard pick's just past the boundary, where it reads the coarser level alone. (What is left there are
+// the images of the table read; they are larger for the coarser level only where it is a smaller table, levels 3 -> 4, 2048 -> 1024 samples.)
+TEST (own_wt_osc_level_blend_does_not_add_aliasing)
+{
+    std::vector<std::pair<int, float>> saw;
+    for (int h = 1; h < Wavetable::kCycle / 2; ++h)
+        saw.push_back ({ h, 0.5f / static_cast<float> (h) });
+    const auto wt = harmonicTable (saw);
+    const double rate = 44100.0;
+    const size_t n = 32768;
+    // ratio: a quarter of the zone above the boundary of the level with 181, 128, 64, 32, 16 and 8 harmonics
+    const double ratios[] = { 181.0 + 0.125 * 75.0, 128.0 + 0.125 * 53.0, 64.0 + 0.125 * 27.0, 32.0 + 0.125 * 13.0, 16.0 + 0.125 * 7.0, 8.0 + 0.125 * 3.0 };
+    for (double ratio : ratios)
+    {
+        double nonDb[3] = { 0.0, 0.0, 0.0 }, harmDb[3] = { 0.0, 0.0, 0.0 };
+        float w = 0.0f;
+        double f0 = 0.0;
+        for (int blend = 2; blend >= 0; --blend) // 2: the hard pick 1 % past the boundary (the coarser level alone), 1: the blend, 0: the hard pick
+        {
+            WtOsc osc;
+            osc.prepareMorph();
+            Rng rng;
+            osc.start (0.0f, 0.0f, rng);
+            const double lo = static_cast<double> (Wavetable::maxHarmonics (Wavetable::levelFor (static_cast<float> (ratio))));
+            const OscTick t = plainTick (wt.get(), semisOfRatio (blend == 2 ? 0.99 * lo : ratio, rate), blend == 1);
+            std::vector<float> y (n + 64);
+            for (size_t i = 0; i + 32 <= y.size(); i += 32)
+            {
+                float R[32];
+                osc.update (t, rate, rng);
+                osc.render (0, 32, y.data() + i, R, nullptr, rate);
+            }
+            f0 = 440.0 * std::exp2 ((static_cast<double> (t.semis) - 69.0) / 12.0);
+            const float fr = static_cast<float> (0.5 * rate / f0);
+            w = Wavetable::levelBlend (Wavetable::levelFor (fr), fr);
+            const aliasm::Result res = aliasm::measure (y.data() + 64, n, f0, rate);
+            harmDb[blend] = res.harmDb;
+            nonDb[blend] = res.aliasDb + res.harmDb; // the non-harmonic power itself (re a unit sine), not its ratio to the harmonics
+        }
+        std::printf ("LEVELBLEND-AA ratio=%.2f f0=%.2f Hz weight=%.3f non-harmonic power hard=%.2f dB blend=%.2f dB (%+.2f), coarser level alone=%.2f dB, harmonics hard=%.3f dB blend=%.3f dB\n",
+                     ratio, f0, static_cast<double> (w), nonDb[0], nonDb[1], nonDb[1] - nonDb[0], nonDb[2], harmDb[0], harmDb[1]);
+        CHECK (w > 0.05f && w < 0.95f);
+        CHECK (nonDb[1] <= std::max (nonDb[0], nonDb[2]) + 0.5);
+    }
+}
+
+// The cost of the blend (report only, no limit): WtOsc::render of a held plain note, us per 32 sample period, with and without the flag, at a pitch inside the blend zone (two
+// levels are read) and at one above it (the weight is 1: one level, the same code as without the flag). A B A B A, the median of the five runs of each.
+TEST (own_wt_osc_level_blend_timing_report)
+{
+    std::vector<std::pair<int, float>> saw;
+    for (int h = 1; h < Wavetable::kCycle / 2; ++h)
+        saw.push_back ({ h, 0.5f / static_cast<float> (h) });
+    const auto wt = harmonicTable (saw);
+    const double rate = 44100.0;
+    auto run = [&] (bool blend, int voices, double ratio)
+    {
+        WtOsc osc;
+        osc.prepareMorph();
+        Rng rng;
+        OscTick t = plainTick (wt.get(), semisOfRatio (ratio, rate), blend);
+        t.voices = voices;
+        t.detuneSemis = 0.1f;
+        t.spread = 0.8f;
+        osc.start (0.0f, 0.5f, rng);
+        float L[32], R[32];
+        float sink = 0.0f;
+        const int periods = 60000;
+        osc.update (t, rate, rng);
+        osc.render (0, 32, L, R, nullptr, rate);
+        const auto a = std::chrono::steady_clock::now();
+        for (int p = 0; p < periods; ++p)
+        {
+            osc.update (t, rate, rng);
+            osc.render (0, 32, L, R, nullptr, rate);
+            sink += L[7];
+        }
+        const auto b = std::chrono::steady_clock::now();
+        if (sink == 12345.0f)
+            std::printf (" ");
+        return std::chrono::duration<double, std::micro> (b - a).count() / periods;
+    };
+    for (int voices : { 1, 7 })
+        for (double ratio : { 67.375, 85.0 }) // level 6: weight 0.25 (two levels) and weight 1
+        {
+            double off[5], on[5];
+            for (int i = 0; i < 5; ++i)
+            {
+                off[i] = run (false, voices, ratio);
+                on[i] = run (true, voices, ratio);
+            }
+            std::sort (off, off + 5);
+            std::sort (on, on + 5);
+            std::printf ("LEVELBLEND-TIME voices=%d ratio=%.3f us per period: off median %.4f (%.4f .. %.4f), on median %.4f (%.4f .. %.4f), on / off %.3f\n", voices, ratio, off[2], off[0],
+                         off[4], on[2], on[0], on[4], on[2] / off[2]);
+        }
+    CHECK (true);
+}
+
+// ---- the noise colours at any sample rate (T-022(2), dsp/noise_coeff.h NoiseColour) -------------------------------------------------------------------------------------------------
+namespace
+{
+/** In place radix 2 transform (n a power of two). */
+void fftInPlace (std::vector<std::complex<double>>& a)
+{
+    const size_t n = a.size();
+    for (size_t i = 1, j = 0; i < n; ++i)
+    {
+        size_t bit = n >> 1;
+        for (; j & bit; bit >>= 1)
+            j ^= bit;
+        j ^= bit;
+        if (i < j)
+            std::swap (a[i], a[j]);
+    }
+    for (size_t len = 2; len <= n; len <<= 1)
+    {
+        const std::complex<double> wl = std::polar (1.0, -6.283185307179586 / static_cast<double> (len));
+        for (size_t i = 0; i < n; i += len)
+        {
+            std::complex<double> w (1.0, 0.0);
+            for (size_t k = 0; k < len / 2; ++k)
+            {
+                const auto u = a[i + k], v = a[i + k + len / 2] * w;
+                a[i + k] = u + v;
+                a[i + k + len / 2] = u - v;
+                w *= wl;
+            }
+        }
+    }
+}
+
+constexpr int kNoiseBands = 9; // octave bands centred on 62.5 Hz .. 16 kHz
+double noiseBandHz (int b) { return 62.5 * std::pow (2.0, b); }
+
+/** The power per Hz of x in the octave bands, in dB (Hann windowed segments of `seg` samples, averaged). */
+void bandDensityDb (const std::vector<float>& x, double rate, size_t seg, double out[kNoiseBands])
+{
+    std::vector<double> acc (seg / 2, 0.0), win (seg);
+    double sumW2 = 0.0;
+    for (size_t i = 0; i < seg; ++i)
+    {
+        win[i] = 0.5 - 0.5 * std::cos (6.283185307179586 * static_cast<double> (i) / static_cast<double> (seg));
+        sumW2 += win[i] * win[i];
+    }
+    size_t segments = 0;
+    std::vector<std::complex<double>> a (seg);
+    for (size_t off = 0; off + seg <= x.size(); off += seg)
+    {
+        for (size_t i = 0; i < seg; ++i)
+            a[i] = win[i] * static_cast<double> (x[off + i]);
+        fftInPlace (a);
+        for (size_t k = 0; k < seg / 2; ++k)
+            acc[k] += std::norm (a[k]);
+        ++segments;
+    }
+    for (int b = 0; b < kNoiseBands; ++b)
+    {
+        const double lo = noiseBandHz (b) / std::sqrt (2.0), hi = noiseBandHz (b) * std::sqrt (2.0);
+        double p = 0.0;
+        int bins = 0;
+        for (size_t k = 1; k < seg / 2; ++k)
+        {
+            const double f = static_cast<double> (k) * rate / static_cast<double> (seg);
+            if (f >= lo && f < hi)
+            {
+                p += acc[k];
+                ++bins;
+            }
+        }
+        // one sided density: 2 |X|^2 / (rate * sum w^2) per Hz
+        out[b] = bins > 0 ? 10.0 * std::log10 (std::max (1.0e-300, 2.0 * p / static_cast<double> (bins) / static_cast<double> (segments) / (rate * sumW2))) : -300.0;
+    }
+}
+
+std::vector<float> noiseRun (int colour, double rate, size_t n, bool fast, uint32_t seed, float (*stateOut)[kNoiseStateSize] = nullptr)
+{
+    const NoiseColour c = makeNoiseColour (rate);
+    float s[kNoiseStateSize] = {};
+    Rng r;
+    r.seed (seed);
+    std::vector<float> y (n);
+    for (size_t i = 0; i < n; ++i)
+        y[i] = noiseSample (colour, s, r, c, fast);
+    if (stateOut != nullptr)
+        std::memcpy (*stateOut, s, sizeof s);
+    return y;
+}
+
+const double kNoiseRates[] = { 44100.0, 48000.0, 88200.0, 96000.0 };
+} // namespace
+
+// At 44.1 kHz every colour is the very output of the generator with the literal constants (core/tests/ref/noise_colour_before.h), with both forms of the white draw, and it leaves
+// the random generator in the same state.
+TEST (own_noise_colours_at_44k1_are_the_bits_of_the_literal_constants)
+{
+    const NoiseColour c = makeNoiseColour (44100.0);
+    int differ = 0, loud = 0;
+    for (int colour = 0; colour <= 9; ++colour) // 9: an unknown colour takes the default branch
+        for (int fast = 0; fast < 2; ++fast)
+        {
+            float sa[kNoiseStateSize] = {}, sb[4] = {};
+            Rng ra, rb;
+            ra.seed (static_cast<uint32_t> (77 + colour));
+            rb.seed (static_cast<uint32_t> (77 + colour));
+            double sum = 0.0;
+            for (int i = 0; i < 400000; ++i)
+            {
+                const float a = noiseSample (colour, sa, ra, c, fast != 0);
+                const float b = noise_before::noiseSample (colour, sb, rb, 1.0f, fast != 0);
+                differ += std::memcmp (&a, &b, 4) != 0 ? 1 : 0;
+                sum += std::fabs (static_cast<double> (a));
+            }
+            differ += ra.s != rb.s ? 1 : 0;
+            loud += sum > 100.0 ? 1 : 0;
+        }
+    CHECK_EQ (differ, 0);
+    CHECK_EQ (loud, 20);
+    // and the constants at another rate are other numbers
+    const NoiseColour d = makeNoiseColour (48000.0);
+    CHECK (d.pinkA[0] != c.pinkA[0] && d.brownA != c.brownA && d.vinylDecay != c.vinylDecay && d.hashHold != c.hashHold && d.geigerP != c.geigerP);
+}
+
+// The spectra: the power per Hz in octave bands at 48, 88.2 and 96 kHz against the same colour at 44.1 kHz, and the slope of pink (-3 dB per octave) and brown (-6 dB per octave).
+// Tolerances: the band averages of these run lengths scatter by up to 0.3 dB (the 44.1 kHz run against a second seed, checked below; the 62.5 Hz band has the fewest bins); a one pole filter moved to another rate
+// by its pole (a^r) keeps its corner but not its shape near the old Nyquist, so the bands from 8 kHz up of the filtered colours are allowed more (stated per colour).
+TEST (own_noise_colours_keep_their_spectrum_at_other_sample_rates)
+{
+    struct Spec { int colour; const char* name; int bandLo, bandHi; double tol, tolTop; };
+    // bandLo .. bandHi: the bands compared (62.5 Hz * 2^b); tol: up to 4 kHz, tolTop: the 8 and 16 kHz bands
+    const Spec specs[] = {
+        { 0, "white", 0, 8, 0.3, 0.3 },
+        { 1, "pink", 0, 8, 0.5, 2.0 },
+        { 2, "brown", 0, 8, 0.5, 2.0 },
+        { 4, "tape hiss", 0, 8, 0.5, 1.5 },
+        { 6, "digital hash", 0, 6, 0.75, 0.75 },
+        { 8, "atmosphere", 0, 6, 0.5, 0.5 },
+        { 3, "Geiger", 0, 8, 1.5, 1.5 },     // 35 clicks per second: the density of a run scatters by its click count (about 4200 clicks: 0.07 dB) and by their random heights
+        { 5, "vinyl", 0, 8, 1.5, 1.5 },
+        { 7, "velvet", 0, 8, 0.3, 0.3 },
+    };
+    double worstSeed = 0.0;
+    for (const Spec& sp : specs)
+    {
+        double ref[kNoiseBands], other[kNoiseBands];
+        const size_t seconds = (sp.colour == 3 || sp.colour == 5) ? 120 : 40;
+        bandDensityDb (noiseRun (sp.colour, 44100.0, static_cast<size_t> (44100) * seconds, false, 11u), 44100.0, 8192, ref);
+        if (sp.colour != 3 && sp.colour != 5)
+        {
+            bandDensityDb (noiseRun (sp.colour, 44100.0, static_cast<size_t> (44100) * seconds, false, 12u), 44100.0, 8192, other);
+            for (int b = sp.bandLo; b <= sp.bandHi; ++b)
+                worstSeed = std::max (worstSeed, std::fabs (other[b] - ref[b]));
+        }
+        for (int ri = 1; ri < 4; ++ri)
+        {
+            const double rate = kNoiseRates[ri];
+            double d[kNoiseBands];
+            bandDensityDb (noiseRun (sp.colour, rate, static_cast<size_t> (rate) * seconds, ri % 2 == 1, 11u + static_cast<uint32_t> (ri)), rate, rate > 60000.0 ? 16384 : 8192, d);
+            double worst = 0.0, worstTop = 0.0;
+            std::printf ("NOISE-SPECTRUM %-12s %6.0f Hz, dB re 44.1 kHz per band:", sp.name, rate);
+            for (int b = sp.bandLo; b <= sp.bandHi; ++b)
+            {
+                std::printf (" %+.2f", d[b] - ref[b]);
+                (b >= 7 ? worstTop : worst) = std::max (b >= 7 ? worstTop : worst, std::fabs (d[b] - ref[b]));
+            }
+            std::printf ("\n");
+            CHECK (worst <= sp.tol);
+            CHECK (worstTop <= sp.tolTop);
+        }
+    }
+    std::printf ("NOISE-SPECTRUM scatter of a band between two seeds at 44.1 kHz: at most %.3f dB\n", worstSeed);
+    CHECK (worstSeed < 0.3);
+    // the slopes, at every rate: a line through the bands 250 Hz .. 4 kHz (pink) and 500 Hz .. 4 kHz (brown: its corner is at 139 Hz)
+    for (int ri = 0; ri < 4; ++ri)
+        for (int colour = 1; colour <= 2; ++colour)
+        {
+            const double rate = kNoiseRates[ri];
+            double d[kNoiseBands];
+            bandDensityDb (noiseRun (colour, rate, static_cast<size_t> (rate) * 40, false, 21u), rate, rate > 60000.0 ? 16384 : 8192, d);
+            const int b0 = colour == 1 ? 2 : 3, b1 = 6;
+            double sx = 0.0, sy = 0.0, sxx = 0.0, sxy = 0.0;
+            for (int b = b0; b <= b1; ++b)
+            {
+                sx += b; sy += d[b]; sxx += static_cast<double> (b) * b; sxy += b * d[b];
+            }
+            const double m = static_cast<double> (b1 - b0 + 1), slope = (m * sxy - sx * sy) / (m * sxx - sx * sx);
+            std::printf ("NOISE-SLOPE %s %6.0f Hz: %.2f dB per octave\n", colour == 1 ? "pink" : "brown", rate, slope);
+            CHECK_NEAR (slope, colour == 1 ? -3.0 : -6.0, colour == 1 ? 0.35 : 0.35);
+        }
+}
+
+// Event rates and times: Geiger clicks, velvet impulses, vinyl clicks and dust per second, the hold rate of the digital hash, the decay time of a vinyl click and the area of an
+// impulse (height / rate). Counts of a Poisson process of N expected events scatter by sqrt (N): the limit is 4 sqrt (N) (plus, for the vinyl clicks, the 5 % of clicks that are
+// smaller than what is left of the last one and are not seen by the count).
+TEST (own_noise_colours_keep_their_event_rates_and_times)
+{
+    for (double rate : kNoiseRates)
+    {
+        const NoiseColour c = makeNoiseColour (rate);
+        const double seconds = 60.0;
+        const size_t n = static_cast<size_t> (rate * seconds);
+        // Geiger and velvet: the non zero samples
+        for (int colour : { 3, 7 })
+        {
+            const auto y = noiseRun (colour, rate, n, false, 5u);
+            double count = 0.0, peak = 0.0;
+            for (float v : y)
+            {
+                count += v != 0.0f ? 1.0 : 0.0;
+                peak = std::max (peak, std::fabs (static_cast<double> (v)));
+            }
+            const double expected = (colour == 3 ? 0.0008 : 0.015) * 44100.0 * seconds;
+            const double area = peak / rate, areaRef = (colour == 3 ? 6.3 : 1.76) / 44100.0;
+            std::printf ("NOISE-EVENTS %s %6.0f Hz: %.1f per second (44.1 kHz constant: %.1f), impulse area %.4g (%.4g)\n", colour == 3 ? "Geiger" : "velvet", rate, count / seconds,
+                         expected / seconds, area, areaRef);
+            CHECK_NEAR (count, expected, 4.0 * std::sqrt (expected));
+            CHECK_NEAR (area, areaRef, 0.002 * areaRef); // (Geiger: the largest of about 2000 random heights)
+        }
+        // vinyl: the state is the click (it only grows at a click), the rest of the output is dust
+        {
+            float s[kNoiseStateSize] = {};
+            Rng r;
+            r.seed (9u);
+            double clicks = 0.0, dust = 0.0;
+            float last = 0.0f;
+            for (size_t i = 0; i < n; ++i)
+            {
+                const float y = noiseSample (5, s, r, c, false);
+                clicks += std::fabs (s[0]) > std::fabs (last) ? 1.0 : 0.0;
+                dust += y != s[0] * 1.93f ? 1.0 : 0.0;
+                last = s[0];
+            }
+            const double expClicks = 0.0004 * 44100.0 * seconds, expDust = 0.02 * 44100.0 * seconds;
+            std::printf ("NOISE-EVENTS vinyl %6.0f Hz: %.2f clicks and %.1f dust grains per second (44.1 kHz constants: %.2f, %.1f)\n", rate, clicks / seconds, dust / seconds,
+                         expClicks / seconds, expDust / seconds);
+            CHECK_NEAR (clicks, expClicks, 4.0 * std::sqrt (expClicks) + 0.05 * expClicks);
+            CHECK_NEAR (dust, expDust, 4.0 * std::sqrt (expDust));
+            // the decay: a click of 1 after 2 ms (88 samples at 44.1 kHz: 0.96^88.2), with the click and dust draws that would disturb it left out by the state alone
+            float v = 1.0f;
+            const int steps = static_cast<int> (std::lround (0.002 * rate));
+            for (int i = 0; i < steps; ++i)
+                v *= c.vinylDecay;
+            const double expected = std::pow (0.96, static_cast<double> (steps) / rate * 44100.0);
+            std::printf ("NOISE-DECAY vinyl %6.0f Hz: a click after %.4f ms is %.5f (0.96^(t * 44100): %.5f)\n", rate, 1000.0 * steps / rate, static_cast<double> (v), expected);
+            CHECK_NEAR (v, expected, 1.0e-4);
+        }
+        // digital hash: the number of new values per second
+        {
+            const auto y = noiseRun (6, rate, n, false, 3u);
+            double changes = 1.0;
+            for (size_t i = 1; i < n; ++i)
+                changes += y[i] != y[i - 1] ? 1.0 : 0.0;
+            std::printf ("NOISE-EVENTS hash %6.0f Hz: %.2f holds per second (7350)\n", rate, changes / seconds);
+            CHECK_NEAR (changes / seconds, 7350.0, 1.0);
+        }
+    }
+}

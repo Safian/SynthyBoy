@@ -309,6 +309,7 @@ private:
     const ParamIndex* pidx = nullptr;
     const LibKeys* libk[4] = {};
     const DestLaw* laws = nullptr;       // destLawOf (i) == laws[i] for every table index
+    mutable ModValueMemo modMemo;        // modulatedSlow (): the log2 of an unchanged knob and the value of an unchanged modulation (T-051); audio thread only
     const ParamInfo* infos = nullptr;
     int noiseFilterKey = -1;             // noise.filter
     const uint16_t* oscFieldMask = nullptr; // oscFieldMasks (), looked up once in prepare ()
@@ -388,7 +389,8 @@ private:
     OscTick oscTick[4];
     float oscMono[4][kControlPeriod] = {};
     float extMono[4][kControlPeriod] = {};   // Noise, (unused), Filter 1, Filter 2 of the last chunk: the modulators of the warps from those sources
-    float noiseState[2][4] = {}; // left and right generator
+    float noiseState[2][kNoiseStateSize] = {}; // left and right generator
+    NoiseColour noiseColourK;   // the constants of the noise colours at the prepared sample rate (makeNoiseColour)
     Rng noiseRng;
     sampleosc::SampleVoice noiseSv;   // noise.type = Sample: the content sample of the noise source
     const ContentSet* noiseBound = nullptr;

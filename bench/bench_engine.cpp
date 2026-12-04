@@ -19,6 +19,7 @@
 #include <cstring>
 #include <ctime>
 #include <string>
+#include <utility>
 #include <vector>
 #include <fstream>
 #include <sstream>
@@ -159,6 +160,9 @@ struct Options
     int unisonCap = -1; // --unison-cap N: tier low unison voices per oscillator of the own engine (0 = none, -1 = the engine default)
     bool sections = false; // --sections: the time of a block by section (a build with SYNTHYBOY_SECTION_TIMING=ON)
     bool idle = false; // --idle: no notes at all (the cost of an empty block)
+    double warmup = 1.0; // --warmup S: seconds of audio before the measured blocks (the silent rack rule needs 20 s of quiet: --idle --warmup 21 measures sleeping racks)
+    std::vector<std::pair<std::string, float>> sets; // --set KEY=VALUE (repeatable): parameters set on top of the patch, e.g. --set reverb.on=1
+    uint32_t savingsOff = 0; // --no-fx-silent-skip: kOwnSavingFxSilentRack (the racks run on zeros for ever, as at tiers medium and high before T-047)
 };
 
 struct Result
@@ -226,13 +230,17 @@ Result run (const Options& o, int voicesIn, const Quality& quality, PatchKind pa
         setOwnLowTierKillFade (*engine, o.killFadeMs * 0.001f);
     if (o.morphSpread >= 0)
         setOwnLowTierMorphSpread (*engine, o.morphSpread != 0);
+    for (const auto& kv : o.sets)
+        set (*engine, kv.first.c_str(), kv.second);
+    if (o.savingsOff != 0)
+        setOwnSavingsOff (*engine, o.savingsOff);
     engine->prepare (o.sampleRate, o.block, quality);
 
     std::vector<float> left (static_cast<size_t> (o.block)), right (static_cast<size_t> (o.block));
     std::vector<Event> events;
     events.reserve (static_cast<size_t> (2 * voices + 2));
 
-    const long long warmupBlocks = static_cast<long long> (o.sampleRate / o.block);
+    const long long warmupBlocks = static_cast<long long> (o.warmup * o.sampleRate / o.block);
     const long long measuredBlocks = std::max<long long> (1, static_cast<long long> (o.seconds * o.sampleRate / o.block));
     const long long retriggerBlocks = std::max<long long> (1, static_cast<long long> (o.retrigger * o.sampleRate / o.block));
 
@@ -402,7 +410,7 @@ void print (const char* label, const Options& o, int voices, const Result& r)
 
 [[noreturn]] void usage (const char* message)
 {
-    std::fprintf (stderr, "%s\nusage: synthyboy_bench [--engine own] [--patch default|heavy|heavy4|heavy4sub|both] [--seconds N] [--block 128] [--voices K] [--sr 44100] [--retrigger S] [--profile FILE] [--ftz] [--no-ftz] [--idle] [--sections] [--unison-cap N] [--morph-spread 0|1] [--kill-fade MS] [--tier requested|low|medium|high|all]\n", message);
+    std::fprintf (stderr, "%s\nusage: synthyboy_bench [--engine own] [--patch default|heavy|heavy4|heavy4sub|both] [--seconds N] [--block 128] [--voices K] [--sr 44100] [--retrigger S] [--profile FILE] [--ftz] [--no-ftz] [--idle] [--warmup S] [--set KEY=VALUE]... [--no-fx-silent-skip] [--sections] [--unison-cap N] [--morph-spread 0|1] [--kill-fade MS] [--tier requested|low|medium|high|all]\n", message);
     std::exit (2);
 }
 } // namespace
@@ -442,6 +450,15 @@ int main (int argc, char** argv)
         else if (a == "--ftz")       o.ftz = true;
         else if (a == "--no-ftz")    o.ftz = false;
         else if (a == "--idle")      o.idle = true;
+        else if (a == "--warmup")    o.warmup = std::atof (next());
+        else if (a == "--set")
+        {
+            const std::string kv = next();
+            const size_t eq = kv.find ('=');
+            if (eq == std::string::npos || eq == 0) usage ("--set needs KEY=VALUE");
+            o.sets.emplace_back (kv.substr (0, eq), static_cast<float> (std::atof (kv.c_str() + eq + 1)));
+        }
+        else if (a == "--no-fx-silent-skip") o.savingsOff |= kOwnSavingFxSilentRack;
         else if (a == "--sections")  o.sections = true;
         else if (a == "--unison-cap") o.unisonCap = std::atoi (next());
         else if (a == "--morph-spread") o.morphSpread = std::atoi (next());
@@ -449,7 +466,7 @@ int main (int argc, char** argv)
         else if (a == "--tier")      o.tier = next();
         else usage ("unknown argument");
     }
-    if (o.seconds <= 0.0 || o.block < 1 || o.block > 8192 || o.voices < 1 || o.voices > kMaxVoices || o.sampleRate < 8000.0)
+    if (o.seconds <= 0.0 || o.warmup < 0.0 || o.block < 1 || o.block > 8192 || o.voices < 1 || o.voices > kMaxVoices || o.sampleRate < 8000.0)
         usage ("argument out of range");
 
     if (o.ftz)

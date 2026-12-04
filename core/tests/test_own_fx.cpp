@@ -18,6 +18,7 @@
 #include "synthyboy/content_store.h"
 #include "synthyboy/engine.h"
 #include "synthyboy/fx_types.h"
+#include "synthyboy/readout.h"
 #include "test_runner.h"
 #include "test_util.h"
 
@@ -831,7 +832,10 @@ const SvfRow kSvfRows[] = {
     { 2, 5, 0, 50, { -20.0, -13.7, -9.2, -7.3, -9.3, -14.0, -19.8, -26.4 } }, // Ladder, 5, r 0, 50 %
 };
 
-float noiseLevel() { const char* e = std::getenv ("SBFX_NOISE"); return e != nullptr ? static_cast<float> (std::atof (e)) : 100.0f; }
+// The vectors were measured with white noise at level 100 when its sample level did not depend on the rate. Since T-022(2) white noise keeps its power per Hz, so at this
+// test's 48 kHz it is sqrt (48000 / 44100) louder in sample terms (docs/dsp-knowledge/noise.md); 95.85 = 100 / that factor is the stimulus the vectors were measured with
+// (the deep notches sit on the distortion floor of the loud noise: Digital style 3 blend 100 reads -26.7 dB at 100 and -27.3 dB at 95.85).
+float noiseLevel() { const char* e = std::getenv ("SBFX_NOISE"); return e != nullptr ? static_cast<float> (std::atof (e)) : 95.85f; }
 
 std::vector<double> filterGain (int model, int style, int res, int blend)
 {
@@ -1880,7 +1884,6 @@ TEST (fx_t013_muted_splitter_band_skips_execution_and_0_pct_low_bypasses)
 {
     own::FxChain chain;
     chain.prepare (kSr, 32);
-    chain.setLowCost (true);
     std::vector<float> base (paramCount()), delta (paramCount(), 0.0f);
     for (size_t i = 0; i < paramCount(); ++i)
         base[i] = paramTable()[i].def;
@@ -2125,4 +2128,310 @@ TEST (fx_t040_chorus_deterministic_reset)
     CHECK (rms1 > 0.0);
     CHECK (peak1 == peak2);
     CHECK (rms1 == rms2);
+}
+
+// ------------------------------------------------------------------------------------------------------------------------------------
+// The silent rack rule at every tier (T-047, owner 2026-12-04) and the "rack asleep" read-out (LiveValues::fxAsleep). FxChain::process does not run a rack whose input
+// has been exactly zero and whose output has stayed below -120 dBFS for 20 s; a skipped block advances the free running phases of the modules (FxChain::idleRack) and
+// leaves the rest of the state as it is. Before, only tier low did this and the racks ran on zeros for ever at tiers medium and high.
+namespace
+{
+struct SleepRig
+{
+    own::FxChain chain;
+    std::vector<float> base, delta;
+    own::FxFrame f;
+    explicit SleepRig (bool tierLow)
+    {
+        chain.prepare (kSr, 32);
+        base.resize (paramCount());
+        delta.assign (paramCount(), 0.0f);
+        for (size_t i = 0; i < paramCount(); ++i)
+            base[i] = paramTable()[i].def;
+        f.sampleRate = kSr;
+        f.lowCost = tierLow;    // (the frame of tier low: the cheap maths and the per module mute; the frame of medium / high has neither)
+        f.muteSkip = tierLow;
+    }
+    void put (const char* key, float v) { base[static_cast<size_t> (own::fxModuleKeyIndex (key))] = v; }
+    /** One control period: `in` on both channels (nullptr: zeros). Returns the peak of the output; `out`: the output if wanted. */
+    float period (const float* in, float* outL = nullptr, float* outR = nullptr)
+    {
+        float l[32], r[32];
+        for (int i = 0; i < 32; ++i)
+        {
+            l[i] = in != nullptr ? in[i] : 0.0f;
+            r[i] = in != nullptr ? -0.7f * in[i] : 0.0f;
+        }
+        chain.update (base.data(), delta.data(), f, 0xffffffffu, false);
+        chain.process (l, r, 32, 0);
+        if (outL != nullptr)
+        {
+            std::memcpy (outL, l, sizeof l);
+            std::memcpy (outR, r, sizeof r);
+        }
+        float pk = 0.0f;
+        for (int i = 0; i < 32; ++i)
+            pk = std::max ({ pk, std::fabs (l[i]), std::fabs (r[i]) });
+        return pk;
+    }
+    /** The same period for a chain that is to be skipped by hand: the update, then the idle step instead of process (). */
+    void idlePeriod()
+    {
+        chain.update (base.data(), delta.data(), f, 0xffffffffu, false);
+        chain.idleForTest (32);
+    }
+};
+
+void noisePeriod (uint32_t& s, float* x, float level)
+{
+    for (int i = 0; i < 32; ++i)
+    {
+        s = s * 1664525u + 1013904223u;
+        x[i] = level * (static_cast<float> (s >> 8) * (2.0f / 16777216.0f) - 1.0f);
+    }
+}
+} // namespace
+
+// A rack with a Chorus, a Delay and a Reverb (their LFO phases are what a skipped block advances). Chain A has the rule, chain B never sleeps by itself: while A is awake
+// both run and give the same bits; from the period A falls asleep B is idled by hand (FxChain::idleForTest: the phase advance alone). A sleeps no earlier than 20 s
+// after the input stopped, gives exact zeros while asleep, wakes in the first period with a non zero input, and from there on gives the bits of B: the automatic skip
+// is the idle step and nothing else. At the frames of tier low and of tiers medium / high.
+TEST (fx_silent_rack_sleeps_after_the_hold_at_every_tier_and_wakes_as_the_idled_chain)
+{
+    for (int tierLow = 0; tierLow < 2; ++tierLow)
+    {
+        SleepRig a (tierLow != 0), b (tierLow != 0);
+        b.chain.setSilentSkip (false);
+        for (SleepRig* r : { &a, &b })
+        {
+            r->put ("chorus.on", 1.0f);
+            r->put ("delay.on", 1.0f);
+            r->put ("reverb.on", 1.0f);
+        }
+        uint32_t seed = 99u;
+        float x[32], la[32], ra[32], lb[32], rb[32];
+        long differ = 0;
+        for (int p = 0; p < 750; ++p) // 0.5 s of noise
+        {
+            noisePeriod (seed, x, 0.3f);
+            a.period (x, la, ra);
+            b.period (x, lb, rb);
+            differ += std::memcmp (la, lb, sizeof la) != 0 || std::memcmp (ra, rb, sizeof ra) != 0;
+            CHECK (!a.chain.asleep());
+        }
+        CHECK_EQ (differ, 0L);
+        // silence until A sleeps
+        long sleptAt = -1, lastLoud = 0;
+        const long limit = static_cast<long> (60.0 * kSr / 32.0);
+        for (long p = 0; p < limit && sleptAt < 0; ++p)
+        {
+            const float pk = a.period (nullptr, la, ra);
+            if (a.chain.asleep())
+            {
+                sleptAt = p;
+                CHECK (pk == 0.0f);
+                b.idlePeriod();
+                break;
+            }
+            b.period (nullptr, lb, rb);
+            differ += std::memcmp (la, lb, sizeof la) != 0 || std::memcmp (ra, rb, sizeof ra) != 0;
+            if (pk >= 1.0e-6f)
+                lastLoud = p;
+        }
+        CHECK (sleptAt > 0);
+        CHECK_EQ (differ, 0L); // (the rule changes no sample before the rack sleeps)
+        const double holdPeriods = 20.0 * kSr / 32.0;
+        std::printf ("    silent rack, %s frame: the tail falls below -120 dBFS %.2f s after the input stops, the rack sleeps at %.2f s\n", tierLow != 0 ? "tier low" : "medium / high",
+                     static_cast<double> (lastLoud + 1) * 32.0 / kSr, static_cast<double> (sleptAt) * 32.0 / kSr);
+        CHECK (static_cast<double> (sleptAt) >= holdPeriods);                                   // not before the hold
+        CHECK (static_cast<double> (sleptAt - lastLoud) <= holdPeriods + 2.0);                   // and as soon as the output has been quiet that long
+        // asleep for 3 s: zeros out, the flag stays
+        for (int p = 0; p < 4500; ++p)
+        {
+            const float pk = a.period (nullptr);
+            b.idlePeriod();
+            if (!CHECK (a.chain.asleep() && pk == 0.0f))
+                break;
+        }
+        // the wake: the first period with input runs the rack, and A is B from there on
+        for (int p = 0; p < 1500; ++p)
+        {
+            noisePeriod (seed, x, 0.3f);
+            const float pk = a.period (x, la, ra);
+            b.period (x, lb, rb);
+            if (p == 0)
+            {
+                CHECK (!a.chain.asleep());
+                CHECK (pk > 0.01f);
+            }
+            differ += std::memcmp (la, lb, sizeof la) != 0 || std::memcmp (ra, rb, sizeof ra) != 0;
+        }
+        CHECK_EQ (differ, 0L);
+        CHECK (!b.chain.asleep());
+    }
+}
+
+// A rack whose tail is still above -120 dBFS never sleeps: a Reverb with a 30 s decay, 26 s after its input stopped (longer than the hold).
+TEST (fx_silent_rack_with_a_tail_above_minus_120_dbfs_never_sleeps)
+{
+    SleepRig a (false);
+    a.put ("reverb.on", 1.0f);
+    a.put ("reverb.decay", 30000.0f);
+    a.put ("reverb.mix", 100.0f);
+    uint32_t seed = 5u;
+    float x[32];
+    for (int p = 0; p < 750; ++p)
+    {
+        noisePeriod (seed, x, 0.5f);
+        a.period (x);
+    }
+    bool slept = false;
+    float lastPeak = 0.0f;
+    const int total = static_cast<int> (26.0 * kSr / 32.0);
+    for (int p = 0; p < total; ++p)
+    {
+        const float pk = a.period (nullptr);
+        slept = slept || a.chain.asleep();
+        if (p >= total - 1500)
+            lastPeak = std::max (lastPeak, pk);
+    }
+    std::printf ("    Reverb with a 30 s decay: peak %.3g in the 26th second of silence\n", static_cast<double> (lastPeak));
+    CHECK (!slept);
+    CHECK (lastPeak > 1.0e-6f);
+}
+
+// The per module mute (a module whose mix is exactly 0 is not processed) is a rule of the Control economy group and stays one: with the frame of tiers medium / high a
+// Compressor at mix 0 is processed as before, whether the silent rack rule is on or off: the same bits with input, and through 10 s of silence (shorter than the hold).
+TEST (fx_silent_rack_rule_leaves_a_module_with_mix_0_as_it_was_at_medium_and_high)
+{
+    SleepRig a (false), b (false);
+    b.chain.setSilentSkip (false);
+    for (SleepRig* r : { &a, &b })
+    {
+        r->put ("compressor.on", 1.0f);
+        r->put ("compressor.mix", 0.0f);
+        r->put ("reverb.on", 1.0f);
+    }
+    uint32_t seed = 31u;
+    float x[32], la[32], ra[32], lb[32], rb[32];
+    long differ = 0;
+    for (int p = 0; p < 18000; ++p) // 1 s of noise, 10 s of silence, 1 s of noise
+    {
+        const bool loud = p < 1500 || p >= 16500;
+        if (loud)
+            noisePeriod (seed, x, 0.3f);
+        a.period (loud ? x : nullptr, la, ra);
+        b.period (loud ? x : nullptr, lb, rb);
+        differ += std::memcmp (la, lb, sizeof la) != 0 || std::memcmp (ra, rb, sizeof ra) != 0;
+        CHECK (!a.chain.asleep());
+    }
+    CHECK_EQ (differ, 0L);
+}
+
+// The engine's read-out (LiveValues::fxAsleep, copyReadout): bit 0 Main, bit 1 Bus 1, bit 2 Bus 2. A burst through a Reverb in the Main rack, then silence: the bit
+// comes after the hold at every tier (tier low only before T-047), the output is exact zeros from then on, and until then it is the output of an engine whose racks
+// never sleep (kOwnSavingFxSilentRack), bit for bit. The first block with a new note clears the bit. A bypassed rack and a rack with nothing on report 0.
+TEST (fx_asleep_readout_follows_the_silent_rack_rule_at_every_tier)
+{
+    for (const Tier tier : { Tier::low, Tier::medium, Tier::high })
+    {
+        std::unique_ptr<IEngine> e[2];
+        for (int k = 0; k < 2; ++k)
+        {
+            e[k] = createOwnEngine();
+            e[k]->setParam (kParamMasterPolyphony, 8.0f);
+            e[k]->prepare (kSr, 256, qualityForTier (tier));
+            burstPatch (*e[k]);
+            set (*e[k], "reverb.on", 1.0f);
+        }
+        CHECK (setOwnSavingsOff (*e[1], kOwnSavingFxSilentRack));
+        const int blocks = static_cast<int> (27.0 * kSr / 256.0);
+        std::vector<float> l[2], r[2];
+        for (int k = 0; k < 2; ++k)
+        {
+            l[k].assign (256, 0.0f);
+            r[k].assign (256, 0.0f);
+        }
+        LiveValues lv;
+        int sleptAt = -1;
+        long differ = 0, nonZeroAsleep = 0;
+        bool refSlept = false;
+        for (int b = 0; b < blocks; ++b)
+        {
+            Event ev[1];
+            int ne = 0;
+            if (b == 0)
+                ev[ne++] = sbtest::noteOn (0, 60);
+            for (int k = 0; k < 2; ++k)
+                e[k]->process (ev, ne, l[k].data(), r[k].data(), 256);
+            CHECK (e[0]->copyReadout (lv));
+            const unsigned asleep = lv.fxAsleep;
+            e[1]->copyReadout (lv);
+            refSlept = refSlept || lv.fxAsleep != 0u;
+            if (sleptAt < 0 && (asleep & 1u) != 0u)
+                sleptAt = b;
+            if (sleptAt < 0)
+                differ += l[0] != l[1] || r[0] != r[1];
+            else
+            {
+                CHECK_EQ (asleep, 1u); // it stays asleep, and only the Main rack is
+                for (int i = 0; i < 256; ++i)
+                    nonZeroAsleep += l[0][i] != 0.0f || r[0][i] != 0.0f;
+            }
+        }
+        std::printf ("    fxAsleep, tier %s: the Main rack sleeps %.2f s after the note\n", tier == Tier::low ? "low" : (tier == Tier::medium ? "medium" : "high"),
+                     sleptAt * 256.0 / kSr);
+        CHECK (sleptAt > 0);
+        CHECK (sleptAt * 256.0 / kSr >= 20.0);
+        CHECK_EQ (differ, 0L);
+        CHECK_EQ (nonZeroAsleep, 0L);
+        CHECK (!refSlept);
+        // the wake: a note; the bit is clear after the first block that carries its sound
+        {
+            Event ev[1] = { sbtest::noteOn (0, 64) };
+            e[0]->process (ev, 1, l[0].data(), r[0].data(), 256);
+            CHECK (e[0]->copyReadout (lv));
+            CHECK_EQ (lv.fxAsleep, 0u);
+            float pk = 0.0f;
+            for (int i = 0; i < 256; ++i)
+                pk = std::max (pk, std::fabs (l[0][i]));
+            CHECK (pk > 0.01f);
+        }
+    }
+    // a bypassed rack and a rack with nothing on report 0; a sleeping Bus 1 rack reports bit 1
+    {
+        auto e = createOwnEngine();
+        e->setParam (kParamMasterPolyphony, 8.0f);
+        e->prepare (kSr, 256, qualityForTier (Tier::medium));
+        burstPatch (*e);
+        set (*e, "reverb.on", 1.0f);
+        set (*e, "reverb.rack", 1.0f);
+        set (*e, "osc1.bus1_send", 100.0f);
+        std::vector<float> l (256), r (256);
+        LiveValues lv;
+        const int blocks = static_cast<int> (27.0 * kSr / 256.0);
+        for (int b = 0; b < blocks; ++b)
+        {
+            Event ev[1];
+            int ne = 0;
+            if (b == 0)
+                ev[ne++] = sbtest::noteOn (0, 60);
+            e->process (ev, ne, l.data(), r.data(), 256);
+        }
+        CHECK (e->copyReadout (lv));
+        CHECK_EQ (lv.fxAsleep, 2u); // Bus 1 sleeps; the Main rack has nothing on
+        set (*e, "bus1.fx_bypass", 1.0f);
+        e->process (nullptr, 0, l.data(), r.data(), 256);
+        CHECK (e->copyReadout (lv));
+        CHECK_EQ (lv.fxAsleep, 0u); // bypassed: not asleep
+        set (*e, "bus1.fx_bypass", 0.0f);
+        e->process (nullptr, 0, l.data(), r.data(), 256);
+        CHECK (e->copyReadout (lv));
+        CHECK_EQ (lv.fxAsleep, 2u); // and asleep again as soon as it is called again (the 20 s of quiet were not lost)
+        set (*e, "reverb.on", 0.0f);
+        for (int b = 0; b < 40; ++b)
+            e->process (nullptr, 0, l.data(), r.data(), 256);
+        CHECK (e->copyReadout (lv));
+        CHECK_EQ (lv.fxAsleep, 0u); // nothing on in the rack
+    }
 }

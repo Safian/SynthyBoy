@@ -60,6 +60,7 @@ const float* extHannWindow() noexcept
 }
 
 std::atomic<bool> gLegacyCaches { false };
+std::atomic<uint64_t> gExternalSpectra { 0 };
 bool legacyCaches() noexcept { return gLegacyCaches.load (std::memory_order_relaxed); }
 
 /** d[k] += a[k] * lerp (g0, g1, (t0 + k + 1) * invP) for k < n (n <= kControlPeriod): the lane mix of a library player into the slot. With NEON (the ARM builds) four samples at a time, the same operations in
@@ -98,6 +99,35 @@ void panLaw (float p, float& l, float& r) noexcept
 } // namespace
 
 void LibOsc::setLegacyCachesForTest (bool on) noexcept { gLegacyCaches.store (on, std::memory_order_relaxed); }
+uint64_t LibOsc::externalSpectraForTest() noexcept { return gExternalSpectra.load (std::memory_order_relaxed); }
+
+/** The magnitude spectrum of external source `e` as of its refresh point: the Hann windowed 2048 samples the ring held then. The refresh point lies extSamples[e] samples
+    back; the samples the ring has lost since are the kept ones (render ()), so the window is the one a transform at the refresh point itself would have read. */
+void LibOsc::computeExternalSpectrum (int e) noexcept
+{
+    extStale[e] = false;
+    gExternalSpectra.fetch_add (1, std::memory_order_relaxed);
+    const float* hann = extHannWindow();
+    const int kept = extSamples[e];
+    const int pos0 = (ringPos - kept) & 2047;
+    float re[spectral::kFftSize], im[spectral::kFftSize];
+    const float* r = ring.data() + e * 2048;
+    const float* keep = ring.data() + 3 * 2048 + e * kExtKeep;
+    for (int i = 0; i < kept; ++i)
+    {
+        re[i] = keep[i] * hann[i];
+        im[i] = 0.0f;
+    }
+    for (int i = kept; i < 2048; ++i)
+    {
+        re[i] = r[(pos0 + i) & 2047] * hann[i];
+        im[i] = 0.0f;
+    }
+    spectral::Fft::instance().forward (re, im);
+    float* mag = extMag.data() + e * spectral::kBins;
+    for (int i = 0; i < spectral::kBins; ++i)
+        mag[i] = std::sqrt (re[i] * re[i] + im[i] * im[i]);
+}
 
 float LibOsc::ratioOf (Unison& un) const noexcept
 {
@@ -169,7 +199,7 @@ LibOsc::TypePayload LibOsc::makeTypePayload (double sampleRate, int maxUnison, i
         for (auto& v : p.specVoices)
             v.prepare (sampleRate);
         p.filterGain.assign (spectral::kBins, 1.0f);
-        p.ring.assign (3 * 2048, 0.0f);
+        p.ring.assign (3 * 2048 + 3 * kExtKeep, 0.0f);   // the three rings, then the kept samples of each (computeExternalSpectrum ())
         p.extMag.assign (3 * spectral::kBins, 0.0f);
     }
     else if (type == kOscTypeMultisample)
@@ -264,6 +294,7 @@ void LibOsc::prepare (double sampleRate, int maxUnison, uint8_t typesMask)
     {
         extSamples[e] = 0;
         extValid[e] = false;
+        extStale[e] = false;
     }
 }
 
@@ -315,6 +346,7 @@ void LibOsc::resetForNote() noexcept
     {
         extSamples[e] = 0;
         extValid[e] = false;
+        extStale[e] = false;
     }
     for (auto& lane : postAa)
         for (auto& ch : lane)
@@ -734,7 +766,6 @@ void LibOsc::update (const OscTick& t, const LibParams& p, const ContentSet* con
         }
         for (int e = 0; e < 3; ++e)
             s.external[e] = nullptr;
-        const float* hann = extHannWindow();
         for (int k = 0; k < 2; ++k)
             if (s.warpType[k] >= 0 && spectral::isExternalWarp (s.warpType[k]) && ! extMag.empty() && ! ring.empty())
             {
@@ -744,19 +775,13 @@ void LibOsc::update (const OscTick& t, const LibParams& p, const ContentSet* con
                 s.external[e] = extMag.data() + e * spectral::kBins;
                 if (!extValid[e] || extSamples[e] >= spectral::kStartStep)
                 {
+                    // the refresh point of this source. Its spectrum is computed when a frame reads it (startPendingSpectral (), renderType ()): a voice makes a
+                    // frame every kHop samples, so with fewer than kStartSteps unison voices most refresh points are read by nobody.
                     extValid[e] = true;
                     extSamples[e] = 0;
-                    float re[spectral::kFftSize], im[spectral::kFftSize];
-                    const float* r = ring.data() + e * 2048;
-                    for (int i = 0; i < 2048; ++i)
-                    {
-                        re[i] = r[(ringPos + i) & 2047] * hann[i];
-                        im[i] = 0.0f;
-                    }
-                    spectral::Fft::instance().forward (re, im);
-                    float* mag = extMag.data() + e * spectral::kBins;
-                    for (int i = 0; i < spectral::kBins; ++i)
-                        mag[i] = std::sqrt (re[i] * re[i] + im[i] * im[i]);
+                    extStale[e] = true;
+                    if (legacyCaches())
+                        computeExternalSpectrum (e);   // (tests: at the refresh point, as before)
                 }
             }
         s.gain = 1.0f;
@@ -1028,6 +1053,7 @@ void LibOsc::startPendingSpectral() noexcept
         spectral::SpectralVoice& sv = specVoices[static_cast<size_t> (u)];
         sv.setReferenceKernels (lp.referenceKernels);
         specParams.pitchRatio = ratioOf (uni[u]);
+        ensureExternalSpectra();   // the frames of the note start read them
         sv.noteOn (&smp->analysis, specParams, specStartFrac_[u], offset);
         specPending_ = static_cast<uint8_t> (specPending_ & ~(1u << u));
         if (specReleasePending_)
@@ -1236,6 +1262,8 @@ void LibOsc::renderType (int type, int t0, int n, float* L, float* R, const floa
             spectral::SpectralParams sp = specParams;
             sp.pitchRatio = ratioOf (uni[u]);
             sv.setReferenceKernels (lp.referenceKernels);
+            if (sv.frameDueWithin (n))
+                ensureExternalSpectra();
             sv.process (sp, a, b, n);
             mixLane (L, a, uni[u].gPrevL, uni[u].gL, t0, n, invP);
             mixLane (R, b, uni[u].gPrevR, uni[u].gR, t0, n, invP);
@@ -1293,6 +1321,20 @@ void LibOsc::render (int t0, int n, float* L, float* R, const float* const* cros
             for (int e = 0; e < 3; ++e)
             {
                 float* dst = ring.data() + static_cast<size_t> (e) * 2048u;
+                if (extStale[e])
+                {
+                    // the samples this write replaces belong to the window of the spectrum that is not computed yet: they are kept; without room for them (a refresh point
+                    // more than kExtKeep samples back: update () was not called in between) the spectrum is computed now
+                    if (extSamples[e] + n > kExtKeep)
+                        computeExternalSpectrum (e);
+                    else
+                    {
+                        float* keep = ring.data() + 3 * 2048 + e * kExtKeep + extSamples[e];
+                        std::memcpy (keep, dst + ringPos, static_cast<size_t> (first) * sizeof (float));
+                        if (second > 0)
+                            std::memcpy (keep + first, dst, static_cast<size_t> (second) * sizeof (float));
+                    }
+                }
                 if (cross != nullptr && cross[e] != nullptr)
                 {
                     std::memcpy (dst + ringPos, cross[e], static_cast<size_t> (first) * sizeof (float));

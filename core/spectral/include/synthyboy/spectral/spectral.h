@@ -8,6 +8,8 @@
 // overlap-adds the inverse transform. Real time safe: no allocation, no locks after construction. Standalone: no dependency on the engine.
 #pragma once
 
+#include <algorithm>
+
 #include <cstdint>
 #include <vector>
 
@@ -203,6 +205,19 @@ public:
 
     bool isActive() const noexcept { return active_; }
     double playhead() const noexcept { return head_; }   // fraction of the file
+    /** True if process (p, .., numFrames) will make a frame (a regular one at the end of the hop it is reading, or a deferred one of the note start), and so read the warps'
+        inputs (SpectralParams::external). False means the call only reads the finished hop. Never false for a call that makes a frame. */
+    bool frameDueWithin (int numFrames) const noexcept
+    {
+        if (! active_ || numFrames <= 0)
+            return false;
+        int next = kHop;
+        if (startActive_)
+            for (int j = 0; j < 3; ++j)
+                if (startJoin_[j] >= 0)
+                    next = std::min (next, startJoin_[j]);
+        return next - outPos_ < numFrames;
+    }
 
 private:
     void synthesizeHop (const SpectralParams& p, bool advance) noexcept;

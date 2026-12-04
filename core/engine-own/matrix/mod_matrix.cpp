@@ -173,11 +173,47 @@ const DestLaw& destLawOf (size_t paramIndex) noexcept
     return laws[paramIndex < laws.size() ? paramIndex : 0];
 }
 
+float destBaseLog (const DestLaw& law, float base, bool fast) noexcept
+{
+    // tier low (fast): log2 by the polynomial of dsp/fastmath.h (absolute error below 6e-8)
+    auto lg2 = [fast] (float x) noexcept { return fast ? fastmath::log2 (x) : std::log2 (x); };
+    switch (law.kind)
+    {
+        case DestKind::log2Seconds: return lg2 (std::max (base, 1.0e-3f) * 0.001f);
+        case DestKind::log2Hz:      return lg2 (std::max (base, 1.0e-4f));
+        case DestKind::note:        return lg2 (std::max (base, 1.0f) * (1.0f / 8.1757989156f));
+        default:                    return 0.0f;
+    }
+}
+
+float destValueFromLog (const DestLaw& law, float baseLog, float delta, bool fast) noexcept
+{
+    // tier low (fast): exp2 by the polynomial of dsp/fastmath.h (below 1e-8 relative)
+    auto ex2 = [fast] (float x) noexcept { return fast ? fastmath::exp2 (x) : std::exp2 (x); };
+    switch (law.kind)
+    {
+        case DestKind::log2Seconds:
+        {
+            const float c = baseLog + delta;
+            return ex2 (std::clamp (c, -30.0f, 10.0f)) * 1000.0f;
+        }
+        case DestKind::log2Hz:
+        {
+            const float c = baseLog + delta;
+            return ex2 (std::clamp (c, -14.0f, 14.0f));
+        }
+        case DestKind::note:
+        {
+            const float c = 12.0f * baseLog + delta;
+            return 8.1757989156f * ex2 (std::clamp (c, 0.0f, 160.0f) * (1.0f / 12.0f));
+        }
+        default:
+            return 0.0f;
+    }
+}
+
 float modulatedValue (const ParamInfo& info, const DestLaw& law, float base, float delta, bool fast) noexcept
 {
-    // tier low (fast): log2 / exp2 by the polynomials of dsp/fastmath.h (absolute error below 6e-8 in log2, below 1e-8 relative in exp2)
-    auto lg2 = [fast] (float x) noexcept { return fast ? fastmath::log2 (x) : std::log2 (x); };
-    auto ex2 = [fast] (float x) noexcept { return fast ? fastmath::exp2 (x) : std::exp2 (x); };
     switch (law.kind)
     {
         case DestKind::volume:
@@ -199,20 +235,10 @@ float modulatedValue (const ParamInfo& info, const DestLaw& law, float base, flo
             return (law.scale == 1.0f) ? (c2 * c2) : (fast ? c2 * c2 * law.invScale : c2 * c2 / law.scale);
         }
         case DestKind::log2Seconds:
-        {
-            const float c = lg2 (std::max (base, 1.0e-3f) * 0.001f) + delta;
-            return ex2 (std::clamp (c, -30.0f, 10.0f)) * 1000.0f;
-        }
         case DestKind::log2Hz:
-        {
-            const float c = lg2 (std::max (base, 1.0e-4f)) + delta;
-            return ex2 (std::clamp (c, -14.0f, 14.0f));
-        }
         case DestKind::note:
-        {
-            const float c = 12.0f * lg2 (std::max (base, 1.0f) * (1.0f / 8.1757989156f)) + delta;
-            return 8.1757989156f * ex2 (std::clamp (c, 0.0f, 160.0f) * (1.0f / 12.0f));
-        }
+            // the control value is log2 of the base plus the modulation: the two halves are functions of their own, so ModValueMemo can keep the first one
+            return destValueFromLog (law, destBaseLog (law, base, fast), delta, fast);
         default:
             return (law.scale == 1.0f) ? (base + delta) : (fast ? base + delta * law.invScale : base + delta / law.scale);
     }

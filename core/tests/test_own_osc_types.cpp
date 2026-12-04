@@ -2,6 +2,7 @@
 // spectral morph and the memory of the wavetable bank (docs/engine-spec/07 section 8, vectors S1 .. S5, and 02 section 13).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
+#include <cstring>
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -24,6 +25,7 @@
 #include "synthyboy/state.h"
 #include "synthyboy/user_content.h"
 #include "synthyboy/wave_convert.h"
+#include "osc/lib_osc.h"
 #include "test_runner.h"
 #include "test_util.h"
 
@@ -1523,6 +1525,129 @@ TEST (own_osc_spectral_external_warp_checksum)
         set (*r.e, "osc2.level", 100.0f);
         const auto out = r.render (69, 0.45, 0.5);
         printChecksum ("mask_osc2_u2", out.l);
+    }
+}
+
+// ------------------------------------------------------------------------------------------------------------------------------------
+// The external spectra of the Mask / Vocode warps (T-051; docs/dsp-knowledge/spectral-start.md "External spectra"): a spectrum is computed when a frame of a voice reads it,
+// not at each of its refresh points (every 128 samples). The output is the same bits as with the transform at every refresh point (LibOsc::setLegacyCachesForTest), and
+// the number of transforms follows the frames: one unison voice makes a frame per 512 samples, so a quarter of the refresh points are read; four voices read all of them.
+namespace
+{
+struct ExtCase
+{
+    const char* name;
+    int unison;
+    float warp1, amount1, warp2, amount2;
+    bool noise, osc2, osc3;
+    int block;
+    bool secondNote;
+};
+
+struct ExtRun
+{
+    Out out;
+    uint64_t spectra = 0;
+    double seconds = 0.0;
+};
+
+ExtRun runExternal (const ExtCase& c, bool legacy)
+{
+    own::LibOsc::setLegacyCachesForTest (legacy);
+    Rig r (true, "osc1.type", 3.0f);
+    set (*r.e, "osc1.unison.voices", static_cast<float> (c.unison));
+    set (*r.e, "osc1.unison.detune", 20.0f);
+    set (*r.e, "osc1.warp.type", c.warp1);
+    set (*r.e, "osc1.warp.amount", c.amount1);
+    set (*r.e, "osc1.warp2.type", c.warp2);
+    set (*r.e, "osc1.warp2.amount", c.amount2);
+    if (c.noise)
+    {
+        set (*r.e, "noise.on", 1.0f);
+        set (*r.e, "noise.level", 100.0f);
+    }
+    if (c.osc2)
+    {
+        set (*r.e, "osc2.on", 1.0f);
+        set (*r.e, "osc2.wavetable", 1.0f);
+        set (*r.e, "osc2.level", 100.0f);
+    }
+    if (c.osc3)
+    {
+        set (*r.e, "osc3.on", 1.0f);
+        set (*r.e, "osc3.wavetable", 2.0f);
+        set (*r.e, "osc3.level", 80.0f);
+        set (*r.e, "osc3.tune", 7.0f);
+    }
+    const size_t total = static_cast<size_t> (0.6 * kSr), offAt = static_cast<size_t> (0.45 * kSr), secondAt = static_cast<size_t> (0.2 * kSr);
+    ExtRun run;
+    run.out.l.assign (total, 0.0f);
+    run.out.r.assign (total, 0.0f);
+    const uint64_t before = own::LibOsc::externalSpectraForTest();
+    const auto t0 = std::chrono::steady_clock::now();
+    size_t pos = 0;
+    while (pos < total)
+    {
+        const size_t n = std::min<size_t> (static_cast<size_t> (c.block), total - pos);
+        Event ev[3];
+        int ne = 0;
+        if (pos == 0)
+            ev[ne++] = sbtest::noteOn (0, 69, 1.0f);
+        if (c.secondNote && secondAt >= pos && secondAt < pos + n)
+            ev[ne++] = sbtest::noteOn (static_cast<int> (secondAt - pos), 64, 0.8f);
+        if (offAt >= pos && offAt < pos + n)
+            ev[ne++] = sbtest::noteOff (static_cast<int> (offAt - pos), 69);
+        r.e->process (ev, ne, run.out.l.data() + pos, run.out.r.data() + pos, static_cast<int> (n));
+        pos += n;
+    }
+    run.seconds = std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count();
+    run.spectra = own::LibOsc::externalSpectraForTest() - before;
+    own::LibOsc::setLegacyCachesForTest (false);
+    return run;
+}
+} // namespace
+
+TEST (own_osc_spectral_external_spectra_are_computed_when_a_frame_reads_them)
+{
+    const ExtCase cases[] = {
+        { "mask_noise_u1", 1, 95.0f, 100.0f, 0.0f, 0.0f, true, false, false, 256, false },
+        { "mask_noise_u1_block_37", 1, 95.0f, 100.0f, 0.0f, 0.0f, true, false, false, 37, false },
+        { "mask_noise_u1_block_1", 1, 95.0f, 100.0f, 0.0f, 0.0f, true, false, false, 1, false },
+        { "mask_osc2_u2", 2, 93.0f, 100.0f, 0.0f, 0.0f, false, true, false, 256, false },
+        { "mask_osc2_vocode_osc3_u1_two_notes", 1, 93.0f, 70.0f, 97.0f, 60.0f, false, true, true, 100, true },
+        { "vocode_osc2_u3", 3, 96.0f, 100.0f, 0.0f, 0.0f, false, true, false, 256, true },
+        { "mask_and_vocode_noise_u4", 4, 95.0f, 80.0f, 98.0f, 60.0f, true, false, false, 256, false },
+    };
+    for (const ExtCase& c : cases)
+    {
+        const ExtRun legacy = runExternal (c, true), lazy = runExternal (c, false);
+        const bool same = legacy.out.l.size() == lazy.out.l.size() && std::memcmp (legacy.out.l.data(), lazy.out.l.data(), legacy.out.l.size() * sizeof (float)) == 0
+                          && std::memcmp (legacy.out.r.data(), lazy.out.r.data(), legacy.out.r.size() * sizeof (float)) == 0;
+        std::printf ("SPECEXT-CADENCE %-36s unison %d: %zu samples, spectra at every refresh point %llu, when read %llu, same bits %d\n", c.name, c.unison, lazy.out.l.size(),
+                     static_cast<unsigned long long> (legacy.spectra), static_cast<unsigned long long> (lazy.spectra), same ? 1 : 0);
+        CHECK (same);
+        CHECK (sbtest::allFinite (lazy.out.l));
+        CHECK (rmsOfRange (lazy.out.l, 0, lazy.out.l.size()) > 0.005);
+        CHECK (legacy.spectra > 100u);   // (28800 samples, a refresh point every 128)
+        CHECK (lazy.spectra > 20u);      // (the warp is fed: frames read spectra)
+        // the frames of `unison` voices of a note read at most `unison` of the four refresh points of a hop (a few more at a note start: its frames come at once)
+        CHECK (lazy.spectra * 4u <= legacy.spectra * static_cast<uint64_t> (std::min (c.unison, 4)) + 4u * 16u);
+        CHECK (lazy.spectra <= legacy.spectra);
+    }
+}
+
+// The engine time of a held Spectral note with a Mask warp from the Noise, the transform at every refresh point against the transform when read. Printed, not checked.
+TEST (own_osc_spectral_external_spectra_timing_report)
+{
+    for (int unison : { 1, 2, 4 })
+    {
+        const ExtCase c = { "timing", unison, 95.0f, 100.0f, 0.0f, 0.0f, true, false, false, 256, false };
+        double best[2] = { 1.0e30, 1.0e30 };
+        for (int rep = 0; rep < 7; ++rep)
+            for (int k = 0; k < 2; ++k)
+                best[k] = std::min (best[k], runExternal (c, k == 0).seconds);
+        std::printf ("SPECEXT-TIMING unison %d: 0.6 s of one note, ms: at every refresh point %.3f, when read %.3f (%.1f %%)\n", unison, 1000.0 * best[0], 1000.0 * best[1],
+                     100.0 * (best[1] / best[0] - 1.0));
     }
 }
 

@@ -56,7 +56,8 @@ struct OscTick
     bool lowMorph = false;                // economy group Morph (tier low): the spectral morph is rebuilt every 512 samples, from a transform of half the size
     bool fastMath = false;                // economy group Math (tier low): the warps use the cheaper forms of dsp/fastmath.h
     bool scalarWarp = false;              // measurements (setOwnSavingsOff, kOwnSavingVectorWarp): the oversampled samples one by one also where the four lane form exists
-    bool padding[7] = {};                 // explicit: 9 bools + 7 = 16 bytes, so that the size is the sum of the fields on 32 and 64 bit
+    bool blendLevels = false;             // tier high: an unwarped, unmorphed table read cross-fades the two adjacent band limit levels (Wavetable::levelBlend) instead of switching
+    bool padding[6] = {};                 // explicit: 10 bools + 6 = 16 bytes, so that the size is the sum of the fields on 32 and 64 bit
 };
 static_assert (sizeof (OscTick) == 2 * sizeof (void*) + 30 * 4 + 16, "OscTick must not have padding bytes (WtOsc::update compares ticks as bytes)");
 
@@ -69,7 +70,8 @@ inline bool sameOscTick (const OscTick& a, const OscTick& b) noexcept
         && a.warpSrc[0] == b.warpSrc[0] && a.warpSrc[1] == b.warpSrc[1] && a.warpAmount[0] == b.warpAmount[0] && a.warpAmount[1] == b.warpAmount[1]
         && a.warpPhase[0] == b.warpPhase[0] && a.warpPhase[1] == b.warpPhase[1] && a.warpSpread[0] == b.warpSpread[0] && a.warpSpread[1] == b.warpSpread[1]
         && a.startPhase == b.startPhase && a.active == b.active && a.remap == b.remap && a.morphType == b.morphType && a.morphAmount == b.morphAmount
-        && a.morphSpread == b.morphSpread && a.oversample == b.oversample && a.smooth == b.smooth && a.lowWarp == b.lowWarp && a.lowMorph == b.lowMorph && a.fastMath == b.fastMath && a.scalarWarp == b.scalarWarp && a.shareMorph == b.shareMorph;
+        && a.morphSpread == b.morphSpread && a.oversample == b.oversample && a.smooth == b.smooth && a.lowWarp == b.lowWarp && a.lowMorph == b.lowMorph && a.fastMath == b.fastMath && a.scalarWarp == b.scalarWarp && a.shareMorph == b.shareMorph
+        && a.blendLevels == b.blendLevels;
 }
 
 /** Hermite interpolation of the four samples x[-1], x[0], x[1], x[2] at x[0] + f. */
@@ -150,6 +152,12 @@ public:
     void setTableCrossfade (bool on) noexcept { tableCrossfade_ = on; }
     /** Tests only: off = every unison voice of the oversampled (warped) path runs its own decimator, the code before the shared decimation (docs/dsp-knowledge/antialiasing.md). */
     void setSharedDecimator (bool on) noexcept { sharedDecimator_ = on; }
+    /** Tests and measurements only: 0 = a voice whose gain ramps inside the call keeps its own decimator (the form before T-021's second step), 1 = the product (ramping
+        voices are shared where the plan of the render call says it is less work), 2 = shared whenever a voice ramps (to measure where the plans cross). */
+    void setSharedDecimatorRamps (int mode) noexcept { sharedDecimatorRamps_ = static_cast<uint8_t> (mode); }
+    /** Measurements only: on = the 2x (32 tap) and the Math economy 4x decimators of tier low share too. Off in the product: tier low keeps its bits
+        (docs/dsp-knowledge/antialiasing.md "Shared decimation"). */
+    void setSharedDecimatorAllForms (bool on) noexcept { sharedDecimatorAllForms_ = on; }
     /** WP-3 fast path (kOwnSavingOscSimple): off = single-voice, unwarped, unmorphed, static-frame oscillators take the general renderPlain path. */
     void setSimpleFast (bool on) noexcept { simpleFast_ = on; }
     bool isMorphActive() const noexcept { return morphActive; }
@@ -257,6 +265,8 @@ public:
         havePrev = false;
         haveLast = false;
         wtFadeOld = nullptr;
+        for (auto& m : mipLevel)
+            m = -1;
         morphAge = kMorphRebuild;
         for (auto& k : morphKeyOk)
             k = false;
@@ -1061,6 +1071,19 @@ public:
             if (simpleCycle != nullptr)
             {
                 SB_SECTION (sections::oscTable);
+                float mw0 = 1.0f, mw1 = 1.0f;
+                if (tick.blendLevels && mipBlend (0, level, ratio, t0 + n >= kControlPeriod, mw0, mw1))
+                {
+                    // the two levels of the blend: this one written, the coarser one added (the sums of the general path: 0 + fine + coarse)
+                    const int Nc = Wavetable::size (level + 1);
+                    uint32_t phc = phase[0];
+                    renderSimple (L, R, t0, n, phase[0], simpleCycle, static_cast<float> (N), N, prevGainL[0] * mw0, curGainL[0] * mw1, prevGainR[0] * mw0, curGainR[0] * mw1,
+                                  prevInc[0], curInc[0], invP, wt.scale());
+                    renderPlain (L, R, t0, n, phc, simpleCycle + Wavetable::levelStep (level), static_cast<const int16_t*> (nullptr), 0.0f, 0.0f, static_cast<float> (Nc), Nc,
+                                 prevGainL[0] * (1.0f - mw0), curGainL[0] * (1.0f - mw1), prevGainR[0] * (1.0f - mw0), curGainR[0] * (1.0f - mw1), prevInc[0], curInc[0], invP,
+                                 0.0f, true, wt.scale());
+                }
+                else
                 renderSimple (L, R, t0, n, phase[0], simpleCycle, static_cast<float> (N), N, prevGainL[0], curGainL[0], prevGainR[0], curGainR[0],
                               prevInc[0], curInc[0], invP, wt.scale());
                 saveLastCross (cross, n);
@@ -1108,24 +1131,46 @@ public:
             return acc;
         };
         // Shared decimation: the decimator is linear and the same for every voice, so the voices whose gain does not change inside this call (previous gain == current gain in both
-        // channels: out = g * dec (x)) are summed at the oversampled rate, weighted by their gains, and decimated once per channel instead of once per voice. A voice whose gain
-        // ramps keeps its own decimator: the gain is applied after the decimation, and a gain ramp does not commute with the filter. The sum is formed over the whole window
-        // (the per voice history and this period), so the per voice history stays as it was. Not bit identical to the per voice form: the float sums are in another order (about 1e-7 relative).
+        // channels: out = g * dec (x)) are summed at the oversampled rate, weighted by their gains, and decimated once per channel instead of once per voice. The sum is formed over
+        // the whole window (the per voice history and this period), so the per voice history stays as it was. Not bit identical to the per voice form: the float sums are in
+        // another order (about 1e-7 relative).
+        // A voice whose gain ramps: its gain is applied after the decimation, and a ramp does not commute with the filter, so the ramped gain is never applied to the
+        // oversampled signal. But the ramp is linear in the time t of the output sample, g (t) = g0 + (g1 - g0) t, so dec (x) g (t) = dec (g0 x) + t dec ((g1 - g0) x):
+        // the voices are summed twice, weighted by their previous gains (into the sums of the steady voices) and by their gain differences (the ramp sums), and the output is
+        // dec (sum) + t dec (ramp sum). The same maths per voice; four decimations for any number of voices (two when no voice of the call ramps, or when all start from 0).
         auto steadyGain = [&] (int v) noexcept { return curGainL[v] == prevGainL[v] && curGainR[v] == prevGainR[v]; };
-        bool shareDec = false;
+        bool shareDec = false, shareRamps = false;
         // only the 4x decimator with the sequential 128 tap sum (tiers medium / high / XL): the 32 tap 2x decimator and the four partial sum dot product of the Math economy group are
         // already cheap against the two accumulations (host A/B/A, no gain), so tier low keeps its bits
-        if (warped && sharedDecimator_ && !tick.lowWarp && !tick.fastMath && !history.empty())
+        if (warped && sharedDecimator_ && (sharedDecimatorAllForms_ || (!tick.lowWarp && !tick.fastMath)) && !history.empty())
         {
-            int steady = 0;
+            // the voices that are rendered: steady ones, ramping ones, and of those the ones that start from silence (they add nothing to the sums of the previous gains)
+            int steady = 0, ramping = 0, rampingFromZero = 0;
             for (int v = 0; v < count; ++v)
-                if (steadyGain (v) && (curGainL[v] != 0.0f || curGainR[v] != 0.0f))
-                    ++steady;
-            shareDec = steady >= kSharedDecimatorMin;
+            {
+                const bool prevZero = prevGainL[v] == 0.0f && prevGainR[v] == 0.0f;
+                if (steadyGain (v))
+                    steady += prevZero ? 0 : 1;
+                else
+                {
+                    ++ramping;
+                    rampingFromZero += prevZero ? 1 : 0;
+                }
+            }
+            // the work in eighths of one decimation (32 outputs x 128 taps): a decimation 8, a voice's weighted sum over the window (255 samples, two channels) 1. The plan
+            // with the least work is taken, on a tie the one that shares less; the counts where the plans cross are measured (docs/measurements, T-021).
+            const int none = 8 * (steady + ramping);
+            const int steadyOnly = 16 + steady + 8 * ramping;
+            const int all = ((steady > 0 || ramping > rampingFromZero) ? 16 : 0) + (ramping > 0 ? 16 : 0) + steady + 2 * (ramping - rampingFromZero) + rampingFromZero;
+            if (ramping > 0 && (sharedDecimatorRamps_ == 2 || (sharedDecimatorRamps_ == 1 && all < none && all < steadyOnly)))
+                shareDec = shareRamps = true;
+            else
+                shareDec = steady >= kSharedDecimatorMin; // (steadyOnly < none)
         }
         constexpr int kWindowMax = kTaps - 1 + kOversample * kControlPeriod;
         float sumL[kWindowMax], sumR[kWindowMax]; // written by the first shared voice, read only after it
-        bool sumInit = false;
+        float rampL[kWindowMax], rampR[kWindowMax]; // the same for the gain differences of the ramping voices
+        bool sumInit = false, rampInit = false;
         for (int v = 0; v < count; ++v)
         {
             const float a0 = curWarpA[0][v], a1 = curWarpA[1][v];
@@ -1376,6 +1421,29 @@ public:
             }
             const bool hasBlend = morphing ? (cB != nullptr) : (cB16 != nullptr || multi.c[0] != nullptr);
             const float fscale = static_cast<float> (N);
+            // Tier high, the plain table read (not oversampled, no spectral morph): the level and the next coarser one are cross-faded (mipBlend ()). The coarser cycles are the
+            // same keys one level on (Wavetable::levelStep), read at their own size. The oversampled path needs none of it: its level changes happen above the output band
+            // (band limit 3.2 or 1.0 times the host rate) and the decimator removes them; a morph cycle is built to the harmonic count of the pitch, not from the levels.
+            float mw0 = 1.0f, mw1 = 1.0f;
+            const bool mip = tick.blendLevels && !warped && !morphing && mipBlend (v, level, ratio, t0 + n >= kControlPeriod, mw0, mw1);
+            const int Nc = mip ? Wavetable::size (level + 1) : N;
+            const float fscaleC = static_cast<float> (Nc);
+            const int16_t* cA16c = nullptr;
+            const int16_t* cB16c = nullptr;
+            MultiCycles multiC;
+            float mipWk = 1.0f; // the weight of the finer level at the sample being made (the sampleAt () loop sets it)
+            if (mip)
+            {
+                const std::ptrdiff_t step = Wavetable::levelStep (level);
+                cA16c = cA16 != nullptr ? cA16 + step : nullptr;
+                cB16c = cB16 != nullptr ? cB16 + step : nullptr;
+                multiC = multi;
+                for (auto& c : multiC.c)
+                    if (c != nullptr)
+                        c += step;
+            }
+            const float pgL = prevGainL[v] * mw0, cgL = curGainL[v] * mw1, pgR = prevGainR[v] * mw0, cgR = curGainR[v] * mw1; // the gains of the finer level (mip only)
+            const float pgLc = prevGainL[v] * (1.0f - mw0), cgLc = curGainL[v] * (1.0f - mw1), pgRc = prevGainR[v] * (1.0f - mw0), cgRc = curGainR[v] * (1.0f - mw1);
             const float f0Hz = std::max (curInc[v], prevInc[v]) * static_cast<float> (sampleRate);
             const bool filt0 = tick.warp[0] == kWarpFilterLpf || tick.warp[0] == kWarpFilterHpf;
             const bool filt1 = tick.warp[1] == kWarpFilterLpf || tick.warp[1] == kWarpFilterHpf;
@@ -1440,6 +1508,23 @@ public:
                     const float pos = q * fscale;
                     const int idx = std::clamp (static_cast<int> (pos), 0, N);
                     const float fr = pos - static_cast<float> (idx);
+                    if (mip)
+                    {
+                        // the same phase in the coarser level's cycle(s), then the cross-fade of the two levels
+                        const float posC = q * fscaleC;
+                        const int idxC = std::clamp (static_cast<int> (posC), 0, Nc);
+                        const float frC = posC - static_cast<float> (idxC);
+                        float rc;
+                        if (multiC.c[0] != nullptr)
+                            rc = evalMulti (multiC, idxC, frC, wB);
+                        else
+                        {
+                            rc = hermite (cA16c + idxC, frC, wtScale);
+                            if (cB16c != nullptr)
+                                rc = lerp (rc, hermite (cB16c + idxC, frC, wtScale), wB);
+                        }
+                        return lerp (rc, readTable (idx, fr, wB), mipWk);
+                    }
                     return readTable (idx, fr, wB);
                 };
                 float y = read (pp);
@@ -1480,6 +1565,27 @@ public:
                     else
                         renderPlain (L, R, t0, n, ph, cA, cB, wB0, wB1, fscale, N, prevGainL[v], curGainL[v], prevGainR[v], curGainR[v], prevInc[v], curInc[v], invP, nPow2 ? invN : 0.0f, true, 1.0f);
                 }
+                else if (mip)
+                {
+                    // the two levels one after the other, each with its share of the gain ramp (the shares add up to the gain): first the finer one, then the coarser one from
+                    // the same phase
+                    uint32_t phc = ph;
+                    if (multi.c[0] != nullptr)
+                    {
+                        renderPlainMulti (L, R, t0, n, ph, multi, wB0, wB1, fscale, N, pgL, cgL, pgR, cgR, prevInc[v], curInc[v], invP, reference_ ? 0.0f : (nPow2 ? invN : 0.0f));
+                        renderPlainMulti (L, R, t0, n, phc, multiC, wB0, wB1, fscaleC, Nc, pgLc, cgLc, pgRc, cgRc, prevInc[v], curInc[v], invP, reference_ ? 0.0f : (nPow2 ? invN : 0.0f));
+                    }
+                    else if (reference_)
+                    {
+                        renderPlainReference (L, R, t0, n, ph, cA16, cB16, wB0, wB1, fscale, N, pgL, cgL, pgR, cgR, prevInc[v], curInc[v], invP, wtScale);
+                        renderPlainReference (L, R, t0, n, phc, cA16c, cB16c, wB0, wB1, fscaleC, Nc, pgLc, cgLc, pgRc, cgRc, prevInc[v], curInc[v], invP, wtScale);
+                    }
+                    else
+                    {
+                        renderPlain (L, R, t0, n, ph, cA16, cB16, wB0, wB1, fscale, N, pgL, cgL, pgR, cgR, prevInc[v], curInc[v], invP, nPow2 ? invN : 0.0f, true, wtScale);
+                        renderPlain (L, R, t0, n, phc, cA16c, cB16c, wB0, wB1, fscaleC, Nc, pgLc, cgLc, pgRc, cgRc, prevInc[v], curInc[v], invP, nPow2 ? invN : 0.0f, true, wtScale);
+                    }
+                }
                 else if (multi.c[0] != nullptr)
                 {
                     renderPlainMulti (L, R, t0, n, ph, multi, wB0, wB1, fscale, N, prevGainL[v], curGainL[v], prevGainR[v], curGainR[v], prevInc[v], curInc[v], invP, reference_ ? 0.0f : (nPow2 ? invN : 0.0f));
@@ -1498,6 +1604,8 @@ public:
                 for (int k = 0; k < n; ++k)
                 {
                     const float t = static_cast<float> (t0 + k + 1) * invP;
+                    if (mip)
+                        mipWk = lerp (mw0, mw1, t);
                     const float y = sampleAt (ph, k, 1.0f, lerp (wB0, wB1, stepFrac (k + 1)));
                     L[k] += y * lerp (prevGainL[v], curGainL[v], t);
                     R[k] += y * lerp (prevGainR[v], curGainR[v], t);
@@ -1760,7 +1868,46 @@ public:
                         }
                     }
                 }
-                if (shareDec && steadyGain (v))
+                const bool steadyV = steadyGain (v);
+                if (shareRamps && !steadyV)
+                {
+                    const int len = nt - 1 + n * os;
+                    const float gL = prevGainL[v], gR = prevGainR[v], dL = curGainL[v] - prevGainL[v], dR = curGainR[v] - prevGainR[v];
+                    if (gL != 0.0f || gR != 0.0f)
+                    {
+                        if (!sumInit)
+                        {
+                            for (int i = 0; i < len; ++i)
+                            {
+                                sumL[i] = buf[i] * gL;
+                                sumR[i] = buf[i] * gR;
+                            }
+                            sumInit = true;
+                        }
+                        else
+                            for (int i = 0; i < len; ++i)
+                            {
+                                sumL[i] += buf[i] * gL;
+                                sumR[i] += buf[i] * gR;
+                            }
+                    }
+                    if (!rampInit)
+                    {
+                        for (int i = 0; i < len; ++i)
+                        {
+                            rampL[i] = buf[i] * dL;
+                            rampR[i] = buf[i] * dR;
+                        }
+                        rampInit = true;
+                    }
+                    else
+                        for (int i = 0; i < len; ++i)
+                        {
+                            rampL[i] += buf[i] * dL;
+                            rampR[i] += buf[i] * dR;
+                        }
+                }
+                else if (shareDec && steadyV)
                 {
                     const int len = nt - 1 + n * os;
                     const float gL = curGainL[v], gR = curGainR[v];
@@ -1809,6 +1956,13 @@ public:
             {
                 L[k] += decimate (sumL + k * os + 1);
                 R[k] += decimate (sumR + k * os + 1);
+            }
+        if (rampInit)
+            for (int k = 0; k < n; ++k)
+            {
+                const float t = static_cast<float> (t0 + k + 1) * invP;
+                L[k] += decimate (rampL + k * os + 1) * t;
+                R[k] += decimate (rampR + k * os + 1) * t;
             }
         saveLastCross (cross, n);
         // the morph age advances at the end of the period
@@ -2563,6 +2717,8 @@ private:
     std::unique_ptr<MorphScratch> ownedMorphScratch;
     int historyVoices = 0;
     bool sharedDecimator_ = true;                // setSharedDecimator (): tests only
+    uint8_t sharedDecimatorRamps_ = 1;           // setSharedDecimatorRamps (): tests only
+    bool sharedDecimatorAllForms_ = false;       // setSharedDecimatorAllForms (): measurements only
     bool lowMorphSingle_ = true;                 // setLowMorphSingleCycle (): tier low reads one cycle where the weight of the new one is 1
     bool tableCrossfade_ = true;                 // setTableCrossfade (): crossfades old -> new table over kControlPeriod on table switch
     bool simpleFast_ = true;                     // WP-3 fast path (setSimpleFast)
@@ -2617,6 +2773,24 @@ private:
     int offU = 0, offMode = 0;
     float offCurve = 0.0f, offRange = 0.0f, offValue[kMaxVoices] = {};
     float freqInc[kMaxVoices] = {};
+    // The mip level blend of tier high (OscTick::blendLevels): the level each lane read at the end of its last period (-1: none yet) and the weight of that level there.
+    int mipLevel[kMaxVoices] = { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
+    float mipW[kMaxVoices] = {};
+    /** The weights of `level` (the rest is level + 1) at the start (w0) and at the end (w1) of the period of lane v; true when the coarser level is read at all. The end weight
+        is Wavetable::levelBlend () of the period's ratio; the start weight is where the last period ended: its end weight in the same level, 0 when it read a coarser level
+        (that one is this period's level + 1) and 1 when it read a finer one (its level + 1 is this period's level), so the weights are continuous across a level change up to
+        what the last period still held of its second level (bounded by the change of the ratio in one period). `lastChunk`: the call ends the period, the state moves on. */
+    bool mipBlend (int v, int level, float ratio, bool lastChunk, float& w0, float& w1) noexcept
+    {
+        w1 = Wavetable::levelBlend (level, ratio);
+        w0 = mipLevel[v] < 0 ? w1 : (mipLevel[v] == level ? mipW[v] : (mipLevel[v] > level ? 0.0f : 1.0f));
+        if (lastChunk)
+        {
+            mipLevel[v] = level;
+            mipW[v] = w1;
+        }
+        return (w0 < 1.0f || w1 < 1.0f) && level + 1 < Wavetable::kNumLevels;
+    }
     float laneRatio[kMaxVoices] = {};      // the argument of Wavetable::levelFor () of each lane at its last render and the answers
     int laneLevel[kMaxVoices] = {}, laneSize[kMaxVoices] = {};
     bool laneRatioOk[kMaxVoices] = {};
