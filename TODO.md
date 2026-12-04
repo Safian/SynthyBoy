@@ -9,7 +9,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 3. **Resolve accidental shared-checkout commits & `7b5a79da` XL load SEGV question**: Owner must keep or revert `program_list.h`/`state.cpp` changes swept into `335abd47b` & `37d41f579`, confirm XL `effSetChunk` SEGV is dead, and verify `mixerDestination56LabelStyle` (`e8a6d1219`, ) loads without freezing on Key 61 and XL.
 4. **Overlay curve sleep/wake disappearance & startup lag**: `T-125` closed with real standby wake verified on BOTH MPC XL (`160 ms` tap-to-plane46, `m-093`) and Key 61 (`50 ms` backlight wake + intact overlay, `m-095`).
 5. **Complete List UI v2 & cross-screen host-popup verification**: Merge the four duplicated list drivers (`NativeListCells`, `choicelist::Session`, `native_play_list.h`, `synthyboy_mpc.cpp` mod picker); `T-079` immediate apply & `Mod -> SELECT TARGET` empty-rows fix (`42b4c877`) verified on device; remaining: 0th pick/titles/wheel (`T-076`, `T-200`, `T-206`).
-6. **Build official RC zips (`armv7` + `aarch64`), SHA-256 checksums, & clean ZIP installs**: Official `--release` RC zips rebuilt at `74535e39` (`.hw-local/mpc-builds/rc-release-74535e39/`, incl. `T-141`, `T-131`, `42b4c877` `Mod -> SELECT TARGET`, `5bdf16dd` `nativeModulationEditor` empty rows, and `74535e39` LFO `SHAPES` overlay fix), SHA-256, `tested.json`, and clean ZIP installs deployed & verified on both Key 61 and XL (`T-171` & `T-195` closed, `m-091`); remaining: host-UI error indication if overlay fails.
+6. **Build official RC zips (`armv7` + `aarch64`), SHA-256 checksums, & clean ZIP installs**: Official `--release` RC zips rebuilt at `1f71d945` (`.hw-local/mpc-builds/rc-release-1f71d945/`, incl. `T-141`, `T-131`, `42b4c877` `Mod -> SELECT TARGET`, `5bdf16dd` `nativeModulationEditor` empty rows, `74535e39` LFO `SHAPES` overlay fix, and `1f71d945` FX Compressor sub-tabs / PZ SVF `[ ]` cutout / `Native Keyboard` `Data -> Parameter 3865` remapping), SHA-256, `tested.json`, and clean installs deployed & verified on both Key 61 (`885 MB RSS`, `2840 MB MemAvailable`) and XL (`417 MB RSS`, `plane[46]` active) (`T-171` & `T-195` closed, `m-091`); remaining: host-UI error indication if overlay fails.
 7. **Apply `-ffp-contract=off` on audio targets & resolve Key 61 preset/CPU outliers**: Eliminate scalar-vs-NEON FMA drift on AArch64 (`7fadf7906`), close Key 61 vs offline preset level errors, finish the remaining 147 preset auditions, and run multi-track Key 61 CPU/RAM soak.
 8. **Tame Key 61 `audioMasterUpdateDisplay` stalls, stale-page leaks & build `37 > 32` error output**: Reduce multi-second `audioMasterUpdateDisplay` host freezes (`7.4–11.2 s` ), decide 32- vs 37-tab handling (/`build-mpc.sh:346-354`), finish `Mod` `suspendNative` and LFO/Filter node reductions so Key 61 tab switches don't lag or flash wrong tabs.
 9. **Batch-verify redesigned production screens & fix leftover skin bugs**: Verify `FX` (`11014b943`/`4ce4710f4`), `Env 1–6` (`5cfb07b38`), `Filter 1/2` (`f3645085e`), `Master/Voice`, `Mixer` stereo meters, `Macros`, `Mod`, and `Play` Phase 2 on both units; clean dead Sub defs (`skin/defs_play.json:1864,4834`), `FilterExpand` stubs, `LFO SMOOTH` label, and `Macros` top content.
@@ -43,7 +43,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 ## B12 — FX: device session
 
-- [ ] T-127 FX screen Key 61 & Splitter check (XL `FX` layout, `docs/screens/fx.jpg` & Splitter L/M/H `docs/screens/fx_splitter_lmh.jpg` verified clean 2026-12-03/04; Key 61 `Distortion`, `Chorus`, `Compressor` & `EQ` live displays + warm `< 1.0 s` arrival verified 2026-12-04; BUG caught on Key 61 `Compressor`: blue `MAIN` button edge bleeds between `Compress` and `MID` dropdowns): remaining: fix Compressor `MAIN` overlap + Flanger–Convolve displays.
+- [ ] T-127 FX screen Key 61 & Splitter check (XL `FX` layout, `docs/screens/fx.jpg` & Splitter L/M/H `docs/screens/fx_splitter_lmh.jpg` verified clean 2026-12-03/04; Key 61 `Distortion`, `Chorus`, `Compressor` & `EQ` live displays + `1f71d945` Compressor `MAIN`/`BANDS` sub-tab non-overlap fix verified live 2026-12-04): remaining: Flanger–Convolve displays.
 
 ## B13 — Osc: device session
 
@@ -58,7 +58,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 ## B15 — Filter: device session
 
-- [ ] T-144 Verify PZ SVF editor on XL (`Filter 1 -> MODEL -> PZ SVF` & `[ ]` expand button render verified 2026-12-04; BUG/NOTE: tapping `[ ]` at `1172, 208` dragged Filter 1 `CUTOFF`/`RESO` instead of opening PZ editor — check overlay vs button hitbox; remaining: `F1`/`F2` add, drag, delete, Apply/Back, reload, OFF closure).
+- [ ] T-144 Verify PZ SVF editor on XL (`Filter 1 -> MODEL -> PZ SVF` & `[ ]` expand button render verified 2026-12-04; `1f71d945` aligned `pzOpen_` overlay cutout to skin `1144 72 56 56` in `filter_ui.h`; remaining: live `F1`/`F2` add, drag, delete, Apply/Back, reload, OFF closure).
 - [ ] T-145 Verify Filter tab on hardware (`F1|F2|NOTE|VELO`, Formant/Comb, `OUT`, Q-Links, project reload, curve edit audio, `LEGATO+GLIDE`, `TARGETS -> ADD TARGET`, live x marker).
 
 ## B16 — Master/Voice: device session
@@ -79,7 +79,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 ## B22 — host/device: device session
 
-- [ ] T-173 Verify native keyboard (`ng/kbd`, `native-text-entry.md:7`) on Key 61 and XL (2026-12-04 Key 61 `LFO 1 Editor -> SHAPES -> SAVE AS ...` closed menu without showing keyboard and left empty LFO frame — investigate; remaining: 250 ms debounce, layers, OK/CANCEL, preset recall of names, outside-touch swallow, 40-char tail) and update `mpc-expert`.
+- [ ] T-173 Verify native keyboard (`ng/kbd`, `native-text-entry.md:7`) on Key 61 and XL (`1f71d945` fixed missing `Data -> Parameter 3865` remapping on `Native Keyboard` in `skin/TUI.json` & `skin/defs_lfo.json` that hid it via `showWhenDataModelInvalid: Hide`; remaining: live typing, 250 ms debounce, layers, OK/CANCEL, preset recall of names, outside-touch swallow, 40-char tail) and update `mpc-expert`.
 - [ ] T-178 Verify saved `OFF` modules across XL project reload (grey visuals, stopped anim, no writes under Q/touch, byte-identical chunk, zero dirty `*`).
 - [ ] T-179 Run two-instance `Macros -> Osc -> Play` transition test on XL confirming 0 stale frames.
 - [ ] T-184 Final XL 16-knob physical Q-Link console check (OLED names, targets, `LFO SMOOTH` Q4/Q5, no stray numbers).
