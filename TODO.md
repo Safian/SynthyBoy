@@ -18,16 +18,13 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 ## B00 — List UI v2 and owner decisions (code and decisions)
 - [ ] T-206 [DEVICE] Device check of list v2 (code merged; `9d9fa2e8` + `8aae7437e` verified 2026-12-02 on BOTH XL and Key 61: `Mod` row 0 `SELECT SOURCE` opens populated + `NONE` clears & closes; Key 61: FX Distortion, LFO 1 `WAVEFORM` + `MODE`, RND 1 `STYLE` open/apply/close; `fa67fe74` `nativeFilterRetireDue` + `a92640d2` fixed `Filter 1 MODEL` empty rows and verified on BOTH XL (`PZ SVF`) and Key 61 (`Analog`) with populated rows, apply & close; open: 250 ms opening guard, Play/Osc/Env/Macro/40 slots): on XL and Key 61 open lists on Play/Osc/Env/Macro pages, verify 250 ms opening guard does not eat opener's second press, 40 slots keep generic title (3402..3411, 32 FX rack slots). Done = verified on both devices.
 
-- [ ] T-003 A 4,49 MB-os skin betöltési ideje (`m-064` XL `515.169 / 57083.244 ms`, `m-065` Key 61 `2419.410 / 56082.291 ms` a `docs/measurements/measurements.csv`-ben), és a `WithName[...]` címek szóközzel/számmal (csak TYPE, SOURCE, LFO SHAPE, ADD EFFECT igazolt). Kész = `WithName[...]` mérés.
-
 ## B01 — FX: code
 
 
 ## B02 — Osc: code
 
 - [ ] T-017 Device check: Q2 SOURCE steps the files on Sample/Granular/Spectral/Multisample (code in, `views_host` covers it); Wavetable/Sub unchanged. Done = verified on Key 61 and XL.
-- [ ] T-018 Pre-rendered `fm_feedback_saw.flac` ships deterministically (`test_own_osc_options` 8/8 PASS on arm64); re-running `gen-content-pack.py` on x86 vs ARM differs because `table_fm_feedback` (`beta=1.9`) chaotic recursion amplifies 1-ULP `math.sin()` differences over 8192 steps.
-- [ ] T-025 Finish `Osc D` / `Sub` type follow-ups (`osc_layout_host`, `views_host`, `mixer_binding_host` all PASS; Key 61 `armv7` `oscd` verified in 16-view sweep; `4e-5` / ~`-88 dB` preset match diff accepted by owner 2026-12-04 — keep unified `int16` Sub wavetable storage): remaining: decide Sub->WT `FRAME` & disabled readouts; check Mod/LFO/Mixer D lists on device.
+- [ ] T-025 Finish `Osc D` / `Sub` type follow-ups (`osc_layout_host`, `views_host`, `mixer_binding_host` all PASS; Key 61 `armv7` `oscd` verified in 16-view sweep; `4e-5` / ~`-88 dB` preset match diff & Sub->WT `FRAME`/disabled readouts accepted by owner 2026-12-04): remaining: check Mod/LFO/Mixer D lists on device.
 - [ ] T-026 Osc screen device follow-ups: compile & check `LOAD SAMPLE`/`LOAD INSTRUMENT` text (now 22), granular centering, `_disabled.png`, square panel look and compact Sub/Noise parity on Key 61; the code review part is done. Done = verified on Key 61, `docs/screens` refreshed.
 
 ## B03 — Env/LFO: code
