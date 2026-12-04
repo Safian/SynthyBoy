@@ -4,7 +4,7 @@
 # Every entry must say WHY; the report lists them. Unexplained DEAD keys fail the run.
 ^osc[123]\.sample\.loop_link$	UI-ONLY	editor action without DSP effect by design (13-new-keys.md A39: loop_link links the loop length to the region length in the editor)
 ^quality\.no_smoothing$	TESTED-ELSEWHERE	switches the parameter smoothing off: the static sound is identical by design (the audit itself runs with it on); the transition after a jump is tested in synthyboy_test_param_semantics quality_no_smoothing_changes_how_a_jump_lands
-^reverb\.force_enable$	TESTED-ELSEWHERE	acts only where the quality tier masks the reverb (the low tier): the audit runs on the high tier; tested on the low tier in synthyboy_test_param_semantics reverb_force_enable_overrides_the_tier_mask
+^reverb\.force_enable$	TESTED-ELSEWHERE	acts only where the FX budget of the low tier bypasses the reverb: the audit runs on the high tier; tested on the low tier in synthyboy_test_param_semantics reverb_force_enable_exempts_the_reverb_from_the_low_tier_budget
 ^compressor\.limit_latency_comp$|^fxi(0[1-9]|1[0-6])\.p22$	TESTED-ELSEWHERE	reports the 1.5 ms look-ahead of the limiter as chain latency (IEngine::latencySamples, A142), the audio is the same; tested in synthyboy_test_param_semantics compressor_limit_latency_comp_reports_the_look_ahead
 ^bode\.retrig$	OPEN-QUESTION	no context of the ladder (default / fast / long scripts, stereo input, shift 40 Hz, feed 50 %) makes the retrigger audible; owner question 115
 ^fx\.order\.16$	OPEN-QUESTION	slot 16 of the chain: no combination of enabled modules and band racks tried makes a different module in it audible; owner question 115

@@ -1111,6 +1111,9 @@ TEST (fx_every_new_capability_bit_has_an_audible_probe)
             sawPatch (*e);
             if (p.slot)
                 setSlot (*e, 1, kFxTypeDistortion, 0, 1023, false);
+            if (std::strcmp (p.bit, "reverb_force") == 0)   // tier low bypasses the Reverb only over its FX budget: three Choruses before it take the budget (test_own_fx_budget.cpp)
+                for (int i = 0; i < 3; ++i)
+                    setSlot (*e, i + 1, kFxTypeChorus, 0, 100 + 10 * i);
             for (const Set& c : p.common)
                 set (*e, c.key, c.v);
             set (*e, p.key, k == 0 ? p.off : p.on);

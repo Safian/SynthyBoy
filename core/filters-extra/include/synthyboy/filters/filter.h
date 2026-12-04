@@ -103,12 +103,9 @@ public:
      * @param in Input audio buffer.
      * @param out Output audio buffer (may be identical to in for in-place processing).
      * @param numSamples Number of samples to process (1 to 4096).
-     * @param cutoffMod Optional per-sample cutoff modulation in Hz (nullptr if unmodulated).
-     * @param resMod Optional per-sample resonance modulation [0, 1] (nullptr if unmodulated).
+     * Cutoff and resonance come from setParams (); both are smoothed inside (the cutoff as a pitch).
      */
-    void process (const float* in, float* out, int numSamples,
-                  const float* cutoffMod = nullptr,
-                  const float* resMod = nullptr) noexcept;
+    void process (const float* in, float* out, int numSamples) noexcept;
 
     /**
      * The two filters of a stereo pair in one pass: the same samples as `a.process (inA, outA, n); b.process (inB, outB, n);` to the last bit, with the arithmetic
@@ -128,11 +125,9 @@ public:
     static bool pairKernelAvailable() noexcept;
 
     /** In-place block processing convenience overload. */
-    void process (float* inOut, int numSamples,
-                  const float* cutoffMod = nullptr,
-                  const float* resMod = nullptr) noexcept
+    void process (float* inOut, int numSamples) noexcept
     {
-        process (inOut, inOut, numSamples, cutoffMod, resMod);
+        process (inOut, inOut, numSamples);
     }
 
 private:

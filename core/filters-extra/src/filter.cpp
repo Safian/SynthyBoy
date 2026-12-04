@@ -325,8 +325,7 @@ public:
         return sanitize (out);
     }
 
-    void processBlock (const float* in, float* out, int numSamples,
-                       const float* cutoffMod, const float* resMod) noexcept
+    void processBlock (const float* in, float* out, int numSamples) noexcept
     {
         if (numSamples <= 0 || in == nullptr || out == nullptr)
             return;
@@ -334,8 +333,7 @@ public:
         const float smoothCoeff = std::min (0.05f, 180.0f / srFloat);
         const int hold = params_.coefHold;
         int holdCount = 0; // i % hold without the integer division, which 32 bit ARM makes through a library call, once per sample
-        // what processInternal () took from the parameters every sample is the same for the whole call (CPU review F7): clamped once here; the targets too when no
-        // per sample modulation is given (the engine gives none)
+        // what processInternal () took from the parameters every sample is the same for the whole call (CPU review F7): clamped once here, the targets too
         const CallParams k = callParams();
         const float fixedTargetCutoff = std::max (20.0f, std::min (params_.cutoff, srFloat * 0.49f));
         const float fixedTargetRes = std::max (0.0f, std::min (params_.resonance, 1.0f));
@@ -349,16 +347,7 @@ public:
 
         for (int i = 0; i < numSamples; ++i)
         {
-            float targetCutoff = fixedTargetCutoff, targetLogHz = fixedTargetLog;
-            if (cutoffMod != nullptr)
-            {
-                targetCutoff = std::max (20.0f, std::min (cutoffMod[i], srFloat * 0.49f));
-                targetLogHz = targetLog (targetCutoff);
-            }
-
-            float targetRes = fixedTargetRes;
-            if (resMod != nullptr)
-                targetRes = std::max (0.0f, std::min (resMod[i], 1.0f));
+            const float targetCutoff = fixedTargetCutoff, targetLogHz = fixedTargetLog, targetRes = fixedTargetRes;
 
             // the cutoff moves as a pitch; its frequency is made where it is read: on the first sample of a hold (every sample without a hold) and on the last sample of the
             // call (the state the next call starts from)
@@ -2275,17 +2264,16 @@ float Filter::process (float in) noexcept
     return impl_->processSample (in);
 }
 
-void Filter::process (const float* in, float* out, int numSamples,
-                      const float* cutoffMod, const float* resMod) noexcept
+void Filter::process (const float* in, float* out, int numSamples) noexcept
 {
-    impl_->processBlock (in, out, numSamples, cutoffMod, resMod);
+    impl_->processBlock (in, out, numSamples);
 }
 
 void Filter::processBoth (Filter& a, Filter& b, const float* inA, float* outA, const float* inB, float* outB, int numSamples) noexcept
 {
-    a.impl_->processBlock (inA, outA, numSamples, nullptr, nullptr);
+    a.impl_->processBlock (inA, outA, numSamples);
     b.impl_->borrowMemoOf (*a.impl_);
-    b.impl_->processBlock (inB, outB, numSamples, nullptr, nullptr);
+    b.impl_->processBlock (inB, outB, numSamples);
     b.impl_->returnMemo();
 }
 

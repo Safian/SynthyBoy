@@ -1115,18 +1115,21 @@ TEST (quality_no_smoothing_changes_how_a_jump_lands)
     CHECK (differing >= 3);
 }
 
-TEST (reverb_force_enable_overrides_the_tier_mask)
+TEST (reverb_force_enable_exempts_the_reverb_from_the_low_tier_budget)
 {
-    // reverb.force_enable (quality.h effectiveFxMask): the low tier bypasses the reverb, unless the key is on; on the high tier the key changes nothing
+    // reverb.force_enable (core/engine-own/fx/fx_budget.h): the low tier bypasses a Reverb that goes over its FX budget (here: three Choruses before it), unless the key is on; on the
+    // high tier the key changes nothing
     const auto sc = scriptByName ("long");
     auto levelTail = [&] (Tier tier, float force, float reverb)
     {
         Rig r (EngineKind::own, kSr, tier);
-        r.begin ({ { "reverb.on", reverb }, { "reverb.mix", 100.0f }, { "reverb.force_enable", force }, { "reverb.decay", 3000.0f } });
+        r.begin ({ { "fxi01.type", 1.0f }, { "fxi01.on", 1.0f }, { "fxi01.order", 100.0f }, { "fxi02.type", 1.0f }, { "fxi02.on", 1.0f }, { "fxi02.order", 110.0f },
+                   { "fxi03.type", 1.0f }, { "fxi03.on", 1.0f }, { "fxi03.order", 120.0f },
+                   { "reverb.on", reverb }, { "reverb.mix", 100.0f }, { "reverb.force_enable", force }, { "reverb.decay", 3000.0f } });
         return rmsDbOf (r.render (sc).l, at (1.0), at (1.9));
     };
     const double lowOff = levelTail (Tier::low, 0.0f, 1.0f), lowForced = levelTail (Tier::low, 1.0f, 1.0f), noReverb = levelTail (Tier::low, 0.0f, 0.0f);
-    std::printf ("    reverb tail (1.0 .. 1.9 s) on the low tier: masked %.1f dB, forced %.1f dB, reverb off %.1f dB\n", lowOff, lowForced, noReverb);
+    std::printf ("    reverb tail (1.0 .. 1.9 s) on the low tier: over budget %.1f dB, forced %.1f dB, reverb off %.1f dB\n", lowOff, lowForced, noReverb);
     CHECK_NEAR (lowOff, noReverb, 1.0);
     CHECK (lowForced > noReverb + 12.0);
     CHECK_NEAR (levelTail (Tier::high, 0.0f, 1.0f), levelTail (Tier::high, 1.0f, 1.0f), 1.0);
