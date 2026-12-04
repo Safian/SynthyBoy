@@ -7752,12 +7752,12 @@
       "version": 1,
       "focussed": {
        "version": 1,
-       "colour": "0",
+       "colour": "ff090d19",
        "image": ""
       },
       "unfocussed": {
        "version": 1,
-       "colour": "0",
+       "colour": "ff090d19",
        "image": ""
       }
      },
@@ -7781,39 +7781,39 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter {Increment:Base=3335,Step=4}"
+          "value": "Parameter {Increment:Base=3303,Step=4}"
          },
          {
           "key": "DataAct",
-          "value": "FromGesture/Parameter {Increment:Base=3335,Step=4}"
+          "value": "FromGesture/Parameter {Increment:Base=3303,Step=4}"
          },
          {
           "key": "KindMenu",
-          "value": "RangedEnabling/7/21/22/Parameter {Increment:Base=3399,Step=4}"
+          "value": "RangedEnabling/7/21/22/Parameter {Increment:Base=3367,Step=4}"
          },
          {
           "key": "Kind1",
-          "value": "IndexedEnabling/1/22/Parameter {Increment:Base=3399,Step=4}"
+          "value": "IndexedEnabling/1/22/Parameter {Increment:Base=3367,Step=4}"
          },
          {
           "key": "Kind2",
-          "value": "IndexedEnabling/2/22/Parameter {Increment:Base=3399,Step=4}"
+          "value": "IndexedEnabling/2/22/Parameter {Increment:Base=3367,Step=4}"
          },
          {
           "key": "Kind3",
-          "value": "IndexedEnabling/3/22/Parameter {Increment:Base=3399,Step=4}"
+          "value": "IndexedEnabling/3/22/Parameter {Increment:Base=3367,Step=4}"
          },
          {
           "key": "Kind4",
-          "value": "IndexedEnabling/4/22/Parameter {Increment:Base=3399,Step=4}"
+          "value": "IndexedEnabling/4/22/Parameter {Increment:Base=3367,Step=4}"
          },
          {
           "key": "Kind6",
-          "value": "IndexedEnabling/6/22/Parameter {Increment:Base=3399,Step=4}"
+          "value": "IndexedEnabling/6/22/Parameter {Increment:Base=3367,Step=4}"
          },
          {
           "key": "Kind17",
-          "value": "IndexedEnabling/17/22/Parameter {Increment:Base=3399,Step=4}"
+          "value": "IndexedEnabling/17/22/Parameter {Increment:Base=3367,Step=4}"
          }
         ]
        },
@@ -7825,7 +7825,7 @@
         "boundsType": "Absolute",
         "bounds": "0 0 158 92",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/1/21/22/Parameter {Increment:Base=3399,Step=4}"
+         "RangedEnabling/1/21/22/Parameter {Increment:Base=3367,Step=4}"
         ]
        }
       },
@@ -7845,71 +7845,71 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter {Increment:Base=3336,Step=4}"
+          "value": "Parameter {Increment:Base=3304,Step=4}"
          },
          {
           "key": "DataAct",
-          "value": "FromGesture/Parameter {Increment:Base=3336,Step=4}"
+          "value": "FromGesture/Parameter {Increment:Base=3304,Step=4}"
          },
          {
           "key": "KindMenu",
-          "value": "RangedEnabling/7/21/22/Parameter {Increment:Base=3400,Step=4}"
+          "value": "RangedEnabling/7/21/22/Parameter {Increment:Base=3368,Step=4}"
          },
          {
           "key": "Kind1",
-          "value": "IndexedEnabling/1/22/Parameter {Increment:Base=3400,Step=4}"
+          "value": "IndexedEnabling/1/22/Parameter {Increment:Base=3368,Step=4}"
          },
          {
           "key": "Kind2",
-          "value": "IndexedEnabling/2/22/Parameter {Increment:Base=3400,Step=4}"
+          "value": "IndexedEnabling/2/22/Parameter {Increment:Base=3368,Step=4}"
          },
          {
           "key": "Kind3",
-          "value": "IndexedEnabling/3/22/Parameter {Increment:Base=3400,Step=4}"
+          "value": "IndexedEnabling/3/22/Parameter {Increment:Base=3368,Step=4}"
          },
          {
           "key": "Kind4",
-          "value": "IndexedEnabling/4/22/Parameter {Increment:Base=3400,Step=4}"
+          "value": "IndexedEnabling/4/22/Parameter {Increment:Base=3368,Step=4}"
          },
          {
           "key": "Kind6",
-          "value": "IndexedEnabling/6/22/Parameter {Increment:Base=3400,Step=4}"
+          "value": "IndexedEnabling/6/22/Parameter {Increment:Base=3368,Step=4}"
          },
          {
           "key": "Kind7",
-          "value": "IndexedEnabling/7/22/Parameter {Increment:Base=3400,Step=4}"
+          "value": "IndexedEnabling/7/22/Parameter {Increment:Base=3368,Step=4}"
          },
          {
           "key": "Kind8",
-          "value": "IndexedEnabling/8/22/Parameter {Increment:Base=3400,Step=4}"
+          "value": "IndexedEnabling/8/22/Parameter {Increment:Base=3368,Step=4}"
          },
          {
           "key": "Kind9",
-          "value": "IndexedEnabling/9/22/Parameter {Increment:Base=3400,Step=4}"
+          "value": "IndexedEnabling/9/22/Parameter {Increment:Base=3368,Step=4}"
          },
          {
           "key": "Kind11",
-          "value": "IndexedEnabling/11/22/Parameter {Increment:Base=3400,Step=4}"
+          "value": "IndexedEnabling/11/22/Parameter {Increment:Base=3368,Step=4}"
          },
          {
           "key": "Kind14",
-          "value": "IndexedEnabling/14/22/Parameter {Increment:Base=3400,Step=4}"
+          "value": "IndexedEnabling/14/22/Parameter {Increment:Base=3368,Step=4}"
          },
          {
           "key": "Kind15",
-          "value": "IndexedEnabling/15/22/Parameter {Increment:Base=3400,Step=4}"
+          "value": "IndexedEnabling/15/22/Parameter {Increment:Base=3368,Step=4}"
          },
          {
           "key": "Kind18",
-          "value": "IndexedEnabling/18/22/Parameter {Increment:Base=3400,Step=4}"
+          "value": "IndexedEnabling/18/22/Parameter {Increment:Base=3368,Step=4}"
          },
          {
           "key": "Kind20",
-          "value": "IndexedEnabling/20/22/Parameter {Increment:Base=3400,Step=4}"
+          "value": "IndexedEnabling/20/22/Parameter {Increment:Base=3368,Step=4}"
          },
          {
           "key": "Kind21",
-          "value": "IndexedEnabling/21/22/Parameter {Increment:Base=3400,Step=4}"
+          "value": "IndexedEnabling/21/22/Parameter {Increment:Base=3368,Step=4}"
          }
         ]
        },
@@ -7921,7 +7921,7 @@
         "boundsType": "Absolute",
         "bounds": "0 116 158 92",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/1/21/22/Parameter {Increment:Base=3400,Step=4}"
+         "RangedEnabling/1/21/22/Parameter {Increment:Base=3368,Step=4}"
         ]
        }
       },
@@ -7941,51 +7941,51 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter {Increment:Base=3337,Step=4}"
+          "value": "Parameter {Increment:Base=3305,Step=4}"
          },
          {
           "key": "DataAct",
-          "value": "FromGesture/Parameter {Increment:Base=3337,Step=4}"
+          "value": "FromGesture/Parameter {Increment:Base=3305,Step=4}"
          },
          {
           "key": "KindMenu",
-          "value": "RangedEnabling/7/21/22/Parameter {Increment:Base=3401,Step=4}"
+          "value": "RangedEnabling/7/21/22/Parameter {Increment:Base=3369,Step=4}"
          },
          {
           "key": "Kind1",
-          "value": "IndexedEnabling/1/22/Parameter {Increment:Base=3401,Step=4}"
+          "value": "IndexedEnabling/1/22/Parameter {Increment:Base=3369,Step=4}"
          },
          {
           "key": "Kind2",
-          "value": "IndexedEnabling/2/22/Parameter {Increment:Base=3401,Step=4}"
+          "value": "IndexedEnabling/2/22/Parameter {Increment:Base=3369,Step=4}"
          },
          {
           "key": "Kind3",
-          "value": "IndexedEnabling/3/22/Parameter {Increment:Base=3401,Step=4}"
+          "value": "IndexedEnabling/3/22/Parameter {Increment:Base=3369,Step=4}"
          },
          {
           "key": "Kind4",
-          "value": "IndexedEnabling/4/22/Parameter {Increment:Base=3401,Step=4}"
+          "value": "IndexedEnabling/4/22/Parameter {Increment:Base=3369,Step=4}"
          },
          {
           "key": "Kind6",
-          "value": "IndexedEnabling/6/22/Parameter {Increment:Base=3401,Step=4}"
+          "value": "IndexedEnabling/6/22/Parameter {Increment:Base=3369,Step=4}"
          },
          {
           "key": "Kind12",
-          "value": "IndexedEnabling/12/22/Parameter {Increment:Base=3401,Step=4}"
+          "value": "IndexedEnabling/12/22/Parameter {Increment:Base=3369,Step=4}"
          },
          {
           "key": "Kind13",
-          "value": "IndexedEnabling/13/22/Parameter {Increment:Base=3401,Step=4}"
+          "value": "IndexedEnabling/13/22/Parameter {Increment:Base=3369,Step=4}"
          },
          {
           "key": "Kind16",
-          "value": "IndexedEnabling/16/22/Parameter {Increment:Base=3401,Step=4}"
+          "value": "IndexedEnabling/16/22/Parameter {Increment:Base=3369,Step=4}"
          },
          {
           "key": "Kind19",
-          "value": "IndexedEnabling/19/22/Parameter {Increment:Base=3401,Step=4}"
+          "value": "IndexedEnabling/19/22/Parameter {Increment:Base=3369,Step=4}"
          }
         ]
        },
@@ -7997,7 +7997,7 @@
         "boundsType": "Absolute",
         "bounds": "0 232 158 92",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/1/21/22/Parameter {Increment:Base=3401,Step=4}"
+         "RangedEnabling/1/21/22/Parameter {Increment:Base=3369,Step=4}"
         ]
        }
       },
@@ -8017,39 +8017,39 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter {Increment:Base=3338,Step=4}"
+          "value": "Parameter {Increment:Base=3306,Step=4}"
          },
          {
           "key": "DataAct",
-          "value": "FromGesture/Parameter {Increment:Base=3338,Step=4}"
+          "value": "FromGesture/Parameter {Increment:Base=3306,Step=4}"
          },
          {
           "key": "KindMenu",
-          "value": "RangedEnabling/7/21/22/Parameter {Increment:Base=3402,Step=4}"
+          "value": "RangedEnabling/7/21/22/Parameter {Increment:Base=3370,Step=4}"
          },
          {
           "key": "Kind1",
-          "value": "IndexedEnabling/1/22/Parameter {Increment:Base=3402,Step=4}"
+          "value": "IndexedEnabling/1/22/Parameter {Increment:Base=3370,Step=4}"
          },
          {
           "key": "Kind2",
-          "value": "IndexedEnabling/2/22/Parameter {Increment:Base=3402,Step=4}"
+          "value": "IndexedEnabling/2/22/Parameter {Increment:Base=3370,Step=4}"
          },
          {
           "key": "Kind3",
-          "value": "IndexedEnabling/3/22/Parameter {Increment:Base=3402,Step=4}"
+          "value": "IndexedEnabling/3/22/Parameter {Increment:Base=3370,Step=4}"
          },
          {
           "key": "Kind4",
-          "value": "IndexedEnabling/4/22/Parameter {Increment:Base=3402,Step=4}"
+          "value": "IndexedEnabling/4/22/Parameter {Increment:Base=3370,Step=4}"
          },
          {
           "key": "Kind6",
-          "value": "IndexedEnabling/6/22/Parameter {Increment:Base=3402,Step=4}"
+          "value": "IndexedEnabling/6/22/Parameter {Increment:Base=3370,Step=4}"
          },
          {
           "key": "Kind10",
-          "value": "IndexedEnabling/10/22/Parameter {Increment:Base=3402,Step=4}"
+          "value": "IndexedEnabling/10/22/Parameter {Increment:Base=3370,Step=4}"
          }
         ]
        },
@@ -8061,7 +8061,7 @@
         "boundsType": "Absolute",
         "bounds": "0 348 158 92",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/1/21/22/Parameter {Increment:Base=3402,Step=4}"
+         "RangedEnabling/1/21/22/Parameter {Increment:Base=3370,Step=4}"
         ]
        }
       }
