@@ -1,8 +1,6 @@
 // SynthyBoy - model-specific passive Filter STYLE names through the actual VST dispatcher.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#define SYNTHYBOY_MPC_LFO_LIVE 1
-#define SYNTHYBOY_MPC_PAD_PRESSURE 1
 #include <tuple>
 #include "../synthyboy_mpc.cpp"
 

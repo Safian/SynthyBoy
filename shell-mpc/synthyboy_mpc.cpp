@@ -66,19 +66,10 @@
 #error "SYNTHYBOY_VST2_VERSION must come from the build"
 #endif
 
-// Live LFO display (docs/MPC.md "LFO live display and the display thread"). Compile switch SYNTHYBOY_MPC_LFO_LIVE (CMake option of the same name; the source default is 0:
-// with 0 nothing below the switch is compiled and the plugin is exactly the one without this code). When 1 the plugin has four display-only
-// parameters after the engine's list (index paramCount() + n - 1 for LFO n): the cursor of the LFO picture of the skin (lfo_live.h).
-// Never in the mirror, the state or a preset, not automatable. A helper thread (not the audio thread) reads the engine's live values about
+// The four display-only LFO cursor parameters after the engine's list (index paramCount() + n - 1 for LFO n; lfo_live.h), never in the mirror, the state or a preset, not automatable.
+// The display thread (kit/display_thread.h; a normal SCHED_OTHER thread, nice 0, all CPUs: thread_policy.h sets that itself, whatever thread created it) reads the engine's live values
 // SYNTHYBOY_MPC_LFO_LIVE_HZ times a second and stores a changed cursor cell (the host is not notified: the shipped native skin has no binding to the handles; the overlay reads the values).
-// Thread model: the thread is a normal SCHED_OTHER thread (nice 0, all CPUs; thread_policy.h sets that itself, whatever thread created it), one report
-// per changed cursor and tick, in index order, the position always read at the moment of the tick. The audio thread (processReplacing) does nothing
-// for the display: the engine's own relaxed atomic stores are all there is; this thread only reads them.
-//   SYNTHYBOY_MPC_LFO_LIVE_HZ        refresh rate of that thread (default 10 = a tick every 100 ms, the rate of the community wrapper Open MPC)
-#ifndef SYNTHYBOY_MPC_LFO_LIVE
-#define SYNTHYBOY_MPC_LFO_LIVE 0
-#endif
-#if SYNTHYBOY_MPC_LFO_LIVE
+// The audio thread (processReplacing) does nothing for the display: the engine's own relaxed atomic stores are all there is; the display thread only reads them.
 #define SYNTHYBOY_MPC_LFO_LIVE_HZ 10   // the constant of the shipped build (no CMake option)
 #include <chrono>
 #include <cstdio>
@@ -86,26 +77,16 @@
 #include "lfo_live.h"
 #include "thread_policy.h"
 #include "synthyboy/readout.h"
-#endif
 
-// Pad pressure to Filter 1 cutoff (docs/MPC.md "Pad pressure"). Compile switch SYNTHYBOY_MPC_PAD_PRESSURE (CMake option of the same name, ON in shell-mpc; the source
-// default is 0: with 0 nothing of it is compiled and the plugin is exactly the one without this code). Two automatable parameters "Pad Pressure" and "Pad Pressure Amount"
+// Pad pressure to Filter 1 cutoff (docs/MPC.md "Pad pressure"). Two automatable parameters "Pad Pressure" and "Pad Pressure Amount"
 // after the display parameters (the last two of the list; only the overlay build's "Overlay Instance" comes after them), saved in the state chunk (pad_pressure.h). The own engine does the work (setOwnPadPressureToCutoff).
-#ifndef SYNTHYBOY_MPC_PAD_PRESSURE
-#define SYNTHYBOY_MPC_PAD_PRESSURE 0
-#endif
-#if SYNTHYBOY_MPC_PAD_PRESSURE
 #include "pad_pressure.h"
-#endif
 
 // Make-up gain of the output stage in dB (docs/MPC.md "Output level"): synthyboy::kMakeupGainDb (core/include/synthyboy/output_stage.h, the one value of every shell) . The look-ahead peak limiter behind it is the plugin setting LIMIT (the environment variable SYNTHYBOY_MPC_OUTPUT_LIMITER forces it for tests).
 
 // Live pictures on a free display plane (docs/MPC.md "Overlay (experimental)"). The overlay is always part of the plugin. The module itself is shell-mpc/overlay/; the shell only tells it when an
 // instance exists (attach / detach) and answers its two questions (a parameter value, the live cutoff and resonance of filter 1). Needs a skin made with the overlay layout.
 namespace nativeui = synthyboy_mpc::nativeui;
-#if !SYNTHYBOY_MPC_LFO_LIVE
-#error "the overlay needs SYNTHYBOY_MPC_LFO_LIVE (the display thread reports the display parameter 'Overlay Instance' to the host)"
-#endif
 #include "kit/q_targets.h"
 #include "kit/synthyboy_adapter.h"
 #include "native_filter_controls.h"
@@ -1005,7 +986,6 @@ struct PluginInstance
         {
             inst.setOutputLimiter (on);
         }
-#if SYNTHYBOY_MPC_PAD_PRESSURE
         bool padPressure (bool& on, float& percent) const noexcept override
         {
             on = inst.padPressure.load (std::memory_order_relaxed);
@@ -1018,7 +998,6 @@ struct PluginInstance
             inst.padPressureAmount.store (std::min (std::max (percent, 0.0f), 100.0f), std::memory_order_relaxed);
             inst.updateEnginePadPressure();
         }
-#endif
         unsigned missingContent() const noexcept override { return inst.engine != nullptr ? inst.engine->missingContent() : 0u; }
         void voiceStatus (std::string& out) const override
         {
@@ -3585,9 +3564,6 @@ struct PluginInstance
             return;
         if (engine)
         {
-#if ! SYNTHYBOY_MPC_LFO_LIVE
-            publishReadoutTargets();   // no display thread in this build: here
-#endif
             publishOverlayContent();
         }
         // the plugin's tabs (overlay_layout.h) and the maker of their views, and the line of the status file only SynthyBoy knows (the quality profile of the device); the first instance of the process decides (service.h)
@@ -3614,7 +3590,6 @@ struct PluginInstance
         catch (...) { overlayStuck.store (true, std::memory_order_release); }
     }
 
-#if SYNTHYBOY_MPC_LFO_LIVE
     std::atomic<float> liveValue[synthyboy_mpc::kLfoLiveCount] { { 0.0f }, { 0.0f }, { 0.0f }, { 0.0f } };
     std::atomic<bool> liveStop { false };
     std::thread liveThread;
@@ -3641,9 +3616,7 @@ struct PluginInstance
     static constexpr VstInt32 overlayParamIndex() noexcept
     {
         return static_cast<VstInt32> (synthyboy_mpc::hostmap::kLegacyEngineHostCount) + kLiveParams
-#if SYNTHYBOY_MPC_PAD_PRESSURE
              + synthyboy_mpc::kPadPressureParams
-#endif
             ;
     }
 
@@ -3750,9 +3723,7 @@ struct PluginInstance
         }
     }
 
-#endif
 
-#if SYNTHYBOY_MPC_PAD_PRESSURE
     std::atomic<bool> padPressure { synthyboy_mpc::kPadPressureDefaultOn };
     std::atomic<float> padPressureAmount { synthyboy_mpc::kPadPressureDefaultPercent }; // percent, 0 .. 100
 
@@ -3767,16 +3738,13 @@ struct PluginInstance
     static constexpr int padPressureBase() noexcept
     {
         return synthyboy_mpc::hostmap::kLegacyEngineHostCount
-#if SYNTHYBOY_MPC_LFO_LIVE
              + kLiveParams
-#endif
             ;
     }
     static bool isPadPressureParam (VstInt32 index) noexcept
     {
         return index >= padPressureBase() && index < padPressureBase() + synthyboy_mpc::kPadPressureParams;
     }
-#endif
 
 
 
@@ -3789,9 +3757,7 @@ struct PluginInstance
         outputStage.reset();
         applyOutputLimiter();
         engine = synthyboy::createEngine(synthyboy::EngineKind::own);
-#if SYNTHYBOY_MPC_PAD_PRESSURE
         updateEnginePadPressure();
-#endif
         synthyboy_mpc::startupTimes().mark (synthyboy_mpc::StartupTimes::kEngineCreate);
         MPCKIT_LOG ("startup", info, "engine created at %.2f ms", mpckit::devlog::logger().elapsedMs());
 
@@ -3867,7 +3833,6 @@ struct PluginInstance
     {
         closing.store (true, std::memory_order_release);
         bool deletable = true;
-#if SYNTHYBOY_MPC_LFO_LIVE
         liveStop.store (true, std::memory_order_relaxed);
         if (liveThread.joinable())
         {
@@ -3883,7 +3848,6 @@ struct PluginInstance
                 deletable = false;
             }
         }
-#endif
         stopOverlay();
         if (overlayStuck.load (std::memory_order_acquire))
             deletable = false;
@@ -3899,12 +3863,10 @@ struct PluginInstance
     }
 };
 
-#if SYNTHYBOY_MPC_LFO_LIVE && SYNTHYBOY_MPC_PAD_PRESSURE
 static_assert (PluginInstance::playBase() == 2644, "playBase unchanged");
 static_assert (PluginInstance::qBase() == 2671, "qBase unchanged");
 static_assert (PluginInstance::nativeUiBase() == 2687, "nativeUiBase unchanged");
 static_assert (PluginInstance::nativeUiBase() + nativeui::kCount == synthyboy_mpc::hostmap::kHostEngineTailBase, "engine tail starts directly after nativeUiBase");
-#endif
 
 // ---------------------------------------------------------------------------
 // Helper: get instance from AEffect
@@ -3975,9 +3937,7 @@ static std::string buildStateChunk (PluginInstance* inst)
         chunk = synthyboy_mpc::tabview::chunkWithTabView (std::move (chunk), tv);   // after the Play selectors, before the limiter and pad pressure members
     }
     chunk = synthyboy_mpc::chunkWithOutputLimiter (std::move (chunk), inst->outputLimiter.load (std::memory_order_relaxed));   // before the pad pressure members, which are read from the very end
-#if SYNTHYBOY_MPC_PAD_PRESSURE
     chunk = synthyboy_mpc::chunkWithPadPressure (std::move (chunk), inst->padPressure.load (std::memory_order_relaxed), inst->padPressureAmount.load (std::memory_order_relaxed));
-#endif
     return chunk;
 }
 
@@ -5443,7 +5403,6 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                 synthyboy::valueToText (synthyboy::paramTable()[real], inst->paramMirror[real].load (std::memory_order_relaxed), buf, kCap);
                         return 1;
         }
-#if SYNTHYBOY_MPC_LFO_LIVE
         if (inst->isLive (index))
         {
             const int n = index - synthyboy_mpc::hostmap::kLegacyEngineHostCount;
@@ -5459,8 +5418,6 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                 std::snprintf (buf, kCap, "%d/%d", step, steps);
             return 1;
         }
-#endif
-#if SYNTHYBOY_MPC_PAD_PRESSURE
         if (PluginInstance::isPadPressureParam (index))
         {
             const bool amount = index == PluginInstance::padPressureBase() + 1;
@@ -5474,7 +5431,6 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                 synthyboy_mpc::putBounded (buf, kCap, inst->padPressure.load (std::memory_order_relaxed) ? "On" : "Off");
                         return 1;
         }
-#endif
         const int engIdx = synthyboy_mpc::hostmap::hostToEngine (index);
         if (engIdx < 0) return 0;
 
@@ -5648,10 +5604,8 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
             return 1;
         if (PluginInstance::isOverlayParam (index) || PluginInstance::isPlayParam (index) || PluginInstance::isQParam (index) || PluginInstance::isNativeUiParam (index))
             return 0;
-#if SYNTHYBOY_MPC_LFO_LIVE
         if (inst->isLive (index))
             return 0;
-#endif
         // All parameters are automatable
         return 1;
     }
@@ -5732,7 +5686,6 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                         inst->setOutputLimiter (limiterOn);
                     }
                 }
-#if SYNTHYBOY_MPC_PAD_PRESSURE
                 {
                     // the player's pad setting rides in the chunk; a chunk without it leaves the setting as it is
                     bool on = inst->padPressure.load (std::memory_order_relaxed);
@@ -5744,7 +5697,6 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                         inst->updateEnginePadPressure();
                     }
                 }
-#endif
 
                 inst->programNameRefreshDue.store (true, std::memory_order_release);   // the host marks the program as changed after a chunk restore: it reads the name again
                 if (idx == -1)
@@ -6416,7 +6368,6 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
             fillParameterProperties (synthyboy::paramTable()[real], props);
             return 1;
         }
-#if SYNTHYBOY_MPC_LFO_LIVE
         if (inst->isLive (index))
         {
             std::memset(props, 0, sizeof(*props));
@@ -6425,8 +6376,6 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
             props->largeStepFloat = props->stepFloat;
             return 1;
         }
-#endif
-#if SYNTHYBOY_MPC_PAD_PRESSURE
         if (PluginInstance::isPadPressureParam (index))
         {
             std::memset (props, 0, sizeof (*props));
@@ -6453,7 +6402,6 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
             }
             return 1;
         }
-#endif
         const int engIdx = synthyboy_mpc::hostmap::hostToEngine (index);
         if (engIdx < 0) return 0;
 
@@ -7190,7 +7138,6 @@ static void pluginSetParameter(AEffect* e, VstInt32 index, float parameter)
         else if (logging)
             synthyboy_mpc::PlayLog::line ("setParameter %d (display / pad pressure) %.9g", static_cast<int> (index), static_cast<double> (parameter));
     }
-#if SYNTHYBOY_MPC_PAD_PRESSURE
     if (PluginInstance::isPadPressureParam (index))
     {
         // not a sound edit (no protection disarm): the pad setting is independent of the program
@@ -7202,7 +7149,6 @@ static void pluginSetParameter(AEffect* e, VstInt32 index, float parameter)
         inst->updateEnginePadPressure();
         return;
     }
-#endif
     const int engIdx = synthyboy_mpc::hostmap::hostToEngine (index);
     if (engIdx < 0)
         return;
@@ -7897,15 +7843,11 @@ static float pluginGetParameter(AEffect* e, VstInt32 index)
         }
         return inst->playProxyValue (PluginInstance::playProxyOf (index));
     }
-#if SYNTHYBOY_MPC_LFO_LIVE
     if (inst->isLive (index))
         return inst->liveRead (index - synthyboy_mpc::hostmap::kLegacyEngineHostCount);
-#endif
-#if SYNTHYBOY_MPC_PAD_PRESSURE
     if (PluginInstance::isPadPressureParam (index))
         return index == PluginInstance::padPressureBase() ? (inst->padPressure.load (std::memory_order_relaxed) ? 1.0f : 0.0f)
                                                           : inst->padPressureAmount.load (std::memory_order_relaxed) * 0.01f;
-#endif
     const int engIdx = synthyboy_mpc::hostmap::hostToEngine (index);
     if (engIdx < 0)
         return 0.0f;
@@ -8145,10 +8087,8 @@ extern "C"
         if (audioMaster)
             audioMaster(effect, audioMasterVersion, 0, 0, nullptr, 0.0f);
 
-#if SYNTHYBOY_MPC_LFO_LIVE
         try { synthyboy_mpc::StartupDetailScope t (synthyboy_mpc::StartupTimes::kStartLive); inst->startLive (effect); }
         catch (...) {} // no thread: the cursors stay idle
-#endif
         try { synthyboy_mpc::StartupDetailScope t (synthyboy_mpc::StartupTimes::kStartOverlay); inst->startOverlay(); synthyboy_mpc::PlayLog::line ("VSTPluginMain: instance %p attached to the overlay, slot %d", static_cast<void*> (inst), inst->overlaySlot.load()); }
         catch (const std::exception& ex) { synthyboy_mpc::PlayLog::line ("VSTPluginMain: startOverlay threw: %s", ex.what()); } // no overlay: the plugin works as without it
         catch (...) { synthyboy_mpc::PlayLog::line ("VSTPluginMain: startOverlay threw"); }

@@ -1,13 +1,10 @@
-// SynthyBoy - shell-mpc acceptance: pad pressure to Filter 1 cutoff (compile switch SYNTHYBOY_MPC_PAD_PRESSURE, shell-mpc/pad_pressure.h).
+// SynthyBoy - shell-mpc acceptance: pad pressure to Filter 1 cutoff (shell-mpc/pad_pressure.h).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// Usage: pad_pressure_host <plugin library> <own> [off] [DISPLAY_PARAMS] [overlay]
-//   DISPLAY_PARAMS: the display parameters between the legacy engine block and the pad pressure parameters (default hm::kLegacyLiveCount = 4 LFO cursors; 0 = LFO_LIVE=OFF).
-//   The plugin must be built with SYNTHYBOY_MPC_PAD_PRESSURE=ON and SYNTHYBOY_MPC_LFO_LIVE as in the default of the shell (the two parameters are the last two before Overlay Instance).
-//   overlay: the overlay is always built in: Overlay Instance, Play, Q, native UI, and the appended engine tail follow the two pad pressure parameters.
+// Usage: pad_pressure_host <plugin library> own
+//   The two pad pressure parameters follow the four LFO cursors; "Overlay Instance", Play, Q, native UI, and the appended engine tail follow them.
 //   own:   the own engine (the engine of the MPC package): the pressure of a note opens Filter 1 (checked on the audio).
-//   off:   a build with SYNTHYBOY_MPC_PAD_PRESSURE=OFF: nothing after the display parameters, no member in the chunk.
 // Also checks the pure functions of pad_pressure.h. Links the core (paramCount, parameter table). Run the TSan build too.
 #include "host_param_map.h"
 #include "mpc_vst2_abi.h"
@@ -121,19 +118,10 @@ static AEffect* make (void* lib)
 
 int main (int argc, char** argv)
 {
-    if (argc < 3 || std::string (argv[2]) != "own") { std::fprintf (stderr, "usage: pad_pressure_host <plugin> own [off]\n"); return 2; }
-    std::vector<std::string> rest;
-    bool overlay = false;
-    for (int i = 3; i < argc; ++i)
-    {
-        if (std::string (argv[i]) == "overlay") overlay = true;
-        else rest.emplace_back (argv[i]);
-    }
+    if (argc < 3 || std::string (argv[2]) != "own") { std::fprintf (stderr, "usage: pad_pressure_host <plugin> own\n"); return 2; }
     namespace hm = synthyboy_mpc::hostmap;
-    const bool off = ! rest.empty() && rest[0] == "off";
-    const size_t dpos = off ? 1 : 0;
-    const int display = rest.size() > dpos ? std::atoi (rest[dpos].c_str()) : hm::kLegacyLiveCount;
-    const int ovl = overlay ? 1 + synthyboy_mpc::play::kParams + synthyboy_mpc::QRouter::kCount + synthyboy_mpc::nativeui::kCount + hm::instance().tailCount : 0;
+    const int display = hm::kLegacyLiveCount;
+    const int ovl = 1 + synthyboy_mpc::play::kParams + synthyboy_mpc::QRouter::kCount + synthyboy_mpc::nativeui::kCount + hm::instance().tailCount;
 
     // ---- the pure functions and locale-independence
     {
@@ -186,30 +174,15 @@ int main (int argc, char** argv)
     const int pp = n + display;   // "Pad Pressure"; "Pad Pressure Amount" follows
 
     const std::string initial = getChunk (e);
-    if (off)
-    {
-        check (e->numParams == n + display + ovl, "off: numParams is the engine's count + the display parameters, nothing after them");
-        check (initial.find ("mpcPadPressure") == std::string::npos, "off: no pad pressure member in the chunk");
-        bool ok = true;
-        text (e, effGetParamName, pp, &ok);
-        check (! ok, "off: no parameter name after the display parameters");
-        e->dispatcher (e, effClose, 0, 0, nullptr, 0.0f);
-        std::printf ("%s  (%d failures)\n", fails ? "FAIL" : "OK", fails);
-        return fails ? 1 : 0;
-    }
-
     // ---- the list: the display parameters keep their places, the two pad pressure parameters follow them
-    check (e->numParams == pp + 2 + ovl, "numParams is the legacy engine block + the display parameters (4 cursors) + 2 (+ overlay parameters and engine tail)");
-    check (display == 0 || (text (e, effGetParamName, n) == "LFO 1 Cursor" && text (e, effGetParamName, n + 3) == "LFO 4 Cursor"), "the cursors keep their places");
+    check (e->numParams == pp + 2 + ovl, "numParams is the legacy engine block + the display parameters (4 cursors) + 2 + overlay parameters and engine tail");
+    check ((text (e, effGetParamName, n) == "LFO 1 Cursor" && text (e, effGetParamName, n + 3) == "LFO 4 Cursor"), "the cursors keep their places");
     bool ok[3] = {};
     check (text (e, effGetParamName, pp, ok) == "Pad Pressure" && text (e, effGetParamName, pp + 1, ok + 1) == "Pad Pressure Amount" && ok[0] && ok[1], "names");
-    if (overlay)
-    {
-        bool have = false;
-        check (text (e, effGetParamName, pp + 2, &have) == "Overlay Instance" && have, "the overlay build: Overlay Instance follows the pad pressure parameters");
-    }
+    bool have = false;
+    check (text (e, effGetParamName, pp + 2, &have) == "Overlay Instance" && have, "Overlay Instance follows the pad pressure parameters");
     text (e, effGetParamName, pp + 2 + ovl, ok + 2);
-    check (! ok[2] && e->getParameter (e, pp + 2 + ovl) == 0.0f, "nothing after them (including overlay parameters)");
+    check (! ok[2] && e->getParameter (e, pp + 2 + ovl) == 0.0f, "nothing after the overlay parameters and the engine tail");
     check (text (e, effGetParamLabel, pp + 1) == "%" && text (e, effGetParamLabel, pp).empty(), "labels");
 
     // ---- defaults, writes, display text

@@ -48,22 +48,12 @@ target_compile_definitions(synthyboy_mpc PRIVATE
     SYNTHYBOY_MPC_UI_GEN=${SYNTHYBOY_MPC_UI_GEN_N}
     SYNTHYBOY_MPC_QFRAME_ENABLED=${SYNTHYBOY_MPC_QFRAME_ENABLED_N})
 
-# Live LFO display (docs/MPC.md "LFO live display and the display thread"): four display-only cursor parameters after the engine's list, driven by a low priority thread.
-# The overlay's LFO pages read them, so the MPC package needs the plugin built with this ON (the default of this shell).
-# SYNTHYBOY_MPC_LFO_LIVE=OFF builds the plugin as it was before the display existed (no extra parameter); it is for comparisons only.
-option(SYNTHYBOY_MPC_LFO_LIVE "MPC shell: the live LFO display parameters" ON)
-if(SYNTHYBOY_MPC_LFO_LIVE)
-    find_package(Threads REQUIRED)
-    target_compile_definitions(synthyboy_mpc PRIVATE SYNTHYBOY_MPC_LFO_LIVE=1)
-    target_link_libraries(synthyboy_mpc PRIVATE Threads::Threads)
-endif()
-
 # Live filter curve on a free display plane (docs/MPC.md "Overlay (experimental)"): the module shell-mpc/overlay/ draws the response of Filter 1 on an overlay plane above the MPC's
 # own UI, from a thread of its own, and shows it while the "Filter 1" tab of the overlay skin (skin/TUI.json) is on screen. It uses
 # a display plane the MPC firmware does not offer to plugins. It is always built in (no option).
 # No display constant of any model is compiled in: the CRTC, the planes, the panel, the refresh and the rotation are found at run time (shell-mpc/overlay/discovery.h).
 # The plugin has ONE more display-only parameter after the pad pressure parameters, "Overlay Instance" (which plugin instance's page is on screen: several instances); the display thread
-# reports it to the host, so the overlay needs SYNTHYBOY_MPC_LFO_LIVE.
+# reports it to the host.
 # The developer log (shell-mpc/kit/log.h, macro MPCKIT_DEV_LOG) and the files the plugin and its GPU helper write into /tmp for the developer (shell-mpc/write_files.h, macro SYNTHYBOY_MPC_WRITE_FILES).
 # ON (default, today's behaviour: the device measurements need the status file): the log exists (every category off until /tmp/synthyboy-log.conf switches it on) and the files are written as before.
 # OFF (the public release: scripts/build-mpc.sh --release): no log code, no log strings, no log thread; no report / probe / error files; the helper's output goes to /dev/null; the status file only while
@@ -75,10 +65,7 @@ else()
     target_compile_definitions(synthyboy_mpc PRIVATE MPCKIT_DEV_LOG=0 SYNTHYBOY_MPC_WRITE_FILES=0)
 endif()
 
-# The overlay is always part of the plugin; it needs the live LFO display (the display thread reports the parameter 'Overlay Instance' to the host).
-if(NOT SYNTHYBOY_MPC_LFO_LIVE)
-    message(FATAL_ERROR "the MPC shell needs SYNTHYBOY_MPC_LFO_LIVE=ON (the overlay display thread reports the parameter 'Overlay Instance' to the host)")
-endif()
+# The display thread reports the parameter 'Overlay Instance' to the host, so the plugin always links the thread library.
 find_package(Threads REQUIRED)
 target_link_libraries(synthyboy_mpc PRIVATE Threads::Threads)
 
@@ -107,14 +94,6 @@ if(SYNTHYBOY_MPC_OVERLAY_GPU_ACTIVE)
     target_compile_definitions(synthyboy_mpc PRIVATE SYNTHYBOY_MPC_OVERLAY_GPU=1 SYNTHYBOY_MPC_OVERLAY_GPU_FRAME_MS=${SYNTHYBOY_MPC_OVERLAY_GPU_FRAME_MS})
     target_link_libraries(synthyboy_mpc PRIVATE ${CMAKE_DL_LIBS})
     add_subdirectory(overlay/gpu-helper)
-endif()
-
-# Pad pressure to Filter 1 cutoff (docs/MPC.md "Pad pressure"): two automatable parameters "Pad Pressure" and "Pad Pressure Amount" after the LFO cursors (before the overlay build's "Overlay Instance", which stays last), saved in
-# the state chunk. The overlay's Master page reads them, so the MPC package needs the plugin built with this ON (the default of this shell). The
-# source default is 0: OFF builds the plugin byte for byte as it was without this code. The layer itself is in the own engine (the engine of the MPC package).
-option(SYNTHYBOY_MPC_PAD_PRESSURE "MPC shell: pad pressure to Filter 1 cutoff (two parameters, state)" ON)
-if(SYNTHYBOY_MPC_PAD_PRESSURE)
-    target_compile_definitions(synthyboy_mpc PRIVATE SYNTHYBOY_MPC_PAD_PRESSURE=1)
 endif()
 
 # macOS: use export list + dead_strip to remove unreferenced symbols
