@@ -385,7 +385,7 @@ if(NOT CMAKE_CROSSCOMPILING)
     target_compile_definitions(theme_loader_host PRIVATE SYNTHYBOY_REPO_ROOT="${CMAKE_SOURCE_DIR}")
     add_test(NAME theme_loader_host COMMAND theme_loader_host)
 
-    # T-219: a program change (effSetProgram) makes no audioMasterUpdateDisplay; a page switch and a chunk restore keep theirs (real-time settle waits: about 30 s)
+    # T-219: a program change (effSetProgram) makes no audioMasterUpdateDisplay; a page switch and a chunk restore keep theirs (real-time settle waits: about 45 s)
     add_executable(program_change_refresh_host EXCLUDE_FROM_ALL tests/program_change_refresh_host.cpp)
     target_include_directories(program_change_refresh_host PRIVATE
         "${MPC_SDK_DIR}/framework"

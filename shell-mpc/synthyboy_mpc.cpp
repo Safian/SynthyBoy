@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+#include <functional>
 #include <algorithm>
 #include <array>
 #include <cctype>
@@ -248,6 +249,9 @@ struct PluginInstance
     std::atomic<uint64_t> programLoadGen { 0 }, programLoadClosedGen { 0 };
     std::atomic<long long> programReturnMs { -1 };   // steadyMs() at the end of the latest effSetProgram (developer log only)
     uint64_t programEpochReadyGen = 0;               // display thread only: the epoch whose Q binding was seen ready at the end of the previous tick
+    uint64_t programLoadDroppedGen = 0;              // display thread only: the epoch whose pending requests were dropped
+    /** The slot whose instance the overlay shows (the test replaces it: there is no overlay thread in a host test). */
+    std::function<int()> overlayShownSlot = [] { return synthyboy_mpc::overlay::Service::instance().shownSlot(); };
     bool programEpochOpen() const noexcept { return programLoadClosedGen.load (std::memory_order_acquire) < programLoadGen.load (std::memory_order_acquire); }
     void programEpochClose() noexcept
     {
@@ -3292,14 +3296,32 @@ struct PluginInstance
         flushProxyNames (e, steadyMs());
         programEpochPoll();
     }
-    /** The end of the display tick (after every poll that raises a request): the program epoch ends when the overlay has bound the Q group of the loaded state (no overlay: at once) and one whole tick after it
-        has seen that, because the polls before qPoll of this tick may have run before the overlay published what it bound. */
+    /** The first feature of the display tick: a program change drops the refresh request that was still waiting (a page switch up to the settle wait earlier): the host re-reads everything after
+        effSetProgram, so sending it would only start a second read (T-260). Only the display thread's own pending state; programNameRefreshDue / macroNamesDue are consumed (and discarded) by the polls while the epoch is open. */
+    void programEpochBegin() noexcept
+    {
+        const uint64_t gen = programLoadGen.load (std::memory_order_acquire);
+        if (gen == programLoadDroppedGen)
+            return;
+        programLoadDroppedGen = gen;
+        if (proxyNamesRequestedAt >= 0)
+            MPCKIT_LOG ("perf", info, "refreshSuppressed reason=%s pending", reasonNames (proxyReasons).c_str());
+        proxyNamesRequestedAt = -1;
+        proxyReasons = 0;
+        pageSwitchNamesPending = false;
+        nativeNamesAwaitingPaint = false;
+        fxQNamesDue = false;
+    }
+    /** The end of the display tick (after every poll that raises a request): the program epoch ends when the overlay has bound the Q group of the loaded state and one whole tick after it
+        has seen that, because the polls before qPoll of this tick may have run before the overlay published what it bound. An instance the overlay does not show (another slot, nothing on screen, no overlay)
+        is not rebound by it, and the host's re-read follows effSetProgram whether it is shown or not: its epoch ends like the no-overlay case, so a request raised when it is selected later reaches the host (T-261). */
     void programEpochPoll() noexcept
     {
         const uint64_t gen = programLoadGen.load (std::memory_order_acquire);
         if (programLoadClosedGen.load (std::memory_order_acquire) >= gen)
             return;
-        if (overlaySlot.load (std::memory_order_relaxed) >= 0 && ! qBindingsReady())
+        const int slot = overlaySlot.load (std::memory_order_relaxed);
+        if (slot >= 0 && overlayShownSlot() == slot && ! qBindingsReady())
         {
             programEpochReadyGen = 0;
             return;
@@ -3641,6 +3663,7 @@ struct PluginInstance
 #endif
         bool readoutPublished = false;
         display.add ("overlay report", [&] { overlayPoll (e, PluginInstance::overlayParamIndex()); });   // "Overlay Instance": the first parameter of the overlay block (after the LFO cursors and the pad pressure parameters)
+        display.add ("program epoch", [&] { programEpochBegin(); });                                         // first: drops what a program change makes redundant before any poll raises a request
         display.add ("Play proxies", [&] { playPoll (e, PluginInstance::playBase()); });                     // the Play page: the selectors and the proxies after it
         display.add ("choice list", [&] { choiceListPoll (e); });                                              // the native choice lists (native_choice_list.h): before the report of the cells it fills
         display.add ("Native UI", [&] { nativeUiPoll (e); });
