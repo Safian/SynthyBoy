@@ -1,6 +1,7 @@
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """scripts/sync-skin-from-components.py --check: the skin equals the generator output; a changed skin copy fails."""
+import importlib.util
 from pathlib import Path
 import shutil
 import subprocess
@@ -12,8 +13,23 @@ REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 SCRIPT = REPO_ROOT / "scripts/sync-skin-from-components.py"
 
 
+_SYNC = {}
+
+
 def run(*args):
-    return subprocess.run([sys.executable, str(SCRIPT), "--check", *args], capture_output=True, text=True, cwd=REPO_ROOT)
+    """`--check` of the script. With `--skin-dir <dir>` in-process: the generator output does not depend on the skin, so it is generated once for the whole file
+    (about 1 s) and compared with each mutated copy; without arguments the real command line runs once (test_repo_skin_is_clean)."""
+    if not args:
+        return subprocess.run([sys.executable, str(SCRIPT), "--check"], capture_output=True, text=True, cwd=REPO_ROOT)
+    assert args[0] == "--skin-dir" and len(args) == 2, args
+    if "module" not in _SYNC:
+        sys.path[:0] = [str(REPO_ROOT), str(REPO_ROOT / "scripts")]
+        spec = importlib.util.spec_from_file_location("sync_skin_from_components", SCRIPT)
+        _SYNC["module"] = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(_SYNC["module"])
+        _SYNC["tmp"] = tempfile.TemporaryDirectory()
+    code, out, err = _SYNC["module"].run(args[1], True, _SYNC["tmp"].name)
+    return subprocess.CompletedProcess(args, code, out, err)
 
 
 class TestSkinSync(unittest.TestCase):
