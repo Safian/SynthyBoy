@@ -1,0 +1,4222 @@
+index	name	block	automatable	users
+0	Master Volume	engine	1	skin:TUI,filter,lfo;qlinks
+1	Master Polyphony	engine	1	skin:TUI;qlinks
+2	Master Pitch Bend Range	engine	1	skin:TUI;qlinks
+3	Master Velocity Tracking	engine	1	skin:TUI;qlinks
+4	Master Transpose	engine	1	skin:TUI;qlinks
+5	Master Tune	engine	1	skin:TUI;qlinks
+6	Master Legato	engine	1	skin:TUI;qlinks
+7	Portamento Time	engine	1	skin:TUI;qlinks
+8	Portamento Slope	engine	1	skin:TUI;qlinks
+9	Portamento Always	engine	1	skin:TUI;qlinks
+10	Portamento Scaled By Interval	engine	1	skin:TUI;qlinks
+11	Osc 1 On	engine	1	skin:TUI;qlinks
+12	Osc 1 Level	engine	1	skin:TUI,osc;qlinks
+13	Osc 1 Pan	engine	1	skin:TUI,osc;qlinks
+14	Osc 1 Transpose	engine	1	qlinks
+15	Osc 1 Tune	engine	1	qlinks
+16	Osc 1 Wavetable	engine	1	none
+17	Osc 1 Frame	engine	1	none
+18	Osc 1 Unison Frame Spread	engine	1	none
+19	Osc 1 Phase	engine	1	none
+20	Osc 1 Random Phase	engine	1	none
+21	Osc 1 Destination	engine	1	skin:TUI
+22	Osc 1 Unison Voices	engine	1	none
+23	Osc 1 Unison Detune	engine	1	none
+24	Osc 1 Unison Detune Curve	engine	1	none
+25	Osc 1 Unison Stereo Spread	engine	1	none
+26	Osc 1 Unison Blend	engine	1	none
+27	Osc 1 Unison Stack	engine	1	none
+28	Osc 1 Morph Type	engine	1	none
+29	Osc 1 Morph Amount	engine	1	none
+30	Osc 1 Morph Spread	engine	1	none
+31	Osc 1 Warp Type	engine	1	none
+32	Osc 1 Warp Amount	engine	1	none
+33	Osc 1 Warp Phase	engine	1	none
+34	Osc 1 Warp Spread	engine	1	none
+35	Osc 2 On	engine	1	skin:TUI
+36	Osc 2 Level	engine	1	skin:TUI,osc
+37	Osc 2 Pan	engine	1	skin:TUI,osc
+38	Osc 2 Transpose	engine	1	none
+39	Osc 2 Tune	engine	1	none
+40	Osc 2 Wavetable	engine	1	none
+41	Osc 2 Frame	engine	1	none
+42	Osc 2 Unison Frame Spread	engine	1	none
+43	Osc 2 Phase	engine	1	none
+44	Osc 2 Random Phase	engine	1	none
+45	Osc 2 Destination	engine	1	skin:TUI
+46	Osc 2 Unison Voices	engine	1	none
+47	Osc 2 Unison Detune	engine	1	none
+48	Osc 2 Unison Detune Curve	engine	1	none
+49	Osc 2 Unison Stereo Spread	engine	1	none
+50	Osc 2 Unison Blend	engine	1	none
+51	Osc 2 Unison Stack	engine	1	none
+52	Osc 2 Morph Type	engine	1	none
+53	Osc 2 Morph Amount	engine	1	none
+54	Osc 2 Morph Spread	engine	1	none
+55	Osc 2 Warp Type	engine	1	none
+56	Osc 2 Warp Amount	engine	1	none
+57	Osc 2 Warp Phase	engine	1	none
+58	Osc 2 Warp Spread	engine	1	none
+59	Osc 3 On	engine	1	skin:TUI
+60	Osc 3 Level	engine	1	skin:TUI,osc
+61	Osc 3 Pan	engine	1	skin:TUI,osc
+62	Osc 3 Transpose	engine	1	none
+63	Osc 3 Tune	engine	1	none
+64	Osc 3 Wavetable	engine	1	none
+65	Osc 3 Frame	engine	1	none
+66	Osc 3 Unison Frame Spread	engine	1	none
+67	Osc 3 Phase	engine	1	none
+68	Osc 3 Random Phase	engine	1	none
+69	Osc 3 Destination	engine	1	skin:TUI
+70	Osc 3 Unison Voices	engine	1	none
+71	Osc 3 Unison Detune	engine	1	none
+72	Osc 3 Unison Detune Curve	engine	1	none
+73	Osc 3 Unison Stereo Spread	engine	1	none
+74	Osc 3 Unison Blend	engine	1	none
+75	Osc 3 Unison Stack	engine	1	none
+76	Osc 3 Morph Type	engine	1	none
+77	Osc 3 Morph Amount	engine	1	none
+78	Osc 3 Morph Spread	engine	1	none
+79	Osc 3 Warp Type	engine	1	none
+80	Osc 3 Warp Amount	engine	1	none
+81	Osc 3 Warp Phase	engine	1	none
+82	Osc 3 Warp Spread	engine	1	none
+83	Noise On	engine	1	skin:TUI
+84	Noise Level	engine	1	skin:TUI,osc
+85	Noise Pan	engine	1	skin:TUI,osc
+86	Noise Destination	engine	1	skin:TUI
+87	Filter 1 On	engine	1	skin:TUI,filter
+88	Filter 1 Model	engine	1	skin:TUI,filter
+89	Filter 1 Style	engine	1	skin:TUI,filter
+90	Filter 1 Cutoff	engine	1	skin:filter
+91	Filter 1 Resonance	engine	1	skin:filter
+92	Filter 1 Drive	engine	1	skin:filter
+93	Filter 1 Blend	engine	1	skin:filter
+94	Filter 1 Mix	engine	1	skin:filter
+95	Filter 1 Key Tracking	engine	1	skin:filter
+96	Filter 1 Comb Blend Offset	engine	1	skin:filter
+97	Filter 1 Formant X	engine	1	skin:filter
+98	Filter 1 Formant Y	engine	1	skin:filter
+99	Filter 1 Formant Resonance	engine	1	skin:filter
+100	Filter 1 Formant Spread	engine	1	skin:filter
+101	Filter 1 Formant Transpose	engine	1	skin:filter
+102	Filter 2 On	engine	1	skin:TUI,filter
+103	Filter 2 Model	engine	1	skin:TUI,filter
+104	Filter 2 Style	engine	1	skin:TUI,filter
+105	Filter 2 Cutoff	engine	1	skin:filter
+106	Filter 2 Resonance	engine	1	skin:filter
+107	Filter 2 Drive	engine	1	skin:filter
+108	Filter 2 Blend	engine	1	skin:filter
+109	Filter 2 Mix	engine	1	skin:filter
+110	Filter 2 Key Tracking	engine	1	skin:filter
+111	Filter 2 Comb Blend Offset	engine	1	skin:filter
+112	Filter 2 Formant X	engine	1	skin:filter
+113	Filter 2 Formant Y	engine	1	skin:filter
+114	Filter 2 Formant Resonance	engine	1	skin:filter
+115	Filter 2 Formant Spread	engine	1	skin:filter
+116	Filter 2 Formant Transpose	engine	1	skin:filter
+117	Filter Routing	engine	1	skin:TUI,filter
+118	FX Filter On	engine	1	none
+119	FX Filter Model	engine	1	none
+120	FX Filter Style	engine	1	none
+121	FX Filter Cutoff	engine	1	none
+122	FX Filter Resonance	engine	1	none
+123	FX Filter Drive	engine	1	none
+124	FX Filter Blend	engine	1	none
+125	FX Filter Mix	engine	1	none
+126	FX Filter Key Tracking	engine	1	none
+127	FX Filter Comb Blend Offset	engine	1	none
+128	FX Filter Formant X	engine	1	none
+129	FX Filter Formant Y	engine	1	none
+130	FX Filter Formant Resonance	engine	1	none
+131	FX Filter Formant Spread	engine	1	none
+132	FX Filter Formant Transpose	engine	1	none
+133	Env 1 Delay	engine	1	none
+134	Env 1 Attack	engine	1	none
+135	Env 1 Hold	engine	1	none
+136	Env 1 Decay	engine	1	none
+137	Env 1 Sustain	engine	1	none
+138	Env 1 Release	engine	1	none
+139	Env 1 Attack Curve	engine	1	none
+140	Env 1 Decay Curve	engine	1	none
+141	Env 1 Release Curve	engine	1	none
+142	Env 2 Delay	engine	1	none
+143	Env 2 Attack	engine	1	none
+144	Env 2 Hold	engine	1	none
+145	Env 2 Decay	engine	1	none
+146	Env 2 Sustain	engine	1	none
+147	Env 2 Release	engine	1	none
+148	Env 2 Attack Curve	engine	1	none
+149	Env 2 Decay Curve	engine	1	none
+150	Env 2 Release Curve	engine	1	none
+151	Env 3 Delay	engine	1	none
+152	Env 3 Attack	engine	1	none
+153	Env 3 Hold	engine	1	none
+154	Env 3 Decay	engine	1	none
+155	Env 3 Sustain	engine	1	none
+156	Env 3 Release	engine	1	none
+157	Env 3 Attack Curve	engine	1	none
+158	Env 3 Decay Curve	engine	1	none
+159	Env 3 Release Curve	engine	1	none
+160	Env 4 Delay	engine	1	none
+161	Env 4 Attack	engine	1	none
+162	Env 4 Hold	engine	1	none
+163	Env 4 Decay	engine	1	none
+164	Env 4 Sustain	engine	1	none
+165	Env 4 Release	engine	1	none
+166	Env 4 Attack Curve	engine	1	none
+167	Env 4 Decay Curve	engine	1	none
+168	Env 4 Release Curve	engine	1	none
+169	Env 5 Delay	engine	1	none
+170	Env 5 Attack	engine	1	none
+171	Env 5 Hold	engine	1	none
+172	Env 5 Decay	engine	1	none
+173	Env 5 Sustain	engine	1	none
+174	Env 5 Release	engine	1	none
+175	Env 5 Attack Curve	engine	1	none
+176	Env 5 Decay Curve	engine	1	none
+177	Env 5 Release Curve	engine	1	none
+178	Env 6 Delay	engine	1	none
+179	Env 6 Attack	engine	1	none
+180	Env 6 Hold	engine	1	none
+181	Env 6 Decay	engine	1	none
+182	Env 6 Sustain	engine	1	none
+183	Env 6 Release	engine	1	none
+184	Env 6 Attack Curve	engine	1	none
+185	Env 6 Decay Curve	engine	1	none
+186	Env 6 Release Curve	engine	1	none
+187	LFO 1 Shape	engine	1	none
+188	LFO 1 Rate	engine	1	none
+189	LFO 1 Sync	engine	1	none
+190	LFO 1 Division	engine	1	none
+191	LFO 1 Trigger	engine	1	none
+192	LFO 1 Phase	engine	1	none
+193	LFO 1 Fade In	engine	1	none
+194	LFO 1 Delay	engine	1	none
+195	LFO 1 Smooth	engine	1	none
+196	LFO 1 Smooth Time	engine	1	none
+197	LFO 1 Stereo Offset	engine	1	none
+198	LFO 1 Key Follow Transpose	engine	1	none
+199	LFO 1 Key Follow Tune	engine	1	none
+200	LFO 2 Shape	engine	1	none
+201	LFO 2 Rate	engine	1	none
+202	LFO 2 Sync	engine	1	none
+203	LFO 2 Division	engine	1	none
+204	LFO 2 Trigger	engine	1	none
+205	LFO 2 Phase	engine	1	none
+206	LFO 2 Fade In	engine	1	none
+207	LFO 2 Delay	engine	1	none
+208	LFO 2 Smooth	engine	1	none
+209	LFO 2 Smooth Time	engine	1	none
+210	LFO 2 Stereo Offset	engine	1	none
+211	LFO 2 Key Follow Transpose	engine	1	none
+212	LFO 2 Key Follow Tune	engine	1	none
+213	LFO 3 Shape	engine	1	none
+214	LFO 3 Rate	engine	1	none
+215	LFO 3 Sync	engine	1	none
+216	LFO 3 Division	engine	1	none
+217	LFO 3 Trigger	engine	1	none
+218	LFO 3 Phase	engine	1	none
+219	LFO 3 Fade In	engine	1	none
+220	LFO 3 Delay	engine	1	none
+221	LFO 3 Smooth	engine	1	none
+222	LFO 3 Smooth Time	engine	1	none
+223	LFO 3 Stereo Offset	engine	1	none
+224	LFO 3 Key Follow Transpose	engine	1	none
+225	LFO 3 Key Follow Tune	engine	1	none
+226	LFO 4 Shape	engine	1	none
+227	LFO 4 Rate	engine	1	none
+228	LFO 4 Sync	engine	1	none
+229	LFO 4 Division	engine	1	none
+230	LFO 4 Trigger	engine	1	none
+231	LFO 4 Phase	engine	1	none
+232	LFO 4 Fade In	engine	1	none
+233	LFO 4 Delay	engine	1	none
+234	LFO 4 Smooth	engine	1	none
+235	LFO 4 Smooth Time	engine	1	none
+236	LFO 4 Stereo Offset	engine	1	none
+237	LFO 4 Key Follow Transpose	engine	1	none
+238	LFO 4 Key Follow Tune	engine	1	none
+239	LFO 5 Shape	engine	1	none
+240	LFO 5 Rate	engine	1	none
+241	LFO 5 Sync	engine	1	none
+242	LFO 5 Division	engine	1	none
+243	LFO 5 Trigger	engine	1	none
+244	LFO 5 Phase	engine	1	none
+245	LFO 5 Fade In	engine	1	none
+246	LFO 5 Delay	engine	1	none
+247	LFO 5 Smooth	engine	1	none
+248	LFO 5 Smooth Time	engine	1	none
+249	LFO 5 Stereo Offset	engine	1	none
+250	LFO 5 Key Follow Transpose	engine	1	none
+251	LFO 5 Key Follow Tune	engine	1	none
+252	LFO 6 Shape	engine	1	none
+253	LFO 6 Rate	engine	1	none
+254	LFO 6 Sync	engine	1	none
+255	LFO 6 Division	engine	1	none
+256	LFO 6 Trigger	engine	1	none
+257	LFO 6 Phase	engine	1	none
+258	LFO 6 Fade In	engine	1	none
+259	LFO 6 Delay	engine	1	none
+260	LFO 6 Smooth	engine	1	none
+261	LFO 6 Smooth Time	engine	1	none
+262	LFO 6 Stereo Offset	engine	1	none
+263	LFO 6 Key Follow Transpose	engine	1	none
+264	LFO 6 Key Follow Tune	engine	1	none
+265	LFO 7 Shape	engine	1	none
+266	LFO 7 Rate	engine	1	none
+267	LFO 7 Sync	engine	1	none
+268	LFO 7 Division	engine	1	none
+269	LFO 7 Trigger	engine	1	none
+270	LFO 7 Phase	engine	1	none
+271	LFO 7 Fade In	engine	1	none
+272	LFO 7 Delay	engine	1	none
+273	LFO 7 Smooth	engine	1	none
+274	LFO 7 Smooth Time	engine	1	none
+275	LFO 7 Stereo Offset	engine	1	none
+276	LFO 7 Key Follow Transpose	engine	1	none
+277	LFO 7 Key Follow Tune	engine	1	none
+278	LFO 8 Shape	engine	1	none
+279	LFO 8 Rate	engine	1	none
+280	LFO 8 Sync	engine	1	none
+281	LFO 8 Division	engine	1	none
+282	LFO 8 Trigger	engine	1	none
+283	LFO 8 Phase	engine	1	none
+284	LFO 8 Fade In	engine	1	none
+285	LFO 8 Delay	engine	1	none
+286	LFO 8 Smooth	engine	1	none
+287	LFO 8 Smooth Time	engine	1	none
+288	LFO 8 Stereo Offset	engine	1	none
+289	LFO 8 Key Follow Transpose	engine	1	none
+290	LFO 8 Key Follow Tune	engine	1	none
+291	Random LFO 1 Style	engine	1	none
+292	Random LFO 1 Rate	engine	1	none
+293	Random LFO 1 Sync	engine	1	none
+294	Random LFO 1 Division	engine	1	none
+295	Random LFO 1 Trigger	engine	1	none
+296	Random LFO 1 Stereo	engine	1	none
+297	Random LFO 1 Key Follow Transp	engine	1	none
+298	Random LFO 1 Key Follow Tune	engine	1	none
+299	Random LFO 2 Style	engine	1	none
+300	Random LFO 2 Rate	engine	1	none
+301	Random LFO 2 Sync	engine	1	none
+302	Random LFO 2 Division	engine	1	none
+303	Random LFO 2 Trigger	engine	1	none
+304	Random LFO 2 Stereo	engine	1	none
+305	Random LFO 2 Key Follow Transp	engine	1	none
+306	Random LFO 2 Key Follow Tune	engine	1	none
+307	Random LFO 3 Style	engine	1	none
+308	Random LFO 3 Rate	engine	1	none
+309	Random LFO 3 Sync	engine	1	none
+310	Random LFO 3 Division	engine	1	none
+311	Random LFO 3 Trigger	engine	1	none
+312	Random LFO 3 Stereo	engine	1	none
+313	Random LFO 3 Key Follow Transp	engine	1	none
+314	Random LFO 3 Key Follow Tune	engine	1	none
+315	Random LFO 4 Style	engine	1	none
+316	Random LFO 4 Rate	engine	1	none
+317	Random LFO 4 Sync	engine	1	none
+318	Random LFO 4 Division	engine	1	none
+319	Random LFO 4 Trigger	engine	1	none
+320	Random LFO 4 Stereo	engine	1	none
+321	Random LFO 4 Key Follow Transp	engine	1	none
+322	Random LFO 4 Key Follow Tune	engine	1	none
+323	Macro 1	engine	1	skin:TUI
+324	Macro 2	engine	1	skin:TUI
+325	Macro 3	engine	1	skin:TUI
+326	Macro 4	engine	1	skin:TUI
+327	Mod 01 Source	engine	1	none
+328	Mod 01 Destination	engine	1	none
+329	Mod 01 Amount	engine	1	none
+330	Mod 01 Curve	engine	1	none
+331	Mod 01 Bipolar	engine	1	none
+332	Mod 01 Stereo	engine	1	none
+333	Mod 01 Bypass	engine	1	none
+334	Mod 02 Source	engine	1	none
+335	Mod 02 Destination	engine	1	none
+336	Mod 02 Amount	engine	1	none
+337	Mod 02 Curve	engine	1	none
+338	Mod 02 Bipolar	engine	1	none
+339	Mod 02 Stereo	engine	1	none
+340	Mod 02 Bypass	engine	1	none
+341	Mod 03 Source	engine	1	none
+342	Mod 03 Destination	engine	1	none
+343	Mod 03 Amount	engine	1	none
+344	Mod 03 Curve	engine	1	none
+345	Mod 03 Bipolar	engine	1	none
+346	Mod 03 Stereo	engine	1	none
+347	Mod 03 Bypass	engine	1	none
+348	Mod 04 Source	engine	1	none
+349	Mod 04 Destination	engine	1	none
+350	Mod 04 Amount	engine	1	none
+351	Mod 04 Curve	engine	1	none
+352	Mod 04 Bipolar	engine	1	none
+353	Mod 04 Stereo	engine	1	none
+354	Mod 04 Bypass	engine	1	none
+355	Mod 05 Source	engine	1	none
+356	Mod 05 Destination	engine	1	none
+357	Mod 05 Amount	engine	1	none
+358	Mod 05 Curve	engine	1	none
+359	Mod 05 Bipolar	engine	1	none
+360	Mod 05 Stereo	engine	1	none
+361	Mod 05 Bypass	engine	1	none
+362	Mod 06 Source	engine	1	none
+363	Mod 06 Destination	engine	1	none
+364	Mod 06 Amount	engine	1	none
+365	Mod 06 Curve	engine	1	none
+366	Mod 06 Bipolar	engine	1	none
+367	Mod 06 Stereo	engine	1	none
+368	Mod 06 Bypass	engine	1	none
+369	Mod 07 Source	engine	1	none
+370	Mod 07 Destination	engine	1	none
+371	Mod 07 Amount	engine	1	none
+372	Mod 07 Curve	engine	1	none
+373	Mod 07 Bipolar	engine	1	none
+374	Mod 07 Stereo	engine	1	none
+375	Mod 07 Bypass	engine	1	none
+376	Mod 08 Source	engine	1	none
+377	Mod 08 Destination	engine	1	none
+378	Mod 08 Amount	engine	1	none
+379	Mod 08 Curve	engine	1	none
+380	Mod 08 Bipolar	engine	1	none
+381	Mod 08 Stereo	engine	1	none
+382	Mod 08 Bypass	engine	1	none
+383	Mod 09 Source	engine	1	none
+384	Mod 09 Destination	engine	1	none
+385	Mod 09 Amount	engine	1	none
+386	Mod 09 Curve	engine	1	none
+387	Mod 09 Bipolar	engine	1	none
+388	Mod 09 Stereo	engine	1	none
+389	Mod 09 Bypass	engine	1	none
+390	Mod 10 Source	engine	1	none
+391	Mod 10 Destination	engine	1	none
+392	Mod 10 Amount	engine	1	none
+393	Mod 10 Curve	engine	1	none
+394	Mod 10 Bipolar	engine	1	none
+395	Mod 10 Stereo	engine	1	none
+396	Mod 10 Bypass	engine	1	none
+397	Mod 11 Source	engine	1	none
+398	Mod 11 Destination	engine	1	none
+399	Mod 11 Amount	engine	1	none
+400	Mod 11 Curve	engine	1	none
+401	Mod 11 Bipolar	engine	1	none
+402	Mod 11 Stereo	engine	1	none
+403	Mod 11 Bypass	engine	1	none
+404	Mod 12 Source	engine	1	none
+405	Mod 12 Destination	engine	1	none
+406	Mod 12 Amount	engine	1	none
+407	Mod 12 Curve	engine	1	none
+408	Mod 12 Bipolar	engine	1	none
+409	Mod 12 Stereo	engine	1	none
+410	Mod 12 Bypass	engine	1	none
+411	Mod 13 Source	engine	1	none
+412	Mod 13 Destination	engine	1	none
+413	Mod 13 Amount	engine	1	none
+414	Mod 13 Curve	engine	1	none
+415	Mod 13 Bipolar	engine	1	none
+416	Mod 13 Stereo	engine	1	none
+417	Mod 13 Bypass	engine	1	none
+418	Mod 14 Source	engine	1	none
+419	Mod 14 Destination	engine	1	none
+420	Mod 14 Amount	engine	1	none
+421	Mod 14 Curve	engine	1	none
+422	Mod 14 Bipolar	engine	1	none
+423	Mod 14 Stereo	engine	1	none
+424	Mod 14 Bypass	engine	1	none
+425	Mod 15 Source	engine	1	none
+426	Mod 15 Destination	engine	1	none
+427	Mod 15 Amount	engine	1	none
+428	Mod 15 Curve	engine	1	none
+429	Mod 15 Bipolar	engine	1	none
+430	Mod 15 Stereo	engine	1	none
+431	Mod 15 Bypass	engine	1	none
+432	Mod 16 Source	engine	1	none
+433	Mod 16 Destination	engine	1	none
+434	Mod 16 Amount	engine	1	none
+435	Mod 16 Curve	engine	1	none
+436	Mod 16 Bipolar	engine	1	none
+437	Mod 16 Stereo	engine	1	none
+438	Mod 16 Bypass	engine	1	none
+439	Mod 17 Source	engine	1	none
+440	Mod 17 Destination	engine	1	none
+441	Mod 17 Amount	engine	1	none
+442	Mod 17 Curve	engine	1	none
+443	Mod 17 Bipolar	engine	1	none
+444	Mod 17 Stereo	engine	1	none
+445	Mod 17 Bypass	engine	1	none
+446	Mod 18 Source	engine	1	none
+447	Mod 18 Destination	engine	1	none
+448	Mod 18 Amount	engine	1	none
+449	Mod 18 Curve	engine	1	none
+450	Mod 18 Bipolar	engine	1	none
+451	Mod 18 Stereo	engine	1	none
+452	Mod 18 Bypass	engine	1	none
+453	Mod 19 Source	engine	1	none
+454	Mod 19 Destination	engine	1	none
+455	Mod 19 Amount	engine	1	none
+456	Mod 19 Curve	engine	1	none
+457	Mod 19 Bipolar	engine	1	none
+458	Mod 19 Stereo	engine	1	none
+459	Mod 19 Bypass	engine	1	none
+460	Mod 20 Source	engine	1	none
+461	Mod 20 Destination	engine	1	none
+462	Mod 20 Amount	engine	1	none
+463	Mod 20 Curve	engine	1	none
+464	Mod 20 Bipolar	engine	1	none
+465	Mod 20 Stereo	engine	1	none
+466	Mod 20 Bypass	engine	1	none
+467	Mod 21 Source	engine	1	none
+468	Mod 21 Destination	engine	1	none
+469	Mod 21 Amount	engine	1	none
+470	Mod 21 Curve	engine	1	none
+471	Mod 21 Bipolar	engine	1	none
+472	Mod 21 Stereo	engine	1	none
+473	Mod 21 Bypass	engine	1	none
+474	Mod 22 Source	engine	1	none
+475	Mod 22 Destination	engine	1	none
+476	Mod 22 Amount	engine	1	none
+477	Mod 22 Curve	engine	1	none
+478	Mod 22 Bipolar	engine	1	none
+479	Mod 22 Stereo	engine	1	none
+480	Mod 22 Bypass	engine	1	none
+481	Mod 23 Source	engine	1	none
+482	Mod 23 Destination	engine	1	none
+483	Mod 23 Amount	engine	1	none
+484	Mod 23 Curve	engine	1	none
+485	Mod 23 Bipolar	engine	1	none
+486	Mod 23 Stereo	engine	1	none
+487	Mod 23 Bypass	engine	1	none
+488	Mod 24 Source	engine	1	none
+489	Mod 24 Destination	engine	1	none
+490	Mod 24 Amount	engine	1	none
+491	Mod 24 Curve	engine	1	none
+492	Mod 24 Bipolar	engine	1	none
+493	Mod 24 Stereo	engine	1	none
+494	Mod 24 Bypass	engine	1	none
+495	Mod 25 Source	engine	1	none
+496	Mod 25 Destination	engine	1	none
+497	Mod 25 Amount	engine	1	none
+498	Mod 25 Curve	engine	1	none
+499	Mod 25 Bipolar	engine	1	none
+500	Mod 25 Stereo	engine	1	none
+501	Mod 25 Bypass	engine	1	none
+502	Mod 26 Source	engine	1	none
+503	Mod 26 Destination	engine	1	none
+504	Mod 26 Amount	engine	1	none
+505	Mod 26 Curve	engine	1	none
+506	Mod 26 Bipolar	engine	1	none
+507	Mod 26 Stereo	engine	1	none
+508	Mod 26 Bypass	engine	1	none
+509	Mod 27 Source	engine	1	none
+510	Mod 27 Destination	engine	1	none
+511	Mod 27 Amount	engine	1	none
+512	Mod 27 Curve	engine	1	none
+513	Mod 27 Bipolar	engine	1	none
+514	Mod 27 Stereo	engine	1	none
+515	Mod 27 Bypass	engine	1	none
+516	Mod 28 Source	engine	1	none
+517	Mod 28 Destination	engine	1	none
+518	Mod 28 Amount	engine	1	none
+519	Mod 28 Curve	engine	1	none
+520	Mod 28 Bipolar	engine	1	none
+521	Mod 28 Stereo	engine	1	none
+522	Mod 28 Bypass	engine	1	none
+523	Mod 29 Source	engine	1	none
+524	Mod 29 Destination	engine	1	none
+525	Mod 29 Amount	engine	1	none
+526	Mod 29 Curve	engine	1	none
+527	Mod 29 Bipolar	engine	1	none
+528	Mod 29 Stereo	engine	1	none
+529	Mod 29 Bypass	engine	1	none
+530	Mod 30 Source	engine	1	none
+531	Mod 30 Destination	engine	1	none
+532	Mod 30 Amount	engine	1	none
+533	Mod 30 Curve	engine	1	none
+534	Mod 30 Bipolar	engine	1	none
+535	Mod 30 Stereo	engine	1	none
+536	Mod 30 Bypass	engine	1	none
+537	Mod 31 Source	engine	1	none
+538	Mod 31 Destination	engine	1	none
+539	Mod 31 Amount	engine	1	none
+540	Mod 31 Curve	engine	1	none
+541	Mod 31 Bipolar	engine	1	none
+542	Mod 31 Stereo	engine	1	none
+543	Mod 31 Bypass	engine	1	none
+544	Mod 32 Source	engine	1	none
+545	Mod 32 Destination	engine	1	none
+546	Mod 32 Amount	engine	1	none
+547	Mod 32 Curve	engine	1	none
+548	Mod 32 Bipolar	engine	1	none
+549	Mod 32 Stereo	engine	1	none
+550	Mod 32 Bypass	engine	1	none
+551	Mod 33 Source	engine	1	none
+552	Mod 33 Destination	engine	1	none
+553	Mod 33 Amount	engine	1	none
+554	Mod 33 Curve	engine	1	none
+555	Mod 33 Bipolar	engine	1	none
+556	Mod 33 Stereo	engine	1	none
+557	Mod 33 Bypass	engine	1	none
+558	Mod 34 Source	engine	1	none
+559	Mod 34 Destination	engine	1	none
+560	Mod 34 Amount	engine	1	none
+561	Mod 34 Curve	engine	1	none
+562	Mod 34 Bipolar	engine	1	none
+563	Mod 34 Stereo	engine	1	none
+564	Mod 34 Bypass	engine	1	none
+565	Mod 35 Source	engine	1	none
+566	Mod 35 Destination	engine	1	none
+567	Mod 35 Amount	engine	1	none
+568	Mod 35 Curve	engine	1	none
+569	Mod 35 Bipolar	engine	1	none
+570	Mod 35 Stereo	engine	1	none
+571	Mod 35 Bypass	engine	1	none
+572	Mod 36 Source	engine	1	none
+573	Mod 36 Destination	engine	1	none
+574	Mod 36 Amount	engine	1	none
+575	Mod 36 Curve	engine	1	none
+576	Mod 36 Bipolar	engine	1	none
+577	Mod 36 Stereo	engine	1	none
+578	Mod 36 Bypass	engine	1	none
+579	Mod 37 Source	engine	1	none
+580	Mod 37 Destination	engine	1	none
+581	Mod 37 Amount	engine	1	none
+582	Mod 37 Curve	engine	1	none
+583	Mod 37 Bipolar	engine	1	none
+584	Mod 37 Stereo	engine	1	none
+585	Mod 37 Bypass	engine	1	none
+586	Mod 38 Source	engine	1	none
+587	Mod 38 Destination	engine	1	none
+588	Mod 38 Amount	engine	1	none
+589	Mod 38 Curve	engine	1	none
+590	Mod 38 Bipolar	engine	1	none
+591	Mod 38 Stereo	engine	1	none
+592	Mod 38 Bypass	engine	1	none
+593	Mod 39 Source	engine	1	none
+594	Mod 39 Destination	engine	1	none
+595	Mod 39 Amount	engine	1	none
+596	Mod 39 Curve	engine	1	none
+597	Mod 39 Bipolar	engine	1	none
+598	Mod 39 Stereo	engine	1	none
+599	Mod 39 Bypass	engine	1	none
+600	Mod 40 Source	engine	1	none
+601	Mod 40 Destination	engine	1	none
+602	Mod 40 Amount	engine	1	none
+603	Mod 40 Curve	engine	1	none
+604	Mod 40 Bipolar	engine	1	none
+605	Mod 40 Stereo	engine	1	none
+606	Mod 40 Bypass	engine	1	none
+607	Mod 41 Source	engine	1	none
+608	Mod 41 Destination	engine	1	none
+609	Mod 41 Amount	engine	1	none
+610	Mod 41 Curve	engine	1	none
+611	Mod 41 Bipolar	engine	1	none
+612	Mod 41 Stereo	engine	1	none
+613	Mod 41 Bypass	engine	1	none
+614	Mod 42 Source	engine	1	none
+615	Mod 42 Destination	engine	1	none
+616	Mod 42 Amount	engine	1	none
+617	Mod 42 Curve	engine	1	none
+618	Mod 42 Bipolar	engine	1	none
+619	Mod 42 Stereo	engine	1	none
+620	Mod 42 Bypass	engine	1	none
+621	Mod 43 Source	engine	1	none
+622	Mod 43 Destination	engine	1	none
+623	Mod 43 Amount	engine	1	none
+624	Mod 43 Curve	engine	1	none
+625	Mod 43 Bipolar	engine	1	none
+626	Mod 43 Stereo	engine	1	none
+627	Mod 43 Bypass	engine	1	none
+628	Mod 44 Source	engine	1	none
+629	Mod 44 Destination	engine	1	none
+630	Mod 44 Amount	engine	1	none
+631	Mod 44 Curve	engine	1	none
+632	Mod 44 Bipolar	engine	1	none
+633	Mod 44 Stereo	engine	1	none
+634	Mod 44 Bypass	engine	1	none
+635	Mod 45 Source	engine	1	none
+636	Mod 45 Destination	engine	1	none
+637	Mod 45 Amount	engine	1	none
+638	Mod 45 Curve	engine	1	none
+639	Mod 45 Bipolar	engine	1	none
+640	Mod 45 Stereo	engine	1	none
+641	Mod 45 Bypass	engine	1	none
+642	Mod 46 Source	engine	1	none
+643	Mod 46 Destination	engine	1	none
+644	Mod 46 Amount	engine	1	none
+645	Mod 46 Curve	engine	1	none
+646	Mod 46 Bipolar	engine	1	none
+647	Mod 46 Stereo	engine	1	none
+648	Mod 46 Bypass	engine	1	none
+649	Mod 47 Source	engine	1	none
+650	Mod 47 Destination	engine	1	none
+651	Mod 47 Amount	engine	1	none
+652	Mod 47 Curve	engine	1	none
+653	Mod 47 Bipolar	engine	1	none
+654	Mod 47 Stereo	engine	1	none
+655	Mod 47 Bypass	engine	1	none
+656	Mod 48 Source	engine	1	none
+657	Mod 48 Destination	engine	1	none
+658	Mod 48 Amount	engine	1	none
+659	Mod 48 Curve	engine	1	none
+660	Mod 48 Bipolar	engine	1	none
+661	Mod 48 Stereo	engine	1	none
+662	Mod 48 Bypass	engine	1	none
+663	Mod 49 Source	engine	1	none
+664	Mod 49 Destination	engine	1	none
+665	Mod 49 Amount	engine	1	none
+666	Mod 49 Curve	engine	1	none
+667	Mod 49 Bipolar	engine	1	none
+668	Mod 49 Stereo	engine	1	none
+669	Mod 49 Bypass	engine	1	none
+670	Mod 50 Source	engine	1	none
+671	Mod 50 Destination	engine	1	none
+672	Mod 50 Amount	engine	1	none
+673	Mod 50 Curve	engine	1	none
+674	Mod 50 Bipolar	engine	1	none
+675	Mod 50 Stereo	engine	1	none
+676	Mod 50 Bypass	engine	1	none
+677	Mod 51 Source	engine	1	none
+678	Mod 51 Destination	engine	1	none
+679	Mod 51 Amount	engine	1	none
+680	Mod 51 Curve	engine	1	none
+681	Mod 51 Bipolar	engine	1	none
+682	Mod 51 Stereo	engine	1	none
+683	Mod 51 Bypass	engine	1	none
+684	Mod 52 Source	engine	1	none
+685	Mod 52 Destination	engine	1	none
+686	Mod 52 Amount	engine	1	none
+687	Mod 52 Curve	engine	1	none
+688	Mod 52 Bipolar	engine	1	none
+689	Mod 52 Stereo	engine	1	none
+690	Mod 52 Bypass	engine	1	none
+691	Mod 53 Source	engine	1	none
+692	Mod 53 Destination	engine	1	none
+693	Mod 53 Amount	engine	1	none
+694	Mod 53 Curve	engine	1	none
+695	Mod 53 Bipolar	engine	1	none
+696	Mod 53 Stereo	engine	1	none
+697	Mod 53 Bypass	engine	1	none
+698	Mod 54 Source	engine	1	none
+699	Mod 54 Destination	engine	1	none
+700	Mod 54 Amount	engine	1	none
+701	Mod 54 Curve	engine	1	none
+702	Mod 54 Bipolar	engine	1	none
+703	Mod 54 Stereo	engine	1	none
+704	Mod 54 Bypass	engine	1	none
+705	Mod 55 Source	engine	1	none
+706	Mod 55 Destination	engine	1	none
+707	Mod 55 Amount	engine	1	none
+708	Mod 55 Curve	engine	1	none
+709	Mod 55 Bipolar	engine	1	none
+710	Mod 55 Stereo	engine	1	none
+711	Mod 55 Bypass	engine	1	none
+712	Mod 56 Source	engine	1	none
+713	Mod 56 Destination	engine	1	none
+714	Mod 56 Amount	engine	1	none
+715	Mod 56 Curve	engine	1	none
+716	Mod 56 Bipolar	engine	1	none
+717	Mod 56 Stereo	engine	1	none
+718	Mod 56 Bypass	engine	1	none
+719	Mod 57 Source	engine	1	none
+720	Mod 57 Destination	engine	1	none
+721	Mod 57 Amount	engine	1	none
+722	Mod 57 Curve	engine	1	none
+723	Mod 57 Bipolar	engine	1	none
+724	Mod 57 Stereo	engine	1	none
+725	Mod 57 Bypass	engine	1	none
+726	Mod 58 Source	engine	1	none
+727	Mod 58 Destination	engine	1	none
+728	Mod 58 Amount	engine	1	none
+729	Mod 58 Curve	engine	1	none
+730	Mod 58 Bipolar	engine	1	none
+731	Mod 58 Stereo	engine	1	none
+732	Mod 58 Bypass	engine	1	none
+733	Mod 59 Source	engine	1	none
+734	Mod 59 Destination	engine	1	none
+735	Mod 59 Amount	engine	1	none
+736	Mod 59 Curve	engine	1	none
+737	Mod 59 Bipolar	engine	1	none
+738	Mod 59 Stereo	engine	1	none
+739	Mod 59 Bypass	engine	1	none
+740	Mod 60 Source	engine	1	none
+741	Mod 60 Destination	engine	1	none
+742	Mod 60 Amount	engine	1	none
+743	Mod 60 Curve	engine	1	none
+744	Mod 60 Bipolar	engine	1	none
+745	Mod 60 Stereo	engine	1	none
+746	Mod 60 Bypass	engine	1	none
+747	Mod 61 Source	engine	1	none
+748	Mod 61 Destination	engine	1	none
+749	Mod 61 Amount	engine	1	none
+750	Mod 61 Curve	engine	1	none
+751	Mod 61 Bipolar	engine	1	none
+752	Mod 61 Stereo	engine	1	none
+753	Mod 61 Bypass	engine	1	none
+754	Mod 62 Source	engine	1	none
+755	Mod 62 Destination	engine	1	none
+756	Mod 62 Amount	engine	1	none
+757	Mod 62 Curve	engine	1	none
+758	Mod 62 Bipolar	engine	1	none
+759	Mod 62 Stereo	engine	1	none
+760	Mod 62 Bypass	engine	1	none
+761	Mod 63 Source	engine	1	none
+762	Mod 63 Destination	engine	1	none
+763	Mod 63 Amount	engine	1	none
+764	Mod 63 Curve	engine	1	none
+765	Mod 63 Bipolar	engine	1	none
+766	Mod 63 Stereo	engine	1	none
+767	Mod 63 Bypass	engine	1	none
+768	Mod 64 Source	engine	1	none
+769	Mod 64 Destination	engine	1	none
+770	Mod 64 Amount	engine	1	none
+771	Mod 64 Curve	engine	1	none
+772	Mod 64 Bipolar	engine	1	none
+773	Mod 64 Stereo	engine	1	none
+774	Mod 64 Bypass	engine	1	none
+775	FX Order 1	engine	1	none
+776	FX Order 2	engine	1	none
+777	FX Order 3	engine	1	none
+778	FX Order 4	engine	1	none
+779	FX Order 5	engine	1	none
+780	FX Order 6	engine	1	none
+781	FX Order 7	engine	1	none
+782	FX Order 8	engine	1	none
+783	FX Order 9	engine	1	none
+784	Chorus On	engine	1	none
+785	Chorus Mix	engine	1	none
+786	Chorus Rate	engine	1	none
+787	Chorus Sync	engine	1	none
+788	Chorus Division	engine	1	none
+789	Chorus Depth	engine	1	none
+790	Chorus Feedback	engine	1	none
+791	Chorus Delay 1	engine	1	none
+792	Chorus Delay 2	engine	1	none
+793	Chorus Voices	engine	1	none
+794	Chorus Filter Cutoff	engine	1	none
+795	Chorus Filter Spread	engine	1	none
+796	Compressor On	engine	1	none
+797	Compressor Mix	engine	1	none
+798	Compressor Attack	engine	1	none
+799	Compressor Release	engine	1	none
+800	Compressor Bands	engine	1	none
+801	Compressor Low Lower Threshold	engine	1	none
+802	Compressor Low Upper Threshold	engine	1	none
+803	Compressor Low Lower Ratio	engine	1	none
+804	Compressor Low Upper Ratio	engine	1	none
+805	Compressor Low Gain	engine	1	none
+806	Compressor Mid Lower Threshold	engine	1	none
+807	Compressor Mid Upper Threshold	engine	1	none
+808	Compressor Mid Lower Ratio	engine	1	none
+809	Compressor Mid Upper Ratio	engine	1	none
+810	Compressor Mid Gain	engine	1	none
+811	Compressor High Lower Threshold	engine	1	none
+812	Compressor High Upper Threshold	engine	1	none
+813	Compressor High Lower Ratio	engine	1	none
+814	Compressor High Upper Ratio	engine	1	none
+815	Compressor High Gain	engine	1	none
+816	Delay On	engine	1	none
+817	Delay Mix	engine	1	none
+818	Delay Feedback	engine	1	none
+819	Delay Time	engine	1	none
+820	Delay Time 2	engine	1	none
+821	Delay Sync	engine	1	none
+822	Delay Division	engine	1	none
+823	Delay Division 2	engine	1	none
+824	Delay Style	engine	1	none
+825	Delay Filter Cutoff	engine	1	none
+826	Delay Filter Spread	engine	1	none
+827	Distortion On	engine	1	none
+828	Distortion Type	engine	1	none
+829	Distortion Drive	engine	1	none
+830	Distortion Mix	engine	1	none
+831	Distortion Filter Order	engine	1	none
+832	Distortion Filter Cutoff	engine	1	none
+833	Distortion Filter Resonance	engine	1	none
+834	Distortion Filter Blend	engine	1	none
+835	EQ On	engine	1	none
+836	EQ Low Mode	engine	1	none
+837	EQ Low Cutoff	engine	1	none
+838	EQ Low Gain	engine	1	none
+839	EQ Low Resonance	engine	1	none
+840	EQ Mid Mode	engine	1	none
+841	EQ Mid Cutoff	engine	1	none
+842	EQ Mid Gain	engine	1	none
+843	EQ Mid Resonance	engine	1	none
+844	EQ High Mode	engine	1	none
+845	EQ High Cutoff	engine	1	none
+846	EQ High Gain	engine	1	none
+847	EQ High Resonance	engine	1	none
+848	Flanger On	engine	1	none
+849	Flanger Mix	engine	1	none
+850	Flanger Feedback	engine	1	none
+851	Flanger Rate	engine	1	none
+852	Flanger Sync	engine	1	none
+853	Flanger Division	engine	1	none
+854	Flanger Depth	engine	1	none
+855	Flanger Center	engine	1	none
+856	Flanger Phase Offset	engine	1	none
+857	Phaser On	engine	1	none
+858	Phaser Mix	engine	1	none
+859	Phaser Feedback	engine	1	none
+860	Phaser Rate	engine	1	none
+861	Phaser Sync	engine	1	none
+862	Phaser Division	engine	1	none
+863	Phaser Depth	engine	1	none
+864	Phaser Center	engine	1	none
+865	Phaser Blend	engine	1	none
+866	Phaser Phase Offset	engine	1	none
+867	Reverb On	engine	1	none
+868	Reverb Mix	engine	1	none
+869	Reverb Size	engine	1	none
+870	Reverb Decay	engine	1	none
+871	Reverb Pre-delay	engine	1	none
+872	Reverb Pre Low Cut	engine	1	none
+873	Reverb Pre High Cut	engine	1	none
+874	Reverb Low Shelf Cutoff	engine	1	none
+875	Reverb Low Shelf Gain	engine	1	none
+876	Reverb High Shelf Cutoff	engine	1	none
+877	Reverb High Shelf Gain	engine	1	none
+878	Reverb Chorus Amount	engine	1	none
+879	Reverb Chorus Rate	engine	1	none
+880	Macro 5	engine	1	skin:TUI
+881	Macro 6	engine	1	skin:TUI
+882	Macro 7	engine	1	skin:TUI
+883	Macro 8	engine	1	skin:TUI
+884	LFO 9 Shape	engine	1	none
+885	LFO 9 Rate	engine	1	none
+886	LFO 9 Sync	engine	1	none
+887	LFO 9 Division	engine	1	none
+888	LFO 9 Trigger	engine	1	none
+889	LFO 9 Phase	engine	1	none
+890	LFO 9 Fade In	engine	1	none
+891	LFO 9 Delay	engine	1	none
+892	LFO 9 Smooth	engine	1	none
+893	LFO 9 Smooth Time	engine	1	none
+894	LFO 9 Stereo Offset	engine	1	none
+895	LFO 9 Key Follow Transpose	engine	1	none
+896	LFO 9 Key Follow Tune	engine	1	none
+897	LFO 10 Shape	engine	1	none
+898	LFO 10 Rate	engine	1	none
+899	LFO 10 Sync	engine	1	none
+900	LFO 10 Division	engine	1	none
+901	LFO 10 Trigger	engine	1	none
+902	LFO 10 Phase	engine	1	none
+903	LFO 10 Fade In	engine	1	none
+904	LFO 10 Delay	engine	1	none
+905	LFO 10 Smooth	engine	1	none
+906	LFO 10 Smooth Time	engine	1	none
+907	LFO 10 Stereo Offset	engine	1	none
+908	LFO 10 Key Follow Transpose	engine	1	none
+909	LFO 10 Key Follow Tune	engine	1	none
+910	LFO 1 Mono	engine	1	none
+911	LFO 1 Direction	engine	1	none
+912	LFO 1 Host Sync	engine	1	none
+913	LFO 2 Mono	engine	1	none
+914	LFO 2 Direction	engine	1	none
+915	LFO 2 Host Sync	engine	1	none
+916	LFO 3 Mono	engine	1	none
+917	LFO 3 Direction	engine	1	none
+918	LFO 3 Host Sync	engine	1	none
+919	LFO 4 Mono	engine	1	none
+920	LFO 4 Direction	engine	1	none
+921	LFO 4 Host Sync	engine	1	none
+922	LFO 5 Mono	engine	1	none
+923	LFO 5 Direction	engine	1	none
+924	LFO 5 Host Sync	engine	1	none
+925	LFO 6 Mono	engine	1	none
+926	LFO 6 Direction	engine	1	none
+927	LFO 6 Host Sync	engine	1	none
+928	LFO 7 Mono	engine	1	none
+929	LFO 7 Direction	engine	1	none
+930	LFO 7 Host Sync	engine	1	none
+931	LFO 8 Mono	engine	1	none
+932	LFO 8 Direction	engine	1	none
+933	LFO 8 Host Sync	engine	1	none
+934	LFO 9 Mono	engine	1	none
+935	LFO 9 Direction	engine	1	none
+936	LFO 9 Host Sync	engine	1	none
+937	LFO 10 Mono	engine	1	none
+938	LFO 10 Direction	engine	1	none
+939	LFO 10 Host Sync	engine	1	none
+940	Env 1 Time Units	engine	1	none
+941	Env 1 Legato Inverted	engine	1	none
+942	Env 1 Delay (Beats)	engine	1	none
+943	Env 1 Attack (Beats)	engine	1	none
+944	Env 1 Hold (Beats)	engine	1	none
+945	Env 1 Decay (Beats)	engine	1	none
+946	Env 1 Release (Beats)	engine	1	none
+947	Env 2 Time Units	engine	1	none
+948	Env 2 Legato Inverted	engine	1	none
+949	Env 2 Delay (Beats)	engine	1	none
+950	Env 2 Attack (Beats)	engine	1	none
+951	Env 2 Hold (Beats)	engine	1	none
+952	Env 2 Decay (Beats)	engine	1	none
+953	Env 2 Release (Beats)	engine	1	none
+954	Env 3 Time Units	engine	1	none
+955	Env 3 Legato Inverted	engine	1	none
+956	Env 3 Delay (Beats)	engine	1	none
+957	Env 3 Attack (Beats)	engine	1	none
+958	Env 3 Hold (Beats)	engine	1	none
+959	Env 3 Decay (Beats)	engine	1	none
+960	Env 3 Release (Beats)	engine	1	none
+961	Env 4 Time Units	engine	1	none
+962	Env 4 Legato Inverted	engine	1	none
+963	Env 4 Delay (Beats)	engine	1	none
+964	Env 4 Attack (Beats)	engine	1	none
+965	Env 4 Hold (Beats)	engine	1	none
+966	Env 4 Decay (Beats)	engine	1	none
+967	Env 4 Release (Beats)	engine	1	none
+968	Env 5 Time Units	engine	1	none
+969	Env 5 Legato Inverted	engine	1	none
+970	Env 5 Delay (Beats)	engine	1	none
+971	Env 5 Attack (Beats)	engine	1	none
+972	Env 5 Hold (Beats)	engine	1	none
+973	Env 5 Decay (Beats)	engine	1	none
+974	Env 5 Release (Beats)	engine	1	none
+975	Env 6 Time Units	engine	1	none
+976	Env 6 Legato Inverted	engine	1	none
+977	Env 6 Delay (Beats)	engine	1	none
+978	Env 6 Attack (Beats)	engine	1	none
+979	Env 6 Hold (Beats)	engine	1	none
+980	Env 6 Decay (Beats)	engine	1	none
+981	Env 6 Release (Beats)	engine	1	none
+982	Velocity Curve Legato	engine	1	skin:TUI
+983	Note Curve Legato	engine	1	skin:TUI
+984	Mod 01 Aux Source	engine	1	none
+985	Mod 01 Aux Invert	engine	1	none
+986	Mod 01 Aux Curve	engine	1	none
+987	Mod 01 Output Scale	engine	1	none
+988	Mod 02 Aux Source	engine	1	none
+989	Mod 02 Aux Invert	engine	1	none
+990	Mod 02 Aux Curve	engine	1	none
+991	Mod 02 Output Scale	engine	1	none
+992	Mod 03 Aux Source	engine	1	none
+993	Mod 03 Aux Invert	engine	1	none
+994	Mod 03 Aux Curve	engine	1	none
+995	Mod 03 Output Scale	engine	1	none
+996	Mod 04 Aux Source	engine	1	none
+997	Mod 04 Aux Invert	engine	1	none
+998	Mod 04 Aux Curve	engine	1	none
+999	Mod 04 Output Scale	engine	1	none
+1000	Mod 05 Aux Source	engine	1	none
+1001	Mod 05 Aux Invert	engine	1	none
+1002	Mod 05 Aux Curve	engine	1	none
+1003	Mod 05 Output Scale	engine	1	none
+1004	Mod 06 Aux Source	engine	1	none
+1005	Mod 06 Aux Invert	engine	1	none
+1006	Mod 06 Aux Curve	engine	1	none
+1007	Mod 06 Output Scale	engine	1	none
+1008	Mod 07 Aux Source	engine	1	none
+1009	Mod 07 Aux Invert	engine	1	none
+1010	Mod 07 Aux Curve	engine	1	none
+1011	Mod 07 Output Scale	engine	1	none
+1012	Mod 08 Aux Source	engine	1	none
+1013	Mod 08 Aux Invert	engine	1	none
+1014	Mod 08 Aux Curve	engine	1	none
+1015	Mod 08 Output Scale	engine	1	none
+1016	Mod 09 Aux Source	engine	1	none
+1017	Mod 09 Aux Invert	engine	1	none
+1018	Mod 09 Aux Curve	engine	1	none
+1019	Mod 09 Output Scale	engine	1	none
+1020	Mod 10 Aux Source	engine	1	none
+1021	Mod 10 Aux Invert	engine	1	none
+1022	Mod 10 Aux Curve	engine	1	none
+1023	Mod 10 Output Scale	engine	1	none
+1024	Mod 11 Aux Source	engine	1	none
+1025	Mod 11 Aux Invert	engine	1	none
+1026	Mod 11 Aux Curve	engine	1	none
+1027	Mod 11 Output Scale	engine	1	none
+1028	Mod 12 Aux Source	engine	1	none
+1029	Mod 12 Aux Invert	engine	1	none
+1030	Mod 12 Aux Curve	engine	1	none
+1031	Mod 12 Output Scale	engine	1	none
+1032	Mod 13 Aux Source	engine	1	none
+1033	Mod 13 Aux Invert	engine	1	none
+1034	Mod 13 Aux Curve	engine	1	none
+1035	Mod 13 Output Scale	engine	1	none
+1036	Mod 14 Aux Source	engine	1	none
+1037	Mod 14 Aux Invert	engine	1	none
+1038	Mod 14 Aux Curve	engine	1	none
+1039	Mod 14 Output Scale	engine	1	none
+1040	Mod 15 Aux Source	engine	1	none
+1041	Mod 15 Aux Invert	engine	1	none
+1042	Mod 15 Aux Curve	engine	1	none
+1043	Mod 15 Output Scale	engine	1	none
+1044	Mod 16 Aux Source	engine	1	none
+1045	Mod 16 Aux Invert	engine	1	none
+1046	Mod 16 Aux Curve	engine	1	none
+1047	Mod 16 Output Scale	engine	1	none
+1048	Mod 17 Aux Source	engine	1	none
+1049	Mod 17 Aux Invert	engine	1	none
+1050	Mod 17 Aux Curve	engine	1	none
+1051	Mod 17 Output Scale	engine	1	none
+1052	Mod 18 Aux Source	engine	1	none
+1053	Mod 18 Aux Invert	engine	1	none
+1054	Mod 18 Aux Curve	engine	1	none
+1055	Mod 18 Output Scale	engine	1	none
+1056	Mod 19 Aux Source	engine	1	none
+1057	Mod 19 Aux Invert	engine	1	none
+1058	Mod 19 Aux Curve	engine	1	none
+1059	Mod 19 Output Scale	engine	1	none
+1060	Mod 20 Aux Source	engine	1	none
+1061	Mod 20 Aux Invert	engine	1	none
+1062	Mod 20 Aux Curve	engine	1	none
+1063	Mod 20 Output Scale	engine	1	none
+1064	Mod 21 Aux Source	engine	1	none
+1065	Mod 21 Aux Invert	engine	1	none
+1066	Mod 21 Aux Curve	engine	1	none
+1067	Mod 21 Output Scale	engine	1	none
+1068	Mod 22 Aux Source	engine	1	none
+1069	Mod 22 Aux Invert	engine	1	none
+1070	Mod 22 Aux Curve	engine	1	none
+1071	Mod 22 Output Scale	engine	1	none
+1072	Mod 23 Aux Source	engine	1	none
+1073	Mod 23 Aux Invert	engine	1	none
+1074	Mod 23 Aux Curve	engine	1	none
+1075	Mod 23 Output Scale	engine	1	none
+1076	Mod 24 Aux Source	engine	1	none
+1077	Mod 24 Aux Invert	engine	1	none
+1078	Mod 24 Aux Curve	engine	1	none
+1079	Mod 24 Output Scale	engine	1	none
+1080	Mod 25 Aux Source	engine	1	none
+1081	Mod 25 Aux Invert	engine	1	none
+1082	Mod 25 Aux Curve	engine	1	none
+1083	Mod 25 Output Scale	engine	1	none
+1084	Mod 26 Aux Source	engine	1	none
+1085	Mod 26 Aux Invert	engine	1	none
+1086	Mod 26 Aux Curve	engine	1	none
+1087	Mod 26 Output Scale	engine	1	none
+1088	Mod 27 Aux Source	engine	1	none
+1089	Mod 27 Aux Invert	engine	1	none
+1090	Mod 27 Aux Curve	engine	1	none
+1091	Mod 27 Output Scale	engine	1	none
+1092	Mod 28 Aux Source	engine	1	none
+1093	Mod 28 Aux Invert	engine	1	none
+1094	Mod 28 Aux Curve	engine	1	none
+1095	Mod 28 Output Scale	engine	1	none
+1096	Mod 29 Aux Source	engine	1	none
+1097	Mod 29 Aux Invert	engine	1	none
+1098	Mod 29 Aux Curve	engine	1	none
+1099	Mod 29 Output Scale	engine	1	none
+1100	Mod 30 Aux Source	engine	1	none
+1101	Mod 30 Aux Invert	engine	1	none
+1102	Mod 30 Aux Curve	engine	1	none
+1103	Mod 30 Output Scale	engine	1	none
+1104	Mod 31 Aux Source	engine	1	none
+1105	Mod 31 Aux Invert	engine	1	none
+1106	Mod 31 Aux Curve	engine	1	none
+1107	Mod 31 Output Scale	engine	1	none
+1108	Mod 32 Aux Source	engine	1	none
+1109	Mod 32 Aux Invert	engine	1	none
+1110	Mod 32 Aux Curve	engine	1	none
+1111	Mod 32 Output Scale	engine	1	none
+1112	Mod 33 Aux Source	engine	1	none
+1113	Mod 33 Aux Invert	engine	1	none
+1114	Mod 33 Aux Curve	engine	1	none
+1115	Mod 33 Output Scale	engine	1	none
+1116	Mod 34 Aux Source	engine	1	none
+1117	Mod 34 Aux Invert	engine	1	none
+1118	Mod 34 Aux Curve	engine	1	none
+1119	Mod 34 Output Scale	engine	1	none
+1120	Mod 35 Aux Source	engine	1	none
+1121	Mod 35 Aux Invert	engine	1	none
+1122	Mod 35 Aux Curve	engine	1	none
+1123	Mod 35 Output Scale	engine	1	none
+1124	Mod 36 Aux Source	engine	1	none
+1125	Mod 36 Aux Invert	engine	1	none
+1126	Mod 36 Aux Curve	engine	1	none
+1127	Mod 36 Output Scale	engine	1	none
+1128	Mod 37 Aux Source	engine	1	none
+1129	Mod 37 Aux Invert	engine	1	none
+1130	Mod 37 Aux Curve	engine	1	none
+1131	Mod 37 Output Scale	engine	1	none
+1132	Mod 38 Aux Source	engine	1	none
+1133	Mod 38 Aux Invert	engine	1	none
+1134	Mod 38 Aux Curve	engine	1	none
+1135	Mod 38 Output Scale	engine	1	none
+1136	Mod 39 Aux Source	engine	1	none
+1137	Mod 39 Aux Invert	engine	1	none
+1138	Mod 39 Aux Curve	engine	1	none
+1139	Mod 39 Output Scale	engine	1	none
+1140	Mod 40 Aux Source	engine	1	none
+1141	Mod 40 Aux Invert	engine	1	none
+1142	Mod 40 Aux Curve	engine	1	none
+1143	Mod 40 Output Scale	engine	1	none
+1144	Mod 41 Aux Source	engine	1	none
+1145	Mod 41 Aux Invert	engine	1	none
+1146	Mod 41 Aux Curve	engine	1	none
+1147	Mod 41 Output Scale	engine	1	none
+1148	Mod 42 Aux Source	engine	1	none
+1149	Mod 42 Aux Invert	engine	1	none
+1150	Mod 42 Aux Curve	engine	1	none
+1151	Mod 42 Output Scale	engine	1	none
+1152	Mod 43 Aux Source	engine	1	none
+1153	Mod 43 Aux Invert	engine	1	none
+1154	Mod 43 Aux Curve	engine	1	none
+1155	Mod 43 Output Scale	engine	1	none
+1156	Mod 44 Aux Source	engine	1	none
+1157	Mod 44 Aux Invert	engine	1	none
+1158	Mod 44 Aux Curve	engine	1	none
+1159	Mod 44 Output Scale	engine	1	none
+1160	Mod 45 Aux Source	engine	1	none
+1161	Mod 45 Aux Invert	engine	1	none
+1162	Mod 45 Aux Curve	engine	1	none
+1163	Mod 45 Output Scale	engine	1	none
+1164	Mod 46 Aux Source	engine	1	none
+1165	Mod 46 Aux Invert	engine	1	none
+1166	Mod 46 Aux Curve	engine	1	none
+1167	Mod 46 Output Scale	engine	1	none
+1168	Mod 47 Aux Source	engine	1	none
+1169	Mod 47 Aux Invert	engine	1	none
+1170	Mod 47 Aux Curve	engine	1	none
+1171	Mod 47 Output Scale	engine	1	none
+1172	Mod 48 Aux Source	engine	1	none
+1173	Mod 48 Aux Invert	engine	1	none
+1174	Mod 48 Aux Curve	engine	1	none
+1175	Mod 48 Output Scale	engine	1	none
+1176	Mod 49 Aux Source	engine	1	none
+1177	Mod 49 Aux Invert	engine	1	none
+1178	Mod 49 Aux Curve	engine	1	none
+1179	Mod 49 Output Scale	engine	1	none
+1180	Mod 50 Aux Source	engine	1	none
+1181	Mod 50 Aux Invert	engine	1	none
+1182	Mod 50 Aux Curve	engine	1	none
+1183	Mod 50 Output Scale	engine	1	none
+1184	Mod 51 Aux Source	engine	1	none
+1185	Mod 51 Aux Invert	engine	1	none
+1186	Mod 51 Aux Curve	engine	1	none
+1187	Mod 51 Output Scale	engine	1	none
+1188	Mod 52 Aux Source	engine	1	none
+1189	Mod 52 Aux Invert	engine	1	none
+1190	Mod 52 Aux Curve	engine	1	none
+1191	Mod 52 Output Scale	engine	1	none
+1192	Mod 53 Aux Source	engine	1	none
+1193	Mod 53 Aux Invert	engine	1	none
+1194	Mod 53 Aux Curve	engine	1	none
+1195	Mod 53 Output Scale	engine	1	none
+1196	Mod 54 Aux Source	engine	1	none
+1197	Mod 54 Aux Invert	engine	1	none
+1198	Mod 54 Aux Curve	engine	1	none
+1199	Mod 54 Output Scale	engine	1	none
+1200	Mod 55 Aux Source	engine	1	none
+1201	Mod 55 Aux Invert	engine	1	none
+1202	Mod 55 Aux Curve	engine	1	none
+1203	Mod 55 Output Scale	engine	1	none
+1204	Mod 56 Aux Source	engine	1	none
+1205	Mod 56 Aux Invert	engine	1	none
+1206	Mod 56 Aux Curve	engine	1	none
+1207	Mod 56 Output Scale	engine	1	none
+1208	Mod 57 Aux Source	engine	1	none
+1209	Mod 57 Aux Invert	engine	1	none
+1210	Mod 57 Aux Curve	engine	1	none
+1211	Mod 57 Output Scale	engine	1	none
+1212	Mod 58 Aux Source	engine	1	none
+1213	Mod 58 Aux Invert	engine	1	none
+1214	Mod 58 Aux Curve	engine	1	none
+1215	Mod 58 Output Scale	engine	1	none
+1216	Mod 59 Aux Source	engine	1	none
+1217	Mod 59 Aux Invert	engine	1	none
+1218	Mod 59 Aux Curve	engine	1	none
+1219	Mod 59 Output Scale	engine	1	none
+1220	Mod 60 Aux Source	engine	1	none
+1221	Mod 60 Aux Invert	engine	1	none
+1222	Mod 60 Aux Curve	engine	1	none
+1223	Mod 60 Output Scale	engine	1	none
+1224	Mod 61 Aux Source	engine	1	none
+1225	Mod 61 Aux Invert	engine	1	none
+1226	Mod 61 Aux Curve	engine	1	none
+1227	Mod 61 Output Scale	engine	1	none
+1228	Mod 62 Aux Source	engine	1	none
+1229	Mod 62 Aux Invert	engine	1	none
+1230	Mod 62 Aux Curve	engine	1	none
+1231	Mod 62 Output Scale	engine	1	none
+1232	Mod 63 Aux Source	engine	1	none
+1233	Mod 63 Aux Invert	engine	1	none
+1234	Mod 63 Aux Curve	engine	1	none
+1235	Mod 63 Output Scale	engine	1	none
+1236	Mod 64 Aux Source	engine	1	none
+1237	Mod 64 Aux Invert	engine	1	none
+1238	Mod 64 Aux Curve	engine	1	none
+1239	Mod 64 Output Scale	engine	1	none
+1240	Scale Key	engine	1	skin:TUI
+1241	Scale Type	engine	1	skin:TUI
+1242	Scale Mode	engine	1	skin:TUI
+1243	Concert Pitch A4	engine	1	skin:TUI
+1244	Tuning Scale	engine	1	skin:TUI
+1245	Tuning MTS-ESP	engine	1	skin:TUI
+1246	Tuning MTS-ESP Note-On Only	engine	1	skin:TUI
+1247	MPE On	engine	1	skin:TUI
+1248	MPE Pitch Bend Range	engine	1	skin:TUI
+1249	Osc 1 Key Low	engine	1	none
+1250	Osc 1 Key High	engine	1	none
+1251	Osc 1 Velocity Low	engine	1	none
+1252	Osc 1 Velocity High	engine	1	none
+1253	Osc 1 Key Fold	engine	1	none
+1254	Osc 1 Key Warp	engine	1	none
+1255	Osc 2 Key Low	engine	1	none
+1256	Osc 2 Key High	engine	1	none
+1257	Osc 2 Velocity Low	engine	1	none
+1258	Osc 2 Velocity High	engine	1	none
+1259	Osc 2 Key Fold	engine	1	none
+1260	Osc 2 Key Warp	engine	1	none
+1261	Osc 3 Key Low	engine	1	none
+1262	Osc 3 Key High	engine	1	none
+1263	Osc 3 Velocity Low	engine	1	none
+1264	Osc 3 Velocity High	engine	1	none
+1265	Osc 3 Key Fold	engine	1	none
+1266	Osc 3 Key Warp	engine	1	none
+1267	Osc 1 Type	engine	1	none
+1268	Osc 1 Sample Start	engine	1	none
+1269	Osc 1 Sample End	engine	1	none
+1270	Osc 1 Sample Root Note	engine	1	none
+1271	Osc 1 Sample Pitch Tracking	engine	1	none
+1272	Osc 1 Sample Loop Mode	engine	1	none
+1273	Osc 1 Sample Loop Start	engine	1	none
+1274	Osc 1 Sample Loop End	engine	1	none
+1275	Osc 1 Sample Loop Crossfade	engine	1	none
+1276	Osc 1 Sample Relative Loop	engine	1	none
+1277	Osc 1 Sample Link Loop Length	engine	1	none
+1278	Osc 1 Sample Exit Loop On Rel	engine	1	none
+1279	Osc 1 Sample Fade Edges	engine	1	none
+1280	Osc 1 Sample Normalize	engine	1	none
+1281	Osc 1 Sample Reverse	engine	1	none
+1282	Osc 1 Sample Slice Mode	engine	1	none
+1283	Osc 1 Sample Slice Threshold	engine	1	none
+1284	Osc 1 Sample Slice Playback	engine	1	none
+1285	Osc 1 Sample Slice Root Note	engine	1	none
+1286	Osc 1 Sample Scan	engine	1	none
+1287	Osc 1 Sample Scan Range	engine	1	none
+1288	Osc 1 Sample Scan Reverse	engine	1	none
+1289	Osc 1 Sample Scan Lock To Tempo	engine	1	none
+1290	Osc 1 Sample Length To BPM	engine	1	none
+1291	Osc 1 Sample Length (Beats)	engine	1	none
+1292	Osc 1 Sample Unison Start	engine	1	none
+1293	Osc 1 Sample Unison Span	engine	1	none
+1294	Osc 1 Warp 2 Type	engine	1	none
+1295	Osc 1 Warp 2 Amount	engine	1	none
+1296	Osc 1 Warp 2 Phase	engine	1	none
+1297	Osc 1 Warp 2 Spread	engine	1	none
+1298	Osc 2 Type	engine	1	none
+1299	Osc 2 Sample Start	engine	1	none
+1300	Osc 2 Sample End	engine	1	none
+1301	Osc 2 Sample Root Note	engine	1	none
+1302	Osc 2 Sample Pitch Tracking	engine	1	none
+1303	Osc 2 Sample Loop Mode	engine	1	none
+1304	Osc 2 Sample Loop Start	engine	1	none
+1305	Osc 2 Sample Loop End	engine	1	none
+1306	Osc 2 Sample Loop Crossfade	engine	1	none
+1307	Osc 2 Sample Relative Loop	engine	1	none
+1308	Osc 2 Sample Link Loop Length	engine	1	none
+1309	Osc 2 Sample Exit Loop On Rel	engine	1	none
+1310	Osc 2 Sample Fade Edges	engine	1	none
+1311	Osc 2 Sample Normalize	engine	1	none
+1312	Osc 2 Sample Reverse	engine	1	none
+1313	Osc 2 Sample Slice Mode	engine	1	none
+1314	Osc 2 Sample Slice Threshold	engine	1	none
+1315	Osc 2 Sample Slice Playback	engine	1	none
+1316	Osc 2 Sample Slice Root Note	engine	1	none
+1317	Osc 2 Sample Scan	engine	1	none
+1318	Osc 2 Sample Scan Range	engine	1	none
+1319	Osc 2 Sample Scan Reverse	engine	1	none
+1320	Osc 2 Sample Scan Lock To Tempo	engine	1	none
+1321	Osc 2 Sample Length To BPM	engine	1	none
+1322	Osc 2 Sample Length (Beats)	engine	1	none
+1323	Osc 2 Sample Unison Start	engine	1	none
+1324	Osc 2 Sample Unison Span	engine	1	none
+1325	Osc 2 Warp 2 Type	engine	1	none
+1326	Osc 2 Warp 2 Amount	engine	1	none
+1327	Osc 2 Warp 2 Phase	engine	1	none
+1328	Osc 2 Warp 2 Spread	engine	1	none
+1329	Osc 3 Type	engine	1	none
+1330	Osc 3 Sample Start	engine	1	none
+1331	Osc 3 Sample End	engine	1	none
+1332	Osc 3 Sample Root Note	engine	1	none
+1333	Osc 3 Sample Pitch Tracking	engine	1	none
+1334	Osc 3 Sample Loop Mode	engine	1	none
+1335	Osc 3 Sample Loop Start	engine	1	none
+1336	Osc 3 Sample Loop End	engine	1	none
+1337	Osc 3 Sample Loop Crossfade	engine	1	none
+1338	Osc 3 Sample Relative Loop	engine	1	none
+1339	Osc 3 Sample Link Loop Length	engine	1	none
+1340	Osc 3 Sample Exit Loop On Rel	engine	1	none
+1341	Osc 3 Sample Fade Edges	engine	1	none
+1342	Osc 3 Sample Normalize	engine	1	none
+1343	Osc 3 Sample Reverse	engine	1	none
+1344	Osc 3 Sample Slice Mode	engine	1	none
+1345	Osc 3 Sample Slice Threshold	engine	1	none
+1346	Osc 3 Sample Slice Playback	engine	1	none
+1347	Osc 3 Sample Slice Root Note	engine	1	none
+1348	Osc 3 Sample Scan	engine	1	none
+1349	Osc 3 Sample Scan Range	engine	1	none
+1350	Osc 3 Sample Scan Reverse	engine	1	none
+1351	Osc 3 Sample Scan Lock To Tempo	engine	1	none
+1352	Osc 3 Sample Length To BPM	engine	1	none
+1353	Osc 3 Sample Length (Beats)	engine	1	none
+1354	Osc 3 Sample Unison Start	engine	1	none
+1355	Osc 3 Sample Unison Span	engine	1	none
+1356	Osc 3 Warp 2 Type	engine	1	none
+1357	Osc 3 Warp 2 Amount	engine	1	none
+1358	Osc 3 Warp 2 Phase	engine	1	none
+1359	Osc 3 Warp 2 Spread	engine	1	none
+1360	Osc 1 Filter Blend	engine	1	none
+1361	Osc 2 Filter Blend	engine	1	none
+1362	Osc 3 Filter Blend	engine	1	none
+1363	Noise Filter Blend	engine	1	none
+1364	Osc 1 Bus 1 Send	engine	1	skin:TUI
+1365	Osc 1 Bus 2 Send	engine	1	skin:TUI
+1366	Osc 2 Bus 1 Send	engine	1	skin:TUI
+1367	Osc 2 Bus 2 Send	engine	1	skin:TUI
+1368	Osc 3 Bus 1 Send	engine	1	skin:TUI
+1369	Osc 3 Bus 2 Send	engine	1	skin:TUI
+1370	Noise Bus 1 Send	engine	1	skin:TUI
+1371	Noise Bus 2 Send	engine	1	skin:TUI
+1372	Filter 1 Bus 1 Send	engine	1	skin:TUI,filter
+1373	Filter 1 Bus 2 Send	engine	1	skin:TUI,filter
+1374	Filter 2 Bus 1 Send	engine	1	skin:TUI,filter
+1375	Filter 2 Bus 2 Send	engine	1	skin:TUI,filter
+1376	Filter 1 Destination	engine	1	skin:TUI,filter
+1377	Filter 2 Destination	engine	1	skin:TUI,filter
+1378	Bus 1 Level	engine	1	skin:TUI
+1379	Bus 2 Level	engine	1	skin:TUI
+1380	Bus 1 Destination	engine	1	skin:TUI
+1381	Bus 2 Destination	engine	1	skin:TUI
+1382	Bus 1 FX Bypass	engine	1	none
+1383	Bus 2 FX Bypass	engine	1	none
+1384	Direct Level	engine	1	none
+1385	Main FX Bypass	engine	1	skin:TUI
+1386	Filter 1 Var	engine	1	skin:filter
+1387	Filter 1 Pan	engine	1	skin:TUI,filter
+1388	Filter 1 Level	engine	1	skin:TUI,filter
+1389	Filter 2 Var	engine	1	skin:filter
+1390	Filter 2 Pan	engine	1	skin:TUI,filter
+1391	Filter 2 Level	engine	1	skin:TUI,filter
+1392	FX Filter Var	engine	1	none
+1393	FX Filter Pan	engine	1	none
+1394	FX Filter Level	engine	1	none
+1395	FX Order 10	engine	1	none
+1396	FX Order 11	engine	1	none
+1397	FX Order 12	engine	1	none
+1398	FX Order 13	engine	1	none
+1399	FX Order 14	engine	1	none
+1400	FX Order 15	engine	1	none
+1401	FX Order 16	engine	1	none
+1402	Chorus Rack	engine	1	none
+1403	Compressor Rack	engine	1	none
+1404	Delay Rack	engine	1	none
+1405	Distortion Rack	engine	1	none
+1406	EQ Rack	engine	1	none
+1407	FX Filter Rack	engine	1	none
+1408	Flanger Rack	engine	1	none
+1409	Phaser Rack	engine	1	none
+1410	Reverb Rack	engine	1	none
+1411	Hyper Dimension Rack	engine	1	none
+1412	Utility Rack	engine	1	none
+1413	Bode Rack	engine	1	none
+1414	Convolve Rack	engine	1	none
+1415	Splitter L/H Rack	engine	1	none
+1416	Splitter L/M/H Rack	engine	1	none
+1417	Splitter M/S Rack	engine	1	none
+1418	Reverb Force Enable	engine	1	none
+1419	Hyper Dimension On	engine	1	none
+1420	Hyper Rate	engine	1	none
+1421	Hyper Unison	engine	1	none
+1422	Hyper Detune	engine	1	none
+1423	Hyper Retrigger	engine	1	none
+1424	Hyper Mix	engine	1	none
+1425	Dimension Size	engine	1	none
+1426	Dimension Mix	engine	1	none
+1427	Hyper Dimension Level	engine	1	none
+1428	Utility On	engine	1	none
+1429	Utility Polarity Left	engine	1	none
+1430	Utility Polarity Right	engine	1	none
+1431	Utility Low Pass	engine	1	none
+1432	Utility High Pass	engine	1	none
+1433	Utility Mono Bass	engine	1	none
+1434	Utility Mono Bass Frequency	engine	1	none
+1435	Utility Width	engine	1	none
+1436	Utility Pan	engine	1	none
+1437	Utility Mix	engine	1	none
+1438	Utility Level	engine	1	none
+1439	Bode On	engine	1	none
+1440	Bode Mono Input	engine	1	none
+1441	Bode Shift	engine	1	none
+1442	Bode Range	engine	1	none
+1443	Bode Direction	engine	1	none
+1444	Bode Width	engine	1	none
+1445	Bode Delay	engine	1	none
+1446	Bode Sync	engine	1	none
+1447	Bode Division	engine	1	none
+1448	Bode Feedback	engine	1	none
+1449	Bode Balance	engine	1	none
+1450	Bode Blur	engine	1	none
+1451	Bode Retrigger	engine	1	none
+1452	Bode Mix	engine	1	none
+1453	Bode Level	engine	1	none
+1454	Convolve On	engine	1	none
+1455	Convolve Impulse	engine	1	none
+1456	Convolve Size	engine	1	none
+1457	Convolve Tone	engine	1	none
+1458	Convolve Minimum Phase	engine	1	none
+1459	Convolve Pre-delay	engine	1	none
+1460	Convolve Sync	engine	1	none
+1461	Convolve Division	engine	1	none
+1462	Convolve Attack	engine	1	none
+1463	Convolve Decay	engine	1	none
+1464	Convolve Damping	engine	1	none
+1465	Convolve IR Gain	engine	1	none
+1466	Convolve Mix	engine	1	none
+1467	Convolve Level	engine	1	none
+1468	Splitter L/H On	engine	1	none
+1469	Splitter L/H Split Frequency	engine	1	none
+1470	Splitter L/H Low Bypass	engine	1	none
+1471	Splitter L/H High Bypass	engine	1	none
+1472	Splitter L/H Level	engine	1	none
+1473	Splitter L/M/H On	engine	1	none
+1474	Splitter L/M/H Low Split Freq	engine	1	none
+1475	Splitter L/M/H High Split Freq	engine	1	none
+1476	Splitter L/M/H Low Bypass	engine	1	none
+1477	Splitter L/M/H Mid Bypass	engine	1	none
+1478	Splitter L/M/H High Bypass	engine	1	none
+1479	Splitter L/M/H Level	engine	1	none
+1480	Splitter M/S On	engine	1	none
+1481	Splitter M/S Mid Bypass	engine	1	none
+1482	Splitter M/S Side Bypass	engine	1	none
+1483	Splitter M/S Level	engine	1	none
+1484	Osc 1 Remap On	engine	1	none
+1485	Osc 1 Remap Slot	engine	1	none
+1486	Osc 1 Remap Rise	engine	1	none
+1487	Osc 1 Remap Fall	engine	1	none
+1488	Osc 2 Remap On	engine	1	none
+1489	Osc 2 Remap Slot	engine	1	none
+1490	Osc 2 Remap Rise	engine	1	none
+1491	Osc 2 Remap Fall	engine	1	none
+1492	Osc 3 Remap On	engine	1	none
+1493	Osc 3 Remap Slot	engine	1	none
+1494	Osc 3 Remap Rise	engine	1	none
+1495	Osc 3 Remap Fall	engine	1	none
+1496	Chorus Level	engine	1	none
+1497	Compressor Level	engine	1	none
+1498	Delay Level	engine	1	none
+1499	Distortion Level	engine	1	none
+1500	EQ Level	engine	1	none
+1501	Flanger Level	engine	1	none
+1502	Phaser Level	engine	1	none
+1503	Reverb Level	engine	1	none
+1504	Filter 1 Clean Mode	engine	1	skin:filter
+1505	Filter 2 Clean Mode	engine	1	skin:filter
+1506	FX Filter Clean Mode	engine	1	none
+1507	Osc 1 Pitch Mode	engine	1	none
+1508	Osc 1 Pitch Coarse	engine	1	none
+1509	Osc 1 Pitch Tracking	engine	1	none
+1510	Osc 1 Pitch Bend Tracking	engine	1	none
+1511	Osc 1 Fixed Pitch	engine	1	none
+1512	Osc 1 Transpose Snap	engine	1	none
+1513	Osc 1 Unison Mode	engine	1	none
+1514	Osc 1 Unison Range	engine	1	none
+1515	Osc 1 Unison Blend Shape	engine	1	none
+1516	Osc 1 Unison Stack Repeat	engine	1	none
+1517	Osc 1 Phase Legato	engine	1	none
+1518	Osc 1 Phase Memory	engine	1	none
+1519	Osc 2 Pitch Mode	engine	1	none
+1520	Osc 2 Pitch Coarse	engine	1	none
+1521	Osc 2 Pitch Tracking	engine	1	none
+1522	Osc 2 Pitch Bend Tracking	engine	1	none
+1523	Osc 2 Fixed Pitch	engine	1	none
+1524	Osc 2 Transpose Snap	engine	1	none
+1525	Osc 2 Unison Mode	engine	1	none
+1526	Osc 2 Unison Range	engine	1	none
+1527	Osc 2 Unison Blend Shape	engine	1	none
+1528	Osc 2 Unison Stack Repeat	engine	1	none
+1529	Osc 2 Phase Legato	engine	1	none
+1530	Osc 2 Phase Memory	engine	1	none
+1531	Osc 3 Pitch Mode	engine	1	none
+1532	Osc 3 Pitch Coarse	engine	1	none
+1533	Osc 3 Pitch Tracking	engine	1	none
+1534	Osc 3 Pitch Bend Tracking	engine	1	none
+1535	Osc 3 Fixed Pitch	engine	1	none
+1536	Osc 3 Transpose Snap	engine	1	none
+1537	Osc 3 Unison Mode	engine	1	none
+1538	Osc 3 Unison Range	engine	1	none
+1539	Osc 3 Unison Blend Shape	engine	1	none
+1540	Osc 3 Unison Stack Repeat	engine	1	none
+1541	Osc 3 Phase Legato	engine	1	none
+1542	Osc 3 Phase Memory	engine	1	none
+1543	Voice Phase Legato	engine	1	skin:TUI
+1544	Compressor Mode	engine	1	none
+1545	Compressor Limiter Latency Comp	engine	1	none
+1546	Compressor Low Crossover	engine	1	none
+1547	Compressor High Crossover	engine	1	none
+1548	Delay High Quality	engine	1	none
+1549	Delay Offset	engine	1	none
+1550	Distortion Filter Key Track	engine	1	none
+1551	Phaser Depth 2	engine	1	none
+1552	Reverb Type	engine	1	none
+1553	Reverb Room	engine	1	none
+1554	Reverb Width	engine	1	none
+1555	Reverb ER Size	engine	1	none
+1556	Reverb Diffusion A	engine	1	none
+1557	Reverb Diffusion B	engine	1	none
+1558	Osc 4 On	engine	1	skin:TUI
+1559	Sub Waveform	engine	1	none
+1560	Sub Octave	engine	1	none
+1561	Sub Coarse	engine	1	none
+1562	Osc 4 Level	engine	1	skin:TUI,osc
+1563	Osc 4 Pan	engine	1	skin:TUI,osc
+1564	Osc 4 Destination	engine	1	skin:TUI
+1565	Osc 4 Lowest Note Only	engine	1	none
+1566	Osc 4 Filter Blend	engine	1	none
+1567	Osc 4 Bus 1 Send	engine	1	skin:TUI
+1568	Osc 4 Bus 2 Send	engine	1	skin:TUI
+1569	Noise Sample	engine	1	none
+1570	Noise Pitch	engine	1	none
+1571	Noise Fine	engine	1	none
+1572	Noise Phase	engine	1	none
+1573	Noise Random Phase	engine	1	none
+1574	Noise Keytrack	engine	1	none
+1575	Noise Loop	engine	1	none
+1576	Master Same Note Mode	engine	1	skin:TUI
+1577	Master Voice Steal Priority	engine	1	skin:TUI
+1578	Master Poly Legato	engine	1	skin:TUI
+1579	Master Pitch Bend Down Range	engine	1	skin:TUI
+1580	Master Pitch Bend Dn Same As Up	engine	1	skin:TUI
+1581	Master Stereo Spread	engine	1	skin:TUI
+1582	LFO 1 Swing	engine	1	none
+1583	LFO 2 Swing	engine	1	none
+1584	LFO 3 Swing	engine	1	none
+1585	LFO 4 Swing	engine	1	none
+1586	LFO 5 Swing	engine	1	none
+1587	LFO 6 Swing	engine	1	none
+1588	LFO 7 Swing	engine	1	none
+1589	LFO 8 Swing	engine	1	none
+1590	LFO 9 Swing	engine	1	none
+1591	LFO 10 Swing	engine	1	none
+1592	Quality 4x Oversampling	engine	1	skin:TUI
+1593	Quality No Smoothing	engine	1	skin:TUI
+1594	Master Stereo Routing	engine	1	skin:TUI
+1595	Master Voice Override	engine	1	skin:TUI
+1596	Osc 4 Env 1	engine	1	none
+1597	Osc 1 Env 1	engine	1	none
+1598	Osc 2 Env 1	engine	1	none
+1599	Osc 3 Env 1	engine	1	none
+1600	Noise Env 1	engine	1	none
+1601	Filter 1 Env 1	engine	1	skin:filter
+1602	Filter 2 Env 1	engine	1	skin:filter
+1603	FX Slot 01 Type	engine	1	none
+1604	FX Slot 01 On	engine	1	none
+1605	FX Slot 01 Rack	engine	1	none
+1606	FX Slot 01 Order	engine	1	none
+1607	FX Slot 01 P01	engine	1	none
+1608	FX Slot 01 P02	engine	1	none
+1609	FX Slot 01 P03	engine	1	none
+1610	FX Slot 01 P04	engine	1	none
+1611	FX Slot 01 P05	engine	1	none
+1612	FX Slot 01 P06	engine	1	none
+1613	FX Slot 01 P07	engine	1	none
+1614	FX Slot 01 P08	engine	1	none
+1615	FX Slot 01 P09	engine	1	none
+1616	FX Slot 01 P10	engine	1	none
+1617	FX Slot 01 P11	engine	1	none
+1618	FX Slot 01 P12	engine	1	none
+1619	FX Slot 01 P13	engine	1	none
+1620	FX Slot 01 P14	engine	1	none
+1621	FX Slot 01 P15	engine	1	none
+1622	FX Slot 01 P16	engine	1	none
+1623	FX Slot 01 P17	engine	1	none
+1624	FX Slot 01 P18	engine	1	none
+1625	FX Slot 01 P19	engine	1	none
+1626	FX Slot 01 P20	engine	1	none
+1627	FX Slot 01 P21	engine	1	none
+1628	FX Slot 01 P22	engine	1	none
+1629	FX Slot 01 P23	engine	1	none
+1630	FX Slot 01 P24	engine	1	none
+1631	FX Slot 02 Type	engine	1	none
+1632	FX Slot 02 On	engine	1	none
+1633	FX Slot 02 Rack	engine	1	none
+1634	FX Slot 02 Order	engine	1	none
+1635	FX Slot 02 P01	engine	1	none
+1636	FX Slot 02 P02	engine	1	none
+1637	FX Slot 02 P03	engine	1	none
+1638	FX Slot 02 P04	engine	1	none
+1639	FX Slot 02 P05	engine	1	none
+1640	FX Slot 02 P06	engine	1	none
+1641	FX Slot 02 P07	engine	1	none
+1642	FX Slot 02 P08	engine	1	none
+1643	FX Slot 02 P09	engine	1	none
+1644	FX Slot 02 P10	engine	1	none
+1645	FX Slot 02 P11	engine	1	none
+1646	FX Slot 02 P12	engine	1	none
+1647	FX Slot 02 P13	engine	1	none
+1648	FX Slot 02 P14	engine	1	none
+1649	FX Slot 02 P15	engine	1	none
+1650	FX Slot 02 P16	engine	1	none
+1651	FX Slot 02 P17	engine	1	none
+1652	FX Slot 02 P18	engine	1	none
+1653	FX Slot 02 P19	engine	1	none
+1654	FX Slot 02 P20	engine	1	none
+1655	FX Slot 02 P21	engine	1	none
+1656	FX Slot 02 P22	engine	1	none
+1657	FX Slot 02 P23	engine	1	none
+1658	FX Slot 02 P24	engine	1	none
+1659	FX Slot 03 Type	engine	1	none
+1660	FX Slot 03 On	engine	1	none
+1661	FX Slot 03 Rack	engine	1	none
+1662	FX Slot 03 Order	engine	1	none
+1663	FX Slot 03 P01	engine	1	none
+1664	FX Slot 03 P02	engine	1	none
+1665	FX Slot 03 P03	engine	1	none
+1666	FX Slot 03 P04	engine	1	none
+1667	FX Slot 03 P05	engine	1	none
+1668	FX Slot 03 P06	engine	1	none
+1669	FX Slot 03 P07	engine	1	none
+1670	FX Slot 03 P08	engine	1	none
+1671	FX Slot 03 P09	engine	1	none
+1672	FX Slot 03 P10	engine	1	none
+1673	FX Slot 03 P11	engine	1	none
+1674	FX Slot 03 P12	engine	1	none
+1675	FX Slot 03 P13	engine	1	none
+1676	FX Slot 03 P14	engine	1	none
+1677	FX Slot 03 P15	engine	1	none
+1678	FX Slot 03 P16	engine	1	none
+1679	FX Slot 03 P17	engine	1	none
+1680	FX Slot 03 P18	engine	1	none
+1681	FX Slot 03 P19	engine	1	none
+1682	FX Slot 03 P20	engine	1	none
+1683	FX Slot 03 P21	engine	1	none
+1684	FX Slot 03 P22	engine	1	none
+1685	FX Slot 03 P23	engine	1	none
+1686	FX Slot 03 P24	engine	1	none
+1687	FX Slot 04 Type	engine	1	none
+1688	FX Slot 04 On	engine	1	none
+1689	FX Slot 04 Rack	engine	1	none
+1690	FX Slot 04 Order	engine	1	none
+1691	FX Slot 04 P01	engine	1	none
+1692	FX Slot 04 P02	engine	1	none
+1693	FX Slot 04 P03	engine	1	none
+1694	FX Slot 04 P04	engine	1	none
+1695	FX Slot 04 P05	engine	1	none
+1696	FX Slot 04 P06	engine	1	none
+1697	FX Slot 04 P07	engine	1	none
+1698	FX Slot 04 P08	engine	1	none
+1699	FX Slot 04 P09	engine	1	none
+1700	FX Slot 04 P10	engine	1	none
+1701	FX Slot 04 P11	engine	1	none
+1702	FX Slot 04 P12	engine	1	none
+1703	FX Slot 04 P13	engine	1	none
+1704	FX Slot 04 P14	engine	1	none
+1705	FX Slot 04 P15	engine	1	none
+1706	FX Slot 04 P16	engine	1	none
+1707	FX Slot 04 P17	engine	1	none
+1708	FX Slot 04 P18	engine	1	none
+1709	FX Slot 04 P19	engine	1	none
+1710	FX Slot 04 P20	engine	1	none
+1711	FX Slot 04 P21	engine	1	none
+1712	FX Slot 04 P22	engine	1	none
+1713	FX Slot 04 P23	engine	1	none
+1714	FX Slot 04 P24	engine	1	none
+1715	FX Slot 05 Type	engine	1	none
+1716	FX Slot 05 On	engine	1	none
+1717	FX Slot 05 Rack	engine	1	none
+1718	FX Slot 05 Order	engine	1	none
+1719	FX Slot 05 P01	engine	1	none
+1720	FX Slot 05 P02	engine	1	none
+1721	FX Slot 05 P03	engine	1	none
+1722	FX Slot 05 P04	engine	1	none
+1723	FX Slot 05 P05	engine	1	none
+1724	FX Slot 05 P06	engine	1	none
+1725	FX Slot 05 P07	engine	1	none
+1726	FX Slot 05 P08	engine	1	none
+1727	FX Slot 05 P09	engine	1	none
+1728	FX Slot 05 P10	engine	1	none
+1729	FX Slot 05 P11	engine	1	none
+1730	FX Slot 05 P12	engine	1	none
+1731	FX Slot 05 P13	engine	1	none
+1732	FX Slot 05 P14	engine	1	none
+1733	FX Slot 05 P15	engine	1	none
+1734	FX Slot 05 P16	engine	1	none
+1735	FX Slot 05 P17	engine	1	none
+1736	FX Slot 05 P18	engine	1	none
+1737	FX Slot 05 P19	engine	1	none
+1738	FX Slot 05 P20	engine	1	none
+1739	FX Slot 05 P21	engine	1	none
+1740	FX Slot 05 P22	engine	1	none
+1741	FX Slot 05 P23	engine	1	none
+1742	FX Slot 05 P24	engine	1	none
+1743	FX Slot 06 Type	engine	1	none
+1744	FX Slot 06 On	engine	1	none
+1745	FX Slot 06 Rack	engine	1	none
+1746	FX Slot 06 Order	engine	1	none
+1747	FX Slot 06 P01	engine	1	none
+1748	FX Slot 06 P02	engine	1	none
+1749	FX Slot 06 P03	engine	1	none
+1750	FX Slot 06 P04	engine	1	none
+1751	FX Slot 06 P05	engine	1	none
+1752	FX Slot 06 P06	engine	1	none
+1753	FX Slot 06 P07	engine	1	none
+1754	FX Slot 06 P08	engine	1	none
+1755	FX Slot 06 P09	engine	1	none
+1756	FX Slot 06 P10	engine	1	none
+1757	FX Slot 06 P11	engine	1	none
+1758	FX Slot 06 P12	engine	1	none
+1759	FX Slot 06 P13	engine	1	none
+1760	FX Slot 06 P14	engine	1	none
+1761	FX Slot 06 P15	engine	1	none
+1762	FX Slot 06 P16	engine	1	none
+1763	FX Slot 06 P17	engine	1	none
+1764	FX Slot 06 P18	engine	1	none
+1765	FX Slot 06 P19	engine	1	none
+1766	FX Slot 06 P20	engine	1	none
+1767	FX Slot 06 P21	engine	1	none
+1768	FX Slot 06 P22	engine	1	none
+1769	FX Slot 06 P23	engine	1	none
+1770	FX Slot 06 P24	engine	1	none
+1771	FX Slot 07 Type	engine	1	none
+1772	FX Slot 07 On	engine	1	none
+1773	FX Slot 07 Rack	engine	1	none
+1774	FX Slot 07 Order	engine	1	none
+1775	FX Slot 07 P01	engine	1	none
+1776	FX Slot 07 P02	engine	1	none
+1777	FX Slot 07 P03	engine	1	none
+1778	FX Slot 07 P04	engine	1	none
+1779	FX Slot 07 P05	engine	1	none
+1780	FX Slot 07 P06	engine	1	none
+1781	FX Slot 07 P07	engine	1	none
+1782	FX Slot 07 P08	engine	1	none
+1783	FX Slot 07 P09	engine	1	none
+1784	FX Slot 07 P10	engine	1	none
+1785	FX Slot 07 P11	engine	1	none
+1786	FX Slot 07 P12	engine	1	none
+1787	FX Slot 07 P13	engine	1	none
+1788	FX Slot 07 P14	engine	1	none
+1789	FX Slot 07 P15	engine	1	none
+1790	FX Slot 07 P16	engine	1	none
+1791	FX Slot 07 P17	engine	1	none
+1792	FX Slot 07 P18	engine	1	none
+1793	FX Slot 07 P19	engine	1	none
+1794	FX Slot 07 P20	engine	1	none
+1795	FX Slot 07 P21	engine	1	none
+1796	FX Slot 07 P22	engine	1	none
+1797	FX Slot 07 P23	engine	1	none
+1798	FX Slot 07 P24	engine	1	none
+1799	FX Slot 08 Type	engine	1	none
+1800	FX Slot 08 On	engine	1	none
+1801	FX Slot 08 Rack	engine	1	none
+1802	FX Slot 08 Order	engine	1	none
+1803	FX Slot 08 P01	engine	1	none
+1804	FX Slot 08 P02	engine	1	none
+1805	FX Slot 08 P03	engine	1	none
+1806	FX Slot 08 P04	engine	1	none
+1807	FX Slot 08 P05	engine	1	none
+1808	FX Slot 08 P06	engine	1	none
+1809	FX Slot 08 P07	engine	1	none
+1810	FX Slot 08 P08	engine	1	none
+1811	FX Slot 08 P09	engine	1	none
+1812	FX Slot 08 P10	engine	1	none
+1813	FX Slot 08 P11	engine	1	none
+1814	FX Slot 08 P12	engine	1	none
+1815	FX Slot 08 P13	engine	1	none
+1816	FX Slot 08 P14	engine	1	none
+1817	FX Slot 08 P15	engine	1	none
+1818	FX Slot 08 P16	engine	1	none
+1819	FX Slot 08 P17	engine	1	none
+1820	FX Slot 08 P18	engine	1	none
+1821	FX Slot 08 P19	engine	1	none
+1822	FX Slot 08 P20	engine	1	none
+1823	FX Slot 08 P21	engine	1	none
+1824	FX Slot 08 P22	engine	1	none
+1825	FX Slot 08 P23	engine	1	none
+1826	FX Slot 08 P24	engine	1	none
+1827	FX Slot 09 Type	engine	1	none
+1828	FX Slot 09 On	engine	1	none
+1829	FX Slot 09 Rack	engine	1	none
+1830	FX Slot 09 Order	engine	1	none
+1831	FX Slot 09 P01	engine	1	none
+1832	FX Slot 09 P02	engine	1	none
+1833	FX Slot 09 P03	engine	1	none
+1834	FX Slot 09 P04	engine	1	none
+1835	FX Slot 09 P05	engine	1	none
+1836	FX Slot 09 P06	engine	1	none
+1837	FX Slot 09 P07	engine	1	none
+1838	FX Slot 09 P08	engine	1	none
+1839	FX Slot 09 P09	engine	1	none
+1840	FX Slot 09 P10	engine	1	none
+1841	FX Slot 09 P11	engine	1	none
+1842	FX Slot 09 P12	engine	1	none
+1843	FX Slot 09 P13	engine	1	none
+1844	FX Slot 09 P14	engine	1	none
+1845	FX Slot 09 P15	engine	1	none
+1846	FX Slot 09 P16	engine	1	none
+1847	FX Slot 09 P17	engine	1	none
+1848	FX Slot 09 P18	engine	1	none
+1849	FX Slot 09 P19	engine	1	none
+1850	FX Slot 09 P20	engine	1	none
+1851	FX Slot 09 P21	engine	1	none
+1852	FX Slot 09 P22	engine	1	none
+1853	FX Slot 09 P23	engine	1	none
+1854	FX Slot 09 P24	engine	1	none
+1855	FX Slot 10 Type	engine	1	none
+1856	FX Slot 10 On	engine	1	none
+1857	FX Slot 10 Rack	engine	1	none
+1858	FX Slot 10 Order	engine	1	none
+1859	FX Slot 10 P01	engine	1	none
+1860	FX Slot 10 P02	engine	1	none
+1861	FX Slot 10 P03	engine	1	none
+1862	FX Slot 10 P04	engine	1	none
+1863	FX Slot 10 P05	engine	1	none
+1864	FX Slot 10 P06	engine	1	none
+1865	FX Slot 10 P07	engine	1	none
+1866	FX Slot 10 P08	engine	1	none
+1867	FX Slot 10 P09	engine	1	none
+1868	FX Slot 10 P10	engine	1	none
+1869	FX Slot 10 P11	engine	1	none
+1870	FX Slot 10 P12	engine	1	none
+1871	FX Slot 10 P13	engine	1	none
+1872	FX Slot 10 P14	engine	1	none
+1873	FX Slot 10 P15	engine	1	none
+1874	FX Slot 10 P16	engine	1	none
+1875	FX Slot 10 P17	engine	1	none
+1876	FX Slot 10 P18	engine	1	none
+1877	FX Slot 10 P19	engine	1	none
+1878	FX Slot 10 P20	engine	1	none
+1879	FX Slot 10 P21	engine	1	none
+1880	FX Slot 10 P22	engine	1	none
+1881	FX Slot 10 P23	engine	1	none
+1882	FX Slot 10 P24	engine	1	none
+1883	FX Slot 11 Type	engine	1	none
+1884	FX Slot 11 On	engine	1	none
+1885	FX Slot 11 Rack	engine	1	none
+1886	FX Slot 11 Order	engine	1	none
+1887	FX Slot 11 P01	engine	1	none
+1888	FX Slot 11 P02	engine	1	none
+1889	FX Slot 11 P03	engine	1	none
+1890	FX Slot 11 P04	engine	1	none
+1891	FX Slot 11 P05	engine	1	none
+1892	FX Slot 11 P06	engine	1	none
+1893	FX Slot 11 P07	engine	1	none
+1894	FX Slot 11 P08	engine	1	none
+1895	FX Slot 11 P09	engine	1	none
+1896	FX Slot 11 P10	engine	1	none
+1897	FX Slot 11 P11	engine	1	none
+1898	FX Slot 11 P12	engine	1	none
+1899	FX Slot 11 P13	engine	1	none
+1900	FX Slot 11 P14	engine	1	none
+1901	FX Slot 11 P15	engine	1	none
+1902	FX Slot 11 P16	engine	1	none
+1903	FX Slot 11 P17	engine	1	none
+1904	FX Slot 11 P18	engine	1	none
+1905	FX Slot 11 P19	engine	1	none
+1906	FX Slot 11 P20	engine	1	none
+1907	FX Slot 11 P21	engine	1	none
+1908	FX Slot 11 P22	engine	1	none
+1909	FX Slot 11 P23	engine	1	none
+1910	FX Slot 11 P24	engine	1	none
+1911	FX Slot 12 Type	engine	1	none
+1912	FX Slot 12 On	engine	1	none
+1913	FX Slot 12 Rack	engine	1	none
+1914	FX Slot 12 Order	engine	1	none
+1915	FX Slot 12 P01	engine	1	none
+1916	FX Slot 12 P02	engine	1	none
+1917	FX Slot 12 P03	engine	1	none
+1918	FX Slot 12 P04	engine	1	none
+1919	FX Slot 12 P05	engine	1	none
+1920	FX Slot 12 P06	engine	1	none
+1921	FX Slot 12 P07	engine	1	none
+1922	FX Slot 12 P08	engine	1	none
+1923	FX Slot 12 P09	engine	1	none
+1924	FX Slot 12 P10	engine	1	none
+1925	FX Slot 12 P11	engine	1	none
+1926	FX Slot 12 P12	engine	1	none
+1927	FX Slot 12 P13	engine	1	none
+1928	FX Slot 12 P14	engine	1	none
+1929	FX Slot 12 P15	engine	1	none
+1930	FX Slot 12 P16	engine	1	none
+1931	FX Slot 12 P17	engine	1	none
+1932	FX Slot 12 P18	engine	1	none
+1933	FX Slot 12 P19	engine	1	none
+1934	FX Slot 12 P20	engine	1	none
+1935	FX Slot 12 P21	engine	1	none
+1936	FX Slot 12 P22	engine	1	none
+1937	FX Slot 12 P23	engine	1	none
+1938	FX Slot 12 P24	engine	1	none
+1939	FX Slot 13 Type	engine	1	none
+1940	FX Slot 13 On	engine	1	none
+1941	FX Slot 13 Rack	engine	1	none
+1942	FX Slot 13 Order	engine	1	none
+1943	FX Slot 13 P01	engine	1	none
+1944	FX Slot 13 P02	engine	1	none
+1945	FX Slot 13 P03	engine	1	none
+1946	FX Slot 13 P04	engine	1	none
+1947	FX Slot 13 P05	engine	1	none
+1948	FX Slot 13 P06	engine	1	none
+1949	FX Slot 13 P07	engine	1	none
+1950	FX Slot 13 P08	engine	1	none
+1951	FX Slot 13 P09	engine	1	none
+1952	FX Slot 13 P10	engine	1	none
+1953	FX Slot 13 P11	engine	1	none
+1954	FX Slot 13 P12	engine	1	none
+1955	FX Slot 13 P13	engine	1	none
+1956	FX Slot 13 P14	engine	1	none
+1957	FX Slot 13 P15	engine	1	none
+1958	FX Slot 13 P16	engine	1	none
+1959	FX Slot 13 P17	engine	1	none
+1960	FX Slot 13 P18	engine	1	none
+1961	FX Slot 13 P19	engine	1	none
+1962	FX Slot 13 P20	engine	1	none
+1963	FX Slot 13 P21	engine	1	none
+1964	FX Slot 13 P22	engine	1	none
+1965	FX Slot 13 P23	engine	1	none
+1966	FX Slot 13 P24	engine	1	none
+1967	FX Slot 14 Type	engine	1	none
+1968	FX Slot 14 On	engine	1	none
+1969	FX Slot 14 Rack	engine	1	none
+1970	FX Slot 14 Order	engine	1	none
+1971	FX Slot 14 P01	engine	1	none
+1972	FX Slot 14 P02	engine	1	none
+1973	FX Slot 14 P03	engine	1	none
+1974	FX Slot 14 P04	engine	1	none
+1975	FX Slot 14 P05	engine	1	none
+1976	FX Slot 14 P06	engine	1	none
+1977	FX Slot 14 P07	engine	1	none
+1978	FX Slot 14 P08	engine	1	none
+1979	FX Slot 14 P09	engine	1	none
+1980	FX Slot 14 P10	engine	1	none
+1981	FX Slot 14 P11	engine	1	none
+1982	FX Slot 14 P12	engine	1	none
+1983	FX Slot 14 P13	engine	1	none
+1984	FX Slot 14 P14	engine	1	none
+1985	FX Slot 14 P15	engine	1	none
+1986	FX Slot 14 P16	engine	1	none
+1987	FX Slot 14 P17	engine	1	none
+1988	FX Slot 14 P18	engine	1	none
+1989	FX Slot 14 P19	engine	1	none
+1990	FX Slot 14 P20	engine	1	none
+1991	FX Slot 14 P21	engine	1	none
+1992	FX Slot 14 P22	engine	1	none
+1993	FX Slot 14 P23	engine	1	none
+1994	FX Slot 14 P24	engine	1	none
+1995	FX Slot 15 Type	engine	1	none
+1996	FX Slot 15 On	engine	1	none
+1997	FX Slot 15 Rack	engine	1	none
+1998	FX Slot 15 Order	engine	1	none
+1999	FX Slot 15 P01	engine	1	none
+2000	FX Slot 15 P02	engine	1	none
+2001	FX Slot 15 P03	engine	1	none
+2002	FX Slot 15 P04	engine	1	none
+2003	FX Slot 15 P05	engine	1	none
+2004	FX Slot 15 P06	engine	1	none
+2005	FX Slot 15 P07	engine	1	none
+2006	FX Slot 15 P08	engine	1	none
+2007	FX Slot 15 P09	engine	1	none
+2008	FX Slot 15 P10	engine	1	none
+2009	FX Slot 15 P11	engine	1	none
+2010	FX Slot 15 P12	engine	1	none
+2011	FX Slot 15 P13	engine	1	none
+2012	FX Slot 15 P14	engine	1	none
+2013	FX Slot 15 P15	engine	1	none
+2014	FX Slot 15 P16	engine	1	none
+2015	FX Slot 15 P17	engine	1	none
+2016	FX Slot 15 P18	engine	1	none
+2017	FX Slot 15 P19	engine	1	none
+2018	FX Slot 15 P20	engine	1	none
+2019	FX Slot 15 P21	engine	1	none
+2020	FX Slot 15 P22	engine	1	none
+2021	FX Slot 15 P23	engine	1	none
+2022	FX Slot 15 P24	engine	1	none
+2023	FX Slot 16 Type	engine	1	none
+2024	FX Slot 16 On	engine	1	none
+2025	FX Slot 16 Rack	engine	1	none
+2026	FX Slot 16 Order	engine	1	none
+2027	FX Slot 16 P01	engine	1	none
+2028	FX Slot 16 P02	engine	1	none
+2029	FX Slot 16 P03	engine	1	none
+2030	FX Slot 16 P04	engine	1	none
+2031	FX Slot 16 P05	engine	1	none
+2032	FX Slot 16 P06	engine	1	none
+2033	FX Slot 16 P07	engine	1	none
+2034	FX Slot 16 P08	engine	1	none
+2035	FX Slot 16 P09	engine	1	none
+2036	FX Slot 16 P10	engine	1	none
+2037	FX Slot 16 P11	engine	1	none
+2038	FX Slot 16 P12	engine	1	none
+2039	FX Slot 16 P13	engine	1	none
+2040	FX Slot 16 P14	engine	1	none
+2041	FX Slot 16 P15	engine	1	none
+2042	FX Slot 16 P16	engine	1	none
+2043	FX Slot 16 P17	engine	1	none
+2044	FX Slot 16 P18	engine	1	none
+2045	FX Slot 16 P19	engine	1	none
+2046	FX Slot 16 P20	engine	1	none
+2047	FX Slot 16 P21	engine	1	none
+2048	FX Slot 16 P22	engine	1	none
+2049	FX Slot 16 P23	engine	1	none
+2050	FX Slot 16 P24	engine	1	none
+2051	Sub Phase	engine	1	none
+2052	Sub Phase Contiguous	engine	1	none
+2053	Noise Stereo	engine	1	none
+2054	Noise Filter	engine	1	none
+2055	Noise Type	engine	1	none
+2056	Noise Bounce	engine	1	none
+2057	MPE XYZ to Macros	engine	1	skin:TUI
+2058	MPE Y to Mod Wheel	engine	1	skin:TUI
+2059	MPE Pitch Bend also to X	engine	1	skin:TUI
+2060	MPE Y Bi-directional	engine	1	skin:TUI
+2061	Delay Offset Left	engine	1	none
+2062	Reverb Feedback	engine	1	none
+2063	Voice Control Sequence Length	engine	1	skin:TUI
+2064	Voice Control Step 1 Pan	engine	1	skin:TUI
+2065	Voice Control Step 1 Detune	engine	1	skin:TUI
+2066	Voice Control Step 1 Cutoff	engine	1	skin:TUI
+2067	Voice Control Step 1 Env Time	engine	1	skin:TUI
+2068	Voice Control Step 1 Mod 1	engine	1	skin:TUI
+2069	Voice Control Step 1 Mod 2	engine	1	skin:TUI
+2070	Voice Control Step 2 Pan	engine	1	skin:TUI
+2071	Voice Control Step 2 Detune	engine	1	skin:TUI
+2072	Voice Control Step 2 Cutoff	engine	1	skin:TUI
+2073	Voice Control Step 2 Env Time	engine	1	skin:TUI
+2074	Voice Control Step 2 Mod 1	engine	1	skin:TUI
+2075	Voice Control Step 2 Mod 2	engine	1	skin:TUI
+2076	Voice Control Step 3 Pan	engine	1	skin:TUI
+2077	Voice Control Step 3 Detune	engine	1	skin:TUI
+2078	Voice Control Step 3 Cutoff	engine	1	skin:TUI
+2079	Voice Control Step 3 Env Time	engine	1	skin:TUI
+2080	Voice Control Step 3 Mod 1	engine	1	skin:TUI
+2081	Voice Control Step 3 Mod 2	engine	1	skin:TUI
+2082	Voice Control Step 4 Pan	engine	1	skin:TUI
+2083	Voice Control Step 4 Detune	engine	1	skin:TUI
+2084	Voice Control Step 4 Cutoff	engine	1	skin:TUI
+2085	Voice Control Step 4 Env Time	engine	1	skin:TUI
+2086	Voice Control Step 4 Mod 1	engine	1	skin:TUI
+2087	Voice Control Step 4 Mod 2	engine	1	skin:TUI
+2088	Voice Control Step 5 Pan	engine	1	skin:TUI
+2089	Voice Control Step 5 Detune	engine	1	skin:TUI
+2090	Voice Control Step 5 Cutoff	engine	1	skin:TUI
+2091	Voice Control Step 5 Env Time	engine	1	skin:TUI
+2092	Voice Control Step 5 Mod 1	engine	1	skin:TUI
+2093	Voice Control Step 5 Mod 2	engine	1	skin:TUI
+2094	Voice Control Step 6 Pan	engine	1	skin:TUI
+2095	Voice Control Step 6 Detune	engine	1	skin:TUI
+2096	Voice Control Step 6 Cutoff	engine	1	skin:TUI
+2097	Voice Control Step 6 Env Time	engine	1	skin:TUI
+2098	Voice Control Step 6 Mod 1	engine	1	skin:TUI
+2099	Voice Control Step 6 Mod 2	engine	1	skin:TUI
+2100	Voice Control Step 7 Pan	engine	1	skin:TUI
+2101	Voice Control Step 7 Detune	engine	1	skin:TUI
+2102	Voice Control Step 7 Cutoff	engine	1	skin:TUI
+2103	Voice Control Step 7 Env Time	engine	1	skin:TUI
+2104	Voice Control Step 7 Mod 1	engine	1	skin:TUI
+2105	Voice Control Step 7 Mod 2	engine	1	skin:TUI
+2106	Voice Control Step 8 Pan	engine	1	skin:TUI
+2107	Voice Control Step 8 Detune	engine	1	skin:TUI
+2108	Voice Control Step 8 Cutoff	engine	1	skin:TUI
+2109	Voice Control Step 8 Env Time	engine	1	skin:TUI
+2110	Voice Control Step 8 Mod 1	engine	1	skin:TUI
+2111	Voice Control Step 8 Mod 2	engine	1	skin:TUI
+2112	Voice Control Random Pan	engine	1	skin:TUI
+2113	Voice Control Random Detune	engine	1	skin:TUI
+2114	Voice Control Random Cutoff	engine	1	skin:TUI
+2115	Voice Control Random Env Time	engine	1	skin:TUI
+2116	Voice Control Random Detune x10	engine	1	skin:TUI
+2117	Voice Control Env Time Scaling	engine	1	skin:TUI
+2118	Voice Control LFO Time Scaling	engine	1	skin:TUI
+2119	Voice Control LFO Scaling Mode	engine	1	skin:TUI
+2120	Voice Control Applies to Osc A	engine	1	skin:TUI
+2121	Voice Control Applies to Osc B	engine	1	skin:TUI
+2122	Voice Control Applies to Osc C	engine	1	skin:TUI
+2123	Voice Control Applies to Noise	engine	1	skin:TUI
+2124	Voice Control Applies to Osc D	engine	1	skin:TUI
+2125	Osc 1 Ratio Source	engine	1	none
+2126	Osc 1 Smooth Interpolation	engine	1	none
+2127	Osc 1 Sample Slice Select	engine	1	none
+2128	Osc 2 Ratio Source	engine	1	none
+2129	Osc 2 Smooth Interpolation	engine	1	none
+2130	Osc 2 Sample Slice Select	engine	1	none
+2131	Osc 3 Ratio Source	engine	1	none
+2132	Osc 3 Smooth Interpolation	engine	1	none
+2133	Osc 3 Sample Slice Select	engine	1	none
+2134	Osc 1 Grain Window Amount	engine	1	none
+2135	Osc 1 Grain Window Skew	engine	1	none
+2136	Osc 1 Grain Window Shape	engine	1	none
+2137	Osc 1 Grain Density Mode	engine	1	none
+2138	Osc 1 Grain Density	engine	1	none
+2139	Osc 1 Grain Density Division	engine	1	none
+2140	Osc 1 Grain Density Grains	engine	1	none
+2141	Osc 1 Grain Length Mode	engine	1	none
+2142	Osc 1 Grain Length	engine	1	none
+2143	Osc 1 Grain Length Division	engine	1	none
+2144	Osc 1 Grain Length Percent	engine	1	none
+2145	Osc 1 Grain Jump Start	engine	1	none
+2146	Osc 1 Grain Max Grains	engine	1	none
+2147	Osc 1 Grain Loop Grains	engine	1	none
+2148	Osc 1 Grain Manual Position	engine	1	none
+2149	Osc 1 Grain Position	engine	1	none
+2150	Osc 1 Grain Scan Key Track	engine	1	none
+2151	Osc 1 Grain Random Offset	engine	1	none
+2152	Osc 1 Grain Random Direction	engine	1	none
+2153	Osc 1 Grain Reverse Grains	engine	1	none
+2154	Osc 1 Grain Random Pitch	engine	1	none
+2155	Osc 1 Grain Random Length	engine	1	none
+2156	Osc 1 Grain Random Pan	engine	1	none
+2157	Osc 1 Grain Random Level	engine	1	none
+2158	Osc 1 Grain Random Window	engine	1	none
+2159	Osc 1 Grain Random Skew	engine	1	none
+2160	Osc 1 Grain Random Warp	engine	1	none
+2161	Osc 1 Grain Random Warp 2	engine	1	none
+2162	Osc 1 Grain Spawn Pattern	engine	1	none
+2163	Osc 1 Grain Y Axis	engine	1	none
+2164	Osc 1 Grain Y Position	engine	1	none
+2165	Osc 2 Grain Window Amount	engine	1	none
+2166	Osc 2 Grain Window Skew	engine	1	none
+2167	Osc 2 Grain Window Shape	engine	1	none
+2168	Osc 2 Grain Density Mode	engine	1	none
+2169	Osc 2 Grain Density	engine	1	none
+2170	Osc 2 Grain Density Division	engine	1	none
+2171	Osc 2 Grain Density Grains	engine	1	none
+2172	Osc 2 Grain Length Mode	engine	1	none
+2173	Osc 2 Grain Length	engine	1	none
+2174	Osc 2 Grain Length Division	engine	1	none
+2175	Osc 2 Grain Length Percent	engine	1	none
+2176	Osc 2 Grain Jump Start	engine	1	none
+2177	Osc 2 Grain Max Grains	engine	1	none
+2178	Osc 2 Grain Loop Grains	engine	1	none
+2179	Osc 2 Grain Manual Position	engine	1	none
+2180	Osc 2 Grain Position	engine	1	none
+2181	Osc 2 Grain Scan Key Track	engine	1	none
+2182	Osc 2 Grain Random Offset	engine	1	none
+2183	Osc 2 Grain Random Direction	engine	1	none
+2184	Osc 2 Grain Reverse Grains	engine	1	none
+2185	Osc 2 Grain Random Pitch	engine	1	none
+2186	Osc 2 Grain Random Length	engine	1	none
+2187	Osc 2 Grain Random Pan	engine	1	none
+2188	Osc 2 Grain Random Level	engine	1	none
+2189	Osc 2 Grain Random Window	engine	1	none
+2190	Osc 2 Grain Random Skew	engine	1	none
+2191	Osc 2 Grain Random Warp	engine	1	none
+2192	Osc 2 Grain Random Warp 2	engine	1	none
+2193	Osc 2 Grain Spawn Pattern	engine	1	none
+2194	Osc 2 Grain Y Axis	engine	1	none
+2195	Osc 2 Grain Y Position	engine	1	none
+2196	Osc 3 Grain Window Amount	engine	1	none
+2197	Osc 3 Grain Window Skew	engine	1	none
+2198	Osc 3 Grain Window Shape	engine	1	none
+2199	Osc 3 Grain Density Mode	engine	1	none
+2200	Osc 3 Grain Density	engine	1	none
+2201	Osc 3 Grain Density Division	engine	1	none
+2202	Osc 3 Grain Density Grains	engine	1	none
+2203	Osc 3 Grain Length Mode	engine	1	none
+2204	Osc 3 Grain Length	engine	1	none
+2205	Osc 3 Grain Length Division	engine	1	none
+2206	Osc 3 Grain Length Percent	engine	1	none
+2207	Osc 3 Grain Jump Start	engine	1	none
+2208	Osc 3 Grain Max Grains	engine	1	none
+2209	Osc 3 Grain Loop Grains	engine	1	none
+2210	Osc 3 Grain Manual Position	engine	1	none
+2211	Osc 3 Grain Position	engine	1	none
+2212	Osc 3 Grain Scan Key Track	engine	1	none
+2213	Osc 3 Grain Random Offset	engine	1	none
+2214	Osc 3 Grain Random Direction	engine	1	none
+2215	Osc 3 Grain Reverse Grains	engine	1	none
+2216	Osc 3 Grain Random Pitch	engine	1	none
+2217	Osc 3 Grain Random Length	engine	1	none
+2218	Osc 3 Grain Random Pan	engine	1	none
+2219	Osc 3 Grain Random Level	engine	1	none
+2220	Osc 3 Grain Random Window	engine	1	none
+2221	Osc 3 Grain Random Skew	engine	1	none
+2222	Osc 3 Grain Random Warp	engine	1	none
+2223	Osc 3 Grain Random Warp 2	engine	1	none
+2224	Osc 3 Grain Spawn Pattern	engine	1	none
+2225	Osc 3 Grain Y Axis	engine	1	none
+2226	Osc 3 Grain Y Position	engine	1	none
+2227	Osc 1 Spectral Freq Lo	engine	1	none
+2228	Osc 1 Spectral Freq Hi	engine	1	none
+2229	Osc 1 Spec Smooth Band Edges	engine	1	none
+2230	Osc 1 Spectral Band After Warp	engine	1	none
+2231	Osc 1 Spectral Filter Cut	engine	1	none
+2232	Osc 1 Spectral Filter Mix	engine	1	none
+2233	Osc 1 Spectral Frequency Shift	engine	1	none
+2234	Osc 1 Spectral Manual Position	engine	1	none
+2235	Osc 1 Spectral Position	engine	1	none
+2236	Osc 1 Spectral Scan Key Track	engine	1	none
+2237	Osc 1 Spectral Phase Lock	engine	1	none
+2238	Osc 1 Spectral Transients	engine	1	none
+2239	Osc 1 Spectral Y Axis	engine	1	none
+2240	Osc 1 Spectral Y Position	engine	1	none
+2241	Osc 2 Spectral Freq Lo	engine	1	none
+2242	Osc 2 Spectral Freq Hi	engine	1	none
+2243	Osc 2 Spec Smooth Band Edges	engine	1	none
+2244	Osc 2 Spectral Band After Warp	engine	1	none
+2245	Osc 2 Spectral Filter Cut	engine	1	none
+2246	Osc 2 Spectral Filter Mix	engine	1	none
+2247	Osc 2 Spectral Frequency Shift	engine	1	none
+2248	Osc 2 Spectral Manual Position	engine	1	none
+2249	Osc 2 Spectral Position	engine	1	none
+2250	Osc 2 Spectral Scan Key Track	engine	1	none
+2251	Osc 2 Spectral Phase Lock	engine	1	none
+2252	Osc 2 Spectral Transients	engine	1	none
+2253	Osc 2 Spectral Y Axis	engine	1	none
+2254	Osc 2 Spectral Y Position	engine	1	none
+2255	Osc 3 Spectral Freq Lo	engine	1	none
+2256	Osc 3 Spectral Freq Hi	engine	1	none
+2257	Osc 3 Spec Smooth Band Edges	engine	1	none
+2258	Osc 3 Spectral Band After Warp	engine	1	none
+2259	Osc 3 Spectral Filter Cut	engine	1	none
+2260	Osc 3 Spectral Filter Mix	engine	1	none
+2261	Osc 3 Spectral Frequency Shift	engine	1	none
+2262	Osc 3 Spectral Manual Position	engine	1	none
+2263	Osc 3 Spectral Position	engine	1	none
+2264	Osc 3 Spectral Scan Key Track	engine	1	none
+2265	Osc 3 Spectral Phase Lock	engine	1	none
+2266	Osc 3 Spectral Transients	engine	1	none
+2267	Osc 3 Spectral Y Axis	engine	1	none
+2268	Osc 3 Spectral Y Position	engine	1	none
+2269	Osc 1 Multi Envelope Override	engine	1	none
+2270	Osc 1 Multisample Delay	engine	1	none
+2271	Osc 1 Multisample Attack	engine	1	none
+2272	Osc 1 Multisample Hold	engine	1	none
+2273	Osc 1 Multisample Decay	engine	1	none
+2274	Osc 1 Multisample Sustain	engine	1	none
+2275	Osc 1 Multisample Release	engine	1	none
+2276	Osc 1 Multi Velocity Tracking	engine	1	none
+2277	Osc 1 Multi Velocity Override	engine	1	none
+2278	Osc 1 Multisample Timbre	engine	1	none
+2279	Osc 2 Multi Envelope Override	engine	1	none
+2280	Osc 2 Multisample Delay	engine	1	none
+2281	Osc 2 Multisample Attack	engine	1	none
+2282	Osc 2 Multisample Hold	engine	1	none
+2283	Osc 2 Multisample Decay	engine	1	none
+2284	Osc 2 Multisample Sustain	engine	1	none
+2285	Osc 2 Multisample Release	engine	1	none
+2286	Osc 2 Multi Velocity Tracking	engine	1	none
+2287	Osc 2 Multi Velocity Override	engine	1	none
+2288	Osc 2 Multisample Timbre	engine	1	none
+2289	Osc 3 Multi Envelope Override	engine	1	none
+2290	Osc 3 Multisample Delay	engine	1	none
+2291	Osc 3 Multisample Attack	engine	1	none
+2292	Osc 3 Multisample Hold	engine	1	none
+2293	Osc 3 Multisample Decay	engine	1	none
+2294	Osc 3 Multisample Sustain	engine	1	none
+2295	Osc 3 Multisample Release	engine	1	none
+2296	Osc 3 Multi Velocity Tracking	engine	1	none
+2297	Osc 3 Multi Velocity Override	engine	1	none
+2298	Osc 3 Multisample Timbre	engine	1	none
+2299	Mod 01 Rise	engine	1	none
+2300	Mod 01 Fall	engine	1	none
+2301	Mod 01 Delay	engine	1	none
+2302	Mod 01 Delay (Beats)	engine	1	none
+2303	Mod 01 Delay Tempo Sync	engine	1	none
+2304	Mod 02 Rise	engine	1	none
+2305	Mod 02 Fall	engine	1	none
+2306	Mod 02 Delay	engine	1	none
+2307	Mod 02 Delay (Beats)	engine	1	none
+2308	Mod 02 Delay Tempo Sync	engine	1	none
+2309	Mod 03 Rise	engine	1	none
+2310	Mod 03 Fall	engine	1	none
+2311	Mod 03 Delay	engine	1	none
+2312	Mod 03 Delay (Beats)	engine	1	none
+2313	Mod 03 Delay Tempo Sync	engine	1	none
+2314	Mod 04 Rise	engine	1	none
+2315	Mod 04 Fall	engine	1	none
+2316	Mod 04 Delay	engine	1	none
+2317	Mod 04 Delay (Beats)	engine	1	none
+2318	Mod 04 Delay Tempo Sync	engine	1	none
+2319	Mod 05 Rise	engine	1	none
+2320	Mod 05 Fall	engine	1	none
+2321	Mod 05 Delay	engine	1	none
+2322	Mod 05 Delay (Beats)	engine	1	none
+2323	Mod 05 Delay Tempo Sync	engine	1	none
+2324	Mod 06 Rise	engine	1	none
+2325	Mod 06 Fall	engine	1	none
+2326	Mod 06 Delay	engine	1	none
+2327	Mod 06 Delay (Beats)	engine	1	none
+2328	Mod 06 Delay Tempo Sync	engine	1	none
+2329	Mod 07 Rise	engine	1	none
+2330	Mod 07 Fall	engine	1	none
+2331	Mod 07 Delay	engine	1	none
+2332	Mod 07 Delay (Beats)	engine	1	none
+2333	Mod 07 Delay Tempo Sync	engine	1	none
+2334	Mod 08 Rise	engine	1	none
+2335	Mod 08 Fall	engine	1	none
+2336	Mod 08 Delay	engine	1	none
+2337	Mod 08 Delay (Beats)	engine	1	none
+2338	Mod 08 Delay Tempo Sync	engine	1	none
+2339	Mod 09 Rise	engine	1	none
+2340	Mod 09 Fall	engine	1	none
+2341	Mod 09 Delay	engine	1	none
+2342	Mod 09 Delay (Beats)	engine	1	none
+2343	Mod 09 Delay Tempo Sync	engine	1	none
+2344	Mod 10 Rise	engine	1	none
+2345	Mod 10 Fall	engine	1	none
+2346	Mod 10 Delay	engine	1	none
+2347	Mod 10 Delay (Beats)	engine	1	none
+2348	Mod 10 Delay Tempo Sync	engine	1	none
+2349	Mod 11 Rise	engine	1	none
+2350	Mod 11 Fall	engine	1	none
+2351	Mod 11 Delay	engine	1	none
+2352	Mod 11 Delay (Beats)	engine	1	none
+2353	Mod 11 Delay Tempo Sync	engine	1	none
+2354	Mod 12 Rise	engine	1	none
+2355	Mod 12 Fall	engine	1	none
+2356	Mod 12 Delay	engine	1	none
+2357	Mod 12 Delay (Beats)	engine	1	none
+2358	Mod 12 Delay Tempo Sync	engine	1	none
+2359	Mod 13 Rise	engine	1	none
+2360	Mod 13 Fall	engine	1	none
+2361	Mod 13 Delay	engine	1	none
+2362	Mod 13 Delay (Beats)	engine	1	none
+2363	Mod 13 Delay Tempo Sync	engine	1	none
+2364	Mod 14 Rise	engine	1	none
+2365	Mod 14 Fall	engine	1	none
+2366	Mod 14 Delay	engine	1	none
+2367	Mod 14 Delay (Beats)	engine	1	none
+2368	Mod 14 Delay Tempo Sync	engine	1	none
+2369	Mod 15 Rise	engine	1	none
+2370	Mod 15 Fall	engine	1	none
+2371	Mod 15 Delay	engine	1	none
+2372	Mod 15 Delay (Beats)	engine	1	none
+2373	Mod 15 Delay Tempo Sync	engine	1	none
+2374	Mod 16 Rise	engine	1	none
+2375	Mod 16 Fall	engine	1	none
+2376	Mod 16 Delay	engine	1	none
+2377	Mod 16 Delay (Beats)	engine	1	none
+2378	Mod 16 Delay Tempo Sync	engine	1	none
+2379	Mod 17 Rise	engine	1	none
+2380	Mod 17 Fall	engine	1	none
+2381	Mod 17 Delay	engine	1	none
+2382	Mod 17 Delay (Beats)	engine	1	none
+2383	Mod 17 Delay Tempo Sync	engine	1	none
+2384	Mod 18 Rise	engine	1	none
+2385	Mod 18 Fall	engine	1	none
+2386	Mod 18 Delay	engine	1	none
+2387	Mod 18 Delay (Beats)	engine	1	none
+2388	Mod 18 Delay Tempo Sync	engine	1	none
+2389	Mod 19 Rise	engine	1	none
+2390	Mod 19 Fall	engine	1	none
+2391	Mod 19 Delay	engine	1	none
+2392	Mod 19 Delay (Beats)	engine	1	none
+2393	Mod 19 Delay Tempo Sync	engine	1	none
+2394	Mod 20 Rise	engine	1	none
+2395	Mod 20 Fall	engine	1	none
+2396	Mod 20 Delay	engine	1	none
+2397	Mod 20 Delay (Beats)	engine	1	none
+2398	Mod 20 Delay Tempo Sync	engine	1	none
+2399	Mod 21 Rise	engine	1	none
+2400	Mod 21 Fall	engine	1	none
+2401	Mod 21 Delay	engine	1	none
+2402	Mod 21 Delay (Beats)	engine	1	none
+2403	Mod 21 Delay Tempo Sync	engine	1	none
+2404	Mod 22 Rise	engine	1	none
+2405	Mod 22 Fall	engine	1	none
+2406	Mod 22 Delay	engine	1	none
+2407	Mod 22 Delay (Beats)	engine	1	none
+2408	Mod 22 Delay Tempo Sync	engine	1	none
+2409	Mod 23 Rise	engine	1	none
+2410	Mod 23 Fall	engine	1	none
+2411	Mod 23 Delay	engine	1	none
+2412	Mod 23 Delay (Beats)	engine	1	none
+2413	Mod 23 Delay Tempo Sync	engine	1	none
+2414	Mod 24 Rise	engine	1	none
+2415	Mod 24 Fall	engine	1	none
+2416	Mod 24 Delay	engine	1	none
+2417	Mod 24 Delay (Beats)	engine	1	none
+2418	Mod 24 Delay Tempo Sync	engine	1	none
+2419	Mod 25 Rise	engine	1	none
+2420	Mod 25 Fall	engine	1	none
+2421	Mod 25 Delay	engine	1	none
+2422	Mod 25 Delay (Beats)	engine	1	none
+2423	Mod 25 Delay Tempo Sync	engine	1	none
+2424	Mod 26 Rise	engine	1	none
+2425	Mod 26 Fall	engine	1	none
+2426	Mod 26 Delay	engine	1	none
+2427	Mod 26 Delay (Beats)	engine	1	none
+2428	Mod 26 Delay Tempo Sync	engine	1	none
+2429	Mod 27 Rise	engine	1	none
+2430	Mod 27 Fall	engine	1	none
+2431	Mod 27 Delay	engine	1	none
+2432	Mod 27 Delay (Beats)	engine	1	none
+2433	Mod 27 Delay Tempo Sync	engine	1	none
+2434	Mod 28 Rise	engine	1	none
+2435	Mod 28 Fall	engine	1	none
+2436	Mod 28 Delay	engine	1	none
+2437	Mod 28 Delay (Beats)	engine	1	none
+2438	Mod 28 Delay Tempo Sync	engine	1	none
+2439	Mod 29 Rise	engine	1	none
+2440	Mod 29 Fall	engine	1	none
+2441	Mod 29 Delay	engine	1	none
+2442	Mod 29 Delay (Beats)	engine	1	none
+2443	Mod 29 Delay Tempo Sync	engine	1	none
+2444	Mod 30 Rise	engine	1	none
+2445	Mod 30 Fall	engine	1	none
+2446	Mod 30 Delay	engine	1	none
+2447	Mod 30 Delay (Beats)	engine	1	none
+2448	Mod 30 Delay Tempo Sync	engine	1	none
+2449	Mod 31 Rise	engine	1	none
+2450	Mod 31 Fall	engine	1	none
+2451	Mod 31 Delay	engine	1	none
+2452	Mod 31 Delay (Beats)	engine	1	none
+2453	Mod 31 Delay Tempo Sync	engine	1	none
+2454	Mod 32 Rise	engine	1	none
+2455	Mod 32 Fall	engine	1	none
+2456	Mod 32 Delay	engine	1	none
+2457	Mod 32 Delay (Beats)	engine	1	none
+2458	Mod 32 Delay Tempo Sync	engine	1	none
+2459	Mod 33 Rise	engine	1	none
+2460	Mod 33 Fall	engine	1	none
+2461	Mod 33 Delay	engine	1	none
+2462	Mod 33 Delay (Beats)	engine	1	none
+2463	Mod 33 Delay Tempo Sync	engine	1	none
+2464	Mod 34 Rise	engine	1	none
+2465	Mod 34 Fall	engine	1	none
+2466	Mod 34 Delay	engine	1	none
+2467	Mod 34 Delay (Beats)	engine	1	none
+2468	Mod 34 Delay Tempo Sync	engine	1	none
+2469	Mod 35 Rise	engine	1	none
+2470	Mod 35 Fall	engine	1	none
+2471	Mod 35 Delay	engine	1	none
+2472	Mod 35 Delay (Beats)	engine	1	none
+2473	Mod 35 Delay Tempo Sync	engine	1	none
+2474	Mod 36 Rise	engine	1	none
+2475	Mod 36 Fall	engine	1	none
+2476	Mod 36 Delay	engine	1	none
+2477	Mod 36 Delay (Beats)	engine	1	none
+2478	Mod 36 Delay Tempo Sync	engine	1	none
+2479	Mod 37 Rise	engine	1	none
+2480	Mod 37 Fall	engine	1	none
+2481	Mod 37 Delay	engine	1	none
+2482	Mod 37 Delay (Beats)	engine	1	none
+2483	Mod 37 Delay Tempo Sync	engine	1	none
+2484	Mod 38 Rise	engine	1	none
+2485	Mod 38 Fall	engine	1	none
+2486	Mod 38 Delay	engine	1	none
+2487	Mod 38 Delay (Beats)	engine	1	none
+2488	Mod 38 Delay Tempo Sync	engine	1	none
+2489	Mod 39 Rise	engine	1	none
+2490	Mod 39 Fall	engine	1	none
+2491	Mod 39 Delay	engine	1	none
+2492	Mod 39 Delay (Beats)	engine	1	none
+2493	Mod 39 Delay Tempo Sync	engine	1	none
+2494	Mod 40 Rise	engine	1	none
+2495	Mod 40 Fall	engine	1	none
+2496	Mod 40 Delay	engine	1	none
+2497	Mod 40 Delay (Beats)	engine	1	none
+2498	Mod 40 Delay Tempo Sync	engine	1	none
+2499	Mod 41 Rise	engine	1	none
+2500	Mod 41 Fall	engine	1	none
+2501	Mod 41 Delay	engine	1	none
+2502	Mod 41 Delay (Beats)	engine	1	none
+2503	Mod 41 Delay Tempo Sync	engine	1	none
+2504	Mod 42 Rise	engine	1	none
+2505	Mod 42 Fall	engine	1	none
+2506	Mod 42 Delay	engine	1	none
+2507	Mod 42 Delay (Beats)	engine	1	none
+2508	Mod 42 Delay Tempo Sync	engine	1	none
+2509	Mod 43 Rise	engine	1	none
+2510	Mod 43 Fall	engine	1	none
+2511	Mod 43 Delay	engine	1	none
+2512	Mod 43 Delay (Beats)	engine	1	none
+2513	Mod 43 Delay Tempo Sync	engine	1	none
+2514	Mod 44 Rise	engine	1	none
+2515	Mod 44 Fall	engine	1	none
+2516	Mod 44 Delay	engine	1	none
+2517	Mod 44 Delay (Beats)	engine	1	none
+2518	Mod 44 Delay Tempo Sync	engine	1	none
+2519	Mod 45 Rise	engine	1	none
+2520	Mod 45 Fall	engine	1	none
+2521	Mod 45 Delay	engine	1	none
+2522	Mod 45 Delay (Beats)	engine	1	none
+2523	Mod 45 Delay Tempo Sync	engine	1	none
+2524	Mod 46 Rise	engine	1	none
+2525	Mod 46 Fall	engine	1	none
+2526	Mod 46 Delay	engine	1	none
+2527	Mod 46 Delay (Beats)	engine	1	none
+2528	Mod 46 Delay Tempo Sync	engine	1	none
+2529	Mod 47 Rise	engine	1	none
+2530	Mod 47 Fall	engine	1	none
+2531	Mod 47 Delay	engine	1	none
+2532	Mod 47 Delay (Beats)	engine	1	none
+2533	Mod 47 Delay Tempo Sync	engine	1	none
+2534	Mod 48 Rise	engine	1	none
+2535	Mod 48 Fall	engine	1	none
+2536	Mod 48 Delay	engine	1	none
+2537	Mod 48 Delay (Beats)	engine	1	none
+2538	Mod 48 Delay Tempo Sync	engine	1	none
+2539	Mod 49 Rise	engine	1	none
+2540	Mod 49 Fall	engine	1	none
+2541	Mod 49 Delay	engine	1	none
+2542	Mod 49 Delay (Beats)	engine	1	none
+2543	Mod 49 Delay Tempo Sync	engine	1	none
+2544	Mod 50 Rise	engine	1	none
+2545	Mod 50 Fall	engine	1	none
+2546	Mod 50 Delay	engine	1	none
+2547	Mod 50 Delay (Beats)	engine	1	none
+2548	Mod 50 Delay Tempo Sync	engine	1	none
+2549	Mod 51 Rise	engine	1	none
+2550	Mod 51 Fall	engine	1	none
+2551	Mod 51 Delay	engine	1	none
+2552	Mod 51 Delay (Beats)	engine	1	none
+2553	Mod 51 Delay Tempo Sync	engine	1	none
+2554	Mod 52 Rise	engine	1	none
+2555	Mod 52 Fall	engine	1	none
+2556	Mod 52 Delay	engine	1	none
+2557	Mod 52 Delay (Beats)	engine	1	none
+2558	Mod 52 Delay Tempo Sync	engine	1	none
+2559	Mod 53 Rise	engine	1	none
+2560	Mod 53 Fall	engine	1	none
+2561	Mod 53 Delay	engine	1	none
+2562	Mod 53 Delay (Beats)	engine	1	none
+2563	Mod 53 Delay Tempo Sync	engine	1	none
+2564	Mod 54 Rise	engine	1	none
+2565	Mod 54 Fall	engine	1	none
+2566	Mod 54 Delay	engine	1	none
+2567	Mod 54 Delay (Beats)	engine	1	none
+2568	Mod 54 Delay Tempo Sync	engine	1	none
+2569	Mod 55 Rise	engine	1	none
+2570	Mod 55 Fall	engine	1	none
+2571	Mod 55 Delay	engine	1	none
+2572	Mod 55 Delay (Beats)	engine	1	none
+2573	Mod 55 Delay Tempo Sync	engine	1	none
+2574	Mod 56 Rise	engine	1	none
+2575	Mod 56 Fall	engine	1	none
+2576	Mod 56 Delay	engine	1	none
+2577	Mod 56 Delay (Beats)	engine	1	none
+2578	Mod 56 Delay Tempo Sync	engine	1	none
+2579	Mod 57 Rise	engine	1	none
+2580	Mod 57 Fall	engine	1	none
+2581	Mod 57 Delay	engine	1	none
+2582	Mod 57 Delay (Beats)	engine	1	none
+2583	Mod 57 Delay Tempo Sync	engine	1	none
+2584	Mod 58 Rise	engine	1	none
+2585	Mod 58 Fall	engine	1	none
+2586	Mod 58 Delay	engine	1	none
+2587	Mod 58 Delay (Beats)	engine	1	none
+2588	Mod 58 Delay Tempo Sync	engine	1	none
+2589	Mod 59 Rise	engine	1	none
+2590	Mod 59 Fall	engine	1	none
+2591	Mod 59 Delay	engine	1	none
+2592	Mod 59 Delay (Beats)	engine	1	none
+2593	Mod 59 Delay Tempo Sync	engine	1	none
+2594	Mod 60 Rise	engine	1	none
+2595	Mod 60 Fall	engine	1	none
+2596	Mod 60 Delay	engine	1	none
+2597	Mod 60 Delay (Beats)	engine	1	none
+2598	Mod 60 Delay Tempo Sync	engine	1	none
+2599	Mod 61 Rise	engine	1	none
+2600	Mod 61 Fall	engine	1	none
+2601	Mod 61 Delay	engine	1	none
+2602	Mod 61 Delay (Beats)	engine	1	none
+2603	Mod 61 Delay Tempo Sync	engine	1	none
+2604	Mod 62 Rise	engine	1	none
+2605	Mod 62 Fall	engine	1	none
+2606	Mod 62 Delay	engine	1	none
+2607	Mod 62 Delay (Beats)	engine	1	none
+2608	Mod 62 Delay Tempo Sync	engine	1	none
+2609	Mod 63 Rise	engine	1	none
+2610	Mod 63 Fall	engine	1	none
+2611	Mod 63 Delay	engine	1	none
+2612	Mod 63 Delay (Beats)	engine	1	none
+2613	Mod 63 Delay Tempo Sync	engine	1	none
+2614	Mod 64 Rise	engine	1	none
+2615	Mod 64 Fall	engine	1	none
+2616	Mod 64 Delay	engine	1	none
+2617	Mod 64 Delay (Beats)	engine	1	none
+2618	Mod 64 Delay Tempo Sync	engine	1	none
+2619	Osc 1 Spectral Filter From WT	engine	1	none
+2620	Osc 1 Spectral Filter Wavetable	engine	1	none
+2621	Osc 1 Spectral Filter WT Frame	engine	1	none
+2622	Osc 2 Spectral Filter From WT	engine	1	none
+2623	Osc 2 Spectral Filter Wavetable	engine	1	none
+2624	Osc 2 Spectral Filter WT Frame	engine	1	none
+2625	Osc 3 Spectral Filter From WT	engine	1	none
+2626	Osc 3 Spectral Filter Wavetable	engine	1	none
+2627	Osc 3 Spectral Filter WT Frame	engine	1	none
+2628	Osc 1 Unison Law	engine	1	none
+2629	Osc 2 Unison Law	engine	1	none
+2630	Osc 3 Unison Law	engine	1	none
+2631	EQ Mid 2 Mode	engine	1	none
+2632	EQ Mid 2 Cutoff	engine	1	none
+2633	EQ Mid 2 Gain	engine	1	none
+2634	EQ Mid 2 Resonance	engine	1	none
+2635	EQ Law	engine	1	none
+2636	Convolve Law	engine	1	none
+2637	LFO 1 Cursor	live	0	none
+2638	LFO 2 Cursor	live	0	none
+2639	LFO 3 Cursor	live	0	none
+2640	LFO 4 Cursor	live	0	none
+2641	Pad Pressure	pad	1	skin:TUI;plugin:pad
+2642	Pad Pressure Amount	pad	1	skin:TUI;plugin:pad
+2643	Overlay Instance	overlay	0	skin:TUI;plugin:overlay
+2644	Play Osc	play	0	skin:TUI;plugin:play
+2645	Play Env	play	0	skin:TUI;plugin:play
+2646	Play LFO	play	0	skin:TUI;plugin:play
+2647	Play Osc WT Pos	play	0	plugin:play
+2648	Play Osc Unison	play	0	plugin:play
+2649	Play Osc Detune	play	0	plugin:play
+2650	Play Osc Blend	play	0	plugin:play
+2651	Play Osc Phase	play	0	plugin:play
+2652	Play Osc Rand Phase	play	0	plugin:play
+2653	Play Osc Pan	play	0	plugin:play
+2654	Play Osc Level	play	0	plugin:play
+2655	Play Env Attack	play	0	skin:TUI;plugin:play
+2656	Play Env Hold	play	0	plugin:play
+2657	Play Env Decay	play	0	skin:TUI;plugin:play
+2658	Play Env Sustain	play	0	skin:TUI;plugin:play
+2659	Play Env Release	play	0	skin:TUI;plugin:play
+2660	Play Env Atk Curve	play	0	plugin:play
+2661	Play Env Dec Curve	play	0	plugin:play
+2662	Play Env Rel Curve	play	0	plugin:play
+2663	Play LFO Rate	play	0	plugin:play
+2664	Play LFO Rise	play	0	skin:TUI;plugin:play
+2665	Play LFO Delay	play	0	plugin:play
+2666	Play LFO Smooth	play	0	skin:TUI;plugin:play
+2667	Play LFO Smooth On	play	0	skin:TUI;plugin:play
+2668	Play LFO Sync	play	0	plugin:play
+2669	Play LFO Trigger	play	0	plugin:play
+2670	Play LFO Division	play	0	plugin:play
+2671	Q 1	q	0	qlinks;plugin:q
+2672	Q 2	q	0	qlinks;plugin:q
+2673	Q 3	q	0	qlinks;plugin:q
+2674	Q 4	q	0	qlinks;plugin:q
+2675	Q 5	q	0	qlinks;plugin:q
+2676	Q 6	q	0	qlinks;plugin:q
+2677	Q 7	q	0	qlinks;plugin:q
+2678	Q 8	q	0	qlinks;plugin:q
+2679	Q 9	q	0	qlinks;plugin:q
+2680	Q 10	q	0	qlinks;plugin:q
+2681	Q 11	q	0	qlinks;plugin:q
+2682	Q 12	q	0	qlinks;plugin:q
+2683	Q 13	q	0	qlinks;plugin:q
+2684	Q 14	q	0	qlinks;plugin:q
+2685	Q 15	q	0	qlinks;plugin:q
+2686	Q 16	q	0	qlinks;plugin:q
+2687	Mixer Peak 1	native	0	plugin-code:kMixerPeakBase
+2688	Mixer Peak 2	native	0	plugin-code:kMixerPeakBase
+2689	Mixer Peak 3	native	0	plugin-code:kTextGates
+2690	Mixer Peak 4	native	0	plugin-code:kVoiceSequenceCount
+2691	Mixer Peak 5	native	0	plugin-code:kFxChoices
+2692	Mixer Peak 6	native	0	plugin-code:kOscDetailExtraMenuCount
+2693	Mixer Peak 7	native	0	plugin-code:kMixerStereoFields
+2694	Mixer Peak 8	native	0	plugin-code:kMixerStereoFields
+2695	Mixer Peak 9	native	0	plugin-code:kPlayEnvLfoHandles
+2696	Mixer Peak 10	native	0	plugin-code:kPlayEnvLfoHandles
+2697	Mixer Hold 1	native	0	plugin-code:kMixerStrips
+2698	Mixer Hold 2	native	0	plugin-code:kTextEditContexts
+2699	Mixer Hold 3	native	0	plugin-code:kTextEditContexts
+2700	Mixer Hold 4	native	0	plugin-code:kNoteMaskHandles
+2701	Mixer Hold 5	native	0	plugin-code:kNoteMaskHandles
+2702	Mixer Hold 6	native	0	plugin-code:kPlayListLastCode
+2703	Mixer Hold 7	native	0	plugin-code:kFxCells
+2704	Mixer Hold 8	native	0	plugin-code:kLfoDetailHandles
+2705	Mixer Hold 9	native	0	plugin-code:kLfoDetailHandles
+2706	Mixer Hold 10	native	0	plugin-code:kLfoDetailHandles
+2707	FX Cell 1	native	0	skin:fx;plugin-code:kFxValueBase
+2708	FX Cell 2	native	0	skin:fx;plugin-code:kFxValueBase
+2709	FX Cell 3	native	0	skin:fx;plugin-code:kFxValueBase
+2710	FX Cell 4	native	0	skin:fx;plugin-code:kFxValueBase
+2711	FX Cell 5	native	0	skin:fx;plugin-code:kFxValueBase
+2712	FX Cell 6	native	0	skin:fx;plugin-code:kFxValueBase
+2713	FX Cell 7	native	0	skin:fx;plugin-code:kFxValueBase
+2714	FX Cell 8	native	0	skin:fx;plugin-code:kFxStyleModels
+2715	FX Cell 9	native	0	skin:fx;plugin-code:kFxStyleModels
+2716	FX Cell 10	native	0	skin:fx;plugin-code:kFxStyleModels
+2717	FX Cell 11	native	0	plugin-code:kFxStyleModels
+2718	FX Cell 12	native	0	plugin-code:kPlayOscHandles
+2719	FX Cell 13	native	0	plugin-code:kPlayOscHandles
+2720	FX Cell 14	native	0	plugin-code:kPlayOscHandles
+2721	FX Cell 15	native	0	plugin-code:kPlayOscHandles
+2722	FX Cell 16	native	0	plugin-code:kModTargetsHandles
+2723	FX Cell Kind 1	native	0	skin:fx;plugin-code:kFxKindBase
+2724	FX Cell Kind 2	native	0	skin:fx;plugin-code:kFxKindBase
+2725	FX Cell Kind 3	native	0	skin:fx;plugin-code:kFxKindBase
+2726	FX Cell Kind 4	native	0	skin:fx;plugin-code:kFxKindBase
+2727	FX Cell Kind 5	native	0	skin:fx;plugin-code:kFxKindBase
+2728	FX Cell Kind 6	native	0	skin:fx;plugin-code:kFxKindBase
+2729	FX Cell Kind 7	native	0	skin:fx;plugin-code:kFxKindBase
+2730	FX Cell Kind 8	native	0	skin:fx;plugin-code:kFxKindBase
+2731	FX Cell Kind 9	native	0	skin:fx;plugin-code:kLfoPickHandles
+2732	FX Cell Kind 10	native	0	skin:fx;plugin-code:kLfoPickHandles
+2733	FX Cell Kind 11	native	0	plugin-code:kLfoPickHandles
+2734	FX Cell Kind 12	native	0	plugin-code:kLfoPickHandles
+2735	FX Cell Kind 13	native	0	plugin-code:kFxDomains
+2736	FX Cell Kind 14	native	0	plugin-code:kFxDomains
+2737	FX Cell Kind 15	native	0	none
+2738	FX Cell Kind 16	native	0	plugin-code:kFxKindLast
+2739	FX Cell Layout	native	0	plugin-code:kFxLayout
+2740	FX Domain 0	native	0	skin:TUI,filter;plugin-code:kFxDomainBase
+2741	FX Domain 1	native	0	skin:TUI;plugin-code:kFxChainHandles
+2742	FX Domain 2	native	0	skin:TUI;plugin-code:kFxChainHandles
+2743	FX Domain 3	native	0	skin:TUI;plugin-code:kFxChainHandles
+2744	FX Domain 4	native	0	skin:TUI;plugin-code:kFxChainHandles
+2745	FX Domain 5	native	0	skin:TUI;plugin-code:kFxChainHandles
+2746	FX Domain 6	native	0	skin:TUI;plugin-code:kFxChainHandles
+2747	FX Domain 7	native	0	skin:TUI;plugin-code:kFxChainHandles
+2748	FX Domain 8	native	0	skin:TUI;plugin-code:kFxChainHandles
+2749	FX Domain 9	native	0	skin:TUI;plugin-code:kFxChainHandles
+2750	FX Domain 10	native	0	skin:TUI;plugin-code:kFxChainHandles
+2751	FX Domain 11	native	0	skin:TUI;plugin-code:kFxChainHandles
+2752	FX Domain 12	native	0	skin:TUI;plugin-code:kFxChainHandles
+2753	FX Domain 13	native	0	skin:TUI;plugin-code:kFxChainHandles
+2754	FX Domain 14	native	0	skin:TUI;plugin-code:kFxChainHandles
+2755	FX Domain 15	native	0	skin:TUI;plugin-code:kFxChainHandles
+2756	FX Domain 16	native	0	skin:TUI;plugin-code:kFxChainHandles
+2757	FX Domain 17	native	0	skin:TUI;plugin-code:kFxChainHandles
+2758	FX Domain 18	native	0	skin:TUI;plugin-code:kFxChainHandles
+2759	FX Domain 19	native	0	skin:TUI;plugin-code:kFxChainHandles
+2760	FX Domain 20	native	0	skin:TUI;plugin-code:kFxChainHandles
+2761	FX Domain 21	native	0	skin:TUI,filter;plugin-code:kFxChainHandles
+2762	FX Domain 22	native	0	skin:TUI,filter;plugin-code:kFxChainHandles
+2763	FX Domain 23	native	0	skin:TUI,filter;plugin-code:kFxChainHandles
+2764	FX Domain 24	native	0	skin:TUI,filter;plugin-code:kFxChainHandles
+2765	FX Domain 25	native	0	skin:TUI,filter;plugin-code:kFxChainHandles
+2766	FX Domain 26	native	0	skin:TUI,filter;plugin-code:kFxChainHandles
+2767	FX Domain 27	native	0	skin:TUI,filter;plugin-code:kFxChainHandles
+2768	FX Domain 28	native	0	skin:TUI,filter;plugin-code:kFxChainHandles
+2769	FX Domain 29	native	0	skin:TUI,filter;plugin-code:kFxChainHandles
+2770	FX Domain 30	native	0	skin:TUI,filter;plugin-code:kFxChainHandles
+2771	FX Domain 31	native	0	skin:TUI,filter;plugin-code:kFxChainHandles
+2772	FX Domain 32	native	0	skin:TUI,filter;plugin-code:kFxChainHandles
+2773	FX Domain 33	native	0	skin:TUI,filter;plugin-code:kFxChainHandles
+2774	FX Domain 34	native	0	skin:TUI,filter;plugin-code:kFxChainHandles
+2775	FX Domain 35	native	0	skin:TUI;plugin-code:kFxChainHandles
+2776	FX Domain 36	native	0	skin:TUI;plugin-code:kFxChainHandles
+2777	FX Domain 37	native	0	skin:TUI,filter;plugin-code:kFxChainHandles
+2778	FX Domain 38	native	0	skin:TUI;plugin-code:kFxChainHandles
+2779	FX Domain 39	native	0	skin:TUI;plugin-code:kFxChainHandles
+2780	FX Domain 40	native	0	skin:TUI;plugin-code:kFxChainHandles
+2781	FX Domain 41	native	0	skin:TUI;plugin-code:kFxChainHandles
+2782	FX Domain 42	native	0	skin:TUI;plugin-code:kFxChainHandles
+2783	FX Domain 43	native	0	skin:TUI,filter;plugin-code:kFxChainHandles
+2784	FX Domain 44	native	0	skin:TUI,filter;plugin-code:kFxChainHandles
+2785	FX Domain 45	native	0	skin:TUI,filter;plugin-code:kFxChainHandles
+2786	FX Domain 46	native	0	skin:TUI,filter;plugin-code:kFxChainHandles
+2787	FX Domain 47	native	0	skin:TUI,filter;plugin-code:kFxChainHandles
+2788	LFO Waveform	native	0	skin:TUI,lfo;plugin-code:kLfoBase
+2789	RND Style	native	0	skin:TUI,lfo;plugin-code:kLfoBase
+2790	LFO Smooth	native	0	skin:lfo;plugin-code:kLfoBase
+2791	LFO Smooth Time	native	0	skin:lfo;plugin-code:kLfoBase
+2792	LFO Action	native	0	skin:lfo;plugin-code:kLfoBase
+2793	LFO Layout	native	0	skin:TUI,lfo;plugin-code:kLfoBase
+2794	LFO Rate	native	0	skin:lfo;plugin-code:kLfoBase
+2795	LFO Division	native	0	skin:TUI,lfo;plugin-code:kLfoBase
+2796	LFO Rise	native	0	skin:lfo;plugin-code:kLfoBase
+2797	LFO Sync	native	0	skin:TUI,lfo;plugin-code:kOscDetailHandles
+2798	LFO Mode	native	0	skin:TUI,lfo;plugin-code:kOscDetailHandles
+2799	RND Mode	native	0	skin:TUI,lfo;plugin-code:kOscDetailHandles
+2800	LFO Phase	native	0	skin:lfo
+2801	LFO Delay	native	0	skin:lfo
+2802	LFO Host	native	0	skin:lfo
+2803	LFO Direction	native	0	skin:TUI,lfo
+2804	LFO Swing	native	0	skin:lfo
+2805	LFO Stereo	native	0	skin:lfo
+2806	LFO Mono	native	0	skin:lfo
+2807	RND Stereo	native	0	skin:lfo
+2808	LFO Transpose	native	0	skin:lfo
+2809	LFO Tune	native	0	skin:lfo
+2810	Filter Native View	native	0	skin:TUI,filter,mod;plugin-code:kFilterBase
+2811	Filter Power	native	0	skin:filter;plugin-code:kFilterValueBase
+2812	Filter Cutoff	native	0	skin:filter;plugin-code:kFilterValueBase
+2813	Filter Resonance	native	0	skin:filter;plugin-code:kFilterValueBase
+2814	Filter Drive	native	0	skin:filter;plugin-code:kFilterValueBase
+2815	Filter Mix	native	0	skin:filter;plugin-code:kFilterValueBase
+2816	Filter Keytrack	native	0	skin:filter;plugin-code:kFilterValueBase
+2817	Filter Env 1	native	0	skin:filter;plugin-code:kFilterValueBase
+2818	Filter Var	native	0	skin:filter;plugin-code:kFilterValueBase
+2819	Filter Comb Offset	native	0	skin:filter;plugin-code:kFilterValueBase
+2820	Filter Blend	native	0	skin:filter;plugin-code:kFilterValueBase
+2821	Filter Routing	native	0	plugin-code:kFilterValueBase
+2822	Filter Formant X	native	0	skin:filter;plugin-code:kFilterValueBase
+2823	Filter Formant Y	native	0	skin:filter;plugin-code:kFilterValueBase
+2824	Filter Formant Transpose	native	0	skin:filter;plugin-code:kFilterValueBase
+2825	Filter Formant Resonance	native	0	skin:filter;plugin-code:kFilterValueBase
+2826	Filter Formant Spread	native	0	skin:filter;plugin-code:kFilterValueBase
+2827	Filter Clean	native	0	skin:filter;plugin-code:kFilterValueBase
+2828	Filter Model	native	0	skin:filter;plugin-code:kFilterValueBase
+2829	Filter Style	native	0	plugin-code:kFilterValueBase
+2830	Curve Point	native	0	skin:mod;plugin-code:kFilterValueBase
+2831	Curve X	native	0	skin:mod;plugin-code:kFilterValueBase
+2832	Curve Y	native	0	skin:mod;plugin-code:kFilterValueBase
+2833	Curve Bend	native	0	skin:mod;plugin-code:kFilterValueBase
+2834	Curve Grid X	native	0	skin:mod;plugin-code:kFilterValueBase
+2835	Curve Grid Y	native	0	skin:mod;plugin-code:kFilterValueBase
+2836	Curve Snap	native	0	skin:mod;plugin-code:kFilterValueBase
+2837	Curve Legato	native	0	skin:mod;plugin-code:kFilterValueBase
+2838	Filter Native Action	native	0	skin:TUI,filter,mod;plugin-code:kFilterValueBase
+2839	Filter Indicator 1	native	0	plugin-code:kFilterIndicatorBase
+2840	Filter Indicator 2	native	0	plugin-code:kFilterIndicatorBase
+2841	Filter Indicator 3	native	0	plugin-code:kFilterIndicatorBase
+2842	Filter Indicator 4	native	0	plugin-code:kFilterIndicatorBase
+2843	Filter Indicator 5	native	0	skin:filter;plugin-code:kFilterIndicatorBase
+2844	Osc Source	native	0	skin:TUI,osc;plugin-code:kOscBase
+2845	Osc Routing	native	0	plugin-code:kOscBase
+2846	Osc Native View	native	0	skin:osc;plugin-code:kOscBase
+2847	Master Editor View	native	0	plugin-code:kMasterView
+2848	Mod Matrix View	native	0	skin:TUI;plugin-code:kModView
+2849	Mod Row 1 Slot	native	0	skin:TUI;plugin-code:kModRows
+2850	Mod Row 2 Slot	native	0	skin:TUI;plugin-code:kModRows
+2851	Mod Row 3 Slot	native	0	skin:TUI;plugin-code:kModRows
+2852	Mod Row 4 Slot	native	0	skin:TUI;plugin-code:kModRows
+2853	Mod Row 5 Slot	native	0	skin:TUI;plugin-code:kModRows
+2854	Mod Row 6 Slot	native	0	skin:TUI;plugin-code:kModRows
+2855	Mod Row 7 Slot	native	0	skin:TUI;plugin-code:kModRows
+2856	Mod Row 1 Amount	native	0	skin:TUI;plugin-code:kModFields
+2857	Mod Row 1 Polarity	native	0	skin:TUI;plugin-code:kModFields
+2858	Mod Row 1 Bypass	native	0	skin:TUI;plugin-code:kModFields
+2859	Mod Row 2 Amount	native	0	skin:TUI;plugin-code:kModFields
+2860	Mod Row 2 Polarity	native	0	skin:TUI;plugin-code:kModFields
+2861	Mod Row 2 Bypass	native	0	skin:TUI;plugin-code:kModFields
+2862	Mod Row 3 Amount	native	0	skin:TUI;plugin-code:kModFields
+2863	Mod Row 3 Polarity	native	0	skin:TUI;plugin-code:kModFields
+2864	Mod Row 3 Bypass	native	0	skin:TUI;plugin-code:kModFields
+2865	Mod Row 4 Amount	native	0	skin:TUI;plugin-code:kModFields
+2866	Mod Row 4 Polarity	native	0	skin:TUI;plugin-code:kModFields
+2867	Mod Row 4 Bypass	native	0	skin:TUI;plugin-code:kModFields
+2868	Mod Row 5 Amount	native	0	skin:TUI;plugin-code:kModFields
+2869	Mod Row 5 Polarity	native	0	skin:TUI;plugin-code:kModFields
+2870	Mod Row 5 Bypass	native	0	skin:TUI;plugin-code:kModFields
+2871	Mod Row 6 Amount	native	0	skin:TUI;plugin-code:kModFields
+2872	Mod Row 6 Polarity	native	0	skin:TUI;plugin-code:kModFields
+2873	Mod Row 6 Bypass	native	0	skin:TUI;plugin-code:kModFields
+2874	Mod Row 7 Amount	native	0	skin:TUI;plugin-code:kModFields
+2875	Mod Row 7 Polarity	native	0	skin:TUI;plugin-code:kModFields
+2876	Mod Row 7 Bypass	native	0	skin:TUI;plugin-code:kModFields
+2877	Mod Detail Amount	native	0	skin:TUI;plugin-code:kModFields
+2878	Mod Detail Polarity	native	0	skin:TUI;plugin-code:kModFields
+2879	Mod Detail Bypass	native	0	skin:TUI;plugin-code:kModFields
+2880	Mod Detail Aux Scale	native	0	skin:TUI;plugin-code:kModFields
+2881	Mod Detail Aux Invert	native	0	skin:TUI;plugin-code:kModFields
+2882	Mod Detail Aux Curve	native	0	skin:TUI;plugin-code:kModFields
+2883	Mod Detail Shape Curve	native	0	skin:TUI;plugin-code:kModFields
+2884	Mod Detail Stereo	native	0	skin:TUI;plugin-code:kModFields
+2885	Mod Detail Rise	native	0	skin:TUI;plugin-code:kModFields
+2886	Mod Detail Fall	native	0	skin:TUI;plugin-code:kModFields
+2887	Mod Detail Delay	native	0	skin:TUI;plugin-code:kModFields
+2888	Mod Detail Delay Sync	native	0	skin:TUI;plugin-code:kModFields
+2889	Env Editor View	native	0	skin:TUI,env;plugin-code:kEnvView
+2890	Env Native Attack	native	0	skin:env;plugin-code:kEnvFields
+2891	Env Native Decay	native	0	skin:env;plugin-code:kEnvFields
+2892	Env Native Sustain	native	0	skin:env;plugin-code:kEnvFields
+2893	Env Native Release	native	0	skin:env;plugin-code:kEnvFields
+2894	Env Native Attack Curve	native	0	skin:env;plugin-code:kEnvFields
+2895	Env Native Decay Curve	native	0	skin:env;plugin-code:kEnvFields
+2896	Env Native Release Curve	native	0	skin:env;plugin-code:kEnvFields
+2897	Env Native Delay	native	0	skin:env;plugin-code:kEnvFields
+2898	Env Native Hold	native	0	skin:env;plugin-code:kEnvFields
+2899	Env Native Beats	native	0	skin:TUI,env;plugin-code:kEnvFields
+2900	Env Native Retrig	native	0	skin:TUI,env;plugin-code:kEnvFields
+2901	Env Native Tag Count	native	0	skin:env;plugin-code:kEnvFields
+2902	Env Native Targets	native	0	skin:TUI;plugin-code:kEnvFields
+2903	Play LFO Standard	native	0	skin:TUI;plugin-code:kPlayLfoStandard
+2904	Mod Navigation Mode	native	0	skin:TUI,mod;plugin-code:kModNavigation
+2905	Mod Navigation Source Group	native	0	skin:TUI;plugin-code:kModNavigation
+2906	Mod Navigation Destination Grou	native	0	skin:TUI;plugin-code:kModNavigation
+2907	Mod Navigation Add	native	0	skin:TUI;plugin-code:kModNavigation
+2908	Mod Row 1 Source	native	0	skin:TUI;plugin-code:kModNavigation
+2909	Mod Row 1 Target	native	0	skin:TUI;plugin-code:kModNavigation
+2910	Mod Row 1 More	native	0	skin:TUI;plugin-code:kModNavigation
+2911	Mod Row 2 Source	native	0	skin:TUI;plugin-code:kModNavigation
+2912	Mod Row 2 Target	native	0	skin:TUI;plugin-code:kModNavigation
+2913	Mod Row 2 More	native	0	skin:TUI;plugin-code:kModNavigation
+2914	Mod Row 3 Source	native	0	skin:TUI;plugin-code:kModNavigation
+2915	Mod Row 3 Target	native	0	skin:TUI;plugin-code:kModNavigation
+2916	Mod Row 3 More	native	0	skin:TUI;plugin-code:kModNavigation
+2917	Mod Row 4 Source	native	0	skin:TUI;plugin-code:kModNavigation
+2918	Mod Row 4 Target	native	0	skin:TUI;plugin-code:kModNavigation
+2919	Mod Row 4 More	native	0	skin:TUI;plugin-code:kModNavigation
+2920	Mod Row 5 Source	native	0	skin:TUI;plugin-code:kModNavigation
+2921	Mod Row 5 Target	native	0	skin:TUI;plugin-code:kModNavigation
+2922	Mod Row 5 More	native	0	skin:TUI;plugin-code:kModNavigation
+2923	Mod Row 6 Source	native	0	skin:TUI;plugin-code:kModNavigation
+2924	Mod Row 6 Target	native	0	skin:TUI;plugin-code:kModNavigation
+2925	Mod Row 6 More	native	0	skin:TUI;plugin-code:kModNavigation
+2926	Mod Row 7 Source	native	0	skin:TUI;plugin-code:kModNavigation
+2927	Mod Row 7 Target	native	0	skin:TUI;plugin-code:kModNavigation
+2928	Mod Row 7 More	native	0	skin:TUI;plugin-code:kModNavigation
+2929	Voice Row List	native	0	skin:TUI;plugin-code:kVoiceSequence
+2930	Voice Step Select	native	0	skin:TUI;plugin-code:kVoiceSequence
+2931	Voice Step Value	native	0	skin:TUI;plugin-code:kVoiceSequence
+2932	Osc A Power	native	0	plugin-code:kOscPower
+2933	Osc B Power	native	0	skin:osc;plugin-code:kOscPower
+2934	Osc C Power	native	0	plugin-code:kOscPower
+2935	Osc D Power	native	0	plugin-code:kOscPower
+2936	Osc Noise Power	native	0	skin:osc;plugin-code:kOscPower
+2937	Master Peak L	native	0	skin:TUI;plugin-code:kMasterOutput
+2938	Master Peak R	native	0	skin:TUI;plugin-code:kMasterOutput
+2939	Master Hold L	native	0	skin:TUI;plugin-code:kMasterOutput
+2940	Master Hold R	native	0	skin:TUI;plugin-code:kMasterOutput
+2941	Master Voice Meter	native	0	skin:TUI;plugin-code:kMasterOutput
+2942	Master Voice Count	native	0	skin:TUI;plugin-code:kMasterOutput
+2943	Master Output Limiter	native	0	skin:TUI;plugin-code:kMasterOutput
+2944	Master Clip	native	0	skin:TUI;plugin-code:kMasterOutput
+2945	Master Clear Clip	native	0	skin:TUI;plugin-code:kMasterOutput
+2946	Osc Settings View	native	0	skin:osc;plugin-code:kOscSettingsView
+2947	Osc Setting 1	native	0	skin:TUI,osc;plugin-code:kOscSettings
+2948	Osc 1 Unison Blend	native	0	skin:osc;plugin-code:kOscSettings
+2949	Osc Setting 3	native	0	skin:osc;plugin-code:kOscSettings
+2950	Osc Setting 4	native	0	skin:osc;plugin-code:kOscSettings
+2951	Osc Setting 5	native	0	skin:TUI,osc;plugin-code:kOscSettings
+2952	Osc Setting 6	native	0	skin:TUI,osc;plugin-code:kOscSettings
+2953	Osc Setting 7	native	0	skin:TUI,osc;plugin-code:kOscSettings
+2954	Osc Setting 8	native	0	skin:TUI,osc;plugin-code:kOscSettings
+2955	Osc Setting 9	native	0	skin:TUI,osc;plugin-code:kOscSettings
+2956	Osc Setting 10	native	0	skin:osc;plugin-code:kOscSettings
+2957	Osc Setting 11	native	0	skin:osc;plugin-code:kOscSettings
+2958	Osc Setting 12	native	0	skin:osc;plugin-code:kOscSettings
+2959	Osc Setting 13	native	0	skin:osc;plugin-code:kOscSettings
+2960	Osc Setting 14	native	0	skin:TUI,osc;plugin-code:kOscSettings
+2961	Osc Setting 15	native	0	skin:TUI,osc;plugin-code:kOscSettings
+2962	Osc Setting 16	native	0	skin:osc;plugin-code:kOscSettings
+2963	Osc Setting 17	native	0	skin:TUI,osc;plugin-code:kOscSettings
+2964	Osc Setting 18	native	0	skin:TUI,osc;plugin-code:kOscSettings
+2965	Osc Setting 19	native	0	skin:TUI,osc;plugin-code:kOscSettings
+2966	Osc A Routing	native	0	skin:TUI;plugin-code:kOscRoutingBySource
+2967	Osc B Routing	native	0	skin:TUI,osc;plugin-code:kOscRoutingBySource
+2968	Osc C Routing	native	0	plugin-code:kOscRoutingBySource
+2969	Osc D Routing	native	0	plugin-code:kOscRoutingBySource
+2970	Osc Noise Routing	native	0	skin:TUI,osc;plugin-code:kOscRoutingBySource
+2971	Osc Warp Layout	native	0	skin:osc;plugin-code:kOscWarpLayout
+2972	Osc 1 Type	native	0	skin:TUI,osc;plugin-code:kOscAbcSettings
+2973	Osc 1 Wavetable	native	0	skin:osc;plugin-code:kOscAbcSettings
+2974	Osc ABC Setting 3	native	0	plugin-code:kOscAbcSettings
+2975	Osc 1 Transpose	native	0	skin:osc;plugin-code:kOscAbcSettings
+2976	Osc ABC Setting 5	native	0	skin:osc;plugin-code:kOscAbcSettings
+2977	Osc ABC Setting 6	native	0	skin:osc;plugin-code:kOscAbcSettings
+2978	Osc 1 Unison Voices	native	0	skin:osc;plugin-code:kOscAbcSettings
+2979	Osc 1 Unison Detune	native	0	skin:osc;plugin-code:kOscAbcSettings
+2980	Osc 1 Warp Type	native	0	skin:TUI,osc;plugin-code:kOscAbcSettings
+2981	Osc 1 Warp Amount	native	0	skin:osc;plugin-code:kOscAbcSettings
+2982	Osc 1 Warp 2 Type	native	0	skin:TUI,osc;plugin-code:kOscAbcSettings
+2983	Osc 1 Warp 2 Amount	native	0	skin:osc;plugin-code:kOscAbcSettings
+2984	Osc 1 Frame	native	0	skin:osc;plugin-code:kOscAbcSettings
+2985	Osc 1 Phase	native	0	skin:osc;plugin-code:kOscAbcSettings
+2986	Osc 1 Random Phase	native	0	skin:osc;plugin-code:kOscAbcSettings
+2987	Osc ABC Setting 16	native	0	skin:osc;plugin-code:kOscAbcSettings
+2988	Osc ABC Setting 17	native	0	skin:osc;plugin-code:kOscAbcSettings
+2989	Osc ABC Setting 18	native	0	skin:osc;plugin-code:kOscAbcSettings
+2990	Osc 1 Transpose	native	0	skin:osc;plugin-code:kOscAbcSettings
+2991	Osc 1 Tune	native	0	skin:osc;plugin-code:kOscAbcSettings
+2992	Osc 1 Pitch Coarse	native	0	skin:osc;plugin-code:kOscAbcSettings
+2993	Osc 1 Pitch Tracking	native	0	skin:osc;plugin-code:kOscAbcSettings
+2994	Osc ABC Title	native	0	skin:osc;plugin-code:kOscAbcTitle
+2995		native	0	plugin-code:kOscAbcTitle
+2996		native	0	plugin-code:kOscAbcTitle
+2997		native	0	plugin-code:kOscAbcTitle
+2998		native	0	plugin-code:kOscAbcTitle
+2999		native	0	plugin-code:kOscAbcTitle
+3000		native	0	plugin-code:kOscAbcTitle
+3001		native	0	plugin-code:kOscAbcTitle
+3002		native	0	plugin-code:kOscAbcTitle
+3003		native	0	plugin-code:kOscAbcTitle
+3004		native	0	plugin-code:kOscAbcTitle
+3005		native	0	plugin-code:kOscAbcTitle
+3006		native	0	plugin-code:kOscAbcTitle
+3007		native	0	plugin-code:kOscAbcTitle
+3008		native	0	plugin-code:kOscAbcTitle
+3009		native	0	plugin-code:kOscAbcTitle
+3010		native	0	plugin-code:kOscAbcTitle
+3011		native	0	plugin-code:kOscAbcTitle
+3012		native	0	plugin-code:kOscAbcTitle
+3013		native	0	plugin-code:kOscAbcTitle
+3014		native	0	plugin-code:kOscAbcTitle
+3015		native	0	plugin-code:kOscAbcTitle
+3016		native	0	plugin-code:kOscAbcTitle
+3017		native	0	plugin-code:kOscAbcTitle
+3018		native	0	plugin-code:kOscAbcTitle
+3019		native	0	plugin-code:kOscAbcTitle
+3020		native	0	plugin-code:kOscAbcTitle
+3021		native	0	plugin-code:kOscAbcTitle
+3022		native	0	plugin-code:kOscAbcTitle
+3023		native	0	plugin-code:kOscAbcTitle
+3024		native	0	plugin-code:kOscAbcTitle
+3025		native	0	plugin-code:kOscAbcTitle
+3026	FX Header Source	native	0	skin:fx;plugin-code:kFxHeader
+3027	FX Header Layout	native	0	plugin-code:kFxHeader
+3028	FX Power	native	0	skin:fx;plugin-code:kFxHeader
+3029	FX Rack	native	0	skin:fx;plugin-code:kFxHeader
+3030	FX Panel Tab	native	0	skin:fx;plugin-code:kFxHeader
+3031	FX Remove	native	0	skin:fx;plugin-code:kFxHeader
+3032	FX Move Left	native	0	skin:fx;plugin-code:kFxHeader
+3033	FX Choice 1	native	0	skin:fx;plugin-code:kFxHeader
+3034	FX Move Right	native	0	skin:fx;plugin-code:kFxHeader
+3035	FX Can Move Left	native	0	skin:fx;plugin-code:kFxHeader
+3036	FX Can Move Right	native	0	skin:fx;plugin-code:kFxHeader
+3037	FX Choice 2	native	0	skin:fx;plugin-code:kFxHeader
+3038	FX Active Rack	native	0	skin:fx;plugin-code:kFxHeader
+3039	FX In Band	native	0	skin:fx;plugin-code:kFxHeader
+3040	FX Exit Band	native	0	skin:fx;plugin-code:kFxHeader
+3041	FX Choice 3	native	0	skin:fx;plugin-code:kFxHeader
+3042	FX Tab Count	native	0	skin:fx;plugin-code:kFxHeader
+3043		native	0	skin:fx;plugin-code:kFxHeader
+3044		native	0	skin:fx;plugin-code:kFxHeader
+3045	FX Choice 4	native	0	skin:fx;plugin-code:kFxHeader
+3046		native	0	skin:fx;plugin-code:kFxHeader
+3047		native	0	skin:fx;plugin-code:kFxHeader
+3048		native	0	skin:fx;plugin-code:kFxHeader
+3049	FX Has Notice	native	0	skin:fx;plugin-code:kFxHeader
+3050		native	0	skin:fx;plugin-code:kFxHeader
+3051	FX Has Selection	native	0	skin:fx;plugin-code:kFxHeader
+3052	FX Choice Gate 1	native	0	skin:fx;plugin-code:kFxHeader
+3053	FX Choice Gate 2	native	0	skin:fx;plugin-code:kFxHeader
+3054	FX Choice Gate 3	native	0	skin:fx;plugin-code:kFxHeader
+3055	FX Choice Gate 4	native	0	skin:fx;plugin-code:kFxHeader
+3056	FX Header Reserved	native	0	plugin-code:kFxHeader
+3057	FX Header Reserved	native	0	plugin-code:kFxHeader
+3058	FX Header Reserved	native	0	plugin-code:kFxHeader
+3059	FX Header Reserved	native	0	plugin-code:kFxHeader
+3060	FX Header Reserved	native	0	plugin-code:kFxHeader
+3061	FX Header Reserved	native	0	plugin-code:kFxHeader
+3062	FX Header Reserved	native	0	plugin-code:kFxHeader
+3063	FX Header Reserved	native	0	plugin-code:kFxHeader
+3064	FX Header Reserved	native	0	plugin-code:kFxHeader
+3065	FX Header Reserved	native	0	plugin-code:kFxHeader
+3066	FX Header Reserved	native	0	plugin-code:kFxHeader
+3067	FX Header Reserved	native	0	plugin-code:kFxHeader
+3068	FX Header Reserved	native	0	plugin-code:kFxHeader
+3069	FX Header Reserved	native	0	plugin-code:kFxHeader
+3070	FX Header Reserved	native	0	plugin-code:kFxHeader
+3071	FX Header Reserved	native	0	plugin-code:kFxHeader
+3072	FX Header Reserved	native	0	plugin-code:kFxHeader
+3073	FX Header Reserved	native	0	plugin-code:kFxHeader
+3074	FX Header Reserved	native	0	plugin-code:kFxHeader
+3075	FX Header Reserved	native	0	plugin-code:kFxHeader
+3076	FX Header Reserved	native	0	plugin-code:kFxHeader
+3077	FX Header Reserved	native	0	plugin-code:kFxHeader
+3078	FX Header Reserved	native	0	plugin-code:kFxHeader
+3079	FX Header Reserved	native	0	plugin-code:kFxHeader
+3080	FX Header Reserved	native	0	plugin-code:kFxHeader
+3081	FX Header Reserved	native	0	plugin-code:kFxHeader
+3082	FX Header Reserved	native	0	plugin-code:kFxHeader
+3083	FX Header Reserved	native	0	plugin-code:kFxHeader
+3084	FX Header Reserved	native	0	plugin-code:kFxHeader
+3085	FX Header Reserved	native	0	plugin-code:kFxHeader
+3086	FX Header Reserved	native	0	plugin-code:kFxHeader
+3087	FX Header Reserved	native	0	plugin-code:kFxHeader
+3088	FX Header Reserved	native	0	plugin-code:kFxHeader
+3089	FX Header Reserved	native	0	plugin-code:kFxHeader
+3090	FX Header Reserved	native	0	plugin-code:kFxHeader
+3091	FX Header Reserved	native	0	plugin-code:kFxHeader
+3092	FX Header Reserved	native	0	plugin-code:kFxHeader
+3093	FX Header Reserved	native	0	plugin-code:kFxHeader
+3094	FX Header Reserved	native	0	plugin-code:kFxHeader
+3095	FX Header Reserved	native	0	plugin-code:kFxHeader
+3096	FX Header Reserved	native	0	plugin-code:kFxHeader
+3097	FX Header Reserved	native	0	plugin-code:kFxHeader
+3098	FX Header Reserved	native	0	plugin-code:kFxHeader
+3099	FX Header Reserved	native	0	plugin-code:kFxHeader
+3100	FX Header Reserved	native	0	plugin-code:kFxHeader
+3101	FX Header Reserved	native	0	plugin-code:kFxHeader
+3102	FX Header Reserved	native	0	plugin-code:kFxHeader
+3103	FX Header Reserved	native	0	plugin-code:kFxHeader
+3104	FX Header Reserved	native	0	plugin-code:kFxHeader
+3105	FX Header Reserved	native	0	plugin-code:kFxHeader
+3106	FX Header Reserved	native	0	plugin-code:kFxHeader
+3107	FX Header Reserved	native	0	plugin-code:kFxHeader
+3108	FX Header Reserved	native	0	plugin-code:kFxHeader
+3109	FX Header Reserved	native	0	plugin-code:kFxHeader
+3110	FX Header Reserved	native	0	plugin-code:kFxHeader
+3111	FX Header Reserved	native	0	plugin-code:kFxHeader
+3112	FX Header Reserved	native	0	plugin-code:kFxHeader
+3113	FX Header Reserved	native	0	plugin-code:kFxHeader
+3114	FX Header Reserved	native	0	plugin-code:kFxHeader
+3115	FX Header Reserved	native	0	plugin-code:kFxHeader
+3116	FX Header Reserved	native	0	plugin-code:kFxHeader
+3117	FX Header Reserved	native	0	plugin-code:kFxHeader
+3118	FX Header Reserved	native	0	plugin-code:kFxHeader
+3119	FX Header Reserved	native	0	plugin-code:kFxHeader
+3120	FX Header Reserved	native	0	plugin-code:kFxHeader
+3121	FX Header Reserved	native	0	plugin-code:kFxHeader
+3122	FX Header Reserved	native	0	plugin-code:kFxHeader
+3123	FX Header Reserved	native	0	plugin-code:kFxHeader
+3124	FX Header Reserved	native	0	plugin-code:kFxHeader
+3125	FX Header Reserved	native	0	plugin-code:kFxHeader
+3126	FX Header Reserved	native	0	plugin-code:kFxHeader
+3127	FX Header Reserved	native	0	plugin-code:kFxHeader
+3128	FX Header Reserved	native	0	plugin-code:kFxHeader
+3129	FX Header Reserved	native	0	plugin-code:kFxHeader
+3130	FX Header Reserved	native	0	plugin-code:kFxHeader
+3131	FX Header Reserved	native	0	plugin-code:kFxHeader
+3132	FX Header Reserved	native	0	plugin-code:kFxHeader
+3133	FX Header Reserved	native	0	plugin-code:kFxHeader
+3134	FX Header Reserved	native	0	plugin-code:kFxHeader
+3135	FX Header Reserved	native	0	plugin-code:kFxHeader
+3136	FX Header Reserved	native	0	plugin-code:kFxHeader
+3137	FX Header Reserved	native	0	plugin-code:kFxHeader
+3138	FX Header Reserved	native	0	plugin-code:kFxHeader
+3139	FX Header Reserved	native	0	plugin-code:kFxHeader
+3140	FX Header Reserved	native	0	plugin-code:kFxHeader
+3141	FX Header Reserved	native	0	plugin-code:kFxHeader
+3142	FX Header Reserved	native	0	plugin-code:kFxHeader
+3143	FX Header Reserved	native	0	plugin-code:kFxHeader
+3144	FX Header Reserved	native	0	plugin-code:kFxHeader
+3145	FX Header Reserved	native	0	plugin-code:kFxHeader
+3146	FX Header Reserved	native	0	plugin-code:kFxHeader
+3147	FX Header Reserved	native	0	plugin-code:kFxHeader
+3148	FX Header Reserved	native	0	plugin-code:kFxHeader
+3149	FX Header Reserved	native	0	plugin-code:kFxHeader
+3150	FX Header Reserved	native	0	plugin-code:kFxHeader
+3151	FX Header Reserved	native	0	plugin-code:kFxHeader
+3152	FX Header Reserved	native	0	plugin-code:kFxHeader
+3153	FX Header Reserved	native	0	plugin-code:kFxHeader
+3154	FX Header Reserved	native	0	plugin-code:kFxHeader
+3155	FX Header Reserved	native	0	plugin-code:kFxHeader
+3156	LFO Shape Editor View	native	0	skin:lfo;plugin-code:kLfoEditor
+3157	BACK	native	0	skin:lfo;plugin-code:kLfoEditor
+3158	TOOL	native	0	skin:lfo;plugin-code:kLfoEditor
+3159	SHAPES	native	0	skin:lfo;plugin-code:kLfoEditor
+3160	MORE	native	0	skin:lfo;plugin-code:kLfoEditor
+3161	UNDO	native	0	skin:lfo;plugin-code:kLfoEditor
+3162	REDO	native	0	skin:lfo;plugin-code:kLfoEditor
+3163	DELETE	native	0	skin:lfo;plugin-code:kLfoEditor
+3164	MOD	native	0	skin:lfo;plugin-code:kLfoEditor
+3165	SNAP	native	0	skin:lfo;plugin-code:kLfoEditor
+3166	LOOP	native	0	skin:lfo;plugin-code:kLfoEditor
+3167	SMOOTH	native	0	skin:lfo;plugin-code:kLfoEditor
+3168	CYCLE LINK	native	0	skin:lfo;plugin-code:kLfoEditor
+3169	LOOP LINK	native	0	skin:lfo;plugin-code:kLfoEditor
+3170	POINT	native	0	skin:lfo;plugin-code:kLfoEditor
+3171	X	native	0	skin:lfo;plugin-code:kLfoEditor
+3172	Y	native	0	skin:lfo;plugin-code:kLfoEditor
+3173	CURVE	native	0	skin:lfo;plugin-code:kLfoEditor
+3174	GRID X	native	0	skin:lfo;plugin-code:kLfoEditor
+3175	GRID Y	native	0	skin:lfo;plugin-code:kLfoEditor
+3176	PHASE	native	0	skin:lfo;plugin-code:kLfoEditor
+3177	BEND ALL	native	0	skin:lfo;plugin-code:kLfoEditor
+3178	MODE	native	0	skin:TUI,lfo;plugin-code:kLfoEditor
+3179	UNDO Available	native	0	skin:lfo;plugin-code:kLfoEditor
+3180	REDO Available	native	0	skin:lfo;plugin-code:kLfoEditor
+3181	DELETE Available	native	0	skin:lfo;plugin-code:kLfoEditor
+3182	MOD Available	native	0	skin:lfo;plugin-code:kLfoEditor
+3183	LOOP Available	native	0	skin:lfo;plugin-code:kLfoEditor
+3184	LOOP LINK Available	native	0	skin:lfo;plugin-code:kLfoEditor
+3185	POINT Available	native	0	skin:lfo;plugin-code:kLfoEditor
+3186	X Available	native	0	skin:lfo;plugin-code:kLfoEditor
+3187	Y Available	native	0	skin:lfo;plugin-code:kLfoEditor
+3188	CURVE Available	native	0	skin:lfo;plugin-code:kLfoEditor
+3189	BEND ALL Available	native	0	skin:lfo;plugin-code:kLfoEditor
+3190	LFO Point Scale View	native	0	skin:lfo;plugin-code:kLfoEditor
+3191	FX Chain View	native	0	skin:TUI,fx;plugin-code:kFxChain
+3192	FX Chain Visible Count	native	0	skin:fx;plugin-code:kFxChain
+3193	FX Select 1	native	0	skin:fx;plugin-code:kFxChain
+3194	FX Select 2	native	0	skin:fx;plugin-code:kFxChain
+3195	FX Select 3	native	0	skin:fx;plugin-code:kFxChain
+3196	FX Select 4	native	0	skin:fx;plugin-code:kFxChain
+3197	FX Select 5	native	0	skin:fx;plugin-code:kFxChain
+3198	FX Select 6	native	0	skin:fx;plugin-code:kFxChain
+3199	FX Select 7	native	0	skin:fx;plugin-code:kFxChain
+3200	FX Select 8	native	0	skin:fx;plugin-code:kFxChain
+3201	FX Select 9	native	0	plugin-code:kFxChain
+3202	FX Select 10	native	0	plugin-code:kFxChain
+3203	FX Select 11	native	0	plugin-code:kFxChain
+3204	FX Select 12	native	0	plugin-code:kFxChain
+3205	FX Select 13	native	0	plugin-code:kFxChain
+3206	FX Select 14	native	0	plugin-code:kFxChain
+3207	FX Select 15	native	0	plugin-code:kFxChain
+3208	FX Select 16	native	0	plugin-code:kFxChain
+3209	FX Chain Power 1	native	0	skin:fx;plugin-code:kFxChain
+3210	FX Chain Power 2	native	0	skin:fx;plugin-code:kFxChain
+3211	FX Chain Power 3	native	0	skin:fx;plugin-code:kFxChain
+3212	FX Chain Power 4	native	0	skin:fx;plugin-code:kFxChain
+3213	FX Chain Power 5	native	0	skin:fx;plugin-code:kFxChain
+3214	FX Chain Power 6	native	0	skin:fx;plugin-code:kFxChain
+3215	FX Chain Power 7	native	0	skin:fx;plugin-code:kFxChain
+3216	FX Chain Power 8	native	0	skin:fx;plugin-code:kFxChain
+3217	FX Chain Power 9	native	0	plugin-code:kFxChain
+3218	FX Chain Power 10	native	0	plugin-code:kFxChain
+3219	FX Chain Power 11	native	0	plugin-code:kFxChain
+3220	FX Chain Power 12	native	0	plugin-code:kFxChain
+3221	FX Chain Power 13	native	0	plugin-code:kFxChain
+3222	FX Chain Power 14	native	0	plugin-code:kFxChain
+3223	FX Chain Power 15	native	0	plugin-code:kFxChain
+3224	FX Chain Power 16	native	0	plugin-code:kFxChain
+3225	FX Chain Icon 1	native	0	skin:fx;plugin-code:kFxChain
+3226	FX Chain Icon 2	native	0	skin:fx;plugin-code:kFxChain
+3227	FX Chain Icon 3	native	0	skin:fx;plugin-code:kFxChain
+3228	FX Chain Icon 4	native	0	skin:fx;plugin-code:kFxChain
+3229	FX Chain Icon 5	native	0	skin:fx;plugin-code:kFxChain
+3230	FX Chain Icon 6	native	0	skin:fx;plugin-code:kFxChain
+3231	FX Chain Icon 7	native	0	skin:fx;plugin-code:kFxChain
+3232	FX Chain Icon 8	native	0	skin:fx;plugin-code:kFxChain
+3233	FX Chain Selected 1	native	0	skin:fx;plugin-code:kFxChain
+3234	FX Chain Selected 2	native	0	skin:fx;plugin-code:kFxChain
+3235	FX Chain Selected 3	native	0	skin:fx;plugin-code:kFxChain
+3236	FX Chain Selected 4	native	0	skin:fx;plugin-code:kFxChain
+3237	FX Chain Selected 5	native	0	skin:fx;plugin-code:kFxChain
+3238	FX Chain Selected 6	native	0	skin:fx;plugin-code:kFxChain
+3239	FX Chain Selected 7	native	0	skin:fx;plugin-code:kFxChain
+3240	FX Chain Selected 8	native	0	skin:fx;plugin-code:kFxChain
+3241	FX Add Effect	native	0	skin:TUI,fx;plugin-code:kFxChain
+3242	FX Chain Reserved	native	0	plugin-code:kFxChain
+3243	FX Chain Reserved	native	0	plugin-code:kFxChain
+3244	FX Chain Reserved	native	0	plugin-code:kFxChain
+3245	LFO Shape Detail View	native	0	skin:lfo;plugin-code:kLfoDetail
+3246	BACK	native	0	skin:lfo;plugin-code:kLfoDetail
+3247	MODULATE	native	0	skin:TUI,lfo;plugin-code:kLfoDetail
+3248	AMOUNT	native	0	skin:lfo;plugin-code:kLfoDetail
+3249	REMOVE	native	0	skin:lfo;plugin-code:kLfoDetail
+3250	LFO Point Mod State	native	0	skin:lfo;plugin-code:kLfoDetail
+3251	LFO Menu Header Back	native	0	skin:lfo;plugin-code:kLfoDetail
+3252	LFO Menu Visible Rows	native	0	skin:lfo;plugin-code:kLfoDetail
+3253		native	0	skin:lfo;plugin-code:kLfoDetail
+3254		native	0	skin:lfo;plugin-code:kLfoDetail
+3255		native	0	skin:lfo;plugin-code:kLfoDetail
+3256		native	0	skin:lfo;plugin-code:kLfoDetail
+3257		native	0	skin:lfo;plugin-code:kLfoDetail
+3258		native	0	skin:lfo;plugin-code:kLfoDetail
+3259		native	0	skin:lfo;plugin-code:kLfoDetail
+3260		native	0	skin:lfo;plugin-code:kLfoDetail
+3261		native	0	skin:lfo;plugin-code:kLfoDetail
+3262	Play Env LFO View	native	0	skin:TUI;plugin-code:kPlayEnvLfo
+3263	SHAPE	native	0	skin:TUI;plugin-code:kPlayEnvLfo
+3264	RATE	native	0	skin:TUI;plugin-code:kPlayEnvLfo
+3265	DIVISION	native	0	skin:TUI;plugin-code:kPlayEnvLfo
+3266	STYLE	native	0	skin:TUI;plugin-code:kPlayEnvLfo
+3267	SYNC	native	0	skin:TUI;plugin-code:kPlayEnvLfo
+3268	STEREO	native	0	skin:TUI;plugin-code:kPlayEnvLfo
+3269	Play LFO Choose	native	0	skin:TUI;plugin-code:kPlayEnvLfo
+3270	Compact OSC View	native	0	skin:TUI;plugin-code:kPlayOsc
+3271	Play Osc A Power	native	0	skin:TUI;plugin-code:kPlayOsc
+3272	Play Osc A Destination	native	0	skin:TUI;plugin-code:kPlayOsc
+3273	Play Osc A Type	native	0	skin:TUI;plugin-code:kPlayOsc
+3274	Play Osc A Source	native	0	skin:TUI;plugin-code:kPlayOsc
+3275	Play Osc A Pan	native	0	skin:TUI;plugin-code:kPlayOsc
+3276	Play Osc A Level	native	0	skin:TUI;plugin-code:kPlayOsc
+3277	Play Osc B Power	native	0	skin:TUI;plugin-code:kPlayOsc
+3278	Play Osc B Destination	native	0	skin:TUI;plugin-code:kPlayOsc
+3279	Play Osc B Type	native	0	skin:TUI;plugin-code:kPlayOsc
+3280	Play Osc B Source	native	0	skin:TUI;plugin-code:kPlayOsc
+3281	Play Osc B Pan	native	0	skin:TUI;plugin-code:kPlayOsc
+3282	Play Osc B Level	native	0	skin:TUI;plugin-code:kPlayOsc
+3283	Play Osc C Power	native	0	skin:TUI;plugin-code:kPlayOsc
+3284	Play Osc C Destination	native	0	skin:TUI;plugin-code:kPlayOsc
+3285	Play Osc C Type	native	0	skin:TUI;plugin-code:kPlayOsc
+3286	Play Osc C Source	native	0	skin:TUI;plugin-code:kPlayOsc
+3287	Play Osc C Pan	native	0	skin:TUI;plugin-code:kPlayOsc
+3288	Play Osc C Level	native	0	skin:TUI;plugin-code:kPlayOsc
+3289	Play Osc D Power	native	0	skin:TUI;plugin-code:kPlayOsc
+3290	Play Osc D Destination	native	0	skin:TUI;plugin-code:kPlayOsc
+3291	Play Osc D Type	native	0	skin:TUI;plugin-code:kPlayOsc
+3292	Play Osc D Source	native	0	skin:TUI;plugin-code:kPlayOsc
+3293	Play Osc D Pan	native	0	skin:TUI;plugin-code:kPlayOsc
+3294	Play Osc D Level	native	0	skin:TUI;plugin-code:kPlayOsc
+3295	Play Noise Power	native	0	skin:TUI;plugin-code:kPlayOsc
+3296	Play Noise Destination	native	0	skin:TUI;plugin-code:kPlayOsc
+3297	Play Noise Sound	native	0	skin:TUI;plugin-code:kPlayOsc
+3298	Play Noise Filter	native	0	skin:TUI;plugin-code:kPlayOsc
+3299	Play Noise Pan	native	0	skin:TUI;plugin-code:kPlayOsc
+3300	Play Noise Level	native	0	skin:TUI;plugin-code:kPlayOsc
+3301	Play LFO Sync Mode	native	0	skin:TUI;plugin-code:kPlayLfoStandardSync
+3302	OSC Detail View	native	0	skin:TUI,osc;plugin-code:kOscDetail
+3303		native	0	skin:osc;plugin-code:kOscDetail
+3304		native	0	skin:osc;plugin-code:kOscDetail
+3305		native	0	skin:osc;plugin-code:kOscDetail
+3306		native	0	skin:osc;plugin-code:kOscDetail
+3307		native	0	skin:osc;plugin-code:kOscDetail
+3308		native	0	skin:osc;plugin-code:kOscDetail
+3309		native	0	skin:osc;plugin-code:kOscDetail
+3310		native	0	skin:osc;plugin-code:kOscDetail
+3311		native	0	skin:osc;plugin-code:kOscDetail
+3312		native	0	skin:osc;plugin-code:kOscDetail
+3313		native	0	skin:osc;plugin-code:kOscDetail
+3314		native	0	skin:osc;plugin-code:kOscDetail
+3315		native	0	skin:osc;plugin-code:kOscDetail
+3316		native	0	skin:osc;plugin-code:kOscDetail
+3317		native	0	skin:osc;plugin-code:kOscDetail
+3318		native	0	skin:osc;plugin-code:kOscDetail
+3319		native	0	skin:osc;plugin-code:kOscDetail
+3320		native	0	skin:osc;plugin-code:kOscDetail
+3321		native	0	skin:osc;plugin-code:kOscDetail
+3322		native	0	skin:osc;plugin-code:kOscDetail
+3323		native	0	skin:osc;plugin-code:kOscDetail
+3324		native	0	skin:osc;plugin-code:kOscDetail
+3325		native	0	skin:osc;plugin-code:kOscDetail
+3326		native	0	skin:osc;plugin-code:kOscDetail
+3327		native	0	skin:osc;plugin-code:kOscDetail
+3328		native	0	skin:osc;plugin-code:kOscDetail
+3329		native	0	skin:osc;plugin-code:kOscDetail
+3330		native	0	skin:osc;plugin-code:kOscDetail
+3331		native	0	skin:osc;plugin-code:kOscDetail
+3332		native	0	skin:osc;plugin-code:kOscDetail
+3333		native	0	skin:osc;plugin-code:kOscDetail
+3334		native	0	skin:osc;plugin-code:kOscDetail
+3335		native	0	plugin-code:kOscDetail
+3336		native	0	plugin-code:kOscDetail
+3337		native	0	plugin-code:kOscDetail
+3338		native	0	plugin-code:kOscDetail
+3339		native	0	plugin-code:kOscDetail
+3340		native	0	plugin-code:kOscDetail
+3341		native	0	plugin-code:kOscDetail
+3342		native	0	plugin-code:kOscDetail
+3343		native	0	plugin-code:kOscDetail
+3344		native	0	plugin-code:kOscDetail
+3345		native	0	plugin-code:kOscDetail
+3346		native	0	plugin-code:kOscDetail
+3347		native	0	plugin-code:kOscDetail
+3348		native	0	plugin-code:kOscDetail
+3349		native	0	plugin-code:kOscDetail
+3350		native	0	plugin-code:kOscDetail
+3351		native	0	plugin-code:kOscDetail
+3352		native	0	plugin-code:kOscDetail
+3353		native	0	plugin-code:kOscDetail
+3354		native	0	plugin-code:kOscDetail
+3355		native	0	plugin-code:kOscDetail
+3356		native	0	plugin-code:kOscDetail
+3357		native	0	plugin-code:kOscDetail
+3358		native	0	plugin-code:kOscDetail
+3359		native	0	plugin-code:kOscDetail
+3360		native	0	plugin-code:kOscDetail
+3361		native	0	plugin-code:kOscDetail
+3362		native	0	plugin-code:kOscDetail
+3363		native	0	plugin-code:kOscDetail
+3364		native	0	plugin-code:kOscDetail
+3365		native	0	plugin-code:kOscDetail
+3366		native	0	plugin-code:kOscDetail
+3367		native	0	skin:osc;plugin-code:kOscDetail
+3368		native	0	skin:osc;plugin-code:kOscDetail
+3369		native	0	skin:osc;plugin-code:kOscDetail
+3370		native	0	skin:osc;plugin-code:kOscDetail
+3371		native	0	skin:osc;plugin-code:kOscDetail
+3372		native	0	skin:osc;plugin-code:kOscDetail
+3373		native	0	skin:osc;plugin-code:kOscDetail
+3374		native	0	skin:osc;plugin-code:kOscDetail
+3375		native	0	skin:osc;plugin-code:kOscDetail
+3376		native	0	skin:osc;plugin-code:kOscDetail
+3377		native	0	skin:osc;plugin-code:kOscDetail
+3378		native	0	skin:osc;plugin-code:kOscDetail
+3379		native	0	skin:osc;plugin-code:kOscDetail
+3380		native	0	skin:osc;plugin-code:kOscDetail
+3381		native	0	skin:osc;plugin-code:kOscDetail
+3382		native	0	skin:osc;plugin-code:kOscDetail
+3383		native	0	skin:osc;plugin-code:kOscDetail
+3384		native	0	skin:osc;plugin-code:kOscDetail
+3385		native	0	skin:osc;plugin-code:kOscDetail
+3386		native	0	skin:osc;plugin-code:kOscDetail
+3387		native	0	skin:osc;plugin-code:kOscDetail
+3388		native	0	skin:osc;plugin-code:kOscDetail
+3389		native	0	skin:osc;plugin-code:kOscDetail
+3390		native	0	skin:osc;plugin-code:kOscDetail
+3391		native	0	skin:osc;plugin-code:kOscDetail
+3392		native	0	skin:osc;plugin-code:kOscDetail
+3393		native	0	skin:osc;plugin-code:kOscDetail
+3394		native	0	skin:osc;plugin-code:kOscDetail
+3395		native	0	skin:osc;plugin-code:kOscDetail
+3396		native	0	skin:osc;plugin-code:kOscDetail
+3397		native	0	skin:osc;plugin-code:kOscDetail
+3398		native	0	skin:osc;plugin-code:kOscDetail
+3399		native	0	plugin-code:kOscDetail
+3400		native	0	skin:osc;plugin-code:kOscDetail
+3401		native	0	skin:osc;plugin-code:kOscDetail
+3402	OSC Detail Menu	native	0	skin:TUI,osc;plugin-code:kOscDetail
+3403	OSC Detail Menu	native	0	skin:TUI,osc;plugin-code:kOscDetail
+3404	OSC Detail Menu	native	0	skin:TUI,osc;plugin-code:kOscDetail
+3405	OSC Detail Menu	native	0	skin:TUI,osc;plugin-code:kOscDetail
+3406	OSC Detail Menu	native	0	skin:TUI,osc;plugin-code:kOscDetail
+3407	OSC Detail Menu	native	0	skin:TUI,osc;plugin-code:kOscDetail
+3408	OSC Detail Menu	native	0	skin:TUI,osc;plugin-code:kOscDetail
+3409	OSC Detail Menu	native	0	skin:TUI,osc;plugin-code:kOscDetail
+3410	OSC Detail Menu	native	0	skin:TUI,osc;plugin-code:kOscDetail
+3411	OSC Detail Menu	native	0	skin:TUI,osc;plugin-code:kOscDetail
+3412		native	0	none
+3413		native	0	none
+3414		native	0	none
+3415		native	0	none
+3416		native	0	none
+3417		native	0	none
+3418		native	0	none
+3419		native	0	none
+3420		native	0	none
+3421		native	0	none
+3422		native	0	none
+3423		native	0	none
+3424		native	0	none
+3425		native	0	none
+3426		native	0	none
+3427		native	0	none
+3428		native	0	none
+3429		native	0	none
+3430		native	0	none
+3431		native	0	none
+3432		native	0	none
+3433		native	0	none
+3434		native	0	none
+3435		native	0	none
+3436		native	0	none
+3437		native	0	none
+3438		native	0	none
+3439		native	0	none
+3440		native	0	none
+3441		native	0	none
+3442		native	0	none
+3443		native	0	none
+3444		native	0	none
+3445	F1 PZ Curve Action	native	0	skin:filter;plugin-code:kPzAction
+3446	F2 PZ Curve Action	native	0	skin:filter;plugin-code:kPzAction
+3447	PZ Curve Source	native	0	skin:filter;plugin-code:kPzSource
+3448	PZ Curve Tools	native	0	skin:filter;plugin-code:kPzAvailability
+3449	OSC Root Load	native	0	skin:osc;plugin-code:kOscRootLoad
+3450	OSC Root Load	native	0	skin:osc;plugin-code:kOscRootLoad
+3451	OSC Root Load	native	0	skin:osc;plugin-code:kOscRootLoad
+3452	OSC Root Load Source	native	0	skin:TUI,osc;plugin-code:kOscRootLoadView
+3453	Back	native	0	skin:common;plugin-code:kModTargets
+3454	ADD TARGET	native	0	skin:common;plugin-code:kModTargets
+3455	Target Page	native	0	skin:common;plugin-code:kModTargets
+3456	Amount	native	0	skin:common;plugin-code:kModTargets
+3457	Polarity	native	0	skin:common;plugin-code:kModTargets
+3458	Active	native	0	skin:common;plugin-code:kModTargets
+3459	Remove	native	0	skin:common;plugin-code:kModTargets
+3460	Amount	native	0	skin:common;plugin-code:kModTargets
+3461	Polarity	native	0	skin:common;plugin-code:kModTargets
+3462	Active	native	0	skin:common;plugin-code:kModTargets
+3463	Remove	native	0	skin:common;plugin-code:kModTargets
+3464	Amount	native	0	skin:common;plugin-code:kModTargets
+3465	Polarity	native	0	skin:common;plugin-code:kModTargets
+3466	Active	native	0	skin:common;plugin-code:kModTargets
+3467	Remove	native	0	skin:common;plugin-code:kModTargets
+3468	Amount	native	0	skin:common;plugin-code:kModTargets
+3469	Polarity	native	0	skin:common;plugin-code:kModTargets
+3470	Active	native	0	skin:common;plugin-code:kModTargets
+3471	Remove	native	0	skin:common;plugin-code:kModTargets
+3472	Amount	native	0	skin:common;plugin-code:kModTargets
+3473	Polarity	native	0	skin:common;plugin-code:kModTargets
+3474	Active	native	0	skin:common;plugin-code:kModTargets
+3475	Remove	native	0	skin:common;plugin-code:kModTargets
+3476	Amount	native	0	skin:common;plugin-code:kModTargets
+3477	Polarity	native	0	skin:common;plugin-code:kModTargets
+3478	Active	native	0	skin:common;plugin-code:kModTargets
+3479	Remove	native	0	skin:common;plugin-code:kModTargets
+3480	Target Editor View	native	0	skin:TUI,env,filter,lfo,osc;plugin-code:kModTargets
+3481	Target Page Arrows	native	0	skin:common;plugin-code:kModTargets
+3482	Target Row Visibility	native	0	skin:common;plugin-code:kModTargets
+3483	Target Row Visibility	native	0	skin:common;plugin-code:kModTargets
+3484	Target Row Visibility	native	0	skin:common;plugin-code:kModTargets
+3485	Target Row Visibility	native	0	skin:common;plugin-code:kModTargets
+3486	Target Row Visibility	native	0	skin:common;plugin-code:kModTargets
+3487	Target Row Visibility	native	0	skin:common;plugin-code:kModTargets
+3488	Macro 1 Targets	native	0	skin:TUI;plugin-code:kMacroTarget
+3489	Macro 2 Targets	native	0	skin:TUI;plugin-code:kMacroTarget
+3490	Macro 3 Targets	native	0	skin:TUI;plugin-code:kMacroTarget
+3491	Macro 4 Targets	native	0	skin:TUI;plugin-code:kMacroTarget
+3492	Macro 5 Targets	native	0	skin:TUI;plugin-code:kMacroTarget
+3493	Macro 6 Targets	native	0	skin:TUI;plugin-code:kMacroTarget
+3494	Macro 7 Targets	native	0	skin:TUI;plugin-code:kMacroTarget
+3495	Macro 8 Targets	native	0	skin:TUI;plugin-code:kMacroTarget
+3496	Mixer Solo Osc A	native	0	skin:TUI;plugin-code:kMixerControl
+3497	Mixer Solo Osc B	native	0	skin:TUI;plugin-code:kMixerControl
+3498	Mixer Solo Osc C	native	0	skin:TUI;plugin-code:kMixerControl
+3499	Mixer Solo Osc D	native	0	skin:TUI;plugin-code:kMixerControl
+3500	Mixer Solo Noise	native	0	skin:TUI;plugin-code:kMixerControl
+3501	Mixer Solo Filter 1	native	0	skin:TUI;plugin-code:kMixerControl
+3502	Mixer Solo Filter 2	native	0	skin:TUI;plugin-code:kMixerControl
+3503	Mixer Solo Bus 1	native	0	skin:TUI;plugin-code:kMixerControl
+3504	Mixer Solo Bus 2	native	0	skin:TUI;plugin-code:kMixerControl
+3505	Mixer Solo Master	native	0	plugin-code:kMixerControl
+3506	Mixer Mute Osc A	native	0	skin:TUI;plugin-code:kMixerControl
+3507	Mixer Mute Osc B	native	0	skin:TUI;plugin-code:kMixerControl
+3508	Mixer Mute Osc C	native	0	skin:TUI;plugin-code:kMixerControl
+3509	Mixer Mute Osc D	native	0	skin:TUI;plugin-code:kMixerControl
+3510	Mixer Mute Noise	native	0	skin:TUI;plugin-code:kMixerControl
+3511	Mixer Mute Filter 1	native	0	skin:TUI;plugin-code:kMixerControl
+3512	Mixer Mute Filter 2	native	0	skin:TUI;plugin-code:kMixerControl
+3513	Mixer Mute Bus 1	native	0	skin:TUI;plugin-code:kMixerControl
+3514	Mixer Mute Bus 2	native	0	skin:TUI;plugin-code:kMixerControl
+3515	Mixer Mute Master	native	0	skin:TUI;plugin-code:kMixerControl
+3516	Back	native	0	skin:TUI;plugin-code:kModDetailControl
+3517	Delete	native	0	skin:TUI;plugin-code:kModDetailControl
+3518	Source	native	0	skin:TUI;plugin-code:kModDetailControl
+3519	Target	native	0	skin:TUI;plugin-code:kModDetailControl
+3520	Aux Source	native	0	skin:TUI;plugin-code:kModDetailControl
+3521	Confirm	native	0	skin:TUI;plugin-code:kModDetailControl
+3522	Mixer Solo Visual Osc A	native	0	skin:TUI;plugin-code:kMixerSoloVisual
+3523	Mixer Solo Visual Osc B	native	0	skin:TUI;plugin-code:kMixerSoloVisual
+3524	Mixer Solo Visual Osc C	native	0	skin:TUI;plugin-code:kMixerSoloVisual
+3525	Mixer Solo Visual Osc D	native	0	skin:TUI;plugin-code:kMixerSoloVisual
+3526	Mixer Solo Visual Noise	native	0	skin:TUI;plugin-code:kMixerSoloVisual
+3527	Mixer Solo Visual Filter 1	native	0	skin:TUI;plugin-code:kMixerSoloVisual
+3528	Mixer Solo Visual Filter 2	native	0	skin:TUI;plugin-code:kMixerSoloVisual
+3529	Mixer Solo Visual Bus 1	native	0	skin:TUI;plugin-code:kMixerSoloVisual
+3530	Mixer Solo Visual Bus 2	native	0	skin:TUI;plugin-code:kMixerSoloVisual
+3531	Mixer FX Visual Master	native	0	skin:TUI;plugin-code:kMixerSoloVisual
+3532	Mixer Mute Visual Osc A	native	0	skin:TUI;plugin-code:kMixerMuteVisual
+3533	Mixer Mute Visual Osc B	native	0	skin:TUI;plugin-code:kMixerMuteVisual
+3534	Mixer Mute Visual Osc C	native	0	skin:TUI;plugin-code:kMixerMuteVisual
+3535	Mixer Mute Visual Osc D	native	0	skin:TUI;plugin-code:kMixerMuteVisual
+3536	Mixer Mute Visual Noise	native	0	skin:TUI;plugin-code:kMixerMuteVisual
+3537	Mixer Mute Visual Filter 1	native	0	skin:TUI;plugin-code:kMixerMuteVisual
+3538	Mixer Mute Visual Filter 2	native	0	skin:TUI;plugin-code:kMixerMuteVisual
+3539	Mixer Mute Visual Bus 1	native	0	skin:TUI;plugin-code:kMixerMuteVisual
+3540	Mixer Mute Visual Bus 2	native	0	skin:TUI;plugin-code:kMixerMuteVisual
+3541	Mixer Mute Visual Master	native	0	skin:TUI;plugin-code:kMixerMuteVisual
+3542	Source	native	0	skin:TUI;plugin-code:kModBoardControl
+3543	All Sources	native	0	skin:TUI;plugin-code:kModBoardControl
+3544	Gate	native	0	skin:TUI;plugin-code:kModBoardControl
+3545	Choice	native	0	skin:common;plugin-code:kModBoardControl
+3546	Choice	native	0	skin:common;plugin-code:kModBoardControl
+3547	Choice	native	0	skin:common;plugin-code:kModBoardControl
+3548	Choice	native	0	skin:common;plugin-code:kModBoardControl
+3549	Choice	native	0	skin:common;plugin-code:kModBoardControl
+3550	Choice	native	0	skin:common;plugin-code:kModBoardControl
+3551	Choice	native	0	skin:common;plugin-code:kModBoardControl
+3552	Back	native	0	plugin-code:kModBoardControl
+3553	Previous	native	0	skin:common;plugin-code:kModBoardControl
+3554	Next	native	0	skin:common;plugin-code:kModBoardControl
+3555	Groups	native	0	skin:common;plugin-code:kModBoardControl
+3556	List	native	0	plugin-code:kModBoardControl
+3557	Select	native	0	skin:common;plugin-code:kModBoardControl
+3558	Visible	native	0	skin:common;plugin-code:kModBoardControl
+3559	Visible	native	0	skin:common;plugin-code:kModBoardControl
+3560	Visible	native	0	skin:common;plugin-code:kModBoardControl
+3561	Visible	native	0	skin:common;plugin-code:kModBoardControl
+3562	Visible	native	0	skin:common;plugin-code:kModBoardControl
+3563	Visible	native	0	skin:common;plugin-code:kModBoardControl
+3564	Visible	native	0	skin:common;plugin-code:kModBoardControl
+3565	Mixer Peak L 1	native	0	skin:TUI;plugin-code:kMixerStereoBase
+3566	Mixer Peak L 2	native	0	skin:TUI;plugin-code:kMixerStereoBase
+3567	Mixer Peak L 3	native	0	skin:TUI;plugin-code:kMixerStereoBase
+3568	Mixer Peak L 4	native	0	skin:TUI;plugin-code:kMixerStereoBase
+3569	Mixer Peak L 5	native	0	skin:TUI;plugin-code:kMixerStereoBase
+3570	Mixer Peak L 6	native	0	skin:TUI;plugin-code:kMixerStereoBase
+3571	Mixer Peak L 7	native	0	skin:TUI;plugin-code:kMixerStereoBase
+3572	Mixer Peak L 8	native	0	skin:TUI;plugin-code:kMixerStereoBase
+3573	Mixer Peak L 9	native	0	skin:TUI;plugin-code:kMixerStereoBase
+3574	Mixer Peak L 10	native	0	skin:TUI;plugin-code:kMixerStereoBase
+3575	Mixer Peak R 1	native	0	skin:TUI;plugin-code:kMixerStereoBase
+3576	Mixer Peak R 2	native	0	skin:TUI;plugin-code:kMixerStereoBase
+3577	Mixer Peak R 3	native	0	skin:TUI;plugin-code:kMixerStereoBase
+3578	Mixer Peak R 4	native	0	skin:TUI;plugin-code:kMixerStereoBase
+3579	Mixer Peak R 5	native	0	skin:TUI;plugin-code:kMixerStereoBase
+3580	Mixer Peak R 6	native	0	skin:TUI;plugin-code:kMixerStereoBase
+3581	Mixer Peak R 7	native	0	skin:TUI;plugin-code:kMixerStereoBase
+3582	Mixer Peak R 8	native	0	skin:TUI;plugin-code:kMixerStereoBase
+3583	Mixer Peak R 9	native	0	skin:TUI;plugin-code:kMixerStereoBase
+3584	Mixer Peak R 10	native	0	skin:TUI;plugin-code:kMixerStereoBase
+3585	Mixer Hold L 1	native	0	skin:TUI;plugin-code:kMixerStereoBase
+3586	Mixer Hold L 2	native	0	skin:TUI;plugin-code:kMixerStereoBase
+3587	Mixer Hold L 3	native	0	skin:TUI;plugin-code:kMixerStereoBase
+3588	Mixer Hold L 4	native	0	skin:TUI;plugin-code:kMixerStereoBase
+3589	Mixer Hold L 5	native	0	skin:TUI;plugin-code:kMixerStereoBase
+3590	Mixer Hold L 6	native	0	skin:TUI;plugin-code:kMixerStereoBase
+3591	Mixer Hold L 7	native	0	skin:TUI;plugin-code:kMixerStereoBase
+3592	Mixer Hold L 8	native	0	skin:TUI;plugin-code:kMixerStereoBase
+3593	Mixer Hold L 9	native	0	skin:TUI;plugin-code:kMixerStereoBase
+3594	Mixer Hold L 10	native	0	skin:TUI;plugin-code:kMixerStereoBase
+3595	Mixer Hold R 1	native	0	skin:TUI;plugin-code:kMixerStereoBase
+3596	Mixer Hold R 2	native	0	skin:TUI;plugin-code:kMixerStereoBase
+3597	Mixer Hold R 3	native	0	skin:TUI;plugin-code:kMixerStereoBase
+3598	Mixer Hold R 4	native	0	skin:TUI;plugin-code:kMixerStereoBase
+3599	Mixer Hold R 5	native	0	skin:TUI;plugin-code:kMixerStereoBase
+3600	Mixer Hold R 6	native	0	skin:TUI;plugin-code:kMixerStereoBase
+3601	Mixer Hold R 7	native	0	skin:TUI;plugin-code:kMixerStereoBase
+3602	Mixer Hold R 8	native	0	skin:TUI;plugin-code:kMixerStereoBase
+3603	Mixer Hold R 9	native	0	skin:TUI;plugin-code:kMixerStereoBase
+3604	Mixer Hold R 10	native	0	skin:TUI;plugin-code:kMixerStereoBase
+3605	Mixer Clip L 1	native	0	skin:TUI;plugin-code:kMixerStereoBase
+3606	Mixer Clip L 2	native	0	skin:TUI;plugin-code:kMixerStereoBase
+3607	Mixer Clip L 3	native	0	skin:TUI;plugin-code:kMixerStereoBase
+3608	Mixer Clip L 4	native	0	skin:TUI;plugin-code:kMixerStereoBase
+3609	Mixer Clip L 5	native	0	skin:TUI;plugin-code:kMixerStereoBase
+3610	Mixer Clip L 6	native	0	skin:TUI;plugin-code:kMixerStereoBase
+3611	Mixer Clip L 7	native	0	skin:TUI;plugin-code:kMixerStereoBase
+3612	Mixer Clip L 8	native	0	skin:TUI;plugin-code:kMixerStereoBase
+3613	Mixer Clip L 9	native	0	skin:TUI;plugin-code:kMixerStereoBase
+3614	Mixer Clip L 10	native	0	skin:TUI;plugin-code:kMixerStereoBase
+3615	Mixer Clip R 1	native	0	skin:TUI;plugin-code:kMixerStereoBase
+3616	Mixer Clip R 2	native	0	skin:TUI;plugin-code:kMixerStereoBase
+3617	Mixer Clip R 3	native	0	skin:TUI;plugin-code:kMixerStereoBase
+3618	Mixer Clip R 4	native	0	skin:TUI;plugin-code:kMixerStereoBase
+3619	Mixer Clip R 5	native	0	skin:TUI;plugin-code:kMixerStereoBase
+3620	Mixer Clip R 6	native	0	skin:TUI;plugin-code:kMixerStereoBase
+3621	Mixer Clip R 7	native	0	skin:TUI;plugin-code:kMixerStereoBase
+3622	Mixer Clip R 8	native	0	skin:TUI;plugin-code:kMixerStereoBase
+3623	Mixer Clip R 9	native	0	skin:TUI;plugin-code:kMixerStereoBase
+3624	Mixer Clip R 10	native	0	skin:TUI;plugin-code:kMixerStereoBase
+3625	Scale Root Input	native	0	skin:TUI;plugin-code:kMasterScaleInput
+3626	Filter chain	native	0	skin:TUI,filter;plugin-code:kFilterChainMenu
+3627	Filter chain	native	0	skin:TUI,filter;plugin-code:kFilterChainMenu
+3628	Filter chain	native	0	skin:TUI,filter;plugin-code:kFilterChainMenu
+3629	FX Editor Power	native	0	skin:fx;plugin-code:kFxEditorPower
+3630	LFO Targets	native	0	skin:TUI;plugin-code:kLfoTargetsAction
+3631	FX Band 1 State	native	0	skin:fx;plugin-code:kFxBandLanes
+3632	FX Band 1 Range	native	0	skin:fx;plugin-code:kFxBandLanes
+3633	FX Band 1 Info	native	0	skin:fx;plugin-code:kFxBandLanes
+3634	FX Band 1 Count	native	0	skin:fx;plugin-code:kFxBandLanes
+3635	FX Band 1 Open	native	0	skin:fx;plugin-code:kFxBandLanes
+3636	FX Band 1 Add	native	0	skin:fx;plugin-code:kFxBandLanes
+3637	FX Band 1 Add Available	native	0	skin:fx;plugin-code:kFxBandLanes
+3638	FX Band 1 Select 1	native	0	skin:fx;plugin-code:kFxBandLanes
+3639	FX Band 1 Select 2	native	0	skin:fx;plugin-code:kFxBandLanes
+3640	FX Band 1 Select 3	native	0	skin:fx;plugin-code:kFxBandLanes
+3641	FX Band 1 Select 4	native	0	skin:fx;plugin-code:kFxBandLanes
+3642	FX Band 1 Select 5	native	0	skin:fx;plugin-code:kFxBandLanes
+3643	FX Band 1 Select 6	native	0	skin:fx;plugin-code:kFxBandLanes
+3644	FX Band 1 Select 7	native	0	skin:fx;plugin-code:kFxBandLanes
+3645	FX Band 1 Select 8	native	0	skin:fx;plugin-code:kFxBandLanes
+3646	FX Band 1 Select 9	native	0	plugin-code:kFxBandLanes
+3647	FX Band 1 Select 10	native	0	plugin-code:kFxBandLanes
+3648	FX Band 1 Select 11	native	0	plugin-code:kFxBandLanes
+3649	FX Band 1 Select 12	native	0	plugin-code:kFxBandLanes
+3650	FX Band 1 Select 13	native	0	plugin-code:kFxBandLanes
+3651	FX Band 1 Power 1	native	0	skin:fx;plugin-code:kFxBandLanes
+3652	FX Band 1 Power 2	native	0	skin:fx;plugin-code:kFxBandLanes
+3653	FX Band 1 Power 3	native	0	skin:fx;plugin-code:kFxBandLanes
+3654	FX Band 1 Power 4	native	0	skin:fx;plugin-code:kFxBandLanes
+3655	FX Band 1 Power 5	native	0	skin:fx;plugin-code:kFxBandLanes
+3656	FX Band 1 Power 6	native	0	skin:fx;plugin-code:kFxBandLanes
+3657	FX Band 1 Power 7	native	0	skin:fx;plugin-code:kFxBandLanes
+3658	FX Band 1 Power 8	native	0	skin:fx;plugin-code:kFxBandLanes
+3659	FX Band 1 Power 9	native	0	plugin-code:kFxBandLanes
+3660	FX Band 1 Power 10	native	0	plugin-code:kFxBandLanes
+3661	FX Band 1 Power 11	native	0	plugin-code:kFxBandLanes
+3662	FX Band 1 Power 12	native	0	plugin-code:kFxBandLanes
+3663	FX Band 1 Power 13	native	0	plugin-code:kFxBandLanes
+3664	FX Band 2 State	native	0	skin:fx;plugin-code:kFxBandLanes
+3665	FX Band 2 Range	native	0	skin:fx;plugin-code:kFxBandLanes
+3666	FX Band 2 Info	native	0	skin:fx;plugin-code:kFxBandLanes
+3667	FX Band 2 Count	native	0	skin:fx;plugin-code:kFxBandLanes
+3668	FX Band 2 Open	native	0	skin:fx;plugin-code:kFxBandLanes
+3669	FX Band 2 Add	native	0	skin:fx;plugin-code:kFxBandLanes
+3670	FX Band 2 Add Available	native	0	skin:fx;plugin-code:kFxBandLanes
+3671	FX Band 2 Select 1	native	0	skin:fx;plugin-code:kFxBandLanes
+3672	FX Band 2 Select 2	native	0	skin:fx;plugin-code:kFxBandLanes
+3673	FX Band 2 Select 3	native	0	skin:fx;plugin-code:kFxBandLanes
+3674	FX Band 2 Select 4	native	0	skin:fx;plugin-code:kFxBandLanes
+3675	FX Band 2 Select 5	native	0	skin:fx;plugin-code:kFxBandLanes
+3676	FX Band 2 Select 6	native	0	skin:fx;plugin-code:kFxBandLanes
+3677	FX Band 2 Select 7	native	0	skin:fx;plugin-code:kFxBandLanes
+3678	FX Band 2 Select 8	native	0	skin:fx;plugin-code:kFxBandLanes
+3679	FX Band 2 Select 9	native	0	plugin-code:kFxBandLanes
+3680	FX Band 2 Select 10	native	0	plugin-code:kFxBandLanes
+3681	FX Band 2 Select 11	native	0	plugin-code:kFxBandLanes
+3682	FX Band 2 Select 12	native	0	plugin-code:kFxBandLanes
+3683	FX Band 2 Select 13	native	0	plugin-code:kFxBandLanes
+3684	FX Band 2 Power 1	native	0	skin:fx;plugin-code:kFxBandLanes
+3685	FX Band 2 Power 2	native	0	skin:fx;plugin-code:kFxBandLanes
+3686	FX Band 2 Power 3	native	0	skin:fx;plugin-code:kFxBandLanes
+3687	FX Band 2 Power 4	native	0	skin:fx;plugin-code:kFxBandLanes
+3688	FX Band 2 Power 5	native	0	skin:fx;plugin-code:kFxBandLanes
+3689	FX Band 2 Power 6	native	0	skin:fx;plugin-code:kFxBandLanes
+3690	FX Band 2 Power 7	native	0	skin:fx;plugin-code:kFxBandLanes
+3691	FX Band 2 Power 8	native	0	skin:fx;plugin-code:kFxBandLanes
+3692	FX Band 2 Power 9	native	0	plugin-code:kFxBandLanes
+3693	FX Band 2 Power 10	native	0	plugin-code:kFxBandLanes
+3694	FX Band 2 Power 11	native	0	plugin-code:kFxBandLanes
+3695	FX Band 2 Power 12	native	0	plugin-code:kFxBandLanes
+3696	FX Band 2 Power 13	native	0	plugin-code:kFxBandLanes
+3697	FX Band 3 State	native	0	skin:fx;plugin-code:kFxBandLanes
+3698	FX Band 3 Range	native	0	skin:fx;plugin-code:kFxBandLanes
+3699	FX Band 3 Info	native	0	skin:fx;plugin-code:kFxBandLanes
+3700	FX Band 3 Count	native	0	skin:fx;plugin-code:kFxBandLanes
+3701	FX Band 3 Open	native	0	skin:fx;plugin-code:kFxBandLanes
+3702	FX Band 3 Add	native	0	skin:fx;plugin-code:kFxBandLanes
+3703	FX Band 3 Add Available	native	0	skin:fx;plugin-code:kFxBandLanes
+3704	FX Band 3 Select 1	native	0	skin:fx;plugin-code:kFxBandLanes
+3705	FX Band 3 Select 2	native	0	skin:fx;plugin-code:kFxBandLanes
+3706	FX Band 3 Select 3	native	0	skin:fx;plugin-code:kFxBandLanes
+3707	FX Band 3 Select 4	native	0	skin:fx;plugin-code:kFxBandLanes
+3708	FX Band 3 Select 5	native	0	skin:fx;plugin-code:kFxBandLanes
+3709	FX Band 3 Select 6	native	0	skin:fx;plugin-code:kFxBandLanes
+3710	FX Band 3 Select 7	native	0	skin:fx;plugin-code:kFxBandLanes
+3711	FX Band 3 Select 8	native	0	skin:fx;plugin-code:kFxBandLanes
+3712	FX Band 3 Select 9	native	0	plugin-code:kFxBandLanes
+3713	FX Band 3 Select 10	native	0	plugin-code:kFxBandLanes
+3714	FX Band 3 Select 11	native	0	plugin-code:kFxBandLanes
+3715	FX Band 3 Select 12	native	0	plugin-code:kFxBandLanes
+3716	FX Band 3 Select 13	native	0	plugin-code:kFxBandLanes
+3717	FX Band 3 Power 1	native	0	skin:fx;plugin-code:kFxBandLanes
+3718	FX Band 3 Power 2	native	0	skin:fx;plugin-code:kFxBandLanes
+3719	FX Band 3 Power 3	native	0	skin:fx;plugin-code:kFxBandLanes
+3720	FX Band 3 Power 4	native	0	skin:fx;plugin-code:kFxBandLanes
+3721	FX Band 3 Power 5	native	0	skin:fx;plugin-code:kFxBandLanes
+3722	FX Band 3 Power 6	native	0	skin:fx;plugin-code:kFxBandLanes
+3723	FX Band 3 Power 7	native	0	skin:fx;plugin-code:kFxBandLanes
+3724	FX Band 3 Power 8	native	0	skin:fx;plugin-code:kFxBandLanes
+3725	FX Band 3 Power 9	native	0	plugin-code:kFxBandLanes
+3726	FX Band 3 Power 10	native	0	plugin-code:kFxBandLanes
+3727	FX Band 3 Power 11	native	0	plugin-code:kFxBandLanes
+3728	FX Band 3 Power 12	native	0	plugin-code:kFxBandLanes
+3729	FX Band 3 Power 13	native	0	plugin-code:kFxBandLanes
+3730	FX Band 4 State	native	0	skin:lfo;plugin-code:kLfoPick
+3731	FX Band 4 Range	native	0	skin:TUI,lfo;plugin-code:kLfoPick
+3732	FX Band 4 Info	native	0	skin:TUI,lfo;plugin-code:kLfoPick
+3733	FX Band 4 Count	native	0	skin:TUI,lfo;plugin-code:kLfoPick
+3734	FX Band 4 Open	native	0	skin:TUI,lfo;plugin-code:kLfoPick
+3735	FX Band 4 Add	native	0	skin:TUI,lfo;plugin-code:kLfoPick
+3736	FX Band 4 Add Available	native	0	skin:TUI,lfo;plugin-code:kLfoPick
+3737	FX Band 4 Select 1	native	0	skin:TUI,lfo;plugin-code:kLfoPick
+3738	FX Band 4 Select 2	native	0	skin:TUI,lfo;plugin-code:kLfoPick
+3739	FX Band 4 Select 3	native	0	skin:TUI,lfo;plugin-code:kLfoPick
+3740	FX Band 4 Select 4	native	0	skin:TUI,lfo;plugin-code:kLfoPick
+3741	FX Band 4 Select 5	native	0	skin:TUI,lfo;plugin-code:kLfoPick
+3742	FX Band 4 Select 6	native	0	skin:TUI,lfo;plugin-code:kLfoPick
+3743	FX Band 4 Select 7	native	0	skin:TUI,lfo;plugin-code:kLfoPick
+3744	FX Band 4 Select 8	native	0	skin:TUI,lfo;plugin-code:kLfoPick
+3745	FX Band 4 Select 9	native	0	skin:TUI,lfo;plugin-code:kLfoPick
+3746	FX Band 4 Select 10	native	0	skin:TUI,lfo;plugin-code:kLfoPick
+3747	FX Band 4 Select 11	native	0	skin:TUI,lfo;plugin-code:kLfoPick
+3748	FX Band 4 Select 12	native	0	skin:TUI,lfo;plugin-code:kLfoPick
+3749	FX Band 4 Select 13	native	0	skin:TUI,lfo;plugin-code:kLfoPick
+3750	FX Band 4 Power 1	native	0	skin:TUI,lfo;plugin-code:kLfoPick
+3751	FX Band 4 Power 2	native	0	skin:TUI,lfo;plugin-code:kLfoPick
+3752	FX Band 4 Power 3	native	0	skin:TUI,lfo;plugin-code:kLfoPick
+3753	FX Band 4 Power 4	native	0	skin:TUI,lfo;plugin-code:kLfoPick
+3754	FX Band 4 Power 5	native	0	skin:TUI,lfo;plugin-code:kLfoPick
+3755	FX Band 4 Power 6	native	0	skin:TUI,lfo;plugin-code:kLfoPick
+3756	FX Band 4 Power 7	native	0	skin:TUI,lfo;plugin-code:kLfoPick
+3757	FX Band 4 Power 8	native	0	skin:TUI,lfo;plugin-code:kLfoPick
+3758	FX Band 4 Power 9	native	0	skin:TUI,lfo;plugin-code:kLfoPick
+3759	FX Band 4 Power 10	native	0	skin:TUI,lfo;plugin-code:kLfoPick
+3760	FX Band 4 Power 11	native	0	skin:TUI,lfo;plugin-code:kLfoPick
+3761	FX Band 4 Power 12	native	0	skin:TUI,lfo;plugin-code:kLfoPick
+3762	FX Band 4 Power 13	native	0	skin:TUI,lfo;plugin-code:kLfoPick
+3763	FX Band 5 State	native	0	skin:TUI,lfo;plugin-code:kLfoPick
+3764	FX Band 5 Range	native	0	skin:TUI,lfo;plugin-code:kLfoPick
+3765	FX Band 5 Info	native	0	skin:TUI,lfo;plugin-code:kLfoPick
+3766	FX Band 5 Count	native	0	skin:TUI,lfo;plugin-code:kLfoPick
+3767	FX Band 5 Open	native	0	skin:TUI,lfo;plugin-code:kLfoPick
+3768	FX Band 5 Add	native	0	skin:TUI,lfo;plugin-code:kLfoPick
+3769	FX Band 5 Add Available	native	0	skin:TUI,lfo;plugin-code:kLfoPick
+3770	FX Band 5 Select 1	native	0	plugin-code:kLfoPick
+3771	FX Band 5 Select 2	native	0	plugin-code:kLfoPick
+3772	FX Band 5 Select 3	native	0	plugin-code:kLfoPick
+3773	FX Band 5 Select 4	native	0	plugin-code:kLfoPick
+3774	Mod Text 1	native	0	skin:TUI;plugin-code:kNativeText
+3775	Mod Text 2	native	0	skin:TUI;plugin-code:kNativeText
+3776	Mod Text 3	native	0	skin:TUI;plugin-code:kNativeText
+3777	Mod Text 4	native	0	skin:TUI;plugin-code:kNativeText
+3778	Mod Text 5	native	0	skin:TUI;plugin-code:kNativeText
+3779	Snap Note C	native	0	skin:osc;plugin-code:kNoteMask
+3780	Snap Note C#	native	0	skin:osc;plugin-code:kNoteMask
+3781	Snap Note D	native	0	skin:osc;plugin-code:kNoteMask
+3782	Snap Note D#	native	0	skin:osc;plugin-code:kNoteMask
+3783	Snap Note E	native	0	skin:osc;plugin-code:kNoteMask
+3784	Snap Note F	native	0	skin:osc;plugin-code:kNoteMask
+3785	Snap Note F#	native	0	skin:osc;plugin-code:kNoteMask
+3786	Snap Note G	native	0	skin:osc;plugin-code:kNoteMask
+3787	Snap Note G#	native	0	skin:osc;plugin-code:kNoteMask
+3788	Snap Note A	native	0	skin:osc;plugin-code:kNoteMask
+3789	Snap Note A#	native	0	skin:osc;plugin-code:kNoteMask
+3790	Snap Note B	native	0	skin:osc;plugin-code:kNoteMask
+3791	Snap Notes	native	0	skin:osc;plugin-code:kNoteMask
+3792	Macro Text 1	native	0	skin:TUI;plugin-code:kMacroText
+3793	Macro Text 2	native	0	skin:TUI;plugin-code:kMacroText
+3794	Macro Text 3	native	0	skin:TUI;plugin-code:kMacroText
+3795	Macro Text 4	native	0	skin:TUI;plugin-code:kMacroText
+3796	Macro Text 5	native	0	skin:TUI;plugin-code:kMacroText
+3797	Macro Text 6	native	0	skin:TUI;plugin-code:kMacroText
+3798	Macro Text 7	native	0	skin:TUI;plugin-code:kMacroText
+3799	Macro Text 8	native	0	skin:TUI;plugin-code:kMacroText
+3800	Macro Text 9	native	0	plugin-code:kMacroText
+3801	Macro Text 10	native	0	plugin-code:kMacroText
+3802	Macro Text 11	native	0	plugin-code:kMacroText
+3803	Macro Subpage	native	0	skin:TUI;plugin-code:kMacroSubpage
+3804	Mod Text 6	native	0	skin:common;plugin-code:kDrawText
+3805	Mod Text 7	native	0	skin:common;plugin-code:kDrawText
+3806	Mod Text 8	native	0	skin:common;plugin-code:kDrawText
+3807	Mod Text 9	native	0	skin:lfo;plugin-code:kDrawText
+3808	Mod Text 10	native	0	skin:lfo;plugin-code:kDrawText
+3809	Mod Text 11	native	0	skin:lfo;plugin-code:kDrawText
+3810	Mod Text 12	native	0	skin:lfo;plugin-code:kDrawText
+3811	Mod Text 13	native	0	skin:lfo;plugin-code:kDrawText
+3812	Mod Text 14	native	0	skin:lfo;plugin-code:kDrawText
+3813	Mod Text 15	native	0	skin:lfo;plugin-code:kDrawText
+3814	Mod Text 16	native	0	skin:lfo;plugin-code:kDrawText
+3815	Mod Text 17	native	0	skin:osc;plugin-code:kDrawText
+3816	Mod Text 18	native	0	skin:osc;plugin-code:kDrawText
+3817	Mod Text 19	native	0	skin:osc;plugin-code:kDrawText
+3818	Mod Text 20	native	0	skin:osc;plugin-code:kDrawText
+3819	Mod Text 21	native	0	skin:osc;plugin-code:kDrawText
+3820	Mod Text 22	native	0	skin:osc;plugin-code:kDrawText
+3821	Mod Text 23	native	0	skin:osc;plugin-code:kDrawText
+3822	Mod Text 24	native	0	skin:osc;plugin-code:kDrawText
+3823	Mod Text 25	native	0	skin:osc;plugin-code:kDrawText
+3824	Mod Text 26	native	0	skin:TUI;plugin-code:kDrawText
+3825	Mod Text 27	native	0	skin:TUI;plugin-code:kDrawText
+3826	Mod Text 28	native	0	skin:TUI;plugin-code:kDrawText
+3827	Mod Text 29	native	0	skin:osc;plugin-code:kDrawText
+3828	Mod Text 30	native	0	plugin-code:kDrawText
+3829	Mod Text 31	native	0	plugin-code:kDrawText
+3830	Mod Text 32	native	0	plugin-code:kDrawText
+3831	Mod Text 33	native	0	plugin-code:kDrawText
+3832	Mod Text 34	native	0	plugin-code:kDrawText
+3833	Mod Text 35	native	0	plugin-code:kDrawText
+3834	Mod Text 36	native	0	plugin-code:kDrawText
+3835	Mod Text 37	native	0	plugin-code:kDrawText
+3836	Mod Text 38	native	0	skin:env;plugin-code:kDrawText
+3837	Mod Text 39	native	0	skin:env;plugin-code:kDrawText
+3838	Mod Text 40	native	0	skin:env;plugin-code:kDrawText
+3839	Mod Text 41	native	0	skin:env;plugin-code:kDrawText
+3840	Mod Text 42	native	0	skin:filter;plugin-code:kDrawText
+3841	Mod Text 43	native	0	skin:filter;plugin-code:kDrawText
+3842	Mod Text 44	native	0	skin:filter;plugin-code:kDrawText
+3843	Mod Text 45	native	0	skin:filter;plugin-code:kDrawText
+3844	Mod Text 46	native	0	skin:filter;plugin-code:kDrawText
+3845	Mod Text 47	native	0	skin:filter;plugin-code:kDrawText
+3846	Mod Text 48	native	0	skin:filter;plugin-code:kDrawText
+3847	Mod Text 49	native	0	skin:filter;plugin-code:kDrawText
+3848	Mod Text 50	native	0	skin:filter;plugin-code:kDrawText
+3849	Mod Text 51	native	0	skin:filter;plugin-code:kDrawText
+3850	Mod Text 52	native	0	skin:TUI;plugin-code:kDrawText
+3851	Mod Text 53	native	0	skin:TUI;plugin-code:kDrawText
+3852	Mod Text 54	native	0	skin:TUI;plugin-code:kDrawText
+3853	Mod Text 55	native	0	skin:TUI;plugin-code:kDrawText
+3854	Mod Text 56	native	0	skin:TUI;plugin-code:kDrawText
+3855	Mod Text 57	native	0	skin:TUI;plugin-code:kDrawText
+3856	Mod Text 58	native	0	skin:TUI;plugin-code:kDrawText
+3857	Mod Text 59	native	0	skin:TUI;plugin-code:kDrawText
+3858	Mod Text 60	native	0	skin:TUI;plugin-code:kDrawText
+3859	Mod Text 61	native	0	skin:TUI;plugin-code:kDrawText
+3860	Mod Text 62	native	0	skin:TUI;plugin-code:kDrawText
+3861	Mod Text 63	native	0	skin:TUI;plugin-code:kDrawText
+3862	Mod Text 64	native	0	skin:TUI;plugin-code:kDrawText
+3863	Mod Text 65	native	0	skin:TUI;plugin-code:kDrawText
+3864	Mod Text 66	native	0	plugin-code:kDrawText
+3865	TextEdit Context	native	0	skin:TUI,common,lfo;plugin-code:kTextEditContext
+3866	TextEdit Key	native	0	skin:common;plugin-code:kTextEditContext
+3867	TextEdit Text	native	0	skin:common;plugin-code:kTextEditContext
+3868	Text Present 1	native	0	skin:common;plugin-code:kTextGate
+3869	Text Present 2	native	0	skin:osc;plugin-code:kTextGate
+3870	Play List	native	0	skin:TUI;plugin-code:kPlayList
+3871	Select	native	0	skin:TUI,common;plugin-code:kChoiceListOpen
+3872	Choice List 0	native	0	skin:TUI
+3873	Choice List 1	native	0	skin:TUI
+3874	Choice List 2	native	0	skin:TUI
+3875	Choice List 3	native	0	skin:TUI
+3876	Choice List 4	native	0	skin:TUI
+3877	Choice List 5	native	0	skin:TUI
+3878	Choice List 6	native	0	skin:TUI
+3879	Choice List 7	native	0	skin:TUI
+3880	Choice List 8	native	0	skin:TUI
+3881	Choice List 9	native	0	skin:TUI
+3882	Choice List 10	native	0	skin:TUI
+3883	Choice List 11	native	0	skin:TUI
+3884	Choice List 12	native	0	skin:TUI
+3885	Choice List 13	native	0	skin:TUI
+3886	Choice List 14	native	0	skin:TUI
+3887	Choice List 15	native	0	skin:TUI
+3888	Choice List 16	native	0	skin:TUI
+3889	Choice List 17	native	0	skin:TUI
+3890	Choice List 18	native	0	skin:filter
+3891	Choice List 19	native	0	none
+3892	Choice List 20	native	0	none
+3893	Choice List 21	native	0	none
+3894	Choice List 22	native	0	none
+3895	Choice List 23	native	0	none
+3896	Choice List 24	native	0	none
+3897	Choice List 25	native	0	none
+3898	Choice List 26	native	0	none
+3899	Choice List 27	native	0	none
+3900	Choice List 28	native	0	none
+3901	Choice List 29	native	0	none
+3902	Choice List 30	native	0	none
+3903	Choice List 31	native	0	none
+3904	Choice List 32	native	0	none
+3905	Choice List 33	native	0	none
+3906	Choice List 34	native	0	none
+3907	Choice List 35	native	0	none
+3908	Choice List 36	native	0	none
+3909	Choice List 37	native	0	skin:filter
+3910	Choice List 38	native	0	skin:filter
+3911	Choice List 39	native	0	skin:filter
+3912	Choice List 40	native	0	skin:filter
+3913	Choice List 41	native	0	skin:filter
+3914	Choice List 42	native	0	skin:filter
+3915	Choice List 43	native	0	skin:filter
+3916	Choice List 44	native	0	skin:filter
+3917	Choice List 45	native	0	skin:filter
+3918	Choice List 46	native	0	skin:filter
+3919	Choice List 47	native	0	skin:filter
+3920	Choice List 48	native	0	skin:filter
+3921	Choice List 49	native	0	skin:filter
+3922	Choice List 50	native	0	skin:filter
+3923	Choice List 51	native	0	skin:filter
+3924	Choice List 52	native	0	skin:filter
+3925	Choice List 53	native	0	skin:filter
+3926	Choice List 54	native	0	skin:filter
+3927	Choice List 55	native	0	skin:filter
+3928	Choice List 56	native	0	skin:filter
+3929	Choice List 57	native	0	skin:TUI
+3930	Choice List 58	native	0	skin:TUI
+3931	Choice List 59	native	0	skin:TUI
+3932	Choice List 60	native	0	none
+3933	Choice List 61	native	0	skin:osc
+3934	Choice List 62	native	0	skin:osc
+3935	Choice List 63	native	0	skin:lfo
+3936	Choice List 64	native	0	skin:lfo
+3937	Choice List 65	native	0	skin:osc
+3938	Choice List 66	native	0	skin:osc
+3939	Choice List 67	native	0	skin:osc
+3940	Choice List 68	native	0	skin:osc
+3941	Choice List 69	native	0	skin:osc
+3942	Choice List 70	native	0	skin:osc
+3943	Choice List 71	native	0	skin:osc
+3944	Choice List 72	native	0	skin:osc
+3945	Choice List 73	native	0	skin:osc
+3946	Choice List 74	native	0	skin:lfo
+3947	Choice List 75	native	0	skin:lfo
+3948	Choice List 76	native	0	skin:lfo
+3949	Choice List 77	native	0	skin:lfo
+3950	Choice List 78	native	0	skin:lfo
+3951	Choice List 79	native	0	skin:lfo
+3952	Choice List 80	native	0	skin:lfo
+3953	Choice List 81	native	0	skin:lfo
+3954	Choice List 82	native	0	skin:lfo
+3955	Choice List 83	native	0	skin:lfo
+3956	Choice List 84	native	0	skin:lfo
+3957	Choice List 85	native	0	skin:lfo
+3958	Choice List 86	native	0	skin:lfo
+3959	Choice List 87	native	0	skin:lfo
+3960	Choice List 88	native	0	skin:lfo
+3961	Choice List 89	native	0	skin:lfo
+3962	Choice List 90	native	0	skin:lfo
+3963	Choice List 91	native	0	skin:lfo
+3964	Choice List 92	native	0	skin:lfo
+3965	Choice List 93	native	0	skin:lfo
+3966	Choice List 94	native	0	skin:lfo
+3967	Choice List 95	native	0	skin:lfo
+3968	Choice List 96	native	0	skin:lfo
+3969	Choice List 97	native	0	skin:lfo
+3970	Choice List 98	native	0	skin:lfo
+3971	Choice List 99	native	0	skin:lfo
+3972	Choice List 100	native	0	skin:lfo
+3973	Choice List 101	native	0	skin:lfo
+3974	Choice List 102	native	0	skin:lfo
+3975	Choice List 103	native	0	skin:lfo
+3976	Choice List 104	native	0	skin:lfo
+3977	Choice List 105	native	0	skin:lfo
+3978	Choice List 106	native	0	skin:lfo
+3979	Choice List 107	native	0	skin:lfo
+3980	Choice List 108	native	0	skin:lfo
+3981	Choice List 109	native	0	skin:lfo
+3982	Choice List 110	native	0	skin:lfo
+3983	Choice List 111	native	0	skin:lfo
+3984	Choice List 112	native	0	skin:lfo
+3985	List Row Arrow 1	native	0	skin:common;plugin-code:kListState
+3986	List Row Arrow 2	native	0	skin:common;plugin-code:kListState
+3987	List Row Arrow 3	native	0	skin:common;plugin-code:kListState
+3988	List Row Arrow 4	native	0	skin:common;plugin-code:kListState
+3989	List Row Arrow 5	native	0	skin:common;plugin-code:kListState
+3990	List Row Arrow 6	native	0	skin:common;plugin-code:kListState
+3991	List Row Arrow 7	native	0	skin:common;plugin-code:kListState
+3992	List Deeper Level	native	0	skin:common;plugin-code:kListState
+3993	List Has Previous	native	0	skin:common;plugin-code:kListState
+3994	List Has Next	native	0	skin:common;plugin-code:kListState
+3995	Choice List 113	native	0	skin:osc;plugin-code:kChoiceListTail
+3996	Choice List 114	native	0	skin:osc;plugin-code:kChoiceListTail
+3997	Choice List 115	native	0	skin:osc;plugin-code:kChoiceListTail
+3998	Choice List 116	native	0	plugin-code:kChoiceListTail
+3999	Choice List 117	native	0	plugin-code:kChoiceListTail
+4000	Choice List 118	native	0	skin:osc;plugin-code:kChoiceListTail
+4001	Choice List 119	native	0	skin:osc;plugin-code:kChoiceListTail
+4002	Choice List 120	native	0	skin:lfo;plugin-code:kChoiceListTail
+4003	Choice List 121	native	0	skin:lfo;plugin-code:kChoiceListTail
+4004	Choice List 122	native	0	skin:lfo;plugin-code:kChoiceListTail
+4005	Choice List 123	native	0	skin:lfo;plugin-code:kChoiceListTail
+4006	Choice List 124	native	0	skin:lfo;plugin-code:kChoiceListTail
+4007	Choice List 125	native	0	skin:lfo;plugin-code:kChoiceListTail
+4008	Choice List 126	native	0	skin:filter;plugin-code:kChoiceListTail
+4009	Choice List 127	native	0	skin:filter;plugin-code:kChoiceListTail
+4010	Choice List 128	native	0	skin:filter;plugin-code:kChoiceListTail
+4011	Choice List 129	native	0	skin:fx;plugin-code:kChoiceListTail
+4012	Choice List 130	native	0	skin:fx;plugin-code:kChoiceListTail
+4013	Choice List 131	native	0	skin:fx;plugin-code:kChoiceListTail
+4014	Choice List 132	native	0	skin:fx;plugin-code:kChoiceListTail
+4015	Choice List 133	native	0	skin:fx;plugin-code:kChoiceListTail
+4016	Choice List 134	native	0	skin:fx;plugin-code:kChoiceListTail
+4017	Choice List 135	native	0	plugin-code:kChoiceListTail
+4018	Choice List 136	native	0	plugin-code:kChoiceListTail
+4019	Choice List 137	native	0	plugin-code:kChoiceListTail
+4020	Choice List 138	native	0	plugin-code:kChoiceListTail
+4021	Choice List 139	native	0	plugin-code:kChoiceListTail
+4022	Choice List 140	native	0	plugin-code:kChoiceListTail
+4023	Choice List 141	native	0	plugin-code:kChoiceListTail
+4024	Choice List 142	native	0	plugin-code:kChoiceListTail
+4025	Choice List 143	native	0	plugin-code:kChoiceListTail
+4026	Choice List 144	native	0	plugin-code:kChoiceListTail
+4027	Choice List 145	native	0	plugin-code:kChoiceListTail
+4028	Choice List 146	native	0	plugin-code:kChoiceListTail
+4029	Choice List 147	native	0	plugin-code:kChoiceListTail
+4030	Choice List 148	native	0	plugin-code:kChoiceListTail
+4031	Choice List 149	native	0	plugin-code:kChoiceListTail
+4032	Choice List 150	native	0	plugin-code:kChoiceListTail
+4033	Choice List 151	native	0	plugin-code:kChoiceListTail
+4034	Choice List 152	native	0	plugin-code:kChoiceListTail
+4035	Choice List 153	native	0	plugin-code:kChoiceListTail
+4036	Choice List 154	native	0	plugin-code:kChoiceListTail
+4037	Choice List 155	native	0	plugin-code:kChoiceListTail
+4038	Choice List 156	native	0	plugin-code:kChoiceListTail
+4039	Choice List 157	native	0	plugin-code:kChoiceListTail
+4040	Choice List 158	native	0	plugin-code:kChoiceListTail
+4041	Choice List 159	native	0	plugin-code:kChoiceListTail
+4042	Choice List 160	native	0	plugin-code:kChoiceListTail
+4043	Choice List 161	native	0	plugin-code:kChoiceListTail
+4044	Choice List 162	native	0	skin:osc;plugin-code:kChoiceListTail
+4045	List Row Current 1	native	0	skin:common;plugin-code:kListCurrent
+4046	List Row Current 2	native	0	skin:common;plugin-code:kListCurrent
+4047	List Row Current 3	native	0	skin:common;plugin-code:kListCurrent
+4048	List Row Current 4	native	0	skin:common;plugin-code:kListCurrent
+4049	List Row Current 5	native	0	skin:common;plugin-code:kListCurrent
+4050	List Row Current 6	native	0	skin:common;plugin-code:kListCurrent
+4051	List Row Current 7	native	0	skin:common;plugin-code:kListCurrent
+4052	List Row Current 8	native	0	skin:common;plugin-code:kListMore
+4053	List Row Current 9	native	0	skin:common;plugin-code:kListMore
+4054	List Row Arrow 8	native	0	skin:common;plugin-code:kListMore
+4055	List Row Arrow 9	native	0	skin:common;plugin-code:kListMore
+4056	Choice	native	0	skin:common;plugin-code:kModBoardMore
+4057	Choice	native	0	skin:common;plugin-code:kModBoardMore
+4058	Visible	native	0	skin:common;plugin-code:kModBoardMore
+4059	Visible	native	0	skin:common;plugin-code:kModBoardMore
+4060	Choice	native	0	skin:common;plugin-code:kModBoardMore
+4061	Visible	native	0	skin:common;plugin-code:kModBoardMore
+4062	List Row Current 10	native	0	skin:common;plugin-code:kListLate
+4063	List Row Arrow 10	native	0	skin:common;plugin-code:kListLate
+4064	OSC Detail Menu	native	0	skin:osc
+4065	OSC Detail Menu	native	0	skin:osc
+4066	OSC Detail Menu	native	0	skin:osc
+4067	OSC Detail Menu	native	0	skin:osc
+4068	OSC Detail Menu	native	0	skin:osc
+4069	Choice List 163	native	0	skin:osc
+4070	Choice List 164	native	0	skin:osc
+4071	Choice List 165	native	0	skin:osc
+4072	Choice List 166	native	0	skin:osc
+4073	Choice List 167	native	0	skin:osc
+4074		native	0	skin:TUI;plugin-code:kModLive
+4075		native	0	skin:TUI;plugin-code:kModLive
+4076		native	0	skin:TUI;plugin-code:kModLive
+4077		native	0	skin:TUI;plugin-code:kModLive
+4078		native	0	skin:TUI;plugin-code:kModLive
+4079		native	0	skin:TUI;plugin-code:kModLive
+4080		native	0	skin:TUI;plugin-code:kModLive
+4081	RETRIG	native	0	skin:TUI;plugin-code:kPlayLfoRetrig
+4082	Curve Edit	native	1	plugin:content undo revision
+4083	Osc 4 Transpose	tail	1	none
+4084	Osc 4 Tune	tail	1	none
+4085	Osc 4 Wavetable	tail	1	none
+4086	Osc 4 Frame	tail	1	none
+4087	Osc 4 Unison Frame Spread	tail	1	none
+4088	Osc 4 Phase	tail	1	none
+4089	Osc 4 Random Phase	tail	1	none
+4090	Osc 4 Unison Voices	tail	1	none
+4091	Osc 4 Unison Detune	tail	1	none
+4092	Osc 4 Unison Detune Curve	tail	1	none
+4093	Osc 4 Unison Stereo Spread	tail	1	none
+4094	Osc 4 Unison Blend	tail	1	none
+4095	Osc 4 Unison Stack	tail	1	none
+4096	Osc 4 Morph Type	tail	1	none
+4097	Osc 4 Morph Amount	tail	1	none
+4098	Osc 4 Morph Spread	tail	1	none
+4099	Osc 4 Warp Type	tail	1	none
+4100	Osc 4 Warp Amount	tail	1	none
+4101	Osc 4 Warp Phase	tail	1	none
+4102	Osc 4 Warp Spread	tail	1	none
+4103	Osc 4 Key Low	tail	1	none
+4104	Osc 4 Key High	tail	1	none
+4105	Osc 4 Velocity Low	tail	1	none
+4106	Osc 4 Velocity High	tail	1	none
+4107	Osc 4 Key Fold	tail	1	none
+4108	Osc 4 Key Warp	tail	1	none
+4109	Osc 4 Type	tail	1	none
+4110	Osc 4 Sample Start	tail	1	none
+4111	Osc 4 Sample End	tail	1	none
+4112	Osc 4 Sample Root Note	tail	1	none
+4113	Osc 4 Sample Pitch Tracking	tail	1	none
+4114	Osc 4 Sample Loop Mode	tail	1	none
+4115	Osc 4 Sample Loop Start	tail	1	none
+4116	Osc 4 Sample Loop End	tail	1	none
+4117	Osc 4 Sample Loop Crossfade	tail	1	none
+4118	Osc 4 Sample Relative Loop	tail	1	none
+4119	Osc 4 Sample Link Loop Length	tail	1	none
+4120	Osc 4 Sample Exit Loop On Rel	tail	1	none
+4121	Osc 4 Sample Fade Edges	tail	1	none
+4122	Osc 4 Sample Normalize	tail	1	none
+4123	Osc 4 Sample Reverse	tail	1	none
+4124	Osc 4 Sample Slice Mode	tail	1	none
+4125	Osc 4 Sample Slice Threshold	tail	1	none
+4126	Osc 4 Sample Slice Playback	tail	1	none
+4127	Osc 4 Sample Slice Root Note	tail	1	none
+4128	Osc 4 Sample Scan	tail	1	none
+4129	Osc 4 Sample Scan Range	tail	1	none
+4130	Osc 4 Sample Scan Reverse	tail	1	none
+4131	Osc 4 Sample Scan Lock To Tempo	tail	1	none
+4132	Osc 4 Sample Length To BPM	tail	1	none
+4133	Osc 4 Sample Length (Beats)	tail	1	none
+4134	Osc 4 Sample Unison Start	tail	1	none
+4135	Osc 4 Sample Unison Span	tail	1	none
+4136	Osc 4 Warp 2 Type	tail	1	none
+4137	Osc 4 Warp 2 Amount	tail	1	none
+4138	Osc 4 Warp 2 Phase	tail	1	none
+4139	Osc 4 Warp 2 Spread	tail	1	none
+4140	Osc 4 Remap On	tail	1	none
+4141	Osc 4 Remap Slot	tail	1	none
+4142	Osc 4 Remap Rise	tail	1	none
+4143	Osc 4 Remap Fall	tail	1	none
+4144	Osc 4 Pitch Mode	tail	1	none
+4145	Osc 4 Pitch Coarse	tail	1	none
+4146	Osc 4 Pitch Tracking	tail	1	none
+4147	Osc 4 Pitch Bend Tracking	tail	1	none
+4148	Osc 4 Fixed Pitch	tail	1	none
+4149	Osc 4 Transpose Snap	tail	1	none
+4150	Osc 4 Unison Mode	tail	1	none
+4151	Osc 4 Unison Range	tail	1	none
+4152	Osc 4 Unison Blend Shape	tail	1	none
+4153	Osc 4 Unison Stack Repeat	tail	1	none
+4154	Osc 4 Phase Legato	tail	1	none
+4155	Osc 4 Phase Memory	tail	1	none
+4156	Osc 4 Ratio Source	tail	1	none
+4157	Osc 4 Smooth Interpolation	tail	1	none
+4158	Osc 4 Sample Slice Select	tail	1	none
+4159	Osc 4 Grain Window Amount	tail	1	none
+4160	Osc 4 Grain Window Skew	tail	1	none
+4161	Osc 4 Grain Window Shape	tail	1	none
+4162	Osc 4 Grain Density Mode	tail	1	none
+4163	Osc 4 Grain Density	tail	1	none
+4164	Osc 4 Grain Density Division	tail	1	none
+4165	Osc 4 Grain Density Grains	tail	1	none
+4166	Osc 4 Grain Length Mode	tail	1	none
+4167	Osc 4 Grain Length	tail	1	none
+4168	Osc 4 Grain Length Division	tail	1	none
+4169	Osc 4 Grain Length Percent	tail	1	none
+4170	Osc 4 Grain Jump Start	tail	1	none
+4171	Osc 4 Grain Max Grains	tail	1	none
+4172	Osc 4 Grain Loop Grains	tail	1	none
+4173	Osc 4 Grain Manual Position	tail	1	none
+4174	Osc 4 Grain Position	tail	1	none
+4175	Osc 4 Grain Scan Key Track	tail	1	none
+4176	Osc 4 Grain Random Offset	tail	1	none
+4177	Osc 4 Grain Random Direction	tail	1	none
+4178	Osc 4 Grain Reverse Grains	tail	1	none
+4179	Osc 4 Grain Random Pitch	tail	1	none
+4180	Osc 4 Grain Random Length	tail	1	none
+4181	Osc 4 Grain Random Pan	tail	1	none
+4182	Osc 4 Grain Random Level	tail	1	none
+4183	Osc 4 Grain Random Window	tail	1	none
+4184	Osc 4 Grain Random Skew	tail	1	none
+4185	Osc 4 Grain Random Warp	tail	1	none
+4186	Osc 4 Grain Random Warp 2	tail	1	none
+4187	Osc 4 Grain Spawn Pattern	tail	1	none
+4188	Osc 4 Grain Y Axis	tail	1	none
+4189	Osc 4 Grain Y Position	tail	1	none
+4190	Osc 4 Spectral Freq Lo	tail	1	none
+4191	Osc 4 Spectral Freq Hi	tail	1	none
+4192	Osc 4 Spec Smooth Band Edges	tail	1	none
+4193	Osc 4 Spectral Band After Warp	tail	1	none
+4194	Osc 4 Spectral Filter Cut	tail	1	none
+4195	Osc 4 Spectral Filter Mix	tail	1	none
+4196	Osc 4 Spectral Frequency Shift	tail	1	none
+4197	Osc 4 Spectral Manual Position	tail	1	none
+4198	Osc 4 Spectral Position	tail	1	none
+4199	Osc 4 Spectral Scan Key Track	tail	1	none
+4200	Osc 4 Spectral Phase Lock	tail	1	none
+4201	Osc 4 Spectral Transients	tail	1	none
+4202	Osc 4 Spectral Y Axis	tail	1	none
+4203	Osc 4 Spectral Y Position	tail	1	none
+4204	Osc 4 Multi Envelope Override	tail	1	none
+4205	Osc 4 Multisample Delay	tail	1	none
+4206	Osc 4 Multisample Attack	tail	1	none
+4207	Osc 4 Multisample Hold	tail	1	none
+4208	Osc 4 Multisample Decay	tail	1	none
+4209	Osc 4 Multisample Sustain	tail	1	none
+4210	Osc 4 Multisample Release	tail	1	none
+4211	Osc 4 Multi Velocity Tracking	tail	1	none
+4212	Osc 4 Multi Velocity Override	tail	1	none
+4213	Osc 4 Multisample Timbre	tail	1	none
+4214	Osc 4 Spectral Filter From WT	tail	1	none
+4215	Osc 4 Spectral Filter Wavetable	tail	1	none
+4216	Osc 4 Spectral Filter WT Frame	tail	1	none
+4217	Osc 4 Unison Law	tail	1	none
+4218	Osc 1 Lowest Note Only	tail	1	none
+4219	Osc 2 Lowest Note Only	tail	1	none
+4220	Osc 3 Lowest Note Only	tail	1	none
