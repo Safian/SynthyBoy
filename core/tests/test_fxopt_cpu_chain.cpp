@@ -39,7 +39,7 @@ struct Rig
     FxPool pool;
     FxChain chain[3];
     std::vector<float> base, delta;
-    explicit Rig (bool lowCost)
+    Rig()
     {
         int types[kNumFxInstances] = {};
         pool.prepare (kSr, types);
@@ -48,7 +48,6 @@ struct Rig
             chain[r].prepare (kSr, kP);
             chain[r].setRack (r);
             chain[r].setPool (&pool);
-            chain[r].setLowCost (lowCost);
             chain[r].setBusDeferred (r != 0);
         }
         base.resize (paramCount());
@@ -174,7 +173,7 @@ struct Outcome
 Outcome walk (uint32_t seed, int periods, int hold, bool allowSlots, bool allowSplitters, bool lowCost, bool bypassOk)
 {
     std::mt19937 rng (seed);
-    Rig a (lowCost), b (lowCost);
+    Rig a, b;
     uint32_t maskA = 0xffffu & ~((1u << 8) | (1u << 9) | (1u << 11) | (1u << 12)), maskB = maskA;
     if (!bypassOk)
         maskA = maskB = 0xffffu & ~((1u << 8) | (1u << 9) | (1u << 11) | (1u << 12)); // (the same; the heavy effects are only ever bypassed by the mask)
@@ -282,7 +281,7 @@ TEST (chain_global_modulation_that_returns_to_zero_is_followed)
 {
     for (int round = 0; round < 2; ++round)
     {
-        Rig a (false), b (false);
+        Rig a, b;
         const FxIndex& f = fxIndex();
         const int chorusMix = keyOf ("chorus.mix");
         CHECK (chorusMix >= 0);

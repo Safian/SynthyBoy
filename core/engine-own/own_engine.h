@@ -373,6 +373,8 @@ private:
     int stereoHoldFrames[2][LiveValues::kMaxStrips] = {}, stereoClipFrames[2][LiveValues::kMaxStrips] = {};
     std::atomic<float> liveStereoMeter[6][LiveValues::kMaxStrips] {};
     std::atomic<float> liveMasterPeakL { 0.0f }, liveMasterPeakR { 0.0f };
+    std::atomic<uint32_t> liveFxAsleep { 0u };   // LiveValues::fxAsleep: written by the audio thread when a bit changes (process), read by copyReadout
+    uint32_t fxAsleepShown = 0;                  // the audio thread's copy of it
     float masterBlockPeakL = 0.0f, masterBlockPeakR = 0.0f;
     float masterShownL = 0.0f, masterShownR = 0.0f;
     int lastBlockFrames = 0;   // the frames of the block that writeReadout publishes

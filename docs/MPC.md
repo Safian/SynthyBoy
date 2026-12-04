@@ -97,9 +97,10 @@ Verified on the **MPC Key 61** (`armv7`, MPC OS 3.10.1+) and **MPC XL** (`aarch6
 - **Moving filters**, **wavetable-synth filters**, and **Economy modulators**: control-rate decimation (`control=economy`) and faster filter paths (`core/engine-own/voice/filter_unit.h`).
 - **Chorus and phaser**: reduced per-sample LFO refresh rate (`fast` mode in `core/engine-own/fx/fx_effects.h`).
 - **Noise**: cheaper noise/band interpolation at `low`.
-- **Effect racks on silence**: idle racks settle and skip processing after the tail hold (`core/engine-own/fx/fx_chain.cpp`).
 - **Stolen voices** and **Events**: stolen voices fade smoothly; control events quantize to the decimated grid (`core/engine-own/voice/voice.cpp`).
 - **Bypassed effects**: all 16 effects are enabled under the chain-order FX CPU budget documented in `docs/QUALITY.md` (`reverb.force_enable` exempts Reverb), with loudness makeup applied whenever an effect is bypassed by `fxMask` or the budget (`core/engine-own/fx/fx_budget.cpp`).
+
+Not a difference between the tiers any more (2026-12-04): effect racks on silence. At every tier a rack whose input is silent and whose tail has faded below the silence threshold goes to sleep after the tail hold and is not processed until sound reaches it again (`core/engine-own/fx/fx_chain.cpp`, `docs/dsp-knowledge/measurement.md`); the engine reports the sleeping racks to the display (`LiveValues::fxAsleep`).
 
 ## Quality profile per device
 
@@ -125,6 +126,10 @@ Overrides for benchmarking and diagnostics (checked once per process): a debug p
 - `--unison-cap <n>` — override the low-tier unison cap
 - `--morph-spread <0|1>` — toggle unison morph spread
 - `--kill-fade <ms>` — override voice-steal fade length
+- `--idle` — play no notes (the cost of an empty block)
+- `--warmup <s>` — seconds of audio before the measured blocks (with `--idle`, a warm-up longer than the tail hold measures sleeping effect racks)
+- `--set <key>=<value>` — set a parameter on top of the patch (repeatable)
+- `--no-fx-silent-skip` — keep silent effect racks running (the reference for the cost of the silent rack rule)
 
 ## Overlay and display
 

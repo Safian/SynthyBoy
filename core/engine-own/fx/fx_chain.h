@@ -105,9 +105,20 @@ public:
     /** `t0`: the position of this call in the control period (the output trims and the EQ interpolate across the period). */
     void process (float* l, float* r, int n, int t0 = 0) noexcept;
     bool anyActive() const noexcept { return active; }
-    /** Tier low: a rack whose input has been exactly zero and whose output has stayed below -120 dBFS for longer than the longest gap between echoes is not run (its LFOs keep
-        their pace); the first non zero input wakes it. */
-    void setLowCost (bool on) noexcept { lowCost = on; }
+    /** The silent rack rule (every tier since T-047, 2026-12-04; tier low only before): a rack whose input has been exactly zero and whose output has stayed below -120 dBFS
+        for 20 s (longer than the longest gap between echoes) is not run: its output is its zero input, its free running phases keep their pace (idleRack), the rest of its
+        state stays as it is. The first block with a non zero input wakes it. `on` = false (measurements, kOwnSavingFxSilentRack): the rack runs on zeros for ever. */
+    void setSilentSkip (bool on) noexcept
+    {
+        if (on != silentSkip)
+            quietRun = 0;
+        silentSkip = on;
+    }
+    /** True if the last process () call did not run the rack because of the silent rack rule; false after a call that ran it, for a chain with nothing on, and after
+        reset (). Audio thread only (the engine publishes it for the display: LiveValues::fxAsleep). */
+    bool asleep() const noexcept { return asleepNow; }
+    /** Tests only: what a block skipped by the silent rack rule does to the state of the chain (n <= one control period), without the rule. */
+    void idleForTest (int n) noexcept { idleRack (rackId, n, 0); }
     /** The FX budget (fx_budget.h): the modules of instance 0 (bit m) and the pool slots (bit s) that are over budget are bypassed like an effect the mask switches off (the crossfade, the loudness left as a gain).
         Set by the engine before update () whenever FxBudget::evaluate found something new; read only for the UI. */
     void setOverBudget (uint32_t modules, uint32_t slots) noexcept { overModules = modules; overSlots = slots; }
@@ -155,7 +166,8 @@ private:
     int latencyOffsetForTest = 0;
     int latencyKey[2] = {};         // rackLatency (rackId, false / true) at the end of the last update that ran
     bool refreshLatencyKey() noexcept;   // stores the latencies of the rack; true when they differ from the stored ones (or none were stored)
-    bool lowCost = false;
+    bool silentSkip = true;         // setSilentSkip ()
+    bool asleepNow = false;         // asleep ()
     bool busDeferred = false;
     int quietRun = 0, holdSamples = 0;   // samples of silence in and out so far, and how many are needed
     void idleRack (int rack, int n, int depth) noexcept;

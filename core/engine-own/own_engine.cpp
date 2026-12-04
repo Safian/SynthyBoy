@@ -1226,6 +1226,8 @@ void OwnEngine::clearLatencyDelays() noexcept
 void OwnEngine::reset()
 {
     readoutDemand.store (kReadoutDemandBlocks, std::memory_order_relaxed);
+    fxAsleepShown = 0;
+    liveFxAsleep.store (0u, std::memory_order_relaxed);
     readoutIdle = false;
     for (int ch = 0; ch < 2; ++ch)
         for (int s = 0; s < LiveValues::kMaxStrips; ++s)
@@ -2413,7 +2415,7 @@ void OwnEngine::process (const Event* events, int numEvents, float* left, float*
             for (auto& f : fx)
             {
                 f.setLatencyKey (latencyKey);
-                f.setLowCost ((globals.economy & kEconomyControl) != 0);
+                f.setSilentSkip ((savingsOff.load (std::memory_order_relaxed) & kOwnSavingFxSilentRack) == 0);
                 f.update (base.data(), gdelta.data(), frame, mask, inputsSame);
             }
             // the mixer: the levels of the buses and of the Direct output, their destinations and the rack bypasses
@@ -2850,6 +2852,16 @@ void OwnEngine::process (const Event* events, int numEvents, float* left, float*
         }
         if (!mainBypass)
             fx[0].process (mixL[0], mixR[0], n, controlPos);
+        {
+            // the display's "rack asleep" bits (LiveValues::fxAsleep): a rack that was called and did not run (the silent rack rule); a bypassed rack is not called and
+            // reports 0. Written only when a bit changes.
+            const uint32_t asleep = (!mainBypass && fx[0].asleep() ? 1u : 0u) | (!busBypass[0] && fx[1].asleep() ? 2u : 0u) | (!busBypass[1] && fx[2].asleep() ? 4u : 0u);
+            if (asleep != fxAsleepShown)
+            {
+                fxAsleepShown = asleep;
+                liveFxAsleep.store (asleep, std::memory_order_relaxed);
+            }
+        }
         dlMainOut.process (mixL[0], mixR[0], n);
         float monoRight[kControlPeriod];   // n <= kControlPeriod: the right channel of a mono output, dropped after the fold below
         float* const chunkRight = right != nullptr ? right + pos : monoRight;
@@ -3102,6 +3114,7 @@ bool OwnEngine::copyReadout (LiveValues& out) const noexcept
     }
     out.masterPeakL = liveMasterPeakL.load (std::memory_order_relaxed);
     out.masterPeakR = liveMasterPeakR.load (std::memory_order_relaxed);
+    out.fxAsleep = liveFxAsleep.load (std::memory_order_relaxed);
     return true;
 }
 

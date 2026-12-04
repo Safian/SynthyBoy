@@ -75,6 +75,10 @@ struct LiveValues
     float stripClipL[kMaxStrips] = {}, stripClipR[kMaxStrips] = {};
     // Output levels before the mono fold, with the same scale and release as stripPeak.
     float masterPeakL = 0.0f, masterPeakR = 0.0f;
+    /** Effect racks that are asleep: bit 0 Main, bit 1 Bus 1, bit 2 Bus 2. A bit is set while the engine does not run that rack because its input has been exactly zero and
+        its output below -120 dBFS for 20 s (FxChain, the silent rack rule), and cleared from the first block the rack runs again (a non zero input). A bypassed rack and a
+        rack with no effect on report 0. Written by the audio thread into one atomic when a bit changes, read lock free by the display thread (copyReadout). */
+    unsigned fxAsleep = 0;
     int numTargets = 0;
     float target[kMaxTargets] = {};
 };
