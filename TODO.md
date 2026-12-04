@@ -43,7 +43,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 ## B11 — host/device: code
 
-- [ ] T-125 [DEVICE] Benchmark & test sleep/wake plane recovery on XL + Key 61 (`measurements.csv`, `mpc-display.md`; fast wake plane/FB re-acquire merged `96fc89d6`, `display_host: OK`; XL dim/sleep wake verified instant overlay recovery `display_plane_losses=0, gpu_failures=0` 2026-12-04; remaining: timed wake_ms benchmark + Key 61).
+- [ ] T-125 [DEVICE] Benchmark & test sleep/wake plane recovery on XL + Key 61 (`measurements.csv`, `mpc-display.md`; fast wake plane/FB re-acquire merged `96fc89d6`, `display_host: OK`; XL real ~44-min standby timed wake verified `m-093`: backlight 3->29 at 70 ms, `plane[46]` active at 160 ms / +90 ms, `display_plane_losses=0`; remaining: Key 61 timed `wake_ms`).
 
 ## B12 — FX: device session
 
@@ -86,7 +86,6 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 - [ ] T-173 Verify native keyboard (`ng/kbd`, `native-text-entry.md:7`) on Key 61 and XL (250 ms debounce, layers, OK/CANCEL, preset recall of names, outside-touch swallow, 40-char tail) and update `mpc-expert`.
 - [ ] T-178 Verify saved `OFF` modules across XL project reload (grey visuals, stopped anim, no writes under Q/touch, byte-identical chunk, zero dirty `*`).
 - [ ] T-179 Run two-instance `Macros -> Osc -> Play` transition test on XL confirming 0 stale frames.
-- [ ] T-180 Run `guard_state.h` verification on XL (Load-window 0 re-appear, delayed plane probe, futex wakeup; 12-page sweep passed `m-080` + 20-switch release stress `plane46_losses=0` `m-091`) and Key 61 (20-switch release stress overlay intact `m-091`; remaining: plane 38 5-min soak).
 - [ ] T-184 Final XL 16-knob physical Q-Link console check (OLED names, targets, `LFO SMOOTH` Q4/Q5, no stray numbers).
 - [ ] T-188 Check physical `VOLUME` Q-Link knob behavior on Key 61 and XL.
 - [ ] T-192 Test `2–4` simultaneous SynthyBoy tracks on Key 61 (verify multi-track Spectral start spike, 4th-track RAM, and plugin-list scroll crash).
