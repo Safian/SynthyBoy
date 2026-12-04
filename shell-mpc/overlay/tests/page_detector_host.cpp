@@ -1,6 +1,8 @@
 // SynthyBoy - MPC overlay tests: the page detector with REAL pictures of the Key 61 (fixtures/qlink_panel_fixtures.bin, cut by fixtures/make_qlink_panel_fixtures.py out of screenshots of the primary
 // plane): the Play tab as it is, with the full screen open (instance picture blank), the Macros tab, the project selector, and the Play tab with the host's Q-Link panel over the right edge while a
 // hardware knob is turned (it covers the right marker). The page must be recognised under the panel, and only there; nothing else may look like the panel.
+// The fixture is CAPTURED DATA, not a number of ours: Key 61 screenshots of the primary plane (mpc-tools/shot.sh), cut by fixtures/make_qlink_panel_fixtures.py (its docstring lists the strips); it is
+// replaced only by a new capture of the same five situations.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include <cstdio>

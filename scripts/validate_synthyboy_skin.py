@@ -21,8 +21,8 @@ except ImportError:  # a missing validator must fail the install, never skip the
 ROOT = Path(__file__).resolve().parents[1]
 TUI_SCHEMA = ROOT / "schemas/skin-tui.schema.json"
 QLINKS_SCHEMA = ROOT / "schemas/skin-qlinks.schema.json"
-SDK_MAX_TABS = 32  # SDK ui-reference.md 3.5; the proven skin (git 1fd0d592) runs 37 tabs on both devices
-PROVEN_MAX_TABS = 37
+SDK_MAX_TABS = 32  # SDK docs/ui-reference.md 3.5 "Limits: at most 32 tabs in total and at most 8 sub-tabs per function key"; the proven skin (git 1fd0d592) runs 37 tabs on both devices
+PROVEN_MAX_TABS = 37  # the 37 tabs of skin/TUI.json run on the Key 61 and the XL (docs/MPC.md "Package layout", docs/dsp-knowledge/skin-host-behaviour.md); more is a warning until proven
 # Largest values the proven skin uses; the SDK gives no upper limit, so anything above is a warning.
 PROVEN_BUTTON_MAX = {"buttonId": 98, "numButtonsInGroup": 99}
 PROVEN_LOCAL_IDS = set()
@@ -901,6 +901,7 @@ def validate_package(package, *, check_live=False, require_theme_json=True):
     if (package.name, manifest["uid"], manifest["manufacturer"], manifest["name"]) != (
             "Safian - VST - SynthyBoy", "SfSB", "Safian", "SynthyBoy"):
         raise ValueError("package folder, vendor, instrument name or UID does not match SynthyBoy")
+    # the SDK validator (tools/validate.py) and docs/plugin-folder-format.md accept a uiversion up to 0.1.0.0 (docs/dsp-knowledge/community-practices.md, row "Manifest")
     if ET.parse(package / "version.xml").findtext("uiversion") != "0.1.0.0":
         raise ValueError("missing or unsupported MPC scripted UI version")
     if require_theme_json:

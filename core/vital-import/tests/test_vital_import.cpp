@@ -354,13 +354,15 @@ TEST (vi_fixture_osc_all)
     CHECK_EQ (r.report.numApproximated, 0);
 
     // engine indices 9 and 12 (from sample) are the noise source since GROUPB WP-06 (FM Thru-Zero / RM from Noise, 52 and 72, approximated); 10 and 11 shift down by one
-    for (const auto& c : { std::make_pair (9, 52), std::make_pair (12, 72), std::make_pair (10, 9), std::make_pair (11, 10) })
+    // {engine index, own warp type, approximated}: the two noise sources are approximated (FM Thru-Zero and RM from Noise), the two shifted indices map exactly (the comment above)
+    struct Warp { int engine, type; bool approximated; };
+    for (const Warp& c : { Warp { 9, 52, true }, Warp { 12, 72, true }, Warp { 10, 9, false }, Warp { 11, 10, false } })
     {
-        f.set ("osc_2_distortion_type", c.first);
+        f.set ("osc_2_distortion_type", c.engine);
         const auto q = run (f);
-        CHECK_EQ (val (q, "osc2.warp.type"), static_cast<float> (c.second));
+        CHECK_EQ (val (q, "osc2.warp.type"), static_cast<float> (c.type));
         const bool flagged = findItem (q, "osc_2_distortion_type", ItemKind::approximated) != nullptr;
-        CHECK_EQ (flagged, c.second >= 52);
+        CHECK_EQ (flagged, c.approximated);
     }
     // destinations 5 .. 14 (send to one effect) become Effects only
     for (int d = 5; d <= 14; ++d)

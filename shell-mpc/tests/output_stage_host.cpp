@@ -75,6 +75,7 @@ static_assert (noexcept (std::declval<OutputStage&>().process ((float*) nullptr,
 int main()
 {
     checkf (std::fabs (20.0 * std::log10 ((double) C) + 0.5) < 1e-5, "the ceiling is -0.5 dB full scale (%.6f)", (double) C);
+    // 3 ms (OutputStage::kLookaheadSeconds, output_stage.h:53, the design value) times the rate: 132.3 / 144 / 288 samples
     check (OutputStage::lookaheadFor (44100.0) == 132 && OutputStage::lookaheadFor (48000.0) == 144 && OutputStage::lookaheadFor (96000.0) == 288, "look-ahead 3 ms: 132 / 144 / 288 samples at 44.1 / 48 / 96 kHz");
     check (OutputStage::lookaheadFor (0.0) == 132 && OutputStage::lookaheadFor (std::numeric_limits<double>::quiet_NaN()) == 132, "an invalid rate counts as 44.1 kHz");
     check (synthyboy::kMakeupGainDb == 0.0f && OutputStage().gainDb() == synthyboy::kMakeupGainDb, "a new stage starts at kMakeupGainDb (0 dB: unity gain staging), the one value of every shell");
@@ -279,6 +280,7 @@ int main()
                 taus[k++] = (double) (i - i0) / sr;
                 delete s;
             }
+            // the windows are around the design values of output_stage.h: the fast stage is 30 ms and "with the hold and the weight it measures about 45 ms" (output_stage.h:54), the slow one 300 ms
             checkf (taus[0] > 0.025 && taus[0] < 0.060, "release, fast stage: after a 10 ms overload the reduction falls to 1/e in %.1f ms (design %.0f ms)", 1000.0 * taus[0], 1000.0 * OutputStage::kReleaseFastSeconds);
             checkf (taus[1] > 0.200 && taus[1] < 0.400, "release, slow stage: after a 2 s overload the reduction falls to 1/e in %.1f ms (design %.0f ms)", 1000.0 * taus[1], 1000.0 * OutputStage::kReleaseSlowSeconds);
         }

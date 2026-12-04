@@ -69,6 +69,7 @@ int main()
                && cl::slotParameter (126) == 4008 && cl::slotParameter (129) == 4011
                && cl::slotParameter (162) == 4044,
                "slotParameter keeps 3872..3984 and appends tail 3995..4044 after liststate");
+        // the numbers are the skin's own handles (the skin skill, "Lists": Parameter 3871 .. 4063, the engine tail from 4083): the skin binds them literally, so they are the contract
         check (nu::kChoiceListOpen == 3871 - 2687 && nu::kChoiceList == 3872 - 2687
                && nu::kListState == 3985 - 2687 && nu::kChoiceListTail == 3995 - 2687
                && nu::kListCurrent == 4045 - 2687 && nu::kListMore == 4052 - 2687 && nu::kModBoardMore == 4056 - 2687 && nu::kListLate == 4062 - 2687 && nu::kCount == 4083 - 2687
