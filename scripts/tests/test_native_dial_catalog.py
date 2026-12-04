@@ -104,9 +104,9 @@ class DialCatalogTests(unittest.TestCase):
             dial_variants(dict(dial, variants=[dict(dial["variants"][0], diameter="nonexistent.token")]))
 
     def test_skin_filmstrips_still_hold_all_frames(self):
-        for strip in ("pan/img/play_sub_pan_40.png", "pan/img/play_sub_pan_90.png",
-                      "level/img/play_sub_level_40.png", "level/img/play_sub_level_90.png"):
-            with Image.open(ROOT / "components/native" / strip) as image:
+        for strip in ("play_sub_pan_40.png", "play_sub_pan_90.png",
+                      "play_sub_level_40.png", "play_sub_level_90.png"):
+            with Image.open(ROOT / "skin" / strip) as image:
                 self.assertEqual(image.height, image.width * FRAMES, strip)
 
 
