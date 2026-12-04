@@ -1,7 +1,7 @@
 // SynthyBoy - measurement helper: hardware performance counters of the calling thread through perf_event_open(2) (one group per set, one read per call, user space
 // only). Where the kernel has no perf events, the paranoid level forbids them, or the platform is not Linux, open() fails with a text that says why; nothing
 // else in the benchmarks depends on it. Header-only, no engine dependency.
-// The event numbers are the architectural ARM events named in docs/release/CPU-REVIEW-MEMORY.md (L1D refill 0x03, L1D access 0x04, L2D access 0x16, L2D refill 0x17,
+// The event numbers are the architectural ARM events named in the ARM Architecture Reference Manual (PMU architectural events; L1D refill 0x03, L1D access 0x04, L2D access 0x16, L2D refill 0x17,
 // branch mispredicted 0x10).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later

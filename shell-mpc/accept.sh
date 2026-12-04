@@ -194,6 +194,17 @@ c++ -std=c++17 -O1 -Wall -Wextra -Wpedantic -Werror -I shell-mpc/overlay -o $B/c
 $B/cell_cache_host > $B/cell-cache-host.log 2>&1 || { grep -E "^FAIL" $B/cell-cache-host.log; echo "ACCEPT FAIL: cell_cache_host (the layer cache and the partial picture: every buffer age)"; exit 1; }
 c++ -std=c++17 -O1 -Wall -Wextra -Wpedantic -Werror -I shell-mpc/overlay -o $B/gpu_clock_host $OVSRC/gpu_clock_host.cpp || { echo "ACCEPT FAIL: gpu_clock_host build"; exit 1; }
 $B/gpu_clock_host > $B/gpu-clock-host.log 2>&1 || { grep -E "^FAIL" $B/gpu-clock-host.log; echo "ACCEPT FAIL: gpu_clock_host (the GPU clock hint)"; exit 1; }
+# the page guard state and the layer block of the GPU helper (gpu/guard_state.h, gpu/layer_block.h): plainly under AddressSanitizer + UBSan; the layer block stress test also under ThreadSanitizer
+for t in guard_state_host layer_block_host; do
+    c++ -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Werror -fsanitize=address,undefined -pthread -I shell-mpc/overlay -o $B/${t}_asan $OVSRC/$t.cpp || { echo "ACCEPT FAIL: $t asan build"; exit 1; }
+    $B/${t}_asan > $B/$t-asan.log 2>&1 || { grep -E "^FAIL|ERROR|runtime error" $B/$t-asan.log | head; echo "ACCEPT FAIL: $t under AddressSanitizer / UBSan"; exit 1; }
+done
+c++ -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Werror -fsanitize=thread -pthread -I shell-mpc/overlay -o $B/layer_block_host_tsan $OVSRC/layer_block_host.cpp || { echo "ACCEPT FAIL: layer_block_host tsan build"; exit 1; }
+$B/layer_block_host_tsan > $B/layer-block-host-tsan.log 2>&1 || { grep -E "^FAIL|ThreadSanitizer" $B/layer-block-host-tsan.log | head; echo "ACCEPT FAIL: layer_block_host under ThreadSanitizer"; exit 1; }
+# the page of the oscillators as data: no two cells overlap, every cell in its zone, the value texts belong to their dials (the skin side is scripts/tests/test_osc_abc_layout.py)
+COREINC=$(for d in core/include core/*/include; do printf -- "-I %s " "$d"; done)
+c++ -std=c++17 -O1 -Wall -Wextra -Wpedantic -Werror -DSYNTHYBOY_REPO_ROOT=\"$PWD\" -I shell-mpc/overlay -I shell-mpc/ui -I shell-mpc $COREINC -o $B/osc_layout_host $OVSRC/osc_layout_host.cpp || { echo "ACCEPT FAIL: osc_layout_host build"; exit 1; }
+$B/osc_layout_host > $B/osc-layout-host.log 2>&1 || { grep -E "^FAIL" $B/osc-layout-host.log; echo "ACCEPT FAIL: osc_layout_host (the oscillator page layout)"; exit 1; }
 # the controller, the views and the GPU backend once more under AddressSanitizer + UBSan (instances are freed while their page is on screen: no use after free)
 A=${B}-asan
 cmake -S . -B "$A" -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DSYNTHYBOY_BUILD_TESTS=OFF "-DCMAKE_CXX_FLAGS=-fsanitize=address,undefined" "-DCMAKE_C_FLAGS=-fsanitize=address,undefined" > "$A.configure.log" 2>&1 &&
@@ -215,7 +226,7 @@ $B/page_detector_host_asan > $B/page-detector-asan.log 2>&1 || { grep -E "^FAIL|
 # the plugin-drawn layer (shell-mpc/ui/, header only): its tests under AddressSanitizer + UBSan; the tests write PNGs
 # into $B/ui-images (for a human; not compared)
 mkdir -p $B/ui-images
-for t in ui_time_ruler_host; do   # ui_cov_findings_host is NOT here on purpose: it demonstrates findings (its own header says it is not an acceptance test)
+for t in ui_time_ruler_host; do
     c++ -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Werror -fsanitize=address,undefined -I core/include -I core/filters-extra/include -I core/shapes/include -o $B/${t}_asan shell-mpc/ui/tests/$t.cpp || { echo "ACCEPT FAIL: $t build"; exit 1; }
     UI_OUT=$B/ui-images $B/${t}_asan > $B/$t.log 2>&1 || { grep -E "^FAIL|ERROR|runtime error" $B/$t.log | head; echo "ACCEPT FAIL: $t (UI components: interface, drawing, Q groups)"; exit 1; }
     grep -qE "ERROR: AddressSanitizer|runtime error" $B/$t.log && { grep -E "ERROR: AddressSanitizer|runtime error" $B/$t.log | head -5; echo "ACCEPT FAIL: $t under AddressSanitizer / UBSan"; exit 1; }
@@ -224,11 +235,10 @@ sh shell-mpc/tests/run_event_inbox_test.sh > $B/event-inbox.log 2>&1 || { grep -
 sh shell-mpc/tests/run_content_undo_ring_test.sh > $B/content-undo-ring.log 2>&1 || { grep -E "^FAIL|error" $B/content-undo-ring.log | head; echo "ACCEPT FAIL: content undo ring test (UNDO / REDO revisions of curve edits)"; exit 1; }
 sh shell-mpc/tests/run_content_undo_curves_test.sh > $B/content-undo-curves.log 2>&1 || { grep -E "^FAIL|error" $B/content-undo-curves.log | head; echo "ACCEPT FAIL: content undo curves test (UNDO / REDO restores the curves only)"; exit 1; }
 sh shell-mpc/tests/run_output_stage_test.sh > $B/output-stage.log 2>&1 || { grep -E "^FAIL|error" $B/output-stage.log | head; echo "ACCEPT FAIL: output stage test"; exit 1; }
-# Build the native Play, Mixer and FX host checks together.
-cmake --build "$B" --target mixer_binding_host > "$B/native-ui-build.log" 2>&1 || { tail -40 "$B/native-ui-build.log"; exit 1; }
-for t in mixer_binding_host; do
-    ctest --test-dir "$B" -R "^${t}$" --output-on-failure --no-tests=error || exit 1
-done
+# The host checks that are ctest entries of this tree (built and run together; every one is independent: temp paths per process). choice_list_host is not here: it fails on develop (TODO.md T-229, label known_failing).
+CTEST_HOSTS="mixer_binding_host filter_style_display_host fx_panel_props_host host_index_map_host lfo_choice_list_host log_off_host log_rt_host mixer_stereo_host preset_index_host stroke_strip_host theme_loader_host"
+cmake --build "$B" --target $CTEST_HOSTS > "$B/native-ui-build.log" 2>&1 || { tail -40 "$B/native-ui-build.log"; exit 1; }
+ctest --test-dir "$B" -j4 -R "^($(echo $CTEST_HOSTS | tr ' ' '|'))$" --output-on-failure --no-tests=error || { echo "ACCEPT FAIL: the ctest host checks ($CTEST_HOSTS)"; exit 1; }
 # the Play page's parameter table is built when the library is loaded, not by the first caller (the host may call getParameter / setParameter from the audio thread)
 c++ -std=c++17 -O1 -Wall -Wextra -Werror -I core/include -I core/filters-extra/include -I core/shapes/include -I shell-mpc -o $B/play_params_rt_host shell-mpc/tests/play_params_rt_host.cpp $OVCORE -lpthread || { echo "ACCEPT FAIL: play_params_rt_host build"; exit 1; }
 $B/play_params_rt_host > $B/play-params-rt.log 2>&1 || { grep -E "^FAIL" $B/play-params-rt.log; echo "ACCEPT FAIL: play_params_rt_host (the table of the Play proxies must exist before the first lookup, no allocation)"; exit 1; }
@@ -344,4 +354,6 @@ strings -a "$LIB" | grep -qE -e "$LOGPAT" || { echo "ACCEPT FAIL: the developer 
 sh shell-mpc/tests/run_event_inbox_test.sh > $B/event-inbox.log 2>&1 || { tail -15 $B/event-inbox.log; echo "ACCEPT FAIL: event_inbox_host"; exit 1; }
 # the touch decoder and the evdev reader (touch_decoder.h, touch_linux.h; fakes for the syscalls, a capture of the Key 61 as a fixture): plainly with -Werror and under AddressSanitizer + UBSan
 bash shell-mpc/overlay/tests/run_touch_tests.sh > $B/touch.log 2>&1 || { grep -E "FAIL|error" $B/touch.log | head -20; echo "ACCEPT FAIL: touch_host"; exit 1; }
+# the denormal protection (ARM flush to zero scope, output stage) natively, and the plugin binary built above against it (cross builds of the static ARM binaries: run_arm_denormal_check.sh --cross-check)
+bash shell-mpc/tests/run_arm_denormal_check.sh --plugin "$LIB" > $B/arm-denormal.log 2>&1 || { grep -E "^FAIL|error" $B/arm-denormal.log | head; echo "ACCEPT FAIL: the ARM denormal check"; exit 1; }
 echo "ACCEPT OK"

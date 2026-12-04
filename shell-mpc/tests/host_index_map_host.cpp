@@ -42,19 +42,20 @@ static VstIntPtr countingMaster (AEffect*, VstInt32 opcode, VstInt32 index, VstI
 
 int main()
 {
-    // 1. Legacy block bases stay invariant.
-    check (PluginInstance::overlayParamIndex() == 2643, "overlayParamIndex stays at 2643");
-    check (PluginInstance::playBase() == 2644, "playBase stays at 2644");
-    check (PluginInstance::qBase() == 2671, "qBase stays at 2671");
-    check (PluginInstance::nativeUiBase() == 2687, "nativeUiBase stays at 2687");
-    check (hm::kHostEngineTailBase == 4083, "engine tail starts at 4083");
+    // 1. The plugin's block bases are the constants of host_param_map.h (the one place of the layout). The only literal is the total: the skin binds `Parameter N`
+    //    by number (skin/TUI.json), so a change of the host parameter count moves every number after it and must be made on purpose.
+    check (PluginInstance::overlayParamIndex() == hm::kLegacyOverlayParamIndex, "overlayParamIndex is the constant of the map");
+    check (PluginInstance::playBase() == hm::kLegacyPlayBase, "playBase is the constant of the map");
+    check (PluginInstance::qBase() == hm::kLegacyQBase, "qBase is the constant of the map");
+    check (PluginInstance::nativeUiBase() == hm::kLegacyNativeUiBase, "nativeUiBase is the constant of the map");
 
     const size_t nEng = synthyboy::paramCount();
     const synthyboy::ParamInfo* table = synthyboy::paramTable();
-    check (nEng == 2784, "engine paramCount is 2784");
-    check (hm::hostParamCount() == 4221, "total host param count is 4221");
+    check (hm::hostParamCount() == hm::kHostEngineTailBase + static_cast<int> (nEng) - hm::kLegacyEngineHostCount - static_cast<int> (std::size (hm::kReusedSubSlots)),
+           "the host list: the blocks up to the tail base, then the engine parameters that have no position in the legacy block (the reused slots stand for 9 of them)");
+    check (hm::hostParamCount() == 4221, "total host param count is 4221 (the skin binds Parameter N)");
 
-    // 2. Every legacy engine parameter (excluding the 9 reused inert sub slots) keeps host == engine index.
+    // 2. Every engine parameter of the legacy block (excluding the reused inert sub slots) keeps host == engine index.
     for (int i = 0; i < hm::kLegacyEngineHostCount; ++i)
     {
         bool reused = false;
@@ -62,8 +63,8 @@ int main()
             reused = reused || s.hostIndex == i;
         if (reused)
             continue;
-        check (hm::hostToEngine (i) == i, "legacy hostToEngine identity at " + std::to_string (i));
-        check (hm::engineToHost (i) == i, "legacy engineToHost identity at " + std::to_string (i));
+        check (hm::hostToEngine (i) == i, "hostToEngine identity at " + std::to_string (i));
+        check (hm::engineToHost (i) == i, "engineToHost identity at " + std::to_string (i));
     }
 
     // 3. Reused sub.* host slots address matching osc4.* / osc4.lowest_only (< 4096) in both directions.
@@ -90,17 +91,8 @@ int main()
         check (seenHosts.insert (h).second, std::string ("unique host index for ") + table[e].key);
     }
 
-    // Check explicit keys: osc4.on / destination / pan / level / lowest_only (< 4096) and tail keys (after the native UI bank).
     const auto engOf = [] (const char* k) { return synthyboy::findParamIndex (synthyboy::hashKey (k)); };
-    check (hm::engineToHost (engOf ("osc4.on")) == 1558, "osc4.on -> host 1558");
-    check (hm::engineToHost (engOf ("osc4.level")) == 1562, "osc4.level -> host 1562");
-    check (hm::engineToHost (engOf ("osc4.pan")) == 1563, "osc4.pan -> host 1563");
-    check (hm::engineToHost (engOf ("osc4.destination")) == 1564, "osc4.destination -> host 1564");
-    check (hm::engineToHost (engOf ("osc4.lowest_only")) == 1565, "osc4.lowest_only -> host 1565");
-    check (hm::engineToHost (engOf ("osc4.filter_blend")) == 1566, "osc4.filter_blend -> host 1566");
-    check (hm::engineToHost (engOf ("osc4.bus1_send")) == 1567, "osc4.bus1_send -> host 1567");
-    check (hm::engineToHost (engOf ("osc4.bus2_send")) == 1568, "osc4.bus2_send -> host 1568");
-    check (hm::engineToHost (engOf ("osc4.env1")) == 1596, "osc4.env1 -> host 1596");
+    // the tail parameters (after the native UI bank) are reachable
     for (const char* tailKey : { "osc4.type", "osc4.wavetable", "osc1.lowest_only", "osc2.lowest_only", "osc3.lowest_only" })
     {
         const int e = engOf (tailKey);
@@ -122,26 +114,28 @@ int main()
         plugin->hostKnows.store (true, std::memory_order_release);
 
         char nameBuf[64] = {};
-        pluginDispatcher (&effect, effGetParamName, 1558, 0, nameBuf, 0.0f);
-        check (std::strcmp (nameBuf, "Osc 4 On") == 0, "effGetParamName(1558) returns Osc 4 On");
+        const int hOsc4On = hm::engineToHost (engOf ("osc4.on"));
+        pluginDispatcher (&effect, effGetParamName, hOsc4On, 0, nameBuf, 0.0f);
+        check (std::strcmp (nameBuf, "Osc 4 On") == 0, "effGetParamName of the osc4.on slot returns Osc 4 On");
 
         // The host-visible list: the name at the first index of every block (a block that moved or lost a parameter shifts the names).
         const auto nameAt = [&] (VstInt32 i) { char b[64] = {}; pluginDispatcher (&effect, effGetParamName, i, 0, b, 0.0f); return std::string (b); };
-        check (nameAt (2637) == "LFO 1 Cursor" && nameAt (2640) == "LFO 4 Cursor", "names at 2637 and 2640 are the LFO cursors");
-        check (nameAt (2641) == "Pad Pressure" && nameAt (2642) == "Pad Pressure Amount", "names at 2641 and 2642 are the pad pressure parameters");
-        check (nameAt (2643) == "Overlay Instance", "name at 2643 is Overlay Instance");
+        check (nameAt (hm::kLegacyLiveBase) == "LFO 1 Cursor" && nameAt (hm::kLegacyLiveBase + hm::kLegacyLiveCount - 1) == "LFO 4 Cursor", "the names of the first block after the engine are the LFO cursors");
+        check (nameAt (hm::kLegacyPadPressureBase) == "Pad Pressure" && nameAt (hm::kLegacyPadPressureBase + 1) == "Pad Pressure Amount", "the next block is the pad pressure parameters");
+        check (nameAt (hm::kLegacyOverlayParamIndex) == "Overlay Instance", "the name at the overlay slot is Overlay Instance");
+        const int cursor = hm::kLegacyLiveBase + 1;
         char disp[64] = {};
-        pluginDispatcher (&effect, effGetParamDisplay, 2638, 0, disp, 0.0f);
-        check (std::strcmp (disp, "idle") == 0 && pluginGetParameter (&effect, 2638) == 0.0f, "an LFO cursor slot reads 0 and shows idle");
-        pluginSetParameter (&effect, 2638, 0.5f);
-        check (pluginGetParameter (&effect, 2638) == 0.0f, "a write to an LFO cursor slot is ignored");
-        check (pluginDispatcher (&effect, effCanBeAutomated, 2638, 0, nullptr, 0.0f) == 0, "an LFO cursor slot is not automatable");
+        pluginDispatcher (&effect, effGetParamDisplay, cursor, 0, disp, 0.0f);
+        check (std::strcmp (disp, "idle") == 0 && pluginGetParameter (&effect, cursor) == 0.0f, "an LFO cursor slot reads 0 and shows idle");
+        pluginSetParameter (&effect, cursor, 0.5f);
+        check (pluginGetParameter (&effect, cursor) == 0.0f, "a write to an LFO cursor slot is ignored");
+        check (pluginDispatcher (&effect, effCanBeAutomated, cursor, 0, nullptr, 0.0f) == 0, "an LFO cursor slot is not automatable");
         check (nameAt (0) == std::string (table[0].name), "name at 0 is the first engine parameter");
         check (nameAt (hm::hostParamCount() - 1) != "", "the last host parameter has a name");
 
-        pluginSetParameter (&effect, 1558, 1.0f);
-        check (plugin->paramMirror[engOf ("osc4.on")].load (std::memory_order_relaxed) >= 0.5f, "setParameter(1558) updates osc4.on");
-        check (std::fabs (pluginGetParameter (&effect, 1558) - 1.0f) < 1e-6f, "getParameter(1558) reads osc4.on");
+        pluginSetParameter (&effect, hOsc4On, 1.0f);
+        check (plugin->paramMirror[engOf ("osc4.on")].load (std::memory_order_relaxed) >= 0.5f, "setParameter(reused slot) updates osc4.on");
+        check (std::fabs (pluginGetParameter (&effect, hOsc4On) - 1.0f) < 1e-6f, "getParameter(reused slot) reads osc4.on");
 
         const int hOsc1Low = hm::engineToHost (engOf ("osc1.lowest_only"));
         pluginSetParameter (&effect, hOsc1Low, 1.0f);

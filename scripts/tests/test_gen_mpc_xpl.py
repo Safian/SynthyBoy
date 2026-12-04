@@ -13,6 +13,8 @@ from pathlib import Path
 
 # Add scripts directory to module path
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from factory_presets import FACTORY_PRESET_COUNT  # noqa: E402
 SCRIPTS_DIR = REPO_ROOT / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
@@ -257,7 +259,7 @@ class TestPresetGenerationWithHelperOrFixtures(unittest.TestCase):
         self.assertIn("Preset Name: Acid Saw Reso", res.stdout)
         self.assertIn("numPrograms:    113", res.stdout)
 
-    def test_all_160_presets_with_helper_or_fixtures(self):
+    def test_all_factory_presets_with_helper_or_fixtures(self):
         # Look for built native helper and plugin module
         build_dirs = [REPO_ROOT / "build-native", REPO_ROOT / "build-mpc", REPO_ROOT / "build"]
         helper_bin = None
@@ -305,9 +307,9 @@ class TestPresetGenerationWithHelperOrFixtures(unittest.TestCase):
                 gen_res = subprocess.run(gen_cmd, capture_output=True, text=True)
                 self.assertEqual(gen_res.returncode, 0, f"Generator failed: {gen_res.stderr}\n{gen_res.stdout}")
 
-                # Verify exactly 184 .xpl files generated (the 112 of the first sets and the 24 each of sound set batches 1, 2 and 3)
+                # Verify one .xpl file per factory preset (the .sbpreset files of content/presets)
                 xpl_files = list(out_dir.glob("*.xpl"))
-                self.assertEqual(len(xpl_files), 184, f"Expected 184 preset files, got {len(xpl_files)}")
+                self.assertEqual(len(xpl_files), FACTORY_PRESET_COUNT, f"Expected {FACTORY_PRESET_COUNT} preset files, got {len(xpl_files)}")
 
                 # Check each file has valid envelope and header, and decodes (dec.py) to the structure of the file the device wrote
                 device_blob = TestDecodesLikeDeviceFiles._decode_with_dec_py(get_example_path("zz-sbtest-program.xpl"))
@@ -324,7 +326,7 @@ class TestPresetGenerationWithHelperOrFixtures(unittest.TestCase):
                     self.assertTrue(in_order(device_structure[2], param_keys), f"{xf.name}: a parameter key of the device's file is missing or moved")
                     self.assertIn("mpcOutputLimiter", keys, f"{xf.name}: no limiter setting in the chunk")
                     parsed = gen_mpc_xpl.parse_xpl(xf.read_text(encoding="utf-8"))
-                    self.assertEqual(parsed["header"]["num_programs"], 185)
+                    self.assertEqual(parsed["header"]["num_programs"], FACTORY_PRESET_COUNT + 1)   # the factory presets and Init
                     self.assertEqual(parsed["header"]["chunk_magic"], b"CcnK")
                     self.assertEqual(parsed["header"]["fx_magic"], b"FBCh")
                     self.assertGreater(len(parsed["chunk_bytes"]), 1000)
@@ -355,10 +357,10 @@ class TestPresetGenerationWithHelperOrFixtures(unittest.TestCase):
         self.assertEqual(tmpl["header"]["num_programs"], 113)  # template has old 113
         chunk = (FIXTURES_DIR / "acid_saw_reso.chunk").read_bytes()
         name = "Acid Saw Reso"
-        # Without num_programs override, it derives 185 from factory presets count (184) + 1 (Init)
+        # Without num_programs override, it derives the factory preset count + 1 (Init)
         _, xml_text = gen_mpc_xpl.create_xpl_from_chunk(chunk, name, tmpl)
         parsed = gen_mpc_xpl.parse_xpl(xml_text)
-        self.assertEqual(parsed["header"]["num_programs"], 185)
+        self.assertEqual(parsed["header"]["num_programs"], FACTORY_PRESET_COUNT + 1)   # the factory presets and Init
 
     def test_create_xpl_override_num_programs(self):
         tmpl = gen_mpc_xpl.parse_xpl(get_example_path("prev_Acid_Saw_Reso.xpl").read_text(encoding="utf-8"))

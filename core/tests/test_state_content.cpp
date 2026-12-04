@@ -1,4 +1,4 @@
-// SynthyBoy - core tests: the state text (archived-doc 5 and 10): round trips of all keys,
+// SynthyBoy - core tests: the state text: round trips of all keys,
 // the additive `content` section (round trip, rejection, fuzz), presets with content, the factory presets.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -15,8 +15,6 @@
 #include <string>
 #include <vector>
 
-#include "golden_audio.h"
-#include "golden_v2.h"
 #include "synthyboy/fx_types.h"
 #include "synthyboy/preset.h"
 #include "synthyboy/state.h"
@@ -36,15 +34,6 @@ int indexOfKey (const char* key)
 {
     const ParamInfo* p = findParamByKey (key);
     return p != nullptr ? findParamIndex (p->id) : -1;
-}
-
-ParamValues busyValues()
-{
-    auto v = ParamValues::defaults();
-    const auto busy = sbgolden::busyPlainValues();
-    for (size_t i = 0; i < busy.size(); ++i)
-        v.plain[i] = busy[i];
-    return v;
 }
 
 /** Every parameter of the table at a random value of its own range (new keys included), plus the exact extremes now and then. */
@@ -438,8 +427,8 @@ TEST (the_largest_legal_state_stays_below_the_limit)
 
 TEST (content_fuzz_500_mutated_documents_never_crash)
 {
-    const std::string base = stateText (fullContent(), busyValues());
     sbtest::Rng rng (0xf022);
+    const std::string base = stateText (fullContent(), randomValues (rng));
     int invalid = 0, rejected = 0, accepted = 0;
     for (int n = 0; n < 500; ++n)
     {

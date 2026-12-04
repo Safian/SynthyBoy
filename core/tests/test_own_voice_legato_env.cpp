@@ -1,4 +1,4 @@
-// SynthyBoy - own engine tests: a legato note and the envelope time scaling of the voice control (docs/release/CPU-REVIEW-VOICE-MOD.md V1 side note, CPU-REVIEW-PROFILE.md
+// SynthyBoy - own engine tests: a legato note and the envelope time scaling of the voice control (CPU-REVIEW-VOICE-MOD.md (deleted, git show 1f606ba0b^:docs/release/CPU-REVIEW-VOICE-MOD.md) V1 side note, CPU-REVIEW-PROFILE.md (deleted, git show 1f606ba0b^:docs/release/CPU-REVIEW-PROFILE.md)
 // section 9). A legato note moves the voice to the next step of the voice control (Voice::legatoTo: `sequence`), and the envelope times follow the step's envelope scaling.
 // Whether they do must not depend on whether some unrelated key of the voice happens to be modulated. The envelope settings cache is keyed on the snapshot epoch and the tempo, not on
 // the note sequence, so Voice::legatoTo clears it (it kept the scaling of the previous step while nothing of the voice is modulated: fixed, a regression test now).

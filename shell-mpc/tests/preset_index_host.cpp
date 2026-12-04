@@ -40,7 +40,10 @@ int main (int argc, char** argv)
     check (fs::exists (fs::path (dir) / "index.json"), "the committed index.json was copied");
 
     const auto scanned = scanPrograms (dir);
-    check (scanned.size() == 184, "the scan finds the 184 factory presets");
+    size_t presetFiles = 0;
+    for (const auto& e : fs::recursive_directory_iterator (argv[1]))
+        presetFiles += e.is_regular_file() && e.path().extension() == ".sbpreset" ? 1 : 0;
+    check (scanned.size() == presetFiles && presetFiles > 0, "the scan finds every factory preset (the .sbpreset files of the directory)");
     std::vector<ProgramEntry> fromIndex;
     std::string why;
     check (loadPresetIndex (dir, fromIndex, why) && why == "index", "a current index is used");

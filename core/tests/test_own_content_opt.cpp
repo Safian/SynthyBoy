@@ -1,4 +1,4 @@
-// SynthyBoy - own engine tests: the CPU optimisations of the library oscillators (docs/release/CPU-REVIEW-CONTENT.md) change no output sample. Each one is compared with the old computation, which stays
+// SynthyBoy - own engine tests: the CPU optimisations of the library oscillators (CPU-REVIEW-CONTENT.md (deleted, git show 1f606ba0b^:docs/release/CPU-REVIEW-CONTENT.md)) change no output sample. Each one is compared with the old computation, which stays
 // selectable for the test.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later

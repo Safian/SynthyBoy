@@ -203,7 +203,7 @@ class TestPackageMpcRelease(unittest.TestCase):
             self.assertFalse((out / "SynthyBoy-MPC-0.1.0-armv7.zip").exists())
 
     def test_arch_flag_combined(self):
-        """--arch combined produces the legacy combined archive."""
+        """--arch combined produces the single combined archive (an option; the release layout is the two zips)."""
         proc = self._run_packager("--arch", "combined")
         self.assertEqual(proc.returncode, 0, proc.stderr)
         zip_path = self.out_dir / "SynthyBoy-MPC-0.1.0.zip"

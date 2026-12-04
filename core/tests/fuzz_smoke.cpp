@@ -5,7 +5,7 @@
 // Garbage and mutated documents into every parser that takes bytes from outside: loadState / loadStateWithContent, loadPreset,
 // readPresetMeta, the content pack manifest, importVitalPreset / .vitaltable / .vitallfo, the SCL / KBM / TUN parsers, the formula
 // compiler and renderer, and the three WAV readers (fx-extra-b, sample-osc, wavetable import). Fixed seeds, bounded iteration counts
-// (about 3 s native, under 30 s with ASan + UBSan): the point is that the build running with the sanitizers (CI core-sanitizers job)
+// (about 3 s native, under 30 s with ASan + UBSan): the point is that a build running with the sanitizers (by hand, no script or CI job does: docs/dsp-knowledge/testing.md)
 // finds memory errors and undefined behaviour in the parsers on every push. The invariants checked on every document: no crash, the
 // verdict of the plain and the content loader agree, a failed load leaves the target untouched, an accepted one is inside the
 // parameter ranges. Longer runs: SYNTHYBOY_FUZZ_SCALE=10 (multiplies every iteration count).

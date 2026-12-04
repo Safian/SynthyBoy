@@ -1,5 +1,5 @@
-// SynthyBoy - the voice-count gain of the own engine (docs/release/VOICE-COUNT-GAIN-SPEC.md): acceptance tests, written before the implementation. Each test FAILs with
-// "voice-count gain not implemented" until core/include/synthyboy/engine.h defines SYNTHYBOY_HAS_VOICE_COUNT_GAIN with setOwnVoiceCountAlpha and ownVoiceCountGain.
+// SynthyBoy - the voice-count gain of the own engine (n_eff ^ -alpha, setOwnVoiceCountAlpha / ownVoiceCountGain of core/include/synthyboy/engine.h; docs/dsp-knowledge/voice-control.md,
+// the specification: git show 92a7901cf^:docs/release/VOICE-COUNT-GAIN-SPEC.md): acceptance tests.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
@@ -27,15 +27,6 @@
 
 using namespace synthyboy;
 
-#if ! defined (SYNTHYBOY_HAS_VOICE_COUNT_GAIN)
-
-TEST (voice_count_gain_alpha_zero_and_single_voices_are_bit_identical) { CHECK (! "voice-count gain not implemented (docs/release/VOICE-COUNT-GAIN-SPEC.md)"); }
-TEST (voice_count_gain_steady_state_follows_n_to_the_minus_alpha) { CHECK (! "voice-count gain not implemented (docs/release/VOICE-COUNT-GAIN-SPEC.md)"); }
-TEST (voice_count_gain_slopes_are_bounded) { CHECK (! "voice-count gain not implemented (docs/release/VOICE-COUNT-GAIN-SPEC.md)"); }
-TEST (voice_count_gain_closes_the_chord_note_gap) { CHECK (! "voice-count gain not implemented (docs/release/VOICE-COUNT-GAIN-SPEC.md)"); }
-TEST (voice_count_gain_applies_immediately_on_mid_period_chord_strike) { CHECK (! "voice-count gain not implemented (docs/release/VOICE-COUNT-GAIN-SPEC.md)"); }
-
-#else
 
 namespace
 {
@@ -493,5 +484,3 @@ TEST (voice_count_gain_neon_and_scalar_ramp_multiply_are_bit_identical)
     std::printf ("  no NEON in this build\n");
 #endif
 }
-
-#endif
