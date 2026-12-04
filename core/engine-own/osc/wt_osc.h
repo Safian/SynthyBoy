@@ -152,6 +152,12 @@ public:
     void setTableCrossfade (bool on) noexcept { tableCrossfade_ = on; }
     /** Tests only: off = every unison voice of the oversampled (warped) path runs its own decimator, the code before the shared decimation (docs/dsp-knowledge/antialiasing.md). */
     void setSharedDecimator (bool on) noexcept { sharedDecimator_ = on; }
+    /** Tests and measurements only: 0 = a voice whose gain ramps inside the call keeps its own decimator (the form before T-021's second step), 1 = the product (ramping
+        voices are shared where the plan of the render call says it is less work), 2 = shared whenever a voice ramps (to measure where the plans cross). */
+    void setSharedDecimatorRamps (int mode) noexcept { sharedDecimatorRamps_ = static_cast<uint8_t> (mode); }
+    /** Measurements only: on = the 2x (32 tap) and the Math economy 4x decimators of tier low share too. Off in the product: tier low keeps its bits
+        (docs/dsp-knowledge/antialiasing.md "Shared decimation"). */
+    void setSharedDecimatorAllForms (bool on) noexcept { sharedDecimatorAllForms_ = on; }
     /** WP-3 fast path (kOwnSavingOscSimple): off = single-voice, unwarped, unmorphed, static-frame oscillators take the general renderPlain path. */
     void setSimpleFast (bool on) noexcept { simpleFast_ = on; }
     bool isMorphActive() const noexcept { return morphActive; }
@@ -1125,24 +1131,46 @@ public:
             return acc;
         };
         // Shared decimation: the decimator is linear and the same for every voice, so the voices whose gain does not change inside this call (previous gain == current gain in both
-        // channels: out = g * dec (x)) are summed at the oversampled rate, weighted by their gains, and decimated once per channel instead of once per voice. A voice whose gain
-        // ramps keeps its own decimator: the gain is applied after the decimation, and a gain ramp does not commute with the filter. The sum is formed over the whole window
-        // (the per voice history and this period), so the per voice history stays as it was. Not bit identical to the per voice form: the float sums are in another order (about 1e-7 relative).
+        // channels: out = g * dec (x)) are summed at the oversampled rate, weighted by their gains, and decimated once per channel instead of once per voice. The sum is formed over
+        // the whole window (the per voice history and this period), so the per voice history stays as it was. Not bit identical to the per voice form: the float sums are in
+        // another order (about 1e-7 relative).
+        // A voice whose gain ramps: its gain is applied after the decimation, and a ramp does not commute with the filter, so the ramped gain is never applied to the
+        // oversampled signal. But the ramp is linear in the time t of the output sample, g (t) = g0 + (g1 - g0) t, so dec (x) g (t) = dec (g0 x) + t dec ((g1 - g0) x):
+        // the voices are summed twice, weighted by their previous gains (into the sums of the steady voices) and by their gain differences (the ramp sums), and the output is
+        // dec (sum) + t dec (ramp sum). The same maths per voice; four decimations for any number of voices (two when no voice of the call ramps, or when all start from 0).
         auto steadyGain = [&] (int v) noexcept { return curGainL[v] == prevGainL[v] && curGainR[v] == prevGainR[v]; };
-        bool shareDec = false;
+        bool shareDec = false, shareRamps = false;
         // only the 4x decimator with the sequential 128 tap sum (tiers medium / high / XL): the 32 tap 2x decimator and the four partial sum dot product of the Math economy group are
         // already cheap against the two accumulations (host A/B/A, no gain), so tier low keeps its bits
-        if (warped && sharedDecimator_ && !tick.lowWarp && !tick.fastMath && !history.empty())
+        if (warped && sharedDecimator_ && (sharedDecimatorAllForms_ || (!tick.lowWarp && !tick.fastMath)) && !history.empty())
         {
-            int steady = 0;
+            // the voices that are rendered: steady ones, ramping ones, and of those the ones that start from silence (they add nothing to the sums of the previous gains)
+            int steady = 0, ramping = 0, rampingFromZero = 0;
             for (int v = 0; v < count; ++v)
-                if (steadyGain (v) && (curGainL[v] != 0.0f || curGainR[v] != 0.0f))
-                    ++steady;
-            shareDec = steady >= kSharedDecimatorMin;
+            {
+                const bool prevZero = prevGainL[v] == 0.0f && prevGainR[v] == 0.0f;
+                if (steadyGain (v))
+                    steady += prevZero ? 0 : 1;
+                else
+                {
+                    ++ramping;
+                    rampingFromZero += prevZero ? 1 : 0;
+                }
+            }
+            // the work in eighths of one decimation (32 outputs x 128 taps): a decimation 8, a voice's weighted sum over the window (255 samples, two channels) 1. The plan
+            // with the least work is taken, on a tie the one that shares less; the counts where the plans cross are measured (docs/measurements, T-021).
+            const int none = 8 * (steady + ramping);
+            const int steadyOnly = 16 + steady + 8 * ramping;
+            const int all = ((steady > 0 || ramping > rampingFromZero) ? 16 : 0) + (ramping > 0 ? 16 : 0) + steady + 2 * (ramping - rampingFromZero) + rampingFromZero;
+            if (ramping > 0 && (sharedDecimatorRamps_ == 2 || (sharedDecimatorRamps_ == 1 && all < none && all < steadyOnly)))
+                shareDec = shareRamps = true;
+            else
+                shareDec = steady >= kSharedDecimatorMin; // (steadyOnly < none)
         }
         constexpr int kWindowMax = kTaps - 1 + kOversample * kControlPeriod;
         float sumL[kWindowMax], sumR[kWindowMax]; // written by the first shared voice, read only after it
-        bool sumInit = false;
+        float rampL[kWindowMax], rampR[kWindowMax]; // the same for the gain differences of the ramping voices
+        bool sumInit = false, rampInit = false;
         for (int v = 0; v < count; ++v)
         {
             const float a0 = curWarpA[0][v], a1 = curWarpA[1][v];
@@ -1840,7 +1868,46 @@ public:
                         }
                     }
                 }
-                if (shareDec && steadyGain (v))
+                const bool steadyV = steadyGain (v);
+                if (shareRamps && !steadyV)
+                {
+                    const int len = nt - 1 + n * os;
+                    const float gL = prevGainL[v], gR = prevGainR[v], dL = curGainL[v] - prevGainL[v], dR = curGainR[v] - prevGainR[v];
+                    if (gL != 0.0f || gR != 0.0f)
+                    {
+                        if (!sumInit)
+                        {
+                            for (int i = 0; i < len; ++i)
+                            {
+                                sumL[i] = buf[i] * gL;
+                                sumR[i] = buf[i] * gR;
+                            }
+                            sumInit = true;
+                        }
+                        else
+                            for (int i = 0; i < len; ++i)
+                            {
+                                sumL[i] += buf[i] * gL;
+                                sumR[i] += buf[i] * gR;
+                            }
+                    }
+                    if (!rampInit)
+                    {
+                        for (int i = 0; i < len; ++i)
+                        {
+                            rampL[i] = buf[i] * dL;
+                            rampR[i] = buf[i] * dR;
+                        }
+                        rampInit = true;
+                    }
+                    else
+                        for (int i = 0; i < len; ++i)
+                        {
+                            rampL[i] += buf[i] * dL;
+                            rampR[i] += buf[i] * dR;
+                        }
+                }
+                else if (shareDec && steadyV)
                 {
                     const int len = nt - 1 + n * os;
                     const float gL = curGainL[v], gR = curGainR[v];
@@ -1889,6 +1956,13 @@ public:
             {
                 L[k] += decimate (sumL + k * os + 1);
                 R[k] += decimate (sumR + k * os + 1);
+            }
+        if (rampInit)
+            for (int k = 0; k < n; ++k)
+            {
+                const float t = static_cast<float> (t0 + k + 1) * invP;
+                L[k] += decimate (rampL + k * os + 1) * t;
+                R[k] += decimate (rampR + k * os + 1) * t;
             }
         saveLastCross (cross, n);
         // the morph age advances at the end of the period
@@ -2643,6 +2717,8 @@ private:
     std::unique_ptr<MorphScratch> ownedMorphScratch;
     int historyVoices = 0;
     bool sharedDecimator_ = true;                // setSharedDecimator (): tests only
+    uint8_t sharedDecimatorRamps_ = 1;           // setSharedDecimatorRamps (): tests only
+    bool sharedDecimatorAllForms_ = false;       // setSharedDecimatorAllForms (): measurements only
     bool lowMorphSingle_ = true;                 // setLowMorphSingleCycle (): tier low reads one cycle where the weight of the new one is 1
     bool tableCrossfade_ = true;                 // setTableCrossfade (): crossfades old -> new table over kControlPeriod on table switch
     bool simpleFast_ = true;                     // WP-3 fast path (setSimpleFast)
