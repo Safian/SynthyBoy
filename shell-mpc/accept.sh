@@ -480,7 +480,9 @@ load_env
 # the lock free hand-over of the events between the threads (event_inbox.h): plainly and under ThreadSanitizer
 sh shell-mpc/tests/run_event_inbox_test.sh > $B/event-inbox-2.log 2>&1 || { tail -15 $B/event-inbox-2.log; echo "ACCEPT FAIL: event_inbox_host"; exit 1; }
 # the touch decoder and the evdev reader (touch_decoder.h, touch_linux.h; fakes for the syscalls, a capture of the Key 61 as a fixture): plainly with -Werror and under AddressSanitizer + UBSan
-bash shell-mpc/overlay/tests/run_touch_tests.sh > $B/touch.log 2>&1 || { grep -E "FAIL|error" $B/touch.log | head -20; echo "ACCEPT FAIL: touch_host"; exit 1; }
+TOUCHFIX=-DTOUCH_FIXTURE=\"shell-mpc/overlay/tests/fixtures/key61-touch-capture-arm32.bin\"
+c++ -std=c++17 -Wall -Wextra -Werror $TOUCHFIX -I shell-mpc/overlay -o $B/touch_host shell-mpc/overlay/tests/touch_host.cpp > $B/touch.log 2>&1 && $B/touch_host >> $B/touch.log 2>&1 || { grep -E "FAIL|error" $B/touch.log | head -20; echo "ACCEPT FAIL: touch_host"; exit 1; }
+c++ -std=c++17 -Wall -Wextra -Werror $TOUCHFIX -fsanitize=address,undefined -fno-omit-frame-pointer -g -I shell-mpc/overlay -o $B/touch_host_asan shell-mpc/overlay/tests/touch_host.cpp >> $B/touch.log 2>&1 && $B/touch_host_asan >> $B/touch.log 2>&1 || { grep -E "FAIL|error" $B/touch.log | head -20; echo "ACCEPT FAIL: touch_host"; exit 1; }
 # the denormal protection (ARM flush to zero scope, output stage) natively, and the plugin binary built above against it (cross builds of the static ARM binaries: run_arm_denormal_check.sh --cross-check)
 bash shell-mpc/tests/run_arm_denormal_check.sh --plugin "$LIB" > $B/arm-denormal.log 2>&1 || { grep -E "^FAIL|error" $B/arm-denormal.log | head; echo "ACCEPT FAIL: the ARM denormal check"; exit 1; }
 }
