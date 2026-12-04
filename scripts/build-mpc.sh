@@ -27,7 +27,7 @@
 #   --xpl-presets P  preset browser (.xpl) set: xl, k61 or both generate ONE shared set (written with the XL's plugin path; the Key 61 loads it as it is) from
 #                    content/presets/**/*.sbpreset into <out>/Safian - VST - SynthyBoy/Presets/ (scripts/gen-xpl-presets.py through the plugin's own effGetChunk);
 #                    off leaves it out (default: xl). The .xpl files are build output, never committed. A failed generation aborts the build before any package is replaced.
-#   --dump-tool F    the native dump_mpc_chunks tool (default: build-native/, built natively by this script when it is not there)
+#   --dump-tool F    the native dump_mpc_chunks tool (default: build-native-<arch>/ of the checkout, built natively by this script)
 #   --dump-plugin F  the native synthyboy_mpc library the tool loads (same default)
 #   --chunks DIR     use an existing dump_mpc_chunks output directory instead of running the tool
 #
@@ -137,7 +137,8 @@ if [[ "$skin_only" != 1 && "$xpl_presets" != "off" ]]; then
     xpl_work="$(mktemp -d)"
     trap 'rm -rf "$xpl_work"' EXIT   # replaced by cleanup_stage below, which removes it too
     if [[ -z "$chunks_dir" ]]; then
-        native_dir="$repo_root/build-native"
+        # one native tree per --arch value (arm32, arm64, all): a Key 61 build and an XL build in one checkout (build-k61.sh next to build-xl.sh) never share a tree
+        native_dir="$repo_root/build-native-$arch"
         find_native() {
             if [[ -z "$dump_tool" ]]; then
                 for candidate in "$native_dir/shell-mpc/dump_mpc_chunks" "$native_dir/dump_mpc_chunks"; do
@@ -151,15 +152,15 @@ if [[ "$skin_only" != 1 && "$xpl_presets" != "off" ]]; then
             fi
         }
         if [[ -z "$dump_tool" || -z "$dump_plugin" ]]; then
-            # always (re)build: an existing build-native may be older than the sources, and stale chunks would ship (the incremental build is quick when nothing changed)
+            # always (re)build: an existing native tree may be older than the sources, and stale chunks would ship (the incremental build is quick when nothing changed)
             echo "$me: building the native dump tool and plugin in $native_dir"
             common_dir="$(git -C "$repo_root" rev-parse --path-format=absolute --git-common-dir)"
             buildslot="$(cd "$common_dir/../.." && pwd)/.hw-local/tools/buildslot.sh"
             slot=()
             if [[ -f "$buildslot" ]]; then slot=(bash "$buildslot"); fi
             (cd "$repo_root" \
-                && cmake -S . -B build-native -G Ninja -DCMAKE_BUILD_TYPE=Release -DSYNTHYBOY_BUILD_MPC_SHELL=ON -DMPC_SDK_DIR="$MPC_SDK" >/dev/null \
-                && ${slot[@]+"${slot[@]}"} cmake --build build-native --target synthyboy_mpc dump_mpc_chunks -j"$jobs") \
+                && cmake -S . -B "$native_dir" -G Ninja -DCMAKE_BUILD_TYPE=Release -DSYNTHYBOY_BUILD_MPC_SHELL=ON -DMPC_SDK_DIR="$MPC_SDK" >/dev/null \
+                && ${slot[@]+"${slot[@]}"} cmake --build "$native_dir" --target synthyboy_mpc dump_mpc_chunks -j"$jobs") \
                 || { echo "$me: the native build of the dump tool failed; no .xpl set, aborting" >&2; exit 1; }
         fi
         find_native

@@ -261,7 +261,7 @@ class TestPresetGenerationWithHelperOrFixtures(unittest.TestCase):
 
     def test_all_factory_presets_with_helper_or_fixtures(self):
         # Look for built native helper and plugin module
-        build_dirs = [REPO_ROOT / "build-native", REPO_ROOT / "build-mpc", REPO_ROOT / "build"]
+        build_dirs = [REPO_ROOT / "build-native", *sorted(REPO_ROOT.glob("build-native-*")), REPO_ROOT / "build-mpc", REPO_ROOT / "build"]   # build-native-<arch>: scripts/build-mpc.sh
         helper_bin = None
         plugin_bin = None
         for b in build_dirs:
