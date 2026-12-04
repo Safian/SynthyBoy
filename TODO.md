@@ -22,7 +22,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 - [ ] T-017 Device check: Q2 SOURCE steps the files on Sample/Granular/Spectral/Multisample (code in, `views_host` covers it); Wavetable/Sub unchanged. Done = verified on Key 61 and XL.
 - [ ] T-025 Finish `Osc D` / `Sub` type follow-ups (`osc_layout_host`, `views_host`, `mixer_binding_host` all PASS; Key 61 `armv7` `oscd` verified in 16-view sweep; XL Mixer `D` strip & `Mod -> SELECT SOURCE -> SOUND > Oscillator D` verified 2026-12-04; `4e-5` / ~`-88 dB` preset match diff & Sub->WT `FRAME`/disabled readouts accepted by owner 2026-12-04): remaining: check `SELECT TARGET` page 2 & LFO D list on device.
-- [ ] T-026 Osc screen device follow-ups: compile & check `LOAD SAMPLE`/`LOAD INSTRUMENT` text (now 22), granular centering, `_disabled.png`, square panel look and compact Sub/Noise parity on Key 61; the code review part is done. Done = verified on Key 61, `docs/screens` refreshed.
+- [ ] T-026 Osc screen device follow-ups (Key 61 `Osc A` & `Noise` live composites verified clean 2026-12-04): remaining: check `LOAD SAMPLE`/`LOAD INSTRUMENT` text (now 22), granular centering, `_disabled.png`, square panel look and compact Sub parity on Key 61; `docs/screens` refreshed.
 
 ## B04 — Filter: code
 
@@ -62,7 +62,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 ## B12 — FX: device session
 
 - [ ] T-126 Key 61 FX CPU budget re-measurement: full 13-module `low` tier + `fx_cost_bench` (`m-082`, `m-085`) and 6 Limit/Phaser/Splitter presets under 35% budget vs `fx=all` (`m-092`, 0 over, `Mid Side Halo` max 88.01%) recorded; remaining: `kCompressor` post-limiter (`fx_budget.cpp`) & synthetic V1–V3 stacks against 35% budget (`docs/dsp-knowledge/fx-budget.md`).
-- [ ] T-127 FX screen Key 61 & Splitter check (XL `FX` layout, `docs/screens/fx.jpg` & Splitter L/M/H `docs/screens/fx_splitter_lmh.jpg` verified clean 2026-12-03/04): verify Key 61 Compressor/EQ/Flanger–Convolve displays & tab arrival time.
+- [ ] T-127 FX screen Key 61 & Splitter check (XL `FX` layout, `docs/screens/fx.jpg` & Splitter L/M/H `docs/screens/fx_splitter_lmh.jpg` verified clean 2026-12-03/04): verify Key 61 Compressor/EQ/Flanger–Convolve displays & tab arrival time (2026-12-04 Key 61 `--release` `Play -> FX` caught stale `Play` overlay curves still over `FX` host page at +2.0 s — diagnose sentinel/switch detection).
 
 ## B13 — Osc: device session
 
@@ -124,7 +124,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 - [ ] T-192 Test `2–4` simultaneous SynthyBoy tracks on Key 61 (verify multi-track Spectral start spike, 4th-track RAM, and plugin-list scroll crash).
 - [ ] T-194 Capture final release hero screenshots on Key 61 and XL (`docs/release/`, owner selects).
 - [ ] T-198 Run Key 61 batch preset-load audio continuity & tap-to-first-note latency check (spinlock already removed in `shell-mpc/event_inbox.h:1-73`).
-- [ ] T-200 Complete Key 61 + XL remaining `nativeListOverlay` checks (wheel/Enter, open time, 0th pick, LFO/RND/Mod/FX/Mixer/Master/Tuning/Voice lists).
+- [ ] T-200 Complete Key 61 + XL remaining `nativeListOverlay` checks (2026-12-04: `Mod -> SELECT TARGET` empty-rows fix `42b4c877` verified populated + paging on BOTH XL and Key 61; remaining: wheel/Enter, open time, 0th pick, LFO/RND/FX/Mixer/Master/Tuning/Voice lists).
 
 ## Post-1.0 / Backlog
 
