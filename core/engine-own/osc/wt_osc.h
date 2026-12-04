@@ -52,7 +52,7 @@ struct OscTick
     bool oversample = false;              // run 4x oversampled even without a warp (ultra quality)
     bool smooth = false;                  // oscN.smooth_interp: blend the neighbouring frames (off: the frame steps, with a short cross-fade)
     bool shareMorph = false;              // tier low only: all unison voices share one morph cycle (no morph spread across them)
-    bool lowWarp = false;                 // economy group Warp (tier low): a warp runs 2x oversampled with a 32 tap decimator instead of 4x with 128 taps
+    bool lowWarp = false;                 // economy group Warp (tier low): a warp runs 2x oversampled with a 32 tap decimator instead of 4x with the two stage decimator
     bool lowMorph = false;                // economy group Morph (tier low): the spectral morph is rebuilt every 512 samples, from a transform of half the size
     bool fastMath = false;                // economy group Math (tier low): the warps use the cheaper forms of dsp/fastmath.h
     bool scalarWarp = false;              // measurements (setOwnSavingsOff, kOwnSavingVectorWarp): the oversampled samples one by one also where the four lane form exists
@@ -158,7 +158,7 @@ public:
     /** Measurements only: on = the 2x (32 tap) and the Math economy 4x decimators of tier low share too. Off in the product: tier low keeps its bits
         (docs/dsp-knowledge/antialiasing.md "Shared decimation"). */
     void setSharedDecimatorAllForms (bool on) noexcept { sharedDecimatorAllForms_ = on; }
-    /** Tests and measurements only: off = the exact 4x decimator (tiers medium / high) runs its sequential sum per output also where the transposed run exists (dec128Run ()). The same bits. */
+    /** Tests and measurements only: off = the exact 4x decimator (tiers medium / high) runs its sequential sums per output also where the transposed runs exist (pre19Run (), post64Run ()). The same bits. */
     void setDecimatorRuns (bool on) noexcept { decimatorRuns_ = on; }
     /** WP-3 fast path (kOwnSavingOscSimple): off = single-voice, unwarped, unmorphed, static-frame oscillators take the general renderPlain path. */
     void setSimpleFast (bool on) noexcept { simpleFast_ = on; }
@@ -251,43 +251,128 @@ public:
 #endif
     }
 
-    /** One output of the 4x decimator of the tiers medium / high: the 128 taps in one sequential sum, newest sample first (x[kTaps - 1] is the newest sample of the window). */
-    static float dec128 (const float* x) noexcept
+    /** The exact 4x decimator of the tiers medium / high, in two stages (T-019): a half band low pass of kPreTaps taps brings the 4x signal to 2x (every second tap but the
+        centre is zero: kPreNonZero products), then the low pass of kPostTaps taps at the 2x rate brings it to the output rate: 2 * 11 + 64 = 86 products per output where the
+        one stage filter of 128 taps (kDecimator4, still the filter of the Math economy group at 4x) has 128. The second stage is that filter's design at half the rate and half
+        the length (the same cutoff and transition in Hz), the first one only has to remove what would fold below the second one's stopband edge, so the response is the one
+        stage filter's within its own stopband level (numbers: docs/dsp-knowledge/antialiasing.md, core/tests/test_own_alias_decimator.cpp). The centre of the two stages lies
+        9 samples at 4x plus 31.5 at 2x = 72 samples of the 4x signal behind the newest sample an output reads (the fourth of its four): 17.25 output samples behind the
+        oscillator's phase, where the one stage filter (centre 63.5 behind the second of the four) has 15.625. */
+    static constexpr int kPreTaps = 19, kPreNonZero = 11, kPostTaps = 64;
+    static_assert (kPreTaps - 1 + kPostTaps - 1 <= kTaps - 1, "the histories of the two stages share the per voice block of kTaps - 1 samples");
+    /** The delay of the exact 4x form in output samples, to the nearest one: the centre of the two stages lies (kPreTaps - 1) / 2 + kPostTaps - 1 = 72 samples of the 4x
+        signal behind the newest sample an output reads, and that one is the fourth of the output's four (three after the output's own phase): (72 - 3) / 4 = 17.25. */
+    static constexpr int kExactDelay = ((kPreTaps - 1) / 2 + kPostTaps - 1 - (kOversample - 1) + kOversample / 2) / kOversample;
+    static_assert (kExactDelay == 17, "17.25 output samples");
+    /** The offsets (0 = the oldest sample of the 19) of the non zero taps of the half band, newest first: the order of the sum. */
+    static constexpr int kPreOffset[kPreNonZero] = { 18, 16, 14, 12, 10, 9, 8, 6, 4, 2, 0 };
+    struct PreTaps
     {
-        const float* const taps = kDecimator4.c;
+        float c[kPreNonZero]; // c[e] multiplies the sample at kPreOffset[e]
+        PreTaps()
+        {
+            const DecimatorTaps<kPreTaps> raw { 0.25, 7.5 }; // cutoff a quarter of the 4x rate: the taps at an even distance from the centre are zero (but for rounding) and left out
+            for (int e = 0; e < kPreNonZero; ++e)
+                c[e] = raw.c[kPreOffset[e]];
+        }
+    };
+    static inline const PreTaps kPre {};
+    static inline const DecimatorTaps<kPostTaps> kPost { 0.21, 7.5 }; // cycles per sample of the 2x signal: kDecimator4's 0.105 of the 4x rate
+    struct PostTapsRev
+    {
+        float c[kPostTaps]; // c[o] multiplies the sample at offset o of the window (0 = the oldest)
+        PostTapsRev()
+        {
+            for (int i = 0; i < kPostTaps; ++i)
+                c[i] = kPost.c[kPostTaps - 1 - i];
+        }
+    };
+    static inline const PostTapsRev kPostRev {};
+    /** One sample of the 2x signal: the half band over x[0 .. 18] (x[18] the newest 4x sample), one sequential sum, newest sample first. */
+    static float pre19 (const float* x) noexcept
+    {
         float acc = 0.0f;
-        for (int i = 0; i < kTaps; ++i)
-            acc += taps[i] * x[kTaps - 1 - i];
+        for (int e = 0; e < kPreNonZero; ++e)
+            acc += kPre.c[e] * x[kPreOffset[e]];
         return acc;
     }
-    /** True where dec128Run () has its transposed form (AArch64: the XL; 32 registers hold the four chains). */
+    /** One output sample: the second stage over w[0 .. 63] of the 2x signal (w[63] the newest), one sequential sum, newest sample first. */
+    static float post64 (const float* w) noexcept
+    {
+        float acc = 0.0f;
+        for (int o = kPostTaps - 1; o >= 0; --o)
+            acc += kPostRev.c[o] * w[o];
+        return acc;
+    }
+    /** True where pre19Run () and post64Run () have their transposed forms (AArch64: the XL; 32 registers hold the four chains). */
 #if SB_NEON && defined (__aarch64__)
-    static constexpr bool kDec128Lanes = true;
+    static constexpr bool kDecimatorLanes = true;
 #else
-    static constexpr bool kDec128Lanes = false;
+    static constexpr bool kDecimatorLanes = false;
 #endif
-    /** out[k] = dec128 (x + 4 k) for k = 0 .. n - 1. The sum of one output is a chain of 128 dependent additions, so it cannot be split inside an output without changing its
-        rounding; the AArch64 form is transposed instead: a vector lane is one OUTPUT and a step one TAP (the windows of neighbouring outputs are 4 samples apart, so vld4q of 16
-        samples gives, for four taps in a row, the four vectors of the samples that four outputs multiply by that tap). Every lane does the additions of dec128 () in its order
-        (0 + t0 x127, + t1 x126, ...), so the bits are the same. Four such groups of four outputs run side by side (four independent chains). `lanes` false (or another
-        processor): dec128 () per output. */
-    static void dec128Run (const float* x, int n, float* out, bool lanes = true) noexcept
+    /** out[j] = pre19 (x + 2 j), j = 0 .. n2 - 1, and out[k] = post64 (w + 2 k), k = 0 .. n - 1. The sum of one output is a chain of dependent additions and cannot be split
+        inside an output without changing its rounding; the AArch64 forms are transposed instead: a vector lane is one OUTPUT and a step one TAP (the windows of neighbouring
+        outputs are 2 samples apart, so vld2q of 8 samples gives the samples that four outputs multiply by a tap, and by the next one). Every lane does the additions of the
+        scalar sum in its order, so the bits are the same. Four groups of four outputs run side by side (four independent chains). `lanes` false (or another processor): the
+        scalar sum per output. */
+    static void pre19Run (const float* x, int n2, float* out, bool lanes = true) noexcept
+    {
+        int j = 0;
+#if SB_NEON && defined (__aarch64__)
+        if (lanes)
+        {
+            // the sample at offset o of four windows in a row: one of the two vectors of a load of eight (the loads stay inside the windows: offset 18 is the second vector
+            // of the load at 17, offset 0 the first of the load at 0)
+            auto at = [] (const float* b, int o) noexcept { return (o == 0 || (o & 1) != 0) ? vld2q_f32 (b + o).val[0] : vld2q_f32 (b + o - 1).val[1]; };
+            for (; j + 16 <= n2; j += 16)
+            {
+                const float* const b = x + 2 * j;
+                float32x4_t a0 = vdupq_n_f32 (0.0f), a1 = a0, a2 = a0, a3 = a0;
+                for (int e = 0; e < kPreNonZero; ++e)
+                {
+                    const float32x4_t t = vdupq_n_f32 (kPre.c[e]);
+                    a0 = vaddq_f32 (a0, vmulq_f32 (t, at (b, kPreOffset[e])));
+                    a1 = vaddq_f32 (a1, vmulq_f32 (t, at (b + 8, kPreOffset[e])));
+                    a2 = vaddq_f32 (a2, vmulq_f32 (t, at (b + 16, kPreOffset[e])));
+                    a3 = vaddq_f32 (a3, vmulq_f32 (t, at (b + 24, kPreOffset[e])));
+                }
+                vst1q_f32 (out + j, a0);
+                vst1q_f32 (out + j + 4, a1);
+                vst1q_f32 (out + j + 8, a2);
+                vst1q_f32 (out + j + 12, a3);
+            }
+            for (; j + 4 <= n2; j += 4)
+            {
+                const float* const b = x + 2 * j;
+                float32x4_t a0 = vdupq_n_f32 (0.0f);
+                for (int e = 0; e < kPreNonZero; ++e)
+                    a0 = vaddq_f32 (a0, vmulq_f32 (vdupq_n_f32 (kPre.c[e]), at (b, kPreOffset[e])));
+                vst1q_f32 (out + j, a0);
+            }
+        }
+#else
+        (void) lanes;
+#endif
+        for (; j < n2; ++j)
+            out[j] = pre19 (x + 2 * j);
+    }
+    static void post64Run (const float* w, int n, float* out, bool lanes = true) noexcept
     {
         int k = 0;
 #if SB_NEON && defined (__aarch64__)
         if (lanes)
         {
-            const float* const rev = kDecimator4Rev.c; // rev[j] multiplies x[j]; the sum runs from j = 127 down
+            const float* const rev = kPostRev.c;
             for (; k + 16 <= n; k += 16)
             {
-                const float* const b = x + 4 * k;
+                const float* const b = w + 2 * k;
                 float32x4_t a0 = vdupq_n_f32 (0.0f), a1 = a0, a2 = a0, a3 = a0;
-                for (int j = kTaps - 4; j >= 0; j -= 4)
+                for (int o = kPostTaps - 2; o >= 0; o -= 2)
                 {
-                    const float32x4x4_t v0 = vld4q_f32 (b + j), v1 = vld4q_f32 (b + j + 16), v2 = vld4q_f32 (b + j + 32), v3 = vld4q_f32 (b + j + 48);
-                    for (int c = 3; c >= 0; --c)
+                    const float32x4x2_t v0 = vld2q_f32 (b + o), v1 = vld2q_f32 (b + o + 8), v2 = vld2q_f32 (b + o + 16), v3 = vld2q_f32 (b + o + 24);
+                    for (int c = 1; c >= 0; --c)
                     {
-                        const float32x4_t t = vdupq_n_f32 (rev[j + c]);
+                        const float32x4_t t = vdupq_n_f32 (rev[o + c]);
                         a0 = vaddq_f32 (a0, vmulq_f32 (t, v0.val[c]));
                         a1 = vaddq_f32 (a1, vmulq_f32 (t, v1.val[c]));
                         a2 = vaddq_f32 (a2, vmulq_f32 (t, v2.val[c]));
@@ -301,13 +386,13 @@ public:
             }
             for (; k + 4 <= n; k += 4)
             {
-                const float* const b = x + 4 * k;
+                const float* const b = w + 2 * k;
                 float32x4_t a0 = vdupq_n_f32 (0.0f);
-                for (int j = kTaps - 4; j >= 0; j -= 4)
+                for (int o = kPostTaps - 2; o >= 0; o -= 2)
                 {
-                    const float32x4x4_t v0 = vld4q_f32 (b + j);
-                    for (int c = 3; c >= 0; --c)
-                        a0 = vaddq_f32 (a0, vmulq_f32 (vdupq_n_f32 (rev[j + c]), v0.val[c]));
+                    const float32x4x2_t v0 = vld2q_f32 (b + o);
+                    a0 = vaddq_f32 (a0, vmulq_f32 (vdupq_n_f32 (rev[o + 1]), v0.val[1]));
+                    a0 = vaddq_f32 (a0, vmulq_f32 (vdupq_n_f32 (rev[o]), v0.val[0]));
                 }
                 vst1q_f32 (out + k, a0);
             }
@@ -316,7 +401,7 @@ public:
         (void) lanes;
 #endif
         for (; k < n; ++k)
-            out[k] = dec128 (x + 4 * k);
+            out[k] = post64 (w + 2 * k);
     }
 
     /** Linear phase low pass of the 4x decimator (Kaiser window), and the 32 tap one of the low cost mode (2x): built once at program start (namespace scope tables,
@@ -1184,9 +1269,14 @@ public:
         float bw = 1.0f;
         for (int w = 0; w < 2; ++w)
             bw = std::max (bw, warpBandwidthFactor (tick.warp[w], std::clamp (tick.warpAmount[w] + std::max (0.0f, tick.warpSpread[w]), 0.0f, 1.0f)));
-        const int os = tick.lowWarp ? kOversampleLow : kOversample, nt = tick.lowWarp ? kTapsLow : kTaps;
+        // the exact 4x form decimates in two stages (pre19, post64); the 2x form and the 4x form of the Math economy group in one (32 and 128 taps)
+        const bool cascade = !tick.lowWarp && !tick.fastMath;
+        // os: the rate of the generated signal; nt: the taps of the filter that reads it (its window has nt - 1 samples of history in front of this call's)
+        const int os = tick.lowWarp ? kOversampleLow : kOversample, nt = tick.lowWarp ? kTapsLow : (cascade ? kPreTaps : kTaps);
+        // wos: the samples per output of the signal the last filter reads (the 2x signal of the first stage, or the generated signal)
+        const int wos = cascade ? 2 : os;
         const double rateI = sampleRate * (warped ? os : 1);
-        // the decimator of the oversampled path: the 4x (or 2x) signal -> the output rate, for the window x of nt - 1 + os * n samples: acc of group k is the dot product with the taps
+        // the last filter of the oversampled path: the window x (x[0] the oldest sample the output reads) -> one sample at the output rate
         auto decimate = [&] (const float* x) noexcept
         {
             float acc = 0.0f;
@@ -1195,22 +1285,23 @@ public:
             else if (tick.fastMath)
                 acc = dot128 (x, kDecimator4Rev.c); // the 4x warp of a profile that keeps the Math economy group: the 128 taps in four partial sums, the same bound
             else
-                acc = dec128 (x);
+                acc = post64 (x);
             return acc;
         };
-        // every output of a window (win[0] = the oldest sample the first output reads): the 2x decimator in runs of four outputs (dot32Run), the exact 4x one transposed on
-        // AArch64 (dec128Run); the same bits as decimate () per output. Not in the reference mode and not with tick.scalarWarp (the forms before, kept for the comparison).
+        // every output of a window (win[0] = the oldest sample the first output reads): the 2x decimator in runs of four outputs (dot32Run), the two stages of the exact 4x
+        // one transposed on AArch64 (pre19Run, post64Run); the same bits as the sum per output. Not in the reference mode and not with tick.scalarWarp (the forms before,
+        // kept for the comparison).
         const bool dec2Run = tick.lowWarp && !reference_;
-        const bool dec4Run = kDec128Lanes && decimatorRuns_ && !tick.lowWarp && !tick.fastMath && !reference_ && !tick.scalarWarp;
+        const bool dec4Run = kDecimatorLanes && decimatorRuns_ && cascade && !reference_ && !tick.scalarWarp;
         auto decimateAll = [&] (const float* win, float* accs) noexcept
         {
             if (dec2Run)
                 dot32Run (win, os, n, kDecimator2Rev.c, accs);
             else if (dec4Run)
-                dec128Run (win, n, accs);
+                post64Run (win, n, accs);
             else
                 for (int k = 0; k < n; ++k)
-                    accs[k] = decimate (win + k * os);
+                    accs[k] = decimate (win + k * wos);
         };
         // Shared decimation: the decimator is linear and the same for every voice, so the voices whose gain does not change inside this call (previous gain == current gain in both
         // channels: out = g * dec (x)) are summed at the oversampled rate, weighted by their gains, and decimated once per channel instead of once per voice. The sum is formed over
@@ -1222,7 +1313,8 @@ public:
         // dec (sum) + t dec (ramp sum). The same maths per voice; four decimations for any number of voices (two when no voice of the call ramps, or when all start from 0).
         auto steadyGain = [&] (int v) noexcept { return curGainL[v] == prevGainL[v] && curGainR[v] == prevGainR[v]; };
         bool shareDec = false, shareRamps = false;
-        // only the 4x decimator with the sequential 128 tap sum (tiers medium / high / XL): the 32 tap 2x decimator and the four partial sum dot product of the Math economy group are
+        // only the exact 4x decimator (tiers medium / high / XL; there the sums are formed at the 2x rate, on the output of each voice's first stage, and the second stage
+        // runs on them): the 32 tap 2x decimator and the four partial sum dot product of the Math economy group are
         // already cheap against the two accumulations (host A/B/A, no gain), so tier low keeps its bits
         if (warped && sharedDecimator_ && (sharedDecimatorAllForms_ || (!tick.lowWarp && !tick.fastMath)) && !history.empty())
         {
@@ -1239,7 +1331,8 @@ public:
                     rampingFromZero += prevZero ? 1 : 0;
                 }
             }
-            // the work in eighths of one decimation (32 outputs x 128 taps): a decimation 8, a voice's weighted sum over the window (255 samples, two channels) 1. The plan
+            // the work in eighths of one decimation (32 outputs x the 64 taps of the second stage): a decimation 8, a voice's weighted sum over the window (127 samples of
+            // the 2x signal, two channels) 1; the same ratio as the one stage filter had (128 taps, 255 samples). The plan
             // with the least work is taken, on a tie the one that shares less; the counts where the plans cross are measured (docs/measurements, T-021).
             const int none = 8 * (steady + ramping);
             const int steadyOnly = 16 + steady + 8 * ramping;
@@ -1698,7 +1791,7 @@ public:
             {
                 if (history.empty() || v >= historyVoices)
                     continue;
-                float* hist = history.data() + static_cast<size_t> (v) * (kTaps - 1); // the last nt - 1 samples of the os x signal, then this period's
+                float* hist = history.data() + static_cast<size_t> (v) * (kTaps - 1); // the last nt - 1 samples of the os x signal (buf: then this period's)
                 float buf[kTaps - 1 + kOversample * kControlPeriod];
                 std::copy (hist, hist + nt - 1, buf);
                 // Sync and Sync Var alone (no second warp, no filter stage, no cross signal): the phase map is two operations, so the sample is read in place instead of through
@@ -1950,10 +2043,21 @@ public:
                         }
                     }
                 }
+                // the exact 4x form: the first stage, per voice (its history is the 4x signal's, then the 2x signal's); the last filter and the shared sums read its output
+                float half[kPostTaps - 1 + 2 * kControlPeriod];
+                const float* win = buf;
+                int wlen = nt - 1 + n * os;
+                if (cascade)
+                {
+                    std::copy (hist + kPreTaps - 1, hist + kPreTaps - 1 + kPostTaps - 1, half);
+                    pre19Run (buf + 1, 2 * n, half + kPostTaps - 1, dec4Run); // the newest sample of the 2x sample j is buf[kPreTaps + 2 j] (window buf + 2 j + 1)
+                    win = half;
+                    wlen = kPostTaps - 1 + 2 * n;
+                }
                 const bool steadyV = steadyGain (v);
                 if (shareRamps && !steadyV)
                 {
-                    const int len = nt - 1 + n * os;
+                    const int len = wlen;
                     const float gL = prevGainL[v], gR = prevGainR[v], dL = curGainL[v] - prevGainL[v], dR = curGainR[v] - prevGainR[v];
                     if (gL != 0.0f || gR != 0.0f)
                     {
@@ -1961,58 +2065,58 @@ public:
                         {
                             for (int i = 0; i < len; ++i)
                             {
-                                sumL[i] = buf[i] * gL;
-                                sumR[i] = buf[i] * gR;
+                                sumL[i] = win[i] * gL;
+                                sumR[i] = win[i] * gR;
                             }
                             sumInit = true;
                         }
                         else
                             for (int i = 0; i < len; ++i)
                             {
-                                sumL[i] += buf[i] * gL;
-                                sumR[i] += buf[i] * gR;
+                                sumL[i] += win[i] * gL;
+                                sumR[i] += win[i] * gR;
                             }
                     }
                     if (!rampInit)
                     {
                         for (int i = 0; i < len; ++i)
                         {
-                            rampL[i] = buf[i] * dL;
-                            rampR[i] = buf[i] * dR;
+                            rampL[i] = win[i] * dL;
+                            rampR[i] = win[i] * dR;
                         }
                         rampInit = true;
                     }
                     else
                         for (int i = 0; i < len; ++i)
                         {
-                            rampL[i] += buf[i] * dL;
-                            rampR[i] += buf[i] * dR;
+                            rampL[i] += win[i] * dL;
+                            rampR[i] += win[i] * dR;
                         }
                 }
                 else if (shareDec && steadyV)
                 {
-                    const int len = nt - 1 + n * os;
+                    const int len = wlen;
                     const float gL = curGainL[v], gR = curGainR[v];
                     if (!sumInit)
                     {
                         for (int i = 0; i < len; ++i)
                         {
-                            sumL[i] = buf[i] * gL;
-                            sumR[i] = buf[i] * gR;
+                            sumL[i] = win[i] * gL;
+                            sumR[i] = win[i] * gR;
                         }
                         sumInit = true;
                     }
                     else
                         for (int i = 0; i < len; ++i)
                         {
-                            sumL[i] += buf[i] * gL;
-                            sumR[i] += buf[i] * gR;
+                            sumL[i] += win[i] * gL;
+                            sumR[i] += win[i] * gR;
                         }
                 }
                 else if (dec2Run || dec4Run)
                 {
                     float accs[kControlPeriod];
-                    decimateAll (buf + 1, accs); // the newest sample of the group k is x[nt - 1] (window buf + k * os + 1): several outputs at a time, the same bits
+                    decimateAll (win + 1, accs); // the newest sample of the output k is the last one of the window win + k * wos + 1: several outputs at a time, the same bits
                     for (int k = 0; k < n; ++k)
                     {
                         const float t = static_cast<float> (t0 + k + 1) * invP;
@@ -2024,11 +2128,13 @@ public:
                     for (int k = 0; k < n; ++k)
                     {
                         const float t = static_cast<float> (t0 + k + 1) * invP;
-                        const float acc = decimate (buf + k * os + 1); // the newest sample of the group is x[nt - 1]
+                        const float acc = decimate (win + k * wos + 1); // the newest sample of the output is the last one of the window
                         L[k] += acc * lerp (prevGainL[v], curGainL[v], t);
                         R[k] += acc * lerp (prevGainR[v], curGainR[v], t);
                     }
                 std::copy (buf + n * os, buf + n * os + nt - 1, hist);
+                if (cascade)
+                    std::copy (half + 2 * n, half + 2 * n + kPostTaps - 1, hist + kPreTaps - 1);
                 historyDirty = true;
             }
             phase[v] = ph;
@@ -2049,8 +2155,8 @@ public:
             else
                 for (int k = 0; k < n; ++k)
                 {
-                    L[k] += decimate (sumL + k * os + 1);
-                    R[k] += decimate (sumR + k * os + 1);
+                    L[k] += decimate (sumL + k * wos + 1);
+                    R[k] += decimate (sumR + k * wos + 1);
                 }
         }
         if (rampInit)
@@ -2071,8 +2177,8 @@ public:
                 for (int k = 0; k < n; ++k)
                 {
                     const float t = static_cast<float> (t0 + k + 1) * invP;
-                    L[k] += decimate (rampL + k * os + 1) * t;
-                    R[k] += decimate (rampR + k * os + 1) * t;
+                    L[k] += decimate (rampL + k * wos + 1) * t;
+                    R[k] += decimate (rampR + k * wos + 1) * t;
                 }
         }
         saveLastCross (cross, n);
@@ -2846,7 +2952,7 @@ private:
     struct BlepPending { float d = 0.0f, J = 0.0f, dS = 0.0f; };
     BlepPending blepPend[kMaxVoices] = {};
     uint32_t phase[kMaxVoices] = {};
-    std::vector<float> history;                  // [voice][kTaps - 1]: the oversampled path's last samples (allocated in prepareMorph ())
+    std::vector<float> history;                  // [voice][kTaps - 1]: the oversampled path's last samples (allocated in prepareMorph ()); the exact 4x form keeps kPreTaps - 1 samples of the 4x signal and then kPostTaps - 1 of the 2x signal there
     bool historyDirty = false;
     float prevInc[kMaxVoices] = {}, curInc[kMaxVoices] = {}, prevGainL[kMaxVoices] = {}, curGainL[kMaxVoices] = {}, prevGainR[kMaxVoices] = {},
           curGainR[kMaxVoices] = {}, prevFrameOf[kMaxVoices] = {}, curFrameOf[kMaxVoices] = {};

@@ -90,7 +90,7 @@ Verified on the **MPC Key 61** (`armv7`, MPC OS 3.10.1+) and **MPC XL** (`aarch6
 `Tier::low` (`core/include/synthyboy/quality.h`, profile `low`) keeps saved parameter values and chunks bit-identical to `high`, while reducing CPU cost on Gen 1 hardware:
 
 - **Unison cap**: at most 3 unison voices per oscillator on the Key 61 (`setLowTierUnisonCap`).
-- **Warps**: warped wavetable oscillators run 2x oversampled with a 32-tap Kaiser decimator instead of 4x with 128 taps (`warp=2x`).
+- **Warps**: warped wavetable oscillators run 2x oversampled with a 32-tap Kaiser decimator instead of 4x with a two-stage decimator (`warp=2x`).
 - **Spectral morph**: morph cycles rebuild at half rate (`morph=half`, every 512 samples) from a half-size transform, reading one cycle in the second half of the period.
 - **tanh**: fast approximation (`core/engine-own/dsp/fastmath.h`, `math=fast`).
 - **sin and cos**: fast table/polynomial approximations (`core/engine-own/dsp/fastmath.h`, `math=fast`).
