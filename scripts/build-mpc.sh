@@ -129,13 +129,53 @@ if [[ -z "${MPC_SDK:-}" ]]; then
     exit 2
 fi
 
+# the machine's heavy slots (scripts/slot-lib.sh): the native build and every Docker build take one slot each, so at most 2 run at once however many gates run side by side
+# shellcheck source=scripts/slot-lib.sh
+. "$repo_root/scripts/slot-lib.sh"
+sb_slot_init "$repo_root"
+
+# ---- gates that run side by side ---------------------------------------------------------------------------------------------------------------------
+# A gate is a background job with its own log (gate_dir/<name>.log, exit code in <name>.rc). gate_wait prints the log of each finished gate; the first failing gate stops the
+# others, shows its log and aborts the build before any package is produced or replaced.
+gate_dir="$(mktemp -d)"
+trap 'rm -rf "$gate_dir"' EXIT
+gate_pids=()
+gate_start() { # name command...
+    local name="$1"; shift
+    ( set +e; "$@" > "$gate_dir/$name.log" 2>&1; echo $? > "$gate_dir/$name.rc" ) &   # set +e: the exit code of the gate must always reach the .rc file
+    gate_pids+=("$!")
+}
+gate_kill_tree() { local c; for c in $(pgrep -P "$1" 2>/dev/null); do gate_kill_tree "$c"; done; kill "$1" 2>/dev/null || true; }
+gate_stop_all() { local p; for p in ${gate_pids[@]+"${gate_pids[@]}"}; do gate_kill_tree "$p"; done; }
+gate_wait() { # names...
+    local pending=("$@") rest n rc
+    while (( ${#pending[@]} )); do
+        rest=()
+        for n in "${pending[@]}"; do
+            if [[ -f "$gate_dir/$n.rc" ]]; then
+                rc="$(<"$gate_dir/$n.rc")"
+                cat "$gate_dir/$n.log"
+                if [[ "$rc" != 0 ]]; then
+                    gate_stop_all
+                    echo "$me: gate '$n' failed (exit $rc); output above; aborting before any package is produced" >&2
+                    exit 1
+                fi
+            else
+                rest+=("$n")
+            fi
+        done
+        pending=(${rest[@]+"${rest[@]}"})
+        if (( ${#pending[@]} )); then sleep 1; fi
+    done
+}
+
 # ---- 0. the .xpl set of the Sounds browser: generated from content/presets (the only edited source), before anything is built or replaced ----------------
-# A failure here aborts the build: a package is never shipped without its .xpl set (--xpl-presets off leaves the set out on purpose).
+# A failure here aborts the build: a package is never shipped without its .xpl set (--xpl-presets off leaves the set out on purpose). It runs as a gate next to the Docker builds
+# (its inputs are the sources and its own native tree, nothing the cross builds write).
 xpl_set=""
 xpl_work=""
-if [[ "$skin_only" != 1 && "$xpl_presets" != "off" ]]; then
-    xpl_work="$(mktemp -d)"
-    trap 'rm -rf "$xpl_work"' EXIT   # replaced by cleanup_stage below, which removes it too
+step_xpl() {
+    local native_dir sb_count
     if [[ -z "$chunks_dir" ]]; then
         # one native tree per --arch value (arm32, arm64, all): a Key 61 build and an XL build in one checkout (build-k61.sh next to build-xl.sh) never share a tree
         native_dir="$repo_root/build-native-$arch"
@@ -154,13 +194,9 @@ if [[ "$skin_only" != 1 && "$xpl_presets" != "off" ]]; then
         if [[ -z "$dump_tool" || -z "$dump_plugin" ]]; then
             # always (re)build: an existing native tree may be older than the sources, and stale chunks would ship (the incremental build is quick when nothing changed)
             echo "$me: building the native dump tool and plugin in $native_dir"
-            common_dir="$(git -C "$repo_root" rev-parse --path-format=absolute --git-common-dir)"
-            buildslot="$(cd "$common_dir/../.." && pwd)/.hw-local/tools/buildslot.sh"
-            slot=()
-            if [[ -f "$buildslot" ]]; then slot=(bash "$buildslot"); fi
             (cd "$repo_root" \
                 && cmake -S . -B "$native_dir" -G Ninja -DCMAKE_BUILD_TYPE=Release -DSYNTHYBOY_BUILD_MPC_SHELL=ON -DMPC_SDK_DIR="$MPC_SDK" >/dev/null \
-                && ${slot[@]+"${slot[@]}"} cmake --build "$native_dir" --target synthyboy_mpc dump_mpc_chunks -j"$jobs") \
+                && sb_slot cmake --build "$native_dir" --target synthyboy_mpc dump_mpc_chunks -j"$jobs") \
                 || { echo "$me: the native build of the dump tool failed; no .xpl set, aborting" >&2; exit 1; }
         fi
         find_native
@@ -170,12 +206,16 @@ if [[ "$skin_only" != 1 && "$xpl_presets" != "off" ]]; then
         "$dump_tool" "$dump_plugin" "$repo_root/content/presets" "$chunks_dir" >/dev/null \
             || { echo "$me: dump_mpc_chunks failed, aborting" >&2; exit 1; }
     fi
-    xpl_set="$xpl_work/Presets"
     python3 "$repo_root/scripts/gen-xpl-presets.py" --chunks "$chunks_dir" --device xl --out "$xpl_set" \
         || { echo "$me: .xpl generation failed, aborting" >&2; exit 1; }
     sb_count="$(find "$repo_root/content/presets" -name '*.sbpreset' | wc -l | tr -d ' ')"
     python3 "$repo_root/scripts/check-xpl-set.py" "$xpl_set" --expect-count "$sb_count" \
         || { echo "$me: the generated .xpl set failed check-xpl-set.py (expected $sb_count files), aborting" >&2; exit 1; }
+}
+if [[ "$skin_only" != 1 && "$xpl_presets" != "off" ]]; then
+    xpl_work="$(mktemp -d)"
+    xpl_set="$xpl_work/Presets"
+    trap 'rm -rf "$xpl_work" "$gate_dir"' EXIT   # replaced by cleanup_stage below, which removes both too
 fi
 
 if [[ "$skin_only" != 1 ]]; then
@@ -215,14 +255,21 @@ echo "$me: source $repo_root (read-only), build trees $build_dir/<arch>, jobs $j
 
 # ---- 1. the modules (and the benchmarks), one container per architecture ----------------------------------------------------------------------------
 # Runs as root inside the container (apt needs it); the results are handed back to the host user at the end of mpc-container-build.sh.
+# The gates start together: the skin schema check of the skin source (a strict part of the final validation of step 2, here only to fail before the long builds), the .xpl set (step 0)
+# and one Docker build per architecture (each through a heavy slot; separate build trees and logs). Nothing is assembled until every one of them has passed.
+docker_build() { # arch
+    echo "$me: === building $1 ==="
+    sb_slot "$docker_cmd" run --rm \
+        -v "$repo_root":/src:ro -v "$build_dir/$1":/build -v "$build_dir/$1-bench":/build-bench -v "$out_dir":/out -v "$MPC_SDK":/mpc-sdk:ro \
+        -e ARCH="$1" -e JOBS="$jobs" -e NATIVE_SKIN="$native_skin" -e CMAKE_EXTRA_ARGS="${cmake_args[*]:-}" -e WITH_BENCH="$with_bench" -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" -e MPC_SDK_DIR=/mpc-sdk \
+        "$image" bash /src/scripts/mpc-container-build.sh
+}
 if [[ "$skin_only" != 1 ]]; then
-    for a in "${archs[@]}"; do
-        echo "$me: === building $a ==="
-        "$docker_cmd" run --rm \
-            -v "$repo_root":/src:ro -v "$build_dir/$a":/build -v "$build_dir/$a-bench":/build-bench -v "$out_dir":/out -v "$MPC_SDK":/mpc-sdk:ro \
-            -e ARCH="$a" -e JOBS="$jobs" -e NATIVE_SKIN="$native_skin" -e CMAKE_EXTRA_ARGS="${cmake_args[*]:-}" -e WITH_BENCH="$with_bench" -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" -e MPC_SDK_DIR=/mpc-sdk \
-            "$image" bash /src/scripts/mpc-container-build.sh
-    done
+    started=()
+    gate_start skin_schema python3 "$repo_root/scripts/validate_synthyboy_skin.py" --schema-only "${skins_dir:-$repo_root/skin}"; started+=(skin_schema)
+    if [[ "$xpl_presets" != "off" ]]; then gate_start xpl step_xpl; started+=(xpl); fi
+    for a in "${archs[@]}"; do gate_start "build_$a" docker_build "$a"; started+=("build_$a"); done
+    gate_wait "${started[@]}"
 fi
 
 # ---- 2. the plugin folder (shared by both architectures) --------------------------------------------------------------------------------------------
@@ -238,6 +285,8 @@ cleanup_stage() {
     fi
     rm -rf "$package_stage"
     if [[ -n "$xpl_work" ]]; then rm -rf "$xpl_work"; fi
+    gate_stop_all
+    rm -rf "$gate_dir"
 }
 trap cleanup_stage EXIT
 trap 'exit 1' HUP INT TERM
@@ -334,7 +383,8 @@ fi
 if [[ "$skin_only" == 1 ]]; then
     skin_checks+=(--skin-only)
 fi
-python3 "$repo_root/scripts/validate_synthyboy_skin.py" ${skin_checks[@]+"${skin_checks[@]}"} "$plugin_folder"
+# the skin validation and the SDK validator (step 3) only read the finished folder: they run side by side
+gate_start skin_final python3 "$repo_root/scripts/validate_synthyboy_skin.py" ${skin_checks[@]+"${skin_checks[@]}"} "$plugin_folder"
 
 # ---- 3. the SDK's own validator on the finished folder ----------------------------------------------------------------------------------------------
 # Its schema lists both file32 and file64 as required, while docs/plugin-folder-format.md of the SDK says a 32-bit MPC uses only file32 and a 64-bit one
@@ -366,6 +416,8 @@ if [[ "$validate" == 1 ]]; then
         echo "$me: note: the validator's $expected_missing finding is expected (--arch $arch builds one binary only)"
     fi
 fi
+
+gate_wait skin_final
 
 # Serialize the directory replacement when builds share one output root.
 python3 - "$plugin_folder" "$published_folder" "$package_stage/previous" <<'PYTHON'
