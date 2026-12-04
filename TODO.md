@@ -4,7 +4,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 ## Kiadás-kritikus (első 10)
 
-1. **Keep `shell-mpc/accept.sh` green before every release candidate**: passes end-to-end (`ACCEPT OK`, 2026-12-03, including `stub_host`, TSan, ASan, `views_host`, `mixer_binding_host`, and updated param checks).
+1. **Keep `shell-mpc/accept.sh` green before every release candidate**: passes end-to-end (`ACCEPT OK`, 2026-12-04, including `stub_host`, TSan, ASan, `views_host`, `mixer_binding_host`, and updated param checks).
 2. **Verify remaining `armv7` Key 61 runtime checks**: `Osc D` (`oscd`) passed the Key 61 16-view sweep and `Play ENV` one-dot fix (`23a77ac30`) verified clean on Key 61 (2026-12-04); remaining on `armv7`: redesigned `Osc` screen follow-ups (`T-026`) and Key 61 `PRESET` double-tap hang check.
 3. **Resolve accidental shared-checkout commits & `7b5a79da` XL load SEGV question**: Owner must keep or revert `program_list.h`/`state.cpp` changes swept into `335abd47b` & `37d41f579`, confirm XL `effSetChunk` SEGV is dead, and verify `mixerDestination56LabelStyle` (`e8a6d1219`, ) loads without freezing on Key 61 and XL.
 4. **Fix overlay curve sleep/wake disappearance & startup lag**: Live curves vanish when MPC dims/sleeps and lag on startup; adding a static fallback or speeding wake plane rebuild on both XL and Key 61 prevents blank-display failures in live use.
@@ -53,7 +53,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 ## B10 — docs/tests: code
 
-- [ ] T-092 Complete pre-public-snapshot release audit (`README.md`/`THIRD_PARTY.md`/`docs/usermanual/` clean `ee35c2e6`, `CONTRIBUTING.md` + `.github/workflows/ci.yml` added `c8e43cd7`, `docs/NAMING.md` exists, font deduplicated to single `shell-mpc/overlay/fonts/TitilliumWeb-SemiBold.ttf` + `OFL.txt` `620b4685`, `THIRD_PARTY.md` `A19` verified, `docs/PARAMETERS.md` & `REPORT-APPLY.md` removed & `schema/` merged into `schemas/`, owner plan 2026-12-04: single-commit squash into a fresh virgin public repo): remaining: exclude/clean dev-only clutter before virgin export (`TODO.md`, `.agents/`, `.claude/`, `.continue/`, `.archive/`, `docs/screens/*_old.jpg`, `docs/release/`, `docs/perf/`, `docs/community/`) and set `main` branch protection on the public repo.
+- [ ] T-092 Complete pre-public-snapshot release audit (`README.md`/`THIRD_PARTY.md`/`docs/usermanual/` clean `ee35c2e6`, `CONTRIBUTING.md` + `.github/workflows/ci.yml` added `c8e43cd7`, `docs/NAMING.md` exists, font deduplicated to single `shell-mpc/overlay/fonts/TitilliumWeb-SemiBold.ttf` + `OFL.txt` `620b4685`, `THIRD_PARTY.md` `A19` verified, `docs/PARAMETERS.md` & `REPORT-APPLY.md` removed & `schema/` merged into `schemas/`, virgin export script `scripts/export-public-repo.py` added & verified `--dry-run` 2026-12-04: 2314 kept, 29 dev-clutter files excluded): remaining: run export into fresh virgin public repo and set `main` branch protection.
 - [ ] T-093 Post-release tasks on owner go-ahead: catalog listing with release shot & tag, Open MPC PR, community post (checklist C3–C8).
 
 ## B11 — host/device: code
@@ -80,7 +80,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 - [ ] T-139 XL check of compact `POINT/X/Y/CURVE` & `SCALE`, concurrent `CYCLE/LOOP LINK` modulation by ear (`4bb84e82`), LFO zoom-button/curve overlap, lists, `TARGETS`, Q-Link.
 - [ ] T-140 Verify LFO tab on hardware (XL `LFO 1` `HOST` in `TIMING` & sub-tabs verified clean 2026-12-03): remaining: Q-Links following selection, Play sync, reload state, `EDIT` active only on `DRAWN`.
-- [ ] T-141 Fix Key 61 `Env 1` `TARGETS` static `ENVELOPE` grid bleed behind targets panel (`NativeModTargets` rows & `BACK` appear; clipped `"NOTHING Y"` empty hint shortened to `<= 25` chars in `shell-mpc/overlay/mod_rows_page.h:220` 2026-12-04, needs rebuild/re-check).
+- [ ] T-141 [DEVICE] Re-verify Key 61 `Env 1` `TARGETS` after next build (both 2026-12-04 bugs fixed & `ACCEPT OK`: empty hint shortened `<= 25` chars in `shell-mpc/overlay/mod_rows_page.h:220` + opaque `ff090d19` ground added to `nativeModulationEditor` in `skin/defs_common.json:1407`).
 
 ## B15 — Filter: device session
 
