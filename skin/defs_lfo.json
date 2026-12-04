@@ -8815,12 +8815,12 @@
       "version": 1,
       "focussed": {
        "version": 1,
-       "colour": "0",
+       "colour": "ff090d19",
        "image": ""
       },
       "unfocussed": {
        "version": 1,
-       "colour": "0",
+       "colour": "ff090d19",
        "image": ""
       }
      },

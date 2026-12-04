@@ -1275,6 +1275,7 @@ struct PluginInstance
             return;
         const int hostIdx = nativeUiBase() + nativeui::kContentUndoRev;
         const float norm = static_cast<float> (rev) / 255.0f;
+        MPCKIT_LOG ("host-edit", info, "notifyContentUndoHost instance=%u rev=%d norm=%.6f", logId, rev, static_cast<double> (norm));
         audioMaster (e, audioMasterBeginEdit, hostIdx, 0, nullptr, 0.0f);
         audioMaster (e, audioMasterAutomate, hostIdx, 0, nullptr, norm);
         audioMaster (e, audioMasterEndEdit, hostIdx, 0, nullptr, 0.0f);
@@ -6804,7 +6805,10 @@ static void pluginSetParameter(AEffect* e, VstInt32 index, float parameter)
                     if (! std::isfinite (parameter) || ! inst->engine)
                         return;
                     const int targetRev = std::clamp (static_cast<int> (std::lround (parameter * 255.0f)), 0, 255);
-                    if (targetRev == inst->contentUndoRev.load (std::memory_order_acquire))
+                    const int curRev = inst->contentUndoRev.load (std::memory_order_acquire);
+                    MPCKIT_LOG ("host-edit", info, "setParameter contentUndoRev instance=%u targetRev=%d curRev=%d norm=%.6f",
+                                inst->logId, targetRev, curRev, static_cast<double> (parameter));
+                    if (targetRev == curRev)
                         return;
                     std::lock_guard<std::mutex> guard (inst->contentMutex);
                     for (const auto& s : inst->contentUndoRing)
