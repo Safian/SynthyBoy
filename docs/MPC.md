@@ -131,6 +131,30 @@ Overrides for benchmarking and diagnostics (checked once per process): a debug p
 - `--set <key>=<value>` — set a parameter on top of the patch (repeatable)
 - `--no-fx-silent-skip` — keep silent effect racks running (the reference for the cost of the silent rack rule)
 
+## MPC XL pads
+
+The measurement was done on an MPC XL running MPC OS 3.10.1.12, using a diagnostic build of the plugin with callback statistics and MIDI counters (format 2). The owner pressed the pads by hand because pad input cannot be simulated remotely. The plugin was on a plugin track in the `Sbtest` project.
+
+| | Full Level on | Full Level off |
+|---|---|---|
+| note on / note off | 19 / 19, channel 1 | 16 / 16, channel 1 |
+| note-on velocity | always 127 | varied (96 and 127 seen) |
+| poly aftertouch | 0 | 112 messages, values 1..127, one stream per held pad (per note), about one message every 6 milliseconds |
+| channel pressure | 0 | 0 |
+| pitch bend | 0 | 0 |
+| CC (including CC 74) | 0 | 0 |
+| channel | 1 | 1 |
+
+What this means: the host passes note, velocity and per-pad pressure (poly aftertouch) to an external plugin; the X/Y position of a pad does not arrive in any form (no pitch bend, no CC 74, no other CC) and there is no MPE channel rotation; with Full Level on neither velocity nor pressure passes.
+
+The host asked `effCanDo` only for `"bypass"` (answer 0) and `"receiveVstMidiEvent"` (answer 1), never for `"MPE"`, and made no `effVendorSpecific` call.
+
+Poly aftertouch drives the modulation source "Poly Aftertouch"; the factory preset "MPE Pressure Lead" routes it to Filter 1 Cutoff and Osc 1 Unison Detune, and on the device pressing harder audibly opened the filter (heard by the owner, not measured).
+
+Not measured: the MPCe Q-Link mode from a drum track to plugin parameters, 16 Levels, Note Repeat, pad lighting from a plugin.
+
+Source of the numbers: `m-124` in `docs/measurements/measurements.csv`.
+
 ## Overlay and display
 
 - The overlay process (`VST/synthyboy-overlay-gpu-<arch>`) renders live curves, meters, and custom editors on top of the host skin (`docs/dsp-knowledge/mpc-display.md`).

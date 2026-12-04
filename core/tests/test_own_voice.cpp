@@ -2263,8 +2263,8 @@ TEST (ownv_t044_voice_footprint_and_lazy_allocations)
 {
     std::printf ("    T-044 sizeof(Voice)=%zu, sizeof(LibOsc)=%zu, sizeof(WtOsc)=%zu, sizeof(FilterUnit)=%zu\n",
                   sizeof (own::Voice), sizeof (own::LibOsc), sizeof (own::WtOsc), sizeof (own::FilterUnit));
-    // the measured size on arm64 (2026-12-04, with the 128 bytes per oscillator of WtOsc::voiceInc, T-019): not a budget, a guard against growth nobody decided. A commit
-    // that grows the voice raises the number and says why.
+    // the measured size on arm64 (2026-12-04, with the 128 bytes per oscillator of WtOsc::voiceInc, T-019; row m-125 of docs/measurements/measurements.csv): not a budget, a guard
+    // against growth nobody decided. A commit that grows the voice raises the number, adds the new measurement row and says why.
     CHECK (sizeof (own::Voice) <= 31448u);
 
     own::MorphScratch sharedMorph;

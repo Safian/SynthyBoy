@@ -276,7 +276,7 @@ def build_mod_row_definitions(skins_dir=None):
     # 1. Base cell definitions
     for w in (AMOUNT_WIDTH_NORMAL, AMOUNT_WIDTH_SCROLL):
         defs[f"modNative_bar_{w}x56"] = build_cell_definition("bar", w, ROW_HEIGHT, skins_dir=skins_dir)
-    defs["modNative_toggle_72x56"] = build_cell_definition("toggle", POLARITY_WIDTH, ROW_HEIGHT)
+    defs["modNative_toggle_72x56"] = build_cell_definition("toggle", POLARITY_WIDTH, ROW_HEIGHT, skins_dir=skins_dir)
     defs["modNative_list_176x56"] = build_cell_definition("list", SOURCE_WIDTH, ROW_HEIGHT, skins_dir=skins_dir)
     defs["modNative_list_244x56"] = build_cell_definition("list", TARGET_WIDTH, ROW_HEIGHT, skins_dir=skins_dir)
     defs["modNative_action_76x56"] = build_cell_definition("action", MORE_WIDTH, ROW_HEIGHT, image_name=ACTION_EDIT_IMAGE, skins_dir=skins_dir)

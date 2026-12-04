@@ -619,12 +619,17 @@ TEST (wavetable_file_factory_pack_preset_refs_and_decode_timing)
     const std::string mtext ((std::istreambuf_iterator<char> (mf)), std::istreambuf_iterator<char>());
     ContentPackInfo info;
     CHECK (parseContentPackManifest (mtext.data(), mtext.size(), info));
-    CHECK_EQ (info.files.size(), static_cast<size_t> (72));
+    // the manifest lists exactly the FLAC files of the pack directory (the count comes from the content: the pack is not a fixed number of files)
+    size_t flacFilesOnDisk = 0;
+    for (const auto& it : fs::recursive_directory_iterator (packDir))
+        if (it.is_regular_file() && it.path().extension() == ".flac")
+            ++flacFilesOnDisk;
+    CHECK (flacFilesOnDisk > 0);
+    CHECK_EQ (info.files.size(), flacFilesOnDisk);
 
     DirectoryContentStore store (SYNTHYBOY_TEST_CONTENT_STORE);
-    double total64Us = 0.0, min64Us = 1e12, max64Us = 0.0;
-    int count64 = 0;
-    std::vector<uint8_t> sample64Bytes;
+    double total256Us = 0.0, min256Us = 1e12, max256Us = 0.0;
+    int count256 = 0;
 
     for (const auto& entry : info.files)
     {
@@ -640,18 +645,17 @@ TEST (wavetable_file_factory_pack_preset_refs_and_decode_timing)
         const WavetableParse pf = parseWavetableWav (flacBytes.data(), flacBytes.size());
         const auto t1 = std::chrono::steady_clock::now();
         CHECK (pf.ok);
-        CHECK (pf.data.frames >= 1 && pf.data.frames <= 64);
+        // the pack is 256 frames since 6e51c8481 (owner 2026-11-29: the 56 recipes and the 14 new sweeps), the 16 legacy tables keep their own size; the limit is the engine's kMaxWavetableFileFrames
+        CHECK (pf.data.frames >= 1 && pf.data.frames <= kMaxWavetableFileFrames);
         CHECK_EQ (pf.data.samples.size(), static_cast<size_t> (pf.data.frames) * 2048u);
 
-        if (pf.data.frames == 64)
+        if (pf.data.frames == 256)
         {
             const double us = std::chrono::duration<double, std::micro> (t1 - t0).count();
-            total64Us += us;
-            min64Us = std::min (min64Us, us);
-            max64Us = std::max (max64Us, us);
-            ++count64;
-            if (sample64Bytes.empty())
-                sample64Bytes = flacBytes;
+            total256Us += us;
+            min256Us = std::min (min256Us, us);
+            max256Us = std::max (max256Us, us);
+            ++count256;
         }
 
         // Requesting legacy .wav path via DirectoryContentStore rebuilds canonical WAV and matches FLAC decode bit-for-bit
@@ -667,32 +671,11 @@ TEST (wavetable_file_factory_pack_preset_refs_and_decode_timing)
             CHECK (pw.data.samples == pf.data.samples);
         }
     }
-    CHECK (count64 > 0);
+    CHECK (count256 > 0);
 
-    // Measure 256-frame FLAC decode time on Mac (encode 4x 64-frame table as 256 frames of 2048 samples)
-    FlacInfo fi64;
-    std::vector<int64_t> pcm64;
-    CHECK (decodeFlacPcm (sample64Bytes.data(), sample64Bytes.size(), 256u * 2048u, fi64, pcm64));
-    std::vector<int16_t> pcm256;
-    pcm256.reserve (256u * 2048u);
-    for (int rep = 0; rep < 4; ++rep)
-        for (int64_t s : pcm64)
-            pcm256.push_back (static_cast<int16_t> (s));
-    const auto flac256 = makeFlac16 (pcm256, 1, 44100, 2048, 1);
-    double sum256Us = 0.0;
-    constexpr int kReps256 = 5;
-    for (int r = 0; r < kReps256; ++r)
-    {
-        const auto t0 = std::chrono::steady_clock::now();
-        const WavetableParse p256 = parseWavetableWav (flac256.data(), flac256.size());
-        const auto t1 = std::chrono::steady_clock::now();
-        CHECK (p256.ok && p256.data.frames == 256);
-        sum256Us += std::chrono::duration<double, std::micro> (t1 - t0).count();
-    }
-    std::printf ("  Mac FLAC decode time (64f, %d tables): avg %.1f us (%.2f ms), min %.1f us, max %.1f us\n",
-                 count64, total64Us / count64, (total64Us / count64) / 1000.0, min64Us, max64Us);
-    std::printf ("  Mac FLAC decode time (256f, avg of %d): %.1f us (%.2f ms)\n",
-                 kReps256, sum256Us / kReps256, (sum256Us / kReps256) / 1000.0);
+    // The FLAC decode time of the real 256-frame factory tables on this host (printed, not bounded: a bound needs a device measurement)
+    std::printf ("  Mac FLAC decode time (256f, %d tables): avg %.1f us (%.2f ms), min %.1f us, max %.1f us\n",
+                 count256, total256Us / count256, (total256Us / count256) / 1000.0, min256Us, max256Us);
 
     // Every wavetable reference in content/presets/*/*.sbpreset (.wav + WAV SHA-256) must resolve and match!
     int presetWtRefs = 0;

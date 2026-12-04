@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 #include "xl-commit-shim.h"
+#include "view_marker_pairs.h"   // shim_marker_pairs / shim_marker_centers: the table the shim reads
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -168,9 +169,11 @@ static void fake_paint_marker(int rotation, int ui_x, int ui_y, uint32_t rgb) {
     }
 }
 
-static void fake_set_page_markers(int rotation, uint32_t c_left, uint32_t c_right) {
-    fake_paint_marker(rotation, 36, 137, c_left);
-    fake_paint_marker(rotation, 1244, 137, c_right);
+// Paints the two marker colours where the shim reads page `page` (shim_marker_centers, the one table of the shim).
+static void fake_set_page_markers(int rotation, int page, uint32_t c_left, uint32_t c_right) {
+    const int *c = shim_marker_centers[page];
+    fake_paint_marker(rotation, c[0], c[1], c_left);
+    fake_paint_marker(rotation, c[2], c[3], c_right);
 }
 
 drmModeAtomicReqPtr fake_drmModeAtomicAlloc(void) {
@@ -1235,7 +1238,7 @@ static void test_guard_mismatch_merges_plane_off(void) {
     layer_block_publish(&block, &pub);
 
     // Host buffer contains markers for Macros (view 1: left 0x6b3a2c, right 0x3a6b64)
-    fake_set_page_markers(270, 0x6b3a2c, 0x3a6b64);
+    fake_set_page_markers(270, 0, 0x6b3a2c, 0x3a6b64);
 
     int fd = 10;
     drmModeAtomicReqPtr req = drmModeAtomicAlloc();
@@ -1272,7 +1275,8 @@ static void test_guard_mismatch_merges_plane_off(void) {
     printf("test_guard_mismatch_merges_plane_off PASSED\n");
 }
 
-static void test_guard_match_commit_untouched(int page, int y, uint32_t left, uint32_t right) {
+static void test_guard_match_commit_untouched(int page) {
+    const uint32_t left = shim_marker_pairs[page][0], right = shim_marker_pairs[page][1];
     printf("Running test_guard_match_commit_untouched...\n");
     fake_reset();
     shim_test_reset();
@@ -1289,8 +1293,7 @@ static void test_guard_match_commit_untouched(int page, int y, uint32_t left, ui
     pub.rotation = 270;
     layer_block_publish(&block, &pub);
 
-    fake_paint_marker(270, 36, y, left);
-    fake_paint_marker(270, 1244, y, right);
+    fake_set_page_markers(270, page, left, right);
 
     int fd = 10;
     drmModeAtomicReqPtr req = drmModeAtomicAlloc();
@@ -1337,7 +1340,7 @@ static void test_guard_unknown_page_merges_plane_off(void) {
     layer_block_publish(&block, &pub);
 
     // Host buffer contains unknown colours (not matching any known view)
-    fake_set_page_markers(270, 0x112233, 0x445566);
+    fake_set_page_markers(270, 0, 0x112233, 0x445566);
 
     int fd = 10;
     drmModeAtomicReqPtr req = drmModeAtomicAlloc();
@@ -1381,7 +1384,7 @@ static void test_guard_buffer_cached_and_dropped_on_rmfb(void) {
     pub.expected_marker_r = 0x3a7264;
     pub.rotation = 270;
     layer_block_publish(&block, &pub);
-    fake_set_page_markers(270, 0x723a2c, 0x3a7264);
+    fake_set_page_markers(270, 0, 0x723a2c, 0x3a7264);
 
     int fd = 10;
     drmModeAtomicReqPtr req = drmModeAtomicAlloc();
@@ -1440,7 +1443,7 @@ static void test_guard_nonblock_handling(void) {
     layer_block_publish(&block, &pub);
 
     // Mismatch markers in host buffer
-    fake_set_page_markers(270, 0x6b3a2c, 0x3a6b64);
+    fake_set_page_markers(270, 0, 0x6b3a2c, 0x3a6b64);
 
     int fd = 10;
     drmModeAtomicReqPtr req = drmModeAtomicAlloc();
@@ -1530,7 +1533,7 @@ static void test_guard_discovery_picks_plane_from_block_and_k61(void) {
     layer_block_publish(&block, &pub);
 
     // Mismatch markers in host buffer
-    fake_set_page_markers(90, 0x6b3a2c, 0x3a6b64);
+    fake_set_page_markers(90, 0, 0x6b3a2c, 0x3a6b64);
 
     int fd = 10;
     drmModeAtomicReqPtr req = drmModeAtomicAlloc();
@@ -1586,7 +1589,7 @@ static void test_guard_before_publish_ordering(void) {
 
     // Scenario 1: Host commit arrives BEFORE host's own page flip finished (host buffer still has old page 0 markers).
     // In this intermediate window, the host frame has stale markers vs new published page.
-    fake_set_page_markers(270, 0x723a2c, 0x3a7264); // old markers
+    fake_set_page_markers(270, 0, 0x723a2c, 0x3a7264); // old markers
     int fd = 10;
     drmModeAtomicReqPtr req1 = drmModeAtomicAlloc();
     add_host_frame_props(req1, 34, 82, 15);
@@ -1604,7 +1607,7 @@ static void test_guard_before_publish_ordering(void) {
 
     // Scenario 2: Host flips to new page 1 (buffer has page 1 markers).
     // Because helper already published page 1, the new host commit sees matching markers!
-    fake_set_page_markers(270, 0x6b3a2c, 0x3a6b64); // new markers
+    fake_set_page_markers(270, 1, 0x6b3a2c, 0x3a6b64); // new markers
     drmModeAtomicReqPtr req2 = drmModeAtomicAlloc();
     add_host_frame_props(req2, 34, 82, 15);
     ret = drmModeAtomicCommit(fd, req2, DRM_MODE_PAGE_FLIP_EVENT, (void *)0x222);
@@ -1639,8 +1642,9 @@ int main(void) {
     test_item_list_logged_on_count_change();
     test_stage2_off_frees_buffer();
     test_guard_mismatch_merges_plane_off();
-    test_guard_match_commit_untouched(0, 137, 0x723a2c, 0x3a7264); // Play
-    test_guard_match_commit_untouched(8, 114, 0x1e3a2c, 0x3a1e64); // LFO
+    test_guard_match_commit_untouched(0);    // play1
+    test_guard_match_commit_untouched(13);   // lfo1
+    test_guard_match_commit_untouched(2);    // osca: its markers lie low on the page
     test_guard_unknown_page_merges_plane_off();
     test_guard_buffer_cached_and_dropped_on_rmfb();
     test_guard_nonblock_handling();

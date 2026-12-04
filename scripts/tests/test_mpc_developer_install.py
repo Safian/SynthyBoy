@@ -82,7 +82,7 @@ class TestMpcDeveloperInstall(unittest.TestCase):
 
     def make_package(self, arch=None):
         files = {
-            "Plugin Skins/browser_images/soundsmode.png": b"tile",
+            "Plugin Skins/corrupt_probe.png": b"tile",   # the 4 bytes that CORRUPT_SKIN flips in the archive (the other skin files are the committed skin/)
             "plugin.json": b'{"manufacturer":"Safian","name":"SynthyBoy","uid":"SfSB"}',
             "version.xml": b"<version><uiversion>0.1.0.0</uiversion></version>",
         }
@@ -99,11 +99,13 @@ class TestMpcDeveloperInstall(unittest.TestCase):
             })
         for name, contents in files.items():
             self.write(self.package, name, contents)
-        from mpc_skin_fixture import write_native_skin_stub
+            if name.startswith("VST/synthyboy-overlay-gpu-"):
+                (self.package / name).chmod(0o755)   # install-mpc-package.sh requires the GPU helper to be executable (line 59)
+        from mpc_skin_fixture import write_native_skin
         skins = self.package / "Plugin Skins"
-        write_native_skin_stub(skins)
+        write_native_skin(skins)
         files.update({str(p.relative_to(self.package)): p.read_bytes()
-                      for p in skins.glob("*") if p.is_file()})
+                      for p in skins.rglob("*") if p.is_file()})   # the whole skin, browser_images/ included
         return files
 
     def assert_files(self, directory, files):

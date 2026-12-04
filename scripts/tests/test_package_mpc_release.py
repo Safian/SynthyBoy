@@ -13,7 +13,7 @@ import unittest
 import zipfile
 from pathlib import Path
 
-from mpc_skin_fixture import write_native_skin_stub
+from mpc_skin_fixture import write_native_skin
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 SCRIPT = ROOT / "scripts" / "package-mpc-release.py"
@@ -70,7 +70,7 @@ class TestPackageMpcRelease(unittest.TestCase):
 
         skins_dir = folder / "Plugin Skins"
         skins_dir.mkdir(parents=True, exist_ok=True)
-        write_native_skin_stub(skins_dir)
+        write_native_skin(skins_dir)
 
         presets_dir = folder / "Content" / "presets"
         presets_dir.mkdir(parents=True, exist_ok=True)

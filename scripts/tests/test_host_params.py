@@ -18,7 +18,7 @@ def skin_text():
 
 class TestHostParams(unittest.TestCase):
     def test_base_is_the_asserted_native_ui_base(self):
-        static_assert = re.search(r"static_assert \(nativeUiBase\(\) == (\d+)", (REPO_ROOT / "shell-mpc/synthyboy_mpc.cpp").read_text(encoding="utf-8"))
+        static_assert = re.search(r"static_assert \((?:PluginInstance::)?nativeUiBase\(\) == (\d+)", (REPO_ROOT / "shell-mpc/synthyboy_mpc.cpp").read_text(encoding="utf-8"))
         self.assertEqual(host_params.native_ui_base(), int(static_assert.group(1)))
 
     def test_text_edit_handles_equal_the_skin(self):

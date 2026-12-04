@@ -211,10 +211,14 @@ TEST (engine_live_fx_type_change_wakes_the_builder)
     CHECK (controlSame);
 }
 
-// The wake-up flag is the lock-free 3-state word (plus a semaphore handle on the Mac and Windows): no std::mutex / std::condition_variable (120 bytes on libc++), so it is small and notify () never takes a lock.
+// The wake-up flag is the lock-free 3-state word (plus a semaphore handle on the Mac and Windows): no std::mutex / std::condition_variable, so notify () never takes a lock. Its size is the cache
+// line the word asks for (alignas(64), 7b60bb1fa: no false sharing with the audio thread's buffers) and, where there is a semaphore handle, one more line that the alignment pads the object to.
 TEST (wake_signal_is_small_and_lock_free)
 {
-    CHECK (sizeof (own::WakeSignal) <= 16);
+    CHECK_EQ (alignof (own::WakeSignal), static_cast<size_t> (64));
+    CHECK_EQ (sizeof (own::WakeSignal) % alignof (own::WakeSignal), static_cast<size_t> (0));
+    CHECK (sizeof (own::WakeSignal) <= 2 * alignof (own::WakeSignal));
+    CHECK (std::atomic<uint32_t>::is_always_lock_free);
 }
 
 // Four producers notify at once while one consumer waits: every item published is seen (no lost wake-up), and the signal is destroyed cleanly afterwards.

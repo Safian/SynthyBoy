@@ -29,6 +29,10 @@ FIXTURES_DIR = Path(__file__).resolve().parent / "fixtures"
 DEC_PY = FIXTURES_DIR / "dec_juce_state.py"
 
 
+# The program count of the host-saved example files (prev_Acid_Saw_Reso.xpl, zz-sbtest-program.xpl): the MPC wrote them with its list of 113 programs then; a recorded fact of those files.
+EXAMPLE_PROGRAMS = 113
+
+
 def get_example_path(filename: str) -> Path:
     """The files the device wrote, recorded in the test fixtures (the tests do not depend on anything outside the repository)."""
     fixture_path = FIXTURES_DIR / filename
@@ -94,7 +98,7 @@ class TestBankHeader(unittest.TestCase):
             self.assertEqual(hdr["version"], 1, "format version must be 1")
             self.assertEqual(hdr["fx_id"], b"SfSB", "fxID must be 'SfSB'")
             self.assertEqual(hdr["fx_version"], 1000, "fxVersion must be 1000")
-            self.assertEqual(hdr["num_programs"], 113, "numPrograms must be 113")
+            self.assertEqual(hdr["num_programs"], EXAMPLE_PROGRAMS, "numPrograms is the one of the host-saved file")
             self.assertEqual(hdr["current_program"], 0, "currentProgram is 0")
             self.assertEqual(hdr["future"], b"\x00" * 124, "future padding must be 124 zero bytes")
             self.assertEqual(hdr["chunk_size"], expected_chunk_size, "chunkSize must match chunk length")
@@ -257,7 +261,7 @@ class TestPresetGenerationWithHelperOrFixtures(unittest.TestCase):
         self.assertEqual(res.returncode, 0, res.stderr)
         self.assertIn("Check: OK", res.stdout)
         self.assertIn("Preset Name: Acid Saw Reso", res.stdout)
-        self.assertIn("numPrograms:    113", res.stdout)
+        self.assertIn("numPrograms:    %d" % EXAMPLE_PROGRAMS, res.stdout)
 
     def test_all_factory_presets_with_helper_or_fixtures(self):
         # Look for built native helper and plugin module
@@ -354,7 +358,7 @@ class TestPresetGenerationWithHelperOrFixtures(unittest.TestCase):
 
     def test_create_xpl_derives_137_programs_by_default(self):
         tmpl = gen_mpc_xpl.parse_xpl(get_example_path("prev_Acid_Saw_Reso.xpl").read_text(encoding="utf-8"))
-        self.assertEqual(tmpl["header"]["num_programs"], 113)  # template has old 113
+        self.assertEqual(tmpl["header"]["num_programs"], EXAMPLE_PROGRAMS)  # the template is a host-saved file with its own count
         chunk = (FIXTURES_DIR / "acid_saw_reso.chunk").read_bytes()
         name = "Acid Saw Reso"
         # Without num_programs override, it derives the factory preset count + 1 (Init)

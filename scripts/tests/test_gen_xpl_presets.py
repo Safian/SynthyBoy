@@ -27,6 +27,10 @@ gen = load("gen_xpl_presets", "gen-xpl-presets.py")
 fmt = gen.gen_mpc_xpl
 
 
+# The program count of the observed file: the MPC XL's own list had 113 programs when it saved OBSERVED (a recorded fact of that file, not the factory count, which is FACTORY_PRESET_COUNT).
+OBSERVED_PROGRAMS = 113
+
+
 class TestObservedFile(unittest.TestCase):
     def setUp(self):
         self.text = OBSERVED.read_bytes().decode("utf-8")
@@ -41,13 +45,13 @@ class TestObservedFile(unittest.TestCase):
         self.assertTrue(self.state.startswith("50353."))
         h = fmt.parse_bank_header(self.decoded[:160])
         self.assertEqual((h["chunk_magic"], h["fx_magic"], h["fx_id"]), (b"CcnK", b"FBCh", b"SfSB"))
-        self.assertEqual((h["version"], h["fx_version"], h["num_programs"], h["current_program"], h["byte_size"]), (1, 1000, 113, 0, 0))
+        self.assertEqual((h["version"], h["fx_version"], h["num_programs"], h["current_program"], h["byte_size"]), (1, 1000, OBSERVED_PROGRAMS, 0, 0))
         self.assertEqual(h["chunk_size"], len(self.decoded) - 160)
         chunk = json.loads(self.decoded[160:])
         self.assertEqual((chunk["mpcProgram"], chunk["mpcProgramName"]), (20, "Space Wobble Bass"))
 
     def test_header_is_rebuilt_exactly(self):
-        self.assertEqual(fmt.build_bank_header(chunk_size=len(self.decoded) - 160, num_programs=113, fx_version=1000), self.decoded[:160])   # the observed file is from the 113 program list
+        self.assertEqual(fmt.build_bank_header(chunk_size=len(self.decoded) - 160, num_programs=OBSERVED_PROGRAMS, fx_version=1000), self.decoded[:160])   # the observed file is from the 113 program list
 
     def test_whole_file_is_reproduced_except_preset_name_mark_and_times(self):
         parsed = fmt.parse_xpl(self.text)

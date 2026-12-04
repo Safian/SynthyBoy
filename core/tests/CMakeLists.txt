@@ -409,10 +409,3 @@ foreach(slow_test synthyboy_test_own_lib_quantize_levels synthyboy_test_rt synth
         set_property(TEST ${slow_test} APPEND PROPERTY LABELS slow)
     endif()
 endforeach()
-
-# Fail on develop today, in a serial run too (found by the T-240 phase 2 run of the quick set, 2026-12-04, Apple arm64; TODO.md T-274): label known_failing, out of the quick set until fixed.
-foreach(failing_test synthyboy_test_own_profile synthyboy_test_wavetable_file synthyboy_test_own_convolve_bypass synthyboy_test_own_helper_thread)
-    if(TEST ${failing_test})
-        set_property(TEST ${failing_test} APPEND PROPERTY LABELS known_failing)
-    endif()
-endforeach()

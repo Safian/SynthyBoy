@@ -58,12 +58,11 @@ Checks that exist but no gate starts, run them by hand when their area changes (
 
 - `scripts/xl-ui-test/test_*.py`, helpers of the device runner, no device needed: `cd scripts/xl-ui-test && python3 -m unittest discover -s . -p 'test_*.py'` (34 tests).
 - `.agents/skills/mpc-open-screen/test_mpc_screen.py`, `mpc-screen.py` against a fake device: `cd .agents/skills/mpc-open-screen && python3 -m unittest test_mpc_screen` (25 tests).
-- `tools/xl-commit-shim/test_shim_host.c`, recipe in `tools/xl-commit-shim/README.md`: fails today (TODO.md T-248).
 - `shell-mpc/overlay/tests/compute_bench.cpp`: a benchmark of one filter curve, run on a device; not a test.
 - `shell-mpc/tests/run_arm_denormal_check.sh --cross-check`: the static ARM32 and AArch64 binaries of the denormal check (the native run is in `accept.sh`).
 - `tools/param-audit/synthyboy_param_audit` (the scan of every key, writes `keys.jsonl`, exit code always 0, no verdict script: TODO.md T-249). The audit test is `param_semantics`.
 - A shell host test outside `accept.sh`: `cmake -S . -B build-shell -G Ninja -DSYNTHYBOY_BUILD_TESTS=ON -DSYNTHYBOY_BUILD_MPC_SHELL=ON -DMPC_SDK_DIR=$MPC_SDK && cmake --build build-shell -j4 && ctest --test-dir build-shell -LE 'slow|known_failing' -R _host`
-  (the shell host tests are built by `all` there; `choice_list_host` has the label `known_failing`, T-229).
+  (the shell host tests are built by `all` there).
 - After a preset is edited, `content/presets/contentpack.json` and `content/presets/index.json` are edited with it and committed together (no generator: `python3 tools/contentpack/contentpack.py manifest --dir content/presets` rewrites the manifest from the directory, `index.json` is edited directly); `ctest -R factory_pack_verifies` and `preset_index_host` fail otherwise.
 
 ## Compiled content publication
@@ -185,7 +184,7 @@ Tests of 2 s or more (seconds; "alone, full" is the time of the coverage as it w
 
 ### Tests that fail on this machine (not caused by the load, not changed by the split)
 
-- `synthyboy_test_release_scripts`: see TODO.md T-230 and T-231.
+- `synthyboy_test_release_scripts`: see TODO.md T-230 (skin_sync) and T-281 (native_play_smooth), the two entries that still carry `known_failing`.
 - `synthyboy_test_fxopt_reverb_vintage` fails 3 of 3 runs alone on this VM: `vintage cpu ratio live / reference 0.875 .. 0.880 (model 0.65 ARM, 0.72 x86; limit 0.85)`.
   It is not a flaky test on this machine but a ratio the Xeon does not reach; the limit was not touched. It passed in the owner's runs on other x86 machines.
 

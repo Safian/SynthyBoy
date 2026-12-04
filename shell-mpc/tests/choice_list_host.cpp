@@ -69,6 +69,7 @@ int main()
                && cl::slotParameter (126) == 4008 && cl::slotParameter (129) == 4011
                && cl::slotParameter (162) == 4044,
                "slotParameter keeps 3872..3984 and appends tail 3995..4044 after liststate");
+        // the numbers are the skin's own handles (the skin skill, "Lists": Parameter 3871 .. 4063, the engine tail from 4083): the skin binds them literally, so they are the contract
         check (nu::kChoiceListOpen == 3871 - 2687 && nu::kChoiceList == 3872 - 2687
                && nu::kListState == 3985 - 2687 && nu::kChoiceListTail == 3995 - 2687
                && nu::kListCurrent == 4045 - 2687 && nu::kListMore == 4052 - 2687 && nu::kModBoardMore == 4056 - 2687 && nu::kListLate == 4062 - 2687 && nu::kCount == 4083 - 2687
@@ -111,7 +112,7 @@ int main()
                    "rows 8 and 9: choice 4056, 4057, gates 4058, 4059; row 10: choice 4060, gate 4061; rows 1..7 stay");
             check (nu::liststate::currentBit (9) == nu::liststate::kLateBits && nu::liststate::arrowBit (9) == nu::liststate::kLateBits + 1
                    && nu::listFlagBit (nu::kListLate) == nu::liststate::currentBit (9) && nu::listFlagBit (nu::kListLate + 1) == nu::liststate::arrowBit (9)
-                   && nu::isListLateOffset (nu::kListLate) && nu::isListLateOffset (nu::kCount - 1) && ! nu::isListLateOffset (nu::kCount)
+                   && nu::isListLateOffset (nu::kListLate) && nu::isListLateOffset (nu::kListLate + 1) && ! nu::isListLateOffset (nu::kListLate + 2)
                    && nu::modboard::rowsPerPage (false) == 10 && nu::modboard::rowsPerPage (true) == 9 && nu::modboard::firstItemRow (true) == 1,
                    "row 10: current flag Parameter 4062, arrow flag 4063; ten item rows on a flat page, nine below the back arrow row");
         }
