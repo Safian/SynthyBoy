@@ -47,32 +47,3 @@ Hordozható terjesztéskor a komponens saját modulja és `img/` mappája mellé
 ### Natív Selector és ikongomb
 
 A natív komponensek forrása az [inMusic MPC Plugin Builder SDK UI-referenciája](https://github.com/inmusic-software/mpc-plugin-builder-sdk/blob/main/docs/ui-reference.md). A SynthyBoy Selector paraméterei: opcionális ikon, a fő értéket adó title és opcionális második felirat (name). A lefelé mutató nyíl beépített. Az egysoros felület 48 px, a kétsoros 56 px magas, és a rendelkezésre álló cellában függőlegesen középre kerül. A Power ikon gombfelülete 48 px magas a meglévő 64 × 56 px-es érintési cellában; a galéria képaláírása a cellán kívül található.
-
-#### Címkézett Selector összetett gyártó (Titled Selector Factory)
-
-A [`components/native/selector/selector.py`](../../components/native/selector/selector.py) modulban elérhető `build_titled_selector` (alias: `titled_selector_definition`) egy felső feliratcímkét és egy natív választómenüt foglal egybe.
-
-- **Hordozható függőségek:** [`components/native/selector/selector.py`](../../components/native/selector/selector.py), [`components/style.py`](../../components/style.py), [`components/colors.json`](../../components/colors.json), [`components/sizes.json`](../../components/sizes.json).
-- **Méretszerződés:** Alapértelmezett méret a stílustokenekből származtatott `TITLED_SELECTOR_SIZE = (control.width, height.high + active_text.default.height) = (202, 80)`. A fogadó képernyő (pl. Voice LFO MODE) átadhat egyedi méretet is (pl. `368 × 80 px`).
-- **Érvényesítés:**
-  - Külső méretek (`width > 0`, `total_height > 0`) és címkemagasság (`title_height > 0`) szigorúan pozitívak.
-  - A belső választómagasság legalább `height.high` (56 px), és a címkével együtt nem haladja meg a teljes magasságot.
-  - Csak `Absolute` elhelyezés támogatott: arányos (`Proportional`) bounds esetén a factory explicit `ValueError`-t dob a hibás vizuális fedés elkerülésére.
-- **Állapotkötés:**
-  - A külső feliratot a `caption_handle` (alapértelmezés: `"Caption"`) vezérli, vagy explicit `title_text` esetén fix szöveg.
-  - A belső értéket a `title` handle vezérli (alapértelmezés: `"Data"`).
-  - A választható listák a host `MenuOverlay` felugró rétegén (`nativeListOverlay`, `Show Overlay`), a plugin által hajtott saját sorokkal nyílnak ([AGENTS.md](../../.agents/skills/synthyboy-skin-lists-ui/SKILL.md#lists-owner-2026-11-28-popup-decision-2026-11-29)).
-
-```python
-from components.native.selector.selector import build_titled_selector
-
-# Címkézett választó regisztrációja a skinben
-choice_def = build_titled_selector(
-    None,
-    popup="fx editor choice menu",
-    slot=(368, 80),
-    skins_dir=skins_folder,
-    caption_handle="Caption",
-    play_face=True,
-)
-```
