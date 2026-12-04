@@ -26,3 +26,10 @@ Ez a szabály a teljes `components/` könyvtárra és minden alkönyvtárára é
 ## A natív UI paraméterszámai: `components/native/host_params/host_params.py` (owner, 2026-11-30)
 
 - A skin `Parameter N` kezelője egy natív UI paraméternél `hostmap::kLegacyNativeUiBase + nativeui::<offset>` (`shell-mpc/host_param_map.h`, `shell-mpc/native_ui_params.h`). Komponens ezt a számot soha nem másolja be: `host_params.parameter("kTextEditKey")` (vagy `parameters(...)`, `offset(...)`) a fejléceket egy kis próbaprogramba fordítja (`c++`, mint a `scripts/skin-param-extra.cpp`), így a hostindex-tömörítés után is a fejlécek az egyetlen forrás.
+
+## Paraméter-típus -> UI-kit megfeleltetés (owner, 2026-12-04)
+
+- **`int` / numerikus érték (egész vagy folytonos szám):** SOHA nem dropdown (`selector_face` nyíllal TILOS). Megengedett UI-kit komponensek: **numerikus értékmező** (`name_value_box` / stepper, nyíl nélkül) vagy **poti** (`dial`).
+- **`list` / választó (`enum` / diszkrét opciólista):** **dropdown** (`selector_face` nyíllal -> `nativeListOverlay`), vagy **poti** (`dial`), vagy 2–4 rövid opciónál **rádió-gombcsoport** (`choice_grid`).
+- **`bool` / kapcsoló:** **toggle gomb** (`active_text` / power / pill).
+- **`string` / szerkeszthető szöveg:** **natív billentyűzet** (`native keyboard overlay` / `ng/kbd`).
