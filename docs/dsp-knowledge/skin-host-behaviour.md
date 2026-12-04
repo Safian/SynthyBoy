@@ -193,3 +193,38 @@ Evidence: `.hw-local/mpc-knowledge/device-observed/lists-key61-20261128/README.m
 - Consequence: the host's modal `MenuOverlay` absorbs data-wheel and dial-push events for its own (0-item for external VST2) internal menu and never routes them to custom plugin rows or to `Parameter 3871`. Fabric-style data-wheel + push navigation is therefore not possible inside a host `MenuOverlay` popup on MPC OS 3.10.1.12; it would require a non-`MenuOverlay` (in-page or GPU-drawn) list.
 
 
+
+## Program change: what refreshes the preset name (Key 61, expert research 2026-12-04, T-219)
+
+Evidence labels as in [README.md](README.md): `measured:` our device data, `source:` an opened source, `HYPOTHESIS:` unproven. Hardware: MPC Key 61, MPC OS 3.10.1.12. SDK commit used for the source claims: the active `ext/mpc-sdk` and the knowledge copy `sources/runtime-sdk-docs` (`docs/host-contract.md:58`).
+
+### What the plugin does and why
+
+- measured: after `effSetProgram` the plugin is done in 4.7..5.8 ms and the next audio block plays the new state; the host then needs `audioMasterUpdateDisplay`: 28692 calls (27390 parameter name / label / display / properties, the rest program names) in 6512 ms, 42 ms of them inside the plugin (`measurements.csv` m-120). In two logged refreshes the burst split in two (10335 calls in 100 ms, then 18811 calls in 5915 ms, a pause over 500 ms between): the time is the host's own work, not the plugin's answers.
+- measured: the host calls `effGetProgram` (op 3) immediately before every `effSetProgram` (8 of 8 lines `sinceLastHostCall ... dispatch=0ms op=3`, branch `t219-preset-change-timing` `cac33745`, dev log). What it calls AFTER `effSetProgram` is not logged (the burst counter starts at our `audioMasterUpdateDisplay`): open.
+- measured (Key 61, 2026-11-16, recorded in `docs/MPC.md` at commit `05a1a65ce`, section "Q proxies"): `audioMasterUpdateDisplay` makes the host read the Q proxy names / texts again AND "makes the host read the program name again, and the host then shows the name exactly as the plugin reports it"; the "*" the host puts after the preset name of a loaded project disappeared after the first call. `audioMasterIOChanged` alone changed nothing (stale names).
+- Why the call is on the program-change path (`shell-mpc/synthyboy_mpc.cpp`): a synchronous `audioMasterUpdateDisplay` in `effSetProgram` existed from the first import (`27e711cc5`); `cd7135458` (2026-11-29) deferred it onto `programNameRefreshDue` -> `requestProxyNames` + `pageSwitchNamesPending` so rapid preset stepping does not stall the host (that commit also gave the 2500 ms trailing-edge wait to program changes, by reusing the page-switch queue). No comment or commit message names the program name, the Q names or the values as THE reason for the call on a program change; the code comment on `programNameRefreshDue` (`:273`) names only the program name ("the host drops its own `*` when it is told to read the program name again"). Other triggers of the same flag: a chunk restore (`:5773`) and the edges of a native list (`choiceListPoll`, T-005 patch 0011: the host's own button write puts the host's `*` after the name; the plugin shows no modified mark by design, 2026-11-19).
+- The Q proxy names that depend on a preset (macro names) have their own trigger: `applyState` sets `macroNamesDue` when the names differ, so a refresh for them is not needed on every program change. Whether any host-visible VALUE (not name) needs the call after a program change is not recorded anywhere; values the skin shows are reported by `audioMasterAutomate` from the display thread (measured, `mpc-display.md`, "The 16 Q values continue to be reported immediately via `audioMasterAutomate`").
+- A call at once does not give a fast name: the host main thread is busy for the 6.5 s of the burst, so the settle wait (2.5 s) is only part of the 9 s. HYPOTHESIS: the name is painted when the burst ends (the name shows about 9 s after the change = 2.5 s + 6.5 s; whether it shows at the start of the burst is not observed).
+
+### Lighter notifications: status
+
+| Notification | What the host does | Status |
+|---|---|---|
+| `audioMasterAutomate` on one parameter | Takes the value; the skin widgets bound to that handle follow (our native UI is built on it, 16 Q values reported at once) | measured for values; for the program name: HYPOTHESIS that it does nothing |
+| `audioMasterBeginEdit` / `EndEdit` | Brackets a gesture (we use them for the content undo handle and Q writes) | no source says it touches names; HYPOTHESIS: no effect on the program name |
+| `audioMasterIOChanged` | The SDK host simulator re-reads `initialDelay`; on the Key 61 names stayed stale | measured: no name refresh (2026-11-16); it may make the host re-initialise the plugin (HYPOTHESIS, not tried) |
+| `audioMasterNeedIdle` | Deprecated; the SDK simulator answers 0 to everything it does not list | no evidence either way; do not use |
+| value of a skin-bound parameter changes | The host asks `effGetParamDisplay` for that parameter | source: community device report (Force, 2026-09-24, `docs-community/open-mpc/docs/NOTES.md` "Dynamic text in skins"): a counter that changes with no notification ticks live on a `Label` `Value`; later porting notes say to flip the value and call `audioMasterAutomate` (`SDK-PORTING.md:104,205`). Measured by us on the Key 61: text lines published as parameter display strings work (the Play text lines and the Targets title, photo `kbfix-composed.png` in the section "Gating a cell on a text line") |
+| `effSetProgramName` | Nothing documented: the host is never seen calling it (`native-text-entry.md`) | not a channel |
+
+- Parameter display strings reach 99 characters on the MPC (`SDK-PORTING.md:211`, community), so a preset name fits.
+
+### Where the name is shown
+
+- measured (screenshot `.hw-local/mpc-perf/k61-shots/level-ov40-k61-stock-33-preset-list.png`): the host's own track screen has a PLUGIN row and a PRESET row (`Init *`); the PRESET row opens the host's list of our VST2 programs. This is the host's own field, not a skin element. The Sounds browser builds its grid from the `Presets/` file names (above) and is not driven by `effGetProgramName`. The sources do not say how the host updates only its PRESET field; no lighter refresh for it is known. Which of these fields the owner watches in T-219 is not written down.
+
+### Recommendation and the one open measurement
+
+- Do not call `audioMasterUpdateDisplay` on an `effSetProgram` at all; keep it for chunk restores and page switches. Show the preset name additionally in our own skin as a Label bound to one text handle (display string = `currentProgramName`), reported with one `audioMasterAutomate` from the display thread (about one tick), which needs no metadata re-read. Risk: the host's own PRESET field may then keep the old name or show the host's `*` until the next refresh (the open question below); the two Q name sources are covered by `macroNamesDue`.
+- Open measurement (Key 61, one build): disable only the `programNameRefreshDue` store in `effSetProgram`; log every host call (opcode, timestamp, no parameter-info calls) for 3 s after each `effSetProgram`; read the PRESET field with a photo at +0.5 s and +3 s after a change from the host list. Settles: (a) whether the host reads `effGetProgramName` by itself after `effSetProgram` (the log), (b) whether the field then shows the new name without `audioMasterUpdateDisplay` (the photo). If (b) is no, only the skin Label (or a refresh once the user is idle) remains.
