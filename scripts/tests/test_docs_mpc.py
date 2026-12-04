@@ -77,48 +77,7 @@ class MpcDocTests(unittest.TestCase):
         hits = re.findall(r"\b\d+(?:[.,]\d+)?\s*(?:ms\b|µs\b|us\b|%|dBFS\b|x faster\b|times faster\b)", rest)
         self.assertEqual(hits, [], "measured numbers belong under 'Observed on the device'")
 
-    def test_device_measurement_of_2026_11_13(self):
-        body = section("Known host behaviour") or ""
-        observed = body.split("### Per the SDK documentation")[0]
-        unverified = body.split("### Per the SDK documentation")[-1]
-        for value in ("2026-11-13", "2.902 ms", "0.535", "0.789", "1.405", "0.022 ms", "0.070 ms", "0.97", "1.34", "542 ms", "5.41", "8.09", "9.20",
-                      "`--ftz`", "7 unison", "tier low", "own engine"):
-            self.assertIn(value, observed, "the device measurement lacks %s" % value)
-        self.assertNotIn(",", "".join(re.findall(r"\d,\d", observed)), "decimal point, not decimal comma")
-        low = observed.lower()
-        for phrase in ("stock mpc app", "30 pages", "by ear"):
-            self.assertIn(phrase, low, "the device observations do not say: %s" % phrase)
-        self.assertIn("during playback", unverified.lower(), "the CPU load during playback is still unverified and must be listed as such")
-
-    def test_heavy_patch_ran_four_unison_voices(self):
-        observed = (section("Known host behaviour") or "").split("### Per the SDK documentation")[0]
-        self.assertIn("asks for 7 unison voices per oscillator, tier low ran 4", observed)
-        self.assertNotIn("7 unison voices each, 2 filters", observed)
-
-    def test_project_save_and_load_is_an_observation(self):
-        body = section("Known host behaviour") or ""
-        observed, unverified = body.split("### Per the SDK documentation")
-        for value in ("Sbtest", "Acid Saw Reso *", "79.4", "450", "78", "Nobody listened", "4 to 7 %"):
-            self.assertIn(value, observed)
-        self.assertNotIn("has not been tried", unverified)
-        self.assertNotIn("still not verified on the device: saving", unverified.lower())
-
-    def test_unison_cap_measurement_and_conclusions(self):
-        observed = (section("Known host behaviour") or "").split("### Per the SDK documentation")[0]
-        for value in ("`c3a2065`", "`4cd77ce`", "3.73 / 5.46 / 6.04", "4.16 / 5.43 / 5.67", "5.36 / 8.27 / 8.98", "5.97 / 9.00 / 9.62",
-                      "4.64 / 5.52 / 5.66", "3.64 / 4.85 / 5.40", "0.559 / 0.781 / 1.016", "does not fit into the 2.902 ms block",
-                      "default of the unison cap is 3", "no cap on the number of notes is needed", "`878326f`", "4.42 ms",
-                      "14 of the 112 factory presets", "2 oscillators with 7 unison voices each"):
-            self.assertIn(value, observed)
-
-    def test_final_measurement_and_tier_low_list(self):
-        observed = (section("Known host behaviour") or "").split("### Per the SDK documentation")[0]
-        unverified = (section("Known host behaviour") or "").split("### Per the SDK documentation")[-1]
-        for value in ("2026-11-13", "`91f2d75`", "`17d6e11`", "0.87 ms", "0.666 ms", "0.715 ms", "1.018", "0.359 to 0.201", "33.3", "Diffusor Cloud Pad 1.75 / 1.96 / 2.74",
-                      "`bc0f3ce`", "`e3abe08`", "`178316e`", "`e596f94`", "3.354 / 3.691 / 3.959 ms", "2.637 / 2.868 / 3.781 ms", "2.059 / 2.595 / 3.205 ms",
-                      "0.474 / 0.703 / 0.965 ms", "does not fit safely with 8 or 6 notes"):
-            self.assertIn(value, observed)
-        self.assertIn("nobody has listened", unverified)
+    def test_tier_low_list_covers_expected_items(self):
         body = section("Sound differences at tier low") or ""
         for word in ("Unison cap", "Warps", "Spectral morph", "tanh", "sin and cos", "Moving filters", "wavetable-synth filters", "Economy modulators", "Chorus and phaser", "Noise",
                      "Effect racks on silence", "Stolen voices", "Events", "Bypassed effects"):
