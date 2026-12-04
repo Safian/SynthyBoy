@@ -7,7 +7,6 @@
 // skin (skin/*.json, Q-Links.json) binds `Parameter N` with N = the host index. internalToHost / hostToInternal translate at the VST boundary (the dispatcher, getParameter / setParameter and every
 // call of the host); a parameter that is not on the list has no host index and is never told to the host. The internal blocks, in order:
 //   kEngineHeadCount          : the engine parameters at their table positions (the 9 inert sub.* slots listed in kReusedSubSlots stand for osc4.* engine parameters)
-//   kLiveBase                 : "LFO n Cursor" (kLiveCount placeholders, always 0)
 //   kPadPressureBase          : Pad Pressure, Pad Pressure Amount
 //   kOverlayIndex             : Overlay Instance
 //   kPlayBase                 : Play selectors + Play proxies (play::kParams)
@@ -29,12 +28,9 @@ namespace synthyboy_mpc { namespace hostmap
 {
 
 constexpr int kEngineHeadCount = 2637;
-constexpr int kLiveCount = 4;            // 4 LFO cursors (placeholders: they read 0)
-constexpr int kLiveSteps = 32;           // the step size the host is told for them (1 / 32)
 constexpr int kPadPressureCount = 2;
 constexpr int kOverlayCount = 1;
-constexpr int kLiveBase = kEngineHeadCount;
-constexpr int kPadPressureBase = kLiveBase + kLiveCount;
+constexpr int kPadPressureBase = kEngineHeadCount;
 constexpr int kOverlayIndex = kPadPressureBase + kPadPressureCount;
 constexpr int kPlayBase = kOverlayIndex + kOverlayCount;
 constexpr int kQBase = kPlayBase + play::kParams;

@@ -116,7 +116,6 @@ int main()
         check (hm::internalToHost (-1) == -1 && hm::internalToHost (hm::kMaxInternal) == -1, "an internal id outside the table has no host index");
         // the parameters that are not on the list: an unused engine parameter, a dead native handle, a live cursor
         check (hm::engineToHost (engOf ("osc4.type")) == -1, "an engine parameter no skin or Q-Link binds is not on the host list");
-        check (hm::internalToHost (hm::kLiveBase) == -1, "the LFO cursors are not on the host list");
         check (hm::engineToHost (engOf ("master.volume")) == 0, "the first host parameter is Master Volume");
     }
 

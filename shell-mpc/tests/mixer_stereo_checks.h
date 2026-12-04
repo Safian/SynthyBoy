@@ -110,7 +110,7 @@ void testMixerStereoSignalAndReadonlyBridge()
 
     Rig rig;
     namespace ns = synthyboy_mpc::nativeui;
-    check (ns::kMixerStereoBase == 878 && ns::kMasterScaleInput == 938, "new stereo fields append after all existing native IDs");
+    check (ns::kMasterScaleInput == ns::kMixerStereoBase + ns::kMixerStereoFields * ns::kMixerStrips && ns::kMixerStereoBase > ns::kModBoardControl, "new stereo fields append after all existing native IDs");
     for (int strip = 0; strip < 10; ++strip)
     {
         const float fields[] { leftTap.stripPeakL[strip], leftTap.stripPeakR[strip], leftTap.stripHoldL[strip],

@@ -105,7 +105,7 @@ enum Field
     kFields
 };
 constexpr int kItems = 32;
-constexpr int kHandles = 130;
+constexpr int kHandles = 130;   // 30 fields, then the Data handles of the 32 FX rack list openers (choice_list_slots.h: kFxHeader + Rack + 4 * i)
 constexpr int choiceField (int index) noexcept { return Choice0 + index * 4; }
 static_assert (kFields <= kHandles);
 }
@@ -126,9 +126,7 @@ constexpr int kPlayOscHandles = 31;
 constexpr int kPlayLfoStandardSync = kPlayOsc + kPlayOscHandles;
 constexpr int kOscDetail = kPlayLfoStandardSync + 1;
 constexpr int kOscDetailHandles = 110;
-constexpr int kFxBandBase = kOscDetail + kOscDetailHandles;
-constexpr int kFxBandMode = kFxBandBase + fxheader::kItems;
-constexpr int kPzAction = kFxBandMode + 1;
+constexpr int kPzAction = kOscDetail + kOscDetailHandles;
 constexpr int kPzSource = kPzAction + 2;
 constexpr int kPzAvailability = kPzSource + 1;
 constexpr int kOscRootLoad = kPzAvailability + 1;
