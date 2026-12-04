@@ -31,6 +31,33 @@
   Run with `-fsanitize=float-cast-overflow` to catch a NaN converted to an integer
   exponent even when the numerical result happens to propagate NaN.
 
+## Which check runs when
+
+| moment | what runs | how it is started | by whom |
+|---|---|---|---|
+| on change (development loop) | only the tests of the changed area | `ctest --test-dir build-dev -R <regex> -j2` (areas below, `ctest --preset quick` for the quick set); a Python test: `python3 -m unittest scripts/tests/test_<name>.py`; a shell host test: `cmake --build <shell build> --target <name>` and run it | the person editing, once at the end of the task |
+| on merge | the tests of the files that changed (`git diff --name-only`), never the whole suite | as above | the coordinator |
+| CI (push or pull request to main or develop) | Ubuntu only: build with `SYNTHYBOY_BUILD_TESTS=ON`, `ctest -LE slow` (serial), `python3 -m unittest` of three files (`test_skin_package_validation`, `test_skin_label_overlap`, `test_docs_mpc`); no sanitizer job, no shell-mpc test, no ARM lane test | `.github/workflows/ci.yml` | GitHub |
+| before a push (owner's signal) | the full native run, `ctest --preset full` (core, tools, bench, `scripts/tests` as one entry, the `_full` entries, the slow gates `output_stage_presets`, `preset_sanity`, `preset_velocity_spread`, `own_voice_count_gain`); with `MPC_SDK` also `sh shell-mpc/accept.sh` (native build, host_sim, every shell host test plain, under ASan + UBSan and TSan, the release string proof, the ARM denormal check) | by hand; nothing calls them automatically | the owner or the coordinator on the owner's signal |
+| device build | `scripts/build-mpc.sh`: native dump tool build, `gen-xpl-presets.py` and `check-xpl-set.py --expect-count`, Docker build per architecture, `validate_synthyboy_skin.py`, the SDK `validate.py`; no ctest, no host test | `scripts/build-k61.sh`, `build-xl.sh` | whoever builds for a device |
+| install on a device | `validate_synthyboy_skin.py` (skip: `SYNTHYBOY_SKIP_SKIN_VALIDATION=1`), then the ssh install | `scripts/install-mpc-package.sh` | whoever installs |
+| release package | `validate_synthyboy_skin.py` on the plugin folder; no test gate in the script, the full run above comes first | `scripts/package-mpc-release.py` | the owner |
+| on a device (by hand, needs `DEVICE-LOCK` / `DEVICE-LOCK-XL`) | `scripts/xl-ui-test/run.py` (editor tour, cases `cases*.json`), `.agents/skills/mpc-tab-latency`, `mpc-switch-latency`, `mpc-open-screen/mpc-screen.py`; timing measurements are serial | by hand | the person with the device |
+
+Label meaning in the core build: `slow` (about 5 s or more alone, left out of the quick set), `audit` (`param_semantics`), `full` (the `_full` entries), `known_failing` (registered, fails on develop and is logged in `TODO.md`; left out of the quick set, listed by the full run).
+
+Checks that exist but no gate starts, run them by hand when their area changes (all pass today unless a TODO.md item says otherwise):
+
+- `scripts/xl-ui-test/test_*.py`, helpers of the device runner, no device needed: `cd scripts/xl-ui-test && python3 -m unittest discover -s . -p 'test_*.py'` (34 tests).
+- `.agents/skills/mpc-open-screen/test_mpc_screen.py`, `mpc-screen.py` against a fake device: `cd .agents/skills/mpc-open-screen && python3 -m unittest test_mpc_screen` (25 tests).
+- `tools/xl-commit-shim/test_shim_host.c`, recipe in `tools/xl-commit-shim/README.md`: fails today (TODO.md T-248).
+- `shell-mpc/overlay/tests/compute_bench.cpp`: a benchmark of one filter curve, run on a device; not a test.
+- `shell-mpc/tests/run_arm_denormal_check.sh --cross-check`: the static ARM32 and AArch64 binaries of the denormal check (the native run is in `accept.sh`).
+- `tools/param-audit/synthyboy_param_audit` (the scan of every key, writes `keys.jsonl`, exit code always 0, no verdict script: TODO.md T-249). The audit test is `param_semantics`.
+- A shell host test outside `accept.sh`: `cmake -S . -B build-shell -G Ninja -DSYNTHYBOY_BUILD_TESTS=ON -DSYNTHYBOY_BUILD_MPC_SHELL=ON -DMPC_SDK_DIR=$MPC_SDK && cmake --build build-shell -j4 && ctest --test-dir build-shell -LE 'slow|known_failing' -R _host`
+  (the shell host tests are built by `all` there; `choice_list_host` has the label `known_failing`, T-229).
+- After a preset is edited, `content/presets/contentpack.json` and `content/presets/index.json` are edited with it and committed together (no generator: `python3 tools/contentpack/contentpack.py manifest --dir content/presets` rewrites the manifest from the directory, `index.json` is edited directly); `ctest -R factory_pack_verifies` and `preset_index_host` fail otherwise.
+
 ## Compiled content publication
 
 `ContentHub` hands custom LFO shapes and modulation curves to one audio consumer per engine.
@@ -92,9 +119,9 @@ mismatches at `osc3.warp.type` and the source scan names the four `osc3.warp.*` 
 Measured on 2026-11-26, x86-64 Linux VM (4 vCPU Xeon 2.1 GHz, GCC 13.3, Release, ``, 172 tests), other
 sessions share the machine, so every number has a few tens of percent of noise. Three runs:
 
-- **before -j2**: `ctest -j2` on the tree before the quick / full split: 1171 s real (sum of the test times 2172 s). That run includes `param_audit_scan` (545 s, fails here)
-  and `release_scripts` (208 s, fails here).
-- **alone**: `ctest -j1 -E param_audit_scan`, one test at a time (1099 s sum, 171 tests; of which 372 s `output_stage_presets`, 146 s `release_scripts`, 119 s `preset_sanity`,
+- **before -j2**: `ctest -j2` on the tree before the quick / full split: 1171 s real (sum of the test times 2172 s). That run included `release_scripts` (208 s, fails here) and the
+  545 s parameter audit scan, which is no test any more.
+- **alone**: `ctest -j1` without the parameter audit scan, one test at a time (1099 s sum, 171 tests; of which 372 s `output_stage_presets`, 146 s `release_scripts`, 119 s `preset_sanity`,
   98 s `own_voice_count_gain`).
 - Seven binaries were run again by hand alone with `SB_TEST_FULL=1` to get the time of the full coverage.
 
@@ -102,14 +129,12 @@ Tests of 2 s or more (seconds; "alone, full" is the time of the coverage as it w
 
 | test | before -j2 | alone, full | alone, quick | result |
 |---|---|---|---|---|
-| synthyboy_param_audit_scan | 545.4 | not run (about 9 min, TODO.md) | same | Failed |
 | synthyboy_test_output_stage_presets | 362.9 | 372.8 | same | Passed |
 | synthyboy_test_own_voice_opt | 340.9 | 327.6 | 20.0 | Passed |
 | synthyboy_test_release_scripts | 207.7 | 145.7 | same | Failed |
 | synthyboy_preset_sanity | 150.2 | 118.6 | same | Passed |
 | synthyboy_test_own_voice_count_gain | 96.3 | 98.5 | same | Passed |
 | synthyboy_test_own_filter_savings | 68.8 | 71.9 | 3.8 | Passed |
-| synthyboy_param_audit_selftest | 38.3 | 30.5 | same | Passed |
 | synthyboy_test_own_osc_types | 37.0 | 36.3 | 10.8 | Passed |
 | synthyboy_test_own_fx | 25.4 | 25.1 | 15.0 | Passed |
 | synthyboy_tier_bench_evict_flag | 24.8 | 23.8 | same | Passed |
@@ -121,7 +146,6 @@ Tests of 2 s or more (seconds; "alone, full" is the time of the coverage as it w
 | synthyboy_test_param_semantics | 11.6 | 13.6 | same | Passed |
 | synthyboy_test_own_lib_quantize_levels | 10.7 | 10.6 | same | Passed |
 | synthyboy_test_rt | 8.8 | 10.1 | same | Passed |
-| synthyboy_factory_content_reproducible | 8.6 | 6.3 | same | Failed |
 | synthyboy_test_spectral | 7.3 | 7.2 | same | Passed |
 | synthyboy_test_clap_content | 6.8 | 6.8 | same | Passed |
 | synthyboy_test_own_filter_response | 6.6 | 6.2 | same | Failed |
@@ -142,8 +166,7 @@ Tests of 2 s or more (seconds; "alone, full" is the time of the coverage as it w
 | synthyboy_test_own_profile | 3.0 | 3.1 | same | Passed |
 | synthyboy_test_own_wt_osc_shared_decim | 2.7 | 2.9 | same | Passed |
 | synthyboy_test_spectral_add_harmonics | 2.8 | 2.8 | same | Passed |
-| synthyboy_local_release_script | 2.7 | 2.0 | same | Passed |
-| synthyboy_test_state_v3 | 2.7 | 2.4 | same | Passed |
+| synthyboy_test_state_content (was test_state_v3) | 2.7 | 2.4 | same | Passed |
 | synthyboy_test_own_fx_worker_race | 2.4 | 2.4 | same | Passed |
 | synthyboy_test_vital_import | 2.1 | 2.2 | same | Passed |
 | synthyboy_test_own_compressor_opt | 2.1 | 2.1 | same | Passed |
@@ -154,7 +177,7 @@ Tests of 2 s or more (seconds; "alone, full" is the time of the coverage as it w
 
 ### Tests that fail on this machine (not caused by the load, not changed by the split)
 
-- `synthyboy_param_audit_scan` (545 s then fails), `synthyboy_factory_content_reproducible`, `synthyboy_test_release_scripts`, `synthyboy_ref_compare_metrics` (skipped): host reasons, see TODO.md.
+- `synthyboy_test_release_scripts`: see TODO.md T-230 and T-231.
 - `synthyboy_test_fxopt_reverb_vintage` fails 3 of 3 runs alone on this VM: `vintage cpu ratio live / reference 0.875 .. 0.880 (model 0.65 ARM, 0.72 x86; limit 0.85)`.
   It is not a flaky test on this machine but a ratio the Xeon does not reach; the limit was not touched. It passed in the owner's runs on other x86 machines.
 
@@ -273,7 +296,7 @@ ctest --preset full                                        # or: ctest --test-di
 - **Timing-sensitive tests** (`own_filter_response`, `own_osc_displays`, `own_helper_thread`, `fxopt_hyper`, `fxopt_reverb_vintage`, `tier_bench_evict_flag`) have `RUN_SERIAL`: ctest never
   runs them next to another test, so `-j N` cannot make them fail; no limit was loosened. `tier_bench_evict_flag` has TIMEOUT 240 s (single run 24 s; it timed out at 120 s under `-j4`).
   `-j2` is the right width on the 4 vCPU development VM; `-j4` is what made tests of 5 to 25 s take 2 to 3 times longer.
-- **ASan / UBSan, separately** (the CI job `core-sanitizers` does the same; the instrumented binaries are 5 to 20 times slower and set `sbtest::instrumented ()`, which reduces the work of the
+- **ASan / UBSan, separately** (no script and no CI job does this for the core tests, TODO.md T-241; the instrumented binaries are 5 to 20 times slower and set `sbtest::instrumented ()`, which reduces the work of the
   thread and engine tests by itself):
   ```sh
   cmake -S . -B build-asan -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo \
@@ -289,6 +312,6 @@ ctest --preset full                                        # or: ctest --test-di
   the 6 that carried the label then left out) added up to 967 s (under -j2, so about 480 s wall at the best).
 - Full set (`ctest -j2`, 179 tests, the 7 `_full` entries included): 1160 s wall against 1171 s before the split; the full set does the same work as before plus the quick entries of the
   seven binaries (about 70 s of test time), so it is not shorter; what changed is that most of it no longer has to run in the development loop. 174 of 179 pass; the 5 failures are the known
-  machine reasons above (`fxopt_reverb_vintage`, `own_filter_response` once, `param_audit_scan`, `factory_content_reproducible`, `release_scripts`), `ref_compare_metrics` is skipped.
+  machine reasons above (`fxopt_reverb_vintage`, `own_filter_response` once, `release_scripts`) and two entries that no longer exist.
   The `_full` entries print exactly the check counts of before the split (2820, 3337, 9263, 4389, 361827, 81, 5359).
-- `ctest -LE audit` (what the CI build matrix runs) leaves out the 9 minute `param_audit_scan` and the audit tests.
+- `ctest -LE audit` leaves out the audit test (`param_semantics`); the CI job runs `ctest -LE slow`.

@@ -91,13 +91,12 @@ Two things follow before any single candidate:
   roughly the time of the smaller one (about 2 minutes of the full run). Needs the owner's choice because the two are in different directories and one runs the raw engine, the other the
   shell's stage.
 
-### 6. The parameter audits: `param_audit_scan` / `param_audit_selftest` / `param_semantics` / `test_params`
+### 6. The parameter audits: `param_semantics` / `test_params` (the scan and its self test no longer exist)
 
-- `param_audit_scan` (`--quick`: representative values of every key plus the modulation sweep against the committed baseline) is 9 minutes here and fails on this host (TODO.md);
-  `param_audit_selftest` (30.5 s) injects seven faults and proves the audit catches them; `param_semantics` (13.6 s) asserts expected directions of measurements over full sweeps of a key;
-  `test_params` (1.7 s) the parameter table itself. They answer different questions (no effect at all / the effect is wrong / the table is consistent), and the selftest is a mutation test of the
-  scan, which is the kind of evidence this report is made of.
-- No mutation run here (the scan cannot complete on this machine). Recommendation: **keep all**; `param_audit_scan` stays outside the quick set (already labelled `slow;audit`).
+- `param_semantics` (13.6 s) asserts expected directions of measurements over full sweeps of a key; `test_params` (1.7 s) the parameter table itself. They answer different questions (the effect
+  is wrong / the table is consistent). The "is any key dead" question was answered by the scan `tools/param-audit/synthyboy_param_audit` (keys.jsonl, no verdict) and its self test; the
+  verdict script, the baseline and both ctest entries were deleted in `cef5982d7`, so nothing answers it as a test today (TODO.md T-249).
+- Recommendation: **keep both**; `param_semantics` stays outside the quick set (labelled `slow;audit`).
 
 ### 7. Effect tests: `own_fx` / `fxopt_reverb_ref` / `fxopt_reverb_vintage` / `own_fx_mute` / `own_compressor_opt`
 
