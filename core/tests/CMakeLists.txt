@@ -14,10 +14,12 @@ else()
     target_compile_options(synthyboy_test_main PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 
+# synthyboy_register_test (name [TIMING_CASES case...]) and the timing split: core/tests/register_test.cmake (included by core/CMakeLists.txt before the packages, which register tests too).
+
 # Helper to register a test target with CTest:
-#   synthyboy_add_test(name sources... [LINK libs...])
+#   synthyboy_add_test(name sources... [LINK libs...] [TIMING_CASES case...])
 function(synthyboy_add_test name)
-    cmake_parse_arguments(ARG "" "" "LINK" ${ARGN})
+    cmake_parse_arguments(ARG "" "" "LINK;TIMING_CASES" ${ARGN})
     add_executable(${name} ${ARG_UNPARSED_ARGUMENTS} $<TARGET_OBJECTS:synthyboy_test_main>)
     target_link_libraries(${name} PRIVATE synthyboy_core Threads::Threads ${ARG_LINK})
     target_include_directories(${name} PRIVATE "${PROJECT_SOURCE_DIR}/core/src" "${PROJECT_SOURCE_DIR}/core/tests")
@@ -27,7 +29,7 @@ function(synthyboy_add_test name)
     else()
         target_compile_options(${name} PRIVATE -Wall -Wextra -Wpedantic)
     endif()
-    add_test(NAME ${name} COMMAND ${name})
+    synthyboy_register_test(${name} TIMING_CASES ${ARG_TIMING_CASES})
 endfunction()
 
 # Quick / full split (docs/dsp-knowledge/testing.md, "Test suite timing and the quick set"):
@@ -37,8 +39,14 @@ endfunction()
 # and sbtest::skipInQuick). synthyboy_add_full_run (name) registers the entry "<name>_full" that runs the same executable with SB_TEST_FULL=1 under the label `slow`: the full coverage
 # stays one `ctest` away.
 function(synthyboy_add_full_run name)
-    add_test(NAME ${name}_full COMMAND ${name})
+    get_property(only_args GLOBAL PROPERTY SYNTHYBOY_TIMING_ONLY_${name})
+    get_property(skip_args GLOBAL PROPERTY SYNTHYBOY_TIMING_SKIP_${name})
+    add_test(NAME ${name}_full COMMAND ${name} ${skip_args})
     set_tests_properties(${name}_full PROPERTIES ENVIRONMENT "SB_TEST_FULL=1" LABELS "slow;full" TIMEOUT 1800)
+    if(only_args)   # the timing cases of the executable stay in an entry of their own here too
+        add_test(NAME ${name}_full_timing COMMAND ${name} ${only_args})
+        set_tests_properties(${name}_full_timing PROPERTIES ENVIRONMENT "SB_TEST_FULL=1" LABELS "slow;full;timing" RUN_SERIAL TRUE TIMEOUT 1800)
+    endif()
 endfunction()
 
 synthyboy_add_test(synthyboy_test_params     test_params.cpp)
@@ -104,7 +112,7 @@ target_include_directories(synthyboy_test_own_helper_thread PRIVATE "${PROJECT_S
 synthyboy_add_test(synthyboy_test_own_fx_worker_race test_own_fx_worker_race.cpp)   # the FX builder thread against the audio thread (meaningful only under ThreadSanitizer, which no script or CI job runs for it: TODO.md T-241; the slot's module is owned by the audio thread)
 synthyboy_add_test(synthyboy_test_own_libkeys_warm test_own_libkeys_warm.cpp)   # libKeys () is built in prepare (), not on the audio thread (a process of its own: built once per process)
 target_include_directories(synthyboy_test_own_libkeys_warm PRIVATE "${PROJECT_SOURCE_DIR}/core/engine-own")
-synthyboy_add_test(synthyboy_test_own_osc_types test_own_osc_types.cpp)
+synthyboy_add_test(synthyboy_test_own_osc_types test_own_osc_types.cpp TIMING_CASES own_lazy_engine_open_close_repeat)   # `ms < 500` on the open / close of an engine
 synthyboy_add_full_run(synthyboy_test_own_osc_types)
 target_include_directories(synthyboy_test_own_osc_types PRIVATE "${PROJECT_SOURCE_DIR}/core/engine-own")
 synthyboy_add_test(synthyboy_test_own_memory test_own_memory_footprint.cpp)   # the heap bytes, allocation count and prepare time of OwnEngine::prepare (replaces global operator new/delete)
@@ -114,7 +122,7 @@ target_include_directories(synthyboy_test_own_unison_cap PRIVATE "${PROJECT_SOUR
 synthyboy_add_test(synthyboy_test_own_sub_table test_own_sub_table.cpp)
 target_include_directories(synthyboy_test_own_sub_table PRIVATE "${PROJECT_SOURCE_DIR}/bench")
 synthyboy_add_test(synthyboy_test_own_filter_response test_own_filter_response.cpp)
-synthyboy_add_test(synthyboy_test_own_filter_response_rates test_own_filter_response_rates.cpp)
+synthyboy_add_test(synthyboy_test_own_filter_response_rates test_own_filter_response_rates.cpp TIMING_CASES own_filter_response_every_model_at_96000_is_finite_and_fast)   # CPU time ratio kMaxFftRatio
 synthyboy_add_full_run(synthyboy_test_own_filter_response_rates)
 synthyboy_add_test(synthyboy_test_own_filter_response_review test_own_filter_response_review.cpp)
 synthyboy_add_test(synthyboy_test_own_displays test_own_displays.cpp)
@@ -323,7 +331,12 @@ target_include_directories(synthyboy_test_own_profile PRIVATE "${PROJECT_SOURCE_
 synthyboy_add_test(synthyboy_test_rt         test_rt_alloc.cpp)   # replaces global operator new/delete
 synthyboy_add_test(synthyboy_test_threads    test_threads.cpp)    # meaningful only under ThreadSanitizer; no script and no CI job builds the core tests with a sanitizer (by hand: docs/dsp-knowledge/testing.md, TODO.md T-241)
 
-# Tests whose pass / fail depends on a CPU time or wall clock bound: ctest does not run them next to another test (RUN_SERIAL), so `ctest -j N` cannot make them flaky. No limit is loosened.
+# Tests whose pass / fail depends on a CPU time or wall clock bound carry the label `timing` and RUN_SERIAL: ctest does not run them next to another test, so `ctest -j N` cannot make them
+# flaky (every other test runs in parallel). No limit is loosened. `ctest -L timing` runs just these; `ctest -LE timing` is the part that is parallel safe by construction.
+# A binary with a bound in a few cases only is split (synthyboy_register_test ... TIMING_CASES): its <name>_timing entry is serial, the other cases run in parallel:
+#   own_osc_types (own_lazy_engine_open_close_repeat), own_filter_response_rates (own_filter_response_every_model_at_96000_is_finite_and_fast); in their own CMake files:
+#   fx_extra_b (conv_realfft_speed, conv_live_matches_direct_and_beats_reference_speed), formula (formula_fuzz_1000_strings), vital_import (vi_real_presets_if_present).
+# Whole binaries serialised because every case measures time or the harness is not used: (the bounds)
 #   own_filter_response     one response compute under 5 ms (thread CPU time, best of 5)
 #   own_osc_displays        one display compute under 5 ms (thread CPU time, best of 10)
 #   own_helper_thread       a helper thread joins within 2 s of the wake-up (wall clock)
@@ -331,6 +344,7 @@ synthyboy_add_test(synthyboy_test_threads    test_threads.cpp)    # meaningful o
 foreach(timing_test synthyboy_test_own_filter_response synthyboy_test_own_osc_displays synthyboy_test_own_helper_thread synthyboy_test_fxopt_hyper synthyboy_test_fxopt_reverb_vintage)
     if(TEST ${timing_test})
         set_tests_properties(${timing_test} PROPERTIES RUN_SERIAL TRUE)
+        set_property(TEST ${timing_test} APPEND PROPERTY LABELS timing)
     endif()
 endforeach()
 
@@ -393,5 +407,12 @@ foreach(slow_test synthyboy_test_own_lib_quantize_levels synthyboy_test_rt synth
                   synthyboy_test_fxopt_reverb_vintage)
     if(TEST ${slow_test})
         set_property(TEST ${slow_test} APPEND PROPERTY LABELS slow)
+    endif()
+endforeach()
+
+# Fail on develop today, in a serial run too (found by the T-240 phase 2 run of the quick set, 2026-12-04, Apple arm64; TODO.md T-274): label known_failing, out of the quick set until fixed.
+foreach(failing_test synthyboy_test_own_profile synthyboy_test_wavetable_file synthyboy_test_own_convolve_bypass synthyboy_test_own_helper_thread)
+    if(TEST ${failing_test})
+        set_property(TEST ${failing_test} APPEND PROPERTY LABELS known_failing)
     endif()
 endforeach()

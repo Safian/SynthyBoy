@@ -26,7 +26,7 @@ int idx (const char* key)
 
 std::string tempDir (const char* name)
 {
-    const auto dir = std::filesystem::temp_directory_path() / (std::string ("sb_prefs_") + name + "_" + std::to_string (static_cast<long> (std::rand())));
+    const auto dir = sbtest::uniqueTempPath (std::string ("sb_prefs_") + name);
     std::filesystem::remove_all (dir);
     return dir.string();
 }

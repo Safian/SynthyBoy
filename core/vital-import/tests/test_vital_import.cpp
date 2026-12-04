@@ -1292,7 +1292,7 @@ TEST (vi_real_presets_if_present)
 
 TEST (user_wavetable_store)
 {
-    const std::filesystem::path tempDir = std::filesystem::temp_directory_path() / "synthyboy_test_store";
+    const std::filesystem::path tempDir = sbtest::uniqueTempPath ("synthyboy_test_store");
     std::error_code ec;
     std::filesystem::remove_all (tempDir, ec);
 
@@ -1370,7 +1370,7 @@ TEST (vi_import_serialize_load_round_trip)
     CHECK_EQ (val (r, "osc1.wavetable"), static_cast<float> (kWavetablePresetTable));
     CHECK_EQ (val (r, "lfo3.shape"), static_cast<float> (kLfoShapeCustom));
 
-    const std::filesystem::path tempDir = std::filesystem::temp_directory_path() / "synthyboy_test_roundtrip_store";
+    const std::filesystem::path tempDir = sbtest::uniqueTempPath ("synthyboy_test_roundtrip_store");
     std::error_code ec;
     std::filesystem::remove_all (tempDir, ec);
 
@@ -1580,7 +1580,7 @@ TEST (user_sample_store_and_round_trip)
     CHECK_EQ (r.status, ImportStatus::ok);
     CHECK_EQ (r.samples.size(), static_cast<size_t> (1));
 
-    const std::filesystem::path tempDir = std::filesystem::temp_directory_path() / "synthyboy_test_sample_store";
+    const std::filesystem::path tempDir = sbtest::uniqueTempPath ("synthyboy_test_sample_store");
     std::error_code ec;
     std::filesystem::remove_all (tempDir, ec);
 

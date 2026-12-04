@@ -10,6 +10,9 @@
 // `do {} while (0)` and their arguments are NOT evaluated (not even compiled: they are dropped by the preprocessor), so a release binary holds no log string, no thread, no file, no symbol of this header.
 // 1: the log exists but every category is OFF until the control file switches it on.
 //
+// PATHS: /tmp/<plugin>-dev.log and /tmp/<plugin>-log.conf, unless the environment variable MPCKIT_LOG_FILE (read once in MPCKIT_LOG_START) names another file: then that file is the log and
+// <that file>.conf is the control file (a test or a build that runs next to others gives itself its own).
+//
 // RUN TIME (dev builds): the control file /tmp/<plugin>-log.conf, lines `category=level` (levels: off error warn info debug trace; `all=` is the default of every category that has no line of its own;
 // `#` starts a comment), e.g.  all=info   or   startup=debug / q=trace. The writer thread reads it at start and about once a second (never the audio thread): create, edit or delete the file while the
 // host runs. No file: everything off.
@@ -37,6 +40,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <mutex>
 #include <string>
@@ -483,6 +487,14 @@ inline void start (const char* plugin, Level defaultLevel = Level::off)
     s.defaultLevel = defaultLevel;
     s.logPath = std::string ("/tmp/") + plugin + "-dev.log";
     s.confPath = std::string ("/tmp/") + plugin + "-log.conf";
+    // MPCKIT_LOG_FILE (read once, here): a path of its own for this process, so tests and builds that run side by side do not share the file; the control file is then <path>.conf.
+    // Unset or empty: the fixed paths above (the device tools read those).
+    if (const char* own = std::getenv ("MPCKIT_LOG_FILE"))
+        if (*own != '\0')
+        {
+            s.logPath = own;
+            s.confPath = s.logPath + ".conf";
+        }
     logger().start (s);
 }
 

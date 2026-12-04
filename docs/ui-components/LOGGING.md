@@ -29,6 +29,8 @@ q=trace
 
 The writer thread reads the file at start and about once a second: edit, create or delete it while the host runs. The log goes to `/tmp/<plugin>-dev.log`, at most 2 MB, then it is renamed to `<file>.1` (the old `.1` is replaced): at most 4 MB on disk. The file is opened `O_NOFOLLOW | O_NONBLOCK` and used only when it is a regular file. Nothing is written, and no file exists, while no category is on.
 
+The environment variable `MPCKIT_LOG_FILE` (read once, in `MPCKIT_LOG_START`) names another log file for that process; its control file is then `<that file>.conf`. Unset or empty: the paths above, which the device tools read. Host tests and `shell-mpc/accept.sh` set it per test and per step, so plugin loads that run side by side do not share `/tmp/synthyboy-dev.log`.
+
 SynthyBoy: `ssh` to the MPC, `echo all=info > /tmp/synthyboy-log.conf`, load the plugin, `cat /tmp/synthyboy-dev.log`. The `startup` category carries the same numbers as the `open_ms_*` lines of the status file (docs/MPC.md "Start-up time" (as of ef9bcb8d0)).
 
 ## How the release strips it

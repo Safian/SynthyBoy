@@ -98,7 +98,7 @@ scripts/build-mpc.sh --xpl-presets xl
        -DSYNTHYBOY_BUILD_MPC_SHELL=ON -DMPC_SDK_DIR="$MPC_SDK"
    cmake --build build-native --target dump_mpc_chunks synthyboy_mpc
    ```
-2. The `.xpl` set is build output (184 files, written with the XL plugin path): `scripts/build-mpc.sh` runs the chunk dumper `dump_mpc_chunks` of step 1 (building it natively when it is not there) and `scripts/gen-xpl-presets.py`, and writes `Presets/`. When the presets change, edit the `.sbpreset` file (and, for a new preset, add its entry to `scripts/factory-preset-categories.json`); never commit `.xpl` files.
+2. The `.xpl` set is build output (184 files, written with the XL plugin path): `scripts/build-mpc.sh` runs the chunk dumper `dump_mpc_chunks` of step 1 (building it natively into `build-native-<arch>/` of the checkout, one tree per `--arch` value, so a Key 61 and an XL build can run together; the manual `build-native` above is a separate tree) and `scripts/gen-xpl-presets.py`, and writes `Presets/`. When the presets change, edit the `.sbpreset` file (and, for a new preset, add its entry to `scripts/factory-preset-categories.json`); never commit `.xpl` files.
 
 > [!NOTE]
 > **Checked on the Key 61:** a set written with the XL path (`/nvme/VST2 Plugins/.../synthyboy-arm64.so`) shows its list and loads its presets on the Key 61, so one shared set serves both. Not verified: the shared set on the MPC XL itself after a package install.

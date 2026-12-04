@@ -219,7 +219,7 @@ TEST (content_registry_and_missing_content_behaviour)
 TEST (preset_directory_scanning_and_pack_verify)
 {
     // Create a temporary sandbox directory
-    const std::filesystem::path tempDir = std::filesystem::temp_directory_path() / "synthyboy_test_pack_tmp";
+    const std::filesystem::path tempDir = sbtest::uniqueTempPath ("synthyboy_test_pack_tmp");
     std::error_code ec;
     std::filesystem::remove_all (tempDir, ec);
     std::filesystem::create_directories (tempDir / "Bass", ec);
@@ -363,7 +363,7 @@ TEST (scan_prefix_read_equals_whole_file_parse)
         CHECK_EQ (e.meta.description, full.description);
     }
 
-    const std::filesystem::path tempDir = std::filesystem::temp_directory_path() / "synthyboy_scan_prefix_tmp";
+    const std::filesystem::path tempDir = sbtest::uniqueTempPath ("synthyboy_scan_prefix_tmp");
     std::error_code ec;
     std::filesystem::remove_all (tempDir, ec);
     std::filesystem::create_directories (tempDir, ec);
@@ -428,7 +428,7 @@ TEST (factory_presets_load_values_are_stable)
 TEST (pack_delete_restore_behaviour)
 {
     // Simulates deleting and restoring a content pack (Phase 4 requirement)
-    const std::filesystem::path tempDir = std::filesystem::temp_directory_path() / "synthyboy_pack_del_restore_tmp";
+    const std::filesystem::path tempDir = sbtest::uniqueTempPath ("synthyboy_pack_del_restore_tmp");
     std::error_code ec;
     std::filesystem::remove_all (tempDir, ec);
     std::filesystem::create_directories (tempDir / "Presets" / "Lead", ec);

@@ -592,7 +592,7 @@ TEST (wavetable_file_content_store_rebuilds_canonical_wav_from_flac)
 
     // DirectoryContentStore: requesting .wav when only .flac exists on disk
     namespace fs = std::filesystem;
-    const fs::path dir = fs::temp_directory_path() / "sb_test_flac_store";
+    const fs::path dir = sbtest::uniqueTempPath ("sb_test_flac_store");
     std::error_code ec;
     fs::remove_all (dir, ec);
     fs::create_directories (dir / "pack" / "Analog", ec);

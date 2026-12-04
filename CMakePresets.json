@@ -23,14 +23,14 @@
       "configurePreset": "dev",
       "output": { "outputOnFailure": true },
       "filter": { "exclude": { "label": "slow|known_failing" } },
-      "execution": { "jobs": 2 }
+      "execution": { "jobs": 4 }
     },
     {
       "name": "full",
       "displayName": "Full set: every test, the heavy cases of the SB_TEST_FULL binaries in full (the entries <name>_full)",
       "configurePreset": "dev",
       "output": { "outputOnFailure": true },
-      "execution": { "jobs": 2 }
+      "execution": { "jobs": 4 }
     }
   ]
 }

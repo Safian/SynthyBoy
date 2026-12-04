@@ -76,10 +76,7 @@ struct TempDir
     std::filesystem::path path;
     explicit TempDir (const char* tag)
     {
-        static std::atomic<uint64_t> seq { 0 };
-        const auto id = seq.fetch_add (1u, std::memory_order_relaxed);
-        path = std::filesystem::temp_directory_path()
-             / ("sb-wt-reg-test-" + std::string (tag) + "-" + std::to_string (id));
+        path = sbtest::uniqueTempPath ("sb-wt-reg-test-" + std::string (tag));
         std::error_code ec;
         std::filesystem::remove_all (path, ec);
         std::filesystem::create_directories (path, ec);
