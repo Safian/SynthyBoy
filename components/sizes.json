@@ -625,6 +625,7 @@
     "mod_row.route_width": 72,
     "mod_row.more_width": 76,
     "mod_row.readout_width": 96,
+    "mod_row.slot_border": [0, 55, 1198, 1],
     "mod_row.font.label": 16,
     "mod_row.font.value": 18,
     "mod_row.font.amount": 33.5,

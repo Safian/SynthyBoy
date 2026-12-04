@@ -188,7 +188,11 @@ def build_cell_definition(kind, width, height, *, image_name=None, skins_dir=Non
         ]
 
     elif kind in ("list", "group"):
+        # Toggle Switch on Data first, then Show Overlay: the toggle is what lets ModUi::openList fill the rows, without it the list opens empty (9d9fa2e8b, 42b4c8770, T-206)
         actions = [
+            {"version": 1, "onAction": trigger, "handler": "Toggle Switch", "handleName": "Data", "additionalData": ""}
+            for trigger in ("Mouse Down", "Enter Pressed")
+        ] + [
             {"version": 1, "onAction": trigger, "handler": "Show Overlay", "handleName": "Data", "additionalData": LIST_OVERLAY}
             for trigger in ("Mouse Down", "Enter Pressed")
         ]
@@ -284,9 +288,13 @@ def build_mod_row_definitions(skins_dir=None):
     # 2. Compound row definitions
     row_normal = build_mod_row_definition(skins_dir, layout="normal")
     row_scroll = build_mod_row_definition(skins_dir, layout="scroll")
+    defs["modRow"] = copy.deepcopy(row_normal)  # Canonical public row definition (without the slot border: the skin never had it there)
+    for row in (row_normal, row_scroll):
+        border = _entry("Slot Border", "masterNativeBlockKeyline", {"version": 1, "handleName": "Data"}, tuple(_style_size("mod_row.slot_border")), focus="No")
+        border["bounds"]["showWhenDataModelInvalid"] = "Show"   # a1fe936b7, T-064
+        row["componentsData"].append(border)
     defs["modNativeRowNormal"] = row_normal
     defs["modNativeRowScroll"] = row_scroll
-    defs["modRow"] = copy.deepcopy(row_normal)  # Canonical public row definition
     return defs
 
 
