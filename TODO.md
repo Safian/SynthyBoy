@@ -58,7 +58,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 ## B11 — host/device: code
 
-- [ ] T-125 [DEVICE] Benchmark & test sleep/wake plane recovery on XL + Key 61 (`measurements.csv`, `mpc-display.md`; fast wake plane/FB re-acquire merged `96fc89d6`, `display_host: OK`).
+- [ ] T-125 [DEVICE] Benchmark & test sleep/wake plane recovery on XL + Key 61 (`measurements.csv`, `mpc-display.md`; fast wake plane/FB re-acquire merged `96fc89d6`, `display_host: OK`; XL dim/sleep wake verified instant overlay recovery `display_plane_losses=0, gpu_failures=0` 2026-12-04; remaining: timed wake_ms benchmark + Key 61).
 
 ## B12 — FX: device session
 
@@ -70,7 +70,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 - [ ] T-128 [DEVICE] The 256-frame factory wavetables ship in every current build (no separate install needed any more): verify on the XL (and later the Key 61) the tables the wavetable-lab scored as jumpy (frame-to-frame jumps), by ear and with the probes; fix or re-score what jumps. Done = the jumpy-scored tables are checked on a device and listed in the report.
 - [ ] T-129 Benchmark `int16` vs `float` wavetable audio CPU (`6705e1e9` vs `4cb7934a`) A/B on XL (and Key 61) and record difference in `docs/dsp-knowledge/`.
 - [ ] T-130 Key 61 256-frame wavetable RAM/perf checks: measure (1) `int16` per-voice A/B/A CPU, (2) cold build & `.sbwt` cache load times (and pick `cacheMaxBytes`), (3) host RSS with shared & 3× 256f tables, (4) click-free live table switch by ear.
-- [ ] T-131 Fix & verify `OSC A -> UNISON DETAIL` (`MODE`/`STACK`, dials) and reload retention on Key 61 (`osc_ui.h:1160,1725,2122`; Key 61 capture 2026-12-04 shows `BACK`/`UNISON`/waveform/`VOICE SPREAD` headers, but `MODE`/`STACK` & dials are missing and `CRS` box + Q-frame bleed through).
+- [ ] T-131 Fix & verify `OSC A -> UNISON DETAIL` (`MODE`/`STACK`, dials) and reload retention on Key 61 + XL (`osc_ui.h:1160,1725,2122`; reproduced 2026-12-04 on BOTH Key 61 and XL after 2s settle: `BACK`/`UNISON`/waveform/`VOICE SPREAD` headers show, but `MODE`/`STACK` & dials are missing and `CRS` box bleeds through).
 - [ ] T-132 Check XL/Key 61 `Osc C` function key occasionally showing `"OSC B"` (`tabName` is `"Osc C"` in `skin/TUI.json`; diagnose switch-lag symptom alongside ).
 - [ ] T-134 Verify standalone empty oscillator native `LOAD` button on XL/Key 61: picker opens, no spurious write, display updates on load.
 - [ ] T-135 Verify unified `SOURCE` dropdown 3-level popup leaf-only write & Sub/files on device (XL `Play Osc A` & `Osc A..D` unified `SOURCE` box verified clean 2026-12-03).
@@ -80,7 +80,6 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 - [ ] T-139 XL check of compact `POINT/X/Y/CURVE` & `SCALE`, concurrent `CYCLE/LOOP LINK` modulation by ear (`4bb84e82`), LFO zoom-button/curve overlap, lists, `TARGETS`, Q-Link.
 - [ ] T-140 Verify LFO tab on hardware (XL `LFO 1` `HOST` in `TIMING` & sub-tabs verified clean 2026-12-03): remaining: Q-Links following selection, Play sync, reload state, `EDIT` active only on `DRAWN`.
-- [ ] T-141 [DEVICE] Re-verify Key 61 `Env 1` `TARGETS` after next build (both 2026-12-04 bugs fixed & `ACCEPT OK`: empty hint shortened `<= 25` chars in `shell-mpc/overlay/mod_rows_page.h:220` + opaque `ff090d19` ground added to `nativeModulationEditor` in `skin/defs_common.json:1407`).
 
 ## B15 — Filter: device session
 
@@ -102,7 +101,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 - [ ] T-158 Verify Play `SMOOTH` toggle & time dial (`a42bb96e4`, `skin/defs_play.json:2981`) on MPC (XL ON blue <-> OFF grey toggle verified 2026-12-04; remaining: OFF write protection, LFO switch & preset recall).
 - [ ] T-159 Run Play Phase 2 hardware acceptance on Key 61 (+ XL on approval): full `(1)-(7)` matrix covering final `Play Osc Select`, `ROUTE`, 40/56 px hitboxes, `HZ|BPM|KEY`, `SMOOTH`, `SOURCE` truncation, Q-frame/marker, and XL screenshot update.
-- [ ] T-163 Verify Play `ENV` & `LFO/RND` module selectors (`nativeListOverlay`), `LFO 10 -> RND 4 -> LFO 10`, `HZ/BPM/KEY` Q10, open-menu preset change & OFF navigation.
+- [ ] T-163 Verify Play `ENV` & `LFO/RND` module selectors (`nativeListOverlay`), `LFO 10 -> RND 4 -> LFO 10`, `HZ/BPM/KEY` Q10, open-menu preset change & OFF navigation (XL `Env 1 -> Env 2` & `LFO 1 -> RND 4` verified clean 2026-12-04; remaining: `RND 4 -> LFO 10`, Q10, open-menu preset change, OFF nav & Key 61).
 - [ ] T-164 Photograph & verify `qlinkBoundsData: []` Play Q9 turn on Key 61 + XL produces no stray host badge or frame overlap.
 
 ## B20 — skin generators: device session
