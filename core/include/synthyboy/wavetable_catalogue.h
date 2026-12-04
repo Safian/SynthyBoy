@@ -1,4 +1,4 @@
-// SynthyBoy - core: the wavetable catalogue the browser of the oscillator shows (docs/MPC.md "Wavetable browser"). Categories, each with its tables:
+// SynthyBoy - core: the wavetable catalogue the browser of the oscillator shows (docs/MPC.md "The wavetable browser" (as of d69de9ff6)). Categories, each with its tables:
 //   (a) "Basic" and "Morph": the built-in tables of oscN.wavetable (their names; the entry is the choice number);
 //   (b) the wavetables of every installed content pack (a folder `<pack dir>/<pack>/` with a contentpack.json of kind "wavetables"), grouped by the `category` of the manifest entry
 //       (default: the first folder of the file's path, else the pack's name), shown with its `title` (default: the file name);

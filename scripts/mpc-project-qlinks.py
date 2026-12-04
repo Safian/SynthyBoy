@@ -6,7 +6,7 @@
 # Why: the MPC host stores a SNAPSHOT of the skin's Q-Link map inside the project, per plugin track ("program" -> "customisable" -> "mapping": one entry per assigned Q-Link,
 # "parameterIndex": "<tab-1> <subtab-1> <q-link-1>" -> "automationIndex": the parameter), made when the track got its plugin. When the project is opened later the snapshot wins over the
 # Q-Links.json of the skin wherever the snapshot has an entry; the skin's file only fills the Q-Links the snapshot leaves free. A track made with an older skin therefore keeps the old
-# map (measured on the Key 61, docs/MPC.md "The host keeps a Q-Link map per track"). This tool shows which tracks of a project are stale against a skin.
+# map (measured on the Key 61, docs/MPC.md "The host keeps a Q-Link map per track" (as of d69de9ff6)). This tool shows which tracks of a project are stale against a skin.
 #
 # Usage: mpc-project-qlinks.py PROJECT.xpj Q-Links.json [--json]     exit 0: every track with a map agrees with the skin; 1: at least one differs; 2: usage / unreadable
 # Usage: mpc-project-qlinks.py PROJECT.xpj --clear OUT.xpj [--program NAME] [--force]    exit 0: done; 2: usage / unreadable / same file / output exists

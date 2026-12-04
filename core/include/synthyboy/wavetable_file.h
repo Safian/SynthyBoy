@@ -1,4 +1,4 @@
-// SynthyBoy - core: the WAV / FLAC wavetable file rules (docs/MPC.md "Wavetable browser"). One parser for every wavetable file the engine, the catalogue and the shells read: a
+// SynthyBoy - core: the WAV / FLAC wavetable file rules (docs/MPC.md "The wavetable browser" (as of d69de9ff6)). One parser for every wavetable file the engine, the catalogue and the shells read: a
 // user file in a folder of the player, a file of a content pack, a table the editor saved. No I/O (the caller hands over the bytes), defensive: every size is checked
 // against what is left of the buffer before it is used, the number of chunks is bounded, nothing throws.
 //

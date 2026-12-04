@@ -115,7 +115,7 @@ std::unique_ptr<ContentSet> ContentSet::build (const StateContent& content, cons
     for (const ContentWavetable& w : content.wavetables)
     {
         // one set of rules for every wavetable file (wavetable_file.h): the frame conventions, the `clm ` chunk, a single cycle of any length, the size limits; a file that follows the
-        // convention (2048 samples per frame) decodes to the same samples as it always did. A refused file is a missing table: the saw plays (docs/MPC.md "Wavetable browser").
+        // convention (2048 samples per frame) decodes to the same samples as it always did. A refused file is a missing table: the saw plays (docs/MPC.md "The wavetable browser" (as of d69de9ff6)).
         if (w.osc < 1 || w.osc > 4)
             continue;
         bool createdNew = false;

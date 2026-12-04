@@ -1,7 +1,7 @@
 // SynthyBoy - MPC overlay: the FILTER UI, the page of the ONE Filter tab: the parameter binding rows of the two filters (binding::Row, one table per filter), the Q-Link banks (binding::QTable), the geometry of the native
 // cells of the host skin (filter_geometry.h), the native bridge, the response display (FilterDisplay: a display with its handle), the NOTE / VELO curve editor (ScalarCurveUi: canvas and data of its native cells), the PZ curve editor and the
 // detail pages (the modulations of one control, the targets of NOTE / VELO: ModRowsPage data). The page holds no control (owner decision 2026-11-27: the C++ layer has no UI elements). One object per (page view, plugin instance).
-// Pure: no OS headers, no threads of its own; the overlay thread calls update () / touch () / tick () / draw (), with the instance as IInstanceView. Docs: docs/MPC.md "Filter UI".
+// Pure: no OS headers, no threads of its own; the overlay thread calls update () / touch () / tick () / draw (), with the instance as IInstanceView. Docs: docs/ui-components/screens/filter.md.
 // FOUR STATES (the hardware sub-tab names the state: the view's instance number 1 .. 4): 0 F1, 1 F2 (the controls edit that filter; the F1+F2 toggle is a VIEW only: both curves and the resultant are drawn),
 // 2 NOTE, 3 VELO: the scalar curve editor of the source (ScalarCurveUi, ui/scalar_curve_editor.h) in the body under the top bar; its TARGETS cell opens the targets page of the source (23 velocity, 24 note).
 // Copyright (C) 2026 Safian Szabolcs

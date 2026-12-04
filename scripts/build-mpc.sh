@@ -269,7 +269,7 @@ if [[ "$skin_only" != 1 ]]; then
     # Copy factory presets
     rm -rf "$plugin_folder/Content/presets"
     cp -R "$repo_root/content/presets" "$plugin_folder/Content/presets"
-    # (the preset index, content/presets/index.json, is a committed file: docs/MPC.md "The preset index")
+    # (the preset index, content/presets/index.json, is a committed file: docs/MPC.md "The preset index" (as of ef9bcb8d0))
 
     # Copy theme token tables (read by the plugin at startup; single source of truth)
     # shellcheck source=scripts/stage-theme-content.sh

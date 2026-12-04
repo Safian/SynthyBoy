@@ -1,12 +1,12 @@
 // SynthyBoy - MPC shell (overlay build only): the Q proxies. Sixteen plugin parameters "Q 1" .. "Q 16" after the last Play proxy; the hardware knobs (Q-Links) of the host are mapped to them on the
-// pages the plugin draws itself (docs/MPC.md "Q proxies"). Pure logic over atomics, no state of the plugin (the plugin passes in how to read and write a real parameter), so that the host tests can use it.
+// pages the plugin draws itself (docs/MPC.md "Q proxies" (as of ef9bcb8d0)). Pure logic over atomics, no state of the plugin (the plugin passes in how to read and write a real parameter), so that the host tests can use it.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // The page's targets are up to sixteen SLOTS (four groups of four, mapGroups): slots 1-4 are the ACTIVE group, 5-8 / 9-12 / 13-16 the next groups of the page in reading order. Each slot is the table index of an engine parameter or "none" (setGroup, called by the UI: the overlay thread). A Q proxy has no value of its own:
 //   - getParameter on Q n: the normalised value of the target now, 0 when it has none (value);
 //   - setParameter on Q n: the same write as the host's own write to the target (hostWrite -> the plugin's writeRealParam); nothing when the target is none, when the value is the one the target has
-//     (an echo of a report) or inside the restore window (the chunk wins: docs/MPC.md "Project save and reload"; the same rule as the Play proxies);
+//     (an echo of a report) or inside the restore window (the chunk wins: docs/MPC.md "Project save and reload" (as of ef9bcb8d0); the same rule as the Play proxies);
 //   - when the group changes the host is told the sixteen new values (poll, the display thread: audioMasterAutomate), so the knob display of the host follows (and the plugin then tells it that the names changed: audioMasterUpdateDisplay, see docs/MPC.md); a target that changes by another route
 //     (its own page, a preset, automation, the touch screen of the plugin's own UI) is reported the same way; a write the host made to a Q proxy makes the poll report the real parameter too.
 // Audio thread rule: value () and hostWrite () (the getParameter / setParameter paths) use only relaxed / acquire-release atomics: no allocation, no lock, no loop longer than sixteen steps.

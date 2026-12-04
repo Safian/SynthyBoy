@@ -48,28 +48,12 @@ target_compile_definitions(synthyboy_mpc PRIVATE
     SYNTHYBOY_MPC_UI_GEN=${SYNTHYBOY_MPC_UI_GEN_N}
     SYNTHYBOY_MPC_QFRAME_ENABLED=${SYNTHYBOY_MPC_QFRAME_ENABLED_N})
 
-# Live LFO display (docs/MPC.md "LFO live display and the display thread"): four display-only cursor parameters after the engine's list, driven by a low priority thread.
-# The overlay's LFO pages read them, so the MPC package needs the plugin built with this ON (the default of this shell).
-# SYNTHYBOY_MPC_LFO_LIVE=OFF builds the plugin as it was before the display existed (no extra parameter); it is for comparisons only.
-option(SYNTHYBOY_MPC_LFO_LIVE "MPC shell: the live LFO display parameters" ON)
-if(SYNTHYBOY_MPC_LFO_LIVE)
-    find_package(Threads REQUIRED)
-    target_compile_definitions(synthyboy_mpc PRIVATE SYNTHYBOY_MPC_LFO_LIVE=1)
-    target_link_libraries(synthyboy_mpc PRIVATE Threads::Threads)
-endif()
-
-# Spectrum placeholders (docs/MPC.md "Spectrum"): the spectrum display is removed (owner, 2026-11-28); the 32 display-only parameters "Spectrum 1" .. "Spectrum 32" keep their
-# place after the four LFO cursors and always read 0, so every later parameter keeps the index the skin binds.
-if(NOT SYNTHYBOY_MPC_LFO_LIVE)
-    message(FATAL_ERROR "The 32 spectrum placeholder parameters need SYNTHYBOY_MPC_LFO_LIVE (they follow the LFO cursors)")
-endif()
-
-# Live filter curve on a free display plane (docs/MPC.md "Overlay (experimental)"): the module shell-mpc/overlay/ draws the response of Filter 1 on an overlay plane above the MPC's
+# Live filter curve on a free display plane (docs/MPC.md "Overlay (experimental)" (as of ef9bcb8d0)): the module shell-mpc/overlay/ draws the response of Filter 1 on an overlay plane above the MPC's
 # own UI, from a thread of its own, and shows it while the "Filter 1" tab of the overlay skin (skin/TUI.json) is on screen. It uses
 # a display plane the MPC firmware does not offer to plugins. It is always built in (no option).
 # No display constant of any model is compiled in: the CRTC, the planes, the panel, the refresh and the rotation are found at run time (shell-mpc/overlay/discovery.h).
-# The plugin has ONE more display-only parameter after the spectrum columns, "Overlay Instance" (which plugin instance's page is on screen: several instances); the display thread
-# reports it to the host, so the overlay needs SYNTHYBOY_MPC_LFO_LIVE.
+# The plugin has ONE more display-only parameter after the pad pressure parameters, "Overlay Instance" (which plugin instance's page is on screen: several instances); the display thread
+# reports it to the host.
 # The developer log (shell-mpc/kit/log.h, macro MPCKIT_DEV_LOG) and the files the plugin and its GPU helper write into /tmp for the developer (shell-mpc/write_files.h, macro SYNTHYBOY_MPC_WRITE_FILES).
 # ON (default, today's behaviour: the device measurements need the status file): the log exists (every category off until /tmp/synthyboy-log.conf switches it on) and the files are written as before.
 # OFF (the public release: scripts/build-mpc.sh --release): no log code, no log strings, no log thread; no report / probe / error files; the helper's output goes to /dev/null; the status file only while
@@ -81,14 +65,11 @@ else()
     target_compile_definitions(synthyboy_mpc PRIVATE MPCKIT_DEV_LOG=0 SYNTHYBOY_MPC_WRITE_FILES=0)
 endif()
 
-# The overlay is always part of the plugin; it needs the live LFO display (the display thread reports the parameter 'Overlay Instance' to the host).
-if(NOT SYNTHYBOY_MPC_LFO_LIVE)
-    message(FATAL_ERROR "the MPC shell needs SYNTHYBOY_MPC_LFO_LIVE=ON (the overlay display thread reports the parameter 'Overlay Instance' to the host)")
-endif()
+# The display thread reports the parameter 'Overlay Instance' to the host, so the plugin always links the thread library.
 find_package(Threads REQUIRED)
 target_link_libraries(synthyboy_mpc PRIVATE Threads::Threads)
 
-# GPU drawing of the overlay in a helper process (docs/MPC.md "GPU drawing in a helper process"): the plugin starts the executable synthyboy-overlay-gpu (shell-mpc/overlay/gpu-helper/)
+# GPU drawing of the overlay in a helper process (docs/MPC.md "GPU drawing in a helper process" (as of ef9bcb8d0)): the plugin starts the executable synthyboy-overlay-gpu (shell-mpc/overlay/gpu-helper/)
 # when a view first needs to be shown, hands it the display descriptor and the scenes, and falls back to the CPU drawing whenever the helper is missing, fails or is switched off
 # (/tmp/synthyboy-overlay-nogpu). AUTO (default) = ON for a cross build for ARM, else OFF; ON / OFF force it.
 # The helper is linked against libc and libdl only (it opens the firmware's EGL / GBM / GLES libraries at run time), so the build needs nothing but the cross compiler.
@@ -113,14 +94,6 @@ if(SYNTHYBOY_MPC_OVERLAY_GPU_ACTIVE)
     target_compile_definitions(synthyboy_mpc PRIVATE SYNTHYBOY_MPC_OVERLAY_GPU=1 SYNTHYBOY_MPC_OVERLAY_GPU_FRAME_MS=${SYNTHYBOY_MPC_OVERLAY_GPU_FRAME_MS})
     target_link_libraries(synthyboy_mpc PRIVATE ${CMAKE_DL_LIBS})
     add_subdirectory(overlay/gpu-helper)
-endif()
-
-# Pad pressure to Filter 1 cutoff (docs/MPC.md "Pad pressure"): two automatable parameters "Pad Pressure" and "Pad Pressure Amount" after the spectrum columns (before the overlay build's "Overlay Instance", which stays last), saved in
-# the state chunk. The overlay's Master page reads them, so the MPC package needs the plugin built with this ON (the default of this shell). The
-# source default is 0: OFF builds the plugin byte for byte as it was without this code. The layer itself is in the own engine (the engine of the MPC package).
-option(SYNTHYBOY_MPC_PAD_PRESSURE "MPC shell: pad pressure to Filter 1 cutoff (two parameters, state)" ON)
-if(SYNTHYBOY_MPC_PAD_PRESSURE)
-    target_compile_definitions(synthyboy_mpc PRIVATE SYNTHYBOY_MPC_PAD_PRESSURE=1)
 endif()
 
 # macOS: use export list + dead_strip to remove unreferenced symbols

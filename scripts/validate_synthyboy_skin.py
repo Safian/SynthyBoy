@@ -159,7 +159,7 @@ def check_parameter_handles(page):
 
 def check_display_bindings(page, qlinks):
     first = 2637  # hostmap::kLegacyLiveBase (fixed even as appended osc4.* parameters grow past 4083)
-    live = range(first, first + 4)  # shell-mpc/lfo_live.h (32 spectrum placeholders removed)
+    live = range(first, first + 4)  # the four "LFO n Cursor" placeholder slots (host_param_map.h kLegacyLiveCount)
     for value in walk([page["tabs"], page["componentDefinitions"]]):
         if isinstance(value, str):
             for match in re.finditer(r"\bParameter (\d+)\b", value):

@@ -1,4 +1,4 @@
-// SynthyBoy - MPC shell: the start-up record. Where the time of the first open of the plugin goes, measured on the device instead of guessed (docs/MPC.md "Start-up time").
+// SynthyBoy - MPC shell: the start-up record. Where the time of the first open of the plugin goes, measured on the device instead of guessed (docs/MPC.md "Start-up time" (as of ef9bcb8d0)).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //

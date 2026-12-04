@@ -1,7 +1,7 @@
 // SynthyBoy - the output stage of the MPC VST2 shell (shell-mpc/output_stage.h adds its plugin setting LIMIT around it) and of the offline
 // renders that play what a shell plays (tools/preset-render --output-stage, tools/sound-lab "stage=on"). One header, no allocation, no lock, no libm call per sample: safe on the audio thread.
 //
-// The signal path (docs/MPC.md "Output level" has the reasoning and the measurements):
+// The signal path (docs/MPC.md "Output level" (as of ef9bcb8d0) has the reasoning and the measurements):
 //   input -> non-finite samples become 0 -> make-up gain (kMakeupGainDb by default, smoothed over kGainSmoothingSeconds) -> look-ahead delay line ----> x gain -> safety clip -> output
 //                                                                                     \-> detector (stereo linked) -----------------------------^
 // Detector, per sample, in the linear gain domain:

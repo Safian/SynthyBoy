@@ -1,5 +1,5 @@
 // SynthyBoy - MPC overlay: the MODULATION MATRIX page of the Mod tab (the plugin owns the page logic, the controls are native cells of the host skin, owner decision 2026-11-27: the C++ layer has no UI elements): the 64 slots of
-// the matrix, the page of one slot and the targets page of a source wired to the engine parameters (modNN.* of the table, docs/MPC.md "Modulation UI"). The plain data of the page (the slots with their filter and scroll window,
+// the matrix, the page of one slot and the targets page of a source wired to the engine parameters (modNN.* of the table, docs/ui-components/screens/mod.md). The plain data of the page (the slots with their filter and scroll window,
 // the rectangles of the native cells, the Q members) is mod_model.h; the binding of the native cells is publishNative*. One object per (page view, plugin instance). Pure: no OS headers, no threads of its own; the overlay
 // thread calls update () / touch () / tick () / draw (), with the instance as IInstanceView.
 // While no slot is in use the matrix has no rows to show: the page is the quick-add BOARD instead (native, published by publishNativeBoard): every source the engine has. A tap on a chip opens the targets page of that source

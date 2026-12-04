@@ -33,4 +33,4 @@ LFO: RATE, TIMING, MOTION, KEY FOLLOW (key follow sync only), SHAPE (SMOOTH, HOS
 
 ## C++ owners
 
-`shell-mpc/overlay/lfo_ui.h`, `lfo_layout.h`, `lfo_shape_files.h`, `native_marker_covers.h`; `shell-mpc/lfo_live.h`, `native_lfo_controls.h`, `native_lfo_editor.h`, `native_lfo_detail.h`, `native_lfo_pick.h`. Retired unreferenced members (`9fc32b0b`): `kSyncTrip/kSyncDot/kHostPick`, `playCells`, `playDots`, `selector_`, `scan_`, `isSourceAssigned`, `compactBlock`, `gridOf`, `nativeDetailFields_`, `kStyleLast`.
+`shell-mpc/overlay/lfo_ui.h`, `lfo_layout.h`, `lfo_shape_files.h`, `native_marker_covers.h`; `native_lfo_controls.h`, `native_lfo_editor.h`, `native_lfo_detail.h`, `native_lfo_pick.h`. Retired unreferenced members (`9fc32b0b`): `kSyncTrip/kSyncDot/kHostPick`, `playCells`, `playDots`, `selector_`, `scan_`, `isSourceAssigned`, `compactBlock`, `gridOf`, `nativeDetailFields_`, `kStyleLast`.

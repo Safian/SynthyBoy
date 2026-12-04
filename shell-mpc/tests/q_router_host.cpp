@@ -1,4 +1,4 @@
-// SynthyBoy - MPC shell test: the Q router (shell-mpc/q_router.h, docs/MPC.md "Q proxies"): sixteen proxies: Q 1 .. 4 stand for the targets of the active group, Q 5 .. 16 for the next groups of the page. Pure logic, no plugin: the
+// SynthyBoy - MPC shell test: the Q router (shell-mpc/q_router.h, docs/MPC.md "Q proxies" (as of ef9bcb8d0)): sixteen proxies: Q 1 .. 4 stand for the targets of the active group, Q 5 .. 16 for the next groups of the page. Pure logic, no plugin: the
 // parameters are a small array here. Checks the group (up to four targets, "none", out of range), reading, writing (echo, restore window, clamping, NaN), what the display thread reports
 // (a group change: all four values once; a changed target: that Q once; a host write: the real parameter, not the Q itself), no allocation on the getParameter / setParameter paths, and
 // threads writing, reading, changing the group and polling at the same time (run it under ThreadSanitizer too).

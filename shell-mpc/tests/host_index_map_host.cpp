@@ -2,8 +2,6 @@
 // Usage: host_index_map_host
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#define SYNTHYBOY_MPC_LFO_LIVE 1
-#define SYNTHYBOY_MPC_PAD_PRESSURE 1
 #include "../synthyboy_mpc.cpp"
 
 #include <cmath>
@@ -30,6 +28,18 @@ static VstIntPtr hostMaster (AEffect*, VstInt32 opcode, VstInt32, VstIntPtr, voi
     return opcode == audioMasterVersion ? 2400 : 0;
 }
 
+static int overlayReports = 0;
+static float overlayReported = -1.0f;
+static VstIntPtr countingMaster (AEffect*, VstInt32 opcode, VstInt32 index, VstIntPtr, void*, float opt)
+{
+    if (opcode == audioMasterAutomate && index == PluginInstance::overlayParamIndex())
+    {
+        ++overlayReports;
+        overlayReported = opt;
+    }
+    return opcode == audioMasterVersion ? 2400 : 0;
+}
+
 int main()
 {
     // 1. Legacy block bases stay invariant.
@@ -42,7 +52,7 @@ int main()
     const size_t nEng = synthyboy::paramCount();
     const synthyboy::ParamInfo* table = synthyboy::paramTable();
     check (nEng == 2784, "engine paramCount is 2784");
-    check (hm::hostParamCount() == 4220, "total host param count is 4220");
+    check (hm::hostParamCount() == 4221, "total host param count is 4221");
 
     // 2. Every legacy engine parameter (excluding the 9 reused inert sub slots) keeps host == engine index.
     for (int i = 0; i < hm::kLegacyEngineHostCount; ++i)
@@ -115,6 +125,20 @@ int main()
         pluginDispatcher (&effect, effGetParamName, 1558, 0, nameBuf, 0.0f);
         check (std::strcmp (nameBuf, "Osc 4 On") == 0, "effGetParamName(1558) returns Osc 4 On");
 
+        // The host-visible list: the name at the first index of every block (a block that moved or lost a parameter shifts the names).
+        const auto nameAt = [&] (VstInt32 i) { char b[64] = {}; pluginDispatcher (&effect, effGetParamName, i, 0, b, 0.0f); return std::string (b); };
+        check (nameAt (2637) == "LFO 1 Cursor" && nameAt (2640) == "LFO 4 Cursor", "names at 2637 and 2640 are the LFO cursors");
+        check (nameAt (2641) == "Pad Pressure" && nameAt (2642) == "Pad Pressure Amount", "names at 2641 and 2642 are the pad pressure parameters");
+        check (nameAt (2643) == "Overlay Instance", "name at 2643 is Overlay Instance");
+        char disp[64] = {};
+        pluginDispatcher (&effect, effGetParamDisplay, 2638, 0, disp, 0.0f);
+        check (std::strcmp (disp, "idle") == 0 && pluginGetParameter (&effect, 2638) == 0.0f, "an LFO cursor slot reads 0 and shows idle");
+        pluginSetParameter (&effect, 2638, 0.5f);
+        check (pluginGetParameter (&effect, 2638) == 0.0f, "a write to an LFO cursor slot is ignored");
+        check (pluginDispatcher (&effect, effCanBeAutomated, 2638, 0, nullptr, 0.0f) == 0, "an LFO cursor slot is not automatable");
+        check (nameAt (0) == std::string (table[0].name), "name at 0 is the first engine parameter");
+        check (nameAt (hm::hostParamCount() - 1) != "", "the last host parameter has a name");
+
         pluginSetParameter (&effect, 1558, 1.0f);
         check (plugin->paramMirror[engOf ("osc4.on")].load (std::memory_order_relaxed) >= 0.5f, "setParameter(1558) updates osc4.on");
         check (std::fabs (pluginGetParameter (&effect, 1558) - 1.0f) < 1e-6f, "getParameter(1558) reads osc4.on");
@@ -123,6 +147,23 @@ int main()
         pluginSetParameter (&effect, hOsc1Low, 1.0f);
         check (plugin->paramMirror[engOf ("osc1.lowest_only")].load (std::memory_order_relaxed) >= 0.5f, "setParameter(tail) updates osc1.lowest_only");
         check (std::fabs (pluginGetParameter (&effect, hOsc1Low) - 1.0f) < 1e-6f, "getParameter(tail) reads osc1.lowest_only");
+    }
+
+    // 7. "Overlay Instance": the display thread's poll reports once per raised flag (a slot, uiFullOpen or the native mixer changing raise it), never without it.
+    {
+        auto plugin = std::make_unique<PluginInstance>();
+        AEffect effect {};
+        plugin->audioMaster = countingMaster;
+        plugin->hostKnows.store (true, std::memory_order_release);
+        const VstInt32 idx = PluginInstance::overlayParamIndex();
+        plugin->overlayPoll (&effect, idx);
+        check (overlayReports == 0, "overlayPoll: nothing reported while no flag is raised");
+        plugin->uiFullOpen.store (true, std::memory_order_relaxed);
+        plugin->overlayReportDue.store (true, std::memory_order_release);
+        plugin->overlayPoll (&effect, idx);
+        check (overlayReports == 1 && overlayReported == synthyboy_mpc::overlay::fullScreenParamValue(), "overlayPoll: a raised flag reports the full screen frame once");
+        plugin->overlayPoll (&effect, idx);
+        check (overlayReports == 1, "overlayPoll: the flag is consumed");
     }
 
     std::printf ("host_index_map_host: %d fail(s)\n", fails);

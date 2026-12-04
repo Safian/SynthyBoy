@@ -4,7 +4,7 @@
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// Rules (docs/MPC.md "Overlay (experimental)", "Discovery"):
+// Rules (docs/MPC.md "Overlay (experimental)" (as of ef9bcb8d0), "Discovery"):
 //  CRTC / primary plane: the PRIMARY plane (type 1) that is on a CRTC with a valid mode and shows a framebuffer is the application's UI plane, its CRTC is ours. A driver that reports no
 //  plane types (no universal planes): the CRTC with a valid mode and a framebuffer (GETCRTC), and the plane showing that framebuffer.
 //  Overlay plane: free (no CRTC, no framebuffer), can go on that CRTC (possible_crtcs), offers ARGB8888, is not a cursor plane, and stacks above every plane the application has on the CRTC
