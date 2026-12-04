@@ -527,7 +527,7 @@ TEST (extra_filters_jump_skips_the_cutoff_smoother)
         f.setParams (p);
         float peak = 0.0f;
         // the states hold the 5 kHz tone when the cutoff drops, and a state variable filter rings them out at its new cutoff (about 40 samples to 1/e at 200 Hz): the window starts at
-        // sample 192, when that is over; the one pole smoother (270 samples to 1/e) still has the cutoff at several kHz there
+        // sample 192, when that is over; the one pole smoother on the pitch (270 samples to 1/e of the 6.5 octaves) still has the cutoff between 1.8 and 1.1 kHz there
         for (int i = 0; i < 256; ++i)
         {
             const float y = f.process (std::sin (w * static_cast<float> (2560 + i)));
@@ -538,7 +538,10 @@ TEST (extra_filters_jump_skips_the_cutoff_smoother)
     };
     const float smooth = tail (false), jumped = tail (true);
     std::printf ("    5 kHz after a step of the cutoff to 200 Hz: peak %.3f with the smoother, %.3f with jump\n", static_cast<double> (smooth), static_cast<double> (jumped));
-    CHECK (smooth > 0.4f);
+    // (T-022(1): the smoother runs on the pitch since 2026-12-04. The linear one still had the cutoff at several kHz in the window and let 0.4 of the tone through; this one is
+    // at 1.8 .. 1.1 kHz there: 0.092 measured against 0.009 with jump.)
+    CHECK (smooth > 0.05f);
+    CHECK (smooth > 5.0f * jumped);
     CHECK (jumped < 0.15f);
 }
 
@@ -1682,5 +1685,81 @@ TEST (extra_diode_d7_matches_the_converged_solution)
             r[i] = ref.step (static_cast<double> (saw2[i]), static_cast<double> (g), 1.0, 0.5, static_cast<double> (sr));
         }
         CHECK (diodeRelRms (r, y, 1000) < 1.0e-3);
+    }
+}
+
+// ---- the cutoff smoother (T-022(1), docs/dsp-knowledge/filters.md "Cutoff smoother") ------------------------------------------------------------------------------------------------
+namespace synthyboy::filters
+{
+float filterSmoothedCutoff (const Filter& f) noexcept;
+}
+
+namespace
+{
+/** A step of the target cutoff from `from` to `to` Hz on a settled filter: the times (ms) until the smoothed cutoff stays within 12 semitones and within 1 semitone of the target,
+    and how far (semitones) it moved in the first 32 samples (one control period of the engine). `block`: the samples per process call; `hold`: FilterParams::coefHold. */
+struct StepTimes { double ms12 = 0.0, ms1 = 0.0, firstPeriodSemis = 0.0, endHz = 0.0; };
+StepTimes cutoffStep (double rate, float from, float to, int block, int hold)
+{
+    Filter f;
+    f.prepare (rate);
+    f.setType (static_cast<int> (FilterType::Low12));
+    FilterParams p;
+    p.cutoff = from;
+    p.coefHold = hold;
+    p.jump = true;
+    f.setParams (p);
+    f.reset();
+    p.jump = false;
+    p.cutoff = to;
+    f.setParams (p);
+    std::vector<float> in (static_cast<size_t> (block), 0.0f), out (static_cast<size_t> (block));
+    StepTimes r;
+    const int total = static_cast<int> (rate * 0.2);
+    int last12 = 0, last1 = 0;
+    for (int n = 0; n < total; n += block)
+    {
+        f.process (in.data(), out.data(), block);
+        const double hz = static_cast<double> (synthyboy::filters::filterSmoothedCutoff (f));
+        const double semis = 12.0 * std::fabs (std::log2 (hz / static_cast<double> (to)));
+        if (semis > 12.0)
+            last12 = n + block;
+        if (semis > 1.0)
+            last1 = n + block;
+        if (n + block == 32)
+            r.firstPeriodSemis = 12.0 * std::fabs (std::log2 (hz / static_cast<double> (from)));
+        r.endHz = hz;
+    }
+    r.ms12 = 1000.0 * last12 / rate;
+    r.ms1 = 1000.0 * last1 / rate;
+    return r;
+}
+} // namespace
+
+// The cutoff smoother on a large step, both directions (100 Hz <-> 10 kHz, 79.7 semitones). Measured line by line; the checks pin the log domain smoother: the same times up and
+// down, a time to within one semitone of tau * ln (79.7) = 24.3 ms (tau = 1 / 180 s), the same share of the distance in the first control period in both directions, and the
+// cutoff ends on the target itself.
+TEST (extra_filters_cutoff_smoother_is_symmetric_in_pitch)
+{
+    for (double rate : { 44100.0, 48000.0, 96000.0 })
+        for (int hold : { 1, 4 })
+        {
+            const StepTimes up = cutoffStep (rate, 100.0f, 10000.0f, 1, hold), down = cutoffStep (rate, 10000.0f, 100.0f, 1, hold);
+            std::printf ("CUTOFF-SMOOTHER %6.0f Hz hold=%d: 100 -> 10k within 12 st after %.2f ms, within 1 st after %.2f ms, first 32 samples %.2f st; 10k -> 100: %.2f ms, %.2f ms, %.2f st; ends %.3f / %.3f Hz\n",
+                         rate, hold, up.ms12, up.ms1, up.firstPeriodSemis, down.ms12, down.ms1, down.firstPeriodSemis, up.endHz, down.endHz);
+            const double tau = 1000.0 / 180.0, expected = tau * std::log (12.0 * std::log2 (100.0));
+            CHECK_NEAR (up.ms1, expected, 0.15);   // (one sample at 44.1 kHz is 0.023 ms; the series of the conversion and the float steps are far below that)
+            CHECK_NEAR (down.ms1, expected, 0.15);
+            CHECK_NEAR (up.ms1, down.ms1, 0.05);
+            CHECK_NEAR (up.ms12, down.ms12, 0.05);
+            CHECK_NEAR (up.firstPeriodSemis, down.firstPeriodSemis, 0.01);
+            CHECK_EQ (up.endHz, 10000.0);
+            CHECK_EQ (down.endHz, 100.0);
+        }
+    // the block size does not change the smoothed cutoff (the frequency is made on the last sample of every call)
+    for (int block : { 1, 7, 32, 64 })
+    {
+        const StepTimes a = cutoffStep (48000.0, 400.0f, 3200.0f, block, 4), b = cutoffStep (48000.0, 400.0f, 3200.0f, 1, 4);
+        CHECK_NEAR (a.ms1, b.ms1, 1000.0 * block / 48000.0 + 1.0e-9); // (read once per call: the time is rounded up to the block)
     }
 }

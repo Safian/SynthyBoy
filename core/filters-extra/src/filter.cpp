@@ -175,6 +175,7 @@ public:
         shHeld_ = 0.0f;
 
         smoothedCutoff_ = std::max (20.0f, std::min (params_.cutoff, static_cast<float> (sampleRate_ * 0.49)));
+        smoothedLog_ = std::log2 (smoothedCutoff_);
         smoothedRes_ = std::max (0.0f, std::min (params_.resonance, 1.0f));
         heldCutoff_ = smoothedCutoff_;
         heldRes_ = smoothedRes_;
@@ -212,6 +213,7 @@ public:
     }
 
     /** Heap bytes / blocks of the delay lines (tests, through filterDelayBytes () / filterDelayAllocs ()). */
+    float smoothedCutoffHz() const noexcept { return smoothedCutoff_; }
     size_t delayBytes() const noexcept
     {
         size_t n = delayArena_.capacity() * sizeof (float);
@@ -266,6 +268,7 @@ public:
         if (params.jump)
         {
             smoothedCutoff_ = std::max (20.0f, std::min (params.cutoff, static_cast<float> (sampleRate_ * 0.49)));
+            smoothedLog_ = targetLog (smoothedCutoff_);
             smoothedRes_ = std::max (0.0f, std::min (params.resonance, 1.0f));
             heldCutoff_ = smoothedCutoff_;
             heldRes_ = smoothedRes_;
@@ -309,9 +312,12 @@ public:
         const float targetCutoff = std::max (20.0f, std::min (params_.cutoff, srFloat * 0.49f));
         const float targetRes = std::max (0.0f, std::min (params_.resonance, 1.0f));
 
-        // One-pole smoother (~30 Hz tracking rate)
+        // One pole smoothers with the time constant 1 / 180 s (5.6 ms, a corner of 28.6 Hz); the coefficient is capped at 0.05 (rates below 3.6 kHz). The cutoff is smoothed
+        // as a pitch (log2 of the frequency, see smoothLogStep ()), the resonance as it is.
         const float smoothCoeff = std::min (0.05f, 180.0f / srFloat);
-        smoothedCutoff_ += smoothCoeff * (targetCutoff - smoothedCutoff_);
+        const float targetLogHz = targetLog (targetCutoff);
+        smoothLogStep (smoothedLog_, targetLogHz, smoothCoeff, smoothSnap (smoothCoeff));
+        smoothedCutoff_ = logToHz (smoothedLog_, targetLogHz, targetCutoff);
         smoothedRes_ += smoothCoeff * (targetRes - smoothedRes_);
 
         const float g = needsPrimaryG (type_) ? tanM (kPi * smoothedCutoff_ / srFloat) : 0.0f;
@@ -333,6 +339,8 @@ public:
         const CallParams k = callParams();
         const float fixedTargetCutoff = std::max (20.0f, std::min (params_.cutoff, srFloat * 0.49f));
         const float fixedTargetRes = std::max (0.0f, std::min (params_.resonance, 1.0f));
+        const float fixedTargetLog = targetLog (fixedTargetCutoff);
+        const float snap = smoothSnap (smoothCoeff);
         // g = tanM (pi cutoff / sr) of processInternal (): skipped for the 22 types that never read g, and redone only when cutoff changes (bit for bit).
         const bool useG = needsPrimaryG (type_);
         uint32_t gCutoffBits = 0;
@@ -341,16 +349,23 @@ public:
 
         for (int i = 0; i < numSamples; ++i)
         {
-            float targetCutoff = fixedTargetCutoff;
+            float targetCutoff = fixedTargetCutoff, targetLogHz = fixedTargetLog;
             if (cutoffMod != nullptr)
+            {
                 targetCutoff = std::max (20.0f, std::min (cutoffMod[i], srFloat * 0.49f));
+                targetLogHz = targetLog (targetCutoff);
+            }
 
             float targetRes = fixedTargetRes;
             if (resMod != nullptr)
                 targetRes = std::max (0.0f, std::min (resMod[i], 1.0f));
 
-            smoothedCutoff_ += smoothCoeff * (targetCutoff - smoothedCutoff_);
+            // the cutoff moves as a pitch; its frequency is made where it is read: on the first sample of a hold (every sample without a hold) and on the last sample of the
+            // call (the state the next call starts from)
+            smoothLogStep (smoothedLog_, targetLogHz, smoothCoeff, snap);
             smoothedRes_ += smoothCoeff * (targetRes - smoothedRes_);
+            if (hold <= 1 || holdCount == 0 || i == numSamples - 1)
+                smoothedCutoff_ = logToHz (smoothedLog_, targetLogHz, targetCutoff);
             if (hold <= 1 || holdCount == 0)
             {
                 heldCutoff_ = smoothedCutoff_;
@@ -490,7 +505,10 @@ public:
                     if (f[l]->diffuserDelays_[i].empty())
                         return false;
 
-        const V vTargetCutoff = V::set (targetCutoff[0], targetCutoff[1]), vTargetRes = V::set (targetRes[0], targetRes[1]);
+        const V vTargetRes = V::set (targetRes[0], targetRes[1]);
+        const float targetLogHz[2] = { fa.targetLog (targetCutoff[0]), fb.targetLog (targetCutoff[1]) };
+        float smoothedLog[2] = { fa.smoothedLog_, fb.smoothedLog_ };
+        const float snap = smoothSnap (smoothCoeff);
         const V vSmooth = V::all (smoothCoeff);
         const V vDriveGain = V::set (1.0f + 2.5f * drive[0], 1.0f + 2.5f * drive[1]);
         const V vMix = V::set (mix[0], mix[1]), vOneMinusMix = V::set (1.0f - mix[0], 1.0f - mix[1]);
@@ -595,11 +613,15 @@ public:
         int holdCount = 0;
         for (int i = 0; i < numSamples; ++i)
         {
-            smoothedCutoff = smoothedCutoff + vSmooth * (vTargetCutoff - smoothedCutoff);
+            // the cutoff smoother of processBlock (), lane by lane: the same calls, so the same bits
+            smoothLogStep (smoothedLog[0], targetLogHz[0], smoothCoeff, snap);
+            smoothLogStep (smoothedLog[1], targetLogHz[1], smoothCoeff, snap);
             smoothedRes = smoothedRes + vSmooth * (vTargetRes - smoothedRes);
             // the held cutoff and resonance are new only on the first sample of a hold (every sample without a hold): only there can the coefficients that follow
             // them change, so only there are the lanes' values compared with the last ones (the other samples would find them equal and skip the same work)
             const bool newHold = hold <= 1 || holdCount == 0;
+            if (newHold || i == numSamples - 1)
+                smoothedCutoff = V::set (logToHz (smoothedLog[0], targetLogHz[0], targetCutoff[0]), logToHz (smoothedLog[1], targetLogHz[1], targetCutoff[1]));
             if (newHold) // (i % hold) == 0
             {
                 heldCutoff = smoothedCutoff;
@@ -911,6 +933,7 @@ public:
         for (int l = 0; l < 2; ++l)
         {
             f[l]->smoothedCutoff_ = smoothedCutoff.get (l);
+            f[l]->smoothedLog_ = smoothedLog[l];
             f[l]->smoothedRes_ = smoothedRes.get (l);
             f[l]->heldCutoff_ = heldCutoff.get (l);
             f[l]->heldRes_ = heldRes.get (l);
@@ -1155,6 +1178,40 @@ private:
     FilterParams params_;
 
     float smoothedCutoff_ = 1000.0f;
+    float smoothedLog_ = 9.96578428f;      // log2 of smoothedCutoff_: the state of the cutoff smoother (it runs on the pitch)
+    float targetLogOf_ = 1000.0f, targetLog_ = 9.96578428f; // the last target cutoff and its log2 (targetLog ())
+
+    /** log2 of a target cutoff, kept for the last argument: the target changes once per control period at most, so the library call is not made per sample. */
+    SYNTHYBOY_FILTER_INLINE float targetLog (float hz) noexcept
+    {
+        if (!sameBitsF (hz, targetLogOf_))
+        {
+            targetLogOf_ = hz;
+            targetLog_ = std::log2 (hz);
+        }
+        return targetLog_;
+    }
+    /** One sample of the cutoff smoother: the one pole on log2 (Hz), so a step takes the same time upwards and downwards and moves by the same share of the remaining
+        interval per sample. Within `snap` octaves of the target the state is set to it: the cutoff then is the target itself and logToHz () makes nothing. */
+    SYNTHYBOY_FILTER_INLINE static void smoothLogStep (float& state, float target, float coeff, float snap) noexcept
+    {
+        const float d = target - state;
+        state = std::fabs (d) < snap ? target : state + coeff * d;
+    }
+    /** The snap distance of smoothLogStep (): a float state below 16 stops moving when coeff * d is under half its last bit (4.8e-7), so the snap must be wider than
+        4.8e-7 / coeff, or the state would rest short of the target for ever. 1e-6 / coeff: 0.29 cent at 44.1 kHz, 0.64 cent at 96 kHz, 1.3 cent at 192 kHz. */
+    SYNTHYBOY_FILTER_INLINE static float smoothSnap (float coeff) noexcept { return 1.0e-6f / coeff; }
+    /** The frequency of the smoother's state: the target once the state has reached it, else 2^state by a series (no library call: floor and fraction, e^g for
+        |g| <= 0.347 to g^6, the next term is below 1.2e-7). state is log2 of 20 Hz .. 0.49 of the rate, so it is positive and its whole part is below 31. */
+    SYNTHYBOY_FILTER_INLINE static float logToHz (float state, float targetLogHz, float targetHz) noexcept
+    {
+        if (state == targetLogHz)
+            return targetHz;
+        const int whole = static_cast<int> (state);
+        const float g = (state - static_cast<float> (whole) - 0.5f) * 0.69314718f;
+        const float e = 1.0f + g * (1.0f + g * (0.5f + g * (0.16666667f + g * (0.041666667f + g * (0.0083333333f + g * 0.0013888889f)))));
+        return e * 1.41421356f * static_cast<float> (1u << whole);
+    }
     float smoothedRes_ = 0.0f;
     float heldCutoff_ = 1000.0f, heldRes_ = 0.0f; // what processBlock runs on while coefHold > 1
 
@@ -2175,6 +2232,12 @@ size_t filterDelayBytes (const Filter& f) noexcept
 size_t filterDelayAllocs (const Filter& f) noexcept
 {
     return (f.*filterImplMember (FilterImplAccess {}))->delayAllocs();
+}
+
+/** Tests and measurements: the cutoff the filter runs on after its smoother, in Hz (as of the last processed sample). */
+float filterSmoothedCutoff (const Filter& f) noexcept
+{
+    return (f.*filterImplMember (FilterImplAccess {}))->smoothedCutoffHz();
 }
 
 void Filter::reset() noexcept
