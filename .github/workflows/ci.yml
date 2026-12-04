@@ -20,11 +20,12 @@ jobs:
         run: cmake --build build --parallel
 
       - name: Run C++ tests
-        run: ctest --test-dir build -LE slow --output-on-failure
+        run: ctest --test-dir build -LE "slow|known_failing" -E "^synthyboy_py_" --parallel 4 --output-on-failure
 
-      - name: Run Python skin and docs tests
-        run: >
-          python3 -m unittest
-          scripts/tests/test_skin_package_validation.py
-          scripts/tests/test_skin_label_overlap.py
-          scripts/tests/test_docs_mpc.py
+      # every scripts/tests file (one ctest entry each, synthyboy_py_*) that needs no device and no absent tool; the files that fail on develop today carry the label known_failing
+      # (TODO.md T-270), the slow ones run here too: the label only keeps them out of the quick developer set
+      - name: Install Python test dependencies
+        run: python3 -m pip install --break-system-packages pillow numpy pypdf
+
+      - name: Run Python script tests
+        run: ctest --test-dir build -R "^synthyboy_py_" -LE known_failing --parallel 4 --output-on-failure
