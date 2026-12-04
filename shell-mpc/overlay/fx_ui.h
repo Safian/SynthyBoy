@@ -150,6 +150,8 @@ public:
         (void) nowMs;
         (void) stack;
         live_ = in.live;
+        fxBudget_ = {};
+        inst.fxBudgetStatus (fxBudget_);
         // the structure of the chain: a signature of the parameters that decide it
         readRackStructure (inst);
         const uint64_t generation = inst.stateGeneration();
@@ -192,6 +194,8 @@ public:
     void prepareSnapshot (IInstanceView& inst, const page::Input& in)
     {
         live_ = in.live;
+        fxBudget_ = {};
+        inst.fxBudgetStatus (fxBudget_);
         readRackStructure (inst);
         stateGeneration_ = inst.stateGeneration();
         lastInstance_ = &inst;
@@ -223,6 +227,39 @@ public:
         {
             editor_.display.draw (sb);
             editor_.display.drawLive (sb);
+            if (itemOverBudget (selectedItem_))
+            {
+                const ui::Rect r = editor_.display.rect();
+                if (! r.empty())
+                {
+                    const int pw = std::min (r.w - 24, 240);
+                    const int ph = 28;
+                    const ui::Rect pill { r.x + (r.w - pw) / 2, r.bottom() - 12 - ph, pw, ph };
+                    ui::Pen p (sb, true, false);
+                    const auto& T = ui::theme::L();
+                    p.rrect (pill, T.rChip, p.c (T.bg0, 225));
+                    p.rrect (pill, T.rChip, p.c (T.env[0], 255), 1.5f);
+                    p.textCentered (pill, "CPU LIMIT - BYPASSED", 13.0f, p.c (T.env[0], 255), 9.0f);
+                }
+            }
+        }
+        // Highlight chain tiles bypassed by the tier-low 35% FX CPU budget
+        if (fxBudget_.overModules != 0u || fxBudget_.overSlots != 0u)
+        {
+            ui::Pen p (sb, true, false);
+            const auto& T = ui::theme::L();
+            const int n = visibleCards();
+            for (int i = 0; i < n; ++i)
+            {
+                const auto& item = cardItem (firstCard() + i);
+                if (! itemOverBudget (item))
+                    continue;
+                const ui::Rect tr = chainTileRect (i);
+                p.rrect (tr, T.rControl, p.c (T.env[0], 235), 2.0f);
+                const ui::Rect badge { tr.right() - 42, tr.y + 4, 38, 16 };
+                p.rrect (badge, T.rChip, p.c (T.env[0], 235));
+                p.textCentered (badge, "CPU", 10.0f, p.c (T.onBright, 255), 8.0f);
+            }
         }
     }
 
@@ -1655,7 +1692,16 @@ private:
     int scope_ = 0;                                         // 0: the chain of the viewed bus; 3 .. 9: the chain of a band rack
     std::vector<float> plain_;
     const synthyboy::LiveValues* live_ = nullptr;   // the readout of the last update (the meters)
+    synthyboy::FxBudgetStatus fxBudget_ {};
     uint32_t chainSig_ = 0;
+
+    bool itemOverBudget (const Item& item) const noexcept
+    {
+        if (item.index < 0 || item.index >= 32)
+            return false;
+        const uint32_t bit = 1u << item.index;
+        return item.pool ? (fxBudget_.overSlots & bit) != 0u : (fxBudget_.overModules & bit) != 0u;
+    }
     uint64_t stateGeneration_ = 0;
 
     // the response of the FX filter

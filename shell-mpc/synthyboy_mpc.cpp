@@ -361,6 +361,7 @@ struct PluginInstance
         {
             return inst.engine ? inst.engine->takeClipFlag() : false;
         }
+        bool fxBudgetStatus (synthyboy::FxBudgetStatus& out) const noexcept override { return inst.engine && inst.engine->fxBudgetStatus (out); }
         void requestMeters() noexcept override { if (inst.engine) inst.engine->requestMeters(); }
         bool nativeMixerCellsAvailable() const noexcept override { return true; }
         void setNativeMixerMeter (int strip, float peak, float hold) noexcept override

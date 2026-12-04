@@ -19,6 +19,7 @@
 #include "../ui/clip_hold.h"
 #include "synthyboy/content_state.h"
 #include "synthyboy/content_store.h"
+#include "synthyboy/engine.h"
 #include "synthyboy/readout.h"
 #include "synthyboy/state.h"
 #include "synthyboy/wavetable_catalogue.h"
@@ -65,6 +66,8 @@ public:
     bool readLive (void* out, size_t bytes) const noexcept override { return out != nullptr && bytes == sizeof (synthyboy::LiveValues) && live (*static_cast<synthyboy::LiveValues*> (out)); }
     /** The live values of the engine (readout of the targets the overlay subscribed, the LFO phases, the envelope stages ...). false: the engine has not written any yet. */
     virtual bool live (synthyboy::LiveValues& out) const noexcept = 0;
+    /** Current FX CPU budget status (IEngine::fxBudgetStatus): overModules / overSlots bitmasks of instances bypassed by the tier-low FX budget. */
+    virtual bool fxBudgetStatus (synthyboy::FxBudgetStatus& /*out*/) const noexcept { return false; }
     /** True if the master stage safety knee was hit since the last poll (IEngine::takeClipFlag). Cleared on read. */
     virtual bool takeClipFlag() noexcept { return false; }
     /** The timed warning belongs to this instance. Only the overlay thread updates it. */

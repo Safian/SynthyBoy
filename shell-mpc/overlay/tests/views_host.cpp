@@ -1921,6 +1921,36 @@ int main()
         }
         check (checked > 0, "T-061 checked FX slot kinds (" + std::to_string (checked) + ")");
     }
+    // FX CPU budget indicators on display and chain tiles
+    {
+        struct FxBudgetFakeInstance : FakeInstance
+        {
+            synthyboy::FxBudgetStatus budget {};
+            bool fxBudgetStatus (synthyboy::FxBudgetStatus& out) const noexcept override { out = budget; return true; }
+        };
+        FxBudgetFakeInstance inst;
+        inst.writeParam (synthyboy::findParamIndex (synthyboy::hashKey ("reverb.on")), 1.0f);
+        FxUi fx;
+        fx.setHostBackground (true);
+        UiStack stack;
+        synthyboy::LiveValues lv {};
+        page::Input pin {};
+        pin.live = &lv;
+        auto drawCount = [&] (uint32_t& ops, uint32_t& textBytes) {
+            fx.update (inst, stack, 1000.0, pin);
+            auto sc = std::make_unique<gpu::SceneData>();
+            gpu::SceneBuilder sb (*sc);
+            fx.draw (sb);
+            ops = sc->numOps;
+            textBytes = sc->numText;
+        };
+        uint32_t clearOps = 0, clearText = 0, overOps = 0, overText = 0;
+        drawCount (clearOps, clearText);
+        inst.budget.overModules = synthyboy::kFxReverb;
+        drawCount (overOps, overText);
+        check (overOps > clearOps && overText > clearText,
+               "FX over-budget emits display pill and chain-tile CPU badge");
+    }
     std::printf (g_fails ? "views_host: FAILED (%d)\n" : "views_host: OK\n", g_fails);
     return g_fails ? 1 : 0;
 }
