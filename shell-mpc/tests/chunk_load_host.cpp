@@ -9,6 +9,7 @@
 //   chunk text the plugin gives back (effGetChunk), so a caller can compare the sound and the state.
 #include "host_param_map.h"
 #include "mpc_vst2_abi.h"
+#include "vendor_calls.h"
 
 #include <cstdio>
 #include <cstring>
@@ -36,6 +37,7 @@ int main (int argc, char** argv)
     AEffect* e = entry ? entry (hostCallback) : nullptr;
     if (! e || e->magic != kEffectMagic) { std::fprintf (stderr, "no effect\n"); return 1; }
     e->dispatcher (e, effOpen, 0, 0, nullptr, 0.0f);
+    e->dispatcher (e, effVendorSpecific, synthyboy_mpc::kVendorSynchronousLoads, 1, nullptr, 0.0f);   // a load tool: the state and the audio right after effSetProgram (T-222)
     e->dispatcher (e, effSetSampleRate, 0, 0, nullptr, 44100.0f);
     e->dispatcher (e, effSetBlockSize, 0, 128, nullptr, 0.0f);
     e->dispatcher (e, effMainsChanged, 0, 1, nullptr, 0.0f);

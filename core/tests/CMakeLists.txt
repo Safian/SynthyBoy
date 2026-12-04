@@ -85,6 +85,8 @@ synthyboy_add_test(synthyboy_test_own_fx test_own_fx.cpp)
 synthyboy_add_full_run(synthyboy_test_own_fx)
 target_include_directories(synthyboy_test_own_fx PRIVATE "${PROJECT_SOURCE_DIR}/core/engine-own" "${PROJECT_SOURCE_DIR}/tools/own-oracle")
 synthyboy_add_test(synthyboy_test_own_osc_options test_own_osc_options.cpp)
+synthyboy_add_test(synthyboy_test_own_content_prepare test_own_content_prepare.cpp)   # T-222: content prepared off thread (prepareStateContent) sounds bit-identical to the usual load; contentReadyFor
+target_include_directories(synthyboy_test_own_content_prepare PRIVATE "${PROJECT_SOURCE_DIR}/core/engine-own")
 synthyboy_add_test(synthyboy_test_own_content_opt test_own_content_opt.cpp)   # the CPU optimisations of the library oscillators change no output sample
 target_include_directories(synthyboy_test_own_content_opt PRIVATE "${PROJECT_SOURCE_DIR}/core/engine-own")
 synthyboy_add_test(synthyboy_test_own_lib_quantize_levels test_own_lib_quantize_levels.cpp)   # the Quantize level count of the library oscillators made once per call: the same bits as once per sample

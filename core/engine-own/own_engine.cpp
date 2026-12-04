@@ -23,6 +23,7 @@
 
 #include "own_support.h"
 #include "osc/wavetable_bank.h"
+#include "osc/wavetable_registry.h"
 
 namespace synthyboy
 {
@@ -1166,6 +1167,63 @@ void OwnEngine::readyContentFor (const float* plain, size_t count) noexcept
             if (cs->userTable[o] && ! cs->userTable[o]->spectrumReady() && morphTypeParamIdx[o] >= 0
                 && static_cast<size_t> (morphTypeParamIdx[o]) < count && static_cast<int> (plain[morphTypeParamIdx[o]] + 0.5f) != 0)
                 cs->userTable[o]->buildSpectrum();
+}
+
+unsigned OwnEngine::spectralOscMaskOf (const float* plain, size_t count) const noexcept
+{
+    unsigned mask = 0;
+    for (int o = 0; o < 4; ++o)
+        if (oscTypeParamIdx[o] >= 0 && static_cast<size_t> (oscTypeParamIdx[o]) < count
+            && static_cast<int> (plain[oscTypeParamIdx[o]] + 0.5f) == kOscTypeSpectral)
+            mask |= 1u << o;
+    return mask;
+}
+
+bool OwnEngine::contentReadyFor (const StateContent& content, const float* plain, size_t count) const noexcept
+{
+    if (plain == nullptr)
+        return false;
+    for (int k = 0; k < 8; ++k)   // a built-in table the values name that is not built: the host thread would build it
+        if (wtParamIdx[k] >= 0 && static_cast<size_t> (wtParamIdx[k]) < count
+            && ! builtinWavetableSettled (std::clamp (static_cast<int> (plain[wtParamIdx[k]] + 0.5f), 0, kNumWavetableChoices - 1)))
+            return false;
+    const unsigned spectra = morphSpectrumMaskOfParams (plain, count);
+    for (int c = 0; c < kNumWavetableChoices; ++c)
+        if (((spectra >> c) & 1u) != 0)
+        {
+            const Wavetable* t = builtinWavetableIfReady (c);
+            if (t != nullptr && ! t->spectrumReady())
+                return false;
+        }
+    if (! content.samples.empty() || ! content.instruments.empty() || ! content.impulses.empty())
+        return false;   // decoded (and analysed) from files on every set: never cheap
+    for (const ContentWavetable& w : content.wavetables)
+    {
+        if (w.osc < 1 || w.osc > 4)
+            continue;
+        const std::string key = WavetableRegistry::keyForContentRef (w.ref.sha256);
+        const std::shared_ptr<const Wavetable> resident = key.empty() ? nullptr : WavetableRegistry::instance().find (key);
+        if (! resident)
+            return false;   // a file table that is not in memory: read, decoded, FFT'd and its cache written
+        const int mi = morphTypeParamIdx[w.osc - 1];
+        if (mi >= 0 && static_cast<size_t> (mi) < count && static_cast<int> (plain[mi] + 0.5f) != 0 && ! resident->spectrumReady())
+            return false;
+    }
+    return true;
+}
+
+std::shared_ptr<const ContentSet> OwnEngine::prepareStateContent (const StateContent& content, const float* plain, size_t count, const IContentStore* store)
+{
+    if (plain == nullptr)
+        return {};
+    readyContentFor (plain, count);   // the built-in tables and spectra, as the synchronous load does before it sets the parameters
+    std::shared_ptr<const ContentSet> set = ContentSet::build (content, store, spectralOscMaskOf (plain, count));
+    if (set)
+        for (int o = 0; o < 4; ++o)
+            if (set->userTable[o] && ! set->userTable[o]->spectrumReady() && morphTypeParamIdx[o] >= 0
+                && static_cast<size_t> (morphTypeParamIdx[o]) < count && static_cast<int> (plain[morphTypeParamIdx[o]] + 0.5f) != 0)
+                set->userTable[o]->buildSpectrum();   // what readyContent () does after the synchronous load, before the set is published
+    return set;
 }
 
 bool OwnEngine::contentPending() const noexcept
