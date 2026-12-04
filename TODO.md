@@ -18,7 +18,6 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 ## B00 — List UI v2 and owner decisions (code and decisions)
 - [ ] T-206 [DEVICE] Device check of list v2 (code merged; `9d9fa2e8` + `8aae7437e` verified 2026-12-02 on BOTH XL and Key 61: `Mod` row 0 `SELECT SOURCE` opens populated + `NONE` clears & closes; Key 61: FX Distortion, LFO 1 `WAVEFORM` + `MODE`, RND 1 `STYLE` open/apply/close; `fa67fe74` `nativeFilterRetireDue` + `a92640d2` fixed `Filter 1 MODEL` empty rows and verified on BOTH XL (`PZ SVF`) and Key 61 (`Analog`) with populated rows, apply & close; open: 250 ms opening guard, Play/Osc/Env/Macro/40 slots): on XL and Key 61 open lists on Play/Osc/Env/Macro pages, verify 250 ms opening guard does not eat opener's second press, 40 slots keep generic title (3402..3411, 32 FX rack slots). Done = verified on both devices.
 
-- [ ] T-002 Általános `SELECT` popup marad az Osc részletes menükre (3402..3411), az FX panel választóira (3033..3045), a megosztott Add listára (3454), a Play Env/LFO választóra, az Osc LOAD listákra; a filter MODEL/STYLE rögzített szavakat használ. Kész = oldalankénti nyitó-változat vagy mért döntés.
 - [ ] T-003 A 4,49 MB-os skin betöltési ideje (`m-064` XL `515.169 / 57083.244 ms`, `m-065` Key 61 `2419.410 / 56082.291 ms` a `docs/measurements/measurements.csv`-ben), és a `WithName[...]` címek szóközzel/számmal (csak TYPE, SOURCE, LFO SHAPE, ADD EFFECT igazolt). Kész = `WithName[...]` mérés.
 
 ## B01 — FX: code
