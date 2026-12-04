@@ -298,7 +298,7 @@ public:
         pzButtonShown_ = isPzModel (inst);
         pzOpen_.setEnabled (pzButtonShown_ && pzPowered (inst));
         if (pzButtonShown_)
-            pzOpen_.place ({ geo_.rect().x + 1144, geo_.rect().y + 72, 56, 56 });
+            pzOpen_.place ({ geo_.rect().x + 1208, geo_.rect().y + 72, 56, 56 });
         if (nowMs - modsAtMs_ >= kModsRefreshMs || modsDirty_)
         {
             refreshMods (inst);

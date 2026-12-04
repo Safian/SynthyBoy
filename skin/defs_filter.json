@@ -7196,7 +7196,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "WithName[Edit PZ Curve]/FromGesture/Parameter 2838"
+          "value": "Parameter 2838"
          }
         ]
        },
@@ -7206,7 +7206,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "1144 72 56 56",
+        "bounds": "1208 72 56 56",
         "additionalInvalidatingHandles": [
          "RangedEnabling/1/2/5/Parameter 2810",
          "RangedEnabling/2/3/4/Parameter 2843",

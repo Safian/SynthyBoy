@@ -7339,7 +7339,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 0 1280 628",
+        "bounds": "0 8 1280 620",
         "additionalInvalidatingHandles": [
          "RangedEnabling/1/8/11/Parameter 3865"
         ]
