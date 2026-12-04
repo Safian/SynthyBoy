@@ -552,11 +552,14 @@ def _set_type(instance, new_type):
 
 
 def resolve_title(table, enclosing, opener, instance):
-    """(found, title) of an opener instance: the literal `Parameter N` of its Data remap in `slots`, else `enclosing/opener`, else `opener` in `openers`."""
+    """(found, title) of an opener instance: the slot of the host parameter its Data remap names, in `slots`, else `enclosing/opener`, else `opener` in `openers`."""
+    from components.native.host_params.host_params import slot_of_parameter
+
     data = _data_remap(instance)
     match = re.search(r"Parameter (\d+)$", data) if isinstance(data, str) else None
-    if match and match.group(1) in table["slots"]:
-        return True, table["slots"][match.group(1)]
+    slot = slot_of_parameter(int(match.group(1))) if match else -1
+    if slot >= 0 and str(slot) in table["slots"]:
+        return True, table["slots"][str(slot)]
     for key in (f"{enclosing}/{opener}", opener):
         if key in table["openers"]:
             return True, table["openers"][key]

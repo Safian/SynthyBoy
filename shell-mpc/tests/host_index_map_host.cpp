@@ -44,19 +44,19 @@ int main()
 {
     // 1. The plugin's block bases are the constants of host_param_map.h (the one place of the layout). The only literal is the total: the skin binds `Parameter N`
     //    by number (skin/TUI.json), so a change of the host parameter count moves every number after it and must be made on purpose.
-    check (PluginInstance::overlayParamIndex() == hm::kLegacyOverlayParamIndex, "overlayParamIndex is the constant of the map");
-    check (PluginInstance::playBase() == hm::kLegacyPlayBase, "playBase is the constant of the map");
-    check (PluginInstance::qBase() == hm::kLegacyQBase, "qBase is the constant of the map");
-    check (PluginInstance::nativeUiBase() == hm::kLegacyNativeUiBase, "nativeUiBase is the constant of the map");
+    check (PluginInstance::overlayParamIndex() == hm::kOverlayIndex, "overlayParamIndex is the constant of the map");
+    check (PluginInstance::playBase() == hm::kPlayBase, "playBase is the constant of the map");
+    check (PluginInstance::qBase() == hm::kQBase, "qBase is the constant of the map");
+    check (PluginInstance::nativeUiBase() == hm::kNativeUiBase, "nativeUiBase is the constant of the map");
 
     const size_t nEng = synthyboy::paramCount();
     const synthyboy::ParamInfo* table = synthyboy::paramTable();
-    check (hm::hostParamCount() == hm::kHostEngineTailBase + static_cast<int> (nEng) - hm::kLegacyEngineHostCount - static_cast<int> (std::size (hm::kReusedSubSlots)),
+    check (hm::hostParamCount() == hm::kEngineTailBase + static_cast<int> (nEng) - hm::kEngineHeadCount - static_cast<int> (std::size (hm::kReusedSubSlots)),
            "the host list: the blocks up to the tail base, then the engine parameters that have no position in the legacy block (the reused slots stand for 9 of them)");
     check (hm::hostParamCount() == 4221, "total host param count is 4221 (the skin binds Parameter N)");
 
     // 2. Every engine parameter of the legacy block (excluding the reused inert sub slots) keeps host == engine index.
-    for (int i = 0; i < hm::kLegacyEngineHostCount; ++i)
+    for (int i = 0; i < hm::kEngineHeadCount; ++i)
     {
         bool reused = false;
         for (const hm::ReusedSlot& s : hm::kReusedSubSlots)
@@ -71,7 +71,7 @@ int main()
     for (const hm::ReusedSlot& s : hm::kReusedSubSlots)
     {
         const int eng = synthyboy::findParamIndex (synthyboy::hashKey (s.engineKey));
-        check (eng >= hm::kLegacyEngineHostCount, std::string ("reused target in new block: ") + s.engineKey);
+        check (eng >= hm::kEngineHeadCount, std::string ("reused target in new block: ") + s.engineKey);
         check (s.hostIndex < 4096, std::string ("reused host index below 4096: ") + s.engineKey);
         check (hm::hostToEngine (s.hostIndex) == eng, std::string ("hostToEngine resolves reused slot: ") + s.engineKey);
         check (hm::engineToHost (eng) == s.hostIndex, std::string ("engineToHost returns reused slot: ") + s.engineKey);
@@ -81,10 +81,10 @@ int main()
 
     // 4. Every osc4.* and osc1..4.lowest_only parameter is reachable and forms a bijection with host indices.
     std::set<int> seenHosts;
-    for (int e = hm::kLegacyEngineHostCount; e < static_cast<int> (nEng); ++e)
+    for (int e = hm::kEngineHeadCount; e < static_cast<int> (nEng); ++e)
     {
         const int h = hm::engineToHost (e);
-        check (h >= 0 && (h < hm::kLegacyEngineHostCount || h >= hm::kHostEngineTailBase),
+        check (h >= 0 && (h < hm::kEngineHeadCount || h >= hm::kEngineTailBase),
                std::string ("valid host index for ") + table[e].key);
         check (h < hm::hostParamCount(), std::string ("host index within hostParamCount for ") + table[e].key);
         check (hm::hostToEngine (h) == e, std::string ("bijective round-trip for ") + table[e].key);
@@ -97,11 +97,11 @@ int main()
     {
         const int e = engOf (tailKey);
         const int h = hm::engineToHost (e);
-        check (h >= hm::kHostEngineTailBase && hm::hostToEngine (h) == e, std::string ("tail parameter reachable: ") + tailKey);
+        check (h >= hm::kEngineTailBase && hm::hostToEngine (h) == e, std::string ("tail parameter reachable: ") + tailKey);
     }
 
     // 5. No skin / non-engine host block falls inside hostToEngine.
-    for (int h = hm::kLegacyEngineHostCount; h < hm::kHostEngineTailBase; ++h)
+    for (int h = hm::kEngineHeadCount; h < hm::kEngineTailBase; ++h)
         check (hm::hostToEngine (h) == -1, "non-engine host block index does not map to engine: " + std::to_string (h));
 
     // 6. Live PluginInstance VST2 dispatcher / getParameter / setParameter exercise reused and tail slots.
@@ -120,10 +120,10 @@ int main()
 
         // The host-visible list: the name at the first index of every block (a block that moved or lost a parameter shifts the names).
         const auto nameAt = [&] (VstInt32 i) { char b[64] = {}; pluginDispatcher (&effect, effGetParamName, i, 0, b, 0.0f); return std::string (b); };
-        check (nameAt (hm::kLegacyLiveBase) == "LFO 1 Cursor" && nameAt (hm::kLegacyLiveBase + hm::kLegacyLiveCount - 1) == "LFO 4 Cursor", "the names of the first block after the engine are the LFO cursors");
-        check (nameAt (hm::kLegacyPadPressureBase) == "Pad Pressure" && nameAt (hm::kLegacyPadPressureBase + 1) == "Pad Pressure Amount", "the next block is the pad pressure parameters");
-        check (nameAt (hm::kLegacyOverlayParamIndex) == "Overlay Instance", "the name at the overlay slot is Overlay Instance");
-        const int cursor = hm::kLegacyLiveBase + 1;
+        check (nameAt (hm::kLiveBase) == "LFO 1 Cursor" && nameAt (hm::kLiveBase + hm::kLiveCount - 1) == "LFO 4 Cursor", "the names of the first block after the engine are the LFO cursors");
+        check (nameAt (hm::kPadPressureBase) == "Pad Pressure" && nameAt (hm::kPadPressureBase + 1) == "Pad Pressure Amount", "the next block is the pad pressure parameters");
+        check (nameAt (hm::kOverlayIndex) == "Overlay Instance", "the name at the overlay slot is Overlay Instance");
+        const int cursor = hm::kLiveBase + 1;
         char disp[64] = {};
         pluginDispatcher (&effect, effGetParamDisplay, cursor, 0, disp, 0.0f);
         check (std::strcmp (disp, "idle") == 0 && pluginGetParameter (&effect, cursor) == 0.0f, "an LFO cursor slot reads 0 and shows idle");

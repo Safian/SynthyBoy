@@ -130,7 +130,7 @@ b = subprocess.run([sys.argv[3]], input="\n".join(b) + "\n", capture_output=True
 ok = True
 import re
 hm = open("shell-mpc/host_param_map.h").read()   # the host map: legacy engine positions, the nine inert sub.* slots that stand for osc4.* parameters, the display block, the appended tail
-legacy = int(re.search(r"kLegacyEngineHostCount = (\d+);", hm).group(1)); tail = int(re.search(r"kHostEngineTailBase == (\d+)", hm).group(1))
+legacy = int(re.search(r"kEngineHeadCount = (\d+);", hm).group(1)); tail = int(re.search(r"kEngineTailBase == (\d+)", hm).group(1))
 reused = {int(m.group(1)) for m in re.finditer(r"\{ (\d+), \"sub\.[a-z0-9_]+\",\s+\"osc4\.[a-z0-9_]+\" \}", hm)}
 if p["count"] < legacy or len(a) != tail + (p["count"] - legacy - len(reused)): print(f"docs/params.json has {p['count']} parameters, host dump has {len(a)} (legacy {legacy}, tail {tail}, reused {len(reused)})"); ok = False
 display = ["LFO %d Cursor" % n for n in (1, 2, 3, 4)] + ["Pad Pressure", "Pad Pressure Amount", "Overlay Instance"]   # the host indices after the legacy engine block (the Play, Q and native UI banks follow)

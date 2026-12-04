@@ -17,14 +17,10 @@ def skin_text():
 
 
 class TestHostParams(unittest.TestCase):
-    def test_base_is_the_asserted_native_ui_base(self):
-        static_assert = re.search(r"static_assert \((?:PluginInstance::)?nativeUiBase\(\) == (\d+)", (REPO_ROOT / "shell-mpc/synthyboy_mpc.cpp").read_text(encoding="utf-8"))
-        self.assertEqual(host_params.native_ui_base(), int(static_assert.group(1)))
-
     def test_text_edit_handles_equal_the_skin(self):
         numbers = host_params.parameter_numbers("kTextEditContext", "kTextEditKey", "kTextEditText")
-        self.assertEqual(list(numbers.values()), [3865, 3866, 3867])
-        self.assertEqual(numbers["kTextEditKey"], host_params.native_ui_base() + host_params.offset("kTextEditKey"))
+        self.assertEqual(numbers["kTextEditKey"], numbers["kTextEditContext"] + 1)
+        self.assertEqual(numbers["kTextEditText"], numbers["kTextEditContext"] + 2)
         text = skin_text()
         for name, number in numbers.items():
             self.assertIn(f"Parameter {number}", text, name)
@@ -35,7 +31,7 @@ class TestHostParams(unittest.TestCase):
             self.assertIn(host_params.parameter(name), text, name)
 
     def test_modifier(self):
-        self.assertEqual(host_params.parameter("kTextEditKey", "ResetOnGestureEnd/"), "ResetOnGestureEnd/Parameter 3866")
+        self.assertEqual(host_params.parameter("kTextEditKey", "ResetOnGestureEnd/"), "ResetOnGestureEnd/" + host_params.parameter("kTextEditKey"))
 
 
 if __name__ == "__main__":

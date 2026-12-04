@@ -1,4 +1,4 @@
-// SynthyBoy - the host-visible metadata of the ONE retargeted native FX header (Parameter 3058 ..): VST properties, values, display strings, the panel choice lists,
+// SynthyBoy - the host-visible metadata of the ONE retargeted native FX header : VST properties, values, display strings, the panel choice lists,
 // the read-only cache of a left FX tab (suspendNativeFx) and the cold pre-population (prepareFxPresentation).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -75,10 +75,8 @@ int main()
     effect.numParams = PluginInstance::nativeUiBase() + nu::kCount;
     const auto generation = [&] { return plugin->stateGeneration.load (std::memory_order_acquire); };
 
-    // ---- the handle contract: the fields sit where the skin binds them (Parameter 3026 + field)
-    check (PluginInstance::nativeUiBase() + nu::kFxHeader + h::Power == 3028 && PluginInstance::nativeUiBase() + nu::kFxHeader + h::Rack == 3029
-           && PluginInstance::nativeUiBase() + nu::kFxHeader + h::MoveLeft == 3032 && PluginInstance::nativeUiBase() + nu::kFxHeader + h::MoveRight == 3034
-           && PluginInstance::nativeUiBase() + nu::kFxHeader + h::ActiveRack == 3038, "header handles match the skin contract");
+    // ---- the handle contract: the fields sit where the skin binds them (kFxHeader + field)
+    check (h::Power == 2 && h::Rack == 3 && h::MoveLeft == 6 && h::MoveRight == 8 && h::ActiveRack == 12, "header fields keep their order (the skin binds them by name through components/native/host_params)");
 
     // ---- VST properties
     {

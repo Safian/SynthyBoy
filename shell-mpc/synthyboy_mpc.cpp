@@ -102,6 +102,7 @@ namespace nativeui = synthyboy_mpc::nativeui;
 #include "filter_curve_edits.h"
 #include "q_step_rule.h"
 #include "host_param_map.h"
+#include "choice_list_slots.h"
 
 namespace
 {
@@ -3648,12 +3649,12 @@ struct PluginInstance
     /** 0 the instance is deleted by effClose; 1 effClose gave up waiting for the display thread and left the instance to it (reapAfterThread); 2 the display thread has ended and found it so. */
     std::atomic<int> reapState { 0 };
     static constexpr int kLiveJoinMs = 1500;   // how long effClose waits for the display thread (a host call, a sample read: both stop at the closing flag)
-    static constexpr int kLiveParams = synthyboy_mpc::hostmap::kLegacyLiveCount;
+    static constexpr int kLiveParams = synthyboy_mpc::hostmap::kLiveCount;
 
     /** The four host slots "LFO n Cursor" (2637 .. 2640): placeholders that keep the later indices; they always read 0 ("idle"), are not automatable and ignore writes. */
     static bool isLive (VstInt32 index) noexcept
     {
-        const auto count = static_cast<VstInt32> (synthyboy_mpc::hostmap::kLegacyEngineHostCount);
+        const auto count = static_cast<VstInt32> (synthyboy_mpc::hostmap::kEngineHeadCount);
         return index >= count && index < count + kLiveParams;
     }
     /** The last display parameter, "Overlay Instance" (only in a build with the overlay). */
@@ -3662,7 +3663,7 @@ struct PluginInstance
         "Overlay Instance", Play, Q, native UI handles, and the appended engine tail (host_param_map.h) upward. */
     static constexpr VstInt32 overlayParamIndex() noexcept
     {
-        return static_cast<VstInt32> (synthyboy_mpc::hostmap::kLegacyEngineHostCount) + kLiveParams
+        return static_cast<VstInt32> (synthyboy_mpc::hostmap::kEngineHeadCount) + kLiveParams
              + synthyboy_mpc::kPadPressureParams
             ;
     }
@@ -3747,7 +3748,7 @@ struct PluginInstance
     /** Index of "Pad Pressure": after the legacy engine positions and the display parameters (the LFO cursors). */
     static constexpr int padPressureBase() noexcept
     {
-        return synthyboy_mpc::hostmap::kLegacyEngineHostCount
+        return synthyboy_mpc::hostmap::kEngineHeadCount
              + kLiveParams
             ;
     }
@@ -3952,10 +3953,7 @@ struct PluginInstance
     }
 };
 
-static_assert (PluginInstance::playBase() == 2644, "playBase unchanged");
-static_assert (PluginInstance::qBase() == 2671, "qBase unchanged");
-static_assert (PluginInstance::nativeUiBase() == 2687, "nativeUiBase unchanged");
-static_assert (PluginInstance::nativeUiBase() + nativeui::kCount == synthyboy_mpc::hostmap::kHostEngineTailBase, "engine tail starts directly after nativeUiBase");
+static_assert (PluginInstance::nativeUiBase() + nativeui::kCount == synthyboy_mpc::hostmap::kEngineTailBase, "engine tail starts directly after nativeUiBase");
 
 // ---------------------------------------------------------------------------
 // Helper: get instance from AEffect
@@ -5511,7 +5509,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
         if (inst->isLive (index))
         {
             if (opcode == effGetParamName)
-                std::snprintf (buf, kCap, "LFO %d Cursor", index - synthyboy_mpc::hostmap::kLegacyEngineHostCount + 1);
+                std::snprintf (buf, kCap, "LFO %d Cursor", index - synthyboy_mpc::hostmap::kEngineHeadCount + 1);
             else if (opcode == effGetParamLabel)
                 buf[0] = '\0';
             else
@@ -6472,7 +6470,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
         if (inst->isLive (index))
         {
             std::memset(props, 0, sizeof(*props));
-            props->stepFloat = 1.0f / static_cast<float> (synthyboy_mpc::hostmap::kLegacyLiveSteps);
+            props->stepFloat = 1.0f / static_cast<float> (synthyboy_mpc::hostmap::kLiveSteps);
             props->smallStepFloat = props->stepFloat;
             props->largeStepFloat = props->stepFloat;
             return 1;
@@ -7863,7 +7861,7 @@ void PluginInstance::choiceListPoll (AEffect* e, double nowMsOverride)
     if (request >= 0)
     {
         int current = 0;
-        const int handle = cl::kSlotHandles[request];
+        const int handle = cl::slotHandle (request);
         const std::lock_guard<std::mutex> owner (choiceListMutex);
         choiceDiagTaken.fetch_add (1, std::memory_order_relaxed);
         choiceDiagSlot.store (request, std::memory_order_relaxed);
@@ -7924,7 +7922,7 @@ void PluginInstance::choiceListPoll (AEffect* e, double nowMsOverride)
     }
     if (apply)
     {
-        const int handle = cl::kSlotHandles[applySlot];
+        const int handle = cl::slotHandle (applySlot);
         int current = 0;
         if (choiceItems (handle, *choiceCheck, current) && choiceCheck->signature() == openedSig)
         {

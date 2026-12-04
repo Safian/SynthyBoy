@@ -63,9 +63,9 @@ int main (int argc, char** argv)
     }
 
     namespace hm = synthyboy_mpc::hostmap;
-    if (e->numParams < hm::kHostEngineTailBase)
+    if (e->numParams < hm::kEngineTailBase)
     {
-        std::fprintf (stderr, "FAIL numParams=%d < tailBase=%d\n", e->numParams, hm::kHostEngineTailBase);
+        std::fprintf (stderr, "FAIL numParams=%d < tailBase=%d\n", e->numParams, hm::kEngineTailBase);
         return 1;
     }
     auto checkParamName = [&] (int idx, const char* expected) -> bool
@@ -79,9 +79,9 @@ int main (int argc, char** argv)
         }
         return true;
     };
-    if (! checkParamName (hm::kLegacyOverlayParamIndex, "Overlay Instance")
-        || ! checkParamName (hm::kLegacyPlayBase, "Play Osc")
-        || ! checkParamName (hm::kLegacyQBase, "Q 1"))
+    if (! checkParamName (hm::kOverlayIndex, "Overlay Instance")
+        || ! checkParamName (hm::kPlayBase, "Play Osc")
+        || ! checkParamName (hm::kQBase, "Q 1"))
         return 1;
 
     for (int i = 0; i < e->numParams; ++i)

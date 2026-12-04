@@ -183,9 +183,9 @@ int main (int argc, char** argv)
     if (! lib) { std::fprintf (stderr, "dlopen: %s\n", dlerror()); return 2; }
     entry = reinterpret_cast<Main> (dlsym (lib, "VSTPluginMain"));
     if (! entry) { std::fprintf (stderr, "no VSTPluginMain\n"); return 2; }
-    PAD0 = hm::kLegacyPadPressureBase;
-    OVL = hm::kLegacyOverlayParamIndex;
-    SEL0 = hm::kLegacyPlayBase;
+    PAD0 = hm::kPadPressureBase;
+    OVL = hm::kOverlayIndex;
+    SEL0 = hm::kPlayBase;
     PROX0 = SEL0 + pl::kSelectors;
     TOTAL_N = hm::hostParamCount();
 

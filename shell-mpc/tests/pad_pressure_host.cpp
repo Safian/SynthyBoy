@@ -120,7 +120,7 @@ int main (int argc, char** argv)
 {
     if (argc < 3 || std::string (argv[2]) != "own") { std::fprintf (stderr, "usage: pad_pressure_host <plugin> own\n"); return 2; }
     namespace hm = synthyboy_mpc::hostmap;
-    const int display = hm::kLegacyLiveCount;
+    const int display = hm::kLiveCount;
     const int ovl = 1 + synthyboy_mpc::play::kParams + synthyboy_mpc::QRouter::kCount + synthyboy_mpc::nativeui::kCount + hm::instance().tailCount;
 
     // ---- the pure functions and locale-independence
@@ -170,7 +170,7 @@ int main (int argc, char** argv)
     void* lib = dlopen (argv[1], RTLD_NOW | RTLD_LOCAL);
     if (! lib) { std::fprintf (stderr, "dlopen: %s\n", dlerror()); return 2; }
     AEffect* e = make (lib);
-    const int n = hm::kLegacyEngineHostCount;
+    const int n = hm::kEngineHeadCount;
     const int pp = n + display;   // "Pad Pressure"; "Pad Pressure Amount" follows
 
     const std::string initial = getChunk (e);
