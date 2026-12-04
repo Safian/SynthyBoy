@@ -993,6 +993,158 @@ TEST (the_4x_decimator_timing_report)
     }
 }
 
+/** WtOsc::voiceInc (T-019): the increment of a voice from the pitch of the oscillator times the kept ratio of the voice, with the rounding test that sends the doubtful
+    cases to the exp2 of the voice, against that exp2 for every voice (setPitchRatios (false): the code as it was). First the function alone: one pitch that needs the rounding test and 24 million pitches (notes and
+    offsets of the playable range, tiny and large offsets, sums that round, the four rates, and values far outside: huge and tiny pitches, offsets that cancel the pitch,
+    infinities and NaNs), the kept ratio and base hit and missed in every order. Then the oscillator: update () and render () of 1 .. 16 voices with every unison mode, a
+    pitch that moves every period (vibrato, glide, jumps), a changing detune and a changing rate: the same samples and the same phases. Prints the largest relative difference
+    of the two frequencies (the number the margin of the rounding test stands on). */
+TEST (the_pitch_ratio_increments_are_the_bits_of_the_exp2_per_voice)
+{
+    TestRng r (89);
+    const double rates[] = { 44100.0, 48000.0, 88200.0, 96000.0 };
+    const float inf = std::numeric_limits<float>::infinity();
+    {
+        WtOsc a, b;
+        b.setPitchRatios (false);
+        long long bad = 0, total = 0;
+        double maxRel = 0.0;
+        float ts = 60.0f, off = 0.1f;
+        for (long long it = 0; it < 24000000; ++it)
+        {
+            const int kind = static_cast<int> (it % 16);
+            // the pitch and the offset each stay for a while (the kept base and ratio are hit) or change (missed)
+            if (r.chance (60))
+                ts = kind < 12 ? 127.0f * r.uni() : (kind < 14 ? 400.0f * r.bi() : (kind == 14 ? 1.0e6f * r.bi() : (r.chance (50) ? 1.0e30f * r.bi() : (r.chance (50) ? inf : -12800.0f * r.uni()))));
+            if (r.chance (60))
+                off = kind < 4 ? 48.0f * r.bi() : (kind < 8 ? r.bi() : (kind < 10 ? 1.0e-3f * r.bi() : (kind < 12 ? 1.0e-20f * r.bi() : (kind < 14 ? 300.0f * r.bi() : (kind == 14 ? 60.0f - ts : (r.chance (30) ? std::numeric_limits<float>::quiet_NaN() : 12900.0f * r.uni()))))));
+            if (r.chance (2))
+                off = 0.0f;
+            const double rate = rates[r.range (0, 3)], nyq = 0.5 * rate;
+            const int n = r.range (0, WtOsc::kMaxVoices - 1);
+            const float semis = ts + off;
+            const float got = a.voiceInc (n, ts, off, semis, nyq, rate), want = b.voiceInc (n, ts, off, semis, nyq, rate);
+            bad += (got != got && want != want) || sameBits (got, want) ? 0 : 1;
+            ++total;
+            if (std::fabs (ts) <= 127.0f && std::fabs (off) <= 48.0f) // the playable range (outside it the function checks its ranges or the frequency is beyond the Nyquist)
+            {
+                // the two frequencies as voiceInc () forms them
+                const double e = static_cast<double> (semis) - (static_cast<double> (ts) + static_cast<double> (off)), x = e * (0.6931471805599453 / 12.0);
+                const double f = 440.0 * std::exp2 ((static_cast<double> (ts) - 69.0) / 12.0) * std::exp2 (static_cast<double> (off) / 12.0) * (1.0 + x + 0.5 * x * x);
+                const double fr = 440.0 * std::exp2 ((static_cast<double> (semis) - 69.0) / 12.0);
+                maxRel = std::max (maxRel, std::fabs (f - fr) / fr);
+            }
+        }
+        // a pitch at which the product form without the rounding test gives the neighbouring float (found by a search over 3e9 random pitches with Apple's libm, 2026-12-04: one
+        // in 3e9; with the test's threshold at -1 this case fails here). Another libm may round it the same way without the test: the check holds either way.
+        {
+            const uint32_t tsBits = 0x417c6eb9u, offBits = 0xc1fa0656u; // 15.7770319 + -31.2530937 at 88.2 kHz
+            float cts, coff;
+            std::memcpy (&cts, &tsBits, 4);
+            std::memcpy (&coff, &offBits, 4);
+            WtOsc c, d;
+            d.setPitchRatios (false);
+            const float got = c.voiceInc (3, cts, coff, cts + coff, 44100.0, 88200.0), want = d.voiceInc (3, cts, coff, cts + coff, 44100.0, 88200.0);
+            bad += sameBits (got, want) ? 0 : 1;
+            ++total;
+        }
+        std::printf ("    %lld pitches: %lld increments differ from the exp2 per voice; the two frequencies differ by at most %.3g of the frequency (the rounding test allows 1.8e-12)\n", total, bad, maxRel);
+        CHECK_EQ (bad, 0);
+        CHECK (maxRel < 1.8e-12 / 64.0); // the margin of the rounding test (2^-39) is at least 64 times the difference (measured: 1.98e-15, 900 times)
+    }
+    const auto tables = makeTables (r);
+    long long chunks = 0, differ = 0;
+    for (int cfg = 0; cfg < 400; ++cfg)
+    {
+        WtOsc a, b;
+        a.prepareMorph();
+        b.prepareMorph();
+        b.setPitchRatios (false);
+        Rng ra, rb;
+        OscTick t;
+        t.active = true;
+        t.wt = tables[static_cast<size_t> (cfg) % tables.size()].get();
+        t.level = 0.7f;
+        t.voices = 1 + cfg % WtOsc::kMaxVoices;
+        t.mode = cfg % 5;
+        t.curve = r.bi();
+        t.detuneSemis = r.chance (20) ? 0.0f : r.uni();
+        t.spread = r.uni();
+        t.stack = cfg % 7;
+        t.stackRepeat = 1 + cfg % 3;
+        t.lowWarp = (cfg & 1) != 0;
+        const float base = 24.0f + 80.0f * r.uni();
+        double rate = rates[cfg % 4];
+        a.start (0.0f, 0.5f, ra);
+        b.start (0.0f, 0.5f, rb);
+        const int motion = cfg % 4; // 0 vibrato, 1 glide, 2 jumps, 3 held with a moving detune
+        for (int per = 0; per < 48; ++per)
+        {
+            t.semis = base + (motion == 0 ? 0.3f * std::sin (0.4f * static_cast<float> (per)) : (motion == 1 ? 0.11f * static_cast<float> (per) : (motion == 2 ? 12.0f * r.bi() : 0.0f)));
+            if (motion == 3 && per % 5 == 0)
+                t.detuneSemis = r.uni();
+            if (per == 30 && (cfg & 8) != 0)
+                rate = rates[(cfg + 1) % 4];
+            a.update (t, rate, ra);
+            b.update (t, rate, rb);
+            float la[kControlPeriod], rA[kControlPeriod], lb[kControlPeriod], rB[kControlPeriod];
+            a.render (0, kControlPeriod, la, rA, nullptr, rate);
+            b.render (0, kControlPeriod, lb, rB, nullptr, rate);
+            uint32_t pa[WtOsc::kMaxVoices], pb[WtOsc::kMaxVoices];
+            a.getPhases (pa);
+            b.getPhases (pb);
+            ++chunks;
+            differ += std::memcmp (la, lb, sizeof (la)) == 0 && std::memcmp (rA, rB, sizeof (rA)) == 0 && std::memcmp (pa, pb, sizeof (pa)) == 0 ? 0 : 1;
+        }
+    }
+    std::printf ("    %lld control periods of 400 oscillators (1 .. 16 voices, moving pitch): %lld differ\n", chunks, differ);
+    CHECK_EQ (differ, 0);
+}
+
+/** The time of WtOsc::update () while the pitch moves every control period (a vibrato), the exp2 per voice against the pitch ratios, alternating in one process. Printed,
+    not checked (times on a shared machine). */
+TEST (the_pitch_ratio_timing_report)
+{
+    TestRng r (97);
+    const auto tables = makeTables (r);
+    volatile float sink = 0.0f;
+    for (const int voices : { 1, 2, 7, 16 })
+    {
+        double best[2] = { 1.0e30, 1.0e30 };
+        for (int rep = 0; rep < 14; ++rep)
+        {
+            const bool ratios = (rep & 1) != 0;
+            WtOsc o;
+            o.prepareMorph();
+            o.setPitchRatios (ratios);
+            Rng rng;
+            OscTick t;
+            t.active = true;
+            t.wt = tables[1].get();
+            t.level = 0.6f;
+            t.voices = voices;
+            t.detuneSemis = 0.4f;
+            t.spread = 0.8f;
+            o.start (0.0f, 0.5f, rng);
+            t.semis = 55.0f;
+            for (int per = 0; per < 8; ++per)
+                o.update (t, 44100.0, rng);
+            const auto t0 = std::chrono::steady_clock::now();
+            for (int per = 0; per < 20000; ++per)
+            {
+                t.semis = 55.0f + 0.3f * static_cast<float> (per & 255) * (1.0f / 256.0f);
+                o.update (t, 44100.0, rng);
+            }
+            best[ratios ? 1 : 0] = std::min (best[ratios ? 1 : 0], std::chrono::duration<double, std::nano> (std::chrono::steady_clock::now() - t0).count() / 20000.0);
+            uint32_t ph[WtOsc::kMaxVoices];
+            o.getPhases (ph);
+            sink = sink + static_cast<float> (ph[0] & 255u);
+        }
+        std::printf ("PITCH-RATIO-TIMING update () with a moving pitch, %2d voice(s): ns per update: exp2 per voice %.1f, pitch ratios %.1f (%+.1f %%)\n", voices, best[0], best[1],
+                     100.0 * (best[1] / best[0] - 1.0));
+    }
+}
+
 /** dot32 () and dot128 () (the decimators of the oversampled path: four interleaved partial sums, lane j takes the taps 4 k + j, added as (s0 + s1) + (s2 + s3)) against those sums written out
     as scalar code: the NEON form is the vector accumulate and the horizontal add, the other builds (x86, SB_NO_NEON) the scalar form, so this test pins both to the same bits. NaN and infinity
     in the data are compared as a value (a NaN as a NaN: NEON on 32 bit ARM makes the default NaN). */
