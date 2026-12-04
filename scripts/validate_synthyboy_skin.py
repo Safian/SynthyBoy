@@ -19,6 +19,8 @@ except ImportError:  # a missing validator must fail the install, never skip the
     sys.exit("jsonschema is required (pip install jsonschema); the skin schema check cannot be skipped")
 
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))   # components/native/host_params (the header probe) when the validator runs as a script
 TUI_SCHEMA = ROOT / "schemas/skin-tui.schema.json"
 QLINKS_SCHEMA = ROOT / "schemas/skin-qlinks.schema.json"
 SDK_MAX_TABS = 32  # SDK docs/ui-reference.md 3.5 "Limits: at most 32 tabs in total and at most 8 sub-tabs per function key"; the proven skin (git 1fd0d592) runs 37 tabs on both devices
@@ -135,15 +137,9 @@ def check_handle_list_shape(page):
 
 
 def plugin_param_count():
-    """Total MPC host parameter count computed from committed headers and core/src/param_table.cpp."""
-    with tempfile.TemporaryDirectory() as tmp:
-        exe = Path(tmp) / "extra"
-        build = subprocess.run(["c++", "-std=c++17", "-w", f"-I{ROOT / 'shell-mpc'}", f"-I{ROOT / 'core/include'}",
-                                str(ROOT / "scripts/skin-param-extra.cpp"), str(ROOT / "core/src/param_table.cpp"), "-o", str(exe)],
-                               capture_output=True, text=True)
-        if build.returncode:
-            raise ValueError(f"cannot compute the plugin parameter count (c++ failed): {build.stderr.strip()[:400]}")
-        return int(subprocess.run([str(exe)], capture_output=True, text=True, check=True).stdout)
+    """The number of parameters on the host list (`hostmap::hostParamCount()`: the lines of shell-mpc/host_list.inc), through the header probe of components/native/host_params."""
+    from components.native.host_params import host_params
+    return host_params._values(("hostmap::hostParamCount ()",))["hostmap::hostParamCount ()"]
 
 
 def check_parameter_handles(page):
@@ -157,19 +153,14 @@ def check_parameter_handles(page):
         raise ValueError(f"'Parameter N' handles at or above the plugin parameter count {count}: {bad[:20]}")
 
 
-def check_display_bindings(page, qlinks):
-    first = 2637  # hostmap::kLegacyLiveBase (fixed even as appended osc4.* parameters grow past 4083)
-    live = range(first, first + 4)  # the four "LFO n Cursor" placeholder slots (host_param_map.h kLegacyLiveCount)
-    for value in walk([page["tabs"], page["componentDefinitions"]]):
-        if isinstance(value, str):
-            for match in re.finditer(r"\bParameter (\d+)\b", value):
-                if int(match[1]) in live:
-                    raise ValueError(f"unnotified display binding in native skin: {match[0]}")
+def check_qlink_handles(qlinks):
+    """Every Q-Link of skin/Q-Links.json binds a host index that is on the host list (below the plugin parameter count)."""
+    count = plugin_param_count()
     groups = [row["Q-Links"] for row in qlinks["Screen Mode Q-Links"]["map"]] + [qlinks["Program Mode Q-Links"]]
     for group in groups:
         for index in group.values():
-            if index in live:
-                raise ValueError(f"unnotified display binding in native Q-Links: {index}")
+            if not isinstance(index, int) or not 0 <= index < count:
+                raise ValueError(f"Q-Link binds host index {index}, which is not on the host list (0 .. {count - 1})")
 
 
 class _Pairs(list):
@@ -563,14 +554,12 @@ def check_alias_rules(page, findings, sources=None, *, as_error=False):
         )
 
 
-VARIANT_SEPARATOR = "__"   # components/native/choice_list: <opener>__<slug> is the per-title copy of the opener definition <opener>
 
 
 def find_unreachable(page, skins):
     """(unreachable definition keys, unreferenced skin pictures). A definition is reached when a string equal to its key (a `type`, a Show Overlay
-    `additionalData`, ...) occurs outside the definitions (the tabs) or inside a reached definition; an opener template `<key>` is reached through its generated
-    per-title copies `<key>__<slug>` (the choice_list transform clones the skin's template, so the template has to stay while a copy is live). A picture is
-    referenced when a `*.png` string occurs outside the definitions or inside a reached definition."""
+    `additionalData`, ...) occurs outside the definitions (the tabs) or inside a reached definition, with no exemption (the openers that exist only to be
+    copied live in components/native/choice_list/templates.json, not in the skin). A picture is referenced when a `*.png` string occurs outside the definitions or inside a reached definition."""
     definitions = {d["key"]: d["value"] for d in page["componentDefinitions"]["localComponentDefinitions"]}
     roots = [value for key, value in page.items() if key != "componentDefinitions"]
     reached, pictures, queue = set(), set(), []
@@ -586,15 +575,8 @@ def find_unreachable(page, skins):
 
     for root in roots:
         scan(root)
-    while True:
-        while queue:
-            scan(definitions[queue.pop()])
-        templates = {key.rpartition(VARIANT_SEPARATOR)[0] for key in reached if VARIANT_SEPARATOR in key} - reached
-        for key in templates & set(definitions):
-            reached.add(key)
-            queue.append(key)
-        if not queue:
-            break
+    while queue:
+        scan(definitions[queue.pop()])
     files = {path.name for path in Path(skins).glob("*.png")}
     return sorted(set(definitions) - reached), sorted(files - pictures)
 
@@ -740,37 +722,29 @@ def tui_semantics(page, schema, skins, findings, sources=None):
         findings.error("$", f"skin picture '{name}' is named by no reachable definition and no tab (delete it and the generator that writes it)")
 
 
-# The FX redesign (archived-doc, 3.3) retired two groups of openers: the 28 per-item Rack openers (the handles 3081, 3085 .. 3185: ONE retargeted header serves every effect) and the FX
-# domain choice openers (2773 .. 2789, 2792: the four panel choices Parameter 3065 / 3069 / 3073 / 3077 replace the 48 domain cells). Their slots stay in shell-mpc/native_choice_list.h kSlotHandles because
-# the table is append-only (the openers after them keep their Parameter numbers), so they have no opener in the skin on purpose.
-RETIRED_CHOICE_HANDLES = frozenset([*range(3081, 3186, 4), *range(2773, 2790), 2792])
+def _navigation_handle(field):
+    """`Parameter N` of the Mod page navigation handle `field` (the group selectors the host draws replacementStrings on)."""
+    from components.native.host_params import host_params
+    return host_params.parameter("kModNavigation + mod::" + field)
 
 
 def choice_list_table():
-    """The slot table of the one-tap choice lists (shell-mpc/native_choice_list.h): (first slot parameter, first block count, tail slot parameter, tail block count, late slot parameter, [Data handle of slot 0, 1, ...])."""
-    text = (ROOT / "shell-mpc/native_choice_list.h").read_text(encoding="utf-8")
-    first = int(re.search(r"kFirstSlotParameter\s*=\s*(\d+)", text)[1])
-    first_block = int(re.search(r"kFirstBlockSlots\s*=\s*(\d+)", text)[1])
-    tail = int(re.search(r"kTailSlotParameter\s*=\s*(\d+)", text)[1])
-    tail_block = int(re.search(r"kTailBlockSlots\s*=\s*(\d+)", text)[1])
-    late = int(re.search(r"kLateSlotParameter\s*=\s*(\d+)", text)[1])
-    table = [int(n) for n in re.findall(r"\d+", re.search(r"kSlotHandles\[\]\s*=\s*\{(.*?)\};", text, re.S)[1])]
-    return first, first_block, tail, tail_block, late, table
+    """The slot table of the one-tap choice lists (shell-mpc/choice_list_slots.h) through components/native/host_params: ([the Parameter N of the opener handle of every slot],
+    [the Parameter N of the Data handle of every slot])."""
+    from components.native.host_params import host_params
+    return host_params.slot_parameters(), host_params.slot_handles()
 
 
 def check_choice_lists(page, definitions, findings):
     """The popup choice and screen lists: every list opens inside the host's MenuOverlay (`nativeListOverlay`, `Show Overlay` on `Mouse Down` and `Enter Pressed`),
-    with plugin-driven rows (`ListOpen` / `kSlotHandles`, `Parameter 3577..4063`, `native_choice_list.h`). Checks that:
+    with plugin-driven rows (`ListOpen` / `kSlotTable`, `choice_list_slots.h`). Checks that:
     (1) any `MenuOverlay` opened via `Show Overlay` carries its own rows (direct or nested `Button`s, never bare host empty menu),
     (2) every `ListOpen` control definition triggers `Show Overlay` -> `nativeListOverlay` (a list with a title: `nativeListOverlay_<slug>`, generated by components/native/choice_list, the same popup with the title `SOURCE`) on both `Mouse Down` and `Enter Pressed` (directly or via a trigger child),
-    (3) every `ListOpen` / `<name>List` remap pairs with `ResetOnGestureEnd/Parameter <slot_param>` for its `Data` handle in `native_choice_list.h`."""
-    first, first_block, tail, tail_block, late, table = choice_list_table()
-    param_to_slot = {
-        (first + s if s < first_block else tail + s - first_block if s < first_block + tail_block else late + s - first_block - tail_block): s
-        for s in range(len(table))
-    }
-    if len(set(table)) != len(table):
-        findings.error("$", "shell-mpc/native_choice_list.h: a Data handle is listed in two slots")
+    (3) every `ListOpen` / `<name>List` remap pairs with `ResetOnGestureEnd/Parameter <slot_param>` for its `Data` handle in `choice_list_slots.h`."""
+    slot_params, table = choice_list_table()
+    param_to_slot = {parameter: s for s, parameter in enumerate(slot_params)}
+    if len({t for t in table if t >= 0}) != len([t for t in table if t >= 0]):
+        findings.error("$", "shell-mpc/choice_list_slots.h: a Data handle is listed in two slots")
     def_by_key = {d["key"]: d["value"] for d in definitions}
 
     def has_button_subtree(def_val, seen=None):
@@ -833,14 +807,15 @@ def check_choice_lists(page, definitions, findings):
                         findings.error(where, f"{owner} / {name}: {key} routes to {value!r} but {data} routes to {mapping[data]!r} (expected {expect!r})")
     header = (ROOT / "shell-mpc/native_choice_list.h").read_text(encoding="utf-8")
     replacements = {r.get("key"): r.get("value") for r in page.get("replacementStrings", [])}
-    for name, handle in (("kModSourceGroupNames", "Parameter 2905"), ("kModDestinationGroupNames", "Parameter 2906")):
+    for name, handle in (("kModSourceGroupNames", _navigation_handle("SourceGroup")), ("kModDestinationGroupNames", _navigation_handle("DestinationGroup"))):
         found = re.search(name + r"\[\]\s*=\s*\{(.*?)\};", header, re.S)
         names = re.findall(r'"([^"]*)"', found[1]) if found else None
         if names != replacements.get(handle):
             findings.error("$.pageData.replacementStrings", f"shell-mpc/native_choice_list.h {name} {names} differs from the replacementStrings of {handle} {replacements.get(handle)}")
+    bound = {int(m[1]) for value in walk(page) if isinstance(value, str) for m in re.finditer(r"\bParameter (\d+)\b", value)}
     for s in sorted(set(range(len(table))) - used):
-        if table[s] in RETIRED_CHOICE_HANDLES:
-            continue
+        if table[s] not in bound:
+            continue   # a slot whose Data handle no definition of the skin binds needs no opener (the table is append only: a retired opener keeps its slot)
         findings.warn("$", f"choice list slot {s} (Parameter {table[s]}) has no opener in the skin")
 
 
@@ -959,8 +934,7 @@ def validate_package(package, *, check_live=False, require_theme_json=True):
     qlinks = json.loads((skins / "Q-Links.json").read_bytes())
     check_parameter_handles(page)
     check_handle_list_shape(page)
-    if check_live:
-        check_display_bindings(page, qlinks)
+    check_qlink_handles(qlinks)
     if (page["version"], page["componentDefinitions"]["version"], qlinks["version"],
             qlinks["Screen Mode Q-Links"]["version"]) != (1, 2, 4, 4):
         raise ValueError("unsupported native skin or Q-Link version")

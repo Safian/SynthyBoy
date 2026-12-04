@@ -1,4 +1,4 @@
-// SynthyBoy - chunk_load_host: loads a program or a raw chunk into synthyboy_mpc and prints every parameter.
+// SynthyBoy - chunk_load_host: loads a program or a raw chunk into synthyboy_mpc and prints every parameter of the host list.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
@@ -63,9 +63,9 @@ int main (int argc, char** argv)
     }
 
     namespace hm = synthyboy_mpc::hostmap;
-    if (e->numParams < hm::kHostEngineTailBase)
+    if (e->numParams != hm::hostParamCount())
     {
-        std::fprintf (stderr, "FAIL numParams=%d < tailBase=%d\n", e->numParams, hm::kHostEngineTailBase);
+        std::fprintf (stderr, "FAIL numParams=%d != the host list %d\n", e->numParams, hm::hostParamCount());
         return 1;
     }
     auto checkParamName = [&] (int idx, const char* expected) -> bool
@@ -79,9 +79,9 @@ int main (int argc, char** argv)
         }
         return true;
     };
-    if (! checkParamName (hm::kLegacyOverlayParamIndex, "Overlay Instance")
-        || ! checkParamName (hm::kLegacyPlayBase, "Play Osc")
-        || ! checkParamName (hm::kLegacyQBase, "Q 1"))
+    if (! checkParamName (hm::internalToHost (hm::kOverlayIndex), "Overlay Instance")
+        || ! checkParamName (hm::internalToHost (hm::kPlayBase), "Play Osc")
+        || ! checkParamName (hm::internalToHost (hm::kQBase), "Q 1"))
         return 1;
 
     for (int i = 0; i < e->numParams; ++i)

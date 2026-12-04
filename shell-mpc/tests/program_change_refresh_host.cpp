@@ -30,7 +30,8 @@ static VstIntPtr countingMaster (AEffect*, VstInt32 opcode, VstInt32 index, VstI
 {
     if (opcode == audioMasterUpdateDisplay)
         ++updateDisplays;
-    if (opcode == audioMasterAutomate && index >= PluginInstance::qBase() && index < PluginInstance::qBase() + synthyboy_mpc::QRouter::kCount)
+    if (const int internal = synthyboy_mpc::hostmap::hostToInternal (index);
+        opcode == audioMasterAutomate && internal >= PluginInstance::qBase() && internal < PluginInstance::qBase() + synthyboy_mpc::QRouter::kCount)   // the host index of a Q proxy
         ++qValueReports;
     return opcode == audioMasterVersion ? 2400 : 0;
 }

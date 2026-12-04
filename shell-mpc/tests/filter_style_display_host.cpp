@@ -30,7 +30,7 @@ int main()
                     plugin.paramMirror[model].store (static_cast<float> (type));
                     plugin.paramMirror[style].store (static_cast<float> (choice));
                     char text[256] {};
-                    pluginDispatcher (&effect, effGetParamDisplay, style, 0, text, 0);
+                    dispatch (&effect, effGetParamDisplay, style, 0, text, 0);
                     const bool correct = names != nullptr && std::strcmp (text, names[choice]) == 0
                         && plugin.paramMirror[style].load() == static_cast<float> (choice)
                         && plugin.paramMirror[power].load() == (on ? 1.0f : 0.0f);
@@ -51,8 +51,8 @@ int main()
             const int param = index ("filter" + std::to_string (filter) + "." + name);
             plugin.paramMirror[param].store (plain);
             char text[256] {}, label[256] { 'x' };
-            pluginDispatcher (&effect, effGetParamDisplay, param, 0, text, 0);
-            pluginDispatcher (&effect, effGetParamLabel, param, 0, label, 0);
+            dispatch (&effect, effGetParamDisplay, param, 0, text, 0);
+            dispatch (&effect, effGetParamLabel, param, 0, label, 0);
             if (std::strcmp (text, expected) != 0 || label[0] != '\0')
             {
                 std::fprintf (stderr, "FAIL F%d %s %g: display '%s' (expected '%s'), label '%s' (expected empty)\n", filter, name, static_cast<double> (plain), text, expected, label);

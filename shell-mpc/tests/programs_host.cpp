@@ -26,7 +26,6 @@
 #include <string>
 #include <thread>
 #include <vector>
-#include "../host_param_map.h"
 
 static std::atomic<int> displayUpdates { 0 };
 static VstIntPtr hostCallback (AEffect*, VstInt32 opcode, VstInt32, VstIntPtr, void*, float)
@@ -59,21 +58,28 @@ static std::string nameOf (AEffect* e, int index)
 static int program (AEffect* e) { return static_cast<int> (e->dispatcher (e, effGetProgram, 0, 0, nullptr, 0.0f)); }
 static void select (AEffect* e, int i) { e->dispatcher (e, effSetProgram, 0, i, nullptr, 0.0f); }
 
-/** True when every parameter of the plugin equals `want` (compared as host values). */
+/** The engine parameters of the plugin as its chunk holds them (the host list no longer shows every engine parameter: the state travels in the chunk). */
+static synthyboy::ParamValues engineValues (AEffect* e)
+{
+    synthyboy::ParamValues got = synthyboy::ParamValues::defaults();
+    const std::string chunk = getChunk (e);
+    synthyboy::loadState (chunk.data(), chunk.size(), got);
+    return got;
+}
+
+/** True when every engine parameter of the plugin equals `want` (the chunk, parsed by the core). */
 static bool matches (AEffect* e, const synthyboy::ParamValues& want, const char* label)
 {
     const synthyboy::ParamInfo* table = synthyboy::paramTable();
     const size_t count = synthyboy::paramCount();
+    const synthyboy::ParamValues got = engineValues (e);
     for (size_t i = 0; i < count; ++i)
     {
         const float expect = synthyboy::toNormalised (table[i], want.plain[i]);
-        const int host = synthyboy_mpc::hostmap::engineToHost (static_cast<int> (i));   // the host surface: the osc4.* engine parameters stand in the nine reused sub.* slots and the tail
-        if (host < 0)
-            continue;
-        const float got = e->getParameter (e, static_cast<VstInt32> (host));
-        if (std::fabs (expect - got) > 1.0e-5f)
+        const float have = synthyboy::toNormalised (table[i], got.plain[i]);
+        if (std::fabs (expect - have) > 1.0e-5f)
         {
-            std::printf ("      %s: parameter %zu (%s): expected %.6f, plugin has %.6f\n", label, i, table[i].name, static_cast<double> (expect), static_cast<double> (got));
+            std::printf ("      %s: parameter %zu (%s): expected %.6f, plugin has %.6f\n", label, i, table[i].name, static_cast<double> (expect), static_cast<double> (have));
             return false;
         }
     }
@@ -141,26 +147,24 @@ int main (int argc, char** argv)
             return r.status == synthyboy::LoadStatus::ok || r.status == synthyboy::LoadStatus::newer_version;
         };
 
-        // selecting a program loads the preset and asks for ONE display update
-        bool loaded = true, once = true, current = true, named = true;
+        // selecting a program loads the preset and asks for NO display update (T-219, m-123: the host re-reads its parameters by itself; a refresh request only delayed the name)
+        bool loaded = true, silent = true, current = true, named = true;
         for (int index : { 1, count / 2, count })
         {
             synthyboy::ParamValues values;
             if (! load (index, values)) { std::printf ("      the test could not read preset %d\n", index); loaded = false; continue; }
             const int before = displayUpdates.load();
             select (e, index);
-            // With the overlay attached the host is told on the display thread's trailing edge (effSetProgram sets programNameRefreshDue, f45416652), without it at once: either way exactly one audioMasterUpdateDisplay per program change.
-            for (int waited = 0; waited < 4000 && displayUpdates.load() == before; waited += 20)
-                std::this_thread::sleep_for (std::chrono::milliseconds (20));
-            std::this_thread::sleep_for (std::chrono::milliseconds (1200));   // a second (late) update would land within the trailing edge
-            once = once && displayUpdates.load() == before + 1;
+            // Neither path (overlay attached or not) sends audioMasterUpdateDisplay for a program change; the wait covers the display thread's trailing edge (kPageSwitchSettleMs 800 ms, cap 2500 ms is for page switches).
+            std::this_thread::sleep_for (std::chrono::milliseconds (1200));
+            silent = silent && displayUpdates.load() == before;
             current = current && program (e) == index;
             loaded = loaded && matches (e, values, want[static_cast<size_t> (index - 1)].meta.name.c_str());
             char buf[64] = {}; e->dispatcher (e, effGetProgramName, 0, 0, buf, 0.0f);
             named = named && std::string (buf) == want[static_cast<size_t> (index - 1)].meta.name.substr (0, kVstMaxProgNameLen);
         }
         check (loaded, "effSetProgram loads the values of the preset file");
-        check (once, "effSetProgram calls audioMasterUpdateDisplay exactly once");
+        check (silent, "effSetProgram calls audioMasterUpdateDisplay never (T-219)");
         check (current, "effGetProgram returns the selected program");
         check (named, "effGetProgramName returns the current program's name");
 
@@ -270,11 +274,9 @@ int main (int argc, char** argv)
                            "a program the second plugin does not have: index 0, the saved name is shown");
                     synthyboy::ParamValues vm; load (onlyFirst, vm);
                     bool sound = true;
+                    const synthyboy::ParamValues have = engineValues (e2);
                     for (size_t i = 0; i < synthyboy::paramCount(); ++i)
-                    {
-                        const int host = synthyboy_mpc::hostmap::engineToHost (static_cast<int> (i));
-                        sound = sound && (host < 0 || std::fabs (e2->getParameter (e2, static_cast<VstInt32> (host)) - synthyboy::toNormalised (synthyboy::paramTable()[i], vm.plain[i])) < 1.0e-5f);
-                    }
+                        sound = sound && std::fabs (synthyboy::toNormalised (synthyboy::paramTable()[i], have.plain[i]) - synthyboy::toNormalised (synthyboy::paramTable()[i], vm.plain[i])) < 1.0e-5f;
                     check (sound, "... and its sound is the chunk's");
                 }
                 e2->dispatcher (e2, effMainsChanged, 0, 0, nullptr, 0.0f);

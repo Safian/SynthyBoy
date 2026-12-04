@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // Skin: every choice opener definition holds a transparent Button (handle ListOpen, id 1 of 2) alongside Show Overlay -> nativeListOverlay_<slug>; each instance maps ListOpen to
-// "ResetOnGestureEnd/Parameter <slotParameter(slot)>", where slot is the index of the instance's Data handle in kSlotHandles. scripts/validate_synthyboy_skin.py checks that pairing.
+// "ResetOnGestureEnd/Parameter <slotParameter(slot)>", where slot is the index of the instance's Data handle in kSlotTable (choice_list_slots.h). scripts/validate_synthyboy_skin.py checks that pairing.
 // Screen-owned lists (Play via kPlayList, Osc browsers / +ADD, Env / Filter / Macro / Mod target & source pickers) open the same generated nativeListOverlay popups and publish into the
 // same 10-row cell bank (nativeui::modboard layout 2 + nativeui::liststate + nativeui::nativetext::ListText) through ChoiceList.
 #pragma once
@@ -32,52 +32,12 @@ void copyRowName (char* out, size_t cap, const char* text) noexcept;
 
 namespace synthyboy_mpc::nativeui::choicelist
 {
-/** "Choice List Open" (read-only: 1 while a slot-opened choice list is open, else 0; MenuOverlay of nativeListOverlay* binds this handle). */
-constexpr int kOpenParameter = 3871;
-/** "Choice List 0" .. : Parameter kFirstSlotParameter + s (first kFirstBlockSlots), Parameter kTailSlotParameter + (s - kFirstBlockSlots)
-    (next kTailBlockSlots, after liststate 3985..3994), then Parameter kLateSlotParameter + ... so existing handle numbers never shift. */
-constexpr int kFirstSlotParameter = 3872;
+/** The opener slots of the plugin's choice lists: the first block, the tail block (after liststate) and the late block (so no earlier handle ever moves). The handle each slot opens
+    the list of is the table `kSlotTable` of shell-mpc/choice_list_slots.h (it names parameters, which needs the host parameter layout). */
 constexpr int kFirstBlockSlots = 113;
-constexpr int kTailSlotParameter = 3995;
 constexpr int kTailBlockSlots = 50;
-constexpr int kLateSlotParameter = 4069;
-
-/** The host index (the skin's "Parameter N") of the Data handle each slot opens the list of. Append only: a new opener takes the next slot. Retired slots keep their place so the numbers after them do not shift.
-    (Keep digits out of comments inside the table: scripts/validate_synthyboy_skin.py reads every number between the braces.) */
-inline constexpr int kSlotHandles[] = {
-    21, 45, 69, 86, 1240, 1241, 1242, 1244, 1376, 1377, 1380, 1381, 1564, 1576, 1577, 1595, 2057, 2119, 2740, 2741, 2742, 2743, 2744, 2745, 2746, 2747,
-    2748, 2749, 2750, 2751, 2752, 2753, 2754, 2755, 2756, 2757, 2760, 2761, 2762, 2763, 2764, 2765, 2766, 2767, 2768, 2769, 2770, 2771, 2772, 2773, 2774,
-    2777, 2783, 2784, 2785, 2786, 2787, 2905, 2906, 2930, 2966, 2967, 2970, 3178, 3247, 3402, 3403, 3404, 3405, 3406, 3407, 3408, 3409, 3411, 3731, 3732,
-    3733, 3734, 3735, 3736, 3737, 3738, 3739, 3740, 3741, 3742, 3743, 3744, 3745, 3746, 3747, 3748, 3749, 3750, 3751, 3752, 3753, 3754, 3755, 3756, 3757,
-    3758, 3759, 3760, 3761, 3762, 3763, 3764, 3765, 3766, 3767, 3768, 3769,
-    2980, 2982, 3410,
-    2972, 2947, 2954, 2955,
-    2788, 2789, 2795, 2798, 2799, 2803,
-    3626, 3627, 3628,
-    3241,
-    3029, 3033, 3037, 3041, 3045, 3049, 3053, 3057, 3061, 3065, 3069, 3073, 3077, 3081, 3085, 3089,
-    3093, 3097, 3101, 3105, 3109, 3113, 3117, 3121, 3125, 3129, 3133, 3137, 3141, 3145, 3149, 3153,
-    2978,  // Osc page of A, B, C: the voices text of the UNISON block (alias OscAbc-six)
-    4064, 4065, 4066, 4067, 4068   // Osc detail choice menus (unison.mode, sample.loop_mode, sample.slice_play, gran.density_mode, gran.length_mode)
-};
-constexpr int kSlots = static_cast<int> (sizeof (kSlotHandles) / sizeof (kSlotHandles[0]));
-
-/** The skin's Parameter N for opener slot `slot`. */
-constexpr int slotParameter (int slot) noexcept
-{
-    if (slot < kFirstBlockSlots) return kFirstSlotParameter + slot;
-    if (slot < kFirstBlockSlots + kTailBlockSlots) return kTailSlotParameter + (slot - kFirstBlockSlots);
-    return kLateSlotParameter + (slot - kFirstBlockSlots - kTailBlockSlots);
-}
-
-/** The slot of host index `handle`, -1 when no opener lists it. */
-constexpr int slotOfHandle (int handle) noexcept
-{
-    for (int s = 0; s < kSlots; ++s)
-        if (kSlotHandles[s] == handle)
-            return s;
-    return -1;
-}
+constexpr int kLateBlockSlots = 5;
+constexpr int kSlots = kFirstBlockSlots + kTailBlockSlots + kLateBlockSlots;
 
 /** The host delivers one tap as two press events 30..140 ms apart with no release between (Key 61 measurement, textentry::kDebounceMs): the same opener inside this window is one request. */
 constexpr double kDebounceMs = 250.0;
@@ -93,7 +53,7 @@ constexpr int kMaxGroupEntries = 32;
 constexpr int kMaxRootRows = 32;
 constexpr int kMaxOpenerIds = 256;
 
-/** Verbatim copies of the skin's replacementStrings for Parameter 2905 / 2906 (checked by scripts/validate_synthyboy_skin.py). */
+/** Verbatim copies of the skin's replacementStrings for the Mod navigation handles kModNavigation + mod::SourceGroup / DestinationGroup (checked by scripts/validate_synthyboy_skin.py). */
 inline constexpr const char* kModSourceGroupNames[] = { "ALL SOURCES", "ENVELOPES", "LFOS", "MACROS", "PLAYER", "SOUND" };
 inline constexpr const char* kModDestinationGroupNames[] = { "ALL MODULES", "OSC A", "OSC B", "OSC C", "OSC D / NOISE", "FILTER 1", "FILTER 2", "ENVELOPES", "LFOS", "FX", "MASTER" };
 
@@ -102,7 +62,7 @@ inline constexpr const char* kModDestinationGroupNames[] = { "ALL MODULES", "OSC
 class ChoiceList
 {
 public:
-    /** Stepped codes of the Play page's shared "Play List" radio opener (`nativeui::kPlayList`, Parameter 3870; numButtonsInGroup 15 in skin/defs_play.json). */
+    /** Stepped codes of the Play page's shared "Play List" radio opener (`nativeui::kPlayList`; numButtonsInGroup 15 in skin/defs_play.json). */
     enum PlayCode
     {
         PlayNone = 0,

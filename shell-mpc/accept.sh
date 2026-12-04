@@ -28,7 +28,7 @@ LIVEINC="-I core/include -I core/filters-extra/include -I core/shapes/include -I
 OVSRC=shell-mpc/overlay/tests
 COREINC=$(for d in core/include core/*/include; do printf -- "-I %s " "$d"; done)
 RT=shell-mpc/tests
-HSR="sh shell-mpc/host-sim-run.sh $B/host_sim"   # accepts a state round-trip failure about display parameters only (LFO n Cursor: live values, not state)
+HSR="sh shell-mpc/host-sim-run.sh $B/host_sim"   # accepts a state round-trip failure about display parameters only (the native UI cells: live values, not state)
 T=${B}-tsan; A=${B}-asan; TL=${B}-live-tsan; AL=${B}-live-asan
 . ./scripts/stage-theme-content.sh
 
@@ -74,7 +74,7 @@ grep -n "synthyboy_mpc.cpp.*warning" $B/build.log | head -20 > $B/warn.log; [ -s
 LIB=$(find $B -name '*synthyboy_mpc*.dylib' -o -name '*synthyboy_mpc*.so' | head -1)
 [ -n "$LIB" ] || { echo "ACCEPT FAIL: built library not found under $B"; exit 1; }
 [ -x $B/host_sim ] || c++ -std=c++17 -O2 -o $B/host_sim "$MPC_SDK/tools/host-sim/host_sim.cpp" || { echo "ACCEPT FAIL: host_sim build"; exit 1; }
-ENGINE_N=$(python3 -c "import json;print(json.load(open('docs/params.json'))['count'])")
+ENGINE_N=$(python3 shell-mpc/tests/check_param_table.py --engine-count)   # the engine parameters at the head of the host list (shell-mpc/host_list.inc)
 OVCORE=$(find $B/core -name '*.a' | tr '\n' ' ')
 cat > "$B.env" <<ENV
 LIB='$LIB'
@@ -122,28 +122,7 @@ c++ -std=c++17 -O1 -Wall -Wextra -Wpedantic -Werror -I shell-mpc -o $B/short_nam
 # the request that closes the host's list popup after a final row (host_popup_close.h)
 c++ -std=c++17 -O1 -Wall -Wextra -Wpedantic -Werror -I shell-mpc -o $B/host_popup_close_host shell-mpc/tests/host_popup_close_host.cpp -lpthread || { echo "ACCEPT FAIL: host_popup_close_host build"; exit 1; }
 $B/host_popup_close_host > $B/host-popup-close.log 2>&1 || { grep -E "^FAIL" $B/host-popup-close.log; echo "ACCEPT FAIL: host_popup_close_host"; exit 1; }
-python3 - $B/dump.json docs/params.json $B/short_name_filter <<'PY' || { echo "ACCEPT FAIL: parameter table"; exit 1; }
-import json, subprocess, sys
-d = json.load(open(sys.argv[1])); p = json.load(open(sys.argv[2]))
-a = [x["name"] for x in d["params"]]; b = [x["name"] for x in p["params"]]
-b = subprocess.run([sys.argv[3]], input="\n".join(b) + "\n", capture_output=True, text=True, check=True).stdout.split("\n")[:-1]   # the names as the host gets them
-ok = True
-import re
-hm = open("shell-mpc/host_param_map.h").read()   # the host map: legacy engine positions, the nine inert sub.* slots that stand for osc4.* parameters, the display block, the appended tail
-legacy = int(re.search(r"kLegacyEngineHostCount = (\d+);", hm).group(1)); tail = int(re.search(r"kHostEngineTailBase == (\d+)", hm).group(1))
-reused = {int(m.group(1)) for m in re.finditer(r"\{ (\d+), \"sub\.[a-z0-9_]+\",\s+\"osc4\.[a-z0-9_]+\" \}", hm)}
-if p["count"] < legacy or len(a) != tail + (p["count"] - legacy - len(reused)): print(f"docs/params.json has {p['count']} parameters, host dump has {len(a)} (legacy {legacy}, tail {tail}, reused {len(reused)})"); ok = False
-display = ["LFO %d Cursor" % n for n in (1, 2, 3, 4)] + ["Pad Pressure", "Pad Pressure Amount", "Overlay Instance"]   # the host indices after the legacy engine block (the Play, Q and native UI banks follow)
-if len(a) <= tail or a[legacy:legacy + len(display)] != display: print(f"param count {len(a)}: the display parameters do not follow the {legacy} legacy engine positions: {a[legacy:legacy + len(display) + 3]}"); ok = False
-for i in range(min(legacy, len(a))):   # the legacy positions carry the names of docs/params.json; a reused sub.* slot carries the name of its osc4.* parameter
-    if i in reused:
-        if not a[i].startswith("Osc 4"): print(f"param {i}: plugin '{a[i]}' is not the osc4.* parameter that stands for docs '{b[i]}'"); ok = False; break
-    elif a[i] != b[i]: print(f"param {i}: plugin '{a[i]}' != docs '{b[i]}'"); ok = False; break
-for k, v in (("name", "SynthyBoy"), ("vendor", "Safian"), ("uid", "SfSB"), ("isInstrument", True), ("numInputs", 0), ("numOutputs", 2)):
-    if d.get(k) != v: print(f"{k}: {d.get(k)!r} != {v!r}"); ok = False
-if "Init" not in d.get("programs", []): print("no program named Init:", d.get("programs")); ok = False
-sys.exit(0 if ok else 1)
-PY
+python3 shell-mpc/tests/check_param_table.py $B/dump.json docs/params.json $B/short_name_filter || { echo "ACCEPT FAIL: parameter table"; exit 1; }
 EXP=$(nm -gU "$LIB" | awk '{print $NF}' | sort | tr '\n' ' ')
 [ "$EXP" = "_VSTPluginMain " ] || { echo "exports: $EXP" | cut -c1-600; echo "ACCEPT FAIL: exported symbols must be only _VSTPluginMain"; exit 1; }
 # the shell creates the own engine

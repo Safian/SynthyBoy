@@ -25,7 +25,8 @@ Ez a szabály a teljes `components/` könyvtárra és minden alkönyvtárára é
 
 ## A natív UI paraméterszámai: `components/native/host_params/host_params.py` (owner, 2026-11-30)
 
-- A skin `Parameter N` kezelője egy natív UI paraméternél `hostmap::kLegacyNativeUiBase + nativeui::<offset>` (`shell-mpc/host_param_map.h`, `shell-mpc/native_ui_params.h`). Komponens ezt a számot soha nem másolja be: `host_params.parameter("kTextEditKey")` (vagy `parameters(...)`, `offset(...)`) a fejléceket egy kis próbaprogramba fordítja (`c++`, mint a `scripts/skin-param-extra.cpp`), így a hostindex-tömörítés után is a fejlécek az egyetlen forrás.
+- A skin `Parameter N` száma a paraméter HOST-INDEXE: a helye a host paraméterlistán (`shell-mpc/host_list.inc`, egy sor paraméterenként, csak amit valami használ: skin, Q-Link vagy a plugin a hosttal beszél róla). A natív UI handle host-indexe `hostmap::internalToHost(hostmap::kNativeUiBase + nativeui::<offset>)`. Komponens ezt a számot soha nem másolja be: `host_params.parameter("kTextEditKey")` (vagy `parameters(...)`, `parameter_numbers(...)`, `offset(...)`) a fejléceket egy kis próbaprogramba fordítja (`c++`), így a fejlécek és a `host_list.inc` az egyetlen forrás; olyan handle, ami nincs a listán, hibát ad (előbb a sorát fel kell venni). A handle-ek számai a listán nem feltétlenül egymást követők: soros számolás (`első + mező`) tilos, minden handle számát külön kell kérni.
+- **Hozzáfűzési szabály:** új host paraméter a `shell-mpc/host_list.inc` VÉGÉRE kerül, soha nem közé és nem átrendezve; a skin számai sosem mozdulnak el. Ami kikerül a listáról, azt a használójával együtt kell törölni (a doksi `docs/dsp-knowledge/host-parameters.md` generált: `tools/host-param-map/host_param_map.py doc`, a `host_parameters_doc` ctest ellenőrzi, hogy minden sornak van használója). A skin 4096 alatti indexkorlátja (XL) ezzel nem érhető el.
 
 ## Paraméter-típus -> UI-kit megfeleltetés (owner, 2026-12-04)
 

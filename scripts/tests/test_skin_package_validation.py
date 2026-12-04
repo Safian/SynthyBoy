@@ -92,13 +92,14 @@ class TestSkinPackageValidation(unittest.TestCase):
         self.assertIn("picture_nobody_names.png", output)
         self.assertNotIn("skin schema: 0 errors", output)
 
-    def test_an_opener_template_is_reached_through_its_per_title_copy(self):
+    def test_a_base_definition_is_not_reached_through_its_per_title_copy(self):
+        """T-296: the openers that only exist to be copied live in components/native/choice_list/templates.json; a base in the skin that only its copy reaches is unreachable."""
         sys.path.insert(0, str(ROOT / "scripts"))
         import validate_synthyboy_skin as validator
         page = {"tabs": [{"type": "opener__title"}], "componentDefinitions": {"localComponentDefinitions": [
             {"key": "opener", "value": {"componentsData": []}}, {"key": "opener__title", "value": {"componentsData": []}}, {"key": "lonely", "value": {}}]}}
         with tempfile.TemporaryDirectory() as tmp:
-            self.assertEqual(validator.find_unreachable(page, tmp), (["lonely"], []))
+            self.assertEqual(validator.find_unreachable(page, tmp), (["lonely", "opener"], []))
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-// The LFO page's header dropdowns (WAVEFORM 2788, STYLE 2789, DIVISION 2795, MODE 2798, DIRECTION 2803): an opener write through pluginSetParameter + choiceListPoll opens the list with the right title and rows.
+// The LFO page's header dropdowns (WAVEFORM 2788, STYLE 2789, DIVISION 2795, MODE 2798, DIRECTION 2803): an opener write through setInternalParameter + choiceListPoll opens the list with the right title and rows.
 // Usage: lfo_choice_list_host
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -48,7 +48,7 @@ int main()
     double clock = 1.0e6;
     for (const auto& c : cases)
     {
-        const int handle = 2687 + nu::kLfoBase + c.field;
+        const int handle = synthyboy_mpc::hostmap::kNativeUiBase + nu::kLfoBase + c.field;
         const int slot = cl::slotOfHandle (handle);
         check (slot >= 0, "the LFO field has an opener slot");
         plugin->choiceSession->post (slot, clock);
@@ -58,19 +58,19 @@ int main()
         plugin->choiceListClose();
         clock += 1.0e5;
     }
-    // the real tap on the header dropdown: the host writes the opener of the skin (Parameter 4002, ResetOnGestureEnd: 1, then 0) and shows its popup over the page. The popup takes the page's markers off the
+    // the real tap on the header dropdown: the host writes the opener of the skin (its opener handle, ResetOnGestureEnd: 1, then 0) and shows its popup over the page. The popup takes the page's markers off the
     // screen, the overlay then withdraws the page state (LfoUi::leftTab -> setNativeLfoState ({})): the list must still open, and the chosen row must still be written.
-    const int shapeHandle = 2687 + nu::kLfoBase;
+    const int shapeHandle = synthyboy_mpc::hostmap::kNativeUiBase + nu::kLfoBase;
     const int shapeSlot = cl::slotOfHandle (shapeHandle);
-    check (cl::slotParameter (shapeSlot) == 4002, "WAVEFORM is the opener Parameter 4002 of the skin");
+    check (cl::slotParameter (shapeSlot) == synthyboy_mpc::hostmap::kNativeUiBase + nu::kChoiceListTail + (shapeSlot - cl::kFirstBlockSlots), "WAVEFORM is an opener of the choice-list tail block");
     plugin->nativeLfoPoll (&effect);   // the display thread reports the page: writes are armed
     clock = steadyClock();
-    pluginSetParameter (&effect, cl::slotParameter (shapeSlot), 1.0f);
-    pluginSetParameter (&effect, cl::slotParameter (shapeSlot), 0.0f);
+    setInternalParameter (&effect, cl::slotParameter (shapeSlot), 1.0f);
+    setInternalParameter (&effect, cl::slotParameter (shapeSlot), 0.0f);
     plugin->overlayView.setNativeLfoState ({});   // the page leaves its tab under the popup
     check (plugin->nativeLfo.publication() != 0, "a page withdrawn while its list is requested keeps its state");
     plugin->choiceListPoll (&effect);
-    check (plugin->choiceSession->isOpen() && std::strcmp (plugin->choiceSession->title(), "WAVEFORM") == 0, "Parameter 4002 opens WAVEFORM although the page left its tab");
+    check (plugin->choiceSession->isOpen() && std::strcmp (plugin->choiceSession->title(), "WAVEFORM") == 0, "its opener opens WAVEFORM although the page left its tab");
     {
         // the choice list lines of the overlay status file (IInstance::diagnostics)
         std::string diag;

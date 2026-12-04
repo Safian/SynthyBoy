@@ -92,16 +92,20 @@ int main (int argc, char** argv)
     std::vector<float> left (256), right (256);
     float* outs[2] = { left.data(), right.data() };
     std::atomic<bool> run { true };
-    // The writers hit the engine parameters (host indices below the legacy engine count), the display and play parameters and the tail of osc4 as the MPC does; the native UI handle bank (the Mixer SOLO / MUTE handles among them) is
+    // The writers hit the engine parameters on the host list, the display and play parameters and the Q proxies as the MPC does; the native UI handle bank (the Mixer SOLO / MUTE handles among them) is
     // left out on purpose: random writes to the Mixer MUTE / SOLO handles would mute the sound of section 4 (they are part of the state now, section 5 tests them).
-    const VstInt32 n = synthyboy_mpc::hostmap::kLegacyEngineHostCount;
+    std::vector<VstInt32> writable;
+    for (VstInt32 h = 0; h < e->numParams; ++h)
+        if (synthyboy_mpc::hostmap::hostToInternal (h) < synthyboy_mpc::hostmap::kNativeUiBase)
+            writable.push_back (h);
+    const unsigned n = static_cast<unsigned> (writable.size());
     auto writer = [&] (unsigned seed)
     {
         unsigned s = seed;
         while (run.load())
         {
             s = s * 1664525u + 1013904223u;
-            const VstInt32 index = static_cast<VstInt32> ((s >> 8) % static_cast<unsigned> (n));
+            const VstInt32 index = writable[(s >> 8) % n];
             e->setParameter (e, index, static_cast<float> ((s >> 4) & 0xffff) / 65535.0f);
             (void) e->getParameter (e, index);
         }
@@ -161,8 +165,8 @@ int main (int argc, char** argv)
 
     // 5. the Mixer MUTE / SOLO handles are part of the state: a load clears them, a saved chunk brings them back
     {
-        const VstInt32 muteMaster = synthyboy_mpc::hostmap::kLegacyNativeUiBase + synthyboy_mpc::nativeui::kMixerControl + synthyboy_mpc::nativeui::mixer::kMute + 9;
-        const VstInt32 soloOsc4 = synthyboy_mpc::hostmap::kLegacyNativeUiBase + synthyboy_mpc::nativeui::kMixerControl + synthyboy_mpc::nativeui::mixer::kSolo + 3;
+        const VstInt32 muteMaster = synthyboy_mpc::hostmap::internalToHost (synthyboy_mpc::hostmap::kNativeUiBase + synthyboy_mpc::nativeui::kMixerControl + synthyboy_mpc::nativeui::mixer::kMute + 9);
+        const VstInt32 soloOsc4 = synthyboy_mpc::hostmap::internalToHost (synthyboy_mpc::hostmap::kNativeUiBase + synthyboy_mpc::nativeui::kMixerControl + synthyboy_mpc::nativeui::mixer::kSolo + 3);
         const std::string init = synthyboy::saveState (synthyboy::ParamValues::defaults());
         auto load = [&] (const std::string& chunk) { e->dispatcher (e, effSetChunk, 0, static_cast<VstIntPtr> (chunk.size()), const_cast<char*> (chunk.data()), 0.0f); };
         // one note held for 40 blocks, then released; the peak of the output

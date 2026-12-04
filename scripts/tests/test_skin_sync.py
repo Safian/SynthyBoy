@@ -11,6 +11,8 @@ import unittest
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 SCRIPT = REPO_ROOT / "scripts/sync-skin-from-components.py"
+sys.path.insert(0, str(REPO_ROOT))
+from components.native.host_params import host_params  # noqa: E402
 
 
 _SYNC = {}
@@ -216,7 +218,7 @@ class TestSkinSync(unittest.TestCase):
         from PIL import Image
         target = self.skin / "defs_common.json"
         text = target.read_text(encoding="utf-8")
-        at = text.index('Parameter 3866', text.index('"key": "native keyboard overlay"')) + len("Parameter ")
+        at = text.index(host_params.parameter("kTextEditKey"), text.index('"key": "native keyboard overlay"')) + len("Parameter ")
         target.write_text(text[:at] + "9" + text[at:], encoding="utf-8")
         result = run("--skin-dir", str(self.skin))
         self.assertNotEqual(result.returncode, 0)
@@ -237,8 +239,8 @@ class TestSkinSync(unittest.TestCase):
             shutil.copytree(self.skin, skin)
             target = skin / name
             text = target.read_text(encoding="utf-8")
-            at = text.index("Parameter 3865", text.index(marker)) + len("Parameter 38")
-            target.write_text(text[:at] + "7" + text[at + 1:], encoding="utf-8")
+            at = text.index(host_params.parameter("kTextEditContext"), text.index(marker)) + len("Parameter ")
+            target.write_text(text[:at] + "x" + text[at + 1:], encoding="utf-8")
             result = run("--skin-dir", str(skin))
             self.assertNotEqual(result.returncode, 0, name)
             self.assertIn("Native Keyboard", result.stdout)
@@ -269,15 +271,19 @@ class TestSkinSync(unittest.TestCase):
 
     def test_fx_definitions_are_generated(self):
         text = (self.skin / "defs_fx.json").read_text(encoding="utf-8")
-        for key in ("fxChainTile", "fxChainAddTile", "fxChainRow", "fxDialPillUni", "fxDialPillBi", "fxTogglePill", "fxPanelControls", "fxEffectPanel",
-                    "fxPanelRackDropdown", "fxChoiceDropdown"):
+        for key in ("fxChainTile", "fxChainRow", "fxDialPillUni", "fxDialPillBi", "fxTogglePill", "fxPanelControls", "fxEffectPanel",
+                    "fxChoiceDropdown"):
             self.assertIn(f'"key": "{key}"', text)
+        # the openers that only exist to be copied are made by the builders but not written into the skin (T-296): only their per-title copies are
+        for key in ("fxChainAddTile", "fxPanelRackDropdown"):
+            self.assertNotIn(f'"key": "{key}"', text)
+            self.assertIn(f'"key": "{key}__', text)
 
     def test_changed_fx_definition_fails(self):
         bounds, parameter = '"bounds": "', '"value": "Parameter '
         for key, marker in (("fxChainTile", bounds), ("fxChainRow", parameter), ("fxEffectPanel", parameter), ("fxPanelControls", parameter),
-                            ("fxDialPillUni", bounds), ("fxTogglePill", bounds), ("fxChoiceDropdown", bounds), ("fxPanelRackDropdown", bounds),
-                            ("fxChainAddTile", bounds)):
+                            ("fxDialPillUni", bounds), ("fxTogglePill", bounds), ("fxChoiceDropdown", bounds), ("fxPanelRackDropdown__rack", bounds),
+                            ("fxChainAddTile__add_effect", bounds)):
             skin = Path(self.tmp.name) / key
             shutil.copytree(self.skin, skin)
             target = skin / "defs_fx.json"

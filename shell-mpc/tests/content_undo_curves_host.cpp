@@ -1,4 +1,4 @@
-// Acceptance test of shell-mpc/content_undo_curves.h: the part of the content the MPC's UNDO / REDO of Parameter 4082 restores (the drawn curves
+// Acceptance test of shell-mpc/content_undo_curves.h: the part of the content the MPC's UNDO / REDO of kContentUndoRev restores (the drawn curves
 // only; a sample, a wavetable or a macro name that changed between two curve edits stays). Built and run by run_content_undo_curves_test.sh.
 #include "content_undo_curves.h"
 #include "content_undo_ring.h"

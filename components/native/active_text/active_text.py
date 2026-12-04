@@ -379,7 +379,7 @@ def titled_active_text_group_entry(
         definition_type: Registered component definition name (e.g. 'voiceNativeTargets').
         rect: (x, y, w, h) bounding box on the tab.
         mappings: Iterable of (handle_key, parameter_target) tuples,
-                  e.g. [('ActiveA', 'Parameter 2676'), ('ActiveB', 'Parameter 2677'), ...].
+                  e.g. [('ActiveA', 'Parameter 226'), ('ActiveB', 'Parameter 227'), ...].
         gates: Additional invalidating handles (e.g. root_gate).
         focus: Accepts HW focus ('Yes' or 'No').
     """

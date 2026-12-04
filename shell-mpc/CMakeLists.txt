@@ -396,6 +396,41 @@ if(NOT CMAKE_CROSSCOMPILING)
     target_compile_definitions(program_change_refresh_host PRIVATE SYNTHYBOY_REPO_ROOT="${CMAKE_SOURCE_DIR}")
     add_test(NAME program_change_refresh_host COMMAND program_change_refresh_host)
 
+    # programs_host (factory presets as VST programs): the plugin inside staged plugin folders (stage_programs_packages.cmake), built by the default target like the other *_host tests.
+    # T-300: a program change makes no audioMasterUpdateDisplay.
+    add_executable(programs_host tests/programs_host.cpp)
+    target_include_directories(programs_host PRIVATE
+        "${CMAKE_SOURCE_DIR}/core/include"
+        "${MPC_SDK_DIR}/framework"
+        "${CMAKE_CURRENT_SOURCE_DIR}")
+    target_link_libraries(programs_host PRIVATE synthyboy_core Threads::Threads ${CMAKE_DL_LIBS})
+    target_compile_features(programs_host PRIVATE cxx_std_17)
+    target_compile_options(programs_host PRIVATE -Wall -Wextra)
+    set(PROGRAMS_PKG_DIR "${CMAKE_CURRENT_BINARY_DIR}/programs_packages")
+    add_custom_target(programs_host_packages ALL
+        COMMAND ${CMAKE_COMMAND} -DLIB=$<TARGET_FILE:synthyboy_mpc> -DSRC=${CMAKE_SOURCE_DIR} -DDIR=${PROGRAMS_PKG_DIR} -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_programs_packages.cmake"
+        DEPENDS synthyboy_mpc "${CMAKE_SOURCE_DIR}/components/colors.json" "${CMAKE_SOURCE_DIR}/components/sizes.json"
+        COMMENT "Staging the plugin packages of programs_host"
+        VERBATIM)
+    add_dependencies(programs_host programs_host_packages)
+    set(_pk "Safian - VST - SynthyBoy")
+    add_test(NAME programs_host COMMAND programs_host
+        "${PROGRAMS_PKG_DIR}/with-presets/${_pk}/VST/$<TARGET_FILE_NAME:synthyboy_mpc>" "${CMAKE_SOURCE_DIR}/content/presets"
+        "${PROGRAMS_PKG_DIR}/fewer-presets/${_pk}/VST/$<TARGET_FILE_NAME:synthyboy_mpc>" "${PROGRAMS_PKG_DIR}/fewer-presets/${_pk}/Content/presets")
+    add_test(NAME programs_host_no_presets COMMAND programs_host
+        "${PROGRAMS_PKG_DIR}/no-presets/${_pk}/VST/$<TARGET_FILE_NAME:synthyboy_mpc>" none)
+    foreach(plugin_test programs_host programs_host_no_presets)
+        set_tests_properties(${plugin_test} PROPERTIES ENVIRONMENT
+            "MPCKIT_LOG_FILE=${CMAKE_CURRENT_BINARY_DIR}/${plugin_test}.dev.log;SYNTHYBOY_MPC_PROFILE_REPORT=${CMAKE_CURRENT_BINARY_DIR}/${plugin_test}.profile.txt")
+    endforeach()
+
+    # T-111: docs/dsp-knowledge/host-parameters.md (one row per host parameter: index, name, block, users) is current, and no parameter on the host list lacks a user
+    if(Python3_EXECUTABLE)
+        add_test(NAME host_parameters_doc COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tools/host-param-map/host_param_map.py" doc --check
+            --plugin "${PROGRAMS_PKG_DIR}/with-presets/${_pk}/VST/$<TARGET_FILE_NAME:synthyboy_mpc>")
+        set_tests_properties(host_parameters_doc PROPERTIES ENVIRONMENT "MPC_SDK_DIR=${MPC_SDK_DIR};MPCKIT_LOG_FILE=${CMAKE_CURRENT_BINARY_DIR}/host_parameters_doc.dev.log")
+    endif()
+
     # T-222: a program change never builds content on the host's thread: the audible state follows when a job has built it (a gate in the job holds the swap)
     add_executable(program_change_content_host tests/program_change_content_host.cpp)
     target_include_directories(program_change_content_host PRIVATE

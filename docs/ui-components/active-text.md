@@ -81,8 +81,8 @@ entry = titled_active_text_group_entry(
     "voiceNativeTargets",
     (930, 388, 336, 80),
     mappings=[
-        ("ActiveA", "Parameter 2676"),
-        ("ActiveB", "Parameter 2677"),
+        ("ActiveA", "Parameter 226"),
+        ("ActiveB", "Parameter 227"),
     ],
     gates=[root_gate],
     focus="Yes",
