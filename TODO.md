@@ -53,7 +53,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 ## B14 — Env/LFO: device session
 
-- [ ] T-139 XL check of compact `POINT/X/Y/CURVE` & `SCALE`, concurrent `CYCLE/LOOP LINK` modulation by ear (`4bb84e82`), LFO zoom-button/curve overlap, lists, `TARGETS`, Q-Link.
+- [ ] T-139 XL check of compact `POINT/X/Y/CURVE` & `SCALE`, concurrent `CYCLE/LOOP LINK` modulation by ear (`4bb84e82`), LFO zoom-button/curve overlap (Key 61 LFO editor `POINT/X/Y/CURVE` & `SHAPES` menu overlay fix verified 2026-12-04), lists, `TARGETS`, Q-Link.
 - [ ] T-140 Verify LFO tab on hardware (XL `LFO 1` `HOST` in `TIMING` & sub-tabs verified 2026-12-03; Key 61 `LFO 1` live composite & zoom-button/curve layout verified clean 2026-12-04): remaining: Q-Links following selection, Play sync, reload state, `EDIT` active only on `DRAWN`.
 
 ## B15 — Filter: device session

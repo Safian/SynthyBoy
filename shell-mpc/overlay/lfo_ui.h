@@ -300,7 +300,9 @@ public:
     {
         if (page_ && pageTop_ == 0)
             drawNativeMarkerCovers (sb, "lfo1");
-        if (pageTop_ == kPageEditor || (pageTop_ == kPageList && underList_ == kPageEditor))
+        if (pageTop_ == kPageList)
+            return;   // the native host list (SHAPES / menu) sits on the host plane beneath the overlay
+        if (pageTop_ == kPageEditor)
         {
             editor_.canvas.draw (sb);
             return;
@@ -309,9 +311,9 @@ public:
             return;
         if (pageTop_ == kPageKeyboard)
             return;   // the native keyboard of the skin
-        if (pageTop_ == kPageTargets || (pageTop_ == kPageList && underList_ == kPageTargets))
+        if (pageTop_ == kPageTargets)
             targetsView_.draw (sb);
-        else if (pageTop_ == kPageMods || (pageTop_ == kPageList && underList_ == kPageMods))
+        else if (pageTop_ == kPageMods)
             modsView_.draw (sb);
         else
             ui::lfodisplay::draw (sb, fullG_.display, fullDisplayData(), ! displayHot_, displayHot_ ? ui::lfodisplay::Part::Ground : ui::lfodisplay::Part::All);
@@ -331,7 +333,7 @@ public:
                 ui::lfodisplay::draw (sb, compG_.display, compactData(), false, ui::lfodisplay::Part::Data);   // the data of a hot display (drawCompact left it out): live, after every cell
             ui::lfodisplay::drawLive (sb, compG_.display, compactData());
         }
-        else if (pageTop_ == 0 || (pageTop_ == kPageList && underList_ == 0))
+        else if (pageTop_ == 0)
         {
             const auto data = fullDisplayData();
             if (displayHot_)
@@ -355,8 +357,8 @@ public:
     /** The touch hit this UI's drawing (the main state: the right third; any other state: the whole tab). */
     bool covers (int x, int y) const noexcept
     {
-        if (pageTop_ == kPageKeyboard)
-            return false;   // the keyboard is the host's (native keys of the skin)
+        if (pageTop_ == kPageKeyboard || pageTop_ == kPageList)
+            return false;   // the keyboard and in-page list are the host's (native controls of the skin)
         if ((pageTop_ == kPageTargets && targetsView_.nativeHit (x, y))
             || (pageTop_ == kPageMods && modsView_.nativeHit (x, y)))
             return false;
