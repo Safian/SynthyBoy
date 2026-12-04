@@ -28,6 +28,18 @@ static VstIntPtr hostMaster (AEffect*, VstInt32 opcode, VstInt32, VstIntPtr, voi
     return opcode == audioMasterVersion ? 2400 : 0;
 }
 
+static int overlayReports = 0;
+static float overlayReported = -1.0f;
+static VstIntPtr countingMaster (AEffect*, VstInt32 opcode, VstInt32 index, VstIntPtr, void*, float opt)
+{
+    if (opcode == audioMasterAutomate && index == PluginInstance::overlayParamIndex())
+    {
+        ++overlayReports;
+        overlayReported = opt;
+    }
+    return opcode == audioMasterVersion ? 2400 : 0;
+}
+
 int main()
 {
     // 1. Legacy block bases stay invariant.
@@ -135,6 +147,23 @@ int main()
         pluginSetParameter (&effect, hOsc1Low, 1.0f);
         check (plugin->paramMirror[engOf ("osc1.lowest_only")].load (std::memory_order_relaxed) >= 0.5f, "setParameter(tail) updates osc1.lowest_only");
         check (std::fabs (pluginGetParameter (&effect, hOsc1Low) - 1.0f) < 1e-6f, "getParameter(tail) reads osc1.lowest_only");
+    }
+
+    // 7. "Overlay Instance": the display thread's poll reports once per raised flag (a slot, uiFullOpen or the native mixer changing raise it), never without it.
+    {
+        auto plugin = std::make_unique<PluginInstance>();
+        AEffect effect {};
+        plugin->audioMaster = countingMaster;
+        plugin->hostKnows.store (true, std::memory_order_release);
+        const VstInt32 idx = PluginInstance::overlayParamIndex();
+        plugin->overlayPoll (&effect, idx);
+        check (overlayReports == 0, "overlayPoll: nothing reported while no flag is raised");
+        plugin->uiFullOpen.store (true, std::memory_order_relaxed);
+        plugin->overlayReportDue.store (true, std::memory_order_release);
+        plugin->overlayPoll (&effect, idx);
+        check (overlayReports == 1 && overlayReported == synthyboy_mpc::overlay::fullScreenParamValue(), "overlayPoll: a raised flag reports the full screen frame once");
+        plugin->overlayPoll (&effect, idx);
+        check (overlayReports == 1, "overlayPoll: the flag is consumed");
     }
 
     std::printf ("host_index_map_host: %d fail(s)\n", fails);

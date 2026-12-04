@@ -1011,7 +1011,6 @@ struct PluginInstance
         double sampleRate() const noexcept override { return inst.overlayRate.load (std::memory_order_relaxed); }
         void requestOverlayReport() noexcept override
         {
-            inst.overlayAsked.store (true, std::memory_order_release);
             inst.overlayReportDue.store (true, std::memory_order_release);
         }
         PluginInstance& inst;
@@ -1368,27 +1367,8 @@ struct PluginInstance
     // copy and tells the host the names of the Q proxies changed (audioMasterUpdateDisplay). A load of a program, preset or chunk that brings other names sets macroNamesDue in applyState: the host is told too.
     synthyboy_mpc::MacroNameQueue macroNameQueue;
     std::atomic<bool> macroNamesDue { false };
-    /** Debug switch for the host tests (the pages are not in them): with SYNTHYBOY_MPC_MACRO_NAME_FILE set to a path, a line "n name" in that file (n = 1 .. 8, the rest of the line is the name) is a rename of macro n
-        as the Macros page asks for it, applied when the line changes. Without the variable nothing is read. Display thread. */
-    std::string macroNameFakeLast;
-    void macroNameFakeFile()
-    {
-        static const std::string path = [] { const char* p = std::getenv ("SYNTHYBOY_MPC_MACRO_NAME_FILE"); return std::string (p != nullptr ? p : ""); }();
-        if (path.empty())
-            return;
-        std::ifstream f (path);
-        std::string line;
-        if (! f || ! std::getline (f, line) || line == macroNameFakeLast)
-            return;
-        macroNameFakeLast = line;
-        const int m = std::atoi (line.c_str());
-        const size_t sp = line.find (' ');
-        macroNameQueue.post (m - 1, sp == std::string::npos ? std::string() : line.substr (sp + 1),
-                             stateGeneration.load (std::memory_order_acquire));
-    }
     void macroNamePoll()
     {
-        macroNameFakeFile();
         std::string names[synthyboy::kNumMacros];
         bool have[synthyboy::kNumMacros] = {};
         uint64_t generations[synthyboy::kNumMacros] = {};
@@ -1717,10 +1697,8 @@ struct PluginInstance
         writeRealParam (this, static_cast<size_t> (tableIndex), normalised);
         uiDirty[tableIndex >> 6].fetch_or (uint64_t { 1 } << (tableIndex & 63), std::memory_order_release);
     }
-    void uiFakeWrite() noexcept {}
     void uiPoll (AEffect* e)
     {
-        uiFakeWrite();
         if (! audioMaster)
             return;
         uint64_t begunHere[synthyboy::kMaxParams / 64] {};
@@ -3266,15 +3244,9 @@ struct PluginInstance
 
     /** The normalised value of a real parameter (table index) as the host reads it. */
     float qReadNorm (int tableIndex) const noexcept { return qBank.readNorm (tableIndex); }
-    void qFakeGroup() noexcept {}
-    void qFakeWrite (AEffect*) noexcept {}
-    void qStepTravelFile() noexcept {}
     /** The display thread, every tick: the host is told the Q values after a group change or a change of a target, and the real parameter a Q write changed. */
     void qPoll (AEffect* e)
     {
-        qStepTravelFile();
-        qFakeGroup();
-        qFakeWrite (e);
         if (! audioMaster)
             return;
         if (programNameRefreshDue.exchange (false, std::memory_order_acq_rel))
@@ -3504,14 +3476,12 @@ struct PluginInstance
     // WHICH instance's page is on screen (overlay/instance_slots.h). The value is the frame of this instance's slot / 32; the host reads it with getParameter and redraws the picture
     // when the display thread reports it (audioMasterAutomate): once after creation, when the value changes and whenever the overlay thread asks (requestOverlayReport).
     std::atomic<int> overlaySlot { -1 };                       // the slot the overlay service gave this instance (-1: none, the instance never shows the overlay)
-    std::atomic<float> overlayValue { synthyboy_mpc::overlay::instanceParamValue (-1) };   // what getParameter says: slot, or what the debug file asks for
+    std::atomic<float> overlayValue { synthyboy_mpc::overlay::instanceParamValue (-1) };   // what getParameter says: the frame of the slot
     std::atomic<bool> uiFullOpen { false };                    // a overlay full screen page is open for this instance: the frame the skin hides the host widgets of the Play page at
     std::atomic<bool> overlayReportDue { false };              // set by any thread; the display thread makes the host call
-    std::atomic<bool> overlayAsked { false };                  // set by the overlay thread only (requestOverlayReport): the debug mode "stale" ends with it
-    std::chrono::steady_clock::time_point overlayNextFileCheck {};   // display thread only
 
     /** The value for the real slot. Display thread and startOverlay. */
-    float overlayWantedValue (bool asked = false)
+    float overlayWantedValue()
     {
         const bool hideHostCells = uiFullOpen.load (std::memory_order_relaxed) && ! nativeMixerActive.load (std::memory_order_relaxed);
         const float real = hideHostCells ? synthyboy_mpc::overlay::fullScreenParamValue() : synthyboy_mpc::overlay::instanceParamValue (overlaySlot.load (std::memory_order_relaxed));
@@ -3521,21 +3491,10 @@ struct PluginInstance
         raises overlayReportDue. The value is read AFTER the flag is taken, so a slot that startOverlay stored before it set the flag is never missed. */
     void overlayPoll (AEffect* e, int paramIndex)
     {
-        const auto now = std::chrono::steady_clock::now();
-        bool report = overlayReportDue.exchange (false, std::memory_order_acq_rel);
-        const bool asked = overlayAsked.exchange (false, std::memory_order_acq_rel);
-        if (report || now >= overlayNextFileCheck)
-        {
-            if (now >= overlayNextFileCheck)
-                overlayNextFileCheck = now + std::chrono::seconds (1);
-            const float v = overlayWantedValue (asked);
-            if (v != overlayValue.load (std::memory_order_relaxed))
-            {
-                overlayValue.store (v, std::memory_order_relaxed);
-                report = true;
-            }
-        }
-        if (report && audioMaster)
+        if (! overlayReportDue.exchange (false, std::memory_order_acq_rel))
+            return;
+        overlayValue.store (overlayWantedValue(), std::memory_order_relaxed);
+        if (audioMaster)
             audioMaster (e, audioMasterAutomate, paramIndex, 0, nullptr, overlayValue.load (std::memory_order_relaxed));
     }
 
@@ -3564,7 +3523,7 @@ struct PluginInstance
         synthyboy_mpc::overlay::Service::instance().setStatus ([] { return "quality_profile: " + synthyboy_mpc::describeProfile (synthyboy_mpc::profileInForce().profile) + " (" + synthyboy_mpc::profileInForce().source + ")\n" + synthyboy_mpc::noteDiagnostics().formatLine(); });
         const int slot = synthyboy_mpc::overlay::Service::instance().attach (&overlayView, &mpckit::synthyboy_adapter::PageSet::get(), &pageFactory);   // the slot stays this instance's until effClose; -1: more than 16 instances
         overlaySlot.store (slot, std::memory_order_relaxed);
-        overlayValue.store (synthyboy_mpc::overlay::instanceParamValue (slot), std::memory_order_relaxed);   // (the debug file is the display thread's business)
+        overlayValue.store (synthyboy_mpc::overlay::instanceParamValue (slot), std::memory_order_relaxed);
         overlayReportDue.store (true, std::memory_order_release);   // the first report: the display thread makes it
         overlayAttached = true;
     }
