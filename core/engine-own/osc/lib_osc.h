@@ -96,6 +96,9 @@ public:
     static constexpr int kSlots = multisample::kMaxLayerSlots;
     /** Tests only (process wide): update () computes the pan law, the detune curve, the spread pan and the pitch ratios on every call, as before they were cached by their inputs. */
     static void setLegacyCachesForTest (bool on) noexcept;
+    /** Tests and measurements only (process wide): the number of external spectra (2048 point transforms of another oscillator or the noise for the Mask / Vocode warps of
+        the Spectral type) computed since the start of the process. */
+    static uint64_t externalSpectraForTest() noexcept;
 
     LibOsc();
     ~LibOsc();
@@ -203,6 +206,13 @@ private:
     /** The Spectral voices of the note that have not started yet (specPending_): each asks the start ledger of the engine in unison order and starts when it is granted (a voice that does not fit the
         start budget of the block waits, silent, and asks again in the next control period). Called by beginType and by update () while a voice is pending. */
     void startPendingSpectral() noexcept;
+    void computeExternalSpectrum (int e) noexcept;
+    void ensureExternalSpectra() noexcept
+    {
+        for (int e = 0; e < 3; ++e)
+            if (extStale[e])
+                computeExternalSpectrum (e);
+    }
     void renderType (int type, int t0, int n, float* L, float* R, const float* const* cross) noexcept;
     float modulator (int warpType, int slot, const float* const* cross, int k, float& m) const noexcept;
 
@@ -257,11 +267,15 @@ private:
     float headFrac_ = -1.0f;
     int noteVelocity127 = 100;
 
-    // Mask / Vocode warps: the last 2048 samples of the other oscillators and the noise, and their magnitude spectra
+    // Mask / Vocode warps: the last 2048 samples of the other oscillators and the noise, and their magnitude spectra. A spectrum is the one of the ring at its refresh point
+    // (update (): every kStartStep samples at most), but it is computed only when a frame of a voice reads it (T-051; docs/dsp-knowledge/spectral-start.md "External
+    // spectra"): until then it is `extStale`, and the samples the ring loses after the refresh point are kept behind the three rings (kExtKeep per source), extSamples[e] of them.
+    static constexpr int kExtKeep = spectral::kStartStep + kControlPeriod;
     std::vector<float> ring, extMag;
     int ringPos = 0;
     int extSamples[3] = { 0, 0, 0 };
     bool extValid[3] = { false, false, false };
+    bool extStale[3] = { false, false, false };
 };
 } // namespace own
 } // namespace synthyboy
