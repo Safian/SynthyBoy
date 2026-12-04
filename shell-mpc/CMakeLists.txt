@@ -424,6 +424,13 @@ if(NOT CMAKE_CROSSCOMPILING)
             "MPCKIT_LOG_FILE=${CMAKE_CURRENT_BINARY_DIR}/${plugin_test}.dev.log;SYNTHYBOY_MPC_PROFILE_REPORT=${CMAKE_CURRENT_BINARY_DIR}/${plugin_test}.profile.txt")
     endforeach()
 
+    # T-111: docs/dsp-knowledge/host-parameters.md (one row per host parameter: index, name, block, users) is current, and no parameter on the host list lacks a user
+    if(Python3_EXECUTABLE)
+        add_test(NAME host_parameters_doc COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tools/host-param-map/host_param_map.py" doc --check
+            --plugin "${PROGRAMS_PKG_DIR}/with-presets/${_pk}/VST/$<TARGET_FILE_NAME:synthyboy_mpc>")
+        set_tests_properties(host_parameters_doc PROPERTIES ENVIRONMENT "MPC_SDK_DIR=${MPC_SDK_DIR};MPCKIT_LOG_FILE=${CMAKE_CURRENT_BINARY_DIR}/host_parameters_doc.dev.log")
+    endif()
+
     # T-222: a program change never builds content on the host's thread: the audible state follows when a job has built it (a gate in the job holds the swap)
     add_executable(program_change_content_host tests/program_change_content_host.cpp)
     target_include_directories(program_change_content_host PRIVATE
