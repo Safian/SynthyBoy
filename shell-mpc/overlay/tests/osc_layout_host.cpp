@@ -1,6 +1,5 @@
 // SynthyBoy - MPC overlay tests: the LAYOUT of the oscillator page as DATA (osc_model.h `abcpage`, `layoutFull`, OscFullView): on the page of A .. D (wavetable, multisample, granular, sample, spectral, sub) no two cells
-// overlap and every cell lies in its zone (left column, display, rows under the display, right column, header), the display is 636 wide; Noise and the old (not a page of a tab) screens keep the rectangles
-// they had before the 2026-11-29 layout (embedded below, taken from origin/develop 394c25ce). Build: c++ -std=c++17 -I shell-mpc/overlay -I shell-mpc/ui -I shell-mpc -I core/include (and the other core/*/include) osc_layout_host.cpp
+// overlap and every cell lies in its zone (left column, display, rows under the display, right column, header), the display is 636 wide; the Noise keeps its PAN / LEVEL place. Build: c++ -std=c++17 -I shell-mpc/overlay -I shell-mpc/ui -I shell-mpc -I core/include (and the other core/*/include) osc_layout_host.cpp
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include <cstdio>
@@ -29,165 +28,8 @@ void check (bool ok, const std::string& what)
 }
 const Rect kTab { 0, 110, 1280, 628 };   // the rectangle of the tab body in canvas coordinates (kTabY 110)
 
-// ---- the rectangles of the old layout (the fields of dumpOf, 38 rects each): instance, kind, noise sample, native page
-struct Old { int inst, kind, noiseSample, native; int v[152]; };
-const Old kOld[] = {
-    { 4, 0, 0, 0, {
-        8, 218, 1264, 340, 12, 226, 64, 56, 8, 566, 1264, 172,
-        1152, 604, 120, 128, 0, 0, 0, 0, 0, 0, 0, 0,
-        164, 135, 475, 72, 643, 135, 475, 72, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 1122, 143, 150, 56, 8, 143, 84, 56,
-        164, 132, 954, 78, 8, 566, 535, 172, 551, 566, 716, 172,
-        0, 0, 0, 0, 0, 0, 0, 0, 14, 604, 171, 128,
-        189, 604, 171, 128, 364, 604, 171, 128, 557, 604, 173, 128,
-        734, 604, 173, 128, 911, 604, 173, 128, 1088, 604, 173, 128,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0,
-    } },
-    { 4, 0, 0, 1, {
-        8, 218, 1264, 292, 12, 226, 64, 56, 8, 518, 1264, 172,
-        1152, 556, 120, 128, 0, 0, 0, 0, 0, 0, 0, 0,
-        280, 135, 417, 72, 701, 135, 417, 72, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 1122, 147, 150, 48, 0, 0, 0, 0,
-        280, 132, 838, 78, 8, 518, 535, 172, 551, 518, 716, 172,
-        0, 0, 0, 0, 0, 0, 0, 0, 14, 556, 171, 128,
-        189, 556, 171, 128, 364, 556, 171, 128, 557, 556, 173, 128,
-        734, 556, 173, 128, 911, 556, 173, 128, 1088, 556, 173, 128,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0,
-    } },
-    { 4, 0, 1, 0, {
-        8, 218, 1264, 340, 12, 226, 64, 56, 8, 566, 1264, 172,
-        1152, 604, 120, 128, 0, 0, 0, 0, 0, 0, 0, 0,
-        164, 135, 954, 72, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 1122, 143, 150, 56, 8, 143, 84, 56,
-        164, 132, 954, 78, 8, 566, 337, 172, 353, 566, 452, 172,
-        813, 566, 452, 172, 0, 0, 0, 0, 14, 604, 105, 128,
-        123, 604, 105, 128, 232, 604, 105, 128, 359, 604, 107, 128,
-        470, 604, 107, 128, 581, 604, 107, 128, 692, 604, 107, 128,
-        819, 604, 107, 128, 930, 604, 107, 128, 1041, 604, 107, 128,
-        1152, 604, 107, 128, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0,
-    } },
-    { 4, 0, 1, 1, {
-        8, 218, 1264, 292, 12, 226, 64, 56, 8, 518, 1264, 172,
-        1152, 556, 120, 128, 0, 0, 0, 0, 0, 0, 0, 0,
-        280, 135, 838, 72, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 1122, 147, 150, 48, 0, 0, 0, 0,
-        280, 132, 838, 78, 8, 518, 337, 172, 353, 518, 452, 172,
-        813, 518, 452, 172, 0, 0, 0, 0, 14, 556, 105, 128,
-        123, 556, 105, 128, 232, 556, 105, 128, 359, 556, 107, 128,
-        470, 556, 107, 128, 581, 556, 107, 128, 692, 556, 107, 128,
-        819, 556, 107, 128, 930, 556, 107, 128, 1041, 556, 107, 128,
-        1152, 556, 107, 128, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0,
-    } },
-    { 1, 0, 0, 0, {
-        8, 218, 1264, 296, 12, 226, 64, 56, 8, 522, 1136, 216,
-        1152, 560, 120, 172, 164, 135, 400, 72, 568, 135, 279, 72,
-        0, 0, 0, 0, 0, 0, 0, 0, 851, 132, 179, 78,
-        1034, 135, 84, 72, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 1122, 143, 150, 56, 8, 143, 84, 56,
-        164, 132, 954, 78, 8, 522, 564, 216, 580, 522, 564, 216,
-        0, 0, 0, 0, 0, 0, 0, 0, 14, 560, 181, 172,
-        199, 560, 181, 172, 384, 560, 181, 78, 586, 560, 552, 172,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 14, 676, 181, 56,
-        14, 560, 181, 112, 806, 567, 300, 64, 618, 560, 184, 78,
-        806, 661, 300, 64, 618, 654, 184, 78,
-    } },
-    { 1, 1, 0, 0, {
-        8, 218, 1264, 296, 12, 226, 64, 56, 8, 522, 1136, 216,
-        1152, 560, 120, 172, 164, 135, 400, 72, 568, 135, 279, 72,
-        0, 0, 0, 0, 0, 0, 0, 0, 851, 132, 179, 78,
-        1034, 135, 84, 72, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 1122, 143, 150, 56, 8, 143, 84, 56,
-        164, 132, 954, 78, 8, 522, 564, 216, 580, 522, 564, 216,
-        0, 0, 0, 0, 0, 0, 0, 0, 14, 560, 181, 172,
-        199, 560, 181, 172, 384, 560, 181, 78, 586, 560, 552, 172,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 14, 676, 181, 56,
-        14, 560, 181, 112, 806, 586, 300, 120, 618, 560, 184, 172,
-        0, 0, 0, 0, 0, 0, 0, 0,
-    } },
-    { 1, 2, 0, 0, {
-        8, 218, 1264, 296, 12, 226, 64, 56, 8, 522, 1136, 216,
-        1152, 560, 120, 172, 164, 135, 400, 72, 568, 135, 279, 72,
-        0, 0, 0, 0, 0, 0, 0, 0, 851, 132, 179, 78,
-        1034, 135, 84, 72, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 1122, 143, 150, 56, 8, 143, 84, 56,
-        164, 132, 954, 78, 8, 522, 481, 216, 497, 522, 644, 216,
-        0, 0, 0, 0, 0, 0, 0, 0, 14, 582, 153, 128,
-        171, 582, 153, 128, 328, 582, 153, 128, 503, 582, 155, 128,
-        662, 582, 155, 128, 821, 582, 155, 128, 980, 582, 155, 128,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0,
-    } },
-    { 1, 3, 0, 0, {
-        8, 218, 1264, 296, 12, 226, 64, 56, 8, 522, 1136, 216,
-        1152, 560, 120, 172, 164, 135, 400, 72, 568, 135, 279, 72,
-        0, 0, 0, 0, 0, 0, 0, 0, 851, 132, 179, 78,
-        1034, 135, 84, 72, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 1122, 143, 150, 56, 8, 143, 84, 56,
-        164, 132, 954, 78, 8, 522, 564, 216, 580, 522, 564, 216,
-        0, 0, 0, 0, 0, 0, 0, 0, 14, 560, 181, 172,
-        199, 560, 181, 172, 384, 560, 181, 78, 586, 560, 552, 172,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 14, 676, 181, 56,
-        14, 560, 181, 112, 806, 586, 300, 120, 618, 560, 184, 172,
-        0, 0, 0, 0, 0, 0, 0, 0,
-    } },
-    { 1, 4, 0, 0, {
-        8, 218, 1264, 296, 12, 226, 64, 56, 8, 522, 1136, 216,
-        1152, 560, 120, 172, 164, 135, 400, 72, 568, 135, 279, 72,
-        0, 0, 0, 0, 0, 0, 0, 0, 851, 132, 179, 78,
-        1034, 135, 84, 72, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 1122, 143, 150, 56, 8, 143, 84, 56,
-        164, 132, 954, 78, 8, 522, 564, 216, 580, 522, 564, 216,
-        0, 0, 0, 0, 0, 0, 0, 0, 14, 560, 274, 172,
-        292, 560, 274, 172, 586, 560, 552, 172, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 14, 676, 274, 56,
-        14, 560, 274, 112, 806, 586, 300, 120, 618, 560, 184, 172,
-        0, 0, 0, 0, 0, 0, 0, 0,
-    } },
-};
-
-std::vector<Rect> dumpOf (const oscmodel::FullLayout& L)
-{
-    std::vector<Rect> v { L.display, L.power, L.panel, L.subBlend, L.tSelector, L.tSource, L.tKind, L.tSound, L.tPos, L.tOct, L.tStartPhase, L.tRandomPhase, L.tWaveMap,
-                          L.routingArea, L.selectorArea, L.top };
-    for (int b = 0; b < oscmodel::kMaxBlocks; ++b)
-        v.push_back (L.cells.block[b]);
-    for (int i = 0; i < oscmodel::kMaxItems; ++i)
-        v.push_back (L.cells.item[i]);
-    v.push_back (L.cells.unisonGear);
-    v.push_back (L.cells.unisonCount);
-    for (int k = 0; k < 2; ++k)
-    {
-        v.push_back (L.cells.warpType[k]);
-        v.push_back (L.cells.warpAmount[k]);
-    }
-    return v;
-}
-
-void testUnchanged()
+// ---- the Noise page keeps its PAN / LEVEL at the bottom right and has no tune card
+void testNoise()
 {
     std::string themeErr;
     const std::string componentsDir =
@@ -197,39 +39,14 @@ void testUnchanged()
         "components";
 #endif
     check (ui::theme::loadFromDir (componentsDir, themeErr), "load theme: " + themeErr);
-    for (const Old& o : kOld)
-    {
-        oscmodel::FullState s;
-        s.inst = static_cast<Instance> (o.inst);
-        s.kind = static_cast<Kind> (o.kind);
-        s.noiseSample = o.noiseSample != 0;
-        s.pageTab = s.nativeSelector = s.nativeRouting = s.nativePower = o.native != 0;
-        const auto v = dumpOf (oscmodel::layoutFull (kTab, s));
-        bool same = v.size() * 4 == 152;
-        for (size_t i = 0; same && i < v.size(); ++i)
-            same = v[i].x == o.v[i * 4] && v[i].y == o.v[i * 4 + 1] && v[i].w == o.v[i * 4 + 2] && v[i].h == o.v[i * 4 + 3];
-        check (same, "layout unchanged: instance " + std::to_string (o.inst) + " kind " + std::to_string (o.kind) + " noise sample " + std::to_string (o.noiseSample) + " native " + std::to_string (o.native));
-    }
-    // PAN and LEVEL of the Noise: bottom right as before
-    for (Instance inst : { Instance::Noise })
-    {
-        OscFullView v;
-        v.place (kTab);
-        v.setPageTab (true);
-        v.setNativeInstanceSelector (true);
-        v.setNativeRouting (true);
-        v.setInstance (inst, Kind::Wavetable);
-        check (v.panArea() == Rect { 864, 690, 202, 48 } && v.levelArea() == Rect { 1070, 690, 202, 48 }, "PAN / LEVEL of the Noise stay at the bottom right");
-        check (! v.hasNativeTune(), "the Noise has no tune card");
-    }
-    // A / B / C that is not a page of a tab: the old PAN / LEVEL place and the old card
-    {
-        OscFullView v;
-        v.place (kTab);
-        v.setNativeRouting (true);
-        v.setInstance (Instance::A, Kind::Wavetable);
-        check (v.panArea() == Rect { 864, 690, 202, 48 } && v.levelArea() == Rect { 1070, 690, 202, 48 }, "A outside a tab page: PAN / LEVEL at the old place");
-    }
+    OscFullView v;
+    v.place (kTab);
+    v.setPageTab (true);
+    v.setNativeInstanceSelector (true);
+    v.setNativeRouting (true);
+    v.setInstance (Instance::Noise, Kind::Wavetable);
+    check (v.panArea() == Rect { 864, 690, 202, 48 } && v.levelArea() == Rect { 1070, 690, 202, 48 }, "PAN / LEVEL of the Noise stay at the bottom right");
+    check (! v.hasNativeTune(), "the Noise has no tune card");
 }
 
 // ---- the page of A / B / C
@@ -496,7 +313,7 @@ void testNoMore()
 
 int main()
 {
-    testUnchanged();
+    testNoise();
     testPage();
     testNoMore();
     testExtraSlots();

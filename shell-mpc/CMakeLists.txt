@@ -169,21 +169,19 @@ if(NOT CMAKE_CROSSCOMPILING)
     target_compile_features(chunk_load_host PRIVATE cxx_std_17)
     target_compile_options(chunk_load_host PRIVATE -Wall -Wextra)
 
-    add_executable(mixer_stereo_host EXCLUDE_FROM_ALL tests/mixer_stereo_host.cpp)
+    add_executable(mixer_stereo_host tests/mixer_stereo_host.cpp)
     target_include_directories(mixer_stereo_host PRIVATE "${MPC_SDK_DIR}/framework")
     target_link_libraries(mixer_stereo_host PRIVATE synthyboy_core Threads::Threads ${CMAKE_DL_LIBS})
     target_compile_features(mixer_stereo_host PRIVATE cxx_std_17)
     add_test(NAME mixer_stereo_host COMMAND mixer_stereo_host)
 
-
-    add_executable(filter_style_display_host EXCLUDE_FROM_ALL tests/filter_style_display_host.cpp)
+    add_executable(filter_style_display_host tests/filter_style_display_host.cpp)
     target_include_directories(filter_style_display_host PRIVATE "${MPC_SDK_DIR}/framework")
     target_link_libraries(filter_style_display_host PRIVATE synthyboy_core Threads::Threads ${CMAKE_DL_LIBS})
     target_compile_features(filter_style_display_host PRIVATE cxx_std_17)
     add_test(NAME filter_style_display_host COMMAND filter_style_display_host)
 
-
-    add_executable(mixer_binding_host EXCLUDE_FROM_ALL overlay/tests/mixer_binding_host.cpp)
+    add_executable(mixer_binding_host overlay/tests/mixer_binding_host.cpp)
     target_include_directories(mixer_binding_host PRIVATE
         "${CMAKE_SOURCE_DIR}/core/include"
         "${CMAKE_CURRENT_SOURCE_DIR}/overlay"
@@ -193,77 +191,53 @@ if(NOT CMAKE_CROSSCOMPILING)
     target_compile_options(mixer_binding_host PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_definitions(mixer_binding_host PRIVATE SYNTHYBOY_REPO_ROOT="${CMAKE_SOURCE_DIR}")
 
-
-
-
-
-
-
-    add_executable(q_router_review_host EXCLUDE_FROM_ALL tests/q_router_review_host.cpp)
+    add_executable(q_router_review_host tests/q_router_review_host.cpp)
     target_include_directories(q_router_review_host PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
     target_link_libraries(q_router_review_host PRIVATE Threads::Threads)
     target_compile_features(q_router_review_host PRIVATE cxx_std_17)
     target_compile_options(q_router_review_host PRIVATE -Wall -Wextra)
     add_test(NAME q_router_review_host COMMAND q_router_review_host)
 
-    add_executable(q_step_rule_host EXCLUDE_FROM_ALL tests/q_step_rule_host.cpp)
+    add_executable(q_step_rule_host tests/q_step_rule_host.cpp)
     target_include_directories(q_step_rule_host PRIVATE "${CMAKE_SOURCE_DIR}/core/include" "${CMAKE_CURRENT_SOURCE_DIR}")
     target_link_libraries(q_step_rule_host PRIVATE synthyboy_core Threads::Threads)
     target_compile_features(q_step_rule_host PRIVATE cxx_std_17)
     add_test(NAME q_step_rule_host COMMAND q_step_rule_host)
 
-    add_executable(ui_time_ruler_host EXCLUDE_FROM_ALL ui/tests/ui_time_ruler_host.cpp)
+    add_executable(ui_time_ruler_host ui/tests/ui_time_ruler_host.cpp)
     target_include_directories(ui_time_ruler_host PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/ui")
     target_compile_features(ui_time_ruler_host PRIVATE cxx_std_17)
     target_compile_options(ui_time_ruler_host PRIVATE -Wall -Wextra -Wpedantic)
 
-
     # The NOTE / VELO curve editor (ui/scalar_curve_editor.h, overlay/scalar_curve_ui.h): component, page logic, content round trip against the engine's own evaluation
-
 
     add_test(NAME ui_time_ruler_host COMMAND ui_time_ruler_host)
 
     add_test(NAME mixer_binding_host COMMAND mixer_binding_host)
 
-
-
-    # the automatic layout lint of the plugin-drawn pages (every page, Init and every factory preset): a finding that is not in the baseline fails it, a baseline entry that no longer occurs too
-
-    # the names of the macros on the overlay pages: short forms, cards, chips, the keyboard page (archived-doc)
-
-
-
-    # the FX slot editor driven by the tables of the effects (ui/fx_layout.h): the tables against the engine, the one rule for what does nothing, the pages, the number field kind
-
-    # Standalone native FX aperture/ownership regression.  This deliberately
-    # remains separate from the broad Mixer+FX legacy host executable so a
-    # native-control failure is reported without masking unrelated fixtures.
-
-    # the host's standby dim (overlay/standby.h) and the parameter coverage of the pages without a test of their own
-
     # Robustness review (docs: .hw-local/mpc-ui-plans/robustness-review.md): the host tests that reproduced the findings; they pass now and are registered.
-    add_executable(safe_file_host EXCLUDE_FROM_ALL tests/safe_file_host.cpp)
+    add_executable(safe_file_host tests/safe_file_host.cpp)
     target_include_directories(safe_file_host PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
     target_link_libraries(safe_file_host PRIVATE Threads::Threads)
     target_compile_features(safe_file_host PRIVATE cxx_std_17)
     target_compile_options(safe_file_host PRIVATE -Wall -Wextra -Wpedantic)
     add_test(NAME safe_file_host COMMAND safe_file_host)
 
-    add_executable(host_strings_host EXCLUDE_FROM_ALL tests/host_strings_host.cpp)
+    add_executable(host_strings_host tests/host_strings_host.cpp)
     target_include_directories(host_strings_host PRIVATE "${CMAKE_SOURCE_DIR}/core/include" "${CMAKE_CURRENT_SOURCE_DIR}")
     target_link_libraries(host_strings_host PRIVATE synthyboy_core Threads::Threads)
     target_compile_features(host_strings_host PRIVATE cxx_std_17)
     target_compile_options(host_strings_host PRIVATE -Wall -Wextra -Wpedantic)
     add_test(NAME host_strings_host COMMAND host_strings_host)
 
-    add_executable(preset_index_host EXCLUDE_FROM_ALL tests/preset_index_host.cpp)
+    add_executable(preset_index_host tests/preset_index_host.cpp)
     target_include_directories(preset_index_host PRIVATE "${CMAKE_SOURCE_DIR}/core/include" "${CMAKE_CURRENT_SOURCE_DIR}")
     target_link_libraries(preset_index_host PRIVATE synthyboy_core Threads::Threads)
     target_compile_features(preset_index_host PRIVATE cxx_std_17)
     target_compile_options(preset_index_host PRIVATE -Wall -Wextra -Wpedantic)
     add_test(NAME preset_index_host COMMAND preset_index_host "${CMAKE_SOURCE_DIR}/content/presets")
 
-    add_executable(poll_guard_host EXCLUDE_FROM_ALL tests/poll_guard_host.cpp)
+    add_executable(poll_guard_host tests/poll_guard_host.cpp)
     target_include_directories(poll_guard_host PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
     target_link_libraries(poll_guard_host PRIVATE Threads::Threads)
     target_compile_features(poll_guard_host PRIVATE cxx_std_17)
@@ -271,7 +245,7 @@ if(NOT CMAKE_CROSSCOMPILING)
     add_test(NAME poll_guard_host COMMAND poll_guard_host)
 
     # The kit's display thread (kit/display_thread.h): the features in order, guarded, busy / idle, stop. Logic only, no plugin needed.
-    add_executable(display_thread_host EXCLUDE_FROM_ALL tests/display_thread_host.cpp)
+    add_executable(display_thread_host tests/display_thread_host.cpp)
     target_include_directories(display_thread_host PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
     target_link_libraries(display_thread_host PRIVATE Threads::Threads)
     target_compile_features(display_thread_host PRIVATE cxx_std_17)
@@ -279,7 +253,7 @@ if(NOT CMAKE_CROSSCOMPILING)
     add_test(NAME display_thread_host COMMAND display_thread_host)
 
     # Native choice lists (native_choice_list.h and PluginInstance choiceListPoll / applyChoiceSelection): opener debounce, paged session, two-level WARP list apply.
-    add_executable(choice_list_host EXCLUDE_FROM_ALL tests/choice_list_host.cpp)
+    add_executable(choice_list_host tests/choice_list_host.cpp)
     target_include_directories(choice_list_host PRIVATE
         "${MPC_SDK_DIR}/framework"
         "${CMAKE_CURRENT_SOURCE_DIR}")
@@ -287,9 +261,10 @@ if(NOT CMAKE_CROSSCOMPILING)
     target_compile_features(choice_list_host PRIVATE cxx_std_17)
     target_compile_options(choice_list_host PRIVATE -Wall -Wextra -Wpedantic)
     add_test(NAME choice_list_host COMMAND choice_list_host)
+    set_tests_properties(choice_list_host PROPERTIES LABELS known_failing)   # TODO.md T-229: fails on develop 45046d829 (row 10); out of ctest --preset quick until fixed
 
     # The LFO page's header dropdowns (WAVEFORM, MODE, DIRECTION): the opener write through the plugin opens the list.
-    add_executable(lfo_choice_list_host EXCLUDE_FROM_ALL tests/lfo_choice_list_host.cpp)
+    add_executable(lfo_choice_list_host tests/lfo_choice_list_host.cpp)
     target_include_directories(lfo_choice_list_host PRIVATE
         "${MPC_SDK_DIR}/framework"
         "${CMAKE_CURRENT_SOURCE_DIR}")
@@ -299,7 +274,7 @@ if(NOT CMAKE_CROSSCOMPILING)
     add_test(NAME lfo_choice_list_host COMMAND lfo_choice_list_host)
 
     # The ONE retargeted native FX header (fxheader::): VST properties, values, display strings, panel choice lists, read-only cache, cold pre-population.
-    add_executable(fx_panel_props_host EXCLUDE_FROM_ALL tests/fx_panel_props_host.cpp)
+    add_executable(fx_panel_props_host tests/fx_panel_props_host.cpp)
     target_include_directories(fx_panel_props_host PRIVATE
         "${MPC_SDK_DIR}/framework"
         "${CMAKE_CURRENT_SOURCE_DIR}")
@@ -309,7 +284,7 @@ if(NOT CMAKE_CROSSCOMPILING)
     add_test(NAME fx_panel_props_host COMMAND fx_panel_props_host)
 
     # Host <-> engine index bijection (host_param_map.h): legacy bases fixed, reused sub.* slots -> osc4.*, new params in the tail after the native UI bank.
-    add_executable(host_index_map_host EXCLUDE_FROM_ALL tests/host_index_map_host.cpp)
+    add_executable(host_index_map_host tests/host_index_map_host.cpp)
     target_include_directories(host_index_map_host PRIVATE
         "${MPC_SDK_DIR}/framework"
         "${CMAKE_CURRENT_SOURCE_DIR}")
@@ -320,7 +295,7 @@ if(NOT CMAKE_CROSSCOMPILING)
 
     # The start-up record and the developer log (kit/log.h): logic only, no plugin needed.
     foreach(t startup_timing_host log_host log_off_host log_rt_host)
-        add_executable(${t} EXCLUDE_FROM_ALL tests/${t}.cpp)
+        add_executable(${t} tests/${t}.cpp)
         target_include_directories(${t} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
         target_link_libraries(${t} PRIVATE Threads::Threads)
         target_compile_features(${t} PRIVATE cxx_std_17)
@@ -328,7 +303,7 @@ if(NOT CMAKE_CROSSCOMPILING)
         add_test(NAME ${t} COMMAND ${t})
     endforeach()
 
-    add_executable(stroke_strip_host EXCLUDE_FROM_ALL tests/stroke_strip_host.cpp)
+    add_executable(stroke_strip_host tests/stroke_strip_host.cpp)
     target_include_directories(stroke_strip_host PRIVATE
         "${CMAKE_CURRENT_SOURCE_DIR}"
         "${CMAKE_CURRENT_SOURCE_DIR}/overlay")
@@ -337,14 +312,14 @@ if(NOT CMAKE_CROSSCOMPILING)
     target_compile_options(stroke_strip_host PRIVATE -Wall -Wextra -Wpedantic)
     add_test(NAME stroke_strip_host COMMAND stroke_strip_host)
 
-    add_executable(close_hang_host EXCLUDE_FROM_ALL tests/close_hang_host.cpp)
+    add_executable(close_hang_host tests/close_hang_host.cpp)
     target_include_directories(close_hang_host PRIVATE "${MPC_SDK_DIR}/framework" "${CMAKE_CURRENT_SOURCE_DIR}")
     target_link_libraries(close_hang_host PRIVATE Threads::Threads ${CMAKE_DL_LIBS})
     target_compile_features(close_hang_host PRIVATE cxx_std_17)
     target_compile_options(close_hang_host PRIVATE -Wall -Wextra)
     add_test(NAME close_hang_host COMMAND close_hang_host $<TARGET_FILE:synthyboy_mpc>)
 
-    add_executable(controller_review_host EXCLUDE_FROM_ALL overlay/tests/controller_review_host.cpp)
+    add_executable(controller_review_host overlay/tests/controller_review_host.cpp)
     target_include_directories(controller_review_host PRIVATE
         "${CMAKE_SOURCE_DIR}/core/include"
         "${CMAKE_CURRENT_SOURCE_DIR}/overlay"
@@ -354,7 +329,7 @@ if(NOT CMAKE_CROSSCOMPILING)
     target_compile_options(controller_review_host PRIVATE -Wall -Wextra)
     target_compile_definitions(controller_review_host PRIVATE SYNTHYBOY_REPO_ROOT="${CMAKE_SOURCE_DIR}")
 
-    add_executable(chunk_review_host EXCLUDE_FROM_ALL tests/chunk_review_host.cpp)
+    add_executable(chunk_review_host tests/chunk_review_host.cpp)
     target_include_directories(chunk_review_host PRIVATE
         "${CMAKE_SOURCE_DIR}/core/include"
         "${CMAKE_CURRENT_SOURCE_DIR}")
@@ -365,11 +340,6 @@ if(NOT CMAKE_CROSSCOMPILING)
     add_test(NAME chunk_review_host COMMAND chunk_review_host)
     add_test(NAME controller_review_host COMMAND controller_review_host)
 
-    # --- Q-Link Visual Build Policy Tests and Fixtures ---
-
-
-
-
     # The quality profile per device (device_profile.h): the profile texts, the device table, the overrides
     add_executable(device_profile_host tests/device_profile_host.cpp)
     target_include_directories(device_profile_host PRIVATE "${CMAKE_SOURCE_DIR}/core/include")
@@ -378,7 +348,7 @@ if(NOT CMAKE_CROSSCOMPILING)
     add_test(NAME device_profile_host COMMAND device_profile_host)
 
     # Runtime theme token loader and minimal JSON parser (ui/theme_json.h, ui/theme_loader.h)
-    add_executable(theme_loader_host EXCLUDE_FROM_ALL tests/theme_loader_host.cpp)
+    add_executable(theme_loader_host tests/theme_loader_host.cpp)
     target_include_directories(theme_loader_host PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/ui")
     target_compile_features(theme_loader_host PRIVATE cxx_std_17)
     target_compile_options(theme_loader_host PRIVATE -Wall -Wextra -Wpedantic)

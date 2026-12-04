@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SynthyBoy - the skin side of the Osc A / B / C page layout (owner, 2026-11-29): the cells of the page lie in their zones and do not overlap for every
-# type and warp state, the cells sit where the C++ table (shell-mpc/overlay/osc_model.h `abcpage`, pinned by shell-mpc/overlay/tests/osc_layout_host.cpp) says,
+# type and warp state, the cells sit where the C++ table (shell-mpc/overlay/osc_model.h `abcpage`, zones and overlaps checked by shell-mpc/overlay/tests/osc_layout_host.cpp) says,
 # and the Sub and Noise cells are byte for byte what they were before the layout change.
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later

@@ -101,7 +101,7 @@ synthyboy_add_test(synthyboy_test_preset_render_output test_preset_render_output
 target_include_directories(synthyboy_test_preset_render_output PRIVATE "${PROJECT_SOURCE_DIR}/tools/preset-render" "${PROJECT_SOURCE_DIR}/core/fx-extra-b")
 synthyboy_add_test(synthyboy_test_own_helper_thread test_own_helper_thread.cpp)   # the wake-up flag and the helper threads of the engine
 target_include_directories(synthyboy_test_own_helper_thread PRIVATE "${PROJECT_SOURCE_DIR}/core/engine-own")
-synthyboy_add_test(synthyboy_test_own_fx_worker_race test_own_fx_worker_race.cpp)   # the FX builder thread against the audio thread (a ThreadSanitizer test: the slot's module is owned by the audio thread)
+synthyboy_add_test(synthyboy_test_own_fx_worker_race test_own_fx_worker_race.cpp)   # the FX builder thread against the audio thread (meaningful only under ThreadSanitizer, which no script or CI job runs for it: TODO.md T-241; the slot's module is owned by the audio thread)
 synthyboy_add_test(synthyboy_test_own_libkeys_warm test_own_libkeys_warm.cpp)   # libKeys () is built in prepare (), not on the audio thread (a process of its own: built once per process)
 target_include_directories(synthyboy_test_own_libkeys_warm PRIVATE "${PROJECT_SOURCE_DIR}/core/engine-own")
 synthyboy_add_test(synthyboy_test_own_osc_types test_own_osc_types.cpp)
@@ -321,7 +321,7 @@ set_tests_properties(synthyboy_test_own_voice_count_gain PROPERTIES LABELS slow 
 synthyboy_add_test(synthyboy_test_own_profile test_own_profile.cpp)   # the economy groups of a quality (the device profiles of shell-mpc/device_profile.h)
 target_include_directories(synthyboy_test_own_profile PRIVATE "${PROJECT_SOURCE_DIR}/bench")
 synthyboy_add_test(synthyboy_test_rt         test_rt_alloc.cpp)   # replaces global operator new/delete
-synthyboy_add_test(synthyboy_test_threads    test_threads.cpp)    # run under ThreadSanitizer in CI
+synthyboy_add_test(synthyboy_test_threads    test_threads.cpp)    # meaningful only under ThreadSanitizer; no script and no CI job builds the core tests with a sanitizer (by hand: docs/dsp-knowledge/testing.md, TODO.md T-241)
 
 # Tests whose pass / fail depends on a CPU time or wall clock bound: ctest does not run them next to another test (RUN_SERIAL), so `ctest -j N` cannot make them flaky. No limit is loosened.
 #   own_filter_response     one response compute under 5 ms (thread CPU time, best of 5)
@@ -334,7 +334,7 @@ foreach(timing_test synthyboy_test_own_filter_response synthyboy_test_own_osc_di
     endif()
 endforeach()
 
-# Fuzz smoke (garbage / mutated documents into every parser, fixed seeds, bounded; part of the sanitizer jobs). Seeds: the factory presets
+# Fuzz smoke (garbage / mutated documents into every parser, fixed seeds, bounded; most useful under ASan + UBSan, which no script or CI job runs for the core tests: docs/dsp-knowledge/testing.md, TODO.md T-241). Seeds: the factory presets
 # and the modern wavetable synth fixtures of the importer's tests. SYNTHYBOY_FUZZ_SCALE=N in the environment multiplies the iterations.
 synthyboy_add_test(synthyboy_fuzz_smoke fuzz_smoke.cpp "${PROJECT_SOURCE_DIR}/core/vital-import/tests/fixtures.cpp"
     LINK synthyboy_fx_extra_b synthyboy_sampleosc)

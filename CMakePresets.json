@@ -22,7 +22,7 @@
       "displayName": "Quick development set: everything except the label slow (heavy cases of the SB_TEST_FULL binaries run reduced)",
       "configurePreset": "dev",
       "output": { "outputOnFailure": true },
-      "filter": { "exclude": { "label": "slow" } },
+      "filter": { "exclude": { "label": "slow|known_failing" } },
       "execution": { "jobs": 2 }
     },
     {

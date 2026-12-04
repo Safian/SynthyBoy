@@ -4,6 +4,7 @@ import tempfile
 import unittest
 
 from coverage_report import build, markdown, verdict
+from inventory import VIEW_IDS
 
 
 class CoverageTest(unittest.TestCase):
@@ -31,7 +32,7 @@ class CoverageTest(unittest.TestCase):
                     "steps":[{"status":"PASS","spec":{"op":"tap"},"control":"fx/A"},
                              {"status":"PASS","spec":{"op":"expect","target":"rate","change":"only"}}]}]))
             report = build(roots, {"fx.test":"fx", "noise.unrun":"oscnoise"})
-            self.assertEqual(len(report["views"]), 15)
+            self.assertEqual(len(report["views"]), len(set(VIEW_IDS.values())))   # one row per view of the inventory
             self.assertEqual([a["result"] for a in report["attempts"]], ["VERIFIED","FAIL"])
             fx = next(v for v in report["views"] if v["view"] == "fx")
             self.assertEqual(fx["counts"]["semantic"], {"FAIL":1})

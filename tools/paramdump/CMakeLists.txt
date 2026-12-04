@@ -13,8 +13,7 @@ else()
     target_compile_options(synthyboy_paramdump PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 
-# A smoke test: the dump runs and starts like the document the documentation expects (the real check, that docs/params.json
-# is up to date, is the CI step "parameter documentation is up to date").
+# A smoke test: the dump runs and starts like the document the documentation expects (that docs/params.json is up to date is checked by no CI step or script: TODO.md T-246).
 add_test(NAME synthyboy_paramdump COMMAND synthyboy_paramdump)
 set_tests_properties(synthyboy_paramdump PROPERTIES PASS_REGULAR_EXPRESSION "^\\{\"format\":\"synthyboy-params\"")
 
