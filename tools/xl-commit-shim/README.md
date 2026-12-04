@@ -79,6 +79,7 @@ Compile and run natively on macOS/Linux:
 
 ```bash
 # 1. Shim host tests (fake libdrm + page guard checks):
+# (registered in the native build: ctest -R xl_commit_shim_host; by hand:)
 clang -O2 -Wall -Wextra -Werror -pthread -DSHIM_TEST tools/xl-commit-shim/xl-commit-shim.c tools/xl-commit-shim/test_shim_host.c -o tools/xl-commit-shim/test_shim_host
 tools/xl-commit-shim/test_shim_host
 
