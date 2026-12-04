@@ -13,21 +13,16 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 7. **Apply `-ffp-contract=off` on audio targets & resolve Key 61 preset/CPU outliers**: Eliminate scalar-vs-NEON FMA drift on AArch64 (`7fadf7906`), close Key 61 vs offline preset level errors, finish the remaining 147 preset auditions, and run multi-track Key 61 CPU/RAM soak.
 8. **Tame Key 61 `audioMasterUpdateDisplay` stalls, stale-page leaks & build `37 > 32` error output**: Reduce multi-second `audioMasterUpdateDisplay` host freezes (`7.4–11.2 s` ), decide 32- vs 37-tab handling (/`build-mpc.sh:346-354`), finish `Mod` `suspendNative` and LFO/Filter node reductions so Key 61 tab switches don't lag or flash wrong tabs.
 9. **Batch-verify redesigned production screens & fix leftover skin bugs**: Verify `FX` (`11014b943`/`4ce4710f4`), `Env 1–6` (`5cfb07b38`), `Filter 1/2` (`f3645085e`), `Master/Voice`, `Mixer` stereo meters, `Macros`, `Mod`, and `Play` Phase 2 on both units; clean dead Sub defs (`skin/defs_play.json:1864,4834`), `FilterExpand` stubs, `LFO SMOOTH` label, and `Macros` top content.
-10. **Public documentation, legal/naming hygiene & screenshot sync**: Finish `T-092` (`THIRD_PARTY.md` licenses, asset provenance, git author, branch protection) and refresh remaining `docs/screens/*.jpg` (`fx_splitter_lmh` after device check; `env`, `osc_d`, `lfo`, `master`, `filter`, `voice`, `fx` already refreshed from XL; `README`/`usermanual` clean `ee35c2e6`).
+10. **Public documentation, legal/naming hygiene & screenshot sync**: Finish `T-092` (virgin public repo export, dev-clutter exclusion, `main` branch protection) and refresh remaining `docs/screens/*.jpg` (`fx_splitter_lmh` after device check; `env`, `osc_d`, `lfo`, `master`, `filter`, `voice`, `fx` already refreshed from XL; `README`/`usermanual` clean `ee35c2e6`).
 
 ## B00 — List UI v2 and owner decisions (code and decisions)
 - [ ] T-206 [DEVICE] Device check of list v2 (code merged; `9d9fa2e8` + `8aae7437e` verified 2026-12-02 on BOTH XL and Key 61: `Mod` row 0 `SELECT SOURCE` opens populated + `NONE` clears & closes; Key 61: FX Distortion, LFO 1 `WAVEFORM` + `MODE`, RND 1 `STYLE` open/apply/close; `fa67fe74` `nativeFilterRetireDue` + `a92640d2` fixed `Filter 1 MODEL` empty rows and verified on BOTH XL (`PZ SVF`) and Key 61 (`Analog`) with populated rows, apply & close; open: 250 ms opening guard, Play/Osc/Env/Macro/40 slots): on XL and Key 61 open lists on Play/Osc/Env/Macro pages, verify 250 ms opening guard does not eat opener's second press, 40 slots keep generic title (3402..3411, 32 FX rack slots). Done = verified on both devices.
-
-## B01 — FX: code
-
 
 ## B02 — Osc: code
 
 - [ ] T-017 Device check: Q2 SOURCE steps the files on Sample/Granular/Spectral/Multisample (code in, `views_host` covers it); Wavetable/Sub unchanged. Done = verified on Key 61 and XL.
 - [ ] T-025 Finish `Osc D` / `Sub` type follow-ups (`osc_layout_host`, `views_host`, `mixer_binding_host` all PASS; Key 61 `armv7` `oscd` verified in 16-view sweep; `4e-5` / ~`-88 dB` preset match diff & Sub->WT `FRAME`/disabled readouts accepted by owner 2026-12-04): remaining: check Mod/LFO/Mixer D lists on device.
 - [ ] T-026 Osc screen device follow-ups: compile & check `LOAD SAMPLE`/`LOAD INSTRUMENT` text (now 22), granular centering, `_disabled.png`, square panel look and compact Sub/Noise parity on Key 61; the code review part is done. Done = verified on Key 61, `docs/screens` refreshed.
-
-## B03 — Env/LFO: code
 
 ## B04 — Filter: code
 
@@ -49,9 +44,6 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 ## B07 — Play: code
 
 - [ ] T-058 [DEVICE] Verify compact Play LFO `RETRIG` (`sync_type`) physical Q4 knob on XL & Key 61 (`PlayLfoRetrig` `openList` + `lfoList` fix merged `6512f90c`; XL `7d41bf82`: `RETRIG` renders cleanly, `LFO RETRIG` list opens with 6 rows, `Free-run` applies & closes; Key 61 `8aae7437e`: `SHAPE` + `RETRIG` render cleanly and `mtouch tap 1163 570` opens `LFO RETRIG` with 6 rows). Done = physical Q4 drives it on both devices.
-
-## B08 — Mixer: code
-
 
 ## B09 — skin generators: code
 
@@ -121,8 +113,6 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 - [ ] T-159 Run Play Phase 2 hardware acceptance on Key 61 (+ XL on approval): full `(1)-(7)` matrix covering final `Play Osc Select`, `ROUTE`, 40/56 px hitboxes, `HZ|BPM|KEY`, `SMOOTH`, `SOURCE` truncation, Q-frame/marker, and XL screenshot update.
 - [ ] T-163 Verify Play `ENV` & `LFO/RND` module selectors (`nativeListOverlay`), `LFO 10 -> RND 4 -> LFO 10`, `HZ/BPM/KEY` Q10, open-menu preset change & OFF navigation.
 - [ ] T-164 Photograph & verify `qlinkBoundsData: []` Play Q9 turn on Key 61 + XL produces no stray host badge or frame overlap.
-
-## B19 — Mixer: device session
 
 ## B20 — skin generators: device session
 
