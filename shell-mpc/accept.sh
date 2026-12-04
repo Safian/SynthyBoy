@@ -315,8 +315,8 @@ sh shell-mpc/tests/run_output_stage_test.sh > $B/output-stage.log 2>&1 || { grep
 
 grp_ctest_hosts() { # the host checks that are ctest entries of the main tree (one parallel ctest call)
 load_env
-# The host checks that are ctest entries of this tree (built and run together; every one is independent: temp paths per process). choice_list_host is not here: it fails on develop (TODO.md T-229, label known_failing).
-CTEST_HOSTS="mixer_binding_host filter_style_display_host fx_panel_props_host host_index_map_host lfo_choice_list_host log_off_host log_rt_host mixer_stereo_host preset_index_host stroke_strip_host theme_loader_host"
+# The host checks that are ctest entries of this tree (built and run together; every one is independent: temp paths per process).
+CTEST_HOSTS="choice_list_host mixer_binding_host filter_style_display_host fx_panel_props_host host_index_map_host lfo_choice_list_host log_off_host log_rt_host mixer_stereo_host preset_index_host stroke_strip_host theme_loader_host"
 sb_slot cmake --build "$B" -j4 --target $CTEST_HOSTS > "$B/native-ui-build.log" 2>&1 || { tail -40 "$B/native-ui-build.log"; exit 1; }
 ctest --test-dir "$B" -j4 -R "^($(echo $CTEST_HOSTS | tr ' ' '|'))$" --output-on-failure --no-tests=error || { echo "ACCEPT FAIL: the ctest host checks ($CTEST_HOSTS)"; exit 1; }
 }
