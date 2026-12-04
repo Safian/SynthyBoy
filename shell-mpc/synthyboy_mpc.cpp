@@ -42,6 +42,7 @@
 
 #include "mpc_vst2_abi.h"
 #include "thread_policy.h"
+#include "vendor_calls.h"
 #if defined(__linux__)
 #include "overlay/cpu_plan_linux.h"   // the plan of the cores (standalone; also used by the engine helper threads below)
 #endif
@@ -1040,8 +1041,10 @@ struct PluginInstance
     std::atomic<double> overlayRate { 44100.0 };   // sampleRate for the overlay thread (sampleRate itself is the host thread's)
     std::atomic<double> overlayBpm { 120.0 };      // the host's tempo for the overlay thread (the synced LFO rates)
     std::shared_ptr<const synthyboy_mpc::overlay::OscContentSnapshot> overlayContent;   // a copy of `content` for the overlay thread (std::atomic_load / atomic_store): custom LFO shapes, user wavetables
+    std::atomic<uint64_t> contentPublishSeq { 0 };   // moves with every publication of the content to the overlay: a program load that is still being prepared sees that another writer changed the content meanwhile
     void publishOverlayContent()
     {
+        contentPublishSeq.fetch_add (1, std::memory_order_acq_rel);
         const synthyboy_mpc::overlay::OscContentSnapshot snapshot { std::make_shared<const synthyboy::StateContent> (content),
                                                                   engine ? engine->preparedOscContent() : nullptr };
         std::atomic_store (&overlayContent, std::make_shared<const synthyboy_mpc::overlay::OscContentSnapshot> (snapshot));
@@ -1078,6 +1081,20 @@ struct PluginInstance
     ContentRequest activeContent;
     std::shared_ptr<const synthyboy_mpc::overlay::OscContentSnapshot> contentBaseline;
     std::future<ContentResult> contentJob;   // display thread only; drained before the instance can be reaped
+
+    // ---- a program change whose content is not ready (T-222, docs/dsp-knowledge/testing.md "Compiled content publication") ----
+    // effSetProgram would decode the content (a wavetable file, samples, an instrument, spectra, built-in tables that are not built yet) on the host's thread: 330 .. 1213 ms on the Key 61 (m-120, m-121).
+    // Then it applies everything the host and the project can see at once (the parameter mirror, the content of the state, the program number and name: effGetProgram, effGetProgramName, effGetChunk
+    // answer the new program), and gives the audible part (the engine's parameters and content, the output limiter and trim) to a job that builds the content on its own thread and applies the whole
+    // audible state together when it is ready; the previous preset keeps sounding unchanged until then. A newer load or a chunk load moves programLoadSerial under contentMutex, and a job whose serial is
+    // no longer the latest drops its result. Offline tools ask for the synchronous load with synchronousLoads (effVendorSpecific, kVendorSynchronousLoads).
+    std::atomic<uint64_t> programLoadSerial { 0 };            // the latest state change of any kind; written under contentMutex
+    std::atomic<bool> programLoadPending { false };           // a program load is waiting for its content
+    std::atomic<bool> synchronousLoads { false };             // offline use: effSetProgram applies everything before it returns
+    std::atomic<unsigned> programLoadsApplied { 0 }, programLoadsDropped { 0 };   // diagnostics, the tests
+    std::function<void (uint64_t)> programLoadGateForTest;    // tests only: called by a job with its serial after the content is built and before it takes the state lock
+    std::mutex programLoadJobsMutex;
+    std::vector<std::future<void>> programLoadJobs;           // the jobs that were started: finished ones are dropped at the next start, all are waited for before the instance goes
     std::string contentLoadMessage, contentDirPath;
     std::atomic<int> contentLoadStatus { 0 };                 // 0 none, 1 loading, 2 done, 3 failed
     std::atomic<long long> contentLoadFailedMs { 0 };
@@ -3768,7 +3785,10 @@ struct PluginInstance
             contentDirPath = contentDir;
             const std::string wtCacheDir = synthyboy_mpc::wavetableCacheDirFor (pluginFolder);
             if (! wtCacheDir.empty())
+            {
                 synthyboy::own::WavetableRegistry::instance().setCacheDirectory (wtCacheDir);
+                synthyboy::own::WavetableRegistry::instance().setAsyncCacheWrites (true);   // a table that was built is written to the cache by a worker thread, never by the thread that wanted the table (a 3.1 MB write on the Key 61's flash took part of effSetProgram's 514 ms, m-120)
+            }
             // A content directory that is missing or cannot be used must not keep the plugin from loading: it then runs without a store.
             try
             {
@@ -3847,9 +3867,85 @@ struct PluginInstance
         return deletable;
     }
 
+    /** True when a program load of this state should not decode its content on the calling (host) thread (T-222): real-time use, an engine and a store to decode with, and content the engine says is not ready. */
+    bool backgroundLoadWanted (const synthyboy::ParamValues& values, const synthyboy::StateContent& c) const
+    {
+        return engine && contentStore && mainsOn && ! synchronousLoads.load (std::memory_order_relaxed)
+            && ! engine->contentReadyFor (c, values.plain, synthyboy::paramCount());
+    }
+    /** The end of a background program load, on the job's thread: the whole audible state at once, or nothing when a newer state change came meanwhile. */
+    void finishProgramLoad (uint64_t serial, const synthyboy::ParamValues& values, const synthyboy::StateContent& loaded, uint64_t publishSeqAtCall, std::shared_ptr<const synthyboy::own::ContentSet> decoded)
+    {
+        std::lock_guard<std::mutex> g (contentMutex);
+        if (serial != programLoadSerial.load (std::memory_order_acquire) || closing.load (std::memory_order_acquire) || ! engine)
+        {
+            programLoadsDropped.fetch_add (1, std::memory_order_relaxed);   // a newer program or chunk was applied, or the instance is closing: this state is never applied late
+            return;
+        }
+        synthyboy::ParamValues applied = values;
+        const size_t count = synthyboy::paramCount();
+        for (size_t i = 0; i < count; ++i)   // a write of the host or of the overlay during the wait is in the mirror: it wins over the preset's value
+        {
+            const float m = paramMirror[i].load (std::memory_order_relaxed);
+            if (! std::isnan (m))
+                applied.plain[i] = m;
+        }
+        engine->setPresetParams (applied);
+        engine->setMixerMasks (values.mixerMute, values.mixerSolo);
+        if (decoded && contentPublishSeq.load (std::memory_order_acquire) == publishSeqAtCall)
+            engine->setPreparedContent (loaded, std::move (decoded));
+        else
+            engine->setContent (content);   // another writer changed the content during the wait (a drawn curve, an undo step): the current content, built here (not the host's thread)
+        engine->readyContent();
+        publishOverlayContent();
+        applyOutputLimiter();
+        applyTierTrim();
+        synthyboy_mpc::noteDiagnostics().setTierTrimDb (tierTrimDb.load (std::memory_order_relaxed));
+        programLoadPending.store (false, std::memory_order_release);
+        programLoadsApplied.fetch_add (1, std::memory_order_relaxed);
+    }
+    /** Starts the job of a background program load (the host side of the state is applied already). */
+    void startProgramLoad (uint64_t serial, uint64_t publishSeqAtCall, const synthyboy::ParamValues& values, const synthyboy::StateContent& c)
+    {
+        auto job = [this, serial, publishSeqAtCall, vals = std::make_shared<synthyboy::ParamValues> (values), loaded = c, store = *contentStore] () mutable
+        {
+            synthyboy_mpc::useNormalScheduling (0, "sb-load");
+            const long long t0 = synthyboy_mpc::StartupTimes::nowNs();
+            std::shared_ptr<const synthyboy::own::ContentSet> decoded;
+            try { decoded = engine->prepareStateContent (loaded, vals->plain, synthyboy::paramCount(), &store); }
+            catch (...) {}
+            const double builtMs = static_cast<double> (synthyboy_mpc::StartupTimes::nowNs() - t0) / 1.0e6;
+            (void) builtMs;   // the log line below is compiled out in a release build
+            if (programLoadGateForTest)
+                programLoadGateForTest (serial);
+            finishProgramLoad (serial, *vals, loaded, publishSeqAtCall, std::move (decoded));
+            MPCKIT_LOG ("perf", info, "program load serial=%llu content built in %.2fms, applied %u dropped %u", static_cast<unsigned long long> (serial), builtMs,
+                        programLoadsApplied.load (std::memory_order_relaxed), programLoadsDropped.load (std::memory_order_relaxed));
+        };
+        std::future<void> started;
+        try { started = std::async (std::launch::async, job); }
+        catch (...) { job(); return; }   // no thread to be had: the load runs here, as it always did
+        std::lock_guard<std::mutex> g (programLoadJobsMutex);
+        programLoadJobs.erase (std::remove_if (programLoadJobs.begin(), programLoadJobs.end(),
+                                               [] (std::future<void>& f) { return f.wait_for (std::chrono::seconds (0)) == std::future_status::ready; }), programLoadJobs.end());
+        programLoadJobs.push_back (std::move (started));
+    }
+    void drainProgramLoads() noexcept
+    {
+        std::vector<std::future<void>> jobs;
+        {
+            std::lock_guard<std::mutex> g (programLoadJobsMutex);
+            jobs = std::move (programLoadJobs);
+        }
+        for (std::future<void>& j : jobs)
+            if (j.valid())
+                j.wait();
+    }
+
     ~PluginInstance()
     {
         (void) shutdown();
+        drainProgramLoads();
         if (contentJob.valid()) contentJob.wait();
         if (engine)
             engine->setContentStore(nullptr);
@@ -3938,19 +4034,25 @@ static std::string buildStateChunk (PluginInstance* inst)
 // Apply a complete state to the engine and mirror
 // ---------------------------------------------------------------------------
 
-static void applyState (PluginInstance* inst, const synthyboy::ParamValues& values, synthyboy::StateContent&& content)
+/** Applies a complete state. `audible` true: all of it, the engine's side included (the synchronous load: effSetChunk, an offline effSetProgram, and a program whose content is ready). `audible` false: everything the
+    host and the project can see (the parameter mirror, the content of the state, the names), but nothing that reaches the engine or the overlay's copy of the content: a background program load applies that later
+    (PluginInstance::finishProgramLoad). Returns the serial of this state change and the content publication counter after it (a background load needs both); every call moves the serial, which drops a program load
+    that is still waiting for its content. */
+static std::pair<uint64_t, uint64_t> applyStateImpl (PluginInstance* inst, const synthyboy::ParamValues& values, synthyboy::StateContent&& content, bool audible)
 {
     inst->ensureUserWavetableRootsFor (content);   // a file of the user wavetable folders: the drives are pack roots before the engine reads the reference (the lock below is not held yet)
     std::lock_guard<std::mutex> contentGuard (inst->contentMutex);
+    const uint64_t serial = inst->programLoadSerial.fetch_add (1, std::memory_order_acq_rel) + 1;
+    inst->programLoadPending.store (! audible, std::memory_order_release);
     const size_t count = synthyboy::paramCount();
-    if (inst->engine)
+    if (audible && inst->engine)
         inst->engine->readyContentFor (values.plain, count);   // not the audio thread: the tables the state names are built BEFORE its parameters are set, so index and table take effect together
     for (size_t i = 0; i < count; ++i)
     {
         inst->paramMirror[i].store(values.plain[i], std::memory_order_relaxed);
         inst->paramUndo[i].store (std::nanf (""), std::memory_order_relaxed);   // a whole new state: no "value before the last change" any more
     }
-    if (inst->engine)
+    if (audible && inst->engine)
     {
         inst->engine->setPresetParams (values);
         inst->engine->setMixerMasks (values.mixerMute, values.mixerSolo);   // a preset / chunk without the "mixer" block clears every mute and solo
@@ -3962,15 +4064,43 @@ static void applyState (PluginInstance* inst, const synthyboy::ParamValues& valu
         namesChanged = namesChanged || inst->content.macroNames[m] != content.macroNames[m];
     inst->content = std::move(content);
     inst->contentUndo.reset (synthyboy_mpc::curvesOf (inst->content));
-    if (inst->engine)
+    if (audible && inst->engine)
         inst->engine->setContent(inst->content);
-    if (inst->engine)
+    if (audible && inst->engine)
         inst->engine->readyContent();   // not the audio thread: the built-in tables the state names are there before the next block (a table another thread is still making is waited for)
     inst->scaleInput.store (PluginInstance::ScaleInputHidden);
-    inst->publishOverlayContent();
+    if (audible)
+        inst->publishOverlayContent();
     if (namesChanged)
         inst->macroNamesDue.store (true, std::memory_order_release);   // the display thread tells the host the names of the Q proxies are other now
     inst->stateGeneration.fetch_add (1, std::memory_order_release);
+    return { serial, inst->contentPublishSeq.load (std::memory_order_acquire) };
+}
+
+static void applyState (PluginInstance* inst, const synthyboy::ParamValues& values, synthyboy::StateContent&& content)
+{
+    (void) applyStateImpl (inst, values, std::move (content), true);
+}
+
+/** The state of effSetProgram, with the output stage settings of its preset. When the engine says the content is not ready and the use is real-time, the content is built on a job's thread and the audible part
+    (the engine's parameters and content, the output limiter and trim) follows when it is ready; the previous preset sounds unchanged until then. Otherwise everything is applied before the call returns, as ever. */
+static void applyProgramState (PluginInstance* inst, const synthyboy::ParamValues& values, synthyboy::StateContent&& content, bool limiterOn, float trimDb)
+{
+    if (inst->backgroundLoadWanted (values, content))
+    {
+        synthyboy::StateContent copy = content;
+        const std::pair<uint64_t, uint64_t> mark = applyStateImpl (inst, values, std::move (content), false);
+        inst->outputLimiter.store (limiterOn, std::memory_order_relaxed);   // the saved state; the output stage follows with the engine
+        inst->tierTrimDb.store (trimDb, std::memory_order_relaxed);
+        inst->startProgramLoad (mark.first, mark.second, values, copy);
+        return;
+    }
+    applyState (inst, values, std::move (content));
+    inst->outputLimiter.store (limiterOn, std::memory_order_relaxed);
+    inst->applyOutputLimiter();
+    inst->tierTrimDb.store (trimDb, std::memory_order_relaxed);
+    inst->applyTierTrim();
+    synthyboy_mpc::noteDiagnostics().setTierTrimDb (trimDb);
 }
 
 /** effGetParameterProperties of a parameter of the engine's table (also what a Play proxy reports for the instance that is selected). */
@@ -4159,13 +4289,8 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
         {
             // Program 0: Init (default values, empty content)
             const PluginInstance::QBindingRestore qBindingRestore (*inst, true);
-            applyState (inst, synthyboy::ParamValues::defaults (), synthyboy::StateContent {});
+            applyProgramState (inst, synthyboy::ParamValues::defaults (), synthyboy::StateContent {}, synthyboy_mpc::kOutputLimiterDefaultOn, 0.0f);   // the default sound: no limiter, no trim
             tReadNs = tLoadNs = tApplyNs = synthyboy_mpc::StartupTimes::nowNs();
-            inst->outputLimiter.store (synthyboy_mpc::kOutputLimiterDefaultOn, std::memory_order_relaxed);   // the default sound: no limiter
-            inst->applyOutputLimiter();
-            inst->tierTrimDb.store (0.0f, std::memory_order_relaxed);
-            inst->applyTierTrim();
-            synthyboy_mpc::noteDiagnostics().setTierTrimDb (0.0f);
         }
         else
         {
@@ -4184,20 +4309,15 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                 return 1; // load failed
             tLoadNs = synthyboy_mpc::StartupTimes::nowNs();
 
-            const PluginInstance::QBindingRestore qBindingRestore (*inst, true);
-            applyState (inst, values, std::move(content));
-            tApplyNs = synthyboy_mpc::StartupTimes::nowNs();
             // the preset says whether its sound needs the output limiter (the member "outputLimiter"; without it the default: off). The project's chunk then carries it.
             bool limiterOn = synthyboy_mpc::kOutputLimiterDefaultOn;
             synthyboy_mpc::outputLimiterFromPreset (data.data(), data.size(), limiterOn);
-            inst->outputLimiter.store (limiterOn, std::memory_order_relaxed);
-            inst->applyOutputLimiter();
-
             float trimDb = 0.0f;
             synthyboy_mpc::tierTrimDbFromPreset (data.data(), data.size(), trimDb);
-            inst->tierTrimDb.store (trimDb, std::memory_order_relaxed);
-            inst->applyTierTrim();
-            synthyboy_mpc::noteDiagnostics().setTierTrimDb (trimDb);
+
+            const PluginInstance::QBindingRestore qBindingRestore (*inst, true);
+            applyProgramState (inst, values, std::move(content), limiterOn, trimDb);   // the content is built on a job's thread when it is not ready (T-222): everything the host sees is applied here, the audible part follows
+            tApplyNs = synthyboy_mpc::StartupTimes::nowNs();
         }
 
         inst->playSelectFirstActiveOsc();
@@ -6528,6 +6648,18 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
             inst->soundOffPending.store (true, std::memory_order_release);   // the voices stop at the next block (CC 120 for the engine): nothing keeps sounding after the host stopped processing
         }
         return 1;
+    }
+
+    case effVendorSpecific:
+    {
+        // The one vendor call: offline tools (the preset and chunk dump, the load and render tools) ask for synchronous program loads (T-222): effSetProgram then applies the whole state, the content
+        // included, before it returns, so the state and the audio right after it never depend on a job's timing. index = kVendorSynchronousLoads, value = 0 / 1. The MPC never sends it.
+        if (inst && index == synthyboy_mpc::kVendorSynchronousLoads)
+        {
+            inst->synchronousLoads.store (value != 0, std::memory_order_relaxed);
+            return 1;
+        }
+        return 0;
     }
 
     default:

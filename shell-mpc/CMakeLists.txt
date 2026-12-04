@@ -396,5 +396,16 @@ if(NOT CMAKE_CROSSCOMPILING)
     target_compile_definitions(program_change_refresh_host PRIVATE SYNTHYBOY_REPO_ROOT="${CMAKE_SOURCE_DIR}")
     add_test(NAME program_change_refresh_host COMMAND program_change_refresh_host)
 
+    # T-222: a program change never builds content on the host's thread: the audible state follows when a job has built it (a gate in the job holds the swap)
+    add_executable(program_change_content_host tests/program_change_content_host.cpp)
+    target_include_directories(program_change_content_host PRIVATE
+        "${MPC_SDK_DIR}/framework"
+        "${CMAKE_CURRENT_SOURCE_DIR}")
+    target_link_libraries(program_change_content_host PRIVATE synthyboy_core Threads::Threads ${CMAKE_DL_LIBS})
+    target_compile_features(program_change_content_host PRIVATE cxx_std_17)
+    target_compile_options(program_change_content_host PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_definitions(program_change_content_host PRIVATE SYNTHYBOY_REPO_ROOT="${CMAKE_SOURCE_DIR}")
+    add_test(NAME program_change_content_host COMMAND program_change_content_host)
+
 endif()
 

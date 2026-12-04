@@ -162,6 +162,14 @@ public:
     /** The same for a state that is about to be applied: builds, on the calling thread, the tables the plain values `plain[0 .. count)` (indexed like the parameter table) name, BEFORE the caller sets them,
         so that the parameters and the tables they name take effect for the audio thread together. A no-op for an engine that builds everything in prepare (). */
     virtual void readyContentFor (const float* /*plain*/, size_t /*count*/) noexcept {}
+    /** Not real time. True when applying `content` together with the plain values `plain[0 .. count)` (the sequence readyContentFor, setPresetParams, setContent, readyContent) needs no decoding, table build or analysis
+        on the calling thread: no sample, instrument or impulse in `content`, every file wavetable already resident (and its spectrum built where the morph needs it), every built-in table and spectrum the
+        values name built. False means the caller should prepare the state with prepareStateContent () on another thread first (T-222). An engine that builds everything in prepare () answers true. */
+    virtual bool contentReadyFor (const StateContent&, const float* /*plain*/, size_t /*count*/) const noexcept { return true; }
+    /** Not real time, any thread but the audio thread, and without touching what the engine plays: does the heavy part of the state change on the calling thread: the built-in tables and spectra
+        the values name, and the decoded content set (`store` resolves the references; the caller owns it and keeps it alive for the call), with the spectra of its tables built. The result goes to
+        setPreparedContent () after setPresetParams () with the same values: the audio then equals the sequence setPresetParams (), setContent (), readyContent (). Null for an engine that decodes nothing. */
+    virtual std::shared_ptr<const own::ContentSet> prepareStateContent (const StateContent&, const float* /*plain*/, size_t /*count*/, const IContentStore* /*store*/) { return {}; }
     /** true while a table the current parameter values name is still being built (the overlay pages show a small "loading" mark); the sound is that of the table the oscillator had until then. Any thread. */
     virtual bool contentPending() const noexcept { return false; }
     /** Milliseconds this engine has spent building its built-in wavetables (summed over all threads that built them; 0: none or not known): the start-up record of the shell. Any thread. */

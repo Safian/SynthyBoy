@@ -101,6 +101,8 @@ public:
     void setReadoutTargets (const int* idx, int count) noexcept override;
     void readyContent() noexcept override;
     void readyContentFor (const float* plain, size_t count) noexcept override;
+    bool contentReadyFor (const StateContent& content, const float* plain, size_t count) const noexcept override;
+    std::shared_ptr<const ContentSet> prepareStateContent (const StateContent& content, const float* plain, size_t count, const IContentStore* store) override;
     bool contentPending() const noexcept override;
     double wavetableBuildMs() const noexcept override;
     double prepareDetailMs (int part) const noexcept override { return part == 0 ? prepareVoicesMs.load (std::memory_order_relaxed) : part == 1 ? prepareFxMs.load (std::memory_order_relaxed) : 0.0; }
@@ -320,6 +322,7 @@ private:
     const Wavetable* wtHeld[4] = { nullptr, nullptr, nullptr, nullptr };   // audio thread: the table each oscillator plays now (the new one when it is ready, else the one it had)
     unsigned wavetableMaskOfParams() const noexcept;   // bit (1 << choice) for every built-in table the current values of those keys name
     unsigned spectralOscMask() const noexcept;         // bit (1 << o) for osc 1..4 currently set to kOscTypeSpectral
+    unsigned spectralOscMaskOf (const float* plain, size_t count) const noexcept;   // the same for the plain values of a state that is not applied yet
     unsigned morphSpectrumMaskOfParams (const float* plain = nullptr, size_t count = 0) const noexcept;
     void ensureUserSpectraIfNeeded (const std::shared_ptr<const ContentSet>& set) const noexcept;
     IntDelay dlVoices, dlBusOut[2], dlBusIn[2], dlMainOut, dlDirect;  // latency compensation (document 06, 11)

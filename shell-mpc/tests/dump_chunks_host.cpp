@@ -10,6 +10,7 @@
 #include "mpc_vst2_abi.h"
 #include "plugin_paths.h"
 #include "program_list.h"
+#include "vendor_calls.h"
 
 #include <chrono>
 #include <cstdio>
@@ -260,6 +261,7 @@ int main (int argc, char** argv)
     }
 
     e->dispatcher (e, effOpen, 0, 0, nullptr, 0.0f);
+    e->dispatcher (e, effVendorSpecific, synthyboy_mpc::kVendorSynchronousLoads, 1, nullptr, 0.0f);   // the dump reads the state right after each effSetProgram (T-222)
     e->dispatcher (e, effSetSampleRate, 0, 0, nullptr, 44100.0f);
     e->dispatcher (e, effSetBlockSize, 0, 128, nullptr, 0.0f);
     e->dispatcher (e, effMainsChanged, 0, 1, nullptr, 0.0f);
