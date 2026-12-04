@@ -43,7 +43,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 ## B12 — FX: device session
 
-- [ ] T-127 FX screen Key 61 & Splitter check (XL `FX` layout, `docs/screens/fx.jpg` & Splitter L/M/H `docs/screens/fx_splitter_lmh.jpg` verified clean 2026-12-03/04; Key 61 `Distortion` & `Chorus` live displays & warm `< 1.0 s` arrival verified clean 2026-12-04; cold first-ever FX open after boot took `~2 s` before overlay switch): remaining: Key 61 Compressor/EQ/Flanger–Convolve displays.
+- [ ] T-127 FX screen Key 61 & Splitter check (XL `FX` layout, `docs/screens/fx.jpg` & Splitter L/M/H `docs/screens/fx_splitter_lmh.jpg` verified clean 2026-12-03/04; Key 61 `Distortion`, `Chorus`, `Compressor` & `EQ` live displays + warm `< 1.0 s` arrival verified 2026-12-04; BUG caught on Key 61 `Compressor`: blue `MAIN` button edge bleeds between `Compress` and `MID` dropdowns): remaining: fix Compressor `MAIN` overlap + Flanger–Convolve displays.
 
 ## B13 — Osc: device session
 
@@ -58,7 +58,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 ## B15 — Filter: device session
 
-- [ ] T-144 Verify PZ SVF editor on XL (`Filter 1 -> MODEL -> PZ SVF` & `[ ]` expand button verified 2026-12-04; remaining: `F1`/`F2` add, drag, delete, Apply/Back, reload, OFF closure).
+- [ ] T-144 Verify PZ SVF editor on XL (`Filter 1 -> MODEL -> PZ SVF` & `[ ]` expand button render verified 2026-12-04; BUG/NOTE: tapping `[ ]` at `1172, 208` dragged Filter 1 `CUTOFF`/`RESO` instead of opening PZ editor — check overlay vs button hitbox; remaining: `F1`/`F2` add, drag, delete, Apply/Back, reload, OFF closure).
 - [ ] T-145 Verify Filter tab on hardware (`F1|F2|NOTE|VELO`, Formant/Comb, `OUT`, Q-Links, project reload, curve edit audio, `LEGATO+GLIDE`, `TARGETS -> ADD TARGET`, live x marker).
 
 ## B16 — Master/Voice: device session
@@ -73,13 +73,13 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 ## B18 — Play: device session
 
-- [ ] T-158 Verify Play `SMOOTH` toggle & time dial (`a42bb96e4`, `skin/defs_play.json:2981`) on MPC (XL ON blue <-> OFF grey toggle verified 2026-12-04; remaining: OFF write protection, LFO switch & preset recall).
+- [ ] T-158 Verify Play `SMOOTH` toggle & time dial (`a42bb96e4`, `skin/defs_play.json:2981`) on MPC (XL ON blue <-> OFF grey toggle + OFF drag write protection `5.0` verified 2026-12-04; remaining: LFO switch & preset recall).
 - [ ] T-159 Run Play Phase 2 hardware acceptance on Key 61 (+ XL on approval): full `(1)-(7)` matrix covering final `Play Osc Select`, `ROUTE`, 40/56 px hitboxes, `HZ|BPM|KEY` (XL `HZ -> BPM` verified 2026-12-04), `SMOOTH`, `SOURCE` truncation, Q-frame/marker, and XL screenshot update.
 - [ ] T-163 Verify Play `ENV` & `LFO/RND` module selectors (`nativeListOverlay`), `LFO 10 -> RND 4 -> LFO 10`, `HZ/BPM/KEY` Q10, open-menu preset change & OFF navigation (2026-12-04 verified clean on BOTH XL [`Env 1 -> Env 2`, `LFO 1 -> RND 4 -> LFO 10`] and Key 61 [`Env 1 -> Env 2`]; remaining: Q10, open-menu preset change & OFF nav).
 
 ## B22 — host/device: device session
 
-- [ ] T-173 Verify native keyboard (`ng/kbd`, `native-text-entry.md:7`) on Key 61 and XL (250 ms debounce, layers, OK/CANCEL, preset recall of names, outside-touch swallow, 40-char tail) and update `mpc-expert`.
+- [ ] T-173 Verify native keyboard (`ng/kbd`, `native-text-entry.md:7`) on Key 61 and XL (2026-12-04 Key 61 `LFO 1 Editor -> SHAPES -> SAVE AS ...` closed menu without showing keyboard and left empty LFO frame — investigate; remaining: 250 ms debounce, layers, OK/CANCEL, preset recall of names, outside-touch swallow, 40-char tail) and update `mpc-expert`.
 - [ ] T-178 Verify saved `OFF` modules across XL project reload (grey visuals, stopped anim, no writes under Q/touch, byte-identical chunk, zero dirty `*`).
 - [ ] T-179 Run two-instance `Macros -> Osc -> Play` transition test on XL confirming 0 stale frames.
 - [ ] T-184 Final XL 16-knob physical Q-Link console check (OLED names, targets, `LFO SMOOTH` Q4/Q5, no stray numbers).
