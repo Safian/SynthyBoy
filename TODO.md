@@ -21,7 +21,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 ## B02 — Osc: code
 
 - [ ] T-017 Device check: Q2 SOURCE steps the files on Sample/Granular/Spectral/Multisample (code in, `views_host` covers it); Wavetable/Sub unchanged. Done = verified on Key 61 and XL.
-- [ ] T-025 Finish `Osc D` / `Sub` type follow-ups (`osc_layout_host`, `views_host`, `mixer_binding_host` all PASS; Key 61 `armv7` `oscd` verified in 16-view sweep; `4e-5` / ~`-88 dB` preset match diff & Sub->WT `FRAME`/disabled readouts accepted by owner 2026-12-04): remaining: check Mod/LFO/Mixer D lists on device.
+- [ ] T-025 Finish `Osc D` / `Sub` type follow-ups (`osc_layout_host`, `views_host`, `mixer_binding_host` all PASS; Key 61 `armv7` `oscd` verified in 16-view sweep; XL Mixer `D` strip verified 2026-12-04; `4e-5` / ~`-88 dB` preset match diff & Sub->WT `FRAME`/disabled readouts accepted by owner 2026-12-04): remaining: check Mod/LFO D lists on device.
 - [ ] T-026 Osc screen device follow-ups: compile & check `LOAD SAMPLE`/`LOAD INSTRUMENT` text (now 22), granular centering, `_disabled.png`, square panel look and compact Sub/Noise parity on Key 61; the code review part is done. Done = verified on Key 61, `docs/screens` refreshed.
 
 ## B04 — Filter: code
@@ -31,7 +31,6 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 ## B05 — Master/Voice: code
 
 - [ ] T-036 [DEVICE] Complete Voice XL+Key 61 acceptance (`STEP` list, `6x8` grid drag, `ActiveText`, `Percent/Rate`, Q-bank/focus, presets, LFO/Noise-detune); regression tests (`all6ENV` release/beats, `random4` independence/steal, seed/steal/reset bit parity) added & passing in `core/tests/test_own_voice.cpp` (`53a28bd5`).
-- [ ] T-039 Device check: the 7 presets retuned offline to <= 14 dB spread (Breakbeat Slice Keys, Marimba Layer Keys, Nylon Zone Pluck, Glass Zone Bells, Breath of Machines, Stutter Grain Kit, Parallel Dusk Pad; `scripts/check-preset-vel-spread.py`) measure <= 14 dB on Key 61 (also watch Bowed Pressure Strings 13.8). Done = Key 61 sweep row in `measurements.csv`.
 - [ ] T-040 Investigate/fix 6 preset outliers in Key 61 level sweep (Dyno EP, Lo-Fi Rhodes, Utility Width, Vintage Tine, Vocaloid, Lorenz). `Chorus::reset()` deterministic LFO phase test added & passing (`7d787625`, `core/tests/test_own_fx.cpp`); open: re-measure N>=5 shots on Key 61 at HEAD and decide with the owner (chorus phase/sync vs metering).
 - [ ] T-041 Resolve shot-to-shot fluctuating presets (Lo-Fi Rhodes 5.2 dB, Spectral Vowel Freeze 3.2, etc.) in leveller or engine while keeping un-limited `-0.55 dBFS` chord margin. Offline cause found (free-running Chorus LFO and per-note RNG of rlfo/Spectral/Granular, `fx_effects.h:270`, `voice.cpp:336`); open: re-measure N>=5 shots on Key 61 at HEAD and decide with the owner (chorus phase/sync vs metering).
 - [ ] T-042 Identify and eliminate constant Key 61 level drift vs offline table (`Vowel Table Lead +2.0`, `Frozen Aurora +1.7`, `Vocaloid Lead -2.5 dB`) to within `0.5 dB`. Offline part done (Vocaloid Lead depends on host BPM through delay.sync; others see T-013 level shifts); open: Key 61 measurement at HEAD with fixed 120 BPM.
@@ -116,7 +115,6 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 ## B22 — host/device: device session
 
 - [ ] T-173 Verify native keyboard (`ng/kbd`, `native-text-entry.md:7`) on Key 61 and XL (250 ms debounce, layers, OK/CANCEL, preset recall of names, outside-touch swallow, 40-char tail) and update `mpc-expert`.
-- [ ] T-176 Verify remaining 2026-11-27 fixes on hardware (`Filter OUT/GLIDE`, `Note/Velo LEGATO/SNAP`, `RND`/`LFO` margins, `SET ON MIXER`, fader scale).
 - [ ] T-178 Verify saved `OFF` modules across XL project reload (grey visuals, stopped anim, no writes under Q/touch, byte-identical chunk, zero dirty `*`).
 - [ ] T-179 Run two-instance `Macros -> Osc -> Play` transition test on XL confirming 0 stale frames.
 - [ ] T-180 Run `guard_state.h` verification on XL (Load-window 0 re-appear, delayed plane probe, futex wakeup; 12-page sweep passed `m-080`) and Key 61 (plane 38 5-min stress).
