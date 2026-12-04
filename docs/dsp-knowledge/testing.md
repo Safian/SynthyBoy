@@ -97,6 +97,23 @@ slots (`violations`, `live`), the attempt count raised to a million (the lose-ev
 A freed set is only marked and kept in a ring of 256 so that the check reads valid memory (the ring also keeps an address from being reused). measured: the same binary built with `-fsanitize=thread` (GCC 13.3, x86-64 Linux, `-O1`), quick and `SB_TEST_FULL=1` runs: 0 ThreadSanitizer reports, 0 failed cases (2026-11-26); the free running full run needed at most 2 attempts in a block.
 The reclaim of the voice rebind (a voice bound to a set that was replaced twice inside one control period, possible with host blocks below 32 frames) is the open hazard H6a, not changed here.
 
+### Program change with content that is not ready (T-222)
+
+`effSetProgram` used to decode the preset's content on the host's thread (`ContentSet::build`: a file wavetable read, decoded and FFT'd, its `.sbwt` cache written in the same call; samples with onsets and spectral analysis; SFZ
+instruments; impulses; built-in tables nobody built yet): 330 to 1213 ms in 4 of 15 Key 61 runs against 5 to 12 ms otherwise (m-120, m-121). Now `IEngine::contentReadyFor` (`own_engine.cpp`) says whether the state needs such work: any
+sample, instrument or impulse, a file table that is not resident in the `WavetableRegistry` (or whose morph spectrum is missing), a built-in table or spectrum that is not built. When it does, and the use is real-time (mains on, no
+`kVendorSynchronousLoads`), `applyProgramState` (`shell-mpc/synthyboy_mpc.cpp`) applies at once what the host and the project can see (the parameter mirror, the content of the state, the program number, so `effGetProgram`,
+`effGetProgramName` and `effGetChunk` answer the new program) and starts a job: `prepareStateContent` builds the built-in tables and the decoded `ContentSet` (spectra included) on the job's thread, then `finishProgramLoad` takes
+`contentMutex` and applies parameters, mixer masks, prepared content, output limiter and trim together. Until then the engine runs the previous preset unchanged. `programLoadSerial` moves with every state change (a newer program, an
+`effSetChunk`); a job whose serial is no longer the latest drops its result, so an older preset is never applied late. A parameter written by the host or the overlay during the wait is in the mirror and wins over the preset's value; a content
+edit (curve, undo step) during the wait makes the swap build the current content on the job's thread instead. The cache write of a built table is done by the registry's worker (`setAsyncCacheWrites`, set where the cache directory is set),
+never by the thread that wanted the table. A preset whose content is ready (no file content, or the same table still resident) stays synchronous. Offline tools (`dump_mpc_chunks`, `chunk_load_host`) send
+`effVendorSpecific` with `kVendorSynchronousLoads` (`shell-mpc/vendor_calls.h`) once after `effOpen`; effSetChunk is always synchronous. Tests: `shell-mpc/tests/program_change_content_host.cpp` (a gate in the job holds the swap: the call
+returns in under a tenth of the synchronous build time of an equally cold 256-frame table; the audio before the swap is bit-identical to the previous preset continued; after the swap it is bit-identical to a synchronous load from the same voice
+state; two changes in a row apply only the second), `core/tests/test_own_content_prepare.cpp` (prepared off thread equals the usual load, bit for bit, with the Spectral analysis; what `contentReadyFor` calls not ready). Mutations (2026-12-04): the
+background path forced off fails every (a) to (d) check; the serial comparison removed fails "the first change was dropped, not applied (applied 2, dropped 0)"; the spectral mask of `prepareStateContent` set to 0 fails the core test's analysis and
+bit-identity checks. What the oscillator should play until the swap is decided by ear on the device (TODO.md T-301).
+
 ### Latency plan of the racks
 
 `FxChain::update` reports `configuredNow ()` true in its derivation path and, in its settled path (nothing in the derivation moved), only when the latency of the chain's own rack
