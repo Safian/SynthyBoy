@@ -58,7 +58,7 @@ def text_of(value, indent=0):
 
 
 def load_skin(path):
-    return json.loads(Path(path).read_text(encoding="utf-8"), object_pairs_hook=lambda pairs: Obj(tuple(p) for p in pairs))
+    return FORMAT.loads(Path(path).read_text(encoding="utf-8"))
 
 
 def get(obj, key):

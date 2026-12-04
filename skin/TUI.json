@@ -2196,7 +2196,7 @@
    {
     "key": "Parameter 3626",
     "value": [
-     "Parallel ✓",
+     "Parallel \u2713",
      "F1 to F2",
      "F2 to F1"
     ]
@@ -2205,7 +2205,7 @@
     "key": "Parameter 3627",
     "value": [
      "Parallel",
-     "F1 to F2 ✓",
+     "F1 to F2 \u2713",
      "F2 to F1"
     ]
    },
@@ -2214,7 +2214,7 @@
     "value": [
      "Parallel",
      "F1 to F2",
-     "F2 to F1 ✓"
+     "F2 to F1 \u2713"
     ]
    },
    {

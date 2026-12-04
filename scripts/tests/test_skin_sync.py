@@ -45,6 +45,20 @@ class TestSkinSync(unittest.TestCase):
         result = run()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    def test_skin_format_keeps_string_tokens_verbatim(self):
+        """skin-format.py writes strings back as read: a raw U+2713, \\" , \\\\, \\/ and \\u2713 inside strings round-trip byte-identical (the skin is ASCII on purpose)."""
+        spec = importlib.util.spec_from_file_location("skin_format", REPO_ROOT / "scripts/skin-format.py")
+        fmt = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(fmt)
+        text = '{\n "k\\u2713": [\n  "a \u2713 \\" \\\\ \\/ \\u2713",\n  "b"\n ],\n "n": 1.0\n}\n'
+        path = Path(self.tmp.name) / "sample.json"
+        path.write_bytes(text.encode("utf-8"))
+        fmt.format_file(path)
+        self.assertEqual(path.read_bytes(), text.encode("utf-8"))
+        out = []
+        fmt.dump(fmt.loads(text), 0, out)
+        self.assertEqual("".join(out) + "\n", text)
+
     def test_changed_definition_fails(self):
         target = self.skin / "defs_fx.json"
         text = target.read_text(encoding="utf-8")
