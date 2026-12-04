@@ -84,6 +84,9 @@ target_include_directories(synthyboy_test_own_lib_quantize_levels PRIVATE "${PRO
 synthyboy_add_test(synthyboy_test_own_compressor_opt test_own_compressor_opt.cpp)   # the CPU optimisation of the Compressor limiter changes no output sample
 target_include_directories(synthyboy_test_own_compressor_opt PRIVATE "${PROJECT_SOURCE_DIR}/core/engine-own")
 target_compile_options(synthyboy_test_own_compressor_opt PRIVATE $<$<NOT:$<BOOL:${MSVC}>>:-ffp-contract=off>)
+synthyboy_add_test(synthyboy_test_own_fastmath_edges test_own_fastmath_edges.cpp)   # edge inputs and accuracy of fastmath log2 / exp2 / pow / exp / pow10 against libm in double
+target_include_directories(synthyboy_test_own_fastmath_edges PRIVATE "${PROJECT_SOURCE_DIR}/core/engine-own")
+target_compile_options(synthyboy_test_own_fastmath_edges PRIVATE $<$<NOT:$<BOOL:${MSVC}>>:-ffp-contract=off>)
 # The tests of the effect optimisation (archived-doc): every core/tests/test_fxopt_<name>.cpp is the executable synthyboy_test_fxopt_<name> (a new task adds no line here).
 file(GLOB SYNTHYBOY_FXOPT_TEST_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/test_fxopt_*.cpp")
 foreach(fxopt_src ${SYNTHYBOY_FXOPT_TEST_SOURCES})
