@@ -11,8 +11,8 @@ if(Python3_Interpreter_FOUND)
     # directory (tempfile) or only reads the repository; none needs a device (docs/dsp-knowledge/test-inventory.md).
     # More than about 5 s alone (measured on the Mac, 2026-12-04): label `slow` (`ctest -LE slow` is the quick set, docs/dsp-knowledge/testing.md).
     set(SYNTHYBOY_PY_SLOW_TESTS skin_sync skin_package_validation native_component_isolation package_mpc_release mpc_developer_install)
-    # Fail on develop today (TODO.md T-230 skin_sync, T-281 native_play_smooth: both wait for an owner decision): label `known_failing`, out of the quick set and of CI until decided.
-    set(SYNTHYBOY_PY_KNOWN_FAILING native_play_smooth skin_sync)
+    # Fail on develop today (TODO.md T-230 skin_sync): label `known_failing`, out of the quick set and of CI until decided.
+    set(SYNTHYBOY_PY_KNOWN_FAILING skin_sync)
     file(GLOB SYNTHYBOY_PY_TESTS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/test_*.py")
     foreach(py_test ${SYNTHYBOY_PY_TESTS})
         get_filename_component(py_file "${py_test}" NAME)

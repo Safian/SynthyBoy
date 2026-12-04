@@ -13,7 +13,7 @@ Header-only C++17, namespace `synthyboy_mpc::ui`. It holds only what the host ca
 ## Rules that must hold
 1. THE CONTRACT. A component takes a plain `state` struct, a `Rect` (`place`), the flags `setQ` / `setEnabled` and an opaque `setId`. It draws only inside its rectangle (`draw (gpu::SceneBuilder&)`), takes `touchDown / touchMove / touchUp / tick / turn / wheel`, and returns a `Change { kind, id, value, index }` (kind `None` = nothing).
 2. NEVER STORE THE TRUTH in a component. The value comes in through `state` every update; the owner writes the parameter and the next update shows it. Private and transient gesture data (the handle held, the start of a drag) may stay in the component. A component writes none of its `state`.
-3. TOUCH TARGETS are at least 56 px in the smaller direction.
+3. TOUCH TARGETS are at least 56 px in the smaller direction. Exception (owner, 2026-12-04): the SMOOTH caption button of the Play page (`level.play_smooth_rects.name`, 110 x 22) keeps the look of the other dial captions; pinned by `scripts/tests/test_native_play_smooth.py`.
 4. YELLOW (`theme::L().q`) is only for Q frames and chips. The accent colour is `flow[0]`.
 5a. DEVICE RULE FOR Q GROUPS. The MPC XL keeps fixed hardware slots on pages of at most four groups, with no overlay bank frame. On four-knob devices a touch selects the bank. The active framed bank draws one outline and one unnumbered Q on its upper-left edge.
 5b. Q-LINK VISUAL RULE. Keep numbered badges and dedicated number lanes out of components and previews. Preserve the hardware mappings and keep historical screenshots as evidence.

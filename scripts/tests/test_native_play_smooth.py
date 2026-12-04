@@ -152,9 +152,9 @@ class TestNativePlaySmooth(unittest.TestCase):
         n_x, n_y, n_w, n_h = PLAY_SMOOTH_RECTS["name"]
         v_x, v_y, v_w, v_h = PLAY_SMOOTH_RECTS["value"]
 
-        # Hitbox rule: both width and height >= 56 px
-        self.assertGreaterEqual(n_w, 56, f"Caption button width ({n_w}) must be >= 56 px")
-        self.assertGreaterEqual(n_h, 56, f"Caption button height ({n_h}) must be >= 56 px")
+        # Owner exception to the 56 px touch target rule (2026-12-04, shell-mpc/ui/AGENTS.md rule 3): the SMOOTH caption is the on/off button and keeps the
+        # look of the other dial captions (caption above the value beside the knob), so its target is 110 x 22.
+        self.assertEqual((n_w, n_h), (110, 22))
 
         # Disjoint target rule: knob and caption target do NOT overlap
         knob_rect = (k_x, k_y, k_x + k_w, k_y + k_h)
