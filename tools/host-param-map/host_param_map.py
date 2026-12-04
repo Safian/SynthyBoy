@@ -317,6 +317,26 @@ def rewrite(check_only):
     print(f"{total[0]} references renumbered")
 
 
+def renumber_text(paths):
+    """`Parameter N` (old host number) -> `Parameter M` in prose files; a number that is not on the new list is reported and left as it is (to be reworded by hand)."""
+    new = {old: i for i, old in enumerate(kept_old_indices())}
+    names = {int(r[0]): r[1] for r in before_rows()}
+    for path in paths:
+        path = Path(path)
+        text = path.read_text(encoding="utf-8")
+        gone = []
+
+        def sub(m):
+            old = int(m.group(1))
+            if old not in new:
+                gone.append(f"{old} ({names.get(old, '?')})")
+                return m.group(0)
+            return f"Parameter {new[old]}"
+
+        path.write_text(PARAMETER.sub(sub, text), encoding="utf-8")
+        print(f"{path}: not on the new list: {', '.join(gone) if gone else 'none'}")
+
+
 def occurrences(text, is_qlinks):
     """[(json path, number)] of every `Parameter N` / Q-Link value in a skin file."""
     found = []
@@ -362,7 +382,8 @@ def prove(plugin, before_ref):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=("table", "doc", "genlist", "rewrite", "prove"))
+    parser.add_argument("command", choices=("table", "doc", "genlist", "rewrite", "prove", "renumber-text"))
+    parser.add_argument("files", nargs="*", help="renumber-text: the prose files")
     parser.add_argument("--plugin")
     parser.add_argument("--out")
     parser.add_argument("--ref", default="HEAD", help="prove: the commit that holds the skin before the rewrite")
@@ -372,6 +393,8 @@ def main():
         return genlist()
     if args.command == "rewrite":
         return rewrite(args.check)
+    if args.command == "renumber-text":
+        return renumber_text(args.files)
     if not args.plugin:
         parser.error("--plugin is required")
     if args.command == "prove":

@@ -7,7 +7,7 @@ Generates the base host-popup list definitions (`nativeListTrigger`, `nativeList
 arrow artwork from shared style tokens (`components/colors.json`, `components/sizes.json`) and
 header-derived parameter indices (`components.native.host_params.host_params`), then runs
 `retitle_popups` across the skin to emit per-title popups (`nativeListOverlay_<slug>` with
-`WithName[<TITLE>]/Parameter 3871`) and retyped opener variants (`<opener>__<slug>`).
+`WithName[<TITLE>]/Parameter 1108`) and retyped opener variants (`<opener>__<slug>`).
 """
 import copy
 import importlib.util
