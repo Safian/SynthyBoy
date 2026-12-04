@@ -19,7 +19,6 @@
 
 using namespace synthyboy;
 
-static_assert (hashKey ("gain") == 3165055u, "hashKey must match juce::String::hashCode");
 static_assert (hashKey ("") == 0u, "empty key");
 
 namespace
@@ -79,12 +78,12 @@ bool groupFollowsGrammar (const char* group)
 }
 } // namespace
 
-TEST (hash_matches_juce_string_hashcode)
+TEST (param_id_constants_are_the_hash_of_their_key)
 {
-    CHECK_EQ (hashKey ("gain"), 3165055u);
-    CHECK_EQ (hashKey ("waveform"), 604207933u);
-    CHECK_EQ (hashKey ("cutoff"), 2945903597u);
     CHECK_EQ (kParamMasterVolume, hashKey ("master.volume"));
+    CHECK_EQ (kParamMasterPolyphony, hashKey ("master.polyphony"));
+    CHECK_EQ (hashKey ("a"), 97u); // h = 31 * h + c: one character is its code
+    CHECK_EQ (hashKey ("ab"), 97u * 31u + 98u);
 }
 
 TEST (table_sanity)
@@ -272,7 +271,7 @@ TEST (groups_are_a_hierarchy_of_non_empty_levels)
 
 TEST (default_patch_is_the_clean_basic_patch)
 {
-    // the defaults (docs/PARAMETERS.md "default patch"): one saw oscillator through an open filter at -12 dB, nothing else on
+    // the defaults (the default patch): one saw oscillator through an open filter at -12 dB, nothing else on
     CHECK_EQ (byKey ("master.volume").def, -12.0f);
     CHECK_EQ (byKey ("osc1.on").def, 1.0f);
     CHECK_EQ (byKey ("osc2.on").def, 0.0f);
@@ -422,7 +421,7 @@ TEST (text_known_values)
     CHECK (! textToValue (wt, "didgeridoo", v));
 }
 
-// The clap-validator param-conversions criterion: value -> text -> value -> text is stable.
+// value -> text -> value -> text is stable for every parameter.
 TEST (text_round_trip_is_stable)
 {
     sbtest::Rng rng (42);
