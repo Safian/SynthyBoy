@@ -399,7 +399,8 @@ def caption_above_definition(width, skins_dir=None, *, popup=POPUP_NUMBER_MENU, 
 
 def caption_above_inactive_definition(width, skins_dir=None, *, handle="Data", caption_handle="Caption"):
     """The read-only face of `caption_above_definition` (`NativeInactive ...`, a disabled oscillator or a Sub's SEM / FIN): no focus ring, no number menu, no touch,
-    the box picture and both texts under the Osc page veil (`style.veil_artwork`); the value text is the status-off grey (`text.status.off`) before the veil."""
+    the box picture under the Osc page veil (`style.veil_artwork`); the caption is the `smooth.caption.off` grey and the value the `active_text.disabled` grey (owner's
+    colour pass 8384c4202, T-070: the two tokens replaced the veiled `text.label` / `text.status.off`)."""
     from components.style import veil_artwork
     definition = caption_above_definition(width, None, handle=handle, caption_handle=caption_handle)
     box_h = _style_size("osc.field")["box_height"]
@@ -416,9 +417,9 @@ def caption_above_inactive_definition(width, skins_dir=None, *, handle="Data", c
         if part["componentData"]["name"] == "Face":
             data["image"] = filename
         elif part["componentData"]["name"] == "name":
-            data["textStyle"]["colour"] = "ff%02x%02x%02x" % veil_artwork(_style_rgba("text.label")[:3])
+            data["textStyle"]["colour"] = _style_argb("smooth.caption.off")
         elif part["componentData"]["name"] == "value":
-            data["textStyle"]["colour"] = "ff%02x%02x%02x" % veil_artwork(_style_rgba("text.status.off")[:3])
+            data["textStyle"]["colour"] = _style_argb("active_text.disabled")
     return definition
 
 
