@@ -6,7 +6,7 @@ aftertouch and the other per-voice controllers, the level laws from the voice to
 stereo spread), parameter smoothing, and the "voice control" extension. Oscillator internals (wavetable reading, warps) are in
 document 2; envelope and LFO shapes in 3; the modulation matrix in 4.
 
-Parameter keys are ours (`docs/PARAMETERS.md`). Where a key is not named, it is not part of the baseline.
+Parameter keys are ours (`docs/params.json`). Where a key is not named, it is not part of the baseline.
 
 ## 1. The voice and the signal path
 

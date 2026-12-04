@@ -7,7 +7,7 @@ the only engine of iOS builds, `docs/ARCHITECTURE.md` 2.2). It describes the **b
 
 1. **Two roles.** The *spec author* wrote `docs/engine-spec/*.md`. The
    *implementer* writes only `core/engine-own/` (and tests), and **must never open external earlier engine sources.** The implementer
-   may use: these documents, `docs/PARAMETERS.md` / `docs/params.json` (our own parameter table), the free of earlier-engine code libraries in
+   may use: these documents, `docs/params.json` (our own parameter table), the free of earlier-engine code libraries in
    `core/` (`filters-extra`, `fx-extra-a`, `fx-extra-b`, `sample-osc`, `granular`, `spectral`, `multisample`, `shapes`, `formula`,
    `wavetable-edit`, `wavetable-render`, `tuning`), and black-box measurements through `synthyboy::IEngine`. Reading the *output* of the reference engine is allowed and
    encouraged; reading its *code* is not.

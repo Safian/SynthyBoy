@@ -1,7 +1,7 @@
 # 04 Modulation matrix
 
 Status: final (2026-11-12). Covers the 64 modulation slots: the signal law of one slot, the destination domains (the "engine's own scale" that
-`docs/PARAMETERS.md` refers to), summation, mono / voice evaluation, rate, order, macros, aux source, rise / fall / delay, curves, loops.
+`docs/params.json` refers to), summation, mono / voice evaluation, rate, order, macros, aux source, rise / fall / delay, curves, loops.
 The vocabulary (the list of sources and the list of destinations = every key flagged `mod`, in table order) is `core/include/synthyboy/modulation.h` and
 `core/src/modulation.cpp` (ours). Sources are produced by documents 1 and 3.
 

@@ -4,7 +4,7 @@ What is current for the MPC product: the tier table (what each quality tier caps
 
 ## Tiers and the modules
 
-* `Quality::fxMask` has one bit per effect module (bits 9 .. 15: Hyper / Dimension, Utility, Bode, Convolve, the three splitters). **Tier low bypasses Hyper / Dimension, Bode and Convolve** (in addition to the reverb and the flanger); medium and high run all modules.
+* `Quality::fxMask` has one bit per effect module (bits 9 .. 15: Hyper / Dimension, Utility, Bode, Convolve, the three splitters). **All tiers enable all 16 modules (`kFxAll`); tier low enforces a 35% FX CPU budget in chain order (`reverb.force_enable` bypasses the budget), with Reverb, Flanger, Hyper / Dimension, Bode, and Convolve under Gen 1 performance testing**; medium and high run all modules without a chain budget.
 * Sample oscillator: the interpolation follows the tier (4 taps on low = oversampling 1, 8 taps on medium, 16 taps with mip blending on high), `maxUnison` caps the unison voices of a sample too. No other bypass.
 * wavetable-synth filter models: four scalar filters per voice pair and filter slot; no bypass on any tier.
 * Racks, buses and DIRECT: a silent bus without enabled effects costs one scan of the block.
