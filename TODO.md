@@ -46,7 +46,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 ## B09 — skin generators: code
 
-- [ ] T-076 Implement Fabric-pattern data-wheel + push navigation on open list rows (`hwctl` probe on `kFxDial`/`acceptsHWFocus: "Yes"` + shared C++ list code for all 4 Fabric rules).
+- [ ] T-076 [OWNER] Host-blocked in `MenuOverlay` (Key 61 `hwctl` probe 2026-12-04, `docs/dsp-knowledge/skin-host-behaviour.md`): while `nativeListOverlay` (`MenuOverlay`) is open, MPC OS 3.10.1.12 delivers **0** `setParameter` calls on data-wheel (`b0 64 01`/`7f`) or dial-push (note 111) with `MenuOverlay` `acceptsHWFocus` `"Yes"` OR `"No"` (and `Parameter 3871` centered at `0.5`). Decide: close as host limitation or move to Post-1.0 (would require non-`MenuOverlay` list).
 - [ ] T-077 [DEVICE] Verify `LOAD A/B/C` 5 px overlap (`defs_osc.json:8123`; all 3 `COVER_ALLOWLIST` entries eliminated `1aa91508`).
 - [ ] T-078 Device-test touch swallowing on 104 non-header definitions (`macroCard`, `oscNativeTune`, etc.), then generalize `HEADER_FORMS` check or document exception in `docs/dsp-knowledge/`.
 
