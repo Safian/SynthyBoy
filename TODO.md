@@ -28,7 +28,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 - [ ] T-017 Device check: Q2 SOURCE steps the files on Sample/Granular/Spectral/Multisample (code in, `views_host` covers it); Wavetable/Sub unchanged. Done = verified on Key 61 and XL.
 - [ ] T-018 Pre-rendered `fm_feedback_saw.flac` ships deterministically (`test_own_osc_options` 8/8 PASS on arm64); re-running `gen-content-pack.py` on x86 vs ARM differs because `table_fm_feedback` (`beta=1.9`) chaotic recursion amplifies 1-ULP `math.sin()` differences over 8192 steps.
-- [ ] T-025 Finish `Osc D` / `Sub` type follow-ups (`osc_layout_host`, `views_host`, `mixer_binding_host` all PASS; Key 61 `armv7` `oscd` verified in 16-view sweep): remaining: decide Sub->WT `FRAME` & disabled readouts; resolve `4e-5` preset match diff; check Mod/LFO/Mixer D lists on device.
+- [ ] T-025 Finish `Osc D` / `Sub` type follow-ups (`osc_layout_host`, `views_host`, `mixer_binding_host` all PASS; Key 61 `armv7` `oscd` verified in 16-view sweep; `4e-5` / ~`-88 dB` preset match diff accepted by owner 2026-12-04 — keep unified `int16` Sub wavetable storage): remaining: decide Sub->WT `FRAME` & disabled readouts; check Mod/LFO/Mixer D lists on device.
 - [ ] T-026 Osc screen device follow-ups: compile & check `LOAD SAMPLE`/`LOAD INSTRUMENT` text (now 22), granular centering, `_disabled.png`, square panel look and compact Sub/Noise parity on Key 61; the code review part is done. Done = verified on Key 61, `docs/screens` refreshed.
 
 ## B03 — Env/LFO: code
