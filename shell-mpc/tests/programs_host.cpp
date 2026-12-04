@@ -141,26 +141,24 @@ int main (int argc, char** argv)
             return r.status == synthyboy::LoadStatus::ok || r.status == synthyboy::LoadStatus::newer_version;
         };
 
-        // selecting a program loads the preset and asks for ONE display update
-        bool loaded = true, once = true, current = true, named = true;
+        // selecting a program loads the preset and asks for NO display update (T-219, m-123: the host re-reads its parameters by itself; a refresh request only delayed the name)
+        bool loaded = true, silent = true, current = true, named = true;
         for (int index : { 1, count / 2, count })
         {
             synthyboy::ParamValues values;
             if (! load (index, values)) { std::printf ("      the test could not read preset %d\n", index); loaded = false; continue; }
             const int before = displayUpdates.load();
             select (e, index);
-            // With the overlay attached the host is told on the display thread's trailing edge (effSetProgram sets programNameRefreshDue, f45416652), without it at once: either way exactly one audioMasterUpdateDisplay per program change.
-            for (int waited = 0; waited < 4000 && displayUpdates.load() == before; waited += 20)
-                std::this_thread::sleep_for (std::chrono::milliseconds (20));
-            std::this_thread::sleep_for (std::chrono::milliseconds (1200));   // a second (late) update would land within the trailing edge
-            once = once && displayUpdates.load() == before + 1;
+            // Neither path (overlay attached or not) sends audioMasterUpdateDisplay for a program change; the wait covers the display thread's trailing edge (kPageSwitchSettleMs 800 ms, cap 2500 ms is for page switches).
+            std::this_thread::sleep_for (std::chrono::milliseconds (1200));
+            silent = silent && displayUpdates.load() == before;
             current = current && program (e) == index;
             loaded = loaded && matches (e, values, want[static_cast<size_t> (index - 1)].meta.name.c_str());
             char buf[64] = {}; e->dispatcher (e, effGetProgramName, 0, 0, buf, 0.0f);
             named = named && std::string (buf) == want[static_cast<size_t> (index - 1)].meta.name.substr (0, kVstMaxProgNameLen);
         }
         check (loaded, "effSetProgram loads the values of the preset file");
-        check (once, "effSetProgram calls audioMasterUpdateDisplay exactly once");
+        check (silent, "effSetProgram calls audioMasterUpdateDisplay never (T-219)");
         check (current, "effGetProgram returns the selected program");
         check (named, "effGetProgramName returns the current program's name");
 
