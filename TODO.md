@@ -5,7 +5,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 ## Kiadás-kritikus (első 10)
 
 1. **Keep `shell-mpc/accept.sh` green before every release candidate**: passes end-to-end (`ACCEPT OK`, 2026-12-03, including `stub_host`, TSan, ASan, `views_host`, `mixer_binding_host`, and updated param checks).
-2. **Verify remaining `armv7` Key 61 runtime checks**: `Osc D` (`oscd`) passed the Key 61 16-view sweep; remaining on `armv7`: `Play ENV` one-dot fix (`23a77ac30`), redesigned `Osc` screen follow-ups (`T-026`), and Key 61 `PRESET` double-tap hang check.
+2. **Verify remaining `armv7` Key 61 runtime checks**: `Osc D` (`oscd`) passed the Key 61 16-view sweep and `Play ENV` one-dot fix (`23a77ac30`) verified clean on Key 61 (2026-12-04); remaining on `armv7`: redesigned `Osc` screen follow-ups (`T-026`) and Key 61 `PRESET` double-tap hang check.
 3. **Resolve accidental shared-checkout commits & `7b5a79da` XL load SEGV question**: Owner must keep or revert `program_list.h`/`state.cpp` changes swept into `335abd47b` & `37d41f579`, confirm XL `effSetChunk` SEGV is dead, and verify `mixerDestination56LabelStyle` (`e8a6d1219`, ) loads without freezing on Key 61 and XL.
 4. **Fix overlay curve sleep/wake disappearance & startup lag**: Live curves vanish when MPC dims/sleeps and lag on startup; adding a static fallback or speeding wake plane rebuild on both XL and Key 61 prevents blank-display failures in live use.
 5. **Complete List UI v2 & cross-screen host-popup verification**: Merge the four duplicated list drivers (`NativeListCells`, `choicelist::Session`, `native_play_list.h`, `synthyboy_mpc.cpp` mod picker), verify immediate `pluginSetParameter` apply under open popups on FX/LFO/Env/Filter, check 0th pick/titles/wheel, and verify `SOURCE` & all untested tabs on Key 61 + XL.
@@ -47,12 +47,9 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 ## B09 — skin generators: code
 
-- [ ] T-064 Verify Mod/Osc/LFO native replacements on Key 61 + XL (`lfoModulations` replaced by `ModRowsPage` `kNameW=340`; header keyline/slot borders done `a1fe936b`; `drawNativeDetail` & `oscNoteMask` done; XL `Mod`/`Osc A`/`LFO 1` verified clean 2026-12-04; remaining: Key 61).
-- [ ] T-069 Verify font-height parity on Key 61 + XL captures (73 near-token `font.height` outliers across 12 `skin/*.json` files snapped to `host_font_height` tokens 2026-12-04; XL 9-screen sweep verified clean 2026-12-04; remaining: Key 61).
 - [ ] T-076 Implement Fabric-pattern data-wheel + push navigation on open list rows (`hwctl` probe on `kFxDial`/`acceptsHWFocus: "Yes"` + shared C++ list code for all 4 Fabric rules).
 - [ ] T-077 [DEVICE] Verify `LOAD A/B/C` 5 px overlap (`defs_osc.json:8123`; all 3 `COVER_ALLOWLIST` entries eliminated `1aa91508`).
 - [ ] T-078 Device-test touch swallowing on 104 non-header definitions (`macroCard`, `oscNativeTune`, etc.), then generalize `HEADER_FORMS` check or document exception in `docs/dsp-knowledge/`.
-- [ ] T-079 Verify on XL whether FX, LFO, Env & Filter list rows routed via `pluginSetParameter` apply immediately under an open popup menu (XL `LFO 1 WAVEFORM` `Sine -> Triangle` verified immediate apply & close 2026-12-04; remaining: FX/Env/Filter popups on XL).
 
 ## B10 — docs/tests: code
 
@@ -78,30 +75,28 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 - [ ] T-134 Verify standalone empty oscillator native `LOAD` button on XL/Key 61: picker opens, no spurious write, display updates on load.
 - [ ] T-135 Verify unified `SOURCE` dropdown 3-level popup leaf-only write & Sub/files on device (XL `Play Osc A` & `Osc A..D` unified `SOURCE` box verified clean 2026-12-03).
 - [ ] T-136 Listening comparison on Key 61 for 16-note Spectral chord tail notes under `900` vs `1700 us` start budget (`docs/dsp-knowledge/spectral-start.md:43,60`) and record chosen value.
-- [ ] T-138 Verify two-level `WARP` popup list (`shell-mpc/warp_choice_groups.h`) on `Warp 2`, `Osc B`/`C`, and XL (XL `Osc A` `WARP 1` 2-level `Sync + Shape >` sublevel verified clean 2026-12-04; remaining: `Warp 2` & active `Osc B`/`C`).
 
 ## B14 — Env/LFO: device session
 
 - [ ] T-139 XL check of compact `POINT/X/Y/CURVE` & `SCALE`, concurrent `CYCLE/LOOP LINK` modulation by ear (`4bb84e82`), LFO zoom-button/curve overlap, lists, `TARGETS`, Q-Link.
 - [ ] T-140 Verify LFO tab on hardware (XL `LFO 1` `HOST` in `TIMING` & sub-tabs verified clean 2026-12-03): remaining: Q-Links following selection, Play sync, reload state, `EDIT` active only on `DRAWN`.
-- [ ] T-141 Verify `Env 1` `TARGETS` rows and Back button appear cleanly on Key 61 (`NativeModTargets` / `check_alias_rules`).
+- [ ] T-141 Fix two Key 61 `Env 1` `TARGETS` visual bugs found 2026-12-04 (`NativeModTargets` rows & `BACK` appear, but `"THIS SOURCE MODULATES NOTHING YET"` clips to `"NOTHING Y"` and static `ENVELOPE` grid shows behind targets panel).
 
 ## B15 — Filter: device session
 
 - [ ] T-144 Verify PZ SVF editor on XL (`F1`/`F2` add, drag, delete, Apply/Back, reload, OFF closure).
 - [ ] T-145 Verify Filter tab on hardware (`F1|F2|NOTE|VELO`, Formant/Comb, `OUT`, Q-Links, project reload, curve edit audio, `LEGATO+GLIDE`, `TARGETS -> ADD TARGET`, live x marker).
-- [ ] T-146 Benchmark Filter CPU savings & `svfPairLoopDigitalNeon<true>` (`classic_filters.h:314`) A/B/A on Key 61 + XL (`docs/dsp-knowledge/filters.md:29`, `platform-key61.md`; Key 61 A/B/A recorded `m-086`: `EMS Squelch Bass` `-7.0 pp / -24.7%`; remaining: XL A/B/A).
 
 ## B16 — Master/Voice: device session
 
 - [ ] T-148 Verify Master `KEY` mode muted start, live-vs-sequencer split during playback, and full XL hardware pass.
-- [ ] T-149 Verify `Tuning` sub-tab toggle & touch pass on Key 61 (`Master` & `Voice` verified clean on both XL & Key 61; `docs/screens/{master,voice}.jpg` refreshed).
+- [ ] T-149 Verify `Tuning` sub-tab toggle & touch pass on Key 61 (`Master`, `Voice` & Key 61 `Tuning` layout verified clean 2026-12-04; `docs/screens/{master,voice}.jpg` refreshed; remaining: Key 61 Tuning toggle/touch pass).
 - [ ] T-150 Complete hardware auditioning of the remaining 147 factory presets (`docs/release/preset-todo.md:7`) and apply octave/level sign-offs.
 - [ ] T-152 Measure Output stage single-read gain target (`b8fb6a12`) vs prior cost on Key 61.
 
 ## B17 — Mod: device session
 
-- [ ] T-154 Verify 8 Macro cards fixed banks (`1–4` / `5–8`) & per-card targets navigation on hardware (XL 8 Macro cards verified clean 2026-12-03).
+- [ ] T-154 Verify 8 Macro cards fixed banks (`1–4` / `5–8`) & per-card targets navigation on hardware (XL 8 Macro cards & per-card `CUTOFF` targets nav verified clean 2026-12-03/04; remaining: Key 61 & fixed banks 1–4/5–8).
 - [ ] T-156 Verify shared long-press `TARGETS` & control modulations editor on XL (6+ row paging, `ADD`, `X`, Q-Link, zero stale writes).
 
 ## B18 — Play: device session
