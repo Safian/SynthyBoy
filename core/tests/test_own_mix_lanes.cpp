@@ -42,7 +42,7 @@ TEST (own_lane_mix_in_neon_lanes_is_the_scalar_mix)
     CHECK_EQ (cases, 2000);
 }
 
-/** simd::rampLerp with the lane offsets in a register (CPU-REVIEW-VOICE-MOD.md V2) against the form it replaced (simd::ramp4 per step) and the scalar loop: the same bits for every start, length
+/** simd::rampLerp with the lane offsets in a register (CPU-REVIEW-VOICE-MOD.md (deleted, git show 1f606ba0b^:docs/release/CPU-REVIEW-VOICE-MOD.md) V2) against the form it replaced (simd::ramp4 per step) and the scalar loop: the same bits for every start, length
     and pair of ends (signed zeros, denormals, infinities and NaN among them). */
 TEST (own_ramp_lerp_with_the_offsets_in_a_register_is_the_ramp4_form)
 {

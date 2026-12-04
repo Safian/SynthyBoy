@@ -26,7 +26,7 @@ using namespace synthyboy;
 
 namespace
 {
-// The costs of one instance in hundredths of a percent of a 128 frame block, the Key 61 calibration (docs/perf/fx-budget.md): written out here from the measured table, not read from the engine.
+// The costs of one instance in hundredths of a percent of a 128 frame block, the Key 61 calibration (docs/dsp-knowledge/fx-budget.md; measurements m-005 compressor, m-006 chorus, m-007 phaser, m-040 EQ, m-041 FX filter, m-042 utility): written out here from the measured table, not read from the engine.
 constexpr int kChorus = 601, kPhaser = 428, kCompMultiLimit = 944, kFilterM13 = 650, kUtilityMonoBass = 150, kEqLaw0Mid2 = 298;
 constexpr int kBudgetCenti = 3500; // 35 %: Quality of tier low
 

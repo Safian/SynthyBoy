@@ -1,5 +1,5 @@
-// SynthyBoy - core tests: engine behaviour for every engine in the build (silence, notes, determinism, block independence,
-// pitch, stealing). The expectations that differ between the engines are in sbtest::EngineCase (test_engines.h).
+// SynthyBoy - core tests: engine behaviour (silence, notes, determinism, block independence, pitch, stealing).
+// The expectations of the engine are the numbers of sbtest::EngineCase (test_engines.h).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 

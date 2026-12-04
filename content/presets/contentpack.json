@@ -928,6 +928,11 @@
       "path": "Lead/diphthong_morph_vox.sbpreset",
       "sha256": "3e0496329038dab223c79def41f858294c94b107e71c6229702c0910f97b10f8",
       "size": 54474
+    },
+    {
+      "path": "index.json",
+      "sha256": "06cf747a0a16c7e0b1de8c85bc3960c3def63625408b6de47ea8fdbb6587d78e",
+      "size": 33733
     }
   ]
 }

@@ -13,7 +13,7 @@ using namespace synthyboy::perf;
 
 TEST (perf_pmu)
 {
-    // the events of docs/release/CPU-REVIEW-MEMORY.md:344
+    // the architectural ARM events named in bench/perf/perf_pmu.h
     const std::vector<PmuEventSpec> cache = eventSet (PmuSet::cache);
     CHECK_EQ (cache.size(), static_cast<size_t> (5));
     if (cache.size() == 5)

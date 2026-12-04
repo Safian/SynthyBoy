@@ -177,7 +177,7 @@ TEST (fx_reverb_levels_and_tails_of_the_six_types)
                 pk = i;
         auto at = [&] (double s) { const size_t i = static_cast<size_t> ((0.1 + s) / 0.01); return i < w.size() ? static_cast<double> (w[i]) : -300.0; };
         // our dry burst against the one of the document: the table is shifted by the same amount; and the live engine-vital is 8.3 dB hotter than the absolute numbers of the table
-        // (every type, every setting; measured with tools/own-oracle/fx_oracle.cpp; QUESTIONS.md row 14): the own engine follows the live engine
+        // (every type, every setting; measured on the former engine with tools/own-oracle/fx_oracle.cpp, which is no longer in the tree, and recorded in the deleted QUESTIONS.md row 14: UNSOURCED-PIN, TODO.md T-242): the own engine follows the table with that offset
         const double rel = dryPeak - 11.4 + 8.3;
         const double rt = rt60 (raw, static_cast<size_t> (0.1 * kSr));
         if (verbose())

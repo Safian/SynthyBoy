@@ -556,7 +556,7 @@ TEST (lfo_rate_in_hz_and_in_tempo_divisions)
 TEST (mod_matrix_amount_is_a_fraction_of_the_range_of_the_destination)
 {
     // macro 1 at 100 % routed to master.tune (range -100 .. +100 cents) through slot 5: amount a % moves the pitch by a % of the range = a cents * 2 / 2... : the destination moves by
-    // a/100 of its range in the engine's own scale (PARAMETERS.md, Modulation): for master.tune that is a * 2 cents. -100 .. +100 in steps of 10, tolerance 0.5 cent.
+    // a/100 of its range in the engine's own scale (core/engine-own/matrix/mod_matrix.cpp): for master.tune that is a * 2 cents. -100 .. +100 in steps of 10, tolerance 0.5 cent.
     const auto xs = range (-100.0f, 100.0f, 21);
     const auto m = sweep (cat (pure(), cat (routed (5, "macro1", "master.tune", 0.0f), { { "macro.1", 100.0f } })), "mod05.amount", xs, scriptByName ("single"), [] (const Audio& a, float)
                           { return cents (zcFreq (a.l, at (0.2), at (0.58)) / midiHz (48)); });
@@ -607,7 +607,7 @@ TEST (voice_control_detune_and_pan_per_voice)
 TEST (polyphony_limits_the_number_of_voices)
 {
     // eight notes held, master.polyphony 1 .. 16 (one voice per note, equal levels, different pitches: the powers add): with the voice-count gain n^-alpha of the own engine
-    // (docs/release/VOICE-COUNT-GAIN-SPEC.md, kVoiceCountAlphaDefault = 0.5) the power re one voice is 10 log10 (min (n, 8)^(1 - 2 alpha)): alpha 0 is the plain growth 10 log10 (min (n, 8)) and
+    // (docs/dsp-knowledge/voice-control.md, kVoiceCountAlphaDefault = 0.5) the power re one voice is 10 log10 (min (n, 8)^(1 - 2 alpha)): alpha 0 is the plain growth 10 log10 (min (n, 8)) and
     // proves the limit, the default alpha 0.5 is flat (a chord as loud as a note). Tolerance 1.5 dB for both.
     const auto xs = range (1.0f, 16.0f, 16);
     Rig& r = rig();

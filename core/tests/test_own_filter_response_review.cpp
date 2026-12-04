@@ -1,4 +1,4 @@
-// SynthyBoy - tests of FilterResponse for the findings of the review (docs: core/docs/filter-response-review-answers.md): explicit overrides, the readout of an idle
+// SynthyBoy - tests of FilterResponse for the findings of the review (the answers document of the review is not in the tree): explicit overrides, the readout of an idle
 // engine, stereo, argument validation, the response below the first bin, the level floor, the output offset of MG Dirty, state that must not leak between calls.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later

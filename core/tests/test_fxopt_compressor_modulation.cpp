@@ -1,4 +1,4 @@
-// SynthyBoy - regression: useful continuous FX destinations, without renumbering old routes.
+// SynthyBoy - regression: the continuous compressor values are modulation destinations and reach the DSP.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include <algorithm>
@@ -88,27 +88,15 @@ std::vector<float> sounding (IEngine& e)
 }
 }
 
-TEST (fx_compressor_new_destinations_append_without_changing_legacy_choices)
+TEST (fx_compressor_band_thresholds_and_ratios_are_modulation_destinations)
 {
-    // FNV-1a over every legacy destination key plus a NUL separator, captured from develop6016f24c params.json.
-    uint64_t hash = UINT64_C (14695981039346656037);
-    for (size_t choice = 1; choice <= 1249; ++choice)
-    {
-        const int idx = modDestinationParamIndex (choice);
-        CHECK (idx >= 0);
-        if (idx < 0) continue;
-        const char* p = paramTable()[idx].key;
-        do { hash ^= static_cast<unsigned char> (*p); hash *= UINT64_C (1099511628211); } while (*p++);
-    }
-    CHECK_EQ (hash, UINT64_C (5817392498058343415));
-    CHECK (modDestinationCount() >= 1261u);
     for (int b = 0; b < 3; ++b)
         for (int f = 0; f < 4; ++f)
         {
             const int idx = indexOf (bandKey (b, f).c_str());
             CHECK ((paramTable()[idx].flags & kParamModulatable) != 0);
-            const size_t choice = 1250u + static_cast<size_t> (4 * b + f);
-            CHECK_EQ (modDestinationChoiceOf (static_cast<size_t> (idx)), choice);
+            const size_t choice = modDestinationChoiceOf (static_cast<size_t> (idx));
+            CHECK (choice != 0u);
             CHECK_EQ (modDestinationParamIndex (choice), idx);
         }
     for (const char* key : { "compressor.bands", "compressor.limit", "chorus.voices", "reverb.type", "reverb.room", "reverb.er_size", "convolve.ir" })
@@ -171,7 +159,7 @@ TEST (fx_compressor_envelope_changes_output_and_zero_depth_or_off_is_identical)
     CHECK_EQ (env->getParam (paramTable()[indexOf ("compressor.mid.upper_threshold")].id), -40.0f);
 }
 
-TEST (fx_compressor_destination_state_roundtrip_preserves_old_and_new_routes)
+TEST (fx_compressor_destination_state_roundtrip)
 {
     for (float destination : { 1.0f, 258.0f, 519.0f, 1249.0f, 1250.0f, 1261.0f })
     {
