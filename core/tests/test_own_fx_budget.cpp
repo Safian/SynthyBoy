@@ -381,3 +381,39 @@ TEST (fx_budget_the_over_budget_instances_are_really_bypassed)
     }
     CHECK (!a.empty() && same (a, b));
 }
+
+TEST (fx_budget_reverb_admitted_under_budget_and_exempt_only_when_forced)
+{
+    // Reverb alone (20%) fits inside the 35% tier-low budget.
+    {
+        Stack st (lowQuality (35));
+        set (*st.e, "reverb.on", 1.0f);
+        chord (*st.e);
+        run (*st.e, 50);
+        const FxBudgetStatus s = statusOf (*st.e);
+        CHECK_EQ (s.overModules, 0u);
+    }
+    // After 3 Choruses (18.03%) in Main, Reverb (20%) pushes the chain to 38.03% > 35% and is marked over budget.
+    {
+        Stack st (lowQuality (35));
+        for (int i = 0; i < 3; ++i)
+            setSlot (*st.e, i, tChorus, 100 + 10 * i);
+        set (*st.e, "reverb.on", 1.0f);
+        chord (*st.e);
+        run (*st.e, 50);
+        const FxBudgetStatus s = statusOf (*st.e);
+        CHECK ((s.overModules & kFxReverb) != 0u);
+    }
+    // With reverb.force_enable (FORCE ON), Reverb is exempt from the 35% budget.
+    {
+        Stack st (lowQuality (35));
+        for (int i = 0; i < 3; ++i)
+            setSlot (*st.e, i, tChorus, 100 + 10 * i);
+        set (*st.e, "reverb.on", 1.0f);
+        set (*st.e, "reverb.force_enable", 1.0f);
+        chord (*st.e);
+        run (*st.e, 50);
+        const FxBudgetStatus s = statusOf (*st.e);
+        CHECK ((s.overModules & kFxReverb) == 0u);
+    }
+}

@@ -24,4 +24,4 @@ The 184 sounds are described in [factory sounds](../factory-sounds.md): the cate
 
 ## Sound on each device
 
-A preset is the same file on both devices, but the processing power differs: the MPC XL runs 16 voices, up to 16 unison voices and all effects; the MPC Key 61 runs 8 voices, at most 3 unison voices and skips the reverb, flanger, Hyper/Dimension, Bode and Convolve. The full comparison is in [Quality and devices](../quality-and-devices.md).
+A preset is the same file on both devices, but the processing power differs: the MPC XL runs 16 voices, up to 16 unison voices and all effects; the MPC Key 61 runs 8 voices, at most 3 unison voices and enables all 16 effects within a ~35% FX budget (with Reverb, Flanger, Hyper/Dimension, Bode and Convolve under Gen 1 performance testing). The full comparison is in [Quality and devices](../quality-and-devices.md).

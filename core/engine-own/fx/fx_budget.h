@@ -32,8 +32,8 @@ struct FxBudgetResult
 int fxModuleCostCenti (int module, const float* values) noexcept;
 /** The cost of the effect in pool slot `slot` (0 .. 15), from the plain values of its p keys in `base` (the snapshot of the parameters); 0 for a slot without a type. */
 int fxSlotCostCenti (int slot, const float* base) noexcept;
-/** true for a module that the budget counts but never bypasses: the Reverb (it runs only when the profile or reverb.force_enable asks for it) and the Splitters (bypassing one would take the effects in its bands out of the chain). */
-constexpr bool fxModuleExemptFromBudget (int module) noexcept { return module == 8 || module >= 13; }
+/** true for a module that the budget counts but never bypasses: the Splitters (bypassing one would take the effects in its bands out of the chain), and Reverb when `reverb.force_enable` is active. */
+constexpr bool fxModuleExemptFromBudget (int module, bool reverbForceOn = false) noexcept { return module >= 13 || (module == 8 && reverbForceOn); }
 
 class FxBudget
 {
@@ -42,7 +42,7 @@ public:
         by the order key (the modules of instance 0 by fx.order, the slots by fxiNN.order; on a tie the module first, then the slots by number: the order of FxChain's plan). While the running sum of the costs stays
         within `budgetPct` percent of a block the instance is admitted; from the first one that does not fit, every later one is over budget. `budgetPct` <= 0: nothing is over. Exempt modules
         (fxModuleExemptFromBudget) are counted and always admitted. Reads `base` only (no modulation): the result changes only when the effect configuration does. */
-    static FxBudgetResult evaluate (const float* base, uint32_t fxMask, int budgetPct) noexcept;
+    static FxBudgetResult evaluate (const float* base, uint32_t fxMask, int budgetPct, bool reverbForceOn = false) noexcept;
 };
 } // namespace own
 } // namespace synthyboy

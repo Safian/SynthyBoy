@@ -555,7 +555,7 @@ TEST (engine_quality_defaults)
     CHECK (low.interpolation == Interpolation::linear && medium.interpolation == Interpolation::linear
            && high.interpolation == Interpolation::spectral);
     CHECK (high.fxMask == kFxAll && medium.fxMask == kFxAll);
-    CHECK ((low.fxMask & kFxReverb) == 0 && (low.fxMask & kFxFlanger) == 0 && (low.fxMask & kFxDelay) != 0);
+    CHECK (low.fxMask == kFxAll && low.fxBudgetPct == kFxBudgetLowPct);
 
     FOR_EACH_ENGINE (c)
     {

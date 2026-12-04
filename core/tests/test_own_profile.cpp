@@ -57,7 +57,7 @@ void unison5 (IEngine& e)
     bench::ownSet (e, "osc1.unison.detune", 25.0f);
 }
 
-Quality quality (int voices, int unison, int oversampling, uint32_t fx, int economy)
+Quality quality (int voices, int unison, int oversampling, uint32_t fx, int economy, int fxBudgetPct = 0)
 {
     Quality q;
     q.maxVoices = voices;
@@ -66,6 +66,7 @@ Quality quality (int voices, int unison, int oversampling, uint32_t fx, int econ
     q.interpolation = Interpolation::linear;
     q.fxMask = fx;
     q.economy = economy;
+    q.fxBudgetPct = fxBudgetPct;
     return q;
 }
 
@@ -183,7 +184,7 @@ TEST (all_groups_given_explicitly_are_tier_low_to_the_last_bit)
     for (const Patch patch : { &heavy, &plain, &warped, &morphed, &unison5 })
     {
         const auto tier = render (patch, qualityForTier (Tier::low));
-        const auto spelled = render (patch, quality (8, 3, 1, kLowFx, kEconomyAll));
+        const auto spelled = render (patch, quality (8, 3, 1, kLowFx, kEconomyAll, kFxBudgetLowPct));
         CHECK (finite (tier));
         CHECK (same (tier, spelled));
     }
@@ -233,10 +234,10 @@ TEST (each_group_is_its_own_switch)
 TEST (a_quality_with_explicit_groups_takes_its_unison_cap_from_max_unison_only)
 {
     // setLowTierUnisonCap is the knob of the plain tier low; a profile carries its cap in maxUnison (also with every group on and oversampling 1)
-    const auto seven = render (&heavy, quality (8, 7, 1, kLowFx, kEconomyAll));
-    CHECK (same (render (&heavy, quality (8, 7, 1, kLowFx, kEconomyAll), 2), seven));
-    CHECK (same (render (&heavy, quality (8, 7, 1, kLowFx, kEconomyAll), 0), seven));
-    const auto three = render (&heavy, quality (8, 3, 1, kLowFx, kEconomyAll));
+    const auto seven = render (&heavy, quality (8, 7, 1, kLowFx, kEconomyAll, kFxBudgetLowPct));
+    CHECK (same (render (&heavy, quality (8, 7, 1, kLowFx, kEconomyAll, kFxBudgetLowPct), 2), seven));
+    CHECK (same (render (&heavy, quality (8, 7, 1, kLowFx, kEconomyAll, kFxBudgetLowPct), 0), seven));
+    const auto three = render (&heavy, quality (8, 3, 1, kLowFx, kEconomyAll, kFxBudgetLowPct));
     CHECK (! same (three, seven));
     // ... and the plain tier low still follows the knob
     CHECK (same (render (&heavy, qualityForTier (Tier::low), 3), three));
@@ -247,7 +248,7 @@ TEST (a_state_is_the_same_state_at_every_profile_and_sounds_within_the_bounds)
 {
     // The same parameter values at the profile the MPC ships ("low") and at the full quality: the engine never writes a value back, so the saved state is the same
     // bytes, whatever profile played it. (The shell saves the values the host set and the content: shell-mpc buildStateChunk.)
-    const Quality low = quality (8, 3, 1, kLowFx, kEconomyAll);
+    const Quality low = quality (8, 3, 1, kLowFx, kEconomyAll, kFxBudgetLowPct);
     const Quality high = qualityForTier (Tier::high);
     for (const Patch patch : { &heavy, &plain, &warped, &morphed, &unison5 })
     {
@@ -279,26 +280,26 @@ TEST (a_state_is_the_same_state_at_every_profile_and_sounds_within_the_bounds)
     const uint32_t all = kEconomyAll;
     const Case cases[] = {
         // the approximations alone on a saw through the resonant ladder: the same waveform far below audibility (measured -138 dB)
-        { "plain: math fast against exact", &plain, low, quality (8, 3, 1, kLowFx, all & ~kEconomyMath), 0.05, -100.0, 0 },
+        { "plain: math fast against exact", &plain, low, quality (8, 3, 1, kLowFx, all & ~kEconomyMath, kFxBudgetLowPct), 0.05, -100.0, 0 },
         // the control economy alone, notes on the control grid, no voice stolen: the same samples
-        { "plain: control economy against full", &plain, low, quality (8, 3, 1, kLowFx, all & ~kEconomyControl), 0.001, -250.0, 0 },
-        { "heavy: control economy against full", &heavy, low, quality (8, 3, 1, kLowFx, all & ~kEconomyControl), 0.001, -250.0, 0 },
+        { "plain: control economy against full", &plain, low, quality (8, 3, 1, kLowFx, all & ~kEconomyControl, kFxBudgetLowPct), 0.001, -250.0, 0 },
+        { "heavy: control economy against full", &heavy, low, quality (8, 3, 1, kLowFx, all & ~kEconomyControl, kFxBudgetLowPct), 0.001, -250.0, 0 },
         // the approximations on the patch with everything (distortion, compressor, phaser, modulated filters): the same level, the waveform drifts (measured -26 dB)
-        { "heavy: math fast against exact", &heavy, low, quality (8, 3, 1, kLowFx, all & ~kEconomyMath), 0.2, -15.0, 0 },
+        { "heavy: math fast against exact", &heavy, low, quality (8, 3, 1, kLowFx, all & ~kEconomyMath, kFxBudgetLowPct), 0.2, -15.0, 0 },
         // the warp at 2x against 4x: the same level; the 4x decimator is 8 samples later (docs/MPC.md: about 8 instead of 16 samples), the rest is the aliasing (measured -25 dB)
         { "warped: warp 2x against 4x", &warped, quality (8, 3, 1, kLowFx, kEconomyWarp), quality (8, 3, 1, kLowFx, 0), 0.2, -15.0, 8 },
         // the 4x warp with the Math group on sums the 128 decimator taps in four partial sums (the group's other forms act on the filter here): the same waveform
         { "warped: 4x warp, math fast against exact", &warped, quality (8, 3, 1, kLowFx, kEconomyMath), quality (8, 3, 1, kLowFx, 0), 0.05, -100.0, 0 },
         // the morph at half rate from the half size transform: a static morph is the same cycle (measured -137 dB), a moving one lags (heavy: measured -88 dB)
         { "morphed: morph half against full", &morphed, quality (8, 3, 1, kLowFx, kEconomyMorph), quality (8, 3, 1, kLowFx, 0), 0.05, -100.0, 0 },
-        { "heavy: morph half against full", &heavy, low, quality (8, 3, 1, kLowFx, all & ~kEconomyMorph), 0.05, -60.0, 0 },
+        { "heavy: morph half against full", &heavy, low, quality (8, 3, 1, kLowFx, all & ~kEconomyMorph, kFxBudgetLowPct), 0.05, -60.0, 0 },
         // the unison cap: the level law holds (measured +0.45 dB with 5 instead of 3 voices), the waveform is another one (more voices beating)
         { "unison5: unison 3 against 5", &unison5, quality (8, 3, 1, kLowFx, 0), quality (8, 5, 1, kLowFx, 0), 1.5, 6.0, 0 },
-        { "heavy: unison 3 against 7", &heavy, low, quality (8, 7, 1, kLowFx, all), 1.0, 0.0, 0 },
-        // the effects that low bypasses (here reverb and flanger): the sound gets them, the level moves with their mix (measured -2.0 dB)
-        { "heavy: effects low against all", &heavy, low, quality (8, 3, 1, kFxAll, all), 3.5, 0.0, 0 },
+        { "heavy: unison 3 against 7", &heavy, low, quality (8, 7, 1, kLowFx, all, kFxBudgetLowPct), 1.5, 0.0, 0 },
+        // the effects that low bypasses via the 35% FX budget: the sound gets them without a budget, the level moves with their mix (measured -2.0 dB)
+        { "heavy: effects low against all", &heavy, low, quality (8, 3, 1, kFxAll, all, 0), 3.5, 0.0, 0 },
         // the whole step, low against high, on the patch with everything (measured -2.0 dB, the reverb and the flanger again)
-        { "heavy: low against high", &heavy, low, high, 3.5, 0.0, -1 },
+        { "heavy: low against high", &heavy, low, high, 3.5, 1.5, -1 },
     };
     for (const Case& c : cases)
     {

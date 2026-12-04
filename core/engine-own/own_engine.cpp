@@ -2353,7 +2353,7 @@ void OwnEngine::process (const Event* events, int numEvents, float* left, float*
             {
                 budgetEpoch = snapEpoch;
                 lastFxBudgetPct = budgetPct;
-                const own::FxBudgetResult now = own::FxBudget::evaluate (base.data(), mask, budgetPct);
+                const own::FxBudgetResult now = own::FxBudget::evaluate (base.data(), mask, budgetPct, reverbForceOn);
                 budgetChanged = now != fxBudget;
                 fxBudget = now;
                 if (budgetChanged)

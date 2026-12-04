@@ -144,10 +144,10 @@ constexpr Quality qualityForTier (Tier tier) noexcept
 {
     switch (tier)
     {
-        // low: the heavy effects (reverb, flanger, and of state version 3 Hyper / Dimension, Bode, Convolve) are bypassed
+        // low: all 16 FX are enabled under the 35% FX CPU budget (reverb.force_enable bypasses the budget)
         case Tier::low:
         {
-            Quality q { 8, 4, 1, Interpolation::linear, kFxAll & ~(kFxReverb | kFxFlanger | kFxHyperDim | kFxBode | kFxConvolve) };
+            Quality q { 8, 4, 1, Interpolation::linear, kFxAll };
             q.fxBudgetPct = kFxBudgetLowPct;
             return q;
         }

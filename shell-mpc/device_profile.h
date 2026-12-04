@@ -161,7 +161,7 @@ inline std::string describeProfile (const Profile& p)
     t += (p.economy & synthyboy::kEconomyMath) != 0 ? ",math=fast" : ",math=exact";
     t += (p.economy & synthyboy::kEconomyControl) != 0 ? ",control=economy" : ",control=full";
     t += p.stagger ? ",start=stagger" : ",start=off";
-    t += p.fxMask == synthyboy::kFxAll ? ",fx=all" : ",fx=low";
+    t += (p.fxMask == synthyboy::kFxAll && p.fxBudgetPct == 0) ? ",fx=all" : ",fx=low";
     t += p.samples == 0 ? ",samples=low" : (p.samples == 1 ? ",samples=medium" : ",samples=high");
     if (p.startBudgetUs != 0)
         t += ",startbudget=" + std::to_string (p.startBudgetUs);

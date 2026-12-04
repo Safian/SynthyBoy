@@ -129,7 +129,7 @@ int fxSlotCostCenti (int slot, const float* base) noexcept
     });
 }
 
-FxBudgetResult FxBudget::evaluate (const float* base, uint32_t fxMask, int budgetPct) noexcept
+FxBudgetResult FxBudget::evaluate (const float* base, uint32_t fxMask, int budgetPct, bool reverbForceOn) noexcept
 {
     const FxIndex& f = fxIndex();
     FxBudgetResult out;
@@ -207,7 +207,7 @@ FxBudgetResult FxBudget::evaluate (const float* base, uint32_t fxMask, int budge
     {
         const Item& it = items[i];
         out.requestedCenti += it.cost;
-        if (budget > 0 && !fxModuleExemptFromBudget (it.module) && (closed || out.admittedCenti + it.cost > budget))
+        if (budget > 0 && !fxModuleExemptFromBudget (it.module, reverbForceOn) && (closed || out.admittedCenti + it.cost > budget))
         {
             closed = true;
             if (it.pool != 0)
