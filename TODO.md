@@ -7,7 +7,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 1. **Keep `shell-mpc/accept.sh` green before every release candidate**: passes end-to-end (`ACCEPT OK`, 2026-12-04, including `stub_host`, TSan, ASan, `views_host`, `mixer_binding_host`, and updated param checks).
 2. **Verify remaining `armv7` Key 61 runtime checks**: `Osc D` (`oscd`) passed the Key 61 16-view sweep and `Play ENV` one-dot fix (`23a77ac30`) verified clean on Key 61 (2026-12-04); remaining on `armv7`: redesigned `Osc` screen follow-ups (`T-026`) and Key 61 `PRESET` double-tap hang check.
 3. **Resolve accidental shared-checkout commits & `7b5a79da` XL load SEGV question**: Owner must keep or revert `program_list.h`/`state.cpp` changes swept into `335abd47b` & `37d41f579`, confirm XL `effSetChunk` SEGV is dead, and verify `mixerDestination56LabelStyle` (`e8a6d1219`, ) loads without freezing on Key 61 and XL.
-4. **Fix overlay curve sleep/wake disappearance & startup lag**: Live curves vanish when MPC dims/sleeps and lag on startup; adding a static fallback or speeding wake plane rebuild on both XL and Key 61 prevents blank-display failures in live use.
+4. **Overlay curve sleep/wake disappearance & startup lag**: `T-125` closed with real standby wake verified on BOTH MPC XL (`160 ms` tap-to-plane46, `m-093`) and Key 61 (`50 ms` backlight wake + intact overlay, `m-095`).
 5. **Complete List UI v2 & cross-screen host-popup verification**: Merge the four duplicated list drivers (`NativeListCells`, `choicelist::Session`, `native_play_list.h`, `synthyboy_mpc.cpp` mod picker); `T-079` immediate apply & `Mod -> SELECT TARGET` empty-rows fix (`42b4c877`) verified on device; remaining: 0th pick/titles/wheel (`T-076`, `T-200`, `T-206`).
 6. **Build official RC zips (`armv7` + `aarch64`), SHA-256 checksums, & clean ZIP installs**: Official `--release` RC zips rebuilt at `373ae751` (`.hw-local/mpc-builds/rc-release-373ae751/`, incl. `T-141`, `T-131`, and `42b4c877` `Mod -> SELECT TARGET` fix), SHA-256, `tested.json`, and clean ZIP installs verified on both Key 61 and XL (`T-171` & `T-195` closed, `m-091`); remaining: host-UI error indication if overlay fails.
 7. **Apply `-ffp-contract=off` on audio targets & resolve Key 61 preset/CPU outliers**: Eliminate scalar-vs-NEON FMA drift on AArch64 (`7fadf7906`), close Key 61 vs offline preset level errors, finish the remaining 147 preset auditions, and run multi-track Key 61 CPU/RAM soak.
@@ -40,10 +40,6 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 - [ ] T-092 Complete pre-public-snapshot release audit (`README.md`/`THIRD_PARTY.md`/`docs/usermanual/` clean `ee35c2e6`, `CONTRIBUTING.md` + `.github/workflows/ci.yml` added `c8e43cd7`, `docs/NAMING.md` exists, font deduplicated to single `shell-mpc/overlay/fonts/TitilliumWeb-SemiBold.ttf` + `OFL.txt` `620b4685`, `THIRD_PARTY.md` `A19` verified, `docs/PARAMETERS.md` & `REPORT-APPLY.md` removed & `schema/` merged into `schemas/`, virgin export script `scripts/export-public-repo.py` added & verified `--dry-run` 2026-12-04: 2314 kept, 29 dev-clutter files excluded): remaining: run export into fresh virgin public repo and set `main` branch protection.
 - [ ] T-093 Post-release tasks on owner go-ahead: catalog listing with release shot & tag, Open MPC PR, community post (checklist C3–C8).
-
-## B11 — host/device: code
-
-- [ ] T-125 [DEVICE] Benchmark & test sleep/wake plane recovery on XL + Key 61 (`measurements.csv`, `mpc-display.md`; fast wake plane/FB re-acquire merged `96fc89d6`, `display_host: OK`; XL real ~44-min standby timed wake verified `m-093`: backlight 3->29 at 70 ms, `plane[46]` active at 160 ms / +90 ms, `display_plane_losses=0`; remaining: Key 61 timed `wake_ms`).
 
 ## B12 — FX: device session
 
@@ -79,7 +75,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 - [ ] T-158 Verify Play `SMOOTH` toggle & time dial (`a42bb96e4`, `skin/defs_play.json:2981`) on MPC (XL ON blue <-> OFF grey toggle verified 2026-12-04; remaining: OFF write protection, LFO switch & preset recall).
 - [ ] T-159 Run Play Phase 2 hardware acceptance on Key 61 (+ XL on approval): full `(1)-(7)` matrix covering final `Play Osc Select`, `ROUTE`, 40/56 px hitboxes, `HZ|BPM|KEY`, `SMOOTH`, `SOURCE` truncation, Q-frame/marker, and XL screenshot update.
-- [ ] T-163 Verify Play `ENV` & `LFO/RND` module selectors (`nativeListOverlay`), `LFO 10 -> RND 4 -> LFO 10`, `HZ/BPM/KEY` Q10, open-menu preset change & OFF navigation (XL `Env 1 -> Env 2` & `LFO 1 -> RND 4` verified clean 2026-12-04; remaining: `RND 4 -> LFO 10`, Q10, open-menu preset change, OFF nav & Key 61).
+- [ ] T-163 Verify Play `ENV` & `LFO/RND` module selectors (`nativeListOverlay`), `LFO 10 -> RND 4 -> LFO 10`, `HZ/BPM/KEY` Q10, open-menu preset change & OFF navigation (2026-12-04 verified clean on BOTH XL [`Env 1 -> Env 2`, `LFO 1 -> RND 4 -> LFO 10`] and Key 61 [`Env 1 -> Env 2`]; remaining: Q10, open-menu preset change & OFF nav).
 
 ## B22 — host/device: device session
 
