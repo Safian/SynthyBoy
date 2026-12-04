@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+#include <functional>
 #include <algorithm>
 #include <array>
 #include <cctype>
@@ -237,8 +238,28 @@ struct PluginInstance
         noProgramName = on ? name : std::string();
     }
     // The program name the host reads never carries a "modified" mark (removed by design; docs/dsp-knowledge/skin-host-behaviour.md, the program-change path). The host drops its own "*" when it is told to read the program name again
-    // (audioMasterUpdateDisplay): programNameRefreshDue is set by a chunk restore, and the display thread tells the host once.
+    // (audioMasterUpdateDisplay): programNameRefreshDue is set by a chunk restore (and the edges of a native list), and the display thread tells the host once. effSetProgram does not set it: the host
+    // reads the whole parameter set and the program name again by itself after it (m-121, m-122), see the program epoch below.
     std::atomic<bool> programNameRefreshDue { false };
+
+    // The program epoch (T-219): from effSetProgram's load until the overlay has bound the Q group of the new state and the display thread has polled everything that binding published, every request for the
+    // host metadata refresh (audioMasterUpdateDisplay) that the display thread raises is the load's own effect, and the host re-reads all of it by itself after effSetProgram: such a request is discarded
+    // (requestProxyNames, log "refreshSuppressed"). programLoadGen is raised by the load (QBindingRestore with programLoad, after the Q binding went unready and before the group is cleared), programLoadClosedGen by the
+    // display thread (programEpochPoll) or by a chunk restore, whose refresh stays. Open = closed < gen. Nothing is raised or waited for by time.
+    std::atomic<uint64_t> programLoadGen { 0 }, programLoadClosedGen { 0 };
+    std::atomic<long long> programReturnMs { -1 };   // steadyMs() at the end of the latest effSetProgram (developer log only)
+    uint64_t programEpochReadyGen = 0;               // display thread only: the epoch whose Q binding was seen ready at the end of the previous tick
+    uint64_t programLoadDroppedGen = 0;              // display thread only: the epoch whose pending requests were dropped
+    /** The slot whose instance the overlay shows (the test replaces it: there is no overlay thread in a host test). */
+    std::function<int()> overlayShownSlot = [] { return synthyboy_mpc::overlay::Service::instance().shownSlot(); };
+    bool programEpochOpen() const noexcept { return programLoadClosedGen.load (std::memory_order_acquire) < programLoadGen.load (std::memory_order_acquire); }
+    void programEpochClose() noexcept
+    {
+        const uint64_t gen = programLoadGen.load (std::memory_order_acquire);
+        uint64_t closed = programLoadClosedGen.load (std::memory_order_relaxed);
+        while (closed < gen && ! programLoadClosedGen.compare_exchange_weak (closed, gen, std::memory_order_release, std::memory_order_relaxed))
+        {}
+    }
 
     // Chunk buffers: owned by the plugin instance, reused across effGetChunk calls. The host reads the chunk AFTER the call returned, and may ask from two threads (an autosave worker and the UI): every call fills
     // the next of kChunkBuffers buffers under chunkMutex, so the pointer one call returned stays valid while the next three calls are made (review F13). Never touched by the audio thread.
@@ -1364,7 +1385,8 @@ struct PluginInstance
     }
 
     // ---- the names of the macros: the Macros page posts a rename, the display thread puts it into the content (under `contentMutex`, the engine does not need it), publishes the overlay's
-    // copy and tells the host the names of the Q proxies changed (audioMasterUpdateDisplay). A load of a program, preset or chunk that brings other names sets macroNamesDue in applyState: the host is told too.
+    // copy and tells the host the names of the Q proxies changed (audioMasterUpdateDisplay). A load of a chunk (or any load that is not an effSetProgram) that brings other names sets macroNamesDue in applyState: the host is told too.
+    // After effSetProgram the request is discarded (program epoch): the host reads the names again by itself.
     synthyboy_mpc::MacroNameQueue macroNameQueue;
     std::atomic<bool> macroNamesDue { false };
     void macroNamePoll()
@@ -1395,7 +1417,7 @@ struct PluginInstance
             }
         }
         if (macroNamesDue.exchange (false, std::memory_order_acq_rel))
-            requestProxyNames();
+            requestProxyNames (kReasonMacroNames);
     }
     void contentPoll()
     {
@@ -1767,9 +1789,11 @@ struct PluginInstance
 
     struct QBindingRestore
     {
-        explicit QBindingRestore (PluginInstance& instance) noexcept : inst (instance)
+        explicit QBindingRestore (PluginInstance& instance, bool programLoad = false) noexcept : inst (instance)
         {
             inst.qBindingState.fetch_add (kQRevisionStep + 1, std::memory_order_acq_rel);
+            if (programLoad)
+                inst.programLoadGen.fetch_add (1, std::memory_order_acq_rel);   // before the group is cleared: the request its republish raises is this load's
             inst.qBank.setGroup (nullptr, 0);
         }
 
@@ -1798,8 +1822,8 @@ struct PluginInstance
     std::atomic<bool> nativeMixerActive { false };   // the native Mixer strips are on screen
     int nativeVoiceDisplayedRow = -1;   // display thread only
     static constexpr long long kNativePaintWindowMs = 150;
-    /** A Q group change (a page or sub-tab switch) lets the host paint the new page before the plugin-wide metadata re-read (audioMasterUpdateDisplay: the host asks the name, label, display and
-        properties of every one of the ~3700 parameters on its main thread). Upper bound of the Key 61 paint of Master/Voice: 435-467 ms (docs/dsp-knowledge/mpc-display.md). */
+    /** A Q group change by the user (a page or sub-tab switch) lets the host paint the new page before the plugin-wide metadata re-read (audioMasterUpdateDisplay: the host asks the name, label, display and
+        properties of every one of its parameters on its main thread). Upper bound of the Key 61 paint of Master/Voice: 435-467 ms (docs/dsp-knowledge/mpc-display.md). A program change does not use this wait: it asks for no refresh at all. */
     static constexpr long long kPageSwitchSettleMs = 2500;
     bool pageSwitchNamesPending = false;
     bool nativeNamesAwaitingPaint = false;
@@ -3251,8 +3275,8 @@ struct PluginInstance
             return;
         if (programNameRefreshDue.exchange (false, std::memory_order_acq_rel))
         {
-            requestProxyNames();   // the same notification refreshes the restored program name and Q labels
-            pageSwitchNamesPending = true;
+            if (requestProxyNames (kReasonProgramName))   // the same notification refreshes the restored program name and Q labels
+                pageSwitchNamesPending = true;
         }
         const VstInt32 base = qBase();
         const bool switchedFxCard = std::exchange (fxCardChangedThisPoll, false);
@@ -3266,38 +3290,94 @@ struct PluginInstance
                     [&] {
                         if (switchedFxCard)
                             fxQNamesDue = true;
-                        else
-                        {
-                            requestProxyNames ();
+                        else if (requestProxyNames (kReasonQGroup))
                             pageSwitchNamesPending = true;
-                        }
                     });
         flushProxyNames (e, steadyMs());
+        programEpochPoll();
     }
-    /** The group changed: the names, units and value texts of the Q proxies are other now. The host keeps what it read for good unless it is told (measured on the Key 61, docs/dsp-knowledge/skin-host-behaviour.md, the program-change path):
-        audioMasterUpdateDisplay makes it read them again, audioMasterIOChanged does not. */
-    void qNotifyGroup (AEffect* e)
+    /** The first feature of the display tick: a program change drops the refresh request that was still waiting (a page switch up to the settle wait earlier): the host re-reads everything after
+        effSetProgram, so sending it would only start a second read (T-260). Only the display thread's own pending state; programNameRefreshDue / macroNamesDue are consumed (and discarded) by the polls while the epoch is open. */
+    void programEpochBegin() noexcept
+    {
+        const uint64_t gen = programLoadGen.load (std::memory_order_acquire);
+        if (gen == programLoadDroppedGen)
+            return;
+        programLoadDroppedGen = gen;
+        if (proxyNamesRequestedAt >= 0)
+            MPCKIT_LOG ("perf", info, "refreshSuppressed reason=%s pending", reasonNames (proxyReasons).c_str());
+        proxyNamesRequestedAt = -1;
+        proxyReasons = 0;
+        pageSwitchNamesPending = false;
+        nativeNamesAwaitingPaint = false;
+        fxQNamesDue = false;
+    }
+    /** The end of the display tick (after every poll that raises a request): the program epoch ends when the overlay has bound the Q group of the loaded state and one whole tick after it
+        has seen that, because the polls before qPoll of this tick may have run before the overlay published what it bound. An instance the overlay does not show (another slot, nothing on screen, no overlay)
+        is not rebound by it, and the host's re-read follows effSetProgram whether it is shown or not: its epoch ends like the no-overlay case, so a request raised when it is selected later reaches the host (T-261). */
+    void programEpochPoll() noexcept
+    {
+        const uint64_t gen = programLoadGen.load (std::memory_order_acquire);
+        if (programLoadClosedGen.load (std::memory_order_acquire) >= gen)
+            return;
+        const int slot = overlaySlot.load (std::memory_order_relaxed);
+        if (slot >= 0 && overlayShownSlot() == slot && ! qBindingsReady())
+        {
+            programEpochReadyGen = 0;
+            return;
+        }
+        if (programEpochReadyGen == gen)
+            programEpochClose();
+        else
+            programEpochReadyGen = gen;
+    }
+    /** The names, units and value texts of the Q proxies or native controls are other now (a page or sub-tab switch, a Q group change by the user, a macro rename, a chunk restore). The host keeps what it read for good unless it is told
+        (docs/dsp-knowledge/skin-host-behaviour.md): audioMasterUpdateDisplay makes it read them again, audioMasterIOChanged does not. The one place that calls it. A program change (effSetProgram) never gets here: the host
+        re-reads everything after it by itself and a second read only delays the name (m-121, m-122). */
+    void qNotifyGroup (AEffect* e, [[maybe_unused]] int reasons)
     {
         const long long t0 = steadyMs();
         audioMaster (e, audioMasterUpdateDisplay, 0, 0, nullptr, 0.0f);
-        const long long dt = steadyMs() - t0;
-        MPCKIT_LOG ("perf", info, "audioMasterUpdateDisplay dt=%lldms", dt);
+        [[maybe_unused]] const long long dt = steadyMs() - t0;
+        [[maybe_unused]] const long long progAt = programReturnMs.load (std::memory_order_relaxed);
+        MPCKIT_LOG ("perf", info, "audioMasterUpdateDisplay reason=%s sinceProgram=%lldms dt=%lldms", reasonNames (reasons).c_str(), progAt >= 0 ? t0 - progAt : -1LL, dt);
     }
+
+    static constexpr int kReasonProgramName = 1, kReasonMacroNames = 2, kReasonQGroup = 4, kReasonNativeControl = 8;
+    static std::string reasonNames (int reasons)
+    {
+        static const char* const names[4] = { "programName", "macroNames", "qGroup", "nativeControl" };
+        std::string out;
+        for (int b = 0; b < 4; ++b)
+            if (reasons & (1 << b))
+                out += (out.empty() ? "" : "+") + std::string (names[b]);
+        return out;
+    }
+    int proxyReasons = 0;   // display thread only: the reasons of the pending refresh (developer log)
 
     // Allow one primary-frame update before asking the MPC to rebuild parameter menus,
     // and coalesce rapid page/control bursts onto the trailing-edge settle window.
     void requestNativeControlNames()
     {
-        requestProxyNames();
+        if (! requestProxyNames (kReasonNativeControl))
+            return;
         nativeNamesAwaitingPaint = true;
         pageSwitchNamesPending = true;
     }
 
-    void requestProxyNames ()
+    /** False = discarded: the load of an effSetProgram raised it (program epoch), and the host reads the same after it by itself. */
+    bool requestProxyNames (int reason)
     {
+        if (programEpochOpen())
+        {
+            MPCKIT_LOG ("perf", info, "refreshSuppressed reason=%s", reasonNames (reason).c_str());
+            return false;
+        }
+        proxyReasons |= reason;
         proxyNamesLastAt = steadyMs();
         if (proxyNamesRequestedAt < 0)
             proxyNamesRequestedAt = proxyNamesLastAt;
+        return true;
     }
 
     void flushProxyNames (AEffect* e, long long nowMs)
@@ -3311,13 +3391,14 @@ struct PluginInstance
             || (nowMs < nativePagePaintUntil && nowMs - proxyNamesRequestedAt < maxWaitMs))
             return;
         // Trailing edge: every further page switch of a rapid burst moves the deadline, so the host-wide metadata refresh
-        // (audioMasterUpdateDisplay, it stalls the host main thread) runs once after the taps stop, at most kPageSwitchMaxMs after the first.
+        // (audioMasterUpdateDisplay, it stalls the host main thread) runs once after the taps stop, at most kPageSwitchMaxMs after the first. A program change does not get here (program epoch).
         if (pageSwitchNamesPending && nowMs - proxyNamesLastAt < kPageSwitchSettleMs && nowMs - proxyNamesRequestedAt < kPageSwitchMaxMs)
             return;
         pageSwitchNamesPending = false;
         nativeNamesAwaitingPaint = false;
         proxyNamesRequestedAt = -1;
-        qNotifyGroup (e);
+        const int reasons = std::exchange (proxyReasons, 0);
+        qNotifyGroup (e, reasons);
     }
 
     static constexpr VstInt32 playBase() noexcept { return overlayParamIndex() + 1; }   // "Play Osc"; "Play Env" and "Play LFO" follow, then the proxies
@@ -3582,6 +3663,7 @@ struct PluginInstance
 #endif
         bool readoutPublished = false;
         display.add ("overlay report", [&] { overlayPoll (e, PluginInstance::overlayParamIndex()); });   // "Overlay Instance": the first parameter of the overlay block (after the LFO cursors and the pad pressure parameters)
+        display.add ("program epoch", [&] { programEpochBegin(); });                                         // first: drops what a program change makes redundant before any poll raises a request
         display.add ("Play proxies", [&] { playPoll (e, PluginInstance::playBase()); });                     // the Play page: the selectors and the proxies after it
         display.add ("choice list", [&] { choiceListPoll (e); });                                              // the native choice lists (native_choice_list.h): before the report of the cells it fills
         display.add ("Native UI", [&] { nativeUiPoll (e); });
@@ -4076,7 +4158,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
         if (prog == 0)
         {
             // Program 0: Init (default values, empty content)
-            const PluginInstance::QBindingRestore qBindingRestore (*inst);
+            const PluginInstance::QBindingRestore qBindingRestore (*inst, true);
             applyState (inst, synthyboy::ParamValues::defaults (), synthyboy::StateContent {});
             tReadNs = tLoadNs = tApplyNs = synthyboy_mpc::StartupTimes::nowNs();
             inst->outputLimiter.store (synthyboy_mpc::kOutputLimiterDefaultOn, std::memory_order_relaxed);   // the default sound: no limiter
@@ -4102,7 +4184,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                 return 1; // load failed
             tLoadNs = synthyboy_mpc::StartupTimes::nowNs();
 
-            const PluginInstance::QBindingRestore qBindingRestore (*inst);
+            const PluginInstance::QBindingRestore qBindingRestore (*inst, true);
             applyState (inst, values, std::move(content));
             tApplyNs = synthyboy_mpc::StartupTimes::nowNs();
             // the preset says whether its sound needs the output limiter (the member "outputLimiter"; without it the default: off). The project's chunk then carries it.
@@ -4122,24 +4204,16 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
         inst->preparePlayPresentation();
         inst->currentProgram.store (prog, std::memory_order_relaxed);
         inst->setNoProgram (false, std::string());
-        // Defer host metadata refresh onto the display thread's trailing-edge queue so rapid preset stepping does not stall the host main thread on every step.
-        const bool overlayAttached = inst->overlaySlot.load (std::memory_order_relaxed) >= 0;
-        if (overlayAttached)
-            inst->programNameRefreshDue.store (true, std::memory_order_release);
-        else
-        {
-            inst->macroNamesDue.store (false, std::memory_order_relaxed);
-            if (inst->audioMaster)
-                inst->audioMaster (e, audioMasterUpdateDisplay, 0, 0, nullptr, 0.0f);
-        }
+        // No audioMasterUpdateDisplay, deferred or not: the host re-reads every parameter and the program name by itself after effSetProgram (m-121, m-122), and a second read of ours
+        // only delays the new name. What the load raises for the display thread is discarded there (program epoch, requestProxyNames).
         const long long tEndNs = synthyboy_mpc::StartupTimes::nowNs();
-        MPCKIT_LOG ("perf", info, "effSetProgram prog=%d read=%.2fms parse=%.2fms apply=%.2fms total=%.2fms deferred=%d",
+        inst->programReturnMs.store (PluginInstance::steadyMs(), std::memory_order_relaxed);
+        MPCKIT_LOG ("perf", info, "effSetProgram prog=%d total=%.2fms read=%.2fms parse=%.2fms apply=%.2fms",
                     prog,
+                    static_cast<double> (tEndNs - t0) / 1.0e6,
                     static_cast<double> (tReadNs - t0) / 1.0e6,
                     static_cast<double> (tLoadNs - tReadNs) / 1.0e6,
-                    static_cast<double> (tApplyNs - tLoadNs) / 1.0e6,
-                    static_cast<double> (tEndNs - t0) / 1.0e6,
-                    overlayAttached ? 1 : 0);
+                    static_cast<double> (tApplyNs - tLoadNs) / 1.0e6);
         return 1;
     }
 
@@ -5563,6 +5637,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                 MPCKIT_LOG ("host-edit", info, "effSetChunk decoded instance=%u program=%d notePoints=%zu velocityPoints=%zu",
                             inst->logId, idx, newContent.noteCurve.size(), newContent.velocityCurve.size());
 
+                inst->programEpochClose();   // a chunk restore keeps its refresh: nothing measured says the host re-reads after it
                 const PluginInstance::QBindingRestore qBindingRestore (*inst);
                 applyState (inst, newValues, std::move(newContent));
                 inst->restoreOpen();   // the restore window: the host's write-back of the saved parameter values is an echo (PluginInstance::restoreActive)

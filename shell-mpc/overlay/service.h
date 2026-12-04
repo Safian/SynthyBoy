@@ -120,6 +120,8 @@ public:
     /** Returns the slot of the instance (0 .. 15, kept until detach; -1: more than 16 instances, this one never shows the overlay, or the plugin's pages are refused). `pages` and `factory` (kit/page_set.h) are the plugin's
         tabs and the maker of their views, `branding` (kit/branding.h) the names of its files (null: SynthyBoy's): the FIRST attach of the process decides, a later attach of the same library finds the controller built and
         its own arguments ignored (there is one overlay thread and one plane). A page set that fails mpckit::validatePages is refused (the reason is in the play log). The objects must outlive the overlay. */
+    /** The slot whose instance the visible page shows (-1: nothing is shown, or no controller yet). Any thread. */
+    int shownSlot() const noexcept { return controller_ ? controller_->activeSlot() : -1; }
     int attach (mpckit::IInstance* view, const mpckit::IPageSet* pages, mpckit::IPageFactory* factory, const mpckit::Branding* branding = nullptr)
     {
         std::lock_guard<std::mutex> g (lifeMu_);
