@@ -221,6 +221,7 @@ for t in ui_time_ruler_host; do   # ui_cov_findings_host is NOT here on purpose:
     grep -qE "ERROR: AddressSanitizer|runtime error" $B/$t.log && { grep -E "ERROR: AddressSanitizer|runtime error" $B/$t.log | head -5; echo "ACCEPT FAIL: $t under AddressSanitizer / UBSan"; exit 1; }
 done
 sh shell-mpc/tests/run_event_inbox_test.sh > $B/event-inbox.log 2>&1 || { grep -E "^FAIL|error" $B/event-inbox.log | head; echo "ACCEPT FAIL: event inbox test"; exit 1; }
+sh shell-mpc/tests/run_content_undo_ring_test.sh > $B/content-undo-ring.log 2>&1 || { grep -E "^FAIL|error" $B/content-undo-ring.log | head; echo "ACCEPT FAIL: content undo ring test (UNDO / REDO revisions of curve edits)"; exit 1; }
 sh shell-mpc/tests/run_output_stage_test.sh > $B/output-stage.log 2>&1 || { grep -E "^FAIL|error" $B/output-stage.log | head; echo "ACCEPT FAIL: output stage test"; exit 1; }
 # Build the native Play, Mixer and FX host checks together.
 cmake --build "$B" --target mixer_binding_host > "$B/native-ui-build.log" 2>&1 || { tail -40 "$B/native-ui-build.log"; exit 1; }

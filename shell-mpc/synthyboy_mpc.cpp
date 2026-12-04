@@ -128,6 +128,7 @@ namespace nativeui = synthyboy_mpc::nativeui;
 #include "q_router.h"
 #include "macro_names.h"
 #include "native_text_entry.h"
+#include "content_undo_ring.h"
 #include "filter_curve_edits.h"
 #include "q_step_rule.h"
 #include "host_param_map.h"
@@ -1231,43 +1232,9 @@ struct PluginInstance
         return s;
     }
     // ---- Unified MPC Undo History ring for StateContent curves/shapes (Parameter 4082 = kContentUndoRev, 0..255) ----
-    static constexpr int kContentUndoSlots = 64;
-    struct ContentUndoSlot { int rev = -1; synthyboy::StateContent content; };
-    ContentUndoSlot contentUndoRing[kContentUndoSlots];
-    int contentUndoWriteIdx = 0;
-    std::atomic<int> contentUndoRev { 0 };
+    // The ring (content_undo_ring.h) is changed under `contentMutex`; its rev () is read by getParameter without it.
+    synthyboy_mpc::ContentUndoRing<synthyboy::StateContent> contentUndo;
     std::atomic<bool> filterCurveFinalDue[2] {};
-
-    void resetContentUndoLocked()
-    {
-        for (auto& s : contentUndoRing)
-            s.rev = -1;
-        contentUndoWriteIdx = 0;
-        contentUndoRev.store (0, std::memory_order_release);
-        contentUndoRing[0] = { 0, content };
-        contentUndoWriteIdx = 1;
-    }
-
-    void ensureContentUndoSeedLocked()
-    {
-        const int cur = contentUndoRev.load (std::memory_order_relaxed);
-        for (const auto& s : contentUndoRing)
-            if (s.rev == cur)
-                return;
-        contentUndoRing[contentUndoWriteIdx % kContentUndoSlots] = { cur, content };
-        ++contentUndoWriteIdx;
-    }
-
-    int recordContentUndoCommitLocked (const synthyboy::StateContent& after)
-    {
-        ensureContentUndoSeedLocked();
-        const int cur = contentUndoRev.load (std::memory_order_relaxed);
-        const int nextRev = (cur + 1) & 0xFF;
-        contentUndoRing[contentUndoWriteIdx % kContentUndoSlots] = { nextRev, after };
-        ++contentUndoWriteIdx;
-        contentUndoRev.store (nextRev, std::memory_order_release);
-        return nextRev;
-    }
 
     void notifyContentUndoHost (AEffect* e, int rev)
     {
@@ -1337,9 +1304,9 @@ struct PluginInstance
             }
             if (! synthyboy::validateContent (next))
                 return;
-            ensureContentUndoSeedLocked();
+            contentUndo.seed (content);
             if (anyFinal)
-                commitRev = recordContentUndoCommitLocked (next);
+                commitRev = contentUndo.commit (next);
             content = std::move (next);
             engine->setContent (content);
             publishOverlayContent();
@@ -1388,9 +1355,9 @@ struct PluginInstance
             if (have[1]) next.noteCurve = std::move (take[1]);
             if (! synthyboy::validateContent (next))
                 return;
-            ensureContentUndoSeedLocked();
+            contentUndo.seed (content);
             if (anyFinal)
-                commitRev = recordContentUndoCommitLocked (next);
+                commitRev = contentUndo.commit (next);
             content = std::move (next);
             engine->setContent (content);
             publishOverlayContent();
@@ -1421,9 +1388,9 @@ struct PluginInstance
             if (! synthyboy_mpc::FilterCurveEdits::apply (next, std::move (batch), generation, editable)
                 || ! synthyboy::validateContent (next))
                 return;
-            ensureContentUndoSeedLocked();
+            contentUndo.seed (content);
             if (anyFinal)
-                commitRev = recordContentUndoCommitLocked (next);
+                commitRev = contentUndo.commit (next);
             content = std::move (next);
             engine->setContent (content);
             publishOverlayContent();
@@ -2306,7 +2273,7 @@ struct PluginInstance
         if (nativeui::isModLiveOffset (offset))
             return nativeModLive[offset - nativeui::kModLive].load (std::memory_order_relaxed) != 0 ? 1.0f : 0.0f;
         if (offset == nativeui::kContentUndoRev)
-            return static_cast<float> (contentUndoRev.load (std::memory_order_acquire)) / 255.0f;
+            return static_cast<float> (contentUndo.rev()) / 255.0f;
         if (nativeui::isModDetailControlOffset (offset))
         {
             const int field = offset - nativeui::kModDetailControl;
@@ -4059,7 +4026,7 @@ static void applyState (PluginInstance* inst, const synthyboy::ParamValues& valu
     for (int m = 0; m < synthyboy::kNumMacros; ++m)
         namesChanged = namesChanged || inst->content.macroNames[m] != content.macroNames[m];
     inst->content = std::move(content);
-    inst->resetContentUndoLocked();
+    inst->contentUndo.reset (inst->content);
     if (inst->engine)
         inst->engine->setContent(inst->content);
     if (inst->engine)
@@ -4542,7 +4509,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                 if (opcode == effGetParamName)
                     synthyboy_mpc::putBounded (buf, kCap, "Curve Edit");
                 else if (opcode == effGetParamDisplay)
-                    std::snprintf (buf, kCap, "Step %d", inst->contentUndoRev.load (std::memory_order_acquire));
+                    std::snprintf (buf, kCap, "Step %d", inst->contentUndo.rev());
                 return 1;
             }
             if (nativeui::isFilterChainMenu (offset))
@@ -6805,22 +6772,16 @@ static void pluginSetParameter(AEffect* e, VstInt32 index, float parameter)
                     if (! std::isfinite (parameter) || ! inst->engine)
                         return;
                     const int targetRev = std::clamp (static_cast<int> (std::lround (parameter * 255.0f)), 0, 255);
-                    const int curRev = inst->contentUndoRev.load (std::memory_order_acquire);
+                    const int curRev = inst->contentUndo.rev();
                     MPCKIT_LOG ("host-edit", info, "setParameter contentUndoRev instance=%u targetRev=%d curRev=%d norm=%.6f",
                                 inst->logId, targetRev, curRev, static_cast<double> (parameter));
                     if (targetRev == curRev)
                         return;
                     std::lock_guard<std::mutex> guard (inst->contentMutex);
-                    for (const auto& s : inst->contentUndoRing)
+                    if (inst->contentUndo.moveTo (targetRev, inst->content))
                     {
-                        if (s.rev == targetRev)
-                        {
-                            inst->content = s.content;
-                            inst->engine->setContent (inst->content);
-                            inst->publishOverlayContent();
-                            inst->contentUndoRev.store (targetRev, std::memory_order_release);
-                            break;
-                        }
+                        inst->engine->setContent (inst->content);
+                        inst->publishOverlayContent();
                     }
                     return;
                 }
