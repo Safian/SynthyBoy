@@ -129,9 +129,9 @@ struct ParamInfo {
 };
 ```
 
-The table is our own design (`core/src/param_table.cpp`, 2637+ entries in state version 6; earlier state versions had 880 entries in v2 and 1484 in v3, unchanged in id, position and sound; constexpr, generated per group with macros; `docs/PARAMETERS.md` lists it by section). From it the build
+The table is our own design (`core/src/param_table.cpp`, 2637+ entries in state version 6; earlier state versions had 880 entries in v2 and 1484 in v3, unchanged in id, position and sound; constexpr, generated per group with macros; `docs/params.json` lists it). From it the build
 generates: the parameter list of the shell and the reference (`docs/params.json`, written by `synthyboy_paramdump`; CI checks that it is
-current), and `docs/PARAMETERS.md` documents it. Display-name/value text functions live in the core, so a hardware knob
+current). Display-name/value text functions live in the core, so a hardware knob
 and the plugin GUI show the same string.
 
 ### 4.2 State and preset format

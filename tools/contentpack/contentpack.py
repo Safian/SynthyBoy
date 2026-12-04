@@ -7,7 +7,7 @@
 #       writes DIR/contentpack.json: the metadata (from the arguments, else from an existing DIR/contentpack.json) and the
 #       "files" list (path, sha256, size of every file below DIR, sorted). --check writes nothing and exits 1 if the file differs.
 #   contentpack.py verify (--dir DIR | --zip FILE) [--expect-id ID] [--expect-version X.Y.Z]
-#       validates contentpack.json against schema/contentpack.schema.json and checks every listed file (present, size, SHA-256);
+#       validates contentpack.json against schemas/contentpack.schema.json and checks every listed file (present, size, SHA-256);
 #       a directory or zip that holds a file the manifest does not list is an error (so is an unsafe path in a zip).
 #   contentpack.py build --dir DIR --out OUTDIR [--max-size BYTES] [--summary FILE]
 #       verifies DIR and writes OUTDIR/<id>-<version>.zip (contentpack.json + the listed files at the zip root, byte for byte
@@ -46,7 +46,7 @@ class PackError(Exception):
     pass
 
 
-# A small JSON-schema validator (the keywords schema/contentpack.schema.json uses; stdlib only).
+# A small JSON-schema validator (the keywords schemas/contentpack.schema.json uses; stdlib only).
 ANNOTATIONS = {"$schema", "$id", "$defs", "title", "description", "default", "examples", "$comment"}
 SUPPORTED = {"type", "required", "enum", "const", "pattern", "properties", "additionalProperties", "items",
              "minimum", "minLength", "maxLength", "minItems", "$ref"}
@@ -150,7 +150,7 @@ def sha256_file(path):
 
 
 def schema_errors(manifest, label):
-    schema = json.loads((ROOT / "schema" / "contentpack.schema.json").read_text(encoding="utf-8"))
+    schema = json.loads((ROOT / "schemas" / "contentpack.schema.json").read_text(encoding="utf-8"))
     errors = []
     validate(manifest, schema, schema, label, errors)
     return errors

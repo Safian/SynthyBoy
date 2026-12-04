@@ -47,7 +47,7 @@ The MPC plugin builds with `./scripts/build-mpc.sh` and needs the MPC plugin SDK
 
 ## For developers
 
-[Architecture](docs/ARCHITECTURE.md) · [engine specification](docs/engine-spec/README.md) · [parameters](docs/PARAMETERS.md) · [performance](docs/PERFORMANCE.md) · [MPC build and hardware notes](docs/MPC.md) · [UI components](docs/ui-components/README.md)
+[Architecture](docs/ARCHITECTURE.md) · [engine specification](docs/engine-spec/README.md) · [parameters](docs/params.json) · [performance](docs/PERFORMANCE.md) · [MPC build and hardware notes](docs/MPC.md) · [UI components](docs/ui-components/README.md)
 
 ## Feedback
 
