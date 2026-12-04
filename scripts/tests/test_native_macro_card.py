@@ -7,6 +7,8 @@ import sys
 import tempfile
 import unittest
 
+from components import style
+
 import numpy as np
 from PIL import Image
 
@@ -63,8 +65,9 @@ class TestNativeMacroCard(unittest.TestCase):
         self.assertEqual(name_comp["name"], "name")
         self.assertEqual(name_comp["data"]["type"], "Name")
         self.assertEqual(name_comp["data"]["handleName"], "Caption")
-        self.assertEqual(name_comp["data"]["textStyle"]["colour"], "ffaab2d8")
-        self.assertEqual(name_comp["data"]["textStyle"]["font"]["height"], 15.0)
+        # one dial text style for caption and value (3328da40f, 2026-11-27): the tokens text.value and font.value
+        self.assertEqual(name_comp["data"]["textStyle"]["colour"], style.argb("text.value"))
+        self.assertEqual(name_comp["data"]["textStyle"]["font"]["height"], float(style.size("macro_card.sub_dial_definition.style.font.height")))
         self.assertEqual(name_comp["data"]["textStyle"]["justification"], "horizontallyCentred verticallyCentred")
         self.assertEqual(components["name"]["bounds"]["bounds"], " ".join(map(str, nmc.NAME_RECT)))
 
@@ -73,8 +76,8 @@ class TestNativeMacroCard(unittest.TestCase):
         self.assertEqual(val_comp["name"], "value")
         self.assertEqual(val_comp["data"]["type"], "Value")
         self.assertEqual(val_comp["data"]["handleName"], "Data")
-        self.assertEqual(val_comp["data"]["textStyle"]["colour"], "ffeef1ff")
-        self.assertEqual(val_comp["data"]["textStyle"]["font"]["height"], 20.0)
+        self.assertEqual(val_comp["data"]["textStyle"]["colour"], style.argb("text.value"))
+        self.assertEqual(val_comp["data"]["textStyle"]["font"]["height"], float(style.size("macro_card.sub_dial_definition.value")))
         self.assertEqual(val_comp["data"]["textStyle"]["justification"], "horizontallyCentred verticallyCentred")
         self.assertEqual(components["value"]["bounds"]["bounds"], " ".join(map(str, nmc.VALUE_RECT)))
 

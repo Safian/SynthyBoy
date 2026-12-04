@@ -58,12 +58,10 @@ class CompactNativeDialTests(unittest.TestCase):
         self.assertEqual(second["backgroundData"]["focussed"]["colour"], style.native_color("transparent"))
 
     def test_compact_48_pan_and_level_dial_definition(self):
-        compact_48_bounds = {
-            "focus": (0, 0, 202, 48),
-            "knob": (2, 4, 40, 40),
-            "name": (48, 4, 150, 18),
-            "value": (48, 22, 150, 22),
-        }
+        # the cell rects are the tokens `level.compact_48_rects.*` (components/sizes.json); the name/value rows moved from 4/18 and 22 to 2/20 and 24 in 7dc027812 (2026-11-27)
+        compact_48_bounds = {name: tuple(style.size(f"level.compact_48_rects.{name}")) for name in ("focus", "knob", "name", "value")}
+        self.assertEqual(compact_48_bounds["name"][0:2], (48, 2))   # left aligned labels beside the knob, same x (owner, 2026-11-29)
+        self.assertEqual(compact_48_bounds["value"][0], compact_48_bounds["name"][0])
         for polarity, label in (("BiPolar", "PAN"), ("UniPolar", "LEVEL")):
             with self.subTest(polarity=polarity, label=label):
                 result = compact_dial_definition(template(), height=48, polarity=polarity)
@@ -80,15 +78,15 @@ class CompactNativeDialTests(unittest.TestCase):
 
                 name_ctrl = components["name"]["componentData"]["data"]
                 self.assertEqual(name_ctrl["handleName"], "Caption")
-                self.assertEqual(name_ctrl["textStyle"]["font"]["height"], 14)
-                # the dial name: upper case, theme textDim
-                self.assertEqual(name_ctrl["textStyle"]["colour"], style.argb("text.caption"))
-                self.assertEqual(style.color("text.caption"), style.theme_colors("neon")["textDim"])
+                # the caption is the same style as the value (owner, 2026-11-27): the token font.value
+                self.assertEqual(name_ctrl["textStyle"]["font"]["height"], float(style.size("font.value")))
+                # the dial name: upper case, in the colour of the value (one dial text style, 3328da40f 2026-11-27)
+                self.assertEqual(name_ctrl["textStyle"]["colour"], style.argb("text.value"))
                 self.assertEqual(name_ctrl["textStyle"]["case"], "Upper Case")
 
                 val_ctrl = components["value"]["componentData"]["data"]
                 self.assertEqual(val_ctrl["handleName"], "Data")
-                self.assertEqual(val_ctrl["textStyle"]["font"]["height"], 16)
+                self.assertEqual(val_ctrl["textStyle"]["font"]["height"], float(style.size("font.value")))
                 self.assertEqual(val_ctrl["textStyle"]["colour"], "ffeef1ff")
 
                 self.assertEqual(result["actions"], [{"handler": "Focus Lost"}])
@@ -116,7 +114,7 @@ class CompactNativeDialTests(unittest.TestCase):
                 factory = compact_pan_definition if bipolar else compact_level_definition
                 definition = factory(source, directory)
                 children = {c["componentData"]["name"]: c for c in definition["componentsData"]}
-                self.assertEqual(children["value"]["bounds"]["bounds"], "48 22 150 22")
+                self.assertEqual(children["value"]["bounds"]["bounds"], "%d %d %d %d" % tuple(style.size("level.compact_48_rects.value")))
                 data = children["knob"]["componentData"]["data"]
                 self.assertEqual((data["knobType"], data["filmStrip"]), ("FilmStrip", filename))
                 self.assertEqual(data["handleName"], "Data")
