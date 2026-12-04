@@ -23,7 +23,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
   - megjegyzés: 
 - [ ] T-200 Complete Key 61 + XL remaining `nativeListOverlay` checks (2026-12-04: `Mod -> SELECT TARGET` empty-rows fix `42b4c877` verified populated + paging on BOTH XL and Key 61; remaining: wheel/Enter, open time, 0th pick, LFO/RND/FX/Mixer/Master/Tuning/Voice lists).
   - megjegyzés: 
-- [ ] T-294 [DEVICE] Filter page, the CHAIN routing list (Parallel / F1 to F2 / F2 to F1, `replacementStrings` of Parameter 3626..3628 in `skin/TUI.json`): the current choice carries a check mark written as the escape `\u2713` (U+2713, ASCII skin); look on the XL and the Key 61 that the mark shows in the list and is not a missing-glyph box; if it is a box, use a font-safe marker. Done = the mark is seen on both devices or replaced.
+- [ ] T-294 [DEVICE] Filter header chain control (Filter 1 / Filter 2, 188 4 56 48, three instances gated on the routing choice, list opened through ListOpen 4008..4010): the choice list shows the current routing (Parallel / F1 to F2 / F2 to F1) in SemiBold without any marker character; the `replacementStrings` of Parameter 3626..3628 no longer carry the check mark.
   - megjegyzés: 
 
 ### Play
