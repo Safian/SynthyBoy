@@ -13,7 +13,6 @@ from docs/screens/mod_old.jpg:
 - Shared JSON compound row definition factory with independent handle bindings per row instance
 """
 
-import copy
 from pathlib import Path
 
 from components.style import (
@@ -288,7 +287,6 @@ def build_mod_row_definitions(skins_dir=None):
     # 2. Compound row definitions
     row_normal = build_mod_row_definition(skins_dir, layout="normal")
     row_scroll = build_mod_row_definition(skins_dir, layout="scroll")
-    defs["modRow"] = copy.deepcopy(row_normal)  # Canonical public row definition (without the slot border: the skin never had it there)
     for row in (row_normal, row_scroll):
         border = _entry("Slot Border", "masterNativeBlockKeyline", {"version": 1, "handleName": "Data"}, tuple(_style_size("mod_row.slot_border")), focus="No")
         border["bounds"]["showWhenDataModelInvalid"] = "Show"   # a1fe936b7, T-064

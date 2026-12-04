@@ -92,7 +92,7 @@ class TestSkinSync(unittest.TestCase):
 
     def test_mod_row_definition_is_generated(self):
         text = (self.skin / "defs_mod.json").read_text(encoding="utf-8")
-        self.assertIn('"key": "modRow"', text)
+        self.assertIn('"key": "modNativeRowNormal"', text)
         self.assertIn('"key": "modNative_action_76x56"', text)
 
     def test_changed_mod_row_definition_fails(self):
@@ -166,13 +166,13 @@ class TestSkinSync(unittest.TestCase):
             self.assertIn("generated", result.stdout)
 
     def test_level_definitions_are_generated(self):
-        for name, key in (("defs_common.json", "compactNativeDial"), ("defs_common.json", "NativeActive compactNativeRiseDial"),
+        for name, key in (("defs_play.json", "compactNativeDial56"), ("defs_play.json", "NativeActive playOscLevel56"),
                           ("defs_play.json", "compactNativeSmoothReadout56"), ("defs_osc.json", "NativeInactive oscNativeDialBelow_pan"),
                           ("defs_voice.json", "voiceNativeStepLevel")):
             self.assertIn(f'"key": "{key}"', (self.skin / name).read_text(encoding="utf-8"))
 
     def test_changed_level_definition_fails(self):
-        for name, key in (("defs_common.json", "compactNativeDial"), ("defs_play.json", "compactNativeSmoothWithIndicator56"),
+        for name, key in (("defs_play.json", "compactNativeDial56"), ("defs_play.json", "compactNativeSmoothWithIndicator56"),
                           ("defs_osc.json", "oscNativeDialBelow_level"), ("defs_voice.json", "voiceNativeStepLevel")):
             skin = Path(self.tmp.name) / key.replace(" ", "_")
             shutil.copytree(self.skin, skin)

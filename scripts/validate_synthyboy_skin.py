@@ -563,6 +563,42 @@ def check_alias_rules(page, findings, sources=None, *, as_error=False):
         )
 
 
+VARIANT_SEPARATOR = "__"   # components/native/choice_list: <opener>__<slug> is the per-title copy of the opener definition <opener>
+
+
+def find_unreachable(page, skins):
+    """(unreachable definition keys, unreferenced skin pictures). A definition is reached when a string equal to its key (a `type`, a Show Overlay
+    `additionalData`, ...) occurs outside the definitions (the tabs) or inside a reached definition; an opener template `<key>` is reached through its generated
+    per-title copies `<key>__<slug>` (the choice_list transform clones the skin's template, so the template has to stay while a copy is live). A picture is
+    referenced when a `*.png` string occurs outside the definitions or inside a reached definition."""
+    definitions = {d["key"]: d["value"] for d in page["componentDefinitions"]["localComponentDefinitions"]}
+    roots = [value for key, value in page.items() if key != "componentDefinitions"]
+    reached, pictures, queue = set(), set(), []
+
+    def scan(node):
+        for value in walk(node):
+            if isinstance(value, str):
+                if value in definitions and value not in reached:
+                    reached.add(value)
+                    queue.append(value)
+                if value.lower().endswith(".png"):
+                    pictures.add(value)
+
+    for root in roots:
+        scan(root)
+    while True:
+        while queue:
+            scan(definitions[queue.pop()])
+        templates = {key.rpartition(VARIANT_SEPARATOR)[0] for key in reached if VARIANT_SEPARATOR in key} - reached
+        for key in templates & set(definitions):
+            reached.add(key)
+            queue.append(key)
+        if not queue:
+            break
+    files = {path.name for path in Path(skins).glob("*.png")}
+    return sorted(set(definitions) - reached), sorted(files - pictures)
+
+
 def tui_semantics(page, schema, skins, findings, sources=None):
     """What a schema cannot say: cross references, files, value relations, unproven forms (warnings)."""
     proven = re.compile(schema["x-proven-handle-pattern"])
@@ -697,6 +733,11 @@ def tui_semantics(page, schema, skins, findings, sources=None):
         findings.warn("$.pageData.tabs", f"{len(page['tabs'])} tabs: the SDK note allows {SDK_MAX_TABS}, the proven skin runs {PROVEN_MAX_TABS} on both devices")
     check_label_covers(page, findings, sources=sources, as_error=True)
     check_alias_rules(page, findings, sources=sources, as_error=True)
+    dead_definitions, dead_pictures = find_unreachable(page, skins)
+    for key in dead_definitions:
+        findings.error("$.pageData.componentDefinitions", f"definition '{key}' ({(sources or {}).get(key, '?')}) is not reachable from any tab (delete it and the generator that writes it)")
+    for name in dead_pictures:
+        findings.error("$", f"skin picture '{name}' is named by no reachable definition and no tab (delete it and the generator that writes it)")
 
 
 # The FX redesign (archived-doc, 3.3) retired two groups of openers: the 28 per-item Rack openers (the handles 3081, 3085 .. 3185: ONE retargeted header serves every effect) and the FX

@@ -782,12 +782,7 @@ def _dial_cell(key, polarity="UniPolar", *, skins_dir, focus=True):
 
 def _skin_dials(skins_dir, family):
     out = {}
-    if family == "common":
-        for key in ("compactNativeDial", "compactNativeRiseDial"):
-            out[key] = _dial_cell(key, skins_dir=skins_dir)
-            out["NativeInactive " + key] = inactive_dial_definition(out[key])
-            out["NativeActive " + key] = native_active_definition("NativeInactive " + key, key)
-    elif family == "play":
+    if family == "play":
         for key in ("compactNativeDial56", "compactNativeRiseDial56", "playOscLevel56"):
             out[key] = _dial_cell(key, skins_dir=skins_dir)
         out["NativeInactive playOscLevel56"] = inactive_dial_definition(out["playOscLevel56"])
@@ -812,7 +807,7 @@ def _skin_dials(skins_dir, family):
 
 
 def build_skin_definitions_common(skins_dir):
-    """The level-owned definitions of `skin/defs_common.json`: the 90 / 60 px side-label dials with their NativeInactive / NativeActive faces."""
+    """The level-owned part of `skin/defs_common.json`: no definition (the 90 / 60 px side-label dials `compactNativeDial*` were unreachable and are gone, T-295), but the whole strip set of the skin."""
     return _skin_dials(skins_dir, "common")
 
 

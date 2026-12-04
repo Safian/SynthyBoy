@@ -15,7 +15,7 @@ The skin is split into files with the host's own `importFiles` (owner, 2026-11-2
 
 The skin JSON is the source of the skin (owner, 2026-11-28), with one exception (owner, 2026-11-30): the components listed in `components/native/skin-sync.json` are generated into `skin/` by `scripts/sync-skin-from-components.py` (definition keys and pictures never hand-edited; change the component, run the script, `--check` verifies; see docs/MPC.md "Generated components" (as of ef9bcb8d0)). Every other definition, the `*Header*` forms included, is edited directly in `skin/defs_<family>.json` / `skin/TUI.json`. Do not add a tool that rewrites skin definitions from another description; component recipes draw pictures and the catalogue only. The header faces in the skin (`skin/hdr_*.png`) are committed pictures that nothing redraws: when the look of a header cell changes (a token, a size, a Button or Selector recipe), update its `hdr_*.png` by hand in the same commit (draw the face with the Button / Selector recipe the cell uses, without text).
 
-Every skin change passes `scripts/validate_synthyboy_skin.py` (it runs the JSON Schemas `schemas/skin-tui.schema.json` and `schemas/skin-qlinks.schema.json` and the semantic checks before every install; `--schema-only` runs just those). A new host finding about the skin format (the host accepts or silently drops a shape) is added as a schema rule in the same commit; see "Skin install checks" and "Skin format schema" in [docs/MPC.md](docs/MPC.md). A warning is not a pass for the Key 61: prove warned forms on the device first.
+Every skin change passes `scripts/validate_synthyboy_skin.py` (it runs the JSON Schemas `schemas/skin-tui.schema.json` and `schemas/skin-qlinks.schema.json` and the semantic checks before every install; `--schema-only` runs just those). The validator also fails (ERROR) on a definition no tab reaches and on a skin PNG no reachable definition names (T-295): delete a screen's definitions and pictures together with its generator, never leave them behind. A new host finding about the skin format (the host accepts or silently drops a shape) is added as a schema rule in the same commit; see "Skin install checks" and "Skin format schema" in [docs/MPC.md](docs/MPC.md). A warning is not a pass for the Key 61: prove warned forms on the device first.
 
 ## Control look: the old gradient design, not flat (owner, 2026-11-27)
 
@@ -35,7 +35,7 @@ A screen never draws a control face with its own code: buttons, dropdowns, selec
 
 ## Dial with labels at its side: both labels left aligned (owner, 2026-11-29)
 
-A dial cell that shows its caption and its value beside the knob (the `oscNativeSetting_dial_*` family and every later cell of this kind) aligns BOTH labels to the left, at the same x. A centred or right aligned value under a left aligned caption is a defect. This is a rule of the component: a new size or variant of the cell follows it, a screen never overrides it. Dials with their labels above or below the knob stay centred.
+A dial cell that shows its caption and its value beside the knob (the former `oscNativeSetting_dial_*` family, deleted as unreachable in T-295, and every later cell of this kind) aligns BOTH labels to the left, at the same x. A centred or right aligned value under a left aligned caption is a defect. This is a rule of the component: a new size or variant of the cell follows it, a screen never overrides it. Dials with their labels above or below the knob stay centred.
 
 ## Lists (owner, 2026-11-28; popup decision 2026-11-29)
 

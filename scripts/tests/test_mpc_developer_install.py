@@ -82,7 +82,7 @@ class TestMpcDeveloperInstall(unittest.TestCase):
 
     def make_package(self, arch=None):
         files = {
-            "Plugin Skins/corrupt_probe.png": b"tile",   # the 4 bytes that CORRUPT_SKIN flips in the archive (the other skin files are the committed skin/)
+            "Plugin Skins/corrupt_probe.bin": b"tile",   # (not a .png: the validator fails on a picture nothing names, T-295) the 4 bytes that CORRUPT_SKIN flips in the archive (the other skin files are the committed skin/)
             "plugin.json": b'{"manufacturer":"Safian","name":"SynthyBoy","uid":"SfSB"}',
             "version.xml": b"<version><uiversion>0.1.0.0</uiversion></version>",
         }
