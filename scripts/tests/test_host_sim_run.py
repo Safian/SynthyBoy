@@ -14,7 +14,7 @@ RUN = ROOT / "shell-mpc" / "host-sim-run.sh"
 
 FLAKE = '''PASS  something
 FAIL  param 2638 "LFO 2 Cursor": saved 0.03125 but after effSetChunk it is 0.84375 ("27/32")
-FAIL  param 2650 "Spectrum 10": saved 0.50000 but after effSetChunk it is 0.25000 ("16/64")
+FAIL  param 2640 "LFO 4 Cursor": saved 0.50000 but after effSetChunk it is 0.25000 ("16/32")
 FAIL  state round-trip: 2 parameter(s) did not come back from the saved chunk
 Result: FAIL  (18 passed, 1 warnings, 3 failures)
 '''

@@ -48,7 +48,7 @@
 #include "output_peak.h"
 #include "startup_timing.h"
 #include "kit/log.h"
-#include "kit/display_thread.h"   // the LFO / spectrum display thread of the build without the overlay uses it too
+#include "kit/display_thread.h"   // the LFO display thread of the build without the overlay uses it too
 #include "host_strings.h"
 #include "denormal_scope.h"
 #include "event_inbox.h"
@@ -87,14 +87,6 @@
 #include "thread_policy.h"
 #include "synthyboy/readout.h"
 #endif
-
-// The spectrum display is removed (owner, 2026-11-28). Its 32 display-only parameters "Spectrum 1" .. "Spectrum 32" remain after the four LFO cursors as PLACEHOLDERS
-// (they always read 0, never in the mirror, the state or a preset, not automatable, writes are ignored): every later parameter keeps its index, which the skin binds by number.
-// Nothing analyses the output any more.
-#if !SYNTHYBOY_MPC_LFO_LIVE
-#error "The 32 spectrum placeholder parameters need SYNTHYBOY_MPC_LFO_LIVE (they follow the LFO cursors)"
-#endif
-#include "spectrum_bands.h"
 
 // Pad pressure to Filter 1 cutoff (docs/MPC.md "Pad pressure"). Compile switch SYNTHYBOY_MPC_PAD_PRESSURE (CMake option of the same name, ON in shell-mpc; the source
 // default is 0: with 0 nothing of it is compiled and the plugin is exactly the one without this code). Two automatable parameters "Pad Pressure" and "Pad Pressure Amount"
@@ -3632,21 +3624,10 @@ struct PluginInstance
     /** 0 the instance is deleted by effClose; 1 effClose gave up waiting for the display thread and left the instance to it (reapAfterThread); 2 the display thread has ended and found it so. */
     std::atomic<int> reapState { 0 };
     static constexpr int kLiveJoinMs = 1500;   // how long effClose waits for the display thread (a host call, a sample read: both stop at the closing flag)
-    static constexpr int kLiveParams = synthyboy_mpc::kLfoLiveCount + synthyboy_mpc::kSpectrumCount;
+    static constexpr int kLiveParams = synthyboy_mpc::kLfoLiveCount;
 
-    /** Display parameter n (0 .. kLiveParams - 1; the LFO cursors first, then the spectrum placeholders, which read 0): the value the host reads. */
-    float liveRead (int n) const noexcept
-    {
-        if (n >= synthyboy_mpc::kLfoLiveCount)
-            return 0.0f;
-        return liveValue[n].load (std::memory_order_relaxed);
-    }
-
-    /** Steps of display parameter n: 32 for the LFO cursors, 64 for the spectrum columns. */
-    static constexpr int liveSteps (int n) noexcept
-    {
-        return n < synthyboy_mpc::kLfoLiveCount ? synthyboy_mpc::kLfoLiveSteps : synthyboy_mpc::kSpectrumSteps;
-    }
+    /** Display parameter n (0 .. kLiveParams - 1, the LFO cursors): the value the host reads. */
+    float liveRead (int n) const noexcept { return liveValue[n].load (std::memory_order_relaxed); }
 
     bool isLive (VstInt32 index) const noexcept
     {
@@ -3655,7 +3636,7 @@ struct PluginInstance
     }
     /** The last display parameter, "Overlay Instance" (only in a build with the overlay). */
     static bool isOverlayParam (VstInt32 index) noexcept { return index == overlayParamIndex(); }
-    /** Parameter order of the shell (docs/MPC.md "Parameter order"): legacy engine positions, 4 "LFO n Cursor", 32 "Spectrum n", "Pad Pressure", "Pad Pressure Amount",
+    /** Parameter order of the shell (docs/MPC.md "Parameter order"): legacy engine positions, 4 "LFO n Cursor", "Pad Pressure", "Pad Pressure Amount",
         "Overlay Instance", Play, Q, native UI handles, and the appended engine tail (host_param_map.h) upward. */
     static constexpr VstInt32 overlayParamIndex() noexcept
     {
@@ -3668,7 +3649,7 @@ struct PluginInstance
 
     /** The display thread's whole life (called by startLive's thread). The thread is the kit's (kit/display_thread.h): SynthyBoy REGISTERS its features below, in the
         order they run each tick, and the class does the rest - every feature inside a PollGuard (poll_guard.h: an exception is caught, counted, written to the status file and, five times in a row, switches that feature
-        off - it never leaves the thread: std::terminate would end the MPC application), the grid of ticks (a short period while a cursor or a spectrum column moves, a long one otherwise) and the scheduling of the
+        off - it never leaves the thread: std::terminate would end the MPC application), the grid of ticks (a short period while a cursor moves, a long one otherwise) and the scheduling of the
         thread (normal policy, nice 0, all CPUs: not lower than normal, this thread holds host locks while it is inside audioMasterAutomate, and a starved holder would make the host's own threads wait for it). */
     void liveLoop (AEffect* e)
     {
@@ -3691,7 +3672,7 @@ struct PluginInstance
         display.addUnguarded ([&] { synthyboy_mpc::overlay::Service::applyCpusToThisThread (cpuPlanSeen); });
 #endif
         bool readoutPublished = false;
-        display.add ("overlay report", [&] { overlayPoll (e, PluginInstance::overlayParamIndex()); });   // "Overlay Instance": the first parameter of the overlay block (after the spectrum columns and the pad pressure parameters)
+        display.add ("overlay report", [&] { overlayPoll (e, PluginInstance::overlayParamIndex()); });   // "Overlay Instance": the first parameter of the overlay block (after the LFO cursors and the pad pressure parameters)
         display.add ("Play proxies", [&] { playPoll (e, PluginInstance::playBase()); });                     // the Play page: the selectors and the proxies after it
         display.add ("choice list", [&] { choiceListPoll (e); });                                              // the native choice lists (native_choice_list.h): before the report of the cells it fills
         display.add ("Native UI", [&] { nativeUiPoll (e); });
@@ -3782,7 +3763,7 @@ struct PluginInstance
             synthyboy::setOwnPadPressureToCutoff (*engine, synthyboy_mpc::padPressureDepth (padPressure.load (std::memory_order_relaxed), padPressureAmount.load (std::memory_order_relaxed)));
     }
 
-    /** Index of "Pad Pressure": after the legacy engine positions and the display parameters (cursors, spectrum columns). */
+    /** Index of "Pad Pressure": after the legacy engine positions and the display parameters (the LFO cursors). */
     static constexpr int padPressureBase() noexcept
     {
         return synthyboy_mpc::hostmap::kLegacyEngineHostCount
@@ -5466,19 +5447,14 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
         if (inst->isLive (index))
         {
             const int n = index - synthyboy_mpc::hostmap::kLegacyEngineHostCount;
-            const int steps = PluginInstance::liveSteps (n);
+            const int steps = synthyboy_mpc::kLfoLiveSteps;
             const int step = static_cast<int> (inst->liveRead (n) * static_cast<float> (steps) + 0.5f);
             if (opcode == effGetParamName)
-            {
-                if (n >= synthyboy_mpc::kLfoLiveCount)
-                    std::snprintf (buf, kCap, "Spectrum %d", n - synthyboy_mpc::kLfoLiveCount + 1);
-                else
-                    std::snprintf (buf, kCap, "LFO %d Cursor", n + 1);
-            }
+                std::snprintf (buf, kCap, "LFO %d Cursor", n + 1);
             else if (opcode == effGetParamLabel)
                 buf[0] = '\0';
             else if (step == 0)
-                synthyboy_mpc::putBounded (buf, kCap, n < synthyboy_mpc::kLfoLiveCount ? "idle" : "0");
+                synthyboy_mpc::putBounded (buf, kCap, "idle");
             else
                 std::snprintf (buf, kCap, "%d/%d", step, steps);
             return 1;
@@ -6444,7 +6420,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
         if (inst->isLive (index))
         {
             std::memset(props, 0, sizeof(*props));
-            props->stepFloat = 1.0f / static_cast<float> (PluginInstance::liveSteps (index - synthyboy_mpc::hostmap::kLegacyEngineHostCount));
+            props->stepFloat = 1.0f / static_cast<float> (synthyboy_mpc::kLfoLiveSteps);
             props->smallStepFloat = props->stepFloat;
             props->largeStepFloat = props->stepFloat;
             return 1;

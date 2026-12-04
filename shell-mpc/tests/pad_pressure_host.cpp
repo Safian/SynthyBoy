@@ -200,8 +200,7 @@ int main (int argc, char** argv)
 
     // ---- the list: the display parameters keep their places, the two pad pressure parameters follow them
     check (e->numParams == pp + 2 + ovl, "numParams is the legacy engine block + the display parameters (4 cursors) + 2 (+ overlay parameters and engine tail)");
-    check (display == 0 || (text (e, effGetParamName, n) == "LFO 1 Cursor" && text (e, effGetParamName, n + 3) == "LFO 4 Cursor"
-           && (display == 4 || (text (e, effGetParamName, n + 4) == "Spectrum 1" && text (e, effGetParamName, pp - 1) == "Spectrum 32"))), "the cursors keep their places");
+    check (display == 0 || (text (e, effGetParamName, n) == "LFO 1 Cursor" && text (e, effGetParamName, n + 3) == "LFO 4 Cursor"), "the cursors keep their places");
     bool ok[3] = {};
     check (text (e, effGetParamName, pp, ok) == "Pad Pressure" && text (e, effGetParamName, pp + 1, ok + 1) == "Pad Pressure Amount" && ok[0] && ok[1], "names");
     if (overlay)

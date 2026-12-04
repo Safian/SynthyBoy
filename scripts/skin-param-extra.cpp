@@ -7,7 +7,6 @@
 #include "native_ui_params.h"
 #include "play_params.h"
 #include "q_router.h"
-#include "spectrum_bands.h"
 #include "lfo_live.h"
 #include "pad_pressure.h"
 namespace synthyboy { const ParamInfo* findParamByKey (const char*) noexcept { return nullptr; } int findParamIndex (uint32_t) noexcept { return -1; } }

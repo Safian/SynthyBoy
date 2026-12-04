@@ -4,7 +4,7 @@
 //
 // Host parameter indices 0 .. 4091 keep their legacy positions so saved MPC projects, Q-Link maps, and skin bindings never shift:
 //   0 .. 2636   : legacy engine positions (the 9 inert sub.* slots that match osc4.* stand for those osc4.* engine parameters here)
-//   2637 .. 2672: LFO cursors (4) + Spectrum placeholders (32)
+//   2637 .. 2640: LFO cursors (4)
 //   2673 .. 2674: Pad Pressure, Pad Pressure Amount
 //   2675        : Overlay Instance
 //   2676 .. 2702: Play selectors (3) + Play proxies (24)
@@ -25,7 +25,7 @@ namespace synthyboy_mpc { namespace hostmap
 {
 
 constexpr int kLegacyEngineHostCount = 2637;
-constexpr int kLegacyLiveCount = 4;            // 4 LFO cursors (32 Spectrum placeholders removed)
+constexpr int kLegacyLiveCount = 4;            // 4 LFO cursors
 constexpr int kLegacyPadPressureCount = 2;
 constexpr int kLegacyOverlayCount = 1;
 constexpr int kLegacyLiveBase = kLegacyEngineHostCount;

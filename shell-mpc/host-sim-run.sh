@@ -1,5 +1,5 @@
 #!/bin/sh
-# SynthyBoy - runs the SDK's host_sim and judges its result with one allowance: the plugin's display-only parameters (every parameter at or above the engine parameter count: LFO n Cursor, Spectrum n, and the native UI cells such as FX Cell n and the tab labels, which the plugin publishes from its UI) hold live
+# SynthyBoy - runs the SDK's host_sim and judges its result with one allowance: the plugin's display-only parameters (every parameter at or above the engine parameter count: LFO n Cursor, and the native UI cells such as FX Cell n and the tab labels, which the plugin publishes from its UI) hold live
 # values, not state. host_sim's state round-trip check (save the chunk, change every parameter, load the chunk, compare) compares them too, and a
 # display tick that lands between the save and the compare changes such a value for a legitimate reason. A run is accepted when host_sim exits 0, or when
 # every FAIL line it printed is about a display parameter (index >= the number of engine parameters) or is the summary of that same round-trip check, and the number

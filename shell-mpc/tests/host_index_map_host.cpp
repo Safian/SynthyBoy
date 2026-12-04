@@ -42,7 +42,7 @@ int main()
     const size_t nEng = synthyboy::paramCount();
     const synthyboy::ParamInfo* table = synthyboy::paramTable();
     check (nEng == 2784, "engine paramCount is 2784");
-    check (hm::hostParamCount() == 4220, "total host param count is 4220");
+    check (hm::hostParamCount() == 4221, "total host param count is 4221");
 
     // 2. Every legacy engine parameter (excluding the 9 reused inert sub slots) keeps host == engine index.
     for (int i = 0; i < hm::kLegacyEngineHostCount; ++i)
@@ -114,6 +114,14 @@ int main()
         char nameBuf[64] = {};
         pluginDispatcher (&effect, effGetParamName, 1558, 0, nameBuf, 0.0f);
         check (std::strcmp (nameBuf, "Osc 4 On") == 0, "effGetParamName(1558) returns Osc 4 On");
+
+        // The host-visible list: the name at the first index of every block (a block that moved or lost a parameter shifts the names).
+        const auto nameAt = [&] (VstInt32 i) { char b[64] = {}; pluginDispatcher (&effect, effGetParamName, i, 0, b, 0.0f); return std::string (b); };
+        check (nameAt (2637) == "LFO 1 Cursor" && nameAt (2640) == "LFO 4 Cursor", "names at 2637 and 2640 are the LFO cursors");
+        check (nameAt (2641) == "Pad Pressure" && nameAt (2642) == "Pad Pressure Amount", "names at 2641 and 2642 are the pad pressure parameters");
+        check (nameAt (2643) == "Overlay Instance", "name at 2643 is Overlay Instance");
+        check (nameAt (0) == std::string (table[0].name), "name at 0 is the first engine parameter");
+        check (nameAt (hm::hostParamCount() - 1) != "", "the last host parameter has a name");
 
         pluginSetParameter (&effect, 1558, 1.0f);
         check (plugin->paramMirror[engOf ("osc4.on")].load (std::memory_order_relaxed) >= 0.5f, "setParameter(1558) updates osc4.on");

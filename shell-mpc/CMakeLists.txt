@@ -58,17 +58,11 @@ if(SYNTHYBOY_MPC_LFO_LIVE)
     target_link_libraries(synthyboy_mpc PRIVATE Threads::Threads)
 endif()
 
-# Spectrum placeholders (docs/MPC.md "Spectrum"): the spectrum display is removed (owner, 2026-11-28); the 32 display-only parameters "Spectrum 1" .. "Spectrum 32" keep their
-# place after the four LFO cursors and always read 0, so every later parameter keeps the index the skin binds.
-if(NOT SYNTHYBOY_MPC_LFO_LIVE)
-    message(FATAL_ERROR "The 32 spectrum placeholder parameters need SYNTHYBOY_MPC_LFO_LIVE (they follow the LFO cursors)")
-endif()
-
 # Live filter curve on a free display plane (docs/MPC.md "Overlay (experimental)"): the module shell-mpc/overlay/ draws the response of Filter 1 on an overlay plane above the MPC's
 # own UI, from a thread of its own, and shows it while the "Filter 1" tab of the overlay skin (skin/TUI.json) is on screen. It uses
 # a display plane the MPC firmware does not offer to plugins. It is always built in (no option).
 # No display constant of any model is compiled in: the CRTC, the planes, the panel, the refresh and the rotation are found at run time (shell-mpc/overlay/discovery.h).
-# The plugin has ONE more display-only parameter after the spectrum columns, "Overlay Instance" (which plugin instance's page is on screen: several instances); the display thread
+# The plugin has ONE more display-only parameter after the pad pressure parameters, "Overlay Instance" (which plugin instance's page is on screen: several instances); the display thread
 # reports it to the host, so the overlay needs SYNTHYBOY_MPC_LFO_LIVE.
 # The developer log (shell-mpc/kit/log.h, macro MPCKIT_DEV_LOG) and the files the plugin and its GPU helper write into /tmp for the developer (shell-mpc/write_files.h, macro SYNTHYBOY_MPC_WRITE_FILES).
 # ON (default, today's behaviour: the device measurements need the status file): the log exists (every category off until /tmp/synthyboy-log.conf switches it on) and the files are written as before.
@@ -115,7 +109,7 @@ if(SYNTHYBOY_MPC_OVERLAY_GPU_ACTIVE)
     add_subdirectory(overlay/gpu-helper)
 endif()
 
-# Pad pressure to Filter 1 cutoff (docs/MPC.md "Pad pressure"): two automatable parameters "Pad Pressure" and "Pad Pressure Amount" after the spectrum columns (before the overlay build's "Overlay Instance", which stays last), saved in
+# Pad pressure to Filter 1 cutoff (docs/MPC.md "Pad pressure"): two automatable parameters "Pad Pressure" and "Pad Pressure Amount" after the LFO cursors (before the overlay build's "Overlay Instance", which stays last), saved in
 # the state chunk. The overlay's Master page reads them, so the MPC package needs the plugin built with this ON (the default of this shell). The
 # source default is 0: OFF builds the plugin byte for byte as it was without this code. The layer itself is in the own engine (the engine of the MPC package).
 option(SYNTHYBOY_MPC_PAD_PRESSURE "MPC shell: pad pressure to Filter 1 cutoff (two parameters, state)" ON)
