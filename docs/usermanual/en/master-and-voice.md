@@ -16,7 +16,7 @@ The Master page has two sides, chosen by the buttons **MAIN** and **TUNING & MPE
 | | STEREO | Stereo Routing 0 .. 100 percent, default 100 |
 | | VOICE OVERRIDE | LED list: Kill / Steal |
 | | LIMIT | off by default. When on, the output has a look-ahead of 3 ms and a peak ceiling at -0.5 dBFS |
-| | QUALITY | NO SMOOTHING (parameter changes jump at once instead of gliding; stored in the preset); OVERSAMPLE 4X (cleans up high notes of the wavetable oscillator; costs more processing) |
+| | QUALITY | NO SMOOTHING (parameter changes jump at once instead of gliding; stored in the preset); OVERSAMPLE 4X (cleans up high notes of the wavetable oscillator; costs more processing — remains toggleable on Gen 1 MPC models such as the MPC Key 61, where it is still under performance testing and may cause crackles on demanding patches) |
 | PITCH | TUNE | -100 .. +100 cents |
 | | TRANSPOSE | -48 .. +48 semitones |
 | | BEND UP, BEND DOWN | 0 .. 24 semitones, default 2; the **LINK** switch makes the down range follow the up range |

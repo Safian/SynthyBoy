@@ -62,3 +62,4 @@ The output stage starts at 0 dB with **LIMIT** off. With LIMIT on, the Master pa
 2. **Convolve character.** Add a track insert effect of the MPC itself if you want the cabinet colour back.
 3. **Quiet the Q-Link pop-up.** If the picture flickers when you touch a knob, switch off the Key 61's Q-Link status pop-up (see [Installation](INSTALL.md#key-61-switch-off-the-q-link-status-pop-up)).
 4. **Use key aftertouch.** The Key 61 keybed sends channel aftertouch. Route **Aftertouch** to a Macro or to Filter 1 Cutoff on the [Mod matrix](en/mod-matrix.md) for expressive control.
+5. **OVERSAMPLE 4X.** The **OVERSAMPLE 4X** switch on the [Master](en/master-and-voice.md) page remains toggleable on Gen 1 MPC models (such as the MPC Key 61), where this feature is still under performance testing and may limit polyphony or cause crackles on busy patches.

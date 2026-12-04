@@ -45,7 +45,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 - [ ] T-041 Resolve shot-to-shot fluctuating presets (Lo-Fi Rhodes 5.2 dB, Spectral Vowel Freeze 3.2, etc.) in leveller or engine while keeping un-limited `-0.55 dBFS` chord margin. Offline cause found (free-running Chorus LFO and per-note RNG of rlfo/Spectral/Granular, `fx_effects.h:270`, `voice.cpp:336`); open: re-measure N>=5 shots on Key 61 at HEAD and decide with the owner (chorus phase/sync vs metering).
 - [ ] T-042 Identify and eliminate constant Key 61 level drift vs offline table (`Vowel Table Lead +2.0`, `Frozen Aurora +1.7`, `Vocaloid Lead -2.5 dB`) to within `0.5 dB`. Offline part done (Vocaloid Lead depends on host BPM through delay.sync; others see T-013 level shifts); open: Key 61 measurement at HEAD with fixed 120 BPM.
 - [ ] T-043 Identify cause of `Pitch Drop 808` first v64 hit `4.25 dB` vs subsequent `6.09 dB` after load (`master.volume` ramp vs first-hit initialization). Offline part done (Vocaloid Lead depends on host BPM through delay.sync; others see T-013 level shifts); open: Key 61 measurement at HEAD with fixed 120 BPM.
-- [ ] T-046 [OWNER] Decide/mitigate unrestricted 4x OS switch & 5 skipped FX at tier `low` (`shell-mpc/denormal_scope.h` already sets `FPSCR.FZ` / `FPCR.FZ` bit 24 around audio render, verified by `arm_denormal_check.cpp` & `denormal_host.cpp`).
+- [ ] T-046 [OWNER] Decide/mitigate 5 skipped FX at tier `low` (`quality.oversample_4x` 4x OS switch decided 2026-12-04: stays toggleable & documented in `docs/usermanual/` as under Gen 1 performance testing; `shell-mpc/denormal_scope.h` already sets `FPSCR.FZ` / `FPCR.FZ` bit 24 around audio render, verified by `arm_denormal_check.cpp` & `denormal_host.cpp`).
 
 ## B06 — Mod: code
 
