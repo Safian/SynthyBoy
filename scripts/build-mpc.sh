@@ -138,15 +138,29 @@ sb_slot_init "$repo_root"
 # A gate is a background job with its own log (gate_dir/<name>.log, exit code in <name>.rc). gate_wait prints the log of each finished gate; the first failing gate stops the
 # others, shows its log and aborts the build before any package is produced or replaced.
 gate_dir="$(mktemp -d)"
-trap 'rm -rf "$gate_dir"' EXIT
 gate_pids=()
+container_names=()   # the Docker build containers of this run (docker_build names them): killing the process tree of a gate stops only the docker client, never the container (T-275)
 gate_start() { # name command...
     local name="$1"; shift
     ( set +e; "$@" > "$gate_dir/$name.log" 2>&1; echo $? > "$gate_dir/$name.rc" ) &   # set +e: the exit code of the gate must always reach the .rc file
     gate_pids+=("$!")
 }
 gate_kill_tree() { local c; for c in $(pgrep -P "$1" 2>/dev/null); do gate_kill_tree "$c"; done; kill "$1" 2>/dev/null || true; }
-gate_stop_all() { local p; for p in ${gate_pids[@]+"${gate_pids[@]}"}; do gate_kill_tree "$p"; done; }
+# Stops every gate: the containers first (docker kill: the container's PID 1 is a bash that ignores the TERM the docker client would forward, so it would run on, hold a build slot and
+# could still write into --out), then the process trees of the gates, then waits until no container of this run is left (at most 30 s).
+gate_stop_all() {
+    local p n i
+    for n in ${container_names[@]+"${container_names[@]}"}; do "$docker_cmd" kill "$n" >/dev/null 2>&1 || true; done
+    for p in ${gate_pids[@]+"${gate_pids[@]}"}; do gate_kill_tree "$p"; done
+    for n in ${container_names[@]+"${container_names[@]}"}; do
+        for i in $(seq 1 60); do
+            [[ -n "$("$docker_cmd" ps -q --filter "name=^${n}$" 2>/dev/null)" ]] || break
+            sleep 0.5
+        done
+    done
+}
+trap 'gate_stop_all; rm -rf "$gate_dir"' EXIT
+trap 'exit 1' HUP INT TERM
 gate_wait() { # names...
     local pending=("$@") rest n rc
     while (( ${#pending[@]} )); do
@@ -215,7 +229,7 @@ step_xpl() {
 if [[ "$skin_only" != 1 && "$xpl_presets" != "off" ]]; then
     xpl_work="$(mktemp -d)"
     xpl_set="$xpl_work/Presets"
-    trap 'rm -rf "$xpl_work" "$gate_dir"' EXIT   # replaced by cleanup_stage below, which removes both too
+    trap 'gate_stop_all; rm -rf "$xpl_work" "$gate_dir"' EXIT   # replaced by cleanup_stage below, which stops the gates and removes both too
 fi
 
 if [[ "$skin_only" != 1 ]]; then
@@ -259,13 +273,15 @@ echo "$me: source $repo_root (read-only), build trees $build_dir/<arch>, jobs $j
 # and one Docker build per architecture (each through a heavy slot; separate build trees and logs). Nothing is assembled until every one of them has passed.
 docker_build() { # arch
     echo "$me: === building $1 ==="
-    sb_slot "$docker_cmd" run --rm \
+    sb_slot "$docker_cmd" run --rm --name "$(container_name "$1")" \
         -v "$repo_root":/src:ro -v "$build_dir/$1":/build -v "$build_dir/$1-bench":/build-bench -v "$out_dir":/out -v "$MPC_SDK":/mpc-sdk:ro \
         -e ARCH="$1" -e JOBS="$jobs" -e NATIVE_SKIN="$native_skin" -e CMAKE_EXTRA_ARGS="${cmake_args[*]:-}" -e WITH_BENCH="$with_bench" -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" -e MPC_SDK_DIR=/mpc-sdk \
         "$image" bash /src/scripts/mpc-container-build.sh
 }
+container_name() { echo "synthyboy-mpc-build-$$-$1"; }
 if [[ "$skin_only" != 1 ]]; then
     started=()
+    for a in "${archs[@]}"; do container_names+=("$(container_name "$a")"); done
     gate_start skin_schema python3 "$repo_root/scripts/validate_synthyboy_skin.py" --schema-only "${skins_dir:-$repo_root/skin}"; started+=(skin_schema)
     if [[ "$xpl_presets" != "off" ]]; then gate_start xpl step_xpl; started+=(xpl); fi
     for a in "${archs[@]}"; do gate_start "build_$a" docker_build "$a"; started+=("build_$a"); done
