@@ -165,13 +165,159 @@ def tsv(rows):
     return "index\tname\tblock\tautomatable\tusers\n" + "".join("\t".join(str(c) for c in row) + "\n" for row in rows)
 
 
+# ---- the one-time compaction steps (T-111; removed with before.tsv in the clean-up step) ----
+
+BEFORE = ROOT / "tools/host-param-map/before.tsv"
+PARAMETER = re.compile(r"Parameter (\d+)")
+
+
+def before_rows():
+    return [line.split("\t") for line in BEFORE.read_text(encoding="utf-8").splitlines()[1:]]
+
+
+def kept_old_indices():
+    """Old host indices that stay on the host list: used by the skin / Q-Links, or the plugin talks to the host about them. Ascending = the new host order."""
+    return [int(r[0]) for r in before_rows() if any(u.startswith(("skin:", "qlinks", "plugin:")) for u in r[4].split(";"))]
+
+
+def genlist():
+    """Writes shell-mpc/host_list.inc from before.tsv (one line per kept parameter, old relative order)."""
+    keys = [p["key"] for p in json.loads((ROOT / "docs/params.json").read_text(encoding="utf-8"))["params"]]
+    reused = {int(a): c for a, _, c in re.findall(r'\{\s*(\d+),\s*"([\w.]+)",\s*"([\w.]+)"\s*\}', (ROOT / "shell-mpc/host_param_map.h").read_text(encoding="utf-8"))}
+    names = ("hostmap::kPadPressureBase", "hostmap::kOverlayIndex", "hostmap::kPlayBase", "hostmap::kQBase", "hostmap::kNativeUiBase")
+    v = host_params._values(names)
+    pad, play, q, nat = v[names[0]], v[names[2]], v[names[3]], v[names[4]]
+    consts = native_constants()
+    kept = set(kept_old_indices())
+    out = []
+    for r in before_rows():
+        idx, block = int(r[0]), r[2]
+        if idx not in kept:
+            continue
+        if block == "engine":
+            out.append(f'HOST_ENGINE ("{reused.get(idx, keys[idx])}")')
+        elif block == "pad":
+            out.append(f"HOST_PAD ({idx - pad})")
+        elif block == "overlay":
+            out.append("HOST_OVERLAY ()")
+        elif block == "play":
+            out.append(f"HOST_PLAY ({idx - play})")
+        elif block == "q":
+            out.append(f"HOST_Q ({idx - q})")
+        elif block == "native":
+            offset = idx - nat
+            base = max((c for c in consts if c[0] <= offset), key=lambda c: c[0])
+            out.append(f"HOST_NATIVE ({base[1]} + {offset - base[0]})" if offset - base[0] else f"HOST_NATIVE ({base[1]})")
+        else:
+            sys.exit(f"kept parameter in block {block}: {idx}")
+    path = ROOT / "shell-mpc/host_list.inc"
+    head = [line for line in path.read_text(encoding="utf-8").splitlines() if line.startswith("//")]
+    path.write_text("\n".join(head + out) + "\n", encoding="utf-8")
+    print(f"{len(out)} lines")
+
+
+def rewrite(check_only):
+    """Renumbers every `Parameter N` of skin/*.json and every Q-Link value of skin/Q-Links.json from the old to the new host list. A reference to a parameter that left is an error."""
+    new = {old: i for i, old in enumerate(kept_old_indices())}
+    missing, total = set(), [0]
+
+    def sub(m):
+        old = int(m.group(1))
+        if old not in new:
+            missing.add(old)
+            return m.group(0)
+        total[0] += 1
+        return f"Parameter {new[old]}"
+
+    def walk(node):
+        if isinstance(node, dict):
+            for k, v in node.items():
+                if k.startswith("Q-Link ") and isinstance(v, int):
+                    if v in new:
+                        node[k] = new[v]
+                        total[0] += 1
+                    else:
+                        missing.add(v)
+                else:
+                    walk(v)
+        elif isinstance(node, list):
+            for v in node:
+                walk(v)
+
+    for path in sorted((ROOT / "skin").glob("*.json")):
+        text = path.read_text(encoding="utf-8")
+        if path.name == "Q-Links.json":
+            data = json.loads(text)
+            walk(data)
+            out = json.dumps(data, indent=1, ensure_ascii=False) + "\n"
+        else:
+            out = PARAMETER.sub(sub, text)
+        if not check_only:
+            path.write_text(out, encoding="utf-8")
+    if missing:
+        sys.exit(f"references to parameters that are not on the new host list: {sorted(missing)}")
+    print(f"{total[0]} references renumbered")
+
+
+def occurrences(text, is_qlinks):
+    """[(json path, number)] of every `Parameter N` / Q-Link value in a skin file."""
+    found = []
+
+    def walk(node, path):
+        if isinstance(node, str):
+            for i, m in enumerate(PARAMETER.finditer(node)):
+                found.append((path + (i,), int(m.group(1))))
+        elif isinstance(node, dict):
+            for k, v in node.items():
+                if is_qlinks and k.startswith("Q-Link ") and isinstance(v, int):
+                    found.append((path + (k,), v))
+                else:
+                    walk(v, path + (k,))
+        elif isinstance(node, list):
+            for i, v in enumerate(node):
+                walk(v, path + (i,))
+
+    walk(json.loads(text), ())
+    return found
+
+
+def prove(plugin, before_ref):
+    """For every occurrence of a host number in skin/*.json and Q-Links.json: the name before.tsv gives the old number (file at `before_ref`) must equal the name the built plugin answers
+    for the number at the same JSON path now. Prints the counts; exits 1 on any mismatch."""
+    old_names = {int(r[0]): r[1] for r in before_rows()}
+    new_names = {i: name for i, name, _ in dump(plugin)}
+    checked = mismatches = 0
+    for path in sorted((ROOT / "skin").glob("*.json")):
+        qlinks = path.name == "Q-Links.json"
+        old = subprocess.run(["git", "show", f"{before_ref}:skin/{path.name}"], cwd=ROOT, check=True, capture_output=True, text=True).stdout
+        before, after = occurrences(old, qlinks), occurrences(path.read_text(encoding="utf-8"), qlinks)
+        if [p for p, _ in before] != [p for p, _ in after]:
+            sys.exit(f"{path.name}: the occurrences are not at the same JSON paths ({len(before)} before, {len(after)} after)")
+        for (where, a), (_, b) in zip(before, after):
+            checked += 1
+            if old_names.get(a) != new_names.get(b):
+                mismatches += 1
+                print(f"MISMATCH {path.name} {where}: old {a} {old_names.get(a)!r} -> new {b} {new_names.get(b)!r}")
+    print(f"prove: {checked} occurrences, {mismatches} mismatches")
+    sys.exit(1 if mismatches else 0)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=("table", "doc"))
-    parser.add_argument("--plugin", required=True)
+    parser.add_argument("command", choices=("table", "doc", "genlist", "rewrite", "prove"))
+    parser.add_argument("--plugin")
     parser.add_argument("--out")
+    parser.add_argument("--ref", default="HEAD", help="prove: the commit that holds the skin before the rewrite")
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
+    if args.command == "genlist":
+        return genlist()
+    if args.command == "rewrite":
+        return rewrite(args.check)
+    if not args.plugin:
+        parser.error("--plugin is required")
+    if args.command == "prove":
+        return prove(args.plugin, args.ref)
     rows = table(args.plugin)
     text = tsv(rows)
     if args.command == "doc":

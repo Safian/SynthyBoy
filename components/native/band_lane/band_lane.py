@@ -244,28 +244,32 @@ def build_band_lane_definition(skins_dir):
     return {DEFINITION: definition, "fxNativeBandCard": card}
 
 
-def lane_handles(base_parameter, lane):
-    """The remap of lane `lane` (0 ..): `base_parameter` is the host index of the first band-lane handle (fxbands field 0)."""
-    from_native = _size("band_lane.handles")
-    first = base_parameter + lane * from_native["lane"]
-    fields = from_native["fields"]
-    parameter = lambda field: f"Parameter {first + field}"
-    values = {"Data": parameter(fields["State"]), "State": parameter(fields["State"]), "Open": parameter(fields["Open"]), "Add": parameter(fields["Add"]),
-              "AddAvail": f"IndexedEnabling/1/2/{parameter(fields['AddAvail'])}",
-              "Shown": f"RangedEnabling/1/{STATES - 1}/{STATES}/{parameter(fields['State'])}"}
-    count = parameter(fields["Count"])
+def lane_handles(lane):
+    """The remap of lane `lane` (0 ..): the host numbers of the lane's handles (fxbands fields of `kFxBandLanes + lane * fxbands::kLaneHandles`), asked of the headers
+    (components/native/host_params); only the handles the skin binds are on the host list, so the numbers of a lane are not consecutive."""
+    from components.native.host_params import host_params
+    fields = _size("band_lane.handles")["fields"]
+    place = lambda field, index=0: f"kFxBandLanes + {lane} * fxbands::kLaneHandles + {fields[field]} + {index}"
+    wanted = [place(field) for field in ("State", "Range", "Info", "Count", "Open", "Add", "AddAvail")]
+    wanted += [place(field, index) for index in range(CARDS) for field in ("Select", "Power")]
+    number = host_params.parameter_numbers(*wanted)
+    parameter = lambda field: f"Parameter {number[place(field)]}"
+    values = {"Data": parameter("State"), "State": parameter("State"), "Open": parameter("Open"), "Add": parameter("Add"),
+              "AddAvail": f"IndexedEnabling/1/2/{parameter('AddAvail')}",
+              "Shown": f"RangedEnabling/1/{STATES - 1}/{STATES}/{parameter('State')}"}
+    count = parameter("Count")
     for index in range(CARDS):
-        select, power = first + fields["Select"] + index, first + fields["Power"] + index
+        select, power = number[place("Select", index)], number[place("Power", index)]
         values.update({f"Present{index}": f"RangedEnabling/{index + 1}/{CARDS}/{CARDS + 1}/{count}",
                        f"Select{index}": f"Parameter {select}",
                        f"Power{index}": f"Parameter {power}", f"Powered{index}": f"IndexedEnabling/1/2/Parameter {power}"})
-    values.update({"Range": parameter(fields["Range"]), "Info": parameter(fields["Info"])})
+    values.update({"Range": parameter("Range"), "Info": parameter("Info")})
     return values
 
 
-def build_band_lane_instance(name, rect, base_parameter, lane):
+def build_band_lane_instance(name, rect, lane):
     """One lane of the skin: an entry of `fxNativeBandLane` bound to lane `lane`'s handles; hidden while its State is 0."""
-    values = lane_handles(base_parameter, lane)
+    values = lane_handles(lane)
     entry = native_entry(name, DEFINITION, {"version": 1, "handleName": "Data"}, rect, gates=(values["Shown"],))
     entry["bounds"]["acceptsHWFocus"] = "Children"
     entry["handle remapping"]["map"] = [{"key": key, "value": value} for key, value in values.items()]
@@ -273,11 +277,9 @@ def build_band_lane_instance(name, rect, base_parameter, lane):
 
 
 def expected_instance(entry, lane):
-    """What `build_band_lane_instance` makes of a skin lane entry (`entry`, lane index `lane`): the entry's own name, the lane's rect (`lane_rect`) and the base parameter
-    derived from its `Data` handle (the lane's first handle). The generator's `--check` compares the hand-placed skin instances with this."""
-    data = next(item["value"] for item in entry["handle remapping"]["map"] if item["key"] == "Data")
-    base = int(data.split()[-1]) - lane * _size("band_lane.handles")["lane"]
-    return build_band_lane_instance(entry["componentData"]["name"], lane_rect(lane), base, lane)
+    """What `build_band_lane_instance` makes of a skin lane entry (`entry`, lane index `lane`): the entry's own name and the lane's rect (`lane_rect`); the handle numbers come from the
+    headers. The generator's `--check` compares the hand-placed skin instances with this."""
+    return build_band_lane_instance(entry["componentData"]["name"], lane_rect(lane), lane)
 
 
 def lane_rect(lane):

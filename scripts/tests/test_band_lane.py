@@ -60,8 +60,7 @@ class TestBandLane(unittest.TestCase):
 
     def test_one_definition_serves_every_lane(self):
         self.assertEqual(set(self.definitions), {lane.DEFINITION, "fxNativeBandCard"})
-        base = 5000
-        entries = [lane.build_band_lane_instance(f"L{i}", lane.lane_rect(i), base, i) for i in range(lane.LANES)]
+        entries = [lane.build_band_lane_instance(f"L{i}", lane.lane_rect(i), i) for i in range(lane.LANES)]
         for entry in entries:
             self.assertEqual(entry["componentData"]["type"], lane.DEFINITION)
         maps = [{item["key"]: item["value"] for item in e["handle remapping"]["map"]} for e in entries]
@@ -71,12 +70,10 @@ class TestBandLane(unittest.TestCase):
         text = json.dumps(self.definitions[lane.DEFINITION])
         used = set(re.findall(r'"(?:Present|Select|Power|Powered)\d+"|"(?:State|Range|Info|Open|Add|AddAvail)"', text))
         self.assertTrue({u.strip('"') for u in used} <= set(maps[0]))
-        # the lane's parameters stay inside the plugin's block of the lane
-        per = style.size("band_lane.handles")["lane"]
-        for i, m in enumerate(maps):
-            for value in m.values():
-                for number in re.findall(r"Parameter (\d+)", value):
-                    self.assertTrue(base + i * per <= int(number) < base + (i + 1) * per)
+        # the lanes follow each other on the host list: every number of a lane is below every number of the next one
+        numbers = [[int(n) for value in m.values() for n in re.findall(r"Parameter (\d+)", value)] for m in maps]
+        for first, second in zip(numbers, numbers[1:]):
+            self.assertLess(max(first), min(second))
 
     def test_card_is_the_shared_recipe(self):
         card = self.definitions["fxNativeBandCard"]

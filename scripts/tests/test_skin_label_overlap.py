@@ -13,6 +13,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 import validate_synthyboy_skin as validator  # noqa: E402
+sys.path.insert(0, str(ROOT))
+from components.native.host_params import host_params  # noqa: E402
+
+CHOICE_OPEN = host_params.parameter("kChoiceListOpen")   # "Choice List Open": the handle of the list popup
+
+
+def _number(expression):
+    """The host number (the N of `Parameter N`) of a native UI offset expression."""
+    return host_params.parameter_numbers(expression)[expression]
 
 
 def _entry(name, kind, bounds, *, bounds_type="Absolute", focus="No", gates=None, remap=None, data=None):
@@ -223,8 +232,8 @@ class TestSkinLabelOverlap(unittest.TestCase):
         self.assertEqual(children[0]["componentData"]["data"]["actions"][0]["handler"], "Focus Lost")
         self.assertEqual(children[0]["bounds"]["bounds"], "0 0 1280 800")
         self.assertEqual(children[0]["bounds"]["acceptsHWFocus"], "Yes")
-        # the popup's handle is the plugin's own (Parameter 3871) and has replacementStrings: the host closes the popup at a tap beside it only then (measured on the XL)
-        self.assertEqual({m["key"]: m["value"] for m in children[0]["handle remapping"]["map"]}, {"Data": "Parameter 3871"})
+        # the popup's handle is the plugin's own (kChoiceListOpen) and has replacementStrings: the host closes the popup at a tap beside it only then (measured on the XL)
+        self.assertEqual({m["key"]: m["value"] for m in children[0]["handle remapping"]["map"]}, {"Data": CHOICE_OPEN})
         self.assertEqual(children[1]["componentData"]["name"], "panel")
         self.assertEqual(children[1]["bounds"]["bounds"], "0 110 426 690")
 
@@ -234,10 +243,10 @@ class TestSkinLabelOverlap(unittest.TestCase):
                                  "Row 1", "Row 2", "Row 3", "Row 4", "Row 5", "Row 6", "Row 7", "Row 8", "Row 9", "Row 10",
                                  "PREVIOUS", "NEXT"])
         # ten rows of 62 px (owner, 2026-12-01): rows 1..7 keep their Parameter numbers, rows 8 and 9 sit in the appended host cells 4052..4059, row 10 in 4060..4063
-        gate_of = lambda k: 3558 + k if k < 7 else 4058 + (k - 7) if k < 9 else 4061
-        current_of = lambda k: 4045 + k if k < 7 else 4052 + (k - 7) if k < 9 else 4062
-        arrow_of = lambda k: 3985 + k if k < 7 else 4054 + (k - 7) if k < 9 else 4063
-        data_of = lambda k: 3545 + k if k < 7 else 4056 + (k - 7) if k < 9 else 4060
+        gate_of = lambda k: _number(f"modBoardOffset (modboard::ListRowGate + {k})")
+        current_of = lambda k: _number(f"kListCurrent + {k}" if k < 7 else f"kListMore + {k - 7}" if k < 9 else "kListLate")
+        arrow_of = lambda k: _number(f"kListState + {k}" if k < 7 else f"kListMore + {k - 7 + 2}" if k < 9 else "kListLate + 1")
+        data_of = lambda k: _number(f"modBoardOffset (modboard::ListRow + {k})")
         for k in range(10):
             row_entry = children[4 + k]
             self.assertEqual(row_entry["componentData"]["type"], "nativeListRow_426x62")
@@ -252,8 +261,8 @@ class TestSkinLabelOverlap(unittest.TestCase):
         self.assertEqual(children[4 + 9]["bounds"]["bounds"], "0 670 426 62")   # row 10 ends at y 732
         # the pager is ONE row at y 732..794 styled like the rows (62 px, same touch behaviour), no text (owner, 2026-12-01): « (previous, left) and » (next, right), two equal halves, each its own gate
         for index, (key, bounds, image, arrow_x, data, gate) in zip((14, 15), (
-                ("nativeListPager_prev_213x62", "0 732 213 62", "native_list_pager_prev.png", 10, 3553, 3993),
-                ("nativeListPager_next_213x62", "213 732 213 62", "native_list_pager_next.png", 147, 3554, 3994))):
+                ("nativeListPager_prev_213x62", "0 732 213 62", "native_list_pager_prev.png", 10, _number("modBoardOffset (modboard::ListPrev)"), _number("kListState + liststate::kHasPrev")),
+                ("nativeListPager_next_213x62", "213 732 213 62", "native_list_pager_next.png", 147, _number("modBoardOffset (modboard::ListNext)"), _number("kListState + liststate::kHasNext")))):
             entry = children[index]
             self.assertEqual(entry["componentData"]["type"], key)
             self.assertEqual(entry["bounds"]["bounds"], bounds)
@@ -285,7 +294,7 @@ class TestSkinLabelOverlap(unittest.TestCase):
 
     def test_title_popups_are_copies_named_by_their_openers(self):
         # One popup per title (owner + Neon, 2026-12-01; the host does not re-read a name the plugin changes): `nativeListOverlay_<slug>` is `nativeListOverlay` with the
-        # MenuOverlay handle `WithName[<TITLE>]/Parameter 3871` (XL: the title bar shows the title, a tap beside still closes). Every other list keeps `nativeListOverlay` (SELECT).
+        # MenuOverlay handle `WithName[<TITLE>]/kChoiceListOpen` (XL: the title bar shows the title, a tap beside still closes). Every other list keeps `nativeListOverlay` (SELECT).
         findings = validator.Findings()
         page = validator.load_skin_tui(ROOT / "skin" / "TUI.json", findings)
         self.assertEqual(findings.errors, [])
@@ -293,16 +302,16 @@ class TestSkinLabelOverlap(unittest.TestCase):
         self.assertNotIn("nativeListOverlaySource", defs)
         plain = defs["nativeListOverlay"]
         remap = lambda d: d["componentsData"][0]["handle remapping"]["map"]
-        self.assertEqual(remap(plain), [{"key": "Data", "value": "Parameter 3871"}])
+        self.assertEqual(remap(plain), [{"key": "Data", "value": CHOICE_OPEN}])
         popups = {k: v for k, v in defs.items() if k.startswith("nativeListOverlay_")}
         self.assertGreater(len(popups), 20)
         for key, popup in popups.items():
             title = remap(popup)[0]["value"]
-            self.assertTrue(title.startswith("WithName[") and title.endswith("]/Parameter 3871"), key)
-            name = title[len("WithName["):-len("]/Parameter 3871")]
+            self.assertTrue(title.startswith("WithName[") and title.endswith("]/" + CHOICE_OPEN), key)
+            name = title[len("WithName["):-len("]/" + CHOICE_OPEN)]
             self.assertLessEqual(len(name), 31, key)
             # identical rows, pager, gates and handles: everything but the one remap value
-            self.assertEqual(json.loads(json.dumps(popup).replace(title, "Parameter 3871")), plain, key)
+            self.assertEqual(json.loads(json.dumps(popup).replace(title, CHOICE_OPEN)), plain, key)
 
         def opened_overlays(key):
             return [a.get("additionalData") for a in defs[key]["actions"] if a.get("handler") == "Show Overlay"]

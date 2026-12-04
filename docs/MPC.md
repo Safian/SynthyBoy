@@ -47,7 +47,7 @@ The output folder is named `Safian - VST - SynthyBoy` and contains:
 - `Plugin Skins` — the touch-screen UI and Q-Links knob mapping, committed in `skin/` (edited directly, except the definitions and images of the components registered in `components/native/skin-sync.json`, which `scripts/sync-skin-from-components.py` generates), including the browser artwork tile (`Plugin Skins/browser_images/soundsmode.png`) for Sounds > INSTRUMENTS.
 
 Skin install checks (`scripts/validate_synthyboy_skin.py`, run by `scripts/install-mpc-package.sh` before every install):
-- Every `Parameter N` handle in `TUI.json` must be below the plugin parameter count: `docs/params.json` count plus the MPC extras that `shell-mpc/synthyboy_mpc.cpp` adds to `numParams`, computed by compiling `scripts/skin-param-extra.cpp` against the committed headers (needs `c++`; no binary is read).
+- Every `Parameter N` handle in `TUI.json` must be below the plugin parameter count: the host parameter count: the lines of `shell-mpc/host_list.inc` (`hostmap::hostParamCount()`, read through the header probe of `components/native/host_params`; needs `c++`; no binary is read). Every Q-Link value of `Q-Links.json` must be below it too.
 - There is no baseline comparison of the definitions (owner, 2026-11-29: the skin changes continuously); the schema and semantic checks are the gate.
 
 Skin format schema (`schemas/skin-tui.schema.json`, `schemas/skin-qlinks.schema.json`, JSON Schema draft-07, checked first by the same script with `jsonschema`; a missing `jsonschema` fails the run):

@@ -19,6 +19,8 @@ except ImportError:  # a missing validator must fail the install, never skip the
     sys.exit("jsonschema is required (pip install jsonschema); the skin schema check cannot be skipped")
 
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))   # components/native/host_params (the header probe) when the validator runs as a script
 TUI_SCHEMA = ROOT / "schemas/skin-tui.schema.json"
 QLINKS_SCHEMA = ROOT / "schemas/skin-qlinks.schema.json"
 SDK_MAX_TABS = 32  # SDK docs/ui-reference.md 3.5 "Limits: at most 32 tabs in total and at most 8 sub-tabs per function key"; the proven skin (git 1fd0d592) runs 37 tabs on both devices
@@ -135,15 +137,9 @@ def check_handle_list_shape(page):
 
 
 def plugin_param_count():
-    """Total MPC host parameter count computed from committed headers and core/src/param_table.cpp."""
-    with tempfile.TemporaryDirectory() as tmp:
-        exe = Path(tmp) / "extra"
-        build = subprocess.run(["c++", "-std=c++17", "-w", f"-I{ROOT / 'shell-mpc'}", f"-I{ROOT / 'core/include'}",
-                                str(ROOT / "scripts/skin-param-extra.cpp"), str(ROOT / "core/src/param_table.cpp"), "-o", str(exe)],
-                               capture_output=True, text=True)
-        if build.returncode:
-            raise ValueError(f"cannot compute the plugin parameter count (c++ failed): {build.stderr.strip()[:400]}")
-        return int(subprocess.run([str(exe)], capture_output=True, text=True, check=True).stdout)
+    """The number of parameters on the host list (`hostmap::hostParamCount()`: the lines of shell-mpc/host_list.inc), through the header probe of components/native/host_params."""
+    from components.native.host_params import host_params
+    return host_params._values(("hostmap::hostParamCount ()",))["hostmap::hostParamCount ()"]
 
 
 def check_parameter_handles(page):
@@ -157,19 +153,14 @@ def check_parameter_handles(page):
         raise ValueError(f"'Parameter N' handles at or above the plugin parameter count {count}: {bad[:20]}")
 
 
-def check_display_bindings(page, qlinks):
-    first = 2637  # hostmap::kLiveBase (fixed even as appended osc4.* parameters grow past 4083)
-    live = range(first, first + 4)  # the four "LFO n Cursor" placeholder slots (host_param_map.h kLiveCount)
-    for value in walk([page["tabs"], page["componentDefinitions"]]):
-        if isinstance(value, str):
-            for match in re.finditer(r"\bParameter (\d+)\b", value):
-                if int(match[1]) in live:
-                    raise ValueError(f"unnotified display binding in native skin: {match[0]}")
+def check_qlink_handles(qlinks):
+    """Every Q-Link of skin/Q-Links.json binds a host index that is on the host list (below the plugin parameter count)."""
+    count = plugin_param_count()
     groups = [row["Q-Links"] for row in qlinks["Screen Mode Q-Links"]["map"]] + [qlinks["Program Mode Q-Links"]]
     for group in groups:
         for index in group.values():
-            if index in live:
-                raise ValueError(f"unnotified display binding in native Q-Links: {index}")
+            if not isinstance(index, int) or not 0 <= index < count:
+                raise ValueError(f"Q-Link binds host index {index}, which is not on the host list (0 .. {count - 1})")
 
 
 class _Pairs(list):
@@ -731,6 +722,12 @@ def tui_semantics(page, schema, skins, findings, sources=None):
         findings.error("$", f"skin picture '{name}' is named by no reachable definition and no tab (delete it and the generator that writes it)")
 
 
+def _navigation_handle(field):
+    """`Parameter N` of the Mod page navigation handle `field` (the group selectors the host draws replacementStrings on)."""
+    from components.native.host_params import host_params
+    return host_params.parameter("kModNavigation + mod::" + field)
+
+
 def choice_list_table():
     """The slot table of the one-tap choice lists (shell-mpc/choice_list_slots.h) through components/native/host_params: ([the Parameter N of the opener handle of every slot],
     [the Parameter N of the Data handle of every slot])."""
@@ -746,7 +743,7 @@ def check_choice_lists(page, definitions, findings):
     (3) every `ListOpen` / `<name>List` remap pairs with `ResetOnGestureEnd/Parameter <slot_param>` for its `Data` handle in `choice_list_slots.h`."""
     slot_params, table = choice_list_table()
     param_to_slot = {parameter: s for s, parameter in enumerate(slot_params)}
-    if len(set(table)) != len(table):
+    if len({t for t in table if t >= 0}) != len([t for t in table if t >= 0]):
         findings.error("$", "shell-mpc/choice_list_slots.h: a Data handle is listed in two slots")
     def_by_key = {d["key"]: d["value"] for d in definitions}
 
@@ -810,7 +807,7 @@ def check_choice_lists(page, definitions, findings):
                         findings.error(where, f"{owner} / {name}: {key} routes to {value!r} but {data} routes to {mapping[data]!r} (expected {expect!r})")
     header = (ROOT / "shell-mpc/native_choice_list.h").read_text(encoding="utf-8")
     replacements = {r.get("key"): r.get("value") for r in page.get("replacementStrings", [])}
-    for name, handle in (("kModSourceGroupNames", "Parameter 2905"), ("kModDestinationGroupNames", "Parameter 2906")):
+    for name, handle in (("kModSourceGroupNames", _navigation_handle("SourceGroup")), ("kModDestinationGroupNames", _navigation_handle("DestinationGroup"))):
         found = re.search(name + r"\[\]\s*=\s*\{(.*?)\};", header, re.S)
         names = re.findall(r'"([^"]*)"', found[1]) if found else None
         if names != replacements.get(handle):
@@ -937,8 +934,7 @@ def validate_package(package, *, check_live=False, require_theme_json=True):
     qlinks = json.loads((skins / "Q-Links.json").read_bytes())
     check_parameter_handles(page)
     check_handle_list_shape(page)
-    if check_live:
-        check_display_bindings(page, qlinks)
+    check_qlink_handles(qlinks)
     if (page["version"], page["componentDefinitions"]["version"], qlinks["version"],
             qlinks["Screen Mode Q-Links"]["version"]) != (1, 2, 4, 4):
         raise ValueError("unsupported native skin or Q-Link version")
