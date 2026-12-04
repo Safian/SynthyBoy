@@ -56,7 +56,8 @@ struct OscTick
     bool lowMorph = false;                // economy group Morph (tier low): the spectral morph is rebuilt every 512 samples, from a transform of half the size
     bool fastMath = false;                // economy group Math (tier low): the warps use the cheaper forms of dsp/fastmath.h
     bool scalarWarp = false;              // measurements (setOwnSavingsOff, kOwnSavingVectorWarp): the oversampled samples one by one also where the four lane form exists
-    bool padding[7] = {};                 // explicit: 9 bools + 7 = 16 bytes, so that the size is the sum of the fields on 32 and 64 bit
+    bool blendLevels = false;             // tier high: an unwarped, unmorphed table read cross-fades the two adjacent band limit levels (Wavetable::levelBlend) instead of switching
+    bool padding[6] = {};                 // explicit: 10 bools + 6 = 16 bytes, so that the size is the sum of the fields on 32 and 64 bit
 };
 static_assert (sizeof (OscTick) == 2 * sizeof (void*) + 30 * 4 + 16, "OscTick must not have padding bytes (WtOsc::update compares ticks as bytes)");
 
@@ -69,7 +70,8 @@ inline bool sameOscTick (const OscTick& a, const OscTick& b) noexcept
         && a.warpSrc[0] == b.warpSrc[0] && a.warpSrc[1] == b.warpSrc[1] && a.warpAmount[0] == b.warpAmount[0] && a.warpAmount[1] == b.warpAmount[1]
         && a.warpPhase[0] == b.warpPhase[0] && a.warpPhase[1] == b.warpPhase[1] && a.warpSpread[0] == b.warpSpread[0] && a.warpSpread[1] == b.warpSpread[1]
         && a.startPhase == b.startPhase && a.active == b.active && a.remap == b.remap && a.morphType == b.morphType && a.morphAmount == b.morphAmount
-        && a.morphSpread == b.morphSpread && a.oversample == b.oversample && a.smooth == b.smooth && a.lowWarp == b.lowWarp && a.lowMorph == b.lowMorph && a.fastMath == b.fastMath && a.scalarWarp == b.scalarWarp && a.shareMorph == b.shareMorph;
+        && a.morphSpread == b.morphSpread && a.oversample == b.oversample && a.smooth == b.smooth && a.lowWarp == b.lowWarp && a.lowMorph == b.lowMorph && a.fastMath == b.fastMath && a.scalarWarp == b.scalarWarp && a.shareMorph == b.shareMorph
+        && a.blendLevels == b.blendLevels;
 }
 
 /** Hermite interpolation of the four samples x[-1], x[0], x[1], x[2] at x[0] + f. */
@@ -257,6 +259,8 @@ public:
         havePrev = false;
         haveLast = false;
         wtFadeOld = nullptr;
+        for (auto& m : mipLevel)
+            m = -1;
         morphAge = kMorphRebuild;
         for (auto& k : morphKeyOk)
             k = false;
@@ -1061,6 +1065,19 @@ public:
             if (simpleCycle != nullptr)
             {
                 SB_SECTION (sections::oscTable);
+                float mw0 = 1.0f, mw1 = 1.0f;
+                if (tick.blendLevels && mipBlend (0, level, ratio, t0 + n >= kControlPeriod, mw0, mw1))
+                {
+                    // the two levels of the blend: this one written, the coarser one added (the sums of the general path: 0 + fine + coarse)
+                    const int Nc = Wavetable::size (level + 1);
+                    uint32_t phc = phase[0];
+                    renderSimple (L, R, t0, n, phase[0], simpleCycle, static_cast<float> (N), N, prevGainL[0] * mw0, curGainL[0] * mw1, prevGainR[0] * mw0, curGainR[0] * mw1,
+                                  prevInc[0], curInc[0], invP, wt.scale());
+                    renderPlain (L, R, t0, n, phc, simpleCycle + Wavetable::levelStep (level), static_cast<const int16_t*> (nullptr), 0.0f, 0.0f, static_cast<float> (Nc), Nc,
+                                 prevGainL[0] * (1.0f - mw0), curGainL[0] * (1.0f - mw1), prevGainR[0] * (1.0f - mw0), curGainR[0] * (1.0f - mw1), prevInc[0], curInc[0], invP,
+                                 0.0f, true, wt.scale());
+                }
+                else
                 renderSimple (L, R, t0, n, phase[0], simpleCycle, static_cast<float> (N), N, prevGainL[0], curGainL[0], prevGainR[0], curGainR[0],
                               prevInc[0], curInc[0], invP, wt.scale());
                 saveLastCross (cross, n);
@@ -1376,6 +1393,29 @@ public:
             }
             const bool hasBlend = morphing ? (cB != nullptr) : (cB16 != nullptr || multi.c[0] != nullptr);
             const float fscale = static_cast<float> (N);
+            // Tier high, the plain table read (not oversampled, no spectral morph): the level and the next coarser one are cross-faded (mipBlend ()). The coarser cycles are the
+            // same keys one level on (Wavetable::levelStep), read at their own size. The oversampled path needs none of it: its level changes happen above the output band
+            // (band limit 3.2 or 1.0 times the host rate) and the decimator removes them; a morph cycle is built to the harmonic count of the pitch, not from the levels.
+            float mw0 = 1.0f, mw1 = 1.0f;
+            const bool mip = tick.blendLevels && !warped && !morphing && mipBlend (v, level, ratio, t0 + n >= kControlPeriod, mw0, mw1);
+            const int Nc = mip ? Wavetable::size (level + 1) : N;
+            const float fscaleC = static_cast<float> (Nc);
+            const int16_t* cA16c = nullptr;
+            const int16_t* cB16c = nullptr;
+            MultiCycles multiC;
+            float mipWk = 1.0f; // the weight of the finer level at the sample being made (the sampleAt () loop sets it)
+            if (mip)
+            {
+                const std::ptrdiff_t step = Wavetable::levelStep (level);
+                cA16c = cA16 != nullptr ? cA16 + step : nullptr;
+                cB16c = cB16 != nullptr ? cB16 + step : nullptr;
+                multiC = multi;
+                for (auto& c : multiC.c)
+                    if (c != nullptr)
+                        c += step;
+            }
+            const float pgL = prevGainL[v] * mw0, cgL = curGainL[v] * mw1, pgR = prevGainR[v] * mw0, cgR = curGainR[v] * mw1; // the gains of the finer level (mip only)
+            const float pgLc = prevGainL[v] * (1.0f - mw0), cgLc = curGainL[v] * (1.0f - mw1), pgRc = prevGainR[v] * (1.0f - mw0), cgRc = curGainR[v] * (1.0f - mw1);
             const float f0Hz = std::max (curInc[v], prevInc[v]) * static_cast<float> (sampleRate);
             const bool filt0 = tick.warp[0] == kWarpFilterLpf || tick.warp[0] == kWarpFilterHpf;
             const bool filt1 = tick.warp[1] == kWarpFilterLpf || tick.warp[1] == kWarpFilterHpf;
@@ -1440,6 +1480,23 @@ public:
                     const float pos = q * fscale;
                     const int idx = std::clamp (static_cast<int> (pos), 0, N);
                     const float fr = pos - static_cast<float> (idx);
+                    if (mip)
+                    {
+                        // the same phase in the coarser level's cycle(s), then the cross-fade of the two levels
+                        const float posC = q * fscaleC;
+                        const int idxC = std::clamp (static_cast<int> (posC), 0, Nc);
+                        const float frC = posC - static_cast<float> (idxC);
+                        float rc;
+                        if (multiC.c[0] != nullptr)
+                            rc = evalMulti (multiC, idxC, frC, wB);
+                        else
+                        {
+                            rc = hermite (cA16c + idxC, frC, wtScale);
+                            if (cB16c != nullptr)
+                                rc = lerp (rc, hermite (cB16c + idxC, frC, wtScale), wB);
+                        }
+                        return lerp (rc, readTable (idx, fr, wB), mipWk);
+                    }
                     return readTable (idx, fr, wB);
                 };
                 float y = read (pp);
@@ -1480,6 +1537,27 @@ public:
                     else
                         renderPlain (L, R, t0, n, ph, cA, cB, wB0, wB1, fscale, N, prevGainL[v], curGainL[v], prevGainR[v], curGainR[v], prevInc[v], curInc[v], invP, nPow2 ? invN : 0.0f, true, 1.0f);
                 }
+                else if (mip)
+                {
+                    // the two levels one after the other, each with its share of the gain ramp (the shares add up to the gain): first the finer one, then the coarser one from
+                    // the same phase
+                    uint32_t phc = ph;
+                    if (multi.c[0] != nullptr)
+                    {
+                        renderPlainMulti (L, R, t0, n, ph, multi, wB0, wB1, fscale, N, pgL, cgL, pgR, cgR, prevInc[v], curInc[v], invP, reference_ ? 0.0f : (nPow2 ? invN : 0.0f));
+                        renderPlainMulti (L, R, t0, n, phc, multiC, wB0, wB1, fscaleC, Nc, pgLc, cgLc, pgRc, cgRc, prevInc[v], curInc[v], invP, reference_ ? 0.0f : (nPow2 ? invN : 0.0f));
+                    }
+                    else if (reference_)
+                    {
+                        renderPlainReference (L, R, t0, n, ph, cA16, cB16, wB0, wB1, fscale, N, pgL, cgL, pgR, cgR, prevInc[v], curInc[v], invP, wtScale);
+                        renderPlainReference (L, R, t0, n, phc, cA16c, cB16c, wB0, wB1, fscaleC, Nc, pgLc, cgLc, pgRc, cgRc, prevInc[v], curInc[v], invP, wtScale);
+                    }
+                    else
+                    {
+                        renderPlain (L, R, t0, n, ph, cA16, cB16, wB0, wB1, fscale, N, pgL, cgL, pgR, cgR, prevInc[v], curInc[v], invP, nPow2 ? invN : 0.0f, true, wtScale);
+                        renderPlain (L, R, t0, n, phc, cA16c, cB16c, wB0, wB1, fscaleC, Nc, pgLc, cgLc, pgRc, cgRc, prevInc[v], curInc[v], invP, nPow2 ? invN : 0.0f, true, wtScale);
+                    }
+                }
                 else if (multi.c[0] != nullptr)
                 {
                     renderPlainMulti (L, R, t0, n, ph, multi, wB0, wB1, fscale, N, prevGainL[v], curGainL[v], prevGainR[v], curGainR[v], prevInc[v], curInc[v], invP, reference_ ? 0.0f : (nPow2 ? invN : 0.0f));
@@ -1498,6 +1576,8 @@ public:
                 for (int k = 0; k < n; ++k)
                 {
                     const float t = static_cast<float> (t0 + k + 1) * invP;
+                    if (mip)
+                        mipWk = lerp (mw0, mw1, t);
                     const float y = sampleAt (ph, k, 1.0f, lerp (wB0, wB1, stepFrac (k + 1)));
                     L[k] += y * lerp (prevGainL[v], curGainL[v], t);
                     R[k] += y * lerp (prevGainR[v], curGainR[v], t);
@@ -2617,6 +2697,24 @@ private:
     int offU = 0, offMode = 0;
     float offCurve = 0.0f, offRange = 0.0f, offValue[kMaxVoices] = {};
     float freqInc[kMaxVoices] = {};
+    // The mip level blend of tier high (OscTick::blendLevels): the level each lane read at the end of its last period (-1: none yet) and the weight of that level there.
+    int mipLevel[kMaxVoices] = { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
+    float mipW[kMaxVoices] = {};
+    /** The weights of `level` (the rest is level + 1) at the start (w0) and at the end (w1) of the period of lane v; true when the coarser level is read at all. The end weight
+        is Wavetable::levelBlend () of the period's ratio; the start weight is where the last period ended: its end weight in the same level, 0 when it read a coarser level
+        (that one is this period's level + 1) and 1 when it read a finer one (its level + 1 is this period's level), so the weights are continuous across a level change up to
+        what the last period still held of its second level (bounded by the change of the ratio in one period). `lastChunk`: the call ends the period, the state moves on. */
+    bool mipBlend (int v, int level, float ratio, bool lastChunk, float& w0, float& w1) noexcept
+    {
+        w1 = Wavetable::levelBlend (level, ratio);
+        w0 = mipLevel[v] < 0 ? w1 : (mipLevel[v] == level ? mipW[v] : (mipLevel[v] > level ? 0.0f : 1.0f));
+        if (lastChunk)
+        {
+            mipLevel[v] = level;
+            mipW[v] = w1;
+        }
+        return (w0 < 1.0f || w1 < 1.0f) && level + 1 < Wavetable::kNumLevels;
+    }
     float laneRatio[kMaxVoices] = {};      // the argument of Wavetable::levelFor () of each lane at its last render and the answers
     int laneLevel[kMaxVoices] = {}, laneSize[kMaxVoices] = {};
     bool laneRatioOk[kMaxVoices] = {};

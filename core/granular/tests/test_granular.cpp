@@ -894,3 +894,60 @@ TEST (granular_mip_selection_blocks_fractional_octave_aliasing)
     std::printf ("\n");
 }
 
+
+// A pitch change across a mip boundary (ratio 2: level 1 below, level 2 above) does not switch the level inside a sounding grain: a grain keeps the rate and the level it was
+// spawned with (Grain::mip), so the new level only enters with the next grain, under that grain's window, from zero. Two clouds with the same seed, one stays at ratio 1.9, the
+// other goes to 2.1 at a block boundary: they are the same bits until the first grain spawned after the change, and from there the difference grows as that grain's window opens.
+// (With per sample rate modulation, `rateMod`, the level is picked per sample and does switch inside a grain; see docs/dsp-knowledge/antialiasing.md "Mip level blend".)
+TEST (granular_pitch_change_across_a_mip_boundary_enters_with_new_grains_only)
+{
+    Tone tone (9000.0); // level 1 keeps it (band 11 kHz), level 2 does not (5.5 kHz)
+    const auto view = tone.data.view();
+    CHECK (tone.data.numMipLevels() >= 3);
+    GrainParams p;
+    p.pitchRatio = 1.9f;
+    p.densityHz = 20.0f;
+    p.lengthSec = 0.1f;
+    p.windowAmount = 1.0f;
+    p.manual = true;
+    p.position = 0.3f;
+    GranularVoice a, b;
+    a.prepare (44100.0);
+    b.prepare (44100.0);
+    a.noteOn (&view, p, 7u, 0.0f, true, 0.0f);
+    b.noteOn (&view, p, 7u, 0.0f, true, 0.0f);
+    constexpr int kBlock = 64, kBlocks = 400, kChange = 150;
+    std::vector<float> ya, yb, l (kBlock), r (kBlock);
+    for (int blk = 0; blk < kBlocks; ++blk)
+    {
+        GrainParams pb = p;
+        pb.pitchRatio = blk >= kChange ? 2.1f : 1.9f;
+        a.process (p, l.data(), r.data(), kBlock, nullptr);
+        ya.insert (ya.end(), l.begin(), l.end());
+        b.process (pb, l.data(), r.data(), kBlock, nullptr);
+        yb.insert (yb.end(), l.begin(), l.end());
+    }
+    size_t firstDiff = ya.size();
+    for (size_t i = 0; i < ya.size(); ++i)
+        if (std::memcmp (&ya[i], &yb[i], 4) != 0)
+        {
+            firstDiff = i;
+            break;
+        }
+    double early = 0.0, late = 0.0, peak = 0.0;
+    for (size_t i = firstDiff; i < ya.size(); ++i)
+    {
+        const double d = std::fabs (static_cast<double> (ya[i]) - yb[i]);
+        if (i < firstDiff + 64)
+            early = std::max (early, d);
+        late = std::max (late, d);
+        peak = std::max (peak, std::fabs (static_cast<double> (ya[i])));
+    }
+    std::printf ("GRANMIP-BOUNDARY change at sample %d, first difference at %zu, largest difference in its first 64 samples %.3g, later %.3g (output peak %.3g)\n", kChange * kBlock,
+                 firstDiff, early, late, peak);
+    CHECK (firstDiff >= static_cast<size_t> (kChange * kBlock)); // nothing that sounded at the change was touched
+    CHECK (firstDiff < ya.size());
+    CHECK (peak > 0.1);
+    CHECK (early < 0.01 * peak);  // the first grain of the new level starts under its window (Hann, 4410 samples: 0.002 after 64 samples)
+    CHECK (late > 0.2 * peak);    // and the two clouds do become different sounds
+}

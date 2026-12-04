@@ -1537,6 +1537,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
             t.lowMorph = (g.economy & kEconomyMorph) != 0;
             t.fastMath = (g.economy & kEconomyMath) != 0;
             t.scalarWarp = g.scalarWarp;
+            t.blendLevels = g.quality >= 2; // tier high: the band limit levels of the plain table read are cross-faded (WtOsc::mipBlend)
             t.shareMorph = g.lowShareMorph;
             t.remap = nullptr;
         }
@@ -1652,6 +1653,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
             t.lowMorph = (g.economy & kEconomyMorph) != 0;
             t.fastMath = (g.economy & kEconomyMath) != 0;
             t.scalarWarp = g.scalarWarp;
+            t.blendLevels = g.quality >= 2; // tier high: the band limit levels of the plain table read are cross-faded (WtOsc::mipBlend)
             t.shareMorph = g.lowShareMorph;
             t.remap = nullptr;
             if (cs != nullptr)

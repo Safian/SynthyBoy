@@ -263,12 +263,24 @@ int Wavetable::size (int level) noexcept
     return levels().size[std::clamp (level, 0, kNumLevels - 1)];
 }
 
+namespace
+{
+constexpr float kHarmFloat[Wavetable::kNumLevels] = {
+    1024.0f, 512.0f, 256.0f, 181.0f, 128.0f, 91.0f, 64.0f, 45.0f, 32.0f,
+    23.0f, 16.0f, 11.0f, 8.0f, 6.0f, 4.0f, 3.0f, 2.0f, 1.0f
+};
+} // namespace
+
+float Wavetable::levelBlend (int level, float nyquistOverFundamental) noexcept
+{
+    if (level < 0 || level + 1 >= kNumLevels)
+        return 1.0f; // the coarsest level has nothing below it
+    const float lo = kHarmFloat[level], hi = level > 0 ? kHarmFloat[level - 1] : 2.0f * kHarmFloat[0];
+    return std::clamp ((nyquistOverFundamental - lo) / (kLevelBlendZone * (hi - lo)), 0.0f, 1.0f);
+}
+
 int Wavetable::levelFor (float nyquistOverFundamental) noexcept
 {
-    static constexpr float kHarmFloat[kNumLevels] = {
-        1024.0f, 512.0f, 256.0f, 181.0f, 128.0f, 91.0f, 64.0f, 45.0f, 32.0f,
-        23.0f, 16.0f, 11.0f, 8.0f, 6.0f, 4.0f, 3.0f, 2.0f, 1.0f
-    };
     if (nyquistOverFundamental >= static_cast<float> (kHarm))
         return 0;
     for (int m = 1; m < kNumLevels; ++m)

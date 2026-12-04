@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "dsp/noise_coeff.h"
+#include "alias_measure.h"
 #include "osc/wt_osc.h"
 #include "test_runner.h"
 
@@ -1137,3 +1138,316 @@ TEST (own_wt_osc_external_shared_morph_scratch_and_tier_sized_history)
 }
 
 
+
+// ---- the mip level blend of tier high (OscTick::blendLevels, docs/dsp-knowledge/antialiasing.md "Mip level blend") ----------------------------------------------------------------
+namespace
+{
+/** A table of one frame with the given harmonics (sine components). */
+std::unique_ptr<Wavetable> harmonicTable (const std::vector<std::pair<int, float>>& harmonics)
+{
+    std::vector<std::vector<float>> cc (1, std::vector<float> (Wavetable::kCycle / 2 + 1, 0.0f)), ss = cc;
+    for (const auto& h : harmonics)
+        ss[0][static_cast<size_t> (h.first)] = h.second;
+    auto wt = std::make_unique<Wavetable>();
+    wt->build (cc, ss, false);
+    return wt;
+}
+
+OscTick plainTick (const Wavetable* wt, float semis, bool blend)
+{
+    OscTick t;
+    t.wt = wt;
+    t.semis = semis;
+    t.level = 1.0f;
+    t.voices = 1;
+    t.spread = 0.0f;
+    t.active = true;
+    t.blendLevels = blend;
+    return t;
+}
+
+float semisOfRatio (double ratio, double rate) { return static_cast<float> (69.0 + 12.0 * std::log2 (0.5 * rate / ratio / 440.0)); }
+
+uint64_t fnv (uint64_t h, const float* x, int n)
+{
+    for (int i = 0; i < n; ++i)
+    {
+        uint32_t u;
+        std::memcpy (&u, &x[i], 4);
+        for (int b = 0; b < 4; ++b)
+        {
+            h ^= (u >> (8 * b)) & 0xFFu;
+            h *= 0x100000001B3ull;
+        }
+    }
+    return h;
+}
+} // namespace
+
+// The blend is the same bits in the reference oscillator, in the shipped one and with the single voice fast path off; a tick without the flag (tiers low and medium) never reads a
+// second level: its checksum line is the one of the code before the blend (compare the line across builds), and the flag does change the output.
+TEST (own_wt_osc_level_blend_equals_the_reference_and_off_is_untouched)
+{
+    int chunks = 0, mismatch = 0, differsFromOff = 0;
+    uint64_t hashOff = 0xCBF29CE484222325ull;
+    for (int seed = 1; seed <= 24; ++seed)
+    {
+        TestRng r (static_cast<uint64_t> (seed) + 9000);
+        const auto tables = makeTables (r);
+        Patcher P (r, tables);
+        P.warpPercent = seed % 3 == 0 ? 40 : 0; // mostly the plain read: the warps of the plain path (Odd / Even, the filter warps) and the oversampled ones in every third seed
+        P.morphPercent = seed % 4 == 0 ? 30 : 0;
+        WtOsc ref, opt, noSimple, off;
+        ref.setReference (true);
+        noSimple.setSimpleFast (false);
+        WtOsc* all[4] = { &ref, &opt, &noSimple, &off };
+        for (WtOsc* o : all)
+        {
+            o->setLowMorphSingleCycle (false);
+            o->prepareMorph();
+        }
+        Rng rng[4];
+        const double rate = seed % 2 == 0 ? 44100.0 : 96000.0;
+        OscTick t = P.fresh();
+        for (int i = 0; i < 4; ++i)
+            all[i]->start (t.startPhase, 0.5f, rng[i]);
+        bool first = true;
+        for (int per = 0; per < 160; ++per)
+        {
+            if (!first)
+                P.mutate (t);
+            if (per % 3 == 0)
+                t.semis += 0.37f * r.bi(); // the pitch glides across the level boundaries
+            float out[4][2][32];
+            for (int i = 0; i < 4; ++i)
+            {
+                OscTick ti = t;
+                ti.blendLevels = i != 3;
+                all[i]->update (ti, rate, rng[i]);
+                all[i]->updateMorph (rate, first, nullptr);
+            }
+            first = false;
+            int t0 = 0;
+            while (t0 < kControlPeriod)
+            {
+                const int n = seed % 5 == 0 ? kControlPeriod : std::min (kControlPeriod - t0, r.range (1, 32));
+                for (int i = 0; i < 4; ++i)
+                    all[i]->render (t0, n, out[i][0], out[i][1], nullptr, rate);
+                ++chunks;
+                for (int c = 0; c < 2; ++c)
+                {
+                    if (std::memcmp (out[0][c], out[1][c], static_cast<size_t> (n) * 4) != 0)
+                        ++mismatch;
+                    // the fast path writes where the general path adds to zero: equal as values (a -0 of the fast path is +0 there)
+                    for (int k = 0; k < n; ++k)
+                        if (out[1][c][k] != out[2][c][k])
+                        {
+                            ++mismatch;
+                            break;
+                        }
+                    if (std::memcmp (out[1][c], out[3][c], static_cast<size_t> (n) * 4) != 0)
+                        ++differsFromOff;
+                    hashOff = fnv (hashOff, out[3][c], n);
+                }
+                t0 += n;
+            }
+        }
+    }
+    std::printf ("WTOSC-LEVELBLEND-OFF-CHECKSUM %016llx (%d chunks, %d of the channel chunks differ with the blend on)\n", static_cast<unsigned long long> (hashOff), chunks, differsFromOff);
+    CHECK_EQ (mismatch, 0);
+    CHECK (differsFromOff > chunks / 4);
+}
+
+// A slow sweep across two level boundaries. The table holds one harmonic (50) that level 7 (45 harmonics) does not have and levels 6 and 5 (64, 91) have in full, so the output is
+// that harmonic times the weight of the levels that hold it; two oscillators a quarter of its cycle apart give the envelope sample by sample. Hard pick: the harmonic switches on
+// inside one sample. Blend: the envelope follows Wavetable::levelBlend () and no sample step exceeds the bound: the weight moves linearly inside a period, by at most dW (the largest
+// change of levelBlend () between two periods of this sweep), and at a level change it may snap by what the last period still held of its second level, again at most dW; so a step
+// is at most A * dW plus the ripple of the table read, which is measured on the held note before the sweep.
+TEST (own_wt_osc_level_blend_sweep_has_no_step)
+{
+    const double rate = 48000.0;
+    const int harmonic = 50;
+    const float amp = 0.5f;
+    const auto wt = harmonicTable ({ { harmonic, amp } });
+    for (int dir = 0; dir < 2; ++dir)
+    {
+        const double ratioFrom = dir == 0 ? 60.0 : 100.0, ratioTo = dir == 0 ? 100.0 : 60.0; // across 64 (level 7 -> 6) and 91 (level 6 -> 5), and back
+        const int hold = 64, sweep = 6000;
+        double maxStep[2] = { 0.0, 0.0 }, ripple = 0.0, maxDw = 0.0, envErr = 0.0, envLo = 1.0, envHi = 0.0, heldSum = 0.0;
+        int heldCount = 0;
+        for (int blend = 0; blend < 2; ++blend)
+        {
+            WtOsc a, b;
+            a.prepareMorph();
+            b.prepareMorph();
+            Rng ra, rb;
+            a.start (0.0f, 0.0f, ra);
+            b.start (0.25f / static_cast<float> (harmonic), 0.0f, rb);
+            double prevEnv = -1.0;
+            float prevW = -1.0f;
+            // the held note sits where every level in reach holds the harmonic at full weight (ratio 85: level 6, weight 1), so its envelope steps are the ripple of the read
+            for (int per = 0; per < hold + sweep; ++per)
+            {
+                const bool held = per < hold;
+                const double x = held ? 0.0 : static_cast<double> (per - hold) / static_cast<double> (sweep - 1);
+                const double ratio = held ? 85.0 : ratioFrom * std::pow (ratioTo / ratioFrom, x);
+                if (per == hold)
+                {
+                    a.start (0.0f, 0.0f, ra); // the sweep is a new note: no ramp from the held pitch
+                    b.start (0.25f / static_cast<float> (harmonic), 0.0f, rb);
+                    prevEnv = -1.0;
+                    prevW = -1.0f;
+                }
+                const OscTick t = plainTick (wt.get(), semisOfRatio (ratio, rate), blend != 0);
+                a.update (t, rate, ra);
+                b.update (t, rate, rb);
+                float La[32], Ra[32], Lb[32], Rb[32];
+                a.render (0, 32, La, Ra, nullptr, rate);
+                b.render (0, 32, Lb, Rb, nullptr, rate);
+                // what the oscillator computes for this period (the ratio of the larger of the two increments is the period's own; here the float of the tick's pitch)
+                const float fr = static_cast<float> (0.5 * rate) / (440.0f * std::exp2 ((t.semis - 69.0f) / 12.0f));
+                const int level = Wavetable::levelFor (fr);
+                const float w = level <= 6 ? (level == 6 ? Wavetable::levelBlend (6, fr) : 1.0f) : 0.0f; // the share of the levels that hold harmonic 50
+                if (!held && prevW >= 0.0f)
+                    maxDw = std::max (maxDw, static_cast<double> (std::fabs (w - prevW)));
+                prevW = w;
+                for (int k = 0; k < 32; ++k)
+                {
+                    const double env = std::sqrt (static_cast<double> (La[k]) * La[k] + static_cast<double> (Lb[k]) * Lb[k]);
+                    if (prevEnv >= 0.0)
+                    {
+                        const double step = std::fabs (env - prevEnv);
+                        if (held)
+                            ripple = std::max (ripple, step);
+                        else
+                            maxStep[blend] = std::max (maxStep[blend], step);
+                    }
+                    prevEnv = env;
+                    if (held && per >= 2)
+                    {
+                        heldSum += env; // the level of the harmonic at the output (the table's amplitude times the oscillator's gain)
+                        ++heldCount;
+                    }
+                    if (!held && blend != 0)
+                    {
+                        envLo = std::min (envLo, env);
+                        envHi = std::max (envHi, env);
+                        if (k == 31)
+                            envErr = std::max (envErr, std::fabs (env - heldSum / heldCount * w));
+                    }
+                }
+            }
+        }
+        const double A = heldSum / heldCount;
+        const double bound = A * maxDw + 2.0 * ripple;
+        std::printf ("LEVELBLEND-SWEEP dir=%s A=%.4f hard step=%.6f blend step=%.6f bound=%.6f (A*dW=%.6f, read ripple=%.6f) envelope %.4f .. %.4f, error against levelBlend %.5f\n",
+                     dir == 0 ? "down-in-pitch" : "up-in-pitch", A, maxStep[0], maxStep[1], bound, A * maxDw, ripple, envLo, envHi, envErr);
+        CHECK (A > 0.1);
+        CHECK (maxStep[0] > 0.8 * A);       // the hard pick switches the harmonic on (or off) at once
+        CHECK (maxStep[1] <= bound);
+        CHECK (bound < 0.02 * A);           // the bound itself is small against the hard step
+        CHECK (envLo < 0.01 * A && envHi > 0.98 * A); // the sweep goes from none to all of the harmonic
+        CHECK (envErr < 0.02 * A);          // and the envelope is the weight of levelBlend ()
+    }
+}
+
+// The blend aliases no more than the hard pick does: both of its levels keep every harmonic under the limit, and it is a mix of two signals the hard pick plays (this level here,
+// the coarser one just above this pitch). A saw (all harmonics, 1 / h) held at pitches inside the blend zone of several levels, single voice: the power outside the harmonic bins
+// with the blend is at most the larger of the hard pick's at this pitch and the hard pick's just past the boundary, where it reads the coarser level alone. (What is left there are
+// the images of the table read; they are larger for the coarser level only where it is a smaller table, levels 3 -> 4, 2048 -> 1024 samples.)
+TEST (own_wt_osc_level_blend_does_not_add_aliasing)
+{
+    std::vector<std::pair<int, float>> saw;
+    for (int h = 1; h < Wavetable::kCycle / 2; ++h)
+        saw.push_back ({ h, 0.5f / static_cast<float> (h) });
+    const auto wt = harmonicTable (saw);
+    const double rate = 44100.0;
+    const size_t n = 32768;
+    // ratio: a quarter of the zone above the boundary of the level with 181, 128, 64, 32, 16 and 8 harmonics
+    const double ratios[] = { 181.0 + 0.125 * 75.0, 128.0 + 0.125 * 53.0, 64.0 + 0.125 * 27.0, 32.0 + 0.125 * 13.0, 16.0 + 0.125 * 7.0, 8.0 + 0.125 * 3.0 };
+    for (double ratio : ratios)
+    {
+        double nonDb[3] = { 0.0, 0.0, 0.0 }, harmDb[3] = { 0.0, 0.0, 0.0 };
+        float w = 0.0f;
+        double f0 = 0.0;
+        for (int blend = 2; blend >= 0; --blend) // 2: the hard pick 1 % past the boundary (the coarser level alone), 1: the blend, 0: the hard pick
+        {
+            WtOsc osc;
+            osc.prepareMorph();
+            Rng rng;
+            osc.start (0.0f, 0.0f, rng);
+            const double lo = static_cast<double> (Wavetable::maxHarmonics (Wavetable::levelFor (static_cast<float> (ratio))));
+            const OscTick t = plainTick (wt.get(), semisOfRatio (blend == 2 ? 0.99 * lo : ratio, rate), blend == 1);
+            std::vector<float> y (n + 64);
+            for (size_t i = 0; i + 32 <= y.size(); i += 32)
+            {
+                float R[32];
+                osc.update (t, rate, rng);
+                osc.render (0, 32, y.data() + i, R, nullptr, rate);
+            }
+            f0 = 440.0 * std::exp2 ((static_cast<double> (t.semis) - 69.0) / 12.0);
+            const float fr = static_cast<float> (0.5 * rate / f0);
+            w = Wavetable::levelBlend (Wavetable::levelFor (fr), fr);
+            const aliasm::Result res = aliasm::measure (y.data() + 64, n, f0, rate);
+            harmDb[blend] = res.harmDb;
+            nonDb[blend] = res.aliasDb + res.harmDb; // the non-harmonic power itself (re a unit sine), not its ratio to the harmonics
+        }
+        std::printf ("LEVELBLEND-AA ratio=%.2f f0=%.2f Hz weight=%.3f non-harmonic power hard=%.2f dB blend=%.2f dB (%+.2f), coarser level alone=%.2f dB, harmonics hard=%.3f dB blend=%.3f dB\n",
+                     ratio, f0, static_cast<double> (w), nonDb[0], nonDb[1], nonDb[1] - nonDb[0], nonDb[2], harmDb[0], harmDb[1]);
+        CHECK (w > 0.05f && w < 0.95f);
+        CHECK (nonDb[1] <= std::max (nonDb[0], nonDb[2]) + 0.5);
+    }
+}
+
+// The cost of the blend (report only, no limit): WtOsc::render of a held plain note, us per 32 sample period, with and without the flag, at a pitch inside the blend zone (two
+// levels are read) and at one above it (the weight is 1: one level, the same code as without the flag). A B A B A, the median of the five runs of each.
+TEST (own_wt_osc_level_blend_timing_report)
+{
+    std::vector<std::pair<int, float>> saw;
+    for (int h = 1; h < Wavetable::kCycle / 2; ++h)
+        saw.push_back ({ h, 0.5f / static_cast<float> (h) });
+    const auto wt = harmonicTable (saw);
+    const double rate = 44100.0;
+    auto run = [&] (bool blend, int voices, double ratio)
+    {
+        WtOsc osc;
+        osc.prepareMorph();
+        Rng rng;
+        OscTick t = plainTick (wt.get(), semisOfRatio (ratio, rate), blend);
+        t.voices = voices;
+        t.detuneSemis = 0.1f;
+        t.spread = 0.8f;
+        osc.start (0.0f, 0.5f, rng);
+        float L[32], R[32];
+        float sink = 0.0f;
+        const int periods = 60000;
+        osc.update (t, rate, rng);
+        osc.render (0, 32, L, R, nullptr, rate);
+        const auto a = std::chrono::steady_clock::now();
+        for (int p = 0; p < periods; ++p)
+        {
+            osc.update (t, rate, rng);
+            osc.render (0, 32, L, R, nullptr, rate);
+            sink += L[7];
+        }
+        const auto b = std::chrono::steady_clock::now();
+        if (sink == 12345.0f)
+            std::printf (" ");
+        return std::chrono::duration<double, std::micro> (b - a).count() / periods;
+    };
+    for (int voices : { 1, 7 })
+        for (double ratio : { 67.375, 85.0 }) // level 6: weight 0.25 (two levels) and weight 1
+        {
+            double off[5], on[5];
+            for (int i = 0; i < 5; ++i)
+            {
+                off[i] = run (false, voices, ratio);
+                on[i] = run (true, voices, ratio);
+            }
+            std::sort (off, off + 5);
+            std::sort (on, on + 5);
+            std::printf ("LEVELBLEND-TIME voices=%d ratio=%.3f us per period: off median %.4f (%.4f .. %.4f), on median %.4f (%.4f .. %.4f), on / off %.3f\n", voices, ratio, off[2], off[0],
+                         off[4], on[2], on[0], on[4], on[2] / off[2]);
+        }
+    CHECK (true);
+}
