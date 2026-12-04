@@ -163,6 +163,8 @@ public:
     /** Tests and measurements only: off = every voice whose pitch changed takes its frequency from a double exp2 of its own (as before T-019) instead of the pitch of the
         oscillator times the ratio of the voice (voiceInc ()). The same bits. */
     void setPitchRatios (bool on) noexcept { pitchRatios_ = on; }
+    /** Tests and measurements only: the band limit of the table read of the 4x form as a factor of the host rate (0: the product's, warpBandLimit ()). */
+    void setBandLimitFactorForTest (double factor) noexcept { bandLimitTest_ = factor; }
     /** WP-3 fast path (kOwnSavingOscSimple): off = single-voice, unwarped, unmorphed, static-frame oscillators take the general renderPlain path. */
     void setSimpleFast (bool on) noexcept { simpleFast_ = on; }
     bool isMorphActive() const noexcept { return morphActive; }
@@ -1087,7 +1089,7 @@ public:
             const int groups = tick.lowMorph && tick.shareMorph ? 1 : std::min (kMorphGroups, std::max (1, pairs));
             morphGroups = groups;
             const bool warped = tick.oversample || warpNeedsOversampling (tick.warp[0]) || warpNeedsOversampling (tick.warp[1]);
-            const float nyq = static_cast<float> (warped ? (tick.lowWarp ? 1.0 : 3.2) * sampleRate : 0.5 * sampleRate);
+            const float nyq = static_cast<float> (warped ? warpBandLimit() * sampleRate : 0.5 * sampleRate);
             float fmax = 1.0f, incMax = 0.0f;
             for (int v = 0; v < curCount; ++v)
             {
@@ -1392,7 +1394,7 @@ public:
             const float fmax = std::max (curInc[v], prevInc[v]) * static_cast<float> (sampleRate) * bw;
             // band limit: the coarsest level that keeps the highest harmonic below Nyquist (of the rate the oscillator runs at); levelFor () and size () are functions of this one
             // number, so the lane keeps the last answer for it
-            const float ratio = static_cast<float> (warped ? (tick.lowWarp ? 1.0 : 3.2) * sampleRate : nyq) / std::max (fmax, 1.0f);
+            const float ratio = static_cast<float> (warped ? warpBandLimit() * sampleRate : nyq) / std::max (fmax, 1.0f);
             int level, N;
             if (!reference_ && laneRatioOk[v] && sameBits (laneRatio[v], ratio))
             {
@@ -3048,6 +3050,9 @@ private:
     double ratioVal[kMaxVoices] = {};
     bool ratioOk[kMaxVoices] = {};
     bool pitchRatios_ = true;
+    double bandLimitTest_ = 0.0;        // setBandLimitFactorForTest ()
+    /** The band limit of the table read of the oversampled path as a factor of the host rate: 1.0 at 2x (the Nyquist of the 2x stream), 3.2 at 4x. */
+    double warpBandLimit() const noexcept { return tick.lowWarp ? 1.0 : (bandLimitTest_ > 0.0 ? bandLimitTest_ : 3.2); }
     bool haveFreq[kMaxVoices] = {};
     bool haveLast = false;      // lastT / lastRate describe the inputs of the last full update ()
     OscTick lastT;
