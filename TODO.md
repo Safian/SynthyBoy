@@ -46,7 +46,6 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 ## B09 — skin generators: code
 
-- [ ] T-076 [OWNER] Host-blocked in `MenuOverlay` (Key 61 `hwctl` probe 2026-12-04, `docs/dsp-knowledge/skin-host-behaviour.md`): while `nativeListOverlay` (`MenuOverlay`) is open, MPC OS 3.10.1.12 delivers **0** `setParameter` calls on data-wheel (`b0 64 01`/`7f`) or dial-push (note 111) with `MenuOverlay` `acceptsHWFocus` `"Yes"` OR `"No"` (and `Parameter 3871` centered at `0.5`). Decide: close as host limitation or move to Post-1.0 (would require non-`MenuOverlay` list).
 - [ ] T-077 [DEVICE] Verify `LOAD A/B/C` 5 px overlap (`defs_osc.json:8123`; all 3 `COVER_ALLOWLIST` entries eliminated `1aa91508`).
 - [ ] T-078 Device-test touch swallowing on 104 non-header definitions (`macroCard`, `oscNativeTune`, etc.), then generalize `HEADER_FORMS` check or document exception in `docs/dsp-knowledge/`.
 
@@ -137,6 +136,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 - [ ] T-049 Verify SIMD buffer alignment dependencies & audit `fastmath::log2` callers (`fastmath.h:50-56`, compressor `powG`, extreme inputs).
 - [ ] T-051 Finish remaining engine backlog: spectral external FFT throttle, wt scan smooth, sample/granular mip pick, matrix precomputation, splitter delay compensation, multiband comp phase, and re-verify golden renders (`vcgRampStart` done at `own_engine.cpp:2312-2363`).
 - [ ] T-055 Measure audio-rate mod-matrix cost on Key 61 (`tier_bench`), then implement audio-rate pitch/cutoff modulation on XL.
+- [ ] T-076 Investigate further / implement Fabric-pattern data-wheel + push navigation on open list rows (Key 61 `hwctl` probe 2026-12-04, `docs/dsp-knowledge/skin-host-behaviour.md`: MPC OS 3.10.1.12 `MenuOverlay` delivered 0 `setParameter` calls on `b0 64 01`/`7f` or note 111 with `MenuOverlay` `acceptsHWFocus` `"Yes"` or `"No"` and `Parameter 3871 = 0.5`; needs deeper host/disassembly investigation or non-`MenuOverlay` list).
 - [ ] T-086 Owner decision/posting on factual corrections for Andy's vlog comment (`2026-11-28`).
 - [ ] T-087 Post-1.0 backlog (`param lock`, `MIDI learn`, high-res wavetable, RR voice priority, per-env start point, wavetable-to-noise): triage after release.
 - [ ] T-099 Decide whether `docs/release/` moves to `.archive/`, updating `scripts/tests/test_docs_release.py` and `shell-mpc/accept.sh` if moved.
