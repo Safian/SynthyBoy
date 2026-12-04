@@ -261,7 +261,6 @@ if(NOT CMAKE_CROSSCOMPILING)
     target_compile_features(choice_list_host PRIVATE cxx_std_17)
     target_compile_options(choice_list_host PRIVATE -Wall -Wextra -Wpedantic)
     add_test(NAME choice_list_host COMMAND choice_list_host)
-    set_tests_properties(choice_list_host PROPERTIES LABELS known_failing)   # TODO.md T-229: fails on develop 45046d829 (row 10); out of ctest --preset quick until fixed
 
     # The LFO page's header dropdowns (WAVEFORM, MODE, DIRECTION): the opener write through the plugin opens the list.
     add_executable(lfo_choice_list_host tests/lfo_choice_list_host.cpp)
