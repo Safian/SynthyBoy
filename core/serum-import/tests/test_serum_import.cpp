@@ -1172,7 +1172,7 @@ TEST (serum_real_presets_import_without_a_failure_and_with_every_leaf_accounted)
         std::printf ("  (skipped: %s has no Presets folder)\n", root.string().c_str());
         return;
     }
-    const std::string store = (fs::temp_directory_path() / "sb_serum_test_store").string();
+    const std::string store = sbtest::uniqueTempPath ("sb_serum_test_store").string();
     fs::remove_all (store, ec);
     UserContentStore content (store);
     SerumFolderResolver resolver (root.string());

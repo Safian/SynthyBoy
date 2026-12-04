@@ -32,7 +32,7 @@ constexpr double kPi = 3.14159265358979323846;
 /** A fresh temp directory per call. */
 std::string tempDir (const char* name)
 {
-    const fs::path p = fs::temp_directory_path() / (std::string ("sb_test_user_content_") + name);
+    const fs::path p = sbtest::uniqueTempPath (std::string ("sb_test_user_content_") + name);
     std::error_code ec;
     fs::remove_all (p, ec);
     fs::create_directories (p, ec);

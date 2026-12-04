@@ -1,11 +1,16 @@
 // SynthyBoy - core tests: main().
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
+//
+// Case selection: `test <substring>` runs the cases whose name contains the substring (the first argument, as always); `--only <substring>` (repeatable) runs the cases that contain any of the
+// substrings; `--skip <substring>` (repeatable) leaves out the cases that contain one. CTest uses --skip / --only to run the cases with a wall clock or CPU time bound (label `timing`, RUN_SERIAL)
+// in an entry of their own and the other cases of the same executable in parallel with everything else (core/tests/CMakeLists.txt, synthyboy_add_test ... TIMING_CASES).
 
 #include <chrono>
 #include <cstdio>
 #include <cstring>
 #include <exception>
+#include <vector>
 
 #include "test_runner.h"
 
@@ -14,12 +19,31 @@ int main (int argc, char** argv)
     auto& s = sbtest::state();
     int run = 0;
     int failedCases = 0;
+    std::vector<const char*> only, skip;
+    const char* filter = nullptr;
+    for (int i = 1; i < argc; ++i)
+    {
+        if (std::strcmp (argv[i], "--only") == 0 && i + 1 < argc)
+            only.push_back (argv[++i]);
+        else if (std::strcmp (argv[i], "--skip") == 0 && i + 1 < argc)
+            skip.push_back (argv[++i]);
+        else if (i == 1)
+            filter = argv[i];
+    }
     sbtest::runStartups();
     const auto t0 = std::chrono::steady_clock::now();
 
     for (auto* c = s.head; c != nullptr; c = c->next)
     {
-        if (argc > 1 && std::strstr (c->name, argv[1]) == nullptr)
+        if (filter != nullptr && std::strstr (c->name, filter) == nullptr)
+            continue;
+        bool listed = only.empty();
+        for (const char* o : only)
+            listed = listed || std::strstr (c->name, o) != nullptr;
+        bool skipped = false;
+        for (const char* k : skip)
+            skipped = skipped || std::strstr (c->name, k) != nullptr;
+        if (! listed || skipped)
             continue;
 
         const long before = s.failures;

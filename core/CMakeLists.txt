@@ -66,6 +66,10 @@ else()
     target_compile_options(synthyboy_core PRIVATE -Wall -Wextra -Wpedantic -ffp-contract=off)
 endif()
 
+if(SYNTHYBOY_BUILD_TESTS)
+    include("${PROJECT_SOURCE_DIR}/core/tests/register_test.cmake")
+endif()
+
 add_subdirectory(tuning)
 add_subdirectory(formula)
 add_subdirectory(filters-extra)

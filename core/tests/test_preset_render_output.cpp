@@ -42,7 +42,7 @@ float nextUp (float v, int steps)
 
 TEST (render_difference_below_the_24_bit_step_is_reported)
 {
-    const fs::path dir = fs::temp_directory_path() / "sb_render_output_test";
+    const fs::path dir = sbtest::uniqueTempPath ("sb_render_output_test");
     fs::remove_all (dir);
     const int n = 4801;
     std::vector<float> l (n), r (n);
@@ -79,7 +79,7 @@ TEST (render_difference_below_the_24_bit_step_is_reported)
 
 TEST (render_float_wav_holds_every_bit_and_hash_covers_non_finite_renders)
 {
-    const fs::path dir = fs::temp_directory_path() / "sb_render_output_test2";
+    const fs::path dir = sbtest::uniqueTempPath ("sb_render_output_test2");
     fs::remove_all (dir);
     std::vector<float> l { 0.0f, -0.0f, 1.0e-39f, 0.25f }, r { 1.0f, 3.0e38f, -1.0e-30f, 0.5f };
     OutputOptions o;

@@ -17,7 +17,8 @@ target_include_directories(synthyboy_core PRIVATE "${SB_VITAL_IMPORT_DIR}")
 
 if(SYNTHYBOY_BUILD_TESTS)
     find_package(Threads REQUIRED)
-    synthyboy_add_test(synthyboy_test_vital_import tests/test_vital_import.cpp tests/fixtures.cpp)
+    synthyboy_add_test(synthyboy_test_vital_import tests/test_vital_import.cpp tests/fixtures.cpp
+        TIMING_CASES vi_real_presets_if_present)   # `s < 5.0` per import: serial entry synthyboy_test_vital_import_timing
     target_include_directories(synthyboy_test_vital_import PRIVATE "${SB_VITAL_IMPORT_DIR}" "${SB_VITAL_IMPORT_DIR}/tests")
     target_compile_definitions(synthyboy_test_vital_import PRIVATE
         SB_VITAL_PRESETS_DIR="${PROJECT_SOURCE_DIR}/tests/vital-presets")

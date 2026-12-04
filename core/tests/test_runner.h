@@ -10,6 +10,9 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
+#include <random>
+#include <string>
 
 #ifdef _WIN32
  #ifndef NOMINMAX
@@ -241,6 +244,17 @@ inline bool check (bool ok, const char* expr, const char* file, int line)
         std::fflush (stdout); // a crash right after a failed check must not lose the report
     }
     return ok;
+}
+
+/** A path in the system temp directory that is unique to this call, process and machine run: "<tag>-<64 random bits in hex>". Nothing is created; the test makes (and removes) the file or
+    directory itself. Use it for every scratch file of a test, never a fixed name: ctest runs tests in parallel, and two runs of a binary (two checkouts, a retry) must not share a path. */
+inline std::filesystem::path uniqueTempPath (const std::string& tag)
+{
+    std::random_device rd;
+    const unsigned long long bits = (static_cast<unsigned long long> (rd()) << 32) ^ static_cast<unsigned long long> (rd());
+    char hex[24];
+    std::snprintf (hex, sizeof hex, "%016llx", bits);
+    return std::filesystem::temp_directory_path() / (tag + "-" + hex);
 }
 
 /** Names the object under test for the failure messages of its scope. */
