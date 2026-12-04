@@ -24,6 +24,7 @@ from components.style import (
     color as _style_color,
     native_color as _style_native_color,
     size as _style_size,
+    shared_font_path as _shared_font_path,
 )
 
 try:
@@ -61,7 +62,7 @@ ROW_Y = [
     PANEL_Y + 244,  # Row 4: y = 464
 ]
 
-FONT_FILE = Path(__file__).resolve().parent / "img" / _style_size('font.file.semibold')
+FONT_FILE = _shared_font_path()
 
 
 def semibold(font_size):

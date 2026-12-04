@@ -156,7 +156,8 @@ def render_panel_preview(size=(360, 160), title="OUTPUT", subtitle=None, output_
     image = Image.new("RGB", (width, height), color("surface.panel"))
     pen = ImageDraw.Draw(image)
     pen.rectangle((0, 0, width - 1, height - 1), outline=rgb("panel.border"), width=line)
-    font_file = Path(__file__).resolve().parent / "img" / _style_size("font.file.semibold")
+    from components.style import shared_font_path
+    font_file = shared_font_path()
     if title:
         if not font_file.is_file():
             raise FileNotFoundError(f"Font file not found: {font_file}")

@@ -12,6 +12,7 @@ from components.style import (
     opacity as _style_opacity,
     rgba as _style_rgba,
     size as _style_size,
+    shared_font_path as _shared_font_path,
 )
 import tempfile
 from types import SimpleNamespace
@@ -36,7 +37,7 @@ DEFAULT_MACRO_DIAL_RECTS = {
     "name": NAME_RECT,
 }
 
-FONT_FILE = Path(__file__).resolve().parent / "img" / _style_size('font.file.semibold')
+FONT_FILE = _shared_font_path()
 
 
 def semibold(size):

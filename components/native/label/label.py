@@ -40,7 +40,8 @@ def font_value(spec):
 
 
 def _font(em):
-    path = Path(__file__).with_name("img") / _style_size("font.file.semibold")
+    from components.style import shared_font_path
+    path = shared_font_path()
     if not path.is_file():
         raise FileNotFoundError(f"Font file not found: {path}")
     return ImageFont.truetype(str(path), max(1, round(em)))

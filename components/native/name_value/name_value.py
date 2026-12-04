@@ -44,7 +44,8 @@ HEIGHT_PRESETS = {_style_size(height): {key: _style_size(token) for key, token i
 
 
 def _get_font(size):
-    font = Path(__file__).with_name("img") / _style_size('font.file.semibold')
+    from components.style import shared_font_path
+    font = shared_font_path()
     if not font.is_file():
         raise FileNotFoundError(f"Font file not found: {font}")
     return ImageFont.truetype(str(font), size)

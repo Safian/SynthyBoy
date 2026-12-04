@@ -74,7 +74,8 @@ ROW_FIELDS_SCROLL = [
 
 
 def semibold(font_size):
-    font_file = IMG_DIR / _style_size("font.file.semibold")
+    from components.style import shared_font_path
+    font_file = shared_font_path()
     if ImageFont is None or not font_file.is_file():
         return None
     return ImageFont.truetype(str(font_file), int(round(font_size)))

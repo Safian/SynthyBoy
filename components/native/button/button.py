@@ -11,6 +11,7 @@ from components.style import (
     control_look as _control_look,
     rgb as _style_rgb,
     size as _style_size,
+    shared_font_path as _shared_font_path,
 )
 
 try:
@@ -20,7 +21,7 @@ except ImportError:
 
 COMPONENT_DIR = Path(__file__).resolve().parent
 IMG_DIR = COMPONENT_DIR / "img"
-FONT_FILE = IMG_DIR / _style_size('font.file.semibold')
+FONT_FILE = _shared_font_path()
 
 
 TRANSPARENT_HIT = "native_button_hit.png"

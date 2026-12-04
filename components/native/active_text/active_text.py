@@ -22,6 +22,7 @@ from components.style import (
     opacity as _style_opacity,
     rgba as _style_rgba,
     size as _style_size,
+    shared_font_path as _shared_font_path,
 )
 
 try:
@@ -30,7 +31,7 @@ except ImportError:
     Image = ImageDraw = ImageFont = None
 
 IMG_DIR = Path(__file__).resolve().parent / "img"
-FONT_FILE = IMG_DIR / _style_size("font.file.semibold")
+FONT_FILE = _shared_font_path()
 
 
 def semibold(size):

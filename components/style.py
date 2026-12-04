@@ -137,3 +137,8 @@ def theme_colors(name):
     for key, value in _token("colors.json", "themes", name).items():
         result[key] = [color(token) for token in value] if isinstance(value, list) else color(value)
     return result
+
+
+def shared_font_path():
+    """Path to the single shared Titillium Web SemiBold font file in the repo."""
+    return DIRECTORY.parent / "shell-mpc" / "overlay" / "fonts" / size("font.file.semibold")

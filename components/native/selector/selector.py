@@ -43,7 +43,8 @@ from PIL import Image, ImageDraw, ImageFont
 
 
 def semibold(size):
-    font = Path(__file__).with_name("img") / _style_size('font.file.semibold')
+    from components.style import shared_font_path
+    font = shared_font_path()
     if not font.is_file():
         raise FileNotFoundError(f"Font file not found: {font}")
     return ImageFont.truetype(str(font), size)

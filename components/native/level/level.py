@@ -391,9 +391,9 @@ def render_dial_labelled(diameter, state, caption, value, layout, *, bipolar=Fal
         raise RuntimeError("Pillow is required to render dial previews")
     if layout not in DIAL_TEXT_LAYOUTS:
         raise ValueError(f"unknown dial text layout: {layout!r}")
-    from components.style import native_font_em
+    from components.style import native_font_em, shared_font_path
     text_style = text_style or DIAL_TEXT_STYLE
-    font_file = Path(__file__).with_name("img") / _style_size("font.file.semibold")
+    font_file = shared_font_path()
     if not font_file.is_file():
         raise FileNotFoundError(f"Font file not found: {font_file}")
     font = ImageFont.truetype(str(font_file), round(native_font_em(_style_size(text_style["font"]))))
@@ -988,8 +988,9 @@ def _get_pil():
 
 
 def _get_font(size):
+    from components.style import shared_font_path
     _, _, ImageFont = _get_pil()
-    font_path = Path(__file__).resolve().parent / "img" / _style_size('font.file.semibold')
+    font_path = shared_font_path()
     if not font_path.is_file():
         raise FileNotFoundError(f"Font file not found: {font_path}")
     return ImageFont.truetype(str(font_path), size)
