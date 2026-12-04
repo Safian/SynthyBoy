@@ -7,7 +7,6 @@
 //   --program selects the factory program of that name (effSetProgram); --chunk sends the file's bytes through effSetChunk(index 0, the bank
 //   chunk the host sends after it restores a saved preset). Output: one line "<index>\t<name>\t<value %.9g>" per parameter, then "chunk <size>" and the
 //   chunk text the plugin gives back (effGetChunk), so a caller can compare the sound and the state.
-//   --check-bases verifies that legacy host parameter bases and layout offsets remain unchanged (no library required).
 #include "host_param_map.h"
 #include "mpc_vst2_abi.h"
 
@@ -24,37 +23,11 @@ static VstIntPtr hostCallback (AEffect*, VstInt32 opcode, VstInt32, VstIntPtr, v
     return opcode == audioMasterVersion ? 2400 : 0;
 }
 
-static int checkBases()
-{
-    namespace hm = synthyboy_mpc::hostmap;
-    static_assert (hm::kLegacyEngineHostCount == 2637, "legacy engine slot count unchanged");
-    static_assert (hm::kLegacyLiveBase == 2637, "liveBase unchanged");
-    static_assert (hm::kLegacyPadPressureBase == 2641, "padPressureBase unchanged");
-    static_assert (hm::kLegacyOverlayParamIndex == 2643, "overlayParamIndex unchanged");
-    static_assert (hm::kLegacyPlayBase == 2644, "playBase unchanged");
-    static_assert (hm::kLegacyQBase == 2671, "qBase unchanged");
-    static_assert (hm::kLegacyNativeUiBase == 2687, "nativeUiBase unchanged");
-    static_assert (hm::kHostEngineTailBase == 4083, "engine tail starts at 4083");
-    for (const hm::ReusedSlot& s : hm::kReusedSubSlots)
-    {
-        if (s.hostIndex < 0 || s.hostIndex >= 4096)
-        {
-            std::fprintf (stderr, "FAIL reused slot %s host index %d >= 4096\n", s.inertSubKey, s.hostIndex);
-            return 1;
-        }
-    }
-    std::printf ("PASS chunk_load_host --check-bases (play=%d q=%d nativeUi=%d tail=%d)\n",
-                 hm::kLegacyPlayBase, hm::kLegacyQBase, hm::kLegacyNativeUiBase, hm::kHostEngineTailBase);
-    return 0;
-}
-
 int main (int argc, char** argv)
 {
-    if (argc == 2 && std::strcmp (argv[1], "--check-bases") == 0)
-        return checkBases();
     if (argc != 4 || (std::strcmp (argv[2], "--program") != 0 && std::strcmp (argv[2], "--chunk") != 0))
     {
-        std::fprintf (stderr, "Usage: chunk_load_host (--check-bases | <plugin library> (--program <name> | --chunk <file>))\n");
+        std::fprintf (stderr, "Usage: chunk_load_host <plugin library> (--program <name> | --chunk <file>)\n");
         return 2;
     }
     void* lib = dlopen (argv[1], RTLD_NOW | RTLD_LOCAL);

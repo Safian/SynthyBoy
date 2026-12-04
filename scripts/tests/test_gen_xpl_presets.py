@@ -8,6 +8,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from factory_presets import FACTORY_PRESET_COUNT
+
 HERE = Path(__file__).resolve().parent
 SCRIPTS = HERE.parent
 REPO = SCRIPTS.parent
@@ -121,16 +123,16 @@ class TestNaming(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 gen.plan([], Path(t), categories_file=Path(t) / "nope.json")
 
-    def test_all_184_factory_presets_planned_with_valid_browser_categories(self):
+    def test_all_factory_presets_planned_with_valid_browser_categories(self):
         presets_dir = REPO / "content" / "presets"
         cats = gen.preset_categories(presets_dir)
-        self.assertEqual(len(cats), 184)
+        self.assertEqual(len(cats), FACTORY_PRESET_COUNT)
         chunks = [(name, b"{}") for name in sorted(cats.keys())]
         rows = gen.plan(chunks, presets_dir, categories_file=gen.CATEGORIES_FILE)
-        self.assertEqual(len(rows), 184)
+        self.assertEqual(len(rows), FACTORY_PRESET_COUNT)
 
-        # Check sequential numbering 000..183
-        self.assertEqual([r[0] for r in rows], list(range(184)))
+        # Check sequential numbering from 000
+        self.assertEqual([r[0] for r in rows], list(range(FACTORY_PRESET_COUNT)))
 
         # Check that no category word contains slash and all match valid group names
         for number, folder, cword, name, chunk in rows:
@@ -144,7 +146,7 @@ class TestNaming(unittest.TestCase):
         (file name, <preset> name, chunk name) and no content pack entry ends with "*"."""
         presets_dir = REPO / "content" / "presets"
         cats = gen.preset_categories(presets_dir)
-        self.assertEqual(len(cats), 184)
+        self.assertEqual(len(cats), FACTORY_PRESET_COUNT)
         for name in cats:
             self.assertFalse(name.rstrip().endswith("*"), name)
         chunks = [(name, ('{"mpcProgram":1,"mpcProgramName":%s}' % json.dumps(name)).encode("utf-8")) for name in sorted(cats)]
@@ -154,7 +156,7 @@ class TestNaming(unittest.TestCase):
                 out = Path(t, "f" if by_folders else "flat")
                 gen.write_set(rows, out, gen.DEVICE_PLUGIN_PATHS["xl"], by_folders=by_folders)
                 files = sorted(out.rglob("*.xpl"))
-                self.assertEqual(len(files), 184)
+                self.assertEqual(len(files), FACTORY_PRESET_COUNT)
                 for f in files:
                     self.assertFalse(f.stem.rstrip().endswith("*"), f.name)
                     parsed = fmt.parse_xpl(f.read_text(encoding="utf-8"))

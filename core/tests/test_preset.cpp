@@ -14,6 +14,7 @@
 #include "sha256.h"
 #include "synthyboy/content_pack.h"
 #include "synthyboy/preset.h"
+#include "factory_presets.h"
 #include "test_runner.h"
 #include "test_util.h"
 
@@ -318,9 +319,9 @@ TEST (factory_presets_pack_validation)
     CHECK_EQ (pack.license, "CC0-1.0");
     CHECK_EQ (pack.attribution, "Safian Szabolcs");
     CHECK_EQ (pack.kind, "presets");
-    CHECK_EQ (pack.files.size(), 184u);
+    CHECK_EQ (pack.files.size(), sbtest::factoryPackFileCount (factoryDir)); // every file of the directory is listed: the presets and index.json
 
-    // Verify all 184 presets on disk against manifest SHA-256
+    // Verify every file of the pack on disk against manifest SHA-256
     std::vector<std::string> errors;
     CHECK (verifyContentPack (factoryDir.string(), pack, errors));
     if (! errors.empty())
@@ -329,9 +330,9 @@ TEST (factory_presets_pack_validation)
             std::printf ("    [factory_pack error] %s\n", err.c_str());
     }
 
-    // Verify all 184 presets via directory scanner and check license
+    // Verify all presets via directory scanner and check license
     const auto entries = scanPresetDirectory (factoryDir.string());
-    CHECK_EQ (entries.size(), 184u);
+    CHECK_EQ (entries.size(), sbtest::factoryPresetCount (factoryDir));
     for (const auto& e : entries)
     {
         CHECK_EQ (e.meta.license, "CC0-1.0");

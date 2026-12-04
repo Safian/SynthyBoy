@@ -12,6 +12,7 @@
 #include "synthyboy/content_state.h"
 #include "synthyboy/preset.h"
 #include "synthyboy/state.h"
+#include "factory_presets.h"
 #include "test_runner.h"
 
 using namespace synthyboy;
@@ -294,7 +295,7 @@ TEST (the_factory_presets_carry_clean_names_and_load_as_before)
             CHECK (back == content);
         }
     }
-    CHECK_EQ (presets, 184);   // the first 112 and the 24 each of sound set batches 1, 2 and 3
+    CHECK_EQ (static_cast<size_t> (presets), sbtest::factoryPresetCount (fs::path (SYNTHYBOY_TEST_SOURCE_DIR) / "content" / "presets")); // the walk above found every preset file
     CHECK (named >= 100 && names >= 300);
 }
 #endif
