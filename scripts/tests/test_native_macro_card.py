@@ -85,8 +85,8 @@ class TestNativeMacroCard(unittest.TestCase):
         definition = nmc.build_macro_card_definition(self.skins_dir, "F1 CUTOFF")
         dial, target = definition["componentsData"]
         self.assertEqual(dial["componentData"]["type"], "macroSubLevel")
-        self.assertEqual(dial["bounds"]["bounds"], " ".join(map(str, nmc.DIAL_RECT)))
-        self.assertEqual(target["bounds"]["bounds"], " ".join(map(str, nmc.TARGET_RECT)))
+        self.assertEqual(dial["bounds"]["bounds"], " ".join(map(str, nmc.SKIN_DIAL_RECT)))
+        self.assertEqual(target["bounds"]["bounds"], " ".join(map(str, nmc.SKIN_TARGET_RECT)))
         self.assertEqual(target["handle remapping"]["map"], [{"key": "Data", "value": "Target"}])
         self.assertTrue((self.skins_dir / target["componentData"]["data"]["onImage"]).is_file())
         # Shared card geometry must keep >= 56 px touch targets and zero overlap between dial, value, name hitbox, and target

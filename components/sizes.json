@@ -117,6 +117,8 @@
         "ref": "height.high"
       }
     ],
+    "macro_card.skin_dial_rect": [0, 24, 152, 140],
+    "macro_card.skin_target_rect": [4, 232, 144, 104],
     "button.face.radius": 8,
     "button.text.padding": 24,
     "button.slot.width": 64,
