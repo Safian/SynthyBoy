@@ -347,6 +347,13 @@ if(NOT CMAKE_CROSSCOMPILING)
     target_compile_options(device_profile_host PRIVATE -Wall -Wextra -Wpedantic)
     add_test(NAME device_profile_host COMMAND device_profile_host)
 
+    # Every ctest entry that loads the dev-log plugin writes its own log file (MPCKIT_LOG_FILE, kit/log.h) and its own profile report instead of the fixed /tmp paths,
+    # so the entries (and a second ctest run on the machine) do not share a file.
+    foreach(plugin_test close_hang_host)
+        set_tests_properties(${plugin_test} PROPERTIES ENVIRONMENT
+            "MPCKIT_LOG_FILE=${CMAKE_CURRENT_BINARY_DIR}/${plugin_test}.dev.log;SYNTHYBOY_MPC_PROFILE_REPORT=${CMAKE_CURRENT_BINARY_DIR}/${plugin_test}.profile.txt")
+    endforeach()
+
     # Runtime theme token loader and minimal JSON parser (ui/theme_json.h, ui/theme_loader.h)
     add_executable(theme_loader_host tests/theme_loader_host.cpp)
     target_include_directories(theme_loader_host PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/ui")
