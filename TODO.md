@@ -62,7 +62,6 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 - [ ] T-061 XL-verify reverb tile icon (`fx_dial_pill.slot_kinds` proof added & Distortion Slot 10 `BiDial` fixed 2026-12-04 in `views_host.cpp`, `components/sizes.json`, `skin/defs_fx.json`; XL `play_sub_pan_*` verified clean 2026-12-03).
 - [ ] T-064 Verify Mod/Osc/LFO native replacements on Key 61 + XL (`lfoModulations` replaced by `ModRowsPage` `kNameW=340`; header keyline/slot borders done `a1fe936b`; `drawNativeDetail` & `oscNoteMask` done).
-- [ ] T-066 Move remaining static frames, panels, labels & Q-numbers across Filter/Mod/Osc into native skin and verify single input path on Play.
 - [ ] T-069 Verify font-height parity on Key 61 + XL captures (73 near-token `font.height` outliers across 12 `skin/*.json` files snapped to `host_font_height` tokens 2026-12-04).
 - [ ] T-074 Audit and enforce uniform OFF/inactive visual parity across every production native screen (`Osc`/`Filter`/`FX`/`Mixer` C++ write guards verified 2026-12-04).
 - [ ] T-076 Implement Fabric-pattern data-wheel + push navigation on open list rows (`hwctl` probe on `kFxDial`/`acceptsHWFocus: "Yes"` + shared C++ list code for all 4 Fabric rules).
