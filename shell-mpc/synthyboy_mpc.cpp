@@ -129,6 +129,7 @@ namespace nativeui = synthyboy_mpc::nativeui;
 #include "macro_names.h"
 #include "native_text_entry.h"
 #include "content_undo_ring.h"
+#include "content_undo_curves.h"
 #include "filter_curve_edits.h"
 #include "q_step_rule.h"
 #include "host_param_map.h"
@@ -1232,8 +1233,8 @@ struct PluginInstance
         return s;
     }
     // ---- Unified MPC Undo History ring for StateContent curves/shapes (Parameter 4082 = kContentUndoRev, 0..255) ----
-    // The ring (content_undo_ring.h) is changed under `contentMutex`; its rev () is read by getParameter without it.
-    synthyboy_mpc::ContentUndoRing<synthyboy::StateContent> contentUndo;
+    // The ring (content_undo_ring.h) holds only the four curve members (content_undo_curves.h); changed under `contentMutex`; its rev () is read by getParameter without it.
+    synthyboy_mpc::ContentUndoRing<synthyboy_mpc::ContentCurves> contentUndo;
     std::atomic<bool> filterCurveFinalDue[2] {};
 
     void notifyContentUndoHost (AEffect* e, int rev)
@@ -1304,9 +1305,9 @@ struct PluginInstance
             }
             if (! synthyboy::validateContent (next))
                 return;
-            contentUndo.seed (content);
+            contentUndo.seed (synthyboy_mpc::curvesOf (content));
             if (anyFinal)
-                commitRev = contentUndo.commit (next);
+                commitRev = contentUndo.commit (synthyboy_mpc::curvesOf (next));
             content = std::move (next);
             engine->setContent (content);
             publishOverlayContent();
@@ -1355,9 +1356,9 @@ struct PluginInstance
             if (have[1]) next.noteCurve = std::move (take[1]);
             if (! synthyboy::validateContent (next))
                 return;
-            contentUndo.seed (content);
+            contentUndo.seed (synthyboy_mpc::curvesOf (content));
             if (anyFinal)
-                commitRev = contentUndo.commit (next);
+                commitRev = contentUndo.commit (synthyboy_mpc::curvesOf (next));
             content = std::move (next);
             engine->setContent (content);
             publishOverlayContent();
@@ -1388,9 +1389,9 @@ struct PluginInstance
             if (! synthyboy_mpc::FilterCurveEdits::apply (next, std::move (batch), generation, editable)
                 || ! synthyboy::validateContent (next))
                 return;
-            contentUndo.seed (content);
+            contentUndo.seed (synthyboy_mpc::curvesOf (content));
             if (anyFinal)
-                commitRev = contentUndo.commit (next);
+                commitRev = contentUndo.commit (synthyboy_mpc::curvesOf (next));
             content = std::move (next);
             engine->setContent (content);
             publishOverlayContent();
@@ -4026,7 +4027,7 @@ static void applyState (PluginInstance* inst, const synthyboy::ParamValues& valu
     for (int m = 0; m < synthyboy::kNumMacros; ++m)
         namesChanged = namesChanged || inst->content.macroNames[m] != content.macroNames[m];
     inst->content = std::move(content);
-    inst->contentUndo.reset (inst->content);
+    inst->contentUndo.reset (synthyboy_mpc::curvesOf (inst->content));
     if (inst->engine)
         inst->engine->setContent(inst->content);
     if (inst->engine)
@@ -6778,8 +6779,10 @@ static void pluginSetParameter(AEffect* e, VstInt32 index, float parameter)
                     if (targetRev == curRev)
                         return;
                     std::lock_guard<std::mutex> guard (inst->contentMutex);
-                    if (inst->contentUndo.moveTo (targetRev, inst->content))
+                    synthyboy_mpc::ContentCurves curves;
+                    if (inst->contentUndo.moveTo (targetRev, curves))
                     {
+                        synthyboy_mpc::applyCurves (inst->content, curves);
                         inst->engine->setContent (inst->content);
                         inst->publishOverlayContent();
                     }
