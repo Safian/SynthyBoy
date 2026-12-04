@@ -217,7 +217,7 @@ public:
             std::snprintf (count, countCap, total_ == 1 ? "%d TARGET" : "%d TARGETS", total_);
         else
             std::snprintf (count, countCap, "%s", target_);
-        std::snprintf (empty, emptyCap, "%s", nRows_ > 0 ? "" : kind_ == Kind::Targets ? "THIS SOURCE MODULATES NOTHING YET: PRESS ADD TARGET" : "NOTHING MODULATES THIS VALUE YET: PRESS ADD AND CHOOSE A SOURCE");
+        std::snprintf (empty, emptyCap, "%s", nRows_ > 0 ? "" : kind_ == Kind::Targets ? "NO TARGETS YET: PRESS ADD" : "NO MODULATORS: PRESS ADD");
     }
 
 private:

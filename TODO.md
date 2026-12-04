@@ -16,7 +16,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 10. **Public documentation, legal/naming hygiene & screenshot sync**: Finish `T-092` (virgin public repo export, dev-clutter exclusion, `main` branch protection); `docs/screens/*.jpg` refreshed from XL (`env`, `osc_d`, `lfo`, `master`, `filter`, `voice`, `fx`, `fx_splitter_lmh` 2026-12-04; `README`/`usermanual` clean `ee35c2e6`).
 
 ## B00 — List UI v2 and owner decisions (code and decisions)
-- [ ] T-206 [DEVICE] Device check of list v2 (code merged; `9d9fa2e8` + `8aae7437e` verified 2026-12-02 on BOTH XL and Key 61: `Mod` row 0 `SELECT SOURCE` opens populated + `NONE` clears & closes; Key 61: FX Distortion, LFO 1 `WAVEFORM` + `MODE`, RND 1 `STYLE` open/apply/close; `fa67fe74` `nativeFilterRetireDue` + `a92640d2` fixed `Filter 1 MODEL` empty rows and verified on BOTH XL (`PZ SVF`) and Key 61 (`Analog`) with populated rows, apply & close; XL `Play` `OSCILLATOR` list verified clean 2026-12-04; open: 250 ms opening guard, Osc/Env/Macro/40 slots & Key 61 Play): verify 250 ms opening guard does not eat opener's second press, 40 slots keep generic title (3402..3411, 32 FX rack slots). Done = verified on both devices.
+- [ ] T-206 [DEVICE] Device check of list v2 (code merged; `9d9fa2e8` + `8aae7437e` verified 2026-12-02 on BOTH XL and Key 61: `Mod` row 0 `SELECT SOURCE` opens populated + `NONE` clears & closes; Key 61: FX Distortion, LFO 1 `WAVEFORM` + `MODE`, RND 1 `STYLE` open/apply/close; `fa67fe74` `nativeFilterRetireDue` + `a92640d2` fixed `Filter 1 MODEL` empty rows and verified on BOTH XL (`PZ SVF`) and Key 61 (`Analog`) with populated rows, apply & close; 2026-12-04 verified on BOTH XL and Key 61: `Play OSCILLATOR` list + 120 ms double-tap 250 ms opening guard stays open + XL `Osc A SOURCE` 3-level popup; open: Env/Macro/40 slots generic title check). Done = verified on both devices.
 
 ## B02 — Osc: code
 
@@ -70,7 +70,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 - [ ] T-128 [DEVICE] The 256-frame factory wavetables ship in every current build (no separate install needed any more): verify on the XL (and later the Key 61) the tables the wavetable-lab scored as jumpy (frame-to-frame jumps), by ear and with the probes; fix or re-score what jumps. Done = the jumpy-scored tables are checked on a device and listed in the report.
 - [ ] T-129 Benchmark `int16` vs `float` wavetable audio CPU (`6705e1e9` vs `4cb7934a`) A/B on XL (and Key 61) and record difference in `docs/dsp-knowledge/`.
 - [ ] T-130 Key 61 256-frame wavetable RAM/perf checks: measure (1) `int16` per-voice A/B/A CPU, (2) cold build & `.sbwt` cache load times (and pick `cacheMaxBytes`), (3) host RSS with shared & 3× 256f tables, (4) click-free live table switch by ear.
-- [ ] T-131 Verify `OSC A -> UNISON DETAIL` (`MODE`/`STACK`, dials) and reload retention on Key 61 (`osc_ui.h:1160,1725,2122`).
+- [ ] T-131 Fix & verify `OSC A -> UNISON DETAIL` (`MODE`/`STACK`, dials) and reload retention on Key 61 (`osc_ui.h:1160,1725,2122`; Key 61 capture 2026-12-04 shows `BACK`/`UNISON`/waveform/`VOICE SPREAD` headers, but `MODE`/`STACK` & dials are missing and `CRS` box + Q-frame bleed through).
 - [ ] T-132 Check XL/Key 61 `Osc C` function key occasionally showing `"OSC B"` (`tabName` is `"Osc C"` in `skin/TUI.json`; diagnose switch-lag symptom alongside ).
 - [ ] T-134 Verify standalone empty oscillator native `LOAD` button on XL/Key 61: picker opens, no spurious write, display updates on load.
 - [ ] T-135 Verify unified `SOURCE` dropdown 3-level popup leaf-only write & Sub/files on device (XL `Play Osc A` & `Osc A..D` unified `SOURCE` box verified clean 2026-12-03).
@@ -80,7 +80,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 - [ ] T-139 XL check of compact `POINT/X/Y/CURVE` & `SCALE`, concurrent `CYCLE/LOOP LINK` modulation by ear (`4bb84e82`), LFO zoom-button/curve overlap, lists, `TARGETS`, Q-Link.
 - [ ] T-140 Verify LFO tab on hardware (XL `LFO 1` `HOST` in `TIMING` & sub-tabs verified clean 2026-12-03): remaining: Q-Links following selection, Play sync, reload state, `EDIT` active only on `DRAWN`.
-- [ ] T-141 Fix two Key 61 `Env 1` `TARGETS` visual bugs found 2026-12-04 (`NativeModTargets` rows & `BACK` appear, but `"THIS SOURCE MODULATES NOTHING YET"` clips to `"NOTHING Y"` and static `ENVELOPE` grid shows behind targets panel).
+- [ ] T-141 Fix Key 61 `Env 1` `TARGETS` static `ENVELOPE` grid bleed behind targets panel (`NativeModTargets` rows & `BACK` appear; clipped `"NOTHING Y"` empty hint shortened to `<= 25` chars in `shell-mpc/overlay/mod_rows_page.h:220` 2026-12-04, needs rebuild/re-check).
 
 ## B15 — Filter: device session
 
@@ -90,7 +90,6 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 ## B16 — Master/Voice: device session
 
 - [ ] T-148 Verify Master `KEY` mode muted start, live-vs-sequencer split during playback, and full XL hardware pass.
-- [ ] T-149 Verify `Tuning` sub-tab toggle & touch pass on Key 61 (`Master`, `Voice` & Key 61 `Tuning` layout verified clean 2026-12-04; `docs/screens/{master,voice}.jpg` refreshed; remaining: Key 61 Tuning toggle/touch pass).
 - [ ] T-150 Complete hardware auditioning of the remaining 147 factory presets (`docs/release/preset-todo.md:7`) and apply octave/level sign-offs.
 - [ ] T-152 Measure Output stage single-read gain target (`b8fb6a12`) vs prior cost on Key 61.
 
