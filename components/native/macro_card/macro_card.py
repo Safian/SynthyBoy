@@ -84,11 +84,12 @@ def build_macro_card_definition(skins_dir, action_text="NO TARGET", *, level_typ
     target = action_button(
         SimpleNamespace(skins_dir=Path(skins_dir)),
         "target",
-        SKIN_TARGET_RECT,
+        TARGET_RECT,   # the face picture keeps the 144 x 56 button size ...
         "Target",
         text=action_text,
         width=None,
     )
+    target["bounds"]["bounds"] = " ".join(map(str, SKIN_TARGET_RECT))   # ... while the skin card gives the button the 104 px tall hit area
     background = {"version": 1, "colour": _style_argb("ink.black", 0), "image": ""}
     return {
         "version": 2,
