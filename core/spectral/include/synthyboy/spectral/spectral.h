@@ -200,8 +200,11 @@ public:
     /** Measurements and tests only: the start of a note as before round 10 (the four frames of the priming made at once, the first hop their plain sum) instead of the start with the deferred frames
         (section 4a of docs/engine-spec/07). From the sample kHop of the voice (the first regular frame) on the two give the same samples. */
     void setLegacyStart (bool on) noexcept { legacyStart_ = on; }
-    /** Renders numFrames samples into left / right (overwritten). */
+    /** Renders numFrames samples into left / right (overwritten). When the next call of the same length will make a regular frame, the call ends by asking the processor for the
+        memory that frame reads and writes (prefetchNextFrame): no effect on the output. */
     void process (const SpectralParams& p, float* left, float* right, int numFrames) noexcept;
+    /** Tests and measurements only: process () without the prefetch of the next frame (as before T-019). The output is the same bits either way. */
+    void setPrefetch (bool on) noexcept { prefetch_ = on; }
 
     bool isActive() const noexcept { return active_; }
     double playhead() const noexcept { return head_; }   // fraction of the file
@@ -231,6 +234,7 @@ private:
     void startPhases (const SpectralParams& p, int ch, int j, float* out) noexcept;
     void refreshFirstHop (int from) noexcept;
     void endFirstHop (const SpectralParams& p) noexcept;
+    void prefetchNextFrame (const SpectralParams& p) const noexcept;
 
     const Analysis* analysis_ = nullptr;
     double hostRate_ = 48000.0;
@@ -246,6 +250,7 @@ private:
     bool legacyOutput_ = false;
     bool legacyStartOla_ = false;
     bool legacyLock_ = false;
+    bool prefetch_ = true;
     bool startActive_ = false;   // the first hop (the output samples 0 .. kHop - startSkip_) is being read from the ring, normalised by the windows of the frames made so far
     int startMask_ = 0;          // bit j - 1: frame j (1 .. 3) of the priming has been made
     int startJoin_[3] = { -1, -1, -1 };   // the sample of the first hop at which frame 1 .. 3 is made (-1: made)

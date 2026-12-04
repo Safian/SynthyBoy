@@ -1637,6 +1637,104 @@ TEST (spectral_the_output_stage_in_lanes_is_the_per_sample_stage)
     std::printf ("    128 samples of a voice (frames included): %.2f us now, %.2f us before (this Mac; the frame work dominates there)\n", us[0], us[1]);
 }
 
+/** The prefetch of the next frame's memory at the end of process () (T-019) is a hint to the processor: the voice with it and the voice without it (setPrefetch (false), the code
+    as it was) give the same bits, mono and stereo, scanning (plain, looping, ping pong, one shot to the end and through the drain) and with a manual position that moves, with
+    and without the Smear warp, in blocks from 1 sample to more than a hop. Then the time of 16 stereo voices scanning a sample of 8 s in blocks of 128 samples, the two forms
+    alternating in one process (printed, not checked: a time on a shared machine). */
+TEST (spectral_the_prefetch_of_the_next_frame_does_not_change_the_output)
+{
+    Tone tone (rich (220.0, 1.2));
+    const auto stereoOf = [] (double seconds, SampleData& data, Analysis& an)
+    {
+        std::vector<float> l (static_cast<size_t> (seconds * kSr)), r (l.size());
+        uint32_t seed = 77u;
+        for (size_t i = 0; i < l.size(); ++i)
+        {
+            seed = seed * 1664525u + 1013904223u;
+            const double t = static_cast<double> (i) / kSr;
+            l[i] = static_cast<float> (0.3 * std::sin (2.0 * kPi * (311.0 + 40.0 * t) * t) + 0.05 * (static_cast<double> (seed >> 8) / 8388608.0 - 1.0));
+            r[i] = static_cast<float> (0.3 * std::sin (2.0 * kPi * (477.0 - 25.0 * t) * t));
+        }
+        data.loadFromFrames (l.data(), r.data(), static_cast<int64_t> (l.size()), kSr);
+        an.build (data.view());
+    };
+    SampleData shortData, longData;
+    Analysis stereo, longStereo;
+    stereoOf (1.2, shortData, stereo);
+    int runs = 0, different = 0;
+    for (const Analysis* an : { &tone.analysis, &stereo })
+        for (int block : { 1, 7, 64, 128, 300, 511, 512, 1000 })
+            for (int mode = 0; mode < 5; ++mode)   // scan; loop; ping pong; one shot at speed 4 (ends inside the render); manual position that moves
+                for (int smear = 0; smear < 2; ++smear)
+                {
+                    SpectralParams p = frozen (0.4f);
+                    p.manual = mode == 4;
+                    p.scanSpeed = mode == 3 ? 4.0f : 0.7f;
+                    p.loopMode = mode == 1 ? LoopMode::forward : (mode == 2 ? LoopMode::pingPong : LoopMode::none);
+                    p.loopLo = 0.2f;
+                    p.loopHi = 0.35f;
+                    p.warpType[0] = smear != 0 ? static_cast<int> (Warp::smear) : -1;
+                    p.warpAmount[0] = 0.8f;
+                    SpectralVoice a, b;
+                    a.prepare (kSr);
+                    b.prepare (kSr);
+                    b.setPrefetch (false);
+                    a.noteOn (an, p, 0.1f, (runs % kStartSteps) * kStartStep);
+                    b.noteOn (an, p, 0.1f, (runs % kStartSteps) * kStartStep);
+                    bool same = true;
+                    std::vector<float> xl (static_cast<size_t> (block)), xr (xl), yl (xl), yr (xl);
+                    for (int done = 0; done < 9000; done += block)
+                    {
+                        if (mode == 4)
+                            p.position = 0.1f + 0.8f * static_cast<float> (done) / 9000.0f;
+                        a.process (p, xl.data(), xr.data(), block);
+                        b.process (p, yl.data(), yr.data(), block);
+                        same = same && std::memcmp (xl.data(), yl.data(), xl.size() * sizeof (float)) == 0 && std::memcmp (xr.data(), yr.data(), xr.size() * sizeof (float)) == 0;
+                        same = same && a.isActive() == b.isActive() && a.playhead() == b.playhead();
+                    }
+                    ++runs;
+                    different += same ? 0 : 1;
+                }
+    CHECK_EQ (runs, 2 * 8 * 5 * 2);
+    CHECK_EQ (different, 0);
+
+    stereoOf (8.0, longData, longStereo);
+    constexpr int kVoices = 16, kBlocks = 2400;   // 2400 blocks of 128 samples: 7 s, 600 frames per voice
+    double us[2] = { 1.0e30, 1.0e30 };
+    for (int rep = 0; rep < 10; ++rep)
+    {
+        const bool on = (rep & 1) != 0;
+        std::vector<SpectralVoice> voices (kVoices);
+        SpectralParams p = frozen (0.0f);
+        p.manual = false;
+        p.scanSpeed = 1.0f;
+        p.loopMode = LoopMode::forward;
+        p.loopLo = 0.0f;
+        p.loopHi = 1.0f;
+        for (int v = 0; v < kVoices; ++v)
+        {
+            voices[static_cast<size_t> (v)].prepare (kSr);
+            voices[static_cast<size_t> (v)].setPrefetch (on);
+            voices[static_cast<size_t> (v)].noteOn (&longStereo, p, static_cast<float> (v) / kVoices, (v % kStartSteps) * kStartStep);
+        }
+        float l[128], r[128];
+        volatile float sink = 0.0f;
+        for (int blockIndex = 0; blockIndex < 40; ++blockIndex)
+            for (auto& v : voices)
+                v.process (p, l, r, 128);
+        const auto t0 = std::chrono::steady_clock::now();
+        for (int blockIndex = 0; blockIndex < kBlocks; ++blockIndex)
+            for (auto& v : voices)
+            {
+                v.process (p, l, r, 128);
+                sink = sink + l[17];
+            }
+        us[on ? 1 : 0] = std::min (us[on ? 1 : 0], std::chrono::duration<double, std::micro> (std::chrono::steady_clock::now() - t0).count() / kBlocks);
+    }
+    std::printf ("SPECTRAL-PREFETCH 16 stereo voices scanning a sample of 8 s (an analysis of %.1f MB), block 128: %.2f us per block without the prefetch, %.2f us with it (%+.2f %%)\n",
+                 static_cast<double> (longStereo.numFrames()) * 2.0 * 3.0 * kBins * 4.0 / 1048576.0, us[0], us[1], 100.0 * (us[1] / us[0] - 1.0));
+}
+
 TEST (spectral_note_start_at_non_standard_control_periods)
 {
     // Bug: noteOn might incorrectly use hardcoded block sizes in its schedule calculation.
