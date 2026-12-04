@@ -9,7 +9,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 3. **Resolve accidental shared-checkout commits & `7b5a79da` XL load SEGV question**: Owner must keep or revert `program_list.h`/`state.cpp` changes swept into `335abd47b` & `37d41f579`, confirm XL `effSetChunk` SEGV is dead, and verify `mixerDestination56LabelStyle` (`e8a6d1219`, ) loads without freezing on Key 61 and XL.
 4. **Overlay curve sleep/wake disappearance & startup lag**: `T-125` closed with real standby wake verified on BOTH MPC XL (`160 ms` tap-to-plane46, `m-093`) and Key 61 (`50 ms` backlight wake + intact overlay, `m-095`).
 5. **Complete List UI v2 & cross-screen host-popup verification**: Merge the four duplicated list drivers (`NativeListCells`, `choicelist::Session`, `native_play_list.h`, `synthyboy_mpc.cpp` mod picker); `T-079` immediate apply & `Mod -> SELECT TARGET` empty-rows fix (`42b4c877`) verified on device; remaining: 0th pick/titles/wheel (`T-076`, `T-200`, `T-206`).
-6. **Build official RC zips (`armv7` + `aarch64`), SHA-256 checksums, & clean ZIP installs**: Official `--release` RC zips rebuilt at `1f71d945` (`.hw-local/mpc-builds/rc-release-1f71d945/`, incl. `T-141`, `T-131`, `42b4c877` `Mod -> SELECT TARGET`, `5bdf16dd` `nativeModulationEditor` empty rows, `74535e39` LFO `SHAPES` overlay fix, and `1f71d945` FX Compressor sub-tabs / PZ SVF `[ ]` cutout / `Native Keyboard` `Data -> Parameter 3865` remapping), SHA-256, `tested.json`, and clean installs deployed & verified on both Key 61 (`885 MB RSS`, `2840 MB MemAvailable`) and XL (`417 MB RSS`, `plane[46]` active) (`T-171` & `T-195` closed, `m-091`); remaining: host-UI error indication if overlay fails.
+6. **Build official RC zips (`armv7` + `aarch64`), SHA-256 checksums, & clean ZIP installs**: Official `--release` RC zips rebuilt at `1f71d945` (`.hw-local/mpc-builds/rc-release-1f71d945/`, SHA-256 + `tested.json`, deployed & verified on Key 61 `885 MB RSS` & XL `417 MB RSS`, `T-171` & `T-195` closed, `m-091`); subsequent UI/skin fixes on `develop` (`9ea419f4` `ng/kbd` marker-strip & PZ SVF `[ ]` button + 8 px padding, `fde2b628` `lfoNativeFullEditor` opaque bg + `UNDO` dev log, `7547fc1d` + `c446ecda` app-wide UI-kit numeric box cleanup / 0 numeric dropdowns) ready for next `--release` RC rebuild; remaining: host-UI error indication if overlay fails.
 7. **Apply `-ffp-contract=off` on audio targets & resolve Key 61 preset/CPU outliers**: Eliminate scalar-vs-NEON FMA drift on AArch64 (`7fadf7906`), close Key 61 vs offline preset level errors, finish the remaining 147 preset auditions, and run multi-track Key 61 CPU/RAM soak.
 8. **Tame Key 61 `audioMasterUpdateDisplay` stalls, stale-page leaks & build `37 > 32` error output**: Reduce multi-second `audioMasterUpdateDisplay` host freezes (`7.4–11.2 s` ), decide 32- vs 37-tab handling (/`build-mpc.sh:346-354`), finish `Mod` `suspendNative` and LFO/Filter node reductions so Key 61 tab switches don't lag or flash wrong tabs.
 9. **Batch-verify redesigned production screens & fix leftover skin bugs**: Verify `FX` (`11014b943`/`4ce4710f4`), `Env 1–6` (`5cfb07b38`), `Filter 1/2` (`f3645085e`), `Master/Voice`, `Mixer` stereo meters, `Macros`, `Mod`, and `Play` Phase 2 on both units; clean dead Sub defs (`skin/defs_play.json:1864,4834`), `FilterExpand` stubs, `LFO SMOOTH` label, and `Macros` top content.
@@ -26,7 +26,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 ## B04 — Filter: code
 
-- [ ] T-030 [DEVICE] Verify Unified MPC System Undo on device (`kContentUndoRev` Parameter 4082 + 64-slot `ContentUndoRing` for `StateContent` curves/LFO shapes/PZ filter curves + `audioMasterBeginEdit`/`EndEdit` for overlay parameter gestures implemented & host-tested via `test_unified_undo`, `views_host`, `geometry_render_host`, `choice_list_host`, `host_index_map_host`, `chunk_load_host --check-bases`): verify physical MPC `UNDO`/`REDO` on XL.
+- [ ] T-030 [DEVICE] Verify Unified MPC System Undo on device (`kContentUndoRev` Parameter 4082 + 64-slot `ContentUndoRing` + `audioMasterBeginEdit`/`EndEdit` implemented & host-tested): XL live test 2026-12-04: physical `UNDO` works on knob/dial edits, but finger-placed curve points did NOT undo; `DEV_LOG=ON` tracing (`fde2b628`) is installed on XL — inspect log on next session and fix finger-drawn curve `UNDO`/`REDO`.
 
 ## B05 — Master/Voice: code
 
@@ -53,12 +53,12 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 ## B14 — Env/LFO: device session
 
-- [ ] T-139 XL check of compact `POINT/X/Y/CURVE` & `SCALE`, concurrent `CYCLE/LOOP LINK` modulation by ear (`4bb84e82`), LFO zoom-button/curve overlap (Key 61 LFO editor `POINT/X/Y/CURVE` & `74535e39` `SHAPES` menu 0.0% overlay fix verified live 2026-12-04), lists, `TARGETS`, Q-Link.
+- [ ] T-139 XL check of LFO Editor UI & modulation (`74535e39` `SHAPES` 0.0% overlay fix, `fde2b628` `lfoNativeFullEditor` opaque bg, `7547fc1d` + `c446ecda` UI-kit numeric boxes / 0 numeric dropdowns app-wide & header action bg cleanup, `20e0a4f1` type->UI-kit rule in `components/AGENTS.md`): remaining: inspect cleaned LFO Editor on XL, optional header declutter (13 buttons -> TOOL dropdown), concurrent `CYCLE/LOOP LINK` by ear (`4bb84e82`), `TARGETS`, Q-Link.
 - [ ] T-140 Verify LFO tab on hardware (XL `LFO 1` `HOST` in `TIMING` & sub-tabs verified 2026-12-03; Key 61 `LFO 1` live composite & zoom-button/curve layout verified clean 2026-12-04): remaining: Q-Links following selection, Play sync, reload state, `EDIT` active only on `DRAWN`.
 
 ## B15 — Filter: device session
 
-- [ ] T-144 Verify PZ SVF editor on XL (`Filter 1 -> MODEL -> PZ SVF` & `[ ]` expand button render verified 2026-12-04; `1f71d945` aligned `pzOpen_` overlay cutout to skin `1144 72 56 56` in `filter_ui.h`; remaining: live `F1`/`F2` add, drag, delete, Apply/Back, reload, OFF closure).
+- [ ] T-144 Verify PZ SVF editor on XL (`9ea419f4` fixed plain `Parameter 2838` + `1208 72 56 56` 8 px right padding + `pzOpen_` cutout; XL live test 2026-12-04: `[ ]` opens full PZ curve editor, adding & dragging points updates the curve; BUG to check with `DEV_LOG=ON`: `PZ SVF -> BACK -> MODEL` opened an empty `MODEL` list once; remaining: `F2`, delete, `APPLY`, reload, OFF closure).
 - [ ] T-145 Verify Filter tab on hardware (`F1|F2|NOTE|VELO`, Formant/Comb, `OUT`, Q-Links, project reload, curve edit audio, `LEGATO+GLIDE`, `TARGETS -> ADD TARGET`, live x marker).
 
 ## B16 — Master/Voice: device session
@@ -79,7 +79,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 ## B22 — host/device: device session
 
-- [ ] T-173 Verify native keyboard (`ng/kbd`, `native-text-entry.md:7`) on Key 61 and XL (`1f71d945` fixed missing `Data -> Parameter 3865` remapping on `Native Keyboard` in `skin/TUI.json` & `skin/defs_lfo.json` that hid it via `showWhenDataModelInvalid: Hide`; remaining: live typing, 250 ms debounce, layers, OK/CANCEL, preset recall of names, outside-touch swallow, 40-char tail) and update `mpc-expert`.
+- [ ] T-173 Verify native keyboard (`ng/kbd`, `native-text-entry.md:7`) on Key 61 and XL (`1f71d945` fixed `Data -> Parameter 3865` remapping + `9ea419f4` shifted bounds to `0 8 1280 620` to keep top 8 px markers clear; XL live test 2026-12-04: `LFO 1 -> [ ] -> SHAPES -> SAVE AS ...` opens cleanly, stays open, typed & saved `test`; remaining: `MACROS` rename, Key 61 check, layers, outside-touch swallow, 40-char tail) and update `mpc-expert`.
 - [ ] T-178 Verify saved `OFF` modules across XL project reload (grey visuals, stopped anim, no writes under Q/touch, byte-identical chunk, zero dirty `*`).
 - [ ] T-179 Run two-instance `Macros -> Osc -> Play` transition test on XL confirming 0 stale frames.
 - [ ] T-184 Final XL 16-knob physical Q-Link console check (OLED names, targets, `LFO SMOOTH` Q4/Q5, no stray numbers).
