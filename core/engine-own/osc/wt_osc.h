@@ -158,6 +158,8 @@ public:
     /** Measurements only: on = the 2x (32 tap) and the Math economy 4x decimators of tier low share too. Off in the product: tier low keeps its bits
         (docs/dsp-knowledge/antialiasing.md "Shared decimation"). */
     void setSharedDecimatorAllForms (bool on) noexcept { sharedDecimatorAllForms_ = on; }
+    /** Tests and measurements only: off = the exact 4x decimator (tiers medium / high) runs its sequential sum per output also where the transposed run exists (dec128Run ()). The same bits. */
+    void setDecimatorRuns (bool on) noexcept { decimatorRuns_ = on; }
     /** WP-3 fast path (kOwnSavingOscSimple): off = single-voice, unwarped, unmorphed, static-frame oscillators take the general renderPlain path. */
     void setSimpleFast (bool on) noexcept { simpleFast_ = on; }
     bool isMorphActive() const noexcept { return morphActive; }
@@ -247,6 +249,74 @@ public:
         }
         return (s0 + s1) + (s2 + s3);
 #endif
+    }
+
+    /** One output of the 4x decimator of the tiers medium / high: the 128 taps in one sequential sum, newest sample first (x[kTaps - 1] is the newest sample of the window). */
+    static float dec128 (const float* x) noexcept
+    {
+        const float* const taps = kDecimator4.c;
+        float acc = 0.0f;
+        for (int i = 0; i < kTaps; ++i)
+            acc += taps[i] * x[kTaps - 1 - i];
+        return acc;
+    }
+    /** True where dec128Run () has its transposed form (AArch64: the XL; 32 registers hold the four chains). */
+#if SB_NEON && defined (__aarch64__)
+    static constexpr bool kDec128Lanes = true;
+#else
+    static constexpr bool kDec128Lanes = false;
+#endif
+    /** out[k] = dec128 (x + 4 k) for k = 0 .. n - 1. The sum of one output is a chain of 128 dependent additions, so it cannot be split inside an output without changing its
+        rounding; the AArch64 form is transposed instead: a vector lane is one OUTPUT and a step one TAP (the windows of neighbouring outputs are 4 samples apart, so vld4q of 16
+        samples gives, for four taps in a row, the four vectors of the samples that four outputs multiply by that tap). Every lane does the additions of dec128 () in its order
+        (0 + t0 x127, + t1 x126, ...), so the bits are the same. Four such groups of four outputs run side by side (four independent chains). `lanes` false (or another
+        processor): dec128 () per output. */
+    static void dec128Run (const float* x, int n, float* out, bool lanes = true) noexcept
+    {
+        int k = 0;
+#if SB_NEON && defined (__aarch64__)
+        if (lanes)
+        {
+            const float* const rev = kDecimator4Rev.c; // rev[j] multiplies x[j]; the sum runs from j = 127 down
+            for (; k + 16 <= n; k += 16)
+            {
+                const float* const b = x + 4 * k;
+                float32x4_t a0 = vdupq_n_f32 (0.0f), a1 = a0, a2 = a0, a3 = a0;
+                for (int j = kTaps - 4; j >= 0; j -= 4)
+                {
+                    const float32x4x4_t v0 = vld4q_f32 (b + j), v1 = vld4q_f32 (b + j + 16), v2 = vld4q_f32 (b + j + 32), v3 = vld4q_f32 (b + j + 48);
+                    for (int c = 3; c >= 0; --c)
+                    {
+                        const float32x4_t t = vdupq_n_f32 (rev[j + c]);
+                        a0 = vaddq_f32 (a0, vmulq_f32 (t, v0.val[c]));
+                        a1 = vaddq_f32 (a1, vmulq_f32 (t, v1.val[c]));
+                        a2 = vaddq_f32 (a2, vmulq_f32 (t, v2.val[c]));
+                        a3 = vaddq_f32 (a3, vmulq_f32 (t, v3.val[c]));
+                    }
+                }
+                vst1q_f32 (out + k, a0);
+                vst1q_f32 (out + k + 4, a1);
+                vst1q_f32 (out + k + 8, a2);
+                vst1q_f32 (out + k + 12, a3);
+            }
+            for (; k + 4 <= n; k += 4)
+            {
+                const float* const b = x + 4 * k;
+                float32x4_t a0 = vdupq_n_f32 (0.0f);
+                for (int j = kTaps - 4; j >= 0; j -= 4)
+                {
+                    const float32x4x4_t v0 = vld4q_f32 (b + j);
+                    for (int c = 3; c >= 0; --c)
+                        a0 = vaddq_f32 (a0, vmulq_f32 (vdupq_n_f32 (rev[j + c]), v0.val[c]));
+                }
+                vst1q_f32 (out + k, a0);
+            }
+        }
+#else
+        (void) lanes;
+#endif
+        for (; k < n; ++k)
+            out[k] = dec128 (x + 4 * k);
     }
 
     /** Linear phase low pass of the 4x decimator (Kaiser window), and the 32 tap one of the low cost mode (2x): built once at program start (namespace scope tables,
@@ -1117,7 +1187,6 @@ public:
         const int os = tick.lowWarp ? kOversampleLow : kOversample, nt = tick.lowWarp ? kTapsLow : kTaps;
         const double rateI = sampleRate * (warped ? os : 1);
         // the decimator of the oversampled path: the 4x (or 2x) signal -> the output rate, for the window x of nt - 1 + os * n samples: acc of group k is the dot product with the taps
-        const float* const taps = tick.lowWarp ? decimatorTaps2() : decimatorTaps();
         auto decimate = [&] (const float* x) noexcept
         {
             float acc = 0.0f;
@@ -1126,9 +1195,22 @@ public:
             else if (tick.fastMath)
                 acc = dot128 (x, kDecimator4Rev.c); // the 4x warp of a profile that keeps the Math economy group: the 128 taps in four partial sums, the same bound
             else
-                for (int i = 0; i < nt; ++i)
-                    acc += taps[i] * x[nt - 1 - i];
+                acc = dec128 (x);
             return acc;
+        };
+        // every output of a window (win[0] = the oldest sample the first output reads): the 2x decimator in runs of four outputs (dot32Run), the exact 4x one transposed on
+        // AArch64 (dec128Run); the same bits as decimate () per output. Not in the reference mode and not with tick.scalarWarp (the forms before, kept for the comparison).
+        const bool dec2Run = tick.lowWarp && !reference_;
+        const bool dec4Run = kDec128Lanes && decimatorRuns_ && !tick.lowWarp && !tick.fastMath && !reference_ && !tick.scalarWarp;
+        auto decimateAll = [&] (const float* win, float* accs) noexcept
+        {
+            if (dec2Run)
+                dot32Run (win, os, n, kDecimator2Rev.c, accs);
+            else if (dec4Run)
+                dec128Run (win, n, accs);
+            else
+                for (int k = 0; k < n; ++k)
+                    accs[k] = decimate (win + k * os);
         };
         // Shared decimation: the decimator is linear and the same for every voice, so the voices whose gain does not change inside this call (previous gain == current gain in both
         // channels: out = g * dec (x)) are summed at the oversampled rate, weighted by their gains, and decimated once per channel instead of once per voice. The sum is formed over
@@ -1927,10 +2009,10 @@ public:
                             sumR[i] += buf[i] * gR;
                         }
                 }
-                else if (tick.lowWarp && !reference_)
+                else if (dec2Run || dec4Run)
                 {
                     float accs[kControlPeriod];
-                    dot32Run (buf + 1, os, n, kDecimator2Rev.c, accs); // the newest sample of the group k is x[nt - 1] (window buf + k * os + 1): four outputs at a time, the same bits
+                    decimateAll (buf + 1, accs); // the newest sample of the group k is x[nt - 1] (window buf + k * os + 1): several outputs at a time, the same bits
                     for (int k = 0; k < n; ++k)
                     {
                         const float t = static_cast<float> (t0 + k + 1) * invP;
@@ -1952,18 +2034,47 @@ public:
             phase[v] = ph;
         }
         if (sumInit)
-            for (int k = 0; k < n; ++k)
+        {
+            if (dec2Run || dec4Run)
             {
-                L[k] += decimate (sumL + k * os + 1);
-                R[k] += decimate (sumR + k * os + 1);
+                float accL[kControlPeriod], accR[kControlPeriod];
+                decimateAll (sumL + 1, accL);
+                decimateAll (sumR + 1, accR);
+                for (int k = 0; k < n; ++k)
+                {
+                    L[k] += accL[k];
+                    R[k] += accR[k];
+                }
             }
+            else
+                for (int k = 0; k < n; ++k)
+                {
+                    L[k] += decimate (sumL + k * os + 1);
+                    R[k] += decimate (sumR + k * os + 1);
+                }
+        }
         if (rampInit)
-            for (int k = 0; k < n; ++k)
+        {
+            if (dec2Run || dec4Run)
             {
-                const float t = static_cast<float> (t0 + k + 1) * invP;
-                L[k] += decimate (rampL + k * os + 1) * t;
-                R[k] += decimate (rampR + k * os + 1) * t;
+                float accL[kControlPeriod], accR[kControlPeriod];
+                decimateAll (rampL + 1, accL);
+                decimateAll (rampR + 1, accR);
+                for (int k = 0; k < n; ++k)
+                {
+                    const float t = static_cast<float> (t0 + k + 1) * invP;
+                    L[k] += accL[k] * t;
+                    R[k] += accR[k] * t;
+                }
             }
+            else
+                for (int k = 0; k < n; ++k)
+                {
+                    const float t = static_cast<float> (t0 + k + 1) * invP;
+                    L[k] += decimate (rampL + k * os + 1) * t;
+                    R[k] += decimate (rampR + k * os + 1) * t;
+                }
+        }
         saveLastCross (cross, n);
         // the morph age advances at the end of the period
         if (morphActive && t0 + n >= kControlPeriod)
@@ -2719,6 +2830,7 @@ private:
     bool sharedDecimator_ = true;                // setSharedDecimator (): tests only
     uint8_t sharedDecimatorRamps_ = 1;           // setSharedDecimatorRamps (): tests only
     bool sharedDecimatorAllForms_ = false;       // setSharedDecimatorAllForms (): measurements only
+    bool decimatorRuns_ = true;                  // setDecimatorRuns (): tests and measurements only
     bool lowMorphSingle_ = true;                 // setLowMorphSingleCycle (): tier low reads one cycle where the weight of the new one is 1
     bool tableCrossfade_ = true;                 // setTableCrossfade (): crossfades old -> new table over kControlPeriod on table switch
     bool simpleFast_ = true;                     // WP-3 fast path (setSimpleFast)

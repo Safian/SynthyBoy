@@ -5,6 +5,7 @@
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -32,6 +33,9 @@ struct WtOscSavingsTest
     static float dot (const float* x, const float* taps) { return WtOsc::dot32 (x, taps); }
     static float dot4x (const float* x, const float* taps) { return WtOsc::dot128 (x, taps); }
     static const float* rev() { return WtOsc::kDecimator2Rev.c; }
+    static float dec4 (const float* x) { return WtOsc::dec128 (x); }
+    static void dec4Run (const float* x, int n, float* out, bool lanes) { WtOsc::dec128Run (x, n, out, lanes); }
+    static bool dec4HasLanes() { return WtOsc::kDec128Lanes; }
     static bool held (const WtOsc& o, int g) { return o.morphHeld[g]; }
     /** sum over the voices of the larger gain of the period, and the largest sample of the cycle buffers (both of each group): the scale of the error bound of the single cycle read. */
     static void scale (WtOsc& o, float& gainSum, float& cyclePeak)
@@ -744,6 +748,201 @@ TEST (the_four_output_decimator_run_equals_one_dot_product_per_output)
     }
     std::printf ("    %lld outputs: %lld runs differ from dot32 one by one\n", values, bad);
     CHECK_EQ (bad, 0);
+}
+
+/** dec128Run (the exact 4x decimator of the tiers medium / high; on AArch64 transposed: a lane is an output, a step is a tap, four groups of four outputs side by side) against the
+    sequential sum of the 128 taps written out here (the loop render () had before, T-019) and against dec128Run without the lane form: every run length 1 .. 32 (the groups of
+    sixteen, of four and the tail), every alignment, zeros of both signs, subnormals, large values, infinities and NaNs (a NaN compared as a NaN). On the other processors
+    the run is dec128 () per output and the test pins that to the same loop. */
+TEST (the_transposed_4x_decimator_run_equals_the_sequential_sum_per_output)
+{
+    const float* const taps = WtOsc::decimatorTaps();
+    const auto sequential = [taps] (const float* x)
+    {
+        float acc = 0.0f;
+        for (int i = 0; i < 128; ++i)
+            acc += taps[i] * x[127 - i];
+        return acc;
+    };
+    const auto same = [] (float a, float b) { return (a != a && b != b) || std::memcmp (&a, &b, 4) == 0; };
+    TestRng r (79);
+    const float inf = std::numeric_limits<float>::infinity();
+    long long outputs = 0, bad = 0, badScalar = 0;
+    for (int round = 0; round < 12000; ++round)
+    {
+        float x[4 + 127 + 4 * 32];
+        const int kind = round % 4; // 0, 1: audio like values; 2: with subnormals and signed zeros; 3: with infinities and NaNs
+        for (float& v : x)
+        {
+            v = r.bi() * (r.chance (5) ? 1.0e6f : 1.0f);
+            if (kind == 2 && r.chance (30))
+                v = r.chance (50) ? (r.chance (50) ? 0.0f : -0.0f) : r.bi() * 1.0e-38f;
+            if (kind == 3 && r.chance (1))
+                v = r.chance (50) ? (r.chance (50) ? inf : -inf) : std::numeric_limits<float>::quiet_NaN();
+        }
+        const int n = r.chance (40) ? 32 : r.range (1, 32);
+        const int off = r.range (0, 3);
+        float a[32], b[32];
+        WtOscSavingsTest::dec4Run (x + off, n, a, true);
+        WtOscSavingsTest::dec4Run (x + off, n, b, false);
+        for (int k = 0; k < n; ++k)
+        {
+            const float want = sequential (x + off + 4 * k);
+            bad += same (a[k], want) ? 0 : 1;
+            badScalar += same (b[k], want) && same (WtOscSavingsTest::dec4 (x + off + 4 * k), want) ? 0 : 1;
+        }
+        outputs += n;
+    }
+    std::printf ("    %lld outputs (lane form %s): %lld of the run differ from the sequential sum, %lld of the per output form\n", outputs, WtOscSavingsTest::dec4HasLanes() ? "on" : "not in this build", bad,
+                 badScalar);
+    CHECK_EQ (bad, 0);
+    CHECK_EQ (badScalar, 0);
+}
+
+/** The decimations of the shared sums and of the voices that keep their own decimator: the oscillator with the decimator runs (the transposed dec128Run of the 4x exact form on
+    AArch64, dot32Run at 2x) against the oscillator with the sum per output (WtOsc::setDecimatorRuns (false)), on held notes, notes whose gains ramp in every period and a mix
+    (the three plans of the shared decimation), 1 .. 16 voices, chunks of every length. The same plan of sharing in both, so every sample must be the same bits. */
+TEST (the_decimator_runs_give_the_bits_of_the_decimator_per_output_in_the_oscillator)
+{
+    TestRng r (11);
+    const auto tables = makeTables (r);
+    const int warps[][2] = { { kWarpSync, 0 }, { kWarpQuantize, 0 }, { kWarpFormant, kWarpBend }, { kWarpDistTube, kWarpSync }, { kWarpFmA, 0 } };
+    long long samples = 0, differing = 0, loud = 0;
+    int cfg = 0;
+    for (const auto& w : warps)
+        for (const int voices : { 1, 2, 3, 5, 6, 8, 16 })
+            for (int motion = 0; motion < 3; ++motion) // held, mixed, every gain ramping
+                for (int variant = 0; variant < 3; ++variant) // 4x exact, 4x Math economy, 2x
+                {
+                    const bool low = variant == 2, fast = variant != 0;
+                    TestRng rr (static_cast<uint64_t> (++cfg) + 5000);
+                    WtOsc a, b;
+                    a.prepareMorph();
+                    b.prepareMorph();
+                    b.setDecimatorRuns (false);
+                    Rng ra, rb;
+                    OscTick t;
+                    t.wt = tables[1].get();
+                    t.semis = 48.0f + 24.0f * rr.uni();
+                    t.voices = voices;
+                    t.detuneSemis = 0.4f;
+                    t.curve = 1.0f;
+                    t.mode = 1;
+                    t.spread = 0.8f;
+                    t.blend = 0.7f;
+                    t.level = 0.6f;
+                    t.frame = 0.4f;
+                    t.warp[0] = w[0];
+                    t.warp[1] = w[1];
+                    t.warpSrc[0] = warpCrossSource (w[0]);
+                    t.warpSrc[1] = warpCrossSource (w[1]);
+                    t.warpAmount[0] = 0.3f + 0.4f * rr.uni();
+                    t.warpAmount[1] = 0.3f + 0.4f * rr.uni();
+                    t.lowWarp = low;
+                    t.fastMath = fast;
+                    t.active = true;
+                    a.start (0.0f, 0.5f, ra);
+                    b.start (0.0f, 0.5f, rb);
+                    for (int per = 0; per < 40; ++per)
+                    {
+                        if (motion == 2 || (motion == 1 && per % 7 == 3))
+                        {
+                            t.level = 0.2f + 0.7f * rr.uni();
+                            t.pan = rr.bi();
+                            t.panRight = rr.bi();
+                        }
+                        a.update (t, 44100.0, ra);
+                        b.update (t, 44100.0, rb);
+                        float cross[6][kControlPeriod];
+                        for (auto& c : cross)
+                            for (float& x : c)
+                                x = rr.bi();
+                        const float* cr[6] = { cross[0], cross[1], cross[2], cross[3], cross[4], cross[5] };
+                        int t0 = 0;
+                        while (t0 < kControlPeriod)
+                        {
+                            const int n = std::min (kControlPeriod - t0, per % 3 == 0 ? 32 : 1 + (per * 7 + t0) % 19);
+                            float La[32], Ra[32], Lb[32], Rb[32];
+                            a.render (t0, n, La, Ra, cr, 44100.0);
+                            b.render (t0, n, Lb, Rb, cr, 44100.0);
+                            differing += !sameBitsArr (La, Lb, n) || !sameBitsArr (Ra, Rb, n) ? 1 : 0;
+                            for (int i = 0; i < n; ++i)
+                                loud += La[i] != 0.0f ? 1 : 0;
+                            samples += n;
+                            t0 += n;
+                        }
+                    }
+                }
+    std::printf ("    %d configurations, %lld samples (%lld not zero): %lld chunks whose bits differ from the decimator per output\n", cfg, samples, loud, differing);
+    CHECK (loud > samples / 2);
+    CHECK_EQ (differing, 0);
+}
+
+/** The time of the exact 4x decimator, the transposed run against the sum per output: the kernel alone (32 outputs of a window), and WtOsc::render of a held Sync note at 4x with
+    a decimator per voice (1 and 2 voices: below the shared decimation) and with the shared sums (16 voices). A and B alternate inside one process; printed, not checked
+    (times on a shared machine). This binary is built with the NEON forms on (SB_TEST_NEON), which the product has on the MPC XL and not on the Mac. */
+TEST (the_transposed_4x_decimator_run_timing_report)
+{
+    TestRng r (83);
+    const auto tables = makeTables (r);
+    float x[4 + 127 + 4 * 32];
+    for (float& v : x)
+        v = r.bi();
+    const auto now = [] { return std::chrono::steady_clock::now(); };
+    double kernel[2] = { 1.0e30, 1.0e30 };
+    volatile float sink = 0.0f;
+    for (int rep = 0; rep < 14; ++rep)
+    {
+        const bool lanes = (rep & 1) != 0;
+        float out[32];
+        const auto t0 = now();
+        for (int it = 0; it < 20000; ++it)
+        {
+            x[it & 127] += 1.0e-6f;
+            WtOscSavingsTest::dec4Run (x + 1, 32, out, lanes);
+            sink = sink + out[it & 31];
+        }
+        kernel[lanes ? 1 : 0] = std::min (kernel[lanes ? 1 : 0], std::chrono::duration<double, std::nano> (now() - t0).count() / (20000.0 * 32.0));
+    }
+    std::printf ("DEC128-TIMING kernel (lane form %s): ns per output: sum per output %.2f, transposed run %.2f (%+.1f %%)\n", WtOscSavingsTest::dec4HasLanes() ? "on" : "not in this build", kernel[0], kernel[1],
+                 100.0 * (kernel[1] / kernel[0] - 1.0));
+    for (const int voices : { 1, 2, 16 })
+    {
+        double best[2] = { 1.0e30, 1.0e30 };
+        for (int rep = 0; rep < 14; ++rep)
+        {
+            const bool runs = (rep & 1) != 0;
+            WtOsc o;
+            o.prepareMorph();
+            o.setDecimatorRuns (runs);
+            Rng rng;
+            OscTick t;
+            t.active = true;
+            t.wt = tables[1].get();
+            t.semis = 55.0f;
+            t.level = 0.6f;
+            t.voices = voices;
+            t.detuneSemis = 0.4f;
+            t.spread = 0.8f;
+            t.warp[0] = kWarpSync;
+            t.warpAmount[0] = 0.5f;
+            o.start (0.0f, 0.5f, rng);
+            double total = 0.0;
+            for (int per = 0; per < 408; ++per)
+            {
+                o.update (t, 44100.0, rng);
+                float L[32], R[32];
+                const auto t0 = now();
+                o.render (0, 32, L, R, nullptr, 44100.0);
+                if (per >= 8)
+                    total += std::chrono::duration<double, std::micro> (now() - t0).count();
+                sink = sink + L[5] + R[9];
+            }
+            best[runs ? 1 : 0] = std::min (best[runs ? 1 : 0], total / 400.0);
+        }
+        std::printf ("DEC128-TIMING render, Sync 50 %%, 4x exact, held, %2d voice(s)%s: us per 32 samples: sum per output %.2f, transposed run %.2f (%+.1f %%)\n", voices,
+                     voices >= WtOsc::kSharedDecimatorMin ? " (shared sums)" : "", best[0], best[1], 100.0 * (best[1] / best[0] - 1.0));
+    }
 }
 
 /** dot32 () and dot128 () (the decimators of the oversampled path: four interleaved partial sums, lane j takes the taps 4 k + j, added as (s0 + s1) + (s2 + s3)) against those sums written out
