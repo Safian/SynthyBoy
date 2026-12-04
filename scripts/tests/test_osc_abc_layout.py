@@ -7,13 +7,22 @@
 
 import hashlib
 import json
+import sys
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SKIN = ROOT / "skin"
+sys.path.insert(0, str(ROOT))
+from components.native.host_params import host_params   # noqa: E402
 
-# the settings view (Parameter 2978): 4 wavetable, 5 sample, 6 granular, 7 spectral, 8 multisample, 9 sub; the warp mask (Parameter 3003): bit 0 warp 1 applies, bit 1 warp 2
+# the view and warp mask handles come from the C++ header (the host index compaction of 19b8280d0 moved them from 2978 / 3003)
+_HANDLES = host_params.parameter_numbers("kOscSettingsView", "kOscWarpLayout")
+_LOAD = host_params.parameter_numbers("kOscRootLoad")["kOscRootLoad"]
+ROOT_LOAD_HANDLES = tuple(f"FromGesture/Parameter {_LOAD + i}" for i in range(3))   # LOAD A, B, C (kOscRootLoad + 0..2; 3481..3483 before the compaction)
+VIEW_HANDLE, MASK_HANDLE = f"Parameter {_HANDLES['kOscSettingsView']}", f"Parameter {_HANDLES['kOscWarpLayout']}"
+
+# the settings view (kOscSettingsView): 4 wavetable, 5 sample, 6 granular, 7 spectral, 8 multisample, 9 sub; the warp mask (kOscWarpLayout): bit 0 warp 1 applies, bit 1 warp 2
 VIEWS = (4, 5, 6, 7, 8, 9)
 ZONES = {
     "header": (0, 0, 1280, 56),
@@ -50,8 +59,8 @@ def _data(entry):
 def _visible(entry, view, mask):
     for gate in entry["bounds"].get("additionalInvalidatingHandles", []):
         parts = gate.split("/")
-        if parts[-1] == "Parameter 2978" or parts[-1] == "Parameter 3003":
-            value = view if parts[-1] == "Parameter 2978" else mask
+        if parts[-1] == VIEW_HANDLE or parts[-1] == MASK_HANDLE:
+            value = view if parts[-1] == VIEW_HANDLE else mask
             if parts[0] == "IndexedEnabling" and value != int(parts[1]):
                 return False
             if parts[0] == "RangedEnabling" and not int(parts[1]) <= value <= int(parts[2]):
@@ -151,7 +160,7 @@ class OscAbcLayoutTests(unittest.TestCase):
                 for n, b, _ in cells:
                     self.assertFalse(_overlap(ZONES["display"], b), f"view {view}: {n} stands on the display")
         # Empty-state texts and LOAD button stay centred inside the display rectangle.
-        load_cells = [e for e in self.defs["oscNativeDetail"]["componentsData"] if _data(e) in ("FromGesture/Parameter 3481", "FromGesture/Parameter 3482", "FromGesture/Parameter 3483")]
+        load_cells = [e for e in self.defs["oscNativeDetail"]["componentsData"] if _data(e) in ROOT_LOAD_HANDLES]
         self.assertEqual(len(load_cells), 3)
         for e in load_cells:
             b = _bounds(e)
@@ -267,11 +276,12 @@ class OscAbcLayoutTests(unittest.TestCase):
         entries = hdr["componentsData"]
         active = {(_data(e), e["componentData"]["type"]): _bounds(e) for e in entries if "HdrOff" not in e["bounds"].get("additionalInvalidatingHandles", [])}
         # ONE dropdown for the type and the source (owner, 2026-12-01): the former SOURCE cell takes over the width of the former TYPE cell (131 .. 939) and shows the type name as its caption
-        self.assertEqual(active[("HdrSource", "oscHeaderTable")], (131, 8, 808, 40))
-        self.assertEqual(active[("HdrSource", "oscHeaderSource")], (131, 8, 808, 40))
+        # the popup titles are generated per list (components/native/choice_list, 51c9f6316): the cells are the retyped copies `<opener>__source` (the list titled SOURCE)
+        self.assertEqual(active[("HdrSource", "oscHeaderTable__source")], (131, 8, 808, 40))
+        self.assertEqual(active[("HdrSource", "oscHeaderSource__source")], (131, 8, 808, 40))
         self.assertNotIn("oscHeaderType", self.defs)
         self.assertFalse([k for k in active if k[0] == "HdrType"], "no cell of its own for the type on the header")
-        for key in ("oscHeaderTable", "oscHeaderSource"):
+        for key in ("oscHeaderTable__source", "oscHeaderSource__source"):
             caption = next(c for c in self.defs[key]["componentsData"] if c["componentData"]["name"] == "Type name")
             self.assertEqual((caption["componentData"]["type"], caption["componentData"]["data"]["type"], caption["componentData"]["data"]["handleName"]), ("Label", "Value", "TypeName"))
             face = next(c for c in self.defs[key]["componentsData"] if c["componentData"]["name"] == "Selector face")
