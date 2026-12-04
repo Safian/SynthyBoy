@@ -3,7 +3,8 @@
 // 3.2 fold to 0.8 .. 2.0 inside the stream. Read through a phase warp that is harmless (the decimator removes everything from 0.5 up). A warp that acts on the table sample
 // (Quantize and the Dist family) is a nonlinearity after the read: it mixes the folded harmonics with the true ones, and some of the products land in the audible band. The
 // hypothesis of the plan: a band limit of 2.0 (nothing folds before the nonlinearity) lowers the alias level of those warps. This file measures it: WARP-BAND lines, the alias
-// level and the level of the harmonics of every such warp, and of the phase warps with jumps for comparison, at 3.2 and at 2.0.
+// level and the level of the harmonics of every such warp, and of the phase warps with jumps for comparison, at 3.2 and at 2.0. The measurement was taken before the
+// change (m-117); the product now reads at 2.0 under a sample-domain warp (warpBandLimitFactor ()) and the checks pin that and the measured gain.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include <algorithm>
@@ -36,8 +37,8 @@ Wavetable makeSawTable()
     return wt;
 }
 
-/** A held note of one voice in the exact 4x form. `factor`: the band limit of the table read as a factor of the host rate (0: the product's). */
-std::vector<float> renderNote (const Wavetable& wt, double semis, int warpType, float amount, double factor, size_t total)
+/** A held note of one voice in the exact 4x form. `factor`: the band limit of the table read as a factor of the host rate (0: the product's). `warp2`: the second slot. */
+std::vector<float> renderNote (const Wavetable& wt, double semis, int warpType, float amount, double factor, size_t total, int warp2 = kWarpNone)
 {
     WtOsc osc;
     osc.prepareMorph();
@@ -51,6 +52,8 @@ std::vector<float> renderNote (const Wavetable& wt, double semis, int warpType, 
     t.level = 1.0f;
     t.warp[0] = warpType;
     t.warpAmount[0] = amount;
+    t.warp[1] = warp2;
+    t.warpAmount[1] = amount;
     t.active = true;
     t.jump = true;
     std::vector<float> outL (total, 0.0f), outR (total, 0.0f);
@@ -111,16 +114,26 @@ Summary sweep (const Wavetable& wt, const Warp& w, float amount, double factorA,
 }
 } // namespace
 
-// The measurement (2026-12-04, before any change of the product: the product reads at 3.2 for every warp). One line per warp and amount; the checks only pin that the hook
-// at 3.2 is the product, so that the lines are the product's numbers.
+// The measurement: one line per warp and amount, 3.2 (the product until 2026-12-04, and still with aa::kBandLimit switched off) against 2.0 (the product now under a
+// sample-domain warp). The checks: which band limit the product reads at, and the measured gain of the sample-domain warps.
 TEST (own_alias_warp_band_limit_3_2_against_2_0_at_4x)
 {
     const Wavetable wt = makeSawTable();
-    // the hook at 3.2 and the product give the same samples
-    for (const int type : { kWarpDistHardClip, kWarpSync, kWarpQuantize })
-        CHECK (renderNote (wt, 81.0, type, 0.5f, 0.0, 4096) == renderNote (wt, 81.0, type, 0.5f, 3.2, 4096));
-    double sumMean = 0.0, sumBest = 0.0;
-    int rows = 0;
+    // the product: 2.0 under every sample-domain warp (in either slot), 3.2 under the other warps and with the switch off
+    for (const Warp& w : kSampleDomain)
+    {
+        const std::vector<float> product = renderNote (wt, 81.0, w.type, 0.5f, 0.0, 4096);
+        CHECK (product == renderNote (wt, 81.0, w.type, 0.5f, 2.0, 4096));
+        CHECK (product != renderNote (wt, 81.0, w.type, 0.5f, 3.2, 4096));
+        aa::setOff (aa::kBandLimit);
+        CHECK (renderNote (wt, 81.0, w.type, 0.5f, 0.0, 4096) == renderNote (wt, 81.0, w.type, 0.5f, 3.2, 4096));
+        aa::setOff (0);
+    }
+    CHECK (renderNote (wt, 81.0, kWarpSync, 0.5f, 0.0, 4096, kWarpDistHardClip) == renderNote (wt, 81.0, kWarpSync, 0.5f, 2.0, 4096, kWarpDistHardClip));
+    for (const Warp& w : kPhaseJump)
+        CHECK (renderNote (wt, 81.0, w.type, 0.5f, 0.0, 4096) == renderNote (wt, 81.0, w.type, 0.5f, 3.2, 4096));
+    double sumMean = 0.0, sumBest = 0.0, worstHarm = 0.0;
+    int rows = 0, rowsLower = 0;
     for (const float amount : { 0.5f, 0.9f })
     {
         for (const Warp& w : kSampleDomain)
@@ -131,6 +144,8 @@ TEST (own_alias_warp_band_limit_3_2_against_2_0_at_4x)
                          s.worst, s.worstNote, s.lower, s.moved, s.harm, s.harmNote);
             sumMean += s.meanB - s.meanA;
             sumBest += s.best;
+            worstHarm = std::max (worstHarm, s.harm);
+            rowsLower += s.meanB < s.meanA ? 1 : 0;
             ++rows;
         }
         for (const Warp& w : kPhaseJump)
@@ -142,4 +157,10 @@ TEST (own_alias_warp_band_limit_3_2_against_2_0_at_4x)
         }
     }
     std::printf ("WARP-BAND the %d sample domain rows: mean change of the mean alias level %+.2f dB, mean of the best note %+.2f dB\n", rows, sumMean / rows, sumBest / rows);
+    // measured 2026-12-04 (m-117): every sample-domain warp has the lower mean alias level at 2.0 at both amounts (the smallest gain: Quantize 90 %, 0.29 dB); the mean of
+    // the 30 rows is -6.89 dB (pin -6.5: the measured value less 0.4 dB for another platform's arithmetic, which is not measured); the level of the harmonics moves by
+    // 0.238 dB at most (Linear Fold at note 108, where the 2.0 read has fewer harmonics to fold back; pin 0.3 dB)
+    CHECK_EQ (rowsLower, rows);
+    CHECK (sumMean / rows < -6.5);
+    CHECK (worstHarm < 0.3);
 }

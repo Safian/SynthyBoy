@@ -1627,7 +1627,7 @@ public:
             const float fscale = static_cast<float> (N);
             // Tier high, the plain table read (not oversampled, no spectral morph): the level and the next coarser one are cross-faded (mipBlend ()). The coarser cycles are the
             // same keys one level on (Wavetable::levelStep), read at their own size. The oversampled path needs none of it: its level changes happen above the output band
-            // (band limit 3.2 or 1.0 times the host rate) and the decimator removes them; a morph cycle is built to the harmonic count of the pitch, not from the levels.
+            // (band limit 3.2, 2.0 or 1.0 times the host rate, warpBandLimitFactor ()) and the decimator removes them; a morph cycle is built to the harmonic count of the pitch, not from the levels.
             float mw0 = 1.0f, mw1 = 1.0f;
             const bool mip = tick.blendLevels && !warped && !morphing && mipBlend (v, level, ratio, t0 + n >= kControlPeriod, mw0, mw1);
             const int Nc = mip ? Wavetable::size (level + 1) : N;
@@ -3051,8 +3051,11 @@ private:
     bool ratioOk[kMaxVoices] = {};
     bool pitchRatios_ = true;
     double bandLimitTest_ = 0.0;        // setBandLimitFactorForTest ()
-    /** The band limit of the table read of the oversampled path as a factor of the host rate: 1.0 at 2x (the Nyquist of the 2x stream), 3.2 at 4x. */
-    double warpBandLimit() const noexcept { return tick.lowWarp ? 1.0 : (bandLimitTest_ > 0.0 ? bandLimitTest_ : 3.2); }
+    /** The band limit of the table read of the oversampled path as a factor of the host rate (warpBandLimitFactor (): 1.0 at 2x, 3.2 at 4x, 2.0 under a sample-domain warp). */
+    double warpBandLimit() const noexcept
+    {
+        return !tick.lowWarp && bandLimitTest_ > 0.0 ? bandLimitTest_ : warpBandLimitFactor (tick.warp[0], tick.warp[1], tick.lowWarp);
+    }
     bool haveFreq[kMaxVoices] = {};
     bool haveLast = false;      // lastT / lastRate describe the inputs of the last full update ()
     OscTick lastT;
