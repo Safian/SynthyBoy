@@ -54,11 +54,11 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 ## B14 — Env/LFO: device session
 
 - [ ] T-139 XL check of compact `POINT/X/Y/CURVE` & `SCALE`, concurrent `CYCLE/LOOP LINK` modulation by ear (`4bb84e82`), LFO zoom-button/curve overlap, lists, `TARGETS`, Q-Link.
-- [ ] T-140 Verify LFO tab on hardware (XL `LFO 1` `HOST` in `TIMING` & sub-tabs verified clean 2026-12-03): remaining: Q-Links following selection, Play sync, reload state, `EDIT` active only on `DRAWN`.
+- [ ] T-140 Verify LFO tab on hardware (XL `LFO 1` `HOST` in `TIMING` & sub-tabs verified 2026-12-03; Key 61 `LFO 1` live composite & zoom-button/curve layout verified clean 2026-12-04): remaining: Q-Links following selection, Play sync, reload state, `EDIT` active only on `DRAWN`.
 
 ## B15 — Filter: device session
 
-- [ ] T-144 Verify PZ SVF editor on XL (`F1`/`F2` add, drag, delete, Apply/Back, reload, OFF closure).
+- [ ] T-144 Verify PZ SVF editor on XL (`Filter 1 -> MODEL -> PZ SVF` & `[ ]` expand button verified 2026-12-04; remaining: `F1`/`F2` add, drag, delete, Apply/Back, reload, OFF closure).
 - [ ] T-145 Verify Filter tab on hardware (`F1|F2|NOTE|VELO`, Formant/Comb, `OUT`, Q-Links, project reload, curve edit audio, `LEGATO+GLIDE`, `TARGETS -> ADD TARGET`, live x marker).
 
 ## B16 — Master/Voice: device session
@@ -69,7 +69,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 ## B17 — Mod: device session
 
 - [ ] T-154 Verify 8 Macro cards fixed banks (`1–4` / `5–8`) & per-card targets navigation on hardware (8 Macro cards verified clean on BOTH XL and Key 61 + XL per-card `CUTOFF` targets nav 2026-12-03/04; remaining: physical fixed Q-Link banks 1–4 / 5–8).
-- [ ] T-156 Verify shared long-press `TARGETS` & control modulations editor on XL (6+ row paging, `ADD`, `X`, Q-Link, zero stale writes).
+- [ ] T-156 Verify shared long-press `TARGETS` & control modulations editor on XL (6+ row paging, `ADD`, `X`, Q-Link, zero stale writes; note 2026-12-04 XL `MACRO 8 -> 0 TARGETS` showed 6 empty slider/UNI/OFF/× rows alongside `NO TARGETS YET: PRESS ADD` — check row presence gates).
 
 ## B18 — Play: device session
 
