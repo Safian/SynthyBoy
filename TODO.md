@@ -9,7 +9,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 3. **Resolve accidental shared-checkout commits & `7b5a79da` XL load SEGV question**: Owner must keep or revert `program_list.h`/`state.cpp` changes swept into `335abd47b` & `37d41f579`, confirm XL `effSetChunk` SEGV is dead, and verify `mixerDestination56LabelStyle` (`e8a6d1219`, ) loads without freezing on Key 61 and XL.
 4. **Fix overlay curve sleep/wake disappearance & startup lag**: Live curves vanish when MPC dims/sleeps and lag on startup; adding a static fallback or speeding wake plane rebuild on both XL and Key 61 prevents blank-display failures in live use.
 5. **Complete List UI v2 & cross-screen host-popup verification**: Merge the four duplicated list drivers (`NativeListCells`, `choicelist::Session`, `native_play_list.h`, `synthyboy_mpc.cpp` mod picker), verify immediate `pluginSetParameter` apply under open popups on FX/LFO/Env/Filter, check 0th pick/titles/wheel, and verify `SOURCE` & all untested tabs on Key 61 + XL.
-6. **Build official RC zips (`armv7` + `aarch64`), SHA-256 checksums, & clean ZIP installs**: Package real release inputs via Open MPC `release.py`/`package-mpc-release.py`, test installing from the actual zips onto both Key 61 and XL (`Safian - VST - SynthyBoy`, `INSTALL.md`, shared `.xpl` ), add host-UI error indication if overlay fails, and record `tested.json`.
+6. **Build official RC zips (`armv7` + `aarch64`), SHA-256 checksums, & clean ZIP installs**: Official `--release` RC zips (`d75e037d`), SHA-256, `tested.json`, and clean ZIP installs verified on both Key 61 and XL (`T-171` & `T-195` closed, `m-091`); remaining: host-UI error indication if overlay fails.
 7. **Apply `-ffp-contract=off` on audio targets & resolve Key 61 preset/CPU outliers**: Eliminate scalar-vs-NEON FMA drift on AArch64 (`7fadf7906`), close Key 61 vs offline preset level errors, finish the remaining 147 preset auditions, and run multi-track Key 61 CPU/RAM soak.
 8. **Tame Key 61 `audioMasterUpdateDisplay` stalls, stale-page leaks & build `37 > 32` error output**: Reduce multi-second `audioMasterUpdateDisplay` host freezes (`7.4–11.2 s` ), decide 32- vs 37-tab handling (/`build-mpc.sh:346-354`), finish `Mod` `suspendNative` and LFO/Filter node reductions so Key 61 tab switches don't lag or flash wrong tabs.
 9. **Batch-verify redesigned production screens & fix leftover skin bugs**: Verify `FX` (`11014b943`/`4ce4710f4`), `Env 1–6` (`5cfb07b38`), `Filter 1/2` (`f3645085e`), `Master/Voice`, `Mixer` stereo meters, `Macros`, `Mod`, and `Play` Phase 2 on both units; clean dead Sub defs (`skin/defs_play.json:1864,4834`), `FilterExpand` stubs, `LFO SMOOTH` label, and `Macros` top content.
@@ -108,16 +108,12 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 - [ ] T-169 Probe Mouse Down delivery on transparent-only hit (`native_button_hit.png`) definitions on Key 61 so Header definitions collapse to one per role (`skin-host-behaviour.md`).
 - [ ] T-170 Confirm right/bottom/top dial label placement on device against `level`/`pan` catalog (`catalog.json:59-88`).
 
-## B21 — docs/tests: device session
-
-- [ ] T-171 Walk through `docs/usermanual/INSTALL.md` install folder (`Safian - VST - SynthyBoy`) & MPC OS scan cleanly on both XL and Key 61.
-
 ## B22 — host/device: device session
 
 - [ ] T-173 Verify native keyboard (`ng/kbd`, `native-text-entry.md:7`) on Key 61 and XL (250 ms debounce, layers, OK/CANCEL, preset recall of names, outside-touch swallow, 40-char tail) and update `mpc-expert`.
 - [ ] T-178 Verify saved `OFF` modules across XL project reload (grey visuals, stopped anim, no writes under Q/touch, byte-identical chunk, zero dirty `*`).
 - [ ] T-179 Run two-instance `Macros -> Osc -> Play` transition test on XL confirming 0 stale frames.
-- [ ] T-180 Run `guard_state.h` verification on XL (Load-window 0 re-appear, delayed plane probe, futex wakeup; 12-page sweep passed `m-080`) and Key 61 (plane 38 5-min stress).
+- [ ] T-180 Run `guard_state.h` verification on XL (Load-window 0 re-appear, delayed plane probe, futex wakeup; 12-page sweep passed `m-080` + 20-switch release stress `plane46_losses=0` `m-091`) and Key 61 (20-switch release stress overlay intact `m-091`; remaining: plane 38 5-min soak).
 - [ ] T-182 Check Key 61 `overlay-status.txt` `markers_read_*` on Track view (plugin view `markers_read_*` recorded 2026-12-03; Track view needs manual exit from plugin editor).
 - [ ] T-183 Measure whether host Q-Link touch popup dims underlying page (`HID`/`MIDI` or owner session).
 - [ ] T-184 Final XL 16-knob physical Q-Link console check (OLED names, targets, `LFO SMOOTH` Q4/Q5, no stray numbers).
@@ -127,7 +123,6 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 - [ ] T-191 Record Key 61 >0 dBFS (`+7.11 dB`) loopback audio to distinguish hardware converter clipping vs OS limiter and document.
 - [ ] T-192 Test `2–4` simultaneous SynthyBoy tracks on Key 61 (verify multi-track Spectral start spike, 4th-track RAM, and plugin-list scroll crash).
 - [ ] T-194 Capture final release hero screenshots on Key 61 and XL (`docs/release/`, owner selects).
-- [ ] T-195 [DEVICE] Test clean ZIP installs onto Key 61 + XL and verify CPU (`--release` `DEV_LOG=OFF` RC zips built & verified with `shasum -a 256`, `tested.json` for `5b62d629` in `.hw-local/mpc-builds/rc-release-5b62d629/`: `aarch64` sha256 `53fdd074fbe9a070cff804c9edb4b27337c0902917f9ca6b7d4e3d50735ba862`, `armv7` sha256 `7c1d75ad6f16ae58b7ada582bd28d89de462116c26a04abc6c07c5d5dc2ff198`).
 - [ ] T-198 Run Key 61 batch preset-load audio continuity & tap-to-first-note latency check (spinlock already removed in `shell-mpc/event_inbox.h:1-73`).
 - [ ] T-200 Complete Key 61 + XL remaining `nativeListOverlay` checks (wheel/Enter, open time, 0th pick, LFO/RND/Mod/FX/Mixer/Master/Tuning/Voice lists).
 
