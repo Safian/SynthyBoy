@@ -69,7 +69,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 ## B17 — Mod: device session
 
 - [ ] T-154 Verify 8 Macro cards fixed banks (`1–4` / `5–8`) & per-card targets navigation on hardware (8 Macro cards verified clean on BOTH XL and Key 61 + XL per-card `CUTOFF` targets nav 2026-12-03/04; remaining: physical fixed Q-Link banks 1–4 / 5–8).
-- [ ] T-156 Verify shared long-press `TARGETS` & control modulations editor on XL (6+ row paging, `ADD`, `X`, Q-Link, zero stale writes; note 2026-12-04 XL `MACRO 8 -> 0 TARGETS` showed 6 empty slider/UNI/OFF/× rows alongside `NO TARGETS YET: PRESS ADD` — check row presence gates).
+- [ ] T-156 Verify shared long-press `TARGETS` & control modulations editor on XL (2026-12-04 fixed empty target rows visibility in `skin/defs_common.json` `nativeModulationRoute`/`Route 1..6` via `RangedEnabling/1/2/3/Parameter 3482..3487` and verified live on XL: `MACRO 8` `0 TARGETS` shows 0 empty rows, `ENV 2` `1 TARGET` shows exact 1 row; remaining: 6+ row paging, `ADD`, `X`, Q-Link, zero stale writes).
 
 ## B18 — Play: device session
 

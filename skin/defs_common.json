@@ -1290,12 +1290,15 @@
         ]
        },
        "bounds": {
-        "version": 1,
+        "version": 2,
         "acceptsHWFocus": "Children",
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "344 0 712 56"
+        "bounds": "344 0 712 56",
+        "additionalInvalidatingHandles": [
+         "RowVisible"
+        ]
        }
       },
       {
@@ -1324,12 +1327,15 @@
         ]
        },
        "bounds": {
-        "version": 1,
+        "version": 2,
         "acceptsHWFocus": "Yes",
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "1060 0 72 56"
+        "bounds": "1060 0 72 56",
+        "additionalInvalidatingHandles": [
+         "RowVisible"
+        ]
        }
       },
       {
@@ -1358,12 +1364,15 @@
         ]
        },
        "bounds": {
-        "version": 1,
+        "version": 2,
         "acceptsHWFocus": "Yes",
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "1136 0 72 56"
+        "bounds": "1136 0 72 56",
+        "additionalInvalidatingHandles": [
+         "RowVisible"
+        ]
        }
       },
       {
@@ -1392,12 +1401,15 @@
         ]
        },
        "bounds": {
-        "version": 1,
+        "version": 2,
         "acceptsHWFocus": "Yes",
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "1212 0 64 56"
+        "bounds": "1212 0 64 56",
+        "additionalInvalidatingHandles": [
+         "RowVisible"
+        ]
        }
       }
      ]
@@ -1721,6 +1733,10 @@
           "value": "IndexedEnabling/2/3/Parameter 3482"
          },
          {
+          "key": "RowVisible",
+          "value": "RangedEnabling/1/2/3/Parameter 3482"
+         },
+         {
           "key": "PolarityGes",
           "value": "FromGesture/Parameter 3457"
          },
@@ -1742,7 +1758,7 @@
         "boundsType": "Absolute",
         "bounds": "0 116 1280 56",
         "additionalInvalidatingHandles": [
-         "NonZero/Parameter 3482"
+         "RangedEnabling/1/2/3/Parameter 3482"
         ]
        }
       },
@@ -1789,6 +1805,10 @@
           "value": "IndexedEnabling/2/3/Parameter 3483"
          },
          {
+          "key": "RowVisible",
+          "value": "RangedEnabling/1/2/3/Parameter 3483"
+         },
+         {
           "key": "PolarityGes",
           "value": "FromGesture/Parameter 3461"
          },
@@ -1810,7 +1830,7 @@
         "boundsType": "Absolute",
         "bounds": "0 188 1280 56",
         "additionalInvalidatingHandles": [
-         "NonZero/Parameter 3483"
+         "RangedEnabling/1/2/3/Parameter 3483"
         ]
        }
       },
@@ -1857,6 +1877,10 @@
           "value": "IndexedEnabling/2/3/Parameter 3484"
          },
          {
+          "key": "RowVisible",
+          "value": "RangedEnabling/1/2/3/Parameter 3484"
+         },
+         {
           "key": "PolarityGes",
           "value": "FromGesture/Parameter 3465"
          },
@@ -1878,7 +1902,7 @@
         "boundsType": "Absolute",
         "bounds": "0 260 1280 56",
         "additionalInvalidatingHandles": [
-         "NonZero/Parameter 3484"
+         "RangedEnabling/1/2/3/Parameter 3484"
         ]
        }
       },
@@ -1925,6 +1949,10 @@
           "value": "IndexedEnabling/2/3/Parameter 3485"
          },
          {
+          "key": "RowVisible",
+          "value": "RangedEnabling/1/2/3/Parameter 3485"
+         },
+         {
           "key": "PolarityGes",
           "value": "FromGesture/Parameter 3469"
          },
@@ -1946,7 +1974,7 @@
         "boundsType": "Absolute",
         "bounds": "0 332 1280 56",
         "additionalInvalidatingHandles": [
-         "NonZero/Parameter 3485"
+         "RangedEnabling/1/2/3/Parameter 3485"
         ]
        }
       },
@@ -1993,6 +2021,10 @@
           "value": "IndexedEnabling/2/3/Parameter 3486"
          },
          {
+          "key": "RowVisible",
+          "value": "RangedEnabling/1/2/3/Parameter 3486"
+         },
+         {
           "key": "PolarityGes",
           "value": "FromGesture/Parameter 3473"
          },
@@ -2014,7 +2046,7 @@
         "boundsType": "Absolute",
         "bounds": "0 404 1280 56",
         "additionalInvalidatingHandles": [
-         "NonZero/Parameter 3486"
+         "RangedEnabling/1/2/3/Parameter 3486"
         ]
        }
       },
@@ -2061,6 +2093,10 @@
           "value": "IndexedEnabling/2/3/Parameter 3487"
          },
          {
+          "key": "RowVisible",
+          "value": "RangedEnabling/1/2/3/Parameter 3487"
+         },
+         {
           "key": "PolarityGes",
           "value": "FromGesture/Parameter 3477"
          },
@@ -2082,7 +2118,7 @@
         "boundsType": "Absolute",
         "bounds": "0 476 1280 56",
         "additionalInvalidatingHandles": [
-         "NonZero/Parameter 3487"
+         "RangedEnabling/1/2/3/Parameter 3487"
         ]
        }
       },
