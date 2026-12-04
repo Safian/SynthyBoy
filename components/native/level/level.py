@@ -764,7 +764,8 @@ def _ensure_strips(skins_dir, definitions):
     wanted = set()
     for family in ("level", "pan"):
         for size in strips["sizes"]:
-            wanted.update({(family, size, ""), (family, size, "_disabled")})
+            wanted.add((family, size, ""))
+        wanted.update((family, size, "_disabled") for size in strips["disabled"].get(family, ()))   # no pan 90 disabled strip: nothing references it (982713053)
         wanted.update((family, size, "_inactive") for size in strips["inactive"].get(family, ()))
     for family, size, suffix in sorted(wanted):
         path = Path(skins_dir) / f"play_sub_{family}_{size}{suffix}.png"

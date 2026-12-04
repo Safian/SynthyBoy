@@ -410,13 +410,7 @@ def titled_active_text_group_entry(
 
 
 def build_skin_definitions(skins_dir):
-    """Write the shared 60x56 SMOOTH ActiveText faces used by defs_common.json into `skins_dir`."""
-    out = Path(skins_dir)
-    out.mkdir(parents=True, exist_ok=True)
-    width = _style_size("smooth.caption.hitbox.width")
-    height = _style_size("smooth.caption.hitbox.height")
-    for filename, active in (("active_text_on.png", True), ("active_text_off.png", False)):
-        render_active_text_art("SMOOTH", active, width, height).save(out / filename)
+    """The skin carries no ActiveText definition and no ActiveText picture (`active_text_on/off.png` were referenced by nothing and deleted in 982713053): nothing is written."""
     return {}
 
 
