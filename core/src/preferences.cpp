@@ -25,7 +25,6 @@ const PreferenceInfo kTable[] = {
     { "doubleClickResets", "Double-click resets (off: opens the value box)", &Preferences::doubleClickResets },
     { "mouseWheel", "Mouse wheel changes controls", &Preferences::mouseWheel },
     { "keyboardShortcuts", "Keyboard shortcuts", &Preferences::keyboardShortcuts },
-    { "waveform3d", "Oscillator view 3D by default", &Preferences::waveform3d },
     { "freqSemitones", "Frequencies in semitones", &Preferences::freqSemitones },
     { "mpeByDefault", "MPE enabled in a new instance", &Preferences::mpeByDefault },
     { "mpeBendToX", "MPE pitch bend also maps to Expr X", &Preferences::mpeBendToX },

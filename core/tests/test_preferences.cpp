@@ -36,9 +36,9 @@ TEST (preferences_defaults_and_table)
 {
     const Preferences p;
     CHECK (p.valueBubbles && p.doubleClickResets && p.mouseWheel && p.keyboardShortcuts && p.silenceOnStop);
-    CHECK (! p.waveform3d && ! p.freqSemitones && ! p.mpeByDefault && ! p.mpeBendToX && ! p.mpeYBipolar);
+    CHECK (! p.freqSemitones && ! p.mpeByDefault && ! p.mpeBendToX && ! p.mpeYBipolar);
     CHECK (! p.limitModDepth && ! p.modWheelToWtPos && ! p.loadMidiMapFromPresets && ! p.ultraRender);
-    CHECK_EQ (preferenceCount(), size_t { 14 });
+    CHECK_EQ (preferenceCount(), size_t { 13 });
     std::set<std::string> keys;
     for (size_t i = 0; i < preferenceCount(); ++i)
         CHECK (keys.insert (preferenceTable()[i].key).second && std::string (preferenceTable()[i].label).size() > 5);
@@ -74,9 +74,9 @@ TEST (preferences_file_round_trips_and_survives_damage)
 
     // refusals leave the output alone
     Preferences keep;
-    keep.waveform3d = true;
-    for (const char* bad : { "", "garbage", "{}", "{\"format\":\"other\",\"waveform3d\":false}", "{\"format\":\"synthyboy-preferences\",\"waveform3d\":", "[1,2]",
-                             "{\"format\":\"synthyboy-preferences\",\"waveform3d\":false" })
+    keep.freqSemitones = true;
+    for (const char* bad : { "", "garbage", "{}", "{\"format\":\"other\",\"freqSemitones\":false}", "{\"format\":\"synthyboy-preferences\",\"freqSemitones\":", "[1,2]",
+                             "{\"format\":\"synthyboy-preferences\",\"freqSemitones\":false" })
     {
         Preferences r = keep;
         CHECK (! parsePreferences (bad, std::string (bad).size(), r));

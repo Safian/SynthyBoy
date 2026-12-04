@@ -20,7 +20,6 @@ struct Preferences
     bool doubleClickResets = true;      // "Double-click params": reset to the default (true) or open the value box (false)
     bool mouseWheel = true;             // "Mouse wheel param control": the wheel turns the control under the pointer
     bool keyboardShortcuts = true;      // "Keyboard shortcuts": respond to the computer keyboard (Appendix G)
-    bool waveform3d = false;            // "Default waveform view": 2D (false) or 3D (true) in the oscillator panels
     bool freqSemitones = false;         // frequency units (modern wavetable synth p.42): cutoff readouts in semitones from middle C instead of Hz
     // ---- MPE (S p.314): the defaults of a new instance ----
     bool mpeByDefault = false;          // "MPE enabled by default": master.mpe.on of a new instance
