@@ -252,7 +252,7 @@ void Voice::clearMod() noexcept
 
 float Voice::modulatedSlow (int idx, float b, float d) const noexcept
 {
-    return modulatedValue (infos[idx], laws[idx], b, d, (gl->economy & kEconomyMath) != 0);
+    return modMemo.value (idx, infos[idx], laws[idx], b, d, (gl->economy & kEconomyMath) != 0);
 }
 
 /** A source through its curve; with `glide` (curve.velocity.legato / curve.note.legato) a change of the target after a legato note-on moves to it with the one pole time constant

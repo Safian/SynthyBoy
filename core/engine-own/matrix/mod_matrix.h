@@ -4,6 +4,7 @@
 #pragma once
 
 #include <cstdint>
+#include <cstring>
 #include "../voice/own_content.h"
 #include "../voice/param_index.h"
 #include "synthyboy/modulation.h"
@@ -50,6 +51,61 @@ const DestLaw& destLawOf (size_t paramIndex) noexcept;
 
 /** The plain value of the parameter after `delta` (in control units) was added in the control domain. */
 float modulatedValue (const ParamInfo& info, const DestLaw& law, float base, float delta, bool fast = false) noexcept;
+
+/** The two halves of modulatedValue () for the laws whose control value is a log2 of the plain value (log2Seconds, log2Hz, note): the part that reads the base value only, and
+    the plain value from it and the modulation. modulatedValue (info, law, base, delta, fast) == destValueFromLog (law, destBaseLog (law, base, fast), delta, fast), bit for bit. */
+float destBaseLog (const DestLaw& law, float base, bool fast) noexcept;
+float destValueFromLog (const DestLaw& law, float baseLog, float delta, bool fast) noexcept;
+inline bool isLogLaw (const DestLaw& law) noexcept { return static_cast<unsigned> (law.kind) - static_cast<unsigned> (DestKind::log2Seconds) < 3u; }
+
+/** modulatedValue () with a memory for the log laws (T-051): a destination whose knob and modulation are the bits of its last evaluation returns the last value (no log2, no
+    exp2), and one whose modulation moved while its knob did not reuses the log2 of the knob (one exp2). The results are the bits modulatedValue () gives
+    (test_own_voice_opt.cpp mod_value_memo_...). One memo belongs to one thread (a voice keeps its own); the other laws go straight to modulatedValue (). Direct mapped by the
+    table index: two log law destinations of a patch that share a place only lose the memory, never the value. */
+class ModValueMemo
+{
+public:
+    static constexpr int kPlaces = 16; // (20 bytes each in every voice; the table has 43 log law entries, a patch modulates a few of them)
+
+    float value (int idx, const ParamInfo& info, const DestLaw& law, float base, float delta, bool fast) noexcept
+    {
+        if (!isLogLaw (law))
+            return modulatedValue (info, law, base, delta, fast);
+        Entry& e = entries[(static_cast<uint32_t> (idx) * 2654435761u) >> 28];
+        const int32_t key = idx * 2 + (fast ? 1 : 0);
+        uint32_t bb, db;
+        std::memcpy (&bb, &base, sizeof bb);
+        std::memcpy (&db, &delta, sizeof db);
+        if (e.key == key && e.baseBits == bb)
+        {
+            if (e.deltaBits == db)
+                return e.value;
+        }
+        else
+        {
+            e.key = key;
+            e.baseBits = bb;
+            e.baseLog = destBaseLog (law, base, fast);
+        }
+        e.deltaBits = db;
+        e.value = destValueFromLog (law, e.baseLog, delta, fast);
+        return e.value;
+    }
+    void clear() noexcept
+    {
+        for (Entry& e : entries)
+            e.key = -1;
+    }
+
+private:
+    struct Entry
+    {
+        int32_t key = -1; // table index * 2 + fast, -1: empty
+        uint32_t baseBits = 0u, deltaBits = 0u;
+        float baseLog = 0.0f, value = 0.0f;
+    };
+    Entry entries[kPlaces];
+};
 
 struct CompiledSlot
 {

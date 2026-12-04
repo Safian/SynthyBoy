@@ -291,6 +291,8 @@ synthyboy_add_test(synthyboy_test_own_voice_opt test_own_voice_opt.cpp)   # the 
 synthyboy_add_full_run(synthyboy_test_own_voice_opt)
 target_include_directories(synthyboy_test_own_voice_opt PRIVATE "${PROJECT_SOURCE_DIR}/core/engine-own")
 target_compile_definitions(synthyboy_test_own_voice_opt PRIVATE SYNTHYBOY_TEST_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+# (the kept copy of modulatedValue (ref/mod_value_before.h) is compared bit for bit with the one of the core, which is built without contraction)
+target_compile_options(synthyboy_test_own_voice_opt PRIVATE $<$<NOT:$<BOOL:${MSVC}>>:-ffp-contract=off>)
 synthyboy_add_test(synthyboy_test_own_fx_mute test_own_fx_mute.cpp)   # an effect whose mix is exactly 0 is not processed (economy group Control)
 target_include_directories(synthyboy_test_own_fx_mute PRIVATE "${PROJECT_SOURCE_DIR}/core/engine-own")
 synthyboy_add_test(synthyboy_test_own_fx_makeup test_own_fx_makeup.cpp)   # the tier level makeup of the bypassed effects

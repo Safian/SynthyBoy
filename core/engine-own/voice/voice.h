@@ -309,6 +309,7 @@ private:
     const ParamIndex* pidx = nullptr;
     const LibKeys* libk[4] = {};
     const DestLaw* laws = nullptr;       // destLawOf (i) == laws[i] for every table index
+    mutable ModValueMemo modMemo;        // modulatedSlow (): the log2 of an unchanged knob and the value of an unchanged modulation (T-051); audio thread only
     const ParamInfo* infos = nullptr;
     int noiseFilterKey = -1;             // noise.filter
     const uint16_t* oscFieldMask = nullptr; // oscFieldMasks (), looked up once in prepare ()
