@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.." || exit 1
 build_root="/tmp/synthyboy-$(id -u)/$(pwd -P | cksum | cut -d' ' -f1)/accept"
 mkdir -p "$build_root" || exit 1
 B=$build_root/build-mpc
-# The build options of the shipped plugin (what the package has: live LFO display, pad pressure; the developer log is ON here, the release proof below builds it OFF).
+# The build options of the shipped plugin (what the package has: pad pressure; the developer log is ON here, the release proof below builds it OFF).
 # Every option is named so that a build directory that keeps the entries of earlier runs in its CMake cache cannot change the configuration.
 BASE_OPTS="-DSYNTHYBOY_MPC_DEV_LOG=ON"
 cmake -S . -B $B -G Ninja $BASE_OPTS -DCMAKE_BUILD_TYPE=Release -DSYNTHYBOY_BUILD_MPC_SHELL=ON -DMPC_SDK_DIR="$MPC_SDK" > $B.configure.log 2>&1 || { tail -40 $B.configure.log; echo "ACCEPT FAIL: cmake configure"; exit 1; }

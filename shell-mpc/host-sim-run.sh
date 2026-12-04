@@ -6,7 +6,7 @@
 # of FAIL lines equals the failures it counts. host_sim prints at most 5 parameters, in ascending index order: when 5 display parameters are printed and it counts more, no engine parameter (lower index) failed, so the rest are display parameters too. Anything else (an engine parameter, any other check) fails as before. The SDK tool itself is not changed.
 #   Usage: shell-mpc/host-sim-run.sh HOST_SIM LIB ENGINE_PARAM_COUNT LOGFILE host_sim-arguments...
 # Exit 0 accepted, 1 not accepted (the log is kept). The engine parameters of the state round trip are therefore still compared exactly; the display parameters are
-# covered by shell-mpc/tests/lfo_live_host.cpp (they are not in the chunk, writes to them are ignored).
+# not in the chunk and writes to them are ignored (shell-mpc/tests/host_index_map_host.cpp pins their names and places).
 set -u
 HS=$1; LIB=$2; N=$3; LOG=$4; shift 4
 "$HS" "$LIB" "$@" > "$LOG" 2>&1

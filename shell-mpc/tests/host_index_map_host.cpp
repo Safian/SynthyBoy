@@ -118,6 +118,12 @@ int main()
         check (nameAt (2637) == "LFO 1 Cursor" && nameAt (2640) == "LFO 4 Cursor", "names at 2637 and 2640 are the LFO cursors");
         check (nameAt (2641) == "Pad Pressure" && nameAt (2642) == "Pad Pressure Amount", "names at 2641 and 2642 are the pad pressure parameters");
         check (nameAt (2643) == "Overlay Instance", "name at 2643 is Overlay Instance");
+        char disp[64] = {};
+        pluginDispatcher (&effect, effGetParamDisplay, 2638, 0, disp, 0.0f);
+        check (std::strcmp (disp, "idle") == 0 && pluginGetParameter (&effect, 2638) == 0.0f, "an LFO cursor slot reads 0 and shows idle");
+        pluginSetParameter (&effect, 2638, 0.5f);
+        check (pluginGetParameter (&effect, 2638) == 0.0f, "a write to an LFO cursor slot is ignored");
+        check (pluginDispatcher (&effect, effCanBeAutomated, 2638, 0, nullptr, 0.0f) == 0, "an LFO cursor slot is not automatable");
         check (nameAt (0) == std::string (table[0].name), "name at 0 is the first engine parameter");
         check (nameAt (hm::hostParamCount() - 1) != "", "the last host parameter has a name");
 

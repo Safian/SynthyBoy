@@ -66,15 +66,9 @@
 #error "SYNTHYBOY_VST2_VERSION must come from the build"
 #endif
 
-// The four display-only LFO cursor parameters after the engine's list (index paramCount() + n - 1 for LFO n; lfo_live.h), never in the mirror, the state or a preset, not automatable.
-// The display thread (kit/display_thread.h; a normal SCHED_OTHER thread, nice 0, all CPUs: thread_policy.h sets that itself, whatever thread created it) reads the engine's live values
-// SYNTHYBOY_MPC_LFO_LIVE_HZ times a second and stores a changed cursor cell (the host is not notified: the shipped native skin has no binding to the handles; the overlay reads the values).
-// The audio thread (processReplacing) does nothing for the display: the engine's own relaxed atomic stores are all there is; the display thread only reads them.
-#define SYNTHYBOY_MPC_LFO_LIVE_HZ 10   // the constant of the shipped build (no CMake option)
 #include <chrono>
 #include <cstdio>
 #include <thread>
-#include "lfo_live.h"
 #include "thread_policy.h"
 #include "synthyboy/readout.h"
 
@@ -3521,11 +3515,10 @@ struct PluginInstance
     {
         const bool hideHostCells = uiFullOpen.load (std::memory_order_relaxed) && ! nativeMixerActive.load (std::memory_order_relaxed);
         const float real = hideHostCells ? synthyboy_mpc::overlay::fullScreenParamValue() : synthyboy_mpc::overlay::instanceParamValue (overlaySlot.load (std::memory_order_relaxed));
-        (void) asked;
         return real;
     }
-    /** The display thread, every tick: a due report is made with the value the slot wants now; the value is looked at once a second as well (a changed value is
-        reported). The value is read AFTER the flag is taken, so a slot that startOverlay stored before it set the flag is never missed. */
+    /** The display thread, every tick: a due report is made with the value the slot wants now. Every change of what the value depends on (the slot in startOverlay, uiFullOpen, nativeMixerActive)
+        raises overlayReportDue. The value is read AFTER the flag is taken, so a slot that startOverlay stored before it set the flag is never missed. */
     void overlayPoll (AEffect* e, int paramIndex)
     {
         const auto now = std::chrono::steady_clock::now();
@@ -3590,7 +3583,6 @@ struct PluginInstance
         catch (...) { overlayStuck.store (true, std::memory_order_release); }
     }
 
-    std::atomic<float> liveValue[synthyboy_mpc::kLfoLiveCount] { { 0.0f }, { 0.0f }, { 0.0f }, { 0.0f } };
     std::atomic<bool> liveStop { false };
     std::thread liveThread;
     /** What the display thread tells whoever waits for it at effClose (shared, so that it outlives the instance when the thread is abandoned). */
@@ -3599,12 +3591,10 @@ struct PluginInstance
     /** 0 the instance is deleted by effClose; 1 effClose gave up waiting for the display thread and left the instance to it (reapAfterThread); 2 the display thread has ended and found it so. */
     std::atomic<int> reapState { 0 };
     static constexpr int kLiveJoinMs = 1500;   // how long effClose waits for the display thread (a host call, a sample read: both stop at the closing flag)
-    static constexpr int kLiveParams = synthyboy_mpc::kLfoLiveCount;
+    static constexpr int kLiveParams = synthyboy_mpc::hostmap::kLegacyLiveCount;
 
-    /** Display parameter n (0 .. kLiveParams - 1, the LFO cursors): the value the host reads. */
-    float liveRead (int n) const noexcept { return liveValue[n].load (std::memory_order_relaxed); }
-
-    bool isLive (VstInt32 index) const noexcept
+    /** The four host slots "LFO n Cursor" (2637 .. 2640): placeholders that keep the later indices; they always read 0 ("idle"), are not automatable and ignore writes. */
+    static bool isLive (VstInt32 index) noexcept
     {
         const auto count = static_cast<VstInt32> (synthyboy_mpc::hostmap::kLegacyEngineHostCount);
         return index >= count && index < count + kLiveParams;
@@ -3622,24 +3612,11 @@ struct PluginInstance
 
     /** The display thread's whole life (called by startLive's thread). The thread is the kit's (kit/display_thread.h): SynthyBoy REGISTERS its features below, in the
         order they run each tick, and the class does the rest - every feature inside a PollGuard (poll_guard.h: an exception is caught, counted, written to the status file and, five times in a row, switches that feature
-        off - it never leaves the thread: std::terminate would end the MPC application), the grid of ticks (a short period while a cursor moves, a long one otherwise) and the scheduling of the
+        off - it never leaves the thread: std::terminate would end the MPC application), the grid of ticks (100 ms) and the scheduling of the
         thread (normal policy, nice 0, all CPUs: not lower than normal, this thread holds host locks while it is inside audioMasterAutomate, and a starved holder would make the host's own threads wait for it). */
     void liveLoop (AEffect* e)
     {
-        const int first = synthyboy_mpc::hostmap::kLegacyEngineHostCount;
-        int syncIdx[synthyboy_mpc::kLfoLiveCount], phaseIdx[synthyboy_mpc::kLfoLiveCount];
-        for (int l = 0; l < synthyboy_mpc::kLfoLiveCount; ++l)
-        {
-            const std::string n = std::to_string (l + 1);
-            const synthyboy::ParamInfo* sync = synthyboy::findParamByKey (("lfo" + n + ".sync_type").c_str());
-            const synthyboy::ParamInfo* phase = synthyboy::findParamByKey (("lfo" + n + ".phase").c_str());
-            syncIdx[l] = sync ? synthyboy::findParamIndex (sync->id) : -1;
-            phaseIdx[l] = phase ? synthyboy::findParamIndex (phase->id) : -1;
-        }
-        const std::chrono::milliseconds active (1000 / (SYNTHYBOY_MPC_LFO_LIVE_HZ > 0 ? SYNTHYBOY_MPC_LFO_LIVE_HZ : 1));
-        const std::chrono::milliseconds idle (100);   // nothing sounds: a look ten times a second, no call to the host
-        int last[synthyboy_mpc::kLfoLiveCount] = {};
-        mpckit::DisplayThread display (this, "sb-lfo-display", { active, idle });
+        mpckit::DisplayThread display (this, "sb-display");
 #if defined(__linux__)
         unsigned cpuPlanSeen = 0;   // applied on the passes of run () only: run () resets the affinity first (useNormalScheduling), so a call here would mark the plan seen and be undone
         display.addUnguarded ([&] { synthyboy_mpc::overlay::Service::applyCpusToThisThread (cpuPlanSeen); });
@@ -3665,31 +3642,6 @@ struct PluginInstance
             }
             if (engine)
                 synthyboy_mpc::startupTimes().setWavetableMs (engine->wavetableBuildMs());   // the background builder goes on after prepare: the status shows its running total
-        });
-        display.add ("LFO cursors", [&]
-        {
-                        int step[synthyboy_mpc::kLfoLiveCount] = {};
-            synthyboy::LiveValues live;
-            if (engine && engine->copyReadout (live) && live.block != 0) // block 0: the engine wrote no values yet (they read 0, not -1)
-                for (int l = 0; l < synthyboy_mpc::kLfoLiveCount; ++l)
-                {
-                    const int sync = syncIdx[l] >= 0 ? static_cast<int> (paramMirror[syncIdx[l]].load (std::memory_order_relaxed) + 0.5f) : 0;
-                    const float phase = phaseIdx[l] >= 0 ? paramMirror[phaseIdx[l]].load (std::memory_order_relaxed) : 0.0f;
-                    step[l] = synthyboy_mpc::lfoLiveStep (live.lfoPhase[l], sync, phase);
-                }
-            bool anyActive = false;
-            for (int l = 0; l < synthyboy_mpc::kLfoLiveCount; ++l)
-            {
-                anyActive = anyActive || step[l] != 0;
-                if (step[l] == last[l])
-                    continue;
-                last[l] = step[l];
-                const float v = synthyboy_mpc::lfoLiveValue (step[l]);
-                liveValue[l].store (v, std::memory_order_relaxed);
-                (void) e;
-                (void) first;
-            }
-            display.setBusy (anyActive);   // the grid of the next tick: the short period while a cursor moves 
         });
         display.run ([this] { return liveStop.load (std::memory_order_relaxed) || closing.load (std::memory_order_acquire); },
                      [this] { return hostKnows.load (std::memory_order_acquire); });   // not ready: the host has not called us yet, so it may not hold this effect's pointer: no callback before it does, and no report is taken out of its flag meanwhile (robustness review F12)
@@ -5405,17 +5357,12 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
         }
         if (inst->isLive (index))
         {
-            const int n = index - synthyboy_mpc::hostmap::kLegacyEngineHostCount;
-            const int steps = synthyboy_mpc::kLfoLiveSteps;
-            const int step = static_cast<int> (inst->liveRead (n) * static_cast<float> (steps) + 0.5f);
             if (opcode == effGetParamName)
-                std::snprintf (buf, kCap, "LFO %d Cursor", n + 1);
+                std::snprintf (buf, kCap, "LFO %d Cursor", index - synthyboy_mpc::hostmap::kLegacyEngineHostCount + 1);
             else if (opcode == effGetParamLabel)
                 buf[0] = '\0';
-            else if (step == 0)
-                synthyboy_mpc::putBounded (buf, kCap, "idle");
             else
-                std::snprintf (buf, kCap, "%d/%d", step, steps);
+                synthyboy_mpc::putBounded (buf, kCap, "idle");
             return 1;
         }
         if (PluginInstance::isPadPressureParam (index))
@@ -6371,7 +6318,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
         if (inst->isLive (index))
         {
             std::memset(props, 0, sizeof(*props));
-            props->stepFloat = 1.0f / static_cast<float> (synthyboy_mpc::kLfoLiveSteps);
+            props->stepFloat = 1.0f / static_cast<float> (synthyboy_mpc::hostmap::kLegacyLiveSteps);
             props->smallStepFloat = props->stepFloat;
             props->largeStepFloat = props->stepFloat;
             return 1;
@@ -7844,7 +7791,7 @@ static float pluginGetParameter(AEffect* e, VstInt32 index)
         return inst->playProxyValue (PluginInstance::playProxyOf (index));
     }
     if (inst->isLive (index))
-        return inst->liveRead (index - synthyboy_mpc::hostmap::kLegacyEngineHostCount);
+        return 0.0f;
     if (PluginInstance::isPadPressureParam (index))
         return index == PluginInstance::padPressureBase() ? (inst->padPressure.load (std::memory_order_relaxed) ? 1.0f : 0.0f)
                                                           : inst->padPressureAmount.load (std::memory_order_relaxed) * 0.01f;

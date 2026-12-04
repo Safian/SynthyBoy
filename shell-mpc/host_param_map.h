@@ -25,7 +25,8 @@ namespace synthyboy_mpc { namespace hostmap
 {
 
 constexpr int kLegacyEngineHostCount = 2637;
-constexpr int kLegacyLiveCount = 4;            // 4 LFO cursors
+constexpr int kLegacyLiveCount = 4;            // 4 LFO cursors (placeholders: they read 0)
+constexpr int kLegacyLiveSteps = 32;           // the step size the host is told for them (1 / 32)
 constexpr int kLegacyPadPressureCount = 2;
 constexpr int kLegacyOverlayCount = 1;
 constexpr int kLegacyLiveBase = kLegacyEngineHostCount;
