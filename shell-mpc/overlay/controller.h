@@ -343,7 +343,7 @@ public:
     const IView* currentView() const noexcept { return current_ >= 0 ? views_[static_cast<size_t> (current_)].get() : nullptr; }
     int currentIndex() const noexcept { return current_; }
     /** The slot whose instance the visible view shows (-1 when nothing is shown), and the number of times the instances were asked to report their slot again. */
-    int activeSlot() const noexcept { return activeSlot_; }
+    int activeSlot() const noexcept { return activeSlot_.load (std::memory_order_acquire); }
     /** Optional: the CPU time of the calling thread in ms (the status file shows the overlay thread's load). */
     void setCpuClock (std::function<double()> clock) { cpuClock_ = std::move (clock); }
     /** Optional: extra "key: value" lines of the status file (the overlay thread's CPU plan, ...), asked for at every write. */
@@ -611,7 +611,7 @@ private:
                     uiOpenSeen_[s] = open;
                 }
                 // While a list popup of the host is open the page's markers are gone and no instance is active; when it closes over a full screen page (a targets page), that page is the popup's instance's.
-                const int assumed = activeSlot_ >= 0 ? activeSlot_ : (popupView_ == view ? popupSlot_ : -1);
+                const int assumed = activeSlot() >= 0 ? activeSlot() : (popupView_ == view ? popupSlot_ : -1);
                 if (d.slot == kSlotUnknown && assumed >= 0 && slots_.at (assumed) != nullptr && (! ui_[assumed].isMain() || nowMs < blankGraceUntilMs_[assumed]) && isUiPage (view))
                 {
                     slot = assumed;   // the overlay full screen is open for this instance (or was closed a moment ago): the instance reports the frame the skin hides the host widgets at (a blank picture), by design
@@ -637,7 +637,7 @@ private:
         {
             std::lock_guard<std::mutex> g (mu_);
             const int candView = popupView_ >= 0 ? popupView_ : current_;
-            const int candSlot = popupView_ >= 0 ? popupSlot_ : activeSlot_;
+            const int candSlot = popupView_ >= 0 ? popupSlot_ : activeSlot();
             if (view < 0)
             {
                 if (candView >= 0 && candSlot >= 0 && isUiPage (candView))
@@ -2171,7 +2171,8 @@ private:
     unsigned long uiAutoCloses_ = 0;         // stacks closed because the page left the screen (under mu_)
     int viewSlot_[Detection::kMaxViews];        // the slot whose instance each view object last read (-1: none yet); overlay thread
     unsigned long viewGeneration_[Detection::kMaxViews] = {};   // ... and which holder of that slot it was (InstanceSlots::generation): a slot given to a NEW instance is not the same instance
-    int activeSlot_ = -1, seenSlot_ = kSlotUnknown;   // the instance of the visible view / what the last check read (the status file)
+    std::atomic<int> activeSlot_ { -1 };   // the instance of the visible view (written by the overlay thread; activeSlot() is read by the instances' display threads, T-261)
+    int seenSlot_ = kSlotUnknown;          // what the last check read (the status file)
     uint32_t instanceSeen_ = 0xffffffffu;
     unsigned long rereports_ = 0;
     double nextReportMs_ = 0.0, reportGapMs_ = 400.0, lastNowMs_ = 0.0;
