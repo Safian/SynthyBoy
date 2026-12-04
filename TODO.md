@@ -62,7 +62,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 ## B12 — FX: device session
 
 - [ ] T-126 Key 61 FX CPU budget re-measurement: full 13-module `low` tier + `fx_cost_bench` (`m-082`, `m-085`) and 6 Limit/Phaser/Splitter presets under 35% budget vs `fx=all` (`m-092`, 0 over, `Mid Side Halo` max 88.01%) recorded; remaining: `kCompressor` post-limiter (`fx_budget.cpp`) & synthetic V1–V3 stacks against 35% budget (`docs/dsp-knowledge/fx-budget.md`).
-- [ ] T-127 FX screen Key 61 & Splitter check (XL `FX` layout, `docs/screens/fx.jpg` & Splitter L/M/H `docs/screens/fx_splitter_lmh.jpg` verified clean 2026-12-03/04): verify Key 61 Compressor/EQ/Flanger–Convolve displays & tab arrival time (2026-12-04 Key 61 `--release` `Play -> FX` caught stale `Play` overlay curves still over `FX` host page at +2.0 s — diagnose sentinel/switch detection).
+- [ ] T-127 FX screen Key 61 & Splitter check (XL `FX` layout, `docs/screens/fx.jpg` & Splitter L/M/H `docs/screens/fx_splitter_lmh.jpg` verified clean 2026-12-03/04; Key 61 `Distortion` & `Chorus` live displays & warm `< 1.0 s` arrival verified clean 2026-12-04; cold first-ever FX open after boot took `~2 s` before overlay switch): remaining: Key 61 Compressor/EQ/Flanger–Convolve displays.
 
 ## B13 — Osc: device session
 
