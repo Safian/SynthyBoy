@@ -14,6 +14,7 @@
 #include "q_router.h"
 #include "synthyboy/modulation.h"
 #include "synthyboy/params.h"
+#include "synthyboy/state.h"
 
 #include <cmath>
 #include <cstdio>
@@ -67,14 +68,19 @@ static void midi (AEffect* e, int status, int d1, int d2)
     e->dispatcher (e, effProcessEvents, 0, 0, &ev, 0.0f);
 }
 
+/** Sets an engine parameter through the state chunk: the host list shows only the parameters something uses, the state of the others travels in the chunk. */
 static void setEngineParam (AEffect* e, const char* key, float plain)
 {
     const synthyboy::ParamInfo* info = synthyboy::findParamByKey (key);
     if (info == nullptr) { std::printf ("FAIL  no parameter %s\n", key); ++fails; return; }
     const int eng = static_cast<int> (info - synthyboy::paramTable());
-    const int host = synthyboy_mpc::hostmap::engineToInternal (eng);
-    if (host < 0) { std::printf ("FAIL  no host parameter %s\n", key); ++fails; return; }
-    e->setParameter (e, host, synthyboy::toNormalised (*info, plain));
+    const std::string chunk = getChunk (e);
+    synthyboy::ParamValues values = synthyboy::ParamValues::defaults();
+    synthyboy::StateContent content;
+    synthyboy::loadStateWithContent (chunk.data(), chunk.size(), values, content);
+    values.plain[static_cast<size_t> (eng)] = plain;
+    if (! setChunk (e, synthyboy::saveState (values, content)))
+        { std::printf ("FAIL  the chunk with %s was refused\n", key); ++fails; }
 }
 
 /** Holds key 60 for ~1.2 s with a poly aftertouch message of `pressure` in every block (256 frames at 44.1 kHz = about 172 a second, the rate of the pad). Returns the brightness
@@ -120,8 +126,6 @@ int main (int argc, char** argv)
 {
     if (argc < 3 || std::string (argv[2]) != "own") { std::fprintf (stderr, "usage: pad_pressure_host <plugin> own\n"); return 2; }
     namespace hm = synthyboy_mpc::hostmap;
-    const int display = hm::kLiveCount;
-    const int ovl = 1 + synthyboy_mpc::play::kParams + synthyboy_mpc::QRouter::kCount + synthyboy_mpc::nativeui::kCount + hm::instance().tailCount;
 
     // ---- the pure functions and locale-independence
     {
@@ -170,19 +174,18 @@ int main (int argc, char** argv)
     void* lib = dlopen (argv[1], RTLD_NOW | RTLD_LOCAL);
     if (! lib) { std::fprintf (stderr, "dlopen: %s\n", dlerror()); return 2; }
     AEffect* e = make (lib);
-    const int n = hm::kEngineHeadCount;
-    const int pp = n + display;   // "Pad Pressure"; "Pad Pressure Amount" follows
+    const int pp = hm::internalToHost (hm::kPadPressureBase);   // the host index of "Pad Pressure"; "Pad Pressure Amount" follows
+    const int ovl = hm::hostParamCount() - (pp + 2);   // the parameters after the pad pressure pair on the host list: the overlay instance, Play, Q, native UI handles
 
     const std::string initial = getChunk (e);
-    // ---- the list: the display parameters keep their places, the two pad pressure parameters follow them
-    check (e->numParams == pp + 2 + ovl, "numParams is the legacy engine block + the display parameters (4 cursors) + 2 + overlay parameters and engine tail");
-    check ((text (e, effGetParamName, n) == "LFO 1 Cursor" && text (e, effGetParamName, n + 3) == "LFO 4 Cursor"), "the cursors keep their places");
+    // ---- the list: the two pad pressure parameters, the overlay instance after them
+    check (e->numParams == hm::hostParamCount() && pp >= 0 && hm::internalToHost (hm::kOverlayIndex) == pp + 2, "numParams is the host list; the pad pressure pair is followed by the overlay instance");
     bool ok[3] = {};
     check (text (e, effGetParamName, pp, ok) == "Pad Pressure" && text (e, effGetParamName, pp + 1, ok + 1) == "Pad Pressure Amount" && ok[0] && ok[1], "names");
     bool have = false;
     check (text (e, effGetParamName, pp + 2, &have) == "Overlay Instance" && have, "Overlay Instance follows the pad pressure parameters");
     text (e, effGetParamName, pp + 2 + ovl, ok + 2);
-    check (! ok[2] && e->getParameter (e, pp + 2 + ovl) == 0.0f, "nothing after the overlay parameters and the engine tail");
+    check (! ok[2] && e->getParameter (e, pp + 2 + ovl) == 0.0f, "nothing after the host list");
     check (text (e, effGetParamLabel, pp + 1) == "%" && text (e, effGetParamLabel, pp).empty(), "labels");
 
     // ---- defaults, writes, display text

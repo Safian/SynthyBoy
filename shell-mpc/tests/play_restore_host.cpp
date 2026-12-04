@@ -16,6 +16,7 @@
 #include "mpc_vst2_abi.h"
 #include "play_params.h"
 #include "synthyboy/params.h"
+#include "synthyboy/state.h"
 
 #include <atomic>
 #include <chrono>
@@ -79,10 +80,37 @@ static AEffect* make()
 static void closeIt (AEffect* e) { e->dispatcher (e, effClose, 0, 0, nullptr, 0.0f); }
 
 static int PAD0, OVL, SEL0, PROX0, TOTAL_N;
+
+/** The engine parameters as the plugin's chunk holds them: the host list shows only the engine parameters something uses (the Play proxies reach the others), the state of the rest travels in the chunk. */
+static float realNorm (AEffect* e, int eng)
+{
+    synthyboy::ParamValues v = synthyboy::ParamValues::defaults();
+    const std::string chunk = getChunk (e);
+    synthyboy::loadState (chunk.data(), chunk.size(), v);
+    return synthyboy::toNormalised (synthyboy::paramTable()[eng], v.plain[static_cast<size_t> (eng)]);
+}
+/** Writes engine parameter `eng` (normalised): through the host when it is on the host list, else through a chunk that carries the new value (then the restore window of 2 s is waited out: it ignores proxy writes). */
+static void setReal (AEffect* e, int eng, float norm)
+{
+    if (const int host = hm::engineToHost (eng); host >= 0)
+    {
+        e->setParameter (e, host, norm);
+        return;
+    }
+    synthyboy::ParamValues v = synthyboy::ParamValues::defaults();
+    synthyboy::StateContent content;
+    const std::string chunk = getChunk (e);
+    synthyboy::loadStateWithContent (chunk.data(), chunk.size(), v, content);
+    v.plain[static_cast<size_t> (eng)] = synthyboy::fromNormalised (synthyboy::paramTable()[eng], norm);
+    const std::string next = synthyboy::saveState (v, content);
+    e->dispatcher (e, effSetChunk, 0, static_cast<VstIntPtr> (next.size()), const_cast<char*> (next.data()), 0.0f);
+    sleepMs (2200);
+}
 /** The parameters whose value is part of the saved state: real engine parameters (legacy and tail), the pad pressure pair, the selectors and the proxies (not the display parameters, not Overlay Instance, not Q proxies, not native UI handles). */
+static bool isEngine (int host) { return hm::internalToEngine (hm::hostToInternal (host)) >= 0; }
 static bool isState (int i)
 {
-    return hm::hostToEngine (i) >= 0 || (i >= PAD0 && i < PAD0 + 2) || (i >= SEL0 && i < SEL0 + pl::kParams);
+    return isEngine (i) || (i >= PAD0 && i < PAD0 + 2) || (i >= SEL0 && i < SEL0 + pl::kParams);
 }
 
 struct Saved { std::string chunk; std::vector<float> values; };
@@ -135,7 +163,7 @@ static Saved makeProject (int seed, int osc, int env, int lfo)
     AEffect* e = make();
     setProgram (e, 0);
     for (int i = 1; i < TOTAL_N; ++i)   // parameter 0 is the toggle the host writes at every prepare
-        if (hm::hostToEngine (i) >= 0)
+        if (isEngine (i))
             e->setParameter (e, i, pseudo (i, seed));
     e->setParameter (e, SEL0, pl::selectorNormalised (0, osc));
     e->setParameter (e, SEL0 + 1, pl::selectorNormalised (1, env));
@@ -183,9 +211,9 @@ int main (int argc, char** argv)
     if (! lib) { std::fprintf (stderr, "dlopen: %s\n", dlerror()); return 2; }
     entry = reinterpret_cast<Main> (dlsym (lib, "VSTPluginMain"));
     if (! entry) { std::fprintf (stderr, "no VSTPluginMain\n"); return 2; }
-    PAD0 = hm::kPadPressureBase;
-    OVL = hm::kOverlayIndex;
-    SEL0 = hm::kPlayBase;
+    PAD0 = hm::internalToHost (hm::kPadPressureBase);
+    OVL = hm::internalToHost (hm::kOverlayIndex);
+    SEL0 = hm::internalToHost (hm::kPlayBase);
     PROX0 = SEL0 + pl::kSelectors;
     TOTAL_N = hm::hostParamCount();
 
@@ -197,7 +225,7 @@ int main (int argc, char** argv)
         AEffect* d = make();
         int differing = 0, realCount = 0;
         for (int i = 1; i < TOTAL_N; ++i)
-            if (hm::hostToEngine (i) >= 0)
+            if (isEngine (i))
             {
                 ++realCount;
                 differing += d->getParameter (d, i) != s1.values[static_cast<size_t> (i)];
@@ -243,34 +271,35 @@ int main (int argc, char** argv)
     // random LFO is selected, but remains writable for a standard LFO.
     {
         AEffect* e = make();
-        const int realRise = hm::engineToHost (static_cast<int> (synthyboy::findParamByKey ("lfo1.fade_in") - synthyboy::paramTable()));
+        const int realRise = (static_cast<int> (synthyboy::findParamByKey ("lfo1.fade_in") - synthyboy::paramTable()));
         const int riseProxy = PROX0 + 2 * pl::kSlots + 1;
-        e->setParameter (e, realRise, 0.0f);
-        const float standardBefore = e->getParameter (e, realRise);
+        setReal (e, realRise, 0.0f);
+        const float standardBefore = realNorm (e, realRise);
         e->setParameter (e, riseProxy, 0.85f);
-        check (e->getParameter (e, realRise) != standardBefore, "Play LFO Rise proxy writes lfo1.fade_in for a standard LFO");
+        check (realNorm (e, realRise) != standardBefore, "Play LFO Rise proxy writes lfo1.fade_in for a standard LFO");
         const int smoothProxy = PROX0 + 2 * pl::kSlots + pl::kLfoSmoothTimeSlot;
-        const int smoothOn = hm::engineToHost (pl::realIndex (2, 1, pl::kLfoSmoothOnSlot));
-        const int smoothTime = hm::engineToHost (pl::realIndex (2, 1, pl::kLfoSmoothTimeSlot));
-        e->setParameter (e, smoothOn, 0.0f);
-        const float savedTime = e->getParameter (e, smoothTime);
+        const int smoothOn = (pl::realIndex (2, 1, pl::kLfoSmoothOnSlot));
+        const int smoothTime = (pl::realIndex (2, 1, pl::kLfoSmoothTimeSlot));
+        setReal (e, smoothOn, 0.0f);
+        const float savedTime = realNorm (e, smoothTime);
         const float editedTime = savedTime < 0.5f ? 0.8f : 0.2f;
         e->setParameter (e, smoothProxy, editedTime);
-        check (e->getParameter (e, smoothTime) == savedTime, "disabled Play smoothing retains its saved time after a host write");
-        e->setParameter (e, smoothOn, 1.0f);
+        check (realNorm (e, smoothTime) == savedTime, "disabled Play smoothing retains its saved time after a host write");
+        setReal (e, smoothOn, 1.0f);
         e->setParameter (e, smoothProxy, editedTime);
-        check (e->getParameter (e, smoothTime) != savedTime, "enabling Play smoothing makes its time writable");
+        check (realNorm (e, smoothTime) != savedTime, "enabling Play smoothing makes its time writable");
         const int oscLevelProxy = PROX0 + pl::kOscLevelSlot;
-        const int osc1On = hm::engineToHost (pl::oscPowerIndex (1));
-        const int osc1Level = hm::engineToHost (pl::realIndex (0, 1, pl::kOscLevelSlot));
-        e->setParameter (e, osc1On, 0.0f);
-        const float savedOscLevel = e->getParameter (e, osc1Level);
+        const int osc1On = (pl::oscPowerIndex (1));
+        const int osc1Level = (pl::realIndex (0, 1, pl::kOscLevelSlot));
+        setReal (e, osc1On, 0.0f);
+        const float savedOscLevel = realNorm (e, osc1Level);
         const float editedOscLevel = savedOscLevel < 0.5f ? 0.8f : 0.2f;
         e->setParameter (e, oscLevelProxy, editedOscLevel);
-        check (e->getParameter (e, osc1Level) == savedOscLevel, "disabled Osc 1 retains its saved level after a Play proxy write");
-        e->setParameter (e, osc1On, 1.0f);
+        check (realNorm (e, osc1Level) == savedOscLevel, "disabled Osc 1 retains its saved level after a Play proxy write");
+        setReal (e, osc1On, 1.0f);
         e->setParameter (e, oscLevelProxy, editedOscLevel);
-        check (e->getParameter (e, osc1Level) != savedOscLevel, "enabling Osc 1 makes its Play Level proxy writable");
+        check (realNorm (e, osc1Level) != savedOscLevel, "enabling Osc 1 makes its Play Level proxy writable");
+        setReal (e, realRise, 0.37f);   // (through a chunk: lfo1.fade_in is not on the host list; the chunk of the next lines carries it)
         std::string rndChunk = getChunk (e);
         const size_t rnd = rndChunk.find ("\"rnd\":0");
         if (rnd != std::string::npos)
@@ -278,10 +307,10 @@ int main (int argc, char** argv)
         setChunk (e, rndChunk);
         // End the restore window with a real user edit, then exercise the
         // proxy exactly as the host does after selecting RND 1.
-        e->setParameter (e, realRise, 0.37f);
-        const float randomBefore = e->getParameter (e, realRise);
+        e->setParameter (e, 7, 1.0f - e->getParameter (e, 7));
+        const float randomBefore = realNorm (e, realRise);
         e->setParameter (e, riseProxy, 0.10f);
-        check (e->getParameter (e, realRise) == randomBefore, "Play LFO Rise proxy is ignored while mpcTabView.rnd selects RND 1");
+        check (realNorm (e, realRise) == randomBefore, "Play LFO Rise proxy is ignored while mpcTabView.rnd selects RND 1");
         closeIt (e);
     }
 
@@ -338,11 +367,11 @@ int main (int argc, char** argv)
         setChunk (e, s1.chunk);
         const int osc2 = 1;   // Osc 2 is selected; the proxy of slot 0 is Osc 2 WT Pos (always writable; Pan/Level are gated by osc2.on)
         const int proxy = PROX0 + 0;
-        const int real = hm::engineToHost (pl::realIndex (0, 2, 0)), other = hm::engineToHost (pl::realIndex (0, 1, 0));
-        const float before = e->getParameter (e, real), beforeOther = e->getParameter (e, other);
+        const int real = (pl::realIndex (0, 2, 0)), other = hm::engineToHost (pl::realIndex (0, 1, 0));
+        const float before = realNorm (e, real), beforeOther = realNorm (e, other);
         (void) osc2;
         e->setParameter (e, proxy, before < 0.5f ? 0.8f : 0.2f);
-        check (e->getParameter (e, real) == before, "restore window: a proxy write that is not an echo does not move the real parameter");
+        check (realNorm (e, real) == before, "restore window: a proxy write that is not an echo does not move the real parameter");
         e->setParameter (e, SEL0, pl::selectorNormalised (0, 1));
         selectorsAre (e, 2, 3, 4, "restore window: a selector write is ignored");
         std::string first;
@@ -350,7 +379,7 @@ int main (int argc, char** argv)
         // a real edit ends the window: the proxy is an ordinary edit of the selected instance
         e->setParameter (e, 7, 1.0f - s1.values[7]);
         e->setParameter (e, proxy, before < 0.5f ? 0.8f : 0.2f);
-        check (e->getParameter (e, real) != before && e->getParameter (e, other) == beforeOther, "after the window ended (a real edit): a proxy write is an ordinary edit of the SELECTED instance (Osc 2), not of another one");
+        check (realNorm (e, real) != before && realNorm (e, other) == beforeOther, "after the window ended (a real edit): a proxy write is an ordinary edit of the SELECTED instance (Osc 2), not of another one");
         e->setParameter (e, SEL0, pl::selectorNormalised (0, 1));
         selectorsAre (e, 1, 3, 4, "after the window: a selector write is taken");
         closeIt (e);
@@ -359,10 +388,10 @@ int main (int argc, char** argv)
         AEffect* e = make();
         setChunk (e, s1.chunk);
         sleepMs (2200);   // the window of 2 s is over
-        const int real = hm::engineToHost (pl::realIndex (1, 3, 0));
-        const float before = e->getParameter (e, real);
+        const int real = (pl::realIndex (1, 3, 0));
+        const float before = realNorm (e, real);
         e->setParameter (e, PROX0 + pl::kSlots, 1.0f - before);
-        check (std::fabs (e->getParameter (e, real) - (1.0f - before)) < 1e-5f, "after 2 s: a proxy write edits the selected instance (Env 3 attack)");
+        check (std::fabs (realNorm (e, real) - (1.0f - before)) < 1e-5f, "after 2 s: a proxy write edits the selected instance (Env 3 attack)");
         closeIt (e);
     }
     {
@@ -376,13 +405,13 @@ int main (int argc, char** argv)
         {
             const float v = 0.05f + 0.02f * static_cast<float> (k);
             e->setParameter (e, PROX0 + pl::kSlots + 3, v);
-            ok = ok && std::fabs (e->getParameter (e, hm::engineToHost (pl::realIndex (1, 5, 3))) - v) < 1e-5f && e->getParameter (e, hm::engineToHost (pl::realIndex (1, 4, 3))) != v && e->getParameter (e, hm::engineToHost (pl::realIndex (1, 6, 3))) != v;
+            ok = ok && std::fabs (realNorm (e, pl::realIndex (1, 5, 3)) - v) < 1e-5f && realNorm (e, pl::realIndex (1, 4, 3)) != v && realNorm (e, pl::realIndex (1, 6, 3)) != v;
         }
         check (ok, "no chunk loaded: 40 proxy writes (an automation lane) move the selected instance (Env 5 sustain) only");
         // the selector changes between two writes: the second one goes to the new instance
         e->setParameter (e, SEL0 + 1, pl::selectorNormalised (1, 6));
         e->setParameter (e, PROX0 + pl::kSlots + 3, 0.123f);
-        check (std::fabs (e->getParameter (e, hm::engineToHost (pl::realIndex (1, 6, 3))) - 0.123f) < 1e-5f && std::fabs (e->getParameter (e, hm::engineToHost (pl::realIndex (1, 5, 3))) - 0.123f) > 1e-3f, "a selector change between two proxy writes: the second write goes to the new instance");
+        check (std::fabs (realNorm (e, pl::realIndex (1, 6, 3)) - 0.123f) < 1e-5f && std::fabs (realNorm (e, pl::realIndex (1, 5, 3)) - 0.123f) > 1e-3f, "a selector change between two proxy writes: the second write goes to the new instance");
         // and the project saved that way loads back
         const Saved s = saveOf (e);
         closeIt (e);
