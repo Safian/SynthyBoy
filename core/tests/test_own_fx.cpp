@@ -831,7 +831,10 @@ const SvfRow kSvfRows[] = {
     { 2, 5, 0, 50, { -20.0, -13.7, -9.2, -7.3, -9.3, -14.0, -19.8, -26.4 } }, // Ladder, 5, r 0, 50 %
 };
 
-float noiseLevel() { const char* e = std::getenv ("SBFX_NOISE"); return e != nullptr ? static_cast<float> (std::atof (e)) : 100.0f; }
+// The vectors were measured with white noise at level 100 when its sample level did not depend on the rate. Since T-022(2) white noise keeps its power per Hz, so at this
+// test's 48 kHz it is sqrt (48000 / 44100) louder in sample terms (docs/dsp-knowledge/noise.md); 95.85 = 100 / that factor is the stimulus the vectors were measured with
+// (the deep notches sit on the distortion floor of the loud noise: Digital style 3 blend 100 reads -26.7 dB at 100 and -27.3 dB at 95.85).
+float noiseLevel() { const char* e = std::getenv ("SBFX_NOISE"); return e != nullptr ? static_cast<float> (std::atof (e)) : 95.85f; }
 
 std::vector<double> filterGain (int model, int style, int res, int blend)
 {
