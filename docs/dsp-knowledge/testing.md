@@ -35,16 +35,24 @@
 
 | moment | what runs | how it is started | by whom |
 |---|---|---|---|
-| on change (development loop) | only the tests of the changed area | `ctest --test-dir build-dev -R <regex> -j2` (areas below, `ctest --preset quick` for the quick set); a Python test: `python3 -m unittest scripts/tests/test_<name>.py`; a shell host test: `cmake --build <shell build> --target <name>` and run it | the person editing, once at the end of the task |
+| on change (development loop) | only the tests of the changed area | `ctest --test-dir build-dev -R <regex> -j4` (areas below, `ctest --preset quick` for the quick set, 4 jobs); a Python test: `ctest -R synthyboy_py_<name>` or `python3 scripts/tests/run_py_test.py test_<name>.py`; a shell host test: `ctest -R <name>` in a build with `SYNTHYBOY_BUILD_MPC_SHELL=ON` | the person editing, once at the end of the task |
 | on merge | the tests of the files that changed (`git diff --name-only`), never the whole suite | as above | the coordinator |
-| CI (push or pull request to main or develop) | Ubuntu only: build with `SYNTHYBOY_BUILD_TESTS=ON`, `ctest -LE slow` (serial), `python3 -m unittest` of three files (`test_skin_package_validation`, `test_skin_label_overlap`, `test_docs_mpc`); no sanitizer job, no shell-mpc test, no ARM lane test | `.github/workflows/ci.yml` | GitHub |
-| before a push (owner's signal) | the full native run, `ctest --preset full` (core, tools, bench, `scripts/tests` as one entry, the `_full` entries, the slow gates `output_stage_presets`, `preset_sanity`, `preset_velocity_spread`, `own_voice_count_gain`); with `MPC_SDK` also `sh shell-mpc/accept.sh` (native build, host_sim, every shell host test plain, under ASan + UBSan and TSan, the release string proof, the ARM denormal check) | by hand; nothing calls them automatically | the owner or the coordinator on the owner's signal |
-| device build | `scripts/build-mpc.sh`: native dump tool build, `gen-xpl-presets.py` and `check-xpl-set.py --expect-count`, Docker build per architecture, `validate_synthyboy_skin.py`, the SDK `validate.py`; no ctest, no host test | `scripts/build-k61.sh`, `build-xl.sh` | whoever builds for a device |
+| CI (push or pull request to main or develop) | Ubuntu only: build with `SYNTHYBOY_BUILD_TESTS=ON`, `ctest -LE "slow|known_failing" -E ^synthyboy_py_ --parallel 4`, then after `pip install pillow numpy pypdf` every Python file as `ctest -R ^synthyboy_py_ -LE known_failing --parallel 4` (one entry per `scripts/tests/test_*.py`); no sanitizer job, no shell-mpc test, no ARM lane test | `.github/workflows/ci.yml` | GitHub |
+| before a push (owner's signal) | the full native run, `ctest --preset full` (4 jobs; core, tools, bench, `scripts/tests` as one entry per file, the `_full` entries, the slow gates `output_stage_presets`, `preset_sanity`, `preset_velocity_spread`, `own_voice_count_gain`); with `MPC_SDK` also `sh shell-mpc/accept.sh` (native build, host_sim, every shell host test plain, under ASan + UBSan and TSan, the release string proof, the ARM denormal check; its six build trees and 19 check groups run side by side, `--list` shows them) | by hand; nothing calls them automatically | the owner or the coordinator on the owner's signal |
+| device build | `scripts/build-mpc.sh`: native dump tool build (`build-native-<arch>/`), `gen-xpl-presets.py` and `check-xpl-set.py --expect-count`, Docker build per architecture, skin schema check of `skin/`, then `validate_synthyboy_skin.py` and the SDK `validate.py`; these start together where their inputs allow (Docker builds, xpl set and skin schema check; the two validators), any failure aborts before the package is produced; no ctest, no host test | `scripts/build-k61.sh`, `build-xl.sh` | whoever builds for a device |
 | install on a device | `validate_synthyboy_skin.py` (skip: `SYNTHYBOY_SKIP_SKIN_VALIDATION=1`), then the ssh install | `scripts/install-mpc-package.sh` | whoever installs |
 | release package | `validate_synthyboy_skin.py` on the plugin folder; no test gate in the script, the full run above comes first | `scripts/package-mpc-release.py` | the owner |
 | on a device (by hand, needs `DEVICE-LOCK` / `DEVICE-LOCK-XL`) | `scripts/xl-ui-test/run.py` (editor tour, cases `cases*.json`), `.agents/skills/mpc-tab-latency`, `mpc-switch-latency`, `mpc-open-screen/mpc-screen.py`; timing measurements are serial | by hand | the person with the device |
 
-Label meaning in the core build: `slow` (about 5 s or more alone, left out of the quick set), `audit` (`param_semantics`), `full` (the `_full` entries), `known_failing` (registered, fails on develop and is logged in `TODO.md`; left out of the quick set, listed by the full run).
+Label meaning in the core build: `slow` (about 5 s or more alone, left out of the quick set), `audit` (`param_semantics`), `full` (the `_full` entries), `known_failing` (registered, fails on develop and is logged in `TODO.md`; left out of the quick set, listed by the full run), `timing` (a wall clock or CPU time bound: the entry is `RUN_SERIAL`).
+
+### Parallel rules
+
+Everything runs in parallel unless it measures time or needs a device (owner, 2026-12-04). The commands above use 4 jobs (`CMakePresets.json` `jobs: 4`, `--parallel 4` in CI, `-j4` in the Safian machine limits; heavy commands go through `buildslot.sh`, at most 2 at once).
+- **Serial, and why**: a test with a wall clock or CPU time bound has the label `timing` and `RUN_SERIAL` (ctest runs it with nothing else running, so load from other tests cannot flip it): `own_filter_response`, `own_osc_displays`, `own_helper_thread`, `fxopt_hyper`, `fxopt_reverb_vintage`, `tier_bench_evict_flag`, and the split entries `<name>_timing` (`own_osc_types`, `own_filter_response_rates`, `fx_extra_b` (conv_real_fft, conv_ref), `formula`, `vital_import`, each with a `_full_timing` twin where a `_full` entry exists). The other cases of those binaries run in parallel (`test_main.cpp`: `--only` / `--skip`; a new bound in one case: `synthyboy_add_test(... TIMING_CASES <case>)`). `ctest -L timing` runs just these. Device steps (`xl-ui-test`, the latency tools) are serial by the device lock.
+- **No shared paths**: a test makes its scratch path with `sbtest::uniqueTempPath (tag)` (core), `mkdtemp` or a `$$` / pid name (shell tests, scripts); never a fixed `/tmp` name. The developer log of the plugin is `/tmp/synthyboy-dev.log` by default (the device tools read it); the environment variable `MPCKIT_LOG_FILE` (read once at start) gives a process its own file, `<file>.conf` is then its control file: every ctest entry and every `accept.sh` job that loads the plugin sets it (`SYNTHYBOY_MPC_PROFILE_REPORT` likewise). `build-mpc.sh` keeps one native tree per `--arch` value.
+- **Not parallel by construction**: two runs of the same `build-native-<arch>`, and the other `/tmp/synthyboy-*` diagnostic files the plugin writes (status, overlay switches; TODO.md T-271).
+- Python: one ctest entry per file, `ctest -j4 -R ^synthyboy_py_`; a Python without Pillow / numpy / pypdf shows the affected files as `Not Run` (exit code 77 of `run_py_test.py`), CI installs them.
 
 Checks that exist but no gate starts, run them by hand when their area changes (all pass today unless a TODO.md item says otherwise):
 
@@ -254,10 +262,10 @@ The development loop runs the quick set; the full set is one `ctest` away and ru
 cmake --preset dev && cmake --build --preset dev          # build-dev/ ; or: cmake -S . -B build -G Ninja
 
 # quick set: everything without the label slow, the heavy cases of seven binaries reduced (85 s wall at -j2 on the x86 VM; 153 tests)
-ctest --preset quick                                       # or: ctest --test-dir build -j2 -LE slow --output-on-failure
+ctest --preset quick                                       # or: ctest --test-dir build -j4 -LE 'slow|known_failing' --output-on-failure
 
 # full set: every test, the heavy cases in full (the entries <name>_full, label slow), the audits
-ctest --preset full                                        # or: ctest --test-dir build -j2 --output-on-failure
+ctest --preset full                                        # or: ctest --test-dir build -j4 --output-on-failure
 ```
 
 - **`slow`** is on every test that takes more than about 5 s alone (26 tests, listed by `ctest -N -L slow`). `ctest -L slow` runs only those.
@@ -289,7 +297,7 @@ ctest --preset full                                        # or: ctest --test-di
   prints the line) or `if (sbtest::skipInQuick (what, skippedChecks, reason)) return;` at the top of a case; register the binary with `synthyboy_add_full_run (<target>)` in
   `core/tests/CMakeLists.txt`. `skippedChecks` is `full - quick` measured with `./<binary> <case>` with and without `SB_TEST_FULL=1`; the two sums must stay equal to the full count.
   Under a sanitizer or `SBTEST_INSTRUMENTED=1` the existing `sbtest::instrumented ()` reduction is still used first.
-- **Only the tests of a changed area**: `ctest --test-dir build -R <regex>`, with `-j2`. The quick entry only: anchor it, `-R '^synthyboy_test_own_voice_opt$'`; both entries: `-R own_voice_opt`.
+- **Only the tests of a changed area**: `ctest --test-dir build -R <regex>`, with `-j4`. The quick entry only: anchor it, `-R '^synthyboy_test_own_voice_opt$'`; both entries: `-R own_voice_opt`.
   Examples: filters `-R 'own_filter|own_diode|filters_extra|filter_pair'`, oscillators `-R 'own_osc|wt_osc|own_content_opt|own_lib_'`, effects `-R 'own_fx|fxopt|own_alias|own_compressor'`,
   voice and matrix `-R 'own_voice|own_param_snapshot|own_engine'`. One case of one binary: `build/core/tests/synthyboy_test_own_voice_opt <part of the case name>` (add `SB_TEST_FULL=1` for the
   full case).
