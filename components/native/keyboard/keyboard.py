@@ -502,11 +502,13 @@ def build_keyboard_instance(name, rect, first_context, last_context):
     lies in `first_context`..`last_context` of the plugin's `kTextEditContexts` contexts (components/native/host_params/host_params.py)."""
     from components.native.host_params import host_params
     contexts = host_params.offset("kTextEditContexts")
-    gate = f"RangedEnabling/{first_context}/{last_context}/{contexts}/{host_params.parameter('kTextEditContext')}"
+    context = host_params.parameter("kTextEditContext")
+    gate = f"RangedEnabling/{first_context}/{last_context}/{contexts}/{context}"
     return {
         "version": 2,
         "componentData": {"version": 1, "name": name, "type": "native keyboard overlay", "data": {"version": 1, "handleName": "Data"}},
-        "handle remapping": {"version": 1, "map": []},
+        # Data is mapped to the context parameter: an empty map with showWhenDataModelInvalid Hide hid the keyboard for good on Macros and LFO 1..10 (1f71d945e, T-173).
+        "handle remapping": {"version": 1, "map": [{"key": "Data", "value": context}]},
         "bounds": {"version": 2, "acceptsHWFocus": "Children", "showWhenDataModelInvalid": "Hide", "whenVisible": "Always",
                    "boundsType": "Absolute", "bounds": " ".join(map(str, rect)), "additionalInvalidatingHandles": [gate]},
     }

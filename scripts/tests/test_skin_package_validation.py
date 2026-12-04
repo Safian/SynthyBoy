@@ -69,7 +69,36 @@ class TestSkinPackageValidation(unittest.TestCase):
             tui.write_text(text.replace('"type": "playOscHeaderSelectorRoutedW288__oscillator"', '"type": "playEnvHeaderSelectorW388"'), encoding="utf-8")
             result = self.run_validator(package)
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("missing custom surface", result.stdout + result.stderr)
+        # the schema stage now stops first: the surface definition is no longer reachable from the Play tab (reachability error), before the surface check names the tab
+        self.assertIn("definition 'playOscHeaderSelectorRoutedW288__oscillator' (defs_play.json) is not reachable", result.stdout + result.stderr)
+
+    def test_a_definition_or_picture_nothing_reaches_is_an_error(self):
+        # reachability (T-295): the clean skin passes (test above); one added unreachable definition and one unreferenced PNG fail, each named
+        import json
+        with tempfile.TemporaryDirectory() as tmp:
+            package = self.stage(tmp)
+            skins = package / "Plugin Skins"
+            path = skins / "defs_common.json"
+            data = json.loads(path.read_text(encoding="utf-8"))
+            data["componentDefinitions"]["localComponentDefinitions"].append(
+                {"key": "deadNobodyUsesThis", "value": {"version": 2, "actions": [], "backgroundData": {"version": 1, "focussed": {"version": 1, "colour": "0", "image": ""},
+                 "unfocussed": {"version": 1, "colour": "0", "image": ""}}, "ignoreMousePresses": True, "disableCoarseDataWheel": False, "componentsData": []}})
+            path.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+            shutil.copyfile(skins / "native_list_back_arrow.png", skins / "picture_nobody_names.png")
+            result = self.run_validator(package, "--skin-only", "--schema-only")
+        output = result.stdout + result.stderr
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("deadNobodyUsesThis", output)
+        self.assertIn("picture_nobody_names.png", output)
+        self.assertNotIn("skin schema: 0 errors", output)
+
+    def test_an_opener_template_is_reached_through_its_per_title_copy(self):
+        sys.path.insert(0, str(ROOT / "scripts"))
+        import validate_synthyboy_skin as validator
+        page = {"tabs": [{"type": "opener__title"}], "componentDefinitions": {"localComponentDefinitions": [
+            {"key": "opener", "value": {"componentsData": []}}, {"key": "opener__title", "value": {"componentsData": []}}, {"key": "lonely", "value": {}}]}}
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(validator.find_unreachable(page, tmp), (["lonely"], []))
 
 
 if __name__ == "__main__":
