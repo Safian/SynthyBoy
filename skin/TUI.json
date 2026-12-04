@@ -22100,6 +22100,37 @@
         "bounds": "0 0 1280 628",
         "additionalInvalidatingHandles": []
        }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Off veil",
+        "type": "Image",
+        "data": {
+         "version": 2,
+         "imageType": "Regular",
+         "colour": "0",
+         "image": "osc_off_veil.png"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "8 408 1264 216",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/0/2/Parameter 87",
+         "IndexedEnabling/0/8/Parameter 3480",
+         "RangedEnabling/1/2/5/Parameter 2810"
+        ]
+       }
       }
      ]
     },
@@ -22360,6 +22391,37 @@
         "boundsType": "Absolute",
         "bounds": "0 0 1280 628",
         "additionalInvalidatingHandles": []
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Off veil",
+        "type": "Image",
+        "data": {
+         "version": 2,
+         "imageType": "Regular",
+         "colour": "0",
+         "image": "osc_off_veil.png"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "8 408 1264 216",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/0/2/Parameter 102",
+         "IndexedEnabling/0/8/Parameter 3480",
+         "RangedEnabling/1/2/5/Parameter 2810"
+        ]
        }
       }
      ]
