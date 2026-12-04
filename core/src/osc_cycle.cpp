@@ -312,8 +312,7 @@ OscCycle::Result OscCycle::computeDisplay (const ParamValues& values, const Requ
             w.render (0, own::kControlPeriod, m.L.data() + s, m.R.data() + s, nullptr, kRate);
         }
         const bool warped = own::warpNeedsOversampling (own::warpFamily (t.warp[0])) || own::warpNeedsOversampling (own::warpFamily (t.warp[1]));
-        const int os = own::WtOsc::kOversample;
-        const int delay = warped ? (own::WtOsc::kTaps - 1) / 2 / os + 1 : 0;
+        const int delay = warped ? own::WtOsc::kExactDelay : 0; // the tick above asks for the exact 4x form
         const float* src = m.L.data() + kWarmCycles * numPoints + delay;
         std::copy (src, src + numPoints, outMin);
         for (int i = 0; i < numPoints; ++i)

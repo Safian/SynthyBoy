@@ -1669,6 +1669,59 @@ void SpectralVoice::synthesizeHop (const SpectralParams& p, bool advance) noexce
         advanceHead (p);
 }
 
+/** Asks the processor for the memory the next regular frame of the voice reads and writes, one call of process () ahead: per channel the two magnitude arrays, the frequencies
+    and the phases of the analysis frame under the play head (shapeFrame: 4 x kBins floats, 16 KB, somewhere in an analysis of megabytes that the voice walks through once), the
+    overlap add ring (8 KB) and the synthesis phases (4 KB) of the voice. The head is where synthesizeHop will read it (it advanced at the end of the last hop; a manual position
+    that moves until then makes the hint point at the old frame, which costs nothing but the hint). A hint only: nothing is read or written, the output cannot change. The
+    lines are asked into the second level cache (the rest of the block, the other voices and the effects, runs before the frame and would push them out of the first level).
+    HYPOTHESIS: that level is the right one on the Cortex-A17 and A76; not measured on a device (docs/dsp-knowledge/spectral-frames.md). */
+void SpectralVoice::prefetchNextFrame (const SpectralParams& p) const noexcept
+{
+#if defined(__GNUC__) || defined(__clang__)
+    const Analysis& an = *analysis_;
+    const int last = an.numFrames() - 1;
+    if (last < 0)
+        return;
+    double head = head_;
+    if (p.manual)
+        head = std::min (p.regionLo, p.regionHi) + std::fabs (static_cast<double> (p.regionHi) - static_cast<double> (p.regionLo)) * clamp01 (p.position);
+    const double frame = head * static_cast<double> (an.fileFrames()) / kHop;
+    if (! (frame == frame))
+        return;
+    // the frames shapeFrame () picks
+    const int i0 = static_cast<int> (std::max (0.0, std::min (static_cast<double> (last), std::floor (frame))));
+    const int i1 = std::min (last, i0 + 1);
+    const int near = static_cast<int> (std::max (0.0, std::min (static_cast<double> (last), std::floor (frame + 0.5))));
+    constexpr size_t kLine = 64;   // bytes between two hints: the cache line of the Cortex-A17 and A76 (Apple's cores have 128, where every second hint is a repeat)
+    const auto readAhead = [] (const float* a, size_t floats)
+    {
+        const char* const b = reinterpret_cast<const char*> (a);
+        for (size_t o = 0; o < floats * sizeof (float); o += kLine)
+            __builtin_prefetch (b + o, 0, 2);
+    };
+    const auto writeAhead = [] (const float* a, size_t floats)
+    {
+        const char* const b = reinterpret_cast<const char*> (a);
+        for (size_t o = 0; o < floats * sizeof (float); o += kLine)
+            __builtin_prefetch (b + o, 1, 2);
+    };
+    const int channels = an.channels() > 1 ? 2 : 1;
+    for (int ch = 0; ch < channels; ++ch)
+    {
+        const int src = std::min (ch, an.channels() - 1);
+        readAhead (an.magnitude (src, i0), kBins);
+        if (i1 != i0)
+            readAhead (an.magnitude (src, i1), kBins);
+        readAhead (an.phase (src, near), kBins);
+        readAhead (an.frequency (src, near), kBins);
+        writeAhead (channel_[ch].ring, kFftSize);
+        writeAhead (channel_[ch].synthPhase, kBins);
+    }
+#else
+    (void) p;
+#endif
+}
+
 void SpectralVoice::process (const SpectralParams& p, float* left, float* right, int numFrames) noexcept
 {
     if (numFrames <= 0 || left == nullptr || right == nullptr)
@@ -1725,6 +1778,9 @@ void SpectralVoice::process (const SpectralParams& p, float* left, float* right,
         outPos_ += run;
         i += run;
     }
+    // the next call of this length ends the hop and makes a regular frame (not a frame of the note start, whose analysis frame noteOn has just read; not while the ring drains)
+    if (prefetch_ && ! startActive_ && ! headDone_ && kHop - outPos_ < numFrames)
+        prefetchNextFrame (p);
 }
 
 void computeMagnitudeSpectrum (const Analysis& an, const SpectralParams& p, double frame, float* om, Scratch& scratch) noexcept

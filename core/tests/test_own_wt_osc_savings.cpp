@@ -5,6 +5,7 @@
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -15,6 +16,7 @@
 #include <vector>
 
 #include "osc/wt_osc.h"
+#include "ref/wt_decimator_before.h"
 #include "test_runner.h"
 
 namespace synthyboy
@@ -744,6 +746,403 @@ TEST (the_four_output_decimator_run_equals_one_dot_product_per_output)
     }
     std::printf ("    %lld outputs: %lld runs differ from dot32 one by one\n", values, bad);
     CHECK_EQ (bad, 0);
+}
+
+/** The two stages of the exact 4x decimator of the tiers medium / high in runs (pre19Run: the half band from 4x to 2x; post64Run: the 64 taps from 2x to the output rate; on
+    AArch64 transposed: a lane is an output, a step is a tap, four groups of four outputs side by side) against the sequential sums written out here and against the runs
+    without the lane form: every run length (the groups of sixteen, of four and the tail), every alignment, zeros of both signs, subnormals, large values, infinities and NaNs
+    (a NaN compared as a NaN). On the other processors the runs are the sums per output and the test pins those to the same loops. */
+TEST (the_transposed_4x_decimator_runs_equal_the_sequential_sums_per_output)
+{
+    const auto pre = [] (const float* x)
+    {
+        float acc = 0.0f;
+        for (int e = 0; e < WtOsc::kPreNonZero; ++e)
+            acc += WtOsc::kPre.c[e] * x[WtOsc::kPreOffset[e]];
+        return acc;
+    };
+    const auto post = [] (const float* w)
+    {
+        float acc = 0.0f;
+        for (int i = 0; i < WtOsc::kPostTaps; ++i)
+            acc += WtOsc::kPost.c[i] * w[WtOsc::kPostTaps - 1 - i];
+        return acc;
+    };
+    // the half band: the taps left out are zero (but for the rounding of the design), the eleven kept ones are the design's, symmetric
+    {
+        const DecimatorTaps<WtOsc::kPreTaps> raw { 0.25, 7.5 };
+        int kept = 0;
+        for (int i = 0; i < WtOsc::kPreTaps; ++i)
+        {
+            bool isKept = false;
+            for (int e = 0; e < WtOsc::kPreNonZero; ++e)
+                if (WtOsc::kPreOffset[e] == i)
+                {
+                    isKept = true;
+                    CHECK (sameBits (WtOsc::kPre.c[e], raw.c[i]));
+                }
+            kept += isKept ? 1 : 0;
+            if (!isKept)
+                CHECK (std::fabs (raw.c[i]) < 1.0e-9f); // sin (pi k / 2) of an even k in double: 1e-17 measured, 0 in exact arithmetic
+        }
+        CHECK_EQ (kept, WtOsc::kPreNonZero);
+        for (int e = 1; e < WtOsc::kPreNonZero; ++e)
+            CHECK (WtOsc::kPreOffset[e] < WtOsc::kPreOffset[e - 1]); // newest sample first
+        for (int e = 0; e < WtOsc::kPreNonZero / 2; ++e)
+            CHECK (std::fabs (WtOsc::kPre.c[e] - WtOsc::kPre.c[WtOsc::kPreNonZero - 1 - e]) <= 1.0e-9f); // linear phase (the design is symmetric in double)
+        std::printf ("    half band: centre tap %.9g (a half over the sum of the windowed taps, which the design normalises to 1)\n", static_cast<double> (WtOsc::kPre.c[5]));
+    }
+    const auto same = [] (float a, float b) { return (a != a && b != b) || std::memcmp (&a, &b, 4) == 0; };
+    TestRng r (79);
+    const float inf = std::numeric_limits<float>::infinity();
+    long long outputs = 0, bad = 0, badScalar = 0;
+    for (int round = 0; round < 12000; ++round)
+    {
+        float x[4 + 18 + 4 * 32 + 64];
+        const int kind = round % 4; // 0, 1: audio like values; 2: with subnormals and signed zeros; 3: with infinities and NaNs
+        for (float& v : x)
+        {
+            v = r.bi() * (r.chance (5) ? 1.0e6f : 1.0f);
+            if (kind == 2 && r.chance (30))
+                v = r.chance (50) ? (r.chance (50) ? 0.0f : -0.0f) : r.bi() * 1.0e-38f;
+            if (kind == 3 && r.chance (1))
+                v = r.chance (50) ? (r.chance (50) ? inf : -inf) : std::numeric_limits<float>::quiet_NaN();
+        }
+        const int off = r.range (0, 3);
+        float a[64], b[64];
+        // first stage: n2 outputs read x[off .. off + 2 n2 + 16]
+        const int n2 = r.chance (40) ? 64 : r.range (1, 64);
+        WtOsc::pre19Run (x + off, n2, a, true);
+        WtOsc::pre19Run (x + off, n2, b, false);
+        for (int j = 0; j < n2; ++j)
+        {
+            const float want = pre (x + off + 2 * j);
+            bad += same (a[j], want) ? 0 : 1;
+            badScalar += same (b[j], want) && same (WtOsc::pre19 (x + off + 2 * j), want) ? 0 : 1;
+        }
+        // second stage: n outputs read x[off .. off + 2 n + 61]
+        const int n = r.chance (40) ? 32 : r.range (1, 32);
+        WtOsc::post64Run (x + off, n, a, true);
+        WtOsc::post64Run (x + off, n, b, false);
+        for (int k = 0; k < n; ++k)
+        {
+            const float want = post (x + off + 2 * k);
+            bad += same (a[k], want) ? 0 : 1;
+            badScalar += same (b[k], want) && same (WtOsc::post64 (x + off + 2 * k), want) ? 0 : 1;
+        }
+        outputs += n2 + n;
+    }
+    std::printf ("    %lld outputs of the two stages (lane form %s): %lld of the runs differ from the sequential sums, %lld of the per output forms\n", outputs, WtOsc::kDecimatorLanes ? "on" : "not in this build",
+                 bad, badScalar);
+    CHECK_EQ (bad, 0);
+    CHECK_EQ (badScalar, 0);
+}
+
+/** The decimations of the shared sums and of the voices that keep their own decimator: the oscillator with the decimator runs (the transposed pre19Run and post64Run of the 4x
+    exact form on AArch64, dot32Run at 2x) against the oscillator with the sum per output (WtOsc::setDecimatorRuns (false)), on held notes, notes whose gains ramp in every period and a mix
+    (the three plans of the shared decimation), 1 .. 16 voices, chunks of every length. The same plan of sharing in both, so every sample must be the same bits. */
+TEST (the_decimator_runs_give_the_bits_of_the_decimator_per_output_in_the_oscillator)
+{
+    TestRng r (11);
+    const auto tables = makeTables (r);
+    const int warps[][2] = { { kWarpSync, 0 }, { kWarpQuantize, 0 }, { kWarpFormant, kWarpBend }, { kWarpDistTube, kWarpSync }, { kWarpFmA, 0 } };
+    long long samples = 0, differing = 0, loud = 0;
+    int cfg = 0;
+    for (const auto& w : warps)
+        for (const int voices : { 1, 2, 3, 5, 6, 8, 16 })
+            for (int motion = 0; motion < 3; ++motion) // held, mixed, every gain ramping
+                for (int variant = 0; variant < 3; ++variant) // 4x exact, 4x Math economy, 2x
+                {
+                    const bool low = variant == 2, fast = variant != 0;
+                    TestRng rr (static_cast<uint64_t> (++cfg) + 5000);
+                    WtOsc a, b;
+                    a.prepareMorph();
+                    b.prepareMorph();
+                    b.setDecimatorRuns (false);
+                    Rng ra, rb;
+                    OscTick t;
+                    t.wt = tables[1].get();
+                    t.semis = 48.0f + 24.0f * rr.uni();
+                    t.voices = voices;
+                    t.detuneSemis = 0.4f;
+                    t.curve = 1.0f;
+                    t.mode = 1;
+                    t.spread = 0.8f;
+                    t.blend = 0.7f;
+                    t.level = 0.6f;
+                    t.frame = 0.4f;
+                    t.warp[0] = w[0];
+                    t.warp[1] = w[1];
+                    t.warpSrc[0] = warpCrossSource (w[0]);
+                    t.warpSrc[1] = warpCrossSource (w[1]);
+                    t.warpAmount[0] = 0.3f + 0.4f * rr.uni();
+                    t.warpAmount[1] = 0.3f + 0.4f * rr.uni();
+                    t.lowWarp = low;
+                    t.fastMath = fast;
+                    t.active = true;
+                    a.start (0.0f, 0.5f, ra);
+                    b.start (0.0f, 0.5f, rb);
+                    for (int per = 0; per < 40; ++per)
+                    {
+                        if (motion == 2 || (motion == 1 && per % 7 == 3))
+                        {
+                            t.level = 0.2f + 0.7f * rr.uni();
+                            t.pan = rr.bi();
+                            t.panRight = rr.bi();
+                        }
+                        a.update (t, 44100.0, ra);
+                        b.update (t, 44100.0, rb);
+                        float cross[6][kControlPeriod];
+                        for (auto& c : cross)
+                            for (float& x : c)
+                                x = rr.bi();
+                        const float* cr[6] = { cross[0], cross[1], cross[2], cross[3], cross[4], cross[5] };
+                        int t0 = 0;
+                        while (t0 < kControlPeriod)
+                        {
+                            const int n = std::min (kControlPeriod - t0, per % 3 == 0 ? 32 : 1 + (per * 7 + t0) % 19);
+                            float La[32], Ra[32], Lb[32], Rb[32];
+                            a.render (t0, n, La, Ra, cr, 44100.0);
+                            b.render (t0, n, Lb, Rb, cr, 44100.0);
+                            differing += !sameBitsArr (La, Lb, n) || !sameBitsArr (Ra, Rb, n) ? 1 : 0;
+                            for (int i = 0; i < n; ++i)
+                                loud += La[i] != 0.0f ? 1 : 0;
+                            samples += n;
+                            t0 += n;
+                        }
+                    }
+                }
+    std::printf ("    %d configurations, %lld samples (%lld not zero): %lld chunks whose bits differ from the decimator per output\n", cfg, samples, loud, differing);
+    CHECK (loud > samples / 2);
+    CHECK_EQ (differing, 0);
+}
+
+/** The time of the exact 4x decimator: the kernel alone for a window of 32 outputs (the one stage filter of 128 taps of before T-019's redesign, core/tests/ref/wt_decimator_before.h,
+    and the two stages, each as the sum per output and as the transposed run), and WtOsc::render of a held Sync note at 4x with a decimator per voice (1 and 2 voices: below
+    the shared decimation) and with the shared sums (16 voices), the runs off and on. The forms alternate inside one process; printed, not checked (times on a shared machine).
+    This binary is built with the NEON forms on (SB_TEST_NEON), which the product has on the MPC XL and not on the Mac. */
+TEST (the_4x_decimator_timing_report)
+{
+    TestRng r (83);
+    const auto tables = makeTables (r);
+    float x[4 + 127 + 4 * 32];
+    for (float& v : x)
+        v = r.bi();
+    const auto now = [] { return std::chrono::steady_clock::now(); };
+    double kernel[4] = { 1.0e30, 1.0e30, 1.0e30, 1.0e30 }; // one stage: per output, run; two stages: per output, run
+    volatile float sink = 0.0f;
+    for (int rep = 0; rep < 28; ++rep)
+    {
+        const int form = rep & 3;
+        float out[32], half[63 + 64] = {};
+        const auto t0 = now();
+        for (int it = 0; it < 20000; ++it)
+        {
+            x[it & 127] += 1.0e-6f;
+            if (form < 2)
+                synthyboy::own::decref::dec128Run (x + 1, 32, out, form == 1);
+            else
+            {
+                // the first stage makes the 64 samples of the 2x signal of the window (the 63 before them are the history a voice keeps), the second one the 32 outputs
+                WtOsc::pre19Run (x + 1, 64, half + 63, form == 3);
+                WtOsc::post64Run (half + 1, 32, out, form == 3);
+            }
+            sink = sink + out[it & 31];
+        }
+        kernel[form] = std::min (kernel[form], std::chrono::duration<double, std::nano> (now() - t0).count() / (20000.0 * 32.0));
+    }
+    std::printf ("DEC4X-TIMING kernel (lane form %s): ns per output: one stage of 128 taps, sum per output %.2f, transposed run %.2f; two stages (19 + 64 taps), sums per output %.2f (%+.1f %%), "
+                 "transposed runs %.2f (%+.1f %%)\n", WtOsc::kDecimatorLanes ? "on" : "not in this build", kernel[0], kernel[1], kernel[2], 100.0 * (kernel[2] / kernel[0] - 1.0), kernel[3],
+                 100.0 * (kernel[3] / kernel[1] - 1.0));
+    for (const int voices : { 1, 2, 16 })
+    {
+        double best[2] = { 1.0e30, 1.0e30 };
+        for (int rep = 0; rep < 14; ++rep)
+        {
+            const bool runs = (rep & 1) != 0;
+            WtOsc o;
+            o.prepareMorph();
+            o.setDecimatorRuns (runs);
+            Rng rng;
+            OscTick t;
+            t.active = true;
+            t.wt = tables[1].get();
+            t.semis = 55.0f;
+            t.level = 0.6f;
+            t.voices = voices;
+            t.detuneSemis = 0.4f;
+            t.spread = 0.8f;
+            t.warp[0] = kWarpSync;
+            t.warpAmount[0] = 0.5f;
+            o.start (0.0f, 0.5f, rng);
+            double total = 0.0;
+            for (int per = 0; per < 408; ++per)
+            {
+                o.update (t, 44100.0, rng);
+                float L[32], R[32];
+                const auto t0 = now();
+                o.render (0, 32, L, R, nullptr, 44100.0);
+                if (per >= 8)
+                    total += std::chrono::duration<double, std::micro> (now() - t0).count();
+                sink = sink + L[5] + R[9];
+            }
+            best[runs ? 1 : 0] = std::min (best[runs ? 1 : 0], total / 400.0);
+        }
+        std::printf ("DEC4X-TIMING render, Sync 50 %%, 4x exact, held, %2d voice(s)%s: us per 32 samples: sums per output %.2f, transposed runs %.2f (%+.1f %%)\n", voices,
+                     voices >= WtOsc::kSharedDecimatorMin ? " (shared sums)" : "", best[0], best[1], 100.0 * (best[1] / best[0] - 1.0));
+    }
+}
+
+/** WtOsc::voiceInc (T-019): the increment of a voice from the pitch of the oscillator times the kept ratio of the voice, with the rounding test that sends the doubtful
+    cases to the exp2 of the voice, against that exp2 for every voice (setPitchRatios (false): the code as it was). First the function alone: one pitch that needs the rounding test and 24 million pitches (notes and
+    offsets of the playable range, tiny and large offsets, sums that round, the four rates, and values far outside: huge and tiny pitches, offsets that cancel the pitch,
+    infinities and NaNs), the kept ratio and base hit and missed in every order. Then the oscillator: update () and render () of 1 .. 16 voices with every unison mode, a
+    pitch that moves every period (vibrato, glide, jumps), a changing detune and a changing rate: the same samples and the same phases. Prints the largest relative difference
+    of the two frequencies (the number the margin of the rounding test stands on). */
+TEST (the_pitch_ratio_increments_are_the_bits_of_the_exp2_per_voice)
+{
+    TestRng r (89);
+    const double rates[] = { 44100.0, 48000.0, 88200.0, 96000.0 };
+    const float inf = std::numeric_limits<float>::infinity();
+    {
+        WtOsc a, b;
+        b.setPitchRatios (false);
+        long long bad = 0, total = 0;
+        double maxRel = 0.0;
+        float ts = 60.0f, off = 0.1f;
+        for (long long it = 0; it < 24000000; ++it)
+        {
+            const int kind = static_cast<int> (it % 16);
+            // the pitch and the offset each stay for a while (the kept base and ratio are hit) or change (missed)
+            if (r.chance (60))
+                ts = kind < 12 ? 127.0f * r.uni() : (kind < 14 ? 400.0f * r.bi() : (kind == 14 ? 1.0e6f * r.bi() : (r.chance (50) ? 1.0e30f * r.bi() : (r.chance (50) ? inf : -12800.0f * r.uni()))));
+            if (r.chance (60))
+                off = kind < 4 ? 48.0f * r.bi() : (kind < 8 ? r.bi() : (kind < 10 ? 1.0e-3f * r.bi() : (kind < 12 ? 1.0e-20f * r.bi() : (kind < 14 ? 300.0f * r.bi() : (kind == 14 ? 60.0f - ts : (r.chance (30) ? std::numeric_limits<float>::quiet_NaN() : 12900.0f * r.uni()))))));
+            if (r.chance (2))
+                off = 0.0f;
+            const double rate = rates[r.range (0, 3)], nyq = 0.5 * rate;
+            const int n = r.range (0, WtOsc::kMaxVoices - 1);
+            const float semis = ts + off;
+            const float got = a.voiceInc (n, ts, off, semis, nyq, rate), want = b.voiceInc (n, ts, off, semis, nyq, rate);
+            bad += (got != got && want != want) || sameBits (got, want) ? 0 : 1;
+            ++total;
+            if (std::fabs (ts) <= 127.0f && std::fabs (off) <= 48.0f) // the playable range (outside it the function checks its ranges or the frequency is beyond the Nyquist)
+            {
+                // the two frequencies as voiceInc () forms them
+                const double e = static_cast<double> (semis) - (static_cast<double> (ts) + static_cast<double> (off)), x = e * (0.6931471805599453 / 12.0);
+                const double f = 440.0 * std::exp2 ((static_cast<double> (ts) - 69.0) / 12.0) * std::exp2 (static_cast<double> (off) / 12.0) * (1.0 + x + 0.5 * x * x);
+                const double fr = 440.0 * std::exp2 ((static_cast<double> (semis) - 69.0) / 12.0);
+                maxRel = std::max (maxRel, std::fabs (f - fr) / fr);
+            }
+        }
+        // a pitch at which the product form without the rounding test gives the neighbouring float (found by a search over 3e9 random pitches with Apple's libm, 2026-12-04: one
+        // in 3e9; with the test's threshold at -1 this case fails here). Another libm may round it the same way without the test: the check holds either way.
+        {
+            const uint32_t tsBits = 0x417c6eb9u, offBits = 0xc1fa0656u; // 15.7770319 + -31.2530937 at 88.2 kHz
+            float cts, coff;
+            std::memcpy (&cts, &tsBits, 4);
+            std::memcpy (&coff, &offBits, 4);
+            WtOsc c, d;
+            d.setPitchRatios (false);
+            const float got = c.voiceInc (3, cts, coff, cts + coff, 44100.0, 88200.0), want = d.voiceInc (3, cts, coff, cts + coff, 44100.0, 88200.0);
+            bad += sameBits (got, want) ? 0 : 1;
+            ++total;
+        }
+        std::printf ("    %lld pitches: %lld increments differ from the exp2 per voice; the two frequencies differ by at most %.3g of the frequency (the rounding test allows 1.8e-12)\n", total, bad, maxRel);
+        CHECK_EQ (bad, 0);
+        CHECK (maxRel < 1.8e-12 / 64.0); // the margin of the rounding test (2^-39) is at least 64 times the difference (measured: 1.98e-15, 900 times)
+    }
+    const auto tables = makeTables (r);
+    long long chunks = 0, differ = 0;
+    for (int cfg = 0; cfg < 400; ++cfg)
+    {
+        WtOsc a, b;
+        a.prepareMorph();
+        b.prepareMorph();
+        b.setPitchRatios (false);
+        Rng ra, rb;
+        OscTick t;
+        t.active = true;
+        t.wt = tables[static_cast<size_t> (cfg) % tables.size()].get();
+        t.level = 0.7f;
+        t.voices = 1 + cfg % WtOsc::kMaxVoices;
+        t.mode = cfg % 5;
+        t.curve = r.bi();
+        t.detuneSemis = r.chance (20) ? 0.0f : r.uni();
+        t.spread = r.uni();
+        t.stack = cfg % 7;
+        t.stackRepeat = 1 + cfg % 3;
+        t.lowWarp = (cfg & 1) != 0;
+        const float base = 24.0f + 80.0f * r.uni();
+        double rate = rates[cfg % 4];
+        a.start (0.0f, 0.5f, ra);
+        b.start (0.0f, 0.5f, rb);
+        const int motion = cfg % 4; // 0 vibrato, 1 glide, 2 jumps, 3 held with a moving detune
+        for (int per = 0; per < 48; ++per)
+        {
+            t.semis = base + (motion == 0 ? 0.3f * std::sin (0.4f * static_cast<float> (per)) : (motion == 1 ? 0.11f * static_cast<float> (per) : (motion == 2 ? 12.0f * r.bi() : 0.0f)));
+            if (motion == 3 && per % 5 == 0)
+                t.detuneSemis = r.uni();
+            if (per == 30 && (cfg & 8) != 0)
+                rate = rates[(cfg + 1) % 4];
+            a.update (t, rate, ra);
+            b.update (t, rate, rb);
+            float la[kControlPeriod], rA[kControlPeriod], lb[kControlPeriod], rB[kControlPeriod];
+            a.render (0, kControlPeriod, la, rA, nullptr, rate);
+            b.render (0, kControlPeriod, lb, rB, nullptr, rate);
+            uint32_t pa[WtOsc::kMaxVoices], pb[WtOsc::kMaxVoices];
+            a.getPhases (pa);
+            b.getPhases (pb);
+            ++chunks;
+            differ += std::memcmp (la, lb, sizeof (la)) == 0 && std::memcmp (rA, rB, sizeof (rA)) == 0 && std::memcmp (pa, pb, sizeof (pa)) == 0 ? 0 : 1;
+        }
+    }
+    std::printf ("    %lld control periods of 400 oscillators (1 .. 16 voices, moving pitch): %lld differ\n", chunks, differ);
+    CHECK_EQ (differ, 0);
+}
+
+/** The time of WtOsc::update () while the pitch moves every control period (a vibrato), the exp2 per voice against the pitch ratios, alternating in one process. Printed,
+    not checked (times on a shared machine). */
+TEST (the_pitch_ratio_timing_report)
+{
+    TestRng r (97);
+    const auto tables = makeTables (r);
+    volatile float sink = 0.0f;
+    for (const int voices : { 1, 2, 7, 16 })
+    {
+        double best[2] = { 1.0e30, 1.0e30 };
+        for (int rep = 0; rep < 14; ++rep)
+        {
+            const bool ratios = (rep & 1) != 0;
+            WtOsc o;
+            o.prepareMorph();
+            o.setPitchRatios (ratios);
+            Rng rng;
+            OscTick t;
+            t.active = true;
+            t.wt = tables[1].get();
+            t.level = 0.6f;
+            t.voices = voices;
+            t.detuneSemis = 0.4f;
+            t.spread = 0.8f;
+            o.start (0.0f, 0.5f, rng);
+            t.semis = 55.0f;
+            for (int per = 0; per < 8; ++per)
+                o.update (t, 44100.0, rng);
+            const auto t0 = std::chrono::steady_clock::now();
+            for (int per = 0; per < 20000; ++per)
+            {
+                t.semis = 55.0f + 0.3f * static_cast<float> (per & 255) * (1.0f / 256.0f);
+                o.update (t, 44100.0, rng);
+            }
+            best[ratios ? 1 : 0] = std::min (best[ratios ? 1 : 0], std::chrono::duration<double, std::nano> (std::chrono::steady_clock::now() - t0).count() / 20000.0);
+            uint32_t ph[WtOsc::kMaxVoices];
+            o.getPhases (ph);
+            sink = sink + static_cast<float> (ph[0] & 255u);
+        }
+        std::printf ("PITCH-RATIO-TIMING update () with a moving pitch, %2d voice(s): ns per update: exp2 per voice %.1f, pitch ratios %.1f (%+.1f %%)\n", voices, best[0], best[1],
+                     100.0 * (best[1] / best[0] - 1.0));
+    }
 }
 
 /** dot32 () and dot128 () (the decimators of the oversampled path: four interleaved partial sums, lane j takes the taps 4 k + j, added as (s0 + s1) + (s2 + s3)) against those sums written out

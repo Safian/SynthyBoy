@@ -410,7 +410,7 @@ TEST (own_osc_cycle_is_the_wavetable_cycle_and_follows_frame_and_warp)
         const float cc = bestCorrelation (plain, w0, 8, l);
         const auto w1 = cycleOf (oc, oscPatch (basic, 30.0f, warp, 70.0f));
         std::printf ("    warp %d: amount 0 vs none: correlation %.5f at shift %d; amount 70 differs: %d\n", warp, static_cast<double> (cc), l, w1 != plain);
-        CHECK (cc > 0.98f); // the oversampled path band-limits a little differently (4x, 128 taps)
+        CHECK (cc > 0.98f); // the oversampled path band-limits a little differently (4x, the two stage decimator)
         CHECK (l == 0);
         CHECK (w1 != plain);
         OscCycle::Request liveAmount;
