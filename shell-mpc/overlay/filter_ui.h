@@ -13,7 +13,8 @@
 // heard); F1 + F2 shows both and the resultant by the routing. What it does with a touch: the display gives a Change { id, kind, value } (the finger on the handle); a native cell of the skin writes its value through the native
 // bridge (updateNativeControls) into the row it stands for (row.key, the engine table); the write goes through IInstanceView::writeParam (normalised; the plugin tells the host). Every update () reads every parameter back, so
 // host automation, presets and the host's own widgets show on the next frame.
-// Q groups (one block each, q_router.h): MAIN CUTOFF RESO DRIVE MIX; TRACK KEYTRACK ENV 1 VAR (Formant: RESONANCE) COMB (Comb only); OUT BLEND ROUTING MODEL STYLE (frameless: MODEL and STYLE are in the top bar);
+// Q groups (one block each, q_router.h): MAIN CUTOFF RESO DRIVE MIX; TRACK KEYTRACK ENV 1 VAR (Formant: RESONANCE) BLEND (Comb model: COMB, and BLEND is the first member of OUT); OUT ROUTING MODEL STYLE (MODEL and STYLE are in the top bar; with the Comb model BLEND is the first
+// member and the group has a Q frame around it, otherwise it holds no dial and has none);
 // FORMANT X Y TRANSPOSE SPREAD (the Formant model). NOTE / VELO: EDIT [POINT X Y CURVE], LEGATO AND GRID [LEGATO GRID X GRID Y SNAP]. A tap on a member selects its block.
 #pragma once
 
@@ -81,14 +82,14 @@ public:
     };
 
     // ---- the parameter rows: nineteen per filter, in the order of nativeui::FilterSlot (row index = kRowsPerFilter * (filter - 1) + slot)
-    /** Q-Link: MAIN [CUTOFF, RESO, DRIVE, MIX], TRACK [KEYTRACK, ENV 1, VAR (the Formant model: its RESONANCE), COMB (Comb model only)], OUT [BLEND, ROUTING, MODEL, STYLE], FORMANT [X, Y, TRANSPOSE, SPREAD]; CLEAN and the
+    /** Q-Link: MAIN [CUTOFF, RESO, DRIVE, MIX], TRACK [KEYTRACK, ENV 1, VAR (the Formant model: its RESONANCE), BLEND (the Comb model: COMB)], OUT [- (the Comb model: BLEND), ROUTING, MODEL, STYLE], FORMANT [X, Y, TRANSPOSE, SPREAD]; CLEAN and the
         power switch have no slot. ROUTING is the one shared parameter (`filter.routing`) of both filters. */
 #define SB_FLT_C(ID, F, KEY, QG, QS) binding::Row { ID, "filter" #F "." KEY, binding::Kind::Continuous, 0, 0, 0, 0, binding::Format::Engine, nullptr, 0, QG, QS, false }
 #define SB_FLT_T(ID, F, KEY, QG, QS) binding::Row { ID, "filter" #F "." KEY, binding::Kind::Toggle, 0, 0, 0, 0, binding::Format::Engine, nullptr, 0, QG, QS, false }
 #define SB_FLT_H(ID, F, KEY, QG, QS) binding::Row { ID, "filter" #F "." KEY, binding::Kind::Choice, 0, 0, 0, 0, binding::Format::ChoiceName, nullptr, 0, QG, QS, false }
 #define SB_FILTER(F) \
     SB_FLT_T (kPower, F, "on", -1, -1), SB_FLT_C (kCutoff, F, "cutoff", 0, 0), SB_FLT_C (kResonance, F, "resonance", 0, 1), SB_FLT_C (kDrive, F, "drive", 0, 2), SB_FLT_C (kMix, F, "mix", 0, 3), \
-    SB_FLT_C (kKeytrack, F, "keytrack", 1, 0), SB_FLT_T (kEnv1, F, "env1", 1, 1), SB_FLT_C (kVar, F, "var", 1, 2), SB_FLT_C (kCombOffset, F, "comb_offset", 1, 3), SB_FLT_C (kBlend, F, "blend", 2, 0), \
+    SB_FLT_C (kKeytrack, F, "keytrack", 1, 0), SB_FLT_T (kEnv1, F, "env1", 1, 1), SB_FLT_C (kVar, F, "var", 1, 2), SB_FLT_C (kCombOffset, F, "comb_offset", 1, 3), SB_FLT_C (kBlend, F, "blend", 1, 3), \
     binding::Row { kRouting, "filter.routing", binding::Kind::Choice, 0, 0, 0, 0, binding::Format::ChoiceName, nullptr, 0, 2, 1, false }, \
     SB_FLT_C (kFormantX, F, "formant.x", 3, 0), SB_FLT_C (kFormantY, F, "formant.y", 3, 1), SB_FLT_C (kFormantTrans, F, "formant.transpose", 3, 2), SB_FLT_C (kFormantRes, F, "formant.resonance", 1, 2), \
     SB_FLT_C (kFormantSpread, F, "formant.spread", 3, 3), SB_FLT_T (kClean, F, "clean_mode", -1, -1), SB_FLT_H (kModel, F, "model", 2, 2), SB_FLT_H (kStyle, F, "style", 2, 3)
@@ -99,10 +100,10 @@ public:
 #undef SB_FLT_T
 #undef SB_FLT_C
     static constexpr int kGroups = 4;   // MAIN, TRACK, OUT, FORMANT
-    /** The Q banks as slot numbers (add kRowsPerFilter * (filter - 1) for the row index); the TRACK bank swaps VAR for the formant RESONANCE with the Formant model and has COMB with the Comb model only (qMember). */
+    /** The Q banks as slot numbers (add kRowsPerFilter * (filter - 1) for the row index); the Formant model swaps VAR of TRACK for the formant RESONANCE, the Comb model puts COMB in the fourth place of TRACK and BLEND in the first place of OUT (qMember: the table holds the other models). */
     static constexpr binding::QTable<kGroups> kQ { { { nativeui::FilterCutoff, nativeui::FilterResonance, nativeui::FilterDrive, nativeui::FilterMix },
-                                                  { nativeui::FilterKeytrack, nativeui::FilterEnv1, nativeui::FilterVar, nativeui::FilterCombOffset },
-                                                  { nativeui::FilterBlend, nativeui::FilterRouting, nativeui::FilterModel, nativeui::FilterStyle },
+                                                  { nativeui::FilterKeytrack, nativeui::FilterEnv1, nativeui::FilterVar, nativeui::FilterBlend },
+                                                  { -1, nativeui::FilterRouting, nativeui::FilterModel, nativeui::FilterStyle },
                                                   { nativeui::FilterFormantX, nativeui::FilterFormantY, nativeui::FilterFormantTranspose, nativeui::FilterFormantSpread } } };
     static constexpr const binding::Row& rowOf (int filter, int slot) noexcept { return kRows[(filter - 1) * kRowsPerFilter + slot]; }
     static const char* groupName (int g) noexcept { static const char* const n[kGroups] = { "MAIN", "TRACK", "OUT", "FORMANT" }; return g >= 0 && g < kGroups ? n[g] : ""; }
@@ -625,6 +626,21 @@ public:
     bool formantMode() const noexcept { return geo_.formantMode(); }
     bool combMode() const noexcept { return geo_.combMode(); }
     int activeGroup() const noexcept { return activeGroup_; }
+    /** The member of Q group g at slot k (a nativeui::FilterSlot; -1: none): the Formant model has the formant RESONANCE in place of VAR in TRACK; the Comb model has COMB in the fourth place of TRACK and BLEND in the first place of OUT. */
+    int qMember (int g, int k) const noexcept
+    {
+        int s = kQ.row (g, k);
+        if (g == 1 && k == 2 && geo_.formantMode())
+            s = nativeui::FilterFormantResonance;
+        if (geo_.combMode())
+        {
+            if (g == 1 && k == 3)
+                s = nativeui::FilterCombOffset;
+            else if (g == 2 && k == 0)
+                s = nativeui::FilterBlend;
+        }
+        return s;
+    }
     void closeOwnedList (UiStack& stack, IInstanceView& inst)
     {
         listCells_.hide (inst);
@@ -723,16 +739,6 @@ private:
     ui::Rect nativeOutReadoutRect() const noexcept
     {
         return ! curveView() ? geo_.outReadout() : ui::Rect {};
-    }
-    /** The member of Q group g at slot k (a nativeui::FilterSlot; -1: none): the TRACK bank holds the formant RESONANCE instead of VAR with the Formant model and COMB with the Comb model only. */
-    int qMember (int g, int k) const noexcept
-    {
-        int s = kQ.row (g, k);
-        if (g == 1 && k == 2 && geo_.formantMode())
-            s = nativeui::FilterFormantResonance;
-        if (g == 1 && k == 3 && ! geo_.combMode())
-            s = -1;
-        return s;
     }
     void setActiveGroup (int g) noexcept { activeGroup_ = g >= 0 && g < kGroups ? g : -1; }
 
@@ -1821,9 +1827,9 @@ private:
         display_.draw (sb, ! displayHot_, displayHot_ ? ui::FilterDisplay::Part::Ground : ui::FilterDisplay::Part::All);
         const bool formantBank = geo_.formantMode();
         const int maxG = formantBank ? kGroups : 3;
-        if (ui::QGroup::wideDevice() || activeGroup_ < 0 || activeGroup_ >= maxG || activeGroup_ == 2)   // the OUT group is frameless: its members stand in two places
+        if (ui::QGroup::wideDevice() || activeGroup_ < 0 || activeGroup_ >= maxG)
             return;
-        const ui::Rect b = geo_.block (activeGroup_);
+        const ui::Rect b = geo_.qFrame (activeGroup_);   // empty: the group holds no dial (OUT without the Comb model)
         if (b.empty())
             return;
                 ui::Pen pen (sb, true, ! powerOn_);

@@ -52,6 +52,14 @@ public:
     ui::Rect view() const noexcept { return view_; }
     ui::Rect outReadout() const noexcept { return outReadout_; }
     ui::Rect block (int i) const noexcept { return i == 0 ? main_ : i == 1 ? track_ : i == 2 ? out_ : formantBlock_; }
+    /** The rectangle of the Q frame of group i on a four-knob device: the block of MAIN, TRACK and FORMANT; OUT frames its BLEND cell (Comb model: BLEND is no TRACK member there). Without BLEND the OUT group holds no dial and has no frame. */
+    ui::Rect qFrame (int i) const noexcept
+    {
+        if (i != 2)
+            return block (i);
+        const ui::Rect b = cell_[nativeui::FilterBlend];
+        return comb_ && ! b.empty() ? ui::Rect { b.x - kBlockPad, out_.y, b.w + 2 * kBlockPad, out_.h } : ui::Rect {};
+    }
     /** What the body of NOTE and VELO is drawn in: everything below the top bar (1280 x 556 on the page). On the page of a hardware sub-tab the top bar has nothing to hold (no selector: the sub-tab names the
         state, the chain, MODEL and STYLE belong to the filter pages), so the body is the page under the strip of the three page markers (kMarkerBandH: the markers of the detector are at the top edge, no
         control may touch them). */
@@ -142,7 +150,7 @@ private:
         };
         const int noFixed[4] = { 0, 0, 0, 0 }, trackFixed[4] = { 0, togW, 0, 0 };
         const int mainSlots[4] = { FilterCutoff, FilterResonance, FilterDrive, FilterMix };
-        const int trackSlots[4] = { FilterKeytrack, FilterEnv1, formant_ ? FilterFormantResonance : FilterVar, FilterCombOffset };
+        const int trackSlots[4] = { FilterKeytrack, FilterEnv1, formant_ ? FilterFormantResonance : FilterVar, comb_ ? FilterCombOffset : FilterBlend };   // the fourth place: COMB with the Comb model, else BLEND
         fourSlots (main_, mainSlots, noFixed);
         fourSlots (track_, trackSlots, trackFixed);
         {
@@ -152,8 +160,9 @@ private:
         }
         {
             const ui::Rect in = inner (out_);
-            cell_[FilterBlend] = { in.x, in.y, unit, in.h };
-            cell_[FilterRouting] = { cell_[FilterBlend].right() + kSlotGap, in.y, listW, in.h };
+            if (comb_)   // with the Comb model COMB holds the fourth place of TRACK, BLEND stands first in OUT (its own Q frame, qFrame)
+                cell_[FilterBlend] = { in.x, in.y, unit, in.h };
+            cell_[FilterRouting] = { in.x + unit + kSlotGap, in.y, listW, in.h };
             const int rx = cell_[FilterRouting].right() + 8;
             outReadout_ = { rx, in.y + 6, std::max (0, in.right() - 6 - rx), std::max (0, in.h - 12) };
         }

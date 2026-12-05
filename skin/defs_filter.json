@@ -4039,9 +4039,10 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "822 444 100 178",
+        "bounds": "714 444 100 178",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/2/3/4/Parameter 354"
+         "RangedEnabling/2/3/4/Parameter 354",
+         "RangedEnabling/0/5/27/Parameter 344"
         ]
        }
       },
@@ -4075,9 +4076,10 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "822 444 100 178",
+        "bounds": "714 444 100 178",
         "additionalInvalidatingHandles": [
          "RangedEnabling/0/1/4/Parameter 354",
+         "RangedEnabling/0/5/27/Parameter 30",
          "IndexedEnabling/1/5/Parameter 327"
         ]
        }
@@ -4112,9 +4114,236 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
+        "bounds": "714 444 100 178",
+        "additionalInvalidatingHandles": [
+         "RangedEnabling/0/1/4/Parameter 354",
+         "RangedEnabling/0/5/27/Parameter 45",
+         "IndexedEnabling/2/5/Parameter 327"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Filter Native Blend 7",
+        "type": "filterNativeDial_top_bi_on_100x178",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 337"
+         },
+         {
+          "key": "Caption",
+          "value": "WithName[BLEND]/Parameter 337"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "714 444 100 178",
+        "additionalInvalidatingHandles": [
+         "RangedEnabling/2/3/4/Parameter 354",
+         "RangedEnabling/7/26/27/Parameter 344"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Filter Native Blend 7 F1 off",
+        "type": "filterNativeDial_top_bi_off_100x178",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 35"
+         },
+         {
+          "key": "Caption",
+          "value": "WithName[BLEND]/Parameter 35"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "714 444 100 178",
+        "additionalInvalidatingHandles": [
+         "RangedEnabling/0/1/4/Parameter 354",
+         "RangedEnabling/7/26/27/Parameter 30",
+         "IndexedEnabling/1/5/Parameter 327"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Filter Native Blend 7 F2 off",
+        "type": "filterNativeDial_top_bi_off_100x178",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 50"
+         },
+         {
+          "key": "Caption",
+          "value": "WithName[BLEND]/Parameter 50"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "714 444 100 178",
+        "additionalInvalidatingHandles": [
+         "RangedEnabling/0/1/4/Parameter 354",
+         "RangedEnabling/7/26/27/Parameter 45",
+         "IndexedEnabling/2/5/Parameter 327"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Filter Native Blend 6",
+        "type": "filterNativeDial_top_bi_on_100x178",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 337"
+         },
+         {
+          "key": "Caption",
+          "value": "WithName[BLEND]/Parameter 337"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "822 444 100 178",
+        "additionalInvalidatingHandles": [
+         "RangedEnabling/2/3/4/Parameter 354",
+         "RangedEnabling/6/6/27/Parameter 344"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Filter Native Blend 6 F1 off",
+        "type": "filterNativeDial_top_bi_off_100x178",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 35"
+         },
+         {
+          "key": "Caption",
+          "value": "WithName[BLEND]/Parameter 35"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
         "bounds": "822 444 100 178",
         "additionalInvalidatingHandles": [
          "RangedEnabling/0/1/4/Parameter 354",
+         "RangedEnabling/6/6/27/Parameter 30",
+         "IndexedEnabling/1/5/Parameter 327"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Filter Native Blend 6 F2 off",
+        "type": "filterNativeDial_top_bi_off_100x178",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 50"
+         },
+         {
+          "key": "Caption",
+          "value": "WithName[BLEND]/Parameter 50"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "822 444 100 178",
+        "additionalInvalidatingHandles": [
+         "RangedEnabling/0/1/4/Parameter 354",
+         "RangedEnabling/6/6/27/Parameter 45",
          "IndexedEnabling/2/5/Parameter 327"
         ]
        }
