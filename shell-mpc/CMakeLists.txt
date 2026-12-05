@@ -244,7 +244,7 @@ if(NOT CMAKE_CROSSCOMPILING)
     target_compile_options(poll_guard_host PRIVATE -Wall -Wextra -Wpedantic)
     add_test(NAME poll_guard_host COMMAND poll_guard_host)
 
-    # The kit's display thread (kit/display_thread.h): the features in order, guarded, busy / idle, stop. Logic only, no plugin needed.
+    # The kit's display thread (kit/display_thread.h): the features in order, guarded, ready gating, stop. Logic only, no plugin needed.
     add_executable(display_thread_host tests/display_thread_host.cpp)
     target_include_directories(display_thread_host PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
     target_link_libraries(display_thread_host PRIVATE Threads::Threads)

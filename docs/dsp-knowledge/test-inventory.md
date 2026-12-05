@@ -272,7 +272,7 @@ Still not parallel / not safe
 | shell-mpc/tests/content_undo_ring_host.cpp | UNDO/REDO revisions ring of curve edits | structural | 3chk | run_content_undo_ring_test.sh via accept.sh | no | - | safe ($$ path) |
 | shell-mpc/tests/denormal_host.cpp | denormal handling in plugin | structural | 10chk | accept.sh (run_arm_denormal_check.sh --plugin "$LIB") | no | - | safe |
 | shell-mpc/tests/device_profile_host.cpp | device quality profile table, overrides, report file | structural or contract | 75chk | accept.sh:323-326 (+asan) + CMake (not EXCLUDE_FROM_ALL) | no | - | safe (setenv is in-process :251-263; /tmp/sb-device-profile-host-<pid> :248) |
-| shell-mpc/tests/display_thread_host.cpp | kit display thread ordering, guard, idle | structural | 11chk | accept.sh:304 + CMake | no | - | safe (/tmp/..-<pid>) |
+| shell-mpc/tests/display_thread_host.cpp | kit display thread ordering, guard, period | structural | 11chk | accept.sh:304 + CMake | no | - | safe (/tmp/..-<pid>) |
 | shell-mpc/tests/dump_chunks_host.cpp | tool: dumps .xpl chunks of presets (used by build-mpc.sh) | tool, not a test | 0 | used by scripts/build-mpc.sh:170 | no | - | safe (temp stage dir with timestamp :184) |
 | shell-mpc/tests/event_inbox_host.cpp | lock-free event inbox (plain + TSan) | structural (threads) | 12chk | run_event_inbox_test.sh via accept.sh | no | - | safe |
 | shell-mpc/tests/filter_style_display_host.cpp | filter style display strings through dispatcher | structural | 0 | ctest (built by `all` of a shell build) + accept.sh (CTEST_HOSTS, ctest -j4) | no | - | safe |
