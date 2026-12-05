@@ -29,7 +29,7 @@ file(CREATE_LINK "${PROJECT_SOURCE_DIR}/content/factory-samples" "${SYNTHYBOY_CO
 
 # Low and high tiers are checked on the shared render pass in core/tests/test_output_stage_presets.cpp; preset_sanity checks the medium tier here.
 add_test(NAME synthyboy_preset_sanity
-         COMMAND synthyboy_preset_render --engine own --tier medium --presets "${PROJECT_SOURCE_DIR}/content/presets" --content-dir "${SYNTHYBOY_CONTENT_STORE}" --summary-only)
+         COMMAND synthyboy_preset_render --tier medium --presets "${PROJECT_SOURCE_DIR}/content/presets" --content-dir "${SYNTHYBOY_CONTENT_STORE}" --summary-only)
 set_tests_properties(synthyboy_preset_sanity PROPERTIES LABELS slow TIMEOUT 1500)
 
 # The velocity spread gate (measured m-090): the post stage peak of velocity 127 minus velocity 64 of every factory preset is at most 14 dB, and no chord peaks above -0.55 dBFS, on both device profiles.

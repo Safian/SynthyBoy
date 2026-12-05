@@ -373,7 +373,7 @@ public:
     void requestOverlayReport() noexcept override { reportRequests.fetch_add (1); }
     std::atomic<int> reportRequests { 0 };
     std::shared_ptr<const synthyboy::StateContent> content() const override { std::lock_guard<std::mutex> g (cmu); return contentPtr; }
-    std::shared_ptr<const synthyboy::own::ContentSet> preparedOsc;
+    std::shared_ptr<const synthyboy::synth::ContentSet> preparedOsc;
     OscContentSnapshot oscContent() const override { return { content(), preparedOsc }; }
     void setContent (std::shared_ptr<const synthyboy::StateContent> c) { std::lock_guard<std::mutex> g (cmu); contentPtr = std::move (c); }
     /** The renames of the Macros page: kept, and applied to content () at once like the plugin's display thread does a moment later (the names are cleaned the same way). */

@@ -2,13 +2,13 @@
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-//   synthyboy_bench [--engine own] [--patch default|heavy|both] [--seconds N] [--block 128] [--voices K] [--preset FILE] [--preset-dir DIR] [--csv FILE] [--sr 44100] [--retrigger S] [--no-ftz]
+//   synthyboy_bench [--patch default|heavy|both] [--seconds N] [--block 128] [--voices K] [--preset FILE] [--preset-dir DIR] [--csv FILE] [--sr 44100] [--retrigger S] [--no-ftz]
 //
 // K notes are held and retriggered every S seconds (default 1). The first second is rendered but not measured. Prints,
 // for the requested configuration and then once per quality tier (the tier's quality: voices, unison, oversampling, ...), the
 // real-time factor (audio seconds / seconds spent in process()), the mean, the 99th percentile and the worst block time.
-// Patches: "default" = the table's defaults (one saw oscillator, filter 1, no effects); "heavy" = own_heavy_patch.h: 3 oscillators
-// x 7 unison with a morph and a warp, sub, noise, both filters, 4 LFOs and 7 matrix routes, the effects its tier allows (--engine own is the only engine and is accepted for old command lines). No assertions: the numbers are
+// Patches: "default" = the table's defaults (one saw oscillator, filter 1, no effects); "heavy" = heavy_patch.h: 3 oscillators
+// x 7 unison with a morph and a warp, sub, noise, both filters, 4 LFOs and 7 matrix routes, the effects its tier allows. No assertions: the numbers are
 // for looking at, on the machine they were taken on (docs/PERFORMANCE.md).
 
 #include <algorithm>
@@ -41,7 +41,7 @@
 #include "synthyboy/preset.h"
 #include "synthyboy/state.h"
 
-#include "own_heavy_patch.h"
+#include "heavy_patch.h"
 
 using namespace synthyboy;
 
@@ -157,12 +157,12 @@ struct Options
     bool ftz = true;
     float killFadeMs = -1.0f; // --kill-fade MS: tier low fade of a stolen voice in ms (-1 = the engine default)
     int morphSpread = -1; // --morph-spread 0|1: keep the morph spread across the unison voices at tier low (-1 = the engine default)
-    int unisonCap = -1; // --unison-cap N: tier low unison voices per oscillator of the own engine (0 = none, -1 = the engine default)
+    int unisonCap = -1; // --unison-cap N: tier low unison voices per oscillator of the engine (0 = none, -1 = the engine default)
     bool sections = false; // --sections: the time of a block by section (a build with SYNTHYBOY_SECTION_TIMING=ON)
     bool idle = false; // --idle: no notes at all (the cost of an empty block)
     double warmup = 1.0; // --warmup S: seconds of audio before the measured blocks (the silent rack rule needs 20 s of quiet: --idle --warmup 21 measures sleeping racks)
     std::vector<std::pair<std::string, float>> sets; // --set KEY=VALUE (repeatable): parameters set on top of the patch, e.g. --set reverb.on=1
-    uint32_t savingsOff = 0; // --no-fx-silent-skip: kOwnSavingFxSilentRack (the racks run on zeros for ever, as at tiers medium and high before the silent rack rule)
+    uint32_t savingsOff = 0; // --no-fx-silent-skip: kSavingFxSilentRack (the racks run on zeros for ever, as at tiers medium and high before the silent rack rule)
 };
 
 struct Result
@@ -217,23 +217,23 @@ Result run (const Options& o, int voicesIn, const Quality& quality, PatchKind pa
         engine->setContent (preset->content);
     }
     else if (patch == PatchKind::kHeavy)
-        bench::ownHeavyPatch (*engine);
+        bench::applyHeavyPatch (*engine);
     else if (patch == PatchKind::kHeavy4)
-        bench::ownHeavyPatch4 (*engine);
+        bench::applyHeavyPatch4 (*engine);
     else if (patch == PatchKind::kHeavy4Sub)
-        bench::ownHeavyPatch4Sub (*engine);
+        bench::applyHeavyPatch4Sub (*engine);
     else
         set (*engine, "master.polyphony", 32.0f);
     if (o.unisonCap >= 0)
-        setOwnLowTierUnisonCap (*engine, o.unisonCap);
+        setLowTierUnisonCap (*engine, o.unisonCap);
     if (o.killFadeMs >= 0.0f)
-        setOwnLowTierKillFade (*engine, o.killFadeMs * 0.001f);
+        setLowTierKillFade (*engine, o.killFadeMs * 0.001f);
     if (o.morphSpread >= 0)
-        setOwnLowTierMorphSpread (*engine, o.morphSpread != 0);
+        setLowTierMorphSpread (*engine, o.morphSpread != 0);
     for (const auto& kv : o.sets)
         set (*engine, kv.first.c_str(), kv.second);
     if (o.savingsOff != 0)
-        setOwnSavingsOff (*engine, o.savingsOff);
+        setSavingsOff (*engine, o.savingsOff);
     engine->prepare (o.sampleRate, o.block, quality);
 
     std::vector<float> left (static_cast<size_t> (o.block)), right (static_cast<size_t> (o.block));
@@ -278,7 +278,7 @@ Result run (const Options& o, int voicesIn, const Quality& quality, PatchKind pa
         }
 
         if (b == warmupBlocks && o.sections)
-            ownSectionReset();
+            sectionReset();
 #ifdef SB_BENCH_PROFILE
         Profiler::active = (o.profileFile != nullptr && b >= warmupBlocks) ? 1 : 0;
 #endif
@@ -297,12 +297,12 @@ Result run (const Options& o, int voicesIn, const Quality& quality, PatchKind pa
             bs.seconds = std::chrono::duration<double> (t1 - t0).count();
             bs.voices = engine->activeVoices();
             bs.events = !events.empty();
-            const int cnt = std::min (ownSectionCount(), 64);
+            const int cnt = std::min (sectionCount(), 64);
             for (int i = 0; i < cnt; ++i)
             {
                 double total = 0.0;
                 unsigned long long c = 0;
-                ownSectionRead (i, total, c);
+                sectionRead (i, total, c);
                 bs.ms[i] = total - lastTotals[i];
                 bs.calls[i] = c - lastCalls[i];
                 lastTotals[i] = total;
@@ -328,20 +328,20 @@ Result run (const Options& o, int voicesIn, const Quality& quality, PatchKind pa
         unsigned long long totalCalls = 0;
         double ms[64] = {};
         unsigned long long calls[64] = {};
-        const int count = std::min (ownSectionCount(), 64);
+        const int count = std::min (sectionCount(), 64);
         for (int i = 0; i < count; ++i)
         {
-            ownSectionRead (i, ms[i], calls[i]);
+            sectionRead (i, ms[i], calls[i]);
             total += ms[i];
             totalCalls += calls[i];
         }
-        const double clockNs = ownSectionClockCostNs();
+        const double clockNs = sectionClockCostNs();
         std::printf ("    sections (exclusive time, %.0f blocks; one scope costs about %.0f ns, %.1f scopes per block = %.4f ms per block of the total)\n", blocks, clockNs,
                      static_cast<double> (totalCalls) / blocks, clockNs * 1.0e-6 * static_cast<double> (totalCalls) / blocks);
         std::printf ("    %-52s %12s %8s %12s\n", "section", "ms / block", "share", "calls / blk");
         for (int i = 0; i < count; ++i)
             if (calls[i] > 0)
-                std::printf ("    %-52s %12.4f %7.1f%% %12.1f\n", ownSectionName (i), ms[i] / blocks, total > 0.0 ? 100.0 * ms[i] / total : 0.0, static_cast<double> (calls[i]) / blocks);
+                std::printf ("    %-52s %12.4f %7.1f%% %12.1f\n", sectionName (i), ms[i] / blocks, total > 0.0 ? 100.0 * ms[i] / total : 0.0, static_cast<double> (calls[i]) / blocks);
         std::printf ("    %-52s %12.4f %7.1f%%\n", "sum of the sections", total / blocks, 100.0);
 
         // the slowest 1 % of the blocks (the blocks at and above the 99th percentile of the block time), the same table
@@ -384,7 +384,7 @@ Result run (const Options& o, int voicesIn, const Quality& quality, PatchKind pa
             std::printf ("    %-52s %12s %8s %12s\n", "section", "ms / block", "share", "calls / blk");
             for (int i = 0; i < count; ++i)
                 if (worstMs[i] > 0.0)
-                    std::printf ("    %-52s %12.4f %7.1f%% %12.1f\n", ownSectionName (i), worstMs[i] / nw, worstTotal > 0.0 ? 100.0 * worstMs[i] / worstTotal : 0.0, worstCalls[i] / nw);
+                    std::printf ("    %-52s %12.4f %7.1f%% %12.1f\n", sectionName (i), worstMs[i] / nw, worstTotal > 0.0 ? 100.0 * worstMs[i] / worstTotal : 0.0, worstCalls[i] / nw);
         }
     }
 
@@ -410,7 +410,7 @@ void print (const char* label, const Options& o, int voices, const Result& r)
 
 [[noreturn]] void usage (const char* message)
 {
-    std::fprintf (stderr, "%s\nusage: synthyboy_bench [--engine own] [--patch default|heavy|heavy4|heavy4sub|both] [--seconds N] [--block 128] [--voices K] [--sr 44100] [--retrigger S] [--profile FILE] [--ftz] [--no-ftz] [--idle] [--warmup S] [--set KEY=VALUE]... [--no-fx-silent-skip] [--sections] [--unison-cap N] [--morph-spread 0|1] [--kill-fade MS] [--tier requested|low|medium|high|all]\n", message);
+    std::fprintf (stderr, "%s\nusage: synthyboy_bench [--patch default|heavy|heavy4|heavy4sub|both] [--seconds N] [--block 128] [--voices K] [--sr 44100] [--retrigger S] [--profile FILE] [--ftz] [--no-ftz] [--idle] [--warmup S] [--set KEY=VALUE]... [--no-fx-silent-skip] [--sections] [--unison-cap N] [--morph-spread 0|1] [--kill-fade MS] [--tier requested|low|medium|high|all]\n", message);
     std::exit (2);
 }
 } // namespace
@@ -422,12 +422,7 @@ int main (int argc, char** argv)
     {
         const std::string a = argv[i];
         auto next = [&] () -> const char* { if (i + 1 >= argc) usage ("missing value"); return argv[++i]; };
-        if (a == "--engine")
-        {
-            const std::string v = next();
-            if (v != "own") usage ("unknown engine (the own engine is the only one)");
-        }
-        else if (a == "--patch")
+        if (a == "--patch")
         {
             const std::string v = next();
             o.defaultPatch = o.heavyPatch = o.heavy4Patch = o.heavy4SubPatch = false;
@@ -458,7 +453,7 @@ int main (int argc, char** argv)
             if (eq == std::string::npos || eq == 0) usage ("--set needs KEY=VALUE");
             o.sets.emplace_back (kv.substr (0, eq), static_cast<float> (std::atof (kv.c_str() + eq + 1)));
         }
-        else if (a == "--no-fx-silent-skip") o.savingsOff |= kOwnSavingFxSilentRack;
+        else if (a == "--no-fx-silent-skip") o.savingsOff |= kSavingFxSilentRack;
         else if (a == "--sections")  o.sections = true;
         else if (a == "--unison-cap") o.unisonCap = std::atoi (next());
         else if (a == "--morph-spread") o.morphSpread = std::atoi (next());
@@ -478,12 +473,12 @@ int main (int argc, char** argv)
     if (o.profileFile != nullptr)
         std::fprintf (stderr, "bench: --profile needs Linux ARM; ignored\n");
 #endif
-    if (o.sections && !ownSectionTimingAvailable())
+    if (o.sections && !sectionTimingAvailable())
     {
         std::fprintf (stderr, "bench: --sections needs a build with -DSYNTHYBOY_SECTION_TIMING=ON\n");
         return 2;
     }
-    std::printf ("synthyboy_bench: engine %s, %.0f Hz, block %d, %.1f s per run, retrigger every %.1f s\n", "own", o.sampleRate,
+    std::printf ("synthyboy_bench: %.0f Hz, block %d, %.1f s per run, retrigger every %.1f s\n", o.sampleRate,
                  o.block, o.seconds, o.retrigger);
     if (o.presetFile != nullptr || o.presetDir != nullptr)
     {
@@ -539,9 +534,9 @@ int main (int argc, char** argv)
     }
     const struct { PatchKind kind; bool enabled; const char* header; } patchList[] = {
         { PatchKind::kDefault, o.defaultPatch, "default patch (one saw oscillator, filter 12 kHz, no effects)" },
-        { PatchKind::kHeavy, o.heavyPatch, "heavy patch of the own engine (3 oscillators x 7 unison voices with morph and warp, sub, noise, 2 filters, 4 LFOs + 7 matrix routes, effects)" },
-        { PatchKind::kHeavy4, o.heavy4Patch, "heavy4 patch of the own engine (4 oscillators x 7 unison voices with morph and warp, sub off, noise, 2 filters, 4 LFOs + 7 matrix routes, effects)" },
-        { PatchKind::kHeavy4Sub, o.heavy4SubPatch, "heavy4sub patch of the own engine (3 oscillators x 7 unison + osc4 as Sub, sub off, noise, 2 filters, 4 LFOs + 7 matrix routes, effects)" },
+        { PatchKind::kHeavy, o.heavyPatch, "heavy patch of the engine (3 oscillators x 7 unison voices with morph and warp, sub, noise, 2 filters, 4 LFOs + 7 matrix routes, effects)" },
+        { PatchKind::kHeavy4, o.heavy4Patch, "heavy4 patch of the engine (4 oscillators x 7 unison voices with morph and warp, sub off, noise, 2 filters, 4 LFOs + 7 matrix routes, effects)" },
+        { PatchKind::kHeavy4Sub, o.heavy4SubPatch, "heavy4sub patch of the engine (3 oscillators x 7 unison + osc4 as Sub, sub off, noise, 2 filters, 4 LFOs + 7 matrix routes, effects)" },
     };
     for (const auto& entry : patchList)
     {

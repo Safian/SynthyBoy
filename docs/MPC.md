@@ -10,7 +10,7 @@ The exact command line is `scripts/build-mpc.sh [--arch arm32|arm64|all] [--out 
 
 1. For each architecture it runs a `docker run` container (running `scripts/mpc-container-build.sh`) mounting the source tree read-only, the build tree of that architecture (`<build-dir>/arm32`, `<build-dir>/arm64`), the output directory, and the SDK.
 2. Inside the container it installs missing packages (the cross compiler, the matching `binutils`, `cmake`, `file`, `git`, `ninja` or `make`).
-3. It runs `cmake` with the toolchain file `cmake/toolchains/armv7-linux-gnueabihf.cmake` (`-march=armv7-a -mfpu=neon -mfloat-abi=hard`) or `cmake/toolchains/aarch64-linux-gnu.cmake` (`-march=armv8-a`), with `-DSYNTHYBOY_BUILD_TESTS=OFF`, `-DSYNTHYBOY_BUILD_MPC_SHELL=ON`. The package is the own engine.
+3. It runs `cmake` with the toolchain file `cmake/toolchains/armv7-linux-gnueabihf.cmake` (`-march=armv7-a -mfpu=neon -mfloat-abi=hard`) or `cmake/toolchains/aarch64-linux-gnu.cmake` (`-march=armv8-a`), with `-DSYNTHYBOY_BUILD_TESTS=OFF`, `-DSYNTHYBOY_BUILD_MPC_SHELL=ON`. The package is the engine.
 4. It builds the `synthyboy_mpc` target.
 5. It checks, with the same checks for both architectures, that the `.so` is an ELF file of the right class and machine (`file`; for arm32 also `readelf -A`: hard-float), that it needs only `libc`, `libm`, `libdl`, `libpthread`, and the dynamic loader (`ld-linux-armhf` / `ld-linux-aarch64`), that it references no GLIBC symbol version above 2.39 (the glibc of the MPC OS 3 firmware; Debian 12 has 2.36) and no dynamic `libstdc++`, and that `VSTPluginMain` is the only exported symbol (using `nm -D`).
 6. It produces a stripped copy (`synthyboy_mpc.stripped.so`) for the package, checks it again (same checks, and the exports after strip); the unstripped module stays in the build tree for profiling.
@@ -23,7 +23,7 @@ The exact command line is `scripts/build-mpc.sh [--arch arm32|arm64|all] [--out 
 
 The MPC XL has four Cortex-A55 and four Cortex-A76 cores and runs only the 64-bit loader (`/lib/ld-linux-aarch64.so.1`, libstdc++ 6.0.32). The arm64 module is built with the Debian 12 `g++-aarch64-linux-gnu` (glibc 2.36, below the 2.39 limit of the SDK validator), `-march=armv8-a` (no newer architecture level, no `-mcpu=native`, so it runs on the A55 and the A76 cores), `-static-libstdc++ -static-libgcc` and hidden visibility, the same link options as the arm32 module. `scripts/build-mpc.sh --arch arm64` builds only this one (the folder then has `file64` only).
 
-The NEON loops of the own engine (`core/engine-own/dsp/simd.h`, `SB_NEON`) are compiled on arm64 Linux as well as on arm32 (not on Apple's arm64: macOS and iOS keep the scalar code). Like on arm32 the translation units that use them are compiled with `fp-contract=off`, so the NEON code and the scalar code (`-DSB_NO_NEON`) give the same samples to the last bit: all 112 factory presets rendered at tier low with `synthyboy_preset_render` gave identical WAV files with NEON and with `SB_NO_NEON` on AArch64, and so the arm64 module sounds like the arm32 one. (The arm64 scalar code that was used before, with the compiler's fused multiply-add, differs from both in the last bits.)
+The NEON loops of the engine (`core/engine/dsp/simd.h`, `SB_NEON`) are compiled on arm64 Linux as well as on arm32 (not on Apple's arm64: macOS and iOS keep the scalar code). Like on arm32 the translation units that use them are compiled with `fp-contract=off`, so the NEON code and the scalar code (`-DSB_NO_NEON`) give the same samples to the last bit: all 112 factory presets rendered at tier low with `synthyboy_preset_render` gave identical WAV files with NEON and with `SB_NO_NEON` on AArch64, and so the arm64 module sounds like the arm32 one. (The arm64 scalar code that was used before, with the compiler's fused multiply-add, differs from both in the last bits.)
 
 `--bench` also builds `synthyboy_bench` and `synthyboy_noteon_bench` with the same toolchain (a separate CMake tree `<build-dir>/<arch>-bench` with `-DSYNTHYBOY_BUILD_TESTS=ON`, libstdc++ linked statically) and puts them into `<out>/bench-arm32/` and `<out>/bench-arm64/`, outside the plugin folder; see Benchmark switches for what they do on the device.
 
@@ -93,15 +93,15 @@ Verified on the **MPC Key 61** (`armv7`, MPC OS 3.10.1+) and **MPC XL** (`aarch6
 - **Warps**: warped wavetable oscillators run 2x oversampled with a 32-tap Kaiser decimator instead of 4x with a two-stage decimator (`warp=2x`).
 - **Unison decimation**: the unison voices of a warped oscillator share their decimator like at the other tiers; the output differs from per-voice decimators by rounding only (at most 3.6e-7, `m-109`).
 - **Spectral morph**: morph cycles rebuild at half rate (`morph=half`, every 512 samples) from a half-size transform, reading one cycle in the second half of the period.
-- **tanh**: fast approximation (`core/engine-own/dsp/fastmath.h`, `math=fast`).
-- **sin and cos**: fast table/polynomial approximations (`core/engine-own/dsp/fastmath.h`, `math=fast`).
-- **Moving filters**, **wavetable-synth filters**, and **Economy modulators**: control-rate decimation (`control=economy`) and faster filter paths (`core/engine-own/voice/filter_unit.h`).
-- **Chorus and phaser**: reduced per-sample LFO refresh rate (`fast` mode in `core/engine-own/fx/fx_effects.h`).
+- **tanh**: fast approximation (`core/engine/dsp/fastmath.h`, `math=fast`).
+- **sin and cos**: fast table/polynomial approximations (`core/engine/dsp/fastmath.h`, `math=fast`).
+- **Moving filters**, **wavetable-synth filters**, and **Economy modulators**: control-rate decimation (`control=economy`) and faster filter paths (`core/engine/voice/filter_unit.h`).
+- **Chorus and phaser**: reduced per-sample LFO refresh rate (`fast` mode in `core/engine/fx/fx_effects.h`).
 - **Noise**: cheaper noise/band interpolation at `low`.
-- **Stolen voices** and **Events**: stolen voices fade smoothly; control events quantize to the decimated grid (`core/engine-own/voice/voice.cpp`).
-- **Bypassed effects**: all 16 effects are enabled under the chain-order FX CPU budget documented in `docs/QUALITY.md` (`reverb.force_enable` exempts Reverb), with loudness makeup applied whenever an effect is bypassed by `fxMask` or the budget (`core/engine-own/fx/fx_budget.cpp`).
+- **Stolen voices** and **Events**: stolen voices fade smoothly; control events quantize to the decimated grid (`core/engine/voice/voice.cpp`).
+- **Bypassed effects**: all 16 effects are enabled under the chain-order FX CPU budget documented in `docs/QUALITY.md` (`reverb.force_enable` exempts Reverb), with loudness makeup applied whenever an effect is bypassed by `fxMask` or the budget (`core/engine/fx/fx_budget.cpp`).
 
-Not a difference between the tiers any more (2026-12-04): effect racks on silence. At every tier a rack whose input is silent and whose tail has faded below the silence threshold goes to sleep after the tail hold and is not processed until sound reaches it again (`core/engine-own/fx/fx_chain.cpp`, `docs/dsp-knowledge/measurement.md`); the engine reports the sleeping racks to the display (`LiveValues::fxAsleep`).
+Not a difference between the tiers any more (2026-12-04): effect racks on silence. At every tier a rack whose input is silent and whose tail has faded below the silence threshold goes to sleep after the tail hold and is not processed until sound reaches it again (`core/engine/fx/fx_chain.cpp`, `docs/dsp-knowledge/measurement.md`); the engine reports the sleeping racks to the display (`LiveValues::fxAsleep`).
 
 ## Quality profile per device
 

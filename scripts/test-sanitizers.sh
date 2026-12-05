@@ -4,8 +4,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
 # Builds the core tests under a sanitizer and runs the ones that only mean something there (docs/dsp-knowledge/testing.md, "Sanitizers").
-#   asan   AddressSanitizer + UndefinedBehaviorSanitizer (build dir build-asan): default tests  threads | fuzz_smoke | own_fx_worker_race
-#   tsan   ThreadSanitizer (build dir build-tsan): default tests  threads | own_fx_worker_race  (the two thread tests; --regex changes the selection)
+#   asan   AddressSanitizer + UndefinedBehaviorSanitizer (build dir build-asan): default tests  threads | fuzz_smoke | fx_worker_race
+#   tsan   ThreadSanitizer (build dir build-tsan): default tests  threads | fx_worker_race  (the two thread tests; --regex changes the selection)
 #   all    both, asan first (the default)
 # Only the selected test targets are built (the library and what they link), not the whole tree. Heavy: it goes through the build slot of the
 # machine (.hw-local/tools/buildslot.sh) when that file exists next to the repository's group, otherwise it runs directly.
@@ -65,9 +65,9 @@ one() {
 
 rc=0
 if [ "$mode" = asan ] || [ "$mode" = all ]; then
-    one asan "-fsanitize=address,undefined -fno-sanitize-recover=all" "threads|fuzz_smoke|own_fx_worker_race" build-asan || rc=1
+    one asan "-fsanitize=address,undefined -fno-sanitize-recover=all" "threads|fuzz_smoke|fx_worker_race" build-asan || rc=1
 fi
 if [ "$mode" = tsan ] || [ "$mode" = all ]; then
-    one tsan "-fsanitize=thread" "threads|own_fx_worker_race" build-tsan || rc=1
+    one tsan "-fsanitize=thread" "threads|fx_worker_race" build-tsan || rc=1
 fi
 exit "$rc"

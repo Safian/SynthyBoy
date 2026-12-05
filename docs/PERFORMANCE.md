@@ -34,7 +34,7 @@ for two patches. Nothing is asserted.
 ```sh
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build
-build/bench/synthyboy_bench --engine own   --seconds 10          # both patches (--patch default | heavy | both)
+build/bench/synthyboy_bench --seconds 10          # both patches (--patch default | heavy | both)
 ```
 
 The desktop defaults are 44.1 kHz, 128 frames per block and flush-to-zero on supported architectures.
@@ -49,5 +49,5 @@ The options of `bench/tier_bench.cpp` are listed by `--help` and the CSV columns
 - **A/B comparison**: `A B B A ...`, every pass a fresh process, K = 10 pairs, the ratios' order-statistic interval [rho(2), rho(9)] covers 97.9 %. With min-gain g (0.01 or the noise floor): `GAIN` when rho(9) < 1 - g, `REGRESSION` when rho(2) > 1 + g, otherwise `NO-CHANGE-PROVEN`. A gain is claimed only when both the milliseconds and the PMU cycles show it. The rules for what a number is worth are in [Measurement rules](dsp-knowledge/measurement.md).
 - **Hardware counters** (`--pmu compute|cache`): valid when `pmu_scaling == 1.000` (no multiplexing); the read overhead (median block with and without `--pmu`) must stay within one point. If block time drifts between days but `cycles_mean` does not, the cause is the CPU clock; if both drift, memory layout or caching changed.
 - **Regression gate**: a 3-pass run against a 5-pass baseline fails when p99 or median rise above `base * (1 + max(0.03, 2 * spread)) + 0.5` points, the max block above `base * (1 + max(0.10, 2 * spread)) + 2.0` points, blocks over 100 % above `base * 1.2 + 2`, `rss_kb` above `base * 1.05`, any major fault, or any new minor fault after warm-up.
-- **Loads**: `worst` (3 oscillators x 16 unison, morph, warp, 9 effects), `heavy` (`bench/own_heavy_patch.h`), `basic` (the table default: one saw oscillator, one digital filter, 32 voices), `dist:<type>`, `warp:<type>:<amount>`, or a factory preset by name or path; `SET12` is the 12-load suite (synthetic extremes plus factory presets of pads, basses, leads and vocal sounds), `SET6` the quick one. `--modules` measures every module's cost as `median(case) - median(basic)`.
+- **Loads**: `worst` (3 oscillators x 16 unison, morph, warp, 9 effects), `heavy` (`bench/heavy_patch.h`), `basic` (the table default: one saw oscillator, one digital filter, 32 voices), `dist:<type>`, `warp:<type>:<amount>`, or a factory preset by name or path; `SET12` is the 12-load suite (synthetic extremes plus factory presets of pads, basses, leads and vocal sounds), `SET6` the quick one. `--modules` measures every module's cost as `median(case) - median(basic)`.
 - **Key 61 note-on comparison**: `.hw-local/mpc-perf/noteon-burst/run-noteon-burst.sh LABEL BASELINE_BINARY CANDIDATE_BINARY` stages the content once, holds one device lock and runs baseline, candidate, baseline.

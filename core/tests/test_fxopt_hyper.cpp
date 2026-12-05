@@ -1,4 +1,4 @@
-// SynthyBoy - own engine tests: Hyper / Dimension keeps one delay buffer (memory bound).
+// SynthyBoy - engine tests: Hyper / Dimension keeps one delay buffer (memory bound).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include <cstdio>

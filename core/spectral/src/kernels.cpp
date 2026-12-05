@@ -12,7 +12,7 @@
 
 #if SB_SPECTRAL_NEON
  #include <arm_neon.h>
- #include "../../engine-own/dsp/neon_cmp.h"   // the float compares of the vector forms as integer compares of the bit patterns (a float compare is scalar code per lane on 32 bit ARM)
+ #include "../../engine/dsp/neon_cmp.h"   // the float compares of the vector forms as integer compares of the bit patterns (a float compare is scalar code per lane on 32 bit ARM)
 #endif
 
 // The scalar and the vector forms must compute the same bits: no fused multiply-add in either, on any compiler / CPU (AArch64 always has it and GCC / clang contract by default).

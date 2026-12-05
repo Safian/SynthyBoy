@@ -78,7 +78,7 @@ SynthyBoy provides a 64-slot modulation matrix with 57 modulation sources ([core
 | Source ID | Modulation Source Name | Type | Receives Data from MPC Pads? | Notes / Destination Behavior |
 |---|---|---|---|---|
 | **23** | `velocity` (Velocity) | Unipolar (`0..1`) | **YES** | Initial strike velocity per voice. Scaled by `master.velocity_track` (Master VOICES block: `VEL TRACK`). |
-| **38** | `poly_aftertouch` (Poly Aftertouch) | Unipolar (`0..1`) | **YES** | Per-pad, per-voice continuous aftertouch stream (`0xA0`, values 0.0 to 1.0). Evaluated per voice in real time (`core/engine-own/voice/voice.cpp:645`). |
+| **38** | `poly_aftertouch` (Poly Aftertouch) | Unipolar (`0..1`) | **YES** | Per-pad, per-voice continuous aftertouch stream (`0xA0`, values 0.0 to 1.0). Evaluated per voice in real time (`core/engine/voice/voice.cpp:645`). |
 | **25** | `aftertouch` (Aftertouch) | Unipolar (`0..1`) | **NO (Pads)** | Global Channel Pressure (`0xD0`). Received from keyboard keybeds (such as MPC Key 61), but not from MPC pads. |
 | **36** | `slide` (Slide / MPE Y) | Unipolar (`0..1`) | **NO** | Driven by MIDI CC 74 or MPE Y. Does not receive pad Y-axis position. |
 | **56** | `expression_x` (Expression X) | Bipolar (`-1..+1`) | **NO** | Driven by MPE note expression (Pan/X). Does not receive pad X-axis position. |
@@ -166,8 +166,8 @@ For quick jamming without editing the modulation matrix, SynthyBoy includes a bu
   - **PAD %:** Amount knob (parameter index 2642, `Pad Pressure Amount`, range 0 to 100%). Default is **35%** (providing approximately one octave of cutoff opening at full pressure).
 - **Target:** Modulates the cutoff of **Filter 1 ONLY** (not Filter 2, oscillators, or effects).
 - **Depth:** Up to +36 semitones of cutoff offset at 100% amount and maximum pressure.
-- **Smoothing:** Pressure values are smoothed using a one-pole low-pass filter with a 12 ms time constant (`core/engine-own/voice/voice.cpp:704`) to eliminate stepping and zipper noise.
-- **Automatic De-duplication:** If a preset's modulation matrix already contains an explicit route from `Poly Aftertouch` to `Filter 1 Cutoff` (such as factory lead presets), the global layer automatically suppresses itself for that voice (`core/engine-own/voice/voice.cpp:706`). This guarantees that presets designed with custom filter pressure curves do not suffer from doubled modulation or runaway brightness.
+- **Smoothing:** Pressure values are smoothed using a one-pole low-pass filter with a 12 ms time constant (`core/engine/voice/voice.cpp:704`) to eliminate stepping and zipper noise.
+- **Automatic De-duplication:** If a preset's modulation matrix already contains an explicit route from `Poly Aftertouch` to `Filter 1 Cutoff` (such as factory lead presets), the global layer automatically suppresses itself for that voice (`core/engine/voice/voice.cpp:706`). This guarantees that presets designed with custom filter pressure curves do not suffer from doubled modulation or runaway brightness.
 - **State storage:** Saved in the project chunk tail (`mpcPadPressure` and `mpcPadPressureAmount`), independent of preset data.
 
 ---

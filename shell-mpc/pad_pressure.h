@@ -2,8 +2,8 @@
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// The MPC pad sends polyphonic aftertouch (0xA0, per note). The own engine turns it into a cutoff offset of Filter 1 per voice
-// (synthyboy::setOwnPadPressureToCutoff, depth 0 .. 1 of 36 semitones). Two plugin parameters after the display parameters switch it and set the depth:
+// The MPC pad sends polyphonic aftertouch (0xA0, per note). The engine turns it into a cutoff offset of Filter 1 per voice
+// (synthyboy::setPadPressureToCutoff, depth 0 .. 1 of 36 semitones). Two plugin parameters after the display parameters switch it and set the depth:
 //   "Pad Pressure"         0 / 1 (display "Off" / "On"), default on
 //   "Pad Pressure Amount"  0 .. 100 % (normalised value = percent / 100), default 35 % (about one octave of cutoff at full pressure)
 // They are not part of a preset or of the engine's state: they are the player's setting for the pads. They are saved in the chunk as two members at the END of the

@@ -17,8 +17,8 @@
 #include <vector>
 
 #include "alloc_hook.h"
-#include "../engine-own/fx/fx_module.h"
-#include "../engine-own/osc/content_set.h"
+#include "../engine/fx/fx_module.h"
+#include "../engine/osc/content_set.h"
 #include "synthyboy/content_state.h"
 #include "synthyboy/content_store.h"
 #include "synthyboy/params.h"
@@ -362,7 +362,7 @@ int fillFxWorkerQueue()
     g_releaseBarrier.store (false);
     g_barrierDone.store (0);
     int submitted = 0;
-    while (own::FxWorker::instance().submit (&waitOnBarrier, nullptr))
+    while (synth::FxWorker::instance().submit (&waitOnBarrier, nullptr))
         ++submitted;
     return submitted;
 }
@@ -403,7 +403,7 @@ TEST (convolve_failed_submit_frees_nothing_on_the_audio_thread)
         MemoryContentStore store;
         store.add ("rt", "ir1.wav", testWav (512, false));
         store.add ("rt", "ir2.wav", testWav (1024, true));
-        auto engine = createOwnEngine();
+        auto engine = createSynthEngine();
         Quality q = qualityForTier (tier);
         q.realtime = true;
         engine->prepare (48000.0, 128, q);
@@ -438,22 +438,22 @@ TEST (convolve_failed_submit_frees_nothing_on_the_audio_thread)
 
 TEST (convolve_retries_the_same_impulse_after_queue_refusal_and_reprepare)
 {
-    auto convolve = own::makeFxModule (12);
+    auto convolve = synth::makeFxModule (12);
     convolve->prepare (48000.0);
     std::vector<float> base (paramCount());
     for (size_t i = 0; i < paramCount(); ++i)
         base[i] = paramTable()[i].def;
-    base[static_cast<size_t> (own::fxModuleKeyIndex ("convolve.ir"))] = 1.0f;
-    base[static_cast<size_t> (own::fxModuleKeyIndex ("convolve.mix"))] = 100.0f;
-    base[static_cast<size_t> (own::fxModuleKeyIndex ("convolve.size"))] = 50.0f;
+    base[static_cast<size_t> (synth::fxModuleKeyIndex ("convolve.ir"))] = 1.0f;
+    base[static_cast<size_t> (synth::fxModuleKeyIndex ("convolve.mix"))] = 100.0f;
+    base[static_cast<size_t> (synth::fxModuleKeyIndex ("convolve.size"))] = 50.0f;
 
-    auto ir = std::make_shared<own::ContentSet::Impulse>();
+    auto ir = std::make_shared<synth::ContentSet::Impulse>();
     ir->frames = 512;
     ir->data.assign (1024, 0.0f);
     ir->data[2 * 128] = ir->data[2 * 128 + 1] = 1.0f;
-    own::ContentSet content;
+    synth::ContentSet content;
     content.impulse = ir;
-    own::FxFrame frame;
+    synth::FxFrame frame;
     frame.content = &content;
     frame.sampleRate = 48000.0;
     frame.realtime = true;
@@ -471,10 +471,10 @@ TEST (convolve_retries_the_same_impulse_after_queue_refusal_and_reprepare)
         float delayedPeak = 0.0f;
         for (int block = 0; block < 64; ++block)
         {
-            float l[own::kControlPeriod] = {}, r[own::kControlPeriod] = {};
+            float l[synth::kControlPeriod] = {}, r[synth::kControlPeriod] = {};
             if (block == 0)
                 l[0] = r[0] = 1.0f;
-            convolve->run (l, r, own::kControlPeriod);
+            convolve->run (l, r, synth::kControlPeriod);
             if (block > 0)
                 for (const float sample : l)
                     delayedPeak = std::max (delayedPeak, std::fabs (sample));
@@ -488,7 +488,7 @@ TEST (convolve_job_checksum_of_an_offline_render)
 {
     MemoryContentStore store;
     store.add ("rt", "ir1.wav", testWav (512, false));
-    auto engine = createOwnEngine();
+    auto engine = createSynthEngine();
     Quality q = qualityForTier (Tier::high);
     q.realtime = false;
     engine->prepare (48000.0, 128, q);
@@ -527,7 +527,7 @@ TEST (process_oversized_mono_block_neither_allocates_nor_frees)
     constexpr int kBig = 8192, kBlock = 128;
     const Event chord[3] = { sbtest::noteOn (0, 48), sbtest::noteOn (0, 55), sbtest::noteOn (0, 60) };
 
-    auto big = createOwnEngine();
+    auto big = createSynthEngine();
     big->prepare (48000.0, kBlock, qualityForTier (Tier::low));
     std::vector<float> bigOut (static_cast<size_t> (kBig), 0.0f);   // allocated before the counters are read
     const auto beforeAllocs = g_allocations.load();
@@ -540,7 +540,7 @@ TEST (process_oversized_mono_block_neither_allocates_nor_frees)
     if (! CHECK_EQ (frees, 0ul))
         std::printf ("    %lu free(s) in an oversized mono block\n", frees);
 
-    auto small = createOwnEngine();
+    auto small = createSynthEngine();
     small->prepare (48000.0, kBlock, qualityForTier (Tier::low));
     std::vector<float> smallOut (static_cast<size_t> (kBig), 0.0f);
     for (int blk = 0; blk < kBig / kBlock; ++blk)

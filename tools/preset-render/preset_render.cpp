@@ -2,12 +2,12 @@
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-//   synthyboy_preset_render --presets DIR [--engine own] [--tier low|medium|high|all] [--summary-only] [--velocity]
+//   synthyboy_preset_render --presets DIR [--tier low|medium|high|all] [--summary-only] [--velocity]
 //                           [--wav OUTDIR] [--chord-wav OUTDIR] [--float32] [--hash] [--filter SUBSTRING] [--sr 48000] [--content-dir DIR] [--scalar-content] [--hold SECONDS]
 //                           [--output-stage]
 //   --output-stage    every render goes through the output stage of the shells (core/include/synthyboy/output_stage.h: kMakeupGainDb, the look-ahead limiter on), so the WAVs and the
 //                     figures are what a shell hands to its host (delayed by the look-ahead). Default: the raw engine output, what the loudness scripts measure.
-//   --scalar-content  the own engine runs the reference code of the Sample / Granular / Spectral / Multisample oscillators (setOwnSavingsOff, kOwnSavingContentKernels): render once with and once
+//   --scalar-content  the engine runs the reference code of the Sample / Granular / Spectral / Multisample oscillators (setSavingsOff, kSavingContentKernels): render once with and once
 //                     without it to compare the two
 //   --float32         the WAVs are 32 bit float instead of 24 bit PCM (a 24 bit file cannot show a difference below half a step, 6e-8 of full scale): use it wherever two builds are compared
 //   --hash            also write <preset>.hash next to every WAV: the 64 bit hash of the float bits and the frame count (also for a render that is not finite); `diff -r` of two folders then compares every bit
@@ -102,8 +102,8 @@ std::unique_ptr<IEngine> makeEngine (const Options& o, const Quality& q, const L
     if (engine == nullptr)
         return engine;
     if (o.scalarContent)
-        setOwnSavingsOff (*engine, kOwnSavingContentKernels);
-    setOwnVoiceCountAlpha (*engine, o.voiceGainAlpha);
+        setSavingsOff (*engine, kSavingContentKernels);
+    setVoiceCountAlpha (*engine, o.voiceGainAlpha);
     engine->prepare (o.sampleRate, kBlock, q);
     // without the store a "Preset table" falls back to the saw and a "Sample" to silence: imported presets would not be rendered as they sound
     engine->setContentStore (o.contentStore);
@@ -281,7 +281,6 @@ int main (int argc, char** argv)
         const std::string a = argv[i];
         auto next = [&]() -> std::string { return i + 1 < argc ? argv[++i] : std::string(); };
         if (a == "--presets") o.presets = next();
-        else if (a == "--engine") { if (next() != "own") { std::fprintf (stderr, "the own engine is the only engine\n"); return 2; } }
         else if (a == "--tier") o.tier = next();
         else if (a == "--summary-only") o.summaryOnly = true;
         else if (a == "--velocity") o.velocity = true;
@@ -305,7 +304,7 @@ int main (int argc, char** argv)
     }
     if (o.presets.empty())
     {
-        std::fprintf (stderr, "usage: synthyboy_preset_render --presets DIR [--engine own] [--tier low|medium|high|all] [--summary-only] [--velocity] "
+        std::fprintf (stderr, "usage: synthyboy_preset_render --presets DIR [--tier low|medium|high|all] [--summary-only] [--velocity] "
                               "[--wav OUTDIR] [--chord-wav OUTDIR] [--float32] [--hash] [--filter TEXT] [--sr 48000] [--content-dir DIR] [--voice-gain-alpha A]  (the engine must be built in)\n");
         return 2;
     }
@@ -372,7 +371,7 @@ int main (int argc, char** argv)
                 }
             }
     }
-    std::printf ("preset-render: %zu presets, %zu tiers, engine own, %.0f Hz\n", presets.size(), tiers.size(),
+    std::printf ("preset-render: %zu presets, %zu tiers, %.0f Hz\n", presets.size(), tiers.size(),
                  o.sampleRate);
 
     for (const auto& t : tiers)

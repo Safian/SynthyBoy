@@ -4,7 +4,7 @@
 
 // The pair kernels below (processPairT) do, per lane, the operations of the scalar functions one by one. On AArch64 GCC would fuse a * b + c in the scalar functions
 // of this file (and not in the NEON forms), so here, where the kernels are used, nothing is fused: the two paths give the same samples, and the 64 bit build the
-// samples of the 32 bit one (whose FPU has no fused form). Same rule and same pragma as core/engine-own/dsp/simd.h. It stands BEFORE the includes: the scalar
+// samples of the 32 bit one (whose FPU has no fused form). Same rule and same pragma as core/engine/dsp/simd.h. It stands BEFORE the includes: the scalar
 // functions live in filter_dsp.h, and the pragma acts on what is defined after it.
 #if (defined(__arm__) || (defined(__aarch64__) && defined(__linux__))) && defined(__GNUC__) && !defined(__clang__)
  #pragma GCC optimize ("fp-contract=off")

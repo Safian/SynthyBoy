@@ -8,9 +8,9 @@ target_link_libraries(synthyboy_bench PRIVATE synthyboy_core)
 set_target_properties(synthyboy_bench PROPERTIES CXX_EXTENSIONS OFF)
 target_compile_options(synthyboy_bench PRIVATE -Wall -Wextra -Wpedantic)
 
-# The defaults of synthyboy_bench are those of the devices: 44.1 kHz and flush-to-zero on (the header line prints "engine own, 44100 Hz").
-add_test(NAME synthyboy_bench_defaults COMMAND synthyboy_bench --engine own --patch default --seconds 0.3)
-set_tests_properties(synthyboy_bench_defaults PROPERTIES PASS_REGULAR_EXPRESSION "own, 44100 Hz" TIMEOUT 120)
+# The defaults of synthyboy_bench are those of the devices: 44.1 kHz and flush-to-zero on (the header line prints "synthyboy_bench: 44100 Hz").
+add_test(NAME synthyboy_bench_defaults COMMAND synthyboy_bench --patch default --seconds 0.3)
+set_tests_properties(synthyboy_bench_defaults PROPERTIES PASS_REGULAR_EXPRESSION "synthyboy_bench: 44100 Hz" TIMEOUT 120)
 
 add_executable(synthyboy_noteon_bench noteon_bench.cpp)
 target_link_libraries(synthyboy_noteon_bench PRIVATE synthyboy_core)
@@ -67,14 +67,14 @@ target_compile_options(synthyboy_profile_compare PRIVATE -Wall -Wextra -Wpedanti
 # The power gain of one effect module on pink noise, the calibration of the tier level makeup (bench/fx_makeup_calibrate.cpp, the calibration tables are edited directly).
 add_executable(synthyboy_fx_makeup_calibrate fx_makeup_calibrate.cpp)
 target_link_libraries(synthyboy_fx_makeup_calibrate PRIVATE synthyboy_core Threads::Threads)
-target_include_directories(synthyboy_fx_makeup_calibrate PRIVATE "${PROJECT_SOURCE_DIR}/core/engine-own")
+target_include_directories(synthyboy_fx_makeup_calibrate PRIVATE "${PROJECT_SOURCE_DIR}/core/engine")
 set_target_properties(synthyboy_fx_makeup_calibrate PROPERTIES CXX_EXTENSIONS OFF)
 target_compile_options(synthyboy_fx_makeup_calibrate PRIVATE -Wall -Wextra -Wpedantic)
 
 # The cost of one effect object on its own: Reverb (six algorithms), Convolve (five impulse lengths), Hyper / Dimension (bench/fx_cost_bench.cpp).
 add_executable(synthyboy_fx_cost_bench fx_cost_bench.cpp)
 target_link_libraries(synthyboy_fx_cost_bench PRIVATE synthyboy_core Threads::Threads)
-target_include_directories(synthyboy_fx_cost_bench PRIVATE "${PROJECT_SOURCE_DIR}/core/engine-own")
+target_include_directories(synthyboy_fx_cost_bench PRIVATE "${PROJECT_SOURCE_DIR}/core/engine")
 set_target_properties(synthyboy_fx_cost_bench PROPERTIES CXX_EXTENSIONS OFF)
 target_compile_options(synthyboy_fx_cost_bench PRIVATE -Wall -Wextra -Wpedantic)
 add_test(NAME synthyboy_fx_cost_smoke COMMAND synthyboy_fx_cost_bench --quick --repeat 1)

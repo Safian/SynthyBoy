@@ -12,7 +12,7 @@
 #include <thread>
 #include <vector>
 
-#include "../engine-own/voice/own_content.h"
+#include "../engine/voice/voice_content.h"
 #include "synthyboy/engine.h"
 #include "test_engines.h"
 #include "test_runner.h"
@@ -129,7 +129,7 @@ int lfoSourceIndex()
     return -1;
 }
 
-bool snapshotHas (const own::OwnContent* snapshot, float value)
+bool snapshotHas (const synth::VoiceContent* snapshot, float value)
 {
     return snapshot != nullptr && snapshot->lfo[0].present && snapshot->lfo[0].fixed.points[0].y == value
         && snapshot->modCurve[0].present && snapshot->modCurve[0].table.front() == value
@@ -139,7 +139,7 @@ bool snapshotHas (const own::OwnContent* snapshot, float value)
 
 TEST (content_hub_retains_the_audio_snapshot_until_the_next_acquire)
 {
-    own::ContentHub hub;
+    synth::ContentHub hub;
     CHECK (hub.acquire().content == nullptr);
     hub.publish (constantContent (0.125f));
     const auto first = hub.acquire();
@@ -155,7 +155,7 @@ TEST (content_hub_retains_the_audio_snapshot_until_the_next_acquire)
 
 TEST (content_hub_serializes_concurrent_publishers)
 {
-    own::ContentHub hub;
+    synth::ContentHub hub;
     const auto first = constantContent (0.125f);
     const auto second = constantContent (0.875f);
     hub.publish (first);
@@ -199,7 +199,7 @@ TEST (content_hub_independent_audio_instances_follow_live_content)
     const int target = findParamIndex (cutoff->id);
     auto create = [&]
     {
-        auto engine = createOwnEngine();
+        auto engine = createSynthEngine();
         engine->prepare (48000.0, 128, qualityForTier (Tier::low));
         auto set = [&] (const char* key, float value) { engine->setParam (findParamByKey (key)->id, value); };
         set ("filter1.on", 1);

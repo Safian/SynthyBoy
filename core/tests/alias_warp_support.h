@@ -20,7 +20,7 @@ inline double segmentAverage (int type, float y0, float y1, float a, bool fast)
     for (int j = 0; j < kSteps; ++j)
     {
         const double y = static_cast<double> (y0) + (static_cast<double> (j) + 0.5) / kSteps * (static_cast<double> (y1) - static_cast<double> (y0));
-        sum += static_cast<double> (synthyboy::own::warpSample (type, static_cast<float> (y), a, 0.0f, fast));
+        sum += static_cast<double> (synthyboy::synth::warpSample (type, static_cast<float> (y), a, 0.0f, fast));
     }
     return sum / kSteps;
 }
@@ -39,7 +39,7 @@ double worstError (int type, bool fast, Kernel kernel)
     for (int i = 0; i < 2000; ++i)
     {
         const float y0 = next(), y1 = next(), a = amounts[i % 3];
-        synthyboy::own::warpadaa::State s;
+        synthyboy::synth::warpadaa::State s;
         (void) kernel (s, y0, a);
         const double got = static_cast<double> (kernel (s, y1, a));
         const double want = segmentAverage (type, y0, y1, a, fast);

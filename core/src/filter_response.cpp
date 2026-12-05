@@ -1,4 +1,4 @@
-// SynthyBoy - core: the magnitude response of filter 1 / 2 of the own engine (see filter_response.h).
+// SynthyBoy - core: the magnitude response of filter 1 / 2 of the engine (see filter_response.h).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "synthyboy/filter_response.h"
@@ -42,7 +42,7 @@ struct FilterResponse::Impl
         : sampleRate (usableRate (requested)), n (lengthFor (sampleRate)), zeros (n, 0.0f), inL (n, 0.0f), inR (n, 0.0f), outL (n, 0.0f), outR (n, 0.0f), baseL (n, 0.0f), baseR (n, 0.0f),
           re (n, 0.0f), im (n, 0.0f), irL (n, 0.0f), irR (n, 0.0f), power (n / 2 + 1, 0.0f)
     {
-        (void) own::paramIndex(); // built here, not inside the first compute ()
+        (void) synth::paramIndex(); // built here, not inside the first compute ()
         unit.prepare (sampleRate);
         inL[0] = kImpulse;
         inR[0] = kImpulse;
@@ -56,23 +56,23 @@ struct FilterResponse::Impl
     }
 
     /** Runs the filter (state reset, settings as a voice that starts with the note applies them every control period) on `in` for `count` samples. */
-    void run (const own::FilterSettings& s, const float* inLp, const float* inRp, float* oL, float* oR, size_t count) noexcept
+    void run (const synth::FilterSettings& s, const float* inLp, const float* inRp, float* oL, float* oR, size_t count) noexcept
     {
         unit.set (s);
         unit.reset();
         unit.set (s); // as a voice that starts with the note: the smoothers begin at the targets
-        for (size_t t = 0; t < count; t += static_cast<size_t> (own::kControlPeriod))
+        for (size_t t = 0; t < count; t += static_cast<size_t> (synth::kControlPeriod))
         {
             unit.set (s); // every control period, as Voice::tick does
-            unit.process (inLp + t, inRp + t, oL + t, oR + t, own::kControlPeriod, 0);
+            unit.process (inLp + t, inRp + t, oL + t, oR + t, synth::kControlPeriod, 0);
         }
     }
 
     /** The response to silence for as long as it still changes: an output offset settles within a few filter time constants, and what follows is held (this keeps
         a model with an offset at little more than the cost of one run). */
-    void runSilenceUntilSettled (const own::FilterSettings& s) noexcept
+    void runSilenceUntilSettled (const synth::FilterSettings& s) noexcept
     {
-        const size_t period = static_cast<size_t> (own::kControlPeriod);
+        const size_t period = static_cast<size_t> (synth::kControlPeriod);
         unit.set (s);
         unit.reset();
         unit.set (s);
@@ -80,7 +80,7 @@ struct FilterResponse::Impl
         for (; t < n; t += period)
         {
             unit.set (s);
-            unit.process (zeros.data() + t, zeros.data() + t, baseL.data() + t, baseR.data() + t, own::kControlPeriod, 0);
+            unit.process (zeros.data() + t, zeros.data() + t, baseL.data() + t, baseR.data() + t, synth::kControlPeriod, 0);
             if (t >= 4 * period)
             {
                 float change = 0.0f;
@@ -101,7 +101,7 @@ struct FilterResponse::Impl
     }
 
     /** The impulse response of both channels (the response to silence subtracted when the filter has an output offset), windowed, into irL / irR. */
-    void measureImpulseResponse (const own::FilterSettings& s) noexcept
+    void measureImpulseResponse (const synth::FilterSettings& s) noexcept
     {
         run (s, zeros.data(), zeros.data(), baseL.data(), baseR.data(), kProbe);
         float offset = 0.0f;
@@ -157,7 +157,7 @@ struct FilterResponse::Impl
 
     double sampleRate;
     size_t n;
-    own::FilterUnit unit;
+    synth::FilterUnit unit;
     std::vector<float> zeros, inL, inR, outL, outR, baseL, baseR, re, im, irL, irR, power, taper;
 };
 
@@ -175,7 +175,7 @@ void FilterResponse::readoutIndices (int filter, int out[2]) noexcept
     out[0] = out[1] = -1;
     if (filter < 1 || filter > 2)
         return;
-    const own::FilterIdx& fi = own::paramIndex().filter[filter - 1];
+    const synth::FilterIdx& fi = synth::paramIndex().filter[filter - 1];
     out[0] = fi.cutoff;
     out[1] = fi.resonance;
 }
@@ -189,7 +189,7 @@ bool FilterResponse::compute (const ParamValues& values, const Request& r, float
         return false;
     if ((r.cutoffHz && !(std::isfinite (*r.cutoffHz) && *r.cutoffHz > 0.0f)) || (r.resonancePercent && !std::isfinite (*r.resonancePercent)))
         return false;
-    const own::FilterIdx& fi = own::paramIndex().filter[r.filter - 1];
+    const synth::FilterIdx& fi = synth::paramIndex().filter[r.filter - 1];
     if (fi.on < 0 || fi.model < 0 || fi.style < 0 || fi.cutoff < 0 || fi.resonance < 0)
         return false;
     const float* v = values.plain;
@@ -213,8 +213,8 @@ bool FilterResponse::compute (const ParamValues& values, const Request& r, float
         const ParamInfo& info = paramTable()[static_cast<size_t> (i)];
         return std::clamp (v[i], info.min, info.max);
     };
-    own::FilterSettings s;
-    own::fillFilterSettings (s, fi, P, P, fi.cleanMode >= 0 && v[fi.cleanMode] >= 0.5f, std::clamp (r.referenceNote, 0, 127), 0.0f, false);
+    synth::FilterSettings s;
+    synth::fillFilterSettings (s, fi, P, P, fi.cleanMode >= 0 && v[fi.cleanMode] >= 0.5f, std::clamp (r.referenceNote, 0, 127), 0.0f, false);
 
     // one run of the filter gives both channels; filter pan makes them differ: the display shows the power mean of the two
     const bool stereo = s.cutoffHzR != s.cutoffHz;

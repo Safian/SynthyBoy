@@ -1,4 +1,4 @@
-# SynthyBoy - filter-response: prints the frequency response of filter 1 / 2 of a preset as CSV (frequency, dB), measured on the real filter code of the own engine.
+# SynthyBoy - filter-response: prints the frequency response of filter 1 / 2 of a preset as CSV (frequency, dB), measured on the real filter code of the engine.
 # Added by the top level CMakeLists.txt when SYNTHYBOY_BUILD_TESTS is ON.
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later

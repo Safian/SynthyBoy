@@ -1,4 +1,4 @@
-// SynthyBoy - core: waveform cycle, sample overview, magnitude spectrum and display data of the own engine's oscillators (for the oscillator displays: the MPC overlay).
+// SynthyBoy - core: waveform cycle, sample overview, magnitude spectrum and display data of the engine's oscillators (for the oscillator displays: the MPC overlay).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
@@ -38,7 +38,7 @@
 namespace synthyboy
 {
 struct StateContent;
-namespace own { struct ContentSet; }
+namespace synth { struct ContentSet; }
 class IContentStore;
 
 class OscCycle
@@ -96,7 +96,7 @@ public:
     OscCycle& operator= (const OscCycle&) = delete;
 
     /** Decodes the content (user wavetable, remap curves, samples, multisamples) with `store` (may be null). Not real time. */
-    void setPreparedContent (std::shared_ptr<const own::ContentSet> prepared);
+    void setPreparedContent (std::shared_ptr<const synth::ContentSet> prepared);
     void setContent (const StateContent& content, const IContentStore* store);
 
     /** Table indices (IEngine::setReadoutTargets order) of oscN.frame, oscN.warp.amount, oscN.warp2.amount, oscN.morph.amount; -1 for an oscillator other than 1 .. 4. */

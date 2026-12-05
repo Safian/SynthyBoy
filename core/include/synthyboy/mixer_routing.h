@@ -77,7 +77,7 @@ struct MixerRouteState
     std::array<int, 10> muteVisual {};   // 0..9: Mute visual (0..3)
 };
 
-/** Computes the read-only per-strip effective routing closure matching OwnEngine + Voice::route(). */
+/** Computes the read-only per-strip effective routing closure matching SynthEngine + Voice::route(). */
 template <typename ReadParam>
 inline MixerRouteState computeMixerRouteState (uint32_t rawSoloMask, uint32_t rawMuteMask, ReadParam&& readParam) noexcept
 {

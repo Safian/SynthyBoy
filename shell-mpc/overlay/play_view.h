@@ -37,7 +37,7 @@ namespace synthyboy_mpc { namespace overlay {
 namespace play
 {
 constexpr int kPanels = 3;
-constexpr int kOscs = 3, kEnvs = 6, kLfos = 10;                 // the instances of the own engine (LiveValues::kNumEnvs / kNumLfos, three wavetable oscillators)
+constexpr int kOscs = 3, kEnvs = 6, kLfos = 10;                 // the instances of the engine (LiveValues::kNumEnvs / kNumLfos, three wavetable oscillators)
 constexpr int kOscSelections = playosc::kInstances;            // the oscillator selector: Sub, A, B, C, Noise (play_osc.h); the picture exists for A, B, C only
 constexpr int kPanelW = 400, kPanelGap = 17;                    // 3 * 400 + 2 * 17 = 1234 px: the region of the view
 constexpr int kPlotX = 10, kPlotTop = 40, kPlotBottomMargin = 8, kPlotW = 380;

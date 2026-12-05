@@ -1,5 +1,5 @@
 # SynthyBoy - minimal 8-voice synthesizer (standalone Akai MPC plugin)
-# core/      static library synthyboy_core (engine interface, parameters, state, own engine) + tests
+# core/      static library synthyboy_core (engine interface, parameters, state, engine) + tests
 # shell-mpc/  the MPC VST2 shell
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later

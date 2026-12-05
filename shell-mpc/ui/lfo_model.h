@@ -18,7 +18,7 @@ constexpr int kMaxPoints = 128, kMinPoints = 2, kNumBuiltin = 12, kShapeCustom =
 constexpr float kMaxPower = 20.0f;
 constexpr float kEps = 1.0e-6f;
 
-/** The built-in shapes as the engine reads them (core/engine-own/env_lfo/lfo.h, lfoShape): the cycle position p 0 .. 1 -> -1 .. 1. */
+/** The built-in shapes as the engine reads them (core/engine/env_lfo/lfo.h, lfoShape): the cycle position p 0 .. 1 -> -1 .. 1. */
 inline float builtinAt (int shape, float p) noexcept
 {
     constexpr float kTwoPi = 6.28318530717958647692f, kPi = 3.14159265358979323846f;

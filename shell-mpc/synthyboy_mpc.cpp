@@ -24,8 +24,8 @@
 #include <string>
 #include <vector>
 
-#include "../core/engine-own/osc/content_set.h"
-#include "../core/engine-own/osc/wavetable_registry.h"
+#include "../core/engine/osc/content_set.h"
+#include "../core/engine/osc/wavetable_registry.h"
 #include "synthyboy/content_store.h"
 #include "host_popup_close.h"
 #include "synthyboy/engine.h"
@@ -75,7 +75,7 @@
 #include "synthyboy/readout.h"
 
 // Pad pressure to Filter 1 cutoff. Two automatable parameters "Pad Pressure" and "Pad Pressure Amount"
-// after the four LFO cursors (host_param_map.h), saved in the state chunk (pad_pressure.h). The own engine does the work (setOwnPadPressureToCutoff).
+// after the four LFO cursors (host_param_map.h), saved in the state chunk (pad_pressure.h). The engine does the work (setPadPressureToCutoff).
 #include "pad_pressure.h"
 
 // Make-up gain of the output stage in dB: synthyboy::kMakeupGainDb (core/include/synthyboy/output_stage.h, the one value of every shell) . The look-ahead peak limiter behind it is the plugin setting LIMIT (the environment variable SYNTHYBOY_MPC_OUTPUT_LIMITER forces it for tests).
@@ -1062,7 +1062,7 @@ struct PluginInstance
     struct ContentResult
     {
         synthyboy::StateContent next;
-        std::shared_ptr<const synthyboy::own::ContentSet> decoded;
+        std::shared_ptr<const synthyboy::synth::ContentSet> decoded;
         std::vector<std::string> roots;
         std::vector<std::pair<int, float>> writes;   // normalized parameter edits for the display thread
         std::string error;
@@ -1500,7 +1500,7 @@ struct PluginInstance
                     const bool ok = request.kind == 0 ? prepareWavetable (request, store, result) : prepareSample (request, store, result);
                     if (ok && ! closing.load())
                     {
-                        auto decoded = synthyboy::own::ContentSet::build (result.next, &store);
+                        auto decoded = synthyboy::synth::ContentSet::build (result.next, &store);
                         const int slot = request.osc - 1;
                         const bool valid = decoded && (request.kind == 0 ? decoded->userTable[slot] != nullptr :
                             request.kind == 1 ? decoded->sample[slot].valid : decoded->instrument[slot] != nullptr);
@@ -3725,7 +3725,7 @@ struct PluginInstance
     void updateEnginePadPressure() noexcept
     {
         if (engine)
-            synthyboy::setOwnPadPressureToCutoff (*engine, synthyboy_mpc::padPressureDepth (padPressure.load (std::memory_order_relaxed), padPressureAmount.load (std::memory_order_relaxed)));
+            synthyboy::setPadPressureToCutoff (*engine, synthyboy_mpc::padPressureDepth (padPressure.load (std::memory_order_relaxed), padPressureAmount.load (std::memory_order_relaxed)));
     }
 
     /** Index of "Pad Pressure": after the engine positions (hostmap::kEngineHeadCount). */
@@ -3768,8 +3768,8 @@ struct PluginInstance
             const std::string wtCacheDir = synthyboy_mpc::wavetableCacheDirFor (pluginFolder);
             if (! wtCacheDir.empty())
             {
-                synthyboy::own::WavetableRegistry::instance().setCacheDirectory (wtCacheDir);
-                synthyboy::own::WavetableRegistry::instance().setAsyncCacheWrites (true);   // a table that was built is written to the cache by a worker thread, never by the thread that wanted the table (a 3.1 MB write on the Key 61's flash took part of effSetProgram's 514 ms, m-120)
+                synthyboy::synth::WavetableRegistry::instance().setCacheDirectory (wtCacheDir);
+                synthyboy::synth::WavetableRegistry::instance().setAsyncCacheWrites (true);   // a table that was built is written to the cache by a worker thread, never by the thread that wanted the table (a 3.1 MB write on the Key 61's flash took part of effSetProgram's 514 ms, m-120)
             }
             // A content directory that is missing or cannot be used must not keep the plugin from loading: it then runs without a store.
             try
@@ -3856,7 +3856,7 @@ struct PluginInstance
             && ! engine->contentReadyFor (c, values.plain, synthyboy::paramCount());
     }
     /** The end of a background program load, on the job's thread: the whole audible state at once, or nothing when a newer state change came meanwhile. */
-    void finishProgramLoad (uint64_t serial, const synthyboy::ParamValues& values, const synthyboy::StateContent& loaded, uint64_t publishSeqAtCall, std::shared_ptr<const synthyboy::own::ContentSet> decoded)
+    void finishProgramLoad (uint64_t serial, const synthyboy::ParamValues& values, const synthyboy::StateContent& loaded, uint64_t publishSeqAtCall, std::shared_ptr<const synthyboy::synth::ContentSet> decoded)
     {
         std::lock_guard<std::mutex> g (contentMutex);
         if (serial != programLoadSerial.load (std::memory_order_acquire) || closing.load (std::memory_order_acquire) || ! engine)
@@ -3893,7 +3893,7 @@ struct PluginInstance
         {
             synthyboy_mpc::useNormalScheduling (0, "sb-load");
             const long long t0 = synthyboy_mpc::StartupTimes::nowNs();
-            std::shared_ptr<const synthyboy::own::ContentSet> decoded;
+            std::shared_ptr<const synthyboy::synth::ContentSet> decoded;
             try { decoded = engine->prepareStateContent (loaded, vals->plain, synthyboy::paramCount(), &store); }
             catch (...) {}
             const double builtMs = static_cast<double> (synthyboy_mpc::StartupTimes::nowNs() - t0) / 1.0e6;
@@ -8007,7 +8007,7 @@ static void pluginProcessReplacing(AEffect* e, float** /*inputs*/, float** outpu
             inst->events.push (taken);
     }
 
-    // Clamp event frames to the last frame of the block and keep monotonic order (OwnEngine::process assumes frame-sorted events)
+    // Clamp event frames to the last frame of the block and keep monotonic order (SynthEngine::process assumes frame-sorted events)
     bool sorted = true;
     for (size_t i = 0; i < inst->events.count; ++i)
     {
@@ -8076,7 +8076,7 @@ static void pluginProcessReplacing(AEffect* e, float** /*inputs*/, float** outpu
 
 namespace
 {
-/** The policy of the engine's helper threads (the effect module builder, the Convolve job thread; engine-own/dsp/helper_thread.h): a normal scheduling class, nice 0, and the cores the overlay
+/** The policy of the engine's helper threads (the effect module builder, the Convolve job thread; engine/dsp/helper_thread.h): a normal scheduling class, nice 0, and the cores the overlay
     thread uses (not the isolated cores and not the cores the audio threads are pinned to, overlay/discovery.h planCpus), instead of what they inherit from the thread that happened to
     create them (the host's loader, a thread of any policy). Runs on the helper thread, once at its start; best effort, never throws. */
 void engineHelperThreadPolicy (const char* name) noexcept

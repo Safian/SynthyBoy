@@ -4,7 +4,7 @@
 //
 //   synthyboy_noteon_bench [--reps N] [--steady B] [--patch default|heavy] [--unison-cap N] [--sr 44100] [--block 128]
 //
-// Own engine, tier low, realtime = true. For chords of 1, 2, 4, 6, 8 simultaneous note-ons: a chord is struck at the start of a
+// Engine, tier low, realtime = true. For chords of 1, 2, 4, 6, 8 simultaneous note-ons: a chord is struck at the start of a
 // block, held for B steady blocks, released (AllNotesOff) and rendered until the voices are gone; repeated N times. Prints the mean and
 // worst time of the note-on block, the mean time of the steady blocks that follow (the first two blocks after the strike are skipped)
 // and the ratio (note-on block - an idle block) / (steady block / voices): the note-on cost in steady voice-blocks per note-on.
@@ -20,7 +20,7 @@
 
 #include "synthyboy/engine.h"
 
-#include "own_heavy_patch.h"
+#include "heavy_patch.h"
 
 using namespace synthyboy;
 
@@ -50,16 +50,16 @@ int main (int argc, char** argv)
 
     auto engine = createEngine();
     if (heavy)
-        bench::ownHeavyPatch (*engine);
+        bench::applyHeavyPatch (*engine);
     if (unisonCap >= 0)
-        setOwnLowTierUnisonCap (*engine, unisonCap);
+        setLowTierUnisonCap (*engine, unisonCap);
     Quality q = qualityForTier (Tier::low);
     q.realtime = true;
     const auto p0 = Clock::now();
     engine->prepare (sr, block, q);
     const auto p1 = Clock::now();
-    std::printf ("synthyboy_noteon_bench: own engine, tier low, realtime, %.0f Hz, block %d (budget %.3f ms), patch %s, %d reps\n", sr, block,
-                 1000.0 * block / sr, heavy ? "own-heavy" : "default", reps);
+    std::printf ("synthyboy_noteon_bench: engine, tier low, realtime, %.0f Hz, block %d (budget %.3f ms), patch %s, %d reps\n", sr, block,
+                 1000.0 * block / sr, heavy ? "heavy" : "default", reps);
     std::printf ("prepare(): %.1f ms\n", ms (p0, p1));
 
     std::vector<float> l (static_cast<size_t> (block)), r (static_cast<size_t> (block));

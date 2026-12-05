@@ -56,7 +56,7 @@ constexpr uint32_t effectiveFxMask (uint32_t tierMask, bool reverbForceEnable) n
     return reverbForceEnable ? (tierMask | kFxReverb) : tierMask;
 }
 
-/** The cheaper forms of the own engine's DSP, one bit per group (Quality::economy). A tier with oversampling 1 (low) runs all of them, the other tiers none;
+/** The cheaper forms of the engine's DSP, one bit per group (Quality::economy). A tier with oversampling 1 (low) runs all of them, the other tiers none;
     a device profile (profileQuality below) may switch the groups one by one. What each group changes in the sound, with its error bounds, is listed in
     docs/MPC.md "Sound differences at tier low". The groups never touch a stored parameter value. */
 enum EconomyFlags : uint32_t
@@ -85,14 +85,14 @@ struct Quality
         handed over at a fixed block boundary: the audio thread waits for it, so the output never depends on thread timing and an offline
         bounce equals itself. true: live playback, the audio thread never waits (the new convolver is taken over when it is ready). */
     bool realtime = false;
-    /** The economy groups of the own engine (EconomyFlags). Negative (default): by the tier, all groups when `oversampling` is 1 and none otherwise, which is what the
+    /** The economy groups of the engine (EconomyFlags). Negative (default): by the tier, all groups when `oversampling` is 1 and none otherwise, which is what the
         three tiers always did. 0 .. kEconomyAll: exactly these groups, whatever the oversampling says. */
     int economy = -1;
     /** false (default): prepare () builds every built-in wavetable before it returns (what every shell did). true (needs `realtime`; the MPC shell sets it): prepare () builds only the one cycle tables and the
         tables the current parameters name; the others are built by a low priority thread, and a caller that applies a state calls IEngine::readyContent (). */
     bool lazyTables = false;
-    /** true (default): an effect that is switched ON in the preset but bypassed by `fxMask` leaves its loudness behind as a gain at its place in the chain (the own engine,
-        core/engine-own/fx/fx_makeup.h): the sound keeps the level of the full quality, the character of the effect is still missing. Does nothing
+    /** true (default): an effect that is switched ON in the preset but bypassed by `fxMask` leaves its loudness behind as a gain at its place in the chain (the engine,
+        core/engine/fx/fx_makeup.h): the sound keeps the level of the full quality, the character of the effect is still missing. Does nothing
         while no effect that is on is bypassed (the signal path is then the one of every earlier version). false: the bypassed effect leaves nothing (the levels of before the makeup). */
     bool fxMakeup = true;
     /** The note start of the Spectral oscillator is spread over the host blocks (core/spectral start_ledger.h): a chord whose start work does not fit the budget of one block
@@ -106,7 +106,7 @@ struct Quality
         struck again with the same settings takes them from it. The sound is bit-identical to the cache off (only the work differs). Negative (default): by the tier, on when `oversampling` is 1 (low; owner decision
         2026-11-21), off for medium and high. 0 off, 1 on (bench / measurement, tier_bench --start-cache / --no-start-cache). */
     int spectralStartCache = -1;
-    /** The FX cost budget (core/engine-own/fx/fx_budget.h, docs/dsp-knowledge/fx-budget.md): the most the effect instances that run may cost together, in percent of the time of a 128 frame block at 44.1 kHz on the
+    /** The FX cost budget (core/engine/fx/fx_budget.h, docs/dsp-knowledge/fx-budget.md): the most the effect instances that run may cost together, in percent of the time of a 128 frame block at 44.1 kHz on the
         Key 61 (the calibration of the cost table). 0 (default): unlimited, every effect the mask lets run runs, the sound is the one of every earlier version. > 0: the instances are admitted in the chain order
         (rack Main, Bus 1, Bus 2, then the order inside the rack) while the running sum of their costs stays within the budget; the rest are bypassed like an effect the mask switches off (the 10 ms crossfade,
         the loudness left as a gain). The parameters keep their values; the engine tells which instances are over budget (IEngine::fxBudgetStatus). */

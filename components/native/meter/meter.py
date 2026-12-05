@@ -101,7 +101,7 @@ def write_stereo_meter_assets(directory, height):
 
 
 def dbfs_to_normalized(db: float) -> float:
-    """Maps dBFS onto [0, 1] matching OwnEngine::writeReadout (1 + db / 60 for -60..0 dBFS)."""
+    """Maps dBFS onto [0, 1] matching SynthEngine::writeReadout (1 + db / 60 for -60..0 dBFS)."""
     return max(0.0, min(1.0, 1.0 + float(db) / 60.0))
 
 

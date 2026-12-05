@@ -173,7 +173,7 @@ std::string fmt (const char* f, ...)
 
 void runReverb (const Program& prog, const Options& o, Output& out)
 {
-    using synthyboy::own::Reverb;
+    using synthyboy::synth::Reverb;
     for (int type = 0; type <= 5; ++type)
     {
         Reverb reverb;

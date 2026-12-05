@@ -1,5 +1,5 @@
 // SynthyBoy - MPC plugin-drawn layer: the names of the choices and laws on the screen. The engine's choice lists carry internal names ("Classic", "Modern");
-// the screen never shows a name of another product: every page that shows one of these parameters asks this file for the name by what the choice DOES (read from the code of the engine, core/engine-own):
+// the screen never shows a name of another product: every page that shows one of these parameters asks this file for the name by what the choice DOES (read from the code of the engine, core/engine):
 //   eq.law          0  the equalizer is built from state variable sections (the Digital filter's shelves and peaks)                    -> "State variable"
 //                   1  the textbook biquads (shelf, peak, notch, high / low pass) with their measured Q law                                    -> "Biquad"
 //   convolve.law    0  SIZE is 0.25 .. 4 times the impulse and DECAY a share of its length (relative to the impulse)                           -> "Relative"

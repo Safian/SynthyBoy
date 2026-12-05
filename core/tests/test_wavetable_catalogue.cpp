@@ -421,7 +421,7 @@ void setKey (IEngine& e, const char* key, float v)
 /** Osc 1 plays the "Preset table" with the given store and content (either may be null); returns the audio and the missing_content bits. */
 sbtest::Rendered playTable (const IContentStore* store, const StateContent* content, unsigned& missing, float wavetable = static_cast<float> (kWavetablePresetTable))
 {
-    auto e = createOwnEngine();
+    auto e = createSynthEngine();
     e->prepare (48000.0, 256, qualityForTier (Tier::high));
     setKey (*e, "filter1.on", 0);
     setKey (*e, "master.volume", 0);

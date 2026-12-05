@@ -1,4 +1,4 @@
-// SynthyBoy - core: the shape of an LFO of the own engine as the voice plays it (see lfo_display.h).
+// SynthyBoy - core: the shape of an LFO of the engine as the voice plays it (see lfo_display.h).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "synthyboy/lfo_display.h"
@@ -35,7 +35,7 @@ bool LfoDisplay::compute (const ParamValues& values, const StateContent* content
     if (r.lfo < 1 || r.lfo > 10)
         return false;
     const int l = r.lfo - 1;
-    const own::LfoIdx& li = own::paramIndex().lfo[l];
+    const synth::LfoIdx& li = synth::paramIndex().lfo[l];
     if (li.shape < 0 || li.sync < 0 || li.syncType < 0 || li.phase < 0)
         return false;
     const ParamInfo* table = paramTable();
@@ -51,25 +51,25 @@ bool LfoDisplay::compute (const ParamValues& values, const StateContent* content
     const int syncType = std::clamp (static_cast<int> (P (li.syncType) + 0.5f), 0, 5);
     const float knob = P (li.phase) * (1.0f / 360.0f);
     const float stereo = P (li.stereo) * (1.0f / 720.0f);
-    const float swing = li.swing >= 0 ? own::clamp01 (P (li.swing) * 0.01f) : 0.0f;
+    const float swing = li.swing >= 0 ? synth::clamp01 (P (li.swing) * 0.01f) : 0.0f;
     const int dir = static_cast<int> (P (li.direction) + 0.5f);
     const bool smooth = P (li.smooth) >= 0.5f;
     const float half = 0.2f * P (li.smoothTime) * 0.001f;
     const double bpm = (std::isfinite (r.bpm) && r.bpm >= 1.0) ? r.bpm : 120.0;
-    const float rate = own::lfoRateHz (sync, P (li.rate), static_cast<int> (P (li.division) + 0.5f), bpm, 440.0f, 60.0f, P (li.keyTranspose), P (li.keyTune));
+    const float rate = synth::lfoRateHz (sync, P (li.rate), static_cast<int> (P (li.division) + 0.5f), bpm, 440.0f, 60.0f, P (li.keyTranspose), P (li.keyTune));
 
-    own::CompiledShape custom;
+    synth::CompiledShape custom;
     bool haveCustom = false;
     if (shape == 12 && content != nullptr)
         for (const ContentLfoShape& s : content->lfoShapes)
             if (s.lfo == r.lfo && s.points.size() >= 2)
             {
-                own::ContentHub::compileLfoShape (s, custom);
+                synth::ContentHub::compileLfoShape (s, custom);
                 haveCustom = true;
                 break;
             }
     shapes::ShapeData scratch;
-    static const float kNoSources[own::kNumSourceIds] = {};
+    static const float kNoSources[synth::kNumSourceIds] = {};
     const float* src = r.sources != nullptr ? r.sources : kNoSources;
     const bool wrap = syncType <= 1;
 
@@ -86,7 +86,7 @@ bool LfoDisplay::compute (const ParamValues& values, const StateContent* content
     auto laneAt = [&] (float x) noexcept // -1 .. 1
     {
         const float u = positionAt (x) + stereo;
-        const float v = 2.0f * own::lfoShapeAt (shape, u, wrap, swing, dir, haveCustom ? &custom : nullptr, src, scratch, 0u) - 1.0f;
+        const float v = 2.0f * synth::lfoShapeAt (shape, u, wrap, swing, dir, haveCustom ? &custom : nullptr, src, scratch, 0u) - 1.0f;
         return std::isfinite (v) ? v : 0.0f;
     };
 

@@ -5,7 +5,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // Values: every value is written with the parameter's own format (uibind::formatValue): the level of a strip in % or dB as the parameter is, the pan as C / L 35 / R 35, the sends in %. The meters are the
-// engine's LiveValues::stripPeak (own engine: per strip, with a release of 300 ms), a hold line falls slowly from the highest level. The Q groups are the LEVELS only ([SUB, A, B, C], [NOISE, F1, F2, MAIN], [BUS 1, BUS 2]; the strip you touched makes its group the active one, published at the touch; PAN and the sends are touch only); a member the engine has no parameter for
+// engine's LiveValues::stripPeak (engine: per strip, with a release of 300 ms), a hold line falls slowly from the highest level. The Q groups are the LEVELS only ([SUB, A, B, C], [NOISE, F1, F2, MAIN], [BUS 1, BUS 2]; the strip you touched makes its group the active one, published at the touch; PAN and the sends are touch only); a member the engine has no parameter for
 // (the buses and the master have a level only; the master has no destination either) is left out: not drawn, no chip, no touch (hidden, never a dimmed dummy). The destination is a native dropdown (the host list); the page draws no control.
 #pragma once
 

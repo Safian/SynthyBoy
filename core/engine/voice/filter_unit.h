@@ -1,0 +1,449 @@
+// SynthyBoy - engine: a stereo voice filter on top of the classic wavetable synth filter collection (core/filters-extra).
+// Copyright (C) 2026 Safian Szabolcs
+// SPDX-License-Identifier: AGPL-3.0-or-later
+#pragma once
+
+#include <algorithm>
+#include <cmath>
+#include <limits>
+#include <memory>
+#include "../dsp/util.h"
+#include "../dsp/simd.h"
+#include "classic_filters.h"
+#include "synthyboy/filters/filter.h"
+
+namespace synthyboy
+{
+namespace synth
+{
+struct FilterSettings
+{
+    int model = 3, style = 0;
+    float cutoffHz = 12000.0f, resonance = 0.2f, drive = 0.0f, blend = 0.0f, mix = 1.0f, var = 0.5f;
+    bool clean = false;
+    bool noSmoothing = false;             // quality.no_smoothing: the classic wavetable synth models' cutoff / resonance smoothing is skipped
+    bool fast = false;                    // tier low: cheaper tanh in the classic models
+    bool scalarOnly = false;              // measurements (setSavingsOff): the two sides of a classic wavetable synth model run one after the other also where a pair kernel exists
+    float cutoffHzR = -1.0f, level = 1.0f, driveDb = 0.0f, combOffset = 42.0f, formantX = 0.5f, formantY = 0.5f, formantRes = 0.85f, formantSpread = 0.0f, formantTranspose = 0.0f;
+};
+
+class FilterUnit
+{
+public:
+    void prepare (double sampleRate, bool allocClassicComb = true, bool allocExtra = true, bool allocExtraDelays = true)
+    {
+        sr_ = sampleRate;
+        if (allocExtra)
+            ensureExtra (sampleRate, allocExtraDelays);
+        else
+        {
+            left.reset();
+            right.reset();
+        }
+        cl[0].prepare (sampleRate, allocClassicComb);
+        cl[1].prepare (sampleRate, allocClassicComb);
+    }
+
+    static bool modelUsesClassicComb (int model) noexcept { return model == 6; }
+    static bool modelUsesExtra (int model) noexcept { return model >= filters::kFirstExtraModel; }
+    static bool modelStyleUsesExtraDelays (int model, int style) noexcept
+    {
+        if (model < filters::kFirstExtraModel)
+            return false;
+        float morph = -1.0f;
+        return filters::Filter::needsDelays (typeFor (model, style, 0.0f, morph));
+    }
+
+    bool hasClassicComb() const noexcept { return cl[0].hasComb() && cl[1].hasComb(); }
+    bool hasExtra() const noexcept { return left != nullptr && right != nullptr; }
+    bool hasExtraDelays() const noexcept { return left != nullptr && right != nullptr && left->hasDelays() && right->hasDelays(); }
+
+    void ensureClassicComb()
+    {
+        cl[0].ensureComb();
+        cl[1].ensureComb();
+    }
+    void adoptClassicComb (int ch, std::vector<float>&& buf) noexcept
+    {
+        if (ch >= 0 && ch < 2)
+            cl[ch].adoptCombStorage (std::move (buf));
+    }
+    void ensureExtra (double sampleRate, bool allocDelays)
+    {
+        sr_ = sampleRate;
+        if (!left)
+        {
+            left = std::make_unique<filters::Filter>();
+            left->prepare (sampleRate, allocDelays);
+        }
+        else if (allocDelays)
+            left->prepareDelays();
+        if (!right)
+        {
+            right = std::make_unique<filters::Filter>();
+            right->prepare (sampleRate, allocDelays);
+        }
+        else if (allocDelays)
+            right->prepareDelays();
+    }
+    void adoptExtraFilters (std::unique_ptr<filters::Filter>&& l, std::unique_ptr<filters::Filter>&& r) noexcept
+    {
+        if (!left && !right)
+        {
+            left = std::move (l);
+            right = std::move (r);
+        }
+    }
+    void adoptExtraDelays (int ch, filters::DelayArenaData&& d) noexcept
+    {
+        if (ch == 0 && left)
+            left->adoptDelayArena (std::move (d));
+        else if (ch == 1 && right)
+            right->adoptDelayArena (std::move (d));
+    }
+
+    void reset() noexcept
+    {
+        if (left)
+            left->reset();
+        if (right)
+            right->reset();
+        cl[0].reset();
+        cl[1].reset();
+        prevP = curP;
+        prevPR = curPR;
+        sameStartLR = sameEndLR;
+        steadyL = steadyR = true; // (a set compared with itself)
+        prevMix = curMix;
+        prevClean = curClean;
+    }
+
+    /** The FilterType of a (model, style) pair; the classic models 0 .. 7 map onto the closest types of the collection. */
+    static int typeFor (int model, int style, float blend, float& morph) noexcept
+    {
+        using filters::FilterType;
+        morph = -1.0f;
+        if (model >= filters::kFirstExtraModel)
+            return filters::extraFilterTypeOf (model, style);
+        auto morphing = [&] (FilterType plain12, FilterType plain24)
+        {
+            if (style == 1)
+                return static_cast<int> (plain24);
+            if (style <= 0 && blend < 0.01f)
+                return static_cast<int> (plain12);
+            morph = blend;
+            switch (style)
+            {
+                case 2: return static_cast<int> (FilterType::LNH);
+                case 3: return static_cast<int> (FilterType::LPH);
+                case 4: return static_cast<int> (FilterType::BPN);
+                default: return static_cast<int> (FilterType::LBH);
+            }
+        };
+        switch (model)
+        {
+            case 0: return morphing (FilterType::MGLow12, FilterType::MGLow24);    // Analog
+            case 1: return static_cast<int> (FilterType::MGDirty);                 // Dirty
+            case 2: return static_cast<int> (style == 1 ? FilterType::MGLow24 : FilterType::MGLadder); // Ladder
+            case 3: return morphing (FilterType::Low12, FilterType::Low24);        // Digital
+            case 4: return static_cast<int> (FilterType::AcidLadder);              // Diode
+            case 5: return static_cast<int> (style <= 0 ? FilterType::FormantI : (style == 1 ? FilterType::FormantII : FilterType::FormantIII));
+            case 6: return static_cast<int> (style <= 0 ? FilterType::CmbL : (style == 1 ? FilterType::CmbH : FilterType::CmbHL));
+            case 7: return static_cast<int> (style <= 0 ? FilterType::PhsL : (style == 1 ? FilterType::PhsH : FilterType::PhsHL));
+            default: return static_cast<int> (FilterType::Low12);
+        }
+    }
+
+    void set (const FilterSettings& s) noexcept
+    {
+        prevP = curP;
+        prevPR = curPR;
+        curP.model = s.model;
+        curP.style = s.style;
+        curP.cutoffHz = s.cutoffHz;
+        curP.res = s.resonance;
+        curP.driveDb = s.driveDb;
+        curP.blendRaw = s.blend * 2.0f;
+        curP.combOffset = s.combOffset;
+        curP.fx = s.formantX;
+        curP.fy = s.formantY;
+        curP.fres = s.formantRes;
+        curP.fspread = s.formantSpread;
+        curP.ftranspose = s.formantTranspose;
+        curP.fast = s.fast;
+        curPR = curP;
+        if (s.cutoffHzR > 0.0f)
+            curPR.cutoffHz = s.cutoffHzR;
+        // what process () asks of the parameter sets, decided once here (the comparison is 13 fields; it was made 6 to 8 times per voice, filter and control tick)
+        sameStartLR = sameEndLR; // the previous set's two channels: prevP = the old curP, prevPR = the old curPR
+        sameEndLR = ClassicFilter::sameParams (curP, curPR);
+        steadyL = ClassicFilter::sameParams (prevP, curP);
+        steadyR = sameEndLR && sameStartLR ? steadyL : ClassicFilter::sameParams (prevPR, curPR); // (equal sets on both sides: the same answer for both channels)
+        classic = s.model < filters::kFirstExtraModel;
+        scalarOnly = s.scalarOnly;
+        cl[0].scalarLoops = cl[1].scalarLoops = s.scalarOnly;
+        prevMix = curMix;
+        curMix = clamp01 (s.mix);
+        prevClean = curClean;
+        curClean = (s.clean && s.model != 5 && s.model != 6) ? 1.0f : 0.0f; // not for the Formant and Comb models (no drive stage)
+        if (classic)
+            return;
+        if (!left || !right)
+            return;
+        float morph = -1.0f;
+        const int type = typeFor (s.model, s.style, s.blend, morph);
+        if (type != left->getType())
+        {
+            left->setType (type);
+            right->setType (type);
+        }
+        filters::FilterParams p;
+        p.cutoff = std::clamp (s.cutoffHz, 20.0f, 20000.0f);
+        p.resonance = clamp01 (s.resonance);
+        p.drive = clamp01 (s.drive);
+        p.var = clamp01 (morph >= 0.0f ? morph : s.var);
+        p.blend = clamp01 (s.blend);
+        p.mix = clamp01 (s.mix);
+        p.jump = s.noSmoothing;
+        p.coefHold = s.fast ? 4 : 1; // tier low: the coefficients follow the smoothed cutoff every fourth sample (the memo of the transcendental functions then hits)
+        left->setParams (p);
+        if (s.cutoffHzR > 0.0f)
+            p.cutoff = std::clamp (s.cutoffHzR, 20.0f, 20000.0f);
+        right->setParams (p);
+        trim = 1.0f;
+    }
+
+    /** Sets the drawn PZ SVF frequency-response curve on both channels (empty/flat = identity). */
+    void setPZCurve (const filters::PZCurvePoint* points, int count) noexcept
+    {
+        if (left)
+            left->setPZCurve (points, count);
+        if (right)
+            right->setPZCurve (points, count);
+    }
+
+    /** Filters a stereo block. Some of the collection's types can run away at extreme settings (resonance and drive at the maximum on loud input): a
+        runaway (non finite, or beyond 200) resets the filter and plays silence for that block, everything else is limited to +-16 (+24 dB). */
+    void process (const float* inL, const float* inR, float* outL, float* outR, int n, int t0 = 0) noexcept
+    {
+        if (classic)
+        {
+            // clean mode: the model sees its input at -24 dB and the +24 dB follow it (the drive saturates less), ramped across the block
+            const float invP = 1.0f / static_cast<float> (kControlPeriod);
+            float tmpL[kControlPeriod], tmpR[kControlPeriod];
+            const bool cleaning = curClean > 0.5f || prevClean > 0.5f;
+            const bool steadyClean = (prevClean == curClean);
+            const float* srcL = inL;
+            const float* srcR = inR;
+            if (cleaning)
+            {
+                if (steadyClean)
+                {
+                    const float g = cleanIn.get (-24.0f * curClean);
+                    for (int k = 0; k < n; ++k)
+                    {
+                        tmpL[k] = inL[k] * g;
+                        tmpR[k] = inR[k] * g;
+                    }
+                }
+                else
+                {
+                    for (int k = 0; k < n; ++k)
+                    {
+                        const float c = lerp (prevClean, curClean, static_cast<float> (t0 + k + 1) * invP);
+                        const float g = cleanIn.get (-24.0f * c);
+                        tmpL[k] = inL[k] * g;
+                        tmpR[k] = inR[k] * g;
+                    }
+                }
+                srcL = tmpL;
+                srcR = tmpR;
+            }
+            if (!(steadyL && steadyR && prevP.cutoffHz >= 1.0f && prevPR.cutoffHz >= 1.0f && ClassicFilter::processPairSteady (cl[0], cl[1], srcL, outL, srcR, outR, n, curP, curPR)))
+            {
+                const bool sameLR = sameStartLR && sameEndLR;
+                if (sameLR && ClassicFilter::processRampPair (cl[0], cl[1], srcL, outL, srcR, outR, n, prevP, curP, t0))
+                {
+                    // done: the two channels ran in one loop with one setup
+                }
+                else if (sameLR && !scalarOnly)
+                {
+                    // both channels with the same parameters: one setup per piece for the two (scalarOnly keeps the separate passes below, for the measurements and the tests)
+                    ClassicFilter::processTwin (cl[0], cl[1], srcL, outL, srcR, outR, n, prevP, curP, t0, steadyL);
+                }
+                else
+                {
+                cl[0].process (srcL, outL, n, prevP, curP, t0);
+                // both channels with the same parameters (the pan of the filter is 0): the right one finds the setup the left one just computed (tier low ramps)
+                if (sameLR)
+                    cl[1].adoptRamp (cl[0]);
+                cl[1].process (srcR, outR, n, prevPR, curPR, t0);
+                }
+            }
+            if (!cleaning && prevMix == 1.0f && curMix == 1.0f)
+            {
+                // no clean gain, no dry mix: the output is only limited (x * 1 = x; lerp (1, 1, t) = 1 so the mix branch is not taken)
+                simd::clampTo (outL, -16.0f, 16.0f, n);
+                simd::clampTo (outR, -16.0f, 16.0f, n);
+                return;
+            }
+            const float steadyC = (cleaning && steadyClean) ? cleanOut.get (24.0f * curClean) : 1.0f;
+            const bool steadyMix = (prevMix == curMix);
+            for (int k = 0; k < n; ++k)
+            {
+                const float t = static_cast<float> (t0 + k + 1) * invP;
+                const float c = cleaning ? (steadyClean ? steadyC : cleanOut.get (24.0f * lerp (prevClean, curClean, t))) : 1.0f;
+                const float m = steadyMix ? curMix : lerp (prevMix, curMix, t);
+                outL[k] = std::clamp (outL[k] * c, -16.0f, 16.0f);
+                outR[k] = std::clamp (outR[k] * c, -16.0f, 16.0f);
+                if (m < 1.0f)
+                {
+                    outL[k] = inL[k] + (outL[k] - inL[k]) * m;
+                    outR[k] = inR[k] + (outR[k] - inR[k]) * m;
+                }
+            }
+            return;
+        }
+        if (!left || !right)
+        {
+            std::fill (outL, outL + n, 0.0f);
+            std::fill (outR, outR + n, 0.0f);
+            return;
+        }
+        {
+            const bool cleaning = curClean > 0.5f || prevClean > 0.5f;
+            const bool steadyClean = (prevClean == curClean);
+            const float invP = 1.0f / static_cast<float> (kControlPeriod);
+            float tmpL[kControlPeriod], tmpR[kControlPeriod];
+            if (cleaning)
+            {
+                if (steadyClean)
+                {
+                    const float g = cleanIn.get (-24.0f * curClean);
+                    for (int k = 0; k < n; ++k)
+                    {
+                        tmpL[k] = inL[k] * g;
+                        tmpR[k] = inR[k] * g;
+                    }
+                }
+                else
+                {
+                    for (int k = 0; k < n; ++k)
+                    {
+                        const float g = cleanIn.get (-24.0f * lerp (prevClean, curClean, static_cast<float> (t0 + k + 1) * invP));
+                        tmpL[k] = inL[k] * g;
+                        tmpR[k] = inR[k] * g;
+                    }
+                }
+                if (scalarOnly || !filters::Filter::processPair (*left, *right, tmpL, outL, tmpR, outR, n))
+                {
+                    if (scalarOnly)
+                    {
+                        left->process (tmpL, outL, n);
+                        right->process (tmpR, outR, n);
+                    }
+                    else
+                        filters::Filter::processBoth (*left, *right, tmpL, outL, tmpR, outR, n); // the right side finds the left one's tangents in the shared cache
+                }
+                if (steadyClean)
+                {
+                    const float g = cleanOut.get (24.0f * curClean);
+                    for (int k = 0; k < n; ++k)
+                    {
+                        outL[k] *= g;
+                        outR[k] *= g;
+                    }
+                }
+                else
+                {
+                    for (int k = 0; k < n; ++k)
+                    {
+                        const float g = cleanOut.get (24.0f * lerp (prevClean, curClean, static_cast<float> (t0 + k + 1) * invP));
+                        outL[k] *= g;
+                        outR[k] *= g;
+                    }
+                }
+            }
+            else
+            {
+                // the two sides in one pass where the collection has a pair kernel for the type (the same samples), else one after the other
+                if (scalarOnly || !filters::Filter::processPair (*left, *right, inL, outL, inR, outR, n))
+                {
+                    if (scalarOnly)
+                    {
+                        left->process (inL, outL, n);
+                        right->process (inR, outR, n);
+                    }
+                    else
+                        filters::Filter::processBoth (*left, *right, inL, outL, inR, outR, n);
+                }
+            }
+        }
+        if (scalarOnly || trim != 1.0f)
+        {
+            // the loops as they were (measurements: setSavingsOff, kSavingVectorFilters), and the general form for a trim other than 1
+            bool runaway = false;
+            for (int k = 0; k < n; ++k)
+                runaway = runaway || !(std::fabs (outL[k]) < 200.0f) || !(std::fabs (outR[k]) < 200.0f);
+            if (runaway)
+            {
+                runaway_ (outL, outR, n);
+                return;
+            }
+            for (int k = 0; k < n; ++k)
+            {
+                outL[k] = std::clamp (outL[k] * trim, -16.0f, 16.0f);
+                outR[k] = std::clamp (outR[k] * trim, -16.0f, 16.0f);
+            }
+            return;
+        }
+        // the same in vector form (CPU review F6): the runaway test on the bit patterns (the decision of the loop above for every input), then the limit. After the
+        // test every value is finite and below 200 in magnitude, where vmax / vmin give what std::clamp gives (signed zero included), and x * 1 is x.
+        if (!simd::allAbsBelow (outL, outR, n, 200.0f))
+        {
+            runaway_ (outL, outR, n);
+            return;
+        }
+        simd::clampTo (outL, -16.0f, 16.0f, n);
+        simd::clampTo (outR, -16.0f, 16.0f, n);
+    }
+
+private:
+    /** A runaway (a value not finite or beyond 200): the filters are reset and the block is silence. */
+    void runaway_ (float* outL, float* outR, int n) noexcept
+    {
+        if (left)
+            left->reset();
+        if (right)
+            right->reset();
+        std::fill (outL, outL + n, 0.0f);
+        std::fill (outR, outR + n, 0.0f);
+    }
+
+    double sr_ = 48000.0;
+    std::unique_ptr<filters::Filter> left, right;
+    ClassicFilter cl[2];
+    ClassicParams prevP, curP, prevPR, curPR;
+    /** dbToGain of the clean mode's gains, remembered for the last argument: the clean setting is 0 or 1, so the argument is the same for every sample of a block that has no switch in it
+        (lerp (x, x, t) is x exactly) and the pow runs once for the block instead of once per sample. The same value for the same argument: the output does not change. */
+    struct GainMemo
+    {
+        float arg = std::numeric_limits<float>::quiet_NaN(), gain = 1.0f; // (a NaN is equal to nothing: the first call computes)
+        float get (float db) noexcept
+        {
+            if (!(db == arg))
+            {
+                arg = db;
+                gain = dbToGain (db);
+            }
+            return gain;
+        }
+    };
+    GainMemo cleanIn, cleanOut;
+    bool classic = false, scalarOnly = false;
+    bool sameStartLR = true, sameEndLR = true, steadyL = true, steadyR = true; // sameParams of (prevP, prevPR), (curP, curPR), (prevP, curP), (prevPR, curPR): set () decides them once
+    float trim = 1.0f;
+    float prevMix = 1.0f, curMix = 1.0f, prevClean = 0.0f, curClean = 0.0f;
+};
+} // namespace synth
+} // namespace synthyboy

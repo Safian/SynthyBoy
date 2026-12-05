@@ -94,7 +94,7 @@ class TestNativeMixerComponents(unittest.TestCase):
         self.assertEqual(cap.tobytes(), expected.tobytes())
 
     def test_meter_dbfs_calibration_matches_engine(self):
-        # OwnEngine writeReadout uses: 1.0 + 20 * log10(pk) / 60.0 (-60 dBFS = 0.0, 0 dBFS = 1.0)
+        # SynthEngine writeReadout uses: 1.0 + 20 * log10(pk) / 60.0 (-60 dBFS = 0.0, 0 dBFS = 1.0)
         from components.native.meter.meter import dbfs_to_normalized, calibrated_dbfs_marks
         self.assertAlmostEqual(dbfs_to_normalized(0.0), 1.0, places=4)
         self.assertAlmostEqual(dbfs_to_normalized(-6.0), 0.90, places=4)

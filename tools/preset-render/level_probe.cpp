@@ -4,7 +4,7 @@
 //
 //   synthyboy_level_probe --presets DIR --content-dir DIR --profile TEXT [--gain DB] [--filter TEXT] [--note K] [--chord K,K,..] [--chord6 K,K,..] [--chord8 K,K,..] [--chord-stock K,K,..] [--limiter on|off] [--hold S] [--sr HZ]
 //
-// Per preset (own engine, a fresh engine per gesture, 0.3 s of silence before the note (the smoothing of master.volume), offline, 128 frame blocks, the quality of the device profile TEXT of shell-mpc/device_profile.h, e.g. "low" = Key 61,
+// Per preset (engine, a fresh engine per gesture, 0.3 s of silence before the note (the smoothing of master.volume), offline, 128 frame blocks, the quality of the device profile TEXT of shell-mpc/device_profile.h, e.g. "low" = Key 61,
 // "high,voices=16,control=economy" = XL) five gestures held --hold seconds (default 3): the note (default key 48 = C3 with C4 = 60) at velocity 127 and 100, the chord (default
 // 36 48 55 60) at 127 and 100, the six note chord (default 36 43 48 55 60 64) and the eight note chord (default 36 43 48 52 55 60 64 67) at 127, and the chord of the stock reference (chordS, default 48 55 60 64: the voicing the stock
 // instruments were measured with) at 127 and 100, and the chord of the preset gate (chordG: C1 for Bass, else 60, plus 4, 7, 12 semitones) at 127, released after 1 s as the gate does. Each through the shells' output stage (core/include/synthyboy/output_stage.h, make-up gain
@@ -100,7 +100,7 @@ double momentaryMax (const std::vector<float>& L, const std::vector<float>& R, d
 Result run (const ParamValues& values, const StateContent& content, const Quality& q, const IContentStore* store, const Gesture& g, double sr, double hold, float gainDb, bool limiter, float voiceGainAlpha)
 {
     auto engine = createEngine();
-    setOwnVoiceCountAlpha (*engine, voiceGainAlpha);
+    setVoiceCountAlpha (*engine, voiceGainAlpha);
     engine->prepare (sr, kBlock, q);
     engine->setContentStore (store);
     for (size_t i = 0; i < paramCount(); ++i)

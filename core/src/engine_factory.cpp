@@ -1,4 +1,4 @@
-// SynthyBoy - core: engine factory (the own engine).
+// SynthyBoy - core: engine factory (the engine).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
@@ -8,6 +8,6 @@ namespace synthyboy
 {
 std::unique_ptr<IEngine> createEngine()
 {
-    return createOwnEngine();
+    return createSynthEngine();
 }
 } // namespace synthyboy

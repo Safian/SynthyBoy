@@ -1,4 +1,4 @@
-// SynthyBoy - core: the shape of an envelope of the own engine as the voice plays it (see env_display.h).
+// SynthyBoy - core: the shape of an envelope of the engine as the voice plays it (see env_display.h).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "synthyboy/env_display.h"
@@ -26,7 +26,7 @@ bool EnvDisplay::compute (const ParamValues& v, const Request& r, Geometry& g, f
     std::fill (out, out + n, 0.0f);
     if (r.env < 1 || r.env > 6)
         return false;
-    const own::EnvIdx& e = own::paramIndex().env[r.env - 1];
+    const synth::EnvIdx& e = synth::paramIndex().env[r.env - 1];
     if (e.attack < 0 || e.sustain < 0 || e.units < 0 || e.attackBeats < 0)
         return false;
     auto P = [&] (int i) noexcept
@@ -77,15 +77,15 @@ bool EnvDisplay::compute (const ParamValues& v, const Request& r, Geometry& g, f
         if (px <= g.end[0])
             y = 0.0;
         else if (px <= g.end[1])
-            y = own::powerShape (static_cast<float> ((px - g.end[0]) / std::max (g.end[1] - g.end[0], 1.0e-9)), aC);
+            y = synth::powerShape (static_cast<float> ((px - g.end[0]) / std::max (g.end[1] - g.end[0], 1.0e-9)), aC);
         else if (px <= g.end[2])
             y = 1.0;
         else if (px <= g.end[3])
-            y = 1.0 + (sustain - 1.0) * own::powerShape (static_cast<float> ((px - g.end[2]) / std::max (g.end[3] - g.end[2], 1.0e-9)), dC);
+            y = 1.0 + (sustain - 1.0) * synth::powerShape (static_cast<float> ((px - g.end[2]) / std::max (g.end[3] - g.end[2], 1.0e-9)), dC);
         else if (px <= g.end[4])
             y = sustain;
         else
-            y = sustain * (1.0 - own::powerShape (static_cast<float> ((px - g.end[4]) / std::max (g.end[5] - g.end[4], 1.0e-9)), rC));
+            y = sustain * (1.0 - synth::powerShape (static_cast<float> ((px - g.end[4]) / std::max (g.end[5] - g.end[4], 1.0e-9)), rC));
         out[i] = static_cast<float> (std::clamp (y, 0.0, 1.0));
     }
     return true;
