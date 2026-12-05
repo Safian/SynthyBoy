@@ -17,6 +17,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van). Eg
 
 ## Eszközön megnézendők (az owner végigjárja; a megjegyzés a tétel alá kerül)
 
+- [ ] T-325 Eszközön megnézni: a Mixer faderei a felső és az alsó megállásnál a skála legfelső, illetve legalsó jelén állnak (Key 61 és XL; a skála a `fader.thumb_travel` szabályból jön).
 ### Listák (minden képernyő)
 
 - [ ] T-200 Eszközön megnézni: az XL-en a Voice STEP lista nyolc sorral nyílik és a sor kiválasztása lépést vált; mindkét eszközön nyitott listán az adatkerék, az Enter és az első sor kiválasztása működik.
@@ -141,6 +142,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van). Eg
 
 ## Kód, dokumentáció, döntések (eszköz nélkül)
 
+- [ ] T-326 Osc A (Key 61): a Warp 2 doboz jobb alsó részén, kb. (1249, 665)-nél egy 8 px-es sötét négyzet látszik (kép: `.hw-local/mpc-perf/device-pass-c167b3e0-k61/osca.png`); kész, ha kiderült, mi rajzolja (oldaljelölő vagy hibás elem), és nem látszik.
 - [ ] T-092 A nyilvános repón a `main` ágvédelem beállítása hátravan (az `export-public-repo.py --check` 0 találattal lefut).
 - [ ] T-093 Kiadás utáni feladatok az owner jelére: katalóguslista a kiadási képpel és címkével, Open MPC PR, közösségi poszt (ellenőrzőlista C3–C8).
 - [ ] T-019 Oszcillátor-megtakarítások 2. kör (`antialiasing.md`): minden pont megvalósult, nyitott a Key 61/XL A/B/A `tier_bench` és hogy mit döntenek el: (1) a unison lépésköz egy `exp2`-ből frissítésenként (`WtOsc::voiceInc`): Key 61 / XL A/B/A egy 16 hangos unison presetre vibrátóval a `WtOsc::setPitchRatios (false)`-szal szemben; ha egyik eszköz sem nyer, töröld a `voiceInc` szorzatos ágát és a kapcsolót; (2) a Spectral következő képkockájának előtöltése (`spectral-frames.md`): Key 61 / XL A/B/A egy Spectral presetre a `SpectralVoice::setPrefetch (false)`-szal szemben; ha egyik eszköz sem nyer, töröld az előtöltést és a kapcsolóját; (3) a pontos 4x decimátor két lépcsőben (félsáv 19 + 64 tap, **megváltoztatja a medium / high / XL tier kimenetét**, a tier low megtartja a biteit; m-112, m-113, m-114), AArch64-en mindkét lépcső transzponálva (`WtOsc::pre19Run` / `post64Run`). Ehhez nyitott: az owner füle egy 4x warp presettel előtte/utána (a commit önállóan elhagyható), az XL A/B/A (`tier_bench`, 4x warp preset, az előző committal és a `WtOsc::setDecimatorRuns (false)`-szal szemben), az AArch64 Linux tárgykód fused multiply-add ellenőrzése (`vector-paths.md`), és az owner döntése, hogy a Math economy csoport 4x alakja (`dot128`, 128 tap, csak a `low,warp=4x` bench lépésben) is a két lépcsőre költözik-e (ha igen, a `kDecimator4` / `dot128` törlődik). A hangonkénti hangmagasság-arány állapot 512 bájt hangonként (`sizeof (Voice)` 31448): a kapcsolóval együtt törölve visszaadja. (running: fable worker, own worktree)
