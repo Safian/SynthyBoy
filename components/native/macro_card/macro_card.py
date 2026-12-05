@@ -5,7 +5,7 @@ import copy
 from pathlib import Path
 
 from components.native.button.button import action_art, action_button, entry, in_slot
-from components.native.level.level import FRAMES as SUB_DIAL_FRAMES, default_level_template, level_definition
+from components.native.level.level import FRAMES as SUB_DIAL_FRAMES, default_level_template, level_definition, write_strip
 from components.style import (
     argb as _style_argb,
     color as _style_color,
@@ -249,6 +249,7 @@ def render_macro_preview(output_path, dial_template=None):
         skins_dir = Path(td)
         level_def = macro_level_definition(dial_template, skins_dir)
         strip_path = skins_dir / "play_sub_level_90.png"
+        write_strip(strip_path, SUB_DIAL_SIZE)   # the preview's own strip: the skin's dial is the layered type
         with Image.open(strip_path) as strip_im:
             for idx, (name, val, tgt) in enumerate(samples):
                 card_im = render_macro_card(
@@ -278,6 +279,7 @@ def render_catalog(output_path=None):
     target.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as td:
         level_def = macro_level_definition(None, Path(td))
+        write_strip(Path(td) / "play_sub_level_90.png", SUB_DIAL_SIZE)
         with Image.open(Path(td) / "play_sub_level_90.png") as strip:
             render_macro_card(level_def, strip, "MACRO 1", 50, "F1 CUTOFF", width=CARD_WIDTH, height=CARD_HEIGHT).save(target)
     return target

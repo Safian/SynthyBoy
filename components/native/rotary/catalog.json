@@ -10,7 +10,7 @@
           "presentation": "sample",
           "caption": "{size:rotary.reference} × {size:rotary.reference} px reference: minimum, centre, maximum; enabled, disabled; unipolar, bipolar",
           "file": "catalog-rotary.png",
-          "alt": "Layered dial: face, value arc strip and rotated pointer composed at three values"
+          "alt": "Layered dial: ring strip (track and value arc) and rotated pointer composed at three values"
         }
       ]
     }

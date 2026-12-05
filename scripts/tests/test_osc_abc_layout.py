@@ -351,7 +351,7 @@ class OscAbcLayoutTests(unittest.TestCase):
         two = {c["componentData"]["name"]: c for c in D["oscWarpDials_two"]["componentsData"]}
         self.assertEqual(_bounds(two["name2"])[0], _bounds(two["value2"])[0])
         off = {c["componentData"]["name"]: c for c in D["oscWarpDial_off"]["componentsData"]}
-        self.assertEqual(off["knob"]["componentData"]["data"]["dragOrientation"], "None")
+        self.assertEqual(off["knob"]["componentData"]["type"], "rotaryDial_uni_disabled")   # the disabled dial type: no drag
         # the dropdowns: the opener is the LAST child (no Label above it takes its touch), covers the face, >= 40 px, and the value text keeps clear of the chevron
         for key in ("oscPanelUnison", "oscPanelWarp_302", "oscPanelWarp_302_one"):
             comps = D[key]["componentsData"]

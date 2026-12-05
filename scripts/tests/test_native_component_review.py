@@ -103,12 +103,12 @@ class NativeComponentReviewTest(unittest.TestCase):
                 self.assertEqual(asset.tobytes(), level._render_smooth_caption(on).tobytes())
 
 
-    def test_macro_definition_without_export_does_not_render_discarded_strip(self):
+    def test_macro_definition_renders_no_strip(self):
         macro = load("macro_card")
         with patch("components.native.level.level.write_strip", side_effect=AssertionError("unexpected render")):
             definition = macro.macro_level_definition()
         knob = next(c for c in definition["componentsData"] if c["componentData"]["name"] == "knob")
-        self.assertEqual(knob["componentData"]["data"]["filmStrip"], "play_sub_level_90.png")
+        self.assertEqual(knob["componentData"]["type"], "rotaryDial_uni")
 
 
     def test_standalone_builders_use_gate_capable_bounds(self):

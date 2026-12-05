@@ -71,14 +71,9 @@
        "componentData": {
         "version": 1,
         "name": "knob",
-        "type": "Knob",
+        "type": "rotaryDial_bi",
         "data": {
-         "version": 3,
-         "knobType": "FilmStrip",
-         "filmStrip": "play_sub_pan_90.png",
-         "numFrames": 127,
-         "invert": false,
-         "dragOrientation": "Vertical",
+         "version": 1,
          "handleName": "Data"
         }
        },
@@ -88,11 +83,11 @@
        },
        "bounds": {
         "version": 1,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
+        "acceptsHWFocus": "Children",
+        "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "30 24 90 90"
+        "bounds": "30 20 90 90"
        }
       },
       {
@@ -129,7 +124,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 0 150 24"
+        "bounds": "0 0 150 20"
        }
       },
       {
@@ -166,7 +161,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 114 150 38"
+        "bounds": "0 110 150 42"
        }
       }
      ]
@@ -240,14 +235,9 @@
        "componentData": {
         "version": 1,
         "name": "knob",
-        "type": "Knob",
+        "type": "rotaryDial_uni",
         "data": {
-         "version": 3,
-         "knobType": "FilmStrip",
-         "filmStrip": "play_sub_level_90.png",
-         "numFrames": 127,
-         "invert": false,
-         "dragOrientation": "Vertical",
+         "version": 1,
          "handleName": "Data"
         }
        },
@@ -257,11 +247,11 @@
        },
        "bounds": {
         "version": 1,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
+        "acceptsHWFocus": "Children",
+        "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "30 24 90 90"
+        "bounds": "30 20 90 90"
        }
       },
       {
@@ -298,7 +288,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 0 150 24"
+        "bounds": "0 0 150 20"
        }
       },
       {
@@ -335,7 +325,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 114 150 38"
+        "bounds": "0 110 150 42"
        }
       }
      ]
@@ -699,14 +689,9 @@
        "componentData": {
         "version": 1,
         "name": "knob",
-        "type": "Knob",
+        "type": "rotaryDial_bi",
         "data": {
-         "version": 3,
-         "knobType": "FilmStrip",
-         "filmStrip": "play_sub_pan_90.png",
-         "numFrames": 127,
-         "invert": false,
-         "dragOrientation": "Vertical",
+         "version": 1,
          "handleName": "Data"
         }
        },
@@ -716,11 +701,11 @@
        },
        "bounds": {
         "version": 1,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
+        "acceptsHWFocus": "Children",
+        "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "13 24 90 90"
+        "bounds": "13 20 90 90"
        }
       },
       {
@@ -757,7 +742,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 0 116 24"
+        "bounds": "0 0 116 20"
        }
       },
       {
@@ -794,7 +779,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 114 116 38"
+        "bounds": "0 110 116 42"
        }
       }
      ]
@@ -2043,14 +2028,9 @@
        "componentData": {
         "version": 1,
         "name": "knob",
-        "type": "Knob",
+        "type": "rotaryDial_uni",
         "data": {
-         "version": 3,
-         "knobType": "FilmStrip",
-         "filmStrip": "play_sub_level_90.png",
-         "numFrames": 127,
-         "invert": false,
-         "dragOrientation": "Vertical",
+         "version": 1,
          "handleName": "Data"
         }
        },
@@ -2060,11 +2040,11 @@
        },
        "bounds": {
         "version": 1,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
+        "acceptsHWFocus": "Children",
+        "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "13 24 90 90"
+        "bounds": "13 20 90 90"
        }
       },
       {
@@ -2101,7 +2081,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 0 116 24"
+        "bounds": "0 0 116 20"
        }
       },
       {
@@ -2138,7 +2118,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 114 116 38"
+        "bounds": "0 110 116 42"
        }
       }
      ]
@@ -2212,14 +2192,9 @@
        "componentData": {
         "version": 1,
         "name": "knob",
-        "type": "Knob",
+        "type": "rotaryDial_bi",
         "data": {
-         "version": 3,
-         "knobType": "FilmStrip",
-         "filmStrip": "play_sub_pan_90.png",
-         "numFrames": 127,
-         "invert": false,
-         "dragOrientation": "Vertical",
+         "version": 1,
          "handleName": "Data"
         }
        },
@@ -2229,11 +2204,11 @@
        },
        "bounds": {
         "version": 1,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
+        "acceptsHWFocus": "Children",
+        "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "11 24 90 90"
+        "bounds": "11 20 90 90"
        }
       },
       {
@@ -2270,7 +2245,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 0 112 24"
+        "bounds": "0 0 112 20"
        }
       },
       {
@@ -2307,7 +2282,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 114 112 38"
+        "bounds": "0 110 112 42"
        }
       }
      ]

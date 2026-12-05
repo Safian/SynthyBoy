@@ -1712,14 +1712,9 @@
        "componentData": {
         "version": 1,
         "name": "knob",
-        "type": "Knob",
+        "type": "rotaryDial_uni",
         "data": {
-         "version": 3,
-         "knobType": "FilmStrip",
-         "filmStrip": "play_sub_level_60.png",
-         "numFrames": 127,
-         "invert": false,
-         "dragOrientation": "Vertical",
+         "version": 1,
          "handleName": "Data"
         }
        },
@@ -1729,7 +1724,7 @@
        },
        "bounds": {
         "version": 1,
-        "acceptsHWFocus": "Yes",
+        "acceptsHWFocus": "Children",
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
@@ -1839,14 +1834,9 @@
        "componentData": {
         "version": 1,
         "name": "knob",
-        "type": "Knob",
+        "type": "rotaryDial_uni_disabled",
         "data": {
-         "version": 3,
-         "knobType": "FilmStrip",
-         "filmStrip": "play_sub_level_60_disabled.png",
-         "numFrames": 127,
-         "invert": false,
-         "dragOrientation": "None",
+         "version": 1,
          "handleName": "Data"
         }
        },
@@ -1966,14 +1956,9 @@
        "componentData": {
         "version": 1,
         "name": "knob",
-        "type": "Knob",
+        "type": "rotaryDial_bi",
         "data": {
-         "version": 3,
-         "knobType": "FilmStrip",
-         "filmStrip": "play_sub_pan_60.png",
-         "numFrames": 127,
-         "invert": false,
-         "dragOrientation": "Vertical",
+         "version": 1,
          "handleName": "Data"
         }
        },
@@ -1983,7 +1968,7 @@
        },
        "bounds": {
         "version": 1,
-        "acceptsHWFocus": "Yes",
+        "acceptsHWFocus": "Children",
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
@@ -2093,14 +2078,9 @@
        "componentData": {
         "version": 1,
         "name": "knob",
-        "type": "Knob",
+        "type": "rotaryDial_bi_disabled",
         "data": {
-         "version": 3,
-         "knobType": "FilmStrip",
-         "filmStrip": "play_sub_pan_60_disabled.png",
-         "numFrames": 127,
-         "invert": false,
-         "dragOrientation": "None",
+         "version": 1,
          "handleName": "Data"
         }
        },
@@ -2273,14 +2253,9 @@
        "componentData": {
         "version": 1,
         "name": "knob",
-        "type": "Knob",
+        "type": "rotaryDial_uni",
         "data": {
-         "version": 3,
-         "knobType": "FilmStrip",
-         "filmStrip": "play_sub_level_60.png",
-         "numFrames": 127,
-         "invert": false,
-         "dragOrientation": "Vertical",
+         "version": 1,
          "handleName": "Data"
         }
        },
@@ -2290,7 +2265,7 @@
        },
        "bounds": {
         "version": 1,
-        "acceptsHWFocus": "Yes",
+        "acceptsHWFocus": "Children",
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
@@ -2400,14 +2375,9 @@
        "componentData": {
         "version": 1,
         "name": "knob",
-        "type": "Knob",
+        "type": "rotaryDial_uni_disabled",
         "data": {
-         "version": 3,
-         "knobType": "FilmStrip",
-         "filmStrip": "play_sub_level_60_disabled.png",
-         "numFrames": 127,
-         "invert": false,
-         "dragOrientation": "None",
+         "version": 1,
          "handleName": "Data"
         }
        },
@@ -2527,14 +2497,9 @@
        "componentData": {
         "version": 1,
         "name": "knob",
-        "type": "Knob",
+        "type": "rotaryDial_bi",
         "data": {
-         "version": 3,
-         "knobType": "FilmStrip",
-         "filmStrip": "play_sub_pan_60.png",
-         "numFrames": 127,
-         "invert": false,
-         "dragOrientation": "Vertical",
+         "version": 1,
          "handleName": "Data"
         }
        },
@@ -2544,7 +2509,7 @@
        },
        "bounds": {
         "version": 1,
-        "acceptsHWFocus": "Yes",
+        "acceptsHWFocus": "Children",
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
@@ -2654,14 +2619,9 @@
        "componentData": {
         "version": 1,
         "name": "knob",
-        "type": "Knob",
+        "type": "rotaryDial_bi_disabled",
         "data": {
-         "version": 3,
-         "knobType": "FilmStrip",
-         "filmStrip": "play_sub_pan_60_disabled.png",
-         "numFrames": 127,
-         "invert": false,
-         "dragOrientation": "None",
+         "version": 1,
          "handleName": "Data"
         }
        },

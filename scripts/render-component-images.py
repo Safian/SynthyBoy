@@ -67,14 +67,9 @@ def stage_label(out):
 
 
 def stage_dial(name):
-    """Pan / Level: the play_sub_* filmstrips (frame size from the file name) and the catalogue "dial" entry pictures."""
+    """Pan / Level: the catalogue "dial" entry pictures."""
     def stage(out):
-        m = mod(name)
         level = mod("level")
-        committed = NATIVE / name / "img"
-        for path in sorted(committed.glob(f"play_sub_{name}_*.png")):
-            m.write_strip(out / path.name, frame_size=int(path.stem.split("_")[3]),
-                          active=not path.stem.endswith("_inactive"))
         dial = entry(name, "dial")
         variants = level.dial_variants(dial)
         for v in variants:
@@ -104,9 +99,10 @@ def stage_hslider(out):
 
 
 def stage_macro_card(out):
-    from components.native.macro_card.macro_card import CARD_HEIGHT, CARD_WIDTH, macro_level_definition, render_macro_card
+    from components.native.macro_card.macro_card import CARD_HEIGHT, CARD_WIDTH, SUB_DIAL_SIZE, macro_level_definition, render_macro_card
     with tempfile.TemporaryDirectory() as td:
         level_def = macro_level_definition(None, Path(td))
+        mod("level").write_strip(Path(td) / "play_sub_level_90.png", SUB_DIAL_SIZE)
         with Image.open(Path(td) / "play_sub_level_90.png") as strip:
             render_macro_card(level_def, strip, "MACRO 1", 50, "F1 CUTOFF", width=CARD_WIDTH, height=CARD_HEIGHT).save(
                 out / "catalog-macro-card.png")

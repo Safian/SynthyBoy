@@ -2,7 +2,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Native MPC LEVEL dial component and generator with Smooth and CompactDial variants."""
 import copy
-import functools
 import math
 from pathlib import Path
 
@@ -97,6 +96,12 @@ _value_label = value_label
 
 
 def default_level_template():
+    template = _default_level_template()
+    as_dial(template["componentsData"][0])
+    return template
+
+
+def _default_level_template():
     return {
         "version": 2,
         "actions": [],
@@ -114,7 +119,7 @@ def default_level_template():
                     "version": 1,
                     "name": "knob",
                     "type": "Knob",
-                    "data": synthyboy_dial_data(None),
+                    "data": {},
                 },
                 "handle remapping": {"version": 1, "map": []},
                 "bounds": {
@@ -208,7 +213,7 @@ def dial_geometry(diameter):
     return radius, stroke, track
 
 
-def render_dial_frame(diameter, value, *, bipolar=False, active=True, value_arc=True, stops=0, parts=DIAL_PARTS, sweep_degrees=None):
+def render_dial_frame(diameter, value, *, bipolar=False, active=True, value_arc=True, stops=0, parts=DIAL_PARTS):
     """One dial picture from the shared tokens.
 
     value_arc=False leaves out the gradient value arc (the SteppedDial face); stops=N (>= 2) adds a dot on the track at each of
@@ -230,9 +235,8 @@ def render_dial_frame(diameter, value, *, bipolar=False, active=True, value_arc=
     side = diameter * ss
     radius, stroke, track = (v * ss for v in dial_geometry(diameter))
     centre = side / 2
-    # sweep_degrees: another sweep than the token's, kept symmetric about 12 o'clock (the host-rotated dial turns through the host's own range)
-    start = math.radians(_style_size("knob.start.degrees") if sweep_degrees is None else 270 - sweep_degrees / 2)
-    sweep = math.radians(_style_size("knob.sweep.degrees") if sweep_degrees is None else sweep_degrees)
+    start = math.radians(_style_size("knob.start.degrees"))
+    sweep = math.radians(_style_size("knob.sweep.degrees"))
     angle_of = lambda v: start + min(max(v, 0.0), 1.0) * sweep
 
     ys, xs = np.mgrid[0:side, 0:side].astype(np.float64) + 0.5
@@ -474,51 +478,35 @@ def render_dial_preview(diameter, states, *, bipolar=False, active=True, gap=0, 
     return canvas
 
 
-@functools.lru_cache(maxsize=32)
-def _strip_cache_dir():
-    """A per-input directory for rendered filmstrips: the key is the hash of everything the render reads (this file, the style loader, the colour and size tokens,
-    the Pillow and numpy versions), so a changed recipe or token never finds an old strip. The skin generator renders about twenty 127-frame strips on every run."""
-    import hashlib
-    import tempfile
-    import numpy
-    root = Path(__file__).resolve().parents[2]
-    digest = hashlib.sha256()
-    for path in (Path(__file__), root / "style.py", root / "colors.json", root / "sizes.json"):
-        digest.update(path.read_bytes())
-    digest.update(f"{Image.__version__ if Image else ''}/{numpy.__version__}".encode())
-    return Path(tempfile.gettempdir()) / "synthyboy-dial-strips" / digest.hexdigest()[:20]
-
-
-@functools.lru_cache(maxsize=None)
-def _strip_png(frame_size, bipolar, active):
-    import io
-    cached = _strip_cache_dir() / f"{frame_size}_{int(bipolar)}_{int(active)}.png"
-    if cached.is_file():
-        return cached.read_bytes()
-    strip = Image.new("RGBA", (frame_size, frame_size * FRAMES))
-    for i in range(FRAMES):
-        strip.paste(render_dial_frame(frame_size, i / (FRAMES - 1), bipolar=bipolar, active=active), (0, i * frame_size))
-    buffer = io.BytesIO()
-    strip.save(buffer, format="PNG")
-    cached.parent.mkdir(parents=True, exist_ok=True)
-    cached.write_bytes(buffer.getvalue())
-    return buffer.getvalue()
-
-
 def write_strip(path, frame_size=SIZE, bipolar=False, active=True):
-    """The native knob filmstrip: FRAMES pictures of render_dial_frame, minimum at the top."""
+    """A dial as ONE 127-frame film strip (render_dial_frame per frame, minimum at the top). No cell of this component uses it: the skin's dials are the layered dial
+    type (`dial_entry`); it stays for a caller that still places a film strip `Knob` (`synthyboy_dial_data`)."""
     if Image is None:
         raise RuntimeError("Pillow is required to generate dial filmstrips")
-    Path(path).write_bytes(_strip_png(int(frame_size), bool(bipolar), bool(active)))
+    strip = Image.new("RGBA", (int(frame_size), int(frame_size) * FRAMES))
+    for i in range(FRAMES):
+        strip.paste(render_dial_frame(int(frame_size), i / (FRAMES - 1), bipolar=bool(bipolar), active=bool(active)), (0, i * int(frame_size)))
+    strip.save(path, format="PNG")
 
 
-def write_disabled_strip(path, frame_size=SIZE, bipolar=False):
-    """The disabled look of a knob filmstrip (`play_sub_*_disabled.png`): every frame of the active strip through style.dim_artwork."""
-    import io
-    from components.style import dim_artwork
-    if Image is None:
-        raise RuntimeError("Pillow is required to generate dial filmstrips")
-    dim_artwork(Image.open(io.BytesIO(_strip_png(int(frame_size), bool(bipolar), True)))).save(path, format="PNG")
+def dial_entry(name, rect, polarity="UniPolar", *, disabled=False, handle="Data", focus=None):
+    """A cell's dial at `rect` (x, y, w, h): an instance of the layered dial type of components/native/rotary (the ring film strip under the host-rotated pointer),
+    whatever its size. `handle`: the cell's handle the dial follows; `focus`: the instance's acceptsHWFocus when the cell needs another one than the type's default
+    (Children; No when disabled)."""
+    from components.native.rotary.rotary import dial_part
+    part = dial_part(name, [int(v) for v in rect], polarity, disabled=disabled, handle=handle)
+    if focus is not None:
+        part["bounds"]["acceptsHWFocus"] = focus
+    return part
+
+
+def as_dial(item, polarity="UniPolar", *, disabled=False):
+    """Make the entry `item` of a cell template the dial (`dial_entry`) at the item's own bounds; its name and gates stay."""
+    part = dial_entry(item["componentData"]["name"], item["bounds"]["bounds"].split(), polarity, disabled=disabled)
+    item["componentData"] = part["componentData"]
+    item["handle remapping"] = part["handle remapping"]
+    item["bounds"]["acceptsHWFocus"] = part["bounds"]["acceptsHWFocus"]
+    return item
 
 
 def synthyboy_dial_data(skins_dir, *, frame_size=SIZE, bipolar=False, active=True):
@@ -544,9 +532,7 @@ def sub_dial_definition(template, skins_dir, *, bipolar=False):
         if item["componentData"].get("type") == "Focus":
             item["componentData"]["data"] = focus_ring_data()
     controls = {item["componentData"]["name"]: item for item in definition["componentsData"]}
-    controls["knob"]["componentData"]["data"] = synthyboy_dial_data(
-        skins_dir, frame_size=SIZE, bipolar=bipolar
-    )
+    as_dial(controls["knob"], "BiPolar" if bipolar else "UniPolar")
     caption = controls["name"]
     caption["bounds"]["bounds"] = _style_rect("level.sub_dial_definition.caption.bounds.bounds")
     style = caption["componentData"]["data"]["textStyle"]
@@ -624,9 +610,7 @@ def compact_side_dial_definition(template=None, skins_dir=None, *, bipolar=False
     ]
 
     controls = {item["componentData"]["name"]: item for item in definition["componentsData"]}
-    controls["knob"]["componentData"]["data"] = synthyboy_dial_data(
-        skins_dir, frame_size=COMPACT_48_RECTS["knob"][2], bipolar=bipolar
-    )
+    as_dial(controls["knob"], "BiPolar" if bipolar else "UniPolar")
     if "value" not in controls:
         val = _value_label("value", COMPACT_48_RECTS["value"])
         apply_dial_text_style(val["componentData"]["data"]["textStyle"])
@@ -642,12 +626,6 @@ def compact_level_definition(template=None, skins_dir=None):
 # -------------------------------------------------------------------------
 # CompactDial variant API
 # -------------------------------------------------------------------------
-
-def _dial_for_polarity(skins_dir, polarity, frame_size):
-    if polarity not in ("BiPolar", "UniPolar"):
-        raise ValueError(f"Unsupported native dial polarity: {polarity}")
-    return synthyboy_dial_data(skins_dir, frame_size=frame_size, bipolar=polarity == "BiPolar")
-
 
 def compact_dial_definition(template, rects=None, polarity="UniPolar", height=None, *, skins_dir=None):
     definition = copy.deepcopy(template)
@@ -675,7 +653,7 @@ def compact_dial_definition(template, rects=None, polarity="UniPolar", height=No
         if name in rects:
             item["bounds"]["bounds"] = "%d %d %d %d" % tuple(rects[name])
         if name == "knob":
-            control["data"] = _dial_for_polarity(skins_dir, polarity, rects["knob"][2])
+            as_dial(item, polarity)
         elif name == "name":
             control["data"]["handleName"] = "Caption"
             dial_caption_style(control["data"].setdefault("textStyle", {}))
@@ -715,7 +693,7 @@ def labelled_dial_definition(rects, *, polarity="UniPolar", skins_dir=None, focu
     if focus:
         parts.append(part("focus", "Focus", focus_ring_data(), rects["focus"], "Yes", "WhenFocussed"))
     parts += [
-        part("knob", "Knob", _dial_for_polarity(skins_dir, polarity, rects["knob"][2]), rects["knob"], "Yes"),
+        dial_entry("knob", rects["knob"], polarity),
         part("name", "Label", label("Name", "Caption", text_style("Upper Case")), rects["name"], "No"),
         part("value", "Label", label("Value", "Data", text_style("Original")), rects["value"], "No"),
     ]
@@ -735,21 +713,45 @@ def host_template_key_order(definition):
     return ordered
 
 
+def dial_label_justification(rects):
+    """The justification of a dial's caption and value from the cell layout: labels that start right of the knob are left aligned at the same x (the side-label rule),
+    labels above or below the knob are centred."""
+    knob_x, _, knob_w, _ = rects["knob"]
+    return "left verticallyCentred" if rects["name"][0] >= knob_x + knob_w else "horizontallyCentred verticallyCentred"
+
+
+def number_menu_actions():
+    """A double tap or Enter on the dial cell opens the number menu of its value."""
+    return [{"version": 1, "onAction": trigger, "handler": "Show Overlay", "handleName": "Data", "additionalData": "fx editor number menu"}
+            for trigger in ("Double Click", "Enter Pressed")]
+
+
 def labelled_dial_cells(skins_dir, file):
-    """The dial cells of `level.skin_labelled_dials` that live in skin/`file`: {definition key: definition}; one row = polarity, label justification and the three rects."""
+    """The dial cells of `level.skin_labelled_dials` that live in skin/`file`: {definition key: definition}; one row = polarity and the three rects, `number_menu` when a
+    double tap or Enter opens the number menu. The labels follow the layout: beside the knob left aligned, above or below it centred (`dial_label_justification`)."""
     cells = {}
     for key, row in _style_size("level.skin_labelled_dials").items():
         if row["file"] == file:
             rects = {name: tuple(row[name]) for name in ("knob", "name", "value")}
             cells[key] = host_template_key_order(labelled_dial_definition(rects, polarity=row["polarity"], skins_dir=skins_dir, focus=False,
-                                                                          justification=row["justification"]))
+                                                                          justification=dial_label_justification(rects)))
+            if row.get("number_menu"):
+                cells[key]["actions"] = number_menu_actions()
             if "inactive" in row:   # the disabled twin of the cell, named by the row
                 cells[row["inactive"]] = inactive_dial_definition(cells[key])
     return cells
 
 
+def _dial_types():
+    from components.native.rotary.rotary import POLARITIES, definition_key
+    return {definition_key(polarity): definition_key(polarity, True) for polarity in POLARITIES}
+
+
+_DIAL_TYPES = _dial_types()   # the enabled dial type -> its disabled twin
+
+
 def inactive_dial_definition(definition):
-    """The `NativeInactive` face of a dial definition: no focus ring, no touch, no coarse wheel, the disabled strip and the disabled text colour."""
+    """The `NativeInactive` face of a dial definition: no focus ring, no touch, no coarse wheel, the disabled dial type and the disabled text colour."""
     inactive = copy.deepcopy(definition)
     inactive["ignoreMousePresses"] = True
     inactive["disableCoarseDataWheel"] = True
@@ -757,9 +759,8 @@ def inactive_dial_definition(definition):
     for item in inactive["componentsData"]:
         item["bounds"]["acceptsHWFocus"] = "No"
         kind, data = item["componentData"]["type"], item["componentData"]["data"]
-        if kind == "Knob":
-            data["filmStrip"] = data["filmStrip"].replace(".png", "_disabled.png")
-            data["dragOrientation"] = "None"
+        if kind in _DIAL_TYPES:
+            item["componentData"]["type"] = _DIAL_TYPES[kind]
         elif kind == "Label":
             data["textStyle"]["colour"] = dial_text_colour(True)
     return inactive
@@ -830,23 +831,6 @@ def osc_position_panels(skins_dir, file):
     return panels
 
 
-def _ensure_strips(skins_dir, definitions):
-    """Write every `play_sub_<level|pan>_<n>[_inactive|_disabled].png` the definitions reference (and, once, the whole strip set the skin carries)."""
-    strips = _style_size("level.skin_strips")
-    wanted = set()
-    for family in ("level", "pan"):
-        for size in strips["sizes"]:
-            wanted.add((family, size, ""))
-        wanted.update((family, size, "_disabled") for size in strips["disabled"].get(family, ()))   # no pan 90 disabled strip: nothing references it (982713053)
-        wanted.update((family, size, "_inactive") for size in strips["inactive"].get(family, ()))
-    for family, size, suffix in sorted(wanted):
-        path = Path(skins_dir) / f"play_sub_{family}_{size}{suffix}.png"
-        if suffix == "_disabled":
-            write_disabled_strip(path, size, family == "pan")
-        else:
-            write_strip(path, size, family == "pan", active=suffix == "")
-
-
 def _dial_cell(key, polarity="UniPolar", *, skins_dir, focus=True):
     return labelled_dial_definition({name: tuple(rect) for name, rect in _style_size("level.skin_cells")[key].items()},
                                     polarity=polarity, skins_dir=skins_dir, focus=focus)
@@ -873,17 +857,18 @@ def _skin_dials(skins_dir, family):
             out["oscNativeDialBelow_" + name] = dial_below_definition(skins_dir, polarity)
             out["NativeInactive oscNativeDialBelow_" + name] = inactive_dial_definition(out["oscNativeDialBelow_" + name])
         out.update(labelled_dial_cells(skins_dir, "defs_osc.json"))
-    elif family in ("filter", "lfo", "mixer"):
+    elif family in ("filter", "lfo", "mixer", "env"):
         out.update(labelled_dial_cells(skins_dir, f"defs_{family}.json"))
     elif family == "voice":
         out["voiceNativeStepLevel"] = bare_dial_definition(skins_dir, _style_size("level.skin_step_level_diameter"), polarity="BiPolar")
     if family == "common":
-        _ensure_strips(skins_dir, out)   # the one place that writes the whole strip set; the other families only reference it
+        from components.native.rotary.rotary import build_skin_definitions as dial_types
+        out.update(dial_types(skins_dir))
     return out
 
 
 def build_skin_definitions_common(skins_dir):
-    """The level-owned part of `skin/defs_common.json`: no definition (the 90 / 60 px side-label dials `compactNativeDial*` were unreachable and are gone), but the whole strip set of the skin."""
+    """The level-owned part of `skin/defs_common.json`: the four dial types (`rotaryDial_*` of components/native/rotary) every dial cell places, with their pictures."""
     return _skin_dials(skins_dir, "common")
 
 
@@ -895,6 +880,11 @@ def build_skin_definitions_play(skins_dir):
 def build_skin_definitions_osc(skins_dir):
     """The level-owned definitions of `skin/defs_osc.json`: the compact Noise level and the dials with name and value below."""
     return _skin_dials(skins_dir, "osc")
+
+
+def build_skin_definitions_env(skins_dir):
+    """The level-owned dial cells of `skin/defs_env.json` (rows of `level.skin_labelled_dials`): the envelope dial and the bipolar curve dial."""
+    return _skin_dials(skins_dir, "env")
 
 
 def build_skin_definitions_filter(skins_dir):
@@ -1164,29 +1154,7 @@ def build_native_smooth_dial_with_indicator_definition(
         },
     }
 
-    knob_data = synthyboy_dial_data(skins_dir, frame_size=rects["knob"][2], active=active)
-    if not active:
-        knob_data["dragOrientation"] = "None"
-        knob_data["ignoreMousePresses"] = True
-
-    knob_comp = {
-        "version": 2,
-        "componentData": {
-            "version": 1,
-            "name": "knob",
-            "type": "Knob",
-            "data": knob_data,
-        },
-        "handle remapping": {"version": 1, "map": []},
-        "bounds": {
-            "version": 1,
-            "acceptsHWFocus": "No",
-            "showWhenDataModelInvalid": "Show",
-            "whenVisible": "Always",
-            "boundsType": "Absolute",
-            "bounds": "%d %d %d %d" % tuple(rects["knob"]),
-        },
-    }
+    knob_comp = dial_entry("knob", rects["knob"], disabled=not active, focus="No")   # the focus ring above is the cell's focus stop
 
     if interactive_toggle:
         caption_data = {
@@ -1362,7 +1330,8 @@ __all__ = [
     "state_pair_definition",
     "state_pairs",
     "dial_below_definition",
-    "write_disabled_strip",
+    "dial_entry",
+    "as_dial",
     "build_skin_definitions_common",
     "build_skin_definitions_play",
     "build_skin_definitions_osc",
@@ -1379,7 +1348,7 @@ def bare_dial_definition(skins_dir, diameter, *, polarity):
     rect = (0, 0, diameter, diameter)
     focus = entry("focus", "Focus", focus_ring_data(), rect, focus="No")
     focus["bounds"]["whenVisible"] = "WhenFocussed"
-    knob = entry("knob", "Knob", _dial_for_polarity(skins_dir, polarity, diameter), rect)
+    knob = dial_entry("knob", rect, polarity)
     return passive_layer([focus, knob])
 
 
@@ -1420,11 +1389,7 @@ def stacked_dial_definition(skins_dir, size, *, diameter, caption_height,
         alternate["componentData"]["data"].update(type="Text", text=alt_text)
         definition["componentsData"].append(alternate)
     definition["ignoreMousePresses"] = False
-    definition["actions"] = [
-        {"version": 1, "onAction": trigger, "handler": "Show Overlay",
-         "handleName": "Data", "additionalData": "fx editor number menu"}
-        for trigger in ("Double Click", "Enter Pressed")
-    ]
+    definition["actions"] = number_menu_actions()
     return definition
 
 
@@ -1436,7 +1401,7 @@ def card_dial_definition(skins_dir, row):
     centre = "horizontallyCentred verticallyCentred"
     caption = _label_component("name", "Name", "Caption", row["name"], _style_size("font.caption"), _style_argb("text.caption"), centre)
     dial_caption_style(caption["componentData"]["data"]["textStyle"])
-    knob = entry("knob", "Knob", _dial_for_polarity(skins_dir, row["polarity"], row["knob"][2]), row["knob"])
+    knob = dial_entry("knob", row["knob"], row["polarity"])
     value = _label_component("value", "Value", "Data", row["value"], _style_size("font.value"), _style_argb("text.value"), centre)
     apply_dial_text_style(value["componentData"]["data"]["textStyle"])
     parts = [caption, knob, value]
@@ -1454,8 +1419,8 @@ def card_dials(skins_dir, file):
 
 
 def stacked_dials(skins_dir, file):
-    """The stacked dials (caption above, 90 px knob, value below) of `level.skin_stacked_dials` that live in skin/`file`: {definition key: definition}; one row = size, caption height, polarity."""
-    return {key: stacked_dial_definition(skins_dir, tuple(row["size"]), diameter=_style_size("level.skin_step_level_diameter"), caption_height=row["caption_height"], polarity=row["polarity"])
+    """The stacked dials (caption above, 90 px knob, value below) of `level.skin_stacked_dials` that live in skin/`file`: {definition key: definition}; one row = size, polarity; the caption row is `level.stacked_caption_height` high in every cell."""
+    return {key: stacked_dial_definition(skins_dir, tuple(row["size"]), diameter=_style_size("level.skin_step_level_diameter"), caption_height=_style_size("level.stacked_caption_height"), polarity=row["polarity"])
             for key, row in _style_size("level.skin_stacked_dials").items() if row["file"] == file}
 
 
@@ -1469,15 +1434,7 @@ def _osc_dial_label(name, kind, handle, rect, em, justification, upper=False, di
 
 
 def _osc_dial_knob(name, rect, handle, polarity, disabled):
-    from components.native.button.button import entry
-    data = _dial_for_polarity(None, polarity, rect[2])
-    data["handleName"] = handle
-    if disabled:
-        data["filmStrip"] = data["filmStrip"].replace(".png", "_disabled.png")
-        data["dragOrientation"] = "None"
-    knob = entry(name, "Knob", data, rect, focus="No" if disabled else "Yes")
-    knob["bounds"]["showWhenDataModelInvalid"] = "Show"   # the cell is a definition: its parent instance owns the gate (the skin's cells carry Show)
-    return knob
+    return dial_entry(name, rect, polarity, disabled=disabled, handle=handle)   # the cell is a definition: its parent instance owns the gate (the dial carries Show)
 
 
 def dial_below_children(x, y, width, *, handle="Data", caption_handle="Caption", polarity="UniPolar",

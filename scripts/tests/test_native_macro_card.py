@@ -28,7 +28,7 @@ class TestNativeMacroCard(unittest.TestCase):
         self.tmp_dir.cleanup()
 
     def test_level_definition_matches_playsublevel_factory(self):
-        """Verify macro_level_definition matches the Play sub level dial: 90px FilmStrip knob, name right, value beneath."""
+        """Verify macro_level_definition matches the Play sub level dial: 90 px dial, name right, value beneath."""
         defn = nmc.macro_level_definition(skins_dir=self.skins_dir)
 
         self.assertEqual(defn.get("version"), 2)
@@ -41,24 +41,12 @@ class TestNativeMacroCard(unittest.TestCase):
         self.assertIn("name", components)
         self.assertIn("value", components)
 
-        # 1. Knob: 90x90 FilmStrip cyan unipolar dial
+        # 1. Knob: the layered unipolar dial type on the cell's Data
         knob_comp = components["knob"]["componentData"]
         self.assertEqual(knob_comp["name"], "knob")
-        self.assertEqual(knob_comp["type"], "Knob")
-        knob_data = knob_comp["data"]
-        self.assertEqual(knob_data["knobType"], "FilmStrip")
-        self.assertEqual(knob_data["filmStrip"], "play_sub_level_90.png")
-        self.assertEqual(knob_data["numFrames"], 127)
-        self.assertEqual(knob_data["handleName"], "Data")
-        self.assertFalse(knob_data["invert"])
-        self.assertEqual(knob_data["dragOrientation"], "Vertical")
+        self.assertEqual(knob_comp["type"], "rotaryDial_uni")
+        self.assertEqual(components["knob"]["handle remapping"]["map"], [])
         self.assertEqual(components["knob"]["bounds"]["bounds"], " ".join(map(str, nmc.KNOB_RECT)))
-
-        # Verify generated strip
-        strip_file = self.skins_dir / "play_sub_level_90.png"
-        self.assertTrue(strip_file.is_file())
-        with Image.open(strip_file) as strip_im:
-            self.assertEqual(strip_im.size, (90, 90 * 127))
 
         # 2. Name label: centered below value from shared MacroCard contract
         name_comp = components["name"]["componentData"]
@@ -113,6 +101,7 @@ class TestNativeMacroCard(unittest.TestCase):
         """Verify authentic rendering: frameless percentage, no TUNE box, 48px button, 0 yellow pixels, clean value/name separation."""
         level_def = nmc.macro_level_definition(skins_dir=self.skins_dir)
         strip_path = self.skins_dir / "play_sub_level_90.png"
+        nmc.write_strip(strip_path, nmc.SUB_DIAL_SIZE)   # the picture's dial: the level recipe as a strip
 
         with Image.open(strip_path) as strip_im:
             card = nmc.render_macro_card(

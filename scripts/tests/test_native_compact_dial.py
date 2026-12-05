@@ -38,11 +38,8 @@ class CompactNativeDialTests(unittest.TestCase):
                 self.assertCountEqual([c["componentData"]["name"] for c in result["componentsData"]], bounds)
                 for name, rect in bounds.items():
                     self.assertEqual(components[name]["bounds"]["bounds"], "%d %d %d %d" % rect)
-                knob = components["knob"]["componentData"]["data"]
-                family = "pan" if polarity == "BiPolar" else "level"
-                frame_size = int(components["knob"]["bounds"]["bounds"].split()[2])
-                self.assertEqual((knob["handleName"], knob["knobType"]), ("Data", "FilmStrip"))
-                self.assertEqual(knob["filmStrip"], f"play_sub_{family}_{frame_size}.png")
+                self.assertEqual(components["knob"]["componentData"]["type"], "rotaryDial_bi" if polarity == "BiPolar" else "rotaryDial_uni")
+                self.assertEqual(components["knob"]["handle remapping"]["map"], [])   # the dial follows the cell's Data
                 self.assertEqual(components["name"]["componentData"]["data"]["handleName"], "Caption")
                 self.assertEqual(result["actions"], [{"handler": "Focus Lost"}])
 
@@ -70,11 +67,8 @@ class CompactNativeDialTests(unittest.TestCase):
                 for name, rect in compact_48_bounds.items():
                     self.assertEqual(components[name]["bounds"]["bounds"], "%d %d %d %d" % rect)
 
-                knob = components["knob"]["componentData"]["data"]
-                family = "pan" if polarity == "BiPolar" else "level"
-                frame_size = int(components["knob"]["bounds"]["bounds"].split()[2])
-                self.assertEqual((knob["handleName"], knob["knobType"]), ("Data", "FilmStrip"))
-                self.assertEqual(knob["filmStrip"], f"play_sub_{family}_{frame_size}.png")
+                self.assertEqual(components["knob"]["componentData"]["type"], "rotaryDial_bi" if polarity == "BiPolar" else "rotaryDial_uni")
+                self.assertEqual(components["knob"]["handle remapping"]["map"], [])   # the dial follows the cell's Data
 
                 name_ctrl = components["name"]["componentData"]["data"]
                 self.assertEqual(name_ctrl["handleName"], "Caption")
@@ -93,30 +87,25 @@ class CompactNativeDialTests(unittest.TestCase):
                 self.assertEqual(result["backgroundData"]["focussed"]["colour"], style.native_color("transparent"))
                 self.assertEqual(result["backgroundData"]["unfocussed"]["colour"], style.native_color("transparent"))
 
-    def test_stacked_dials_ship_art_and_bind_to_data(self):
+    def test_stacked_dials_place_the_dial_type_on_data(self):
         with tempfile.TemporaryDirectory() as tmp:
-            for polarity, family in (("UniPolar", "level"), ("BiPolar", "pan")):
+            for polarity, kind in (("UniPolar", "rotaryDial_uni"), ("BiPolar", "rotaryDial_bi")):
                 definition = stacked_dial_definition(tmp, (120, 124), diameter=90, caption_height=16, polarity=polarity)
-                knob = next(child["componentData"]["data"] for child in definition["componentsData"]
-                            if child["componentData"]["type"] == "Knob")
-                self.assertEqual(knob["knobType"], "FilmStrip")
-                self.assertEqual(knob["handleName"], "Data")
-                self.assertEqual(knob["filmStrip"], f"play_sub_{family}_90.png")
-                with Image.open(Path(tmp) / knob["filmStrip"]) as img:
-                    self.assertEqual(img.size, (90, 90 * knob["numFrames"]))
+                knob = next(child for child in definition["componentsData"] if child["componentData"]["name"] == "knob")
+                self.assertEqual(knob["componentData"]["type"], kind)
+                self.assertEqual(knob["handle remapping"]["map"], [])
+                self.assertEqual(knob["bounds"]["bounds"].split()[2:], ["90", "90"])
+                self.assertEqual(list(Path(tmp).glob("play_sub_*.png")), [])   # no strip per size: the dial type's pictures are the rotary component's
 
-    def test_native_skin_strips_and_readout(self):
+    def test_native_skin_dial_and_readout(self):
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp)
-            for bipolar, filename in ((True, "play_sub_pan_40.png"), (False, "play_sub_level_40.png")):
+            for bipolar, kind in ((True, "rotaryDial_bi"), (False, "rotaryDial_uni")):
                 source = template()
                 source["componentsData"].pop()  # Some SDK knobs only carry the caption.
                 factory = compact_pan_definition if bipolar else compact_level_definition
                 definition = factory(source, directory)
                 children = {c["componentData"]["name"]: c for c in definition["componentsData"]}
                 self.assertEqual(children["value"]["bounds"]["bounds"], "%d %d %d %d" % tuple(style.size("level.compact_48_rects.value")))
-                data = children["knob"]["componentData"]["data"]
-                self.assertEqual((data["knobType"], data["filmStrip"]), ("FilmStrip", filename))
-                self.assertEqual(data["handleName"], "Data")
-                with Image.open(directory / filename) as strip:
-                    self.assertEqual(strip.size, (40, 40 * data["numFrames"]))
+                self.assertEqual(children["knob"]["componentData"]["type"], kind)
+                self.assertEqual(children["knob"]["bounds"]["bounds"], "%d %d %d %d" % tuple(style.size("level.compact_48_rects.knob")))

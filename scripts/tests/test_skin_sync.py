@@ -188,7 +188,7 @@ class TestSkinSync(unittest.TestCase):
 
     def test_changed_level_strip_fails(self):
         from PIL import Image
-        for name in ("play_sub_pan_76.png", "play_sub_level_56_disabled.png"):
+        for name in ("rotary_ring_bi_32f.png", "rotary_pointer_disabled.png"):
             skin = Path(self.tmp.name) / name
             shutil.copytree(self.skin, skin)
             image = Image.open(skin / name).convert("RGBA")
@@ -325,7 +325,7 @@ ALLOWED_ROW_KEYS = {
     "mod_row.skin_cells": {"file", "kind", "width"},
     "panel.skin_block_cards": {"file", "size", "title"},
     "active_text.skin_cells": {"file", "size"},
-    "level.skin_labelled_dials": {"file", "polarity", "knob", "name", "value", "inactive"},   # the three rects are the layout of the cell
+    "level.skin_labelled_dials": {"file", "polarity", "knob", "name", "value", "inactive", "number_menu"},   # the three rects are the layout of the cell
     "level.skin_card_dials": {"file", "polarity", "knob", "name", "value"},
     "level.skin_state_pairs": {"file", "active", "active_focus", "coarse", "gate", "inactive", "name"},   # which twin is which, and its gate: structure
     "level.skin_pair_panels": {"file", "size", "cells", "second_off"},
@@ -338,15 +338,13 @@ ALLOWED_ROW_KEYS = {
 }
 # Look keys that rows still hold and the conversion that removes them (TODO.md): shrink this table, never grow it.
 PENDING_LOOK_KEYS = {
-    "level.skin_labelled_dials": {"justification"},
-    "level.skin_stacked_dials": {"caption_height"},
     "button.skin_action_cells": {"on", "off", "read_only"},
     "panel.skin_flat_shapes": {"colour"},
     "panel.skin_picture_frames": {"image"},
     "name_value.skin_header_number_cells": {"image", "face", "value", "value_height", "name", "name_height", "name_justification", "name_type"},
 }
 # Tables that are not row tables of cells: one look record each (named variants, one-off geometry).
-LOOK_TABLES = {"selector.skin_list_variants", "name_value.skin_number_variants", "selector.skin_number_menu", "level.skin_strips", "level.skin_cells"}
+LOOK_TABLES = {"selector.skin_list_variants", "name_value.skin_number_variants", "selector.skin_number_menu", "level.skin_cells"}
 
 
 class TestSkinTableGuard(unittest.TestCase):

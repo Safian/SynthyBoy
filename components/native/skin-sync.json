@@ -106,6 +106,14 @@
       "target": "skin/defs_osc.json"
     },
     {
+      "name": "level_env",
+      "module": "components.native.level.level",
+      "builders": [
+        "build_skin_definitions_env"
+      ],
+      "target": "skin/defs_env.json"
+    },
+    {
       "name": "level_filter",
       "module": "components.native.level.level",
       "builders": [

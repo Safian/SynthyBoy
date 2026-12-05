@@ -15,7 +15,7 @@ Every picture is drawn at ONE reference size (`rotary.reference`, the largest di
 scales the pictures to them. The disabled look is the enabled picture through `style.dim_artwork`, the one disabled look of every control face.
 
 Host facts this relies on (docs/dsp-knowledge/skin-host-behaviour.md, "Rotated-image knob"): the host rotates the foreground about the centre of the knob bounds
-through `rotary.sweep.degrees`, symmetric about 12 o'clock, unrotated at `rotary.rest.value`, so the ring is drawn over that sweep (not `knob.sweep.degrees`);
+through 311 degrees, symmetric about 12 o'clock, unrotated at `rotary.rest.value`: the dial tokens `knob.start.degrees` and `knob.sweep.degrees` hold that range, so the ring fits;
 both knob pictures and an `Image` film strip frame are scaled to the bounds; `imageScale` multiplies that fit and stays 1.
 
 SDK: ui-reference.md 6.2 Knob (`RotatingImage`: `foregroundImage`, `backgroundImage`, `imageScale`), 6.6 Image (`FilmStrip`).
@@ -30,7 +30,7 @@ except ImportError:
     Image = None
 
 REFERENCE = _size("rotary.reference")
-SWEEP = _size("rotary.sweep.degrees")
+SWEEP = _size("knob.sweep.degrees")
 REST = _size("rotary.rest.value")
 RING_FRAMES = _size("rotary.ring.frames")
 POLARITIES = ("UniPolar", "BiPolar")
@@ -56,7 +56,7 @@ def _layers(value, polarity, parts, disabled):
     from components.style import dim_artwork
     if Image is None:
         raise RuntimeError("Pillow is required to render the dial layers")
-    picture = render_dial_frame(REFERENCE, value, bipolar=polarity == "BiPolar", parts=parts, sweep_degrees=SWEEP)
+    picture = render_dial_frame(REFERENCE, value, bipolar=polarity == "BiPolar", parts=parts)
     return dim_artwork(picture) if disabled else picture
 
 

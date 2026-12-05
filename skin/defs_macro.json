@@ -29,14 +29,9 @@
        "componentData": {
         "version": 1,
         "name": "knob",
-        "type": "Knob",
+        "type": "rotaryDial_uni",
         "data": {
-         "version": 3,
-         "knobType": "FilmStrip",
-         "filmStrip": "play_sub_level_90.png",
-         "numFrames": 127,
-         "invert": false,
-         "dragOrientation": "Vertical",
+         "version": 1,
          "handleName": "Data"
         }
        },
@@ -46,7 +41,7 @@
        },
        "bounds": {
         "version": 1,
-        "acceptsHWFocus": "Yes",
+        "acceptsHWFocus": "Children",
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",

@@ -83,8 +83,7 @@ else:
     definition = definitions[level_type]
 children = {item["componentData"]["name"]: item["componentData"] for item in definition["componentsData"]}
 assert {"knob", "name", "value"} <= children.keys()
-knob = children["knob"]["data"]
-assert knob["numFrames"] == 127 and Path(knob["filmStrip"]).is_file()
+assert children["knob"]["type"] == "rotaryDial_uni"
 """
                 subprocess.run([sys.executable, "-E", "-c", verify, str(folder / (name + ".py"))],
                                cwd=tmp, check=True)

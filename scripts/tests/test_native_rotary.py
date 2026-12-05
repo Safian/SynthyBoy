@@ -109,7 +109,7 @@ class TestNativeRotary(unittest.TestCase):
         for polarity in rotary.POLARITIES:
             for index in (0, 8, 20, rotary.RING_FRAMES - 1):
                 value = rotary.ring_frame_value(index, lag=0)
-                whole = Image.alpha_composite(ground, render_dial_frame(rotary.REFERENCE, value, bipolar=polarity == "BiPolar", sweep_degrees=rotary.SWEEP))
+                whole = Image.alpha_composite(ground, render_dial_frame(rotary.REFERENCE, value, bipolar=polarity == "BiPolar"))
                 layered = ground.copy()
                 layered.alpha_composite(rotary.render_ring_frame(index, polarity, lag=0))
                 layered.alpha_composite(rotary.render_pointer().rotate(-(value - rotary.REST) * rotary.SWEEP, resample=Image.Resampling.BICUBIC))
