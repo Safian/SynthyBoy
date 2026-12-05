@@ -409,6 +409,21 @@ def titled_active_text_group_entry(
     }
 
 
+def active_text_cell_definition(key, size):
+    """One toggle cell of the skin (`active_text.skin_cells`, components/sizes.json): the whole `size` is one Button on handle Data whose pictures are `<key>_on.png` / `<key>_off.png`;
+    Enter Pressed toggles the switch."""
+    child = active_text_child("button", f"{key}_on.png", f"{key}_off.png", (0, 0) + tuple(size), handle="Data")
+    clear = {"version": 1, "colour": "0", "image": ""}
+    return {"version": 2, "actions": [{"version": 1, "onAction": "Enter Pressed", "handler": "Toggle Switch", "handleName": "Data", "additionalData": ""}],
+            "backgroundData": {"version": 1, "focussed": dict(clear), "unfocussed": dict(clear)},
+            "ignoreMousePresses": False, "disableCoarseDataWheel": False, "componentsData": [child]}
+
+
+def active_text_cells(skins_dir, file):
+    """The toggle cells of `active_text.skin_cells` that live in skin/`file`: {definition key: definition} (their pictures are drawn by the pages' picture generators)."""
+    return {key: active_text_cell_definition(key, row["size"]) for key, row in _style_size("active_text.skin_cells").items() if row["file"] == file}
+
+
 def build_skin_definitions(skins_dir):
     """The skin carries no ActiveText definition and no ActiveText picture (`active_text_on/off.png` were referenced by nothing and deleted in 982713053): nothing is written."""
     return {}

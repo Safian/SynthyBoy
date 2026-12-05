@@ -335,6 +335,38 @@
       "target": "skin/defs_voice.json"
     },
     {
+      "name": "active_text_cells_env",
+      "module": "components.native.active_text.active_text",
+      "builders": [
+        "active_text_cells:defs_env.json"
+      ],
+      "target": "skin/defs_env.json"
+    },
+    {
+      "name": "active_text_cells_master",
+      "module": "components.native.active_text.active_text",
+      "builders": [
+        "active_text_cells:defs_master.json"
+      ],
+      "target": "skin/defs_master.json"
+    },
+    {
+      "name": "active_text_cells_tuning",
+      "module": "components.native.active_text.active_text",
+      "builders": [
+        "active_text_cells:defs_tuning.json"
+      ],
+      "target": "skin/defs_tuning.json"
+    },
+    {
+      "name": "active_text_cells_voice",
+      "module": "components.native.active_text.active_text",
+      "builders": [
+        "active_text_cells:defs_voice.json"
+      ],
+      "target": "skin/defs_voice.json"
+    },
+    {
       "name": "tabs",
       "kind": "tabs",
       "module": "components.native.tabs.tabs",
