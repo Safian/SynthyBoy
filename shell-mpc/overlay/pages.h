@@ -4,7 +4,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
 
+#include <atomic>
 #include <memory>
+#include <mutex>
 #include <vector>
 
 #ifdef SYNTHYBOY_BACKGROUNDS_MANIFEST_H   // the tests build the other state of the manifest ([macros]) with -DSYNTHYBOY_BACKGROUNDS_MANIFEST_H='"file.h"'
@@ -129,12 +131,15 @@ public:
         }
     }
 
-    /** The readout targets of all pages of SynthyBoy without a controller or a renderer (the shell asks before the overlay exists). */
+    /** The readout targets of all pages of SynthyBoy without a controller or a renderer (the shell asks before the overlay exists). Built once per process (readoutTargets): a second instance gets the same list. */
     static void targetsOfAllPages (std::vector<int>& out)
     {
         FilterRendererStub stub;
         SynthyBoyPageFactory (&stub, -1.0).readoutTargets (out);
     }
+
+    /** How many times the pages were constructed for the list of readoutTargets in this process (the host test: 1 however many instances ask). */
+    static unsigned readoutBuilds() noexcept { return readoutBuildCount().load (std::memory_order_relaxed); }
 
     /** The live block of the engine: synthyboy::LiveValues (IInstanceView::readLive). */
     size_t liveBytes() const noexcept override { return sizeof (synthyboy::LiveValues); }
@@ -150,6 +155,20 @@ public:
 
     void readoutTargets (std::vector<int>& out) const override
     {
+        // the list depends on the layout alone (the pages are built with a stub renderer and no fixed cost), so one construction of every page serves every instance and every caller of the process
+        static std::once_flag once;
+        static std::vector<int> list;
+        std::call_once (once, [] { buildReadoutTargets (list); });
+        out = list;
+    }
+
+private:
+    static std::atomic<unsigned>& readoutBuildCount() noexcept { static std::atomic<unsigned> n { 0 }; return n; }
+
+    /** Constructs every layout view once and collects the readout ranges of all of them. */
+    static void buildReadoutTargets (std::vector<int>& out)
+    {
+        readoutBuildCount().fetch_add (1u, std::memory_order_relaxed);
         out.clear();
         FilterRendererStub stub;
         std::vector<int> range;
@@ -167,7 +186,6 @@ public:
         }
     }
 
-private:
     CpuCurveRenderer own_;
     ICurveRenderer& renderer_;
     double fixedCost_;

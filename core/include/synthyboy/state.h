@@ -82,4 +82,9 @@ LoadResult loadState (const void* data, size_t size, ParamValues& inOut) noexcep
     rejected (a loaded document is a whole patch: the content of the previous one must not leak into it); on invalid / empty it is
     left unchanged. Not for the audio thread. */
 LoadResult loadStateWithContent (const void* data, size_t size, ParamValues& inOut, StateContent& contentInOut) noexcept;
+
+/** The loader for a state document that is a member of a larger text (the `state` object of a preset file): [data, data+size) begins with the document's object and may go on after its closing brace;
+    the parse ends at that brace and nothing after it is read, so the enclosing text is walked once. `consumed` is the length of the object (0 when it could not be parsed to its end).
+    `contentInOut` null: loadState (), else loadStateWithContent (); the results and the limits are theirs (`size`, not `consumed`, is held against kMaxStateBytes). */
+LoadResult loadStateObject (const void* data, size_t size, ParamValues& inOut, StateContent* contentInOut, size_t& consumed) noexcept;
 } // namespace synthyboy

@@ -412,6 +412,53 @@ TEST (engine_params)
         e->setParam (12345u, 1.0f);                 // unknown id ignored
         CHECK_EQ (e->getParam (12345u), 0.0f);
 
+        // applyDefaultParams (): every parameter is at its default from the constructor; only the few writes with a side effect are repeated, none of the rest
+        {
+            auto e = createEngine();
+            const ParamInfo* table = paramTable();
+            const int count = static_cast<int> (paramCount());
+            bool atDefault = true;
+            for (int i = 0; i < count; ++i)
+                atDefault = atDefault && e->getParam (table[i].id) == table[i].def;
+            CHECK (atDefault);
+            const int written = e->applyDefaultParams();
+            CHECK (written > 0);
+            CHECK (written * 20 < count);
+            atDefault = true;
+            for (int i = 0; i < count; ++i)
+                atDefault = atDefault && e->getParam (table[i].id) == table[i].def;
+            CHECK (atDefault);
+        }
+
+        // setParamAt (): the same write by the position in the table (same clamp and snap, NaN and an index outside the table ignored)
+        {
+            auto byId = createEngine();
+            auto byIndex = createEngine();
+            const ParamInfo* table = paramTable();
+            const int count = static_cast<int> (paramCount());
+            bool same = true;
+            for (int i = 0; i < count; ++i)
+            {
+                const float v = table[i].min + 0.37f * (table[i].max - table[i].min);
+                byId->setParam (table[i].id, v);
+                byIndex->setParamAt (i, v);
+                byIndex->setParamAt (i, std::nanf (""));
+                same = same && byId->getParam (table[i].id) == byIndex->getParam (table[i].id);
+            }
+            CHECK (same);
+            const int cutoff = findParamIndex (hashKey ("filter1.cutoff"));
+            byIndex->setParamAt (cutoff, 1.0e9f);
+            CHECK_EQ (byIndex->getParam (hashKey ("filter1.cutoff")), 20000.0f);
+            byIndex->setParamAt (-1, 1.0f);
+            byIndex->setParamAt (count, 1.0f);
+            byIndex->setParamAt (count + 100000, 1.0f);
+            bool untouched = true;
+            for (int i = 0; i < count; ++i)
+                if (i != cutoff)
+                    untouched = untouched && byId->getParam (table[i].id) == byIndex->getParam (table[i].id);
+            CHECK (untouched);
+        }
+
         // parameters survive prepare()
         e->prepare (kSampleRate, 512, Quality {});
         CHECK_EQ (e->getParam (kParamMasterVolume), -3.0f);

@@ -167,6 +167,81 @@ TEST (preset_hostile_input)
     CHECK (loadPreset (noState.data(), noState.size(), meta, val).status == LoadStatus::invalid);
 }
 
+TEST (preset_load_takes_the_state_where_it_stands)
+{
+    // loadPreset () walks the file once and parses the state object in place (loadStateObject): the result is the one of loadState () on the object alone, whatever stands around it
+    ParamValues values = ParamValues::defaults();
+    const int cutoff = findParamIndex (hashKey ("filter1.cutoff"));
+    CHECK (cutoff >= 0);
+    if (cutoff < 0)
+        return;
+    values.plain[cutoff] = 1234.0f;
+    const std::string state = saveState (values);
+    ParamValues other = ParamValues::defaults();
+    other.plain[cutoff] = 4321.0f;
+    const std::string otherState = saveState (other);
+    const std::string head = "{\"format\":\"synthyboy-preset\",\"version\":1,";
+    const std::string metaMember = "\"meta\":{\"name\":\"Walk\",\"category\":\"Bass\"}";
+
+    ParamValues direct = ParamValues::defaults();
+    const LoadResult want = loadState (state.data(), state.size(), direct);
+    CHECK (want.status == LoadStatus::ok);
+
+    // the state object alone, with text after its closing brace
+    {
+        const std::string tail = state + ",\"more\":[1,2,3]} trailing";
+        ParamValues v = ParamValues::defaults();
+        size_t consumed = 0;
+        const LoadResult r = loadStateObject (tail.data(), tail.size(), v, nullptr, consumed);
+        CHECK (r.status == LoadStatus::ok);
+        CHECK_EQ (consumed, state.size());
+        CHECK_EQ (r.applied, want.applied);
+        CHECK (std::memcmp (v.plain, direct.plain, sizeof v.plain) == 0);
+        // an object that does not end is not a state, and nothing is consumed
+        ParamValues untouched = ParamValues::defaults();
+        const LoadResult cut = loadStateObject (state.data(), state.size() - 1, untouched, nullptr, consumed);
+        CHECK (cut.status == LoadStatus::invalid);
+        CHECK_EQ (consumed, size_t { 0 });
+        CHECK_EQ (untouched.plain[cutoff], ParamValues::defaults().plain[cutoff]);
+        // the whole text is held against the limit of a state document
+        const std::string big = state + std::string (kMaxStateBytes, ' ');
+        CHECK (loadStateObject (big.data(), big.size(), untouched, nullptr, consumed).status == LoadStatus::invalid);
+    }
+
+    struct Case { const char* what; std::string text; bool ok; bool metaSet; };
+    const Case cases[] = {
+        { "the order savePreset writes", head + metaMember + ",\"state\":" + state + "}", true, true },
+        { "members after the state are not read", head + metaMember + ",\"state\":" + state + ",\"later\":{\"x\":1},\"state\":" + otherState + "}", true, true },
+        { "text after the state object is not read", head + metaMember + ",\"state\":" + state + " this is not JSON", true, true },
+        { "white space around the members", "{ \"format\" : \"synthyboy-preset\" ,\n \"meta\" : {\"name\":\"Walk\",\"category\":\"Bass\"} ,\n \"state\" : " + state + "\n}\n", true, true },
+        { "the state before the meta object", head + "\"state\":" + state + "," + metaMember + "}", true, true },
+        { "the state before the format", "{\"state\":" + state + "," + metaMember + ",\"format\":\"synthyboy-preset\"}", true, true },
+        { "the first of two state objects, both before the meta object", head + "\"state\":" + state + ",\"state\":" + otherState + "," + metaMember + "}", true, true },
+        { "a state member that is no object is passed over", head + metaMember + ",\"state\":7,\"state\":" + state + "}", true, true },
+        { "no state object", head + metaMember + ",\"other\":1}", false, true },
+        { "a broken member before the state", head + metaMember + ",\"other\":[1,,\"state\":" + state + "}", false, true },
+        { "a broken state object", head + metaMember + ",\"state\":" + state.substr (0, state.size() - 1), false, true },
+        { "another format", "{\"format\":\"something-else\"," + metaMember + ",\"state\":" + state + "}", false, false },
+        { "no meta object", head + "\"state\":" + state + "}", false, false },
+    };
+    for (const Case& c : cases)
+    {
+        sbtest::Context context (c.what);
+        PresetMeta meta;
+        meta.name = "untouched";
+        ParamValues v = ParamValues::defaults();
+        const LoadResult r = loadPreset (c.text.data(), c.text.size(), meta, v);
+        CHECK ((r.status == LoadStatus::ok) == c.ok);
+        if (! c.ok)
+            CHECK (r.status == LoadStatus::invalid);
+        CHECK_EQ (r.applied, c.ok ? want.applied : 0);
+        CHECK (std::memcmp (v.plain, c.ok ? direct.plain : ParamValues::defaults().plain, sizeof v.plain) == 0);
+        CHECK (meta.name == (c.metaSet ? "Walk" : "untouched"));
+        if (c.metaSet)
+            CHECK (meta.category == "Bass");
+    }
+}
+
 TEST (content_pack_manifest_parse_and_verify)
 {
     const std::string manifestJson = R"({

@@ -30,13 +30,21 @@ inline int outputLimiterForced() noexcept
     return -1;
 }
 
+/** Appends the member of the chunk (,"mpcOutputLimiter":0 / 1). The members of the pad pressure follow it: they are read from the very end. */
+inline void appendOutputLimiterMember (std::string& out, bool on)
+{
+    out += on ? ",\"mpcOutputLimiter\":1" : ",\"mpcOutputLimiter\":0";
+}
+
 /** The chunk with the member "mpcOutputLimiter":0 / 1 before the last closing brace (the members of the pad pressure follow it: they are read from the very end). */
 inline std::string chunkWithOutputLimiter (std::string chunk, bool on)
 {
     const size_t close = chunk.rfind ('}');
     if (close == std::string::npos)
         return chunk;
-    chunk.insert (close, on ? ",\"mpcOutputLimiter\":1" : ",\"mpcOutputLimiter\":0");
+    std::string member;
+    appendOutputLimiterMember (member, on);
+    chunk.insert (close, member);
     return chunk;
 }
 

@@ -76,7 +76,7 @@ struct TickGlobals
     uint32_t* chokeLatest = nullptr;         // [4][256] choke groups of the multisample oscillators (engine wide per slot)
     uint32_t* chokeCounter = nullptr;        // [4]
     const int* switchKey = nullptr;          // [4] last key switch of the multisample instrument of each oscillator, -1 = default
-    const Wavetable* const* wtResolved = nullptr; // [4] the built-in table each oscillator plays in this block (SynthEngine: the chosen one when built, else the one it had); null: the voice looks the choice up itself
+    const Wavetable* const* wtResolved = nullptr; // [4] the table each oscillator plays in this block (SynthEngine: a built-in choice when built, else the one it had; the preset table: the content's user table, null without one); null: the voice looks the choice up itself
     const int* userSpecSlot = nullptr;           // [4] SynthEngine user wavetable spectrum request slots (for lock-free background spectrum requests)
     bool lazySpectra = false;                    // true when background wavetable builder is active to build spectra off the audio thread
     float padPressureToCutoff = 0.0f;        // MPC shell: depth of the pad pressure to Filter 1 cutoff layer, 0 = off, 1 = kPadPressureSemitones at full pressure

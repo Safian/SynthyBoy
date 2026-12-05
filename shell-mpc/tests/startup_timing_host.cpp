@@ -56,15 +56,21 @@ int main()
         t.begin();
         for (int m = 0; m < StartupTimes::kMilestones; ++m)
         {
+            if (m == StartupTimes::kFirstAudio)
+            {
+                check (t.recordingCalls(), "the host's calls are timed until the first audio block");
+                t.callDone (StartupTimes::kCallGetChunk, 3000000);
+                t.callDone (StartupTimes::kCallGetChunk, 1000000);
+            }
             nap();
             t.mark (static_cast<StartupTimes::Milestone> (m));
         }
+        check (! t.recordingCalls(), "the first audio block ends the timing of the host's calls");
+        t.callDone (StartupTimes::kCallGetChunk, 8000000);   // after the first audio block: not counted, not a maximum
         nap();
         t.markUi();
         t.addDetail (StartupTimes::kStartOverlay, 5000000);
         t.setWavetableMs (12.5);
-        t.callDone (StartupTimes::kCallGetChunk, 3000000);
-        t.callDone (StartupTimes::kCallGetChunk, 1000000);
         const std::string text = t.describe();
 
         double sum = 0.0;
@@ -94,8 +100,9 @@ int main()
             nap(); u.mark (StartupTimes::kPrepared);
             u.addDetail (StartupTimes::kFirstBlock, 1000000);
             nap(); u.mark (StartupTimes::kFirstAudio);
-            u.callDone (StartupTimes::kCallSetChunk, 9000000);          // after the first audio: in no sum
+            u.callDone (StartupTimes::kCallSetChunk, 9000000);          // after the first audio: not recorded at all
             const std::string t = u.describe();
+            check (t.find ("host_call_max_ms_effSetChunk: 7.000 (1 calls, 7.000 ms in all)") != std::string::npos, "a call after the first audio block leaves the count, the sum and the maximum as they were");
             check (valueOf (t, "open_ms_ours_in_calls_before_resume") == 7.0, "our time in calls before the resume call");
             check (valueOf (t, "open_ms_ours_in_calls_resume_to_first_audio") == 2.0, "our time in calls from the resume call to the first audio block (the resume call itself excluded)");
             check (t.find ("open_ms_host_only_until_first_audio:") != std::string::npos && valueOf (t, "open_ms_host_only_until_first_audio") >= 0.0, "the host only share is given");

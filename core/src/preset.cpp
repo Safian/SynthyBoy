@@ -119,59 +119,93 @@ public:
         return inFormatSeen && isPresetFormat && hasMeta;
     }
 
-    bool locateStateObject (const char*& stateStart, size_t& stateLen) noexcept
+    /** loadPreset () in one walk over the members of the file. The file is taken for a preset at the member that completes "format is the preset format, and a meta object was read" (metaOut is set there);
+        the state is the first `state` member with an object value. In the order savePreset () writes (format, version, meta, state) the state object is parsed where it stands (loadStateObject) and the
+        walk ends at its closing brace. A state object that stands before that point is only measured on the way and parsed once the file is taken for a preset. */
+    LoadResult load (PresetMeta& metaOut, ParamValues& valuesOut, StateContent* contentOut) noexcept
     {
-        p = origBegin;
+        const LoadResult invalid;
         skipBOM();
         skipWs();
         if (! consume ('{'))
-            return false;
+            return invalid;
+
+        PresetMeta meta;
+        bool isPresetFormat = false, hasMeta = false, taken = false;
+        const char* earlyState = nullptr;
+        size_t earlyStateLen = 0;
 
         while (p < end)
         {
             skipWs();
             if (consume ('}'))
-                return false;
+                return invalid;
 
             char key[64];
             bool truncated = false;
             if (! parseString (key, sizeof key, truncated))
-                return false;
+                return invalid;
 
             skipWs();
             if (! consume (':'))
-                return false;
+                return invalid;
             skipWs();
 
-            if (! truncated && std::strcmp (key, "state") == 0 && p < end && *p == '{')
+            const bool stateObject = ! truncated && std::strcmp (key, "state") == 0 && p < end && *p == '{';
+            if (taken)
             {
-                const char* s = p;
+                if (stateObject)
+                {
+                    size_t consumed = 0;
+                    return loadStateObject (p, static_cast<size_t> (end - p), valuesOut, contentOut, consumed);
+                }
                 if (! skipValue (1))
-                    return false;
-                stateStart = s;
-                stateLen = static_cast<size_t> (p - s);
-                return true;
+                    return invalid;
+            }
+            else if (! truncated && std::strcmp (key, "format") == 0)
+            {
+                char fmt[32];
+                if (! parseString (fmt, sizeof fmt, truncated))
+                    return invalid;
+                isPresetFormat = (std::strcmp (fmt, kPresetFormatName) == 0);
+            }
+            else if (! truncated && std::strcmp (key, "meta") == 0 && p < end && *p == '{')
+            {
+                if (! parseMetaBody (meta))
+                    return invalid;
+                hasMeta = true;
             }
             else
             {
+                const char* s = p;
                 if (! skipValue (1))
-                    return false;
+                    return invalid;
+                if (stateObject && earlyState == nullptr)
+                {
+                    earlyState = s;
+                    earlyStateLen = static_cast<size_t> (p - s);
+                }
+            }
+
+            if (! taken && isPresetFormat && hasMeta)
+            {
+                taken = true;
+                metaOut = meta;
+                if (earlyState != nullptr)
+                    return contentOut != nullptr ? loadStateWithContent (earlyState, earlyStateLen, valuesOut, *contentOut) : loadState (earlyState, earlyStateLen, valuesOut);
             }
 
             skipWs();
             if (consume (','))
                 continue;
-            if (consume ('}'))
-                break;
-            return false;
+            return invalid;   // the closing brace of the file, or a broken one, without a state object
         }
-        return false;
+        return invalid;
     }
 
 private:
     const char* p;
     const char* end;
-    const char* origBegin = p;
 
     void skipBOM() noexcept
     {
@@ -486,20 +520,7 @@ LoadResult loadPresetImpl (const void* data, size_t size, PresetMeta& metaOut, P
         return res;
 
     const char* b = static_cast<const char*> (data);
-    FastMetaParser parser (b, b + size);
-
-    PresetMeta meta;
-    if (parser.parseMetaOnly (meta))
-    {
-        metaOut = meta;
-        const char* stateStart = nullptr;
-        size_t stateLen = 0;
-        if (parser.locateStateObject (stateStart, stateLen) && stateStart != nullptr && stateLen > 0)
-            return contentOut != nullptr ? loadStateWithContent (stateStart, stateLen, valuesOut, *contentOut) : loadState (stateStart, stateLen, valuesOut);
-        return res;
-    }
-
-    return res;
+    return FastMetaParser (b, b + size).load (metaOut, valuesOut, contentOut);
 }
 } // namespace
 

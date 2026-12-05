@@ -94,6 +94,7 @@ namespace nativeui = synthyboy_mpc::nativeui;
 #include "play_log.h"
 #include "play_params.h"
 #include "tab_view.h"
+#include "state_chunk.h"
 #include "q_router.h"
 #include "macro_names.h"
 #include "native_text_entry.h"
@@ -377,7 +378,7 @@ struct PluginInstance
         void setNativeMixerActive (bool active) noexcept override
         {
             if (inst.nativeMixerActive.exchange (active, std::memory_order_relaxed) != active)
-                inst.overlayReportDue.store (true, std::memory_order_release);
+                inst.markOverlayReportDue();
         }
         void setNativeMixerStripVisuals (int strip, int soloVisual, int muteVisual) noexcept override
         {
@@ -967,7 +968,7 @@ struct PluginInstance
         void setUiFullOpen (bool open) noexcept override
         {
             if (inst.uiFullOpen.exchange (open, std::memory_order_relaxed) != open)
-                inst.overlayReportDue.store (true, std::memory_order_release);   // the display thread reports the frame at once
+                inst.markOverlayReportDue();   // the display thread reports the frame at once
         }
         std::shared_ptr<const synthyboy::StateContent> content() const override { const auto p = std::atomic_load (&inst.overlayContent); return p ? p->state : nullptr; }
         synthyboy_mpc::overlay::OscContentSnapshot oscContent() const override
@@ -1035,7 +1036,7 @@ struct PluginInstance
         double sampleRate() const noexcept override { return inst.overlayRate.load (std::memory_order_relaxed); }
         void requestOverlayReport() noexcept override
         {
-            inst.overlayReportDue.store (true, std::memory_order_release);
+            inst.markOverlayReportDue();
         }
         PluginInstance& inst;
     };
@@ -1723,6 +1724,7 @@ struct PluginInstance
             return;
         const uint64_t mask = uint64_t { 1 } << (tableIndex & 63);
         uiBeginDirty[tableIndex >> 6].fetch_or (mask, std::memory_order_release);
+        displayWake.wake();
         uiEditing[tableIndex >> 6].fetch_or (mask, std::memory_order_release);
     }
     void uiEndEdit (int tableIndex) noexcept
@@ -1731,6 +1733,7 @@ struct PluginInstance
             return;
         const uint64_t mask = uint64_t { 1 } << (tableIndex & 63);
         uiEndDirty[tableIndex >> 6].fetch_or (mask, std::memory_order_release);
+        displayWake.wake();
         uiEditing[tableIndex >> 6].fetch_and (~mask, std::memory_order_release);
     }
     void uiWrite (int tableIndex, float normalised) noexcept
@@ -1739,6 +1742,7 @@ struct PluginInstance
             return;
         writeRealParam (this, static_cast<size_t> (tableIndex), normalised);
         uiDirty[tableIndex >> 6].fetch_or (uint64_t { 1 } << (tableIndex & 63), std::memory_order_release);
+        displayWake.wake();
     }
     void uiPoll (AEffect* e)
     {
@@ -2033,7 +2037,16 @@ struct PluginInstance
             "lfo1.phase", "lfo1.delay", "lfo1.host", "lfo1.direction", "lfo1.swing", "lfo1.stereo",
             "lfo1.mono", "rlfo1.stereo", "lfo1.keytrack_transpose", "lfo1.keytrack_tune"
         };
-        return keys[field] == nullptr ? nullptr : synthyboy::findParamByKey (keys[field]);
+        // the keys are looked up once per process: the callers ask per field on every publish and on every host query
+        struct Table { const synthyboy::ParamInfo* info[n::kCount]; };
+        static const Table table = []() noexcept
+        {
+            Table t {};
+            for (int f = 0; f < n::kCount; ++f)
+                t.info[f] = keys[f] == nullptr ? nullptr : synthyboy::findParamByKey (keys[f]);
+            return t;
+        }();
+        return field >= 0 && field < n::kCount ? table.info[field] : nullptr;
     }
 
     float nativeFilterValue (int slot) const noexcept
@@ -2666,9 +2679,35 @@ struct PluginInstance
         mod->prepareSnapshot (overlayView);
     }
 
+    /** The engine parameters the constructor wrote with a side effect (IEngine::applyDefaultParams); the host test reads it. */
+    int defaultParamWrites = 0;
+    /** How many times preparePlayPresentation () has run (the host tests). */
+    std::atomic<unsigned> playPresentationRuns { 0 };
+    /** A program or state load, and the constructor, ask for the Play presentation: it builds five UI models, which the host's thread (effSetProgram, effSetChunk, VSTPluginMain) must not pay for. The display thread
+        builds it at its next tick ("Play presentation", before the polls that report it; the wake makes that tick follow at once). Offline use (synchronousLoads) builds it before the call returns, as it applies
+        everything else. */
+    std::atomic<bool> playPresentationDue { false };
+    void requestPlayPresentation()
+    {
+        if (synchronousLoads.load (std::memory_order_relaxed))
+        {
+            preparePlayPresentation();
+            return;
+        }
+        playPresentationDue.store (true, std::memory_order_release);
+        displayWake.wake();
+    }
+    /** The display thread, every tick, before the polls that report the presentation. */
+    void playPresentationPoll()
+    {
+        if (playPresentationDue.exchange (false, std::memory_order_acq_rel))
+            preparePlayPresentation();
+    }
+
     void preparePlayPresentation()
     {
         namespace ov = synthyboy_mpc::overlay;
+        playPresentationRuns.fetch_add (1u, std::memory_order_relaxed);
         prepareFxPresentation();
         prepareModPresentation();
         // Private models build the exact same compact bindings as Play without touching
@@ -3579,6 +3618,14 @@ struct PluginInstance
     std::atomic<float> overlayValue { synthyboy_mpc::overlay::instanceParamValue (-1) };   // what getParameter says: the frame of the slot
     std::atomic<bool> uiFullOpen { false };                    // a overlay full screen page is open for this instance: the frame the skin hides the host widgets of the Play page at
     std::atomic<bool> overlayReportDue { false };              // set by any thread; the display thread makes the host call
+    /** The display thread's wake-up (kit/display_thread.h): a publish from any thread, the audio thread included (one atomic exchange and at most one write () to a pipe), makes the next tick run within kMinTickGap
+        instead of at the end of the 100 ms idle period. The thread of liveLoop uses it as its signal. */
+    mpckit::WakeSignal displayWake;
+    void markOverlayReportDue() noexcept
+    {
+        overlayReportDue.store (true, std::memory_order_release);
+        displayWake.wake();
+    }
 
     /** The value for the real slot. Display thread and startOverlay. */
     float overlayWantedValue()
@@ -3624,7 +3671,7 @@ struct PluginInstance
         const int slot = synthyboy_mpc::overlay::Service::instance().attach (&overlayView, &mpckit::synthyboy_adapter::PageSet::get(), &pageFactory);   // the slot stays this instance's until effClose; -1: more than 16 instances
         overlaySlot.store (slot, std::memory_order_relaxed);
         overlayValue.store (synthyboy_mpc::overlay::instanceParamValue (slot), std::memory_order_relaxed);
-        overlayReportDue.store (true, std::memory_order_release);   // the first report: the display thread makes it
+        markOverlayReportDue();   // the first report: the display thread makes it
         overlayAttached = true;
     }
     /** Set when the overlay thread did not let go of this instance's view in time (Service::detach): the instance must then never be freed. */
@@ -3667,7 +3714,7 @@ struct PluginInstance
         thread (normal policy, nice 0, all CPUs: not lower than normal, this thread holds host locks while it is inside audioMasterAutomate, and a starved holder would make the host's own threads wait for it). */
     void liveLoop (AEffect* e)
     {
-        mpckit::DisplayThread display (this, "sb-display");
+        mpckit::DisplayThread display (this, "sb-display", &displayWake);
 #if defined(__linux__)
         unsigned cpuPlanSeen = 0;   // applied on the passes of run () only: run () resets the affinity first (useNormalScheduling), so a call here would mark the plan seen and be undone
         display.addUnguarded ([&] { synthyboy_mpc::overlay::Service::applyCpusToThisThread (cpuPlanSeen); });
@@ -3675,6 +3722,7 @@ struct PluginInstance
         bool readoutPublished = false;
         display.add ("overlay report", [&] { overlayPoll (e, PluginInstance::overlayParamIndex()); });   // "Overlay Instance": the first parameter of the overlay block (after the LFO cursors and the pad pressure parameters)
         display.add ("program epoch", [&] { programEpochBegin(); });                                         // first: drops what a program change makes redundant before any poll raises a request
+        display.add ("Play presentation", [&] { playPresentationPoll(); });                                  // the models a program / state load asked for, built here and not on the host's thread: before the polls that report them
         display.add ("Play proxies", [&] { playPoll (e, PluginInstance::playBase()); });                     // the Play page: the selectors and the proxies after it
         display.add ("choice list", [&] { choiceListPoll (e); });                                              // the native choice lists (native_choice_list.h): before the report of the cells it fills
         display.add ("Native UI", [&] { nativeUiPoll (e); });
@@ -3812,15 +3860,15 @@ struct PluginInstance
         {
             const auto* table = synthyboy::paramTable();
             size_t count = synthyboy::paramCount();
+            defaultParamWrites = engine->applyDefaultParams();   // the engine holds the defaults from its constructor: only the writes that have a side effect are repeated
             for (size_t i = 0; i < count; ++i)
             {
-                engine->setParam(table[i].id, table[i].def);
                 paramMirror[i].store(table[i].def, std::memory_order_relaxed);
                 paramUndo[i].store (std::nanf (""), std::memory_order_relaxed);
             }
         }
         playSelectFirstActiveOsc();
-        preparePlayPresentation();
+        requestPlayPresentation();
         synthyboy_mpc::startupTimes().mark (synthyboy_mpc::StartupTimes::kDefaultParams);
     }
 
@@ -3951,8 +3999,8 @@ static_assert (PluginInstance::nativeUiBase() + nativeui::kCount == synthyboy_mp
 // Helper: get instance from AEffect
 // ---------------------------------------------------------------------------
 
-/** True for the value dials of the two filters (filter1.* / filter2.*: cutoff, resonance, drive, mix, keytrack, var, comb offset, blend, the formant fields) and of the OUT readouts (bus sends, level, pan): the parameters the passive native controls of the Filter pages read. */
-static bool isPassiveFilterDial (const synthyboy::ParamInfo& info) noexcept
+/** The rule of isPassiveFilterDial () by the parameter's key (run once per parameter, when the table of isPassiveFilterDial () is built). */
+static bool passiveFilterDialByKey (const synthyboy::ParamInfo& info) noexcept
 {
     const char* key = info.key;
     if (std::strncmp (key, "filter", 6) != 0 || (key[6] != '1' && key[6] != '2') || key[7] != '.')
@@ -3963,6 +4011,42 @@ static bool isPassiveFilterDial (const synthyboy::ParamInfo& info) noexcept
         if (std::strcmp (key + 8, name) == 0)
             return true;
     return false;
+}
+
+/** True for the value dials of the two filters (filter1.* / filter2.*: cutoff, resonance, drive, mix, keytrack, var, comb offset, blend, the formant fields) and of the OUT readouts (bus sends, level, pan): the parameters the passive native controls of the Filter pages read.
+    `info` is an entry of paramTable (); the answer comes from a table by position that is built once per process (the host asks per parameter in effGetParamDisplay and effGetParamLabel). */
+static bool isPassiveFilterDial (const synthyboy::ParamInfo& info) noexcept
+{
+    static const std::vector<unsigned char> table = []
+    {
+        const synthyboy::ParamInfo* all = synthyboy::paramTable();
+        std::vector<unsigned char> t (synthyboy::paramCount());
+        for (size_t i = 0; i < t.size(); ++i)
+            t[i] = passiveFilterDialByKey (all[i]) ? 1 : 0;
+        return t;
+    }();
+    const ptrdiff_t i = &info - synthyboy::paramTable();
+    return i >= 0 && static_cast<size_t> (i) < table.size() ? table[static_cast<size_t> (i)] != 0 : passiveFilterDialByKey (info);
+}
+
+/** The four parameters the STYLE display of a filter needs, looked up once per process. */
+struct FilterStyleParams
+{
+    const synthyboy::ParamInfo* style[2] {};
+    const synthyboy::ParamInfo* model[2] {};
+};
+static const FilterStyleParams& filterStyleParams() noexcept
+{
+    static const FilterStyleParams p = []() noexcept
+    {
+        FilterStyleParams f;
+        f.style[0] = synthyboy::findParamByKey ("filter1.style");
+        f.style[1] = synthyboy::findParamByKey ("filter2.style");
+        f.model[0] = synthyboy::findParamByKey ("filter1.model");
+        f.model[1] = synthyboy::findParamByKey ("filter2.model");
+        return f;
+    }();
+    return p;
 }
 
 static PluginInstance* getInstance(AEffect* e) noexcept
@@ -4003,21 +4087,18 @@ static std::string buildStateChunk (PluginInstance* inst)
         }
     std::lock_guard<std::mutex> contentGuard (inst->contentMutex);
     std::string state = synthyboy::saveState(values, inst->content);
-    int prog = static_cast<int> (inst->currentProgram.load (std::memory_order_relaxed));
-    std::string chunk = synthyboy_mpc::chunkWithProgram (state, prog, currentProgramName (inst));
-    {
-        // the three Play selectors ride in the chunk before the pad pressure members (which are read from the very end)
-        const int sel[3] = { inst->playSel[0].load (std::memory_order_relaxed), inst->playSel[1].load (std::memory_order_relaxed), inst->playSel[2].load (std::memory_order_relaxed) };
-        chunk = synthyboy_mpc::play::chunkWithPlay (std::move (chunk), sel);
-        const int tv[synthyboy_mpc::tabview::kFields] = {
-            inst->tabViewState[0].load (std::memory_order_relaxed),
-            inst->tabViewState[1].load (std::memory_order_relaxed)
-        };
-        chunk = synthyboy_mpc::tabview::chunkWithTabView (std::move (chunk), tv);   // after the Play selectors, before the limiter and pad pressure members
-    }
-    chunk = synthyboy_mpc::chunkWithOutputLimiter (std::move (chunk), inst->outputLimiter.load (std::memory_order_relaxed));   // before the pad pressure members, which are read from the very end
-    chunk = synthyboy_mpc::chunkWithPadPressure (std::move (chunk), inst->padPressure.load (std::memory_order_relaxed), inst->padPressureAmount.load (std::memory_order_relaxed));
-    return chunk;
+    // the shell's members in the order of state_chunk.h (program head, state, Play selectors, tab views, limiter, pad pressure last), written in one pass
+    synthyboy_mpc::ChunkMembers m;
+    m.program = static_cast<int> (inst->currentProgram.load (std::memory_order_relaxed));
+    m.programName = currentProgramName (inst);
+    for (int g = 0; g < synthyboy_mpc::play::kGroups; ++g)
+        m.playSel[g] = inst->playSel[g].load (std::memory_order_relaxed);
+    for (int f = 0; f < synthyboy_mpc::tabview::kFields; ++f)
+        m.tabView[f] = inst->tabViewState[f].load (std::memory_order_relaxed);
+    m.outputLimiter = inst->outputLimiter.load (std::memory_order_relaxed);
+    m.padPressure = inst->padPressure.load (std::memory_order_relaxed);
+    m.padPressureAmount = inst->padPressureAmount.load (std::memory_order_relaxed);
+    return synthyboy_mpc::composeStateChunk (state, m);
 }
 
 // ---------------------------------------------------------------------------
@@ -4138,11 +4219,12 @@ static void engineParamDisplay (PluginInstance* inst, int index, float plain, ch
     }
     // Passive native Filter selectors read the engine handle without an
     // editable proxy. STYLE still uses that filter's current model names.
-    const bool filter1Style = std::strcmp (info->key, "filter1.style") == 0;
-    const bool filter2Style = std::strcmp (info->key, "filter2.style") == 0;
+    const FilterStyleParams& fs = filterStyleParams();
+    const bool filter1Style = info == fs.style[0];
+    const bool filter2Style = info == fs.style[1];
     if (filter1Style || filter2Style)
     {
-        const auto* modelInfo = synthyboy::findParamByKey (filter1Style ? "filter1.model" : "filter2.model");
+        const auto* modelInfo = fs.model[filter1Style ? 0 : 1];
         const int model = modelInfo != nullptr ? static_cast<int> (std::lround (
             inst->paramMirror[modelInfo - synthyboy::paramTable()].load (std::memory_order_relaxed))) : 0;
         const int count = synthyboy::filters::filterModelStyleCount (model);
@@ -4177,9 +4259,11 @@ static VstIntPtr pluginDispatcher(AEffect* e, VstInt32 opcode, VstInt32 index,
                 inst->hostKnows.store (true, std::memory_order_release);   // the host holds the AEffect pointer now: the display thread may call it back (robustness review F12)
         }
     synthyboy_mpc::startupTimes().mark (synthyboy_mpc::StartupTimes::kFirstCall);   // the host's first call of this plugin (once; a relaxed load afterwards)
-    // What the host waits for: the time of every call it makes of us, the longest of each kind kept (status file host_call_max_ms_*). Not the per-block audio calls.
+    // What the host waits for while it opens the plugin: the time of every call it makes of us up to the first audio block, the longest of each kind kept (status file host_call_max_ms_*).
+    // Not the per-block audio calls; after the first audio block a call costs one relaxed load here.
     int slot = -1;
-    switch (opcode)
+    const bool timed = synthyboy_mpc::startupTimes().recordingCalls();
+    switch (timed ? opcode : effProcessEvents)
     {
         case effOpen: slot = synthyboy_mpc::StartupTimes::kCallOpen; break;
         case effSetProgram: slot = synthyboy_mpc::StartupTimes::kCallSetProgram; break;
@@ -4208,6 +4292,9 @@ static VstIntPtr pluginDispatcher(AEffect* e, VstInt32 opcode, VstInt32 index,
     }
     try { result = dispatch(e, opcode, index, value, ptr, opt); }
     catch (...) { result = 0; }
+    if (opcode == effSetProgram || opcode == effSetChunk || opcode == effSetProgramName)
+        if (PluginInstance* inst = getInstance (e))
+            inst->displayWake.wake();   // a program or state change: the display thread reports what it makes due (names, selectors, the epoch) at once
     if (slot >= 0)
     {
         const auto ns = synthyboy_mpc::StartupTimes::nowNs() - t0;
@@ -4324,7 +4411,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
         }
 
         inst->playSelectFirstActiveOsc();
-        inst->preparePlayPresentation();
+        inst->requestPlayPresentation();
         inst->currentProgram.store (prog, std::memory_order_relaxed);
         inst->setNoProgram (false, std::string());
         // No audioMasterUpdateDisplay, deferred or not: the host re-reads every parameter and the program name by itself after effSetProgram (m-121, m-122), and a second read of ours
@@ -5754,7 +5841,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                     for (int f = 0; f < synthyboy_mpc::tabview::kFields; ++f)
                         inst->tabViewState[f].store (tv[f], std::memory_order_relaxed);
                 }
-                inst->preparePlayPresentation();
+                inst->requestPlayPresentation();
                 {
                     // the output limiter setting rides in the chunk; a chunk without it leaves the setting as it is (the default, kOutputLimiterDefaultOn: off);
                     // applyOutputLimiter marks the reported latency stale, the next dispatcher call tells the host
@@ -6665,10 +6752,10 @@ static void writeRealParam (PluginInstance* inst, size_t index, float parameter)
     // Disarm protection: any parameter write from the host disarms it
     inst->protectedProgram.store (-1, std::memory_order_relaxed);
 
-    // Call engine directly (IEngine::setParam is lock-free, any thread)
+    // Call engine directly (IEngine::setParamAt is lock-free, any thread; the index is the table position, so no search by id)
     if (inst->engine)
     {
-        inst->engine->setParam(info->id, plain);
+        inst->engine->setParamAt (static_cast<int> (index), plain);
         // two writers of one parameter (the host's thread, the overlay's touch, the display thread, a state) can interleave the mirror and the engine: the last store of the mirror wins in both places
         for (int again = 0; again < 2; ++again)
         {
@@ -6676,7 +6763,7 @@ static void writeRealParam (PluginInstance* inst, size_t index, float parameter)
             if (mirrored == plain)
                 break;
             plain = mirrored;
-            inst->engine->setParam(info->id, plain);
+            inst->engine->setParamAt (static_cast<int> (index), plain);
         }
     }
 }
@@ -6690,6 +6777,7 @@ static void setInternalParameter(AEffect* e, VstInt32 index, float parameter)
     PluginInstance* inst = getInstance(e);
     if (!inst || index < 0)
         return;
+    inst->displayWake.wake();   // what the host writes (a page's handle, a Q proxy, a selector) is reported back by the display thread: at once, not at the end of its idle period
 
     // The Mixer Mute / Solo handles in the restore window behave like the engine parameters: a write that equals the engine's bit is the host's echo of the saved value (ignored), a
     // different value is the user's own tap: it is applied below and ends the window.

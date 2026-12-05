@@ -40,7 +40,8 @@ class Parser
 public:
     Parser (const char* b, const char* e, bool takeContent = false) noexcept : p (b), end (e), wantContent (takeContent) {}
 
-    bool parseDocument (Parsed& out, bool& formatOk, bool& versionSeen) noexcept
+    /** `objectOnly`: the document is the object the text begins with; the parse ends at its closing brace (position ()) and what follows it is not read. */
+    bool parseDocument (Parsed& out, bool& formatOk, bool& versionSeen, bool objectOnly = false) noexcept
     {
         if (end - p >= 3 && static_cast<unsigned char> (p[0]) == 0xef && static_cast<unsigned char> (p[1]) == 0xbb
             && static_cast<unsigned char> (p[2]) == 0xbf)
@@ -119,9 +120,14 @@ public:
             }
         }
 
+        if (objectOnly)
+            return true;
         skipWs();
         return p == end; // nothing but white space may follow
     }
+
+    /** Where the parse stands (after parseDocument () with objectOnly: one past the closing brace). */
+    const char* position() const noexcept { return p; }
 
 private:
     const char* p;
@@ -1413,10 +1419,12 @@ int applyParsed (const Parsed& parsed, ParamValues& inOut) noexcept
 }
 
 /** The loader behind loadState () (contentOut == nullptr: nothing is allocated, a content section is validated as JSON and skipped)
-    and loadStateWithContent (). */
-LoadResult loadImpl (const void* data, size_t size, ParamValues& inOut, StateContent* contentOut) noexcept
+    and loadStateWithContent (). `consumed` non-null: loadStateObject (), the document ends at the closing brace of its object and `*consumed` is its length (0 unless the object was parsed). */
+LoadResult loadImpl (const void* data, size_t size, ParamValues& inOut, StateContent* contentOut, size_t* consumed = nullptr) noexcept
 {
     LoadResult result;
+    if (consumed != nullptr)
+        *consumed = 0;
     if (size == 0)
     {
         result.status = LoadStatus::empty;
@@ -1432,7 +1440,10 @@ LoadResult loadImpl (const void* data, size_t size, ParamValues& inOut, StateCon
         bool formatOk = false;
         bool versionSeen = false;
         Parser parser (begin, begin + size, contentOut != nullptr);
-        if (! parser.parseDocument (parsed, formatOk, versionSeen) || ! formatOk || ! versionSeen)
+        const bool parsedOk = parser.parseDocument (parsed, formatOk, versionSeen, consumed != nullptr);
+        if (parsedOk && consumed != nullptr)
+            *consumed = static_cast<size_t> (parser.position() - begin);
+        if (! parsedOk || ! formatOk || ! versionSeen)
             return result;
 
         result.version = parsed.version;
@@ -1466,5 +1477,10 @@ LoadResult loadState (const void* data, size_t size, ParamValues& inOut) noexcep
 LoadResult loadStateWithContent (const void* data, size_t size, ParamValues& inOut, StateContent& contentInOut) noexcept
 {
     return loadImpl (data, size, inOut, &contentInOut);
+}
+
+LoadResult loadStateObject (const void* data, size_t size, ParamValues& inOut, StateContent* contentInOut, size_t& consumed) noexcept
+{
+    return loadImpl (data, size, inOut, contentInOut, &consumed);
 }
 } // namespace synthyboy

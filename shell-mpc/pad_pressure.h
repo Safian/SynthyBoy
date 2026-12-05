@@ -96,20 +96,28 @@ inline bool parseJsonFloatLocaleIndependent (const char* str, size_t maxLen, flo
     return std::isfinite (outVal);
 }
 
-/** The chunk with the two members before the last closing brace (the program prefix is untouched).
+/** Appends the two members of the chunk (,"mpcPadPressure":0 / 1,"mpcPadPressureAmount":NN.NN): the last members of a chunk, their reader looks at the very end.
     Uses integer division and modulo to guarantee a literal '.' decimal point regardless of the active C/C++ locale. */
-inline std::string chunkWithPadPressure (std::string chunk, bool on, float percent)
+inline void appendPadPressureMembers (std::string& out, bool on, float percent)
 {
-    const size_t close = chunk.rfind ('}');
-    if (close == std::string::npos)
-        return chunk;
     const double clamped = std::min (std::max (static_cast<double> (percent), 0.0), 100.0);
     const int totalCent = static_cast<int> (std::round (clamped * 100.0));
     const int whole = totalCent / 100;
     const int frac = totalCent % 100;
     char buf[96];
     std::snprintf (buf, sizeof (buf), ",\"mpcPadPressure\":%d,\"mpcPadPressureAmount\":%d.%02d", on ? 1 : 0, whole, frac);
-    chunk.insert (close, buf);
+    out += buf;
+}
+
+/** The chunk with the two members before the last closing brace (the program prefix is untouched). */
+inline std::string chunkWithPadPressure (std::string chunk, bool on, float percent)
+{
+    const size_t close = chunk.rfind ('}');
+    if (close == std::string::npos)
+        return chunk;
+    std::string members;
+    appendPadPressureMembers (members, on, percent);
+    chunk.insert (close, members);
     return chunk;
 }
 

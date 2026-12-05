@@ -20,6 +20,10 @@ constexpr float kPif = 3.14159265358979323846f;
     (independent of how the host splits the stream into blocks); audio rate values are interpolated linearly across the step. */
 constexpr int kControlPeriod = 32;
 
+/** Length of the crossfade of a table switch in samples (a table choice or a content change; frame movement inside a table keeps the control period): 8 control periods, 5.3 ms at 48 kHz, so the
+    slope the switch adds is an eighth of the one a control period gives. The bounds: core/tests/test_wavetable_switch_fade.cpp. */
+constexpr int kTableSwitchFadeSamples = 8 * kControlPeriod;
+
 /** Flushes values that would become denormal in a recursion: |v| < 1e-18 gives +0 (NaN and infinity pass). The compare is made on the bit pattern (the magnitude bits of a
     float order like the floats: 0x219392ef is 1e-18f), an integer compare, where the float compare of the form `std::fabs (v) < 1.0e-18f` costs a flag transfer from the VFP
     on 32 bit ARM. The same result as that form for all 2^32 bit patterns, with and without flush-to-zero (test_filter_savings.cpp, exhaustive). */
