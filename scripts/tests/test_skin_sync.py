@@ -274,16 +274,14 @@ class TestSkinSync(unittest.TestCase):
         for key in ("fxChainTile", "fxChainRow", "fxDialPillUni", "fxDialPillBi", "fxTogglePill", "fxPanelControls", "fxEffectPanel",
                     "fxChoiceDropdown"):
             self.assertIn(f'"key": "{key}"', text)
-        # the openers that only exist to be copied are made by the builders but not written into the skin (T-296): only their per-title copies are
         for key in ("fxChainAddTile", "fxPanelRackDropdown"):
-            self.assertNotIn(f'"key": "{key}"', text)
-            self.assertIn(f'"key": "{key}__', text)
+            self.assertIn(f'"key": "{key}"', text)
 
     def test_changed_fx_definition_fails(self):
         bounds, parameter = '"bounds": "', '"value": "Parameter '
         for key, marker in (("fxChainTile", bounds), ("fxChainRow", parameter), ("fxEffectPanel", parameter), ("fxPanelControls", parameter),
-                            ("fxDialPillUni", bounds), ("fxTogglePill", bounds), ("fxChoiceDropdown", bounds), ("fxPanelRackDropdown__rack", bounds),
-                            ("fxChainAddTile__add_effect", bounds)):
+                            ("fxDialPillUni", bounds), ("fxTogglePill", bounds), ("fxChoiceDropdown", bounds), ("fxPanelRackDropdown", bounds),
+                            ("fxChainAddTile", bounds)):
             skin = Path(self.tmp.name) / key
             shutil.copytree(self.skin, skin)
             target = skin / "defs_fx.json"

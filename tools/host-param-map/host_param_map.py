@@ -6,6 +6,10 @@
 
     python3 tools/host-param-map/host_param_map.py table --plugin <built plugin in a plugin folder> [--out table.tsv]
     python3 tools/host-param-map/host_param_map.py doc   --plugin <...> [--check]      # docs/dsp-knowledge/host-parameters.md
+    python3 tools/host-param-map/host_param_map.py native-offsets --out old.txt     # the offset of every HOST_NATIVE line (take it BEFORE deleting handles from native_ui_params.h)
+    python3 tools/host-param-map/host_param_map.py renumber --old old.txt --deleted 648-679,712 [--apply]   # after the header edit: rewrite the HOST_NATIVE lines so each names the same handle (deleted: OLD offsets)
+    python3 tools/host-param-map/host_param_map.py slots                             # every choice list slot: its Data handle (table entry, host index) and its opener (host index, -1 = not on the host list)
+    python3 tools/host-param-map/host_param_map.py unlisted                          # the native UI handles that are internal ids only (not on the host list), by family: family, offset in it, count
 
 `table` prints one line per host parameter: index, name (what effGetParamName answers, from tools/host-param-map/dump_host_params.cpp), block, automatable,
 users, the line of host_list.inc. Users: `skin:<files>` (a `Parameter N` in skin/*.json), `qlinks` (skin/Q-Links.json), `plugin:<what>` (the plugin talks to the host
@@ -134,11 +138,41 @@ def render_doc(rows):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=("table", "doc"))
-    parser.add_argument("--plugin", required=True)
+    parser.add_argument("command", choices=("table", "doc", "unlisted", "native-offsets", "renumber", "slots"))
+    parser.add_argument("--plugin")
     parser.add_argument("--out")
     parser.add_argument("--check", action="store_true")
+    parser.add_argument("--old")
+    parser.add_argument("--deleted", default="")
+    parser.add_argument("--apply", action="store_true")
     args = parser.parse_args()
+    if args.command == "unlisted":
+        runs = host_params.unlisted_handles()
+        for family, relative, count, first, last in runs:
+            print(f"{family}\t+{relative}\t{count}\t(offsets {first}..{last})")
+        print(f"total\t\t{sum(r[2] for r in runs)}")
+        return
+    if args.command == "slots":
+        entries = re.findall(r"^    \{ (.*?) \},$", (ROOT / "shell-mpc/choice_list_slots.h").read_text(encoding="utf-8"), re.M)
+        data, opener = host_params.slot_handles(), host_params.slot_parameters()
+        for slot, (entry, d, o) in enumerate(zip(entries, data, opener)):
+            print(f"{slot}\t{entry}\tdata {d}\topener {o}")
+        return
+    if args.command == "native-offsets":
+        text = "".join(f"{o}\n" for o in host_params.host_list_native_offsets())
+        Path(args.out).write_text(text, encoding="utf-8") if args.out else sys.stdout.write(text)
+        return
+    if args.command == "renumber":
+        deleted = []
+        for part in filter(None, args.deleted.split(",")):
+            first, _, last = part.partition("-")
+            deleted += range(int(first), int(last or first) + 1)
+        old = [int(x) for x in Path(args.old).read_text(encoding="utf-8").split()]
+        changed, total, _ = host_params.renumber_host_list(old, deleted, args.apply)
+        print(f"{changed} of {total} HOST_NATIVE lines {'rewritten' if args.apply else 'would be rewritten'}")
+        return
+    if not args.plugin:
+        parser.error("--plugin is required for table and doc")
     rows = table(args.plugin)
     if args.command == "doc":
         text = render_doc(rows)

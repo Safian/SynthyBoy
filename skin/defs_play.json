@@ -4,7 +4,7 @@
   "importFiles": [],
   "localComponentDefinitions": [
    {
-    "key": "playOscHeaderSelectorRoutedW288__oscillator",
+    "key": "playOscHeaderSelectorRoutedW288",
     "value": {
      "version": 2,
      "actions": [
@@ -13,14 +13,14 @@
        "onAction": "Mouse Down",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_oscillator"
+       "additionalData": "nativeListOverlay"
       },
       {
        "version": 1,
        "onAction": "Enter Pressed",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_oscillator"
+       "additionalData": "nativeListOverlay"
       }
      ],
      "backgroundData": {
@@ -162,7 +162,7 @@
     }
    },
    {
-    "key": "playEnvHeaderSelectorW388__envelope",
+    "key": "playEnvHeaderSelectorW388",
     "value": {
      "version": 2,
      "actions": [
@@ -171,14 +171,14 @@
        "onAction": "Mouse Down",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_envelope"
+       "additionalData": "nativeListOverlay"
       },
       {
        "version": 1,
        "onAction": "Enter Pressed",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_envelope"
+       "additionalData": "nativeListOverlay"
       }
      ],
      "backgroundData": {
@@ -320,7 +320,7 @@
     }
    },
    {
-    "key": "playLfoHeaderSelectorW396__select_lfo",
+    "key": "playLfoHeaderSelectorW396",
     "value": {
      "version": 2,
      "actions": [
@@ -329,14 +329,14 @@
        "onAction": "Mouse Down",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_select_lfo"
+       "additionalData": "nativeListOverlay"
       },
       {
        "version": 1,
        "onAction": "Enter Pressed",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_select_lfo"
+       "additionalData": "nativeListOverlay"
       }
      ],
      "backgroundData": {
@@ -636,7 +636,7 @@
     }
    },
    {
-    "key": "playOscRouteHeader__route",
+    "key": "playOscRouteHeader",
     "value": {
      "version": 2,
      "actions": [
@@ -645,14 +645,14 @@
        "onAction": "Mouse Down",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_route"
+       "additionalData": "nativeListOverlay"
       },
       {
        "version": 1,
        "onAction": "Enter Pressed",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_route"
+       "additionalData": "nativeListOverlay"
       }
      ],
      "backgroundData": {
@@ -794,7 +794,7 @@
     }
    },
    {
-    "key": "playNoiseSoundTitled__noise_sound",
+    "key": "playNoiseSoundTitled",
     "value": {
      "version": 2,
      "actions": [
@@ -803,14 +803,14 @@
        "onAction": "Mouse Down",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_noise_sound"
+       "additionalData": "nativeListOverlay"
       },
       {
        "version": 1,
        "onAction": "Enter Pressed",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_noise_sound"
+       "additionalData": "nativeListOverlay"
       }
      ],
      "backgroundData": {
@@ -990,7 +990,7 @@
     }
    },
    {
-    "key": "playOscSourceTitled__source",
+    "key": "playOscSourceTitled",
     "value": {
      "version": 2,
      "actions": [
@@ -999,14 +999,14 @@
        "onAction": "Mouse Down",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_source"
+       "additionalData": "nativeListOverlay"
       },
       {
        "version": 1,
        "onAction": "Enter Pressed",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_source"
+       "additionalData": "nativeListOverlay"
       }
      ],
      "backgroundData": {
@@ -1158,7 +1158,7 @@
     }
    },
    {
-    "key": "playLfoShapeTitled__lfo_shape",
+    "key": "playLfoShapeTitled",
     "value": {
      "version": 2,
      "actions": [
@@ -1167,14 +1167,14 @@
        "onAction": "Mouse Down",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_lfo_shape"
+       "additionalData": "nativeListOverlay"
       },
       {
        "version": 1,
        "onAction": "Enter Pressed",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_lfo_shape"
+       "additionalData": "nativeListOverlay"
       }
      ],
      "backgroundData": {
@@ -1354,7 +1354,7 @@
     }
    },
    {
-    "key": "playLfoRetrigTitled__lfo_retrig",
+    "key": "playLfoRetrigTitled",
     "value": {
      "version": 2,
      "actions": [
@@ -1363,14 +1363,14 @@
        "onAction": "Mouse Down",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_lfo_retrig"
+       "additionalData": "nativeListOverlay"
       },
       {
        "version": 1,
        "onAction": "Enter Pressed",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_lfo_retrig"
+       "additionalData": "nativeListOverlay"
       }
      ],
      "backgroundData": {
@@ -1550,7 +1550,7 @@
     }
    },
    {
-    "key": "playLfoStyleTitled__lfo_style",
+    "key": "playLfoStyleTitled",
     "value": {
      "version": 2,
      "actions": [
@@ -1559,14 +1559,14 @@
        "onAction": "Mouse Down",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_lfo_style"
+       "additionalData": "nativeListOverlay"
       },
       {
        "version": 1,
        "onAction": "Enter Pressed",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_lfo_style"
+       "additionalData": "nativeListOverlay"
       }
      ],
      "backgroundData": {
@@ -1719,7 +1719,7 @@
     }
    },
    {
-    "key": "playLfoSyncTitled__lfo_sync",
+    "key": "playLfoSyncTitled",
     "value": {
      "version": 2,
      "actions": [
@@ -1728,14 +1728,14 @@
        "onAction": "Mouse Down",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_lfo_sync"
+       "additionalData": "nativeListOverlay"
       },
       {
        "version": 1,
        "onAction": "Enter Pressed",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_lfo_sync"
+       "additionalData": "nativeListOverlay"
       }
      ],
      "backgroundData": {
@@ -3344,7 +3344,7 @@
        "componentData": {
         "version": 1,
         "name": "State",
-        "type": "playNoiseSoundTitled__noise_sound",
+        "type": "playNoiseSoundTitled",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -3546,7 +3546,7 @@
        "componentData": {
         "version": 1,
         "name": "State",
-        "type": "playOscSourceTitled__source",
+        "type": "playOscSourceTitled",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -3711,7 +3711,7 @@
        "componentData": {
         "version": 1,
         "name": "State",
-        "type": "playOscRouteHeader__route",
+        "type": "playOscRouteHeader",
         "data": {
          "version": 1,
          "handleName": "Data"

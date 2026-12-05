@@ -180,3 +180,79 @@ def slot_parameters():
     expressions = tuple(f"hostmap::internalToHost (choicelist::slotParameter ({slot}))" for slot in range(count))
     values = _values(expressions)
     return [values[e] for e in expressions]
+
+
+def family_bases():
+    """[(offset, order, name)] of the first offsets of the handle families: the top-level `constexpr int kName` of shell-mpc/native_ui_params.h (directly inside namespace nativeui, not in a sub namespace)
+    that are offsets, not sizes, counts or kinds. Sorted by offset."""
+    import re
+    text = (ROOT / "shell-mpc/native_ui_params.h").read_text(encoding="utf-8")
+    names, depth = [], 0
+    for line in text.splitlines():
+        m = re.match(r"^constexpr int (k[A-Za-z0-9_]+) =", line)
+        if m and depth == 1:
+            names.append(m.group(1))
+        depth += line.count("{") - line.count("}")
+    sizes = ("Handles", "Count", "Cells", "Choices", "Models", "Domains", "Last", "LastCode", "LastChoice", "Routes", "Contexts", "Gates", "Strips", "Fields", "Slots", "Hidden", "Bipolar", "Items", "Lines")
+    names = [n for n in names if n != "kCount" and not n.endswith(sizes)]   # sizes, counts and kinds are constants of the same file, not first offsets of a family
+    values = _values(tuple(names))
+    return sorted((values[n], i, n) for i, n in enumerate(names))
+
+
+def unlisted_handles():
+    """[(family, offset inside the family, count, first offset, last offset)] of every run of native UI handles that is NOT on the host list (no skin definition, no Q-Link, no plugin talk binds it).
+    The family of a handle is the nearest family base (family_bases) at or below its offset (the later one of two names at the same offset)."""
+    base = native_ui_base()
+    count = _values(("nativeui::kCount",))["nativeui::kCount"]
+    handle_values = _values(tuple(f"hostmap::internalToHost ({base} + {o})" for o in range(count)))
+    families = family_bases()
+    result = []
+    for o in range(count):
+        if handle_values[f"hostmap::internalToHost ({base} + {o})"] >= 0:
+            continue
+        owner = max((f for f in families if f[0] <= o), key=lambda f: (f[0], f[1]))
+        if result and result[-1][0] == owner[2] and result[-1][4] == o - 1:
+            fam, rel, n, first, _ = result[-1]
+            result[-1] = (fam, rel, n + 1, first, o)
+        else:
+            result.append((owner[2], o - owner[0], 1, o, o))
+    return result
+
+
+def host_list_native_offsets():
+    """[offset inside the native UI bank] of every HOST_NATIVE line of shell-mpc/host_list.inc, in file order (the headers as they are now)."""
+    entries = _values(("hostmap::kHostCount",))["hostmap::kHostCount"]
+    expressions = tuple(f"(hostmap::hostlist::kEntries[{i}].kind == hostmap::HostKind::Native ? hostmap::hostlist::kEntries[{i}].value : -1)" for i in range(entries))
+    values = _values(expressions)
+    return [values[e] for e in expressions if values[e] >= 0]
+
+
+def renumber_host_list(old_offsets, deleted, apply=False):
+    """Rewrites the HOST_NATIVE lines of shell-mpc/host_list.inc after handles were deleted from native_ui_params.h, so that every line names the same handle as before.
+    `old_offsets`: host_list_native_offsets() taken BEFORE the header edit; `deleted`: the deleted offsets in the OLD numbering. A line whose expression already gives the shifted offset is kept
+    as it is; any other line is rewritten as `<nearest family base> + <rest>`. Returns (lines changed, lines in all)."""
+    import re
+    path = ROOT / "shell-mpc/host_list.inc"
+    lines = path.read_text(encoding="utf-8").splitlines()
+    deleted = sorted(set(deleted))
+    pattern = re.compile(r"^HOST_NATIVE \((.*)\)$")
+    indexes = [i for i, line in enumerate(lines) if pattern.match(line)]
+    if len(indexes) != len(old_offsets):
+        raise ValueError(f"host_list.inc has {len(indexes)} HOST_NATIVE lines, the saved offsets {len(old_offsets)}")
+    clash = sorted(set(deleted) & set(old_offsets))
+    if clash:
+        raise ValueError(f"deleted handles that are on the host list: {clash[:10]}")
+    new_offsets = [o - sum(1 for d in deleted if d < o) for o in old_offsets]
+    current = _values(tuple(pattern.match(lines[i]).group(1) for i in indexes))
+    bases = family_bases()
+    changed = 0
+    for i, new in zip(indexes, new_offsets):
+        text = pattern.match(lines[i]).group(1)
+        if current[text] == new:
+            continue
+        owner = max((f for f in bases if f[0] <= new), key=lambda f: (f[0], f[1]))
+        lines[i] = f"HOST_NATIVE ({owner[2]}{' + %d' % (new - owner[0]) if new != owner[0] else ''})"
+        changed += 1
+    if apply:
+        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return changed, len(indexes), new_offsets

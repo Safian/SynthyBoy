@@ -38,7 +38,7 @@ class TestSkinPackageValidation(unittest.TestCase):
         return subprocess.run([sys.executable, str(VALIDATOR), *(args or ("--skin-only", "--check-display-bindings")), str(package)], capture_output=True, text=True)
 
     def test_repo_skin_passes_the_full_installer_validation_with_no_error(self):
-        # the installer's own invocation: no --skin-only; every schema / semantic rule (ListOpen -> Show Overlay nativeListOverlay or nativeListOverlay_<slug>, ...) holds for the generated skin
+        # the installer's own invocation: no --skin-only; every schema / semantic rule (ListOpen -> Show Overlay nativeListOverlay, ...) holds for the generated skin
         with tempfile.TemporaryDirectory() as tmp:
             result = self.run_validator(self.stage_full(tmp), "--check-display-bindings")
         self.assertEqual(result.returncode, 0, result.stdout[-3000:] + result.stderr[-3000:])
@@ -49,7 +49,7 @@ class TestSkinPackageValidation(unittest.TestCase):
             package = self.stage_full(tmp)
             skin = package / "Plugin Skins" / "defs_common.json"
             text = skin.read_text(encoding="utf-8")
-            marker = '"additionalData": "nativeListOverlay_warp"'
+            marker = '"additionalData": "nativeListOverlay"'
             self.assertIn(marker, text)
             skin.write_text(text.replace(marker, '"additionalData": "somethingElse"'), encoding="utf-8")
             result = self.run_validator(package, "--check-display-bindings")
@@ -60,17 +60,17 @@ class TestSkinPackageValidation(unittest.TestCase):
             result = self.run_validator(self.stage(tmp))
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
-    def test_play_surface_may_be_its_per_title_variant_but_not_missing(self):
+    def test_play_surface_may_not_be_missing(self):
         with tempfile.TemporaryDirectory() as tmp:
             package = self.stage(tmp)
             tui = package / "Plugin Skins" / "TUI.json"
             text = tui.read_text(encoding="utf-8")
-            self.assertIn('"type": "playOscHeaderSelectorRoutedW288__oscillator"', text)
-            tui.write_text(text.replace('"type": "playOscHeaderSelectorRoutedW288__oscillator"', '"type": "playEnvHeaderSelectorW388"'), encoding="utf-8")
+            self.assertIn('"type": "playOscHeaderSelectorRoutedW288"', text)
+            tui.write_text(text.replace('"type": "playOscHeaderSelectorRoutedW288"', '"type": "playEnvHeaderSelectorW388"'), encoding="utf-8")
             result = self.run_validator(package)
         self.assertNotEqual(result.returncode, 0)
         # the schema stage now stops first: the surface definition is no longer reachable from the Play tab (reachability error), before the surface check names the tab
-        self.assertIn("definition 'playOscHeaderSelectorRoutedW288__oscillator' (defs_play.json) is not reachable", result.stdout + result.stderr)
+        self.assertIn("definition 'playOscHeaderSelectorRoutedW288' (defs_play.json) is not reachable", result.stdout + result.stderr)
 
     def test_a_definition_or_picture_nothing_reaches_is_an_error(self):
         # reachability (T-295): the clean skin passes (test above); one added unreachable definition and one unreferenced PNG fail, each named
@@ -91,15 +91,6 @@ class TestSkinPackageValidation(unittest.TestCase):
         self.assertIn("deadNobodyUsesThis", output)
         self.assertIn("picture_nobody_names.png", output)
         self.assertNotIn("skin schema: 0 errors", output)
-
-    def test_a_base_definition_is_not_reached_through_its_per_title_copy(self):
-        """T-296: the openers that only exist to be copied live in components/native/choice_list/templates.json; a base in the skin that only its copy reaches is unreachable."""
-        sys.path.insert(0, str(ROOT / "scripts"))
-        import validate_synthyboy_skin as validator
-        page = {"tabs": [{"type": "opener__title"}], "componentDefinitions": {"localComponentDefinitions": [
-            {"key": "opener", "value": {"componentsData": []}}, {"key": "opener__title", "value": {"componentsData": []}}, {"key": "lonely", "value": {}}]}}
-        with tempfile.TemporaryDirectory() as tmp:
-            self.assertEqual(validator.find_unreachable(page, tmp), (["lonely", "opener"], []))
 
 
 if __name__ == "__main__":

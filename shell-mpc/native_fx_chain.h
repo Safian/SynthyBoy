@@ -13,13 +13,13 @@ namespace synthyboy_mpc::nativeui::fxchain
 constexpr int kSlots = 16, kVisibleSlots = 8, kTypes = 16, kIconLastFrame = 16;
 enum Offset
 {
-    View, Count, Select, Power = Select + kSlots, Icon = Power + kSlots,
-    Selected = Icon + kVisibleSlots, Menu = Icon + kTypes, kHandles = Menu + 4
+    View, Count, Select, Power = Select + kVisibleSlots, Icon = Power + kVisibleSlots,
+    Selected = Icon + kVisibleSlots, Menu = Icon + kTypes, kHandles = Menu + 1
 };
 enum Mode { Hidden = 0, CanAdd = 1, Full = 2, kModes = 3 };
 static_assert (kSlots == synthyboy::kNumFxSlots);
 static_assert (kHandles == kFxChainHandles);
-static_assert (Icon == 34 && Selected == 42 && Menu == 50);
+static_assert (Icon == 18 && Selected == 26 && Menu == 34);
 
 struct Card
 {

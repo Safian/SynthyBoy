@@ -10,7 +10,7 @@
 
 namespace synthyboy_mpc::nativeui::osc
 {
-enum Field { kSource, kRouting, kVisibility, kCount };
+enum Field { kSource, kRouting, kVisibility, kCount };   // kRouting has no host index (the per-source routing handles bind); stays: the command code of the bank mailbox (post (kRouting, ...))
 constexpr int kPower = kCount;   // one mailbox, reachable through the currently selected source's power handle
 enum Visibility { kHidden, kRootOff, kRootOn };
 constexpr int kLastSource = 5, kLastRoute = 6;
@@ -20,12 +20,12 @@ enum SettingsView { SettingsHidden, SettingsSubReserved, SettingsNoise, Settings
                     SettingsSubType, kLastSettings = SettingsSubType };
 enum SettingsKind { SettingsDial = 1, SettingsToggle, SettingsMenu, SettingsNumber, SettingsPhase,
                     SettingsSource, SettingsAction, SettingsOctave, SettingsType, SettingsVoices };
-enum AbcSetting { AbcType, AbcSource, AbcReservedBrowse, /* reserved: was AbcBrowse (append-only) */ AbcOctave, AbcFine, AbcUnisonDetail, AbcUnisonCount, AbcDetune,
+enum AbcSetting { AbcType, AbcSource, AbcReservedBrowse, /* no host index; stays: the skin's OscAbc<N> definition names and scripts/tests/test_osc_abc_layout.py number the settings by this enum (N = the value), a removal renumbers them */ AbcOctave, AbcFine, AbcUnisonDetail, AbcUnisonCount, AbcDetune,
                   AbcWarp1Type, AbcWarp1Amount, AbcWarp2Type, AbcWarp2Amount, AbcPosition,
                   AbcDensity, AbcLength, AbcOffset, AbcDirection, AbcPitch,
                   AbcTuneSem, AbcTuneFin, AbcTuneCrs, AbcTuneTrack, kAbcSettings };
 enum SourceAction { SourceIdle, SourcePrevious, SourceBrowse, SourceNext, kLastSourceAction = SourceNext };
-constexpr int kAbcSources = 4, kAbcLegacySlots = 54, kAbcTitle = kAbcSettings, kLastWarpMask = 3;
+constexpr int kAbcSources = 4, kAbcTitle = kAbcSettings, kLastWarpMask = 3;
 // The controls the removed MORE page held now stand on the page of A / B / C. They need no new host handle: the page of an Osc A / B / C never shows the Sub / Noise settings cells, so these fields use the slots 0 .. 17
 // of the settings bank (kOscAbcSettings + slot, the handles "Osc Setting 1 .." that the Sub and the Noise views use for their own controls). A field id of kAbcExtraBase + x is the slot x.
 enum AbcExtra { ExtraEnv, ExtraRegion, ExtraSlice, ExtraFilter, ExtraScan, ExtraGrain, ExtraWindow, ExtraOptions, ExtraBlend, ExtraWarp1Phase, ExtraWarp2Phase, ExtraVelOverride, ExtraVelTrack,

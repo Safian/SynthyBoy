@@ -322,7 +322,7 @@
     }
    },
    {
-    "key": "modNative_list_176x56__select_source",
+    "key": "modNative_list_176x56",
     "value": {
      "version": 2,
      "actions": [
@@ -345,14 +345,14 @@
        "onAction": "Mouse Down",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_select_source"
+       "additionalData": "nativeListOverlay"
       },
       {
        "version": 1,
        "onAction": "Enter Pressed",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_select_source"
+       "additionalData": "nativeListOverlay"
       }
      ],
      "backgroundData": {
@@ -438,7 +438,7 @@
     }
    },
    {
-    "key": "modNative_list_244x56__select_target",
+    "key": "modNative_list_244x56",
     "value": {
      "version": 2,
      "actions": [
@@ -461,14 +461,14 @@
        "onAction": "Mouse Down",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_select_target"
+       "additionalData": "nativeListOverlay"
       },
       {
        "version": 1,
        "onAction": "Enter Pressed",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_select_target"
+       "additionalData": "nativeListOverlay"
       }
      ],
      "backgroundData": {
@@ -716,7 +716,7 @@
        "componentData": {
         "version": 1,
         "name": "SOURCE",
-        "type": "modNative_list_176x56__select_source",
+        "type": "modNative_list_176x56",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -749,7 +749,7 @@
        "componentData": {
         "version": 1,
         "name": "TARGET",
-        "type": "modNative_list_244x56__select_target",
+        "type": "modNative_list_244x56",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -995,7 +995,7 @@
        "componentData": {
         "version": 1,
         "name": "SOURCE",
-        "type": "modNative_list_176x56__select_source",
+        "type": "modNative_list_176x56",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -1028,7 +1028,7 @@
        "componentData": {
         "version": 1,
         "name": "TARGET",
-        "type": "modNative_list_244x56__select_target",
+        "type": "modNative_list_244x56",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -2109,7 +2109,7 @@
     }
    },
    {
-    "key": "modNative_list_214x56__select_source",
+    "key": "modNative_list_214x56",
     "value": {
      "version": 2,
      "actions": [
@@ -2132,14 +2132,14 @@
        "onAction": "Mouse Down",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_select_source"
+       "additionalData": "nativeListOverlay"
       },
       {
        "version": 1,
        "onAction": "Enter Pressed",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_select_source"
+       "additionalData": "nativeListOverlay"
       }
      ],
      "backgroundData": {
@@ -3362,7 +3362,7 @@
     }
    },
    {
-    "key": "modHeaderGroupSource__source_group",
+    "key": "modHeaderGroupSource",
     "value": {
      "version": 2,
      "actions": [
@@ -3371,14 +3371,14 @@
        "onAction": "Mouse Down",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_source_group"
+       "additionalData": "nativeListOverlay"
       },
       {
        "version": 1,
        "onAction": "Enter Pressed",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_source_group"
+       "additionalData": "nativeListOverlay"
       }
      ],
      "backgroundData": {
@@ -3493,7 +3493,7 @@
     }
    },
    {
-    "key": "modHeaderGroupTarget__target_module",
+    "key": "modHeaderGroupTarget",
     "value": {
      "version": 2,
      "actions": [
@@ -3502,14 +3502,14 @@
        "onAction": "Mouse Down",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_target_module"
+       "additionalData": "nativeListOverlay"
       },
       {
        "version": 1,
        "onAction": "Enter Pressed",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_target_module"
+       "additionalData": "nativeListOverlay"
       }
      ],
      "backgroundData": {
@@ -3843,7 +3843,7 @@
        "componentData": {
         "version": 1,
         "name": "Source Group",
-        "type": "modHeaderGroupSource__source_group",
+        "type": "modHeaderGroupSource",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -3879,7 +3879,7 @@
        "componentData": {
         "version": 1,
         "name": "Target Group",
-        "type": "modHeaderGroupTarget__target_module",
+        "type": "modHeaderGroupTarget",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -4012,7 +4012,7 @@
     }
    },
    {
-    "key": "modBoardAllSourcesOpener__select_source",
+    "key": "modBoardAllSourcesOpener",
     "value": {
      "version": 2,
      "actions": [
@@ -4021,14 +4021,14 @@
        "onAction": "Mouse Down",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_select_source"
+       "additionalData": "nativeListOverlay"
       },
       {
        "version": 1,
        "onAction": "Enter Pressed",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_select_source"
+       "additionalData": "nativeListOverlay"
       }
      ],
      "backgroundData": {

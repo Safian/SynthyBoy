@@ -20,14 +20,11 @@
 namespace synthyboy_mpc::nativeui
 {
 constexpr int kMixerStrips = 10;
-constexpr int kMixerPeakBase = 0;
-constexpr int kMixerHoldBase = kMixerPeakBase + kMixerStrips;
-constexpr int kFxValueBase = kMixerHoldBase + kMixerStrips;   // the handles below this one are the meters (peak and hold of the ten strips)
-constexpr int kFxCells = 16;
+constexpr int kFxValueBase = 0;
 constexpr int kFxSlotCount = 10;
 constexpr int kFxChoices = 4;
-constexpr int kFxKindBase = kFxValueBase + kFxCells;
-constexpr int kFxLayout = kFxKindBase + kFxCells;
+constexpr int kFxKindBase = kFxValueBase + kFxSlotCount;
+constexpr int kFxLayout = kFxKindBase + kFxSlotCount;   // no host index (no skin binds it); stays: a change of it arms the native paint window (synthyboy_mpc.cpp reportNativeValue, switchingFxLayout)
 constexpr int kFxLayoutLast = 2;
 constexpr int kFxSlotHidden = 0, kFxSlotUniDial = 1, kFxSlotBiDial = 2, kFxSlotToggle = 3, kFxSlotNumber = 4, kFxSlotKindLast = 4;
 constexpr int kFxDomainBase = kFxLayout + 1;
@@ -45,10 +42,10 @@ constexpr int kFxBipolar = kFxFirstDomain + kFxDomains;
 constexpr int kFxKindLast = kFxBipolar;
 constexpr int kLfoBase = kFxDomainBase + kFxDomains;
 constexpr int kFilterBase = kLfoBase + lfo::kCount;
-constexpr int kFilterValueBase = kFilterBase + 1;
+constexpr int kFilterValueBase = kFilterBase + 1;   // the slots FilterRouting and FilterStyle have no host index; they stay: slots of the filter cell bank that filter_ui.h and the model / style domain handles read
 constexpr int kFilterIndicatorBase = kFilterValueBase + 28;
-constexpr int kOscBase = kFilterIndicatorBase + 5;
-constexpr int kMasterView = kOscBase + osc::kCount;
+constexpr int kOscBase = kFilterIndicatorBase + 1;   // one indicator: the dual-response toggle (native_filter_controls.h kFilterIndicators)
+constexpr int kMasterView = kOscBase + osc::kCount;   // no host index; stays: nativeMasterView / nativeMasterSkinPanel gate the Master writes and outputs and the poll reads its value (docs/ui-components/screens/master.md)
 constexpr int kModView = kMasterView + 1;
 constexpr int kModRows = kModView + 1;
 constexpr int kModFields = kModRows + mod::kRows;
@@ -58,22 +55,21 @@ constexpr int kPlayLfoStandard = kEnvFields + env::kFields;
 constexpr int kModNavigation = kPlayLfoStandard + 1;
 constexpr int kVoiceSequence = kModNavigation + mod::kNavigation;
 constexpr int kVoiceSequenceCount = 3;
-constexpr int kOscPower = kVoiceSequence + kVoiceSequenceCount;
+constexpr int kOscPower = kVoiceSequence + kVoiceSequenceCount;   // one handle per source (offset = source - 1): Osc A, C and D have no host index, the skin binds the power of B and Noise; the index is the source, so the three stay
 constexpr int kMasterOutput = kOscPower + osc::kLastSource;
 constexpr int kOscSettingsView = kMasterOutput + master::kOutputFields;
 constexpr int kOscSettings = kOscSettingsView + 1;
-constexpr int kOscRoutingBySource = kOscSettings + osc::kSettings;
+constexpr int kOscRoutingBySource = kOscSettings + osc::kSettings;   // one handle per source (offset = source - 1): Osc C and D have no host index (no skin definition); the index is the source, so they stay
 constexpr int kOscWarpLayout = kOscRoutingBySource + osc::kLastSource;
 constexpr int kOscAbcSettings = kOscWarpLayout + 1;
 constexpr int kOscAbcTitle = kOscAbcSettings + osc::kAbcTitle;
-static_assert (osc::kAbcTitle + 1 <= osc::kAbcLegacySlots);
 constexpr bool isOscAbcSettingOffset (int offset) noexcept { return offset >= kOscAbcSettings && offset < kOscAbcTitle; }
 namespace fxheader
 {
 enum Field
 {
     Source,       // 0 -> 3058: selected item (0 empty, 1..32 active)
-    Layout,       // 1 -> 3059: 0=Empty, 1=EffectPanel, 2=SplitterLanes
+    Layout,       // 1 -> 3059: 0=Empty, 1=EffectPanel, 2=SplitterLanes (no host index; stays: tests/fx_panel_props_host.cpp pins its value and range, the header reports it in order)
     Power,        // 2 -> 3060: selected effect power (0/1 switch)
     Rack,         // 3 -> 3061: selected effect move-to-rack (0..9, ListOpen 4044)
     Page,         // 4 -> 3062: sub-panel tab index (0..2)
@@ -105,18 +101,17 @@ enum Field
     kFields
 };
 constexpr int kItems = 32;
-constexpr int kHandles = 130;   // 30 fields, then the Data handles of the 32 FX rack list openers (choice_list_slots.h: kFxHeader + Rack + 4 * i)
+constexpr int kHandles = kFields;
 constexpr int choiceField (int index) noexcept { return Choice0 + index * 4; }
-static_assert (kFields <= kHandles);
 }
-constexpr int kFxHeader = kOscAbcSettings + osc::kAbcLegacySlots;
+constexpr int kFxHeader = kOscAbcTitle + 1;
 constexpr int kLfoEditor = kFxHeader + fxheader::kHandles;
 namespace lfoeditor
 {
 constexpr int kView = 0, kValues = 1, kAvailability = 23, kScale = 34, kHandles = 35;
 }
 constexpr int kFxChain = kLfoEditor + lfoeditor::kHandles;
-constexpr int kFxChainHandles = 54;
+constexpr int kFxChainHandles = 35;
 constexpr int kLfoDetail = kFxChain + kFxChainHandles;
 constexpr int kLfoDetailHandles = 17;
 constexpr int kPlayEnvLfo = kLfoDetail + kLfoDetailHandles;
@@ -125,7 +120,7 @@ constexpr int kPlayOsc = kPlayEnvLfo + kPlayEnvLfoHandles;
 constexpr int kPlayOscHandles = 31;
 constexpr int kPlayLfoStandardSync = kPlayOsc + kPlayOscHandles;
 constexpr int kOscDetail = kPlayLfoStandardSync + 1;
-constexpr int kOscDetailHandles = 110;
+constexpr int kOscDetailHandles = 77;
 constexpr int kPzAction = kOscDetail + kOscDetailHandles;
 constexpr int kPzSource = kPzAction + 2;
 constexpr int kPzAvailability = kPzSource + 1;
@@ -144,12 +139,12 @@ constexpr int kMuteCount = 10;
 constexpr int kHandles = kMute + kMuteCount;
 constexpr int kLastVisualState = 4;
 }
-constexpr int kMixerControl = kMacroTarget + kMacroTargetCount;
+constexpr int kMixerControl = kMacroTarget + kMacroTargetCount;   // mixer::kSolo + 9 (the solo of strip 10) has no host index: strip-indexed block, the engine mask bit is the strip
 constexpr int kModDetailControl = kMixerControl + mixer::kHandles;
 // Read-only Mixer UI presentation handles appended after the Mod detail controls.
 constexpr int kMixerSoloVisual = kModDetailControl + moddetail::kHandles;
 constexpr int kMixerMuteVisual = kMixerSoloVisual + kMixerStrips;
-constexpr int kModBoardControl = kMixerMuteVisual + kMixerStrips;
+constexpr int kModBoardControl = kMixerMuteVisual + kMixerStrips;   // modboard::ListBack and ListGate (slots 10 and 14) have no host index; they stay: logical fields of the list cell bank (native_mod_controls.h Field) that modBoardField addresses
 constexpr int kMixerStereoBase = kModBoardControl + modboard::kBaseHandles;   // rows 8, 9 and 10 of a list page live in the appended tail (kModBoardMore), so nothing after this renumbers
 constexpr int kMixerStereoFields = 6; // PeakL, PeakR, HoldL, HoldR, ClipL, ClipR (10 strips each)
 constexpr int kMasterScaleInput = kMixerStereoBase + kMixerStereoFields * kMixerStrips;
@@ -163,14 +158,14 @@ constexpr int kLfoTargetsAction = kFxEditorPower + 1;
 // The band lanes of an FX splitter (components/native/band_lane): lane after lane, kLaneHandles each (shell-mpc/native_fx_bands.h).
 namespace fxbands
 {
-constexpr int kLanes = 3, kCards = 13;
+constexpr int kLanes = 3, kCards = 8;
 enum Field { Tile = 0, Range = 1, Info = 2, Count = 3, Open = 4, Add = 5, AddAvail = 6, Select = 7, Power = Select + kCards, kLaneHandles = Power + kCards };
 constexpr int kHandles = kLanes * kLaneHandles;
 }
 constexpr int kFxBandLanes = kLfoTargetsAction + 1;
 // The host choices of the LFO (native_lfo_pick.h): the SOURCE of a point modulation, ADD SOURCE and ADD TARGET (GROUP and one TARGET list per group); appended after the band lanes.
 constexpr int kLfoPick = kFxBandLanes + fxbands::kHandles;
-constexpr int kLfoPickHandles = 44;
+constexpr int kLfoPickHandles = 40;
 // Appended 2026-11-28 (ng/modosc): read-only dynamic text lines of the Mod page (native_text.h) and the twelve notes of the transpose snap (cells bound by osc_ui.h publishNativeNoteMask).
 constexpr int kNativeText = kLfoPick + kLfoPickHandles;
 constexpr int kNativeTextLines = nativetext::kLegacyLines;
@@ -181,7 +176,7 @@ constexpr bool isFxBandsOffset (int offset) noexcept { return offset >= kFxBandL
 // Appended 2026-11-28 (ng/drawvmm): read-only text lines of the Macros tab (nativetext::MacroLine: the names of the eight cards, the title, the count and the empty hint of the targets page) and the gate of its sub pages
 // (exactly 0 on the macro cards page, exactly 1 while the targets, the add-target list or the rename keyboard is open: the native cards and texts of the base page are gated by it).
 constexpr int kMacroText = kNoteMask + kNoteMaskHandles;
-constexpr int kMacroTextLines = 11;
+constexpr int kMacroTextLines = 8;
 constexpr int kMacroSubpage = kMacroText + kMacroTextLines;
 constexpr bool isMacroTextOffset (int offset) noexcept { return offset >= kMacroText && offset < kMacroSubpage; }
 // Appended 2026-11-28 (ng/drawlfomod): the further text lines (nativetext::kLegacyLines ..): the texts the pages used to draw themselves; the handle of line `line` is nativeTextHandle (line).
@@ -336,13 +331,13 @@ constexpr bool isOscDetailOffset (int offset) noexcept
 }
 constexpr int oscDetailHandle (int offset) noexcept
 {
-    constexpr int kBaseMenus = 10, kMenusBase = 100;
+    constexpr int kBaseMenus = 10, kMenusBase = 67;
     return offset >= kOscDetailExtraMenus ? kMenusBase + kBaseMenus + (offset - kOscDetailExtraMenus)
                                           : offset - kOscDetail;
 }
 constexpr int oscDetailMenuOffset (int menu) noexcept
 {
-    constexpr int kBaseMenus = 10, kMenusBase = 100;
+    constexpr int kBaseMenus = 10, kMenusBase = 67;
     return menu < kBaseMenus ? kOscDetail + kMenusBase + menu
                              : kOscDetailExtraMenus + (menu - kBaseMenus);
 }

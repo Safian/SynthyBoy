@@ -6929,321 +6929,6 @@
     }
    },
    {
-    "key": "oscNativeSetting_menuDetailValue__mode",
-    "value": {
-     "version": 2,
-     "actions": [
-      {
-       "version": 1,
-       "onAction": "Mouse Down",
-       "handler": "Show Overlay",
-       "handleName": "Data",
-       "additionalData": "nativeListOverlay_mode"
-      },
-      {
-       "version": 1,
-       "onAction": "Enter Pressed",
-       "handler": "Show Overlay",
-       "handleName": "Data",
-       "additionalData": "nativeListOverlay_mode"
-      }
-     ],
-     "backgroundData": {
-      "version": 1,
-      "focussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      },
-      "unfocussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      }
-     },
-     "ignoreMousePresses": false,
-     "disableCoarseDataWheel": false,
-     "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Title",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 19.0
-          },
-          "colour": "ffeef1ff",
-          "justification": "left verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Value",
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "14 21 79 29"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "list open",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "native_button_hit.png",
-         "offImage": "native_button_hit.png",
-         "buttonId": 1,
-         "numButtonsInGroup": 2,
-         "handleName": "ListOpen",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Proportional",
-        "bounds": "0 0 1 1"
-       }
-      }
-     ]
-    }
-   },
-   {
-    "key": "oscNativeSetting_menuDetailValue__play",
-    "value": {
-     "version": 2,
-     "actions": [
-      {
-       "version": 1,
-       "onAction": "Mouse Down",
-       "handler": "Show Overlay",
-       "handleName": "Data",
-       "additionalData": "nativeListOverlay_play"
-      },
-      {
-       "version": 1,
-       "onAction": "Enter Pressed",
-       "handler": "Show Overlay",
-       "handleName": "Data",
-       "additionalData": "nativeListOverlay_play"
-      }
-     ],
-     "backgroundData": {
-      "version": 1,
-      "focussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      },
-      "unfocussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      }
-     },
-     "ignoreMousePresses": false,
-     "disableCoarseDataWheel": false,
-     "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Title",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 19.0
-          },
-          "colour": "ffeef1ff",
-          "justification": "left verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Value",
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "14 21 79 29"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "list open",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "native_button_hit.png",
-         "offImage": "native_button_hit.png",
-         "buttonId": 1,
-         "numButtonsInGroup": 2,
-         "handleName": "ListOpen",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Proportional",
-        "bounds": "0 0 1 1"
-       }
-      }
-     ]
-    }
-   },
-   {
-    "key": "oscNativeSetting_menuDetailValue__warp",
-    "value": {
-     "version": 2,
-     "actions": [
-      {
-       "version": 1,
-       "onAction": "Mouse Down",
-       "handler": "Show Overlay",
-       "handleName": "Data",
-       "additionalData": "nativeListOverlay_warp"
-      },
-      {
-       "version": 1,
-       "onAction": "Enter Pressed",
-       "handler": "Show Overlay",
-       "handleName": "Data",
-       "additionalData": "nativeListOverlay_warp"
-      }
-     ],
-     "backgroundData": {
-      "version": 1,
-      "focussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      },
-      "unfocussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      }
-     },
-     "ignoreMousePresses": false,
-     "disableCoarseDataWheel": false,
-     "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Title",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 19.0
-          },
-          "colour": "ffeef1ff",
-          "justification": "left verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Value",
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "14 21 79 29"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "list open",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "native_button_hit.png",
-         "offImage": "native_button_hit.png",
-         "buttonId": 1,
-         "numButtonsInGroup": 2,
-         "handleName": "ListOpen",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Proportional",
-        "bounds": "0 0 1 1"
-       }
-      }
-     ]
-    }
-   },
-   {
     "key": "oscDetailMenuFace",
     "value": {
      "version": 2,
@@ -12545,7 +12230,7 @@
     }
    },
    {
-    "key": "oscHeaderTable__source",
+    "key": "oscHeaderTable",
     "value": {
      "version": 2,
      "actions": [
@@ -12554,14 +12239,14 @@
        "onAction": "Mouse Down",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_source"
+       "additionalData": "nativeListOverlay"
       },
       {
        "version": 1,
        "onAction": "Enter Pressed",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_source"
+       "additionalData": "nativeListOverlay"
       }
      ],
      "backgroundData": {
@@ -12713,7 +12398,7 @@
     }
    },
    {
-    "key": "oscHeaderSource__source",
+    "key": "oscHeaderSource",
     "value": {
      "version": 2,
      "actions": [
@@ -12736,14 +12421,14 @@
        "onAction": "Mouse Down",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_source"
+       "additionalData": "nativeListOverlay"
       },
       {
        "version": 1,
        "onAction": "Enter Pressed",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_source"
+       "additionalData": "nativeListOverlay"
       }
      ],
      "backgroundData": {
@@ -12866,7 +12551,7 @@
     }
    },
    {
-    "key": "oscHeaderRoute__routing",
+    "key": "oscHeaderRoute",
     "value": {
      "version": 2,
      "actions": [
@@ -12875,14 +12560,14 @@
        "onAction": "Mouse Down",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_routing"
+       "additionalData": "nativeListOverlay"
       },
       {
        "version": 1,
        "onAction": "Enter Pressed",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_routing"
+       "additionalData": "nativeListOverlay"
       }
      ],
      "backgroundData": {
@@ -13163,7 +12848,7 @@
        "componentData": {
         "version": 1,
         "name": "State",
-        "type": "oscHeaderRoute__routing",
+        "type": "oscHeaderRoute",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -13294,7 +12979,7 @@
        "componentData": {
         "version": 1,
         "name": "Table",
-        "type": "oscHeaderTable__source",
+        "type": "oscHeaderTable",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -13453,7 +13138,7 @@
        "componentData": {
         "version": 1,
         "name": "Source",
-        "type": "oscHeaderSource__source",
+        "type": "oscHeaderSource",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -13937,7 +13622,7 @@
     }
    },
    {
-    "key": "oscHeaderKind__kind",
+    "key": "oscHeaderKind",
     "value": {
      "version": 2,
      "actions": [
@@ -13946,14 +13631,14 @@
        "onAction": "Mouse Down",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_kind"
+       "additionalData": "nativeListOverlay"
       },
       {
        "version": 1,
        "onAction": "Enter Pressed",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_kind"
+       "additionalData": "nativeListOverlay"
       }
      ],
      "backgroundData": {
@@ -14068,7 +13753,7 @@
     }
    },
    {
-    "key": "oscHeaderSound__sound",
+    "key": "oscHeaderSound",
     "value": {
      "version": 2,
      "actions": [
@@ -14077,14 +13762,14 @@
        "onAction": "Mouse Down",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_sound"
+       "additionalData": "nativeListOverlay"
       },
       {
        "version": 1,
        "onAction": "Enter Pressed",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_sound"
+       "additionalData": "nativeListOverlay"
       }
      ],
      "backgroundData": {
@@ -14304,7 +13989,7 @@
        "componentData": {
         "version": 1,
         "name": "Kind",
-        "type": "oscHeaderKind__kind",
+        "type": "oscHeaderKind",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -14414,7 +14099,7 @@
        "componentData": {
         "version": 1,
         "name": "Sound",
-        "type": "oscHeaderSound__sound",
+        "type": "oscHeaderSound",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -14568,7 +14253,7 @@
     }
    },
    {
-    "key": "oscHeaderKindWide__kind",
+    "key": "oscHeaderKindWide",
     "value": {
      "version": 2,
      "actions": [
@@ -14577,14 +14262,14 @@
        "onAction": "Mouse Down",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_kind"
+       "additionalData": "nativeListOverlay"
       },
       {
        "version": 1,
        "onAction": "Enter Pressed",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_kind"
+       "additionalData": "nativeListOverlay"
       }
      ],
      "backgroundData": {
@@ -14804,7 +14489,7 @@
        "componentData": {
         "version": 1,
         "name": "Kind",
-        "type": "oscHeaderKindWide__kind",
+        "type": "oscHeaderKindWide",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -15150,7 +14835,7 @@
        "componentData": {
         "version": 1,
         "name": "17",
-        "type": "oscNativeSetting_menuDetailValue__mode",
+        "type": "oscNativeSetting_menuDetailValue",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -15557,7 +15242,7 @@
        "componentData": {
         "version": 1,
         "name": "15",
-        "type": "oscNativeSetting_menuDetailValue__warp",
+        "type": "oscNativeSetting_menuDetailValue",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -15593,7 +15278,7 @@
        "componentData": {
         "version": 1,
         "name": "18",
-        "type": "oscNativeSetting_menuDetailValue__mode",
+        "type": "oscNativeSetting_menuDetailValue",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -15629,7 +15314,7 @@
        "componentData": {
         "version": 1,
         "name": "20",
-        "type": "oscNativeSetting_menuDetailValue__mode",
+        "type": "oscNativeSetting_menuDetailValue",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -15665,7 +15350,7 @@
        "componentData": {
         "version": 1,
         "name": "21",
-        "type": "oscNativeSetting_menuDetailValue__mode",
+        "type": "oscNativeSetting_menuDetailValue",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -16000,7 +15685,7 @@
        "componentData": {
         "version": 1,
         "name": "19",
-        "type": "oscNativeSetting_menuDetailValue__play",
+        "type": "oscNativeSetting_menuDetailValue",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -16421,7 +16106,7 @@
     }
    },
    {
-    "key": "filterSelectorRoute_150x40__routing",
+    "key": "filterSelectorRoute_150x40",
     "value": {
      "version": 2,
      "actions": [
@@ -16430,14 +16115,14 @@
        "onAction": "Mouse Down",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_routing"
+       "additionalData": "nativeListOverlay"
       },
       {
        "version": 1,
        "onAction": "Enter Pressed",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_routing"
+       "additionalData": "nativeListOverlay"
       }
      ],
      "backgroundData": {
@@ -16718,7 +16403,7 @@
        "componentData": {
         "version": 1,
         "name": "State",
-        "type": "filterSelectorRoute_150x40__routing",
+        "type": "filterSelectorRoute_150x40",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -17897,7 +17582,7 @@
        "componentData": {
         "version": 1,
         "name": "list open",
-        "type": "nativeListTrigger__voices",
+        "type": "nativeListTrigger",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -19648,7 +19333,7 @@
        "componentData": {
         "version": 1,
         "name": "list open",
-        "type": "nativeListTrigger__warp",
+        "type": "nativeListTrigger",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -20183,7 +19868,7 @@
        "componentData": {
         "version": 1,
         "name": "list open",
-        "type": "nativeListTrigger__warp",
+        "type": "nativeListTrigger",
         "data": {
          "version": 1,
          "handleName": "Data"

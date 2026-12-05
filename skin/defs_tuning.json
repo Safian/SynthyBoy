@@ -4,7 +4,7 @@
   "importFiles": [],
   "localComponentDefinitions": [
    {
-    "key": "masterNative_selector_500x80__scale_type",
+    "key": "masterNative_selector_500x80",
     "value": {
      "version": 2,
      "actions": [
@@ -13,14 +13,14 @@
        "onAction": "Mouse Down",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_scale_type"
+       "additionalData": "nativeListOverlay"
       },
       {
        "version": 1,
        "onAction": "Enter Pressed",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_scale_type"
+       "additionalData": "nativeListOverlay"
       }
      ],
      "backgroundData": {
@@ -172,7 +172,7 @@
     }
    },
    {
-    "key": "masterNative_selector_300x80__scale_key",
+    "key": "masterNative_selector_300x80",
     "value": {
      "version": 2,
      "actions": [
@@ -181,14 +181,14 @@
        "onAction": "Mouse Down",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_scale_key"
+       "additionalData": "nativeListOverlay"
       },
       {
        "version": 1,
        "onAction": "Enter Pressed",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_scale_key"
+       "additionalData": "nativeListOverlay"
       }
      ],
      "backgroundData": {
@@ -340,7 +340,7 @@
     }
    },
    {
-    "key": "masterNative_selector_424x80__scale_mode",
+    "key": "masterNative_selector_424x80",
     "value": {
      "version": 2,
      "actions": [
@@ -349,14 +349,14 @@
        "onAction": "Mouse Down",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_scale_mode"
+       "additionalData": "nativeListOverlay"
       },
       {
        "version": 1,
        "onAction": "Enter Pressed",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_scale_mode"
+       "additionalData": "nativeListOverlay"
       }
      ],
      "backgroundData": {
@@ -674,7 +674,7 @@
     }
    },
    {
-    "key": "masterNative_selector_400x80__tuning_scale",
+    "key": "masterNative_selector_400x80",
     "value": {
      "version": 2,
      "actions": [
@@ -683,14 +683,14 @@
        "onAction": "Mouse Down",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_tuning_scale"
+       "additionalData": "nativeListOverlay"
       },
       {
        "version": 1,
        "onAction": "Enter Pressed",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_tuning_scale"
+       "additionalData": "nativeListOverlay"
       }
      ],
      "backgroundData": {
@@ -1393,7 +1393,7 @@
     }
    },
    {
-    "key": "masterNative_selector_416x80__mpe_xyz_to_macros",
+    "key": "masterNative_selector_416x80",
     "value": {
      "version": 2,
      "actions": [
@@ -1402,14 +1402,14 @@
        "onAction": "Mouse Down",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_mpe_xyz_to_macros"
+       "additionalData": "nativeListOverlay"
       },
       {
        "version": 1,
        "onAction": "Enter Pressed",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_mpe_xyz_to_macros"
+       "additionalData": "nativeListOverlay"
       }
      ],
      "backgroundData": {
@@ -1737,7 +1737,7 @@
        "componentData": {
         "version": 1,
         "name": "State",
-        "type": "masterNative_selector_416x80__mpe_xyz_to_macros",
+        "type": "masterNative_selector_416x80",
         "data": {
          "version": 1,
          "handleName": "Data"

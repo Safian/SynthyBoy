@@ -8,9 +8,7 @@ Registry entry: {"name", "module", "builders": [function(skins_dir) -> {definiti
 "instances": [{"type": <definition key>, "expected": <module function(skin entry, index) -> the entry the component builds>, "in": ["skin/TUI.json"]}]}.
 "in" lists the skin files the hand-placed instances live in (read only; default: the target file).
 Builders write their pictures into the `skins_dir` they get; only pictures whose pixels differ are copied into skin/.
-Optional "transform": "<module function>(files, built)": runs once after every component was applied, on ALL skin/*.json files ({file name: data}; `built`: every builder's
-definitions); "templates": "<module function>() -> keys" lists the builder definitions that are not written into the skin (the transform clones them); used by
-choice_list (one popup per title, the openers retyped). Only the registered keys of `componentDefinitions.localComponentDefinitions` are replaced (same list position, appended when new); the file is
+Only the registered keys of `componentDefinitions.localComponentDefinitions` are replaced (same list position, appended when new); the file is
 dumped with skin-format.py's own formatter, so every other byte stays. Instances placed by hand inside larger definitions are only checked.
 """
 import argparse
@@ -157,19 +155,12 @@ def run(skin_dir, check, tmp):
     skin_dir = Path(skin_dir)
     registry = json.loads(REGISTRY.read_text(encoding="utf-8"))
     problems, targets, wrote = [], {}, []
-    # definitions that exist only to be copied (components/native/choice_list/templates.json) are not written into the skin: the transform clones them from the builders
-    skip = set()
-    for entry in registry["components"]:
-        if "templates" in entry:
-            skip |= set(getattr(importlib.import_module(entry["module"]), entry["templates"])())
-    all_built = {}
     for entry, module, built, out in generated(registry, tmp):
         target = skin_dir / Path(entry["target"]).name
         if target not in targets:
             targets[target] = (target.read_text(encoding="utf-8"), load_skin(target))
         data = targets[target][1]
-        all_built.update(built)
-        apply_definitions(data, {key: copy.deepcopy(value) for key, value in built.items() if key not in skip})
+        apply_definitions(data, {key: copy.deepcopy(value) for key, value in built.items()})
         problems += check_instances(entry, module, data, skin_dir)
         for image in sorted(out.glob("*.png")):
             current = skin_dir / image.name
@@ -180,13 +171,6 @@ def run(skin_dir, check, tmp):
             else:
                 shutil.copyfile(image, current)
                 wrote.append(image.name)
-    for entry in registry["components"]:
-        if "transform" not in entry:
-            continue
-        for path in sorted(skin_dir.glob("*.json")):
-            if path.name != "Q-Links.json" and path not in targets:
-                targets[path] = (path.read_text(encoding="utf-8"), load_skin(path))
-        getattr(importlib.import_module(entry["module"]), entry["transform"])({path.name: pair[1] for path, pair in targets.items()}, copy.deepcopy(all_built))
     for target, (before, data) in targets.items():
         after = text_of(data) + "\n"
         if after == before:

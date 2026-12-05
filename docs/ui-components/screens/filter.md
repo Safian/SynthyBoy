@@ -10,7 +10,7 @@
 
 **Definitions.** `skin/defs_filter.json` (22: `filterNativeChain`, `filterNativePzToolbar`, `filterNativeModel`, `filterNativeStyle`, the dial twins, `filterNativeEditorSurface`, `filterScreen`, `filterScreenTop`; four unused view/scalar chooser definitions were deleted).
 
-**Data (blocks of `native_ui_params.h`).** `kFilterBase` (the view), `kFilterValueBase` (28 value slots, `FilterSlot` in `shell-mpc/native_filter_controls.h`), `kFilterIndicatorBase` (5 indicators), `kFilterChainMenu` (the routing menu), `kPzAction` / `kPzSource` / `kPzAvailability` (PZ editor), `kModTargets`, `kNativeText`. Handles are the same for both tabs; the bound filter is the view index. Retired control IDs in C++: `kClose`, `kView`, `kExpand`, `kScalarView` (`filter_ui.h:67-73`).
+**Data (blocks of `native_ui_params.h`).** `kFilterBase` (the view), `kFilterValueBase` (28 value slots, `FilterSlot` in `shell-mpc/native_filter_controls.h`), `kFilterIndicatorBase` (one indicator: the dual-response toggle), `kFilterChainMenu` (the routing menu), `kPzAction` / `kPzSource` / `kPzAvailability` (PZ editor), `kModTargets`, `kNativeText`. Handles are the same for both tabs; the bound filter is the view index. Retired control IDs in C++: `kClose`, `kView`, `kExpand`, `kScalarView` (`filter_ui.h:67-73`).
 
 **Tab exit and page loading.** On `leftTab` (`shell-mpc/overlay/filter_ui.h:335-344`), `hideNativeControls()` resets `kFilterBase = 0`, `clearNativeTexts()` clears line strings, and targets, modulations, and the PZ toolbar are hidden. There is no read-only display cache on exit yet. `enteringLayout` in `synthyboy_mpc.cpp:2169` protects `0 -> >0` entry with `kNativePaintWindowMs = 150 ms`.
 

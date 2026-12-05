@@ -24,7 +24,7 @@
 namespace synthyboy_mpc::nativeui::fxbands
 {
 constexpr int kStates = 9;         // State values 0 .. 8 (components/sizes.json band_lane.states)
-constexpr int kVisibleCards = 8;   // 8 visible cards per lane (native_ui_params.h kCards = 13 stays unchanged for ordinal stability)
+constexpr int kVisibleCards = kCards;   // 8 cards a lane
 // The place of the lanes, tab coordinates (the tab starts at y 110 of the screen): mirrors components/sizes.json band_lane.* (checked by scripts/tests/test_band_lane.py).
 namespace geometry
 {
