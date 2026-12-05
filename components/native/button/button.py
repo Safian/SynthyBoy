@@ -30,14 +30,14 @@ FONT_FILE = _shared_font_path()
 
 
 TRANSPARENT_HIT = "native_button_hit.png"
+HIT_ALPHA = 3   # the least alpha the host gives a touch area (Open MPC SDK-PORTING.md section 10)
 
 
 def write_transparent_hit(directory):
-    """A native Button takes its hit area from bounds; one transparent pixel is sufficient."""
+    """The touch picture of a Button that draws nothing: one pixel of alpha 3. A fully transparent picture has no touch area, alpha 3 is enough and invisible (Open MPC `docs/SDK-PORTING.md` section 10 "Skin: tapping a display")."""
     path = Path(directory) / TRANSPARENT_HIT
-    if not path.is_file():
-        path.parent.mkdir(parents=True, exist_ok=True)
-        Image.new("RGBA", (1, 1)).save(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    Image.new("RGBA", (1, 1), (0, 0, 0, HIT_ALPHA)).save(path)
     return TRANSPARENT_HIT
 
 

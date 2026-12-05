@@ -1765,8 +1765,6 @@
         "type": "Label",
         "data": {
          "version": 1,
-         "type": "Name",
-         "handleName": "Caption",
          "textStyle": {
           "version": 1,
           "font": {
@@ -1778,7 +1776,9 @@
           "colour": "ffeef1ff",
           "justification": "horizontallyCentred verticallyCentred",
           "case": "Upper Case"
-         }
+         },
+         "type": "Name",
+         "handleName": "Caption"
         }
        },
        "handle remapping": {
@@ -1887,8 +1887,6 @@
         "type": "Label",
         "data": {
          "version": 1,
-         "type": "Name",
-         "handleName": "Caption",
          "textStyle": {
           "version": 1,
           "font": {
@@ -1900,7 +1898,9 @@
           "colour": "ffb9bdc9",
           "justification": "horizontallyCentred verticallyCentred",
           "case": "Upper Case"
-         }
+         },
+         "type": "Name",
+         "handleName": "Caption"
         }
        },
        "handle remapping": {
@@ -2009,8 +2009,6 @@
         "type": "Label",
         "data": {
          "version": 1,
-         "type": "Name",
-         "handleName": "Caption",
          "textStyle": {
           "version": 1,
           "font": {
@@ -2022,7 +2020,9 @@
           "colour": "ffeef1ff",
           "justification": "horizontallyCentred verticallyCentred",
           "case": "Upper Case"
-         }
+         },
+         "type": "Name",
+         "handleName": "Caption"
         }
        },
        "handle remapping": {
@@ -2131,8 +2131,6 @@
         "type": "Label",
         "data": {
          "version": 1,
-         "type": "Name",
-         "handleName": "Caption",
          "textStyle": {
           "version": 1,
           "font": {
@@ -2144,7 +2142,9 @@
           "colour": "ffb9bdc9",
           "justification": "horizontallyCentred verticallyCentred",
           "case": "Upper Case"
-         }
+         },
+         "type": "Name",
+         "handleName": "Caption"
         }
        },
        "handle remapping": {
@@ -2306,8 +2306,6 @@
         "type": "Label",
         "data": {
          "version": 1,
-         "type": "Name",
-         "handleName": "Caption",
          "textStyle": {
           "version": 1,
           "font": {
@@ -2319,7 +2317,9 @@
           "colour": "ffeef1ff",
           "justification": "left verticallyCentred",
           "case": "Upper Case"
-         }
+         },
+         "type": "Name",
+         "handleName": "Caption"
         }
        },
        "handle remapping": {
@@ -2428,8 +2428,6 @@
         "type": "Label",
         "data": {
          "version": 1,
-         "type": "Name",
-         "handleName": "Caption",
          "textStyle": {
           "version": 1,
           "font": {
@@ -2441,7 +2439,9 @@
           "colour": "ffb9bdc9",
           "justification": "left verticallyCentred",
           "case": "Upper Case"
-         }
+         },
+         "type": "Name",
+         "handleName": "Caption"
         }
        },
        "handle remapping": {
@@ -2550,8 +2550,6 @@
         "type": "Label",
         "data": {
          "version": 1,
-         "type": "Name",
-         "handleName": "Caption",
          "textStyle": {
           "version": 1,
           "font": {
@@ -2563,7 +2561,9 @@
           "colour": "ffeef1ff",
           "justification": "left verticallyCentred",
           "case": "Upper Case"
-         }
+         },
+         "type": "Name",
+         "handleName": "Caption"
         }
        },
        "handle remapping": {
@@ -2672,8 +2672,6 @@
         "type": "Label",
         "data": {
          "version": 1,
-         "type": "Name",
-         "handleName": "Caption",
          "textStyle": {
           "version": 1,
           "font": {
@@ -2685,7 +2683,9 @@
           "colour": "ffb9bdc9",
           "justification": "left verticallyCentred",
           "case": "Upper Case"
-         }
+         },
+         "type": "Name",
+         "handleName": "Caption"
         }
        },
        "handle remapping": {
@@ -6222,7 +6222,7 @@
           "case": "Original"
          },
          "type": "Text",
-         "handleName": "",
+         "handleName": "Data",
          "text": "French LP"
         }
        },
@@ -6264,7 +6264,7 @@
           "case": "Original"
          },
          "type": "Text",
-         "handleName": "",
+         "handleName": "Data",
          "text": "Add Bass"
         }
        },
@@ -6306,7 +6306,7 @@
           "case": "Original"
          },
          "type": "Text",
-         "handleName": "",
+         "handleName": "Data",
          "text": "New Wsp"
         }
        },
@@ -6348,7 +6348,7 @@
           "case": "Original"
          },
          "type": "Text",
-         "handleName": "",
+         "handleName": "Data",
          "text": "DJ Mixer Xfer"
         }
        },
@@ -6390,7 +6390,7 @@
           "case": "Original"
          },
          "type": "Text",
-         "handleName": "",
+         "handleName": "Data",
          "text": "Diffusor"
         }
        },
@@ -6432,7 +6432,7 @@
           "case": "Original"
          },
          "type": "Text",
-         "handleName": "",
+         "handleName": "Data",
          "text": "EMS Ladder"
         }
        },
@@ -6474,7 +6474,7 @@
           "case": "Original"
          },
          "type": "Text",
-         "handleName": "",
+         "handleName": "Data",
          "text": "PZ SVF"
         }
        },

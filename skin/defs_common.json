@@ -130,8 +130,6 @@
         "type": "Label",
         "data": {
          "version": 1,
-         "type": "Name",
-         "handleName": "Caption",
          "textStyle": {
           "version": 1,
           "colour": "ff829bc4",
@@ -143,7 +141,9 @@
           },
           "justification": "horizontallyCentred verticallyCentred",
           "case": "Original"
-         }
+         },
+         "type": "Name",
+         "handleName": "Caption"
         }
        },
        "handle remapping": {
@@ -312,8 +312,6 @@
         "type": "Label",
         "data": {
          "version": 1,
-         "type": "Name",
-         "handleName": "Amount",
          "textStyle": {
           "version": 1,
           "font": {
@@ -325,7 +323,9 @@
           "colour": "ffe6e6e6",
           "justification": "leftJustified verticallyCentred",
           "case": "Original"
-         }
+         },
+         "type": "Name",
+         "handleName": "Amount"
         }
        },
        "handle remapping": {
@@ -659,8 +659,6 @@
         "type": "Label",
         "data": {
          "version": 1,
-         "type": "Value",
-         "handleName": "Parameter 740",
          "textStyle": {
           "version": 1,
           "font": {
@@ -672,7 +670,9 @@
           "colour": "ffe6e6e6",
           "justification": "horizontallyCentred verticallyCentred",
           "case": "Original"
-         }
+         },
+         "type": "Value",
+         "handleName": "Parameter 740"
         }
        },
        "handle remapping": {

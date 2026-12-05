@@ -53,9 +53,18 @@ FORMAT = _load_formatter()
 Obj = FORMAT.Obj
 
 
+LABEL_KEY_ORDER = ("version", "textStyle", "type", "handleName", "text")   # SDK ui-reference 6.3 "Key order"; 1.9: the documented order is the safest one for the parser
+
+
 def to_obj(value):
-    """dict -> Obj (ordered pair list) recursively, the shape skin-format.py dumps."""
+    """dict -> Obj (ordered pair list) recursively, the shape skin-format.py dumps. The data of a Label is written in the key order of the SDK."""
     if isinstance(value, dict):
+        component = value.get("componentData")
+        if isinstance(component, dict) and component.get("type") == "Label" and isinstance(component.get("data"), dict):
+            data = component["data"]
+            ordered = {key: data[key] for key in LABEL_KEY_ORDER if key in data}
+            ordered.update({key: item for key, item in data.items() if key not in ordered})
+            value = {**value, "componentData": {**component, "data": ordered}}
         return Obj((key, to_obj(item)) for key, item in value.items())
     if isinstance(value, (list, tuple)):
         return [to_obj(item) for item in value]

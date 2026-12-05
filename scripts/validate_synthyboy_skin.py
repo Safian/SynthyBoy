@@ -36,6 +36,7 @@ SKIN_PARAM_MAX = 4096  # docs/dsp-knowledge/skin-host-behaviour.md: host skin bi
 # Picture size limits found by the Open MPC community (no SDK statement; docs/dsp-knowledge/skin-host-behaviour.md "Picture and filmstrip size"):
 # no picture taller or wider than 16384 px (Open MPC docs/PORTING.md section 3, NOTES.md "Knob filmstrips over 16384 px drift as they turn"); a knob strip of 16128 px works, one of 21760 px drifts;
 # a slider or meter strip over 12288 px is drawn wrongly (NOTES.md "2026-10-07: reported by other forks", open-mpc-org plugin-manager DESIGN.md "Safety").
+LABEL_KEY_ORDER = ("version", "textStyle", "type", "handleName", "text")   # SDK ui-reference 6.3 "Key order"
 PICTURE_MAX_PX = 16384
 KNOB_STRIP_PROVEN_PX = 16128
 OTHER_STRIP_MAX_PX = 12288
@@ -688,13 +689,18 @@ def tui_semantics(page, schema, skins, findings, sources=None):
             if inner and int(inner[1]) != count:
                 findings.error(path, f"step count {count} differs from the range of {rest} (SDK 7.4: numChoices must equal the steps): '{handle}'")
 
-    sizes = {}
+    sizes, clear = {}, set()
 
     def check_picture_size(kind, data, key, filename, path, tag):
         if filename not in sizes:
             with Image.open(skins / filename) as picture:
                 sizes[filename] = picture.size
         width, height = sizes[filename]
+        if kind == "Button" and key in ("onImage", "offImage") and filename not in clear:
+            with Image.open(skins / filename) as picture:
+                if picture.convert("RGBA").getchannel("A").getextrema()[1] == 0:
+                    clear.add(filename)
+                    findings.error(path, f"{tag}: Button picture '{filename}' is fully transparent; a fully transparent picture has no touch area, alpha 3 is enough (Open MPC SDK-PORTING.md section 10)")
         if max(width, height) > PICTURE_MAX_PX:
             findings.error(path, f"{tag}: picture '{filename}' is {width} x {height} px; the host draws a picture over {PICTURE_MAX_PX} px wrongly (Open MPC NOTES.md 'Knob filmstrips over 16384 px drift as they turn')")
         elif kind == "Knob" and key == "filmStrip":
@@ -716,6 +722,21 @@ def tui_semantics(page, schema, skins, findings, sources=None):
                     findings.error(json_path([*where, "componentData", "type"]), f"{tag}: type '{kind}' is neither a built-in nor a local component definition")
             if not isinstance(data, dict):
                 continue
+            where_data = json_path([*where, "componentData", "data"])
+            if kind == "Label":   # SDK ui-reference 6.3
+                if entry.get("bounds", {}).get("acceptsHWFocus") != "No":
+                    findings.error(json_path([*where, "bounds", "acceptsHWFocus"]), f"{tag}: a Label takes no focus (SDK 6.3: acceptsHWFocus \"No\")")
+                if data.get("type") == "Text" and (not data.get("handleName") or "text" not in data):
+                    findings.error(where_data, f"{tag}: a Text Label needs a non-empty handleName (\"Data\"; \"Invalid\" did not render, Open MPC SDK-PORTING.md section 4) and a text key")
+                if data.get("type") != "Text" and "text" in data:
+                    findings.error(where_data, f"{tag}: only a Text Label has a text key")
+                keys = [k for k in LABEL_KEY_ORDER if k in data]
+                if list(data) != keys:
+                    findings.error(where_data, f"{tag}: Label keys must be written in the SDK order {', '.join(LABEL_KEY_ORDER)} (SDK 6.3, 1.9)")
+            if kind == "Button" and isinstance(data.get("buttonId"), int):   # SDK ui-reference 6.4
+                group = data.get("numButtonsInGroup", 1)
+                if (group == 1 and data["buttonId"] != 1) or (group > 1 and not 0 <= data["buttonId"] < group):
+                    findings.error(where_data, f"{tag}: buttonId {data['buttonId']} of {group}: a toggle is buttonId 1 of 1, a radio button 0 .. N-1 (SDK 6.4)")
             for key, value in data.items():
                 if key.endswith("Handle") or key == "handleName":
                     check_handle(value, json_path([*where, "componentData", "data", key]), tag)
@@ -1103,11 +1124,37 @@ def validate_theme_json(package):
                 raise ValueError(f"Content/sizes.json: missing or invalid integer token '{look_key}.{field}'")
 
 
+PLUGIN_NAME_FORBIDDEN = set('"#@,;:<>*^|?\\/')   # the characters the MPC removes when it builds the folder name (SDK plugin-folder-format.md "The folder")
+
+
+def check_plugin_manifest(package, manifest):
+    """The format rules of plugin.json and the folder name (SDK docs/plugin-folder-format.md "The folder", "plugin.json")."""
+    if manifest.get("format") != "vst2":
+        raise ValueError("plugin.json: format must be \"vst2\"")
+    if not isinstance(manifest.get("numOutputs"), int) or manifest["numOutputs"] <= 0:
+        raise ValueError("plugin.json: numOutputs must be greater than 0 (the plugin never appears in the browser otherwise)")
+    if str(manifest.get("kind", "instrument")).lower() not in ("instrument", "effect"):
+        raise ValueError("plugin.json: kind must be \"instrument\" or \"effect\"")
+    uid = manifest["uid"]
+    if not (isinstance(uid, str) and len(uid) == 4):
+        raise ValueError("plugin.json: uid must be a four character code string")
+    if package.name != f"{manifest['manufacturer']} - VST - {manifest['name']}" or len(package.name) >= 128 or PLUGIN_NAME_FORBIDDEN & set(package.name):
+        raise ValueError("the plugin folder must be '<manufacturer> - VST - <name>', under 128 characters, without the characters the MPC removes")
+    binaries = [manifest[key] for key in ("file32", "file64", "file") if key in manifest]
+    if not binaries:
+        raise ValueError("plugin.json: file32, file64 or file is required")
+    for relative in binaries:
+        path = (package / relative).resolve()
+        if Path(relative).is_absolute() or package.resolve() not in path.parents:
+            raise ValueError(f"plugin.json: binary path '{relative}' must stay inside the plugin folder")
+
+
 def validate_package(package, *, check_live=False, require_theme_json=True):
     manifest = json.loads((package / "plugin.json").read_bytes())
     if (package.name, manifest["uid"], manifest["manufacturer"], manifest["name"]) != (
             "Safian - VST - SynthyBoy", "SfSB", "Safian", "SynthyBoy"):
         raise ValueError("package folder, vendor, instrument name or UID does not match SynthyBoy")
+    check_plugin_manifest(package, manifest)
     # the SDK validator and its documentation accept a uiversion up to 0.1.0.0
     if ET.parse(package / "version.xml").findtext("uiversion") != "0.1.0.0":
         raise ValueError("missing or unsupported MPC scripted UI version")

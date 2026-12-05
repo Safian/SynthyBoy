@@ -324,8 +324,6 @@
         "type": "Label",
         "data": {
          "version": 1,
-         "type": "Name",
-         "handleName": "Caption",
          "textStyle": {
           "version": 1,
           "font": {
@@ -337,7 +335,9 @@
           "colour": "ffeef1ff",
           "justification": "left verticallyCentred",
           "case": "Upper Case"
-         }
+         },
+         "type": "Name",
+         "handleName": "Caption"
         }
        },
        "handle remapping": {
@@ -772,8 +772,6 @@
         "type": "Label",
         "data": {
          "version": 1,
-         "type": "Name",
-         "handleName": "Caption",
          "textStyle": {
           "version": 1,
           "font": {
@@ -785,7 +783,9 @@
           "colour": "ffb9bdc9",
           "justification": "left verticallyCentred",
           "case": "Upper Case"
-         }
+         },
+         "type": "Name",
+         "handleName": "Caption"
         }
        },
        "handle remapping": {
@@ -1784,8 +1784,6 @@
         "type": "Label",
         "data": {
          "version": 1,
-         "type": "Name",
-         "handleName": "Caption",
          "textStyle": {
           "version": 1,
           "font": {
@@ -1797,7 +1795,9 @@
           "colour": "ffeef1ff",
           "justification": "left verticallyCentred",
           "case": "Upper Case"
-         }
+         },
+         "type": "Name",
+         "handleName": "Caption"
         }
        },
        "handle remapping": {
@@ -1906,8 +1906,6 @@
         "type": "Label",
         "data": {
          "version": 1,
-         "type": "Name",
-         "handleName": "Caption",
          "textStyle": {
           "version": 1,
           "font": {
@@ -1919,7 +1917,9 @@
           "colour": "ffeef1ff",
           "justification": "left verticallyCentred",
           "case": "Upper Case"
-         }
+         },
+         "type": "Name",
+         "handleName": "Caption"
         }
        },
        "handle remapping": {
@@ -2004,8 +2004,6 @@
         "type": "Label",
         "data": {
          "version": 1,
-         "type": "Name",
-         "handleName": "Caption",
          "textStyle": {
           "version": 1,
           "colour": "ff829bc4",
@@ -2017,7 +2015,9 @@
           },
           "justification": "horizontallyCentred verticallyCentred",
           "case": "Original"
-         }
+         },
+         "type": "Name",
+         "handleName": "Caption"
         }
        },
        "handle remapping": {
@@ -2118,8 +2118,6 @@
         "type": "Label",
         "data": {
          "version": 1,
-         "type": "Name",
-         "handleName": "Caption",
          "textStyle": {
           "version": 1,
           "font": {
@@ -2131,7 +2129,9 @@
           "colour": "ffeef1ff",
           "justification": "left verticallyCentred",
           "case": "Upper Case"
-         }
+         },
+         "type": "Name",
+         "handleName": "Caption"
         }
        },
        "handle remapping": {
@@ -2240,8 +2240,6 @@
         "type": "Label",
         "data": {
          "version": 1,
-         "type": "Name",
-         "handleName": "Caption",
          "textStyle": {
           "version": 1,
           "font": {
@@ -2253,7 +2251,9 @@
           "colour": "ffeef1ff",
           "justification": "left verticallyCentred",
           "case": "Upper Case"
-         }
+         },
+         "type": "Name",
+         "handleName": "Caption"
         }
        },
        "handle remapping": {
@@ -2634,8 +2634,6 @@
         "type": "Label",
         "data": {
          "version": 1,
-         "type": "Name",
-         "handleName": "Caption",
          "textStyle": {
           "version": 1,
           "font": {
@@ -2647,7 +2645,9 @@
           "colour": "ffeef1ff",
           "justification": "left verticallyCentred",
           "case": "Upper Case"
-         }
+         },
+         "type": "Name",
+         "handleName": "Caption"
         }
        },
        "handle remapping": {
@@ -2756,8 +2756,6 @@
         "type": "Label",
         "data": {
          "version": 1,
-         "type": "Name",
-         "handleName": "Caption",
          "textStyle": {
           "version": 1,
           "font": {
@@ -2769,7 +2767,9 @@
           "colour": "ffeef1ff",
           "justification": "left verticallyCentred",
           "case": "Upper Case"
-         }
+         },
+         "type": "Name",
+         "handleName": "Caption"
         }
        },
        "handle remapping": {
