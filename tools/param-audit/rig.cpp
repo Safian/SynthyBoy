@@ -39,7 +39,7 @@ struct Lcg
     float next() { s = s * 1664525u + 1013904223u; return static_cast<float> ((s >> 8) & 0xffffu) / 32768.0f - 1.0f; }
 };
 
-/** A tone of `partials` harmonics (amplitude 1/h) with an exponential decay that restarts every 0.3 s (so that the spectral oscillator finds transients): the sample every sample oscillator gets. */
+/** A tone of `partials` harmonics (amplitude 1/h) with an exponential decay that restarts every 0.3 s (so that the spectral oscillator finds transients: the detector needs a relative spectral flux above 0.35, a restart from exp(-0.3 * decay) of the level has to be well above that, 1.5 per second was not): the sample every sample oscillator gets. */
 std::vector<float> toneSample (double f0, double seconds, int partials, double decayPerSecond)
 {
     std::vector<float> v (static_cast<size_t> (seconds * 48000.0), 0.0f);
@@ -79,7 +79,7 @@ Fixtures::Fixtures()
         w.frames = 8;
         content.wavetables.push_back (w);
 
-        const auto smp = toneSample (220.0 * osc, 1.2, 6, 1.5);
+        const auto smp = toneSample (220.0 * osc, 1.2, 6, 3.0);
         const std::string smpFile = "sample" + std::to_string (osc) + ".wav";
         store.add ("audit", smpFile, wav16 (smp));
         ContentSample s;
