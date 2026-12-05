@@ -4369,7 +4369,7 @@
        "componentData": {
         "version": 1,
         "name": "top",
-        "type": "masterNativeBlockKeyline",
+        "type": "nativePanelKeyline",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -4393,7 +4393,7 @@
        "componentData": {
         "version": 1,
         "name": "bottom",
-        "type": "masterNativeBlockKeyline",
+        "type": "nativePanelKeyline",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -4417,7 +4417,7 @@
        "componentData": {
         "version": 1,
         "name": "left",
-        "type": "masterNativeBlockKeyline",
+        "type": "nativePanelKeyline",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -4441,7 +4441,7 @@
        "componentData": {
         "version": 1,
         "name": "right",
-        "type": "masterNativeBlockKeyline",
+        "type": "nativePanelKeyline",
         "data": {
          "version": 1,
          "handleName": "Data"

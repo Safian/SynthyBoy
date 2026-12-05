@@ -848,7 +848,7 @@
        "componentData": {
         "version": 1,
         "name": "Slot Border",
-        "type": "masterNativeBlockKeyline",
+        "type": "nativePanelKeyline",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -1127,7 +1127,7 @@
        "componentData": {
         "version": 1,
         "name": "Slot Border",
-        "type": "masterNativeBlockKeyline",
+        "type": "nativePanelKeyline",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -3975,7 +3975,7 @@
        "componentData": {
         "version": 1,
         "name": "Header Keyline",
-        "type": "masterNativeBlockKeyline",
+        "type": "nativePanelKeyline",
         "data": {
          "version": 1,
          "handleName": "Data"

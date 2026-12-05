@@ -163,29 +163,6 @@
     }
    },
    {
-    "key": "masterNativeBlockKeyline",
-    "value": {
-     "version": 2,
-     "actions": [],
-     "backgroundData": {
-      "version": 1,
-      "focussed": {
-       "version": 1,
-       "colour": "ff1d2855",
-       "image": ""
-      },
-      "unfocussed": {
-       "version": 1,
-       "colour": "ff1d2855",
-       "image": ""
-      }
-     },
-     "ignoreMousePresses": true,
-     "disableCoarseDataWheel": true,
-     "componentsData": []
-    }
-   },
-   {
     "key": "modNative_bar_712x56",
     "value": {
      "version": 2,
@@ -1309,7 +1286,7 @@
        "componentData": {
         "version": 1,
         "name": "Native Targets Keyline",
-        "type": "masterNativeBlockKeyline",
+        "type": "nativePanelKeyline",
         "data": {
          "version": 1,
          "handleName": "Data"

@@ -110,6 +110,21 @@ def apply_tabs(data, built):
             tabs.append(tab)
 
 
+def merge_definitions(node, merged):
+    """Registry `merged_definitions` {dropped key: kept key}: delete the dropped local definitions and re-point every component of such a type (`componentData.type`) at the kept one."""
+    if isinstance(node, Obj):
+        for index, (key, value) in enumerate(node):
+            if key == "localComponentDefinitions" and isinstance(value, list):
+                node[index] = (key, [item for item in value if get(item, "key") not in merged])
+            elif key == "type" and isinstance(value, str) and value in merged:
+                node[index] = (key, merged[value])
+        for _, value in node:
+            merge_definitions(value, merged)
+    elif isinstance(node, list):
+        for value in node:
+            merge_definitions(value, merged)
+
+
 def find_instances(node, type_name, found):
     if isinstance(node, Obj):
         pairs = dict(node)
@@ -187,6 +202,12 @@ def run(skin_dir, check, tmp):
             else:
                 shutil.copyfile(image, current)
                 wrote.append(image.name)
+    merged = registry.get("merged_definitions", {})
+    if merged:   # byte-equal duplicates: every file loses the dropped definitions and every instance of one points at the definition that stays
+        for path in sorted(skin_dir.glob("*.json")):
+            if path not in targets:
+                targets[path] = (path.read_text(encoding="utf-8"), load_skin(path))
+            merge_definitions(targets[path][1], merged)
     for target, (before, data) in targets.items():
         after = text_of(data) + "\n"
         if after == before:

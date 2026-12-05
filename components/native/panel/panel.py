@@ -121,13 +121,10 @@ def panel_definitions(panels, *, keyline=LINE_KIND):
     return definitions
 
 
-BLOCK_LINE_KIND = "masterNativeBlockKeyline"
-
-
 def block_cards(skins_dir, file):
     """The titled block cards (`masterNativeBlock_*`, `voiceNativeBlock_*`) of `panel.skin_block_cards` (components/sizes.json) that live in skin/`file`:
-    {definition key: definition}; one row = size and title; the four edges use the keyline kind `masterNativeBlockKeyline` (declared by the Master page)."""
-    return {key: panel_definition(row["size"], row["title"], keyline=BLOCK_LINE_KIND)
+    {definition key: definition}; one row = size and title; the four edges use the keyline kind `nativePanelKeyline` (`defs_common.json`)."""
+    return {key: panel_definition(row["size"], row["title"])
             for key, row in _style_size("panel.skin_block_cards").items() if row["file"] == file}
 
 

@@ -3,12 +3,13 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Report the structural shape families of the skin definitions: definitions of skin/defs_*.json (and the local ones of skin/TUI.json) whose JSON is the same once strings and numbers are erased.
 
-usage: python3 scripts/skin-shapes.py [--min N] [--skin-dir DIR] [--names K] [--hand] [--vary KEY]
+usage: python3 scripts/skin-shapes.py [--min N] [--skin-dir DIR] [--names K] [--hand] [--vary KEY] [--equal]
   --min N      list families of N or more definitions (default 3)
   --skin-dir   skin directory (default: the repo's skin/)
   --names K    show at most K member names per family (default 6; 0 = all)
   --hand       count only the hand-kept definitions (not built by a registered generator of components/native/skin-sync.json)
   --vary KEY   instead of the report: the family of the definition KEY; every leaf path whose value differs between the members, with the value per member
+  --equal      instead of the report: the groups of definitions whose bodies are byte-equal (compact JSON), with their files and bytes; exit 1 when there is a group
 Output: one block per family, largest total bytes first: member count, total bytes (compact JSON), the files, then sample names. Read only; exit 0.
 The shape keeps keys, list lengths, booleans and null; every string becomes "s" and every number 0, so definitions that differ in titles, sizes or handles fall into one family.
 """
@@ -88,8 +89,9 @@ def main():
     parser.add_argument("--names", type=int, default=6)
     parser.add_argument("--vary")
     parser.add_argument("--hand", action="store_true")
+    parser.add_argument("--equal", action="store_true")
     args = parser.parse_args()
-    families = defaultdict(list)
+    families, equal = defaultdict(list), defaultdict(list)
     skip = generated_keys() if args.hand else set()
     for path in sorted(Path(args.skin_dir).glob("*.json")):
         data = skin_format.loads(path.read_text(encoding="utf-8"))
@@ -104,6 +106,13 @@ def main():
             shape = json.dumps(erase(pairs["value"]), separators=(",", ":"))
             size = len(json.dumps(compact(pairs["value"]), separators=(",", ":"), ensure_ascii=False))
             families[shape].append((str(pairs["key"]), path.name, size, pairs["value"]))
+            equal[json.dumps(compact(pairs["value"]), separators=(",", ":"), ensure_ascii=False)].append((str(pairs["key"]), path.name, size))
+    if args.equal:
+        groups = [members for members in equal.values() if len(members) > 1]
+        for members in sorted(groups, key=lambda m: -m[0][2] * (len(m) - 1)):
+            print(f"{len(members):4d} byte-equal definitions  {members[0][2]:7d} bytes each  " + ", ".join(f"{key} ({name})" for key, name, _ in members))
+        print(f"skin-shapes --equal: {len(groups)} groups of byte-equal definitions")
+        return 1 if groups else 0
     if args.vary:
         return vary(families, args.vary)
     ranked = sorted((members for members in families.values() if len(members) >= args.minimum), key=lambda m: -sum(size for _, _, size, _ in m))

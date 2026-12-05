@@ -298,7 +298,7 @@ def build_mod_row_definitions(skins_dir=None):
     row_normal = build_mod_row_definition(skins_dir, layout="normal")
     row_scroll = build_mod_row_definition(skins_dir, layout="scroll")
     for row in (row_normal, row_scroll):
-        border = _entry("Slot Border", "masterNativeBlockKeyline", {"version": 1, "handleName": "Data"}, tuple(_style_size("mod_row.slot_border")), focus="No")
+        border = _entry("Slot Border", "nativePanelKeyline", {"version": 1, "handleName": "Data"}, tuple(_style_size("mod_row.slot_border")), focus="No")
         border["bounds"]["showWhenDataModelInvalid"] = "Show"   # a1fe936b7
         row["componentsData"].append(border)
     defs["modNativeRowNormal"] = row_normal
