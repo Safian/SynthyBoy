@@ -7,7 +7,7 @@ description: SynthyBoy skin and native UI work for the MPC: skin JSON (skin/TUI.
 
 Each shared MPC component definition exists once, in `skin/defs_<family>.json` (imported by `skin/TUI.json`), and the instances bind to it, so the skin contains one copy of the control subtree. Native components: [components/AGENTS.md](../../../components/AGENTS.md).
 
-Rules moved verbatim from AGENTS.md (owner decisions keep their dates).
+Rules moved verbatim from AGENTS.md.
 
 ## Skin editing
 

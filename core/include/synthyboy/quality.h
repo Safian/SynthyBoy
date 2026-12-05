@@ -103,8 +103,7 @@ struct Quality
         itself (bench / measurement, e.g. tier_bench --start-budget-us); the profiles do not set it. */
     int spectralStartBudgetUs = 0;
     /** The start cache of the Spectral oscillator (core/spectral start_cache.h): the first frames of a note are kept in a process-wide table of 3.2 MB and a note
-        struck again with the same settings takes them from it. The sound is bit-identical to the cache off (only the work differs). Negative (default): by the tier, on when `oversampling` is 1 (low; owner decision
-       ), off for medium and high. 0 off, 1 on (bench / measurement, tier_bench --start-cache / --no-start-cache). */
+        struck again with the same settings takes them from it. The sound is bit-identical to the cache off (only the work differs). Negative (default): by the tier, on when `oversampling` is 1 (low), off for medium and high. 0 off, 1 on (bench / measurement, tier_bench --start-cache / --no-start-cache). */
     int spectralStartCache = -1;
     /** The FX cost budget (core/engine/fx/fx_budget.h, docs/dsp-knowledge/fx-budget.md): the most the effect instances that run may cost together, in percent of the time of a 128 frame block at 44.1 kHz on the
         Key 61 (the calibration of the cost table). 0 (default): unlimited, every effect the mask lets run runs, the sound is the one of every earlier version. > 0: the instances are admitted in the chain order

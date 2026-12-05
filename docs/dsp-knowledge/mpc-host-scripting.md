@@ -1,7 +1,6 @@
 # MPC host scripting (Lua) and control surface
 
-Fact sheet only. **Decision: we do NOT write the device rootfs or the
-device scripts, and the Lua API is not a release path for the plugin.** It is recorded so that
+Fact sheet only. **Agent recommendation, not tried on a device: the plugin's release zip does not write the device rootfs or device scripts. Whether a separate, optional device script could use the Lua API is open.** It is recorded so that
 nobody re-derives it and so that "can the plugin change the host tab / turn a Q-Link?" has an answer.
 
 The paths below are the plotter-info folder
@@ -68,9 +67,9 @@ Everything a VST2 plugin on the host can read, checked against the sources:
 
 So no read path exists for a plugin that stays inside the VST2 contract, and none is built. What the plugin does today (`shell-mpc/synthyboy_mpc.cpp`, the note-on handling of `processEvents`, `scaleInput`): while the scale-input button of the Tuning page is armed, the first note-on that is live (or any note-on while the transport is stopped) sets the scale root to `note % 12`. The note is the one the host already resolved from the pad through Pad Perform (scale, chord, base note), so the root is right for every assignment without knowing it beforehand; the note-off of that key is swallowed, and the key does not sound. Nothing in the plugin needs the assignment before the strike.
 
-## Rejected / out of scope
+## Not tried
 
-- Writing scripts or files under `/usr/share/Akai` (rootfs): owner decision, not done, not planned.
+- Writing scripts or files under `/usr/share/Akai` (rootfs): agent recommendation, not tried; not ruled out.
 - Using `qlinks.Touch/Rotate/SetPosition` to drive knobs from the plugin: no route from a VST2 plugin to the
   host's Lua state was found; it would need a device script (see above).
 

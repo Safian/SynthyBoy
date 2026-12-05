@@ -5,7 +5,7 @@ description: SynthyBoy MPC operations: building, packaging and installing for th
 
 # SynthyBoy MPC ops: build, release, presets, expert, git, screens
 
-Rules moved verbatim from AGENTS.md (owner decisions keep their dates).
+Rules moved verbatim from AGENTS.md.
 
 ## Factory presets
 
