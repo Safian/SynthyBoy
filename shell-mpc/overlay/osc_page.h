@@ -112,6 +112,13 @@ public:
             ui::Rect plot = osc_.plotArea();
             if (! slot.empty() && ! plot.empty())
                 plot.h = std::max (0, std::min (plot.bottom(), slot.y) - plot.y);
+            if (hostBackground() && nativeRootPower)
+            {
+                // Both display paths meet on solid native canvas pixels, including the
+                // rounded graph edges. Native buttons still cut through both passes.
+                const std::array<ui::Rect, 3> apertures { header[0], header[1], faces };
+                ui::drawNativeCanvas (sb, r, apertures);
+            }
             display_.draw (sb, r, false, plot, nativeRootPower ? &header : nullptr, faces);
             if (marks_.any())
                 marks_.draw (sb, r);
@@ -359,7 +366,8 @@ public:
             || osc_.isNativeRootLoadShown() || display_.message()[0] != '\0')
             return false;
         const ui::Rect r = osc_.displayRect();
-        if (r.empty() || ! display_.valid() || r != osc_.full().displayRect())
+        const ui::Rect full = osc_.full().displayRect();
+        if (r.empty() || ! display_.valid() || r.x != full.x || r.y != full.y || r.w != full.w || r.h != full.h)
             return false;
         spec = {};
         spec.eligible = true;

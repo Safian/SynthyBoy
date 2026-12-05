@@ -585,15 +585,18 @@ void runHandoffSuiteForRotation (int rotation)
         check (motionDiffs > 100, tag + "after bridge ack, STACK animation produces visible motion (" + std::to_string (motionDiffs) + " px)");
 
         // Wait until STACK settles -> capture final GPU frame -> allow RestKeeper to settle -> verify final GPU == next static
+        std::vector<uint32_t> finalGpu;
         while (ctl.restKeeper().live() && now < 5000.0)
         {
+            finalGpu = sim.compositeScanoutUi (host);
             now += 25.0;
             ctl.tick (now);
         }
         const std::vector<uint32_t> settledStaticStack = sim.compositeScanoutUi (host);
         check (ctl.restKeeper().resting(), tag + "re-settles cleanly into Resting after STACK animation ends");
-        check (maxDiffInRect (movingGpu, settledStaticStack, spec.region, spec.excludes, spec.numExcludes) >= 0 && ! sim.shown_,
-               tag + "settled STACK curve baked back into host primary cleanly");
+        check (! finalGpu.empty() && ! sim.shown_
+                   && maxDiffInRect (finalGpu, settledStaticStack, spec.region, spec.excludes, spec.numExcludes) == 0,
+               tag + "settled STACK static pixels match the final presented GPU frame");
 
         // Trigger a data edit (FRAME 35% -> 80%) while Resting and confirm exact first-frame continuity too
         sim.autoAck = false;
@@ -755,6 +758,9 @@ void runOscADimStandbyTests()
         }
         check (ctl.restKeeper().resting(), "XL dim: settled into Resting while awake (remembered patches captured)");
 
+        const auto settledPixel = host.uiPixel (0, 500, 300);
+        check ((settledPixel & 0x00ffffffu) != 0x121930u, "XL dim test samples a baked plot pixel");
+
         // Host enters XL blur dim without changing backlight (no backlight dir in TempDir)
         host.paintAll (osca, 0, true, false, /*blurred=*/true, /*dimFactor=*/1.0);
         for (int i = 0; i < 6; ++i)
@@ -763,18 +769,20 @@ void runOscADimStandbyTests()
             ctl.tick (now);
         }
         const std::string st = dir.read ("status.txt");
-        check (st.find ("dimmed: yes") != std::string::npos && ctl.currentIndex() == osca && ctl.visible() && sim.shown_ && ctl.restKeeper().live(),
-               "XL dim on Osc A wakes curve to GPU cleanly and keeps page visible across native bottom border");
-        check ((host.uiPixel (0, 500, 300) & 0x00ffffffu) == 0x121930u, "XL dim never scribbles awake curve back onto dimmed host buffer");
+        check (st.find ("dimmed: yes") != std::string::npos && ctl.currentIndex() == osca && ctl.visible()
+                   && ! sim.shown_ && ctl.restKeeper().resting(),
+               "XL dim preserves the static curve without restarting the GPU plane (reason: " + ctl.restKeeper().lastReason() + ")");
+        check (host.uiPixel (0, 500, 300) == settledPixel, "XL dim repaints the same resting graph pixels");
 
-        // Host wakes back to awake crisp markers
+        // Host wakes back to awake crisp markers.
         host.paintAll (osca, 0, true, false, false, 1.0);
-        for (int i = 0; i < 35 && ! ctl.restKeeper().resting(); ++i)
+        for (int i = 0; i < 6; ++i)
         {
             now += 25.0;
             ctl.tick (now);
         }
-        check (ctl.restKeeper().resting(), "XL wake from dim cleanly re-settles Osc A curve back into static host primary");
+        check (ctl.restKeeper().resting() && ! sim.shown_ && host.uiPixel (0, 500, 300) == settledPixel,
+               "XL wake restores the static picture without restarting the GPU plane");
         ctl.shutdown();
     }
 

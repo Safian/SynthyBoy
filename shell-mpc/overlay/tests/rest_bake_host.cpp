@@ -33,6 +33,9 @@ int main()
         check (r >= 0x7e && r <= 0x81, "premultiplied 50% blend matches Porter-Duff");
     }
 
+    check (restbake::intersectRect ({ 0, 0, 10, 4 }, { 2, 1, 7, 8 }) == Rect { 2, 1, 7, 3 },
+           "the intersection ends at the shorter first rectangle's bottom edge");
+
     // ---- scoped bake honors clip rectangle, exclusion apertures, and alpha == 0 pixels ----
     {
         const int w = 40, h = 30;
@@ -66,6 +69,17 @@ int main()
             if (restbake::mismatches (rec, host, 17, ph) > 0)
                 detected = true;
         check (detected, "rotating-phase stride check detects single-pixel host repaint");
+
+        // A partial repaint may leave other baked pixels intact. Re-baking must remember
+        // their original host colour rather than recording its own previous drawing.
+        restbake::Record updated;
+        check (restbake::bake (updated, host.id, host, plane, &clip, excludes, 2, &rec) == wantArea,
+               "partial repaint can be re-baked over the original host pixels");
+        check (restbake::restore (updated, host) == wantArea && hostBuf[12u * w + 15] == 0xff112233u,
+               "restoring a re-baked picture removes pixels that survived the partial repaint");
+        check (restbake::bake (rec, host.id, host, plane, &clip, excludes, 2) == wantArea,
+               "rebuilds the resting picture for the restore check");
+        hostBuf[12u * w + 16] = 0xff112233u;
 
         // Restore restores untouched baked pixels, and preserves host's repainted pixel at (16, 12)
         const size_t restored = restbake::restore (rec, host);

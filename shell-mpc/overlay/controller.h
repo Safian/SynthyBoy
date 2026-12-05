@@ -687,7 +687,10 @@ private:
                 // A view with a background in the host's skin stays OPAQUE (it draws everything, ground included) until the sentinel of that background is read on the host's framebuffer; a page change,
                 // a hidden page or a sentinel that is gone puts it back (host_background.h). The view takes the flag at its next update (updateView).
                 hostBgCapable_ = current_ >= 0 && backgrounds_[current_].rect.w > 0;
-                hostBgOn_ = hostBg_.step (current_, hostBgCapable_, current_ >= 0 && d.sentinelView == current_);
+                // Confirmed standby blur also obscures the native-skin sentinel. A resting plot
+                // retains the already verified host background as long as that page is held.
+                const bool heldNativeBackground = rest_.resting() && dimmed_.load() && hostBgOn_ && dimFactor_.load() >= kNoDarkening;
+                hostBgOn_ = hostBg_.step (current_, hostBgCapable_, current_ >= 0 && (d.sentinelView == current_ || heldNativeBackground));
             }
             if (nativeTabFinger_ && (current_ != nativeTabPressedView_ || activeSlot_ != nativeTabSlot_ || ! whole || dimmed_.load()))
                 nativeTabPressedView_ = -1;
@@ -2076,7 +2079,9 @@ private:
         if (! detector_ || current_ < 0 || activeSlot_ < 0 || nativeParameterModal_ || surface_->coversPage())
             return false;
         const bool requireSentinel = hostBgCapable_ && hostBgOn_;
-        return detector_->matchesFrame (wf, current_, activeSlot_, rotation_, true, requireSentinel, kNativeParameterModalMarkers, 3);
+        return detector_->matchesFrame (wf, current_, activeSlot_, rotation_, true, requireSentinel, kNativeParameterModalMarkers, 3)
+            || (dimmed_.load() && dimFactor_.load() >= kNoDarkening
+                && detector_->matchesUndarkenedStandbyFrame (wf, current_, activeSlot_, rotation_));
     }
 
     RestKeeper::Target restTarget (int viewIdx, const Rect& panelPlane) const
@@ -2088,7 +2093,7 @@ private:
         if (! views_[static_cast<size_t> (viewIdx)]->staticTransferSpec (spec) || ! spec.eligible)
             return t;
         const int pw = presenter_.panelWidth(), ph = presenter_.panelHeight();
-        t.eligible = ! dimmed_.load();
+        t.eligible = keyEdge_ >= PanelKey::kNoKey && (! dimmed_.load() || dimFactor_.load() >= kNoDarkening);
         t.settled = spec.settled && t.eligible;
         t.panelPlane = panelPlane;
         t.panelClip = uiRectToPanel (rotation_, spec.region, pw, ph);
@@ -2105,7 +2110,6 @@ private:
         k = fnv (k, rotation_);
         k = fnv (k, look_);
         k = fnv (k, ui::theme::detailLevel());
-        k = fnv (k, dimmed_.load() ? 1 : 0);
         t.key = k;
         return t;
     }

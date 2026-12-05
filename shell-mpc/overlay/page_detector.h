@@ -288,6 +288,30 @@ public:
         return matchesSource (view, expectedView, expectedSlot, rotation, qlinkPanelOk, requireSentinel, modal, modalMarkers);
     }
 
+    /** An un-darkened standby frame is safe to update only when its two page markers and instance patch match the awake page. */
+    bool matchesUndarkenedStandbyFrame (const WritableFrame& frame, int view, int slot, int rotation) const
+    {
+        if (view != awakeView_ || slot != awakeSlot_ || rotation != awakeRotation_)
+            return false;
+        BufferFrameView source (frame);
+        int w = 0, h = 0;
+        if (! source.begin (w, h))
+            return false;
+        for (const standby::Patch& awake : awake_)
+        {
+            if (! awake.valid())
+                return false;
+            standby::Patch dim;
+            dim.x = awake.x; dim.y = awake.y; dim.w = awake.w; dim.h = awake.h;
+            if (! standby::readPatch (source, dim, rotation, w, h))
+                return false;
+            const auto fit = standby::fitBlurred (awake, dim);
+            if (! fit.ok || std::fabs (fit.factor - 1.0) > 0.02)
+                return false;
+        }
+        return true;
+    }
+
 private:
     void rememberAwakePatches (int view, int rotation, int slot, int w, int h, bool rightCovered)
     {

@@ -55,7 +55,7 @@ inline Rect intersectRect (const Rect& a, const Rect& b) noexcept
     const int x0 = std::max (a.x, b.x);
     const int y0 = std::max (a.y, b.y);
     const int x1 = std::min (a.x + a.w, b.x + b.w);
-    const int y1 = std::min (a.y + b.h, b.y + b.h);
+    const int y1 = std::min (a.y + a.h, b.y + b.h);
     if (x1 <= x0 || y1 <= y0)
         return Rect {};
     return Rect { x0, y0, x1 - x0, y1 - y0 };
@@ -88,7 +88,8 @@ inline uint32_t compositePremul (uint32_t bg, uint32_t fg) noexcept
 
 /** Copies every non-transparent pixel of `plane` inside `host` (intersected with optional `clip`, excluding `excludes[0..numExcludes)`) into `host`, recording original and baked values in `rec`. */
 inline size_t bake (Record& rec, uint64_t bufferId, const WritableFrame& host, const PanelArea& plane,
-                    const Rect* clip = nullptr, const Rect* excludes = nullptr, int numExcludes = 0)
+                    const Rect* clip = nullptr, const Rect* excludes = nullptr, int numExcludes = 0,
+                    const Record* previous = nullptr)
 {
     rec.clear();
     if (bufferId == 0 || ! host.usable() || ! plane.usable())
@@ -108,6 +109,9 @@ inline size_t bake (Record& rec, uint64_t bufferId, const WritableFrame& host, c
     rec.indices.reserve (area);
     rec.saved.reserve (area);
     rec.baked.reserve (area);
+    if (previous != nullptr && (previous->id != bufferId || previous->rect != box))
+        previous = nullptr;
+    size_t old = 0;
 
     for (int py = box.y; py < box.y + box.h; ++py)
     {
@@ -131,9 +135,16 @@ inline size_t bake (Record& rec, uint64_t bufferId, const WritableFrame& host, c
             if ((fg & plane.alphaMask) == 0u)
                 continue;
 
-            const uint32_t orig = hRow[px];
-            const uint32_t comp = compositePremul (orig, fg);
             const uint32_t idx = static_cast<uint32_t> (py - box.y) * static_cast<uint32_t> (box.w) + static_cast<uint32_t> (px - box.x);
+            uint32_t orig = hRow[px];
+            if (previous != nullptr)
+            {
+                while (old < previous->size() && previous->indices[old] < idx)
+                    ++old;
+                if (old < previous->size() && previous->indices[old] == idx && orig == previous->baked[old])
+                    orig = previous->saved[old];
+            }
+            const uint32_t comp = compositePremul (orig, fg);
             rec.indices.push_back (idx);
             rec.saved.push_back (orig);
             rec.baked.push_back (comp);

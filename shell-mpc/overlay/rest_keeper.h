@@ -199,7 +199,7 @@ public:
         const restbake::PanelArea pa { planePixels_.data(), static_cast<uint32_t> (planeW_ * 4), 0xff000000u,
                                        target.panelPlane.x, target.panelPlane.y, planeW_, planeH_ };
         restbake::Record updated;
-        if (restbake::bake (updated, wf[frontIdx].id, wf[frontIdx], pa, &target.panelClip, target.panelExcludes, target.numExcludes) == 0)
+        if (restbake::bake (updated, wf[frontIdx].id, wf[frontIdx], pa, &target.panelClip, target.panelExcludes, target.numExcludes, rec) == 0)
         {
             beginWake ("rebake empty");
             return false;
