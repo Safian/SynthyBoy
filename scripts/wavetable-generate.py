@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Copyright (c) 2026 Safian Szabolcs
+# Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 """Render a single factory wavetable from its per-wave scripts/generate.py entry point."""
