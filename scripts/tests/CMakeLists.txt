@@ -43,7 +43,13 @@ if(Python3_Interpreter_FOUND)
                  COMMAND "${Python3_EXECUTABLE}" -m unittest discover -s . -p "${py_file}"
                  WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}/scripts/xl-ui-test")
     endforeach()
-    add_test(NAME synthyboy_py_mpc_open_screen
-             COMMAND "${Python3_EXECUTABLE}" -m unittest discover -s . -p test_mpc_screen.py
-             WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}/.agents/skills/mpc-open-screen")
+    if(EXISTS "${PROJECT_SOURCE_DIR}/.agents/skills/mpc-open-screen/test_mpc_screen.py")
+        add_test(NAME synthyboy_py_mpc_open_screen
+                 COMMAND "${Python3_EXECUTABLE}" -m unittest discover -s . -p test_mpc_screen.py
+                 WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}/.agents/skills/mpc-open-screen")
+    endif()
+    # a changed preset with a stale content/presets/index.json fails
+    add_test(NAME synthyboy_py_preset_index
+             COMMAND "${Python3_EXECUTABLE}" scripts/build-preset-index.py --check
+             WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
 endif()
