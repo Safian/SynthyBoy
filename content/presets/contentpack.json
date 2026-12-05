@@ -261,8 +261,8 @@
     },
     {
       "path": "FX/sub_drop_boom.sbpreset",
-      "sha256": "7d8679d3afc5f1882e83b829920789bd5316f8e7e6af03f101f81f4085432248",
-      "size": 1412
+      "sha256": "7eface31b886c0b3e0c6df2c1ea6579db54a0b1d61880abc8d22d5b4413db07a",
+      "size": 1435
     },
     {
       "path": "FX/vinyl_crackle_bed.sbpreset",
@@ -931,7 +931,7 @@
     },
     {
       "path": "index.json",
-      "sha256": "5537ebe635ab0fd8d4843266ce40c9bf9f2dd7e7dc973cb1b81d75c88cec7c8c",
+      "sha256": "867821daac84fd8333d387b6a06665fb87f2ee9e9f38ff09df61558df0f8b27c",
       "size": 33547
     }
   ]

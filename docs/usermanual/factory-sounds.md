@@ -297,7 +297,7 @@ The 184 factory presets, with what each one is and how to play it. Load them fro
 | **Rising Grain Riser** † | 6-second granular tension riser reading climbing noise texture with soaring resonant filter and delay throw | Hold one key (C2 for nominal 6s rise) until peak, release for reverb tail; wheel adds density | Slow (Macro 1: slows build time down to 1/5th) |
 | **Sci-Fi Laser Sweep** | Downward pitch-modulated sci-fi laser burst with snappy envelope | Fast staccato hits C4–C6 for laser gun sound effects | FX Filter (Macro 1) |
 | **Sonar Ping** | Deep ocean submarine acoustic sonar ping with long reverberant delay | Single isolated strikes C4–C5 spaced several seconds apart | FX Filter (Macro 1) |
-| **Sub Drop Boom** | Subwoofer-testing downward pitch drop boom impact for club transitions | Trigger C0 on drop downbeats (sounds an octave above the key); massive bass boom rattles subwoofers | FX Filter (Macro 1) |
+| **Sub Drop Boom** | Subwoofer-testing downward pitch drop boom impact for club transitions | Trigger C0 on drop downbeats (sounds at the pitch of the key); massive bass boom rattles subwoofers | FX Filter (Macro 1) |
 | **Wind Sweep Riser** † | A wind riser: a narrow band whistles up through frozen noise | One key held for five seconds. Every key sounds the same. | Band Pitch (Macro 1) |
 
 ---

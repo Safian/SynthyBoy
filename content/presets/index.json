@@ -1,4 +1,4 @@
-{"index_version":1,"count":184,"listing_hash":"5e8a06ade76decb5","presets":[
+{"index_version":1,"count":184,"listing_hash":"289e384dd847859c","presets":[
 {"path":"Bass/808_boom.sbpreset","name":"808 Boom","category":"Bass","group":"Bass Sub+808","size":1244,"hash":"1e888a04e66bfdb7","format_version":1,"state_version":6},
 {"path":"Bass/acid_saw_reso.sbpreset","name":"Acid Saw Reso","category":"Bass","group":"Bass Acid","size":1277,"hash":"bde161f8176e2ef3","format_version":1,"state_version":6},
 {"path":"Bass/analog_sweep_bass.sbpreset","name":"Analog Sweep Bass","category":"Bass","group":"Bass Synth","size":2287,"hash":"0871cf0a8088a3a5","format_version":1,"state_version":6},
@@ -49,7 +49,7 @@
 {"path":"FX/sonar_ping.sbpreset","name":"Sonar Ping","category":"FX","group":"FX","size":1357,"hash":"09a0c0239ecbeaac","format_version":1,"state_version":6},
 {"path":"FX/space_wind_storm.sbpreset","name":"Space Wind Storm","category":"FX","group":"Texture","size":1541,"hash":"d88230c1bacf4332","format_version":1,"state_version":6},
 {"path":"FX/spectral_chord_morph.sbpreset","name":"Spectral Chord Morph","category":"FX","group":"FX","size":2311,"hash":"5be690023777656a","format_version":1,"state_version":6},
-{"path":"FX/sub_drop_boom.sbpreset","name":"Sub Drop Boom","category":"FX","group":"FX","size":1412,"hash":"e9933b8728a0355c","format_version":1,"state_version":6},
+{"path":"FX/sub_drop_boom.sbpreset","name":"Sub Drop Boom","category":"FX","group":"FX","size":1435,"hash":"d7f8b2dea52e19ad","format_version":1,"state_version":6},
 {"path":"FX/vinyl_crackle_bed.sbpreset","name":"Vinyl Crackle Bed","category":"FX","group":"Texture","size":2335,"hash":"bd8dca113353f08b","format_version":1,"state_version":6},
 {"path":"FX/vinyl_dust_crackle.sbpreset","name":"Vinyl Dust Crackle","category":"FX","group":"Texture","size":1485,"hash":"2b1a76eee6b37d03","format_version":1,"state_version":6},
 {"path":"FX/wind_sweep_riser.sbpreset","name":"Wind Sweep Riser","category":"FX","group":"FX","size":2014,"hash":"f432f5899f80564e","format_version":1,"state_version":6},
