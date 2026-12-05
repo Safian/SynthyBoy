@@ -810,6 +810,25 @@ def list_cells(skins_dir, file):
     return {key: list_cell_definition(row) for key, row in _style_size("selector.skin_list_cells").items() if row["file"] == file}
 
 
+def number_menu_cell_definition(row):
+    """One LFO number cell of `selector.skin_number_menu_cells` (components/sizes.json): the box picture `name_value_box_132x56.png` stretched over `face`, the value `title` (centred, 14 px),
+    the `caption_text` label in `caption` (centred, 22 px, caption blue); the whole cell opens the number menu (Mouse Down, Enter Pressed)."""
+    from components.native.name_value.name_value import POPUP_NUMBER_MENU
+    clear = {"version": 1, "colour": "0", "image": ""}
+    centre = "horizontallyCentred verticallyCentred"
+    actions = [{"version": 1, "onAction": action, "handler": "Show Overlay", "handleName": "Data", "additionalData": POPUP_NUMBER_MENU} for action in ("Mouse Down", "Enter Pressed")]
+    parts = [_list_cell_part("Selector face", "Image", {"version": 2, "imageType": "Regular", "colour": "0", "image": "name_value_box_132x56.png"}, row["face"]),
+             _list_cell_label("Title", 14.0, "ffeef1ff", centre, "Original", "Value", row["title"]),
+             _list_cell_label("Name", 22.0, "ff829bc4", centre, "Original", "Text", row["caption"], row["caption_text"])]
+    return {"version": 2, "actions": actions, "backgroundData": {"version": 1, "focussed": dict(clear), "unfocussed": dict(clear)},
+            "ignoreMousePresses": False, "disableCoarseDataWheel": False, "componentsData": parts}
+
+
+def number_menu_cells(skins_dir, file):
+    """The LFO number cells of `selector.skin_number_menu_cells` that live in skin/`file`: {definition key: definition}."""
+    return {key: number_menu_cell_definition(row) for key, row in _style_size("selector.skin_number_menu_cells").items() if row["file"] == file}
+
+
 def read_only_cell_definition(row):
     """One disabled cell of `selector.skin_read_only_cells` (components/sizes.json): no action, no touch, no data wheel; the `face` picture (name, image, rect), then the `labels`
     (name, height, colour, justification, case, kind Value / Name / Text on `handle`, rect, and `text` for a Text label), all on the `background` colour (default "0")."""

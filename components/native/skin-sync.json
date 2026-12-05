@@ -543,6 +543,14 @@
       "target": "skin/defs_mod.json"
     },
     {
+      "name": "selector_number_menu_lfo",
+      "module": "components.native.selector.selector",
+      "builders": [
+        "number_menu_cells:defs_lfo.json"
+      ],
+      "target": "skin/defs_lfo.json"
+    },
+    {
       "name": "tabs",
       "kind": "tabs",
       "module": "components.native.tabs.tabs",
