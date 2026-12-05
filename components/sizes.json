@@ -862,6 +862,11 @@
         "mixerStripMasterFrame": {"file": "defs_mixer.json", "image": "mixer_strip_master_bg.png"},
         "mixerStripFilterFrame": {"file": "defs_mixer.json", "image": "mixer_strip_filter_bg.png"}
     },
+    "level.skin_pair_panels": {
+        "oscPanelPair_286": {"file": "defs_osc.json", "size": [286, 206], "cells": [6, 149]},
+        "oscPanelPair_286_off2": {"file": "defs_osc.json", "size": [286, 206], "cells": [6, 149], "second_off": true},
+        "oscPanelPair_324": {"file": "defs_osc.json", "size": [324, 206], "cells": [16, 178]}
+    },
     "level.skin_strips": {"sizes": [40, 56, 60, 76, 90], "disabled": {"level": [40, 56, 60, 76], "pan": [40, 56, 60, 76]}, "inactive": {"level": [56, 60]}},
     "level.skin_dial_below_width": 130,
     "level.skin_step_level_diameter": 90,

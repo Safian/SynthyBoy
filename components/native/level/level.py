@@ -793,6 +793,20 @@ def dial_below_definition(skins_dir, polarity):
     return definition
 
 
+def osc_pair_panels(skins_dir, file):
+    """The Osc panels with two dials side by side (`oscPanelPair_*` of `level.skin_pair_panels`) that live in skin/`file`: {definition key: definition}; one row = the panel `size`, the left
+    edges `cells` of the two dial cells (`level.skin_dial_below_width` wide, from `osc.panel.content_y`) and `second_off` (the second dial disabled: the Osc page's inactive sub-oscillator)."""
+    from components.native.panel.panel import framed_definition
+    y, width = _style_size("osc.panel")["content_y"], _style_size("level.skin_dial_below_width")
+    panels = {}
+    for key, row in _style_size("level.skin_pair_panels").items():
+        if row["file"] == file:
+            first, _ = dial_below_children(row["cells"][0], y, width)
+            second, _ = dial_below_children(row["cells"][1], y, width, handle="Data2", caption_handle="Caption2", disabled=row.get("second_off", False), suffix="2")
+            panels[key] = framed_definition(tuple(row["size"]), first + second, title_handle="Title")
+    return panels
+
+
 def _ensure_strips(skins_dir, definitions):
     """Write every `play_sub_<level|pan>_<n>[_inactive|_disabled].png` the definitions reference (and, once, the whole strip set the skin carries)."""
     strips = _style_size("level.skin_strips")

@@ -599,6 +599,14 @@
       "target": "skin/defs_common.json"
     },
     {
+      "name": "level_pair_panels_osc",
+      "module": "components.native.level.level",
+      "builders": [
+        "osc_pair_panels:defs_osc.json"
+      ],
+      "target": "skin/defs_osc.json"
+    },
+    {
       "name": "tabs",
       "kind": "tabs",
       "module": "components.native.tabs.tabs",
