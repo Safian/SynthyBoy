@@ -16,11 +16,11 @@ Three blocks: SCALE (`masterNativeBlock_scale`: type, key, mode selectors and th
 
 ## Data
 
-Blocks of `shell-mpc/native_ui_params.h`: `kMasterOutput` (`master::kOutputFields`), `kMasterScaleInput` (`Parameter 935`), and legacy `kMasterView` (`master::View`: Hidden, Main, Tuning; `native_master_controls.h`). Both `Master` and `Tuning` tabs bind their root controls directly to always-valid engine, shell, meter, and scale-input handles without a cross-tab `kMasterView` (`Parameter 388`) gate (`Tuning Header` `HdrView` binds to the root frame gate `RangedEnabling/0/18/33/Parameter 225`). On the plugin side, `MasterUi` still calls `setNativeMasterView` / `leaveNativeMasterView` so `synthyboy_mpc.cpp` (`nativeMasterView`) gates `Limiter`/`ClearClip`/`scaleInput` writes and `PeakL..VoiceCount` output updates only when the corresponding tab is active.
+Blocks of `shell-mpc/native_ui_params.h`: `kMasterOutput` (`master::kOutputFields`), `kMasterScaleInput`, and `kMasterView` (`master::View`: Hidden, Main, Tuning; `native_master_controls.h`; it has no host index, the skin cannot bind it). Both `Master` and `Tuning` tabs bind their root controls directly to always-valid engine, shell, meter, and scale-input handles without a cross-tab view gate (`Tuning Header` `HdrView` binds to the root frame gate `RangedEnabling/0/18/33/` on the host parameter `Overlay Instance`). On the plugin side, `MasterUi` still calls `setNativeMasterView` / `leaveNativeMasterView` so `synthyboy_mpc.cpp` (`nativeMasterView`) gates `Limiter`/`ClearClip`/`scaleInput` writes and `PeakL..VoiceCount` output updates only when the corresponding tab is active.
 
 ## Tab exit and page loading
 
-Both `Master` and `Tuning` tabs bind their root controls directly to always-valid engine, shell, meter, and scale-input parameters without a cross-tab `kMasterView` gate (`Parameter 388` dropped in commit `96a2d791`), preventing blank intermediate frames on entry. On `leftTab` (`shell-mpc/overlay/master_ui.h:187-191`), `leaveNativeMasterView` preserves `nativeMasterSkinPanel` in `synthyboy_mpc.cpp:589-609` (retaining the read-only panel state for host paint) while setting `nativeMasterView = Hidden` to disarm writes.
+Both `Master` and `Tuning` tabs bind their root controls directly to always-valid engine, shell, meter, and scale-input parameters without a cross-tab `kMasterView` gate, preventing blank intermediate frames on entry. On `leftTab` (`shell-mpc/overlay/master_ui.h:187-191`), `leaveNativeMasterView` preserves `nativeMasterSkinPanel` in `synthyboy_mpc.cpp:589-609` (retaining the read-only panel state for host paint) while setting `nativeMasterView = Hidden` to disarm writes.
 
 ## Q groups
 
