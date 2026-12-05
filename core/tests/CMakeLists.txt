@@ -111,7 +111,7 @@ synthyboy_add_test(synthyboy_test_preset_render_output test_preset_render_output
 target_include_directories(synthyboy_test_preset_render_output PRIVATE "${PROJECT_SOURCE_DIR}/tools/preset-render" "${PROJECT_SOURCE_DIR}/core/fx-extra-b")
 synthyboy_add_test(synthyboy_test_own_helper_thread test_own_helper_thread.cpp)   # the wake-up flag and the helper threads of the engine
 target_include_directories(synthyboy_test_own_helper_thread PRIVATE "${PROJECT_SOURCE_DIR}/core/engine-own")
-synthyboy_add_test(synthyboy_test_own_fx_worker_race test_own_fx_worker_race.cpp)   # the FX builder thread against the audio thread (meaningful only under ThreadSanitizer, which no script or CI job runs for it: TODO.md T-241; the slot's module is owned by the audio thread)
+synthyboy_add_test(synthyboy_test_own_fx_worker_race test_own_fx_worker_race.cpp)   # the FX builder thread against the audio thread (meaningful only under ThreadSanitizer, run by `scripts/test-sanitizers.sh tsan`; the slot's module is owned by the audio thread)
 synthyboy_add_test(synthyboy_test_own_libkeys_warm test_own_libkeys_warm.cpp)   # libKeys () is built in prepare (), not on the audio thread (a process of its own: built once per process)
 target_include_directories(synthyboy_test_own_libkeys_warm PRIVATE "${PROJECT_SOURCE_DIR}/core/engine-own")
 synthyboy_add_test(synthyboy_test_own_osc_types test_own_osc_types.cpp TIMING_CASES own_lazy_engine_open_close_repeat)   # `ms < 500` on the open / close of an engine
@@ -331,7 +331,7 @@ set_tests_properties(synthyboy_test_own_voice_count_gain PROPERTIES LABELS slow 
 synthyboy_add_test(synthyboy_test_own_profile test_own_profile.cpp)   # the economy groups of a quality (the device profiles of shell-mpc/device_profile.h)
 target_include_directories(synthyboy_test_own_profile PRIVATE "${PROJECT_SOURCE_DIR}/bench")
 synthyboy_add_test(synthyboy_test_rt         test_rt_alloc.cpp)   # replaces global operator new/delete
-synthyboy_add_test(synthyboy_test_threads    test_threads.cpp)    # meaningful only under ThreadSanitizer; no script and no CI job builds the core tests with a sanitizer (by hand: docs/dsp-knowledge/testing.md, TODO.md T-241)
+synthyboy_add_test(synthyboy_test_threads    test_threads.cpp)    # meaningful only under ThreadSanitizer (scripts/test-sanitizers.sh tsan, docs/dsp-knowledge/testing.md)
 
 # Tests whose pass / fail depends on a CPU time or wall clock bound carry the label `timing` and RUN_SERIAL: ctest does not run them next to another test, so `ctest -j N` cannot make them
 # flaky (every other test runs in parallel). No limit is loosened. `ctest -L timing` runs just these; `ctest -LE timing` is the part that is parallel safe by construction.
