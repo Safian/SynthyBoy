@@ -53,7 +53,16 @@ Handles by block (`shell-mpc/native_ui_params.h`): `kOscBase` (source, routing, 
 
 ## Q groups
 
-Per form (`buildFullGroups` in `shell-mpc/overlay/osc_ui.h`): A..D: Basic [TYPE, SOURCE, position], UNISON [VOICES, DETUNE, FIN] (Spectral: [VOICES, DETUNE]) and WARP [WARP 1 TYPE, WARP 1 AMOUNT, WARP 2 TYPE, WARP 2 AMOUNT] + PHASE [BLEND, W1 PHASE, W2 PHASE] (Multisample adds Velocity [OVERRIDE, VEL TRACK]; Granular uses GRAIN [DENS, LENGTH, WARP], PLAYBACK [OFFSET, DIR, PITCH, FIN], Velocity [VOICES], Random [LEN RAND, PAN RAND, LVL RAND, LOOP]); type Sub: Basic [TYPE, SOURCE, OCT] and Sub [MONO, PHASE]; Noise: Basic [KIND, SOUND, FILTER, STEREO], TUNE [PITCH, FINE, KEY TRACK, ENV 1], PLAYBACK [START, RANDOM, LOOP, BOUNCE] for samples. Hidden controls are no members and the group closes up. `LEVEL`, `PAN`, and `ROUTE` have no Q slots here (Mixer owns them).
+Per form, built by `buildFullGroups` in `shell-mpc/overlay/osc_ui.h` from the panel presets of `osc_presets.h`. A group has up to four members; a hidden control is no member and the group closes up from its first slot; a group with no member is not made. The first group is `Basic`; the other groups follow in reading order.
+
+- **Osc A..D, Basic:** [LEVEL, PAN, POWER, SOURCE] (SOURCE is the wavetable choice, so Q4 drives `osc1.wavetable` on a wavetable oscillator; for the other types it is the stepped source file or Sub waveform). LEVEL, PAN and POWER are bound here as Q targets although the page shows LEVEL and PAN read-only (the Mixer owns them).
+- **Wavetable, Sample, Multisample:** `Unison` [VOICES, DETUNE, FIN] (members the type hides are left out), then `Warp` [WARP 1 TYPE, WARP 1 AMOUNT, WARP 2 TYPE, WARP 2 AMOUNT] (an amount only while its type is not Off; the warp 2 members only on the wavetable type, the other types have warp 1 alone), then `Phase` [BLEND, WARP 1 PHASE, WARP 2 PHASE] (the members the page shows); Multisample adds `Velocity` [OVERRIDE, VEL TRACK].
+- **Spectral:** `Unison` [VOICES, DETUNE], `Warp` as above (warp 1 only), `Phase`.
+- **Granular:** `Grain` [DENS, LENGTH, WARP TYPE], `Playback` [OFFSET, DIR, PITCH, FIN], `Velocity` [VOICES], `Random` [LEN RAND, PAN RAND, LVL RAND, LOOP]; no Warp group.
+- **Type Sub:** `Basic` and `Sub` [MONO, PHASE]; nothing else.
+- **Noise:** `Basic` [LEVEL, PAN, POWER, SOUND]; `Tune` [PITCH, FINE, KEY TRACK]; `Character` [FILTER, STEREO, ENV 1, BLEND]; for a sample sound `Playback` [START, RANDOM, LOOP, BOUNCE].
+- **Knob mapping (`QRouter::mapGroups`):** the page has at most the groups above; on the four-knob bank (Key 61) the active group is on Q 1..4 and the next groups in reading order, wrapping, on Q 5..8, 9..12 and 13..16 (a touch on a group makes it active); on the XL (8 / 16 knobs, `wide`) a page of at most four groups keeps every group on its own row of knobs (the first group on Q 1..4, the second on Q 5..8, and so on), a page of more than four groups behaves like the four-knob bank.
+- **Detail pages** (UNISON, GRAIN, ENVELOPE of the multisample type) have their own groups from the same presets: UNISON [MODE, STACK, WIDTH, RANGE] and [WT POS, WARP 1, WARP 2] (Multisample: [WARP 1, WARP 2]; Granular: [START, SPAN]); GRAIN WINDOW [AMOUNT, RAND, SKEW, RAND] and [SHAPE]; ENVELOPE [DELAY, ATTACK, HOLD, DECAY] and [SUSTAIN, RELEASE, OVERRIDE].
 
 ## C++ owners
 
