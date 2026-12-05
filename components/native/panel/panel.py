@@ -64,13 +64,16 @@ def picture_frame_definition(image):
 
 
 def flat_shapes(skins_dir, file):
-    """The flat rectangles of `panel.skin_flat_shapes` (components/sizes.json: key -> file, colour token) that live in skin/`file`: {definition key: definition}."""
-    return {key: flat_definition(_style_argb(row["colour"])) for key, row in _style_size("panel.skin_flat_shapes").items() if row["file"] == file}
+    """The flat rectangles of `panel.skin_flat_shapes` (components/sizes.json: key -> file, variant) that live in skin/`file`: {definition key: definition}. The variant names the colour
+    token (`panel.skin_flat_variants`)."""
+    variants = _style_size("panel.skin_flat_variants")
+    return {key: flat_definition(_style_argb(variants[row["variant"]])) for key, row in _style_size("panel.skin_flat_shapes").items() if row["file"] == file}
 
 
 def picture_frames(skins_dir, file):
-    """The picture frames of `panel.skin_picture_frames` (key -> file, image) that live in skin/`file`: {definition key: definition} (the pictures are hand-kept in skin/)."""
-    return {key: picture_frame_definition(row["image"]) for key, row in _style_size("panel.skin_picture_frames").items() if row["file"] == file}
+    """The picture frames of `panel.skin_picture_frames` (key -> file, strip) that live in skin/`file`: {definition key: definition}. The picture of a mixer strip frame is
+    `mixer_strip_<strip>_bg.png` (hand-kept in skin/: no recipe draws the strip grounds)."""
+    return {key: picture_frame_definition(f"mixer_strip_{row['strip']}_bg.png") for key, row in _style_size("panel.skin_picture_frames").items() if row["file"] == file}
 
 
 def build_skin_definitions(skins_dir):

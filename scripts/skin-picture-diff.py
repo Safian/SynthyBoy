@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""usage: python3 scripts/skin-picture-diff.py A.png B.png [A2.png B2.png ...] [--sheet OUT.png]
+"""usage: python3 scripts/skin-picture-diff.py A.png B.png [A2.png B2.png ...] [--sheet OUT.png] [--crop-a "X Y W H"]
 Compares pictures pair by pair, pixel by pixel (RGBA): one line per pair with the sizes, the number of differing pixels, the largest channel difference and the bounding box of the
 differences. With --sheet: one picture showing every pair side by side (A left, B right) on the page ground. Exit 0 when every pair is pixel-equal, 1 otherwise."""
 import argparse
@@ -15,6 +15,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("pictures", nargs="+")
     parser.add_argument("--sheet")
+    parser.add_argument("--crop-a", help="compare this rectangle of every A picture")
     args = parser.parse_args()
     if len(args.pictures) % 2:
         parser.error("pictures come in pairs")
@@ -22,6 +23,9 @@ def main():
     differing, rows = 0, []
     for left, right in pairs:
         a, b = Image.open(left).convert("RGBA"), Image.open(right).convert("RGBA")
+        if args.crop_a:
+            x, y, w, h = (int(n) for n in args.crop_a.split())
+            a = a.crop((x, y, x + w, y + h))
         rows.append((a, b))
         if a.size != b.size:
             differing += 1

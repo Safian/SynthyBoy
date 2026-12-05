@@ -443,8 +443,8 @@ def number_cells(skins_dir, file):
     """The number cells that live in skin/`file`: {definition key: definition}, each with its disabled twin when the row names one (derived by `disabled_cell_definition`).
     A row of `name_value.skin_number_cells` holds `file`, `variant` (a key of `name_value.skin_number_variants`, which owns every look value), the cell `width` and the placement:
     variant "above" (caption above a box of the variant's height, box centred, at `y`) or "side" (caption left of a `box_width` x `box_height` box on the right, centred in the cell `height`);
-    `inactive` names the twin. The box picture is drawn at its real size (`write_number_box`); the caption colour is `text.muted`, the value colour `field.value`.
-    The voice header cells (`name_value.skin_header_number_cells`) keep their own picture and rects: their pictures have no recipe."""
+    `inactive` names the twin; `live_caption` makes the caption the value text of its handle instead of the handle's name. The box picture is drawn at its real size
+    (`write_number_box`); the caption colour is `text.muted`, the value colour `field.value`. Variant "header" is the side cell with the text sizes of the 40 px header row."""
     cells = {}
     variants = _style_size("name_value.skin_number_variants")
     for key, row in _style_size("name_value.skin_number_cells").items():
@@ -463,13 +463,10 @@ def number_cells(skins_dir, file):
         image = write_number_box(skins_dir, box_w, box_h)
         if row.get("inactive"):
             write_number_box(skins_dir, box_w, box_h, disabled=True)
-        cells[key] = number_cell_definition(image, face, face, sizes["value_height"], name, sizes["name_height"], "text.muted", variant["name_justification"], variant["name_type"])
+        cells[key] = number_cell_definition(image, face, face, sizes["value_height"], name, sizes["name_height"], "text.muted", variant["name_justification"],
+                                            "Value" if row.get("live_caption") else variant["name_type"])
         if row.get("inactive"):
             cells[row["inactive"]] = disabled_cell_definition(cells[key])
-    for key, row in _style_size("name_value.skin_header_number_cells").items():
-        if row["file"] == file:
-            cells[key] = number_cell_definition(row["image"], row["face"], row["value"], row["value_height"], row["name"], row["name_height"], "text.muted",
-                                                row["name_justification"], row["name_type"])
     return cells
 
 

@@ -334,7 +334,7 @@ class TestSkinSync(unittest.TestCase):
 ALLOWED_ROW_KEYS = {
     "selector.skin_list_cells": {"file", "variant", "width", "x", "y", "caption_text", "focus", "button", "button_id", "button_count", "inactive"},
     "selector.skin_number_menu_cells": {"file", "width", "height", "caption_text", "inactive"},
-    "name_value.skin_number_cells": {"file", "variant", "width", "height", "y", "box_width", "box_height", "inactive"},
+    "name_value.skin_number_cells": {"file", "variant", "width", "height", "y", "box_width", "box_height", "inactive", "live_caption"},   # live_caption: the caption is a handle's value text
     "mod_row.skin_cells": {"file", "kind", "width"},
     "panel.skin_block_cards": {"file", "size", "title"},
     "active_text.skin_cells": {"file", "size"},
@@ -345,18 +345,14 @@ ALLOWED_ROW_KEYS = {
     "level.skin_position_panels": {"file", "size", "polarity", "knob", "value", "disabled"},
     "level.skin_stacked_dials": {"file", "size", "polarity"},
     "button.skin_action_cells": {"file", "size", "name", "handle", "focus", "show", "no_wheel", "button_id", "button_count"},
-    "panel.skin_flat_shapes": {"file"},
-    "panel.skin_picture_frames": {"file"},
-    "name_value.skin_header_number_cells": {"file"},
+    "panel.skin_flat_shapes": {"file", "variant"},
+    "panel.skin_picture_frames": {"file", "strip"},   # which mixer strip the frame belongs to
 }
 # Look keys that rows still hold and the conversion that removes them (TODO.md): shrink this table, never grow it.
 PENDING_LOOK_KEYS = {
     "level.skin_labelled_dials": {"justification"},
     "level.skin_stacked_dials": {"caption_height"},
     "button.skin_action_cells": {"on", "off", "read_only"},
-    "panel.skin_flat_shapes": {"colour"},
-    "panel.skin_picture_frames": {"image"},
-    "name_value.skin_header_number_cells": {"image", "face", "value", "value_height", "name", "name_height", "name_justification", "name_type"},
 }
 # Tables that are not row tables of cells: one look record each (named variants, one-off geometry).
 LOOK_TABLES = {"selector.skin_list_variants", "name_value.skin_number_variants", "selector.skin_number_menu", "level.skin_strips", "level.skin_cells"}
