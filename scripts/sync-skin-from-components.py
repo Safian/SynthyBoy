@@ -110,19 +110,19 @@ def apply_tabs(data, built):
             tabs.append(tab)
 
 
-def merge_definitions(node, merged):
-    """Registry `merged_definitions` {dropped key: kept key}: delete the dropped local definitions and re-point every component of such a type (`componentData.type`) at the kept one."""
+def merge_definitions(node, merged, stray=frozenset()):
+    """Registry `merged_definitions` {dropped key: kept key}: delete the dropped local definitions (and the `stray` keys: generated elsewhere) and re-point every component of such a type (`componentData.type`) at the kept one."""
     if isinstance(node, Obj):
         for index, (key, value) in enumerate(node):
             if key == "localComponentDefinitions" and isinstance(value, list):
-                node[index] = (key, [item for item in value if get(item, "key") not in merged])
+                node[index] = (key, [item for item in value if get(item, "key") not in merged and get(item, "key") not in stray])
             elif key == "type" and isinstance(value, str) and value in merged:
                 node[index] = (key, merged[value])
         for _, value in node:
-            merge_definitions(value, merged)
+            merge_definitions(value, merged, stray)
     elif isinstance(node, list):
         for value in node:
-            merge_definitions(value, merged)
+            merge_definitions(value, merged, stray)
 
 
 def find_instances(node, type_name, found):
@@ -203,11 +203,14 @@ def run(skin_dir, check, tmp):
                 shutil.copyfile(image, current)
                 wrote.append(image.name)
     merged = registry.get("merged_definitions", {})
-    if merged:   # byte-equal duplicates: every file loses the dropped definitions and every instance of one points at the definition that stays
-        for path in sorted(skin_dir.glob("*.json")):
-            if path not in targets:
-                targets[path] = (path.read_text(encoding="utf-8"), load_skin(path))
-            merge_definitions(targets[path][1], merged)
+    owner = {}   # a generated definition lives in ONE file: the registered target; a stray copy of its key in another file is deleted
+    for entry, _, built, _ in generated(registry, tmp):
+        for key in built:
+            owner.setdefault(key, skin_dir / Path(entry["target"]).name)
+    for path in sorted(skin_dir.glob("*.json")):
+        if path not in targets:
+            targets[path] = (path.read_text(encoding="utf-8"), load_skin(path))
+        merge_definitions(targets[path][1], merged, {key for key, target in owner.items() if target != path})   # byte-equal duplicates: dropped definitions go, their instances point at the kept one
     for target, (before, data) in targets.items():
         after = text_of(data) + "\n"
         if after == before:
