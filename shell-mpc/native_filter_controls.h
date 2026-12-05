@@ -23,7 +23,7 @@ enum FilterActionId
     FilterLastAction = FilterTargets
 };
 constexpr int kFilterLastViewFrame = 4;
-constexpr int kFilterIndicators = 5;  // F1, F2, NOTE, VELO and the dual-response toggle
+constexpr int kFilterIndicators = 1;  // the dual-response toggle
 constexpr int kFilterIndicatorLastFrame = 3;
 constexpr int kFilterCurveFields = FilterLegato - FilterPoint;
 constexpr const char* kFilterNames[FilterSlots] = {

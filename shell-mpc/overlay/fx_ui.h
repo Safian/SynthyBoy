@@ -1120,7 +1120,7 @@ private:
         const int layout = editorShown_ ? ed.nativeLayout() : 0;
         if (layout == 0)
         {
-            nativeui::FxCell none[nativeui::kFxCells];
+            nativeui::FxCell none[nativeui::kFxSlotCount];
             inst.setNativeFxCells (0, none);
             return;
         }
@@ -1152,7 +1152,7 @@ private:
     void syncNativeCellsPublishOnly (IInstanceView& inst) const
     {
         const int layout = editorShown_ ? editor_.nativeLayout() : 0;
-        nativeui::FxCell cells[nativeui::kFxCells];
+        nativeui::FxCell cells[nativeui::kFxSlotCount];
         if (layout != 0)
             for (int slot = 0; slot < nativeui::kFxSlotCount; ++slot)
                 cells[slot] = nativeCell (slot);

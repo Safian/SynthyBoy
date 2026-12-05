@@ -28,7 +28,7 @@ enum Line
     EdSelected, EdHint, EdGrid, EdTrigger, EdInfo, EdStatus, EdMarkerHint, PointModSummary,   // the LFO shape editor and its point modulation page
     OscDetailTitle, OscDetailBlock0, OscDetailBlock1, OscDetailBlock2, OscDetailBlock3, OscDetailBlock4, OscDetailBlock5, OscDetailBlock6, OscDetailBlock7,   // the title and the block titles of the oscillator detail pages
     OscMissingCompact, OscMissingPage, OscMessage,
-    OscDetailGraph, OscDetailGraphBlock0, OscDetailGraphBlock1, OscDetailGraphBlock2, OscDetailGraphBlock3, OscDetailGraphBlock4, OscDetailGraphBlock5, OscDetailGraphBlock6, OscDetailGraphBlock7,   // a detail page with a graph: "1" and the block titles at the lower rows                                                         // the "content missing" line of the oscillator display (Play compact view, oscillator page)
+    OscDetailGraph,                                                                                                                                 // a detail page with a graph: "1" at the lower rows
     // appended 2026-11-28 (ng/drawenvfx): the target tags of the Env page, the filter page title and block names, the NOTE / VELO used-by list, the FX gallery headline
     EnvTag0, EnvTag1, EnvTag2, EnvTagMore,                                                // the first three targets and "+n"
     FilterTitle, FilterTitleOff,                                                          // the page title of Filter 1 / 2 (on / off: the colour differs)
@@ -38,13 +38,11 @@ enum Line
     CurveUsedFaint0, CurveUsedFaint1, CurveUsedFaint2, CurveUsedFaint3,                   // the same for a bypassed row
     CurveUsedAmount0, CurveUsedAmount1, CurveUsedAmount2, CurveUsedAmount3,               // the depth of a row
     CurveUsedMore, CurveUsedEmpty,                                                        // "+ n more", "NOT ROUTED: tap TARGETS to add"
-    FxGalleryHeadUnused,                                                                  // retired headline of the removed effect gallery (kept for ordinal stability)
     kLines
 };
 constexpr int kDrawLines = kLines - kLegacyLines;
-/** The text lines of the Macros tab: the names of the eight cards. The three lines after them are unused and always empty (the targets page of a macro writes the shared TargetsTitle / TargetsCount /
-    TargetsEmpty lines like every other targets page); they stay so that kMacroSubpage and every later parameter keep the index the skin binds. */
-enum MacroLine { MacroName0, MacroName7 = MacroName0 + 7, MacroUnused0, MacroUnused1, MacroUnused2, kMacroLines };
+/** The text lines of the Macros tab: the names of the eight cards (the targets page of a macro writes the shared TargetsTitle / TargetsCount / TargetsEmpty lines like every other targets page). */
+enum MacroLine { MacroName0, MacroName7 = MacroName0 + 7, kMacroLines };
 constexpr int kLineLen = 80;
 
 template <int N>

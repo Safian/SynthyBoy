@@ -653,7 +653,7 @@
     "band_lane.tile_radius": 6,
     "band_lane.states": 9,
     "band_lane.grip_bars": {"count": 3, "height": 3, "gap": 4, "inset": 12},
-    "band_lane.handles": {"lane": 33, "fields": {"State": 0, "Range": 1, "Info": 2, "Count": 3, "Open": 4, "Add": 5, "AddAvail": 6, "Select": 7, "Power": 20}},
+    "band_lane.handles": {"lane": 23, "fields": {"State": 0, "Range": 1, "Info": 2, "Count": 3, "Open": 4, "Add": 5, "AddAvail": 6, "Select": 7, "Power": 15}},
     "fx_chain.rect": [0, 64, 1280, 96],
     "fx_chain.margin_x": 12,
     "fx_chain.max_visible": 8,

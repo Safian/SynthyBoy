@@ -961,12 +961,7 @@ private:
             std::copy (plain, plain + kFilterCurveFields, values + kFilterCurveFields);
         }
         int indicators[kFilterIndicators] {};
-        indicators[0] = (filterSel_ == 0 ? 2 : 0) | ((nativeUsedMask_ >> 0) & 1);
-        indicators[1] = (filterSel_ == 1 ? 2 : 0) | ((nativeUsedMask_ >> 1) & 1);
-        const bool showScalarSel = curveView();
-        indicators[2] = (showScalarSel && scalarSel_ == 0 ? 2 : 0) | ((nativeUsedMask_ >> 2) & 1);
-        indicators[3] = (showScalarSel && scalarSel_ == 1 ? 2 : 0) | ((nativeUsedMask_ >> 3) & 1);
-        indicators[4] = (dual_ && ! curveView() ? 1 : 0) | ((! curveView() && powerOn_) ? 2 : 0);
+        indicators[0] = (dual_ && ! curveView() ? 1 : 0) | ((! curveView() && powerOn_) ? 2 : 0);
         inst.setNativeFilterControls (nativeViewFrame(), cells, values, indicators);
     }
     static const synthyboy::ParamInfo& info (int idx) noexcept { return uibind::info (idx); }
@@ -1687,16 +1682,6 @@ private:
     }
     void refreshMods (IInstanceView& inst)
     {
-        // the dots of the selector: F1 / F2 are on, NOTE / VELO are used by a modulation slot
-        ui::ScalarCurveEditor::UsedBy used;
-        ScalarCurveUi::scanUsedBy (inst, 24, used);
-        const bool noteUsed = used.total > 0;
-        ScalarCurveUi::scanUsedBy (inst, 23, used);
-        const int on1 = paramForId (kPower, 1), on2 = paramForId (kPower, 2);
-        const bool f1 = on1 >= 0 && inst.param (on1) >= 0.5f;
-        const bool f2 = on2 >= 0 && inst.param (on2) >= 0.5f;
-        const bool velo = used.total > 0;
-        nativeUsedMask_ = static_cast<int> (f1) | (f2 << 1) | (noteUsed << 2) | (velo << 3);
         if (pageTop_ == kPageTargets || pageTop_ == kPageDest)
             loadTargets (inst, false);
         if (pageTop_ == kPageMods && activeModParam_ >= 0)
@@ -1957,7 +1942,7 @@ private:
     bool pzButtonShown_ = false;
     bool pzToolbarSupported_ = false;
     bool nativeGround_ = false;
-    int nativeLastView_ = -1, nativeLastScalar_ = -1, nativeLastModel_ = -1, nativeUsedMask_ = 0;
+    int nativeLastView_ = -1, nativeLastScalar_ = -1, nativeLastModel_ = -1;
     bool nativeLastOn_ = false, nativeLastAnyOn_ = true;
     int nativeTouchSlot_ = -1, blockedNativeSlot_ = -1, nativeModControl_ = -1, nativeTouchX_ = 0, nativeTouchY_ = 0;
     double nativeTouchAt_ = 0.0;

@@ -18,12 +18,13 @@ constexpr int kBaseMenus = 10, kExtraMenus = 5;
 constexpr int kMenus = static_cast<int> (std::size (kMenuSuffixes)), kFirstMenuKind = LastKind + 1, kVisualKinds = Action + kMenus;
 static_assert (kMenus == kBaseMenus + kExtraMenus);
 constexpr int kColumns = 8, kRows = 4, kCells = kColumns * kRows;
-constexpr int kNavFirst = kCells * 2, kBack = kNavFirst + 1, kLoad = kBack + 1;   // kNavFirst: the navigation handle of the removed MORE button (Parameter order unchanged, reserved: no skin cell binds it)
+constexpr int kNavFirst = kCells * 2, kBack = kNavFirst + 1, kLoad = kBack + 1;   // kNavFirst: the removed MORE button (a field of the cell bank, no handle)
 constexpr int kRootLoad = kLoad + 1, kRootLoads = 3, kBindings = kRootLoad + kRootLoads;
-constexpr int kView = 0, kValue = 1, kStep = kValue + kCells, kKind = kStep + kCells;
-constexpr int kNavigation = kKind + kCells, kMenusBase = kNavigation + 3, kHandles = kMenusBase + kBaseMenus;
+// The handles: the view, the values, the kinds, the two navigation handles (back, load), the menus. The step fields (field kCells ..) and kNavFirst have no handle: they live in the cell bank only.
+constexpr int kView = 0, kValue = 1, kKind = kValue + kCells;
+constexpr int kNavigation = kKind + kCells, kMenusBase = kNavigation + 2, kHandles = kMenusBase + kBaseMenus;
 static_assert (kHandles == kOscDetailHandles && kOscRootLoad + kRootLoads == kOscRootLoadView);
-static_assert (kExtraMenus == kOscDetailExtraMenuCount && kBaseMenus == 10 && kMenusBase == 100);
+static_assert (kExtraMenus == kOscDetailExtraMenuCount && kBaseMenus == 10 && kMenusBase == 67);
 constexpr int kLeft = 8, kWidth = 158, kHeight = 92, kTop = 172, kRowStep = 116;
 constexpr int kGraphY = 68, kGraphHeight = 200;
 constexpr int kBackX = 4, kBackY = 4, kBackW = 120, kBackH = 56;

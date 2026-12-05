@@ -168,18 +168,12 @@ public:
             levelEnabled_[s] = b.levelParam >= 0 && (b.powerInverted || powerOn_[s]);
         }
 
-        // the meters of the engine: live level and peak hold for every channel strip (all 10 channels)
-        const float dt = lastMs_ > 0.0 ? static_cast<float> (nowMs - lastMs_) * 0.001f : 0.0f;
-        lastMs_ = nowMs;
-        const float fall = 0.5f * std::clamp (dt, 0.0f, 0.2f);
+        // the meters of the engine: the six stereo fields of every channel strip (all 10 channels)
+        (void) nowMs;
         for (int s = 0; s < kStrips; ++s)
         {
-            const float readout = in.live != nullptr ? in.live->stripPeak[s] : 0.0f;
-            const float pk = std::isfinite (readout) ? readout : 0.0f;
-            peakHold_[s] = std::max (pk, peakHold_[s] - fall);
             if (nativeBase())
             {
-                inst.setNativeMixerMeter (s, pk, peakHold_[s]);
                 float stereo[6] {};
                 if (in.live != nullptr)
                 {
@@ -246,7 +240,6 @@ public:
         publishStripVisuals (inst);
         for (int s = 0; s < kStrips; ++s)
         {
-            inst.setNativeMixerMeter (s, 0.0f, 0.0f);
             const float stereo[6] {};
             inst.setNativeMixerStereoMeter (s, stereo);
         }
@@ -278,10 +271,8 @@ private:
     DrawPass drawPass_ = DrawPass::All;
     StripBinding bindings_[kStrips];
     bool powerOn_[kStrips] = {}, levelEnabled_[kStrips] = {};
-    float peakHold_[kStrips] = {};
     int selectedStrip_ = 0, activeGroup_ = 0;
     QSlots qSlots_;
-    double lastMs_ = 0.0;
 
     int paramOf (int s, int type) const noexcept
     {

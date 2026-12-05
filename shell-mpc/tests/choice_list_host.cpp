@@ -48,25 +48,26 @@ int main()
 {
     // ---- the table and the handle block
     {
-        check (cl::kSlots == 168, "168 slots (113 + 3 warp + 4 osc + 6 lfo + 3 filter + 1 fx add + 32 fx rack + 1 osc unison voices + 5 osc detail menus)");
-        check (cl::slotOfHandle (hostOfEngine ("osc1.destination")) == 0 && cl::slotOfHandle (hm::kNativeUiBase + nu::kLfoPick + 39) == 112 && cl::slotOfHandle (hm::kNativeUiBase + nu::kOscAbcSettings + 8) == 113
-               && cl::slotOfHandle (hm::kNativeUiBase + nu::kOscAbcSettings + 10) == 114 && cl::slotOfHandle (hm::kNativeUiBase + nu::kOscDetail + 108) == 115 && cl::slotOfHandle (hostOfEngine ("osc1.unison.voices")) == -1,
+        check (cl::kSlots == 120, "120 slots (94 + 3 warp + 4 osc + 6 lfo + 3 filter + 1 fx add + 5 fx rack + 1 osc unison voices + 5 osc detail menus)");
+        check (cl::slotOfHandle (hostOfEngine ("osc1.destination")) == 0 && cl::slotOfHandle (hm::kNativeUiBase + nu::kLfoPick + 39) == 93 && cl::slotOfHandle (hm::kNativeUiBase + nu::kOscAbcSettings + 8) == 94
+               && cl::slotOfHandle (hm::kNativeUiBase + nu::kOscAbcSettings + 10) == 95 && cl::slotOfHandle (hm::kNativeUiBase + nu::kOscDetail + 75) == 96 && cl::slotOfHandle (hostOfEngine ("osc1.unison.voices")) == -1,
                "slotOfHandle finds existing and appended warp slots, -1 for no opener");
-        check (cl::slotOfHandle (hm::kNativeUiBase + nu::kOscAbcSettings) == 116 && cl::slotOfHandle (hm::kNativeUiBase + nu::kOscSettings) == 117 && cl::slotOfHandle (hm::kNativeUiBase + nu::kOscSettings + 7) == 118 && cl::slotOfHandle (hm::kNativeUiBase + nu::kOscSettings + 8) == 119,
-               "slotOfHandle resolves Osc TYPE, WAVEFORM, KIND, SOUND");
-        check (cl::slotOfHandle (hm::kNativeUiBase + nu::kLfoBase) == 120 && cl::slotOfHandle (hm::kNativeUiBase + nu::kLfoBase + 1) == 121 && cl::slotOfHandle (hm::kNativeUiBase + nu::kLfoBase + 7) == 122
-               && cl::slotOfHandle (hm::kNativeUiBase + nu::kLfoBase + 10) == 123 && cl::slotOfHandle (hm::kNativeUiBase + nu::kLfoBase + 11) == 124 && cl::slotOfHandle (hm::kNativeUiBase + nu::kLfoBase + 15) == 125,
+        check (cl::slotOfHandle (hm::kNativeUiBase + nu::kOscAbcSettings) == -1 && cl::slotOfHandle (hm::kNativeUiBase + nu::kOscSettings) == -1 && cl::slotOfHandle (hm::kNativeUiBase + nu::kOscSettings + 7) == 97 && cl::slotOfHandle (hm::kNativeUiBase + nu::kOscSettings + 8) == 98,
+               "slotOfHandle resolves Osc WAVEFORM, KIND, SOUND and has no slot for the TYPE and the first settings handle (no opener in the skin)");
+        check (cl::slotOfHandle (hm::kNativeUiBase + nu::kLfoBase) == 99 && cl::slotOfHandle (hm::kNativeUiBase + nu::kLfoBase + 1) == 100 && cl::slotOfHandle (hm::kNativeUiBase + nu::kLfoBase + 7) == 101
+               && cl::slotOfHandle (hm::kNativeUiBase + nu::kLfoBase + 10) == 102 && cl::slotOfHandle (hm::kNativeUiBase + nu::kLfoBase + 11) == 103 && cl::slotOfHandle (hm::kNativeUiBase + nu::kLfoBase + 15) == 104,
                "slotOfHandle resolves LFO WAVEFORM, STYLE, DIVISION, MODE, DIRECTION");
-        check (cl::slotOfHandle (hm::kNativeUiBase + nu::kFilterChainMenu) == 126 && cl::slotOfHandle (hm::kNativeUiBase + nu::kFilterChainMenu + 1) == 127 && cl::slotOfHandle (hm::kNativeUiBase + nu::kFilterChainMenu + 2) == 128,
+        check (cl::slotOfHandle (hm::kNativeUiBase + nu::kFilterChainMenu) == 105 && cl::slotOfHandle (hm::kNativeUiBase + nu::kFilterChainMenu + 1) == 106 && cl::slotOfHandle (hm::kNativeUiBase + nu::kFilterChainMenu + 2) == 107,
                "slotOfHandle resolves Filter CHAIN handles");
-        check (cl::slotOfHandle (hm::kNativeUiBase + nu::kFxChain + 50) == 129, "slotOfHandle resolves FX ADD handle");
+        check (cl::slotOfHandle (hm::kNativeUiBase + nu::kFxChain + 34) == 108, "slotOfHandle resolves FX ADD handle");
         bool fxRackOk = true;
-        for (int i = 0; i < 32; ++i)
+        for (int i = 0; i < 5; ++i)   // the Rack and the four panel choices: the header has no further list handle
         {
             const int handle = hm::kNativeUiBase + nu::kFxHeader + nu::fxheader::Rack + 4 * i;
-            fxRackOk = fxRackOk && cl::slotOfHandle (handle) == 130 + i && cl::slotParameter (130 + i) == hm::kNativeUiBase + nu::kChoiceListTail + (130 + i - cl::kFirstBlockSlots);
+            const int slot = 109 + i;
+            fxRackOk = fxRackOk && cl::slotOfHandle (handle) == slot && cl::slotParameter (slot) == hm::kNativeUiBase + nu::kChoiceListTail + (slot - cl::kFirstBlockSlots);
         }
-        check (fxRackOk, "slotOfHandle and slotParameter resolve all 32 FX Rack handles");
+        check (fxRackOk, "slotOfHandle and slotParameter resolve the five FX header list handles");
         check (cl::slotParameter (0) == hm::kNativeUiBase + nu::kChoiceList && cl::slotParameter (cl::kFirstBlockSlots - 1) == hm::kNativeUiBase + nu::kChoiceList + cl::kFirstBlockSlots - 1
                && cl::slotParameter (cl::kFirstBlockSlots) == hm::kNativeUiBase + nu::kChoiceListTail
                && cl::slotParameter (cl::kFirstBlockSlots + cl::kTailBlockSlots - 1) == hm::kNativeUiBase + nu::kChoiceListTail + cl::kTailBlockSlots - 1
@@ -125,9 +126,9 @@ int main()
                && nu::isListCurrentOffset (nu::kListCurrent) && nu::isListCurrentOffset (nu::kListMore - 1) && ! nu::isListCurrentOffset (nu::kListMore)
                && nu::isListMoreOffset (nu::kListMore) && nu::isListMoreOffset (nu::kModBoardMore - 1) && ! nu::isListMoreOffset (nu::kModBoardMore),
                "the predicates of both choice-list blocks and kListCurrent");
-        check (nu::choiceListSlotOfOffset (nu::kChoiceList) == 0 && nu::choiceListSlotOfOffset (nu::kListState - 1) == 112
-               && nu::choiceListSlotOfOffset (nu::kChoiceListTail) == 113 && nu::choiceListSlotOfOffset (nu::kListCurrent - 1) == 162,
-               "choiceListSlotOfOffset maps both blocks to 0..162");
+        check (nu::choiceListSlotOfOffset (nu::kChoiceList) == 0 && nu::choiceListSlotOfOffset (nu::kListState - 1) == 93
+               && nu::choiceListSlotOfOffset (nu::kChoiceListTail) == 94 && nu::choiceListSlotOfOffset (nu::kListCurrent - 1) == 114,
+               "choiceListSlotOfOffset maps both blocks to 0..114");
         check (nu::liststate::kHandles == 10, "the predicates of the list-state block");
         char rowBuf[32];
         nu::liststate::copyRowName (rowBuf, sizeof rowBuf, "Basic \xe2\x96\xb6");
@@ -328,13 +329,13 @@ int main()
         auto session = std::make_unique<cl::ChoiceList>();
         float val = -1.0f;
 
-        // Osc TYPE (slot 116 -> 2972): matches kTypeChoices { 0, 4, 1, 2, 3, 5 }
+        // Osc TYPE list rows (opened on the slot of the first Osc settings menu): match kTypeChoices { 0, 4, 1, 2, 3, 5 }
         static constexpr const char* kOscTypes[6] = { "Wavetable", "Sample", "Granular", "Spectral", "Multisample", "Sub" };
         session->items().clear();
         session->items().setTitle ("TYPE");
         for (int i = 0; i < 6; ++i)
             session->items().add (kOscTypes[nu::osc::kTypeChoices[i]], static_cast<float> (i) / 5.0f);
-        check (session->open (cl::slotOfHandle (hm::kNativeUiBase + nu::kOscAbcSettings), 1) && std::strcmp (session->rowName (1), "Multisample") == 0,
+        check (session->open (cl::slotOfHandle (hm::kNativeUiBase + nu::kOscSettings + 7), 1) && std::strcmp (session->rowName (1), "Multisample") == 0,
                "Osc TYPE lists Multisample at index 1 in order");
         check (session->choose (1, val) && std::fabs (val - 0.2f) < 1.0e-6f && session->isOpen() && session->rowIsCurrent (1),
                "choosing Osc TYPE Multisample yields 0.2 and keeps popup open");
@@ -393,7 +394,7 @@ int main()
             if ((offered & (1u << (k - 1))) != 0)
                 session->items().add (k == 1 ? "Chorus" : "Splitter M/S", static_cast<float> (k) / 16.0f);
         session->items().hasCurrent = false;   // a command list
-        check (session->open (cl::slotOfHandle (hm::kNativeUiBase + nu::kFxChain + 50), 0) && session->rowsOnPage() == 2 && std::strcmp (session->rowName (1), "Splitter M/S") == 0,
+        check (session->open (cl::slotOfHandle (hm::kNativeUiBase + nu::kFxChain + 34), 0) && session->rowsOnPage() == 2 && std::strcmp (session->rowName (1), "Splitter M/S") == 0,
                "FX Add lists only offered effects");
         check (! session->rowIsCurrent (0) && ! session->rowIsCurrent (1), "a command list opens with no row current, even when the owner passes a current index");
         check (session->choose (1, val) && std::fabs (val - 1.0f) < 1.0e-6f && session->isOpen() && ! session->rowIsCurrent (0) && ! session->rowIsCurrent (1),
@@ -528,7 +529,7 @@ int main()
         detState.frame = nu::oscdetail::Root;
         detState.source = oscView.source;
         detState.preset = 1;
-        constexpr int kWarp2DetailMenu = nu::kOscDetail + 108 - nu::kOscDetail - nu::oscdetail::kMenusBase;
+        constexpr int kWarp2DetailMenu = nu::kOscDetail + 75 - nu::kOscDetail - nu::oscdetail::kMenusBase;
         detState.fields[0] = { osc1Warp2, osc1Warp2, nu::oscdetail::kFirstMenuKind + kWarp2DetailMenu };
         plugin->nativeOscDetail.publish (detState, false);
 
@@ -541,7 +542,7 @@ int main()
         // the cell rows of the popup: Level 1 and flat lists start at row 0, a deeper level keeps the back arrow row as row 0 and its items sit in rows 1 ..
         auto currentFlag = [&] (int cellRow) { return plugin->nativeUiValue (cellRow < nu::modboard::kBaseRows ? nu::kListCurrent + cellRow : cellRow < nu::modboard::kNineRows ? nu::kListMore + (cellRow - nu::modboard::kBaseRows) : nu::kListLate); };
         const int warp1Slot = cl::slotOfHandle (hm::kNativeUiBase + nu::kOscAbcSettings + 8);
-        const int warp2DetailSlot = cl::slotOfHandle (hm::kNativeUiBase + nu::kOscDetail + 108);
+        const int warp2DetailSlot = cl::slotOfHandle (hm::kNativeUiBase + nu::kOscDetail + 75);
 
         double fakeNow = 5.0e6;   // a clock the test moves by 400 ms a tick: a gesture inside the opening guard (kDebounceMs) of the opening is the opening tap's second press and is ignored
         auto runDisplayTick = [&]
@@ -688,7 +689,7 @@ int main()
         check (plugin->choiceSession->isOpen()
                && plugin->choiceSession->rowIsCurrent (0)
                && std::fabs (plugin->paramMirror[osc1Warp2].load() - 1.0f) < 1.0e-4f
-               && hostHeard (osc1Warp2) && hostHeard (hm::kNativeUiBase + nu::kOscDetail + 108),
+               && hostHeard (osc1Warp2) && hostHeard (hm::kNativeUiBase + nu::kOscDetail + 75),
                "3410 oscDetail warp2.type applies row 1 while nativeOscDetail is suspended and keeps open");
 
         // a command list marks nothing: the ADD EFFECT list publishes no current flag (every row stays in the regular weight), a value list does
@@ -704,10 +705,10 @@ int main()
                "the ADD EFFECT list is a command list: it has no current row");
         auto addSession = std::make_unique<cl::ChoiceList>();
         addSession->items() = *items;
-        check (addSession->open (cl::slotOfHandle (hm::kNativeUiBase + nu::kFxChain + 50), current) && ! addSession->rowIsCurrent (0) && addSession->current() == -1,
+        check (addSession->open (cl::slotOfHandle (hm::kNativeUiBase + nu::kFxChain + 34), current) && ! addSession->rowIsCurrent (0) && addSession->current() == -1,
                "the ADD EFFECT session marks no row current, so no current flag is published");
         // through the plugin: open ADD EFFECT (slot of the kFxChain Menu handle), publish, tap a row: no current flag of any of the ten rows is ever 1
-        plugin->choiceSession->post (cl::slotOfHandle (hm::kNativeUiBase + nu::kFxChain + 50), 3.0e9);
+        plugin->choiceSession->post (cl::slotOfHandle (hm::kNativeUiBase + nu::kFxChain + 34), 3.0e9);
         runDisplayTick();
         bool noFlag = plugin->choiceSession->isOpen() && std::strcmp (plugin->choiceSession->title(), "ADD EFFECT") == 0;
         for (int r = 0; r < nu::modboard::kListRows; ++r)

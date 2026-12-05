@@ -290,7 +290,7 @@ private:
     std::atomic<bool> suspended_ { false };
     std::atomic<uint64_t> links_[CellCount] {}, reported_[CellCount] {}, pending_[CellCount] {}, listPending_[CellCount] {};
 };
-using FxCellBank = NativeCellBank<kFxCells>;
+using FxCellBank = NativeCellBank<kFxSlotCount>;
 
 /** Four retargeted left-column choice dropdowns (the fxheader Choice0 .. Choice3 handles). */
 class FxChoiceBank

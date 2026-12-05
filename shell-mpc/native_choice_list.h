@@ -34,8 +34,8 @@ namespace synthyboy_mpc::nativeui::choicelist
 {
 /** The opener slots of the plugin's choice lists: the first block, the tail block (after liststate) and the late block (so no earlier handle ever moves). The handle each slot opens
     the list of is the table `kSlotTable` of shell-mpc/choice_list_slots.h (it names parameters, which needs the host parameter layout). */
-constexpr int kFirstBlockSlots = 113;
-constexpr int kTailBlockSlots = 50;
+constexpr int kFirstBlockSlots = 94;
+constexpr int kTailBlockSlots = 21;
 constexpr int kLateBlockSlots = 5;
 constexpr int kSlots = kFirstBlockSlots + kTailBlockSlots + kLateBlockSlots;
 

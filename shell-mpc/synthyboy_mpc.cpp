@@ -356,15 +356,6 @@ struct PluginInstance
         bool fxBudgetStatus (synthyboy::FxBudgetStatus& out) const noexcept override { return inst.engine && inst.engine->fxBudgetStatus (out); }
         void requestMeters() noexcept override { if (inst.engine) inst.engine->requestMeters(); }
         bool nativeMixerCellsAvailable() const noexcept override { return true; }
-        void setNativeMixerMeter (int strip, float peak, float hold) noexcept override
-        {
-            if (strip >= 0 && strip < nativeui::kMixerStrips)
-            {
-                inst.nativeUiValues[nativeui::kMixerPeakBase + strip].store (nativeui::meterValue (peak), std::memory_order_relaxed);
-                inst.nativeUiValues[nativeui::kMixerHoldBase + strip].store (nativeui::meterValue (hold), std::memory_order_relaxed);
-                inst.nativeMetersDue.store (true, std::memory_order_release);
-            }
-        }
         void setNativeMixerStereoMeter (int strip, const float* fields) noexcept override
         {
             if (strip < 0 || strip >= nativeui::kMixerStrips || fields == nullptr) return;
@@ -1833,7 +1824,6 @@ struct PluginInstance
     static bool isQParam (VstInt32 index) noexcept { return index >= qBase() && index < qBase() + synthyboy_mpc::QRouter::kCount; }
     static constexpr VstInt32 nativeUiBase() noexcept { return qBase() + synthyboy_mpc::QRouter::kCount; }
     static bool isNativeUiParam (VstInt32 index) noexcept { return index >= nativeUiBase() && index < nativeUiBase() + nativeui::kCount; }
-    std::atomic<float> nativeUiValues[nativeui::kFxValueBase] {};   // the meters
     std::atomic<float> nativeStereoMeters[nativeui::kMixerStereoFields * nativeui::kMixerStrips] {};
     std::atomic<bool> nativeMetersDue { false }, nativeModBoardDue { false };
     bool mixerVisualsReported = false;
@@ -2134,7 +2124,7 @@ struct PluginInstance
     static int oscDetailField (int handle) noexcept
     {
         namespace n = nativeui::oscdetail;
-        if (handle >= n::kNavigation) return n::kNavFirst + handle - n::kNavigation;
+        if (handle >= n::kNavigation) return n::kBack + handle - n::kNavigation;
         if (handle >= n::kKind) return handle - n::kKind;
         return handle - n::kValue;
     }
@@ -2160,7 +2150,7 @@ struct PluginInstance
         namespace n = nativeui::oscdetail;
         if (handle >= n::kKind && handle < n::kNavigation)
             return static_cast<float> (n::kind (cell.kind)) / n::kVisualKinds;
-        if (cell.target < 0 || (handle >= n::kStep && handle < n::kMenusBase) || cell.kind == n::Action)
+        if (cell.target < 0 || (handle >= n::kNavigation && handle < n::kMenusBase) || cell.kind == n::Action)
             return 0.0f;
         const float plain = paramMirror[cell.target].load (std::memory_order_relaxed);
         if (cell.kind == n::Semitone)
@@ -2465,9 +2455,7 @@ struct PluginInstance
                 return nativeFxValue (menu.cell());
             return nativeFxValue (nativeFxEndpoint (offset).cell());
         }
-        if (offset >= nativeui::kFxValueBase)
-            return 0.0f;   // not a meter (no value is kept for it)
-        return nativeUiValues[offset].load (std::memory_order_relaxed);
+        return 0.0f;
     }
 
     float nativeEnvValue (int field, int target) const noexcept
@@ -2876,10 +2864,12 @@ struct PluginInstance
             const bool rebound = nativeOscDetail.needsReport (snapshot);
             const auto cell = snapshot.cell();
             const bool rootLoad = field >= n::kRootLoad;
-            const int handle = field < n::kNavFirst ? n::kValue + field : n::kNavigation + field - n::kNavFirst;
+            const bool hasHandle = field < n::kCells || field >= n::kBack;   // the step fields and the removed MORE button live in the cell bank only
+            const int handle = field < n::kCells ? n::kValue + field : n::kNavigation + field - n::kBack;
             const int offset = rootLoad ? nativeui::kOscRootLoad + field - n::kRootLoad : base + handle;
-            reportNativeValue (e, offset, rootLoad ? 0.0f : oscDetailValue (handle, cell),
-                               (rebound && cell.target >= 0) || nativeOscDetailAcks[field]);
+            if (hasHandle)
+                reportNativeValue (e, offset, rootLoad ? 0.0f : oscDetailValue (handle, cell),
+                                   (rebound && cell.target >= 0) || nativeOscDetailAcks[field]);
             if (field < n::kCells)
             {
                 reportNativeValue (e, base + n::kKind + field, oscDetailValue (n::kKind + field, cell));
@@ -3030,8 +3020,6 @@ struct PluginInstance
         if (nativeMetersDue.load (std::memory_order_acquire) && nativeMetersDue.exchange (false, std::memory_order_acq_rel))
         {
             // Leaving the mixer also writes a final zero, after its input gate is disabled.
-            for (int offset = nativeui::kMixerPeakBase; offset < nativeui::kFxValueBase; ++offset)
-                reportNativeValue (e, offset, nativeUiValues[offset].load (std::memory_order_relaxed));
             for (int i = 0; i < nativeui::kMixerStereoFields * nativeui::kMixerStrips; ++i)
                 reportNativeValue (e, nativeui::kMixerStereoBase + i, nativeStereoMeters[i].load (std::memory_order_relaxed));
         }
@@ -4756,7 +4744,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                 const int handle = nativeui::oscDetailHandle (offset);
                 const auto cell = inst->oscDetailCell (handle);
                 const bool parameterValue = cell.target >= 0 && cell.kind != n::Action
-                    && ((handle >= n::kValue && handle < n::kStep) || handle >= n::kMenusBase);
+                    && ((handle >= n::kValue && handle < n::kKind) || handle >= n::kMenusBase);
                 buf[0] = '\0';
                 if (opcode == effGetParamName)
                 {
@@ -5411,20 +5399,6 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                     buf[0] = '\0';
                 return 1;
             }
-            if (opcode == effGetParamName)
-            {
-                if (offset < nativeui::kMixerHoldBase)
-                    std::snprintf (buf, kCap, "Mixer Peak %d", offset - nativeui::kMixerPeakBase + 1);
-                else if (offset < nativeui::kFxValueBase)
-                    std::snprintf (buf, kCap, "Mixer Hold %d", offset - nativeui::kMixerHoldBase + 1);
-                else
-                    buf[0] = '\0';
-            }
-            else if (opcode == effGetParamDisplay)
-                std::snprintf (buf, kCap, "%.3f", static_cast<double> (inst->nativeUiValue (offset)));
-            else
-                buf[0] = '\0';
-            return 1;
         }
         if (PluginInstance::isOverlayParam (index))
         {
@@ -6023,16 +5997,15 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
             const int handle = nativeui::oscDetailHandle (nativeOffset);
             const auto cell = inst->oscDetailCell (handle);
             std::memset (props, 0, sizeof (*props));
-            if (((handle >= n::kValue && handle < n::kStep) || handle >= n::kMenusBase) && cell.target >= 0
+            if (((handle >= n::kValue && handle < n::kKind) || handle >= n::kMenusBase) && cell.target >= 0
                 && cell.kind != n::Action && cell.kind != n::Semitone && cell.kind != n::Snap && cell.kind != n::Phase)
                 fillParameterProperties (synthyboy::paramTable()[cell.target], props);
             else
             {
                 props->flags = kVstParameterUsesIntegerMinMax;
-                props->minInteger = handle >= n::kValue && handle < n::kStep && cell.kind == n::Semitone ? -11 : 0;
+                props->minInteger = handle >= n::kValue && handle < n::kKind && cell.kind == n::Semitone ? -11 : 0;
                 props->maxInteger = handle == n::kView ? static_cast<int> (n::LastFrame)
                                   : handle >= n::kKind && handle < n::kNavigation ? n::kVisualKinds
-                                  : handle >= n::kStep && handle < n::kKind ? 3
                                   : cell.kind == n::Semitone ? 11 : cell.kind == n::Phase ? 360 : 1;
                 props->stepInteger = 1;
             }
@@ -6939,7 +6912,7 @@ static void setInternalParameter(AEffect* e, VstInt32 index, float parameter)
                         const int detField = PluginInstance::oscDetailField (handle);
                         const auto snapshot = inst->nativeOscDetail.at (detField);
                         const auto cell = snapshot.cell();
-                        const bool readOnly = handle < n::kStep && (cell.kind == n::Choice || cell.kind >= n::kFirstMenuKind);
+                        const bool readOnly = handle < n::kKind && (cell.kind == n::Choice || cell.kind >= n::kFirstMenuKind);
                         if (! readOnly && std::fabs (parameter - inst->oscDetailValue (handle, cell)) > 1.0e-6f)
                         {
                             if (cell.kind == n::Action && detField == n::kLoad && parameter >= 0.5f)
