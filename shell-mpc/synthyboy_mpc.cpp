@@ -7286,6 +7286,8 @@ static void setInternalParameter(AEffect* e, VstInt32 index, float parameter)
                 {
                     namespace n = nativeui::mod;
                     const int field = offset - nativeui::kModNavigation;
+                    if (inst->nativeModNavigation.suspended())
+                        return;   // a left tab: a stale event must not request a list
                     const bool changed = field >= n::Add ? parameter >= 0.5f
                         : std::fabs (parameter - inst->nativeModNavigationValue (field)) > 1.0e-6f;
                     if (changed)

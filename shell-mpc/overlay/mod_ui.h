@@ -126,6 +126,7 @@ public:
     {
         dropGesture();
         suspendNative (inst);
+        inst.suspendNativeMod();   // banks suspended, input revisions renewed: late writes are void; the last published values stay
     }
 
     bool isNativeControl (int x, int y) const noexcept
