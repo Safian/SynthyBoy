@@ -147,6 +147,16 @@ def parameters(*names):
     return {name: f"Parameter {number}" for name, number in parameter_numbers(*names).items()}
 
 
+def engine_parameters(*keys):
+    """{engine key: "Parameter N"} for engine parameters (`osc1.level`, `noise.pan`: the keys of docs/params.json): the host index of the engine parameter, one compile for all of them."""
+    expressions = tuple(f'hostmap::engineToHost (synthyboy::findParamIndex (synthyboy::hashKey ("{key}")))' for key in keys)
+    values = _values(expressions)
+    missing = [key for key, e in zip(keys, expressions) if values[e] < 0]
+    if missing:
+        raise ValueError(f"not an engine parameter on the host list: {', '.join(missing)}")
+    return {key: f"Parameter {values[e]}" for key, e in zip(keys, expressions)}
+
+
 def resolve(*texts):
     """The texts with every `{expression}` replaced by the `Parameter N` of that native UI offset (`"NonZero/{kOscBase + 2}"` -> `"NonZero/Parameter 356"`), one compile for
     all of them: how a table row or a builder names a handle by its C++ symbol."""

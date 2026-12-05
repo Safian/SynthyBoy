@@ -632,6 +632,14 @@
       "target": "skin/defs_osc.json"
     },
     {
+      "name": "level_osc_layers",
+      "module": "components.native.level.level",
+      "builders": [
+        "osc_layers:defs_osc.json"
+      ],
+      "target": "skin/defs_osc.json"
+    },
+    {
       "name": "level_position_panels_osc",
       "module": "components.native.level.level",
       "builders": [
