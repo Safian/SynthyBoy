@@ -12,7 +12,7 @@ Header-only C++17, namespace `synthyboy_mpc::ui`. It holds only what the host ca
 
 ## Rules that must hold
 1. THE CONTRACT. A component takes a plain `state` struct, a `Rect` (`place`), the flags `setQ` / `setEnabled` and an opaque `setId`. It draws only inside its rectangle (`draw (gpu::SceneBuilder&)`), takes `touchDown / touchMove / touchUp / tick / turn / wheel`, and returns a `Change { kind, id, value, index }` (kind `None` = nothing).
-2. NEVER STORE THE TRUTH in a component. The value comes in through `state` every update; the owner writes the parameter and the next update shows it. Private and transient gesture data (the handle held, the start of a drag) may stay in the component. A component writes none of its `state`.
+2. NEVER STORE THE TRUTH in a component. The value comes in through `state` every update; the page that holds the component writes the parameter and the next update shows it. Private and transient gesture data (the handle held, the start of a drag) may stay in the component. A component writes none of its `state`.
 3. TOUCH TARGETS are at least 56 px in the smaller direction. Exception: the SMOOTH caption button of the Play page (`level.play_smooth_rects.name`, 110 x 22) keeps the look of the other dial captions; pinned by `scripts/tests/test_native_play_smooth.py`.
 4. YELLOW (`theme::L().q`) is only for Q frames and chips. The accent colour is `flow[0]`.
 5a. DEVICE RULE FOR Q GROUPS. The MPC XL keeps fixed hardware slots on pages of at most four groups, with no overlay bank frame. On four-knob devices a touch selects the bank. The active framed bank draws one outline and one unnumbered Q on its upper-left edge.
@@ -24,7 +24,7 @@ Header-only C++17, namespace `synthyboy_mpc::ui`. It holds only what the host ca
 10. NO ALLOCATION, NO LOCKS, NO I/O in `draw`. The same state gives the same ops. `draw` is `const`.
 11. TEXT MUST FIT ITS BOX: use `Pen::textCentered / textLeft / textRight` (they fit with an ellipsis).
 12. THE THEME ONLY: every colour, size, line width and radius is a field of `theme::Look` (all three looks); no literal in a component. No glow on a line, value or text.
-13. NEVER BUILD OR RUN HEAVY JOBS YOURSELF unless your task is the build: see "How changes are verified".
+13. NO HEAVY JOBS mid-edit: full builds, cross builds and sanitizer runs belong to the integration step (see "How changes are verified").
 17. CURVE WINDOW ACTIONS. Where the module has an actual activation/on-off control, place its existing native power button inside the curve window's upper-left corner, as on Play. Place the existing expand/editor action inside the upper-right corner. Keep both real touch targets at least 56 px and clear of graph handles and captions. Apply this arrangement to curve-based screens where those actions exist; do not invent activation parameters for modules without one. Power remains operable when the module is off.
 18. OFF MEANS INACTIVE. When a module or conditional function is off, dim/desaturate its affected controls and curve, and disable their parameter edits through touch, drag, wheel and Q-Link, including queued or stale gestures. Dim styling alone is insufficient. Retain stored values and restore editing when re-enabled. Keep power, module navigation and purely read-only viewing available; independent modules remain operable. Apply this only where a real on/off state exists, without inventing enable parameters.
 19. NATIVE CONTROL OWNERSHIP. Fix the native contract when a binding is wrong; the overlay holds graphs, spectra, modulation / live indicators and non-rendering state / Q adapters only.
@@ -34,6 +34,6 @@ Header-only C++17, namespace `synthyboy_mpc::ui`. It holds only what the host ca
 - Tests: `shell-mpc/ui/tests/` (`ui_time_ruler_host`), `shell-mpc/overlay/tests/`.
 
 ## How changes are verified in this project
-- The WORKER does targeted checks only: the one test file of the one component, once, not after every edit.
-- The INTEGRATION SESSION (or one runner) runs the full set once per round on the merged tree, through the build gate `bash /Users/szabi/Documents/Projects/Safian/.hw-local/tools/buildslot.sh <command>` (at most two heavy jobs at a time, `-j4`): `shell-mpc/accept.sh` and the overlay host tests. A worker does NOT run the full suite, a cross build or a sanitizer build.
+- While editing: targeted checks only, the one test file of the one component, once, not after every edit.
+- Integration step, once per round on the merged tree: `shell-mpc/accept.sh` and the overlay host tests (heavy jobs: at most two at a time, `-j4`). No full suite, cross build or sanitizer build while editing.
 - When you change behaviour, change the header comment and the matching page in `docs/ui-components/` in the same commit.
