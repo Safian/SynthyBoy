@@ -14,6 +14,7 @@ tap command itself (the injector's own time is part of the first number). The st
 host framebuffer (detection grid 100 ms), so this is "tap -> plugin knows the new screen".
 
   python3 mpc-switch-latency.py [--device k61|xl] [--passes 2] [--pages 1,2] [--raw FILE]
+  python3 mpc-switch-latency.py --device xl --between TAB_A,TAB_B --count N     # N switches alternating B, A, B, ... (two tabs on one footer page, different footer keys): the same step, the same table
 """
 
 import argparse
@@ -85,6 +86,8 @@ def main(argv):
     ap.add_argument("--passes", type=int, default=2)
     ap.add_argument("--pages", default="1,2", help="footer pages to walk: 1 = keys 1-5, 2 = keys 6-10")
     ap.add_argument("--raw", help="write the raw STEP lines here")
+    ap.add_argument("--between", help="TAB_A,TAB_B (tab names or view ids): switch between these two tabs only, starting on A; they must be on one footer page and on different footer keys")
+    ap.add_argument("--count", type=int, default=10, help="with --between: the number of switches (default 10)")
     ap.add_argument("--no-lock", action="store_true")
     args = ap.parse_args(argv)
 
@@ -110,15 +113,27 @@ def main(argv):
             by_key.setdefault(k, []).append(v)
 
         steps_meta, out_all, raw = [], [], ""
-        for p in [int(s) for s in args.pages.split(",")]:
-            first = "play1" if p == 1 else "fx"
+        pair = [ms.resolve(v) for v in args.between.split(",")] if args.between else None
+        if pair is not None and (len(pair) != 2 or pair[0] == pair[1] or ms.KEY_OF[pair[0]] == ms.KEY_OF[pair[1]]):
+            print("--between needs two tabs on different footer keys (the same key steps through sub-tabs)", file=sys.stderr)
+            return 2
+        for p in ([0] if pair else [int(s) for s in args.pages.split(",")]):
+            first = pair[0] if pair else "play1" if p == 1 else "fx"
             keys, view = page_keys(ms, dev, first)
             order = sorted(keys)
-            print("footer page %d: keys %s, start view %s" % (p, order, view))
+            if pair and not all(ms.KEY_OF[v] in keys for v in pair):
+                print("%s and %s are not on one footer page" % tuple(pair), file=sys.stderr)
+                return 2
+            print("footer page %s: keys %s, start view %s" % (p or "of the pair", order, view))
             script = SCRIPT_HEAD.replace("@STATUS@", STATUS).replace("@TOUCH@", touch)
             cur_key, prev = ms.KEY_OF[view], view
             meta = []
-            for _ in range(args.passes):
+            for i in range(args.count if pair else 0):   # --between: one step per switch, the allowed view is the target alone
+                target = pair[(i + 1) % 2]
+                script += "step %d %d %s %s\n" % (keys[ms.KEY_OF[target]], y, prev, target)
+                meta.append(("tab", ms.KEY_OF[target]))
+                prev = target
+            for _ in range(0 if pair else args.passes):
                 for k in order:
                     views = by_key[k]
                     for _i in range(len(views)):
