@@ -351,9 +351,9 @@ private:
     std::atomic<PendingVoiceBatch*> voiceRetiredHead { nullptr };
     std::atomic<uint32_t> voiceResWantMask { 0 };
     std::atomic<uint32_t> voiceResBuiltMask { 0 };
-    uint32_t voiceResWorkerMask = 0; // fxWorker / prepare() thread only
+    uint32_t voiceResWorkerMask = 0; // the thread that builds (fxWorker, else the thread of setParam), and prepare()
     uint32_t computeVoiceResourceMask() const noexcept;
-    void ensureVoiceResourcesSync (uint32_t mask);
+    void ensureVoiceResourcesSync (uint32_t mask);   // prepare () only: before the audio thread runs
     PendingVoiceBatch* buildVoiceResourceBatch (uint32_t mask);
     void drainVoicePendingBatches() noexcept;
     void adoptVoiceBatch (PendingVoiceBatch& batch) noexcept;

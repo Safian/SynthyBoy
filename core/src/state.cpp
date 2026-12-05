@@ -1326,24 +1326,30 @@ void putContent (std::string& s, const StateContent& c)
 std::string saveState (const ParamValues& values, const StateContent& content)
 {
     std::string s;
-    s.reserve (64 + paramCount() * 34);
+    s.reserve (512);
     s += "{\"format\":\"";
     s += kFormatName;
     s += "\",\"version\":";
     s += std::to_string (kStateVersion);
     s += ",\"params\":{";
 
+    // sparse: only the parameters that differ from the table default are written (the reader starts from the defaults)
     const auto* table = paramTable();
+    bool firstParam = true;
     for (size_t i = 0; i < paramCount(); ++i)
     {
-        if (i > 0)
+        const float v = constrainValue (table[i], values.plain[i]);
+        if (v == table[i].def)
+            continue;
+        if (! firstParam)
             s += ',';
+        firstParam = false;
         s += '"';
         s += table[i].key;
         s += "\":";
 
         char buf[32];
-        number::formatG9 (constrainValue (table[i], values.plain[i]), buf, sizeof buf);
+        number::formatG9 (v, buf, sizeof buf);
         s += buf;
     }
     s += '}';
@@ -1392,7 +1398,10 @@ int applyParsed (const Parsed& parsed, ParamValues& inOut) noexcept
     for (size_t i = 0; i < paramCount(); ++i)
     {
         if (! parsed.has[i])
+        {
+            inOut.plain[i] = table[i].def; // a key that is not in the document is at its default (the writer leaves those out)
             continue;
+        }
         const auto& info = table[i];
         const double lo = static_cast<double> (info.min);
         const double hi = static_cast<double> (info.max);

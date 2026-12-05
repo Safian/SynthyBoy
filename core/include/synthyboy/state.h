@@ -61,7 +61,8 @@ struct LoadResult
     ContentStatus content = ContentStatus::absent;
 };
 
-/** Deterministic text: {"format":"synthyboy-state","version":6,"params":{"master.volume":-12,...}}, parameters in table order,
+/** Deterministic text: {"format":"synthyboy-state","version":6,"params":{"master.volume":-12,...}}, only the parameters that differ from
+    their table default (the defaults are frozen at the release; a parameter at its default has no key), in table order,
     floats as "%.9g" (locale independent), no white space. Allocates: not for the audio thread. */
 std::string saveState (const ParamValues& values);
 
@@ -71,8 +72,8 @@ std::string saveState (const ParamValues& values);
 std::string saveState (const ParamValues& values, const StateContent& content);
 
 /** Parses a state document into inOut. Bounded (kMaxStateBytes, small nesting), never reads outside [data, data+size),
-    never throws, never allocates. Unknown keys are ignored, missing parameters keep their value in inOut, values are
-    clamped to the range and snapped (stepped/interval). On `invalid` and `empty` inOut is left unchanged. A document of
+    never throws, never allocates. Unknown keys are ignored, a parameter without a key is set to its table default (the
+    document is a whole patch), values are clamped to the range and snapped (stepped/interval). On `invalid` and `empty` inOut is left unchanged. A document of
     a version below kStateVersion is `invalid`. `applied` counts the parameters that were set. */
 LoadResult loadState (const void* data, size_t size, ParamValues& inOut) noexcept;
 
