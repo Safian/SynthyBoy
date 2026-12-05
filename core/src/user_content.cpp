@@ -10,6 +10,7 @@
 #include <cctype>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -869,5 +870,155 @@ std::string serializeLfoShapeFile (const LfoShapeFile& shape)
     }
     s += "]}";
     return s;
+}
+
+namespace
+{
+/** A cursor over the small JSON subset an LFO shape file uses (objects, arrays, strings, numbers, true / false / null). Bounded: nothing allocates beyond the string it returns, nesting is limited. */
+struct ShapeJson
+{
+    const char* p;
+    const char* end;
+
+    void ws() { while (p < end && (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r')) ++p; }
+    bool take (char c) { ws(); if (p < end && *p == c) { ++p; return true; } return false; }
+    bool word (const char* w) { const size_t n = std::strlen (w); if (static_cast<size_t> (end - p) >= n && std::memcmp (p, w, n) == 0) { p += n; return true; } return false; }
+    bool string (std::string& out)
+    {
+        ws();
+        if (p >= end || *p != '"') return false;
+        ++p;
+        out.clear();
+        while (p < end && *p != '"')
+        {
+            char c = *p++;
+            if (c == '\\')
+            {
+                if (p >= end) return false;
+                c = *p++;
+                if (c == 'u') { if (end - p < 4) return false; p += 4; c = '?'; }
+                else if (c == 'n' || c == 't' || c == 'r' || c == 'b' || c == 'f') c = ' ';
+            }
+            out += c;
+        }
+        if (p >= end) return false;
+        ++p;
+        return true;
+    }
+    bool number (double& out)
+    {
+        ws();
+        char buf[40];
+        size_t n = 0;
+        while (p + n < end && n + 1 < sizeof buf && (std::isdigit (static_cast<unsigned char> (p[n])) || std::strchr ("+-.eE", p[n]) != nullptr)) ++n;
+        if (n == 0) return false;
+        std::memcpy (buf, p, n);
+        buf[n] = '\0';
+        char* stop = nullptr;
+        out = std::strtod (buf, &stop);
+        if (stop != buf + n || ! std::isfinite (out)) return false;
+        p += n;
+        return true;
+    }
+    bool skip (int depth)
+    {
+        ws();
+        if (p >= end || depth > 8) return false;
+        std::string s;
+        double d;
+        if (*p == '"') return string (s);
+        if (*p == '{' || *p == '[')
+        {
+            const char close = *p == '{' ? '}' : ']';
+            const bool object = *p == '{';
+            ++p;
+            if (take (close)) return true;
+            do
+            {
+                if (object && (! string (s) || ! take (':'))) return false;
+                if (! skip (depth + 1)) return false;
+            } while (take (','));
+            return take (close);
+        }
+        return word ("true") || word ("false") || word ("null") || number (d);
+    }
+};
+} // namespace
+
+bool parseLfoShapeFile (const std::string& text, LfoShapeFile& out)
+{
+    if (text.empty() || text.size() > (1u << 20)) return false;
+    ShapeJson j { text.data(), text.data() + text.size() };
+    if (! j.take ('{')) return false;
+    LfoShapeFile shape;
+    bool format = false, points = false;
+    std::string key, str;
+    if (! j.take ('}'))
+    {
+        do
+        {
+            if (! j.string (key) || ! j.take (':')) return false;
+            if (key == "format")
+            {
+                if (! j.string (str) || str != "synthyboy-lfo-shape") return false;
+                format = true;
+            }
+            else if (key == "name")
+            {
+                if (! j.string (str)) return false;
+                shape.name.clear();
+                for (char c : str)
+                    if (shape.name.size() < kMaxContentStringBytes) shape.name += static_cast<unsigned char> (c) < 0x20 ? ' ' : c;
+            }
+            else if (key == "smooth")
+            {
+                j.ws();
+                if (j.word ("true")) shape.smooth = true;
+                else if (j.word ("false")) shape.smooth = false;
+                else if (! j.skip (0)) return false;
+            }
+            else if (key == "points")
+            {
+                if (! j.take ('[')) return false;
+                points = true;
+                shape.points.clear();
+                if (! j.take (']'))
+                {
+                    do
+                    {
+                        if (! j.take ('{') || static_cast<int> (shape.points.size()) >= kMaxLfoShapePoints) return false;
+                        double x = 0.0, y = 0.0, power = 0.0;
+                        if (! j.take ('}'))
+                        {
+                            do
+                            {
+                                if (! j.string (key) || ! j.take (':')) return false;
+                                double* dst = key == "x" ? &x : key == "y" ? &y : key == "power" ? &power : nullptr;
+                                j.ws();
+                                if (dst != nullptr && j.p < j.end && (std::isdigit (static_cast<unsigned char> (*j.p)) || *j.p == '-'))
+                                {
+                                    if (! j.number (*dst)) return false;
+                                }
+                                else if (! j.skip (0)) return false;
+                            } while (j.take (','));
+                            if (! j.take ('}')) return false;
+                        }
+                        ContentPoint pt;
+                        pt.x = static_cast<float> (std::max (0.0, std::min (1.0, x)));
+                        pt.y = static_cast<float> (std::max (0.0, std::min (1.0, y)));
+                        pt.power = static_cast<float> (std::max (-kMaxPointPower, std::min (kMaxPointPower, power)));
+                        if (! shape.points.empty() && pt.x < shape.points.back().x) return false;
+                        shape.points.push_back (pt);
+                    } while (j.take (','));
+                    if (! j.take (']')) return false;
+                }
+            }
+            else if (! j.skip (0)) return false;
+        } while (j.take (','));
+        if (! j.take ('}')) return false;
+    }
+    if (! format || ! points || shape.points.size() < 2) return false;
+    out = std::move (shape);
+    return true;
 }
 } // namespace synthyboy

@@ -349,3 +349,30 @@ TEST (wavetable_from_wav_accepts_flac_stream)
     CHECK_EQ (wt.numFrames(), static_cast<size_t> (1));
     CHECK_NEAR (wt.getFrame (0)[0], 0.5f, 1.0e-4f);
 }
+
+TEST (lfo_shape_file_round_trips_and_rejects_what_is_not_one)
+{
+    LfoShapeFile f;
+    f.name = "Ramp \"A\"";
+    f.smooth = true;
+    f.points = { { 0.0f, 0.0f, 0.0f }, { 0.25f, 1.0f, -3.5f }, { 1.0f, 0.5f, 2.0f } };
+    LfoShapeFile back;
+    CHECK (parseLfoShapeFile (serializeLfoShapeFile (f), back));
+    CHECK (back.name == f.name && back.smooth && back.points.size() == 3);
+    CHECK_NEAR (back.points[1].x, 0.25f, 1.0e-7f);
+    CHECK_NEAR (back.points[1].power, -3.5f, 1.0e-6f);
+
+    // keys the core does not know (the shell's loop point and point modulation) are skipped; a point without "power" is taken
+    const std::string extra = "{ \"format\": \"synthyboy-lfo-shape\", \"version\": 1, \"loop_point\": 1, \"point_mod\": [ { \"a\": [1, 2, { \"b\": null }] } ],\n"
+                              "  \"points\": [ { \"x\": 0, \"y\": 1 }, { \"y\": 0.5, \"x\": 1e0 } ], \"name\": \"X\" }";
+    CHECK (parseLfoShapeFile (extra, back));
+    CHECK (back.name == "X" && ! back.smooth && back.points.size() == 2 && back.points[1].y == 0.5f && back.points[0].power == 0.0f);
+
+    LfoShapeFile untouched;
+    CHECK (! parseLfoShapeFile ("", untouched));
+    CHECK (! parseLfoShapeFile ("{\"format\":\"other\",\"points\":[{\"x\":0,\"y\":0},{\"x\":1,\"y\":1}]}", untouched));
+    CHECK (! parseLfoShapeFile ("{\"format\":\"synthyboy-lfo-shape\",\"points\":[{\"x\":0,\"y\":0}]}", untouched));                   // one point
+    CHECK (! parseLfoShapeFile ("{\"format\":\"synthyboy-lfo-shape\",\"points\":[{\"x\":0.5,\"y\":0},{\"x\":0.1,\"y\":1}]}", untouched)); // x goes back
+    CHECK (! parseLfoShapeFile ("{\"format\":\"synthyboy-lfo-shape\",\"points\":[{\"x\":0,\"y\":0},{\"x\":1,\"y\":1}]", untouched));    // not closed
+    CHECK (untouched.points.empty());
+}
