@@ -1,7 +1,7 @@
 {
   "version": 1,
   "sizes": {
-    "list.container": "panel",
+    "list.container": "popup",
     "choice_list_popup.drawer": [0, 110, 426, 690],
     "choice_list_popup.row_y": 112,
     "choice_list_popup.row_height": 62,

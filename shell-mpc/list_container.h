@@ -87,7 +87,7 @@ public:
 
 inline std::atomic<Kind>& chosen() noexcept
 {
-    static std::atomic<Kind> kind { Kind::panel };   // the committed default token; a host test that never loads a theme runs the panel
+    static std::atomic<Kind> kind { Kind::popup };   // the committed default token; a host test that never loads a theme runs the popup
     return kind;
 }
 

@@ -25,7 +25,7 @@ def skin_text(skin):
 
 
 def generate(container):
-    """The skin of one container, generated once per container for the whole file (the repository's skin/ is panel and never touched)."""
+    """The skin of one container, generated once per container for the whole file (the repository skin/ is the popup one and is never touched)."""
     if container not in _GENERATED:
         tmp = tempfile.TemporaryDirectory()
         skin = Path(tmp.name) / "skin"
@@ -37,13 +37,13 @@ def generate(container):
 
 
 class TestListContainer(unittest.TestCase):
-    def test_the_committed_token_is_panel_and_the_repo_skin_is_the_panel_skin(self):
+    def test_the_committed_token_is_popup_and_the_repo_skin_is_the_popup_skin(self):
         sizes = json.loads((ROOT / "components/sizes.json").read_text(encoding="utf-8"))
-        self.assertEqual(sizes["sizes"]["list.container"], "panel")
+        self.assertEqual(sizes["sizes"]["list.container"], "popup")
         text = skin_text(ROOT / "skin")
-        for key in PANEL_ONLY:
-            self.assertIn(key, text)
         for key in POPUP_ONLY:
+            self.assertIn(key, text)
+        for key in PANEL_ONLY:
             self.assertNotIn(key, text)
 
     def test_each_container_skin_holds_its_own_elements_and_none_of_the_other(self):

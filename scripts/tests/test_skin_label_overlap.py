@@ -15,6 +15,13 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import validate_synthyboy_skin as validator  # noqa: E402
 sys.path.insert(0, str(ROOT))
 from components.native.host_params import host_params  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from test_list_container import generate  # noqa: E402
+
+
+def panel_skin():
+    """The skin of the panel list container (the repository skin is the popup one): the panel tests read it."""
+    return generate("panel")
 
 CHOICE_OPEN = host_params.parameter("kChoiceListOpen")   # "Choice List Open": the open flag of the list panel
 CHOICE_OPEN_KEY = CHOICE_OPEN
@@ -202,7 +209,7 @@ class TestSkinLabelOverlap(unittest.TestCase):
         from PIL import Image
 
         findings = validator.Findings()
-        page = validator.load_skin_tui(ROOT / "skin" / "TUI.json", findings)
+        page = validator.load_skin_tui(panel_skin() / "TUI.json", findings)
         self.assertEqual(findings.errors, [])
         pd = page["pageData"]
         defs = {d["key"]: d["value"] for d in pd["componentDefinitions"]["localComponentDefinitions"]}
@@ -301,7 +308,7 @@ class TestSkinLabelOverlap(unittest.TestCase):
     def test_there_is_one_list_panel(self):
         # ONE panel for every list: `nativeListPanel`, the LAST component of every tab, gated on kChoiceListOpen; no host popup, no per-title copy, no opener variant.
         findings = validator.Findings()
-        page = validator.load_skin_tui(ROOT / "skin" / "TUI.json", findings)
+        page = validator.load_skin_tui(panel_skin() / "TUI.json", findings)
         self.assertEqual(findings.errors, [])
         defs = {d["key"]: d["value"] for d in page["pageData"]["componentDefinitions"]["localComponentDefinitions"]}
         self.assertNotIn("nativeListOverlay", defs)
@@ -325,7 +332,7 @@ class TestSkinLabelOverlap(unittest.TestCase):
     def _panel_findings(self, mutate):
         """The validator's panel rules on a copy of the real skin page after `mutate(page_data)`."""
         findings = validator.Findings()
-        page = validator.load_skin_tui(ROOT / "skin" / "TUI.json", findings)
+        page = validator.load_skin_tui(panel_skin() / "TUI.json", findings)
         self.assertEqual(findings.errors, [])
         mutate(page["pageData"])
         findings = validator.Findings()

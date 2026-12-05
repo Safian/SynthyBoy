@@ -10,10 +10,17 @@
      "actions": [
       {
        "version": 1,
+       "onAction": "Mouse Down",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay"
+      },
+      {
+       "version": 1,
        "onAction": "Enter Pressed",
-       "handler": "Toggle Switch",
-       "handleName": "ListOpen",
-       "additionalData": ""
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay"
       }
      ],
      "backgroundData": {
@@ -171,10 +178,17 @@
      "actions": [
       {
        "version": 1,
+       "onAction": "Mouse Down",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay"
+      },
+      {
+       "version": 1,
        "onAction": "Enter Pressed",
-       "handler": "Toggle Switch",
-       "handleName": "ListOpen",
-       "additionalData": ""
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay"
       }
      ],
      "backgroundData": {
@@ -332,10 +346,17 @@
      "actions": [
       {
        "version": 1,
+       "onAction": "Mouse Down",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay"
+      },
+      {
+       "version": 1,
        "onAction": "Enter Pressed",
-       "handler": "Toggle Switch",
-       "handleName": "ListOpen",
-       "additionalData": ""
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay"
       }
      ],
      "backgroundData": {
@@ -659,10 +680,17 @@
      "actions": [
       {
        "version": 1,
+       "onAction": "Mouse Down",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay"
+      },
+      {
+       "version": 1,
        "onAction": "Enter Pressed",
-       "handler": "Toggle Switch",
-       "handleName": "ListOpen",
-       "additionalData": ""
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay"
       }
      ],
      "backgroundData": {
@@ -1371,10 +1399,17 @@
      "actions": [
       {
        "version": 1,
+       "onAction": "Mouse Down",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay"
+      },
+      {
+       "version": 1,
        "onAction": "Enter Pressed",
-       "handler": "Toggle Switch",
-       "handleName": "ListOpen",
-       "additionalData": ""
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay"
       }
      ],
      "backgroundData": {

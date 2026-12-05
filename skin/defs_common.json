@@ -4791,6 +4791,20 @@
        "handler": "Toggle Switch",
        "handleName": "Data",
        "additionalData": ""
+      },
+      {
+       "version": 1,
+       "onAction": "Mouse Down",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay"
+      },
+      {
+       "version": 1,
+       "onAction": "Enter Pressed",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay"
       }
      ],
      "backgroundData": {
@@ -4853,7 +4867,22 @@
     "key": "nativeListTrigger",
     "value": {
      "version": 2,
-     "actions": [],
+     "actions": [
+      {
+       "version": 1,
+       "onAction": "Mouse Down",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay"
+      },
+      {
+       "version": 1,
+       "onAction": "Enter Pressed",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay"
+      }
+     ],
      "backgroundData": {
       "version": 1,
       "focussed": {
@@ -5008,10 +5037,17 @@
      "actions": [
       {
        "version": 1,
+       "onAction": "Mouse Down",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay"
+      },
+      {
+       "version": 1,
        "onAction": "Enter Pressed",
-       "handler": "Toggle Switch",
-       "handleName": "ListOpen",
-       "additionalData": ""
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay"
       }
      ],
      "backgroundData": {
@@ -5450,7 +5486,7 @@
     }
    },
    {
-    "key": "nativeListRow_426x50",
+    "key": "nativeListRow_426x62",
     "value": {
      "version": 2,
      "actions": [
@@ -5502,7 +5538,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "WhenFocussed",
         "boundsType": "Absolute",
-        "bounds": "0 0 426 50"
+        "bounds": "0 0 426 62"
        }
       },
       {
@@ -5519,7 +5555,7 @@
            "version": 1,
            "name": "Titillium Web",
            "style": "Regular",
-           "height": 36.0
+           "height": 44.0
           },
           "colour": "ffeef1ff",
           "justification": "left verticallyCentred",
@@ -5539,7 +5575,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "24 0 344 50",
+        "bounds": "24 0 344 62",
         "additionalInvalidatingHandles": [
          "NotCurrent"
         ]
@@ -5559,7 +5595,7 @@
            "version": 1,
            "name": "Titillium Web",
            "style": "SemiBold",
-           "height": 36.0
+           "height": 44.0
           },
           "colour": "ffeef1ff",
           "justification": "left verticallyCentred",
@@ -5579,7 +5615,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "24 0 344 50",
+        "bounds": "24 0 344 62",
         "additionalInvalidatingHandles": [
          "Current"
         ]
@@ -5608,7 +5644,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "370 5 40 40",
+        "bounds": "370 11 40 40",
         "additionalInvalidatingHandles": [
          "Arrow"
         ]
@@ -5640,14 +5676,14 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 0 426 50"
+        "bounds": "0 0 426 62"
        }
       }
      ]
     }
    },
    {
-    "key": "nativeListPager_prev_213x56",
+    "key": "nativeListPager_prev_213x62",
     "value": {
      "version": 2,
      "actions": [
@@ -5699,7 +5735,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "WhenFocussed",
         "boundsType": "Absolute",
-        "bounds": "0 0 213 56"
+        "bounds": "0 0 213 62"
        }
       },
       {
@@ -5725,7 +5761,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "10 8 56 40"
+        "bounds": "10 6 56 40"
        }
       },
       {
@@ -5754,14 +5790,14 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 0 213 56"
+        "bounds": "0 0 213 62"
        }
       }
      ]
     }
    },
    {
-    "key": "nativeListPager_next_213x56",
+    "key": "nativeListPager_next_213x62",
     "value": {
      "version": 2,
      "actions": [
@@ -5813,7 +5849,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "WhenFocussed",
         "boundsType": "Absolute",
-        "bounds": "0 0 213 56"
+        "bounds": "0 0 213 62"
        }
       },
       {
@@ -5839,7 +5875,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "147 8 56 40"
+        "bounds": "147 6 56 40"
        }
       },
       {
@@ -5868,14 +5904,14 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 0 213 56"
+        "bounds": "0 0 213 62"
        }
       }
      ]
     }
    },
    {
-    "key": "nativeListPanel",
+    "key": "nativeListOverlay",
     "value": {
      "version": 2,
      "actions": [],
@@ -5899,16 +5935,21 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "List Close",
-        "type": "Button",
+        "name": "overlay",
+        "type": "MenuOverlay",
         "data": {
-         "version": 2,
-         "onImage": "native_button_hit.png",
-         "offImage": "native_button_hit.png",
-         "buttonId": 1,
-         "numButtonsInGroup": 1,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
+         "version": 1,
+         "actions": [
+          {
+           "version": 1,
+           "onAction": "Focus Lost",
+           "handler": "Focus Lost",
+           "handleName": "Focus Lost",
+           "additionalData": ""
+          }
+         ],
+         "withNumbers": false,
+         "handleName": "Data"
         }
        },
        "handle remapping": {
@@ -5916,13 +5957,13 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1282"
+          "value": "Parameter 1107"
          }
         ]
        },
        "bounds": {
         "version": 1,
-        "acceptsHWFocus": "No",
+        "acceptsHWFocus": "Yes",
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
@@ -5952,7 +5993,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 110 426 628"
+        "bounds": "0 110 426 690"
        }
       },
       {
@@ -5969,7 +6010,7 @@
            "version": 1,
            "name": "Titillium Web",
            "style": "SemiBold",
-           "height": 36.0
+           "height": 44.0
           },
           "colour": "ffeef1ff",
           "justification": "left verticallyCentred",
@@ -5994,7 +6035,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "68 182 342 50",
+        "bounds": "68 110 342 64",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/2/Parameter 1209"
         ]
@@ -6031,7 +6072,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 182 64 50",
+        "bounds": "0 110 64 64",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/2/Parameter 1209"
         ]
@@ -6042,7 +6083,7 @@
        "componentData": {
         "version": 1,
         "name": "Row 1",
-        "type": "nativeListRow_426x50",
+        "type": "nativeListRow_426x62",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -6079,7 +6120,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 182 426 50",
+        "bounds": "0 112 426 62",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/2/Parameter 840"
         ]
@@ -6090,7 +6131,7 @@
        "componentData": {
         "version": 1,
         "name": "Row 2",
-        "type": "nativeListRow_426x50",
+        "type": "nativeListRow_426x62",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -6127,7 +6168,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 232 426 50",
+        "bounds": "0 174 426 62",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/2/Parameter 841"
         ]
@@ -6138,7 +6179,7 @@
        "componentData": {
         "version": 1,
         "name": "Row 3",
-        "type": "nativeListRow_426x50",
+        "type": "nativeListRow_426x62",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -6175,7 +6216,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 282 426 50",
+        "bounds": "0 236 426 62",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/2/Parameter 842"
         ]
@@ -6186,7 +6227,7 @@
        "componentData": {
         "version": 1,
         "name": "Row 4",
-        "type": "nativeListRow_426x50",
+        "type": "nativeListRow_426x62",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -6223,7 +6264,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 332 426 50",
+        "bounds": "0 298 426 62",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/2/Parameter 843"
         ]
@@ -6234,7 +6275,7 @@
        "componentData": {
         "version": 1,
         "name": "Row 5",
-        "type": "nativeListRow_426x50",
+        "type": "nativeListRow_426x62",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -6271,7 +6312,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 382 426 50",
+        "bounds": "0 360 426 62",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/2/Parameter 844"
         ]
@@ -6282,7 +6323,7 @@
        "componentData": {
         "version": 1,
         "name": "Row 6",
-        "type": "nativeListRow_426x50",
+        "type": "nativeListRow_426x62",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -6319,7 +6360,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 432 426 50",
+        "bounds": "0 422 426 62",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/2/Parameter 845"
         ]
@@ -6330,7 +6371,7 @@
        "componentData": {
         "version": 1,
         "name": "Row 7",
-        "type": "nativeListRow_426x50",
+        "type": "nativeListRow_426x62",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -6367,7 +6408,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 482 426 50",
+        "bounds": "0 484 426 62",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/2/Parameter 846"
         ]
@@ -6378,7 +6419,7 @@
        "componentData": {
         "version": 1,
         "name": "Row 8",
-        "type": "nativeListRow_426x50",
+        "type": "nativeListRow_426x62",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -6415,7 +6456,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 532 426 50",
+        "bounds": "0 546 426 62",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/2/Parameter 1246"
         ]
@@ -6426,7 +6467,7 @@
        "componentData": {
         "version": 1,
         "name": "Row 9",
-        "type": "nativeListRow_426x50",
+        "type": "nativeListRow_426x62",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -6463,7 +6504,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 582 426 50",
+        "bounds": "0 608 426 62",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/2/Parameter 1247"
         ]
@@ -6474,7 +6515,7 @@
        "componentData": {
         "version": 1,
         "name": "Row 10",
-        "type": "nativeListRow_426x50",
+        "type": "nativeListRow_426x62",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -6511,7 +6552,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 632 426 50",
+        "bounds": "0 670 426 62",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/2/Parameter 1249"
         ]
@@ -6522,7 +6563,7 @@
        "componentData": {
         "version": 1,
         "name": "PREVIOUS",
-        "type": "nativeListPager_prev_213x56",
+        "type": "nativeListPager_prev_213x62",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -6543,7 +6584,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 682 213 56",
+        "bounds": "0 732 213 62",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/2/Parameter 1210"
         ]
@@ -6554,7 +6595,7 @@
        "componentData": {
         "version": 1,
         "name": "NEXT",
-        "type": "nativeListPager_next_213x56",
+        "type": "nativeListPager_next_213x62",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -6575,78 +6616,10 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "213 682 213 56",
+        "bounds": "213 732 213 62",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/2/Parameter 1211"
         ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "title bar",
-        "type": "Image",
-        "data": {
-         "version": 2,
-         "imageType": "Regular",
-         "colour": "ff0c0f18",
-         "image": ""
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 110 426 72"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "List Title",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 36.0
-          },
-          "colour": "ffeef1ff",
-          "justification": "left verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Value",
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 1283"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "24 110 378 72"
        }
       }
      ]

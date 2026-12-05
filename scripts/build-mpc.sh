@@ -15,7 +15,7 @@
 #   --build-dir DIR  root of the CMake trees on the host; one sub directory per architecture (default: per-checkout temporary MPC tree)
 #   --skins DIR      copy this directory verbatim into Plugin Skins/ in the output folder (default: skin/ of the repository: the skin is edited
 #                    directly there, nothing is generated)
-#   --list-container C  panel or popup: the list container of THIS package only (default: the token list.container of components/sizes.json, committed: panel). The skin is generated
+#   --list-container C  panel or popup: the list container of THIS package only (default: the token list.container of components/sizes.json, committed: popup). The skin is generated
 #                    from components/ into a copy under the package's scratch folder (the repository's skin/ is never touched) and Content/sizes.json carries the same token;
 #                    the validator checks the pair. Through build-k61.sh / build-xl.sh: `-- --list-container popup`. Not combinable with --skins.
 #   --cmake-arg ARG  an extra argument of the CMake configure step of the plugin module, e.g. --cmake-arg -DSYNTHYBOY_MPC_SPECTRUM=ON (repeatable; no

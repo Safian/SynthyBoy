@@ -4,7 +4,7 @@ Facts about how the MPC host treats our skin, each with its evidence. Raw files:
 
 ## Host list (MenuOverlay): the popup container
 
-The popup is one of the two list containers (token `list.container` = `popup`; the other is the in-page panel below, the committed default). The facts below are those of the popup container.
+The popup is one of the two list containers (token `list.container` = `popup`; the committed default; the other is the in-page panel below). The facts below are those of the popup container.
 
 - FACT (Key 61): a left-drawer list opened by a stock selector (`Show Overlay` on `Mouse Down` / `Enter Pressed`): a row tap only moves the host check mark; the tap on the list header applies the choice and closes. A tap outside does not close.
 - FACT: the skin action triggers are only `Mouse Down`, `Double Click`, `Enter Pressed` (SDK `ui-reference.md`); there is no `Mouse Up`, so the order of a choice write and a `Focus Lost` cannot be controlled. A `Mouse Down -> Focus Lost` on the rows closes the list on one tap but the selection is NOT applied.
