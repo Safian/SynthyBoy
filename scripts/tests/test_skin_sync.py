@@ -304,7 +304,7 @@ class TestSkinSync(unittest.TestCase):
             result = run("--skin-dir", str(skin))
             self.assertNotEqual(result.returncode, 0, name)
             self.assertIn(name, result.stdout)
-        for name in ("fx_tile_icons_idle_17f.png", "fx_value_pill_112x36.png", "fx_dropdown_204x44.png"):
+        for name in ("fx_tile_icons_idle_17f.png", "fx_value_pill_112x36.png", "fx_dropdown_176x40.png"):
             skin = Path(self.tmp.name) / name
             shutil.copytree(REPO_ROOT / "skin", skin)
             image = Image.open(skin / name).convert("RGBA")

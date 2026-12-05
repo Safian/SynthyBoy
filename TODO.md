@@ -72,7 +72,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van). Eg
 
 ### FX
 
-- [ ] T-127 Az FX Hyper/Dimension fejlécben a címet az első legördülő levágja "Hyper/Dimens"-re a Key 61-en és az XL-en (képek: `.hw-local/mpc-perf/device-pass-2026-12-05/T-127-hyperdim.png`, `.hw-local/mpc-perf/device-pass-2026-12-05b/xl/T-127-hyperdim.png`); kész, ha a teljes cím látszik vagy a legördülő jobbra tolódik.
+- [ ] T-127 Eszközön megnézni: az FX panel fejlécében minden effektnév (a Hyper/Dimension is) teljesen látszik, és az első legördülő a cím után kezdődik (Key 61 és XL).
   - megjegyzés: 
 
 ### Master / Voice / presetek
