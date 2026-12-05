@@ -1,6 +1,6 @@
 // SynthyBoy - engine tests, effects: the vectors (reverb R1 .. R3, EQ E1 .. E8, compressor C1 / C2, phaser P1 / P2, the SVF styles),
-// the effect instance pool, the latency compensation across the buses, Convolve. The vectors and their tolerances are those of the effect specification,
-// docs/engine-spec/06-effects.md at commit db0a6e52a^ (section numbers in the comments); where this engine differs from a vector the deviation is a measurement row (m-141, m-142).
+// the effect instance pool, the latency compensation across the buses, Convolve. The vectors and their tolerances are those of the effect specification
+// (its section numbers stand in the comments; each tolerance is written at its check); where this engine differs from a vector the deviation is a measurement row (m-141, m-142).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include <algorithm>
