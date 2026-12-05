@@ -847,7 +847,10 @@ bool OwnEngine::storeParamAt (int i, float plain) noexcept
                 }
                 else
                 {
-                    ensureVoiceResourcesSync (want);
+                    // no worker (offline, tests): the same hand-over as the live run, built on this thread and adopted by the audio thread at the start of its next block.
+                    // The voices' buffers are only ever written by the audio thread (adoption, clearState) or before the audio runs (prepare).
+                    voiceResWantMask.fetch_or (want, std::memory_order_release);
+                    serviceVoiceResourceRequests();
                 }
             }
         }
