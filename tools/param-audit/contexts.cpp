@@ -437,6 +437,15 @@ static std::vector<Context> contextsForBase (const ParamInfo& info)
         return out;
     }
 
+    // reverb.force_enable acts only where the FX budget of the low tier (auditTier) bypasses the reverb: three Choruses of the pool before it use the budget up (the setup of
+    // reverb_force_enable_exempts_the_reverb_from_the_low_tier_budget). It sits before the effect groups: the group branch below owns every other "reverb." key and returns.
+    if (k == "reverb.force_enable")
+    {
+        add ("budget-low-tier", { { "fxi01.type", 1.0f }, { "fxi01.on", 1.0f }, { "fxi01.order", 100.0f }, { "fxi02.type", 1.0f }, { "fxi02.on", 1.0f }, { "fxi02.order", 110.0f },
+                                  { "fxi03.type", 1.0f }, { "fxi03.on", 1.0f }, { "fxi03.order", 120.0f }, { "reverb.on", 1.0f }, { "reverb.mix", 100.0f }, { "reverb.decay", 3000.0f } }, "long");
+        return out;
+    }
+
     // ---- effects ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
     {
         static const char* const fxGroups[] = { "chorus", "compressor", "delay", "distortion", "eq", "flanger", "phaser", "reverb", "hyperdim", "utility", "bode", "convolve", "splitter_lh", "splitter_lmh", "splitter_ms" };
@@ -499,11 +508,6 @@ static std::vector<Context> contextsForBase (const ParamInfo& info)
                 add (G + "+loud", cat (on, { { "master.volume", 0.0f }, { "osc1.level", 100.0f } }), script);
                 return out;
             }
-    }
-    if (k == "reverb.force_enable") // acts only where the FX budget of the low tier bypasses the reverb (auditTier): the modules before the reverb in the chain use the budget up
-    {
-        add ("budget-low-tier", { { "chorus.on", 1.0f }, { "compressor.on", 1.0f }, { "delay.on", 1.0f }, { "distortion.on", 1.0f }, { "eq.on", 1.0f }, { "fxfilter.on", 1.0f }, { "flanger.on", 1.0f }, { "phaser.on", 1.0f }, { "reverb.on", 1.0f }, { "reverb.mix", 60.0f } }, "chord8");
-        return out;
     }
     if (starts (k, "fx.order."))
     {
