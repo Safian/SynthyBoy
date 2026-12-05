@@ -1,4 +1,4 @@
-// SynthyBoy - own engine tests: the anti-aliasing A/B switch (archived-doc task A0). Test and benchmark hook only.
+// SynthyBoy - own engine tests: the anti-aliasing A/B switch. Test and benchmark hook only.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include <cstdint>

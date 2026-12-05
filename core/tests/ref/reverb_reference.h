@@ -1,4 +1,4 @@
-// SynthyBoy - core tests: the FROZEN REFERENCE of the reverb (archived-doc task T04): a copy of core/engine-own/fx/fx_reverb.h taken after the delay arena (memory-footprint T3)
+// SynthyBoy - core tests: the FROZEN REFERENCE of the reverb: a copy of core/engine-own/fx/fx_reverb.h taken after the delay arena (memory-footprint T3)
 // and before the optimisation tasks R1 .. R6. Test only; never edit it (test_fxopt_reverb_ref.cpp pins its output). Namespace synthyboy::own::ref.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later

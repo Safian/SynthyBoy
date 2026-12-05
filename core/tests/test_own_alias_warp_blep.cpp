@@ -1,4 +1,4 @@
-// SynthyBoy - own engine tests: PolyBLEP at the master wrap for discontinuous phase warps (archived-doc task O3).
+// SynthyBoy - own engine tests: PolyBLEP at the master wrap for discontinuous phase warps.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include <algorithm>

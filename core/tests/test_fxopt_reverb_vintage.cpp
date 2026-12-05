@@ -1,4 +1,4 @@
-// SynthyBoy - own engine tests: the per-chunk hoist of the vintage reverb (type 3) (archived-doc task R1). The output must not change by a bit; the cost per sample must fall.
+// SynthyBoy - own engine tests: the per-chunk hoist of the vintage reverb (type 3). The output must not change by a bit; the cost per sample must fall.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include <cstdio>

@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Native on-screen touch keyboard for Macro rename and LFO shape naming.
 
-Follows the design verified in archived-doc
+Follows the design verified
 - One modal component ("native keyboard overlay"), instanced full tab (1280 x 628) on the Macros, LFO, RND and Play tabs and shown by the instance bounds while TextEdit Context is in range.
 - 4 key rows in standard QWERTY layout.
 - Keys 40 px high with 8 px gaps, composed from shared Button recipe (components.native.button).

@@ -1,4 +1,4 @@
-// SynthyBoy - core: the anti-aliasing A/B switch (archived-doc section 4.0).
+// SynthyBoy - core: the anti-aliasing A/B switch.
 // Test and benchmark hook only: production never sets it. Every anti-aliasing change is guarded by one bit; with its bit set the code runs the legacy path bit for bit.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later

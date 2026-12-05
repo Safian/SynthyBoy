@@ -57,7 +57,7 @@ struct MasterIdx
         curveVelLegato, curveNoteLegato, voicePhaseLegato, tuningMtsNoteOnOnly;
 };
 
-/** The per voice panel (archived-doc 4.30). */
+/** The per voice panel. */
 struct VoiceCtlIdx
 {
     int length;

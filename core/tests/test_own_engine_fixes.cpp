@@ -524,7 +524,7 @@ TEST (own_warp_spread_and_warp2_spread_affect_unison_voices)
 
 TEST (own_osc_phase_legato_poly_context_osc1_and_osc3)
 {
-    // Phase Legato (docs/engine-spec/02-oscillator.md, archived-doc A86):
+    // Phase Legato (docs/engine-spec/02-oscillator.md):
     // When a note starts while a previous note is still held (polyphonic overlap),
     // the new note takes the held note's running oscillator phases when phase_legato == 1.
     // When master.legato == 1 (monophonic glide), the engine glides the existing voice

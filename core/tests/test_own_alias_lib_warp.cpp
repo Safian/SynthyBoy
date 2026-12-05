@@ -1,4 +1,4 @@
-// SynthyBoy - own engine tests: ADAA in the library oscillators at host rate (archived-doc task L1).
+// SynthyBoy - own engine tests: ADAA in the library oscillators at host rate.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include <algorithm>

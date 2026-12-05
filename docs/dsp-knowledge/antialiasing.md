@@ -1,6 +1,6 @@
 # Anti-aliasing
 
-Plan: archived-doc (owner decisions D1-D5, 2026-11-21).
+Owner decisions D1-D5, 2026-11-21.
 
 ## Facts
 

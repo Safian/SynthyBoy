@@ -1,4 +1,4 @@
-// SynthyBoy - tests of the Vital preset importer (archived-doc Annex C).
+// SynthyBoy - tests of the Vital preset importer.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
@@ -1853,7 +1853,7 @@ TEST (vi_smooth_interpolation_is_imported)
 
 // The built-in shortcut (a single frame equal to a built-in single cycle is not stored) and its limit: a table is only "the built-in" when the
 // WAVEFORM is the same. Vital's own `Init` (a falling saw with its jump at mid cycle, the opposite polarity of our rising Saw) and a phase shifted
-// `Sine` are different waveforms: a built-in table has no phase / polarity to offer, so they are stored (archived-doc 6).
+// `Sine` are different waveforms: a built-in table has no phase / polarity to offer, so they are stored.
 TEST (vi_single_cycle_shortcut_needs_the_same_waveform)
 {
     using namespace sbfx;

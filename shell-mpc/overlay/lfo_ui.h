@@ -1682,7 +1682,7 @@ private:
         }
         editor_.sync();
     }
-    /** The loop modes (3, 4, 5) read the PHASE as the loop position (archived-doc): after a change that moved the loop point the PHASE follows it when it was bound to it; `force`: it takes the loop point of the model. */
+    /** The loop modes (3, 4, 5) read the PHASE as the loop position: after a change that moved the loop point the PHASE follows it when it was bound to it; `force`: it takes the loop point of the model. */
     void alignPhase (IInstanceView& v, bool force)
     {
         const ui::lfo::ShapeModel& m = editor_.model;

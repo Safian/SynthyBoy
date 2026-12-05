@@ -1,4 +1,4 @@
-// SynthyBoy - own engine tests: PolyBLAMP at slope discontinuities and kind-1 wraps (archived-doc task O4).
+// SynthyBoy - own engine tests: PolyBLAMP at slope discontinuities and kind-1 wraps.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include <algorithm>

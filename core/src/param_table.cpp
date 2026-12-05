@@ -19,7 +19,7 @@ namespace
 // ---------------------------------------------------------------------------------------------------------------------
 constexpr const char* const kOffOn[] = { "Off", "On" };
 
-// choice lists that grew in version 3 only ever get entries appended (archived-doc R3, section 3)
+// choice lists that grew in version 3 only ever get entries appended (section 3)
 constexpr const char* const kWavetables[kNumWavetableChoices] = {
     "Sine", "Saw", "Square", "Triangle", "Pulse 25%", "Saw to Square", "Sine to Saw", "Harmonic Series", "Odd Harmonics",
     "Formant Sweep", "FM Sweep", "PWM Sweep", "Bell Partials", "Preset table", "Saw Down", "Sub" // "Saw Down": GROUPB WP-18; "Sub": Osc 4 prototype comparison table
@@ -356,7 +356,7 @@ constexpr ParamInfo modDestination (const char* key, const char* name, const cha
     SB_PCT_RANGE ("voicectl.s" #N ".mod2", "Voice Control Step " #N " Mod 2", "Voice Control / Step " #N, -100.0f, 100.0f, 0.0f, kAuto)
 
 // ---------------------------------------------------------------------------------------------------------------------
-// repeated groups of the keys appended in state version 3 (archived-doc, blocks B01 .. B12)
+// repeated groups of the keys appended in state version 3 (blocks B01 .. B12)
 // ---------------------------------------------------------------------------------------------------------------------
 #define SB_LFO_EXTRA(N)                                                                                                                          \
     onOff ("lfo" #N ".mono", "LFO " #N " Mono", "LFO " #N, false),                                                                               \
@@ -706,7 +706,7 @@ constexpr ParamInfo kRaw[] = {
     cont ("reverb.chorus_rate", "Reverb Chorus Rate", "FX / Reverb", 0.01f, 8.0f, 0.25f, Unit::Hz, kMod, 2, 0.3f),
 
     // =================================================================================================================
-    // Appended in state version 3 (archived-doc, rule R2): everything below sits at the END of the table, in
+    // Appended in state version 3 (rule R2): everything below sits at the END of the table, in
     // the block order B01 .. B12, so the positions, ids and modulation destination numbers above never change.
     // =================================================================================================================
 

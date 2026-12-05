@@ -1,4 +1,4 @@
-// SynthyBoy - core/fx-extra-b tests: the frozen reference of Convolve (archived-doc task T05).
+// SynthyBoy - core/fx-extra-b tests: the frozen reference of Convolve.
 // conv_reference_matches_live_at_pin proves, while nothing has changed yet, that the copy equals the live Convolve bit for bit (gate V0 then pins the checksums into kGolden and deletes this case).
 // conv_reference_is_original asserts the checksums against kGolden for ever after (while kGolden is empty it prints UNPINNED and passes).
 // Copyright (C) 2026 Safian Szabolcs

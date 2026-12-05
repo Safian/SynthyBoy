@@ -246,7 +246,7 @@ per chunk hoist R1) of at most 0.85; its comment gives a model of 0.65 ARM / 0.7
 - `measured:` CPU time with the test's own method (alternating, best of 12 pairs, thread CPU time), four runs of the live code before the all-pass change 0.877, 0.894, 0.880, 0.858, after it 0.860, 0.872, 0.856, 0.854
   (the VM is shared with other sessions; the earlier TODO range was 0.83 to 0.88). The time ratio is above the instruction ratio. HYPOTHESIS: the removed work is the high IPC part (libm, divisions), the
   rest is load / dependency bound; not measured (no PMU on the VM).
-- The 0.72 is the cycle weight model of archived-doc (x86: libm 25, division 11, `readCubic` 18 cycles; ARM libm 60), a HYPOTHESIS that was never measured on x86. It counts 2,938 cycles per
+- The 0.72 is the cycle weight model (x86: libm 25, division 11, `readCubic` 18 cycles; ARM libm 60), a HYPOTHESIS that was never measured on x86. It counts 2,938 cycles per
   sample for the reference where 5,148 instructions run, so it undercounts the shared part (the reads and the sines) and the removed share is 18 % of the instructions, not 28 %. The ARM figure (0.65) is
   not checked here.
 - One bit identical change was made in `fx_reverb.h`: the input all-pass and the four all-passes in the row read at fixed delays, so the whole and the fractional part of the position are made once per call

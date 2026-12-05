@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // Property tests per component type (the definitions are our own, see the SPEC-GAP comments); the golden references of
-// archived-doc Annex C.2 are not available yet.
+// the design are not available yet.
 
 #include <cmath>
 #include <cstdint>

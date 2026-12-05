@@ -1,4 +1,4 @@
-// SynthyBoy - own engine: first-order ADAA kernels of the other sample-domain oscillator warps (Diode 2, Stomp, Soft Sat, Sine Fold, Sine Shaper) (archived-doc
+// SynthyBoy - own engine: first-order ADAA kernels of the other sample-domain oscillator warps (Diode 2, Stomp, Soft Sat, Sine Fold, Sine Shaper)
 // section 3.5). These laws have no cheaper form in fastmath and the laws themselves already use the library functions, so the kernels use them as well.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later

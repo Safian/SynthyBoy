@@ -1,4 +1,4 @@
-// SynthyBoy - own engine tests: the warp helpers of the anti-aliasing (archived-doc task O1): the sample-domain class, the discontinuity events of the phase
+// SynthyBoy - own engine tests: the warp helpers of the anti-aliasing: the sample-domain class, the discontinuity events of the phase
 // maps and the band limit factor.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later

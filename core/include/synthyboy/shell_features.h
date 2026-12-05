@@ -1,4 +1,4 @@
-// SynthyBoy - core: shell-side features that are not parameters (archived-doc): MIDI learn (G07), module / parameter
+// SynthyBoy - core: shell-side features that are not parameters: MIDI learn (G07), module / parameter
 // locks (G08) and the user default patch "Save as Default" (G02). No engine, no new parameter keys: the shell
 // owns one MidiCcMap and one lock list, store them in the additive `shell` section of the host state and call the helpers below.
 // Copyright (C) 2026 Safian Szabolcs

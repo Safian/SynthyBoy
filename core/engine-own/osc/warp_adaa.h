@@ -1,4 +1,4 @@
-// SynthyBoy - own engine: the dispatcher of the ADAA kernels of the sample-domain oscillator warps (archived-doc task O2).
+// SynthyBoy - own engine: the dispatcher of the ADAA kernels of the sample-domain oscillator warps.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once

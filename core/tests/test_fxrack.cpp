@@ -1,4 +1,4 @@
-// SynthyBoy - core tests: the rack lists of the effect chain and their edits (fx_rack.h; archived-doc section 2.8).
+// SynthyBoy - core tests: the rack lists of the effect chain and their edits (fx_rack.h).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 

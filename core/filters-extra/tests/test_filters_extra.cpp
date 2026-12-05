@@ -1128,7 +1128,7 @@ TEST (extra_ladder_cutoff_t5_96khz)
 }
 
 // =============================================================================
-// Diode ladder probe (archived-doc, task Z1): records what the
+// Diode ladder probe (task Z1): records what the
 // serum DiodeLadder (AcidLadder) does BEFORE its change. Prints only; no
 // numeric assertion, so it passes on both sides of the change.
 // =============================================================================
@@ -1293,7 +1293,7 @@ TEST (extra_diode_probe_before_change)
 }
 
 // =============================================================================
-// Diode ladder tests (archived-doc, task A1): the zero-delay
+// Diode ladder tests (task A1): the zero-delay
 // feedback, the lifted 0.95 clamp and the cached coefficients of DiodeLadder.
 // =============================================================================
 

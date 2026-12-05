@@ -1,4 +1,4 @@
-// SynthyBoy - own engine tests: first-order ADAA of the distortion types 1 (Hard Clip) and 11 (Rectify) (archived-doc task E1).
+// SynthyBoy - own engine tests: first-order ADAA of the distortion types 1 (Hard Clip) and 11 (Rectify).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include <cmath>

@@ -1,4 +1,4 @@
-// SynthyBoy - core/fx-extra-b: the partition plan of the non-uniform convolution (archived-doc sections 3.4.1, 3.4.2 and 3.4.5). A pure function of the impulse length: how many
+// SynthyBoy - core/fx-extra-b: the partition plan of the non-uniform convolution. A pure function of the impulse length: how many
 // partitions each of the three frequency domain stages holds, and the memory and the cost that follow. Header only, no state.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later

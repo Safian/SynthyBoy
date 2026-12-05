@@ -1,4 +1,4 @@
-# SynthyBoy - the GPU helper process of the MPC overlay (docs/MPC.md "Overlay (experimental)" (as of ef9bcb8d0), "GPU drawing in a helper process"). Cross build for the device only: it needs Linux
+# SynthyBoy - the GPU helper process of the MPC overlay. Cross build for the device only: it needs Linux
 # DRM headers and dlopen; the EGL / GBM / GLES2 libraries are NOT linked: gl_api.h opens the firmware's own libraries at run time (the build image has none, and the repository
 # carries no device binary). Output: synthyboy-overlay-gpu (stripped copy: synthyboy-overlay-gpu.stripped).
 add_executable(synthyboy_overlay_gpu main.cpp)

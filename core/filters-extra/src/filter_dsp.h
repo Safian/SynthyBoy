@@ -234,7 +234,7 @@ struct Ladder4Pole
 
 /** TB-303 diode ladder model with highpass in resonance feedback. The feedback is delay-free: with the four (uncoupled) stage states fixed the output is linear in the
     loop input u, so the loop u = sc (D - k sc (hp (y4 (u)))) is solved in the same sample: a linear solve for the start and one Newton step on the exact scalar equation
-    (archived-doc, 3.3). The coefficients are cached on (g, res, sampleRate). */
+    (3.3). The coefficients are cached on (g, res, sampleRate). */
 struct DiodeLadder
 {
     float s[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
@@ -304,7 +304,7 @@ struct DiodeLadder
             const float f = u0 - sc2;
             const float fd = 1.0f + d2 * k * d1 * c;
             u = u0 - f / fd;
-            // a second Newton step (archived-doc, risks: "the Newton step is not accurate enough on the real signal"): one more pair of softClip evaluations
+            // a second Newton step (risks: "the Newton step is not accurate enough on the real signal"): one more pair of softClip evaluations
             // and one division; near the Nyquist (g up to 31.8) the first step leaves 3e-3 of relative error, two steps bring it below 1e-3
             const float sc1b = softClipAndSlope (p + c * u, d1);
             const float sc2b = softClipAndSlope (D - k * sc1b, d2);

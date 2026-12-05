@@ -3,7 +3,7 @@
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// The health state machine (docs/MPC.md "Overlay (experimental)" (as of ef9bcb8d0), "GPU drawing in a helper process"):
+// The health state machine:
 //   Idle      no helper (not wanted yet, or switched off by the file)
 //   Starting  spawned, waiting for its `ready` (time-out: kStartTimeoutMs)
 //   Running   acknowledged; pictures go to it

@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// archived-doc describes the container; everything here is bounded, allocation-checked and never throws.
+// The container is described in serum_container.cpp; everything here is bounded, allocation-checked and never throws.
 #pragma once
 
 #include <cstddef>

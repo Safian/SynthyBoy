@@ -1,4 +1,4 @@
-// SynthyBoy - own engine tests: Distortion 2x oversampling latency reporting and kEconomyWarp profile switch (archived-doc task E9).
+// SynthyBoy - own engine tests: Distortion 2x oversampling latency reporting and kEconomyWarp profile switch.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include <algorithm>

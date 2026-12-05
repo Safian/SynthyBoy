@@ -162,7 +162,7 @@ public:
         peakR_ = in.live != nullptr ? in.live->masterPeakR : 0.0f;
         updateHold (lastMs_ > 0.0 ? static_cast<float> (nowMs - lastMs_) * 0.001f : 0.0f);
         lastMs_ = nowMs;
-        {   // the pad pressure layer of the plugin (docs/MPC.md "Pad pressure" (as of ef9bcb8d0)): off by default, the presets carry their own route; PAD % applies only while PAD PRESS is on
+        {   // the pad pressure layer of the plugin: off by default, the presets carry their own route; PAD % applies only while PAD PRESS is on
             bool on = false;
             float percent = 35.0f;
             const bool have = inst.padPressure (on, percent);

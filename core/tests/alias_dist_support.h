@@ -1,4 +1,4 @@
-// SynthyBoy - core tests: shared helpers of the distortion anti-aliasing tests (archived-doc section 4.0 "alias test skeleton").
+// SynthyBoy - core tests: shared helpers of the distortion anti-aliasing tests.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once

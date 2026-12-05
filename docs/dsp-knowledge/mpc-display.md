@@ -20,7 +20,7 @@ The [Key 61 native control arrival study](key61-native-control-arrival.md) track
   still cannot cover a plane above them).
 - **Drawing:** two persistent layer textures, per-cell damage, live ops drawn every picture
   (protocol 8); all live ops of a page must be one contiguous pass after the static cells
-  (`shell-mpc/overlay/gpu/cell_plan.h`). Plan: archived-doc.
+  (`shell-mpc/overlay/gpu/cell_plan.h`).
 
 ## Plane stacking facts (measured read-only 2026-11-21, plugin page open)
 

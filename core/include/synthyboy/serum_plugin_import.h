@@ -1,4 +1,4 @@
-// SynthyBoy - core: Serum 2 import inside the plugin and the command line tool (WP-21, archived-doc 4.26).
+// SynthyBoy - core: Serum 2 import inside the plugin and the command line tool (WP-21).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //

@@ -1,4 +1,4 @@
-// SynthyBoy - core: the racks of the effect chain as lists of modules, and the edits of those lists (archived-doc section 2.8).
+// SynthyBoy - core: the racks of the effect chain as lists of modules, and the edits of those lists.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //

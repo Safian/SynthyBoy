@@ -1494,7 +1494,7 @@ TEST (fx_flanger_delay_cap_and_phaser_denormal_flush)
 }
 
 
-// ---- The delay lines of the six reverb types share one arena (archived-doc, task T3) ----
+// ---- The delay lines of the six reverb types share one arena (task T3) ----
 namespace
 {
 constexpr int kArenaLen = 8192;

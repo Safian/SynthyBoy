@@ -1,4 +1,4 @@
-// SynthyBoy - MPC overlay: the five oscillator instances of the Play page's "Play Osc" selector, in the order of the selector: 1 A, 2 B, 3 C, 4 D, 5 Noise (docs/MPC.md "Play selectors and proxies" (as of ef9bcb8d0)).
+// SynthyBoy - MPC overlay: the five oscillator instances of the Play page's "Play Osc" selector, in the order of the selector: 1 A, 2 B, 3 C, 4 D, 5 Noise.
 // Pure constants and functions, no dependencies, so that the plugin's parameter code (shell-mpc/play_params.h) and the overlay's views use ONE table.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later

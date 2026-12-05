@@ -66,7 +66,7 @@ public:
 
     enum class DrawPass : uint8_t { All, LiveOnly };
 
-    // ---- the geometry of the native header and chain row (tab space + kTabY = screen; archived-doc 2.2: the rectangles the plugin leaves open) -----------------------------------------------
+    // ---- the geometry of the native header and chain row (tab space + kTabY = screen.2: the rectangles the plugin leaves open) -----------------------------------------------
     static constexpr int kHeaderH = 56, kChainY = 64, kChainH = 96;
     static constexpr int kTileX = 12, kTileW = 132, kTileH = 84, kTilePitch = 148, kTileTop = 6, kAddTileW = 72;
     static constexpr int kVisibleTiles = nativeui::fxchain::kVisibleSlots;

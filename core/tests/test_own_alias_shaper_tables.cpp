@@ -1,4 +1,4 @@
-// SynthyBoy - own engine tests: the X-Shaper curve tables of the ContentSet (archived-doc task X1).
+// SynthyBoy - own engine tests: the X-Shaper curve tables of the ContentSet.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include <cmath>

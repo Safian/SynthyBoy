@@ -1,4 +1,4 @@
-// SynthyBoy - own engine tests: X-Shaper transfer curves in Distortion (archived-doc task X2).
+// SynthyBoy - own engine tests: X-Shaper transfer curves in Distortion.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include <algorithm>
