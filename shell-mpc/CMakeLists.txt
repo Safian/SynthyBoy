@@ -58,7 +58,7 @@ target_compile_definitions(synthyboy_mpc PRIVATE
 # ON (default, today's behaviour: the device measurements need the status file): the log exists (every category off until /tmp/synthyboy-log.conf switches it on) and the files are written as before.
 # OFF (the public release: scripts/build-mpc.sh --release): no log code, no log strings, no log thread; no report / probe / error files; the helper's output goes to /dev/null; the status file only while
 # /tmp/synthyboy-overlay-status-on exists. docs/MPC.md "Logging in the plugin".
-option(SYNTHYBOY_MPC_DEV_LOG "MPC shell: developer log and diagnostic files in /tmp (OFF for the public release)" ON)
+option(SYNTHYBOY_MPC_DEV_LOG "MPC shell: developer log and diagnostic files in /tmp (OFF for the public release)" OFF)
 if(SYNTHYBOY_MPC_DEV_LOG)
     target_compile_definitions(synthyboy_mpc PRIVATE MPCKIT_DEV_LOG=1 SYNTHYBOY_MPC_WRITE_FILES=1)
 else()
