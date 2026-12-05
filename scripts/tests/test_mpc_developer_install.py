@@ -3,6 +3,9 @@
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
+import gzip
+import importlib.util
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -11,6 +14,9 @@ import tempfile
 import unittest
 
 SCRIPTS = Path(__file__).resolve().parents[1]
+_spec = importlib.util.spec_from_file_location("mpc_project_qlinks", SCRIPTS / "mpc-project-qlinks.py")
+project_qlinks = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(project_qlinks)
 SSH_STUB = r"""
 import os
 from pathlib import Path
@@ -26,6 +32,10 @@ routes = {
     "root@192.0.2.126": ("/nvme/VST2 Plugins", "/var/volatile/tmp/filmstrips", "xl"),
 }
 plugin_root, cache, device = routes[host]
+if not command.startswith("plugin_root="):   # scripts/device-test-project.sh: the device's projects live under /nvme (mapped into the fixture)
+    mapped = str(root / device / "nvme")
+    command = command.replace(mapped, "/nvme").replace("/nvme", mapped)   # the folder a first call printed is already mapped
+    sys.exit(subprocess.run(["/bin/sh", "-c", command], stdin=sys.stdin).returncode)
 assert command.startswith(f"plugin_root='{plugin_root}'; filmstrips='{cache}'; ")
 command = command.replace(plugin_root, str(root / device / "VST2 Plugins"))
 command = command.replace(cache, str(root / device / "filmstrips"))
@@ -83,7 +93,7 @@ class TestMpcDeveloperInstall(unittest.TestCase):
     def make_package(self, arch=None):
         files = {
             "Plugin Skins/corrupt_probe.bin": b"tile",   # (not a .png: the validator fails on a picture nothing names) the 4 bytes that CORRUPT_SKIN flips in the archive (the other skin files are the committed skin/)
-            "plugin.json": b'{"manufacturer":"Safian","name":"SynthyBoy","uid":"SfSB"}',
+            "plugin.json": (SCRIPTS.parent / "mpc-package" / "plugin.json").read_bytes(),   # the committed manifest: the package validator checks its format, kind and binary paths
             "version.xml": b"<version><uiversion>0.1.0.0</uiversion></version>",
         }
         if arch:
@@ -162,6 +172,42 @@ class TestMpcDeveloperInstall(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assert_files(target, {**files, **installed})
         self.assertEqual(self.events(), ["stop", "start"])
+
+    def device_project(self, device, parameter_shift):
+        """Put Sbtest.xpj on the fixture device: one track whose stored Q-Link map is the package skin's map, shifted by `parameter_shift` parameters."""
+        qlinks = json.loads((self.package / "Plugin Skins/Q-Links.json").read_text(encoding="utf-8"))
+        mapping = [{"parameterIndex": f"{t - 1} {s - 1} {q - 1}", "automationIndex": number + parameter_shift, "value": 0.5, "name": "p"}
+                   for (t, s, q), number in sorted(project_qlinks.skin_map(qlinks).items())]
+        document = {"data": {"tracks": [{"program": {"name": "Plugin 001", "customisable": {"mapping": mapping}}}]}}
+        path = self.root / device / "nvme/MPC Documents/Projects/Sbtest.xpj"
+        path.parent.mkdir(parents=True)
+        path.write_bytes(gzip.compress(b"ACVS\n3.10.1.12\nSerialisableProjectData\njson\nLinux\n" + json.dumps(document).encode()))
+        return path
+
+    def test_stale_test_project_is_reset_before_the_install(self):
+        self.make_package("arm32")
+        project = self.device_project("key61", parameter_shift=1)
+        result = self.run_installer("k61")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Sbtest.xpj reset", result.stdout, result.stderr)
+        self.assertEqual(project_qlinks.track_maps(project_qlinks.load_project(project)), [])
+        self.assertIn("installed; app started", result.stdout)
+
+    def test_fresh_test_project_is_left_untouched(self):
+        self.make_package("arm64")
+        project = self.device_project("xl", parameter_shift=0)
+        before = project.read_bytes()
+        result = self.run_installer("xl", "noreopen")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("agrees with the skin's Q-Link map", result.stdout)
+        self.assertEqual(project.read_bytes(), before)
+
+    def test_missing_test_project_is_a_note_and_the_install_continues(self):
+        self.make_package("arm32")
+        result = self.run_installer("k61")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("test project not reset", result.stderr)
+        self.assertIn("installed; app started", result.stdout)
 
     def test_wrong_architecture_fails_before_ssh(self):
         self.make_package("arm64")
