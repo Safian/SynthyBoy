@@ -63,22 +63,26 @@ const char* kValid = "{\"format\":\"synthyboy-state\",\"version\":6,\"params\":{
 
 TEST (state_save_format_is_exact_and_deterministic)
 {
+    // the defaults are the empty difference
     const auto v = ParamValues::defaults();
     const auto s = saveState (v);
-    const std::string head = "{\"format\":\"synthyboy-state\",\"version\":" + std::to_string (kStateVersion) + ",\"params\":{\"master.volume\":-12,\"master.polyphony\":16,";
-    CHECK (s.compare (0, head.size(), head) == 0);
-    CHECK (s.size() > 10 * 1024 && s.size() < 64 * 1024); // about 20 KiB for the whole table, far below kMaxStateBytes
-    std::printf ("    default state: %zu bytes, %zu parameters\n", s.size(), paramCount());
-    CHECK (s.compare (s.size() - 2, 2, "}}") == 0);
+    CHECK (s == "{\"format\":\"synthyboy-state\",\"version\":" + std::to_string (kStateVersion) + ",\"params\":{}}");
     CHECK (saveState (v) == s);
-    CHECK (s.find (' ') == std::string::npos && s.find ('\n') == std::string::npos);
 
-    // the parameters are listed in table order
+    // every parameter that is not at its default is written, in table order, as "%.9g", nothing else
+    sbtest::Rng rng (7);
+    const auto r = randomValues (rng);
+    const auto t = saveState (r);
+    CHECK (t.find (' ') == std::string::npos && t.find ('\n') == std::string::npos);
     size_t pos = 0;
+    size_t written = 0;
     for (size_t i = 0; i < paramCount(); ++i)
     {
         const std::string needle = std::string ("\"") + paramTable()[i].key + "\":";
-        const size_t at = s.find (needle, pos);
+        const size_t at = t.find (needle, pos);
+        if (r.plain[i] == paramTable()[i].def)
+            continue; // a default has no key (the count below)
+        ++written;
         if (! CHECK (at != std::string::npos && at >= pos))
         {
             std::printf ("    %s out of order\n", paramTable()[i].key);
@@ -86,14 +90,45 @@ TEST (state_save_format_is_exact_and_deterministic)
         }
         pos = at;
     }
+    const size_t open = t.find ("\"params\":{") + 10;
+    size_t keys = 0;
+    for (size_t at = t.find ("\":", open); at != std::string::npos; at = t.find ("\":", at + 2))
+        ++keys;
+    CHECK_EQ (keys, written); // nothing but the differing parameters is written (randomValues has no mixer block)
+    std::printf ("    random state: %zu bytes, %zu of %zu parameters differ from the default\n", t.size(), written, paramCount());
 
-    // out-of-range / NaN input is sanitised on save
+    // out-of-range / NaN input is sanitised on save: a NaN is the default (no key), the cutoff is clamped
     ParamValues bad = v;
     bad.plain[kVolume] = std::nanf ("");
     bad.plain[kCutoff] = 1.0e30f;
     const auto sanitised = saveState (bad);
-    CHECK (sanitised.find ("\"master.volume\":-12,") != std::string::npos);
-    CHECK (sanitised.find ("\"filter1.cutoff\":20000,") != std::string::npos);
+    CHECK (sanitised.find ("master.volume") == std::string::npos);
+    CHECK (sanitised.find ("\"filter1.cutoff\":20000}") != std::string::npos);
+}
+
+TEST (state_defaults_round_trip_to_an_empty_difference_and_non_defaults_survive)
+{
+    // no parameter default is a value the writer would change (so a default never gets a key)
+    for (size_t i = 0; i < paramCount(); ++i)
+        CHECK (constrainValue (paramTable()[i], paramTable()[i].def) == paramTable()[i].def);
+
+    // defaults -> text -> values: the defaults again, nothing applied
+    ParamValues loaded = marker();
+    const auto r = load (saveState (ParamValues::defaults()), loaded);
+    CHECK (r.status == LoadStatus::ok && r.applied == 0 && sameValues (loaded, ParamValues::defaults()));
+
+    // one parameter off its default: exactly that key is written and it survives, the others are the defaults
+    ParamValues one = ParamValues::defaults();
+    one.plain[kCutoff] = 1234.5f;
+    const auto s = saveState (one);
+    CHECK (s.find ("\"filter1.cutoff\":1234.5}") != std::string::npos);
+    CHECK (s.find ("master.volume") == std::string::npos);
+    ParamValues back = marker();
+    CHECK (load (s, back).applied == 1 && sameValues (back, one));
+
+    // a value that is set back to the default leaves the document again
+    one.plain[kCutoff] = paramTable()[kCutoff].def;
+    CHECK (saveState (one) == saveState (ParamValues::defaults()));
 }
 
 TEST (state_round_trip)
@@ -107,7 +142,10 @@ TEST (state_round_trip)
         ParamValues loaded = marker();
         const auto r = load (s, loaded);
         CHECK (r.status == LoadStatus::ok);
-        CHECK_EQ (r.applied, static_cast<int> (paramCount()));
+        int differing = 0;
+        for (size_t p = 0; p < paramCount(); ++p)
+            differing += v.plain[p] != paramTable()[p].def ? 1 : 0;
+        CHECK_EQ (r.applied, differing); // only the keys that differ from the default are in the document
         CHECK_EQ (r.version, kStateVersion);
         if (! CHECK (sameValues (v, loaded)))
         {
@@ -253,7 +291,7 @@ TEST (state_future_version)
     CHECK_EQ (r.version, 7);
     CHECK_EQ (r.applied, 2);
     CHECK (v.plain[kVolume] == constrainValue (paramTable()[kVolume], -6.0f)); // applied (the key "gain" is unknown)
-    CHECK (v.plain[kWavetable] == 0.0f);                                       // missing key keeps the value
+    CHECK (v.plain[kWavetable] == paramTable()[kWavetable].def);               // missing key is the default
     CHECK (v.plain[kCutoff] == 1000.0f);
 
     // version number sanity
@@ -287,7 +325,7 @@ TEST (state_format_and_version_are_required)
 
     // no params object at all is fine
     CHECK (load ("{\"format\":\"synthyboy-state\",\"version\":6}", v).status == LoadStatus::ok);
-    CHECK (sameValues (v, before));
+    CHECK (sameValues (v, ParamValues::defaults()));
     // key order does not matter
     CHECK (load ("{\"params\":{\"master.volume\":-6},\"version\":6,\"format\":\"synthyboy-state\"}", v).status == LoadStatus::ok);
     CHECK (v.plain[kVolume] == constrainValue (paramTable()[kVolume], -6.0f));
@@ -348,10 +386,10 @@ TEST (state_duplicate_unknown_and_wrongly_typed_keys)
     CHECK (r.status == LoadStatus::ok && r.applied == 2);
     CHECK (v.plain[kVolume] == constrainValue (paramTable()[kVolume], -6.0f) && v.plain[kCutoff] == 400.0f);
 
-    // known key with a non-number value: skipped (not applied, not counted)
+    // known key with a non-number value: skipped (not applied, not counted: the parameter is at its default)
     v = marker();
     r = load ("{\"format\":\"synthyboy-state\",\"version\":6,\"params\":{\"master.volume\":\"loud\",\"osc1.wavetable\":null,\"filter1.cutoff\":[1]}}", v);
-    CHECK (r.status == LoadStatus::ok && r.applied == 0 && sameValues (v, marker()));
+    CHECK (r.status == LoadStatus::ok && r.applied == 0 && sameValues (v, ParamValues::defaults()));
 
     // escaped key names still match
     v = marker();
@@ -465,7 +503,7 @@ TEST (state_older_versions_are_refused)
     // the three keys of the first format are plain unknown keys now
     ParamValues v = marker();
     const auto r = load ("{\"format\":\"synthyboy-state\",\"version\":" + std::to_string (kStateVersion) + ",\"params\":{\"gain\":-3,\"waveform\":1,\"cutoff\":500}}", v);
-    CHECK (r.status == LoadStatus::ok && r.applied == 0 && sameValues (v, marker()));
+    CHECK (r.status == LoadStatus::ok && r.applied == 0 && sameValues (v, ParamValues::defaults()));
 }
 
 TEST (state_large_documents_are_bounded)

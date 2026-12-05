@@ -155,7 +155,10 @@ TEST (all_keys_round_trip_with_exact_floats)
         CHECK (text.size() < kMaxStateBytes);
         auto loaded = ParamValues::defaults();
         const auto r = loadState (text.data(), text.size(), loaded);
-        CHECK (r.status == LoadStatus::ok && r.applied == static_cast<int> (paramCount()) && r.content == ContentStatus::absent);
+        int differing = 0;
+        for (size_t i = 0; i < paramCount(); ++i)
+            differing += constrainValue (paramTable()[i], v.plain[i]) != paramTable()[i].def ? 1 : 0;
+        CHECK (r.status == LoadStatus::ok && r.applied == differing && r.content == ContentStatus::absent);
         for (size_t i = 0; i < paramCount(); ++i)
             if (loaded.plain[i] != constrainValue (paramTable()[i], v.plain[i]) )
             {
@@ -532,7 +535,7 @@ TEST (preset_with_content_round_trips_and_factory_presets_load)
     CHECK (loadPreset (plain.data(), plain.size(), metaBack, back).status == LoadStatus::ok);
     CHECK (readPresetMeta (text.data(), text.size(), metaBack) && metaBack.name == "With content");
 
-    // the factory presets (.sbpreset version 1 holding a state of the current version, every key explicit) load completely
+    // the factory presets (.sbpreset version 1 holding a state of the current version, only the keys that differ from the default) load completely
     const std::filesystem::path root = std::filesystem::path (__FILE__).parent_path().parent_path().parent_path();
     int count = 0;
     std::error_code ec;
@@ -548,7 +551,7 @@ TEST (preset_with_content_round_trips_and_factory_presets_load)
             PresetMeta m;
             const auto fr = loadPreset (doc.data(), doc.size(), m, garbage, c);
             const bool hasContent = doc.find ("\"content\":") != std::string::npos;
-            const bool ok = CHECK (fr.status == LoadStatus::ok) && CHECK_EQ (fr.version, kStateVersion) && CHECK_EQ (fr.applied, static_cast<int> (paramCount()))
+            const bool ok = CHECK (fr.status == LoadStatus::ok) && CHECK_EQ (fr.version, kStateVersion) && CHECK (fr.applied > 0 && fr.applied < static_cast<int> (paramCount()))
                          && CHECK (hasContent ? fr.content == ContentStatus::ok : (fr.content == ContentStatus::absent && c.empty())) && CHECK (! m.name.empty());
             if (! ok)
                 std::printf ("    %s\n", entry.path().string().c_str());
