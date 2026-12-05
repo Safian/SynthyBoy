@@ -43,14 +43,14 @@ constexpr int kSlots = kFirstBlockSlots + kTailBlockSlots + kLateBlockSlots;
 constexpr double kDebounceMs = 250.0;
 /** The rows of a page: ten on a flat list or Level 1, nine below the back arrow row 0 on a deeper level (modboard::rowsPerPage). */
 constexpr int kRows = modboard::kListRows;
-/** The longest list of the table is the FX group of the LFO's ADD TARGET (514 destinations); the cap leaves room for the matrix to grow. */
-constexpr int kMaxItems = 768;
+/** ADD TARGET holds the modulation matrix's destinations, grouped in the drawer. */
+constexpr int kMaxItems = 1536;
 /** A name as long as a row of the list page the host reads (nativetext::ListPage), terminator included. */
 constexpr int kNameLen = nativetext::kRowLen;
 /** Bounds for optional two-level grouping on a choice list (flat lists have rootCount == 0). */
-constexpr int kMaxGroups = 16;
+constexpr int kMaxGroups = 36;
 constexpr int kMaxGroupEntries = 32;
-constexpr int kMaxRootRows = 32;
+constexpr int kMaxRootRows = 36;
 constexpr int kMaxOpenerIds = 256;
 
 /** Verbatim copies of the skin's replacementStrings for the Mod navigation handles kModNavigation + mod::SourceGroup / DestinationGroup (checked by scripts/validate_synthyboy_skin.py). */
@@ -143,6 +143,8 @@ public:
             char name[kNameLen] {};
             int entries[kMaxGroupEntries] {};
             int count = 0;
+            int first = -1;
+            int entry (int row) const noexcept { return first >= 0 ? first + row : entries[row]; }
         };
         struct RootRow
         {
@@ -159,10 +161,12 @@ public:
         RootRow root[kMaxRootRows] {};
         int rootCount = 0;
         bool hasCurrent = true;
+        uint64_t binding = 0;
 
         void clear() noexcept
         {
             hasCurrent = true;
+            binding = 0;
             count = 0;
             title[0] = '\0';
             groupCount = 0;
@@ -192,6 +196,7 @@ public:
             auto& g = groups[groupCount];
             std::snprintf (g.name, sizeof g.name, "%s", name != nullptr ? name : "");
             g.count = 0;
+            g.first = -1;
             for (int i = 0; i < entryCount; ++i)
             {
                 const int idx = entries[i];
@@ -203,11 +208,24 @@ public:
             ++groupCount;
             return true;
         }
+        bool addGroupRange (const char* name, int first, int end) noexcept
+        {
+            if (groupCount >= kMaxGroups || rootCount >= kMaxRootRows || first < 0 || first >= end || end > count)
+                return false;
+            auto& g = groups[groupCount];
+            std::snprintf (g.name, sizeof g.name, "%s", name);
+            g.first = first;
+            g.count = end - first;
+            root[rootCount++] = { -1, groupCount++ };
+            return true;
+        }
         uint32_t signature() const noexcept
         {
             uint32_t h = 2166136261u;
             auto mix = [&h] (const char* text) { for (const char* c = text; *c != '\0'; ++c) h = (h ^ static_cast<unsigned char> (*c)) * 16777619u; h = (h ^ 0xffu) * 16777619u; };
             mix (title);
+            h = (h ^ static_cast<uint32_t> (binding >> 32)) * 16777619u;
+            h = (h ^ static_cast<uint32_t> (binding)) * 16777619u;
             for (int i = 0; i < count; ++i)
             {
                 mix (names[i]);
@@ -228,7 +246,7 @@ public:
                 mix (groups[g].name);
                 h = (h ^ static_cast<uint32_t> (groups[g].count)) * 16777619u;
                 for (int e = 0; e < groups[g].count; ++e)
-                    h = (h ^ static_cast<uint32_t> (groups[g].entries[e])) * 16777619u;
+                    h = (h ^ static_cast<uint32_t> (groups[g].entry (e))) * 16777619u;
             }
             return (h ^ static_cast<uint32_t> (count)) * 16777619u;
         }
@@ -395,7 +413,7 @@ public:
         }
         if (openGroup_ >= 0 && openGroup_ < it.groupCount)
         {
-            const int entry = it.groups[openGroup_].entries[idx];
+            const int entry = it.groups[openGroup_].entry (idx);
             value = it.values[entry];
             if (markCurrent_)
                 current_ = entry;
@@ -647,7 +665,7 @@ private:
         if (it.rootCount == 0)
             return it.names[idx];
         if (openGroup_ >= 0 && openGroup_ < it.groupCount)
-            return it.names[it.groups[openGroup_].entries[idx]];
+            return it.names[it.groups[openGroup_].entry (idx)];
         const auto& rr = it.root[idx];
         return rr.group >= 0 ? it.groups[rr.group].name : it.names[rr.item];
     }
@@ -659,7 +677,7 @@ private:
         if (it.rootCount == 0)
             return idx == current_;
         if (openGroup_ >= 0 && openGroup_ < it.groupCount)
-            return it.groups[openGroup_].entries[idx] == current_;
+            return it.groups[openGroup_].entry (idx) == current_;
         const auto& rr = it.root[idx];
         return rr.group < 0 && rr.item == current_;
     }
@@ -685,7 +703,7 @@ private:
             const auto& grp = it.groups[g];
             for (int e = 0; e < grp.count; ++e)
             {
-                if (grp.entries[e] == current)
+                if (grp.entry (e) == current)
                 {
                     openGroup_ = g;
                     first_ = e - e % modboard::rowsPerPage (true);

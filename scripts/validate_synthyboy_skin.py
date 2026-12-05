@@ -43,7 +43,8 @@ OTHER_STRIP_MAX_PX = 12288
 SURFACES = {
     "Play": "playOscHeaderSelectorRoutedW288", "Macros": "macroCard", "Osc A": "oscNativeSurface",
     "Osc B": "oscNativeSurface", "Osc C": "oscNativeSurface", "Osc D": "oscNativeSurface",
-    "Noise": "oscNativeSurface", **dict.fromkeys(("Env 1", "Env 2", "Env 3", "Env 4", "Env 5", "Env 6"), "envNativeFullFields"), **dict.fromkeys(("LFO 1", "LFO 2", "LFO 3", "LFO 4", "LFO 5", "LFO 6", "LFO 7", "LFO 8", "LFO 9", "LFO 10", "RND 1", "RND 2", "RND 3", "RND 4"), "lfoNativeFullEditor"),
+    "Noise": "oscNativeSurface", **dict.fromkeys(("Env 1", "Env 2", "Env 3", "Env 4", "Env 5", "Env 6"), "envNativeFullFields"), **{f"LFO {i}": "lfoNativeFullEditor" for i in range(1, 11)},
+    **{f"RND {i}": "rndNativeControls" for i in range(1, 5)},
     "FX": "fxNativeEditorSurface", "Mix": "mixerStripSourceFrame", "Filter 1": "filterNativeEditorSurface", "Filter 2": "filterNativeEditorSurface", "Note": "filterNativeCurveSurface", "Velo": "filterNativeCurveSurface",
     "Mod": "modNativeRowNormal", "Master": "masterNativeOutputMeters", "Tuning": "masterNativeBlock_scale", "Voice": "voiceNativeStepLevel",
 }
@@ -57,7 +58,8 @@ SDK_TEMPLATES = {"knobUni", "knobBi", "knob overlay", "menu overlay", "toggle", 
 SCREEN_FAMILIES = {
     ("oscScreen", "oscScreenTop"): ["Osc A", "Osc B", "Osc C", "Osc D", "Noise"],
     ("envScreen", "envScreenTop"): [f"Env {i}" for i in range(1, 7)],
-    ("lfoScreen", "lfoScreenTop", "lfoScreenTop2", "lfoScreenTop3"): [f"LFO {i}" for i in range(1, 11)] + [f"RND {i}" for i in range(1, 5)],
+    ("lfoScreen", "lfoScreenTop", "lfoScreenTop2", "lfoScreenTop3"): [f"LFO {i}" for i in range(1, 11)],
+    ("lfoScreen", "rndNativeControls", "rndScreenTop3"): [f"RND {i}" for i in range(1, 5)],
     ("filterScreen", "filterScreenTop"): ["Filter 1", "Filter 2"],
 }
 # Headers use the stricter rule even for one focusable child.

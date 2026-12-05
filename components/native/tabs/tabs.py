@@ -146,15 +146,19 @@ def build_lfo_tab(row):
     kind, view, title = row["kind"], row["view"], row["tab"]
     spec = LFO_KINDS[kind]
     header = [("Data", handle("lfo_layout")), ("HdrTitle", f"WithName[{title}]/{handle('lfo_title')}"), ("HdrTargets", f"FromGesture/{handle('lfo_targets')}")]
+    controls = (_layer("Screen Top", "lfoScreenTop") if kind == "lfo" else
+                _layer("Screen Top", "rndNativeControls", [("Data", handle("lfo_layout"))], hw="Children", show="Hide"))
+    editor_labels = [_layer("Screen Top 2", "lfoScreenTop2")] if kind == "lfo" else []
+    picks = "lfoScreenTop3" if kind == "lfo" else "rndScreenTop3"
     return _tab(row, [
         _image(f"Host Curve Frame {title}", spec["curve"], spec["frame"]),
         _layer("Screen", "lfoScreen"),
-        _layer("Screen Top", "lfoScreenTop"),
+        controls,
         *_header_markers(view, 1),
         _layer(f"{title} Header", f"{kind}Header", header, show="Hide", gates=[f"RangedEnabling/1/6/7/{handle('lfo_layout')}"], rect="0 0 1280 56"),
-        _layer("Screen Top 2", "lfoScreenTop2"),
+        *editor_labels,
         _sentinel(view),
-        _layer("Screen Top 3", "lfoScreenTop3"),
+        _layer("Screen Top 3", picks),
     ])
 
 

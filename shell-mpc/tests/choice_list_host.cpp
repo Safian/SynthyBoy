@@ -49,7 +49,7 @@ int main()
     // ---- the table and the handle block
     {
         check (cl::kSlots == 120, "120 slots (94 + 3 warp + 4 osc + 6 lfo + 3 filter + 1 fx add + 5 fx rack + 1 osc unison voices + 5 osc detail menus)");
-        check (cl::slotOfHandle (hostOfEngine ("osc1.destination")) == 0 && cl::slotOfHandle (hm::kNativeUiBase + nu::kLfoPick + 39) == 93 && cl::slotOfHandle (hm::kNativeUiBase + nu::kOscAbcSettings + nu::osc::AbcWarp1Type) == 94
+        check (cl::slotOfHandle (hostOfEngine ("osc1.destination")) == 0 && cl::slotOfHandle (hm::kNativeUiBase + nu::kOscAbcSettings + nu::osc::AbcWarp1Type) == 94
                && cl::slotOfHandle (hm::kNativeUiBase + nu::kOscAbcSettings + nu::osc::AbcWarp2Type) == 95 && cl::slotOfHandle (hm::kNativeUiBase + nu::kOscDetail + 75) == 96 && cl::slotOfHandle (hostOfEngine ("osc1.unison.voices")) == -1,
                "slotOfHandle finds existing and appended warp slots, -1 for no opener");
         check (cl::slotOfHandle (hm::kNativeUiBase + nu::kOscAbcSettings) == -1 && cl::slotOfHandle (hm::kNativeUiBase + nu::kOscSettings) == -1 && cl::slotOfHandle (hm::kNativeUiBase + nu::kOscSettings + 7) == 97 && cl::slotOfHandle (hm::kNativeUiBase + nu::kOscSettings + 8) == 98,
@@ -57,6 +57,9 @@ int main()
         check (cl::slotOfHandle (hm::kNativeUiBase + nu::kLfoBase) == 99 && cl::slotOfHandle (hm::kNativeUiBase + nu::kLfoBase + 1) == 100 && cl::slotOfHandle (hm::kNativeUiBase + nu::kLfoBase + 7) == 101
                && cl::slotOfHandle (hm::kNativeUiBase + nu::kLfoBase + 10) == 102 && cl::slotOfHandle (hm::kNativeUiBase + nu::kLfoBase + 11) == 103 && cl::slotOfHandle (hm::kNativeUiBase + nu::kLfoBase + 15) == 104,
                "slotOfHandle resolves LFO WAVEFORM, STYLE, DIVISION, MODE, DIRECTION");
+        check (cl::slotOfHandle (hm::kNativeUiBase + nu::kLfoPick + 4) == 58 && cl::slotOfHandle (hm::kNativeUiBase + nu::kLfoPick + 39) == -1
+               && cl::slotOfHandle (hm::kNativeUiBase + nu::kFilterStyleMenu) == 19 && cl::slotOfHandle (hm::kNativeUiBase + nu::kFilterStyleMode) == -1,
+               "ADD TARGET and STYLE each have one opener, retired slots keep their numbering");
         check (cl::slotOfHandle (hm::kNativeUiBase + nu::kFilterChainMenu) == 105 && cl::slotOfHandle (hm::kNativeUiBase + nu::kFilterChainMenu + 1) == 106 && cl::slotOfHandle (hm::kNativeUiBase + nu::kFilterChainMenu + 2) == 107,
                "slotOfHandle resolves Filter CHAIN handles");
         check (cl::slotOfHandle (hm::kNativeUiBase + nu::kFxChain + 34) == 108, "slotOfHandle resolves FX ADD handle");

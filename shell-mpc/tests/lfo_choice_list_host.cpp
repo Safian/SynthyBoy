@@ -101,6 +101,43 @@ int main()
     // no list requested: leaving the tab withdraws the state at once, as before
     plugin->overlayView.setNativeLfoState ({});
     check (plugin->nativeLfo.publication() == 0, "leaving the tab without a list withdraws the state");
+    namespace pick = nu::lfopick;
+    constexpr int targetHandle = synthyboy_mpc::hostmap::kNativeUiBase + nu::kLfoPick + pick::fieldHandle (pick::Target);
+    const int targetSlot = cl::slotOfHandle (targetHandle);
+    check (targetSlot >= 0, "ADD TARGET has one opener");
+    pick::State picker;
+    picker.context.view = pick::AddTarget;
+    picker.context.owner = 1;
+    picker.fields = uint64_t { 1 } << pick::Target;
+    const auto& destinations = synthyboy_mpc::overlay::uibind::DestIndex::get();
+    const auto range = pick::rangeOf (static_cast<int> (synthyboy::modDestinationCount()));
+    for (int lfo : { 0, 10 })   // a regular LFO and a random LFO share the same picker
+    {
+        picker.context.slot = lfo;
+        plugin->overlayView.setNativeLfoPick (picker);
+        plugin->nativeLfoPickPoll (&effect);
+        plugin->overlayView.nativeScreenShown (lfo == 0 ? 13 : 23);
+        setInternalParameter (&effect, cl::slotParameter (targetSlot), 1.0f);
+        check (plugin->overlayView.nativeScreenListOpen(), "popup holds the LFO editor as soon as the opener is written");
+        plugin->choiceListPoll (&effect);
+        auto& session = *plugin->choiceSession;
+        check (session.isOpen() && std::strcmp (session.title(), "ADD TARGET") == 0, "ADD TARGET opens the shared drawer");
+        check (session.items().groupCount == static_cast<int> (destinations.groups.size()), "all matrix destination groups are present");
+        const auto firstGroup = destinations.choices.front();
+        float leaf = -1.0f;
+        check (session.rowOpensLevel (0) && ! session.choose (0, leaf) && session.deeperLevel(), "a group navigates without applying");
+        check (session.choose (0, leaf) && range.decode (leaf) == firstGroup.front(), "a leaf carries its matrix destination");
+        plugin->applyChoiceSelection (&effect, targetHandle, leaf);
+        check (plugin->overlayView.takeNativeLfoPick (picker, pick::Target, written) && range.decode (written) == firstGroup.front(), "only the active LFO/RND editor receives the destination");
+        auto other = picker;
+        ++other.context.slot;
+        plugin->applyChoiceSelection (&effect, targetHandle, leaf);
+        plugin->overlayView.setNativeLfoPick (other);
+        check (! plugin->overlayView.takeNativeLfoPick (other, pick::Target, written), "a pending destination cannot reach another tab");
+        plugin->choiceListClose ();
+        // Separate the two opener gestures in the debouncer without wall-clock sleeps.
+        plugin->choiceSession = std::make_unique<cl::ChoiceList>();
+    }
     if (fails == 0)
         std::printf ("lfo_choice_list_host: all checks passed\n");
     return fails == 0 ? 0 : 1;

@@ -2766,8 +2766,7 @@ private:
     }
 
 
-    // ---- the host choices of the LFO (nativeui::lfopick): the SOURCE of a point modulation, ADD SOURCE of the MODULATIONS page, ADD TARGET (GROUP, then the TARGET of that group) of the TARGETS page. The host opens its own
-    // list panel for each (a leaf row applies and ends the list); the plugin publishes the current index and takes the one the host applied. A choice that adds resets to its placeholder row.
+    // The host drawer sends source choices and ADD TARGET leaves to the active editor.
     static nativeui::lfoeditor::Range pickRange (int field) noexcept { return nativeui::lfopick::rangeOf (uibind::lfoPickLast (field)); }
 
     nativeui::lfopick::State nativePickView (IInstanceView& v, const UiStack& stack) const
@@ -2797,11 +2796,7 @@ private:
         {
             state.context.view = n::AddTarget;
             state.context.subject = source();
-            const int groups = std::min (n::kMaxGroups, static_cast<int> (uibind::DestIndex::get().groups.size()));
-            state.fields |= bit (n::Group);
-            state.values[n::Group] = pickRange (n::Group).encode (std::clamp (pickGroup_, 0, groups));
-            if (pickGroup_ > 0 && pickGroup_ <= groups)
-                state.fields |= bit (n::FirstTarget + pickGroup_ - 1);
+            state.fields |= bit (n::Target);
         }
         else
             return {};
@@ -2821,7 +2816,6 @@ private:
 
     void hideNativePick (IInstanceView& v)
     {
-        pickGroup_ = 0;
         publishNativePick (v, {});
     }
 
@@ -2838,36 +2832,17 @@ private:
             if (field == n::Source)
             {
                 if (index > 0)
-                {
                     setPointSource (index, v);
-                    listend::request();
-                }
             }
             else if (field == n::AddSourceChoice)
             {
                 if (index > 0)
-                {
                     addModulation (v, index);
-                    listend::request();
-                }
             }
-            else if (field == n::Group)
-                pickGroup_ = index;
-            else if (index > 0)
-            {
-                const auto& choices = uibind::DestIndex::get().choices;
-                const auto group = static_cast<size_t> (field - n::FirstTarget);
-                if (group < choices.size() && index <= static_cast<int> (choices[group].size()))
-                {
-                    addTarget (v, choices[group][static_cast<size_t> (index) - 1]);
-                    listend::request();
-                }
-                pickGroup_ = 0;
-            }
+            else if (field == n::Target && index > 0)
+                addTarget (v, index);
             state = nativePickView (v, stack);
         }
-        if (state.context.view != n::AddTarget)
-            pickGroup_ = 0;
         publishNativePick (v, state);
     }
 
@@ -3351,7 +3326,6 @@ private:
     uint64_t nativeEditorShape_ = 0;
     nativeui::lfoeditor::State nativeEditorState_ {};
     nativeui::lfodetail::View nativeDetailView_ = nativeui::lfodetail::Hidden;
-    int pickGroup_ = 0;      // the group chosen by ADD TARGET (0 none, 1 ..): the view state of the choice
     bool pickShown_ = false;
     uint64_t nativeMenuRevision_ = 0;
     // the editor: the lists (SHAPES, MORE), the name keyboard, the modulation page

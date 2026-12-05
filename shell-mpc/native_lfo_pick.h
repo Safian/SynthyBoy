@@ -6,8 +6,7 @@
 // (docs/dsp-knowledge/skin-host-behaviour.md). The plugin publishes only the current index of each choice and takes the index the host applied. A choice that adds something (ADD SOURCE, the targets)
 // is reset to 0 by the plugin right after it has added, so the next open starts on the placeholder row.
 //
-// ADD TARGET is two steps because the 1262 destinations are far too many for one list: GROUP (one choice of the groups of the matrix, the same grouping as `uibind::DestIndex`) and one TARGET choice per group
-// that the skin shows while its group is the chosen one.
+// ADD TARGET uses the shared drawer's group and leaf rows. Only a leaf posts a destination to this bank.
 #pragma once
 
 #include "native_lfo_editor.h"
@@ -15,14 +14,11 @@
 namespace synthyboy_mpc::nativeui::lfopick
 {
 enum View { Hidden, PointSource, AddSource, AddTarget, LastView = AddTarget };
-enum Field { Source, AddSourceChoice, Group, FirstTarget };
-constexpr int kMaxGroups = 36;   // room for the groups of the matrix (`uibind::DestIndex`: the parameter groups of docs/params.json, one per oscillator)
-constexpr int kCount = FirstTarget + kMaxGroups;
-constexpr int kViewHandle = 0, kHandles = 1 + kCount;
-static_assert (kHandles == kLfoPickHandles);
+enum Field { Source, AddSourceChoice, Reserved, Target, kCount };
+constexpr int kViewHandle = 0, kHandles = kLfoPickHandles;
 constexpr int fieldHandle (int field) noexcept { return 1 + field; }
-constexpr int handleField (int handle) noexcept { return handle >= 1 && handle < kHandles ? handle - 1 : -1; }
-constexpr const char* kNames[] { "LFO Point Source", "LFO Add Source", "LFO Add Target Group" };
+constexpr int handleField (int handle) noexcept { return handle >= 1 && handle <= kCount ? handle - 1 : -1; }
+constexpr const char* kNames[] { "LFO Point Source", "LFO Add Source", "LFO Reserved", "LFO Add Target" };
 /** The index of a choice runs 0 .. last (0 is the placeholder row: nothing chosen); `uibind::lfoPickLast` gives the last one of every choice. */
 inline lfoeditor::Range rangeOf (int last) noexcept { return { 0, std::max (1, last) }; }
 

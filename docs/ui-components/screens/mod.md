@@ -15,7 +15,7 @@
 
 ## Page-loading / suspend
 
-On `leftTab` (`ModUi::leftTab` / `suspendNative`), `ModUi` disarms touch/wheel/Q input (`suspended_ = true`), invalidates in-flight gestures (`dropGesture`), clears `setUiFullOpen(false)`, hides modal `nativeTargets_` (`TargetsTitle`/`Count`/`Empty`), and clears `nativeModBoard` only when the shared modal picker (`kPageList`, `ListGate`) was open—keeping the last published Matrix rows, navigation, detail, quick-add board, and `Mod*` `nativeText` lines readable for the host without clearing other screens' `nativeText` lines. On return (`ModUi::update`), pending native writes are drained (`drainNativePending`) before re-arming (`suspended_ = false`) and republishing. Remaining `synthyboy_mpc.cpp` items (`enteringLayout` paint-window protection and `NativeCellBank::renewInputRevisions()` / cold pre-population) are open.
+On `leftTab` (`ModUi::leftTab` / `suspendNative`), `ModUi` disarms touch/wheel/Q input (`suspended_ = true`), invalidates in-flight gestures (`dropGesture`), clears `setUiFullOpen(false)`, hides modal `nativeTargets_` (`TargetsTitle`/`Count`/`Empty`), and clears `nativeModBoard` only when the shared modal picker (`kPageList`, `ListGate`) was open—keeping the last published Matrix rows, navigation, detail, quick-add board, and `Mod*` `nativeText` lines readable for the host without clearing other screens' `nativeText` lines. On return (`ModUi::update`), pending native writes are drained (`drainNativePending`) before re-arming (`suspended_ = false`) and republishing. The host Matrix, navigation, and slot detail banks suspend writes and renew input revisions on exit. The last published values remain readable. The navigation opener ignores events while the bank is suspended.
 
 ## Data
 

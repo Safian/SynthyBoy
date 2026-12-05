@@ -86,6 +86,46 @@ int main()
         }
         ++checked;
     }
+    {
+        namespace n = synthyboy_mpc::nativeui;
+        namespace cl = n::choicelist;
+        std::array<n::FxCell, n::FilterSlots> cells {};
+        auto items = std::make_unique<cl::Items>();
+        const int menu = synthyboy_mpc::hostmap::kNativeUiBase + n::kFilterStyleMenu;
+        for (int filter : { 1, 2 })
+        {
+            const std::string prefix = "filter" + std::to_string (filter) + ".";
+            const int style = index (prefix + "style");
+            for (int model : { 0, 5, 14 })
+            {
+                const int count = synthyboy::filters::filterModelStyleCount (model);
+                const auto* names = synthyboy_mpc::ui::shownFilterStyleNames (model, synthyboy::filters::filterModelStyleNames (model));
+                const n::FxCell cell { style, style, n::kFxFirstDomain + n::kFxStyleBase + model };
+                plugin.paramMirror[style].store (0.0f);
+                cells[n::FilterStyle] = cell;
+                plugin.nativeFilter.publish (filter, cells.data());
+                plugin.nativeFilterPoll (&effect);
+                int current = -1;
+                const bool open = plugin.choiceItems (menu, *items, current);
+                char text[256] {};
+                dispatch (&effect, effGetParamDisplay, menu, 0, text, 0);
+                bool ok = open == (count > 1) && plugin.nativeFilterStyleMode() == (count > 1 ? 1.0f : 0.5f)
+                    && std::strcmp (text, names[0]) == 0;
+                if (open)
+                {
+                    float written = 0.0f;
+                    plugin.applyChoiceSelection (&effect, menu, items->values[count - 1]);
+                    ok = ok && items->count == count && current == 0
+                        && plugin.nativeFilter.take (n::FilterStyle, cell, written)
+                        && written == 1.0f;
+                }
+                if (! ok)
+                    std::fprintf (stderr, "FAIL shared STYLE: F%d model %d, rows %d, value '%s'\n", filter, model, items->count, text);
+                failures += ok ? 0 : 1;
+                ++checked;
+            }
+        }
+    }
     std::printf ("Filter raw STYLE display: %s (%d cases, %d failures)\n", failures ? "FAIL" : "PASS", checked, failures);
     return failures ? 1 : 0;
 }
