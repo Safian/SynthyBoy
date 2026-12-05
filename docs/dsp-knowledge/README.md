@@ -40,5 +40,6 @@ What is known for sure about the DSP, real-time code, memory use and the MPC dis
 | [fx-modulation.md](fx-modulation.md) | Useful continuous FX modulation destinations and stable stored route numbers |
 | [fx-budget.md](fx-budget.md) | The FX cost budget of a tier: per-instance costs on the Key 61, the budget number, the admission rule |
 | [voice-control.md](voice-control.md) | Voice sequence/random/scaling execution and target-mask scope |
+| [preset-swap.md](preset-swap.md) | The preset change: staged values, the 8 ms ramp, the swap and what it restores |
 | [testing.md](testing.md) | Test recipes that catch real defects; bit-identity; checksums |
 | [sources.md](sources.md) | The opened literature, with what each source is used for |

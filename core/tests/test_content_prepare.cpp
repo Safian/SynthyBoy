@@ -83,6 +83,7 @@ TEST (content_prepare_off_thread_equals_the_usual_load)
     auto usual = makeEngine();
     usual->setContentStore (&store);
     usual->setPresetParams (values);
+    usual->beginPreset();
     usual->setContent (content);
     usual->readyContent();
 
@@ -92,6 +93,7 @@ TEST (content_prepare_off_thread_equals_the_usual_load)
     const auto set = offThread->prepareStateContent (content, values.plain, count, &store);
     CHECK (set != nullptr && set->sample[0].valid && set->sample[0].analysis.valid());
     offThread->setPresetParams (values);
+    offThread->beginPreset();
     offThread->setPreparedContent (content, set);
     offThread->readyContent();
 

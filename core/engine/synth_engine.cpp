@@ -715,12 +715,68 @@ void SynthEngine::setParam (uint32_t id, float plain) noexcept
 
 void SynthEngine::setPresetParams (const ParamValues& values) noexcept
 {
+    presetStaged.fetch_add (1u, std::memory_order_acq_rel);   // first: from here the audio thread keeps the snapshot of the old state until beginPreset () and its swap
     const int count = static_cast<int> (paramCount());
     for (int i = 0; i < count; ++i)
         if (! std::isnan (values.plain[i]))
             storeParamAt (i, values.plain[i]);
     setMixerMasks (values.mixerMute, values.mixerSolo);   // the masks are part of the preset: ParamValues::defaults() carries none, so that clears them, as a load does
-    paramGen.fetch_add (1u, std::memory_order_release);
+}
+
+void SynthEngine::beginPreset() noexcept
+{
+    paramGen.fetch_add (1u, std::memory_order_release);        // generation first, request second: a block that sees the request sees the new generation (process loads generation, staged, request in this order,
+    presetRequest.fetch_add (1u, std::memory_order_acq_rel);   // and holds the snapshot while a stage is not swapped yet, so a block that sees only the generation ignores it)
+}
+
+/** The swap of a preset change, audio thread, at a block start with the output silent: what a fresh engine starts with, except the controllers of the player (bend, mod wheel, sustain pedal state, mixer masks). */
+void SynthEngine::applyPresetBoundary() noexcept
+{
+    silence();   // voices, ghosts, the effect racks (their state and LFO phases), the latency delays, the voice count gain, held keys
+    for (auto& v : voices)
+    {
+        v->reset();   // kill () keeps the last bus levels a new note on the voice would declick from
+    }
+    noteCounter = 0;
+    voiceCtlCounter = 0;
+    lastNoteSemis = 60.0f;
+    lastVelocity = 0.0f;
+    haveLastNote = false;
+    heldSrcValid = false;
+    spectralScratch->start.reset();
+    for (auto& row : chokeLatest)
+        for (auto& x : row)
+            x = 0;
+    for (auto& x : chokeCounter)
+        x = 0;
+    for (int m = 0; m < 8; ++m)
+        macroOverridden[m] = false;
+    for (auto& p : lfoPhase)
+        p = 0.0f;
+    for (int i = 0; i < 4; ++i)
+    {
+        rlfo[i].seed (static_cast<uint32_t> (i) * 4093u + 1u);
+        rlfoValue[i] = 0.0f;
+    }
+    for (int i = 0; i < gnumTouched; ++i)
+    {
+        gdelta[static_cast<size_t> (gtouched[static_cast<size_t> (i)])] = 0.0f;
+        gdeltaR[static_cast<size_t> (gtouched[static_cast<size_t> (i)])] = 0.0f;
+    }
+    gnumTouched = 0;
+    for (int i = 0; i < pnumTouched; ++i)
+        pdelta[static_cast<size_t> (ptouched[static_cast<size_t> (i)])] = 0.0f;
+    pnumTouched = 0;
+    mixCached = latCached = false;
+    lastControlSnapEpoch = 0xFFFFFFFFu;
+    prevGTouched = false;
+    controlPos = 0;
+    snapMasterGain = true;
+    ++baseEpoch;   // what a voice derived from the parameters (and kept after its note ended) is derived again: a note starts as on a fresh engine
+    presetFading = false;
+    presetFadeLeft = 0;
+    presetApplied = presetSeen;
+    presetSwapCount.fetch_add (1u, std::memory_order_release);
 }
 
 bool SynthEngine::storeParamAt (int i, float plain) noexcept
@@ -1068,6 +1124,10 @@ void SynthEngine::prepare (double newSampleRate, int maxBlockFrames, const Quali
     }
     prepareFxMs.store (std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now() - tFx0).count(), std::memory_order_relaxed);
     smoothedGain.reset (sampleRate, 0.02);
+    presetFadeTotal = std::max (1, static_cast<int> (std::lround (sampleRate * kPresetFadeSeconds)));
+    presetFading = false;
+    presetFadeLeft = 0;
+    presetDeferredCount = 0;
     morphCache.prepare();
     snapValid = false;
     mixCached = latCached = false;
@@ -2199,9 +2259,44 @@ void SynthEngine::process (const Event* events, int numEvents, float* left, floa
             meterHold.compare_exchange_strong (h, h - 1, std::memory_order_relaxed);   // (a request made since the load stays whole)
     }
 
+    // ---- preset change: the order of the three loads matters (see beginPreset)
+    uint32_t genSeen = paramGen.load (std::memory_order_acquire);
+    const uint32_t stagedSeen = presetStaged.load (std::memory_order_acquire);
+    const uint32_t requestSeen = presetRequest.load (std::memory_order_acquire);
+    if (presetFading && presetFadeLeft <= 0)
+    {
+        applyPresetBoundary();   // the old output is gone: the swap, at the start of this block
+        genSeen = paramGen.load (std::memory_order_acquire);
+    }
+    else if (! presetFading && requestSeen != presetSeen)
+    {
+        presetSeen = requestSeen;
+        if (snapValid && lastOutputPeak > kPresetSilentPeak)
+        {
+            presetFading = true;
+            presetFadeLeft = presetFadeTotal;
+        }
+        else
+        {
+            applyPresetBoundary();   // nothing is sounding: no ramp
+            genSeen = paramGen.load (std::memory_order_acquire);
+        }
+    }
+    // the parameters and the content of a state that is staged but not swapped yet stay out of the snapshot
+    const bool holdState = snapValid && stagedSeen != presetApplied;
+    if (presetFading)
+    {
+        for (int i = 0; i < numEvents && presetDeferredCount < kPresetDeferredEvents; ++i)
+            presetDeferred[presetDeferredCount++] = events[i];
+        if (numEvents > 0 && presetDeferredCount >= kPresetDeferredEvents)
+            presetDropped.fetch_add (1u, std::memory_order_relaxed);
+        events = nullptr;
+        numEvents = 0;
+    }
     // ---- block snapshot
-    const uint32_t gen = paramGen.load (std::memory_order_acquire);
-    const auto content = contentHub.acquire();
+    const uint32_t gen = holdState ? snapGen : genSeen;
+    const auto content = holdState ? lastContentSnap : contentHub.acquire();
+    lastContentSnap = content;
     const bool contentChanged = content.generation != snapContentGen;
     blockDirty = !snapValid || gen != snapGen || contentChanged;
     // What the changed parameters can reach (kParamSlot / kParamTuning / kParamVoice, see classifyParams): the matrix is compiled again only when a slot parameter or the content changed,
@@ -2318,7 +2413,7 @@ void SynthEngine::process (const Event* events, int numEvents, float* left, floa
         globals.maxUnison = mu;
     }
     // pin the content set this block reads (hazard slots: the message thread frees a set only when it is neither current nor pinned; a fixed number of steps, see announceContent)
-    globals.content = announceContent();
+    globals.content = holdState ? contentHeld : announceContent();
     for (int o = 0; o < 4; ++o)
         switchKeySnap[o] = switchKeyAtomic[o].load (std::memory_order_relaxed);
     globals.switchKey = switchKeySnap;
@@ -2421,8 +2516,11 @@ void SynthEngine::process (const Event* events, int numEvents, float* left, floa
                 float db = base[vi];
                 if (gdelta[vi] != 0.0f)
                     db = modulatedValue (paramTable()[vi], destLawOf (vi), db, gdelta[vi]);
-                if (globals.noSmoothing)
+                if (globals.noSmoothing || snapMasterGain)
+                {
                     smoothedGain.setCurrentAndTarget (db > -60.0f ? dbToGain (db) : 0.0f);
+                    snapMasterGain = false;
+                }
                 else
                     smoothedGain.setTarget (db > -60.0f ? dbToGain (db) : 0.0f);
                 {
@@ -2525,6 +2623,12 @@ void SynthEngine::process (const Event* events, int numEvents, float* left, floa
         };
         int soundingBeforeMid = 0;
         bool midNoteOn = false;
+        if (pos == 0 && presetDeferredCount > 0)
+        {
+            for (int k = 0; k < presetDeferredCount; ++k)   // the events of the swap window play in the new state, before the events of this block
+                handleEvent (presetDeferred[k]);
+            presetDeferredCount = 0;
+        }
         if (eventGrid)
         {
             // tier low: an event takes effect at the start of the control period that contains its frame (up to 0.73 ms early), so a block is never cut by events
@@ -2941,6 +3045,19 @@ void SynthEngine::process (const Event* events, int numEvents, float* left, floa
                 std::fill (chunkRight, chunkRight + (end - pos), 0.0f);
             }
         }
+        if (presetFading)
+        {
+            // the old preset's output goes down linearly over presetFadeTotal samples, then stays at 0 until the swap at the next block start
+            const float step = 1.0f / static_cast<float> (presetFadeTotal);
+            for (int i = 0; i < n; ++i)
+            {
+                const float g = presetFadeLeft > 0 ? static_cast<float> (presetFadeLeft) * step : 0.0f;
+                if (presetFadeLeft > 0)
+                    --presetFadeLeft;
+                left[pos + i] *= g;
+                chunkRight[i] *= g;
+            }
+        }
         // Master L/R in one pass over the output, before any mono fold.
         const auto outputPeak = peak::stereoPeaks (left + pos, chunkRight, n);
         masterBlockPeakL = std::max (masterBlockPeakL, outputPeak.left);
@@ -2957,6 +3074,7 @@ void SynthEngine::process (const Event* events, int numEvents, float* left, floa
     }
     if (blockClipped)
         clipFlag.store (true, std::memory_order_relaxed);
+    lastOutputPeak = std::max (masterBlockPeakL, masterBlockPeakR);
     while (ei < numEvents)
         handleEvent (events[ei++]);
 

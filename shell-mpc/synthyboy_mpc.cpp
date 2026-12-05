@@ -298,11 +298,21 @@ struct PluginInstance
         applyOutputLimiter();
     }
     std::atomic<float> tierTrimDb { 0.0f };
-    void applyTierTrim() noexcept
+    float tierGainDbNow() const noexcept
     {
         const bool isLow = synthyboy_mpc::profileInForce().profile == synthyboy_mpc::profileLow();
         const float trim = isLow ? tierTrimDb.load (std::memory_order_relaxed) : 0.0f;
-        outputStage.setGainDb (synthyboy::kMakeupGainDb + trim);
+        return synthyboy::kMakeupGainDb + trim;
+    }
+    void applyTierTrim() noexcept { outputStage.setGainDb (tierGainDbNow()); }
+    // The trim of a preset load: staged here, taken at the engine's preset swap (renderAudioBlock), when the old output has faded to silence, so that the new preset's first note does not ride a ramp of the old trim.
+    std::atomic<float> stagedGainDb { 0.0f };
+    std::atomic<bool> gainStaged { false };
+    uint32_t presetSwapsSeen = 0;   // audio thread
+    void stageTierTrim() noexcept
+    {
+        stagedGainDb.store (tierGainDbNow(), std::memory_order_relaxed);
+        gainStaged.store (true, std::memory_order_release);
     }
     // The latency the host is told (AEffect::initialDelay): the engine's (Bode's frequency shifter) plus the output limiter's look-ahead while it is on, in samples at the prepared
     // rate. Any thread may mark it stale (the switch, the audio thread when the engine's latency moved); the next dispatcher call that is not effProcessEvents (so never on the
@@ -3881,7 +3891,8 @@ struct PluginInstance
         engine->readyContent();
         publishOverlayContent();
         applyOutputLimiter();
-        applyTierTrim();
+        stageTierTrim();
+        engine->beginPreset();   // last: the audio thread fades the old preset out, then takes the state and the trim
         synthyboy_mpc::noteDiagnostics().setTierTrimDb (tierTrimDb.load (std::memory_order_relaxed));
         programLoadPending.store (false, std::memory_order_release);
         programLoadsApplied.fetch_add (1, std::memory_order_relaxed);
@@ -4046,7 +4057,10 @@ static std::pair<uint64_t, uint64_t> applyStateImpl (PluginInstance* inst, const
     if (audible && inst->engine)
         inst->engine->setContent(inst->content);
     if (audible && inst->engine)
+    {
         inst->engine->readyContent();   // not the audio thread: the built-in tables the state names are there before the next block (a table another thread is still making is waited for)
+        inst->engine->beginPreset();    // the whole audible state is applied: the audio thread fades the old output out and swaps (IEngine::beginPreset)
+    }
     inst->scaleInput.store (PluginInstance::ScaleInputHidden);
     if (audible)
         inst->publishOverlayContent();
@@ -4074,11 +4088,11 @@ static void applyProgramState (PluginInstance* inst, const synthyboy::ParamValue
         inst->startProgramLoad (mark.first, mark.second, values, copy);
         return;
     }
+    inst->tierTrimDb.store (trimDb, std::memory_order_relaxed);   // before the state: the swap that applyState starts takes the trim with it
+    inst->stageTierTrim();
     applyState (inst, values, std::move (content));
     inst->outputLimiter.store (limiterOn, std::memory_order_relaxed);
     inst->applyOutputLimiter();
-    inst->tierTrimDb.store (trimDb, std::memory_order_relaxed);
-    inst->applyTierTrim();
     synthyboy_mpc::noteDiagnostics().setTierTrimDb (trimDb);
 }
 
@@ -7933,6 +7947,16 @@ static void renderAudioBlock(PluginInstance* inst, float* out0, float* out1, Vst
     inst->engine->process(inst->events.count > 0 ? inst->events.slots : nullptr,
                           static_cast<int>(inst->events.count),
                           out0, out1, sampleFrames);
+    // A preset swap of the engine (it starts this block with the old output faded out): the staged trim of the new preset takes effect at once.
+    if (const uint32_t swaps = inst->engine->presetSwaps(); swaps != inst->presetSwapsSeen)
+    {
+        inst->presetSwapsSeen = swaps;
+        if (inst->gainStaged.exchange (false, std::memory_order_acq_rel))
+        {
+            inst->outputStage.setGainDb (inst->stagedGainDb.load (std::memory_order_relaxed));
+            inst->outputStage.snapGain();
+        }
+    }
     // Make-up gain and the look-ahead peak limiter (output_stage.h; off: the gain only, no delay): what leaves here is what the host gets.
     inst->outputStage.process (out0, out1, sampleFrames);
     if (inst->latencyNow() != inst->latencyReported.load (std::memory_order_relaxed))

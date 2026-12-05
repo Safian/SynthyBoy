@@ -663,7 +663,7 @@ public:
     }
     int moduleIndex() const noexcept override { return 9; }
     void prepare (double sr) override { fx.prepare (sr, kControlPeriod); }
-    void reset() noexcept override { fx.reset(); }
+    void reset() noexcept override { fx.reset(); notesSeen = false; lastNoteOns = 0; }
     void configure (const FxFrame& f, const float* b, const float* d) noexcept override
     {
         // hyperdim.retrig: every note-on restarts the hyper voices' LFO offsets; the notes before the module's first block do not count
@@ -765,7 +765,7 @@ public:
     }
     int moduleIndex() const noexcept override { return 11; }
     void prepare (double sr) override { fx.prepare (sr, kControlPeriod); }
-    void reset() noexcept override { fx.reset(); }
+    void reset() noexcept override { fx.reset(); notesSeen = false; lastNoteOns = 0; }
     void configure (const FxFrame& f, const float* b, const float* d) noexcept override
     {
         // bode.retrig: every note-on restarts the carrier phase; the notes before the module's first block do not count

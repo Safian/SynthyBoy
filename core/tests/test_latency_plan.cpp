@@ -216,7 +216,9 @@ TEST (latency_plan_parameter_quality_content_and_mixer_changes_sound_as_before)
             if (i % 5 != 0)
                 values.plain[i] = paramTable()[i].min + 0.41f * (paramTable()[i].max - paramTable()[i].min);
         p.keyed->setPresetParams (values);
+        p.keyed->beginPreset();
         p.plain->setPresetParams (values);
+        p.plain->beginPreset();
         render (p, 24);
         chord (p, false);
         render (p, 24);

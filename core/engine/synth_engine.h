@@ -37,6 +37,14 @@ constexpr int kDefaultLowTierUnisonCap = 3;
 constexpr float kDefaultLowTierKillSeconds = 0.003f;
 /** The default of SynthEngine::setLowTierMorphSpread: keep the morph spread across the unison voices at tier low (two morph cycles instead of one shared one). */
 constexpr bool kDefaultLowTierMorphSpread = true;
+/** The ramp that fades the output of the old preset out before a new preset is applied (SynthEngine::beginPreset): 8 ms. A step to silence under about 5 ms is heard as a click, a ramp over more than about 10 ms is heard
+    as a delay of the preset change; the test (test_preset_swap.cpp) bounds the largest sample step by the ramp length. */
+constexpr float kPresetFadeSeconds = 0.008f;
+/** An output peak at or below this (-120 dBFS, 36 dB under one 16 bit step) counts as silent: a preset change then needs no ramp. */
+constexpr float kPresetSilentPeak = 1.0e-6f;
+/** The notes and controllers that arrive between a preset change and its swap are kept (not lost) and played in the new preset; a ramp of 8 ms and one block hold a few of them, 64 is far above what a player or a
+    sequencer sends in that time. The ones beyond it are dropped (counted in presetEventsDropped ()). */
+constexpr int kPresetDeferredEvents = 64;
 
 /** The classification of the block snapshot (SynthEngine::process, "block snapshot"): true for a table position that only the effect racks read, so that a changed value does not make the voices drop what they
     derived. A position that has an effect prefix but is read by a voice is not effect only (paramHasEffectPrefix tells the prefix alone). For the tests. */
@@ -93,6 +101,9 @@ public:
     const void* heldContentForTest() const noexcept { return contentHeld; }
     void reset() override;
     void setPresetParams (const ParamValues& values) noexcept override;
+    void beginPreset() noexcept override;
+    uint32_t presetSwaps() const noexcept override { return presetSwapCount.load (std::memory_order_acquire); }
+    uint32_t presetEventsDropped() const noexcept { return presetDropped.load (std::memory_order_relaxed); }
     void setParam (uint32_t id, float plain) noexcept override;
     float getParam (uint32_t id) const noexcept override;
     bool supportsParam (uint32_t id) const noexcept override;
@@ -428,6 +439,21 @@ private:
     double sampleRate = 0.0;
     bool prepared = false;
     uint32_t noteCounter = 0, voiceCtlCounter = 0;
+    // ---- the preset change (beginPreset): setPresetParams counts a stage, beginPreset counts a request; the audio thread keeps the parameters and the content of the block before until the swap
+    std::atomic<uint32_t> presetStaged { 0 };      // setPresetParams calls
+    std::atomic<uint32_t> presetRequest { 0 };     // beginPreset calls
+    std::atomic<uint32_t> presetSwapCount { 0 };   // swaps done (audio thread writes)
+    std::atomic<uint32_t> presetDropped { 0 };
+    uint32_t presetSeen = 0;                       // audio thread: the request count the last decision saw
+    uint32_t presetApplied = 0;                    // audio thread: the request count of the last swap (the parameters of the stages up to it are in the snapshot)
+    bool presetFading = false;                     // audio thread: the old output is on its way down
+    int presetFadeLeft = 0, presetFadeTotal = 1;   // samples
+    bool snapMasterGain = false;                   // audio thread: the master gain takes its target at once at the next control period
+    float lastOutputPeak = 0.0f;                   // audio thread: the peak of the last block
+    ContentHub::Snapshot lastContentSnap;          // audio thread: the content the snapshot of the last normal block read (read again while the swap waits)
+    Event presetDeferred[kPresetDeferredEvents];   // audio thread: the events of the swap window
+    int presetDeferredCount = 0;
+    void applyPresetBoundary() noexcept;
     int controlPos = 0;
     float lastNoteSemis = 60.0f;
     bool haveLastNote = false;
