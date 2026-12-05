@@ -31,26 +31,34 @@
   Run with `-fsanitize=float-cast-overflow` to catch a NaN converted to an integer
   exponent even when the numerical result happens to propagate NaN.
 
+## What a test asserts
+
+- Every test case states one expected behaviour in its name and checks it in its body; a case that only prints (a timing report, a baseline recorder) is a benchmark, not a test, and lives in `bench/` or runs by hand.
+- A bound or constant names its source in a short comment: a row `m-NNN` of `docs/measurements/measurements.csv`, a specification (for the effects `docs/engine-spec/06-effects.md` at commit `db0a6e52a^`), or a one-line derivation. A number without a source is deleted with its check.
+- No recorded checksum and no frozen copy of earlier code: an optimised path is compared with the plain path of the same build in the same run (an in-engine reference switch such as `setSavingsOff`, `setReference`, `scalarOnly`, or the float definition of an integer form), so no value differs per architecture or compiler. A `*-CHECKSUM` line may be printed for a before / after comparison by hand; no test compares it with a stored value.
+- Flush-to-zero is set with `sbtest::FlushMode` (`core/tests/fp_flush_mode.h`: FZ on ARM, FTZ | DAZ on x86); an `__x86_64__` / `__aarch64__` / `__arm__` branch in a test selects real platform behaviour only (float modes, NEON lanes, device names).
+- No test is marked, skipped or known failing; there is no `known_failing` label.
+
 ## Which check runs when
 
 | moment | what runs | how it is started | by whom |
 |---|---|---|---|
 | on change (development loop) | only the tests of the changed area | `ctest --test-dir build-dev -R <regex> -j4` (areas below, `ctest --preset quick` for the quick set, 4 jobs); a Python test: `ctest -R synthyboy_py_<name>` or `python3 scripts/tests/run_py_test.py test_<name>.py`; a shell host test: `ctest -R <name>` in a build with `SYNTHYBOY_BUILD_MPC_SHELL=ON` | the person editing, once at the end of the task |
 | on merge | the tests of the files that changed (`git diff --name-only`), never the whole suite | as above | the coordinator |
-| CI (push or pull request to main or develop) | Ubuntu only: build with `SYNTHYBOY_BUILD_TESTS=ON`, `ctest -LE "slow|known_failing" -E ^synthyboy_py_ --parallel 4`, then after `pip install pillow numpy pypdf` every Python file as `ctest -R ^synthyboy_py_ -LE known_failing --parallel 4` (one entry per `scripts/tests/test_*.py`); no sanitizer job, no shell-mpc test, no ARM lane test | `.github/workflows/ci.yml` | GitHub |
+| CI (push or pull request to main or develop) | Ubuntu only: build with `SYNTHYBOY_BUILD_TESTS=ON`, `ctest -LE slow -E ^synthyboy_py_ --parallel 4`, then after `pip install pillow numpy pypdf` every Python file as `ctest -R ^synthyboy_py_ --parallel 4` (one entry per `scripts/tests/test_*.py`); no sanitizer job, no shell-mpc test, no ARM lane test | `.github/workflows/ci.yml` | GitHub |
 | before a push (on the maintainer's signal) | the full native run, `ctest --preset full` (4 jobs; core, tools, bench, `scripts/tests` as one entry per file, the `_full` entries, the slow gates `output_stage_presets`, `preset_sanity`, `preset_velocity_spread`, `voice_count_gain`); with `MPC_SDK` also `sh shell-mpc/accept.sh` (native build, host_sim, every shell host test plain, under ASan + UBSan and TSan, the release string proof, the ARM denormal check; its six build trees and 19 check groups run side by side, `--list` shows them) | by hand; nothing calls them automatically | the owner or the coordinator on the owner's signal |
 | device build | `scripts/build-mpc.sh`: native dump tool build (`build-native-<arch>/`), `gen-xpl-presets.py` and `check-xpl-set.py --expect-count`, Docker build per architecture, skin schema check of `skin/`, then `validate_synthyboy_skin.py` and the SDK `validate.py`; these start together where their inputs allow (Docker builds, xpl set and skin schema check; the two validators), any failure aborts before the package is produced; no ctest, no host test | `scripts/build-k61.sh`, `build-xl.sh` | whoever builds for a device |
 | install on a device | `validate_synthyboy_skin.py` (skip: `SYNTHYBOY_SKIP_SKIN_VALIDATION=1`), then the ssh install | `scripts/install-mpc-package.sh` | whoever installs |
 | release package | `validate_synthyboy_skin.py` on the plugin folder; no test gate in the script, the full run above comes first | `scripts/package-mpc-release.py` | the owner |
 | on a device (by hand, needs `DEVICE-LOCK` / `DEVICE-LOCK-XL`) | `scripts/xl-ui-test/run.py` (editor tour, cases `cases*.json`), `.agents/skills/mpc-tab-latency`, `mpc-switch-latency`, `mpc-open-screen/mpc-screen.py`; timing measurements are serial | by hand | the person with the device |
 
-Label meaning in the core build: `slow` (about 5 s or more alone, left out of the quick set), `audit` (`param_semantics`), `full` (the `_full` entries), `known_failing` (registered, fails on develop and is a known failure; left out of the quick set, listed by the full run), `timing` (a wall clock or CPU time bound: the entry is `RUN_SERIAL`).
+Label meaning in the core build: `slow` (about 5 s or more alone, left out of the quick set), `audit` (`param_semantics`), `full` (the `_full` entries), `timing` (a wall clock or CPU time bound: the entry is `RUN_SERIAL`).
 
 ### Parallel rules
 
 Everything runs in parallel unless it measures time or needs a device. The commands above use 4 jobs (`CMakePresets.json` `jobs: 4`, `--parallel 4` in CI, `-j4` in the Safian machine limits; heavy commands go through `buildslot.sh`, at most 2 at once).
 Wall times of the two full runs on this Mac: `sh shell-mpc/accept.sh` `m-127`, the full native build and `ctest --preset full` `m-128` (`docs/measurements/measurements.csv`).
-- **Serial, and why**: a test with a wall clock or CPU time bound has the label `timing` and `RUN_SERIAL` (ctest runs it with nothing else running, so load from other tests cannot flip it): `filter_response`, `osc_displays`, `helper_thread`, `fxopt_hyper`, `fxopt_reverb_vintage`, `tier_bench_evict_flag`, and the split entries `<name>_timing` (`osc_types`, `filter_response_rates`, `fx_extra_b` (conv_real_fft, conv_ref), `formula`, each with a `_full_timing` twin where a `_full` entry exists). The other cases of those binaries run in parallel (`test_main.cpp`: `--only` / `--skip`; a new bound in one case: `synthyboy_add_test(... TIMING_CASES <case>)`). `ctest -L timing` runs just these. Device steps (`xl-ui-test`, the latency tools) are serial by the device lock.
+- **Serial, and why**: a test with a wall clock or CPU time bound has the label `timing` and `RUN_SERIAL` (ctest runs it with nothing else running, so load from other tests cannot flip it): `filter_response`, `osc_displays`, `helper_thread`, `tier_bench_evict_flag`, and the split entries `<name>_timing` (`osc_types`, `filter_response_rates`, `fx_extra_b` (conv_realfft_speed), each with a `_full_timing` twin where a `_full` entry exists). The other cases of those binaries run in parallel (`test_main.cpp`: `--only` / `--skip`; a new bound in one case: `synthyboy_add_test(... TIMING_CASES <case>)`). `ctest -L timing` runs just these. Device steps (`xl-ui-test`, the latency tools) are serial by the device lock.
 - **No shared paths**: a test makes its scratch path with `sbtest::uniqueTempPath (tag)` (core), `mkdtemp` or a `$$` / pid name (shell tests, scripts); never a fixed `/tmp` name. The developer log of the plugin is `/tmp/synthyboy-dev.log` by default (the device tools read it); the environment variable `MPCKIT_LOG_FILE` (read once at start) gives a process its own file, `<file>.conf` is then its control file: every ctest entry and every `accept.sh` job that loads the plugin sets it (`SYNTHYBOY_MPC_PROFILE_REPORT` likewise). `build-mpc.sh` keeps one native tree per `--arch` value.
 - **Not parallel by construction**: two runs of the same `build-native-<arch>`, and the other `/tmp/synthyboy-*` diagnostic files the plugin writes (status, overlay switches).
 - Python: one ctest entry per file, `ctest -j4 -R ^synthyboy_py_`; a Python without Pillow / numpy / pypdf shows the affected files as `Not Run` (exit code 77 of `run_py_test.py`), CI installs them.
@@ -61,7 +69,7 @@ Checks that exist but no gate starts, run them by hand when their area changes (
 - `shell-mpc/overlay/tests/compute_bench.cpp`: a benchmark of one filter curve, run on a device; not a test.
 - `shell-mpc/tests/run_arm_denormal_check.sh --cross-check`: the static ARM32 and AArch64 binaries of the denormal check (the native run is in `accept.sh`).
 - `tools/param-audit/synthyboy_param_audit` (the scan of every key, writes `keys.jsonl`, exit code always 0, no verdict script:). The audit test is `param_semantics`.
-- A shell host test outside `accept.sh`: `cmake -S . -B build-shell -G Ninja -DSYNTHYBOY_BUILD_TESTS=ON -DSYNTHYBOY_BUILD_MPC_SHELL=ON -DMPC_SDK_DIR=$MPC_SDK && cmake --build build-shell -j4 && ctest --test-dir build-shell -LE 'slow|known_failing' -R _host`
+- A shell host test outside `accept.sh`: `cmake -S . -B build-shell -G Ninja -DSYNTHYBOY_BUILD_TESTS=ON -DSYNTHYBOY_BUILD_MPC_SHELL=ON -DMPC_SDK_DIR=$MPC_SDK && cmake --build build-shell -j4 && ctest --test-dir build-shell -LE slow -R _host`
   (the shell host tests are built by `all` there).
 - After a preset is edited, `content/presets/contentpack.json` and `content/presets/index.json` are edited with it and committed together (no generator: `python3 tools/contentpack/contentpack.py manifest --dir content/presets` rewrites the manifest from the directory, `index.json` is edited directly); `ctest -R factory_pack_verifies` and `preset_index_host` fail otherwise.
 
@@ -164,11 +172,9 @@ Tests of 2 s or more (seconds; "alone, full" is the time of the coverage as it w
 | synthyboy_tier_bench_evict_flag | 24.8 | 23.8 | same | Passed |
 | synthyboy_test_synth_engine | 22.7 | 21.4 | 5.8 | Passed |
 | synthyboy_test_filter_pair | 21.5 | 20.6 | same | Passed |
-| synthyboy_test_fxopt_reverb_vintage | 16.1 | 15.3 | same | Failed |
 | synthyboy_test_filter_response_rates | 15.2 | 14.9 | 5.8 | Passed |
 | synthyboy_test_param_snapshot | 13.9 | 12.9 | 2.2 | Passed |
 | synthyboy_test_param_semantics | 11.6 | 13.6 | same | Passed |
-| synthyboy_test_lib_quantize_levels | 10.7 | 10.6 | same | Passed |
 | synthyboy_test_rt | 8.8 | 10.1 | same | Passed |
 | synthyboy_test_spectral | 7.3 | 7.2 | same | Passed |
 | synthyboy_test_clap_content | 6.8 | 6.8 | same | Passed |
@@ -176,15 +182,11 @@ Tests of 2 s or more (seconds; "alone, full" is the time of the coverage as it w
 | synthyboy_test_filters_extra | 6.4 | 6.5 | same | Passed |
 | synthyboy_test_note_storm | 5.0 | 5.3 | same | Passed |
 | synthyboy_test_voice | 4.9 | 4.9 | same | Passed |
-| synthyboy_test_fxopt_reverb_ref | 4.8 | 4.5 | same | Passed |
-| synthyboy_test_fxopt_hyper | 3.9 | 4.0 | same | Passed |
 | synthyboy_test_wt_osc_savings | 4.0 | 3.6 | same | Passed |
 | synthyboy_test_state | 4.0 | 4.0 | same | Passed |
 | synthyboy_test_fx_makeup | 3.6 | 3.5 | same | Passed |
-| synthyboy_test_fxopt_cpu_distortion | 3.5 | 3.4 | same | Passed |
 | synthyboy_test_threads | 3.5 | 3.1 | same | Passed |
 | synthyboy_fuzz_smoke | 3.4 | 3.0 | same | Passed |
-| synthyboy_test_alias_baseline | 3.3 | 3.4 | same | Passed |
 | synthyboy_test_profile | 3.0 | 3.1 | same | Passed |
 | synthyboy_test_wt_osc_shared_decim | 2.7 | 2.9 | same | Passed |
 | synthyboy_test_spectral_add_harmonics | 2.8 | 2.8 | same | Passed |
@@ -199,8 +201,6 @@ Tests of 2 s or more (seconds; "alone, full" is the time of the coverage as it w
 ### Tests that fail on this machine (not caused by the load, not changed by the split)
 
 - `synthyboy_py_skin_sync` (`scripts/sync-skin-from-components.py --check`: skin/ equals what `components/` generate): label `slow`, about 32 s alone (24 cases, each compares a mutated copy of skin/ with the generator output, which is generated once per process; the plain command takes about 1.3 s with a warm probe cache, about 6 s on the first run after a header change). It runs in the full run before a push and in the CI Python step, not in `--preset quick`; run it after every change of a registered component (`components/native/skin-sync.json`) or of `components/sizes.json` / `colors.json`.
-- `synthyboy_test_fxopt_reverb_vintage` fails 3 of 3 runs alone on this VM: `vintage cpu ratio live / reference 0.875 .. 0.880 (model 0.65 ARM, 0.72 x86; limit 0.85)`.
-  It is not a flaky test on this machine but a ratio the Xeon does not reach; the limit was not touched. It passed in the owner's runs on other x86 machines.
 
 - `synthyboy_test_filter_response` is borderline on this machine even alone: `worstMs < 5.0` (thread CPU time, best of 5) measured worst 4.79, 5.34 and 4.71 ms in three runs in a row,
   and failed once in the `ctest -j2` run of the full set (the quick set passed 3 of 3). It has `RUN_SERIAL`, so load from other ctest jobs is not the cause; the limit was not touched.
@@ -211,7 +211,7 @@ Tests of 2 s or more (seconds; "alone, full" is the time of the coverage as it w
 |---|---|---|
 | voice_opt (328 s) | `matrix_zero_skip_gives_the_same_deltas_for_every_special_value` (full grid, 2 820 checks of the binary in total) | 219 |
 | | `ffloor_on_the_bits_is_std_floor_for_every_pattern` (2^32 patterns) | 28 |
-| | `ffloor_on_the_bits_is_the_form_before_for_every_pattern_with_flush_to_zero` (2^32) | 20 |
+| | `ffloor_on_the_bits_is_std_floor_for_every_pattern_with_flush_to_zero` (2^32) | 20 |
 | | `voice_opt_engine_factory_presets_are_bit_identical` | 17 |
 | | `voice_opt_engine_random_patches_are_bit_identical` | 10 |
 | | `voice_param_read_zero_test_on_the_bits_is_the_float_compare_for_every_pattern` (2^32) | 5.5 |
@@ -220,36 +220,13 @@ Tests of 2 s or more (seconds; "alone, full" is the time of the coverage as it w
 | osc_types (36 s) | `render_osc_warp_bake_matches_the_live_warp` | 11 |
 | | `osc_warps_odd_even_and_filter` | 7.3 |
 | | `osc_spectral_morph_vectors`, `osc_xy_control_warp_axes`, `osc_xy_control_every_granular_axis` | 3.9, 2.1, 1.9 |
-| fx (25 s) | `fx_reverb_levels_and_tails_of_the_six_types`, `fx_svf_styles_2_to_5_vectors`, `fx_reverb_rt60_table_r1` | 6.8, 6.1, 3.5 |
+| fx (25 s) | `fx_reverb_tails_of_the_six_types`, `fx_svf_styles_2_to_5_vectors` | 6.8, 6.1 |
 | engine (21 s) | `engine_is_finite_and_bounded_under_random_patches`, `engine_rt_sequence_is_finite`, `filters_stay_bounded` | 8.8, 6.8, 3.9 |
 | filter_response_rates (15 s) | `filter_response_every_model_at_96000_is_finite_and_fast` | 14.8 |
 | param_snapshot (13 s) | `param_snapshot_every_parameter_alone_high`, `..._low` | 8.2, 3.9 |
 
 Check counts of these binaries before the split (the printed `N check(s)`): voice_opt 2820, engine 3337, fx 9263, osc_types 4389, filter_savings 361827,
 param_snapshot 81, filter_response_rates 5359. With `SB_TEST_FULL=1` they print the same numbers after the split (see "Quick set and full set" below).
-
-## `fxopt_vintage_speed` on x86-64 (same VM): not a regression of the live reverb
-
-The test (`core/tests/test_fxopt_reverb_vintage.cpp`) asks for a CPU time ratio of the live vintage reverb (type 3) against the frozen reference (`core/tests/ref/reverb_reference.h`, the code before the
-per chunk hoist R1) of at most 0.85; its comment gives a model of 0.65 ARM / 0.72 x86. On this VM it reads 0.83 to 0.89 and the limit is not met. What the numbers say:
-
-- `measured:` instructions, valgrind callgrind, the test's program (2 s at 44.1 kHz, set D, type 3, chunks of 32), one render, `-O3` as the tests are built, GCC 13.3 / glibc 2.39. The harness alone
-  (program generation) is 15.5 M. Reference 469.7 M, live 387.7 M (381.2 M with the all-pass taps below); net of the harness 454.1 M / 372.2 M (365.6 M): **0.820 (0.805) of the reference instructions**.
-  The live code before the CPU review commit `b32098e` (the last change to `fx_reverb.h`) was 389.7 M, so that commit did not make type 3 dearer (it saved 2 M); the file has no other change on this branch.
-- What R1 removed is exactly the hoisted libm: the reference spends 47.8 M instructions in `expf` (the 16 loop gains `gainFor` and the 7 kHz coefficient, per sample), the live code 1.3 M. That is
-  10 % of the reference (the plan also counts 36 divisions per sample, not isolated here); the live code has the 16 `sinf` of the comb modulation (47.7 M, 12 %) and the delay line code (the 26 cubic reads
-  and pushes of a sample, about 190 M, half of the run) in common with the reference. 5,148 executed instructions per sample in the reference, 4,220 in the live code.
-- `measured:` CPU time with the test's own method (alternating, best of 12 pairs, thread CPU time), four runs of the live code before the all-pass change 0.877, 0.894, 0.880, 0.858, after it 0.860, 0.872, 0.856, 0.854
-  (the VM is shared with other sessions; the earlier TODO range was 0.83 to 0.88). The time ratio is above the instruction ratio. HYPOTHESIS: the removed work is the high IPC part (libm, divisions), the
-  rest is load / dependency bound; not measured (no PMU on the VM).
-- The 0.72 is the cycle weight model (x86: libm 25, division 11, `readCubic` 18 cycles; ARM libm 60), a HYPOTHESIS that was never measured on x86. It counts 2,938 cycles per
-  sample for the reference where 5,148 instructions run, so it undercounts the shared part (the reads and the sines) and the removed share is 18 % of the instructions, not 28 %. The ARM figure (0.65) is
-  not checked here.
-- One bit identical change was made in `fx_reverb.h`: the input all-pass and the four all-passes in the row read at fixed delays, so the whole and the fractional part of the position are made once per call
-  (`DelayLine::cubicTap` / `readCubicAt`, as the flanger does) instead of on each of the 10 reads of a sample: -1.7 % instructions. Proof: `fxopt_vintage_bit_identical` (types 0 to 5, sets D / S / P, both rates,
-  both chunkings, byte compare with the reference, 121 checks) passes. It does not bring the ratio reliably under 0.85.
-- The limit is not loosened. The x86 truth (0.80 by instructions, 0.85 to 0.89 by time on a loaded VM) sits on the limit, so the test fails or passes by noise here; whether the limit becomes per platform or the
-  speed check counts instructions instead of time is a decision.
 
 ## Build time (report, same VM, 4 jobs)
 
@@ -274,7 +251,7 @@ The development loop runs the quick set; the full set is one `ctest` away and ru
 cmake --preset dev && cmake --build --preset dev          # build-dev/ ; or: cmake -S . -B build -G Ninja
 
 # quick set: everything without the label slow, the heavy cases of seven binaries reduced (85 s wall at -j2 on the x86 VM; 153 tests)
-ctest --preset quick                                       # or: ctest --test-dir build -j4 -LE 'slow|known_failing' --output-on-failure
+ctest --preset quick                                       # or: ctest --test-dir build -j4 -LE slow --output-on-failure
 
 # full set: every test, the heavy cases in full (the entries <name>_full, label slow), the audits
 ctest --preset full                                        # or: ctest --test-dir build -j4 --output-on-failure
@@ -313,7 +290,7 @@ ctest --preset full                                        # or: ctest --test-di
   Examples: filters `-R 'filter|diode|filters_extra|filter_pair'`, oscillators `-R 'osc|wt_osc|content_opt|lib_'`, effects `-R 'fx|fxopt|alias|compressor'`,
   voice and matrix `-R 'voice|param_snapshot|engine'`. One case of one binary: `build/core/tests/synthyboy_test_voice_opt <part of the case name>` (add `SB_TEST_FULL=1` for the
   full case).
-- **Timing-sensitive tests** (`filter_response`, `osc_displays`, `helper_thread`, `fxopt_hyper`, `fxopt_reverb_vintage`, `tier_bench_evict_flag`) have `RUN_SERIAL`: ctest never
+- **Timing-sensitive tests** (`filter_response`, `osc_displays`, `helper_thread`, `tier_bench_evict_flag`, the `<name>_timing` entries) have `RUN_SERIAL`: ctest never
   runs them next to another test, so `-j N` cannot make them fail; no limit was loosened. `tier_bench_evict_flag` has TIMEOUT 240 s (single run 24 s; it timed out at 120 s under `-j4`).
   `-j2` is the right width on the 4 vCPU development VM; `-j4` is what made tests of 5 to 25 s take 2 to 3 times longer.
 - **ASan / UBSan and TSan: `scripts/test-sanitizers.sh [asan|tsan|all]`** (`--help`; builds only the selected test targets in `build-asan` / `build-tsan` and runs them: ASan + UBSan on `threads`, `fuzz_smoke`, `fx_worker_race`, TSan on the two thread tests `threads` and `fx_worker_race`; `--regex` selects other tests, e.g. `--regex voice`; no CI job calls it, it is run by hand after a change in the thread or memory code). The instrumented binaries are 5 to 20 times slower and set `sbtest::instrumented ()`, which reduces the work of the
@@ -331,7 +308,6 @@ ctest --preset full                                        # or: ctest --test-di
 - Quick set (`ctest -j2 -LE slow`, 153 tests): 85.4, 86.0 and 84.2 s wall, all 153 pass; the sum of the test times is 165 s. The same selection of tests before the split (166 tests,
   the 6 that carried the label then left out) added up to 967 s (under -j2, so about 480 s wall at the best).
 - Full set (`ctest -j2`, 179 tests, the 7 `_full` entries included): 1160 s wall against 1171 s before the split; the full set does the same work as before plus the quick entries of the
-  seven binaries (about 70 s of test time), so it is not shorter; what changed is that most of it no longer has to run in the development loop. 174 of 179 pass; the 5 failures are the known
-  machine reasons above (`fxopt_reverb_vintage`, `filter_response` once, `release_scripts`) and two entries that no longer exist.
+  seven binaries (about 70 s of test time), so it is not shorter; what changed is that most of it no longer has to run in the development loop. 174 of 179 pass; the failures were  machine reasons (`filter_response` once, `release_scripts`), a CPU ratio test that no longer exists and two entries that no longer exist.
   The `_full` entries print exactly the check counts of before the split (2820, 3337, 9263, 4389, 361827, 81, 5359).
 - `ctest -LE audit` leaves out the audit test (`param_semantics`); the CI job runs `ctest -LE slow`.
