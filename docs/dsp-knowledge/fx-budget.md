@@ -18,7 +18,7 @@
   clock are added. HYPOTHESIS: the 1.25 factor holds for stacks that were not measured; V1–V3 are the three measured stacks above.
 - Prefix admission in the chain order, not "skip the one that does not fit": the later effects are dropped, the user hears the first ones as in the chain; predictable and cheap to explain.
 - A profile with `fx=all` lifts the budget (it asks for every effect); reverb with `reverb.force_enable` and the splitters are counted and never bypassed.
-- Admission rules and implementation live in `Quality::fxBudgetPct` (`core/include/synthyboy/quality.h`) and `core/engine-own/fx/fx_budget.h` / `fx_budget.cpp` (deterministic, allocation-free, evaluated from unmodulated config keys only on parameter snapshot/mask/budget change); `IEngine::fxBudgetStatus` / `FxChain::overBudgetModules() / overBudgetSlots()` report state; `shell-mpc/device_profile.h` sets `kFxBudgetLowPct` (`35` % at `low`) and `tier_bench --fx-budget PCT` / `--fx-budget-status` override and inspect it (`../perf/README.md`).
+- Admission rules and implementation live in `Quality::fxBudgetPct` (`core/include/synthyboy/quality.h`) and `core/engine-own/fx/fx_budget.h` / `fx_budget.cpp` (deterministic, allocation-free, evaluated from unmodulated config keys only on parameter snapshot/mask/budget change); `IEngine::fxBudgetStatus` / `FxChain::overBudgetModules() / overBudgetSlots()` report state; `shell-mpc/device_profile.h` sets `kFxBudgetLowPct` (`35` % at `low`) and `tier_bench --fx-budget PCT` / `--fx-budget-status` override and inspect it.
 
 ## Calibration
 

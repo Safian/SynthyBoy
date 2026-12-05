@@ -19,7 +19,7 @@
   2.29 -> 2.27 %, device pending). Use the Mac only to check that nothing got grossly slower.
 - **Bench setup on the Key 61:** `synthyboy_tier_bench` armv7 static, core 3 (kernel-isolated),
   config `low`, governor performance at 1608 MHz. 
-  `run-noteon-burst.sh`; docs: `docs/perf/README.md`.
+  `run-noteon-burst.sh`; docs: `docs/PERFORMANCE.md`.
 
 ## Decisions
 

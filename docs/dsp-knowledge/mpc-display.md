@@ -1,6 +1,12 @@
 # MPC display path
 
-The [Key 61 native control arrival study](key61-native-control-arrival.md) tracks the cold project open, first visits, revisits, graphics resources and individual visible controls.
+## Native control arrival (Key 61)
+
+- The host instantiates the TUI and renders the skin assets; the plugin publishes layout selectors, parameter values, dynamic labels and gestures. The host's own texture and font caching cannot be seen from the TUI.
+- The skin references one canvas for eleven screens and shares identical pan/level filmstrips between their users: 625 against 611 referenced PNG names, 604 distinct contents in both, with the same TUI fields and byte identical Q-Link files; the RGBA allocation estimate drops by 43.30 MiB (m-131).
+- The overlay GPU helper compiles and links five shared programs once, reuses cached layer targets of the same size, and uploads the SDF font atlas at context creation: none of it happens during native control construction.
+- One idle native UI poll costs 3.8 us before and 1.3 us after the change (m-132); that is the cost of the poll alone, not of audio, frame presentation or project loading.
+- Arrival times are an upper bound (first sample of a three-frame match on a settled reference); identical artwork across a transition cannot show when a widget was instantiated, and transparent input surfaces have no paint time. Raw captures and per-control tables: `.hw-local/mpc-perf/key61-control-audit-wpt592/`.
 
 ## Facts (XL, 2026-11-20/21)
 

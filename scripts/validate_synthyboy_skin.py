@@ -916,7 +916,7 @@ def validate_package(package, *, check_live=False, require_theme_json=True):
     if (package.name, manifest["uid"], manifest["manufacturer"], manifest["name"]) != (
             "Safian - VST - SynthyBoy", "SfSB", "Safian", "SynthyBoy"):
         raise ValueError("package folder, vendor, instrument name or UID does not match SynthyBoy")
-    # the SDK validator (tools/validate.py) and docs/plugin-folder-format.md accept a uiversion up to 0.1.0.0 (docs/dsp-knowledge/community-practices.md, row "Manifest")
+    # the SDK validator and its documentation accept a uiversion up to 0.1.0.0
     if ET.parse(package / "version.xml").findtext("uiversion") != "0.1.0.0":
         raise ValueError("missing or unsupported MPC scripted UI version")
     if require_theme_json:

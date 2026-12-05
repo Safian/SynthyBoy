@@ -31,6 +31,12 @@ Facts about how the MPC host treats our skin, each with its evidence. Raw files:
 - FACT: our skin used one shared bitmap `overlay_canvas.png` (3 292 B on disk, 1280x628 decoded = 3.2 MB RGBA in the host) as the root background of all tabs, with the fallback colour `ff1e1d1e`, while the visible ground is `#090d19`. FACT (Key 61, 2026-11-27, adcfaa5b-based skin): `colour ff090d19` with an empty image on the tabs Env 1 and Mix gives exactly the same ground (9,13,25) as the bitmap tabs (Osc A, Play); the project loads normally, the overlay page detection still reads the markers (`view: env1`, `host_background: on (sentinel read)`), no black areas. A plain colour replaces the bitmap (saves the 3.2 MB decoded background). Evidence: `exp-bg-k61/` photos (copied to the raw folder).
 - DONE (2026-11-27): every tab of the overlay skin now has `colour ff090d19` and an empty image (`skin/TUI.json`); `overlay_canvas.png` is deleted. Skin-only generation before/after: the 468 component definitions are identical and only `backgroundData` differs, on all 37 tabs. The sentinel pictures stay (page detection).
 
+## Timing habits of the community plugins (read from their sources in `.hw-local/mpc-knowledge/`, not run by us)
+- Parameter 0 is nudged by the host on every prepare, so a momentary or stepper control bound there fires only after about 40-50 ms of stable value.
+- A tap on a lit toggle arrives as two events about 130 ms apart: the ports ignore events within about 300 ms of each other.
+- Text parameters are int parameters whose value text is the display; the host re-reads the text only when the VALUE changes, so a counter is flipped and the display refresh is requested once per pass.
+- UI-only parameters (picture selectors, highlights) sit last in the table and are not automatable, so they never reach the engine.
+
 ## Capture facts used by the tools
 - Key 61: the host picture is the primary plane of `/dev/dri/card1`, our overlay is plane 38 (AR24, 800x1280, rotated); `mpc-tools/k61-photo.sh` composites both. XL: card0, overlay plane 46 (`pgrab`).
 

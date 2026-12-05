@@ -17,7 +17,7 @@ The exact command line is `scripts/build-mpc.sh [--arch arm32|arm64|all] [--out 
 7. On the host it assembles ONE plugin folder `Safian - VST - SynthyBoy` with `VST/synthyboy-arm32.so` and `VST/synthyboy-arm64.so` (the stripped copies of this run only; `VST/` is emptied first), `Content/presets` (a copy of `content/presets`), and `Content/colors.json` + `Content/sizes.json` (copies of `components/colors.json` and `components/sizes.json`).
 8. It copies the committed skin `skin/` into `Plugin Skins` (edited directly, never generated), unless `--skins DIR` is given.
 9. It copies the committed `mpc-package/plugin.json` and `version.xml` (only the binaries that were built stay in `plugin.json`).
-10. It runs the SDK's `tools/validate.py` on the finished folder. With `--arch all` the validator must report no error. The validator's schema lists `file32` and `file64` as required, while the SDK's `plugin-folder-format.md` says a 32-bit MPC uses only `file32` and a 64-bit one only `file64`; a single-architecture build (`--arch arm32` or `--arch arm64`) accepts exactly the one finding about the key of the architecture that was not built and fails on any other error.
+10. It runs the SDK validator on the finished folder. With `--arch all` the validator must report no error. The validator's schema lists `file32` and `file64` as required, while the SDK documentation says a 32-bit MPC uses only `file32` and a 64-bit one only `file64`; a single-architecture build (`--arch arm32` or `--arch arm64`) accepts exactly the one finding about the key of the architecture that was not built and fails on any other error.
 
 ### MPC XL (64-bit, AArch64)
 
