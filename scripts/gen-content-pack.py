@@ -856,34 +856,39 @@ RECIPES_ROOT = os.path.join(HERE, "..", "content-src", "wavetables")
 ADDON_RECIPES = os.path.join(HERE, "..", "content-src", "addons")
 
 
-def load_recipes(root):
-    """[{category, slug, recipe}] of a recipe folder (<Category>/<slug>/recipe.json or <Category>/<slug>.json), recipes validated; a problem stops the script with the list of errors."""
-    out, bad = [], []
+def recipe_paths(root, *, factory=False):
+    """Yield the category, slug and path for each recipe in this pack."""
     if not os.path.isdir(root):
-        return out
+        return
     for cat in sorted(os.listdir(root)):
-        d = os.path.join(root, cat)
-        if not os.path.isdir(d):
+        directory = os.path.join(root, cat)
+        if not os.path.isdir(directory):
             continue
         if cat not in wl.CATEGORIES:
-            bad.append(f"{d}: not a category folder ({', '.join(wl.CATEGORIES)})")
-            continue
-        for fn in sorted(os.listdir(d)):
-            p = os.path.join(d, fn)
-            if os.path.isdir(p) and os.path.isfile(os.path.join(p, "recipe.json")):
-                slug, rpath = fn, os.path.join(p, "recipe.json")
-            elif fn.endswith(".json"):
-                slug, rpath = fn[:-5], p
-            else:
-                continue
-            with open(rpath, "r", encoding="utf-8") as f:
-                r, errors, _warnings = wl.clean_recipe(json.load(f))
-            if r is not None and r.get("category", cat) != cat:
-                errors.append(f"category {r.get('category')!r} differs from the folder {cat}")
-            if errors:
-                bad += [f"{cat}/{slug}: {e}" for e in errors]
-                continue
-            out.append({"category": cat, "slug": slug, "recipe": r})
+            sys.exit(f"{directory}: not a category folder ({', '.join(wl.CATEGORIES)})")
+        for name in sorted(os.listdir(directory)):
+            path = os.path.join(directory, name)
+            if factory and os.path.isdir(path):
+                recipe = os.path.join(path, "recipe.json")
+                if not os.path.isfile(recipe):
+                    sys.exit(f"missing factory wavetable recipe: {recipe}")
+                yield cat, name, recipe
+            elif not factory and name.endswith(".json") and os.path.isfile(path):
+                yield cat, name[:-5], path
+
+
+def load_recipes(root, *, factory=False):
+    """Load and validate every recipe in a pack."""
+    out, bad = [], []
+    for cat, slug, path in recipe_paths(root, factory=factory):
+        with open(path, encoding="utf-8") as f:
+            recipe, errors, _warnings = wl.clean_recipe(json.load(f))
+        if recipe is not None and recipe["category"] != cat:
+            errors.append(f"category {recipe['category']!r} differs from the folder {cat}")
+        if errors:
+            bad.extend(f"{cat}/{slug}: {error}" for error in errors)
+        else:
+            out.append({"category": cat, "slug": slug, "recipe": recipe})
     if bad:
         sys.exit("recipe errors:\n  " + "\n  ".join(bad))
     return out
@@ -993,7 +998,7 @@ def main():
     ap.add_argument("--only", action="append", choices=wl.CATEGORIES, help="regenerate (or check) only this wavetable category; samples are left alone (repeatable)")
     a = ap.parse_args()
     root = os.path.abspath(a.out_root)
-    entries = load_recipes(RECIPES_ROOT)
+    entries = load_recipes(RECIPES_ROOT, factory=True)
     targets = []      # (directory, {relative path: bytes}, selected paths or None)
     wt_dir = os.path.join(root, "factory-wavetables")
     files, meta, selected = wavetable_files(entries, a.only, wt_dir) if not a.addon else ({}, {}, set())

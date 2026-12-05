@@ -1,8 +1,10 @@
+<!-- Recipe summary starts -->
 # Breath Air Bumps
 
-- **Pack path**: `Noise/breath_air_bumps` (256 frames)
-- **Scan**: Noise through two broad resonances (like the chiff and tube of a flute): the lower rises from the 18th to the 60th harmonic, the upper from the 70th to the 190th.
-- **Method**: `spec` -> `spec` -> `noise`; moving parameters: `spec.band_center`: 70 -> 190; `spec.band_center`: 18 -> 60; post: `limit=320`, `level=rms`.
-- **Practical note**: Transient or noise-spectrum table; RMS normalization keeps frame levels even across the scan.
+Noise through two broad resonances (like the chiff and tube of a flute): the lower rises from the 18th to the 60th harmonic, the upper from the 70th to the 190th.
 
-See [wavetable-generation.md](../../../../docs/usermanual/wavetable-generation.md) for shared wavetable generation practices.
+The source is `spec` (`spec` (`noise`)).
+The scan varies `spec.band_center` 70 → 190 (linear), `spec.band_center` 18 → 60 (linear).
+<!-- Recipe summary ends -->
+
+[Generation methods and lessons](../../../../docs/usermanual/wavetable-generation.md)

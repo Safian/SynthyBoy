@@ -1,8 +1,10 @@
+<!-- Recipe summary starts -->
 # Pulse Stack Spread
 
-- **Pack path**: `Analog/pulse_stack_spread` (256 frames)
-- **Scan**: Three stacked pulses whose widths spread apart from one 40 % pulse to a wide fan.
-- **Method**: `pulse`; moving parameters: `pulse.width_spread`: 0 -> 0.35; post: `limit=360`, `level=rms`.
-- **Practical note**: Smoothly band-limited and RMS-leveled across frames for click-free wavetable scanning.
+Three stacked pulses whose widths spread apart from one 40 % pulse to a wide fan.
 
-See [wavetable-generation.md](../../../../docs/usermanual/wavetable-generation.md) for shared wavetable generation practices.
+The source is `pulse`.
+The scan varies `pulse.width_spread` 0 → 0.35 (linear).
+<!-- Recipe summary ends -->
+
+[Generation methods and lessons](../../../../docs/usermanual/wavetable-generation.md)

@@ -1,8 +1,9 @@
+<!-- Recipe summary starts -->
 # FM Index Sweep
 
-- **Pack path**: `Digital/fm_index_sweep` (64 frames)
-- **Scan**: 2:1 FM, the index rising 0 to 9: sine, brass, metal.
-- **Method**: legacy(`fm_index_sweep`); moving parameters: fixed or legacy-internal scan progression; post: `limit=400`, `level=rms`.
-- **Practical note**: Hand-written legacy generator; kept bit-identical to the original factory table.
+2:1 FM, the index rising 0 to 9: sine, brass, metal.
 
-See [wavetable-generation.md](../../../../docs/usermanual/wavetable-generation.md) for shared wavetable generation practices.
+A [dedicated synthesis routine](../../../../scripts/gen-content-pack.py) renders this scan for the recipe key `fm_index_sweep`.
+<!-- Recipe summary ends -->
+
+[Generation methods and lessons](../../../../docs/usermanual/wavetable-generation.md)

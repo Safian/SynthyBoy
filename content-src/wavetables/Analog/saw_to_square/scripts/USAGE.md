@@ -1,25 +1,11 @@
-# Saw To Square — Usage
+# Usage
 
-Render this wavetable alone to a 16-bit mono FLAC (from the repository root):
-
-```sh
-python3 content-src/wavetables/Analog/saw_to_square/scripts/generate.py --out /tmp/saw_to_square.flac
-```
-
-Or from inside this wavetable folder:
+Requires Python 3 and NumPy. From this wavetable folder, render an individual 16-bit mono FLAC to a file of your choice.
 
 ```sh
 python3 scripts/generate.py --out /tmp/saw_to_square.flac
 ```
 
-Regenerate the `Analog` factory pack and manifest:
+Change [recipe.json](../recipe.json) to adjust the scan. The command above writes a preview file. From the repository root, update the shipped category and pack manifest with `python3 scripts/gen-content-pack.py --only Analog`.
 
-```sh
-python3 scripts/gen-content-pack.py --only Analog
-```
-
-Validate all recipes:
-
-```sh
-python3 scripts/wavetable-lab.py check
-```
+See the [wavetable notes](../KNOWLEDGE.md) for what the scan changes.

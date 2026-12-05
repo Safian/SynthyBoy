@@ -1,25 +1,11 @@
-# Comb Spectrum Slide — Usage
+# Usage
 
-Render this wavetable alone to a 16-bit mono FLAC (from the repository root):
-
-```sh
-python3 content-src/wavetables/Spectral/comb_spectrum_slide/scripts/generate.py --out /tmp/comb_spectrum_slide.flac
-```
-
-Or from inside this wavetable folder:
+Requires Python 3 and NumPy. From this wavetable folder, render an individual 16-bit mono FLAC to a file of your choice.
 
 ```sh
 python3 scripts/generate.py --out /tmp/comb_spectrum_slide.flac
 ```
 
-Regenerate the `Spectral` factory pack and manifest:
+Change [recipe.json](../recipe.json) to adjust the scan. The command above writes a preview file. From the repository root, update the shipped category and pack manifest with `python3 scripts/gen-content-pack.py --only Spectral`.
 
-```sh
-python3 scripts/gen-content-pack.py --only Spectral
-```
-
-Validate all recipes:
-
-```sh
-python3 scripts/wavetable-lab.py check
-```
+See the [wavetable notes](../KNOWLEDGE.md) for what the scan changes.

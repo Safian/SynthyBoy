@@ -1,8 +1,12 @@
+<!-- Recipe summary starts -->
 # Saw Stack Spread
 
-- **Pack path**: `Analog/saw_stack_spread` (256 frames)
-- **Scan**: Seven saws whose phases fan out from together to +-0.45 cycle: a single saw thins into a staircase and a comb, the supersaw look frozen in one cycle.
-- **Method**: `classic`; moving parameters: `classic.stack_spread`: 0.0 -> 0.45; post: `limit=400`, `level=rms`.
-- **Practical note**: Smoothly band-limited and RMS-leveled across frames for click-free wavetable scanning.
+Seven saws whose phases fan out from together to +-0.45 cycle: a single saw thins into a staircase and a comb, the supersaw look frozen in one cycle.
 
-See [wavetable-generation.md](../../../../docs/usermanual/wavetable-generation.md) for shared wavetable generation practices.
+The source is `classic`.
+The scan varies `classic.stack_spread` 0.0 → 0.45 (linear).
+<!-- Recipe summary ends -->
+
+[Generation methods and lessons](../../../../docs/usermanual/wavetable-generation.md)
+
+The lab flags an abrupt step during the scan. Inspect intermediate positions when using a slow modulation sweep. [Lab checks](../../../../docs/usermanual/wavetable-generation.md#what-the-generation-checks-showed)

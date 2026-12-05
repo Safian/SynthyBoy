@@ -1,8 +1,10 @@
+<!-- Recipe summary starts -->
 # Frozen Noise Variations
 
-- **Pack path**: `Noise/frozen_noise_variations` (256 frames)
-- **Scan**: Four different frozen noises (seeds 11 to 14) cross faded one into the next: the texture changes character while the colour stays the same.
-- **Method**: `mix` -> `noise` -> `noise` -> `noise` -> `noise`; moving parameters: `mix.g1`: keys(2 pts, smooth); `mix.g2`: keys(3 pts, smooth); `mix.g3`: keys(3 pts, smooth); `mix.g4`: keys(2 pts, smooth); post: `limit=320`, `level=rms`.
-- **Practical note**: Transient or noise-spectrum table; RMS normalization keeps frame levels even across the scan.
+Four different frozen noises (seeds 11 to 14) cross faded one into the next: the texture changes character while the colour stays the same.
 
-See [wavetable-generation.md](../../../../docs/usermanual/wavetable-generation.md) for shared wavetable generation practices.
+The source is `mix` (`noise`, `noise`, `noise`, `noise`).
+The scan varies `mix.g1` (keys), `mix.g2` (keys), `mix.g3` (keys), `mix.g4` (keys).
+<!-- Recipe summary ends -->
+
+[Generation methods and lessons](../../../../docs/usermanual/wavetable-generation.md)

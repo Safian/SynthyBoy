@@ -1,8 +1,10 @@
+<!-- Recipe summary starts -->
 # Step Sequence Morph
 
-- **Pack path**: `Digital/step_sequence_morph` (256 frames)
-- **Scan**: Eight levels per cycle read like a step sequencer pattern that morphs through five random patterns (slewed corners): wave sequencing staircases.
-- **Method**: `stepseq`; moving parameters: `stepseq.pos`: 0 -> 4; post: `limit=400`, `level=rms`.
-- **Practical note**: Smoothly band-limited and RMS-leveled across frames for click-free wavetable scanning.
+Eight levels per cycle read like a step sequencer pattern that morphs through five random patterns (slewed corners): wave sequencing staircases.
 
-See [wavetable-generation.md](../../../../docs/usermanual/wavetable-generation.md) for shared wavetable generation practices.
+The source is `stepseq`.
+The scan varies `stepseq.pos` 0 → 4 (linear).
+<!-- Recipe summary ends -->
+
+[Generation methods and lessons](../../../../docs/usermanual/wavetable-generation.md)

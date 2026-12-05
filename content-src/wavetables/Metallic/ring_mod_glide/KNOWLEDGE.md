@@ -1,8 +1,10 @@
+<!-- Recipe summary starts -->
 # Ring Mod Glide
 
-- **Pack path**: `Metallic/ring_mod_glide` (256 frames)
-- **Scan**: A sine with its octave, ring modulated by a sine whose ratio glides continuously from 1 to 9.5: the sum and difference lines slide through the spectrum (non-integer ratios give inharmonic clang).
-- **Method**: `ring` -> `additive`; moving parameters: `ring.c`: 1.0 -> 9.5; post: `limit=300`, `level=rms`.
-- **Practical note**: Inharmonic partials or non-integer carrier ratios create bell/metallic beating; higher notes benefit from the post harmonic limit.
+A sine with its octave, ring modulated by a sine whose ratio glides continuously from 1 to 9.5: the sum and difference lines slide through the spectrum (non-integer ratios give inharmonic clang).
 
-See [wavetable-generation.md](../../../../docs/usermanual/wavetable-generation.md) for shared wavetable generation practices.
+The source is `ring` (`additive`).
+The scan varies `ring.c` 1.0 → 9.5 (linear).
+<!-- Recipe summary ends -->
+
+[Generation methods and lessons](../../../../docs/usermanual/wavetable-generation.md)

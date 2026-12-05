@@ -1,8 +1,10 @@
+<!-- Recipe summary starts -->
 # Sine Hard Sync
 
-- **Pack path**: `Analog/sine_hard_sync` (256 frames)
-- **Scan**: A hard synced sine whose slave runs from 1 to 8 times the master, with a fade window against clicks.
-- **Method**: `sync`; moving parameters: `sync.ratio`: 1 -> 8; post: `limit=360`, `level=rms`.
-- **Practical note**: High modulation index or sync ratio expands upper harmonics; `post.limit` caps aliasing near Nyquist.
+A hard synced sine whose slave runs from 1 to 8 times the master, with a fade window against clicks.
 
-See [wavetable-generation.md](../../../../docs/usermanual/wavetable-generation.md) for shared wavetable generation practices.
+The source is `sync`.
+The scan varies `sync.ratio` 1 → 8 (linear).
+<!-- Recipe summary ends -->
+
+[Generation methods and lessons](../../../../docs/usermanual/wavetable-generation.md)

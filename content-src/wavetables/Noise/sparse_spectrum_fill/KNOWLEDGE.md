@@ -1,8 +1,12 @@
+<!-- Recipe summary starts -->
 # Sparse Spectrum Fill
 
-- **Pack path**: `Noise/sparse_spectrum_fill` (256 frames)
-- **Scan**: A noise spectrum with only 2 % of the harmonics present, filling to 100 %: a few ringing lines, a crackling comb, then full noise.
-- **Method**: `noise`; moving parameters: `noise.density`: 0.02 -> 1.1; post: `limit=320`, `level=rms`.
-- **Practical note**: Transient or noise-spectrum table; RMS normalization keeps frame levels even across the scan.
+A noise spectrum with only 2 % of the harmonics present, filling to 100 %: a few ringing lines, a crackling comb, then full noise.
 
-See [wavetable-generation.md](../../../../docs/usermanual/wavetable-generation.md) for shared wavetable generation practices.
+The source is `noise`.
+The scan varies `noise.density` 0.02 → 1.1 (linear).
+<!-- Recipe summary ends -->
+
+[Generation methods and lessons](../../../../docs/usermanual/wavetable-generation.md)
+
+The lab flags an abrupt step as the spectrum fills. Inspect the transition when using a slow modulation sweep. [Lab checks](../../../../docs/usermanual/wavetable-generation.md#what-the-generation-checks-showed)

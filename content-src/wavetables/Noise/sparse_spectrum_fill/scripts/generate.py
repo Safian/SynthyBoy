@@ -1,1 +1,1 @@
-../../../../scripts/wavetable-generate.py
+../../../../../scripts/wavetable-generate.py

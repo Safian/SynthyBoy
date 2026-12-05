@@ -1,8 +1,12 @@
+<!-- Recipe summary starts -->
 # Sync Saw Sweep
 
-- **Pack path**: `Analog/sync_saw_sweep` (256 frames)
-- **Scan**: Hard sync with a saw slave, ratio 1 to 7: a rougher, brighter sweep than the sine slave.
-- **Method**: `sync`; moving parameters: `sync.ratio`: 1.0 -> 7.0; post: `limit=300`, `level=rms`.
-- **Practical note**: High modulation index or sync ratio expands upper harmonics; `post.limit` caps aliasing near Nyquist.
+Hard sync with a saw slave, ratio 1 to 7: a rougher, brighter sweep than the sine slave.
 
-See [wavetable-generation.md](../../../../docs/usermanual/wavetable-generation.md) for shared wavetable generation practices.
+The source is `sync`.
+The scan varies `sync.ratio` 1.0 → 7.0 (linear).
+<!-- Recipe summary ends -->
+
+[Generation methods and lessons](../../../../docs/usermanual/wavetable-generation.md)
+
+The lab flags an abrupt step during the sync sweep. Inspect intermediate positions when using a slow modulation sweep. [Lab checks](../../../../docs/usermanual/wavetable-generation.md#what-the-generation-checks-showed)

@@ -1,8 +1,9 @@
+<!-- Recipe summary starts -->
 # Glass Harmonica
 
-- **Pack path**: `Spectral/additive_glass_harmonica` (48 frames)
-- **Scan**: A sparse set of partials (1 3 5 7 ...) that opens one by one and closes again.
-- **Method**: legacy(`additive_glass_harmonica`); moving parameters: fixed or legacy-internal scan progression; post: `limit=400`, `level=rms`.
-- **Practical note**: Hand-written legacy generator; kept bit-identical to the original factory table.
+A sparse set of partials (1 3 5 7 ...) that opens one by one and closes again.
 
-See [wavetable-generation.md](../../../../docs/usermanual/wavetable-generation.md) for shared wavetable generation practices.
+A [dedicated synthesis routine](../../../../scripts/gen-content-pack.py) renders this scan for the recipe key `additive_glass_harmonica`.
+<!-- Recipe summary ends -->
+
+[Generation methods and lessons](../../../../docs/usermanual/wavetable-generation.md)

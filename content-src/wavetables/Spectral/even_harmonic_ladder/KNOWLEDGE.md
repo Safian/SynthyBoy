@@ -1,8 +1,10 @@
+<!-- Recipe summary starts -->
 # Even Harmonic Ladder
 
-- **Pack path**: `Spectral/even_harmonic_ladder` (256 frames)
-- **Scan**: The fundamental plus even harmonics only (octave, 4th, 6th ...) up to the 60th: a sine grows an octave-stacked, reedy tone.
-- **Method**: `additive`; moving parameters: `additive.count`: 1 -> 60; post: `limit=400`, `level=rms`.
-- **Practical note**: Smoothly band-limited and RMS-leveled across frames for click-free wavetable scanning.
+The fundamental plus even harmonics only (octave, 4th, 6th ...) up to the 60th: a sine grows an octave-stacked, reedy tone.
 
-See [wavetable-generation.md](../../../../docs/usermanual/wavetable-generation.md) for shared wavetable generation practices.
+The source is `additive`.
+The scan varies `additive.count` 1 → 60 (linear).
+<!-- Recipe summary ends -->
+
+[Generation methods and lessons](../../../../docs/usermanual/wavetable-generation.md)
