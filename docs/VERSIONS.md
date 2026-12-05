@@ -12,6 +12,6 @@ Use the same version of SynthyBoy to reopen presets and MPC projects saved durin
 
 SynthyBoy is provided as is, without warranty. The developers disclaim liability for loss or damage arising from its use under the terms of the license. [License, sections 15 and 16](../LICENSE).
 
-## 1.0 stable
+## Soon · 1.0 stable
 
 Version 1.0 will be the first stable release.
