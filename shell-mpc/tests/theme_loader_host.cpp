@@ -302,13 +302,13 @@ void testFailureCases()
     // 8. The list container token: required, "panel" or "popup", selected on success
     {
         namespace lc = synthyboy_mpc::listcontainer;
-        const std::string token = "\"list.container\": \"panel\"";
+        const std::string token = "\"list.container\": \"popup\"";   // the committed default
         const size_t pos = validSizes.find (token);
-        check (pos != std::string::npos, "the shipped sizes.json carries the token list.container");
+        check (pos != std::string::npos, "the shipped sizes.json carries the token list.container (popup)");
         if (pos != std::string::npos)
         {
             writeFileText (tmp / "colors.json", validColors);
-            for (const char* bad : { "\"list.container\": \"drawer\"", "\"list.container\": 1", "\"list.other\": \"panel\"" })
+            for (const char* bad : { "\"list.container\": \"drawer\"", "\"list.container\": 1", "\"list.other\": \"popup\"" })
             {
                 std::string modded = validSizes;
                 modded.replace (pos, token.size(), bad);
@@ -316,12 +316,12 @@ void testFailureCases()
                 check (! theme::loadFromDir (tmp.string(), err) && err.find ("list.container") != std::string::npos,
                        std::string ("a missing or unknown list.container fails and names the token: ") + bad + " / " + err);
             }
-            std::string popup = validSizes;
-            popup.replace (pos, token.size(), "\"list.container\": \"popup\"");
-            writeFileText (tmp / "sizes.json", popup);
-            check (theme::loadFromDir (tmp.string(), err) && lc::kind() == lc::Kind::popup, "list.container popup selects the popup container: " + err);
-            writeFileText (tmp / "sizes.json", validSizes);
+            std::string panel = validSizes;
+            panel.replace (pos, token.size(), "\"list.container\": \"panel\"");
+            writeFileText (tmp / "sizes.json", panel);
             check (theme::loadFromDir (tmp.string(), err) && lc::kind() == lc::Kind::panel, "list.container panel selects the panel container: " + err);
+            writeFileText (tmp / "sizes.json", validSizes);
+            check (theme::loadFromDir (tmp.string(), err) && lc::kind() == lc::Kind::popup, "the shipped list.container (popup) selects the popup container: " + err);
         }
     }
 
