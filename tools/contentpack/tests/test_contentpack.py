@@ -3,7 +3,7 @@
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
-# Run: python3 -I -m unittest discover -s tools/contentpack/tests -v     (registered with CTest as synthyboy_test_contentpack)
+# Run: python3 -I -m unittest discover -s tools/contentpack/tests -v     (registered with CTest as synthyboy_py_contentpack)
 
 import contextlib
 import hashlib

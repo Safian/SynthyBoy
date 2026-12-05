@@ -57,8 +57,7 @@ Wall times of the two full runs on this Mac: `sh shell-mpc/accept.sh` `m-127`, t
 
 Checks that exist but no gate starts, run them by hand when their area changes (all pass today unless a TODO.md item says otherwise):
 
-- `scripts/xl-ui-test/test_*.py`, helpers of the device runner, no device needed: `cd scripts/xl-ui-test && python3 -m unittest discover -s . -p 'test_*.py'` (34 tests).
-- `.agents/skills/mpc-open-screen/test_mpc_screen.py`, `mpc-screen.py` against a fake device: `cd .agents/skills/mpc-open-screen && python3 -m unittest test_mpc_screen` (25 tests).
+- `scripts/xl-ui-test/test_*.py` (ctest `synthyboy_py_xl_ui_*`, helpers of the device runner, no device needed) and `.agents/skills/mpc-open-screen/test_mpc_screen.py` (ctest `synthyboy_py_mpc_open_screen`, `mpc-screen.py` against a fake device) are registered in `scripts/tests/CMakeLists.txt`.
 - `shell-mpc/overlay/tests/compute_bench.cpp`: a benchmark of one filter curve, run on a device; not a test.
 - `shell-mpc/tests/run_arm_denormal_check.sh --cross-check`: the static ARM32 and AArch64 binaries of the denormal check (the native run is in `accept.sh`).
 - `tools/param-audit/synthyboy_param_audit` (the scan of every key, writes `keys.jsonl`, exit code always 0, no verdict script: TODO.md T-249). The audit test is `param_semantics`.
