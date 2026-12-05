@@ -883,7 +883,7 @@ size_t builtinBankBytes() noexcept
     size_t total = 0;
     for (int c = 0; c <= kNumWavetableChoices; ++c)
         if (const Wavetable* t = builtinWavetable (c))
-            total += t->memoryBytes();
+            total += t->tableBytes();   // without the on-demand spectra: the number does not depend on what was played before
     return total;
 }
 

@@ -282,6 +282,7 @@ for t in ui_time_ruler_host; do
     UI_OUT=$B/ui-images $B/${t}_asan > $B/$t.log 2>&1 || { grep -E "^FAIL|ERROR|runtime error" $B/$t.log | head; echo "ACCEPT FAIL: $t (UI components: interface, drawing, Q groups)"; exit 1; }
     grep -qE "ERROR: AddressSanitizer|runtime error" $B/$t.log && { grep -E "ERROR: AddressSanitizer|runtime error" $B/$t.log | head -5; echo "ACCEPT FAIL: $t under AddressSanitizer / UBSan"; exit 1; }
 done
+return 0   # the last check line is a "grep && fail" list: without this the job would end with the 1 of grep when nothing failed
 }
 
 grp_drivers() { # the run_*.sh drivers: event inbox, content undo ring and curves, output stage
@@ -359,6 +360,7 @@ for t in curve_host gpu_backend_host; do
     fi
     grep -q "^FAIL" $TL/$t.log && { grep "^FAIL" $TL/$t.log; echo "ACCEPT FAIL: tsan $t"; exit 1; }
 done
+return 0   # the last check line is a "grep && fail" list: without this the job would end with the 1 of grep when nothing failed
 }
 
 grp_asan_live() { # close stress and close hang under AddressSanitizer + UBSan
@@ -398,6 +400,7 @@ c++ -std=c++17 -O1 -g -fsanitize=thread -I shell-mpc -o $TL/q_router_review_host
 run_tsan "$TL/q-router-review.log" $TL/q_router_review_host
 grep -qE "^FAIL|WARNING: ThreadSanitizer" $TL/q-router-review.log && { grep -E "^FAIL|WARNING" $TL/q-router-review.log | head; echo "ACCEPT FAIL: tsan q_router_review_host"; exit 1; }
 # the layout lint of every plugin-drawn page (Init and every factory preset) against its baseline, and its own self test
+return 0   # the last check line is a "grep && fail" list: without this the job would end with the 1 of grep when nothing failed
 }
 
 grp_robust() { # the robustness review hosts: plain, AddressSanitizer + UBSan and ThreadSanitizer
@@ -414,6 +417,7 @@ for t in safe_file_host poll_guard_host display_thread_host startup_timing_host 
     run_tsan "$TL/$t.log" $TL/$t
     grep -qE "^FAIL|WARNING: ThreadSanitizer" $TL/$t.log && { grep -E "^FAIL|WARNING" $TL/$t.log | head; echo "ACCEPT FAIL: tsan $t"; exit 1; }
 done
+return 0   # the last check line is a "grep && fail" list: without this the job would end with the 1 of grep when nothing failed
 }
 
 grp_robust2() { # host strings and chunk review hosts

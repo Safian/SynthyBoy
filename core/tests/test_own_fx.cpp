@@ -1787,6 +1787,7 @@ TEST (fx_t013_zipper_smoothing_eliminates_32_sample_steps)
 TEST (fx_t013_int_delay_over_255_samples_does_not_clip)
 {
     own::IntDelay d;
+    d.prepare();   // the owner prepares it off the audio thread; set () never allocates
     d.set (1000);
     CHECK_EQ (d.get(), 1000);
     std::vector<float> l (1200, 0.0f), r (1200, 0.0f);

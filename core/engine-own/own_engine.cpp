@@ -1049,6 +1049,8 @@ void OwnEngine::prepare (double newSampleRate, int maxBlockFrames, const Quality
     ensureVoiceResourcesSync (computeVoiceResourceMask());
     sustainPendingMask = 0;
     base.assign (paramCount(), 0.0f);
+    for (IntDelay* d : { &dlVoices, &dlBusOut[0], &dlBusOut[1], &dlBusIn[0], &dlBusIn[1], &dlMainOut, &dlDirect })
+        d->prepare();   // the latency delays get their buffers here: set () on the audio thread must not allocate (test_rt_alloc)
     classifyParams (paramClass);
     gdelta.assign (paramCount(), 0.0f);
     gdeltaR.assign (paramCount(), 0.0f);

@@ -178,12 +178,17 @@ public:
         return spec.data() + static_cast<size_t> (key) * 2 * kHarmonics;
     }
 
-    size_t memoryBytes() const noexcept
+    /** The memory of the table without the spectra (those are built on demand and published once, so they depend on what was asked of the table). */
+    size_t tableBytes() const noexcept
     {
-        size_t bytes = data.size() * sizeof (int16_t)
+        return data.size() * sizeof (int16_t)
                      + segOf.size() * sizeof (uint16_t)
                      + keyFrames.size() * sizeof (int)
                      + segInvSpan.size() * sizeof (float);
+    }
+    size_t memoryBytes() const noexcept
+    {
+        size_t bytes = tableBytes();
         if (specState.load (std::memory_order_acquire) == 2)
             bytes += spec.size() * sizeof (float);
         return bytes;

@@ -17,6 +17,7 @@ class IntDelay
 {
 public:
     static constexpr int kMax = 8191;
+    /** Allocates the two buffers. Called from the prepare of the owner, never from the audio thread: set () and process () do not allocate, a delay that was not prepared passes the signal through. */
     void prepare()
     {
         if (bufL.size() != kSize)
@@ -30,8 +31,6 @@ public:
     void set (int samples) noexcept
     {
         const int d = std::clamp (samples, 0, kMax);
-        if (d > 0 && bufL.size() != kSize)
-            prepare();
         if (d != delay)
         {
             delay = d;

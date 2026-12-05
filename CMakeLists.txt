@@ -34,6 +34,11 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_
 
 project(SynthyBoy VERSION ${SYNTHYBOY_PRODUCT_VERSION} LANGUAGES C CXX)
 
+# The tests run the Python the scripts run: the first python3 on PATH (it has the packages the scripts need, e.g. Pillow), not the newest one CMake can find.
+set(Python3_FIND_STRATEGY LOCATION)
+set(Python3_FIND_FRAMEWORK LAST)
+set(Python3_FIND_UNVERSIONED_NAMES FIRST)
+
 # Compiler cache (optional): with ccache installed the compile steps of an unchanged translation unit are served from its cache (a rebuild after a branch switch or in a
 # fresh build directory). ON by default only when ccache is found; a missing ccache is never an error. A launcher the caller set (CMAKE_<LANG>_COMPILER_LAUNCHER) is kept.
 find_program(SYNTHYBOY_CCACHE_PROGRAM ccache)
