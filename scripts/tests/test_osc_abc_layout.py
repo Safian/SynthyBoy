@@ -300,7 +300,7 @@ class OscAbcLayoutTests(unittest.TestCase):
             self.assertEqual(btn["bounds"]["acceptsHWFocus"], "Yes", key)
             self.assertGreaterEqual(_bounds(btn)[3], 40, key)
         route_face = next(c for c in self.defs["filterSelectorRoute_150x40"]["componentsData"] if c["componentData"]["type"] == "Image")
-        self.assertEqual(route_face["componentData"]["data"]["image"], "filter_selector_route_150x40.png")
+        self.assertEqual(route_face["componentData"]["data"]["image"], "selector_dropdown_150x40_flat.png")
         route_open = next(c for c in self.defs["filterSelectorRoute_150x40"]["componentsData"] if c["componentData"]["type"] == "Button")
         self.assertEqual(route_open["bounds"]["acceptsHWFocus"], "Yes")
 

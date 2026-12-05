@@ -3393,7 +3393,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "hdr_dd_260x40.png"
+         "image": "selector_dropdown_260x40_40.png"
         }
        },
        "handle remapping": {
@@ -3524,7 +3524,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "hdr_dd_260x40.png"
+         "image": "selector_dropdown_260x40_40.png"
         }
        },
        "handle remapping": {

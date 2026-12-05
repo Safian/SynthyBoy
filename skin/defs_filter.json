@@ -1196,7 +1196,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "filter_selector_391x56.png"
+         "image": "selector_face_391x56.png"
         }
        },
        "handle remapping": {
@@ -1226,7 +1226,7 @@
            "version": 1,
            "name": "Titillium Web",
            "style": "SemiBold",
-           "height": 18.0
+           "height": 17.0
           },
           "colour": "ffeef1ff",
           "justification": "left verticallyCentred",
@@ -1350,7 +1350,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "filter_selector_391x56.png"
+         "image": "selector_face_391x56_disabled.png"
         }
        },
        "handle remapping": {
@@ -1380,9 +1380,9 @@
            "version": 1,
            "name": "Titillium Web",
            "style": "SemiBold",
-           "height": 18.0
+           "height": 17.0
           },
-          "colour": "ff6e7a9b",
+          "colour": "ffb9bdc9",
           "justification": "left verticallyCentred",
           "case": "Original"
          },
@@ -1419,7 +1419,7 @@
            "style": "SemiBold",
            "height": 13.0
           },
-          "colour": "ff6e7a9b",
+          "colour": "ffb9bdc9",
           "justification": "left verticallyCentred",
           "case": "Original"
          },

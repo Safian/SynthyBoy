@@ -1009,9 +1009,9 @@
            "version": 1,
            "name": "Titillium Web",
            "style": "SemiBold",
-           "height": 18.0
+           "height": 15.0
           },
-          "colour": "ffaab2d8",
+          "colour": "ff829bc4",
           "justification": "left verticallyCentred",
           "case": "Original"
          },
@@ -3347,7 +3347,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "hdr_dd_220x40.png"
+         "image": "selector_dropdown_220x40_40.png"
         }
        },
        "handle remapping": {
