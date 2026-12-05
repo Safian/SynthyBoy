@@ -209,7 +209,7 @@ private:
     void publishStats() noexcept;
     void publishMissing() noexcept;
     unsigned contentAskedFor() const noexcept;
-    /** Bit i: voices[i] is active (each voice keeps its bit, Voice::attachPool; CPU-REVIEW-VOICE-MOD.md V10). forEachActive (f) calls f (i) for the active voices in ascending index, the
+    /** Bit i: voices[i] is active (each voice keeps its bit, Voice::attachPool; CPU-REVIEW-VOICE-MOD.md (deleted, git show 1f606ba0b^:docs/release/CPU-REVIEW-VOICE-MOD.md) V10). forEachActive (f) calls f (i) for the active voices in ascending index, the
         order of the loops over the pool it replaces (with kOwnSavingVoiceControl: those loops). */
     uint64_t activeMask = 0;
     template <class F> void forEachActive (F&& f) noexcept;

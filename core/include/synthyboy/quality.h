@@ -106,7 +106,7 @@ struct Quality
         struck again with the same settings takes them from it. The sound is bit-identical to the cache off (only the work differs). Negative (default): by the tier, on when `oversampling` is 1 (low; owner decision
         2026-11-21), off for medium and high. 0 off, 1 on (bench / measurement, tier_bench --start-cache / --no-start-cache). */
     int spectralStartCache = -1;
-    /** The FX cost budget (core/engine-own/fx/fx_budget.h, docs/perf/fx-budget.md): the most the effect instances that run may cost together, in percent of the time of a 128 frame block at 44.1 kHz on the
+    /** The FX cost budget (core/engine-own/fx/fx_budget.h, docs/dsp-knowledge/fx-budget.md): the most the effect instances that run may cost together, in percent of the time of a 128 frame block at 44.1 kHz on the
         Key 61 (the calibration of the cost table). 0 (default): unlimited, every effect the mask lets run runs, the sound is the one of every earlier version. > 0: the instances are admitted in the chain order
         (rack Main, Bus 1, Bus 2, then the order inside the rack) while the running sum of their costs stays within the budget; the rest are bypassed like an effect the mask switches off (the 10 ms crossfade,
         the loudness left as a gain). The parameters keep their values; the engine tells which instances are over budget (IEngine::fxBudgetStatus). */

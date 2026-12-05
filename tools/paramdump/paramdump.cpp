@@ -1,5 +1,5 @@
 // SynthyBoy - paramdump: the whole parameter table as JSON, the machine readable description of the parameters
-// (docs/ARCHITECTURE.md R4). docs/params.json is this output; hand editing turns it into docs/PARAMETERS.md.
+// (docs/ARCHITECTURE.md R4). docs/params.json is this output.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //

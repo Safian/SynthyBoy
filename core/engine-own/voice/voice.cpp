@@ -826,7 +826,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
     const ParamIndex& pi = *pidx;
     const double dt = kControlPeriod / g.sampleRate;
     const float fdt = static_cast<float> (dt);
-    // the parameter reads of this function with the snapshot and the delta arrays in locals (CPU-REVIEW-VOICE-MOD.md V5): a call between two reads (modulatedSlow, an oscillator
+    // the parameter reads of this function with the snapshot and the delta arrays in locals (CPU-REVIEW-VOICE-MOD.md (deleted, git show 1f606ba0b^:docs/release/CPU-REVIEW-VOICE-MOD.md) V5): a call between two reads (modulatedSlow, an oscillator
     // update) no longer forces this->modP and gl->base to be loaded again. These hide the members P () and PR () inside tick (); the same values.
     const float* const pBase = g.base;
     const float* const pMod = modP;
@@ -1803,7 +1803,7 @@ inline float peakOf (const float* x, int n) noexcept
     return peak::peakAbs (x, n);   // NEON where built (dsp/peak.h): the same float as the scalar loop it replaced, NaN passed over
 }
 
-/** The first write into a routing buffer (CPU-REVIEW-VOICE-MOD.md V6): d[k] = 0.0f + a[k] * g, lane by lane the operations of simd::addScaled on a buffer of +0 (the same +0 + product, so a
+/** The first write into a routing buffer (CPU-REVIEW-VOICE-MOD.md (deleted, git show 1f606ba0b^:docs/release/CPU-REVIEW-VOICE-MOD.md) V6): d[k] = 0.0f + a[k] * g, lane by lane the operations of simd::addScaled on a buffer of +0 (the same +0 + product, so a
     product of -0 gives +0 as before; NEON: the same vmulq / vaddq). */
 inline void firstScaled (float* d, const float* a, float g, int n) noexcept
 {

@@ -40,7 +40,7 @@ constexpr int kNumModDestinations = 1320; // 453 after B15 + B20 stereo_routing 
                                          // + compressor low / mid / high lower_threshold, upper_threshold, lower_ratio, upper_ratio (1250 .. 1261), appended to preserve every old destination choice
                                          // + the 58 modulatable keys of osc4.* appended at 1262 .. 1319 (positions 2637 .. 2779)
 
-/** Source k (0-based) has the choice value k + 1; the order is the one of the list in docs/PARAMETERS.md. */
+/** Source k (0-based) has the choice value k + 1; the order is the one of the sources in docs/params.json. */
 const ModSourceInfo* modSourceTable() noexcept;
 size_t modSourceCount() noexcept;
 
