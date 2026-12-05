@@ -1378,7 +1378,7 @@ void SynthEngine::reset()
     heldSrcValid = false;
     for (int c = 0; c < numChannels; ++c)
     {
-        bendSemis[c] = modWheel[c] = aftertouch[c] = 0.0f;
+        bendSemis[c] = modWheel[c] = cc1ModWheel[c] = aftertouch[c] = 0.0f;
         sustainDown[c] = false;
     }
     sustainPendingMask = 0;
@@ -1914,6 +1914,8 @@ void SynthEngine::setSustain (int channel, bool down) noexcept
 void SynthEngine::applyAxes (int channel, int axis, float value) noexcept
 {
     const MasterIdx& mi = paramIndex().master;
+    if (base[static_cast<size_t> (mi.mpeOn)] < 0.5f)
+        return;
     const int mode = static_cast<int> (base[static_cast<size_t> (mi.mpeXyz)] + 0.5f);
     const bool bipolarY = base[static_cast<size_t> (mi.mpeYBipolar)] >= 0.5f;
     const float y = bipolarY ? std::fabs (2.0f * value - 1.0f) : value;
@@ -2022,8 +2024,11 @@ void SynthEngine::handleEvent (const Event& e) noexcept
             }
             break;
         case Event::ModWheel:
-            modWheel[std::clamp<int> (e.channel, 0, numChannels - 1)] = std::isfinite (e.value) ? clamp01 (e.value) : 0.0f;
+        {
+            const int channel = std::clamp<int> (e.channel, 0, numChannels - 1);
+            cc1ModWheel[channel] = modWheel[channel] = std::isfinite (e.value) ? clamp01 (e.value) : 0.0f;
             break;
+        }
         case Event::Aftertouch:
         {
             const int channel = std::clamp<int> (e.channel, 0, numChannels - 1);
@@ -2400,13 +2405,16 @@ void SynthEngine::process (const Event* events, int numEvents, float* left, floa
         globals.playing = false;
     globals.songSeconds = globals.songBeats * 60.0 / std::max (globals.bpm, 1.0);
     {
-        const int xyz = static_cast<int> (base[static_cast<size_t> (pi.master.mpeXyz)] + 0.5f);
+        const bool mpe = base[static_cast<size_t> (pi.master.mpeOn)] >= 0.5f;
+        const int xyz = mpe ? static_cast<int> (base[static_cast<size_t> (pi.master.mpeXyz)] + 0.5f) : 0;
         if (xyz != lastXyzMode) // a changed mapping gives the macros back to their knobs
         {
             for (int m = 0; m < 8; ++m)
                 macroOverridden[m] = false;
             lastXyzMode = xyz;
         }
+        if (blockDirty && (! mpe || base[static_cast<size_t> (pi.master.mpeYModwheel)] < 0.5f))
+            std::copy_n (cc1ModWheel, numChannels, modWheel);
     }
     for (int m = 0; m < 8; ++m)
         globals.macro[m] = macroOverridden[m] ? macroOverride[m] : (pi.macro[m] >= 0 ? clamp01 (base[static_cast<size_t> (pi.macro[m])] * 0.01f) : 0.0f);

@@ -4,6 +4,12 @@ The Play tab puts one oscillator, one envelope and one LFO on a single page; the
 
 ## Play
 
+<!-- numbered-control-links -->
+
+**Control reference** · [Play](../controls/play.md)
+
+<!-- /numbered-control-links -->
+
 ![The Play page](../../screens/play.jpg)
 
 The page has three thirds side by side: **oscillator** (left), **envelope** (middle) and **LFO** (right). Each third has a header dropdown, a live display and its dials below. The dials are the real controls of the module the third shows, so turning a Q-Link changes that module directly. The chips on screen show which knob turns which control (eight per third, 24 in all).
@@ -19,6 +25,12 @@ The dropdown at the top of each third chooses the module it shows. The choice is
 Details: [Oscillators](oscillators.md) (Noise has its own choices there), [Envelopes](envelopes.md), [LFOs](lfos.md).
 
 ## Macros
+
+<!-- numbered-control-links -->
+
+**Control reference** · [Macros](../controls/macros.md)
+
+<!-- /numbered-control-links -->
 
 ![The Macros page](../../screens/macros.jpg)
 

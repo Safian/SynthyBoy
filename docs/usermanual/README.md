@@ -13,6 +13,8 @@ Everything you need to install and play SynthyBoy on an Akai MPC. New here? Read
 
 ## Sound design, page by page
 
+[Numbered screen controls](controls/README.md) · [Find a control by function](controls/functions.md)
+
 | Page | What it covers |
 | :--- | :--- |
 | [Play and Macros](en/play-and-macros.md) | The Play page and the eight macros |

@@ -12,6 +12,12 @@ The counter on the page reads, for example, "5 / 64 SLOTS". Each route uses one 
 
 ## Each row
 
+<!-- numbered-control-links -->
+
+**Control reference** · [Mod Matrix](../controls/mod.md)
+
+<!-- /numbered-control-links -->
+
 - the number (tap to select the row);
 - **SOURCE**: opens the list of sources;
 - **TARGET**: opens the grouped list of destinations (groups first, then parameters);
@@ -23,6 +29,12 @@ The counter on the page reads, for example, "5 / 64 SLOTS". Each route uses one 
 The selected row is a Q group: Q 1 steps through the rows, Q 2 is SOURCE, Q 3 is TARGET and Q 4 is AMOUNT.
 
 ## The slot page (MORE)
+
+<!-- numbered-control-links -->
+
+**Control reference** · [Mod Matrix Slot](../controls/mod-slot.md)
+
+<!-- /numbered-control-links -->
 
 A title names the slot (for example "SLOT 01 LFO 1 -> Filter 1 Cutoff"); **DELETE** asks for confirmation.
 
@@ -40,6 +52,12 @@ A title names the slot (for example "SLOT 01 LFO 1 -> Filter 1 Cutoff"); **DELET
 | | SYNC | LED switch (Delay Tempo Sync) |
 
 ## The source board
+
+<!-- numbered-control-links -->
+
+**Control reference** · [Mod Source Board](../controls/mod-source-board.md)
+
+<!-- /numbered-control-links -->
 
 While no slot is in use, the page shows the **source board**: all 57 sources as chips, in the groups ENVELOPES, LFOS, MACROS, PLAYER and SOUND, each with its count. Tap a chip, then pick the target. The board goes away when the first slot exists; **+ ADD** is always there. A long press on an unmodulated control opens the same board for that control.
 

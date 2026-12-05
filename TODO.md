@@ -22,6 +22,15 @@ Ezt a szakaszt a 0.9-es verziótól kell elővenni.
 - [ ] T-128 [DEVICE] XL (később Key 61): hallgasd meg és vizsgáld meg azokat a gyári wavetable-öket, amelyeket a wavetable-lab ugrálónak pontozott; kész, ha mindegyik javítottnak, újrapontozottnak vagy a jelentésben felsoroltnak minősül.
   - megjegyzés: 
 
+- [ ] T-353 [DEVICE] Ellenőrizd az [OSC review](.agents/REVIEW.md#osc-ad--options-és-detail-funkcióaudit) megállapítását az aktuális verzión. Az OSC Options/Detail választói közül az XL-en egyes listák nem nyíltak vagy az értékük nem látszott. Kész, ha a teljes választómátrix minden használt sorában megjelenik az aktuális érték, nyitható a lista és a kiválasztott érték visszaolvasható XL-en és Key 61-en.
+  - megjegyzés:
+
+- [ ] T-354 [DEVICE] Ellenőrizd az [OSC review](.agents/REVIEW.md#osc-ad--options-és-detail-funkcióaudit) megállapítását az aktuális verzión. Több OSC Options/Detail mező csak WAVE útvonalon hatott, miközben más forrástípusok is megjelenítették. Kész, ha a review típusmátrixa szerint minden látható mezőnek igazolt hanghatása van, vagy feltételesen rejtett; a Step/Ratio és a fájlalapú KEY FOLD eltérését célzott hangtesztek zárják.
+  - megjegyzés:
+
+- [ ] T-355 [DEVICE] Ellenőrizd az [OSC review](.agents/REVIEW.md#osc-ad--options-és-detail-funkcióaudit) megállapítását az aktuális verzión. Az OSC Options natív kapcsolóin az ON/OFF állapotot az XL-en főleg a szín különböztette meg. Kész, ha bekapcsolt, kikapcsolt és inaktív állapotuk egyértelmű a képernyőn.
+  - megjegyzés:
+
 ### Mod / Macros
 
 - [ ] T-156 Hosszú nyomás a TARGETS-en egy vezérlőn (6+ soros lapozás, ADD, X, Q-Link): a hosszú nyomás a plugin saját érintésfigyelése (`shell-mpc/overlay/env_ui.h` `kLongPressMs`, 600 ms); az SDK-ban nincs hosszú nyomás akció (`ui-reference.md` 4.2: csak `Mouse Down`, `Double Click`, `Enter Pressed`, nincs `Mouse Up`), és egy forrás sem írja le, hogy a host a lenyomás idejét a pluginnak továbbítja-e. Kész, ha forrás vagy az owner szava eldönti, marad-e a hosszú nyomás.
@@ -29,6 +38,9 @@ Ezt a szakaszt a 0.9-es verziótól kell elővenni.
   - megjegyzés: 
 
 ### Master / Voice / presetek
+
+- [ ] T-351 [DEVICE] Tuning & MPE (14 kontroll és a javítás a `.agents/REVIEW.md`-ben). Kész, ha a fizikai Q-Link és a kapcsolók állapotjelzése ellenőrzött, a User file és az MTS-ESP/NOTE-ON elérhetőségét a felület egyértelműen jelzi, és a Mark Only kijelzése igazolt a hardveren.
+  - megjegyzés:
 
 - [ ] T-148 Master KEY mód (elnémított indulás, az élő és a szekvenszer MIDI szétválása lejátszás közben): egy forrás sem írja le, hogy a host az élő és a szekvenszer MIDI-t megkülönbözteti-e a plugin felé (`host-contract.md` MIDI szakasz); a szétválás a plugin saját logikája. Kész, ha a viselkedés forrásból vagy az owner szavából eldől.
 
@@ -54,7 +66,7 @@ Ezt a szakaszt a 0.9-es verziótól kell elővenni.
 
 ## Eszközmérések (eszköz és mérőeszköz kell; nem szemrevételezés)
 
-- [ ] T-344 A `docs/screens/*.jpg` képernyőképek frissítése az XL-ről: kész, ha a képek az aktuális kinézetet mutatják.
+- [ ] T-344 A `docs/screens/*.jpg` képernyőképek frissítése az XL-ről: kész, ha a képek az aktuális kinézetet mutatják, a [számozott kontrollreferencia](docs/usermanual/controls/README.md) hiányzó nézeteihez van forrásfotó és minden látható kontroll számozott, a két FX előnézetet eszközfotó váltja fel, és a generátor ellenőrzése zöld.
 - [ ] T-343 Key 61, több sávos CPU/RAM-próba. A korábbi debug build négy Spectral sávos alapmérése: m-169–m-171. Kész, ha az aktuális build 2–4 egyidejű sávval mért CPU-kilógói és a rendelkezésre álló RAM a `docs/measurements/measurements.csv`-be kerültek.
 - [ ] T-130 Key 61, 256 képkockás wavetable élő váltása tartott hangon. Az Sbtestben mindkét irányban igazolt a tábla cseréje, a Master csúcs az állandósult értéken belül maradt (m-172). Kész, ha kimeneti hang alapján eldőlt, van-e rövid kattanás; a mintánkénti folyamatos jel erről a futásról nem áll rendelkezésre.
 - [ ] T-136 Key 61: hallgasd össze a 16 hangos Spectral akkord lecsengő hangjait `900` és `1700 us` indítási kerettel (`docs/dsp-knowledge/spectral-start.md`), és jegyezd fel a választott értéket; kész, ha az érték le van írva.
@@ -63,6 +75,7 @@ Ezt a szakaszt a 0.9-es verziótól kell elővenni.
 
 ## Kód, dokumentáció, döntések (eszköz nélkül)
 
+- [ ] T-356 Az OSC főoldal, Options és Detail szétszórja a WARP, UNISON, frame-, fázis- és pitch-funkciókat. Kész, ha a review funkciótáblája alapján rögzített az alapérték és eltérés helye, a közös paraméterek szerepe és a hatástalan vezérlők állapota.
 - [ ] T-349 A fülváltás csomópontköltségének csökkentése három lépésben. Mod: normál lapelhagyáskor függeszd fel a natív paraméterbankot és érvénytelenítsd a késői írásokat, a megosztott listapanel működése és a kijelzett értékek maradjanak helyesek. LFO/RND: az ADD TARGET közös hierarchikus választót használjon, az RND ne példányosítsa az LFO-only szerkesztőt és billentyűzetet. Filter: a STYLE-hoz legyen egy modellfüggő választó és az egyetlen stílusú modellekhez passzív felirat, a kikapcsolt értékkijelzés a kiválasztott Filter értékét kövesse. Kész, ha az ismétlésekkel kibontott csomópontszám csökken, a skin-sync és a skinvalidátor zöld, és a lapváltás után a kontrollok, a lista és a Q-Link helyes célra írnak. A gyorsulást később külön Key 61 mérés igazolja.
 - [ ] T-346 A görbék eltűnnek, amikor a DRM overlay réteg nem látszik. A félretett `t302-rest-bake` ág XL-próbáján a nyers primary-plane képen megjelent a nyugvó görbe, az MPC Remote Screen Viewer képén nem. A kiadási útvonal a külön overlay réteg. Kész, ha eldőlt, hogy szükséges-e a webes nézet, a standby vagy a host-képernyőkép támogatása, és a kiválasztott viselkedést eszközpróba igazolja.
 - [ ] T-334 A panel konténer listanyitói Enterre a `ListOpen` Button fogantyúján `Toggle Switch`-et írnak (`components/style.py` `list_open_actions (button=...)`); arra, hogy a `ResetOnGestureEnd/Parameter <slot>` leképezésen át a `Toggle Switch` újra élesít-e (a nyitó írás > 0.5 nyitási kérés, soha nem tárolt), nincs forrás (SDK `ui-reference.md` 4.2, 7.2 csak a modifier nevét és a `Toggle Switch` handlert írja). A kód: a plugin oldali újraélesítés lehetősége `shell-mpc/choice_list_slots.h`. Kész, ha forrás vagy az owner szava dönt a plugin oldali újraélesítésről.

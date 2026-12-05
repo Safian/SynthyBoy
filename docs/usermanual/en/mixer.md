@@ -6,6 +6,12 @@ The Mixer shows ten channel strips side by side, from left to right: **A, B, C, 
 
 ## A strip, top to bottom
 
+<!-- numbered-control-links -->
+
+**Control reference** · [Mixer](../controls/mixer.md)
+
+<!-- /numbered-control-links -->
+
 - **Power button.** On the oscillators, Noise and the filters it is the On switch of that source. On BUS1, BUS2 and MASTER it is the FX switch of that effect rack: lit means the rack's effects are active.
 - **Destination button** (tap to open the list):
 

@@ -4,9 +4,15 @@ Ranges and defaults are checked against `core/src/param_table.cpp`; the limiter 
 
 ## Master
 
-The Master page has two sides, chosen by the buttons **MAIN** and **TUNING & MPE** at the top.
+Use **Master** and **Tuning** in the bottom navigation to switch between the main controls and **Tuning & MPE**.
 
 ### MAIN side
+
+<!-- numbered-control-links -->
+
+**Control reference** · [Master](../controls/master.md)
+
+<!-- /numbered-control-links -->
 
 | Block | Control | Range and default |
 | :--- | :--- | :--- |
@@ -36,8 +42,14 @@ The Master page has two sides, chosen by the buttons **MAIN** and **TUNING & MPE
 
 ### TUNING & MPE side
 
-- **SCALE:** the scale (Chromatic (off), Major, Natural Minor, Harmonic Minor, Melodic Minor, Dorian, Phrygian, Lydian, Mixolydian, Locrian, Major Pentatonic, Minor Pentatonic, Blues, Whole Tone, Diminished (H-W), Diminished (W-H), Phrygian Dominant, Hungarian Minor, Double Harmonic, Hirajoshi), KEY (C .. B) and MODE (LED list: Conform, Mark only). The keyboard drawing shows the notes of the scale.
-- **TUNING:** A4 HZ 400 .. 480 Hz, default 440; TUNING (LED list: 12-TET, Pythagorean, Just intonation, User file); MTS-ESP and NOTE-ON switches.
+<!-- numbered-control-links -->
+
+**Control reference** · [Tuning](../controls/tuning.md)
+
+<!-- /numbered-control-links -->
+
+- **SCALE** selects the allowed notes. **KEY** sets the root from C to B. You can also set the root from a played note using **ACTIVATE SCALE INPUT**. **Conform** moves incoming notes to the nearest note in the scale. **Mark only** plays the incoming pitches as-is.
+- **TUNING** selects 12-TET, Pythagorean, Just intonation or User file. **A4 HZ** sets the local reference from 400 to 480 Hz, with 440 Hz as default. User file uses Scala tuning already stored in the preset. **MTS-ESP** and **NOTE-ON** require an external tuning source, which the standalone package does not connect to.
 - **MPE:** MPE on or off; MPE BEND 1 .. 96 semitones, default 48; XYZ TO MACROS (LED list: Off, XYZ, YZ; XYZ moves Macro 1, 2 and 3, YZ moves Macro 1 and 2); Y TO WHEEL, BEND TO X and Y BIPOLAR (LED switches).
 
 ### Pad pressure (MPC XL pads)
@@ -52,6 +64,12 @@ For pad pressure to arrive, the pad's **Full Level** must be off. Only per-pad (
 To confirm on the device: how far PAD PRESS opens the cutoff at 35 and 100 percent.
 
 ## Voice control
+
+<!-- numbered-control-links -->
+
+**Control reference** · [Voice](../controls/voice.md)
+
+<!-- /numbered-control-links -->
 
 Voice control is a sequencer of per-voice offsets: eight steps and six rows. Every new note takes the next step, so a chord or a run of notes gets slightly different pan, tuning, filter or envelope times for each voice. That is what makes a pad or a unison sound alive instead of identical copies.
 

@@ -436,6 +436,7 @@ private:
     int lastXyzMode = 0;
     bool sustainDown[numChannels] = {};
     float bendSemis[numChannels] = {}, modWheel[numChannels] = {}, aftertouch[numChannels] = {};
+    float cc1ModWheel[numChannels] = {};
     float lfoPhase[10] = {}, rlfoValue[4] = {};
     RandomLfo rlfo[4];
     LinearSmoother smoothedGain;
