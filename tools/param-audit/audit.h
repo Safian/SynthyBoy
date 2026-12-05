@@ -136,6 +136,8 @@ Ovs routeOverrides (int slot, int source, const std::string& destKey, float amou
 int destinationChoice (const std::string& key);
 /** Keys that are no sound parameter by design (UI / host / content mirrors), with the reason; nullptr when the key is not exempt. */
 const char* exemptionReason (const synthyboy::ParamInfo& info);
+/** The tier the rig of a key runs at (high, except for the keys that act only under the budget of the low tier). */
+synthyboy::Tier auditTier (const synthyboy::ParamInfo& info);
 /** Keys whose effect is abrupt by design (a click bound does not apply). */
 bool abruptByDesign (const synthyboy::ParamInfo& info);
 

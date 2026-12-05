@@ -178,7 +178,7 @@ static std::vector<Context> contextsForBase (const ParamInfo& info)
             add ("spec+lohi", cat (t, { { P + ".spec.freq_lo", 300.0f }, { P + ".spec.freq_hi", 3000.0f } }));
             add ("spec+cut", cat (t, { { P + ".spec.cut", 60.0f } }));
             add ("spec+yaxis", cat (t, { { P + ".spec.y_axis", 1.0f } }));
-            add ("spec+table", cat (t, { { P + ".spec.flt_use", 1.0f }, { P + ".spec.flt_frame", 30.0f } }));
+            add ("spec+table", cat (t, { { P + ".spec.flt_use", 1.0f }, { P + ".spec.flt_table", 13.0f }, { P + ".spec.flt_frame", 30.0f } }));
             add ("spec+warp", cat (t, { { P + ".warp.type", 1.0f }, { P + ".warp2.type", 1.0f } }));
         }
         else if (starts (sub, "multi."))
@@ -243,6 +243,8 @@ static std::vector<Context> contextsForBase (const ParamInfo& info)
             add ("phase-legato-poly", pre, "legato");
             add ("same", cat (pre, { { P + ".random_phase", 0.0f } }), "same");
         }
+        else if (sub == "lowest_only")
+            add ("lowest-sub", cat (pre, { { P + ".type", 5.0f } }), "chord8"); // type Sub: only the lowest sounding key plays, the chord is cut to its lowest note
         else if (starts (sub, "pitch_") || sub == "fixed_pitch" || sub == "transpose_snap" || sub == "ratio_src")
         {
             add ("transposed", cat (pre, { { P + ".transpose", 7.0f }, { P + ".tune", 20.0f }, { P + ".pitch_coarse", 7.0f }, { P + ".pitch_mode", 0.0f } }));
@@ -252,7 +254,8 @@ static std::vector<Context> contextsForBase (const ParamInfo& info)
             add ("snap", cat (pre, { { P + ".transpose_snap", 100.0f } }));
             if (sub == "ratio_src")
                 for (int src = 1; src <= 4; ++src)
-                    add ("ratio" + std::to_string (src), cat (pre, { { P + ".pitch_mode", 2.0f }, { P + ".ratio_src", static_cast<float> (src) }, { "osc2.on", 1.0f }, { "osc3.on", 1.0f }, { "sub.on", 1.0f } }));
+                    // the sources sound at different pitches, so that the oscillator following one of them changes with the source
+                    add ("ratio" + std::to_string (src), cat (pre, { { P + ".pitch_mode", 2.0f }, { P + ".ratio_src", static_cast<float> (src) }, { "osc1.on", 1.0f }, { "osc2.on", 1.0f }, { "osc3.on", 1.0f }, { "osc4.on", 1.0f }, { "osc1.transpose", 3.0f }, { "osc2.transpose", 7.0f }, { "osc3.transpose", 12.0f }, { "osc4.transpose", -5.0f } }));
             add ("fixed", cat (pre, { { P + ".pitch_mode", 3.0f } }));
         }
         else if (sub == "bus1_send" || sub == "bus2_send" || sub == "filter_blend")
@@ -497,6 +500,11 @@ static std::vector<Context> contextsForBase (const ParamInfo& info)
                 return out;
             }
     }
+    if (k == "reverb.force_enable") // acts only where the FX budget of the low tier bypasses the reverb (auditTier): the modules before the reverb in the chain use the budget up
+    {
+        add ("budget-low-tier", { { "chorus.on", 1.0f }, { "compressor.on", 1.0f }, { "delay.on", 1.0f }, { "distortion.on", 1.0f }, { "eq.on", 1.0f }, { "fxfilter.on", 1.0f }, { "flanger.on", 1.0f }, { "phaser.on", 1.0f }, { "reverb.on", 1.0f }, { "reverb.mix", 60.0f } }, "chord8");
+        return out;
+    }
     if (starts (k, "fx.order."))
     {
         add ("chain", { { "distortion.on", 1.0f }, { "distortion.drive", 14.0f }, { "chorus.on", 1.0f }, { "eq.on", 1.0f }, { "eq.low.gain", 12.0f }, { "phaser.on", 1.0f }, { "flanger.on", 1.0f }, { "delay.on", 1.0f }, { "reverb.on", 1.0f }, { "compressor.on", 1.0f }, { "fxfilter.on", 1.0f }, { "fxfilter.cutoff", 900.0f } }, "long");
@@ -553,6 +561,8 @@ static std::vector<Context> contextsForBase (const ParamInfo& info)
     }
 
     // ---- voice control ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+    if (k == "voicectl.osc.sub")
+        add ("voicectl-osc-d", { { "osc1.on", 0.0f }, { "osc4.on", 1.0f }, { "osc4.type", 5.0f }, { "osc4.level", 80.0f }, { "osc4.destination", 3.0f }, { "voicectl.s1.pan", 100.0f }, { "voicectl.s1.detune", 100.0f } });
     if (starts (k, "voicectl."))
     {
         add ("voicectl-osc-detuned", { { "osc2.on", 1.0f }, { "osc3.on", 1.0f }, { "noise.on", 1.0f }, { "sub.on", 1.0f }, { "osc2.transpose", 7.0f }, { "voicectl.s1.detune", 60.0f }, { "voicectl.s2.detune", -60.0f }, { "voicectl.s3.pan", 80.0f }, { "voicectl.s4.pan", -80.0f }, { "voicectl.s1.cutoff", 50.0f }, { "voicectl.s2.cutoff", -50.0f } }, "chord8");
@@ -742,7 +752,7 @@ std::vector<Context> contextsFor (const ParamInfo& info)
         if (sub == "map.key_warp")
             for (int target = 1; target <= 3; ++target)
                 if (std::string ("osc") + std::to_string (target) != P)
-                    for (int wt : { 7, 8, 9, 10 })
+                    for (int wt : { 7, 8, 9, 10, 53 })
                         add ("keywarp-source-" + P + "-target" + std::to_string (target) + "-warp" + std::to_string (wt), both (pre, { { P + ".map.key_low", 100.0f }, { "osc" + std::to_string (target) + ".on", 1.0f }, { "osc" + std::to_string (target) + ".warp.type", static_cast<float> (wt) }, { "osc" + std::to_string (target) + ".warp.amount", 100.0f } }));
         if (starts (sub, "map.key_"))
             add ("mapped-range", both (pre, { { P + ".map.key_low", 52.0f }, { P + ".map.key_high", 64.0f } }), "scale");
@@ -750,7 +760,7 @@ std::vector<Context> contextsFor (const ParamInfo& info)
             for (int wt : { 3, 27, 33 }) // the pointwise warps (Quantize and the distortion group) are the ones a grain applies (granular.h)
                 add ("gran-warp" + std::to_string (wt), both (pre, { { P + ".type", 2.0f }, { P + ".warp.type", static_cast<float> (wt) }, { P + ".warp.amount", 50.0f }, { P + ".warp2.type", static_cast<float> (wt) }, { P + ".warp2.amount", 50.0f }, { P + ".gran.rand_warp", 70.0f }, { P + ".gran.rand_warp2", 70.0f } }));
         if (sub == "multi.vel_override")
-            add ("multi-velocity", both (pre, { { P + ".type", 4.0f }, { P + ".multi.override", 1.0f }, { P + ".multi.vel_track", 100.0f } }), "legatoVel");
+            add ("multi-velocity", both (pre, { { P + ".type", 4.0f }, { P + ".multi.override", 1.0f }, { P + ".multi.vel_track", 0.0f } }), "legatoVel");
         if (sub == "pitch_bend_track")
             add ("sample-untracked-bend", both (pre, { { P + ".type", 1.0f }, { P + ".sample.loop_mode", 1.0f }, { P + ".pitch_track", 0.0f }, { "master.bend_range", 12.0f } }), "bend");
         if (sub == "sample.scan_lock_tempo")
@@ -767,7 +777,7 @@ std::vector<Context> contextsFor (const ParamInfo& info)
             add ("phase-legato", both (pre, { { P + ".phase_legato", 1.0f }, { P + ".random_phase", 100.0f }, { P + ".unison.voices", 3.0f } }), "legato");
             add ("bend-tracking", both (pre, { { P + ".pitch_track", 1.0f }, { "master.bend_range", 12.0f } }), "bend");
         }
-        if (starts (sub, "remap.r"))
+        if (starts (sub, "remap.r") || sub == "remap.fall")
             add ("remap-modulated", both (both (pre, { { P + ".wavetable", 13.0f }, { P + ".remap.on", 1.0f }, { P + ".remap.slot", 1.0f }, { "lfo1.rate", 5.0f } }), routeOverrides (1, lfo1, P + ".frame", 90.0f)));
         if (starts (sub, "sample."))
         {
@@ -780,7 +790,7 @@ std::vector<Context> contextsFor (const ParamInfo& info)
         }
         if (starts (sub, "spec."))
         {
-            add ("spec-table", both (pre, { { P + ".type", 3.0f }, { P + ".spec.flt_use", 1.0f }, { P + ".spec.flt_table", 1.0f }, { P + ".spec.flt_frame", 30.0f }, { P + ".spec.cut", 50.0f }, { P + ".spec.manual", 1.0f }, { P + ".spec.position", 40.0f } }));
+            add ("spec-table", both (pre, { { P + ".type", 3.0f }, { P + ".spec.flt_use", 1.0f }, { P + ".spec.flt_table", 13.0f }, { P + ".spec.flt_frame", 30.0f }, { P + ".spec.cut", 50.0f }, { P + ".spec.manual", 1.0f }, { P + ".spec.position", 40.0f } }));
             add ("spec-transients", both (pre, { { P + ".type", 3.0f }, { P + ".spec.transients", 1.0f } }), "fast");
         }
         if (sub == "unison.stack_repeat")
@@ -817,6 +827,11 @@ std::vector<Context> contextsFor (const ParamInfo& info)
     return out;
 }
 
+Tier auditTier (const ParamInfo& info)
+{
+    return std::strcmp (info.key, "reverb.force_enable") == 0 ? Tier::low : Tier::high;
+}
+
 const char* exemptionReason (const ParamInfo& info)
 {
     const std::string k = info.key;
@@ -831,14 +846,11 @@ const char* exemptionReason (const ParamInfo& info)
     }
     if (k == "master.tuning.mts_esp" || k == "master.tuning.mts_note_on_only")
         return "needs an MTS-ESP master connected (the shell links the client library, the core has only the seam); tested with a fake tuning source in test_param_semantics";
-    // Keys that are DEAD in every context of the ladder and not (yet) explained. The list is the open work: a key leaves it when a context makes it audible or when it is deleted.
+    // Keys that no context of the ladder can make audible, each with the reason.
     struct Exempt { const char* pattern; const char* why; };
     static const Exempt exempt[] = {
-        { "^reverb\\.force_enable$", "acts only where the FX budget of the low tier bypasses the reverb: the audit runs on the high tier; tested on the low tier in synthyboy_test_param_semantics (reverb_force_enable_exempts_the_reverb_from_the_low_tier_budget)" },
+        { "^fx\\.order\\.16$", "the sixteenth position of a permutation: fx.order is repaired to a permutation, so the last position is always the one module left and its key cannot change the sound" },
         { "^compressor\\.limit_latency_comp$|^fxi(0[1-9]|1[0-6])\\.p22$", "reports the look-ahead of the limiter as chain latency, the audio is the same; tested in synthyboy_test_param_semantics (compressor_limit_latency_comp_reports_the_look_ahead)" },
-        { "^osc[1-4]\\.(remap\\.fall|ratio_src|lowest_only|multi\\.vel_override|sample\\.slice|spec\\.flt_frame|spec\\.transients|map\\.key_warp)$", "open question: no context of the ladder makes the key audible" },
-        { "^fx\\.order\\.16$", "open question: slot 16 of the chain: no combination of enabled modules makes a different module in it audible" },
-        { "^voicectl\\.osc\\.sub$", "open question: no context of the ladder makes the key audible" },
     };
     for (const auto& e : exempt)
         if (std::regex_search (k, std::regex (e.pattern)))
