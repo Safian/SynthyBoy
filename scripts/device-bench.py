@@ -29,7 +29,7 @@ import sys
 import time
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-LOCK = pathlib.Path("/Users/szabi/Documents/Projects/Safian/.hw-local/mpc-tools/DEVICE-LOCK")
+LOCK = pathlib.Path(os.environ.get("MPC_TOOLS") or ROOT.parent / ".hw-local" / "mpc-tools") / "DEVICE-LOCK"   # a directory in the device tools folder (MPC_TOOLS)
 IMAGE = "debian:12-slim@sha256:734a72b3d6142a71993b4bc580ca01d8ca687f77a2c422d96a961d3376b179bc"
 STAGE = "/tmp/measure-round"
 os.environ.setdefault("MPC_TOOLS", str(LOCK.parent))
@@ -89,7 +89,7 @@ def cmd_build(a):
     tree.mkdir(exist_ok=True)
     env = ["-e", "ARCH=" + a.arch, "-e", "TARGETS=" + " ".join(a.targets), "-e", "JOBS=" + str(a.jobs), "-e", "HOST_UID=%d" % os.getuid(), "-e", "HOST_GID=%d" % os.getgid()]
     run = ["docker", "run", "--rm", "-v", f"{ROOT}:/src:ro", "-v", f"{tree}:/build", "-v", f"{out}:/out"] + env + [IMAGE, "bash", "-c", BUILD]
-    r = subprocess.run(["bash", "/Users/szabi/Documents/Projects/Safian/.hw-local/tools/buildslot.sh"] + run, capture_output=True, text=True)
+    r = subprocess.run((["bash", os.environ["BUILDSLOT"]] if os.environ.get("BUILDSLOT") else []) + run, capture_output=True, text=True)
     if r.returncode != 0:
         print("\n".join(r.stdout.splitlines()[-40:] + r.stderr.splitlines()[-20:]))
         sys.exit(1)

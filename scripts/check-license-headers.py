@@ -18,8 +18,7 @@ from pathlib import Path
 COPYRIGHT = "Copyright (C) 2026 Safian Szabolcs"
 SPDX = "SPDX-License-Identifier: AGPL-3.0-or-later"
 SUFFIXES = (".h", ".cpp", ".inc", ".py", ".sh", ".cmake")
-SKIP = ("skin/", "content/", "scripts/xl-ui-test/", "tools/xl-commit-shim/",
-        ".agents/skills/mpc-open-screen/")
+SKIP = ("skin/", "content/", "scripts/xl-ui-test/", "tools/xl-commit-shim/")
 
 
 def tracked_sources(root: Path):

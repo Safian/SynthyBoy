@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 Safian Szabolcs
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Offline test of mpc-screen.py: the device profiles, the navigation loop against a simulated device, the raw frame decoder.
 
 No device is contacted: a fake device object stands in for the real one. Usage: python3 .agents/skills/mpc-open-screen/test_mpc_screen.py
@@ -278,7 +280,7 @@ class RawFrames(unittest.TestCase):
 
 
 class Compose(unittest.TestCase):
-    """The owner's view: the host frame with the plugin's overlay plane (B, G, R, A, premultiplied) added over it."""
+    """The user's view: the host frame with the plugin's overlay plane (B, G, R, A, premultiplied) added over it."""
 
     def raw(self, w, h, pixel):
         return ("%d %d %d AR24 0a\n" % (w, h, w * 4)).encode() + bytes(pixel) * (w * h)

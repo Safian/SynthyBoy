@@ -1,68 +1,41 @@
 ---
 name: synthyboy-mpc-ops-build
-description: SynthyBoy MPC operations: building, packaging and installing for the Key 61 (armv7) and XL (aarch64), saved device builds, factory preset generation (.sbpreset -> .xpl), the mpc-expert and docs/dsp-knowledge rules, shared-checkout git and worktree handling, bulk find-and-replace, and screen captures (mpc-screen.py, mpc-screen-photo, docs/screens). Use before any build, release, install, preset change, device screen capture, MPC host/SDK question or mechanical multi-file change.
+description: SynthyBoy MPC operations: building, packaging and installing for the Key 61 (armv7) and XL (aarch64), device builds, factory preset generation (.sbpreset -> .xpl), host/SDK questions and the docs/dsp-knowledge rules, bulk find-and-replace, and screen captures (mpc-screen.py, mpc-screen-photo, docs/screens). Use before any build, release, install, preset change, device screen capture, MPC host/SDK question or mechanical multi-file change.
 ---
 
-# SynthyBoy MPC ops: build, release, presets, expert, git, screens
-
-Rules moved verbatim from AGENTS.md.
+# SynthyBoy MPC ops: build, release, presets, host questions, screens
 
 ## Factory presets
+- `content/presets/**/*.sbpreset` is the ONLY edited source. The MPC Sounds-browser files (`NNN-<Category>-<Name>.xpl`) are build output: `scripts/build-mpc.sh` generates them with `scripts/gen-xpl-presets.py` through the plugin's own `effGetChunk` (`dump_mpc_chunks`) and checks them with `scripts/check-xpl-set.py`; a failure aborts the build. Never commit `.xpl` files.
+- A new preset needs a group entry in `scripts/factory-preset-categories.json`; the generator fails on a preset without a group, a group entry without a preset, or a group with fewer than 4 presets.
 
-`content/presets/**/*.sbpreset` is the ONLY edited source of the factory presets. The MPC Sounds-browser files (`NNN-<Category>-<Name>.xpl`) are build output: `scripts/build-mpc.sh` generates them with `scripts/gen-xpl-presets.py` through the plugin's own `effGetChunk` (`dump_mpc_chunks`) and checks them with `scripts/check-xpl-set.py`; a failure aborts the build. Never commit `.xpl` files. A new preset needs an entry (its group) in `scripts/factory-preset-categories.json`; the generator fails on a preset without a group, an entry without a preset, or a group with fewer than 4 presets. The "no generator" rule of the "Skin editing" section below is about the SKIN only (skin JSON, header PNGs, UI C++ headers stay hand-kept); content (presets, wavetables) may be generated.
+## Build, package, install
+- Plugin package: `scripts/build-mpc.sh [--arch arm32|arm64|all] [--release] [--list-container panel|popup] ...` (Docker, Debian 12 toolchain; `MPC_SDK` required). Details: `docs/MPC.md`.
+- Build only the architecture of the device in use (Key 61: arm32/armv7, XL: arm64/aarch64); both only for a release or a release candidate.
+- One step for a device: `scripts/build-k61.sh` / `scripts/build-xl.sh` (build, archive, install; `--release`, `--no-install`, `--open "<screen>" --photo <out>`). Install a saved package folder: `scripts/k61-install.sh <folder>` / `scripts/xl-install.sh <folder>`; the installer keeps no backup of the replaced package.
+- A release is TWO archives, `armv7` (Key 61 and the other 32-bit devices) and `aarch64` (XL), each with the same plugin and the overlay layer: `scripts/release-candidate.sh --source-url URL`.
+- Skin: committed in `skin/` ([skin/TUI.json](../../../skin/TUI.json), [skin/Q-Links.json](../../../skin/Q-Links.json)); edit and generation rules in the `synthyboy-skin-lists-ui` skill. Theme tokens live only in `components/colors.json` + `components/sizes.json`, are shipped in `Content/` of the package and read by the plugin at start; a package without them is rejected.
+- Ship only the SynthyBoy native editor. Disabled controls get their own visible, read-only presentation. Build, release and installation reject a missing or broken native skin before replacing the working package. For display-path changes check the active and inactive states on the target MPC, and what the host shows while the overlay is off and after it returns.
 
-## Release packaging and which architecture to build
+## DSP and host knowledge
+- Before planning or changing DSP, real-time code, memory use or the MPC display path read the matching topic of [docs/dsp-knowledge/](../../../docs/dsp-knowledge/README.md) and follow its rules (every claim measured, from an opened source, or a test; hypotheses marked). A finding that changes a fact updates its topic file in the same commit.
+- MPC host, SDK, skin and hardware questions: look them up first (the official SDK documentation and the Open MPC sources: https://open-mpc.github.io, [docs/dsp-knowledge/skin-host-behaviour.md](../../../docs/dsp-knowledge/skin-host-behaviour.md), [docs/MPC.md](../../../docs/MPC.md)). Do not guess and do not probe on a device what the sources describe.
+- If the sources do not settle it, define ONE minimal measurement (the exact question, the smallest test), run it once, and record it: the number as one row of `docs/measurements/measurements.csv`, the finding in the matching `docs/dsp-knowledge/` page. A result that lives only in a scratch file or a chat does not count.
 
-- A release has TWO zips, built with the Open MPC tool: `armv7` (MPC Key 61 and the other 32-bit devices) and `aarch64` (MPC XL). Both hold the same plugin, with the display layer (overlay) enabled.
-- Use the committed skin ([skin/TUI.json](../../../skin/TUI.json), [skin/Q-Links.json](../../../skin/Q-Links.json)) to review the release UI, tabs and Q-Link mappings. The legacy 32/34-tab host-only layouts are historical. The host can draw static backgrounds beneath the overlay. `skin/` is the only skin source and is edited directly: there is no skin generation, and the UI C++ headers (`overlay_layout.h`, `*_native_layout.h`, `macro_card_contract.h`, `sdf_font_data.h`, `backgrounds_manifest.h`) and the catalogue HTML files are hand-maintained too. Theme tokens live only in `components/colors.json` + `components/sizes.json`, are shipped in `Content/` of the package and read by the plugin at start; a package without them is rejected.
-- Ship only the SynthyBoy native editor. Give disabled controls their own visible, read-only presentation. Build, release and installation must reject a missing or broken native skin before replacing the working package. For display-path changes, check the active and inactive states on the requested MPC and check what the host displays while the overlay is off and after it returns.
-- During development and testing build ONLY for the architecture of the device being worked on (Key 61: armv7, XL: aarch64). Both architectures are built together only for a release or a release candidate.
-- Leave the XL on the package required by the current task. Keep the accepted build installed between tasks. Save new device measurements, including package identity, raw evidence and sampling limitations, under the shared `.hw-local/mpc-perf/` directory. Remove disproved derived results and link their replacement.
-- Open items live in [TODO.md](../../../TODO.md): a finished item is deleted there, the commit message is the history.
-
-## DSP knowledge
-
-- Before planning or changing DSP, real-time code, memory use or the MPC display path, read the matching topic files of [docs/dsp-knowledge/](../../../docs/dsp-knowledge/README.md) and follow its rules (every claim measured / opened source / test, hypotheses marked). A finding that changes a fact updates the topic file in the same commit.
-
-## Work in the shared checkout
-
-- Before staging, committing or merging in the shared checkout, check git status, unmerged paths and any merge or rebase in progress. Another session may own the index. In that case work in a separate worktree or wait for the operation to finish.
-- An explicit owner request to try an idea starts the work that turn, including any measurement it depends on. Record unfinished acceptance criteria in [TODO.md](../../../TODO.md), correct a plan that presents an assigned task as optional, and check for unstarted requests before reporting. Bring forward concrete technical proposals when the evidence supports them.
-- Close each worker handoff with cleanup. Once the worker has exited and its accepted changes are in develop or the active integration branch, keep still-relevant findings in the owning documentation or TODO, discard obsolete handoff notes and temporary outputs, then remove the temporary worktree and local branch. Do not create separate archives of proven obsolete material. Preserve outstanding work and any potentially valuable unique content.
+## Opening a screen on a device
+Use the [mpc-open-screen skill](../mpc-open-screen/SKILL.md): `python3 .agents/skills/mpc-open-screen/mpc-screen.py [--device xl] open "Osc A" --photo <out>` (tab name or view id; also `photo`, `status`, `list`). It confirms every step and taps nothing on an unknown screen. No hand-made tap coordinates, no other capture script. When tabs or sub-tabs change, update the tool's tab table in the same change.
 
 ## Screen image library
+For every current screen capture or refresh use the [mpc-screen-photo skill](../mpc-screen-photo/SKILL.md).
+- After changing a screen, refresh its current image from the deployed hardware when available; capture host and overlay together.
+- All screen captures and full-screen previews live only in `docs/screens/`, one flat directory: one current image `<screen>.jpg` per screen, plus the fixed historical `<screen>_old.jpg` references. No aliases, metadata files, comparison sheets or state variants there; screen names and provenance live in `scripts/screen-catalog.json`.
+- Screen renderers write their canonical image to that one path; documentation and HTML link to it. No copies in `docs/ui-map`, `docs/usermanual/img`, `docs/ui-components/` or elsewhere. Alternative states, comparison renders and debugging captures use temporary paths outside the repository.
+- Component artwork stays in `components/native/<name>/img/`; icons, fonts, filmstrips and runtime skin/overlay backgrounds are not screen captures. Do not present an unverified or rejected preview as a current hardware capture.
+- When screenshot paths or documentation change, update the producer and every consumer together so removed screenshots are not recreated.
 
-For every current MPC screen capture or photo refresh, use the [mpc-screen-photo skill](../mpc-screen-photo/SKILL.md).
+## Shared checkout
+- Before staging, committing or merging, check `git status`, unmerged paths and any merge or rebase in progress; another session may own the index. Then work in a separate worktree or wait.
+- When a worker or branch is finished and merged, remove its temporary worktree and branch; keep still-relevant findings in the owning documentation.
 
-- After changing a screen, refresh its current image from the deployed hardware when it is available. Capture the host and overlay together so the image shows what the owner sees.
-- All project screen captures and full-screen previews live only in `docs/screens/`. This is one flat directory: no aliases, metadata, README, comparison sheets, state variants or other files. The only subdirectory is `docs/screens/old/`: a safety archive of earlier screens, one `<name>_old.jpg` per screen (copies of the earlier current images and old-UI hardware captures, including popups and zoomed views). The flat `<screen>_old.jpg` references stay where they are.
-- Each screen has one current image named `<screen>.jpg`. Screen names and provenance metadata belong outside the image directory.
-- Screen renderers write their canonical current image to that one path. Documentation and HTML link directly to it. Do not create copies in `docs/ui-map`, `docs/usermanual/img`, `docs/ui-components/komponensek` or elsewhere in the project. Alternative states, comparison renders and debugging captures must use explicit temporary paths outside the repository.
-- Component artwork remains in `components/native/<name>/img/`. Icons, fonts, filmstrips and actual runtime skin/overlay background assets are not screen captures; keep their production paths. Do not present an unverified or rejected preview as an approved current hardware capture.
-- Changing screenshot paths and documentation must preserve the screen implementation, fixture semantics, native bindings and ongoing screen work. Update the producer and every consumer together so removed screenshots are not recreated.
-
-## MPC: dokumentációból dolgozunk
-
-MPC hardver-, működési és host-bekötési kérdéssel először az `mpc-expert` szakértőhöz fordulj (`.claude/agents/mpc-expert.md` a Safian munkaterületen). A szerep a konfiguráció betöltésével Sonnet-workerként is futtatható. Indulásakor az expert a `mpc-expert start "kérdés" --prepare` paranccsal párhuzamos forrásfrissítést és RAG-kontextusbetöltést indít; saját kutatását és tudástárát is karbantartja. Ő végzi a helyi és netes kutatást, karbantartja a tudástárát, kikeresi a modellhelyes aktuális kézikönyvet, SDK-t és igazolt host-adatutat, majd konkrét, forrásolt megoldást ad. A fő szál erre támaszkodva fejleszt és az érintett megvalósítást ellenőrzi. A szakértő közös tudástára: `.hw-local/mpc-knowledge/`; friss forrásjegyzéke: `findings/mpc-expert-current-sources.md`; projektbeli host-tények: `docs/dsp-knowledge/`.
-
-## Opening a screen on a device: the mpc-open-screen skill, no blind taps
-
-To open the test project, to reach a plugin screen and to take its picture on the MPC Key 61 or the MPC XL use the project skill [mpc-open-screen](../mpc-open-screen/SKILL.md): `python3 .agents/skills/mpc-open-screen/mpc-screen.py [--device xl] open "Osc A" --photo <out>` (a tab name or a view id; also `photo`, `status`, `list`). It confirms every step from the plugin's status file and from the footer it reads on the screen, opens the project when the device shows the project selector (after every install), takes the picture the owner sees (host and plugin layer together) and taps nothing on a screen it does not know. Do not work out tap coordinates again, do not send taps to a screen that was not just confirmed, and do not write another capture script. When tabs or sub-tabs change, update the tool's tab table in the same change. A task brief that needs a device screen names this skill.
-
-## Saved device builds
-
-Finished packages live outside the repository in `.hw-local/mpc-builds/` (see its README.md). Install one without checking out its branch: `scripts/xl-install.sh <package folder>` or `scripts/k61-install.sh <package folder>`. The installer keeps no backup of the replaced package, so save a build there before replacing one worth keeping. Build, archive and install in one step: `scripts/build-k61.sh` (Key 61, armv7) or `scripts/build-xl.sh` (XL, aarch64), `--release` for the release mode, `--no-install` to only archive (details: [docs/MPC.md](../../../docs/MPC.md), "One step device build").
-
-- `old-ui-3bb27424`: the old UI (before the sub-tab conversions, in-screen tab strips on Osc/Env/Master/Filter/LFO, Mixer peek bar), built from develop commit 3bb27424 for both architectures. Kept for comparison and as a fallback.
-
-## MPC questions: no guessing, ask the expert, teach it once
-
-Everything about the MPC host, the SDK, the skin and the hardware goes to the `mpc-expert` FIRST. No guessing, no "probably", no trial and error on a device for something that can be looked up. If the expert does not know the answer:
-1. The expert finds it out: manuals, the official SDK, the community sources, the web, our host disassembly (its own research duty, see `.claude/agents/mpc-expert.md`).
-2. If research cannot settle it, the expert and the coordinator define ONE minimal measurement (the exact question, the smallest test), it is run once, and the result is written by the expert into its knowledge: `docs/dsp-knowledge/skin-host-behaviour.md` (or the matching topic page) with the raw evidence under `.hw-local/mpc-perf/`, then `mpc-expert index`.
-3. From then on the question is answered from the knowledge base; the same thing is never asked, researched or measured twice. A result that exists only in `/tmp`, `TODO.md` or a chat does not count: it must be in the expert's knowledge before the task is called done.
-A task brief that touches the host or the skin tells the worker to run `mpc-expert start "<keywords>" --prepare` first.
-
-## Mechanical changes: bulk find-and-replace, not file-by-file editing
-
-A change that is mechanical (renaming a class or token, replacing a widget by a model, removing a file and every reference to it, switching a recipe call) is done as ONE scripted bulk find-and-replace over the whole file set (`git grep -l` to list the files, then perl/sed/python regex to rewrite them), followed by the compile or the touched tests as the check; the compile/test errors are the work list for the few places that need hand work. Delete first and let `git grep` / the compiler show the remaining references. Do not edit dozens of files by hand one after another and do not split a mechanical change into stages or workers. Keep the replacement script in the commit message or in the report so the change can be repeated.
+## Mechanical changes: one scripted find-and-replace
+A mechanical change (renaming a class or token, replacing a widget by a model, removing a file and every reference to it) is ONE scripted replacement over the whole file set (`git grep -l` to list, then `perl`/`sed`/`python`), followed by the compile or the touched tests; the errors are the work list for the places that need hand work. Delete first and let `git grep` or the compiler show the remaining references. Do not edit dozens of files one by one or split a mechanical change into stages. Keep the replacement script in the commit message or the report.

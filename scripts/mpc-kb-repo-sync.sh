@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # Usage: mpc-kb-repo-sync.sh URL TARGET_DIR [--keep PATH]... [--drop GLOB]... [--rename SRC=DST]... [--max-file-bytes N]
+# Copyright (C) 2026 Safian Szabolcs
+# SPDX-License-Identifier: AGPL-3.0-or-later
 # Brings a copy of a git repository inside the MPC expert knowledge base up to date: shallow clone, tracked files only
 # (no .git), optional subset (--keep), removals (--drop, glob relative to the repo root), renames (--rename, used to make
 # dot-directories indexable), files over --max-file-bytes (default 5000000) left out. Writes COMMIT.txt (sha, commit date,
