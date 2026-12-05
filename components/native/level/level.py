@@ -479,8 +479,8 @@ def render_dial_preview(diameter, states, *, bipolar=False, active=True, gap=0, 
 
 
 def write_strip(path, frame_size=SIZE, bipolar=False, active=True):
-    """A dial as ONE 127-frame film strip (render_dial_frame per frame, minimum at the top). No cell of this component uses it: the skin's dials are the layered dial
-    type (`dial_entry`); it stays for a caller that still places a film strip `Knob` (`synthyboy_dial_data`)."""
+    """A dial as ONE 127-frame film strip (render_dial_frame per frame, minimum at the top). No skin cell uses it: the skin's dials are the layered dial
+    type (`dial_entry`); the macro card preview draws its own strip with it."""
     if Image is None:
         raise RuntimeError("Pillow is required to generate dial filmstrips")
     strip = Image.new("RGBA", (int(frame_size), int(frame_size) * FRAMES))
@@ -507,23 +507,6 @@ def as_dial(item, polarity="UniPolar", *, disabled=False):
     item["handle remapping"] = part["handle remapping"]
     item["bounds"]["acceptsHWFocus"] = part["bounds"]["acceptsHWFocus"]
     return item
-
-
-def synthyboy_dial_data(skins_dir, *, frame_size=SIZE, bipolar=False, active=True):
-    """Knob data of the LEVEL (`play_sub_level_*`) or, bipolar, the PAN (`play_sub_pan_*`) filmstrip; the strip is rendered into `skins_dir`."""
-    family = "pan" if bipolar else "level"
-    filename = f"play_sub_{family}_{frame_size}.png" if active else f"play_sub_{family}_{frame_size}_inactive.png"
-    if skins_dir is not None:
-        write_strip(Path(skins_dir) / filename, frame_size=frame_size, bipolar=bipolar, active=active)
-    return {
-        "version": 3,
-        "knobType": "FilmStrip",
-        "filmStrip": filename,
-        "numFrames": FRAMES,
-        "invert": False,
-        "dragOrientation": "Vertical" if active else "None",
-        "handleName": "Data",
-    }
 
 
 def sub_dial_definition(template, skins_dir, *, bipolar=False):
@@ -1301,7 +1284,6 @@ __all__ = [
     "_value_label",
     "default_level_template",
     "write_strip",
-    "synthyboy_dial_data",
     "sub_dial_definition",
     "dial_definition",
     "level_definition",
