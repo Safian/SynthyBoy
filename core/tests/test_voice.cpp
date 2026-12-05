@@ -2256,9 +2256,9 @@ TEST (voice_t044_voice_footprint_and_lazy_allocations)
 {
     std::printf ("    sizeof(Voice)=%zu, sizeof(LibOsc)=%zu, sizeof(WtOsc)=%zu, sizeof(FilterUnit)=%zu\n",
                   sizeof (synth::Voice), sizeof (synth::LibOsc), sizeof (synth::WtOsc), sizeof (synth::FilterUnit));
-    // the measured size on arm64 (with the 128 bytes per oscillator of WtOsc::voiceInc; row m-125 of docs/measurements/measurements.csv): not a budget, a guard
+    // the measured size on arm64 (with the 128 bytes per oscillator of WtOsc::voiceInc and the 8 bytes per oscillator of the table switch crossfade; row m-125 of docs/measurements/measurements.csv): not a budget, a guard
     // against growth nobody decided. A commit that grows the voice raises the number, adds the new measurement row and says why.
-    CHECK (sizeof (synth::Voice) <= 31448u);
+    CHECK (sizeof (synth::Voice) <= 31480u);
 
     synth::MorphScratch sharedMorph;
     synth::Voice v;

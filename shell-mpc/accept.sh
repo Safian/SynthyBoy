@@ -140,7 +140,7 @@ for f in scripts/build-mpc.sh scripts/mpc-container-build.sh; do [ -f $f ] && ba
 INC="-I core/include -I core/filters-extra/include -I core/shapes/include -I $MPC_SDK/framework"
 c++ -std=c++17 -O1 -Wall -Wextra $INC -o $B/programs_test shell-mpc/tests/programs_test.cpp $B/core/libsynthyboy_core.a $B/core/shapes/libsynthyboy_shapes.a > $B/programs-build.log 2>&1 || { grep -E "error" -A4 $B/programs-build.log | head -30; echo "ACCEPT FAIL: programs_test build (shell-mpc/program_list.h)"; exit 1; }
 $B/programs_test content/presets > $B/programs.log 2>&1 || { grep -E "^FAIL" $B/programs.log; echo "ACCEPT FAIL: programs_test"; exit 1; }
-grep -q "synthyboy-overlay-status" "$LIB" || { echo "ACCEPT FAIL: the build has no overlay code"; exit 1; }
+grep -q "overlay-status.txt" "$LIB" || { echo "ACCEPT FAIL: the build has no overlay code"; exit 1; }
 }
 
 grp_package() { # the plugin inside a plugin folder: programs_host (theme refusals, no presets, a second package), host_sim of the packaged library, stub_host
