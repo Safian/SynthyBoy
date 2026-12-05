@@ -735,6 +735,8 @@ def labelled_dial_cells(skins_dir, file):
             rects = {name: tuple(row[name]) for name in ("knob", "name", "value")}
             cells[key] = host_template_key_order(labelled_dial_definition(rects, polarity=row["polarity"], skins_dir=skins_dir, focus=False,
                                                                           justification=row["justification"]))
+            if "inactive" in row:   # the disabled twin of the cell, named by the row
+                cells[row["inactive"]] = inactive_dial_definition(cells[key])
     return cells
 
 
