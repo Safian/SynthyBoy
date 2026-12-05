@@ -1,6 +1,6 @@
 # How SynthyBoy factory samples are made
 
-[Generator](gen-content-pack.py) · [Usage](gen-content-pack.USAGE.md)
+[Sample synthesis source](src/factory_samples.py) · [Pack generator](gen-content-pack.py) · [Usage](gen-content-pack.USAGE.md)
 
 ## Method
 

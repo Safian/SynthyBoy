@@ -1,8 +1,8 @@
 # Factory samples usage
 
-[Generator](gen-content-pack.py) · [Method and lessons](gen-content-pack.KNOWLEDGE.md)
+[Sample synthesis source](src/factory_samples.py) · [Pack generator](gen-content-pack.py) · [Method and lessons](gen-content-pack.KNOWLEDGE.md)
 
-Run from the repository root with Python 3 and NumPy. Edit the synthesis functions and the `SAMPLES`, `INSTRUMENTS` or `IMPULSES` lists in the generator. It writes the audio, SFZ maps and manifest together.
+Run from the repository root with Python 3 and NumPy. Edit the synthesis functions and the `SAMPLES`, `INSTRUMENTS` or `IMPULSES` lists in the sample synthesis source. The pack generator writes the audio, SFZ maps and manifest together.
 
 Render to a scratch directory to inspect changes before updating the tracked pack.
 
