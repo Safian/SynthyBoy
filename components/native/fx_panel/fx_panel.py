@@ -3,7 +3,7 @@
 """FX PANEL: shared effect-panel shell, cyan title accent bar, 3-tab switcher, and shaded dropdown faces.
 
 Composes `components/native/panel/panel.py` (flat keylines, zero large panel PNG), `components/native/button/button.py`
-(`action_art` for the 112x36 sub-tabs), `components/native/selector/selector.py` (`render_dropdown_face` /
+(`action_art` for the sub-tabs), `components/native/selector/selector.py` (`render_dropdown_face` /
 `render_dropdown_variant` for the 204x44 left choices and 176x40 rack dropdown), and `components/native/fx_dial_pill`
 for the catalogue preview. All colours and geometry come from `components/colors.json` and `components/sizes.json`.
 """
@@ -65,11 +65,16 @@ def render_accent_bar():
 
 
 def render_subtab_face(active):
-    """Render one 112x36 sub-tab button face via `button.action_art` ('active' or 'shaded')."""
+    """Render one sub-tab button face at the size of its place (`fx_panel.subtab`) via `button.action_art` ('active' or 'shaded')."""
     w, h = _size("fx_panel.subtab")
     look = "active" if active else "shaded"
     colour = _color("radio.active.text" if active else "text.icon")
     return action_art(text=" ", width=w, height=h, look=look, colour=colour)
+
+
+def subtab_image(active):
+    """The skin picture name of a sub-tab face: `fx_subtab_<on|off>_<w>x<h>.png` at the size of the tab's place."""
+    return "fx_subtab_%s_%dx%d.png" % (("on" if active else "off",) + tuple(_size("fx_panel.subtab")))
 
 
 def panel_titles():
@@ -127,14 +132,14 @@ def emit_skin_assets(skins_dir):
     out = Path(skins_dir)
     out.mkdir(parents=True, exist_ok=True)
     save_png_filter0(render_accent_bar(), out / "fx_panel_accent_4x32.png")
-    save_png_filter0(render_subtab_face(True), out / "fx_subtab_on_112x36.png")
-    save_png_filter0(render_subtab_face(False), out / "fx_subtab_off_112x36.png")
+    save_png_filter0(render_subtab_face(True), out / subtab_image(True))
+    save_png_filter0(render_subtab_face(False), out / subtab_image(False))
     save_png_filter0(render_choice_dropdown_face(), out / choice_dropdown_image())
     save_png_filter0(render_rack_dropdown_face(), out / "fx_dropdown_176x40.png")
     return {
         "accent": "fx_panel_accent_4x32.png",
-        "subtab_on": "fx_subtab_on_112x36.png",
-        "subtab_off": "fx_subtab_off_112x36.png",
+        "subtab_on": subtab_image(True),
+        "subtab_off": subtab_image(False),
         "choice_dropdown": choice_dropdown_image(),
         "rack_dropdown": "fx_dropdown_176x40.png",
     }
@@ -201,14 +206,13 @@ def build_effect_panel_definition():
     notice["handle remapping"]["map"] = [{"key": "Data", "value": h["Notice"]}]
     parts += [accent, title, notice]
 
-    face_w, face_h = _size("fx_panel.subtab")   # the face pictures stay 112 x 36; the tab rect is narrower (80 x 36: clear of Choice 1..3 and the rack dropdown)
-    tab_w, tab_h = _size("fx_panel.subtab_rect")
+    tab_w, tab_h = _size("fx_panel.subtab")   # the place of a tab and the size of its face pictures (clear of Choice 1..3 and the rack dropdown)
     tab_y = _size("fx_panel.subtab_y")
     for index, tab_x in enumerate(_size("fx_panel.subtab_xs")):
         rect = (tab_x, tab_y, tab_w, tab_h)
         shown = f"RangedEnabling/{max(2, index + 1)}/3/4/{h['TabCount']}"
-        parts.append(_gated(_image_component(f"Tab {index + 1} off", "fx_subtab_off_%dx%d.png" % (face_w, face_h), rect), (shown,)))
-        parts.append(_gated(_image_component(f"Tab {index + 1} on", "fx_subtab_on_%dx%d.png" % (face_w, face_h), rect), (shown, f"IndexedEnabling/{index}/3/{h['Page']}")))
+        parts.append(_gated(_image_component(f"Tab {index + 1} off", subtab_image(False), rect), (shown,)))
+        parts.append(_gated(_image_component(f"Tab {index + 1} on", subtab_image(True), rect), (shown, f"IndexedEnabling/{index}/3/{h['Page']}")))
         label = _gated(_label_component(f"Tab {index + 1} name", "Value", "Data", rect, _size("font.snapped_height")["fx_panel.subtab"],
                                         _argb("text.value"), "horizontallyCentred verticallyCentred"), (shown,))
         label["handle remapping"]["map"] = [{"key": "Data", "value": h[f"Tab{index}Label"]}]
