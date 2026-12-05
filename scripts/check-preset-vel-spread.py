@@ -20,7 +20,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_PROBE = ROOT / "build" / "tools" / "preset-render" / "synthyboy_level_probe"
-DEFAULT_PRESETS = ROOT / "content" / "presets"
+DEFAULT_PRESETS = ROOT / "script" / "src" / "presets"
 DEFAULT_CONTENT = ROOT / "build" / "tools" / "preset-render" / "content-store"
 CHORD_KEYS = ("chord_v127", "chord6_v127", "chord8_v127", "chordS_v127", "chordG_v127")
 

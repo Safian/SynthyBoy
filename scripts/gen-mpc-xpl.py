@@ -40,8 +40,8 @@ BANK_HEADER_SIZE = 160
 
 
 def count_factory_presets(presets_dir: Optional[Path] = None) -> int:
-    """Count the .sbpreset files in presets_dir (default content/presets)."""
-    pdir = presets_dir if presets_dir is not None else (Path(__file__).resolve().parent.parent / "content" / "presets")
+    """Count the .sbpreset files in presets_dir (default script/src/presets)."""
+    pdir = presets_dir if presets_dir is not None else (Path(__file__).resolve().parent.parent / "script" / "src" / "presets")
     if pdir.is_dir():
         return len(list(pdir.glob("*/*.sbpreset")))
     return 136

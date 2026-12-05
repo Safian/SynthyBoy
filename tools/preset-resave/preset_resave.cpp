@@ -1,8 +1,8 @@
 // SynthyBoy - preset-resave: rewrites every .sbpreset below a directory through the core's own writer (loadPreset, then savePreset), so a change of the
 // state text format reaches the committed presets without a hand edit (the shell's top-level "tierTrimDb" is carried over); --measure prints the bytes and the parse time of the presets instead.
-// Usage: synthyboy_preset_resave <dir> [<dir> ...]            rewrite the files that change; one summary line
+// Factory source: script/src/presets. Usage: synthyboy_preset_resave <dir> [<dir> ...]            rewrite the files that change; one summary line
 //        synthyboy_preset_resave --measure [--reps N] <dir>...  bytes (total, mean) and loadPreset time per preset, nothing written
-// After a rewrite: python3 scripts/build-preset-index.py and python3 tools/contentpack/contentpack.py manifest --dir content/presets.
+// After a rewrite: python3 script/gen-preset-pack.py.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 

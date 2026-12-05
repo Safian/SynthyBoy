@@ -43,8 +43,8 @@ if(Python3_Interpreter_FOUND)
                  COMMAND "${Python3_EXECUTABLE}" -m unittest discover -s . -p test_mpc_screen.py
                  WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}/.agents/skills/mpc-open-screen")
     endif()
-    # a changed preset with a stale content/presets/index.json fails
+    # edits to the source files must be reflected in the shipped preset pack
     add_test(NAME synthyboy_py_preset_index
-             COMMAND "${Python3_EXECUTABLE}" scripts/build-preset-index.py --check
+             COMMAND "${Python3_EXECUTABLE}" script/gen-preset-pack.py --check
              WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
 endif()

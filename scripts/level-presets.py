@@ -13,8 +13,7 @@ synthyboy_preset_level; scripts/core-test.sh synthyboy_preset_level builds it). 
   Key 61    the top-level "tierTrimDb" on top (clamped to -6 .. +9 dB, shell-mpc/output_stage.h)
 --check   measures and lists every preset with a peak further than --tolerance (default 0.3 dB) from the target; exit 1 when there is one. Writes nothing.
 --apply   sets master.volume and tierTrimDb of the presets outside the tolerance; presets inside it and every other field are not touched; a second --apply changes nothing.
-          Lists the presets that cannot reach the target inside the range with their numbers (exit 1). Afterwards: python3 scripts/build-preset-index.py and
-          python3 tools/contentpack/contentpack.py manifest --dir content/presets.
+          Lists the presets that cannot reach the target inside the range with their numbers (exit 1). Afterwards: python3 script/gen-preset-pack.py.
 --list    prints the measured numbers of every preset (name, volume, trim, XL peak, Key 61 peak) before the summary.
 Quiet on success: one summary line.
 """
@@ -30,7 +29,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_TOOL = ROOT / "build-dev" / "tools" / "preset-level" / "synthyboy_preset_level"
-DEFAULT_PRESETS = ROOT / "content" / "presets"
+DEFAULT_PRESETS = ROOT / "script" / "src" / "presets"
 DEFAULT_CONTENT = ROOT / "build-dev" / "core" / "tests" / "output-stage-content-store"
 
 
@@ -49,7 +48,7 @@ def main() -> int:
     mode = ap.add_mutually_exclusive_group(required=True)
     mode.add_argument("--check", action="store_true", help="measure only; exit 1 when a preset is outside the tolerance")
     mode.add_argument("--apply", action="store_true", help="set master.volume and tierTrimDb of the presets outside the tolerance")
-    ap.add_argument("--presets", type=Path, default=DEFAULT_PRESETS, help="presets directory (default content/presets)")
+    ap.add_argument("--presets", type=Path, default=DEFAULT_PRESETS, help="presets directory (default script/src/presets)")
     ap.add_argument("--tool", type=Path, default=DEFAULT_TOOL, help="the measuring binary synthyboy_preset_level (default build-dev/tools/preset-level/)")
     ap.add_argument("--content-dir", type=Path, default=DEFAULT_CONTENT, help="content store of the factory packs (default the one of the level test in build-dev)")
     ap.add_argument("--target", type=float, default=-10.0, help="single-note peak in dBFS (default -10)")

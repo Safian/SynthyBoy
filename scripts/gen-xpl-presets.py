@@ -172,7 +172,7 @@ def main():
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--device", choices=sorted(DEVICE_PLUGIN_PATHS), default="xl")
     ap.add_argument("--plugin-path", help="the <PLUGIN file=...> value (default: by --device)")
-    ap.add_argument("--presets", type=Path, default=REPO / "content" / "presets")
+    ap.add_argument("--presets", type=Path, default=REPO / "script" / "src" / "presets")
     ap.add_argument("--chunks", type=Path, help="a dump_mpc_chunks output directory (else --plugin and --dump-tool run it)")
     ap.add_argument("--plugin", type=Path, help="a native synthyboy_mpc library")
     ap.add_argument("--dump-tool", type=Path, help="the native dump_mpc_chunks tool")

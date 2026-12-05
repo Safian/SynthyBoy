@@ -18,7 +18,7 @@ Standalone synthesizer plugin for the Akai MPC (Key 61: `armv7`, XL: `aarch64`),
 - `core/`: DSP engine; independent of any UI or host.
 - `shell-mpc/`: the MPC VST2 plugin shell. `shell-mpc/ui/`: the plugin-drawn display layer, only what the host cannot draw (graphs, meters, curves, animation, indicators, binding rows, Q tables); contract in `shell-mpc/ui/AGENTS.md`, `docs/ui-components/README.md`.
 - `components/`: native components (recipes, images, tokens, skin generators); rules in `components/AGENTS.md`.
-- `skin/`: the MPC skin JSON and pictures. `schemas/`: skin schemas. `content/`: factory presets and generated audio packs. `script/src/`: wavetable recipes and factory sample synthesis.
+- `skin/`: the MPC skin JSON and pictures. `schemas/`: skin schemas. `content/`: generated factory content packs. `script/src/`: wavetable recipes, factory sample synthesis and editable presets.
 - `scripts/`, `tools/`: build, check and helper tools (each has `--help`). `docs/`: documentation; `docs/dsp-knowledge/`: measured facts about the host and the DSP; read the matching topic before changing DSP, real-time code, memory use or the display path, and update it with the change.
 
 ## Skin
@@ -33,7 +33,7 @@ Standalone synthesizer plugin for the Akai MPC (Key 61: `armv7`, XL: `aarch64`),
 - Merged tree before a push: `scripts/check-merged.sh --full` (needs `MPC_SDK`, the MPC plugin SDK path).
 - MPC package: `scripts/build-mpc.sh --arch arm32|arm64|all` (Docker, Debian 12 toolchain; needs `MPC_SDK`). Build only the architecture of the device in use; `all` only for a release.
 - Device: `scripts/build-k61.sh`, `scripts/build-xl.sh`, installers `scripts/k61-install.sh`, `scripts/xl-install.sh`; device addresses come from `scripts/device-env.sh`. Screens and captures: skills `mpc-open-screen`, `mpc-screen-photo`.
-- Factory presets: edit only `content/presets/**/*.sbpreset`; the `.xpl` browser files are build output, never committed.
+- Factory presets: edit only `script/src/presets/**/*.sbpreset` and regenerate `content/presets/` with `python3 script/gen-preset-pack.py`; the `.xpl` browser files are build output, never committed.
 - Release: two archives, `armv7` and `aarch64`, one plugin each, built with the Open MPC tool: `scripts/release-candidate.sh --source-url URL` (full check, both release builds, archives with checksums).
 
 ## Skills (`.agents/skills/`, linked from `.claude/skills/`)
