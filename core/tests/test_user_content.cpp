@@ -13,12 +13,9 @@
 #include <vector>
 
 #include "fixtures.h"
-#include "synthyboy/formula.h"
-#include "synthyboy/library_items.h"
 #include "synthyboy/sampleosc/sample_data.h"
 #include "synthyboy/state.h"
 #include "synthyboy/user_content.h"
-#include "synthyboy/user_library.h"
 #include "synthyboy/vital_plugin_import.h"
 #include "test_runner.h"
 
@@ -325,108 +322,6 @@ TEST (sample_preview_slices_follow_the_engine_rule_and_the_markers_snap)
     CHECK_NEAR (snapMarker (SnapMode::off, 0.2f, nullptr, 0.125f, 0.5f, 0.9f), 0.2, 1.0e-6);
 }
 
-TEST (user_library_round_trips_items_favourites_and_refusals)
-{
-    UserLibrary lib (tempDir ("library"));
-    CHECK (lib.list (kLibLfoShapes).empty());
-    CHECK (lib.save (kLibLfoShapes, "Wobble", "{\"a\":1}"));
-    CHECK (lib.save (kLibLfoShapes, "alpha", "{\"a\":2}"));
-    CHECK (! lib.save (kLibLfoShapes, "Wobble", "{\"a\":3}", false)); // no overwrite
-    CHECK (lib.save (kLibLfoShapes, "Wobble", "{\"a\":3}", true));
-    std::string json;
-    CHECK (lib.load (kLibLfoShapes, "Wobble", json));
-    CHECK_EQ (json, std::string ("{\"a\":3}"));
-    CHECK (lib.exists (kLibLfoShapes, "alpha"));
-    CHECK (! lib.exists (kLibFormulas, "alpha")); // categories are separate
-
-    auto list = lib.list (kLibLfoShapes);
-    CHECK_EQ (list.size(), static_cast<size_t> (2));
-    CHECK_EQ (list[0].name, std::string ("alpha")); // by name, case insensitive
-    CHECK (lib.setFavourite (kLibLfoShapes, "Wobble", true));
-    CHECK (lib.isFavourite (kLibLfoShapes, "Wobble"));
-    list = lib.list (kLibLfoShapes);
-    CHECK_EQ (list[0].name, std::string ("Wobble")); // favourites first
-    CHECK (list[0].favourite);
-    CHECK (lib.setFavourite (kLibLfoShapes, "Wobble", false));
-    CHECK (! lib.isFavourite (kLibLfoShapes, "Wobble"));
-
-    // a name is made safe for a file, a path cannot be smuggled in
-    CHECK (lib.save (kLibFxRacks, "../../evil/name", "{}"));
-    CHECK_EQ (lib.list (kLibFxRacks).size(), static_cast<size_t> (1));
-    CHECK (lib.list (kLibFxRacks)[0].name.find ('/') == std::string::npos);
-    CHECK (! lib.save ("nonsense", "x", "{}"));
-    CHECK (! lib.save (kLibFormulas, "", "{}"));
-    CHECK (! lib.save (kLibFormulas, "empty", ""));
-    CHECK (! lib.save (kLibFormulas, "huge", std::string (kMaxLibraryItemBytes + 1, 'x')));
-
-    CHECK (lib.setFavourite (kLibLfoShapes, "alpha", true));
-    CHECK (lib.remove (kLibLfoShapes, "alpha"));
-    CHECK (! lib.exists (kLibLfoShapes, "alpha"));
-    CHECK (! lib.isFavourite (kLibLfoShapes, "alpha")); // the favourite goes with the item
-    CHECK (! lib.load (kLibLfoShapes, "alpha", json));
-}
-
-TEST (library_item_formats_formula_examples_fx_rack_and_lfo_shape)
-{
-    // every example of the formula menu compiles
-    for (const auto& example : formulaExamples())
-    {
-        formula::Formula f;
-        const auto err = formula::Formula::compile (example.expression, f);
-        CHECK (err.ok);
-        if (! err.ok)
-            std::printf ("  example \"%s\": %s at %zu\n", example.name, err.message, err.position);
-    }
-    std::string name, expression;
-    CHECK (parseFormulaItem (serializeFormulaItem ("My \"saw\"", "1 - 2*w"), name, expression));
-    CHECK_EQ (name, std::string ("My \"saw\""));
-    CHECK_EQ (expression, std::string ("1 - 2*w"));
-    CHECK (! parseFormulaItem ("{\"format\":\"other\",\"expression\":\"x\"}", name, expression));
-    CHECK (! parseFormulaItem ("garbage", name, expression));
-
-    // the FX rack item holds only FX chain keys; applying it restores them and leaves the rest alone
-    ParamValues a = ParamValues::defaults();
-    const auto setKey = [] (ParamValues& v, const char* key, float x) { v.plain[static_cast<size_t> (findParamIndex (findParamByKey (key)->id))] = x; };
-    const auto getKey = [] (const ParamValues& v, const char* key) { return v.plain[static_cast<size_t> (findParamIndex (findParamByKey (key)->id))]; };
-    setKey (a, "reverb.on", 1.0f);
-    setKey (a, "reverb.mix", 77.0f);
-    setKey (a, "fx.order.1", 4.0f);
-    setKey (a, "master.volume", -20.0f);
-    const std::string item = serializeFxRackPreset ("Hall", a);
-    CHECK (item.find ("\"reverb.on\"") != std::string::npos);
-    CHECK (item.find ("master.volume") == std::string::npos);
-    CHECK (isFxChainKey ("fxi03.p05") && isFxChainKey ("splitter_lh.on") && ! isFxChainKey ("osc1.level"));
-    ParamValues b = ParamValues::defaults();
-    setKey (b, "master.volume", -3.0f);
-    CHECK (applyFxRackPreset (item, b) > 20);
-    CHECK_EQ (getKey (b, "reverb.on"), 1.0f);
-    CHECK_NEAR (getKey (b, "reverb.mix"), getKey (a, "reverb.mix"), 1.0e-4);
-    CHECK_EQ (getKey (b, "fx.order.1"), 4.0f);
-    CHECK_EQ (getKey (b, "master.volume"), -3.0f);
-    CHECK_EQ (applyFxRackPreset ("{\"format\":\"nope\"}", b), 0);
-    // a foreign key and an out of range value in an item: skipped / clamped
-    ParamValues c = ParamValues::defaults();
-    CHECK_EQ (applyFxRackPreset ("{\"format\":\"synthyboy-fx-rack\",\"version\":2,\"values\":{\"osc1.level\":5,\"reverb.mix\":1e9,\"nonsense.key\":1}}", c), 1);
-    CHECK_EQ (getKey (c, "reverb.mix"), findParamByKey ("reverb.mix")->max);
-    CHECK_EQ (getKey (c, "osc1.level"), getKey (ParamValues::defaults(), "osc1.level"));
-
-    // the .lfoshape.json of tools/vital-import
-    LfoShapeFile shape;
-    shape.name = "Ramp";
-    shape.smooth = true;
-    shape.points = { ContentPoint (0.0f, 0.0f, 0.0f), ContentPoint (0.5f, 1.0f, -2.0f), ContentPoint (1.0f, 0.25f, 0.0f) };
-    LfoShapeFile parsed;
-    CHECK (parseLfoShapeFile (serializeLfoShapeFile (shape), parsed));
-    CHECK_EQ (parsed.name, std::string ("Ramp"));
-    CHECK (parsed.smooth);
-    CHECK_EQ (parsed.points.size(), static_cast<size_t> (3));
-    CHECK_NEAR (parsed.points[1].power, -2.0, 1.0e-6);
-    CHECK_NEAR (parsed.points[2].y, 0.25, 1.0e-6);
-    CHECK (! parseLfoShapeFile ("{\"format\":\"synthyboy-lfo-shape\",\"points\":[{\"x\":0.5,\"y\":0}]}", parsed)); // fewer than two points
-    CHECK (! parseLfoShapeFile ("{\"format\":\"synthyboy-lfo-shape\",\"points\":[{\"x\":0.9,\"y\":0},{\"x\":0.1,\"y\":1}]}", parsed)); // x not ascending
-    CHECK (! parseLfoShapeFile ("{\"format\":\"something\",\"points\":[]}", parsed));
-}
-
 namespace
 {
 std::vector<uint8_t> bytesOf (const std::string& s) { return std::vector<uint8_t> (s.begin(), s.end()); }
@@ -493,49 +388,6 @@ TEST (vital_import_inside_the_plugin_with_synthetic_fixtures)
     CHECK (! importVitalFileForPlugin ("x.vital", bytesOf ("{\"nothing\":1}"), store, user, ~0ull).ok);
     CHECK (! importVitalFileForPlugin ("x.txt", bytesOf ("hello"), store, user, ~0ull).ok);
     CHECK (! importVitalFileForPlugin ("x.vitaltable", bytesOf ("{}"), store, user, ~0ull).error.empty());
-}
-
-// GROUPA2 (WP-07): the voice control as an item of the user library
-TEST (library_item_voice_control_holds_the_62_keys_and_applies_a_complete_configuration)
-{
-    const auto setKey = [] (ParamValues& v, const char* key, float x) { v.plain[static_cast<size_t> (findParamIndex (findParamByKey (key)->id))] = x; };
-    const auto getKey = [] (const ParamValues& v, const char* key) { return v.plain[static_cast<size_t> (findParamIndex (findParamByKey (key)->id))]; };
-    ParamValues a = ParamValues::defaults();
-    setKey (a, "voicectl.length", 5.0f);
-    setKey (a, "voicectl.s3.detune", -12.5f);
-    setKey (a, "voicectl.s8.mod2", 100.0f);
-    setKey (a, "voicectl.rand.detune10x", 1.0f);
-    setKey (a, "voicectl.scale.lfo", 150.0f);
-    setKey (a, "voicectl.osc.sub", 0.0f);
-    setKey (a, "master.volume", -20.0f);
-    const std::string item = serializeVoiceControlPreset ("Wide \"drift\"", a);
-    int keys = 0;
-    for (size_t pos = item.find ("\"voicectl."); pos != std::string::npos; pos = item.find ("\"voicectl.", pos + 1)) ++keys;
-    CHECK_EQ (keys, 62);
-    CHECK (item.find ("master.volume") == std::string::npos);
-    CHECK (isVoiceControlKey ("voicectl.s1.pan") && ! isVoiceControlKey ("voice.phase_legato") && ! isVoiceControlKey (nullptr));
-
-    // applying: the voice control is replaced as a whole (what the item does not mention is the default), everything else stays
-    ParamValues b = ParamValues::defaults();
-    setKey (b, "voicectl.s1.pan", 77.0f);
-    setKey (b, "master.volume", -3.0f);
-    CHECK_EQ (applyVoiceControlPreset (item, b), 62);
-    CHECK_EQ (getKey (b, "voicectl.length"), 5.0f);
-    CHECK_NEAR (getKey (b, "voicectl.s3.detune"), -12.5f, 1.0e-4f);
-    CHECK_EQ (getKey (b, "voicectl.s8.mod2"), 100.0f);
-    CHECK_EQ (getKey (b, "voicectl.rand.detune10x"), 1.0f);
-    CHECK_NEAR (getKey (b, "voicectl.scale.lfo"), 150.0f, 1.0e-3f);
-    CHECK_EQ (getKey (b, "voicectl.osc.sub"), 0.0f);
-    CHECK_EQ (getKey (b, "voicectl.s1.pan"), 0.0f);
-    CHECK_EQ (getKey (b, "master.volume"), -3.0f);
-    CHECK_EQ (applyVoiceControlPreset ("{\"format\":\"synthyboy-fx-rack\"}", b), 0);
-    CHECK_EQ (applyVoiceControlPreset ("garbage", b), 0);
-    // a foreign key and an out of range value: skipped / clamped
-    ParamValues c = ParamValues::defaults();
-    CHECK_EQ (applyVoiceControlPreset ("{\"format\":\"synthyboy-voice-control\",\"version\":1,\"values\":{\"osc1.level\":5,\"voicectl.s1.pan\":1e9,\"voicectl.length\":0,\"nonsense\":1}}", c), 2);
-    CHECK_EQ (getKey (c, "voicectl.s1.pan"), 100.0f);
-    CHECK_EQ (getKey (c, "voicectl.length"), 1.0f);
-    CHECK_EQ (getKey (c, "osc1.level"), ParamValues::defaults().plain[static_cast<size_t> (findParamIndex (findParamByKey ("osc1.level")->id))]);
 }
 
 TEST (wavetable_from_wav_accepts_flac_stream)

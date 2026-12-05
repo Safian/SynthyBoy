@@ -21,8 +21,6 @@ add_library(synthyboy_core STATIC
     src/user_content.cpp
     src/wavetable_file.cpp
     src/wavetable_catalogue.cpp
-    src/user_library.cpp
-    src/library_items.cpp
     src/shell_features.cpp
     src/preferences.cpp
     src/offline_render.cpp
