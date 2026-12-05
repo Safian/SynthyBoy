@@ -5,6 +5,7 @@
 
     python3 scripts/sync-skin-from-components.py            # write: replace the registered definition keys, refresh the images
     python3 scripts/sync-skin-from-components.py --check    # write nothing; unified diff + exit 1 if skin/ differs from the generator output
+    python3 scripts/sync-skin-from-components.py --inpage-list-tabs none|2|all --out-dir DIR   # PROBE: a copy of the skin in DIR, the lists in the page (see write_inpage_probe)
 
 Registry entry: {"name", "module", "builders": ["function" or "function:ARG", called as function(skins_dir[, ARG]) -> {definition key: definition dict}, ...], "target": "skin/defs_<family>.json",
 "instances": [{"type": <definition key>, "expected": <module function(skin entry, index) -> the entry the component builds>, "in": ["skin/TUI.json"]}]}.
@@ -228,11 +229,77 @@ def run(skin_dir, check, tmp):
     return 0, "sync-skin: wrote " + (", ".join(wrote) if wrote else "nothing (already in sync)") + "\n", ""
 
 
+INPAGE_TABS = {"2": ("Play", "LFO 1")}   # the tabs of `--inpage-list-tabs 2`; "all" is every tab
+
+
+def strip_show_overlay(node):
+    """Deletes the `Show Overlay -> nativeListOverlay` actions (the host popup openers) everywhere below `node`; returns how many."""
+    removed = 0
+    if isinstance(node, Obj):
+        for index, (key, value) in enumerate(node):
+            if key == "actions" and isinstance(value, list):
+                kept = [item for item in value if not (isinstance(item, Obj) and dict(item).get("handler") == "Show Overlay" and dict(item).get("additionalData") == "nativeListOverlay")]
+                removed += len(value) - len(kept)
+                node[index] = (key, kept)
+        for _, value in node:
+            removed += strip_show_overlay(value)
+    elif isinstance(node, list):
+        for value in node:
+            removed += strip_show_overlay(value)
+    return removed
+
+
+def write_inpage_probe(skin_dir, out_dir, mode):
+    """PROBE: copies `skin_dir` to `out_dir` (must not exist) and, for `mode` 2 or all, turns every list into a part of the page: the `Show Overlay` actions of the openers are deleted (the
+    `ListOpen` Button alone opens the list), `nativeListOverlay` is replaced by `nativeListPanel` (components/native/choice_list: the same drawer, no MenuOverlay, "List Close" scrim, "List Title"),
+    and a panel instance, gated on "Choice List Open", is the LAST component of the chosen tabs (`2`: Play and LFO 1, `all`: every tab). `none` leaves the copy equal to `skin_dir`.
+    Returns the number of tabs that got the panel."""
+    skin_dir, out_dir = Path(skin_dir), Path(out_dir)
+    if out_dir.exists():
+        raise SystemExit(f"sync-skin: {out_dir} exists; the probe skin goes into a new directory")
+    shutil.copytree(skin_dir, out_dir)
+    if mode == "none":
+        return 0
+    module = importlib.import_module("components.native.choice_list.choice_list")
+    panel, instance = to_obj(module.build_inpage_panel_definition()), to_obj(module.inpage_panel_instance())
+    registry = json.loads(REGISTRY.read_text(encoding="utf-8"))
+    target = Path(next(entry["target"] for entry in registry["components"] if entry["name"] == "choice_list")).name
+    placed = 0
+    for path in sorted(out_dir.glob("*.json")):
+        before = path.read_text(encoding="utf-8")
+        data = load_skin(path)
+        strip_show_overlay(data)
+        if "componentDefinitions" in dict(data):   # a definitions file
+            items = definitions_list(data)
+            items[:] = [item for item in items if get(item, "key") != module.BASE_POPUP]
+            if path.name == target:
+                apply_definitions(data, {module.INPAGE_PANEL: panel})
+        if path.name == "TUI.json":
+            wanted = INPAGE_TABS.get(mode)
+            for tab in get(get(data, "pageData"), "tabs"):
+                if wanted is None or str(get(tab, "tabName")) in wanted:
+                    get(get(tab, "componentDefinition"), "componentsData").append(copy.deepcopy(instance))
+                    placed += 1
+        after = text_of(data) + "\n"
+        if after != before:
+            path.write_text(after, encoding="utf-8")
+            FORMAT.format_file(path)
+    return placed
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--check", action="store_true", help="write nothing; exit 1 with a diff if skin/ differs from the generator output")
     parser.add_argument("--skin-dir", default=str(ROOT / "skin"), help="skin directory (default: the repo's skin/)")
+    parser.add_argument("--inpage-list-tabs", choices=("none", "2", "all"), help="PROBE: write a copy of --skin-dir into --out-dir with the lists in the page (none: unchanged copy; 2: Play and LFO 1; all: every tab)")
+    parser.add_argument("--out-dir", help="the new directory of the probe skin (with --inpage-list-tabs)")
     args = parser.parse_args()
+    if args.inpage_list_tabs:
+        if not args.out_dir:
+            parser.error("--inpage-list-tabs needs --out-dir")
+        placed = write_inpage_probe(args.skin_dir, args.out_dir, args.inpage_list_tabs)
+        print(f"sync-skin: probe skin {args.inpage_list_tabs} in {args.out_dir}: nativeListPanel on {placed} tabs")
+        return 0
     with tempfile.TemporaryDirectory() as tmp:
         code, out, err = run(args.skin_dir, args.check, tmp)
     sys.stdout.write(out)

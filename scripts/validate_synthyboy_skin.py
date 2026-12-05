@@ -32,6 +32,7 @@ PROVEN_BUTTON_MAX = {"buttonId": 98, "numButtonsInGroup": 99}
 PROVEN_LOCAL_IDS = set()
 IMAGE_KEYS = {"image", "onImage", "offImage", "filmStrip", "foregroundImage", "backgroundImage", "thumbImage", "revealedImage", "inactiveImage", "peakImage", "rmsImage"}
 # One identifying control per physical tab. The shared OSC surface serves five tabs.
+INPAGE_PROBE = False   # --inpage-list-probe: the skin of the in-page list probe (nativeListPanel, no host popup), set by main()
 SKIN_PARAM_MAX = 4096  # docs/dsp-knowledge/skin-host-behaviour.md: host skin binds only Parameter N < 4096
 SURFACES = {
     "Play": "playOscHeaderSelectorRoutedW288", "Macros": "macroCard", "Osc A": "oscNativeSurface",
@@ -786,6 +787,55 @@ def choice_list_table():
     return host_params.slot_parameters(), host_params.slot_handles()
 
 
+def check_inpage_probe(page, definitions, findings):
+    """The in-page list probe skin (`--inpage-list-probe`; scripts/sync-skin-from-components.py --inpage-list-tabs): the list is `nativeListPanel` inside the page, never a host popup.
+    (1) no `MenuOverlay` and no definition `nativeListOverlay`; (2) `nativeListPanel` holds a `List Close` Button written through `ResetOnGestureEnd/Parameter <List Close>` that comes BEFORE the drawer ground
+    and a `List Title` Label bound to `Parameter <List Title>`; (3) every `nativeListPanel` instance is the LAST component of its tab, gated on `IndexedEnabling/1/2/Parameter <Choice List Open>` with
+    `showWhenDataModelInvalid: Hide` and `boundsType: Absolute` over the whole screen; (4) at least one tab places it."""
+    from components.native.host_params import host_params
+
+    numbers = host_params.parameter_numbers("kChoiceListOpen", "kListClose", "kListTitle")
+    open_param, close_param, title_param = (f"Parameter {numbers[name]}" for name in ("kChoiceListOpen", "kListClose", "kListTitle"))
+    by_key = {d["key"]: (i, d["value"]) for i, d in enumerate(definitions)}
+    defs_path = ["pageData", "componentDefinitions", "localComponentDefinitions"]
+    if "nativeListOverlay" in by_key:
+        findings.error(json_path([*defs_path, by_key["nativeListOverlay"][0], "key"]), "in-page probe skin: the host popup definition nativeListOverlay is still there")
+    for i, d in enumerate(definitions):
+        if any(c.get("componentData", {}).get("type") == "MenuOverlay" for c in d["value"].get("componentsData", [])):
+            findings.error(json_path([*defs_path, i, "key"]), f"in-page probe skin: '{d['key']}' holds a MenuOverlay")
+    if "nativeListPanel" not in by_key:
+        findings.error("$.pageData.componentDefinitions", "in-page probe skin: nativeListPanel is missing")
+        return
+    index, panel = by_key["nativeListPanel"]
+    children = panel.get("componentsData", [])
+    names = [c["componentData"]["name"] for c in children]
+    close = next((c for c in children if c["componentData"]["name"] == "List Close"), None)
+    title = next((c for c in children if c["componentData"]["name"] == "List Title"), None)
+    ground = next((n for n, c in enumerate(children) if c["componentData"]["name"] == "panel"), None)
+    if close is None or close["componentData"]["type"] != "Button" or {m["key"]: m["value"] for m in close["handle remapping"]["map"]}.get("Data") != f"ResetOnGestureEnd/{close_param}":
+        findings.error(json_path([*defs_path, index, "value", "componentsData"]), f"nativeListPanel: 'List Close' must be a Button written through ResetOnGestureEnd/{close_param}")
+    elif ground is None or names.index("List Close") > ground or close["bounds"]["bounds"] != "0 0 1280 800":
+        findings.error(json_path([*defs_path, index, "value", "componentsData"]), "nativeListPanel: 'List Close' must cover the screen (0 0 1280 800) and come before the drawer ground")
+    if title is None or title["componentData"]["type"] != "Label" or {m["key"]: m["value"] for m in title["handle remapping"]["map"]}.get("Data") != title_param:
+        findings.error(json_path([*defs_path, index, "value", "componentsData"]), f"nativeListPanel: 'List Title' must be a Label bound to {title_param}")
+    placed = 0
+    for t, tab in enumerate(page["tabs"]):
+        entries = tab["componentDefinition"]["componentsData"]
+        for n, entry in enumerate(entries):
+            if entry["componentData"]["type"] != "nativeListPanel":
+                continue
+            placed += 1
+            bounds = entry["bounds"]
+            where = json_path(["pageData", "tabs", t, "componentDefinition", "componentsData", n])
+            if n != len(entries) - 1:
+                findings.error(where, f"tab '{tab['tabName']}': the nativeListPanel instance must be the LAST component (it paints over the page)")
+            if (bounds.get("showWhenDataModelInvalid") != "Hide" or bounds.get("boundsType") != "Absolute" or bounds.get("bounds") != "0 0 1280 800"
+                    or bounds.get("additionalInvalidatingHandles") != [f"IndexedEnabling/1/2/{open_param}"]):
+                findings.error(where, f"tab '{tab['tabName']}': the nativeListPanel instance must cover 0 0 1280 800 and be gated on IndexedEnabling/1/2/{open_param} with showWhenDataModelInvalid Hide")
+    if placed == 0:
+        findings.error("$.pageData.tabs", "in-page probe skin: no tab places nativeListPanel")
+
+
 def check_choice_lists(page, definitions, findings):
     """The popup choice and screen lists: every list opens inside the host's MenuOverlay (`nativeListOverlay`, `Show Overlay` on `Mouse Down` and `Enter Pressed`),
     with plugin-driven rows (`ListOpen` / `kSlotTable`, `choice_list_slots.h`). Checks that:
@@ -831,9 +881,14 @@ def check_choice_lists(page, definitions, findings):
             and c["componentData"]["data"].get("handleName") == "ListOpen"
             for c in dval.get("componentsData", [])
         )
-        if has_list_open_btn and not has_popup_actions(dval):
+        if has_list_open_btn and INPAGE_PROBE and any(a.get("handler") == "Show Overlay" for a in dval.get("actions", [])):
+            findings.error(json_path(["pageData", "componentDefinitions", "localComponentDefinitions", index, "actions"]),
+                           f"definition '{definition['key']}' owns ListOpen and opens a host popup: in the in-page probe skin the ListOpen Button alone opens the list")
+        elif has_list_open_btn and not INPAGE_PROBE and not has_popup_actions(dval):
             findings.error(json_path(["pageData", "componentDefinitions", "localComponentDefinitions", index, "actions"]),
                            f"definition '{definition['key']}' owns ListOpen without Mouse Down / Enter Pressed -> Show Overlay (nativeListOverlay)")
+    if INPAGE_PROBE:
+        check_inpage_probe(page, definitions, findings)
     used = set()
     containers = [(f"definition '{d['key']}'", ["pageData", "componentDefinitions", "localComponentDefinitions", i, "value"], d["value"]) for i, d in enumerate(definitions)]
     containers += [(f"tab '{t.get('tabName')}'", ["pageData", "tabs", i, "componentDefinition"], t["componentDefinition"]) for i, t in enumerate(page["tabs"])]
@@ -1088,11 +1143,18 @@ def main():
                         help="skip Content/{colors,sizes}.json check for skin-only packages without VST/ or Content/")
     parser.add_argument("--schema-only", action="store_true",
                         help="only the JSON Schema and semantic checks of TUI.json / Q-Links.json; package_dir is a package or a folder holding both files")
+    parser.add_argument("--inpage-list-probe", action="store_true",
+                        help="the skin is the in-page list probe (scripts/sync-skin-from-components.py --inpage-list-tabs 2|all): lists are nativeListPanel in the page, no host popup; the header probe is compiled with SYNTHYBOY_LIST_INPAGE_PROBE")
     parser.add_argument("--list-covers", action="store_true",
                         help="list every passive Label/Image overlapping an earlier touchable control without an unshared gate")
     parser.add_argument("--list-alias-rules", action="store_true",
                         help="list B1 (modifier over non-Parameter operand) and B2 (non-empty remap missing Data with Hide) violations")
     args = parser.parse_args()
+    if args.inpage_list_probe:
+        from components.native.host_params import host_params
+        global INPAGE_PROBE
+        INPAGE_PROBE = True
+        host_params.set_inpage_probe(True)
     if args.list_covers:
         folder = args.package_dir / "Plugin Skins"
         skins = folder if folder.is_dir() else args.package_dir

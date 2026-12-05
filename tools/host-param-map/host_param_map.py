@@ -79,7 +79,14 @@ def skin_users():
 def list_entries():
     """[(block, what)] of every line of shell-mpc/host_list.inc, in host order (host index = position)."""
     entries = []
+    probe = False   # lines between `#ifdef SYNTHYBOY_LIST_INPAGE_PROBE` and `#endif` belong to the probe build only
     for line in (ROOT / "shell-mpc/host_list.inc").read_text(encoding="utf-8").splitlines():
+        if line.startswith("#ifdef SYNTHYBOY_LIST_INPAGE_PROBE"):
+            probe = True
+        elif line.startswith("#endif"):
+            probe = False
+        if probe:
+            continue
         m = LIST_LINE.match(line)
         if m:
             entries.append((m.group(1).lower(), m.group(2).strip('"')))

@@ -300,7 +300,7 @@ def build_pager_definition(*, prev):
     }
 
 
-def _popup_handles():
+def _popup_handles(inpage=False):
     from components.native.host_params.host_params import parameters
 
     rows = _size("choice_list.rows")
@@ -314,6 +314,9 @@ def _popup_handles():
         "hasPrev": "kListState + liststate::kHasPrev",
         "hasNext": "kListState + liststate::kHasNext",
     }
+    if inpage:   # the two handles of the in-page probe build (host_params.set_inpage_probe)
+        exprs["close"] = "kListClose"
+        exprs["listTitle"] = "kListTitle"
     for r in range(rows):
         exprs[f"row{r}"] = f"modBoardOffset (modboard::ListRow + {r})"
         exprs[f"gate{r}"] = f"modBoardOffset (modboard::ListRowGate + {r})"
@@ -330,9 +333,8 @@ def _popup_handles():
     return {k: resolved[v] for k, v in exprs.items()}
 
 
-def build_popup_definition():
-    h = _popup_handles()
-    screen_w, screen_h = _size("screen.width"), _size("screen.height")
+def _drawer_children(h):
+    """The drawer of every list: ground, `Title Deeper`, `Back Arrow`, the ten rows and the two pager halves (the popup and the in-page panel share it)."""
     drawer_rect = _size("choice_list.drawer")
     _, _, drawer_w, _ = drawer_rect
     rows = _size("choice_list.rows")
@@ -343,19 +345,6 @@ def build_popup_definition():
     deeper_gate = (f"IndexedEnabling/1/2/{h['deeper']}",)
 
     children = [
-        _component(
-            "overlay",
-            "MenuOverlay",
-            {
-                "version": 1,
-                "actions": focus_lost_actions(),
-                "withNumbers": False,
-                "handleName": "Data",
-            },
-            (0, 0, screen_w, screen_h),
-            [("Data", h["open"])],
-            focus="Yes",
-        ),
         _component(
             "panel",
             "Image",
@@ -431,6 +420,69 @@ def build_popup_definition():
                 gates=(f"IndexedEnabling/1/2/{h[gate_key]}",),
             )
         )
+    return children
+
+
+def build_popup_definition():
+    h = _popup_handles()
+    screen_w, screen_h = _size("screen.width"), _size("screen.height")
+    overlay = _component(
+        "overlay",
+        "MenuOverlay",
+        {
+            "version": 1,
+            "actions": focus_lost_actions(),
+            "withNumbers": False,
+            "handleName": "Data",
+        },
+        (0, 0, screen_w, screen_h),
+        [("Data", h["open"])],
+        focus="Yes",
+    )
+    return {
+        "version": 2,
+        "actions": [],
+        "backgroundData": _empty_background(),
+        "ignoreMousePresses": True,
+        "disableCoarseDataWheel": False,
+        "componentsData": [overlay, *_drawer_children(h)],
+    }
+
+
+INPAGE_PANEL = "nativeListPanel"
+
+
+def _inpage_handles():
+    """The popup's handles and the two of the probe build; the header probe is compiled with SYNTHYBOY_LIST_INPAGE_PROBE for them."""
+    from components.native.host_params import host_params
+
+    host_params.set_inpage_probe(True)
+    return _popup_handles(inpage=True)
+
+
+def build_inpage_panel_definition():
+    """PROBE (scripts/sync-skin-from-components.py --inpage-list-tabs): the list as a part of the page instead of the host's popup. The same drawer as `nativeListOverlay` (shared
+    `_drawer_children`), without its `MenuOverlay`, behind it a transparent full-screen Button that writes "List Close" (a tap beside the drawer), and above the drawer a title bar whose
+    Label shows the display string of "List Title". The instance (`inpage_panel_instance`) is gated on "Choice List Open"."""
+    h = _inpage_handles()
+    screen_w, screen_h = _size("screen.width"), _size("screen.height")
+    children = [
+        _component("List Close", "Button", _tap_button_data(), (0, 0, screen_w, screen_h), [("Data", f"ResetOnGestureEnd/{h['close']}")]),
+        _component(
+            "title bar",
+            "Image",
+            {"version": 2, "imageType": "Regular", "colour": _argb("choice_list.panel"), "image": ""},
+            _size("choice_list.title_bar"),
+        ),
+        _component(
+            "List Title",
+            "Label",
+            {"version": 1, "textStyle": _text_style("font.style.semibold"), "type": "Value", "handleName": "Data"},
+            _size("choice_list.title_rect"),
+            [("Data", h["listTitle"])],
+        ),
+        *_drawer_children(h),
+    ]
     return {
         "version": 2,
         "actions": [],
@@ -439,6 +491,20 @@ def build_popup_definition():
         "disableCoarseDataWheel": False,
         "componentsData": children,
     }
+
+
+def inpage_panel_instance():
+    """The tab component that places the probe panel: full screen, shown only while "Choice List Open" is 1 (`IndexedEnabling/1/2`, `showWhenDataModelInvalid: Hide`)."""
+    h = _inpage_handles()
+    screen_w, screen_h = _size("screen.width"), _size("screen.height")
+    return _component(
+        "List Panel",
+        INPAGE_PANEL,
+        {"version": 1, "handleName": "Data"},
+        (0, 0, screen_w, screen_h),
+        show="Hide",
+        gates=(f"IndexedEnabling/1/2/{h['open']}",),
+    )
 
 
 def build_skin_definitions(skins_dir=None):

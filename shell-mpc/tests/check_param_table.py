@@ -21,7 +21,14 @@ IDENTITY = (("name", "SynthyBoy"), ("vendor", "Safian"), ("uid", "SfSB"), ("isIn
 
 def host_list(path):
     rows = []
+    probe = False   # lines between `#ifdef SYNTHYBOY_LIST_INPAGE_PROBE` and `#endif` belong to the probe build only
     for line in open(path, encoding="utf-8"):
+        if line.startswith("#ifdef SYNTHYBOY_LIST_INPAGE_PROBE"):
+            probe = True
+        elif line.startswith("#endif"):
+            probe = False
+        if probe:
+            continue
         m = re.match(r'(HOST_[A-Z_]+)\s*\(\s*"?([^")]*)"?', line)
         if m:
             rows.append((m.group(1), m.group(2).strip()))
