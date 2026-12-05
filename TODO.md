@@ -10,7 +10,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van). Eg
 4. **A rálátó görbék hiányoznak, amikor a plane nem látszik (készenlét, a host képnézői)**: a `T-125` csak az ébredést igazolta (`m-093`, `m-095`); készenlétben a plane ki van kapcsolva, ezért a görbék eltűnnek. A javítás a `T-302`. Kész, ha készenlétben is látszanak a görbék.
 5. **A listapanel ellenőrzése minden képernyőn**: hátravan az eszközön látni a nyitást, a levélsoros és a panel melletti lezárást, a fülváltásos lezárást és a görgetőkereket (`T-076`, `T-200`). Kész, ha mindkettő működik az eszközökön.
 6. **Hivatalos kiadásjelölt zipek (`armv7` + `aarch64`), SHA-256 összegek, tiszta zip-telepítés**: a legutóbbi UI- és skinjavításokkal kell újraépíteni a `--release` zipeket; hátravan a host-UI hibajelzés arra az esetre, ha az overlay nem indul. Kész, ha a zipek újraépültek, az összegek és a `tested.json` megvannak, és a telepítés tiszta mindkét eszközön.
-7. **Key 61 preset- és CPU-kilógók**: a Key 61 és az offline preset-szintek közti hibák zárása, a maradék 147 preset meghallgatása (`T-150`) és egy több sávos Key 61 CPU/RAM-próba. Kész, ha mindhárom lezárult.
+7. **Key 61 CPU-kilógók**: egy több sávos Key 61 CPU/RAM-próba. Kész, ha lefutott és az eredménye mérési sor.
 8. **Key 61 `audioMasterUpdateDisplay` akadások, elavult oldalak és a `37 > 32` build-hibakimenet**: a többmásodperces host-fagyások csökkentése (`7.4–11.2 s`), a 32 és 37 fülös kezelés eldöntése (`scripts/build-mpc.sh`), a `Mod` `suspendNative` és az LFO/Filter csomópontok csökkentésének befejezése. Kész, ha a Key 61 fülváltásai nem lassúak és nem villantanak rossz fület.
 9. **Az újratervezett éles képernyők egyben ellenőrzése és a maradék skinhibák javítása**: nézd meg a `FX`, `Env 1–6`, `Filter 1/2`, `Master/Voice`, `Mixer` sztereó mérők, `Macros`, `Mod` és `Play` 2. fázis képernyőket mindkét eszközön; tisztítsd a `LFO SMOOTH` feliratot és a `Macros` felső tartalmát. Kész, ha mindegyik tiszta mindkét eszközön.
 10. **Képernyőképek**: frissítsd a `docs/screens/*.jpg` képeket az XL-ről. Kész, ha a képek az aktuális kinézetet mutatják.
@@ -82,8 +82,6 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van). Eg
 - [ ] T-036 [DEVICE] Key 61 + XL: Voice kézzel: 6x8 rács húzása, ActiveText, Q-bank/fókusz, presetek, LFO/Noise-detune; kész, ha mind helyes (a STEP lista és a Percent/Rate lista a Key 61-en bevált).
   - megjegyzés: 
 - [ ] T-148 Key 61 + XL: Master KEY mód: elnémított indulás és az élő/szekvenszer szétválás lejátszás közben; kész, ha mindkettő igaz a hardveren.
-  - megjegyzés: 
-- [ ] T-150 Hallgasd végig a maradék 147 gyári presetet a hardveren (14 már jóváhagyva), sürgősség szerint: (1) a Sub Drop Boom még egy oktávval lejjebb került (`master.transpose` -12): eszközön meghallgatni; (2) szintjegyzetek: Dirty Distortion Bass +2 dB, EMS Squelch Bass +2 dB, és az újraszintezett Gritty Square Bass, Harmonic Sine Bass, Scream Filter Bass, Solid Sub, Sub Duo Octave, Sync Growl Bass, Alien Communication, Sonar Ping; (3) a Fast Arp Bass valódi arpeggióként újraépítve (egy hang tartva, a host lejátszása fut); (4) a 24 második körös preset és a többi, még nem hallott preset, a legnagyobb szintváltozással kezdve; kész, ha minden presetnél van "jó" vagy javítás az eszközön.
   - megjegyzés: 
 
 ### Host, gombok, Q-Linkek, szövegbevitel
