@@ -104,4 +104,3 @@ scripts/build-mpc.sh --xpl-presets xl
 > **Checked on the Key 61:** a set written with the XL path (`/nvme/VST2 Plugins/.../synthyboy-arm64.so`) shows its list and loads its presets on the Key 61, so one shared set serves both. Not verified: the shared set on the MPC XL itself after a package install.
 
 
-[mpc-tasks]: ../TODO.md

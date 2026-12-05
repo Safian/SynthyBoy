@@ -44,7 +44,7 @@
 | release package | `validate_synthyboy_skin.py` on the plugin folder; no test gate in the script, the full run above comes first | `scripts/package-mpc-release.py` | the owner |
 | on a device (by hand, needs `DEVICE-LOCK` / `DEVICE-LOCK-XL`) | `scripts/xl-ui-test/run.py` (editor tour, cases `cases*.json`), `.agents/skills/mpc-tab-latency`, `mpc-switch-latency`, `mpc-open-screen/mpc-screen.py`; timing measurements are serial | by hand | the person with the device |
 
-Label meaning in the core build: `slow` (about 5 s or more alone, left out of the quick set), `audit` (`param_semantics`), `full` (the `_full` entries), `known_failing` (registered, fails on develop and is logged in `TODO.md`; left out of the quick set, listed by the full run), `timing` (a wall clock or CPU time bound: the entry is `RUN_SERIAL`).
+Label meaning in the core build: `slow` (about 5 s or more alone, left out of the quick set), `audit` (`param_semantics`), `full` (the `_full` entries), `known_failing` (registered, fails on develop and is a known failure; left out of the quick set, listed by the full run), `timing` (a wall clock or CPU time bound: the entry is `RUN_SERIAL`).
 
 ### Parallel rules
 
@@ -55,7 +55,7 @@ Wall times of the two full runs on this Mac: `sh shell-mpc/accept.sh` `m-127`, t
 - **Not parallel by construction**: two runs of the same `build-native-<arch>`, and the other `/tmp/synthyboy-*` diagnostic files the plugin writes (status, overlay switches).
 - Python: one ctest entry per file, `ctest -j4 -R ^synthyboy_py_`; a Python without Pillow / numpy / pypdf shows the affected files as `Not Run` (exit code 77 of `run_py_test.py`), CI installs them.
 
-Checks that exist but no gate starts, run them by hand when their area changes (all pass today unless a TODO.md item says otherwise):
+Checks that exist but no gate starts, run them by hand when their area changes (all pass today):
 
 - `scripts/xl-ui-test/test_*.py` (ctest `synthyboy_py_xl_ui_*`, helpers of the device runner, no device needed) and `.agents/skills/mpc-open-screen/test_mpc_screen.py` (ctest `synthyboy_py_mpc_open_screen`, `mpc-screen.py` against a fake device) are registered in `scripts/tests/CMakeLists.txt`.
 - `shell-mpc/overlay/tests/compute_bench.cpp`: a benchmark of one filter curve, run on a device; not a test.
@@ -252,7 +252,7 @@ per chunk hoist R1) of at most 0.85; its comment gives a model of 0.65 ARM / 0.7
   (`DelayLine::cubicTap` / `readCubicAt`, as the flanger does) instead of on each of the 10 reads of a sample: -1.7 % instructions. Proof: `fxopt_vintage_bit_identical` (types 0 to 5, sets D / S / P, both rates,
   both chunkings, byte compare with the reference, 121 checks) passes. It does not bring the ratio reliably under 0.85.
 - The limit is not loosened. The x86 truth (0.80 by instructions, 0.85 to 0.89 by time on a loaded VM) sits on the limit, so the test fails or passes by noise here; whether the limit becomes per platform or the
-  speed check counts instructions instead of time is an owner decision (TODO.md).
+  speed check counts instructions instead of time is an owner decision.
 
 ## Build time (report, 2026-11-26, same VM, 4 jobs)
 
