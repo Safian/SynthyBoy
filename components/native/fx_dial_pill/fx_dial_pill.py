@@ -229,7 +229,7 @@ def fx_dial_pill_samples(entry):
 
 def catalog_sections(entry):
     samples = fx_dial_pill_samples(entry)
-    return [{"heading": "Forgatógomb érték-kapszulával és kapcsolóval", "images": [
+    return [{"heading": "Dial with value capsule and switch", "images": [
         {"presentation": "sample", "file": s["file"], "alt": s["alt"], "caption": s["caption"]}
         for s in samples]}]
 

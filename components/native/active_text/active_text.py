@@ -1,6 +1,6 @@
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Shared native ActiveText (állapotszöveg) component for Akai MPC standalone UI.
+"""Shared native ActiveText (state text) component for Akai MPC standalone UI.
 
 Specification:
 - Text element indicating on/off state via color:

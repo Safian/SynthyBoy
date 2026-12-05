@@ -9,15 +9,15 @@
       {
         "id": "reverb-panel",
         "file": "fx-panel-reverb.png",
-        "alt": "Teljes 1264 × 452 px FX effektpanel Reverb elrendezéssel",
-        "caption": "Effektpanel: sík panelkeret, cián címsáv, 3 fül, RACK és bal választók, kijelzőablak, potméterek",
+        "alt": "Complete 1264 × 452 px FX effect panel with the Reverb layout",
+        "caption": "Effect panel: flat panel frame, cyan title bar, 3 tabs, RACK and left selectors, display window, dials",
         "kind": "reverb_panel"
       },
       {
         "id": "header-strip",
         "file": "fx-panel-header.png",
-        "alt": "FX effektpanel fejléc: cián csík, cím, MAIN/TONE/MOD fülek, RACK legördülő",
-        "caption": "Fejlécsáv (1264 × 56 px): 4 × 32 px jelölő, 112 × 36 px fülek, 176 × 40 px RACK legördülő",
+        "alt": "FX effect panel header: cyan strip, title, MAIN/TONE/MOD tabs, RACK dropdown",
+        "caption": "Header bar (1264 × 56 px): 4 × 32 px marker, 112 × 36 px tabs, 176 × 40 px RACK dropdown",
         "kind": "header_strip"
       }
     ]

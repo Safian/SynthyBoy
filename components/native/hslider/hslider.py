@@ -119,7 +119,7 @@ def render_catalog():
 
 def catalog_sections(entry):
     width = _style_size("hslider.width")
-    return [{"heading": f"Példák (a fader kontrasztos húzogatójával, {width} px széles)", "images": [
+    return [{"heading": f"Examples (with the high-contrast thumb of the fader, {width} px wide)", "images": [
         {"presentation": "sample", "file": e["file"], "alt": e["alt"], "caption": e["caption"]}
         for e in hslider_examples(entry)]}]
 

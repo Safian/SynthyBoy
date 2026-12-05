@@ -322,7 +322,7 @@ def button_samples(entry):
 
 
 def catalog_sections(entry):
-    return [{"heading": "Méret szerint egy-egy minta (régi külső: átmenetes kitöltés, világosabb kék keret)", "images": [
+    return [{"heading": "One sample per size (old look: gradient fill, lighter blue keyline)", "images": [
         {"presentation": "sample", "file": i["file"], "alt": i["alt"], "caption": i["caption"]}
         for i in button_samples(entry)]}]
 

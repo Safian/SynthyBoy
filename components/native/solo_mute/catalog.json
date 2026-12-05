@@ -9,7 +9,7 @@
         {
           "presentation": "hero",
           "file": "catalog-solo-mute.png",
-          "alt": "SoloMutePair multi-state komponens (S/M, implicit némítás, Master FX)"
+          "alt": "SoloMutePair multi-state component (S/M, implicit mute, Master FX)"
         }
       ]
     }
