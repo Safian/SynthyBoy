@@ -866,6 +866,11 @@ struct PluginInstance
                            inst.listUp.load (std::memory_order_acquire) ? "open" : "closed",
                            inst.listOpenedMs.load (std::memory_order_acquire), inst.listClosedMs.load (std::memory_order_acquire));
             out += line;
+            const auto label = std::atomic_load (&inst.nativeOscSourceLabel);
+            std::snprintf (line, sizeof line, "osc_source_label: %s\nosc_source_label_changes: %lu\nosc_source_label_refreshes: %lu\nosc_source_label_discarded: %lu\n",
+                           label ? label->c_str() : "", inst.oscSourceLabelChanges.load (std::memory_order_relaxed),
+                           inst.oscSourceLabelRefreshes.load (std::memory_order_relaxed), inst.oscSourceLabelDiscarded.load (std::memory_order_relaxed));
+            out += line;
         }
         bool nativeScreenListOpen() const noexcept override
         {
@@ -1914,6 +1919,8 @@ struct PluginInstance
     std::shared_ptr<const std::string> nativeOscSourceLabel;
     std::array<bool, nativeui::osc::kSettingsAll> nativeOscSettingAcks {};   // display thread only
     std::atomic<bool> nativeOscSourceLabelChanged { false };
+    // The status file lines osc_source_label_*: the header name changes seen, the host name refreshes asked for them, and those the program epoch discarded (the host's own re-read covers them).
+    std::atomic<unsigned long> oscSourceLabelChanges { 0 }, oscSourceLabelRefreshes { 0 }, oscSourceLabelDiscarded { 0 };
 
     void publishOscAbcState (int warpMask, const char* label)
     {
@@ -1923,7 +1930,19 @@ struct PluginInstance
         if ((! old && safeLabel[0] == '\0') || (old && *old == safeLabel))
             return;
         std::atomic_store (&nativeOscSourceLabel, std::make_shared<const std::string> (safeLabel));
+        oscSourceLabelChanges.fetch_add (1, std::memory_order_relaxed);
         nativeOscSourceLabelChanged.store (true, std::memory_order_release);
+    }
+    /** The header name of the source cell is the display text of an action handle whose value is always 0: the host re-reads a display text when the value changes or when it is told the names are other
+        (audioMasterUpdateDisplay), and the value never changes here. So a new label (a Q-Link turn, the touch list, a preset, automation: every path ends in the page publishing it) asks for the refresh. */
+    void oscSourceLabelPoll()
+    {
+        if (! nativeOscSourceLabelChanged.exchange (false, std::memory_order_acq_rel))
+            return;
+        if (requestNativeControlNames())
+            oscSourceLabelRefreshes.fetch_add (1, std::memory_order_relaxed);
+        else
+            oscSourceLabelDiscarded.fetch_add (1, std::memory_order_relaxed);
     }
     std::atomic<int> nativeMasterView { 0 };
     std::atomic<int> nativeMasterSkinPanel { nativeui::master::Main };
@@ -2997,7 +3016,7 @@ struct PluginInstance
         const float view = nativeUiValue (nativeui::kOscSettingsView);
         if (view == 0.0f && nativeUiReported[nativeui::kOscSettingsView] == 0.0f)
             return;
-        (void) nativeOscSourceLabelChanged.exchange (false, std::memory_order_acq_rel);
+        oscSourceLabelPoll();
         for (int field = 0; field < nativeui::osc::kSettingsAll; ++field)
         {
             const auto snapshot = nativeOscSettings.at (field);
@@ -3477,12 +3496,13 @@ struct PluginInstance
 
     // Allow one primary-frame update before asking the MPC to rebuild parameter menus,
     // and coalesce rapid page/control bursts onto the trailing-edge settle window.
-    void requestNativeControlNames()
+    bool requestNativeControlNames()
     {
         if (! requestProxyNames (kReasonNativeControl))
-            return;
+            return false;
         nativeNamesAwaitingPaint = true;
         pageSwitchNamesPending = true;
+        return true;
     }
 
     /** False = discarded: the load of an effSetProgram raised it (program epoch), and the host reads the same after it by itself. */
