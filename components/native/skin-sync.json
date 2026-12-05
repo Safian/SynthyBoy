@@ -367,6 +367,38 @@
       "target": "skin/defs_voice.json"
     },
     {
+      "name": "button_actions_lfo",
+      "module": "components.native.button.button",
+      "builders": [
+        "action_cells:defs_lfo.json"
+      ],
+      "target": "skin/defs_lfo.json"
+    },
+    {
+      "name": "button_actions_mod",
+      "module": "components.native.button.button",
+      "builders": [
+        "action_cells:defs_mod.json"
+      ],
+      "target": "skin/defs_mod.json"
+    },
+    {
+      "name": "button_actions_osc",
+      "module": "components.native.button.button",
+      "builders": [
+        "action_cells:defs_osc.json"
+      ],
+      "target": "skin/defs_osc.json"
+    },
+    {
+      "name": "button_actions_tuning",
+      "module": "components.native.button.button",
+      "builders": [
+        "action_cells:defs_tuning.json"
+      ],
+      "target": "skin/defs_tuning.json"
+    },
+    {
       "name": "tabs",
       "kind": "tabs",
       "module": "components.native.tabs.tabs",
