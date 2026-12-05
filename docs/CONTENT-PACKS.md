@@ -8,12 +8,12 @@ Everything in the factory packs is synthesised by `scripts/gen-content-pack.py` 
 
 ## The wavetable file
 
-16 bit mono lossless FLAC (`fLaC`, RFC 9639, block size 2048) for shipped factory/add-on packs, or 16/24/32-bit WAV / 32-bit float WAV (and user FLAC), 2048 samples per frame, N frames = N x 2048 samples (1..64 written for factory packs; the engine reads up to 257). `core/engine/osc/content_set.cpp` reads it with `parseWavetableWav` (which accepts both `"fLaC"` and RIFF/WAVE; unknown RIFF chunks are skipped, so extra chunks such as `clm ` are harmless), removes each frame's mean, and builds its own mip levels. When a preset references `<slug>.wav` with the canonical 44-byte WAV SHA-256 and `<slug>.flac` is in the pack, `IContentStore` reconstructs the canonical WAV bytes from the FLAC and verifies the SHA-256 against those bytes. Frames should be clean up to their intended harmonic count, DC free, with headroom; a scan should not jump in level.
+16 bit mono lossless FLAC (`fLaC`, RFC 9639, block size 2048) for shipped factory/add-on packs, or 16/24/32-bit WAV / 32-bit float WAV (and user FLAC), 2048 samples per frame, N frames = N x 2048 samples (1..256 written for factory packs; the engine reads up to 257). `core/engine/osc/content_set.cpp` reads it with `parseWavetableWav` (which accepts both `"fLaC"` and RIFF/WAVE; unknown RIFF chunks are skipped, so extra chunks such as `clm ` are harmless), removes each frame's mean, and builds its own mip levels. When a preset references `<slug>.wav` with the canonical 44-byte WAV SHA-256 and `<slug>.flac` is in the pack, `IContentStore` reconstructs the canonical WAV bytes from the FLAC and verifies the SHA-256 against those bytes. Frames should be clean up to their intended harmonic count, DC free, with headroom; a scan should not jump in level.
 
 ## Layout
 
 ```
-content-src/wavetables/<Category>/<slug>.json     the recipes of the factory pack (one table each)
+content-src/wavetables/<Category>/<slug>/recipe.json   the recipes of the factory pack (one folder per table, with scripts/generate.py, scripts/USAGE.md, KNOWLEDGE.md)
 content-src/addons/<dir>/pack.json                an add-on pack: {"id","name","version","description"}
 content-src/addons/<dir>/<Category>/<slug>.json   its recipes
 content/factory-wavetables/<Category>/<slug>.flac generated (committed), with contentpack.json
@@ -23,7 +23,7 @@ Categories are the six folders `Analog Digital Spectral Vocal Metallic Noise`. T
 
 ## Add a table to the factory pack
 
-1. Write `content-src/wavetables/<Category>/<slug>.json` (copy a neighbour; format below). `slug` = file name = what presets will name, so choose it once.
+1. Use `wavetable-lab.py promote` to create the recipe and its guides. The folder name is the slug used by presets. `KNOWLEDGE.md` has a recipe summary that promotion refreshes and room below it for observations that stay with the wavetable.
 2. `python3 scripts/wavetable-lab.py check` (validates and renders every recipe).
 3. `python3 scripts/gen-content-pack.py --only <Category>` writes the `.flac` files and the manifest of that category; `--list` prints the catalogue; `--check` verifies everything is what the recipes make (the numpy of the machine that made the files; a different numpy release may differ by one least-significant bit: regenerate then).
 4. Update the catalogue in `docs/usermanual/factory-content.md` by hand.
@@ -46,7 +46,7 @@ python3 scripts/wavetable-lab.py promote  NAME --run DIR --category Vocal --titl
 python3 scripts/wavetable-lab.py propose  --from-file model-answer.txt --category Vocal   # recipes written by a local model
 ```
 
-**Recipe** (`"schema": "synthyboy-wavetable-recipe/1"`): `title`, `category`, `description`, `frames` (2..64), `seed`, `source` (a tree of nodes) and optional `post` (`limit`, `smooth`, `level`, `rms`, `peak`). A node has a `type` (`additive formant fm pulse classic pd sync shape spec ring mix partials noise clicks burst stepseq gaussformant`), `params` and `input` / `inputs`. A parameter is a number or a law (`const linear curve steps lfo keys`) evaluated at u = frame / (frames - 1). Parameters, ranges and three examples: the SKILL.md. `propose` validates strictly (unknown keys and parameters are errors, numbers are clamped with a warning).
+**Recipe** (`"schema": "synthyboy-wavetable-recipe/1"`): `title`, `category`, `description`, `frames` (2..256), `seed`, `source` (a tree of nodes) and optional `post` (`limit`, `smooth`, `level`, `rms`, `peak`). A node has a `type` (`additive formant fm pulse classic pd sync shape spec ring mix partials noise clicks burst stepseq gaussformant`), `params` and `input` / `inputs`. A parameter is a number or a law (`const linear curve steps lfo keys`) evaluated at u = frame / (frames - 1). Parameters, ranges and three examples: the SKILL.md. `propose` validates strictly (unknown keys and parameters are errors, numbers are clamped with a warning).
 
 **Score** (a filter, not a judge of beauty), per candidate, on the 32 band log-harmonic envelope `env[frame, band]` (dB relative to the frame's energy, floor -60 dB):
 - movement `M = max(max_i RMS(env_i - env_0) / 6 dB, max_i RMS(f_i - f_0) / RMS(f_0) / 0.5)`; component `min(M,1)^0.5`; static if `M < 0.35`.

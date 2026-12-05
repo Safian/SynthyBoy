@@ -820,15 +820,19 @@ def cmd_promote(a):
                 json.dump({"id": a.pack, "name": a.pack_name or pdir_name, "version": "0.1.0", "description": f"Wavetables made with the SynthyBoy wavetable lab, CC0-1.0."}, f, indent=1)
                 f.write("\n")
         root = base
+        dest = os.path.join(root, a.category, slug + ".json")
     else:
         root = os.path.join(REPO, "content-src", "wavetables")
-    dest = os.path.join(root, a.category, slug + ".json")
+        dest = os.path.join(root, a.category, slug, "recipe.json")
     if os.path.exists(dest) and not a.force:
         sys.exit(f"{dest} exists (use --force to replace it)")
     os.makedirs(os.path.dirname(dest), exist_ok=True)
     with open(dest, "w", encoding="utf-8") as f:
         json.dump(r, f, indent=1, ensure_ascii=False)
         f.write("\n")
+    if not a.pack:
+        import wavetable_docs as wd
+        wd.populate_wave_folder(os.path.dirname(dest), a.category, slug, r)
     print(f"recipe written: {os.path.relpath(dest, REPO)}")
     cmd = [sys.executable, os.path.join(HERE, "gen-content-pack.py")] + (["--addon", pdir_name] if a.pack else ["--only", a.category])
     print("regenerating: " + " ".join(os.path.relpath(c, REPO) if c.startswith(REPO) else c for c in cmd))
@@ -851,7 +855,7 @@ def cmd_list(a):
                 print(f"{name:14s} {cat:9s}")
         return 0
     gcp = load_gcp()
-    for e in gcp.load_recipes(gcp.RECIPES_ROOT):
+    for e in gcp.load_recipes(gcp.RECIPES_ROOT, factory=True):
         print(f"{e['category']:9s} {e['slug']:28s} {e['recipe']['frames']:3d}  {e['recipe']['title']}")
     for d, m, ents in gcp.addon_packs():
         for e in ents:
@@ -861,23 +865,18 @@ def cmd_list(a):
 
 def cmd_check(a):
     bad = 0
-    roots = [os.path.join(REPO, "content-src", "wavetables")]
-    ad = os.path.join(REPO, "content-src", "addons")
-    if os.path.isdir(ad):
-        roots += [os.path.join(ad, d) for d in sorted(os.listdir(ad)) if os.path.isdir(os.path.join(ad, d))]
-    paths = []
-    for root in roots:
-        for cat in sorted(os.listdir(root)) if os.path.isdir(root) else []:
-            d = os.path.join(root, cat)
-            if os.path.isdir(d):
-                paths += [os.path.join(d, f) for f in sorted(os.listdir(d)) if f.endswith(".json")]
+    gcp = load_gcp()
+    roots = [(gcp.RECIPES_ROOT, True)]
+    if os.path.isdir(gcp.ADDON_RECIPES):
+        roots.extend((os.path.join(gcp.ADDON_RECIPES, name), False) for name in sorted(os.listdir(gcp.ADDON_RECIPES)))
+    paths = [(slug, path) for root, factory in roots for _, slug, path in gcp.recipe_paths(root, factory=factory)]
     if a.run:
-        paths += [p for _, _, p in list_candidates(os.path.abspath(a.run))]
-    for p in paths:
+        paths += [(n, p) for n, _, p in list_candidates(os.path.abspath(a.run))]
+    for slug, p in paths:
         r, errors, warnings = load_recipe(p)
         if r is not None and not errors:
             try:
-                data = wl.table_samples(r, os.path.basename(p)[:-5])
+                data = wl.table_samples(r, slug)
                 if len(data) % N or not 1 <= len(data) // N <= 256:
                     errors.append("renders to a wrong length")
                 if not np.all(np.isfinite(data)):
@@ -897,21 +896,17 @@ def cmd_rerender(a):
     run = os.path.abspath(a.out or os.path.join(DEFAULT_OUT_ROOT, f"{datetime.date.today().isoformat()}-f{a.frames}"))
     if os.path.commonpath([run, REPO]) == REPO:
         sys.exit(f"the output folder {run} is inside the repository: generated material stays outside it until promoted")
-    root = os.path.join(REPO, "content-src", "wavetables")
+    gcp = load_gcp()
     n, legacy = 0, []
-    for cat in wl.CATEGORIES:
-        d = os.path.join(root, cat)
-        for fn in sorted(os.listdir(d)) if os.path.isdir(d) else []:
-            if not fn.endswith(".json"):
-                continue
-            with open(os.path.join(d, fn), encoding="utf-8") as f:
-                r = json.load(f)
-            if json.dumps(r.get("source", {})).find('"legacy"') >= 0:
-                legacy.append(f"{cat}/{fn[:-5]}")
-                continue
-            r["frames"] = a.frames
-            write_candidate(run, fn[:-5], cat, r)
-            n += 1
+    for cat, slug, path in gcp.recipe_paths(gcp.RECIPES_ROOT, factory=True):
+        with open(path, encoding="utf-8") as f:
+            recipe = json.load(f)
+        if '"legacy"' in json.dumps(recipe.get("source", {})):
+            legacy.append(f"{cat}/{slug}")
+            continue
+        recipe["frames"] = a.frames
+        write_candidate(run, slug, cat, recipe)
+        n += 1
     with open(os.path.join(run, "run.json"), "w", encoding="utf-8") as f:
         json.dump({"rerender": a.frames, "legacy_left": legacy, "created": datetime.date.today().isoformat()}, f, indent=1)
     print(f"rendered {n} factory recipes at {a.frames} frames in {run}; {len(legacy)} legacy tables left as they are: {' '.join(legacy)}")

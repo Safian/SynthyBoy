@@ -19,7 +19,7 @@ Everything in the pack, the presets included, was synthesised from scratch with 
 
 ## Factory wavetables
 
-Every table is a *scan*: move the frame position (**WT POS**) with an LFO, an envelope, velocity or a macro, and the sound changes smoothly from the first frame to the last at a steady loudness. They are made for the Wavetable oscillators (Osc A, B and C) and also work as spectral filter tables in the Spectral oscillator.
+Every table is a *scan*. Move the frame position (**WT POS**) with an LFO, an envelope, velocity or a macro to explore the changes in timbre. The tables work in the Wavetable oscillators (Osc A, B and C) and as spectral filter tables in the Spectral oscillator. See [How SynthyBoy wavetables are made](wavetable-generation.md) for the synthesis methods and how scans are checked.
 
 - Each frame is one 2048-sample cycle. Most tables have 256 frames; 16 shorter ones have 31 to 64 (see the Frames column).
 - Vocal tables are tuned to one pitch, given in the description. Play within about an octave of it.
