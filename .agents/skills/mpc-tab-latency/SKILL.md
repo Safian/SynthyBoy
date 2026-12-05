@@ -13,10 +13,10 @@ python3 .agents/skills/mpc-tab-latency/mpc-switch-latency.py [--device k61|xl] [
 
 - `--device k61|xl`: target device (`k61` default, `xl` for MPC XL).
 - `--passes N`: passes over the footer pages (default `2`); `--pages 1,2`: which footer pages; `--raw FILE`: keep the raw steps.
-- The timed loop runs in ONE shell on the device (no SSH round trip in the timing); it measures tabs (another footer key) and sub-tabs (the same key again) as "tap until the plugin status names the new view" (detection grid 100 ms). The older `mpc-tab-latency.py` was replaced by `mpc-switch-latency.py` (2026-12-01).
+- The timed loop runs in ONE shell on the device (no SSH round trip in the timing); it measures tabs (another footer key) and sub-tabs (the same key again) as "tap until the plugin status names the new view" (detection grid 100 ms). 
 
 ## Rules
 
-1. The caller takes the device lock before and releases it after (`mkdir`/`rmdir` of `/Users/szabi/Documents/Projects/Safian/.hw-local/mpc-tools/DEVICE-LOCK`, `DEVICE-LOCK-XL` for the XL); the script itself does not.
+1. The caller takes the device lock before and releases it after (`mkdir`/`rmdir` of `DEVICE-LOCK`, `DEVICE-LOCK-XL` for the XL, in the folder `MPC_TOOLS` names, default `.hw-local/mpc-tools` next to the checkout); the script itself does not.
 2. Never sends blind taps: confirms the screen via `mpc-screen.py` first and reads the current footer cells before tapping.
 3. Never writes files into the repository; temporary SSH control sockets live in `/tmp/`.

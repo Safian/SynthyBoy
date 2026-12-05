@@ -1,6 +1,6 @@
 # Host behaviour of skins seen on the devices (measured 2026-11-27)
 
-Facts about how the MPC host treats our skin, each with its evidence. Raw files: `/Users/szabi/Documents/Projects/Safian/.hw-local/mpc-perf/host-skin-findings-2026-11-27/`. FACT = measured on a device, SDK = official SDK doc, HYPOTHESIS = not proven. Ask the mpc-expert first; test on a device only for what this page and the SDK do not answer, and write the result here.
+Facts about how the MPC host treats our skin, each with its evidence. Raw files: `.hw-local/mpc-perf/host-skin-findings-2026-11-27/`. FACT = measured on a device, SDK = official SDK doc, HYPOTHESIS = not proven. Ask the mpc-expert first; test on a device only for what this page and the SDK do not answer, and write the result here.
 
 ## Host list (MenuOverlay) selection and closing
 - FACT (Key 61, 2026-11-27): a left-drawer list opened by a native selector (`Show Overlay` on `Mouse Down`/`Enter Pressed`): a row tap only moves the host check mark; the tap on the list header (upper left, about (106,49)) applies the choice and closes. A tap outside does not close. Evidence: `list-probe-results/none-*`.
@@ -44,7 +44,7 @@ Facts about how the MPC host treats our skin, each with its evidence. Raw files:
 
 ## importFiles: splitting the skin into files (expert research 2026-11-28; device measurement Key 61 2026-11-28 below)
 
-Question: can `TUI.json` be split into one file per screen / component definition, joined by the host's `pageData.componentDefinitions.importFiles`? SDK = official SDK doc (active SDK febd2ca, byte-equal ui-reference to upstream e78bad5 per `sources/runtime-sdk-docs/`); DEVICE = factory file read on the XL; all paths under `/Users/szabi/Documents/Projects/Safian/.hw-local/mpc-knowledge/` (KB) unless noted.
+Question: can `TUI.json` be split into one file per screen / component definition, joined by the host's `pageData.componentDefinitions.importFiles`? SDK = official SDK doc (active SDK febd2ca, byte-equal ui-reference to upstream e78bad5 per `sources/runtime-sdk-docs/`); DEVICE = factory file read on the XL; all paths under `.hw-local/mpc-knowledge/` (KB) unless noted.
 
 - SDK, path rule: `componentDefinitions.version` 2 resolves `importFiles` relative to the folder of the file that holds the list; version 1 relative to an internal MPC folder (`docs-official/mpc-sdk/docs/ui-reference.md:300-301`). Our skin is version 2 (`skin/TUI.json`, checked 2026-11-28).
 - DEVICE (XL, 3.10.1): stock skins import with relative `../../` paths: `../../Generic/Generic Knob Overlay.json`, `../../Generic/Generic Menu Overlay.json` (Fabric XL, OPx-4, Qubiq Sub Factory/Visual EQ4/Multiband Filterbank: `private-do-not-publish/reference-skins/*.TUI.json`, `/pageData/componentDefinitions/importFiles`), `../../AIR Components/AIR Generic Components.json` (AIR Reverb Pro), `../../AKAI Components/AKAI Generic Components.json` (LP Filter Sweep, `research_notes/Gyári MPC poti színezés ellenőrzése/theme-and-wrappers.md:45`), `../../Generic/Generic Slider.json`, `Generic Text Overlay.json` (`findings/xl-midi-TUI.json`). From `<Synths>/<plugin>/Plugin Skins/` the `../../` is the `Synths` folder, so FACT: relative resolution against the importing file's folder works on the device for factory skins.

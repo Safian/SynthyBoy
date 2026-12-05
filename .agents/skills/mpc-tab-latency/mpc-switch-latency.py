@@ -23,7 +23,8 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MPC_SCREEN_PATH = os.path.normpath(os.path.join(HERE, "..", "mpc-open-screen", "mpc-screen.py"))
-LOCK_DIR_BASE = "/Users/szabi/Documents/Projects/Safian/.hw-local/mpc-tools"
+# the device tools and the device locks: the environment variable MPC_TOOLS, else .hw-local/mpc-tools next to the checkout
+LOCK_DIR_BASE = os.environ.get("MPC_TOOLS") or os.path.normpath(os.path.join(HERE, "..", "..", "..", "..", ".hw-local", "mpc-tools"))
 STATUS = "/tmp/synthyboy-overlay-status.txt"
 
 SCRIPT_HEAD = r'''#!/bin/sh

@@ -16,7 +16,7 @@ Read this whole file; it is self-contained. Do the job the user asked for with t
 
 ## Rules
 1. Never promote into the factory pack unless the user named the candidates (names like `ana-1-018`). Showing, scoring and previewing is always fine.
-2. Generated material stays OUTSIDE the repository (default `/Users/szabi/Documents/Projects/Safian/.hw-local/wavetable-lab/<date>-<seed>/`) until promoted. The script refuses a run folder inside the repository.
+2. Generated material stays OUTSIDE the repository (default `.hw-local/wavetable-lab/<date>-<seed>/`) until promoted. The script refuses a run folder inside the repository.
 3. No network, no model calls from the script. A model only writes recipe text; `propose` validates it.
 4. Deterministic: every random choice comes from `--seed` or the recipe's `seed`. Report the seed.
 5. CC0 only. Never copy, imitate or name a commercial synthesizer's tables or presets. Invent names that describe the sound or the scan.

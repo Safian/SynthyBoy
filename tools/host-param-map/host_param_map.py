@@ -28,7 +28,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from components.native.host_params import host_params  # noqa: E402
 
-MPC_SDK = Path("/Users/szabi/.local/share/local-worker/ext/mpc-sdk")
+MPC_SDK = Path.home() / ".local" / "share" / "mpc-sdk"   # default of the SDK checkout; the environment variable MPC_SDK (or MPC_SDK_DIR) names another
 DOC = ROOT / "docs/dsp-knowledge/host-parameters.md"
 # the native UI handles the plugin itself reports to the host as host history (audioMasterBeginEdit / Automate / EndEdit): the host needs them though no skin binds them
 PLUGIN_TALK = {"kContentUndoRev": "content undo revision"}
