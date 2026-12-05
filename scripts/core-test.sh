@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Copyright (C) 2026 Safian Szabolcs
+# SPDX-License-Identifier: AGPL-3.0-or-later
 # Usage: scripts/core-test.sh [--cmake-target] TARGET... [-- CTEST_REGEX]
 #   Builds the named test targets of the dev preset through the build slot (once, -j4), then runs only the ctest entries whose name matches
 #   CTEST_REGEX (default: the targets' own names joined with |). Quiet on success: the ctest summary lines only; the failing detail on error. Exit 0 / 1.
