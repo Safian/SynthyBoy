@@ -61,6 +61,21 @@ class TestListContainer(unittest.TestCase):
         self.assertNotIn("List Close", text)    # the panel's scrim handle is not bound
         self.assertNotIn("List Title", text)
 
+    def test_selector_buttons_cover_the_area_that_opens_the_popup(self):
+        sizes = json.loads((ROOT / "components/sizes.json").read_text(encoding="utf-8"))["sizes"]
+        skin = generate("popup")
+        definitions = {}
+        for path in skin.glob("defs_*.json"):
+            data = json.loads(path.read_text(encoding="utf-8"))
+            definitions.update((item["key"], item["value"]) for item in data["componentDefinitions"]["localComponentDefinitions"])
+        for name, row in sizes["selector.skin_list_cells"].items():
+            if row.get("button") == "self":
+                continue
+            with self.subTest(selector=name):
+                button, = (entry for entry in definitions[name]["componentsData"] if entry["componentData"]["type"] == "Button")
+                self.assertEqual(button["bounds"]["boundsType"], "Proportional")
+                self.assertEqual(button["bounds"]["bounds"], "0 0 1 1")
+
     def test_the_generated_skins_are_in_sync_for_their_container(self):
         for container in ("panel", "popup"):
             with self.subTest(container=container):

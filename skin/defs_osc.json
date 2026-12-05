@@ -12340,8 +12340,8 @@
         "acceptsHWFocus": "Yes",
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 808 40"
+        "boundsType": "Proportional",
+        "bounds": "0 0 1 1"
        }
       }
      ]
@@ -12651,8 +12651,8 @@
         "acceptsHWFocus": "Yes",
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 150 40"
+        "boundsType": "Proportional",
+        "bounds": "0 0 1 1"
        }
       }
      ]
@@ -13695,8 +13695,8 @@
         "acceptsHWFocus": "Yes",
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 752 40"
+        "boundsType": "Proportional",
+        "bounds": "0 0 1 1"
        }
       }
      ]
@@ -14195,8 +14195,8 @@
         "acceptsHWFocus": "Yes",
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 980 40"
+        "boundsType": "Proportional",
+        "bounds": "0 0 1 1"
        }
       }
      ]

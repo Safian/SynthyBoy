@@ -1037,8 +1037,8 @@
         "acceptsHWFocus": "Yes",
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 28 348 48"
+        "boundsType": "Proportional",
+        "bounds": "0 0 1 1"
        }
       }
      ]

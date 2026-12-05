@@ -17,7 +17,6 @@ Ezt a szakaszt a 0.9-es verziótól kell elővenni.
 
 ## Eszközön megnézendők (az owner végigjárja; a megjegyzés a tétel alá kerül)
 
-- [ ] T-357 [DEVICE] Play ENV és LFO választó, Play RETRIG és az LFO legördülő időnként üres a tulajdonosnál. Koppintással az XL-en a Play ENV, LFO és RETRIG, illetve az LFO WAVEFORM, MODE és DIRECTION feltöltődött, a RETRIG értéke Free-runra és vissza váltható volt. A Key 61-en a Play ENV mind a hat eleme megjelent. Kész, ha az eredeti nyitási mód és állapot reprodukálható, és ugyanonnan a javított buildben a sorok megjelennek és választhatók.
 - [ ] T-358 [DEVICE] Az `mpc-screen.py tap --page list` a látható SELECT popupot elutasítja mindkét MPC-n, mert a popup eltakarja az oldaljelölőket, az aktív slot nélküli státuszból pedig hiányzik a `list:` sor. Kész, ha az eszközpróba igazolja, hogy a nyitott popupot felismeri, és más host nézeten továbbra sem koppint.
 
 ### Osc

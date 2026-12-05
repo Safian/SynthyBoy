@@ -738,8 +738,8 @@ def list_cell_picture(variant, width, height):
 def list_cell_definition(row, *, skins_dir=None, disabled_picture=False):
     """One list cell of `selector.skin_list_cells` (components/sizes.json). A row holds only what differs between members: `file`, `variant` (a key of `selector.skin_list_variants`, which
     owns every look value: picture recipe, face height, title and caption text sizes / colours / case / boxes, label and button names), the `width` of the face, `x` / `y` of the face
-    when it is not the variant's own place, `caption_text` (Text captions), `focus` (a focus ring on the face), `button` = "cell" (the button covers the whole cell) or "self" (no hit
-    button: the cell is the tap target, it toggles Data and shows the list) and the host binding ids `button_id` / `button_count`; `inactive` names the disabled twin (derived by
+    when it is not the variant's own place, `caption_text` (Text captions), `focus` (a focus ring on the face), `button` = "self" (the cell toggles Data and shows the list) and the
+    host binding ids `button_id` / `button_count`. The hit button covers the cell wherever its popup action can fire. `inactive` names the disabled twin (derived by
     `name_value.disabled_cell_definition`, its picture drawn too). The face picture is drawn by the variant's recipe at the face's real size and named by one rule
     (`list_cell_picture`); `disabled_picture`: its disabled twin is drawn as well (a header row shows the cell's Off look, `header_rows`)."""
     variant = _style_size("selector.skin_list_variants")[row["variant"]]
@@ -772,8 +772,7 @@ def list_cell_definition(row, *, skins_dir=None, disabled_picture=False):
     if not own_tap:
         button = {"version": 2, "onImage": "native_button_hit.png", "offImage": "native_button_hit.png", "buttonId": row["button_id"], "numButtonsInGroup": row["button_count"],
                   "handleName": variant["button"]["handle"], "gestureBehaviour": "Instant"}
-        whole_cell = row.get("button") == "cell"
-        parts.append(_list_cell_part(variant["button"]["name"], "Button", button, "0 0 1 1" if whole_cell else face_rect, hw_focus="Yes", show="Hide", bounds_type="Proportional" if whole_cell else "Absolute"))
+        parts.append(_list_cell_part(variant["button"]["name"], "Button", button, "0 0 1 1", hw_focus="Yes", show="Hide", bounds_type="Proportional"))
     return {"version": 2, "actions": overlay, "backgroundData": {"version": 1, "focussed": dict(clear), "unfocussed": dict(clear)},
             "ignoreMousePresses": False, "disableCoarseDataWheel": variant.get("no_wheel", False), "componentsData": parts}
 
