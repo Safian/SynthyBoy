@@ -10,7 +10,7 @@ Native component using shared family style data.
 import copy
 from pathlib import Path
 
-from components.native.button.button import gradient_face
+from components.native.button.button import action_art, gradient_face, in_slot
 from components.native.level.level import value_label
 from components.style import (
     dim_artwork,
@@ -797,6 +797,12 @@ HEADER_TARGETS_GATE = "RangedEnabling/1/6/7/{kLfoBase + 5}"   # the LFO layouts 
 HEADER_ALIASES = {"title": "HdrTitle", "power": "HdrPower", "on": "HdrOn", "off": "HdrOff", "page": "HdrOscGate", "targets": "HdrTargets",
                   "route": (("Data", "HdrRoute"), ("NativeActiveGate1", "HdrGate1"), ("NativeActiveGate2", "HdrGate2"), ("ListOpen", "HdrRouteList"))}
 HEADER_POWER = ("hdr_power_on_40x40.png", "hdr_power_off_40x40.png")
+
+
+def write_header_power(skins_dir, size):
+    """The header's power button pictures (`HEADER_POWER`, `size` x `size`): the power icon of the button recipe on the shaded face, in the on colour and in the off colour."""
+    for filename, token in zip(HEADER_POWER, ("text.status.on", "text.status.off")):
+        save_png_filter0(in_slot(action_art(icon="power", colour=_style_color(token), height=size), (size, size)), Path(skins_dir) / filename)
 HEADER_PAGE_GATE = "NonZero/{kOscBase + 2}"   # the Osc page shows a source
 HEADER_VIEW = "kOscSettingsView"              # its value: an `osc::SettingsView` (shell-mpc/native_osc_controls.h)
 
@@ -876,6 +882,8 @@ def header_row_definition(row, *, skins_dir=None):
     page = [page_gate, alias["page"]]
     parts = [title]
     if powered:
+        if skins_dir is not None:
+            write_header_power(skins_dir, look["power"])
         parts.append(_header_part("Power", "Button", power, (x, margin, look["power"], height), remaps=[("Data", alias["power"])], gates=page, focus="Yes", show="Hide"))
         x += look["power"] + gap
     instance = {"version": 1, "handleName": "Data"}
