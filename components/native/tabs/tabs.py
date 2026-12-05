@@ -15,6 +15,39 @@ BACKGROUND = "ff090d19"
 BACKGROUNDS_MANIFEST = Path(__file__).resolve().parents[3] / "shell-mpc" / "overlay" / "backgrounds_manifest.h"
 TEXT_COLOUR = "ffaab2d8"
 
+# ---- The handles of the tabs: the C++ symbol of each, resolved to its host index (`Parameter N`) by components/native/host_params ----
+OVERLAY_INSTANCE = "hostmap::kOverlayIndex"   # internal parameter id outside the native UI bank
+NATIVE_HANDLES = {   # name -> offset expression of shell-mpc/native_ui_params.h
+    "lfo_title": "kLfoBase + lfo::kShape", "lfo_layout": "kLfoBase + lfo::kLayout", "lfo_targets": "kLfoTargetsAction",
+    "env_view": "kEnvView", "env_targets": "kEnvFields + env::Targets",
+    "mod_view": "kModTargets + targets::kView",
+    "osc_base": "kOscBase", "osc_detail": "kOscDetail", "osc_root_load_view": "kOscRootLoadView",
+    "osc_missing": "nativeTextHandle (nativetext::OscMissingPage)", "osc_message": "nativeTextHandle (nativetext::OscMessage)",
+    "filter_base": "kFilterBase", "filter_action": "kFilterValueBase + FilterAction",
+    "used_more": "nativeTextHandle (nativetext::CurveUsedMore)", "used_empty": "nativeTextHandle (nativetext::CurveUsedEmpty)",
+    **{f"{kind}{index}": f"nativeTextHandle (nativetext::{name}{index})" for index in range(4)
+       for kind, name in (("used_dest", "CurveUsed"), ("used_faint", "CurveUsedFaint"), ("used_amount", "CurveUsedAmount"))},
+}
+ENGINE_HANDLES = {   # name -> engine key (docs/params.json)
+    "static": "master.volume",   # the host parameter a text-only Label binds as its (unused) Data handle
+    "glide_time": "master.portamento.time",
+    "filter1_on": "filter1.on", "filter2_on": "filter2.on",
+    "note_legato": "curve.note.legato", "velocity_legato": "curve.velocity.legato",
+}
+_RESOLVED = {}
+
+
+def handle(name):
+    """The skin handle `Parameter N` of the tab handle `name` (NATIVE_HANDLES / ENGINE_HANDLES / "overlay"); everything is resolved once, with the header probe."""
+    if not _RESOLVED:
+        from components.native.host_params import host_params
+        native = host_params.parameters(*NATIVE_HANDLES.values())
+        engine = host_params.engine_parameters(*ENGINE_HANDLES.values())
+        _RESOLVED.update({key: native[expression] for key, expression in NATIVE_HANDLES.items()})
+        _RESOLVED.update({key: engine[expression] for key, expression in ENGINE_HANDLES.items()})
+        _RESOLVED["overlay"] = host_params.internal_parameters(OVERLAY_INSTANCE)[OVERLAY_INSTANCE]
+    return _RESOLVED[name]
+
 
 def _bounds(rect, hw="No", show="Show", gates=None):
     """Image components carry bounds version 1 (no invalidating handles); everything else version 2."""
@@ -57,7 +90,7 @@ def _marker_right(view, rect):
 
 def _marker_instance(view, rect):
     data = {"version": 2, "imageType": "FilmStrip", "colour": "0", "image": "overlay_instance_6x6.png", "numFrames": 33, "handleName": "Data"}
-    return _component(f"Overlay Instance {view}", "Image", data, [("Data", "Parameter 193")], _bounds(rect, show="Hide"))
+    return _component(f"Overlay Instance {view}", "Image", data, [("Data", handle("overlay"))], _bounds(rect, show="Hide"))
 
 
 def sentinel_colours():
@@ -109,13 +142,13 @@ LFO_KINDS = {"lfo": {"curve": "curve_host_lfo.png", "frame": "8 72 1264 250"}, "
 def build_lfo_tab(row):
     kind, view, title = row["kind"], row["view"], row["tab"]
     spec = LFO_KINDS[kind]
-    header = [("Data", "Parameter 310"), ("HdrTitle", f"WithName[{title}]/Parameter 305"), ("HdrTargets", "FromGesture/Parameter 913")]
+    header = [("Data", handle("lfo_layout")), ("HdrTitle", f"WithName[{title}]/{handle('lfo_title')}"), ("HdrTargets", f"FromGesture/{handle('lfo_targets')}")]
     return _tab(row, [
         _image(f"Host Curve Frame {title}", spec["curve"], spec["frame"]),
         _layer("Screen", "lfoScreen"),
         _layer("Screen Top", "lfoScreenTop"),
         *_header_markers(view, 1),
-        _layer(f"{title} Header", f"{kind}Header", header, show="Hide", gates=["RangedEnabling/1/6/7/Parameter 310"], rect="0 0 1280 56"),
+        _layer(f"{title} Header", f"{kind}Header", header, show="Hide", gates=[f"RangedEnabling/1/6/7/{handle('lfo_layout')}"], rect="0 0 1280 56"),
         _layer("Screen Top 2", "lfoScreenTop2"),
         _sentinel(view),
         _layer("Screen Top 3", "lfoScreenTop3"),
@@ -128,8 +161,8 @@ ENV_TABS = [{"tab": f"Env {n}", "fn": 2, "sub": n - 1, "view": f"env{n}"} for n 
 
 def build_env_tab(row):
     view, title = row["view"], row["tab"]
-    header = [("Data", "Parameter 398"), ("HdrTitle", f"WithName[{title.upper()}]/Parameter 411"), ("HdrTargets", "Parameter 411"),
-              ("HdrTitleGate", "IndexedEnabling/0/8/Parameter 766")]
+    header = [("Data", handle("env_view")), ("HdrTitle", f"WithName[{title.upper()}]/{handle('env_targets')}"), ("HdrTargets", handle("env_targets")),
+              ("HdrTitleGate", f"IndexedEnabling/0/8/{handle('mod_view')}")]
     return _tab(row, [
         _image(f"Host Curve Frame {title}", "curve_host_env.png", "8 68 1264 368"),
         _layer("Screen", "envScreen"),
@@ -141,35 +174,41 @@ def build_env_tab(row):
 
 
 # ---- Osc A..D and Noise: the message labels of Noise stand wider and are gated by the noise type ----
-OSC_GATES = ["RangedEnabling/0/2/6/Parameter 654", "RangedEnabling/0/6/8/Parameter 766"]
 OSC_TABS = [
     {"tab": "Osc A", "fn": 1, "sub": 0, "view": "osca"},
     {"tab": "Osc B", "fn": 1, "sub": 1, "view": "oscb"},
     {"tab": "Osc C", "fn": 1, "sub": 2, "view": "oscc"},
     {"tab": "Osc D", "fn": 1, "sub": 3, "view": "oscd"},
-    {"tab": "Noise", "fn": 1, "sub": 4, "view": "oscnoise",
-     "missing": {"rect": "84 116 1112 48", "gates": OSC_GATES + ["IndexedEnabling/4/5/Parameter 355"]},
-     "message": {"rect": "8 234 1264 40", "gates": OSC_GATES + ["IndexedEnabling/0/4/Parameter 738", "IndexedEnabling/4/5/Parameter 355"]}},
+    {"tab": "Noise", "fn": 1, "sub": 4, "view": "oscnoise", "noise": True},
 ]
+
+
+def osc_gates():
+    return [f"RangedEnabling/0/2/6/{handle('osc_detail')}", f"RangedEnabling/0/6/8/{handle('mod_view')}"]
 
 
 def build_osc_tab(row):
     view = row["view"]
-    missing = row.get("missing", {"rect": "352 66 680 48", "gates": OSC_GATES})
-    message = row.get("message", {"rect": "352 252 680 40", "gates": OSC_GATES})
+    if row.get("noise"):
+        noise_page = f"IndexedEnabling/4/5/{handle('osc_base')}"   # the Noise page of the oscillator bank
+        missing = {"rect": "84 116 1112 48", "gates": osc_gates() + [noise_page]}
+        message = {"rect": "8 234 1264 40", "gates": osc_gates() + [f"IndexedEnabling/0/4/{handle('osc_root_load_view')}", noise_page]}
+    else:
+        missing = {"rect": "352 66 680 48", "gates": osc_gates()}
+        message = {"rect": "352 252 680 40", "gates": osc_gates()}
     return _tab(row, [
         _layer("Screen", "oscScreen"),
         _marker_left(view, "12 616 6 6"), _marker_right(view, "1250 556 6 6"), _marker_instance(view, "24 616 6 6"),
-        _label("Native Osc Missing Page", 22.0, "ffff5a7a", "horizontallyCentred verticallyCentred", "Value", "Parameter 1071", missing["rect"], missing["gates"], "Show"),
-        _label("Native Osc Message", 24.3, TEXT_COLOUR, "horizontallyCentred verticallyCentred", "Value", "Parameter 1072", message["rect"], message["gates"], "Show"),
+        _label("Native Osc Missing Page", 22.0, "ffff5a7a", "horizontallyCentred verticallyCentred", "Value", handle("osc_missing"), missing["rect"], missing["gates"], "Show"),
+        _label("Native Osc Message", 24.3, TEXT_COLOUR, "horizontallyCentred verticallyCentred", "Value", handle("osc_message"), message["rect"], message["gates"], "Show"),
         _sentinel(view, "1180 2 5 5"),
         _layer("Screen Top", "oscScreenTop"),
     ])
 
 
 # ---- Filter 1 / 2: the filter-on flag (`on`) gates the veil ----
-FILTER_TABS = [{"tab": "Filter 1", "fn": 7, "sub": 0, "view": "filter1", "on": "Parameter 29"},
-               {"tab": "Filter 2", "fn": 7, "sub": 1, "view": "filter2", "on": "Parameter 44"}]
+FILTER_TABS = [{"tab": "Filter 1", "fn": 7, "sub": 0, "view": "filter1", "on": "filter1_on"},
+               {"tab": "Filter 2", "fn": 7, "sub": 1, "view": "filter2", "on": "filter2_on"}]
 
 
 def build_filter_tab(row):
@@ -178,24 +217,25 @@ def build_filter_tab(row):
         _image(f"Host Curve Frame {title}", "curve_host_filter.png", "8 68 1264 334"),
         _layer("Screen", "filterScreen"),
         *_header_markers(view, 4),
-        _label(f"Native Caption {view} 1", 13.0, TEXT_COLOUR, "left verticallyCentred", "Text", "Parameter 0", "1084 412 184 20",
-               ["IndexedEnabling/0/8/Parameter 766"], "Hide", text="SET ON MIXER"),
+        _label(f"Native Caption {view} 1", 13.0, TEXT_COLOUR, "left verticallyCentred", "Text", handle("static"), "1084 412 184 20",
+               [f"IndexedEnabling/0/8/{handle('mod_view')}"], "Hide", text="SET ON MIXER"),
         _sentinel(view),
         _layer("Screen Top", "filterScreenTop"),
         _image("Off veil", "osc_off_veil.png", "8 408 1264 216", show="Hide",
-               gates=[f"IndexedEnabling/0/2/{row['on']}", "IndexedEnabling/0/8/Parameter 766", "RangedEnabling/1/2/5/Parameter 327"]),
+               gates=[f"IndexedEnabling/0/2/{handle(row['on'])}", f"IndexedEnabling/0/8/{handle('mod_view')}", f"RangedEnabling/1/2/5/{handle('filter_base')}"]),
     ])
 
 
 # ---- Note / Velo: the filter curve editors (the "used by" list is four rows) ----
 # row: `glide_page` is the page index in the glide gate, `glide_param` the parameter of the glide gate, `dot` the "used by" dot picture.
 CURVE_TABS = [
-    {"tab": "Note", "fn": 7, "sub": 2, "view": "filternote", "glide": "note", "glide_page": 3, "glide_param": 69, "title": "FILTER NOTE", "dot": "curve_dot_note.png",
+    {"tab": "Note", "fn": 7, "sub": 2, "view": "filternote", "glide": "note", "glide_page": 3, "glide_param": "note_legato", "title": "FILTER NOTE", "dot": "curve_dot_note.png",
      "curve": "curve_host_note.png", "modulation_page": 4},
-    {"tab": "Velo", "fn": 7, "sub": 3, "view": "filtervelo", "glide": "velocity", "glide_page": 4, "glide_param": 68, "title": "FILTER VELO", "dot": "curve_dot_velo.png",
+    {"tab": "Velo", "fn": 7, "sub": 3, "view": "filtervelo", "glide": "velocity", "glide_page": 4, "glide_param": "velocity_legato", "title": "FILTER VELO", "dot": "curve_dot_velo.png",
      "curve": "curve_host_velo.png", "modulation_page": 4},
 ]
-USED_GATE = "RangedEnabling/3/4/5/Parameter 327"
+def used_gate():
+    return f"RangedEnabling/3/4/5/{handle('filter_base')}"
 CURVE_BLOCK_STYLE = (20.0, TEXT_COLOUR, "left verticallyCentred")
 
 
@@ -203,37 +243,37 @@ def _used_row(index, dot, y):
     dest, amount = (24.3, "ffeef1ff", "left verticallyCentred"), (22.8, TEXT_COLOUR, "right verticallyCentred")
     faint = (24.3, "ff6c76a8", "left verticallyCentred")
     return [
-        _image(f"Curve Native Used Dot {index}", dot, f"882 {y + 15} 6 6", show="Hide", gates=[f"NonZero/Parameter {1088 + index}"]),
-        _image(f"Curve Native Used Dot Faint {index}", "curve_dot_faint.png", f"882 {y + 15} 6 6", show="Hide", gates=[f"NonZero/Parameter {1092 + index}"]),
-        _label(f"Curve Native Used Dest {index}", *dest, "Value", f"Parameter {1088 + index}", f"894 {y} 250 36", [USED_GATE], "Show"),
-        _label(f"Curve Native Used Dest Faint {index}", *faint, "Value", f"Parameter {1092 + index}", f"894 {y} 250 36", [USED_GATE], "Show"),
-        _label(f"Curve Native Used Amount {index}", *amount, "Value", f"Parameter {1096 + index}", f"1150 {y} 114 36", [USED_GATE], "Show"),
+        _image(f"Curve Native Used Dot {index}", dot, f"882 {y + 15} 6 6", show="Hide", gates=[f"NonZero/{handle(f'used_dest{index}')}"]),
+        _image(f"Curve Native Used Dot Faint {index}", "curve_dot_faint.png", f"882 {y + 15} 6 6", show="Hide", gates=[f"NonZero/{handle(f'used_faint{index}')}"]),
+        _label(f"Curve Native Used Dest {index}", *dest, "Value", handle(f"used_dest{index}"), f"894 {y} 250 36", [used_gate()], "Show"),
+        _label(f"Curve Native Used Dest Faint {index}", *faint, "Value", handle(f"used_faint{index}"), f"894 {y} 250 36", [used_gate()], "Show"),
+        _label(f"Curve Native Used Amount {index}", *amount, "Value", handle(f"used_amount{index}"), f"1150 {y} 114 36", [used_gate()], "Show"),
     ]
 
 
 def build_curve_tab(row):
     view, title = row["view"], row["tab"]
-    gate = ["IndexedEnabling/0/8/Parameter 766"]
-    header = [("Data", "Parameter 327"), ("HdrTitle", f"WithName[{row['title']}]/Parameter 327"), ("HdrInit", "Parameter 353"), ("HdrUndo", "Parameter 353"),
-              ("HdrDelPoint", "Parameter 353"), ("HdrTitleGate", gate[0])]
+    gate = [f"IndexedEnabling/0/8/{handle('mod_view')}"]
+    header = [("Data", handle("filter_base")), ("HdrTitle", f"WithName[{row['title']}]/{handle('filter_base')}"), ("HdrInit", handle("filter_action")), ("HdrUndo", handle("filter_action")),
+              ("HdrDelPoint", handle("filter_action")), ("HdrTitleGate", gate[0])]
     used = []
     for index in range(4):
         used += _used_row(index, row["dot"], 150 + 36 * index)
     return _tab(row, [
         _image(f"Host Curve Frame {title}", row["curve"], "8 80 856 356"),
-        _layer("Native Modulation Editor", "nativeModulationEditor", [("Data", "Parameter 766")], hw="Children", show="Hide",
-               gates=[f"IndexedEnabling/{row['modulation_page']}/8/Parameter 766"]),
-        _layer(f"Filter Native Glide {row['glide']}", "filterNativeGlide", [("Data", "Parameter 7"), ("Static", "Parameter 0")], show="Hide",
-               gates=[f"IndexedEnabling/{row['glide_page']}/5/Parameter 327", f"IndexedEnabling/1/2/Parameter {row['glide_param']}"], rect="874 82 396 36"),
-        _layer("Filter Native Curve Surface", "filterNativeCurveSurface", [("Data", "Parameter 327")], hw="Children", show="Hide", gates=[USED_GATE]),
+        _layer("Native Modulation Editor", "nativeModulationEditor", [("Data", handle("mod_view"))], hw="Children", show="Hide",
+               gates=[f"IndexedEnabling/{row['modulation_page']}/8/{handle('mod_view')}"]),
+        _layer(f"Filter Native Glide {row['glide']}", "filterNativeGlide", [("Data", handle("glide_time")), ("Static", handle("static"))], show="Hide",
+               gates=[f"IndexedEnabling/{row['glide_page']}/5/{handle('filter_base')}", f"IndexedEnabling/1/2/{handle(row['glide_param'])}"], rect="874 82 396 36"),
+        _layer("Filter Native Curve Surface", "filterNativeCurveSurface", [("Data", handle("filter_base"))], hw="Children", show="Hide", gates=[used_gate()]),
         *_header_markers(view, 1),
         _layer(f"{title} Header", "curveHeader", header, hw="Yes", show="Hide", rect="0 0 1280 56"),
-        _label("Curve Native Block 0", *CURVE_BLOCK_STYLE, "Text", "Parameter 0", "18 521 608 22", gate, "Hide", text="EDIT"),
-        _label("Curve Native Block 1", *CURVE_BLOCK_STYLE, "Text", "Parameter 0", "654 521 618 22", gate, "Hide", text="LEGATO AND GRID"),
-        _label("Curve Native Used By", *CURVE_BLOCK_STYLE, "Text", "Parameter 0", "882 132 380 22", [USED_GATE], "Hide", text="USED BY"),
+        _label("Curve Native Block 0", *CURVE_BLOCK_STYLE, "Text", handle("static"), "18 521 608 22", gate, "Hide", text="EDIT"),
+        _label("Curve Native Block 1", *CURVE_BLOCK_STYLE, "Text", handle("static"), "654 521 618 22", gate, "Hide", text="LEGATO AND GRID"),
+        _label("Curve Native Used By", *CURVE_BLOCK_STYLE, "Text", handle("static"), "882 132 380 22", [used_gate()], "Hide", text="USED BY"),
         *used,
-        _label("Curve Native Used More", 22.8, TEXT_COLOUR, "left verticallyCentred", "Value", "Parameter 1100", "894 294 370 24", [USED_GATE], "Show"),
-        _label("Curve Native Used Empty", 22.8, TEXT_COLOUR, "horizontallyCentred verticallyCentred", "Value", "Parameter 1101", "880 162 384 72", [USED_GATE], "Show"),
+        _label("Curve Native Used More", 22.8, TEXT_COLOUR, "left verticallyCentred", "Value", handle("used_more"), "894 294 370 24", [used_gate()], "Show"),
+        _label("Curve Native Used Empty", 22.8, TEXT_COLOUR, "horizontallyCentred verticallyCentred", "Value", handle("used_empty"), "880 162 384 72", [used_gate()], "Show"),
         _sentinel(view),
     ])
 

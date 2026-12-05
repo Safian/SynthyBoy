@@ -96,6 +96,7 @@ Host numbers: the skin's `Parameter N` is the HOST index, the position on the de
 | `skin-picture-diff.py` | `A.png B.png [A2.png B2.png ...] [--sheet OUT.png] [--crop-a "X Y W H"] [--rows]` | Pixel comparison pair by pair (differing pixels, largest channel difference, box; `--rows`: every differing row); exit 1 when a pair differs. |
 | `skin-picture-runs.py` | `PICTURE (--row Y \| --col X)... [--min N]` | Colour runs of a picture along rows and columns (read the edges of panels, boxes and lines off a picture). |
 | `host-param.py` | `EXPRESSION... [--offset] [--list-open]` | The skin handle number of a C++ symbol (`host_params`). |
+| `host-param-name.py` | `N...` | The host list line (kind and C++ expression or engine key) of a skin `Parameter N` (the reverse of `host-param.py`). |
 | `skin-picture-ink.py` | `PICTURE... [--dir DIR]` | Per picture: size, box of the non-transparent pixels, most frequent opaque colour (text place and ink of a face). |
 | `render-recipe.py` | `OUT.png MODULE:FUNCTION 'JSON-KWARGS' [--then MODULE:FUNCTION 'JSON-KWARGS']...` | Calls a component picture recipe and saves its picture (try a recipe against a skin picture). |
 | `skin-def.py` | `KEY... [--full]` | Outline of local definitions: actions, flags, one line per child part; `--full`: every value (bounds record, remaps, data). |
