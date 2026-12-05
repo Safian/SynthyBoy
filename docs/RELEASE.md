@@ -1,6 +1,6 @@
 # Releasing SynthyBoy
 
-How a release is cut and what is in it. SynthyBoy ships for standalone Akai MPC hardware only (see [AGENTS.md](../AGENTS.md)).
+How a release is cut and what is in it. SynthyBoy ships for standalone Akai MPC hardware only (see AGENTS.md).
 
 ## What a release contains
 
@@ -21,7 +21,7 @@ Not shipped: the factory multisample instruments of the wavetable-synth kind (4.
 
 ## Release package for the MPC
 
-The [release rules](../AGENTS.md) require TWO archives, both with the display overlay enabled:
+The release rules require TWO archives, both with the display overlay enabled:
 * **armv7**: for MPC Key 61 and all other 32-bit ARM standalone devices (MPC One, One+, MPC Live, Live II, MPC X, X SE, Key 37, Force).
 * **aarch64**: for MPC XL and MPC Live III (64-bit ARM / Gen2).
 

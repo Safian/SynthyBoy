@@ -9,5 +9,5 @@ The Filter chain chip and the Osc header route cell live in the Selector compone
 
 ## States
 
-- **Chain chip (`56 x 48`)**: the face reads `CHAIN`; the two lamp segments above it show whether Filter 1 and Filter 2 are on (cyan) or off (dim). Tapping its `list open` Button opens the plugin's own one-tap paged routing list per [AGENTS.md](../../.agents/skills/synthyboy-skin-lists-ui/SKILL.md#lists-owner-2026-11-28).
+- **Chain chip (`56 x 48`)**: the face reads `CHAIN`; the two lamp segments above it show whether Filter 1 and Filter 2 are on (cyan) or off (dim). Tapping its `list open` Button opens the plugin's own one-tap paged routing list per AGENTS.md.
 - **Route cell (`150 x 40`)**: active (`filterSelectorRoute_150x40`) shows the route name in `text.value` and opens the route list on tap (`ListOpen`); inactive (`NativeInactive filterSelectorRoute_150x40`) shows the dimmed face and `inactive.preview.light` text with mouse presses disabled.

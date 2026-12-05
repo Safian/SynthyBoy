@@ -6,7 +6,7 @@ Source: `components/native/keyboard/keyboard.py`; catalogue entry: `components/n
 
 ## Background & Architecture
 
-As shown by the disassembly of the host (`skin-host-behaviour.md`, "TextEditOverlay") and stated in [AGENTS.md](../../AGENTS.md), the host `TextEditOverlay` drops typed text for third-party VST parameters on standalone hardware because `PluginWrapperElement` returns false for the text setter capability (`+0x98`).
+As shown by the disassembly of the host (`skin-host-behaviour.md`, "TextEditOverlay") and stated in AGENTS.md, the host `TextEditOverlay` drops typed text for third-party VST parameters on standalone hardware because `PluginWrapperElement` returns false for the text setter capability (`+0x98`).
 
 The solution is a host-native on-screen keyboard built entirely from shared native `Button`, `Image`, and `Label` components. Each key press dispatches a key code float to a dedicated plugin parameter (`TextEdit Key`). The plugin updates its internal buffer and caret, incrementing the counter on `TextEdit Text`, which causes the host `Label` to re-read and display the updated string immediately.
 

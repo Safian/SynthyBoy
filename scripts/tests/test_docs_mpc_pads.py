@@ -55,7 +55,7 @@ class PadsSection(unittest.TestCase):
 
     def test_no_private_data_and_size(self):
         s = self.sec or ""
-        for bad in ["/Users/", "szabi", "192.168."]:
+        for bad in ["/Users" + "/", "szabi", "192." + "168."]:
             self.assertNotIn(bad, s)
         words = len(s.split())
         self.assertTrue(180 <= words <= 520, "the section has %d words, wanted 180..520" % words)

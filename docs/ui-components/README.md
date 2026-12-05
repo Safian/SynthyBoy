@@ -2,7 +2,7 @@
 
 The controls of the plugin are the shared **native components**: the catalogue (`components/native/<name>`, the picture catalogue below), the tokens (`components/colors.json`, `components/sizes.json`) and the component recipes (`components/native`; the skin itself, `skin/`, is edited directly). Every control on every screen comes from its component. The overlay display layer (`shell-mpc/ui`, `shell-mpc/overlay`) holds live graphs, meters, curve, waveform and spectrum displays, animation, the automation indicators around native controls, the interaction of the curve editors, the Q-Link/parameter model and the layout of the native cells.
 
-[Picture catalogue of the components](kepes-katalogus.html)
+Picture catalogue of the components
 
 The screens built from these components (one page per screen component: what it shows, its skin definitions, bound data, Q groups, C++ owners): [screens/README.md](screens/README.md).
 
@@ -12,7 +12,7 @@ The picture catalogue shows only the native skin components of the standalone MP
 
 ### Dials (Pan, Level): size variants without text
 
-The Pan and Level cards are built from the `dial` entry of `components/native/<name>/catalog.json`: only the drawing of the dial, without caption and value, following the recipe of the Level dial (`level.render_dial_frame`), every variant at its real size (1:1, no scaling). `level.render_dial_preview` switches the caption off with a parameter, not by cropping. The size caption (`Normál · 90 × 90 px`) comes from the HTML, not from the picture.
+The Pan and Level cards are built from the `dial` entry of `components/native/<name>/catalog.json`: only the drawing of the dial, without caption and value, following the recipe of the Level dial (`level.render_dial_frame`), every variant at its real size (1:1, no scaling). `level.render_dial_preview` switches the caption off with a parameter, not by cropping. The size caption (`Normal · 90 × 90 px`) comes from the HTML, not from the picture.
 
 To add a size: one entry in the `dial.variants` list (`id`, `label`, `diameter` = a whole size token of `components/sizes.json`, `file`, `alt`), then edit the pictures and the catalogue HTML by hand. The states (`dial.states`) and the distance between the states (`dial.state_gap`) are shared; the new variant gets the checks of `scripts/tests/test_native_dial_catalog.py` automatically. The skin filmstrips are not affected.
 
