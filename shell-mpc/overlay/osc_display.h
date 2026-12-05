@@ -301,7 +301,7 @@ public:
     {
         using K = synthyboy::OscCycle::Kind;
         ui::display::Data d;
-        d.nativeHole = nativeHole;   // a third cut-out of the ground, next to the two of nativeHeader (the wave view radio buttons of the Osc page)
+        d.nativeHole = nativeHole;   // a third cut-out of the ground, next to the two of nativeHeader (the two faces of the wave view radio group of the Osc page, inside the frame)
         d.area = plotArea;   // the compact view of the Play page: the picture lies below the header band that holds the buttons (OscUi::plotArea)
         d.nativeHeader = nativeHeader;
         d.dim = kind_ == K::off;   // switched off, with the picture of its content under a veil

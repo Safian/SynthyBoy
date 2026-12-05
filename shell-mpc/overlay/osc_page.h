@@ -107,11 +107,12 @@ public:
         {
             const bool nativeRootPower = osc_.topPage() == 0 && osc_.full().hasNativePower();
             const std::array<ui::Rect, 2> header { powerArea(), osc_.full().isNativeRoutingActive() ? routingArea() : ui::Rect {} };
-            const ui::Rect slot = waveViewSlot();   // the host's radio buttons stand there: the picture ends above the slot and the ground is cut out under it
+            const ui::Rect slot = waveViewSlot();   // the host's radio buttons stand there: the picture ends above the slot, only the two faces are cut out of the ground (inside the frame)
+            const ui::Rect faces = slot.empty() ? ui::Rect {} : oscmodel::abcpage::waveViewFaces (osc_.displayRect());
             ui::Rect plot = osc_.plotArea();
             if (! slot.empty() && ! plot.empty())
                 plot.h = std::max (0, std::min (plot.bottom(), slot.y) - plot.y);
-            display_.draw (sb, r, false, plot, nativeRootPower ? &header : nullptr, slot);
+            display_.draw (sb, r, false, plot, nativeRootPower ? &header : nullptr, faces);
             if (marks_.any())
                 marks_.draw (sb, r);
             display_.draw (sb, r, true, plot);
