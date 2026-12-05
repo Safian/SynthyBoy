@@ -8,7 +8,7 @@ if(Python3_Interpreter_FOUND)
     # One ctest entry per test file, synthyboy_py_<file name without test_ and .py>: the files run in parallel (`ctest -j N`) and a failure names its file. The glob is
     # re-evaluated on every configure (CONFIGURE_DEPENDS), so a new scripts/tests/test_*.py is picked up without a line here. Each entry is the same discovery as before
     # (`unittest discover -s <dir> -p <file>`). Every file works in its own temporary
-    # directory (tempfile) or only reads the repository; none needs a device (docs/dsp-knowledge/test-inventory.md).
+    # directory (tempfile) or only reads the repository; none needs a device.
     # More than about 5 s alone (measured on the Mac, 2026-12-04): label `slow` (`ctest -LE slow` is the quick set, docs/dsp-knowledge/testing.md).
     set(SYNTHYBOY_PY_SLOW_TESTS skin_sync skin_package_validation native_component_isolation package_mpc_release mpc_developer_install)
     # (no test is registered as known_failing today: TODO.md T-230 skin_sync passes and T-281 native_play_smooth is fixed; the label stays for a test that fails on develop and is logged in TODO.md)

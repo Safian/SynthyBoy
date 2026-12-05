@@ -60,6 +60,6 @@ python3 scripts/wavetable-lab.py propose  --from-file model-answer.txt --categor
 
 **Preview**: a band limited wavetable oscillator in the script (tables per pitch cut at 0.45 sample rate, linear interpolation between frames and samples) renders a 4 s scan from frame 0 to the last at C2, C3, C4 and a C major 7 chord; `index.html` shows frames 0/16/32/48/63, the spectrum over the scan (inline PNG, written with the standard library: no PIL needed), the numbers and audio players. The page writes nothing; the owner tells the names.
 
-**Local model**: paste the schema section of the SKILL.md and the request of `docs/wavetable-recipe-prompt.md` into the model, save the answer, run `propose`, then `score` and `preview`. The script never calls a model or the network.
+**Local model**: paste the schema section of the SKILL.md and your request into the model, save the answer, run `propose`, then `score` and `preview`. The script never calls a model or the network.
 
 **Promote** copies the recipe (title, category, a slug of the title, seed = slug) into `content-src/`, regenerates the category with the factory code path (`gen-content-pack.py --only`, or `--addon`) and updates the manifest. Commit `content-src/`, the regenerated folder and the docs.

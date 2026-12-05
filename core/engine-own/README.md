@@ -66,7 +66,7 @@ The header comment is the how-to for a display: subscribe `FilterResponse::reado
 `IEngine::copyReadout (live)` on the display timer (any thread; `live.target[]` is the modulated value in plain Hz / percent, the plain knob value when nothing modulates it),
 pass them as `Request::cutoffHz` / `resonancePercent` (`std::optional`: unset = the knob) together with the `ParamValues` snapshot to `compute ()` (display thread, no allocation). Without a
 sounding voice the readout of a subscribed knob follows the sources that have a value without a voice (macros, mod wheel, aftertouch, pitch wheel, last velocity and note). Tests:
-`core/tests/test_own_filter_response*.cpp`, answers to the independent review: `core/docs/filter-response-review-answers.md`; command line: `synthyboy_filter_response PRESET.sbpreset [--filter 2] [--points N]` (`tools/filter-response`).
+`core/tests/test_own_filter_response*.cpp`; command line: `synthyboy_filter_response PRESET.sbpreset [--filter 2] [--points N]` (`tools/filter-response`).
 
 ## LFO shape and oscillator cycle (for the LFO and oscillator displays)
 
