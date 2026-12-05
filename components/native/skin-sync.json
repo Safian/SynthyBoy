@@ -105,6 +105,30 @@
       "target": "skin/defs_osc.json"
     },
     {
+      "name": "level_filter",
+      "module": "components.native.level.level",
+      "builders": [
+        "build_skin_definitions_filter"
+      ],
+      "target": "skin/defs_filter.json"
+    },
+    {
+      "name": "level_lfo",
+      "module": "components.native.level.level",
+      "builders": [
+        "build_skin_definitions_lfo"
+      ],
+      "target": "skin/defs_lfo.json"
+    },
+    {
+      "name": "level_mixer",
+      "module": "components.native.level.level",
+      "builders": [
+        "build_skin_definitions_mixer"
+      ],
+      "target": "skin/defs_mixer.json"
+    },
+    {
       "name": "level_voice",
       "module": "components.native.level.level",
       "builders": [
