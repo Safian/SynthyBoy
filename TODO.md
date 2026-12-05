@@ -124,8 +124,6 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van). Eg
   - megjegyzés: 
 - [ ] T-319 [EAR] Fülre: hallgasd a Flip / Mirror / Pulse warpot a 2,0-ás sávkorláttal (4x, tier medium / high / XL; kevesebb alias, a Sync / Sync Var marad 3,2-n); kész, ha az owner elfogadja, vagy a változás vissza van csinálva (`warpReadsAt2` a `warp.h`-ban).
   - megjegyzés: 
-- [ ] T-215 [EAR] Key 61: hallgasd a 38, tier low-ra újraszintezett presetet bekapcsolt effektekkel (Cosmic Drift Lead, Infinite Horizon, Hyper Dimension Pad, Metal Gong Strike, Glass Organ Tones, Bode Shifter Drone, EMS Squelch Bass); kész, ha egyik sem ugrik ki, az ugrást név és irány szerint jegyezd fel.
-  - megjegyzés: 
 - [ ] T-216 [EAR] XL (a Key 61-en rendben: EMS Squelch Bass, cutoff ujjal és Q-Linkkel): játssz gyors felfelé menő szűrőburkolókat, és söpörd a cutoff gombot; kész, ha nincs zipzár és nincs lassú csúszás, vagy nevezd meg a presetet.
   - megjegyzés: 
 - [ ] T-217 [EAR] XL (a Key 61-en rendben: Infinite Horizon lecsengése és Metal Gong Strike első hangja 20 s csend után): játssz hosszú reverb / delay lecsengést és egy első hangot 20 s csend után; kész, ha egy lecsengés sincs levágva, és az effektek az első hangnál már be vannak kapcsolva, vagy nevezd meg a presetet.
