@@ -1011,7 +1011,7 @@ private:
         else
             listCells_.restart();
     }
-    /** The add-target / add-source list is on the screen as the native picker cells (nativeui::modboard; nativeListOverlay). */
+    /** The add-target / add-source list is on the screen as the native picker cells (nativeui::modboard; the list panel). */
     bool listShown() const noexcept { return pageTop_ == kPageList || (pageTop_ == kPageMods && pickingSource_); }
     void publishNativeList (IInstanceView& inst, UiStack& stack)
     {

@@ -9,7 +9,7 @@
 // a hardware bank knob on a 4-knob device moves the visual bank focus without swapping Bank 1/2 Q-Link slot targets. On the targets page: the depth, polarity and switch of the active row.
 //
 // The targets page and the ADD TARGET list are the shared components of every source page (Env, LFO, Filter): ModRowsPage + NativeModTargets (the rows, the title, the count and the empty hint as the shared native
-// Labels `Native Targets *`) and nativeui::choicelist::ChoiceList (the two-level list of destination groups and parameters in the host popup `nativeListOverlay`).
+// Labels `Native Targets *`) and nativeui::choicelist::ChoiceList (the two-level list of destination groups and parameters in the list panel `nativeListPanel`).
 #pragma once
 
 #include <algorithm>
@@ -384,7 +384,7 @@ public:
     int bank() const noexcept { return bank_; }
     void setBank (int b) noexcept { bank_ = b == 1 ? 1 : 0; }
 
-    /** The host popup of the list was dismissed (a tap beside it): the list page is left. */
+    /** The list ended (a tap beside the drawer, a leaf row or a tab change): the list page is left. */
     void closeOwnedList (UiStack& stack, IInstanceView& inst)
     {
         listCells_.hide (inst);
@@ -393,7 +393,7 @@ public:
     }
 
 private:
-    // ---- the ADD TARGET list: the groups of the destinations, then the parameters of a group (nativeui::choicelist::ChoiceList in the host popup `nativeListOverlay`, as on the Env, LFO and Filter pages)
+    // ---- the ADD TARGET list: the groups of the destinations, then the parameters of a group (nativeui::choicelist::ChoiceList in the list panel `nativeListPanel`, as on the Env, LFO and Filter pages)
     void openGroupList()
     {
         listGroup_ = -1;

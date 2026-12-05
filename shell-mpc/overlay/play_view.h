@@ -715,7 +715,7 @@ private:
                 {
                     applyListRow (row, data.count, io, stack);
                     listCurrent_ = row;
-                    listend::request();   // a flat list: every row is final (host_popup_close.h); the source list closes in OscUi::chooseCompactSourceRow
+                    listend::request();   // a flat list: every row is final (list_end.h); the source list closes in OscUi::chooseCompactSourceRow
                 }
             },
             [&] { close = true; },
@@ -913,7 +913,7 @@ private:
     int envDotPx_ = -1, lfoCursorPx_ = -1;
     double envDotX_ = 0.0;
     float lfoCursorX_ = -1.0f;
-    nativeui::choicelist::ChoiceList list_;                 // the open Play list (nativeListOverlay)
+    nativeui::choicelist::ChoiceList list_;                 // the open Play list (list panel)
     int listCode_ = 0;                     // nativeui::choicelist::ChoiceList::PlayCode of the open list, 0: none
     int listCurrent_ = -1;                 // current choice row of a flat Play list
     IInstanceView* listIo_ = nullptr;      // the instance the list is published to

@@ -74,7 +74,7 @@ public:
     virtual void onHidden() {}
     /** Closes the list the page owns when it ends (a leaf row, a tap beside the drawer, the tab changed: list_end.h); the caller holds the controller's lock. */
     virtual void closeOwnedList (UiStack&, mpckit::IInstance&) {}
-    /** A host popup was observed or closed: `action` is the index of the page's action marker in it (page_detector.h), kOtherActionPopup a popup with no action marker, -1 closed. */
+    /** A host action popup was observed or closed: `action` is the index of the page's action marker in it (page_detector.h), kOtherActionPopup a popup with no action marker, -1 closed. */
     static constexpr int kOtherActionPopup = -2;
     virtual void setNativeActionPopup (int /*action*/) noexcept {}
     /** The view has a static background in the host's skin: the square (UI pixels of the screen) and the colour the page detector must read on the host's framebuffer before the view may go transparent

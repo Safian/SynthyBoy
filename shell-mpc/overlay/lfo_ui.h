@@ -1044,7 +1044,7 @@ private:
     }
 
     // ---- the list menu of the shape editor (SHAPES, MORE): the rows are native cells of the host (nativeui::lfodetail menu); the plugin holds the names and the window. The sources and the targets that are added
-    // here are NOT in it: ADD SOURCE, ADD TARGET and the SOURCE of a point modulation are host choices (nativeui::lfopick) that open the MenuOverlay of the host.
+    // here are NOT in it: ADD SOURCE, ADD TARGET and the SOURCE of a point modulation are list choices (nativeui::lfopick) that open the list panel.
     enum class ListKind : uint8_t { None, Editor };
     ListKind listKind_ = ListKind::None;
     int underList_ = 0;
@@ -2767,7 +2767,7 @@ private:
 
 
     // ---- the host choices of the LFO (nativeui::lfopick): the SOURCE of a point modulation, ADD SOURCE of the MODULATIONS page, ADD TARGET (GROUP, then the TARGET of that group) of the TARGETS page. The host opens its own
-    // MenuOverlay for each (row tap marks, the tap on the header applies); the plugin only publishes the current index and takes the one the host applied. A choice that adds resets to its placeholder row.
+    // list panel for each (a leaf row applies and ends the list); the plugin publishes the current index and takes the one the host applied. A choice that adds resets to its placeholder row.
     static nativeui::lfoeditor::Range pickRange (int field) noexcept { return nativeui::lfopick::rangeOf (uibind::lfoPickLast (field)); }
 
     nativeui::lfopick::State nativePickView (IInstanceView& v, const UiStack& stack) const

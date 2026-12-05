@@ -277,7 +277,7 @@ public:
         if (pageTop_ == kPageEnvelope)
             updateEnvelope();
         const bool standaloneNative = isPage() && (nativeSelector_ || nativeRouting_);
-        inst.setUiFullOpen (standaloneNative ? (pageTop_ != 0 && pageTop_ != kPageList) : ! stack.isMain());   // a list is the host popup over the page: the page keeps its ordinary frame, or its markers would not be back when the popup closes
+        inst.setUiFullOpen (standaloneNative ? (pageTop_ != 0 && pageTop_ != kPageList) : ! stack.isMain());   // a list is the panel over the page: the page keeps its ordinary frame, or its markers would not be back when the list ends
         publishNativeLists (inst, stack);
         publishQGroup (inst);
     }
@@ -795,7 +795,7 @@ public:
         if (result == PickResult::Leaf)
         {
             listData_.current = row;
-            listend::request();   // a final row (never a level, never a refused file): the host's popup closes (host_popup_close.h); also the standalone list page (kList below)
+            listend::request();   // a final row (never a level, never a refused file): the list ends (list_end.h); also the standalone list page (kList below)
         }
         return result;
     }

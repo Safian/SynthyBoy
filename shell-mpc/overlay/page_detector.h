@@ -33,7 +33,7 @@ struct Detection
     int partialView = -1;            // with no view on screen: the first view whose left marker (and its instance picture) is on screen while the right one is NOT, and the panel is not recognised either: the picture of the host's Q-Link panel sliding in or out (it covers the right marker first and last), or something else on top of the right marker
     int rightView = -1;              // the first view whose RIGHT marker alone is on screen (whatever the left one shows): the list panel covers the left marker of the page it is open on, the right one stays, so the tab under an open list is read from it
     int sentinelView = -1;           // the page whose native background matched in this same framebuffer read
-    int nativeActionPopup = -1;      // index of a narrower marker within the host popup
+    int nativeActionPopup = -1;      // index of a narrower marker within a host dialog
     bool nativeModal = false;       // a requested set of markers belonging to a native control's editor
     int count = 0;                   // views checked
 };

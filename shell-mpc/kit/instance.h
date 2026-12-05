@@ -100,7 +100,7 @@ public:
     /** True while a screen-owned list opener was written and has not yet been consumed or cleared. */
     virtual bool nativeScreenListRequested() const noexcept { return false; }
     virtual void clearNativeScreenListRequested() noexcept {}
-    /** The overlay's page check identified `view` (>= 0) as this instance's page on screen, `-1` when markers are obscured (e.g., host MenuOverlay), or `-2` when another instance's page is on screen. */
+    /** The overlay's page check identified `view` (>= 0) as this instance's page on screen, `-1` when markers are obscured (e.g., the list panel), or `-2` when another instance's page is on screen. */
     virtual void nativeScreenShown (int /*view*/) noexcept {}
 
     // ---- optional parts

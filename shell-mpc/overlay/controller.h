@@ -110,7 +110,7 @@ struct Timing
     bool prewarmGpu = false;          // start the GPU helper as soon as an instance is attached and the display is known, not when the first page is found on screen (the service sets it; the helper then ran in parallel with the host's loading)
 };
 
-// Full-screen host MenuOverlay and NumericOverlay for native parameter editors and selectors.
+// Full-screen host NumericOverlay for native parameter editors; lists are the panel of the page (list_end.h).
 // Their skin definitions place these on top of the page, independently of its body.
 inline constexpr MarkerSpec kNativeParameterModalMarkers[] = {
     { { 16, 120, 6, 6 }, 0xfe356c },
@@ -1065,7 +1065,7 @@ private:
         if (mpckit::IInstance* v = slots_.at (slot))
             v->nativeScreenShown (view);
     }
-    /** Tells the active screen instance that page markers disappeared (`-1`: host MenuOverlay blurred primary FB or screen hidden). */
+    /** Tells the active screen instance that page markers disappeared (`-1`: the list panel or a host dialog covers the markers, or the screen is hidden). */
     void tellMarkersLost()
     {
         std::lock_guard<std::mutex> g (mu_);
