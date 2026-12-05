@@ -69,7 +69,7 @@ int main()
     // 5. The host list (host_list.inc): the ONE literal is the total, a change of it moves the numbers after the change and is made on purpose (the skin binds `Parameter N` with N = the host index;
     //    a new parameter is appended at the end of the file). Every line resolved, no parameter twice, both directions agree.
     {
-        check (hm::hostParamCount() == 1272, "total host parameter count is 1272 (the skin binds Parameter N)");
+        check (hm::hostParamCount() == 1271, "total host parameter count is 1271 (the skin binds Parameter N)");
         check (hm::dense().unresolved == 0, "every line of host_list.inc names a parameter (and none twice)");
         check (hm::hostParamCount() == hm::kHostCount, "the tables hold every line");
         int perKind[6] = {};

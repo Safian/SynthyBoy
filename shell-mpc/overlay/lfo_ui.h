@@ -467,7 +467,6 @@ public:
         {
             case n::Shape: return compG_.shape;
             case n::Rate: return compG_.rateKnob;
-            case n::Division: return compG_.division;
             case n::Style: return compG_.style;
             case n::Sync: return compG_.sync;
             case n::StandardSync: return compG_.modeCells;
@@ -505,8 +504,6 @@ public:
                 return -1;
             return syncMode_ == ui::lfo::SyncMode::Bpm ? paramOf ("division") : paramOf ("rate");
         }
-        if (field == n::Division)
-            return -1;
         const Item* it = item (compactItemOf (field));
         return it != nullptr && it->type != T::Inert ? it->param : -1;
     }
@@ -544,8 +541,6 @@ public:
             write (*it, ui::Change::normalised (it->id, value), v);
             return true;
         }
-        if (field == n::Division)
-            return false;
         const Item* it = item (compactItemOf (field));
         if (it == nullptr || it->type == T::Inert || it->param < 0)
             return false;
@@ -719,7 +714,6 @@ private:
         {
             case n::Shape: return kShape;
             case n::Rate: return kRate;
-            case n::Division: return kDivision;
             case n::Style: return kStyle;
             case n::Sync: return kSync;
             case n::Stereo: return kStereoToggle;

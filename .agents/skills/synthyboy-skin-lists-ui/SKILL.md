@@ -81,7 +81,7 @@ The proven fast Key 61 page-load pattern (Voice, Master, FX card switch) applies
 
 A measured win on any screen is written back into this list in the same commit.
 
-Host numbers: the skin's `Parameter N` is the HOST index, the position on the dense host list `shell-mpc/host_list.inc` (1272 parameters; only what the skin, a Q-Link or the plugin's own host talk uses; `docs/dsp-knowledge/host-parameters.md` lists them). Never type a number: components ask `components/native/host_params`. A new host parameter is appended at the END of `host_list.inc`, never inserted or reordered, so skin numbers never move. A handle that is not on the list cannot be bound by the skin: add its line first. The XL limit of 4096 for a bound index is out of reach with this list.
+Host numbers: the skin's `Parameter N` is the HOST index, the position on the dense host list `shell-mpc/host_list.inc` (1271 parameters; only what the skin, a Q-Link or the plugin's own host talk uses; `docs/dsp-knowledge/host-parameters.md` lists them). Never type a number: components ask `components/native/host_params`. A new host parameter is appended at the END of `host_list.inc`, never inserted or reordered, so skin numbers never move. A handle that is not on the list cannot be bound by the skin: add its line first. The XL limit of 4096 for a bound index is out of reach with this list.
 
 ## Skin tools (`scripts/`, each has `--help`)
 
