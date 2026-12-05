@@ -282,8 +282,7 @@ def build_osc_tune_inactive_definition(definition):
 
 def build_skin_definitions(skins_dir):
     """The definitions the skin carries for the TUNE block, with their pictures: the caption-above number field (name_value recipe, live and read-only),
-    `oscNativeTune` and its `NativeInactive` / `NativeActive` faces; the TRACK and number box pictures are written into `skins_dir`."""
-    from components.native.level.level import native_active_definition
+    `oscNativeTune` and its `NativeInactive` face (its `NativeActive` wrapper is a row of `level.skin_state_pairs`); the TRACK and number box pictures are written into `skins_dir`."""
     width = _style_size("tune.osc_page")["field_width"]
     live, inactive = _field_kinds()
     tune = build_osc_tune_definition(skins_dir)
@@ -292,7 +291,6 @@ def build_skin_definitions(skins_dir):
         inactive: name_value.caption_above_inactive_definition(width, skins_dir),
         "oscNativeTune": tune,
         "NativeInactive oscNativeTune": build_osc_tune_inactive_definition(tune),
-        "NativeActive oscNativeTune": native_active_definition("NativeInactive oscNativeTune", "oscNativeTune"),
     }
 
 

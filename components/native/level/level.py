@@ -755,22 +755,32 @@ def inactive_dial_definition(definition):
     return inactive
 
 
-def native_active_definition(inactive_key, active_key):
-    """The `NativeActive` wrapper of a dial: the host picks the disabled face (`NativeActiveGate0`) or the live one (`NativeActiveGate1`) of the same cell."""
+def state_pair_definition(row):
+    """A state pair of `level.skin_state_pairs` (components/sizes.json): the wrapper of a control whose disabled face (`inactive`) and live face (`active`) are two definitions; the host
+    shows the one whose gate handle is valid. Gates: `gate` (a handle name ending in its number, default `NativeActiveGate0`) for the disabled face, the next number for the live face.
+    Row defaults: `inactive` = "NativeInactive " + `active`, `active_focus` Children, layer `name` State, `coarse` false (disableCoarseDataWheel). The `NativeActive ...` keys are
+    the dials' and cells' wrappers; the `lfoEditOptional...` keys (gate `NativeOptionalGate0`) are the LFO edit page's optional controls."""
     background = {"version": 1, "colour": _style_native_color("transparent"), "image": ""}
+    stem, number = row.get("gate", "NativeActiveGate0")[:-1], int(row.get("gate", "NativeActiveGate0")[-1])
 
     def layer(kind, focus, gate):
         return {
             "version": 2,
-            "componentData": {"version": 1, "name": "State", "type": kind, "data": {"version": 1, "handleName": "Data"}},
+            "componentData": {"version": 1, "name": row.get("name", "State"), "type": kind, "data": {"version": 1, "handleName": "Data"}},
             "handle remapping": {"version": 1, "map": []},
             "bounds": {"version": 2, "acceptsHWFocus": focus, "showWhenDataModelInvalid": "Hide", "whenVisible": "Always",
-                       "boundsType": "Proportional", "bounds": "0 0 1 1", "additionalInvalidatingHandles": [gate]},
+                       "boundsType": "Proportional", "bounds": "0 0 1 1", "additionalInvalidatingHandles": [f"{stem}{gate}"]},
         }
 
     return {"version": 2, "actions": [], "backgroundData": {"version": 1, "focussed": dict(background), "unfocussed": dict(background)},
-            "ignoreMousePresses": True, "disableCoarseDataWheel": False,
-            "componentsData": [layer(inactive_key, "No", "NativeActiveGate0"), layer(active_key, "Children", "NativeActiveGate1")]}
+            "ignoreMousePresses": True, "disableCoarseDataWheel": row.get("coarse", False),
+            "componentsData": [layer(row.get("inactive", "NativeInactive " + row["active"]), "No", number),
+                               layer(row["active"], row.get("active_focus", "Children"), number + 1)]}
+
+
+def state_pairs(skins_dir, file):
+    """The state pairs of `level.skin_state_pairs` that live in skin/`file`: {definition key: definition}."""
+    return {key: state_pair_definition(row) for key, row in _style_size("level.skin_state_pairs").items() if row["file"] == file}
 
 
 def dial_below_definition(skins_dir, polarity):
@@ -809,7 +819,6 @@ def _skin_dials(skins_dir, family):
         for key in ("compactNativeDial56", "compactNativeRiseDial56", "playOscLevel56"):
             out[key] = _dial_cell(key, skins_dir=skins_dir)
         out["NativeInactive playOscLevel56"] = inactive_dial_definition(out["playOscLevel56"])
-        out["NativeActive playOscLevel56"] = native_active_definition("NativeInactive playOscLevel56", "playOscLevel56")
         smooth = dict(rects=PLAY_SMOOTH_RECTS, on_image="on_off_smooth_110x22_on.png", off_image="on_off_smooth_110x22_off.png",
                       handle_name="Active", value_height=_style_size("smooth.play.value.font"),
                       value_style=_style_size("font.style.semibold"), skins_dir=skins_dir)
@@ -1309,7 +1318,8 @@ __all__ = [
     # Skin generation
     "labelled_dial_definition",
     "inactive_dial_definition",
-    "native_active_definition",
+    "state_pair_definition",
+    "state_pairs",
     "dial_below_definition",
     "write_disabled_strip",
     "build_skin_definitions_common",

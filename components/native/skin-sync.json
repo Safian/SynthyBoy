@@ -399,6 +399,46 @@
       "target": "skin/defs_tuning.json"
     },
     {
+      "name": "level_state_pairs_master",
+      "module": "components.native.level.level",
+      "builders": [
+        "state_pairs:defs_master.json"
+      ],
+      "target": "skin/defs_master.json"
+    },
+    {
+      "name": "level_state_pairs_osc",
+      "module": "components.native.level.level",
+      "builders": [
+        "state_pairs:defs_osc.json"
+      ],
+      "target": "skin/defs_osc.json"
+    },
+    {
+      "name": "level_state_pairs_play",
+      "module": "components.native.level.level",
+      "builders": [
+        "state_pairs:defs_play.json"
+      ],
+      "target": "skin/defs_play.json"
+    },
+    {
+      "name": "level_state_pairs_tuning",
+      "module": "components.native.level.level",
+      "builders": [
+        "state_pairs:defs_tuning.json"
+      ],
+      "target": "skin/defs_tuning.json"
+    },
+    {
+      "name": "level_state_pairs_lfo",
+      "module": "components.native.level.level",
+      "builders": [
+        "state_pairs:defs_lfo.json"
+      ],
+      "target": "skin/defs_lfo.json"
+    },
+    {
       "name": "tabs",
       "kind": "tabs",
       "module": "components.native.tabs.tabs",
