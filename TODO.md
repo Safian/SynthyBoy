@@ -35,7 +35,6 @@ Ezt a szakaszt a 0.9-es verziótól kell elővenni.
 ### Host, gombok, Q-Linkek, szövegbevitel
 
 - [ ] T-030 A tartalom-undo változás (görbepont UNDO/REDO, a nyitott LFO / görbeszerkesztő modelljének újratöltése a Parameter 4082 után) arm32 és aarch64 fordítása és `accept.sh`-ja pusholás előtt hátravan; a viselkedést a `content_undo_curves_host` és a `content_undo_ring_host` fedi, a hoston való viselkedésére nincs forrás. Kész, ha az arm32 / aarch64 fordítás és az `accept.sh` zöld.
-- [ ] T-188 A fizikai VOLUME Q-Link a master hangerőt ugrás nélkül mozgatja: a `master.volume` az 1. host paraméter (host index 0), a host a 0. paramétert minden prepare-nél 1.0-ra majd vissza állítja (SDK `host-contract.md` 7. lépés, Open MPC `NOTES.md`), amit a kód a `synthyboy_mpc.cpp` "parameter 0 toggle" ágában visszatartja; arra, hogy a VOLUME Q-Link melyik host paramétert hajtja, nincs forrás. Kész, ha forrás vagy az owner szava eldönti.
 - [ ] T-192 Key 61: futtass 2-4 SynthyBoy sávot együtt; kész, ha nincs Spectral indítási tüske, a 4. sáv belefér a RAM-ba, és a pluginlista görgetése nem omlik össze.
   - megjegyzés: 
 - [ ] T-189 Megosztott .xpl csempe megnyitása és betöltése (XL); USB-egér hotspot, z-sorrend, kattintás és görgetés (XL, Key 61): egy forrás sem írja le, hogyan kezeli a host a megosztott .xpl-t külső pluginhoz és az USB-egeret a plugin-oldalon (Open MPC `docs/SDK-PORTING.md` 16. szakasz csak az .xpl plugin-útvonalát írja: a host eltérő útvonalnál "not for this plugin"-t mond). Kész, ha forrás vagy az owner szava eldönti.
