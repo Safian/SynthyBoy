@@ -41,7 +41,7 @@ step build "${SLOT[@]}" cmake --build --preset dev -j"$jobs"
 step "ctest quick" "${SLOT[@]}" ctest --preset quick
 grep -E "tests passed|\*\*\*Failed|\(Failed\)|Timeout" "$log" | sed 's/^/  /'
 [ $tsan = 1 ] && { step tsan "${SLOT[@]}" scripts/test-sanitizers.sh tsan; grep -E "WARNING: ThreadSanitizer|data race" "$log" | sort | uniq -c | head -5 | sed 's/^/  /'; }
-[ $audit = 1 ] && step "param audit" "${SLOT[@]}" ctest --preset dev -R synthyboy_param_audit_scan
+[ $audit = 1 ] && step "param audit" "${SLOT[@]}" ctest --preset full -R synthyboy_param_audit_scan
 case $k61 in
   install) step "key 61 package" "${SLOT[@]}" scripts/build-k61.sh --jobs "$jobs" ;;
   archive) step "key 61 package" "${SLOT[@]}" scripts/build-k61.sh --jobs "$jobs" --no-install ;;
