@@ -239,24 +239,27 @@ EngineCapsMask warpTypeCaps (int v) noexcept
     return kCapWarpPdAm;
 }
 
-/** The first 28 modulation sources (LFOs, envelopes, velocity, key, the basic controllers) are in every engine: they need no capability bit. */
-constexpr int kSourcesWithoutCaps = 28;
-
+/** The capability of a modulation source, named by its key: the envelopes, LFOs 1 .. 8, random LFOs, macros 1 .. 4 and the basic controllers (velocity, note,
+    aftertouch, pitch and mod wheel, random per note) are in every engine and need no bit. */
 EngineCapsMask sourceCaps (int choice) noexcept
 {
-    if (choice <= kSourcesWithoutCaps)
+    if (choice < 1 || choice > static_cast<int> (modSourceCount()))
         return kCapNone;
-    if (choice <= 32)
-        return kCapMacros58;
-    if (choice <= 34)
+    const char* key = modSourceTable()[choice - 1].key;
+    if (startsWith (key, "macro"))
+        return numberAfter (key, "macro") > 4 ? kCapMacros58 : kCapNone;
+    if (std::strcmp (key, "lfo9") == 0 || std::strcmp (key, "lfo10") == 0)
         return kCapLfo910;
-    if (choice <= 38)
+    if (oneOf (key, { "lift", "slide", "oct_note", "poly_aftertouch" }))
         return kCapModSourcesExtra;
-    if (choice == 39)
+    if (std::strcmp (key, "stereo") == 0)
         return kCapModAmount;
-    if (choice <= 42)
+    if (startsWith (key, "voice_"))
         return kCapVoiceSources;
-    return kCapModSources2; // GROUPB WP-06: 43 .. 57
+    if (oneOf (key, { "env1", "env2", "env3", "env4", "env5", "env6", "velocity", "note", "aftertouch", "pitch_wheel", "mod_wheel", "random" }) || startsWith (key, "lfo")
+        || startsWith (key, "rlfo"))
+        return kCapNone;
+    return kCapModSources2; // the output of the sound sources and the sources that are not a control
 }
 } // namespace
 
