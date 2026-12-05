@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Shared native name-value component for Akai MPC standalone UI.
 
-Refined based on owner specification (2026-11-24):
+Layout rules:
 - Heights supported: 48 px (base), 40 px (compact), 32 px (minimal)
 - Parameter name on the left, OUTSIDE the frame (e.g. SEM, CRS, OCT, FIN)
 - ONLY the right-side host-formatted value is inside the frame (e.g. [ 0 ], [ +7 ], [ -12.50 ])

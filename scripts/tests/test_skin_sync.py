@@ -328,7 +328,7 @@ class TestSkinSync(unittest.TestCase):
             self.assertIn(name, result.stdout)
 
 
-# The guard against drift between cells that should be equal (owner, 2026-12-05): a row of a `*.skin_*` table of components/sizes.json holds ONLY what truly differs between members
+# The guard against drift between cells that should be equal: a row of a `*.skin_*` table of components/sizes.json holds ONLY what truly differs between members
 # (definition name, size, title text, handle / alias names and binding ids, the skin file, a structural variant name or placement). Every look value (colours, text sizes, case, picture names,
 # label boxes) comes from the builder, read from the tokens; a look that differs by design is a NAMED VARIANT in a `*_variants` table. The allowed row keys are listed here once per table.
 ALLOWED_ROW_KEYS = {
@@ -350,7 +350,7 @@ ALLOWED_ROW_KEYS = {
     "panel.skin_flat_shapes": {"file", "variant"},
     "panel.skin_picture_frames": {"file", "strip"},   # which mixer strip the frame belongs to
 }
-# Look keys that rows still hold and the conversion that removes them (TODO.md): shrink this table, never grow it.
+# Look keys that rows still hold (the dial cells): shrink this table, never grow it.
 PENDING_LOOK_KEYS = {
     "level.skin_labelled_dials": {"justification"},
     "level.skin_stacked_dials": {"caption_height"},

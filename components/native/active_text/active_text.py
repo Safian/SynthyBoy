@@ -449,7 +449,7 @@ def active_text_cells(skins_dir, file):
 
 
 def build_skin_definitions(skins_dir):
-    """The skin carries no ActiveText definition and no ActiveText picture (`active_text_on/off.png` were referenced by nothing and deleted in 982713053): nothing is written."""
+    """The skin carries no ActiveText definition and no ActiveText picture: nothing is written."""
     return {}
 
 
