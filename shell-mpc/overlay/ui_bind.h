@@ -493,8 +493,6 @@ struct DestIndex
             if (p < 0)
                 continue;
             const auto& m = info (p);
-            if (m.key != nullptr && std::strncmp (m.key, "sub.", 4) == 0)
-                continue;
             std::string g = m.group != nullptr ? m.group : "";
             const size_t cut = g.find (" / ");
             if (cut != std::string::npos)

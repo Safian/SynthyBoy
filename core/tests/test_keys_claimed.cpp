@@ -1,4 +1,4 @@
-// SynthyBoy - engine tests: the keys that pages show and that the engine now reads (sub.phase_contiguous, quality.no_smoothing, curve.*.legato, fxfilter.*,
+// SynthyBoy - engine tests: the keys that pages show and that the engine now reads (quality.no_smoothing, curve.*.legato, fxfilter.*,
 // hyperdim.retrig, bode.retrig, master.tuning.mts_note_on_only). Each key: the default (written out) renders what the engine rendered without it; a non default value
 // changes the sound in the way the document says.
 // Copyright (C) 2026 Safian Szabolcs
@@ -211,15 +211,6 @@ TEST (hyper_and_bode_retrig_restart_on_a_note_on)
     CHECK (identical (b0, b0b));
     const auto b1 = play (plus (plus (base (0), bode), { { "bode.retrig", 1 } }), two, 1.0);
     CHECK (maxDiff (b0.left, b1.left, 0.40) > 0.005 * peakOf (b0.left, 0.40));
-}
-
-TEST (sub_phase_contiguous_is_inert)
-{
-    const std::vector<Setting> sub = { { "osc1.on", 0 }, { "sub.on", 1 }, { "sub.octave", 0 }, { "sub.level", 100 }, { "sub.waveform", 0 }, { "env1.attack", 1 }, { "master.volume", -6 } };
-    const std::vector<Event> two = { sbtest::noteOn (0, 57), sbtest::noteOn (static_cast<int> (0.1234 * kSr), 69) };
-    const auto off = play (plus (sub, { { "sub.phase_contiguous", 0 } }), two, 0.4);
-    const auto on = play (plus (sub, { { "sub.phase_contiguous", 1 } }), two, 0.4);
-    CHECK (identical (off, on));
 }
 
 TEST (quality_no_smoothing_jumps_the_master_volume)

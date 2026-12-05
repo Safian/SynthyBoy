@@ -50,10 +50,10 @@ constexpr Block kOptionsBlocks[] = { { "OSCILLATOR", 0, 0, 2 }, { "PITCH", 0, 2,
 constexpr Ctl kSampleRegionCtls[] = {
     { K::Dial, "START", "sample.start", Cond::Always, 1 }, { K::Dial, "END", "sample.end", Cond::Always, 1 }, { K::Number, "ROOT", "sample.root", Cond::KeytrackOn, 1 }, { K::Toggle, "KEY TRACK", "sample.keytrack", Cond::Always, 1 },
     { K::Choice, "MODE", "sample.loop_mode", Cond::Always, 2 }, { K::Dial, "START", "sample.loop_start", Cond::LoopOn, 1 }, { K::Dial, "END", "sample.loop_end", Cond::LoopOn, 1 }, { K::Dial, "XFADE", "sample.loop_xfade", Cond::LoopOn, 1 },
-    { K::Toggle, "RELATIVE", "sample.loop_relative", Cond::LoopOn, 1 }, { K::Toggle, "LINK", "sample.loop_link", Cond::LoopOn, 1 }, { K::Toggle, "EXIT", "sample.loop_exit", Cond::LoopOn, 1 },
+    { K::Toggle, "RELATIVE", "sample.loop_relative", Cond::LoopOn, 1 }, { K::Toggle, "EXIT", "sample.loop_exit", Cond::LoopOn, 1 },
     { K::Choice, "FADE", "sample.fade_edges", Cond::Always, 2 }, { K::Toggle, "NORMALIZE", "sample.normalize", Cond::Always, 1 }, { K::Toggle, "REVERSE", "sample.reverse", Cond::Always, 1 },
 };
-constexpr Block kSampleRegionBlocks[] = { { "REGION", 0, 0, 4 }, { "LOOP", 0, 4, 4 }, { "LOOP OPTIONS", 1, 8, 3 }, { "EDIT", 1, 11, 3 } };
+constexpr Block kSampleRegionBlocks[] = { { "REGION", 0, 0, 4 }, { "LOOP", 0, 4, 4 }, { "LOOP OPTIONS", 1, 8, 2 }, { "EDIT", 1, 10, 3 } };
 constexpr Ctl kSampleSliceCtls[] = {
     { K::List, "MODE", "sample.slice_mode", Cond::Always, 3 }, { K::Dial, "THRESHOLD", "sample.slice_threshold", Cond::SliceAuto, 1 }, { K::Dial, "SLICE", "sample.slice", Cond::SliceManual, 1 },
     { K::Choice, "PLAY", "sample.slice_play", Cond::SliceAny, 2 }, { K::Number, "ROOT", "sample.slice_root", Cond::SliceAny, 1 },

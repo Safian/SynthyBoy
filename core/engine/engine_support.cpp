@@ -46,7 +46,7 @@ bool implementedKey (const std::string& k)
         if (rest.rfind ("morph.", 0) == 0)
             return inList (rest.substr (6), { "type", "amount", "spread" });
         if (rest.rfind ("sample.", 0) == 0)
-            return !inList (rest.substr (7), { "loop_link" }); // loop_link is an editing aid of the UI (keeps the loop length when a marker moves)
+            return true;
         if (rest.rfind ("gran.", 0) == 0)
             return true;
         if (rest.rfind ("spec.", 0) == 0)

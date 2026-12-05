@@ -280,15 +280,13 @@ static std::vector<Context> contextsForBase (const ParamInfo& info)
         return out;
     }
 
-    // ---- noise / sub -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+    // ---- noise -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
     if (ends (k, ".env1") && ! starts (k, "env1.") && k.find ('.') == k.rfind ('.') && ! starts (k, "osc"))
     {
         const std::string F = k.substr (0, k.find ('.'));
         Ovs on = { { "env1.attack", 400.0f }, { "filter1.on", 0.0f } };
         if (F == "noise")
             on = cat (on, { { "osc1.on", 0.0f }, { "noise.on", 1.0f }, { "noise.level", 60.0f }, { "noise.destination", 3.0f } });
-        else if (F == "sub")
-            on = cat (on, { { "osc1.on", 0.0f }, { "sub.on", 1.0f }, { "sub.level", 80.0f }, { "sub.destination", 3.0f } });
         else if (F == "filter1")
             on = { { "env1.attack", 400.0f }, { "filter1.on", 1.0f }, { "filter1.destination", 0.0f }, { "osc1.destination", 0.0f } };
         else if (F == "filter2")
@@ -306,16 +304,6 @@ static std::vector<Context> contextsForBase (const ParamInfo& info)
         add ("noise-colour", cat (on, { { "noise.sample", 3.0f } }));
         add ("noise-keytrack", cat (on, { { "noise.keytrack", 1.0f } }));
         add ("noise-bus", cat (on, { { "noise.destination", 5.0f }, { "filter1.blend", 50.0f } }));
-        return out;
-    }
-    if (starts (k, "sub."))
-    {
-        const Ovs on = { { "sub.on", 1.0f }, { "sub.level", 80.0f } };
-        add ("sub", on);
-        add ("sub-filter", cat (on, { { "sub.destination", 0.0f } }));
-        add ("sub-blend", cat (on, { { "sub.destination", 5.0f }, { "filter1.blend", 50.0f } }));
-        add ("sub-legato", cat (on, { { "master.legato", 1.0f } }), "legato");
-        add ("sub-poly-legato", on, "legato");
         return out;
     }
 
@@ -569,14 +557,14 @@ static std::vector<Context> contextsForBase (const ParamInfo& info)
         add ("voicectl-osc-d", { { "osc1.on", 0.0f }, { "osc4.on", 1.0f }, { "osc4.type", 5.0f }, { "osc4.level", 80.0f }, { "osc4.destination", 3.0f }, { "voicectl.s1.pan", 100.0f }, { "voicectl.s1.detune", 100.0f } });
     if (starts (k, "voicectl."))
     {
-        add ("voicectl-osc-detuned", { { "osc2.on", 1.0f }, { "osc3.on", 1.0f }, { "noise.on", 1.0f }, { "sub.on", 1.0f }, { "osc2.transpose", 7.0f }, { "voicectl.s1.detune", 60.0f }, { "voicectl.s2.detune", -60.0f }, { "voicectl.s3.pan", 80.0f }, { "voicectl.s4.pan", -80.0f }, { "voicectl.s1.cutoff", 50.0f }, { "voicectl.s2.cutoff", -50.0f } }, "chord8");
+        add ("voicectl-osc-detuned", { { "osc2.on", 1.0f }, { "osc3.on", 1.0f }, { "noise.on", 1.0f }, { "osc2.transpose", 7.0f }, { "voicectl.s1.detune", 60.0f }, { "voicectl.s2.detune", -60.0f }, { "voicectl.s3.pan", 80.0f }, { "voicectl.s4.pan", -80.0f }, { "voicectl.s1.cutoff", 50.0f }, { "voicectl.s2.cutoff", -50.0f } }, "chord8");
         add ("chord8", {}, "chord8");
         add ("chord8+unison", { { "osc1.unison.voices", 3.0f } }, "chord8");
         add ("voicectl-mod", routeOverrides (1, sourceChoice ("voice_index"), "filter1.cutoff", 80.0f), "chord8");
         add ("voicectl-lfo", cat (lowCut, cat (routeOverrides (1, lfo1, "osc1.level", 80.0f), { { "lfo1.rate", 6.0f } })), "chord8");
         add ("voicectl-mod1", cat (lowCut, routeOverrides (1, sourceChoice ("voice_mod1"), "filter1.cutoff", 80.0f)), "chord8");
         add ("voicectl-mod2", cat (lowCut, routeOverrides (1, sourceChoice ("voice_mod2"), "filter1.cutoff", 80.0f)), "chord8");
-        add ("voicectl-osc", { { "osc2.on", 1.0f }, { "osc3.on", 1.0f }, { "noise.on", 1.0f }, { "sub.on", 1.0f } }, "chord8");
+        add ("voicectl-osc", { { "osc2.on", 1.0f }, { "osc3.on", 1.0f }, { "noise.on", 1.0f } }, "chord8");
         return out;
     }
 
@@ -816,7 +804,7 @@ std::vector<Context> contextsFor (const ParamInfo& info)
         add ("utility-stereo", both (stereoSaw, { { "utility.on", 1.0f } }));
     if (starts (k, "voicectl."))
     {
-        add ("voicectl-osc-all", { { "osc2.on", 1.0f }, { "osc3.on", 1.0f }, { "noise.on", 1.0f }, { "sub.on", 1.0f }, { "osc2.transpose", 7.0f }, { "osc3.transpose", 12.0f }, { "noise.level", 40.0f }, { "sub.level", 70.0f } }, "chord8");
+        add ("voicectl-osc-all", { { "osc2.on", 1.0f }, { "osc3.on", 1.0f }, { "noise.on", 1.0f }, { "osc2.transpose", 7.0f }, { "osc3.transpose", 12.0f }, { "noise.level", 40.0f } }, "chord8");
         add ("voicectl-rand", { { "voicectl.rand.detune", 40.0f }, { "voicectl.rand.pan", 50.0f }, { "voicectl.rand.cutoff", 50.0f }, { "voicectl.rand.env", 50.0f } }, "chord8");
         add ("voicectl-lfo-scale", both (both (lowCut, routeOverrides (1, lfo1, "osc1.level", 80.0f)), { { "lfo1.rate", 5.0f }, { "voicectl.scale.lfo", 200.0f }, { "voicectl.s1.mod1", 50.0f } }), "chord8");
     }
@@ -824,7 +812,7 @@ std::vector<Context> contextsFor (const ParamInfo& info)
         add ("stack-repeat", both (stereoSaw, { { "osc1.unison.voices", 8.0f }, { "osc1.unison.stack", 5.0f } }));
 
     // the two busy states that close every ladder: nearly everything on, a chord / legato notes (no reverb: a random state would raise the noise floor of the context)
-    const Ovs busy = { { "osc2.on", 1.0f }, { "osc3.on", 1.0f }, { "noise.on", 1.0f }, { "noise.level", 30.0f }, { "sub.on", 1.0f }, { "osc1.unison.voices", 3.0f }, { "osc1.destination", 2.0f }, { "filter2.on", 1.0f },
+    const Ovs busy = { { "osc2.on", 1.0f }, { "osc3.on", 1.0f }, { "noise.on", 1.0f }, { "noise.level", 30.0f }, { "osc1.unison.voices", 3.0f }, { "osc1.destination", 2.0f }, { "filter2.on", 1.0f },
                        { "filter1.cutoff", 3000.0f }, { "filter2.cutoff", 2000.0f }, { "delay.on", 1.0f }, { "delay.sync", 0.0f }, { "delay.time", 120.0f }, { "delay.mix", 40.0f }, { "distortion.on", 1.0f }, { "distortion.drive", 6.0f },
                        { "eq.on", 1.0f }, { "eq.low.gain", 6.0f }, { "compressor.on", 1.0f }, { "hyperdim.on", 1.0f }, { "utility.on", 1.0f }, { "bode.on", 1.0f }, { "bode.shift", 20.0f }, { "bode.mix", 50.0f },
                        { "convolve.on", 1.0f }, { "convolve.ir", 1.0f }, { "convolve.mix", 20.0f }, { "flanger.on", 1.0f }, { "flanger.sync", 0.0f }, { "phaser.on", 1.0f }, { "phaser.sync", 0.0f }, { "chorus.on", 1.0f }, { "chorus.sync", 0.0f },

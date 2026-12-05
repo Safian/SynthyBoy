@@ -9,7 +9,6 @@
 #include <string>
 
 #include "synthyboy/content_state.h"
-#include "synthyboy/engine_caps.h"
 #include "synthyboy/modulation.h"
 #include "synthyboy/params.h"
 #include "synthyboy/state.h"
@@ -55,7 +54,8 @@ const Key kKeys[] = {
 TEST (b17_keys_are_appended_in_order_with_neutral_defaults)
 {
     int position = 1544;
-    int destination = 424;
+    const int firstDestination = static_cast<int> (modDestinationChoiceOf (static_cast<size_t> (positionOf ("compressor.crossover_low"))));   // the destination numbers are the table order of the flagged keys
+    int destination = firstDestination;
     for (const Key& k : kKeys)
     {
         const auto& p = byKey (k.key);
@@ -71,14 +71,13 @@ TEST (b17_keys_are_appended_in_order_with_neutral_defaults)
             CHECK_EQ (static_cast<int> (modDestinationChoiceOf (static_cast<size_t> (position))), destination++);
         else
             CHECK_EQ (static_cast<int> (modDestinationChoiceOf (static_cast<size_t> (position))), 0);
-        CHECK (requiredCaps (static_cast<size_t> (position)) != kCapNone);
         ++position;
     }
     CHECK_EQ (position, 1558);
-    CHECK_EQ (destination, 432);
-    CHECK_EQ (static_cast<int> (paramCount()), 2784); // 2637 through B35 + 147 appended osc4.* prototype keys
-    CHECK_EQ (modDestinationParamIndex (424), 1546);
-    CHECK_EQ (modDestinationParamIndex (431), 1557);
+    CHECK_EQ (destination, firstDestination + 8);
+    CHECK_EQ (static_cast<int> (paramCount()), 2766); // 2620 through B35 + 142 osc4.* keys + 4 lowest_only keys
+    CHECK_EQ (modDestinationParamIndex (static_cast<size_t> (firstDestination)), 1546);
+    CHECK_EQ (modDestinationParamIndex (static_cast<size_t> (firstDestination + 7)), 1557);
     CHECK_EQ (positionOf ("splitter_ms.level"), 1483); // B12 is unchanged
     CHECK_EQ (positionOf ("fxfilter.clean_mode"), 1506); // B16 is unchanged
 }

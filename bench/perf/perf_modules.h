@@ -78,7 +78,7 @@ inline std::vector<ModuleCase> moduleCases()
         cases.push_back (std::move (c));
     }
 
-    const std::pair<const char*, const char*> extras[] = { { "Osc 2", "osc2.on" }, { "Osc 3", "osc3.on" }, { "Sub", "sub.on" }, { "Noise", "noise.on" } };
+    const std::pair<const char*, const char*> extras[] = { { "Osc 2", "osc2.on" }, { "Osc 3", "osc3.on" }, { "Noise", "noise.on" } };
     for (const auto& e : extras)
     {
         ModuleCase c;

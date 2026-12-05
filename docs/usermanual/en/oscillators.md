@@ -73,7 +73,7 @@ The source is an instrument file (SFZ, or a WAV that becomes one zone). With no 
 
 The display shows the sample with the START and END marks of the region. The right column has SCAN, TRACK, **REGION** and **SLICE**. With no file loaded a **LOAD SAMPLE** button opens the content browser.
 
-- **SAMPLE REGION:** REGION (START, END, ROOT note, KEY TRACK); LOOP (MODE: One-shot, Forward loop, Reverse loop, Forward/reverse loop, Tailed; loop START, END and XFADE while a loop mode is on); LOOP OPTIONS (RELATIVE, LINK, EXIT); EDIT (FADE edges None to 128 ms, NORMALIZE, REVERSE).
+- **SAMPLE REGION:** REGION (START, END, ROOT note, KEY TRACK); LOOP (MODE: One-shot, Forward loop, Reverse loop, Forward/reverse loop, Tailed; loop START, END and XFADE while a loop mode is on); LOOP OPTIONS (RELATIVE, EXIT); EDIT (FADE edges None to 128 ms, NORMALIZE, REVERSE).
 - **SAMPLE SLICES AND SCAN:** SLICE (MODE Off, Auto, Manual; THRESHOLD in Auto; slice select in Manual); PLAYBACK (play the slice to the end or the single slice; the slice ROOT); SCAN (RANGE +-100, +-200, +-400, +-800 percent, and REVERSE); TEMPO (LOCK to tempo, TO BPM, BEATS).
 
 ### GRAIN (granular)

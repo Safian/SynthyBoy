@@ -53,9 +53,7 @@ Stats measureStats (const std::vector<float>& left, const std::vector<float>& ri
 
 TEST (sub_table_matches_sub_oscillator_per_frame_within_half_db)
 {
-    const auto* wfInfo = findParamByKey ("sub.waveform");
-    CHECK (wfInfo != nullptr);
-    CHECK_EQ (choiceCount (*wfInfo), static_cast<size_t> (6));
+    const char* const kFrameNames[6] = { "Sine", "Rounded Rect", "Triangle", "Saw", "Square", "Pulse" }; // the six frames of the built-in Sub table
 
     std::printf ("    -- osc4.type=Sub vs osc4.type=Wavetable (kWavetableSub, spread=0):\n");
     std::printf ("    frame | waveform     | sub peak | osc4 peak |  sub RMS | osc4 RMS | delta dB\n");
@@ -98,7 +96,7 @@ TEST (sub_table_matches_sub_oscillator_per_frame_within_half_db)
         const double diffDb = 20.0 * std::log10 (osc4St.rms / subSt.rms);
 
         std::printf ("      %d   | %-12s | %8.5f |  %8.5f | %8.5f | %8.5f | %+7.4f\n",
-                     frame, choiceName (*wfInfo, static_cast<size_t> (frame)), subSt.peak, osc4St.peak, subSt.rms, osc4St.rms, diffDb);
+                     frame, kFrameNames[frame], subSt.peak, osc4St.peak, subSt.rms, osc4St.rms, diffDb);
         CHECK (subSt.rms > 0.01);
         CHECK (osc4St.rms > 0.01);
         CHECK (std::fabs (diffDb) <= 0.5);
@@ -116,7 +114,7 @@ TEST (sub_table_matches_sub_oscillator_per_frame_within_half_db)
         const Stats osc4St = measureStats (osc4Out.left, osc4Out.right, kSteadyStart);
         const double diffDb = 20.0 * std::log10 (osc4St.rms / subSt.rms);
         std::printf ("      %d   | %-12s | %8.5f |  %8.5f | %8.5f | %8.5f | %+7.4f\n",
-                     frame, choiceName (*wfInfo, static_cast<size_t> (frame)), subSt.peak, osc4St.peak, subSt.rms, osc4St.rms, diffDb);
+                     frame, kFrameNames[frame], subSt.peak, osc4St.peak, subSt.rms, osc4St.rms, diffDb);
         CHECK_NEAR (diffDb, -3.0103, 0.05);
     }
 }
