@@ -22,7 +22,7 @@
 # How a preset refers to the files (scripts/batch2/*.py, core/include/synthyboy/content_state.h): content.wavetables / samples / impulses / instruments entries with the pack id, the
 # file path inside the pack and the SHA-256 of the file. The MPC package (scripts/build-mpc.sh) installs the packs as Content/packs/<pack id>/ next to Content/presets, where
 # UserContentStore finds them. A missing file is skipped on load: a wavetable falls back to the built-in saw, Sample / Granular / Spectral / Multisample oscillators and Convolve are
-# silent / absent (docs/release/SOUND-SET-BATCH-2.md, section "Engine issues").
+# silent / absent.
 
 import argparse
 import hashlib

@@ -92,7 +92,7 @@ struct Quality
         tables the current parameters name; the others are built by a low priority thread, and a caller that applies a state calls IEngine::readyContent (). */
     bool lazyTables = false;
     /** true (default): an effect that is switched ON in the preset but bypassed by `fxMask` leaves its loudness behind as a gain at its place in the chain (the own engine,
-        core/engine-own/fx/fx_makeup.h, docs/release/TIER-LEVEL-COMPENSATION.md): the sound keeps the level of the full quality, the character of the effect is still missing. Does nothing
+        core/engine-own/fx/fx_makeup.h): the sound keeps the level of the full quality, the character of the effect is still missing. Does nothing
         while no effect that is on is bypassed (the signal path is then the one of every earlier version). false: the bypassed effect leaves nothing (the levels of before the makeup). */
     bool fxMakeup = true;
     /** The note start of the Spectral oscillator is spread over the host blocks (core/spectral start_ledger.h): a chord whose start work does not fit the budget of one block
