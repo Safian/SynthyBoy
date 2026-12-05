@@ -39,7 +39,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van). Eg
 
 - [ ] T-017 Key 61 + XL: forgasd a Q2 SOURCE-ot Sample, Granular, Spectral és Multisample típuson; kész, ha a fájlokon lépked (Wavetable és Sub változatlan marad).
   - megjegyzés: 
-- [ ] T-317 A Mod SELECT TARGET 1. oldala "Osc 1, Osc 2, Osc 3"-at listáz a Key 61-en és az XL-en (képek: `.hw-local/mpc-perf/device-pass-2026-12-05b/xl/T-317-target-p1.png`, `.hw-local/mpc-perf/device-pass-2026-12-05/T-200-mod-target.png`), a Key 61 3. oldala "Oscillator 1..3"-at és "Osc 4"-et, miközben az oldalak neve Osc A..D; kész, ha minden oszcillátornak egy neve van, ugyanaz, mint az oldalfüleké, és nincs ismétlődő csoport.
+- [ ] T-317 Eszközön megnézni: a Mod SELECT TARGET (és minden ADD TARGET) lista csoportjai között minden oszcillátor egyszer szerepel, Osc A..D néven (Key 61 és XL).
 - [ ] T-026 Key 61: állíts egy oszcillátort fájl nélküli Sample forrástípusra, és nézd meg a LOAD SAMPLE / LOAD INSTRUMENT szöveget (22), a granuláris középre igazítást és a négyzetes panelt; kész, ha tiszta.
   - megjegyzés: 
 - [ ] T-134 Key 61 + XL: állíts egy oszcillátort fájl nélküli Sample forrástípusra és koppints a LOAD-ra; kész, ha a választó megnyílik, a betöltött fájl látszik a kijelzőn, és a mégse nem ír semmit.

@@ -1259,6 +1259,17 @@ int main()
         check (! inst.listState.active && ! inst.listState.deeperLevel && ! inst.listState.hasPrev && ! inst.listState.hasNext, "hide clears list state flags");
 
         // EnvUi two-level target list: page 2 group -> deeper level -> header back arrow returns to page 2
+        {
+            // the target groups (every ADD TARGET / SELECT TARGET list): one group per oscillator, named like its page tab, no group twice
+            const auto& groups = uibind::DestIndex::get().groups;
+            std::set<std::string> names (groups.begin(), groups.end());
+            bool oscNames = names.size() == groups.size();
+            for (const char* tab : { "Osc A", "Osc B", "Osc C", "Osc D" })
+                oscNames = oscNames && names.count (tab) == 1;
+            for (const std::string& g : groups)
+                oscNames = oscNames && g.rfind ("Oscillator", 0) != 0 && ! (g.size() == 5 && g.rfind ("Osc ", 0) == 0 && g[4] >= '0' && g[4] <= '9');
+            check (oscNames, "the target groups name each oscillator once, as its page tab (Osc A .. Osc D)");
+        }
         EnvUi env;
         UiStack stack;
         stack.openFull (EnvUi::kElementEnv);

@@ -472,7 +472,24 @@ inline int targetPosition (const IInstanceView& inst, int source, int slot) noex
     return position;
 }
 
-/** The destinations of the modulation matrix grouped for a list (the group of the parameter before " / "): the groups, then per group the destination choice values (1 ..) in table order. ONE list for every
+/** The list name of a parameter group: the part before " / "; the group of an oscillator ("Osc N" and "Oscillator N" in the parameter table, N = 1 .. 4) is the name of its page tab,
+    "Osc A" .. "Osc D": ONE name per oscillator, so its parameters form one group. */
+inline std::string destGroupName (const char* group)
+{
+    std::string g = group != nullptr ? group : "";
+    const size_t cut = g.find (" / ");
+    if (cut != std::string::npos)
+        g.resize (cut);
+    for (const char* prefix : { "Oscillator ", "Osc " })
+    {
+        const size_t n = std::strlen (prefix);
+        if (g.size() == n + 1 && g.compare (0, n, prefix) == 0 && g[n] >= '1' && g[n] <= '4')
+            return std::string ("Osc ") + static_cast<char> ('A' + (g[n] - '1'));
+    }
+    return g;
+}
+
+/** The destinations of the modulation matrix grouped for a list (the list name of the parameter's group, `destGroupName`): the groups, then per group the destination choice values (1 ..) in table order. ONE list for every
     page that adds a target (the envelope's and the LFO's ADD TARGET, the destination of a slot of the matrix). */
 struct DestIndex
 {
@@ -493,12 +510,7 @@ struct DestIndex
             if (p < 0)
                 continue;
             const auto& m = info (p);
-            std::string g = m.group != nullptr ? m.group : "";
-            const size_t cut = g.find (" / ");
-            if (cut != std::string::npos)
-                g.resize (cut);
-            if (g == "Oscillator 4")
-                g = "Osc 4";
+            const std::string g = destGroupName (m.group);
             size_t i = 0;
             while (i < d.groups.size() && d.groups[i] != g)
                 ++i;
