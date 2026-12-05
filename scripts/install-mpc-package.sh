@@ -163,6 +163,13 @@ restart_needed=0
 REMOTE
 )
 
+# The test project always holds the plugin as this package defines it: a Q-Link map it stored from an earlier parameter numbering
+# is emptied before the host restarts (scripts/device-test-project.sh). A device without the test project only gets a note.
+qlinks=$(find "$package/Plugin Skins" -name Q-Links.json 2>/dev/null | head -n 1)
+if [[ -n "$qlinks" ]]; then
+    bash "$(dirname "$0")/device-test-project.sh" --device "$device" reset "$qlinks" || echo "test project not reset (see the line above)" >&2
+fi
+
 ssh "${ssh_options[@]}" "$host" \
     "plugin_root='$plugin_root'; filmstrips='$filmstrips'; arch='$arch'; other_arch='$other_arch'
 $remote" < "$archive"
