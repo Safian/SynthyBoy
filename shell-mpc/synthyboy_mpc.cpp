@@ -3482,7 +3482,7 @@ struct PluginInstance
             playGroupDue[group].store (true, std::memory_order_release);
         }
     }
-    /** The Play oscillator selector (re)initialisation rule (owner, 2026-11-28): show the FIRST oscillator that is ON, in the selector's order (Osc A, B, C, D, Noise), never an offline one. Called when the instance starts,
+    /** The Play oscillator selector (re)initialisation rule: show the FIRST oscillator that is ON, in the selector's order (Osc A, B, C, D, Noise), never an offline one. Called when the instance starts,
         after a preset load and after a state restore that does not carry saved selectors, NOT while the player works (switching the shown oscillator off does not move the selector). When none is on the selector stays as it is. */
     void playSelectFirstActiveOsc() noexcept
     {

@@ -1,6 +1,6 @@
 // SynthyBoy - MPC overlay: the FX UI, the page of the FX tab: the chain of the effects of ONE rack at a time (Main, Bus 1 or Bus 2: the rack view of the screen header) and the page of the selected effect, wired to the
 // engine's FX racks (fx_rack.h: the modules of the fixed chain and the slots of the pool) and to the parameter descriptors of the effect types (fx_types.h: the name, the range and the unit of every parameter come from the
-// descriptor's source key: one source of truth). Owner decision 2026-11-27: the C++ layer has no UI elements. Every control of the page (the tiles of the chain, the + tile, the header with its rack view, the move arrows, the
+// descriptor's source key: one source of truth).: the C++ layer has no UI elements. Every control of the page (the tiles of the chain, the + tile, the header with its rack view, the move arrows, the
 // power, the trash, the rack move dropdown, the choice dropdowns, the dials, the toggles) is a native component of the host skin; this page holds the DATA behind them (FxEditorModel: the table of the effect, the live controls,
 // the geometry the skin lays out) and the native bridge (the chain, the header, the choices, the cells and the band lanes), the Q-Link groups (one per row of the effect) and the displays (ui::FxDisplay: the graph of every
 // effect the host cannot draw). One object per (page view, plugin instance). Pure: no OS headers, no threads of its own; the overlay thread calls update () / touch () / tick () / draw (), with the instance as IInstanceView.

@@ -176,7 +176,7 @@ Out scenarioRanges()
 // values (saw d2c89411914ab6a6, polylegato 327c6603c38fb5a3, untracked ac25d77096e199a7, two 1a5c86e3433d0d8b, ranges bf3638ec3320d16b) matched up to 3ee1b5ca, the parent before that merge,
 // and the new ones are those of the merge itself (a bisect over the first parent chain from 5589bd9e), so nothing else changed them.
 // kGoldenTwo re-recorded 2026-11-21 (was 0x157d6ab4245a5ea7): scenarioTwoOscillators uses osc1.warp.type=1 (Sync), which the PolyBLEP/PolyBLAMP at the master wrap (plan
-// distortion-antialiasing.md O3/O4, owner decisions D1-D5) changes on purpose. Proof: with aa::kBlep | aa::kBlamp switched off the render gives the old 0x157d6ab4245a5ea7 bit for
+// distortion-antialiasing.md O3/O4) changes on purpose. Proof: with aa::kBlep | aa::kBlamp switched off the render gives the old 0x157d6ab4245a5ea7 bit for
 // bit (kBlep alone gives 0x0d4ab882f367e1d7, since the Sync event also carries the slope jump); the other four goldens are unchanged either way.
 // The checksums are those of the reference toolchain (Apple arm64, clang, -ffp-contract=on: fused multiply-add where the compiler finds one). A float render is bit-exact only on the arithmetic it was
 // recorded with: the same source gives other bits when the compiler contracts a * b + c into an FMA or when libm's sinf / expf / powf round differently. On x86-64 (GCC 13.3, glibc 2.39, no FMA, 2026-11-26)

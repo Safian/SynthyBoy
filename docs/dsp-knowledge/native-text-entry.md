@@ -1,6 +1,6 @@
 # Factory text entry and external plugin parameters
 
-## Decision and design (owner, 2026-11-28): the native keyboard
+## Decision and design: the native keyboard
 
 Text input (Macro name, LFO shape Save As / Rename) is a NATIVE keyboard of the skin, not drawn by the plugin; the C++ `ui::TextEntry` is deleted. The host string setter gate below stays true (the factory TextEditOverlay cannot return text to the plugin), so the keys are skin Buttons that write codes into plugin parameters. Community evidence that this path works: the OpenMPC Plugin Manager (`.hw-local/mpc-knowledge/docs-community/open-mpc/docs/NOTES.md:2054`, `PORTING.md:119`).
 
@@ -157,9 +157,9 @@ It is not needed for the decision: path 5 does not depend on it.
 plugin-side. The host keyboard cannot replace `ui/text_entry.h` on the XL (fact) and no
 source shows it on the Key 61; the only supported route is the Button/Label keyboard of path 5.
 
-## Owner decision 2026-11-28: use the host keyboard; the one indirect route found
+##: use the host keyboard; the one indirect route found
 
-Owner decision: text input uses the host's own keyboard. Every route was searched again
+Decision: text input uses the host's own keyboard. Every route was searched again
 (SDK `ui-reference.md` 4.2/6.12/7, `host-contract.md`, factory `midi-TUI.json`, XL vtable
 evidence, manuals v3.10.1, community NOTES/PORTING, `mpc-perf/host-presets/EREDMENY.md`).
 

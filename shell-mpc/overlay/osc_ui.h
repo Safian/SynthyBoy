@@ -1,4 +1,4 @@
-// SynthyBoy - MPC overlay: the oscillator UI of the Play page and of the oscillator tabs, wired to the real engine parameters. Owner decision 2026-11-27: the C++ layer has no UI elements; every control of
+// SynthyBoy - MPC overlay: the oscillator UI of the Play page and of the oscillator tabs, wired to the real engine parameters.: the C++ layer has no UI elements; every control of
 // the oscillator is a native cell of the host skin. This object holds what the plugin knows about them: the rows (`Item`: id, engine key, kind, the state read from the parameter and the rectangle of the cell, osc_model.h), the Q-Link groups
 // (tables of item ids), the native bridge (compact, settings, detail), the displays and the picture rectangles, the pages above the full screen. One object per (Play view, plugin instance). Pure: no OS headers, no threads of its own; the overlay
 // thread calls update () / touch () / tick () / describe (), with the instance as IInstanceView.
@@ -750,7 +750,7 @@ public:
         return false;
     }
 
-    // ---- the ONE source list of an oscillator A .. D (owner, 2026-12-01: the TYPE and the SOURCE dropdown are one). Three levels, shown by the Play page (play_view.h, nativeui::playlist: no stack page, its own nativeui::choicelist::ChoiceList)
+    // ---- the ONE source list of an oscillator A .. D (the TYPE and the SOURCE dropdown are one). Three levels, shown by the Play page (play_view.h, nativeui::playlist: no stack page, its own nativeui::choicelist::ChoiceList)
     // and by the list page of the standalone Osc tabs (publishNativeLists):
     //   level 1  the six TYPES (every row opens a level; the current type is marked),
     //   level 2  what the type browses: Wavetable the categories, Multisample / Sample / Granular / Spectral the roots and folders of the content, Sub the six waveforms (a final level),
@@ -1600,7 +1600,7 @@ private:
             bindExtras (kind);
         bindingFull_ = false;
     }
-    /** The controls of the page of A .. D that stand beside the preset: the UNISON block's BLEND (or MONO when Sub), the page buttons of the type (the OPTIONS button of every type), the controls the removed page held (owner, 2026-11-29). */
+    /** The controls of the page of A .. D that stand beside the preset: the UNISON block's BLEND (or MONO when Sub), the page buttons of the type (the OPTIONS button of every type), the controls the removed page held. */
     void bindExtras (oscmodel::Kind kind)
     {
         using K = oscmodel::Kind;

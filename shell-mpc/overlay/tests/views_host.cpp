@@ -1284,7 +1284,7 @@ int main()
         env.update (inst, stack, (envNow += 50.0), envIn);
         check (! inst.listState.deeperLevel && inst.listState.hasPrev && inst.listState.rowOpensLevel[0], "Env back arrow returns to the page holding the group just left");
     }
-    // ---- the ONE source list (owner, 2026-12-01: TYPE and SOURCE are one dropdown): three levels, nothing is written until a final row is touched, a final row writes the type FIRST and then the source
+    // ---- the ONE source list (TYPE and SOURCE are one dropdown): three levels, nothing is written until a final row is touched, a final row writes the type FIRST and then the source
     {
         namespace nb = synthyboy_mpc::nativeui::modboard;
         PickerInstance inst;
@@ -1451,7 +1451,7 @@ int main()
         }
         (void) nb::kListRows;
     }
-    // ---- the wave views scale with the display (owner, 2026-11-29): the size of the display may change; everything drawn is a fraction of the plot rect (except the 56 px touch target and hairline widths)
+    // ---- the wave views scale with the display: the size of the display may change; everything drawn is a fraction of the plot rect (except the 56 px touch target and hairline widths)
     {
         namespace dsp = synthyboy_mpc::ui::display;
         namespace uth = synthyboy_mpc::ui::theme;

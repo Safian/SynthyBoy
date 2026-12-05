@@ -211,7 +211,7 @@ class TestSkinLabelOverlap(unittest.TestCase):
         self.assertEqual(row_def["actions"][0]["onAction"], "Enter Pressed")
         self.assertEqual(row_def["actions"][0]["handler"], "Toggle Switch")
         row_children = [c["componentData"] for c in row_def["componentsData"]]
-        # no current-row marker (owner, 2026-12-01): the row that holds the current value is drawn in the heavier weight, every other row in the regular one
+        # no current-row marker: the row that holds the current value is drawn in the heavier weight, every other row in the regular one
         self.assertEqual([c["name"] for c in row_children], ["Focus", "Value", "Value current", "Arrow", "Tap"])
         weight = {c["componentData"]["name"]: c["componentData"]["data"]["textStyle"]["font"] for c in row_def["componentsData"] if c["componentData"]["name"].startswith("Value")}
         self.assertEqual({k: (f["name"], f["style"], f["height"]) for k, f in weight.items()},
@@ -238,11 +238,11 @@ class TestSkinLabelOverlap(unittest.TestCase):
         self.assertEqual(children[1]["bounds"]["bounds"], "0 110 426 690")
 
         names = [c["componentData"]["name"] for c in children]
-        # no flat-list title row any more (owner, 2026-12-01: the host title bar names the list through its own popup definition): only the deeper level keeps its back arrow row
+        # no flat-list title row any more (the host title bar names the list through its own popup definition): only the deeper level keeps its back arrow row
         self.assertEqual(names, ["overlay", "panel", "Title Deeper", "Back Arrow",
                                  "Row 1", "Row 2", "Row 3", "Row 4", "Row 5", "Row 6", "Row 7", "Row 8", "Row 9", "Row 10",
                                  "PREVIOUS", "NEXT"])
-        # ten rows of 62 px (owner, 2026-12-01): rows 1..7 keep their Parameter numbers, rows 8 and 9 sit in the appended host cells 4052..4059, row 10 in 4060..4063
+        # ten rows of 62 px: rows 1..7 keep their Parameter numbers, rows 8 and 9 sit in the appended host cells 4052..4059, row 10 in 4060..4063
         gate_of = lambda k: _number(f"modBoardOffset (modboard::ListRowGate + {k})")
         current_of = lambda k: _number(f"kListCurrent + {k}" if k < 7 else f"kListMore + {k - 7}" if k < 9 else "kListLate")
         arrow_of = lambda k: _number(f"kListState + {k}" if k < 7 else f"kListMore + {k - 7 + 2}" if k < 9 else "kListLate + 1")
@@ -259,7 +259,7 @@ class TestSkinLabelOverlap(unittest.TestCase):
             self.assertEqual(rmap["Arrow"], f"IndexedEnabling/1/2/Parameter {arrow_of(k)}")
             self.assertEqual(rmap["Data"], f"FromGesture/Parameter {data_of(k)}")
         self.assertEqual(children[4 + 9]["bounds"]["bounds"], "0 670 426 62")   # row 10 ends at y 732
-        # the pager is ONE row at y 732..794 styled like the rows (62 px, same touch behaviour), no text (owner, 2026-12-01): « (previous, left) and » (next, right), two equal halves, each its own gate
+        # the pager is ONE row at y 732..794 styled like the rows (62 px, same touch behaviour), no text: « (previous, left) and » (next, right), two equal halves, each its own gate
         for index, (key, bounds, image, arrow_x, data, gate) in zip((14, 15), (
                 ("nativeListPager_prev_213x62", "0 732 213 62", "native_list_pager_prev.png", 10, _number("modBoardOffset (modboard::ListPrev)"), _number("kListState + liststate::kHasPrev")),
                 ("nativeListPager_next_213x62", "213 732 213 62", "native_list_pager_next.png", 147, _number("modBoardOffset (modboard::ListNext)"), _number("kListState + liststate::kHasNext")))):
@@ -293,7 +293,7 @@ class TestSkinLabelOverlap(unittest.TestCase):
                 self.assertNotIn("Parameter 3556", json.dumps(entry))
 
     def test_there_is_one_list_popup(self):
-        # ONE popup for every list (owner, 2026-12-05): `nativeListOverlay` with the MenuOverlay handle kChoiceListOpen (the host title is its name, SELECT); no per-title copy, no opener variant.
+        # ONE popup for every list: `nativeListOverlay` with the MenuOverlay handle kChoiceListOpen (the host title is its name, SELECT); no per-title copy, no opener variant.
         findings = validator.Findings()
         page = validator.load_skin_tui(ROOT / "skin" / "TUI.json", findings)
         self.assertEqual(findings.errors, [])

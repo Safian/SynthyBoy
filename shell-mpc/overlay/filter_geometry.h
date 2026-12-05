@@ -1,6 +1,6 @@
 // SynthyBoy - MPC overlay: the GEOMETRY of the native cells of the Filter page (the tab is 1280 x 628): where the host skin draws the controls (the power switch, the nine dials, ENV 1, ROUTING, MODEL, STYLE, CLEAN, the four
 // FORMANT dials, the VIEW / NOTE | VELO selectors, F1+F2, EXPAND), where the response display lies and the blocks of the Q groups (MAIN, TRACK, OUT, FORMANT). Pure rectangles computed from the flags of the page (split or
-// full width, filter or curve view, Formant / Comb model): no control, no drawing, no touch (owner decision 2026-11-27: the C++ layer has no UI elements). The cells are indexed by nativeui::FilterSlot.
+// full width, filter or curve view, Formant / Comb model): no control, no drawing, no touch (the C++ layer has no UI elements). The cells are indexed by nativeui::FilterSlot.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
@@ -95,7 +95,7 @@ private:
         cell_[FilterClean] = r[6];
         if (! isExpCurve)
         {
-            // the header row of the page (owner 2026-11-29): the title FILTER n, the power switch, then the chain, F1 + F2, MODEL, STYLE and CLEAN in a flow from the left;
+            // the header row of the page: the title FILTER n, the power switch, then the chain, F1 + F2, MODEL, STYLE and CLEAN in a flow from the left;
             // the same x as the skin cells (`skin/defs_filter.json`; the faces of MODEL / STYLE / CLEAN are pictures of a fixed width)
             both_ = { rect_.x + kHdrDualX, top.y, 96, kTopH };
             cell_[FilterPower] = { rect_.x + kHdrPowerX, top.y + (kTopH - kHdrPowerSize) / 2, kHdrPowerSize, kHdrPowerSize };

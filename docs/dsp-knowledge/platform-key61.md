@@ -35,7 +35,7 @@
 ## Open
 
 - Diode Saturated Bass filter section is 0.72 ms/block (about 4x the gate). Saturator curve
-  change = sound change (owner decision); estimated gain small because the chain, not the
+  change = sound change; estimated gain small because the chain, not the
   divide, dominates (HYPOTHESIS).
 - **Key 61 wavetable int16/256-frame device checks:** int16 read CPU per voice on a wavetable patch vs previous float package (A/B/A), load time of a 256-frame table (cold build vs `.sbwt` disk cache), host RSS with two instances loading the same table (`WavetableRegistry`) and with three 256-frame tables, and a mid-note table switch (`saw <-> square`, user table) by ear (not yet measured on hardware).
 
@@ -51,7 +51,7 @@
 ## Thermal limits (read-only, 2026-11-21)
 
 - Key 61 (RK3288): zone0 `cpu-thermal` and zone1 `gpu-thermal`, governor step_wise, ONE trip point each: critical at [m-023](../measurements/README.md#m-023). NO passive (throttle) trip point: the cooling devices `cpufreq-cpu0` (max state 11) and `devfreq-ffa30000.gpu` (max 4) exist but nothing steps them before 113 C. Reading while a benchmark ran (cpu / gpu): [m-024](../measurements/README.md#m-024) (tonight's benches peaked at 69-72 C). No fan.
-- Rule for every device run (owner, 2026-11-21): record the start and end temperature of every zone; the Key 61 has no passive trip, so the limit is set by us: stop and cool down at 85 C (28 C under critical, still 15 C above the highest value seen tonight).
+- Rule for every device run: record the start and end temperature of every zone; the Key 61 has no passive trip, so the limit is set by us: stop and cool down at 85 C (28 C under critical, still 15 C above the highest value seen tonight).
 - GPU devfreq (`/sys/class/devfreq/ffa30000.gpu`): governor simple_ondemand, range [m-025](../measurements/README.md#m-025) (steps 100/200/300/400/600 MHz).
 
 ## GPU (Key 61 Mali-T760 and XL Mali-G610; EGL probe 2026-11-21)

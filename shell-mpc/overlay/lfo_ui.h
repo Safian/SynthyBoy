@@ -1,4 +1,4 @@
-// SynthyBoy - MPC overlay: the LFO UI of the Play page and of the LFO tab (owner decision 2026-11-27: the C++ layer has no UI elements). Every control of the element is a native component of the host skin: the shape / style
+// SynthyBoy - MPC overlay: the LFO UI of the Play page and of the LFO tab (the C++ layer has no UI elements). Every control of the element is a native component of the host skin: the shape / style
 // choice, the rate, the division, the sync, the rise, the smoothing, the trigger, the phase, the delay, the direction, the swing, the stereo, the mono and host switches, the key numbers, the targets button, the instance choice
 // of the compact view and, in the shape editor, the tools, the buttons, the numbers and the choices around the canvas. This page holds what is left: the parameter ROWS (the parameter behind every control: `rows`), the Q-Link
 // groups (published to the router), the native bridge (nativeui::lfo, lfoeditor, lfodetail, playenvlfo, targets: publishes the values, takes the edits and writes them), the GEOMETRY the skin lays the cells out in

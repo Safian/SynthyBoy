@@ -1,6 +1,6 @@
 // SynthyBoy - MPC UI: the SHAPE EDITOR of the LFO. ShapeCanvas is the drawing surface (the shape with its grid, its points, the middles of its segments and the marker of the start / loop position; touch edits the shape model
 // of lfo_model.h): an EDITOR of a graph the host cannot draw. Every control around it (BACK, the tool strip, SHAPES, MORE, UNDO, REDO, DELETE, MOD, SNAP, LOOP, SMOOTH, CYCLE LINK, LOOP LINK, the number fields POINT, X, Y,
-// CURVE, GRID X, GRID Y, PHASE, BEND ALL and the MODE choice, and on the page above it the point modulation: BACK, MODULATE, AMOUNT, REMOVE) is a native component of the host skin (owner decision 2026-11-27): ShapeEditorModel
+// CURVE, GRID X, GRID Y, PHASE, BEND ALL and the MODE choice, and on the page above it the point modulation: BACK, MODULATE, AMOUNT, REMOVE) is a native component of the host skin: ShapeEditorModel
 // and PointModModel are the plain DATA behind them (the value, whether it is enabled, the rectangle the skin lays it out in, the Q groups EDIT / GRID / TRIGGER as the rectangles of their members). They draw nothing
 // and take no touch. The component never stores the truth: the model is the owner's (`ShapeCanvas::State::shape` points at it and the canvas edits it IN PLACE, by design: the owner writes it to the content state after
 // every change the canvas reports), so is the undo stack (the canvas pushes the state only before the first actual change of a gesture: one undo state per gesture, preserving any redo branch on no-ops), and so are the

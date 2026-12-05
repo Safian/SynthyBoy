@@ -622,7 +622,7 @@ def compact_side_dial_definition(template=None, skins_dir=None, *, bipolar=False
     if "value" not in controls:
         val = _value_label("value", COMPACT_48_RECTS["value"])
         apply_dial_text_style(val["componentData"]["data"]["textStyle"])
-        val["componentData"]["data"]["textStyle"]["justification"] = "left verticallyCentred"   # side-label dial: the value stands under the caption, left aligned (owner, 2026-11-29)
+        val["componentData"]["data"]["textStyle"]["justification"] = "left verticallyCentred"   # side-label dial: the value stands under the caption, left aligned
         definition["componentsData"].append(val)
     return definition
 

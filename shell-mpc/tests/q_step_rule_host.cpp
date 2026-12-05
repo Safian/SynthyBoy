@@ -20,7 +20,7 @@ static void check (bool ok, const std::string& what)
     if (! ok) ++fails;
 }
 
-/** The safety rule of the Q-Link mapping extensions (owner, 2026-11-21): a toggle or a short list that sits on a knob (OSC POWER, LFO SYNC / MONO, the Voice TARGETS, the modulation polarity and switch ...) must not change on ONE click of the
+/** The safety rule of the Q-Link mapping extensions: a toggle or a short list that sits on a knob (OSC POWER, LFO SYNC / MONO, the Voice TARGETS, the modulation polarity and switch ...) must not change on ONE click of the
     Q-Link (OSC POWER off by accident = a silent sound). QRouter::hostWrite drives every stepped target RELATIVELY: the host's travel is accumulated and one step happens per kStepTravelDefault (6 clicks of 1/128). This walks real parameters
     of the engine table through a router the way the host does (one write per click, the host adopts every report), from both states of the toggle: 1 click and 5 clicks change nothing, a jiggle (+1, -1, +1 ...) never does, 6 clicks make
     exactly one step, and so do 6 clicks that arrive in one coalesced write. */

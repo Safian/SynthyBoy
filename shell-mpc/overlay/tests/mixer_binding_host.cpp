@@ -1,5 +1,5 @@
 // SynthyBoy - MPC overlay tests: the MIXER page as DATA (mixer_ui.h, ui/binding.h): the parameter rows resolve in the engine, the Q-Link banks (a table of row indices) publish the right levels on the Key 61 and on the
-// sixteen-knob XL, a hardware turn and a native cell write reach the engine parameter (a switched-off strip takes none), the native cells lie inside their strip. The page holds no control (owner decision 2026-11-27).
+// sixteen-knob XL, a hardware turn and a native cell write reach the engine parameter (a switched-off strip takes none), the native cells lie inside their strip. The page holds no control.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include <cstdio>

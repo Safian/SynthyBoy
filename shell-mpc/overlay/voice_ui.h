@@ -1,4 +1,4 @@
-// SynthyBoy Voice page as BINDING DATA (owner decision 2026-11-27: the C++ layer has no UI elements). Every control (the step selector, the row list, the step grid dials, the value, the random / scaling knobs, the oscillator targets)
+// SynthyBoy Voice page as BINDING DATA (the C++ layer has no UI elements). Every control (the step selector, the row list, the step grid dials, the value, the random / scaling knobs, the oscillator targets)
 // is a native cell of the host skin (components/native, scripts/native_voice); this page holds the parameter rows (id, engine key, kind, range, format, Q slot), the four Q banks, the rectangles of the native cells, the sequence
 // selection that the native bridge reports (takeNativeVoice) and the live sounding-step indicators (a display, drawn by the overlay). Pure: no OS headers, no threads of its own.
 // Copyright (C) 2026 Safian Szabolcs

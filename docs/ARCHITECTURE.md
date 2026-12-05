@@ -1,7 +1,7 @@
 # SynthyBoy – architecture
 
 SynthyBoy is a wavetable synthesizer with its own engine (`core/engine-own`), released under **AGPL-3.0-or-later**. It ships as a VST2 plugin for standalone Akai MPC hardware (`shell-mpc/`); the shell and the display layer are described in [MPC.md](MPC.md).
-Items marked **(unverified)** are assumptions that must be checked before they are relied on; items marked **(owner)** are decisions that belong to the project owner.
+Items marked **(unverified)** are assumptions that must be checked before they are relied on; items marked **** are decisions that belong to the project owner.
 
 ## 1. Requirements that shape everything
 

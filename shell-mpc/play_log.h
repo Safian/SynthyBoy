@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// The debug log is gone with the debug hooks (owner 2026-11-28): every function below is an empty inline one, so the calls stay harmless.
+// The debug log is gone with the debug hooks: every function below is an empty inline one, so the calls stay harmless.
 #pragma once
 
 #include <atomic>

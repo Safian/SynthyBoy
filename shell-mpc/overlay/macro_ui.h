@@ -1,4 +1,4 @@
-// SynthyBoy - MPC overlay: the MACROS page as BINDING DATA (owner decision 2026-11-27: the C++ layer has no UI elements). The page of the Macros tab: all eight macros as native cards in
+// SynthyBoy - MPC overlay: the MACROS page as BINDING DATA (the C++ layer has no UI elements). The page of the Macros tab: all eight macros as native cards in
 // one bottom row (components/native/macro_card: the dial, the value and the target chips are native cells of the host skin). This page holds the parameter rows macro.1 .. macro.8 (id, key, Q slot), the Q banks as a table, the
 // geometry of the native cells (ui/macro_card_contract.h), the targets page of a macro as plain rows over the modulation slots (the native bridge nativeui::targets), the add-target list as plain data, the name of a card (a live
 // text the overlay draws; a tap on it opens the rename page) and the names. One object per (page view, plugin instance). Pure: no OS headers, no threads of its own.

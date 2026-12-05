@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// Two plain data holders, no control and no drawing (owner decision 2026-11-27: the C++ layer has no UI elements):
+// Two plain data holders, no control and no drawing (the C++ layer has no UI elements):
 //  * `Lines`: a few text lines (the Mod page title, the slot count, the title of the slot page, the two lines of the empty matrix). A line is a parameter of the host skin (nativeui::kNativeText + line) shown by a native Label of type
 //    Value; its display text is the line, its value changes with every new text (the host reads the text again only when the value changed, docs/dsp-knowledge/skin-host-behaviour.md).
 //  * `ListText`: the names of the rows of a list the host skin shows with native cells (the file browsers and the source of a new modulation of the oscillator pages): the title and the rows of ONE page of the list. The cells are

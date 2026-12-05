@@ -1,4 +1,4 @@
-// SynthyBoy - MPC overlay: the PLAIN DATA of the Mod tab (owner decision 2026-11-27: the C++ layer has no UI elements). The Mod tab is made of native host cells; this header holds what the plugin still has to know about them:
+// SynthyBoy - MPC overlay: the PLAIN DATA of the Mod tab (the C++ layer has no UI elements). The Mod tab is made of native host cells; this header holds what the plugin still has to know about them:
 // the slots of the matrix with their filter, scroll window and selected row, the rectangles of the native cells of a row / of the page of one slot (the targets page of a source is ModRowsPage, mod_rows_page.h), and the Q-Link value rules of those cells.
 // No drawing, no touch widgets, no virtuals: every type is a struct of numbers and rectangles, every function a pure function of them. The gestures that are no control (a tap on a row selects it, a drag on the list scrolls it)
 // are the three small functions of `Matrix` (scrollDown / scrollMove / scrollUp).

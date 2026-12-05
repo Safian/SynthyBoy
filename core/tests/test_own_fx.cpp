@@ -2135,7 +2135,7 @@ TEST (fx_t040_chorus_deterministic_reset)
 }
 
 // ------------------------------------------------------------------------------------------------------------------------------------
-// The silent rack rule at every tier (owner 2026-12-04) and the "rack asleep" read-out (LiveValues::fxAsleep). FxChain::process does not run a rack whose input
+// The silent rack rule at every tier and the "rack asleep" read-out (LiveValues::fxAsleep). FxChain::process does not run a rack whose input
 // has been exactly zero and whose output has stayed below -120 dBFS for 20 s; a skipped block advances the free running phases of the modules (FxChain::idleRack) and
 // leaves the rest of the state as it is. Before, only tier low did this and the racks ran on zeros for ever at tiers medium and high.
 namespace

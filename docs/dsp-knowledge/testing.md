@@ -48,7 +48,7 @@ Label meaning in the core build: `slow` (about 5 s or more alone, left out of th
 
 ### Parallel rules
 
-Everything runs in parallel unless it measures time or needs a device (owner, 2026-12-04). The commands above use 4 jobs (`CMakePresets.json` `jobs: 4`, `--parallel 4` in CI, `-j4` in the Safian machine limits; heavy commands go through `buildslot.sh`, at most 2 at once).
+Everything runs in parallel unless it measures time or needs a device. The commands above use 4 jobs (`CMakePresets.json` `jobs: 4`, `--parallel 4` in CI, `-j4` in the Safian machine limits; heavy commands go through `buildslot.sh`, at most 2 at once).
 Wall times of the two full runs on this Mac: `sh shell-mpc/accept.sh` `m-127`, the full native build and `ctest --preset full` `m-128` (`docs/measurements/measurements.csv`).
 - **Serial, and why**: a test with a wall clock or CPU time bound has the label `timing` and `RUN_SERIAL` (ctest runs it with nothing else running, so load from other tests cannot flip it): `own_filter_response`, `own_osc_displays`, `own_helper_thread`, `fxopt_hyper`, `fxopt_reverb_vintage`, `tier_bench_evict_flag`, and the split entries `<name>_timing` (`own_osc_types`, `own_filter_response_rates`, `fx_extra_b` (conv_real_fft, conv_ref), `formula`, `vital_import`, each with a `_full_timing` twin where a `_full` entry exists). The other cases of those binaries run in parallel (`test_main.cpp`: `--only` / `--skip`; a new bound in one case: `synthyboy_add_test(... TIMING_CASES <case>)`). `ctest -L timing` runs just these. Device steps (`xl-ui-test`, the latency tools) are serial by the device lock.
 - **No shared paths**: a test makes its scratch path with `sbtest::uniqueTempPath (tag)` (core), `mkdtemp` or a `$$` / pid name (shell tests, scripts); never a fixed `/tmp` name. The developer log of the plugin is `/tmp/synthyboy-dev.log` by default (the device tools read it); the environment variable `MPCKIT_LOG_FILE` (read once at start) gives a process its own file, `<file>.conf` is then its control file: every ctest entry and every `accept.sh` job that loads the plugin sets it (`SYNTHYBOY_MPC_PROFILE_REPORT` likewise). `build-mpc.sh` keeps one native tree per `--arch` value.
@@ -252,7 +252,7 @@ per chunk hoist R1) of at most 0.85; its comment gives a model of 0.65 ARM / 0.7
   (`DelayLine::cubicTap` / `readCubicAt`, as the flanger does) instead of on each of the 10 reads of a sample: -1.7 % instructions. Proof: `fxopt_vintage_bit_identical` (types 0 to 5, sets D / S / P, both rates,
   both chunkings, byte compare with the reference, 121 checks) passes. It does not bring the ratio reliably under 0.85.
 - The limit is not loosened. The x86 truth (0.80 by instructions, 0.85 to 0.89 by time on a loaded VM) sits on the limit, so the test fails or passes by noise here; whether the limit becomes per platform or the
-  speed check counts instructions instead of time is an owner decision.
+  speed check counts instructions instead of time is a decision.
 
 ## Build time (report, 2026-11-26, same VM, 4 jobs)
 
