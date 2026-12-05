@@ -9,6 +9,7 @@
 Registry entry: {"name", "module", "builders": [function(skins_dir) -> {definition key: definition dict}, ...], "target": "skin/defs_<family>.json",
 "instances": [{"type": <definition key>, "expected": <module function(skin entry, index) -> the entry the component builds>, "in": ["skin/TUI.json"]}]}.
 "in" lists the skin files the hand-placed instances live in (read only; default: the target file).
+Kind "tabs" ("kind": "tabs", "target": "skin/TUI.json"): the builders return {tabName: tab}; each tab replaces the tab of that name in `pageData.tabs` (order kept, appended when new).
 Builders write their pictures into the `skins_dir` they get; only pictures whose pixels differ are copied into skin/.
 Only the registered keys of `componentDefinitions.localComponentDefinitions` are replaced (same list position, appended when new); the file is
 dumped with skin-format.py's own formatter, so every other byte stays. Instances placed by hand inside larger definitions are only checked.
@@ -96,6 +97,18 @@ def apply_definitions(data, built):
             items.append(Obj([("key", key), ("value", definition)]))
 
 
+def apply_tabs(data, built):
+    """Registry kind "tabs": replace the tab with the same `tabName` in `pageData.tabs` (same list position, appended when new)."""
+    tabs = get(get(data, "pageData"), "tabs")
+    for name, tab in built.items():
+        for index, existing in enumerate(tabs):
+            if str(get(existing, "tabName")) == name:
+                tabs[index] = tab
+                break
+        else:
+            tabs.append(tab)
+
+
 def find_instances(node, type_name, found):
     if isinstance(node, Obj):
         pairs = dict(node)
@@ -162,7 +175,7 @@ def run(skin_dir, check, tmp):
         if target not in targets:
             targets[target] = (target.read_text(encoding="utf-8"), load_skin(target))
         data = targets[target][1]
-        apply_definitions(data, {key: copy.deepcopy(value) for key, value in built.items()})
+        (apply_tabs if entry.get("kind") == "tabs" else apply_definitions)(data, {key: copy.deepcopy(value) for key, value in built.items()})
         problems += check_instances(entry, module, data, skin_dir)
         for image in sorted(out.glob("*.png")):
             current = skin_dir / image.name

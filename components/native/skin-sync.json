@@ -189,6 +189,15 @@
         "build_skin_definitions"
       ],
       "target": "skin/defs_common.json"
+    },
+    {
+      "name": "tabs",
+      "kind": "tabs",
+      "module": "components.native.tabs.tabs",
+      "builders": [
+        "build_tabs"
+      ],
+      "target": "skin/TUI.json"
     }
   ]
 }
