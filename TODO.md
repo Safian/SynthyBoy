@@ -19,9 +19,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van). Eg
 
 ### Listák (minden képernyő)
 
-- [ ] T-206 [DEVICE] XL: az egy-popupos skinnel nyisd meg a Mod SELECT SOURCE, a Filter 1 MODEL és a Play OSCILLATOR listát; kész, ha mind SELECT című fiókot nyit kitöltött sorokkal, és választásra bezár (a Key 61-en már bevált).
-  - megjegyzés: 
-- [ ] T-200 Key 61 + XL: nyitott listán forgasd az adatkereket, nyomj Entert, és válaszd ki egyszer az első sort; XL-en nyisd meg az LFO, RND, FX, Mixer, Master, Tuning és Voice listát is; kész, ha mind működik kitöltött sorokkal (a Key 61 listái bevált).
+- [ ] T-200 XL: a Voice STEP lista üresen nyílik (kép: `.hw-local/mpc-perf/device-pass-2026-12-05b/xl/T-200-voice-step2.png`); kész, ha sorokkal nyílik, és mindkét eszközön nyitott listán az adatkerék, az Enter és az első sor kiválasztása működik.
   - megjegyzés: 
 
 ### Play
@@ -41,16 +39,12 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van). Eg
 
 - [ ] T-017 Key 61 + XL: forgasd a Q2 SOURCE-ot Sample, Granular, Spectral és Multisample típuson; kész, ha a fájlokon lépked (Wavetable és Sub változatlan marad).
   - megjegyzés: 
-- [ ] T-025 Nézd meg az LFO D listát az eszközön (a SELECT TARGET 2. oldala a Key 61-en bevált); kész, ha sorokkal nyílik.
+- [ ] T-317 A Mod SELECT TARGET 1. oldala "Osc 1, Osc 2, Osc 3"-at listáz a Key 61-en és az XL-en (képek: `.hw-local/mpc-perf/device-pass-2026-12-05b/xl/T-317-target-p1.png`, `.hw-local/mpc-perf/device-pass-2026-12-05/T-200-mod-target.png`), a Key 61 3. oldala "Oscillator 1..3"-at és "Osc 4"-et, miközben az oldalak neve Osc A..D; kész, ha minden oszcillátornak egy neve van, ugyanaz, mint az oldalfüleké, és nincs ismétlődő csoport.
+- [ ] T-026 Key 61: állíts egy oszcillátort fájl nélküli Sample forrástípusra, és nézd meg a LOAD SAMPLE / LOAD INSTRUMENT szöveget (22), a granuláris középre igazítást és a négyzetes panelt; kész, ha tiszta.
   - megjegyzés: 
-- [ ] T-317 A Mod SELECT TARGET csoportnevek következetlenek a Key 61-en: az 1. oldal "Osc 1, Osc 2, Osc 3"-at, a 3. oldal "Oscillator 1..3"-at és "Osc 4"-et listáz, miközben az oldalak neve Osc A..D (képek: `.hw-local/mpc-perf/device-pass-2026-12-05/T-200-mod-target.png` és `T-025-target-page3.png`); kész, ha minden oszcillátornak egy neve van, ugyanaz, mint az oldalfüleké, és nincs ismétlődő csoport.
-- [ ] T-026 Key 61: ellenőrizd a LOAD SAMPLE / LOAD INSTRUMENT szöveget (22), a granuláris középre igazítást és a négyzetes panel kinézetét olyan oszcillátoron, amelynek van forrástípusa, de nincs fájlja; kész, ha tiszta (a kompakt Sub és letiltott vezérlői bevált).
-  - megjegyzés: 
-- [ ] T-134 Key 61 + XL: koppints a LOAD-ra egy üres oszcillátoron; kész, ha a választó megnyílik, a betöltött fájl látszik a kijelzőn, és a mégse nem ír semmit.
+- [ ] T-134 Key 61 + XL: állíts egy oszcillátort fájl nélküli Sample forrástípusra és koppints a LOAD-ra; kész, ha a választó megnyílik, a betöltött fájl látszik a kijelzőn, és a mégse nem ír semmit.
   - megjegyzés: 
 - [ ] T-128 [DEVICE] XL (később Key 61): hallgasd meg és vizsgáld meg azokat a gyári wavetable-öket, amelyeket a wavetable-lab ugrálónak pontozott; kész, ha mindegyik javítottnak, újrapontozottnak vagy a jelentésben felsoroltnak minősül.
-  - megjegyzés: 
-- [ ] T-132 Key 61 + XL: váltogass többször Osc B és Osc C között; kész, ha a lábléc mindig OSC C-t mutat, amint az oldal megjelenik (a Key 61 egy váltásra OSC C-t mutat).
   - megjegyzés: 
 
 ### Filter
@@ -78,7 +72,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van). Eg
 
 ### FX
 
-- [ ] T-127 Az FX Hyper/Dimension fejlécben a címet az első legördülő levágja "Hyper/Dimens"-re (kép: `.hw-local/mpc-perf/device-pass-2026-12-05/T-127-hyperdim.png`); kész, ha a teljes cím látszik vagy a legördülő jobbra tolódik, a Key 61-en ellenőrizve (a Flanger, Phaser, Reverb, Utility, Bode és Convolve kijelzők tiszták).
+- [ ] T-127 Az FX Hyper/Dimension fejlécben a címet az első legördülő levágja "Hyper/Dimens"-re a Key 61-en és az XL-en (képek: `.hw-local/mpc-perf/device-pass-2026-12-05/T-127-hyperdim.png`, `.hw-local/mpc-perf/device-pass-2026-12-05b/xl/T-127-hyperdim.png`); kész, ha a teljes cím látszik vagy a legördülő jobbra tolódik.
   - megjegyzés: 
 
 ### Master / Voice / presetek
