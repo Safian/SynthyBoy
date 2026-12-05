@@ -233,6 +233,10 @@ done
         """The host's main screen (project name on top, the menu icons on the left): the left menu is compared with host-main-ref.png."""
         return self._matches(self.profile.get("host_main_ref", "host-main-ref.png"), (10, 130, 110, 700))
 
+    def on_missing_samples(self):
+        """The host's "SAMPLE NOT FOUND" dialog while a project loads: its header is compared with host-sample-missing-ref.png."""
+        return self._matches("host-sample-missing-ref.png", (70, 196, 470, 266))
+
     def on_host_instruments(self):
         """The host's INSTRUMENTS screen (the plugin switcher): its header is compared with host-instruments-ref.png."""
         return self._matches("host-instruments-ref.png", (0, 0, 430, 110))
@@ -350,6 +354,9 @@ def read_footer(image, profile):
     return cells
 
 
+MISSING_SAMPLES_RESOLVE = (745, 770)     # RESOLVE at the bottom of the "SAMPLE NOT FOUND" dialog (both devices)
+
+
 def navigate(dev, target, sleep=time.sleep):
     """Opens the project if the device shows the project selector, then goes to `target` (a view id or a tab name; None: only open
     the project). Returns the view id shown at the end. Every step is confirmed from the plugin's status and the footer is read from
@@ -364,6 +371,10 @@ def navigate(dev, target, sleep=time.sleep):
         if selector:
             dev.tap(*profile["recent_project"])
             sleep(8)
+            view = _wait_view(dev, sleep)
+        if not view and dev.on_missing_samples()[0]:
+            dev.tap(*MISSING_SAMPLES_RESOLVE)    # the test project names samples that are gone: RESOLVE drops the references and the project loads
+            sleep(4)
             view = _wait_view(dev, sleep)
         if not view:
             view = open_editor_from_host(dev, sleep)

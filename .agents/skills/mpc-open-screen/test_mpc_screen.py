@@ -64,6 +64,9 @@ class FakeDevice:
     def on_host_instruments(self):
         return (self.host == "instruments", "/nonexistent/fake.png")
 
+    def on_missing_samples(self):
+        return (self.host == "missing-samples", "/nonexistent/fake.png")
+
     def screenshot(self, name):
         return "/nonexistent/%s.png" % name
 
@@ -78,6 +81,10 @@ class FakeDevice:
         if self.unknown:
             raise AssertionError("tapped on an unknown screen")
         p = self.profile
+        if self.host == "missing-samples":
+            if (x, y) == ms.MISSING_SAMPLES_RESOLVE:
+                self.host = None
+            return
         if self.host == "main":
             if (x, y) == tuple(p["host_menu"]):
                 self.host = "instruments"
@@ -143,6 +150,11 @@ class Profiles(unittest.TestCase):
 
 
 class Navigation(unittest.TestCase):
+    def test_missing_samples_dialog_is_resolved(self):
+        dev = FakeDevice(ms.PROFILES["xl"], host="missing-samples", view="play1", style="xl")
+        self.assertEqual(ms.navigate(dev, None, sleep=no_sleep), "play1")
+        self.assertEqual(dev.taps, [ms.MISSING_SAMPLES_RESOLVE])
+
     def reach(self, profile, target, **kw):
         dev = FakeDevice(profile, **kw)
         got = ms.navigate(dev, target, sleep=no_sleep)
