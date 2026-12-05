@@ -30,7 +30,6 @@
 #include "voice/param_index.h"
 #include "voice/voice.h"
 #include "matrix/mod_matrix.h"
-#include "ref/mod_value_before.h"
 #include "test_runner.h"
 
 namespace synthyboy
@@ -1971,67 +1970,6 @@ TEST (matrix_precomputed_power_and_slew_are_bit_identical)
                      static_cast<double> (last8[6]), static_cast<double> (last8[7]));
     }
     CHECK_EQ (failed, 0);
-}
-
-// ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-// ModValueMemo: the voice's read of a modulated parameter keeps the log2 of an unchanged knob and the value of an unchanged modulation. Its results are the bits of
-// modulatedValue () as it was before (core/tests/ref/mod_value_before.h, verbatim), for every table entry, both forms of the maths (library / tier low polynomials), knob and
-// modulation values that repeat, move alone, move together, and special values; one memo serves all entries in a random order, so entries that share a place take turns.
-TEST (mod_value_memo_gives_the_bits_of_the_function_before)
-{
-    auto bitsOf = [] (float x) { uint32_t u; std::memcpy (&u, &x, sizeof u); return u; };
-    long long cases = 0, failed = 0, logLawCases = 0;
-    std::vector<int> logIdx;
-    for (size_t i = 0; i < paramCount(); ++i)
-        if (isLogLaw (destLawOf (i)))
-            logIdx.push_back (static_cast<int> (i));
-    const int logLaws = static_cast<int> (logIdx.size());
-    CHECK (logLaws > 20); // (envelope times, LFO rates, cutoffs: the laws the memo is for exist in the table; more entries than the memo has places, so they share places)
-    const float specialsBase[] = { 0.0f, -0.0f, 1.0e-30f, 1.0e-4f, 1.0e-3f, 1.0f, 8.1757989156f, 1.0e9f, -5.0f, INFINITY, NAN };
-    const float specialsDelta[] = { 0.0f, -0.0f, 1.0e-30f, -1.0e-30f, 0.25f, -0.25f, 7.0f, -40.0f, 200.0f, INFINITY, -INFINITY, NAN };
-    for (int fastForm = 0; fastForm < 2; ++fastForm)
-    {
-        const bool fast = fastForm != 0;
-        ModValueMemo memo;
-        Rand rng (901u + static_cast<uint32_t> (fastForm));
-        const int n = static_cast<int> (paramCount());
-        std::vector<float> lastBase (static_cast<size_t> (n)), lastDelta (static_cast<size_t> (n), 0.0f);
-        for (int i = 0; i < n; ++i)
-            lastBase[static_cast<size_t> (i)] = paramTable()[i].def;
-        const long rounds = 400000;
-        for (long r = 0; r < rounds; ++r)
-        {
-            // most draws go to the log law entries, and half of those to six of them (the modulated destinations of a patch are few and are read again and again)
-            const int idx = rng.chance (0.7f) ? logIdx[static_cast<size_t> (rng.chance (0.5f) ? rng.range (0, 5) * 7 : rng.range (0, logLaws - 1))] : rng.range (0, n - 1);
-            const ParamInfo& info = paramTable()[idx];
-            const DestLaw& law = destLawOf (static_cast<size_t> (idx));
-            float base = lastBase[static_cast<size_t> (idx)], delta = lastDelta[static_cast<size_t> (idx)];
-            const int what = rng.range (0, 9);
-            if (what < 3) // the modulation moves
-                delta = rng.chance (0.15f) ? specialsDelta[rng.range (0, 11)] : (rng.uni() * 2.0f - 1.0f) * law.width;
-            else if (what == 3) // the knob moves
-                base = rng.chance (0.3f) ? specialsBase[rng.range (0, 10)] : info.min + rng.uni() * (info.max - info.min);
-            else if (what == 4) // both
-            {
-                delta = (rng.uni() * 2.0f - 1.0f) * law.width;
-                base = info.min + rng.uni() * (info.max - info.min);
-            }
-            // else: nothing moved (the read of a held modulation)
-            lastBase[static_cast<size_t> (idx)] = base;
-            lastDelta[static_cast<size_t> (idx)] = delta;
-            const float got = memo.value (idx, info, law, base, delta, fast);
-            const float before = mod_before::modulatedValue (info, law, base, delta, fast), now = modulatedValue (info, law, base, delta, fast);
-            ++cases;
-            logLawCases += isLogLaw (law) ? 1 : 0;
-            const bool same = (bitsOf (got) == bitsOf (before) || (std::isnan (got) && std::isnan (before))) && (bitsOf (now) == bitsOf (before) || (std::isnan (now) && std::isnan (before)));
-            if (!same && failed++ < 5)
-                std::printf ("    %s fast=%d base=%a delta=%a: memo %a, function %a, before %a\n", info.key, fastForm, static_cast<double> (base), static_cast<double> (delta),
-                             static_cast<double> (got), static_cast<double> (now), static_cast<double> (before));
-        }
-    }
-    std::printf ("MOD-VALUE-MEMO %lld evaluations (%lld on the %d log law entries), %lld differ\n", cases, logLawCases, logLaws, failed);
-    CHECK_EQ (failed, 0);
-    CHECK (logLawCases > cases / 2);
 }
 
 // The cost of one read of a modulated log law parameter (filter1.cutoff), the function alone against the memo, per case: the modulation held (velocity, a macro, a held

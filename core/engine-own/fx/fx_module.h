@@ -244,7 +244,7 @@ private:
         if (levelIdx < 0)
             return 1.0f;
         const float db = fxValue (base, delta, levelIdx);
-        if (!(db == levelDbCached) || makeup::legacyCaches())
+        if (!(db == levelDbCached))
         {
             levelGainCached = dbToGain (db);
             levelDbCached = db;

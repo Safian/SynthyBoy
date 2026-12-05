@@ -115,13 +115,13 @@ public:
         }
         // what depends on the sample rate and the filter settings only is made again when they changed (the exact bits): the glide (a power) and the coefficients of the two loop filters (4 exp2
         // and 4 exp; both sides have the same coefficients: designed once)
-        if (!glideValid || !sameBits (sr, glideSr) || makeup::legacyCaches())
+        if (!glideValid || !sameBits (sr, glideSr))
         {
             glide = 1.0f - std::pow (0.5f, 1.0f / (0.02f * sr)); // half life of 20 ms: a change of the time bends the echoes like a tape
             glideSr = sr;
             glideValid = true;
         }
-        if (!bandValid || !sameBits (p.cutoff, bandCutoff) || !sameBits (p.spread, bandSpread) || !sameBits (sr, bandSr) || makeup::legacyCaches())
+        if (!bandValid || !sameBits (p.cutoff, bandCutoff) || !sameBits (p.spread, bandSpread) || !sameBits (sr, bandSr))
         {
             band[0].set (p.cutoff, p.spread, sampleRate);
             band[1].copyCoefficients (band[0]);
@@ -304,7 +304,7 @@ public:
         const float fb = std::clamp (p.feedback, -0.95f, 0.95f);
         const float avg = 0.5f * (p.delay1 + p.delay2);
         // the band filter of every tap has the same coefficients (they come from the same parameters): computed once
-        if (!coefValid || !sameBits (p.cutoff, coefCutoff) || !sameBits (p.spread, coefSpread) || !sameBits (sr, coefSr) || makeup::legacyCaches())
+        if (!coefValid || !sameBits (p.cutoff, coefCutoff) || !sameBits (p.spread, coefSpread) || !sameBits (sr, coefSr))
         {
             coefBand.set (p.cutoff, p.spread, sampleRate); // (4 exp2 / exp: made again only when the settings or the rate changed, the exact bits)
             coefCutoff = p.cutoff;
@@ -676,7 +676,7 @@ public:
     void set (const Params& np) noexcept
     {
         p = np;
-        if (!mixValid || std::memcmp (&p.mix, &mixKey, 4) != 0 || makeup::legacyCaches())
+        if (!mixValid || std::memcmp (&p.mix, &mixKey, 4) != 0)
         {
             const float m = 0.5f * clamp01 (p.mix); // the mix knob runs over half of the equal power law
             wetGain = std::sin (m * kPif * 0.5f);
@@ -697,7 +697,7 @@ public:
         const float inc = p.rate / sr;
         const float f = std::clamp (p.feedback, -1.0f, 1.0f);
         const float dc = 1.0f / std::clamp (p.centerHz, 20.0f, 16000.0f);
-        if (!mixValid || std::memcmp (&p.mix, &mixKey, 4) != 0 || makeup::legacyCaches())
+        if (!mixValid || std::memcmp (&p.mix, &mixKey, 4) != 0)
         {
             const float m = 0.5f * clamp01 (p.mix); // the mix knob runs over half of the equal power law
             wetGain = std::sin (m * kPif * 0.5f);
@@ -802,7 +802,7 @@ public:
         const bool rampBlend = blendRamp.active (period);
         const bool rampDepth = depthRamp.active (period);
         const float invP = 1.0f / static_cast<float> (std::max (period, 1));
-        if (!centreValid || std::memcmp (&p.centerHz, &centreHzKey, 4) != 0 || makeup::legacyCaches())
+        if (!centreValid || std::memcmp (&p.centerHz, &centreHzKey, 4) != 0)
         {
             centreNoteCached = 12.0f * std::log2 (std::max (p.centerHz, 1.0f) / 8.1757989f);
             centreHzKey = p.centerHz;
@@ -853,7 +853,7 @@ public:
                     // the coefficients are a function of the cutoff, the depth 2 and the rate alone: the ones of the last refresh of this channel are kept while those are the same (the exact
                     // bits: a static LFO, a cutoff at a clamp, and the refresh that every call starts with)
                     Refresh& rc = refresh[c];
-                    if (rc.valid && rc.hz == hz && std::memcmp (&rc.depth2, &depth2, 4) == 0 && !makeup::legacyCaches())
+                    if (rc.valid && rc.hz == hz && std::memcmp (&rc.depth2, &depth2, 4) == 0)
                     {
                         hc1[c] = rc.hc1;
                         hc2[c] = rc.hc2;
@@ -1016,7 +1016,7 @@ public:
         Svf::Coef co = { 0.0f, 0.0f, 0.0f };
         if (p.order != 0)
         {
-            if (!filtKeyValid || std::memcmp (&p.cutoff, &filtCutKey, 4) != 0 || std::memcmp (&k, &filtKKey, 4) != 0 || makeup::legacyCaches())
+            if (!filtKeyValid || std::memcmp (&p.cutoff, &filtCutKey, 4) != 0 || std::memcmp (&k, &filtKKey, 4) != 0)
             {
                 filtCo = Svf::coefficients (Svf::coefficient (p.cutoff, sampleRate), k);
                 filtCutKey = p.cutoff;
@@ -1032,7 +1032,7 @@ public:
         float dcA = 0.0f;
         if (asym)
         {
-            if (!dcValid || dcFast != fast || makeup::legacyCaches())
+            if (!dcValid || dcFast != fast)
             {
                 dcCoef = 1.0f - (fast ? fastmath::exp (-kTwoPif * 10.0f / static_cast<float> (sampleRate)) : std::exp (-kTwoPif * 10.0f / static_cast<float> (sampleRate)));
                 dcFast = fast;
@@ -1157,7 +1157,7 @@ private:
     struct DriveLaw { float g = 1.0f, u = 0.5f, d = 1.0f; };
     DriveLaw driveLaw (float driveDb) noexcept
     {
-        if (driveLawValid && driveLawFast == fast && std::memcmp (&driveDb, &driveLawDbKey, 4) == 0 && !makeup::legacyCaches())
+        if (driveLawValid && driveLawFast == fast && std::memcmp (&driveDb, &driveLawDbKey, 4) == 0)
             return driveLawCached;
         DriveLaw w;
         w.g = driveDb == 0.0f ? 1.0f : std::pow (10.0f, driveDb * 0.05f);

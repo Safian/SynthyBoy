@@ -16,7 +16,6 @@
 #include <vector>
 
 #include "osc/wt_osc.h"
-#include "ref/wt_decimator_before.h"
 #include "test_runner.h"
 
 namespace synthyboy
@@ -915,82 +914,6 @@ TEST (the_decimator_runs_give_the_bits_of_the_decimator_per_output_in_the_oscill
     std::printf ("    %d configurations, %lld samples (%lld not zero): %lld chunks whose bits differ from the decimator per output\n", cfg, samples, loud, differing);
     CHECK (loud > samples / 2);
     CHECK_EQ (differing, 0);
-}
-
-/** The time of the exact 4x decimator: the kernel alone for a window of 32 outputs (the one stage filter of 128 taps of before the redesign, core/tests/ref/wt_decimator_before.h,
-    and the two stages, each as the sum per output and as the transposed run), and WtOsc::render of a held Sync note at 4x with a decimator per voice (1 and 2 voices: below
-    the shared decimation) and with the shared sums (16 voices), the runs off and on. The forms alternate inside one process; printed, not checked (times on a shared machine).
-    This binary is built with the NEON forms on (SB_TEST_NEON), which the product has on the MPC XL and not on the Mac. */
-TEST (the_4x_decimator_timing_report)
-{
-    TestRng r (83);
-    const auto tables = makeTables (r);
-    float x[4 + 127 + 4 * 32];
-    for (float& v : x)
-        v = r.bi();
-    const auto now = [] { return std::chrono::steady_clock::now(); };
-    double kernel[4] = { 1.0e30, 1.0e30, 1.0e30, 1.0e30 }; // one stage: per output, run; two stages: per output, run
-    volatile float sink = 0.0f;
-    for (int rep = 0; rep < 28; ++rep)
-    {
-        const int form = rep & 3;
-        float out[32], half[63 + 64] = {};
-        const auto t0 = now();
-        for (int it = 0; it < 20000; ++it)
-        {
-            x[it & 127] += 1.0e-6f;
-            if (form < 2)
-                synthyboy::own::decref::dec128Run (x + 1, 32, out, form == 1);
-            else
-            {
-                // the first stage makes the 64 samples of the 2x signal of the window (the 63 before them are the history a voice keeps), the second one the 32 outputs
-                WtOsc::pre19Run (x + 1, 64, half + 63, form == 3);
-                WtOsc::post64Run (half + 1, 32, out, form == 3);
-            }
-            sink = sink + out[it & 31];
-        }
-        kernel[form] = std::min (kernel[form], std::chrono::duration<double, std::nano> (now() - t0).count() / (20000.0 * 32.0));
-    }
-    std::printf ("DEC4X-TIMING kernel (lane form %s): ns per output: one stage of 128 taps, sum per output %.2f, transposed run %.2f; two stages (19 + 64 taps), sums per output %.2f (%+.1f %%), "
-                 "transposed runs %.2f (%+.1f %%)\n", WtOsc::kDecimatorLanes ? "on" : "not in this build", kernel[0], kernel[1], kernel[2], 100.0 * (kernel[2] / kernel[0] - 1.0), kernel[3],
-                 100.0 * (kernel[3] / kernel[1] - 1.0));
-    for (const int voices : { 1, 2, 16 })
-    {
-        double best[2] = { 1.0e30, 1.0e30 };
-        for (int rep = 0; rep < 14; ++rep)
-        {
-            const bool runs = (rep & 1) != 0;
-            WtOsc o;
-            o.prepareMorph();
-            o.setDecimatorRuns (runs);
-            Rng rng;
-            OscTick t;
-            t.active = true;
-            t.wt = tables[1].get();
-            t.semis = 55.0f;
-            t.level = 0.6f;
-            t.voices = voices;
-            t.detuneSemis = 0.4f;
-            t.spread = 0.8f;
-            t.warp[0] = kWarpSync;
-            t.warpAmount[0] = 0.5f;
-            o.start (0.0f, 0.5f, rng);
-            double total = 0.0;
-            for (int per = 0; per < 408; ++per)
-            {
-                o.update (t, 44100.0, rng);
-                float L[32], R[32];
-                const auto t0 = now();
-                o.render (0, 32, L, R, nullptr, 44100.0);
-                if (per >= 8)
-                    total += std::chrono::duration<double, std::micro> (now() - t0).count();
-                sink = sink + L[5] + R[9];
-            }
-            best[runs ? 1 : 0] = std::min (best[runs ? 1 : 0], total / 400.0);
-        }
-        std::printf ("DEC4X-TIMING render, Sync 50 %%, 4x exact, held, %2d voice(s)%s: us per 32 samples: sums per output %.2f, transposed runs %.2f (%+.1f %%)\n", voices,
-                     voices >= WtOsc::kSharedDecimatorMin ? " (shared sums)" : "", best[0], best[1], 100.0 * (best[1] / best[0] - 1.0));
-    }
 }
 
 /** WtOsc::voiceInc: the increment of a voice from the pitch of the oscillator times the kept ratio of the voice, with the rounding test that sends the doubtful

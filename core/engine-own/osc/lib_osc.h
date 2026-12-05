@@ -94,13 +94,6 @@ public:
     static constexpr int kMaxU = WtOsc::kMaxVoices;
     static constexpr int kSpecU = 4;
     static constexpr int kSlots = multisample::kMaxLayerSlots;
-    /** Tests only (process wide): update () computes the pan law, the detune curve, the spread pan and the pitch ratios on every call, as before they were cached by their inputs. */
-    static void setLegacyCachesForTest (bool on) noexcept;
-    /** Tests and measurements only (process wide): the number of external spectra (2048 point transforms of another oscillator or the noise for the Mask / Vocode warps of
-        the Spectral type) computed since the start of the process. */
-    static uint64_t externalSpectraForTest() noexcept;
-    /** Tests only: how many of them were computed before a ring write that had no room left to keep the samples (a source the warp left behind). */
-    static uint64_t externalSpectraLeftBehindForTest() noexcept;
 
     LibOsc();
     ~LibOsc();

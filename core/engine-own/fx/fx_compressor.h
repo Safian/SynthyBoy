@@ -61,10 +61,9 @@ public:
         mixRamp.set (p.mix);
         // one split (two bands) for the Low / High band modes, two splits for Multiband; the single band mode uses no crossover
         const float f1 = p.bands == 2 ? p.crossHigh : p.crossLow, f2 = p.crossHigh;
-        const bool legacy = makeup::legacyCaches(); // tests: every filter designed on every call, as before the item 5 caches
-        const int need = legacy ? 2 : (p.bands == 3 ? 0 : (p.bands == 0 ? 2 : 1)); // the splits this mode runs
+        const int need = p.bands == 3 ? 0 : (p.bands == 0 ? 2 : 1); // the splits this mode runs
         // the designs (cos, sin and a power per filter) are made again only when a frequency or the mode's need changed (the exact bits); what the mode does not run is not designed
-        if (!legacy && designValid && need <= designNeed && (need == 0 || sameBits (f1, designF1)) && (need < 2 || sameBits (f2, designF2)))
+        if (designValid && need <= designNeed && (need == 0 || sameBits (f1, designF1)) && (need < 2 || sameBits (f2, designF2)))
             return;
         designValid = true;
         designNeed = need;
@@ -116,12 +115,11 @@ public:
         key.bands = p.bands;
         for (int b = 0; b < 3; ++b)
             key.band[b] = p.band[b];
-        const bool legacy = makeup::legacyCaches(); // tests: everything made on every call, as before the item 5 caches
-        if (legacy || !preValid || std::memcmp (&key, &preKey, sizeof key) != 0)
+        if (!preValid || std::memcmp (&key, &preKey, sizeof key) != 0)
         {
             preKey = key;
             preValid = true;
-            buildPre (use, sr, limitMode, compMode, legacy);
+            buildPre (use, sr, limitMode, compMode);
         }
         const float compAtkCo = pre.compAtkCo, compRelCo = pre.compRelCo, peakDecay = pre.peakDecay;
         const BandConst* const bc = pre.bc;
@@ -489,11 +487,11 @@ private:
     /** The parameters Pre is made from (floats and ints only: compared with memcmp). */
     struct PreKey { float attack = 0.0f, release = 0.0f, srf = 0.0f; int mode = 0, bands = 0; Band band[3]; };
     static bool sameBits (float a, float b) noexcept { return std::memcmp (&a, &b, 4) == 0; }
-    void buildPre (const int* use, float sr, bool limitMode, bool compMode, bool everything) noexcept
+    void buildPre (const int* use, float sr, bool limitMode, bool compMode) noexcept
     {
         static const float kAtk[3] = { 2.8f, 1.4f, 0.7f }, kRel[3] = { 40.0f, 28.0f, 15.0f };
         const float expoA = std::exp (8.0f * p.attack - 4.0f), expoR = std::exp (8.0f * p.release - 4.0f);
-        if (compMode || everything)
+        if (compMode)
         {
             const float compAtkMs = 0.1f * std::pow (10.0f, 4.0f * p.attack), compRelMs = 0.1f * std::pow (10.0f, 4.0f * p.release);
             const float compAtkTau = 0.37f * compAtkMs * compAtkMs / (compAtkMs + 4.0f);
@@ -504,17 +502,17 @@ private:
         for (int b = 0; b < 3; ++b)
         {
             const bool skip = (p.bands == 1 && b == 2) || (p.bands == 2 && b == 2) || (p.bands == 3 && b != 1); // the bands the loop of process () skips
-            if (skip && !everything)
+            if (skip)
                 continue;
             const int tb = use[b];
             const Band& bd = p.band[tb];
             BandConst& k = pre.bc[b];
             k.thrUdb = std::clamp (bd.upperDb, -120.0f, 12.0f);
             k.thrLdb = std::clamp (bd.lowerDb, -120.0f, 12.0f);
-            k.thrU = (limitMode || compMode) && !everything ? 1.0f : std::pow (10.0f, k.thrUdb * 0.1f);   // read by the Compress mode only
-            k.thrL = bd.lowerRatio != 0.0f || everything ? std::pow (10.0f, k.thrLdb * 0.1f) : 1.0f;   // read when the lower ratio is not 0
-            k.makeup = bd.gainDb != 0.0f || everything ? std::pow (10.0f, bd.gainDb * 0.05f) : 1.0f;    // (the power of 0 is exactly 1)
-            k.ceilAmp = (limitMode || compMode || everything) ? std::pow (10.0f, k.thrUdb * 0.05f) : 1.0f;
+            k.thrU = (limitMode || compMode) ? 1.0f : std::pow (10.0f, k.thrUdb * 0.1f);   // read by the Compress mode only
+            k.thrL = bd.lowerRatio != 0.0f ? std::pow (10.0f, k.thrLdb * 0.1f) : 1.0f;   // read when the lower ratio is not 0
+            k.makeup = bd.gainDb != 0.0f ? std::pow (10.0f, bd.gainDb * 0.05f) : 1.0f;    // (the power of 0 is exactly 1)
+            k.ceilAmp = (limitMode || compMode) ? std::pow (10.0f, k.thrUdb * 0.05f) : 1.0f;
             k.compLogThr = k.ceilAmp * 0.99999f;
             k.Na = std::max (5.0f, kAtk[tb] * sr * 0.001f * expoA);
             k.Nr = std::max (5.0f, kRel[tb] * sr * 0.001f * expoR);

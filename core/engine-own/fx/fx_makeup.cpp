@@ -20,14 +20,6 @@ namespace makeup
 {
 namespace
 {
-std::atomic<bool> gLegacyCaches { false };
-} // namespace
-
-void setLegacyCachesForTest (bool on) noexcept { gLegacyCaches.store (on, std::memory_order_relaxed); }
-bool legacyCaches() noexcept { return gLegacyCaches.load (std::memory_order_relaxed); }
-
-namespace
-{
 constexpr double kLowestHz = 30.0;
 constexpr double kBandsPerOctave = 6.0;
 
@@ -170,7 +162,7 @@ void ProgramMeter::endPeriod (int periodSamples) noexcept
     double total = sumSide;
     for (int i = 0; i < kMeterBands; ++i)
         total += sum[i];
-    if (constPeriod != periodSamples || legacyCaches())
+    if (constPeriod != periodSamples)
     {
         // (the constants depend on the period and the sample rate only: made again when either changes)
         kSlowC = 1.0 - std::exp (-static_cast<double> (periodSamples) / (1.0 * sr));
@@ -538,34 +530,11 @@ float weightedMeanW (const float (&v)[kBands], const BandWeights& w) noexcept
         total += static_cast<double> (w.w[b]) * v[b];
     return static_cast<float> (total);
 }
-
-float weightedMean (const float (&v)[kBands], const ProgramDesc& d) noexcept
-{
-    const Table& t = table();
-    double total = 0.0;
-    if (d.valid)
-    {
-        const MeterMap& m = meterMap();
-        for (int b = 0; b < kBands; ++b)
-        {
-            const int mb = m.meterBand[b];
-            const float wb = static_cast<float> (d.share[mb] * t.weight[b] / m.inBand[mb]);
-            total += static_cast<double> (wb) * v[b];
-        }
-    }
-    else
-        for (int b = 0; b < kBands; ++b)
-            total += static_cast<double> (t.weight[b]) * v[b];
-    return static_cast<float> (total);
-}
 } // namespace
-
-float convolvePower (const float (&bandPower)[kBands], const ProgramDesc& d) noexcept { return std::max (weightedMean (bandPower, d), 1.0e-6f); }
-float convolveCoherent (const float (&coherent)[kBands], const ProgramDesc& d) noexcept { return weightedMean (coherent, d); }
 
 void updateWeights (BandWeights& out, const ProgramDesc& d) noexcept
 {
-    if (out.built && out.valid == d.valid && ! legacyCaches())
+    if (out.built && out.valid == d.valid)
     {
         bool same = true;
         for (int i = 0; i < kMeterBands && same; ++i)
