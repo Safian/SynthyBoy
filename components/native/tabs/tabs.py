@@ -22,6 +22,7 @@ NATIVE_HANDLES = {   # name -> offset expression of shell-mpc/native_ui_params.h
     "env_view": "kEnvView", "env_targets": "kEnvFields + env::Targets",
     "mod_view": "kModTargets + targets::kView",
     "osc_base": "kOscBase", "osc_detail": "kOscDetail", "osc_root_load_view": "kOscRootLoadView",
+    "osc_wave_view": "kOscWaveView", "osc_wave_view_shown": "kOscWaveViewShown",
     "osc_missing": "nativeTextHandle (nativetext::OscMissingPage)", "osc_message": "nativeTextHandle (nativetext::OscMessage)",
     "filter_base": "kFilterBase", "filter_action": "kFilterValueBase + FilterAction",
     "used_more": "nativeTextHandle (nativetext::CurveUsedMore)", "used_empty": "nativeTextHandle (nativetext::CurveUsedEmpty)",
@@ -187,6 +188,31 @@ def osc_gates():
     return [f"RangedEnabling/0/2/6/{handle('osc_detail')}", f"RangedEnabling/0/6/8/{handle('mod_view')}"]
 
 
+WAVE_VIEW_DISPLAY = (352, 66, 680, 326)   # the display of the Osc root page (shell-mpc/overlay/osc_model.h abcpage::kDisplay)
+
+
+def wave_view_slot():
+    """The 56 px slot of the wave view radio group (`osc.wave_view`: oscmodel::abcpage::waveViewSlot, the bottom right corner of the display): (x, y, w, h)."""
+    from components.style import size
+    row = size("button.skin_radio_rows")["oscWaveViewButtons"]
+    width = len(row["texts"]) * row["size"][0] + (len(row["texts"]) - 1) * size("button.skin_radio_row")["gap"]
+    x, y, w, h = WAVE_VIEW_DISPLAY
+    height = row["hit_twin"]["height"]
+    return (x + w - width, y + h - height, width, height)
+
+
+def _wave_view_radio(view):
+    """The 2D / STACK radio group (`oscWaveViewButtons`, 32 px faces at the top of the slot) and its hit twin over the whole slot, both on the handle `kOscWaveView` (exact 0 / 1),
+    shown while the plugin publishes `kOscWaveViewShown` = 1 (the root page of a wavetable display) on the root page of the tab."""
+    x, y, w, h = wave_view_slot()
+    gates = [f"IndexedEnabling/1/2/{handle('osc_wave_view_shown')}", *osc_gates()]
+    remap = [("Data", handle("osc_wave_view"))]
+    from components.style import size
+    face = size("button.skin_radio_rows")["oscWaveViewButtons"]["size"][1]
+    return [_component(f"Osc Wave View Buttons {view}", "oscWaveViewButtons", {"version": 1, "handleName": "Data"}, remap, _bounds(f"{x} {y} {w} {face}", "Yes", "Hide", gates)),
+            _component(f"Osc Wave View Hit {view}", "oscWaveViewHit", {"version": 1, "handleName": "Data"}, remap, _bounds(f"{x} {y} {w} {h}", "No", "Hide", gates))]
+
+
 def build_osc_tab(row):
     view = row["view"]
     if row.get("noise"):
@@ -201,6 +227,7 @@ def build_osc_tab(row):
         _marker_left(view, "12 616 6 6"), _marker_right(view, "1250 616 6 6"), _marker_instance(view, "24 616 6 6"),
         _label("Native Osc Missing Page", 22.0, "ffff5a7a", "horizontallyCentred verticallyCentred", "Value", handle("osc_missing"), missing["rect"], missing["gates"], "Show"),
         _label("Native Osc Message", 24.3, TEXT_COLOUR, "horizontallyCentred verticallyCentred", "Value", handle("osc_message"), message["rect"], message["gates"], "Show"),
+        *([] if row.get("noise") else _wave_view_radio(view)),
         _sentinel(view, "1180 2 5 5"),
         _layer("Screen Top", "oscScreenTop"),
     ])

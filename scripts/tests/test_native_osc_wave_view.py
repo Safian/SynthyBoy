@@ -1,0 +1,77 @@
+# Copyright (C) 2026 Safian Szabolcs
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Osc wave view radio group: the skin slot equals the C++ slot of the plugin (`abcpage::waveViewSlot`), every Osc A..D tab carries the radio group and its hit twin on the two appended handles
+(`kOscWaveView` read and write, `kOscWaveViewShown` the exact 0/1 gate), the group is a two-button radio group (ids 0 and 1) and the touch slot is at least 56 px."""
+import json
+import re
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent.parent
+sys.path.insert(0, str(ROOT))
+
+from components.native.host_params import host_params
+from components.native.tabs import tabs
+
+MODEL = (ROOT / "shell-mpc/overlay/osc_model.h").read_text(encoding="utf-8")
+
+
+def constant(name):
+    return int(re.search(rf"\b{name}\s*=\s*(\d+)", MODEL).group(1))
+
+
+def tab_components(name):
+    skin = json.loads((ROOT / "skin/TUI.json").read_text(encoding="utf-8"))
+    tab = next(item for item in _tabs(skin) if item.get("tabName") == name)
+    return tab["componentDefinition"]["componentsData"]
+
+
+def _tabs(node):
+    if isinstance(node, dict):
+        if "tabName" in node:
+            yield node
+        for value in node.values():
+            yield from _tabs(value)
+    elif isinstance(node, list):
+        for value in node:
+            yield from _tabs(value)
+
+
+class OscWaveViewTests(unittest.TestCase):
+    def test_slot_equals_the_cpp_slot(self):
+        face_w, gap, slot_h, views = (constant(n) for n in ("kWaveViewFaceW", "kWaveViewGap", "kWaveViewSlotH", "kWaveViews"))
+        x, y, w, h = tabs.WAVE_VIEW_DISPLAY
+        width = views * face_w + (views - 1) * gap
+        self.assertEqual(tabs.wave_view_slot(), (x + w - width, y + h - slot_h, width, slot_h))
+        self.assertGreaterEqual(slot_h, 56)
+        self.assertEqual(re.search(r"kDisplay\s*\{\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+)\s*\}", MODEL).groups(), tuple(str(v) for v in tabs.WAVE_VIEW_DISPLAY))
+
+    def test_every_wavetable_osc_tab_has_the_group_on_the_two_handles(self):
+        value, shown = (host_params.parameter_numbers(n)[n] for n in ("kOscWaveView", "kOscWaveViewShown"))
+        x, y, w, h = tabs.wave_view_slot()
+        for name in ("Osc A", "Osc B", "Osc C", "Osc D"):
+            parts = {c["componentData"]["type"]: c for c in tab_components(name) if c["componentData"]["type"].startswith("oscWaveView")}
+            self.assertEqual(set(parts), {"oscWaveViewButtons", "oscWaveViewHit"}, name)
+            for component in parts.values():
+                self.assertEqual(component["handle remapping"]["map"], [{"key": "Data", "value": f"Parameter {value}"}], name)
+                self.assertIn(f"IndexedEnabling/1/2/Parameter {shown}", component["bounds"]["additionalInvalidatingHandles"], name)
+                self.assertEqual(component["bounds"]["showWhenDataModelInvalid"], "Hide", name)
+            self.assertEqual(parts["oscWaveViewHit"]["bounds"]["bounds"], f"{x} {y} {w} {h}", name)
+            self.assertTrue(parts["oscWaveViewButtons"]["bounds"]["bounds"].startswith(f"{x} {y} {w} "), name)
+        self.assertLess(max(value, shown), 4096)
+
+    def test_noise_tab_has_none(self):
+        types = {c["componentData"]["type"] for c in tab_components("Noise")}
+        self.assertFalse({"oscWaveViewButtons", "oscWaveViewHit"} & types)
+
+    def test_group_is_a_two_button_radio(self):
+        skin = json.loads((ROOT / "skin/defs_osc.json").read_text(encoding="utf-8"))["componentDefinitions"]["localComponentDefinitions"]
+        for key in ("oscWaveViewButtons", "oscWaveViewHit"):
+            parts = next(item["value"] for item in skin if item["key"] == key)["componentsData"]
+            ids = [(p["componentData"]["data"]["buttonId"], p["componentData"]["data"]["numButtonsInGroup"]) for p in parts]
+            self.assertEqual(ids, [(0, 2), (1, 2)], key)
+
+
+if __name__ == "__main__":
+    unittest.main()

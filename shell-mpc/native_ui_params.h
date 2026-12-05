@@ -278,7 +278,11 @@ constexpr int kPlayLfoRetrig = kModLive + mod::kRows;
 constexpr int kContentUndoRev = kPlayLfoRetrig + 1;
 // Appended (FX CPU markers): kFxCpu + 0 .. 7 = the chain tile 0 .. 7 is bypassed by the FX CPU budget, kFxCpu + 8 = the open effect panel's effect is (native_fx_cpu.h); exact 0/1, read-only.
 constexpr int kFxCpu = kContentUndoRev + 1;
-constexpr int kCount = kFxCpu + fxcpu::kHandles;
+// Appended (Osc wave view): kOscWaveView = the wavetable display view as a two-button radio group (0 = 2D, 1 = STACK; read and write, kept in the chunk-only tab view state),
+// kOscWaveViewShown = exact 0/1, the radio group is on screen (the Osc root page shows a wavetable display); read-only.
+constexpr int kOscWaveView = kFxCpu + fxcpu::kHandles;
+constexpr int kOscWaveViewShown = kOscWaveView + 1;
+constexpr int kCount = kOscWaveViewShown + 1;
 constexpr bool isFxCpuOffset (int offset) noexcept { return offset >= kFxCpu && offset < kFxCpu + fxcpu::kHandles; }
 constexpr bool isModLiveOffset (int offset) noexcept { return offset >= kModLive && offset < kPlayLfoRetrig; }
 constexpr bool isListCurrentOffset (int offset) noexcept { return offset >= kListCurrent && offset < kListMore; }

@@ -608,6 +608,14 @@
       "target": "skin/defs_voice.json"
     },
     {
+      "name": "button_radio_osc",
+      "module": "components.native.button.button",
+      "builders": [
+        "radio_rows:defs_osc.json"
+      ],
+      "target": "skin/defs_osc.json"
+    },
+    {
       "name": "fader_level_mixer",
       "module": "components.native.fader.fader",
       "builders": [

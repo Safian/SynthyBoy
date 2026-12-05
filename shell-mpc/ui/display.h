@@ -61,6 +61,8 @@ struct Data
     // and nothing of it lies in the band; empty = the whole display rectangle with its inner margin (the pages of the tabs).
     Rect area;
     const std::array<Rect, 2>* nativeHeader = nullptr;
+    /** A third cut-out of the ground next to the two of `nativeHeader` (empty: none): the host shows its own control there (the wave view radio buttons of the Osc page); nothing of the picture lies in it (the plot area ends above). */
+    Rect nativeHole;
 };
 
 /** The four gradient stops of a line of the instance colour: a light start, the colour, a step towards the end colour of the look, the end. */
@@ -218,11 +220,14 @@ inline void draw (gpu::SceneBuilder& sb, const Rect& r, const Data& d, bool cach
         sb.rrect (static_cast<float> (r.x), static_cast<float> (r.y), static_cast<float> (r.right()), static_cast<float> (r.bottom()), T.rBlock, dt::a (rgb (T.keyline), 255), T.frame);
     };
     if (d.nativeHeader != nullptr)
-        paintAroundNativeCells (sb, r, *d.nativeHeader, [&]
+    {
+        const std::array<Rect, 3> holes { (*d.nativeHeader)[0], (*d.nativeHeader)[1], d.nativeHole };
+        paintAroundNativeCells (sb, r, holes, [&]
         {
             Pen pen (sb, true);
             drawNativeGraphFrame (pen, r);
         });
+    }
     Cell ground (sb, r);
     if (d.nativeHeader == nullptr)
         block();

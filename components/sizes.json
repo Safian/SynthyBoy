@@ -820,7 +820,8 @@
     },
     "button.skin_radio_row": {"gap": 6},
     "button.skin_radio_rows": {
-        "voiceStepButtons": {"file": "defs_voice.json", "texts": ["1", "2", "3", "4", "5", "6", "7", "8"], "size": [118, 32], "hit_twin": {"name": "voiceStepValueButtons", "height": 76}}
+        "voiceStepButtons": {"file": "defs_voice.json", "texts": ["1", "2", "3", "4", "5", "6", "7", "8"], "size": [118, 32], "hit_twin": {"name": "voiceStepValueButtons", "height": 76}},
+        "oscWaveViewButtons": {"file": "defs_osc.json", "texts": ["2D", "STACK"], "size": [76, 32], "hit_twin": {"name": "oscWaveViewHit", "height": 56}}
     },
     "button.skin_action_cells": {
         "lfoEditAction0": {"file": "defs_lfo.json", "variant": "slot", "text": "BACK", "size": [96, 56], "name": "BACK"},
