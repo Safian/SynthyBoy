@@ -275,13 +275,11 @@ def build_mod_row_definition(skins_dir=None, *, layout="normal", row_type=None):
 
 def skin_cells(skins_dir, file):
     """The further cells of `mod_row.skin_cells` (components/sizes.json) that live in skin/`file`: {definition key: definition}; one row = kind (bar / toggle / list) and width.
-    `actions_twice` keeps a difference of today's skin: `modNative_toggle_227x56` lists its action pair twice (its siblings once)."""
+    """
     cells = {}
     for key, row in _style_size("mod_row.skin_cells").items():
         if row["file"] == file:
             cells[key] = build_cell_definition(row["kind"], row["width"], ROW_HEIGHT, skins_dir=skins_dir)
-            if row.get("actions_twice"):
-                cells[key]["actions"] = cells[key]["actions"] * 2
     return cells
 
 
@@ -300,7 +298,7 @@ def build_mod_row_definitions(skins_dir=None):
     row_normal = build_mod_row_definition(skins_dir, layout="normal")
     row_scroll = build_mod_row_definition(skins_dir, layout="scroll")
     for row in (row_normal, row_scroll):
-        border = _entry("Slot Border", "masterNativeBlockKeyline", {"version": 1, "handleName": "Data"}, tuple(_style_size("mod_row.slot_border")), focus="No")
+        border = _entry("Slot Border", "nativePanelKeyline", {"version": 1, "handleName": "Data"}, tuple(_style_size("mod_row.slot_border")), focus="No")
         border["bounds"]["showWhenDataModelInvalid"] = "Show"   # a1fe936b7
         row["componentsData"].append(border)
     defs["modNativeRowNormal"] = row_normal
@@ -424,7 +422,7 @@ def _slider_art(width, height, *, revealed=False, thumb=False):
         inset = _style_size("mod_row.amount.track_inset") * scale
         rail = TRACK_HEIGHT * scale
         pen.rounded_rectangle((inset, (h - rail) // 2, w - inset - 1, (h + rail) // 2 - 1),
-                              radius=rail // 2, fill=_style_color("mod_row.amount_fill" if revealed else "mod_row.track"))
+                              radius=rail // 2, fill=_style_color("mod_row.amount_fill" if revealed else "theme.neon.track"))
         if revealed:
             colors = [ImageColor.getrgb(_style_color(f"theme.neon.flow.{i}")) for i in range(4)]
             for x in range(inset, w - inset):

@@ -708,7 +708,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "play_route_face_64x40.png"
+         "image": "selector_dropdown_64x40_flat.png"
         }
        },
        "handle remapping": {
@@ -935,7 +935,7 @@
            "style": "SemiBold",
            "height": 15.0
           },
-          "colour": "ffaab2d8",
+          "colour": "ff829bc4",
           "justification": "left verticallyCentred",
           "case": "Upper Case"
          },
@@ -1085,7 +1085,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "12 20 384 40"
+        "bounds": "12 20 364 40"
        }
       },
       {
@@ -1104,7 +1104,7 @@
            "style": "SemiBold",
            "height": 15.0
           },
-          "colour": "ffaab2d8",
+          "colour": "ff829bc4",
           "justification": "left verticallyCentred",
           "case": "Upper Case"
          },
@@ -1299,7 +1299,7 @@
            "style": "SemiBold",
            "height": 15.0
           },
-          "colour": "ffaab2d8",
+          "colour": "ff829bc4",
           "justification": "left verticallyCentred",
           "case": "Upper Case"
          },
@@ -1495,7 +1495,7 @@
            "style": "SemiBold",
            "height": 15.0
           },
-          "colour": "ffaab2d8",
+          "colour": "ff829bc4",
           "justification": "left verticallyCentred",
           "case": "Upper Case"
          },
@@ -1652,7 +1652,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Name",
+        "name": "name",
         "type": "Label",
         "data": {
          "version": 1,
@@ -1662,11 +1662,11 @@
            "version": 1,
            "name": "Titillium Web",
            "style": "SemiBold",
-           "height": 13.0
+           "height": 15.0
           },
           "colour": "ff829bc4",
           "justification": "left verticallyCentred",
-          "case": "Original"
+          "case": "Upper Case"
          },
          "type": "Text",
          "handleName": "Data",
@@ -1821,7 +1821,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Name",
+        "name": "name",
         "type": "Label",
         "data": {
          "version": 1,
@@ -1831,11 +1831,11 @@
            "version": 1,
            "name": "Titillium Web",
            "style": "SemiBold",
-           "height": 13.0
+           "height": 15.0
           },
           "colour": "ff829bc4",
           "justification": "left verticallyCentred",
-          "case": "Original"
+          "case": "Upper Case"
          },
          "type": "Text",
          "handleName": "Data",
@@ -2199,15 +2199,7 @@
     "key": "playOscPan56",
     "value": {
      "version": 2,
-     "actions": [
-      {
-       "version": 1,
-       "onAction": "Mouse Down",
-       "handler": "Q-Link",
-       "handleName": "Data",
-       "additionalData": ""
-      }
-     ],
+     "actions": [],
      "backgroundData": {
       "version": 1,
       "focussed": {
@@ -3450,7 +3442,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "12 20 384 40"
+        "bounds": "12 20 364 40"
        }
       },
       {
@@ -3602,7 +3594,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "play_route_face_64x40_disabled.png"
+         "image": "selector_dropdown_64x40_flat_disabled.png"
         }
        },
        "handle remapping": {
@@ -4377,7 +4369,7 @@
        "componentData": {
         "version": 1,
         "name": "top",
-        "type": "masterNativeBlockKeyline",
+        "type": "nativePanelKeyline",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -4401,7 +4393,7 @@
        "componentData": {
         "version": 1,
         "name": "bottom",
-        "type": "masterNativeBlockKeyline",
+        "type": "nativePanelKeyline",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -4425,7 +4417,7 @@
        "componentData": {
         "version": 1,
         "name": "left",
-        "type": "masterNativeBlockKeyline",
+        "type": "nativePanelKeyline",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -4449,7 +4441,7 @@
        "componentData": {
         "version": 1,
         "name": "right",
-        "type": "masterNativeBlockKeyline",
+        "type": "nativePanelKeyline",
         "data": {
          "version": 1,
          "handleName": "Data"

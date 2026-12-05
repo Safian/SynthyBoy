@@ -120,7 +120,7 @@ def _dropdown_cell(width, height, face, size_token, *, caption_height=0):
     parts = [face_part, value]
     if caption_height:
         parts.insert(1, _label_component("caption", "Name", "Data", (0, 0, width, caption_height), _host_font_height(_size("fx_panel.choice_font")),
-                                         _argb("text.caption"), "left verticallyCentred"))
+                                         _argb("text.muted"), "left verticallyCentred"))
     list_open = _button("list open", (0, caption_height, width, height), TRANSPARENT_HIT, count=2)
     list_open["componentData"]["data"]["handleName"] = "ListOpen"
     parts.append(list_open)

@@ -15567,7 +15567,7 @@
        "componentData": {
         "version": 1,
         "name": "Mixer Native A Strip send2",
-        "type": "mixerSliderB256",
+        "type": "mixerSliderB156",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -15604,7 +15604,7 @@
        "componentData": {
         "version": 1,
         "name": "Mixer Native A Strip send2 off",
-        "type": "mixerSliderB256Inactive",
+        "type": "mixerSliderB156Inactive",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -16331,7 +16331,7 @@
        "componentData": {
         "version": 1,
         "name": "Mixer Native B Strip send2",
-        "type": "mixerSliderB256",
+        "type": "mixerSliderB156",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -16368,7 +16368,7 @@
        "componentData": {
         "version": 1,
         "name": "Mixer Native B Strip send2 off",
-        "type": "mixerSliderB256Inactive",
+        "type": "mixerSliderB156Inactive",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -17095,7 +17095,7 @@
        "componentData": {
         "version": 1,
         "name": "Mixer Native C Strip send2",
-        "type": "mixerSliderB256",
+        "type": "mixerSliderB156",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -17132,7 +17132,7 @@
        "componentData": {
         "version": 1,
         "name": "Mixer Native C Strip send2 off",
-        "type": "mixerSliderB256Inactive",
+        "type": "mixerSliderB156Inactive",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -17859,7 +17859,7 @@
        "componentData": {
         "version": 1,
         "name": "Mixer Native D Strip send2",
-        "type": "mixerSliderB256",
+        "type": "mixerSliderB156",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -17896,7 +17896,7 @@
        "componentData": {
         "version": 1,
         "name": "Mixer Native D Strip send2 off",
-        "type": "mixerSliderB256Inactive",
+        "type": "mixerSliderB156Inactive",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -18623,7 +18623,7 @@
        "componentData": {
         "version": 1,
         "name": "Mixer Native NOISE Strip send2",
-        "type": "mixerSliderB256",
+        "type": "mixerSliderB156",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -18660,7 +18660,7 @@
        "componentData": {
         "version": 1,
         "name": "Mixer Native NOISE Strip send2 off",
-        "type": "mixerSliderB256Inactive",
+        "type": "mixerSliderB156Inactive",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -19387,7 +19387,7 @@
        "componentData": {
         "version": 1,
         "name": "Mixer Native F1 Strip send2",
-        "type": "mixerSliderB256",
+        "type": "mixerSliderB156",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -19424,7 +19424,7 @@
        "componentData": {
         "version": 1,
         "name": "Mixer Native F1 Strip send2 off",
-        "type": "mixerSliderB256Inactive",
+        "type": "mixerSliderB156Inactive",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -20151,7 +20151,7 @@
        "componentData": {
         "version": 1,
         "name": "Mixer Native F2 Strip send2",
-        "type": "mixerSliderB256",
+        "type": "mixerSliderB156",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -20188,7 +20188,7 @@
        "componentData": {
         "version": 1,
         "name": "Mixer Native F2 Strip send2 off",
-        "type": "mixerSliderB256Inactive",
+        "type": "mixerSliderB156Inactive",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -30393,7 +30393,7 @@
            "style": "SemiBold",
            "height": 15.0
           },
-          "colour": "ffaab2d8",
+          "colour": "ff829bc4",
           "justification": "horizontallyCentred verticallyCentred",
           "case": "Original"
          },

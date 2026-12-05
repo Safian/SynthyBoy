@@ -267,7 +267,7 @@
            "style": "Regular",
            "height": 20.0
           },
-          "colour": "ff8fa2c0",
+          "colour": "ffb9bdc9",
           "justification": "left verticallyCentred",
           "case": "Original"
          },
@@ -716,133 +716,6 @@
    },
    {
     "key": "lfoNativeField13_164x168_0",
-    "value": {
-     "version": 2,
-     "actions": [],
-     "ignoreMousePresses": false,
-     "disableCoarseDataWheel": false,
-     "backgroundData": {
-      "version": 1,
-      "focussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      },
-      "unfocussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      }
-     },
-     "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "knob",
-        "type": "Knob",
-        "data": {
-         "version": 3,
-         "knobType": "FilmStrip",
-         "filmStrip": "play_sub_level_90.png",
-         "numFrames": 127,
-         "invert": false,
-         "dragOrientation": "Vertical",
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "37 4 90 90"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "name",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "type": "Name",
-         "handleName": "Caption",
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 20.0
-          },
-          "colour": "ffeef1ff",
-          "justification": "horizontallyCentred verticallyCentred",
-          "case": "Upper Case"
-         }
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "2 100 160 22"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "value",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 20.0
-          },
-          "colour": "ffeef1ff",
-          "justification": "horizontallyCentred verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Value",
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "2 124 160 28"
-       }
-      }
-     ]
-    }
-   },
-   {
-    "key": "lfoNativeField14_164x168_0",
     "value": {
      "version": 2,
      "actions": [],
@@ -1712,7 +1585,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "name_value_box_132x56.png"
+         "image": "name_value_box_162x56.png"
         }
        },
        "handle remapping": {
@@ -1852,7 +1725,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "name_value_box_132x56.png"
+         "image": "name_value_box_162x56.png"
         }
        },
        "handle remapping": {
@@ -2510,7 +2383,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "name_value_box_132x56.png"
+         "image": "name_value_box_220x56.png"
         }
        },
        "handle remapping": {
@@ -2650,7 +2523,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "name_value_box_132x56.png"
+         "image": "name_value_box_220x56.png"
         }
        },
        "handle remapping": {
@@ -5000,7 +4873,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "name_value_box_132x56.png"
+         "image": "name_value_box_236x56.png"
         }
        },
        "handle remapping": {
@@ -5125,7 +4998,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "name_value_box_132x56_disabled.png"
+         "image": "name_value_box_236x56_disabled.png"
         }
        },
        "handle remapping": {
@@ -5343,7 +5216,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "name_value_box_132x56.png"
+         "image": "name_value_box_236x56.png"
         }
        },
        "handle remapping": {
@@ -5468,7 +5341,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "name_value_box_132x56_disabled.png"
+         "image": "name_value_box_236x56_disabled.png"
         }
        },
        "handle remapping": {
@@ -5686,7 +5559,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "name_value_box_132x56.png"
+         "image": "name_value_box_236x56.png"
         }
        },
        "handle remapping": {
@@ -5811,7 +5684,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "name_value_box_132x56_disabled.png"
+         "image": "name_value_box_236x56_disabled.png"
         }
        },
        "handle remapping": {
@@ -6029,7 +5902,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "name_value_box_132x56.png"
+         "image": "name_value_box_97x56.png"
         }
        },
        "handle remapping": {
@@ -6079,7 +5952,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "4 4 89 18"
+        "bounds": "4 7 89 18"
        }
       },
       {
@@ -6117,7 +5990,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "4 22 89 30"
+        "bounds": "4 25 89 30"
        }
       }
      ]
@@ -6169,7 +6042,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "name_value_box_132x56.png"
+         "image": "name_value_box_97x56.png"
         }
        },
        "handle remapping": {
@@ -6219,7 +6092,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "4 4 89 18"
+        "bounds": "4 7 89 18"
        }
       },
       {
@@ -6257,7 +6130,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "4 22 89 30"
+        "bounds": "4 25 89 30"
        }
       }
      ]
@@ -6309,7 +6182,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "name_value_box_132x56.png"
+         "image": "name_value_box_146x56.png"
         }
        },
        "handle remapping": {
@@ -6359,7 +6232,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "4 4 138 18"
+        "bounds": "4 7 138 18"
        }
       },
       {
@@ -6397,7 +6270,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "4 22 138 30"
+        "bounds": "4 25 138 30"
        }
       }
      ]
@@ -6449,7 +6322,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "name_value_box_132x56.png"
+         "image": "name_value_box_146x56.png"
         }
        },
        "handle remapping": {
@@ -6499,7 +6372,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "4 4 138 18"
+        "bounds": "4 7 138 18"
        }
       },
       {
@@ -6537,7 +6410,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "4 22 138 30"
+        "bounds": "4 25 138 30"
        }
       }
      ]
@@ -6574,7 +6447,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "name_value_box_132x56_disabled.png"
+         "image": "name_value_box_146x56_disabled.png"
         }
        },
        "handle remapping": {
@@ -6624,7 +6497,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "4 4 138 18"
+        "bounds": "4 7 138 18"
        }
       },
       {
@@ -6662,7 +6535,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "4 22 138 30"
+        "bounds": "4 25 138 30"
        }
       }
      ]
@@ -7418,7 +7291,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "name_value_box_132x56.png"
+         "image": "name_value_box_160x56.png"
         }
        },
        "handle remapping": {
@@ -7543,7 +7416,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "name_value_box_132x56_disabled.png"
+         "image": "name_value_box_160x56_disabled.png"
         }
        },
        "handle remapping": {
@@ -7764,7 +7637,7 @@
            "style": "SemiBold",
            "height": 13.0
           },
-          "colour": "ffaab2d8",
+          "colour": "ff829bc4",
           "justification": "left verticallyCentred",
           "case": "Original"
          },
@@ -7810,7 +7683,7 @@
            "style": "SemiBold",
            "height": 13.0
           },
-          "colour": "ffaab2d8",
+          "colour": "ff829bc4",
           "justification": "left verticallyCentred",
           "case": "Original"
          },
@@ -7856,7 +7729,7 @@
            "style": "SemiBold",
            "height": 13.0
           },
-          "colour": "ffaab2d8",
+          "colour": "ff829bc4",
           "justification": "left verticallyCentred",
           "case": "Original"
          },
@@ -7902,7 +7775,7 @@
            "style": "SemiBold",
            "height": 13.0
           },
-          "colour": "ffaab2d8",
+          "colour": "ff829bc4",
           "justification": "left verticallyCentred",
           "case": "Original"
          },
@@ -7948,7 +7821,7 @@
            "style": "SemiBold",
            "height": 13.0
           },
-          "colour": "ffaab2d8",
+          "colour": "ff829bc4",
           "justification": "left verticallyCentred",
           "case": "Original"
          },
@@ -7994,7 +7867,7 @@
            "style": "SemiBold",
            "height": 13.0
           },
-          "colour": "ffaab2d8",
+          "colour": "ff829bc4",
           "justification": "left verticallyCentred",
           "case": "Original"
          },
@@ -8040,7 +7913,7 @@
            "style": "SemiBold",
            "height": 13.0
           },
-          "colour": "ffaab2d8",
+          "colour": "ff829bc4",
           "justification": "left verticallyCentred",
           "case": "Original"
          },
@@ -8086,7 +7959,7 @@
            "style": "SemiBold",
            "height": 13.0
           },
-          "colour": "ffaab2d8",
+          "colour": "ff829bc4",
           "justification": "left verticallyCentred",
           "case": "Original"
          },
@@ -8132,7 +8005,7 @@
            "style": "SemiBold",
            "height": 13.0
           },
-          "colour": "ffaab2d8",
+          "colour": "ff829bc4",
           "justification": "left verticallyCentred",
           "case": "Original"
          },
@@ -8178,7 +8051,7 @@
            "style": "SemiBold",
            "height": 13.0
           },
-          "colour": "ffaab2d8",
+          "colour": "ff829bc4",
           "justification": "left verticallyCentred",
           "case": "Original"
          },
@@ -8224,7 +8097,7 @@
            "style": "SemiBold",
            "height": 13.0
           },
-          "colour": "ffaab2d8",
+          "colour": "ff829bc4",
           "justification": "left verticallyCentred",
           "case": "Original"
          },
@@ -8270,7 +8143,7 @@
            "style": "SemiBold",
            "height": 13.0
           },
-          "colour": "ffaab2d8",
+          "colour": "ff829bc4",
           "justification": "left verticallyCentred",
           "case": "Original"
          },
@@ -8838,7 +8711,7 @@
        "componentData": {
         "version": 1,
         "name": "LFO 1 Native 1-3.14.0",
-        "type": "lfoNativeField14_164x168_0",
+        "type": "lfoNativeField13_164x168_0",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -14233,138 +14106,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "hdr_dd_1085x40.png"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 1085 40"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Title",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 33.5
-          },
-          "colour": "ffeef1ff",
-          "justification": "horizontallyCentred verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Value",
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "12 0 1041 40"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "list open",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "native_button_hit.png",
-         "offImage": "native_button_hit.png",
-         "buttonId": 1,
-         "numButtonsInGroup": 2,
-         "handleName": "ListOpen",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Proportional",
-        "bounds": "0 0 1 1"
-       }
-      }
-     ]
-    }
-   },
-   {
-    "key": "lfoHeaderStyle",
-    "value": {
-     "version": 2,
-     "actions": [
-      {
-       "version": 1,
-       "onAction": "Mouse Down",
-       "handler": "Show Overlay",
-       "handleName": "Data",
-       "additionalData": "nativeListOverlay"
-      },
-      {
-       "version": 1,
-       "onAction": "Enter Pressed",
-       "handler": "Show Overlay",
-       "handleName": "Data",
-       "additionalData": "nativeListOverlay"
-      }
-     ],
-     "backgroundData": {
-      "version": 1,
-      "focussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      },
-      "unfocussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      }
-     },
-     "ignoreMousePresses": false,
-     "disableCoarseDataWheel": false,
-     "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Selector face",
-        "type": "Image",
-        "data": {
-         "version": 2,
-         "imageType": "Regular",
-         "colour": "0",
-         "image": "hdr_dd_1085x40.png"
+         "image": "selector_dropdown_1085x40_40.png"
         }
        },
        "handle remapping": {
@@ -14648,7 +14390,7 @@
        "componentData": {
         "version": 1,
         "name": "Style",
-        "type": "lfoHeaderStyle",
+        "type": "lfoHeaderWave",
         "data": {
          "version": 1,
          "handleName": "Data"

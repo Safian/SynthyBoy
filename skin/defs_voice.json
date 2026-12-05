@@ -67,7 +67,7 @@
            "style": "SemiBold",
            "height": 16.0
           },
-          "colour": "ffaab2d8",
+          "colour": "ff829bc4",
           "justification": "horizontallyCentred verticallyCentred",
           "case": "Original"
          },
@@ -1009,9 +1009,9 @@
            "version": 1,
            "name": "Titillium Web",
            "style": "SemiBold",
-           "height": 18.0
+           "height": 15.0
           },
-          "colour": "ffaab2d8",
+          "colour": "ff829bc4",
           "justification": "left verticallyCentred",
           "case": "Original"
          },
@@ -2695,7 +2695,7 @@
        "componentData": {
         "version": 1,
         "name": "top",
-        "type": "masterNativeBlockKeyline",
+        "type": "nativePanelKeyline",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -2719,7 +2719,7 @@
        "componentData": {
         "version": 1,
         "name": "bottom",
-        "type": "masterNativeBlockKeyline",
+        "type": "nativePanelKeyline",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -2743,7 +2743,7 @@
        "componentData": {
         "version": 1,
         "name": "left",
-        "type": "masterNativeBlockKeyline",
+        "type": "nativePanelKeyline",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -2767,7 +2767,7 @@
        "componentData": {
         "version": 1,
         "name": "right",
-        "type": "masterNativeBlockKeyline",
+        "type": "nativePanelKeyline",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -2853,7 +2853,7 @@
        "componentData": {
         "version": 1,
         "name": "top",
-        "type": "masterNativeBlockKeyline",
+        "type": "nativePanelKeyline",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -2877,7 +2877,7 @@
        "componentData": {
         "version": 1,
         "name": "bottom",
-        "type": "masterNativeBlockKeyline",
+        "type": "nativePanelKeyline",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -2901,7 +2901,7 @@
        "componentData": {
         "version": 1,
         "name": "left",
-        "type": "masterNativeBlockKeyline",
+        "type": "nativePanelKeyline",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -2925,7 +2925,7 @@
        "componentData": {
         "version": 1,
         "name": "right",
-        "type": "masterNativeBlockKeyline",
+        "type": "nativePanelKeyline",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -3011,7 +3011,7 @@
        "componentData": {
         "version": 1,
         "name": "top",
-        "type": "masterNativeBlockKeyline",
+        "type": "nativePanelKeyline",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -3035,7 +3035,7 @@
        "componentData": {
         "version": 1,
         "name": "bottom",
-        "type": "masterNativeBlockKeyline",
+        "type": "nativePanelKeyline",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -3059,7 +3059,7 @@
        "componentData": {
         "version": 1,
         "name": "left",
-        "type": "masterNativeBlockKeyline",
+        "type": "nativePanelKeyline",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -3083,7 +3083,7 @@
        "componentData": {
         "version": 1,
         "name": "right",
-        "type": "masterNativeBlockKeyline",
+        "type": "nativePanelKeyline",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -3169,7 +3169,7 @@
        "componentData": {
         "version": 1,
         "name": "top",
-        "type": "masterNativeBlockKeyline",
+        "type": "nativePanelKeyline",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -3193,7 +3193,7 @@
        "componentData": {
         "version": 1,
         "name": "bottom",
-        "type": "masterNativeBlockKeyline",
+        "type": "nativePanelKeyline",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -3217,7 +3217,7 @@
        "componentData": {
         "version": 1,
         "name": "left",
-        "type": "masterNativeBlockKeyline",
+        "type": "nativePanelKeyline",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -3241,7 +3241,7 @@
        "componentData": {
         "version": 1,
         "name": "right",
-        "type": "masterNativeBlockKeyline",
+        "type": "nativePanelKeyline",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -3296,137 +3296,6 @@
         "whenVisible": "Always",
         "boundsType": "Absolute",
         "bounds": "14 4 348 28"
-       }
-      }
-     ]
-    }
-   },
-   {
-    "key": "voiceHeaderStep",
-    "value": {
-     "version": 2,
-     "actions": [
-      {
-       "version": 1,
-       "onAction": "Mouse Down",
-       "handler": "Show Overlay",
-       "handleName": "Data",
-       "additionalData": "nativeListOverlay"
-      },
-      {
-       "version": 1,
-       "onAction": "Enter Pressed",
-       "handler": "Show Overlay",
-       "handleName": "Data",
-       "additionalData": "nativeListOverlay"
-      }
-     ],
-     "backgroundData": {
-      "version": 1,
-      "focussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      },
-      "unfocussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      }
-     },
-     "ignoreMousePresses": false,
-     "disableCoarseDataWheel": false,
-     "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Selector face",
-        "type": "Image",
-        "data": {
-         "version": 2,
-         "imageType": "Regular",
-         "colour": "0",
-         "image": "hdr_dd_220x40.png"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 220 40"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Title",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 33.5
-          },
-          "colour": "ffeef1ff",
-          "justification": "horizontallyCentred verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Value",
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "12 0 176 40"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "list open",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "native_button_hit.png",
-         "offImage": "native_button_hit.png",
-         "buttonId": 1,
-         "numButtonsInGroup": 2,
-         "handleName": "ListOpen",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 220 40"
        }
       }
      ]
@@ -3537,7 +3406,7 @@
            "style": "SemiBold",
            "height": 12.0
           },
-          "colour": "ff8fa2c0",
+          "colour": "ff829bc4",
           "justification": "left verticallyCentred",
           "case": "Original"
          },
@@ -3703,7 +3572,7 @@
            "style": "SemiBold",
            "height": 12.0
           },
-          "colour": "ff8fa2c0",
+          "colour": "ff829bc4",
           "justification": "left verticallyCentred",
           "case": "Original"
          },
@@ -3833,7 +3702,7 @@
        "componentData": {
         "version": 1,
         "name": "Step Select",
-        "type": "voiceHeaderStep",
+        "type": "oscHeaderKind",
         "data": {
          "version": 1,
          "handleName": "Data"

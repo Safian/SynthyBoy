@@ -10,7 +10,7 @@ Native component using shared family style data.
 import copy
 from pathlib import Path
 
-from components.native.button.button import TRANSPARENT_HIT, gradient_face, write_transparent_hit
+from components.native.button.button import gradient_face
 from components.native.level.level import value_label
 from components.style import (
     dim_artwork,
@@ -560,69 +560,6 @@ def render_filter_route_sample(active=True, value="Filter 1"):
     return face
 
 
-def filter_route_definition(skins_dir, *, active=True):
-    """The 150 x 40 route cell of the Oscillator header (`filterSelectorRoute_150x40` / `NativeInactive filterSelectorRoute_150x40`):
-    dropdown face without a chevron, centred `Value` Label (`Data`), Focus ring and the `list open` Button (`ListOpen`)."""
-    g = _style_size("filter.route")
-    w, h, pad = g["width"], g["height"], g["pad_x"]
-    skins = Path(skins_dir)
-    skins.mkdir(parents=True, exist_ok=True)
-    face_file = "filter_selector_route_150x40.png" if active else "filter_selector_route_150x40_off.png"
-    save_png_filter0(render_filter_route_face(active=active), skins / face_file)
-    if active:
-        write_transparent_hit(skins)
-    font_h = host_font_height(g["font"])
-    text_colour = _style_argb("text.value") if active else _style_argb("inactive.preview.light")
-    items = []
-    if active:
-        items.append(_entry("focus", "Focus", focus_ring_data(), (0, 0, w, h), focus="No"))
-        items[-1]["bounds"].update(showWhenDataModelInvalid="Show", whenVisible="WhenFocussed")
-    face = _entry("Selector face", "Image", {"version": 2, "imageType": "Regular", "colour": _style_native_color("transparent"),
-                                             "image": face_file}, (0, 0, w, h), focus="No")
-    title = _entry("Title", "Label", {
-        "version": 1,
-        "textStyle": {
-            "version": 1,
-            "font": {"version": 1, "name": _style_size("font.family"),
-                     "style": _style_size("font.style.semibold"), "height": font_h},
-            "colour": text_colour,
-            "justification": "horizontallyCentred verticallyCentred",
-            "case": "Original",
-        },
-        "type": "Value",
-        "handleName": "Data",
-    }, (pad, 0, w - 2 * pad, h), focus="No")
-    for item in (face, title):
-        item["bounds"]["showWhenDataModelInvalid"] = "Show"
-    items.extend([face, title])
-    if active:
-        items.append({
-            "version": 2,
-            "componentData": {
-                "version": 1, "name": "list open", "type": "Button",
-                "data": {
-                    "version": 2, "onImage": TRANSPARENT_HIT, "offImage": TRANSPARENT_HIT,
-                    "buttonId": 1, "numButtonsInGroup": 2, "handleName": "ListOpen", "gestureBehaviour": "Instant",
-                },
-            },
-            "handle remapping": {"version": 1, "map": []},
-            "bounds": {"version": 1, "acceptsHWFocus": "Yes", "showWhenDataModelInvalid": "Hide",
-                       "whenVisible": "Always", "boundsType": "Proportional", "bounds": "0 0 1 1"},
-        })
-    return {
-        "version": 2,
-        "actions": [],
-        "backgroundData": {
-            "version": 1,
-            "focussed": {"version": 1, "colour": _style_native_color("transparent"), "image": ""},
-            "unfocussed": {"version": 1, "colour": _style_native_color("transparent"), "image": ""},
-        },
-        "ignoreMousePresses": not active,
-        "disableCoarseDataWheel": not active,
-        "componentsData": items,
-    }
-
-
 def write_filter_catalog_images(directory):
     """Write the filter chain and route catalogue pictures into `directory` (the component's own img/): old pictures first, then the folder, then the new ones."""
     directory = Path(directory)
@@ -703,7 +640,7 @@ def render_selector_face(width, height, *, name=None, value="Sine", ellipsis=Fal
 
 DROPDOWN_PLACEMENTS = ("none", "above")
 DROPDOWN_ALIGNS = ("center", "left")
-# The label above a dropdown has the dial-caption style of the Label component (font, text.caption, upper case).
+# The label above a dropdown has the dial-caption style of the Label component (font, text.muted, upper case).
 DROPDOWN_LABEL_FONT = "pan.sub_dial_definition.style.font.height"
 DROPDOWN_KEYS = {"id", "file", "alt", "caption", "width", "value", "placement", "align"}
 
@@ -737,7 +674,7 @@ def render_dropdown_variant(width, height, value, *, label=None, placement="none
     if placement == "none":
         return box
     from components.native.label.label import render_label
-    text = render_label(label, DROPDOWN_LABEL_FONT, "text.caption", case="Upper Case")
+    text = render_label(label, DROPDOWN_LABEL_FONT, "text.muted", case="Upper Case")
     gap = _style_size("gap.field")
     picture = Image.new("RGBA", (width, text.height + gap + height))
     picture.alpha_composite(text, (0, 0))   # the title is left-aligned with the box's left edge
@@ -786,67 +723,109 @@ def _list_cell_label(name, height, colour, justification, case, kind, rect, text
     return _list_cell_part(name, "Label", data, rect, bounds_type="Absolute")
 
 
-def list_cell_definition(row):
-    """One list cell of `selector.skin_list_cells` (components/sizes.json): the face picture `image` at `face` (`face_name` default "Selector face"), the value `title` (`title_name`
-    default "Title"; height, justification, rect), the `caption` label when the row has one (name, height, colour, case, rect; `caption_kind` Text (default, then `caption_text` is its
-    text) / Name / Value on handle `caption_handle`, default Data) and the button (`button_name` default "list open" on handle `button_handle` default ListOpen; `button_id` of
-    `button_count`; `button` is its rect, null = the whole cell, proportional). `focus` (a rect) puts a focus ring first; `background` (default "0") is the cell's ground colour."""
+def _variant_rect(spec, face, width):
+    """A label rect of a list-cell variant (`selector.skin_list_variants`): x = `inset` (+ the face x when anchored on the face), y = `top` (+ the face y when anchored on the face),
+    width = the cell width minus `narrow` (or the fixed `box_width`), height = `box` (default: the face height)."""
+    face_x, face_y, face_w, face_h = face
+    anchor_x, anchor_y = (face_x, face_y) if spec.get("anchor", "face") == "face" else (0, 0)
+    return f"{anchor_x + spec['inset']} {anchor_y + spec['top']} {spec.get('box_width', face_w - spec['narrow'])} {spec.get('box', face_h)}"
+
+
+def list_cell_picture(variant, width, height):
+    """The face picture of a list cell: (file name by the one naming rule, drawing function) of the variant's `picture` recipe."""
+    kind = _style_size("selector.skin_list_variants")[variant]["picture"]
+    if kind == "face":
+        return f"selector_face_{width}x{height}.png", lambda: render_dropdown_face(width, height, inset=0, radius=_style_size("radius.control"))
+    if kind == "dropdown":
+        return f"selector_dropdown_{width}x{height}_40.png", lambda: render_dropdown_face(width, height, size="selector.dropdown.size.40")
+    if kind == "flat":
+        return f"selector_dropdown_{width}x{height}_flat.png", lambda: render_dropdown_face(width, height, chevron=False)
+    raise ValueError(f"unknown list-cell picture recipe {kind!r}")
+
+
+def list_cell_definition(row, *, skins_dir=None):
+    """One list cell of `selector.skin_list_cells` (components/sizes.json). A row holds only what differs between members: `file`, `variant` (a key of `selector.skin_list_variants`, which
+    owns every look value: picture recipe, face height, title and caption text sizes / colours / case / boxes, label and button names), the `width` of the face, `x` / `y` of the face
+    when it is not the variant's own place, `caption_text` (Text captions), `focus` (a focus ring on the face), `button` = "cell" (the button covers the whole cell) and the host
+    binding ids `button_id` / `button_count`; `inactive` names the disabled twin (derived by `name_value.disabled_cell_definition`, its picture drawn too).
+    The face picture is drawn by the variant's recipe at the face's real size and named by one rule (`list_cell_picture`)."""
+    variant = _style_size("selector.skin_list_variants")[row["variant"]]
+    width, height = row["width"], variant["height"]
+    face = (row.get("x", variant.get("x", 0)), row.get("y", variant.get("y", 0)), width, height)
+    face_rect = " ".join(str(n) for n in face)
+    image, draw = list_cell_picture(row["variant"], width, height)
+    if skins_dir:
+        Path(skins_dir).mkdir(parents=True, exist_ok=True)
+        save_png_filter0(draw(), Path(skins_dir) / image)
+        if row.get("inactive"):
+            save_png_filter0(dim_artwork(draw()), Path(skins_dir) / image.replace(".png", "_disabled.png"))
     overlay = [{"version": 1, "onAction": action, "handler": "Show Overlay", "handleName": "Data", "additionalData": "nativeListOverlay"} for action in ("Mouse Down", "Enter Pressed")]
-    clear = {"version": 1, "colour": row.get("background", "0"), "image": ""}
-    button = {"version": 2, "onImage": "native_button_hit.png", "offImage": "native_button_hit.png", "buttonId": row["button_id"], "numButtonsInGroup": row["button_count"],
-              "handleName": row.get("button_handle", "ListOpen"), "gestureBehaviour": "Instant"}
+    clear = {"version": 1, "colour": variant.get("background", "0"), "image": ""}
     parts = []
     if row.get("focus"):
-        parts.append(_list_cell_part("focus", "Focus", focus_ring_data(), row["focus"], when_visible="WhenFocussed"))
-    parts += [_list_cell_part(row.get("face_name", "Selector face"), "Image", {"version": 2, "imageType": "Regular", "colour": "0", "image": row["image"]}, row["face"]),
-              _list_cell_label(row.get("title_name", "Title"), row["title_height"], "ffeef1ff", row["title_justification"], "Original", "Value", row["title"])]
-    if "caption" in row:
-        parts.append(_list_cell_label(row["caption_name"], row["caption_height"], row["caption_colour"], "left verticallyCentred", row["caption_case"], row.get("caption_kind", "Text"),
-                                      row["caption"], row.get("caption_text"), handle=row.get("caption_handle", "Data")))
-    parts.append(_list_cell_part(row.get("button_name", "list open"), "Button", button, row["button"] or "0 0 1 1", hw_focus="Yes", show="Hide", bounds_type="Absolute" if row["button"] else "Proportional"))
+        parts.append(_list_cell_part("focus", "Focus", focus_ring_data(), face_rect, when_visible="WhenFocussed"))
+    title = variant["title"]
+    parts += [_list_cell_part(variant.get("face_name", "Selector face"), "Image", {"version": 2, "imageType": "Regular", "colour": "0", "image": image}, face_rect),
+              _list_cell_label(title.get("name", "Title"), title["height"], _style_argb("text.value"), title["justification"], "Original", "Value", _variant_rect(title, face, width))]
+    caption = variant.get("caption")
+    if caption:
+        parts.append(_list_cell_label(caption["name"], caption["height"], _style_argb("text.muted"), "left verticallyCentred", caption["case"], caption["kind"],
+                                      _variant_rect(caption, face, width), row.get("caption_text"), handle=caption["handle"]))
+    button = {"version": 2, "onImage": "native_button_hit.png", "offImage": "native_button_hit.png", "buttonId": row["button_id"], "numButtonsInGroup": row["button_count"],
+              "handleName": variant["button"]["handle"], "gestureBehaviour": "Instant"}
+    whole_cell = row.get("button") == "cell"
+    parts.append(_list_cell_part(variant["button"]["name"], "Button", button, "0 0 1 1" if whole_cell else face_rect, hw_focus="Yes", show="Hide", bounds_type="Proportional" if whole_cell else "Absolute"))
     return {"version": 2, "actions": overlay, "backgroundData": {"version": 1, "focussed": dict(clear), "unfocussed": dict(clear)},
-            "ignoreMousePresses": False, "disableCoarseDataWheel": False, "componentsData": parts}
+            "ignoreMousePresses": False, "disableCoarseDataWheel": variant.get("no_wheel", False), "componentsData": parts}
 
 
 def list_cells(skins_dir, file):
-    """The list cells of `selector.skin_list_cells` that live in skin/`file`: {definition key: definition} (the face pictures are the dropdown component's own)."""
-    return {key: list_cell_definition(row) for key, row in _style_size("selector.skin_list_cells").items() if row["file"] == file}
+    """The list cells of `selector.skin_list_cells` that live in skin/`file`, with their disabled twins: {definition key: definition}."""
+    from components.native.name_value.name_value import disabled_cell_definition
+    cells = {}
+    for key, row in _style_size("selector.skin_list_cells").items():
+        if row["file"] == file:
+            cells[key] = list_cell_definition(row, skins_dir=skins_dir)
+            if row.get("inactive"):
+                cells[row["inactive"]] = disabled_cell_definition(cells[key])
+    return cells
 
 
-def number_menu_cell_definition(row):
-    """One LFO number cell of `selector.skin_number_menu_cells` (components/sizes.json): the box picture `name_value_box_132x56.png` stretched over `face`, the value `title` (centred, 14 px),
-    the `caption_text` label in `caption` (centred, 22 px, caption blue); the whole cell opens the number menu (Mouse Down, Enter Pressed)."""
-    from components.native.name_value.name_value import POPUP_NUMBER_MENU
+def number_menu_cell_definition(row, *, skins_dir=None):
+    """One LFO number cell of `selector.skin_number_menu_cells` (components/sizes.json; a row = file, `width` and `height` of the cell, `caption_text`, optional `inactive` = the name of its
+    disabled twin): the number box picture of the face's REAL size (`name_value.write_number_box`) centred in the cell height, the value title above the caption label, both laid out from the
+    face rect. The look (text sizes, label boxes, padding) is the one table `selector.skin_number_menu`; the colours are the tokens `text.value` and `text.muted`.
+    The whole cell opens the number menu (Mouse Down, Enter Pressed)."""
+    from components.native.name_value.name_value import POPUP_NUMBER_MENU, write_number_box
+    look = _style_size("selector.skin_number_menu")
+    width, height, box = row["width"], row["height"], look["box_height"]
+    face_y = (height - box) // 2
+    image = write_number_box(skins_dir, width, box)
+    if row.get("inactive"):
+        write_number_box(skins_dir, width, box, disabled=True)
     clear = {"version": 1, "colour": "0", "image": ""}
     centre = "horizontallyCentred verticallyCentred"
+    pad = look["pad"]
+    title_rect = f"{pad} {face_y + pad} {width - 2 * pad} {look['title_box']}"
+    caption_rect = f"{pad} {face_y + pad + look['title_box']} {width - 2 * pad} {look['caption_box']}"
     actions = [{"version": 1, "onAction": action, "handler": "Show Overlay", "handleName": "Data", "additionalData": POPUP_NUMBER_MENU} for action in ("Mouse Down", "Enter Pressed")]
-    parts = [_list_cell_part("Selector face", "Image", {"version": 2, "imageType": "Regular", "colour": "0", "image": "name_value_box_132x56.png"}, row["face"]),
-             _list_cell_label("Title", 14.0, "ffeef1ff", centre, "Original", "Value", row["title"]),
-             _list_cell_label("Name", 22.0, "ff829bc4", centre, "Original", "Text", row["caption"], row["caption_text"])]
+    parts = [_list_cell_part("Selector face", "Image", {"version": 2, "imageType": "Regular", "colour": "0", "image": image}, f"0 {face_y} {width} {box}"),
+             _list_cell_label("Title", look["title_height"], _style_argb("text.value"), centre, "Original", "Value", title_rect),
+             _list_cell_label("Name", look["caption_height"], _style_argb("text.muted"), centre, "Original", "Text", caption_rect, row["caption_text"])]
     return {"version": 2, "actions": actions, "backgroundData": {"version": 1, "focussed": dict(clear), "unfocussed": dict(clear)},
             "ignoreMousePresses": False, "disableCoarseDataWheel": False, "componentsData": parts}
 
 
 def number_menu_cells(skins_dir, file):
-    """The LFO number cells of `selector.skin_number_menu_cells` that live in skin/`file`: {definition key: definition}."""
-    return {key: number_menu_cell_definition(row) for key, row in _style_size("selector.skin_number_menu_cells").items() if row["file"] == file}
-
-
-def read_only_cell_definition(row):
-    """One disabled cell of `selector.skin_read_only_cells` (components/sizes.json): no action, no touch, no data wheel; the `face` picture (name, image, rect), then the `labels`
-    (name, height, colour, justification, case, kind Value / Name / Text on `handle`, rect, and `text` for a Text label), all on the `background` colour (default "0")."""
-    clear = {"version": 1, "colour": row.get("background", "0"), "image": ""}
-    face = row["face"]
-    parts = [_list_cell_part(face["name"], "Image", {"version": 2, "imageType": "Regular", "colour": "0", "image": face["image"]}, face["rect"])]
-    parts += [_list_cell_label(label["name"], label["height"], label["colour"], label["justification"], label["case"], label["kind"], label["rect"], label.get("text"), handle=label["handle"])
-              for label in row["labels"]]
-    return {"version": 2, "actions": [], "backgroundData": {"version": 1, "focussed": dict(clear), "unfocussed": dict(clear)},
-            "ignoreMousePresses": True, "disableCoarseDataWheel": True, "componentsData": parts}
-
-
-def read_only_cells(skins_dir, file):
-    """The disabled cells of `selector.skin_read_only_cells` that live in skin/`file`: {definition key: definition} (their pictures are the cells' own)."""
-    return {key: read_only_cell_definition(row) for key, row in _style_size("selector.skin_read_only_cells").items() if row["file"] == file}
+    """The LFO number cells of `selector.skin_number_menu_cells` that live in skin/`file`, with their disabled twins (derived by `name_value.disabled_cell_definition`): {definition key: definition}."""
+    from components.native.name_value.name_value import disabled_cell_definition
+    cells = {}
+    for key, row in _style_size("selector.skin_number_menu_cells").items():
+        if row["file"] == file:
+            cells[key] = number_menu_cell_definition(row, skins_dir=skins_dir)
+            if row.get("inactive"):
+                cells[row["inactive"]] = disabled_cell_definition(cells[key])
+    return cells
 
 
 def build_skin_definitions_lfo(skins_dir):

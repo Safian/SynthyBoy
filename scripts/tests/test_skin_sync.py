@@ -315,5 +315,86 @@ class TestSkinSync(unittest.TestCase):
             self.assertIn(name, result.stdout)
 
 
+# The guard against drift between cells that should be equal (owner, 2026-12-05): a row of a `*.skin_*` table of components/sizes.json holds ONLY what truly differs between members
+# (definition name, size, title text, handle / alias names and binding ids, the skin file, a structural variant name or placement). Every look value (colours, text sizes, case, picture names,
+# label boxes) comes from the builder, read from the tokens; a look that differs by design is a NAMED VARIANT in a `*_variants` table. The allowed row keys are listed here once per table.
+ALLOWED_ROW_KEYS = {
+    "selector.skin_list_cells": {"file", "variant", "width", "x", "y", "caption_text", "focus", "button", "button_id", "button_count", "inactive"},
+    "selector.skin_number_menu_cells": {"file", "width", "height", "caption_text", "inactive"},
+    "name_value.skin_number_cells": {"file", "variant", "width", "height", "y", "box_width", "box_height", "inactive"},
+    "mod_row.skin_cells": {"file", "kind", "width"},
+    "panel.skin_block_cards": {"file", "size", "title"},
+    "active_text.skin_cells": {"file", "size"},
+    "level.skin_labelled_dials": {"file", "polarity", "knob", "name", "value", "inactive"},   # the three rects are the layout of the cell
+    "level.skin_card_dials": {"file", "polarity", "knob", "name", "value"},
+    "level.skin_state_pairs": {"file", "active", "active_focus", "coarse", "gate", "inactive", "name"},   # which twin is which, and its gate: structure
+    "level.skin_pair_panels": {"file", "size", "cells", "second_off"},
+    "level.skin_position_panels": {"file", "size", "polarity", "knob", "value", "disabled"},
+    "level.skin_stacked_dials": {"file", "size", "polarity"},
+    "button.skin_action_cells": {"file", "size", "name", "handle", "focus", "show", "no_wheel", "button_id", "button_count"},
+    "panel.skin_flat_shapes": {"file"},
+    "panel.skin_picture_frames": {"file"},
+    "name_value.skin_header_number_cells": {"file"},
+}
+# Look keys that rows still hold and the conversion that removes them (TODO.md): shrink this table, never grow it.
+PENDING_LOOK_KEYS = {
+    "level.skin_labelled_dials": {"justification"},
+    "level.skin_stacked_dials": {"caption_height"},
+    "button.skin_action_cells": {"on", "off", "read_only"},
+    "panel.skin_flat_shapes": {"colour"},
+    "panel.skin_picture_frames": {"image"},
+    "name_value.skin_header_number_cells": {"image", "face", "value", "value_height", "name", "name_height", "name_justification", "name_type"},
+}
+# Tables that are not row tables of cells: one look record each (named variants, one-off geometry).
+LOOK_TABLES = {"selector.skin_list_variants", "name_value.skin_number_variants", "selector.skin_number_menu", "level.skin_strips", "level.skin_cells"}
+
+
+class TestSkinTableGuard(unittest.TestCase):
+    def test_skin_table_rows_hold_only_what_differs(self):
+        import json
+        sizes = json.loads((REPO_ROOT / "components/sizes.json").read_text(encoding="utf-8"))["sizes"]
+        tables = {name: table for name, table in sizes.items() if ".skin_" in name and isinstance(table, dict) and name not in LOOK_TABLES and not name.endswith("_variants")}
+        for name, table in tables.items():
+            if not all(isinstance(row, dict) for row in table.values()):
+                continue   # a plain value table (a width, a diameter), not a table of rows
+            self.assertIn(name, ALLOWED_ROW_KEYS, f"{name}: a new skin table must list its allowed row keys in ALLOWED_ROW_KEYS")
+            allowed = ALLOWED_ROW_KEYS[name] | PENDING_LOOK_KEYS.get(name, set())
+            for key, row in table.items():
+                self.assertEqual(set(row) - allowed, set(), f"{name}.{key}: row holds look data; it belongs in the builder or a named variant")
+
+    def test_generated_colours_are_token_values(self):
+        import json
+        run("--skin-dir", str(REPO_ROOT / "skin"))   # makes sure the generator output exists
+        module = _SYNC["module"]
+        registry = json.loads(module.REGISTRY.read_text(encoding="utf-8"))
+        tokens = json.loads((REPO_ROOT / "components/colors.json").read_text(encoding="utf-8"))["colors"]
+        allowed = {"ff" + value[1:].lower() for value in tokens.values() if isinstance(value, str) and value.startswith("#") and len(value) == 7}
+        alphas = {format(value, "02x") for value in json.loads((REPO_ROOT / "components/colors.json").read_text(encoding="utf-8"))["opacity"].values()}
+        allowed |= {alpha + value[1:].lower() for value in tokens.values() if isinstance(value, str) and value.startswith("#") and len(value) == 7 for alpha in alphas}
+        allowed |= {"0", "00000000"}
+
+        def literals(node, found):
+            if isinstance(node, tuple):   # an `Obj` is a list of (key, value) pairs
+                if node[0] == "colour" and isinstance(node[1], str):
+                    found.add(node[1])
+                else:
+                    literals(node[1], found)
+            elif isinstance(node, list):
+                for value in node:
+                    literals(value, found)
+            return found
+
+        stray = {}
+        for entry, _, built, _ in module.generated(registry, _SYNC["tmp"].name):
+            for key, definition in built.items():
+                bad = {value for value in literals(definition, set()) if value not in allowed}
+                if bad:
+                    stray[key] = sorted(bad)
+        self.assertEqual(stray, PENDING_COLOUR_LITERALS, "a generated definition holds a colour that is no token value")
+
+
+PENDING_COLOUR_LITERALS = {}
+
+
 if __name__ == "__main__":
     unittest.main()

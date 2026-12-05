@@ -69,7 +69,6 @@
     "active_text.off": "#aab2d8",
     "active_text.disabled": "#565d78",
     "mod_row.surface": "#121930",
-    "mod_row.track": "#1c2350",
     "mod_row.amount_fill": "#2ee6f0",
     "mod_row.amount_thumb": "#eef1ff",
     "fader.thumb.fill": "#c2d1e8",
@@ -220,7 +219,8 @@
     "focus": 25,
     "halo": 90,
     "muted": 200,
-    "veil": 184
+    "veil": 184,
+    "scrim": 192
   },
   "native": {
     "transparent": "0"
