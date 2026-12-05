@@ -2199,15 +2199,7 @@
     "key": "playOscPan56",
     "value": {
      "version": 2,
-     "actions": [
-      {
-       "version": 1,
-       "onAction": "Mouse Down",
-       "handler": "Q-Link",
-       "handleName": "Data",
-       "additionalData": ""
-      }
-     ],
+     "actions": [],
      "backgroundData": {
       "version": 1,
       "focussed": {

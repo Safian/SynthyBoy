@@ -852,7 +852,6 @@ def _skin_dials(skins_dir, family):
         out["playOscPan56"] = _dial_cell("playOscPan56", "BiPolar", skins_dir=skins_dir)
         for key in ("playOscLevel56", "playOscPan56", "playOscFilterDial56"):
             out["NativeInactive " + key] = inactive_dial_definition(out[key])
-        out["playOscPan56"]["actions"] = [{"version": 1, "onAction": "Mouse Down", "handler": "Q-Link", "handleName": "Data", "additionalData": ""}]   # only the live Pan cell has it (not Level, Filter, nor the Pan twin)
         smooth = dict(rects=PLAY_SMOOTH_RECTS, on_image="on_off_smooth_110x22_on.png", off_image="on_off_smooth_110x22_off.png",
                       handle_name="Active", value_height=_style_size("smooth.play.value.font"),
                       value_style=_style_size("font.style.semibold"), skins_dir=skins_dir)
