@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 Safian Szabolcs
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Open a SynthyBoy screen on the MPC Key 61 without blind taps (project skill mpc-open-screen).
 
   mpc-screen.py open <screen>     open the screen: a view id (osca, filter2, voice) or a tab name ("Osc A", "Filter 2", "Voice");
                                   it opens the test project first if the device shows the project selector
   mpc-screen.py open              only open the test project and wait for the plugin
   mpc-screen.py open <screen> --photo OUT
-                                  open the screen and then take the picture: OUT.png is what the owner sees (the host picture with the
+                                  open the screen and then take the picture: OUT.png is what the user sees (the host picture with the
                                   plugin's overlay plane composed over it), OUT-host.png the host alone
   mpc-screen.py photo OUT         only the picture of what is on screen now
   mpc-screen.py status            what is on screen: the plugin screen, the project selector, or unknown
@@ -25,18 +27,15 @@ Every step is checked: the plugin's own status file (/tmp/synthyboy-overlay-stat
 and the project selector is recognised from a screenshot (compared with select-project-ref.png next to this file). If the device
 shows neither (a host dialog, another mode), the tool stops, saves a screenshot and taps nothing.
 
-The table below is the tab list of skin/TUI.json (tabName, fnKeyIndex, fnKeySubIndex); update it in the same change whenever tabs are
-added, removed or renamed:
-  python3 - <<'PY'
-  import re; s=open('skin/TUI.json',encoding='utf-8').read(); i=s.index('"tabs"')
-  print(re.findall(r'"tabName": "([^"]*)"[\\s\\S]{0,400}?"fnKeyIndex": (\\d+)[\\s\\S]{0,200}?"fnKeySubIndex": (\\d+)', s[i:]))
-  PY
+The TABS table below is a copy of the tab list of skin/TUI.json (tabName, fnKeyIndex, fnKeySubIndex); update it in the same change whenever tabs are
+added, removed or renamed (`mpc-screen.py list` prints it).
 Footer (y 770): six cells at x 107, 319, 532, 745, 958, 1172. Which cell holds which function key differs by device and page
 (Key 61: keys 1..5 and ">", then "<" and keys 6..10; XL: a window of four keys between "<" and ">"), so the tool reads the footer from
 the screen before every tap (the red bar marks the shown screen's key, grey bars the other keys, the arrow buttons are grey boxes).
 Pressing the key of the shown screen again steps to its next sub-tab.
 A status file older than 10 s is what a previous run of the app left behind and is not taken as a shown screen.
-The overlay plane grabber binary (pgrab-arm32) lives outside the repository in MPC_TOOLS (default: .hw-local/mpc-tools next to the checkout).
+The device tools (pgrab, drmgrab, mtouch, xtouch: sources and build in tools/mpc-device/) are expected in the folder MPC_TOOLS names
+(default: .hw-local/mpc-tools next to the checkout); tools/mpc-device/build.sh builds them there.
 """
 import os
 import subprocess
@@ -48,7 +47,7 @@ SHOT_DIR = os.environ.get("MPC_SHOT_DIR", os.environ.get("TMPDIR", "/tmp"))
 STATUS = "/tmp/synthyboy-overlay-status.txt"
 BODY_Y = (110, 735)       # the page body of the 1280x800 picture: `tap` never touches the host header above or the footer below
 STATUS_MAX_AGE_S = 10    # the plugin rewrites its status file about once a second while it runs; the file outlives an app restart
-TOOLS = os.environ.get("MPC_TOOLS") or os.path.normpath(os.path.join(HERE, "..", "..", "..", "..", ".hw-local", "mpc-tools"))   # holds the plane grabber binaries
+TOOLS = os.environ.get("MPC_TOOLS") or os.path.normpath(os.path.join(HERE, "..", "..", "..", "..", ".hw-local", "mpc-tools"))   # holds the device tools built by tools/mpc-device/build.sh
 
 # Device profiles: host, verification status, rotation, footer geometry, reference image
 PROFILES = {
@@ -166,7 +165,7 @@ class Device:
         return path
 
     def photo(self, outbase):
-        """Writes <outbase>.png (the host picture with the plugin's overlay plane composed over it: what the owner sees) and
+        """Writes <outbase>.png (the host picture with the plugin's overlay plane composed over it: what the user sees) and
         <outbase>-host.png (the host alone). Returns (path of the composed picture, a note). When the overlay plane cannot be grabbed
         (no plugin screen, the app just restarted, no grabber for this device) the composed picture is the host alone and the note says so."""
         outbase = outbase[:-4] if outbase.lower().endswith(".png") else outbase
@@ -414,7 +413,7 @@ def navigate(dev, target, sleep=time.sleep):
 
 
 def open_editor_from_host(dev, sleep):
-    """From the host's main screen to the plugin's editor, the way the owner does it: the second icon from the bottom of the
+    """From the host's main screen to the plugin's editor, the way a user does it: the second icon from the bottom of the
     left menu opens the INSTRUMENTS screen (the plugin switcher), EDIT INSTRUMENT at its bottom right opens the editor of the plugin of the
     track. Each screen is recognised from the picture before the next tap; on any other screen nothing is tapped. Returns the plugin's view."""
     profile = dev.profile

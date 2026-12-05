@@ -16,7 +16,7 @@ Read this whole file; it is self-contained. Do the job the user asked for with t
 
 ## Rules
 1. Never promote into the factory pack unless the user named the candidates (names like `ana-1-018`). Showing, scoring and previewing is always fine.
-2. Generated material stays OUTSIDE the repository (default `.hw-local/wavetable-lab/<date>-<seed>/`) until promoted. The script refuses a run folder inside the repository.
+2. Generated material stays OUTSIDE the repository (default: `$SYNTHYBOY_WAVETABLE_LAB`, else `.hw-local/wavetable-lab/` in the folder that holds the checkout) until promoted. The script refuses a run folder inside the repository.
 3. No network, no model calls from the script. A model only writes recipe text; `propose` validates it.
 4. Deterministic: every random choice comes from `--seed` or the recipe's `seed`. Report the seed.
 5. CC0 only. Never copy, imitate or name a commercial synthesizer's tables or presets. Invent names that describe the sound or the scan.
@@ -101,4 +101,4 @@ Cross fade example: `{"type":"mix","inputs":[<A>,<B>],"params":{"g1":{"law":"lin
 1. Say what you ran (commands, seed, folder) and the counts (generated, rejected by reason, kept per category). Quote the score line per category.
 2. Give the absolute path of `DIR/index.html` and ask the user to open it, tick favourites and tell you the names.
 3. Give a shortlist (about 3 per category) with one reason each from the measures (movement, largest step, level spread, distance to the pack) and the recipe description. Say plainly that nothing was heard.
-4. After a promotion: say which recipe files and regenerated files changed, and that the integration session must regenerate preset-pack hashes only if factory file names changed (new tables change none).
+4. After a promotion: say which recipe files and regenerated files changed. Preset-pack hashes need regenerating only if factory file names changed (new tables change none).

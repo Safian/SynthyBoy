@@ -1,11 +1,13 @@
 ---
 name: mpc-screen-photo
-description: SynthyBoy képernyőfotó készítése vagy frissítése az aktuális Akai MPC hardverről. Használd fotó- és screenshotkéréskor, illetve amikor egy felület módosítása után frissíted a képernyőképét.
+description: Take or refresh the current SynthyBoy screen picture from a real Akai MPC (docs/screens). Use for photo and screenshot requests and after a screen change, to refresh its current image.
 ---
 
-# Aktuális MPC-képernyőfotó
+# Current MPC screen picture
 
-1. A célgépen nyisd meg a kért nézetet. A Key 61-en ezt a `mpc-open-screen` skill eszközével tedd (`python3 .agents/skills/mpc-open-screen/mpc-screen.py open "<fül neve>"`): az megnyitja a projektet, elmegy a lapra, és a plugin állapotfájljából ellenőrzi, hogy tényleg az látszik; koordinátát ne találj ki, és ellenőrizetlen képernyőre ne küldj érintést. A felvételt ugyanez az eszköz készíti: `... open "<fül neve>" --photo <ideiglenes útvonal>` (a host képe a plugin rajzolt rétegével együtt, ahogy az owner látja); más fotószkript nincs. Javítás utáni fotónál ellenőrizd, hogy a javított csomag fut. Várd meg a nézetváltást, és a készülék teljes kijelzőjét rögzítsd a natív vezérlőkkel és a látható overlayjel együtt.
-2. Nézd meg a felvételt. A kért nézetet és annak tényleges állapotát kell mutatnia, az esetleges megjelenítési hibával együtt. Sikertelen rögzítéskor őrizd meg a jelenlegi JPG-t.
-3. A képernyő nevét a `scripts/screen-catalog.json` fájlból vedd. A projekt gyökeréből a `scripts.screen_images` modul `save_screen(image, screen_path(name))` hívásával írd felül a `docs/screens/<name>.jpg` fájlt. Ez az aktuális fotó egyetlen mentési helye. A rögzítés köztes képkockáit memóriában kezeld. A `_old.jpg` rögzített történeti referencia.
-4. Frissítsd az érintett katalógustétel forrásmegjelölését a tényleges készülék és azonosított build alapján, majd szerkeszd közvetlenül a `docs/ui-components/native-katalogus.html` oldalt (nincs generátor). A válaszban közvetlenül az elmentett JPG-t mutasd.
+Prerequisites: those of the `mpc-open-screen` skill (device access, device tools, test project).
+
+1. Open the requested screen on the target device with `mpc-open-screen` (`python3 .agents/skills/mpc-open-screen/mpc-screen.py [--device xl] open "<tab name>" --photo <temporary path>`). It confirms the screen from the plugin status file and photographs the full display: the host picture with the visible plugin overlay and the native controls. No other capture script exists. After a fix, check that the fixed package is the one running; wait for the screen change to finish.
+2. Look at the picture. It must show the requested screen in its actual state, including any display fault. When a capture fails keep the current JPG.
+3. Take the screen name from `scripts/screen-catalog.json`. From the repository root call `save_screen(image, screen_path(name))` of `scripts/screen_images.py` to overwrite `docs/screens/<name>.jpg`, the one place of the current picture. Keep intermediate frames in memory. `<name>_old.jpg` files are fixed historical references.
+4. Update the source note of the catalogue entry (the device and the identified build) in `scripts/screen-catalog.json`, then edit `docs/ui-components/native-katalogus.html` directly (no generator). Show the saved JPG in the reply.
