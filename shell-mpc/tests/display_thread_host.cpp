@@ -73,6 +73,66 @@ int main()
         t.join();
         check (Clock::now() - before < ms (500), "stop is answered within a period");
     }
+    // ---- a publish wakes the thread: the tick follows within a few milliseconds; with no publish the tick comes at the idle period and not oftener
+    {
+        using ms = std::chrono::milliseconds;
+        mpckit::WakeSignal signal;
+        mpckit::DisplayThread dt (&fails, "test-display", &signal);
+        std::atomic<bool> stop { false };
+        std::atomic<int> ticks { 0 };
+        std::atomic<long long> lastTickNs { 0 };
+        dt.add ("count", [&] { lastTickNs = std::chrono::duration_cast<std::chrono::nanoseconds> (Clock::now().time_since_epoch()).count(); ++ticks; });
+        std::thread t ([&] { dt.run ([&] { return stop.load(); }, [] { return true; }); });
+        std::this_thread::sleep_for (ms (50));   // let the first idle tick pass (the grid starts one period after run ())
+        // bound: kMinTickGap (4 ms) plus the scheduling of a loaded Mac / CI machine; the old grid waited up to 100 ms
+        const auto wakeBound = ms (25);
+        std::vector<long long> latencies;
+        for (int i = 0; i < 10; ++i)
+        {
+            std::this_thread::sleep_for (ms (13));
+            const int before = ticks.load();
+            const auto start = Clock::now();
+            dt.wake();   // from this thread, like a host or audio publish
+            while (ticks.load() == before && Clock::now() - start < ms (200))
+                std::this_thread::sleep_for (std::chrono::microseconds (200));
+            latencies.push_back (std::chrono::duration_cast<std::chrono::microseconds> (Clock::now() - start).count());
+        }
+        long long worst = 0;
+        for (long long l : latencies) worst = l > worst ? l : worst;
+        std::printf ("wake latency worst of 10: %lld us\n", worst);
+        check (worst < std::chrono::duration_cast<std::chrono::microseconds> (wakeBound).count(), "after a publish the tick runs within 25 ms (kMinTickGap 4 ms + scheduling), not up to the 100 ms period");
+
+        // a burst of publishes: ticks are spaced at least kMinTickGap, so the rate is bounded
+        const int burstBefore = ticks.load();
+        const auto burstStart = Clock::now();
+        while (Clock::now() - burstStart < ms (100))
+            dt.wake();
+        const int burstTicks = ticks.load() - burstBefore;
+        std::printf ("burst ticks in 100 ms: %d\n", burstTicks);
+        check (burstTicks <= 100 / 4 + 2 && burstTicks >= 5, "a continuous burst of publishes ticks at most once per kMinTickGap");
+
+        // no publish: the idle period, nothing oftener
+        std::this_thread::sleep_for (ms (30));   // the last woken tick is over
+        const int idleBefore = ticks.load();
+        std::this_thread::sleep_for (ms (550));
+        const int idleTicks = ticks.load() - idleBefore;
+        check (idleTicks >= 4 && idleTicks <= 6, "with no publish about one tick every 100 ms (5 or 6 in 550 ms), not more often");
+
+        stop = true;
+        dt.wake();
+        t.join();
+
+        // a wake from inside a tick does not make the thread tick back to back
+        mpckit::DisplayThread self (&fails, "test-display");
+        std::atomic<bool> stop2 { false };
+        std::atomic<int> selfTicks { 0 };
+        self.add ("self wake", [&] { ++selfTicks; self.wake(); });
+        std::thread t2 ([&] { self.run ([&] { return stop2.load(); }, [] { return true; }); });
+        std::this_thread::sleep_for (ms (350));
+        stop2 = true;
+        t2.join();
+        check (selfTicks.load() <= 4, "a wake made inside a tick is ignored: the idle period holds");
+    }
     // ---- the status file got the reports
     {
         FILE* f = std::fopen (path.c_str(), "rb");

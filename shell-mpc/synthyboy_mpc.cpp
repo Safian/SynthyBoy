@@ -378,7 +378,7 @@ struct PluginInstance
         void setNativeMixerActive (bool active) noexcept override
         {
             if (inst.nativeMixerActive.exchange (active, std::memory_order_relaxed) != active)
-                inst.overlayReportDue.store (true, std::memory_order_release);
+                inst.markOverlayReportDue();
         }
         void setNativeMixerStripVisuals (int strip, int soloVisual, int muteVisual) noexcept override
         {
@@ -968,7 +968,7 @@ struct PluginInstance
         void setUiFullOpen (bool open) noexcept override
         {
             if (inst.uiFullOpen.exchange (open, std::memory_order_relaxed) != open)
-                inst.overlayReportDue.store (true, std::memory_order_release);   // the display thread reports the frame at once
+                inst.markOverlayReportDue();   // the display thread reports the frame at once
         }
         std::shared_ptr<const synthyboy::StateContent> content() const override { const auto p = std::atomic_load (&inst.overlayContent); return p ? p->state : nullptr; }
         synthyboy_mpc::overlay::OscContentSnapshot oscContent() const override
@@ -1036,7 +1036,7 @@ struct PluginInstance
         double sampleRate() const noexcept override { return inst.overlayRate.load (std::memory_order_relaxed); }
         void requestOverlayReport() noexcept override
         {
-            inst.overlayReportDue.store (true, std::memory_order_release);
+            inst.markOverlayReportDue();
         }
         PluginInstance& inst;
     };
@@ -1724,6 +1724,7 @@ struct PluginInstance
             return;
         const uint64_t mask = uint64_t { 1 } << (tableIndex & 63);
         uiBeginDirty[tableIndex >> 6].fetch_or (mask, std::memory_order_release);
+        displayWake.wake();
         uiEditing[tableIndex >> 6].fetch_or (mask, std::memory_order_release);
     }
     void uiEndEdit (int tableIndex) noexcept
@@ -1732,6 +1733,7 @@ struct PluginInstance
             return;
         const uint64_t mask = uint64_t { 1 } << (tableIndex & 63);
         uiEndDirty[tableIndex >> 6].fetch_or (mask, std::memory_order_release);
+        displayWake.wake();
         uiEditing[tableIndex >> 6].fetch_and (~mask, std::memory_order_release);
     }
     void uiWrite (int tableIndex, float normalised) noexcept
@@ -1740,6 +1742,7 @@ struct PluginInstance
             return;
         writeRealParam (this, static_cast<size_t> (tableIndex), normalised);
         uiDirty[tableIndex >> 6].fetch_or (uint64_t { 1 } << (tableIndex & 63), std::memory_order_release);
+        displayWake.wake();
     }
     void uiPoll (AEffect* e)
     {
@@ -3589,6 +3592,14 @@ struct PluginInstance
     std::atomic<float> overlayValue { synthyboy_mpc::overlay::instanceParamValue (-1) };   // what getParameter says: the frame of the slot
     std::atomic<bool> uiFullOpen { false };                    // a overlay full screen page is open for this instance: the frame the skin hides the host widgets of the Play page at
     std::atomic<bool> overlayReportDue { false };              // set by any thread; the display thread makes the host call
+    /** The display thread's wake-up (kit/display_thread.h): a publish from any thread, the audio thread included (one atomic exchange and at most one write () to a pipe), makes the next tick run within kMinTickGap
+        instead of at the end of the 100 ms idle period. The thread of liveLoop uses it as its signal. */
+    mpckit::WakeSignal displayWake;
+    void markOverlayReportDue() noexcept
+    {
+        overlayReportDue.store (true, std::memory_order_release);
+        displayWake.wake();
+    }
 
     /** The value for the real slot. Display thread and startOverlay. */
     float overlayWantedValue()
@@ -3634,7 +3645,7 @@ struct PluginInstance
         const int slot = synthyboy_mpc::overlay::Service::instance().attach (&overlayView, &mpckit::synthyboy_adapter::PageSet::get(), &pageFactory);   // the slot stays this instance's until effClose; -1: more than 16 instances
         overlaySlot.store (slot, std::memory_order_relaxed);
         overlayValue.store (synthyboy_mpc::overlay::instanceParamValue (slot), std::memory_order_relaxed);
-        overlayReportDue.store (true, std::memory_order_release);   // the first report: the display thread makes it
+        markOverlayReportDue();   // the first report: the display thread makes it
         overlayAttached = true;
     }
     /** Set when the overlay thread did not let go of this instance's view in time (Service::detach): the instance must then never be freed. */
@@ -3677,7 +3688,7 @@ struct PluginInstance
         thread (normal policy, nice 0, all CPUs: not lower than normal, this thread holds host locks while it is inside audioMasterAutomate, and a starved holder would make the host's own threads wait for it). */
     void liveLoop (AEffect* e)
     {
-        mpckit::DisplayThread display (this, "sb-display");
+        mpckit::DisplayThread display (this, "sb-display", &displayWake);
 #if defined(__linux__)
         unsigned cpuPlanSeen = 0;   // applied on the passes of run () only: run () resets the affinity first (useNormalScheduling), so a call here would mark the plan seen and be undone
         display.addUnguarded ([&] { synthyboy_mpc::overlay::Service::applyCpusToThisThread (cpuPlanSeen); });
@@ -4254,6 +4265,9 @@ static VstIntPtr pluginDispatcher(AEffect* e, VstInt32 opcode, VstInt32 index,
     }
     try { result = dispatch(e, opcode, index, value, ptr, opt); }
     catch (...) { result = 0; }
+    if (opcode == effSetProgram || opcode == effSetChunk || opcode == effSetProgramName)
+        if (PluginInstance* inst = getInstance (e))
+            inst->displayWake.wake();   // a program or state change: the display thread reports what it makes due (names, selectors, the epoch) at once
     if (slot >= 0)
     {
         const auto ns = synthyboy_mpc::StartupTimes::nowNs() - t0;
@@ -6736,6 +6750,7 @@ static void setInternalParameter(AEffect* e, VstInt32 index, float parameter)
     PluginInstance* inst = getInstance(e);
     if (!inst || index < 0)
         return;
+    inst->displayWake.wake();   // what the host writes (a page's handle, a Q proxy, a selector) is reported back by the display thread: at once, not at the end of its idle period
 
     // The Mixer Mute / Solo handles in the restore window behave like the engine parameters: a write that equals the engine's bit is the host's echo of the saved value (ignored), a
     // different value is the user's own tap: it is applied below and ends the window.
