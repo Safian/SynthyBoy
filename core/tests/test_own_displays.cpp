@@ -425,7 +425,7 @@ TEST (own_osc_cycle_is_the_wavetable_cycle_and_follows_frame_and_warp)
     ParamValues sample = oscPatch (basic, 0.0f);
     setv (sample, "osc1.type", 1.0f);
     const auto sy = cycleOf (oc, sample, {}, &kind);
-    CHECK (kind == OscCycle::Kind::other);
+    CHECK (kind == OscCycle::Kind::noSample);
     CHECK (peak (sy) == 0.0f);
     OscCycle::Request badOsc;
     badOsc.osc = 7;
