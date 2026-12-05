@@ -7,11 +7,7 @@ add_executable(synthyboy_paramdump paramdump.cpp)
 target_link_libraries(synthyboy_paramdump PRIVATE synthyboy_core)
 target_include_directories(synthyboy_paramdump PRIVATE "${PROJECT_SOURCE_DIR}/core/src") # number.h: the exact float formatting
 set_target_properties(synthyboy_paramdump PROPERTIES CXX_EXTENSIONS OFF)
-if(MSVC)
-    target_compile_options(synthyboy_paramdump PRIVATE /W4)
-else()
-    target_compile_options(synthyboy_paramdump PRIVATE -Wall -Wextra -Wpedantic)
-endif()
+target_compile_options(synthyboy_paramdump PRIVATE -Wall -Wextra -Wpedantic)
 
 # A smoke test: the dump runs and starts like the document the documentation expects.
 add_test(NAME synthyboy_paramdump COMMAND synthyboy_paramdump)

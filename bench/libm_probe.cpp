@@ -15,12 +15,6 @@
 #include <math.h>
 #include <vector>
 
-#ifdef _WIN32
- #ifndef NOMINMAX
-  #define NOMINMAX
- #endif
- #include <windows.h>
-#endif
 
 #ifndef SB_LIBM_PROBE_LINK
  #define SB_LIBM_PROBE_LINK "unknown"
@@ -73,15 +67,9 @@ double measureNs (int n, Body&& body)
 
 double clockGettimeNs()
 {
-#ifdef _WIN32
-    LARGE_INTEGER c;
-    QueryPerformanceCounter (&c);
-    return static_cast<double> (c.QuadPart);
-#else
     timespec ts;
     clock_gettime (CLOCK_MONOTONIC, &ts);
     return static_cast<double> (ts.tv_sec) * 1.0e9 + static_cast<double> (ts.tv_nsec);
-#endif
 }
 
 void report (const char* name, double ns, bool& ok)

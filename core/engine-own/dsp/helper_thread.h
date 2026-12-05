@@ -23,11 +23,6 @@
  #include <cerrno>
 #elif defined(__APPLE__)
  #include <dispatch/dispatch.h>
-#elif defined(_WIN32)
- #ifndef NOMINMAX
-  #define NOMINMAX
- #endif
- #include <windows.h>
 #else
  #error "WakeSignal needs a non-blocking OS wake (futex, dispatch semaphore or Win32 semaphore) on this platform"
 #endif

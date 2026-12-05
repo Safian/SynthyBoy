@@ -16,13 +16,9 @@ target_include_directories(synthyboy_fx_extra_b
 target_compile_features(synthyboy_fx_extra_b PUBLIC cxx_std_17)
 set_target_properties(synthyboy_fx_extra_b PROPERTIES POSITION_INDEPENDENT_CODE ON CXX_EXTENSIONS OFF)
 
-if(MSVC)
-    target_compile_options(synthyboy_fx_extra_b PRIVATE /W4)
-else()
-    target_compile_options(synthyboy_fx_extra_b PRIVATE -Wall -Wextra -Wpedantic -ffp-contract=off
-        $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions>
-        $<$<COMPILE_LANGUAGE:CXX>:-fno-rtti>)
-endif()
+target_compile_options(synthyboy_fx_extra_b PRIVATE -Wall -Wextra -Wpedantic -ffp-contract=off
+    $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions>
+    $<$<COMPILE_LANGUAGE:CXX>:-fno-rtti>)
 
 if(SYNTHYBOY_BUILD_TESTS)
     add_subdirectory(tests)

@@ -23,10 +23,6 @@ if(SYNTHYBOY_BUILD_TESTS)
         "${CMAKE_CURRENT_SOURCE_DIR}/src"
     )
     set_target_properties(synthyboy_test_formula PROPERTIES CXX_EXTENSIONS OFF)
-    if(MSVC)
-        target_compile_options(synthyboy_test_formula PRIVATE /W4)
-    else()
-        target_compile_options(synthyboy_test_formula PRIVATE -Wall -Wextra -Wpedantic)
-    endif()
+    target_compile_options(synthyboy_test_formula PRIVATE -Wall -Wextra -Wpedantic)
     synthyboy_register_test(synthyboy_test_formula TIMING_CASES formula_fuzz_1000_strings)   # the fuzz case has a wall clock bound (< 2000 ms): serial entry synthyboy_test_formula_timing
 endif()

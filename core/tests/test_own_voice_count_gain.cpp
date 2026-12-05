@@ -298,7 +298,7 @@ TEST (voice_count_gain_slopes_are_bounded)
 }
 
 // Mid-period chord strike acceptance test: extends voice_count_gain_slopes_are_bounded
-// for unaligned note-ons when eventGrid is disabled (desktop medium/high quality tiers).
+// for unaligned note-ons when eventGrid is disabled (the quality tiers without an event grid).
 TEST (voice_count_gain_applies_immediately_on_mid_period_chord_strike)
 {
     Quality q = qualityForTier (Tier::high);

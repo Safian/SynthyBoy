@@ -16,13 +16,9 @@ target_include_directories(synthyboy_sampleosc
 target_compile_features(synthyboy_sampleosc PUBLIC cxx_std_17)
 set_target_properties(synthyboy_sampleosc PROPERTIES POSITION_INDEPENDENT_CODE ON CXX_EXTENSIONS OFF)
 
-if(MSVC)
-    target_compile_options(synthyboy_sampleosc PRIVATE /W4)
-else()
-    target_compile_options(synthyboy_sampleosc PRIVATE -Wall -Wextra -Wpedantic -ffp-contract=off
-        $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions>
-        $<$<COMPILE_LANGUAGE:CXX>:-fno-rtti>)
-endif()
+target_compile_options(synthyboy_sampleosc PRIVATE -Wall -Wextra -Wpedantic -ffp-contract=off
+    $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions>
+    $<$<COMPILE_LANGUAGE:CXX>:-fno-rtti>)
 
 if(SYNTHYBOY_BUILD_TESTS)
     find_package(Threads REQUIRED)
@@ -38,10 +34,6 @@ if(SYNTHYBOY_BUILD_TESTS)
         "${PROJECT_SOURCE_DIR}/core/tests"
     )
     set_target_properties(synthyboy_test_sampleosc PROPERTIES CXX_EXTENSIONS OFF)
-    if(MSVC)
-        target_compile_options(synthyboy_test_sampleosc PRIVATE /W4)
-    else()
-        target_compile_options(synthyboy_test_sampleosc PRIVATE -Wall -Wextra -Wpedantic)
-    endif()
+    target_compile_options(synthyboy_test_sampleosc PRIVATE -Wall -Wextra -Wpedantic)
     add_test(NAME synthyboy_test_sampleosc COMMAND synthyboy_test_sampleosc)
 endif()

@@ -13,7 +13,7 @@
 
 namespace synthyboy
 {
-/** Mapping between the plain value and the normalised 0..1 position (juce::NormalisableRange semantics). */
+/** Mapping between the plain value and the normalised 0..1 position. */
 enum class Scale : uint8_t
 {
     linear,   // plain = min + (max - min) * normalised

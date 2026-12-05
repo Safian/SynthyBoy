@@ -14,14 +14,7 @@
 #include <random>
 #include <string>
 
-#ifdef _WIN32
- #ifndef NOMINMAX
-  #define NOMINMAX
- #endif
- #include <windows.h>
-#else
  #include <time.h>
-#endif
 
 // A build under a sanitizer is 5 to 20 times slower than a native one.
 #if defined (__SANITIZE_THREAD__) || defined (__SANITIZE_ADDRESS__)
@@ -53,14 +46,7 @@ inline bool instrumented()
     where the platform has no per thread CPU clock. */
 inline double threadCpuMs()
 {
-#ifdef _WIN32
-    FILETIME creation, exitTime, kernel, user;
-    if (GetThreadTimes (GetCurrentThread(), &creation, &exitTime, &kernel, &user))
-    {
-        auto ticks = [] (const FILETIME& f) { return static_cast<double> ((static_cast<unsigned long long> (f.dwHighDateTime) << 32) | f.dwLowDateTime); };   // 100 ns units
-        return (ticks (kernel) + ticks (user)) / 1.0e4;
-    }
-#elif defined (CLOCK_THREAD_CPUTIME_ID)
+#if   defined (CLOCK_THREAD_CPUTIME_ID)
     timespec t;
     if (clock_gettime (CLOCK_THREAD_CPUTIME_ID, &t) == 0)
         return static_cast<double> (t.tv_sec) * 1.0e3 + static_cast<double> (t.tv_nsec) / 1.0e6;
@@ -94,20 +80,12 @@ inline int scaled (int native, int instrumentedValue)
 /** setenv / unsetenv that also build with MSVC (the CRT has _putenv_s only). */
 inline void setEnv (const char* name, const char* value)
 {
-#ifdef _WIN32
-    _putenv_s (name, value);
-#else
     setenv (name, value, 1);
-#endif
 }
 
 inline void unsetEnv (const char* name)
 {
-#ifdef _WIN32
-    _putenv_s (name, "");
-#else
     unsetenv (name);
-#endif
 }
 
 
@@ -130,7 +108,7 @@ struct Case
     Case* next;
 };
 
-/** Work that has to happen inside main(), not during static initialisation (starting JUCE's message manager before main() crashes on Windows: the CRT and the modules' own
+/** Work that has to happen inside main(), not during static initialisation (the CRT and the modules' own
     statics are not up yet, and the order between translation units is unspecified). start runs before the first test case, stop after the last one, in reverse order. */
 struct Startup
 {

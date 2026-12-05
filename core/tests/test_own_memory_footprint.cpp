@@ -14,9 +14,6 @@
 #include <string>
 #include <vector>
 
-#if defined (_WIN32)
- #include <malloc.h>
-#endif
 
 #include "../../shell-mpc/device_profile.h"
 #include "osc/wavetable_bank.h"
@@ -70,23 +67,15 @@ void* countedAlignedAlloc (std::size_t size, std::size_t alignment) noexcept
     g_allocBytes.fetch_add (size, std::memory_order_relaxed);
     if (size == 0)
         size = 1;
-#if defined (_WIN32)
-    return _aligned_malloc (size, alignment);
-#else
     void* p = nullptr;
     if (alignment < sizeof (void*))
         alignment = sizeof (void*);
     return posix_memalign (&p, alignment, size) == 0 ? p : nullptr;
-#endif
 }
 
 void countedAlignedFree (void* p) noexcept
 {
-#if defined (_WIN32)
-    _aligned_free (p);
-#else
     std::free (p);
-#endif
 }
 } // namespace
 

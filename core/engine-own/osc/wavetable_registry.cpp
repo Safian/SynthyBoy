@@ -20,12 +20,10 @@
 #include <utility>
 #include <vector>
 
-#if ! defined(_WIN32)
  #include <cerrno>
  #include <fcntl.h>
  #include <sys/stat.h>
  #include <unistd.h>
-#endif
 
 #include "sha256.h"
 
@@ -132,7 +130,6 @@ bool endsWithSbwt (const std::string& name) noexcept
 [[maybe_unused]] bool readFileBoundedSafe (const std::string& path, std::vector<uint8_t>& out) noexcept
 {
     out.clear();
-#if ! defined(_WIN32)
     const int fd = ::open (path.c_str(), O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
     if (fd < 0)
         return false;
@@ -164,33 +161,8 @@ bool endsWithSbwt (const std::string& name) noexcept
     }
     ::close (fd);
     return got == total;
-#else
-    try
-    {
-        std::error_code ec;
-        if (! std::filesystem::is_regular_file (path, ec))
-            return false;
-        const auto sz = std::filesystem::file_size (path, ec);
-        if (ec || sz < kCacheHeaderBytes || sz > kMaxCacheFileBytes)
-            return false;
-        out.resize (static_cast<size_t> (sz));
-        std::ifstream in (path, std::ios::binary);
-        if (! in.read (reinterpret_cast<char*> (out.data()), static_cast<std::streamsize> (sz)))
-        {
-            out.clear();
-            return false;
-        }
-        return true;
-    }
-    catch (...)
-    {
-        out.clear();
-        return false;
-    }
-#endif
 }
 
-#if ! defined(_WIN32)
 bool readExactFd (int fd, uint8_t* dst, size_t size) noexcept
 {
  size_t got = 0;
@@ -222,7 +194,6 @@ bool writeExactFd (int fd, const uint8_t* src, size_t size) noexcept
  }
  return true;
 }
-#endif
 
 bool writeFileAtomicPartsSafe (const std::string& path,
  const uint8_t* p0, size_t s0,
@@ -231,7 +202,6 @@ bool writeFileAtomicPartsSafe (const std::string& path,
 {
     static std::atomic<uint64_t> seq { 0 };
     const uint64_t id = seq.fetch_add (1u, std::memory_order_relaxed);
-#if ! defined(_WIN32)
     char tmp[1024];
     const int n = std::snprintf (tmp, sizeof tmp, "%s.tmp.%ld.%llu",
                                  path.c_str(), static_cast<long> (::getpid()), static_cast<unsigned long long> (id));
@@ -252,48 +222,11 @@ bool writeFileAtomicPartsSafe (const std::string& path,
         return false;
     }
     return true;
-#else
-    try
-    {
-        const std::string tmp = path + ".tmp." + std::to_string (id);
-        {
-            std::ofstream out (tmp, std::ios::binary | std::ios::trunc);
- if (s0 > 0u) out.write (reinterpret_cast<const char*> (p0), static_cast<std::streamsize> (s0));
- if (s1 > 0u) out.write (reinterpret_cast<const char*> (p1), static_cast<std::streamsize> (s1));
- if (s2 > 0u) out.write (reinterpret_cast<const char*> (p2), static_cast<std::streamsize> (s2));
-            out.flush();
-            if (! out)
-            {
-                out.close();
-                std::error_code ec;
-                std::filesystem::remove (tmp, ec);
-                return false;
-            }
-        }
-        std::error_code ec;
-        std::filesystem::rename (tmp, path, ec);
-        if (ec)
-        {
-            std::filesystem::remove (tmp, ec);
-            return false;
-        }
-        return true;
-    }
-    catch (...)
-    {
-        return false;
-    }
-#endif
 }
 
 void touchFileMtime (const std::string& path) noexcept
 {
-#if ! defined(_WIN32)
     ::utimensat (AT_FDCWD, path.c_str(), nullptr, AT_SYMLINK_NOFOLLOW);
-#else
-    std::error_code ec;
-    std::filesystem::last_write_time (path, std::filesystem::file_time_type::clock::now(), ec);
-#endif
 }
 } // namespace
 
@@ -528,7 +461,7 @@ std::unique_ptr<Wavetable> WavetableRegistry::Impl::tryReadCache (const std::str
     };
 
  // Stream header -> validate -> read metadata + int16 samples directly into wt->data (halves peak RAM on cache hit).
-#if ! defined(_WIN32) && (defined(__LITTLE_ENDIAN__) || (defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__))
+#if (defined(__LITTLE_ENDIAN__) || (defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__))
  const int fd = ::open (path.c_str(), O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
  if (fd < 0)
  {
@@ -628,7 +561,7 @@ std::unique_ptr<Wavetable> WavetableRegistry::Impl::tryReadCache (const std::str
         wt->dataScale = dataScale;
 
  const uint8_t* metaPtr = nullptr;
-#if ! defined(_WIN32) && (defined(__LITTLE_ENDIAN__) || (defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__))
+#if (defined(__LITTLE_ENDIAN__) || (defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__))
  std::vector<uint8_t> meta (static_cast<size_t> (metaBytes));
  wt->data.resize (dataCount);
  if ((metaBytes > 0u && ! readExactFd (fd, meta.data(), static_cast<size_t> (metaBytes)))
@@ -692,7 +625,7 @@ std::unique_ptr<Wavetable> WavetableRegistry::Impl::tryReadCache (const std::str
             wt->segInvSpan[i] = inv;
         }
 
-#if ! (! defined(_WIN32) && (defined(__LITTLE_ENDIAN__) || (defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__)))
+#if ! (defined(__LITTLE_ENDIAN__) || (defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__))
         wt->data.resize (dataCount);
 #if defined(__LITTLE_ENDIAN__) || (defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__)
  std::memcpy (wt->data.data(), metaPtr + cur, static_cast<size_t> (dataCount) * 2u);

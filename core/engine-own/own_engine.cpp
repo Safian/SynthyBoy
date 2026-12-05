@@ -1349,13 +1349,7 @@ namespace
 {
 inline int lowestSetBit (uint64_t m) noexcept
 {
-#if defined(_MSC_VER)
-    unsigned long i;
-    _BitScanForward64 (&i, m);
-    return static_cast<int> (i);
-#else
     return __builtin_ctzll (m);
-#endif
 }
 } // namespace
 

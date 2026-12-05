@@ -15,13 +15,9 @@ target_include_directories(synthyboy_shapes
 target_compile_features(synthyboy_shapes PUBLIC cxx_std_17)
 set_target_properties(synthyboy_shapes PROPERTIES POSITION_INDEPENDENT_CODE ON CXX_EXTENSIONS OFF)
 
-if(MSVC)
-    target_compile_options(synthyboy_shapes PRIVATE /W4)
-else()
-    target_compile_options(synthyboy_shapes PRIVATE -Wall -Wextra -Wpedantic -ffp-contract=off
-        $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions>
-        $<$<COMPILE_LANGUAGE:CXX>:-fno-rtti>)
-endif()
+target_compile_options(synthyboy_shapes PRIVATE -Wall -Wextra -Wpedantic -ffp-contract=off
+    $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions>
+    $<$<COMPILE_LANGUAGE:CXX>:-fno-rtti>)
 
 if(SYNTHYBOY_BUILD_TESTS)
     add_subdirectory(tests)

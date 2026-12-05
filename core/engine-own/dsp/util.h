@@ -122,7 +122,7 @@ struct Rng
     float bi() noexcept { return uni() * 2.0f - 1.0f; }
 };
 
-/** Linear ramp to the target over a fixed number of samples (same behaviour as juce::SmoothedValue, linear). */
+/** Linear ramp to the target over a fixed number of samples. */
 class LinearSmoother
 {
 public:

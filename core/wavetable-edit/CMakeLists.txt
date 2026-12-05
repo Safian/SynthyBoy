@@ -14,11 +14,7 @@ target_include_directories(synthyboy_wtedit
 target_compile_features(synthyboy_wtedit PUBLIC cxx_std_17)
 set_target_properties(synthyboy_wtedit PROPERTIES POSITION_INDEPENDENT_CODE ON CXX_EXTENSIONS OFF)
 
-if(MSVC)
-    target_compile_options(synthyboy_wtedit PRIVATE /W4)
-else()
-    target_compile_options(synthyboy_wtedit PRIVATE -Wall -Wextra -Wpedantic -ffp-contract=off)
-endif()
+target_compile_options(synthyboy_wtedit PRIVATE -Wall -Wextra -Wpedantic -ffp-contract=off)
 
 target_link_libraries(synthyboy_core PUBLIC synthyboy_wtedit)
 
@@ -32,10 +28,6 @@ if(SYNTHYBOY_BUILD_TESTS)
         "${PROJECT_SOURCE_DIR}/core/include"
         "${PROJECT_SOURCE_DIR}/core/tests")
     set_target_properties(synthyboy_test_wtedit PROPERTIES CXX_EXTENSIONS OFF)
-    if(MSVC)
-        target_compile_options(synthyboy_test_wtedit PRIVATE /W4)
-    else()
-        target_compile_options(synthyboy_test_wtedit PRIVATE -Wall -Wextra -Wpedantic)
-    endif()
+    target_compile_options(synthyboy_test_wtedit PRIVATE -Wall -Wextra -Wpedantic)
     add_test(NAME synthyboy_test_wtedit COMMAND synthyboy_test_wtedit)
 endif()

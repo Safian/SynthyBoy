@@ -8,21 +8,13 @@ add_executable(synthyboy_preset_render preset_render.cpp)
 target_link_libraries(synthyboy_preset_render PRIVATE synthyboy_core synthyboy_fx_extra_b)
 target_include_directories(synthyboy_preset_render PRIVATE "${PROJECT_SOURCE_DIR}/core/fx-extra-b")
 set_target_properties(synthyboy_preset_render PROPERTIES CXX_EXTENSIONS OFF)
-if(MSVC)
-    target_compile_options(synthyboy_preset_render PRIVATE /W4)
-else()
-    target_compile_options(synthyboy_preset_render PRIVATE -Wall -Wextra -Wpedantic)
-endif()
+target_compile_options(synthyboy_preset_render PRIVATE -Wall -Wextra -Wpedantic)
 
 # level-probe: the levels of every factory preset after the shells' output stage, for the levelling against the stock MPC instruments (the levelling done by hand).
 add_executable(synthyboy_level_probe level_probe.cpp)
 target_link_libraries(synthyboy_level_probe PRIVATE synthyboy_core)
 set_target_properties(synthyboy_level_probe PROPERTIES CXX_EXTENSIONS OFF)
-if(MSVC)
-    target_compile_options(synthyboy_level_probe PRIVATE /W4)
-else()
-    target_compile_options(synthyboy_level_probe PRIVATE -Wall -Wextra -Wpedantic)
-endif()
+target_compile_options(synthyboy_level_probe PRIVATE -Wall -Wextra -Wpedantic)
 
 # The gate: every factory preset x 3 tiers passes the checks (the velocity sweep is off here, it is for the report).
 # Label `slow` like the other audio quality gates.
