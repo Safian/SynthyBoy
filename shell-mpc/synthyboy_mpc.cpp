@@ -7061,6 +7061,11 @@ static void setInternalParameter(AEffect* e, VstInt32 index, float parameter)
                 }
                 if (offset >= nativeui::kVoiceSequence)
                 {
+                    if (applyingListChoice)
+                    {
+                        inst->nativeVoice.postListChoice (offset - nativeui::kVoiceSequence, parameter);
+                        return;
+                    }
                     const auto cell = inst->nativeVoice.at (offset - nativeui::kVoiceSequence);
                     if (std::fabs (parameter - inst->nativeVoiceValue (cell.slot, cell.cell())) > 1.0e-6f)
                         inst->nativeVoice.post (cell, parameter);
@@ -7501,7 +7506,7 @@ bool PluginInstance::choiceItems (int hostIndex, nativeui::choicelist::Items& it
     {
         namespace n = nativeui::voice;
         const int field = offset - nativeui::kVoiceSequence;
-        const auto cell = nativeVoice.at (field).cell();
+        const auto cell = nativeVoice.displayCell (field);
         if (cell.target < 0)
             return false;
         if (field == n::kRow)
