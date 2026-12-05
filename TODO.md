@@ -54,6 +54,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van). Eg
   - megjegyzés: 
 - [ ] T-145 Key 61 + XL: a Filter fül kézzel: F1|F2|NOTE|VELO, Formant/Comb, OUT, Q-Linkek, projekt újratöltés, görbeszerkesztés füllel, LEGATO+GLIDE, TARGETS -> ADD TARGET, élő x jelölő; kész, ha mind helyesen viselkedik, és semmi nem mozdul véletlenül.
   - megjegyzés: 
+- [ ] T-335 Key 61, Filter 1: a BLEND megérintésekor nincs Q-keret, mert az OUT csoport (BLEND, ROUTING, MODEL, STYLE) szándékosan keret nélküli (`shell-mpc/overlay/filter_ui.h` 1824. sor: a tagjai két helyen állnak), így nem látszik, hogy a BLEND is Q-Linkről megy; az OUT ráadásul elválik a többi csoporttól (kép: `.hw-local/mpc-perf/manual-test/k61-filter1-ems.png`). A tulajdonos szavaival: "lehet az kéne hogy q8 a blend és bekeretezzük". Kész, ha a Key 61-en minden Q-Linkre kötött tekerő megérintve keretet kap, és a BLEND a tulajdonos által elfogadott Q-helyen van.
 
 ### Env / LFO
 
