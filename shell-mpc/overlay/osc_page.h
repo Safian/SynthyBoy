@@ -367,7 +367,7 @@ public:
             spec.waitReason = "OSC native root not active";
             return false;
         }
-        if (osc_.listOpen() || nativeModal_ || isNativeTuneActive() || osc_.isNativeRootLoadShown())
+        if (osc_.listOpen() || nativeModal_ || osc_.isNativeRootLoadShown())
         {
             spec.waitReason = "OSC list, keypad or loader open";
             return false;

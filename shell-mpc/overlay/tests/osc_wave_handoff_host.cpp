@@ -471,6 +471,12 @@ Timing testTiming()
     return t;
 }
 
+class NativeSettingsInstance final : public FakeInstance
+{
+public:
+    bool nativeOscSettingsSupported() const noexcept override { return true; }
+};
+
 void runHandoffSuiteForRotation (int rotation)
 {
     const std::string tag = "rot=" + std::to_string (rotation) + ": ";
@@ -485,7 +491,7 @@ void runHandoffSuiteForRotation (int rotation)
         host.paintAll (osca, 0, true, false);
         SimPlaneAndGpu sim;
         CpuCurveRenderer cpu;
-        FakeInstance inst;
+        NativeSettingsInstance inst;
         inst.set ("osc1.on", 1.0f);
         inst.set ("osc1.type", 0.0f);
         inst.set ("osc1.wavetable", static_cast<float> (table));
