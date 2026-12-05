@@ -32,8 +32,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "btn_text_small_right_smooth_72x112_on.png",
-         "offImage": "btn_text_small_right_smooth_72x112_off.png",
+         "onImage": "btn_text_medium_smooth_72x112_on.png",
+         "offImage": "btn_text_medium_smooth_72x112_off.png",
          "buttonId": 1,
          "numButtonsInGroup": 1,
          "handleName": "Active",

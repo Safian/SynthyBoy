@@ -4,6 +4,7 @@
 
 ## What it shows
 
+- The live macro movement graph sits below the title and above the cards. Its frame, ground, and grid use the shared display theme.
 - The eight macro cards in one bottom row (`macroCard`, 152 x 238: dial, value, target chips) with the card name and its underline (`macroNameLine`) under each.
 - The targets page of a macro: the shared targets page of every source page (Env, LFO, Filter): the modulation editor `nativeModulationEditor` (owner `Macros`), the shared Labels `Native Targets Title / Count / Empty` and the keyline `Native Targets Keyline` (gated on `kTextGate` 0). ADD TARGET opens the shared two-level list (destination groups, then their parameters) in the list panel `nativeListPanel`: a parameter row adds the target and ends the list, a tap beside the drawer ends it too (AGENTS.md). The native keyboard (`native keyboard overlay`) renames a macro. The sub pages are gated by the macro sub-page handle.
 

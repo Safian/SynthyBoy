@@ -29,7 +29,7 @@ On leaving the tab (`LfoUi::leftTab`, `shell-mpc/overlay/lfo_ui.h:1076-1088`), `
 
 ## Q groups
 
-LFO: RATE, TIMING, MOTION, KEY FOLLOW (key follow sync only), SHAPE (SMOOTH, HOST). RND: RANDOM (style grid, RATE, HZ / BPM / KEY, STEREO) and TRIGGER (MODE), KEY FOLLOW. Shape editor: EDIT, GRID, TRIGGER (MODE, PHASE, BEND ALL). The targets and modulations pages: one group per row.
+LFO: RATE, TIMING, MOTION, KEY FOLLOW (key follow sync only), SHAPE (SMOOTH, HOST). The SMOOTH switch uses the standard medium caption beside the TIME dial. RND: RANDOM (style grid, RATE, HZ / BPM / KEY, STEREO) and TRIGGER (MODE), KEY FOLLOW. Shape editor: EDIT, GRID, TRIGGER (MODE, PHASE, BEND ALL). The targets and modulations pages: one group per row.
 
 ## C++ owners
 
