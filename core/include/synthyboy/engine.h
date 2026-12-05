@@ -83,11 +83,11 @@ public:
         audit, archived-doc 4.3) calls it after reset (). The default does nothing (engine-own has no such effects). */
     virtual void restartEffectPhases() noexcept {}
 
-    /** Silences the sounding notes and flushes the tails of the effects at once (the host transport stopped, preferences.h silenceOnStop). Audio thread,
+    /** Silences the sounding notes and flushes the tails of the effects at once (the host transport stopped). Audio thread,
         between two process () calls: no allocation, the parameters, the controllers and the content stay as they are. The default does nothing (engine-own). */
     virtual void silence() noexcept {}
 
-    /** Ultra quality for an offline render (preferences.h ultraRender): the oversampling of the quality option 4x, read by prepare () like
+    /** Ultra quality for an offline render: the oversampling of the quality option 4x, read by prepare () like
         quality.oversample_4x (needsPrepare () reports a change). Set it before prepare (); engines without the option ignore it. Any thread. */
     virtual void setUltraRender (bool) noexcept {}
 

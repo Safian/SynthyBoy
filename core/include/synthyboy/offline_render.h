@@ -6,7 +6,7 @@
 // note. The renderer works on its OWN instance of the engine (a copy of the parameters and the content of the live engine), so the live engine
 // is only read: it is not reset, not retuned, no voice of it is touched, and the render is deterministic (Quality::realtime = false: helper
 // thread work is waited for) at the full quality of the high tier, without the caps of the tier the plugin runs in. "Ultra quality" is the
-// 4x oversampling of IEngine::setUltraRender (preferences.h ultraRender; the callers pass the preference).
+// 4x oversampling of IEngine::setUltraRender.
 //
 // Message thread only (it allocates and may take a while); never from the audio thread.
 #pragma once
@@ -54,7 +54,7 @@ struct OfflineStep
 struct OfflineRequest
 {
     double sampleRate = 48000.0;
-    /** "Use Ultra quality when rendering" (Preferences::ultraRender): 4x oversampling instead of the engine's setting. */
+    /** 4x oversampling instead of the engine's setting. */
     bool ultra = false;
     double bpm = 120.0;
     /** Start from these values instead of the ones the live engine holds (the shell passes the values of its parameter tree: the engine only has
