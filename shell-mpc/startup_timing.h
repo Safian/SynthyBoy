@@ -17,7 +17,8 @@
 //   host_until_first_audio from there to the end of the first processReplacing: the host's time and one block
 // open_ms_total is the time from begin () to the first audio block; open_ms_total_ui from begin () to the first frame of our UI shown. The parts are sorted by time and are the differences of neighbours, so
 // they add up to open_ms_total exactly (the printed values differ from it only by the rounding to 3 decimals).
-// The details are durations inside those intervals (not part of the sum); host_call_max_ms_* is the longest time any call of the host stayed in our dispatcher (point 4 of the task: what the host waits for).
+// The details are durations inside those intervals (not part of the sum); host_call_max_ms_* is the longest time any call of the host stayed in our dispatcher up to the first audio block (what the host
+// waits for while it opens the plugin); after that block no call is timed.
 #pragma once
 
 #include <atomic>
@@ -158,18 +159,20 @@ public:
     /** What the engine reports of its last prepare: the voice pool and the effects, in ms. */
     void setPrepareParts (double voicesMs, double fxMs) noexcept { voicesMs_.store (voicesMs, std::memory_order_relaxed); fxMs_.store (fxMs, std::memory_order_relaxed); }
 
-    /** What one call of the host cost inside our dispatcher (host thread). */
+    /** The host's calls are timed until the first audio block: the record describes the opening, and a call after it costs the dispatcher one relaxed load and no clock read. */
+    bool recordingCalls() const noexcept { return stamp_[kFirstAudio].load (std::memory_order_relaxed) == 0; }
+
+    /** What one call of the host cost inside our dispatcher (host thread). Ignored once the first audio block has come. */
     void callDone (Call c, int64_t ns) noexcept
     {
+        if (! recordingCalls())
+            return;
         callCount_[c].fetch_add (1, std::memory_order_relaxed);
         // our own time inside the host's calls, split by where it falls: before the resume call, and from the resume call to the first audio block (the resume call itself is the engine_prepare step)
-        if (stamp_[kFirstAudio].load (std::memory_order_relaxed) == 0)
-        {
-            if (stamp_[kResume].load (std::memory_order_relaxed) == 0)
-                oursBeforeResumeNs_.fetch_add (ns, std::memory_order_relaxed);
-            else if (c != kCallMains)
-                oursResumeToAudioNs_.fetch_add (ns, std::memory_order_relaxed);
-        }
+        if (stamp_[kResume].load (std::memory_order_relaxed) == 0)
+            oursBeforeResumeNs_.fetch_add (ns, std::memory_order_relaxed);
+        else if (c != kCallMains)
+            oursResumeToAudioNs_.fetch_add (ns, std::memory_order_relaxed);
         callSum_[c].fetch_add (ns, std::memory_order_relaxed);
         int64_t cur = callMax_[c].load (std::memory_order_relaxed);
         while (ns > cur && ! callMax_[c].compare_exchange_weak (cur, ns, std::memory_order_relaxed))

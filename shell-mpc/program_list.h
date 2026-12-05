@@ -363,13 +363,25 @@ inline std::string escapeProgramName (const std::string& name)
     return out;
 }
 
+/** Appends the head of a chunk: {"mpcProgram":N,"mpcProgramName":"<escaped name>",  (the members of the state document follow it). */
+inline void appendProgramHead (std::string& out, int program, const std::string& name)
+{
+    out += "{\"mpcProgram\":";
+    out += std::to_string (program);
+    out += ",\"mpcProgramName\":\"";
+    out += escapeProgramName (name);
+    out += "\",";
+}
+
 /** Build a chunk that carries the program number and name.
     Returns  {"mpcProgram":N,"mpcProgramName":"<escaped name>",  followed by stateText.substr(1). */
 inline std::string chunkWithProgram (const std::string& stateText, int program, const std::string& name)
 {
-    return "{\"mpcProgram\":" + std::to_string (program)
-         + ",\"mpcProgramName\":\"" + escapeProgramName (name) + "\","
-         + stateText.substr (1);
+    std::string out;
+    out.reserve (stateText.size() + name.size() + 64);
+    appendProgramHead (out, program, name);
+    out.append (stateText, 1, std::string::npos);
+    return out;
 }
 
 /** Read the program number from a chunk.  Returns -1 when no program tag is present. */

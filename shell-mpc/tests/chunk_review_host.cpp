@@ -19,6 +19,7 @@
 #include "play_params.h"
 #include "pad_pressure.h"
 #include "program_list.h"
+#include "state_chunk.h"
 #include "synthyboy/params.h"
 #include "synthyboy/state.h"
 
@@ -77,6 +78,63 @@ int main()
     const std::string state = synthyboy::saveState (values, synthyboy::StateContent {});
     const std::string chunk = synthyboy_mpc::chunkWithProgram (state, 3, "Some \"quoted\" name");
     std::printf ("INFO  a valid chunk is %zu bytes\n", chunk.size());
+
+    // The chunk of effGetChunk (state_chunk.h) is written in one pass: the text, the order of the members, what each reader gets back, and one allocation of the whole text.
+    {
+        synthyboy_mpc::ChunkMembers m;
+        m.program = 37;
+        m.programName = "Acid \"Saw\"";
+        m.playSel[0] = 2; m.playSel[1] = 3; m.playSel[2] = 10;
+        m.tabView[0] = 2; m.tabView[1] = 1;
+        m.outputLimiter = true;
+        m.padPressure = true;
+        m.padPressureAmount = 62.5f;
+        const std::string small = synthyboy_mpc::composeStateChunk ("{\"format\":\"synthyboy-state\",\"version\":9,\"params\":{}}", m);
+        const char* const want = "{\"mpcProgram\":37,\"mpcProgramName\":\"Acid \\\"Saw\\\"\",\"format\":\"synthyboy-state\",\"version\":9,\"params\":{}"
+                                 ",\"mpcPlayOsc5\":2,\"mpcPlayEnv\":3,\"mpcPlayLfo\":10,\"mpcTabView\":{\"rnd\":2,\"waveView\":1},\"mpcOutputLimiter\":1,\"mpcPadPressure\":1,\"mpcPadPressureAmount\":62.50}";
+        if (small != want)
+        {
+            std::printf ("FAIL the composed chunk reads\n%s\nexpected\n%s\n", small.c_str(), want);
+            ++fails;
+        }
+        // the same text as the single member writers give one after the other
+        {
+            std::string chain = synthyboy_mpc::chunkWithProgram (state, m.program, m.programName);
+            std::string play;
+            synthyboy_mpc::play::appendPlayMembers (play, m.playSel);
+            chain.insert (chain.rfind ('}'), play);
+            chain = synthyboy_mpc::tabview::chunkWithTabView (std::move (chain), m.tabView);
+            chain = synthyboy_mpc::chunkWithOutputLimiter (std::move (chain), m.outputLimiter);
+            chain = synthyboy_mpc::chunkWithPadPressure (std::move (chain), m.padPressure, m.padPressureAmount);
+            const std::string whole = synthyboy_mpc::composeStateChunk (state, m);
+            const bool sameText = whole == chain;
+            const bool onePass = whole.capacity() >= whole.size() && whole.size() <= state.size() + 6 * m.programName.size() + synthyboy_mpc::kChunkMemberRoom;   // it fits the one reserve: no regrowth
+            synthyboy::ParamValues v = synthyboy::ParamValues::defaults();
+            synthyboy::StateContent c;
+            const bool loads = synthyboy::loadStateWithContent (whole.data(), whole.size(), v, c).status == synthyboy::LoadStatus::ok;
+            std::string name;
+            int sel[3] = { 1, 1, 1 }, tv[synthyboy_mpc::tabview::kFields] = { 0, 0 };
+            bool limiter = false, pad = false;
+            float amount = 0.0f;
+            const bool read = synthyboy_mpc::programFromChunk (whole.data(), whole.size()) == 37
+                && synthyboy_mpc::programNameFromChunk (whole.data(), whole.size(), name) && name == m.programName
+                && synthyboy_mpc::play::playFromChunk (whole.data(), whole.size(), sel) && sel[0] == 2 && sel[1] == 3 && sel[2] == 10
+                && synthyboy_mpc::tabview::tabViewFromChunk (whole.data(), whole.size(), tv) && tv[0] == 2 && tv[1] == 1
+                && synthyboy_mpc::outputLimiterFromChunk (whole.data(), whole.size(), limiter) && limiter
+                && synthyboy_mpc::padPressureFromChunk (whole.data(), whole.size(), pad, amount) && pad && amount == 62.5f;
+            if (! sameText || ! onePass || ! loads || ! read)
+            {
+                std::printf ("FAIL the composed chunk of the default state: same text as the member writers %d, within the one reserve %d, loads %d, every reader gets its members %d\n", sameText, onePass, loads, read);
+                ++fails;
+            }
+        }
+        // a text without a closing brace gets the head only
+        if (synthyboy_mpc::composeStateChunk ("{x", m) != synthyboy_mpc::chunkWithProgram ("{x", m.program, m.programName))
+        {
+            std::printf ("FAIL a state text without a closing brace gets the program head only\n");
+            ++fails;
+        }
+    }
 
     inChild ("the valid chunk loads", [&] { everything (chunk); });
     inChild ("truncations of a valid chunk (every length in the first and the last 400 bytes, every 53rd between)", [&] { for (size_t n = 0; n <= chunk.size(); n += (n < 400 || n + 400 > chunk.size()) ? 1 : 53) everything (chunk.substr (0, n)); everything (chunk); });

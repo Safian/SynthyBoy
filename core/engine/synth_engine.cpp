@@ -703,8 +703,12 @@ float SynthEngine::readParam (uint32_t id) const noexcept
 
 void SynthEngine::setParam (uint32_t id, float plain) noexcept
 {
-    const int i = findParamIndex (id);
-    if (i < 0 || std::isnan (plain))
+    setParamAt (findParamIndex (id), plain);
+}
+
+void SynthEngine::setParamAt (int i, float plain) noexcept
+{
+    if (i < 0 || i >= static_cast<int> (paramCount()) || std::isnan (plain))
         return;
     const bool changed = storeParamAt (i, plain);
     // a write of the value the parameter already holds (the host and the display repeat values) needs no new snapshot: the generation moves only for a changed bit pattern

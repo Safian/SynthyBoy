@@ -60,6 +60,32 @@ int main()
             }
             ++checked;
         }
+    // The lookups by key are tables built once: the table by position answers as the rule by key does for every parameter, and the dials named here are in it
+    {
+        const synthyboy::ParamInfo* table = synthyboy::paramTable();
+        const int count = static_cast<int> (synthyboy::paramCount());
+        int dials = 0, different = 0;
+        for (int i = 0; i < count; ++i)
+        {
+            const bool byTable = isPassiveFilterDial (table[i]);
+            different += byTable != passiveFilterDialByKey (table[i]) ? 1 : 0;
+            dials += byTable ? 1 : 0;
+        }
+        const bool named = isPassiveFilterDial (table[index ("filter1.cutoff")]) && isPassiveFilterDial (table[index ("filter2.formant.spread")]) && isPassiveFilterDial (table[index ("filter2.pan")])
+            && ! isPassiveFilterDial (table[index ("filter1.style")]) && ! isPassiveFilterDial (table[index ("filter1.on")]) && ! isPassiveFilterDial (table[index ("master.volume")]);
+        const FilterStyleParams& fs = filterStyleParams();
+        const bool styles = fs.style[0] == table + index ("filter1.style") && fs.style[1] == table + index ("filter2.style")
+            && fs.model[0] == table + index ("filter1.model") && fs.model[1] == table + index ("filter2.model") && &fs == &filterStyleParams();
+        namespace n = synthyboy_mpc::nativeui::lfo;
+        const bool lfo = PluginInstance::nativeLfoInfo (n::kShape) == synthyboy::findParamByKey ("lfo1.shape") && PluginInstance::nativeLfoInfo (n::kShape) != nullptr
+            && PluginInstance::nativeLfoInfo (n::kAction) == nullptr && PluginInstance::nativeLfoInfo (-1) == nullptr && PluginInstance::nativeLfoInfo (n::kCount) == nullptr;
+        if (different != 0 || dials == 0 || (dials % 2) != 0 || ! named || ! styles || ! lfo)
+        {
+            std::fprintf (stderr, "FAIL key tables: %d of %d parameters differ from the rule by key, %d dials, named %d, style parameters %d, lfo fields %d\n", different, count, dials, named, styles, lfo);
+            ++failures;
+        }
+        ++checked;
+    }
     std::printf ("Filter raw STYLE display: %s (%d cases, %d failures)\n", failures ? "FAIL" : "PASS", checked, failures);
     return failures ? 1 : 0;
 }

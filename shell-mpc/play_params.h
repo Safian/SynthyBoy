@@ -229,17 +229,13 @@ inline std::string selectorText (int group, int instance)
 
 // ---- the chunk --------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
-/** The chunk with the three members before the last closing brace ("mpcPlayOsc5":2,"mpcPlayEnv":3,"mpcPlayLfo":10). Insert it BEFORE the pad pressure members (their reader looks at the tail).
+/** Appends the three members of the chunk (,"mpcPlayOsc5":2,"mpcPlayEnv":3,"mpcPlayLfo":10). They stand BEFORE the pad pressure members (their reader looks at the tail).
     The oscillator member is "mpcPlayOsc5" (the selector's five instances: 1 Sub, 2 A, 3 B, 4 C, 5 Noise). */
-inline std::string chunkWithPlay (std::string chunk, const int sel[kGroups])
+inline void appendPlayMembers (std::string& out, const int sel[kGroups])
 {
-    const size_t close = chunk.rfind ('}');
-    if (close == std::string::npos)
-        return chunk;
     char buf[96];
     std::snprintf (buf, sizeof buf, ",\"mpcPlayOsc5\":%d,\"mpcPlayEnv\":%d,\"mpcPlayLfo\":%d", sel[0], sel[1], sel[2]);
-    chunk.insert (close, buf);
-    return chunk;
+    out += buf;
 }
 
 /** Reads the three members from the tail of a chunk. true: all three are there and in range (sel is set); false leaves `sel` as it is. */

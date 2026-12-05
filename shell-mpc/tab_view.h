@@ -19,16 +19,24 @@ namespace synthyboy_mpc { namespace tabview {
 constexpr int kFields = 2;                    // rnd, waveView
 constexpr int kMax[kFields] = { 4, 1 };       // the largest value of each field
 
+/** Appends the member of the chunk (,"mpcTabView":{"rnd":N,"waveView":N}). Values outside the range are clamped. */
+inline void appendTabViewMember (std::string& out, const int v[kFields])
+{
+    char buf[96];
+    std::snprintf (buf, sizeof buf, ",\"mpcTabView\":{\"rnd\":%d,\"waveView\":%d}",
+                   std::clamp (v[0], 0, kMax[0]), std::clamp (v[1], 0, kMax[1]));
+    out += buf;
+}
+
 /** The chunk with the member before the last closing brace. Values outside the range are clamped. */
 inline std::string chunkWithTabView (std::string chunk, const int v[kFields])
 {
     const size_t close = chunk.rfind ('}');
     if (close == std::string::npos)
         return chunk;
-    char buf[96];
-    std::snprintf (buf, sizeof buf, ",\"mpcTabView\":{\"rnd\":%d,\"waveView\":%d}",
-                   std::clamp (v[0], 0, kMax[0]), std::clamp (v[1], 0, kMax[1]));
-    chunk.insert (close, buf);
+    std::string member;
+    appendTabViewMember (member, v);
+    chunk.insert (close, member);
     return chunk;
 }
 

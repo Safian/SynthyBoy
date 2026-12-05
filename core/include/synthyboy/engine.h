@@ -88,6 +88,8 @@ public:
 
     /** Sets a parameter (plain value, constrained to the parameter's range); unknown ids and NaN are ignored. */
     virtual void setParam (uint32_t id, float plain) noexcept = 0;
+    /** setParam () for a caller that holds the parameter's position in paramTable () (0 .. paramCount () - 1): no search by id. An index outside the table and NaN are ignored. */
+    virtual void setParamAt (int index, float plain) noexcept = 0;
     /** Applies the parameter table of a decoded preset. Call on the state-loading thread. */
     virtual void setPresetParams (const ParamValues& values) noexcept = 0;
     /** Ends the apply of a whole audible state (a preset or program load; not a single parameter change): call it after setPresetParams (), setMixerMasks () and the content calls of the state, from the thread that

@@ -105,6 +105,7 @@ public:
     uint32_t presetSwaps() const noexcept override { return presetSwapCount.load (std::memory_order_acquire); }
     uint32_t presetEventsDropped() const noexcept { return presetDropped.load (std::memory_order_relaxed); }
     void setParam (uint32_t id, float plain) noexcept override;
+    void setParamAt (int index, float plain) noexcept override;
     float getParam (uint32_t id) const noexcept override;
     bool supportsParam (uint32_t id) const noexcept override;
     void process (const Event* events, int numEvents, float* left, float* right, int numFrames) noexcept override;
