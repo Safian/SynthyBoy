@@ -16,6 +16,7 @@ import hashlib
 from pathlib import Path
 
 from components.style import (
+    toggle_actions,
     argb as _style_argb,
     color as _style_color,
     native_color as _style_native_color,
@@ -426,7 +427,7 @@ def active_text_cell_definition(key, size):
     Enter Pressed toggles the switch."""
     child = active_text_child("button", f"{key}_on.png", f"{key}_off.png", (0, 0) + tuple(size), handle="Data")
     clear = {"version": 1, "colour": "0", "image": ""}
-    return {"version": 2, "actions": [{"version": 1, "onAction": "Enter Pressed", "handler": "Toggle Switch", "handleName": "Data", "additionalData": ""}],
+    return {"version": 2, "actions": toggle_actions(),
             "backgroundData": {"version": 1, "focussed": dict(clear), "unfocussed": dict(clear)},
             "ignoreMousePresses": False, "disableCoarseDataWheel": False, "componentsData": [child]}
 

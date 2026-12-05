@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""usage: python3 scripts/skin-picture-diff.py A.png B.png [A2.png B2.png ...] [--sheet OUT.png] [--crop-a "X Y W H"]
+"""usage: python3 scripts/skin-picture-diff.py A.png B.png [A2.png B2.png ...] [--sheet OUT.png] [--crop-a "X Y W H"] [--rows]
 Compares pictures pair by pair, pixel by pixel (RGBA): one line per pair with the sizes, the number of differing pixels, the largest channel difference and the bounding box of the
 differences. With --sheet: one picture showing every pair side by side (A left, B right) on the page ground. Exit 0 when every pair is pixel-equal, 1 otherwise."""
 import argparse
@@ -16,6 +16,7 @@ def main():
     parser.add_argument("pictures", nargs="+")
     parser.add_argument("--sheet")
     parser.add_argument("--crop-a", help="compare this rectangle of every A picture")
+    parser.add_argument("--rows", action="store_true", help="list every picture row that differs: the number of differing pixels and their x range")
     args = parser.parse_args()
     if len(args.pictures) % 2:
         parser.error("pictures come in pairs")
@@ -32,7 +33,8 @@ def main():
             print(f"{Path(left).name} {a.width}x{a.height} | {Path(right).name} {b.width}x{b.height}: sizes differ")
             continue
         delta = ImageChops.difference(a, b)
-        box = delta.getbbox()
+        bands = delta.split()   # the box of a difference in ANY channel (an RGBA picture's own getbbox looks at the alpha channel only)
+        box = ImageChops.lighter(ImageChops.lighter(bands[0], bands[1]), ImageChops.lighter(bands[2], bands[3])).getbbox()
         if box is None:
             print(f"{Path(left).name} | {Path(right).name}: equal ({a.width}x{a.height})")
             continue
@@ -40,6 +42,12 @@ def main():
         count = sum(1 for pixel in delta.getdata() if pixel != (0, 0, 0, 0))
         largest = max(high for _, high in delta.getextrema())
         print(f"{Path(left).name} | {Path(right).name}: {count} of {a.width * a.height} px differ, largest channel difference {largest}, box {box}")
+        if args.rows:
+            flat = list(delta.getdata())
+            for y in range(a.height):
+                columns = [x for x in range(a.width) if flat[y * a.width + x] != (0, 0, 0, 0)]
+                if columns:
+                    print(f"  row {y}: {len(columns)} px, x {columns[0]}..{columns[-1]}")
     if args.sheet:
         width = max(a.width + b.width for a, b in rows) + 24
         sheet = Image.new("RGBA", (width, sum(max(a.height, b.height) + 8 for a, b in rows)), "#0c0f18")

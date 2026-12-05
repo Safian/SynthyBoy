@@ -24,4 +24,4 @@ On the XL Q 1 .. Q 10 follow the ten LEVEL faders; the four-knob banks are [A, B
 
 ## C++ owners
 
-`shell-mpc/overlay/mixer_ui.h` (rows, Q banks, meters); the strips are hand-kept in `skin/defs_mixer.json`. Retired unreferenced C++ symbols (`b87ef437`): `kElementMixer`, cell geometry helpers, `formatRow`, `valueText`, `qGroupName`, `writeCell`, `listOpen`, and `peak_`.
+`shell-mpc/overlay/mixer_ui.h` (rows, Q banks, meters). In `skin/defs_mixer.json` the strip frames (`panel.skin_picture_frames`), the destination label (`selector.skin_list_cells`) and the two level faders (`fader.skin_level_faders`; `fader.render_strip_ground` draws the four `mixer_strip_*_bg.png` strip grounds with the fader scale) are generated; the pan and send sliders are hand-kept. Retired unreferenced C++ symbols (`b87ef437`): `kElementMixer`, cell geometry helpers, `formatRow`, `valueText`, `qGroupName`, `writeCell`, `listOpen`, and `peak_`.

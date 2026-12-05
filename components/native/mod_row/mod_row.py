@@ -16,6 +16,10 @@ from the original Mod page:
 from pathlib import Path
 
 from components.style import (
+    LIST_POPUP,
+    action_button_actions,
+    list_open_actions,
+    toggle_actions,
     argb as _style_argb,
     native_color as _style_native_color,
     color as _style_color,
@@ -101,7 +105,7 @@ def caption_alias(caption):
     return "CapEdit" if caption == "MORE" else f"Cap{caption.title()}"
 
 
-LIST_OVERLAY = "nativeListOverlay"
+LIST_OVERLAY = LIST_POPUP
 ACTION_EDIT_IMAGE = "mod_action_edit.png"
 
 
@@ -181,20 +185,11 @@ def build_cell_definition(kind, width, height, *, image_name=None, skins_dir=Non
             children = [name_lbl, val_lbl]
         else:
             children = [_label_entry("Value", (0, 0, width, height), font_size=_style_size("mod_row.font.value"))]
-        actions = [
-            {"version": 1, "onAction": trigger, "handler": "Toggle Switch", "handleName": "Data", "additionalData": ""}
-            for trigger in ("Mouse Down", "Enter Pressed")
-        ]
+        actions = toggle_actions(touch=True)
 
     elif kind in ("list", "group"):
-        # Toggle Switch on Data first, then Show Overlay: the toggle is what lets ModUi::openList fill the rows, without it the list opens empty (9d9fa2e8b, 42b4c8770)
-        actions = [
-            {"version": 1, "onAction": trigger, "handler": "Toggle Switch", "handleName": "Data", "additionalData": ""}
-            for trigger in ("Mouse Down", "Enter Pressed")
-        ] + [
-            {"version": 1, "onAction": trigger, "handler": "Show Overlay", "handleName": "Data", "additionalData": LIST_OVERLAY}
-            for trigger in ("Mouse Down", "Enter Pressed")
-        ]
+        # Toggle Switch on Data first, then Show Overlay: the toggle is what lets ModUi::openList fill the rows, without it the list opens empty
+        actions = list_open_actions(popup=LIST_OVERLAY, toggle=True)
 
         definition = dropdown_definition(width, height, actions=actions, skins_dir=skins_dir)
         definition["disableCoarseDataWheel"] = True
@@ -211,10 +206,7 @@ def build_cell_definition(kind, width, height, *, image_name=None, skins_dir=Non
             bg_focussed = {"version": 1, "colour": _style_argb("mod_row.focus"), "image": image_name}
         else:
             children = [_label_entry("Name", (0, 0, width, height), font_size=_style_size("mod_row.font.label"))]
-        actions = [
-            {"version": 1, "onAction": trigger, "handler": "Toggle Switch", "handleName": "Data", "additionalData": ""}
-            for trigger in ("Mouse Down", "Enter Pressed")
-        ]
+        actions = action_button_actions(touch=True)
 
     else:
         children = [_label_entry("Value", (0, 0, width, height))]

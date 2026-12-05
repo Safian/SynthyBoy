@@ -14,6 +14,8 @@ from components.native.button.button import gradient_face
 from components.native.level.level import value_label
 from components.style import (
     dim_artwork,
+    list_open_actions,
+    number_actions,
     focus_ring_data,
     host_font_height,
     native_font_em as _native_font_em,
@@ -90,14 +92,7 @@ def build_choice_definition(source_def, overlay_name, rect, label, decoration=()
         action for action in definition.get("actions", [])
         if action.get("handler") != "Show Overlay" and action.get("onAction") not in menu_triggers
     ]
-    for trigger in menu_triggers:
-        definition["actions"].append({
-            "version": 1,
-            "onAction": trigger,
-            "handler": "Show Overlay",
-            "handleName": "Data",
-            "additionalData": overlay_name,
-        })
+    definition["actions"] += list_open_actions(popup=overlay_name)
     if decoration:
         for state in ("focussed", "unfocussed"):
             if state in definition.get("backgroundData", {}):
@@ -519,9 +514,7 @@ def filter_chain_definition(skins_dir, popup):
                              "numFrames": 2, "handleName": f"Power{n + 1}"},
                             (n * (lamp_w + gap), geometry["lamp_y"], lamp_w, lamp_h), focus="No"))
     definition = passive_layer(items)
-    definition.update(ignoreMousePresses=False, disableCoarseDataWheel=True, actions=[
-        {"version": 1, "onAction": event, "handler": "Show Overlay", "handleName": "Data", "additionalData": popup}
-        for event in ("Mouse Down", "Enter Pressed")])
+    definition.update(ignoreMousePresses=False, disableCoarseDataWheel=True, actions=list_open_actions(popup=popup))
     return definition
 
 
@@ -743,38 +736,45 @@ def list_cell_picture(variant, width, height):
     raise ValueError(f"unknown list-cell picture recipe {kind!r}")
 
 
-def list_cell_definition(row, *, skins_dir=None):
+def list_cell_definition(row, *, skins_dir=None, disabled_picture=False):
     """One list cell of `selector.skin_list_cells` (components/sizes.json). A row holds only what differs between members: `file`, `variant` (a key of `selector.skin_list_variants`, which
     owns every look value: picture recipe, face height, title and caption text sizes / colours / case / boxes, label and button names), the `width` of the face, `x` / `y` of the face
-    when it is not the variant's own place, `caption_text` (Text captions), `focus` (a focus ring on the face), `button` = "cell" (the button covers the whole cell) and the host
-    binding ids `button_id` / `button_count`; `inactive` names the disabled twin (derived by `name_value.disabled_cell_definition`, its picture drawn too).
-    The face picture is drawn by the variant's recipe at the face's real size and named by one rule (`list_cell_picture`)."""
+    when it is not the variant's own place, `caption_text` (Text captions), `focus` (a focus ring on the face), `button` = "cell" (the button covers the whole cell) or "self" (no hit
+    button: the cell is the tap target, it toggles Data and shows the list) and the host binding ids `button_id` / `button_count`; `inactive` names the disabled twin (derived by
+    `name_value.disabled_cell_definition`, its picture drawn too). The face picture is drawn by the variant's recipe at the face's real size and named by one rule
+    (`list_cell_picture`); `disabled_picture`: its disabled twin is drawn as well (a header row shows the cell's Off look, `header_rows`)."""
     variant = _style_size("selector.skin_list_variants")[row["variant"]]
     width, height = row["width"], variant["height"]
     face = (row.get("x", variant.get("x", 0)), row.get("y", variant.get("y", 0)), width, height)
     face_rect = " ".join(str(n) for n in face)
-    image, draw = list_cell_picture(row["variant"], width, height)
-    if skins_dir:
+    pictured = variant["picture"] != "none"   # "none": the cell has no face picture of its own (a host-filled `ground` colour, or the face of the cell it lies on)
+    if pictured:
+        image, draw = list_cell_picture(row["variant"], width, height)
+    if skins_dir and pictured:
         Path(skins_dir).mkdir(parents=True, exist_ok=True)
         save_png_filter0(draw(), Path(skins_dir) / image)
-        if row.get("inactive") or row.get("off_face"):   # off_face: a hand-kept compound shows the disabled face picture of this cell
+        if row.get("inactive") or disabled_picture:
             save_png_filter0(dim_artwork(draw()), Path(skins_dir) / image.replace(".png", "_disabled.png"))
-    overlay = [{"version": 1, "onAction": action, "handler": "Show Overlay", "handleName": "Data", "additionalData": "nativeListOverlay"} for action in ("Mouse Down", "Enter Pressed")]
-    clear = {"version": 1, "colour": variant.get("background", "0"), "image": ""}
+    own_tap = row.get("button") == "self"
+    overlay = list_open_actions(toggle=own_tap)
+    clear = {"version": 1, "colour": _style_argb(variant["ground"]) if "ground" in variant else variant.get("background", "0"), "image": ""}
     parts = []
     if row.get("focus"):
         parts.append(_list_cell_part("focus", "Focus", focus_ring_data(), face_rect, when_visible="WhenFocussed"))
     title = variant["title"]
-    parts += [_list_cell_part(variant.get("face_name", "Selector face"), "Image", {"version": 2, "imageType": "Regular", "colour": "0", "image": image}, face_rect),
-              _list_cell_label(title.get("name", "Title"), title["height"], _style_argb("text.value"), title["justification"], "Original", "Value", _variant_rect(title, face, width))]
+    if pictured:
+        parts.append(_list_cell_part(variant.get("face_name", "Selector face"), "Image", {"version": 2, "imageType": "Regular", "colour": "0", "image": image}, face_rect))
+    parts.append(_list_cell_label(title.get("name", "Title"), title["height"], _style_argb("text.value"), title["justification"], "Original", "Value", _variant_rect(title, face, width)))
+    parts[-1]["bounds"]["showWhenDataModelInvalid"] = title.get("show", "Show")
     caption = variant.get("caption")
     if caption:
         parts.append(_list_cell_label(caption["name"], caption["height"], _style_argb("text.muted"), "left verticallyCentred", caption["case"], caption["kind"],
                                       _variant_rect(caption, face, width), row.get("caption_text"), handle=caption["handle"]))
-    button = {"version": 2, "onImage": "native_button_hit.png", "offImage": "native_button_hit.png", "buttonId": row["button_id"], "numButtonsInGroup": row["button_count"],
-              "handleName": variant["button"]["handle"], "gestureBehaviour": "Instant"}
-    whole_cell = row.get("button") == "cell"
-    parts.append(_list_cell_part(variant["button"]["name"], "Button", button, "0 0 1 1" if whole_cell else face_rect, hw_focus="Yes", show="Hide", bounds_type="Proportional" if whole_cell else "Absolute"))
+    if not own_tap:
+        button = {"version": 2, "onImage": "native_button_hit.png", "offImage": "native_button_hit.png", "buttonId": row["button_id"], "numButtonsInGroup": row["button_count"],
+                  "handleName": variant["button"]["handle"], "gestureBehaviour": "Instant"}
+        whole_cell = row.get("button") == "cell"
+        parts.append(_list_cell_part(variant["button"]["name"], "Button", button, "0 0 1 1" if whole_cell else face_rect, hw_focus="Yes", show="Hide", bounds_type="Proportional" if whole_cell else "Absolute"))
     return {"version": 2, "actions": overlay, "backgroundData": {"version": 1, "focussed": dict(clear), "unfocussed": dict(clear)},
             "ignoreMousePresses": False, "disableCoarseDataWheel": variant.get("no_wheel", False), "componentsData": parts}
 
@@ -789,6 +789,162 @@ def list_cells(skins_dir, file):
             if row.get("inactive"):
                 cells[row["inactive"]] = disabled_cell_definition(cells[key])
     return cells
+
+
+# ---- The header rows of the Osc pages (title, power, the cells of the row with their Off look, the route cell) ----
+HEADER_TARGETS = "hdrTargetsButton"                           # the TARGETS button that closes an LFO / RND row
+HEADER_TARGETS_GATE = "RangedEnabling/1/6/7/{kLfoBase + 5}"   # the LFO layouts that have targets
+HEADER_ALIASES = {"title": "HdrTitle", "power": "HdrPower", "on": "HdrOn", "off": "HdrOff", "page": "HdrOscGate", "targets": "HdrTargets",
+                  "route": (("Data", "HdrRoute"), ("NativeActiveGate1", "HdrGate1"), ("NativeActiveGate2", "HdrGate2"), ("ListOpen", "HdrRouteList"))}
+HEADER_POWER = ("hdr_power_on_40x40.png", "hdr_power_off_40x40.png")
+HEADER_PAGE_GATE = "NonZero/{kOscBase + 2}"   # the Osc page shows a source
+HEADER_VIEW = "kOscSettingsView"              # its value: an `osc::SettingsView` (shell-mpc/native_osc_controls.h)
+
+
+def _header_part(name, kind, data, rect, *, remaps=(), gates=(), focus="No", show="Show"):
+    part = _list_cell_part(name, kind, data, " ".join(str(n) for n in rect), hw_focus=focus, show=show)
+    part["handle remapping"]["map"] = [{"key": key, "value": value} for key, value in remaps]
+    if gates:
+        part["bounds"]["version"] = 2
+        part["bounds"]["additionalInvalidatingHandles"] = list(gates)
+    return part
+
+
+def header_member(cell, skins_dir=None, *, off=True):
+    """A cell a header row holds, by its definition name: ((width, height), [the parts of its Off look]). The cell is a row of `selector.skin_list_cells` or of
+    `button.skin_action_cells`; the Off look is DERIVED from the enabled definition (`name_value.disabled_cell_definition` / `button.disabled_button_cell`: the disabled face
+    picture, every label in the disabled colour; a Button becomes its disabled picture), and its pictures are drawn here (`off`)."""
+    from components.native.button.button import action_cell_definition, action_pictures, disabled_button_cell, write_pictures
+    from components.native.name_value.name_value import disabled_cell_definition
+    lists, buttons = _style_size("selector.skin_list_cells"), _style_size("button.skin_action_cells")
+    if cell in lists:
+        row = lists[cell]
+        size = (row["width"], _style_size("selector.skin_list_variants")[row["variant"]]["height"])
+        return size, disabled_cell_definition(list_cell_definition(row, skins_dir=skins_dir, disabled_picture=off))["componentsData"]
+    row = buttons[cell]
+    pictures = action_pictures(row)
+    if off:
+        write_pictures(skins_dir, pictures, disabled=True)
+    parts = []
+    for part in disabled_button_cell(action_cell_definition(row, pictures))["componentsData"]:
+        data = part["componentData"]["data"]
+        parts.append(_list_cell_part(part["componentData"]["name"], "Image", {"version": 2, "imageType": "Regular", "colour": "0", "image": data["offImage"]}, part["bounds"]["bounds"]))
+    return tuple(row["size"][-2:]), parts
+
+
+def header_row_definition(row, *, skins_dir=None):
+    """One header row of `selector.skin_header_rows` (components/sizes.json). A row holds only what differs: `file`, `title_width` and `title_kind` (the title shows the Value or
+    the Name of its handle), the `slots` from left to right and what closes the row: `route` (an Osc row: the power button after the title and this route cell, a row of
+    `selector.skin_list_cells` placed as its `NativeActive` pair, at the end) or `targets` (an LFO / RND row: the TARGETS button at the end). A slot is the list of the cells
+    that take the same place (one per settings view): `name`, `cell` (a definition of `selector.skin_list_cells` or `button.skin_action_cells`: its size is the size of the
+    slot), `handles` (its aliases -> the aliases of the row, or `{C++ symbol}` for a handle of its own: the `ListOpen` handle of that opener is then looked up,
+    `host_params.list_open`), optional `views` (one `osc::SettingsView` name, or the first and the last of a range), `focus` (the hardware focus of the instance, default Yes)
+    and `state` = "off" (only the Off look, in every power state).
+    Everything else is the builder's: the place of every part (the look record `selector.skin_header_row`: margin, gap, height), the title look, the power button, the gates
+    (a cell of an Osc row: `HdrOn` + its views; its Off look: `HdrOff` + its views; power and route: the page gate + `HdrOscGate`; TARGETS: the layouts that have targets)
+    and the Off look of every cell of a row with a power button (`header_member`)."""
+    from components.native.host_params import host_params
+    look = _style_size("selector.skin_header_row")
+    alias = HEADER_ALIASES
+    margin, gap, height = look["margin"], look["gap"], look["height"]
+    members = [member for slot in row["slots"] for member in slot]
+    view_names = tuple(dict.fromkeys(f"osc::{name}" for member in members for name in member.get("views", ())))
+    views = host_params.offsets(*view_names, "osc::kLastSettings") if view_names else {}
+    page_gate, view_handle, targets_gate = host_params.resolve(HEADER_PAGE_GATE, "{%s}" % HEADER_VIEW, HEADER_TARGETS_GATE)
+    powered = "route" in row
+
+    def remaps(member):
+        """The remap pairs of a member: aliases as they are, `{symbol}` handles as their `Parameter N`, with the `ListOpen` handle of such an opener."""
+        pairs = dict(member["handles"])
+        own = pairs["Data"][1:-1] if pairs["Data"].startswith("{") else None
+        pairs = dict(zip(pairs, host_params.resolve(*pairs.values())))
+        if own and "ListOpen" not in pairs:
+            pairs["ListOpen"] = host_params.list_open(own)[own]
+        return pairs
+
+    def view_gate(member):
+        names = member.get("views")
+        if not names:
+            return []
+        values, count = [views[f"osc::{name}"] for name in names], views["osc::kLastSettings"] + 1
+        return [f"{'Indexed' if len(values) == 1 else 'Ranged'}Enabling/{'/'.join(str(v) for v in values)}/{count}/{view_handle}"]
+
+    title = _list_cell_label("Title", look["title_height"], _style_argb("text.value"), "left verticallyCentred", "Original", row["title_kind"], f"{margin} {margin} {row['title_width']} {height}")
+    title["handle remapping"]["map"] = [{"key": "Data", "value": alias["title"]}]
+    x = margin + row["title_width"] + gap
+    power = {"version": 2, "onImage": HEADER_POWER[0], "offImage": HEADER_POWER[1], "buttonId": 1, "numButtonsInGroup": 1, "handleName": "Data", "gestureBehaviour": "Instant"}
+    page = [page_gate, alias["page"]]
+    parts = [title]
+    if powered:
+        parts.append(_header_part("Power", "Button", power, (x, margin, look["power"], height), remaps=[("Data", alias["power"])], gates=page, focus="Yes", show="Hide"))
+        x += look["power"] + gap
+    instance = {"version": 1, "handleName": "Data"}
+    for slot in row["slots"]:
+        width = 0
+        for member in slot:
+            off_only = member.get("state") == "off"
+            (width, cell_height), off_parts = header_member(member["cell"], skins_dir, off=powered)
+            gate = view_gate(member)
+            handles = {} if off_only else remaps(member)
+            if not off_only:
+                parts.append(_header_part(member["name"], member["cell"], dict(instance), (x, margin, width, cell_height), remaps=handles.items(),
+                                          gates=[alias["on"]] + gate if powered else gate, focus=member.get("focus", "Yes"), show="Show" if powered else "Hide"))
+            for part in off_parts if powered else ():
+                px, py, pw, ph = (int(n) for n in part["bounds"]["bounds"].split())
+                data = part["componentData"]["data"]
+                handle = data.get("handleName")
+                parts.append(_header_part(f"{member['name']} off {part['componentData']['name']}", part["componentData"]["type"], data, (x + px, margin + py, pw, ph),
+                                          remaps=[(handle, handles[handle])] if handle else (), gates=([] if off_only else [alias["off"]]) + gate))
+        x += width + gap
+    if powered:
+        route = _style_size("selector.skin_list_cells")[row["route"]]
+        parts.append(_header_part("Route", f"NativeActive {row['route']}", dict(instance), (x, margin, route["width"], height), remaps=alias["route"], gates=page,
+                                  focus="Children", show="Hide"))
+    if row.get("targets"):
+        (width, cell_height), _ = header_member(HEADER_TARGETS, skins_dir, off=False)
+        parts.append(_header_part("Targets", HEADER_TARGETS, dict(instance), (x, margin, width, cell_height), remaps=[("Data", alias["targets"])], gates=[targets_gate], show="Hide"))
+    clear = {"version": 1, "colour": "0", "image": ""}
+    return {"version": 2, "actions": [], "backgroundData": {"version": 1, "focussed": dict(clear), "unfocussed": dict(clear)},
+            "ignoreMousePresses": True, "disableCoarseDataWheel": False, "componentsData": parts}
+
+
+# ---- The tiles of the Osc detail grid: one definition per row of the grid, every cell kind of that row stacked over the whole tile, shown by its kind gate ----
+DETAIL_TILE_KINDS = (("Uni", "oscNativeSetting_dial_uni", ()), ("Bi", "oscNativeSetting_dial_bi", ()), ("Toggle", "oscNativeSetting_toggle", ()),
+                     ("Number", "oscNativeSetting_dial_uni", ()), ("Action", "oscNativeSetting_action", (("Data", "DataAct"),)))
+DETAIL_TILE_MENU = ("oscDetailMenuFace", "oscNativeSetting_menuDetailValue")   # the face every menu kind shares (gate `KindMenu`), the value cell of one menu
+
+
+def detail_tile_definition(menus):
+    """One tile of the Osc detail grid for the `menus` (indices of `oscdetail::kMenuSuffixes`) its row can show: the cell of every plain kind (`oscdetail::Kind`), the menu
+    face and one value cell per menu, each over the whole tile and gated on the alias `Kind<visual kind>` (a menu's visual kind follows `oscdetail::Action`); a menu binds
+    its own handle (`oscDetailMenuOffset (menu)`) and the opener of its list."""
+    from components.native.host_params import host_params
+    kinds = host_params.offsets(*(f"oscdetail::{name}" for name, _, _ in DETAIL_TILE_KINDS))
+    handles = [f"oscDetailMenuOffset ({menu})" for menu in menus]
+    data, opener = host_params.parameters(*handles), host_params.list_open(*handles)
+    instance = {"version": 1, "handleName": "Data"}
+
+    def layer(name, kind, gate, remaps=(), focus="Yes"):
+        part = _list_cell_part(name, kind, dict(instance), "0 0 1 1", hw_focus=focus, show="Hide", bounds_type="Proportional")
+        part["handle remapping"]["map"] = [{"key": key, "value": value} for key, value in remaps]
+        part["bounds"].update(version=2, additionalInvalidatingHandles=[gate])
+        return part
+
+    parts = [layer(str(kinds[f"oscdetail::{name}"]), cell, f"Kind{kinds[f'oscdetail::{name}']}", remaps) for name, cell, remaps in DETAIL_TILE_KINDS]
+    parts.append(layer("Menu face", DETAIL_TILE_MENU[0], "KindMenu", focus="No"))
+    first_menu = kinds["oscdetail::Action"] + 1
+    parts += [layer(str(first_menu + menu), DETAIL_TILE_MENU[1], f"Kind{first_menu + menu}", (("Data", data[handle]), ("ListOpen", opener[handle]))) for menu, handle in zip(menus, handles)]
+    return passive_layer(parts)
+
+
+def detail_tiles(skins_dir, file):
+    """The detail tiles of `selector.skin_detail_tiles` (key -> file, menus) that live in skin/`file`: {definition key: definition}."""
+    return {key: detail_tile_definition(row["menus"]) for key, row in _style_size("selector.skin_detail_tiles").items() if row["file"] == file}
+
+
+def header_rows(skins_dir, file):
+    """The header rows of `selector.skin_header_rows` that live in skin/`file`: {definition key: definition}."""
+    return {key: header_row_definition(row, skins_dir=skins_dir) for key, row in _style_size("selector.skin_header_rows").items() if row["file"] == file}
 
 
 def number_menu_cell_definition(row, *, skins_dir=None):
@@ -808,7 +964,7 @@ def number_menu_cell_definition(row, *, skins_dir=None):
     pad = look["pad"]
     title_rect = f"{pad} {face_y + pad} {width - 2 * pad} {look['title_box']}"
     caption_rect = f"{pad} {face_y + pad + look['title_box']} {width - 2 * pad} {look['caption_box']}"
-    actions = [{"version": 1, "onAction": action, "handler": "Show Overlay", "handleName": "Data", "additionalData": POPUP_NUMBER_MENU} for action in ("Mouse Down", "Enter Pressed")]
+    actions = number_actions(popup=POPUP_NUMBER_MENU)
     parts = [_list_cell_part("Selector face", "Image", {"version": 2, "imageType": "Regular", "colour": "0", "image": image}, f"0 {face_y} {width} {box}"),
              _list_cell_label("Title", look["title_height"], _style_argb("text.value"), centre, "Original", "Value", title_rect),
              _list_cell_label("Name", look["caption_height"], _style_argb("text.muted"), centre, "Original", "Text", caption_rect, row["caption_text"])]

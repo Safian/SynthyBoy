@@ -29,6 +29,7 @@ BASE_EXPRESSION = "hostmap::kNativeUiBase"
 _PROBE = """#include "host_param_map.h"
 #include "native_fx_chain.h"
 #include "choice_list_slots.h"
+#include "native_osc_detail.h"
 #include <cstdio>
 {table}
 using namespace synthyboy_mpc;
@@ -144,6 +145,15 @@ def parameter(name, modifier=""):
 def parameters(*names):
     """{name: "Parameter N"} for several names with one compile."""
     return {name: f"Parameter {number}" for name, number in parameter_numbers(*names).items()}
+
+
+def resolve(*texts):
+    """The texts with every `{expression}` replaced by the `Parameter N` of that native UI offset (`"NonZero/{kOscBase + 2}"` -> `"NonZero/Parameter 356"`), one compile for
+    all of them: how a table row or a builder names a handle by its C++ symbol."""
+    import re
+    names = tuple(dict.fromkeys(name for text in texts for name in re.findall(r"\{([^{}]+)\}", text)))
+    numbers = parameters(*names) if names else {}
+    return [re.sub(r"\{([^{}]+)\}", lambda match: numbers[match.group(1)], text) for text in texts]
 
 
 def list_open(*names):

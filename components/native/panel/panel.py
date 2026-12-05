@@ -72,7 +72,7 @@ def flat_shapes(skins_dir, file):
 
 def picture_frames(skins_dir, file):
     """The picture frames of `panel.skin_picture_frames` (key -> file, strip) that live in skin/`file`: {definition key: definition}. The picture of a mixer strip frame is
-    `mixer_strip_<strip>_bg.png` (hand-kept in skin/: no recipe draws the strip grounds)."""
+    `mixer_strip_<strip>_bg.png` (drawn by `fader.render_strip_ground`, written with the LEVEL faders: `fader.level_faders`)."""
     return {key: picture_frame_definition(f"mixer_strip_{row['strip']}_bg.png") for key, row in _style_size("panel.skin_picture_frames").items() if row["file"] == file}
 
 

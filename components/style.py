@@ -107,6 +107,38 @@ def focus_ring_data():
     }
 
 
+# ---- The action lists of the skin cells: one function per cell kind; a builder never writes an action record itself ----
+LIST_POPUP = "nativeListOverlay"         # the one popup of every list
+NUMBER_POPUP = "fx editor number menu"   # the number menu of every number cell
+CELL_TRIGGERS = ("Mouse Down", "Enter Pressed")   # a tap and the hardware Enter key
+
+
+def _actions(handler, triggers, handle, data=""):
+    return [{"version": 1, "onAction": trigger, "handler": handler, "handleName": handle, "additionalData": data} for trigger in triggers]
+
+
+def toggle_actions(*, touch=False, handle="Data"):
+    """A toggle cell: Enter Pressed toggles the switch; its Button takes the tap. `touch`: the cell has no Button, so the tap toggles too."""
+    return _actions("Toggle Switch", CELL_TRIGGERS if touch else CELL_TRIGGERS[1:], handle)
+
+
+def list_open_actions(*, handle="Data", popup=LIST_POPUP, toggle=False):
+    """A list opener: a tap or Enter Pressed shows the popup of the list on `handle`. `toggle`: the cell has no `ListOpen` button, it toggles `handle` first
+    (the plugin fills the rows on that write; without it the list opens empty)."""
+    return (toggle_actions(touch=True, handle=handle) if toggle else []) + _actions("Show Overlay", CELL_TRIGGERS, handle, popup)
+
+
+def number_actions(*, handle="Data", popup=NUMBER_POPUP):
+    """A number cell: a tap or Enter Pressed shows the number menu of `handle`."""
+    return _actions("Show Overlay", CELL_TRIGGERS, handle, popup)
+
+
+def action_button_actions(*, touch=False, handle="Data"):
+    """An action button: its Button writes the handle, the cell has no action of its own. `touch`: the cell is the tap target (no Button): a tap or Enter Pressed
+    toggles `handle`."""
+    return _actions("Toggle Switch", CELL_TRIGGERS, handle) if touch else []
+
+
 def _dim_artwork(image):
     from PIL import ImageOps
     grey = ImageOps.colorize(image.convert("L"), color("inactive.preview.dark"), color("inactive.preview.light"))

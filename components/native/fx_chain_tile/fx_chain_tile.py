@@ -15,6 +15,7 @@ from components.native.button.button import TRANSPARENT_HIT, entry as _entry, bu
 from components.native.name_value.name_value import _label_component
 from components.native.selector.selector import _image_component, save_png_filter0
 from components.style import (
+    list_open_actions,
     argb as _argb,
     color as _color,
     host_font_height as _host_font_height,
@@ -303,9 +304,7 @@ def build_add_tile_definition():
     rect = (0, 0, aw, ah)
     list_open = _button("list open", rect, TRANSPARENT_HIT, count=2)
     list_open["componentData"]["data"]["handleName"] = "ListOpen"
-    actions = [{"version": 1, "onAction": trigger, "handler": "Show Overlay", "handleName": "Data", "additionalData": "nativeListOverlay"}
-               for trigger in ("Mouse Down", "Enter Pressed")]
-    return {"version": 2, "actions": actions, "backgroundData": _background(), "ignoreMousePresses": False, "disableCoarseDataWheel": False,
+    return {"version": 2, "actions": list_open_actions(), "backgroundData": _background(), "ignoreMousePresses": False, "disableCoarseDataWheel": False,
             "componentsData": [_image_component("Face add", f"fx_tile_add_{aw}x{ah}.png", rect), list_open]}
 
 

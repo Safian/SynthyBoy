@@ -14,6 +14,8 @@
     "focus.cyan": "#19c6e0",
     "dial.value": "#4c8dff",
     "surface.panel": "#121930",
+    "mixer_strip.panel": "#181b2c",
+    "mixer_strip.panel.border": "#575a72",
     "field.surface": "#12182d",
     "field.border": "#1c2651",
     "field.focus": "#202a44",

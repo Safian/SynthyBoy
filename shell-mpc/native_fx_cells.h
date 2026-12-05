@@ -17,14 +17,13 @@ struct FxLayout
     int id;
     int panelX, panelY, panelW, panelH;
     int displayX, displayY, displayW, displayH;
-    int choiceX, choiceY, choiceW, choiceH, choicePitch;
     int slotX, slotY, slotW, slotH, slotStrideX, slotStrideY;
 };
 constexpr FxLayout kFxLayouts[] = {
     // 1 = EffectPanel: left choices (Choice 0..3), 292x248 display aperture, 10-slot right grid (Row 1: 0..4 at tab y 240, Row 2: 5..9 at tab y 452, below the third splitter lane that ends at 436)
-    { 1, 8, 168, 1264, 452, 244, 240, 292, 248, 24, 240, 204, 64, 80, 552, 240, 136, 164, 142, 212 },
+    { 1, 8, 168, 1264, 452, 244, 240, 292, 248, 552, 240, 136, 164, 142, 212 },
     // 2 = SplitterLanes: 3 splitter band lanes upper, Row 2 slots 5..9 lower
-    { 2, 8, 168, 1264, 452,   0,   0,   0,   0,  0,   0,   0,  0,  0, 552, 240, 136, 164, 142, 212 },
+    { 2, 8, 168, 1264, 452,   0,   0,   0,   0, 552, 240, 136, 164, 142, 212 },
 };
 static_assert (sizeof kFxLayouts / sizeof *kFxLayouts == kFxLayoutLast);
 

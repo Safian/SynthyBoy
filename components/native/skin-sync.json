@@ -181,7 +181,8 @@
       "name": "selector_lfo",
       "module": "components.native.selector.selector",
       "builders": [
-        "build_skin_definitions_lfo"
+        "build_skin_definitions_lfo",
+        "header_rows:defs_lfo.json"
       ],
       "target": "skin/defs_lfo.json"
     },
@@ -307,7 +308,9 @@
       "name": "selector_cells_osc",
       "module": "components.native.selector.selector",
       "builders": [
-        "list_cells:defs_osc.json"
+        "list_cells:defs_osc.json",
+        "detail_tiles:defs_osc.json",
+        "header_rows:defs_osc.json"
       ],
       "target": "skin/defs_osc.json"
     },
@@ -403,7 +406,8 @@
       "name": "button_actions_lfo",
       "module": "components.native.button.button",
       "builders": [
-        "action_cells:defs_lfo.json"
+        "action_cells:defs_lfo.json",
+        "label_cells:defs_lfo.json"
       ],
       "target": "skin/defs_lfo.json"
     },
@@ -419,7 +423,8 @@
       "name": "button_actions_osc",
       "module": "components.native.button.button",
       "builders": [
-        "action_cells:defs_osc.json"
+        "action_cells:defs_osc.json",
+        "label_cells:defs_osc.json"
       ],
       "target": "skin/defs_osc.json"
     },
@@ -475,7 +480,8 @@
       "name": "button_actions_common",
       "module": "components.native.button.button",
       "builders": [
-        "action_cells:defs_common.json"
+        "action_cells:defs_common.json",
+        "label_cells:defs_common.json"
       ],
       "target": "skin/defs_common.json"
     },
@@ -576,6 +582,30 @@
         "page_titles:defs_macro.json"
       ],
       "target": "skin/defs_macro.json"
+    },
+    {
+      "name": "selector_cells_mixer",
+      "module": "components.native.selector.selector",
+      "builders": [
+        "list_cells:defs_mixer.json"
+      ],
+      "target": "skin/defs_mixer.json"
+    },
+    {
+      "name": "button_radio_voice",
+      "module": "components.native.button.button",
+      "builders": [
+        "radio_rows:defs_voice.json"
+      ],
+      "target": "skin/defs_voice.json"
+    },
+    {
+      "name": "fader_level_mixer",
+      "module": "components.native.fader.fader",
+      "builders": [
+        "level_faders:defs_mixer.json"
+      ],
+      "target": "skin/defs_mixer.json"
     },
     {
       "name": "panel_pictures_mixer",

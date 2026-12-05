@@ -3563,7 +3563,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "fx_subtab_off_112x36.png"
+         "image": "fx_subtab_off_80x36.png"
         }
        },
        "handle remapping": {
@@ -3592,7 +3592,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "fx_subtab_on_112x36.png"
+         "image": "fx_subtab_on_80x36.png"
         }
        },
        "handle remapping": {
@@ -3704,7 +3704,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "fx_subtab_off_112x36.png"
+         "image": "fx_subtab_off_80x36.png"
         }
        },
        "handle remapping": {
@@ -3733,7 +3733,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "fx_subtab_on_112x36.png"
+         "image": "fx_subtab_on_80x36.png"
         }
        },
        "handle remapping": {
@@ -3845,7 +3845,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "fx_subtab_off_112x36.png"
+         "image": "fx_subtab_off_80x36.png"
         }
        },
        "handle remapping": {
@@ -3874,7 +3874,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "fx_subtab_on_112x36.png"
+         "image": "fx_subtab_on_80x36.png"
         }
        },
        "handle remapping": {

@@ -9575,20 +9575,20 @@
         "type": "Label",
         "data": {
          "version": 1,
-         "type": "Name",
-         "handleName": "Caption",
          "textStyle": {
           "version": 1,
-          "colour": "ffeef1ff",
           "font": {
            "version": 1,
            "name": "Titillium Web",
            "style": "SemiBold",
-           "height": 22
+           "height": 22.0
           },
+          "colour": "ffeef1ff",
           "justification": "horizontallyCentred verticallyCentred",
           "case": "Original"
-         }
+         },
+         "type": "Name",
+         "handleName": "Caption"
         }
        },
        "handle remapping": {
@@ -12457,7 +12457,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "12 0 784 40"
+        "bounds": "12 0 764 40"
        }
       },
       {
@@ -13030,7 +13030,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "143 8 784 40",
+        "bounds": "143 8 764 40",
         "additionalInvalidatingHandles": [
          "HdrOff",
          "IndexedEnabling/3/9/Parameter 452"
@@ -13058,15 +13058,15 @@
           "case": "Upper Case"
          },
          "type": "Value",
-         "handleName": "Data"
+         "handleName": "TypeName"
         }
        },
        "handle remapping": {
         "version": 1,
         "map": [
          {
-          "key": "Data",
-          "value": "HdrSource"
+          "key": "TypeName",
+          "value": "HdrType"
          }
         ]
        },
@@ -13189,7 +13189,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "143 8 784 40",
+        "bounds": "143 8 764 40",
         "additionalInvalidatingHandles": [
          "HdrOff",
          "RangedEnabling/4/8/9/Parameter 452"
@@ -13217,15 +13217,15 @@
           "case": "Upper Case"
          },
          "type": "Value",
-         "handleName": "Data"
+         "handleName": "TypeName"
         }
        },
        "handle remapping": {
         "version": 1,
         "map": [
          {
-          "key": "Data",
-          "value": "HdrSource"
+          "key": "TypeName",
+          "value": "HdrType"
          }
         ]
        },
@@ -13405,7 +13405,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Detail off DETAIL 1",
+        "name": "Detail 1 off DETAIL",
         "type": "Image",
         "data": {
          "version": 2,
