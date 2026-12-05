@@ -560,14 +560,6 @@ public:
     int openCount[32] = {};
     int closeCount[32] = {};
     uint64_t clockMs = 1000;
-    int writesSeen = 0;
-    int grabIoctlsSeen = 0;
-    // the tap injection: a node opened O_RDWR gets the descriptor 200 + index (the reader's own is 100 + index)
-    std::vector<uint8_t> written;      // every byte written through a writable descriptor, in order
-    int writeFdSeen = -1;
-    bool echoWrites = false;           // the kernel hands what is injected back to the readers of the node
-    bool failWrites = false;
-    bool refuseWritable = false;       // the node cannot be opened for writing
 
     int open (const char* path, int flags) override
     {
@@ -579,16 +571,6 @@ public:
                 errno = ENOENT;
                 return -1;
             }
-            if ((flags & O_ACCMODE) == O_RDWR)
-            {
-                if (refuseWritable)
-                {
-                    errno = EACCES;
-                    return -1;
-                }
-                ++openCount[idx];
-                return 200 + idx;
-            }
             openFlagsSeen[idx] = flags;
             ++openCount[idx];
             return 100 + idx; // Synthetic fd
@@ -597,35 +579,8 @@ public:
         return -1;
     }
 
-    ssize_t write (int fd, const void* buf, size_t count) override
-    {
-        const int idx = fd - 200;
-        if (idx < 0 || idx >= 32 || ! nodes[idx].exists)
-        {
-            errno = EBADF;
-            return -1;
-        }
-        if (failWrites)
-        {
-            errno = EIO;
-            return -1;
-        }
-        ++writesSeen;
-        writeFdSeen = fd;
-        const auto* p = static_cast<const uint8_t*> (buf);
-        written.insert (written.end(), p, p + count);
-        if (echoWrites)
-            nodes[idx].stream.insert (nodes[idx].stream.end(), p, p + count);
-        return static_cast<ssize_t> (count);
-    }
-
     int close (int fd) override
     {
-        if (fd >= 200 && fd < 232)
-        {
-            ++closeCount[fd - 200];
-            return 0;
-        }
         const int idx = fd - 100;
         if (idx >= 0 && idx < 32)
         {
@@ -974,240 +929,6 @@ static void testLinuxReaderPartialRecordRead()
 
 // -------------------------------------------------------------------------------------------------
 // Main
-// -------------------------------------------------------------------------------------------------
-
-// -------------------------------------------------------------------------------------------------
-// Tests: the tap injection (mapUiToPanel, the write through the same node, the reader ignoring its own events)
-// -------------------------------------------------------------------------------------------------
-
-static void testMapUiToPanelRoundTrip()
-{
-    struct Panel { int w, h, abs; const char* name; };
-    const Panel panels[] = { { 800, 1280, 2048, "Key 61 800x1280 abs 2048" }, { 1080, 1920, 4095, "XL 1080x1920 abs 4095" }, { 1920, 1080, 4095, "XL 1920x1080 abs 4095" } };
-    for (const Panel& pn : panels)
-        for (int rot : { 0, 90, 180, 270 })
-        {
-            TouchDecoder d (pn.w, pn.h, rot);
-            d.setRanges (0, pn.abs, 0, pn.abs);
-            const bool turned = rot == 90 || rot == 270;
-            const int uw = turned ? pn.h : pn.w, uh = turned ? pn.w : pn.h;
-            int bad = 0, checked = 0;
-            for (int y = 0; y < uh; y += 7)
-                for (int x = 0; x < uw; x += 5)
-                {
-                    int sx = 0, sy = 0, ux = -1, uy = -1;
-                    d.mapUiToPanel (x, y, sx, sy);
-                    d.mapPanelToUi (sx, sy, ux, uy);
-                    ++checked;
-                    if (ux != x || uy != y || sx < 0 || sx > pn.abs || sy < 0 || sy > pn.abs)
-                        ++bad;
-                }
-            for (int cx : { 0, uw - 1 })
-                for (int cy : { 0, uh - 1 })
-                {
-                    int sx = 0, sy = 0, ux = -1, uy = -1;
-                    d.mapUiToPanel (cx, cy, sx, sy);
-                    d.mapPanelToUi (sx, sy, ux, uy);
-                    ++checked;
-                    if (ux != cx || uy != cy)
-                        ++bad;
-                }
-            check (bad == 0 && checked > 100, std::string ("mapUiToPanel is the inverse of mapPanelToUi: ") + pn.name + ", rotation " + std::to_string (rot) + " (" + std::to_string (bad) + " of " + std::to_string (checked) + " wrong)");
-        }
-
-    // outside the screen: clamped onto it
-    TouchDecoder d (800, 1280, 90);
-    d.setRanges (0, 2048, 0, 2048);
-    int sx = 0, sy = 0, ux = 0, uy = 0;
-    d.mapUiToPanel (5000, -20, sx, sy);
-    d.mapPanelToUi (sx, sy, ux, uy);
-    check (ux == 1279 && uy == 0, "mapUiToPanel clamps a point outside the screen onto its edge");
-
-    // the Key 61 probe's point: upright (900, 400) is panel x = uiY, panel y = 1279 - uiX (the shell tool mtouch)
-    d.mapUiToPanel (900, 400, sx, sy);
-    const int probeX = 400 * 2048 / 799, probeY = (1279 - 900) * 2048 / 1279;
-    check (std::abs (sx - probeX) <= 1 && std::abs (sy - probeY) <= 1, "Key 61, rotation 90: (900, 400) lands where the probe put it (panel x = uiY, panel y = 1279 - uiX)");
-}
-
-static FakeTouchSyscalls::Node key61Node()
-{
-    FakeTouchSyscalls::Node n;
-    n.exists = true;
-    n.hasEvAbs = true;
-    n.hasBtnTouch = true;
-    n.hasMtX = n.hasMtY = true;
-    n.maxX = 2048;
-    n.maxY = 2048;
-    return n;
-}
-
-static std::vector<input_event> eventsOf (const std::vector<uint8_t>& bytes)
-{
-    std::vector<input_event> out (bytes.size() / sizeof (input_event));
-    if (! out.empty())
-        std::memcpy (out.data(), bytes.data(), out.size() * sizeof (input_event));
-    return out;
-}
-
-static void testInjectionSequence()
-{
-    FakeTouchSyscalls fake;
-    fake.nodes[2] = key61Node();
-    LinuxTouchReader reader (fake, 90);
-    check (reader.nodeIndex() == 2, "inject: the reader found the Key 61 node");
-    check (fake.openCount[2] == 1, "inject: nothing is opened for writing before the first injection");
-
-    check (reader.injectTapDown (900, 400), "inject: injectTapDown writes");
-    check (fake.writeFdSeen == 202 && fake.openCount[2] == 2, "inject: the same node is reopened O_RDWR once (a second descriptor, the reader's own stays)");
-    check (reader.fd() == 102, "inject: the reader's own descriptor is untouched");
-    std::vector<input_event> ev = eventsOf (fake.written);
-    check (ev.size() == 8 && fake.written.size() == 8 * sizeof (input_event) && fake.writesSeen == 1, "inject: the whole down packet is ONE write of 8 records");
-    if (ev.size() == 8)
-    {
-        int sx = 0, sy = 0;
-        reader.decoder().mapUiToPanel (900, 400, sx, sy);
-        check (ev[0].type == EV_ABS && ev[0].code == ABS_MT_SLOT && ev[0].value == 0, "inject down: ABS_MT_SLOT 0");
-        check (ev[1].type == EV_ABS && ev[1].code == ABS_MT_TRACKING_ID && ev[1].value >= LinuxTouchReader::kInjectIdBase, "inject down: ABS_MT_TRACKING_ID from 4000 up");
-        check (ev[2].type == EV_ABS && ev[2].code == ABS_MT_POSITION_X && ev[2].value == sx, "inject down: ABS_MT_POSITION_X in ABS units");
-        check (ev[3].type == EV_ABS && ev[3].code == ABS_MT_POSITION_Y && ev[3].value == sy, "inject down: ABS_MT_POSITION_Y in ABS units");
-        check (ev[4].type == EV_ABS && ev[4].code == ABS_X && ev[4].value == sx && ev[5].type == EV_ABS && ev[5].code == ABS_Y && ev[5].value == sy, "inject down: ABS_X / ABS_Y too");
-        check (ev[6].type == EV_KEY && ev[6].code == BTN_TOUCH && ev[6].value == 1, "inject down: BTN_TOUCH 1");
-        check (ev[7].type == EV_SYN && ev[7].code == SYN_REPORT, "inject down: SYN_REPORT");
-        check (sx > 0 && sx < 2048 && sy > 0 && sy < 2048, "inject down: the point is inside the ABS range");
-    }
-    const int firstId = ev.size() > 1 ? ev[1].value : 0;
-    check (reader.injecting(), "inject: the finger is down");
-
-    fake.written.clear();
-    reader.injectTapUp();
-    ev = eventsOf (fake.written);
-    check (ev.size() == 4, "inject up: one write of 4 records");
-    if (ev.size() == 4)
-    {
-        check (ev[0].code == ABS_MT_SLOT && ev[0].value == 0, "inject up: ABS_MT_SLOT 0");
-        check (ev[1].type == EV_ABS && ev[1].code == ABS_MT_TRACKING_ID && ev[1].value == -1, "inject up: tracking id -1");
-        check (ev[2].type == EV_KEY && ev[2].code == BTN_TOUCH && ev[2].value == 0, "inject up: BTN_TOUCH 0");
-        check (ev[3].type == EV_SYN && ev[3].code == SYN_REPORT, "inject up: SYN_REPORT");
-    }
-    check (! reader.injecting(), "inject: the finger is up");
-    fake.written.clear();
-    reader.injectTapUp();
-    check (fake.written.empty(), "inject: a release without a press writes nothing");
-
-    check (reader.injectTapDown (900, 400), "inject: a second tap");
-    ev = eventsOf (fake.written);
-    check (ev.size() == 8 && ev[1].value != firstId && ev[1].value >= LinuxTouchReader::kInjectIdBase, "inject: every tap has a new tracking id from 4000 up");
-    check (fake.openCount[2] == 2, "inject: the writable descriptor is kept (opened once)");
-    reader.injectTapUp();
-
-    // a finger still down by injection is lifted first
-    fake.written.clear();
-    reader.injectTapDown (900, 400);
-    fake.written.clear();
-    reader.injectTapDown (100, 100);
-    ev = eventsOf (fake.written);
-    check (ev.size() == 12 && ev[1].value == -1, "inject: a new press lifts the one still down first");
-    reader.injectTapUp();
-
-    // the node going away: a finger of ours that is down is lifted before the descriptors are closed
-    fake.written.clear();
-    reader.injectTapDown (900, 400);
-    fake.written.clear();
-    reader.closeNode();
-    ev = eventsOf (fake.written);
-    check (ev.size() == 4 && ev[1].value == -1, "inject: closing the node lifts our finger");
-    check (fake.closeCount[2] >= 2, "inject: both descriptors are closed");
-}
-
-static void testInjectionFailures()
-{
-    {
-        FakeTouchSyscalls fake;
-        fake.nodes[2] = key61Node();
-        fake.refuseWritable = true;
-        LinuxTouchReader reader (fake, 90);
-        const int opens = fake.openCount[2];
-        check (! reader.injectTapDown (900, 400), "inject: a node that cannot be written: false");
-        reader.injectTapDown (900, 400);
-        check (fake.writesSeen == 0 && ! reader.injecting(), "inject: nothing written, no finger down");
-        check (fake.openCount[2] == opens, "inject: a refused node is not tried again every step");
-    }
-    {
-        FakeTouchSyscalls fake;
-        fake.nodes[2] = key61Node();
-        fake.failWrites = true;
-        LinuxTouchReader reader (fake, 90);
-        check (! reader.injectTapDown (900, 400) && ! reader.injecting(), "inject: a failed write: false, no finger down");
-    }
-    {
-        FakeTouchSyscalls fake;   // no node at all
-        LinuxTouchReader reader (fake, 90);
-        check (! reader.injectTapDown (900, 400), "inject: no touch node: false");
-    }
-    {
-        // the interface default: an input that cannot inject says so
-        struct Plain final : ITouchInput
-        {
-            void configure (int, int, int) override {}
-            int poll (const std::function<void (const TouchEvent&)>&) override { return 0; }
-        } plain;
-        check (! plain.injectTapDown (900, 400), "ITouchInput: the default injectTapDown returns false");
-        plain.injectTapUp();
-    }
-}
-
-static void testOwnEventsIgnored()
-{
-    FakeTouchSyscalls fake;
-    fake.nodes[2] = key61Node();
-    fake.echoWrites = true;
-    LinuxTouchReader reader (fake, 90);
-    std::vector<TouchEvent> got;
-    auto handler = [&got] (const TouchEvent& e) { got.push_back (e); };
-
-    reader.injectTapDown (900, 400);
-    reader.poll (0, handler);
-    check (got.empty() && ! reader.decoder().isDown(), "own events: the echo of the injected press never reaches the decoder");
-    reader.injectTapUp();
-    reader.poll (0, handler);
-    check (got.empty() && ! reader.decoder().isDown(), "own events: the echo of the injected release never reaches the decoder");
-
-    // a real finger afterwards (the panel numbers its fingers from 0, also with the id of a lift on slot 0)
-    uint64_t t = 5000;
-    auto push = [&] (uint16_t type, uint16_t code, int32_t value) { fake.pushInputEvent (2, type, code, value, t); };
-    push (EV_ABS, ABS_MT_SLOT, 0);
-    push (EV_ABS, ABS_MT_TRACKING_ID, 17);
-    push (EV_ABS, ABS_MT_POSITION_X, 400);
-    push (EV_ABS, ABS_MT_POSITION_Y, 600);
-    push (EV_SYN, SYN_REPORT, 0);
-    push (EV_ABS, ABS_MT_TRACKING_ID, -1);
-    push (EV_SYN, SYN_REPORT, 0);
-    reader.poll (0, handler);
-    check (got.size() == 2 && got[0].kind == TouchEvent::Down && got[1].kind == TouchEvent::Up, "own events: a real finger after the injection is decoded (Down, Up)");
-
-    // a real finger DURING the injection: its packets come through, ours do not
-    got.clear();
-    fake.written.clear();
-    reader.injectTapDown (900, 400);                 // echo queued behind...
-    FakeTouchSyscalls::Node& n = fake.nodes[2];
-    std::vector<uint8_t> echo (n.stream.begin() + static_cast<std::ptrdiff_t> (n.streamOffset), n.stream.end());
-    n.stream.resize (n.streamOffset);               // ...a real packet first, then the echo
-    t = 9000;
-    push (EV_ABS, ABS_MT_SLOT, 1);
-    push (EV_ABS, ABS_MT_TRACKING_ID, 23);
-    push (EV_ABS, ABS_MT_POSITION_X, 300);
-    push (EV_ABS, ABS_MT_POSITION_Y, 300);
-    push (EV_SYN, SYN_REPORT, 0);
-    n.stream.insert (n.stream.end(), echo.begin(), echo.end());
-    reader.poll (0, handler);
-    check (got.size() == 1 && got[0].kind == TouchEvent::Down, "own events: a real finger beside the injected one is decoded, the injected one is not");
-    reader.injectTapUp();
-    push (EV_ABS, ABS_MT_SLOT, 1);
-    push (EV_ABS, ABS_MT_TRACKING_ID, -1);
-    push (EV_SYN, SYN_REPORT, 0);
-    reader.poll (0, handler);
-    check (got.size() == 2 && got[1].kind == TouchEvent::Up, "own events: the real finger's release after our release is decoded");
-}
 
 int main()
 {
@@ -1232,12 +953,6 @@ int main()
     testLinuxReaderEagain();
     testLinuxReaderDeviceRemovedAndRefound();
     testLinuxReaderPartialRecordRead();
-
-    std::printf ("--- Tap injection ---\n");
-    testMapUiToPanelRoundTrip();
-    testInjectionSequence();
-    testInjectionFailures();
-    testOwnEventsIgnored();
 
     std::printf (g_fails ? "touch_host: FAILED (%d)\n" : "touch_host: OK\n", g_fails);
     return g_fails ? 1 : 0;

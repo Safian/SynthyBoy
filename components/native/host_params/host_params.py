@@ -43,19 +43,11 @@ int main() {{
 
 
 _INCLUDE_DIRS = ("shell-mpc", "core/include", "core/filters-extra/include")
-_DEFINES = []   # compile definitions of the header probe (set_inpage_probe)
-
-
-def set_inpage_probe(enabled=True):
-    """Compiles the header probe with SYNTHYBOY_LIST_INPAGE_PROBE (the in-page list probe build: shell-mpc/native_ui_params.h kListClose / kListTitle, appended to shell-mpc/host_list.inc), or without."""
-    _DEFINES[:] = ["-DSYNTHYBOY_LIST_INPAGE_PROBE"] if enabled else []
-    _values.cache_clear()
 
 
 def _header_digest():
     """A digest of every header the probe can include (the three -I directories) and of this probe's source text: the key of the on-disk cache."""
     digest = hashlib.sha256(_PROBE.encode())
-    digest.update(" ".join(_DEFINES).encode())
     digest.update((ROOT / "docs/params.json").read_bytes())
     for directory in _INCLUDE_DIRS:
         for path in sorted((ROOT / directory).rglob("*.h*")):
@@ -113,7 +105,7 @@ def _compile_values(expressions):
     with tempfile.TemporaryDirectory() as tmp:
         source, exe = Path(tmp) / "probe.cpp", Path(tmp) / "probe"
         source.write_text(_PROBE.format(body=body, table=_engine_table()), encoding="utf-8")
-        build = subprocess.run(["c++", "-std=c++20", "-w", *_DEFINES, "-I", str(ROOT / "shell-mpc"), "-I", str(ROOT / "core/include"), "-I", str(ROOT / "core/filters-extra/include"), str(source), "-o", str(exe)],
+        build = subprocess.run(["c++", "-std=c++20", "-w", "-I", str(ROOT / "shell-mpc"), "-I", str(ROOT / "core/include"), "-I", str(ROOT / "core/filters-extra/include"), str(source), "-o", str(exe)],
                                capture_output=True, text=True)
         if build.returncode:
             raise RuntimeError("host_params: the header probe does not compile (an unknown constant?):\n" + build.stderr[-1500:])
@@ -275,8 +267,7 @@ def renumber_host_list(old_offsets, deleted, apply=False):
     lines = path.read_text(encoding="utf-8").splitlines()
     deleted = sorted(set(deleted))
     pattern = re.compile(r"^HOST_NATIVE \((.*)\)$")
-    probe_from = next((i for i, line in enumerate(lines) if line.startswith("#ifdef SYNTHYBOY_LIST_INPAGE_PROBE")), len(lines))   # the probe-only lines at the end are not renumbered
-    indexes = [i for i, line in enumerate(lines[:probe_from]) if pattern.match(line)]
+    indexes = [i for i, line in enumerate(lines) if pattern.match(line)]
     if len(indexes) != len(old_offsets):
         raise ValueError(f"host_list.inc has {len(indexes)} HOST_NATIVE lines, the saved offsets {len(old_offsets)}")
     clash = sorted(set(deleted) & set(old_offsets))

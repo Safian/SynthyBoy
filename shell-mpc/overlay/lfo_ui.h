@@ -30,7 +30,7 @@
 
 #include <sys/stat.h>
 
-#include "../host_popup_close.h"
+#include "../list_end.h"
 #include "../native_lfo_detail.h"
 #include "../native_lfo_editor.h"
 #include "../native_lfo_pick.h"
@@ -2840,7 +2840,7 @@ private:
                 if (index > 0)
                 {
                     setPointSource (index, v);
-                    hostpopup::requestClose();
+                    listend::request();
                 }
             }
             else if (field == n::AddSourceChoice)
@@ -2848,7 +2848,7 @@ private:
                 if (index > 0)
                 {
                     addModulation (v, index);
-                    hostpopup::requestClose();
+                    listend::request();
                 }
             }
             else if (field == n::Group)
@@ -2860,7 +2860,7 @@ private:
                 if (group < choices.size() && index <= static_cast<int> (choices[group].size()))
                 {
                     addTarget (v, choices[group][static_cast<size_t> (index) - 1]);
-                    hostpopup::requestClose();
+                    listend::request();
                 }
                 pickGroup_ = 0;
             }

@@ -13,7 +13,7 @@
 
 #include <memory>
 
-#include "../host_popup_close.h"
+#include "../list_end.h"
 #include "../play_params.h"
 #include "../ui/display.h"
 #include "env_ui.h"
@@ -364,7 +364,7 @@ public:
         if (lfo_)
             lfo_->forgetQGroup();
     }
-    void closePopupList (UiStack&, mpckit::IInstance&) override { closeList(); }
+    void closeOwnedList (UiStack&, mpckit::IInstance&) override { closeList(); }
     bool fingerDown() const noexcept override
     {
         return (osc_ != nullptr && osc_->fingerDown())
@@ -715,7 +715,7 @@ private:
                 {
                     applyListRow (row, data.count, io, stack);
                     listCurrent_ = row;
-                    hostpopup::requestClose();   // a flat list: every row is final (host_popup_close.h); the source list closes in OscUi::chooseCompactSourceRow
+                    listend::request();   // a flat list: every row is final (host_popup_close.h); the source list closes in OscUi::chooseCompactSourceRow
                 }
             },
             [&] { close = true; },

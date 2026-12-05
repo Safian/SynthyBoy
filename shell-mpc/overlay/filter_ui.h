@@ -25,7 +25,7 @@
 #include <string>
 #include <vector>
 
-#include "../host_popup_close.h"
+#include "../list_end.h"
 #include "../q_router.h"
 #include "../ui/binding.h"
 #include "../ui/choice_names.h"
@@ -625,7 +625,7 @@ public:
     bool formantMode() const noexcept { return geo_.formantMode(); }
     bool combMode() const noexcept { return geo_.combMode(); }
     int activeGroup() const noexcept { return activeGroup_; }
-    void closePopupList (UiStack& stack, IInstanceView& inst)
+    void closeOwnedList (UiStack& stack, IInstanceView& inst)
     {
         listCells_.hide (inst);
         if (pickingSource_)
@@ -1350,7 +1350,7 @@ private:
                 {
                     addModulation (inst, sourceIds_[c.index]);
                     destCurrent_ = c.index;
-                    hostpopup::requestClose();
+                    listend::request();
                 }
                 return;
             }
@@ -1366,7 +1366,7 @@ private:
                 {
                     addTarget (inst, ch[static_cast<size_t> (c.index)]);
                     destCurrent_ = c.index;
-                    hostpopup::requestClose();
+                    listend::request();
                 }
             }
             return;

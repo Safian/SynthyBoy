@@ -110,8 +110,6 @@ public:
     virtual int close (int fd) = 0;
     virtual ssize_t read (int fd, void* buf, size_t count) = 0;
     virtual int ioctl (int fd, unsigned long request, void* arg) = 0;
-    /** Writes to a node opened O_RDWR: only the tap injection (the reader's own descriptor is read only and is never written). */
-    virtual ssize_t write (int fd, const void* buf, size_t count) = 0;
     virtual int poll (struct pollfd* fds, nfds_t nfds, int timeoutMs) = 0;
     virtual uint64_t nowMs() = 0;
     /** A stamp of the device node (its device number and change time): false when it cannot be read (then every scan opens the node). One stat instead of an open and three ioctls for a node known not to be a mouse. */
@@ -140,11 +138,6 @@ public:
     int ioctl (int fd, unsigned long request, void* arg) override
     {
         return ::ioctl (fd, request, arg);
-    }
-
-    ssize_t write (int fd, const void* buf, size_t count) override
-    {
-        return ::write (fd, buf, count);
     }
 
     int poll (struct pollfd* fds, nfds_t nfds, int timeoutMs) override
@@ -315,58 +308,8 @@ public:
         return ret;
     }
 
-    /** The first tracking id of injected taps: far above what a panel numbers its own fingers while an injection waits for its echo. */
-    static constexpr int kInjectIdBase = 4000;
-
-    /** Puts a finger down at an upright UI pixel into the node the reader found (opened O_RDWR once, kept): protocol B, slot 0, a tracking id from kInjectIdBase up, MT and single touch positions, BTN_TOUCH.
-        The events come back through the node and are dropped by the reader (they never reach the decoder). false: no node, the node is not writable or the write failed. A finger of ours that is still down is
-        lifted first. */
-    bool injectTapDown (int uiX, int uiY)
-    {
-        if (fd_ < 0 || ! openInjectFd())
-            return false;
-        if (injectDown_)
-            injectTapUp();
-        int sx = 0, sy = 0;
-        decoder_.mapUiToPanel (uiX, uiY, sx, sy);
-        const int id = kInjectIdBase + static_cast<int> (injectCounter_++ % 4000u);
-        const InjectEvent seq[] = {
-            { EV_ABS, ABS_MT_SLOT, 0 }, { EV_ABS, ABS_MT_TRACKING_ID, id }, { EV_ABS, ABS_MT_POSITION_X, sx }, { EV_ABS, ABS_MT_POSITION_Y, sy },
-            { EV_ABS, ABS_X, sx }, { EV_ABS, ABS_Y, sy }, { EV_KEY, BTN_TOUCH, 1 }, { EV_SYN, SYN_REPORT, 0 } };
-        if (! writeInject (seq, sizeof seq / sizeof seq[0]))
-            return false;
-        injectDown_ = true;
-        expectEchoId_ = id;
-        return true;
-    }
-
-    /** Lifts the injected finger (tracking id -1, BTN_TOUCH 0). A no-op when none is down. */
-    void injectTapUp()
-    {
-        if (! injectDown_)
-            return;
-        injectDown_ = false;
-        const InjectEvent seq[] = { { EV_ABS, ABS_MT_SLOT, 0 }, { EV_ABS, ABS_MT_TRACKING_ID, -1 }, { EV_KEY, BTN_TOUCH, 0 }, { EV_SYN, SYN_REPORT, 0 } };
-        writeInject (seq, sizeof seq / sizeof seq[0]);
-    }
-
-    /** True while an injected finger is down. */
-    bool injecting() const noexcept { return injectDown_; }
-
     void closeNode() noexcept
     {
-        if (injectDown_ && fd_ >= 0)
-            injectTapUp();   // never leave a finger of ours on the screen
-        if (injectFd_ >= 0)
-        {
-            syscalls_.close (injectFd_);
-            injectFd_ = -1;
-        }
-        injectOpenFailed_ = false;
-        injectDown_ = false;
-        expectEchoId_ = -1;
-        ownActive_ = false;
-        pktN_ = 0;
         if (fd_ >= 0)
         {
             syscalls_.close (fd_);
@@ -378,100 +321,6 @@ public:
     }
 
 private:
-    struct InjectEvent
-    {
-        uint16_t type;
-        uint16_t code;
-        int32_t value;
-    };
-
-    /** Opens the node of the reader once more, for writing (the reader's own descriptor stays read only). One try per node: a node that cannot be written is not tried every step. */
-    bool openInjectFd()
-    {
-        if (injectFd_ >= 0)
-            return true;
-        if (injectOpenFailed_ || nodeIndex_ < 0)
-            return false;
-        char path[64];
-        std::snprintf (path, sizeof path, "/dev/input/event%d", nodeIndex_);
-        injectFd_ = syscalls_.open (path, O_RDWR | O_NONBLOCK | O_CLOEXEC);
-        if (injectFd_ < 0)
-            injectOpenFailed_ = true;
-        return injectFd_ >= 0;
-    }
-
-    /** ONE write of a whole packet (the kernel takes the records one after the other; a short write is a failure). */
-    bool writeInject (const InjectEvent* seq, size_t n)
-    {
-        struct input_event buf[16];
-        if (injectFd_ < 0 || n > sizeof buf / sizeof buf[0])
-            return false;
-        std::memset (buf, 0, sizeof buf);
-        for (size_t i = 0; i < n; ++i)
-        {
-            buf[i].type = seq[i].type;
-            buf[i].code = seq[i].code;
-            buf[i].value = seq[i].value;
-        }
-        const size_t bytes = n * sizeof (struct input_event);
-        const ssize_t w = syscalls_.write (injectFd_, buf, bytes);
-        return w == static_cast<ssize_t> (bytes);
-    }
-
-    /** What the node hands back is cut into packets (up to SYN_REPORT); the packets of our own injected finger (the one that carries the tracking id we wrote, and the one that lifts it) are dropped, so
-        that the decoder, and with it the page logic, never sees them. Everything else goes to the decoder in order. */
-    template <typename FeedFn>
-    void packetEvent (uint16_t type, uint16_t code, int32_t value, uint64_t timeUs, FeedFn& feedFn)
-    {
-        if (pktN_ >= kMaxPacket)
-            flushPacket (feedFn, false);
-        pkt_[pktN_++] = PacketEvent { type, code, value, timeUs };
-        if (type == EV_SYN && (code == SYN_REPORT || code == SYN_DROPPED))
-            flushPacket (feedFn, true);
-    }
-
-    template <typename FeedFn>
-    void flushPacket (FeedFn& feedFn, bool complete)
-    {
-        bool own = false;
-        if (complete && (expectEchoId_ >= 0 || ownActive_))
-        {
-            bool dropped = false, slot0 = false, idDown = false, idUp = false;
-            for (size_t i = 0; i < pktN_; ++i)
-            {
-                const PacketEvent& e = pkt_[i];
-                if (e.type == EV_SYN && e.code == SYN_DROPPED)
-                    dropped = true;
-                else if (e.type == EV_ABS && e.code == ABS_MT_SLOT)
-                    slot0 = e.value == 0;
-                else if (e.type == EV_ABS && e.code == ABS_MT_TRACKING_ID)
-                {
-                    if (expectEchoId_ >= 0 && e.value == expectEchoId_)
-                        idDown = true;
-                    else if (e.value == -1 && slot0)
-                        idUp = true;
-                }
-            }
-            if (dropped)
-                ownActive_ = false;
-            else if (idDown)
-            {
-                own = true;
-                ownActive_ = true;
-                expectEchoId_ = -1;
-            }
-            else if (idUp && ownActive_)
-            {
-                own = true;
-                ownActive_ = false;
-            }
-        }
-        if (! own)
-            for (size_t i = 0; i < pktN_; ++i)
-                feedFn (pkt_[i].type, pkt_[i].code, pkt_[i].value, pkt_[i].timeUs);
-        pktN_ = 0;
-    }
-
     template <typename FeedFn>
     int pollImpl (int timeoutMs, FeedFn&& feedFn)
     {
@@ -529,7 +378,7 @@ private:
 
                     const uint64_t timeUs = static_cast<uint64_t> (ev.time.tv_sec) * 1000000ULL +
                                             static_cast<uint64_t> (ev.time.tv_usec);
-                    packetEvent (ev.type, ev.code, ev.value, timeUs, feedFn);
+                    feedFn (ev.type, ev.code, ev.value, timeUs);
                     ++eventsProcessed;
                 }
 
@@ -575,23 +424,6 @@ private:
     uint64_t lastFailMs_ = 0;
     size_t buffered_ = 0;
     uint8_t buffer_[kBufferSize] = {};
-
-    struct PacketEvent
-    {
-        uint16_t type;
-        uint16_t code;
-        int32_t value;
-        uint64_t timeUs;
-    };
-    static constexpr size_t kMaxPacket = 64;
-    PacketEvent pkt_[kMaxPacket] = {};
-    size_t pktN_ = 0;
-    int injectFd_ = -1;
-    bool injectOpenFailed_ = false;
-    bool injectDown_ = false;        // our finger is down
-    int expectEchoId_ = -1;          // the tracking id of the injected finger whose echo has not come back yet
-    bool ownActive_ = false;         // the echo of our down came: the next lift of slot 0 is ours
-    uint32_t injectCounter_ = 0;
 };
 
 using TouchReader = LinuxTouchReader;
@@ -621,8 +453,6 @@ public:
                        d.minX(), d.maxX(), d.minY(), d.maxY(), d.panelW(), d.panelH(), d.rotation());
         return b;
     }
-    bool injectTapDown (int uiX, int uiY) override { return reader_.injectTapDown (uiX, uiY); }
-    void injectTapUp() override { reader_.injectTapUp(); }
     LinuxTouchReader& reader() noexcept { return reader_; }
 
 private:

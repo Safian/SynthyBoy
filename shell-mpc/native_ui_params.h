@@ -228,8 +228,6 @@ constexpr int currentBit (int row) noexcept
     return kLateBits + 2 * (row - modboard::kNineRows);
 }
 static_assert (kLateBits + kLateHandles <= 32, "the list flags are read from one 32 bit set");
-// Guard between ListOpen write and host blurring the primary FB for MenuOverlay (docs/dsp-knowledge/mpc-display.md: ~7.5x max 198.4 ms host commit gap).
-constexpr double kPopupOpenGuardMs = 1500.0;
 
 struct State
 {
@@ -275,15 +273,11 @@ constexpr int kChoiceListLateSlots = choicelist::kLateBlockSlots;
 constexpr int kModLive = kChoiceListLate + kChoiceListLateSlots;
 constexpr int kPlayLfoRetrig = kModLive + mod::kRows;
 constexpr int kContentUndoRev = kPlayLfoRetrig + 1;
-#ifdef SYNTHYBOY_LIST_INPAGE_PROBE
-// Appended (in-page list probe, compile definition SYNTHYBOY_LIST_INPAGE_PROBE, host_list.inc lists them only then): "List Close" (a skin Button writes 1 through ResetOnGestureEnd: the open list
-// ends) and "List Title" (read-only: its display string is the title of the open list; the value changes with every new title).
+// Appended (the in-page list panel): "List Close" (a skin Button writes 1 through ResetOnGestureEnd: the open list ends) and "List Title" (read-only: its display string is the title of the open list;
+// the value changes with every new title).
 constexpr int kListClose = kContentUndoRev + 1;
 constexpr int kListTitle = kListClose + 1;
 constexpr int kCount = kListTitle + 1;
-#else
-constexpr int kCount = kContentUndoRev + 1;
-#endif
 constexpr bool isModLiveOffset (int offset) noexcept { return offset >= kModLive && offset < kPlayLfoRetrig; }
 constexpr bool isListCurrentOffset (int offset) noexcept { return offset >= kListCurrent && offset < kListMore; }
 constexpr bool isListMoreOffset (int offset) noexcept { return offset >= kListMore && offset < kModBoardMore; }

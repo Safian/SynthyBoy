@@ -126,9 +126,6 @@ grep -qE "produced silence" $B/test32.log && { echo "ACCEPT FAIL: block 32 run";
 $B/host_sim "$LIB" dump > $B/dump.json 2> $B/dump.err || { tail -20 $B/dump.err; echo "ACCEPT FAIL: host_sim dump"; exit 1; }
 # the names that do not fit the 31 characters of the host's buffer are shortened by the plugin (host_strings.h): the docs names go through the same function
 c++ -std=c++17 -O1 -Wall -Wextra -Wpedantic -Werror -I shell-mpc -o $B/short_name_filter shell-mpc/tests/short_name_filter.cpp || { echo "ACCEPT FAIL: short_name_filter build"; exit 1; }
-# the request that closes the host's list popup after a final row (host_popup_close.h)
-c++ -std=c++17 -O1 -Wall -Wextra -Wpedantic -Werror -I shell-mpc -o $B/host_popup_close_host shell-mpc/tests/host_popup_close_host.cpp -lpthread || { echo "ACCEPT FAIL: host_popup_close_host build"; exit 1; }
-$B/host_popup_close_host > $B/host-popup-close.log 2>&1 || { grep -E "^FAIL" $B/host-popup-close.log; echo "ACCEPT FAIL: host_popup_close_host"; exit 1; }
 python3 shell-mpc/tests/check_param_table.py $B/dump.json docs/params.json $B/short_name_filter || { echo "ACCEPT FAIL: parameter table"; exit 1; }
 EXP=$(nm -gU "$LIB" | awk '{print $NF}' | sort | tr '\n' ' ')
 [ "$EXP" = "_VSTPluginMain " ] || { echo "exports: $EXP" | cut -c1-600; echo "ACCEPT FAIL: exported symbols must be only _VSTPluginMain"; exit 1; }

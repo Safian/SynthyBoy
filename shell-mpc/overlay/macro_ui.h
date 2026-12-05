@@ -21,7 +21,7 @@
 #include <string>
 #include <vector>
 
-#include "../host_popup_close.h"
+#include "../list_end.h"
 #include "../native_mod_targets.h"
 #include "../native_ui_params.h"
 #include "../q_router.h"
@@ -385,7 +385,7 @@ public:
     void setBank (int b) noexcept { bank_ = b == 1 ? 1 : 0; }
 
     /** The host popup of the list was dismissed (a tap beside it): the list page is left. */
-    void closePopupList (UiStack& stack, IInstanceView& inst)
+    void closeOwnedList (UiStack& stack, IInstanceView& inst)
     {
         listCells_.hide (inst);
         if (pageTop_ == kPageList)
@@ -568,7 +568,7 @@ private:
             {
                 addTarget (v, ch[static_cast<size_t> (c.index)]);   // written at once; the popup stays open with the row marked (AGENTS.md "Lists")
                 listCurrent_ = c.index;
-                hostpopup::requestClose();
+                listend::request();
             }
             return;
         }

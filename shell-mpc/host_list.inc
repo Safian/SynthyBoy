@@ -1278,7 +1278,5 @@ HOST_NATIVE (kModLive + 5)
 HOST_NATIVE (kModLive + 6)
 HOST_NATIVE (kPlayLfoRetrig)
 HOST_NATIVE (kContentUndoRev)
-#ifdef SYNTHYBOY_LIST_INPAGE_PROBE
 HOST_NATIVE (kListClose)
 HOST_NATIVE (kListTitle)
-#endif
