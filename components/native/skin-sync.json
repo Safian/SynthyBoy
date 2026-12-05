@@ -439,6 +439,22 @@
       "target": "skin/defs_lfo.json"
     },
     {
+      "name": "button_actions_common",
+      "module": "components.native.button.button",
+      "builders": [
+        "action_cells:defs_common.json"
+      ],
+      "target": "skin/defs_common.json"
+    },
+    {
+      "name": "button_actions_filter",
+      "module": "components.native.button.button",
+      "builders": [
+        "action_cells:defs_filter.json"
+      ],
+      "target": "skin/defs_filter.json"
+    },
+    {
       "name": "tabs",
       "kind": "tabs",
       "module": "components.native.tabs.tabs",

@@ -717,7 +717,19 @@
         "oscActionMap_196x56_off": {"file": "defs_osc.json", "name": "MAP", "on": "osc_btn_map_196x56_disabled.png", "focus": "No", "size": [196, 56]},
         "oscToggle_override_96x40": {"file": "defs_osc.json", "name": "button", "on": "osc_toggle_override_96x40_on.png", "off": "osc_toggle_override_96x40_off.png", "show": "Show", "size": [96, 40]},
         "oscToggle_loop_196x40": {"file": "defs_osc.json", "name": "button", "on": "osc_toggle_loop_196x40_on.png", "off": "osc_toggle_loop_196x40_off.png", "show": "Show", "size": [196, 40]},
-        "tuningHeaderScale": {"file": "defs_tuning.json", "name": "ACTIVATE SCALE INPUT", "on": "hdr_scale_on_520x40.png", "off": "hdr_scale_520x40.png", "size": [520, 40]}
+        "tuningHeaderScale": {"file": "defs_tuning.json", "name": "ACTIVATE SCALE INPUT", "on": "hdr_scale_on_520x40.png", "off": "hdr_scale_520x40.png", "size": [520, 40]},
+        "hdrTargetsButton": {"file": "defs_common.json", "name": "TARGETS", "on": "hdr_targets_84x40.png", "size": [84, 40], "read_only": true},
+        "NativeInactiveLeaf 14278b12f0ac0a72": {"file": "defs_filter.json", "name": "Control", "on": "filter_native_toggle_env_1_100x56_on_disabled.png", "off": "filter_native_toggle_env_1_100x56_off_disabled.png", "focus": "No", "size": null, "read_only": true},
+        "NativeInactiveLeaf e1dd5c31b3143e19": {"file": "defs_filter.json", "name": "Control", "on": "filter_native_toggle_clean_96x56_on_disabled.png", "off": "filter_native_toggle_clean_96x56_off_disabled.png", "focus": "No", "size": null, "read_only": true},
+        "lfoEditInactiveOptionalAction4": {"file": "defs_lfo.json", "name": "UNDO", "on": "native_action_6df73f4a25eaa95b1ae9_disabled.png", "focus": "No", "size": [84, 56], "read_only": true},
+        "lfoEditInactiveOptionalAction5": {"file": "defs_lfo.json", "name": "REDO", "on": "native_action_4643c6324c3cb91c5cab_disabled.png", "focus": "No", "size": [84, 56], "read_only": true},
+        "lfoEditInactiveOptionalAction6": {"file": "defs_lfo.json", "name": "DELETE", "on": "native_action_d87c77e94fc09c7b7c46_disabled.png", "focus": "No", "size": [96, 56], "read_only": true},
+        "lfoEditInactiveOptionalAction7": {"file": "defs_lfo.json", "name": "MOD", "on": "native_action_6e99f79c0c1cb775fd8c_disabled.png", "focus": "No", "size": [84, 56], "read_only": true},
+        "lfoEditInactiveOptionalToggle9": {"file": "defs_lfo.json", "name": "button", "on": "lfo_loop_148x56_on_disabled.png", "off": "lfo_loop_148x56_off_disabled.png", "focus": "No", "show": "Show", "size": [148, 56], "handle": "Active", "read_only": true},
+        "lfoEditInactiveOptionalToggle12": {"file": "defs_lfo.json", "name": "button", "on": "lfo_loop_link_148x56_on_disabled.png", "off": "lfo_loop_link_148x56_off_disabled.png", "focus": "No", "show": "Show", "size": [148, 56], "handle": "Active", "read_only": true},
+        "NativeInactive masterNativeActiveText_Y_TO_WHEEL_404x56": {"file": "defs_tuning.json", "name": "button", "on": "masterNativeActiveText_Y_TO_WHEEL_404x56_on_disabled.png", "off": "masterNativeActiveText_Y_TO_WHEEL_404x56_off_disabled.png", "focus": "No", "show": "Show", "size": [404, 56], "read_only": true},
+        "NativeInactive masterNativeActiveText_BEND_TO_X_404x56": {"file": "defs_tuning.json", "name": "button", "on": "masterNativeActiveText_BEND_TO_X_404x56_on_disabled.png", "off": "masterNativeActiveText_BEND_TO_X_404x56_off_disabled.png", "focus": "No", "show": "Show", "size": [404, 56], "read_only": true},
+        "NativeInactive masterNativeActiveText_Y_BIPOLAR_416x56": {"file": "defs_tuning.json", "name": "button", "on": "masterNativeActiveText_Y_BIPOLAR_416x56_on_disabled.png", "off": "masterNativeActiveText_Y_BIPOLAR_416x56_off_disabled.png", "focus": "No", "show": "Show", "size": [416, 56], "read_only": true}
     },
     "level.skin_state_pairs": {
         "NativeActive masterNative_number_176x80 f5db438316ce": {"file": "defs_master.json", "active": "masterNative_number_176x80", "active_focus": "Yes"},
