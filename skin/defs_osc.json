@@ -7050,7 +7050,7 @@
         "boundsType": "Absolute",
         "bounds": "0 0 158 92",
         "additionalInvalidatingHandles": [
-         "NonZero/Parameter 686"
+         "RangedEnabling/1/21/22/Parameter 686"
         ]
        }
       },
@@ -7150,7 +7150,7 @@
         "boundsType": "Absolute",
         "bounds": "0 116 158 92",
         "additionalInvalidatingHandles": [
-         "NonZero/Parameter 687"
+         "RangedEnabling/1/21/22/Parameter 687"
         ]
        }
       },
@@ -7230,7 +7230,7 @@
         "boundsType": "Absolute",
         "bounds": "0 232 158 92",
         "additionalInvalidatingHandles": [
-         "NonZero/Parameter 688"
+         "RangedEnabling/1/21/22/Parameter 688"
         ]
        }
       },
@@ -7298,7 +7298,7 @@
         "boundsType": "Absolute",
         "bounds": "0 348 158 92",
         "additionalInvalidatingHandles": [
-         "NonZero/Parameter 689"
+         "RangedEnabling/1/21/22/Parameter 689"
         ]
        }
       },
@@ -7366,7 +7366,7 @@
         "boundsType": "Absolute",
         "bounds": "158 0 158 92",
         "additionalInvalidatingHandles": [
-         "NonZero/Parameter 690"
+         "RangedEnabling/1/21/22/Parameter 690"
         ]
        }
       },
@@ -7466,7 +7466,7 @@
         "boundsType": "Absolute",
         "bounds": "158 116 158 92",
         "additionalInvalidatingHandles": [
-         "NonZero/Parameter 691"
+         "RangedEnabling/1/21/22/Parameter 691"
         ]
        }
       },
@@ -7546,7 +7546,7 @@
         "boundsType": "Absolute",
         "bounds": "158 232 158 92",
         "additionalInvalidatingHandles": [
-         "NonZero/Parameter 692"
+         "RangedEnabling/1/21/22/Parameter 692"
         ]
        }
       },
@@ -7614,7 +7614,7 @@
         "boundsType": "Absolute",
         "bounds": "158 348 158 92",
         "additionalInvalidatingHandles": [
-         "NonZero/Parameter 693"
+         "RangedEnabling/1/21/22/Parameter 693"
         ]
        }
       },
@@ -7682,7 +7682,7 @@
         "boundsType": "Absolute",
         "bounds": "316 0 158 92",
         "additionalInvalidatingHandles": [
-         "NonZero/Parameter 694"
+         "RangedEnabling/1/21/22/Parameter 694"
         ]
        }
       },
@@ -7782,7 +7782,7 @@
         "boundsType": "Absolute",
         "bounds": "316 116 158 92",
         "additionalInvalidatingHandles": [
-         "NonZero/Parameter 695"
+         "RangedEnabling/1/21/22/Parameter 695"
         ]
        }
       },
@@ -7862,7 +7862,7 @@
         "boundsType": "Absolute",
         "bounds": "316 232 158 92",
         "additionalInvalidatingHandles": [
-         "NonZero/Parameter 696"
+         "RangedEnabling/1/21/22/Parameter 696"
         ]
        }
       },
@@ -7930,7 +7930,7 @@
         "boundsType": "Absolute",
         "bounds": "316 348 158 92",
         "additionalInvalidatingHandles": [
-         "NonZero/Parameter 697"
+         "RangedEnabling/1/21/22/Parameter 697"
         ]
        }
       },
@@ -7998,7 +7998,7 @@
         "boundsType": "Absolute",
         "bounds": "474 0 158 92",
         "additionalInvalidatingHandles": [
-         "NonZero/Parameter 698"
+         "RangedEnabling/1/21/22/Parameter 698"
         ]
        }
       },
@@ -8098,7 +8098,7 @@
         "boundsType": "Absolute",
         "bounds": "474 116 158 92",
         "additionalInvalidatingHandles": [
-         "NonZero/Parameter 699"
+         "RangedEnabling/1/21/22/Parameter 699"
         ]
        }
       },
@@ -8178,7 +8178,7 @@
         "boundsType": "Absolute",
         "bounds": "474 232 158 92",
         "additionalInvalidatingHandles": [
-         "NonZero/Parameter 700"
+         "RangedEnabling/1/21/22/Parameter 700"
         ]
        }
       },
@@ -8246,7 +8246,7 @@
         "boundsType": "Absolute",
         "bounds": "474 348 158 92",
         "additionalInvalidatingHandles": [
-         "NonZero/Parameter 701"
+         "RangedEnabling/1/21/22/Parameter 701"
         ]
        }
       },
@@ -8314,7 +8314,7 @@
         "boundsType": "Absolute",
         "bounds": "632 0 158 92",
         "additionalInvalidatingHandles": [
-         "NonZero/Parameter 702"
+         "RangedEnabling/1/21/22/Parameter 702"
         ]
        }
       },
@@ -8414,7 +8414,7 @@
         "boundsType": "Absolute",
         "bounds": "632 116 158 92",
         "additionalInvalidatingHandles": [
-         "NonZero/Parameter 703"
+         "RangedEnabling/1/21/22/Parameter 703"
         ]
        }
       },
@@ -8494,7 +8494,7 @@
         "boundsType": "Absolute",
         "bounds": "632 232 158 92",
         "additionalInvalidatingHandles": [
-         "NonZero/Parameter 704"
+         "RangedEnabling/1/21/22/Parameter 704"
         ]
        }
       },
@@ -8562,7 +8562,7 @@
         "boundsType": "Absolute",
         "bounds": "632 348 158 92",
         "additionalInvalidatingHandles": [
-         "NonZero/Parameter 705"
+         "RangedEnabling/1/21/22/Parameter 705"
         ]
        }
       },
@@ -8630,7 +8630,7 @@
         "boundsType": "Absolute",
         "bounds": "790 0 158 92",
         "additionalInvalidatingHandles": [
-         "NonZero/Parameter 706"
+         "RangedEnabling/1/21/22/Parameter 706"
         ]
        }
       },
@@ -8730,7 +8730,7 @@
         "boundsType": "Absolute",
         "bounds": "790 116 158 92",
         "additionalInvalidatingHandles": [
-         "NonZero/Parameter 707"
+         "RangedEnabling/1/21/22/Parameter 707"
         ]
        }
       },
@@ -8810,7 +8810,7 @@
         "boundsType": "Absolute",
         "bounds": "790 232 158 92",
         "additionalInvalidatingHandles": [
-         "NonZero/Parameter 708"
+         "RangedEnabling/1/21/22/Parameter 708"
         ]
        }
       },
@@ -8878,7 +8878,7 @@
         "boundsType": "Absolute",
         "bounds": "790 348 158 92",
         "additionalInvalidatingHandles": [
-         "NonZero/Parameter 709"
+         "RangedEnabling/1/21/22/Parameter 709"
         ]
        }
       },
@@ -8946,7 +8946,7 @@
         "boundsType": "Absolute",
         "bounds": "948 0 158 92",
         "additionalInvalidatingHandles": [
-         "NonZero/Parameter 710"
+         "RangedEnabling/1/21/22/Parameter 710"
         ]
        }
       },
@@ -9046,7 +9046,7 @@
         "boundsType": "Absolute",
         "bounds": "948 116 158 92",
         "additionalInvalidatingHandles": [
-         "NonZero/Parameter 711"
+         "RangedEnabling/1/21/22/Parameter 711"
         ]
        }
       },
@@ -9126,7 +9126,7 @@
         "boundsType": "Absolute",
         "bounds": "948 232 158 92",
         "additionalInvalidatingHandles": [
-         "NonZero/Parameter 712"
+         "RangedEnabling/1/21/22/Parameter 712"
         ]
        }
       },
@@ -9194,7 +9194,7 @@
         "boundsType": "Absolute",
         "bounds": "948 348 158 92",
         "additionalInvalidatingHandles": [
-         "NonZero/Parameter 713"
+         "RangedEnabling/1/21/22/Parameter 713"
         ]
        }
       },
@@ -9262,7 +9262,7 @@
         "boundsType": "Absolute",
         "bounds": "1106 0 158 92",
         "additionalInvalidatingHandles": [
-         "NonZero/Parameter 714"
+         "RangedEnabling/1/21/22/Parameter 714"
         ]
        }
       },
@@ -9362,7 +9362,7 @@
         "boundsType": "Absolute",
         "bounds": "1106 116 158 92",
         "additionalInvalidatingHandles": [
-         "NonZero/Parameter 715"
+         "RangedEnabling/1/21/22/Parameter 715"
         ]
        }
       },
@@ -9442,7 +9442,7 @@
         "boundsType": "Absolute",
         "bounds": "1106 232 158 92",
         "additionalInvalidatingHandles": [
-         "NonZero/Parameter 716"
+         "RangedEnabling/1/21/22/Parameter 716"
         ]
        }
       },
@@ -9510,7 +9510,7 @@
         "boundsType": "Absolute",
         "bounds": "1106 348 158 92",
         "additionalInvalidatingHandles": [
-         "NonZero/Parameter 717"
+         "RangedEnabling/1/21/22/Parameter 717"
         ]
        }
       }
@@ -10003,7 +10003,7 @@
         "boundsType": "Absolute",
         "bounds": "0 0 1280 628",
         "additionalInvalidatingHandles": [
-         "NonZero/Parameter 356"
+         "RangedEnabling/1/2/3/Parameter 356"
         ]
        }
       },
@@ -10043,7 +10043,7 @@
         "boundsType": "Absolute",
         "bounds": "0 0 1280 628",
         "additionalInvalidatingHandles": [
-         "NonZero/Parameter 356"
+         "RangedEnabling/1/2/3/Parameter 356"
         ]
        }
       },
@@ -10075,7 +10075,7 @@
         "boundsType": "Absolute",
         "bounds": "0 0 1280 628",
         "additionalInvalidatingHandles": [
-         "NonZero/Parameter 452"
+         "RangedEnabling/1/8/9/Parameter 452"
         ]
        }
       },
@@ -10168,7 +10168,7 @@
         "bounds": "0 0 1280 628",
         "additionalInvalidatingHandles": [
          "RangedEnabling/0/3/5/Parameter 355",
-         "NonZero/Parameter 452"
+         "RangedEnabling/1/8/9/Parameter 452"
         ]
        }
       },
@@ -10200,7 +10200,7 @@
         "boundsType": "Absolute",
         "bounds": "0 0 1280 628",
         "additionalInvalidatingHandles": [
-         "NonZero/Parameter 653"
+         "RangedEnabling/1/5/6/Parameter 653"
         ]
        }
       }
@@ -11803,7 +11803,7 @@
         "boundsType": "Absolute",
         "bounds": "4 68 1272 200",
         "additionalInvalidatingHandles": [
-         "NonZero/Parameter 1072"
+         "IndexedEnabling/1/2/Parameter 1285"
         ]
        }
       },
@@ -12919,7 +12919,7 @@
         "boundsType": "Absolute",
         "bounds": "83 8 40 40",
         "additionalInvalidatingHandles": [
-         "NonZero/Parameter 356",
+         "RangedEnabling/1/2/3/Parameter 356",
          "HdrOscGate"
         ]
        }
@@ -13563,7 +13563,7 @@
         "boundsType": "Absolute",
         "bounds": "1122 8 150 40",
         "additionalInvalidatingHandles": [
-         "NonZero/Parameter 356",
+         "RangedEnabling/1/2/3/Parameter 356",
          "HdrOscGate"
         ]
        }
@@ -13798,7 +13798,7 @@
         "boundsType": "Absolute",
         "bounds": "86 8 40 40",
         "additionalInvalidatingHandles": [
-         "NonZero/Parameter 356",
+         "RangedEnabling/1/2/3/Parameter 356",
          "HdrOscGate"
         ]
        }
@@ -14063,7 +14063,7 @@
         "boundsType": "Absolute",
         "bounds": "1122 8 150 40",
         "additionalInvalidatingHandles": [
-         "NonZero/Parameter 356",
+         "RangedEnabling/1/2/3/Parameter 356",
          "HdrOscGate"
         ]
        }
@@ -14298,7 +14298,7 @@
         "boundsType": "Absolute",
         "bounds": "86 8 40 40",
         "additionalInvalidatingHandles": [
-         "NonZero/Parameter 356",
+         "RangedEnabling/1/2/3/Parameter 356",
          "HdrOscGate"
         ]
        }
@@ -14453,7 +14453,7 @@
         "boundsType": "Absolute",
         "bounds": "1122 8 150 40",
         "additionalInvalidatingHandles": [
-         "NonZero/Parameter 356",
+         "RangedEnabling/1/2/3/Parameter 356",
          "HdrOscGate"
         ]
        }

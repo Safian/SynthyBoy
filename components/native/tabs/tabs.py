@@ -28,6 +28,8 @@ NATIVE_HANDLES = {   # name -> offset expression of shell-mpc/native_ui_params.h
     "used_more": "nativeTextHandle (nativetext::CurveUsedMore)", "used_empty": "nativeTextHandle (nativetext::CurveUsedEmpty)",
     **{f"{kind}{index}": f"nativeTextHandle (nativetext::{name}{index})" for index in range(4)
        for kind, name in (("used_dest", "CurveUsed"), ("used_faint", "CurveUsedFaint"), ("used_amount", "CurveUsedAmount"))},
+    **{f"used_dest_present{index}": f"kTextGate + {4 + index}" for index in range(4)},   # the presence gates (exactly 0 or 1) of the used-by texts
+    **{f"used_faint_present{index}": f"kTextGate + {8 + index}" for index in range(4)},
 }
 ENGINE_HANDLES = {   # name -> engine key (docs/params.json)
     "static": "master.volume",   # the host parameter a text-only Label binds as its (unused) Data handle
@@ -271,8 +273,8 @@ def _used_row(index, dot, y):
     dest, amount = (24.3, "ffeef1ff", "left verticallyCentred"), (22.8, TEXT_COLOUR, "right verticallyCentred")
     faint = (24.3, "ff6c76a8", "left verticallyCentred")
     return [
-        _image(f"Curve Native Used Dot {index}", dot, f"882 {y + 15} 6 6", show="Hide", gates=[f"NonZero/{handle(f'used_dest{index}')}"]),
-        _image(f"Curve Native Used Dot Faint {index}", "curve_dot_faint.png", f"882 {y + 15} 6 6", show="Hide", gates=[f"NonZero/{handle(f'used_faint{index}')}"]),
+        _image(f"Curve Native Used Dot {index}", dot, f"882 {y + 15} 6 6", show="Hide", gates=[f"IndexedEnabling/1/2/{handle(f'used_dest_present{index}')}"]),
+        _image(f"Curve Native Used Dot Faint {index}", "curve_dot_faint.png", f"882 {y + 15} 6 6", show="Hide", gates=[f"IndexedEnabling/1/2/{handle(f'used_faint_present{index}')}"]),
         _label(f"Curve Native Used Dest {index}", *dest, "Value", handle(f"used_dest{index}"), f"894 {y} 250 36", [used_gate()], "Show"),
         _label(f"Curve Native Used Dest Faint {index}", *faint, "Value", handle(f"used_faint{index}"), f"894 {y} 250 36", [used_gate()], "Show"),
         _label(f"Curve Native Used Amount {index}", *amount, "Value", handle(f"used_amount{index}"), f"1150 {y} 114 36", [used_gate()], "Show"),

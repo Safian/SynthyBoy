@@ -73,7 +73,7 @@ Details and Key 61 evidence: [docs/dsp-knowledge/skin-host-behaviour.md](../../.
 
 - An instance with a non-empty `handle remapping` must map `Data`, or the host hides the whole instance.
 - A definition uses plain alias names only (in `handle remapping` values and `additionalInvalidatingHandles`); every modifier (`FromGesture/`, `IndexedEnabling/`, `RangedEnabling/`, `NonZero/`, `WithName[]/`, `ResetOnGestureEnd/`) is written on `Parameter N` in the instance remap.
-- Gate on exact 0/1 handles with `IndexedEnabling/1/2/`, not `NonZero/`.
+- Gate on exact 0/1 handles with `IndexedEnabling/1/2/`, on a "not zero" step handle with `RangedEnabling/1/<last>/<steps>/`; `NonZero/` hides nothing on a device and the validator rejects it.
 - A `Label` or `Image` drawn above a control in paint order takes its touch even when empty or `acceptsHWFocus: "No"`; gate it off when inactive or draw it below.
 - Skin JSON carries duplicated `version` keys: never round-trip it through a plain JSON load/dump; run `python3 scripts/skin-format.py` and verify it prints `rewritten`.
 
@@ -98,7 +98,7 @@ The proven fast Key 61 page-load pattern (Voice, Master, FX card switch) applies
 
 A measured win on any screen is written back into this list in the same commit.
 
-Host numbers: the skin's `Parameter N` is the HOST index, the position on the dense host list `shell-mpc/host_list.inc` (1271 parameters; only what the skin, a Q-Link or the plugin's own host talk uses; `docs/dsp-knowledge/host-parameters.md` lists them). Never type a number: components ask `components/native/host_params`. A new host parameter is appended at the END of `host_list.inc`, never inserted or reordered, so skin numbers never move. A handle that is not on the list cannot be bound by the skin: add its line first. The XL limit of 4096 for a bound index is out of reach with this list.
+Host numbers: the skin's `Parameter N` is the HOST index, the position on the dense host list `shell-mpc/host_list.inc` (1294 parameters; only what the skin, a Q-Link or the plugin's own host talk uses; `docs/dsp-knowledge/host-parameters.md` lists them). Never type a number: components ask `components/native/host_params`. A new host parameter is appended at the END of `host_list.inc`, never inserted or reordered, so skin numbers never move. A handle that is not on the list cannot be bound by the skin: add its line first. The XL limit of 4096 for a bound index is out of reach with this list.
 
 ## Skin tools (`scripts/`, each has `--help`)
 

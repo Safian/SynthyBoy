@@ -33,6 +33,12 @@ PROVEN_LOCAL_IDS = set()
 IMAGE_KEYS = {"image", "onImage", "offImage", "filmStrip", "foregroundImage", "backgroundImage", "thumbImage", "revealedImage", "inactiveImage", "peakImage", "rmsImage"}
 # One identifying control per physical tab. The shared OSC surface serves five tabs.
 SKIN_PARAM_MAX = 4096  # docs/dsp-knowledge/skin-host-behaviour.md: host skin binds only Parameter N < 4096
+# Picture size limits found by the Open MPC community (no SDK statement; docs/dsp-knowledge/skin-host-behaviour.md "Picture and filmstrip size"):
+# no picture taller or wider than 16384 px (Open MPC docs/PORTING.md section 3, NOTES.md "Knob filmstrips over 16384 px drift as they turn"); a knob strip of 16128 px works, one of 21760 px drifts;
+# a slider or meter strip over 12288 px is drawn wrongly (NOTES.md "2026-10-07: reported by other forks", open-mpc-org plugin-manager DESIGN.md "Safety").
+PICTURE_MAX_PX = 16384
+KNOB_STRIP_PROVEN_PX = 16128
+OTHER_STRIP_MAX_PX = 12288
 SURFACES = {
     "Play": "playOscHeaderSelectorRoutedW288", "Macros": "macroCard", "Osc A": "oscNativeSurface",
     "Osc B": "oscNativeSurface", "Osc C": "oscNativeSurface", "Osc D": "oscNativeSurface",
@@ -653,6 +659,9 @@ def tui_semantics(page, schema, skins, findings, sources=None):
         for match in re.finditer(r"\bParameter (\d+)\b", handle):
             if int(match[1]) >= SKIN_PARAM_MAX:
                 findings.error(path, f"Parameter {match[1]} is at or above host skin limit {SKIN_PARAM_MAX}: '{handle}'")
+        if "NonZero/" in handle:
+            findings.error(path, f"NonZero hides nothing on a device (Open MPC SDK-PORTING.md 'Where we differ' row 51, NOTES.md '2026-11-15'); gate on IndexedEnabling/<i>/<n>/ or RangedEnabling/<min>/<max>/<n>/ with the step count of the handle: '{handle}'")
+            return
         if not proven.match(handle):
             if anyform.match(handle):
                 form = re.sub(r"\d+", "N", handle)
@@ -679,6 +688,21 @@ def tui_semantics(page, schema, skins, findings, sources=None):
             if inner and int(inner[1]) != count:
                 findings.error(path, f"step count {count} differs from the range of {rest} (SDK 7.4: numChoices must equal the steps): '{handle}'")
 
+    sizes = {}
+
+    def check_picture_size(kind, data, key, filename, path, tag):
+        if filename not in sizes:
+            with Image.open(skins / filename) as picture:
+                sizes[filename] = picture.size
+        width, height = sizes[filename]
+        if max(width, height) > PICTURE_MAX_PX:
+            findings.error(path, f"{tag}: picture '{filename}' is {width} x {height} px; the host draws a picture over {PICTURE_MAX_PX} px wrongly (Open MPC NOTES.md 'Knob filmstrips over 16384 px drift as they turn')")
+        elif kind == "Knob" and key == "filmStrip":
+            if height > KNOB_STRIP_PROVEN_PX:
+                findings.warn(path, f"{tag}: knob strip '{filename}' is {height} px tall; {KNOB_STRIP_PROVEN_PX} px is the largest seen working")
+        elif key == "image" and data.get("imageType") == "FilmStrip" and height > OTHER_STRIP_MAX_PX:
+            findings.error(path, f"{tag}: filmstrip '{filename}' is {height} px tall; strips over {OTHER_STRIP_MAX_PX} px are drawn wrongly (Open MPC NOTES.md '2026-10-07: reported by other forks')")
+
     def check_entries(entries, base, owner):
         for j, entry in enumerate(entries):
             where = [*base, "componentsData", j]
@@ -697,6 +721,8 @@ def tui_semantics(page, schema, skins, findings, sources=None):
                     check_handle(value, json_path([*where, "componentData", "data", key]), tag)
                 if key in IMAGE_KEYS and isinstance(value, str) and value and not (skins / value).is_file():
                     findings.error(json_path([*where, "componentData", "data", key]), f"{tag}: image file '{value}' does not exist")
+                if key in IMAGE_KEYS and isinstance(value, str) and value and (skins / value).is_file():
+                    check_picture_size(kind, data, key, value, json_path([*where, "componentData", "data", key]), tag)
                 if kind == "Button" and key in PROVEN_BUTTON_MAX and isinstance(value, int) and value > PROVEN_BUTTON_MAX[key]:
                     findings.warn(json_path([*where, "componentData", "data", key]), f"Button {key} above {PROVEN_BUTTON_MAX[key]} (largest proven on a device)")
                 if key == "actions" and isinstance(value, list):
