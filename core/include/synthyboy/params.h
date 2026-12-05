@@ -101,13 +101,13 @@ constexpr int kNumLfoShapes = 12;
 constexpr int kLfoShapeCustom = 12;
 /** Number of effect slots of the FX chain (fx.order.1 .. fx.order.16) and of effect modules (the choices of fx.order.N). */
 constexpr int kNumFxSlots = 16;
-/** The effect slots and modules of state version 2 (the nine modern wavetable synth-style effects); the engines implement these only. */
-constexpr int kNumLegacyFxSlots = 9;
-/** distortion.type entries 0 .. 5 are the ones of state version 2; 6 .. 13 were appended in block B17. */
-constexpr int kNumLegacyDistortionTypes = 6;
-/** oscN.warp.type / oscN.warp2.type entries 0 .. 10 are the modern wavetable synth modes of state version 2; 11 .. 51 were appended in block B21
+/** The first nine effect slots and modules: the base effects, in every engine. */
+constexpr int kNumBaseFxSlots = 9;
+/** distortion.type entries 0 .. 5 are the base laws, in every engine; the others (6 .. 13) need a capability bit. */
+constexpr int kNumBaseDistortionTypes = 6;
+/** oscN.warp.type / oscN.warp2.type entries 0 .. 10 are the base modes, in every engine; 11 .. 51 need a capability bit
     (classic wavetable synth warp modes: 11 Sync Var .. 51 AM from the second other oscillator, 13-new-keys.md 4.22). */
-constexpr int kNumLegacyWarpTypes = 11;
+constexpr int kNumBaseWarpTypes = 11;
 /** Number of entries of the warp lists after GROUPB WP-06 (52 .. 75: FM Thru-Zero / Exp / Linear, PD, AM and RM from the Noise, Sub, Filter 1 and Filter 2; 52 after block B21). */
 constexpr int kNumWarpTypes = 99; // GROUPC WP-12: 76 .. 98 are the 23 spectral warps
 

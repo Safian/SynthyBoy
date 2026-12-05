@@ -186,7 +186,7 @@ EngineCapsMask classify (const char* key) noexcept
         return kCapMixerGraph;
 
     if (startsWith (key, "fx.order."))
-        return numberAfter (key, "fx.order.") > kNumLegacyFxSlots ? kCapFxRacks : kCapNone;
+        return numberAfter (key, "fx.order.") > kNumBaseFxSlots ? kCapFxRacks : kCapNone;
     // block B25 (GROUPA1, WP-10), before the B17 prefixes
     if (std::strcmp (key, "delay.offset_left") == 0)
         return kCapFxDelayOffsetLeft;
@@ -223,7 +223,7 @@ EngineCapsMask classify (const char* key) noexcept
     return kCapNone;
 }
 
-/** The bit of a warp mode of block B21 (warp list entry v >= kNumLegacyWarpTypes). */
+/** The bit of a warp mode of block B21 (warp list entry v >= kNumBaseWarpTypes). */
 EngineCapsMask warpTypeCaps (int v) noexcept
 {
     if (v <= 24)
@@ -329,11 +329,11 @@ EngineCapsMask requiredCapsForValue (size_t paramIndex, float plain) noexcept
         caps |= kCapFilterModels;
     else if ((startsWith (key, "osc") || startsWith (key, "noise") || startsWith (key, "sub")) && endsWith (key, ".destination") && v >= 5)
         caps |= kCapMixerGraph;
-    else if (startsWith (key, "fx.order.") && v >= kNumLegacyFxSlots)
+    else if (startsWith (key, "fx.order.") && v >= kNumBaseFxSlots)
         caps |= kCapFxRacks;
-    else if (std::strcmp (key, "distortion.type") == 0 && v >= kNumLegacyDistortionTypes)
+    else if (std::strcmp (key, "distortion.type") == 0 && v >= kNumBaseDistortionTypes)
         caps |= kCapFxDistortionExtras;
-    else if (startsWith (key, "osc") && (endsWith (key, ".warp.type") || endsWith (key, ".warp2.type")) && v >= kNumLegacyWarpTypes)
+    else if (startsWith (key, "osc") && (endsWith (key, ".warp.type") || endsWith (key, ".warp2.type")) && v >= kNumBaseWarpTypes)
         caps |= warpTypeCaps (v);
 
     return caps;

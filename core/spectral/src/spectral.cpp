@@ -631,26 +631,6 @@ void SpectralVoice::reset() noexcept
 {
     active_ = false;
     analysis_ = nullptr;
-    if (! legacyReset_)
-        return;   // noteOn clears the smear memory, the ring and the phases of the channels it uses, and writes `finished` before it is read (tests/test_spectral.cpp: starts on dirty buffers)
-    for (Channel& c : channel_)
-    {
-        std::fill (c.synthPhase, c.synthPhase + kBins, 0.0f);
-        std::fill (c.smear, c.smear + kBins, 0.0f);
-        std::fill (c.ring, c.ring + kFftSize, 0.0f);
-        std::fill (c.finished, c.finished + kHop, 0.0f);
-    }
-}
-
-void SpectralVoice::scribbleBuffersForTest (float value) noexcept
-{
-    for (Channel& c : channel_)
-    {
-        std::fill (c.synthPhase, c.synthPhase + kBins, value);
-        std::fill (c.smear, c.smear + kBins, value);
-        std::fill (c.ring, c.ring + kFftSize, value);
-        std::fill (c.finished, c.finished + kHop, value);
-    }
 }
 
 void SpectralVoice::noteOn (const Analysis* analysis, const SpectralParams& p, float startFraction, int hopOffset) noexcept
@@ -675,7 +655,6 @@ void SpectralVoice::noteOn (const Analysis* analysis, const SpectralParams& p, f
     outPos_ = kHop;
     ola_ = 0;
     primed_ = false;
-    framePrimed_ = false;
     startSkip_ = std::max (0, std::min (kHop - 1, hopOffset));
     lastTransientFrame_ = -1;
     drain_ = 0;
@@ -694,18 +673,6 @@ void SpectralVoice::noteOn (const Analysis* analysis, const SpectralParams& p, f
     startJoin_[0] = startJoin_[1] = startJoin_[2] = -1;
     phaseFrame_[0] = phaseFrame_[1] = 0;
     framesMadeForTest_ = shapesMadeForTest_ = 0;
-    if (legacyStart_)
-    {
-        // prime: three frames at the start position, so that the first output hop is the sum of four frames (the fourth is the frame of the hop itself)
-        if (reference_)
-            for (int i = 0; i < 3; ++i)
-                synthesizeHop (p, false);
-        else
-            primeFast (p);
-        primed_ = true;
-        outPos_ = kHop;
-        return;
-    }
     // the start of docs/engine-spec/07 section 4a: frames 1 .. 3 of the priming (frame 0 is never made); the first hop is their sum divided by the squared windows of the frames that exist
     {
         const double fileFrames = static_cast<double> (analysis_->fileFrames());
@@ -1050,8 +1017,7 @@ void SpectralVoice::renderChannel (const SpectralParams& p, int ch, double frame
 
 /** advancePhases () followed by the phase lock, for the bins that the lock does not overwrite only. The lock's peaks depend on the magnitudes only: with them found first, only the phases
     that the lock keeps are advanced: bin 0 and every peak (lockToPeaks () overwrites every other bin). They are gathered into `tmpPhase` / `tmpStep` (1 + the number of peaks values), advanced
-    by the very kernel (the same bits per bin: no lane depends on its neighbours), and put back; then the lock runs on the peaks. With no peak the lock does nothing and every bin is advanced.
-    The same bits as advancePhases () of every bin followed by the lock (setLegacyPhaseLock). */
+    by the very kernel (the same bits per bin: no lane depends on its neighbours), and put back; then the lock runs on the peaks. With no peak the lock does nothing and every bin is advanced. */
 static void advanceAndLock (float* phase, const float* step, const float* om, const float* oth, float* tmpPhase, float* tmpStep, bool neon) noexcept
 {
     uint16_t peaks[kBins];
@@ -1100,7 +1066,7 @@ void SpectralVoice::renderChannelFast (const SpectralParams& p, int ch, double f
         for (int j = 0; j < kBins; ++j)
             c.synthPhase[j] = oth_[j];
     }
-    else if (p.phaseLock && ! legacyLock_)
+    else if (p.phaseLock)
     {
         advanceAndLock (c.synthPhase, of_, om_, oth_, scratch.zr, scratch.zi, neon);   // (zr, zi are free until the transform below)
         locked = true;
@@ -1351,7 +1317,7 @@ void SpectralVoice::startPhases (const SpectralParams& p, int ch, int j, float* 
                     x = wrapPi (std::fmod (x, kTwoPi));
                 out[k] = x;
             }
-        else if (p.phaseLock && ! legacyLock_)
+        else if (p.phaseLock)
             advanceAndLock (out, of_, om_, oth_, scratch.zr, scratch.zi, neon);
         else
         {
@@ -1436,7 +1402,7 @@ void SpectralVoice::startFrames (const SpectralParams& p, int mask, bool phantom
     // the key alone
     StartCache* cache = nullptr;
     uint64_t key[StartCache::kWords];
-    if (scratch.startCache && ! reference_ && ! legacyStartOla_ && ! smears && ! hasExternalWarp (p) && StartCache::instance().ready())
+    if (scratch.startCache && ! reference_ && ! smears && ! hasExternalWarp (p) && StartCache::instance().ready())
     {
         cache = &StartCache::instance();
         startCacheKey (p, an, startFrame_, hostRate_, key);
@@ -1530,13 +1496,6 @@ void SpectralVoice::startFrames (const SpectralParams& p, int mask, bool phantom
                         c.ring[n] += scratch.olaTmp[first + kHop + n];
                     cache->put (key, j, scratch.olaTmp, scratch.phaseTmp);
                 }
-                else if (legacyStartOla_)
-                {
-                    std::memset (scratch.olaTmp, 0, sizeof (float) * kFftSize);
-                    kernels::overlapAdd (scratch.olaTmp, 0, scratch.zr, scratch.zi, kOutputScale, neon);
-                    for (int n = (3 - j) * kHop; n < kFftSize; ++n)
-                        c.ring[(at + n) & (kFftSize - 1)] += scratch.olaTmp[n];
-                }
                 else   // straight into the ring from the first sample that is not in the past (0 + x is x: the ring never holds a negative zero, so the sums are the same bits)
                     kernels::overlapAdd (c.ring, at, scratch.zr, scratch.zi, kOutputScale, neon, (3 - j) * kHop);
             }
@@ -1580,45 +1539,6 @@ void SpectralVoice::endFirstHop (const SpectralParams& p) noexcept
     startActive_ = false;
 }
 
-/** The four frames of the start of a note (the three of synthesizeHop (p, false) and the one that the first synthesizeHop (p, true) makes), one channel after the other: the frames are at the
-    same position of the analysis with the same settings, so the shaped bins are the same for all four and are made once per channel (the phases differ and are advanced for each). Only the
-    smear warp keeps a memory that each call changes: a note with it shapes every frame, as the four calls did. The frame of the fourth hop stays in the ring (the first synthesizeHop reads the
-    hop and does not synthesise again: `framePrimed_`), the ring of the overlap add ends up exactly where the three hops and the fourth frame would leave it.
-    The first real frame is the fourth: it carries the phases that the voice goes on from (the analysis phase advanced three times by the bin frequencies, wrapped as always), so that
-    everything after the priming is what the voice has always played. (A circular shift of one frame cannot stand in for the earlier three: see docs/engine-spec/07 section 8.) */
-void SpectralVoice::primeFast (const SpectralParams& p) noexcept
-{
-    if (analysis_ == nullptr)
-        return;
-    const int channels = analysis_->channels() > 1 ? 2 : 1;
-    const double fileFrames = static_cast<double> (analysis_->fileFrames());
-    if (p.manual)
-        head_ = std::min (p.regionLo, p.regionHi) + std::fabs (static_cast<double> (p.regionHi) - static_cast<double> (p.regionLo)) * clamp01 (p.position);
-    const double frame = head_ * fileFrames / kHop;
-    const int index = static_cast<int> (std::lround (frame));
-    const bool transientHit = analysis_->transient (index) && index != lastTransientFrame_;
-    lastTransientFrame_ = index;
-    bool smears = false;
-    for (int w = 0; w < 2; ++w)
-        smears = smears || (p.warpType[w] == static_cast<int> (Warp::smear) && p.warpAmount[w] > 0.0f);
-    for (int ch = 0; ch < channels; ++ch)
-    {
-        Channel& c = channel_[ch];
-        float twist = 0.0f;
-        for (int hop = 0; hop < 4; ++hop)
-        {
-            ola_ = hop * kHop;
-            renderChannelFast (p, ch, frame, hop == 0 && transientHit, hop > 0 && ! smears, &twist);
-            if (hop == 3)
-                break;
-            std::memcpy (c.finished, c.ring + ola_, sizeof (float) * kHop);
-            std::memset (c.ring + ola_, 0, sizeof (float) * kHop);
-        }
-    }
-    ola_ = (3 * kHop) & (kFftSize - 1);
-    framePrimed_ = true;
-}
-
 void SpectralVoice::synthesizeHop (const SpectralParams& p, bool advance) noexcept
 {
     if (analysis_ == nullptr)
@@ -1636,8 +1556,6 @@ void SpectralVoice::synthesizeHop (const SpectralParams& p, bool advance) noexce
         transientHit = true;
     lastTransientFrame_ = index;
 
-    const bool rendered = framePrimed_;   // primeFast made the frame of this hop (the first one of the note)
-    framePrimed_ = false;
     if (headDone_ && advance)
     {
         // the play head ran out: the overlap buffer drains for four hops, then the voice ends
@@ -1647,7 +1565,7 @@ void SpectralVoice::synthesizeHop (const SpectralParams& p, bool advance) noexce
             return;
         }
     }
-    else if (! rendered)
+    else
     {
         for (int ch = 0; ch < channels; ++ch)
         {
@@ -1769,7 +1687,7 @@ void SpectralVoice::process (const SpectralParams& p, float* left, float* right,
             for (int j = 0; j < 3; ++j)
                 if (startJoin_[j] > outPos_)
                     run = std::min (run, startJoin_[j] - outPos_);
-        const bool useNeon = ! legacyOutput_ && kernels::haveNeon();
+        const bool useNeon = kernels::haveNeon();
         kernels::gainClamp (left + i, channel_[0].finished + outPos_, p.gain, run, useNeon);
         if (stereo)
             kernels::gainClamp (right + i, channel_[1].finished + outPos_, p.gain, run, useNeon);

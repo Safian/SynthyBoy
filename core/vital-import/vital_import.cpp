@@ -50,7 +50,7 @@ int legacyChoiceMax (const char* key)
     {
         if (endsWith (".wavetable")) return 12;
         if (endsWith (".destination")) return 4;
-        if (endsWith (".warp.type") || endsWith (".warp2.type")) return kNumLegacyWarpTypes - 1; // B21 appended 11 .. 51
+        if (endsWith (".warp.type") || endsWith (".warp2.type")) return kNumBaseWarpTypes - 1; // B21 appended 11 .. 51
     }
     if (startsWith ("noise") && endsWith (".destination")) return 4;
     return -1;
