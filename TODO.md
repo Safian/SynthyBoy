@@ -144,7 +144,6 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van). Eg
 
 ## Kód, dokumentáció, döntések (eszköz nélkül)
 
-- [ ] T-321 Az FxLayout choiceX / choiceY / choiceW / choiceH / choicePitch mezőit (shell-mpc/native_fx_cells.h) semmi nem olvassa: kész, ha törölve vannak.
 - [ ] T-320 A Play lista 5-ös kódjának (PlayLfoDivision, shell-mpc/native_choice_list.h) nincs megnyitó gombja a skinben (skin/defs_play.json): kész, ha a sor kap megnyitót, vagy a kód törölve van.
 - [ ] T-092 A nyilvános repón a `main` ágvédelem beállítása hátravan (az `export-public-repo.py --check` 0 találattal lefut).
 - [ ] T-093 Kiadás utáni feladatok az owner jelére: katalóguslista a kiadási képpel és címkével, Open MPC PR, közösségi poszt (ellenőrzőlista C3–C8).
