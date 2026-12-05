@@ -375,31 +375,13 @@ SweepResult sweepAll (bool hardtanhExact, uint64_t stride = 1)
 }
 } // namespace
 
-#if defined(__SSE__) || defined(__x86_64__)
-#include <xmmintrin.h>
-#endif
-
-namespace
-{
-/** Flush-to-zero for the scope, the mode the shell renders in: FTZ | DAZ of the x86 MXCSR, FZ of the ARM FPCR / FPSCR (fp_flush_mode.h, which flushes inputs too). */
-struct FlushToZeroScope
-{
-#if defined(__SSE__) || defined(__x86_64__)
-    unsigned saved = _mm_getcsr();
-    FlushToZeroScope() { _mm_setcsr (saved | 0x8040u); }
-    ~FlushToZeroScope() { _mm_setcsr (saved); }
-#else
-    sbtest::FlushMode mode { true };
-#endif
-};
-} // namespace
-
 TEST (filter_savings_integer_compares_match_the_float_forms_on_denormals_with_flush_to_zero)
 {
-    // the denormal patterns (and the smallest normals) through the float definitions and the integer forms with flush-to-zero on
+    // the denormal patterns (and the smallest normals) through the float definitions and the integer forms with flush-to-zero on (the mode the shell renders in)
+    CHECK (sbtest::kFlushModeAvailable);
     SweepResult pos, neg;
     {
-        FlushToZeroScope ftz;
+        sbtest::FlushMode ftz (true);
         pos = sweep (0u, 0x01000000u, true);
         neg = sweep (0x80000000ull, 0x81000000ull, true);
     }

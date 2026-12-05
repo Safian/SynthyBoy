@@ -4,7 +4,6 @@
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include <algorithm>
-#include <chrono>
 #include <cmath>
 #include <complex>
 #include <cstdint>
@@ -357,110 +356,6 @@ TEST (wt_osc_optimised_equals_the_reference_on_random_patches)
     CHECK_EQ (totalState, 0);
 }
 
-namespace
-{
-/** One preset like Lorenz Garden's three oscillators (3, 2, 1 unison lanes) plus the sub, run for `blocks` blocks of 4 periods: the time of the three calls of the oscillator, in us per block. */
-struct Timing { double update = 0.0, morph = 0.0, render = 0.0; };
-
-Timing timeConfig (bool reference, int voices, int morphType, int warp, int blocks, bool modulate, bool zeroLevel = false)
-{
-    TestRng r (4242);
-    const auto tables = makeTables (r);
-    Patcher P (r, tables);
-    WtOsc osc;
-    osc.setReference (reference);
-    osc.prepareMorph();
-    MorphCache cache;
-    cache.prepare();
-    Rng rng;
-    OscTick t;
-    t.wt = tables[1].get();
-    t.semis = 57.0f;
-    t.voices = voices;
-    t.detuneSemis = 0.3f;
-    t.curve = 1.5f;
-    t.mode = 1;
-    t.spread = 0.8f;
-    t.blend = 0.7f;
-    t.level = 0.7f;
-    t.frame = 0.4f;
-    t.morphType = morphType;
-    t.morphAmount = 0.3f;
-    t.lowWarp = t.lowMorph = t.fastMath = true;
-    t.warp[0] = warp;
-    t.warpAmount[0] = 0.5f;
-    t.active = true;
-    osc.start (0.0f, 0.5f, rng);
-    float L[32], R[32], cb[6][32];
-    for (auto& c : cb)
-        for (float& x : c)
-            x = r.bi();
-    const float* cr[6] = { cb[0], cb[1], cb[2], cb[3], cb[4], cb[5] };
-    Timing tm;
-    using clk = std::chrono::steady_clock;
-    bool first = true;
-    for (int b = 0; b < blocks; ++b)
-        for (int per = 0; per < 4; ++per)
-        {
-            if (modulate)
-            {
-                t.frame = r.uni();
-                t.level = 0.3f + 0.7f * r.uni();
-                t.pan = r.bi();
-                t.panRight = t.pan;
-                t.morphAmount = r.uni();
-            }
-            if (zeroLevel && !first)
-                t.level = 0.0f;
-            const auto a0 = clk::now();
-            const bool deferred = osc.deferSilent (t, 44100.0, true, first);
-            if (!deferred)
-                osc.update (t, 44100.0, rng);
-            const auto a1 = clk::now();
-            if (!deferred)
-                osc.updateMorph (44100.0, first, &cache);
-            first = false;
-            const auto a2 = clk::now();
-            osc.render (0, 32, L, R, cr, 44100.0);
-            const auto a3 = clk::now();
-            tm.update += std::chrono::duration<double, std::micro> (a1 - a0).count();
-            tm.morph += std::chrono::duration<double, std::micro> (a2 - a1).count();
-            tm.render += std::chrono::duration<double, std::micro> (a3 - a2).count();
-        }
-    tm.update /= blocks;
-    tm.morph /= blocks;
-    tm.render /= blocks;
-    return tm;
-}
-} // namespace
-
-TEST (wt_osc_timing_report)
-{
-    struct Cfg { const char* name; int voices, morph, warp; bool modulate, zero; };
-    const Cfg cfgs[] = { { "3 lanes plain, frame/level/pan modulated", 3, 0, 0, true, false }, { "3 lanes plain, held", 3, 0, 0, false, false }, { "1 lane morph (Harmonic Stretch), modulated", 1, kMorphHarmonicStretch, 0, true, false },
-                         { "3 lanes morph (Shepard), modulated", 3, kMorphShepard, 0, true, false }, { "2 lanes Sync warp, modulated", 2, 0, kWarpSync, true, false }, { "1 lane FM A warp, modulated", 1, 0, kWarpFmA, true, false }, { "1 lane Filter LPF warp, modulated", 1, 0, kWarpFilterLpf, true, false }, { "3 lanes plain, level 0 (silent)", 3, 0, 0, true, true }, { "3 lanes morph (Shepard), level 0 (silent)", 3, kMorphShepard, 0, true, true } };
-    for (const Cfg& c : cfgs)
-    {
-        // warm up, then the median of 5 runs
-        Timing best[2];
-        for (int mode = 0; mode < 2; ++mode)
-        {
-            timeConfig (mode == 0, c.voices, c.morph, c.warp, 200, c.modulate, c.zero);
-            Timing runs[5];
-            for (auto& x : runs)
-                x = timeConfig (mode == 0, c.voices, c.morph, c.warp, 1500, c.modulate, c.zero);
-            for (int i = 0; i < 5; ++i)
-                for (int j = i + 1; j < 5; ++j)
-                    if (runs[j].update + runs[j].morph + runs[j].render < runs[i].update + runs[i].morph + runs[i].render)
-                        std::swap (runs[i], runs[j]);
-            best[mode] = runs[2];
-        }
-        std::printf ("timing %-46s us per block (4 periods)  reference: update %.3f morph %.3f render %.3f   new: update %.3f morph %.3f render %.3f\n", c.name, best[0].update, best[0].morph, best[0].render,
-                     best[1].update, best[1].morph, best[1].render);
-    }
-    CHECK (true);
-}
-
 // The proof behind the single reciprocal per render (F8): for a power of two n, (k + 1) / n and (k + 1) * (1 / n) are the same float for every k (both are the exact integer scaled by
 // 2^-m); for other n they can differ, which is why the oscillator divides there.
 TEST (wt_osc_reciprocal_of_a_power_of_two_is_exact)
@@ -502,19 +397,6 @@ TEST (noise_coefficients_cache_equals_computing_them)
         differ += std::memcmp (&c, &e, sizeof e) != 0 ? 1 : 0;
         ++calls;
     }
-    using clk = std::chrono::steady_clock;
-    float acc = 0.0f;
-    volatile float vp = 3.0f, vf = 0.2f;
-    volatile double vr = 44100.0;
-    const auto t0 = clk::now();
-    for (int i = 0; i < 200000; ++i)
-        acc += computeNoiseCoeffs (vp + static_cast<float> (i & 1), vf, vr).fC;
-    const auto t1 = clk::now();
-    for (int i = 0; i < 200000; ++i)
-        acc += cache.get (vp, vf, vr).fC;
-    const auto t2 = clk::now();
-    std::printf ("noise coefficients: computed %.1f ns, cached %.1f ns per period (acc %g)\n", std::chrono::duration<double, std::nano> (t1 - t0).count() / 200000.0,
-                 std::chrono::duration<double, std::nano> (t2 - t1).count() / 200000.0, static_cast<double> (acc));
     CHECK_EQ (calls, 20000);
     CHECK_EQ (differ, 0);
 }
@@ -826,51 +708,6 @@ TEST (wt_osc_morph_stagger_keeps_a_held_static_morph_bit_identical)
     std::printf ("    held static morph: %d runs, %d differ from the unstaggered oscillator\n", runs, different);
     CHECK_EQ (runs, 2 * 2 * 4 * 2 * 8);
     CHECK_EQ (different, 0);
-}
-
-// Mac timing of the per block cost: 8 voices of Stretched Glass Choir's morph (Harmonic Stretch, 1 lane, tier low, a moving morph amount), started in one block, 64 blocks of 4 periods; the
-// longest block and the median block in us, without and with the stagger (the best of 5 runs).
-TEST (wt_osc_morph_stagger_timing_of_the_worst_block)
-{
-    TestRng r (99);
-    const auto tables = makeTables (r);
-    float L[32], R[32];
-    for (int layout = 0; layout < 2; ++layout)
-    {
-        double worst[2] = { 1.0e9, 1.0e9 }, median[2] = { 1.0e9, 1.0e9 };
-        for (int run = 0; run < 5; ++run)
-            for (int stagger = 0; stagger < 2; ++stagger)
-            {
-                const int notes = layout == 0 ? 8 : 4, oscs = layout == 0 ? 1 : 2;
-                std::vector<std::unique_ptr<StaggerVoice>> v;
-                for (int i = 0; i < notes * oscs; ++i)
-                    v.push_back (std::make_unique<StaggerVoice>());
-                OscTick t = morphTick (tables[2].get(), layout == 0 ? kMorphHarmonicStretch : kMorphShepard, true, 1);
-                std::vector<double> blocks;
-                for (int b = 0; b < 65; ++b)
-                {
-                    const auto t0 = std::chrono::steady_clock::now();
-                    for (int per = 0; per < 4; ++per)
-                    {
-                        t.morphAmount = 0.3f + 0.2f * std::sin (0.05f * static_cast<float> (b * 4 + per));
-                        for (int i = 0; i < notes * oscs; ++i)
-                        {
-                            if (b == 0 && per == 0)
-                                v[static_cast<size_t> (i)]->start (stagger != 0 ? WtOsc::morphStaggerSeed (40u + static_cast<uint32_t> (i / oscs), i % oscs) : 0u);
-                            v[static_cast<size_t> (i)]->period (t, L, R);
-                        }
-                    }
-                    if (b > 0)
-                        blocks.push_back (std::chrono::duration<double, std::micro> (std::chrono::steady_clock::now() - t0).count());
-                }
-                std::sort (blocks.begin(), blocks.end());
-                worst[stagger] = std::min (worst[stagger], blocks.back());
-                median[stagger] = std::min (median[stagger], blocks[blocks.size() / 2]);
-            }
-        std::printf ("timing %s (tier low, moving morph), blocks after the start: longest %.1f us, median %.1f us without the stagger; longest %.1f us, median %.1f us with it (this Mac)\n",
-                     layout == 0 ? "8 voices x Harmonic Stretch" : "4 voices x 2 Shepard", worst[0], median[0], worst[1], median[1]);
-    }
-    CHECK (true);
 }
 
 // Pattern copied from wt_osc_silent_oscillator_early_out_is_bit_identical_when_the_level_rises_later (lines 511-620)
@@ -1398,59 +1235,6 @@ TEST (wt_osc_level_blend_does_not_add_aliasing)
         CHECK (w > 0.05f && w < 0.95f);
         CHECK (nonDb[1] <= std::max (nonDb[0], nonDb[2]) + 0.5);
     }
-}
-
-// The cost of the blend (report only, no limit): WtOsc::render of a held plain note, us per 32 sample period, with and without the flag, at a pitch inside the blend zone (two
-// levels are read) and at one above it (the weight is 1: one level, the same code as without the flag). A B A B A, the median of the five runs of each.
-TEST (wt_osc_level_blend_timing_report)
-{
-    std::vector<std::pair<int, float>> saw;
-    for (int h = 1; h < Wavetable::kCycle / 2; ++h)
-        saw.push_back ({ h, 0.5f / static_cast<float> (h) });
-    const auto wt = harmonicTable (saw);
-    const double rate = 44100.0;
-    auto run = [&] (bool blend, int voices, double ratio)
-    {
-        WtOsc osc;
-        osc.prepareMorph();
-        Rng rng;
-        OscTick t = plainTick (wt.get(), semisOfRatio (ratio, rate), blend);
-        t.voices = voices;
-        t.detuneSemis = 0.1f;
-        t.spread = 0.8f;
-        osc.start (0.0f, 0.5f, rng);
-        float L[32], R[32];
-        float sink = 0.0f;
-        const int periods = 60000;
-        osc.update (t, rate, rng);
-        osc.render (0, 32, L, R, nullptr, rate);
-        const auto a = std::chrono::steady_clock::now();
-        for (int p = 0; p < periods; ++p)
-        {
-            osc.update (t, rate, rng);
-            osc.render (0, 32, L, R, nullptr, rate);
-            sink += L[7];
-        }
-        const auto b = std::chrono::steady_clock::now();
-        if (sink == 12345.0f)
-            std::printf (" ");
-        return std::chrono::duration<double, std::micro> (b - a).count() / periods;
-    };
-    for (int voices : { 1, 7 })
-        for (double ratio : { 67.375, 85.0 }) // level 6: weight 0.25 (two levels) and weight 1
-        {
-            double off[5], on[5];
-            for (int i = 0; i < 5; ++i)
-            {
-                off[i] = run (false, voices, ratio);
-                on[i] = run (true, voices, ratio);
-            }
-            std::sort (off, off + 5);
-            std::sort (on, on + 5);
-            std::printf ("LEVELBLEND-TIME voices=%d ratio=%.3f us per period: off median %.4f (%.4f .. %.4f), on median %.4f (%.4f .. %.4f), on / off %.3f\n", voices, ratio, off[2], off[0],
-                         off[4], on[2], on[0], on[4], on[2] / off[2]);
-        }
-    CHECK (true);
 }
 
 // ---- the noise colours at any sample rate (dsp/noise_coeff.h NoiseColour) -------------------------------------------------------------------------------------------------
