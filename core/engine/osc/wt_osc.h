@@ -18,6 +18,7 @@
 #include "warp_adaa.h"
 #include "wavetable_bank.h"
 #include "synthyboy/aa_switch.h"
+#include "synthyboy/measure_switch.h"
 
 namespace synthyboy
 {
@@ -2965,9 +2966,9 @@ private:
     MorphScratch* morphScratchPtr = nullptr;
     std::unique_ptr<MorphScratch> ownedMorphScratch;
     int historyVoices = 0;
-    bool sharedDecimator_ = true;                // setSharedDecimator (): tests only
+    bool sharedDecimator_ = (synthyboy::measure::off() & synthyboy::measure::kSharedDecimator) == 0;                // setSharedDecimator (): tests only
     uint8_t sharedDecimatorRamps_ = 1;           // setSharedDecimatorRamps (): tests only
-    bool decimatorRuns_ = true;                  // setDecimatorRuns (): tests and measurements only
+    bool decimatorRuns_ = (synthyboy::measure::off() & synthyboy::measure::kDecimatorRuns) == 0;                  // setDecimatorRuns (): tests and measurements only
     bool lowMorphSingle_ = true;                 // setLowMorphSingleCycle (): tier low reads one cycle where the weight of the new one is 1
     int tableFadeSamples_ = kTableSwitchFadeSamples; // setTableFadeSamples (): the length of the crossfade old -> new table of a table switch
     bool simpleFast_ = true;                     // WP-3 fast path (setSimpleFast)
@@ -3052,7 +3053,7 @@ private:
     float ratioOff[kMaxVoices] = {};
     double ratioVal[kMaxVoices] = {};
     bool ratioOk[kMaxVoices] = {};
-    bool pitchRatios_ = true;
+    bool pitchRatios_ = (synthyboy::measure::off() & synthyboy::measure::kPitchRatios) == 0;
     double bandLimitTest_ = 0.0;        // setBandLimitFactorForTest ()
     /** The band limit of the table read of the oversampled path as a factor of the host rate (warpBandLimitFactor (): 1.0 at 2x, 3.2 at 4x, 2.0 under a sample-domain warp). */
     double warpBandLimit() const noexcept
