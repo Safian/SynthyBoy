@@ -41,8 +41,8 @@ DEVICE_PLUGIN_PATHS = {
     "k61": "/sdcard/VST2 Plugins/Safian - VST - SynthyBoy/VST/synthyboy-arm32.so",
 }
 
+# Our content folders, in the order the files are numbered, and the category word in the file name.
 # The names are the folder names; a finer grouping changes the right-hand side only, nothing else depends on it.
-# right-hand side only, nothing else depends on it.
 CATEGORIES = [
     ("Bass", "Bass"),
     ("FX", "FX"),
