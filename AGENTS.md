@@ -29,7 +29,7 @@ Standalone synthesizer plugin for the Akai MPC (Key 61: `armv7`, XL: `aarch64`),
 
 ## Build and check
 - Native build and tests: `cmake --preset dev`, `cmake --build --preset dev`, `ctest --preset quick`; one target: `scripts/core-test.sh TARGET... [-- REGEX]`. Python tests: `python3 scripts/tests/run_py_test.py test_<name>.py`.
-- Run only the tests of what you changed, once at the end. Component change: `python3 scripts/tests/test_native_component_isolation.py <name>`. Do not run builds or tests in the middle of a UI rewrite.
+- The coordinating agent runs the relevant checks once after the related work is complete. Workers leave builds and tests to the coordinator. Build only for the platform required by the task. For documentation-only changes, check the affected documentation. Component change: `python3 scripts/tests/test_native_component_isolation.py <name>`. Do not run builds or tests in the middle of a UI rewrite.
 - Merged tree before a push: `scripts/check-merged.sh --full` (needs `MPC_SDK`, the MPC plugin SDK path).
 - MPC package: `scripts/build-mpc.sh --arch arm32|arm64|all` (Docker, Debian 12 toolchain; needs `MPC_SDK`). Build only the architecture of the device in use; `all` only for a release.
 - Device: `scripts/build-k61.sh`, `scripts/build-xl.sh`, installers `scripts/k61-install.sh`, `scripts/xl-install.sh`; device addresses come from `scripts/device-env.sh`. Screens and captures: skills `mpc-open-screen`, `mpc-screen-photo`.
