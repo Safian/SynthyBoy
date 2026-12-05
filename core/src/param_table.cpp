@@ -29,7 +29,6 @@ constexpr const char* const kLfoShapes[kNumLfoShapes + 1] = {
     "Half Sine", "Custom"
 };
 static_assert (kLfoShapeCustom == kNumLfoShapes, "the Custom LFO shape is the entry after the built-in ones");
-constexpr const char* const kSubWaveforms[] = { "Sine", "Rounded Rect", "Triangle", "Saw", "Square", "Pulse" };
 constexpr const char* const kNoiseSamples[] = { "White Noise", "Pink Noise", "Brown Noise", "Geiger", "Tape Hiss", "Vinyl Clicks", "Digital Hash", "Velvet Noise", "Atmosphere" };
 constexpr const char* const kOscDestinations[] = { "Filter 1", "Filter 2", "Filter 1+2", "Effects", "Direct Out", "Filter blend", "None" };
 constexpr const char* const kStackStyles[] = {
@@ -316,7 +315,7 @@ constexpr ParamInfo modDestination (const char* key, const char* name, const cha
 #define SB_SLOT(S)                                                                                                                               \
     modSource ("mod" #S ".source", "Mod " #S " Source", "Mod Matrix / Slot " #S),                                                                \
     modDestination ("mod" #S ".destination", "Mod " #S " Destination", "Mod Matrix / Slot " #S),                                                 \
-    SB_PCT_RANGE ("mod" #S ".amount", "Mod " #S " Amount", "Mod Matrix / Slot " #S, -100.0f, 100.0f, 0.0f, kAuto),                               \
+    SB_PCT_RANGE ("mod" #S ".amount", "Mod " #S " Amount", "Mod Matrix / Slot " #S, -100.0f, 100.0f, 0.0f, kMod),                               \
     cont ("mod" #S ".power", "Mod " #S " Curve", "Mod Matrix / Slot " #S, -10.0f, 10.0f, 0.0f, Unit::none, kAuto),                               \
     onOff ("mod" #S ".bipolar", "Mod " #S " Bipolar", "Mod Matrix / Slot " #S, false),                                                           \
     onOff ("mod" #S ".stereo", "Mod " #S " Stereo", "Mod Matrix / Slot " #S, false),                                                             \
@@ -409,7 +408,6 @@ constexpr ParamInfo modDestination (const char* key, const char* name, const cha
     cont ("osc" #N ".sample.loop_xfade", "Osc " #N " Sample Loop Crossfade", "Osc " #N " / Sample", 0.0f, 1000.0f, 0.0f, Unit::ms, kAuto, 1,    \
           0.4f),                                                                                                                                 \
     onOff ("osc" #N ".sample.loop_relative", "Osc " #N " Sample Relative Loop", "Osc " #N " / Sample", false),                                   \
-    onOff ("osc" #N ".sample.loop_link", "Osc " #N " Sample Link Loop Length", "Osc " #N " / Sample", false),                                    \
     onOff ("osc" #N ".sample.loop_exit", "Osc " #N " Sample Exit Loop On Release", "Osc " #N " / Sample", false),                                \
     pick ("osc" #N ".sample.fade_edges", "Osc " #N " Sample Fade Edges", "Osc " #N " / Sample", kFadeEdges, 0),                                  \
     onOff ("osc" #N ".sample.normalize", "Osc " #N " Sample Normalize", "Osc " #N " / Sample", false),                                           \
@@ -562,13 +560,13 @@ constexpr ParamInfo modDestination (const char* key, const char* name, const cha
 constexpr ParamInfo kRaw[] = {
     // --- master -------------------------------------------------------------------------------------------------------
     cont ("master.volume", "Master Volume", "Master", -60.0f, 6.0f, -12.0f, Unit::dB, kMod, 1, 2.5f),
-    whole ("master.polyphony", "Master Polyphony", "Master", 1.0f, 32.0f, 16.0f, Unit::voices, kAuto),
+    whole ("master.polyphony", "Master Polyphony", "Master", 1.0f, 32.0f, 16.0f, Unit::voices, kMod),
     whole ("master.bend_range", "Master Pitch Bend Range", "Master", 0.0f, 24.0f, 2.0f, Unit::semitone, kAuto),
     SB_PCT_RANGE ("master.velocity_track", "Master Velocity Tracking", "Master", -100.0f, 100.0f, 100.0f, kAuto),
     whole ("master.transpose", "Master Transpose", "Master", -48.0f, 48.0f, 0.0f, Unit::semitone, kMod),
     cont ("master.tune", "Master Tune", "Master", -100.0f, 100.0f, 0.0f, Unit::cents, kMod),
     onOff ("master.legato", "Master Legato", "Master", false),
-    cont ("master.portamento.time", "Portamento Time", "Master / Portamento", 0.0f, 8000.0f, 0.0f, Unit::ms, kAuto, 1, 0.3f),
+    cont ("master.portamento.time", "Portamento Time", "Master / Portamento", 0.0f, 8000.0f, 0.0f, Unit::ms, kMod, 1, 0.3f),
     cont ("master.portamento.slope", "Portamento Slope", "Master / Portamento", -8.0f, 8.0f, 0.0f, Unit::none, kAuto),
     onOff ("master.portamento.always", "Portamento Always", "Master / Portamento", false),
     onOff ("master.portamento.scaled", "Portamento Scaled By Interval", "Master / Portamento", false),
@@ -710,7 +708,7 @@ constexpr ParamInfo kRaw[] = {
     // the block order B01 .. B12, so the positions, ids and modulation destination numbers above never change.
     // =================================================================================================================
 
-    // --- B01: macros 5-8 (positions 880..883) ------------------------------------------------------------------------------
+    // --- B01: macros 5-8 ------------------------------------------------------------------------------
     SB_MACRO (5), SB_MACRO (6), SB_MACRO (7), SB_MACRO (8),
 
     // --- B02: LFO 9 and 10 (884..909) --------------------------------------------------------------------------------------
@@ -871,7 +869,7 @@ constexpr ParamInfo kRaw[] = {
     onOff ("splitter_ms.side_bypass", "Splitter M/S Side Bypass", "FX / Splitter M/S", false),
     cont ("splitter_ms.level", "Splitter M/S Level", "FX / Splitter M/S", -24.0f, 12.0f, 0.0f, Unit::dB, kMod),
 
-    // --- B16: wavetable remap with RISE / FALL (G69), per-module FX level (G72), Clean Mode (G54) (positions 1484..1506) ---------------------
+    // --- B16: wavetable remap with RISE / FALL (G69), per-module FX level (G72), Clean Mode (G54) ---------------------
     SB_REMAP (1), SB_REMAP (2), SB_REMAP (3),
     SB_FXLEVEL ("chorus", "Chorus"), SB_FXLEVEL ("compressor", "Compressor"), SB_FXLEVEL ("delay", "Delay"),
     SB_FXLEVEL ("distortion", "Distortion"), SB_FXLEVEL ("eq", "EQ"), SB_FXLEVEL ("flanger", "Flanger"), SB_FXLEVEL ("phaser", "Phaser"),
@@ -901,18 +899,7 @@ constexpr ParamInfo kRaw[] = {
     SB_PCT ("reverb.diff_a", "Reverb Diffusion A", "FX / Reverb", 70.0f, kMod),
     SB_PCT ("reverb.diff_b", "Reverb Diffusion B", "FX / Reverb", 60.0f, kMod),
 
-    // --- B18: sub oscillator and noise colours/extras (G23, G38) (positions 1558..1575) ------------------------------------- ---------------------------------------------------
-    // sub oscillator
-    onOff ("sub.on", "Sub On", "Sub", false),
-    pick ("sub.waveform", "Sub Waveform", "Sub", kSubWaveforms, 0),
-    whole ("sub.octave", "Sub Octave", "Sub", -4.0f, 4.0f, -1.0f, Unit::none, kMod),
-    cont ("sub.tune", "Sub Coarse", "Sub", -48.0f, 48.0f, 0.0f, Unit::semitone, kMod),
-    SB_PCT ("sub.level", "Sub Level", "Sub", 50.0f, kMod),
-    SB_PCT_RANGE ("sub.pan", "Sub Pan", "Sub", -100.0f, 100.0f, 0.0f, kMod),
-    pick ("sub.destination", "Sub Destination", "Sub", kOscDestinations, 3),
-    onOff ("sub.mono", "Sub Mono", "Sub", false),
-    SB_PCT ("sub.filter_blend", "Sub Filter Blend", "Sub", 0.0f, kMod),
-    SB_SENDS ("sub", "Sub", "Sub"),
+    // --- B18: noise colours/extras (G38) ------------------------------------- ---------------------------------------------------
 
     // noise colours and sample extras
     pick ("noise.sample", "Noise Sample", "Noise", kNoiseSamples, 0),
@@ -923,7 +910,7 @@ constexpr ParamInfo kRaw[] = {
     onOff ("noise.keytrack", "Noise Keytrack", "Noise", false),
     onOff ("noise.loop", "Noise Loop", "Noise", true),
 
-    // --- B15: voice-global (G12, G13, G14, G15, G16, G18) (positions 1576..1593) ---------------------------------------------------------
+    // --- B15: voice-global (G12, G13, G14, G15, G16, G18) ---------------------------------------------------------
     pick ("master.voice.same_note", "Master Same Note Mode", "Master / Voicing", kSameNoteModes, 0),
     pick ("master.voice.steal_priority", "Master Voice Steal Priority", "Master / Voicing", kVoiceStealPriorities, 0),
     onOff ("master.poly_legato", "Master Poly Legato", "Master", false),
@@ -943,12 +930,11 @@ constexpr ParamInfo kRaw[] = {
     onOff ("quality.oversample_4x", "Quality 4x Oversampling", "Quality", false),
     onOff ("quality.no_smoothing", "Quality No Smoothing", "Quality", false),
 
-    // --- B20: mod-amount: stereo routing and voice override (G5, positions 1594..1595) -------------------------------------------
+    // --- B20: mod-amount: stereo routing and voice override (G5) -------------------------------------------
     SB_PCT ("master.stereo_routing", "Master Stereo Routing", "Master / Voicing", 100.0f, kMod),
     pick ("master.voice_override", "Master Voice Override", "Master / Voicing", kVoiceOverrides, 0),
 
-    // --- B21: warp-env: the ENV 1 button of the Main / Direct channels (G39, positions 1596..1602) -----------------------------------
-    onOff ("sub.env1", "Sub Env 1", "Sub", true),
+    // --- B21: warp-env: the ENV 1 button of the Main / Direct channels (G39) -----------------------------------
     onOff ("osc1.env1", "Osc 1 Env 1", "Osc 1", true),
     onOff ("osc2.env1", "Osc 2 Env 1", "Osc 2", true),
     onOff ("osc3.env1", "Osc 3 Env 1", "Osc 3", true),
@@ -956,13 +942,11 @@ constexpr ParamInfo kRaw[] = {
     onOff ("filter1.env1", "Filter 1 Env 1", "Filter 1", true),
     onOff ("filter2.env1", "Filter 2 Env 1", "Filter 2", true),
 
-    // --- B22: fx-instances: the pool of 16 effect instance slots, 28 keys each (G73, positions 1603..2050) ------------------------------
+    // --- B22: fx-instances: the pool of 16 effect instance slots, 28 keys each (G73) ------------------------------
     SB_FXI (01), SB_FXI (02), SB_FXI (03), SB_FXI (04), SB_FXI (05), SB_FXI (06), SB_FXI (07), SB_FXI (08),
     SB_FXI (09), SB_FXI (10), SB_FXI (11), SB_FXI (12), SB_FXI (13), SB_FXI (14), SB_FXI (15), SB_FXI (16),
 
     // --- B23: GROUPA1 WP-04: Sub phase, Noise stereo / filter / type / bounce ---------------
-    SB_PCT ("sub.phase", "Sub Phase", "Sub", 0.0f, kMod),
-    onOff ("sub.phase_contiguous", "Sub Phase Contiguous", "Sub", false),
     SB_PCT ("noise.stereo", "Noise Stereo", "Noise", 0.0f, kMod),
     SB_PCT_RANGE ("noise.filter", "Noise Filter", "Noise", -100.0f, 100.0f, 0.0f, kMod),
     pick ("noise.type", "Noise Type", "Noise", kNoiseTypes, 0),
@@ -1019,7 +1003,7 @@ constexpr ParamInfo kRaw[] = {
     pick ("eq.law", "EQ Law", "FX / EQ", kEqLaws, 0),
     // --- B35: REFCOMPARE round 3: the convolution of classic wavetable synth ---------------------------------------------------------
     pick ("convolve.law", "Convolve Law", "FX / Convolve", kConvolveLaws, 0),
-    // --- Prototype Osc 4 ("Osc D", positions 2637..2779): appended at end so existing positions/IDs never shift ------------------------------------------
+    // --- Osc 4 ("Osc D") ------------------------------------------
     SB_OSC (4, kWarpTypes4),
     SB_OSC_MAP (4),
     SB_OSC_SAMPLE (4, kWarpTypes4),
@@ -1034,7 +1018,7 @@ constexpr ParamInfo kRaw[] = {
     SB_OSC_MULTI (4),
     SB_OSC_SPECFLT (4),
     SB_OSC_UNILAW (4),
-    // --- Osc 1..4 Sub-type lowest-note gate (positions 2780..2783): appended at end --------------------------------------------------------------------
+    // --- Osc 1..4 Sub-type lowest-note gate --------------------------------------------------------------------
     onOff ("osc1.lowest_only", "Osc 1 Lowest Note Only", "Osc 1", false),
     onOff ("osc2.lowest_only", "Osc 2 Lowest Note Only", "Osc 2", false),
     onOff ("osc3.lowest_only", "Osc 3 Lowest Note Only", "Osc 3", false),
@@ -1043,7 +1027,7 @@ constexpr ParamInfo kRaw[] = {
 
 constexpr size_t kCount = sizeof (kRaw) / sizeof (kRaw[0]);
 static_assert (kCount <= kMaxParams, "parameter table larger than kMaxParams");
-static_assert (kCount == 2784, "2637 keys through B35 plus 143 osc4.* keys plus 4 lowest_only keys");
+static_assert (kCount == kParamCount, "kParamCount (params.h) is the number of keys of the table: 2620 keys through B35 plus 142 osc4.* keys plus 4 lowest_only keys");
 
 struct Table
 {
@@ -1072,8 +1056,7 @@ constexpr size_t countModulatable() noexcept
     return n;
 }
 
-static_assert (static_cast<size_t> (kNumModDestinations) == 1 + countModulatable() + kNumModSlots + 2,
-               "kNumModDestinations must be 1 + countModulatable (454 + 384 of block B22 + 3 of block B23 + 2 of block B25 + 3 of block B27 + 51 of block B28 + 21 of block B29 + 3 of block B30 + 256 of block B31 + 3 of block B32 + 3 of block B34) + 64 mod amounts + portamento + polyphony");
+static_assert (static_cast<size_t> (kNumModDestinations) == 1 + countModulatable(), "kNumModDestinations must be 1 + the number of keys flagged kParamModulatable");
 } // namespace
 
 const ParamInfo* paramTable() noexcept { return kTable.items; }

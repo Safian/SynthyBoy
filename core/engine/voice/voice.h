@@ -50,7 +50,7 @@ struct TickGlobals
     int activeVoices = 0;
     bool noSmoothing = false;             // quality.no_smoothing (classic wavetable synth Disable Smoothing): the per period ramps are skipped, values jump at the start of the period
     bool tuningNoteOnOnly = false;        // master.tuning.mts_note_on_only with an MTS-ESP master connected: a sounding note keeps the tuning it started with
-    float lowestNote = 1000.0f;           // sub.mono: the lowest tuned key note of the sounding voices (SynthEngine::updateLowestNote)
+    float lowestNote = 1000.0f;           // oscN.lowest_only: the lowest tuned key note of the sounding voices (SynthEngine::updateLowestNote)
     float concertA = 440.0f;
     const VoiceContent* lfoContent = nullptr;  // custom LFO shapes, modulation curves
     const LfoCore* monoCore = nullptr;    // [10] the shared instance of the mono LFOs (sync types 2 .. 5)

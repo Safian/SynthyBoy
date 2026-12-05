@@ -135,7 +135,7 @@ TEST (sub_mono_keeps_only_the_lowest_note)
     const auto off = run (false, chord), on = run (true, chord);
     const double offLow = line (off.left, 0.2, 0.6, 220.0), offHigh = line (off.left, 0.2, 0.6, 440.0);
     const double onLow = line (on.left, 0.2, 0.6, 220.0), onHigh = line (on.left, 0.2, 0.6, 440.0);
-    std::printf ("    sub.mono off: 220 Hz %.3f, 440 Hz %.3f | on: 220 Hz %.3f, 440 Hz %.3f\n", offLow, offHigh, onLow, onHigh);
+    std::printf ("    osc4.lowest_only off: 220 Hz %.3f, 440 Hz %.3f | on: 220 Hz %.3f, 440 Hz %.3f\n", offLow, offHigh, onLow, onHigh);
     CHECK (offLow > 0.05 && offHigh > 0.05); // both notes carry the sub
     CHECK (onHigh < 0.02 * onLow);           // the higher note is gated away (ramped, so the line is far below, not exactly zero)
     CHECK_NEAR (onLow, offLow, 0.05 * offLow);
@@ -169,12 +169,6 @@ TEST (claims_the_keys_the_voice_reads)
         if (p != nullptr && !e->supportsParam (p->id))
             std::printf ("    not supported: %s\n", key);
         CHECK (p != nullptr && e->supportsParam (p->id));
-    }
-    // inert sub.* keys are no longer claimed by SynthEngine
-    for (const char* key : { "sub.on", "sub.mono", "sub.phase", "sub.phase_contiguous" })
-    {
-        const ParamInfo* p = findParamByKey (key);
-        CHECK (p != nullptr && ! e->supportsParam (p->id));
     }
     // every key of the table that the engine reads is claimed (test_keys_claimed.cpp measures what each of them does)
     for (const char* key : { "quality.no_smoothing", "curve.note.legato", "curve.velocity.legato", "fxfilter.keytrack", "fxfilter.pan", "fxfilter.clean_mode",
@@ -575,30 +569,6 @@ TEST (osc_phase_legato_poly_context_osc1_and_osc3)
 
     const auto poly3_0 = renderLegato (3, 0.0f, 0.0f), poly3_1 = renderLegato (3, 1.0f, 0.0f);
     CHECK (diffDb (poly3_0, poly3_1, note2Sample) > -30.0);
-}
-
-TEST (sub_params_are_inert_when_set)
-{
-    auto renderSub = [] (float levelVal, float wfVal)
-    {
-        auto e = make();
-        sinePatch (*e);
-        set (*e, "osc1.on", 0.0f);
-        set (*e, "sub.on", 1.0f);
-        set (*e, "sub.level", levelVal);
-        set (*e, "sub.waveform", wfVal);
-        return sbtest::render (*e, { sbtest::noteOn (0, 60) }, static_cast<int> (0.2 * kSr), 256);
-    };
-    const auto a = renderSub (100.0f, 0.0f);
-    const auto b = renderSub (0.0f, 3.0f);
-    auto peakAbs = [] (const std::vector<float>& v)
-    {
-        float m = 0.0f;
-        for (float x : v)
-            m = std::max (m, std::fabs (x));
-        return m;
-    };
-    CHECK (peakAbs (a.left) == 0.0f && peakAbs (b.left) == 0.0f);
 }
 
 TEST (lfo_host_sync_requires_playing_transport)

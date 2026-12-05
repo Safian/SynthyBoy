@@ -4,7 +4,6 @@
 
 #include "synthyboy/modulation.h"
 
-#include <algorithm>
 #include <array>
 #include <cstdio>
 #include <cstring>
@@ -48,10 +47,7 @@ int findIndexByKey (const char* key) noexcept
     return info != nullptr ? findParamIndex (info->id) : -1;
 }
 
-constexpr size_t kLastIndexOfB20 = 1595; // master.voice_override, the last key of block B20
-constexpr size_t kPreOsc4Count = 2637;   // parameter count before the appended osc4.* block
-
-/** Table index of the k-th modulatable parameter (k = 0 ..), computed once on first use (static local: thread safe). */
+/** The destination choice values in table order: the k-th modulatable key of the parameter table has the choice value k (1-based, 0 = none). */
 struct DestinationLists
 {
     int paramOfChoice[kMaxParams + 1];   // choice value -> table index (-1 for 0)
@@ -65,56 +61,14 @@ struct DestinationLists
         for (auto& v : choiceOfParam)
             v = 0;
         const auto* table = paramTable();
-        const auto add = [&] (int p) noexcept
+        for (size_t i = 0; i < paramCount(); ++i)
         {
-            if (p >= 0 && choiceOfParam[p] == 0)
-            {
-                ++count;
-                paramOfChoice[count] = p;
-                choiceOfParam[p] = count;
-            }
-        };
-        // master.transpose became modulatable after the numbers of all other destinations were stored in presets and states:
-        // it keeps its appended choice value (1249) instead of taking its place in the table order.
-        const int transposeIndex = findIndexByKey ("master.transpose");
-        // These existing keys became destinations after all previous choice values were stored.
-        // Keep them out of the legacy table-order pass and append after master.transpose (1249).
-        const char* const compressorKeys[] = {
-            "compressor.low.lower_threshold", "compressor.low.upper_threshold", "compressor.low.lower_ratio", "compressor.low.upper_ratio",
-            "compressor.mid.lower_threshold", "compressor.mid.upper_threshold", "compressor.mid.lower_ratio", "compressor.mid.upper_ratio",
-            "compressor.high.lower_threshold", "compressor.high.upper_threshold", "compressor.high.lower_ratio", "compressor.high.upper_ratio"
-        };
-        std::array<int, 12> compressorIndices {};
-        for (size_t i = 0; i < compressorIndices.size(); ++i)
-            compressorIndices[i] = findIndexByKey (compressorKeys[i]);
-        const size_t legacyLimit = std::min (paramCount(), kPreOsc4Count);
-        for (size_t i = 0; i < legacyLimit; ++i)
-        {
-            if ((table[i].flags & kParamModulatable) != 0 && static_cast<int> (i) != transposeIndex
-                && std::find (compressorIndices.begin(), compressorIndices.end(), static_cast<int> (i)) == compressorIndices.end())
-                add (static_cast<int> (i));
-            // block B20 (G1, G3): the appended destinations follow the last modulatable key of the table as it was at B20, so the choice
-            // numbers (stored in presets) of every later modulatable key are stable: 454 .. 517 = mod01.amount .. mod64.amount,
-            // 518 = master.portamento.time, 519 = master.polyphony; keys of later blocks continue at 520.
-            if (i == kLastIndexOfB20)
-            {
-                for (int slot = 0; slot < kNumModSlots; ++slot)
-                {
-                    char key[32];
-                    std::snprintf (key, sizeof key, "mod%02d.amount", slot + 1);
-                    add (findIndexByKey (key));
-                }
-                add (findIndexByKey ("master.portamento.time"));
-                add (findIndexByKey ("master.polyphony"));
-            }
+            if ((table[i].flags & kParamModulatable) == 0)
+                continue;
+            ++count;
+            paramOfChoice[count] = static_cast<int> (i);
+            choiceOfParam[i] = count;
         }
-        add (transposeIndex);
-        for (int i : compressorIndices)
-            add (i);
-        // Appended osc4.* block starts at destination choice 1262 so 1..1261 never shift.
-        for (size_t i = kPreOsc4Count; i < paramCount(); ++i)
-            if ((table[i].flags & kParamModulatable) != 0)
-                add (static_cast<int> (i));
     }
 };
 

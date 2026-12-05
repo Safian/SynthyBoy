@@ -9,7 +9,6 @@
 #include <string>
 #include <vector>
 
-#include "synthyboy/engine_caps.h"
 #include "synthyboy/fx_types.h"
 #include "synthyboy/modulation.h"
 #include "synthyboy/params.h"
@@ -29,11 +28,11 @@ int positionOf (const char* key)
 
 TEST (fxi_block_b22_is_28_keys_per_slot_behind_b21)
 {
-    CHECK_EQ (positionOf ("fxi01.type"), 1603);
+    CHECK_EQ (positionOf ("fxi01.type"), 1591);
     for (int s = 0; s < kNumFxInstances; ++s)
     {
         const FxInstanceKeys& k = fxInstanceKeys (s);
-        const int first = 1603 + 28 * s;
+        const int first = 1591 + 28 * s;
         CHECK_EQ (k.type, first);
         CHECK_EQ (k.on, first + 1);
         CHECK_EQ (k.rack, first + 2);
@@ -48,11 +47,11 @@ TEST (fxi_block_b22_is_28_keys_per_slot_behind_b21)
     {
         int slot = -1, number = -2;
         const bool isSlotKey = fxInstanceOfParam (i, slot, number);
-        CHECK_EQ (isSlotKey, i >= 1603 && i < 1603 + 16 * 28); // (the keys behind block B22 belong to later blocks)
+        CHECK_EQ (isSlotKey, i >= 1591 && i < 1591 + 16 * 28); // (the keys behind block B22 belong to later blocks)
         if (isSlotKey)
         {
-            CHECK_EQ (slot, static_cast<int> (i - 1603) / 28);
-            CHECK_EQ (number, static_cast<int> (i - 1603) % 28 < 4 ? -1 : static_cast<int> (i - 1603) % 28 - 4);
+            CHECK_EQ (slot, static_cast<int> (i - 1591) / 28);
+            CHECK_EQ (number, static_cast<int> (i - 1591) % 28 < 4 ? -1 : static_cast<int> (i - 1591) % 28 - 4);
         }
     }
 }
@@ -183,25 +182,13 @@ TEST (fxi_normalisation_uses_the_parameter_info_of_the_source)
     CHECK_EQ (fxInstanceNormalise (3, kFxInstanceParams, 1.0f), 0.0f);
 }
 
-TEST (fxi_keys_need_the_capability_bit_and_the_type_the_modules_bit)
+TEST (fxi_destinations_follow_the_table_order)
 {
-    for (int s = 0; s < kNumFxInstances; ++s)
-    {
-        const FxInstanceKeys& k = fxInstanceKeys (s);
-        for (const int index : { k.type, k.on, k.rack, k.order, k.p[0], k.p[23] })
-            CHECK_EQ (requiredCaps (static_cast<size_t> (index)), kCapFxInstances);
-    }
-    const size_t type = static_cast<size_t> (fxInstanceKeys (2).type);
-    CHECK_EQ (requiredCapsForValue (type, 0.0f), kCapFxInstances);
-    CHECK_EQ (requiredCapsForValue (type, static_cast<float> (kFxTypeChorus)), kCapFxInstances);
-    CHECK_EQ (requiredCapsForValue (type, static_cast<float> (kFxTypeBode)), kCapFxInstances | kCapFxBode);
-    CHECK_EQ (requiredCapsForValue (type, static_cast<float> (kFxTypeHyperDimension)), kCapFxInstances | kCapFxHyperDimension);
-    // a modulation destination that is a slot parameter needs the bit as well
-    const size_t dest = static_cast<size_t> (findParamIndex (findParamByKey ("mod01.destination")->id));
-    const size_t choice = modDestinationChoiceOf (static_cast<size_t> (fxInstanceKeys (0).p[0]));
-    CHECK_EQ (choice, static_cast<size_t> (520));
-    CHECK ((requiredCapsForValue (dest, static_cast<float> (choice)) & kCapFxInstances) != 0);
-    CHECK_EQ (modDestinationChoiceOf (static_cast<size_t> (fxInstanceKeys (15).p[23])), static_cast<size_t> (903));
+    // the 16 x 24 slot parameters are consecutive destinations, in table order
+    const size_t first = modDestinationChoiceOf (static_cast<size_t> (fxInstanceKeys (0).p[0]));
+    const size_t last = modDestinationChoiceOf (static_cast<size_t> (fxInstanceKeys (15).p[23]));
+    CHECK (first > 0);
+    CHECK_EQ (last, first + 16 * 24 - 1);
 }
 
 TEST (fxi_slots_survive_a_state_round_trip)

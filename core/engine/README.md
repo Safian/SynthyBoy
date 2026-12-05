@@ -13,7 +13,7 @@ The engine written for this project (original code): a subtractive wavetable syn
 | `voice/` | the voice (4 oscillators, noise, 2 filters on `core/filters-extra`, 6 envelopes, 10 LFOs, 4 random LFOs, sources, voice control, the mixer outputs Main / Bus 1 / Bus 2 / Direct), the classic filter models, the tuning (`note_tuning.h`: A4, scales, user file, MTS-ESP seam, key scale), the content the voice reads (`voice_content.h`: custom LFO shapes with point modulation, per slot curves), the table positions of the keys |
 | `fx/` | the effect racks (Main, Bus 1, Bus 2 and the bands of the three splitters, one `FxChain` per bus) in `fx.order` order: chorus, compressor, delay, distortion, EQ, FX filter, flanger, phaser, reverb (written here), Hyper/Dimension, Utility and the splitters (`core/fx-extra-a`), Bode (`core/fx-extra-b`) |
 | `engine.*` | events, voice allocation (polyphony, same-note rule, steal priority, legato, portamento), the control grid, the master stage |
-| `engine_support.*` | which keys the engine acts on (`supportsParam`) and the capability bits it reports |
+| `engine_support.*` | which keys the engine acts on (`supportsParam`) |
 
 ## Timing
 
@@ -28,7 +28,7 @@ Tuning (A4, Pythagorean / Just / user .scl + .kbm, MTS-ESP seam, key scale), MPE
 poly legato, voice control, LFO sync types 2 .. 5, swing, stereo offset, HOST lock, mono LFOs, custom LFO shapes with point modulation, rise / fall / delay of a slot, the amount of a
 slot as a destination, the stereo source, the cycle check, the mixer graph (sends, filter blend, buses, Direct, bypasses), filter pan / clean mode / level, the Diode ladder with the
 high pass in front, the delay with the tape glide, the chorus and flanger, the phaser, a wavetable synth unison law.
-Tests: `core/tests/test_voice.cpp` (vectors M1 .., L1 .., D1 / D2, F1 .. F7, P1 and an off / on probe for every capability bit this branch reports).
+Tests: `core/tests/test_voice.cpp` (vectors M1 .., L1 .., D1 / D2, F1 .. F7, P1 and an off / on probe for every area this branch adds).
 
 ## What is not there yet (generated)
 

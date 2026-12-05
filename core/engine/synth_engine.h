@@ -112,8 +112,6 @@ public:
     unsigned missingContent() const noexcept override { return missingMask.load (std::memory_order_relaxed); }
     int latencySamples() const noexcept override { return reportedLatency.load (std::memory_order_relaxed); }
     void setTuningSource (const tuning::ITuningSource* s) noexcept override { noteTuning.setSource (s); paramGen.fetch_add (1u, std::memory_order_release); }
-    EngineCapsMask capabilities() const noexcept override;
-    EngineCaps2Mask capabilities2() const noexcept override;
     bool copyReadout (LiveValues& out) const noexcept override;
     void requestMeters() noexcept override { meterHold.store (kMeterHoldBlocks, std::memory_order_relaxed); }
     void silence() noexcept override;

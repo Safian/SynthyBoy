@@ -940,9 +940,6 @@ TEST (osc_xy_keys_are_claimed)
             CHECK (info != nullptr && e->supportsParam (info->id));
         }
     }
-    // loop_link is an editor action without DSP effect
-    const ParamInfo* loopLink = findParamByKey ("osc1.sample.loop_link");
-    CHECK (loopLink != nullptr && ! e->supportsParam (loopLink->id));
 }
 
 // 07 7a.2: the Y value of the X|Y control takes over the parameter of the axis

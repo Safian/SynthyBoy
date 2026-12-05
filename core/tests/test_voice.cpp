@@ -1070,9 +1070,9 @@ TEST (voice_bode_shifts_the_frequency_up_by_the_range)
 }
 
 // ------------------------------------------------------------------------------------------------------------------------------------
-// every capability bit this branch reports has an audible off / on probe
+// every area this branch adds has an audible off / on probe
 
-TEST (voice_every_new_capability_bit_has_an_audible_probe)
+TEST (voice_every_added_area_has_an_audible_probe)
 {
     struct Set { const char* key; float v; };
     struct Probe { const char* bit; std::vector<Set> common; const char* key; float off, on; int note; };
@@ -1133,15 +1133,8 @@ TEST (voice_every_new_capability_bit_has_an_audible_probe)
             ref = std::max (ref, static_cast<double> (std::fabs (outs[0].left[i])));
         }
         if (!CHECK (diff > 1.0e-3 * ref))
-            std::printf ("    capability %s: no audible difference (key %s)\n", p.bit, p.key);
+            std::printf ("    area %s: no audible difference (key %s)\n", p.bit, p.key);
     }
-    // the bits that the probes cover are reported, nothing that is not: every reported bit of this list is in the probe table above
-    auto e = make();
-    const EngineCapsMask need = kCapKeyScale | kCapTuning | kCapMpe | kCapMpeRouting | kCapPolyLegato | kCapEnvBeats | kCapLfoOptions | kCapLfoSwing | kCapModAmount | kCapVoiceControl
-                              | kCapVoiceSources | kCapFilterExtras | kCapCleanMode | kCapFxDelayExtras | kCapFxDelayOffsetLeft | kCapMixerGraph | kCapFxRacks | kCapFxBode | kCapFxSplitters
-                              | kCapOscMapping | kCapPitchUnison | kCapQualityOptions;
-    CHECK ((e->capabilities() & need) == need);
-    CHECK ((e->capabilities2() & (kCap2ModSlew | kCap2ModDelay | kCap2ClassicUnison)) == (kCap2ModSlew | kCap2ModDelay | kCap2ClassicUnison));
 }
 
 TEST (voice_extra_unison_law_gains)

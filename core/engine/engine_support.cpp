@@ -1,4 +1,4 @@
-// SynthyBoy - engine: implemented keys and capabilities.
+// SynthyBoy - engine: which keys the engine acts on.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "engine_support.h"
@@ -46,7 +46,7 @@ bool implementedKey (const std::string& k)
         if (rest.rfind ("morph.", 0) == 0)
             return inList (rest.substr (6), { "type", "amount", "spread" });
         if (rest.rfind ("sample.", 0) == 0)
-            return !inList (rest.substr (7), { "loop_link" }); // loop_link is an editing aid of the UI (keeps the loop length when a marker moves)
+            return true;
         if (rest.rfind ("gran.", 0) == 0)
             return true;
         if (rest.rfind ("spec.", 0) == 0)
@@ -143,21 +143,6 @@ bool isImplemented (size_t paramIndex) noexcept
         return v;
     }();
     return paramIndex < table.size() && table[paramIndex];
-}
-
-EngineCapsMask engineCapabilities() noexcept
-{
-    return kCapEventContract | kCapMacros58 | kCapLfo910 | kCapModSourcesExtra | kCapAuxSource | kCapEnv1Toggle | kCapVoiceSteal
-         | kCapBendDownRange | kCapStereoSpread | kCapWarp2 | kCapWarpDist | kCapWarpFm | kCapWarpPdAm | kCapFilterModels | kCapFilterModels2
-         | kCapModSources2 | kCapWavetableSawDown
-         | kCapKeyScale | kCapTuning | kCapMpe | kCapMpeRouting | kCapPolyLegato | kCapEnvBeats | kCapLfoOptions | kCapLfoSwing | kCapModAmount | kCapCustomLfoShape | kCapVoiceControl | kCapVoiceSources | kCapFilterExtras | kCapCleanMode | kCapFxDelayExtras | kCapFxDelayOffsetLeft | kCapMixerGraph | kCapFxRacks | kCapFxBode | kCapFxSplitters | kCapSampleOsc | kCapUserWavetable | kCapCurves | kCapOscMapping | kCapPitchUnison | kCapQualityOptions | kCapOscExtras2 | kCapWarpAlt | kCapWarpFilter | kCapNoiseSample | kCapWarpSources | kCapNoiseExtras | kCapNoiseColour | kCapWtRemap
-         | kCapFxLevel | kCapFxUtility | kCapFxHyperDimension | kCapFxCompressorLimit | kCapFxDistortionExtras
-         | kCapFxConvolve | kCapFxInstances | kCapFxPhaserDepth2 | kCapFxReverbAlgos | kCapReverbForce | kCapReverbFeedback;
-}
-
-EngineCaps2Mask engineCapabilities2() noexcept
-{
-    return kCap2EqBand2 | kCap2ModSlew | kCap2ModDelay | kCap2ClassicUnison | kCap2Granular | kCap2Spectral | kCap2SpectralWarps | kCap2Multisample | kCap2SpectralFilterTable | kCap2ClassicEq | kCap2ClassicCompressor | kCap2ClassicConvolve | kCap2Osc4;
 }
 } // namespace synth
 } // namespace synthyboy

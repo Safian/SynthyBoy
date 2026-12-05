@@ -185,12 +185,10 @@ TEST (modulation_destinations_are_listed)
         const size_t choice = modDestinationChoiceOf (i);
         if ((p.flags & kParamModulatable) == 0)
         {
-            if (choice != 0u)
-            {
-                CHECK (choice >= 454 && choice <= 519);
-            }
+            CHECK_EQ (choice, static_cast<size_t> (0));
             continue;
         }
+        CHECK_EQ (choice, modulatable + 1); // the destination numbers are the table order of the flagged keys
         // every modulatable parameter has its own destination number, which maps back to it, and carries its name
         ++modulatable;
         CHECK (choice >= 1u && choice <= modDestinationCount());
@@ -200,9 +198,9 @@ TEST (modulation_destinations_are_listed)
         CHECK (std::strcmp (choiceName (dest, choice), p.name) == 0);
         CHECK (labels.insert (p.name).second);
     }
-    CHECK_EQ (modulatable, static_cast<size_t> (454 + 384 + 3 + 2 + 3 + 51 + 21 + 3 + 256 + 3 + 3 + 12 + 58)); // + 12 compressor keys, 58 osc4.* prototype keys
-    CHECK_EQ (modDestinationCount(), static_cast<size_t> (520 + 384 + 3 + 2 + 3 + 51 + 21 + 3 + 256 + 3 + 3 + 12 + 58));
-    CHECK_EQ (byKey ("mod17.destination").max, static_cast<float> (520 + 384 + 3 + 2 + 3 + 51 + 21 + 3 + 256 + 3 + 3 + 12 + 58));
+    CHECK_EQ (modulatable, static_cast<size_t> (kNumModDestinations - 1));
+    CHECK_EQ (modDestinationCount(), modulatable);
+    CHECK_EQ (byKey ("mod17.destination").max, static_cast<float> (modulatable));
     CHECK (modulatable > 200);
     CHECK_EQ (modDestinationParamIndex (0), -1);
     CHECK_EQ (modDestinationParamIndex (modDestinationCount() + 1), -1);

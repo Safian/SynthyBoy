@@ -62,7 +62,6 @@ inline void applyHeavyPatch (IEngine& engine)
     setParamByKey (engine, "osc1.morph.amount", 60.0f);
     setParamByKey (engine, "osc2.warp.type", 1.0f);
     setParamByKey (engine, "osc2.warp.amount", 40.0f);
-    setParamByKey (engine, "sub.on", 1.0f);
     setParamByKey (engine, "noise.on", 1.0f);
     setParamByKey (engine, "noise.level", 10.0f);
     setParamByKey (engine, "filter1.model", 2.0f);
@@ -92,11 +91,10 @@ inline void applyHeavyPatch (IEngine& engine)
     setParamByKey (engine, "eq.mid.gain", 4.0f);
 }
 
-/** Prototype measurement patch: applyHeavyPatch with Sub off and Osc 4 on matching Osc 3. */
+/** Prototype measurement patch: applyHeavyPatch with Osc 4 on matching Osc 3. */
 inline void applyHeavyPatch4 (IEngine& engine)
 {
     applyHeavyPatch (engine);
-    setParamByKey (engine, "sub.on", 0.0f);
     setParamByKey (engine, "osc4.on", 1.0f);
     setParamByKey (engine, "osc4.wavetable", 5.0f);
     setParamByKey (engine, "osc4.level", 35.0f);
@@ -106,11 +104,10 @@ inline void applyHeavyPatch4 (IEngine& engine)
     setParamByKey (engine, "osc4.random_phase", 100.0f);
 }
 
-/** Prototype measurement patch: applyHeavyPatch with Sub off and Osc 4 configured as a Sub oscillator. */
+/** Prototype measurement patch: applyHeavyPatch with Osc 4 configured as a Sub oscillator. */
 inline void applyHeavyPatch4Sub (IEngine& engine)
 {
     applyHeavyPatch (engine);
-    setParamByKey (engine, "sub.on", 0.0f);
     setParamByKey (engine, "osc4.on", 1.0f);
     setParamByKey (engine, "osc4.wavetable", static_cast<float> (kWavetableSub));
     setParamByKey (engine, "osc4.frame", 0.0f);

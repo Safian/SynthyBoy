@@ -428,7 +428,6 @@ public:
         const int p = synthyboy::modDestinationParamIndex (static_cast<size_t> (choice));
         if (p < 0) return -1;
         const auto& m = uibind::info (p);
-        if (m.key != nullptr && std::strncmp (m.key, "sub.", 4) == 0) return -1;
         const char* grp = m.group;
         if (! grp) return -1;
         if (std::strstr (grp, "Osc 1") || std::strstr (grp, "Oscillator 1")) return 0;

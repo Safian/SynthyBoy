@@ -191,8 +191,8 @@ constexpr int kTextEditContexts = 11, kTextEditKeys = 100;
 constexpr int kTextGate = kTextEdit + 3;
 constexpr int kTextGates = 2;   // 0: nativetext::TargetsTitle (Targets / Modulations keyline), 1: nativetext::OscDetailTitle (the oscillator detail keyline)
 constexpr int textGateLine (int gate) noexcept { return gate == 0 ? nativetext::TargetsTitle : nativetext::OscDetailTitle; }
-// Appended 2026-11-28 (play list): "Play List", the code of the Play page's own paged list the skin radio Buttons open (native_choice_list.h: 0 none, 1 source, 2 LFO/RND, 3 noise sound, 4 LFO shape, 5 LFO division,
-// 6 standard LFO, 7 oscillator selector, 8 envelope selector, 9 oscillator type, 10 route, 11 and 12 reserved (were the Sub wave and the Sub octave), 13 LFO style, 14 LFO sync, 15 LFO retrig); stepped integer 0 .. 15, written by the host, never stored (getParameter is always 0). The host number of the handle is its place on the host list (hostmap::internalToHost).
+// Appended 2026-11-28 (play list): "Play List", the code of the Play page's own paged list the skin radio Buttons open (native_choice_list.h: 9, 11 and 12 are retired and stay unused, the skin radio buttonIds 10, 13, 14, 15 are these numbers; 0 none, 1 source, 2 LFO/RND, 3 noise sound, 4 LFO shape, 5 LFO division,
+// 6 standard LFO, 7 oscillator selector, 8 envelope selector, 10 route, 13 LFO style, 14 LFO sync, 15 LFO retrig); stepped integer 0 .. 15, written by the host, never stored (getParameter is always 0). The host number of the handle is its place on the host list (hostmap::internalToHost).
 constexpr int kPlayList = kTextGate + kTextGates;
 constexpr int kPlayListLastCode = 15;   // == choicelist::ChoiceList::kLastPlayCode (native_choice_list.h; checked in synthyboy_mpc.cpp)
 // Appended 2026-11-28 (choice lists): "Choice List Open" (read-only gate of the list modal: exactly 1 while a choice list is open, else 0) and the openers "Choice List 0" .. (one per slot of
@@ -261,7 +261,7 @@ constexpr int kChoiceListTailSlots = choicelist::kTailBlockSlots;
 constexpr int kListCurrent = kChoiceListTail + kChoiceListTailSlots;
 // Appended 2026-12-01 (nine rows a page): the further rows keep every older index in place. kListMore (4 handles): current flags of rows 8, 9, then the arrow flags of rows 8, 9;
 // kModBoardMore (6 handles): the choice cells of rows 8, 9, then their gates, then the choice cell and the gate of row 10. Twelve new skin-bindable handles.
-// Appended 2026-12-01 (ten rows a page): kListLate (kListLate + 0, 1): the current flag and the arrow flag of row 10 (the engine tail moves up by four more, to 4064).
+// Appended 2026-12-01 (ten rows a page): kListLate (kListLate + 0, 1): the current flag and the arrow flag of row 10.
 constexpr int kListMore = kListCurrent + modboard::kBaseRows;
 constexpr int kModBoardMore = kListMore + liststate::kMoreHandles;
 constexpr int kListLate = kModBoardMore + modboard::kExtraHandles;
@@ -270,7 +270,7 @@ constexpr int kOscDetailExtraMenuCount = 5;
 constexpr int kChoiceListLate = kOscDetailExtraMenus + kOscDetailExtraMenuCount;
 constexpr int kChoiceListLateSlots = choicelist::kLateBlockSlots;
 // Appended 2026-12-02 (Mod matrix live modulation dot): seven read-only 0/1 handles (kModLive + 0 .. 6 = rows 1 .. 7), one passive 16 px Indicator per matrix row.
-// Appended 2026-12-02 (Play LFO RETRIG): kPlayLfoRetrig = sync_type of the compact Play LFO view; the engine tail moves up by one, to 4082.
+// Appended 2026-12-02 (Play LFO RETRIG): kPlayLfoRetrig = sync_type of the compact Play LFO view.
 // Appended 2026-12-03 (Unified MPC Undo): kContentUndoRev = StateContent revision counter (0..255), automated on final curve/shape edits so physical MPC UNDO/REDO restores StateContent.
 constexpr int kModLive = kChoiceListLate + kChoiceListLateSlots;
 constexpr int kPlayLfoRetrig = kModLive + mod::kRows;

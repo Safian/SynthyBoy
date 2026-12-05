@@ -4,7 +4,7 @@
 //
 // A modulation slot is described by seven ordinary parameters (modNN.source / destination / amount / power / bipolar /
 // stereo / bypass) and four of the aux source (modNN.aux_source / aux_inv / aux_power / aux_output, state version 3). The source is a stepped choice over the table below (0 = none), the destination a stepped choice over
-// every parameter flagged kParamModulatable in legacy table order, with later additions appended (0 = none).
+// every parameter flagged kParamModulatable in table order (0 = none).
 #pragma once
 
 #include <cstddef>
@@ -25,20 +25,8 @@ struct ModSourceInfo
 
 /** Number of modulation sources (without "none"). */
 constexpr int kNumModSources = 57;
-/** Size of the destination choice (modNN.destination): "none" plus every parameter flagged kParamModulatable and the appended destinations. */
-constexpr int kNumModDestinations = 1320; // 453 after B15 + B20 stereo_routing (1 + 453 modulatable keys), + 64 mod amounts (454..517) + portamento time (518) + polyphony (519),
-                                         // + the 384 parameters fxiNN.pKK of the effect instance pool (B22: choice values 520 .. 903)
-                                         // + sub.phase, noise.stereo, noise.filter (B23, GROUPA1: 904 .. 906), delay.offset_left, reverb.feedback (B25: 907, 908)
-                                         // + osc1 / 2 / 3 .sample.slice (B27, GROUPB: 909 .. 911)
-                                         // + the 17 modulatable keys of oscN.gran.* of block B28 (GROUPC, 3 x 17: 912 .. 962)
-                                         // + the 7 modulatable keys of oscN.spec.* of block B29 (GROUPC, 3 x 7: 963 .. 983)
-                                         // + oscN.multi.timbre of block B30 (GROUPC, 984 .. 986)
-                                         // + the 256 modulatable keys modNN.rise / fall / delay / delay_beats of block B31 (REMAINDER, 4 x 64: 987 .. 1242)
-                                         // + oscN.spec.flt_frame of block B32 (REMAINDER, 3: 1243 .. 1245)
-                                         // + eq.mid2.cutoff / gain / resonance of block B34 (REFCOMPARE round 3: 1246 .. 1248)
-                                         // + master.transpose (appended at 1249; skipped in the table-order loop of modulation.cpp)
-                                         // + compressor low / mid / high lower_threshold, upper_threshold, lower_ratio, upper_ratio (1250 .. 1261), appended to preserve every old destination choice
-                                         // + the 58 modulatable keys of osc4.* appended at 1262 .. 1319 (positions 2637 .. 2779)
+/** Size of the destination choice (modNN.destination): the number of parameters flagged kParamModulatable, in table order (choice value k = the k-th such key; 0 = none). Checked against the table by test_params.cpp. */
+constexpr int kNumModDestinations = 1311;
 
 /** Source k (0-based) has the choice value k + 1; the order is the one of the sources in docs/params.json. */
 const ModSourceInfo* modSourceTable() noexcept;

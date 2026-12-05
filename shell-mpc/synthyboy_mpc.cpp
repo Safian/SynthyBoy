@@ -3642,11 +3642,11 @@ struct PluginInstance
     static constexpr int kLiveJoinMs = 1500;   // how long effClose waits for the display thread (a host call, a sample read: both stop at the closing flag)
     /** The last display parameter, "Overlay Instance" (only in a build with the overlay). */
     static bool isOverlayParam (VstInt32 index) noexcept { return index == overlayParamIndex(); }
-    /** Parameter order of the shell (the bases: shell-mpc/host_param_map.h): the engine positions, "Pad Pressure", "Pad Pressure Amount",
-        "Overlay Instance", Play, Q, native UI handles, and the appended engine tail (host_param_map.h) upward. */
+    /** Parameter order of the shell (the bases: shell-mpc/host_param_map.h): the engine parameters (internal id == table index), "Pad Pressure", "Pad Pressure Amount",
+        "Overlay Instance", Play, Q, native UI handles. */
     static constexpr VstInt32 overlayParamIndex() noexcept
     {
-        return static_cast<VstInt32> (synthyboy_mpc::hostmap::kEngineHeadCount)
+        return static_cast<VstInt32> (synthyboy_mpc::hostmap::kEngineCount)
              + synthyboy_mpc::kPadPressureParams
             ;
     }
@@ -3728,10 +3728,10 @@ struct PluginInstance
             synthyboy::setPadPressureToCutoff (*engine, synthyboy_mpc::padPressureDepth (padPressure.load (std::memory_order_relaxed), padPressureAmount.load (std::memory_order_relaxed)));
     }
 
-    /** Index of "Pad Pressure": after the engine positions (hostmap::kEngineHeadCount). */
+    /** Index of "Pad Pressure": after the engine positions (hostmap::kEngineCount). */
     static constexpr int padPressureBase() noexcept
     {
-        return synthyboy_mpc::hostmap::kEngineHeadCount;
+        return synthyboy_mpc::hostmap::kEngineCount;
     }
     static bool isPadPressureParam (VstInt32 index) noexcept
     {
@@ -3934,7 +3934,7 @@ struct PluginInstance
     }
 };
 
-static_assert (PluginInstance::nativeUiBase() + nativeui::kCount == synthyboy_mpc::hostmap::kEngineTailBase, "engine tail starts directly after nativeUiBase");
+static_assert (PluginInstance::nativeUiBase() + nativeui::kCount == synthyboy_mpc::hostmap::kInternalCount, "the native UI bank is the last internal block");
 
 // ---------------------------------------------------------------------------
 // Helper: get instance from AEffect
@@ -7266,19 +7266,12 @@ bool PluginInstance::buildWarpItems (int paramIndex, nativeui::choicelist::Items
         if (typeIdx >= 0)
             oscType = static_cast<int> (std::lround (paramMirror[typeIdx].load (std::memory_order_relaxed)));
     }
-    const synthyboy::EngineCapsMask caps = engine != nullptr ? engine->capabilities() : synthyboy::kCapNone;
-    const synthyboy::EngineCaps2Mask caps2 = engine != nullptr ? engine->capabilities2() : synthyboy::kCap2None;
     if (! wg::populateWarpItems (
             items,
             [&] (int idx) { return synthyboy_mpc::ui::shownChoice (info.key, idx, info.choices[idx]); },
             [&] (int idx) { return synthyboy::toNormalised (info, info.min + static_cast<float> (idx)); },
             [&] (int idx)
             {
-                const float plain = info.min + static_cast<float> (idx);
-                if (! synthyboy::capsCover (caps, synthyboy::requiredCapsForValue (static_cast<size_t> (paramIndex), plain)))
-                    return false;
-                if (! synthyboy::capsCover2 (caps2, synthyboy::requiredCapsForValue2 (static_cast<size_t> (paramIndex), plain)))
-                    return false;
                 // Spectral warps (76..98) only act on the Spectral oscillator (core/include/synthyboy/params.h:128, core/src/param_table.cpp:57).
                 if (idx >= synthyboy::kFirstSpectralWarp && oscType != synthyboy::kOscTypeSpectral)
                     return false;

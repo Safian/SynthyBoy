@@ -664,9 +664,9 @@ TEST (wavetable_mip_level_taper_monotonic)
     CHECK (nonIncreasing);
 }
 
-// The capability test of the rulebook: a bit is only set when an off / on render proves an audible difference. One probe per bit: the same patch with one
+// The rulebook: a key is claimed only when an off / on render proves an audible difference. One probe per area: the same patch with one
 // key changed from an "off" to an "on" value must render differently, and the key must be supported by the engine.
-TEST (every_capability_bit_has_an_audible_probe)
+TEST (every_added_area_has_an_audible_probe)
 {
     struct Set { const char* key; float v; };
     struct Probe { const char* bit; std::vector<Set> common; const char* key; float off, on; int note; };
@@ -723,11 +723,11 @@ TEST (every_capability_bit_has_an_audible_probe)
             ref = std::max (ref, static_cast<double> (std::fabs (outs[0].l[i])));
         }
         if (!CHECK (diff > 1.0e-3 * ref))
-            std::printf ("    capability %s: no audible difference (key %s)\n", p.bit, p.key);
+            std::printf ("    area %s: no audible difference (key %s)\n", p.bit, p.key);
     }
 }
 
-// kCapVoiceSteal: the same-note rule changes what a repeated key does.
+// Same note rule: the same-note rule changes what a repeated key does.
 TEST (same_note_rule_has_an_audible_effect)
 {
     Out o[2];

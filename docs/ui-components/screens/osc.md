@@ -49,7 +49,7 @@ Read-only `LEVEL` / `PAN` (`oscNativePanLayer`, `oscNativeLevelLayer`: the OUTPU
 
 ## Data
 
-Handles by block (`shell-mpc/native_ui_params.h`): `kOscBase` (source, routing, visibility; `shell-mpc/native_osc_controls.h`), `kOscPower`, `kOscRoutingBySource`, `kOscSettingsView`, `kOscSettings`, `kOscAbcSettings`, `kOscWarpLayout`, `kOscDetail` (`native_osc_detail.h`), `kOscRootLoad`, `kModTargets` (the targets pages), `kNoteMask`, and the text lines `kNativeText` / `kDrawText` / `kTextGate` (titles, missing-page and message labels). The engine parameters of the oscillators (`osc1.*` .. `osc4.*`, `noise.*`) are bound directly by the cells; the old `sub.*` host positions below 4096 are inert except the nine that `shell-mpc/host_param_map.h` maps to `osc4.*` (Osc D power, level, pan, destination, sends, ENV 1).
+Handles by block (`shell-mpc/native_ui_params.h`): `kOscBase` (source, routing, visibility; `shell-mpc/native_osc_controls.h`), `kOscPower`, `kOscRoutingBySource`, `kOscSettingsView`, `kOscSettings`, `kOscAbcSettings`, `kOscWarpLayout`, `kOscDetail` (`native_osc_detail.h`), `kOscRootLoad`, `kModTargets` (the targets pages), `kNoteMask`, and the text lines `kNativeText` / `kDrawText` / `kTextGate` (titles, missing-page and message labels). The engine parameters of the oscillators (`osc1.*` .. `osc4.*`, `noise.*`) are bound directly by the cells.
 
 ## Q groups
 

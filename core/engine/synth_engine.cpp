@@ -868,18 +868,7 @@ bool SynthEngine::supportsParam (uint32_t id) const noexcept
     const int i = findParamIndex (id);
     if (i < 0)
         return false;
-    return isImplemented (static_cast<size_t> (i)) && capsCover (capabilities(), requiredCaps (static_cast<size_t> (i)))
-        && capsCover2 (capabilities2(), requiredCaps2 (static_cast<size_t> (i)));
-}
-
-EngineCapsMask SynthEngine::capabilities() const noexcept
-{
-    return engineCapabilities();
-}
-
-EngineCaps2Mask SynthEngine::capabilities2() const noexcept
-{
-    return engineCapabilities2();
+    return isImplemented (static_cast<size_t> (i));
 }
 
 void SynthEngine::setQuality (const Quality& q) noexcept

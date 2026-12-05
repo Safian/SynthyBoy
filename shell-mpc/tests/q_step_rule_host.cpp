@@ -29,7 +29,7 @@ void testNudge()
     using synthyboy_mpc::QRouter;
     const synthyboy::ParamInfo* table = synthyboy::paramTable();
     const size_t count = synthyboy::paramCount();
-    const char* const keys[] = { "osc1.on", "osc2.on", "osc3.on", "osc4.on", "sub.on", "noise.on", "lfo1.sync", "lfo1.mono", "lfo2.mono", "lfo1.sync_type", "rlfo1.sync_type", "voicectl.osc.a", "voicectl.osc.sub", "voicectl.osc.noise", "voicectl.rand.detune10x", "mod01.bipolar", "mod01.bypass" };
+    const char* const keys[] = { "osc1.on", "osc2.on", "osc3.on", "osc4.on", "noise.on", "lfo1.sync", "lfo1.mono", "lfo2.mono", "lfo1.sync_type", "rlfo1.sync_type", "voicectl.osc.a", "voicectl.osc.sub", "voicectl.osc.noise", "voicectl.rand.detune10x", "mod01.bipolar", "mod01.bypass" };
     constexpr float click = QRouter::kOneIncrement;
     for (const char* key : keys)
     {

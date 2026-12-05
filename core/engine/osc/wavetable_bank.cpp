@@ -155,7 +155,7 @@ std::vector<FramePair> makeFrames (int choice)
         case 4: { FramePair f; addPulse (f, 0.25); out.push_back (f); break; }
         case kWavetableSawDown: { FramePair f; for (int k = 1; k < kHarm; ++k) sineB (f, k, 2.0 * ((k & 1) ? -1.0 : 1.0) / (kPi * k)); out.push_back (f); break; }
         case kWavetableSub:
-            // 6 frames in exact kSubWaveforms order: Sine (0), Rounded Rect (16), Triangle (3), Saw (1), Square (2), Pulse (4)
+            // 6 frames in the order of the Sub table: Sine (0), Rounded Rect (16), Triangle (3), Saw (1), Square (2), Pulse (4)
             for (const int subChoice : { kWavetableSine, kRoundedRectTable, 3, kWavetableSaw, 2, 4 })
                 out.push_back (makeFrames (subChoice).front());
             break;
