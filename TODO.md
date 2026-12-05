@@ -135,7 +135,6 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van). Eg
 - [ ] T-136 Key 61: hallgasd össze a 16 hangos Spectral akkord lecsengő hangjait `900` és `1700 us` indítási kerettel (`docs/dsp-knowledge/spectral-start.md`), és jegyezd fel a választott értéket; kész, ha az érték le van írva.
 - [ ] T-191 Rögzítsd a Key 61 0 dBFS feletti (`+7,11 dB`) loopback hangját, hogy eldőljön, hardveres konverterklippelés vagy OS-limiter okozza, és dokumentáld; kész, ha az ok le van írva.
 - [ ] T-198 Mérd Key 61-en az `effSetProgram` hívás saját idejét sorozatos preset-betöltésnél; a plugin a régi hangot 8 ms alatt kivezeti és utána vált (`kPresetFadeSeconds`), csak a host hívási késleltetése nyitott. Kész, ha a szám a `docs/measurements/measurements.csv`-ben van.
-- [ ] T-042 A presetek hangcsúcsra vannak szintezve (−10 dBFS, `scripts/level-presets.py --check`), a hangosságuk (a `synthyboy_level_probe` `note_v127.mom` értéke, Key 61) viszont −29.7 .. −8.5 LUFS között szór (medián −17.6): a tulajdonosnak a fülével kell eldöntenie, kell-e hangossági cél (LUFS) a csúcsszabály mellé.
 
 ## Kód, dokumentáció, döntések (eszköz nélkül)
 
