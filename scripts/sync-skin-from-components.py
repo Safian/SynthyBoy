@@ -249,7 +249,7 @@ def strip_show_overlay(node):
     return removed
 
 
-def write_inpage_probe(skin_dir, out_dir, mode):
+def write_inpage_probe(skin_dir, out_dir, mode, top=None, gated=True, gate_index=1):
     """PROBE: copies `skin_dir` to `out_dir` (must not exist) and, for `mode` 2 or all, turns every list into a part of the page: the `Show Overlay` actions of the openers are deleted (the
     `ListOpen` Button alone opens the list), `nativeListOverlay` is replaced by `nativeListPanel` (components/native/choice_list: the same drawer, no MenuOverlay, "List Close" scrim, "List Title"),
     and a panel instance, gated on "Choice List Open", is the LAST component of the chosen tabs (`2`: Play and LFO 1, `all`: every tab). `none` leaves the copy equal to `skin_dir`.
@@ -261,7 +261,7 @@ def write_inpage_probe(skin_dir, out_dir, mode):
     if mode == "none":
         return 0
     module = importlib.import_module("components.native.choice_list.choice_list")
-    panel, instance = to_obj(module.build_inpage_panel_definition()), to_obj(module.inpage_panel_instance())
+    panel, instance = to_obj(module.build_inpage_panel_definition()), to_obj(module.inpage_panel_instance (top, gated, gate_index))
     registry = json.loads(REGISTRY.read_text(encoding="utf-8"))
     target = Path(next(entry["target"] for entry in registry["components"] if entry["name"] == "choice_list")).name
     placed = 0
@@ -275,6 +275,8 @@ def write_inpage_probe(skin_dir, out_dir, mode):
             if path.name == target:
                 apply_definitions(data, {module.INPAGE_PANEL: panel})
         if path.name == "TUI.json":
+            strings = get(get(data, "pageData"), "replacementStrings")   # the popup handle names 3 choices: the host would quantise "Choice List Open" to 3 steps, not to the 2 of the panel gate
+            strings[:] = [item for item in strings if get(item, "key") != module._inpage_handles()['open']]
             wanted = INPAGE_TABS.get(mode)
             for tab in get(get(data, "pageData"), "tabs"):
                 if wanted is None or str(get(tab, "tabName")) in wanted:
@@ -292,12 +294,15 @@ def main():
     parser.add_argument("--check", action="store_true", help="write nothing; exit 1 with a diff if skin/ differs from the generator output")
     parser.add_argument("--skin-dir", default=str(ROOT / "skin"), help="skin directory (default: the repo's skin/)")
     parser.add_argument("--inpage-list-tabs", choices=("none", "2", "all"), help="PROBE: write a copy of --skin-dir into --out-dir with the lists in the page (none: unchanged copy; 2: Play and LFO 1; all: every tab)")
+    parser.add_argument("--inpage-panel-top", type=int, help="DEBUG: the y of the panel instance in the tab (default: the tab offset)")
+    parser.add_argument("--inpage-gate-index", type=int, default=1, help="DEBUG: the step of IndexedEnabling/<i>/2 that shows the panel (0: shown while the list is CLOSED)")
+    parser.add_argument("--inpage-ungated", action="store_true", help="DEBUG: the panel instance is always shown (what does the host draw at all)")
     parser.add_argument("--out-dir", help="the new directory of the probe skin (with --inpage-list-tabs)")
     args = parser.parse_args()
     if args.inpage_list_tabs:
         if not args.out_dir:
             parser.error("--inpage-list-tabs needs --out-dir")
-        placed = write_inpage_probe(args.skin_dir, args.out_dir, args.inpage_list_tabs)
+        placed = write_inpage_probe(args.skin_dir, args.out_dir, args.inpage_list_tabs, args.inpage_panel_top, not args.inpage_ungated, args.inpage_gate_index)
         print(f"sync-skin: probe skin {args.inpage_list_tabs} in {args.out_dir}: nativeListPanel on {placed} tabs")
         return 0
     with tempfile.TemporaryDirectory() as tmp:

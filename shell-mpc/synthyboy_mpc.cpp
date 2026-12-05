@@ -854,11 +854,12 @@ struct PluginInstance
                            static_cast<unsigned long long> (inst.nativeLfo.publication()));
             out += line;
 #ifdef SYNTHYBOY_LIST_INPAGE_PROBE
-            std::snprintf (line, sizeof line, "list_inpage: %s\nlist_inpage_opened_ms: %lld\nlist_inpage_closed_ms: %lld\nlist_inpage_host_writes: %llu\nlist_inpage_last_write_offset: %d\nlist_inpage_last_write_value: %.4f\n",
+            std::snprintf (line, sizeof line, "list_inpage: %s\nlist_inpage_opened_ms: %lld\nlist_inpage_closed_ms: %lld\nlist_inpage_host_writes: %llu\nlist_inpage_last_write_offset: %d\nlist_inpage_last_write_value: %.4f\nlist_inpage_gate_reports: %llu\nlist_inpage_gate_reads: %llu\n",
                            inst.inpageUp.load (std::memory_order_acquire) ? "open" : "closed",
                            inst.inpageOpenedMs.load (std::memory_order_acquire), inst.inpageClosedMs.load (std::memory_order_acquire),
                            inst.inpageHostWrites.load (std::memory_order_acquire), inst.inpageLastOffset.load (std::memory_order_acquire),
-                           static_cast<double> (inst.inpageLastValue.load (std::memory_order_acquire)));
+                           static_cast<double> (inst.inpageLastValue.load (std::memory_order_acquire)),
+                           inst.inpageGateReports.load (std::memory_order_acquire), inst.inpageGateReads.load (std::memory_order_acquire));
             out += line;
 #endif
         }
@@ -1984,6 +1985,7 @@ struct PluginInstance
     std::atomic<unsigned long long> inpageHostWrites { 0 };   // host setParameter calls while a list is open (the data wheel on a row: the measurement of the probe)
     std::atomic<int> inpageLastOffset { -1 };                  // native UI offset of the last of them (-1: not a native UI handle)
     std::atomic<float> inpageLastValue { 0.0f };
+    std::atomic<unsigned long long> inpageGateReports { 0 }, inpageGateReads { 0 };   // audioMasterAutomate calls for "Choice List Open", and host getParameter reads of it (does the host look at the gate)
     void inpageHostWrite (int index, float value) noexcept
     {
         if (! inpageListUp())
@@ -2637,6 +2639,13 @@ struct PluginInstance
             MPCKIT_LOG ("perf", info, "layout-switch offset=%d %.3f->%.3f paintWindow=%lldms", offset, static_cast<double> (nativeUiReported[offset]), static_cast<double> (value), kNativePaintWindowMs);
         }
         nativeUiReported[offset] = value;
+#ifdef SYNTHYBOY_LIST_INPAGE_PROBE
+        if (offset == nativeui::kChoiceListOpen)
+        {
+            inpageGateReports.fetch_add (1, std::memory_order_acq_rel);
+            MPCKIT_LOG ("host-edit", info, "inpage list: Choice List Open reported to the host: %.1f (host index %d)", static_cast<double> (value), synthyboy_mpc::hostmap::internalToHost (nativeUiBase() + offset));
+        }
+#endif
         if (const int hostIdx = synthyboy_mpc::hostmap::internalToHost (nativeUiBase() + offset); hostIdx >= 0)   // a handle no skin binds is not on the host list: the host is told nothing
             audioMaster (e, audioMasterAutomate, hostIdx, 0, nullptr, value);
     }
@@ -8187,6 +8196,11 @@ static void pluginSetParameter(AEffect* e, VstInt32 hostIndex, float parameter)
 static float pluginGetParameter(AEffect* e, VstInt32 hostIndex)
 {
     const int index = synthyboy_mpc::hostmap::hostToInternal (hostIndex);
+#ifdef SYNTHYBOY_LIST_INPAGE_PROBE
+    if (index == PluginInstance::nativeUiBase() + nativeui::kChoiceListOpen)
+        if (PluginInstance* inst = getInstance (e))
+            inst->inpageGateReads.fetch_add (1, std::memory_order_acq_rel);
+#endif
     return index >= 0 ? getInternalParameter (e, index) : 0.0f;
 }
 

@@ -493,17 +493,18 @@ def build_inpage_panel_definition():
     }
 
 
-def inpage_panel_instance():
-    """The tab component that places the probe panel: full screen, shown only while "Choice List Open" is 1 (`IndexedEnabling/1/2`, `showWhenDataModelInvalid: Hide`)."""
+def inpage_panel_instance(top=None, gated=True, gate_index=1):
+    """The tab component that places the probe panel: full screen, shown only while "Choice List Open" is 1 (`IndexedEnabling/1/2`, `showWhenDataModelInvalid: Hide`).
+    `top` (a debug probe: the y of the instance in the tab, default the tab offset above) and `gated=False` (the instance is always shown) exist to find out what the host draws; the measured skins use the defaults."""
     h = _inpage_handles()
     screen_w, screen_h = _size("screen.width"), _size("screen.height")
     return _component(
         "List Panel",
         INPAGE_PANEL,
         {"version": 1, "handleName": "Data"},
-        (0, -_size("choice_list.inpage_tab_top"), screen_w, screen_h),   # a tab starts 110 px below the screen top (page y = tab y + 110): the panel keeps the popup's screen coordinates
-        show="Hide",
-        gates=(f"IndexedEnabling/1/2/{h['open']}",),
+        (0, -_size("choice_list.inpage_tab_top") if top is None else top, screen_w, screen_h),   # a tab starts 110 px below the screen top (page y = tab y + 110): the panel keeps the popup's screen coordinates
+        show="Hide" if gated else "Show",
+        gates=(f"IndexedEnabling/{gate_index}/2/{h['open']}",) if gated else (),
     )
 
 
