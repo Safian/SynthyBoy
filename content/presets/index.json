@@ -1,4 +1,4 @@
-{"index_version":1,"count":184,"listing_hash":"6743a7dba7092e21","presets":[
+{"index_version":1,"count":184,"listing_hash":"5e8a06ade76decb5","presets":[
 {"path":"Bass/808_boom.sbpreset","name":"808 Boom","category":"Bass","group":"Bass Sub+808","size":1244,"hash":"1e888a04e66bfdb7","format_version":1,"state_version":6},
 {"path":"Bass/acid_saw_reso.sbpreset","name":"Acid Saw Reso","category":"Bass","group":"Bass Acid","size":1277,"hash":"bde161f8176e2ef3","format_version":1,"state_version":6},
 {"path":"Bass/analog_sweep_bass.sbpreset","name":"Analog Sweep Bass","category":"Bass","group":"Bass Synth","size":2287,"hash":"0871cf0a8088a3a5","format_version":1,"state_version":6},
@@ -42,7 +42,6 @@
 {"path":"FX/detonation_tail.sbpreset","name":"Detonation Tail","category":"FX","group":"FX","size":2725,"hash":"7c6d555ba37cfb7b","format_version":1,"state_version":6},
 {"path":"FX/game_over_zap.sbpreset","name":"Game Over Zap","category":"FX","group":"FX","size":1334,"hash":"d6acdc77640b9b99","format_version":1,"state_version":6},
 {"path":"FX/gong_grain_swarm.sbpreset","name":"Gong Grain Swarm","category":"FX","group":"FX","size":2893,"hash":"a64da83411fa2af6","format_version":1,"state_version":6},
-{"path":"FX/metal_gong_strike.sbpreset","name":"Metal Gong Strike","category":"FX","group":"FX","size":1454,"hash":"35a18a735dc8c83b","format_version":1,"state_version":6},
 {"path":"FX/noise_riser.sbpreset","name":"Noise Riser","category":"FX","group":"FX","size":1471,"hash":"5085dc684d2ebdf6","format_version":1,"state_version":6},
 {"path":"FX/reverse_gong_swell.sbpreset","name":"Reverse Gong Swell","category":"FX","group":"FX","size":2208,"hash":"48304ac109bfe9bc","format_version":1,"state_version":6},
 {"path":"FX/rising_grain_riser.sbpreset","name":"Rising Grain Riser","category":"FX","group":"FX","size":2502,"hash":"f1e2606c766047e8","format_version":1,"state_version":6},
@@ -59,6 +58,7 @@
 {"path":"Keys/breakbeat_slice_keys.sbpreset","name":"Breakbeat Slice Keys","category":"Keys","group":"Keys","size":2674,"hash":"d7347a35232ffd82","format_version":1,"state_version":6},
 {"path":"Keys/cathedral_bell_ring.sbpreset","name":"Cathedral Bell Ring","category":"Keys","group":"Bells+Mallets","size":2173,"hash":"d898d608d9f7f270","format_version":1,"state_version":6},
 {"path":"Keys/celesta_bells.sbpreset","name":"Celesta Bells","category":"Keys","group":"Bells+Mallets","size":1184,"hash":"2dab49bd51d2e256","format_version":1,"state_version":6},
+{"path":"Keys/classic_organ.sbpreset","name":"Classic Organ","category":"Keys","group":"Keys","size":1441,"hash":"766027d0d79d7536","format_version":1,"state_version":6},
 {"path":"Keys/clavinet_funk.sbpreset","name":"Clavinet Funk","category":"Keys","group":"Keys","size":1229,"hash":"e6bd9ce411a3809c","format_version":1,"state_version":6},
 {"path":"Keys/drawbar_organ_keys.sbpreset","name":"Drawbar Organ Keys","category":"Keys","group":"Keys","size":2757,"hash":"19174a680759e61c","format_version":1,"state_version":6},
 {"path":"Keys/dream_grand_piano.sbpreset","name":"Dream Grand Piano","category":"Keys","group":"Keys","size":1326,"hash":"d3bc710d88f310f8","format_version":1,"state_version":6},

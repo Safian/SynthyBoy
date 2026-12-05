@@ -83,7 +83,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van). Eg
   - megjegyzés: 
 - [ ] T-148 Key 61 + XL: Master KEY mód: elnémított indulás és az élő/szekvenszer szétválás lejátszás közben; kész, ha mindkettő igaz a hardveren.
   - megjegyzés: 
-- [ ] T-150 [Key 61: a Metal Gong Strike orgonára hasonlít, nem gongra (a tulajdonos füle); a hangszínt át kell építeni vagy a nevet a hanghoz igazítani.] Hallgasd végig a maradék 147 gyári presetet a hardveren (14 már jóváhagyva), sürgősség szerint: (1) három oktávjavítás: Punchy Pluck Bass (két oktávval lejjebb), Cosmic Teleport (most kicsit túl mély: füllel döntsd el az oktávot), Sub Drop Boom (egy oktávval mélyebbre); (2) szintjegyzetek: Dirty Distortion Bass +2 dB, EMS Squelch Bass +2 dB, és az újraszintezett Gritty Square Bass, Harmonic Sine Bass, Scream Filter Bass, Solid Sub, Sub Duo Octave, Sync Growl Bass, Alien Communication, Sonar Ping; (3) a Fast Arp Bass valódi arpeggióként újraépítve (egy hang tartva, a host lejátszása fut); (4) a 24 második körös preset és a többi, még nem hallott preset, a legnagyobb szintváltozással kezdve; kész, ha minden presetnél van "jó" vagy javítás az eszközön.
+- [ ] T-150 Hallgasd végig a maradék 147 gyári presetet a hardveren (14 már jóváhagyva), sürgősség szerint: (1) három oktávjavítás: Punchy Pluck Bass (két oktávval lejjebb), Cosmic Teleport (most kicsit túl mély: füllel döntsd el az oktávot), Sub Drop Boom (egy oktávval mélyebbre); (2) szintjegyzetek: Dirty Distortion Bass +2 dB, EMS Squelch Bass +2 dB, és az újraszintezett Gritty Square Bass, Harmonic Sine Bass, Scream Filter Bass, Solid Sub, Sub Duo Octave, Sync Growl Bass, Alien Communication, Sonar Ping; (3) a Fast Arp Bass valódi arpeggióként újraépítve (egy hang tartva, a host lejátszása fut); (4) a 24 második körös preset és a többi, még nem hallott preset, a legnagyobb szintváltozással kezdve; kész, ha minden presetnél van "jó" vagy javítás az eszközön.
   - megjegyzés: 
 - [ ] T-337 A host felső PRESET listája a 184 presetet csoportfejléc nélkül, egyben mutatja (a sorrend csoportonkénti, de a csoport neve nem látszik; a pluginnak nincs saját presetlistája). A tulajdonos szavaival: "A presetek itt ömlesztve vannak, nem groupolva!" Kész, ha a presetek csoportonként böngészhetők az eszközön, olyan megoldással, amelynek a forrása meg van nevezve (SDK / gyári pluginok / Open MPC).
 
@@ -126,7 +126,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van). Eg
   - megjegyzés: 
 - [ ] T-216 [EAR] XL (a Key 61-en rendben: EMS Squelch Bass, cutoff ujjal és Q-Linkkel): játssz gyors felfelé menő szűrőburkolókat, és söpörd a cutoff gombot; kész, ha nincs zipzár és nincs lassú csúszás, vagy nevezd meg a presetet.
   - megjegyzés: 
-- [ ] T-217 [EAR] XL (a Key 61-en rendben: Infinite Horizon lecsengése és Metal Gong Strike első hangja 20 s csend után): játssz hosszú reverb / delay lecsengést és egy első hangot 20 s csend után; kész, ha egy lecsengés sincs levágva, és az effektek az első hangnál már be vannak kapcsolva, vagy nevezd meg a presetet.
+- [ ] T-217 [EAR] XL (a Key 61-en rendben: Infinite Horizon lecsengése és Classic Organ első hangja 20 s csend után): játssz hosszú reverb / delay lecsengést és egy első hangot 20 s csend után; kész, ha egy lecsengés sincs levágva, és az effektek az első hangnál már be vannak kapcsolva, vagy nevezd meg a presetet.
   - megjegyzés: 
 
 ## Eszközmérések (eszköz és mérőeszköz kell; nem szemrevételezés)

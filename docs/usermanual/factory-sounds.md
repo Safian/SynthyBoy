@@ -167,11 +167,12 @@ The 184 factory presets, with what each one is and how to play it. Load them fro
 
 ## Keys
 
-*Acoustic grands, Rhodes/dyno electric pianos, drawbar/rock organs, and clavs.* 17 presets.
+*Acoustic grands, Rhodes/dyno electric pianos, drawbar/rock organs, and clavs.* 18 presets.
 
 | Preset | What it is | What to play | Macro to try first |
 |---|---|---|---|
 | **B3 Drawbar Organ** | Warm tonewheel jazz drawbar organ with fast release and authentic click | Rhythmic jazz comping and blues chords C2–C5 | Cutoff + Warp (Macro 1) / Rotary (Macro 2) |
+| **Classic Organ** | Classic sustained organ tone from a tuned comb filter | Chords and melodies across the keyboard C1–C5 | FX Filter (Macro 1) |
 | **Clavinet Funk** | Funky 70s electronic clavinet keyboard with resonant filter snap and bite | Snappy syncopated funk riffs C2–C4; tight staccato key hits | Cutoff + Warp (Macro 1) |
 | **Drawbar Organ Keys** † | Tonewheel organ stepping through 16 drawbar registrations with key click, 2nd-harmonic percussion, and rotary chorus | Rhythmic organ chords C2–C5; wheel speeds up rotary Leslie speaker modulation | Registration (Macro 1: steps through 16 drawbar registrations) |
 | **Dream Grand Piano** | Acoustic grand piano style dynamic keyboard with warm reverb space | Expressive classical or ballad piano progressions C1–C6; dynamic velocity | Cutoff + Warp (Macro 1) |
@@ -282,7 +283,7 @@ The 184 factory presets, with what each one is and how to play it. Load them fro
 
 ## FX
 
-*Transitional risers, pitch sweeps, teleport zaps, impacts, and one-shot effects.* 13 presets.
+*Transitional risers, pitch sweeps, teleport zaps, impacts, and one-shot effects.* 12 presets.
 
 | Preset | What it is | What to play | Macro to try first |
 |---|---|---|---|
@@ -291,7 +292,6 @@ The 184 factory presets, with what each one is and how to play it. Load them fro
 | **Cymbal Cloud Riser** † | A four second riser from a dull hum to a cymbal cloud, cut at the top | One note held for five seconds (C3 or any key) | Cloud Motion (Macro 1) |
 | **Detonation Tail** | Thunderous cinematic impact hit with explosive noise, pitch drop sub, and cavernous tail | Strike single key C3–C4 on downbeats (sounds two octaves below the keys); let the massive sub rumble ring out | Blast (Macro 1: initial explosion punch and sub weight) |
 | **Game Over Zap** | Retro 8-bit arcade explosion zap one-shot with waveshaper distortion | Hit single keys C2–C4 for classic arcade game-over explosions and laser zaps | FX Filter (Macro 1) |
-| **Metal Gong Strike** | Physical resonant metallic gong strike percussion using tuned comb filter | Hit low notes C1–C3; long reverberant metallic decay | FX Filter (Macro 1) |
 | **Noise Riser** | Filtered white noise transitional build-up riser with sweeping cutoff | Hold key C2–C4 for 4 to 8 bars to build tension before beat drops | FX Filter (Macro 1) |
 | **Reverse Gong Swell** † | Reversed 4-second metal gong decay swelling into a sharp strike, followed by a long plate reverb tail | Single notes C1–C4 held until strike (swell duration scales with pitch: C1 is 8s, C2 is 4s, C3 is 2s) | Slow Down (Macro 1: slows swell to 1/5th speed) |
 | **Rising Grain Riser** † | 6-second granular tension riser reading climbing noise texture with soaring resonant filter and delay throw | Hold one key (C2 for nominal 6s rise) until peak, release for reverb tail; wheel adds density | Slow (Macro 1: slows build time down to 1/5th) |

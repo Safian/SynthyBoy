@@ -225,11 +225,6 @@
       "size": 2893
     },
     {
-      "path": "FX/metal_gong_strike.sbpreset",
-      "sha256": "f4e451f50a048ace2079ee9923102bfd41b028fbf474cb6c0c8d917cace099e8",
-      "size": 1454
-    },
-    {
       "path": "FX/noise_riser.sbpreset",
       "sha256": "d2c92cd4489529e1bf914c181ca12c5ac02a36d193bdb24e8789431331685423",
       "size": 1471
@@ -308,6 +303,11 @@
       "path": "Keys/celesta_bells.sbpreset",
       "sha256": "cf2539efab422362bead776bfe8fa39d2620203dafa334692e277d92b18ffb05",
       "size": 1184
+    },
+    {
+      "path": "Keys/classic_organ.sbpreset",
+      "sha256": "5c8614aa473a47146108377be504cce7990dd224c4cbe474d9a2b900052a1e7c",
+      "size": 1441
     },
     {
       "path": "Keys/clavinet_funk.sbpreset",
@@ -931,8 +931,8 @@
     },
     {
       "path": "index.json",
-      "sha256": "41ee2ead416ca5447b49c5ca2aac8d04d09fffabf20dcafbb06adcd40868cd4b",
-      "size": 33549
+      "sha256": "5537ebe635ab0fd8d4843266ce40c9bf9f2dd7e7dc973cb1b81d75c88cec7c8c",
+      "size": 33547
     }
   ]
 }
