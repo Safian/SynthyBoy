@@ -8,7 +8,11 @@ stage_mpc_theme_content() {
     _stc_pkg=$2
     mkdir -p "$_stc_pkg/Content"
     cp "$_stc_root/components/colors.json" "$_stc_pkg/Content/colors.json"
-    cp "$_stc_root/components/sizes.json" "$_stc_pkg/Content/sizes.json"
+    if [ -n "${3:-}" ]; then   # the list container of this package (panel | popup): the token of sizes.json set for the package only
+        sed "s/\"list.container\": *\"[a-z]*\"/\"list.container\": \"$3\"/" "$_stc_root/components/sizes.json" > "$_stc_pkg/Content/sizes.json"
+    else
+        cp "$_stc_root/components/sizes.json" "$_stc_pkg/Content/sizes.json"
+    fi
 }
 
 stage_mpc_plugin_package() {

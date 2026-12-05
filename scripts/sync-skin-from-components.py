@@ -10,8 +10,14 @@ Registry entry: {"name", "module", "builders": ["function" or "function:ARG", ca
 "instances": [{"type": <definition key>, "expected": <module function(skin entry, index) -> the entry the component builds>, "in": ["skin/TUI.json"]}]}.
 "in" lists the skin files the hand-placed instances live in (read only; default: the target file).
 Kind "tabs" ("kind": "tabs", "target": "skin/TUI.json"): the builders return {tabName: tab}; each tab replaces the tab of that name in `pageData.tabs` (order kept, appended when new).
-Registry key "tab_instance" ({"build": "function", "gate": "function", "in": "skin/TUI.json"}): the component function `build()` returns an instance that is placed as the LAST component of every tab of the file
-(an earlier instance of the same type is removed first), and the `replacementStrings` entry of the key `gate()` returns is dropped (a host-quantised flag): the list panel (components/native/choice_list).
+Registry key "tab_instance" ({"type": <definition key>, "build": "function", "gate": "function", "strings": "function", "in": "skin/TUI.json"}): the component function `build()` returns an instance that is placed as
+the LAST component of every tab of the file (an earlier instance of the same type is removed first; None: no instance, container popup). The `replacementStrings` entry of the key `gate()` returns is set to
+the value `strings()` returns, or dropped when that is None (a host-quantised flag): the list panel (components/native/choice_list).
+Registry key "opener_definitions" ({"keys": [definition key, ...], "actions": "function"}): hand-kept definitions (nobody generates them) that open a list: their `actions` are set to what the component
+function `actions(definition as plain JSON)` returns for the list container, in whichever skin file they live.
+Registry key "retire" (a component function returning {key of the other list container: key of the one that is built}): such a definition is renamed in place to its replacement before the builders run (same list position),
+so a package holds no element of the other container.
+The list container comes from the token `list.container` of components/sizes.json; `--list-container panel|popup` overrides it for this run (a package build syncs a COPY of skin/, never the repo).
 Builders write their pictures into the `skins_dir` they get; only pictures whose pixels differ are copied into skin/.
 Only the registered keys of `componentDefinitions.localComponentDefinitions` are replaced (same list position, appended when new); the file is
 dumped with skin-format.py's own formatter, so every other byte stays. Instances placed by hand inside larger definitions are only checked.
@@ -193,6 +199,8 @@ def run(skin_dir, check, tmp):
         if target not in targets:
             targets[target] = (target.read_text(encoding="utf-8"), load_skin(target))
         data = targets[target][1]
+        if "retire" in entry:
+            retire_definitions(data, getattr(module, entry["retire"])())
         (apply_tabs if entry.get("kind") == "tabs" else apply_definitions)(data, {key: copy.deepcopy(value) for key, value in built.items()})
         problems += check_instances(entry, module, data, skin_dir)
         for image in sorted(out.glob("*.png")):
@@ -210,6 +218,12 @@ def run(skin_dir, check, tmp):
             if target not in targets:
                 targets[target] = (target.read_text(encoding="utf-8"), load_skin(target))
             place_tab_instance(entry, module, targets[target][1])
+    for entry, module, _, _ in generated(registry, tmp):
+        if "opener_definitions" in entry:
+            for path in sorted(skin_dir.glob("defs_*.json")):
+                if path not in targets:
+                    targets[path] = (path.read_text(encoding="utf-8"), load_skin(path))
+                set_opener_actions(targets[path][1], entry["opener_definitions"], getattr(module, entry["opener_definitions"]["actions"]))
     merged = registry.get("merged_definitions", {})
     owner = {}   # a generated definition lives in ONE file: the registered target; a stray copy of its key in another file is deleted
     for entry, _, built, _ in generated(registry, tmp):
@@ -237,26 +251,54 @@ def run(skin_dir, check, tmp):
 
 
 
+def retire_definitions(data, replacements):
+    """Registry key `retire`: the local definitions of the container that is not built take the key of their replacement (same position); the builder then replaces their value."""
+    for item in definitions_list(data):
+        if get(item, "key") in replacements:
+            for index, (k, _) in enumerate(item):
+                if k == "key":
+                    item[index] = ("key", replacements[get(item, "key")])
+
+
+def set_opener_actions(data, spec, actions_of):
+    """Registry key `opener_definitions`: the `actions` of the listed hand-kept definitions of `data`."""
+    for item in definitions_list(data):
+        if get(item, "key") in spec["keys"]:
+            value = get(item, "value")
+            actions = to_obj(actions_of(json.loads(text_of(value), object_pairs_hook=dict)))
+            for index, (k, _) in enumerate(value):
+                if k == "actions":
+                    value[index] = ("actions", actions)
+
+
 def place_tab_instance(entry, module, data):
-    """Registry key `tab_instance`: the instance as the last component of every tab of `data`, the `replacementStrings` entry of its gate handle dropped."""
+    """Registry key `tab_instance`: the instance as the last component of every tab of `data` (none: the earlier ones are removed), the `replacementStrings` entry of its gate handle set or dropped."""
     spec = entry["tab_instance"]
-    instance = to_obj(getattr(module, spec["build"])())
-    kind = get(get(instance, "componentData"), "type")
+    built = getattr(module, spec["build"])()
+    instance = to_obj(built) if built is not None else None
     page = get(data, "pageData")
     for tab in get(page, "tabs"):
         components = get(get(tab, "componentDefinition"), "componentsData")
-        components[:] = [item for item in components if get(get(item, "componentData"), "type") != kind]
-        components.append(copy.deepcopy(instance))
+        components[:] = [item for item in components if get(get(item, "componentData"), "type") != spec["type"]]
+        if instance is not None:
+            components.append(copy.deepcopy(instance))
     gate = getattr(module, spec["gate"])()
+    value = getattr(module, spec["strings"])()
     strings = get(page, "replacementStrings")
     strings[:] = [item for item in strings if get(item, "key") != gate]
+    if value is not None:
+        strings.insert(0, to_obj({"key": gate, "value": value}))
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--check", action="store_true", help="write nothing; exit 1 with a diff if skin/ differs from the generator output")
     parser.add_argument("--skin-dir", default=str(ROOT / "skin"), help="skin directory (default: the repo's skin/)")
+    parser.add_argument("--list-container", choices=("panel", "popup"), help="the list container to generate for (default: the token list.container of components/sizes.json)")
     args = parser.parse_args()
+    if args.list_container:
+        from components import style
+        style.set_list_container(args.list_container)
     with tempfile.TemporaryDirectory() as tmp:
         code, out, err = run(args.skin_dir, args.check, tmp)
     sys.stdout.write(out)

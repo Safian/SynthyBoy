@@ -1,6 +1,18 @@
 {
   "version": 1,
   "sizes": {
+    "list.container": "panel",
+    "choice_list_popup.drawer": [0, 110, 426, 690],
+    "choice_list_popup.row_y": 112,
+    "choice_list_popup.row_height": 62,
+    "choice_list_popup.font_height": 44.0,
+    "choice_list_popup.value_rect": [24, 0, 344, 62],
+    "choice_list_popup.row_arrow_rect": [370, 11, 40, 40],
+    "choice_list_popup.back_arrow_rect": [0, 110, 64, 64],
+    "choice_list_popup.deeper_title_rect": [68, 110, 342, 64],
+    "choice_list_popup.pager_y": 732,
+    "choice_list_popup.pager_prev_arrow_rect": [10, 6, 56, 40],
+    "choice_list_popup.pager_next_arrow_rect": [147, 6, 56, 40],
     "choice_list.drawer": [0, 110, 426, 628],
     "choice_list.title_bar": [0, 110, 426, 72],
     "choice_list.panel_tab_top": 110,

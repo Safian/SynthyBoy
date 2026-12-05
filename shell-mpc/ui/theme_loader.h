@@ -11,6 +11,7 @@
 #include <mutex>
 #include <string>
 
+#include "../list_container.h"
 #include "theme.h"
 #include "theme_json.h"
 
@@ -97,6 +98,18 @@ inline bool readColor (const json::Doc& doc, int objIdx, const char* key, uint32
     if (! parseHexRgb (doc.text (doc.nodes[static_cast<size_t> (n)].str), out))
     {
         error = std::string ("colors.json: invalid #RRGGBB for ") + key;
+        return false;
+    }
+    return true;
+}
+
+inline bool readListContainer (const json::Doc& doc, int objIdx, listcontainer::Kind& out, std::string& error)
+{
+    const int n = doc.find (objIdx, "list.container");
+    if (n < 0 || doc.nodes[static_cast<size_t> (n)].type != json::Type::String
+        || ! listcontainer::parse (doc.text (doc.nodes[static_cast<size_t> (n)].str).c_str(), out))
+    {
+        error = "sizes.json: token list.container must be \"panel\" or \"popup\"";
         return false;
     }
     return true;
@@ -276,6 +289,9 @@ inline bool loadFromFiles (const std::string& colorsPath, const std::string& siz
         double pageTitle = 0.0;
         if (! loader_detail::readNumber (sizesDoc, sizesObj, "", "font.page_title", pageTitle, error))
             return false;
+        listcontainer::Kind container = listcontainer::Kind::panel;
+        if (! loader_detail::readListContainer (sizesDoc, sizesObj, container, error))
+            return false;
 
         static const char* const kLookNames[3] = { "neon", "aurora", "plasma" };
         Look looks[3] {};
@@ -288,6 +304,7 @@ inline bool loadFromFiles (const std::string& colorsPath, const std::string& siz
                 return false;
         }
 
+        listcontainer::select (container);   // the list container of this process: the token of the package, read once before any instance starts
         kNativeCanvas = canvas;
         kPageTitleSize = static_cast<float> (pageTitle);
         kLook1 = looks[0];

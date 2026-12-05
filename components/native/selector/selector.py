@@ -92,6 +92,7 @@ def build_choice_definition(source_def, rect, label, decoration=(), label_height
         action for action in definition.get("actions", [])
         if action.get("handler") != "Show Overlay" and action.get("onAction") not in menu_triggers
     ]
+    definition["actions"] += list_open_actions()   # container popup: Show Overlay on Data; container panel: none (the cell's ListOpen Button writes the handle)
     if decoration:
         for state in ("focussed", "unfocussed"):
             if state in definition.get("backgroundData", {}):
@@ -348,6 +349,9 @@ def selector_definition(
         # Keep the caller's navigation, focus and any explicit typography overrides.
         label_name = "Title" if title == "Data" else title
         popup_definition = build_choice_definition(template, (0, 0, width, slot_height), label_name)
+        for action in popup_definition["actions"]:
+            if action.get("handler") == "Show Overlay":
+                action["handleName"] = title
         native = dropdown_definition(width, height, skins_dir=skins_dir, actions=popup_definition["actions"],
                                     value_handle=title, value_name=label_name, filename=filename, frame_name=frame_name,
                                     look=dropdown_look, size=dropdown_size)
@@ -424,6 +428,9 @@ def selector_definition(
         title_label, decorations, label_height=label_height if label_height != _style_size('selector.selector_definition.definition') else (_style_size('selector.selector_definition.definition.offset1') if neighbors else _style_size('selector.selector_definition.definition'))
     )
 
+    for action in definition["actions"]:
+        if action.get("handler") == "Show Overlay":
+            action["handleName"] = "Data" if play_face else title
     value = definition["componentsData"][-1]
     value["componentData"]["data"]["handleName"] = title
     val_just = justification or ("horizontallyCentred verticallyCentred" if (navigable or arrows) else "left verticallyCentred")
@@ -748,7 +755,7 @@ def list_cell_definition(row, *, skins_dir=None, disabled_picture=False):
         if row.get("inactive") or disabled_picture:
             save_png_filter0(dim_artwork(draw()), Path(skins_dir) / image.replace(".png", "_disabled.png"))
     own_tap = row.get("button") == "self"
-    overlay = list_open_actions(toggle=own_tap)
+    overlay = list_open_actions(toggle=own_tap, button=None if own_tap else variant["button"]["handle"])
     clear = {"version": 1, "colour": _style_argb(variant["ground"]) if "ground" in variant else variant.get("background", "0"), "image": ""}
     parts = []
     if row.get("focus"):

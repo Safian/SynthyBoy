@@ -465,6 +465,56 @@ int main()
         check (std::strstr (status, "list: closed") != nullptr && std::strstr (status, "list_opened_ms:") != nullptr && std::strstr (status, "list_closed_ms:") != nullptr,
                "the status lines name list and the last open and close");
     }
+    // ---- the popup container (list.container = popup): the same session, ended by what the page markers do, the gate named for the host popup's title bar, a leaf row keeps the session until the popup closed
+    {
+        namespace lc = synthyboy_mpc::listcontainer;
+        lc::select (lc::Kind::popup);
+        static std::vector<std::pair<int, float>> automated;
+        automated.clear();
+        auto hostMaster = [] (AEffect*, VstInt32 opcode, VstInt32 index, VstIntPtr, void*, float opt) -> VstIntPtr
+        {
+            if (opcode == audioMasterAutomate)
+                automated.emplace_back (hm::hostToInternal (index), opt);
+            return 0;
+        };
+        const int openId = hm::kNativeUiBase + nu::kChoiceListOpen;
+        auto lastReported = [&] (int internal) { float v = -1.0f; for (const auto& e : automated) if (e.first == internal) v = e.second; return v; };
+        auto plugin = std::make_unique<PluginInstance>();
+        AEffect effect {};
+        effect.object = plugin.get();
+        plugin->audioMaster = hostMaster;
+        plugin->hostKnows.store (true, std::memory_order_release);
+        auto modRow = [] (int row) { return PluginInstance::nativeUiBase() + nu::modBoardOffset (nu::modboard::ListRow + row); };
+        const int scaleSlot = cl::slotOfHandle (hostOfEngine ("master.scale.key"));
+        double now = 8.0e6;
+        auto tick = [&] { plugin->choiceListPoll (&effect, now += 400.0); plugin->nativeUiPoll (&effect); plugin->uiPoll (&effect); };
+
+        char name[64] {};
+        dispatch (&effect, effGetParamName, openId, 0, name, 0);
+        check (std::strcmp (name, "Select") == 0, "popup: the name of Choice List Open is the fixed one the host draws in its popup");
+        plugin->overlayView.nativeScreenShown (2);
+        plugin->choiceSession->post (scaleSlot, 1.0e9);
+        tick();
+        check (plugin->choiceSession->isOpen() && lastReported (openId) == 1.0f, "popup: the list opens and Choice List Open = 1 is reported");
+        plugin->overlayView.nativeScreenShown (-1);   // the host popup blurred the page markers
+        tick();
+        check (plugin->choiceSession->isOpen(), "popup: obscured markers keep the session open while the user browses");
+        setInternalParameter (&effect, modRow (2), 1.0f);   // a leaf row: applies, the host popup is closed by the overlay's tap, the session stays until the markers return
+        setInternalParameter (&effect, modRow (2), 0.0f);
+        tick();
+        check (plugin->choiceSession->isOpen(), "popup: a leaf row does not end the session (the host popup is still open)");
+        plugin->overlayView.nativeScreenShown (2);    // the popup closed: the markers returned
+        tick();
+        check (! plugin->choiceSession->isOpen() && lastReported (openId) == 0.0f, "popup: the markers returning end the session and report Choice List Open = 0");
+        plugin->choiceSession->post (scaleSlot, 2.0e9);
+        plugin->choiceListPoll (&effect, now += 400.0);
+        const double opened = now;
+        plugin->choiceListPoll (&effect, opened + lc::kPopupOpenGuardMs - 10.0);
+        check (plugin->choiceSession->isOpen(), "popup: the session stays open just before the guard time");
+        plugin->choiceListPoll (&effect, opened + lc::kPopupOpenGuardMs + 10.0);
+        check (! plugin->choiceSession->isOpen(), "popup: the guard time closes a session whose popup never obscured the markers");
+        lc::select (lc::Kind::panel);
+    }
     // ---- PluginInstance reproduction: two-level WARP list through setInternalParameter + choiceListPoll
     {
         static std::vector<std::pair<int, float>> automated;

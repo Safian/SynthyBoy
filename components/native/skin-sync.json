@@ -280,9 +280,19 @@
       ],
       "target": "skin/defs_common.json",
       "tab_instance": {
+        "type": "nativeListPanel",
         "build": "panel_instance",
         "gate": "panel_gate",
+        "strings": "gate_strings",
         "in": "skin/TUI.json"
+      },
+      "retire": "retired_definitions",
+      "opener_definitions": {
+        "keys": [
+          "filterNativeChain",
+          "modBoardAllSourcesOpener"
+        ],
+        "actions": "opener_actions"
       }
     },
     {

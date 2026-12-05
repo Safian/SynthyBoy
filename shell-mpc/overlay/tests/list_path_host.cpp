@@ -8,6 +8,8 @@
 #include "fakes.h"
 #include "fixtures/test_layout.h"
 #include "../list_end.h"
+#include "../../host_popup_close.h"
+#include "../../list_container.h"
 
 using namespace ovt;
 
@@ -19,8 +21,10 @@ class ListInstance final : public FakeInstance
 public:
     std::atomic<bool> open { false };
     std::atomic<int> ownedCloses { 0 };
+    std::atomic<bool> screenOpen { false };   // a list the page itself owns is open (the opener flag of the instance)
     bool nativeChoiceListOpen() const noexcept override { return open.load(); }
-    void clearNativeScreenListRequested() noexcept override { ownedCloses.fetch_add (1); }
+    bool nativeScreenListOpen() const noexcept override { return screenOpen.load(); }
+    void clearNativeScreenListRequested() noexcept override { ownedCloses.fetch_add (1); screenOpen = false; }
 };
 
 struct Rig
@@ -58,8 +62,60 @@ struct Rig
 };
 }
 
-int main()
+/** The popup container: the host's list popup. Both markers and the instance picture are gone while it is open; the page of a list a view owns keeps running; the markers returning end the list. */
+static void popupCases()
 {
+    {
+        Rig r;
+        const int page = testlayout::indexOf ("play1");   // a page of the plugin's own UI: only those own lists
+        r.wholePage (page);
+        r.run (600);
+        const auto before = r.ends();
+        r.inst.screenOpen = true;
+        r.frame.setView (page, false, 90);   // the host popup hides the whole page
+        r.run (300);
+        check (r.ends() == before, "an open popup ends nothing by itself");
+        check (! r.plane.planeOn, "no plane is drawn over the host popup");
+        r.wholePage (page);                  // the popup closed: the markers are back
+        r.run (800);
+        check (r.inst.ownedCloses.load() > 0, "the markers returning close the list the page owns");
+        check (r.ctl.currentIndex() == page && r.plane.planeOn, "after the popup closed the page and its plane are back");
+    }
+    {
+        Rig r;
+        r.wholePage (r.view);
+        r.run (600);
+        r.inst.open = true;                    // a choice list: the controller has nothing to close, the host popup is over the page
+        r.frame.setView (r.view, false, 90);
+        r.run (300);
+        check (r.inst.ownedCloses.load() == 0, "a choice list popup closes nothing on the page");
+        r.inst.open = false;
+        r.wholePage (r.view);
+        r.run (800);
+        check (r.ctl.currentIndex() == r.view && r.plane.planeOn, "after a choice list popup the page and its plane are back");
+    }
+    {
+        Rig r;
+        r.wholePage (r.view);
+        r.run (600);
+        const auto before = r.ends();
+        r.inst.open = true;
+        r.panelOver (r.view);                  // a panel picture is never made by the popup container, and the controller never ends a list because of one
+        r.run (300);
+        check (r.ends() == before, "the popup container requests no list end by itself");
+    }
+}
+
+int main (int argc, char** argv)
+{
+    const bool popup = argc > 1 && std::string (argv[1]) == "popup";
+    synthyboy_mpc::listcontainer::select (popup ? synthyboy_mpc::listcontainer::Kind::popup : synthyboy_mpc::listcontainer::Kind::panel);
+    if (popup)
+    {
+        popupCases();
+        std::printf (g_fails ? "list_path_host popup: FAILED (%d)\n" : "list_path_host popup: OK\n", g_fails);
+        return g_fails ? 1 : 0;
+    }
     // ---- open: the panel covers the left marker and the instance picture; the page stays current, the plane is off, nothing ends the list ----
     {
         Rig r;
@@ -141,6 +197,6 @@ int main()
         check (r.ends() == before, "the same page whole on screen while the flag goes up is no tab change");
     }
 
-    std::printf (g_fails ? "list_path_host: FAILED (%d)\n" : "list_path_host: OK\n", g_fails);
+    std::printf (g_fails ? "list_path_host panel: FAILED (%d)\n" : "list_path_host panel: OK\n", g_fails);
     return g_fails ? 1 : 0;
 }

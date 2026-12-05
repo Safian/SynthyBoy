@@ -48,9 +48,11 @@
 #include "renderer.h"
 #include "touch_input.h"
 #include "../safe_file.h"
+#include "../list_container.h"
 #include "../list_end.h"
 #include "../write_files.h"
 #include "../startup_timing.h"
+#include "list_surface.h"
 #include "ui_stack.h"
 #include "vblank_pacer.h"
 #include "view.h"
@@ -366,6 +368,7 @@ public:
                 wait = guardRetry_.limit (wait, guardWatch_, guardWatchEpoch_);   // woken on the vblank timer ONLY while a guard is pending (counted); at rest the wait is the step's own
             if ((touchIn_ != nullptr || mouse_) && current_ >= 0 && isUiPage (current_) && activeSlot_ >= 0)
                 wait = std::min (wait, kTouchPollMs);   // the overlay pages are on screen: look at the touch screen often
+            wait = surface_->limitWait (wait);
             tickMaxMs_ = std::max (tickMaxMs_, std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now() - tickStartedAt_).count());
             return wait;
         }
@@ -420,7 +423,7 @@ private:
             }
         }
         readTouch (nowMs);   // read now, delivered after the page check below (a touch is judged by the check of its own step)
-        serviceListEnd();
+        surface_->service (*this, nowMs);
         // a GPU picture is on the plane: the next scene goes FIRST, before any call that can wait for the display's locks (the page detection below reads the CRTC, which waits while the helper's
         // plane update holds them for a vblank): the scenes then come at the rhythm of the pace grid, whatever the rest of the step takes
         double early = 0.0;
@@ -592,17 +595,8 @@ private:
             wasWhole_ = whole;
             // which instance's page it is: the view's own markers are on screen, and the instance picture says whose page it is
             int view = d.view, slot = -1;
-            // An open list is a panel of the page itself (skin `nativeListPanel`): it covers the left marker and the instance picture of the page it is open on, the right marker stays. While a list is up
-            // the page on screen is the one whose right marker is read; any other picture means the tab changed (or the page left the screen): the list ends below. The panel stays on screen for a few
-            // frames after the list ended (the host takes the gate 0 first): the page is covered then as well (listCovering_), its stack is not closed.
-            listUp_ = false;
-            if (current_ >= 0 && activeSlot_ >= 0)
-            {
-                std::lock_guard<std::mutex> g (mu_);
-                if (const mpckit::IInstance* v = slots_.at (activeSlot_))
-                    listUp_ = v->nativeChoiceListOpen() || v->nativeScreenListOpen();
-            }
-            const bool covered = view < 0 && (listUp_ || listCovering_) && d.readable && current_ >= 0 && activeSlot_ >= 0 && d.rightView == current_;
+            // An open list may cover the page (the list container "panel", list_surface_panel.h): the page on screen is then read by its right marker; the list container "popup" never covers.
+            const bool covered = surface_->beginCheck (*this, d, view);
             if (covered)
                 view = current_;
             std::string why;
@@ -621,7 +615,7 @@ private:
                         blankGraceUntilMs_[s] = nowMs + kBlankGraceMs;
                     uiOpenSeen_[s] = open;
                 }
-                const int assumed = activeSlot();
+                const int assumed = surface_->assumedSlot (*this, view);
                 if (covered)
                 {
                     if (slots_.at (activeSlot_))
@@ -650,18 +644,12 @@ private:
                 }
             }
         seenSlot_ = d.slot;
-        // The list ends when the page under it is gone: the tab changed (another right marker), the page left the screen, or another page is whole on screen. The display thread ends a choice list and
-        // reports the gate 0 (the panel goes), the page's own list is closed by serviceListEnd; a covered page stays as it is.
-        if (listUp_ && d.readable && (rotationKnown() || ! rotationAmbiguous_) && ! covered && ! (d.view >= 0 && d.view == current_ && (d.slot == activeSlot_ || d.slot == kSlotUnknown)))
-        {
-            listend::request();
-            ++listTabCloses_;
-        }
-        listCovering_ = covered;
+        // The list container decides what the open list means for the page: the panel ends a list whose page is gone and keeps the stack of a covered page, the popup follows the page a host popup hides.
+        const bool holdStack = surface_->afterCheck (*this, d, view, slot, covered, nowMs);
         if (view < 0)
             tellMarkersLost();
-        if (covered)
-            closeUiExcept (activeSlot_);   // the stack of the page the list is open on stays (a targets page of the Play page, ...)
+        if (holdStack)
+            closeUiExcept (surface_->stackSlot (*this));   // the stack of the page the list is open on stays (a targets page of the Play page, ...)
         else
             closeUiWhenLeft (d, rotationKnown() || ! rotationAmbiguous_);
         if (slot < 0)
@@ -670,7 +658,8 @@ private:
         {
             if (current_ >= 0 && view < 0)
                 ++viewHides_;   // the page went off the screen (a blink when the panel comes or goes)
-            hideCurrentView();   // the view that was on screen is not any more: its pop-up lists close, its gesture ends
+            if (! surface_->keepsView (*this, view, holdStack))
+                hideCurrentView();   // the view that was on screen is not any more: its pop-up lists close, its gesture ends (the host popup over a view keeps it)
             if (view >= 0 && view != current_)
             {
                 keys_[view].forget();   // another tab or sub-tab: the host's picture under us is another one, the reference is taken again
@@ -684,10 +673,9 @@ private:
             needFrame_ = true;
             statusDue_ = true;   // the status file names the view: right away, not at the next second
         }
-        if (listWasUp_ && ! listUp_)
+        if (surface_->endedEdge())
             needFrame_ = true;   // the list ended: our plane comes back
-        listWasUp_ = listUp_;
-            {
+        {
                 // A view with a background in the host's skin stays OPAQUE (it draws everything, ground included) until the sentinel of that background is read on the host's framebuffer; a page change,
                 // a hidden page or a sentinel that is gone puts it back (host_background.h). The view takes the flag at its next update (updateView).
                 hostBgCapable_ = current_ >= 0 && backgrounds_[current_].rect.w > 0;
@@ -722,7 +710,7 @@ private:
                 hideGpu (nowMs);
                 setState ("hidden: " + why);
             }
-            else if (listUp_ || listCovering_)
+            else if (surface_->coversPage())
             {
                 presenter_.hide();   // the host draws the list panel over the page: our plane would cover it
                 hideGpu (nowMs);
@@ -737,9 +725,9 @@ private:
         updateKey (nowMs);
         if (nativeTabSource_ >= 0)
             return kTouchPollMs;
-        if (current_ >= 0 && (listUp_ || listCovering_))
+        if (current_ >= 0 && surface_->coversPage())
         {
-            serviceOwnedList (nowMs);   // a list the page owns keeps running: its rows are the host's, our page is not drawn
+            surface_->serviceCovered (*this, nowMs);   // a list the page owns keeps running: its rows are the host's, our page is not drawn
             return kTouchPollMs;
         }
         if (current_ >= 0)
@@ -748,6 +736,8 @@ private:
                 return early;
             return drawCurrent (nowMs);
         }
+        if (surface_->serviceAbsent (*this, nowMs))
+            return kTouchPollMs;
         return timing_.detectEveryMs;
     }
 
@@ -758,7 +748,7 @@ private:
         int bl = 0;
         const bool haveBl = backlight_.read (nowMs, bl);
         blNow_ = haveBl ? bl : -1;
-        const bool awake = d.view >= 0 || (d.rightView >= 0 && d.rightView == current_ && (listUp_ || listCovering_));   // an open list's panel covers the left marker only
+        const bool awake = d.view >= 0 || (d.rightView >= 0 && d.rightView == current_ && surface_->coversPage());   // an open list's panel covers the left marker only
         const bool havePage = current_ >= 0 && activeSlot_ >= 0 && rotationKnown() && d.readable;
         const bool panel = keyEdge_ < PanelKey::kNoKey;
         const bool look = ! awake && havePage && detector_->dimLook (current_, rotation_, standby::kDimFactor, panel);
@@ -1073,33 +1063,8 @@ private:
             if (mpckit::IInstance* v = slots_.at (screenSlot_))
                 v->nativeScreenShown (-1);
     }
-    /** The list the page on screen owns ends (a leaf row, a tap beside the drawer, the tab changed): the view closes it and the instance forgets the opener. The controller's lock is held. */
-    void closeOwnedListLocked()
-    {
-        if (current_ < 0 || activeSlot_ < 0)
-            return;
-        if (mpckit::IInstance* v = slots_.at (activeSlot_))
-        {
-            v->clearNativeScreenListRequested();
-            if (viewSlot_[current_] == activeSlot_ && viewGeneration_[current_] == slots_.generation (activeSlot_))
-                views_[static_cast<size_t> (current_)]->closeOwnedList (ui_[activeSlot_], *v);
-        }
-        needFrame_ = true;
-    }
-
-    /** An open list keeps its page running while our plane is off (the rows are the host's, the page is not drawn): one update of the view, then the opener flag of the instance is taken. */
-    void serviceOwnedList (double nowMs)
-    {
-        bool changed = false;
-        if (! updateView (nowMs, changed))
-            return;
-        std::lock_guard<std::mutex> g (mu_);
-        if (mpckit::IInstance* v = slots_.at (activeSlot_))
-            v->clearNativeScreenListRequested();
-    }
-
     /** The touch screen is read for the overlay pages only while a view of the Play page is on screen (by what the last page check said). */
-    bool touchEligible() const noexcept { return ! nativeParameterModal_ && ! listUp_ && ! listCovering_ && current_ >= 0 && isUiPage (current_) && activeSlot_ >= 0 && presenter_.opened(); }
+    bool touchEligible() const noexcept { return ! nativeParameterModal_ && ! surface_->coversPage() && current_ >= 0 && isUiPage (current_) && activeSlot_ >= 0 && presenter_.opened(); }
 
     const char* nativeEditorStatus() const noexcept
     {
@@ -1238,15 +1203,6 @@ private:
         }
         else
             touchIn_->poll ([this, nowMs] (const TouchEvent& ev) { if (! nativeTabTouch (ev, nowMs)) noteHostTouch (ev); });
-    }
-
-    /** The open list ends ("List Close" written by the host, a leaf row of a list the page owns, the tab changed: list_end.h): the page's own list is closed here, the display thread ends a choice list. */
-    void serviceListEnd()
-    {
-        if (! listend::take (listEndSeen_))
-            return;
-        std::lock_guard<std::mutex> g (mu_);
-        closeOwnedListLocked();
     }
 
     /** Second part, after the page check of this step (current_ is what the check found, the one source of the touch and of the picture): the kept events go to the view on screen, or are the host's. A running
@@ -1914,7 +1870,7 @@ private:
             std::lock_guard<std::mutex> g (mu_);
             const UiStack& u = activeSlot_ >= 0 ? ui_[activeSlot_] : ui_[0];
             o << "ui_state: " << (activeSlot_ < 0 || u.isMain() ? "main" : (u.level() == UiStack::Level::full ? "full" : "detail")) << "\nui_depth: " << (activeSlot_ < 0 ? 0 : u.depth())
-              << "\nui_auto_closes: " << uiAutoCloses_ << "\ngpu_clock_boost: " << (clock_.boosted() ? "yes" : "no") << "\ngpu_rate_stride: " << rateStride_ << "\ngpu_rate_source: " << rateSource_ << "\nui_look: " << look_ << "\nui_detail: " << ui::theme::D().name << "\nui_detail_source: " << detailSource_ << "\nui_detail_helper_render_ms: " << detailMeanMs_ << "\nqlink_panel: " << (keyEdge_ < PanelKey::kNoKey ? "yes" : "no") << "\nqlink_panel_changes: " << qlinkPanelChanges_ << "\nkey_active: " << (keyEdge_ < PanelKey::kNoKey ? "yes" : "no") << "\nkey_pixels: " << (PanelKey::kNoKey - keyEdge_) << "\nkey_reference_taken: " << keyReferences_ << "\nkey_reference_retakes: " << keyRetakes_ << "\nqlink_status_option: " << qlinkSettingText (qlinkOpt_.value()) << "\nkey_enabled: " << (qlinkOpt_.keyOn() ? "yes" : "no") << "\nqlink_status_option_reads: " << qlinkOpt_.reads() << " (of " << qlinkOpt_.polls() << " checks)\nkey_holds: " << keyHolds_ << "\nkey_blind_ticks: " << keyBlindTicks_ << "\nkey_cost_ms: " << (keyMeasures_ > 0 ? keyCostSum_ / static_cast<double> (keyMeasures_) : 0.0) << " (max " << keyCostMax_ << ")\nview_hides: " << viewHides_ << "\ntouch_input: " << (touchIn_ != nullptr ? "yes" : "no") << "\ntouch_events: " << touchEvents_ << "\ntouch_taken: " << touchTaken_ << "\nlist_tab_closes: " << listTabCloses_ << "\nwheel_events: " << wheelEvents_ << "\nwheel_taken: " << wheelTaken_ << "\nmouse_input: " << (mouse_ ? "yes" : "no") << "\n" << (mouse_ ? mouse_->describe() : std::string()) << (touchIn_ != nullptr ? touchIn_->describe() : std::string());
+              << "\nui_auto_closes: " << uiAutoCloses_ << "\ngpu_clock_boost: " << (clock_.boosted() ? "yes" : "no") << "\ngpu_rate_stride: " << rateStride_ << "\ngpu_rate_source: " << rateSource_ << "\nui_look: " << look_ << "\nui_detail: " << ui::theme::D().name << "\nui_detail_source: " << detailSource_ << "\nui_detail_helper_render_ms: " << detailMeanMs_ << "\nqlink_panel: " << (keyEdge_ < PanelKey::kNoKey ? "yes" : "no") << "\nqlink_panel_changes: " << qlinkPanelChanges_ << "\nkey_active: " << (keyEdge_ < PanelKey::kNoKey ? "yes" : "no") << "\nkey_pixels: " << (PanelKey::kNoKey - keyEdge_) << "\nkey_reference_taken: " << keyReferences_ << "\nkey_reference_retakes: " << keyRetakes_ << "\nqlink_status_option: " << qlinkSettingText (qlinkOpt_.value()) << "\nkey_enabled: " << (qlinkOpt_.keyOn() ? "yes" : "no") << "\nqlink_status_option_reads: " << qlinkOpt_.reads() << " (of " << qlinkOpt_.polls() << " checks)\nkey_holds: " << keyHolds_ << "\nkey_blind_ticks: " << keyBlindTicks_ << "\nkey_cost_ms: " << (keyMeasures_ > 0 ? keyCostSum_ / static_cast<double> (keyMeasures_) : 0.0) << " (max " << keyCostMax_ << ")\nview_hides: " << viewHides_ << "\ntouch_input: " << (touchIn_ != nullptr ? "yes" : "no") << "\ntouch_events: " << touchEvents_ << "\ntouch_taken: " << touchTaken_ << "" << [&] { std::ostringstream s; surface_->status (s); return s.str(); }() << "\nwheel_events: " << wheelEvents_ << "\nwheel_taken: " << wheelTaken_ << "\nmouse_input: " << (mouse_ ? "yes" : "no") << "\n" << (mouse_ ? mouse_->describe() : std::string()) << (touchIn_ != nullptr ? touchIn_->describe() : std::string());
         }
         o << "frames_last_second: " << (final_ ? 0u : framesLast_) << "\n";
         o << "frames_total: " << framesTotal() << "\n";
@@ -2054,12 +2010,10 @@ private:
     MarkerSpec backgrounds_[Detection::kMaxViews] {};
     Rect regions_[Detection::kMaxViews];
     ITouchInput* touchIn_ = nullptr;
-    // ---- the list panel (skin `nativeListPanel`, list_end.h): while a list is open the host draws its panel over the page, our plane is off and the touches are the host's
-    bool listUp_ = false;                     // the instance of the page on screen reports an open list (a choice list or a list the page owns), read at the start of every check
-    bool listWasUp_ = false;                  // the last check's listUp_ (the edge brings our plane back)
-    bool listCovering_ = false;               // the last check read the page by its right marker only (the panel covers the left one): kept while the panel is still on screen after the list ended
-    unsigned long long listEndSeen_ = 0;      // listend::count() already handled
-    unsigned listTabCloses_ = 0;              // lists ended because the page under them changed or left
+    // ---- the list container (shell-mpc/list_container.h): what an open list means for the page and how it ends (list_surface.h); chosen once, from the token `list.container`
+    std::unique_ptr<ListSurface> surface_ = makeListSurface (listcontainer::kind());
+    friend class PanelSurface;
+    friend class PopupSurface;
     std::unique_ptr<MouseRouter> mouse_;
     bool autoReduced_ = false, wasWhole_ = false;
     static constexpr double kKeySettleMs = 600.0, kKeyFreshMs = 250.0, kKeyQuietMs = 800.0, kKeyStaleMs = 300.0, kKeyStableMs = 250.0;   // the page must be whole and still this long before the reference is taken, the look at it this fresh, no knob write this lately
@@ -2144,5 +2098,19 @@ private:
     double nextWaitMs_ = 33.3, workPeakMs_ = 0.0, renderMs_ = 0.0, rotateMs_ = 0.0, setPlaneMs_ = 0.0;
     unsigned long fullThisSecond_ = 0, recomputesAtSecond_ = 0;
 };
+
+}} // namespace synthyboy_mpc::overlay
+
+#include "list_surface_panel.h"
+#include "list_surface_popup.h"
+
+namespace synthyboy_mpc { namespace overlay {
+
+inline std::unique_ptr<ListSurface> makeListSurface (listcontainer::Kind kind)
+{
+    if (kind == listcontainer::Kind::popup)
+        return std::make_unique<PopupSurface>();
+    return std::make_unique<PanelSurface>();
+}
 
 }} // namespace synthyboy_mpc::overlay

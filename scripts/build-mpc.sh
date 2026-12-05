@@ -7,7 +7,7 @@
 # The plugin is ALWAYS built with the overlay (on ARM with the GPU helper next to it): the overlay-only skin has no host widgets, the native pages are the base
 # and the helper only adds the live curves. There is no switch to turn it off.
 #
-# Usage: scripts/build-mpc.sh [--arch arm32|arm64|all] [--out DIR] [--jobs N] [--build-dir DIR] [--skins DIR] [--cmake-arg ARG]... [--bench] [--release] [--skin-only] [--no-validate] [--xpl-presets xl|k61|both|off] [--dump-tool FILE] [--dump-plugin FILE] [--chunks DIR]
+# Usage: scripts/build-mpc.sh [--arch arm32|arm64|all] [--out DIR] [--jobs N] [--build-dir DIR] [--skins DIR] [--list-container panel|popup] [--cmake-arg ARG]... [--bench] [--release] [--skin-only] [--no-validate] [--xpl-presets xl|k61|both|off] [--dump-tool FILE] [--dump-plugin FILE] [--chunks DIR]
 #
 #   --arch A         arm32 (VST/synthyboy-arm32.so, "file32"), arm64 (VST/synthyboy-arm64.so, "file64") or all (default: both)
 #   --out DIR        where the finished plugin folder is assembled (default: per-checkout temporary MPC package)
@@ -15,6 +15,9 @@
 #   --build-dir DIR  root of the CMake trees on the host; one sub directory per architecture (default: per-checkout temporary MPC tree)
 #   --skins DIR      copy this directory verbatim into Plugin Skins/ in the output folder (default: skin/ of the repository: the skin is edited
 #                    directly there, nothing is generated)
+#   --list-container C  panel or popup: the list container of THIS package only (default: the token list.container of components/sizes.json, committed: panel). The skin is generated
+#                    from components/ into a copy under the package's scratch folder (the repository's skin/ is never touched) and Content/sizes.json carries the same token;
+#                    the validator checks the pair. Through build-k61.sh / build-xl.sh: `-- --list-container popup`. Not combinable with --skins.
 #   --cmake-arg ARG  an extra argument of the CMake configure step of the plugin module, e.g. --cmake-arg -DSYNTHYBOY_MPC_SPECTRUM=ON (repeatable; no
 #                    spaces inside an argument). A CMake tree keeps the options of earlier runs in its cache: when one tree is used for several variants
 #                    (--build-dir), pass every option of the variant each time. Not applied to the --bench trees.
@@ -51,6 +54,7 @@ out_dir="$scratch/package"
 build_dir="$scratch/tree"
 jobs=2
 skins_dir=""
+list_container=""
 skin_only=0
 with_bench=0
 release=0
@@ -71,7 +75,7 @@ usage() { sed -n '/^# Usage/,/^$/p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; 
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --arch|--out|--jobs|--build-dir|--skins|--cmake-arg|--xpl-presets|--dump-tool|--dump-plugin|--chunks)
+        --arch|--out|--jobs|--build-dir|--skins|--list-container|--cmake-arg|--xpl-presets|--dump-tool|--dump-plugin|--chunks)
             [[ $# -ge 2 ]] || { echo "$me: $1 needs a value" >&2; exit 2; }
             case "$1" in
                 --arch) arch="$2" ;;
@@ -79,6 +83,7 @@ while [[ $# -gt 0 ]]; do
                 --jobs) jobs="$2" ;;
                 --build-dir) build_dir="$2" ;;
                 --skins) skins_dir="$2" ;;
+                --list-container) list_container="$2" ;;
                 --xpl-presets) xpl_presets="$2" ;;
                 --dump-tool) dump_tool="$2" ;;
                 --dump-plugin) dump_plugin="$2" ;;
@@ -126,6 +131,22 @@ case "$xpl_presets" in
     *) echo "$me: --xpl-presets must be xl, k61, both or off (got: $xpl_presets)" >&2; exit 2 ;;
 esac
 if [[ -n "$skins_dir" && ! -d "$skins_dir" ]]; then echo "$me: --skins: not a directory: $skins_dir" >&2; exit 2; fi
+# the list container of THIS package (panel | popup): the skin is generated from components/ into the package's own folder (never into the repository) and Content/sizes.json carries the same token
+skin_source="${skins_dir:-$repo_root/skin}"
+list_container_checks=()
+if [[ -n "$list_container" ]]; then
+    case "$list_container" in
+        panel|popup) ;;
+        *) echo "$me: --list-container must be panel or popup (got: $list_container)" >&2; exit 2 ;;
+    esac
+    [[ -z "$skins_dir" ]] || { echo "$me: --list-container generates the skin; it cannot be combined with --skins" >&2; exit 2; }
+    skin_source="$scratch/skin-$list_container"
+    rm -rf "$skin_source"
+    mkdir -p "$scratch"
+    cp -R "$repo_root/skin" "$skin_source"
+    python3 "$repo_root/scripts/sync-skin-from-components.py" --skin-dir "$skin_source" --list-container "$list_container" > /dev/null || { echo "$me: the $list_container skin could not be generated" >&2; exit 1; }
+    list_container_checks=(--list-container "$list_container")
+fi
 [[ "$jobs" =~ ^[0-9]+$ && "$jobs" -ge 1 ]] || { echo "$me: --jobs needs a positive number" >&2; exit 2; }
 
 if [[ -z "${MPC_SDK:-}" ]]; then
@@ -291,7 +312,7 @@ container_name() { echo "synthyboy-mpc-build-$$-$1"; }
 if [[ "$skin_only" != 1 ]]; then
     started=()
     for a in "${archs[@]}"; do container_names+=("$(container_name "$a")"); done
-    gate_start skin_schema python3 "$repo_root/scripts/validate_synthyboy_skin.py" --schema-only "${skins_dir:-$repo_root/skin}"; started+=(skin_schema)
+    gate_start skin_schema python3 "$repo_root/scripts/validate_synthyboy_skin.py" --schema-only ${list_container_checks[@]+"${list_container_checks[@]}"} "$skin_source"; started+=(skin_schema)
     if [[ "$xpl_presets" != "off" ]]; then gate_start xpl step_xpl; started+=(xpl); fi
     for a in "${archs[@]}"; do gate_start "build_$a" docker_build "$a"; started+=("build_$a"); done
     gate_wait "${started[@]}"
@@ -349,7 +370,7 @@ if [[ "$skin_only" != 1 ]]; then
     # Copy theme token tables (read by the plugin at startup; single source of truth)
     # shellcheck source=scripts/stage-theme-content.sh
     . "$repo_root/scripts/stage-theme-content.sh"
-    stage_mpc_theme_content "$repo_root" "$plugin_folder"
+    stage_mpc_theme_content "$repo_root" "$plugin_folder" "$list_container"
 fi
 
 # The .xpl presets of the Akai host's Sounds browser (<out>/Safian - VST - SynthyBoy/Presets/): the set generated in step 0 from content/presets (written with the XL's plugin
@@ -372,7 +393,7 @@ fi
 
 # Plugin Skins/: the committed skin (skin/ in the repository, hand-maintained, never generated) or the directory given with --skins
 rm -rf "$plugin_folder/Plugin Skins"
-cp -R "${skins_dir:-$repo_root/skin}" "$plugin_folder/Plugin Skins"
+cp -R "$skin_source" "$plugin_folder/Plugin Skins"
 
 # plugin.json and version.xml: the committed files (mpc-package/) are copied; plugin.json gets its version and build from version.xml and keeps file32 / file64 only for the binaries that exist
 # (a --skin-only folder without any binary keeps both). Nothing is generated.
@@ -409,7 +430,7 @@ if [[ "$skin_only" == 1 ]]; then
     skin_checks+=(--skin-only)
 fi
 # the skin validation and the SDK validator (step 3) only read the finished folder: they run side by side
-gate_start skin_final python3 "$repo_root/scripts/validate_synthyboy_skin.py" ${skin_checks[@]+"${skin_checks[@]}"} "$plugin_folder"
+gate_start skin_final python3 "$repo_root/scripts/validate_synthyboy_skin.py" ${skin_checks[@]+"${skin_checks[@]}"} ${list_container_checks[@]+"${list_container_checks[@]}"} "$plugin_folder"
 
 # ---- 3. the SDK's own validator on the finished folder ----------------------------------------------------------------------------------------------
 # Its schema lists both file32 and file64 as required, while the SDK documentation says a 32-bit MPC uses only file32 and a 64-bit one
