@@ -11,7 +11,7 @@
 // A key is ALIVE if the sound changes with it (renders are deterministic: bit identical audio for every value = DEAD). Keys flagged modulatable are swept again through a routed source
 // (macro 1 through the modulation matrix). Per value: finite, peak bounded, no click, the value outside the range renders as the edge, the default renders the same twice.
 // Output: one JSON line per key (keys.jsonl) in --out.
-// Exit code 0; the verdict of the run is made by the script.
+// Exit code: 0 when no key is DEAD, 1 when a key that is not exempt (exemptionReason in contexts.cpp) is DEAD (the keys are listed on stderr), 3 when no rig starts.
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -46,14 +46,14 @@ struct Options
 /** Instances 2 .. N of a family (osc2/3, lfo2..10, rlfo2..4, env3..6, mod02..64, fxi02..16) are the same code as instance 1: they run at the quick density unless --all-instances. */
 bool followerInstance (const std::string& k)
 {
-    static const std::regex rx ("^(osc[23]\\.|lfo([2-9]|10)\\.|rlfo[2-4]\\.|env[3-6]\\.|mod(0[2-9]|[1-6][0-9])\\.|fxi(0[2-9]|1[0-6])\\.)");
+    static const std::regex rx ("^(osc[234]\\.|lfo([2-9]|10)\\.|rlfo[2-4]\\.|env[3-6]\\.|mod(0[2-9]|[1-6][0-9])\\.|fxi(0[2-9]|1[0-6])\\.)");
     return std::regex_search (k, rx);
 }
 
 /** The last instance of each family: the one --quick keeps next to instance 1. */
 bool lastInstance (const std::string& k)
 {
-    static const std::regex rx ("^(osc3\\.|lfo10\\.|rlfo4\\.|env6\\.|mod64\\.|fxi16\\.)");
+    static const std::regex rx ("^(osc4\\.|lfo10\\.|rlfo4\\.|env6\\.|mod64\\.|fxi16\\.)");
     return std::regex_search (k, rx);
 }
 
@@ -775,6 +775,7 @@ int main (int argc, char** argv)
     std::ofstream out (file);
     const auto t0 = std::chrono::steady_clock::now();
     size_t done = 0;
+    std::vector<std::string> dead;
     for (size_t n = 0; n < selected.size(); ++n)
     {
         if (o.claims.empty())
@@ -794,11 +795,15 @@ int main (int argc, char** argv)
             return 3;
         const KeyResult r = auditKey (rig, index, o);
         out << toJson (paramTable()[index], r, o) << "\n";
+        if (r.verdict == "DEAD")
+            dead.push_back (paramTable()[index].key);
         out.flush();
         ++done;
         if (o.verbose || done % 50 == 0)
             std::fprintf (stderr, "[%d/%d] %zu/%zu %s %s (%s) %.1fs\n", o.shard, o.shards, done, selected.size() / static_cast<size_t> (o.shards), paramTable()[index].key, r.verdict.c_str(), r.context.c_str(), r.seconds);
     }
     std::fprintf (stderr, "shard %d/%d: %zu keys in %.1f s -> %s\n", o.shard, o.shards, done, std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count(), file.c_str());
-    return 0;
+    for (const auto& key : dead)
+        std::fprintf (stderr, "DEAD: %s\n", key.c_str());
+    return dead.empty() ? 0 : 1;
 }

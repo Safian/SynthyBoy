@@ -14,8 +14,9 @@
 # Prints one summary line per install; exit 1 with the reason when a step fails (the lock is freed, the device is left as it is).
 set -u
 REPO=$(cd "$(dirname "$0")/.." && pwd)
-LOCK=/Users/szabi/Documents/Projects/Safian/.hw-local/mpc-tools/DEVICE-LOCK
-D=root@192.168.0.30; SSHO="-o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=8"
+LOCK=${MPC_TOOLS:-$REPO/../.hw-local/mpc-tools}/DEVICE-LOCK
+D=$(bash "$REPO/scripts/device-env.sh" MPC_K61_HOST) || exit 2
+SSHO="-o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=8"
 SCREEN="python3 $REPO/.agents/skills/mpc-open-screen/mpc-screen.py"
 LAT="python3 $REPO/.agents/skills/mpc-tab-latency/mpc-switch-latency.py"
 rounds=2; passes=1; pages=1,2; out=; pairs=()

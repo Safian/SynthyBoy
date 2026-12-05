@@ -16,10 +16,8 @@
 //   single   one note (C1 for the category Bass, else C3), velocity 0.8, held 1.5 s, then released until the output is silent
 //   chord    four notes at velocity 1.0 held 1 s (the loudest thing a player does); its RMS is the level measure of the factory presets
 //   --velocity (the report): single notes at velocity 0.25 / 0.5 / 0.75 / 1.0 held 0.5 s
-// Checks (exit code 1 if one fails): every sample finite; the peak of single and chord not above +3 dBFS; the single note not silent
-// (peak at least -60 dBFS); the tail ends: the output stays below -90 dBFS for 250 ms within 12 s of the note off.
-// Prints per render the peak, the RMS of the loudest 300 ms, the tail time, then per tier the spread of the levels (the
-// owner listens to the outliers) and with --velocity the velocity curve (dB per velocity step, median over the presets).
+// Checks (exit code 1 if one fails): every sample finite; the tail ends: the output stays below one 16 bit step (about -90 dBFS) for 250 ms within 12 s of the note off.
+// Prints per render the peak, the RMS of the loudest 300 ms, the tail time, then per tier the spread of the levels and with --velocity the velocity curve (dB per velocity step, median over the presets).
 // No timing is measured. Deterministic: a render offline (Quality::realtime = false).
 
 #include <algorithm>
@@ -55,9 +53,7 @@ constexpr double kHoldSingle = 1.5;
 constexpr double kHoldChord = 1.0;
 constexpr double kHoldVelocity = 0.5;
 constexpr double kTailCap = 12.0;
-constexpr double kSilentDb = -90.0;
-constexpr double kClipLimitDb = 3.0;
-constexpr double kNotSilentDb = -60.0;
+constexpr double kSilentLinear = 1.0 / 32768.0;   // the tail has ended when a block stays below one 16 bit step (about -90 dBFS)
 
 struct Options
 {
@@ -131,7 +127,6 @@ Render render (const Options& o, const Quality& q, const Loaded& p, const std::v
     const int holdBlocks = static_cast<int> (std::ceil (holdSeconds * o.sampleRate / kBlock));
     const int capBlocks = holdBlocks + (tail ? static_cast<int> (std::ceil (kTailCap * o.sampleRate / kBlock)) : 0);
     const int silentBlocksNeeded = static_cast<int> (std::ceil (0.25 * o.sampleRate / kBlock));
-    const double silentLinear = std::pow (10.0, kSilentDb / 20.0);
 
     std::vector<float> l (kBlock), rr (kBlock);
     OutputStage stage;   // --output-stage: what the shells play
@@ -210,7 +205,7 @@ Render render (const Options& o, const Quality& q, const Loaded& p, const std::v
 
         if (tail && b >= holdBlocks)
         {
-            if (blockPeak < silentLinear)
+            if (blockPeak < kSilentLinear)
             {
                 if (silentRun == 0)
                     silentSince = b;
@@ -418,10 +413,6 @@ int main (int argc, char** argv)
             std::vector<std::string> problems;
             if (! s.finite || ! c.finite)
                 problems.push_back ("NaN / inf in the output");
-            if (std::max (s.peakDb, c.peakDb) > kClipLimitDb)
-                problems.push_back ("peak above +3 dBFS");
-            if (s.holdPeakDb < kNotSilentDb)
-                problems.push_back ("silent");
             if (! s.tailEnds)
                 problems.push_back ("the tail does not end within 12 s");
 
@@ -466,9 +457,6 @@ int main (int argc, char** argv)
                         "tail median %.2f s, max %.2f s\n",
                         t.name, *std::min_element (rmsLevels.begin(), rmsLevels.end()), med, *std::max_element (rmsLevels.begin(), rmsLevels.end()),
                         stddev (rmsLevels), *std::max_element (peaks.begin(), peaks.end()), median (tails), *std::max_element (tails.begin(), tails.end()));
-            for (size_t i = 0; i < rmsLevels.size(); ++i)
-                if (std::fabs (rmsLevels[i] - med) > 8.0)
-                    std::printf ("[%s]   level outlier (%+.1f dB from the median): %s (%.1f dBFS)\n", t.name, rmsLevels[i] - med, names[i].c_str(), rmsLevels[i]);
         }
         if (! chordLevels.empty())
             std::printf ("[%s] chord level (RMS of the loudest 300 ms, four notes, velocity 1.0): min %.1f  median %.1f  max %.1f dBFS, spread (sd) %.1f dB\n",

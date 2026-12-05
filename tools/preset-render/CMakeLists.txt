@@ -32,7 +32,7 @@ add_test(NAME synthyboy_preset_sanity
          COMMAND synthyboy_preset_render --engine own --tier medium --presets "${PROJECT_SOURCE_DIR}/content/presets" --content-dir "${SYNTHYBOY_CONTENT_STORE}" --summary-only)
 set_tests_properties(synthyboy_preset_sanity PROPERTIES LABELS slow TIMEOUT 1500)
 
-# The velocity spread gate (owner target; measured m-090): the post stage peak of velocity 127 minus velocity 64 of every factory preset is at most 14 dB, and no chord peaks above -0.55 dBFS, on both device profiles.
+# The velocity spread gate (measured m-090): the post stage peak of velocity 127 minus velocity 64 of every factory preset is at most 14 dB, and no chord peaks above -0.55 dBFS, on both device profiles.
 find_package(Python3 COMPONENTS Interpreter QUIET)
 if(Python3_Interpreter_FOUND)
     add_test(NAME synthyboy_preset_velocity_spread

@@ -1051,7 +1051,7 @@ struct DiodeCase
 // the two shipped Diode presets (Diode Saturated Bass, Diode Bite Lead)
 const DiodeCase kDiodePresets[2] = { { "Diode Saturated Bass (420 Hz, res 20, drive 20)", 420.0f, 0.20f, 20.0f }, { "Diode Bite Lead (3100 Hz, res 45, drive 20)", 3100.0f, 0.45f, 20.0f } };
 
-/** The magnitude of the response of `ir` on a 20 Hz grid from 50 Hz to 0.45 sr, in dB re the DC sum (the measure of test_own_diode_probe). */
+/** The magnitude of the response of `ir` on a 20 Hz grid from 50 Hz to 0.45 sr, in dB re the DC sum. */
 std::vector<double> responseDb (const std::vector<float>& ir, double sr)
 {
     std::vector<double> db;

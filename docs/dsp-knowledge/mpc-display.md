@@ -81,27 +81,6 @@
     - Gen 2: 0 frame ops, 0 marker ops, 0 member Q marks; compile-time static assertions confirm `QVisualPolicy::kHasQFrame == false` and `Pen::qMarkerRect().empty() == true`; knob turn delta routing functional.
   - Preprocessor output confirms the elimination of `rrect` and `textCentered("Q")` in `Pen::qFocus` and `QGroup::draw` in Gen 2 mode.
 
-## Decisions
-
-- g117: full takeover, one plane, one writer: the shim merges the helper's finished buffer
-  into the next host frame commit; if the host does not present within 20 ms the helper
-  presents itself. Host TEST_ONLY commits are never merged.
-
-## Historical Key 61 in-host drawing experiment
-
-The six commits on `origin/work/inhost-draw` (base `a9251b1b`, tip `3b6f8772`) tested compositing into the host's primary framebuffer. The release uses stock native skin widgets and a separate overlay plane for custom drawings. The experiment finished with the following disposition.
-
-| Commit | Experiment | Release path |
-| --- | --- | --- |
-| `f5b13a93` | Optional host hook, primary-framebuffer copies, a picture ring, and an idle front-buffer writer | The GPU helper presents finished buffers to a separate plane and the CPU presenter has its own back buffer. The Q-Link panel key clips the overlay, and the detector withdraws it for host drawers and other pages. `qlink_panel_host`, `panel_key_host`, `controller_host` and `gpu_backend_host` exercise those paths. |
-| `3bef82c9` | Preserved the original binary when the experiment was disabled | The experiment's build switch is absent from the release path. The branch's byte-identity check applies to its own build. |
-| `7e2c55df` | Documented the alternate backend and its firmware dependencies | Historical implementation notes remain on the branch. |
-| `5dd66a65` | Discovered the host's framebuffer property and counted entries into the hook | The release discovers the output for its own plane and keeps the host framebuffer as an input to detection. Hook counters and private commit-request parsing apply to the alternate backend. |
-| `8f811c18` | Timed then interrupted long copies, filled the primary when a picture was late, erased idle pixels on hide and paced front writes | The release waits for the rendered buffer, paces plane updates and withdraws the plane on page exit. A skin sentinel verifies host artwork, with an opaque fallback when the sentinel is absent. Standby and popup handling remain in `standby_host` and `qlink_panel_host`. |
-| `3b6f8772` | Finished every copy before committing, added a 12 ms fault threshold and selected a copy kernel | `Presenter::present` changes buffers and counts a frame after the plane update succeeds. The GPU helper waits for rendering before setting its plane. `display_host`, `controller_host` and `gpu_backend_host` cover pacing, failed plane updates and recovery. Copy kernels and their budgets apply to the alternate backend. |
-
-The Key 61 run-4 status recorded 44 copies on 49 detected own-page flips, five misses, a 4.143 ms mean and 9.404 ms maximum hook time, one over-limit hook and zero fallbacks. A separate 14-second Q-Link-panel sample reported zero missing-picture and popup-overdraw episodes. The copy microbenchmark on its own write-combined dumb buffer measured 1.83 ms mean cold and 1.80 ms mean warm for packed page-row `memcpy`, versus 2.20 ms and 2.22 ms for the prefetched 64-byte NEON loop. The microbenchmark isolates row copying, while the status measures the complete hook. The archived runs establish feasibility on Key 61. Comparative performance against the current release and XL behavior remain unmeasured. Evidence is under `.hw-local/mpc-perf/inhost/` (`k61-run4-status.txt`, `k61-run4-ihwatch.txt`, `k61-ihbench.txt`). The audit keeps the release plane path and found no test that needs the retired backend.
-
 ## Measured Host Commit Characteristics (MPC XL, 2026-11-21)
 
 Data recorded during device testing on the MPC XL (`.hw-local/mpc-perf/xl-takeover-2026-11-21/`):
@@ -140,32 +119,6 @@ The source of the normal plugin/skin navigation path is `Controller::nativeTabTo
 The fresh-object 30-round-trip run on 978c1635 (`.hw-local/mpc-perf/foreground-xl-2026-11-21/main/`) observed the correct native root at every first target marker. Two returned Play foregrounds temporarily differed. Return 30 had five refreshes resembling opaque Macros; return 2 lacked parts of the oscillator/envelope graphs for 52 refreshes. Two source paths reproduce those symptoms. Sampling markers and sentinel in separate acquisitions could combine the source marker with the destination artwork and trigger the opaque source fallback. The detector now reads both from the same mapped primary frame, and an already withdrawn source stays withdrawn while its artwork changes within the existing bounded handoff. The once-per-second detail check could treat a healthy, temporarily hidden GPU as the CPU and suppress graph glow until its next check. It now uses renderer readiness. Host regressions exercise both paths; the observations contain no per-frame plugin trace identifying which source path actually ran.
 
 **XL verification on b55fb41e.** The fresh-object repeat covered 30 Play→Macros and 30 Macros→Play F1 transitions (`.hw-local/mpc-perf/verified-handoff-xl-2026-11-21/README.md`). Each first sampled target marker had the correct native asset at all 140 primary RGB points and a transparent overlay at those points. Every subsequent valid foreground matched the target whenever present. First live Macros arrived in 16.85–53.26 ms and Play in 16.45–53.20 ms after the first observed target marker. Neither discrepancy recurred across 6,508 valid observations. The host browser, drawer and cancelled F1 drag restored the expected state. There were 107 ambiguous and 55 missing refreshes; independent register reads recovered none of those gaps. Every transition had at least one unsampled refresh and the spatial comparison sampled 140 points, so continuous frame-by-frame correctness remains unverified.
-
----
-
-## Analysis: Why the 20 ms Publish/Claim Takeover Failed
-
-The initial takeover design attempted to merge GPU helper presentations into the host's atomic commits:
-1. Helper rendered a frame, wrote its FB ID to `/tmp/synthyboy-layer-block`, and waited up to 20 ms for `xl-commit-shim` to claim and merge it into a host commit.
-2. If unclaimed after 20 ms, the helper fell back to presenting via legacy `SETPLANE`.
-
-### Measured Findings on Device:
-- **Publish vs Claim**:
-  - Published frames: 226
-  - Claimed by shim hook: **4 frames (1.8%)**
-  - Self-claimed by helper (timed out after 20 ms): **222 frames (98.2%)**
-- **Coincidence with Host Flips**:
-  - Overlay changes coincident with a host flip ($|\Delta t| \le 3$ ms): **0 out of 43 changes**
-- **Overlay Lag After Host Page Flip**:
-  - Minimum: 17.5 ms (~1 frame)
-  - Median: 35.4 ms (~2 frames)
-  - $P_{90}$: 124.0 ms (~7 frames)
-  - Maximum: 212.4 ms (~12 frames)
-
-### Root Cause:
-The helper's render loop is reactive: it discovers a new page only **after** the host has completed its flip and exposed new marker pixels in framebuffer memory. Because host commits are bursty and event-driven, the host does not commit again immediately after flipping to a new static screen. The helper published to `LayerBlock` and waited 20 ms in vain, only to fall back to `SETPLANE`.
-
-**The Visual Defect**: When the user navigated to a new page, the **stale overlay picture from the previous page remained on screen over the new host page for 2 to 12 frames** before the helper's `SETPLANE` updated it.
 
 ---
 
@@ -357,19 +310,6 @@ The XL stock waveform menu showed one unlabelled row, and its numeric keypad con
 
 The standalone VST regression in `saved_disabled_root_checks.h` exercises Sub, Osc A/B/C, Noise, Filter 1/2 and a pool Delay through the actual display controller. On the old path every tested root could still write through its earlier powered Q map after reading a disabled project and before the first display tick, once the restore window expired. Project and preset loads now invalidate the Q map and any queued virtual input. The controller republishes the map after a complete update for the loaded state. The regression asserts byte-identical chunks and zero UI writes or engine reports after OFF navigation, pointer gestures, same-value echoes and all sixteen Q inputs. It also verifies one genuine edit after re-enabling each module and the first fresh cutoff Q write after an ON-to-ON recall. Device touch, Q-Link delivery and save prompts remain part of the hardware check.
 
-
-### Historical XL UI failures on the Mac
-
-The 5f006ab8 XL notes distinguish the primary host framebuffer from the composited screen. ENV Sustain, LFO Smooth and FX Chorus POWER changed their intended values while the foreground obscured the native artwork. The Mixer target was MAIN FX Bypass, the Voice target was Rand Pan, and the Master test found overlapping MAIN and TUNING controls. One Voice probe at (160, 519) was in the Detune slot. The current packaged dial puts the input probe’s other coordinate inside the Rand Pan knob, (76, 583).
-
-| XL observation | Mac evidence in the current tree |
-| --- | --- |
-| The overlay obscures ENV, LFO and FX controls | `env_ui_host.cpp`, `lfo_ui_host.cpp` and `fx_native_ui_host.cpp` verify native apertures and the active targets. The packaged SDK tests check the same controls and their visibility gates. |
-| Oscillator name menu fails to open | `test_native_osc_selector.py` and the packaged overlay tests check the stock drawer binding and its action markers. The controller and oscillator tests cover menu suspension, choice, cancellation and target changes. |
-| Filter and Mod left markers lose recognition | `controller_host.cpp` finds all 15 production views while alternating between two instances. Replacing each affected left marker with the RGB from the 5f006ab8 capture reproduces the failure. Restoring the production colour recovers the view. The packaged skin tests check marker placement and artwork. |
-| MAIN FX Bypass and Rand Pan fail to edit, and Master Volume overlaps TUNING | `play_env_lfo_host.cpp` checks a transparent input aperture with zero overlay writes and confirms that only the intended value changes across all 2,637 engine parameters when its release binding is delivered through VST. The SDK checks verify each binding, and the Master page test verifies the separate MAIN, TUNING and modal visibility states. |
-
-The Mac framebuffer and VST tests exercise this plugin's renderer, detector and input dispatch. The final XL tour still needs physical gestures and paired host and composited captures.
 
 ## Native LFO Shape Editor
 

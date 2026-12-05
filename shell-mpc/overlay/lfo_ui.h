@@ -2537,7 +2537,7 @@ private:
         req.osc = osc;
         req.bpm = v.bpm();
         float cyc[synthyboy::OscCycle::kSamples];
-        if (cycle.compute (values, req, cyc) != synthyboy::OscCycle::Kind::wavetable)
+        if (cycle.computeDisplay (values, req, cyc).kind != synthyboy::OscCycle::Kind::wavetable)
         {
             setStatusText ("THAT OSCILLATOR HAS NO WAVETABLE CYCLE");
             return;

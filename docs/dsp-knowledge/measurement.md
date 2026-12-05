@@ -6,7 +6,7 @@
   binary gave 0.6 and 1.6 blocks for the same worst note-on block within one session
   (2026-11-21, 5ef901c8 binary, Acid Saw Reso; MPC process CPU share 17 % -> 8 %, load 2.1 -> 1.3,
   clock 1608 MHz and temperature unchanged). `measured: .hw-local/mpc-perf/noteon-burst/control-rerun.md`
-- **The rule: interleaved A/B/A** (A1 B1 A2 B2 A3) in one session, the device quiet (owner not
+- **The rule: interleaved A/B/A** (A1 B1 A2 B2 A3) in one session, the device quiet (nobody
   playing, no install running). A difference counts only when every A run is on one side of
   every B run and the gap is several times the spread. `measured: abba-results.md, c1-abba-results.md`
 - **Worst-block values are noisy:** about +-1 ms (+-0.3 blocks of 2.9 ms) between two runs of

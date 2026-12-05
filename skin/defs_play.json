@@ -76,7 +76,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "selector_dropdown_288x40_legacy_40.png"
+         "image": "selector_dropdown_288x40_40.png"
         }
        },
        "handle remapping": {
@@ -234,7 +234,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "selector_dropdown_388x40_legacy_40.png"
+         "image": "selector_dropdown_388x40_40.png"
         }
        },
        "handle remapping": {
@@ -392,7 +392,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "selector_dropdown_396x40_legacy_40.png"
+         "image": "selector_dropdown_396x40_40.png"
         }
        },
        "handle remapping": {
@@ -550,7 +550,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "selector_dropdown_396x40_legacy_40.png"
+         "image": "selector_dropdown_396x40_40.png"
         }
        },
        "handle remapping": {
@@ -866,7 +866,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "selector_dropdown_200x40_legacy_40.png"
+         "image": "selector_dropdown_200x40_40.png"
         }
        },
        "handle remapping": {
@@ -1035,7 +1035,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "selector_dropdown_408x40_legacy_40.png"
+         "image": "selector_dropdown_408x40_40.png"
         }
        },
        "handle remapping": {
@@ -1230,7 +1230,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "selector_dropdown_194x40_legacy_40.png"
+         "image": "selector_dropdown_194x40_40.png"
         }
        },
        "handle remapping": {
@@ -1426,7 +1426,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "selector_dropdown_194x40_legacy_40.png"
+         "image": "selector_dropdown_194x40_40.png"
         }
        },
        "handle remapping": {
@@ -1595,7 +1595,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "selector_dropdown_396x40_legacy_40.png"
+         "image": "selector_dropdown_396x40_40.png"
         }
        },
        "handle remapping": {
@@ -1764,7 +1764,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "selector_dropdown_396x40_legacy_40.png"
+         "image": "selector_dropdown_396x40_40.png"
         }
        },
        "handle remapping": {
@@ -3197,7 +3197,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "selector_dropdown_200x40_legacy_40_disabled.png"
+         "image": "selector_dropdown_200x40_40_disabled.png"
         }
        },
        "handle remapping": {
@@ -3400,7 +3400,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "selector_dropdown_408x40_legacy_40_disabled.png"
+         "image": "selector_dropdown_408x40_40_disabled.png"
         }
        },
        "handle remapping": {

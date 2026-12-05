@@ -102,12 +102,8 @@ public:
     /** Table indices (IEngine::setReadoutTargets order) of oscN.frame, oscN.warp.amount, oscN.warp2.amount, oscN.morph.amount; -1 for an oscillator other than 1 .. 4. */
     static void readoutIndices (int osc, int out[4]) noexcept;
 
-    /** Legacy call: writes kSamples values (one cycle). For backwards compatibility with single-cycle displays.
-        Returns Kind::wavetable for wavetable, Kind::off for off, Kind::other for anything else. */
-    Kind compute (const ParamValues& values, const Request& request, float* out) noexcept;
-
     /**
-     * Extended compute for all oscillator types (wavetable, sample, multisample, granular, spectral, noise).
+     * Computes the display data for all oscillator types (wavetable, sample, multisample, granular, spectral, noise).
      * numPoints: requested number of columns / points (>= 2).
      *
      * Data layout:
@@ -125,10 +121,6 @@ public:
      */
     Result computeDisplay (const ParamValues& values, const Request& request,
                            float* outMin, float* outMax = nullptr, int numPoints = kSamples) noexcept;
-
-    /** Overload for compute with separate min/max arrays or numPoints. */
-    Result compute (const ParamValues& values, const Request& request,
-                    float* outMin, float* outMax, int numPoints = kSamples) noexcept;
 
 private:
     struct Impl;
