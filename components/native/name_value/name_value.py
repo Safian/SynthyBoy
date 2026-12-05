@@ -16,7 +16,9 @@ import copy
 from pathlib import Path
 
 from components.style import (
+    NUMBER_POPUP,
     focus_ring_data,
+    number_actions,
     argb as _style_argb,
     color as _style_color,
     opacity as _style_opacity,
@@ -36,7 +38,7 @@ TEXT_VALUE = _style_color("field.value")
 DEFAULT_HEIGHT = _style_size('height.medium')
 DEFAULT_WIDTH = _style_size('name_value.width')
 DEFAULT_BOX_WIDTH = _style_size('name_value.box.width')
-POPUP_NUMBER_MENU = "fx editor number menu"
+POPUP_NUMBER_MENU = NUMBER_POPUP
 
 
 HEIGHT_PRESETS = {_style_size(height): {key: _style_size(token) for key, token in preset.items()}
@@ -251,18 +253,7 @@ def build_name_value_definition(
         bw = min(box_width, w - _style_size('name_value.build_name_value_definition.bw'))
         bx = w - bw
 
-    triggers = ("Mouse Down", "Enter Pressed")
-
-    actions = [
-        {
-            "version": 1,
-            "onAction": trigger,
-            "handler": "Show Overlay",
-            "handleName": handle,
-            "additionalData": popup,
-        }
-        for trigger in triggers
-    ]
+    actions = number_actions(handle=handle, popup=popup)
 
     # Root background is transparent: parameter name sits on the parent panel without a bounding frame
     bg_unfocused = {"version": 1, "colour": _style_native_color("transparent"), "image": ""}
@@ -396,9 +387,7 @@ def number_cell_definition(image, face, value, value_height, name, name_height, 
                  "handle remapping": {"version": 1, "map": []}, "bounds": _bounds(rect(face))}
     name_part = _label_component("name", name_type, caption_handle, rect(name), name_height, _style_argb(name_colour), name_justification)
     value_part = _label_component("value", "Value", handle, rect(value), value_height, _style_argb("field.value"), "horizontallyCentred verticallyCentred")
-    actions = [{"version": 1, "onAction": trigger, "handler": "Show Overlay", "handleName": handle, "additionalData": popup}
-               for trigger in ("Mouse Down", "Enter Pressed")]
-    return {"version": 2, "actions": actions,
+    return {"version": 2, "actions": number_actions(handle=handle, popup=popup),
             "backgroundData": {"version": 1, "focussed": {"version": 1, "colour": transparent, "image": ""},
                                "unfocussed": {"version": 1, "colour": transparent, "image": ""}},
             "ignoreMousePresses": False, "disableCoarseDataWheel": False, "componentsData": [focus, face_part, name_part, value_part]}

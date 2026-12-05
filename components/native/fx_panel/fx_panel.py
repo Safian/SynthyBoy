@@ -25,6 +25,7 @@ from components.native.selector.selector import (
     save_png_filter0,
 )
 from components.style import (
+    list_open_actions,
     argb as _argb,
     color as _color,
     host_font_height as _host_font_height,
@@ -144,15 +145,10 @@ def _gated(component, gates):
     return component
 
 
-def _list_actions():
-    return [{"version": 1, "onAction": trigger, "handler": "Show Overlay", "handleName": "Data", "additionalData": "nativeListOverlay"}
-            for trigger in ("Mouse Down", "Enter Pressed")]
-
-
 def _dropdown_cell(width, height, face, size_token):
     """A shaded dropdown of the selector recipe (`selector.dropdown_definition`: face picture, value centred, ending `chevron_gap` before the chevron) with the
     transparent `ListOpen` Button (id 1 of 2) over the box, opening `nativeListOverlay`."""
-    cell = dropdown_definition(width, height, actions=_list_actions(), value_name="value", filename=face, size=size_token)
+    cell = dropdown_definition(width, height, actions=list_open_actions(), value_name="value", filename=face, size=size_token)
     face_part, value = cell["componentsData"]
     face_part["componentData"]["data"]["image"] = face
     parts = [face_part, value]
