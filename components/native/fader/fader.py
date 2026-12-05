@@ -26,7 +26,6 @@ except ImportError:
 
 from components.style import (
     argb as _style_argb,
-    native_color as _style_native_color,
     rgb as _style_rgb,
     size as _style_size,
 )
@@ -118,7 +117,7 @@ def build_fader_definition(
     )
     value_rect = tuple(_style_size(val_token))
 
-    clear = {"version": 1, "colour": _style_native_color("transparent"), "image": ""}
+    clear = {"version": 1, "colour": "00000000", "image": ""}
 
     slider_data = {
         "version": 3,
@@ -152,7 +151,7 @@ def build_fader_definition(
                 "version": 1,
                 "name": _style_size("font.family"),
                 "style": _style_size("font.style.semibold"),
-                "height": float(_style_size("mixer_strip.font.value")),
+                "height": float(_style_size("font.value")),
             },
             "colour": _style_argb("text.value"),
             "justification": "horizontallyCentred verticallyCentred",
@@ -239,34 +238,141 @@ def render_fader_scale(
     scale_mode: str,
     font: Optional[Any] = None,
 ) -> None:
-    """Draws static scale ticks and dB/percent markings beside fader track."""
-    track_top = y + _style_size("mixer_strip.fader.scale_pad_top")
-    track_bottom = y + height - _style_size("mixer_strip.fader.scale_pad_bottom")
-    travel = track_bottom - track_top
+    """Draws the static scale (`draw_scale`) beside a fader track of `height` at (x, y): the ticks end `gap.field` before the right edge of the `width` wide scale column."""
+    draw_scale(draw, x + width - _style_size("gap.field"), y + _style_size("mixer_strip.fader.scale_pad_top"),
+               y + height - _style_size("mixer_strip.fader.scale_pad_bottom"), scale_mode, font)
 
-    # Scale definition ticks
+
+# The marks of the three scales: (value in the unit of the scale, kind). "unity" is the 0 dB / 100 % mark; a "major" mark has a label when it has room; a "minor" mark is a short tick.
+SCALE_MARKS = {
+    SCALE_PERCENT: ((100, "unity"), (87.5, "minor"), (75, "major"), (62.5, "minor"), (50, "major"), (37.5, "minor"), (25, "major"), (12.5, "minor"), (0, "major")),
+    SCALE_LINEAR_DB: ((12, "major"), (9, "minor"), (6, "major"), (3, "minor"), (0, "unity"), (-3, "minor"), (-6, "major"), (-12, "major"), (-18, "minor"), (-24, "major"),
+                      (-36, "major"), (-48, "minor"), (-60, "major")),
+    SCALE_SKEW_DB: ((6, "major"), (3, "minor"), (0, "unity"), (-3, "minor"), (-6, "major"), (-12, "minor"), (-18, "major"), (-24, "minor"), (-30, "major"), (-36, "minor"),
+                    (-42, "minor"), (-48, "minor"), (-60, "major")),
+}
+
+
+def scale_normalized(scale_mode: str, value: float) -> float:
+    """The normalized fader position (0.0 .. 1.0) of a scale value: percent / 100, the linear -60 .. +12 dB range, the -60 .. +6 dB range with the exp skew 2.5."""
     if scale_mode == SCALE_PERCENT:
-        marks = [(1.0, "100%", True), (0.75, "75", False), (0.5, "50", False), (0.25, "25", False), (0.0, "0", False)]
-    elif scale_mode == SCALE_LINEAR_DB:
-        marks = [(1.0, "+12", False), (60.0 / 72.0, "0", True), (48.0 / 72.0, "-12", False), (36.0 / 72.0, "-24", False), (0.0, "-60", False)]
-    else:  # SCALE_SKEW_DB
-        unity_n = unity_normalized(SCALE_SKEW_DB)
-        marks = [(1.0, "+6", False), (unity_n, "0", True),
-                 (math.pow((-12 + 60.0) / 66.0, 2.5), "-12", False),
-                 (math.pow((-24 + 60.0) / 66.0, 2.5), "-24", False),
-                 (0.0, "-60", False)]
+        return value / 100.0
+    if scale_mode == SCALE_LINEAR_DB:
+        return (value + 60.0) / 72.0
+    return math.pow((value + 60.0) / 66.0, 2.5)
 
-    tick_pad = _style_size("gap.field")
-    tick_x1 = x + width - tick_pad
-    tick_x0 = tick_x1 - _style_size("gap.column")
-    positions = [int(round(track_bottom - norm * travel)) for norm, _, _ in marks]
-    labelled = thin_scale_labels(positions, [unity for _, _, unity in marks], _style_size("mixer_strip.scale.min_label_gap")) if font else set()
-    for index, ((norm, label, is_unity), ty) in enumerate(zip(marks, positions)):
-        tick_col = _style_rgb("accent.cyan") if is_unity else _style_rgb("button.border")
-        draw.line([(tick_x0, ty), (tick_x1, ty)], fill=tick_col, width=2 if is_unity else 1)
-        if index in labelled and label:
-            text_col = _style_rgb("text.value") if is_unity else _style_rgb("preview.annotation")
-            draw.text((tick_x0 - tick_pad, ty), label, font=font, fill=text_col, anchor="rm")
+
+def scale_label(scale_mode: str, value: float) -> str:
+    return f"{value:g}" if scale_mode == SCALE_PERCENT or value == 0 else f"{value:+g}"
+
+
+def draw_scale(draw: Any, right: int, top: int, bottom: int, scale_mode: str, font: Optional[Any] = None) -> None:
+    """The scale of a fader whose thumb centre travels from `bottom` (0.0) to `top` (1.0): the ticks of `SCALE_MARKS` end at x = `right` (look `mixer_strip.scale`: the tick
+    lengths per kind, the unity tick two rows high, the label gap), the labels right aligned left of the ticks; a label too close to a placed one is left out
+    (`thin_scale_labels`: unity first, then the ends). Colours: unity tick `text.white` and its label `accent.cyan`, major ticks `text.label`, minor ticks `control.border`,
+    labels `text.muted`."""
+    look = _style_size("mixer_strip.scale")
+    marks = SCALE_MARKS[scale_mode]
+    positions = [int(round(bottom - scale_normalized(scale_mode, value) * (bottom - top))) for value, _ in marks]
+    named = [index for index, (_, kind) in enumerate(marks) if kind != "minor"]
+    labelled = {named[i] for i in thin_scale_labels([positions[i] for i in named], [marks[i][1] == "unity" for i in named], _style_size("mixer_strip.scale.min_label_gap"))} if font else set()
+    colours = {"unity": _style_rgb("text.white"), "major": _style_rgb("text.label"), "minor": _style_rgb("control.border")}
+    for index, ((value, kind), ty) in enumerate(zip(marks, positions)):
+        draw.rectangle((right - look[kind] + 1, ty, right, ty + (1 if kind == "unity" else 0)), fill=colours[kind])
+        if index in labelled:
+            draw.text((right - look["label_gap"], ty), scale_label(scale_mode, value), font=font, fill=_style_rgb("accent.cyan" if kind == "unity" else "text.muted"), anchor="rm")
+
+
+# ---- The ground picture of a mixer strip: the strip, its header band, the solo / mute boxes, the destination box, the LEVEL panel with the scale, the meter well, the slot panels ----
+STRIP_GROUNDS = {   # strip kind -> (scale, the height token of its LEVEL fader, slot panels below the fader, the destination box is the fixed OUTPUT label)
+    "source": (SCALE_PERCENT, "mixer_strip.fader.height_source", True, False),
+    "filter": (SCALE_LINEAR_DB, "mixer_strip.fader.height_source", True, False),
+    "bus": (SCALE_SKEW_DB, "mixer_strip.fader.height_bus", False, False),
+    "master": (SCALE_SKEW_DB, "mixer_strip.fader.height_bus", False, True),
+}
+
+
+# The stepped corner of a strip box of radius r (no antialiasing): per pixel row from the top edge, how many pixels later the box starts. The same steps on every Pillow version.
+CORNER_STEPS = {0: (0,), 1: (1, 0), 2: (2, 1, 0), 3: (3, 1, 1, 0), 4: (4, 3, 2, 1, 0), 6: (6, 4, 3, 2, 1, 1, 0)}
+
+
+def strip_box_mask(width: int, height: int, radius: int) -> Any:
+    """The shape of a strip box: `width` x `height` with the stepped corners of `CORNER_STEPS[radius]` (an "L" picture, 255 inside)."""
+    mask = Image.new("L", (width, height), 255)
+    for row, step in enumerate(CORNER_STEPS[radius]):
+        for x in range(step):
+            for px, py in ((x, row), (width - 1 - x, row), (x, height - 1 - row), (width - 1 - x, height - 1 - row)):
+                mask.putpixel((px, py), 0)
+    return mask
+
+
+def strip_box(width: int, height: int, radius: int, fill: Tuple[int, int, int], line: Tuple[int, int, int]) -> Any:
+    """A strip box picture: the flat `fill` with a one pixel keyline `line` (every pixel of the shape that has a pixel outside the shape above, below, left or right of it)."""
+    from PIL import ImageChops
+    mask = strip_box_mask(width, height, radius)
+    padded = Image.new("L", (width + 2, height + 2), 0)
+    padded.paste(mask, (1, 1))
+    inner = mask
+    for dx, dy in ((0, 1), (2, 1), (1, 0), (1, 2)):
+        inner = ImageChops.darker(inner, padded.crop((dx, dy, dx + width, dy + height)))
+    picture = Image.new("RGBA", (width, height), line + (255,))
+    picture.paste(Image.new("RGBA", (width, height), fill + (255,)), (0, 0), inner)
+    return picture
+
+
+def strip_ground_name(strip: str) -> str:
+    return f"mixer_strip_{strip}_bg.png"
+
+
+def render_strip_ground(strip: str) -> Any:
+    """The ground picture of a mixer strip (`STRIP_GROUNDS`), drawn at its real size from the geometry `mixer_strip.ground` (components/sizes.json) and colour tokens: every box
+    is a one pixel keyline around a flat fill, no antialiasing."""
+    scale_mode, height_token, slots, output = STRIP_GROUNDS[strip]
+    g = _style_size("mixer_strip.ground")
+    width, height = g["size"]
+    fader_w, fader_h = _style_size("mixer_strip.fader.width"), _style_size(height_token)
+    image = Image.new("RGBA", (width, height))
+    draw = ImageDraw.Draw(image)
+    draw.fontmode = "L"
+
+    def box(rect, radius, fill, line):
+        x, y, w, h = rect
+        image.paste(strip_box(w, h, radius, _style_rgb(fill), _style_rgb(line)), (x, y), strip_box_mask(w, h, radius))
+
+    box((0, 0, width, height), g["radius"], "surface.panel", "button.border")
+    box(g["header"], g["header_radius"], "button.surface", "field.border")
+    for rect in g["boxes"]:
+        box(rect, g["box_radius"], "surface.control", "field.border")
+    if output:
+        box(g["destination"], g["box_radius"], "surface.control", "button.border")
+        x, y, w, h = g["destination"]
+        draw.text((x + w // 2, y + h // 2), "OUTPUT", font=semibold(_style_size("font.section")), fill=_style_rgb("text.muted"), anchor="mm")
+    else:
+        box(g["destination"], g["box_radius"], "field.surface", "field.border")
+    left, top = g["level"]
+    bottom = top + fader_h
+    box((left, top, fader_w, fader_h), g["radius"], "mixer_strip.panel", "mixer_strip.panel.border")
+    box((g["meter_x"], top, _style_size("mixer_strip.meter.width"), fader_h), 0, "meter.idle", "field.border")
+    draw.text((left + fader_w // 2, top + g["caption_y"]), "LEVEL", font=semibold(_style_size("font.section")), fill=_style_rgb("text.caption"), anchor="mm")
+    well, value, scale = g["well"], g["value"], g["scale"]
+    box((left + well["x"], top + well["top"], well["width"], fader_h - well["top"] - well["bottom"]), well["radius"], "surface.control", "field.border")
+    box((left + value["x"], bottom - value["bottom"] - value["height"], value["width"], value["height"]), value["radius"], "surface.control", "field.border")
+    draw_scale(draw, left + scale["right"], top + scale["top"], bottom - scale["bottom"], scale_mode, semibold(_style_size("mixer_strip.font.scale")))
+    if slots:
+        for rect in g["slots"]:
+            box(rect, g["radius"], "mixer_strip.panel", "mixer_strip.panel.border")
+    return image
+
+
+def level_faders(skins_dir: Optional[Path], file: str) -> Dict[str, Any]:
+    """The LEVEL faders of `fader.skin_level_faders` (key -> file, height) that live in skin/`file`: {definition key: definition}; the four strip ground pictures
+    (`render_strip_ground`) are drawn into `skins_dir` with them."""
+    cells = {key: build_fader_definition(key, row["height"]) for key, row in _style_size("fader.skin_level_faders").items() if row["file"] == file}
+    if cells and skins_dir:
+        Path(skins_dir).mkdir(parents=True, exist_ok=True)
+        for strip in STRIP_GROUNDS:
+            render_strip_ground(strip).save(Path(skins_dir) / strip_ground_name(strip), format="PNG")
+    return cells
 
 
 def render_catalog(output_path: Optional[Path] = None) -> Path:

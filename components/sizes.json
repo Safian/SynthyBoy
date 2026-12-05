@@ -593,6 +593,15 @@
     "mixer_strip.font.value": 13,
     "mixer_strip.font.scale": 10,
     "mixer_strip.scale.min_label_gap": 18,
+    "mixer_strip.scale": {"unity": 9, "major": 7, "minor": 5, "label_gap": 19},
+    "mixer_strip.ground": {"size": [115, 606], "radius": 4, "header": [2, 2, 111, 15], "header_radius": 2, "boxes": [[0, 18, 56, 56], [59, 18, 56, 56]], "box_radius": 6,
+                           "destination": [0, 76, 115, 56], "level": [0, 136], "meter_x": 97, "caption_y": 10, "well": {"x": 43, "width": 9, "top": 22, "bottom": 39, "radius": 3},
+                           "value": {"x": 6, "width": 83, "height": 23, "bottom": 3, "radius": 2}, "scale": {"right": 40, "top": 35, "bottom": 53},
+                           "slots": [[0, 396, 115, 56], [0, 456, 115, 56], [0, 516, 115, 56]]},
+    "fader.skin_level_faders": {
+        "mixerSliderLEVEL254LabelStyle": {"file": "defs_mixer.json", "height": 254},
+        "mixerSliderLEVEL470LabelStyle": {"file": "defs_mixer.json", "height": 470}
+    },
     "meter.stereo.channel_width": 8,
     "meter.stereo.channel_gap": 2,
     "meter.stereo.clip_height": 4,

@@ -338,6 +338,7 @@ ALLOWED_ROW_KEYS = {
     "selector.skin_detail_tiles": {"file", "menus"},
     "button.skin_radio_rows": {"file", "texts", "size", "hit_twin"},
     "button.skin_label_cells": {"file", "variant"},
+    "fader.skin_level_faders": {"file", "height"},
     "selector.skin_number_menu_cells": {"file", "width", "height", "caption_text", "inactive"},
     "name_value.skin_number_cells": {"file", "variant", "width", "height", "y", "box_width", "box_height", "inactive", "live_caption"},   # live_caption: the caption is a handle's value text
     "mod_row.skin_cells": {"file", "kind", "width"},

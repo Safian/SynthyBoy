@@ -144,7 +144,6 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van). Eg
 
 ## Kód, dokumentáció, döntések (eszköz nélkül)
 
-- [ ] T-324 A négy mixer_strip_*_bg.png (skin/, panel.skin_picture_frames) kézzel tartott kép, nincs rajzoló receptje: kész, ha a mixer komponens rajzolja a sávhátteret a fader skálájával együtt.
 - [ ] T-323 Az FX panel alfül-képei 112 px szélesek 80 px-es helyen (components/native/fx_panel/fx_panel.py, az előnézetben átfedés): kész, ha a kép a hely valós méretében készül.
 - [ ] T-322 A docs/ui-components/screens/osc.md kézzel írt Parameter-számai elavultak: kész, ha a számok helyén a handle-nevek állnak (host_params).
 - [ ] T-321 Az FxLayout choiceX / choiceY / choiceW / choiceH / choicePitch mezőit (shell-mpc/native_fx_cells.h) semmi nem olvassa: kész, ha törölve vannak.
