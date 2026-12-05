@@ -357,7 +357,7 @@ def build_chain_tile_definition():
 
 
 def build_add_tile_definition():
-    """`fxChainAddTile`: the `+` tile; a tap anywhere (Mouse Down, Enter Pressed, and the transparent `ListOpen` Button) opens the effect list (the list panel)."""
+    """`fxChainAddTile`: the `+` tile; a tap anywhere (Mouse Down, Enter Pressed, and the transparent `ListOpen` Button) opens the effect list (the list container: panel or popup)."""
     aw, ah = _size("fx_chain.add")
     rect = (0, 0, aw, ah)
     list_open = _button("list open", rect, TRANSPARENT_HIT, count=2)

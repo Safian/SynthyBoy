@@ -8,7 +8,7 @@ Host-native MPC compound component for modulation matrix rows.
   Builds local component definitions for row cells:
   - `"bar"`: full 56 px high Slider input hitbox (`sliderType`: `TrackAndThumb`, `isBipolar`: `True`, touch target >= 56 px) with a 5 px bipolar rail, a 16 px round thumb and signed readout.
   - `"toggle"`: compact button for POLARITY (`UNI`/`BI`) and ROUTE (`ON`/`OFF`), single value label without repeated header.
-  - `"list"` / `"group"`: shared Selector dropdown with centered value and chevron; a tap toggles Data and the plugin opens the list panel (`nativeListPanel`).
+  - `"list"` / `"group"`: shared Selector dropdown with centered value and chevron; a tap toggles Data and the plugin opens the list (the panel `nativeListPanel` or the host popup `nativeListOverlay`, token `list.container`).
   - `"action"`: MORE button with instant toggle action.
 - `build_mod_row_definition(skins_dir=None, *, layout="normal", row_type=None)`:
   Constructs the compound row definition containing all 6 interactive controls (`AMOUNT`, `POLARITY`, `ROUTE`, `SOURCE`, `TARGET`, `MORE`) with individual 56 px touch hitboxes. A cell's `Caption` is bound to a plain alias (`caption_alias`: `CapAmount` ... `CapEdit`); the instance maps it to `WithName[...]/Parameter N`.
