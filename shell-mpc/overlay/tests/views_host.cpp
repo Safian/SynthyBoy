@@ -322,9 +322,9 @@ int main()
             {
                 set ("osc1.wavetable", static_cast<float> (t));
                 set ("osc1.frame", 0.0f);
-                probe.compute (pv, {}, a.data());
+                probe.computeDisplay (pv, {}, a.data());
                 set ("osc1.frame", 100.0f);
-                probe.compute (pv, {}, b.data());
+                probe.computeDisplay (pv, {}, b.data());
                 if (a != b && t != synthyboy::kWavetablePresetTable)
                     table = t;
             }
@@ -827,9 +827,9 @@ int main()
             {
                 pv.plain[synthyboy::findParamIndex (synthyboy::findParamByKey ("osc1.wavetable")->id)] = static_cast<float> (t);
                 pv.plain[synthyboy::findParamIndex (synthyboy::findParamByKey ("osc1.frame")->id)] = 0.0f;
-                probe.compute (pv, {}, a.data());
+                probe.computeDisplay (pv, {}, a.data());
                 pv.plain[synthyboy::findParamIndex (synthyboy::findParamByKey ("osc1.frame")->id)] = 100.0f;
-                probe.compute (pv, {}, b.data());
+                probe.computeDisplay (pv, {}, b.data());
                 if (a != b && t != synthyboy::kWavetablePresetTable)
                     playTable = t;
             }
@@ -1089,9 +1089,9 @@ int main()
             {
                 pv.plain[synthyboy::findParamIndex (synthyboy::findParamByKey ("osc1.wavetable")->id)] = static_cast<float> (t);
                 pv.plain[synthyboy::findParamIndex (synthyboy::findParamByKey ("osc1.frame")->id)] = 0.0f;
-                probe.compute (pv, {}, a.data());
+                probe.computeDisplay (pv, {}, a.data());
                 pv.plain[synthyboy::findParamIndex (synthyboy::findParamByKey ("osc1.frame")->id)] = 100.0f;
-                probe.compute (pv, {}, b.data());
+                probe.computeDisplay (pv, {}, b.data());
                 if (a != b && t != synthyboy::kWavetablePresetTable)
                     table = t;
             }
