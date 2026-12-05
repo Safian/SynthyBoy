@@ -1,10 +1,10 @@
-// SynthyBoy - core: engine capability bits (archived-doc 6 and 11, rule R5).
+// SynthyBoy - core: engine capability bits (rule R5).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // WP0 puts all 604 keys of state version 3 into the table at once; the DSP work packages WP1-WP8 make them audible one area at a time.
 // An engine reports which areas it implements as a bitmask (IEngine::capabilities ()); by default a new engine reports none, so
-// the new keys are stored, saved and read back but not live. The UI dims what is not live, the importer falls back (archived-doc),
+// the new keys are stored, saved and read back but not live. The UI dims what is not live, the importer falls back,
 // and IEngine::supportsParam () is false for a new key until every bit it needs is set.
 #pragma once
 

@@ -1,4 +1,4 @@
-// SynthyBoy - core tests: the names of the eight macros (content.macro_names of the state document and of the .sbpreset, archived-doc).
+// SynthyBoy - core tests: the names of the eight macros (content.macro_names of the state document and of the .sbpreset).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 

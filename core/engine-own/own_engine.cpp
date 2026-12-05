@@ -987,7 +987,7 @@ void OwnEngine::prepare (double newSampleRate, int maxBlockFrames, const Quality
     realtimeFlag = quality.realtime;
     // The built-in tables (allocates, FFTs: not on the audio thread). Offline (tests, renders) and every shell that does not ask for lazyTables: all of them here, as always. Lazy (the MPC shell): the one cycle
     // tables (a few ms) and the tables the current parameters name are built here; any other table is built when it is first chosen, by a low priority thread that takes the latest request of each
-    // oscillator (docs/MPC.md "Start-up time" (as of ef9bcb8d0)). Until it is ready the oscillator keeps playing the table it had (see wtHeld, below).
+    // oscillator. Until it is ready the oscillator keeps playing the table it had (see wtHeld, below).
     if (quality.realtime && quality.lazyTables)
     {
         ensureBuiltinSingleCycleTables();
@@ -1673,7 +1673,7 @@ void OwnEngine::startNote (const Pressed& n, bool fromRecall, const Voice* relea
 
 /** Phase Memory and Phase Legato of the wavetable oscillators, after the note started (classic wavetable synth manual p.43 and 44). Memory All Voices: the note starts with PHASE and RAND (nothing here). Contiguous: it
     continues with the phase the previous note has now. Per Voice: it starts with the same phase every time, the one captured from the previous note when this mode was entered (the first note after it, with no previous
-    note, captures its own). Phase Legato (the oscillator's switch or the global voice.phase_legato, memory on All Voices): a note that starts while the key of the previous note is still held takes that note's phases instead of PHASE and RAND (archived-doc A86). Arrays: [oscillator][unison voice] or null. */
+    note, captures its own). Phase Legato (the oscillator's switch or the global voice.phase_legato, memory on All Voices): a note that starts while the key of the previous note is still held takes that note's phases instead of PHASE and RAND. Arrays: [oscillator][unison voice] or null. */
 void OwnEngine::applyPhaseOptions (Voice& v, const uint32_t (*prev)[Voice::kPhaseCount], bool prevHeld) noexcept
 {
     for (int o = 0; o < 4; ++o)
@@ -2001,7 +2001,7 @@ void OwnEngine::controlTick() noexcept
         const float rate = voiceLfoFactor * lfoRateHz (sync, base[static_cast<size_t> (li.rate)], static_cast<int> (base[static_cast<size_t> (li.division)] + 0.5f), globals.bpm, 440.0f, lastNoteSemis,
                                       base[static_cast<size_t> (li.keyTranspose)], base[static_cast<size_t> (li.keyTune)]);
         lfoPhase[l] += rate * fdt;
-        lfoPhase[l] -= ffloor (lfoPhase[l]);   // (ffloor: std::floor for every float, without the libm call; CPU-REVIEW-VOICE-MOD.md V12)
+        lfoPhase[l] -= ffloor (lfoPhase[l]);   // (ffloor: std::floor for every float, without the libm call; CPU-REVIEW-VOICE-MOD.md (deleted, git show 1f606ba0b^:docs/release/CPU-REVIEW-VOICE-MOD.md) V12)
         const int syncType = static_cast<int> (base[static_cast<size_t> (li.syncType)] + 0.5f);
         if (syncType >= 2 && li.mono >= 0 && base[static_cast<size_t> (li.mono)] >= 0.5f)
             monoCore[l].advance (syncType, base[static_cast<size_t> (li.phase)] * (1.0f / 360.0f), rate, base[static_cast<size_t> (li.delay)] * 0.001f, fdt, anyDown);

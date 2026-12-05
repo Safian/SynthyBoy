@@ -80,14 +80,14 @@ public:
 
     /** Restarts the free running phases of the effects (the LFOs of chorus, flanger, phaser) at the beginning of their cycle, as at time 0 (message thread or between two process () calls). reset ()
         does not do it (the frozen goldens of the version 2 sound depend on the phase a reset leaves); a caller that wants a render that does not depend on the renders before it (the parameter
-        audit, archived-doc 4.3) calls it after reset (). The default does nothing (engine-own has no such effects). */
+        audit) calls it after reset (). The default does nothing (engine-own has no such effects). */
     virtual void restartEffectPhases() noexcept {}
 
-    /** Silences the sounding notes and flushes the tails of the effects at once (the host transport stopped, preferences.h silenceOnStop). Audio thread,
+    /** Silences the sounding notes and flushes the tails of the effects at once (the host transport stopped). Audio thread,
         between two process () calls: no allocation, the parameters, the controllers and the content stay as they are. The default does nothing (engine-own). */
     virtual void silence() noexcept {}
 
-    /** Ultra quality for an offline render (preferences.h ultraRender): the oversampling of the quality option 4x, read by prepare () like
+    /** Ultra quality for an offline render: the oversampling of the quality option 4x, read by prepare () like
         quality.oversample_4x (needsPrepare () reports a change). Set it before prepare (); engines without the option ignore it. Any thread. */
     virtual void setUltraRender (bool) noexcept {}
 
@@ -130,7 +130,7 @@ public:
     virtual std::shared_ptr<const own::ContentSet> preparedOscContent() { return {}; }
     virtual void setContentStore (const IContentStore*) {}
 
-    /** The MTS-ESP seam (archived-doc 4.7): an external dynamic tuning source that master.tuning.mts_esp uses while it
+    /** The MTS-ESP seam: an external dynamic tuning source that master.tuning.mts_esp uses while it
         reports itself connected. The pointer is not owned and must stay valid until it is replaced by nullptr; the shell links the
         MTS-ESP client library (the core never does) and wraps it in a tuning::ITuningSource. Any thread, lock free. */
     virtual void setTuningSource (const tuning::ITuningSource*) noexcept {}
@@ -240,7 +240,7 @@ bool setOwnLowTierKillFade (IEngine& engine, float seconds) noexcept;
     warped oscillator are made one by one also where the four lane form exists (--scalar-warp), kOwnSavingContentKernels = the Sample / Granular / Spectral / Multisample oscillators run their
     per sample (or per frame) reference code instead of the block kernels (--scalar-content; the same samples, or the stated tolerance for the spectral kernels). kOwnSavingVectorFilters also covers the
     four lane LFO refresh of the chorus. kOwnSavingVoiceControl = the control code of the voices and the modulation matrix runs as it was before the caches and skips of
-    docs/release/CPU-REVIEW-VOICE-MOD.md (--no-voice-savings; the same samples and the same display values). kOwnSavingParamDiff = a changed parameter rebuilds the whole block
+    CPU-REVIEW-VOICE-MOD.md (deleted, git show 1f606ba0b^:docs/release/CPU-REVIEW-VOICE-MOD.md) (--no-voice-savings; the same samples and the same display values). kOwnSavingParamDiff = a changed parameter rebuilds the whole block
     snapshot (matrix, tuning table, voice caches) as it did before the snapshot followed only the parameters that changed (the same samples; the reference of the bit identity test).
     kOwnSavingParamDiff also makes a write of the value a parameter already holds move the parameter generation (the reference of the bit identity test of the no-op snapshot).
     kOwnSavingVcgCache = the voice count gain makes its three libm calls every control period (the same samples). kOwnSavingReadoutCadence = the display readout and the voice statistics
@@ -261,7 +261,7 @@ bool setOwnSavingsOff (IEngine& engine, uint32_t off) noexcept;
 
 constexpr float kVoiceCountAlphaDefault = 0.5f;
 
-/** Own engine only: scales the voice sum by n_eff ^ -alpha (docs/release/VOICE-COUNT-GAIN-SPEC.md). Clamped to 0 .. 1; default 0.5. False if `engine` is not an own engine. Any thread, lock free. */
+/** Own engine only: scales the voice sum by n_eff ^ -alpha (VOICE-COUNT-GAIN-SPEC.md (deleted, git show 92a7901cf^:docs/release/VOICE-COUNT-GAIN-SPEC.md)). Clamped to 0 .. 1; default 0.5. False if `engine` is not an own engine. Any thread, lock free. */
 bool setOwnVoiceCountAlpha (IEngine& engine, float alpha) noexcept;
 
 /** Own engine only: the smoothed voice-count gain of the last control period (1.0 for another engine). Any thread, lock free. */

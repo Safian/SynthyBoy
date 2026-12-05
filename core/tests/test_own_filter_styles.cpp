@@ -103,7 +103,7 @@ TEST (own_filter_styles_above_the_count_repeat_another_style)
     CHECK_EQ (std::string (filterModelStyleNames (6)[0]), "Comb");
 }
 
-// ---- The delay lines of the three families (combs, diffuser stages, reverb combs) share one arena (archived-doc, task T2) ----
+// ---- The delay lines of the three families (combs, diffuser stages, reverb combs) share one arena (task T2) ----
 namespace synthyboy::filters
 {
 // defined in core/filters-extra/src/filter.cpp: the heap bytes and blocks the delay lines of a filter own

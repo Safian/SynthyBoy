@@ -1,4 +1,4 @@
-// SynthyBoy - core tests: shell features (archived-doc): MIDI learn table (G07), locks (G08), the additive `shell`
+// SynthyBoy - core tests: shell features: MIDI learn table (G07), locks (G08), the additive `shell`
 // state section and the user default patch (G02).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later

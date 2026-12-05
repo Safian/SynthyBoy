@@ -1432,7 +1432,7 @@ void SpectralVoice::startFrames (const SpectralParams& p, int mask, bool phantom
     bool smears = false;
     for (int w = 0; w < 2; ++w)
         smears = smears || (p.warpType[w] == static_cast<int> (Warp::smear) && p.warpAmount[w] > 0.0f);
-    // the start cache (archived-doc): without Smear (its memory makes a frame depend on the frames before it) and without a live external spectrum, a frame is a function of
+    // the start cache: without Smear (its memory makes a frame depend on the frames before it) and without a live external spectrum, a frame is a function of
     // the key alone
     StartCache* cache = nullptr;
     uint64_t key[StartCache::kWords];

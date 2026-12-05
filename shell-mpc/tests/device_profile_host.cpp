@@ -97,7 +97,7 @@ int main (int argc, char** argv)
         check (! synthyboy::spectralStartCacheOf (offLow) && synthyboy::spectralStartCacheOf (onHigh), "start cache: an explicit 0 / 1 overrides the tier (bench)");
     }
 
-    // ---- the Spectral start stagger (archived-doc S2) --------------------------------------------------------------------------------------
+    // ---- the Spectral start stagger --------------------------------------------------------------------------------------
     {
         check (synthyboy::spectralStartOf (low), "spectralStartOf: tier low staggers the Spectral start");
         check (! synthyboy::spectralStartOf (medium) && ! synthyboy::spectralStartOf (high) && ! synthyboy::spectralStartOf (synthyboy::Quality {}), "spectralStartOf: tiers medium and high and the default quality do not");

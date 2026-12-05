@@ -1,4 +1,4 @@
-// SynthyBoy - core tests: helpers of the effect optimisation tests (archived-doc section 4.0): a deterministic stereo program, the checksum of a render, differences and CPU ratios.
+// SynthyBoy - core tests: helpers of the effect optimisation tests: a deterministic stereo program, the checksum of a render, differences and CPU ratios.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once

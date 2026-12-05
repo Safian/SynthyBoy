@@ -3,7 +3,7 @@
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// What was measured (docs/MPC.md "Overlay (experimental)" (as of ef9bcb8d0), "Pacing"): the legacy plane update (SETPLANE) of the MPC XL (RK3588, panel real rate 56.46 Hz, the mode says 60) does not
+// What was measured: the legacy plane update (SETPLANE) of the MPC XL (RK3588, panel real rate 56.46 Hz, the mode says 60) does not
 // take one vblank per picture when it is called back to back: it alternates between waiting one and two vblanks (36.5 pictures a second, intervals of 17.7 and 35.4 ms), and a call
 // made a few milliseconds after a vblank is a coin toss between the next vblank and the one after (the later in the period, the more often). A call made AT a vblank (the thread woken
 // by the vblank wait itself, nothing sleeping in between) is accepted for the very next vblank every time, and with one call every second vblank the intervals are exactly two

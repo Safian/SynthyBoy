@@ -77,7 +77,7 @@ inline std::vector<ProgramEntry> scanPrograms (const std::string& presetsDir) no
 
 
 // ---------------------------------------------------------------------------
-// The preset index (<presets>/index.json is a committed file, edited directly; docs/MPC.md "The preset index" (as of ef9bcb8d0))
+// The preset index (<presets>/index.json is a committed file, edited directly)
 // ---------------------------------------------------------------------------
 
 /** FNV-1a 64: the hash of the index (an integrity check, not a security measure). */
@@ -315,7 +315,7 @@ inline std::vector<ProgramEntry> loadPrograms (const std::string& presetsDir, st
 }
 
 // ---------------------------------------------------------------------------
-// The program list the host sees (docs/MPC.md "Preset list of a plugin track" (as of ef9bcb8d0)): one plain list. Program 0 is "Init", program i >= 1 is the i-th preset in the order of `loadPrograms`.
+// The program list the host sees: one plain list. Program 0 is "Init", program i >= 1 is the i-th preset in the order of `loadPrograms`.
 // The chunk carries the preset's own name, so a project loads even when the numbering changed (resolveProgram).
 // ---------------------------------------------------------------------------
 

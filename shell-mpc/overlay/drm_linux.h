@@ -1,4 +1,4 @@
-// SynthyBoy - MPC overlay: the real display backends (Linux). Raw DRM ioctls from <drm/drm.h>, no libdrm. Measured on the Key 61 (see docs/MPC.md "Overlay (experimental)" (as of ef9bcb8d0)).
+// SynthyBoy - MPC overlay: the real display backends (Linux). Raw DRM ioctls from <drm/drm.h>, no libdrm. Measured on the Key 61.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //

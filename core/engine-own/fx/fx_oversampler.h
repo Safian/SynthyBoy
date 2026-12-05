@@ -1,4 +1,4 @@
-// SynthyBoy - own engine: half-band 2x oversampler for distortion antialiasing (archived-doc task E7).
+// SynthyBoy - own engine: half-band 2x oversampler for distortion antialiasing.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once

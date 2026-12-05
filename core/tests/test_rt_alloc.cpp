@@ -180,7 +180,7 @@ TEST (process_does_not_allocate_while_patches_change)
     }
 }
 
-// WP1 to WP3 (archived-doc): the new events (sustain pedal, note expression, release velocity), the host transport, the content
+// WP1 to WP3: the new events (sustain pedal, note expression, release velocity), the host transport, the content
 // (custom LFO shapes with point modulation, velocity / note curves, a user tuning), an MTS-ESP style tuning source and every new key at random
 // values (aux sources, LFO options, beat units, scale, MPE, oscillator mapping) must not allocate in process() either. setContent () itself runs
 // on the "message thread" (allocation allowed, not counted).
@@ -288,7 +288,7 @@ TEST (process_does_not_allocate_with_the_new_events_content_and_keys)
             // new keys: a few random ones per block, always the extremes of the new aux / option groups too
             for (int k = 0; k < 8; ++k)
             {
-                const size_t index = kNumKeysV2 + rng.u32() % (paramCount() - kNumKeysV2);
+                const size_t index = rng.u32() % paramCount();
                 const auto& info = paramTable()[index];
                 engine->setParam (info.id, info.min + static_cast<float> (rng.uniform()) * (info.max - info.min));
             }

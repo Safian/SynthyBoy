@@ -29,9 +29,9 @@ NATIVE_KNOB_RECT = tuple(_style_size('macro_card.native_knob_rect'))
 NAME_RECT = tuple(_style_size('macro_card.name_rect'))
 NAME_HIT_RECT = tuple(_style_size('macro_card.name_hit_rect'))
 VALUE_RECT = tuple(_style_size('macro_card.value_rect'))
-TARGET_RECT = tuple(_style_size('macro_card.target_rect'))
-# The card as the skin places it (152 x 360 on the Macros page, T-054 c16081d9a): the dial 24 px down, the target button 232 px down and 104 high. DIAL_RECT /
-# TARGET_RECT above are the 152 x 238 preview layout of render_macro_card.
+TARGET_FACE_SIZE = tuple(_style_size('macro_card.target_face_size'))
+# The card as the skin places it (CARD_WIDTH x CARD_HEIGHT on the Macros page, T-054 c16081d9a): the dial 24 px down, the target button 232 px down with a 104 px hit area;
+# render_macro_card and the catalogue preview draw exactly this layout. DIAL_RECT is the focus rect inside the level definition.
 SKIN_DIAL_RECT = tuple(_style_size('macro_card.skin_dial_rect'))
 SKIN_TARGET_RECT = tuple(_style_size('macro_card.skin_target_rect'))
 SUB_DIAL_SIZE = KNOB_RECT[2]
@@ -84,7 +84,7 @@ def build_macro_card_definition(skins_dir, action_text="NO TARGET", *, level_typ
     target = action_button(
         SimpleNamespace(skins_dir=Path(skins_dir)),
         "target",
-        TARGET_RECT,   # the face picture keeps the 144 x 56 button size ...
+        (SKIN_TARGET_RECT[0], SKIN_TARGET_RECT[1], *TARGET_FACE_SIZE),   # the face picture keeps the 144 x 56 button size ...
         "Target",
         text=action_text,
         width=None,
@@ -183,7 +183,7 @@ def render_macro_card(
     dial_frame = strip_image.crop(
         (0, frame_idx * SUB_DIAL_SIZE, SUB_DIAL_SIZE, (frame_idx + _style_size('macro_card.macro_card.dial.frame')) * SUB_DIAL_SIZE)
     )
-    card.alpha_composite(dial_frame, (knob_bounds[0], knob_bounds[1]))
+    card.alpha_composite(dial_frame, (SKIN_DIAL_RECT[0] + knob_bounds[0], SKIN_DIAL_RECT[1] + knob_bounds[1]))   # the level sits at SKIN_DIAL_RECT in the card
 
     # 2. Read name geometry from level_definition
     name_comp = next(
@@ -196,7 +196,7 @@ def render_macro_card(
     f_name = semibold(name_font_size)
     if f_name is None:
         raise FileNotFoundError(f"Font file not found: {FONT_FILE}")
-    y_name = name_bounds[1] + name_bounds[3] // 2
+    y_name = SKIN_DIAL_RECT[1] + name_bounds[1] + name_bounds[3] // 2
     if "horizontallyCentred" in name_style.get("justification", ""):
         draw.text((name_bounds[0] + name_bounds[2] // 2, y_name), name, font=f_name, fill=name_colour_hex, anchor="mm")
     else:
@@ -213,7 +213,7 @@ def render_macro_card(
     f_val = semibold(val_font_size)
     if f_val is None:
         raise FileNotFoundError(f"Font file not found: {FONT_FILE}")
-    y_val = val_bounds[1] + val_bounds[3] // 2
+    y_val = SKIN_DIAL_RECT[1] + val_bounds[1] + val_bounds[3] // 2
     if "horizontallyCentred" in val_style.get("justification", ""):
         draw.text((val_bounds[0] + val_bounds[2] // 2, y_val), f"{round(percent)}%", font=f_val, fill=val_colour_hex, anchor="mm")
     else:
@@ -222,8 +222,8 @@ def render_macro_card(
     # 4. Action button (content-sized face in reading column slot)
     btn_colour = _style_color("text.icon")
     btn_face = action_art(text=target or "NO TARGET", width=button_width, colour=btn_colour)
-    btn_slot = in_slot(btn_face, (TARGET_RECT[2], TARGET_RECT[3]))
-    card.alpha_composite(btn_slot, (TARGET_RECT[0], TARGET_RECT[1]))
+    btn_slot = in_slot(btn_face, (SKIN_TARGET_RECT[2], SKIN_TARGET_RECT[3]))   # centred in the 104 px hit area, as the skin card shows it
+    card.alpha_composite(btn_slot, (SKIN_TARGET_RECT[0], SKIN_TARGET_RECT[1]))
 
     return card
 
@@ -292,7 +292,7 @@ __all__ = [
     "NAME_RECT",
     "NAME_HIT_RECT",
     "VALUE_RECT",
-    "TARGET_RECT",
+    "TARGET_FACE_SIZE",
     "SKIN_DIAL_RECT",
     "SKIN_TARGET_RECT",
     "SUB_DIAL_SIZE",

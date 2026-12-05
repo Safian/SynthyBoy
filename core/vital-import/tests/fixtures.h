@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // The writer applies the forward conversions of the table (our value -> file value), i.e. the test counterpart of the importer
-// (archived-doc Annex C.3: "the writer is test code, not shipped").
+//.
 #pragma once
 
 #include <map>

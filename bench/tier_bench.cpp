@@ -32,7 +32,7 @@
 //   --module-group G  only the cases of one group: fx, filter, warp, morph, unison or osc (default all)
 //   --module-reps N   repetitions of every case (default 3)
 //   --no-start-cache     Quality::spectralStartCache off (default: by the profile, on at low).
-//   --start-cache        Quality::spectralStartCache on: a note struck again takes its first Spectral frames from the process-wide start cache (archived-doc).
+//   --start-cache        Quality::spectralStartCache on: a note struck again takes its first Spectral frames from the process-wide start cache.
 //   --fx-budget PCT      the FX cost budget of the profiles (Quality::fxBudgetPct, percent of a 128 frame block on the Key 61; 0 = unlimited); without it the profile's (35 at low, none with fx=all).
 //   --fx-budget-status   after every run print the cost of the effect instances that ran (admitted, and requested without the budget) and the instances over budget (bit masks of the modules of instance 0
 //                        and of the slots), as the engine reports them (IEngine::fxBudgetStatus).
@@ -1294,7 +1294,7 @@ int main (int argc, char** argv)
             loads.push_back (std::move (l));
             return true;
         }
-        // dist:<type> and warp:<type>:<amount>, the synthetic loads of the anti-aliasing plan (archived-doc, A3)
+        // dist:<type> and warp:<type>:<amount>, the synthetic loads of the anti-aliasing plan (A3)
         if (name.rfind ("dist:", 0) == 0 || name.rfind ("warp:", 0) == 0)
         {
             const bool isDist = name[0] == 'd';

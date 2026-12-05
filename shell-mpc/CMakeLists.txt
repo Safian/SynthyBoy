@@ -48,7 +48,7 @@ target_compile_definitions(synthyboy_mpc PRIVATE
     SYNTHYBOY_MPC_UI_GEN=${SYNTHYBOY_MPC_UI_GEN_N}
     SYNTHYBOY_MPC_QFRAME_ENABLED=${SYNTHYBOY_MPC_QFRAME_ENABLED_N})
 
-# Live filter curve on a free display plane (docs/MPC.md "Overlay (experimental)" (as of ef9bcb8d0)): the module shell-mpc/overlay/ draws the response of Filter 1 on an overlay plane above the MPC's
+# Live filter curve on a free display plane: the module shell-mpc/overlay/ draws the response of Filter 1 on an overlay plane above the MPC's
 # own UI, from a thread of its own, and shows it while the "Filter 1" tab of the overlay skin (skin/TUI.json) is on screen. It uses
 # a display plane the MPC firmware does not offer to plugins. It is always built in (no option).
 # No display constant of any model is compiled in: the CRTC, the planes, the panel, the refresh and the rotation are found at run time (shell-mpc/overlay/discovery.h).
@@ -69,7 +69,7 @@ endif()
 find_package(Threads REQUIRED)
 target_link_libraries(synthyboy_mpc PRIVATE Threads::Threads)
 
-# GPU drawing of the overlay in a helper process (docs/MPC.md "GPU drawing in a helper process" (as of ef9bcb8d0)): the plugin starts the executable synthyboy-overlay-gpu (shell-mpc/overlay/gpu-helper/)
+# GPU drawing of the overlay in a helper process: the plugin starts the executable synthyboy-overlay-gpu (shell-mpc/overlay/gpu-helper/)
 # when a view first needs to be shown, hands it the display descriptor and the scenes, and falls back to the CPU drawing whenever the helper is missing, fails or is switched off
 # (/tmp/synthyboy-overlay-nogpu). AUTO (default) = ON for a cross build for ARM, else OFF; ON / OFF force it.
 # The helper is linked against libc and libdl only (it opens the firmware's EGL / GBM / GLES libraries at run time), so the build needs nothing but the cross compiler.
@@ -244,7 +244,7 @@ if(NOT CMAKE_CROSSCOMPILING)
     target_compile_options(poll_guard_host PRIVATE -Wall -Wextra -Wpedantic)
     add_test(NAME poll_guard_host COMMAND poll_guard_host)
 
-    # The kit's display thread (kit/display_thread.h): the features in order, guarded, busy / idle, stop. Logic only, no plugin needed.
+    # The kit's display thread (kit/display_thread.h): the features in order, guarded, ready gating, stop. Logic only, no plugin needed.
     add_executable(display_thread_host tests/display_thread_host.cpp)
     target_include_directories(display_thread_host PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
     target_link_libraries(display_thread_host PRIVATE Threads::Threads)

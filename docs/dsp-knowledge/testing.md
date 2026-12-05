@@ -57,8 +57,7 @@ Wall times of the two full runs on this Mac: `sh shell-mpc/accept.sh` `m-127`, t
 
 Checks that exist but no gate starts, run them by hand when their area changes (all pass today unless a TODO.md item says otherwise):
 
-- `scripts/xl-ui-test/test_*.py`, helpers of the device runner, no device needed: `cd scripts/xl-ui-test && python3 -m unittest discover -s . -p 'test_*.py'` (34 tests).
-- `.agents/skills/mpc-open-screen/test_mpc_screen.py`, `mpc-screen.py` against a fake device: `cd .agents/skills/mpc-open-screen && python3 -m unittest test_mpc_screen` (25 tests).
+- `scripts/xl-ui-test/test_*.py` (ctest `synthyboy_py_xl_ui_*`, helpers of the device runner, no device needed) and `.agents/skills/mpc-open-screen/test_mpc_screen.py` (ctest `synthyboy_py_mpc_open_screen`, `mpc-screen.py` against a fake device) are registered in `scripts/tests/CMakeLists.txt`.
 - `shell-mpc/overlay/tests/compute_bench.cpp`: a benchmark of one filter curve, run on a device; not a test.
 - `shell-mpc/tests/run_arm_denormal_check.sh --cross-check`: the static ARM32 and AArch64 binaries of the denormal check (the native run is in `accept.sh`).
 - `tools/param-audit/synthyboy_param_audit` (the scan of every key, writes `keys.jsonl`, exit code always 0, no verdict script: TODO.md T-249). The audit test is `param_semantics`.
@@ -246,7 +245,7 @@ per chunk hoist R1) of at most 0.85; its comment gives a model of 0.65 ARM / 0.7
 - `measured:` CPU time with the test's own method (alternating, best of 12 pairs, thread CPU time), four runs of the live code before the all-pass change 0.877, 0.894, 0.880, 0.858, after it 0.860, 0.872, 0.856, 0.854
   (the VM is shared with other sessions; the earlier TODO range was 0.83 to 0.88). The time ratio is above the instruction ratio. HYPOTHESIS: the removed work is the high IPC part (libm, divisions), the
   rest is load / dependency bound; not measured (no PMU on the VM).
-- The 0.72 is the cycle weight model of archived-doc (x86: libm 25, division 11, `readCubic` 18 cycles; ARM libm 60), a HYPOTHESIS that was never measured on x86. It counts 2,938 cycles per
+- The 0.72 is the cycle weight model (x86: libm 25, division 11, `readCubic` 18 cycles; ARM libm 60), a HYPOTHESIS that was never measured on x86. It counts 2,938 cycles per
   sample for the reference where 5,148 instructions run, so it undercounts the shared part (the reads and the sines) and the removed share is 18 % of the instructions, not 28 %. The ARM figure (0.65) is
   not checked here.
 - One bit identical change was made in `fx_reverb.h`: the input all-pass and the four all-passes in the row read at fixed delays, so the whole and the fractional part of the position are made once per call
@@ -321,7 +320,7 @@ ctest --preset full                                        # or: ctest --test-di
 - **Timing-sensitive tests** (`own_filter_response`, `own_osc_displays`, `own_helper_thread`, `fxopt_hyper`, `fxopt_reverb_vintage`, `tier_bench_evict_flag`) have `RUN_SERIAL`: ctest never
   runs them next to another test, so `-j N` cannot make them fail; no limit was loosened. `tier_bench_evict_flag` has TIMEOUT 240 s (single run 24 s; it timed out at 120 s under `-j4`).
   `-j2` is the right width on the 4 vCPU development VM; `-j4` is what made tests of 5 to 25 s take 2 to 3 times longer.
-- **ASan / UBSan, separately** (no script and no CI job does this for the core tests, TODO.md T-241; the instrumented binaries are 5 to 20 times slower and set `sbtest::instrumented ()`, which reduces the work of the
+- **ASan / UBSan and TSan: `scripts/test-sanitizers.sh [asan|tsan|all]`** (`--help`; builds only the selected test targets in `build-asan` / `build-tsan` and runs them: ASan + UBSan on `threads`, `fuzz_smoke`, `own_fx_worker_race`, TSan on the two thread tests `threads` and `own_fx_worker_race`; `--regex` selects other tests, e.g. `--regex own_voice`; no CI job calls it, it is run by hand after a change in the thread or memory code). The instrumented binaries are 5 to 20 times slower and set `sbtest::instrumented ()`, which reduces the work of the
   thread and engine tests by itself):
   ```sh
   cmake -S . -B build-asan -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo \

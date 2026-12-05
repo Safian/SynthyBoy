@@ -2771,7 +2771,7 @@ private:
     }
 
     // ======================================================================================================================================================================
-    // the wavetable browser and the stepping of the table (docs/MPC.md "The wavetable browser" (as of d69de9ff6))
+    // the wavetable browser and the stepping of the table
     /** The content reference of the table FILE oscillator `sel_` has (pack, file, shown name); false when its content has none. */
     bool contentTable (const IInstanceView& v, std::string& pack, std::string& file, std::string& title) const
     {

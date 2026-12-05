@@ -1,4 +1,4 @@
-// SynthyBoy - core tests: GROUPA2 WP-02: the preferences file, the MIDI CC map files, the transport stop watch and the locks of the global settings
+// SynthyBoy - core tests: GROUPA2 WP-02: the MIDI CC map files, the transport stop watch and the locks of the global settings
 // (Lock Matrix, quality, tuning). 13-new-keys.md 4.31.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -6,7 +6,6 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
-#include <set>
 #include <string>
 #include <vector>
 
@@ -30,73 +29,6 @@ std::string tempDir (const char* name)
     std::filesystem::remove_all (dir);
     return dir.string();
 }
-}
-
-TEST (preferences_defaults_and_table)
-{
-    const Preferences p;
-    CHECK (p.valueBubbles && p.doubleClickResets && p.mouseWheel && p.keyboardShortcuts && p.silenceOnStop);
-    CHECK (! p.freqSemitones && ! p.mpeByDefault && ! p.mpeBendToX && ! p.mpeYBipolar);
-    CHECK (! p.limitModDepth && ! p.modWheelToWtPos && ! p.loadMidiMapFromPresets && ! p.ultraRender);
-    CHECK_EQ (preferenceCount(), size_t { 13 });
-    std::set<std::string> keys;
-    for (size_t i = 0; i < preferenceCount(); ++i)
-        CHECK (keys.insert (preferenceTable()[i].key).second && std::string (preferenceTable()[i].label).size() > 5);
-    // every field of the struct is in the table: flipping each one makes a difference
-    for (size_t i = 0; i < preferenceCount(); ++i)
-    {
-        Preferences q;
-        q.*(preferenceTable()[i].field) = ! (q.*(preferenceTable()[i].field));
-        CHECK (q != p);
-        CHECK (! (q == p));
-    }
-}
-
-TEST (preferences_file_round_trips_and_survives_damage)
-{
-    const std::string dir = tempDir ("file");
-    CHECK (loadPreferences (dir) == Preferences {});   // no file: the defaults
-    Preferences p;
-    for (size_t i = 0; i < preferenceCount(); ++i)
-        p.*(preferenceTable()[i].field) = (i % 2) == 0 ? ! (p.*(preferenceTable()[i].field)) : p.*(preferenceTable()[i].field);
-    CHECK (p != Preferences {});
-    CHECK (savePreferences (dir, p));
-    CHECK (loadPreferences (dir) == p);
-    CHECK (! std::filesystem::exists (preferencesPath (dir) + ".tmp"));
-    // deterministic text
-    CHECK_EQ (serializePreferences (p), serializePreferences (loadPreferences (dir)));
-
-    // a member that is missing or has another type keeps its default; unknown members and nested values are skipped
-    Preferences q;
-    const std::string text = "{\"format\":\"synthyboy-preferences\",\"version\":3,\"future\":{\"a\":[1,2,{\"b\":\"c\"}]},\"mouseWheel\":false,\"valueBubbles\":\"no\",\"freqSemitones\":true}";
-    CHECK (parsePreferences (text.data(), text.size(), q));
-    CHECK (! q.mouseWheel && q.freqSemitones && q.valueBubbles && q.doubleClickResets);
-
-    // refusals leave the output alone
-    Preferences keep;
-    keep.freqSemitones = true;
-    for (const char* bad : { "", "garbage", "{}", "{\"format\":\"other\",\"freqSemitones\":false}", "{\"format\":\"synthyboy-preferences\",\"freqSemitones\":", "[1,2]",
-                             "{\"format\":\"synthyboy-preferences\",\"freqSemitones\":false" })
-    {
-        Preferences r = keep;
-        CHECK (! parsePreferences (bad, std::string (bad).size(), r));
-        CHECK (r == keep);
-    }
-    // a damaged file on disk: the defaults, never a crash
-    {
-        std::ofstream out (preferencesPath (dir), std::ios::binary | std::ios::trunc);
-        out << "{\"format\":\"synthyboy-preferences\",\"mouseWheel\":fal";
-    }
-    CHECK (loadPreferences (dir) == Preferences {});
-    CHECK (! savePreferences ("", p));
-    // every prefix of a good document is refused or parses to a subset of it, without a crash
-    const std::string good = serializePreferences (p);
-    for (size_t n = 0; n < good.size(); ++n)
-    {
-        Preferences r;
-        (void) parsePreferences (good.data(), n, r);
-    }
-    std::filesystem::remove_all (dir);
 }
 
 TEST (midi_map_files_default_map_and_serum_ids)

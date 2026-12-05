@@ -1,4 +1,4 @@
-// SynthyBoy - bench: the cost of one effect object on its own (archived-doc section 2.2, task T01): Reverb (six algorithms), Convolve (five impulse lengths) and
+// SynthyBoy - bench: the cost of one effect object on its own (task T01): Reverb (six algorithms), Convolve (five impulse lengths) and
 // Hyper / Dimension (unison 1 .. 7, Dimension off and on), run directly with no engine around them on a fixed stereo program in 32-sample chunks (the way FxModule::process calls
 // the effects; Convolve in blocks of 128), 44.1 kHz, thread CPU time per chunk.
 // Copyright (C) 2026 Safian Szabolcs

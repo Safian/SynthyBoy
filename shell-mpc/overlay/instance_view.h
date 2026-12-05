@@ -221,7 +221,7 @@ public:
     virtual int playSelection (int /*group*/) const noexcept { return 1; }
     /** The overlay compact view sets the oscillator selector of the Play page (1 .. 5: Sub, A, B, C, Noise) like the host's own widget (saved in the chunk, the proxies and the host follow). */
     virtual void setPlaySelection (int /*group*/, int /*instance*/) noexcept {}
-    /** The chunk-only view state of the merged tabs (`mpcTabView`, no host parameter, no engine parameter; docs/MPC.md "Tab view state" (as of ef9bcb8d0)): `what` kTabViewRnd = the random LFO being edited (0 = a standard LFO, 1 .. 4),
+    /** The chunk-only view state of the merged tabs (`mpcTabView`, no host parameter, no engine parameter): `what` kTabViewRnd = the random LFO being edited (0 = a standard LFO, 1 .. 4),
         kTabViewWaveView = oscillator wavetable display view (0 = 2D: the current wave only, 1 = STACK: the frames stacked with an offset; one icon button each on the OSC page). Default 0. A project reload (effSetChunk) restores them, a chunk without them gives 0; a program change leaves them. Lock free.
         The Env and LFO selections themselves are the Play selectors (playSelection (1) / (2)): the tab and the Play page share them. */
     static constexpr int kTabViewRnd = 0, kTabViewWaveView = 1, kTabViewFields = 2;
@@ -270,12 +270,12 @@ public:
     virtual void setScalarCurve (int /*which*/, const std::vector<synthyboy::ContentPoint>& /*points*/, bool /*final*/ = true) {}
     /** A drawn PZ response for F1 / F2. A queued edit belongs to the preset in which it was made. */
     virtual void setFilterCurve (int /*filter*/, const std::vector<synthyboy::ContentFilterCurvePoint>& /*points*/, uint64_t /*generation*/, bool /*final*/ = true) {}
-    /** The plugin-wide pad pressure layer (shell parameters "Pad Pressure" and "Pad Pressure Amount", docs/MPC.md "Pad pressure" (as of ef9bcb8d0)): fills `on` and `percent` (0 .. 100) and returns true, false when this instance has none
+    /** The plugin-wide pad pressure layer (shell parameters "Pad Pressure" and "Pad Pressure Amount"): fills `on` and `percent` (0 .. 100) and returns true, false when this instance has none
         (the Master page then shows the two controls disabled). Lock free. */
     virtual bool padPressure (bool& /*on*/, float& /*percent*/) const noexcept { return false; }
     /** The Master page sets the layer (the instance applies it to its settings and to the engine, the chunk keeps it). Lock free. */
     virtual void setPadPressure (bool /*on*/, float /*percent*/) noexcept {}
-    /** The output limiter of the plugin (Master page, OUTPUT block, "LIMIT"; docs/MPC.md "Output limiter" (as of ef9bcb8d0)): fills `on` with the state the output stage runs and returns true, false when this
+    /** The output limiter of the plugin (Master page, OUTPUT block, "LIMIT"): fills `on` with the state the output stage runs and returns true, false when this
         instance has none (the toggle is then disabled). Lock free. */
     virtual bool outputLimiter (bool& /*on*/) const noexcept { return false; }
     /** The Master page switches the limiter (the instance applies it to its output stage, the chunk keeps it). Lock free. */

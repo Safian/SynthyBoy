@@ -30,3 +30,20 @@ if(Python3_Interpreter_FOUND)
         endif()
     endforeach()
 endif()
+
+# The Python tests that live next to the code they test, one ctest entry per file, the same names (synthyboy_py_<name>): they run in their own directory (they import
+# their siblings), no device. tools/contentpack/tests is registered in tools/contentpack/CMakeLists.txt (synthyboy_py_contentpack).
+if(Python3_Interpreter_FOUND)
+    file(GLOB SYNTHYBOY_PY_XL_UI_TESTS CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/scripts/xl-ui-test/test_*.py")
+    foreach(py_test ${SYNTHYBOY_PY_XL_UI_TESTS})
+        get_filename_component(py_file "${py_test}" NAME)
+        get_filename_component(py_stem "${py_test}" NAME_WE)
+        string(REGEX REPLACE "^test_" "" py_short "${py_stem}")
+        add_test(NAME synthyboy_py_xl_ui_${py_short}
+                 COMMAND "${Python3_EXECUTABLE}" -m unittest discover -s . -p "${py_file}"
+                 WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}/scripts/xl-ui-test")
+    endforeach()
+    add_test(NAME synthyboy_py_mpc_open_screen
+             COMMAND "${Python3_EXECUTABLE}" -m unittest discover -s . -p test_mpc_screen.py
+             WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}/.agents/skills/mpc-open-screen")
+endif()

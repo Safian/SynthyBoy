@@ -1,4 +1,4 @@
-// SynthyBoy - core tests: shared helpers of the warp ADAA kernel tests (archived-doc tasks W0, W1, W2).
+// SynthyBoy - core tests: shared helpers of the warp ADAA kernel tests.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once

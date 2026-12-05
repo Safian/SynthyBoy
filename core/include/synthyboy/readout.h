@@ -1,4 +1,4 @@
-// SynthyBoy - core: the live values the engine hands to the display (GROUPA2 WP-17, archived-doc 4.32).
+// SynthyBoy - core: the live values the engine hands to the display (GROUPA2 WP-17).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //

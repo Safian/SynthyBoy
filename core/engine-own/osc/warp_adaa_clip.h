@@ -1,4 +1,4 @@
-// SynthyBoy - own engine: first-order ADAA kernels of the sample-domain oscillator warps, the clip family and Quantize (archived-doc sections 3.4 and 3.5).
+// SynthyBoy - own engine: first-order ADAA kernels of the sample-domain oscillator warps, the clip family and Quantize.
 // The kernel returns the average of the warp law over the straight line between the previous and the current input sample, (F (b) - F (a)) / (b - a), with F the antiderivative
 // of the law in closed form, so the stair steps and the corners of the law do not alias. Pure functions of (state, input, amount): no allocation, no libm beyond floor and fabs, one divide.
 // Copyright (C) 2026 Safian Szabolcs

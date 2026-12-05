@@ -1,4 +1,4 @@
-// SynthyBoy - core/granular: the granular oscillator DSP (classic wavetable synth manual p.85 - 103, archived-doc 4.37).
+// SynthyBoy - core/granular: the granular oscillator DSP (classic wavetable synth manual p.85 - 103).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //

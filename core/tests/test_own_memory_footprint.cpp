@@ -1,4 +1,4 @@
-// SynthyBoy - own engine tests: memory footprint and prepare time of OwnEngine::prepare () (archived-doc, task T1).
+// SynthyBoy - own engine tests: memory footprint and prepare time of OwnEngine::prepare () (task T1).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //

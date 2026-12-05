@@ -6,7 +6,7 @@
 find_package(Python3 COMPONENTS Interpreter QUIET)
 if(Python3_Interpreter_FOUND)
     # unit tests of the tool (temporary packs; the real factory pack builds, verifies and is reproducible)
-    add_test(NAME synthyboy_test_contentpack
+    add_test(NAME synthyboy_py_contentpack
              COMMAND "${Python3_EXECUTABLE}" -I -m unittest discover -s "${CMAKE_CURRENT_SOURCE_DIR}/tests" -v)
 
     # the shipped factory pack is exactly what its contentpack.json says (every file, SHA-256 and size, nothing unlisted)

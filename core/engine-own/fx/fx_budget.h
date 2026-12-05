@@ -1,4 +1,4 @@
-// SynthyBoy - own engine: the FX cost budget of a quality tier (Quality::fxBudgetPct), docs/perf/fx-budget.md. A cost table per module type and configuration (the Key 61 calibration) and
+// SynthyBoy - own engine: the FX cost budget of a quality tier (Quality::fxBudgetPct), docs/dsp-knowledge/fx-budget.md. A cost table per module type and configuration (the Key 61 calibration) and
 // the admission of the effect instances in the chain order: deterministic, allocation free, a function of the effect configuration only.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later

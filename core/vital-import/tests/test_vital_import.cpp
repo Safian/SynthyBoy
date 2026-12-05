@@ -1,4 +1,4 @@
-// SynthyBoy - tests of the Vital preset importer (archived-doc Annex C).
+// SynthyBoy - tests of the Vital preset importer.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
@@ -32,6 +32,10 @@ using sbfx::Fixture;
 
 namespace
 {
+// The parameter table starts with the keys the importer maps (730 rows + 22 specials + 128 mod source / destination, checked below) and the modulation sources 1 .. 28.
+constexpr size_t kVitalKeys = 880;
+constexpr int kVitalModSources = 28;
+
 ImportResult run (const std::string& json, ImportOptions opt = {})
 {
     return importVitalPreset (json.data(), json.size(), opt);
@@ -62,7 +66,7 @@ bool hasReason (const ImportResult& r, Reason reason)
 
 bool valuesInRange (const ImportResult& r)
 {
-    for (size_t i = 0; i < kNumKeysV2; ++i)
+    for (size_t i = 0; i < kVitalKeys; ++i)
     {
         const float v = r.values.plain[i];
         if (! std::isfinite (v) || constrainValue (paramTable()[i], v) != v)
@@ -116,7 +120,7 @@ TEST (vi_table_vs_params)
     }
     // 730 + 22 specials + 128 mod source / destination = 880: nothing missing, nothing extra
     size_t special = 0, modSrcDst = 0;
-    for (size_t i = 0; i < kNumKeysV2; ++i)
+    for (size_t i = 0; i < kVitalKeys; ++i)
     {
         const std::string k = paramTable()[i].key;
         if (keys.count (k) != 0)
@@ -131,9 +135,9 @@ TEST (vi_table_vs_params)
     }
     CHECK_EQ (special, static_cast<size_t> (22));
     CHECK_EQ (modSrcDst, static_cast<size_t> (128));
-    CHECK_EQ (kNumKeysV2, static_cast<size_t> (880));
+    CHECK_EQ (kVitalKeys, static_cast<size_t> (880));
     size_t modulatable = 0;
-    for (size_t i = 0; i < kNumKeysV2; ++i)
+    for (size_t i = 0; i < kVitalKeys; ++i)
         if ((paramTable()[i].flags & kParamModulatable) != 0)
         {
             ++modulatable;
@@ -185,7 +189,7 @@ TEST (vi_fixture_default_patch_round_trip)
     CHECK (r.status == ImportStatus::ok);
     const ParamValues d = ParamValues::defaults();
     int bad = 0;
-    for (size_t i = 0; i < kNumKeysV2; ++i)
+    for (size_t i = 0; i < kVitalKeys; ++i)
         if (std::fabs (r.values.plain[i] - d.plain[i]) > 1e-4 * (paramTable()[i].max - paramTable()[i].min) + 1e-5)
         {
             ++bad;
@@ -213,7 +217,7 @@ TEST (vi_round_trip_random_patches)
     for (int iter = 0; iter < 150; ++iter)
     {
         ParamValues v = ParamValues::defaults();
-        for (size_t i = 0; i < kNumKeysV2; ++i)
+        for (size_t i = 0; i < kVitalKeys; ++i)
         {
             const ParamInfo& p = paramTable()[i];
             if (isSpecialKey (p.key))
@@ -235,7 +239,7 @@ TEST (vi_round_trip_random_patches)
         std::vector<std::pair<int, int>> chosen; // source choice, destination choice
         for (int s = 0; s < k; ++s)
         {
-            const int src = 1 + static_cast<int> (rng.u32() % kNumModSourcesV2);
+            const int src = 1 + static_cast<int> (rng.u32() % kVitalModSources);
             const int dst = 1 + static_cast<int> (rng.u32() % 269u);
             f.mods.emplace_back (vitalSourceName (modSourceTable()[src - 1].key), controlOfKey (paramTable()[modDestinationParamIndex (static_cast<size_t> (dst))].key));
             const ModSlotParams sp = modSlotParams (s);
@@ -267,7 +271,7 @@ TEST (vi_round_trip_random_patches)
         CHECK (r.status == ImportStatus::ok);
         if (r.status != ImportStatus::ok)
             return;
-        for (size_t i = 0; i < kNumKeysV2; ++i)
+        for (size_t i = 0; i < kVitalKeys; ++i)
         {
             const ParamInfo& p = paramTable()[i];
             if (std::fabs (r.values.plain[i] - v.plain[i]) > 2e-4 * (p.max - p.min) + 2e-5 * std::fabs (v.plain[i]))
@@ -482,7 +486,7 @@ TEST (vi_fixture_mod_matrix)
 {
     // 64 connections: every source, bipolar / stereo / bypass / power, unsupported source and destination, a duplicate pair
     Fixture f = sbfx::defaultPatch();
-    for (int s = 0; s < kNumModSourcesV2; ++s)
+    for (int s = 0; s < kVitalModSources; ++s)
         f.mods.emplace_back (vitalSourceName (modSourceTable()[s].key), "filter_1_cutoff");
     f.mods.emplace_back ("bogus_source", "filter_1_cutoff");            // 29: unsupported source
     f.mods.emplace_back ("lfo_1", "sub_level");                 // 30: no such destination
@@ -500,7 +504,7 @@ TEST (vi_fixture_mod_matrix)
     f.set ("modulation_64_amount", -1.0);
     const auto r = run (f);
     CHECK (r.status == ImportStatus::ok);
-    for (int s = 0; s < kNumModSourcesV2; ++s)
+    for (int s = 0; s < kVitalModSources; ++s)
     {
         const ModSlotParams sp = modSlotParams (s);
         CHECK_EQ (r.values.plain[sp.source], static_cast<float> (s + 1));
@@ -931,7 +935,7 @@ TEST (vi_fixture_sample_sub_metadata)
     ParamValues v2;
     const auto lr = loadPreset (text.data(), text.size(), m2, v2);
     CHECK (lr.status == LoadStatus::ok);
-    for (size_t i = 0; i < kNumKeysV2; ++i)
+    for (size_t i = 0; i < kVitalKeys; ++i)
         CHECK_NEAR (v2.plain[i], r.values.plain[i], 1e-4 * std::fabs (r.values.plain[i]) + 1e-5);
     f.name = "../../x";
     CHECK_EQ (run (f).meta.name, std::string ("../../x"));
@@ -1849,7 +1853,7 @@ TEST (vi_smooth_interpolation_is_imported)
 
 // The built-in shortcut (a single frame equal to a built-in single cycle is not stored) and its limit: a table is only "the built-in" when the
 // WAVEFORM is the same. Vital's own `Init` (a falling saw with its jump at mid cycle, the opposite polarity of our rising Saw) and a phase shifted
-// `Sine` are different waveforms: a built-in table has no phase / polarity to offer, so they are stored (archived-doc 6).
+// `Sine` are different waveforms: a built-in table has no phase / polarity to offer, so they are stored.
 TEST (vi_single_cycle_shortcut_needs_the_same_waveform)
 {
     using namespace sbfx;

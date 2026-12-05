@@ -1,4 +1,4 @@
-// SynthyBoy - core: parsing of the embedded content of a .vital file (archived-doc 1.1, 1.3).
+// SynthyBoy - core: parsing of the embedded content of a .vital file.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 

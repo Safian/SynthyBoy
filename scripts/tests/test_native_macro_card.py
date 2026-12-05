@@ -94,11 +94,11 @@ class TestNativeMacroCard(unittest.TestCase):
         self.assertGreaterEqual(nmc.NATIVE_KNOB_RECT[3], 56)
         self.assertGreaterEqual(nmc.NAME_HIT_RECT[2], 56)
         self.assertGreaterEqual(nmc.NAME_HIT_RECT[3], 56)
-        self.assertGreaterEqual(nmc.TARGET_RECT[2], 56)
-        self.assertGreaterEqual(nmc.TARGET_RECT[3], 56)
+        self.assertGreaterEqual(nmc.SKIN_TARGET_RECT[2], 56)
+        self.assertGreaterEqual(nmc.SKIN_TARGET_RECT[3], 56)
         self.assertLessEqual(nmc.NATIVE_KNOB_RECT[1] + nmc.NATIVE_KNOB_RECT[3], nmc.VALUE_RECT[1])
         self.assertLessEqual(nmc.VALUE_RECT[1] + nmc.VALUE_RECT[3], nmc.NAME_HIT_RECT[1])
-        self.assertLessEqual(nmc.NAME_HIT_RECT[1] + nmc.NAME_HIT_RECT[3], nmc.TARGET_RECT[1])
+        self.assertLessEqual(nmc.SKIN_DIAL_RECT[1] + nmc.NAME_HIT_RECT[1] + nmc.NAME_HIT_RECT[3], nmc.SKIN_TARGET_RECT[1])
         for i in range(8):
             instance = nmc.build_macro_card_instance("Macro", 300+i, (0,0,nmc.CARD_WIDTH,nmc.CARD_HEIGHT),
                           caption=f"MACRO {i+1}", target_handle=f"FromGesture/Parameter {500+i}")
@@ -119,7 +119,7 @@ class TestNativeMacroCard(unittest.TestCase):
                 level_def, strip_im, "MACRO 1", 50, "F1 CUTOFF", width=nmc.CARD_WIDTH, height=nmc.CARD_HEIGHT
             )
 
-        self.assertEqual(card.size, (152, 238))
+        self.assertEqual(card.size, (nmc.CARD_WIDTH, nmc.CARD_HEIGHT))
         arr = np.array(card)
 
         # 1. No red pixels (generic red knob is forbidden; our active arc is cyan #4c8dff)
@@ -135,14 +135,14 @@ class TestNativeMacroCard(unittest.TestCase):
         self.assertGreater(np.sum(cyan_mask), 50, "Cyan LEVEL dial arc pixels must be rendered")
 
         # 4. Value and Name must have a clean horizontal band of background pixels (no text overlap)
-        gap_y0 = nmc.VALUE_RECT[1] + nmc.VALUE_RECT[3] + 2
-        gap_y1 = nmc.NAME_RECT[1] - 2
+        gap_y0 = nmc.SKIN_DIAL_RECT[1] + nmc.VALUE_RECT[1] + nmc.VALUE_RECT[3] + 2
+        gap_y1 = nmc.SKIN_DIAL_RECT[1] + nmc.NAME_RECT[1] - 2
         gap_band = arr[gap_y0:gap_y1, 8:nmc.CARD_WIDTH - 8, :3]
         bright_in_gap = np.sum(np.sum(gap_band, axis=2) > 220)
         self.assertEqual(bright_in_gap, 0, "Value and Name must have a clean vertical gap with zero overlapping text pixels")
 
         level_bg = level_def["backgroundData"]["unfocussed"]["colour"]
-        self.assertEqual(card.getpixel((10, 70))[:3], tuple(bytes.fromhex(level_bg[-6:])))
+        self.assertEqual(card.getpixel((10, nmc.SKIN_DIAL_RECT[1] + 70))[:3], tuple(bytes.fromhex(level_bg[-6:])))
 
     def test_render_macro_preview_generates_valid_image(self):
         """Verify render_macro_preview generates valid 3-card preview."""

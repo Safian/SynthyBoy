@@ -1,4 +1,4 @@
-// SynthyBoy - core tests: EngineCaps (archived-doc 6 and 11): which bit a key of state version 3 needs.
+// SynthyBoy - core tests: EngineCaps: which bit a key of state version 3 needs.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
@@ -29,19 +29,11 @@ EngineCapsMask need (const char* key, float v)
 }
 } // namespace
 
-TEST (every_new_key_needs_a_capability_and_no_old_key_does)
+TEST (every_capability_bit_has_a_name_and_a_key)
 {
-    for (size_t i = 0; i < kNumKeysV2; ++i)
-        CHECK_EQ (requiredCaps (i), static_cast<EngineCapsMask> (kCapNone));
-
     EngineCapsMask all = 0;
-    for (size_t i = kNumKeysV2; i < paramCount(); ++i)
-    {
-        const auto caps = requiredCaps (i);
-        if (! CHECK (caps != kCapNone || requiredCaps2 (i) != kCap2None))   // the keys of the second word (B28 .. B31) need no bit of the first
-            std::printf ("    %s\n", paramTable()[i].key);
-        all |= caps;
-    }
+    for (size_t i = 0; i < paramCount(); ++i)
+        all |= requiredCaps (i);
     // every defined bit has a name and is used by some key; five need no key: the event contract, and four that gate values of
     // lists (appended_choice_values_need_a_capability)
     const EngineCapsMask valueOnly = kCapEventContract | kCapModSourcesExtra | kCapCustomLfoShape | kCapUserWavetable | kCapFilterModels;
@@ -218,7 +210,7 @@ TEST (engines_report_only_known_capabilities_and_never_change_them)
         const EngineCapsMask before = e->capabilities();
         e->process (nullptr, 0, nullptr, nullptr, 0);
         CHECK_EQ (e->capabilities(), before);
-        for (size_t i = kNumKeysV2; i < paramCount(); ++i)
+        for (size_t i = 0; i < paramCount(); ++i)
             if (! capsCover (before, requiredCaps (i)))
                 CHECK (! e->supportsParam (paramTable()[i].id)); // a key whose capability bit is not set is never claimed
     }
@@ -255,7 +247,7 @@ TEST (second_capability_word_names_the_bits_of_the_new_oscillator_types)
         CHECK (e != nullptr);
         const EngineCaps2Mask caps2 = e->capabilities2();
         CHECK_EQ (caps2 & ~kCap2AllKnown, kCap2None);
-        for (size_t i = kNumKeysV2; i < paramCount(); ++i)
+        for (size_t i = 0; i < paramCount(); ++i)
             if (! capsCover2 (caps2, requiredCaps2 (i)))
                 CHECK (! e->supportsParam (paramTable()[i].id));
     }

@@ -70,7 +70,7 @@ and runs the vectors against `EngineKind::own`.
 
 The earlier engine additions are our own design (with a modern wavetable synth manual
 as the public reference); a document covers an addition only where the reference path is what defines its sound, or where the
-addition changes the behaviour of the baseline. The own-engine gap list is archived-doc.
+addition changes the behaviour of the baseline.
 
 ## Measurement status (2026-11-12, second pass)
 

@@ -1,5 +1,5 @@
 // SynthyBoy - paramdump: the whole parameter table as JSON, the machine readable description of the parameters
-// (docs/ARCHITECTURE.md R4). docs/params.json is this output; hand editing turns it into docs/PARAMETERS.md.
+// (docs/ARCHITECTURE.md R4). docs/params.json is this output.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
@@ -295,7 +295,7 @@ int dumpParams()
     return 0;
 }
 
-/** What the own engine acts on, key by key (archived-doc): "live" = IEngine::supportsParam, "dimmed" = the rule of the UI (capability bits,
+/** What the own engine acts on, key by key: "live" = IEngine::supportsParam, "dimmed" = the rule of the UI (capability bits,
     capStateForKey): a key whose required capability bits the engine does not report is drawn dimmed. A key that is neither live nor dimmed is editable, stored and has no effect. */
 int dumpOwnEngineGap()
 {

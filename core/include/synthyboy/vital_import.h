@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// archived-doc (sections 1.1 - 1.4, Annex A.2). No I/O, no threads, no globals.
+// No I/O, no threads, no globals.
 // The importer works on bytes handed over by the host; the result is plain data.
 #pragma once
 
@@ -186,7 +186,7 @@ struct ContentRefs
     }
 };
 
-/** Host-side interface for wavetable and sample storage (archived-doc Annex A.2, A26). */
+/** Host-side interface for wavetable and sample storage. */
 struct ContentStore
 {
     virtual ~ContentStore() = default;
@@ -264,7 +264,7 @@ ImportResult importVitalLfoFile (const void* data, size_t size, const ImportOpti
     contentRefs fills pack/file for the wavetables the host stored. */
 std::string serializeImportedPreset (const ImportResult& result, const PresetMeta& finalMeta, const ContentRefs& contentRefs);
 
-// ---- batch import (archived-doc 2.6) and .vitalbank --------------------------------------------------------
+// ---- batch import and .vitalbank --------------------------------------------------------
 
 /** What a file name says it holds (case-insensitive extension): .vital preset, .vitaltable wavetable, .vitallfo LFO shape. */
 enum class VitalFileKind : uint8_t { unknown, preset, wavetable, lfo };

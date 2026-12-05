@@ -1,4 +1,4 @@
-// SynthyBoy - core/serum-import: the mapping tables of the Serum 2 importer (archived-doc 4.26, assumptions A325 ..).
+// SynthyBoy - core/serum-import: the mapping tables of the Serum 2 importer (assumptions A325 ..).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //

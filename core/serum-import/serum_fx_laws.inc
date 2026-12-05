@@ -1,4 +1,4 @@
-// Committed source, measured against Serum (data: archived-doc) (Serum 2.1.5 - ours, dB, a C3 saw at 100 % wet).
+// Committed source, measured against Serum (Serum 2.1.5 - ours, dB, a C3 saw at 100 % wet).
 // SB_DIST_ROWS: per distortion mode the points (Serum drive 0 .. 100, our drive 0 .. 30 dB, gain of the wet signal in dB); SB_HYPER_GAINS: the wet gain of the Hyper / Dimension module by the
 // unison count 0 .. 7; SB_WET_GAINS: the wet gain by module type (the order of FxInstanceType 1 .. 13).
 #define SB_DIST_ROWS \

@@ -1,4 +1,4 @@
-// SynthyBoy - core tests: the FROZEN REFERENCE of Hyper / Dimension (archived-doc task T06): hyper_dimension.h + hyper_dimension.cpp of today merged into one header
+// SynthyBoy - core tests: the FROZEN REFERENCE of Hyper / Dimension: hyper_dimension.h + hyper_dimension.cpp of today merged into one header
 // (all member functions inline) in namespace synthyboy::fx::ref. Test only; never edit it (test_fxopt_hyper_ref.cpp pins its output).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later

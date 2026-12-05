@@ -1,4 +1,4 @@
-// SynthyBoy - core: the effect types of the instance pool and the descriptor table (archived-doc, 13-new-keys.md 4.23).
+// SynthyBoy - core: the effect types of the instance pool and the descriptor table (13-new-keys.md 4.23).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //

@@ -1,4 +1,4 @@
-// SynthyBoy - core: the user library of small JSON items (WP-01 f, archived-doc 4.25).
+// SynthyBoy - core: the user library of small JSON items (WP-01 f).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //

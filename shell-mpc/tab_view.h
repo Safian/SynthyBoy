@@ -1,4 +1,4 @@
-// SynthyBoy - MPC shell: the chunk-only view state of the merged tabs ("mpcTabView", docs/MPC.md "Tab view state" (as of ef9bcb8d0)). Small numbers, no host parameter and no engine parameter:
+// SynthyBoy - MPC shell: the chunk-only view state of the merged tabs ("mpcTabView"). Small numbers, no host parameter and no engine parameter:
 //   rnd     0 .. 4   the random LFO being edited on the LFO tab (0 = a standard LFO; the standard one is the Play LFO selector)
 //   waveView 0 .. 1  the oscillator wavetable display view (0 = 2D: only the current wave, 1 = STACK: the frames stacked with a vertical offset)
 // The chunk member is `,"mpcTabView":{"rnd":2,"waveView":1}` before the last closing brace, after the Play selectors (and before the limiter and pad pressure members, which are read from the tail).

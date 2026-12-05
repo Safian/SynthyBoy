@@ -1,4 +1,4 @@
-// SynthyBoy - own engine tests: first-order ADAA of the distortion types 7 (Diode 1) and 8 (Diode 2) (archived-doc task E3).
+// SynthyBoy - own engine tests: first-order ADAA of the distortion types 7 (Diode 1) and 8 (Diode 2).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include <algorithm>

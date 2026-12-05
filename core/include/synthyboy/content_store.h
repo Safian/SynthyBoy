@@ -1,4 +1,4 @@
-// SynthyBoy - core: the content store seam (archived-doc 5, 11 C1/C4, ARCHITECTURE 5.2).
+// SynthyBoy - core: the content store seam (11 C1/C4, ARCHITECTURE 5.2).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //

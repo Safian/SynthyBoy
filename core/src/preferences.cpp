@@ -20,22 +20,6 @@ namespace
 {
 constexpr size_t kMaxFileBytes = 1u << 20;
 
-const PreferenceInfo kTable[] = {
-    { "valueBubbles", "Parameter value bubbles", &Preferences::valueBubbles },
-    { "doubleClickResets", "Double-click resets (off: opens the value box)", &Preferences::doubleClickResets },
-    { "mouseWheel", "Mouse wheel changes controls", &Preferences::mouseWheel },
-    { "keyboardShortcuts", "Keyboard shortcuts", &Preferences::keyboardShortcuts },
-    { "freqSemitones", "Frequencies in semitones", &Preferences::freqSemitones },
-    { "mpeByDefault", "MPE enabled in a new instance", &Preferences::mpeByDefault },
-    { "mpeBendToX", "MPE pitch bend also maps to Expr X", &Preferences::mpeBendToX },
-    { "mpeYBipolar", "MPE Expr Y acts bi-directional", &Preferences::mpeYBipolar },
-    { "limitModDepth", "Limit mod depth on drop", &Preferences::limitModDepth },
-    { "modWheelToWtPos", "Mod wheel scans WT POS (editor open)", &Preferences::modWheelToWtPos },
-    { "silenceOnStop", "Silence notes and FX tails when the host stops", &Preferences::silenceOnStop },
-    { "loadMidiMapFromPresets", "Load MIDI map from presets", &Preferences::loadMidiMapFromPresets },
-    { "ultraRender", "Ultra quality when rendering", &Preferences::ultraRender },
-};
-
 /** A tiny scanner over the flat documents of this file. */
 struct Cursor
 {
@@ -176,93 +160,6 @@ void putString (std::string& s, const std::string& text)
     s += '"';
 }
 } // namespace
-
-bool Preferences::operator== (const Preferences& o) const noexcept
-{
-    for (const PreferenceInfo& info : kTable)
-        if (this->*(info.field) != o.*(info.field))
-            return false;
-    return true;
-}
-
-const PreferenceInfo* preferenceTable() noexcept { return kTable; }
-size_t preferenceCount() noexcept { return sizeof (kTable) / sizeof (kTable[0]); }
-
-std::string serializePreferences (const Preferences& prefs)
-{
-    std::string s = "{\"format\":\"synthyboy-preferences\",\"version\":1";
-    for (const PreferenceInfo& info : kTable)
-        s += std::string (",\"") + info.key + "\":" + (prefs.*(info.field) ? "true" : "false");
-    s += "}";
-    return s;
-}
-
-bool parsePreferences (const char* data, size_t size, Preferences& prefs) noexcept
-{
-    if (data == nullptr || size == 0 || size > kMaxFileBytes)
-        return false;
-    try
-    {
-        Cursor c { data, data + size };
-        if (! c.eat ('{'))
-            return false;
-        Preferences parsed = prefs;
-        bool formatOk = false;
-        if (! c.eat ('}'))
-            for (;;)
-            {
-                std::string key;
-                if (! c.string (key) || ! c.eat (':'))
-                    return false;
-                c.ws();
-                if (key == "format")
-                {
-                    std::string v;
-                    if (! c.string (v)) return false;
-                    formatOk = v == "synthyboy-preferences";
-                }
-                else if (c.p + 4 <= c.end && std::strncmp (c.p, "true", 4) == 0)
-                {
-                    c.p += 4;
-                    for (const PreferenceInfo& info : kTable) if (key == info.key) parsed.*(info.field) = true;
-                }
-                else if (c.p + 5 <= c.end && std::strncmp (c.p, "false", 5) == 0)
-                {
-                    c.p += 5;
-                    for (const PreferenceInfo& info : kTable) if (key == info.key) parsed.*(info.field) = false;
-                }
-                else if (! c.skip())
-                    return false;
-                if (c.eat (',')) continue;
-                if (! c.eat ('}')) return false;
-                break;
-            }
-        if (! formatOk)
-            return false;
-        prefs = parsed;
-        return true;
-    }
-    catch (...)
-    {
-        return false;
-    }
-}
-
-std::string preferencesPath (const std::string& dir) { return (std::filesystem::path (dir) / "preferences.json").string(); }
-
-Preferences loadPreferences (const std::string& dir)
-{
-    Preferences prefs;
-    std::string text;
-    if (! dir.empty() && readFile (preferencesPath (dir), text))
-        parsePreferences (text.data(), text.size(), prefs);
-    return prefs;
-}
-
-bool savePreferences (const std::string& dir, const Preferences& prefs)
-{
-    return ! dir.empty() && writeAtomic (preferencesPath (dir), serializePreferences (prefs));
-}
 
 // ---- MIDI maps --------------------------------------------------------------------------------------------------------------------------
 
