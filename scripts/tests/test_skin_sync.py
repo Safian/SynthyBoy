@@ -336,6 +336,7 @@ ALLOWED_ROW_KEYS = {
     "selector.skin_number_menu_cells": {"file", "width", "height", "caption_text", "inactive"},
     "name_value.skin_number_cells": {"file", "variant", "width", "height", "y", "box_width", "box_height", "inactive", "live_caption"},   # live_caption: the caption is a handle's value text
     "mod_row.skin_cells": {"file", "kind", "width"},
+    "name_value.skin_readout_lists": {"file", "height", "name", "rows", "inactive"},
     "panel.skin_block_cards": {"file", "size", "title"},
     "panel.skin_page_titles": {"file", "title"},
     "active_text.skin_cells": {"file", "text", "size", "inactive"},
@@ -356,7 +357,7 @@ PENDING_LOOK_KEYS = {
     "level.skin_stacked_dials": {"caption_height"},
 }
 # Tables that are not row tables of cells: one look record each (named variants, one-off geometry).
-LOOK_TABLES = {"selector.skin_list_variants", "name_value.skin_number_variants", "selector.skin_number_menu", "level.skin_strips", "level.skin_cells"}
+LOOK_TABLES = {"name_value.skin_readout_list", "selector.skin_list_variants", "name_value.skin_number_variants", "selector.skin_number_menu", "level.skin_strips", "level.skin_cells"}
 
 
 class TestSkinTableGuard(unittest.TestCase):

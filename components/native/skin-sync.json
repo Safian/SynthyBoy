@@ -480,6 +480,14 @@
       "target": "skin/defs_filter.json"
     },
     {
+      "name": "name_value_readouts_filter",
+      "module": "components.native.name_value.name_value",
+      "builders": [
+        "readout_lists:defs_filter.json"
+      ],
+      "target": "skin/defs_filter.json"
+    },
+    {
       "name": "level_stacked_master",
       "module": "components.native.level.level",
       "builders": [

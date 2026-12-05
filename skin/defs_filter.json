@@ -356,6 +356,22 @@
     "key": "filterNativeOutOff",
     "value": {
      "version": 2,
+     "actions": [],
+     "backgroundData": {
+      "version": 1,
+      "focussed": {
+       "version": 1,
+       "colour": "ff151a2d",
+       "image": ""
+      },
+      "unfocussed": {
+       "version": 1,
+       "colour": "ff151a2d",
+       "image": ""
+      }
+     },
+     "ignoreMousePresses": true,
+     "disableCoarseDataWheel": true,
      "componentsData": [
       {
        "version": 2,
@@ -732,29 +748,29 @@
         "bounds": "64 132 120 34"
        }
       }
-     ],
-     "actions": [],
-     "ignoreMousePresses": true,
-     "disableCoarseDataWheel": true,
-     "backgroundData": {
-      "version": 1,
-      "focussed": {
-       "version": 1,
-       "colour": "ff151a2d",
-       "image": ""
-      },
-      "unfocussed": {
-       "version": 1,
-       "colour": "ff151a2d",
-       "image": ""
-      }
-     }
+     ]
     }
    },
    {
     "key": "filterNativeOutOn",
     "value": {
      "version": 2,
+     "actions": [],
+     "backgroundData": {
+      "version": 1,
+      "focussed": {
+       "version": 1,
+       "colour": "ff151a2d",
+       "image": ""
+      },
+      "unfocussed": {
+       "version": 1,
+       "colour": "ff151a2d",
+       "image": ""
+      }
+     },
+     "ignoreMousePresses": true,
+     "disableCoarseDataWheel": true,
      "componentsData": [
       {
        "version": 2,
@@ -1131,23 +1147,7 @@
         "bounds": "64 132 120 34"
        }
       }
-     ],
-     "actions": [],
-     "ignoreMousePresses": true,
-     "disableCoarseDataWheel": true,
-     "backgroundData": {
-      "version": 1,
-      "focussed": {
-       "version": 1,
-       "colour": "ff151a2d",
-       "image": ""
-      },
-      "unfocussed": {
-       "version": 1,
-       "colour": "ff151a2d",
-       "image": ""
-      }
-     }
+     ]
     }
    },
    {

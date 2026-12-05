@@ -706,6 +706,10 @@
         "voiceHeaderLength": {"file": "defs_voice.json", "variant": "header", "width": 200, "height": 40, "box_width": 80, "box_height": 40},
         "voiceHeaderStepValue": {"file": "defs_voice.json", "variant": "header", "width": 228, "height": 40, "box_width": 112, "box_height": 40, "live_caption": true}
     },
+    "name_value.skin_readout_list": {"caption": [4, 60], "value": [64, 120], "font": 17.0},
+    "name_value.skin_readout_lists": {
+        "filterNativeOutOn": {"file": "defs_filter.json", "height": 166, "name": "Filter Native", "rows": ["DEST", "BUS 1", "BUS 2", "LEVEL", "PAN"], "inactive": "filterNativeOutOff"}
+    },
     "panel.skin_block_cards": {
         "masterNativeBlock_output": {"file": "defs_master.json", "size": [756, 252], "title": "OUTPUT"},
         "masterNativeBlock_pitch": {"file": "defs_master.json", "size": [500, 252], "title": "PITCH"},
