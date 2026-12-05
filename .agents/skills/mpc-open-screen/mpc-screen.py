@@ -413,12 +413,19 @@ def navigate(dev, target, sleep=time.sleep):
     sys.exit("mpc-screen: could not reach %s (now on %s). Screenshot: %s" % (target, view, dev.screenshot("mpc-screen-check")))
 
 
+HOST_LOAD_WAIT_S = 60   # how long open waits for the host's main screen after an install or a restart
+
+
 def open_editor_from_host(dev, sleep):
     """From the host's main screen to the plugin's editor, the way the owner does it: the second icon from the bottom of the
     left menu opens the INSTRUMENTS screen (the plugin switcher), EDIT INSTRUMENT at its bottom right opens the editor of the plugin of the
     track. Each screen is recognised from the picture before the next tap; on any other screen nothing is tapped. Returns the plugin's view."""
     profile = dev.profile
-    main, path = dev.on_host_main()
+    for _ in range(HOST_LOAD_WAIT_S):    # right after an install or a host restart the host is still loading: wait for its main screen
+        main, path = dev.on_host_main()
+        if main:
+            break
+        sleep(1.0)
     if not main:
         sys.exit("mpc-screen: the screen is neither a plugin page, the project selector nor the host's main screen; nothing tapped. Screenshot: " + path)
     dev.tap(*profile["host_menu"])
