@@ -15,6 +15,7 @@
 
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <ctime>
 #include <string>
 #include <unistd.h>
@@ -32,17 +33,21 @@ inline uint64_t monotonicNs() noexcept
 
 inline void guardTrace (const char* who, const char* event, long a = 0, long b = 0) noexcept
 {
-    try
+    // fixed buffers: this header is also compiled into the GPU helper, which is built without exception handling
+    const char* own = std::getenv ("MPCKIT_TMP_DIR");
+    const char* dir = (own != nullptr && own[0] != '\0') ? own : "/tmp";
+    char trigger[512], log[512];
+    const int nt = std::snprintf (trigger, sizeof trigger, "%s/%s-overlay-guard-trace", dir, mpckit::branding().prefix);
+    const int nl = std::snprintf (log, sizeof log, "%s/%s-overlay-guard-trace.log", dir, mpckit::branding().prefix);
+    if (nt <= 0 || nl <= 0 || nt >= static_cast<int> (sizeof trigger) || nl >= static_cast<int> (sizeof log))
+        return;   // the path does not fit: no trace
+    if (::access (trigger, F_OK) != 0)
+        return;
+    if (FILE* f = std::fopen (log, "a"))
     {
-        if (::access (mpckit::tmpFile ("overlay-guard-trace").c_str(), F_OK) != 0)
-            return;
-        if (FILE* f = std::fopen (mpckit::tmpFile ("overlay-guard-trace.log").c_str(), "a"))
-        {
-            std::fprintf (f, "%llu %s %s %ld %ld\n", static_cast<unsigned long long> (monotonicNs()), who, event, a, b);
-            std::fclose (f);
-        }
+        std::fprintf (f, "%llu %s %s %ld %ld\n", static_cast<unsigned long long> (monotonicNs()), who, event, a, b);
+        std::fclose (f);
     }
-    catch (...) {}   // the path string could not be built: no trace
 }
 
 }}}
