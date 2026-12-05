@@ -484,8 +484,8 @@ TEST (envelope_times_follow_the_display)
         std::vector<double> rel;
         for (double v : m)
             rel.push_back (v - m.back());
-        // Vital's law: the sustain is the envelope VALUE (the % of the display) and the amplitude follows the square of the envelope value: 40 log10 (s / 100) dB. (Serum 2 shows its
-        // sustain in dB; owner question Q-AUDIT-1 in 14-morning-questions.md.) Tolerance 0.6 dB.
+        // The sustain law: the sustain is the envelope VALUE (the % of the display) and the amplitude follows the square of the envelope value: 40 log10 (s / 100) dB. (Other synthesizers show its
+        // sustain in dB.) Tolerance 0.6 dB.
         checkCurve ("env1.sustain (dB below full)", xs, rel, [] (float sv) { return 40.0 * std::log10 (static_cast<double> (sv) / 100.0); }, 0.6, "dB");
     }
 }
@@ -868,7 +868,7 @@ TEST (regression_modulation_reaches_the_extra_effects_the_splitters_and_the_leve
 {
     // Found by the audit (PARAM-AUDIT-REPORT.md 4.1): the keys of Hyper / Dimension, Utility, Bode, Convolve, the three splitters were flagged modulatable but the modulation never
     // reached the DSP (StereoFxModule / SplitterBase did not run the control processors of the module). Macro 1 at 0 and at 100 % through slot 64 must sound different (more than
-    // 10 dB below the peak is no difference). The level trims of chorus and reverb are in the list as a control; compressor / delay / eq / flanger are not (owner question 115).
+    // 10 dB below the peak is no difference). The level trims of chorus and reverb are in the list as a control; compressor / delay / eq / flanger are not.
     struct Case { const char* key; Ovs ctx; float amount; };
     const std::vector<Case> cases = {
         { "utility.pan", { { "utility.on", 1.0f } }, 100.0f },        { "utility.width", { { "utility.on", 1.0f }, { "osc1.unison.voices", 5.0f } }, -100.0f }, { "utility.level", { { "utility.on", 1.0f } }, -100.0f },

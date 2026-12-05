@@ -1,5 +1,5 @@
 // SynthyBoy - MPC shell: which parameters a Q proxy drives RELATIVELY (in steps of 6 host increments, q_router.h) and which stay absolute.
-// The rule (owner's wish: a toggle, a list and a small integer stepper are STEPPED CONTROLS, a fine-grained quantised amount is a knob):
+// The rule (a toggle, a list and a small integer stepper are STEPPED CONTROLS, a fine-grained quantised amount is a knob):
 //   - every parameter whose scale is `stepped` (toggles, lists, enumerations of any length: a list of 1249 destinations cannot be reached with an absolute knob of 128 clicks);
 //   - an integer stepper (interval 1, whole numbers) of at most kMaxIntegerSteps values: voices, polyphony, bend range, octave, length, unison;
 //   - NOT a quantised value with more values than that (grains per second 1 .. 64, a percentage in steps of 1): those are amounts, the knob stays absolute.

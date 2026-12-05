@@ -1,6 +1,6 @@
 # MPC host scripting (Lua) and control surface
 
-Fact sheet only. **Decision (owner side, 2026-11-21): we do NOT write the device rootfs or the
+Fact sheet only. **Decision: we do NOT write the device rootfs or the
 device scripts, and the Lua API is not a release path for the plugin.** It is recorded so that
 nobody re-derives it and so that "can the plugin change the host tab / turn a Q-Link?" has an answer.
 

@@ -204,8 +204,7 @@ def dropdown_asset_name(width, height):
 
 # Dropdown face tokens per look: fill top, fill bottom, keyline top, keyline bottom, gradient span (start/end as a
 # fraction of the box height: constant above `start`, linear to `end`, constant below). "neon" is the skin's theme
-# (mod_row, FX). "shaded" is the Play-panel dropdown with the contrast of the catalogue's Voice selector (owner,
-# 2026-11-27): fill #141a38 to #0b0f24, keyline #27306a, the same gradient shape as "neon". Only the catalogue and the
+# (mod_row, FX). "shaded" is the Play-panel dropdown with the contrast of the catalogue's Voice selector: fill #141a38 to #0b0f24, keyline #27306a, the same gradient shape as "neon". Only the catalogue and the
 # Header ask for "shaded"; other components keep "neon".
 DROPDOWN_LOOKS = {
     "neon": ("theme.neon.panel0", "theme.neon.panel1", "theme.neon.keyline", "theme.neon.keyline",
