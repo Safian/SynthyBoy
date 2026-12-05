@@ -182,7 +182,7 @@ def apply_dial_text_style(text_style, disabled=False):
 
 
 def dial_caption_style(text_style, disabled=False):
-    """The name of a dial: the dial text style, upper case (the caption is the same style as the value, owner 2026-11-27)."""
+    """The name of a dial: the dial text style, upper case (the caption is the same style as the value)."""
     apply_dial_text_style(text_style, disabled)
     text_style["case"] = "Upper Case"
     return text_style

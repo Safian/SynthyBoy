@@ -45,7 +45,7 @@
 
 - Page with 32 native Meters bound to plugin parameters (self-test 25 steps/s): the host commits **a fixed 20 frames/s** (199 commits in 10 s, 1199 in 60 s, gaps 50.0 ms median, 44.7..55.2), each commit flags 0x1 with 23 items. With the plugin page hidden: 0 commits. So the host redraws a visible page at 20 fps only while something on it changes, nothing when idle.
 - About 80 % of the 25/s steps are visible (201 distinct states in 10 s; 41 gaps of 80 ms and 9 of 90 ms); one torn frame (a bar half-updated, the host's software render read mid-draw) was seen.
-- Decision (owner / coordinator, 2026-11-21): level and gain-reduction meters may use host Meters (20 fps is enough, correct popup z-order); moving playhead dots and drawn curves stay on our plane (30 fps, no tearing).
+- Decision: level and gain-reduction meters may use host Meters (20 fps is enough, correct popup z-order); moving playhead dots and drawn curves stay on our plane (30 fps, no tearing).
 
 ## Key 61: host Meter redraw rate and the Info / Plotter handles (measured 2026-11-21)
 

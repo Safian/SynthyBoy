@@ -204,7 +204,7 @@ constexpr int kChoiceListSlots = choicelist::kFirstBlockSlots;
 namespace liststate
 {
 // The flags are read from ONE 32 bit set (bit = the position below): bits 0 .. 9 are the host block kListState, bits 10 .. 16 the current flags of rows 1 .. 7 (kListCurrent),
-// bits 17 .. 20 the appended tail kListMore: the current flags of rows 8 and 9, then the arrows of rows 8 and 9 (nine rows a page, owner 2026-12-01), bits 21, 22 the tail kListLate: the current flag and the arrow of
+// bits 17 .. 20 the appended tail kListMore: the current flags of rows 8 and 9, then the arrows of rows 8 and 9 (nine rows a page), bits 21, 22 the tail kListLate: the current flag and the arrow of
 // row 10 (ten rows a page; the host indices of the older cells never move).
 constexpr int kRowArrow = 0;                            // 0 .. modboard::kBaseRows - 1 (kListState + 0 .. 6): 1 when row opens a deeper level, else 0 (rows 8, 9, 10: kMoreBits / kLateBits, see arrowBit)
 constexpr int kDeeperLevel = modboard::kBaseRows;       // 7 (kListState + 7): 1 when on a deeper level (header shows the back arrow), else 0

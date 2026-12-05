@@ -99,7 +99,7 @@ public:
     /** The plot area inside the block: a margin at the left for the dB scale and at the bottom for the frequencies (the formant pad uses the whole inside). */
     void placeGraph (Rect graph, Rect power, Rect expand)
     {
-        // the cut-outs of the frame: the expand button (the power switch and the page title are in the page header row, not in the display: owner 2026-11-29); `power` is kept for a caller
+        // the cut-outs of the frame: the expand button (the power switch and the page title are in the page header row, not in the display:); `power` is kept for a caller
         // that still has a switch inside the display
         headerCorners_ = { power, expand, power.empty() ? Rect {} : Rect { graph.x + 74, graph.y + 3, std::max (0, graph.w - 204), 57 } };
         place (graph);

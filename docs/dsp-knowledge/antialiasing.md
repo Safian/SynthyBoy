@@ -1,6 +1,6 @@
 # Anti-aliasing
 
-Owner decisions D1-D5, 2026-11-21.
+Decisions D1-D5.
 
 ## Facts
 

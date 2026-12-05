@@ -25,7 +25,7 @@ Coefficients come from the bilinear transform with prewarping; BW to Q: `1/Q = 2
 nonlinearity. When `|x[n] - x[n-1]|` is below a tolerance (the page's code: 1e-5) use `f((x[n] + x[n-1]) / 2)`. Hard clip:
 `F1(x) = x^2 / 2` for `|x| <= 1`, `x sgn(x) - 1/2` outside. First order alone leaves significant aliasing; the page
 suggests combining it with modest (2x) oversampling — consistent with our measured 5.91 dB on Zero-Square
-([antialiasing.md](antialiasing.md)) and the owner's D1 (2x stage on XL/desktop).
+([antialiasing.md](antialiasing.md)) and decision D1 (2x stage on XL/desktop).
 
 
 ## Read from the PDFs (2026-11-21; text extracted with macOS PDFKit, Dattorro Fig. 1 / Table 2 checked as images)

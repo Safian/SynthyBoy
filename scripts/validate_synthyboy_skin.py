@@ -738,7 +738,7 @@ def check_choice_lists(page, definitions, findings):
     """The popup choice and screen lists: every list opens inside the host's MenuOverlay (`nativeListOverlay`, `Show Overlay` on `Mouse Down` and `Enter Pressed`),
     with plugin-driven rows (`ListOpen` / `kSlotTable`, `choice_list_slots.h`). Checks that:
     (1) any `MenuOverlay` opened via `Show Overlay` carries its own rows (direct or nested `Button`s, never bare host empty menu),
-    (2) every `ListOpen` control definition triggers `Show Overlay` -> `nativeListOverlay` (the ONE list popup, owner 2026-12-05) on both `Mouse Down` and `Enter Pressed` (directly or via a trigger child),
+    (2) every `ListOpen` control definition triggers `Show Overlay` -> `nativeListOverlay` (the ONE list popup) on both `Mouse Down` and `Enter Pressed` (directly or via a trigger child),
     (3) every `ListOpen` / `<name>List` remap pairs with `ResetOnGestureEnd/Parameter <slot_param>` for its `Data` handle in `choice_list_slots.h`."""
     slot_params, table = choice_list_table()
     param_to_slot = {parameter: s for s, parameter in enumerate(slot_params)}

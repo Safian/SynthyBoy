@@ -1,6 +1,6 @@
 # Naming: "SynthyBoy"
 
-Owner decision (2026-11-04): the product is called **SynthyBoy**. "VST" is not part of the name (VST is a registered
+Decision: the product is called **SynthyBoy**. "VST" is not part of the name (VST is a registered
 trademark of Steinberg Media Technologies GmbH; only the factual compatibility statement is used). The GitHub repository was renamed accordingly: `Safian/SynthyBoyVST` → `Safian/SynthyBoy` (the old URL redirects).
 
 ## Rules

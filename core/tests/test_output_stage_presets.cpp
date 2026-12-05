@@ -324,7 +324,7 @@ TEST (output_stage_presets_sit_at_the_stock_level)
     DirectoryContentStore store (SYNTHYBOY_TEST_CONTENT_STORE);
     const char* profiles[] = { "low", "high,voices=16,control=economy" };
 
-    // Velocity tracking = 100 in every preset (owner rule 2026-11-20)
+    // Velocity tracking = 100 in every preset
     const int velTrackIdx = findParamIndex (hashKey ("master.velocity_track"));
     CHECK (velTrackIdx >= 0);
     for (const Preset& p : presets)

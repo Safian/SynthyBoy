@@ -12,7 +12,7 @@ Items marked **(unverified)** are assumptions that must be checked before they a
 | R3 | No global state, no allocation or locks on the audio thread | Engine is an object; allocation audited in tests (§3.7) |
 | R4 | Parameter description and preset format are independent of any UI | One parameter table (`ParamInfo`) in the core is the single source for plugin params, preset I/O and docs (§4) |
 | R5 | Large content (wavetables, presets) is a separate **ContentPack**: downloadable at install, deletable, restorable; the plugin never crashes with content missing | §5 |
-| R7 | Never a half-solution (owner rule) | Every step ends in a tested, validated, shippable state; no "for now" branches |
+| R7 | Never a half-solution | Every step ends in a tested, validated, shippable state; no "for now" branches |
 
 ## 2. Own factory content, free licence
 
