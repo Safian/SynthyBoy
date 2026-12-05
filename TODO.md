@@ -110,8 +110,6 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van). Eg
   - megjegyzés: 
 - [ ] T-194 Készítsd el a kiadás hősképernyőképeit a Key 61-en és az XL-en, és válaszd ki őket; kész, ha a kiválasztott fájlok be vannak commitolva.
   - megjegyzés: 
-- [ ] T-301 [DEVICE] Key 61: tarts egy hangot, és válts hideg 256 képkockás wavetable-ű presetre; kész, ha a régi hang tisztán szól a cseréig, az új pedig egyszerre jelenik meg (effSetProgram néhány ms, az építés 300..1200 ms a fejlesztői naplóban).
-  - megjegyzés: 
 
 ### Fülre: motorváltozások
 
