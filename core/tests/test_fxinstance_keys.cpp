@@ -220,9 +220,14 @@ TEST (fxi_slots_survive_a_state_round_trip)
     ParamValues loaded = ParamValues::defaults();
     const LoadResult result = loadState (text.data(), text.size(), loaded);
     CHECK (result.status == LoadStatus::ok);
-    CHECK_EQ (result.applied, static_cast<int> (paramCount()));
+    const ParamValues defaults = ParamValues::defaults();
+    int differing = 0; // the document holds only the keys that differ from the default
     for (size_t i = 0; i < paramCount(); ++i)
+    {
+        if (values.plain[i] != defaults.plain[i]) ++differing;
         CHECK (std::fabs (loaded.plain[i] - values.plain[i]) <= 1.0e-6f);
+    }
+    CHECK_EQ (result.applied, differing);
 
     // a state without the keys leaves the pool empty
     ParamValues small0 = ParamValues::defaults();
