@@ -412,6 +412,24 @@ TEST (engine_params)
         e->setParam (12345u, 1.0f);                 // unknown id ignored
         CHECK_EQ (e->getParam (12345u), 0.0f);
 
+        // applyDefaultParams (): every parameter is at its default from the constructor; only the few writes with a side effect are repeated, none of the rest
+        {
+            auto e = createEngine();
+            const ParamInfo* table = paramTable();
+            const int count = static_cast<int> (paramCount());
+            bool atDefault = true;
+            for (int i = 0; i < count; ++i)
+                atDefault = atDefault && e->getParam (table[i].id) == table[i].def;
+            CHECK (atDefault);
+            const int written = e->applyDefaultParams();
+            CHECK (written > 0);
+            CHECK (written * 20 < count);
+            atDefault = true;
+            for (int i = 0; i < count; ++i)
+                atDefault = atDefault && e->getParam (table[i].id) == table[i].def;
+            CHECK (atDefault);
+        }
+
         // setParamAt (): the same write by the position in the table (same clamp and snap, NaN and an index outside the table ignored)
         {
             auto byId = createEngine();

@@ -262,6 +262,16 @@ if(NOT CMAKE_CROSSCOMPILING)
     target_compile_options(choice_list_host PRIVATE -Wall -Wextra -Wpedantic)
     add_test(NAME choice_list_host COMMAND choice_list_host)
 
+    # Start-up work once per process or off the host's thread: readout targets, Play presentation poll, default writes, preset index parse.
+    add_executable(startup_once_host tests/startup_once_host.cpp)
+    target_include_directories(startup_once_host PRIVATE
+        "${MPC_SDK_DIR}/framework"
+        "${CMAKE_CURRENT_SOURCE_DIR}")
+    target_link_libraries(startup_once_host PRIVATE synthyboy_core Threads::Threads ${CMAKE_DL_LIBS})
+    target_compile_features(startup_once_host PRIVATE cxx_std_17)
+    target_compile_options(startup_once_host PRIVATE -Wall -Wextra -Wpedantic)
+    add_test(NAME startup_once_host COMMAND startup_once_host "${CMAKE_SOURCE_DIR}/content/presets")
+
     # The LFO page's header dropdowns (WAVEFORM, MODE, DIRECTION): the opener write through the plugin opens the list.
     add_executable(lfo_choice_list_host tests/lfo_choice_list_host.cpp)
     target_include_directories(lfo_choice_list_host PRIVATE

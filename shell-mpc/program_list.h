@@ -8,11 +8,15 @@
 #include "synthyboy/preset.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cctype>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
+#include <map>
+#include <memory>
+#include <mutex>
 #include <string>
 #include <utility>
 #include <vector>
@@ -182,90 +186,144 @@ inline bool num (const char*& p, const char* end, unsigned long long& out)
     }
     return true;
 }
+
+/** The parsed index file: the programs (sorted by sortPrograms), the (relative path, size) pairs it lists, and the listing hash of those pairs (checked against the header). */
+struct ParsedIndex
+{
+    std::vector<ProgramEntry> programs;
+    std::vector<std::pair<std::string, unsigned long long>> files;
+    uint64_t listing = 0;
+};
+
+/** How often an index file was parsed and its listing hashed (the host test: the second instance of a process parses and hashes nothing). */
+inline std::atomic<unsigned>& parseCount() noexcept { static std::atomic<unsigned> n { 0 }; return n; }
+inline std::atomic<unsigned>& hashCount() noexcept { static std::atomic<unsigned> n { 0 }; return n; }
+
+/** Reads and parses `<presetsDir>/index.json`; false with `why` when it is missing, unparsable, of another version or inconsistent with its own header. Never throws. */
+inline bool parseIndexFile (const std::string& presetsDir, ParsedIndex& out, std::string& why)
+{
+    const std::string indexPath = presetsDir + "/index.json";
+    std::error_code ec;
+    const auto indexSize = std::filesystem::file_size (indexPath, ec);
+    if (ec || indexSize == 0 || indexSize > (4u << 20))
+    {
+        why = "no index";
+        return false;
+    }
+    std::string text (static_cast<size_t> (indexSize), '\0');
+    FILE* f = std::fopen (indexPath.c_str(), "rb");
+    if (f == nullptr)
+    {
+        why = "index not readable";
+        return false;
+    }
+    const size_t got = std::fread (&text[0], 1, text.size(), f);
+    std::fclose (f);
+    text.resize (got);
+    parseCount().fetch_add (1u, std::memory_order_relaxed);
+    const char* p = text.data();
+    const char* end = p + text.size();
+    unsigned long long version = 0, count = 0;
+    std::string listing;
+    if (! (lit (p, end, "{\"index_version\":") && num (p, end, version) && lit (p, end, ",\"count\":") && num (p, end, count) && lit (p, end, ",\"listing_hash\":") && str (p, end, listing)
+           && lit (p, end, ",\"presets\":[\n")))
+    {
+        why = "index header unparsable";
+        return false;
+    }
+    if (version != 1 || count > 100000)
+    {
+        why = "index version not known";
+        return false;
+    }
+    out.programs.reserve (static_cast<size_t> (count));
+    for (unsigned long long i = 0; i < count; ++i)
+    {
+        std::string path, name, category, group, hash;   // `group` (the Sounds browser group) is part of the index format, not used by the shell
+        unsigned long long size = 0, fv = 0, sv = 0;
+        if (! (lit (p, end, "{\"path\":") && str (p, end, path) && lit (p, end, ",\"name\":") && str (p, end, name) && lit (p, end, ",\"category\":") && str (p, end, category)
+               && lit (p, end, ",\"group\":") && str (p, end, group) && lit (p, end, ",\"size\":") && num (p, end, size) && lit (p, end, ",\"hash\":") && str (p, end, hash)
+               && lit (p, end, ",\"format_version\":") && num (p, end, fv) && lit (p, end, ",\"state_version\":") && num (p, end, sv) && lit (p, end, "}")))
+        {
+            why = "index entry unparsable";
+            return false;
+        }
+        if (i + 1 < count && ! lit (p, end, ",\n"))
+        {
+            why = "index entry unparsable";
+            return false;
+        }
+        if (path.empty() || path.find ("..") != std::string::npos || path[0] == '/')
+        {
+            why = "index path not acceptable";
+            return false;
+        }
+        ProgramEntry e;
+        e.name = std::move (name);
+        e.category = std::move (category);
+        e.path = presetsDir + "/" + path;
+        out.programs.push_back (std::move (e));
+        out.files.emplace_back (std::move (path), size);
+    }
+    hashCount().fetch_add (1u, std::memory_order_relaxed);
+    out.listing = listingHash (out.files);
+    char want[32];
+    std::snprintf (want, sizeof want, "%016llx", static_cast<unsigned long long> (out.listing));
+    if (listing != want)
+    {
+        why = "index header inconsistent";
+        return false;
+    }
+    sortPrograms (out.programs);
+    return true;
+}
+
+/** The parse of the index file of `presetsDir`, once per process: a later instance gets the same parse while the file keeps its size and modification time (a changed file is parsed again). */
+inline std::shared_ptr<const ParsedIndex> cachedIndex (const std::string& presetsDir, std::string& why)
+{
+    struct Entry { std::uintmax_t size = 0; std::filesystem::file_time_type time {}; std::shared_ptr<const ParsedIndex> parsed; };
+    static std::mutex mutex;
+    static std::map<std::string, Entry> cache;
+    std::error_code ec;
+    const std::string indexPath = presetsDir + "/index.json";
+    const auto size = std::filesystem::file_size (indexPath, ec);
+    const auto time = ec ? std::filesystem::file_time_type {} : std::filesystem::last_write_time (indexPath, ec);
+    std::lock_guard<std::mutex> lock (mutex);
+    if (! ec)
+    {
+        const auto it = cache.find (presetsDir);
+        if (it != cache.end() && it->second.size == size && it->second.time == time)
+            return it->second.parsed;
+    }
+    auto parsed = std::make_shared<ParsedIndex>();
+    if (! parseIndexFile (presetsDir, *parsed, why))
+        return nullptr;
+    if (! ec)
+        cache[presetsDir] = { size, time, parsed };
+    return parsed;
+}
+
 } // namespace index_detail
 
 /** Reads `<presetsDir>/index.json` and checks it against the directory (names and sizes only, no preset file is opened). Returns true and the programs (sorted by sortPrograms) when the index is
-    valid and current; false (and `why` says in a few words) when it is missing, unparsable, of another version, or stale: the caller then scans. Never throws. */
+    valid and current; false (and `why` says in a few words) when it is missing, unparsable, of another version, or stale: the caller then scans. Never throws. The parse and the hash of the index run once
+    per process (index_detail::cachedIndex); the directory listing is checked on every call. */
 inline bool loadPresetIndex (const std::string& presetsDir, std::vector<ProgramEntry>& out, std::string& why) noexcept
 {
     try
     {
         out.clear();
-        const std::string indexPath = presetsDir + "/index.json";
-        std::error_code ec;
-        const auto indexSize = std::filesystem::file_size (indexPath, ec);
-        if (ec || indexSize == 0 || indexSize > (4u << 20))
-        {
-            why = "no index";
+        const std::shared_ptr<const index_detail::ParsedIndex> index = index_detail::cachedIndex (presetsDir, why);
+        if (! index)
             return false;
-        }
-        std::string text (static_cast<size_t> (indexSize), '\0');
-        FILE* f = std::fopen (indexPath.c_str(), "rb");
-        if (f == nullptr)
-        {
-            why = "index not readable";
-            return false;
-        }
-        const size_t got = std::fread (&text[0], 1, text.size(), f);
-        std::fclose (f);
-        text.resize (got);
-        const char* p = text.data();
-        const char* end = p + text.size();
-        using namespace index_detail;
-        unsigned long long version = 0, count = 0;
-        std::string listing;
-        if (! (lit (p, end, "{\"index_version\":") && num (p, end, version) && lit (p, end, ",\"count\":") && num (p, end, count) && lit (p, end, ",\"listing_hash\":") && str (p, end, listing)
-               && lit (p, end, ",\"presets\":[\n")))
-        {
-            why = "index header unparsable";
-            return false;
-        }
-        if (version != 1 || count > 100000)
-        {
-            why = "index version not known";
-            return false;
-        }
-        std::vector<ProgramEntry> programs;
-        std::vector<std::pair<std::string, unsigned long long>> files;
-        programs.reserve (static_cast<size_t> (count));
-        for (unsigned long long i = 0; i < count; ++i)
-        {
-            std::string path, name, category, group, hash;   // `group` (the Sounds browser group) is part of the index format, not used by the shell
-            unsigned long long size = 0, fv = 0, sv = 0;
-            if (! (lit (p, end, "{\"path\":") && str (p, end, path) && lit (p, end, ",\"name\":") && str (p, end, name) && lit (p, end, ",\"category\":") && str (p, end, category)
-                   && lit (p, end, ",\"group\":") && str (p, end, group) && lit (p, end, ",\"size\":") && num (p, end, size) && lit (p, end, ",\"hash\":") && str (p, end, hash)
-                   && lit (p, end, ",\"format_version\":") && num (p, end, fv) && lit (p, end, ",\"state_version\":") && num (p, end, sv) && lit (p, end, "}")))
-            {
-                why = "index entry unparsable";
-                return false;
-            }
-            if (i + 1 < count && ! lit (p, end, ",\n"))
-            {
-                why = "index entry unparsable";
-                return false;
-            }
-            if (path.empty() || path.find ("..") != std::string::npos || path[0] == '/')
-            {
-                why = "index path not acceptable";
-                return false;
-            }
-            ProgramEntry e;
-            e.name = std::move (name);
-            e.category = std::move (category);
-            e.path = presetsDir + "/" + path;
-            programs.push_back (std::move (e));
-            files.emplace_back (std::move (path), size);
-        }
-        char want[32];
-        std::snprintf (want, sizeof want, "%016llx", static_cast<unsigned long long> (listingHash (files)));
-        if (listing != want)
-        {
-            why = "index header inconsistent";
-            return false;
-        }
         // the cheap directory check: the same names and sizes as the index, from the directory listing alone
+        std::error_code ec;
         std::vector<std::pair<std::string, unsigned long long>> present;
+        present.reserve (index->files.size());
         const std::filesystem::path root (presetsDir);
+        std::string prefix = root.generic_string();   // the iterator yields root / name: the relative name is the rest of the path after the root and its separator
+        if (! prefix.empty() && prefix.back() != '/')
+            prefix += '/';
         for (std::filesystem::recursive_directory_iterator it (root, std::filesystem::directory_options::skip_permission_denied, ec), last; ! ec && it != last; it.increment (ec))
         {
             std::error_code e2;
@@ -277,15 +335,19 @@ inline bool loadPresetIndex (const std::string& presetsDir, std::vector<ProgramE
                 why = "directory listing failed";
                 return false;
             }
-            present.emplace_back (std::filesystem::relative (it->path(), root, e2).generic_string(), static_cast<unsigned long long> (size));
+            std::string name = it->path().generic_string();
+            if (name.compare (0, prefix.size(), prefix) == 0)
+                name.erase (0, prefix.size());
+            else
+                name = std::filesystem::relative (it->path(), root, e2).generic_string();   // not under the root as spelt (cannot happen for an iterator of root)
+            present.emplace_back (std::move (name), static_cast<unsigned long long> (size));
         }
-        if (ec || present.size() != files.size() || listingHash (present) != listingHash (files))
+        if (ec || present.size() != index->files.size() || listingHash (std::move (present)) != index->listing)
         {
             why = "index stale (names or sizes differ from the directory)";
             return false;
         }
-        sortPrograms (programs);
-        out = std::move (programs);
+        out = index->programs;
         why = "index";
         return true;
     }

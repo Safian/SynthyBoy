@@ -90,6 +90,9 @@ public:
     virtual void setParam (uint32_t id, float plain) noexcept = 0;
     /** setParam () for a caller that holds the parameter's position in paramTable () (0 .. paramCount () - 1): no search by id. An index outside the table and NaN are ignored. */
     virtual void setParamAt (int index, float plain) noexcept = 0;
+    /** The start of a fresh engine: the engine holds every parameter at its table default from its constructor; this runs the side effects that a write of a default carries (the built-in wavetable request of the
+        oscillators, the oscillator / morph / effect type and the filter model / style switches) and nothing else. Returns the number of parameters it wrote. Call on the thread that constructed the engine, before the audio runs. */
+    virtual int applyDefaultParams() noexcept = 0;
     /** Applies the parameter table of a decoded preset. Call on the state-loading thread. */
     virtual void setPresetParams (const ParamValues& values) noexcept = 0;
     /** Ends the apply of a whole audible state (a preset or program load; not a single parameter change): call it after setPresetParams (), setMixerMasks () and the content calls of the state, from the thread that

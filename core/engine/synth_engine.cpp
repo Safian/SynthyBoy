@@ -717,6 +717,20 @@ void SynthEngine::setParamAt (int i, float plain) noexcept
         paramGen.fetch_add (1u, std::memory_order_release);
 }
 
+int SynthEngine::applyDefaultParams() noexcept
+{
+    const ParamInfo* table = paramTable();
+    const int count = static_cast<int> (paramCount());
+    int written = 0;
+    for (int i = 0; i < count; ++i)
+        if (paramHook[static_cast<size_t> (i)] != 0)   // the other defaults are in `params` already (the constructor): a write of them changes nothing
+        {
+            setParamAt (i, table[i].def);
+            ++written;
+        }
+    return written;
+}
+
 void SynthEngine::setPresetParams (const ParamValues& values) noexcept
 {
     presetStaged.fetch_add (1u, std::memory_order_acq_rel);   // first: from here the audio thread keeps the snapshot of the old state until beginPreset () and its swap

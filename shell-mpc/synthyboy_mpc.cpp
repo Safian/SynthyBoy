@@ -2679,9 +2679,35 @@ struct PluginInstance
         mod->prepareSnapshot (overlayView);
     }
 
+    /** The engine parameters the constructor wrote with a side effect (IEngine::applyDefaultParams); the host test reads it. */
+    int defaultParamWrites = 0;
+    /** How many times preparePlayPresentation () has run (the host tests). */
+    std::atomic<unsigned> playPresentationRuns { 0 };
+    /** A program or state load, and the constructor, ask for the Play presentation: it builds five UI models, which the host's thread (effSetProgram, effSetChunk, VSTPluginMain) must not pay for. The display thread
+        builds it at its next tick ("Play presentation", before the polls that report it; the wake makes that tick follow at once). Offline use (synchronousLoads) builds it before the call returns, as it applies
+        everything else. */
+    std::atomic<bool> playPresentationDue { false };
+    void requestPlayPresentation()
+    {
+        if (synchronousLoads.load (std::memory_order_relaxed))
+        {
+            preparePlayPresentation();
+            return;
+        }
+        playPresentationDue.store (true, std::memory_order_release);
+        displayWake.wake();
+    }
+    /** The display thread, every tick, before the polls that report the presentation. */
+    void playPresentationPoll()
+    {
+        if (playPresentationDue.exchange (false, std::memory_order_acq_rel))
+            preparePlayPresentation();
+    }
+
     void preparePlayPresentation()
     {
         namespace ov = synthyboy_mpc::overlay;
+        playPresentationRuns.fetch_add (1u, std::memory_order_relaxed);
         prepareFxPresentation();
         prepareModPresentation();
         // Private models build the exact same compact bindings as Play without touching
@@ -3696,6 +3722,7 @@ struct PluginInstance
         bool readoutPublished = false;
         display.add ("overlay report", [&] { overlayPoll (e, PluginInstance::overlayParamIndex()); });   // "Overlay Instance": the first parameter of the overlay block (after the LFO cursors and the pad pressure parameters)
         display.add ("program epoch", [&] { programEpochBegin(); });                                         // first: drops what a program change makes redundant before any poll raises a request
+        display.add ("Play presentation", [&] { playPresentationPoll(); });                                  // the models a program / state load asked for, built here and not on the host's thread: before the polls that report them
         display.add ("Play proxies", [&] { playPoll (e, PluginInstance::playBase()); });                     // the Play page: the selectors and the proxies after it
         display.add ("choice list", [&] { choiceListPoll (e); });                                              // the native choice lists (native_choice_list.h): before the report of the cells it fills
         display.add ("Native UI", [&] { nativeUiPoll (e); });
@@ -3833,15 +3860,15 @@ struct PluginInstance
         {
             const auto* table = synthyboy::paramTable();
             size_t count = synthyboy::paramCount();
+            defaultParamWrites = engine->applyDefaultParams();   // the engine holds the defaults from its constructor: only the writes that have a side effect are repeated
             for (size_t i = 0; i < count; ++i)
             {
-                engine->setParamAt (static_cast<int> (i), table[i].def);
                 paramMirror[i].store(table[i].def, std::memory_order_relaxed);
                 paramUndo[i].store (std::nanf (""), std::memory_order_relaxed);
             }
         }
         playSelectFirstActiveOsc();
-        preparePlayPresentation();
+        requestPlayPresentation();
         synthyboy_mpc::startupTimes().mark (synthyboy_mpc::StartupTimes::kDefaultParams);
     }
 
@@ -4384,7 +4411,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
         }
 
         inst->playSelectFirstActiveOsc();
-        inst->preparePlayPresentation();
+        inst->requestPlayPresentation();
         inst->currentProgram.store (prog, std::memory_order_relaxed);
         inst->setNoProgram (false, std::string());
         // No audioMasterUpdateDisplay, deferred or not: the host re-reads every parameter and the program name by itself after effSetProgram (m-121, m-122), and a second read of ours
@@ -5814,7 +5841,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                     for (int f = 0; f < synthyboy_mpc::tabview::kFields; ++f)
                         inst->tabViewState[f].store (tv[f], std::memory_order_relaxed);
                 }
-                inst->preparePlayPresentation();
+                inst->requestPlayPresentation();
                 {
                     // the output limiter setting rides in the chunk; a chunk without it leaves the setting as it is (the default, kOutputLimiterDefaultOn: off);
                     // applyOutputLimiter marks the reported latency stale, the next dispatcher call tells the host
