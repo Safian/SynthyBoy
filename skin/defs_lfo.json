@@ -7622,7 +7622,7 @@
         "boundsType": "Absolute",
         "bounds": "18 333 33 20",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/7/Parameter 310"
+         "IndexedEnabling/1/7/Parameter 285"
         ]
        }
       },
@@ -7668,7 +7668,7 @@
         "boundsType": "Absolute",
         "bounds": "400 333 45 20",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/7/Parameter 310"
+         "IndexedEnabling/1/7/Parameter 285"
         ]
        }
       },
@@ -7714,7 +7714,7 @@
         "boundsType": "Absolute",
         "bounds": "907 333 51 20",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/7/Parameter 310"
+         "IndexedEnabling/1/7/Parameter 285"
         ]
        }
       },
@@ -7760,7 +7760,7 @@
         "boundsType": "Absolute",
         "bounds": "18 333 33 20",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/2/7/Parameter 310"
+         "IndexedEnabling/2/7/Parameter 285"
         ]
        }
       },
@@ -7806,7 +7806,7 @@
         "boundsType": "Absolute",
         "bounds": "400 333 45 20",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/2/7/Parameter 310"
+         "IndexedEnabling/2/7/Parameter 285"
         ]
        }
       },
@@ -7852,7 +7852,7 @@
         "boundsType": "Absolute",
         "bounds": "907 333 51 20",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/2/7/Parameter 310"
+         "IndexedEnabling/2/7/Parameter 285"
         ]
        }
       },
@@ -7898,7 +7898,7 @@
         "boundsType": "Absolute",
         "bounds": "18 333 150 20",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/3/7/Parameter 310"
+         "IndexedEnabling/3/7/Parameter 285"
         ]
        }
       },
@@ -7944,7 +7944,7 @@
         "boundsType": "Absolute",
         "bounds": "400 333 45 20",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/3/7/Parameter 310"
+         "IndexedEnabling/3/7/Parameter 285"
         ]
        }
       },
@@ -7990,10 +7990,2659 @@
         "boundsType": "Absolute",
         "bounds": "907 333 51 20",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/3/7/Parameter 310"
+         "IndexedEnabling/3/7/Parameter 285"
         ]
        }
       },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native 1-3.3.0",
+        "type": "lfoNativeField3_72x112_0",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 282"
+         },
+         {
+          "key": "Caption",
+          "value": "WithName[SMOOTH]/Parameter 282"
+         },
+         {
+          "key": "Active",
+          "value": "Parameter 282"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "180 502 72 112",
+        "additionalInvalidatingHandles": [
+         "RangedEnabling/1/3/7/Parameter 285"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native 1-3.4.0 inactive",
+        "type": "lfoNativeField4_124x112_0Off",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 283"
+         },
+         {
+          "key": "Caption",
+          "value": "WithName[TIME]/Parameter 283"
+         },
+         {
+          "key": "Active",
+          "value": "Parameter 282"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "252 502 124 112",
+        "additionalInvalidatingHandles": [
+         "RangedEnabling/1/3/7/Parameter 285",
+         "IndexedEnabling/0/2/Parameter 282"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native 1-3.4.0",
+        "type": "lfoNativeField4_124x112_0",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 283"
+         },
+         {
+          "key": "Caption",
+          "value": "WithName[TIME]/Parameter 283"
+         },
+         {
+          "key": "Active",
+          "value": "Parameter 282"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "252 502 124 112",
+        "additionalInvalidatingHandles": [
+         "RangedEnabling/1/3/7/Parameter 285",
+         "IndexedEnabling/1/2/Parameter 282"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native Action 2",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "native_action_cee30d0eec88a3757a7d.png",
+         "offImage": "native_action_cee30d0eec88a3757a7d.png",
+         "buttonId": 1,
+         "numButtonsInGroup": 1,
+         "handleName": "Data",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "FromGesture/Parameter 284"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "1204 80 64 56",
+        "additionalInvalidatingHandles": [
+         "RangedEnabling/1/3/7/Parameter 285"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native 1-1.7.0",
+        "type": "lfoNativeField7_162x246_0",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 286"
+         },
+         {
+          "key": "Caption",
+          "value": "WithName[RATE]/Parameter 286"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "14 368 162 246",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/7/Parameter 285"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native 1-3.9.0",
+        "type": "lfoNativeField9_196x114_0",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 288"
+         },
+         {
+          "key": "Caption",
+          "value": "WithName[FADE IN]/Parameter 288"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "180 368 196 114",
+        "additionalInvalidatingHandles": [
+         "RangedEnabling/1/3/7/Parameter 285"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native LFO Sync HZ",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "choice_grid_column_hz_fbfdbfd58e6a9f6d_150x56_10_on.png",
+         "offImage": "choice_grid_column_hz_fbfdbfd58e6a9f6d_150x56_10_off.png",
+         "buttonId": 0,
+         "numButtonsInGroup": 5,
+         "handleName": "Data",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 289"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "396 368 150 56",
+        "additionalInvalidatingHandles": [
+         "RangedEnabling/1/3/7/Parameter 285"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native LFO Sync KEY",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "choice_grid_column_key_5ca24005b740717b_150x56_01_on.png",
+         "offImage": "choice_grid_column_key_5ca24005b740717b_150x56_01_off.png",
+         "buttonId": 4,
+         "numButtonsInGroup": 5,
+         "handleName": "Data",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 289"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "396 480 150 56",
+        "additionalInvalidatingHandles": [
+         "RangedEnabling/1/3/7/Parameter 285"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native LFO Sync BPM",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "choice_grid_column_bpm_33ea6fb83a9644a1_150x56_00_on.png",
+         "offImage": "choice_grid_column_bpm_33ea6fb83a9644a1_150x56_00_off.png",
+         "buttonId": 1,
+         "numButtonsInGroup": 5,
+         "handleName": "Data",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 289"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "396 424 150 56",
+        "additionalInvalidatingHandles": [
+         "RangedEnabling/0/1/5/Parameter 289",
+         "RangedEnabling/1/3/7/Parameter 285"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native LFO Sync BPM",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "choice_grid_column_bpm_33ea6fb83a9644a1_150x56_00_on.png",
+         "offImage": "choice_grid_column_bpm_33ea6fb83a9644a1_150x56_00_off.png",
+         "buttonId": 2,
+         "numButtonsInGroup": 5,
+         "handleName": "Data",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 289"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "396 424 150 56",
+        "additionalInvalidatingHandles": [
+         "RangedEnabling/2/2/5/Parameter 289",
+         "RangedEnabling/1/3/7/Parameter 285"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native LFO Sync BPM",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "choice_grid_column_bpm_33ea6fb83a9644a1_150x56_00_on.png",
+         "offImage": "choice_grid_column_bpm_33ea6fb83a9644a1_150x56_00_off.png",
+         "buttonId": 3,
+         "numButtonsInGroup": 5,
+         "handleName": "Data",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 289"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "396 424 150 56",
+        "additionalInvalidatingHandles": [
+         "RangedEnabling/3/3/5/Parameter 289",
+         "RangedEnabling/1/3/7/Parameter 285"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native LFO Sync BPM",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "choice_grid_column_bpm_33ea6fb83a9644a1_150x56_00_on.png",
+         "offImage": "choice_grid_column_bpm_33ea6fb83a9644a1_150x56_00_off.png",
+         "buttonId": 1,
+         "numButtonsInGroup": 5,
+         "handleName": "Data",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 289"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "396 424 150 56",
+        "additionalInvalidatingHandles": [
+         "RangedEnabling/4/4/5/Parameter 289",
+         "RangedEnabling/1/3/7/Parameter 285"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native 1-3.11.0",
+        "type": "lfoNativeField11_150x62_0",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 290"
+         },
+         {
+          "key": "Caption",
+          "value": "WithName[MODE]/Parameter 290"
+         },
+         {
+          "key": "ListOpen",
+          "value": "ResetOnGestureEnd/Parameter 1102"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "396 552 150 62",
+        "additionalInvalidatingHandles": [
+         "RangedEnabling/1/3/7/Parameter 285"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native 1-3.13.0",
+        "type": "lfoNativeField13_164x168_0",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 292"
+         },
+         {
+          "key": "Caption",
+          "value": "WithName[PHASE]/Parameter 292"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "550 368 164 168",
+        "additionalInvalidatingHandles": [
+         "RangedEnabling/1/3/7/Parameter 285"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native 1-3.14.0",
+        "type": "lfoNativeField13_164x168_0",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 293"
+         },
+         {
+          "key": "Caption",
+          "value": "WithName[DELAY]/Parameter 293"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "719 368 164 168",
+        "additionalInvalidatingHandles": [
+         "RangedEnabling/1/3/7/Parameter 285"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native 1-3.15.0",
+        "type": "lfoNativeField15_333x56_0",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 294"
+         },
+         {
+          "key": "Caption",
+          "value": "WithName[HOST]/Parameter 294"
+         },
+         {
+          "key": "Active",
+          "value": "Parameter 294"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "550 555 333 56",
+        "additionalInvalidatingHandles": [
+         "RangedEnabling/1/3/7/Parameter 285"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native 1-3.16.0",
+        "type": "lfoNativeField16_120x168_0",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 295"
+         },
+         {
+          "key": "Caption",
+          "value": "WithName[DIRECTION]/Parameter 295"
+         },
+         {
+          "key": "ListOpen",
+          "value": "ResetOnGestureEnd/Parameter 1104"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "903 368 120 168",
+        "additionalInvalidatingHandles": [
+         "RangedEnabling/1/3/7/Parameter 285"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native 1-3.17.0",
+        "type": "lfoNativeField17_239x114_0",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 296"
+         },
+         {
+          "key": "Caption",
+          "value": "WithName[SWING]/Parameter 296"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "1027 368 239 114",
+        "additionalInvalidatingHandles": [
+         "RangedEnabling/1/3/7/Parameter 285"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native 1-3.18.0",
+        "type": "lfoNativeField18_239x114_0",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 297"
+         },
+         {
+          "key": "Caption",
+          "value": "WithName[STEREO]/Parameter 297"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "1027 500 239 114",
+        "additionalInvalidatingHandles": [
+         "RangedEnabling/1/3/7/Parameter 285"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native 1-3.19.0",
+        "type": "lfoNativeField19_120x62_0",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 298"
+         },
+         {
+          "key": "Caption",
+          "value": "WithName[MONO]/Parameter 298"
+         },
+         {
+          "key": "Active",
+          "value": "Parameter 298"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "903 552 120 62",
+        "additionalInvalidatingHandles": [
+         "RangedEnabling/1/3/7/Parameter 285"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native 2-2.8.0",
+        "type": "lfoNativeField8_162x246_0",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 287"
+         },
+         {
+          "key": "Caption",
+          "value": "WithName[DIVISION]/Parameter 287"
+         },
+         {
+          "key": "ListOpen",
+          "value": "ResetOnGestureEnd/Parameter 1101"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "14 368 162 246",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/2/7/Parameter 285"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native 3-3.21.0",
+        "type": "lfoNativeField21_162x96_0",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 300"
+         },
+         {
+          "key": "Caption",
+          "value": "WithName[TRANSPOSE]/Parameter 300"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "14 368 162 96",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/3/7/Parameter 285"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native 3-3.22.0",
+        "type": "lfoNativeField22_162x96_0",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 301"
+         },
+         {
+          "key": "Caption",
+          "value": "WithName[TUNE]/Parameter 301"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "14 480 162 96",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/3/7/Parameter 285"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native Editor BACK",
+        "type": "lfoEditAction0",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "FromGesture/Parameter 503"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "8 8 96 56",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/2/Parameter 502"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native Editor Tool POINT",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "lfo_edit_tool_0_on.png",
+         "offImage": "lfo_edit_tool_0_off.png",
+         "buttonId": 0,
+         "numButtonsInGroup": 7,
+         "handleName": "Data",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 504"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "112 8 80 56",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/2/Parameter 502"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native Editor Tool FLAT",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "lfo_edit_tool_1_on.png",
+         "offImage": "lfo_edit_tool_1_off.png",
+         "buttonId": 1,
+         "numButtonsInGroup": 7,
+         "handleName": "Data",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 504"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "192 8 80 56",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/2/Parameter 502"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native Editor Tool RAMP+",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "lfo_edit_tool_2_on.png",
+         "offImage": "lfo_edit_tool_2_off.png",
+         "buttonId": 2,
+         "numButtonsInGroup": 7,
+         "handleName": "Data",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 504"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "272 8 80 56",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/2/Parameter 502"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native Editor Tool RAMP-",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "lfo_edit_tool_3_on.png",
+         "offImage": "lfo_edit_tool_3_off.png",
+         "buttonId": 3,
+         "numButtonsInGroup": 7,
+         "handleName": "Data",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 504"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "352 8 80 56",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/2/Parameter 502"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native Editor Tool SELECT",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "lfo_edit_tool_4_on.png",
+         "offImage": "lfo_edit_tool_4_off.png",
+         "buttonId": 4,
+         "numButtonsInGroup": 7,
+         "handleName": "Data",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 504"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "432 8 80 56",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/2/Parameter 502"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native Editor Tool SOFT",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "lfo_edit_tool_5_on.png",
+         "offImage": "lfo_edit_tool_5_off.png",
+         "buttonId": 5,
+         "numButtonsInGroup": 7,
+         "handleName": "Data",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 504"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "512 8 80 56",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/2/Parameter 502"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native Editor Tool BEND",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "lfo_edit_tool_6_on.png",
+         "offImage": "lfo_edit_tool_6_off.png",
+         "buttonId": 6,
+         "numButtonsInGroup": 7,
+         "handleName": "Data",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 504"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "592 8 80 56",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/2/Parameter 502"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native Editor SHAPES",
+        "type": "lfoEditAction2",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "FromGesture/Parameter 505"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "680 8 100 56",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/2/Parameter 502"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native Editor MORE",
+        "type": "lfoEditAction3",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "FromGesture/Parameter 506"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "788 8 84 56",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/2/Parameter 502"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native Editor UNDO",
+        "type": "lfoEditOptionalAction4",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "FromGesture/Parameter 507"
+         },
+         {
+          "key": "NativeOptionalGate0",
+          "value": "IndexedEnabling/0/2/Parameter 525"
+         },
+         {
+          "key": "NativeOptionalGate1",
+          "value": "IndexedEnabling/1/2/Parameter 525"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Children",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "880 8 84 56",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/2/Parameter 502"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native Editor REDO",
+        "type": "lfoEditOptionalAction5",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "FromGesture/Parameter 508"
+         },
+         {
+          "key": "NativeOptionalGate0",
+          "value": "IndexedEnabling/0/2/Parameter 526"
+         },
+         {
+          "key": "NativeOptionalGate1",
+          "value": "IndexedEnabling/1/2/Parameter 526"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Children",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "972 8 84 56",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/2/Parameter 502"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native Editor DELETE",
+        "type": "lfoEditOptionalAction6",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "FromGesture/Parameter 509"
+         },
+         {
+          "key": "NativeOptionalGate0",
+          "value": "IndexedEnabling/0/2/Parameter 527"
+         },
+         {
+          "key": "NativeOptionalGate1",
+          "value": "IndexedEnabling/1/2/Parameter 527"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Children",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "1064 8 96 56",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/2/Parameter 502"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native Editor MOD",
+        "type": "lfoEditOptionalAction7",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "FromGesture/Parameter 510"
+         },
+         {
+          "key": "NativeOptionalGate0",
+          "value": "IndexedEnabling/0/2/Parameter 528"
+         },
+         {
+          "key": "NativeOptionalGate1",
+          "value": "IndexedEnabling/1/2/Parameter 528"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Children",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "1168 8 84 56",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/2/Parameter 502"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native Editor SNAP",
+        "type": "lfoEditToggle8",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 511"
+         },
+         {
+          "key": "Active",
+          "value": "Parameter 511"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "1174 118 98 62",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/2/Parameter 502"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native Editor LOOP",
+        "type": "lfoEditOptionalToggle9",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 512"
+         },
+         {
+          "key": "Active",
+          "value": "Parameter 512"
+         },
+         {
+          "key": "NativeOptionalGate0",
+          "value": "IndexedEnabling/0/2/Parameter 529"
+         },
+         {
+          "key": "NativeOptionalGate1",
+          "value": "IndexedEnabling/1/2/Parameter 529"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Children",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "972 374 148 56",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/2/Parameter 502"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native Editor SMOOTH",
+        "type": "lfoEditToggle10",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 513"
+         },
+         {
+          "key": "Active",
+          "value": "Parameter 513"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "1124 374 148 56",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/2/Parameter 502"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native Editor CYCLE LINK",
+        "type": "lfoEditToggle11",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 514"
+         },
+         {
+          "key": "Active",
+          "value": "Parameter 514"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "972 438 148 56",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/2/Parameter 502"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native Editor LOOP LINK",
+        "type": "lfoEditOptionalToggle12",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 515"
+         },
+         {
+          "key": "Active",
+          "value": "Parameter 515"
+         },
+         {
+          "key": "NativeOptionalGate0",
+          "value": "IndexedEnabling/0/2/Parameter 530"
+         },
+         {
+          "key": "NativeOptionalGate1",
+          "value": "IndexedEnabling/1/2/Parameter 530"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Children",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "1124 438 148 56",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/2/Parameter 502"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native Editor POINT",
+        "type": "lfoEditOptionalNumber13",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 516"
+         },
+         {
+          "key": "NativeOptionalGate0",
+          "value": "IndexedEnabling/0/2/Parameter 531"
+         },
+         {
+          "key": "NativeOptionalGate1",
+          "value": "IndexedEnabling/1/2/Parameter 531"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Children",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "8 564 236 56",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/2/Parameter 502"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native Editor X",
+        "type": "lfoEditOptionalNumber14",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 517"
+         },
+         {
+          "key": "NativeOptionalGate0",
+          "value": "IndexedEnabling/0/2/Parameter 532"
+         },
+         {
+          "key": "NativeOptionalGate1",
+          "value": "IndexedEnabling/1/2/Parameter 532"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Children",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "248 564 236 56",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/2/Parameter 502"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native Editor Y",
+        "type": "lfoEditOptionalNumber15",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 518"
+         },
+         {
+          "key": "NativeOptionalGate0",
+          "value": "IndexedEnabling/0/2/Parameter 533"
+         },
+         {
+          "key": "NativeOptionalGate1",
+          "value": "IndexedEnabling/1/2/Parameter 533"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Children",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "488 564 236 56",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/2/Parameter 502"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native Editor CURVE",
+        "type": "lfoEditOptionalCURVE",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 519"
+         },
+         {
+          "key": "NativeOptionalGate0",
+          "value": "IndexedEnabling/0/2/Parameter 534"
+         },
+         {
+          "key": "NativeOptionalGate1",
+          "value": "IndexedEnabling/1/2/Parameter 534"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Children",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "728 564 236 56",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/2/Parameter 502",
+         "IndexedEnabling/0/2/Parameter 536"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native Editor SCALE",
+        "type": "lfoEditOptionalSCALE",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 519"
+         },
+         {
+          "key": "NativeOptionalGate0",
+          "value": "IndexedEnabling/0/2/Parameter 534"
+         },
+         {
+          "key": "NativeOptionalGate1",
+          "value": "IndexedEnabling/1/2/Parameter 534"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Children",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "728 564 236 56",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/2/Parameter 502",
+         "IndexedEnabling/1/2/Parameter 536"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native Editor GRID X",
+        "type": "lfoEditNumber17",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 520"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "972 118 97 62",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/2/Parameter 502"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native Editor GRID Y",
+        "type": "lfoEditNumber18",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 521"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "1073 118 97 62",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/2/Parameter 502"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native Editor PHASE",
+        "type": "lfoEditNumber19",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 522"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "972 304 146 62",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/2/Parameter 502"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native Editor BEND ALL",
+        "type": "lfoEditOptionalNumber20",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 523"
+         },
+         {
+          "key": "NativeOptionalGate0",
+          "value": "IndexedEnabling/0/2/Parameter 535"
+         },
+         {
+          "key": "NativeOptionalGate1",
+          "value": "IndexedEnabling/1/2/Parameter 535"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Children",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "1126 304 146 62",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/2/Parameter 502"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native Editor MODE",
+        "type": "lfoEditChoice21",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 524"
+         },
+         {
+          "key": "ListOpen",
+          "value": "ResetOnGestureEnd/Parameter 1070"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "972 226 300 62",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/2/Parameter 502"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native Detail BACK",
+        "type": "lfoEditAction",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "FromGesture/Parameter 573"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "8 24 96 56",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/4/Parameter 572"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native Detail MODULATE",
+        "type": "lfoNativeChoice_220x56",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 574"
+         },
+         {
+          "key": "ListOpen",
+          "value": "ResetOnGestureEnd/Parameter 1071"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "112 24 220 56",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/4/Parameter 572",
+         "RangedEnabling/1/4/5/Parameter 577"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native Detail MODULATE unavailable 0",
+        "type": "lfoNativeChoice_220x56Inactive",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 574"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "112 24 220 56",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/4/Parameter 572",
+         "IndexedEnabling/0/5/Parameter 577"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native Detail AMOUNT",
+        "type": "lfoNativeNumber_160x56",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 575"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "340 24 160 56",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/4/Parameter 572",
+         "RangedEnabling/2/3/5/Parameter 577"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native Detail AMOUNT unavailable 0",
+        "type": "lfoNativeNumber_160x56Inactive",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 575"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "340 24 160 56",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/4/Parameter 572",
+         "RangedEnabling/0/1/5/Parameter 577"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native Detail AMOUNT unavailable 4",
+        "type": "lfoNativeNumber_160x56Inactive",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 575"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "340 24 160 56",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/4/Parameter 572",
+         "IndexedEnabling/4/5/Parameter 577"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native Detail REMOVE",
+        "type": "lfoEditAction",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "FromGesture/Parameter 576"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "508 24 120 56",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/4/Parameter 572",
+         "RangedEnabling/2/4/5/Parameter 577"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native Detail REMOVE unavailable 0",
+        "type": "lfoEditActionInactive",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "FromGesture/Parameter 576"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "508 24 120 56",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/4/Parameter 572",
+         "RangedEnabling/0/1/5/Parameter 577"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native Detail Heading",
+        "type": "lfoDetailHeader",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 580"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "344 24 592 56",
+        "additionalInvalidatingHandles": [
+         "RangedEnabling/2/3/4/Parameter 572",
+         "IndexedEnabling/0/2/Parameter 578"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native Detail Header",
+        "type": "lfoDetailRow",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "FromGesture/Parameter 580"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "344 24 592 56",
+        "additionalInvalidatingHandles": [
+         "RangedEnabling/2/3/4/Parameter 572",
+         "IndexedEnabling/1/2/Parameter 578"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native Detail Row 1",
+        "type": "lfoDetailRow",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "FromGesture/Parameter 581"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "344 80 548 56",
+        "additionalInvalidatingHandles": [
+         "RangedEnabling/2/3/4/Parameter 572",
+         "RangedEnabling/1/8/9/Parameter 579"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native Detail Row 2",
+        "type": "lfoDetailRow",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "FromGesture/Parameter 582"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "344 136 548 56",
+        "additionalInvalidatingHandles": [
+         "RangedEnabling/2/3/4/Parameter 572",
+         "RangedEnabling/2/8/9/Parameter 579"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native Detail Row 3",
+        "type": "lfoDetailRow",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "FromGesture/Parameter 583"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "344 192 548 56",
+        "additionalInvalidatingHandles": [
+         "RangedEnabling/2/3/4/Parameter 572",
+         "RangedEnabling/3/8/9/Parameter 579"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native Detail Row 4",
+        "type": "lfoDetailRow",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "FromGesture/Parameter 584"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "344 248 548 56",
+        "additionalInvalidatingHandles": [
+         "RangedEnabling/2/3/4/Parameter 572",
+         "RangedEnabling/4/8/9/Parameter 579"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native Detail Row 5",
+        "type": "lfoDetailRow",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "FromGesture/Parameter 585"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "344 304 548 56",
+        "additionalInvalidatingHandles": [
+         "RangedEnabling/2/3/4/Parameter 572",
+         "RangedEnabling/5/8/9/Parameter 579"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native Detail Row 6",
+        "type": "lfoDetailRow",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "FromGesture/Parameter 586"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "344 360 548 56",
+        "additionalInvalidatingHandles": [
+         "RangedEnabling/2/3/4/Parameter 572",
+         "RangedEnabling/6/8/9/Parameter 579"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native Detail Row 7",
+        "type": "lfoDetailRow",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "FromGesture/Parameter 587"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "344 416 548 56",
+        "additionalInvalidatingHandles": [
+         "RangedEnabling/2/3/4/Parameter 572",
+         "RangedEnabling/7/8/9/Parameter 579"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native Detail Row 8",
+        "type": "lfoDetailRow",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "FromGesture/Parameter 588"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "344 472 548 56",
+        "additionalInvalidatingHandles": [
+         "RangedEnabling/2/3/4/Parameter 572",
+         "RangedEnabling/8/8/9/Parameter 579"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native Detail SOURCE",
+        "type": "lfoNativeChoice_220x56_source",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 958"
+         },
+         {
+          "key": "ListOpen",
+          "value": "ResetOnGestureEnd/Parameter 1081"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "636 24 220 56",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/4/Parameter 572",
+         "RangedEnabling/1/4/5/Parameter 577"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO 1 Native Detail SOURCE unavailable 0",
+        "type": "lfoNativeChoice_220x56_sourceInactive",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 958"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "636 24 220 56",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/4/Parameter 572",
+         "IndexedEnabling/0/5/Parameter 577"
+        ]
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "rndNativeControls",
+    "value": {
+     "version": 2,
+     "actions": [],
+     "backgroundData": {
+      "version": 1,
+      "focussed": {
+       "version": 1,
+       "colour": "ff090d19",
+       "image": ""
+      },
+      "unfocussed": {
+       "version": 1,
+       "colour": "ff090d19",
+       "image": ""
+      }
+     },
+     "ignoreMousePresses": true,
+     "disableCoarseDataWheel": false,
+     "componentsData": [
       {
        "version": 2,
        "componentData": {
@@ -8036,7 +10685,7 @@
         "boundsType": "Absolute",
         "bounds": "18 427 56 20",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/4/7/Parameter 310"
+         "IndexedEnabling/4/7/Parameter 285"
         ]
        }
       },
@@ -8082,7 +10731,7 @@
         "boundsType": "Absolute",
         "bounds": "18 427 56 20",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/5/7/Parameter 310"
+         "IndexedEnabling/5/7/Parameter 285"
         ]
        }
       },
@@ -8128,880 +10777,7 @@
         "boundsType": "Absolute",
         "bounds": "18 427 206 20",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/6/7/Parameter 310"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native 1-3.3.0",
-        "type": "lfoNativeField3_72x112_0",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 307"
-         },
-         {
-          "key": "Caption",
-          "value": "WithName[SMOOTH]/Parameter 307"
-         },
-         {
-          "key": "Active",
-          "value": "Parameter 307"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "180 502 72 112",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/1/3/7/Parameter 310"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native 1-3.4.0 inactive",
-        "type": "lfoNativeField4_124x112_0Off",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 308"
-         },
-         {
-          "key": "Caption",
-          "value": "WithName[TIME]/Parameter 308"
-         },
-         {
-          "key": "Active",
-          "value": "Parameter 307"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "252 502 124 112",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/1/3/7/Parameter 310",
-         "IndexedEnabling/0/2/Parameter 307"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native 1-3.4.0",
-        "type": "lfoNativeField4_124x112_0",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 308"
-         },
-         {
-          "key": "Caption",
-          "value": "WithName[TIME]/Parameter 308"
-         },
-         {
-          "key": "Active",
-          "value": "Parameter 307"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "252 502 124 112",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/1/3/7/Parameter 310",
-         "IndexedEnabling/1/2/Parameter 307"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native Action 2",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "native_action_cee30d0eec88a3757a7d.png",
-         "offImage": "native_action_cee30d0eec88a3757a7d.png",
-         "buttonId": 1,
-         "numButtonsInGroup": 1,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "FromGesture/Parameter 309"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "1204 80 64 56",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/1/3/7/Parameter 310"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native 1-1.7.0",
-        "type": "lfoNativeField7_162x246_0",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 311"
-         },
-         {
-          "key": "Caption",
-          "value": "WithName[RATE]/Parameter 311"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "14 368 162 246",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/7/Parameter 310"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native 1-3.9.0",
-        "type": "lfoNativeField9_196x114_0",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 313"
-         },
-         {
-          "key": "Caption",
-          "value": "WithName[FADE IN]/Parameter 313"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "180 368 196 114",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/1/3/7/Parameter 310"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native LFO Sync HZ",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "choice_grid_column_hz_fbfdbfd58e6a9f6d_150x56_10_on.png",
-         "offImage": "choice_grid_column_hz_fbfdbfd58e6a9f6d_150x56_10_off.png",
-         "buttonId": 0,
-         "numButtonsInGroup": 5,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 314"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "396 368 150 56",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/1/3/7/Parameter 310"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native LFO Sync KEY",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "choice_grid_column_key_5ca24005b740717b_150x56_01_on.png",
-         "offImage": "choice_grid_column_key_5ca24005b740717b_150x56_01_off.png",
-         "buttonId": 4,
-         "numButtonsInGroup": 5,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 314"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "396 480 150 56",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/1/3/7/Parameter 310"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native LFO Sync BPM",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "choice_grid_column_bpm_33ea6fb83a9644a1_150x56_00_on.png",
-         "offImage": "choice_grid_column_bpm_33ea6fb83a9644a1_150x56_00_off.png",
-         "buttonId": 1,
-         "numButtonsInGroup": 5,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 314"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "396 424 150 56",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/0/1/5/Parameter 314",
-         "RangedEnabling/1/3/7/Parameter 310"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native LFO Sync BPM",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "choice_grid_column_bpm_33ea6fb83a9644a1_150x56_00_on.png",
-         "offImage": "choice_grid_column_bpm_33ea6fb83a9644a1_150x56_00_off.png",
-         "buttonId": 2,
-         "numButtonsInGroup": 5,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 314"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "396 424 150 56",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/2/2/5/Parameter 314",
-         "RangedEnabling/1/3/7/Parameter 310"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native LFO Sync BPM",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "choice_grid_column_bpm_33ea6fb83a9644a1_150x56_00_on.png",
-         "offImage": "choice_grid_column_bpm_33ea6fb83a9644a1_150x56_00_off.png",
-         "buttonId": 3,
-         "numButtonsInGroup": 5,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 314"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "396 424 150 56",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/3/3/5/Parameter 314",
-         "RangedEnabling/1/3/7/Parameter 310"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native LFO Sync BPM",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "choice_grid_column_bpm_33ea6fb83a9644a1_150x56_00_on.png",
-         "offImage": "choice_grid_column_bpm_33ea6fb83a9644a1_150x56_00_off.png",
-         "buttonId": 1,
-         "numButtonsInGroup": 5,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 314"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "396 424 150 56",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/4/4/5/Parameter 314",
-         "RangedEnabling/1/3/7/Parameter 310"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native 1-3.11.0",
-        "type": "lfoNativeField11_150x62_0",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 315"
-         },
-         {
-          "key": "Caption",
-          "value": "WithName[MODE]/Parameter 315"
-         },
-         {
-          "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1220"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "396 552 150 62",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/1/3/7/Parameter 310"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native 1-3.13.0",
-        "type": "lfoNativeField13_164x168_0",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 317"
-         },
-         {
-          "key": "Caption",
-          "value": "WithName[PHASE]/Parameter 317"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "550 368 164 168",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/1/3/7/Parameter 310"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native 1-3.14.0",
-        "type": "lfoNativeField13_164x168_0",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 318"
-         },
-         {
-          "key": "Caption",
-          "value": "WithName[DELAY]/Parameter 318"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "719 368 164 168",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/1/3/7/Parameter 310"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native 1-3.15.0",
-        "type": "lfoNativeField15_333x56_0",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 319"
-         },
-         {
-          "key": "Caption",
-          "value": "WithName[HOST]/Parameter 319"
-         },
-         {
-          "key": "Active",
-          "value": "Parameter 319"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "550 555 333 56",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/1/3/7/Parameter 310"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native 1-3.16.0",
-        "type": "lfoNativeField16_120x168_0",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 320"
-         },
-         {
-          "key": "Caption",
-          "value": "WithName[DIRECTION]/Parameter 320"
-         },
-         {
-          "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1222"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "903 368 120 168",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/1/3/7/Parameter 310"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native 1-3.17.0",
-        "type": "lfoNativeField17_239x114_0",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 321"
-         },
-         {
-          "key": "Caption",
-          "value": "WithName[SWING]/Parameter 321"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "1027 368 239 114",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/1/3/7/Parameter 310"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native 1-3.18.0",
-        "type": "lfoNativeField18_239x114_0",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 322"
-         },
-         {
-          "key": "Caption",
-          "value": "WithName[STEREO]/Parameter 322"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "1027 500 239 114",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/1/3/7/Parameter 310"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native 1-3.19.0",
-        "type": "lfoNativeField19_120x62_0",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 323"
-         },
-         {
-          "key": "Caption",
-          "value": "WithName[MONO]/Parameter 323"
-         },
-         {
-          "key": "Active",
-          "value": "Parameter 323"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "903 552 120 62",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/1/3/7/Parameter 310"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native 2-2.8.0",
-        "type": "lfoNativeField8_162x246_0",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 312"
-         },
-         {
-          "key": "Caption",
-          "value": "WithName[DIVISION]/Parameter 312"
-         },
-         {
-          "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1219"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "14 368 162 246",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/2/7/Parameter 310"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native 3-3.21.0",
-        "type": "lfoNativeField21_162x96_0",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 325"
-         },
-         {
-          "key": "Caption",
-          "value": "WithName[TRANSPOSE]/Parameter 325"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "14 368 162 96",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/3/7/Parameter 310"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native 3-3.22.0",
-        "type": "lfoNativeField22_162x96_0",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 326"
-         },
-         {
-          "key": "Caption",
-          "value": "WithName[TUNE]/Parameter 326"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "14 480 162 96",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/3/7/Parameter 310"
+         "IndexedEnabling/6/7/Parameter 285"
         ]
        }
       },
@@ -9021,11 +10797,11 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 311"
+          "value": "Parameter 286"
          },
          {
           "key": "Caption",
-          "value": "WithName[RATE]/Parameter 311"
+          "value": "WithName[RATE]/Parameter 286"
          }
         ]
        },
@@ -9037,7 +10813,7 @@
         "boundsType": "Absolute",
         "bounds": "14 462 220 152",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/4/7/Parameter 310"
+         "IndexedEnabling/4/7/Parameter 285"
         ]
        }
       },
@@ -9062,7 +10838,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 314"
+          "value": "Parameter 289"
          }
         ]
        },
@@ -9074,7 +10850,7 @@
         "boundsType": "Absolute",
         "bounds": "238 462 136 104",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/4/6/7/Parameter 310"
+         "RangedEnabling/4/6/7/Parameter 285"
         ]
        }
       },
@@ -9099,7 +10875,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 314"
+          "value": "Parameter 289"
          }
         ]
        },
@@ -9111,7 +10887,7 @@
         "boundsType": "Absolute",
         "bounds": "510 462 136 104",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/4/6/7/Parameter 310"
+         "RangedEnabling/4/6/7/Parameter 285"
         ]
        }
       },
@@ -9136,7 +10912,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 314"
+          "value": "Parameter 289"
          }
         ]
        },
@@ -9148,8 +10924,8 @@
         "boundsType": "Absolute",
         "bounds": "374 462 136 104",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/1/5/Parameter 314",
-         "RangedEnabling/4/6/7/Parameter 310"
+         "RangedEnabling/0/1/5/Parameter 289",
+         "RangedEnabling/4/6/7/Parameter 285"
         ]
        }
       },
@@ -9174,7 +10950,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 314"
+          "value": "Parameter 289"
          }
         ]
        },
@@ -9186,8 +10962,8 @@
         "boundsType": "Absolute",
         "bounds": "374 462 136 104",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/2/2/5/Parameter 314",
-         "RangedEnabling/4/6/7/Parameter 310"
+         "RangedEnabling/2/2/5/Parameter 289",
+         "RangedEnabling/4/6/7/Parameter 285"
         ]
        }
       },
@@ -9212,7 +10988,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 314"
+          "value": "Parameter 289"
          }
         ]
        },
@@ -9224,8 +11000,8 @@
         "boundsType": "Absolute",
         "bounds": "374 462 136 104",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/3/3/5/Parameter 314",
-         "RangedEnabling/4/6/7/Parameter 310"
+         "RangedEnabling/3/3/5/Parameter 289",
+         "RangedEnabling/4/6/7/Parameter 285"
         ]
        }
       },
@@ -9250,7 +11026,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 314"
+          "value": "Parameter 289"
          }
         ]
        },
@@ -9262,8 +11038,8 @@
         "boundsType": "Absolute",
         "bounds": "374 462 136 104",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/4/4/5/Parameter 314",
-         "RangedEnabling/4/6/7/Parameter 310"
+         "RangedEnabling/4/4/5/Parameter 289",
+         "RangedEnabling/4/6/7/Parameter 285"
         ]
        }
       },
@@ -9283,15 +11059,15 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 316"
+          "value": "Parameter 291"
          },
          {
           "key": "Caption",
-          "value": "WithName[MODE]/Parameter 316"
+          "value": "WithName[MODE]/Parameter 291"
          },
          {
           "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1221"
+          "value": "ResetOnGestureEnd/Parameter 1103"
          }
         ]
        },
@@ -9303,7 +11079,7 @@
         "boundsType": "Absolute",
         "bounds": "837 462 429 104",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/4/6/7/Parameter 310"
+         "RangedEnabling/4/6/7/Parameter 285"
         ]
        }
       },
@@ -9323,15 +11099,15 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 324"
+          "value": "Parameter 299"
          },
          {
           "key": "Caption",
-          "value": "WithName[STEREO]/Parameter 324"
+          "value": "WithName[STEREO]/Parameter 299"
          },
          {
           "key": "Active",
-          "value": "Parameter 324"
+          "value": "Parameter 299"
          }
         ]
        },
@@ -9343,7 +11119,7 @@
         "boundsType": "Absolute",
         "bounds": "650 462 183 104",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/4/6/7/Parameter 310"
+         "RangedEnabling/4/6/7/Parameter 285"
         ]
        }
       },
@@ -9363,15 +11139,15 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 312"
+          "value": "Parameter 287"
          },
          {
           "key": "Caption",
-          "value": "WithName[DIVISION]/Parameter 312"
+          "value": "WithName[DIVISION]/Parameter 287"
          },
          {
           "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1219"
+          "value": "ResetOnGestureEnd/Parameter 1101"
          }
         ]
        },
@@ -9383,7 +11159,7 @@
         "boundsType": "Absolute",
         "bounds": "14 462 220 152",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/5/7/Parameter 310"
+         "IndexedEnabling/5/7/Parameter 285"
         ]
        }
       },
@@ -9403,11 +11179,11 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 325"
+          "value": "Parameter 300"
          },
          {
           "key": "Caption",
-          "value": "WithName[TRANSPOSE]/Parameter 325"
+          "value": "WithName[TRANSPOSE]/Parameter 300"
          }
         ]
        },
@@ -9419,7 +11195,7 @@
         "boundsType": "Absolute",
         "bounds": "14 462 220 68",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/6/7/Parameter 310"
+         "IndexedEnabling/6/7/Parameter 285"
         ]
        }
       },
@@ -9439,11 +11215,11 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 326"
+          "value": "Parameter 301"
          },
          {
           "key": "Caption",
-          "value": "WithName[TUNE]/Parameter 326"
+          "value": "WithName[TUNE]/Parameter 301"
          }
         ]
        },
@@ -9455,1759 +11231,7 @@
         "boundsType": "Absolute",
         "bounds": "14 546 220 68",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/6/7/Parameter 310"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native Editor BACK",
-        "type": "lfoEditAction0",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "FromGesture/Parameter 528"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "8 8 96 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 527"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native Editor Tool POINT",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "lfo_edit_tool_0_on.png",
-         "offImage": "lfo_edit_tool_0_off.png",
-         "buttonId": 0,
-         "numButtonsInGroup": 7,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 529"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "112 8 80 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 527"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native Editor Tool FLAT",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "lfo_edit_tool_1_on.png",
-         "offImage": "lfo_edit_tool_1_off.png",
-         "buttonId": 1,
-         "numButtonsInGroup": 7,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 529"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "192 8 80 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 527"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native Editor Tool RAMP+",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "lfo_edit_tool_2_on.png",
-         "offImage": "lfo_edit_tool_2_off.png",
-         "buttonId": 2,
-         "numButtonsInGroup": 7,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 529"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "272 8 80 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 527"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native Editor Tool RAMP-",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "lfo_edit_tool_3_on.png",
-         "offImage": "lfo_edit_tool_3_off.png",
-         "buttonId": 3,
-         "numButtonsInGroup": 7,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 529"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "352 8 80 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 527"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native Editor Tool SELECT",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "lfo_edit_tool_4_on.png",
-         "offImage": "lfo_edit_tool_4_off.png",
-         "buttonId": 4,
-         "numButtonsInGroup": 7,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 529"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "432 8 80 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 527"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native Editor Tool SOFT",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "lfo_edit_tool_5_on.png",
-         "offImage": "lfo_edit_tool_5_off.png",
-         "buttonId": 5,
-         "numButtonsInGroup": 7,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 529"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "512 8 80 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 527"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native Editor Tool BEND",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "lfo_edit_tool_6_on.png",
-         "offImage": "lfo_edit_tool_6_off.png",
-         "buttonId": 6,
-         "numButtonsInGroup": 7,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 529"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "592 8 80 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 527"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native Editor SHAPES",
-        "type": "lfoEditAction2",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "FromGesture/Parameter 530"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "680 8 100 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 527"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native Editor MORE",
-        "type": "lfoEditAction3",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "FromGesture/Parameter 531"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "788 8 84 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 527"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native Editor UNDO",
-        "type": "lfoEditOptionalAction4",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "FromGesture/Parameter 532"
-         },
-         {
-          "key": "NativeOptionalGate0",
-          "value": "IndexedEnabling/0/2/Parameter 550"
-         },
-         {
-          "key": "NativeOptionalGate1",
-          "value": "IndexedEnabling/1/2/Parameter 550"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Children",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "880 8 84 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 527"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native Editor REDO",
-        "type": "lfoEditOptionalAction5",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "FromGesture/Parameter 533"
-         },
-         {
-          "key": "NativeOptionalGate0",
-          "value": "IndexedEnabling/0/2/Parameter 551"
-         },
-         {
-          "key": "NativeOptionalGate1",
-          "value": "IndexedEnabling/1/2/Parameter 551"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Children",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "972 8 84 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 527"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native Editor DELETE",
-        "type": "lfoEditOptionalAction6",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "FromGesture/Parameter 534"
-         },
-         {
-          "key": "NativeOptionalGate0",
-          "value": "IndexedEnabling/0/2/Parameter 552"
-         },
-         {
-          "key": "NativeOptionalGate1",
-          "value": "IndexedEnabling/1/2/Parameter 552"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Children",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "1064 8 96 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 527"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native Editor MOD",
-        "type": "lfoEditOptionalAction7",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "FromGesture/Parameter 535"
-         },
-         {
-          "key": "NativeOptionalGate0",
-          "value": "IndexedEnabling/0/2/Parameter 553"
-         },
-         {
-          "key": "NativeOptionalGate1",
-          "value": "IndexedEnabling/1/2/Parameter 553"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Children",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "1168 8 84 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 527"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native Editor SNAP",
-        "type": "lfoEditToggle8",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 536"
-         },
-         {
-          "key": "Active",
-          "value": "Parameter 536"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "1174 118 98 62",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 527"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native Editor LOOP",
-        "type": "lfoEditOptionalToggle9",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 537"
-         },
-         {
-          "key": "Active",
-          "value": "Parameter 537"
-         },
-         {
-          "key": "NativeOptionalGate0",
-          "value": "IndexedEnabling/0/2/Parameter 554"
-         },
-         {
-          "key": "NativeOptionalGate1",
-          "value": "IndexedEnabling/1/2/Parameter 554"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Children",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "972 374 148 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 527"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native Editor SMOOTH",
-        "type": "lfoEditToggle10",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 538"
-         },
-         {
-          "key": "Active",
-          "value": "Parameter 538"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "1124 374 148 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 527"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native Editor CYCLE LINK",
-        "type": "lfoEditToggle11",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 539"
-         },
-         {
-          "key": "Active",
-          "value": "Parameter 539"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "972 438 148 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 527"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native Editor LOOP LINK",
-        "type": "lfoEditOptionalToggle12",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 540"
-         },
-         {
-          "key": "Active",
-          "value": "Parameter 540"
-         },
-         {
-          "key": "NativeOptionalGate0",
-          "value": "IndexedEnabling/0/2/Parameter 555"
-         },
-         {
-          "key": "NativeOptionalGate1",
-          "value": "IndexedEnabling/1/2/Parameter 555"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Children",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "1124 438 148 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 527"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native Editor POINT",
-        "type": "lfoEditOptionalNumber13",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 541"
-         },
-         {
-          "key": "NativeOptionalGate0",
-          "value": "IndexedEnabling/0/2/Parameter 556"
-         },
-         {
-          "key": "NativeOptionalGate1",
-          "value": "IndexedEnabling/1/2/Parameter 556"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Children",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "8 564 236 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 527"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native Editor X",
-        "type": "lfoEditOptionalNumber14",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 542"
-         },
-         {
-          "key": "NativeOptionalGate0",
-          "value": "IndexedEnabling/0/2/Parameter 557"
-         },
-         {
-          "key": "NativeOptionalGate1",
-          "value": "IndexedEnabling/1/2/Parameter 557"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Children",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "248 564 236 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 527"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native Editor Y",
-        "type": "lfoEditOptionalNumber15",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 543"
-         },
-         {
-          "key": "NativeOptionalGate0",
-          "value": "IndexedEnabling/0/2/Parameter 558"
-         },
-         {
-          "key": "NativeOptionalGate1",
-          "value": "IndexedEnabling/1/2/Parameter 558"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Children",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "488 564 236 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 527"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native Editor CURVE",
-        "type": "lfoEditOptionalCURVE",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 544"
-         },
-         {
-          "key": "NativeOptionalGate0",
-          "value": "IndexedEnabling/0/2/Parameter 559"
-         },
-         {
-          "key": "NativeOptionalGate1",
-          "value": "IndexedEnabling/1/2/Parameter 559"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Children",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "728 564 236 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 527",
-         "IndexedEnabling/0/2/Parameter 561"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native Editor SCALE",
-        "type": "lfoEditOptionalSCALE",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 544"
-         },
-         {
-          "key": "NativeOptionalGate0",
-          "value": "IndexedEnabling/0/2/Parameter 559"
-         },
-         {
-          "key": "NativeOptionalGate1",
-          "value": "IndexedEnabling/1/2/Parameter 559"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Children",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "728 564 236 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 527",
-         "IndexedEnabling/1/2/Parameter 561"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native Editor GRID X",
-        "type": "lfoEditNumber17",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 545"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "972 118 97 62",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 527"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native Editor GRID Y",
-        "type": "lfoEditNumber18",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 546"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "1073 118 97 62",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 527"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native Editor PHASE",
-        "type": "lfoEditNumber19",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 547"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "972 304 146 62",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 527"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native Editor BEND ALL",
-        "type": "lfoEditOptionalNumber20",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 548"
-         },
-         {
-          "key": "NativeOptionalGate0",
-          "value": "IndexedEnabling/0/2/Parameter 560"
-         },
-         {
-          "key": "NativeOptionalGate1",
-          "value": "IndexedEnabling/1/2/Parameter 560"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Children",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "1126 304 146 62",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 527"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native Editor MODE",
-        "type": "lfoEditChoice21",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 549"
-         },
-         {
-          "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1152"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "972 226 300 62",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 527"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native Detail BACK",
-        "type": "lfoEditAction",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "FromGesture/Parameter 598"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "8 24 96 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/4/Parameter 597"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native Detail MODULATE",
-        "type": "lfoNativeChoice_220x56",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 599"
-         },
-         {
-          "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1153"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "112 24 220 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/4/Parameter 597",
-         "RangedEnabling/1/4/5/Parameter 602"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native Detail MODULATE unavailable 0",
-        "type": "lfoNativeChoice_220x56Inactive",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 599"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "112 24 220 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/4/Parameter 597",
-         "IndexedEnabling/0/5/Parameter 602"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native Detail AMOUNT",
-        "type": "lfoNativeNumber_160x56",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 600"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "340 24 160 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/4/Parameter 597",
-         "RangedEnabling/2/3/5/Parameter 602"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native Detail AMOUNT unavailable 0",
-        "type": "lfoNativeNumber_160x56Inactive",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 600"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "340 24 160 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/4/Parameter 597",
-         "RangedEnabling/0/1/5/Parameter 602"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native Detail AMOUNT unavailable 4",
-        "type": "lfoNativeNumber_160x56Inactive",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 600"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "340 24 160 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/4/Parameter 597",
-         "IndexedEnabling/4/5/Parameter 602"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native Detail REMOVE",
-        "type": "lfoEditAction",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "FromGesture/Parameter 601"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "508 24 120 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/4/Parameter 597",
-         "RangedEnabling/2/4/5/Parameter 602"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native Detail REMOVE unavailable 0",
-        "type": "lfoEditActionInactive",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "FromGesture/Parameter 601"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "508 24 120 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/4/Parameter 597",
-         "RangedEnabling/0/1/5/Parameter 602"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native Detail Heading",
-        "type": "lfoDetailHeader",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 605"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "344 24 592 56",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/2/3/4/Parameter 597",
-         "IndexedEnabling/0/2/Parameter 603"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native Detail Header",
-        "type": "lfoDetailRow",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "FromGesture/Parameter 605"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "344 24 592 56",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/2/3/4/Parameter 597",
-         "IndexedEnabling/1/2/Parameter 603"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native Detail Row 1",
-        "type": "lfoDetailRow",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "FromGesture/Parameter 606"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "344 80 548 56",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/2/3/4/Parameter 597",
-         "RangedEnabling/1/8/9/Parameter 604"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native Detail Row 2",
-        "type": "lfoDetailRow",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "FromGesture/Parameter 607"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "344 136 548 56",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/2/3/4/Parameter 597",
-         "RangedEnabling/2/8/9/Parameter 604"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native Detail Row 3",
-        "type": "lfoDetailRow",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "FromGesture/Parameter 608"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "344 192 548 56",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/2/3/4/Parameter 597",
-         "RangedEnabling/3/8/9/Parameter 604"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native Detail Row 4",
-        "type": "lfoDetailRow",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "FromGesture/Parameter 609"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "344 248 548 56",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/2/3/4/Parameter 597",
-         "RangedEnabling/4/8/9/Parameter 604"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native Detail Row 5",
-        "type": "lfoDetailRow",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "FromGesture/Parameter 610"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "344 304 548 56",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/2/3/4/Parameter 597",
-         "RangedEnabling/5/8/9/Parameter 604"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native Detail Row 6",
-        "type": "lfoDetailRow",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "FromGesture/Parameter 611"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "344 360 548 56",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/2/3/4/Parameter 597",
-         "RangedEnabling/6/8/9/Parameter 604"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native Detail Row 7",
-        "type": "lfoDetailRow",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "FromGesture/Parameter 612"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "344 416 548 56",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/2/3/4/Parameter 597",
-         "RangedEnabling/7/8/9/Parameter 604"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native Detail Row 8",
-        "type": "lfoDetailRow",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "FromGesture/Parameter 613"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "344 472 548 56",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/2/3/4/Parameter 597",
-         "RangedEnabling/8/8/9/Parameter 604"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native Detail SOURCE",
-        "type": "lfoNativeChoice_220x56_source",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 983"
-         },
-         {
-          "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1163"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "636 24 220 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/4/Parameter 597",
-         "RangedEnabling/1/4/5/Parameter 602"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "LFO 1 Native Detail SOURCE unavailable 0",
-        "type": "lfoNativeChoice_220x56_sourceInactive",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 983"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "636 24 220 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/4/Parameter 597",
-         "IndexedEnabling/0/5/Parameter 602"
+         "IndexedEnabling/6/7/Parameter 285"
         ]
        }
       }
@@ -11678,7 +11702,7 @@
     }
    },
    {
-    "key": "lfoNativePickGroup",
+    "key": "lfoNativePickTarget",
     "value": {
      "version": 2,
      "actions": [
@@ -11847,175 +11871,6 @@
     }
    },
    {
-    "key": "lfoNativePickTarget",
-    "value": {
-     "version": 2,
-     "actions": [
-      {
-       "version": 1,
-       "onAction": "Mouse Down",
-       "handler": "Show Overlay",
-       "handleName": "Data",
-       "additionalData": "nativeListOverlay"
-      },
-      {
-       "version": 1,
-       "onAction": "Enter Pressed",
-       "handler": "Show Overlay",
-       "handleName": "Data",
-       "additionalData": "nativeListOverlay"
-      }
-     ],
-     "backgroundData": {
-      "version": 1,
-      "focussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      },
-      "unfocussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      }
-     },
-     "ignoreMousePresses": false,
-     "disableCoarseDataWheel": false,
-     "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Selector face",
-        "type": "Image",
-        "data": {
-         "version": 2,
-         "imageType": "Regular",
-         "colour": "0",
-         "image": "selector_face_420x56.png"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 420 56"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Title",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 17.0
-          },
-          "colour": "ffeef1ff",
-          "justification": "left verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Value",
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "14 22 374 28"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Name",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 13.0
-          },
-          "colour": "ff829bc4",
-          "justification": "left verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Text",
-         "handleName": "Data",
-         "text": "TARGET"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "14 4 374 18"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "list open",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "native_button_hit.png",
-         "offImage": "native_button_hit.png",
-         "buttonId": 1,
-         "numButtonsInGroup": 2,
-         "handleName": "ListOpen",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 420 56"
-       }
-      }
-     ]
-    }
-   },
-   {
     "key": "lfoNativePicks",
     "value": {
      "version": 2,
@@ -12052,11 +11907,11 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 984"
+          "value": "Parameter 959"
          },
          {
           "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1164"
+          "value": "ResetOnGestureEnd/Parameter 1082"
          }
         ]
        },
@@ -12068,7 +11923,7 @@
         "boundsType": "Absolute",
         "bounds": "1076 32 200 56",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/2/4/Parameter 982"
+         "IndexedEnabling/2/4/Parameter 957"
         ]
        }
       },
@@ -12076,8 +11931,8 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Add Target Group",
-        "type": "lfoNativePickGroup",
+        "name": "Add Target",
+        "type": "lfoNativePickTarget",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -12088,11 +11943,11 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 985"
+          "value": "Parameter 960"
          },
          {
           "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1165"
+          "value": "ResetOnGestureEnd/Parameter 1083"
          }
         ]
        },
@@ -12104,1339 +11959,7 @@
         "boundsType": "Absolute",
         "bounds": "1076 32 200 56",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/3/4/Parameter 982"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Add Target Master",
-        "type": "lfoNativePickTarget",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 986"
-         },
-         {
-          "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1166"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "440 32 420 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/37/Parameter 985",
-         "IndexedEnabling/3/4/Parameter 982"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Add Target Osc 1",
-        "type": "lfoNativePickTarget",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 987"
-         },
-         {
-          "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1167"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "440 32 420 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/2/37/Parameter 985",
-         "IndexedEnabling/3/4/Parameter 982"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Add Target Osc 2",
-        "type": "lfoNativePickTarget",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 988"
-         },
-         {
-          "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1168"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "440 32 420 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/3/37/Parameter 985",
-         "IndexedEnabling/3/4/Parameter 982"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Add Target Osc 3",
-        "type": "lfoNativePickTarget",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 989"
-         },
-         {
-          "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1169"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "440 32 420 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/4/37/Parameter 985",
-         "IndexedEnabling/3/4/Parameter 982"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Add Target Noise",
-        "type": "lfoNativePickTarget",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 990"
-         },
-         {
-          "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1170"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "440 32 420 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/5/37/Parameter 985",
-         "IndexedEnabling/3/4/Parameter 982"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Add Target Filter 1",
-        "type": "lfoNativePickTarget",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 991"
-         },
-         {
-          "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1171"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "440 32 420 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/6/37/Parameter 985",
-         "IndexedEnabling/3/4/Parameter 982"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Add Target Filter 2",
-        "type": "lfoNativePickTarget",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 992"
-         },
-         {
-          "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1172"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "440 32 420 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/7/37/Parameter 985",
-         "IndexedEnabling/3/4/Parameter 982"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Add Target FX Filter",
-        "type": "lfoNativePickTarget",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 993"
-         },
-         {
-          "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1173"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "440 32 420 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/8/37/Parameter 985",
-         "IndexedEnabling/3/4/Parameter 982"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Add Target Envelope 1",
-        "type": "lfoNativePickTarget",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 994"
-         },
-         {
-          "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1174"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "440 32 420 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/9/37/Parameter 985",
-         "IndexedEnabling/3/4/Parameter 982"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Add Target Envelope 2",
-        "type": "lfoNativePickTarget",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 995"
-         },
-         {
-          "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1175"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "440 32 420 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/10/37/Parameter 985",
-         "IndexedEnabling/3/4/Parameter 982"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Add Target Envelope 3",
-        "type": "lfoNativePickTarget",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 996"
-         },
-         {
-          "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1176"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "440 32 420 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/11/37/Parameter 985",
-         "IndexedEnabling/3/4/Parameter 982"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Add Target Envelope 4",
-        "type": "lfoNativePickTarget",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 997"
-         },
-         {
-          "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1177"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "440 32 420 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/12/37/Parameter 985",
-         "IndexedEnabling/3/4/Parameter 982"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Add Target Envelope 5",
-        "type": "lfoNativePickTarget",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 998"
-         },
-         {
-          "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1178"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "440 32 420 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/13/37/Parameter 985",
-         "IndexedEnabling/3/4/Parameter 982"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Add Target Envelope 6",
-        "type": "lfoNativePickTarget",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 999"
-         },
-         {
-          "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1179"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "440 32 420 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/14/37/Parameter 985",
-         "IndexedEnabling/3/4/Parameter 982"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Add Target LFO 1",
-        "type": "lfoNativePickTarget",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 1000"
-         },
-         {
-          "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1180"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "440 32 420 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/15/37/Parameter 985",
-         "IndexedEnabling/3/4/Parameter 982"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Add Target LFO 2",
-        "type": "lfoNativePickTarget",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 1001"
-         },
-         {
-          "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1181"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "440 32 420 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/16/37/Parameter 985",
-         "IndexedEnabling/3/4/Parameter 982"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Add Target LFO 3",
-        "type": "lfoNativePickTarget",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 1002"
-         },
-         {
-          "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1182"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "440 32 420 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/17/37/Parameter 985",
-         "IndexedEnabling/3/4/Parameter 982"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Add Target LFO 4",
-        "type": "lfoNativePickTarget",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 1003"
-         },
-         {
-          "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1183"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "440 32 420 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/18/37/Parameter 985",
-         "IndexedEnabling/3/4/Parameter 982"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Add Target LFO 5",
-        "type": "lfoNativePickTarget",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 1004"
-         },
-         {
-          "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1184"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "440 32 420 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/19/37/Parameter 985",
-         "IndexedEnabling/3/4/Parameter 982"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Add Target LFO 6",
-        "type": "lfoNativePickTarget",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 1005"
-         },
-         {
-          "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1185"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "440 32 420 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/20/37/Parameter 985",
-         "IndexedEnabling/3/4/Parameter 982"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Add Target LFO 7",
-        "type": "lfoNativePickTarget",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 1006"
-         },
-         {
-          "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1186"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "440 32 420 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/21/37/Parameter 985",
-         "IndexedEnabling/3/4/Parameter 982"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Add Target LFO 8",
-        "type": "lfoNativePickTarget",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 1007"
-         },
-         {
-          "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1187"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "440 32 420 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/22/37/Parameter 985",
-         "IndexedEnabling/3/4/Parameter 982"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Add Target Random LFO 1",
-        "type": "lfoNativePickTarget",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 1008"
-         },
-         {
-          "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1188"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "440 32 420 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/23/37/Parameter 985",
-         "IndexedEnabling/3/4/Parameter 982"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Add Target Random LFO 2",
-        "type": "lfoNativePickTarget",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 1009"
-         },
-         {
-          "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1189"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "440 32 420 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/24/37/Parameter 985",
-         "IndexedEnabling/3/4/Parameter 982"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Add Target Random LFO 3",
-        "type": "lfoNativePickTarget",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 1010"
-         },
-         {
-          "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1190"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "440 32 420 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/25/37/Parameter 985",
-         "IndexedEnabling/3/4/Parameter 982"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Add Target Random LFO 4",
-        "type": "lfoNativePickTarget",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 1011"
-         },
-         {
-          "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1191"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "440 32 420 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/26/37/Parameter 985",
-         "IndexedEnabling/3/4/Parameter 982"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Add Target Macros",
-        "type": "lfoNativePickTarget",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 1012"
-         },
-         {
-          "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1192"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "440 32 420 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/27/37/Parameter 985",
-         "IndexedEnabling/3/4/Parameter 982"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Add Target FX",
-        "type": "lfoNativePickTarget",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 1013"
-         },
-         {
-          "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1193"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "440 32 420 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/28/37/Parameter 985",
-         "IndexedEnabling/3/4/Parameter 982"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Add Target LFO 9",
-        "type": "lfoNativePickTarget",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 1014"
-         },
-         {
-          "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1194"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "440 32 420 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/29/37/Parameter 985",
-         "IndexedEnabling/3/4/Parameter 982"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Add Target LFO 10",
-        "type": "lfoNativePickTarget",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 1015"
-         },
-         {
-          "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1195"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "440 32 420 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/30/37/Parameter 985",
-         "IndexedEnabling/3/4/Parameter 982"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Add Target Mixer",
-        "type": "lfoNativePickTarget",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 1016"
-         },
-         {
-          "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1196"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "440 32 420 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/31/37/Parameter 985",
-         "IndexedEnabling/3/4/Parameter 982"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Add Target Oscillator 1",
-        "type": "lfoNativePickTarget",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 1017"
-         },
-         {
-          "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1197"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "440 32 420 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/32/37/Parameter 985",
-         "IndexedEnabling/3/4/Parameter 982"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Add Target Oscillator 2",
-        "type": "lfoNativePickTarget",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 1018"
-         },
-         {
-          "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1198"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "440 32 420 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/33/37/Parameter 985",
-         "IndexedEnabling/3/4/Parameter 982"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Add Target Oscillator 3",
-        "type": "lfoNativePickTarget",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 1019"
-         },
-         {
-          "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1199"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "440 32 420 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/34/37/Parameter 985",
-         "IndexedEnabling/3/4/Parameter 982"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Add Target Mod Matrix",
-        "type": "lfoNativePickTarget",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 1020"
-         },
-         {
-          "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1200"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "440 32 420 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/35/37/Parameter 985",
-         "IndexedEnabling/3/4/Parameter 982"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Add Target Osc 4",
-        "type": "lfoNativePickTarget",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 1021"
-         },
-         {
-          "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1201"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "440 32 420 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/36/37/Parameter 985",
-         "IndexedEnabling/3/4/Parameter 982"
+         "IndexedEnabling/3/4/Parameter 957"
         ]
        }
       }
@@ -13480,7 +12003,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 765"
+          "value": "Parameter 740"
          }
         ]
        },
@@ -13492,7 +12015,7 @@
         "boundsType": "Absolute",
         "bounds": "0 0 1280 628",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/3/8/Parameter 765"
+         "IndexedEnabling/3/8/Parameter 740"
         ]
        }
       }
@@ -13536,7 +12059,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 310"
+          "value": "Parameter 285"
          }
         ]
        },
@@ -13602,7 +12125,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 1052"
+          "value": "Parameter 990"
          }
         ]
        },
@@ -13614,10 +12137,10 @@
         "boundsType": "Absolute",
         "bounds": "8 526 400 22",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 527",
-         "IndexedEnabling/0/7/Parameter 310",
-         "IndexedEnabling/0/8/Parameter 765",
-         "IndexedEnabling/0/4/Parameter 597"
+         "IndexedEnabling/1/2/Parameter 502",
+         "IndexedEnabling/0/7/Parameter 285",
+         "IndexedEnabling/0/8/Parameter 740",
+         "IndexedEnabling/0/4/Parameter 572"
         ]
        }
       },
@@ -13650,7 +12173,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 1053"
+          "value": "Parameter 991"
          }
         ]
        },
@@ -13662,10 +12185,10 @@
         "boundsType": "Absolute",
         "bounds": "416 526 548 22",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 527",
-         "IndexedEnabling/0/7/Parameter 310",
-         "IndexedEnabling/0/8/Parameter 765",
-         "IndexedEnabling/0/4/Parameter 597"
+         "IndexedEnabling/1/2/Parameter 502",
+         "IndexedEnabling/0/7/Parameter 285",
+         "IndexedEnabling/0/8/Parameter 740",
+         "IndexedEnabling/0/4/Parameter 572"
         ]
        }
       },
@@ -13698,7 +12221,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 1054"
+          "value": "Parameter 992"
          }
         ]
        },
@@ -13710,10 +12233,10 @@
         "boundsType": "Absolute",
         "bounds": "972 80 300 22",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 527",
-         "IndexedEnabling/0/7/Parameter 310",
-         "IndexedEnabling/0/8/Parameter 765",
-         "IndexedEnabling/0/4/Parameter 597"
+         "IndexedEnabling/1/2/Parameter 502",
+         "IndexedEnabling/0/7/Parameter 285",
+         "IndexedEnabling/0/8/Parameter 740",
+         "IndexedEnabling/0/4/Parameter 572"
         ]
        }
       },
@@ -13746,7 +12269,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 1055"
+          "value": "Parameter 993"
          }
         ]
        },
@@ -13758,10 +12281,10 @@
         "boundsType": "Absolute",
         "bounds": "972 188 300 22",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 527",
-         "IndexedEnabling/0/7/Parameter 310",
-         "IndexedEnabling/0/8/Parameter 765",
-         "IndexedEnabling/0/4/Parameter 597"
+         "IndexedEnabling/1/2/Parameter 502",
+         "IndexedEnabling/0/7/Parameter 285",
+         "IndexedEnabling/0/8/Parameter 740",
+         "IndexedEnabling/0/4/Parameter 572"
         ]
        }
       },
@@ -13794,7 +12317,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 1056"
+          "value": "Parameter 994"
          }
         ]
        },
@@ -13806,10 +12329,10 @@
         "boundsType": "Absolute",
         "bounds": "736 86 220 18",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 527",
-         "IndexedEnabling/0/7/Parameter 310",
-         "IndexedEnabling/0/8/Parameter 765",
-         "IndexedEnabling/0/4/Parameter 597"
+         "IndexedEnabling/1/2/Parameter 502",
+         "IndexedEnabling/0/7/Parameter 285",
+         "IndexedEnabling/0/8/Parameter 740",
+         "IndexedEnabling/0/4/Parameter 572"
         ]
        }
       },
@@ -13842,7 +12365,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 1057"
+          "value": "Parameter 995"
          }
         ]
        },
@@ -13854,10 +12377,10 @@
         "boundsType": "Absolute",
         "bounds": "22 86 696 22",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 527",
-         "IndexedEnabling/0/7/Parameter 310",
-         "IndexedEnabling/0/8/Parameter 765",
-         "IndexedEnabling/0/4/Parameter 597"
+         "IndexedEnabling/1/2/Parameter 502",
+         "IndexedEnabling/0/7/Parameter 285",
+         "IndexedEnabling/0/8/Parameter 740",
+         "IndexedEnabling/0/4/Parameter 572"
         ]
        }
       },
@@ -13890,7 +12413,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 1058"
+          "value": "Parameter 996"
          }
         ]
        },
@@ -13902,10 +12425,10 @@
         "boundsType": "Absolute",
         "bounds": "18 484 460 24",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 527",
-         "IndexedEnabling/0/7/Parameter 310",
-         "IndexedEnabling/0/8/Parameter 765",
-         "IndexedEnabling/0/4/Parameter 597"
+         "IndexedEnabling/1/2/Parameter 502",
+         "IndexedEnabling/0/7/Parameter 285",
+         "IndexedEnabling/0/8/Parameter 740",
+         "IndexedEnabling/0/4/Parameter 572"
         ]
        }
       },
@@ -13938,7 +12461,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 1059"
+          "value": "Parameter 997"
          }
         ]
        },
@@ -13950,7 +12473,7 @@
         "boundsType": "Absolute",
         "bounds": "864 24 408 56",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/4/Parameter 597"
+         "IndexedEnabling/1/4/Parameter 572"
         ]
        }
       }
@@ -13994,7 +12517,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 982"
+          "value": "Parameter 957"
          }
         ]
        },
@@ -14006,7 +12529,7 @@
         "boundsType": "Absolute",
         "bounds": "0 0 1280 628",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/3/8/Parameter 765"
+         "IndexedEnabling/3/8/Parameter 740"
         ]
        }
       },
@@ -14026,7 +12549,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 1101"
+          "value": "Parameter 1038"
          }
         ]
        },
@@ -14038,7 +12561,63 @@
         "boundsType": "Absolute",
         "bounds": "0 8 1280 620",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/9/10/11/Parameter 1101"
+         "RangedEnabling/9/10/11/Parameter 1038"
+        ]
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "rndScreenTop3",
+    "value": {
+     "version": 2,
+     "actions": [],
+     "backgroundData": {
+      "version": 1,
+      "focussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      },
+      "unfocussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      }
+     },
+     "ignoreMousePresses": true,
+     "disableCoarseDataWheel": false,
+     "componentsData": [
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "LFO Native Picks",
+        "type": "lfoNativePicks",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 957"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Children",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 0 1280 628",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/3/8/Parameter 740"
         ]
        }
       }
@@ -14255,11 +12834,11 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 305"
+          "value": "Parameter 280"
          },
          {
           "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1217"
+          "value": "ResetOnGestureEnd/Parameter 1099"
          }
         ]
        },
@@ -14300,7 +12879,7 @@
         "boundsType": "Absolute",
         "bounds": "1188 8 84 40",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/1/6/7/Parameter 310"
+         "RangedEnabling/1/6/7/Parameter 285"
         ]
        }
       }
@@ -14386,11 +12965,11 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 306"
+          "value": "Parameter 281"
          },
          {
           "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1218"
+          "value": "ResetOnGestureEnd/Parameter 1100"
          }
         ]
        },
@@ -14431,7 +13010,7 @@
         "boundsType": "Absolute",
         "bounds": "1188 8 84 40",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/1/6/7/Parameter 310"
+         "RangedEnabling/1/6/7/Parameter 285"
         ]
        }
       }

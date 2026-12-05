@@ -55,9 +55,9 @@ All key buttons belong to a radio group bound to `ResetOnGestureEnd/Parameter <T
 
 ## Plugin-Side Handles (appended after the last handle block, `shell-mpc/native_ui_params.h`: `kTextEdit`)
 
-1. **`TextEdit Context`** (`kTextEditContext`, Parameter 1135): 0..10 (0 = closed, 1..8 = Macro 1..8, 9 = Shape Save As, 10 = Shape Rename). Display string: the title ("NAME MACRO 1"). The instances show the keyboard while it is in range.
-2. **`TextEdit Key`** (`kTextEditKey`, Parameter 1136): 0..99, `ResetOnGestureEnd`. The plugin debounces 250 ms per key (the host delivers one tap as two press events).
-3. **`TextEdit Text`** (`kTextEditText`, Parameter 1137): read-only. Display string: the text and the caret (the end of it when it does not fit the 31 bytes of the host).
+1. **`TextEdit Context`** (`kTextEditContext`): 0..10 (0 = closed, 1..8 = Macro 1..8, 9 = Shape Save As, 10 = Shape Rename). Display string: the title ("NAME MACRO 1"). The instances show the keyboard while it is in range.
+2. **`TextEdit Key`** (`kTextEditKey`): 0..99, `ResetOnGestureEnd`. The plugin debounces 250 ms per key (the host delivers one tap as two press events).
+3. **`TextEdit Text`** (`kTextEditText`): read-only. Display string: the text and the caret (the end of it when it does not fit the 31 bytes of the host).
 
 ## Skin
 

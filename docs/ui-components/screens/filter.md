@@ -20,7 +20,7 @@
 
 ## Filter header
 
-The Filter 1 / 2 header row (title, POWER, chain, F1 + F2, MODEL, STYLE, CLEAN) is in the skin (`filterHeader` in `skin/defs_filter.json`). Device check open.
+The Filter 1 / 2 header row (title, POWER, chain, F1 + F2, MODEL, STYLE, CLEAN) is in the skin (`filterHeader` in `skin/defs_filter.json`). One STYLE selector reads the selected filter model and lists its available styles. A single-style model displays its style as a passive label. When the selected filter is off, the passive readout uses that filter’s own model and saved style.
 
 ## Note and Velo
 

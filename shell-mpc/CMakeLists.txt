@@ -446,6 +446,7 @@ if(NOT CMAKE_CROSSCOMPILING)
     endforeach()
 
     # docs/dsp-knowledge/host-parameters.md (one row per host parameter: index, name, block, users) is current, and no parameter on the host list lacks a user
+    find_package(Python3 QUIET COMPONENTS Interpreter)
     if(Python3_EXECUTABLE)
         add_test(NAME host_parameters_doc COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tools/host-param-map/host_param_map.py" doc --check
             --plugin "${PROGRAMS_PKG_DIR}/with-presets/${_pk}/VST/$<TARGET_FILE_NAME:synthyboy_mpc>")

@@ -29,6 +29,8 @@ constexpr int kFxLayout = kFxKindBase + kFxSlotCount;   // no host index (no ski
 constexpr int kFxLayoutLast = 2;
 constexpr int kFxSlotHidden = 0, kFxSlotUniDial = 1, kFxSlotBiDial = 2, kFxSlotToggle = 3, kFxSlotNumber = 4, kFxSlotKindLast = 4;
 constexpr int kFxDomainBase = kFxLayout + 1;
+constexpr int kFilterStyleMenu = kFxDomainBase + 21;
+constexpr int kFilterStyleMode = kFxDomainBase + 22;   // hidden, passive label, or selector
 constexpr int kFxStyleModels = 27;
 constexpr int kFxHidden = 0, kFxDial = 1, kFxToggle = 2, kFxFirstDomain = 3;
 enum FxDomain

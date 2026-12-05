@@ -49,6 +49,7 @@ def _header_digest():
     """A digest of every header the probe can include (the three -I directories) and of this probe's source text: the key of the on-disk cache."""
     digest = hashlib.sha256(_PROBE.encode())
     digest.update((ROOT / "docs/params.json").read_bytes())
+    digest.update((ROOT / "shell-mpc/host_list.inc").read_bytes())
     for directory in _INCLUDE_DIRS:
         for path in sorted((ROOT / directory).rglob("*.h*")):
             digest.update(str(path.relative_to(ROOT)).encode())

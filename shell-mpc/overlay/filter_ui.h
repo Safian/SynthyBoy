@@ -837,7 +837,7 @@ private:
             }
             return { 0, 0, kFxDial };
         }
-        if (slot < FilterPoint && ! curveView() && hasNativeControl (slot))
+        if (slot < FilterPoint && ! curveView() && (hasNativeControl (slot) || (slot == FilterStyle && styleCount_ == 1)))
         {
             const bool selOn = isSelectedFilterOn (inst);
             const bool allow = slot == FilterPower

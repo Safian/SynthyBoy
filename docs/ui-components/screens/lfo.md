@@ -1,23 +1,25 @@
 # LFO screen (`lfoScreen`, `lfoScreenTop`, `lfoScreenTop2`, `lfoScreenTop3`)
 
-**Tabs:** LFO 1 .. LFO 10 (`lfo1` .. `lfo10`) and RND 1 .. RND 4 (`rnd1` .. `rnd4`); the view index is 1 .. 14 (RND m is 10 + m). They are the sub-tabs of two function keys (LFO: LFO 1 .. 8; `LFO 9`: LFO 9, LFO 10, RND 1 .. 4). Each tab holds the four screen instances in order, the markers, the instance picture, the header instance `<tab> Header` (hand-kept header: title, WAVEFORM / STYLE dropdown, TARGETS button) and the sentinel. **Pictures:** `../../screens/lfo.jpg`, `rnd.jpg`.
+**Tabs:** LFO 1 .. LFO 10 (`lfo1` .. `lfo10`) and RND 1 .. RND 4 (`rnd1` .. `rnd4`); the view index is 1 .. 14 (RND m is 10 + m). They are the sub-tabs of two function keys (LFO: LFO 1 .. 8; `LFO 9`: LFO 9, LFO 10, RND 1 .. 4). Each tab holds its control layers, the markers, the instance picture, the header (title, WAVEFORM or STYLE dropdown, TARGETS button) and the sentinel. **Pictures:** `../../screens/lfo.jpg`, `rnd.jpg`.
 
 ## What it shows
 
 - `lfoScreen`: the modulation editor and targets title and keyline (shared).
-- `lfoScreenTop`: stands in the tab list IN FRONT of the page markers (its `lfoNativeFullEditor` has an opaque background; behind the markers it hides them and the plugin reports no view, see `docs/dsp-knowledge/skin-host-behaviour.md`); `lfoNativeFullEditor` (0 0 1280 628; the top row WAVEFORM / STYLE / TARGETS is the tab's Header instance): the field groups of the LFO (rate, timing HZ / BPM / KEY, phase, delay, mode, motion, key follow, shape; the random LFO fields), the shape editor controls (BACK, the seven tools, SHAPES, MORE, UNDO, REDO, DELETE, MOD, SNAP, LOOP, SMOOTH, CYCLE LINK, LOOP LINK, POINT, X, Y, CURVE, SCALE, GRID X, GRID Y, PHASE, BEND ALL, MODE) and the detail rows of a point modulation.
+- `lfoScreenTop`: stands in the tab list IN FRONT of the page markers (its `lfoNativeFullEditor` has an opaque background; behind the markers it hides them and the plugin reports no view, see `docs/dsp-knowledge/skin-host-behaviour.md`); `lfoNativeFullEditor` (0 0 1280 628; the top row WAVEFORM / STYLE / TARGETS is the tab's Header instance): the field groups of the LFO (rate, timing HZ / BPM / KEY, phase, delay, mode, motion, key follow, shape), the shape editor controls (BACK, the seven tools, SHAPES, MORE, UNDO, REDO, DELETE, MOD, SNAP, LOOP, SMOOTH, CYCLE LINK, LOOP LINK, POINT, X, Y, CURVE, SCALE, GRID X, GRID Y, PHASE, BEND ALL, MODE) and the detail rows of a point modulation.
 - `lfoScreenTop2`: the text lines of the editor (selected, hint, grid, trigger, info, status, marker hint, point modulation summary).
-- `lfoScreenTop3`: `lfoNativePicks` (ADD SOURCE, ADD TARGET group and the target lists, with choice pickers opening in the list panel `nativeListPanel`; AGENTS.md) and the native keyboard (`native keyboard overlay`) for the shape name.
+- `lfoScreenTop3`: `lfoNativePicks` (ADD SOURCE and ADD TARGET, using the configured list container) and the native keyboard (`native keyboard overlay`) for the shape name.
 
 The LFO shape and the live cursor are drawn by the plugin; the top row is the Header (no selector cell in the editor).
 
 ## LFO and RND
 
-One component. The bound LFO (1 .. 10) or random LFO (11 .. 14) decides which fields apply: the random LFO shows the style grid, RATE, HZ / BPM / KEY, STEREO and the trigger; the shape editor applies to the LFOs. Availability of the optional editor fields is a published handle set (`lfoeditor::kAvailability`).
+RND uses `rndNativeControls` for RATE, HZ / BPM / KEY, STEREO, MODE and KEY FOLLOW. Its `rndScreenTop3` holds the same ADD SOURCE and ADD TARGET openers used by LFO. Shape editing, its labels and its keyboard are instantiated on LFO tabs only. Both families share the modulation editor and the per-source Q-Link binding.
+
+ADD TARGET opens the shared drawer at the destination groups. A group opens its destinations without creating a route. A leaf adds a route from the current LFO or RND. The picker's binding revision identifies the editor that opened the list, including while the host popup covers the page.
 
 ## Definitions
 
-`skin/defs_lfo.json` (97 definitions: `lfoNativeFullEditor`, `lfoScreen`, `lfoScreenTop*`, `lfoNativePicks`, `lfoHeader*`; unreferenced `lfoNativeInstanceDropdown` and `ChoiceMenu` definitions deleted in commit `9fc32b0b`).
+`skin/defs_lfo.json` contains both tab families.
 
 ## Data
 
