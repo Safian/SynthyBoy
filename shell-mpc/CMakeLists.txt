@@ -278,6 +278,17 @@ if(NOT CMAKE_CROSSCOMPILING)
     target_compile_options(startup_once_host PRIVATE -Wall -Wextra -Wpedantic)
     add_test(NAME startup_once_host COMMAND startup_once_host "${CMAKE_SOURCE_DIR}/content/presets")
 
+    # The same test file compiled for the in-page list probe (SYNTHYBOY_LIST_INPAGE_PROBE): a leaf row and "List Close" end the session and report Choice List Open = 0.
+    add_executable(choice_list_inpage_host tests/choice_list_host.cpp)
+    target_include_directories(choice_list_inpage_host PRIVATE
+        "${MPC_SDK_DIR}/framework"
+        "${CMAKE_CURRENT_SOURCE_DIR}")
+    target_link_libraries(choice_list_inpage_host PRIVATE synthyboy_core Threads::Threads ${CMAKE_DL_LIBS})
+    target_compile_features(choice_list_inpage_host PRIVATE cxx_std_17)
+    target_compile_definitions(choice_list_inpage_host PRIVATE SYNTHYBOY_LIST_INPAGE_PROBE)
+    target_compile_options(choice_list_inpage_host PRIVATE -Wall -Wextra -Wpedantic)
+    add_test(NAME choice_list_inpage_host COMMAND choice_list_inpage_host)
+
     # The LFO page's header dropdowns (WAVEFORM, MODE, DIRECTION): the opener write through the plugin opens the list.
     add_executable(lfo_choice_list_host tests/lfo_choice_list_host.cpp)
     target_include_directories(lfo_choice_list_host PRIVATE

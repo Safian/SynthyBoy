@@ -401,6 +401,72 @@ int main()
                "choosing FX Add Splitter M/S yields 16/16 and marks no row current (a command list has no current value)");
     }
 
+#ifdef SYNTHYBOY_LIST_INPAGE_PROBE
+    // ---- in-page list probe (compile definition SYNTHYBOY_LIST_INPAGE_PROBE): a leaf row ends the session on the display thread and reports "Choice List Open" = 0; "List Close" ends it; no marker / guard close
+    {
+        static std::vector<std::pair<int, float>> automated;   // (internal id, value) of every audioMasterAutomate
+        automated.clear();
+        auto hostMaster = [] (AEffect*, VstInt32 opcode, VstInt32 index, VstIntPtr, void*, float opt) -> VstIntPtr
+        {
+            if (opcode == audioMasterAutomate)
+                automated.emplace_back (hm::hostToInternal (index), opt);
+            return 0;
+        };
+        const int openId = hm::kNativeUiBase + nu::kChoiceListOpen;
+        auto lastReported = [&] (int internal) { float v = -1.0f; for (const auto& e : automated) if (e.first == internal) v = e.second; return v; };
+        auto plugin = std::make_unique<PluginInstance>();
+        AEffect effect {};
+        effect.object = plugin.get();
+        plugin->audioMaster = hostMaster;
+        plugin->hostKnows.store (true, std::memory_order_release);
+        auto modRow = [] (int row) { return PluginInstance::nativeUiBase() + nu::modBoardOffset (nu::modboard::ListRow + row); };
+        const int scaleSlot = cl::slotOfHandle (hostOfEngine ("master.scale.key"));   // a flat list: every row is a leaf
+        double now = 7.0e6;
+        auto tick = [&] { plugin->choiceListPoll (&effect, now += 400.0); plugin->nativeUiPoll (&effect); plugin->uiPoll (&effect); };
+        auto fastTap = [&] (int handle) { setInternalParameter (&effect, handle, 1.0f); setInternalParameter (&effect, handle, 0.0f); tick(); };
+
+        check (hm::internalToHost (hm::kNativeUiBase + nu::kListClose) >= 0 && hm::internalToHost (hm::kNativeUiBase + nu::kListTitle) == hm::internalToHost (hm::kNativeUiBase + nu::kListClose) + 1
+               && hm::internalToHost (hm::kNativeUiBase + nu::kListClose) == hm::internalToHost (hm::kNativeUiBase + nu::kContentUndoRev) + 1,
+               "List Close and List Title are the two host parameters appended after the content undo revision");
+        plugin->overlayView.nativeScreenShown (2);
+        plugin->choiceSession->post (scaleSlot, 1.0e9);
+        tick();
+        check (plugin->choiceSession->isOpen() && lastReported (openId) == 1.0f, "the list opens and Choice List Open = 1 is reported");
+        char title[64] {};
+        dispatch (&effect, effGetParamDisplay, hm::kNativeUiBase + nu::kListTitle, 0, title, 0);
+        check (std::strcmp (title, plugin->choiceSession->items().title) == 0 && title[0] != '\0', "List Title shows the title of the open list");
+        plugin->overlayView.nativeScreenShown (-1);   // markers gone: the page does not hide behind a host popup in the probe, a session still must not close on the old marker round trip
+        tick();
+        plugin->overlayView.nativeScreenShown (2);
+        now += nu::liststate::kPopupOpenGuardMs + 100.0;
+        tick();
+        check (plugin->choiceSession->isOpen(), "no marker round trip and no guard timeout close the list");
+
+        automated.clear();
+        fastTap (modRow (2));   // a leaf row: applies, then the session ends by itself
+        check (! plugin->choiceSession->isOpen() && ! plugin->overlayView.nativeChoiceListOpen(), "a leaf row ends the list session");
+        check (lastReported (openId) == 0.0f, "and Choice List Open = 0 is reported to the host in the same display step");
+        check (std::abs (getInternalParameter (&effect, openId)) < 1.0e-6f, "Choice List Open reads 0");
+
+        plugin->choiceSession->post (scaleSlot, 2.0e9);
+        tick();
+        check (plugin->choiceSession->isOpen() && lastReported (openId) == 1.0f, "the list opens again");
+        automated.clear();
+        setInternalParameter (&effect, hm::kNativeUiBase + nu::kListClose, 1.0f);   // the host wrote "List Close" (the scrim beside the drawer)
+        tick();
+        check (! plugin->choiceSession->isOpen() && lastReported (openId) == 0.0f, "List Close ends the session and reports Choice List Open = 0");
+        plugin->choiceSession->post (scaleSlot, 3.0e9);
+        tick();
+        check (plugin->choiceSession->isOpen(), "a list opened after an earlier end stays open (the end count is taken at every poll, open list or not)");
+        plugin->choiceListClose();
+        char status[1024];
+        std::string diag;
+        plugin->overlayView.diagnostics (diag);
+        std::snprintf (status, sizeof status, "%s", diag.c_str());
+        check (std::strstr (status, "list_inpage: closed") != nullptr && std::strstr (status, "list_inpage_opened_ms:") != nullptr && std::strstr (status, "list_inpage_closed_ms:") != nullptr,
+               "the status lines name list_inpage and the last open and close");
+    }
+#else
     // ---- PluginInstance reproduction: two-level WARP list through setInternalParameter + choiceListPoll
     {
         static std::vector<std::pair<int, float>> automated;
@@ -679,6 +745,7 @@ int main()
             check (! plugin->nativeVoice.take (onPage, nv::kStep, chosen), "the kept step is taken once");
         }
     }
+#endif
     if (fails == 0)
         std::printf ("choice_list_host: all checks passed\n");
     return fails == 0 ? 0 : 1;
