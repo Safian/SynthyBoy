@@ -958,7 +958,7 @@ TEST (the_pitch_ratio_increments_are_the_bits_of_the_exp2_per_voice)
                 maxRel = std::max (maxRel, std::fabs (f - fr) / fr);
             }
         }
-        // a pitch at which the product form without the rounding test gives the neighbouring float (found by a search over 3e9 random pitches with Apple's libm, 2026-12-04: one
+        // a pitch at which the product form without the rounding test gives the neighbouring float (found by a search over 3e9 random pitches with Apple's libm: one
         // in 3e9; with the test's threshold at -1 this case fails here). Another libm may round it the same way without the test: the check holds either way.
         {
             const uint32_t tsBits = 0x417c6eb9u, offBits = 0xc1fa0656u; // 15.7770319 + -31.2530937 at 88.2 kHz

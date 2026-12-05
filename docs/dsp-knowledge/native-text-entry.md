@@ -13,7 +13,7 @@ Text input (Macro name, LFO shape Save As / Rename) is a NATIVE keyboard of the 
 
 The factory keyboard would have replaced the keyboard once a real arbitrary-string round trip existed; none was found.
 
-## XL hardware input (official source, opened 2026-11-24)
+## XL hardware input (official source)
 
 The MPC XL / Live III v3.10.1 User Guide, printed p387, documents the XL's physical
 **Numeric Keypad**: when the selected field is a number, its numbered buttons enter
@@ -24,7 +24,7 @@ input evidence; it does not document a plugin arbitrary-text return channel.
 
 Source PDF SHA-256: `bd10926445a159597dcfdc1b4234d8c69fc5f8c1e04bc610dbb81daa6f2970ba`.
 
-## Actual factory definition (read-only source inspection, 2026-11-24)
+## Actual factory definition (read-only source inspection)
 
 On the XL, `/usr/share/Akai/SME0/Resources/Pages/Generic/Generic Text Overlay.json`
 and `Program Edit/Components/Generic Text Overlay.json` define `TextEditOverlay`
@@ -34,7 +34,7 @@ with `additionalData: text edit overlay` for `Enter Pressed`, `Double Click` and
 `Mouse Down`. Its instances remap Data to `PageIndex/Set/1, 1` etc. This proves
 factory invocation syntax, not a plugin string setter.
 
-## Actual XL host string setter gate (offline binary inspection, 2026-11-24)
+## Actual XL host string setter gate (offline binary inspection)
 
 The installed `/usr/bin/MPC` was copied off the device without attaching a debugger
 or changing the device. ELF `.note.mpc.version`: **3.10.1.12 (f088e9c8427)**;
@@ -67,7 +67,7 @@ The type identities come from RTTI and vtables from ELF relative relocations.
   installs it on the text editor through `0x1245008`, with ownership false.
   Its `filterNewText` implementation at `0x381f760` forwards to the supplied
   object's vtable `+0x28`. The [official JUCE InputFilter reference](https://docs.juce.com/master/classjuce_1_1TextEditor_1_1InputFilter.html)
-  describes filtering text as it enters the editor (opened 2026-11-24).
+  describes filtering text as it enters the editor.
   The actual submitted-text write remains the separate gate above.
 
 
@@ -94,7 +94,7 @@ The local SDK `framework/mpc_plugin.h` currently parses `effString2Parameter` as
 choice/numeric input, and ignores `effSetProgramName`. These facts alone are not
 the blocker: the missing link is the host's plugin-owned **string-valued handle**.
 
-## Independent mpc-expert review (2026-11-24)
+## Independent mpc-expert review
 
 The updated read-only Sonnet `mpc-expert` role independently read the preserved
 factory JSON, disassembly, vtable verification, current SDK and model-correct
@@ -105,7 +105,7 @@ Its conclusion remains scoped to the inspected path: a documented alternative
 callback or a demonstrated full string returning to the owning plugin instance
 would change the result. The physical numeric keypad is documented separately.
 
-## Expert review 2026-11-28: every host text path to a third-party VST2 (sources only, no device)
+## Expert review: every host text path to a third-party VST2 (sources only, no device)
 
 Question: can the host's own keyboard (Key 61, XL) deliver text to SynthyBoy, so
 `ui/text_entry.h` can go? SDK commit `febd2ca5` (active `ext/mpc-sdk`); manual v3.10.1.
@@ -137,7 +137,7 @@ Verdict per path (FACT = documented or seen in source; HYPOTHESIS = unproven):
    `vtables.txt`) that has a working string setter; there is no skin handle that binds it to
    a plugin (`ui-reference.md` section 7.1 lists no text handle).
 5. **Plugin-drawn keyboard from skin Buttons: USABLE, proven in the community.** FACT
-   (community, Live III OS 3.9.1, 2026-10-30): the OpenMPC Plugin Manager types text with a
+   (community, Live III OS 3.9.1): the OpenMPC Plugin Manager types text with a
    keyboard drawn from skin Buttons and display-string Labels (`docs-community/open-mpc/docs/NOTES.md:136`
    "dynamic text works through parameter display strings"; `NOTES.md:2054`, `PORTING.md:119`).
    FACT, important for our plan: there each tap arrived as TWO `set key=1` events 30-140 ms
@@ -170,7 +170,7 @@ returns 0 and logs nothing), host rename keyboards bound to host-owned names onl
 
 **Indirect route (the only one with measured evidence): the host's Save Plugin Preset dialog
 is the keyboard, the file name is the channel.**
-- FACT (Key 61, 3.10.x, measured 2026-11-14, `.hw-local/mpc-perf/host-presets/EREDMENY.md`
+- FACT (Key 61, 3.10.x, measured `.hw-local/mpc-perf/host-presets/EREDMENY.md`
   "Save with the host's own function"): the disk icon (1210,52) on the plugin page opens the
   host "Save" window with a FILE NAME field and keyboard icon; typing a name and SAVE writes
   `<name>.xpl` into `MPC Documents/Plugin Presets/Instruments/Safian - VST - SynthyBoy/`

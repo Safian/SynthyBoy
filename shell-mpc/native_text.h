@@ -23,13 +23,13 @@ namespace synthyboy_mpc::nativeui::nativetext
 enum Line
 {
     ModTitle, ModCount, ModDetail, ModEmpty1, ModEmpty2,
-    kLegacyLines,   // the lines above sit at nativeui::kNativeText; the ones below at nativeui::kDrawText (appended 2026-11-28: the texts the pages of the overlay used to draw)
+    kLegacyLines,   // the lines above sit at nativeui::kNativeText; the ones below at nativeui::kDrawText (appended: the texts the pages of the overlay used to draw)
     TargetsTitle = kLegacyLines, TargetsCount, TargetsEmpty,                                  // the TARGETS / MODULATIONS pages (mod_rows_page.h): title, count (or the value of the control), the empty hint
     EdSelected, EdHint, EdGrid, EdTrigger, EdInfo, EdStatus, EdMarkerHint, PointModSummary,   // the LFO shape editor and its point modulation page
     OscDetailTitle, OscDetailBlock0, OscDetailBlock1, OscDetailBlock2, OscDetailBlock3, OscDetailBlock4, OscDetailBlock5, OscDetailBlock6, OscDetailBlock7,   // the title and the block titles of the oscillator detail pages
     OscMissingCompact, OscMissingPage, OscMessage,
     OscDetailGraph,                                                                                                                                 // a detail page with a graph: "1" at the lower rows
-    // appended 2026-11-28 (ng/drawenvfx): the target tags of the Env page, the filter page title and block names, the NOTE / VELO used-by list, the FX gallery headline
+    // appended (ng/drawenvfx): the target tags of the Env page, the filter page title and block names, the NOTE / VELO used-by list, the FX gallery headline
     EnvTag0, EnvTag1, EnvTag2, EnvTagMore,                                                // the first three targets and "+n"
     FilterTitle, FilterTitleOff,                                                          // the page title of Filter 1 / 2 (on / off: the colour differs)
     FilterBlock0, FilterBlock1, FilterBlock2, FilterBlock3,                               // the block names, dim

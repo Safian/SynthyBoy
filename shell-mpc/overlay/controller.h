@@ -602,7 +602,7 @@ private:
                 std::lock_guard<std::mutex> g (mu_);
                 // A stack that went from open to main since the last check (the Play page came over a full screen page, a page was closed): the instance was still reporting the frame the host widgets are hidden at (a
                 // blank picture) and is told the full screen is gone only now; the host's redraw with the slot colour takes 100 to 330 ms (XL), longer than a check. The page is there all the time, so the blank
-                // picture keeps the view for that time instead of the overlay going off and coming back (the blank of the Play page after every arrival, measured on the XL 2026-11-21).
+                // picture keeps the view for that time instead of the overlay going off and coming back (the blank of the Play page after every arrival, measured on the XL).
                 for (int s = 0; s < mpckit::kMaxInstances; ++s)
                 {
                     const bool open = ! ui_[s].isMain();

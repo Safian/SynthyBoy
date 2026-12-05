@@ -9,7 +9,7 @@ if(Python3_Interpreter_FOUND)
     # re-evaluated on every configure (CONFIGURE_DEPENDS), so a new scripts/tests/test_*.py is picked up without a line here. Each entry is the same discovery as before
     # (`unittest discover -s <dir> -p <file>`). Every file works in its own temporary
     # directory (tempfile) or only reads the repository; none needs a device.
-    # More than about 5 s alone (measured on the Mac, 2026-12-04): label `slow` (`ctest -LE slow` is the quick set, docs/dsp-knowledge/testing.md).
+    # More than about 5 s alone (measured on the Mac): label `slow` (`ctest -LE slow` is the quick set, docs/dsp-knowledge/testing.md).
     set(SYNTHYBOY_PY_SLOW_TESTS skin_sync skin_package_validation native_component_isolation package_mpc_release mpc_developer_install)
     # (no test is registered as known_failing today: skin_sync passes and native_play_smooth is fixed; the label stays for a test that fails on develop)
     set(SYNTHYBOY_PY_KNOWN_FAILING)

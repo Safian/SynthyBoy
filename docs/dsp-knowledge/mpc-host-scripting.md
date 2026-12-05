@@ -21,7 +21,7 @@ The paths below are the plotter-info folder
   lines ~123975-123995 (the doc strings are the host's own). Stock use: `$SP/mpkMiniMkIV.lua` reads
   `mpc.controlSurface.qlinks[i]` and `.GetNumQLinks()` (lines 262, 437) and registers CC mappings through
   `...controlSurface.qlinks.AddInfiniteCCToQLink / RemoveInfiniteCCToQLink / SetQLinkFineAdjust`
-  (lines 993-1093). Opened 2026-11-21.
+  (lines 993-1093).
 - **Device scripts live in `/usr/share/Akai/SME0/Devices/Akai/*.lua` on the device**:
   HYPOTHESIS. The strings contain `/usr/share/Akai/SME0/...` (Firmware, UpdateImages) and the stock script
   `mpkMiniMkIV.lua` is a device script, but the exact `Devices/Akai` directory string was NOT found in
@@ -49,7 +49,7 @@ The selected track's program also stores `padNoteMap.noteForPad`. The XPJ fields
 
 Opened sources: the XL and Key 61 project originals under `.hw-local/mpc-perf/xl-load-incident-7b5a79da/project-originals/`; the XL manual under `.hw-local/mpc-knowledge/manuals-extended/`. Earlier Key 61 hardware measurements correlated raw pad input with its resulting MIDI pitch (see `docs/MPC.md`, device level sweep). Those measurements required sending pad events.
 
-### Live factory Pad Perform dependencies (read-only device inspection, 2026-11-24)
+### Live factory Pad Perform dependencies (read-only device inspection)
 
 - Both the Key 61 and XL installed `/usr/bin/MPC` contain the same constructor signature for `TouchPadPerformComponent`. It takes references to `PadPerformConnector`, `PadPerformMode`, `PadPerformSettings`, `BanksAsync`, `Pads` and `CurrentThings`, among others. The signature identifies live dependencies. It does not identify a callable per-pad label getter.
 - The XL executable contains listener types for changes to the active program, Pad Perform type, scale, base note, chord type and bank behaviour. It also contains `PadPerform.BaseNote`, `PadPerform.ScaleType` and related strings. No binding from a plugin skin to these string keys was established.

@@ -34,7 +34,7 @@ python3 .agents/skills/mpc-open-screen/mpc-screen.py open "Osc A"
 - Key 61: the default (`MPC_K61_HOST`, user@address or the line in `$MPC_TOOLS/devices.env`).
 - XL: `--device xl` or `MPC_DEVICE=xl` (`MPC_XL_HOST`, user@address or the line in `$MPC_TOOLS/devices.env`).
 
-Both profiles are checked on their device (2026-11-29): the project selector and opening the project, every kind of screen change, the photo. What differs is in the profile and in what the tool reads from the screen: the XL panel is turned the other way (picture rotation, its own touch injector `/tmp/xtouch`), and the footer pages differently (Key 61: five keys and ">", then "<" and five keys; XL: a window of four keys between "<" and ">"). The SDK does not describe the footer paging; the tool reads the six footer cells before every tap, so it needs no model of it. Use the device the owner assigned to the work, with its own lock (`DEVICE-LOCK` for the Key 61, `DEVICE-LOCK-XL` for the XL).
+Both profiles are checked on their device: the project selector and opening the project, every kind of screen change, the photo. What differs is in the profile and in what the tool reads from the screen: the XL panel is turned the other way (picture rotation, its own touch injector `/tmp/xtouch`), and the footer pages differently (Key 61: five keys and ">", then "<" and five keys; XL: a window of four keys between "<" and ">"). The SDK does not describe the footer paging; the tool reads the six footer cells before every tap, so it needs no model of it. Use the device the owner assigned to the work, with its own lock (`DEVICE-LOCK` for the Key 61, `DEVICE-LOCK-XL` for the XL).
 
 ## What it relies on
 

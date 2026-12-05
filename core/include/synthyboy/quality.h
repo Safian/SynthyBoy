@@ -104,7 +104,7 @@ struct Quality
     int spectralStartBudgetUs = 0;
     /** The start cache of the Spectral oscillator (core/spectral start_cache.h): the first frames of a note are kept in a process-wide table of 3.2 MB and a note
         struck again with the same settings takes them from it. The sound is bit-identical to the cache off (only the work differs). Negative (default): by the tier, on when `oversampling` is 1 (low; owner decision
-        2026-11-21), off for medium and high. 0 off, 1 on (bench / measurement, tier_bench --start-cache / --no-start-cache). */
+       ), off for medium and high. 0 off, 1 on (bench / measurement, tier_bench --start-cache / --no-start-cache). */
     int spectralStartCache = -1;
     /** The FX cost budget (core/engine/fx/fx_budget.h, docs/dsp-knowledge/fx-budget.md): the most the effect instances that run may cost together, in percent of the time of a 128 frame block at 44.1 kHz on the
         Key 61 (the calibration of the cost table). 0 (default): unlimited, every effect the mask lets run runs, the sound is the one of every earlier version. > 0: the instances are admitted in the chain order
@@ -116,7 +116,7 @@ struct Quality
     bool fixedVoiceProfile = false;
 };
 
-/** The FX budget of tier low, percent of a block (Quality::fxBudgetPct). Measured on the MPC Key 61 (2026-11-21, tier low, Acid Saw Reso, 8 notes, block 2.902 ms, 3 runs, `.hw-local/mpc-perf/key61-night-2026-11-21/fx-stack/`):
+/** The FX budget of tier low, percent of a block (Quality::fxBudgetPct). Measured on the MPC Key 61 (tier low, Acid Saw Reso, 8 notes, block 2.902 ms, 3 runs, `.hw-local/mpc-perf/key61-night-2026-11-21/fx-stack/`):
     the base without effects takes 21.0 % of the block (median) and 44.5 % at p99; a stack of effects adds about 1.2 to 1.25 times its summed median cost at p99 (16 multiband Limit compressors: summed 154.7 %, p99 +186.3 %;
     the 16 dearest distinct configs: 82.4 % summed, p99 +99.0 %; two of the dearest of each type: 82.1 %, +102.7 %). With 35 % the stack adds at most 35 x 1.25 = 43.8 % at p99: 44.5 + 43.8 = 88.3 %, under the 90 % the
     block may take (a block over 100 % is a dropout; the 90 % leave room for the note starts, the display and a slower clock). 40 % would give 94.5 % and is not enough. The median is 21.0 + 35 = 56 %. */

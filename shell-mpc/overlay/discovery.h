@@ -159,7 +159,7 @@ inline DisplayInfo discoverDisplay (const DrmSnapshot& snap, const std::string& 
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------------------------
-// Stacking: the host keeps its mouse pointer on a small plane of its own. Measured on the MPC XL (2026-11-16): planes 34 (the host's picture, zpos 0), 40 (the host's pointer, 64x64, type Overlay,
+// Stacking: the host keeps its mouse pointer on a small plane of its own. Measured on the MPC XL: planes 34 (the host's picture, zpos 0), 40 (the host's pointer, 64x64, type Overlay,
 // zpos 1) and 46 (ours, zpos 2); every plane has a "zpos" property that is a mutable range 0 .. 7. With ours at 2 the pointer was hidden UNDER our picture; with our zpos set to 0 the kernel's
 // normalised order was host 0, ours 1, pointer 2 (planes with equal zpos are ordered by plane object id, the lower id below) and the pointer was visible on top. On the Key 61 no plane has a zpos
 // property and the pointer is on top by the hardware's own order.

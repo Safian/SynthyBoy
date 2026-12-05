@@ -173,7 +173,7 @@ int main (int argc, char** argv)
         c = profileFromTable ("", false);
         check (c.source == "table: no device name, 32-bit build", "no name, 32-bit build: the architecture row: " + c.source);
 
-        // WHAT THE PACKAGE RUNS, said on purpose (change it with the table): the MPC XL the profile its bench run of 2026-11-17 (round-3 engine) allows, every other device, known or not,
+        // WHAT THE PACKAGE RUNS, said on purpose (change it with the table): the MPC XL the profile its bench run (round-3 engine) allows, every other device, known or not,
         // the profile the MPC build has always run.
         const Profile xl = profileFromTable ("Akai Professional MPC XL", true).profile;
         check (xl.maxVoices == 16 && xl.unison == profileHigh().unison && xl.fxMask == synthyboy::kFxAll && xl.samples == 2 && xl.economy == synthyboy::kEconomyControl,
@@ -187,7 +187,7 @@ int main (int argc, char** argv)
         Profile k61 = profileLow();
         k61.startBudgetUs = 900;
         check (profileFromTable ("Akai Professional MPC Key 61", false).profile == k61 && profileFromTable ("Akai Professional MPC Key 61", true).profile == k61,
-               "the Key 61 runs 'low' with the Spectral start budget 900 us (measured in the real host, 2026-11-21)");
+               "the Key 61 runs 'low' with the Spectral start budget 900 us (measured in the real host)");
     }
 
     // ---- the overrides and their order ---------------------------------------------------------------------------------------------------------------

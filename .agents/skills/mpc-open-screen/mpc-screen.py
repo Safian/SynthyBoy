@@ -69,7 +69,7 @@ PROFILES = {
     },
     "xl": {
         "host_var": "MPC_XL_HOST",
-        "verified": True,                # checked on the XL (2026-11-29): the project selector, opening the project, screens, footer reading, photo
+        "verified": True,                # checked on the XL: the project selector, opening the project, screens, footer reading, photo
         "rotation": "ccw90",             # the XL panel is mounted the other way round (status file: rotation 270)
         "footer_x": (107, 319, 532, 745, 958, 1172),
         "key_y": 770,
@@ -325,7 +325,7 @@ def resolve(name):
 
 
 def read_footer(image, profile):
-    """The six footer cells of a host picture (see Device.footer). Pixels measured on both devices (2026-11-29): 6 px under the tab
+    """The six footer cells of a host picture (see Device.footer). Pixels measured on both devices: 6 px under the tab
     edge, at the cell's centre, the bar is red (211, 17, 69) for the shown key, grey (36, 36, 40) for another key and black for no key;
     80 px left of the centre, on the key row, an arrow button is grey (23, 23, 23) where a key cell is black."""
     cells = []
@@ -407,7 +407,7 @@ def navigate(dev, target, sleep=time.sleep):
 
 
 def open_editor_from_host(dev, sleep):
-    """From the host's main screen to the plugin's editor, the way the owner does it (2026-12-01): the second icon from the bottom of the
+    """From the host's main screen to the plugin's editor, the way the owner does it: the second icon from the bottom of the
     left menu opens the INSTRUMENTS screen (the plugin switcher), EDIT INSTRUMENT at its bottom right opens the editor of the plugin of the
     track. Each screen is recognised from the picture before the next tap; on any other screen nothing is tapped. Returns the plugin's view."""
     profile = dev.profile

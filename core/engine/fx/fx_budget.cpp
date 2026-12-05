@@ -14,7 +14,7 @@ namespace synth
 namespace
 {
 /* The cost table, in hundredths of a percent of a 128 frame block at 44.1 kHz. Calibration: the MPC Key 61 (Cortex-A17, 1608 MHz, core 3), tier low, Acid Saw Reso with 8 notes, 16 identical instances in
-   slots fxi01..16 of the Main rack, cost = (median of the load - median of the base) / 16, one run per config (`.hw-local/mpc-perf/key61-night-2026-11-21/fx-stack/screen-table.md`, 2026-11-21); the
+   slots fxi01..16 of the Main rack, cost = (median of the load - median of the base) / 16, one run per config (`.hw-local/mpc-perf/key61-night-2026-11-21/fx-stack/screen-table.md`); the
    numbers of the summary of the final runs (compressor multiband Limit 9.4, FX filter model 13 6.5, model 18 4.9, chorus 6.0, Compress / classic wavetable synth 5.5, phaser 4.3, delay hq 4.1, distortion 06 with the pre filter
    3.6, EQ with the second mid band 3.0, utility mono bass 1.5) are used where they are higher than the screening run.
    What was not measured gets a conservative value from the nearest measured one (each is marked "not measured"):

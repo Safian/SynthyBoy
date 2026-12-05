@@ -1,17 +1,17 @@
 # Opened sources
 
-Only sources that were opened and read go here (title, where, what part, date read, what it is
+Only sources that were opened and read go here (title, where, what part, what it is
 used for). Sources named from memory in earlier research (Bristow-Johnson, Brandt, Dattorro,
 Bencina, Zavalishin, the MPE and SFZ specifications, ARM Cortex-A17 documentation) are NOT here
 until opened.
 
-| Source | Part | Read | Used for |
-|---|---|---|---|
-| Audio EQ Cookbook, W3C Working Group Note 08 June 2021, ed. Raymond Toy, adapted from R. Bristow-Johnson's cookbook — https://www.w3.org/TR/audio-eq-cookbook/ | whole page (sec. 1-2) | 2026-11-21 | biquad EQ / filter coefficients |
-| "Practical Considerations for Antiderivative Anti-Aliasing" (CCRMA notebook, author not named on the page) — https://ccrma.stanford.edu/~jatin/Notebooks/adaa.html | up to 2nd-order ADAA (page cut off after) | 2026-11-21 | first-order ADAA and its ill-conditioning fallback |
-| "MPE: MIDI Polyphonic Expression" overview, MIDI Association (M1-100-UM v1.1) — https://midi.org/midi-polyphonic-expression-mpe | whole page | 2026-11-21 | identity of the spec: v1.1 replaces RP-053 v1.0 with no technical change |
-| Arm Architecture Reference Manual for A-profile architecture (ARM DDI 0487) — developer.arm.com (FPCR.FZ bit [24] and MSR FPCR self-synchronization) | FPCR bit [24] (FZ) and self-synchronizing register access rules | 2026-11-23 | AArch64 `FPCR.FZ` flush-to-zero semantics (`FPCR.AH == 0`) and synchronization rules |
-| ARM Architecture Reference Manual ARMv7-A and ARMv7-R edition (ARM DDI 0406) — developer.arm.com (FPSCR.FZ bit [24], VMSR/VMRS serialization, NEON FTZ) | FPSCR bit [24] (FZ), VMSR/VMRS exception/serialization barrier, Advanced SIMD always-FTZ | 2026-11-23 | ARM32 VFP `FPSCR.FZ` vs Advanced SIMD (NEON) flush-to-zero behavior and `VMSR` serialization |
+| Source | Part | Used for |
+|---|---|---|
+| Audio EQ Cookbook, W3C Working Group Note 08 June 2021, ed. Raymond Toy, adapted from R. Bristow-Johnson's cookbook — https://www.w3.org/TR/audio-eq-cookbook/ | whole page (sec. 1-2) | biquad EQ / filter coefficients |
+| "Practical Considerations for Antiderivative Anti-Aliasing" (CCRMA notebook, author not named on the page) — https://ccrma.stanford.edu/~jatin/Notebooks/adaa.html | up to 2nd-order ADAA (page cut off after) | first-order ADAA and its ill-conditioning fallback |
+| "MPE: MIDI Polyphonic Expression" overview, MIDI Association (M1-100-UM v1.1) — https://midi.org/midi-polyphonic-expression-mpe | whole page | identity of the spec: v1.1 replaces RP-053 v1.0 with no technical change |
+| Arm Architecture Reference Manual for A-profile architecture (ARM DDI 0487) — developer.arm.com (FPCR.FZ bit [24] and MSR FPCR self-synchronization) | FPCR bit [24] (FZ) and self-synchronizing register access rules | AArch64 `FPCR.FZ` flush-to-zero semantics (`FPCR.AH == 0`) and synchronization rules |
+| ARM Architecture Reference Manual ARMv7-A and ARMv7-R edition (ARM DDI 0406) — developer.arm.com (FPSCR.FZ bit [24], VMSR/VMRS serialization, NEON FTZ) | FPSCR bit [24] (FZ), VMSR/VMRS exception/serialization barrier, Advanced SIMD always-FTZ | ARM32 VFP `FPSCR.FZ` vs Advanced SIMD (NEON) flush-to-zero behavior and `VMSR` serialization |
 
 ## Facts from the opened sources
 
@@ -28,11 +28,10 @@ suggests combining it with modest (2x) oversampling — consistent with our meas
 ([antialiasing.md](antialiasing.md)) and decision D1 (2x stage on XL/desktop).
 
 
-## Read from the PDFs (2026-11-21; text extracted with macOS PDFKit, Dattorro Fig. 1 / Table 2 checked as images)
+## Read from the PDFs (text extracted with macOS PDFKit, Dattorro Fig. 1 / Table 2 checked as images)
 
 ## Hard Sync Without Aliasing (Eli Brandt, 2001)
 - URL: https://www.cs.cmu.edu/~eli/papers/icmc01-hardsync.pdf
-- Read: 2026-11-21
 - File: (4 pages, Carnegie Mellon University; the paper is dated 2001 by its references, ICMC 2001 per the URL)
 - Part read: all 4 pages.
 - Facts:
@@ -45,7 +44,6 @@ suggests combining it with modest (2x) oversampling — consistent with our meas
 
 ## Effect Design Part 1: Reverberator and Other Filters (Jon Dattorro, 1997)
 - URL: https://ccrma.stanford.edu/~dattorro/EffectDesignPart1.pdf
-- Read: 2026-11-21
 - File: (25 pages; J. Audio Eng. Soc., Vol. 45, No. 9, September 1997, pp. 660-684; AES, CCRMA Stanford)
 - Part read: PDF pp. 1-7 (Sec. 0 introduction and Sec. 1 Reverberation, including Fig. 1, Tables 1 and 2), plus a skim of the Sec. 2-3 headings (musical filtering, Chamberlin topology). Part 2 Sec. 5 (all-pass interpolation formula) is NOT in this PDF; Part 1 only refers to it.
 - Facts:
@@ -71,7 +69,6 @@ suggests combining it with modest (2x) oversampling — consistent with our meas
 
 ## Note on Alias Suppression in Digital Distortion (Martin Vicanek, 2023, revised 2024)
 - URL: https://www.vicanek.de/articles/AADistortion.pdf
-- Read: 2026-11-21
 - File: (5 pages; dated 4 Nov 2023, revised 19 Sep 2024)
 - Part read: all 5 pages.
 - Facts:
@@ -84,7 +81,6 @@ suggests combining it with modest (2x) oversampling — consistent with our meas
 
 ## Reducing the Aliasing of Nonlinear Waveshaping Using Continuous-Time Convolution (Julian D. Parker, Vadim Zavalishin, Efflam Le Bivic, 2016)
 - URL: https://dafx.de/paper-archive/2016/dafxpapers/20-DAFx-16_paper_41-PN.pdf
-- Read: 2026-11-21
 - File: (8 pages; Proc. 19th Int. Conf. on Digital Audio Effects, DAFx-16, Brno, 5-9 Sep 2016; Native Instruments)
 - Part read: pp. 1-6 in full (Sec. 1-6.3, tables, Moog example), skimmed the rest.
 - Facts:
@@ -97,7 +93,6 @@ suggests combining it with modest (2x) oversampling — consistent with our meas
 
 ## The Art of VA Filter Design, rev. 2.1.2 (Vadim Zavalishin, 14 February 2020)
 - URL: https://www.discodsp.net/VAFilterDesign_2.1.2.pdf
-- Read: 2026-11-21
 - File: (520 pages; Native Instruments)
 - Part read: table of contents (via text index), Sec. 3.8 (prewarping, partly), 3.9 Zero-delay feedback and 3.10 Implementations (PDF pp. 85-89, book pp. 73-77), 5.10 Diode ladder (PDF pp. 176-184, book pp. 164-172), 6.4 Nonlinear zero-delay feedback equation and 6.5 Iterative methods (PDF pp. 195-203, book pp. 183-191), 6.13 Antialiasing of waveshaping (PDF pp. 232-242, book pp. 220-230, read to Fig. 6.72). Everything else unread.
 - Facts:
@@ -110,7 +105,6 @@ suggests combining it with modest (2x) oversampling — consistent with our meas
 
 ## MIDI Polyphonic Expression (MPE) Specification, Version 1.0 (MIDI Manufacturers Association / AMEI, 12 March 2018)
 - URL: https://midimpe.neocities.org/rp53spec.pdf
-- Read: 2026-11-21
 - File: (20 pages; title page "MIDI Polyphonic Expression, Version 1.0, March-12-2018, Published By: The MIDI Manufacturers Association")
 - Part read: full text (pp. 1-20) except the sample code on pp. 19-20. Note: this version calls the zone-level channel the "Master Channel" (the brief says "manager channel", the newer MIDI 2.0-era term). Same concept.
 - Facts:
@@ -121,13 +115,13 @@ suggests combining it with modest (2x) oversampling — consistent with our meas
   5. Third dimension (Sec. 2.6, 3.3.5): CC #74 (timbre), at the note and zone level, combined separately. "Initial-position": the value at Note On carries the strike position; "Initial-64": CC 74 starts at 0x40 (64) so movement can go either way.
   6. Other rules: zone-wide messages (e.g. damper pedal, Table 1) go only on the Master Channel, and must be ignored on Member Channels; Pitch Bend, Channel Pressure and CC 74 are both zone and note messages (Sec. 2.3); values on each Member Channel must be remembered even with no note playing, as the initial state of the next note (Sec. 3.3.2-3.3.3); Note On with velocity 0 should be treated as Note Off velocity 64.
 
-**Not opened (`[external / not locally cached]` in `.hw-local/` or `docs/`, checked 2026-12-03):**
+**Not opened (`[external / not locally cached]` in `.hw-local/` or `docs/`):**
 - Esqueda / Välimäki / Bilbao, *"Rounding Corners with BLAMP"* (external; `core.ac.uk` returned 403).
 - Ross Bencina, *"Real-time audio programming 101: time waits for nothing"* (external; connection refused).
 - Jon Dattorro, *"Effect Design Part 2: Delay-Line Modulation and Chorus"* (external; all-pass interpolation formula referenced by Part 1).
 - ARM Cortex-A17 VFP/NEON instruction timing table (external; no public table found by search; our own Cortex-A17 device measurements are in [platform-key61.md](platform-key61.md) and `measurements.csv` `m-020`, `m-021`, `m-073`).
 
-## Factory text-entry adapter (opened 2026-11-24)
+## Factory text-entry adapter
 
 - [JUCE TextEditor::InputFilter](https://docs.juce.com/master/classjuce_1_1TextEditor_1_1InputFilter.html):
   `filterNewText` restricts incoming editor text; it does not commit an application

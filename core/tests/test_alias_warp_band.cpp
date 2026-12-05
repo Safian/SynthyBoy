@@ -114,7 +114,7 @@ Summary sweep (const Wavetable& wt, const Warp& w, float amount, double factorA,
 }
 } // namespace
 
-// The measurement: one line per warp and amount, 3.2 (the product until 2026-12-04, and still with aa::kBandLimit switched off) against 2.0 (the product now under a
+// The measurement: one line per warp and amount, 3.2 (the product, and still with aa::kBandLimit switched off) against 2.0 (the product now under a
 // sample-domain warp). The checks: which band limit the product reads at, and the measured gain of the sample-domain warps.
 TEST (alias_warp_band_limit_3_2_against_2_0_at_4x)
 {
@@ -165,7 +165,7 @@ TEST (alias_warp_band_limit_3_2_against_2_0_at_4x)
         }
     }
     std::printf ("WARP-BAND the %d sample domain rows: mean change of the mean alias level %+.2f dB, mean of the best note %+.2f dB\n", rows, sumMean / rows, sumBest / rows);
-    // measured 2026-12-04 (m-117): every sample-domain warp has the lower mean alias level at 2.0 at both amounts (the smallest gain: Quantize 90 %, 0.29 dB); the mean of
+    // measured (m-117): every sample-domain warp has the lower mean alias level at 2.0 at both amounts (the smallest gain: Quantize 90 %, 0.29 dB); the mean of
     // the 30 rows is -6.89 dB (pin -6.5: the measured value less 0.4 dB for another platform's arithmetic, which is not measured); the level of the harmonics moves by
     // 0.238 dB at most (Linear Fold at note 108, where the 2.0 read has fewer harmonics to fold back; pin 0.3 dB)
     CHECK_EQ (rowsLower, rows);

@@ -1,4 +1,4 @@
-# The decoder of the host-preset investigation (.hw-local/mpc-perf/host-presets/dec.py, 2026-11-14), unchanged: JUCE base64 <state> of an .xpl -> the decoded bytes (argv[2]).
+# The decoder of the host-preset investigation (.hw-local/mpc-perf/host-presets/dec.py), unchanged: JUCE base64 <state> of an .xpl -> the decoded bytes (argv[2]).
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # The generator's files must decode with it to the same structure as the files the device wrote (scripts/tests/test_gen_mpc_xpl.py).

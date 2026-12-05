@@ -84,7 +84,7 @@ public:
             lr[0][7].copyCoefficients (lr[0][6]);
             // the low band passes an all pass of the upper crossover so the three bands sum flat: one second order all pass with the poles of the crossover filters. It replaces
             // LP (f2)^2 + HP (f2)^2 (four biquads), which is this all pass for the exact Butterworth Q of 1 / sqrt (2); the Q of 0.7071 here makes the two differ by about -100 dB
-            // (CPU review item 2, 2026-11-26; docs/MPC.md "Sound differences")
+            // (CPU review item 2; docs/MPC.md "Sound differences")
             lowAp[0].design (Biquad::allpass, f2, 0.7071f, 0.0f, sampleRate, 0.499f);
         }
         const int lastLr = need == 2 ? 8 : 4;
@@ -242,7 +242,7 @@ private:
     friend struct CompressorOptTest;
     /** The look-ahead brickwall limiter of one band: min filter of the required gain over the look-ahead, release, a box filter of the look-ahead length.
         The min filter is a monotone deque of the entries below 1 (an empty deque is the minimum 1.0f), the box filter a running sum in double that is made exactly again at least every
-        kSumPeriod samples and while the window may hold a gain outside kMinGain .. 1. The box filter is not bit identical to the serial float sum it replaces (CPU review item 1, 2026-11-26): the
+        kSumPeriod samples and while the window may hold a gain outside kMinGain .. 1. The box filter is not bit identical to the serial float sum it replaces (CPU review item 1): the
         gain differs by at most 1.4e-6 relative (measured, test_compressor_opt.cpp); the min filter, the release and the required gain stay bit identical, and nothing feeds the gain back. */
     struct Limiter
     {

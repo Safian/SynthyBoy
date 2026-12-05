@@ -1,5 +1,5 @@
 // SynthyBoy - MPC overlay tests: run-time discovery of the display and the cores (discovery.h) against the plane tables of BOTH devices (MPC Key 61, MPC XL; taken from the surveys
-// of 2026-11-14), the rotation search from the markers (page_detector.h, controller.h), the pace grid (vblank_pacer.h) with a fake vblank clock, and the controller's handling of a lost
+//), the rotation search from the markers (page_detector.h, controller.h), the pace grid (vblank_pacer.h) with a fake vblank clock, and the controller's handling of a lost
 // plane. Everything runs on the Mac with fakes.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -33,7 +33,7 @@ PlaneInfo plane (uint32_t id, int type, uint32_t crtc, uint32_t fb, std::vector<
 
 constexpr uint32_t XR24 = 0x34325258u, AR24 = kFourccArgb8888, RG24 = 0x34324752u, NV12 = 0x3231564eu;
 
-/** MPC XL (survey 2026-11-14): CRTC 82; the application: primary 34 (XR24 800x1280, zpos 0) and the sprite 40 (AR24 64x64, zpos 1); free: 46, 52 (Cluster, zpos 2, 3), 58 .. 76 (Esmart, zpos 4 .. 7). */
+/** MPC XL (survey): CRTC 82; the application: primary 34 (XR24 800x1280, zpos 0) and the sprite 40 (AR24 64x64, zpos 1); free: 46, 52 (Cluster, zpos 2, 3), 58 .. 76 (Esmart, zpos 4 .. 7). */
 DrmSnapshot xlSnapshot()
 {
     DrmSnapshot s;

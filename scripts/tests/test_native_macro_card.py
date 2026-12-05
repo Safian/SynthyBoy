@@ -65,7 +65,7 @@ class TestNativeMacroCard(unittest.TestCase):
         self.assertEqual(name_comp["name"], "name")
         self.assertEqual(name_comp["data"]["type"], "Name")
         self.assertEqual(name_comp["data"]["handleName"], "Caption")
-        # one dial text style for caption and value (3328da40f, 2026-11-27): the tokens text.value and font.value
+        # one dial text style for caption and value (3328da40f): the tokens text.value and font.value
         self.assertEqual(name_comp["data"]["textStyle"]["colour"], style.argb("text.value"))
         self.assertEqual(name_comp["data"]["textStyle"]["font"]["height"], float(style.size("macro_card.sub_dial_definition.style.font.height")))
         self.assertEqual(name_comp["data"]["textStyle"]["justification"], "horizontallyCentred verticallyCentred")

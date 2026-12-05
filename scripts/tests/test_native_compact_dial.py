@@ -58,7 +58,7 @@ class CompactNativeDialTests(unittest.TestCase):
         self.assertEqual(second["backgroundData"]["focussed"]["colour"], style.native_color("transparent"))
 
     def test_compact_48_pan_and_level_dial_definition(self):
-        # the cell rects are the tokens `level.compact_48_rects.*` (components/sizes.json); the name/value rows moved from 4/18 and 22 to 2/20 and 24 in 7dc027812 (2026-11-27)
+        # the cell rects are the tokens `level.compact_48_rects.*` (components/sizes.json); the name/value rows moved from 4/18 and 22 to 2/20 and 24 in 7dc027812
         compact_48_bounds = {name: tuple(style.size(f"level.compact_48_rects.{name}")) for name in ("focus", "knob", "name", "value")}
         self.assertEqual(compact_48_bounds["name"][0:2], (48, 2))   # left aligned labels beside the knob, same x
         self.assertEqual(compact_48_bounds["value"][0], compact_48_bounds["name"][0])
@@ -80,7 +80,7 @@ class CompactNativeDialTests(unittest.TestCase):
                 self.assertEqual(name_ctrl["handleName"], "Caption")
                 # the caption is the same style as the value: the token font.value
                 self.assertEqual(name_ctrl["textStyle"]["font"]["height"], float(style.size("font.value")))
-                # the dial name: upper case, in the colour of the value (one dial text style, 3328da40f 2026-11-27)
+                # the dial name: upper case, in the colour of the value (one dial text style, 3328da40f)
                 self.assertEqual(name_ctrl["textStyle"]["colour"], style.argb("text.value"))
                 self.assertEqual(name_ctrl["textStyle"]["case"], "Upper Case")
 

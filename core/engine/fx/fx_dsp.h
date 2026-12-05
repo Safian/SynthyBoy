@@ -149,7 +149,7 @@ public:
     struct Lagrange8Tap { int i = 0; float t = 0.0f; float w[8] = {}; };
     /** The weights of the nodes -3 .. 4 around the point at t: w_k = prod over m != k of (t - m) / (k - m).
         divisionForm: seven quotients per weight in the order of the first version (56 divisions; readLagrange8 () and the reference of the tests); otherwise the products of (t - m)
-        (prefix and suffix products) times the constants 1 / prod (k - m), no division (CPU review item 3, 2026-11-26: rounding level, below 1e-6 relative on every weight). */
+        (prefix and suffix products) times the constants 1 / prod (k - m), no division (CPU review item 3: rounding level, below 1e-6 relative on every weight). */
     static void lagrange8Weights (float t, float* w, bool divisionForm) noexcept
     {
         if (divisionForm)

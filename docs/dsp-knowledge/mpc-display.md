@@ -8,7 +8,7 @@
 - One idle native UI poll costs 3.8 us before and 1.3 us after the change (m-132); that is the cost of the poll alone, not of audio, frame presentation or project loading.
 - Arrival times are an upper bound (first sample of a three-frame match on a settled reference); identical artwork across a transition cannot show when a widget was instantiated, and transparent input surfaces have no paint time. Raw captures and per-control tables: `.hw-local/mpc-perf/key61-control-audit-wpt592/`.
 
-## Facts (XL, 2026-11-20/21)
+## Facts (XL)
 
 - The host commits frames from **one thread** (its main thread), with atomic commits:
   frame commits (flags 0x1 PAGE_FLIP_EVENT, user data set, 15-23 property items) and cursor
@@ -28,31 +28,31 @@
   (protocol 8); all live ops of a page must be one contiguous pass after the static cells
   (`shell-mpc/overlay/gpu/cell_plan.h`).
 
-## Plane stacking facts (measured read-only 2026-11-21, plugin page open)
+## Plane stacking facts (measured read-only, plugin page open)
 
 - Primary plane FB format is **XR24 (no alpha)** on both devices: XL plane 34 (JUCE message thread allocates, 800x1280, pitch 3200), Key 61 plane 33. Source: `/sys/kernel/debug/dri/0/state` and `drmprobe info`.
 - The host writes alpha byte **255 in every pixel** of its primary buffer (drmgrab dump of both devices, 1,024,000 of 1,024,000 pixels). With XR24 the plane scans out opaque in any case, so a hole in the host's skin background cannot be transparent.
 - XL (RK3588 VOP2): planes have `zpos` (range, mutable; primary 0, cursor plane 40 = 1), `alpha` (65535) and `pixel blend mode` (value 0) properties. Key 61 (RK3288 VOP): planes 33/35/38/40 have NO zpos, alpha or blend property; order is fixed (primary 33 lowest, our plane 38 above it).
 - Consequence: an under-plane design needs the primary to be non-opaque (the shim would have to re-wrap the host buffer as AR24, which only works if the host writes alpha 0 in the holes; it writes 255 today) and, on the Key 61, is impossible because the primary cannot be moved above our plane. Open: whether XL accepts the AR24 re-wrap (`ADDFB2` on the same GEM handle) and what the blend mode value 0 means in the enum list.
 
-## Host filmstrip cache (XL, read-only, 2026-11-21)
+## Host filmstrip cache (XL, read-only)
 
-- The MPC process does NOT map `/var/tmp/filmstrips` (0 mappings in `/proc/<pid>/maps`, no open fd): the decoded images are read into heap; the files are a cache from an EARLIER run (mtime 2026-11-20 17:58, the app started 01:43 on 21st). Writing into the files cannot change what the host draws: hypothesis rejected.
+- The MPC process does NOT map `/var/tmp/filmstrips` (0 mappings in `/proc/<pid>/maps`, no open fd): the decoded images are read into heap; the files are a cache from an EARLIER run. Writing into the files cannot change what the host draws: hypothesis rejected.
 - 838 files `temp_<hex>.img` on tmpfs (`/var/tmp` -> `/var/volatile/tmp`, 8 GB), mode 0644 root:root. Raw pixels, no header: the size equals w*h*4. 85 files are exactly 3,215,360 B = 1280x628x4 (a full tab page), 90 are 2,419,200 B, 52 are 576,000 B.
 - The stock skins carry full-page backgrounds as plain PNGs: of the 211 PNGs over 60 kB under `/usr/share/Akai`, 62 are 1280x629 and 8 are 1280x630 (the stock synth skins, `Plugin Skins`), a few 1280x628 (MPC60, SP1200, MPC3000 skins, Program Edit). So the host accepts full-page images and a decoded full page costs 3.2 MB in the cache.
 
-## Host redraw rate of native widgets (XL, measured 2026-11-21, shim stage 1 + DRM poll)
+## Host redraw rate of native widgets (XL, measured shim stage 1 + DRM poll)
 
 - Page with 32 native Meters bound to plugin parameters (self-test 25 steps/s): the host commits **a fixed 20 frames/s** (199 commits in 10 s, 1199 in 60 s, gaps 50.0 ms median, 44.7..55.2), each commit flags 0x1 with 23 items. With the plugin page hidden: 0 commits. So the host redraws a visible page at 20 fps only while something on it changes, nothing when idle.
 - About 80 % of the 25/s steps are visible (201 distinct states in 10 s; 41 gaps of 80 ms and 9 of 90 ms); one torn frame (a bar half-updated, the host's software render read mid-draw) was seen.
 - Decision: level and gain-reduction meters may use host Meters (20 fps is enough, correct popup z-order); moving playhead dots and drawn curves stay on our plane (30 fps, no tearing).
 
-## Key 61: host Meter redraw rate and the Info / Plotter handles (measured 2026-11-21)
+## Key 61: host Meter redraw rate and the Info / Plotter handles
 
 - Trial skin on the Macros tab (self-test LFO cursor at 25 steps/s): only Meters bound through `Parameter/Named/<name>` and `Parameter <index>` show live data. Every Plotter (`Info/Index/0..7`, `Info/Named/<name>`, `Parameter/Named/<name>`, `Parameter 2637` with drawHistory true and false) and the Meter on `Info/Named/...` stayed empty. So the Info namespaces and the Plotter give nothing to an external plugin (XL not run; the stock skins' `Info/Named/` data comes from the built-in engines).
 - The host redraws a visible Meter page on the Key 61 at 8.0 picture changes/s (81 in 10 s, intervals 99-150 ms, median 109 ms, alternating two framebuffers), 0 on another tab. The XL does 20/s. A host Meter therefore updates at about 8 fps on the Key 61 (poller `flipwatch`, raw logs in the scratchpad `k61-trial/`).
 
-## Host popups on the plugin track view: blur and dim (XL, long press ~700 ms, measured 2026-11-21)
+## Host popups on the plugin track view: blur and dim (XL, long press ~700 ms)
 
 - A short tap on the PRESET / PLUGIN / TRACK fields only focuses them; a hold of about 700 ms opens the popup (TRACK opens none).
 - PRESET field: a left side panel, x 0..639, full height (the preset list). The page behind it (x 640 and up) is BLURRED and DIMMED: fit `popup = a * blur_r(normal) + b` gives r = 4, a = 0.194, b = -0.10, MAE 0.50 (without blur: a 0.109, b 2.41, MAE 0.82). A flat area goes from 29.67 to 5.67, about 19 % of its brightness: a dark scrim of about 81 %.
@@ -62,7 +62,7 @@
 - The Mixer PEEK panel freezes its Mixer background, blurs it and retains 20 % brightness. The GPU uses the existing separable blur in a cached cell. The CPU fallback uses a radius-4 box filter (pinning the CPU edge spread, dim level and unchanged foreground / host border). The GPU kernel is an approximation of the measured host treatment.
 - Raw: scratchpad `popup3/` (grabs, `an.py`).
 
-## Hardware generation Q-Link frame visual policy (measured source and test facts, 2026-11-24)
+## Hardware generation Q-Link frame visual policy (measured source and test facts)
 
 - **Gen 1 (ARMv7 32-bit: MPC Key 61, Live, One, X):**
   - Q-Link bank framing is active for four-knob devices (`QVisualPolicy::kHasQFrame == true`, `SYNTHYBOY_MPC_UI_GEN=1`, `SYNTHYBOY_MPC_QFRAME_ENABLED=1`).
@@ -81,7 +81,7 @@
     - Gen 2: 0 frame ops, 0 marker ops, 0 member Q marks; compile-time static assertions confirm `QVisualPolicy::kHasQFrame == false` and `Pen::qMarkerRect().empty() == true`; knob turn delta routing functional.
   - Preprocessor output confirms the elimination of `rrect` and `textCentered("Q")` in `Pen::qFocus` and `QGroup::draw` in Gen 2 mode.
 
-## Measured Host Commit Characteristics (MPC XL, 2026-11-21)
+## Measured Host Commit Characteristics (MPC XL)
 
 Data recorded during device testing on the MPC XL (`.hw-local/mpc-perf/xl-takeover-2026-11-21/`):
 
@@ -190,7 +190,7 @@ Host Atomic Commit (Flip Event)
 See also: [mpc-host-scripting.md](mpc-host-scripting.md) (host Lua API and why the plugin cannot change the host tab).
 
 
-The Mixer owns the native widget gate of the embedded Filter and Mixer views; the display thread reports new parameter values first, then combines the Filter and Q metadata refreshes when the primary plane shows the full-screen instance frame (a missing acknowledgement has a bounded fallback so host names still update). The Mixer PEEK itself was removed on 2026-11-26 (the Filter and FX editors are tabs of their own).
+The Mixer owns the native widget gate of the embedded Filter and Mixer views; the display thread reports new parameter values first, then combines the Filter and Q metadata refreshes when the primary plane shows the full-screen instance frame (a missing acknowledgement has a bounded fallback so host names still update). The Mixer has no PEEK bar (the Filter and FX editors are tabs of their own).
 
 **Preset changes during a deferred display calculation.** The oscillator display and the Play LFO must acknowledge content identity only after the calculation using that content succeeds. A compute-budget deferral leaves the new content pending for a later update. The regression in `shell-mpc/overlay/tests/views_host.cpp` covers a deferred update. For a device comparison, keep the view open across A→B→A, verify each selected program, and compare the plotted shape with a freshly reopened view on the same program.
 
@@ -227,7 +227,7 @@ The two chips of the LFO smoothing dial sit on Q4 (time) and Q5 (enable) of the 
 **Standalone OSC readout selection.** Five tabs and Play reuse the same twelve readout subscriptions for Osc A–C. The factory and controller use the same deduplication for ordered parameter ranges, so the controller supplies the corresponding slice of `LiveValues` without growing its readout block. `OscDisplay` chooses the four values of the selected oscillator. The standalone page's transient source also selects the routing destination and overlay/Q-Link bindings. The Mac tests check distinct frame values for A, B and C, source changes from OFF, and host popup dismissal versus a real tab exit. Sources: `page_set.h`, `pages.h`, `controller.h`, `osc_page.h`, `osc_display.h`, `osc_page_host.cpp`, and `page_view_host.cpp`.
 
 
-**Current Macros PageView.** The release skin owns eight writable macro dials and separate read-only captions and values. The overlay owns the editable names and Q-Link decorations (the spectrum was removed from the screen on 2026-11-28, owner). The Macros root keeps the instance frame visible. The overlays for renaming and target editing request frame 24, which invalidates both sets of host widgets. A verified host background keeps the plane transparent over the controls. Without its sentinel, the fallback draws the static page around the controls and retains a GPU cell plan. The Mac test follows both directions through the Play/Macros key and checks native apertures, names, values, a real spectrum sample, and preset cancellation across two instances. The runtime and tests are in `60_macros.py`, `macro_ui.h`, `controller.h` and `macro_names_ui_host.cpp`.
+**Current Macros PageView.** The release skin owns eight writable macro dials and separate read-only captions and values. The overlay owns the editable names and Q-Link decorations. The Macros root keeps the instance frame visible. The overlays for renaming and target editing request frame 24, which invalidates both sets of host widgets. A verified host background keeps the plane transparent over the controls. Without its sentinel, the fallback draws the static page around the controls and retains a GPU cell plan. The Mac test follows both directions through the Play/Macros key and checks native apertures, names, values, a real spectrum sample, and preset cancellation across two instances. The runtime and tests are in `60_macros.py`, `macro_ui.h`, `controller.h` and `macro_names_ui_host.cpp`.
 
 
 **Earlier compact Play PAN/LEVEL and LFO Smooth.** The SDK skin pairs each oscillator choice with its own power parameter. While OFF the native PAN and LEVEL cells display the real proxy values in grey labels, with no focus or gesture handlers. The OSC foreground renders its plot, ground and decorations in grey while leaving the power control red and the source menu reachable. The marked host menus of Play suspend all underlying Q-Link and pointer routes until the page returns. Standard LFOs keep a separate Smooth switch available when time editing is disabled. The Play LFO Standard handle hides Rise and both Smooth cells for RND. The Mac checks cover the packaged gate combinations, foreground colours and held phase, menu pause and return, and blocked VST proxy writes. The composed device output and host touch timing require the XL gate. Sources: `82_play.py`, `test_mpc_skin_overlay.py`, `controller_host.cpp`, `qslots_host.cpp`, `lfo_ui_host.cpp` and `play_host.cpp`. The Play visibility poll publishes a first value even when a project restores RND before the first display tick. The Mac VST test holds the earlier Overlay Instance callback, restores RND, then checks the first visibility callback at zero.
@@ -249,7 +249,7 @@ The stock waveform menu shows one unlabelled row and the stock numeric keypad co
 
 **Standalone OSC details.** All five OSC tabs share the same native component hierarchy. The active sheet derives its controls from the live oscillator bindings. The host paints the enabled controls in transparent cells, and the overlay draws the graphs and note mask. The C++ page and preset generations invalidate stale edit bindings. The root LOAD control for an empty sample, granular, spectral or multisample oscillator uses the same bank with separate A/B/C handles. Its aperture leaves the adjacent graph touchable and the existing file browser opens from the VST command. `osc_page_host.cpp` checks cell coverage, aperture transparency, navigation, power-off priority and draw state. The actual VST and Controller fixture in `play_env_lfo_host.cpp` checks dial drag and long-press ownership, the selected modulation destination and the marked Warp 2 drawer.
 
-**Native Master navigation and linked bend.** MAIN and TUNING & MPE are the hardware sub-tabs Master and Tuning (since 2026-11-26; the transient Master Panel handle is a reserved, unused slot). The Mac VST fixture verifies transparent apertures, the two Q-Link groups and identical chunk bytes across the two sub-tabs and tab exit. Pitch shows a single wide BEND dial while LINK is on and two separate dials while LINK is off. The SDK skin uses two size-independent Master dial definitions. The Mac SDK skin-only build produced a 692,151-byte TUI with 15 tabs and 15 valid Q-Link maps.
+**Native Master navigation and linked bend.** MAIN and TUNING & MPE are the hardware sub-tabs Master and Tuning (the transient Master Panel handle is a reserved, unused slot). The Mac VST fixture verifies transparent apertures, the two Q-Link groups and identical chunk bytes across the two sub-tabs and tab exit. Pitch shows a single wide BEND dial while LINK is on and two separate dials while LINK is off. The SDK skin uses two size-independent Master dial definitions. The Mac SDK skin-only build produced a 692,151-byte TUI with 15 tabs and 15 valid Q-Link maps.
 
 **Play foreground hashing and RND input.** OSC, ENV and LFO share the page scene hash, including curve samples and the text pool. The old compact Rise hit-priority branch has no role with the native RND STEREO binding. The actual VST fixture checks a yielded RND STEREO touch, one write to the active RND and an unchanged standard Rise parameter. The compact overlay fallback keeps its own STEREO gesture.
 
@@ -344,15 +344,15 @@ implement that capability as false and the string setter as a no-op. A JSON
 keyboard or a plugin-side `effString2Parameter` override therefore does not
 establish a text return path through those elements. The physical XL Numeric
 Keypad is documented for selected numeric fields. Macro naming and LFO shape
-Save As/Rename use the native skin keyboard (components/native/keyboard; the C++ `ui::TextEntry` is deleted, 2026-11-28). Exact source identity, call addresses, scope limits and acceptance
+Save As/Rename use the native skin keyboard (components/native/keyboard; the C++ `ui::TextEntry` is deleted). Exact source identity, call addresses, scope limits and acceptance
 prerequisite: [native-text-entry.md](native-text-entry.md).
 
 
-### Native Mod grouped pickers (2026-11-24)
+### Native Mod grouped pickers
 `ModUi::publishNativeBoard` also publishes a seven-row native picker for source, destination, AUX and new-target selection. The quick board retains shortcut chips and adds ALL SOURCES for all 57 engine sources. BACK cancels, GROUPS returns to group selection, PREVIOUS/NEXT page the actual group. Fields877..879 keep their existing meanings; new list fields880..899 append after them. Native cell revisions reject stale page events and the bridge invalidates its bank on preset-generation changes. This is Mac source/host evidence; physical XL confirmation remains in the combined device run.
 
 
-### Mixer true stereo native meters (2026-11-24)
+### Mixer true stereo native meters
 Source: MPC SDK `docs/ui-reference.md:1333–1357` §6.15: each native Meter reveals `peakImage` over `inactiveImage`, with separate `peakHandle`, `peakHoldHandle`, `peakHoldSize` and `peakHoldColour`. The stereo block instantiates one documented Meter per side plus one passive Meter per clip cap. No RMS handle/image is bound because no RMS measurement exists.
 
 Source: `Voice::render` adds each source/filter stereo output into fixed 7×2×32 sample sums, before peak detection across voices. Source/filter taps are post level/pan, before routing/ENV1/Mute/voice-count compensation; bus taps are post rack/level/Mute before destination routing, including upstream-bus input; Master is final stereo output after safety/Mute, before mono fold. Audio destination buffers and computations are untouched. Peak display uses the existing -60..0 dBFS/300 ms release, independent per side; holds stay one second then release, and actual raw sample peaks ≥1 latch each side's clip for two seconds. Reset clears the telemetry.
@@ -360,7 +360,7 @@ Source: `Voice::render` adds each source/filter stereo output into fixed 7×2×3
 The native geometry is 95 px fader +2 px gap+18 px stereo block (8+2+8), same 115 px strip. Full-size 8×192/408 artwork uses green signal, amber -6..-1 dBFS, red -1..0 only; clip caps are separately driven by the raw signal latch. Appended read-only fields900..959 leave prior IDs untouched. Test: `mixer_stereo_host` (the narrow actual-VST host target) reports zero failures for all ten hard-left/right strips, centered source, 24-voice waveform clip at unchanged gain, independent holds/reset, bit-identical audio with metering enabled/disabled and all 60 read-only/non-automatable VST fields. `UiScreenMixerTests.test_true_stereo_meter_contract` checks the generated production skin: ten shared strip instances, 60 unique parameter bindings, four passive Meter children, no RMS alias and exact-size native artwork. The canonical Mixer preview can consume that engine fixture through `render_mixer_preview.py --meter-readout`; it remains an offline composition, not a hardware screenshot. Native on-device composition and performance are not claimed.
 
 
-## Active skin page and Play layout (SDK checked 2026-11-24)
+## Active skin page and Play layout
 
 Sources opened: public SDK `docs/host-contract.md` (UI and host information),
 `docs/ui-reference.md` §3.5 tabs and §7.2 modifiers. The current upstream
@@ -381,7 +381,7 @@ there is no SDK requirement for that gap. Skin and detector consume the same
 layout manifest and generated header.
 
 
-### Page-arrival rules (Key 61 and XL, 2026-11-25 .. 28)
+### Page-arrival rules (Key 61 and XL)
 
 - The native Master and Voice roots use the normal instance frame (the full-screen frame hides the native controls); Master keeps its selected panel for painting and disarms input on exit; Voice keeps the selected row, step and parameter index for host reads. The Voice TARGETS group needs a valid parent binding for its five native switches to appear.
 - The standalone ENV, LFO and FX roots use the ordinary instance marker; deeper editor pages keep the full-screen marker (host regression `play_env_lfo_host --env-lfo-root-mask`). Leaving Play keeps the compact OSC and ENV/LFO bindings readable, metadata refreshes are coalesced and gesture revisions reject writes from an earlier visit. Embedded FX racks and plugin-drawn lists keep their mask.
@@ -393,46 +393,46 @@ layout manifest and generated header.
 - LFO TARGETS and Expand are separate native actions (TARGETS opens page 41, Expand page 40); the first actual shape edit commits the custom shape, merely opening the editor does not change the preset shape.
 
 
-### Page-switch metadata refresh and view status (2026-11-28)
+### Page-switch metadata refresh and view status
 
 - `requestProxyNames()` / `flushProxyNames()` (`shell-mpc/synthyboy_mpc.cpp`): the settle timer is a trailing edge counted from the latest request (`kPageSwitchSettleMs`), capped at `kPageSwitchMaxMs` after the first. Counting from the first request fired `audioMasterUpdateDisplay` in the middle of a tab-tap burst (14,400-36,650 parameter queries on the host main thread). The 16 Q values keep being reported at once via `audioMasterAutomate`. Device timing: HYPOTHESIS until re-measured on hardware.
 - A view change sets `statusDue_`, so `overlay-status.txt` is written at once instead of at the next 1 s heartbeat.
 
-### Mixer Frame-24 leak (2026-11-28)
+### Mixer Frame-24 leak
 
 - Mixer entry calls `inst.setUiFullOpen(!nativeBase())` (the ordinary instance frame for native roots) and `leftTab()` resets it to false (`shell-mpc/overlay/mixer_ui.h`). Otherwise `hideHostCells = uiFullOpen && !nativeMixerActive` asserted Frame 24 (`Parameter 2675`) and blanked the arriving tab. Device measurement of the exit fix: HYPOTHESIS (pending Key 61 run).
 
-### Read-only display cache on tab exit: Osc and Mod (2026-11-28)
+### Read-only display cache on tab exit: Osc and Mod
 
 - Leaving Osc or Mod keeps the published handles readable for the host; a teardown made the host render blank frames until rediscovery. Osc: `OscPageUi::leftTab()` suspends the three banks (`nativeui::osc::Bank`, `SettingsBank`, `nativeui::oscdetail::Bank`): `suspended_ = true`, pending mailboxes cleared, handles kept; the poll functions emit no teardown zero bursts; `renewInputRevision()` on return invalidates stale gestures; Osc A is pre-populated on startup and on program or chunk restore; the paint window (`kNativePaintWindowMs`, 150 ms) is armed on layout entry and source switches.
 - Mod: `ModUi::leftTab()` calls `suspendNative()`: gestures dropped, input disarmed, modal pickers hidden, the published Matrix rows, navigation, detail, board and `Mod*` text lines stay readable; pending writes drain on return.
 - Measured (Key 61, arm32, `.hw-local/mpc-perf/key61-osc-pattern-20261128/README.md`): `Osc A -> Env 1` return 0.55-0.60 s (baseline 0.68-0.72 s).
 
 
-### Tab switch latency follows the entered tab, not inactive tabs (Key 61, 2026-11-28)
+### Tab switch latency follows the entered tab, not inactive tabs (Key 61)
 - Question: Does a heavy tab (Osc with ~2600 expanded nodes) slow down switches between OTHER tabs (e.g. Env 1 <-> LFO 1)?
 - Measured (Key 61, arm32, develop binary, tap strip y=770, 30 frames host drmgrab + overlay pgrab MD5, settle = first frame equal to last; `.hw-local/mpc-perf/key61-inactive-tab-cost-20261128/README.md`):
   - Package A (full develop, full Osc tab with real ~2631 nodes): `Env 1 -> LFO 1` 0.42–0.50 s (cold first 0.74 s), `LFO 1 -> Env 1` 0.32–0.41 s.
   - Package B (same binary, but `oscNativeSettingsLayer` and `oscNativeDetail` emptied in installed skin, Osc tab reduced by ~2300 nodes): `Env 1 -> LFO 1` 0.50–0.52 s (cold first 0.69 s), `LFO 1 -> Env 1` 0.31–0.41 s.
 - Finding: Tab switch latency follows the tree of the tab being entered; the trees of inactive tabs do not add to it. A plugin-side cache or smaller tree in other tabs does not speed up entering a different tab.
 
-### Skin grid repeats, closed layers cost, and Osc bisect (Key 61, 2026-11-28)
+### Skin grid repeats, closed layers cost, and Osc bisect (Key 61)
 - Grid repeats correction : Detail grids Plain and Graph in `defs_osc.json` carry `"repeats": 8` (8 columns), and `fxNativeGalleryRow1/2` repeat 8 as well. Expanding with `repeats` counted reveals that `oscScreen` was 3631 real nodes (not 1377 plain tree count); `oscNativeDetail` alone was 2638 nodes. All previous node counts ignoring `repeats` understated these screens.
 - Closed layer cost finding: `oscNativeDetail` was closed by default (gated `NonZero Parameter 3334`), yet the bisect proved that this closed layer alone accounted for ~0.7 s of the 1.3 s arrival time. The host instantiates the entire component hierarchy of the tab upon entry, regardless of whether a layer is currently visible or hidden.
 - Bisect (`.hw-local/mpc-perf/key61-osc-pattern-20261128/README.md`): emptying the Osc settings layer and `oscNativeDetail` took `Env 1 -> Osc A` from 1.24-1.34 s to 0.22 s; the host paints Osc only after it has built the whole tab (DRM trace: the host frame stays on Env until about 1.1 s, the overlay follows 0.1 s later). Per-row tile variants carrying only the reachable menu kinds (real nodes 3631 -> 2631) gave 1.10-1.12 s.
 
 
-### XL · Macros page arrival and dial drag (2026-11-29)
+### XL · Macros page arrival and dial drag
 
 Measured (Acid Saw Reso, no notes, primary + overlay plane grabbed every 35–75 ms, settle = composite equal to the final frame): Play → Macros, Macros → Play (3 repeats each) and Osc A → Play all settle within **0.12–0.20 s**. A finger drag of the Macro 1 dial updates the dial every 30–160 ms, the same cadence as the Play page Attack dial (19–150 ms), so it is the host's touch-drag cadence, not a Macros cost. Each page switch costs one host metadata refresh of about 16,000 parameter-info calls (all pages); the counter does not move while the page sits idle. Skin size of the tab: 253 expanded nodes, 114 unique PNGs (7.9 MB decoded), most of them the inline keyboard. An owner-reported stutter on an earlier package was not a code or skin defect (identical binary and skin; most likely the first project load after the install) and was not reproduced. `measured: .hw-local/mpc-perf/xl-macros-load-20261129/`
 
-Key 61, same method (2026-11-29, installed package `oscfixes` = agy/osc-fixes cef2e2bc, Acid Saw Reso, no notes): Macros → Play settles in **0.17–0.22 s**, Play → Macros in **0.22–0.23 s** (3 repeats each, frames every ~50 ms). No Macros stutter on the Key 61 either. `measured: .hw-local/mpc-perf/xl-macros-load-20261129/key61-oscfixes-cef2e2bc/`
-Owner's tour on the Key 61 (same package, 2026-11-29): Macros → Osc A settles in **0.80 s** (the Osc tab cost, page-load pattern S1), Osc A → Play in **0.49 s**, Play → Macros in **0.22 s**. `measured: .hw-local/mpc-perf/xl-macros-load-20261129/key61-oscfixes-cef2e2bc/tour-*.tgz`
+Key 61, same method (installed package `oscfixes` = agy/osc-fixes cef2e2bc, Acid Saw Reso, no notes): Macros → Play settles in **0.17–0.22 s**, Play → Macros in **0.22–0.23 s** (3 repeats each, frames every ~50 ms). No Macros stutter on the Key 61 either. `measured: .hw-local/mpc-perf/xl-macros-load-20261129/key61-oscfixes-cef2e2bc/`
+Owner's tour on the Key 61 (same package): Macros → Osc A settles in **0.80 s** (the Osc tab cost, page-load pattern S1), Osc A → Play in **0.49 s**, Play → Macros in **0.22 s**. `measured: .hw-local/mpc-perf/xl-macros-load-20261129/key61-oscfixes-cef2e2bc/tour-*.tgz`
 
 
-## GPU helper `mediump`, `IN_FENCE_FD`, layer split & 100 MHz floor (2026-12-03)
+## GPU helper `mediump`, `IN_FENCE_FD`, layer split & 100 MHz floor
 
 - **Key 61 (`Mali-T760` Panfrost):** Replacing blocking `glFinish` with `EGL_ANDROID_native_fence_sync` (`IN_FENCE_FD` atomic commit) eliminated the fence wait on heavy `glow` scenes [m-070](../measurements/README.md#m-070). On **MPC XL (`Mali-G610`)**, frame times remained well within budget across both sync modes and `mediump`/`highp` [m-071](../measurements/README.md#m-071).
 - **Static-vs-animated layer split & `100 MHz` GPU floor:** Live `lfo1` stays well below 14 ms even at `100 MHz` on Key 61, while heavy 32-curve stress (`c32`) exceeds 14 ms p99 at `100 MHz` [m-072](../measurements/README.md#m-072), confirming `GpuClock::boost` (`controller.h` threshold `meanMs >= 3.0`) should be kept.
 
-- **Live static-vs-animated layer split & `EGL_KHR_partial_update` A/B/A (2026-12-03):** Measured on fresh `acvs` restarts (`A1 -> nodamage -> A2`) across `macros` scroll and `filter1` touch drag: layer split cuts live `filter1` frame pixels to 18–28% of the canvas with 0 full frames on both Key 61 [m-074](../measurements/README.md#m-074) and MPC XL [m-075](../measurements/README.md#m-075); `nodamage` vs `default` shows matching CPU wall time because `IN_FENCE_FD` runs GPU tile work asynchronously [m-076](../measurements/README.md#m-076). All 16 primary views (`play1`..`voice`) verified `state=visible`, `host_background=on`, `losses=0` on both Key 61 and MPC XL.
+- **Live static-vs-animated layer split & `EGL_KHR_partial_update` A/B/A:** Measured on fresh `acvs` restarts (`A1 -> nodamage -> A2`) across `macros` scroll and `filter1` touch drag: layer split cuts live `filter1` frame pixels to 18–28% of the canvas with 0 full frames on both Key 61 [m-074](../measurements/README.md#m-074) and MPC XL [m-075](../measurements/README.md#m-075); `nodamage` vs `default` shows matching CPU wall time because `IN_FENCE_FD` runs GPU tile work asynchronously [m-076](../measurements/README.md#m-076). All 16 primary views (`play1`..`voice`) verified `state=visible`, `host_background=on`, `losses=0` on both Key 61 and MPC XL.

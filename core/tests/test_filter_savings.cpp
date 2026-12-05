@@ -1,4 +1,4 @@
-// SynthyBoy - engine tests: the CPU savings of the classic voice filters (docs/dsp-knowledge/filters.md, "Savings of 2026-11-26"). Every change that must not change a sample
+// SynthyBoy - engine tests: the CPU savings of the classic voice filters (docs/dsp-knowledge/filters.md, "Savings"). Every change that must not change a sample
 // is compared with the code it replaced, bit for bit (the floats' bit patterns, not ==); the changes that may differ state their bound and are tested against it.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later

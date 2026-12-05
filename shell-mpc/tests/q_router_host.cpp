@@ -451,7 +451,7 @@ int main()
             }
             check (flipAt == 6.0f, "one increment per touch (the host starts at the report): the toggle flips with the 6th (" + std::to_string (flipAt) + ")");
         }
-        {   // N increments are floor (N / 6) steps for every kind of host and every interleaving of the reports, and entering a page moves nothing (review of 2026-11-16, points 1 and 3)
+        {   // N increments are floor (N / 6) steps for every kind of host and every interleaving of the reports, and entering a page moves nothing (review, points 1 and 3)
             const float inc = 1.0f / 128.0f;
             const int gm[4] = { 3, 1, -1, -1 };   // 3: a list of 57 standing in the middle, 1: a toggle that is ON
             for (int kind = 0; kind < 3; ++kind)   // 0 adopts every report at once, 1 never adopts, 2 adopts one poll late (reports land between its increments)

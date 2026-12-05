@@ -107,7 +107,7 @@ if [[ -z "$skins_dir" ]]; then
     native_skin=ON
 fi
 
-# always explicit: the build tree is reused, so a value left in its CMake cache by an earlier --release run would otherwise stay (a "developer" package without the log, 2026-12-05)
+# always explicit: the build tree is reused, so a value left in its CMake cache by an earlier --release run would otherwise stay (a "developer" package without the log)
 if [[ "$release" == 1 ]]; then
     cmake_args+=("-DSYNTHYBOY_MPC_DEV_LOG=OFF")
 else

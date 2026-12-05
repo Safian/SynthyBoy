@@ -313,7 +313,7 @@ static void testStacking()
         r.backend.request (r.now);
         check (r.plane.countOf ("takestacking") == 3 && r.helper.stackingTakesAtStart == 3, "the helper starts again: the stacking is taken again before it");
     }
-    {   // the order of the plane is checked while the helper shows it (a presenter hide () or a mode set of the application may have changed the zpos behind our back: the XL defect of 2026-11-16)
+    {   // the order of the plane is checked while the helper shows it (a presenter hide () or a mode set of the application may have changed the zpos behind our back: the XL defect)
         auto rig = std::make_unique<BackendRig>();
         BackendRig& r = *rig;
         r.backend.request (r.now);

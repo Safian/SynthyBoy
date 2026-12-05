@@ -128,7 +128,7 @@ def read_imports(tui_path, loader=lambda text: json.loads(text), fail=None, sour
 
 
 def check_handle_list_shape(page):
-    """additionalInvalidatingHandles must be a flat list of strings and requires version == 2: a nested list or version != 2 made the host drop the whole TUI (blank page, Key 61 2026-11-28)."""
+    """additionalInvalidatingHandles must be a flat list of strings and requires version == 2: a nested list or version != 2 made the host drop the whole TUI (blank page, Key 61)."""
     for node in walk(page):
         if isinstance(node, dict) and "additionalInvalidatingHandles" in node:
             handles = node["additionalInvalidatingHandles"]
@@ -427,7 +427,7 @@ def _opaque(colour):
 def find_marker_covers(page, sources=None):
     """The plugin finds the shown page by reading the two marker squares (`Overlay Marker ...`) of the tab from the host picture. A component that is later in the
     paint order than a marker, paints an opaque background (a definition's `backgroundData`) and has no gate covers it, and the page reads as 'no view'
-    (Key 61, 2026-12-05: `Screen Top` of LFO 2..RND 4 with the opaque background of `lfoNativeFullEditor`). One entry per (tab, cover, marker)."""
+    (Key 61: `Screen Top` of LFO 2..RND 4 with the opaque background of `lfoNativeFullEditor`). One entry per (tab, cover, marker)."""
     sources = sources or {}
     definitions = {d["key"]: d["value"] for d in page.get("componentDefinitions", {}).get("localComponentDefinitions", [])}
     covers = []
@@ -735,7 +735,7 @@ def tui_semantics(page, schema, skins, findings, sources=None):
             if family_key not in local:
                 findings.error(json_path(defs_path), f"screen definition '{family_key}' is missing")
             elif next(d["value"] for d in definitions if d["key"] == family_key).get("ignoreMousePresses") is not True:
-                # Key 61 and XL bisect 2026-11-28: a screen container that takes mouse presses swallows the touch before its children get it (no control on the screen reacts)
+                # Key 61 and XL bisect: a screen container that takes mouse presses swallows the touch before its children get it (no control on the screen reacts)
                 findings.error(json_path(defs_path), f"screen definition '{family_key}' must set ignoreMousePresses true: the container would take the touch from every control inside it")
         for tab_name in tab_names:
             entries = (tab_by_name.get(tab_name) or {}).get("componentDefinition", {}).get("componentsData", [])

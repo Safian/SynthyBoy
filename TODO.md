@@ -119,7 +119,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van). Eg
 - [ ] T-301 [DEVICE] Key 61: tarts egy hangot, és válts hideg 256 képkockás wavetable-ű presetre; kész, ha a régi hang tisztán szól a cseréig, az új pedig egyszerre jelenik meg (effSetProgram néhány ms, az építés 300..1200 ms a fejlesztői naplóban).
   - megjegyzés: 
 
-### Fülre: a 2026-12-04-i motorváltozások
+### Fülre: motorváltozások
 
 - [ ] T-213 [EAR] XL (tier high): hallgasd a torzított oszcillátorokat (Dist / Sync warpok, tartott hangok és akkordok) a kétlépcsős 4x decimátorral az előző buildhez képest; 1,6 mintával később szólnak; kész, ha az owner elfogadja, vagy a változás vissza van csinálva.
   - megjegyzés: 
@@ -136,7 +136,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van). Eg
 
 ## Eszközmérések (eszköz és mérőeszköz kell; nem szemrevételezés)
 
-- [ ] T-218 A 2026-12-04-i motorcsomagok eszközköltsége (Key 61 és XL, A/B/A `tier_bench`): T-019 (decimátor-futások, kétlépcsős decimátor, Spectral prefetch `SpectralVoice::setPrefetch`, hangmagasság-arányok `WtOsc::setPitchRatios`), T-020 (a libm időjelentés az XL-en), T-021 (megosztott decimálás), T-022 (simító sorozat, szintkeverés), T-047 (üresjárati CPU alvó racknél), T-051 (mod-érték memo, Spectral külső spektrumok). Kész, ha tételenként van egy `measurements.csv` sor, és a semmit sem nyerő kapcsolók ki vannak törölve.
+- [ ] T-218 A motorcsomagok eszközköltsége (Key 61 és XL, A/B/A `tier_bench`): T-019 (decimátor-futások, kétlépcsős decimátor, Spectral prefetch `SpectralVoice::setPrefetch`, hangmagasság-arányok `WtOsc::setPitchRatios`), T-020 (a libm időjelentés az XL-en), T-021 (megosztott decimálás), T-022 (simító sorozat, szintkeverés), T-047 (üresjárati CPU alvó racknél), T-051 (mod-érték memo, Spectral külső spektrumok). Kész, ha tételenként van egy `measurements.csv` sor, és a semmit sem nyerő kapcsolók ki vannak törölve.
 - [ ] T-219 [m-129] A Key 61-en a fejlesztői naplós `develop-dadcbca8-armv7` build fut: telepíts release buildet a developból, ha az owner vissza akarja vinni az eszközt release csomagra. A preset-név késés mérőeszköze: `.hw-local/mpc-tools/preset-name-latency/measure.sh [--install PACKAGE_DIR]`, élőben futtatva. Kész, ha a Key 61-en release build van.
 - [ ] T-126 Key 61 FX CPU-keret újramérése: a hátralévő rész a `kCompressor` limiter utáni szakasza (`fx_budget.cpp`) és a szintetikus V1–V3 halmok a 35%-os kerettel szemben (`docs/dsp-knowledge/fx-budget.md`); kész, ha mindkettő mért és `measurements.csv` sorban van.
 - [ ] T-129 Mérd meg az `int16` és a `float` wavetable hang CPU-ját A/B-ben az XL-en (és a Key 61-en), és jegyezd fel a különbséget a `docs/dsp-knowledge/`-ban; kész, ha a szám egy `measurements.csv` sorra hivatkozik.

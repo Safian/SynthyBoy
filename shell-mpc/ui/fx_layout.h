@@ -5,7 +5,7 @@
 //
 // THE RULE (one, for every effect): every control has a condition (a parameter of the same effect and the values of it the control does something under: `Live`; none = always).
 //   1. A cell can hold TWO controls that exclude each other (RATE / DIVISION, TIME / DIVISION, COMB OFFSET / FORMANT X ...): the cell shows the one that is live, the other is not on the page.
-//   2. A control that is not live is ALWAYS HIDDEN (bold cut, owner 2026-11-21: never dim): the live controls of a row stand together from the left (its Q group has fewer members), a row with nothing live is gone and the rows
+//   2. A control that is not live is ALWAYS HIDDEN (bold cut, never dim): the live controls of a row stand together from the left (its Q group has fewer members), a row with nothing live is gone and the rows
 //      below move up.
 // FUNCTIONAL PANELS: panelsOf(kind) assigns every row to one named panel.
 // Small effects show all rows together; larger effects group related parameters
