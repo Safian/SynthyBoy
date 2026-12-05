@@ -1,14 +1,14 @@
-# Natív blokkpanel (PANEL)
+# Native block panel (PANEL)
 
-Címkézett kártya, amely egy képernyőblokk vezérlőit fogja össze (Master: OUTPUT, PITCH, VOICES, GLIDE, SCALE, TUNING, MPE; Voice: SEQUENCE, RANDOM, SCALING, TARGETS). Forrás: [`components/native/panel/panel.py`](../../components/native/panel/panel.py).
+A labelled card that groups the controls of one screen block (Master: OUTPUT, PITCH, VOICES, GLIDE, SCALE, TUNING, MPE; Voice: SEQUENCE, RANDOM, SCALING, TARGETS). Source: [`components/native/panel/panel.py`](../../components/native/panel/panel.py).
 
 ![Panel](../../components/native/panel/img/catalog-panel.png)
 
-- **Rajz:** a host rajzolja, csak egyszínű kitöltésekből: kitöltés `surface.panel`, 1 px keret `panel.border` (négy közös `keyline` definíció), cím natív Text címkével `text.caption` színben (`panel.title`: x 14, y 4, magasság 28, betű 16). Nincs képfájl, nincs textúramemória.
-- **Viselkedés:** nem fogad érintést, nincs fókusza (`ignoreMousePresses`, `acceptsHWFocus: No`). A fülön a panelek állnak elöl a listában, így minden vezérlő, jelölő és felirat fölöttük van.
-- **API:** `panel_definitions([(kind, (w, h), title, subtitle)], keyline=...)` a definíciókat adja (oldalanként saját `keyline` névvel, mert a skin egy nevet egyszer regisztrál); `panel_entry(name, kind, rect, gates=...)` helyezi el; a Key 61 miatt a passzív elem is kap érvényes modellt (`Parameter 0`).
-- **Elhelyezés adatból:** a panelek téglalapjai a képernyő C++ elrendezésfejlécében vannak (`shell-mpc/ui/master_native_layout.h`, `shell-mpc/ui/voice_native_layout.h`), ugyanonnan, ahonnan a C++ Q/állapot adapterek a blokkjaikat veszik.
-- **Beágyazott panel (Osc oldal, 2026-11-29):** a lap oldalán a panel KÉT alakzat és egy címke (3 csomópont): a határszín (`panel.border`) téglalap, rajta 1 px-szel beljebb a `surface.panel` kitöltés, majd a cím (`osc.font_em.panel_title` = 18 px, `text.caption`): `panel.inset_panel_parts(rect, title, title_handle=...)`. A vezérlőit hordozó blokk MAGA a panel (`panel.framed_definition(size, children, title)`: a definíció saját háttere a határszín, első gyereke a kitöltés, utána a cím és a vezérlők, 2 csomópont). A cím lehet statikus szöveg vagy egy handle neve (`Title` / `Caption`). A host csak sima téglalapot rajzol: a sarkok szögletesek (lekerekítés panelméretenként egy képet kívánna, a vékony-grafika szabály tiltja).
-- **Állapot:** a katalógusban még nem jóváhagyott (`catalog.json`: `approved: false`); az eszközön az owner ellenőrzi.
+- **Drawing:** drawn by the host from plain fills only: fill `surface.panel`, a 1 px border `panel.border` (four shared `keyline` definitions), the title as a native Text label in the colour `text.caption` (`panel.title`: x 14, y 4, height 28, font 16). No image file, no texture memory.
+- **Behaviour:** takes no touch and has no focus (`ignoreMousePresses`, `acceptsHWFocus: No`). On the tab the panels are first in the list, so every control, marker and caption lies above them.
+- **API:** `panel_definitions([(kind, (w, h), title, subtitle)], keyline=...)` returns the definitions (each page with its own `keyline` name, because the skin registers a name only once); `panel_entry(name, kind, rect, gates=...)` places one; because of the Key 61 the passive element also gets a valid model (`Parameter 0`).
+- **Placement from data:** the rectangles of the panels are in the C++ layout header of the screen (`shell-mpc/ui/master_native_layout.h`, `shell-mpc/ui/voice_native_layout.h`), the same place from which the C++ Q/state adapters take their blocks.
+- **Inset panel (Osc page):** on the page itself the panel is TWO shapes and a label (3 nodes): the border colour (`panel.border`) rectangle, on it the `surface.panel` fill 1 px further in, then the title (`osc.font_em.panel_title` = 18 px, `text.caption`): `panel.inset_panel_parts(rect, title, title_handle=...)`. The block that carries its controls IS the panel (`panel.framed_definition(size, children, title)`: the definition's own background is the border colour, its first child the fill, then the title and the controls, 2 nodes). The title can be a static text or the name of a handle (`Title` / `Caption`). The host draws only a plain rectangle: the corners are square (rounded corners would need one picture per panel size, which the thin-graphics rule forbids).
+- **State:** not yet approved in the catalogue (`catalog.json`: `approved: false`); it is checked on the device.
 
-A közös név–érték mező egymás alatti (stacked) változata ugyanehhez az újratervezéshez készült: [name-value.md](name-value.md).
+The stacked variant of the shared name-value field was made for the same redesign: [name-value.md](name-value.md).
