@@ -81,7 +81,7 @@ The proven fast Key 61 page-load pattern (Voice, Master, FX card switch) applies
 
 A measured win on any screen is written back into this list in the same commit.
 
-Host numbers: the skin's `Parameter N` is the HOST index, the position on the dense host list `shell-mpc/host_list.inc` (1272 parameters; only what the skin, a Q-Link or the plugin's own host talk uses; `docs/dsp-knowledge/host-parameters.md` lists them). Never type a number: components ask `components/native/host_params`. A new host parameter is appended at the END of `host_list.inc`, never inserted or reordered, so skin numbers never move. A handle that is not on the list cannot be bound by the skin: add its line first. The XL limit of 4096 for a bound index is out of reach with this list.
+Host numbers: the skin's `Parameter N` is the HOST index, the position on the dense host list `shell-mpc/host_list.inc` (1271 parameters; only what the skin, a Q-Link or the plugin's own host talk uses; `docs/dsp-knowledge/host-parameters.md` lists them). Never type a number: components ask `components/native/host_params`. A new host parameter is appended at the END of `host_list.inc`, never inserted or reordered, so skin numbers never move. A handle that is not on the list cannot be bound by the skin: add its line first. The XL limit of 4096 for a bound index is out of reach with this list.
 
 ## Skin tools (`scripts/`, each has `--help`)
 
@@ -96,6 +96,9 @@ Host numbers: the skin's `Parameter N` is the HOST index, the position on the de
 | `skin-picture-diff.py` | `A.png B.png [A2.png B2.png ...] [--sheet OUT.png] [--crop-a "X Y W H"] [--rows]` | Pixel comparison pair by pair (differing pixels, largest channel difference, box; `--rows`: every differing row); exit 1 when a pair differs. |
 | `skin-picture-runs.py` | `PICTURE (--row Y \| --col X)... [--min N]` | Colour runs of a picture along rows and columns (read the edges of panels, boxes and lines off a picture). |
 | `host-param.py` | `EXPRESSION... [--offset] [--list-open]` | The skin handle number of a C++ symbol (`host_params`). |
+| `skin-picture-history.py` | `REV [--glob PATTERN]... [--list]` | The skin pictures of the working tree against the same names at git revision REV: RGB difference (visible pixels), alpha difference and box per differing picture. |
+| `skin-picture-replacements.py` | `REV [--all] [--pair OLD NEW]...` | The pictures a definition shows now against those the same definition, component and field showed at REV, when the picture name changed: size, RGB and alpha difference per pair. |
+| `host-param-name.py` | `N...` | The host list line (kind and C++ expression or engine key) of a skin `Parameter N` (the reverse of `host-param.py`). |
 | `skin-picture-ink.py` | `PICTURE... [--dir DIR]` | Per picture: size, box of the non-transparent pixels, most frequent opaque colour (text place and ink of a face). |
 | `render-recipe.py` | `OUT.png MODULE:FUNCTION 'JSON-KWARGS' [--then MODULE:FUNCTION 'JSON-KWARGS']...` | Calls a component picture recipe and saves its picture (try a recipe against a skin picture). |
 | `skin-def.py` | `KEY... [--full]` | Outline of local definitions: actions, flags, one line per child part; `--full`: every value (bounds record, remaps, data). |

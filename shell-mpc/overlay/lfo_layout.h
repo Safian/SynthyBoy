@@ -20,7 +20,7 @@ constexpr int kModeW = 208, kModeH = 56;   // the HZ | BPM | KEY radio grid: thr
 /** The compact view (the right third of the Play page): the rectangle `third`. */
 struct Compact
 {
-    ui::Rect instance, shape, retrig, style, sync, rateKnob, division, modeCells, rise, smoothTime, stereo, display;
+    ui::Rect instance, shape, retrig, style, sync, rateKnob, modeCells, rise, smoothTime, stereo, display;
 };
 inline Compact compact (const ui::Rect& third, bool random) noexcept
 {
@@ -44,8 +44,6 @@ inline Compact compact (const ui::Rect& third, bool random) noexcept
         const int h = std::min (r.h, kModeH);
         c.modeCells = { r.right() - kModeW, r.y + (r.h - h) / 2, kModeW, h };
         c.rateKnob = { r.x, r.y, std::max (0, r.w - kModeW - g), r.h };
-        const int dh = std::min (c.rateKnob.h, rowH);
-        c.division = { c.rateKnob.x, c.rateKnob.y + (c.rateKnob.h - dh) / 2, c.rateKnob.w, dh };
     };
     const int cw = (W - g) / 2;
     if (random)

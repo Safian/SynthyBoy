@@ -27,10 +27,8 @@ from components.style import (
     control_look as _control_look,
     size as _style_size,
 )
-from components.native.level.level import synthyboy_dial_data as level_dial_data
-from components.native.pan.pan import synthyboy_dial_data as pan_dial_data
 from components.native.selector.selector import dropdown_definition, render_dropdown_face, save_png_filter0
-from components.native.button.button import action_art, button as native_button, entry as _entry, in_slot
+from components.native.button.button import action_art, entry as _entry, in_slot
 
 try:
     from PIL import Image, ImageColor, ImageDraw, ImageFont
@@ -573,44 +571,6 @@ if __name__ == "__main__":
     print("ModRow assets and previews generated successfully.")
 
 
-def editor_label(kind, rect, just="horizontallyCentred verticallyCentred"):
-    name = kind == "Name"
-    font_h = _style_size("mod_row.font.label") if name else _style_size("mod_row.font.value")
-    return _label_entry(kind, rect, justification=just, font_size=font_h)
-
-
-def build_editor_cell_definition(kind, w, h, *, skins_dir=None):
-    if kind in ("bar", "toggle", "list", "group", "action", "delete"):
-        return build_cell_definition("action" if kind == "delete" else kind, w, h, skins_dir=skins_dir)
-    actions = []
-    if kind.startswith("mode"):
-        mode = native_button("mode", (0, 0, w, h), f"mod_mode_{kind}_on.png",
-                             f"mod_mode_{kind}_off.png", index=int(kind[4:]), count=4)
-        mode["bounds"]["acceptsHWFocus"] = "No"
-        children = [mode]
-    elif kind in ("dial_uni", "dial_bi"):
-        dial_size = _style_size("dial.diameter")
-        dial_x = (w - dial_size) // 2
-        name_h, val_h = _style_size("mod_row.build_editor_cell_definition.label_height"), _style_size("mod_row.build_editor_cell_definition.label_height")
-        knob_y = name_h + max(0, (h - name_h - val_h - dial_size) // 2)
-        dial_data = pan_dial_data if kind == "dial_bi" else level_dial_data
-        knob_data = dial_data(skins_dir, frame_size=dial_size)
-        knob_data.update(dragOrientation="Vertical", handleName="Data")
-        control = _entry("knob", "Knob", knob_data, (dial_x, knob_y, dial_size, dial_size), focus="Yes")
-        name_lbl = editor_label("Name", (_style_size("mod_row.build_editor_cell_definition.padding"), _style_size("mod_row.build_editor_cell_definition.padding"), w - _style_size("mod_row.build_editor_cell_definition.double_padding"), name_h), just="horizontallyCentred verticallyCentred")
-        val_lbl = editor_label("Value", (_style_size("mod_row.build_editor_cell_definition.padding"), knob_y + dial_size + _style_size("mod_row.build_editor_cell_definition.padding"), w - _style_size("mod_row.build_editor_cell_definition.double_padding"), val_h), just="horizontallyCentred verticallyCentred")
-        from components.native.level.level import apply_dial_text_style, dial_caption_style
-        dial_caption_style(name_lbl["componentData"]["data"]["textStyle"])
-        apply_dial_text_style(val_lbl["componentData"]["data"]["textStyle"])
-        children = [name_lbl, control, val_lbl]
-    else:
-        raise ValueError(f"Unsupported native modulation editor cell: {kind}")
-    default = {"version": 1, "colour": _style_native_color("transparent"), "image": ""}
-    return {"version": 2, "actions": actions,
-            "backgroundData": {"version": 1, "focussed": dict(default, colour=_style_argb("mod_row.focus")), "unfocussed": default},
-            "ignoreMousePresses": False, "disableCoarseDataWheel": kind in ("action", "list", "group"), "componentsData": children}
-
-
 __all__ = [
     "IMG_DIR",
     "ROW_HEIGHT",
@@ -634,6 +594,4 @@ __all__ = [
     "paint_amount_value",
     "render_standalone_mod_row",
     "write_assets",
-    "editor_label",
-    "build_editor_cell_definition",
 ]

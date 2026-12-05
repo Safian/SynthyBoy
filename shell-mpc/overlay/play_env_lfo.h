@@ -37,7 +37,7 @@ public:
             }
         }
         bool changed = false;
-        constexpr int inputOrder[] { n::Sync, n::StandardSync, n::Shape, n::Rate, n::Division, n::Style, n::Stereo, n::Retrig };
+        constexpr int inputOrder[] { n::Sync, n::StandardSync, n::Shape, n::Rate, n::Style, n::Stereo, n::Retrig };
         static_assert (std::size (inputOrder) + 1 == n::Count);   // + Choose
         for (int field : inputOrder)
         {
@@ -128,8 +128,6 @@ public:
         };
         if (mode == ui::lfo::SyncMode::Hz)
             bind (n::Rate);
-        else if (mode == ui::lfo::SyncMode::Bpm)
-            bind (n::Division);
         if (random)
         {
             bind (n::Sync);

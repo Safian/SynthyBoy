@@ -8613,7 +8613,7 @@
          },
          {
           "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1221"
+          "value": "ResetOnGestureEnd/Parameter 1220"
          }
         ]
        },
@@ -8765,7 +8765,7 @@
          },
          {
           "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1223"
+          "value": "ResetOnGestureEnd/Parameter 1222"
          }
         ]
        },
@@ -8917,7 +8917,7 @@
          },
          {
           "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1220"
+          "value": "ResetOnGestureEnd/Parameter 1219"
          }
         ]
        },
@@ -9291,7 +9291,7 @@
          },
          {
           "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1222"
+          "value": "ResetOnGestureEnd/Parameter 1221"
          }
         ]
        },
@@ -9371,7 +9371,7 @@
          },
          {
           "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1220"
+          "value": "ResetOnGestureEnd/Parameter 1219"
          }
         ]
        },
@@ -10528,7 +10528,7 @@
          },
          {
           "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1153"
+          "value": "ResetOnGestureEnd/Parameter 1152"
          }
         ]
        },
@@ -10596,7 +10596,7 @@
          },
          {
           "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1154"
+          "value": "ResetOnGestureEnd/Parameter 1153"
          }
         ]
        },
@@ -11157,11 +11157,11 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 984"
+          "value": "Parameter 983"
          },
          {
           "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1164"
+          "value": "ResetOnGestureEnd/Parameter 1163"
          }
         ]
        },
@@ -11194,7 +11194,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 984"
+          "value": "Parameter 983"
          }
         ]
        },
@@ -12052,6 +12052,42 @@
         "map": [
          {
           "key": "Data",
+          "value": "Parameter 984"
+         },
+         {
+          "key": "ListOpen",
+          "value": "ResetOnGestureEnd/Parameter 1164"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "1076 32 200 56",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/2/4/Parameter 982"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Add Target Group",
+        "type": "lfoNativePickGroup",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
           "value": "Parameter 985"
          },
          {
@@ -12068,7 +12104,7 @@
         "boundsType": "Absolute",
         "bounds": "1076 32 200 56",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/2/4/Parameter 983"
+         "IndexedEnabling/3/4/Parameter 982"
         ]
        }
       },
@@ -12076,8 +12112,8 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Add Target Group",
-        "type": "lfoNativePickGroup",
+        "name": "Add Target Master",
+        "type": "lfoNativePickTarget",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -12102,9 +12138,10 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "1076 32 200 56",
+        "bounds": "440 32 420 56",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/3/4/Parameter 983"
+         "IndexedEnabling/1/37/Parameter 985",
+         "IndexedEnabling/3/4/Parameter 982"
         ]
        }
       },
@@ -12112,7 +12149,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Add Target Master",
+        "name": "Add Target Osc 1",
         "type": "lfoNativePickTarget",
         "data": {
          "version": 1,
@@ -12140,8 +12177,8 @@
         "boundsType": "Absolute",
         "bounds": "440 32 420 56",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/37/Parameter 986",
-         "IndexedEnabling/3/4/Parameter 983"
+         "IndexedEnabling/2/37/Parameter 985",
+         "IndexedEnabling/3/4/Parameter 982"
         ]
        }
       },
@@ -12149,7 +12186,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Add Target Osc 1",
+        "name": "Add Target Osc 2",
         "type": "lfoNativePickTarget",
         "data": {
          "version": 1,
@@ -12177,8 +12214,8 @@
         "boundsType": "Absolute",
         "bounds": "440 32 420 56",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/2/37/Parameter 986",
-         "IndexedEnabling/3/4/Parameter 983"
+         "IndexedEnabling/3/37/Parameter 985",
+         "IndexedEnabling/3/4/Parameter 982"
         ]
        }
       },
@@ -12186,7 +12223,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Add Target Osc 2",
+        "name": "Add Target Osc 3",
         "type": "lfoNativePickTarget",
         "data": {
          "version": 1,
@@ -12214,8 +12251,8 @@
         "boundsType": "Absolute",
         "bounds": "440 32 420 56",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/3/37/Parameter 986",
-         "IndexedEnabling/3/4/Parameter 983"
+         "IndexedEnabling/4/37/Parameter 985",
+         "IndexedEnabling/3/4/Parameter 982"
         ]
        }
       },
@@ -12223,7 +12260,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Add Target Osc 3",
+        "name": "Add Target Noise",
         "type": "lfoNativePickTarget",
         "data": {
          "version": 1,
@@ -12251,8 +12288,8 @@
         "boundsType": "Absolute",
         "bounds": "440 32 420 56",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/4/37/Parameter 986",
-         "IndexedEnabling/3/4/Parameter 983"
+         "IndexedEnabling/5/37/Parameter 985",
+         "IndexedEnabling/3/4/Parameter 982"
         ]
        }
       },
@@ -12260,7 +12297,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Add Target Noise",
+        "name": "Add Target Filter 1",
         "type": "lfoNativePickTarget",
         "data": {
          "version": 1,
@@ -12288,8 +12325,8 @@
         "boundsType": "Absolute",
         "bounds": "440 32 420 56",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/5/37/Parameter 986",
-         "IndexedEnabling/3/4/Parameter 983"
+         "IndexedEnabling/6/37/Parameter 985",
+         "IndexedEnabling/3/4/Parameter 982"
         ]
        }
       },
@@ -12297,7 +12334,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Add Target Filter 1",
+        "name": "Add Target Filter 2",
         "type": "lfoNativePickTarget",
         "data": {
          "version": 1,
@@ -12325,8 +12362,8 @@
         "boundsType": "Absolute",
         "bounds": "440 32 420 56",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/6/37/Parameter 986",
-         "IndexedEnabling/3/4/Parameter 983"
+         "IndexedEnabling/7/37/Parameter 985",
+         "IndexedEnabling/3/4/Parameter 982"
         ]
        }
       },
@@ -12334,7 +12371,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Add Target Filter 2",
+        "name": "Add Target FX Filter",
         "type": "lfoNativePickTarget",
         "data": {
          "version": 1,
@@ -12362,8 +12399,8 @@
         "boundsType": "Absolute",
         "bounds": "440 32 420 56",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/7/37/Parameter 986",
-         "IndexedEnabling/3/4/Parameter 983"
+         "IndexedEnabling/8/37/Parameter 985",
+         "IndexedEnabling/3/4/Parameter 982"
         ]
        }
       },
@@ -12371,7 +12408,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Add Target FX Filter",
+        "name": "Add Target Envelope 1",
         "type": "lfoNativePickTarget",
         "data": {
          "version": 1,
@@ -12399,8 +12436,8 @@
         "boundsType": "Absolute",
         "bounds": "440 32 420 56",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/8/37/Parameter 986",
-         "IndexedEnabling/3/4/Parameter 983"
+         "IndexedEnabling/9/37/Parameter 985",
+         "IndexedEnabling/3/4/Parameter 982"
         ]
        }
       },
@@ -12408,7 +12445,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Add Target Envelope 1",
+        "name": "Add Target Envelope 2",
         "type": "lfoNativePickTarget",
         "data": {
          "version": 1,
@@ -12436,8 +12473,8 @@
         "boundsType": "Absolute",
         "bounds": "440 32 420 56",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/9/37/Parameter 986",
-         "IndexedEnabling/3/4/Parameter 983"
+         "IndexedEnabling/10/37/Parameter 985",
+         "IndexedEnabling/3/4/Parameter 982"
         ]
        }
       },
@@ -12445,7 +12482,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Add Target Envelope 2",
+        "name": "Add Target Envelope 3",
         "type": "lfoNativePickTarget",
         "data": {
          "version": 1,
@@ -12473,8 +12510,8 @@
         "boundsType": "Absolute",
         "bounds": "440 32 420 56",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/10/37/Parameter 986",
-         "IndexedEnabling/3/4/Parameter 983"
+         "IndexedEnabling/11/37/Parameter 985",
+         "IndexedEnabling/3/4/Parameter 982"
         ]
        }
       },
@@ -12482,7 +12519,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Add Target Envelope 3",
+        "name": "Add Target Envelope 4",
         "type": "lfoNativePickTarget",
         "data": {
          "version": 1,
@@ -12510,8 +12547,8 @@
         "boundsType": "Absolute",
         "bounds": "440 32 420 56",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/11/37/Parameter 986",
-         "IndexedEnabling/3/4/Parameter 983"
+         "IndexedEnabling/12/37/Parameter 985",
+         "IndexedEnabling/3/4/Parameter 982"
         ]
        }
       },
@@ -12519,7 +12556,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Add Target Envelope 4",
+        "name": "Add Target Envelope 5",
         "type": "lfoNativePickTarget",
         "data": {
          "version": 1,
@@ -12547,8 +12584,8 @@
         "boundsType": "Absolute",
         "bounds": "440 32 420 56",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/12/37/Parameter 986",
-         "IndexedEnabling/3/4/Parameter 983"
+         "IndexedEnabling/13/37/Parameter 985",
+         "IndexedEnabling/3/4/Parameter 982"
         ]
        }
       },
@@ -12556,7 +12593,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Add Target Envelope 5",
+        "name": "Add Target Envelope 6",
         "type": "lfoNativePickTarget",
         "data": {
          "version": 1,
@@ -12584,8 +12621,8 @@
         "boundsType": "Absolute",
         "bounds": "440 32 420 56",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/13/37/Parameter 986",
-         "IndexedEnabling/3/4/Parameter 983"
+         "IndexedEnabling/14/37/Parameter 985",
+         "IndexedEnabling/3/4/Parameter 982"
         ]
        }
       },
@@ -12593,7 +12630,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Add Target Envelope 6",
+        "name": "Add Target LFO 1",
         "type": "lfoNativePickTarget",
         "data": {
          "version": 1,
@@ -12621,8 +12658,8 @@
         "boundsType": "Absolute",
         "bounds": "440 32 420 56",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/14/37/Parameter 986",
-         "IndexedEnabling/3/4/Parameter 983"
+         "IndexedEnabling/15/37/Parameter 985",
+         "IndexedEnabling/3/4/Parameter 982"
         ]
        }
       },
@@ -12630,7 +12667,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Add Target LFO 1",
+        "name": "Add Target LFO 2",
         "type": "lfoNativePickTarget",
         "data": {
          "version": 1,
@@ -12658,8 +12695,8 @@
         "boundsType": "Absolute",
         "bounds": "440 32 420 56",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/15/37/Parameter 986",
-         "IndexedEnabling/3/4/Parameter 983"
+         "IndexedEnabling/16/37/Parameter 985",
+         "IndexedEnabling/3/4/Parameter 982"
         ]
        }
       },
@@ -12667,7 +12704,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Add Target LFO 2",
+        "name": "Add Target LFO 3",
         "type": "lfoNativePickTarget",
         "data": {
          "version": 1,
@@ -12695,8 +12732,8 @@
         "boundsType": "Absolute",
         "bounds": "440 32 420 56",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/16/37/Parameter 986",
-         "IndexedEnabling/3/4/Parameter 983"
+         "IndexedEnabling/17/37/Parameter 985",
+         "IndexedEnabling/3/4/Parameter 982"
         ]
        }
       },
@@ -12704,7 +12741,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Add Target LFO 3",
+        "name": "Add Target LFO 4",
         "type": "lfoNativePickTarget",
         "data": {
          "version": 1,
@@ -12732,8 +12769,8 @@
         "boundsType": "Absolute",
         "bounds": "440 32 420 56",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/17/37/Parameter 986",
-         "IndexedEnabling/3/4/Parameter 983"
+         "IndexedEnabling/18/37/Parameter 985",
+         "IndexedEnabling/3/4/Parameter 982"
         ]
        }
       },
@@ -12741,7 +12778,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Add Target LFO 4",
+        "name": "Add Target LFO 5",
         "type": "lfoNativePickTarget",
         "data": {
          "version": 1,
@@ -12769,8 +12806,8 @@
         "boundsType": "Absolute",
         "bounds": "440 32 420 56",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/18/37/Parameter 986",
-         "IndexedEnabling/3/4/Parameter 983"
+         "IndexedEnabling/19/37/Parameter 985",
+         "IndexedEnabling/3/4/Parameter 982"
         ]
        }
       },
@@ -12778,7 +12815,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Add Target LFO 5",
+        "name": "Add Target LFO 6",
         "type": "lfoNativePickTarget",
         "data": {
          "version": 1,
@@ -12806,8 +12843,8 @@
         "boundsType": "Absolute",
         "bounds": "440 32 420 56",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/19/37/Parameter 986",
-         "IndexedEnabling/3/4/Parameter 983"
+         "IndexedEnabling/20/37/Parameter 985",
+         "IndexedEnabling/3/4/Parameter 982"
         ]
        }
       },
@@ -12815,7 +12852,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Add Target LFO 6",
+        "name": "Add Target LFO 7",
         "type": "lfoNativePickTarget",
         "data": {
          "version": 1,
@@ -12843,8 +12880,8 @@
         "boundsType": "Absolute",
         "bounds": "440 32 420 56",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/20/37/Parameter 986",
-         "IndexedEnabling/3/4/Parameter 983"
+         "IndexedEnabling/21/37/Parameter 985",
+         "IndexedEnabling/3/4/Parameter 982"
         ]
        }
       },
@@ -12852,7 +12889,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Add Target LFO 7",
+        "name": "Add Target LFO 8",
         "type": "lfoNativePickTarget",
         "data": {
          "version": 1,
@@ -12880,8 +12917,8 @@
         "boundsType": "Absolute",
         "bounds": "440 32 420 56",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/21/37/Parameter 986",
-         "IndexedEnabling/3/4/Parameter 983"
+         "IndexedEnabling/22/37/Parameter 985",
+         "IndexedEnabling/3/4/Parameter 982"
         ]
        }
       },
@@ -12889,7 +12926,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Add Target LFO 8",
+        "name": "Add Target Random LFO 1",
         "type": "lfoNativePickTarget",
         "data": {
          "version": 1,
@@ -12917,8 +12954,8 @@
         "boundsType": "Absolute",
         "bounds": "440 32 420 56",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/22/37/Parameter 986",
-         "IndexedEnabling/3/4/Parameter 983"
+         "IndexedEnabling/23/37/Parameter 985",
+         "IndexedEnabling/3/4/Parameter 982"
         ]
        }
       },
@@ -12926,7 +12963,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Add Target Random LFO 1",
+        "name": "Add Target Random LFO 2",
         "type": "lfoNativePickTarget",
         "data": {
          "version": 1,
@@ -12954,8 +12991,8 @@
         "boundsType": "Absolute",
         "bounds": "440 32 420 56",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/23/37/Parameter 986",
-         "IndexedEnabling/3/4/Parameter 983"
+         "IndexedEnabling/24/37/Parameter 985",
+         "IndexedEnabling/3/4/Parameter 982"
         ]
        }
       },
@@ -12963,7 +13000,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Add Target Random LFO 2",
+        "name": "Add Target Random LFO 3",
         "type": "lfoNativePickTarget",
         "data": {
          "version": 1,
@@ -12991,8 +13028,8 @@
         "boundsType": "Absolute",
         "bounds": "440 32 420 56",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/24/37/Parameter 986",
-         "IndexedEnabling/3/4/Parameter 983"
+         "IndexedEnabling/25/37/Parameter 985",
+         "IndexedEnabling/3/4/Parameter 982"
         ]
        }
       },
@@ -13000,7 +13037,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Add Target Random LFO 3",
+        "name": "Add Target Random LFO 4",
         "type": "lfoNativePickTarget",
         "data": {
          "version": 1,
@@ -13028,8 +13065,8 @@
         "boundsType": "Absolute",
         "bounds": "440 32 420 56",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/25/37/Parameter 986",
-         "IndexedEnabling/3/4/Parameter 983"
+         "IndexedEnabling/26/37/Parameter 985",
+         "IndexedEnabling/3/4/Parameter 982"
         ]
        }
       },
@@ -13037,7 +13074,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Add Target Random LFO 4",
+        "name": "Add Target Macros",
         "type": "lfoNativePickTarget",
         "data": {
          "version": 1,
@@ -13065,8 +13102,8 @@
         "boundsType": "Absolute",
         "bounds": "440 32 420 56",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/26/37/Parameter 986",
-         "IndexedEnabling/3/4/Parameter 983"
+         "IndexedEnabling/27/37/Parameter 985",
+         "IndexedEnabling/3/4/Parameter 982"
         ]
        }
       },
@@ -13074,7 +13111,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Add Target Macros",
+        "name": "Add Target FX",
         "type": "lfoNativePickTarget",
         "data": {
          "version": 1,
@@ -13102,8 +13139,8 @@
         "boundsType": "Absolute",
         "bounds": "440 32 420 56",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/27/37/Parameter 986",
-         "IndexedEnabling/3/4/Parameter 983"
+         "IndexedEnabling/28/37/Parameter 985",
+         "IndexedEnabling/3/4/Parameter 982"
         ]
        }
       },
@@ -13111,7 +13148,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Add Target FX",
+        "name": "Add Target LFO 9",
         "type": "lfoNativePickTarget",
         "data": {
          "version": 1,
@@ -13139,8 +13176,8 @@
         "boundsType": "Absolute",
         "bounds": "440 32 420 56",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/28/37/Parameter 986",
-         "IndexedEnabling/3/4/Parameter 983"
+         "IndexedEnabling/29/37/Parameter 985",
+         "IndexedEnabling/3/4/Parameter 982"
         ]
        }
       },
@@ -13148,7 +13185,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Add Target LFO 9",
+        "name": "Add Target LFO 10",
         "type": "lfoNativePickTarget",
         "data": {
          "version": 1,
@@ -13176,8 +13213,8 @@
         "boundsType": "Absolute",
         "bounds": "440 32 420 56",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/29/37/Parameter 986",
-         "IndexedEnabling/3/4/Parameter 983"
+         "IndexedEnabling/30/37/Parameter 985",
+         "IndexedEnabling/3/4/Parameter 982"
         ]
        }
       },
@@ -13185,7 +13222,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Add Target LFO 10",
+        "name": "Add Target Mixer",
         "type": "lfoNativePickTarget",
         "data": {
          "version": 1,
@@ -13213,8 +13250,8 @@
         "boundsType": "Absolute",
         "bounds": "440 32 420 56",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/30/37/Parameter 986",
-         "IndexedEnabling/3/4/Parameter 983"
+         "IndexedEnabling/31/37/Parameter 985",
+         "IndexedEnabling/3/4/Parameter 982"
         ]
        }
       },
@@ -13222,7 +13259,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Add Target Mixer",
+        "name": "Add Target Oscillator 1",
         "type": "lfoNativePickTarget",
         "data": {
          "version": 1,
@@ -13250,8 +13287,8 @@
         "boundsType": "Absolute",
         "bounds": "440 32 420 56",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/31/37/Parameter 986",
-         "IndexedEnabling/3/4/Parameter 983"
+         "IndexedEnabling/32/37/Parameter 985",
+         "IndexedEnabling/3/4/Parameter 982"
         ]
        }
       },
@@ -13259,7 +13296,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Add Target Oscillator 1",
+        "name": "Add Target Oscillator 2",
         "type": "lfoNativePickTarget",
         "data": {
          "version": 1,
@@ -13287,8 +13324,8 @@
         "boundsType": "Absolute",
         "bounds": "440 32 420 56",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/32/37/Parameter 986",
-         "IndexedEnabling/3/4/Parameter 983"
+         "IndexedEnabling/33/37/Parameter 985",
+         "IndexedEnabling/3/4/Parameter 982"
         ]
        }
       },
@@ -13296,7 +13333,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Add Target Oscillator 2",
+        "name": "Add Target Oscillator 3",
         "type": "lfoNativePickTarget",
         "data": {
          "version": 1,
@@ -13324,8 +13361,8 @@
         "boundsType": "Absolute",
         "bounds": "440 32 420 56",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/33/37/Parameter 986",
-         "IndexedEnabling/3/4/Parameter 983"
+         "IndexedEnabling/34/37/Parameter 985",
+         "IndexedEnabling/3/4/Parameter 982"
         ]
        }
       },
@@ -13333,7 +13370,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Add Target Oscillator 3",
+        "name": "Add Target Mod Matrix",
         "type": "lfoNativePickTarget",
         "data": {
          "version": 1,
@@ -13361,8 +13398,8 @@
         "boundsType": "Absolute",
         "bounds": "440 32 420 56",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/34/37/Parameter 986",
-         "IndexedEnabling/3/4/Parameter 983"
+         "IndexedEnabling/35/37/Parameter 985",
+         "IndexedEnabling/3/4/Parameter 982"
         ]
        }
       },
@@ -13370,7 +13407,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Add Target Mod Matrix",
+        "name": "Add Target Osc 4",
         "type": "lfoNativePickTarget",
         "data": {
          "version": 1,
@@ -13398,45 +13435,8 @@
         "boundsType": "Absolute",
         "bounds": "440 32 420 56",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/35/37/Parameter 986",
-         "IndexedEnabling/3/4/Parameter 983"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Add Target Osc 4",
-        "type": "lfoNativePickTarget",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 1022"
-         },
-         {
-          "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1202"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "440 32 420 56",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/36/37/Parameter 986",
-         "IndexedEnabling/3/4/Parameter 983"
+         "IndexedEnabling/36/37/Parameter 985",
+         "IndexedEnabling/3/4/Parameter 982"
         ]
        }
       }
@@ -13480,7 +13480,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 766"
+          "value": "Parameter 765"
          }
         ]
        },
@@ -13492,7 +13492,7 @@
         "boundsType": "Absolute",
         "bounds": "0 0 1280 628",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/3/8/Parameter 766"
+         "IndexedEnabling/3/8/Parameter 765"
         ]
        }
       }
@@ -13602,7 +13602,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 1053"
+          "value": "Parameter 1052"
          }
         ]
        },
@@ -13616,7 +13616,7 @@
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/2/Parameter 527",
          "IndexedEnabling/0/7/Parameter 310",
-         "IndexedEnabling/0/8/Parameter 766",
+         "IndexedEnabling/0/8/Parameter 765",
          "IndexedEnabling/0/4/Parameter 597"
         ]
        }
@@ -13650,7 +13650,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 1054"
+          "value": "Parameter 1053"
          }
         ]
        },
@@ -13664,7 +13664,7 @@
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/2/Parameter 527",
          "IndexedEnabling/0/7/Parameter 310",
-         "IndexedEnabling/0/8/Parameter 766",
+         "IndexedEnabling/0/8/Parameter 765",
          "IndexedEnabling/0/4/Parameter 597"
         ]
        }
@@ -13674,6 +13674,54 @@
        "componentData": {
         "version": 1,
         "name": "Native LFO Editor Grid",
+        "type": "Label",
+        "data": {
+         "version": 1,
+         "textStyle": {
+          "version": 1,
+          "font": {
+           "version": 1,
+           "name": "Titillium Web",
+           "style": "SemiBold",
+           "height": 14.0
+          },
+          "colour": "ffaab2d8",
+          "justification": "left verticallyCentred",
+          "case": "Original"
+         },
+         "type": "Value",
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 1054"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "972 80 300 22",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/2/Parameter 527",
+         "IndexedEnabling/0/7/Parameter 310",
+         "IndexedEnabling/0/8/Parameter 765",
+         "IndexedEnabling/0/4/Parameter 597"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Native LFO Editor Trigger",
         "type": "Label",
         "data": {
          "version": 1,
@@ -13708,59 +13756,11 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "972 80 300 22",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 527",
-         "IndexedEnabling/0/7/Parameter 310",
-         "IndexedEnabling/0/8/Parameter 766",
-         "IndexedEnabling/0/4/Parameter 597"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Native LFO Editor Trigger",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 14.0
-          },
-          "colour": "ffaab2d8",
-          "justification": "left verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Value",
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 1056"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
         "bounds": "972 188 300 22",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/2/Parameter 527",
          "IndexedEnabling/0/7/Parameter 310",
-         "IndexedEnabling/0/8/Parameter 766",
+         "IndexedEnabling/0/8/Parameter 765",
          "IndexedEnabling/0/4/Parameter 597"
         ]
        }
@@ -13794,7 +13794,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 1057"
+          "value": "Parameter 1056"
          }
         ]
        },
@@ -13808,7 +13808,7 @@
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/2/Parameter 527",
          "IndexedEnabling/0/7/Parameter 310",
-         "IndexedEnabling/0/8/Parameter 766",
+         "IndexedEnabling/0/8/Parameter 765",
          "IndexedEnabling/0/4/Parameter 597"
         ]
        }
@@ -13842,7 +13842,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 1058"
+          "value": "Parameter 1057"
          }
         ]
        },
@@ -13856,7 +13856,7 @@
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/2/Parameter 527",
          "IndexedEnabling/0/7/Parameter 310",
-         "IndexedEnabling/0/8/Parameter 766",
+         "IndexedEnabling/0/8/Parameter 765",
          "IndexedEnabling/0/4/Parameter 597"
         ]
        }
@@ -13890,7 +13890,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 1059"
+          "value": "Parameter 1058"
          }
         ]
        },
@@ -13904,7 +13904,7 @@
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/2/Parameter 527",
          "IndexedEnabling/0/7/Parameter 310",
-         "IndexedEnabling/0/8/Parameter 766",
+         "IndexedEnabling/0/8/Parameter 765",
          "IndexedEnabling/0/4/Parameter 597"
         ]
        }
@@ -13938,7 +13938,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 1060"
+          "value": "Parameter 1059"
          }
         ]
        },
@@ -13994,7 +13994,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 983"
+          "value": "Parameter 982"
          }
         ]
        },
@@ -14006,7 +14006,7 @@
         "boundsType": "Absolute",
         "bounds": "0 0 1280 628",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/3/8/Parameter 766"
+         "IndexedEnabling/3/8/Parameter 765"
         ]
        }
       },
@@ -14026,7 +14026,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 1102"
+          "value": "Parameter 1101"
          }
         ]
        },
@@ -14038,7 +14038,7 @@
         "boundsType": "Absolute",
         "bounds": "0 8 1280 620",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/9/10/11/Parameter 1102"
+         "RangedEnabling/9/10/11/Parameter 1101"
         ]
        }
       }
@@ -14259,7 +14259,7 @@
          },
          {
           "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1218"
+          "value": "ResetOnGestureEnd/Parameter 1217"
          }
         ]
        },
@@ -14390,7 +14390,7 @@
          },
          {
           "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1219"
+          "value": "ResetOnGestureEnd/Parameter 1218"
          }
         ]
        },

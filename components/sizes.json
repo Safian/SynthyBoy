@@ -588,8 +588,6 @@
     "mixer_strip.fader.cap_line_inset": 4,
     "mixer_strip.fader.cap_line": 2,
     "mixer_strip.meter.width": 18,
-    "mixer_strip.fader.scale_pad_top": 10,
-    "mixer_strip.fader.scale_pad_bottom": 28,
     "mixer_strip.meter.scale_pad": 4,
     "mixer_strip.rect.slider_value_v_source": [0, 228, 95, 24],
     "mixer_strip.rect.slider_value_v_bus": [0, 444, 95, 24],
@@ -600,7 +598,7 @@
     "mixer_strip.scale": {"unity": 9, "major": 7, "minor": 5, "label_gap": 19},
     "mixer_strip.ground": {"size": [115, 606], "radius": 4, "header": [2, 2, 111, 15], "header_radius": 2, "boxes": [[0, 18, 56, 56], [59, 18, 56, 56]], "box_radius": 6,
                            "destination": [0, 76, 115, 56], "level": [0, 136], "meter_x": 97, "caption_y": 10, "well": {"x": 43, "width": 9, "top": 22, "bottom": 39, "radius": 3},
-                           "value": {"x": 6, "width": 83, "height": 23, "bottom": 3, "radius": 2}, "scale": {"right": 40, "top": 35, "bottom": 53},
+                           "value": {"x": 6, "width": 83, "height": 23, "bottom": 3, "radius": 2}, "scale": {"right": 40},
                            "slots": [[0, 396, 115, 56], [0, 456, 115, 56], [0, 516, 115, 56]]},
     "fader.skin_level_faders": {
         "mixerSliderLEVEL254LabelStyle": {"file": "defs_mixer.json", "height": 254},
@@ -958,6 +956,10 @@
         "oscPosPanel_uni_off": {"file": "defs_osc.json", "size": [220, 330], "knob": [12, 36, 76, 76], "value": [94, 62, 114, 24], "polarity": "UniPolar", "disabled": true},
         "oscPosPanel_bi": {"file": "defs_osc.json", "size": [220, 330], "knob": [12, 36, 76, 76], "value": [94, 62, 114, 24], "polarity": "BiPolar"}
     },
+    "level.skin_osc_layers": {
+        "oscNativePanLayer": {"file": "defs_osc.json", "parameter": "pan", "rect": [190, 94, 130, 118], "noise_rect": [864, 580, 202, 48]},
+        "oscNativeLevelLayer": {"file": "defs_osc.json", "parameter": "level", "rect": [28, 94, 130, 118], "noise_rect": [1070, 580, 202, 48]}
+    },
     "level.stacked_caption_height": 20,
     "level.skin_dial_below_width": 130,
     "level.skin_step_level_diameter": 90,
@@ -968,9 +970,6 @@
     "osc.dial": {"diameter": 76, "name_height": 18, "value_height": 24, "side_gap": 6},
     "osc.panel": {"title_x": 14, "title_y": 4, "title_height": 28, "content_y": 28},
     "osc.field": {"caption_height": 20, "box_height": 40},
-    "mod_row.build_editor_cell_definition.label_height": 24,
-    "mod_row.build_editor_cell_definition.padding": 4,
-    "mod_row.build_editor_cell_definition.double_padding": 8,
     "mod_row.build_cell_definition.split_threshold": 100,
     "mod_row.build_cell_definition.double_padding": 8,
     "mod_row.draw_arrow.width": 22,

@@ -30,6 +30,8 @@ _PROBE = """#include "host_param_map.h"
 #include "native_fx_chain.h"
 #include "choice_list_slots.h"
 #include "native_osc_detail.h"
+#include "native_mod_targets.h"
+#include "native_filter_controls.h"
 #include <cstdio>
 {table}
 using namespace synthyboy_mpc;
@@ -145,6 +147,25 @@ def parameter(name, modifier=""):
 def parameters(*names):
     """{name: "Parameter N"} for several names with one compile."""
     return {name: f"Parameter {number}" for name, number in parameter_numbers(*names).items()}
+
+
+def internal_parameters(*expressions):
+    """{expression: "Parameter N"} for C++ constant expressions that are INTERNAL parameter ids outside the native UI bank (`hostmap::kOverlayIndex`, the overlay instance)."""
+    values = _values(tuple(f"hostmap::internalToHost ({e})" for e in expressions))
+    missing = [e for e in expressions if values[f"hostmap::internalToHost ({e})"] < 0]
+    if missing:
+        raise ValueError(f"not on the host list (shell-mpc/host_list.inc): {', '.join(missing)}")
+    return {e: f"Parameter {values[f'hostmap::internalToHost ({e})']}" for e in expressions}
+
+
+def engine_parameters(*keys):
+    """{engine key: "Parameter N"} for engine parameters (`osc1.level`, `noise.pan`: the keys of docs/params.json): the host index of the engine parameter, one compile for all of them."""
+    expressions = tuple(f'hostmap::engineToHost (synthyboy::findParamIndex (synthyboy::hashKey ("{key}")))' for key in keys)
+    values = _values(expressions)
+    missing = [key for key, e in zip(keys, expressions) if values[e] < 0]
+    if missing:
+        raise ValueError(f"not an engine parameter on the host list: {', '.join(missing)}")
+    return {key: f"Parameter {values[e]}" for key, e in zip(keys, expressions)}
 
 
 def resolve(*texts):

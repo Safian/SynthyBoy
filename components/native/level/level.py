@@ -7,6 +7,7 @@ from pathlib import Path
 
 from components.style import (
     focus_ring_data,
+    number_actions,
     argb as _style_argb,
     native_color as _style_native_color,
     color as _style_color,
@@ -479,8 +480,8 @@ def render_dial_preview(diameter, states, *, bipolar=False, active=True, gap=0, 
 
 
 def write_strip(path, frame_size=SIZE, bipolar=False, active=True):
-    """A dial as ONE 127-frame film strip (render_dial_frame per frame, minimum at the top). No cell of this component uses it: the skin's dials are the layered dial
-    type (`dial_entry`); it stays for a caller that still places a film strip `Knob` (`synthyboy_dial_data`)."""
+    """A dial as ONE 127-frame film strip (render_dial_frame per frame, minimum at the top). No skin cell uses it: the skin's dials are the layered dial
+    type (`dial_entry`); the macro card preview draws its own strip with it."""
     if Image is None:
         raise RuntimeError("Pillow is required to generate dial filmstrips")
     strip = Image.new("RGBA", (int(frame_size), int(frame_size) * FRAMES))
@@ -507,23 +508,6 @@ def as_dial(item, polarity="UniPolar", *, disabled=False):
     item["handle remapping"] = part["handle remapping"]
     item["bounds"]["acceptsHWFocus"] = part["bounds"]["acceptsHWFocus"]
     return item
-
-
-def synthyboy_dial_data(skins_dir, *, frame_size=SIZE, bipolar=False, active=True):
-    """Knob data of the LEVEL (`play_sub_level_*`) or, bipolar, the PAN (`play_sub_pan_*`) filmstrip; the strip is rendered into `skins_dir`."""
-    family = "pan" if bipolar else "level"
-    filename = f"play_sub_{family}_{frame_size}.png" if active else f"play_sub_{family}_{frame_size}_inactive.png"
-    if skins_dir is not None:
-        write_strip(Path(skins_dir) / filename, frame_size=frame_size, bipolar=bipolar, active=active)
-    return {
-        "version": 3,
-        "knobType": "FilmStrip",
-        "filmStrip": filename,
-        "numFrames": FRAMES,
-        "invert": False,
-        "dragOrientation": "Vertical" if active else "None",
-        "handleName": "Data",
-    }
 
 
 def sub_dial_definition(template, skins_dir, *, bipolar=False):
@@ -720,12 +704,6 @@ def dial_label_justification(rects):
     return "left verticallyCentred" if rects["name"][0] >= knob_x + knob_w else "horizontallyCentred verticallyCentred"
 
 
-def number_menu_actions():
-    """A double tap or Enter on the dial cell opens the number menu of its value."""
-    return [{"version": 1, "onAction": trigger, "handler": "Show Overlay", "handleName": "Data", "additionalData": "fx editor number menu"}
-            for trigger in ("Double Click", "Enter Pressed")]
-
-
 def labelled_dial_cells(skins_dir, file):
     """The dial cells of `level.skin_labelled_dials` that live in skin/`file`: {definition key: definition}; one row = polarity and the three rects, `number_menu` when a
     double tap or Enter opens the number menu. The labels follow the layout: beside the knob left aligned, above or below it centred (`dial_label_justification`)."""
@@ -736,7 +714,7 @@ def labelled_dial_cells(skins_dir, file):
             cells[key] = host_template_key_order(labelled_dial_definition(rects, polarity=row["polarity"], skins_dir=skins_dir, focus=False,
                                                                           justification=dial_label_justification(rects)))
             if row.get("number_menu"):
-                cells[key]["actions"] = number_menu_actions()
+                cells[key]["actions"] = number_actions(double_tap=True)
             if "inactive" in row:   # the disabled twin of the cell, named by the row
                 cells[row["inactive"]] = inactive_dial_definition(cells[key])
     return cells
@@ -829,6 +807,49 @@ def osc_position_panels(skins_dir, file):
                      _osc_dial_label("value", "Value", "Data", tuple(row["value"]), em["dial_value"], "left verticallyCentred", disabled=disabled)]
             panels[key] = framed_definition(tuple(row["size"]), parts, title_handle="Caption")
     return panels
+
+
+OSC_LAYER_CELLS = (("Osc A", "osc1"), ("Osc B", "osc2"), ("Osc C", "osc3"), ("Osc D", "osc4"), ("Noise", "noise"))   # the Osc page's dial owners, in the page's order
+OSC_LAYER_ENABLE = "kOscBase"   # handle whose `IndexedEnabling/<owner>/<owners>` gate shows the cell of the selected owner
+
+
+def osc_layers(skins_dir, file):
+    """The Osc dial layers (`oscNativePanLayer`, `oscNativeLevelLayer` of `level.skin_osc_layers`) that live in skin/`file` and their `NativeInactive` twins: {definition key: definition}.
+    A layer holds one dial cell per oscillator and the Noise (the compact one) at the same place, each shown only while its owner is selected; one row = the
+    parameter (`level` / `pan`: engine key `<owner>.<parameter>`, dial cell `oscNativeDialBelow_<parameter>` / `oscNativeCompact<Parameter>`), the `rect` of the oscillator cells and the `noise_rect`."""
+    from components.native.host_params import host_params
+    rows = {key: row for key, row in _style_size("level.skin_osc_layers").items() if row["file"] == file}
+    keys = [f"{owner}.{row['parameter']}" for row in rows.values() for _, owner in OSC_LAYER_CELLS]
+    numbers = host_params.engine_parameters(*keys)
+    gate = host_params.parameter(OSC_LAYER_ENABLE)
+    background = {"version": 1, "colour": _style_native_color("transparent"), "image": ""}
+    layers = {}
+    for key, row in rows.items():
+        parameter, title = row["parameter"], row["parameter"].upper()
+        cells = []
+        for index, (owner_name, owner) in enumerate(OSC_LAYER_CELLS):
+            noise = owner == "noise"
+            handle = numbers[f"{owner}.{parameter}"]
+            cells.append({
+                "version": 2,
+                "componentData": {"version": 1, "name": f"Osc Native {parameter.title()} {owner_name}",
+                                  "type": f"oscNativeCompact{parameter.title()}" if noise else f"oscNativeDialBelow_{parameter}",
+                                  "data": {"version": 1, "handleName": "Data"}},
+                "handle remapping": {"version": 1, "map": [{"key": "Data", "value": handle}, {"key": "Caption", "value": f"WithName[{title}]/{handle}"}]},
+                "bounds": {"version": 2, "acceptsHWFocus": "Yes", "showWhenDataModelInvalid": "Hide", "whenVisible": "Always", "boundsType": "Absolute",
+                           "bounds": " ".join(str(v) for v in row["noise_rect" if noise else "rect"]),
+                           "additionalInvalidatingHandles": [f"IndexedEnabling/{index}/{len(OSC_LAYER_CELLS)}/{gate}"]},
+            })
+        layer = {"version": 2, "actions": [], "backgroundData": {"version": 1, "focussed": dict(background), "unfocussed": dict(background)},
+                 "ignoreMousePresses": True, "disableCoarseDataWheel": False, "componentsData": cells}
+        layers[key] = layer
+        inactive = copy.deepcopy(layer)
+        inactive["disableCoarseDataWheel"] = True
+        for cell in inactive["componentsData"]:
+            cell["componentData"]["type"] = "NativeInactive " + cell["componentData"]["type"]
+            cell["bounds"]["acceptsHWFocus"] = "No"
+        layers["NativeInactive " + key] = inactive
+    return layers
 
 
 def _dial_cell(key, polarity="UniPolar", *, skins_dir, focus=True):
@@ -1301,7 +1322,6 @@ __all__ = [
     "_value_label",
     "default_level_template",
     "write_strip",
-    "synthyboy_dial_data",
     "sub_dial_definition",
     "dial_definition",
     "level_definition",
@@ -1389,7 +1409,7 @@ def stacked_dial_definition(skins_dir, size, *, diameter, caption_height,
         alternate["componentData"]["data"].update(type="Text", text=alt_text)
         definition["componentsData"].append(alternate)
     definition["ignoreMousePresses"] = False
-    definition["actions"] = number_menu_actions()
+    definition["actions"] = number_actions(double_tap=True)
     return definition
 
 

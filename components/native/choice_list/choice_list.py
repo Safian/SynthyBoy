@@ -19,7 +19,10 @@ from components.native.button.button import TRANSPARENT_HIT, semibold, write_tra
 from components.native.selector.selector import save_png_filter0
 from components.style import (
     argb as _argb,
+    focus_lost_actions,
     focus_ring_data,
+    list_open_actions,
+    toggle_actions,
     native_color as _native_color,
     rgb as _rgb,
     rgba as _rgba,
@@ -221,10 +224,7 @@ def render_catalog(output_dir=IMG_DIR):
 
 
 def build_trigger_definition():
-    actions = [
-        {"version": 1, "onAction": trigger, "handler": "Show Overlay", "handleName": "Data", "additionalData": BASE_POPUP}
-        for trigger in ("Mouse Down", "Enter Pressed")
-    ]
+    actions = list_open_actions(popup=BASE_POPUP)
     return {
         "version": 2,
         "actions": actions,
@@ -245,7 +245,7 @@ def build_row_definition():
     arrow_rect = _size("choice_list.row_arrow_rect")
     return {
         "version": 2,
-        "actions": [{"version": 1, "onAction": "Enter Pressed", "handler": "Toggle Switch", "handleName": "Data", "additionalData": ""}],
+        "actions": toggle_actions(),
         "backgroundData": _empty_background(),
         "ignoreMousePresses": False,
         "disableCoarseDataWheel": True,
@@ -288,7 +288,7 @@ def build_pager_definition(*, prev):
     image = PAGER_PREV_IMAGE if prev else PAGER_NEXT_IMAGE
     return {
         "version": 2,
-        "actions": [{"version": 1, "onAction": "Enter Pressed", "handler": "Toggle Switch", "handleName": "Data", "additionalData": ""}],
+        "actions": toggle_actions(),
         "backgroundData": _empty_background(),
         "ignoreMousePresses": False,
         "disableCoarseDataWheel": True,
@@ -348,7 +348,7 @@ def build_popup_definition():
             "MenuOverlay",
             {
                 "version": 1,
-                "actions": [{"version": 1, "onAction": "Focus Lost", "handler": "Focus Lost", "handleName": "Focus Lost", "additionalData": ""}],
+                "actions": focus_lost_actions(),
                 "withNumbers": False,
                 "handleName": "Data",
             },

@@ -350,6 +350,7 @@ ALLOWED_ROW_KEYS = {
     "level.skin_card_dials": {"file", "polarity", "knob", "name", "value"},
     "level.skin_state_pairs": {"file", "active", "active_focus", "coarse", "gate", "inactive", "name"},   # which twin is which, and its gate: structure
     "level.skin_pair_panels": {"file", "size", "cells", "second_off"},
+    "level.skin_osc_layers": {"file", "parameter", "rect", "noise_rect"},
     "level.skin_position_panels": {"file", "size", "polarity", "knob", "value", "disabled"},
     "level.skin_stacked_dials": {"file", "size", "polarity"},
     "button.skin_action_cells": {"file", "variant", "text", "on_text", "size", "name", "handle", "focus", "show", "no_wheel", "button_id", "button_count",
