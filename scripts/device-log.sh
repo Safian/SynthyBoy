@@ -3,13 +3,13 @@
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
-# usage: device-log.sh [--device k61|xl] on [LEVELS] | off | fetch OUT | tail [N] | errors [N] | status
+# usage: device-log.sh [--device k61|xl] on [LEVELS] | off | fetch OUT | tail [N] | errors [N] | status [RE]
 #   on [LEVELS]  write the control file /tmp/synthyboy-log.conf (default "all=info"; e.g. "all=info ui=debug"); the plugin reads it within a second
 #   off          delete the control file
 #   fetch OUT    copy /tmp/synthyboy-dev.log to the local file OUT and print its line count
 #   tail [N]     print the last N lines of the log (default 40)
 #   errors [N]   print the last N lines of the log that hold error / warn / fail / refus / crash (default 40)
-#   status       print the plugin status file /tmp/synthyboy-mpc-status.txt and whether the host process runs
+#   status [RE]  print the plugin status file /tmp/synthyboy-overlay-status.txt (only the lines matching RE when given) and whether the host process runs
 # Works on developer builds only (docs/ui-components/LOGGING.md). The device address comes from scripts/device-env.sh and is never printed.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
@@ -43,7 +43,7 @@ case "$cmd" in
     errors)
         run "grep -i -E 'error|warn|fail|refus|crash' $log | tail -n ${1-40}" || echo "$device: no such lines" ;;
     status)
-        run "cat /tmp/synthyboy-mpc-status.txt 2>/dev/null; pidof MPC >/dev/null && echo 'host: running' || echo 'host: NOT running'" ;;
+        run "grep -E '${1-.}' /tmp/synthyboy-overlay-status.txt 2>/dev/null; pidof MPC >/dev/null && echo 'host: running' || echo 'host: NOT running'" ;;
     *)
         sed -n '5,13p' "$0" >&2; exit 2 ;;
 esac
