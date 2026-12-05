@@ -786,6 +786,9 @@ std::vector<Context> contextsFor (const ParamInfo& info)
             add ("sample-synced", both (t, { { P + ".sample.keytrack", 0.0f }, { P + ".sample.scan_lock_tempo", 1.0f }, { P + ".sample.length_beats", 4.0f }, { P + ".sample.scan", 100.0f }, { P + ".sample.scan_to_bpm", 1.0f } }), "long");
             add ("sample-sliced", both (t, { { P + ".sample.slice_mode", 2.0f }, { P + ".sample.slice_play", 0.0f }, { P + ".sample.slice", 60.0f } }), "long");
             add ("sample-sliced-single", both (t, { { P + ".sample.slice_mode", 1.0f }, { P + ".sample.slice_play", 1.0f }, { P + ".sample.slice", 60.0f } }), "long");
+            // the key picks slice (key - slice_root) and sample.slice only shifts that index: with the default root 36 every audited key lands on the last slice, so the root must sit at the lowest played key (48 in the "long" script)
+            // and the slices must be the four manual ones (the number of onsets the detector finds depends on the pitch of the sample)
+            add ("sample-sliced-single-root", both (t, { { P + ".sample.slice_mode", 2.0f }, { P + ".sample.slice_play", 1.0f }, { P + ".sample.slice_root", 48.0f }, { P + ".sample.slice", 60.0f } }), "long");
             add ("sample-loop-exit", both (t, { { P + ".sample.loop_exit", 1.0f }, { P + ".sample.loop_relative", 1.0f }, { P + ".sample.start", 40.0f } }), "scale");
         }
         if (starts (sub, "spec."))
