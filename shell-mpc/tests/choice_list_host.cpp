@@ -459,6 +459,7 @@ int main()
         tick();
         check (plugin->choiceSession->isOpen(), "a list opened after an earlier end stays open (the end count is taken at every poll, open list or not)");
         plugin->choiceListClose();
+        tick();   // the report of the closed gate stamps the close
         char status[1024];
         std::string diag;
         plugin->overlayView.diagnostics (diag);
