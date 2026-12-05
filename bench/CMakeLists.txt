@@ -86,8 +86,7 @@ add_test(NAME synthyboy_libm_probe COMMAND synthyboy_libm_probe --quick)
 set_tests_properties(synthyboy_libm_probe PROPERTIES PASS_REGULAR_EXPRESSION "LIBM-PROBE-RESULT ok" TIMEOUT 120)
 
 # The performance counters a device offers (bench/pmu_probe.cpp, bench/perf/perf_pmu.h): prints which events open and what a group reads; usable on any platform.
-add_test(NAME synthyboy_pmu_probe COMMAND synthyboy_pmu_probe)
-set_tests_properties(synthyboy_pmu_probe PROPERTIES PASS_REGULAR_EXPRESSION "PMU-PROBE-RESULT" TIMEOUT 120)
+# A probe with no verdict (what opens depends on the machine): run by hand on the device, no ctest entry.
 
 # The synthetic loads (task A3): dist:<type> and warp:<type>:<amount> are known load names (--list prints them).
 add_test(NAME tier_bench_alias_load_dist COMMAND synthyboy_tier_bench --list --config low --load dist:1)

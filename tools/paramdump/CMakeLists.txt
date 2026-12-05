@@ -9,10 +9,6 @@ target_include_directories(synthyboy_paramdump PRIVATE "${PROJECT_SOURCE_DIR}/co
 set_target_properties(synthyboy_paramdump PROPERTIES CXX_EXTENSIONS OFF)
 target_compile_options(synthyboy_paramdump PRIVATE -Wall -Wextra -Wpedantic)
 
-# A smoke test: the dump runs and starts like the document the documentation expects.
-add_test(NAME synthyboy_paramdump COMMAND synthyboy_paramdump)
-set_tests_properties(synthyboy_paramdump PROPERTIES PASS_REGULAR_EXPRESSION "^\\{\"format\":\"synthyboy-params\"")
-
 # The gate: docs/params.json is the dump of today's table, byte for byte.
 add_test(NAME synthyboy_params_json_up_to_date
          COMMAND "${CMAKE_COMMAND}" "-DDUMP=$<TARGET_FILE:synthyboy_paramdump>" "-DDOC=${PROJECT_SOURCE_DIR}/docs/params.json"

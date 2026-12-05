@@ -2,7 +2,6 @@
 // the readout targets, the counters, no redraw when nothing changes).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <chrono>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
@@ -480,9 +479,7 @@ int main()
         };
         OscDisplay d2d (-1.0), dStack (-1.0);
         ViewCounters c2d, cStack;
-        const auto t2d0 = std::chrono::steady_clock::now();
         check (d2d.update (p.inst, sel, nullptr, nullptr, 3100.0, c2d) && d2d.view() == 0 && ! d2d.animating(), "oscillator display 2D baseline computes");
-        const double ms2d = std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now() - t2d0).count();
         check (d2d.stackFrameCount() == 0, "2D computes no frames: the stack is not computed");
         check (d2d.hasFrames(), "2D still knows the table has frames that differ (the toggle stays shown)");
         const Picture pic2d = pictureOf (d2d);
@@ -508,7 +505,6 @@ int main()
             sameX = sameX && sp.first == picStack.spans[0].first && sp.second == picStack.spans[0].second;
         check (sameX, "STACK frames cover the same x range as the current wave");
 
-        std::printf ("INFO  osc_display compute: 2D (no frames) = %.3f ms\n", ms2d);
         check (dStack.hash() != d2d.hash(), "STACK display hash differs from 2D");
         std::printf ("INFO  osc_display STACK scene: numOps=%u, numPoints=%u\n", picStack.ops, picStack.points);
         check (! picStack.overflow && picStack.points < static_cast<uint32_t> (gpu::kMaxVertices) && picStack.ops < static_cast<uint32_t> (gpu::kMaxOps),
