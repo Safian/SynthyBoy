@@ -118,17 +118,17 @@ def catalog_sections(entry):
     sections = [{"images": [
         {"presentation": "sample", "file": v["file"], "alt": v["alt"],
          "caption": f"{v['label']} · {v['font']} = {v['size']} ({v['unit'].upper()}) · {v['colour']}"
-                    + (" · nagybetű" if v["case"] == "Upper Case" else "")}
+                    + (" · upper case" if v["case"] == "Upper Case" else "")}
         for v in label_variants(entry)]}]
     sizes = dial_sizes(entry)
     if sizes:
-        sections.append({"heading": "Felirat- és értékméret a tárcsa mellett (jelölve: javaslat)", "table": {
-            "head": ["Tárcsa (px)", "Token", "Felirat (TUI)", "Érték (TUI)", "Állapot"],
+        sections.append({"heading": "Label and value size beside the dial (marked: proposal)", "table": {
+            "head": ["Dial (px)", "Token", "Label (TUI)", "Value (TUI)", "State"],
             "rows": [[str(s["diameter"]), s["token"], str(s["caption"]), str(s["value"]),
-                      "JAVASLAT" if s["proposal"] else "ma használt"] for s in sizes]}})
+                      "PROPOSAL" if s["proposal"] else "in use today"] for s in sizes]}})
     examples = dial_examples(entry)
     if examples:
-        sections.append({"heading": f"{_style_size('height.medium')} px-es tárcsa: három elrendezés, engedélyezve és letiltva", "images": [
+        sections.append({"heading": f"{_style_size('height.medium')} px dial: three layouts, enabled and disabled", "images": [
             {"presentation": "sample", "file": e["file"], "alt": e["alt"], "caption": e["caption"]} for e in examples]})
     return sections
 

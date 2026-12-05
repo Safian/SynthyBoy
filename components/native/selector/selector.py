@@ -470,13 +470,13 @@ FILTER_CHAIN_STATES = (
     # id, Filter 1 on, Filter 2 on, picture, caption (shown in the HTML, never in the picture)
     ("f1-on-f2-off", True, False, "filter-selector-f1-on-f2-off.png", "F1 be, F2 ki"),
     ("both-on", True, True, "filter-selector-both-on.png", "F1 be, F2 be"),
-    ("both-off", False, False, "filter-selector-both-off.png", "Mindkét szűrő ki"),
+    ("both-off", False, False, "filter-selector-both-off.png", "Both filters off"),
     ("f1-off-f2-on", False, True, "filter-selector-f1-off-f2-on.png", "F1 ki, F2 be"),
 )
 
 FILTER_ROUTE_STATES = (
-    ("route-on", True, "Filter 1", "filter-selector-route-150x40.png", "Aktív útvonal (Filter 1)"),
-    ("route-off", False, "Filter 1", "filter-selector-route-150x40-off.png", "Kikapcsolt oszcillátor"),
+    ("route-on", True, "Filter 1", "filter-selector-route-150x40.png", "Active route (Filter 1)"),
+    ("route-off", False, "Filter 1", "filter-selector-route-150x40-off.png", "Oscillator off"),
 )
 
 

@@ -84,7 +84,7 @@ def catalog_sections(entry):
 
     sections = [{"images": [image(i) for i in alone]}] if alone else []
     if beside:
-        sections.append({"heading": "Tárcsa mellett (szöveg nélküli tárcsa)", "images": [image(i) for i in beside]})
+        sections.append({"heading": "Beside the dial (dial without text)", "images": [image(i) for i in beside]})
     return sections
 
 

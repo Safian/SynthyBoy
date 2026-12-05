@@ -5,7 +5,7 @@
   "title": "Selector",
   "sections": [
     {
-      "heading": "Állapotok: a gomb arca a láncot jelzi, a felső kétszegmenses lámpasáv a két szűrő be/ki állapotát (cián = be, halvány = ki)",
+      "heading": "States: the face of the button shows the chain, the upper two-segment light bar shows the on/off state of the two filters (cyan = on, dim = off)",
       "images": [
         {
           "presentation": "sample",
@@ -22,8 +22,8 @@
         {
           "presentation": "sample",
           "file": "filter-selector-both-off.png",
-          "alt": "Selector: Mindkét szűrő ki",
-          "caption": "Mindkét szűrő ki · 56 × 48 px"
+          "alt": "Selector: Both filters off",
+          "caption": "Both filters off · 56 × 48 px"
         },
         {
           "presentation": "sample",
@@ -34,19 +34,19 @@
       ]
     },
     {
-      "heading": "Útvonalválasztó fejléc-változat (150 × 40 px, nyíl nélkül, középre zárt értékkel)",
+      "heading": "Route selector header variant (150 × 40 px, no arrow, value centred)",
       "images": [
         {
           "presentation": "sample",
           "file": "filter-selector-route-150x40.png",
-          "alt": "Selector útvonal: Aktív útvonal (Filter 1)",
-          "caption": "Aktív útvonal (Filter 1) · 150 × 40 px"
+          "alt": "Selector route: Active route (Filter 1)",
+          "caption": "Active route (Filter 1) · 150 × 40 px"
         },
         {
           "presentation": "sample",
           "file": "filter-selector-route-150x40-off.png",
-          "alt": "Selector útvonal: Kikapcsolt oszcillátor",
-          "caption": "Kikapcsolt oszcillátor · 150 × 40 px"
+          "alt": "Selector route: Oscillator off",
+          "caption": "Oscillator off · 150 × 40 px"
         }
       ]
     }
@@ -61,8 +61,8 @@
         "value": "Env 1",
         "placement": "none",
         "align": "center",
-        "caption": "1 · Érték középen, felirat nélkül, 32 px magas (a régi Play-panel külső; a Header a 40 px-est használja: javaslat, az owner innen választ)",
-        "alt": "Legördülő: érték középen, felirat nélkül, 32 px"
+        "caption": "1 · Value centred, no label, 32 px high (the old Play-panel look; the Header uses the 40 px one)",
+        "alt": "Dropdown: value centred, no label, 32 px"
       },
       {
         "id": "center-none-40",
@@ -72,8 +72,8 @@
         "value": "Env 1",
         "placement": "none",
         "align": "center",
-        "caption": "1 · Érték középen, felirat nélkül, 40 px magas (a régi Play-panel külső; a Header a 40 px-est használja: javaslat, az owner innen választ)",
-        "alt": "Legördülő: érték középen, felirat nélkül, 40 px"
+        "caption": "1 · Value centred, no label, 40 px high (the old Play-panel look; the Header uses the 40 px one)",
+        "alt": "Dropdown: value centred, no label, 40 px"
       },
       {
         "id": "center-none-48",
@@ -83,8 +83,8 @@
         "value": "Env 1",
         "placement": "none",
         "align": "center",
-        "caption": "1 · Érték középen, felirat nélkül, 48 px magas (a régi Play-panel külső; a Header a 40 px-est használja: javaslat, az owner innen választ)",
-        "alt": "Legördülő: érték középen, felirat nélkül, 48 px"
+        "caption": "1 · Value centred, no label, 48 px high (the old Play-panel look; the Header uses the 40 px one)",
+        "alt": "Dropdown: value centred, no label, 48 px"
       },
       {
         "id": "center-none-40-long",
@@ -94,8 +94,8 @@
         "placement": "none",
         "align": "center",
         "height": "height.intermediate",
-        "caption": "1 · hosszú érték, 40 px: balra igazítva, a végén '…'-tal levágva; a szöveg a nyíltól legalább selector.dropdown.chevron_gap ({size:selector.dropdown.chevron_gap} px) távolságra ér véget",
-        "alt": "Legördülő: hosszú érték levágva"
+        "caption": "1 · long value, 40 px: left-aligned, cut with an ellipsis at the end; the text ends at least selector.dropdown.chevron_gap ({size:selector.dropdown.chevron_gap} px) before the arrow",
+        "alt": "Dropdown: long value cut"
       },
       {
         "id": "above-center",
@@ -105,8 +105,8 @@
         "label": "LFO MODE",
         "placement": "above",
         "align": "center",
-        "caption": "2 · Felirat a doboz fölött, a doboz bal szélével egy vonalban (Label tárcsa-felirat stílus); az érték a dobozban középen, 40 px magas",
-        "alt": "Legördülő: felirat felül balra, érték középen",
+        "caption": "2 · Label above the box, aligned with the left edge of the box (Label dial-label style); the value is centred in the box, 40 px high",
+        "alt": "Dropdown: label above on the left, value centred",
         "height": "height.intermediate"
       },
       {
@@ -117,8 +117,8 @@
         "label": "LFO MODE",
         "placement": "above",
         "align": "center",
-        "caption": "2 · felirat felül + hosszú érték: balra igazítva, '…'-tal levágva, a nyíltól legalább chevron_gap ({size:selector.dropdown.chevron_gap} px) távolságra",
-        "alt": "Legördülő: felirat felül, hosszú érték levágva",
+        "caption": "2 · label above + long value: left-aligned, cut with an ellipsis, at least chevron_gap ({size:selector.dropdown.chevron_gap} px) before the arrow",
+        "alt": "Dropdown: label above, long value cut",
         "height": "height.intermediate"
       }
     ]
