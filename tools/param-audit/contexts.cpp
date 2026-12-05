@@ -437,6 +437,15 @@ static std::vector<Context> contextsForBase (const ParamInfo& info)
         return out;
     }
 
+    // reverb.force_enable acts only where the FX budget of the low tier (auditTier) bypasses the reverb: three Choruses of the pool before it use the budget up (the setup of
+    // reverb_force_enable_exempts_the_reverb_from_the_low_tier_budget). It sits before the effect groups: the group branch below owns every other "reverb." key and returns.
+    if (k == "reverb.force_enable")
+    {
+        add ("budget-low-tier", { { "fxi01.type", 1.0f }, { "fxi01.on", 1.0f }, { "fxi01.order", 100.0f }, { "fxi02.type", 1.0f }, { "fxi02.on", 1.0f }, { "fxi02.order", 110.0f },
+                                  { "fxi03.type", 1.0f }, { "fxi03.on", 1.0f }, { "fxi03.order", 120.0f }, { "reverb.on", 1.0f }, { "reverb.mix", 100.0f }, { "reverb.decay", 3000.0f } }, "long");
+        return out;
+    }
+
     // ---- effects ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
     {
         static const char* const fxGroups[] = { "chorus", "compressor", "delay", "distortion", "eq", "flanger", "phaser", "reverb", "hyperdim", "utility", "bode", "convolve", "splitter_lh", "splitter_lmh", "splitter_ms" };
@@ -499,11 +508,6 @@ static std::vector<Context> contextsForBase (const ParamInfo& info)
                 add (G + "+loud", cat (on, { { "master.volume", 0.0f }, { "osc1.level", 100.0f } }), script);
                 return out;
             }
-    }
-    if (k == "reverb.force_enable") // acts only where the FX budget of the low tier bypasses the reverb (auditTier): the modules before the reverb in the chain use the budget up
-    {
-        add ("budget-low-tier", { { "chorus.on", 1.0f }, { "compressor.on", 1.0f }, { "delay.on", 1.0f }, { "distortion.on", 1.0f }, { "eq.on", 1.0f }, { "fxfilter.on", 1.0f }, { "flanger.on", 1.0f }, { "phaser.on", 1.0f }, { "reverb.on", 1.0f }, { "reverb.mix", 60.0f } }, "chord8");
-        return out;
     }
     if (starts (k, "fx.order."))
     {
@@ -786,6 +790,9 @@ std::vector<Context> contextsFor (const ParamInfo& info)
             add ("sample-synced", both (t, { { P + ".sample.keytrack", 0.0f }, { P + ".sample.scan_lock_tempo", 1.0f }, { P + ".sample.length_beats", 4.0f }, { P + ".sample.scan", 100.0f }, { P + ".sample.scan_to_bpm", 1.0f } }), "long");
             add ("sample-sliced", both (t, { { P + ".sample.slice_mode", 2.0f }, { P + ".sample.slice_play", 0.0f }, { P + ".sample.slice", 60.0f } }), "long");
             add ("sample-sliced-single", both (t, { { P + ".sample.slice_mode", 1.0f }, { P + ".sample.slice_play", 1.0f }, { P + ".sample.slice", 60.0f } }), "long");
+            // the key picks slice (key - slice_root) and sample.slice only shifts that index: with the default root 36 every audited key lands on the last slice, so the root must sit at the lowest played key (48 in the "long" script)
+            // and the slices must be the four manual ones (the number of onsets the detector finds depends on the pitch of the sample)
+            add ("sample-sliced-single-root", both (t, { { P + ".sample.slice_mode", 2.0f }, { P + ".sample.slice_play", 1.0f }, { P + ".sample.slice_root", 48.0f }, { P + ".sample.slice", 60.0f } }), "long");
             add ("sample-loop-exit", both (t, { { P + ".sample.loop_exit", 1.0f }, { P + ".sample.loop_relative", 1.0f }, { P + ".sample.start", 40.0f } }), "scale");
         }
         if (starts (sub, "spec."))
