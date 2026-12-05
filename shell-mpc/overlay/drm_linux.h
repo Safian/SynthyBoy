@@ -553,6 +553,35 @@ private:
     double discoveryMs_ = 0.0;
 };
 
+namespace detail {
+
+/** Closes every distinct non-zero GEM handle returned by GETFB2 on exit from scope. */
+struct GemHandles
+{
+    int fd = -1;
+    uint32_t h[4] = {};
+
+    ~GemHandles() noexcept
+    {
+        if (fd < 0)
+            return;
+        for (int i = 0; i < 4; ++i)
+        {
+            bool seen = h[i] == 0;
+            for (int j = 0; j < i; ++j)
+                seen = seen || h[j] == h[i];
+            if (seen)
+                continue;
+            drm_gem_close gc;
+            std::memset (&gc, 0, sizeof gc);
+            gc.handle = h[i];
+            ioctl (fd, DRM_IOCTL_GEM_CLOSE, &gc);
+        }
+    }
+};
+
+} // namespace detail
+
 class LinuxPlaneBackend final : public IPlaneBackend
 {
 public:
@@ -722,6 +751,63 @@ public:
 
     int displayFd() const noexcept override { return fd_; }
 
+    /** Copies the overlay plane's active scanout framebuffer through our own descriptor, accepting only plain linear ARGB8888 / XRGB8888 buffers on our CRTC. */
+    bool copyPlanePicture (std::vector<uint32_t>& px, int& w, int& h) override
+    {
+        if (fd_ < 0)
+            return false;
+        if (copyFd_ < 0)
+            copyFd_ = ::open (display_->info().device.c_str(), O_RDWR | O_CLOEXEC);
+        if (copyFd_ < 0)
+            return false;
+        drm_mode_get_plane gp;
+        std::memset (&gp, 0, sizeof gp);
+        gp.plane_id = display_->plane();
+        if (ioctl (copyFd_, DRM_IOCTL_MODE_GETPLANE, &gp) < 0 || gp.fb_id == 0 || gp.crtc_id != display_->info().crtc)
+            return false;
+        drm_mode_fb_cmd2 f;
+        std::memset (&f, 0, sizeof f);
+        f.fb_id = gp.fb_id;
+        if (ioctl (copyFd_, DRM_IOCTL_MODE_GETFB2, &f) < 0 || f.handles[0] == 0)
+            return false;
+        detail::GemHandles handles { copyFd_, { f.handles[0], f.handles[1], f.handles[2], f.handles[3] } };
+        const bool plain = (f.pixel_format == DRM_FORMAT_ARGB8888 || f.pixel_format == DRM_FORMAT_XRGB8888)
+                           && ((f.flags & DRM_MODE_FB_MODIFIERS) == 0 || f.modifier[0] == DRM_FORMAT_MOD_LINEAR)
+                           && frameLayoutReadable (f.width, f.height, f.pitches[0], f.offsets[0]);
+        if (! plain)
+            return false;
+        drm_prime_handle p;
+        std::memset (&p, 0, sizeof p);
+        p.handle = f.handles[0];
+        p.flags = DRM_CLOEXEC;
+        if (ioctl (copyFd_, DRM_IOCTL_PRIME_HANDLE_TO_FD, &p) < 0)
+            return false;
+        const size_t len = static_cast<size_t> (f.pitches[0]) * f.height + f.offsets[0];
+        void* m = mmap (nullptr, len, PROT_READ, MAP_SHARED, p.fd, 0);
+        if (m == MAP_FAILED)
+        {
+            ::close (p.fd);
+            return false;
+        }
+        dma_buf_sync s;
+        s.flags = DMA_BUF_SYNC_START | DMA_BUF_SYNC_READ;
+        ioctl (p.fd, DMA_BUF_IOCTL_SYNC, &s);
+        w = static_cast<int> (f.width);
+        h = static_cast<int> (f.height);
+        px.resize (static_cast<size_t> (f.width) * f.height);
+        const uint8_t* base = static_cast<const uint8_t*> (m) + f.offsets[0];
+        for (uint32_t y = 0; y < f.height; ++y)
+            std::memcpy (px.data() + static_cast<size_t> (y) * f.width, base + static_cast<size_t> (y) * f.pitches[0], static_cast<size_t> (f.width) * 4);
+        if (f.pixel_format == DRM_FORMAT_XRGB8888)
+            for (uint32_t& v : px)
+                v |= 0xff000000u;
+        s.flags = DMA_BUF_SYNC_END | DMA_BUF_SYNC_READ;
+        ioctl (p.fd, DMA_BUF_IOCTL_SYNC, &s);
+        munmap (m, len);
+        ::close (p.fd);
+        return true;
+    }
+
     void forceDisablePlane() noexcept override
     {
         if (fd_ < 0)
@@ -771,6 +857,11 @@ public:
                 ioctl (fd_, DRM_IOCTL_MODE_DESTROY_DUMB, &d);
             }
             b = Buf();
+        }
+        if (copyFd_ >= 0)
+        {
+            ::close (copyFd_);
+            copyFd_ = -1;
         }
     }
 
@@ -832,6 +923,7 @@ private:
     std::shared_ptr<LinuxDisplay> display_;
     StackingHolds stacking_;
     int fd_ = -1;   // the application's descriptor: borrowed, never closed here
+    int copyFd_ = -1;   // our own descriptor for reading back plane framebuffers safely
     bool planeSet_ = false, stackingDirty_ = false;
     Buf buf_[2];
     std::unique_ptr<Pacing> pace_;
@@ -1000,13 +1092,7 @@ class LinuxFrameSource final : public IFrameSource
 {
 public:
     explicit LinuxFrameSource (std::shared_ptr<LinuxDisplay> display) : display_ (std::move (display)) {}
-    ~LinuxFrameSource() override
-    {
-        for (Entry& e : cache_)
-            drop (e);
-        if (fd_ >= 0)
-            ::close (fd_);
-    }
+    ~LinuxFrameSource() override { release(); }
 
     bool begin (int& panelW, int& panelH) override
     {
@@ -1032,36 +1118,25 @@ public:
         f.fb_id = c.fb_id;
         if (ioctl (fd_, DRM_IOCTL_MODE_GETFB2, &f) < 0 || f.handles[0] == 0)
             return false;
+        detail::GemHandles handles { fd_, { f.handles[0], f.handles[1], f.handles[2], f.handles[3] } };
+        if (f.pixel_format != DRM_FORMAT_XRGB8888 && f.pixel_format != DRM_FORMAT_ARGB8888)
+            return false;
+        if (! frameLayoutReadable (f.width, f.height, f.pitches[0], f.offsets[0]))   // a layout we cannot trust: never mapped, never read
+            return false;
+        const bool linear = (f.flags & DRM_MODE_FB_MODIFIERS) == 0 || f.modifier[0] == DRM_FORMAT_MOD_LINEAR;
         drm_prime_handle p;
         std::memset (&p, 0, sizeof p);
         p.handle = f.handles[0];
-        p.flags = DRM_CLOEXEC;
-        const int rc = ioctl (fd_, DRM_IOCTL_PRIME_HANDLE_TO_FD, &p);
-        for (int i = 0; i < 4; ++i)   // every distinct handle GETFB2 made in this descriptor is ours to close
+        p.flags = linear ? (DRM_CLOEXEC | DRM_RDWR) : DRM_CLOEXEC;
+        int rc = ioctl (fd_, DRM_IOCTL_PRIME_HANDLE_TO_FD, &p);
+        if (rc < 0 && linear)
         {
-            bool seen = f.handles[i] == 0;
-            for (int j = 0; j < i; ++j)
-                seen = seen || f.handles[j] == f.handles[i];
-            if (seen)
-                continue;
-            drm_gem_close gc;
-            std::memset (&gc, 0, sizeof gc);
-            gc.handle = f.handles[i];
-            ioctl (fd_, DRM_IOCTL_GEM_CLOSE, &gc);
+            p.flags = DRM_CLOEXEC;   // read-only export still supports marker detection
+            rc = ioctl (fd_, DRM_IOCTL_PRIME_HANDLE_TO_FD, &p);
         }
         if (rc < 0)
             return false;
-        if (f.pixel_format != DRM_FORMAT_XRGB8888 && f.pixel_format != DRM_FORMAT_ARGB8888)
-        {
-            ::close (p.fd);
-            return false;
-        }
         struct stat st;
-        if (! frameLayoutReadable (f.width, f.height, f.pitches[0], f.offsets[0]))   // a layout we cannot trust: never mapped, never read
-        {
-            ::close (p.fd);
-            return false;
-        }
         if (fstat (p.fd, &st) < 0)
         {
             ::close (p.fd);
@@ -1081,13 +1156,44 @@ public:
                 else if (e.used < slot->used) slot = &e;
             drop (*slot);
             slot->len = static_cast<size_t> (f.pitches[0]) * f.height + f.offsets[0];
-            void* m = mmap (nullptr, slot->len, PROT_READ, MAP_SHARED, p.fd, 0);
+            // Map through our display descriptor first so an earlier read-only dma-buf export cannot revoke write access; fall back to prime fd rw, then ro.
+            bool rw = false;
+            void* m = MAP_FAILED;
+            if (linear)
+            {
+                drm_mode_map_dumb md;
+                std::memset (&md, 0, sizeof md);
+                md.handle = f.handles[0];
+                dumbErr_ = -2;   // (-2: the display refused to give the map offset)
+                if (ioctl (fd_, DRM_IOCTL_MODE_MAP_DUMB, &md) == 0)
+                {
+                    m = mmap64 (nullptr, slot->len, PROT_READ | PROT_WRITE, MAP_SHARED, fd_, static_cast<off64_t> (md.offset));
+                    if (m == MAP_FAILED)
+                        dumbErr_ = errno;
+                    else
+                    {
+                        dumbErr_ = 0;
+                        rw = true;
+                    }
+                }
+                if (m == MAP_FAILED && (p.flags & DRM_RDWR) != 0)
+                {
+                    m = mmap (nullptr, slot->len, PROT_READ | PROT_WRITE, MAP_SHARED, p.fd, 0);
+                    rw = m != MAP_FAILED;
+                }
+            }
+            if (m == MAP_FAILED)
+            {
+                rw = false;
+                m = mmap (nullptr, slot->len, PROT_READ, MAP_SHARED, p.fd, 0);
+            }
             if (m == MAP_FAILED)
             {
                 ::close (p.fd);
                 return false;
             }
-            slot->map = static_cast<const uint8_t*> (m);
+            slot->map = static_cast<uint8_t*> (m);
+            slot->rw = rw && linear;
             slot->dfd = p.fd;
             slot->ino = st.st_ino;
             slot->dev = st.st_dev;
@@ -1100,7 +1206,7 @@ public:
         hit->used = ++clock_;
         cur_ = hit;
         dma_buf_sync s;
-        s.flags = DMA_BUF_SYNC_START | DMA_BUF_SYNC_READ;
+        s.flags = DMA_BUF_SYNC_START | (cur_->rw ? DMA_BUF_SYNC_RW : DMA_BUF_SYNC_READ);
         ioctl (cur_->dfd, DMA_BUF_IOCTL_SYNC, &s);
         panelW = static_cast<int> (cur_->width);
         panelH = static_cast<int> (cur_->height);
@@ -1109,6 +1215,7 @@ public:
 
     void release() noexcept override
     {
+        endWritable();
         cur_ = nullptr;
         for (Entry& e : cache_)
             drop (e);
@@ -1129,12 +1236,63 @@ public:
 
     std::string fatalError() const override { return fatal_; }
 
+    uint64_t bufferId() const noexcept override { return cur_ ? static_cast<uint64_t> (cur_->ino) : 0; }
+
+    int writableFrames (WritableFrame* out, int max) noexcept override
+    {
+        int n = 0;
+        for (int pass = 0; pass < 2 && cur_ != nullptr; ++pass)
+            for (Entry& e : cache_)
+            {
+                if ((pass == 0) != (&e == cur_) || ! e.map || ! e.rw || n >= max)
+                    continue;
+                if (&e != cur_ && ! e.rwSynced)
+                {
+                    dma_buf_sync s;
+                    s.flags = DMA_BUF_SYNC_START | DMA_BUF_SYNC_RW;
+                    ioctl (e.dfd, DMA_BUF_IOCTL_SYNC, &s);
+                    e.rwSynced = true;
+                }
+                out[n].id = static_cast<uint64_t> (e.ino);
+                out[n].pixels = reinterpret_cast<uint32_t*> (e.map + e.offset);
+                out[n].strideBytes = static_cast<size_t> (e.pitch);
+                out[n].w = static_cast<int> (e.width);
+                out[n].h = static_cast<int> (e.height);
+                ++n;
+            }
+        return n;
+    }
+
+    void endWritable() noexcept override
+    {
+        for (Entry& e : cache_)
+        {
+            if (! e.rwSynced)
+                continue;
+            dma_buf_sync s;
+            s.flags = DMA_BUF_SYNC_END | DMA_BUF_SYNC_RW;
+            ioctl (e.dfd, DMA_BUF_IOCTL_SYNC, &s);
+            e.rwSynced = false;
+        }
+    }
+
+    void describe (std::string& out) const override
+    {
+        int mapped = 0, writable = 0;
+        for (const Entry& e : cache_)
+        {
+            mapped += e.map != nullptr;
+            writable += e.map != nullptr && e.rw;
+        }
+        out += "host_buffers_mapped: " + std::to_string (mapped) + "\nhost_buffers_writable: " + std::to_string (writable) + "\nhost_buffer_map_errno: " + std::to_string (dumbErr_) + "\n";
+    }
+
     void end() noexcept override
     {
         if (! cur_)
             return;
         dma_buf_sync s;
-        s.flags = DMA_BUF_SYNC_END | DMA_BUF_SYNC_READ;
+        s.flags = DMA_BUF_SYNC_END | (cur_->rw ? DMA_BUF_SYNC_RW : DMA_BUF_SYNC_READ);
         ioctl (cur_->dfd, DMA_BUF_IOCTL_SYNC, &s);
         cur_ = nullptr;
     }
@@ -1142,7 +1300,9 @@ public:
 private:
     struct Entry
     {
-        const uint8_t* map = nullptr;
+        uint8_t* map = nullptr;
+        bool rw = false;
+        bool rwSynced = false;
         size_t len = 0;
         int dfd = -1;
         ino_t ino = 0;
@@ -1154,7 +1314,7 @@ private:
     static void drop (Entry& e) noexcept
     {
         if (e.map)
-            munmap (const_cast<uint8_t*> (e.map), e.len);
+            munmap (e.map, e.len);
         if (e.dfd >= 0)
             ::close (e.dfd);
         e = Entry();
@@ -1166,6 +1326,7 @@ private:
     Entry cache_[4];
     Entry* cur_ = nullptr;
     unsigned long clock_ = 0;
+    int dumbErr_ = -1;   // errno of the last writable map through the display descriptor (0: mapped, -1: never tried, -2: MAP_DUMB ioctl failed)
 };
 
 }} // namespace synthyboy_mpc::overlay

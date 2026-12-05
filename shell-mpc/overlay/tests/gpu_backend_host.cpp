@@ -33,6 +33,7 @@ public:
     int pageOks = 0, pageOkView = -1;
     uint32_t pageOkEpoch = 0;
     void guard (uint32_t epoch) { outbox.push_back (gpu::makeMsg (gpu::kMsgGuard, epoch)); }   // the shim turned the plane off, the helper reports it
+    void ackScene (uint32_t seq) { if (running) present (seq); }
     gpu::HelloParams lastHello;
     int starts = 0, kills = 0, quits = 0, closes = 0, scenes = 0, frames = 0;
     int stackingTakesAtStart = -1;   // how often the plugin had taken the stacking of the plane when the helper was started (it must be before the helper's first SETPLANE)
@@ -991,6 +992,64 @@ int main()
         check (gpu::classifyWait (1234, -1, EINTR) == ChildWait::Running, "an interrupted call tells nothing: not gone");
         check (gpu::classifyWait (1234, 99, 0) == ChildWait::Running, "another child's pid is no news about this one");
         check (gpu::mayKill (ChildWait::Running) && ! gpu::mayKill (ChildWait::Exited) && ! gpu::mayKill (ChildWait::NotOurs), "SIGKILL only for a child that is known to be running");
+    }
+    // ---- scenePresented / latestPresented gate strictly on matching kMsgFrame ack, guard state, and show session floor ----
+    {
+        double now = 0.0;
+        FakePlane plane;
+        FakeHelper helper (plane, &now);
+        gpu::GpuHelperBackend be (helper, plane);
+        be.request (now);
+        now = 60.0;
+        helper.step();
+        be.poll (now);
+        check (be.active() && ! be.latestPresented(), "before show/submit nothing is presented");
+
+        const Rect ui { 0, 128, 1280, 610 };
+        const Rect panel { 62, 0, 610, 1280 };
+        helper.mode = FakeHelper::NoAck;   // delay kMsgFrame deliberately
+        be.show (ui, panel, 270, 0, "osca", now);
+        gpu::SceneData scene {};
+        scene.numOps = 1;
+        be.submit (scene, now);
+        const uint32_t seq1 = be.submittedSeq();
+        helper.step();
+        be.poll (now);
+        check (seq1 != 0 && ! be.scenePresented (seq1) && ! be.latestPresented(), "delayed ack keeps scenePresented and latestPresented false");
+
+        // Now deliver kMsgFrame for seq1
+        helper.ackScene (seq1);
+        be.poll (now + 10.0);
+        check (be.scenePresented (seq1) && be.latestPresented(), "kMsgFrame matching seq1 satisfies scenePresented and latestPresented");
+
+        // Submit seq2 with delayed ack: seq1 remains presented, seq2 & latestPresented remain false
+        be.submit (scene, now + 20.0);
+        const uint32_t seq2 = be.submittedSeq();
+        helper.step();
+        be.poll (now + 20.0);
+        check (seq2 != seq1 && be.scenePresented (seq1) && ! be.scenePresented (seq2) && ! be.latestPresented(),
+               "unacked seq2 clears latestPresented while preserving already-presented seq1");
+
+        // Guard report revokes presentation confirmation immediately
+        helper.guard (1);
+        be.poll (now + 30.0);
+        check (be.guardPending() && ! be.scenePresented (seq1) && ! be.latestPresented(), "kMsgGuard clears presentation confirmation");
+        be.confirmPage (0, now + 35.0);
+        helper.ackScene (seq2);
+        be.poll (now + 40.0);
+        check (be.scenePresented (seq2) && be.latestPresented(), "post-guard ack restores presentation confirmation");
+
+        // hide() then show() enforces new showFloorSeq_ so earlier seq1/seq2 are not accepted for the new session
+        helper.mode = FakeHelper::Healthy;
+        be.hide (now + 50.0);
+        helper.step();
+        be.poll (now + 50.0);
+        check (be.planeFree() && ! be.scenePresented (seq2) && ! be.latestPresented(), "hide() clears presentation flags");
+
+        helper.mode = FakeHelper::NoAck;
+        be.show (ui, panel, 270, 0, "osca", now + 60.0);
+        check (! be.scenePresented (seq2), "stale earlier seq cannot satisfy new show session");
+        be.shutdown();
     }
     std::printf ("%s: %d failed\n", g_fails ? "FAIL" : "PASS", g_fails);
     return g_fails ? 1 : 0;

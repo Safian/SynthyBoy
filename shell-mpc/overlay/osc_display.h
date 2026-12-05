@@ -59,8 +59,16 @@ public:
     }
 
     /** Reads the instance for the selector value `sel` (1 Sub .. 5 Noise). `targets`: the readout values of targets () (null: none yet); `live`: the engine's live values (null: none yet). true: the picture changed. */
-    bool update (const IInstanceView& inst, int sel, const float* targets, const synthyboy::LiveValues* live, double nowMs, ViewCounters& counters)
+    bool update (const IInstanceView& inst, int sel, const float* targets, const synthyboy::LiveValues* live, double nowMs, ViewCounters& counters, bool holdAnimation = false)
     {
+        if (holdAnimation && lastUpdateMs_ > -1.0e8)
+        {
+            const double dt = std::max (0.0, nowMs - lastUpdateMs_);
+            if (animating_)
+                animStartMs_ += dt;
+            if (dataMs_ > -1.0e8)
+                dataMs_ += dt;
+        }
         bool changed = false;
         sel = std::clamp (sel, 1, playosc::kInstances);
         const auto snapshot = inst.oscContent();
@@ -260,6 +268,16 @@ public:
     int view() const noexcept { return view_; }
     /** A view switch is running (the weights are between the old view's and the new view's). */
     bool animating() const noexcept { return animating_; }
+    /** True while an animation or recent parameter change keeps the display in motion. */
+    bool isHot() const noexcept { return hot_; }
+    /** True while active voice heads, sub phases, or granular grains are animating inside the display. */
+    bool hasLivePlay() const noexcept
+    {
+        for (int v = 0; v < ui::display::Data::kMaxHeads; ++v)
+            if (live_.heads[v] >= 0.0f || live_.phases[v] >= 0.0f)
+                return true;
+        return live_.numGrains > 0;
+    }
     /** The weight of the STACK view as the picture is drawn with it now (0 .. 1; 0 = 2D). */
     float stackWeight() const noexcept { return wStack_; }
     /** The frames that are computed now (0 = none). */

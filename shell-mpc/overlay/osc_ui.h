@@ -2748,6 +2748,7 @@ private:
             missingText_ = name.empty() ? std::string ("content missing") : "content missing: " + name;
     }
 public:
+    bool isNativeRootLoadShown() const noexcept { return loadShown_ || nativeRootLoad(); }
 private:
     std::string missingText_;
 
