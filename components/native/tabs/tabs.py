@@ -189,16 +189,17 @@ def osc_gates():
 
 
 WAVE_VIEW_DISPLAY = (352, 66, 680, 326)   # the display of the Osc root page (shell-mpc/overlay/osc_model.h abcpage::kDisplay)
+WAVE_VIEW_INSET = 12   # the distance of the slot from the display frame (abcpage::kWaveViewInset)
 
 
 def wave_view_slot():
-    """The 56 px slot of the wave view radio group (`osc.wave_view`: oscmodel::abcpage::waveViewSlot, the bottom right corner of the display): (x, y, w, h)."""
+    """The 56 px slot of the wave view radio group (`osc.wave_view`: oscmodel::abcpage::waveViewSlot, inside the bottom right corner of the display, WAVE_VIEW_INSET px from its frame): (x, y, w, h)."""
     from components.style import size
     row = size("button.skin_radio_rows")["oscWaveViewButtons"]
     width = len(row["texts"]) * row["size"][0] + (len(row["texts"]) - 1) * size("button.skin_radio_row")["gap"]
     x, y, w, h = WAVE_VIEW_DISPLAY
     height = row["hit_twin"]["height"]
-    return (x + w - width, y + h - height, width, height)
+    return (x + w - WAVE_VIEW_INSET - width, y + h - WAVE_VIEW_INSET - height, width, height)
 
 
 def _wave_view_radio(view):

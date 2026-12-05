@@ -406,6 +406,17 @@ if(NOT CMAKE_CROSSCOMPILING)
     target_compile_definitions(program_change_refresh_host PRIVATE SYNTHYBOY_REPO_ROOT="${CMAKE_SOURCE_DIR}")
     add_test(NAME program_change_refresh_host COMMAND program_change_refresh_host)
 
+    # The Osc A..D header name follows the table on every path (Q-Link, touch list, host automation, type, preset): the plugin asks the host to re-read the display text and writes the osc_source_label_* status lines.
+    add_executable(osc_source_label_host tests/osc_source_label_host.cpp)
+    target_include_directories(osc_source_label_host PRIVATE
+        "${MPC_SDK_DIR}/framework"
+        "${CMAKE_CURRENT_SOURCE_DIR}")
+    target_link_libraries(osc_source_label_host PRIVATE synthyboy_core Threads::Threads ${CMAKE_DL_LIBS})
+    target_compile_features(osc_source_label_host PRIVATE cxx_std_17)
+    target_compile_options(osc_source_label_host PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_definitions(osc_source_label_host PRIVATE SYNTHYBOY_REPO_ROOT="${CMAKE_SOURCE_DIR}")
+    add_test(NAME osc_source_label_host COMMAND osc_source_label_host)
+
     # programs_host (factory presets as VST programs): the plugin inside staged plugin folders (stage_programs_packages.cmake), built by the default target like the other *_host tests.
     # a program change makes no audioMasterUpdateDisplay.
     add_executable(programs_host tests/programs_host.cpp)

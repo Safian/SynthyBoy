@@ -13,6 +13,7 @@ sys.path.insert(0, str(ROOT))
 
 from components.native.host_params import host_params
 from components.native.tabs import tabs
+from components.style import size
 
 MODEL = (ROOT / "shell-mpc/overlay/osc_model.h").read_text(encoding="utf-8")
 
@@ -40,10 +41,12 @@ def _tabs(node):
 
 class OscWaveViewTests(unittest.TestCase):
     def test_slot_equals_the_cpp_slot(self):
-        face_w, gap, slot_h, views = (constant(n) for n in ("kWaveViewFaceW", "kWaveViewGap", "kWaveViewSlotH", "kWaveViews"))
+        face_w, gap, slot_h, views, inset = (constant(n) for n in ("kWaveViewFaceW", "kWaveViewGap", "kWaveViewSlotH", "kWaveViews", "kWaveViewInset"))
         x, y, w, h = tabs.WAVE_VIEW_DISPLAY
         width = views * face_w + (views - 1) * gap
-        self.assertEqual(tabs.wave_view_slot(), (x + w - width, y + h - slot_h, width, slot_h))
+        self.assertEqual(tabs.wave_view_slot(), (x + w - inset - width, y + h - inset - slot_h, width, slot_h))
+        self.assertEqual(constant("kWaveViewFaceH"), size("button.skin_radio_rows")["oscWaveViewButtons"]["size"][1])
+        self.assertGreater(inset, 0)
         self.assertGreaterEqual(slot_h, 56)
         self.assertEqual(re.search(r"kDisplay\s*\{\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+)\s*\}", MODEL).groups(), tuple(str(v) for v in tabs.WAVE_VIEW_DISPLAY))
 

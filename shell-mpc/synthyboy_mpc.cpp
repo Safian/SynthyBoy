@@ -866,6 +866,10 @@ struct PluginInstance
                            inst.listUp.load (std::memory_order_acquire) ? "open" : "closed",
                            inst.listOpenedMs.load (std::memory_order_acquire), inst.listClosedMs.load (std::memory_order_acquire));
             out += line;
+            const auto label = std::atomic_load (&inst.nativeOscSourceLabel);
+            inst.oscSourceLabelNotice.describe (out, "osc_source_label", label ? label->c_str() : "");
+            const auto playName = std::atomic_load (&inst.nativePlayOscSourceName);
+            inst.playOscLabel.describe (out, "play_osc_source_label", playName ? playName->c_str() : "");
         }
         bool nativeScreenListOpen() const noexcept override
         {
@@ -938,7 +942,7 @@ struct PluginInstance
             {
                 std::atomic_store (&inst.nativePlayOscSourceName, sourceName[0] != '\0'
                                    ? std::make_shared<const std::string> (sourceName) : std::shared_ptr<const std::string> {});
-                inst.nativePlayOscLabelChanged = true;
+                inst.playOscLabel.note();
             }
         }
         void suspendNativePlayOsc() noexcept override
@@ -1898,7 +1902,33 @@ struct PluginInstance
     static_assert (nativeui::kPlayOscHandles == nativeui::playoscui::kHandles);
     nativeui::playoscui::Bank nativePlayOsc;
     std::shared_ptr<const std::string> nativePlayOscSourceName;
-    std::atomic<bool> nativePlayOscLabelChanged { false };
+    /** A display text the host reads for a handle whose value never changes (the source name of an action cell): the host re-reads such a text only when told the names changed (audioMasterUpdateDisplay).
+        The overlay thread notes every new text here, the display thread asks for that refresh (pollLabelNotice). The counters are the status file lines <name>_changes, _refreshes and _discarded (the
+        program epoch discards a request: the host's own re-read covers it). */
+    struct LabelNotice
+    {
+        std::atomic<bool> changed { false };
+        std::atomic<unsigned long> changes { 0 }, refreshes { 0 }, discarded { 0 };
+        void note() noexcept
+        {
+            changes.fetch_add (1, std::memory_order_relaxed);
+            changed.store (true, std::memory_order_release);
+        }
+        void describe (std::string& out, const char* name, const char* text) const
+        {
+            char line[512];
+            std::snprintf (line, sizeof line, "%s: %s\n%s_changes: %lu\n%s_refreshes: %lu\n%s_discarded: %lu\n", name, text, name, changes.load (std::memory_order_relaxed), name,
+                           refreshes.load (std::memory_order_relaxed), name, discarded.load (std::memory_order_relaxed));
+            out += line;
+        }
+    };
+    LabelNotice playOscLabel, oscSourceLabelNotice;
+    void pollLabelNotice (LabelNotice& notice)
+    {
+        if (! notice.changed.exchange (false, std::memory_order_acq_rel))
+            return;
+        (requestNativeControlNames() ? notice.refreshes : notice.discarded).fetch_add (1, std::memory_order_relaxed);
+    }
     nativeui::FilterCellBank nativeFilter;
     nativeui::NativeCellBank<2> nativePzActions;
     std::atomic<uint64_t> nativePzToolbarPreset {};
@@ -1913,7 +1943,6 @@ struct PluginInstance
     std::atomic<int> nativeOscWarpMask { 0 };
     std::shared_ptr<const std::string> nativeOscSourceLabel;
     std::array<bool, nativeui::osc::kSettingsAll> nativeOscSettingAcks {};   // display thread only
-    std::atomic<bool> nativeOscSourceLabelChanged { false };
 
     void publishOscAbcState (int warpMask, const char* label)
     {
@@ -1923,7 +1952,7 @@ struct PluginInstance
         if ((! old && safeLabel[0] == '\0') || (old && *old == safeLabel))
             return;
         std::atomic_store (&nativeOscSourceLabel, std::make_shared<const std::string> (safeLabel));
-        nativeOscSourceLabelChanged.store (true, std::memory_order_release);
+        oscSourceLabelNotice.note();   // a new header name (a Q-Link turn, the touch list, a preset, automation: every path ends in the page publishing it)
     }
     std::atomic<int> nativeMasterView { 0 };
     std::atomic<int> nativeMasterSkinPanel { nativeui::master::Main };
@@ -2815,7 +2844,7 @@ struct PluginInstance
         }, [&] (int handle, float value, bool force) {
             reportNativeValue (e, base + handle, value, force);
         }, preparedOscDue.exchange (false, std::memory_order_acq_rel));
-        (void) nativePlayOscLabelChanged.exchange (false);
+        pollLabelNotice (playOscLabel);
     }
 
     void nativePlayEnvLfoPoll (AEffect* e)
@@ -2997,7 +3026,7 @@ struct PluginInstance
         const float view = nativeUiValue (nativeui::kOscSettingsView);
         if (view == 0.0f && nativeUiReported[nativeui::kOscSettingsView] == 0.0f)
             return;
-        (void) nativeOscSourceLabelChanged.exchange (false, std::memory_order_acq_rel);
+        pollLabelNotice (oscSourceLabelNotice);
         for (int field = 0; field < nativeui::osc::kSettingsAll; ++field)
         {
             const auto snapshot = nativeOscSettings.at (field);
@@ -3477,12 +3506,13 @@ struct PluginInstance
 
     // Allow one primary-frame update before asking the MPC to rebuild parameter menus,
     // and coalesce rapid page/control bursts onto the trailing-edge settle window.
-    void requestNativeControlNames()
+    bool requestNativeControlNames()
     {
         if (! requestProxyNames (kReasonNativeControl))
-            return;
+            return false;
         nativeNamesAwaitingPaint = true;
         pageSwitchNamesPending = true;
+        return true;
     }
 
     /** False = discarded: the load of an effSetProgram raised it (program epoch), and the host reads the same after it by itself. */
