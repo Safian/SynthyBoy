@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # Usage: scripts/test-sanitizers.sh [asan|tsan|all] [--regex RE] [--build-dir DIR] [--jobs N] [--dry-run] [--help]
+# Copyright (C) 2026 Safian Szabolcs
+# SPDX-License-Identifier: AGPL-3.0-or-later
 #
 # Builds the core tests under a sanitizer and runs the ones that only mean something there (docs/dsp-knowledge/testing.md, "Sanitizers").
 #   asan   AddressSanitizer + UndefinedBehaviorSanitizer (build dir build-asan): default tests  threads | fuzz_smoke | own_fx_worker_race

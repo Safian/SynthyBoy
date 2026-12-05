@@ -1,3 +1,5 @@
+# Copyright (C) 2026 Safian Szabolcs
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """The native skin for build and archive tests that use synthetic binaries: a copy of the committed skin/ (the package validator accepts nothing less)."""
 import shutil
 from pathlib import Path

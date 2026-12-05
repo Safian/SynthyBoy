@@ -1,4 +1,6 @@
 # Runs synthyboy_filter_response with ARGS and expects the exit code EXPECT; for exit code 3 nothing may be printed to stdout (no half curve).
+# Copyright (C) 2026 Safian Szabolcs
+# SPDX-License-Identifier: AGPL-3.0-or-later
 separate_arguments(argList UNIX_COMMAND "${ARGS}")
 execute_process(COMMAND "${TOOL}" "${PRESET}" ${argList} RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
 if(NOT rc EQUAL ${EXPECT})

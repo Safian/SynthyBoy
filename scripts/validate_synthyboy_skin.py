@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 Safian Szabolcs
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Check the native skin that the MPC looks up for the SynthyBoy instrument."""
 import argparse
 import json

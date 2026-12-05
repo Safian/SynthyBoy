@@ -1,5 +1,7 @@
 #!/bin/sh
 # Acceptance for shell-mpc (native build + SDK host simulator). Needs MPC_SDK.
+# Copyright (C) 2026 Safian Szabolcs
+# SPDX-License-Identifier: AGPL-3.0-or-later
 #
 # The checks are the ones that were a single sequential script; they are now JOBS (shell functions below, every original line kept) that run side by side:
 #   - the main tree and the five trees that depend only on the sources (tsan, asan core, live tsan, live asan, nolog) are configured and built concurrently, at most 2 at

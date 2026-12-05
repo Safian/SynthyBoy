@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 Safian Szabolcs
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Offline factory preset velocity-spread and level probe.
 
 Runs synthyboy_level_probe across host profiles and hold durations and reports

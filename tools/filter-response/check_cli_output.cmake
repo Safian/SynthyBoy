@@ -1,4 +1,6 @@
 # Runs synthyboy_filter_response and checks every line of its output: the comment line, then exactly POINTS lines "frequency,gain" with finite numbers,
+# Copyright (C) 2026 Safian Szabolcs
+# SPDX-License-Identifier: AGPL-3.0-or-later
 # the first frequency 20 Hz, the last 20000 Hz, frequencies rising. Usage: cmake -DTOOL=... -DPRESET=... -DPOINTS=64 -P check_cli_output.cmake
 execute_process(COMMAND "${TOOL}" "${PRESET}" --points ${POINTS} RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
 if(NOT rc EQUAL 0)

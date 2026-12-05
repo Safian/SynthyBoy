@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 Safian Szabolcs
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Generate static host-plane curve frames, titles, and axis labels for.
 
 Renders crisp dark-canvas frames into skin/ and inserts passive Image entries

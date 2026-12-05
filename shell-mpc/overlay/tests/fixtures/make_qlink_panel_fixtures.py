@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 Safian Szabolcs
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Cuts the fixtures of page_detector_host.cpp out of upright 1280 x 800 screenshots of the Key 61's primary plane (mpc-tools/shot.sh): the left strip (x 0..63, y 100..163: the markers and the
 instance picture of the Play tab) and the right strip (x 1000..1279, all rows: the host's Q-Link panel when it is drawn). usage: make_qlink_panel_fixtures.py OUT name=file.png ..."""
 import struct, sys

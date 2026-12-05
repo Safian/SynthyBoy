@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 Safian Szabolcs
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Runs ONE test file of scripts/tests as one ctest entry (scripts/tests/CMakeLists.txt) and the same from a shell:
 
     python3 scripts/tests/run_py_test.py test_docs_mpc.py

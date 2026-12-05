@@ -1,4 +1,6 @@
 # Shared shell helpers for staging Content/{colors,sizes}.json where pluginFolderFor / contentDirFor look for them.
+# Copyright (C) 2026 Safian Szabolcs
+# SPDX-License-Identifier: AGPL-3.0-or-later
 # POSIX sh compatible (sourced by both #!/bin/sh and #!/usr/bin/env bash scripts under set -u).
 
 stage_mpc_theme_content() {

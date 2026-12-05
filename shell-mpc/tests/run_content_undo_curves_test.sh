@@ -1,5 +1,7 @@
 #!/bin/sh
 # Builds and runs the acceptance test of content_undo_curves.h (no CMake needed, nothing of the core is linked). Exit 0 = all checks pass.
+# Copyright (C) 2026 Safian Szabolcs
+# SPDX-License-Identifier: AGPL-3.0-or-later
 set -e
 cd "$(dirname "$0")/.."
 [ -f content_undo_curves.h ] || { echo "FAIL: shell-mpc/content_undo_curves.h does not exist"; exit 1; }

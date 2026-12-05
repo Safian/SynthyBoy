@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 Safian Szabolcs
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Rewrite every skin/*.json (TUI.json, the skin/defs_<family>.json definition files, Q-Links.json) with one JSON element per line (lossless: only whitespace changes, duplicate keys and key order are kept).
 
 Why: with one element per line git merges edits of different screens (tabs) without conflicts. Run it after every hand edit of the skin:

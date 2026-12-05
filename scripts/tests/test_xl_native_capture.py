@@ -1,3 +1,5 @@
+# Copyright (C) 2026 Safian Szabolcs
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Portable CLI fixtures for the standalone XL capture replay checker."""
 import copy
 import json

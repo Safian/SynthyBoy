@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 Safian Szabolcs
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Generate the skin definitions and images of the registered components into skin/ (registry: components/native/skin-sync.json).
 
     python3 scripts/sync-skin-from-components.py            # write: replace the registered definition keys, refresh the images

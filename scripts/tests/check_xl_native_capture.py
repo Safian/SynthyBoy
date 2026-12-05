@@ -1,3 +1,5 @@
+# Copyright (C) 2026 Safian Szabolcs
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Check recorded MPC XL native controls, without contacting a device.
 
 Run: python3 scripts/tests/check_xl_native_capture.py [--extended] CAPTURE [PAGE ...]

@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 Safian Szabolcs
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Measure SynthyBoy screen-switch latency on the device itself: tabs AND the sub-tabs inside a tab.
 
 The whole timed loop runs in ONE busybox shell on the device (no SSH round trip in the timing: over Wi-Fi the RTT is ~150 ms and

@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 Safian Szabolcs
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Export a clean, single-commit virgin public repository snapshot.
 
 Copies tracked files from HEAD into a target directory (or checks with --dry-run),
