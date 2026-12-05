@@ -335,7 +335,15 @@
     "key": "masterNative_selector_150x80",
     "value": {
      "version": 2,
-     "actions": [],
+     "actions": [
+      {
+       "version": 1,
+       "onAction": "Enter Pressed",
+       "handler": "Toggle Switch",
+       "handleName": "ListOpen",
+       "additionalData": ""
+      }
+     ],
      "backgroundData": {
       "version": 1,
       "focussed": {
@@ -1350,7 +1358,15 @@
     "key": "masterNative_selector_268x80",
     "value": {
      "version": 2,
-     "actions": [],
+     "actions": [
+      {
+       "version": 1,
+       "onAction": "Enter Pressed",
+       "handler": "Toggle Switch",
+       "handleName": "ListOpen",
+       "additionalData": ""
+      }
+     ],
      "backgroundData": {
       "version": 1,
       "focussed": {
@@ -1503,7 +1519,15 @@
     "key": "masterNative_selector_272x80",
     "value": {
      "version": 2,
-     "actions": [],
+     "actions": [
+      {
+       "version": 1,
+       "onAction": "Enter Pressed",
+       "handler": "Toggle Switch",
+       "handleName": "ListOpen",
+       "additionalData": ""
+      }
+     ],
      "backgroundData": {
       "version": 1,
       "focussed": {

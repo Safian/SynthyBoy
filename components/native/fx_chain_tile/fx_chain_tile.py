@@ -362,7 +362,7 @@ def build_add_tile_definition():
     rect = (0, 0, aw, ah)
     list_open = _button("list open", rect, TRANSPARENT_HIT, count=2)
     list_open["componentData"]["data"]["handleName"] = "ListOpen"
-    return {"version": 2, "actions": list_open_actions(), "backgroundData": _background(), "ignoreMousePresses": False, "disableCoarseDataWheel": False,
+    return {"version": 2, "actions": list_open_actions(button="ListOpen"), "backgroundData": _background(), "ignoreMousePresses": False, "disableCoarseDataWheel": False,
             "componentsData": [_image_component("Face add", f"fx_tile_add_{aw}x{ah}.png", rect), list_open]}
 
 

@@ -107,7 +107,29 @@ def focus_ring_data():
     }
 
 
+# ---- The list container: ONE token, `list.container` of components/sizes.json ("panel" | "popup"), chooses what every list opener and every list definition is built for ----
+LIST_CONTAINERS = ("panel", "popup")
+_container_override = None
+
+
+def set_list_container(name):
+    """Overrides the token `list.container` for this process (a package build, scripts/sync-skin-from-components.py --list-container); None takes the token again."""
+    global _container_override
+    if name is not None and name not in LIST_CONTAINERS:
+        raise ValueError(f"list container must be one of {LIST_CONTAINERS}, not {name!r}")
+    _container_override = name
+
+
+def list_container():
+    """The list container the skin is generated for: 'panel' (the in-page panel `nativeListPanel`) or 'popup' (the host popup `nativeListOverlay`)."""
+    name = _container_override or size("list.container")
+    if name not in LIST_CONTAINERS:
+        raise ValueError(f"token list.container must be one of {LIST_CONTAINERS}, not {name!r}")
+    return name
+
+
 # ---- The action lists of the skin cells: one function per cell kind; a builder never writes an action record itself ----
+LIST_POPUP = "nativeListOverlay"         # the one popup of every list (container popup)
 NUMBER_POPUP = "fx editor number menu"   # the number menu of every number cell
 CELL_TRIGGERS = ("Mouse Down", "Enter Pressed")   # a tap and the hardware Enter key
 
@@ -121,15 +143,26 @@ def toggle_actions(*, touch=False, handle="Data"):
     return _actions("Toggle Switch", CELL_TRIGGERS if touch else CELL_TRIGGERS[1:], handle)
 
 
-def list_open_actions(*, handle="Data", toggle=False):
-    """A list opener: the cell's `ListOpen` Button (or, with `toggle`, a tap or Enter Pressed that toggles `handle`: the cell has no Button) writes the handle and the plugin opens the list
-    panel of the page (components/native/choice_list). Nothing is shown by the cell itself."""
-    return toggle_actions(touch=True, handle=handle) if toggle else []
+def list_open_actions(*, handle="Data", toggle=False, button=None):
+    """A list opener (the cell's actions). `toggle`: the cell has no `ListOpen` Button, a tap or Enter Pressed toggles `handle` (the plugin fills the rows on that write; without it the list opens empty).
+    `button`: the handle of the cell's own transparent Button (it takes the tap and writes that handle).
+    Container panel: nothing is shown by the cell; the plugin opens the list panel of the page (components/native/choice_list); Enter Pressed toggles the `button` handle (a Button has no Enter of its own).
+    Container popup: a tap or Enter Pressed shows the host popup `nativeListOverlay` on `handle`."""
+    if list_container() == "popup":
+        return (toggle_actions(touch=True, handle=handle) if toggle else []) + _actions("Show Overlay", CELL_TRIGGERS, handle, LIST_POPUP)
+    if toggle:
+        return toggle_actions(touch=True, handle=handle)
+    return toggle_actions(handle=button) if button else []
 
 
 def number_actions(*, handle="Data", popup=NUMBER_POPUP, double_tap=False):
     """A number cell: a tap or Enter Pressed shows the number menu of `handle`. `double_tap`: a double tap (the cell's single tap belongs to its dial) instead of a tap."""
     return _actions("Show Overlay", ("Double Click", "Enter Pressed") if double_tap else CELL_TRIGGERS, handle, popup)
+
+
+def focus_lost_actions():
+    """The popup's own action: losing the focus closes it (the list overlay's MenuOverlay; container popup)."""
+    return _actions("Focus Lost", ("Focus Lost",), "Focus Lost")
 
 
 def action_button_actions(*, touch=False, handle="Data"):

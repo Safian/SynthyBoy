@@ -784,6 +784,96 @@ def choice_list_table():
     [the Parameter N of the Data handle of every slot])."""
     from components.native.host_params import host_params
     return host_params.slot_parameters(), host_params.slot_handles()
+
+
+# The list container a skin is built for (components/sizes.json token `list.container`): the skin carries the elements of ONE container and none of the other.
+PANEL_ONLY_KEYS = ("nativeListPanel", "nativeListRow_426x50", "nativeListPager_prev_213x56", "nativeListPager_next_213x56")
+POPUP_ONLY_KEYS = ("nativeListOverlay", "nativeListRow_426x62", "nativeListPager_prev_213x62", "nativeListPager_next_213x62")
+EXPECTED_LIST_CONTAINER = None   # set by --list-container: the container the package is built for
+
+
+def skin_list_container(definitions):
+    """"panel" when the skin has the definition `nativeListPanel`, "popup" when it has `nativeListOverlay`, None when it has neither or both."""
+    keys = {d["key"] for d in definitions}
+    panel, popup = "nativeListPanel" in keys, "nativeListOverlay" in keys
+    return "panel" if panel and not popup else "popup" if popup and not panel else None
+
+
+def check_list_container(page, definitions, findings):
+    """The skin declares its list container by the definition it holds (`skin_list_container`); the rules of that container apply and the elements of the other one must be absent
+    (no dead definitions, no panel instance in a tab, so the page-load cost is not doubled)."""
+    container = skin_list_container(definitions)
+    where = "$.pageData.componentDefinitions"
+    if container is None:
+        findings.error(where, "the skin holds neither or both of nativeListPanel and nativeListOverlay: exactly one list container")
+        return
+    if EXPECTED_LIST_CONTAINER and container != EXPECTED_LIST_CONTAINER:
+        findings.error(where, f"the skin is a {container} skin, the package is built for list container {EXPECTED_LIST_CONTAINER}")
+    foreign = POPUP_ONLY_KEYS if container == "panel" else PANEL_ONLY_KEYS
+    for i, d in enumerate(definitions):
+        if d["key"] in foreign:
+            findings.error(json_path(["pageData", "componentDefinitions", "localComponentDefinitions", i, "key"]), f"list container {container}: the definition {d['key']} belongs to the other container")
+    if container == "panel":
+        check_list_panel(page, definitions, findings)
+    else:
+        check_list_popup(page, definitions, findings)
+
+
+def check_list_popup(page, definitions, findings):
+    """The list popup: every list opens inside the host's MenuOverlay (`nativeListOverlay`, `Show Overlay` on `Mouse Down` and `Enter Pressed`), with plugin-driven rows. Checks that:
+    (1) any `MenuOverlay` opened via `Show Overlay` carries its own rows (direct or nested `Button`s, never a bare host empty menu),
+    (2) every `ListOpen` control definition triggers `Show Overlay` -> `nativeListOverlay` (the ONE list popup) on both `Mouse Down` and `Enter Pressed` (directly or via a trigger child),
+    (3) no tab holds a `nativeListPanel` instance, (4) `Parameter <Choice List Open>` has replacementStrings (the host closes its popup at a tap beside it only for a handle that has them)."""
+    from components.native.host_params import host_params
+
+    open_param = f"Parameter {host_params.parameter_numbers('kChoiceListOpen')['kChoiceListOpen']}"
+    def_by_key = {d["key"]: d["value"] for d in definitions}
+
+    def has_button_subtree(def_val, seen=None):
+        seen = seen or set()
+        for c in def_val.get("componentsData", []):
+            ctype = c.get("componentData", {}).get("type")
+            if ctype == "Button":
+                return True
+            if ctype in def_by_key and ctype not in seen and has_button_subtree(def_by_key[ctype], seen | {ctype}):
+                return True
+        return False
+
+    def has_popup_actions(def_val):
+        acts = def_val.get("actions", [])
+        return all(
+            any(a.get("onAction") == ev and a.get("handler") == "Show Overlay"
+                and a.get("handleName") == "Data" and a.get("additionalData") == "nativeListOverlay"
+                for a in acts)
+            for ev in ("Mouse Down", "Enter Pressed")
+        )
+
+    for index, definition in enumerate(definitions):
+        dval = definition["value"]
+        types = [c.get("componentData", {}).get("type") for c in dval.get("componentsData", [])]
+        where = json_path(["pageData", "componentDefinitions", "localComponentDefinitions", index])
+        if "MenuOverlay" in types and not has_button_subtree(dval):
+            opened = any(a.get("handler") == "Show Overlay" and a.get("additionalData") == definition["key"]
+                         for d in definitions for a in d["value"].get("actions", []))
+            if opened:
+                findings.error(where + ".key", f"MenuOverlay '{definition['key']}' has no own rows: the host shows no item names for a VST2 (use nativeListOverlay + plugin rows)")
+        has_list_open_btn = any(
+            isinstance(c.get("componentData", {}).get("data"), dict)
+            and c["componentData"]["data"].get("handleName") == "ListOpen"
+            for c in dval.get("componentsData", [])
+        )
+        if has_list_open_btn and not has_popup_actions(dval):
+            findings.error(where + ".actions", f"definition '{definition['key']}' owns ListOpen without Mouse Down / Enter Pressed -> Show Overlay (nativeListOverlay)")
+    if "nativeListOverlay" in def_by_key and not any(c.get("componentData", {}).get("type") == "MenuOverlay" for c in def_by_key["nativeListOverlay"].get("componentsData", [])):
+        findings.error("$.pageData.componentDefinitions", "nativeListOverlay holds no MenuOverlay")
+    for t, tab in enumerate(page["tabs"]):
+        if any(entry["componentData"]["type"] == "nativeListPanel" for entry in tab["componentDefinition"]["componentsData"]):
+            findings.error(json_path(["pageData", "tabs", t, "componentDefinition", "componentsData"]), f"tab '{tab['tabName']}' holds a nativeListPanel instance: the list container is the host popup")
+    entry = next((r for r in page.get("replacementStrings", []) if r.get("key") == open_param), None)
+    if entry is None or len(entry.get("value", [])) != 3:
+        findings.error("$.pageData.replacementStrings", f"{open_param} (Choice List Open) needs three replacementStrings: the host closes its popup at a tap beside it only for a handle that has them")
+
+
 def check_list_panel(page, definitions, findings):
     """The list panel: every list is `nativeListPanel` inside the page, never a host popup.
     (1) no `MenuOverlay` anywhere, no definition `nativeListOverlay`, no `Show Overlay` action that names it; (2) `nativeListPanel` holds a `List Close` Button written through
@@ -855,7 +945,7 @@ def check_choice_lists(page, definitions, findings):
     param_to_slot = {parameter: s for s, parameter in enumerate(slot_params)}
     if len({t for t in table if t >= 0}) != len([t for t in table if t >= 0]):
         findings.error("$", "shell-mpc/choice_list_slots.h: a Data handle is listed in two slots")
-    check_list_panel(page, definitions, findings)
+    check_list_container(page, definitions, findings)
     used = set()
     containers = [(f"definition '{d['key']}'", ["pageData", "componentDefinitions", "localComponentDefinitions", i, "value"], d["value"]) for i, d in enumerate(definitions)]
     containers += [(f"tab '{t.get('tabName')}'", ["pageData", "tabs", i, "componentDefinition"], t["componentDefinition"]) for i, t in enumerate(page["tabs"])]
@@ -955,6 +1045,8 @@ def validate_theme_json(package):
     canvas = colors.get("surface.canvas")
     if not isinstance(canvas, str) or not HEX_RGB_RE.match(canvas):
         raise ValueError("Content/colors.json: missing or invalid token 'surface.canvas'")
+    if sizes.get("list.container") not in ("panel", "popup"):
+        raise ValueError("Content/sizes.json: token 'list.container' must be \"panel\" or \"popup\"")
     title_size = sizes.get("font.page_title")
     if not _is_finite_number(title_size):
         raise ValueError("Content/sizes.json: missing or invalid token 'font.page_title'")
@@ -1014,6 +1106,10 @@ def validate_package(package, *, check_live=False, require_theme_json=True):
     if page["info"] != {"version": 1, "type": "CompleteDescription"} or qlinks["info"] != page["info"]:
         raise ValueError("expected a complete native page description and Q-Link map")
     definitions = page["componentDefinitions"]
+    if require_theme_json:
+        token = json.loads((package / "Content" / "sizes.json").read_bytes())["sizes"]["list.container"]
+        if token != skin_list_container(definitions["localComponentDefinitions"]):
+            raise ValueError(f"Content/sizes.json list.container is {token!r} but the skin is the {skin_list_container(definitions['localComponentDefinitions'])} container: the plugin and the skin must agree")
     keys = [item["key"] for item in definitions["localComponentDefinitions"]]
     local = set(keys)
     if len(local) != len(keys) or local & (SDK_TEMPLATES | BUILTINS):
@@ -1112,9 +1208,13 @@ def main():
                         help="only the JSON Schema and semantic checks of TUI.json / Q-Links.json; package_dir is a package or a folder holding both files")
     parser.add_argument("--list-covers", action="store_true",
                         help="list every passive Label/Image overlapping an earlier touchable control without an unshared gate")
+    parser.add_argument("--list-container", choices=("panel", "popup"),
+                        help="the list container the package is built for: the skin must be that container's and Content/sizes.json must carry it as the token list.container")
     parser.add_argument("--list-alias-rules", action="store_true",
                         help="list B1 (modifier over non-Parameter operand) and B2 (non-empty remap missing Data with Hide) violations")
     args = parser.parse_args()
+    global EXPECTED_LIST_CONTAINER
+    EXPECTED_LIST_CONTAINER = args.list_container
     if args.list_covers:
         folder = args.package_dir / "Plugin Skins"
         skins = folder if folder.is_dir() else args.package_dir
