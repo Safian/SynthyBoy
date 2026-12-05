@@ -559,6 +559,7 @@ public:
     int openFlagsSeen[32] = {};
     int openCount[32] = {};
     int closeCount[32] = {};
+    int grabIoctlsSeen = 0;
     uint64_t clockMs = 1000;
 
     int open (const char* path, int flags) override
