@@ -36,6 +36,7 @@ public:
         bool eligible = false;
         bool settled = false;
         uint32_t key = 0;
+        const char* waitReason = "no static plot";
         Rect panelPlane;
         Rect panelClip;
         Rect panelExcludes[8];
@@ -124,6 +125,7 @@ public:
         if (! target.eligible || ! target.settled)
         {
             settled_ = false;
+            lastReason_ = target.waitReason;
             return false;
         }
         if (! settled_ || target.key != restKey_)
@@ -133,7 +135,12 @@ public:
             restKey_ = target.key;
             return false;
         }
-        if (nowMs - settledSince_ < kRestDelayMs || ! planeShows)
+        if (! planeShows)
+        {
+            lastReason_ = "awaiting GPU presentation";
+            return false;
+        }
+        if (nowMs - settledSince_ < kRestDelayMs)
             return false;
         if (! bakeAll (target, settledScene, std::forward<VerifyFn> (verify)))
         {

@@ -2090,11 +2090,15 @@ private:
         if (viewIdx < 0 || ! views_[static_cast<size_t> (viewIdx)])
             return t;
         StaticTransferSpec spec;
-        if (! views_[static_cast<size_t> (viewIdx)]->staticTransferSpec (spec) || ! spec.eligible)
+        const bool hasSpec = views_[static_cast<size_t> (viewIdx)]->staticTransferSpec (spec);
+        t.waitReason = spec.waitReason;
+        if (! hasSpec || ! spec.eligible)
             return t;
         const int pw = presenter_.panelWidth(), ph = presenter_.panelHeight();
         t.eligible = keyEdge_ >= PanelKey::kNoKey && (! dimmed_.load() || dimFactor_.load() >= kNoDarkening);
         t.settled = spec.settled && t.eligible;
+        if (! t.eligible)
+            t.waitReason = keyEdge_ < PanelKey::kNoKey ? "Q-Link panel open" : "RGB-darkened standby";
         t.panelPlane = panelPlane;
         t.panelClip = uiRectToPanel (rotation_, spec.region, pw, ph);
         t.numExcludes = 0;

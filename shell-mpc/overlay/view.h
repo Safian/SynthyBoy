@@ -40,6 +40,7 @@ struct StaticTransferSpec
     Rect excludes[kMaxExcludes] {};
     int numExcludes = 0;
     uint32_t contentKey = 0;
+    const char* waitReason = "no static plot";
 };
 
 /** Per view counters of the status file. */

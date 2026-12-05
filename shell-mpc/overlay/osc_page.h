@@ -362,16 +362,26 @@ public:
     void setHoldAnimation (bool hold) noexcept { holdAnimation_ = hold; }
     bool staticTransferSpec (StaticTransferSpec& spec) const noexcept
     {
-        if (! hostBackground() || osc_.listOpen() || nativeModal_ || isNativeTuneActive()
-            || osc_.isNativeRootLoadShown() || display_.message()[0] != '\0')
+        if (! hostBackground())
+        {
+            spec.waitReason = "OSC native root not active";
             return false;
+        }
+        if (osc_.listOpen() || nativeModal_ || isNativeTuneActive() || osc_.isNativeRootLoadShown())
+        {
+            spec.waitReason = "OSC list, keypad or loader open";
+            return false;
+        }
         const ui::Rect r = osc_.displayRect();
-        const ui::Rect full = osc_.full().displayRect();
-        if (r.empty() || ! display_.valid() || r.x != full.x || r.y != full.y || r.w != full.w || r.h != full.h)
+        if (r.empty() || ! display_.valid() || display_.message()[0] != '\0')
+        {
+            spec.waitReason = "no rendered OSC waveform";
             return false;
+        }
         spec = {};
         spec.eligible = true;
         spec.settled = ! display_.animating() && ! display_.isHot() && ! display_.hasLivePlay();
+        spec.waitReason = display_.hasLivePlay() ? "OSC voice readout active" : "OSC waveform changing";
         spec.region = { r.x, r.y, r.w, r.h };
         auto addExclude = [&] (const ui::Rect& e) noexcept
         {
