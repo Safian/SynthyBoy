@@ -128,9 +128,14 @@ def list_open_actions(*, handle="Data", popup=LIST_POPUP, toggle=False):
     return (toggle_actions(touch=True, handle=handle) if toggle else []) + _actions("Show Overlay", CELL_TRIGGERS, handle, popup)
 
 
-def number_actions(*, handle="Data", popup=NUMBER_POPUP):
-    """A number cell: a tap or Enter Pressed shows the number menu of `handle`."""
-    return _actions("Show Overlay", CELL_TRIGGERS, handle, popup)
+def number_actions(*, handle="Data", popup=NUMBER_POPUP, double_tap=False):
+    """A number cell: a tap or Enter Pressed shows the number menu of `handle`. `double_tap`: a double tap (the cell's single tap belongs to its dial) instead of a tap."""
+    return _actions("Show Overlay", ("Double Click", "Enter Pressed") if double_tap else CELL_TRIGGERS, handle, popup)
+
+
+def focus_lost_actions():
+    """The popup's own action: losing the focus closes it (the list overlay's MenuOverlay)."""
+    return _actions("Focus Lost", ("Focus Lost",), "Focus Lost")
 
 
 def action_button_actions(*, touch=False, handle="Data"):

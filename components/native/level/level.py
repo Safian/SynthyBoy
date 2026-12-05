@@ -7,6 +7,7 @@ from pathlib import Path
 
 from components.style import (
     focus_ring_data,
+    number_actions,
     argb as _style_argb,
     native_color as _style_native_color,
     color as _style_color,
@@ -703,12 +704,6 @@ def dial_label_justification(rects):
     return "left verticallyCentred" if rects["name"][0] >= knob_x + knob_w else "horizontallyCentred verticallyCentred"
 
 
-def number_menu_actions():
-    """A double tap or Enter on the dial cell opens the number menu of its value."""
-    return [{"version": 1, "onAction": trigger, "handler": "Show Overlay", "handleName": "Data", "additionalData": "fx editor number menu"}
-            for trigger in ("Double Click", "Enter Pressed")]
-
-
 def labelled_dial_cells(skins_dir, file):
     """The dial cells of `level.skin_labelled_dials` that live in skin/`file`: {definition key: definition}; one row = polarity and the three rects, `number_menu` when a
     double tap or Enter opens the number menu. The labels follow the layout: beside the knob left aligned, above or below it centred (`dial_label_justification`)."""
@@ -719,7 +714,7 @@ def labelled_dial_cells(skins_dir, file):
             cells[key] = host_template_key_order(labelled_dial_definition(rects, polarity=row["polarity"], skins_dir=skins_dir, focus=False,
                                                                           justification=dial_label_justification(rects)))
             if row.get("number_menu"):
-                cells[key]["actions"] = number_menu_actions()
+                cells[key]["actions"] = number_actions(double_tap=True)
             if "inactive" in row:   # the disabled twin of the cell, named by the row
                 cells[row["inactive"]] = inactive_dial_definition(cells[key])
     return cells
@@ -1414,7 +1409,7 @@ def stacked_dial_definition(skins_dir, size, *, diameter, caption_height,
         alternate["componentData"]["data"].update(type="Text", text=alt_text)
         definition["componentsData"].append(alternate)
     definition["ignoreMousePresses"] = False
-    definition["actions"] = number_menu_actions()
+    definition["actions"] = number_actions(double_tap=True)
     return definition
 
 
