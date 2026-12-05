@@ -14,7 +14,7 @@ requested constants. A component that needs a handle asks `parameter("kTextEditC
     list_open("kFxHeader + fxheader::Rack")             -> "ResetOnGestureEnd/Parameter 4012": the ListOpen handle of the opener whose Data is that parameter
     parameter("kTextEditKey", "ResetOnGestureEnd/")   -> "ResetOnGestureEnd/Parameter 3866"
     offset("kTextEditKey")               -> 1179
-    native_ui_base()                     -> 2687  (the INTERNAL id of the first native UI handle, `hostmap::kNativeUiBase`; `offset(...)` values are relative to it)
+    native_ui_base()                     -> (the INTERNAL id of the first native UI handle, `hostmap::kNativeUiBase`; `offset(...)` values are relative to it)
 """
 import functools
 import hashlib

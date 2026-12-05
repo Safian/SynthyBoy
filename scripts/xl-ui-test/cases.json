@@ -332,7 +332,7 @@
     "view": "mixer",
     "steps": [
       {"op": "snapshot", "name": "baseline"},
-      {"op": "expect", "target": "sub.on", "value": 0},
+      {"op": "expect", "target": "osc4.on", "value": 0},
       {"op": "expect", "ocr": ["PAN"], "rect": [59, 468, 35, 15]},
       {"op": "expect", "ocr": ["B1"], "rect": [59, 528, 35, 15], "alphabet": "B12"},
       {"op": "expect", "ocr": ["B2"], "rect": [59, 588, 35, 15], "alphabet": "B12"},
