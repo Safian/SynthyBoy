@@ -30,7 +30,7 @@ PROVEN_MAX_TABS = 37  # the 37 tabs of skin/TUI.json run on the Key 61 and the X
 # Largest values the proven skin uses; the SDK gives no upper limit, so anything above is a warning.
 PROVEN_BUTTON_MAX = {"buttonId": 98, "numButtonsInGroup": 99}
 PROVEN_LOCAL_IDS = set()
-IMAGE_KEYS = {"image", "onImage", "offImage", "filmStrip", "thumbImage", "revealedImage", "inactiveImage", "peakImage", "rmsImage"}
+IMAGE_KEYS = {"image", "onImage", "offImage", "filmStrip", "foregroundImage", "backgroundImage", "thumbImage", "revealedImage", "inactiveImage", "peakImage", "rmsImage"}
 # One identifying control per physical tab. The shared OSC surface serves five tabs.
 SKIN_PARAM_MAX = 4096  # docs/dsp-knowledge/skin-host-behaviour.md: host skin binds only Parameter N < 4096
 SURFACES = {
@@ -1059,9 +1059,11 @@ def validate_package(package, *, check_live=False, require_theme_json=True):
         kind, data = item["type"], item["data"]
         if kind not in BUILTINS and kind not in local:
             raise ValueError(f"{item['name']}: unresolved or stock control {kind}")
-        if kind == "Knob" and (data.get("knobType") != "FilmStrip" or not data.get("filmStrip")
-                               or data["filmStrip"] in {"knob_uni.png", "knob_bi.png"}):
-            raise ValueError(f"{item['name']}: custom dial artwork required")
+        if kind == "Knob":
+            own_strip = data.get("knobType") == "FilmStrip" and data.get("filmStrip") and data["filmStrip"] not in {"knob_uni.png", "knob_bi.png"}
+            own_layers = data.get("knobType") == "RotatingImage" and data.get("foregroundImage") and data.get("backgroundImage")
+            if not (own_strip or own_layers):
+                raise ValueError(f"{item['name']}: custom dial artwork required")
         if kind == "Slider":
             custom_track = data.get("sliderType") == "TrackAndThumb" and data.get("thumbImage")
             custom_bar = data.get("sliderType") == "ColourBar" and all(data.get(key) for key in

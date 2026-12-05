@@ -103,11 +103,12 @@ class DialCatalogTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             dial_variants(dict(dial, variants=[dict(dial["variants"][0], diameter="nonexistent.token")]))
 
-    def test_skin_filmstrips_still_hold_all_frames(self):
-        for strip in ("play_sub_pan_40.png", "play_sub_pan_90.png",
-                      "play_sub_level_40.png", "play_sub_level_90.png"):
-            with Image.open(ROOT / "skin" / strip) as image:
-                self.assertEqual(image.height, image.width * FRAMES, strip)
+    def test_skin_ring_strips_hold_all_frames(self):
+        from components.native.rotary import rotary
+        for polarity in rotary.POLARITIES:
+            for disabled in (False, True):
+                with Image.open(ROOT / "skin" / rotary.ring_name(polarity, disabled)) as image:
+                    self.assertEqual(image.size, (rotary.REFERENCE, rotary.REFERENCE * rotary.RING_FRAMES))
 
 
 if __name__ == "__main__":

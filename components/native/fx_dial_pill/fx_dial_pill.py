@@ -11,7 +11,7 @@ from pathlib import Path
 
 from components.native.host_params import host_params
 from components.native.button.button import action_art, button as _button, semibold
-from components.native.level.level import render_dial_frame, synthyboy_dial_data
+from components.native.level.level import dial_entry, render_dial_frame
 from components.native.name_value.name_value import _label_component, render_name_value_box_face
 from components.native.selector.selector import _image_component, save_png_filter0
 from components.style import (
@@ -78,11 +78,7 @@ def _caption(name, rect, font_token):
 def build_dial_pill_definition(polarity, skins_dir=None):
     """`fxDialPillUni` / `fxDialPillBi` (`polarity` "UniPolar" / "BiPolar"): the 76 px knob (the shared level / pan strip), the centred caption (`Data` is the
     parameter, its name is the caption) and the value in a rounded pill."""
-    knob = {"version": 2, "componentData": {"version": 1, "name": "knob", "type": "Knob", "data": synthyboy_dial_data(
-                skins_dir, frame_size=_size("fx_dial_pill.knob_diameter"), bipolar=polarity == "BiPolar")},
-            "handle remapping": {"version": 1, "map": []},
-            "bounds": {"version": 1, "acceptsHWFocus": "Yes", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute",
-                       "bounds": " ".join(map(str, _size("fx_dial_pill.knob_rect")))}}
+    knob = dial_entry("knob", _size("fx_dial_pill.knob_rect"), polarity)
     pill = _image_component("pill", "fx_value_pill_%dx%d.png" % tuple(_size("fx_dial_pill.pill")), _size("fx_dial_pill.pill_rect"))
     value = _label_component("value", "Value", "Data", _size("fx_dial_pill.value_rect"), _host_font_height(_size("fx_dial_pill.value_font")),
                              _argb("text.value"), "horizontallyCentred verticallyCentred")
