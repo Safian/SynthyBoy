@@ -55,7 +55,7 @@ Ezt a szakaszt a 0.9-es verziótól kell elővenni.
 ## Eszközmérések (eszköz és mérőeszköz kell; nem szemrevételezés)
 
 - [ ] T-344 A `docs/screens/*.jpg` képernyőképek frissítése az XL-ről: kész, ha a képek az aktuális kinézetet mutatják.
-- [ ] T-343 Key 61, több sávos CPU/RAM-próba (CPU-kilógók): kész, ha lefutott és az eredménye mérési sor a `docs/measurements/measurements.csv`-ben.
+- [ ] T-343 Key 61, több sávos CPU/RAM-próba. A korábbi debug build négy Spectral sávos alapmérése: m-169–m-171. Kész, ha az aktuális build 2–4 egyidejű sávval mért CPU-kilógói és a rendelkezésre álló RAM a `docs/measurements/measurements.csv`-be kerültek.
 - [ ] T-130 Key 61, 256 képkockás wavetable: a kattanásmentes élő tábla-váltás ellenőrzése hallgatással; kész, ha tábla-váltáskor nincs kattanás.
 - [ ] T-136 Key 61: hallgasd össze a 16 hangos Spectral akkord lecsengő hangjait `900` és `1700 us` indítási kerettel (`docs/dsp-knowledge/spectral-start.md`), és jegyezd fel a választott értéket; kész, ha az érték le van írva.
 - [ ] T-191 Rögzítsd a Key 61 0 dBFS feletti (`+7,11 dB`) loopback hangját, hogy eldőljön, hardveres konverterklippelés vagy OS-limiter okozza, és dokumentáld; kész, ha az ok le van írva.
