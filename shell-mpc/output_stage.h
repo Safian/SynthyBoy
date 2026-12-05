@@ -6,7 +6,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
 #include <algorithm>
+#include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <string>
 #include <string_view>
 
@@ -139,6 +141,36 @@ inline bool tierTrimDbFromPreset (const void* data, size_t size, float& trimDb) 
         return false;
     trimDb = std::clamp (val, -6.0f, 9.0f);
     return true;
+}
+
+/** The text of a .sbpreset document with its "tierTrimDb" member set to trimDb (clamped to -6..+9, the shortest decimal text that reads back as the same float): the member sits
+    between "meta" and "state", an existing one is replaced, a trim of 0 leaves no member. The one writer of the key (tools/preset-resave keeps it, tools/preset-level sets it).
+    A document without a ,"state": member is returned unchanged. */
+inline std::string presetTextWithTierTrimDb (std::string text, float trimDb)
+{
+    static constexpr std::string_view kKey = ",\"tierTrimDb\":";
+    for (size_t a = text.find (kKey); a != std::string::npos; a = text.find (kKey))
+    {
+        size_t end = a + kKey.size();
+        while (end < text.size() && (text[end] == '+' || text[end] == '-' || text[end] == '.' || text[end] == 'e' || text[end] == 'E' || (text[end] >= '0' && text[end] <= '9')))
+            ++end;
+        text.erase (a, end - a);
+    }
+    trimDb = std::clamp (trimDb, -6.0f, 9.0f);
+    if (trimDb == 0.0f)
+        return text;
+    const size_t at = text.find (",\"state\":");
+    if (at == std::string::npos)
+        return text;
+    char num[32];
+    for (int digits = 1; digits <= 9; ++digits)
+    {
+        std::snprintf (num, sizeof (num), "%.*g", digits, static_cast<double> (trimDb));
+        if (std::strtof (num, nullptr) == trimDb)
+            break;
+    }
+    text.insert (at, std::string (kKey) + num);
+    return text;
 }
 
 } // namespace synthyboy_mpc

@@ -30,28 +30,19 @@
 #include "synthyboy/preset.h"
 #include "device_profile.h"
 #include "../../shell-mpc/output_stage.h"
+#include "../../tools/preset-level/preset_level.h"
 
 using namespace synthyboy;
+using namespace synthyboy::presetlevel;
 
 namespace
 {
-constexpr double kSr = 48000.0;
-constexpr int kBlock = 128;
-constexpr double kHold = 2.0, kTail = 0.5;
 const float kGains[] = { kMakeupGainDb, 2.0f, 4.0f, 6.0f, 9.0f, 15.0f };   // rising: the loudness order is checked along it
 static_assert (kMakeupGainDb < 2.0f, "kGains must rise");
 constexpr int kGainCount = 6;
 // A deeply limited sound reaches a plateau of loudness: more gain then moves the loudest 400 ms by a few hundredths of a LU either way (the release after the attack, the window).
 // 0.15 LU is far under what is heard (about 0.5 to 1 LU); the measured worst was 0.12 LU (Bowed MPE Strings, single note, +12 -> +15 dB, at most 9.6 dB of reduction): row m-126 of docs/measurements/measurements.csv.
 constexpr double kLoudnessTolerance = 0.15;
-
-struct Preset
-{
-    std::string name, category;
-    float tierTrimDb = 0.0f;
-    ParamValues values;
-    StateContent content;
-};
 
 std::vector<Preset> loadPresets()
 {
@@ -76,71 +67,6 @@ std::vector<Preset> loadPresets()
         out.push_back (std::move (p));
     }
     return out;
-}
-
-/** The raw engine output: keys at velocity 1.0 held kHold, then kTail of release.
-    When tailEndsOut is non-null, also verifies the preset_sanity tail gate (< -90 dBFS for 250 ms within 12 s after note-off) without growing L/R past hold + tail. */
-void renderRaw (const Preset& p, const Quality& q, const IContentStore* store, const std::vector<int>& keys, std::vector<float>& L, std::vector<float>& R, double hold = kHold, double tail = kTail,
-                bool* tailEndsOut = nullptr)
-{
-    auto engine = createEngine();
-    engine->prepare (kSr, kBlock, q);
-    engine->setContentStore (store);
-    for (size_t i = 0; i < paramCount(); ++i)
-        engine->setParam (paramTable()[i].id, p.values.plain[i]);
-    engine->setContent (p.content);
-    {
-        // 0.3 s of silence: the engine smooths master.volume from its default after a state is loaded (on the device the plugin has run before a note comes)
-        std::vector<float> zl (kBlock), zr (kBlock);
-        for (int b = 0; b < static_cast<int> (0.3 * kSr / kBlock); ++b)
-            engine->process (nullptr, 0, zl.data(), zr.data(), kBlock);
-    }
-    const int blocks = static_cast<int> ((hold + tail) * kSr / kBlock), holdBlocks = static_cast<int> (hold * kSr / kBlock);
-    const int silentBlocksNeeded = static_cast<int> (std::ceil (0.25 * kSr / kBlock));
-    const int capTailBlocks = static_cast<int> (std::ceil (12.0 * kSr / kBlock));
-    const double silentLinear = std::pow (10.0, -90.0 / 20.0);
-    int silentRun = 0;
-    L.assign (static_cast<size_t> (blocks * kBlock), 0.0f);
-    R.assign (L.size(), 0.0f);
-    for (int b = 0; b < blocks; ++b)
-    {
-        std::vector<Event> ev;
-        if (b == 0 || b == holdBlocks)
-            for (int k : keys)
-            {
-                Event e;
-                e.frame = 0;
-                e.type = b == 0 ? Event::NoteOn : Event::NoteOff;
-                e.channel = 0;
-                e.key = static_cast<int16_t> (k);
-                e.value = b == 0 ? 1.0f : 0.0f;
-                e.noteId = b == 0 ? k : -1;
-                ev.push_back (e);
-            }
-        float* outL = L.data() + b * kBlock;
-        float* outR = R.data() + b * kBlock;
-        engine->process (ev.empty() ? nullptr : ev.data(), static_cast<int> (ev.size()), outL, outR, kBlock);
-        if (tailEndsOut != nullptr && b >= holdBlocks)
-        {
-            double blockPeak = 0.0;
-            for (int i = 0; i < kBlock; ++i)
-                blockPeak = std::max ({ blockPeak, static_cast<double> (std::fabs (outL[i])), static_cast<double> (std::fabs (outR[i])) });
-            silentRun = (std::isfinite (blockPeak) && blockPeak < silentLinear) ? silentRun + 1 : 0;
-        }
-    }
-    if (tailEndsOut != nullptr)
-    {
-        std::vector<float> tl (kBlock), tr (kBlock);
-        for (int b = blocks; silentRun < silentBlocksNeeded && (b - holdBlocks) < capTailBlocks; ++b)
-        {
-            engine->process (nullptr, 0, tl.data(), tr.data(), kBlock);
-            double blockPeak = 0.0;
-            for (int i = 0; i < kBlock; ++i)
-                blockPeak = std::max ({ blockPeak, static_cast<double> (std::fabs (tl[i])), static_cast<double> (std::fabs (tr[i])) });
-            silentRun = (std::isfinite (blockPeak) && blockPeak < silentLinear) ? silentRun + 1 : 0;
-        }
-        *tailEndsOut = (silentRun >= silentBlocksNeeded);
-    }
 }
 
 /** The loudest 400 ms (momentary loudness, BS.1770 K-weighting at 48 kHz, both channels), hop of one block. */
@@ -333,29 +259,18 @@ TEST (output_stage_presets_sit_at_the_stock_level)
     }
 
     struct Played { double peak = 0; };
-    auto play = [&] (const Preset& p, const Quality& q, const std::vector<int>& keys, float trimDb) {
-        std::vector<float> L, R;
-        renderRaw (p, q, &store, keys, L, R, 3.0, 0.0);
-        OutputStage st;   // the default: the limiter off
-        st.prepare (kSr);
-        st.setGainDb (kMakeupGainDb + trimDb);
-        st.reset();
+    {
+        OutputStage st;   // the default: the limiter off, no latency
         CHECK (! st.limiter() && st.latencySamples() == 0);
+    }
+    auto play = [&] (const Preset& p, const Quality& q, const std::vector<int>& keys, float trimDb) {
         Played r;
-        double pk = 0;
-        for (size_t o = 0; o + kBlock <= L.size(); o += kBlock)
-        {
-            st.process (L.data() + o, R.data() + o, kBlock);
-            for (size_t i = o; i < o + kBlock; ++i)
-                pk = std::max ({ pk, static_cast<double> (std::fabs (L[i])), static_cast<double> (std::fabs (R[i])) });
-        }
-        r.peak = 20.0 * std::log10 (std::max (pk, 1e-10));
+        r.peak = playPeakDb (p, q, &store, keys, trimDb);   // the code the levelling tool measures with (tools/preset-level/preset_level.h)
         return r;
     };
 
     // T = -10.0 dBFS and the window -12.0 .. -9.5 dBFS (the literals at the window check) are the owner's rule quoted above, not a measurement; the factory presets meet it since the
     // re-levelling (rows m-046 .. m-049 of docs/measurements/measurements.csv: 0 outside the window, 0 key difference over 1.0 dB, chords at most -0.72 dBFS in m-049).
-    constexpr double kTargetNoteDb = -10.0;
     constexpr double kMaxChordDb = -0.5;
     long chords = 0, overChordLimit = 0, noteOutsideWindow = 0, k61XlDiffOverLimit = 0;
     double worstChord = -200;

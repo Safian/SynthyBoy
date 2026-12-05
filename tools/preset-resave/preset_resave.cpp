@@ -1,5 +1,5 @@
 // SynthyBoy - preset-resave: rewrites every .sbpreset below a directory through the core's own writer (loadPreset, then savePreset), so a change of the
-// state text format reaches the committed presets without a hand edit; --measure prints the bytes and the parse time of the presets instead.
+// state text format reaches the committed presets without a hand edit (the shell's top-level "tierTrimDb" is carried over); --measure prints the bytes and the parse time of the presets instead.
 // Usage: synthyboy_preset_resave <dir> [<dir> ...]            rewrite the files that change; one summary line
 //        synthyboy_preset_resave --measure [--reps N] <dir>...  bytes (total, mean) and loadPreset time per preset, nothing written
 // After a rewrite: python3 scripts/build-preset-index.py and python3 tools/contentpack/contentpack.py manifest --dir content/presets.
@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "synthyboy/preset.h"
+#include "../../shell-mpc/output_stage.h"
 
 namespace fs = std::filesystem;
 using namespace synthyboy;
@@ -99,7 +100,10 @@ int main (int argc, char** argv)
             continue;
         }
 
-        const std::string out = savePreset (meta, values, content, true);
+        // the shell reads the top-level "tierTrimDb" (shell-mpc/output_stage.h); the core writer does not know it, so it is carried over
+        float trimDb = 0.0f;
+        synthyboy_mpc::tierTrimDbFromPreset (text.data(), text.size(), trimDb);
+        const std::string out = synthyboy_mpc::presetTextWithTierTrimDb (savePreset (meta, values, content, true), trimDb);
         if (out != text)
         {
             std::ofstream f (path, std::ios::binary | std::ios::trunc);
