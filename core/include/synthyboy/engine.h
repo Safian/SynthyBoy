@@ -90,6 +90,14 @@ public:
     virtual void setParam (uint32_t id, float plain) noexcept = 0;
     /** Applies the parameter table of a decoded preset. Call on the state-loading thread. */
     virtual void setPresetParams (const ParamValues& values) noexcept = 0;
+    /** Ends the apply of a whole audible state (a preset or program load; not a single parameter change): call it after setPresetParams (), setMixerMasks () and the content calls of the state, from the thread that
+        applied them. setPresetParams () only stages the values: the audio thread keeps playing the old state (parameters and content) while it fades the output down over kPresetFadeSeconds (core/engine/synth_engine.h),
+        then at the next block start it releases every voice, restarts the state a fresh engine starts with (note and voice counters, effect state and LFO phases, global LFO phases and random seeds, the smoothed
+        master gain at its target) and takes the staged values. A key held from before does not sound in the new state until it is pressed again; events that arrive in between play in the new state. With nothing
+        sounding the swap is done at the start of the next block. Lock free, no allocation; any thread. The default does nothing (an engine that applies values at once). */
+    virtual void beginPreset() noexcept {}
+    /** Number of preset swaps the audio thread has done (beginPreset): a shell that keeps state of its own with the preset (the output trim) takes it over when this count moves. Any thread. */
+    virtual uint32_t presetSwaps() const noexcept { return 0; }
     virtual float getParam (uint32_t id) const noexcept = 0;
 
     /** The host transport at the start of the next process() call (audio thread, before process(); no allocation). Tempo sync,

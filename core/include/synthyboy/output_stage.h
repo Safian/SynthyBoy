@@ -142,6 +142,8 @@ public:
         targetGain.store (clamped == 0.0f ? 1.0f : std::pow (10.0f, clamped / 20.0f), std::memory_order_relaxed);
     }
     float gainDb() const noexcept { return gDb.load (std::memory_order_relaxed); }
+    /** Audio thread only, between two process () calls: the make-up gain takes its target at once (no smoothing). For the instant a preset swap has faded the output to silence. */
+    void snapGain() noexcept { curGain = targetGain.load (std::memory_order_relaxed); }
 
     /** Lock free from any thread; the audio thread starts the crossfade at its next process (). */
     void setLimiter (bool on) noexcept { wanted.store (on, std::memory_order_relaxed); }

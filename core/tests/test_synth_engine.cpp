@@ -99,6 +99,7 @@ TEST (preset_batch_matches_single_parameter_writes)
         individual->setParam (table[i].id, values.plain[i]);
     }
     batch->setPresetParams (values);
+    batch->beginPreset();
     for (size_t i = 0; i < paramCount(); ++i)
         CHECK_EQ (batch->getParam (table[i].id), individual->getParam (table[i].id));
 }
@@ -111,6 +112,7 @@ TEST (preset_params_apply_the_mixer_masks)
     values.mixerMute = 0x201u;   // Osc 1 and Master
     values.mixerSolo = 0x008u;   // Osc 4
     e->setPresetParams (values);
+    e->beginPreset();
     for (int s = 0; s < 10; ++s)
     {
         CHECK_EQ (e->mixerMute (s), s == 0 || s == 9);
@@ -129,7 +131,9 @@ TEST (preset_params_apply_the_mixer_masks)
         CHECK (! e->mixerMute (s) && ! e->mixerSolo (s));
     values.mixerMute = 0x3ffu;
     e->setPresetParams (values);
+    e->beginPreset();
     e->setPresetParams (ParamValues::defaults());   // a preset without masks clears them
+    e->beginPreset();
     for (int s = 0; s < 10; ++s)
         CHECK (! e->mixerMute (s) && ! e->mixerSolo (s));
 }

@@ -13,6 +13,7 @@ The presets are CC0 licensed (see [factory content](../factory-content.md)).
 ## Browsing presets
 
 - **The PRESET field** in the plugin header (on a plugin track): tap it to open the list and tap a preset to load it at once.
+- **Changing the preset while notes sound**: the old sound fades out in about 8 ms and the new preset starts clean; a key that is held while the preset changes makes no sound in the new preset until it is pressed again.
 - **The Sounds browser** (Sounds Mode): the MPC's own instrument browser. The host uses the `.xpl` files under the package's `Presets/` folder. Its steps (Locate Preset, Edit Instrument, Favorites) follow the Akai manuals; to confirm on the device.
 - **Saving**: a project is saved with the host's Save window, and it keeps the plugin's full state. To confirm on the device: the export of a single program as an `.xpl` file.
 

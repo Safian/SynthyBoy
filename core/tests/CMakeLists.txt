@@ -302,6 +302,10 @@ synthyboy_add_test(synthyboy_test_output_stage_presets test_output_stage_presets
 target_include_directories(synthyboy_test_output_stage_presets PRIVATE "${PROJECT_SOURCE_DIR}/shell-mpc")
 target_compile_definitions(synthyboy_test_output_stage_presets PRIVATE SYNTHYBOY_TEST_SOURCE_DIR="${PROJECT_SOURCE_DIR}" SYNTHYBOY_TEST_CONTENT_STORE="${SYNTHYBOY_OUTPUT_STAGE_STORE}")
 set_tests_properties(synthyboy_test_output_stage_presets PROPERTIES LABELS slow TIMEOUT 1800)
+# A preset sounds the same every time it is loaded (beginPreset) and a preset change while notes sound has no jump (the ramp and the swap): factory presets, the content packs as the store.
+synthyboy_add_test(synthyboy_test_preset_swap test_preset_swap.cpp)
+target_include_directories(synthyboy_test_preset_swap PRIVATE "${PROJECT_SOURCE_DIR}/core/engine")
+target_compile_definitions(synthyboy_test_preset_swap PRIVATE SYNTHYBOY_TEST_SOURCE_DIR="${PROJECT_SOURCE_DIR}" SYNTHYBOY_TEST_CONTENT_STORE="${SYNTHYBOY_OUTPUT_STAGE_STORE}")
 synthyboy_add_test(synthyboy_test_output_stage test_output_stage.cpp)
 # The voice-count gain of the engine (docs/dsp-knowledge/voice-control.md): acceptance tests on every factory preset.
 synthyboy_add_test(synthyboy_test_voice_count_gain test_voice_count_gain.cpp)

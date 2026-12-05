@@ -233,12 +233,16 @@ TEST (param_snapshot_whole_preset_and_unchanged_values)
         if (i % 3 != 0)
             values.plain[i] = paramTable()[i].min + 0.37f * (paramTable()[i].max - paramTable()[i].min);
     p.inc->setPresetParams (values);
+    p.inc->beginPreset();
     p.ref->setPresetParams (values);
+    p.ref->beginPreset();
     renderBlock (p, {});
     renderBlock (p, {});
     // the same values again: a new generation without a changed parameter
     p.inc->setPresetParams (values);
+    p.inc->beginPreset();
     p.ref->setPresetParams (values);
+    p.ref->beginPreset();
     renderBlock (p, {});
     renderBlock (p, {});
     CHECK_EQ (p.mismatches, 0);
@@ -344,8 +348,11 @@ TEST (param_snapshot_a_write_of_the_held_value_derives_nothing_again)
             values.plain[i] = p.inc->getParam (paramTable()[i].id);
         const auto bi = statsOf (p, false), br = statsOf (p, true);
         p.inc->setPresetParams (values);
+        p.inc->beginPreset();
         p.ref->setPresetParams (values);
-        renderBlock (p, {});
+        p.ref->beginPreset();
+        for (int blk = 0; blk < 8; ++blk)   // the chord sounds: the old output fades out first (kPresetFadeSeconds), the state is taken at the first block after the ramp
+            renderBlock (p, {});
         const auto di = deltaOf (false, bi), dr = deltaOf (true, br);
         CHECK_EQ (di.snapshots, 0u);
         CHECK_EQ (dr.snapshots, 1u);
