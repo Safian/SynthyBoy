@@ -38,12 +38,8 @@ trap 'rmdir "$LOCK" 2>/dev/null' EXIT
 fail() { echo "k61-skin-ab: $*" >&2; exit 1; }
 field() { awk -F': ' -v k="$1" '$1 == k { print $2; exit }' "$2"; }
 
-install_open() { # package_dir: install, open the test project on the Play page, wait until the status file has the UI open time
-  "$REPO/scripts/k61-install.sh" "$1" > "$out/install.log" 2>&1 || { tail -5 "$out/install.log" >&2; fail "install failed: $1"; }
-  # the app restarts after an install: wait until the tool knows the screen (the splash is "unknown"), at most 2 minutes
-  for _ in $(seq 1 24); do sleep 5; $SCREEN status 2>/dev/null | grep -q -e 'project selector' -e '^on ' -e 'plugin' && break; done
-  sleep 25   # the selector is drawn before the app takes a project (measured: a tap right away is lost in the load)
-  $SCREEN open Play > "$out/open.log" 2>&1 || { sleep 30; $SCREEN open Play > "$out/open.log" 2>&1; } || { tail -3 "$out/open.log" >&2; fail "the Play page did not open after the install of $1"; }
+install_open() { # package_dir: install, open the test project on the Play page (scripts/k61-install-open.sh)
+  "$REPO/scripts/k61-install-open.sh" "$1" Play > "$out/open.log" 2>&1 || { tail -3 "$out/open.log" >&2; fail "the Play page did not open after the install of $1"; }
 }
 
 : > "$out/summary.txt"

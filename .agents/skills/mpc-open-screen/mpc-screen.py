@@ -9,6 +9,9 @@
                                   plugin's overlay plane composed over it), OUT-host.png the host alone
   mpc-screen.py photo OUT         only the picture of what is on screen now
   mpc-screen.py status            what is on screen: the plugin screen, the project selector, or unknown
+  mpc-screen.py footer [N]        what the six footer cells show (key, active, arrow, empty) and the plugin page; with N (1..6) it
+                                  first taps that cell if the screen shows a key or an arrow there (a diagnosis step for a page the
+                                  plugin does not report, e.g. an empty host tab); combine with --photo
   mpc-screen.py list              every screen with its tab name, footer key and sub-tab
   --device k61|xl                 the device (default: MPC_DEVICE or k61); both profiles are checked on their device
 
@@ -479,10 +482,21 @@ def main(argv):
         view = navigate(dev, " ".join(args[1:]) if len(args) >= 2 else None)
         if len(args) == 1:
             print("mpc-screen: plugin screen %s" % view)
+    elif args[0] == "footer" and len(args) <= 2:
+        cells = dev.footer()
+        if len(args) == 2:      # tap one footer cell (1..6), only where the screen shows a key or an arrow there
+            n = int(args[1]) - 1
+            if not 0 <= n < 6 or cells[n] == "empty":
+                sys.exit("mpc-screen: footer cell %s shows no key (%s); nothing tapped" % (args[1], " ".join(cells)))
+            dev.tap(profile["footer_x"][n], profile["key_y"])
+            time.sleep(2.0)
+            cells = dev.footer()
+        state, view = dev.status()
+        print("mpc-screen: footer %s; plugin page: %s" % (" ".join(cells), view or "none (%s)" % state))
     elif args[0] == "photo" and len(args) == 2 and photo is None:
         photo = args[1]
     else:
-        sys.exit("usage: mpc-screen.py [--device k61|xl] open [<screen>] [--photo OUT] | photo OUT | status | list")
+        sys.exit("usage: mpc-screen.py [--device k61|xl] open [<screen>] [--photo OUT] | photo OUT | footer [N] | status | list")
     if photo is not None:
         time.sleep(1.0)      # the page settles after the last tap
         try:
