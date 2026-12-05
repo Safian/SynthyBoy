@@ -69,7 +69,7 @@ The packager performs strict verification of the plugin folder before creating t
 
 On any verification failure, the script aborts with a descriptive error message and exit code 1.
 
-The output consists of `SynthyBoy-MPC-<version>-armv7.zip` and `SynthyBoy-MPC-<version>-aarch64.zip` (or `SynthyBoy-MPC-<version>.zip` if `--arch combined` is specified for reproducing legacy packages), each holding exactly the single top-level plugin folder `Safian - VST - SynthyBoy/` with architecture-tailored `INSTALL.txt` and `LICENSE` included inside the folder. The archives are reproducible (sorted entries, fixed timestamps, macOS metadata files such as `._*` and `.DS_Store` excluded) and accompanied by `<zip>.sha256`.
+The output consists of `SynthyBoy-MPC-<version>-armv7.zip` and `SynthyBoy-MPC-<version>-aarch64.zip`, each holding exactly the single top-level plugin folder `Safian - VST - SynthyBoy/` with architecture-tailored `INSTALL.txt` and `LICENSE` included inside the folder. The archives are reproducible (sorted entries, fixed timestamps, macOS metadata files such as `._*` and `.DS_Store` excluded) and accompanied by `<zip>.sha256`.
 
 `INSTALL.txt` explains installation to `VST2 Plugins` on an internal drive or external USB/SD storage, required MPC OS version (3.10.1 or later), enabling the enhancement switches under **Preferences → Enhancements (Beta)** (**Enable Enhancements** and **External Plugin Support**), how to load the instrument, removal, third-party plugin stability notes, the AGPL-3.0-or-later license and source repository URL, and the Akai / inMusic disclaimer.
 

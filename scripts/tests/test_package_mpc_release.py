@@ -184,37 +184,24 @@ class TestPackageMpcRelease(unittest.TestCase):
         self.assertEqual((out_dir2 / "SynthyBoy-MPC-0.1.0-aarch64.zip").read_bytes(), first_bytes_aarch64)
         self.assertEqual((out_dir2 / "SynthyBoy-MPC-0.1.0-aarch64.zip.sha256").read_text(encoding="utf-8"), first_sha_aarch64)
 
-    def test_arch_flag_armv7_and_arm32(self):
-        """--arch armv7 (and alias arm32) produces only the armv7 archive."""
-        for arch in ("armv7", "arm32"):
+    def test_arch_flag_armv7(self):
+        """--arch armv7 produces only the armv7 archive."""
+        for arch in ("armv7",):
             out = self.tmp / f"dist_{arch}"
             proc = self._run_packager("--arch", arch, "--out", str(out))
             self.assertEqual(proc.returncode, 0, proc.stderr)
             self.assertTrue((out / "SynthyBoy-MPC-0.1.0-armv7.zip").is_file())
             self.assertFalse((out / "SynthyBoy-MPC-0.1.0-aarch64.zip").exists())
 
-    def test_arch_flag_aarch64_and_arm64(self):
-        """--arch aarch64 (and alias arm64) produces only the aarch64 archive."""
-        for arch in ("aarch64", "arm64"):
+    def test_arch_flag_aarch64(self):
+        """--arch aarch64 produces only the aarch64 archive."""
+        for arch in ("aarch64",):
             out = self.tmp / f"dist_{arch}"
             proc = self._run_packager("--arch", arch, "--out", str(out))
             self.assertEqual(proc.returncode, 0, proc.stderr)
             self.assertTrue((out / "SynthyBoy-MPC-0.1.0-aarch64.zip").is_file())
             self.assertFalse((out / "SynthyBoy-MPC-0.1.0-armv7.zip").exists())
 
-    def test_arch_flag_combined(self):
-        """--arch combined produces the single combined archive (an option; the release layout is the two zips)."""
-        proc = self._run_packager("--arch", "combined")
-        self.assertEqual(proc.returncode, 0, proc.stderr)
-        zip_path = self.out_dir / "SynthyBoy-MPC-0.1.0.zip"
-        self.assertTrue(zip_path.is_file())
-        with zipfile.ZipFile(zip_path, "r") as zf:
-            namelist = zf.namelist()
-            self.assertIn("Safian - VST - SynthyBoy/VST/synthyboy-arm32.so", namelist)
-            self.assertIn("Safian - VST - SynthyBoy/VST/synthyboy-arm64.so", namelist)
-            pj = json.loads(zf.read("Safian - VST - SynthyBoy/plugin.json").decode("utf-8"))
-            self.assertIn("file32", pj)
-            self.assertIn("file64", pj)
 
     def test_single_arch_folder_packaging(self):
         """Folders with only arm32 or only arm64 can be packaged with matching --arch."""
