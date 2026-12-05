@@ -7,6 +7,10 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van). Eg
 1. **A `shell-mpc/accept.sh` legyen zöld minden kiadásjelölt előtt**: végigfut hiba nélkül (`ACCEPT OK`), a `stub_host`, a TSan, az ASan, a `views_host`, a `mixer_binding_host` és a paraméterellenőrzések is.
 2. **Hivatalos kiadásjelölt zipek (`armv7` + `aarch64`), SHA-256 összegek, `tested.json`, verzió**: a `--release` zipek újraépülnek az aktuális fáról (`scripts/package-mpc-release.py`, `scripts/product_version.py`), az összegek és a `tested.json` megvannak. Kész, ha a zipek újraépültek, és a zip-telepítő ellenőrzések (`scripts/tests/test_package_mpc_release.py`) zöldek.
 
+## 1.0
+
+- [ ] T-342 Paraméterindex-freeze az 1.0-tól. Az 1.0 kiadott host-paraméterlistája legyen a rögzített alap. A későbbi változások őrizzék meg a kiadott index és paraméterkulcs párokat, hogy a mentett Q-Link hozzárendelések és automatizálási sávok ugyanarra a vezérlőre mutassanak. Kész, ha az alaplista a repóban van, és egy ellenőrzés jelzi a kiadott index átszámozását vagy másik paraméterhez rendelését.
+
 ## Eszközön megnézendők (az owner végigjárja; a megjegyzés a tétel alá kerül)
 
 ### Osc
@@ -31,7 +35,6 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van). Eg
 - [ ] T-179 A két példányos Macros -> Osc -> Play átmenet "0 elavult képkocka": az elavult képkockát a plugin saját számlálója méri; arra, hogyan váltja a host a példányok oldalát, nincs forrás (az Open MPC `NOTES.md` csak az insert-kori skinkötést írja le). Kész, ha forrás vagy az owner szava eldönti, kell-e a vizsgálat.
 - [ ] T-184 A 16 Q-Link gomb OLED neve, célja és az LFO SMOOTH Q4/Q5 az XL-en: a nevek a `Q-Links.json` és `effGetParamName` útján jönnek (SDK `ui-reference.md` 8, `host-contract.md`), a kód ezt a q_router tesztekkel követi (`q_router_host`, `q_router_review_host`); arra, mit mutat az XL OLED ismeretlen vagy odatévedt indexnél, nincs forrás (`open-mpc-qlinks.md` 5. szakasz). Kész, ha forrás vagy az owner szava eldönti, kell-e a vizsgálat.
 - [ ] T-188 A fizikai VOLUME Q-Link a master hangerőt ugrás nélkül mozgatja: a `master.volume` az 1. host paraméter (host index 0), a host a 0. paramétert minden prepare-nél 1.0-ra majd vissza állítja (SDK `host-contract.md` 7. lépés, Open MPC `NOTES.md`), amit a kód a `synthyboy_mpc.cpp` "parameter 0 toggle" ágában visszatartja; arra, hogy a VOLUME Q-Link melyik host paramétert hajtja, nincs forrás. Kész, ha forrás vagy az owner szava eldönti.
-- [ ] T-342 Ügynöki javaslat (nem tiltás, nem kiadási feltétel): az Open MPC a kiadott host-paraméterindexeket lock fájlban rögzíti (`docs/NOTES.md` "params.lock", `docs/SDK-PORTING.md` 4. rész), mert a host a projektbe menti a Q-Link térkép és az automatizálás indexeit, és egy átszámozás után a mentett projekt régi indexekre mutat. Nálunk az indexek szabadon változhatnak; a tulajdonos szavai: "1.0-ig kibaszunk mindent". Kész, ha a tulajdonos eldöntötte, kell-e ilyen zárolás az 1.0-tól, vagy a sor törölve van.
 - [ ] T-192 Key 61: futtass 2-4 SynthyBoy sávot együtt; kész, ha nincs Spectral indítási tüske, a 4. sáv belefér a RAM-ba, és a pluginlista görgetése nem omlik össze.
   - megjegyzés: 
 - [ ] T-189 Megosztott .xpl csempe megnyitása és betöltése (XL); USB-egér hotspot, z-sorrend, kattintás és görgetés (XL, Key 61): egy forrás sem írja le, hogyan kezeli a host a megosztott .xpl-t külső pluginhoz és az USB-egeret a plugin-oldalon (Open MPC `docs/SDK-PORTING.md` 16. szakasz csak az .xpl plugin-útvonalát írja: a host eltérő útvonalnál "not for this plugin"-t mond). Kész, ha forrás vagy az owner szava eldönti.
