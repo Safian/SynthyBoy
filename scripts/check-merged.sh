@@ -1,0 +1,51 @@
+#!/bin/bash
+# Copyright (C) 2026 Safian Szabolcs
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# The checks of a merged tree, run ONCE after an integration round (workers do not run them): native configure + build, the quick test
+# set, and on request the thread sanitizer run, the parameter audit and the Key 61 package.
+# usage: scripts/check-merged.sh [--tsan] [--audit] [--k61 | --k61-no-install] [--jobs N] [--log FILE]
+#   --tsan            also scripts/test-sanitizers.sh tsan
+#   --audit           also the slow parameter audit ctest (synthyboy_param_audit_scan, about 10 minutes)
+#   --k61             also scripts/build-k61.sh (arm32 build, archive, install on the Key 61); --k61-no-install: build and archive only
+#   --jobs N          build jobs (default 4); --log FILE: where the full output goes (default: a temporary file, its path is printed)
+# Heavy steps take a build slot (BUILDSLOT, default: ../.hw-local/tools/buildslot.sh next to the project's parent folder) when it exists.
+# Prints one line per step (ok / FAILED with the failing lines); exit 1 when a step failed. Later steps still run after a failed one.
+set -u
+REPO=$(cd "$(dirname "$0")/.." && pwd); cd "$REPO" || exit 2
+tsan=0; audit=0; k61=; jobs=4; log=
+while [ $# -gt 0 ]; do
+  case $1 in
+    -h|--help) sed -n '5,13p' "$0"; exit 0 ;;
+    --tsan) tsan=1; shift ;;
+    --audit) audit=1; shift ;;
+    --k61) k61=install; shift ;;
+    --k61-no-install) k61=archive; shift ;;
+    --jobs) jobs=$2; shift 2 ;;
+    --log) log=$2; shift 2 ;;
+    *) echo "check-merged: unknown argument $1 (see --help)" >&2; exit 2 ;;
+  esac
+done
+[ -n "$log" ] || log=$(mktemp -t check-merged)
+: > "$log"
+slot=${BUILDSLOT:-$REPO/../../.hw-local/tools/buildslot.sh}
+[ -f "$slot" ] && SLOT=(bash "$slot") || SLOT=()
+bad=0
+step() { # name, command...
+  local name=$1; shift
+  echo "== $name" >> "$log"
+  if "$@" >> "$log" 2>&1; then echo "check-merged: $name ok"; else bad=1; echo "check-merged: $name FAILED"; fi
+}
+step configure cmake --preset dev
+step build "${SLOT[@]}" cmake --build --preset dev -j"$jobs"
+step "ctest quick" "${SLOT[@]}" ctest --preset quick
+grep -E "tests passed|\*\*\*Failed|\(Failed\)|Timeout" "$log" | sed 's/^/  /'
+[ $tsan = 1 ] && { step tsan "${SLOT[@]}" scripts/test-sanitizers.sh tsan; grep -E "WARNING: ThreadSanitizer|data race" "$log" | sort | uniq -c | head -5 | sed 's/^/  /'; }
+[ $audit = 1 ] && step "param audit" "${SLOT[@]}" ctest --preset dev -R synthyboy_param_audit_scan
+case $k61 in
+  install) step "key 61 package" "${SLOT[@]}" scripts/build-k61.sh --jobs "$jobs" ;;
+  archive) step "key 61 package" "${SLOT[@]}" scripts/build-k61.sh --jobs "$jobs" --no-install ;;
+esac
+[ -n "$k61" ] && grep -E "^build-k61.sh:|error:" "$log" | tail -3 | sed 's/^/  /'
+echo "check-merged: log $log"
+exit $bad
