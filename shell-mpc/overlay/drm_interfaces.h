@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 #include "geometry.h"
 #include "vblank_pacer.h"
@@ -66,8 +67,24 @@ public:
     virtual bool nextPlane (std::string& /*why*/) { return false; }
     /** Appends "key: value" lines about the discovery (device, CRTC, planes, refresh, how long it took) to the status file. */
     virtual void describe (std::string& /*out*/) const {}
+    /** Copies the overlay plane's current framebuffer on scanout (panel dimensions `w x h`, ARGB8888 premultiplied). false: plane off or unsupported format/modifier. */
+    virtual bool copyPlanePicture (std::vector<uint32_t>& /*px*/, int& /*w*/, int& /*h*/) { return false; }
     /** Statistics of the CPU path's presentation intervals (null: none). */
     virtual const PaceStats* paceStats() const noexcept { return nullptr; }
+};
+
+/** One host framebuffer mapped read-write (or readable for page verification). */
+struct WritableFrame
+{
+    uint64_t id = 0;
+    uint32_t* pixels = nullptr;
+    size_t strideBytes = 0;
+    int w = 0, h = 0;
+
+    bool usable() const noexcept
+    {
+        return id != 0 && pixels != nullptr && w > 0 && h > 0 && strideBytes >= static_cast<size_t> (w) * 4u && (strideBytes % 4u) == 0u;
+    }
 };
 
 /** Can a framebuffer of this layout be mapped and read as 4 byte pixels: pixels at least a row wide, sane sizes, nothing that overflows 32 bits or maps more than 256 MB. The source checks
@@ -111,6 +128,46 @@ public:
     virtual void release() noexcept {}
     /** Non-empty: the source can never work (the display was not found, ...): the module disables itself at once with this reason. */
     virtual std::string fatalError() const { return {}; }
+    /** Identity of the front framebuffer held by begin (). 0 outside begin / end or when unavailable. */
+    virtual uint64_t bufferId() const noexcept { return 0; }
+    /** Writes the currently mapped writable host framebuffers into `out` (at most `max`; front buffer first if writable). Returns count written. */
+    virtual int writableFrames (WritableFrame* /*out*/, int /*max*/) noexcept { return 0; }
+    /** Finishes any writable buffer access started by writableFrames (), syncing DMA-BUF writes back for scanout. */
+    virtual void endWritable() noexcept {}
+    /** Appends status details for host buffer mappings. */
+    virtual void describe (std::string& /*out*/) const {}
+};
+
+/** Adapts one mapped WritableFrame into a read-only IFrameSource so PageDetector can inspect any back buffer identically to the front buffer. */
+class BufferFrameView final : public IFrameSource
+{
+public:
+    explicit BufferFrameView (const WritableFrame& frame) noexcept : frame_ (frame) {}
+
+    bool begin (int& panelW, int& panelH) override
+    {
+        if (! frame_.usable())
+            return false;
+        panelW = frame_.w;
+        panelH = frame_.h;
+        active_ = true;
+        return true;
+    }
+
+    bool pixel (int px, int py, uint32_t& rgb) noexcept override
+    {
+        if (! active_ || px < 0 || py < 0 || px >= frame_.w || py >= frame_.h)
+            return false;
+        const size_t stridePx = frame_.strideBytes / 4u;
+        rgb = frame_.pixels[static_cast<size_t> (py) * stridePx + static_cast<size_t> (px)] & 0x00ffffffu;
+        return true;
+    }
+
+    void end() noexcept override { active_ = false; }
+
+private:
+    WritableFrame frame_;
+    bool active_ = false;
 };
 
 }} // namespace synthyboy_mpc::overlay

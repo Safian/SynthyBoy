@@ -376,6 +376,109 @@ inline bool blurredPicture (IFrameSource& src, const BlurSource* s, int n, int r
     return anyEvidence;
 }
 
+constexpr int kFitMargin = 4;
+constexpr double kFitMeanTolerance = 1.5;
+constexpr int kPatchMargin = 12;
+
+/** Small rectangle of awake or dimmed host pixels around one marker or instance square. */
+struct Patch
+{
+    int x = 0, y = 0, w = 0, h = 0;
+    std::vector<uint32_t> rgb;
+    bool valid() const noexcept { return w > 0 && h > 0 && rgb.size() == static_cast<size_t> (w) * static_cast<size_t> (h); }
+};
+
+/** Reads the UI rectangle `p` (`0xRRGGBB`) from `src` at `rotation`. */
+inline bool readPatch (IFrameSource& src, Patch& p, int rotation, int panelW, int panelH)
+{
+    p.rgb.clear();
+    if (p.w <= 0 || p.h <= 0)
+        return false;
+    p.rgb.reserve (static_cast<size_t> (p.w) * static_cast<size_t> (p.h));
+    for (int y = 0; y < p.h; ++y)
+    {
+        for (int x = 0; x < p.w; ++x)
+        {
+            int px = 0, py = 0;
+            uint32_t v = 0;
+            uiPointToPanel (rotation, p.x + x, p.y + y, panelW, panelH, px, py);
+            if (! src.pixel (px, py, v))
+            {
+                p.rgb.clear();
+                return false;
+            }
+            p.rgb.push_back (v & 0xffffffu);
+        }
+    }
+    return true;
+}
+
+struct BlurFit
+{
+    bool ok = false;
+    double factor = 1.0, meanError = 0.0, maxError = 0.0, contrast = 0.0;
+};
+
+/** Fits `now` as `awake` convolved with the measured separable box blur times one brightness factor. */
+inline BlurFit fitBlurred (const Patch& awake, const Patch& now)
+{
+    BlurFit r;
+    if (! awake.valid() || ! now.valid() || awake.x != now.x || awake.y != now.y || awake.w != now.w || awake.h != now.h)
+        return r;
+    const int w = awake.w, h = awake.h, m = kFitMargin;
+    if (w <= 2 * m || h <= 2 * m)
+        return r;
+    double wgt[9];
+    for (int k = -4; k <= 4; ++k)
+        wgt[k + 4] = detail::boxCover (0, k, 1);
+    std::vector<double> b (static_cast<size_t> (w - 2 * m) * static_cast<size_t> (h - 2 * m) * 3u);
+    double sbb = 0.0, sbn = 0.0;
+    double lo[3] = { 1e9, 1e9, 1e9 }, hi[3] = { -1e9, -1e9, -1e9 };
+    size_t i = 0;
+    for (int y = m; y < h - m; ++y)
+    {
+        for (int x = m; x < w - m; ++x)
+        {
+            for (int c = 0; c < 3; ++c, ++i)
+            {
+                double v = 0.0;
+                for (int j = -4; j <= 4; ++j)
+                    for (int k = -4; k <= 4; ++k)
+                        v += wgt[j + 4] * wgt[k + 4] * detail::channelOf (awake.rgb[static_cast<size_t> (y + j) * static_cast<size_t> (w) + static_cast<size_t> (x + k)], c);
+                b[i] = v;
+                const double n = detail::channelOf (now.rgb[static_cast<size_t> (y) * static_cast<size_t> (w) + static_cast<size_t> (x)], c);
+                sbb += v * v;
+                sbn += v * n;
+                lo[c] = std::min (lo[c], v);
+                hi[c] = std::max (hi[c], v);
+            }
+        }
+    }
+    for (int c = 0; c < 3; ++c)
+        r.contrast = std::max (r.contrast, hi[c] - lo[c]);
+    if (sbb <= 0.0)
+        return r;
+    const double f = sbn / sbb;
+    double sum = 0.0;
+    i = 0;
+    for (int y = m; y < h - m; ++y)
+    {
+        for (int x = m; x < w - m; ++x)
+        {
+            for (int c = 0; c < 3; ++c, ++i)
+            {
+                const double e = std::fabs (detail::channelOf (now.rgb[static_cast<size_t> (y) * static_cast<size_t> (w) + static_cast<size_t> (x)], c) - f * b[i]);
+                sum += e;
+                r.maxError = std::max (r.maxError, e);
+            }
+        }
+    }
+    r.meanError = sum / static_cast<double> (b.size());
+    r.factor = std::fabs (f - 1.0) < 0.04 ? 1.0 : (std::fabs (f - kDimFactor) < 0.03 ? kDimFactor : f);
+    r.ok = f >= kMinFactor && f <= kMaxFactor && r.contrast >= kBlurMinContrast && r.meanError <= kFitMeanTolerance && r.maxError <= kBlurTolerance + kBlurRelTolerance * r.contrast;
+    return r;
+}
+
 /** What the controller does with a detection tick. */
 struct Verdict
 {

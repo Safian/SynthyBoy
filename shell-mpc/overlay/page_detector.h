@@ -81,23 +81,9 @@ public:
             bool all = true, rightOnlyMissing = true, rightMarkerOk = false;
             for (int m = 0; m < 2; ++m)
             {
-                const MarkerSpec& spec = markers_[i * 2 + m];
-                bool markerOk = true;
-                const Rect& r = spec.rect;
-                const int ix = r.w > 3 ? 1 : 0, iy = r.h > 3 ? 1 : 0;
-                const int xs[5] = { r.x + ix, r.x + r.w - 1 - ix, r.x + ix, r.x + r.w - 1 - ix, r.x + r.w / 2 };
-                const int ys[5] = { r.y + iy, r.y + iy, r.y + r.h - 1 - iy, r.y + r.h - 1 - iy, r.y + r.h / 2 };
-                for (int k = 0; k < 5; ++k)
-                {
-                    int px, py;
-                    uint32_t v = 0;
-                    uiPointToPanel (rotation, xs[k], ys[k], w, h, px, py);
-                    const bool ok = source_.pixel (px, py, v);
-                    if (k == 4)
-                        d.seen[i][m] = ok ? v : 0xffffffffu;
-                    if (! ok || ! close (v, spec.rgb))
-                        markerOk = false;
-                }
+                uint32_t centre = 0xffffffffu;
+                const bool markerOk = markerOnSource (source_, markers_[i * 2 + m], rotation, w, h, &centre);
+                d.seen[i][m] = centre;
                 if (m == 1)
                     rightMarkerOk = markerOk;
                 if (! markerOk)
@@ -110,7 +96,7 @@ public:
             if (rightMarkerOk && d.rightView < 0)
                 d.rightView = i;
             // the right marker lies under the host's Q-Link panel and the view's instance picture does not (the pages of the Play tab): the left marker and the panel's own look say the page is still there
-            if (! all && rightOnlyMissing && instances_ && markers_[i * 2 + 1].rect.x >= kPanelLineX + 2 && instances_[i].x + instances_[i].w < kPanelLineX && qlinkPanelOnScreen (rotation, w, h))
+            if (! all && rightOnlyMissing && instances_ && markers_[i * 2 + 1].rect.x >= kPanelLineX + 2 && instances_[i].x + instances_[i].w < kPanelLineX && qlinkPanelOnSource (source_, rotation, w, h))
             {
                 all = true;
                 if (d.view < 0)
@@ -119,28 +105,30 @@ public:
             if (! all && rightOnlyMissing && d.partialView < 0)
             {
                 d.partialView = i;
-                d.partialLook = qlinkPanelOnScreen (rotation, w, h);
+                d.partialLook = qlinkPanelOnSource (source_, rotation, w, h);
             }
             if (all && d.view < 0)
             {
                 d.view = i;
                 if (instances_)
-                    readInstance (instances_[i], rotation, w, h, d);
+                    readInstanceFromSource (source_, instances_[i], rotation, w, h, d);
             }
         }
         const int candidate = d.view >= 0 ? d.view : d.partialView;
         if (backgrounds_ && candidate >= 0 && backgrounds_[candidate].rect.w > 0 &&
-            sentinelInFrame (rotation, w, h, backgrounds_[candidate].rect, backgrounds_[candidate].rgb))
+            markerOnSource (source_, MarkerSpec { backgrounds_[candidate].rect, backgrounds_[candidate].rgb }, rotation, w, h))
             d.sentinelView = candidate;
         d.nativeModal = modal != nullptr && modalMarkers > 0;
         for (int i = 0; i < modalMarkers && d.nativeModal; ++i)
-            d.nativeModal = sentinelInFrame (rotation, w, h, modal[i].rect, modal[i].rgb);
+            d.nativeModal = markerOnSource (source_, modal[i], rotation, w, h);
         for (int i = 0; i < actionMarkers && d.nativeModal; ++i)
-            if (sentinelInFrame (rotation, w, h, actions[i].rect, actions[i].rgb))
+            if (markerOnSource (source_, actions[i], rotation, w, h))
             {
                 d.nativeActionPopup = i;
                 break;
             }
+        if (d.view >= 0 && ! d.nativeModal)
+            rememberAwakePatches (d.view, rotation, d.slot, w, h, d.qlinkPanel);
         source_.end();
         return d;
     }
@@ -222,13 +210,141 @@ public:
         if (! r.ok && n == 3 && s[2].known
             && standby::blurredPicture (source_, s, n, rotation, w, h, 1.0, false, standby::BlurBackdrop::NativeSkinRow))
             r = { true, true, 1.0 };
+        // Fallback using the live awake patches remembered for this view and slot (handles styled native rows beneath markers such as Osc A).
+        const bool slotMatches = ! (instances_ && instances_[view].w > 0)
+            || (awake_[2].valid() && (slot < 0 || awakeSlot_ < 0 || slot == awakeSlot_));
+        if (! r.ok && view == awakeView_ && rotation == awakeRotation_ && awake_[0].valid() && slotMatches)
+        {
+            bool fitOk = true;
+            double f0 = 1.0;
+            for (int m : { 0, 2, 1 })
+            {
+                if (! awake_[m].valid())
+                    continue;
+                standby::Patch now;
+                now.x = awake_[m].x; now.y = awake_[m].y; now.w = awake_[m].w; now.h = awake_[m].h;
+                const standby::BlurFit fit = standby::readPatch (source_, now, rotation, w, h) ? standby::fitBlurred (awake_[m], now) : standby::BlurFit();
+                if (m == 0)
+                    f0 = fit.factor;
+                const bool good = fit.ok && std::fabs (fit.factor - f0) <= 0.05;
+                if (! good && ! (m == 1 && rightMayBeUnderPanel))
+                {
+                    fitOk = false;
+                    break;
+                }
+            }
+            if (fitOk)
+                r = { true, true, f0 };
+        }
         source_.end();
         return r;
     }
 
+    /** Verifies on `src` (already opened on this buffer, or opened/closed here) that `expectedView` at `rotation` and `expectedSlot` is still shown, without a native modal. */
+    bool matchesSource (IFrameSource& src, int expectedView, int expectedSlot, int rotation, bool qlinkPanelOk,
+                        bool requireSentinel = false, const MarkerSpec* modal = nullptr, int modalMarkers = 0) const
+    {
+        if (expectedView < 0 || expectedView >= count_)
+            return false;
+        int w = 0, h = 0;
+        if (! src.begin (w, h))
+            return false;
+        struct End { IFrameSource& s; ~End() { s.end(); } } endGuard { src };
+        if (! markerOnSource (src, markers_[expectedView * 2 + 0], rotation, w, h))
+            return false;
+        if (! markerOnSource (src, markers_[expectedView * 2 + 1], rotation, w, h))
+        {
+            const bool rightPanel = qlinkPanelOk && instances_ && markers_[expectedView * 2 + 1].rect.x >= kPanelLineX + 2
+                && instances_[expectedView].x + instances_[expectedView].w < kPanelLineX && qlinkPanelOnSource (src, rotation, w, h);
+            if (! rightPanel)
+                return false;
+        }
+        if (instances_ && instances_[expectedView].w > 0 && expectedSlot >= 0 && expectedSlot < mpckit::kMaxInstances)
+        {
+            Detection tmp;
+            readInstanceFromSource (src, instances_[expectedView], rotation, w, h, tmp);
+            if (tmp.slot != expectedSlot)
+                return false;
+        }
+        if (requireSentinel && backgrounds_ && backgrounds_[expectedView].rect.w > 0
+            && ! markerOnSource (src, MarkerSpec { backgrounds_[expectedView].rect, backgrounds_[expectedView].rgb }, rotation, w, h))
+            return false;
+        if (modal != nullptr && modalMarkers > 0)
+        {
+            bool modalOpen = true;
+            for (int i = 0; i < modalMarkers && modalOpen; ++i)
+                modalOpen = markerOnSource (src, modal[i], rotation, w, h);
+            if (modalOpen)
+                return false;
+        }
+        return true;
+    }
+
+    /** Convenience overload that wraps `frame` via BufferFrameView and verifies page identity before reading/modifying its pixels. */
+    bool matchesFrame (const WritableFrame& frame, int expectedView, int expectedSlot, int rotation, bool qlinkPanelOk,
+                       bool requireSentinel = false, const MarkerSpec* modal = nullptr, int modalMarkers = 0) const
+    {
+        BufferFrameView view (frame);
+        return matchesSource (view, expectedView, expectedSlot, rotation, qlinkPanelOk, requireSentinel, modal, modalMarkers);
+    }
+
 private:
+    void rememberAwakePatches (int view, int rotation, int slot, int w, int h, bool rightCovered)
+    {
+        const bool sameBase = view == awakeView_ && rotation == awakeRotation_
+            && (! (instances_ && instances_[view].w > 0) || slot < 0 || slot == awakeSlot_);
+        if (! sameBase)
+        {
+            for (auto& a : awake_)
+                a = standby::Patch();
+            awakeView_ = view;
+            awakeRotation_ = rotation;
+            awakeSlot_ = slot;
+        }
+        const int uiW = (rotation == 90 || rotation == 270) ? h : w;
+        const int uiH = (rotation == 90 || rotation == 270) ? w : h;
+        for (int m = 0; m < 3; ++m)
+        {
+            if (m == 1 && rightCovered)
+                continue;
+            if (m == 2 && ! (instances_ && instances_[view].w > 0))
+                continue;
+            if (awake_[m].valid())
+                continue;
+            const Rect q = m == 2 ? instances_[view] : markers_[view * 2 + m].rect;
+            standby::Patch p;
+            const int x0 = std::max (0, q.x - standby::kPatchMargin), y0 = std::max (0, q.y - standby::kPatchMargin);
+            const int x1 = std::min (uiW, q.x + q.w + standby::kPatchMargin), y1 = std::min (uiH, q.y + q.h + standby::kPatchMargin);
+            p.x = x0; p.y = y0; p.w = x1 - x0; p.h = y1 - y0;
+            if (! standby::readPatch (source_, p, rotation, w, h))
+                p = standby::Patch();
+            awake_[m] = std::move (p);
+        }
+    }
+
+    static bool markerOnSource (IFrameSource& src, const MarkerSpec& spec, int rotation, int w, int h, uint32_t* centreOut = nullptr)
+    {
+        bool markerOk = true;
+        const Rect& r = spec.rect;
+        const int ix = r.w > 3 ? 1 : 0, iy = r.h > 3 ? 1 : 0;
+        const int xs[5] = { r.x + ix, r.x + r.w - 1 - ix, r.x + ix, r.x + r.w - 1 - ix, r.x + r.w / 2 };
+        const int ys[5] = { r.y + iy, r.y + iy, r.y + r.h - 1 - iy, r.y + r.h - 1 - iy, r.y + r.h / 2 };
+        for (int k = 0; k < 5; ++k)
+        {
+            int px = 0, py = 0;
+            uint32_t v = 0;
+            uiPointToPanel (rotation, xs[k], ys[k], w, h, px, py);
+            const bool ok = src.pixel (px, py, v);
+            if (k == 4 && centreOut != nullptr)
+                *centreOut = ok ? v : 0xffffffffu;
+            if (! ok || ! close (v, spec.rgb))
+                markerOk = false;
+        }
+        return markerOk;
+    }
+
     /** The panel's signature in the framebuffer: on every sample row the black line (x 1024 and 1025), not black just left of it, the fill colour at three columns right of it. */
-    bool qlinkPanelOnScreen (int rotation, int w, int h)
+    static bool qlinkPanelOnSource (IFrameSource& src, int rotation, int w, int h)
     {
         for (int y : kPanelRows)
         {
@@ -238,7 +354,7 @@ private:
                 int px, py;
                 uint32_t v = 0;
                 uiPointToPanel (rotation, xs[k], y, w, h, px, py);
-                if (! source_.pixel (px, py, v))
+                if (! src.pixel (px, py, v))
                     return false;
                 const bool wantBlack = k == 1 || k == 2, wantFill = k >= 3;
                 if (wantBlack && ! close (v, 0x000000u))
@@ -253,7 +369,7 @@ private:
     }
 
     /** The five sample pixels of the instance picture (the same pattern as a marker) must all be the same colour of the table. */
-    void readInstance (const Rect& r, int rotation, int w, int h, Detection& d)
+    void readInstanceFromSource (IFrameSource& src, const Rect& r, int rotation, int w, int h, Detection& d) const
     {
         const int ix = r.w > 3 ? 1 : 0, iy = r.h > 3 ? 1 : 0;
         const int xs[5] = { r.x + ix, r.x + r.w - 1 - ix, r.x + ix, r.x + r.w - 1 - ix, r.x + r.w / 2 };
@@ -264,7 +380,7 @@ private:
             int px, py;
             uint32_t v = 0;
             uiPointToPanel (rotation, xs[k], ys[k], w, h, px, py);
-            const bool ok = source_.pixel (px, py, v);
+            const bool ok = src.pixel (px, py, v);
             if (k == 4)
                 d.instanceSeen = ok ? v : 0xffffffffu;
             const int s = ok ? classifyInstanceRgb (v, kTolerance, *colours_) : kSlotUnknown;
@@ -284,28 +400,14 @@ private:
         return true;
     }
 
-    bool sentinelInFrame (int rotation, int w, int h, const Rect& r, uint32_t rgb)
-    {
-        const int ix = r.w > 3 ? 1 : 0, iy = r.h > 3 ? 1 : 0;
-        const int xs[5] = { r.x + ix, r.x + r.w - 1 - ix, r.x + ix, r.x + r.w - 1 - ix, r.x + r.w / 2 };
-        const int ys[5] = { r.y + iy, r.y + iy, r.y + r.h - 1 - iy, r.y + r.h - 1 - iy, r.y + r.h / 2 };
-        bool ok = true;
-        for (int k = 0; k < 5 && ok; ++k)
-        {
-            int px, py;
-            uint32_t v = 0;
-            uiPointToPanel (rotation, xs[k], ys[k], w, h, px, py);
-            ok = source_.pixel (px, py, v) && close (v, rgb);
-        }
-        return ok;
-    }
-
     IFrameSource& source_;
     const MarkerSpec* markers_;
     const MarkerSpec* backgrounds_;
     const Rect* instances_;
     const mpckit::InstanceColours* colours_;
     int count_;
+    standby::Patch awake_[3];
+    int awakeView_ = -1, awakeRotation_ = -1, awakeSlot_ = -1;
 };
 
 }} // namespace synthyboy_mpc::overlay

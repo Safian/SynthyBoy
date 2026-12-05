@@ -91,7 +91,7 @@ public:
         }
         osc_.syncNativeModulations (inst, stack, nativeui::targets::Osc);
         marks_ = OscMarks::of (inst, sel_, osc_.topPage());
-        display_.update (inst, sel_, in.targets, in.live, nowMs, counters_);
+        display_.update (inst, sel_, in.targets, in.live, nowMs, counters_, holdAnimation_);
         inst.setNativeText (nativeui::nativetext::OscMessage, display_.message());
         inst.setNativeOscWaveViewShown (hasWaveViewToggle());
     }
@@ -352,6 +352,37 @@ public:
         setNativeRouting (true);
         osc_.full().setNativePower (true);
     }
+    void setHoldAnimation (bool hold) noexcept { holdAnimation_ = hold; }
+    bool staticTransferSpec (StaticTransferSpec& spec) const noexcept
+    {
+        if (! hostBackground() || osc_.listOpen() || nativeModal_ || isNativeTuneActive()
+            || osc_.isNativeRootLoadShown() || display_.message()[0] != '\0')
+            return false;
+        const ui::Rect r = osc_.displayRect();
+        if (r.empty() || ! display_.valid() || r != osc_.full().displayRect())
+            return false;
+        spec = {};
+        spec.eligible = true;
+        spec.settled = ! display_.animating() && ! display_.isHot() && ! display_.hasLivePlay();
+        spec.region = { r.x, r.y, r.w, r.h };
+        auto addExclude = [&] (const ui::Rect& e) noexcept
+        {
+            if (! e.empty() && spec.numExcludes < StaticTransferSpec::kMaxExcludes)
+                spec.excludes[spec.numExcludes++] = { e.x, e.y, e.w, e.h };
+        };
+        if (osc_.full().hasNativePower())
+            addExclude (powerArea());
+        if (osc_.full().isNativeRoutingActive())
+            addExclude (routingArea());
+        addExclude (waveViewSlot());
+        uint32_t k = 2166136261u;
+        k = fnv (k, sel_);
+        k = fnv (k, display_.view());
+        k = fnv (k, display_.stackWeight() > 0.5f ? 1 : 0);
+        k = fnv (k, osc_.topPage());
+        spec.contentKey = k;
+        return true;
+    }
     ui::Rect selectorArea() const noexcept { return osc_.selectorArea(); }
     ui::Rect powerArea() const noexcept { return osc_.full().powerRect(); }
     ui::Rect routingArea() const noexcept { return osc_.routingArea(); }
@@ -544,7 +575,7 @@ private:
     int pressX_ = 0, pressY_ = 0, nativeMenu_ = -1;
     double pressAt_ = 0.0;
     bool nativeSelector_ = false, nativeRouting_ = false, nativePublished_ = false, nativeGroundReady_ = false;
-    bool nativeSettingsPublished_ = false, nativeSettingsPowered_ = false;
+    bool nativeSettingsPublished_ = false, nativeSettingsPowered_ = false, holdAnimation_ = false;
 };
 
 }} // namespace synthyboy_mpc::overlay

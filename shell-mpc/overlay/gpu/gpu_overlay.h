@@ -120,6 +120,12 @@ public:
     virtual bool show (const Rect& ui, const Rect& panel, int rotation, int viewIndex, const char* viewName, double nowMs) = 0;
     /** Hands a scene to the helper (written under the seqlock, then a kick). false: not active / not shown. */
     virtual bool submit (const SceneData& scene, double nowMs) = 0;
+    /** Sequence number of the last submitted scene (0 before first submit). */
+    virtual uint32_t submittedSeq() const noexcept { return 0; }
+    /** True once the helper acknowledged presentation of a frame >= `seq` during the current shown session (not hiding, not guard-blocked). */
+    virtual bool scenePresented (uint32_t /*seq*/) const noexcept { return false; }
+    /** True when the most recently submitted scene is confirmed presented on scanout (and not waiting on an unacked scene or guard). */
+    virtual bool latestPresented() const noexcept { return false; }
     /** The plane goes off (the helper takes it off and answers `hidden`). planeFree () becomes true with the answer, or after the clean-up when the helper does not answer. */
     virtual void hide (double nowMs) = 0;
     /** True once per page guard report of the helper (kMsgGuard) read by poll (): the controller then runs one page detection at once, in the same tick. */
@@ -246,6 +252,8 @@ public:
         panel_ = panel;
         rotation_ = rotation;
         viewIndex_ = viewIndex;
+        showFloorSeq_ = lastSeq_;
+        presentedValid_ = false;
         shown_ = true;
         return true;
     }
@@ -266,6 +274,22 @@ public:
             unackedSince_ = now;
         }
         return true;
+    }
+
+    uint32_t submittedSeq() const noexcept override { return lastSeq_; }
+
+    bool scenePresented (uint32_t seq) const noexcept override
+    {
+        return active() && shown_ && ! hiding_ && ! guard_.pending && presentedValid_
+            && seq != 0 && static_cast<int32_t> (seq - showFloorSeq_) > 0
+            && static_cast<int32_t> (acked_ - seq) >= 0;
+    }
+
+    bool latestPresented() const noexcept override
+    {
+        return active() && shown_ && ! hiding_ && ! guard_.pending && ! unacked_
+            && presentedValid_ && lastSeq_ != 0 && acked_ == lastSeq_
+            && static_cast<int32_t> (acked_ - showFloorSeq_) > 0;
     }
 
     bool guardPending() const noexcept override { return guard_.pending; }
@@ -307,6 +331,7 @@ public:
         if (! shown_)
             return;
         shown_ = false;
+        presentedValid_ = false;
         if (state_ != State::Running)
             return;
         if (! tr_.send (makeMsg (kMsgHide)))
@@ -408,9 +433,9 @@ private:
         ++starts_;
         state_ = State::Starting;
         startedAt_ = now;
-        shown_ = hiding_ = unacked_ = false;
+        shown_ = hiding_ = unacked_ = presentedValid_ = false;
         guard_.clear();
-        lastSeq_ = acked_ = 0;
+        lastSeq_ = acked_ = showFloorSeq_ = 0;
         lastHelperFrames_ = 0;
     }
 
@@ -440,6 +465,7 @@ private:
                 setPlaneMs_ = m.d / 1000.0;
                 skipped_ = m.e;
                 late_ = m.f;
+                presentedValid_ = shown_ && ! hiding_ && ! guard_.pending && static_cast<int32_t> (acked_ - showFloorSeq_) > 0;
                 if (unacked_)
                 {
                     if (static_cast<int32_t> (lastSeq_ - acked_) <= 0)
@@ -451,6 +477,7 @@ private:
             case kMsgGuard:
                 guard_.onGuard (m.a);
                 guardReported_ = true;
+                presentedValid_ = false;
                 return true;
             case kMsgHidden:
                 hiding_ = false;
@@ -468,8 +495,8 @@ private:
                     lastError_ = "the helper reports: " + text + "; " + why;
                     ++totalFailures_;
                     tr_.close();
-                    shown_ = hiding_ = unacked_ = false;
-        guard_.clear();
+                    shown_ = hiding_ = unacked_ = presentedValid_ = false;
+                    guard_.clear();
                     scheduleAfterFailure (now);
                     return false;
                 }
@@ -523,9 +550,9 @@ private:
                 tr_.kill();
         }
         cleanDisplay (! keepPlane_);
-        tr_.close();
-        shown_ = hiding_ = unacked_ = false;
+        shown_ = hiding_ = unacked_ = presentedValid_ = false;
         guard_.clear();
+        tr_.close();
     }
 
     void cleanDisplay (bool planeOff = true) noexcept
@@ -563,9 +590,9 @@ private:
         ++totalFailures_;
         tr_.kill();     // first: nothing of the helper may touch the plane any more
         cleanDisplay (true);
-        tr_.close();
-        shown_ = hiding_ = unacked_ = false;
+        shown_ = hiding_ = unacked_ = presentedValid_ = false;
         guard_.clear();
+        tr_.close();
         scheduleAfterFailure (now);
     }
 
@@ -606,7 +633,8 @@ private:
     RenderBlock render_ {};
     int wantStride_ = 0;   // 0: the hello's
     double startedAt_ = 0.0, runningSince_ = 0.0, retryAt_ = 0.0, unackedSince_ = 0.0, hideAt_ = 0.0;
-    uint32_t lastSeq_ = 0, acked_ = 0;
+    uint32_t lastSeq_ = 0, acked_ = 0, showFloorSeq_ = 0;
+    bool presentedValid_ = false;
     int failures_ = 0, rotation_ = 90, viewIndex_ = -1;
     unsigned starts_ = 0, restarts_ = 0, totalFailures_ = 0;
     unsigned long frames_ = 0, skipped_ = 0, late_ = 0, lastHelperFrames_ = 0;

@@ -99,6 +99,16 @@ struct HasDrawPageGround : std::false_type {};
 template <class Ui>
 struct HasDrawPageGround<Ui, decltype (void (std::declval<const Ui&>().drawPageGround (std::declval<gpu::SceneBuilder&>())))> : std::true_type {};
 
+template <class Ui, class = void>
+struct HasHoldAnimation : std::false_type {};
+template <class Ui>
+struct HasHoldAnimation<Ui, decltype (void (std::declval<Ui&>().setHoldAnimation (true)))> : std::true_type {};
+
+template <class Ui, class = void>
+struct HasStaticTransfer : std::false_type {};
+template <class Ui>
+struct HasStaticTransfer<Ui, decltype (void (std::declval<const Ui&>().staticTransferSpec (std::declval<StaticTransferSpec&>())))> : std::true_type {};
+
 template <class Ui>
 inline void drawPageGround (const Ui& ui, gpu::SceneBuilder& sb)
 {
@@ -162,6 +172,8 @@ public:
         pi.targets = in.targets;
         pi.instance = instance_;
         hooks_.fill (pi, in);
+        if constexpr (page::HasHoldAnimation<Ui>::value)
+            ui_.setHoldAnimation (in.holdAnimation);
         ui_.update (io, *in.ui, in.nowMs, pi);
         if (in.panelEdgeX != edgeX_)
         {
@@ -255,6 +267,26 @@ public:
             ui_.setHostBackground (on && hasSentinel());
         else
             (void) on;
+    }
+    bool staticTransferSpec (StaticTransferSpec& out) const noexcept override
+    {
+        if constexpr (page::HasStaticTransfer<Ui>::value)
+        {
+            if (! have_ || ! ui_.staticTransferSpec (out))
+                return false;
+            const int right = std::min (out.region.x + out.region.w, edgeX_);
+            out.region.w = std::max (0, right - out.region.x);
+            if (out.region.w <= 0 || out.region.h <= 0)
+                return false;
+            out.contentKey = fnv (out.contentKey, static_cast<int32_t> (hash_));
+            out.contentKey = fnv (out.contentKey, edgeX_);
+            return true;
+        }
+        else
+        {
+            (void) out;
+            return false;
+        }
     }
     uint32_t hash() const noexcept override { return hash_; }
     void writeStatus (std::ostream& o) const override

@@ -367,7 +367,8 @@ if(NOT CMAKE_CROSSCOMPILING)
     # accept.sh runs the same sources under the sanitizers (its asan / tsan trees); these entries are the plain build, parallel safe, built by the default target.
     # (mixer_binding_host and controller_review_host are registered above with their own options.)
     foreach(t cell_cache_host cell_plan_host curve_host display_host geometry_render_host gpu_backend_host gpu_clock_host guard_state_host layer_block_host
-              osc_layout_host page_detector_host panel_key_host qlink_panel_host qlink_setting_host stacking_host touch_host views_host)
+              osc_layout_host osc_wave_handoff_host page_detector_host panel_key_host qlink_panel_host qlink_setting_host rest_bake_host rest_keeper_host
+              stacking_host touch_host views_host)
         add_executable(${t} overlay/tests/${t}.cpp)
         target_include_directories(${t} PRIVATE
             "${CMAKE_SOURCE_DIR}/core/include"

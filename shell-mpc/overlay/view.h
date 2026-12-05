@@ -27,6 +27,19 @@ struct ViewInput
     int panelEdgeX = 1280;                         // the x the picture is cut at: right of it the host shows through (its Q-Link panel, which slides in and out; panel_key.h); 1280: nothing of the host over the tab
     mpckit::IInstance* io = nullptr;               // the same instance, writable: the overlay pages write parameters through it (null in a test that has none)
     UiStack* ui = nullptr;                         // the instance's page stack, guarded by the controller. Native page actions use the same stack as overlay touch.
+    bool holdAnimation = false;                    // true while waking from static rest: freeze view switch timers so first GPU frame matches static frame
+};
+
+/** Scoped static region on a page that can safely rest inside the host's primary framebuffers while settled. */
+struct StaticTransferSpec
+{
+    static constexpr int kMaxExcludes = 8;
+    bool eligible = false;
+    bool settled = false;
+    Rect region {};
+    Rect excludes[kMaxExcludes] {};
+    int numExcludes = 0;
+    uint32_t contentKey = 0;
 };
 
 /** Per view counters of the status file. */
@@ -95,6 +108,8 @@ public:
     }
     /** The sentinel was read (true): the view draws only what moves, over the host's background; false: it draws everything, ground included. Called before every update. */
     virtual void setHostBackground (bool) {}
+    /** Describes the static region of this view eligible for host-primary baking while settled. false: never baked. */
+    virtual bool staticTransferSpec (StaticTransferSpec&) const noexcept { return false; }
     /** Hash (FNV-1a) of what is drawn, for the status file. */
     virtual uint32_t hash() const noexcept = 0;
     /** `key: value` lines of this view's own numbers (the status file, one second). */
