@@ -244,10 +244,12 @@ def button(name, rect, on, off=None, index=1, count=1, remaps=(), gates=()):
 def action_cell_definition(row):
     """One action cell of the skin (`button.skin_action_cells`, components/sizes.json): the whole `size` (null = the whole instance, proportional) is one Button (`name`) with the
     pictures `on` / `off` (default: `on`), `button_id` of `button_count` (default 1 of 1), handle `handle` (default Data), hardware `focus` (default Yes) and `show` when the data model
-    is invalid (default Hide). `read_only` (the disabled twins) takes no touch and no data wheel. No action of its own: the page's remap binds Data."""
+    is invalid (default Hide). `size` is [w, h] at the origin or a full [x, y, w, h] rect. `read_only` (the disabled twins) takes no touch and no data wheel; `no_wheel` only no data wheel.
+    No action of its own: the page's remap binds Data."""
     clear = {"version": 1, "colour": "0", "image": ""}
     size = row["size"]
-    child = button(row["name"], (0, 0) + tuple(size) if size else (0, 0, 1, 1), row["on"], row.get("off"), row.get("button_id", 1), row.get("button_count", 1))
+    rect = (0, 0, 1, 1) if not size else tuple(size) if len(size) == 4 else (0, 0) + tuple(size)
+    child = button(row["name"], rect, row["on"], row.get("off"), row.get("button_id", 1), row.get("button_count", 1))
     child["componentData"]["data"]["handleName"] = row.get("handle", "Data")
     child["bounds"]["acceptsHWFocus"] = row.get("focus", "Yes")
     child["bounds"]["showWhenDataModelInvalid"] = row.get("show", "Hide")
@@ -255,7 +257,7 @@ def action_cell_definition(row):
         child["bounds"]["boundsType"] = "Proportional"
     read_only = row.get("read_only", False)
     return {"version": 2, "actions": [], "backgroundData": {"version": 1, "focussed": dict(clear), "unfocussed": dict(clear)},
-            "ignoreMousePresses": read_only, "disableCoarseDataWheel": read_only, "componentsData": [child]}
+            "ignoreMousePresses": read_only, "disableCoarseDataWheel": read_only or row.get("no_wheel", False), "componentsData": [child]}
 
 
 def action_cells(skins_dir, file):

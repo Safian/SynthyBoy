@@ -559,6 +559,14 @@
       "target": "skin/defs_mod.json"
     },
     {
+      "name": "button_actions_play",
+      "module": "components.native.button.button",
+      "builders": [
+        "action_cells:defs_play.json"
+      ],
+      "target": "skin/defs_play.json"
+    },
+    {
       "name": "tabs",
       "kind": "tabs",
       "module": "components.native.tabs.tabs",
