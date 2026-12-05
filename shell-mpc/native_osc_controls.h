@@ -15,13 +15,13 @@ constexpr int kPower = kCount;   // one mailbox, reachable through the currently
 enum Visibility { kHidden, kRootOff, kRootOn };
 constexpr int kLastSource = 5, kLastRoute = 6;
 constexpr int kSubSettings = 7, kNoiseSettings = 12, kSettings = kSubSettings + kNoiseSettings;
-// SettingsSubReserved (1) is retired and stays: the view value is the number the skin gates the Osc Settings panels on and scripts/tests/test_osc_abc_layout.py pins (4 wavetable .. 9 sub), a removal renumbers them.
-enum SettingsView { SettingsHidden, SettingsSubReserved, SettingsNoise, SettingsNoiseSample,
+// The view value is the number the skin gates the Osc Settings panels on (1 noise, 2 noise sample, 3 wavetable .. 7 multisample, 8 sub; scripts/tests/test_osc_abc_layout.py).
+enum SettingsView { SettingsHidden, SettingsNoise, SettingsNoiseSample,
                     SettingsWavetable, SettingsSample, SettingsGranular, SettingsSpectral, SettingsMultisample,
                     SettingsSubType, kLastSettings = SettingsSubType };
 enum SettingsKind { SettingsDial = 1, SettingsToggle, SettingsMenu, SettingsNumber, SettingsPhase,
                     SettingsSource, SettingsAction, SettingsOctave, SettingsType, SettingsVoices };
-enum AbcSetting { AbcType, AbcSource, AbcReservedBrowse, /* no host index; stays: the skin's OscAbc<N> definition names and scripts/tests/test_osc_abc_layout.py number the settings by this enum (N = the value), a removal renumbers them */ AbcOctave, AbcFine, AbcUnisonDetail, AbcUnisonCount, AbcDetune,
+enum AbcSetting { AbcType, AbcSource, AbcOctave, AbcFine, AbcUnisonDetail, AbcUnisonCount, AbcDetune,
                   AbcWarp1Type, AbcWarp1Amount, AbcWarp2Type, AbcWarp2Amount, AbcPosition,
                   AbcDensity, AbcLength, AbcOffset, AbcDirection, AbcPitch,
                   AbcTuneSem, AbcTuneFin, AbcTuneCrs, AbcTuneTrack, kAbcSettings };

@@ -6240,7 +6240,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "sentinel_play1.png"
+         "image": "sentinel_2a3a50.png"
         }
        },
        "handle remapping": {
@@ -7440,7 +7440,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "sentinel_macros.png"
+         "image": "sentinel_0b1c5f.png"
         }
        },
        "handle remapping": {
@@ -7696,7 +7696,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "sentinel_osca.png"
+         "image": "sentinel_0f253f.png"
         }
        },
        "handle remapping": {
@@ -7977,7 +7977,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "sentinel_oscb.png"
+         "image": "sentinel_0f253f.png"
         }
        },
        "handle remapping": {
@@ -8258,7 +8258,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "sentinel_oscc.png"
+         "image": "sentinel_0f253f.png"
         }
        },
        "handle remapping": {
@@ -8539,7 +8539,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "sentinel_oscd.png"
+         "image": "sentinel_0f253f.png"
         }
        },
        "handle remapping": {
@@ -8823,7 +8823,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "sentinel_oscnoise.png"
+         "image": "sentinel_0f253f.png"
         }
        },
        "handle remapping": {
@@ -9080,7 +9080,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "sentinel_env1.png"
+         "image": "sentinel_0b1023.png"
         }
        },
        "handle remapping": {
@@ -9337,7 +9337,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "sentinel_env2.png"
+         "image": "sentinel_0b1023.png"
         }
        },
        "handle remapping": {
@@ -9594,7 +9594,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "sentinel_env3.png"
+         "image": "sentinel_0b1023.png"
         }
        },
        "handle remapping": {
@@ -9851,7 +9851,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "sentinel_env4.png"
+         "image": "sentinel_0b1023.png"
         }
        },
        "handle remapping": {
@@ -10108,7 +10108,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "sentinel_env5.png"
+         "image": "sentinel_0b1023.png"
         }
        },
        "handle remapping": {
@@ -10365,7 +10365,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "sentinel_env6.png"
+         "image": "sentinel_0b1023.png"
         }
        },
        "handle remapping": {
@@ -10670,7 +10670,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "sentinel_lfo1.png"
+         "image": "sentinel_0b102d.png"
         }
        },
        "handle remapping": {
@@ -10975,7 +10975,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "sentinel_lfo2.png"
+         "image": "sentinel_0b102d.png"
         }
        },
        "handle remapping": {
@@ -11280,7 +11280,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "sentinel_lfo3.png"
+         "image": "sentinel_0b102d.png"
         }
        },
        "handle remapping": {
@@ -11585,7 +11585,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "sentinel_lfo4.png"
+         "image": "sentinel_0b102d.png"
         }
        },
        "handle remapping": {
@@ -11890,7 +11890,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "sentinel_lfo5.png"
+         "image": "sentinel_0b102d.png"
         }
        },
        "handle remapping": {
@@ -12195,7 +12195,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "sentinel_lfo6.png"
+         "image": "sentinel_0b102d.png"
         }
        },
        "handle remapping": {
@@ -12500,7 +12500,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "sentinel_lfo7.png"
+         "image": "sentinel_0b102d.png"
         }
        },
        "handle remapping": {
@@ -12805,7 +12805,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "sentinel_lfo8.png"
+         "image": "sentinel_0b102d.png"
         }
        },
        "handle remapping": {
@@ -13110,7 +13110,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "sentinel_lfo9.png"
+         "image": "sentinel_0b102d.png"
         }
        },
        "handle remapping": {
@@ -13415,7 +13415,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "sentinel_lfo10.png"
+         "image": "sentinel_0b102d.png"
         }
        },
        "handle remapping": {
@@ -13720,7 +13720,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "sentinel_rnd1.png"
+         "image": "sentinel_0b102d.png"
         }
        },
        "handle remapping": {
@@ -14025,7 +14025,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "sentinel_rnd2.png"
+         "image": "sentinel_0b102d.png"
         }
        },
        "handle remapping": {
@@ -14330,7 +14330,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "sentinel_rnd3.png"
+         "image": "sentinel_0b102d.png"
         }
        },
        "handle remapping": {
@@ -14635,7 +14635,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "sentinel_rnd4.png"
+         "image": "sentinel_0b102d.png"
         }
        },
        "handle remapping": {
@@ -14828,7 +14828,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "sentinel_fx.png"
+         "image": "sentinel_0c1038.png"
         }
        },
        "handle remapping": {
@@ -21829,7 +21829,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "sentinel_mixer.png"
+         "image": "sentinel_0f1a4b.png"
         }
        },
        "handle remapping": {
@@ -22065,7 +22065,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "sentinel_filter1.png"
+         "image": "sentinel_171c35.png"
         }
        },
        "handle remapping": {
@@ -22357,7 +22357,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "sentinel_filter2.png"
+         "image": "sentinel_171c35.png"
         }
        },
        "handle remapping": {
@@ -23729,7 +23729,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "sentinel_filternote.png"
+         "image": "sentinel_171c35.png"
         }
        },
        "handle remapping": {
@@ -25045,7 +25045,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "sentinel_filtervelo.png"
+         "image": "sentinel_171c35.png"
         }
        },
        "handle remapping": {
@@ -29189,7 +29189,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "sentinel_mod.png"
+         "image": "sentinel_0b2017.png"
         }
        },
        "handle remapping": {
@@ -30579,7 +30579,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "sentinel_master.png"
+         "image": "sentinel_24142d.png"
         }
        },
        "handle remapping": {
@@ -31327,7 +31327,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "sentinel_tuning.png"
+         "image": "sentinel_24142d.png"
         }
        },
        "handle remapping": {
@@ -34761,7 +34761,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "sentinel_voice.png"
+         "image": "sentinel_1a1010.png"
         }
        },
        "handle remapping": {

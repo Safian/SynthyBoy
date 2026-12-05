@@ -19,7 +19,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van). Eg
 
 ### Listák (minden képernyő)
 
-- [ ] T-200 XL: a Voice STEP lista üresen nyílik (kép: `.hw-local/mpc-perf/device-pass-2026-12-05b/xl/T-200-voice-step2.png`); kész, ha sorokkal nyílik, és mindkét eszközön nyitott listán az adatkerék, az Enter és az első sor kiválasztása működik.
+- [ ] T-200 Eszközön megnézni: az XL-en a Voice STEP lista nyolc sorral nyílik és a sor kiválasztása lépést vált; mindkét eszközön nyitott listán az adatkerék, az Enter és az első sor kiválasztása működik.
   - megjegyzés: 
 
 ### Play
@@ -39,7 +39,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van). Eg
 
 - [ ] T-017 Key 61 + XL: forgasd a Q2 SOURCE-ot Sample, Granular, Spectral és Multisample típuson; kész, ha a fájlokon lépked (Wavetable és Sub változatlan marad).
   - megjegyzés: 
-- [ ] T-317 A Mod SELECT TARGET 1. oldala "Osc 1, Osc 2, Osc 3"-at listáz a Key 61-en és az XL-en (képek: `.hw-local/mpc-perf/device-pass-2026-12-05b/xl/T-317-target-p1.png`, `.hw-local/mpc-perf/device-pass-2026-12-05/T-200-mod-target.png`), a Key 61 3. oldala "Oscillator 1..3"-at és "Osc 4"-et, miközben az oldalak neve Osc A..D; kész, ha minden oszcillátornak egy neve van, ugyanaz, mint az oldalfüleké, és nincs ismétlődő csoport.
+- [ ] T-317 Eszközön megnézni: a Mod SELECT TARGET (és minden ADD TARGET) lista csoportjai között minden oszcillátor egyszer szerepel, Osc A..D néven (Key 61 és XL).
 - [ ] T-026 Key 61: állíts egy oszcillátort fájl nélküli Sample forrástípusra, és nézd meg a LOAD SAMPLE / LOAD INSTRUMENT szöveget (22), a granuláris középre igazítást és a négyzetes panelt; kész, ha tiszta.
   - megjegyzés: 
 - [ ] T-134 Key 61 + XL: állíts egy oszcillátort fájl nélküli Sample forrástípusra és koppints a LOAD-ra; kész, ha a választó megnyílik, a betöltött fájl látszik a kijelzőn, és a mégse nem ír semmit.
@@ -72,7 +72,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van). Eg
 
 ### FX
 
-- [ ] T-127 Az FX Hyper/Dimension fejlécben a címet az első legördülő levágja "Hyper/Dimens"-re a Key 61-en és az XL-en (képek: `.hw-local/mpc-perf/device-pass-2026-12-05/T-127-hyperdim.png`, `.hw-local/mpc-perf/device-pass-2026-12-05b/xl/T-127-hyperdim.png`); kész, ha a teljes cím látszik vagy a legördülő jobbra tolódik.
+- [ ] T-127 Eszközön megnézni: az FX panel fejlécében minden effektnév (a Hyper/Dimension is) teljesen látszik, és az első legördülő a cím után kezdődik (Key 61 és XL).
   - megjegyzés: 
 
 ### Master / Voice / presetek
@@ -144,6 +144,11 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van). Eg
 
 ## Kód, dokumentáció, döntések (eszköz nélkül)
 
+- [ ] T-324 A négy mixer_strip_*_bg.png (skin/, panel.skin_picture_frames) kézzel tartott kép, nincs rajzoló receptje: kész, ha a mixer komponens rajzolja a sávhátteret a fader skálájával együtt.
+- [ ] T-323 Az FX panel alfül-képei 112 px szélesek 80 px-es helyen (components/native/fx_panel/fx_panel.py, az előnézetben átfedés): kész, ha a kép a hely valós méretében készül.
+- [ ] T-322 A docs/ui-components/screens/osc.md kézzel írt Parameter-számai elavultak: kész, ha a számok helyén a handle-nevek állnak (host_params).
+- [ ] T-321 Az FxLayout choiceX / choiceY / choiceW / choiceH / choicePitch mezőit (shell-mpc/native_fx_cells.h) semmi nem olvassa: kész, ha törölve vannak.
+- [ ] T-320 A Play lista 5-ös kódjának (PlayLfoDivision, shell-mpc/native_choice_list.h) nincs megnyitó gombja a skinben (skin/defs_play.json): kész, ha a sor kap megnyitót, vagy a kód törölve van.
 - [ ] T-092 A nyilvános repón a `main` ágvédelem beállítása hátravan (az `export-public-repo.py --check` 0 találattal lefut).
 - [ ] T-093 Kiadás utáni feladatok az owner jelére: katalóguslista a kiadási képpel és címkével, Open MPC PR, közösségi poszt (ellenőrzőlista C3–C8).
 - [ ] T-019 Oszcillátor-megtakarítások 2. kör (`antialiasing.md`): minden pont megvalósult, nyitott a Key 61/XL A/B/A `tier_bench` és hogy mit döntenek el: (1) a unison lépésköz egy `exp2`-ből frissítésenként (`WtOsc::voiceInc`): Key 61 / XL A/B/A egy 16 hangos unison presetre vibrátóval a `WtOsc::setPitchRatios (false)`-szal szemben; ha egyik eszköz sem nyer, töröld a `voiceInc` szorzatos ágát és a kapcsolót; (2) a Spectral következő képkockájának előtöltése (`spectral-frames.md`): Key 61 / XL A/B/A egy Spectral presetre a `SpectralVoice::setPrefetch (false)`-szal szemben; ha egyik eszköz sem nyer, töröld az előtöltést és a kapcsolóját; (3) a pontos 4x decimátor két lépcsőben (félsáv 19 + 64 tap, **megváltoztatja a medium / high / XL tier kimenetét**, a tier low megtartja a biteit; m-112, m-113, m-114), AArch64-en mindkét lépcső transzponálva (`WtOsc::pre19Run` / `post64Run`). Ehhez nyitott: az owner füle egy 4x warp presettel előtte/utána (a commit önállóan elhagyható), az XL A/B/A (`tier_bench`, 4x warp preset, az előző committal és a `WtOsc::setDecimatorRuns (false)`-szal szemben), az AArch64 Linux tárgykód fused multiply-add ellenőrzése (`vector-paths.md`), és az owner döntése, hogy a Math economy csoport 4x alakja (`dot128`, 128 tap, csak a `low,warp=4x` bench lépésben) is a két lépcsőre költözik-e (ha igen, a `kDecimator4` / `dot128` törlődik). A hangonkénti hangmagasság-arány állapot 512 bájt hangonként (`sizeof (Voice)` 31448): a kapcsolóval együtt törölve visszaadja. (running: fable worker, own worktree)
@@ -159,6 +164,5 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van). Eg
 - [ ] T-221 Key 61: a host Q-Link áttekintő nézete preset-váltás után az új Q értékekkel és nevekkel (a host újraolvasása után, plugin-frissítés nélkül) rögzítendő, az eredmény `measurements.csv` sor.
 - [ ] T-223 A megjelenítő szál rögzített 100 ms-os rácson jelent ébresztés nélkül (`shell-mpc/kit/display_thread.h`; az aktív és az üresjárati periódus is 100 ms, `synthyboy_mpc.cpp`), ezért amit egy oldalváltás közzétesz, 0..100 ms-ot vár (becslés: 50 ms átlag a 250..890 ms-os fülváltási késésből, `m-081`). Kész, ha közzététel után egy másodpercig rövid periódus (vagy ébresztés) van, a Key 61-en mérve.
 - [ ] T-225 Duplikált indítási munka példányonként: minden elrendezésnézet kétszer épül (`publishReadoutTargets` a `synthyboy_mpc.cpp`-ban és az overlay `buildViews`-ja a `overlay/controller.h`-ban); a `preparePlayPresentation` öt UI-modellt épít a host szálon a konstruktorban, az `effSetProgram`-ban és az `effSetChunk`-ban; a konstruktor 2784 `setParam` hívást ismétel olyan alapértékekre, amelyeket a motor már tart; a preset-index ellenőrzés fájlonként `std::filesystem::relative`-ot hív, és kétszer hash-eli a listát (`program_list.h`), példányonként egyszer. Kész, ha mindegyik folyamatonként egyszer vagy a host szálon kívül történik, és a Key 61 `open_ms_detail_*` értékei előtte és utána a `measurements.csv`-ben vannak (a státuszfájlban megvannak, sor még nem rögzíti őket).
-- [ ] T-226 Régi tervek maradványai, ami hátra van: a kivezetett helyek, amelyek számait a skin még használja, a skin átszámozásával együtt törlendők: `shell-mpc/native_choice_list.h` PlayCode 9, 11, 12 (a `skin/defs_play.json` rádiógomb-azonosítói 10, 13, 14, 15), `shell-mpc/native_osc_controls.h` SettingsSubReserved (nézetérték 1; a skin a 4..9 értékekre kapuz, `scripts/tests/test_osc_abc_layout.py`) és AbcReservedBrowse (az `OscAbc<N>` definíciónevek sorszáma). Kész, ha mindhárom törölve van, a skin és a teszt átszámozva, eszközön a Play listák és az Osc A..D beállításnézetei működnek.
 - [ ] T-312 [OWNER] A host listán nem szereplő motorparaméterek elvesztették a host-automatizálást: 2446 motorkulcs (`mod01..64`, `fxi*`, `osc*`, `lfo`, `env`, effektmodulok); a Play proxyk és a Q proxyk a host útja a fontosakhoz. Kész, ha az owner egy Key 61 munkamenet után megerősíti, hogy nem hiányzik szükséges automatizálási sáv, vagy megnevezi a `shell-mpc/host_list.inc`-hez fűzendő kulcsokat.
 - [ ] T-227 Apró hívásonkénti költségek (mikroszekundumok, a fentiek után): az indítási rögzítés release-ben minden dispatcher hívást időz (`synthyboy_mpc.cpp`); a `setParam` azonosító szerint bináris keresést végez ott, ahol az index ismert, és szöveges kulcskeresések vannak lekérdezett utakon (`nativeLfoInfo`, a `filterN.style` minden motor `effGetParamDisplay`-ben, `isPassiveFilterDial`); a `buildStateChunk` ötször másolja az 54 kB szöveget, egy preset-betöltés háromszor átpásztázza. Kész, ha van `setParamAt (index)` és statikus indexek, a rögzítés az első audioblokknál leáll, és a chunkon egy menet fut át.

@@ -62,7 +62,7 @@ inline constexpr const char* kModDestinationGroupNames[] = { "ALL MODULES", "OSC
 class ChoiceList
 {
 public:
-    /** Stepped codes of the Play page's shared "Play List" radio opener (`nativeui::kPlayList`; numButtonsInGroup 15 in skin/defs_play.json). */
+    /** Stepped codes of the Play page's shared "Play List" radio opener (`nativeui::kPlayList`): the code is the radio `buttonId` of the opener in skin/defs_play.json, `numButtonsInGroup` is kLastPlayCode + 1 (the rows of `selector.skin_list_cells`, components/sizes.json). */
     enum PlayCode
     {
         PlayNone = 0,
@@ -74,11 +74,10 @@ public:
         PlayLfoStandard = 6,
         PlayOscSelect = 7,
         PlayEnvSelect = 8,
-        PlayOscRoute = 10,
-        // 9, 11 and 12 are retired (former Osc TYPE, Sub wave and Sub octave) and stay unused: the radio buttonIds 10, 13, 14, 15 of skin/defs_play.json are the codes, a removal renumbers them.
-        PlayLfoStyle = 13,
-        PlayLfoSync = 14,
-        PlayLfoRetrig = 15,
+        PlayOscRoute = 9,
+        PlayLfoStyle = 10,
+        PlayLfoSync = 11,
+        PlayLfoRetrig = 12,
         kLastPlayCode = PlayLfoRetrig
     };
     static constexpr int kLfoChooseRows = 14, kLfoStandardRows = 10, kOscSelectRows = 5, kEnvSelectRows = 6;

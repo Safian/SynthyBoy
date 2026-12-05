@@ -1,9 +1,11 @@
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Native MPC button construction, action-button components and Filter tab navigation."""
+import copy
 import hashlib
 import json
 import math
+import re
 from pathlib import Path
 
 from components.style import (
@@ -241,28 +243,101 @@ def button(name, rect, on, off=None, index=1, count=1, remaps=(), gates=()):
     )
 
 
-def action_cell_definition(row):
-    """One action cell of the skin (`button.skin_action_cells`, components/sizes.json): the whole `size` (null = the whole instance, proportional) is one Button (`name`) with the
-    pictures `on` / `off` (default: `on`), `button_id` of `button_count` (default 1 of 1), handle `handle` (default Data), hardware `focus` (default Yes) and `show` when the data model
-    is invalid (default Hide). `size` is [w, h] at the origin or a full [x, y, w, h] rect. `read_only` (the disabled twins) takes no touch and no data wheel; `no_wheel` only no data wheel.
-    No action of its own: the page's remap binds Data."""
+def action_face(variant, text, size, *, on=False):
+    """The face picture of an action cell of `size` (w, h): the look is the named variant of `button.skin_action_variants`.
+    recipe "box": the button box of `height` (null: the 48 px face) with the text, as wide as the cell, or (`slot`) as wide as its text and centred in the cell; with
+    `on_look` "active" the on picture is the accent-filled box. recipe "text": the text alone at `font` in the state colour (`active_text.on` / `.off`), centred or by `anchor`."""
+    look = _style_size("button.skin_action_variants")[variant]
+    width, height = size
+    if look["recipe"] == "text":
+        from components.native.active_text.active_text import render_active_text_art
+        return render_active_text_art(text, on, width, height, font_size=look["font"], anchor=look.get("anchor", "mm"), dot=False)
+    active = on and look.get("on_look") == "active"
+    ink = {"look": "active", "colour": _style_color("radio.active.text")} if active else {}
+    face = action_art(text=text, height=look.get("height"), width=None if look.get("slot") else width, **ink)
+    return in_slot(face, (width, height)) if look.get("slot") else face
+
+
+def action_pictures(row):
+    """{state: (file name, picture)} of an action cell row, states "on" and "off" (one picture for both when the cell has one look). The one naming rule:
+    `btn_<variant>_<text>_<w>x<h>[_on|_off].png`, the text in lower case with `_` for everything that is no letter or digit."""
+    look = _style_size("button.skin_action_variants")[row["variant"]]
+    size = tuple(row["size"][-2:])
+    slug = lambda text: re.sub(r"[^a-z0-9]+", "_", text.lower()).strip("_")
+    stem = f"btn_{row['variant']}_{slug(row['text'])}_{size[0]}x{size[1]}"
+    if look["recipe"] != "text" and "on_look" not in look and "on_text" not in row:
+        one = (f"{stem}.png", action_face(row["variant"], row["text"], size))
+        return {"on": one, "off": one}
+    return {"on": (f"{stem}_on.png", action_face(row["variant"], row.get("on_text", row["text"]), size, on=True)),
+            "off": (f"{stem}_off.png", action_face(row["variant"], row["text"], size))}
+
+
+def disabled_button_cell(enabled):
+    """The disabled twin of a cell that is one Button, derived from the ENABLED definition: same place and handle; no action, no touch, no data wheel, no hardware focus; each
+    picture is its `_disabled` twin (`style.dim_artwork` of the enabled picture, `write_disabled_pictures`)."""
+    disabled = copy.deepcopy(enabled)
+    disabled["actions"] = []
+    disabled["ignoreMousePresses"] = disabled["disableCoarseDataWheel"] = True
+    for part in disabled["componentsData"]:
+        part["bounds"]["acceptsHWFocus"] = "No"
+        data = part["componentData"]["data"]
+        for state in ("onImage", "offImage"):
+            data[state] = data[state].replace(".png", "_disabled.png")
+    return disabled
+
+
+def write_pictures(skins_dir, pictures, *, disabled=False):
+    """Saves the `{state: (file name, picture)}` pictures into `skins_dir`; `disabled`: their `_disabled` twins (`style.dim_artwork`)."""
+    from components.style import dim_artwork
+    if not skins_dir:
+        return
+    for name, picture in pictures.values():
+        if disabled:
+            dim_artwork(picture).save(Path(skins_dir) / name.replace(".png", "_disabled.png"))
+        else:
+            picture.save(Path(skins_dir) / name)
+
+
+def action_cell_definition(row, pictures=None):
+    """One action cell of the skin (`button.skin_action_cells`, components/sizes.json): the whole `size` ([w, h] at the origin or a full [x, y, w, h] rect; `proportional`: the whole
+    instance) is one Button (`name`) with the pictures of `action_pictures`, `button_id` of `button_count` (default 1 of 1), handle `handle` (default Data), hardware `focus`
+    (default Yes) and `show` when the data model is invalid (default Hide). `passive` takes no touch and no data wheel (an indicator with the enabled look); `no_wheel` only no data
+    wheel. No action of its own: the page's remap binds Data."""
     clear = {"version": 1, "colour": "0", "image": ""}
     size = row["size"]
-    rect = (0, 0, 1, 1) if not size else tuple(size) if len(size) == 4 else (0, 0) + tuple(size)
-    child = button(row["name"], rect, row["on"], row.get("off"), row.get("button_id", 1), row.get("button_count", 1))
+    pictures = pictures or action_pictures(row)
+    rect = (0, 0, 1, 1) if row.get("proportional") else tuple(size) if len(size) == 4 else (0, 0) + tuple(size)
+    child = button(row["name"], rect, pictures["on"][0], pictures["off"][0], row.get("button_id", 1), row.get("button_count", 1))
     child["componentData"]["data"]["handleName"] = row.get("handle", "Data")
     child["bounds"]["acceptsHWFocus"] = row.get("focus", "Yes")
     child["bounds"]["showWhenDataModelInvalid"] = row.get("show", "Hide")
-    if not size:
+    if row.get("proportional"):
         child["bounds"]["boundsType"] = "Proportional"
-    read_only = row.get("read_only", False)
+    passive = row.get("passive", False)
     return {"version": 2, "actions": [], "backgroundData": {"version": 1, "focussed": dict(clear), "unfocussed": dict(clear)},
-            "ignoreMousePresses": read_only, "disableCoarseDataWheel": read_only or row.get("no_wheel", False), "componentsData": [child]}
+            "ignoreMousePresses": passive, "disableCoarseDataWheel": passive or row.get("no_wheel", False), "componentsData": [child]}
 
 
 def action_cells(skins_dir, file):
-    """The action cells of `button.skin_action_cells` that live in skin/`file`: {definition key: definition} (their pictures are drawn by the pages' picture generators)."""
-    return {key: action_cell_definition(row) for key, row in _style_size("button.skin_action_cells").items() if row["file"] == file}
+    """The action cells of `button.skin_action_cells` that live in skin/`file`: {definition key: definition}, the pictures drawn into `skins_dir`. A row holds the variant, the
+    text, the size and the binding; `inactive` names the disabled twin (derived: `disabled_button_cell`); a row with `disabled` is itself the disabled twin of a cell whose
+    enabled state is a hand-kept compound."""
+    cells = {}
+    for key, row in _style_size("button.skin_action_cells").items():
+        if row["file"] != file:
+            continue
+        pictures = action_pictures(row)
+        enabled = action_cell_definition(row, pictures)
+        if row.get("disabled"):
+            cells[key] = disabled_button_cell(enabled)
+        else:
+            cells[key] = enabled
+            write_pictures(skins_dir, pictures)
+        if row.get("disabled") or row.get("inactive") or row.get("off_face"):   # off_face: a hand-kept compound shows the disabled picture of this cell
+            write_pictures(skins_dir, pictures, disabled=True)
+        if row.get("inactive"):
+            cells[row["inactive"]] = disabled_button_cell(enabled)
+    return cells
 
 
 def _store_action_face(ctx, rect, *, icon=None, text=None, width=None, colour=None, height=None, look=None, accent=None):

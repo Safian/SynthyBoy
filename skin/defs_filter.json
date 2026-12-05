@@ -356,6 +356,22 @@
     "key": "filterNativeOutOff",
     "value": {
      "version": 2,
+     "actions": [],
+     "backgroundData": {
+      "version": 1,
+      "focussed": {
+       "version": 1,
+       "colour": "ff151a2d",
+       "image": ""
+      },
+      "unfocussed": {
+       "version": 1,
+       "colour": "ff151a2d",
+       "image": ""
+      }
+     },
+     "ignoreMousePresses": true,
+     "disableCoarseDataWheel": true,
      "componentsData": [
       {
        "version": 2,
@@ -732,29 +748,29 @@
         "bounds": "64 132 120 34"
        }
       }
-     ],
-     "actions": [],
-     "ignoreMousePresses": true,
-     "disableCoarseDataWheel": true,
-     "backgroundData": {
-      "version": 1,
-      "focussed": {
-       "version": 1,
-       "colour": "ff151a2d",
-       "image": ""
-      },
-      "unfocussed": {
-       "version": 1,
-       "colour": "ff151a2d",
-       "image": ""
-      }
-     }
+     ]
     }
    },
    {
     "key": "filterNativeOutOn",
     "value": {
      "version": 2,
+     "actions": [],
+     "backgroundData": {
+      "version": 1,
+      "focussed": {
+       "version": 1,
+       "colour": "ff151a2d",
+       "image": ""
+      },
+      "unfocussed": {
+       "version": 1,
+       "colour": "ff151a2d",
+       "image": ""
+      }
+     },
+     "ignoreMousePresses": true,
+     "disableCoarseDataWheel": true,
      "componentsData": [
       {
        "version": 2,
@@ -1131,23 +1147,7 @@
         "bounds": "64 132 120 34"
        }
       }
-     ],
-     "actions": [],
-     "ignoreMousePresses": true,
-     "disableCoarseDataWheel": true,
-     "backgroundData": {
-      "version": 1,
-      "focussed": {
-       "version": 1,
-       "colour": "ff151a2d",
-       "image": ""
-      },
-      "unfocussed": {
-       "version": 1,
-       "colour": "ff151a2d",
-       "image": ""
-      }
-     }
+     ]
     }
    },
    {
@@ -1469,17 +1469,43 @@
       "focussed": {
        "version": 1,
        "colour": "0",
-       "image": "filter_selector_313x56.png"
+       "image": ""
       },
       "unfocussed": {
        "version": 1,
        "colour": "0",
-       "image": "filter_selector_313x56.png"
+       "image": ""
       }
      },
      "ignoreMousePresses": false,
      "disableCoarseDataWheel": false,
      "componentsData": [
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Selector face",
+        "type": "Image",
+        "data": {
+         "version": 2,
+         "imageType": "Regular",
+         "colour": "0",
+         "image": "selector_face_313x56.png"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 0 313 56"
+       }
+      },
       {
        "version": 2,
        "componentData": {
@@ -1494,7 +1520,7 @@
            "version": 1,
            "name": "Titillium Web",
            "style": "SemiBold",
-           "height": 18.0
+           "height": 17.0
           },
           "colour": "ffeef1ff",
           "justification": "left verticallyCentred",
@@ -1597,12 +1623,12 @@
       "focussed": {
        "version": 1,
        "colour": "0",
-       "image": "filter_selector_313x56.png"
+       "image": "selector_face_313x56.png"
       },
       "unfocussed": {
        "version": 1,
        "colour": "0",
-       "image": "filter_selector_313x56.png"
+       "image": "selector_face_313x56.png"
       }
      },
      "ignoreMousePresses": true,
@@ -2223,8 +2249,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "filter_native_toggle_env_1_100x56_on_disabled.png",
-         "offImage": "filter_native_toggle_env_1_100x56_off_disabled.png",
+         "onImage": "btn_text_small_env_1_100x56_on_disabled.png",
+         "offImage": "btn_text_small_env_1_100x56_off_disabled.png",
          "buttonId": 1,
          "numButtonsInGroup": 1,
          "handleName": "Data",
@@ -2784,8 +2810,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "filter_native_toggle_clean_96x56_on_disabled.png",
-         "offImage": "filter_native_toggle_clean_96x56_off_disabled.png",
+         "onImage": "btn_text_small_clean_96x56_on_disabled.png",
+         "offImage": "btn_text_small_clean_96x56_off_disabled.png",
          "buttonId": 1,
          "numButtonsInGroup": 1,
          "handleName": "Data",

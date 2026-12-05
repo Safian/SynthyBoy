@@ -140,7 +140,7 @@
          "onImage": "native_button_hit.png",
          "offImage": "native_button_hit.png",
          "buttonId": 7,
-         "numButtonsInGroup": 16,
+         "numButtonsInGroup": 13,
          "handleName": "ListOpen",
          "gestureBehaviour": "Instant"
         }
@@ -298,7 +298,7 @@
          "onImage": "native_button_hit.png",
          "offImage": "native_button_hit.png",
          "buttonId": 8,
-         "numButtonsInGroup": 16,
+         "numButtonsInGroup": 13,
          "handleName": "ListOpen",
          "gestureBehaviour": "Instant"
         }
@@ -456,7 +456,7 @@
          "onImage": "native_button_hit.png",
          "offImage": "native_button_hit.png",
          "buttonId": 6,
-         "numButtonsInGroup": 16,
+         "numButtonsInGroup": 13,
          "handleName": "ListOpen",
          "gestureBehaviour": "Instant"
         }
@@ -614,7 +614,7 @@
          "onImage": "native_button_hit.png",
          "offImage": "native_button_hit.png",
          "buttonId": 2,
-         "numButtonsInGroup": 16,
+         "numButtonsInGroup": 13,
          "handleName": "ListOpen",
          "gestureBehaviour": "Instant"
         }
@@ -771,8 +771,8 @@
          "version": 2,
          "onImage": "native_button_hit.png",
          "offImage": "native_button_hit.png",
-         "buttonId": 10,
-         "numButtonsInGroup": 16,
+         "buttonId": 9,
+         "numButtonsInGroup": 13,
          "handleName": "ListOpen",
          "gestureBehaviour": "Instant"
         }
@@ -968,7 +968,7 @@
          "onImage": "native_button_hit.png",
          "offImage": "native_button_hit.png",
          "buttonId": 3,
-         "numButtonsInGroup": 16,
+         "numButtonsInGroup": 13,
          "handleName": "ListOpen",
          "gestureBehaviour": "Instant"
         }
@@ -1136,7 +1136,7 @@
          "onImage": "native_button_hit.png",
          "offImage": "native_button_hit.png",
          "buttonId": 1,
-         "numButtonsInGroup": 16,
+         "numButtonsInGroup": 13,
          "handleName": "ListOpen",
          "gestureBehaviour": "Instant"
         }
@@ -1332,7 +1332,7 @@
          "onImage": "native_button_hit.png",
          "offImage": "native_button_hit.png",
          "buttonId": 4,
-         "numButtonsInGroup": 16,
+         "numButtonsInGroup": 13,
          "handleName": "ListOpen",
          "gestureBehaviour": "Instant"
         }
@@ -1527,8 +1527,8 @@
          "version": 2,
          "onImage": "native_button_hit.png",
          "offImage": "native_button_hit.png",
-         "buttonId": 15,
-         "numButtonsInGroup": 16,
+         "buttonId": 12,
+         "numButtonsInGroup": 13,
          "handleName": "ListOpen",
          "gestureBehaviour": "Instant"
         }
@@ -1696,8 +1696,8 @@
          "version": 2,
          "onImage": "native_button_hit.png",
          "offImage": "native_button_hit.png",
-         "buttonId": 13,
-         "numButtonsInGroup": 16,
+         "buttonId": 10,
+         "numButtonsInGroup": 13,
          "handleName": "ListOpen",
          "gestureBehaviour": "Instant"
         }
@@ -1865,8 +1865,8 @@
          "version": 2,
          "onImage": "native_button_hit.png",
          "offImage": "native_button_hit.png",
-         "buttonId": 14,
-         "numButtonsInGroup": 16,
+         "buttonId": 11,
+         "numButtonsInGroup": 13,
          "handleName": "ListOpen",
          "gestureBehaviour": "Instant"
         }
@@ -3134,8 +3134,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "on_off_stereo_396x60_on.png",
-         "offImage": "on_off_stereo_396x60_off.png",
+         "onImage": "btn_text_small_stereo_396x60_on.png",
+         "offImage": "btn_text_small_stereo_396x60_off.png",
          "buttonId": 1,
          "numButtonsInGroup": 1,
          "handleName": "Data",

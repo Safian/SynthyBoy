@@ -16,7 +16,7 @@ namespace synthyboy_mpc::nativeui::lfopick
 {
 enum View { Hidden, PointSource, AddSource, AddTarget, LastView = AddTarget };
 enum Field { Source, AddSourceChoice, Group, FirstTarget };
-constexpr int kMaxGroups = 36;   // the matrix has 35 groups (docs/params.json); the skin asserts it fits
+constexpr int kMaxGroups = 36;   // room for the groups of the matrix (`uibind::DestIndex`: the parameter groups of docs/params.json, one per oscillator)
 constexpr int kCount = FirstTarget + kMaxGroups;
 constexpr int kViewHandle = 0, kHandles = 1 + kCount;
 static_assert (kHandles == kLfoPickHandles);

@@ -3374,7 +3374,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "hdr_length_200x40.png"
+         "image": "name_value_box_80x40.png"
         }
        },
        "handle remapping": {
@@ -3387,7 +3387,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 0 200 40"
+        "bounds": "120 0 80 40"
        }
       },
       {
@@ -3540,7 +3540,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "hdr_stepvalue_228x40.png"
+         "image": "name_value_box_112x40.png"
         }
        },
        "handle remapping": {
@@ -3553,7 +3553,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 0 228 40"
+        "bounds": "116 0 112 40"
        }
       },
       {

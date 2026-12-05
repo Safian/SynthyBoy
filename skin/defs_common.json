@@ -6146,8 +6146,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "hdr_targets_84x40.png",
-         "offImage": "hdr_targets_84x40.png",
+         "onImage": "btn_header_targets_84x40.png",
+         "offImage": "btn_header_targets_84x40.png",
          "buttonId": 1,
          "numButtonsInGroup": 1,
          "handleName": "Data",

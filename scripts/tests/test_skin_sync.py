@@ -47,6 +47,20 @@ class TestSkinSync(unittest.TestCase):
         result = run()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    def test_every_tab_names_the_sentinel_picture_of_its_colour(self):
+        import json
+        import re
+        from PIL import Image
+        from components.native.tabs import tabs
+        colours = tabs.sentinel_colours()
+        text = json.dumps(json.loads((REPO_ROOT / "skin/TUI.json").read_text(encoding="utf-8")))
+        named = dict(re.findall(r'"name": "Overlay Background Sentinel (\w+)".*?"image": "([^"]*)"', text))
+        self.assertEqual(named, {view: f"sentinel_{colour}.png" for view, colour in colours.items()})
+        self.assertEqual(sorted(path.name for path in (REPO_ROOT / "skin").glob("sentinel_*.png")), sorted({f"sentinel_{colour}.png" for colour in colours.values()}))
+        for colour in set(colours.values()):
+            with Image.open(REPO_ROOT / "skin" / f"sentinel_{colour}.png") as picture:
+                self.assertEqual(picture.convert("RGB").getcolors(), [(25, tuple(bytes.fromhex(colour)))])
+
     def test_skin_format_keeps_string_tokens_verbatim(self):
         """skin-format.py writes strings back as read: a raw U+2713, \\" , \\\\, \\/ and \\u2713 inside strings round-trip byte-identical (the skin is ASCII on purpose)."""
         spec = importlib.util.spec_from_file_location("skin_format", REPO_ROOT / "scripts/skin-format.py")
@@ -304,7 +318,7 @@ class TestSkinSync(unittest.TestCase):
             result = run("--skin-dir", str(skin))
             self.assertNotEqual(result.returncode, 0, name)
             self.assertIn(name, result.stdout)
-        for name in ("fx_tile_icons_idle_17f.png", "fx_value_pill_112x36.png", "fx_dropdown_204x44.png"):
+        for name in ("fx_tile_icons_idle_17f.png", "fx_value_pill_112x36.png", "fx_dropdown_176x40.png"):
             skin = Path(self.tmp.name) / name
             shutil.copytree(REPO_ROOT / "skin", skin)
             image = Image.open(skin / name).convert("RGBA")
@@ -315,38 +329,36 @@ class TestSkinSync(unittest.TestCase):
             self.assertIn(name, result.stdout)
 
 
-# The guard against drift between cells that should be equal (owner, 2026-12-05): a row of a `*.skin_*` table of components/sizes.json holds ONLY what truly differs between members
+# The guard against drift between cells that should be equal: a row of a `*.skin_*` table of components/sizes.json holds ONLY what truly differs between members
 # (definition name, size, title text, handle / alias names and binding ids, the skin file, a structural variant name or placement). Every look value (colours, text sizes, case, picture names,
 # label boxes) comes from the builder, read from the tokens; a look that differs by design is a NAMED VARIANT in a `*_variants` table. The allowed row keys are listed here once per table.
 ALLOWED_ROW_KEYS = {
-    "selector.skin_list_cells": {"file", "variant", "width", "x", "y", "caption_text", "focus", "button", "button_id", "button_count", "inactive"},
+    "selector.skin_list_cells": {"file", "variant", "width", "x", "y", "caption_text", "focus", "button", "button_id", "button_count", "inactive", "off_face"},   # off_face: the disabled face picture is drawn for a hand-kept compound
     "selector.skin_number_menu_cells": {"file", "width", "height", "caption_text", "inactive"},
-    "name_value.skin_number_cells": {"file", "variant", "width", "height", "y", "box_width", "box_height", "inactive"},
+    "name_value.skin_number_cells": {"file", "variant", "width", "height", "y", "box_width", "box_height", "inactive", "live_caption"},   # live_caption: the caption is a handle's value text
     "mod_row.skin_cells": {"file", "kind", "width"},
+    "name_value.skin_readout_lists": {"file", "height", "name", "rows", "inactive"},
     "panel.skin_block_cards": {"file", "size", "title"},
-    "active_text.skin_cells": {"file", "size"},
+    "panel.skin_page_titles": {"file", "title"},
+    "active_text.skin_cells": {"file", "text", "size", "inactive"},
     "level.skin_labelled_dials": {"file", "polarity", "knob", "name", "value", "inactive"},   # the three rects are the layout of the cell
     "level.skin_card_dials": {"file", "polarity", "knob", "name", "value"},
     "level.skin_state_pairs": {"file", "active", "active_focus", "coarse", "gate", "inactive", "name"},   # which twin is which, and its gate: structure
     "level.skin_pair_panels": {"file", "size", "cells", "second_off"},
     "level.skin_position_panels": {"file", "size", "polarity", "knob", "value", "disabled"},
     "level.skin_stacked_dials": {"file", "size", "polarity"},
-    "button.skin_action_cells": {"file", "size", "name", "handle", "focus", "show", "no_wheel", "button_id", "button_count"},
-    "panel.skin_flat_shapes": {"file"},
-    "panel.skin_picture_frames": {"file"},
-    "name_value.skin_header_number_cells": {"file"},
+    "button.skin_action_cells": {"file", "variant", "text", "on_text", "size", "name", "handle", "focus", "show", "no_wheel", "button_id", "button_count",
+                                 "passive", "proportional", "disabled", "inactive", "off_face"},   # passive: an indicator; disabled: the row is the disabled twin of a hand-kept compound
+    "panel.skin_flat_shapes": {"file", "variant"},
+    "panel.skin_picture_frames": {"file", "strip"},   # which mixer strip the frame belongs to
 }
-# Look keys that rows still hold and the conversion that removes them (TODO.md): shrink this table, never grow it.
+# Look keys that rows still hold (the dial cells): shrink this table, never grow it.
 PENDING_LOOK_KEYS = {
     "level.skin_labelled_dials": {"justification"},
     "level.skin_stacked_dials": {"caption_height"},
-    "button.skin_action_cells": {"on", "off", "read_only"},
-    "panel.skin_flat_shapes": {"colour"},
-    "panel.skin_picture_frames": {"image"},
-    "name_value.skin_header_number_cells": {"image", "face", "value", "value_height", "name", "name_height", "name_justification", "name_type"},
 }
 # Tables that are not row tables of cells: one look record each (named variants, one-off geometry).
-LOOK_TABLES = {"selector.skin_list_variants", "name_value.skin_number_variants", "selector.skin_number_menu", "level.skin_strips", "level.skin_cells"}
+LOOK_TABLES = {"name_value.skin_readout_list", "selector.skin_list_variants", "name_value.skin_number_variants", "selector.skin_number_menu", "level.skin_strips", "level.skin_cells"}
 
 
 class TestSkinTableGuard(unittest.TestCase):

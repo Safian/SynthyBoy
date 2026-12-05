@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 Safian Szabolcs
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """usage: python3 scripts/skin-recolour.py FROM TO FILE TARGET... [--skin-dir DIR]
 Changes the text colour FROM (e.g. ffaab2d8) to TO of the Label components named by the TARGETs in skin/FILE, keeping every other byte (skin-format.py). For HAND-KEPT definitions only:
 generated ones change in their table or builder.

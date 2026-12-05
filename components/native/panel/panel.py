@@ -64,13 +64,16 @@ def picture_frame_definition(image):
 
 
 def flat_shapes(skins_dir, file):
-    """The flat rectangles of `panel.skin_flat_shapes` (components/sizes.json: key -> file, colour token) that live in skin/`file`: {definition key: definition}."""
-    return {key: flat_definition(_style_argb(row["colour"])) for key, row in _style_size("panel.skin_flat_shapes").items() if row["file"] == file}
+    """The flat rectangles of `panel.skin_flat_shapes` (components/sizes.json: key -> file, variant) that live in skin/`file`: {definition key: definition}. The variant names the colour
+    token (`panel.skin_flat_variants`)."""
+    variants = _style_size("panel.skin_flat_variants")
+    return {key: flat_definition(_style_argb(variants[row["variant"]])) for key, row in _style_size("panel.skin_flat_shapes").items() if row["file"] == file}
 
 
 def picture_frames(skins_dir, file):
-    """The picture frames of `panel.skin_picture_frames` (key -> file, image) that live in skin/`file`: {definition key: definition} (the pictures are hand-kept in skin/)."""
-    return {key: picture_frame_definition(row["image"]) for key, row in _style_size("panel.skin_picture_frames").items() if row["file"] == file}
+    """The picture frames of `panel.skin_picture_frames` (key -> file, strip) that live in skin/`file`: {definition key: definition}. The picture of a mixer strip frame is
+    `mixer_strip_<strip>_bg.png` (hand-kept in skin/: no recipe draws the strip grounds)."""
+    return {key: picture_frame_definition(f"mixer_strip_{row['strip']}_bg.png") for key, row in _style_size("panel.skin_picture_frames").items() if row["file"] == file}
 
 
 def build_skin_definitions(skins_dir):
@@ -122,10 +125,28 @@ def panel_definitions(panels, *, keyline=LINE_KIND):
 
 
 def block_cards(skins_dir, file):
-    """The titled block cards (`masterNativeBlock_*`, `voiceNativeBlock_*`) of `panel.skin_block_cards` (components/sizes.json) that live in skin/`file`:
-    {definition key: definition}; one row = size and title; the four edges use the keyline kind `nativePanelKeyline` (`defs_common.json`)."""
-    return {key: panel_definition(row["size"], row["title"])
+    """The block cards (`masterNativeBlock_*`, `voiceNativeBlock_*`, `drawNativeBlock_*`) of `panel.skin_block_cards` (components/sizes.json) that live in skin/`file`:
+    {definition key: definition}; one row = size and the title (none: a plain card); the four edges use the keyline kind `nativePanelKeyline` (`defs_common.json`)."""
+    return {key: panel_definition(row["size"], row.get("title"))
             for key, row in _style_size("panel.skin_block_cards").items() if row["file"] == file}
+
+
+def page_title_definition(title):
+    """The title of a page that has no control in its header: one static label on `panel.page_title.rect`, the page title text size (`font.page_title`), `text.value`."""
+    from components.native.name_value.name_value import _label_component
+    from components.style import host_font_height
+    label = _label_component("Title", "Text", "Data", _style_size("panel.page_title")["rect"], host_font_height(_style_size("font.page_title")), _style_argb("text.value"),
+                             "left verticallyCentred")
+    label["componentData"]["data"]["text"] = title
+    label["handle remapping"]["map"] = [{"key": "Data", "value": "HdrTitle"}]   # the alias every page header binds: a label needs a valid model
+    clear = {"version": 1, "colour": "0", "image": ""}
+    return {"version": 2, "actions": [], "backgroundData": {"version": 1, "focussed": dict(clear), "unfocussed": dict(clear)},
+            "ignoreMousePresses": True, "disableCoarseDataWheel": False, "componentsData": [label]}
+
+
+def page_titles(skins_dir, file):
+    """The page titles of `panel.skin_page_titles` (key -> file, title) that live in skin/`file`: {definition key: definition}."""
+    return {key: page_title_definition(row["title"]) for key, row in _style_size("panel.skin_page_titles").items() if row["file"] == file}
 
 
 def panel_entry(name, kind, rect, *, gates=(), model="Parameter 0"):

@@ -51,14 +51,16 @@ def render_active_text_art(
     scale=None,
     anchor=None,
     disabled=False,
+    dot=True,
 ):
-    """Render antialiased plain text with a leading LED dot in active, inactive, or disabled state color on a transparent background."""
+    """Render antialiased plain text in the active, inactive or disabled state colour on a transparent background, with a leading LED dot (`dot`) or as the text alone
+    (the toggle cells of the skin: centred, or with anchor "rm" ending `gap.field` before the right edge)."""
     if Image is None:
         raise RuntimeError("Pillow is required for render_active_text_art")
     width = width if width is not None else _style_size("active_text.default.width")
     height = height if height is not None else _style_size("active_text.default.height")
     scale = scale if scale is not None else _style_size("active_text.scale")
-    aa = max(scale, _style_size("sampling.standard"))
+    aa = max(scale, _style_size("sampling.standard")) if dot else 1   # the text alone is drawn at its real size: the font rasteriser antialiases it
     font_size = font_size if font_size is not None else _style_size("active_text.font")
 
     w, h = width * aa, height * aa
@@ -85,6 +87,10 @@ def render_active_text_art(
     text_w = font.getlength(text)
 
     effective_anchor = anchor or ("mm" if width > _style_size("active_text.default.width") else "lm")
+    if not dot:
+        place = {"mm": w / 2.0, "rm": w - _style_size("gap.field") * aa, "lm": 0}[effective_anchor]
+        draw.text((place, h / 2.0), text, font=font, fill=fill_color, anchor=effective_anchor)
+        return image.resize((width, height), Image.Resampling.LANCZOS)
     if effective_anchor == "mm":
         x0 = (w - (dot_d + gap + text_w)) / 2.0
         dot_cx = x0 + dot_r
@@ -409,6 +415,12 @@ def titled_active_text_group_entry(
     }
 
 
+def active_text_cell_pictures(key, text, size):
+    """{state: (file name, picture)} of a toggle cell: `<key>_on.png` / `<key>_off.png`, the text alone at `active_text.skin_cell_font`, centred, in the state colour."""
+    font = _style_size("active_text.skin_cell_font")
+    return {state: (f"{key}_{state}.png", render_active_text_art(text, state == "on", size[0], size[1], font_size=font, anchor="mm", dot=False)) for state in ("on", "off")}
+
+
 def active_text_cell_definition(key, size):
     """One toggle cell of the skin (`active_text.skin_cells`, components/sizes.json): the whole `size` is one Button on handle Data whose pictures are `<key>_on.png` / `<key>_off.png`;
     Enter Pressed toggles the switch."""
@@ -420,12 +432,24 @@ def active_text_cell_definition(key, size):
 
 
 def active_text_cells(skins_dir, file):
-    """The toggle cells of `active_text.skin_cells` that live in skin/`file`: {definition key: definition} (their pictures are drawn by the pages' picture generators)."""
-    return {key: active_text_cell_definition(key, row["size"]) for key, row in _style_size("active_text.skin_cells").items() if row["file"] == file}
+    """The toggle cells of `active_text.skin_cells` (key -> file, text, size, inactive) that live in skin/`file`: {definition key: definition}, the pictures drawn into `skins_dir`.
+    `inactive` names the disabled twin, derived from the enabled cell (`button.disabled_button_cell`)."""
+    from components.native.button.button import disabled_button_cell, write_pictures
+    cells = {}
+    for key, row in _style_size("active_text.skin_cells").items():
+        if row["file"] != file:
+            continue
+        pictures = active_text_cell_pictures(key, row["text"], row["size"])
+        write_pictures(skins_dir, pictures)
+        cells[key] = active_text_cell_definition(key, row["size"])
+        if row.get("inactive"):
+            write_pictures(skins_dir, pictures, disabled=True)
+            cells[row["inactive"]] = disabled_button_cell(cells[key])
+    return cells
 
 
 def build_skin_definitions(skins_dir):
-    """The skin carries no ActiveText definition and no ActiveText picture (`active_text_on/off.png` were referenced by nothing and deleted in 982713053): nothing is written."""
+    """The skin carries no ActiveText definition and no ActiveText picture: nothing is written."""
     return {}
 
 

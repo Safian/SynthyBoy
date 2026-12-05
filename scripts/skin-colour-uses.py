@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 Safian Szabolcs
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """usage: python3 scripts/skin-colour-uses.py COLOUR|any [--skin-dir DIR] [--by-definition] [--keys REGEX]
 Lists where the colour literal COLOUR (e.g. ffaab2d8) appears in skin/*.json: per file, the owning local definition key (or "<page>" outside a definition), the component name and type,
 and for a Label its font height / label kind / text. With --by-definition only the count per definition. COLOUR "any" lists every Label with its colour; --keys keeps only the definitions whose key matches REGEX (re.search). Read only; exit 0."""

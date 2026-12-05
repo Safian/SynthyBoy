@@ -194,7 +194,7 @@ constexpr int textGateLine (int gate) noexcept { return gate == 0 ? nativetext::
 // Appended (play list): "Play List", the code of the Play page's own paged list the skin radio Buttons open (native_choice_list.h: 9, 11 and 12 are retired and stay unused, the skin radio buttonIds 10, 13, 14, 15 are these numbers; 0 none, 1 source, 2 LFO/RND, 3 noise sound, 4 LFO shape, 5 LFO division,
 // 6 standard LFO, 7 oscillator selector, 8 envelope selector, 10 route, 13 LFO style, 14 LFO sync, 15 LFO retrig); stepped integer 0 .. 15, written by the host, never stored (getParameter is always 0). The host number of the handle is its place on the host list (hostmap::internalToHost).
 constexpr int kPlayList = kTextGate + kTextGates;
-constexpr int kPlayListLastCode = 15;   // == choicelist::ChoiceList::kLastPlayCode (native_choice_list.h; checked in synthyboy_mpc.cpp)
+constexpr int kPlayListLastCode = 12;   // == choicelist::ChoiceList::kLastPlayCode (native_choice_list.h; checked in synthyboy_mpc.cpp)
 // Appended (choice lists): "Choice List Open" (read-only gate of the list modal: exactly 1 while a choice list is open, else 0) and the openers "Choice List 0" .. (one per slot of
 // choicelist::kSlotHandles; a skin Button writes 1 through ResetOnGestureEnd, never stored, getParameter is always 0). native_choice_list.h holds the table and the plain-data model.
 constexpr int kChoiceListOpen = kPlayList + 1;

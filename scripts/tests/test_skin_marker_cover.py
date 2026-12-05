@@ -51,7 +51,7 @@ class TestSkinMarkerCover(unittest.TestCase):
         self.assertEqual(validator.find_marker_covers(page["pageData"]), [])
 
     def test_real_skin_with_screen_top_moved_behind_the_markers_is_reported(self):
-        """The 2026-12-05 fault: `Screen Top` (holding the opaque `lfoNativeFullEditor`) painted after the markers of LFO 9 (commit fde2b628e)."""
+        """`Screen Top` (holding the opaque `lfoNativeFullEditor`) must not paint after the markers of a tab."""
         findings = validator.Findings()
         page = validator.load_skin_tui(ROOT / "skin" / "TUI.json", findings)["pageData"]
         tab = next(t for t in page["tabs"] if t["tabName"] == "LFO 9")

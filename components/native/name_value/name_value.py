@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Shared native name-value component for Akai MPC standalone UI.
 
-Refined based on owner specification (2026-11-24):
+Layout rules:
 - Heights supported: 48 px (base), 40 px (compact), 32 px (minimal)
 - Parameter name on the left, OUTSIDE the frame (e.g. SEM, CRS, OCT, FIN)
 - ONLY the right-side host-formatted value is inside the frame (e.g. [ 0 ], [ +7 ], [ -12.50 ])
@@ -443,8 +443,8 @@ def number_cells(skins_dir, file):
     """The number cells that live in skin/`file`: {definition key: definition}, each with its disabled twin when the row names one (derived by `disabled_cell_definition`).
     A row of `name_value.skin_number_cells` holds `file`, `variant` (a key of `name_value.skin_number_variants`, which owns every look value), the cell `width` and the placement:
     variant "above" (caption above a box of the variant's height, box centred, at `y`) or "side" (caption left of a `box_width` x `box_height` box on the right, centred in the cell `height`);
-    `inactive` names the twin. The box picture is drawn at its real size (`write_number_box`); the caption colour is `text.muted`, the value colour `field.value`.
-    The voice header cells (`name_value.skin_header_number_cells`) keep their own picture and rects: their pictures have no recipe."""
+    `inactive` names the twin; `live_caption` makes the caption the value text of its handle instead of the handle's name. The box picture is drawn at its real size
+    (`write_number_box`); the caption colour is `text.muted`, the value colour `field.value`. Variant "header" is the side cell with the text sizes of the 40 px header row."""
     cells = {}
     variants = _style_size("name_value.skin_number_variants")
     for key, row in _style_size("name_value.skin_number_cells").items():
@@ -463,13 +463,38 @@ def number_cells(skins_dir, file):
         image = write_number_box(skins_dir, box_w, box_h)
         if row.get("inactive"):
             write_number_box(skins_dir, box_w, box_h, disabled=True)
-        cells[key] = number_cell_definition(image, face, face, sizes["value_height"], name, sizes["name_height"], "text.muted", variant["name_justification"], variant["name_type"])
+        cells[key] = number_cell_definition(image, face, face, sizes["value_height"], name, sizes["name_height"], "text.muted", variant["name_justification"],
+                                            "Value" if row.get("live_caption") else variant["name_type"])
         if row.get("inactive"):
             cells[row["inactive"]] = disabled_cell_definition(cells[key])
-    for key, row in _style_size("name_value.skin_header_number_cells").items():
-        if row["file"] == file:
-            cells[key] = number_cell_definition(row["image"], row["face"], row["value"], row["value_height"], row["name"], row["name_height"], "text.muted",
-                                                row["name_justification"], row["name_type"])
+    return cells
+
+
+def readout_lists(skins_dir, file):
+    """The read-only readout lists of `name_value.skin_readout_lists` (key -> file, height, name, rows, inactive) that live in skin/`file`: one line per row, the static caption
+    (`text.muted`) left and the value of handle `Readout<n>` (`text.icon`) right, on the button surface; the lines share the `height` evenly. The look is the one record
+    `name_value.skin_readout_list`. `inactive` names the Off twin (derived by `disabled_cell_definition`)."""
+    look = _style_size("name_value.skin_readout_list")
+    cells = {}
+    for key, row in _style_size("name_value.skin_readout_lists").items():
+        if row["file"] != file:
+            continue
+        count, parts = len(row["rows"]), []
+        for index, text in enumerate(row["rows"]):
+            top, bottom = index * row["height"] // count, (index + 1) * row["height"] // count
+            caption = _label_component(f"{row['name']} {text} caption", "Text", "Static", (look["caption"][0], top, look["caption"][1], bottom - top), look["font"],
+                                       _style_argb("text.muted"), "left verticallyCentred")
+            caption["componentData"]["data"]["text"] = text
+            value = _label_component(f"{row['name']} {text} value", "Value", f"Readout{index}", (look["value"][0], top, look["value"][1], bottom - top), look["font"],
+                                     _style_argb("text.icon"), "right verticallyCentred")
+            parts += [caption, value]
+        for part in parts:
+            part["bounds"]["showWhenDataModelInvalid"] = "Hide"
+        ground = {"version": 1, "colour": _style_argb("button.surface"), "image": ""}
+        cells[key] = {"version": 2, "actions": [], "backgroundData": {"version": 1, "focussed": dict(ground), "unfocussed": dict(ground)},
+                      "ignoreMousePresses": True, "disableCoarseDataWheel": True, "componentsData": parts}
+        if row.get("inactive"):
+            cells[row["inactive"]] = disabled_cell_definition(cells[key])
     return cells
 
 

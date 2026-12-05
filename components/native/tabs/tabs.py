@@ -8,7 +8,11 @@ The page markers (`Overlay Marker`, `Overlay Instance`, the sentinel) and `Scree
 an opaque `Screen Top` goes in front of the markers.
 """
 
+import re
+from pathlib import Path
+
 BACKGROUND = "ff090d19"
+BACKGROUNDS_MANIFEST = Path(__file__).resolve().parents[3] / "shell-mpc" / "overlay" / "backgrounds_manifest.h"
 TEXT_COLOUR = "ffaab2d8"
 
 
@@ -56,8 +60,29 @@ def _marker_instance(view, rect):
     return _component(f"Overlay Instance {view}", "Image", data, [("Data", "Parameter 193")], _bounds(rect, show="Hide"))
 
 
+def sentinel_colours():
+    """{view id: "rrggbb"} of every tab with a host background: the sentinel colour the plugin expects (`kBackgroundTabs` of shell-mpc/overlay/backgrounds_manifest.h, the one source)."""
+    rows = re.findall(r'\{ "(\w+)", "[^"]*", "[^"]*", \d+, \d+, 0x([0-9a-f]{6})u \}', BACKGROUNDS_MANIFEST.read_text(encoding="utf-8"))
+    if not rows:
+        raise ValueError(f"no background tab found in {BACKGROUNDS_MANIFEST}")
+    return dict(rows)
+
+
+def sentinel_picture(view):
+    """The sentinel picture of a view: `sentinel_<rrggbb>.png`, a 5 x 5 square of the view's sentinel colour. The plugin reads the colour back from the host framebuffer; the views
+    that share a colour share the ONE picture (the page is told apart by its marker pictures, never by the sentinel)."""
+    return f"sentinel_{sentinel_colours()[view]}.png"
+
+
+def write_sentinel_pictures(skins_dir):
+    """Draws the sentinel picture of every colour of the manifest into `skins_dir` (the hand-kept tabs of skin/TUI.json name them by the same rule)."""
+    from PIL import Image
+    for colour in sorted(set(sentinel_colours().values())):
+        Image.new("RGBA", (5, 5), "#" + colour).save(Path(skins_dir) / f"sentinel_{colour}.png")
+
+
 def _sentinel(view, rect="900 2 5 5"):
-    return _image(f"Overlay Background Sentinel {view}", f"sentinel_{view}.png", rect)
+    return _image(f"Overlay Background Sentinel {view}", sentinel_picture(view), rect)
 
 
 def _header_markers(view, y):
@@ -218,7 +243,9 @@ FAMILIES = [(build_lfo_tab, LFO_TABS + RND_TABS), (build_env_tab, ENV_TABS), (bu
 
 
 def build_tabs(skins_dir=None):
-    """{tab name: tab dict} of every generated tab."""
+    """{tab name: tab dict} of every generated tab; the sentinel pictures are drawn into `skins_dir`."""
+    if skins_dir:
+        write_sentinel_pictures(skins_dir)
     built = {}
     for builder, table in FAMILIES:
         for row in table:
