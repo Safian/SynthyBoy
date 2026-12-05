@@ -802,7 +802,7 @@ def write_header_power(skins_dir, size):
     """The header's power button pictures (`HEADER_POWER`, `size` x `size`): the power icon of the button recipe on the shaded face, in the on colour and in the off colour."""
     for filename, token in zip(HEADER_POWER, ("text.status.on", "text.status.off")):
         save_png_filter0(in_slot(action_art(icon="power", colour=_style_color(token), height=size), (size, size)), Path(skins_dir) / filename)
-HEADER_PAGE_GATE = "NonZero/{kOscBase + 2}"   # the Osc page shows a source
+HEADER_PAGE_GATE = "RangedEnabling/1/2/3/{kOscBase + 2}"   # the Osc page shows a source: the visibility `osc::Visibility` (0 hidden, 1 root off, 2 root on) is a three step value
 HEADER_VIEW = "kOscSettingsView"              # its value: an `osc::SettingsView` (shell-mpc/native_osc_controls.h)
 
 

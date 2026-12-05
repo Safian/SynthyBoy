@@ -4,7 +4,7 @@
 
 ## What it shows
 
-The screen is three stacked bands on the 1280 x 628 tab (the skin is rewritten to this layout; the skin file is the source, this page describes what the plugin and the components provide; node counts below are the PLAN targets, UNSURE until measured on a device):
+The screen is three stacked bands on the 1280 x 628 tab (the skin file is the source; this page describes what the plugin and the components provide):
 
 1. **Header `EFFECT`** (`fxHeader`, the standard 1280 x 56 header): the title `EFFECT`, the rack view switch `MAIN | BUS 1 | BUS 2` (the chain below shows that one serial rack; `nativeui::fxheader::ActiveRack`), and on the right four 40 x 40 icon buttons for the selected effect: `<` and `>` (move one place earlier or later in its rack, a bypassed effect too; enabled only when `CanMoveLeft` / `CanMoveRight` is 1), power and trash (`fxheader::Remove`: a pool slot is freed, a module of the fixed chain is switched off). Inside the chain of a splitter band the rack switch is replaced by `< SPLITTER` (`ExitBand`) and the band path. One header serves every effect: the plugin retargets its handles to the selected effect (no 32 per-effect copies).
 2. **Chain row** (`fxChainRow`, `0 64 1280 96`): up to eight effect tiles of the viewed rack ([../fx_chain_tile.md](../fx_chain_tile.md)) with cyan connectors and the `+` tile. A tap on a tile selects it (the window of eight slides with the selection: `FxUi::windowStart`). The `+` tile (`fxchain::Menu`, slot of the choice list (`kSlotTable`)) opens the list panel `nativeListPanel` (AGENTS.md); the chosen type is added at the end of the viewed rack (a band: at the end of the band) by `FxUi::addEffect`. There is no gallery any more: the 16 effect types are rows of that list.
@@ -16,7 +16,7 @@ Racks: Main, Bus 1, Bus 2 (`synthyboy::kNumPoolRacks` = 3); an effect of the fix
 
 ## Definitions
 
-`skin/defs_fx.json` (being rewritten by another track; do not describe node counts from it). Which cells exist for an effect is a table: `shell-mpc/ui/fx_layout.h` (`kFxLayoutLast` layouts in `native_ui_params.h`: 0 empty, 1 effect panel, 2 splitter lanes); a cell's kind is `kFxHidden`, `kFxDial`, `kFxToggle` or a domain choice (`FxDomain`). Plan target for the whole tab: 366 expanded nodes including `repeats`, from 3,132 (PLAN; UNSURE until measured, see).
+`skin/defs_fx.json` Which cells exist for an effect is a table: `shell-mpc/ui/fx_layout.h` (`kFxLayoutLast` layouts in `native_ui_params.h`: 0 empty, 1 effect panel, 2 splitter lanes); a cell's kind is `kFxHidden`, `kFxDial`, `kFxToggle` or a domain choice (`FxDomain`). The whole tab has 497 expanded nodes (every instance counted with the nodes of its definition, read from `skin/TUI.json` and `skin/defs_*.json`).
 
 ## What the plugin still draws on this page
 

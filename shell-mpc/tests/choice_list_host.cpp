@@ -403,6 +403,7 @@ int main()
 
     // ---- the in-page list panel: a leaf row ends the session on the display thread and reports "Choice List Open" = 0; "List Close" ends it; no marker / guard close
     {
+        synthyboy_mpc::listcontainer::select (synthyboy_mpc::listcontainer::Kind::panel);   // the committed default is the popup (list_container.h); this block pins the panel container
         static std::vector<std::pair<int, float>> automated;   // (internal id, value) of every audioMasterAutomate
         automated.clear();
         auto hostMaster = [] (AEffect*, VstInt32 opcode, VstInt32 index, VstIntPtr, void*, float opt) -> VstIntPtr

@@ -71,8 +71,6 @@
         "type": "Label",
         "data": {
          "version": 1,
-         "type": "Name",
-         "handleName": "Caption",
          "textStyle": {
           "version": 1,
           "font": {
@@ -84,7 +82,9 @@
           "colour": "ffeef1ff",
           "justification": "horizontallyCentred verticallyCentred",
           "case": "Upper Case"
-         }
+         },
+         "type": "Name",
+         "handleName": "Caption"
         }
        },
        "handle remapping": {
@@ -208,8 +208,6 @@
         "type": "Label",
         "data": {
          "version": 1,
-         "type": "Name",
-         "handleName": "Caption",
          "textStyle": {
           "version": 1,
           "font": {
@@ -221,7 +219,9 @@
           "colour": "ffeef1ff",
           "justification": "horizontallyCentred verticallyCentred",
           "case": "Upper Case"
-         }
+         },
+         "type": "Name",
+         "handleName": "Caption"
         }
        },
        "handle remapping": {

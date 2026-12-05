@@ -188,10 +188,15 @@ constexpr int kTextEdit = kDrawText + nativetext::kDrawLines;
 constexpr int kTextEditContext = kTextEdit, kTextEditKey = kTextEdit + 1, kTextEditText = kTextEdit + 2;
 constexpr int kTextEditContexts = 11, kTextEditKeys = 100;
 // Appended (ng/keyline): the presence gates of text lines that own a native cell (the keyline under a title): exactly 0 while the line is empty, exactly 1 while it has text. The skin gates the cell
-// with IndexedEnabling/1/2/Parameter <gate>; the value of the text line itself is a changing fraction in (0, 1], which NonZero accepts for any text, and is not a gate.
+// with IndexedEnabling/1/2/Parameter <gate>; the value of the text line itself is a changing fraction in (0, 1], which is not a gate (NonZero hides nothing on a device: docs/dsp-knowledge/skin-host-behaviour.md).
 constexpr int kTextGate = kTextEdit + 3;
-constexpr int kTextGates = 2;   // 0: nativetext::TargetsTitle (Targets / Modulations keyline), 1: nativetext::OscDetailTitle (the oscillator detail keyline)
-constexpr int textGateLine (int gate) noexcept { return gate == 0 ? nativetext::TargetsTitle : nativetext::OscDetailTitle; }
+constexpr int kTextGates = 12;   // 0: nativetext::TargetsTitle (Targets / Modulations keyline), 1: nativetext::OscDetailTitle (the oscillator detail keyline), 2: nativetext::ModTitle (the Mod matrix header title),
+                                 // 3: nativetext::OscDetailGraph (the graph frame of a detail page), 4..7: nativetext::CurveUsed0..3 (the NOTE / VELO used-by dots), 8..11: nativetext::CurveUsedFaint0..3
+constexpr int textGateLine (int gate) noexcept
+{
+    return gate == 0 ? nativetext::TargetsTitle : gate == 1 ? nativetext::OscDetailTitle : gate == 2 ? nativetext::ModTitle : gate == 3 ? nativetext::OscDetailGraph
+         : gate < 8 ? nativetext::CurveUsed0 + (gate - 4) : nativetext::CurveUsedFaint0 + (gate - 8);
+}
 // Appended (play list): "Play List", the code of the Play page's own paged list the skin radio Buttons open (native_choice_list.h, choicelist::ChoiceList::PlayCode: the skin radio buttonIds are these numbers; 0 none, 1 source, 2 LFO/RND, 3 noise sound, 4 LFO shape,
 // 5 standard LFO, 6 oscillator selector, 7 envelope selector, 8 route, 9 LFO style, 10 LFO sync, 11 LFO retrig); stepped integer 0 .. kPlayListLastCode, written by the host, never stored (getParameter is always 0). The host number of the handle is its place on the host list (hostmap::internalToHost).
 constexpr int kPlayList = kTextGate + kTextGates;

@@ -48,8 +48,8 @@ Every list of the plugin is shown in ONE container, chosen by ONE token: `list.c
 ## Skin rules measured on the device
 Details and evidence: [docs/dsp-knowledge/skin-host-behaviour.md](../../../docs/dsp-knowledge/skin-host-behaviour.md).
 - An instance with a non-empty `handle remapping` must map `Data`, or the host hides the whole instance.
-- A definition uses plain alias names only (in `handle remapping` values and `additionalInvalidatingHandles`); every modifier (`FromGesture/`, `IndexedEnabling/`, `RangedEnabling/`, `NonZero/`, `WithName[]/`, `ResetOnGestureEnd/`) is written on `Parameter N` in the instance remap.
-- Gate on exact 0/1 handles with `IndexedEnabling/1/2/`, not `NonZero/`.
+- A definition uses plain alias names only (in `handle remapping` values and `additionalInvalidatingHandles`); every modifier (`FromGesture/`, `IndexedEnabling/`, `RangedEnabling/`, `WithName[]/`, `ResetOnGestureEnd/`) is written on `Parameter N` in the instance remap.
+- Gate on exact 0/1 handles with `IndexedEnabling/1/2/`, on a "not zero" step handle with `RangedEnabling/1/<last>/<steps>/`; `NonZero/` hides nothing on a device and the validator rejects it.
 - A `Label` or `Image` above a control in paint order takes its touch even when empty or `acceptsHWFocus: "No"`: gate it off when inactive or draw it below.
 - Skin JSON carries duplicated `version` keys: never round-trip it through a plain JSON load/dump; run `python3 scripts/skin-format.py` and check it prints `rewritten`.
 

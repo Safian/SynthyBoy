@@ -2,103 +2,42 @@
 
 Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van). Egy tétel egy sor: mi a hiba vagy a teendő, hol, és mikor kész. Minden tétel kap egy `T-NNN` számot; a számok állandók, törölt szám nem kerül újra kiosztásra. `[OWNER]` = a tulajdonos döntése kell, mielőtt valaki nekiáll. `[DEVICE]` = csak az eszközön (Key 61 / XL) ellenőrizhető. `[EAR]` = füllel kell megítélni. Az eszközön megnézendő tételek egy szakaszban állnak, képernyőnként; mindegyik alatt egy `megjegyzés:` sor van, oda írja az owner, mi történt a teszten (a megjegyzésből lesz javítás vagy törlés).
 
-## Kiadás-kritikus (első 10)
+## Kiadás-kritikus (gépileg ellenőrizhető)
 
 1. **A `shell-mpc/accept.sh` legyen zöld minden kiadásjelölt előtt**: végigfut hiba nélkül (`ACCEPT OK`), a `stub_host`, a TSan, az ASan, a `views_host`, a `mixer_binding_host` és a paraméterellenőrzések is.
-2. **Hátralévő `armv7` (Key 61) futásellenőrzések**: az újratervezett `Osc` képernyő utómunkái (`T-026`) és a `PRESET` dupla koppintás lefagyásának ellenőrzése. Kész, ha mindkettő tiszta a Key 61-en.
-3. **Egy közös checkoutban véletlenül bekerült commitok és az XL betöltési SEGV kérdése**: az owner döntse el, marad-e vagy visszacsinálódik a `program_list.h` / `state.cpp` változás (`335abd47b`, `37d41f579`), erősítse meg, hogy az XL `effSetChunk` SEGV megszűnt, és hogy a `mixerDestination56LabelStyle` (`e8a6d1219`) fagyás nélkül betölt a Key 61-en és az XL-en.
-4. **A rálátó görbék hiányoznak, amikor a plane nem látszik (készenlét, a host képnézői)**: a `T-125` csak az ébredést igazolta (`m-093`, `m-095`); készenlétben a plane ki van kapcsolva, ezért a görbék eltűnnek. A javítás a `T-302`. Kész, ha készenlétben is látszanak a görbék.
-5. **A listapanel ellenőrzése minden képernyőn**: hátravan az eszközön látni a nyitást, a levélsoros és a panel melletti lezárást, a fülváltásos lezárást és a görgetőkereket (`T-076`, `T-200`). Kész, ha mindkettő működik az eszközökön.
-6. **Hivatalos kiadásjelölt zipek (`armv7` + `aarch64`), SHA-256 összegek, tiszta zip-telepítés**: a legutóbbi UI- és skinjavításokkal kell újraépíteni a `--release` zipeket; hátravan a host-UI hibajelzés arra az esetre, ha az overlay nem indul. Kész, ha a zipek újraépültek, az összegek és a `tested.json` megvannak, és a telepítés tiszta mindkét eszközön.
-7. **Key 61 CPU-kilógók**: egy több sávos Key 61 CPU/RAM-próba. Kész, ha lefutott és az eredménye mérési sor.
-8. **Key 61 `audioMasterUpdateDisplay` akadások, elavult oldalak és a `37 > 32` build-hibakimenet**: a többmásodperces host-fagyások csökkentése (`7.4–11.2 s`), a 32 és 37 fülös kezelés eldöntése (`scripts/build-mpc.sh`), a `Mod` `suspendNative` és az LFO/Filter csomópontok csökkentésének befejezése. Kész, ha a Key 61 fülváltásai nem lassúak és nem villantanak rossz fület.
-9. **Az újratervezett éles képernyők egyben ellenőrzése és a maradék skinhibák javítása**: nézd meg a `FX`, `Env 1–6`, `Filter 1/2`, `Master/Voice`, `Mixer` sztereó mérők, `Macros`, `Mod` és `Play` 2. fázis képernyőket mindkét eszközön; tisztítsd a `LFO SMOOTH` feliratot és a `Macros` felső tartalmát. Kész, ha mindegyik tiszta mindkét eszközön.
-10. **Képernyőképek**: frissítsd a `docs/screens/*.jpg` képeket az XL-ről. Kész, ha a képek az aktuális kinézetet mutatják.
+2. **Hivatalos kiadásjelölt zipek (`armv7` + `aarch64`), SHA-256 összegek, `tested.json`, verzió**: a `--release` zipek újraépülnek az aktuális fáról (`scripts/package-mpc-release.py`, `scripts/product_version.py`), az összegek és a `tested.json` megvannak. Kész, ha a zipek újraépültek, és a zip-telepítő ellenőrzések (`scripts/tests/test_package_mpc_release.py`) zöldek.
 
 ## Eszközön megnézendők (az owner végigjárja; a megjegyzés a tétel alá kerül)
 
-- [ ] T-325 Eszközön megnézni: a Mixer faderei a felső és az alsó megállásnál a skála legfelső, illetve legalsó jelén állnak (Key 61 és XL; a skála a `fader.thumb_travel` szabályból jön).
-### Listák (minden képernyő)
-
-- [ ] T-200 Eszközön megnézni (az oldalon belüli listapanel): az XL-en a Voice STEP lista nyolc sorral nyílik és a sor kiválasztása lépést vált; minden lista levélsora lezárja a listát, a panel melletti koppintás és a fülváltás is; a cím és a lapozósor a fül határain belül látszik (Key 61 és XL).
-  - megjegyzés: 
-
-### Play
-
-
 ### Osc
 
-- [ ] T-017 Key 61 + XL: forgasd a Q2 SOURCE-ot Sample, Granular, Spectral és Multisample típuson; kész, ha a fájlokon lépked (Wavetable és Sub változatlan marad).
-  - megjegyzés: 
-- [ ] T-317 Eszközön megnézni: a Mod SELECT TARGET (és minden ADD TARGET) lista csoportjai között minden oszcillátor egyszer szerepel, Osc A..D néven (Key 61 és XL).
-- [ ] T-026 Key 61: állíts egy oszcillátort fájl nélküli Sample forrástípusra, és nézd meg a LOAD SAMPLE / LOAD INSTRUMENT szöveget (22), a granuláris középre igazítást és a négyzetes panelt; kész, ha tiszta.
-  - megjegyzés: 
-- [ ] T-134 Key 61 + XL: állíts egy oszcillátort fájl nélküli Sample forrástípusra és koppints a LOAD-ra; kész, ha a választó megnyílik, a betöltött fájl látszik a kijelzőn, és a mégse nem ír semmit.
-  - megjegyzés: 
 - [ ] T-128 [DEVICE] XL (később Key 61): hallgasd meg és vizsgáld meg azokat a gyári wavetable-öket, amelyeket a wavetable-lab ugrálónak pontozott; kész, ha mindegyik javítottnak, újrapontozottnak vagy a jelentésben felsoroltnak minősül.
-  - megjegyzés: 
-
-### Filter
-
-- [ ] T-144 XL: PZ SVF szerkesztő: F2, pont törlése, APPLY, projekt újratöltés, OFF bezárás és PZ SVF -> BACK -> MODEL (egyszer üres listát nyitott; olvasd a fejlesztői naplót); kész, ha mind működik, és a MODEL listázza a sorait.
-  - megjegyzés: 
-- [ ] T-145 Key 61 + XL: a Filter fül kézzel: F1|F2|NOTE|VELO, Formant/Comb, OUT, Q-Linkek, projekt újratöltés, görbeszerkesztés füllel, LEGATO+GLIDE, TARGETS -> ADD TARGET, élő x jelölő; kész, ha mind helyesen viselkedik, és semmi nem mozdul véletlenül.
-  - megjegyzés: 
-- [ ] T-335 Key 61 és XL, Filter 1: a BLEND a TRACK csoport negyedik helyén áll (Comb modellnél az OUT első helyén, saját Q-kerettel; `shell-mpc/overlay/filter_ui.h` `qMember`, `filter_geometry.h` `qFrame`, skin `Filter Native Blend 0/6/7`); a host-teszt zöld, eszközön még nem látott. A tulajdonos szavai: "lehet az kéne hogy q8 a blend és bekeretezzük". Kész, ha mindkét eszközön látszik: sima modellnél a BLEND megérintése a TRACK keretet adja és a negyedik tekerő forgatja; Comb modellnél a BLEND megérintése az OUT keretet adja a BLEND körül, a negyedik TRACK-tekerő a COMB-ot forgatja; az XL-en a BLEND a Q8 (sima) illetve a Q9 (Comb) tekerőn van, és a címkék egyeznek.
-
-### Env / LFO
-
-- [ ] T-139 XL: LFO Editor: nézd meg a megtisztított szerkesztőt, a TARGETS-et és a Q-Linket, és hallgasd együtt a CYCLE/LOOP LINK-et; kész, ha nincs átfedés vagy átszivárgás, és a kapcsolatok hallhatók.
-  - megjegyzés: 
-- [ ] T-140 Key 61 + XL: LFO fül: a Q-Linkek követik a kijelölést, Play szinkron, állapot projekt újratöltés után, az EDIT csak DRAWN esetén aktív; kész, ha mind a négy igaz.
   - megjegyzés: 
 
 ### Mod / Macros
 
-- [ ] T-154 Key 61 + XL: forgasd a fizikai Q-Linkeket a Macros 1-4 és 5-8 bankján; kész, ha minden bank a saját négy makróját vezérli.
-  - megjegyzés: 
-- [ ] T-156 XL: hosszú nyomás a TARGETS-en egy vezérlőn: 6+ soros lapozás, ADD, X, Q-Link; kész, ha mind működik, és nincs elavult írás.
-  - megjegyzés: 
+- [ ] T-156 Hosszú nyomás a TARGETS-en egy vezérlőn (6+ soros lapozás, ADD, X, Q-Link): a hosszú nyomás a plugin saját érintésfigyelése (`shell-mpc/overlay/env_ui.h` `kLongPressMs`, 600 ms); az SDK-ban nincs hosszú nyomás akció (`ui-reference.md` 4.2: csak `Mouse Down`, `Double Click`, `Enter Pressed`, nincs `Mouse Up`), és egy forrás sem írja le, hogy a host a lenyomás idejét a pluginnak továbbítja-e. Kész, ha forrás vagy az owner szava eldönti, marad-e a hosszú nyomás.
 - [ ] T-052 Key 61: játssz hangokat egy Mod slottal, nézd az élő moduláció pontjait, és mérd meg a 7 többlet jelentett kezelőt a `measurements.csv`-be; kész, ha a pontok mozognak, és a költség fel van jegyezve.
-  - megjegyzés: 
-
-### FX
-
-- [ ] T-127 Eszközön megnézni: az FX panel fejlécében minden effektnév (a Hyper/Dimension is) teljesen látszik, és az első legördülő a cím után kezdődik (Key 61 és XL).
   - megjegyzés: 
 
 ### Master / Voice / presetek
 
-- [ ] T-036 [DEVICE] Key 61 + XL: Voice kézzel: 6x8 rács húzása, ActiveText, Q-bank/fókusz, presetek, LFO/Noise-detune; kész, ha mind helyes (a STEP lista és a Percent/Rate lista a Key 61-en bevált).
-  - megjegyzés: 
-- [ ] T-148 Key 61 + XL: Master KEY mód: elnémított indulás és az élő/szekvenszer szétválás lejátszás közben; kész, ha mindkettő igaz a hardveren.
-  - megjegyzés: 
+- [ ] T-148 Master KEY mód (elnémított indulás, az élő és a szekvenszer MIDI szétválása lejátszás közben): egy forrás sem írja le, hogy a host az élő és a szekvenszer MIDI-t megkülönbözteti-e a plugin felé (`host-contract.md` MIDI szakasz); a szétválás a plugin saját logikája. Kész, ha a viselkedés forrásból vagy az owner szavából eldől.
 
 ### Host, gombok, Q-Linkek, szövegbevitel
 
-- [ ] T-030 [DEVICE] XL: bekapcsolt fejlesztői naplóval tegyél le görbepontot ujjal és nyomj UNDO-t, majd PZ SVF -> BACK -> MODEL, és olvasd a `/tmp/synthyboy-dev.log`-ot; kész, ha a görbe UNDO/REDO működik, és a nyitott LFO / görbeszerkesztő újratölti a modelljét a Parameter 4082 után, különben javítani kell (a tartalom-undo változás arm32/aarch64 fordítása és `accept.sh`-ja pusholás előtt még hátravan).
-  - megjegyzés: 
-- [ ] T-173 Key 61 + XL: natív billentyűzet: MACROS átnevezés, rétegek, kívüli érintés elnyelése, 40 karakteres farok; kész, ha mind helyes, utána frissítsd az mpc-expertet.
-  - megjegyzés: 
-- [ ] T-178 XL: ments projektet OFF modulokkal, és töltsd újra; kész, ha szürke a kép, megáll az animáció, nincs írás Q-Link vagy érintés alatt, a chunk bájtra azonos, és nincs piszkos csillag.
-  - megjegyzés: 
-- [ ] T-179 XL: futtasd a két példányos Macros -> Osc -> Play átmenetet; kész, ha 0 elavult képkocka van.
-  - megjegyzés: 
-- [ ] T-184 XL: forgasd meg mind a 16 Q-Link gombot; kész, ha az OLED nevek, a célok és az LFO SMOOTH Q4/Q5 helyesek, és nincsenek odatévedt számok.
-  - megjegyzés: 
-- [ ] T-188 Key 61 + XL: forgasd a fizikai VOLUME Q-Linket; kész, ha a master hangerőt ugrás nélkül mozgatja.
-  - megjegyzés: 
+- [ ] T-030 A tartalom-undo változás (görbepont UNDO/REDO, a nyitott LFO / görbeszerkesztő modelljének újratöltése a Parameter 4082 után) arm32 és aarch64 fordítása és `accept.sh`-ja pusholás előtt hátravan; a viselkedést a `content_undo_curves_host` és a `content_undo_ring_host` fedi, a hoston való viselkedésére nincs forrás. Kész, ha az arm32 / aarch64 fordítás és az `accept.sh` zöld.
+- [ ] T-178 OFF modulokkal mentett és újratöltött projekt (szürke kép, megálló animáció, nincs írás Q-Link vagy érintés alatt, bájtra azonos chunk, nincs piszkos csillag): a chunk újratöltést a `chunk_load_host` és a `chunk_review_host` fedi; arra, mikor jelöli a host a projektet módosítottnak, nincs forrás (az SDK `host-contract.md` "State" szakasza csak a chunkot írja le). Kész, ha forrás vagy az owner szava eldönti, kell-e a piszkos csillag vizsgálata.
+- [ ] T-179 A két példányos Macros -> Osc -> Play átmenet "0 elavult képkocka": az elavult képkockát a plugin saját számlálója méri; arra, hogyan váltja a host a példányok oldalát, nincs forrás (az Open MPC `NOTES.md` csak az insert-kori skinkötést írja le). Kész, ha forrás vagy az owner szava eldönti, kell-e a vizsgálat.
+- [ ] T-184 A 16 Q-Link gomb OLED neve, célja és az LFO SMOOTH Q4/Q5 az XL-en: a nevek a `Q-Links.json` és `effGetParamName` útján jönnek (SDK `ui-reference.md` 8, `host-contract.md`), a kód ezt a q_router tesztekkel követi (`q_router_host`, `q_router_review_host`); arra, mit mutat az XL OLED ismeretlen vagy odatévedt indexnél, nincs forrás (`open-mpc-qlinks.md` 5. szakasz). Kész, ha forrás vagy az owner szava eldönti, kell-e a vizsgálat.
+- [ ] T-188 A fizikai VOLUME Q-Link a master hangerőt ugrás nélkül mozgatja: a `master.volume` az 1. host paraméter (host index 0), a host a 0. paramétert minden prepare-nél 1.0-ra majd vissza állítja (SDK `host-contract.md` 7. lépés, Open MPC `NOTES.md`), amit a kód a `synthyboy_mpc.cpp` "parameter 0 toggle" ágában visszatartja; arra, hogy a VOLUME Q-Link melyik host paramétert hajtja, nincs forrás. Kész, ha forrás vagy az owner szava eldönti.
 - [ ] T-342 Ügynöki javaslat (nem tiltás, nem kiadási feltétel): az Open MPC a kiadott host-paraméterindexeket lock fájlban rögzíti (`docs/NOTES.md` "params.lock", `docs/SDK-PORTING.md` 4. rész), mert a host a projektbe menti a Q-Link térkép és az automatizálás indexeit, és egy átszámozás után a mentett projekt régi indexekre mutat. Nálunk az indexek szabadon változhatnak; a tulajdonos szavai: "1.0-ig kibaszunk mindent". Kész, ha a tulajdonos eldöntötte, kell-e ilyen zárolás az 1.0-tól, vagy a sor törölve van.
 - [ ] T-192 Key 61: futtass 2-4 SynthyBoy sávot együtt; kész, ha nincs Spectral indítási tüske, a 4. sáv belefér a RAM-ba, és a pluginlista görgetése nem omlik össze.
   - megjegyzés: 
-- [ ] T-189 XL: nyiss meg és tölts be megosztott .xpl csempéből; XL + Key 61: USB-egér hotspot, z-sorrend, kattintás és görgetés; kész, ha mind működik.
-  - megjegyzés: 
+- [ ] T-189 Megosztott .xpl csempe megnyitása és betöltése (XL); USB-egér hotspot, z-sorrend, kattintás és görgetés (XL, Key 61): egy forrás sem írja le, hogyan kezeli a host a megosztott .xpl-t külső pluginhoz és az USB-egeret a plugin-oldalon (Open MPC `docs/SDK-PORTING.md` 16. szakasz csak az .xpl plugin-útvonalát írja: a host eltérő útvonalnál "not for this plugin"-t mond). Kész, ha forrás vagy az owner szava eldönti.
 - [ ] T-190 XL padek (Full Level be és ki) és Key 61 MIDI 72..98 billentyű és pad: üss meg több erősséggel; kész, ha a mért velocityk a `measurements.csv`-ben vannak.
   - megjegyzés: 
-- [ ] T-168 Key 61: ellenőrizd a Voice fejléc fókuszláncát ujjal és adatkerékkel, és jegyezd fel a fül y 24 -> 1 fejlécmozgását a `skin-host-behaviour.md`-ben; kész, ha a fókusz működik, és a tény le van írva (a Tuning gombszövegek bevált).
-  - megjegyzés: 
-- [ ] T-078 Key 61: ujjal próbáld ki az érintés elnyelését a 104 nem fejléc definíción (macroCard, oscNativeTune, ...); kész, ha egyik sem nyeli el az alatta lévő vezérlőnek szánt érintést, majd általánosítsd a HEADER_FORMS ellenőrzést vagy írd le a kivételt a `docs/dsp-knowledge/`-ban.
-  - megjegyzés: 
+- [ ] T-078 A 104 nem fejléc definíció (macroCard, oscNativeTune, ...) `ignoreMousePresses: false` üres akcióval: a validátor HEADER_FORMS ellenőrzése csak a 14 fejlécformát fedi (`scripts/validate_synthyboy_skin.py`); az Open MPC `NOTES.md` ("Pop-up picker prototype") szerint a látható panel elviszi az alatta lévő vezérlő érintését, ami a szabály alapja. Kész, ha a HEADER_FORMS ellenőrzés a 104 definícióra általánosítva van, vagy a kivételek le vannak írva a `docs/dsp-knowledge/`-ban.
 - [ ] T-194 Készítsd el a kiadás hősképernyőképeit a Key 61-en és az XL-en, és válaszd ki őket; kész, ha a kiválasztott fájlok be vannak commitolva.
   - megjegyzés: 
 
@@ -113,6 +52,8 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van). Eg
 
 ## Eszközmérések (eszköz és mérőeszköz kell; nem szemrevételezés)
 
+- [ ] T-344 A `docs/screens/*.jpg` képernyőképek frissítése az XL-ről: kész, ha a képek az aktuális kinézetet mutatják.
+- [ ] T-343 Key 61, több sávos CPU/RAM-próba (CPU-kilógók): kész, ha lefutott és az eredménye mérési sor a `docs/measurements/measurements.csv`-ben.
 - [ ] T-130 Key 61, 256 képkockás wavetable: a kattanásmentes élő tábla-váltás ellenőrzése hallgatással; kész, ha tábla-váltáskor nincs kattanás.
 - [ ] T-136 Key 61: hallgasd össze a 16 hangos Spectral akkord lecsengő hangjait `900` és `1700 us` indítási kerettel (`docs/dsp-knowledge/spectral-start.md`), és jegyezd fel a választott értéket; kész, ha az érték le van írva.
 - [ ] T-191 Rögzítsd a Key 61 0 dBFS feletti (`+7,11 dB`) loopback hangját, hogy eldőljön, hardveres konverterklippelés vagy OS-limiter okozza, és dokumentáld; kész, ha az ok le van írva.
@@ -120,24 +61,21 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van). Eg
 
 ## Kód, dokumentáció, döntések (eszköz nélkül)
 
-- [ ] T-329 A skinben 63 `NonZero/` handle van (pl. `skin/TUI.json` 22867. sor, `defs_osc.json`), pedig a saját szabályunk és az Open MPC `SDK-PORTING.md` szerint a `NonZero` semmit nem rejt el; kész, ha mind `IndexedEnabling/1/2/` alakra van írva, vagy ki van mutatva, hogy nem láthatóságra szolgál.
-- [ ] T-330 A `defs_common.json` `NumericOverlay` típusa (LFO alakszerkesztő törtérték-bevitele) nincs igazolva; az Open MPC `NOTES.md` "KnobOverlay" része szerint a `knob overlay` a működő érték-overlay (dupla koppintás, `Show Overlay`), nálunk 0 találat; kész, ha az értékbevitel az Open MPC leírása szerint van megírva.
-- [ ] T-331 Filmcsík-méret: az Open MPC `NOTES.md` ("Knob filmstrips over 16384 px") szerint a 16384 px-nél hosszabb csík elcsúszik; a skin validátorban nincs rá szabály; kész, ha a `validate_synthyboy_skin.py` elutasítja a hosszabb csíkot.
-- [ ] T-332 `mpc-screen.py open` közvetlenül telepítés vagy host-újraindítás után egyszer elbukik ("neither a plugin page, the project selector nor the host's main screen"), mert a host még tölt; kész, ha az `open` megvárja a projektválasztót (időkorláttal), és elsőre sikerül.
-- [ ] T-333 `docs/ui-components/screens/fx.md`: a lánccsempék node-számai még PLAN célként (UNSURE) szerepelnek; kész, ha a tényleges számok állnak ott a skinből kiolvasva.
-- [ ] T-334 A panel konténer listanyitói Enterre a `ListOpen` Button fogantyúján `Toggle Switch`-et írnak (`components/style.py` `list_open_actions (button=...)`, a skinbe generálva); eszközön nem látott, és nem tudjuk, hogy a `ResetOnGestureEnd/Parameter <slot>` leképezésen át a `Toggle Switch` újra élesít-e (a nyitó írás > 0.5 nyitási kérés, soha nem tárolt). Kész, ha a Key 61-en és az XL-en a fókuszált listanyitó Enterre megnyílik és a következő Enter újra nyit; ha nem, a plugin oldali újraélesítés kell (`shell-mpc/choice_list_slots.h`).
-- [ ] T-336 Popup konténer (`list.container` = `popup`, `scripts/build-xl.sh -- --list-container popup`) eszközön nem látott a panel-merge óta: a Key 61-en és az XL-en ellenőrizni kell, hogy a lista megnyílik (tap és Enter), a levélsor a host popupot bezárja (injektált koppintás, `shell-mpc/host_popup_close.h`), a lapjelölők visszatérnek, és a 3 lépéses kapu neve `Select`. Kész, ha mindkét eszközön látott és `docs/dsp-knowledge/skin-host-behaviour.md` "Host list" szakasza a mért tényeket tartalmazza.
+- [ ] T-349 A `Mod` `suspendNative` és az LFO / Filter csomópontok csökkentésének befejezése (a fülváltás költsége a belépő fül csomópontjait követi: `skin-host-behaviour.md` "Tab switch cost follows the tab entered"); a hiányzó adat: melyik csomópont-szám alatt gyors a Key 61 fülváltása; erre egy forrás sincs. Kész, ha a csomópontok csökkentése megtörtént és a `skin-sync`, a validátor zöld.
+- [ ] T-348 A skinnek 37 füle van, az SDK `ui-reference.md` 3.5 legfeljebb 32 fület enged ("tabs beyond those limits are not supported"); a skin mindkét eszközön fut (`docs/MPC.md`), az SDK ellenőrző a "37 tabs; at most 32" hibát adja, amit a `scripts/build-mpc.sh` kiszűr, a validátor figyelmeztet (`PROVEN_MAX_TABS`). Egy forrás sem írja le, mi történik 32 fölött; a hiányzó adat: a 32 fölötti fülek támogatottsága. Kész, ha a fülek száma 32-re csökken (az LFO 1..10 + RND 1..4 egy lapra vonása a `skin-host-behaviour.md` szerint elvetett) vagy a 37 forrásból elfogadott.
+- [ ] T-347 Az XL projektbetöltés lefagyott (Loading Track Outputs 31/32), amikor a skin csak a Mixer sávfeliratokban tért el (`showWhenDataModelInvalid` "Hide" -> "Show" és a közös `sharedNativeLabel459` típus; `docs/dsp-knowledge/skin-host-behaviour.md` "A skin change that froze the host on project load"); az `e8a6d1219` commit az új `mixerDestination56LabelStyle`, `mixerSliderLEVEL254LabelStyle`, `mixerSliderLEVEL470LabelStyle` definíciókat a régiek mellé veszi, és a skin ma betölt; az SDK `ui-reference.md` 5.2 a `Show` értéket "mindig rajzolt"-nak írja, az okot egy forrás sem adja. Kész, ha az ok forrásból vagy az owner szavából ismert, vagy a régi definíciók törölhetők.
+- [ ] T-346 A rálátó görbék (a plugin rajzolta réteg) hiányoznak, amikor a DRM plane nem látszik (készenlét, a host képnézői). A terv: a nyugvó kép a host elsődleges framebufferébe kerül, a plane csak animáció alatt (`shell-mpc/overlay/drm_linux.h` az elsődleges buffert csak olvasásra képezi le, `PROT_READ`). Nincs forrás arra, hogy egy plugin a host scanout bufferébe írhat-e és hogy a host nem írja-e felül (az SDK és az Open MPC források a framebufferről nem szólnak, a plugin-rajzolt réteg saját építés); a hiányzó adat: az írható leképezés megengedett-e és a host újrarajzol-e rá. Kész, ha ez forrásból vagy az owner szavából eldől, és a nyugvó oldal a plane nélkül mutatja a görbéket.
+- [ ] T-345 A `LFO SMOOTH` felirat és a `Macros` felső tartalmának tisztítása (a skinben, `skin/defs_lfo.json`, `skin/defs_mod.json`, `docs/ui-components/screens/macros.md`): hiba oka nincs leírva. Kész, ha a két hely a skinben a képernyődokumentum szerinti, és a validátor és a `test_skin_label_overlap` zöld.
+- [ ] T-334 A panel konténer listanyitói Enterre a `ListOpen` Button fogantyúján `Toggle Switch`-et írnak (`components/style.py` `list_open_actions (button=...)`); arra, hogy a `ResetOnGestureEnd/Parameter <slot>` leképezésen át a `Toggle Switch` újra élesít-e (a nyitó írás > 0.5 nyitási kérés, soha nem tárolt), nincs forrás (SDK `ui-reference.md` 4.2, 7.2 csak a modifier nevét és a `Toggle Switch` handlert írja). A kód: a plugin oldali újraélesítés lehetősége `shell-mpc/choice_list_slots.h`. Kész, ha forrás vagy az owner szava dönt a plugin oldali újraélesítésről.
 - [ ] T-338 Félretett oldalon belüli listapanel (`list.container` = `panel`, nem az alapértelmezés; a tulajdonos: "A mi választónk jobb! Az marad! Ezt tedd el! Később még megnézzük, mit lehet ebből kihozni!"): a Key 61-en szellős (az egész oldalt takarja, de a sorok csak a bal 426 px-ben állnak, 50 px magasak), a 72 px-es címsor üres, és két oldaljelölő pötty kilátszik (kép: `.hw-local/mpc-perf/manual-test/k61-panel-osc-source-basic.png`). Kész, ha a tulajdonos újra elővette, és a panel elrendezése el van döntve.
 - [ ] T-327 Rajzolt elemek natív kiváltása (agent recommendation, felmérés forrásból, eszközön nem próbálva; SDK `ui-reference.md`, Open MPC `SDK-PORTING.md`): az Osc 2D/STACK rádiócsoport, a Master glide görbe és az FX CPU-jelzők kész (eszközön nem ellenőrizve). Hátra: 1 kiváltható (Voice lépéspontok 8 jelzőlámpával), 3 részben (burkológörbe és Multisample ENVELOPE natív `Envelope` DAHDSR-rel: elvész a futó pont, vonalzó, szellemgörbe, zoom; Osc REGION vonalak Sliderrel), 3-at egy eszközpróba dönt el (`XYPad` a formáns padhoz és a hangjelölőkhöz, `HaloDisplay` a Play modulációs ívhez, `qlinkBoundsData` a Q-keretekhez), 8 nem (hullámkép, LFO alak és szerkesztő, szűrőgörbe, PZ és NOTE/VELO görbeszerkesztő, FX kijelzők, makró-grafikon: a `Plotter` nem rajzol). Kész, ha az owner eldöntött, melyik próba induljon, és a Voice, a Mod oldal egy-egy elem kiváltásával rajzolt kép nélkül maradna.
 - [ ] T-093 Kiadás utáni feladatok az owner jelére: katalóguslista a kiadási képpel és címkével, Open MPC PR, közösségi poszt (ellenőrzőlista C3–C8).
 - [ ] T-019 Nyitott: az owner füle egy 4x warp presettel a kétlépcsős decimátor előtte/utána (a commit önállóan elhagyható), és az owner döntése, hogy a Math economy 4x alakja (`dot128`, 128 tap, csak a `low,warp=4x` bench lépésben) is a két lépcsőre költözik-e (ha igen, a `kDecimator4` / `dot128` törlődik); a pitch-ratio és az előtöltés törlése a T-218-ban; az XL A/B/A és az AArch64 tárgykód ellenőrzése kész (m-148, m-149).
 - [ ] T-020 Nyitott: az owner füle egy Dist warp presetnél előtte/utána (`--no-aa 16` adja a régi olvasást); a polinomformák nem kerülnek be, az XL-en a könyvtár gyorsabb ([m-152](docs/measurements/README.md#m-152)).
 - [ ] T-022 [EZKÖZÖN] Füllel ellenőrizni a gyors felfelé menő szűrőburkolókat (minden mozgó cutoffos render megváltozott minden tieren) és az XL szintkeverését (költsége [m-155](docs/measurements/README.md#m-155)); a simító sorozat eszközköltségére nincs kapcsoló, amivel szemben mérhető volna. Kész, ha meghallgatva van.
-- [ ] T-047 Alvó rack jelzés: a motoroldal kész (`LiveValues::fxAsleep`), az üresjárati CPU mérve ([m-156](docs/measurements/README.md#m-156)). Nyitott, eszköz kell: az FX lánc csatlakozói szürkék, amíg a mutatott rack alszik (`components/native/fx_chain_tile/fx_chain_tile.py`, a megjelenítő szál által az `fxAsleep`-ből közzétett 0/1 natív kezelő, a szürke `Image` az `IndexedEnabling/1/2/`-vel kapuzva a `skin/defs_fx.json`-ban); ellenőrizd XL-en és Key 61-en, hogy a váltás nem villan. Kész, ha a szürkülés működik.
-- [ ] T-076 Adatkerék nyitott listapanelen: a Key 61-en a kerék nem éri el a sorokat (forgatás nincs hatással, a megnyomása a host TRACK SETTINGS-ét nyitja; `m-167`); az XL nincs mérve; forrásból (SDK `ui-reference.md` 5, 6.1; Open MPC `NOTES.md` "Input probe", `SDK-PORTING.md` 15) a kerék a hardverfókuszos komponensre hat, de nincs forrás arról, hogyan vesz át fókuszt egy sor, amikor a nyitó megtartja azt. Következő lépés: T-334 után az m-167 forgatás+nyomás mérés ismétlése mindkét eszközön, hogy a nyitó megtartja-e a fókuszt. Kész, ha mindkét eszközön ismert, hogyan lép a kerék a panel soraiban (vagy el van döntve, hogy nem lép). A popup konténerben a kerék a host popupban halott (Key 61, `skin-host-behaviour.md`).
+- [ ] T-076 Adatkerék nyitott listapanelen: forrásból (SDK `ui-reference.md` 5, 6.1; Open MPC `NOTES.md` "Input probe", `SDK-PORTING.md` 15) a kerék a hardverfókuszos komponensre hat; arra, hogyan veszi át a fókuszt egy sor, amikor a nyitó megtartja azt, nincs forrás. A mért állapot: `m-167` (Key 61: a kerék nem éri el a sorokat, a megnyomása a host TRACK SETTINGS-ét nyitja; XL nincs mérve); a popup konténerben a kerék a host popupban halott (`skin-host-behaviour.md`).
 - [ ] T-086 [OWNER] Döntés és hozzászólás Andy vlogkommentjének tényhelyesbítéseiről.
 - [ ] T-087 Az 1.0 utáni teendők (`param lock`, `MIDI learn`, nagy felbontású wavetable, RR hangprioritás, burkolónkénti kezdőpont, wavetable-zajra): a kiadás után válogasd szét; kész, ha mindegyikből tétel vagy törlés lett.
 - [ ] T-221 Key 61: a host Q-Link áttekintő nézete preset-váltás után az új Q értékekkel és nevekkel (a host újraolvasása után, plugin-frissítés nélkül) rögzítendő, az eredmény `measurements.csv` sor.
 - [ ] T-312 [OWNER] A host listán nem szereplő motorparaméterek elvesztették a host-automatizálást: 2446 motorkulcs (`mod01..64`, `fxi*`, `osc*`, `lfo`, `env`, effektmodulok); a Play proxyk és a Q proxyk a host útja a fontosakhoz. Kész, ha az owner egy Key 61 munkamenet után megerősíti, hogy nem hiányzik szükséges automatizálási sáv, vagy megnevezi a `shell-mpc/host_list.inc`-hez fűzendő kulcsokat.
-- [ ] T-340 Key 61, Osc A wavetable: turn Q4 (osc1.wavetable) and read the status lines osc_source_label, osc_source_label_changes, osc_source_label_refreshes, osc_source_label_discarded; and on footer page 1, Play tab, the oscillator panel's source dropdown (status lines play_osc_source_label_*); done when the header source name follows the curve after the names refresh wait (kPageSwitchSettleMs, 2.5 s); if that is too slow, a faster route is needed (e.g. stepping the cell value), to be measured on the host.
-- [ ] T-341 Key 61, Osc A multi-frame wavetable: the display frame line is continuous along the right and bottom edge and no darker notch shows under the 2D / STACK buttons (the group stands 12 px inside the frame, the cut-out is the two faces only); the buttons answer a tap on their faces and in the 24 px below them.
+- [ ] T-340 Osc A wavetable: a fejléc forrásneve a Q4 forgatásakor a nevek frissítése után (`kPageSwitchSettleMs`, 2,5 s) követi a görbét (állapotsorok `osc_source_label*`, `play_osc_source_label_*`); a kódot az `osc_source_label_host` fedi, az Open MPC "Names and display text" szabálya szerint a host a neveket `audioMasterUpdateDisplay`-re olvassa újra (`open-mpc-parameters-lock-naming.md`); arra, mennyi a host újraolvasási késése, nincs forrás. Kész, ha forrás vagy az owner szava dönt arról, kell-e gyorsabb út (pl. a cellaérték léptetése).

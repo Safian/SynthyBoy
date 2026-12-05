@@ -44,12 +44,12 @@ class TestSkinPackageValidation(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout[-3000:] + result.stderr[-3000:])
         self.assertNotIn("ERROR", result.stdout + result.stderr)
 
-    def test_full_validation_rejects_a_skin_without_the_list_panel(self):
+    def test_full_validation_rejects_a_skin_without_the_list_container(self):
         with tempfile.TemporaryDirectory() as tmp:
             package = self.stage_full(tmp)
             skin = package / "Plugin Skins" / "defs_common.json"
             text = skin.read_text(encoding="utf-8")
-            marker = '"key": "nativeListPanel"'
+            marker = '"key": "nativeListOverlay"'   # the committed container is the popup (list.container = popup)
             self.assertIn(marker, text)
             skin.write_text(text.replace(marker, '"key": "somethingElse"'), encoding="utf-8")
             result = self.run_validator(package, "--check-display-bindings")
