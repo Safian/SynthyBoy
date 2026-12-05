@@ -2,6 +2,8 @@
 
 The 184 factory presets, with what each one is and how to play it. Load them from the PRESET field or the MPC Sounds browser ([Presets](en/presets.md)).
 
+See [How SynthyBoy factory presets are exported](../../scripts/gen-xpl-presets.KNOWLEDGE.md) for the two browser formats and how they are produced.
+
 - The MPC Sounds browser sorts the presets into the 15 groups below.
 - **Macro to try first** is the macro that opens up the sound fastest. Macros sit on the Q-Links. Rows also say what the mod wheel and pad pressure do in that preset ([Play and macros](en/play-and-macros.md), [Controls](en/controls.md)).
 - Note ranges name the keys to play. Where a sound is transposed, the row says so ("sounds an octave below the keys").
