@@ -70,14 +70,13 @@ public:
         PlayLfoChoose = 2,
         PlayNoiseSound = 3,
         PlayLfoShape = 4,
-        PlayLfoDivision = 5,
-        PlayLfoStandard = 6,
-        PlayOscSelect = 7,
-        PlayEnvSelect = 8,
-        PlayOscRoute = 9,
-        PlayLfoStyle = 10,
-        PlayLfoSync = 11,
-        PlayLfoRetrig = 12,
+        PlayLfoStandard = 5,
+        PlayOscSelect = 6,
+        PlayEnvSelect = 7,
+        PlayOscRoute = 8,
+        PlayLfoStyle = 9,
+        PlayLfoSync = 10,
+        PlayLfoRetrig = 11,
         kLastPlayCode = PlayLfoRetrig
     };
     static constexpr int kLfoChooseRows = 14, kLfoStandardRows = 10, kOscSelectRows = 5, kEnvSelectRows = 6;
@@ -96,7 +95,6 @@ public:
             case PlayLfoChoose: case PlayLfoStandard: return "SELECT LFO";
             case PlayNoiseSound: return "NOISE SOUND";
             case PlayLfoShape: return "LFO SHAPE";
-            case PlayLfoDivision: return "LFO DIVISION";
             case PlayOscSelect: return "OSCILLATOR";
             case PlayEnvSelect: return "ENVELOPE";
             case PlayOscRoute: return "ROUTE";

@@ -139,8 +139,8 @@
          "version": 2,
          "onImage": "native_button_hit.png",
          "offImage": "native_button_hit.png",
-         "buttonId": 7,
-         "numButtonsInGroup": 13,
+         "buttonId": 6,
+         "numButtonsInGroup": 12,
          "handleName": "ListOpen",
          "gestureBehaviour": "Instant"
         }
@@ -297,8 +297,8 @@
          "version": 2,
          "onImage": "native_button_hit.png",
          "offImage": "native_button_hit.png",
-         "buttonId": 8,
-         "numButtonsInGroup": 13,
+         "buttonId": 7,
+         "numButtonsInGroup": 12,
          "handleName": "ListOpen",
          "gestureBehaviour": "Instant"
         }
@@ -455,8 +455,8 @@
          "version": 2,
          "onImage": "native_button_hit.png",
          "offImage": "native_button_hit.png",
-         "buttonId": 6,
-         "numButtonsInGroup": 13,
+         "buttonId": 5,
+         "numButtonsInGroup": 12,
          "handleName": "ListOpen",
          "gestureBehaviour": "Instant"
         }
@@ -614,7 +614,7 @@
          "onImage": "native_button_hit.png",
          "offImage": "native_button_hit.png",
          "buttonId": 2,
-         "numButtonsInGroup": 13,
+         "numButtonsInGroup": 12,
          "handleName": "ListOpen",
          "gestureBehaviour": "Instant"
         }
@@ -771,8 +771,8 @@
          "version": 2,
          "onImage": "native_button_hit.png",
          "offImage": "native_button_hit.png",
-         "buttonId": 9,
-         "numButtonsInGroup": 13,
+         "buttonId": 8,
+         "numButtonsInGroup": 12,
          "handleName": "ListOpen",
          "gestureBehaviour": "Instant"
         }
@@ -968,7 +968,7 @@
          "onImage": "native_button_hit.png",
          "offImage": "native_button_hit.png",
          "buttonId": 3,
-         "numButtonsInGroup": 13,
+         "numButtonsInGroup": 12,
          "handleName": "ListOpen",
          "gestureBehaviour": "Instant"
         }
@@ -1136,7 +1136,7 @@
          "onImage": "native_button_hit.png",
          "offImage": "native_button_hit.png",
          "buttonId": 1,
-         "numButtonsInGroup": 13,
+         "numButtonsInGroup": 12,
          "handleName": "ListOpen",
          "gestureBehaviour": "Instant"
         }
@@ -1332,7 +1332,7 @@
          "onImage": "native_button_hit.png",
          "offImage": "native_button_hit.png",
          "buttonId": 4,
-         "numButtonsInGroup": 13,
+         "numButtonsInGroup": 12,
          "handleName": "ListOpen",
          "gestureBehaviour": "Instant"
         }
@@ -1527,8 +1527,8 @@
          "version": 2,
          "onImage": "native_button_hit.png",
          "offImage": "native_button_hit.png",
-         "buttonId": 12,
-         "numButtonsInGroup": 13,
+         "buttonId": 11,
+         "numButtonsInGroup": 12,
          "handleName": "ListOpen",
          "gestureBehaviour": "Instant"
         }
@@ -1696,8 +1696,8 @@
          "version": 2,
          "onImage": "native_button_hit.png",
          "offImage": "native_button_hit.png",
-         "buttonId": 10,
-         "numButtonsInGroup": 13,
+         "buttonId": 9,
+         "numButtonsInGroup": 12,
          "handleName": "ListOpen",
          "gestureBehaviour": "Instant"
         }
@@ -1865,8 +1865,8 @@
          "version": 2,
          "onImage": "native_button_hit.png",
          "offImage": "native_button_hit.png",
-         "buttonId": 11,
-         "numButtonsInGroup": 13,
+         "buttonId": 10,
+         "numButtonsInGroup": 12,
          "handleName": "ListOpen",
          "gestureBehaviour": "Instant"
         }

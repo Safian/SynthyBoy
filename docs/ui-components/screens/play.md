@@ -22,7 +22,7 @@ The three selector parameters `Play Osc`, `Play Env`, `Play LFO` and the 24 Play
 
 ### Lists: popup overlay, immediate auditioning
 
-Every Play choice list opens inside the shared `MenuOverlay` popup (`nativeListOverlay` in `skin/defs_common.json`: 426 px drawer under the 110 px host title bar naming the list (one popup for every list, titled SELECT), 10 rows a page (9 on a deeper level, below the back arrow row), row arrows, the current row in SemiBold, the pager row (`‹ PREVIOUS` / `NEXT ›`) below the rows, each half only when that page exists; see AGENTS.md). Alongside `Show Overlay`, a radio Button writes the list code into "Play List" (`shell-mpc/native_choice_list.h`: stepped integer 0..14, not automatable, never stored, getParameter 0, empty display; 250 ms debounce). `PlayView` (`openList`, `publishList`, `applyListRow`) opens the list on the page of the current row and stays active via `Controller::pumpPopupList` while `MenuOverlay` hides the display plane: a final row tap writes the value at once, updates the current-row mark and keeps the popup open; a tap beside the drawer lets the host close `MenuOverlay`, which `Controller` detects when page markers return (or after the open guard timeout).
+Every Play choice list opens inside the shared `MenuOverlay` popup (`nativeListOverlay` in `skin/defs_common.json`: 426 px drawer under the 110 px host title bar naming the list (one popup for every list, titled SELECT), 10 rows a page (9 on a deeper level, below the back arrow row), row arrows, the current row in SemiBold, the pager row (`‹ PREVIOUS` / `NEXT ›`) below the rows, each half only when that page exists; see AGENTS.md). Alongside `Show Overlay`, a radio Button writes the list code into "Play List" (`shell-mpc/native_choice_list.h`: stepped integer 0..`kPlayListLastCode`, not automatable, never stored, getParameter 0, empty display; 250 ms debounce). `PlayView` (`openList`, `publishList`, `applyListRow`) opens the list on the page of the current row and stays active via `Controller::pumpPopupList` while `MenuOverlay` hides the display plane: a final row tap writes the value at once, updates the current-row mark and keeps the popup open; a tap beside the drawer lets the host close `MenuOverlay`, which `Controller` detects when page markers return (or after the open guard timeout).
 
 | Code | List (title) | Rows, names from | Applied through |
 |---|---|---|---|
@@ -30,14 +30,15 @@ Every Play choice list opens inside the shared `MenuOverlay` popup (`nativeListO
 | 2 | LFO / RND (SELECT LFO) | LFO 1..10, RND 1..4 (fixed names) | `uibind::chooseLfo` |
 | 3 | NOISE SOUND | `noise.sample` choices | `OscUi::applyCompactNativeField` (Noise First) |
 | 4 | LFO SHAPE | the shape choices of the standard LFO | `LfoUi::applyCompactNative` (Shape) |
-| 5 | LFO DIVISION | the division choices | `LfoUi::applyCompactNative` (Division) |
-| 6 | SELECT LFO | LFO 1..10 (fixed names) | `uibind::chooseLfo` |
-| 7 | OSCILLATOR | Osc A, Osc B, Osc C, Osc D, Noise (fixed names: "Play Osc" has no choice list) | `IInstanceView::setPlaySelection (0, row + 1)` = `playSetSelector`, the selector write of `setParameter` |
-| 8 | ENVELOPE | Env 1..6 (fixed names) | `uibind::chooseEnv` = `playSetSelector (1, ...)` |
-| 9 | (retired) | was the TYPE list of the oscillator, now level 1 of code 1; the code stays reserved (the skin radio Buttons carry the codes by number) | |
-| 10 | ROUTE | the seven `oscN.destination` / `noise.destination` choices | `OscUi::applyCompactNativeField` (Route: destination index) |
-| 11 | LFO STYLE | `rlfoN.style` choices | `LfoUi::applyCompactNative` (Style) |
-| 12 | LFO SYNC | `rlfoN.sync` choices | `LfoUi::applyCompactNative` (Sync) |
+| 5 | SELECT LFO | LFO 1..10 (fixed names) | `uibind::chooseLfo` |
+| 6 | OSCILLATOR | Osc A, Osc B, Osc C, Osc D, Noise (fixed names: "Play Osc" has no choice list) | `IInstanceView::setPlaySelection (0, row + 1)` = `playSetSelector`, the selector write of `setParameter` |
+| 7 | ENVELOPE | Env 1..6 (fixed names) | `uibind::chooseEnv` = `playSetSelector (1, ...)` |
+| 8 | ROUTE | the seven `oscN.destination` / `noise.destination` choices | `OscUi::applyCompactNativeField` (Route: destination index) |
+| 9 | LFO STYLE | `rlfoN.style` choices | `LfoUi::applyCompactNative` (Style) |
+| 10 | LFO SYNC | `rlfoN.sync` choices | `LfoUi::applyCompactNative` (Sync) |
+| 11 | LFO RETRIG | the `sync_type` choices of the shown LFO | `LfoUi::applyCompactNative` (Retrig) |
+
+The codes are `ChoiceList::PlayCode` (`shell-mpc/native_choice_list.h`); the opener rows of `selector.skin_list_cells` carry them as `button_id` of `button_count` = the last code + 1. The division of an LFO in BPM mode has no list: the RATE dial sets it (`LfoUi::applyCompactNative`, Rate).
 
 A list of a field opens only while that field is active (`PlayView::fieldListParam`, the NativeActive gates of the compact cells): the oscillator fields (`OscUi::compactFieldParam`) need the shown oscillator ON and the field present (Source, the one list of Type and Source: A..D; Route: A..D and Noise; Noise sound: Noise), Style and Sync need a random LFO (a standard LFO's mode is its HZ / BPM / KEY cells), Shape a standard LFO. The host's own handles of these fields only show the value: a host write to them is refused (`playoscui::Bank::listOnly`, `playenvlfo::listOnly`). A tap on a final row applies the choice immediately (the Source list: the type and the source in one gesture) and keeps the popup open (the plugin cannot close the host popup: `skin-host-behaviour.md`, "The popup cannot be closed by the plugin"); in a category or folder, the header back arrow goes up one level and restores the page holding the row just left; tapping beside the drawer closes `MenuOverlay` (and any open list also closes on a preset change, when the Play oscillator or shown LFO changes, or when leaving Play). While `MenuOverlay` is open the host dims/blurs the page and hides the plugin display plane.
 
