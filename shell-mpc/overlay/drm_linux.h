@@ -146,6 +146,7 @@ public:
     }
     unsigned planeSwitches() const noexcept { return planeSwitches_; }
     double discoveryMs() const noexcept { return discoveryMs_; }
+    bool isKey61() const noexcept { return isKey61_; }
 
     // ---- the zpos property (IZposDriver). Read through our own descriptor, written through the application's (the master: a property of a plane may only be set by it).
     bool readZpos (uint32_t plane, PlaneZpos& out) override
@@ -312,6 +313,8 @@ private:
             error_ = "no descriptor of a /dev/dri/card* device in this process";
             return false;
         }
+        const std::string deviceModel = readDeviceModel();
+        isKey61_ = deviceModel == "Akai Professional MPC Key 61";
         std::string lastWhy;
         for (const Cand& c : cands)
         {
@@ -336,7 +339,7 @@ private:
                 lastWhy = c.path + " has no CRTCs";
                 continue;
             }
-            DisplayInfo d = discoverDisplay (snap, readDeviceModel());
+            DisplayInfo d = discoverDisplay (snap, deviceModel);
             d.device = c.path;
             if (! d.ok)
             {
@@ -551,6 +554,7 @@ private:
     bool switchedOff_ = false;
     unsigned planeSwitches_ = 0;
     double discoveryMs_ = 0.0;
+    bool isKey61_ = false;
 };
 
 namespace detail {
@@ -703,6 +707,7 @@ public:
     }
 
     bool displayOn() noexcept override { return display_->crtcActive(); }
+    bool retainStaticGpuScanout() const noexcept override { return display_ && display_->isKey61(); }
     uint32_t crtcId() const noexcept override { return display_->info().crtc; }
     uint32_t planeId() const noexcept override { return display_->plane(); }
     PaceParams paceParams() const noexcept override { return display_->pace(); }
