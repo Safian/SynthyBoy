@@ -76,7 +76,7 @@ add_subdirectory(filters-extra)
 add_subdirectory(wavetable-edit)
 add_subdirectory(shapes)
 # the custom LFO shapes and the velocity / note curves are evaluated with the shapes package
-target_link_libraries(synthyboy_core PUBLIC synthyboy_shapes) # PUBLIC: the GUI previews custom LFO shapes with the same evaluator
+target_link_libraries(synthyboy_core PUBLIC synthyboy_shapes) # PUBLIC: the overlay previews custom LFO shapes with the same evaluator
 
 if(SYNTHYBOY_BUILD_TESTS)
     add_subdirectory(tests)
@@ -95,5 +95,5 @@ add_subdirectory(spectral)
 add_subdirectory(multisample)
 # the user content library decodes WAV files with the sample oscillator's reader (also in the own-engine-only build)
 target_link_libraries(synthyboy_core PUBLIC synthyboy_sampleosc synthyboy_granular synthyboy_spectral synthyboy_multisample)
-# the own engine runs Hyper/Dimension and Utility of fx-extra-a (and, later, Bode and Convolve of fx-extra-b) in its effect chain
+# the own engine runs Hyper/Dimension and Utility of fx-extra-a and Bode and Convolve of fx-extra-b in its effect chain
 target_link_libraries(synthyboy_core PUBLIC synthyboy_fx_extra_a synthyboy_fx_extra_b)
