@@ -33,6 +33,34 @@ The module must be built with GCC, not with Zig: `--exclude-libs,ALL` is not und
 
 The native acceptance is `sh shell-mpc/accept.sh` with `MPC_SDK` set. It builds the module natively on the development machine, runs the SDK host simulator with tests, checks the parameter table against `docs/params.json`, verifies the exported symbols, tests the factory presets as programs, runs the stub host for state round-trips, and builds and runs with ThreadSanitizer to check for data races.
 
+### Tuning & MPE simulator
+
+The local CLI runs the Master page's Tuning bindings, Q-Link router, MIDI decoder and audio engine together. It takes commands from the terminal or stdin and prints the control values, the current Q-Link assignments and effective modulation sources. It requires a native CMake build with `SYNTHYBOY_BUILD_TESTS=ON` (the default).
+
+```sh
+cmake -S . -B build-dev
+cmake --build build-dev --target synthyboy_mpc_sim
+build-dev/tools/mpc-simulator/synthyboy_mpc_sim
+```
+
+Paste this sequence to check how switching off MPE releases a slide-driven macro and restores the last CC1 value.
+
+```text
+set master.mpe.xyz_macro 2
+set master.mpe.y_modwheel 1
+set master.mpe.on 1
+midi 91 45 64
+midi B1 01 20
+midi B1 4A 7F
+show
+set master.mpe.on 0
+midi B1 4A 7F
+show
+quit
+```
+
+`device xl` selects the wide Q-Link layout. `device key61` selects the banked layout, with `group 5` for Scale, `6` for Tuning, `7` for MPE and `8` for the lower MPE row. `q <slot> <value>` sends a normalised host proxy write. `set` is a direct parameter write in plain units. Native skin rendering, touch and Scale Input's host note capture take place outside this simulator.
+
 ## Package layout
 
 The output folder is named `Safian - VST - SynthyBoy` and contains:
