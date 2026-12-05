@@ -11,6 +11,7 @@
 #include "params.h"
 #include "quality.h"
 #include "readout.h"
+#include "state.h"
 
 namespace synthyboy
 {
