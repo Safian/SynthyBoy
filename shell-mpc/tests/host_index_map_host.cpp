@@ -50,45 +50,19 @@ int main()
 
     const size_t nEng = synthyboy::paramCount();
     const synthyboy::ParamInfo* table = synthyboy::paramTable();
-    check (hm::internalCount() == hm::kEngineTailBase + static_cast<int> (nEng) - hm::kEngineHeadCount - static_cast<int> (std::size (hm::kOsc4HeadSlots)),
-           "the internal ids: the blocks up to the tail base, then the engine parameters that have no position in the head block (the osc4 head slots carry 9 of them)");
+    check (static_cast<int> (nEng) == hm::kEngineCount, "the engine block of the internal ids is the table (synthyboy::kParamCount)");
+    check (hm::kInternalCount == hm::kNativeUiBase + synthyboy_mpc::nativeui::kCount, "the internal ids end with the native UI bank");
 
-    // 2. Every engine parameter of the head block (excluding the osc4 head slots) has internal id == engine index.
-    for (int i = 0; i < hm::kEngineHeadCount; ++i)
-    {
-        bool head = false;
-        for (const hm::Osc4HeadSlot& s : hm::kOsc4HeadSlots)
-            head = head || s.hostIndex == i;
-        if (head)
-            continue;
-        check (hm::internalToEngine (i) == i, "internalToEngine identity at " + std::to_string (i));
-        check (hm::engineToInternal (i) == i, "engineToInternal identity at " + std::to_string (i));
-    }
-
-    // 3. The osc4 head slots address matching osc4.* / osc4.lowest_only in both directions.
-    for (const hm::Osc4HeadSlot& s : hm::kOsc4HeadSlots)
-    {
-        const int eng = synthyboy::findParamIndex (synthyboy::hashKey (s.engineKey));
-        check (eng >= hm::kEngineHeadCount, std::string ("osc4 head target in new block: ") + s.engineKey);
-        check (hm::internalToEngine (s.hostIndex) == eng, std::string ("internalToEngine resolves osc4 head slot: ") + s.engineKey);
-        check (hm::engineToInternal (eng) == s.hostIndex, std::string ("engineToInternal returns osc4 head slot: ") + s.engineKey);
-        check (std::strcmp (table[s.hostIndex].key, s.tableKey) == 0, "inert key at expected slot");
-        check (hm::engineToInternal (s.hostIndex) == -1, "inert engine position has no reverse alias");
-    }
-
-    // 4. Every engine parameter has exactly one internal id (a bijection), the tail ones included.
-    std::set<int> seen;
+    // 2. An engine parameter has internal id == table index, in both directions; every other id is not an engine parameter.
     for (int e = 0; e < static_cast<int> (nEng); ++e)
     {
-        const int h = hm::engineToInternal (e);
-        if (h < 0)
-            continue;   // the table positions of the osc4 head slots
-        check (h < hm::internalCount(), std::string ("internal id within internalCount for ") + table[e].key);
-        check (hm::internalToEngine (h) == e, std::string ("bijective round-trip for ") + table[e].key);
-        check (seen.insert (h).second, std::string ("unique internal id for ") + table[e].key);
+        check (hm::engineToInternal (e) == e, std::string ("engineToInternal is the table index for ") + table[e].key);
+        check (hm::internalToEngine (e) == e, std::string ("internalToEngine is the table index for ") + table[e].key);
     }
-    for (int h = hm::kEngineHeadCount; h < hm::kEngineTailBase; ++h)
-        check (hm::internalToEngine (h) == -1, "non-engine internal block index does not map to engine: " + std::to_string (h));
+    check (hm::engineToInternal (-1) == -1 && hm::engineToInternal (hm::kEngineCount) == -1, "an index outside the table has no internal id");
+    for (int h = hm::kEngineCount; h < hm::kInternalCount; ++h)
+        check (hm::internalToEngine (h) == -1, "a shell block id does not map to an engine parameter: " + std::to_string (h));
+    check (hm::internalToEngine (-1) == -1 && hm::internalToEngine (hm::kInternalCount) == -1, "an id outside the blocks is no engine parameter");
 
     const auto engOf = [] (const char* k) { return synthyboy::findParamIndex (synthyboy::hashKey (k)); };
 
@@ -138,7 +112,7 @@ int main()
         check (pluginGetParameter (&effect, hm::hostParamCount()) == 0.0f, "getParameter beyond the list reads 0");
         check (pluginDispatcher (&effect, effCanBeAutomated, 0, 0, nullptr, 0.0f) == 1, "an engine parameter on the list is automatable");
 
-        // an engine parameter of the list that stands in an osc4 head slot (osc4 is bound by the skin)
+        // an engine parameter of the list (osc4 is bound by the skin)
         for (const char* key : { "osc4.on", "osc4.level" })
         {
             const int host = hm::engineToHost (engOf (key));

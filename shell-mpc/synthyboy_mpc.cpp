@@ -3642,11 +3642,11 @@ struct PluginInstance
     static constexpr int kLiveJoinMs = 1500;   // how long effClose waits for the display thread (a host call, a sample read: both stop at the closing flag)
     /** The last display parameter, "Overlay Instance" (only in a build with the overlay). */
     static bool isOverlayParam (VstInt32 index) noexcept { return index == overlayParamIndex(); }
-    /** Parameter order of the shell (the bases: shell-mpc/host_param_map.h): the engine positions, "Pad Pressure", "Pad Pressure Amount",
-        "Overlay Instance", Play, Q, native UI handles, and the appended engine tail (host_param_map.h) upward. */
+    /** Parameter order of the shell (the bases: shell-mpc/host_param_map.h): the engine parameters (internal id == table index), "Pad Pressure", "Pad Pressure Amount",
+        "Overlay Instance", Play, Q, native UI handles. */
     static constexpr VstInt32 overlayParamIndex() noexcept
     {
-        return static_cast<VstInt32> (synthyboy_mpc::hostmap::kEngineHeadCount)
+        return static_cast<VstInt32> (synthyboy_mpc::hostmap::kEngineCount)
              + synthyboy_mpc::kPadPressureParams
             ;
     }
@@ -3728,10 +3728,10 @@ struct PluginInstance
             synthyboy::setPadPressureToCutoff (*engine, synthyboy_mpc::padPressureDepth (padPressure.load (std::memory_order_relaxed), padPressureAmount.load (std::memory_order_relaxed)));
     }
 
-    /** Index of "Pad Pressure": after the engine positions (hostmap::kEngineHeadCount). */
+    /** Index of "Pad Pressure": after the engine positions (hostmap::kEngineCount). */
     static constexpr int padPressureBase() noexcept
     {
-        return synthyboy_mpc::hostmap::kEngineHeadCount;
+        return synthyboy_mpc::hostmap::kEngineCount;
     }
     static bool isPadPressureParam (VstInt32 index) noexcept
     {
@@ -3934,7 +3934,7 @@ struct PluginInstance
     }
 };
 
-static_assert (PluginInstance::nativeUiBase() + nativeui::kCount == synthyboy_mpc::hostmap::kEngineTailBase, "engine tail starts directly after nativeUiBase");
+static_assert (PluginInstance::nativeUiBase() + nativeui::kCount == synthyboy_mpc::hostmap::kInternalCount, "the native UI bank is the last internal block");
 
 // ---------------------------------------------------------------------------
 // Helper: get instance from AEffect

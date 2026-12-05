@@ -261,7 +261,7 @@ constexpr int kChoiceListTailSlots = choicelist::kTailBlockSlots;
 constexpr int kListCurrent = kChoiceListTail + kChoiceListTailSlots;
 // Appended 2026-12-01 (nine rows a page): the further rows keep every older index in place. kListMore (4 handles): current flags of rows 8, 9, then the arrow flags of rows 8, 9;
 // kModBoardMore (6 handles): the choice cells of rows 8, 9, then their gates, then the choice cell and the gate of row 10. Twelve new skin-bindable handles.
-// Appended 2026-12-01 (ten rows a page): kListLate (kListLate + 0, 1): the current flag and the arrow flag of row 10 (the engine tail moves up by four more, to 4064).
+// Appended 2026-12-01 (ten rows a page): kListLate (kListLate + 0, 1): the current flag and the arrow flag of row 10.
 constexpr int kListMore = kListCurrent + modboard::kBaseRows;
 constexpr int kModBoardMore = kListMore + liststate::kMoreHandles;
 constexpr int kListLate = kModBoardMore + modboard::kExtraHandles;
@@ -270,7 +270,7 @@ constexpr int kOscDetailExtraMenuCount = 5;
 constexpr int kChoiceListLate = kOscDetailExtraMenus + kOscDetailExtraMenuCount;
 constexpr int kChoiceListLateSlots = choicelist::kLateBlockSlots;
 // Appended 2026-12-02 (Mod matrix live modulation dot): seven read-only 0/1 handles (kModLive + 0 .. 6 = rows 1 .. 7), one passive 16 px Indicator per matrix row.
-// Appended 2026-12-02 (Play LFO RETRIG): kPlayLfoRetrig = sync_type of the compact Play LFO view; the engine tail moves up by one, to 4082.
+// Appended 2026-12-02 (Play LFO RETRIG): kPlayLfoRetrig = sync_type of the compact Play LFO view.
 // Appended 2026-12-03 (Unified MPC Undo): kContentUndoRev = StateContent revision counter (0..255), automated on final curve/shape edits so physical MPC UNDO/REDO restores StateContent.
 constexpr int kModLive = kChoiceListLate + kChoiceListLateSlots;
 constexpr int kPlayLfoRetrig = kModLive + mod::kRows;

@@ -2,22 +2,21 @@
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// Two index spaces. The INTERNAL id is what the plugin addresses a parameter by inside itself (the blocks below: the ONE place that defines their bases and the total; native_ui_params.h,
-// play_params.h and q_router.h give the sizes of their blocks). The HOST index is the position on the host parameter list (host_list.inc: one line per parameter something uses, in host order): the
-// skin (skin/*.json, Q-Links.json) binds `Parameter N` with N = the host index. internalToHost / hostToInternal translate at the VST boundary (the dispatcher, getParameter / setParameter and every
-// call of the host); a parameter that is not on the list has no host index and is never told to the host. The internal blocks, in order:
-//   kEngineHeadCount          : the engine parameters at their table positions (the 9 slots listed in kOsc4HeadSlots carry osc4.* engine parameters)
+// Two index spaces. The INTERNAL id is what the plugin addresses a parameter by inside itself: an engine parameter has its index in the parameter table (synthyboy::paramTable ()), the blocks of the
+// shell follow (the ONE place that defines their bases and the total; native_ui_params.h, play_params.h and q_router.h give the sizes of their blocks). The HOST index is the position on the
+// host parameter list (host_list.inc: one line per parameter something uses, in host order): the skin (skin/*.json, Q-Links.json) binds `Parameter N` with N = the host index.
+// internalToHost / hostToInternal translate at the VST boundary (the dispatcher, getParameter / setParameter and every call of the host); a parameter that is not on the list has no host index and is
+// never told to the host. The internal blocks, in order:
+//   0 .. kEngineCount - 1     : the engine parameters, internal id == table index
 //   kPadPressureBase          : Pad Pressure, Pad Pressure Amount
 //   kOverlayIndex             : Overlay Instance
 //   kPlayBase                 : Play selectors + Play proxies (play::kParams)
 //   kQBase                    : Q 1 .. Q 16 proxies (QRouter::kCount)
 //   kNativeUiBase             : the native UI handle bank (nativeui::kCount)
-//   kEngineTailBase           : the engine parameters that have no position below (osc4.* except the kOsc4HeadSlots, osc1..3.lowest_only)
 #pragma once
 
 #include <array>
 #include <cstddef>
-#include <cstring>
 
 #include "native_ui_params.h"
 #include "play_params.h"
@@ -27,116 +26,22 @@
 namespace synthyboy_mpc { namespace hostmap
 {
 
-constexpr int kEngineHeadCount = 2637;
+constexpr int kEngineCount = static_cast<int> (synthyboy::kParamCount);
 constexpr int kPadPressureCount = 2;
 constexpr int kOverlayCount = 1;
-constexpr int kPadPressureBase = kEngineHeadCount;
+constexpr int kPadPressureBase = kEngineCount;
 constexpr int kOverlayIndex = kPadPressureBase + kPadPressureCount;
 constexpr int kPlayBase = kOverlayIndex + kOverlayCount;
 constexpr int kQBase = kPlayBase + play::kParams;
 constexpr int kNativeUiBase = kQBase + QRouter::kCount;
-constexpr int kEngineTailBase = kNativeUiBase + nativeui::kCount;
+/** The number of internal ids. */
+constexpr int kInternalCount = kNativeUiBase + nativeui::kCount;
 
+/** The table index of the engine parameter with internal id `internal`, -1 when the id is not an engine parameter. */
+inline constexpr int internalToEngine (int internal) noexcept { return internal >= 0 && internal < kEngineCount ? internal : -1; }
 
-struct Osc4HeadSlot
-{
-    int hostIndex;
-    const char* tableKey;
-    const char* engineKey;
-};
-
-// Host slots at the table positions of inert sub.* parameters; each carries the osc4.* / osc4.lowest_only parameter next to it (tableKey: the inert sub.* key the parameter table holds at that position).
-inline constexpr Osc4HeadSlot kOsc4HeadSlots[] = {
-    { 1558, "sub.on",           "osc4.on" },
-    { 1562, "sub.level",        "osc4.level" },
-    { 1563, "sub.pan",          "osc4.pan" },
-    { 1564, "sub.destination",  "osc4.destination" },
-    { 1565, "sub.mono",         "osc4.lowest_only" },
-    { 1566, "sub.filter_blend", "osc4.filter_blend" },
-    { 1567, "sub.bus1_send",    "osc4.bus1_send" },
-    { 1568, "sub.bus2_send",    "osc4.bus2_send" },
-    { 1596, "sub.env1",         "osc4.env1" },
-};
-
-inline constexpr int kMaxEngineTail = static_cast<int> (synthyboy::kMaxParams);
-
-struct Table
-{
-    int engineCount = 0;
-    int tailCount = 0;
-    std::array<int, kEngineHeadCount> internalToEngineTable {};
-    std::array<int, synthyboy::kMaxParams> engineToInternal {};
-    std::array<int, kMaxEngineTail> tailToEngine {};
-    std::array<bool, kEngineHeadCount> osc4HeadHost {};
-};
-
-inline Table buildTable() noexcept
-{
-    Table t {};
-    const synthyboy::ParamInfo* table = synthyboy::paramTable();
-    const int count = static_cast<int> (synthyboy::paramCount());
-    t.engineCount = count;
-    t.engineToInternal.fill (-1);
-    t.tailToEngine.fill (-1);
-
-    for (int i = 0; i < kEngineHeadCount && i < count; ++i)
-    {
-        t.internalToEngineTable[static_cast<size_t> (i)] = i;
-        t.engineToInternal[static_cast<size_t> (i)] = i;
-    }
-
-    for (const Osc4HeadSlot& slot : kOsc4HeadSlots)
-    {
-        if (slot.hostIndex < 0 || slot.hostIndex >= kEngineHeadCount || slot.hostIndex >= count)
-            continue;
-        if (table[slot.hostIndex].key == nullptr || std::strcmp (table[slot.hostIndex].key, slot.tableKey) != 0)
-            continue;
-        const int eng = synthyboy::findParamIndex (synthyboy::hashKey (slot.engineKey));
-        if (eng < kEngineHeadCount || eng >= count)
-            continue;
-        t.internalToEngineTable[static_cast<size_t> (slot.hostIndex)] = eng;
-        t.engineToInternal[static_cast<size_t> (slot.hostIndex)] = -1; // replaced on the host surface by the osc4 parameter
-        t.engineToInternal[static_cast<size_t> (eng)] = slot.hostIndex;
-        t.osc4HeadHost[static_cast<size_t> (slot.hostIndex)] = true;
-    }
-
-    for (int e = kEngineHeadCount; e < count; ++e)
-    {
-        if (t.engineToInternal[static_cast<size_t> (e)] >= 0)
-            continue;
-        const int host = kEngineTailBase + t.tailCount;
-        t.engineToInternal[static_cast<size_t> (e)] = host;
-        t.tailToEngine[static_cast<size_t> (t.tailCount)] = e;
-        ++t.tailCount;
-    }
-    return t;
-}
-
-inline const Table& instance() noexcept
-{
-    static const Table kTable = buildTable();
-    return kTable;
-}
-
-inline int internalToEngine (int hostIndex) noexcept
-{
-    const Table& t = instance();
-    if (hostIndex >= 0 && hostIndex < kEngineHeadCount)
-        return hostIndex < t.engineCount ? t.internalToEngineTable[static_cast<size_t> (hostIndex)] : -1;
-    if (hostIndex >= kEngineTailBase && hostIndex < kEngineTailBase + t.tailCount)
-        return t.tailToEngine[static_cast<size_t> (hostIndex - kEngineTailBase)];
-    return -1;
-}
-
-inline int engineToInternal (int engineIndex) noexcept
-{
-    const Table& t = instance();
-    if (engineIndex < 0 || engineIndex >= t.engineCount)
-        return -1;
-    return t.engineToInternal[static_cast<size_t> (engineIndex)];
-}
-
-inline int internalCount() noexcept { return kEngineTailBase + instance().tailCount; }
+/** The internal id of the engine parameter at table index `engineIndex`, -1 when the index is outside the table. */
+inline constexpr int engineToInternal (int engineIndex) noexcept { return engineIndex >= 0 && engineIndex < kEngineCount ? engineIndex : -1; }
 
 // ---- the host list ----
 enum class HostKind { Engine, Native, Play, Q, Pad, Overlay };
@@ -168,7 +73,7 @@ inline constexpr HostEntry kEntries[] = {
 }
 
 constexpr int kHostCount = static_cast<int> (sizeof (hostlist::kEntries) / sizeof (hostlist::kEntries[0]));
-constexpr int kMaxInternal = kEngineTailBase + kMaxEngineTail;
+constexpr int kMaxInternal = kInternalCount;
 
 struct Dense
 {
@@ -182,7 +87,6 @@ inline Dense buildDense() noexcept
 {
     Dense d {};
     d.internalToHost.fill (-1);
-    const Table& t = instance();
     for (const HostEntry& e : hostlist::kEntries)
     {
         int internal = -1;
@@ -191,7 +95,7 @@ inline Dense buildDense() noexcept
             case HostKind::Engine:
             {
                 const int eng = synthyboy::findParamIndex (synthyboy::hashKey (e.key));
-                internal = eng >= 0 ? t.engineToInternal[static_cast<size_t> (eng)] : -1;
+                internal = engineToInternal (eng);
                 break;
             }
             case HostKind::Native:  internal = kNativeUiBase + e.value; break;

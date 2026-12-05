@@ -282,7 +282,7 @@ if(NOT CMAKE_CROSSCOMPILING)
     target_compile_options(fx_panel_props_host PRIVATE -Wall -Wextra -Wpedantic)
     add_test(NAME fx_panel_props_host COMMAND fx_panel_props_host)
 
-    # Host <-> engine index bijection (host_param_map.h): legacy bases fixed, reused sub.* slots -> osc4.*, new params in the tail after the native UI bank.
+    # Internal id layout and host list of the shell (host_param_map.h): engine parameter id == table index, then the shell blocks; the host list is host_list.inc.
     add_executable(host_index_map_host tests/host_index_map_host.cpp)
     target_include_directories(host_index_map_host PRIVATE
         "${MPC_SDK_DIR}/framework"

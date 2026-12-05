@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // Usage: pad_pressure_host <plugin library> own
-//   The two pad pressure parameters follow the four LFO cursors; "Overlay Instance", Play, Q, native UI, and the appended engine tail follow them.
+//   The two pad pressure parameters follow the four LFO cursors; "Overlay Instance", Play, Q, and the native UI bank follow them.
 //   own:   the engine (the engine of the MPC package): the pressure of a note opens Filter 1 (checked on the audio).
 // Also checks the pure functions of pad_pressure.h. Links the core (paramCount, parameter table). Run the TSan build too.
 #include "host_param_map.h"

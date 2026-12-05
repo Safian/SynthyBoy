@@ -78,6 +78,9 @@ struct ParamInfo
     hashKey (key), the state stores keys), so the raise changes no saved state. Table indices are stored as uint16_t (IdIndex, order). */
 constexpr size_t kMaxParams = 4096;
 static_assert (kMaxParams <= 65535, "table indices are stored as uint16_t");
+/** The number of keys of the table (paramCount ()) as a compile time constant: the plugin shell sizes its internal id blocks with it. param_table.cpp checks it against the table. */
+constexpr size_t kParamCount = 2766;
+static_assert (kParamCount <= kMaxParams, "the table is larger than kMaxParams");
 
 /** Ids of the parameters the engines and tests address by name (== hashKey of the keys, see core/src/param_table.cpp). */
 constexpr uint32_t kParamMasterVolume   = hashKey ("master.volume");

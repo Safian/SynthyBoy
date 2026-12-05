@@ -1027,7 +1027,7 @@ constexpr ParamInfo kRaw[] = {
 
 constexpr size_t kCount = sizeof (kRaw) / sizeof (kRaw[0]);
 static_assert (kCount <= kMaxParams, "parameter table larger than kMaxParams");
-static_assert (kCount == 2766, "2620 keys through B35 plus 142 osc4.* keys plus 4 lowest_only keys");
+static_assert (kCount == kParamCount, "kParamCount (params.h) is the number of keys of the table: 2620 keys through B35 plus 142 osc4.* keys plus 4 lowest_only keys");
 
 struct Table
 {
