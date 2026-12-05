@@ -184,6 +184,7 @@ STAGES = {
     "name_value": stage_name_value,
     "note_mask": samples("note_mask", "mask_samples"),
     "pan": stage_dial("pan"),
+    "rotary": lambda out: mod("rotary").render_catalog(out / "catalog-rotary.png"),
     "panel": stage_panel,
     "selector": stage_selector,
     "solo_mute": stage_solo_mute,

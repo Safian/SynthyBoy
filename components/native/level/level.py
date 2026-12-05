@@ -195,6 +195,10 @@ def _inactive_grey(rgb):
     return (value, value, value)
 
 
+# The layers of a dial picture: the static track (with the centre tick of a bipolar dial), the value arc, the pointer with its thumb.
+DIAL_PARTS = ("track", "arc", "pointer")
+
+
 def dial_geometry(diameter):
     """The geometry of a dial of `diameter` px: (radius, value stroke, track stroke) in px."""
     metrics = _style_size("theme." + DIAL_LOOK)
@@ -204,7 +208,7 @@ def dial_geometry(diameter):
     return radius, stroke, track
 
 
-def render_dial_frame(diameter, value, *, bipolar=False, active=True, value_arc=True, stops=0):
+def render_dial_frame(diameter, value, *, bipolar=False, active=True, value_arc=True, stops=0, parts=DIAL_PARTS):
     """One dial picture from the shared tokens.
 
     value_arc=False leaves out the gradient value arc (the SteppedDial face); stops=N (>= 2) adds a dot on the track at each of
@@ -261,9 +265,10 @@ def render_dial_frame(diameter, value, *, bipolar=False, active=True, value_arc=
         return (np.hypot(xs - (ax + u * vx), ys - (ay + u * vy)) <= width / 2).astype(np.float64)
 
     # drawStatic: the track over the whole sweep, the centre tick of a bipolar dial
-    over(arc_mask(0.0, sweep, track), track_rgb)
+    if "track" in parts:
+        over(arc_mask(0.0, sweep, track), track_rgb)
     mid = sweep / 2
-    if bipolar:
+    if bipolar and "track" in parts:
         overhang = _style_size("knob.centre.overhang") * ss
         tick = segment_mask(radius - stroke / 2 - overhang, radius + stroke / 2 + overhang, start + mid,
                             _style_size("knob.centre.stroke") * ss)
@@ -280,7 +285,7 @@ def render_dial_frame(diameter, value, *, bipolar=False, active=True, value_arc=
             chosen = abs(sa - (start + av)) < 1e-6
             over((np.hypot(xs - sx, ys - sy) <= stroke / 2 * _style_size("knob.stop.ratio")).astype(np.float64),
                  text_rgb if chosen else dim_rgb)
-    if value_arc and hi - lo > 0.004:
+    if value_arc and "arc" in parts and hi - lo > 0.004:
         if bipolar and av < origin:
             # Run symmetrically outward from 12 o'clock (flow[0] cyan) toward the thumb (flow[3] magenta).
             t = np.clip((hi - theta) / (hi - lo), 0.0, 1.0)
@@ -300,10 +305,12 @@ def render_dial_frame(diameter, value, *, bipolar=False, active=True, value_arc=
     a = start + av
     pointer = segment_mask(radius * _style_size("knob.pointer.inner"), radius * _style_size("knob.pointer.outer"), a,
                            _style_size("knob.pointer.stroke") * ss)
-    over(pointer * _style_size("knob.pointer.alpha") / 255, text_rgb)
+    if "pointer" in parts:
+        over(pointer * _style_size("knob.pointer.alpha") / 255, text_rgb)
     thumb = max(_style_size("knob.thumb.min") * ss, stroke * _style_size("knob.thumb.ratio"))
     tx, ty = centre + radius * math.cos(a), centre + radius * math.sin(a)
-    over((np.hypot(xs - tx, ys - ty) <= thumb).astype(np.float64), text_rgb)
+    if "pointer" in parts:
+        over((np.hypot(xs - tx, ys - ty) <= thumb).astype(np.float64), text_rgb)
 
     # reduce the supersampled picture with premultiplied box averaging
     premultiplied = np.concatenate([rgba[..., :3] * rgba[..., 3:], rgba[..., 3:]], axis=2)
