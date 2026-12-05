@@ -612,15 +612,20 @@ TEST (spectral_phase_wrap_is_the_old_fmod_exactly_and_the_single_precision_wrap_
         const float a = old (x), b = wrapPhase (x), c = wrapPhaseFloat (x);
         if (! (a == b))
             ++bad;
-        // the single precision wrap (rounding errors of its differences kept): the same value, bit for bit
-        if (! (a == c))
-            ++notExact;
-        worstFloat = std::max (worstFloat, std::fabs (static_cast<double> (a) - c));
+        // the single precision wrap (two part 2 pi): the same value bit for bit below |x| = 1600 (n < 256: n times the second part is exact); beyond that the rounded product moves
+        // the value by at most 1e-6 (the float spacing of x there is 1.2e-4 and more)
+        if (std::fabs (x) < 1600.0f)
+        {
+            if (! (a == c))
+                ++notExact;
+        }
+        else
+            worstFloat = std::max (worstFloat, std::fabs (static_cast<double> (a) - c));
     }
     CHECK (n > 0);
     CHECK_EQ (bad, 0);
     CHECK_EQ (notExact, 0);
-    CHECK (worstFloat == 0.0);
+    CHECK (worstFloat <= 1.0e-6);
     // the phase update loop: the scalar form is wrapPhaseFloat (), the vector form gives its bits; both the old loop's values
     std::vector<float> phase (kBins), step (kBins), expect (kBins), oldResult (kBins), vec (kBins);
     for (int k = 0; k < kBins; ++k)
@@ -671,7 +676,7 @@ TEST (spectral_phase_wrap_is_the_old_fmod_exactly_and_the_single_precision_wrap_
         d = std::min (d, std::fabs (d - 6.283185307179586));
         worst = std::max (worst, d);
     }
-    CHECK (worst == 0.0);
+    CHECK (worst <= 1.0e-6);
 }
 
 TEST (spectral_overlap_add_vector_form_matches_the_scalar_form)
@@ -713,7 +718,7 @@ TEST (spectral_block_kernels_agree_with_the_reference_voice_to_rounding)
         external[static_cast<size_t> (k)] = k < 200 ? 100.0f : 1.0f;
     double worstRelative = 0.0;
     int runs = 0;
-    for (int variant = 0; variant < 3; ++variant)
+    for (int variant = 0; variant < 4; ++variant)
         for (int w = -1; w < kNumSpectralWarps; ++w)
         {
             static Scratch scratchA, scratchB;
@@ -725,7 +730,7 @@ TEST (spectral_block_kernels_agree_with_the_reference_voice_to_rounding)
             p.warpType[0] = w;
             p.warpAmount[0] = 0.7f;
             p.warpVar[0] = 0.4f;
-            p.pitchRatio = variant == 2 ? 1.7f : 0.8f;
+            p.pitchRatio = variant == 3 ? 24.0f : (variant == 2 ? 1.7f : 0.8f);
             p.freqShiftHz = variant == 1 ? 30.0f : 0.0f;
             for (auto& e : p.external)
                 e = external.data();
