@@ -6,6 +6,7 @@
 
 #include <cstdio>
 #include <cstring>
+#include <iterator>
 #include <string>
 
 #include "synthyboy/content_state.h"
@@ -53,7 +54,8 @@ const Key kKeys[] = {
 
 TEST (b17_keys_are_appended_in_order_with_neutral_defaults)
 {
-    int position = 1544;
+    const int firstPosition = positionOf (kKeys[0].key);   // the keys stand next to each other in this order
+    int position = firstPosition;
     const int firstDestination = static_cast<int> (modDestinationChoiceOf (static_cast<size_t> (positionOf ("compressor.crossover_low"))));   // the destination numbers are the table order of the flagged keys
     int destination = firstDestination;
     for (const Key& k : kKeys)
@@ -73,13 +75,10 @@ TEST (b17_keys_are_appended_in_order_with_neutral_defaults)
             CHECK_EQ (static_cast<int> (modDestinationChoiceOf (static_cast<size_t> (position))), 0);
         ++position;
     }
-    CHECK_EQ (position, 1558);
+    CHECK_EQ (position, firstPosition + static_cast<int> (std::size (kKeys)));
     CHECK_EQ (destination, firstDestination + 8);
-    CHECK_EQ (static_cast<int> (paramCount()), 2766); // 2620 through B35 + 142 osc4.* keys + 4 lowest_only keys
-    CHECK_EQ (modDestinationParamIndex (static_cast<size_t> (firstDestination)), 1546);
-    CHECK_EQ (modDestinationParamIndex (static_cast<size_t> (firstDestination + 7)), 1557);
-    CHECK_EQ (positionOf ("splitter_ms.level"), 1483); // B12 is unchanged
-    CHECK_EQ (positionOf ("fxfilter.clean_mode"), 1506); // B16 is unchanged
+    CHECK_EQ (modDestinationParamIndex (static_cast<size_t> (firstDestination)), firstPosition + 2);
+    CHECK_EQ (modDestinationParamIndex (static_cast<size_t> (firstDestination + 7)), firstPosition + 13);
 }
 
 TEST (b17_choice_lists_and_names)

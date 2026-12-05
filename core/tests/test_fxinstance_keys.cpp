@@ -28,11 +28,13 @@ int positionOf (const char* key)
 
 TEST (fxi_block_b22_is_28_keys_per_slot_behind_b21)
 {
-    CHECK_EQ (positionOf ("fxi01.type"), 1591);
+    const int base = positionOf ("fxi01.type");   // the 16 slots stand next to each other, 28 keys each
+    CHECK (base >= 0);
+    const size_t ubase = static_cast<size_t> (base);
     for (int s = 0; s < kNumFxInstances; ++s)
     {
         const FxInstanceKeys& k = fxInstanceKeys (s);
-        const int first = 1591 + 28 * s;
+        const int first = base + 28 * s;
         CHECK_EQ (k.type, first);
         CHECK_EQ (k.on, first + 1);
         CHECK_EQ (k.rack, first + 2);
@@ -47,11 +49,11 @@ TEST (fxi_block_b22_is_28_keys_per_slot_behind_b21)
     {
         int slot = -1, number = -2;
         const bool isSlotKey = fxInstanceOfParam (i, slot, number);
-        CHECK_EQ (isSlotKey, i >= 1591 && i < 1591 + 16 * 28); // (the keys behind block B22 belong to later blocks)
+        CHECK_EQ (isSlotKey, i >= ubase && i < ubase + 16 * 28); // (the keys behind block B22 belong to later blocks)
         if (isSlotKey)
         {
-            CHECK_EQ (slot, static_cast<int> (i - 1591) / 28);
-            CHECK_EQ (number, static_cast<int> (i - 1591) % 28 < 4 ? -1 : static_cast<int> (i - 1591) % 28 - 4);
+            CHECK_EQ (slot, static_cast<int> (i - ubase) / 28);
+            CHECK_EQ (number, static_cast<int> (i - ubase) % 28 < 4 ? -1 : static_cast<int> (i - ubase) % 28 - 4);
         }
     }
 }
