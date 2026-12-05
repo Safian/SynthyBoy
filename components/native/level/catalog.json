@@ -22,7 +22,7 @@
       },
       {
         "id": "compact",
-        "label": "Kompakt",
+        "label": "Compact",
         "diameter": "dial.compact.diameter",
         "file": "level-dial-compact.png",
         "alt": "Level, compact size: minimum, centre, maximum"

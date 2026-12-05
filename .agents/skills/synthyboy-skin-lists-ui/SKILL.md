@@ -27,7 +27,7 @@ On every screen the left/right chooser (stepper, carousel, the stepper half of t
 
 ## Radio family replaces the old RadioButton
 
-The old RadioButton (segmented faces) takes too much room and is being phased out. RadioGrid (titled button matrix, 2 to 8 options) replaces it. Dropdowns remain for long lists. The old RadioButton component is deleted; its native definition builders (segmented cells bound to a handle, titled group) live in `components/native/radio_grid/radio_grid.py`.
+The old RadioButton (segmented faces) takes too much room and is deleted. The skin uses text buttons (`components/native/button`) and dropdowns (`components/native/selector`) for choices; dropdowns remain for long lists.
 
 ## Every control comes from its component
 

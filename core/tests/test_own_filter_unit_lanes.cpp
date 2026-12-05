@@ -34,7 +34,7 @@ TEST (filter_unit_with_its_vector_forms_equals_its_scalar_loops_for_every_extra_
     // loud bursts (runaways), silence, subnormals, tiny values, NaN and infinities
     const int blocks = 200;
     long long bad = 0, total = 0, runaways = 0;
-    for (int model = synthyboy::filters::kFirstSerumModel; model <= synthyboy::filters::kLastSerumModel; ++model)
+    for (int model = synthyboy::filters::kFirstExtraModel; model <= synthyboy::filters::kLastExtraModel; ++model)
         for (int style = 0; style < synthyboy::filters::extraModelStyleCount (model); ++style)
             for (int run = 0; run < 6; ++run)
             {

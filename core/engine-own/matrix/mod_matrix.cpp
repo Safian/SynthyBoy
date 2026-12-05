@@ -24,7 +24,7 @@ bool startsWith (const char* s, const char* prefix) noexcept
 }
 
 /** Per voice parameters: everything the voice reads; the rest (master, effects) is modulated by the global sources only. The master tune and transpose are the exception: the pitch of
-    the note is the voice's, so the voice matrix modulates them (docs/engine-spec/01:176, 04:191). */
+    the note is the voice's, so the voice matrix modulates them. */
 bool isVoiceParam (const ParamInfo& info) noexcept
 {
     static const char* const prefixes[] = { "osc", "noise.", "filter1.", "filter2.", "env", "lfo", "rlfo", "mod", "master.tune", "master.transpose" };
@@ -312,7 +312,7 @@ void ModMatrix::compile (const float* base) noexcept
         const int aux = sp.auxSource >= 0 ? std::clamp (static_cast<int> (base[sp.auxSource] + 0.5f), 0, kNumSourceIds - 1) : 0;
         if (dest == cutIdx && (src == kSrcPolyAftertouch || aux == kSrcPolyAftertouch))
             hasPolyAftertouchToCutoff = true;
-        // a connection that would close a loop is not wired (document 04, 6)
+        // a connection that would close a loop is not wired
         const int owner = pmt.owner[static_cast<size_t> (dest)];
         if (owner >= 0)
         {
@@ -576,7 +576,7 @@ void ModMatrix::evaluate (const EvalContext& ctx) const noexcept
             outR = law (xr) * amountR * c.width * auxR * gate;
         }
         if (c.stereo)
-            outR = -outR; // the stereo flag turns the right lane around (document 04, 3.2)
+            outR = -outR; // the stereo flag turns the right lane around
     };
     if (anyAmountDest)
         for (int j = 0; j < amountCount; ++j)

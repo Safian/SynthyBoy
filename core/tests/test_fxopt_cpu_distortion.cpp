@@ -1,4 +1,4 @@
-// SynthyBoy - core tests: the filter of the Distortion damps with the spec law.
+// SynthyBoy - core tests: the filter of the Distortion damps with the Q law of the Distortion filter.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include <algorithm>
@@ -12,7 +12,7 @@
 
 using namespace synthyboy::own;
 
-// the filter damping is k = 1 / Q with Q = 0.5 + 15.5 r^3 (docs/engine-spec/06-effects.md:81), so the band pass peak at the cutoff grows with the resonance
+// the filter damping is k = 1 / Q with Q = 0.5 + 15.5 r^3, so the band pass peak at the cutoff grows with the resonance
 // (measured here as the steady state amplitude of a sine at the cutoff).
 namespace
 {

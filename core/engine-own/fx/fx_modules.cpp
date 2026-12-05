@@ -482,7 +482,7 @@ public:
                 std::copy (wr, wr + chunk, r + pos);
             }
             else if (!rampMix)
-                for (int i = 0; i < chunk; ++i) // the filters mix linearly (document 06, 1)
+                for (int i = 0; i < chunk; ++i) // the filters mix linearly
                 {
                     l[pos + i] = l[pos + i] + (wl[i] - l[pos + i]) * wetGain;
                     r[pos + i] = r[pos + i] + (wr[i] - r[pos + i]) * wetGain;
@@ -666,7 +666,7 @@ public:
     void reset() noexcept override { fx.reset(); }
     void configure (const FxFrame& f, const float* b, const float* d) noexcept override
     {
-        // hyperdim.retrig: every note-on restarts the hyper voices' LFO offsets (document 13-new-keys 4.13); the notes before the module's first block do not count
+        // hyperdim.retrig: every note-on restarts the hyper voices' LFO offsets; the notes before the module's first block do not count
         if (!notesSeen)
         {
             lastNoteOns = f.noteOns;
@@ -825,7 +825,7 @@ private:
 };
 
 // ---------------------------------------------------------------------------------------------------------------------------------- Convolve
-/** The impulse response convolution of document 06 (the modern wavetable synth-free partitioned convolver of core/fx-extra-b). A change of the impulse or of a parameter that shapes
+/** The impulse response convolution (the modern wavetable synth-free partitioned convolver of core/fx-extra-b). A change of the impulse or of a parameter that shapes
     it is built on the helper thread (never on the audio thread); the audio thread takes the new convolver over when it is ready, or, when `Quality::realtime` is off,
     waits for it so that an offline render does not depend on the thread timing. */
 class ConvolveModule final : public FxModule
@@ -961,7 +961,7 @@ public:
         sh.delaySeconds = static_cast<float> (std::clamp (delay, 0.0, 2.0));
         const float mixNow = clamp01 (pct (b, d, mix));
         SpecCache& c = specCache;
-        if (!(c.valid && c.generation == specGeneration && c.mix == mixNow && c.tone == sh.tone && c.delay == sh.delaySeconds && c.corner == sh.makeupCornerHz && c.serum == sh.classicLaw && c.rate == sampleRate))
+        if (!(c.valid && c.generation == specGeneration && c.mix == mixNow && c.tone == sh.tone && c.delay == sh.delaySeconds && c.corner == sh.makeupCornerHz && c.classic == sh.classicLaw && c.rate == sampleRate))
         {
             makeup::convolveBandPowers (specLive, sh, mixNow, sampleRate, c.bands, c.coherent);
             c.valid = true;
@@ -970,7 +970,7 @@ public:
             c.tone = sh.tone;
             c.delay = sh.delaySeconds;
             c.corner = sh.makeupCornerHz;
-            c.serum = sh.classicLaw;
+            c.classic = sh.classicLaw;
             c.rate = sampleRate;
         }
         makeup::updateWeights (weights, program);   // (the weights of the program are made again only when its shares change)
@@ -1008,11 +1008,11 @@ private:
     struct Key
     {
         const ContentSet::Impulse* impulse = nullptr;
-        bool serum = false, phiMin = false;
+        bool classic = false, phiMin = false;
         float size = 1.0f, attack = 0.0f, decay = 0.0f, damp = 0.0f, irGain = 0.0f;
         bool operator== (const Key& o) const noexcept
         {
-            return impulse == o.impulse && serum == o.serum && phiMin == o.phiMin && size == o.size && attack == o.attack && decay == o.decay && damp == o.damp && irGain == o.irGain;
+            return impulse == o.impulse && classic == o.classic && phiMin == o.phiMin && size == o.size && attack == o.attack && decay == o.decay && damp == o.damp && irGain == o.irGain;
         }
     };
     /** The key of the impulse the parameters ask for (configure () and the loudness model of a bypassed module build the same one). */
@@ -1041,15 +1041,15 @@ private:
     }
     void makeKeyUncached (const FxFrame& f, const float* b, const float* d, Key& k) const noexcept
     {
-        const bool serum = choice (b, law) == 1;
+        const bool classic = choice (b, law) == 1;
         k.impulse = f.content->impulse.get();
-        k.serum = serum;
+        k.classic = classic;
         k.phiMin = phiMin >= 0 && b[phiMin] >= 0.5f;
         const float sizeKnob = clamp01 (V (b, d, size) * 0.01f);
-        k.size = serum ? std::pow (10.0f, 0.7f * (sizeKnob * 100.0f - 50.0f) / 50.0f) : 0.25f * std::pow (16.0f, sizeKnob);
+        k.size = classic ? std::pow (10.0f, 0.7f * (sizeKnob * 100.0f - 50.0f) / 50.0f) : 0.25f * std::pow (16.0f, sizeKnob);
         k.attack = V (b, d, attack) * 0.001f;
         const float decayKnob = clamp01 (V (b, d, decay) * 0.01f);
-        if (serum)
+        if (classic)
             k.decay = decayKnob >= 0.9999f ? 0.0f : decayKnob * 40.0f;
         else
             k.decay = decayKnob >= 0.9999f ? 0.0f : std::max (0.01f, decayKnob * static_cast<float> (f.content->impulse->frames / f.content->impulse->rate) * k.size);
@@ -1132,7 +1132,7 @@ private:
         p.damp = j->key.damp;
         p.irGain = j->key.irGain;
         p.mix = 1.0f;
-        p.classicLaw = j->key.serum;
+        p.classicLaw = j->key.classic;
         p.hostRate = m->sampleRate;
         c->params = p;
         c->loadIr (j->impulse->data.data(), j->impulse->frames, 2, j->impulse->rate);
@@ -1169,7 +1169,7 @@ private:
         p.damp = j->key.damp;
         p.irGain = j->key.irGain;
         p.mix = 1.0f;
-        p.classicLaw = j->key.serum;
+        p.classicLaw = j->key.classic;
         p.hostRate = m->sampleRate;
         c.params = p;
         std::vector<float> irL, irR;
@@ -1191,7 +1191,7 @@ private:
     };
     struct SpecCache
     {
-        bool valid = false, serum = false;
+        bool valid = false, classic = false;
         unsigned generation = 0;
         float mix = 0, tone = 0, delay = 0, corner = 0;
         float bands[makeup::kBands] = {}, coherent[makeup::kBands] = {};

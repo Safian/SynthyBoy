@@ -64,7 +64,7 @@ struct ContentSample
     std::vector<float> slices; // 0..1, ascending
 };
 
-/** A multisample instrument of an oscillator (GROUPC WP-13, 13-new-keys.md 4.39): `ref` is the SFZ file of a content pack (or of the user library); the samples its regions name
+/** A multisample instrument of an oscillator (GROUPC WP-13): `ref` is the SFZ file of a content pack (or of the user library); the samples its regions name
     are files of the same pack, relative to the folder of the SFZ file. `zones` is the number of regions the SFZ has (display only, 0 = unknown). */
 struct ContentInstrument
 {
@@ -107,7 +107,7 @@ struct ContentLfoShape
 };
 constexpr int kMinLfoGrid = 2, kMaxLfoGrid = 32;
 
-/** A drawn remap curve of the wavetable position of one oscillator (G69, 13-new-keys.md 4.14): input position 0..1 (frame / last frame) to
+/** A drawn remap curve of the wavetable position of one oscillator (G69): input position 0..1 (frame / last frame) to
     output position 0..1. `slot` is the Remap 1..4 preset of oscN.remap.slot; a slot without an entry is the identity. */
 struct ContentRemap
 {
@@ -117,7 +117,7 @@ struct ContentRemap
     std::vector<ContentPoint> points; // 2 .. kMaxRemapPoints, ascending x in 0..1 (the engine clamps the ends)
 };
 
-/** A drawn per-connection modulation curve (G2, 13-new-keys.md B20): remaps source value before applying amount.
+/** A drawn per-connection modulation curve (G2): remaps source value before applying amount.
     `slot` is the modulation slot index (1..64). */
 struct ContentModCurve
 {
@@ -151,7 +151,7 @@ struct StateContent
     std::vector<ContentSample> samples;
     std::vector<ContentLfoShape> lfoShapes;
     std::vector<ContentPoint> velocityCurve, noteCurve; // empty = the identity [(0,0),(1,1)]
-    /** The two drawn transfer curves of distortion.type X-Shaper / X-Shaper (Asym) (13-new-keys.md 4.17, G75): input magnitude (x) against
+    /** The two drawn transfer curves of distortion.type X-Shaper / X-Shaper (Asym): input magnitude (x) against
         output magnitude (y), both 0..1, the curve shape of the velocity curve. Empty = the identity [(0,0),(1,1)]. */
     std::vector<ContentPoint> shaperA, shaperB;
     ContentTuning tuning;

@@ -84,7 +84,7 @@ TEST (own_comb_resonates_at_its_cutoff)
         }
 }
 
-// the five other styles of the Comb (document 05, 8): comb / positive flange / negative flange with the blend filter (1, 2 and 0 is the plain comb) and with the band filter (3, 4, 5)
+// the five other styles of the Comb: comb / positive flange / negative flange with the blend filter (1, 2 and 0 is the plain comb) and with the band filter (3, 4, 5)
 TEST (own_comb_styles_resonate_at_their_cutoff)
 {
     for (int style = 1; style <= 5; ++style)

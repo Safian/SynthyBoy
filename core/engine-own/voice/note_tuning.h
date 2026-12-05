@@ -34,7 +34,7 @@ inline int conformKey (int key, int rootKey, int scaleType) noexcept
         const int pc = ((k - rootKey) % 12 + 12) % 12;
         return ((mask >> pc) & 1u) != 0u;
     };
-    for (int d = 0; d < 12; ++d) // the nearest in-scale key, a tie goes down (A7 of 13-new-keys.md)
+    for (int d = 0; d < 12; ++d) // the nearest in-scale key, a tie goes down
     {
         if (key - d >= 0 && inScale (key - d))
             return key - d;

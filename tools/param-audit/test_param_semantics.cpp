@@ -194,7 +194,7 @@ TEST (pitch_bend_range_semitones)
 
 TEST (level_master_volume_is_one_db_per_db)
 {
-    // master.volume -60 .. +6 dB: the RMS of a sine follows the setting 1:1 (the level is a gain in dB, Serum 2 manual "Master Volume"); tolerance 0.15 dB; from -54 up (below the output is near the noise floor of 16 bit sound)
+    // master.volume -60 .. +6 dB: the RMS of a sine follows the setting 1:1 (the level is a gain in dB); tolerance 0.15 dB; from -54 up (below the output is near the noise floor of 16 bit sound)
     auto xs = range (-54.0f, 6.0f, 61);
     const auto m = sweep (pure(), "master.volume", xs, scriptByName ("single"), [] (const Audio& a, float) { return rmsDbOf (a.l, at (0.25), at (0.58)); });
     const double ref = m[xs.size() - 1] - 6.0;
@@ -444,10 +444,10 @@ TEST (envelope_times_follow_the_display)
         checkProportional ("env1.attack (90 % level)", xs, m, 0.87, 1.03, 1.1, 50.0f);
     }
     {
-        // Own law (docs/engine-spec/03-envelopes-lfos.md 1.4: release v = v0 (1 - P (x, curve)), P (x, p) = (e^{px} - 1) / (e^p - 1); the amplitude is v^2, section 1.5; the table default of
+        // Own law (release v = v0 (1 - P (x, curve)), P (x, p) = (e^{px} - 1) / (e^p - 1); the amplitude is v^2, section 1.5; the table default of
         // env1.release_curve is -3, core/src/param_table.cpp). -40 dB re the level at the note off is v = 0.1, P = 0.9: x = -ln (1 - 0.9 (1 - e^-3)) / 3 = 0.644 of the display. The level is
         // the RMS over 8 ms centred on the instant (one period of the 130.8 Hz test note is 7.65 ms): the 1 ms RMS the attack and decay checks use rides on the ripple of that low sine,
-        // which put the first crossing of -40 dB up to 0.15 of the display too early and made the ratio drift by x1.104 (Vital's own constant was 0.49).
+        // which put the first crossing of -40 dB up to 0.15 of the display too early and made the ratio drift by x1.104.
         const auto xs = std::vector<float> { 100.0f, 200.0f, 400.0f, 800.0f, 1500.0f };
         const auto m = sweep (pure(), "env1.release", xs, heldNote (0.5, 3.0), [] (const Audio& a, float)
                               {
@@ -540,7 +540,7 @@ Ovs routed (int slot, const char* source, const char* dest, float amount, bool b
 
 TEST (lfo_rate_in_hz_and_in_tempo_divisions)
 {
-    // lfo1 (sine) routed to the oscillator level: the level modulation repeats at the LFO rate (Vital manual 3.2 "LFO frequency settings": Seconds / Tempo styles). Free: 3 .. 30 Hz, tolerance 6 % + 0.15 Hz.
+    // lfo1 (sine) routed to the oscillator level: the level modulation repeats at the LFO rate. Free: 3 .. 30 Hz, tolerance 6 % + 0.15 Hz.
     {
         const auto xs = std::vector<float> { 3.0f, 4.0f, 5.0f, 6.0f, 8.0f, 10.0f, 12.0f, 16.0f, 20.0f, 25.0f, 30.0f };
         Script sc = heldNote (2.0, 0.1);
@@ -664,7 +664,7 @@ TEST (effect_mix_zero_is_the_dry_signal)
 {
     // every effect with a mix control: mix 0 sounds like the effect off, mix 100 does not. Effects that only add or remove a delayed / filtered copy (chorus, delay, flanger, phaser,
     // distortion, hyperdim, convolve) must be waveform identical to the off render (noise floor of the audit); the reverb (a 3 ms onset difference of the shelving dry path), the compressor
-    // (its band split is an all pass: Vital's mix 0 keeps the crossover phase) and Bode (latency compensation of the whole output) must have the level (0.3 dB) and the 24 band spectrum
+    // (its band split is an all pass: mix 0 keeps the crossover phase) and Bode (latency compensation of the whole output) must have the level (0.3 dB) and the 24 band spectrum
     // (0.5 dB) of the off render.
     Rig& r = rig();
     for (const char* fx : { "chorus", "delay", "flanger", "phaser", "distortion", "hyperdim", "convolve", "reverb", "compressor", "bode" })
@@ -720,7 +720,7 @@ TEST (effect_mix_zero_is_the_dry_signal)
         }
         else if (std::string (fx) == "hyperdim")
         {
-            // Own law (core/fx-extra-a/src/hyper_dimension.cpp, docs/engine-spec/06-effects.md 1): mix 0 with the dimension mix 0 is the dry sum, bit for bit, once the mix has glided from its
+            // Own law (core/fx-extra-a/src/hyper_dimension.cpp): mix 0 with the dimension mix 0 is the dry sum, bit for bit, once the mix has glided from its
             // previous value (the default 50 %) across the first chunk: those 30 samples differ by up to -59.5 dB re peak (measured), every later sample is identical.
             double late = 0.0;
             for (size_t i = 64; i < zero.l.size(); ++i)
@@ -738,7 +738,7 @@ TEST (effect_mix_zero_is_the_dry_signal)
 
 TEST (delay_time_is_the_echo_spacing)
 {
-    // a 40 ms sine burst through the delay at mix 100, feedback 0, free time: the first sound arrives `delay.time` ms after the note on (docs/engine-spec/06-effects.md 3: mix is equal power, dry cos,
+    // a 40 ms sine burst through the delay at mix 100, feedback 0, free time: the first sound arrives `delay.time` ms after the note on (mix is equal power, dry cos,
     // wet sin: at 100 % no dry); tolerance 3 ms. The first 3 ms are not searched: the mix of the effect glides from its previous value across the first chunk (6 Parameter smoothing, "the
     // others interpolate linearly across the chunk"), which leaves a burst of dry (-22 dB) in the first millisecond; from the second millisecond to the echo the output is -160 dB.
     const auto xs = std::vector<float> { 40.0f, 60.0f, 90.0f, 130.0f, 200.0f, 300.0f, 450.0f, 700.0f, 1000.0f, 1500.0f };
@@ -814,7 +814,7 @@ TEST (velocity_tracking_scales_the_level)
     for (float v = 0.1f; v <= 1.0f; v += 0.05f)
         m.push_back (level (100, v));
     checkMonotonic ("velocity at track +100 % (dB)", m, +1, 0.05, 6.0);
-    // the amplitude follows the square of the velocity (Vital's velocity curve): 40 log10 (v) dB below the full velocity, tolerance 0.5 dB from velocity 0.1
+    // the amplitude follows the square of the velocity: 40 log10 (v) dB below the full velocity, tolerance 0.5 dB from velocity 0.1
     std::vector<float> vs;
     std::vector<double> rel;
     for (float v = 0.1f; v <= 1.0f; v += 0.05f)
@@ -1048,7 +1048,7 @@ TEST (parameters_change_smoothly_while_a_note_sounds)
 
 TEST (compressor_limit_latency_comp_reports_the_look_ahead)
 {
-    // compressor.limit_latency_comp (13-new-keys.md A142): On reports the 1.5 ms look-ahead of the limiter as chain latency (IEngine::latencySamples), Off does not
+    // compressor.limit_latency_comp: On reports the 1.5 ms look-ahead of the limiter as chain latency (IEngine::latencySamples), Off does not
     Rig& r = rig();
     r.begin ({ { "compressor.on", 1.0f }, { "compressor.limit", 1.0f }, { "compressor.limit_latency_comp", 1.0f } });
     r.render (scriptByName ("single"));
@@ -1068,7 +1068,7 @@ TEST (compressor_limit_latency_comp_reports_the_look_ahead)
 
 TEST (quality_no_smoothing_changes_how_a_jump_lands)
 {
-    // quality.no_smoothing (Serum 2 "Disable Smoothing", 13-new-keys.md A106): the transition after a parameter jump in the middle of a note is different with the option on. For each of
+    // quality.no_smoothing: the transition after a parameter jump in the middle of a note is different with the option on. For each of
     // the keys below the transition is rendered with and without it; the keys that the smoothing acts on differ by more than -40 dB re peak, the others are identical
     struct Case { const char* key; float from, to; Ovs base; };
     const Ovs saw = { { "osc1.wavetable", 1.0f }, { "filter1.on", 1.0f }, { "filter1.cutoff", 3000.0f }, { "osc1.level", 80.0f }, { "env1.attack", 0.0f } };

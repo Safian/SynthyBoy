@@ -35,7 +35,7 @@ inline int srcLfo (int i) noexcept { return i < 8 ? kSrcLfo1 + i : kSrcLfo9 + (i
 inline int srcRlfo (int i) noexcept { return kSrcRlfo1 + i; }
 inline int srcMacro (int i) noexcept { return i < 4 ? kSrcMacro1 + i : kSrcMacro5 + (i - 4); }
 
-/** How the control value of a destination relates to its knob (docs/engine-spec/04-modulation-matrix.md 3): the modulation is summed in the control domain. */
+/** How the control value of a destination relates to its knob: the modulation is summed in the control domain. */
 enum class DestKind : uint8_t { lin, sqrtLevel, quart, log2Seconds, log2Hz, note, volume };
 
 struct DestLaw

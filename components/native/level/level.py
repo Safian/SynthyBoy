@@ -385,7 +385,7 @@ def render_dial_labelled(diameter, state, caption, value, layout, *, bipolar=Fal
                      values osc.font_em.dial_value; the skin cell is `dial_below_children`).
     The caption and the value use the same text_style (default DIAL_TEXT_STYLE: font and colour tokens).
     disabled: the inactive dial look (inactiveGrey, no gradient arc) with the text colour dimmed like every other
-    disabled control (style.dim_artwork, as the On/Off label does); off by default.
+    disabled control (style.dim_artwork); off by default.
     """
     if Image is None:
         raise RuntimeError("Pillow is required to render dial previews")

@@ -1,4 +1,4 @@
-// SynthyBoy - core: the effect types of the instance pool and the descriptor table (13-new-keys.md 4.23).
+// SynthyBoy - core: the effect types of the instance pool and the descriptor table.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
@@ -20,7 +20,7 @@ constexpr int kNumFxInstances = 16;
 /** Parameters per slot (fxiNN.p01 .. p24). The compressor has 24, the reverb 19 and the FX filter 20 keys, so 16 did not fit (decision P = 24). */
 constexpr int kFxInstanceParams = 24;
 
-/** The choice fxiNN.type: 0 = none, then the module types that have parameters (the splitters are not in the pool: 18-FX-INSTANCES.md 7).
+/** The choice fxiNN.type: 0 = none, then the module types that have parameters (the splitters are not in the pool).
     Type t (>= 1) is the module t - 1 of the chain of instance 0 (ReorderableEffectChain::Module order, fx.order choices 0 .. 12). */
 enum FxInstanceType : int
 {

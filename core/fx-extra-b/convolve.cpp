@@ -943,23 +943,23 @@ void Convolve::process (float* l, float* r, int n) noexcept
     // Tone tilt / classic wavetable synth LP-HP filter parameters (cached across calls to avoid per-block pow/exp)
     const float tone = std::clamp (params.tone, -1.0f, 1.0f);
     const bool classicLaw = params.classicLaw;
-    if (tone != 0.0f && (! m_toneCacheValid || m_cachedTone != tone || m_cachedSerumLaw != classicLaw))
+    if (tone != 0.0f && (! m_toneCacheValid || m_cachedTone != tone || m_cachedClassicLaw != classicLaw))
     {
         if (classicLaw)
-            m_cachedSerumAlpha = static_cast<float> (1.0 - std::exp (-kTwoPi * std::min (toneCorner (static_cast<double> (tone) * 100.0), 0.45 * m_sampleRate) / m_sampleRate));
+            m_cachedClassicAlpha = static_cast<float> (1.0 - std::exp (-kTwoPi * std::min (toneCorner (static_cast<double> (tone) * 100.0), 0.45 * m_sampleRate) / m_sampleRate));
         else
         {
             m_cachedLowGain = std::pow (10.0f, -tone * 0.3f);
             m_cachedHighGain = 1.0f / m_cachedLowGain;
         }
         m_cachedTone = tone;
-        m_cachedSerumLaw = classicLaw;
+        m_cachedClassicLaw = classicLaw;
         m_toneCacheValid = true;
     }
     const float lowGain = m_cachedLowGain;
     const float highGain = m_cachedHighGain;
     const float tiltAlpha = m_tiltAlpha;
-    const float dampAlpha = m_cachedSerumAlpha;
+    const float dampAlpha = m_cachedClassicAlpha;
 
     // Pre-delay in samples
     double preDelaySec = 0.0;

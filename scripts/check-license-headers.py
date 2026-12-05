@@ -7,7 +7,7 @@ Every tracked source file (*.h *.cpp *.inc *.py *.sh *.cmake CMakeLists.txt) car
 `Copyright (C) 2026 Safian Szabolcs` and `SPDX-License-Identifier: AGPL-3.0-or-later` in its comment syntax.
 Lists the files that lack one of them (exit 1). With --fix the missing line(s) are inserted after the shebang and the
 first description comment line, or at the top; a second run changes nothing. The areas other people's code lives in
-(the importers, skin/, generated or imported material) are skipped: see SKIP below.
+(skin/, generated or imported material) are skipped: see SKIP below.
 """
 import argparse
 import re
@@ -18,7 +18,7 @@ from pathlib import Path
 COPYRIGHT = "Copyright (C) 2026 Safian Szabolcs"
 SPDX = "SPDX-License-Identifier: AGPL-3.0-or-later"
 SUFFIXES = (".h", ".cpp", ".inc", ".py", ".sh", ".cmake")
-SKIP = ("core/vital-import/", "core/serum-import/", "skin/", "docs/engine-spec/", "content/", "scripts/xl-ui-test/", "tools/xl-commit-shim/",
+SKIP = ("skin/", "content/", "scripts/xl-ui-test/", "tools/xl-commit-shim/",
         ".agents/skills/mpc-open-screen/")
 
 

@@ -135,7 +135,7 @@ private:
     bool active_ = false;
 };
 
-/** Rössler chaotic attractor generator. Numerically stable, bounded in [-1.0, 1.0]. */
+/** Rossler chaotic attractor generator. Numerically stable, bounded in [-1.0, 1.0]. */
 class RosslerAttractor
 {
 public:

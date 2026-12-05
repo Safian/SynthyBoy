@@ -48,7 +48,7 @@ struct Region
     int seqLength = 1, seqPosition = 1;       // round robin
     float lorand = 0.0f, hirand = 1.0f;       // random layers
     int swLokey = -1, swHikey = -1, swLast = -1; // key switches
-    // REMAINDER item 4 (S12, 13-new-keys.md 4.43): trigger=release (the zone plays when the key is released, with the velocity of the note), the crossfades by key and velocity
+    // REMAINDER item 4 (S12): trigger=release (the zone plays when the key is released, with the velocity of the note), the crossfades by key and velocity
     // (xfin_* rise from 0 at lo to 1 at hi, xfout_* fall from 1 at lo to 0 at hi; -1: not given) and the filter (fil_type, cutoff, resonance, fil_keytrack, fil_keycenter, fil_veltrack)
     bool releaseTrigger = false;
     int xfInLoKey = -1, xfInHiKey = -1, xfOutLoKey = -1, xfOutHiKey = -1;

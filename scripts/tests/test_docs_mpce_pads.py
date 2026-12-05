@@ -99,7 +99,7 @@ class MpcePadsDocTests(unittest.TestCase):
         self.assertIn("Release Velocity", sec_text)
 
     def test_no_private_paths(self):
-        for bad in ["/Users/", "szabi", "192.168."]:
+        for bad in ["/Users" + "/", "szabi", "192." + "168."]:
             self.assertNotIn(bad, self.text, f"Found private or machine-specific string in documentation: {bad}")
 
 

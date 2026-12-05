@@ -1,6 +1,6 @@
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Label, ON/OFF label and the Selector dropdown layouts of the component catalogue, and the catalogue order."""
+"""Label and the Selector dropdown layouts of the component catalogue, and the catalogue order."""
 import json
 import re
 import sys
@@ -15,7 +15,6 @@ sys.path.insert(0, str(ROOT))
 from components import style
 from components.native.label import label
 from components.native.level.level import dial_text_variants
-from components.native.on_off_label import on_off_label
 from components.native.selector import selector
 
 NATIVE = ROOT / "components/native"
@@ -79,30 +78,6 @@ class LabelTests(unittest.TestCase):
             label.label_variants({"variants": [{"id": "x"}]})
         with self.assertRaises(ValueError):
             label.render_label("A", "font.small", "text.value", unit="px")
-
-
-class OnOffLabelTests(unittest.TestCase):
-    def test_examples_are_rendered_by_the_recipe(self):
-        items = on_off_label.examples(entry("on_off_label", "on_off"))
-        self.assertEqual(len(items), 10)
-        for item in items:
-            self.assertTrue(same(NATIVE / "on_off_label/img" / item["file"], on_off_label.render_example(item)), item["id"])
-
-    def test_states_differ_and_layouts_place_the_dial(self):
-        on, off, disabled = (on_off_label.label_face("SMOOTH", s).tobytes() for s in on_off_label.STATES)
-        self.assertEqual(len({on, off, disabled}), 3)
-        diameter = style.size("dial.diameter")
-        right = on_off_label.render_example({"state": "on", "dial": "level", "layout": "right"})
-        bottom = on_off_label.render_example({"state": "on", "dial": "pan", "layout": "bottom"})
-        self.assertEqual((right.height, bottom.width), (diameter, diameter))
-        self.assertGreater(right.width, diameter)
-        self.assertGreater(bottom.height, diameter)
-
-    def test_invalid_input_is_refused(self):
-        with self.assertRaises(ValueError):
-            on_off_label.label_face("X", "half")
-        with self.assertRaises(ValueError):
-            on_off_label.examples({"examples": [{"id": "a", "file": "a", "alt": "a", "caption": "a", "state": "on", "dial": "pan"}]})
 
 
 class DropdownTests(unittest.TestCase):
@@ -190,7 +165,7 @@ class OrderTests(unittest.TestCase):
     def test_catalogue_order_comes_from_the_order_list(self):
         titles = re.findall(r"<h3>([^<]*)</h3>", HTML.read_text(encoding="utf-8"))
         order = json.loads((NATIVE / "catalog-order.json").read_text(encoding="utf-8"))
-        self.assertEqual(titles[:5], ["Label", "On/Off label", "Pan", "Level", "Button"])
+        self.assertEqual(titles[:5], ["Label", "Pan", "Level", "Button", "Selector"])
         self.assertEqual(order["last"], [])
 
     def test_catalogue_order_numbers_are_unique(self):

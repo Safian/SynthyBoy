@@ -2,7 +2,7 @@
 
 The controls of the plugin are the shared **native components**: the catalogue (`components/native/<name>`, the picture catalogue below), the tokens (`components/colors.json`, `components/sizes.json`) and the component recipes (`components/native`; the skin itself, `skin/`, is edited directly). Every control on every screen comes from its component. The overlay display layer (`shell-mpc/ui`, `shell-mpc/overlay`) holds live graphs, meters, curve, waveform and spectrum displays, animation, the automation indicators around native controls, the interaction of the curve editors, the Q-Link/parameter model and the layout of the native cells.
 
-[Picture catalogue of the components](kepes-katalogus.html)
+Picture catalogue of the components
 
 The screens built from these components (one page per screen component: what it shows, its skin definitions, bound data, Q groups, C++ owners): [screens/README.md](screens/README.md).
 
@@ -12,19 +12,19 @@ The picture catalogue shows only the native skin components of the standalone MP
 
 ### Dials (Pan, Level): size variants without text
 
-The Pan and Level cards are built from the `dial` entry of `components/native/<name>/catalog.json`: only the drawing of the dial, without caption and value, following the recipe of the Level dial (`level.render_dial_frame`), every variant at its real size (1:1, no scaling). `level.render_dial_preview` switches the caption off with a parameter, not by cropping. The size caption (`Normál · 90 × 90 px`) comes from the HTML, not from the picture.
+The Pan and Level cards are built from the `dial` entry of `components/native/<name>/catalog.json`: only the drawing of the dial, without caption and value, following the recipe of the Level dial (`level.render_dial_frame`), every variant at its real size (1:1, no scaling). `level.render_dial_preview` switches the caption off with a parameter, not by cropping. The size caption (`Normal · 90 × 90 px`) comes from the HTML, not from the picture.
 
 To add a size: one entry in the `dial.variants` list (`id`, `label`, `diameter` = a whole size token of `components/sizes.json`, `file`, `alt`), then edit the pictures and the catalogue HTML by hand. The states (`dial.states`) and the distance between the states (`dial.state_gap`) are shared; the new variant gets the checks of `scripts/tests/test_native_dial_catalog.py` automatically. The skin filmstrips are not affected.
 
 The same entry gives the state pictures (`dial.state_images`: one picture without text per state, at the normal size) and the text variants (`dial.text`: `caption`, `value`, `state`, `diameter` and `variants`). Layout (`layout`): `right` (caption on the right, the value below it), `bottom` (only the value under the dial), `top` (caption above, value below), `name_below` (under the dial the name, below it the value, centred, with their own font sizes: `osc.font_em.dial_name` / `dial_value`; the LEVEL, PAN, DETUNE, BLEND, PHASE, RAND dials of the Osc page; the skin cell is `level.dial_below_children`). A new layout: a new item in `dial.text.variants`, and the layout added to `level.DIAL_TEXT_LAYOUTS` and to `render_dial_labelled`. The caption and the value always use the same text style: `level.DIAL_TEXT_STYLE` (`font.value`, `text.value`), changeable in one place. `render_dial_labelled(..., disabled=True)` gives the disabled variant (inactive dial, dimmed text); it is off by default.
 
-### Order, Label, On/Off label, dropdown variants
+### Order, Label, dropdown variants
 
-The order of the catalogue is the data of `components/native/catalog-order.json` (`first`: Label, On/Off label, Pan, Level, Button, Selector; `last`: empty; the rest by the `order` field of `catalog.json`). Details: [label.md](label.md), [on_off_label.md](on_off_label.md). The Selector `dropdown` entry shows three layouts side by side (`selector.render_dropdown_variant`: `placement` none|above|inside, `align` center|left); pictures: `r.render_dropdown_cards()`.
+The order of the catalogue is the data of `components/native/catalog-order.json` (`first`: Label, Pan, Level, Button, Selector; `last`: empty; the rest by the `order` field of `catalog.json`). Details: [label.md](label.md). The Selector `dropdown` entry shows three layouts side by side (`selector.render_dropdown_variant`: `placement` none|above|inside, `align` center|left); pictures: `r.render_dropdown_cards()`.
 
-### Button, RadioGrid
+### Button
 
-Text button in the gradient look at 32/40/48/56 px, with ghost and disabled states: [button.md](button.md). Button grid (the old RadioButton is deleted, the native definitions are in RadioGrid): [radio_grid.md](radio_grid.md).
+Text button in the gradient look at 32/40/48/56 px, with ghost and disabled states: [button.md](button.md).
 
 ### Selector: Filter chain button and route cell
 

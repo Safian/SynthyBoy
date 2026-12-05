@@ -1,4 +1,4 @@
-// SynthyBoy - own engine tests: which styles of the classic filter models (0 .. 7) are really different (docs/engine-spec/05-filters.md section 13). The style slots above the
+// SynthyBoy - own engine tests: which styles of the classic filter models (0 .. 7) are really different. The style slots above the
 // count of filterModelStyleCount () repeat another style of the model: the same samples, bit for bit; the styles below it differ.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later

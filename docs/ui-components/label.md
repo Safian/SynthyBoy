@@ -38,7 +38,7 @@ One sample size (48 px, mid state of the text-free dial strip, Pan texts `PAN` /
 | Top and bottom (`top`) | title above, the dial, the value below |
 | Right (`right`) | title above value, to the right of the dial |
 
-Title and value share one text style (`level.DIAL_TEXT_STYLE`). `disabled` = the inactive dial look (`inactiveGrey`, no gradient arc) with the text colour dimmed like every other disabled control (`style.dim_artwork`, as the On/Off label). Drawn by `level.render_dial_labelled(..., disabled=True)` (default off, so the Pan/Level images are unchanged). Files: `components/native/label/img/label-dial-48-<lent|fent-lent|jobbra>-<enabled|disabled>.png`. More examples: add an item to `dial_examples`.
+Title and value share one text style (`level.DIAL_TEXT_STYLE`). `disabled` = the inactive dial look (`inactiveGrey`, no gradient arc) with the text colour dimmed like every other disabled control (`style.dim_artwork`,). Drawn by `level.render_dial_labelled(..., disabled=True)` (default off, so the Pan/Level images are unchanged). Files: `components/native/label/img/label-dial-48-<lent|fent-lent|jobbra>-<enabled|disabled>.png`. More examples: add an item to `dial_examples`.
 
 ## Add a variant
 

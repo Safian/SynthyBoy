@@ -90,7 +90,7 @@ constexpr int kNumWavetableChoices = kNumBuiltinWavetables + 3;
 constexpr int kWavetableSine = 0;
 constexpr int kWavetableSaw  = 1;
 constexpr int kWavetablePresetTable = 13;
-/** GROUPB WP-18 (13-new-keys.md 4.36): the choice appended after "Preset table": "Saw Down", the falling saw whose jump is at mid cycle (-saw (phase + 180 degrees)), the waveform of
+/** GROUPB WP-18: the choice appended after "Preset table": "Saw Down", the falling saw whose jump is at mid cycle (-saw (phase + 180 degrees)), the waveform of
     the Init table of the wavetable format, a built-in single cycle table (needs kCapWavetableSawDown). */
 constexpr int kWavetableSawDown = 14;
 /** Prototype Sub comparison table: 6 frames matching kSubWaveforms order (Sine, Rounded Rect, Triangle, Saw, Square, Pulse). */
@@ -106,19 +106,19 @@ constexpr int kNumBaseFxSlots = 9;
 /** distortion.type entries 0 .. 5 are the base laws, in every engine; the others (6 .. 13) need a capability bit. */
 constexpr int kNumBaseDistortionTypes = 6;
 /** oscN.warp.type / oscN.warp2.type entries 0 .. 10 are the base modes, in every engine; 11 .. 51 need a capability bit
-    (classic wavetable synth warp modes: 11 Sync Var .. 51 AM from the second other oscillator, 13-new-keys.md 4.22). */
+    (classic wavetable synth warp modes: 11 Sync Var .. 51 AM from the second other oscillator). */
 constexpr int kNumBaseWarpTypes = 11;
 /** Number of entries of the warp lists after GROUPB WP-06 (52 .. 75: FM Thru-Zero / Exp / Linear, PD, AM and RM from the Noise, Sub, Filter 1 and Filter 2; 52 after block B21). */
 constexpr int kNumWarpTypes = 99; // GROUPC WP-12: 76 .. 98 are the 23 spectral warps
 
-/** The values of oscN.type (13-new-keys.md 4.9 and, from GROUPC, 4.37 .. 4.39): 0 and 1 are the wavetable and sample oscillators of state version 3, 2 .. 4 were appended in the blocks B28 .. B30. */
+/** The values of oscN.type: 0 and 1 are the wavetable and sample oscillators of state version 3, 2 .. 4 were appended in the blocks B28 .. B30. */
 constexpr int kOscTypeWavetable = 0;
 constexpr int kOscTypeSample = 1;
 constexpr int kOscTypeGranular = 2;
 constexpr int kOscTypeSpectral = 3;
 constexpr int kOscTypeMultisample = 4;
 constexpr int kOscTypeSub = 5;
-/** The first entry of the warp lists that only the spectral oscillator acts on (GROUPC WP-12, 13-new-keys.md 4.38; needs kCap2SpectralWarps). */
+/** The first entry of the warp lists that only the spectral oscillator acts on (GROUPC WP-12; needs kCap2SpectralWarps). */
 constexpr int kFirstSpectralWarp = 76;
 
 /** The table, in stable order (state files and UIs list parameters in this order). */

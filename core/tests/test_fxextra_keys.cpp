@@ -35,7 +35,7 @@ int positionOf (const char* key)
 
 struct Key { const char* key; float def, min, max; bool mod; };
 const Key kKeys[] = {
-    { "compressor.limit", 0.0f, 0.0f, 2.0f, false },   // REFCOMPARE round 3: Compress | Limit | classic wavetable synth (B34, 13-new-keys.md 4.48)
+    { "compressor.limit", 0.0f, 0.0f, 2.0f, false },   // REFCOMPARE round 3: Compress | Limit | classic wavetable synth (B34)
     { "compressor.limit_latency_comp", 1.0f, 0.0f, 1.0f, false },
     { "compressor.crossover_low", 120.0f, 20.0f, 1000.0f, true },
     { "compressor.crossover_high", 2500.0f, 200.0f, 16000.0f, true },

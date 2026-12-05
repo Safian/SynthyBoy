@@ -50,7 +50,7 @@ Label meaning in the core build: `slow` (about 5 s or more alone, left out of th
 
 Everything runs in parallel unless it measures time or needs a device. The commands above use 4 jobs (`CMakePresets.json` `jobs: 4`, `--parallel 4` in CI, `-j4` in the Safian machine limits; heavy commands go through `buildslot.sh`, at most 2 at once).
 Wall times of the two full runs on this Mac: `sh shell-mpc/accept.sh` `m-127`, the full native build and `ctest --preset full` `m-128` (`docs/measurements/measurements.csv`).
-- **Serial, and why**: a test with a wall clock or CPU time bound has the label `timing` and `RUN_SERIAL` (ctest runs it with nothing else running, so load from other tests cannot flip it): `own_filter_response`, `own_osc_displays`, `own_helper_thread`, `fxopt_hyper`, `fxopt_reverb_vintage`, `tier_bench_evict_flag`, and the split entries `<name>_timing` (`own_osc_types`, `own_filter_response_rates`, `fx_extra_b` (conv_real_fft, conv_ref), `formula`, `vital_import`, each with a `_full_timing` twin where a `_full` entry exists). The other cases of those binaries run in parallel (`test_main.cpp`: `--only` / `--skip`; a new bound in one case: `synthyboy_add_test(... TIMING_CASES <case>)`). `ctest -L timing` runs just these. Device steps (`xl-ui-test`, the latency tools) are serial by the device lock.
+- **Serial, and why**: a test with a wall clock or CPU time bound has the label `timing` and `RUN_SERIAL` (ctest runs it with nothing else running, so load from other tests cannot flip it): `own_filter_response`, `own_osc_displays`, `own_helper_thread`, `fxopt_hyper`, `fxopt_reverb_vintage`, `tier_bench_evict_flag`, and the split entries `<name>_timing` (`own_osc_types`, `own_filter_response_rates`, `fx_extra_b` (conv_real_fft, conv_ref), `formula`, each with a `_full_timing` twin where a `_full` entry exists). The other cases of those binaries run in parallel (`test_main.cpp`: `--only` / `--skip`; a new bound in one case: `synthyboy_add_test(... TIMING_CASES <case>)`). `ctest -L timing` runs just these. Device steps (`xl-ui-test`, the latency tools) are serial by the device lock.
 - **No shared paths**: a test makes its scratch path with `sbtest::uniqueTempPath (tag)` (core), `mkdtemp` or a `$$` / pid name (shell tests, scripts); never a fixed `/tmp` name. The developer log of the plugin is `/tmp/synthyboy-dev.log` by default (the device tools read it); the environment variable `MPCKIT_LOG_FILE` (read once at start) gives a process its own file, `<file>.conf` is then its control file: every ctest entry and every `accept.sh` job that loads the plugin sets it (`SYNTHYBOY_MPC_PROFILE_REPORT` likewise). `build-mpc.sh` keeps one native tree per `--arch` value.
 - **Not parallel by construction**: two runs of the same `build-native-<arch>`, and the other `/tmp/synthyboy-*` diagnostic files the plugin writes (status, overlay switches).
 - Python: one ctest entry per file, `ctest -j4 -R ^synthyboy_py_`; a Python without Pillow / numpy / pypdf shows the affected files as `Not Run` (exit code 77 of `run_py_test.py`), CI installs them.
@@ -174,7 +174,6 @@ Tests of 2 s or more (seconds; "alone, full" is the time of the coverage as it w
 | synthyboy_test_clap_content | 6.8 | 6.8 | same | Passed |
 | synthyboy_test_own_filter_response | 6.6 | 6.2 | same | Failed |
 | synthyboy_test_filters_extra | 6.4 | 6.5 | same | Passed |
-| synthyboy_test_wavetable_render | 4.8 | 5.7 | same | Passed |
 | synthyboy_test_own_note_storm | 5.0 | 5.3 | same | Passed |
 | synthyboy_test_own_voice | 4.9 | 4.9 | same | Passed |
 | synthyboy_test_fxopt_reverb_ref | 4.8 | 4.5 | same | Passed |
@@ -191,7 +190,6 @@ Tests of 2 s or more (seconds; "alone, full" is the time of the coverage as it w
 | synthyboy_test_spectral_add_harmonics | 2.8 | 2.8 | same | Passed |
 | synthyboy_test_state_content (was test_state_v3) | 2.7 | 2.4 | same | Passed |
 | synthyboy_test_own_fx_worker_race | 2.4 | 2.4 | same | Passed |
-| synthyboy_test_vital_import | 2.1 | 2.2 | same | Passed |
 | synthyboy_test_own_compressor_opt | 2.1 | 2.1 | same | Passed |
 | synthyboy_test_own_comb_pitch | 2.0 | 2.1 | same | Passed |
 | synthyboy_test_own_unison_cap | 2.1 | 1.7 | same | Passed |
@@ -222,7 +220,7 @@ Tests of 2 s or more (seconds; "alone, full" is the time of the coverage as it w
 | own_osc_types (36 s) | `own_render_osc_warp_bake_matches_the_live_warp` | 11 |
 | | `own_osc_warps_odd_even_and_filter` | 7.3 |
 | | `own_osc_spectral_morph_vectors`, `own_osc_xy_control_warp_axes`, `own_osc_xy_control_every_granular_axis` | 3.9, 2.1, 1.9 |
-| own_fx (25 s) | `fx_reverb_levels_and_tails_of_the_six_types`, `fx_svf_styles_2_to_5_vectors`, `fx_reverb_vital_rt60_table_r1` | 6.8, 6.1, 3.5 |
+| own_fx (25 s) | `fx_reverb_levels_and_tails_of_the_six_types`, `fx_svf_styles_2_to_5_vectors`, `fx_reverb_rt60_table_r1` | 6.8, 6.1, 3.5 |
 | own_engine (21 s) | `own_engine_is_finite_and_bounded_under_random_patches`, `own_engine_rt_sequence_is_finite`, `own_filters_stay_bounded` | 8.8, 6.8, 3.9 |
 | own_filter_response_rates (15 s) | `own_filter_response_every_model_at_96000_is_finite_and_fast` | 14.8 |
 | own_param_snapshot (13 s) | `own_param_snapshot_every_parameter_alone_high`, `..._low` | 8.2, 3.9 |
@@ -261,8 +259,7 @@ per chunk hoist R1) of at most 0.85; its comment gives a model of 0.65 ARM / 0.7
   launcher. Measured with ccache 4.9.1: first build in an empty cache 136 s (33 % of the 402 compiles were hits already inside that build: the same source with the same flags is compiled
   for several targets), the same build again in a new, empty build directory 3.6 s. Use it when switching branches or build directories; it does not shorten the edit-compile-run loop of a
   single changed test file.
-- **The 6 slowest translation units** (compiled alone, `-ftime-report`; none is over 11 s, so there is no single file to split): `core/serum-import/tests/test_serum_import.cpp` 11.0 s,
-  `core/engine-own/fx/fx_modules.cpp` 10.1 s, `core/tests/test_own_fx.cpp` 9.7 s, `bench/tier_bench.cpp` 8.6 s, `core/engine-own/voice/voice.cpp` 8.3 s,
+- **The 5 slowest translation units** (compiled alone, `-ftime-report`; none is over 11 s, so there is no single file to split):   `core/engine-own/fx/fx_modules.cpp` 10.1 s, `core/tests/test_own_fx.cpp` 9.7 s, `bench/tier_bench.cpp` 8.6 s, `core/engine-own/voice/voice.cpp` 8.3 s,
   `tools/param-audit/contexts.cpp` 7.5 s. In the three that were profiled, parsing (headers and templates) is 11 to 18 % of the time, optimisation and code generation 79 to 86 %.
 - **Unity build or precompiled headers would gain at most the parsing share** (10 to 18 % of the compile time of a file), so they are not worth the loss of isolation. Two cheaper facts:
   `core/tests/test_main.cpp` is compiled once per test executable, 128 times, 28 s of CPU in total (5 % of the compile time; ccache removes it); building it once as an object library would

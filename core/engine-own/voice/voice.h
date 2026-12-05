@@ -182,7 +182,7 @@ public:
     /** The last sample this voice added to the Main / Bus 1 / Bus 2 / Direct buses (left, right): where the declick ramp of a voice that is stolen at tier low starts. */
     float lastBusLeft (int target) const noexcept { return lastBusL[target]; }
     float lastBusRight (int target) const noexcept { return lastBusR[target]; }
-    /** Kill mode (document 01, 3.2): the envelopes fade to zero linearly in 50 ms, then the voice ends. */
+    /** Kill mode: the envelopes fade to zero linearly in 50 ms, then the voice ends. */
     void startKill() noexcept { if (active && !killFading) { killFading = true; killElapsed = 0.0f; } }
     /** Poly legato: the envelopes continue at the stage, position and value of the held voice's envelopes. */
     void inheritEnvelopes (const Voice& from) noexcept { for (int i = 0; i < 6; ++i) env[i] = from.env[i]; }

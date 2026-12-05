@@ -256,7 +256,7 @@ float Voice::modulatedSlow (int idx, float b, float d) const noexcept
 }
 
 /** A source through its curve; with `glide` (curve.velocity.legato / curve.note.legato) a change of the target after a legato note-on moves to it with the one pole time constant
-    master.portamento.time (coefficient 1 - exp (-dt / time), document 04 section 7); a new note starts at the target. */
+    master.portamento.time (coefficient 1 - exp (-dt / time)); a new note starts at the target. */
 float Voice::curvedSource (float x, const CompiledModCurve* curve, float& state, bool glide, float dt, float portSeconds) noexcept
 {
     float target = x;
@@ -489,7 +489,7 @@ float Voice::lfoValue (int l, const TickGlobals& g, float& valueRight, int steps
         st.swing = li.swing >= 0 ? clamp01 (P (li.swing) * 0.01f) : 0.0f;
         st.dir = static_cast<int> (P (li.direction) + 0.5f);
         st.custom = (st.shape == 12 && g.lfoContent != nullptr && g.lfoContent->lfo[static_cast<size_t> (l)].present) ? &g.lfoContent->lfo[static_cast<size_t> (l)] : nullptr;
-        st.half = st.smooth ? 0.2f * P (li.smoothTime) * 0.001f : 0.0f; // half life of the one pole (document 03, 3.4)
+        st.half = st.smooth ? 0.2f * P (li.smoothTime) * 0.001f : 0.0f; // half life of the one pole
         for (int k = 0; k < 2; ++k)
         {
             st.dt[k] = static_cast<float> ((k == 0 ? 1 : 4) * kControlPeriod / g.sampleRate);
@@ -686,7 +686,7 @@ float Voice::lfoValueReference (int l, const TickGlobals& g, float& valueRight, 
         float v = 2.0f * out - 1.0f;
         if (smooth)
         {
-            const float half = 0.2f * P (li.smoothTime) * 0.001f; // half life of the one pole (document 03, 3.4)
+            const float half = 0.2f * P (li.smoothTime) * 0.001f; // half life of the one pole
             if (half >= 0.0002f)
                 smoothed += (v - smoothed) * (1.0f - std::exp2 (-dt / half));
             else
@@ -921,7 +921,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
     const CompiledModCurve* noteCurve = g.lfoContent != nullptr ? &g.lfoContent->noteCurve : nullptr;
     const bool velGlide = mi.curveVelLegato >= 0 && g.base[mi.curveVelLegato] >= 0.5f, noteGlide = mi.curveNoteLegato >= 0 && g.base[mi.curveNoteLegato] >= 0.5f;
     const float portSeconds = g.base[mi.portTime] * 0.001f;
-    // ---- a note starts with its constant sources already in the matrix (document 03 1.3a, document 04: the interpolation of a voice is reset to the new value at a note
+    // ---- a note starts with its constant sources already in the matrix (the interpolation of a voice is reset to the new value at a note
     //      start), so an envelope time that a macro or the velocity modulates is read modulated at the very first period
     if (fresh)
     {
@@ -1223,7 +1223,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
         else
             smoothedPressure = polyPressure;
     }
-    // the pitch of the note with the modulated master transpose and tune (docs/engine-spec/01:176, 04:191); the readers of the pitch are all below this line
+    // the pitch of the note with the modulated master transpose and tune; the readers of the pitch are all below this line
     const float noteSemis = noteSemisKnobless + P (mi.transpose) + P (mi.tune) * 0.01f;
 
     // ---- amplitude: envelope 1, velocity
@@ -1233,7 +1233,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
     if (killFading)
     {
         killElapsed += fdt;
-        killGain = std::max (0.0f, 1.0f - killElapsed * (1.0f / g.killSeconds)); // linear fade of the envelope value in 50 ms (document 01, 3.2; tier low: shorter)
+        killGain = std::max (0.0f, 1.0f - killElapsed * (1.0f / g.killSeconds)); // linear fade of the envelope value in 50 ms (tier low: shorter)
     }
     ampPrev = ampCur;
     ampCur = envOut[0] * killGain * killGain;
@@ -2093,7 +2093,7 @@ void Voice::render (const MixOut& out, int n, int t0) noexcept
     if (noiseCh.on && (noiseGain > 0.0f || noiseGainPrev > 0.0f))
     {
         SB_SECTION (sections::noise);
-        // noise.pitch: the generator played at another rate (down: the band shrinks, up: white but quieter) and noise.filter (docs/engine-spec/02 section 10)
+        // noise.pitch: the generator played at another rate (down: the band shrinks, up: white but quieter) and noise.filter
         const NoiseCoeffs& nc = noiseCoeffs.get (noisePitchSemis, noiseFilterAmount, gl->sampleRate);
         const float pitchGain = nc.pitchGain, lpC = nc.lpC, fC = nc.fC;
         const float fa = noiseFilterAmount;

@@ -145,7 +145,7 @@ TEST(wav_export_writes_the_frames_the_clm_chunk_and_the_single_cycle)
 
     ExportOptions opt32;
     opt32.format = ExportFormat::Wav32BitFloat;
-    opt32.writeSerumClmChunk = true;
+    opt32.writeClmChunk = true;
     std::vector<uint8_t> wav32;
     CHECK(exportWav(original, opt32, wav32));
     bool foundClm = false;

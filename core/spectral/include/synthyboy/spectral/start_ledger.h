@@ -18,7 +18,7 @@ namespace spectral
 {
 constexpr int kStartTicksPerQuad = 4;
 constexpr int kStartQuads = 5;           // a start books at most the 5 quads from its own
-constexpr int kStartFrameUs = 89;        // warm us of one synthesis frame on the Key 61 (docs/engine-spec/07 section 4a)
+constexpr int kStartFrameUs = 89;        // warm us of one synthesis frame on the Key 61
 constexpr int kStartShapeUs = 67;        // warm us of one spectral shaping
 /** Warm us of start work per quad and block. 1700 since 2026-11-21: the interleaved budget sweep on the Key 61 (2400 / 1700 / 2000 / 1400 us; results in
     .hw-local/mpc-perf/noteon-burst/budget-sweep-results.md) put 10 of 12 Spectral strike rows under 1.5 blocks at 1700 against 0 of 12 at 2400, the steady state unchanged. 8 voices

@@ -157,7 +157,7 @@ The 184 factory presets, with what each one is and how to play it. Load them fro
 | **Gong Bloom Pad** † | A pad that opens like a struck gong: dark hum first, bronze after | Held chords C2–G4, two seconds or more | Bloom (Macro 1) |
 | **Harmonic Cloud** | Dense evolving harmonic cluster pad with 8-voice unison and gentle modulation | Massive ambient chords C2–C4; hold for 10+ seconds to hear harmonic drift | Cutoff + Reso (Macro 1) |
 | **Infinite Horizon** | Massive cinematic landscape pad with endless evolving decay and dual wavetables | Slow, dramatic soundtrack chords C1–C4; epic cinematic scale | Cutoff + Reso (Macro 1) |
-| **Lorenz Garden** | Generative bell pad driven by chaotic Lorenz and Rössler LFO modulators | Sustained chords C3–C5; let the chaotic, non-repeating modulation evolve | Chaos (Macro 1: Lorenz/Rössler modulation depth) |
+| **Lorenz Garden** | Generative bell pad driven by chaotic Lorenz and Rossler LFO modulators | Sustained chords C3–C5; let the chaotic, non-repeating modulation evolve | Chaos (Macro 1: Lorenz/Rossler modulation depth) |
 | **Parallel Dusk Pad** | Dual parallel stereo filters (Analog LP left, Comb right) with opposing LFO motion | Slow headphone chords C2–C4 to fully immerse in the opposing stereo breathing | Dusk (Macro 1: parallel filter balance and cutoff) |
 | **Slow Motion Waves** | Slow morphing wavetable sweep across spectral frames with sweeping morph | Evolutive ambient chords C2–C4; hold keys to hear wavetable frames traverse | Cutoff + Reso (Macro 1) / Morph (Macro 2) |
 | **Space Odyssey Pad** | Expansive sci-fi atmospheric pad with cosmic movement, delay, and reverb | Deep space chords C2–C4; majestic cinematic pads for science fiction | Cutoff + Reso (Macro 1) |

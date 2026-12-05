@@ -66,12 +66,6 @@ def stage_label(out):
         m.render_dial_example(item).save(out / item["file"])
 
 
-def stage_on_off(out):
-    m = mod("on_off_label")
-    for e in m.examples(entry("on_off_label", "on_off")):
-        m.render_example(e).save(out / e["file"])
-
-
 def stage_dial(name):
     """Pan / Level: the play_sub_* filmstrips (frame size from the file name) and the catalogue "dial" entry pictures."""
     def stage(out):
@@ -189,10 +183,8 @@ STAGES = {
     "mod_row": stage_mod_row,
     "name_value": stage_name_value,
     "note_mask": samples("note_mask", "mask_samples"),
-    "on_off_label": stage_on_off,
     "pan": stage_dial("pan"),
     "panel": stage_panel,
-    "radio_grid": samples("radio_grid", "grid_samples"),
     "selector": stage_selector,
     "solo_mute": stage_solo_mute,
     "tune": stage_tune,

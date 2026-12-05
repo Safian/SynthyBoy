@@ -80,7 +80,7 @@ std::unique_ptr<ContentSet> ContentSet::build (const StateContent& content, cons
                 set->specFilterY[r.osc - 1].push_back (p.y);
             }
         }
-    // the X-Shaper transfer curves of the distortion (docs/engine-spec/06-effects.md section 4): 513 points and the cumulative trapezoid integral of each (empty = the identity)
+    // the X-Shaper transfer curves of the distortion: 513 points and the cumulative trapezoid integral of each (empty = the identity)
     for (int q = 0; q < 2; ++q)
     {
         set->shaper[q] = sampleCurve513 (q == 0 ? content.shaperA : content.shaperB);

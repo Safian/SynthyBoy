@@ -790,7 +790,7 @@ int main (int argc, char** argv)
                 continue;
         }
         const size_t index = selected[n];
-        Rig rig; // a fresh engine per key: the result of a key never depends on the keys before it (or on the shard it ran in)
+        Rig rig (kSr, auditTier (paramTable()[index])); // a fresh engine per key: the result of a key never depends on the keys before it (or on the shard it ran in)
         if (! rig.ok())
             return 3;
         const KeyResult r = auditKey (rig, index, o);

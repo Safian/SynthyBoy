@@ -34,7 +34,7 @@ constexpr int kInstances[kGroups] = { playosc::kInstances, 6, 10 };   // oscilla
 
 struct Slot { const char* proxyName; const char* suffix; };
 
-/** The eight knobs of a group: the name of the proxy parameter and the key suffix of the real parameter ("osc" + N + "." + suffix). The mapping table with the Serum names is in docs/MPC.md. */
+/** The eight knobs of a group: the name of the proxy parameter and the key suffix of the real parameter ("osc" + N + "." + suffix). */
 inline const Slot* slots (int group) noexcept
 {
     static const Slot kOsc[kSlots] = { { "Play Osc WT Pos", "frame" }, { "Play Osc Unison", "unison.voices" }, { "Play Osc Detune", "unison.detune" }, { "Play Osc Blend", "unison.blend" },

@@ -39,7 +39,7 @@ struct FxIndex
 };
 const FxIndex& fxIndex() noexcept;
 
-/** The 16 slots of the effect instance pool (document 06, 12). The module of a slot is created on the thread that sets the type (never the audio thread) and handed
+/** The 16 slots of the effect instance pool. The module of a slot is created on the thread that sets the type (never the audio thread) and handed
     over with an atomic pointer; the modules the audio thread retires are collected on the next set. A slot belongs to the chain of its rack, but its state (the module, the
     crossfade) lives here so that a slot that moves from one rack to another keeps its tail. */
 class FxPool
@@ -131,7 +131,7 @@ public:
     /** Measurements and the bit identity test: false makes a settled update report true every period (the engine then derives the latency plan every period, as it did before the latencies were compared). */
     void setLatencyKey (bool on) noexcept { latencyKeyOn = on; }
     /** The latency of rack `rack` (0 .. 9) in samples of the chain rate: the sum of the modules that are on in it, in series; a splitter adds the slowest of its bands
-        (document 06, 11). `reported` leaves out what the host is not told about (a limiter with limit_latency_comp off). */
+. `reported` leaves out what the host is not told about (a limiter with limit_latency_comp off). */
     int rackLatency (int rack, bool reported) const noexcept;
     /** On a bus chain (rack 1 or 2) the gain of the bypassed effects is not applied inside the chain but by the engine at the bus (OwnEngine, `runBus`), which knows what else reaches the output
         from the same source: true when the bus rack holds a bypassed effect with a gain; `power` is the product of their power gains, `coherent` the product of their coherent amplitudes,

@@ -56,7 +56,7 @@ public:
         float mix = 1.0f;          // 0.0 (dry) .. 1.0 (wet)
         float level = 0.0f;        // output level in dB
         double hostRate = 0.0;     // the rate of the host (the engine runs the effects oversampled): the classic wavetable synth law scales the impulse by hostRate / sampleRate, the level of classic wavetable synth, which convolves at the host rate
-        bool classicLaw = false;     // convolve.law = classic wavetable synth (13-new-keys.md 4.49): the impulse is normalised to the peak 1 before IR GAIN, `decay` is the T60 of an exponential envelope in seconds, `size` reaches 0.1 .. 10
+        bool classicLaw = false;     // convolve.law = classic wavetable synth: the impulse is normalised to the peak 1 before IR GAIN, `decay` is the T60 of an exponential envelope in seconds, `size` reaches 0.1 .. 10
     };
 
     Params params;
@@ -163,11 +163,11 @@ private:
     float m_toneStateR = 0.0f;
     float m_tiltAlpha = 0.1f;
     float m_cachedTone = 0.0f;
-    bool m_cachedSerumLaw = false;
+    bool m_cachedClassicLaw = false;
     bool m_toneCacheValid = false;
     float m_cachedLowGain = 1.0f;
     float m_cachedHighGain = 1.0f;
-    float m_cachedSerumAlpha = 0.0f;
+    float m_cachedClassicAlpha = 0.0f;
 
     // Click-free IR switch crossfade state
     bool m_hasProcessed = false;

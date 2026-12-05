@@ -22,7 +22,7 @@ Rules moved verbatim from AGENTS.md (owner decisions keep their dates).
 
 ## DSP knowledge
 
-- Before planning or changing DSP, real-time code, memory use or the MPC display path, read the matching topic files of [docs/dsp-knowledge/](../../../docs/dsp-knowledge/README.md) and follow its rules (clean room, every claim measured / opened source / test, hypotheses marked). A finding that changes a fact updates the topic file in the same commit.
+- Before planning or changing DSP, real-time code, memory use or the MPC display path, read the matching topic files of [docs/dsp-knowledge/](../../../docs/dsp-knowledge/README.md) and follow its rules (every claim measured / opened source / test, hypotheses marked). A finding that changes a fact updates the topic file in the same commit.
 
 ## Work in the shared checkout
 

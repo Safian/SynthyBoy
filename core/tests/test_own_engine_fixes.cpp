@@ -86,7 +86,7 @@ double line (const std::vector<float>& x, double fromSec, double toSec, double h
 double db (double a, double b) { return 20.0 * std::log10 ((a + 1.0e-12) / (b + 1.0e-12)); }
 } // namespace
 
-// document 06 section 10 / 13-new-keys A16: Direct out skips the racks, but the master volume still applies to it
+// Direct out skips the racks, but the master volume still applies to it
 TEST (own_direct_follows_master_volume)
 {
     auto level = [] (float masterDb)
@@ -186,7 +186,7 @@ TEST (own_claims_the_keys_the_voice_reads)
     }
 }
 
-// document 04, 3.1: a voice source on an effect parameter follows the newest note; with no voice the connection keeps its last value
+// a voice source on an effect parameter follows the newest note; with no voice the connection keeps its last value
 TEST (own_global_voice_source_follows_the_newest_note)
 {
     auto run = [] (float velA, float velB)
@@ -233,7 +233,7 @@ TEST (own_global_voice_source_follows_the_newest_note)
 }
 
 // named existing test: own_direct_follows_master_volume (line 90)
-// document 06 section 11: splitter bands delay-align unequal band latencies before merge
+// splitter bands delay-align unequal band latencies before merge
 TEST (own_splitter_bands_compensate_latency_before_merge)
 {
     // 1. Splitter M/S (splitter_ms.on = 1, Limiter in Mid rack compressor.rack = 8, Side rack 9 empty)
@@ -350,7 +350,7 @@ TEST (own_splitter_bands_compensate_latency_before_merge)
 }
 
 
-// docs/engine-spec/01:176, 04:191: master.tune is a modulation destination. A slot (macro 1 at 100 %, amount +-50 % of the -100 .. +100 cent range = +-100 cents) moves the pitch of the voice;
+// master.tune is a modulation destination. A slot (macro 1 at 100 %, amount +-50 % of the -100 .. +100 cent range = +-100 cents) moves the pitch of the voice;
 // before the fix the voice read the knob (g.base) and the slot did nothing. 440 Hz note: +100 cents = 466.164 Hz, -100 cents = 415.305 Hz. Goertzel lines over 0.3 .. 0.8 s, 5 Hz apart from the
 // unmodulated line (a 0.5 s Hann window resolves ~3 Hz), the wanted line must be 10x the line of the unmodulated pitch.
 TEST (own_master_tune_is_a_modulation_destination)
@@ -376,7 +376,7 @@ TEST (own_master_tune_is_a_modulation_destination)
     CHECK (z.first > 10.0 * z.second);
 }
 
-// docs/engine-spec/01:176, 04:191: master.transpose is a modulation destination. A slot (macro 1 at 100 %, amount moves by expected semitones)
+// master.transpose is a modulation destination. A slot (macro 1 at 100 %, amount moves by expected semitones)
 // shifts the pitch of the voice. Range is -48 .. +48 semitones (width 96). With amount = +12.5 % (+12 / 96 * 100 %), moves by +12 semitones
 // (one octave up: 440 Hz -> 880 Hz); with amount = -12.5 %, moves by -12 semitones (one octave down: 440 Hz -> 220 Hz); with amount = 0 %, 440 Hz unmodulated.
 // Fails today because master.transpose is declared kAuto (not kMod), so dstChoice ("master.transpose") returns 0 (destination refused).
@@ -403,7 +403,7 @@ TEST (own_master_transpose_is_a_modulation_destination)
     CHECK (z.first > 10.0 * z.second);
 }
 
-// docs/engine-spec/06-effects.md section 1: "nothing is stepped". A jump of distortion.drive in the middle of a held note makes no click: the largest sample to sample step across the jump is
+// "nothing is stepped". A jump of distortion.drive in the middle of a held note makes no click: the largest sample to sample step across the jump is
 // at most 2.5 times the largest step of the steady sound before and after it (a click is of the order of the signal, 10 .. 100 times). Before the fix the drive of the new period was
 // applied at once (x8.3 on the step). quality.no_smoothing = 1 keeps the step: the two renders differ by more than -40 dB re peak after the jump.
 TEST (own_distortion_drive_does_not_step)
@@ -451,7 +451,7 @@ TEST (own_distortion_drive_does_not_step)
 }
 
 // osc1.warp.spread, osc1.warp2.spread, osc3.warp.spread, osc3.warp2.spread: unison spread of warp amount.
-// With unison voices >= 2, warp spread moves the warp amount of outer voice pairs relative to the center pair (docs/engine-spec/02-oscillator.md section 6).
+// With unison voices >= 2, warp spread moves the warp amount of outer voice pairs relative to the center pair.
 TEST (own_warp_spread_and_warp2_spread_affect_unison_voices)
 {
     auto renderOscWarp = [] (int osc, int warpSlot, float spreadVal)
@@ -524,7 +524,7 @@ TEST (own_warp_spread_and_warp2_spread_affect_unison_voices)
 
 TEST (own_osc_phase_legato_poly_context_osc1_and_osc3)
 {
-    // Phase Legato (docs/engine-spec/02-oscillator.md):
+    // Phase Legato:
     // When a note starts while a previous note is still held (polyphonic overlap),
     // the new note takes the held note's running oscillator phases when phase_legato == 1.
     // When master.legato == 1 (monophonic glide), the engine glides the existing voice
@@ -603,7 +603,7 @@ TEST (own_sub_params_are_inert_when_set)
 
 TEST (own_lfo_host_sync_requires_playing_transport)
 {
-    // LFO Host Sync (docs/engine-spec/03-envelopes-lfos.md:178, 200, events.h:52):
+    // LFO Host Sync:
     // In Free-run (sync_type 1), lfoN.host anchors the LFO phase to the host transport clock
     // (g.songSeconds = songPosBeats * 60 / bpm) when g.playing is true.
     // When the transport is stopped (playing == false), LFOs in HOST mode run free

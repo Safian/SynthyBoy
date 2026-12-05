@@ -99,7 +99,7 @@ public:
     }
     float current() const noexcept { return value; }
 
-    /** Advances `seconds` and returns the value at the end of the step. The delay stage follows document 03 1.3a: the delay time is read once per chunk (four steps of 32
+    /** Advances `seconds` and returns the value at the end of the step. The delay stage follows the delay time is read once per chunk (four steps of 32
         samples = 128 samples, counted from the note start) and the stage can only end at the end of a chunk, where the attack starts at the next step. */
     float advance (const EnvSettings& s, double seconds) noexcept
     {

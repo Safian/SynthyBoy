@@ -157,7 +157,7 @@ EngineCapsMask ownCapabilities() noexcept
 
 EngineCaps2Mask ownCapabilities2() noexcept
 {
-    return kCap2EqBand2 | kCap2ModSlew | kCap2ModDelay | kCap2SerumUnison | kCap2Granular | kCap2Spectral | kCap2SpectralWarps | kCap2Multisample | kCap2SpectralFilterTable | kCap2SerumEq | kCap2SerumCompressor | kCap2SerumConvolve | kCap2Osc4;
+    return kCap2EqBand2 | kCap2ModSlew | kCap2ModDelay | kCap2ClassicUnison | kCap2Granular | kCap2Spectral | kCap2SpectralWarps | kCap2Multisample | kCap2SpectralFilterTable | kCap2ClassicEq | kCap2ClassicCompressor | kCap2ClassicConvolve | kCap2Osc4;
 }
 } // namespace own
 } // namespace synthyboy

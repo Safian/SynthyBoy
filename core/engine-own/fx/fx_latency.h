@@ -1,4 +1,4 @@
-// SynthyBoy - own engine: the latency compensation delays of the buses (document 06 section 11).
+// SynthyBoy - own engine: the latency compensation delays of the buses.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
@@ -75,7 +75,7 @@ private:
     bool dirty = false;
 };
 
-/** The latencies of the paths of the mixer and the delays that line them up (document 06, 11). All values are integer samples of the chain rate. */
+/** The latencies of the paths of the mixer and the delays that line them up. All values are integer samples of the chain rate. */
 struct LatencyPlan
 {
     int voicesToMain = 0, busOut[2] = {}, busIn[2] = {}, mainOut = 0, direct = 0, total = 0;

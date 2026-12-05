@@ -54,7 +54,7 @@ inline void fillFilterSettings (FilterSettings& s, const FilterIdx& fi, GetL&& P
     s.model = static_cast<int> (P (fi.model) + 0.5f);
     s.style = static_cast<int> (P (fi.style) + 0.5f);
     const float ktArg = (static_cast<float> (keyNum) - 60.0f) * P (fi.keytrack) * 0.01f;
-    const float panShift = fi.pan >= 0 ? P (fi.pan) * 0.01f : 0.0f; // +-100 % = +-12 semitones, opposite in the two channels (document 05, 1.2)
+    const float panShift = fi.pan >= 0 ? P (fi.pan) * 0.01f : 0.0f; // +-100 % = +-12 semitones, opposite in the two channels
     float kt, vcCut, panMinus, panPlus;
     if (memo != nullptr)
     {

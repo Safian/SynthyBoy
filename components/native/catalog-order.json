@@ -1,7 +1,6 @@
 {
   "first": [
     "label",
-    "on_off_label",
     "pan",
     "level",
     "button",

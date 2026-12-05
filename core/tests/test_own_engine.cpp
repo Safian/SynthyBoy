@@ -312,7 +312,7 @@ TEST (own_engine_rt_sequence_is_finite)
     }
 }
 
-// ---- the acceptance vectors M1 .. M9 and E1 of docs/engine-spec/04-modulation-matrix.md and 03-envelopes-lfos.md (reproduced against engine-vital, tolerance 0.1 dB)
+// ---- the acceptance vectors M1 .. M9 and E1 of the modulation matrix and the envelopes and LFOs (tolerance 0.1 dB)
 
 namespace
 {
@@ -444,7 +444,7 @@ TEST (own_envelope_vector_e1)
         CHECK_NEAR (peakAt (0.75 + relTimes[i]), relExpected[i], 0.06 * relExpected[i] + 0.005);
 }
 
-// ---- docs/engine-spec/05-filters.md section 10: the gain of white noise through the models at cutoff 1 kHz (8 frequencies, dB)
+// ---- the gain of white noise through the models at cutoff 1 kHz (8 frequencies, dB)
 namespace
 {
 std::vector<double> noiseGainDb (int model, int style, float res)
@@ -513,7 +513,7 @@ TEST (own_filter_responses_match_document_05)
         const auto g = noiseGainDb (r.model, r.style, r.res);
         for (int i = 0; i < 8; ++i)
         {
-            if (r.db[i] < -40.0) // the deep stopband: below -40 dB (document 05, section 10)
+            if (r.db[i] < -40.0) // the deep stopband: below -40 dB
                 { CHECK (g[static_cast<size_t> (i)] < -40.0); continue; }
             if (!CHECK (std::fabs (g[static_cast<size_t> (i)] - r.db[i]) <= r.tol))
                 std::printf ("    model %d style %d res %.1f bin %d: %.1f dB, spec %.1f dB\n", r.model, r.style, static_cast<double> (r.res), i, g[static_cast<size_t> (i)], r.db[i]);
@@ -566,7 +566,7 @@ TEST (own_filters_extra_raw_stays_bounded)
     CHECK_EQ (bad, 0);
 }
 
-// Checkpoint samples of the built-in tables (docs/engine-spec/02-oscillator.md 1.1), tolerance 2e-4.
+// Checkpoint samples of the built-in tables, tolerance 2e-4.
 TEST (own_builtin_tables_match_the_checkpoints)
 {
     struct Row { int entry, frame; double x[12]; };

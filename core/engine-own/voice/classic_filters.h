@@ -1,5 +1,4 @@
-// SynthyBoy - own engine: the eight classic filter models (Analog, Dirty, Ladder, Digital, Diode, Formant, Comb, Phaser), written from
-// docs/engine-spec/05-filters.md and its measured responses (original code). Models 8 and up are the filters-extra collection.
+// SynthyBoy - own engine: the eight classic filter models (Analog, Dirty, Ladder, Digital, Diode, Formant, Comb, Phaser), original code written from their measured responses. Models 8 and up are the filters-extra collection.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
@@ -53,7 +52,7 @@ class ClassicFilter
 {
     friend struct ClassicFilterTestAccess; // tests: the private setups and loops of the models, to compare them with a reference
 public:
-    /** The weights of the sections for a style and the blend `b` in -1 .. 1 (document 05, 2.1). */
+    /** The weights of the sections for a style and the blend `b` in -1 .. 1. */
     struct Wt { float lp, bp, hp; };
     /** Everything an svfModel call derives from its arguments (tan, divisions, weights, square roots): computed when the parameters change. */
     struct SvfSetup
@@ -535,7 +534,7 @@ private:
         }
     }
 
-    // one or two (24 dB) state variable sections with the weights of the style (document 05, 2 and 2.1); the saturation of the Dirty model sits in the loop of the section
+    // one or two (24 dB) state variable sections with the weights of the style; the saturation of the Dirty model sits in the loop of the section
     // `dRaw` is the drive as set, `dComp` the drive compensated by the resonance of the model; the style blends them
     SvfSetup svf;
     bool svfValid = false;
@@ -548,7 +547,7 @@ private:
     {
         if (z.shelf)
         {
-            std::copy (in, in + n, out); // the shelving mode at 0 dB: LP + HP + R BP = u exactly (document 05, 2.1)
+            std::copy (in, in + n, out); // the shelving mode at 0 dB: LP + HP + R BP = u exactly
             return;
         }
         const float g = z.g, R = z.R, R1 = z.R1, dEff = z.dEff, post = z.post;
@@ -699,7 +698,7 @@ private:
         hp = u - Rhp * v1 - v2;
     }
 
-    // four saturating one pole stages with global feedback (zero delay feedback solved linearly); the output is a weighted sum of the input and the stage outputs (document 05, 2.1)
+    // four saturating one pole stages with global feedback (zero delay feedback solved linearly); the output is a weighted sum of the input and the stage outputs
     LadderSetup lad;
     bool ladValid = false;
 
@@ -886,7 +885,7 @@ public:
     }
 private:
 
-    /** The diode ladder (document 05, 6): a two pole high pass in front (cutoff by the blend), four stages that average with their neighbours, a feedback of the
+    /** The diode ladder: a two pole high pass in front (cutoff by the blend), four stages that average with their neighbours, a feedback of the
         fourth stage through a fixed 20 Hz high pass, the input stage tanh (0.5 (d' hp - k s4)). The stage dynamics are solved with the trapezoidal rule as a tridiagonal
         system (zero delay feedback inside the ladder); the saturators act on the old states. The corner is on the scale of the measured responses (kDiodeCorner). */
     static constexpr float kDiodeCorner = SB_DIODE_CORNER, kDiodeGain = SB_DIODE_GAIN, kDiodePre = 100.0f, kDiodeFb = SB_DIODE_FB, kDiodeW = 1.0f;
@@ -1086,7 +1085,7 @@ private:
 
     void formant (const float* in, float* out, int n, const ClassicParams& p) noexcept
     {
-        // vowels: gain dB, resonance share, centre note per formant (document 05, section 9)
+        // vowels: gain dB, resonance share, centre note per formant
         static const float kV[5][4][3] = {
             { { -2, 0.66f, 75.755f }, { -8, 0.75f, 84.545f }, { -9, 1.0f, 100.085f }, { -10, 1.0f, 101.646f } },   // A
             { { 0, 0.66f, 67.350f }, { -14, 0.75f, 92.400f }, { -4, 1.0f, 99.755f }, { -14, 1.0f, 103.350f } },    // E
@@ -1215,7 +1214,7 @@ private:
         float a = 0.0f, p1 = 0.0f, p3 = 0.0f, p5 = 0.0f, inv = 1.0f, c1 = 0.0f, c2 = 0.0f, drive = 1.0f, r = 0.0f;
     };
 
-    /** The Comb model (document 05, 8): style 0 is the plain comb (the one-pole loop filter at the comb offset; blend and style are not read), styles 1 .. 5 are
+    /** The Comb model: style 0 is the plain comb (the one-pole loop filter at the comb offset; blend and style are not read), styles 1 .. 5 are
         `style = feedback_style + 3 * filter_style` (feedback_style 0 comb, 1 positive flange, 2 negative flange; filter_style 0 low / high blend, 1 band); a style above 5 is 5. */
     void combFilter (const float* in, float* out, int n, float f, float r, const ClassicParams& p) noexcept
     {

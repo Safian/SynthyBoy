@@ -1,5 +1,5 @@
 // SynthyBoy - own engine: the sample, granular, spectral and multisample oscillator types of one oscillator slot of a voice
-// (the glue of docs/engine-spec/07-sample-granular-spectral.md around the libraries core/sample-osc, granular, spectral, multisample).
+// (the glue around the libraries core/sample-osc, granular, spectral, multisample).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once

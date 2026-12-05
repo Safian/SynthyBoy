@@ -263,7 +263,7 @@ Copy WAV files into `SynthyBoy/Wavetables/` at the top of the **SD card**, a **U
 
 - WAV, mono (a stereo file uses its left channel), 16, 24 or 32 bit integer or 32 bit float, up to **16 MB**.
 - The usual wavetable WAV is **N frames of 2048 samples** one after the other. Up to 256 frames are used; more are cut off.
-- A file with a `clm` chunk (the Serum-style `<!>1024 ...` chunk) uses the frame size in the chunk. Sizes such as 1024 or 4096 are resampled to 2048.
+- A file with a `clm` chunk (the `<!>1024 ...` chunk that wavetable editors write) uses the frame size in the chunk. Sizes such as 1024 or 4096 are resampled to 2048.
 - A file of 16 to 4096 samples whose length is not a multiple of 2048 is a **single cycle** and is stretched to one frame.
 - Anything else (a long recording, 8 bit, compressed WAV, FLAC, MP3) is not a table and is refused with a reason.
 

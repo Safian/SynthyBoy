@@ -84,7 +84,7 @@ class DialCatalogTests(unittest.TestCase):
     def test_html_captions_the_sizes_outside_the_image(self):
         content = HTML.read_text(encoding="utf-8")
         for name in ("pan", "level"):
-            for kind, token, ident in (("Normál", "dial.diameter", "normal"), ("Kompakt", "dial.compact.diameter", "compact")):
+            for kind, token, ident in (("Normal", "dial.diameter", "normal"), ("Compact", "dial.compact.diameter", "compact")):
                 d = style.size(token)
                 self.assertIn(f"<figcaption>{kind} · {d} × {d} px</figcaption>", content)
                 self.assertIn(f"{name}-dial-{ident}.png?v=", content)

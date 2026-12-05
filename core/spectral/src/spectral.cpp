@@ -673,7 +673,7 @@ void SpectralVoice::noteOn (const Analysis* analysis, const SpectralParams& p, f
     startJoin_[0] = startJoin_[1] = startJoin_[2] = -1;
     phaseFrame_[0] = phaseFrame_[1] = 0;
     framesMadeForTest_ = shapesMadeForTest_ = 0;
-    // the start of docs/engine-spec/07 section 4a: frames 1 .. 3 of the priming (frame 0 is never made); the first hop is their sum divided by the squared windows of the frames that exist
+    // the start of frames 1 .. 3 of the priming (frame 0 is never made); the first hop is their sum divided by the squared windows of the frames that exist
     {
         const double fileFrames = static_cast<double> (analysis_->fileFrames());
         startFrame_ = head_ * fileFrames / kHop;

@@ -343,7 +343,7 @@ TEST (multisample_sfz_writer_round_trips_every_opcode_the_parser_reads)
     }
 }
 
-// REMAINDER item 4 (S12, 13-new-keys.md 4.43): trigger=release, xfin_* / xfout_*, fil_*
+// REMAINDER item 4 (S12): trigger=release, xfin_* / xfout_*, fil_*
 TEST (multisample_release_trigger_crossfade_and_filter_opcodes_are_read_written_and_applied)
 {
     const std::string text = "<region> sample=a.wav lokey=0 hikey=127 xfin_lokey=40 xfin_hikey=60 xfout_lokey=80 xfout_hikey=100 xfin_lovel=10 xfin_hivel=50 fil_type=lpf_2p cutoff=1500 resonance=6 "

@@ -39,7 +39,7 @@ struct Lcg
     float next() { s = s * 1664525u + 1013904223u; return static_cast<float> ((s >> 8) & 0xffffu) / 32768.0f - 1.0f; }
 };
 
-/** A tone of `partials` harmonics (amplitude 1/h) with an exponential decay: the sample every sample oscillator gets. */
+/** A tone of `partials` harmonics (amplitude 1/h) with an exponential decay that restarts every 0.3 s (so that the spectral oscillator finds transients): the sample every sample oscillator gets. */
 std::vector<float> toneSample (double f0, double seconds, int partials, double decayPerSecond)
 {
     std::vector<float> v (static_cast<size_t> (seconds * 48000.0), 0.0f);
@@ -49,7 +49,7 @@ std::vector<float> toneSample (double f0, double seconds, int partials, double d
         double s = 0.0;
         for (int h = 1; h <= partials; ++h)
             s += std::sin (2.0 * kPi * f0 * h * t) / h;
-        v[i] = static_cast<float> (0.35 * s * std::exp (-decayPerSecond * t));
+        v[i] = static_cast<float> (0.35 * s * std::exp (-decayPerSecond * (decayPerSecond > 0.0 ? std::fmod (t, 0.3) : t)));
     }
     return v;
 }

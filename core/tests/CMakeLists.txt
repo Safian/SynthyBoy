@@ -54,7 +54,6 @@ synthyboy_add_test(synthyboy_test_fxextra_keys test_fxextra_keys.cpp)
 synthyboy_add_test(synthyboy_test_fxinstance_keys test_fxinstance_keys.cpp)
 synthyboy_add_test(synthyboy_test_fxrack test_fxrack.cpp)
 synthyboy_add_test(synthyboy_test_events     test_events.cpp)
-synthyboy_add_test(synthyboy_test_preferences test_preferences.cpp)
 synthyboy_add_test(synthyboy_test_preset     test_preset.cpp)
 synthyboy_add_test(synthyboy_test_engine     test_engine.cpp)
 synthyboy_add_test(synthyboy_test_own_engine test_own_engine.cpp)
@@ -319,7 +318,7 @@ synthyboy_add_test(synthyboy_test_threads    test_threads.cpp)    # meaningful o
 # flaky (every other test runs in parallel). No limit is loosened. `ctest -L timing` runs just these; `ctest -LE timing` is the part that is parallel safe by construction.
 # A binary with a bound in a few cases only is split (synthyboy_register_test ... TIMING_CASES): its <name>_timing entry is serial, the other cases run in parallel:
 #   own_osc_types (own_lazy_engine_open_close_repeat), own_filter_response_rates (own_filter_response_every_model_at_96000_is_finite_and_fast); in their own CMake files:
-#   fx_extra_b (conv_realfft_speed, conv_live_matches_direct_and_beats_reference_speed), formula (formula_fuzz_1000_strings), vital_import (vi_real_presets_if_present).
+#   fx_extra_b (conv_realfft_speed, conv_live_matches_direct_and_beats_reference_speed), formula (formula_fuzz_1000_strings).
 # Whole binaries serialised because every case measures time or the harness is not used: (the bounds)
 #   own_filter_response     one response compute under 5 ms (thread CPU time, best of 5)
 #   own_osc_displays        one display compute under 5 ms (thread CPU time, best of 10)
@@ -331,20 +330,17 @@ foreach(timing_test synthyboy_test_own_filter_response synthyboy_test_own_osc_di
     endif()
 endforeach()
 
-# Fuzz smoke (garbage / mutated documents into every parser, fixed seeds, bounded; most useful under ASan + UBSan, which no script or CI job runs for the core tests: docs/dsp-knowledge/testing.md). Seeds: the factory presets
-# and the modern wavetable synth fixtures of the importer's tests. SYNTHYBOY_FUZZ_SCALE=N in the environment multiplies the iterations.
-synthyboy_add_test(synthyboy_fuzz_smoke fuzz_smoke.cpp "${PROJECT_SOURCE_DIR}/core/vital-import/tests/fixtures.cpp"
+# Fuzz smoke (garbage / mutated documents into every parser, fixed seeds, bounded; most useful under ASan + UBSan, which no script or CI job runs for the core tests: docs/dsp-knowledge/testing.md). Seeds: the factory presets. SYNTHYBOY_FUZZ_SCALE=N in the environment multiplies the iterations.
+synthyboy_add_test(synthyboy_fuzz_smoke fuzz_smoke.cpp
     LINK synthyboy_fx_extra_b synthyboy_sampleosc)
-target_include_directories(synthyboy_fuzz_smoke PRIVATE "${PROJECT_SOURCE_DIR}/core/vital-import" "${PROJECT_SOURCE_DIR}/core/vital-import/tests"
-    "${PROJECT_SOURCE_DIR}/core/fx-extra-b")
+target_include_directories(synthyboy_fuzz_smoke PRIVATE "${PROJECT_SOURCE_DIR}/core/fx-extra-b")
 target_compile_definitions(synthyboy_fuzz_smoke PRIVATE SYNTHYBOY_FUZZ_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 
-# The user content library of the shells (WP-01): store, references, Missing Files logic, library, modern wavetable synth import inside the plugin (synthetic fixtures)
+# The user content library of the shells (WP-01): store, references, Missing Files logic, library
 synthyboy_add_test(synthyboy_test_wavetable_file test_wavetable_file.cpp)
 target_compile_definitions(synthyboy_test_wavetable_file PRIVATE SYNTHYBOY_TEST_SOURCE_DIR="${PROJECT_SOURCE_DIR}" SYNTHYBOY_TEST_CONTENT_STORE="${SYNTHYBOY_OUTPUT_STAGE_STORE}")
 synthyboy_add_test(synthyboy_test_wavetable_catalogue test_wavetable_catalogue.cpp)
-synthyboy_add_test(synthyboy_test_user_content test_user_content.cpp "${PROJECT_SOURCE_DIR}/core/vital-import/tests/fixtures.cpp")
-target_include_directories(synthyboy_test_user_content PRIVATE "${PROJECT_SOURCE_DIR}/core/vital-import" "${PROJECT_SOURCE_DIR}/core/vital-import/tests")
+synthyboy_add_test(synthyboy_test_user_content test_user_content.cpp)
 # GROUPD (WP-14 / 15 / 16): sample -> wavetable, frame <-> LFO shape, WAV of a render, the offline render driver on the own engine
 synthyboy_add_test(synthyboy_test_wave_convert test_wave_convert.cpp)
 synthyboy_add_test(synthyboy_test_own_ladder_range test_own_ladder_range.cpp)

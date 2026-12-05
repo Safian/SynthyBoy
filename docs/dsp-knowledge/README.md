@@ -4,7 +4,7 @@ What is known for sure about the DSP, real-time code, memory use and the MPC dis
 
 ## How the pages are written
 
-1. **Clean room.** Nothing here comes from the code of other synthesizers or any other product: no code excerpts from third-party synths. Published papers, books, datasheets and standards are used, cited.
+1. **Sources.** Nothing here comes from the code of other synthesizers or any other product: no code excerpts from third-party synths. Published papers, books, datasheets and standards are used, cited.
 2. **Every claim has its evidence**, one of:
    - `measured:` a measurement of ours: where the raw data lives (device files under
      `.hw-local/mpc-perf/` are local to the machine that measured; the numbers are copied here), the
@@ -30,7 +30,7 @@ What is known for sure about the DSP, real-time code, memory use and the MPC dis
 | [mpc-display.md](mpc-display.md) | The MPC host's display pipeline (DRM planes, commits), page-loading latency, metadata debounce, and our overlay |
 | [native-text-entry.md](native-text-entry.md) | Native text keyboard design, factory text keyboard, XL numeric input and verified host string-setter gate |
 | [skin-host-behaviour.md](skin-host-behaviour.md) | How the host treats our skin: list selection and closing, a skin change that froze the host, tab backgrounds, importFiles (measured on the Key 61) |
-| [mpc-expert-runtime.md](mpc-expert-runtime.md) | Expert startup, background source refresh and source-cited lexical retrieval index |
+| mpc-expert-runtime.md | Expert startup, background source refresh and source-cited lexical retrieval index |
 | [mpc-host-scripting.md](mpc-host-scripting.md) | The host's embedded Lua API (Q-Link Touch / Rotate / SetPosition), device scripts, control surface; fact sheet, not a release path |
 | [spectral-start.md](spectral-start.md) | Note-on spikes of the Spectral oscillator and the start ledger |
 | [spectral-frames.md](spectral-frames.md) | The regular frames of a Spectral voice: what a frame touches, the prefetch one call ahead |

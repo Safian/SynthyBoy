@@ -1385,7 +1385,7 @@ Voice* OwnEngine::freeVoice() noexcept
     return nullptr;
 }
 
-/** The voice to give up: released voices first (the quietest, then the oldest), then the sustained ones, then by the priority of the parameter (document 01, 3.1 - 3.3). */
+/** The voice to give up: released voices first (the quietest, then the oldest), then the sustained ones, then by the priority of the parameter. */
 Voice* OwnEngine::pickVictim (bool includeKilling) noexcept
 {
     const MasterIdx& mi = paramIndex().master;
@@ -1711,7 +1711,7 @@ void OwnEngine::noteOn (const Event& e) noexcept
         return; // the tuning does not map this key
     const int sameNote = static_cast<int> (base[static_cast<size_t> (mi.sameNote)] + 0.5f);
     {
-        // a note on while no key and no pedal is down starts a new group: the mono LFOs restart (document 03, 3.7)
+        // a note on while no key and no pedal is down starts a new group: the mono LFOs restart
         bool anyDown = numPressed > 0;
         for (int c = 0; c < numChannels && !anyDown; ++c)
             anyDown = sustainDown[c];
@@ -1777,7 +1777,7 @@ void OwnEngine::noteOff (const Event& e) noexcept
             sustainPendingMask |= (uint64_t (1) << i);
             continue;
         }
-        // all voices were busy and a pressed note has none: the releasing voice plays it (mono behaviour with polyphony 1, document 01, 3.4)
+        // all voices were busy and a pressed note has none: the releasing voice plays it
         if (!recalled && numPressed >= polyphonyLimit())
         {
             const MasterIdx& mi = paramIndex().master;
@@ -1841,7 +1841,7 @@ void OwnEngine::setSustain (int channel, bool down) noexcept
     }
 }
 
-/** The MPE axes (13-new-keys.md 4.28): axis 0 = X (pan), 1 = Y (slide), 2 = Z (pressure); value 0 .. 1. */
+/** The MPE axes: axis 0 = X (pan), 1 = Y (slide), 2 = Z (pressure); value 0 .. 1. */
 void OwnEngine::applyAxes (int channel, int axis, float value) noexcept
 {
     const MasterIdx& mi = paramIndex().master;
@@ -2053,7 +2053,7 @@ void OwnEngine::controlTick() noexcept
     }
     gnumTouched = 0;
     float gsrc[kNumSourceIds] = {};
-    const Voice* newest = nullptr; // a voice source on a global destination reads the most recently started active voice (document 04, 3.1)
+    const Voice* newest = nullptr; // a voice source on a global destination reads the most recently started active voice
     forEachActive ([&] (int i)
     {
         const Voice* v = voices[static_cast<size_t> (i)].get();
@@ -2090,7 +2090,7 @@ void OwnEngine::controlTick() noexcept
     {
         EvalContext ctx;
         // A voice source on a global destination reads the most recently started active voice (a released voice that still sounds counts); with no active voice the voice
-        // sources keep the values of the last voice (document 04, 3.1: the connection keeps its last value until the next note), while the sources that have a value without a
+        // sources keep the values of the last voice (the connection keeps its last value until the next note), while the sources that have a value without a
         // voice (macros, wheels, aftertouch, velocity, note, active voices, fixed, the random LFOs and the free running LFOs a global slot reads) are the current ones.
         float held[kNumSourceIds];
         if (newest != nullptr)
@@ -2437,7 +2437,7 @@ void OwnEngine::process (const Event* events, int numEvents, float* left, float*
                 else
                     smoothedGain.setTarget (db > -60.0f ? dbToGain (db) : 0.0f);
                 {
-                    // master.stereo_routing (document 01, 8): 100 % leaves the channels alone, 0 % sums them to mono at -3 dB
+                    // master.stereo_routing: 100 % leaves the channels alone, 0 % sums them to mono at -3 dB
                     const size_t ri = static_cast<size_t> (mi.stereoRouting);
                     float r = base[ri] * 0.01f;
                     if (gdelta[ri] != 0.0f)
@@ -2499,7 +2499,7 @@ void OwnEngine::process (const Event* events, int numEvents, float* left, float*
                 }
                 mixCached = gnumTouched == 0;
             }
-            // the latency of the racks and the delays that line the paths up (document 06, 11): it changes only with the mixer settings, a chain that was configured in this period, or a latency
+            // the latency of the racks and the delays that line the paths up: it changes only with the mixer settings, a chain that was configured in this period, or a latency
             // that the modules of a settled chain report differently (FxChain::configuredNow compares the reported latencies of the rack)
             if (!(mixSame && latCached && !fx[0].configuredNow() && !fx[1].configuredNow() && !fx[2].configuredNow()))
             {

@@ -32,7 +32,7 @@ constexpr int kMaxCurvePoints = 64;
 constexpr int kStartSteps = 4;
 constexpr int kStartStep = kHop / kStartSteps;   // 128 samples: one block of the engine
 
-/** The spectral warp modes (the entries 76 .. 98 of the warp lists, 13-new-keys.md 4.38). Index 0 is the entry kFirstSpectralWarp (76) of the lists. */
+/** The spectral warp modes (the entries 76 .. 98 of the warp lists). Index 0 is the entry kFirstSpectralWarp (76) of the lists. */
 enum class Warp : int
 {
     comb, addHarmonics, addSubharmonics, detune, shepardNarrow, shepardFilter, peakOctaveDown, peakOctaveUp, peakHarmonicDown, peakHarmonicUp, gate,

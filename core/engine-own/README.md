@@ -1,15 +1,13 @@
 # engine-own
 
-The engine written for this project (original code, no earlier engine-derived content, clean-room process of `docs/ARCHITECTURE.md` 2.2): a wavetable-synth class
-subtractive wavetable synth behind `synthyboy::IEngine`. It is always built and is the only engine. Its sources are the public
-documents (`docs/engine-spec/*.md`, the manuals), DSP literature and black-box measurements through `IEngine`.
+The engine written for this project (original code): a subtractive wavetable synth behind `synthyboy::IEngine`. It is always built and is the only engine. It is original code, written from DSP literature and black-box measurements through `IEngine`.
 
 ## Layout
 
 | Directory | Contents |
 |-----------|----------|
 | `dsp/` | helpers shared by all modules (control period, power curve, pan law, RNG, smoother) |
-| `osc/` | band-limited built-in wavetables (additive spectra, inverse FFT, 18 mip levels (1024 .. 256 harmonics in octaves, 181 .. 1 in half octaves) stored at >= 8x their band with a 256 sample floor: 55.6 KB time + 8.2 KB spectrum = 63.8 KB per frame; 32.65 MB (31.14 MiB) for the eight 64 frame tables and 33.10 MB (31.57 MiB) for all 15 built-in tables, shared once per process, `own_wavetable_bank_memory`), the unison wavetable oscillator, the warp modes (4x oversampled with a decimator when a warp is active), the spectral morph (`morph.*`: an inverse FFT of the morphed spectrum every 256 samples, cross-faded), the content set (`content_set.*`: user tables, samples with their analysis, multisample instruments, drawn curves, decoded off the audio thread and handed over without a lock), and the sample / granular / spectral / multisample oscillator types of the voice (`lib_osc.*`, the glue of `docs/engine-spec/07-sample-granular-spectral.md` around core/sample-osc, granular, spectral, multisample) |
+| `osc/` | band-limited built-in wavetables (additive spectra, inverse FFT, 18 mip levels (1024 .. 256 harmonics in octaves, 181 .. 1 in half octaves) stored at >= 8x their band with a 256 sample floor: 55.6 KB time + 8.2 KB spectrum = 63.8 KB per frame; 32.65 MB (31.14 MiB) for the eight 64 frame tables and 33.10 MB (31.57 MiB) for all 15 built-in tables, shared once per process, `own_wavetable_bank_memory`), the unison wavetable oscillator, the warp modes (4x oversampled with a decimator when a warp is active), the spectral morph (`morph.*`: an inverse FFT of the morphed spectrum every 256 samples, cross-faded), the content set (`content_set.*`: user tables, samples with their analysis, multisample instruments, drawn curves, decoded off the audio thread and handed over without a lock), and the sample / granular / spectral / multisample oscillator types of the voice (`lib_osc.*`, the glue around core/sample-osc, granular, spectral, multisample) |
 | `env_lfo/` | DAHDSR envelope (output squared as the amplitude, power curves), the LFO shape table, the random LFOs |
 | `matrix/` | the 64 slot modulation matrix: slot law, aux source, destination control domains (`DestLaw`: lin / sqrt / fourth root / log2 / note / volume) |
 | `voice/` | the voice (4 oscillators, noise, 2 filters on `core/filters-extra`, 6 envelopes, 10 LFOs, 4 random LFOs, sources, voice control, the mixer outputs Main / Bus 1 / Bus 2 / Direct), the classic filter models, the tuning (`note_tuning.h`: A4, scales, user file, MTS-ESP seam, key scale), the content the voice reads (`own_content.h`: custom LFO shapes with point modulation, per slot curves), the table positions of the keys |
@@ -29,7 +27,7 @@ built in `prepare()`).
 Tuning (A4, Pythagorean / Just / user .scl + .kbm, MTS-ESP seam, key scale), MPE (member channel bend, axes to macros / mod wheel), Kill mode with the 50 ms fade, note recall,
 poly legato, voice control, LFO sync types 2 .. 5, swing, stereo offset, HOST lock, mono LFOs, custom LFO shapes with point modulation, rise / fall / delay of a slot, the amount of a
 slot as a destination, the stereo source, the cycle check, the mixer graph (sends, filter blend, buses, Direct, bypasses), filter pan / clean mode / level, the Diode ladder with the
-high pass in front, the delay with the tape glide, the chorus and flanger of document 06, the phaser of document 06 section 8, a wavetable synth unison law.
+high pass in front, the delay with the tape glide, the chorus and flanger, the phaser, a wavetable synth unison law.
 Tests: `core/tests/test_own_voice.cpp` (vectors M1 .., L1 .., D1 / D2, F1 .. F7, P1 and an off / on probe for every capability bit this branch reports).
 
 ## What is not there yet (generated)
@@ -44,19 +42,19 @@ set only when it is neither current nor announced. A voice whose set changed sto
 type change. Memory of the library voices (granular clouds, spectral voices, multisample layers) is allocated in `prepare ()` for all 32 voices (about 25 MB); the analysis of a sample
 (`spectral::Analysis`, up to 12 KB per frame and channel, 16 s at most) is built when the content is set.
 
-## Known differences to the earlier engine
+## Wavetables and warps
 
 Wavetable names with several frames (Saw to Square, Sine to Saw, Harmonic Series, Odd Harmonics, Formant Sweep, FM Sweep, PWM Sweep, Bell Partials) are defined
-here, not matched frame by frame. The warps are original definitions; they alias less than the earlier engine (measured, see the report of the work).
+here, not matched frame by frame. The warps are original definitions.
 The filters-extra types can run away at resonance and drive 100 %: `voice/filter_unit.h` guards the output.
 
-## The effects (branch engine-own-d)
+## The effects
 
 Every effect is an `FxModule` (`fx/fx_module.h`, `fx_modules.cpp`): instance 0 of the chain and the 16 slots of the instance pool (`fxiNN`, `FxPool` in `fx_chain.*`) run the same
 code. The reverb has its six algorithms (`fx_reverb.h`), the EQ both laws (`fx_eq.h`), the compressor the Compress / Limit / a wavetable synth modes (`fx_compressor.h`), Convolve builds its
 convolver on a helper thread from the impulse of the content store. `fx_latency.h` holds the compensation delays between the paths of the mixer (Bode, the limiter). The SVF styles
-2 .. 5 of the four SVF models are in `voice/classic_filters.h`, the envelope delay in chunks in `env_lfo/envelope.h`. The vectors of documents 03, 05 and 06 are tests in
-`core/tests/test_own_fx.cpp`; assumptions A714 .. A725, open points in `docs/engine-spec/QUESTIONS.md` (rows 9 .. 13).
+2 .. 5 of the four SVF models are in `voice/classic_filters.h`, the envelope delay in chunks in `env_lfo/envelope.h`. The vectors are tests in
+`core/tests/test_own_fx.cpp`.
 
 ## Filter response (for the filter display)
 

@@ -428,7 +428,7 @@ TEST (extra_filters_model_style_table_reaches_every_type_exactly_once)
 {
     std::vector<int> hits (static_cast<size_t> (kFilterTypeCount), 0);
     int total = 0;
-    for (int model = kFirstSerumModel; model <= kLastSerumModel; ++model)
+    for (int model = kFirstExtraModel; model <= kLastExtraModel; ++model)
     {
         const int styles = extraModelStyleCount (model);
         CHECK (styles >= 1 && styles <= 12);
@@ -451,9 +451,9 @@ TEST (extra_filters_model_style_table_reaches_every_type_exactly_once)
     CHECK_EQ (extraModelStyleCount (27), 0);
     // the query of the UI: the styles a model really has (classic models 0 .. 7, then the classic wavetable synth table)
     const int kExpected[8] = { 6, 6, 6, 6, 2, 3, 6, 2 };
-    for (int model = 0; model < kFirstSerumModel; ++model)
+    for (int model = 0; model < kFirstExtraModel; ++model)
         CHECK_EQ (filterModelStyleCount (model), kExpected[model]);
-    for (int model = kFirstSerumModel; model <= kLastSerumModel; ++model)
+    for (int model = kFirstExtraModel; model <= kLastExtraModel; ++model)
         CHECK_EQ (filterModelStyleCount (model), extraModelStyleCount (model));
     CHECK_EQ (filterModelStyleCount (-1), 0);
     CHECK_EQ (filterModelStyleCount (27), 0);
@@ -470,7 +470,7 @@ TEST (extra_filters_model_style_table_reaches_every_type_exactly_once)
     CHECK (std::string (filterModelStyleName (-1, 0)).empty());
     CHECK (std::string (filterModelStyleName (27, 0)).empty());
 
-    for (int model = 0; model <= kLastSerumModel; ++model)
+    for (int model = 0; model <= kLastExtraModel; ++model)
     {
         const int cnt = filterModelStyleCount (model);
         CHECK (cnt > 0);
@@ -482,7 +482,7 @@ TEST (extra_filters_model_style_table_reaches_every_type_exactly_once)
             const char* name = filterModelStyleName (model, s);
             CHECK (name != nullptr && name[0] != '\0');
             CHECK_EQ (std::string (name), std::string (names[s]));
-            if (model >= kFirstSerumModel)
+            if (model >= kFirstExtraModel)
             {
                 const char* expected = getFilterTypeName (extraFilterTypeOf (model, s));
                 CHECK_EQ (std::string (name), std::string (expected));
@@ -1129,7 +1129,7 @@ TEST (extra_ladder_cutoff_t5_96khz)
 
 // =============================================================================
 // Diode ladder probe (task Z1): records what the
-// serum DiodeLadder (AcidLadder) does BEFORE its change. Prints only; no
+// classic DiodeLadder (AcidLadder) does BEFORE its change. Prints only; no
 // numeric assertion, so it passes on both sides of the change.
 // =============================================================================
 

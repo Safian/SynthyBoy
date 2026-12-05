@@ -1,4 +1,4 @@
-// SynthyBoy - own engine: the equalizer with the two laws of document 06 section 5 (modern wavetable synth: state variable shelves; classic wavetable synth: the RBJ cookbook). Original code.
+// SynthyBoy - own engine: the equalizer with the two laws (modern wavetable synth: state variable shelves; classic wavetable synth: the RBJ cookbook). Original code.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
@@ -153,7 +153,7 @@ public:
 
 private:
     enum Kind { kLowShelf, kHighShelf, kBell, kNotch, kHighpass, kLowpass };
-    /** One section of the Digital state variable filter of document 05 section 2, in its simple form (no limiter, no drive compensation), with the output weights. */
+    /** One section of the Digital state variable filter, in its simple form (no limiter, no drive compensation), with the output weights. */
     struct Sv
     {
         float g = 0.1f, R = 1.0f, invDen = 1.0f / (1.0f + 0.1f + 0.01f), wl = 1.0f, wb = 0.0f, wh = 0.0f, ic1 = 0.0f, ic2 = 0.0f;
@@ -210,7 +210,7 @@ private:
             wl = lerp (A, 1.0f, std::clamp (blend + 1.0f, 0.0f, 1.0f));
             wh = lerp (1.0f, A, std::clamp (blend, 0.0f, 1.0f));
             wb = R * sqA * lerp (1.0f, sqA, 1.0f - blend * blend);
-            // (document 06 5 / 05 2.1 state a corner shift of 3 b log2 A semitones; the measured vectors E3 and E4 match the response WITHOUT it, see QUESTIONS.md)
+            // (a corner shift of 3 b log2 A semitones is NOT applied: the measured vectors E3 and E4 match the response without it)
         }
         const float nyq = static_cast<float> (sampleRate);
         const float g = std::tan (kPif * std::min (hz / nyq, 0.499f));

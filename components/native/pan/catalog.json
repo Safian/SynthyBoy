@@ -22,7 +22,7 @@
       },
       {
         "id": "compact",
-        "label": "Kompakt",
+        "label": "Compact",
         "diameter": "dial.compact.diameter",
         "file": "pan-dial-compact.png",
         "alt": "Pan, compact size: minimum, centre, maximum"

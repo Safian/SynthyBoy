@@ -15,20 +15,14 @@ The packages below are written for SynthyBoy under AGPL-3.0-or-later and contain
 | `core/tuning/` | `.scl`, `.kbm` and `.tun` parsers, the 128-key tuning table and an interface for an external tuning source |
 | `core/formula/` | formula compiler and frame renderer, with a grammar written for this project |
 | `core/shapes/` | custom LFO shapes, velocity and note curves |
-| `core/wavetable-edit/`, `core/wavetable-render/` | wavetable data model, tools and renderer (independent implementation of the component types of the `.vitaltable` format) |
-| `core/vital-import/` | importer for `.vital`, `.vitaltable` and `.vitallfo` files, with its own JSON reader |
-| `core/serum-import/` | importer for Serum 2 preset files, with its own container and audio decoders (see below) |
+| `core/wavetable-edit/` | wavetable data model and tools |
 | `core/sample-osc/` | sample oscillator and WAV reader |
 | `core/filters-extra/`, `core/fx-extra-a/`, `core/fx-extra-b/` | additional filters and effects, including an own FFT and partitioned convolution |
 | `core/src/sha256.cpp` | SHA-256 (RFC 6234) |
 
-## Import formats
+## File formats read without a library
 
-The `.vital` importer contains a table of the setting names used in that preset format (730 rows). The names are facts of the file format, that is, interoperability data, and the table is part of the binary under AGPL-3.0-or-later. No preset, wavetable or LFO file from any other product is bundled with SynthyBoy.
-
-### File formats read without a library
-
-The importers read Zstandard (RFC 8878), zlib / DEFLATE (RFC 1950, 1951), CBOR (RFC 8949), UBJSON, FLAC (RFC 9639) and RIFF/WAVE with decoders written from those specifications. No zstd, zlib or FLAC library is linked and no third-party source is included. The reference `zstd` command line tool is used only by the tests to cross-check the decoder and is not distributed. Third-party preset files used for testing are never committed.
+The wavetable and sample readers decode FLAC (RFC 9639) and RIFF/WAVE with decoders written from those specifications. No FLAC library is linked and no third-party source is included. No preset, wavetable or sample file from any other product is bundled with SynthyBoy.
 
 ## MTS-ESP
 
