@@ -144,6 +144,11 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van). Eg
 
 ## Kód, dokumentáció, döntések (eszköz nélkül)
 
+- [ ] T-324 A négy mixer_strip_*_bg.png (skin/, panel.skin_picture_frames) kézzel tartott kép, nincs rajzoló receptje: kész, ha a mixer komponens rajzolja a sávhátteret a fader skálájával együtt.
+- [ ] T-323 Az FX panel alfül-képei 112 px szélesek 80 px-es helyen (components/native/fx_panel/fx_panel.py, az előnézetben átfedés): kész, ha a kép a hely valós méretében készül.
+- [ ] T-322 A docs/ui-components/screens/osc.md kézzel írt Parameter-számai elavultak: kész, ha a számok helyén a handle-nevek állnak (host_params).
+- [ ] T-321 Az FxLayout choiceX / choiceY / choiceW / choiceH / choicePitch mezőit (shell-mpc/native_fx_cells.h) semmi nem olvassa: kész, ha törölve vannak.
+- [ ] T-320 A Play lista 5-ös kódjának (PlayLfoDivision, shell-mpc/native_choice_list.h) nincs megnyitó gombja a skinben (skin/defs_play.json): kész, ha a sor kap megnyitót, vagy a kód törölve van.
 - [ ] T-240 Építsd újra a teszteket és ellenőrzéseket a mai elvárt viselkedés köré. Hátravan a 3b fázis: a 16 referenciamásolat-teszt és a 12 célzatlan teszt egyenként, és minden megtartott határ megnevezi a forrását (m-NNN, commit, specifikáció); a T-272 (egy teljes natív futás és `accept.sh` az owner jelére). Kész, ha minden elvárt viselkedésre van egy célzott teszt, egy teszt sincs megjelölve, és a pusholás előtti teljes futás a push lépés része.
 - [ ] T-092 A nyilvános repón a `main` ágvédelem beállítása hátravan (az `export-public-repo.py --check` 0 találattal lefut).
 - [ ] T-093 Kiadás utáni feladatok az owner jelére: katalóguslista a kiadási képpel és címkével, Open MPC PR, közösségi poszt (ellenőrzőlista C3–C8).
