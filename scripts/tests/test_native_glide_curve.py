@@ -70,7 +70,7 @@ class GlideCurveTests(unittest.TestCase):
         # nothing interactive lies under the Image: the curve cell holds no control of the page
         x, y, w, h = (int(v) for v in entry["bounds"]["bounds"].split())
         for part in parts:
-            if part is entry or part["componentData"]["type"] in ("Image", "masterGlideFrame") or part["componentData"]["name"] in ("Master Header",):
+            if part is entry or part["componentData"]["type"] in ("Image", "masterGlideFrame") or part["componentData"]["name"] in ("Master Header", "List Panel"):  # the list panel is gated off while no list is open
                 continue
             px, py, pw, ph = (int(v) for v in part["bounds"]["bounds"].split())
             if part["bounds"]["boundsType"] != "Absolute" or (pw, ph) == (0, 0):
