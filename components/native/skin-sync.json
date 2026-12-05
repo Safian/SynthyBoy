@@ -113,6 +113,46 @@
       "target": "skin/defs_filter.json"
     },
     {
+      "name": "name_value_voice",
+      "module": "components.native.name_value.name_value",
+      "builders": [
+        "build_skin_definitions_voice"
+      ],
+      "target": "skin/defs_voice.json"
+    },
+    {
+      "name": "name_value_tuning",
+      "module": "components.native.name_value.name_value",
+      "builders": [
+        "build_skin_definitions_tuning"
+      ],
+      "target": "skin/defs_tuning.json"
+    },
+    {
+      "name": "name_value_osc",
+      "module": "components.native.name_value.name_value",
+      "builders": [
+        "build_skin_definitions_osc"
+      ],
+      "target": "skin/defs_osc.json"
+    },
+    {
+      "name": "name_value_mod",
+      "module": "components.native.name_value.name_value",
+      "builders": [
+        "build_skin_definitions_mod"
+      ],
+      "target": "skin/defs_mod.json"
+    },
+    {
+      "name": "name_value_master",
+      "module": "components.native.name_value.name_value",
+      "builders": [
+        "build_skin_definitions_master"
+      ],
+      "target": "skin/defs_master.json"
+    },
+    {
       "name": "selector_play",
       "module": "components.native.selector.selector",
       "builders": [

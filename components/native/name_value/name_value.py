@@ -379,22 +379,56 @@ def caption_above_definition(width, skins_dir=None, *, popup=POPUP_NUMBER_MENU, 
     if skins_dir:
         Path(skins_dir).mkdir(parents=True, exist_ok=True)
         render_name_value_box_face(width, box_h, radius=r).save(Path(skins_dir) / filename)
+    return number_cell_definition(filename, rect, rect, host_font_height(em["field_value"]), (2, 0, width - 2, caption_h), host_font_height(em["field_caption"]),
+                                  "text.label", "left verticallyCentred", "Name", handle=handle, caption_handle=caption_handle, popup=popup)
+
+
+def number_cell_definition(image, face, value, value_height, name, name_height, name_colour, name_justification, name_type, *,
+                           handle="Data", caption_handle="Caption", popup=POPUP_NUMBER_MENU):
+    """The number cell of the skin: focus ring on the `value` rect, the box picture `image` on the `face` rect, the `name` label (colour = a colour token) and the centred `value` label;
+    the whole cell opens the number menu `popup` (Mouse Down, Enter Pressed). Rects are (x, y, w, h) or "x y w h"; the cells of the skin are the rows of `name_value.skin_number_cells`."""
+    rect = lambda r: tuple(int(n) for n in r.split()) if isinstance(r, str) else tuple(r)
     transparent = _style_native_color("transparent")
     focus = {"version": 2, "componentData": {"version": 1, "name": "focus", "type": "Focus", "data": focus_ring_data()},
-             "handle remapping": {"version": 1, "map": []}, "bounds": dict(_bounds(rect), whenVisible="WhenFocussed")}
-    face = {"version": 2, "componentData": {"version": 1, "name": "Face", "type": "Image",
-                                            "data": {"version": 2, "imageType": "Regular", "colour": transparent, "image": filename}},
-            "handle remapping": {"version": 1, "map": []}, "bounds": _bounds(rect)}
-    name = _label_component("name", "Name", caption_handle, (2, 0, width - 2, caption_h), host_font_height(em["field_caption"]),
-                            _style_argb("text.label"), "left verticallyCentred")
-    value = _label_component("value", "Value", handle, rect, host_font_height(em["field_value"]),
-                             _style_argb("field.value"), "horizontallyCentred verticallyCentred")
+             "handle remapping": {"version": 1, "map": []}, "bounds": dict(_bounds(rect(value)), whenVisible="WhenFocussed")}
+    face_part = {"version": 2, "componentData": {"version": 1, "name": "Face", "type": "Image",
+                                                 "data": {"version": 2, "imageType": "Regular", "colour": transparent, "image": image}},
+                 "handle remapping": {"version": 1, "map": []}, "bounds": _bounds(rect(face))}
+    name_part = _label_component("name", name_type, caption_handle, rect(name), name_height, _style_argb(name_colour), name_justification)
+    value_part = _label_component("value", "Value", handle, rect(value), value_height, _style_argb("field.value"), "horizontallyCentred verticallyCentred")
     actions = [{"version": 1, "onAction": trigger, "handler": "Show Overlay", "handleName": handle, "additionalData": popup}
                for trigger in ("Mouse Down", "Enter Pressed")]
     return {"version": 2, "actions": actions,
             "backgroundData": {"version": 1, "focussed": {"version": 1, "colour": transparent, "image": ""},
                                "unfocussed": {"version": 1, "colour": transparent, "image": ""}},
-            "ignoreMousePresses": False, "disableCoarseDataWheel": False, "componentsData": [focus, face, name, value]}
+            "ignoreMousePresses": False, "disableCoarseDataWheel": False, "componentsData": [focus, face_part, name_part, value_part]}
+
+
+def number_cells(skins_dir, file):
+    """The number cells of `name_value.skin_number_cells` that live in skin/`file`: {definition key: definition} (the box pictures are the component's own)."""
+    return {key: number_cell_definition(row["image"], row["face"], row["value"], row["value_height"], row["name"], row["name_height"], row["name_colour"],
+                                        row["name_justification"], row["name_type"])
+            for key, row in _style_size("name_value.skin_number_cells").items() if row["file"] == file}
+
+
+def build_skin_definitions_master(skins_dir):
+    return number_cells(skins_dir, "defs_master.json")
+
+
+def build_skin_definitions_mod(skins_dir):
+    return number_cells(skins_dir, "defs_mod.json")
+
+
+def build_skin_definitions_osc(skins_dir):
+    return number_cells(skins_dir, "defs_osc.json")
+
+
+def build_skin_definitions_tuning(skins_dir):
+    return number_cells(skins_dir, "defs_tuning.json")
+
+
+def build_skin_definitions_voice(skins_dir):
+    return number_cells(skins_dir, "defs_voice.json")
 
 
 def caption_above_inactive_definition(width, skins_dir=None, *, handle="Data", caption_handle="Caption"):
