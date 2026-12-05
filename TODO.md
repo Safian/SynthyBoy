@@ -37,7 +37,6 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van). Eg
 - [ ] T-189 Megosztott .xpl csempe megnyitása és betöltése (XL); USB-egér hotspot, z-sorrend, kattintás és görgetés (XL, Key 61): egy forrás sem írja le, hogyan kezeli a host a megosztott .xpl-t külső pluginhoz és az USB-egeret a plugin-oldalon (Open MPC `docs/SDK-PORTING.md` 16. szakasz csak az .xpl plugin-útvonalát írja: a host eltérő útvonalnál "not for this plugin"-t mond). Kész, ha forrás vagy az owner szava eldönti.
 - [ ] T-190 XL padek (Full Level be és ki) és Key 61 MIDI 72..98 billentyű és pad: üss meg több erősséggel; kész, ha a mért velocityk a `measurements.csv`-ben vannak.
   - megjegyzés: 
-- [ ] T-078 A 104 nem fejléc definíció (macroCard, oscNativeTune, ...) `ignoreMousePresses: false` üres akcióval: a validátor HEADER_FORMS ellenőrzése csak a 14 fejlécformát fedi (`scripts/validate_synthyboy_skin.py`); az Open MPC `NOTES.md` ("Pop-up picker prototype") szerint a látható panel elviszi az alatta lévő vezérlő érintését, ami a szabály alapja. Kész, ha a HEADER_FORMS ellenőrzés a 104 definícióra általánosítva van, vagy a kivételek le vannak írva a `docs/dsp-knowledge/`-ban.
 - [ ] T-194 Készítsd el a kiadás hősképernyőképeit a Key 61-en és az XL-en, és válaszd ki őket; kész, ha a kiválasztott fájlok be vannak commitolva.
   - megjegyzés: 
 

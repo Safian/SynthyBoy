@@ -101,6 +101,30 @@ def _tab(name, entries):
 
 
 class TestSkinLabelOverlap(unittest.TestCase):
+    def test_actionless_touch_containers_distinguish_controls_from_wrappers(self):
+        def catches_touch(entries, **kwargs):
+            return dict(_definition(entries, **kwargs), ignoreMousePresses=False)
+
+        button = _entry("Select", "Button", "0 0 56 56", focus="Yes")
+        label = _entry("Caption", "Label", "0 60 56 16")
+        image = _entry("Panel fill", "Image", "0 0 56 76")
+        cell = _entry("Cell", "NativeCell", "0 0 56 76", focus="Children")
+        page = _page([], defs={
+            "NativeCell": catches_touch([button, label]),
+            "DecoratedCell": catches_touch([image, cell]),
+            "PassiveWrapper": _definition([cell, button]),
+            "ActionlessWrapper": catches_touch([cell, button]),
+            "RepeatedCell": catches_touch([button], repeats=2),
+            "EmptyPanel": catches_touch([image]),
+            "oscHeaderAbc": catches_touch([button]),
+            "voiceStepButtons": catches_touch([button, button]),
+        })
+        findings = validator.Findings()
+        validator.check_touch_containers(page["componentDefinitions"]["localComponentDefinitions"], findings, ["defs"])
+        self.assertEqual([path for path, _ in findings.errors],
+                         [f"$.defs[{i}].value.ignoreMousePresses" for i in (3, 4, 5, 6)])
+        self.assertIn("header form 'oscHeaderAbc'", findings.errors[-1][1])
+
     def test_detects_ungated_later_label_over_button(self):
         page = _page([
             _tab("Tab1", [

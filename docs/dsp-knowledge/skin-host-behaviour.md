@@ -127,6 +127,22 @@ Layout in use: `TUI.json` keeps `pageData.tabs`, `info`, `replacementStrings` an
 - NOT MEASURED: the Label gate without the focus chain changes. Both are in the working package `oschdr-titlegate-cb7bd5b1`, so whether the header focus chain of commit `d8869ad4` (`ignoreMousePresses: false` forms, cells `"No"`, instance `"Yes"`) would also work under a gated Label is unknown. The chain now in the skin is the one of the pre-header skin and of the Voice header.
 - XL: not checked yet.
 
+## Actionless skin containers and touch
+
+The SDK UI reference section 4.1 defines `ignoreMousePresses: true` as letting touches through the component. A wrapper that merely lays out child controls uses that setting. The skin validator checks actionless local definitions. A cell around one bound native Button, Knob, or Slider can own the interaction. The cell may include visual parts such as its focus outline, face, labels and panel fill. The separate paint-order check still catches a label or image that covers a usable control.
+
+The validator preserves a named set of established composite touch surfaces. Their classifications describe the skin structure, without a new hardware test.
+
+| Definitions | Why they are distinct from a layout wrapper |
+| --- | --- |
+| `voiceStepButtons`, `voiceStepValueButtons` | One step selection radio group in face and hit layers. |
+| `oscWaveViewButtons`, `oscWaveViewHit` | One 2D/STACK radio group in face and hit layers. |
+| `native keyboard overlay` | Modal keyboard with its own keys and close button. |
+| `compactNativeSmoothWithIndicator56`, `compactNativeSmoothReadout56` | Play SMOOTH switch shares its cell with the active TIME dial or its inactive readout. |
+| `macroCard` | Macro level and the card's TARGETS button. |
+| `oscPanelUnison`, `oscPanelPair_286`, `oscPanelPair_286_off2`, `oscPanelPair_324`, `oscPanelTriple_302` | Existing Oscillator panel cells with multiple dials or a dial and a list trigger. |
+| `oscPanelWarp_302`, `oscPanelWarp_302_one`, `oscWarpDials_two` | Existing warp type and amount surfaces, split between the host list trigger and the amount dials. |
+
 ## Handle remapping of nested components: Data must be mapped, modifiers go on `Parameter N` (Key 61)
 
 Measured with marker Images and three probe skins on the Key 61 (MPC 3.10.1.12); evidence and captures: `.hw-local/mpc-perf/key61-osc-header-touch-20261128/README.md`.
