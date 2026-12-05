@@ -425,8 +425,8 @@ int main()
         auto fastTap = [&] (int handle) { setInternalParameter (&effect, handle, 1.0f); setInternalParameter (&effect, handle, 0.0f); tick(); };
 
         check (hm::internalToHost (hm::kNativeUiBase + nu::kListClose) >= 0 && hm::internalToHost (hm::kNativeUiBase + nu::kListTitle) == hm::internalToHost (hm::kNativeUiBase + nu::kListClose) + 1
-               && hm::internalToHost (hm::kNativeUiBase + nu::kListClose) == hm::internalToHost (hm::kNativeUiBase + nu::kContentUndoRev) + 1,
-               "List Close and List Title are the two host parameters appended after the content undo revision");
+               && hm::internalToHost (hm::kNativeUiBase + nu::kListClose) == hm::internalToHost (hm::kNativeUiBase + nu::kOscWaveViewShown) + 1,
+               "List Close and List Title are the two host parameters appended after the Osc wave view handles");
         plugin->overlayView.nativeScreenShown (2);
         plugin->choiceSession->post (scaleSlot, 1.0e9);
         tick();
