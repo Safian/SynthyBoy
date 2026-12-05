@@ -299,7 +299,8 @@
       "name": "selector_cells_osc",
       "module": "components.native.selector.selector",
       "builders": [
-        "list_cells:defs_osc.json"
+        "list_cells:defs_osc.json",
+        "header_rows:defs_osc.json"
       ],
       "target": "skin/defs_osc.json"
     },

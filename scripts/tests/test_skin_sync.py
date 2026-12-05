@@ -333,7 +333,8 @@ class TestSkinSync(unittest.TestCase):
 # (definition name, size, title text, handle / alias names and binding ids, the skin file, a structural variant name or placement). Every look value (colours, text sizes, case, picture names,
 # label boxes) comes from the builder, read from the tokens; a look that differs by design is a NAMED VARIANT in a `*_variants` table. The allowed row keys are listed here once per table.
 ALLOWED_ROW_KEYS = {
-    "selector.skin_list_cells": {"file", "variant", "width", "x", "y", "caption_text", "focus", "button", "button_id", "button_count", "inactive", "off_face"},   # off_face: the disabled face picture is drawn for a hand-kept compound
+    "selector.skin_list_cells": {"file", "variant", "width", "x", "y", "caption_text", "focus", "button", "button_id", "button_count", "inactive"},   # button: "cell" (the hit button covers the cell) or "self" (no hit button)
+    "selector.skin_header_rows": {"file", "title_width", "title_kind", "route", "slots"},   # slots: which cell stands where, its handles and views
     "selector.skin_number_menu_cells": {"file", "width", "height", "caption_text", "inactive"},
     "name_value.skin_number_cells": {"file", "variant", "width", "height", "y", "box_width", "box_height", "inactive", "live_caption"},   # live_caption: the caption is a handle's value text
     "mod_row.skin_cells": {"file", "kind", "width"},
@@ -348,7 +349,7 @@ ALLOWED_ROW_KEYS = {
     "level.skin_position_panels": {"file", "size", "polarity", "knob", "value", "disabled"},
     "level.skin_stacked_dials": {"file", "size", "polarity"},
     "button.skin_action_cells": {"file", "variant", "text", "on_text", "size", "name", "handle", "focus", "show", "no_wheel", "button_id", "button_count",
-                                 "passive", "proportional", "disabled", "inactive", "off_face"},   # passive: an indicator; disabled: the row is the disabled twin of a hand-kept compound
+                                 "passive", "proportional", "disabled", "inactive"},   # passive: an indicator; disabled: the row is the disabled twin of a hand-kept compound
     "panel.skin_flat_shapes": {"file", "variant"},
     "panel.skin_picture_frames": {"file", "strip"},   # which mixer strip the frame belongs to
 }
@@ -358,7 +359,7 @@ PENDING_LOOK_KEYS = {
     "level.skin_stacked_dials": {"caption_height"},
 }
 # Tables that are not row tables of cells: one look record each (named variants, one-off geometry).
-LOOK_TABLES = {"name_value.skin_readout_list", "selector.skin_list_variants", "name_value.skin_number_variants", "selector.skin_number_menu", "level.skin_strips", "level.skin_cells"}
+LOOK_TABLES = {"name_value.skin_readout_list", "selector.skin_list_variants", "name_value.skin_number_variants", "selector.skin_number_menu", "selector.skin_header_row", "level.skin_strips", "level.skin_cells"}
 
 
 class TestSkinTableGuard(unittest.TestCase):

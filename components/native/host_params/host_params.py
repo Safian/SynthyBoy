@@ -146,6 +146,15 @@ def parameters(*names):
     return {name: f"Parameter {number}" for name, number in parameter_numbers(*names).items()}
 
 
+def resolve(*texts):
+    """The texts with every `{expression}` replaced by the `Parameter N` of that native UI offset (`"NonZero/{kOscBase + 2}"` -> `"NonZero/Parameter 356"`), one compile for
+    all of them: how a table row or a builder names a handle by its C++ symbol."""
+    import re
+    names = tuple(dict.fromkeys(name for text in texts for name in re.findall(r"\{([^{}]+)\}", text)))
+    numbers = parameters(*names) if names else {}
+    return [re.sub(r"\{([^{}]+)\}", lambda match: numbers[match.group(1)], text) for text in texts]
+
+
 def list_open(*names):
     """{expression: "ResetOnGestureEnd/Parameter N"} for the native UI offsets whose Data handle opens a list (shell-mpc/native_choice_list.h:
     `choicelist::slotParameter(slotOfHandle(Data host index))` (choice_list_slots.h)); a handle without an opener slot is an error."""

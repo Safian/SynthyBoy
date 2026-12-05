@@ -333,7 +333,7 @@ def action_cells(skins_dir, file):
         else:
             cells[key] = enabled
             write_pictures(skins_dir, pictures)
-        if row.get("disabled") or row.get("inactive") or row.get("off_face"):   # off_face: a hand-kept compound shows the disabled picture of this cell
+        if row.get("disabled") or row.get("inactive"):
             write_pictures(skins_dir, pictures, disabled=True)
         if row.get("inactive"):
             cells[row["inactive"]] = disabled_button_cell(enabled)
