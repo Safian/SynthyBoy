@@ -61,20 +61,38 @@ class TestListContainer(unittest.TestCase):
         self.assertNotIn("List Close", text)    # the panel's scrim handle is not bound
         self.assertNotIn("List Title", text)
 
-    def test_selector_buttons_cover_the_area_that_opens_the_popup(self):
-        sizes = json.loads((ROOT / "components/sizes.json").read_text(encoding="utf-8"))["sizes"]
+    def test_touch_openers_cover_the_area_that_shows_the_popup(self):
         skin = generate("popup")
+        page = json.loads((skin / "TUI.json").read_text(encoding="utf-8"))["pageData"]
+        tabs = {tab["tabName"]: tab["componentDefinition"] for tab in page["tabs"]}
         definitions = {}
-        for path in skin.glob("defs_*.json"):
+        for path in (skin / "TUI.json", *skin.glob("defs_*.json")):
             data = json.loads(path.read_text(encoding="utf-8"))
+            data = data.get("pageData", data)
             definitions.update((item["key"], item["value"]) for item in data["componentDefinitions"]["localComponentDefinitions"])
-        for name, row in sizes["selector.skin_list_cells"].items():
-            if row.get("button") == "self":
-                continue
-            with self.subTest(selector=name):
-                button, = (entry for entry in definitions[name]["componentsData"] if entry["componentData"]["type"] == "Button")
-                self.assertEqual(button["bounds"]["boundsType"], "Proportional")
-                self.assertEqual(button["bounds"]["bounds"], "0 0 1 1")
+        nodes = {**definitions, **tabs}
+        for name, node in nodes.items():
+            actions = [action for action in node.get("actions", []) if action["onAction"] == "Mouse Down"]
+            for popup in (action for action in actions if action["handler"] == "Show Overlay" and action["additionalData"] == "nativeListOverlay"):
+                if any(action["handler"] == "Toggle Switch" and action["handleName"] == popup["handleName"] for action in actions):
+                    continue
+                with self.subTest(opener=name):
+                    button = node["componentsData"][-1]
+                    self.assertEqual(button["componentData"]["type"], "Button")
+                    bounds = button["bounds"]
+                    self.assertFalse(bounds.get("additionalInvalidatingHandles"))
+                    if bounds["boundsType"] == "Proportional":
+                        self.assertEqual(bounds["bounds"], "0 0 1 1")
+                        continue
+                    self.assertEqual(bounds["boundsType"], "Absolute")
+                    x, y, width, height = bounds["bounds"].split()
+                    self.assertEqual((x, y), ("0", "0"))
+                    instances = [entry["bounds"] for parent in nodes.values() for entry in parent.get("componentsData", [])
+                                 if entry["componentData"]["type"] == name]
+                    self.assertTrue(instances)
+                    for instance in instances:
+                        self.assertEqual(instance["boundsType"], "Absolute")
+                        self.assertEqual(instance["bounds"].split()[2:], [width, height])
 
     def test_the_generated_skins_are_in_sync_for_their_container(self):
         for container in ("panel", "popup"):
