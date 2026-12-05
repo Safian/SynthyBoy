@@ -27,7 +27,7 @@ import zipfile
 REPO = Path(__file__).resolve().parents[1]
 DEFAULT_ROOT = Path('/Users/szabi/Documents/Projects/Safian/.hw-local/mpc-knowledge')
 EXCLUDED = {'private-do-not-publish', '.runtime', '.git', '.claude', '.agents', 'node_modules', 'thirdparty', 'third_party', 'vendor', 'userxpl', 'assets', 'vital', 'serum', 'synth-knowledge'}
-TOPICS = {'README.md', 'mpc-display.md', 'mpc-host-scripting.md', 'native-text-entry.md', 'platform-key61.md', 'sources.md', 'mpc-expert-runtime.md'}
+TOPICS = {'README.md', 'mpc-display.md', 'mpc-host-scripting.md', 'native-text-entry.md', 'platform-key61.md', 'sources.md', 'mpc-expert-runtime.md', 'skin-host-behaviour.md'}
 
 def atomic(path, data):
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -50,14 +50,25 @@ def lock(root):
             return
         yield True
 
+# Community plugin sources (scripts, wrapper C, skins, configs) are indexed as text with "line N" citations.
+CODE_SUFFIXES = {'.py', '.sh', '.c', '.h', '.cc', '.cpp', '.hpp', '.go', '.json', '.conf', '.yml', '.yaml', '.css', '.js', '.mjs', '.lua', '.vstxml', '.html'}
+CODE_MAX_BYTES = 200 * 1024
+CODE_ROOTS = ('docs-community/', 'sources/')
+CODE_SKIPPED = ('docs-community/open-mpc/catalog/plugins/', 'docs-community/open-mpc/catalog/listings/', '/ledger/', '/dsp/', '/msfa', '/src/engine')
+
+def is_code(path, base):
+    rel = path.relative_to(base).as_posix()
+    return (path.suffix.lower() in CODE_SUFFIXES and rel.startswith(CODE_ROOTS) and not any(s in '/' + rel for s in CODE_SKIPPED)
+            and path.stat().st_size <= (1024 * 1024 if path.name in {'TUI.json', 'Q-Links.json'} else CODE_MAX_BYTES))
+
 def allowed(path, base):
     rel = path.relative_to(base)
     parts = {p.lower() for p in rel.parts}
     return (not path.is_symlink() and not parts.intersection(EXCLUDED)
             and not any(p.startswith('.') for p in rel.parts)
             and not re.search(r'(secret|credential|token|password|\.env)', path.name, re.I)
-            and path.suffix.lower() in {'.md', '.txt'}
-            and path.stat().st_size <= 30 * 1024 * 1024)
+            and (path.suffix.lower() in {'.md', '.txt'} and path.stat().st_size <= 30 * 1024 * 1024
+                 or is_code(path, base)))
 
 def documents(root, project):
     for base in (root, project / 'docs/dsp-knowledge'):
@@ -85,6 +96,17 @@ def chunks(text):
         lines.append(line)
     if lines: yield emit()
 
+def code_chunks(text, rel):
+    lines, size, start = [], 0, 1
+    for number, line in enumerate(text.splitlines(), 1):
+        for piece in ([line[i:i+1800] for i in range(0, len(line), 1800)] or ['']):
+            if lines and size + len(piece) > 1800:
+                yield 'line ' + str(start), 'file: ' + rel + '\n' + '\n'.join(lines)
+                lines, size, start = [], 0, number
+            lines.append(piece)
+            size += len(piece) + 1
+    if lines: yield 'line ' + str(start), 'file: ' + rel + '\n' + '\n'.join(lines)
+
 def index(root, project):
     state = root / '.runtime'
     state.mkdir(parents=True, exist_ok=True)
@@ -106,7 +128,7 @@ def index(root, project):
             prior = db.execute('SELECT sha FROM documents WHERE path=?', (path,)).fetchone()
             if prior and prior[0] == sha: continue
             db.execute('DELETE FROM chunks WHERE path=?', (path,))
-            db.executemany('INSERT INTO chunks VALUES(?,?,?)', [(path, cite, body) for cite, body in chunks(raw.decode('utf-8', errors='replace')) if body])
+            db.executemany('INSERT INTO chunks VALUES(?,?,?)', [(path, cite, body) for cite, body in (code_chunks(raw.decode('utf-8', errors='replace'), p.relative_to(root).as_posix()) if p.suffix.lower() not in {'.md', '.txt'} else chunks(raw.decode('utf-8', errors='replace'))) if body])
             db.execute('INSERT OR REPLACE INTO documents VALUES(?,?)', (path, sha))
             changed += 1
         for (path,) in db.execute('SELECT path FROM documents').fetchall():

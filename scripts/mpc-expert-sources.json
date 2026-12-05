@@ -33,6 +33,83 @@
       "max_bytes": 1000000
     },
     {
+      "id": "open-mpc-site-install",
+      "kind": "text",
+      "path": "web-pages/runtime-open-mpc-site-install.txt",
+      "url": "https://open-mpc.github.io/install.html",
+      "max_bytes": 1000000
+    },
+    {
+      "id": "open-mpc-site-build",
+      "kind": "text",
+      "path": "web-pages/runtime-open-mpc-site-build.txt",
+      "url": "https://open-mpc.github.io/build.html",
+      "max_bytes": 1000000
+    },
+    {
+      "id": "open-mpc-site-faq",
+      "kind": "text",
+      "path": "web-pages/runtime-open-mpc-site-faq.txt",
+      "url": "https://open-mpc.github.io/faq.html",
+      "max_bytes": 1000000
+    },
+    {
+      "id": "open-mpc-site-patches",
+      "kind": "text",
+      "path": "web-pages/runtime-open-mpc-site-patches.txt",
+      "url": "https://open-mpc.github.io/patches.html",
+      "max_bytes": 1000000
+    },
+    {
+      "id": "open-mpc-site-patch-addin-restore",
+      "kind": "text",
+      "path": "web-pages/runtime-open-mpc-site-patch-addin-restore.txt",
+      "url": "https://open-mpc.github.io/patch-addin-restore.html",
+      "max_bytes": 1000000
+    },
+    {
+      "id": "open-mpc-site-patch-auto-exec",
+      "kind": "text",
+      "path": "web-pages/runtime-open-mpc-site-patch-auto-exec.txt",
+      "url": "https://open-mpc.github.io/patch-auto-exec.html",
+      "max_bytes": 1000000
+    },
+    {
+      "id": "open-mpc-site-patch-button-remap",
+      "kind": "text",
+      "path": "web-pages/runtime-open-mpc-site-patch-button-remap.txt",
+      "url": "https://open-mpc.github.io/patch-button-remap.html",
+      "max_bytes": 1000000
+    },
+    {
+      "id": "open-mpc-site-patch-drum-pad-layout",
+      "kind": "text",
+      "path": "web-pages/runtime-open-mpc-site-patch-drum-pad-layout.txt",
+      "url": "https://open-mpc.github.io/patch-drum-pad-layout.html",
+      "max_bytes": 1000000
+    },
+    {
+      "id": "open-mpc-site-patch-retrolooper-force-controls",
+      "kind": "text",
+      "path": "web-pages/runtime-open-mpc-site-patch-retrolooper-force-controls.txt",
+      "url": "https://open-mpc.github.io/patch-retrolooper-force-controls.html",
+      "max_bytes": 1000000
+    },
+    {
+      "id": "open-mpc-site-patch-retrolooper-mpc-controls",
+      "kind": "text",
+      "path": "web-pages/runtime-open-mpc-site-patch-retrolooper-mpc-controls.txt",
+      "url": "https://open-mpc.github.io/patch-retrolooper-mpc-controls.html",
+      "max_bytes": 1000000
+    },
+    {
+      "id": "open-mpc-site-privacy",
+      "kind": "text",
+      "path": "web-pages/runtime-open-mpc-site-privacy.txt",
+      "url": "https://open-mpc.github.io/privacy.html",
+      "max_bytes": 1000000
+    },
+    {
       "id": "official-xl-downloads",
       "kind": "discovery",
       "path": "web-pages/runtime-official-xl.html",

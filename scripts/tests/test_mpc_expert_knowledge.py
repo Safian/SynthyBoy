@@ -21,6 +21,23 @@ class KnowledgeTest(unittest.TestCase):
         self.source = self.root/'manual.txt'
         self.source.write_text('=====PAGE 387\nNumeric keypad enters values.\n')
 
+    def test_community_code_and_skin_json_indexed_with_line_citations(self):
+        skins = self.root/'sources'/'plug'/'skins'
+        skins.mkdir(parents=True)
+        (skins/'Q-Links.json').write_text('{"version": 4}\n' * 400 + '{"marker": "uniqueqlinkmarker"}\n')
+        big = self.root/'sources'/'plug'/'big.json'
+        big.write_text('{"x": "toolargemarker"}\n' + ' ' * (k.CODE_MAX_BYTES + 10))
+        outside = self.root/'examples'
+        outside.mkdir()
+        (outside/'tool.py').write_text('print("outsidemarker")\n')
+        k.index(self.root, self.project)
+        found = k.search(self.root, 'uniqueqlinkmarker')
+        self.assertEqual(len(found), 1)
+        self.assertRegex(found[0]['citation'], r'^line \d+$')
+        self.assertIn('file: sources/plug/skins/Q-Links.json', found[0]['text'])
+        self.assertEqual(k.search(self.root, 'toolargemarker'), [])
+        self.assertEqual(k.search(self.root, 'outsidemarker'), [])
+
     def test_incremental_page_citations_deletion_and_private(self):
         private = self.root/'private-do-not-publish'
         private.mkdir()
