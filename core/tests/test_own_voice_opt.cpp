@@ -1,4 +1,4 @@
-// SynthyBoy - own engine tests: the CPU optimisations of the voice control and the modulation matrix (CPU-REVIEW-VOICE-MOD.md (deleted, git show 1f606ba0b^:docs/release/CPU-REVIEW-VOICE-MOD.md), CPU-REVIEW-PROFILE.md (deleted, git show 1f606ba0b^:docs/release/CPU-REVIEW-PROFILE.md)) change no output
+// SynthyBoy - own engine tests: the CPU optimisations of the voice control and the modulation matrix change no output
 // sample and no display value. The code they replaced stays selectable (setOwnSavingsOff (kOwnSavingVoiceControl), TickGlobals::referenceControl, EvalContext::reference); two engines /
 // two voices run in step on random patches, one with the old code, one as shipped, and after every block / control period their outputs, their display readouts and the state of the
 // voices are compared bit for bit. The patches: random values of every voice key (silence, denormal values, signed zeros, the ends of the ranges), random modulation slots

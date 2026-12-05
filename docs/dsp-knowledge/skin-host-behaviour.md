@@ -21,7 +21,6 @@ Facts about how the MPC host treats our skin, each with its evidence. Raw files:
 
 ## TextEditOverlay
 - FACT (XL, disassembly of /usr/bin/MPC 3.10.1.12): the string setter is never called for plugin parameters; SDK `ui-reference.md` 6.12 says TextEditOverlay is meaningful only for text-valued handles. Key 61 not inspected. Details: `native-text-entry.md`, `text-entry-research.md` in the raw folder.
-- Plan: a native Button keyboard writing key codes into plugin parameters (see archived-doc).
 
 ## A skin change that froze the host on project load
 - FACT (XL, Key 61, 2026-11-27): a skin that differed from a working one only in the Mixer strip labels (a `value` Label of `mixerDestination56` became the shared type `sharedNativeLabel459` with `showWhenDataModelInvalid` "Hide" -> "Show", plus changed Mixer tab text styles) froze the XL project load at the progress dialog "Loading Track Outputs 31/32" (18 %, identical frames 15 s apart; `xl-project-load-freeze-progress-18pct.png`) and the Key 61 rebooted (uptime 1 min after the install). The same skin without that change loads fine.

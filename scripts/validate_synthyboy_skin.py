@@ -235,8 +235,8 @@ def schema_errors(schema_path, document, findings):
 
 
 COVER_OVERLAP_PX = 4.0
-# Confirmed false-positive passive covers (and deferred REAL covers needing bounds/Button->actions changes,
-# tracked in archived-doc): (cover_source, cover_name) -> reason.
+# Confirmed false-positive passive covers (and deferred REAL covers needing bounds/Button->actions changes):
+# (cover_source, cover_name) -> reason.
 COVER_ALLOWLIST = {
     ("TUI.json:tab:Osc A", "Overlay Marker osca right"): "FALSE POSITIVE: 6x6 page-detector sentinel (shell-mpc/overlay/overlay_layout.h:27); oscDetailGrid slot 31 (col=7, row=3) is never populated (osc_spec_page.h:53,64).",
     ("TUI.json:tab:Osc B", "Overlay Marker oscb right"): "FALSE POSITIVE: 6x6 page-detector sentinel (shell-mpc/overlay/overlay_layout.h:28); oscDetailGrid slot 31 (col=7, row=3) is never populated (osc_spec_page.h:53,64).",

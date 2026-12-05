@@ -1184,7 +1184,7 @@ TEST (spectral_the_deferred_frames_are_made_in_time_and_the_output_does_not_depe
         }
 }
 
-// SP1 (CPU-REVIEW-CONTENT.md (deleted, git show 1f606ba0b^:docs/release/CPU-REVIEW-CONTENT.md)): reset() only clears the flags. A note started on dirty buffers (every buffer of both channels filled with a pattern, and a note of other settings played
+// SP1: reset() only clears the flags. A note started on dirty buffers (every buffer of both channels filled with a pattern, and a note of other settings played
 // before) is bit for bit the note started on fully cleared ones (the old reset, `setLegacyReset`) and the note of a fresh voice: nothing downstream reads stale data. Frozen and scanning, Smear,
 // Phase Lock, Add Harmonics, the deferred and the legacy start, every start offset, a mono and a stereo sample (a stereo note before a mono one leaves the second channel dirty).
 TEST (spectral_a_note_started_on_dirty_buffers_is_the_note_started_on_cleared_ones)
@@ -1303,7 +1303,7 @@ TEST (spectral_the_start_schedule_from_the_table_is_the_loop_of_cosines)
 
 // Round 13: identity phase locking (Laroche / Dolson). After the lock every bin of a peak's region (centred on the peak, its boundaries at the midpoints between neighbouring peaks) has the peak's
 // synthesis phase plus its analysis phase difference to the peak, synth[q] - synth[peak] = oth[q] - oth[peak] (mod 2 pi), in BOTH halves of every region. Until round 13 the half left of every
-// peak after the first kept its own advanced phase (the defect of CPU-REVIEW-CONTENT.md (deleted, git show 1f606ba0b^:docs/release/CPU-REVIEW-CONTENT.md) SP5). A harmonic tone (24 partials of 196 Hz: many peaks with regions between them), frozen
+// peak after the first kept its own advanced phase (a defect that was fixed). A harmonic tone (24 partials of 196 Hz: many peaks with regions between them), frozen
 // and scanning, pitch ratio 1 and 1.5 (the placed regions), the fast path, the legacy lock path (every bin advanced, then the lock) and the reference kernels, checked after every frame of 40 hops
 // (the two of the priming left out: the scratch of a hop there may hold a frame of the start).
 TEST (spectral_phase_lock_locks_both_halves_of_every_peak_region)

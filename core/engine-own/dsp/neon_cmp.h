@@ -4,7 +4,7 @@
 //
 // Why: GCC for 32 bit ARM does not emit the NEON float compares (vcgt.f32, vcge.f32, vceq.f32 ...) without -funsafe-math-optimizations, because NEON on ARMv7 flushes
 // subnormal inputs to zero. Every vclt_f32 / vcgeq_f32 ... of the source becomes, per lane, a move to a core register, a VFP compare, a vmrs transfer of the flags, a
-// conditional move and a store, and the mask is reloaded from the stack (CPU review F2, CPU-REVIEW-FILTER-FX.md (deleted, git show 1f606ba0b^:docs/release/CPU-REVIEW-FILTER-FX.md)). The integer compares below are emitted
+// conditional move and a store, and the mask is reloaded from the stack. The integer compares below are emitted
 // as single NEON instructions on both MPC architectures.
 //
 // Exact semantics (tested on every special value and on random bit patterns in core/tests/test_neon_cmp.cpp):

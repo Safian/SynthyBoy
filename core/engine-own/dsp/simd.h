@@ -65,7 +65,7 @@ inline void mulAddTo (float* d, const float* a, const float* g, int n) noexcept
         d[k] += a[k] * g[k];
 }
 
-/** d[k] *= g[k] (VOICE-COUNT-GAIN-SPEC.md (deleted, git show 92a7901cf^:docs/release/VOICE-COUNT-GAIN-SPEC.md) section 5: ramp multiply without fused multiply-add) */
+/** d[k] *= g[k] (section 5: ramp multiply without fused multiply-add) */
 inline void mulRamp (float* d, const float* g, int n) noexcept
 {
     int k = 0;

@@ -144,7 +144,7 @@ class WtOsc
 
 public:
     static constexpr int kMaxVoices = 16;
-    /** Tests only: run the code as it was before the optimisations of CPU-REVIEW-OSC.md (deleted, git show 1f606ba0b^:docs/release/CPU-REVIEW-OSC.md) (the same output, slower). */
+    /** Tests only: run the code as it was before the optimisations (the same output, slower). */
     void setReference (bool on) noexcept { reference_ = on; }
     /** Tests and measurements: off = tier low reads both morph cycles also where the weight of the new one is exactly 1 (the bit identical form; on, the default, is within 3 * 2^-24 of the sample, see render ()). */
     void setLowMorphSingleCycle (bool on) noexcept { lowMorphSingle_ = on; }
@@ -1047,7 +1047,7 @@ public:
         return (morphBuf.size() + history.size()) * sizeof (float) + (ownedMorphScratch ? sizeof (MorphScratch) : 0);
     }
 
-    /** The stagger of the morph rebuilds (round 13, CPU-REVIEW-OSC.md (deleted, git show 1f606ba0b^:docs/release/CPU-REVIEW-OSC.md) F1): `n` = morphStaggerSeed (note serial, oscillator index) (Voice::tick, at the note start). The voices of a
+    /** The stagger of the morph rebuilds: `n` = morphStaggerSeed (note serial, oscillator index) (Voice::tick, at the note start). The voices of a
         chord start in the same control period; without a stagger all of them rebuild their morph cycle in the same period (one block in four at tier low carried every build). The build of
         the first period of a note is unchanged; after it the morph age starts at `morphStaggerSlot (n, P) * kControlPeriod` instead of 0 (P = the rebuild period in control periods: 16 at
         tier low, 8 otherwise), so the voice's next build comes that many periods earlier and from then on every P periods as before. 0 (the default) is the old schedule. */
@@ -2878,7 +2878,7 @@ public:
         }
     }
 
-    /** The plain table read as it was before the work of CPU-REVIEW-OSC.md (deleted, git show 1f606ba0b^:docs/release/CPU-REVIEW-OSC.md) (kept for the tests): one voice over a chunk (no warp): `n` samples from `ph`, added to L / R. The NEON version does four samples at a time with the operations
+    /** The plain table read as it was before the optimisations (kept for the tests): one voice over a chunk (no warp): `n` samples from `ph`, added to L / R. The NEON version does four samples at a time with the operations
         of the scalar loop (the phases come from an integer prefix sum of the increments, the four table reads are four loads transposed into lanes). */
     template <typename SampleT>
     static void renderPlainReference (float* L, float* R, int t0, int n, uint32_t& ph, const SampleT* cA, const SampleT* cB, float wB0, float wB1, float fscale, int N, float pg, float cgl,

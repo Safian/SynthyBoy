@@ -1,4 +1,4 @@
-// SynthyBoy - own engine tests: the oscillator savings of CPU-REVIEW-OSC.md (deleted, git show 1f606ba0b^:docs/release/CPU-REVIEW-OSC.md) (the second round, 2026-11-26). Each bit identical saving is compared against the path it
+// SynthyBoy - own engine tests: the oscillator savings (the second round). Each bit identical saving is compared against the path it
 // replaced, on random input, bit for bit: the steady plain table read (renderPlain against its general form and the reference code), the held morph (no rebuild, one cycle read)
 // and the other items below. The one saving that is not bit identical (a single cycle read where the cross-fade weight is 1) is tested against a stated bound. Compiled with the NEON
 // forms on (also on Apple's arm64) and without fused multiply-add, with the morph and wavetable sources (core/tests/CMakeLists.txt); it links nothing else of the engine.

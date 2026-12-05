@@ -126,7 +126,7 @@ struct CompiledSlot
     mutable uint32_t slewDtBits = 0u;
     mutable bool slewCached = false;
     mutable float riseAlpha = 0.0f, fallAlpha = 0.0f;
-    /** A source <= 0 in both lanes gives an output of +-0 (CPU-REVIEW-VOICE-MOD.md (deleted, git show 1f606ba0b^:docs/release/CPU-REVIEW-VOICE-MOD.md) V4): no curve, not bipolar, no slew, a finite power and width, and an aux transform that gives a finite
+    /** A source <= 0 in both lanes gives an output of +-0: no curve, not bipolar, no slew, a finite power and width, and an aux transform that gives a finite
         value for every aux value that is not NaN (finite aux power of at most 80 in size, finite aux output). ModMatrix::evaluate then skips the slot; the conditions and why they suffice:
         mod_matrix.cpp, test_own_voice_opt.cpp (matrix_zero_skip_...). */
     bool zeroSkip = false;
@@ -156,7 +156,7 @@ struct EvalContext
     /** Bit k: source id k may be read; a slot that reads (as source or aux) a source outside the mask is skipped. The default reads everything; the display's
         readout of an idle engine uses the sources that have a value without a voice (macros, wheels ...). */
     uint64_t sourceMask = ~uint64_t (0);
-    /** Measurements (setOwnSavingsOff, kOwnSavingVoiceControl): every slot runs the whole evaluation, as before the skips of CPU-REVIEW-VOICE-MOD.md (deleted, git show 1f606ba0b^:docs/release/CPU-REVIEW-VOICE-MOD.md) (the same results). */
+    /** Measurements (setOwnSavingsOff, kOwnSavingVoiceControl): every slot runs the whole evaluation, as before the skips (the same results). */
     bool reference = false;
 };
 

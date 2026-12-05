@@ -279,7 +279,7 @@ struct PluginInstance
 
     // Output stage: the make-up gain of the MPC shell (synthyboy::kMakeupGainDb, applied once in the constructor) and the look-ahead peak limiter behind it (the setting LIMIT, below).
     // Only the audio thread calls process(); prepare() runs with the engine's prepare (effMainsChanged, the host is not processing then).
-    synthyboy_mpc::SwitchableOutputStage outputStage;
+    synthyboy_mpc::OutputStage outputStage;
     // All Sound Off requests of the host side (effStopProcess, effMainsChanged (0)): the audio thread puts one event at the front of its next block (processReplacing).
     std::atomic<bool> soundOffPending { false };
     std::atomic<unsigned> soundOffRequests { 0 };
@@ -1660,7 +1660,7 @@ struct PluginInstance
     }
     bool overlayAttached = false;
 
-    // ---- the Play page (play_params.h, docs/MPC.md "Play selectors and proxies" (as of ef9bcb8d0)): three selectors (saved in the chunk) and 24 proxy parameters (the real parameter of the selected instance) ----
+    // ---- the Play page (play_params.h): three selectors (saved in the chunk) and 24 proxy parameters (the real parameter of the selected instance) ----
     std::atomic<int> playSel[synthyboy_mpc::play::kGroups] { { 1 }, { 1 }, { 1 } };
     std::atomic<uint64_t> playOscSelectionRev {};
     /** The chunk-only view state of the merged tabs (tab_view.h "mpcTabView": rnd, waveView): no host parameter. effSetChunk restores it (a chunk without it gives 0), effSetProgram leaves it. */
@@ -1676,7 +1676,7 @@ struct PluginInstance
     int playLastTarget[synthyboy_mpc::play::kProxies] {};                                               // display thread only
     bool playLastValid = false;                                                                         // display thread only
 
-    // The restore window (docs/MPC.md "Project save and reload" (as of ef9bcb8d0)): from a successful effSetChunk until the first host write to a real parameter that is not an echo, a program that is really loaded (the protected re-selection of the saved program does not end it), or kRestoreWindowMs. The host may
+    // The restore window: from a successful effSetChunk until the first host write to a real parameter that is not an echo, a program that is really loaded (the protected re-selection of the saved program does not end it), or kRestoreWindowMs. The host may
     // write every parameter back after it restored the chunk (values the plugin reported when the project was saved): in the window a write to a real parameter that equals what the plugin reports
     // is an echo (changes nothing, disarms nothing, even when the float round trip differs in the last bit), and a write to a selector or a Play proxy is ignored (the chunk is the authority for
     // the selectors, and a proxy write could only land on an instance other than the one it was saved for).
@@ -1789,7 +1789,7 @@ struct PluginInstance
         }
     }
 
-    // ---- the Q proxies (q_router.h, docs/MPC.md "Q proxies" (as of ef9bcb8d0)): "Q 1" .. "Q 4" after the last Play proxy; what the four knobs of the plugin's own full-screen pages are mapped to ----
+    // ---- the Q proxies (q_router.h): "Q 1" .. "Q 4" after the last Play proxy; what the four knobs of the plugin's own full-screen pages are mapped to ----
     /** The sixteen proxies: the kit's bank over SynthyBoy's parameter table (kit/q_targets.h). It reads the values through the overlay view (the parameter mirror). */
     mpckit::QProxyBank qBank { mpckit::synthyboy_adapter::Params::get() };
     // Keep the revision and in-flight restore count in one atomic snapshot.

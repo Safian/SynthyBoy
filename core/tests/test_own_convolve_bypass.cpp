@@ -51,7 +51,7 @@ bool same (const sbtest::Rendered& a, const sbtest::Rendered& b)
 }
 } // namespace
 
-// MK1 (CPU-REVIEW-CONTENT.md (deleted, git show 1f606ba0b^:docs/release/CPU-REVIEW-CONTENT.md)): the loudness makeup of the bypassed Convolve with its caches (the constants of the meter, the weights of the program, the key of the impulse, the level gains, the
+// MK1: the loudness makeup of the bypassed Convolve with its caches (the constants of the meter, the weights of the program, the key of the impulse, the level gains, the
 // smoothing constant) is bit for bit the makeup that computes everything per call (makeup::setLegacyCachesForTest). Tier low, a note, and the Convolve keys moved between the segments of the render (size,
 // decay, attack, damp, tone, pre delay, mix, IR gain, level, the law), at two sample rates.
 namespace

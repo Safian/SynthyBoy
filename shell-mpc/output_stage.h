@@ -15,7 +15,6 @@
 namespace synthyboy_mpc {
 
 /** The stage of the MPC shell: the shared one (switchable while running, crossfaded). */
-using SwitchableOutputStage = synthyboy::OutputStage;
 using OutputStage = synthyboy::OutputStage;
 
 // ---- the limiter as a plugin setting ----

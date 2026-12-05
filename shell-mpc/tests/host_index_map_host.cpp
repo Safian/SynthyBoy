@@ -50,29 +50,29 @@ int main()
 
     const size_t nEng = synthyboy::paramCount();
     const synthyboy::ParamInfo* table = synthyboy::paramTable();
-    check (hm::internalCount() == hm::kEngineTailBase + static_cast<int> (nEng) - hm::kEngineHeadCount - static_cast<int> (std::size (hm::kReusedSubSlots)),
-           "the internal ids: the blocks up to the tail base, then the engine parameters that have no position in the head block (the reused slots stand for 9 of them)");
+    check (hm::internalCount() == hm::kEngineTailBase + static_cast<int> (nEng) - hm::kEngineHeadCount - static_cast<int> (std::size (hm::kOsc4HeadSlots)),
+           "the internal ids: the blocks up to the tail base, then the engine parameters that have no position in the head block (the osc4 head slots carry 9 of them)");
 
-    // 2. Every engine parameter of the head block (excluding the reused inert sub slots) has internal id == engine index.
+    // 2. Every engine parameter of the head block (excluding the osc4 head slots) has internal id == engine index.
     for (int i = 0; i < hm::kEngineHeadCount; ++i)
     {
-        bool reused = false;
-        for (const hm::ReusedSlot& s : hm::kReusedSubSlots)
-            reused = reused || s.hostIndex == i;
-        if (reused)
+        bool head = false;
+        for (const hm::Osc4HeadSlot& s : hm::kOsc4HeadSlots)
+            head = head || s.hostIndex == i;
+        if (head)
             continue;
         check (hm::internalToEngine (i) == i, "internalToEngine identity at " + std::to_string (i));
         check (hm::engineToInternal (i) == i, "engineToInternal identity at " + std::to_string (i));
     }
 
-    // 3. Reused sub.* slots address matching osc4.* / osc4.lowest_only in both directions.
-    for (const hm::ReusedSlot& s : hm::kReusedSubSlots)
+    // 3. The osc4 head slots address matching osc4.* / osc4.lowest_only in both directions.
+    for (const hm::Osc4HeadSlot& s : hm::kOsc4HeadSlots)
     {
         const int eng = synthyboy::findParamIndex (synthyboy::hashKey (s.engineKey));
-        check (eng >= hm::kEngineHeadCount, std::string ("reused target in new block: ") + s.engineKey);
-        check (hm::internalToEngine (s.hostIndex) == eng, std::string ("internalToEngine resolves reused slot: ") + s.engineKey);
-        check (hm::engineToInternal (eng) == s.hostIndex, std::string ("engineToInternal returns reused slot: ") + s.engineKey);
-        check (std::strcmp (table[s.hostIndex].key, s.inertSubKey) == 0, "inert key at expected slot");
+        check (eng >= hm::kEngineHeadCount, std::string ("osc4 head target in new block: ") + s.engineKey);
+        check (hm::internalToEngine (s.hostIndex) == eng, std::string ("internalToEngine resolves osc4 head slot: ") + s.engineKey);
+        check (hm::engineToInternal (eng) == s.hostIndex, std::string ("engineToInternal returns osc4 head slot: ") + s.engineKey);
+        check (std::strcmp (table[s.hostIndex].key, s.tableKey) == 0, "inert key at expected slot");
         check (hm::engineToInternal (s.hostIndex) == -1, "inert engine position has no reverse alias");
     }
 
@@ -82,7 +82,7 @@ int main()
     {
         const int h = hm::engineToInternal (e);
         if (h < 0)
-            continue;   // the inert sub.* positions of the reused slots
+            continue;   // the table positions of the osc4 head slots
         check (h < hm::internalCount(), std::string ("internal id within internalCount for ") + table[e].key);
         check (hm::internalToEngine (h) == e, std::string ("bijective round-trip for ") + table[e].key);
         check (seen.insert (h).second, std::string ("unique internal id for ") + table[e].key);
@@ -138,7 +138,7 @@ int main()
         check (pluginGetParameter (&effect, hm::hostParamCount()) == 0.0f, "getParameter beyond the list reads 0");
         check (pluginDispatcher (&effect, effCanBeAutomated, 0, 0, nullptr, 0.0f) == 1, "an engine parameter on the list is automatable");
 
-        // an engine parameter of the list that stands in a reused slot (osc4 is bound by the skin)
+        // an engine parameter of the list that stands in an osc4 head slot (osc4 is bound by the skin)
         for (const char* key : { "osc4.on", "osc4.level" })
         {
             const int host = hm::engineToHost (engOf (key));

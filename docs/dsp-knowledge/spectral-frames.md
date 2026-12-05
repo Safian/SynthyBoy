@@ -16,7 +16,7 @@ The frames a Spectral voice makes after its start, one per hop of 512 samples (t
   lengths from 1 to 1000, scan / loop / ping pong / one shot into the drain / moving manual position, with and without Smear: 0 differ).
 - **Host time: no difference** ([m-115](../measurements/README.md#m-115)): the Mac's caches hold the whole test and its prefetchers follow the arrays on their own.
 - HYPOTHESIS: on the Cortex-A17 (Key 61) and the Cortex-A76 (XL) the prefetch hides part of the gap between a frame in the engine and the same frame alone
-  (the CPU review of 2026-11 gave 228 against 155 us per frame on the A17, item SP15; the review is no longer in the tree: `git show 1f606ba0b^:docs/release/CPU-REVIEW-CONTENT.md`).
+  (the CPU review of 2026-11 gave 228 against 155 us per frame on the A17, item SP15).
   Not measured on a device. The cache level of the hint (second level) is a choice by reasoning (the rest of the block runs between the hint and the frame), also not
   measured; the A17 has one prefetch instruction without a level.
 

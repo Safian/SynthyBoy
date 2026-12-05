@@ -1,5 +1,4 @@
-// SynthyBoy - the voice-count gain of the own engine (n_eff ^ -alpha, setOwnVoiceCountAlpha / ownVoiceCountGain of core/include/synthyboy/engine.h; docs/dsp-knowledge/voice-control.md,
-// the specification: git show 92a7901cf^:docs/release/VOICE-COUNT-GAIN-SPEC.md): acceptance tests.
+// SynthyBoy - the voice-count gain of the own engine (n_eff ^ -alpha, setOwnVoiceCountAlpha / ownVoiceCountGain of core/include/synthyboy/engine.h; docs/dsp-knowledge/voice-control.md): acceptance tests.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
