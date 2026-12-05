@@ -4,6 +4,12 @@ Block and row names are checked against `shell-mpc/ui/fx_layout.h`; ranges, defa
 
 ## Racks and slots
 
+<!-- numbered-control-links -->
+
+**Control reference** · [FX rack](../controls/fx-rack.md) · [FX · Splitter L/M/H](../controls/fx-splitter.md)
+
+<!-- /numbered-control-links -->
+
 There are **ten racks**: **MAIN**, **BUS 1**, **BUS 2** and seven band racks inside the splitters. The engine has **16 effect slots** shared by all racks, so you can add up to 16 effects in any mix; the chain bar adds an effect only while a slot is free.
 
 - **MAIN** processes the sound from the filters and the Mixer's "Effects only" routes.
@@ -15,6 +21,12 @@ There are **ten racks**: **MAIN**, **BUS 1**, **BUS 2** and seven band racks ins
 
 ## Effect pages
 
+<!-- numbered-control-links -->
+
+**Control reference** · [FX Distortion](../controls/fx.md)
+
+<!-- /numbered-control-links -->
+
 Every effect has one table page, laid out in rows of four cells, with one row per block and one Q group per row (see [Controls](controls.md)). The header holds the power switch, the place and name, the **RACK** stepper, a **PAGE n / m** stepper if the effect needs more rows than fit, and **REMOVE**.
 
 - A knob shows the parameter's name and value; whole numbers are number fields; switches are LED switches; short lists show all their choices as an LED list, and longer lists are steppers with a popup.
@@ -25,6 +37,12 @@ Every effect has one table page, laid out in rows of four cells, with one row pe
 The **MPC XL** runs all 16 effects without a chain budget. The **MPC Key 61** (and other Gen 1 models) also enables all 16 effects, limited to about 35 percent of its FX processing budget in chain order; effects beyond the budget are bypassed while keeping their settings in the preset. **Reverb, Flanger, Hyper/Dimension, Bode, and Convolve** are still under performance testing on Gen 1 hardware. See [Quality and devices](../quality-and-devices.md).
 
 ## The 16 effects
+
+<!-- numbered-control-links -->
+
+**Control reference** · [FX · Chorus](../controls/fx-chorus.md) · [FX · Compressor · Main](../controls/fx-compressor-main.md) · [FX · Compressor · Bands](../controls/fx-compressor-bands.md) · [FX · Compressor · Upward](../controls/fx-compressor-upward.md) · [FX · Delay · Main](../controls/fx-delay-main.md) · [FX · Delay · Output](../controls/fx-delay-output.md) · [FX · Distortion · Filter enabled](../controls/fx-distortion-filter.md) · [FX · EQ · Main](../controls/fx-eq-main.md) · [FX · EQ · Tone](../controls/fx-eq-tone.md) · [FX · EQ · Mid 2](../controls/fx-eq-mid-2.md) · [FX · FX Filter · Main](../controls/fx-fx-filter-main.md) · [FX · FX Filter · Shape](../controls/fx-fx-filter-shape.md) · [FX · Flanger](../controls/fx-flanger.md) · [FX · Phaser](../controls/fx-phaser.md) · [FX · Reverb · Main](../controls/fx-reverb-main.md) · [FX · Reverb · Tone](../controls/fx-reverb-tone.md) · [FX · Reverb · Mod](../controls/fx-reverb-mod.md) · [FX · Hyper/Dimension](../controls/fx-hyper-dimension.md) · [FX · Utility](../controls/fx-utility.md) · [FX · Bode · Shift](../controls/fx-bode-shift.md) · [FX · Bode · Delay](../controls/fx-bode-delay.md) · [FX · Convolve · Main](../controls/fx-convolve-main.md) · [FX · Convolve · Tail](../controls/fx-convolve-tail.md) · [FX · Splitter L/H](../controls/fx-splitter-l-h.md) · [FX · Splitter L/M/H · Bypass](../controls/fx-splitter-bypass.md) · [FX · Splitter M/S](../controls/fx-splitter-m-s.md)
+
+<!-- /numbered-control-links -->
 
 Block names are as shown on the screen.
 

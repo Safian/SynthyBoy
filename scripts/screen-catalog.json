@@ -89,6 +89,61 @@
       "name": "voice",
       "title": "Voice",
       "status": "MPC XL hardware capture · Acid Saw Reso · AArch64 3f52792b"
+    },
+    {
+      "name": "osc_options",
+      "title": "Oscillator Options",
+      "status": "MPC XL hardware capture · Init · 2026-12-05"
+    },
+    {
+      "name": "osc_detail",
+      "title": "Oscillator Detail / Unison",
+      "status": "MPC XL hardware capture · Init · 2026-12-05"
+    },
+    {
+      "name": "note",
+      "title": "Note curve",
+      "status": "MPC XL hardware capture · Init · 2026-12-05"
+    },
+    {
+      "name": "velo",
+      "title": "Velocity curve",
+      "status": "MPC XL hardware capture · Init · 2026-12-05"
+    },
+    {
+      "name": "tuning",
+      "title": "Tuning and MPE",
+      "status": "MPC XL hardware capture · Init · 2026-12-05"
+    },
+    {
+      "name": "fx_splitter_lmh",
+      "title": "FX Splitter L/M/H",
+      "status": "Synthetic preview of the splitter controls"
+    },
+    {
+      "name": "fx_rack",
+      "title": "FX rack",
+      "status": "MPC XL hardware capture · Init · 2026-12-05"
+    },
+    {
+      "name": "osc_wave_map",
+      "title": "Wavetable Frame Map",
+      "status": "MPC XL hardware capture · Init · 2026-12-05"
+    },
+    {
+      "name": "lfo_shape_editor",
+      "title": "LFO shape editor",
+      "status": "MPC XL hardware capture · Init · 2026-12-05"
+    },
+    {
+      "name": "lfo_point_modulation",
+      "title": "LFO point modulation",
+      "status": "MPC XL hardware capture · Init · 2026-12-05"
+    },
+    {
+      "name": "mod_targets",
+      "title": "Modulation targets",
+      "status": "MPC XL hardware capture · LFO 1 · Init · 2026-12-05"
     }
   ]
 }

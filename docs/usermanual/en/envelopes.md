@@ -8,6 +8,12 @@ The page shows one envelope. The buttons **1 .. 6** at the top show the envelope
 
 ## Graph
 
+<!-- numbered-control-links -->
+
+**Control reference** · [Envelopes](../controls/env.md)
+
+<!-- /numbered-control-links -->
+
 The graph has the whole width, with handles for DELAY, ATTACK, HOLD, DECAY, SUSTAIN and RELEASE on the curve.
 
 - Drag a time handle to change its time. The DECAY handle changes decay time and sustain level together.

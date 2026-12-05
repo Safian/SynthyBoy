@@ -6,6 +6,12 @@ The Filter tab shapes the sound with two filters and shows **one filter at a tim
 
 ## Header
 
+<!-- numbered-control-links -->
+
+**Control reference** · [Filter 1 and 2](../controls/filter.md) · [Note curve](../controls/note.md) · [Velocity curve](../controls/velo.md)
+
+<!-- /numbered-control-links -->
+
 - **Power** (Filter N On): Filter 1 is on by default, Filter 2 is off.
 - **Model:** 27 models: Analog, Dirty, Ladder, Digital, Diode, Formant, Comb, Phaser, Multi SVF, Slope, EQ 6 dB, Ring Mod, Sample Hold, Smear, French LP, Add Bass, Scream, New Wsp, DJ Mixer, Diffusor, EMS Ladder, PZ SVF, Normal, Multi Morph, Flanges, Misc, New.
 - **Style:** 12 styles, from "Style A (12 dB)" and "Style B (24 dB)" up to "Style L".

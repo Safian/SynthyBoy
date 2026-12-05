@@ -16,6 +16,12 @@ Under it, the **HOST** LED switch matters only in Free-run mode (and not with KE
 
 ## Blocks
 
+<!-- numbered-control-links -->
+
+**Control reference** · [LFO](../controls/lfo.md) · [Random LFO](../controls/rnd.md)
+
+<!-- /numbered-control-links -->
+
 | Block | Control | Range and default |
 | :--- | :--- | :--- |
 | RATE | RATE | 0.01 .. 200 Hz, default 2 |
@@ -36,6 +42,12 @@ Under it, the **HOST** LED switch matters only in Free-run mode (and not with KE
 **Random LFOs (R1 - R4).** STYLE: PERLIN, S & H (sample and hold), SINE INT, LORENZ, ROSSLER. The display is the trace of the output. The RANDOM block holds RATE (0.01 .. 200 Hz, default 2), the HZ / BPM / KEY list, the STEREO LED switch and the trigger MODE (Retrigger or Free-run). Random LFOs have no EDIT button.
 
 ## The drawn-shape editor
+
+<!-- numbered-control-links -->
+
+**Control reference** · [LFO Shape Editor](../controls/lfo-shape-editor.md) · [LFO Point Modulation](../controls/lfo-point-modulation.md)
+
+<!-- /numbered-control-links -->
 
 ![The random LFO page](../../screens/rnd.jpg)
 

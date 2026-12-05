@@ -18,6 +18,12 @@ Every modulatable parameter is a destination. The destination list is grouped: f
 
 ## Making a route
 
+<!-- numbered-control-links -->
+
+**Control reference** · [Modulation Targets](../controls/mod-targets.md) · [Control Modulations](../controls/control-modulations.md)
+
+<!-- /numbered-control-links -->
+
 1. **From a control.** Long-press a knob or number field (0.6 s). If nothing modulates it yet, its page is the source board: tap one of the 57 sources. If it already has routes, they are listed with depth bar, UNI/BI, ON/OFF and remove, plus a compact add row.
 2. **From an envelope or an LFO.** Press **TARGETS** on its page, then **ADD TARGET**, and pick a group and a parameter. The target rows have depth, UNI/BI, ON/OFF and remove.
 3. **From a macro.** Tap the targets area of the macro card on the Macros page, then ADD TARGET.

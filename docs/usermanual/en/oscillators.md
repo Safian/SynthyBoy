@@ -6,6 +6,12 @@ Four identical oscillators (Osc A to D; Osc 1 to Osc 4 in host automation lists)
 
 ## Osc A to D
 
+<!-- numbered-control-links -->
+
+**Control reference** · [Osc A](../controls/osc-a.md) · [Osc B](../controls/osc-b.md) · [Osc C](../controls/osc-c.md) · [Osc D](../controls/osc-d.md) · [Oscillator Unison Detail](../controls/osc-detail.md)
+
+<!-- /numbered-control-links -->
+
 The TYPE selector in the header chooses what the oscillator is:
 
 | Header name | Type | Details |
@@ -56,12 +62,24 @@ The TYPE selector in the header chooses what the oscillator is:
 
 ### WAVE (wavetable)
 
+<!-- numbered-control-links -->
+
+**Control reference** · [Wavetable Frame Map](../controls/osc-wave-map.md)
+
+<!-- /numbered-control-links -->
+
 The right column has FRAME and MAP. MAP opens the FRAME MAP page:
 
 - **FRAME REMAP:** REMAP switch, CURVE 1 .. 4, RISE and FALL in ms. It changes how the frame position runs through the table.
 - **SPECTRAL MORPH:** TYPE (None, Vocode, Formant Scale, Harmonic Stretch, Inharmonic Stretch, Smear, Random Amplitudes, Low Pass, High Pass, Phase Disperse, Shepard Tone, Time Skew), AMOUNT and SPREAD. It reshapes the harmonics of every frame.
 
 ### MULTI (multisample instrument)
+
+<!-- numbered-control-links -->
+
+**Control reference** · [Multisample Envelope](../controls/osc-multi-env.md) · [Multisample root](../controls/osc-multi-root.md)
+
+<!-- /numbered-control-links -->
 
 The source is an instrument file (SFZ, or a WAV that becomes one zone). With no file loaded the display shows NO SAMPLE and a **LOAD INSTRUMENT** button. The right column has:
 
@@ -71,6 +89,12 @@ The source is an instrument file (SFZ, or a WAV that becomes one zone). With no 
 
 ### SAMPLE (one sample)
 
+<!-- numbered-control-links -->
+
+**Control reference** · [Sample Region](../controls/osc-sample-region.md) · [Sample Slices and Scan](../controls/osc-sample-slice.md) · [Sample root](../controls/osc-sample-root.md)
+
+<!-- /numbered-control-links -->
+
 The display shows the sample with the START and END marks of the region. The right column has SCAN, TRACK, **REGION** and **SLICE**. With no file loaded a **LOAD SAMPLE** button opens the content browser.
 
 - **SAMPLE REGION:** REGION (START, END, ROOT note, KEY TRACK); LOOP (MODE: One-shot, Forward loop, Reverse loop, Forward/reverse loop, Tailed; loop START, END and XFADE while a loop mode is on); LOOP OPTIONS (RELATIVE, EXIT); EDIT (FADE edges None to 128 ms, NORMALIZE, REVERSE).
@@ -78,11 +102,23 @@ The display shows the sample with the START and END marks of the region. The rig
 
 ### GRAIN (granular)
 
+<!-- numbered-control-links -->
+
+**Control reference** · [Grain Engine](../controls/osc-grain-engine.md) · [Grain Window](../controls/osc-grain-window.md) · [Granular root](../controls/osc-grain-root.md)
+
+<!-- /numbered-control-links -->
+
 The source is a sample played as a cloud of short grains; a frame on the display marks where the grains read. The right column has SCAN, TRACK, **GRAIN**, WINDOW, VOICES, LOOP and the spread dials LEN RAND, PAN RAND and LVL RAND. The bottom row holds GRAIN (DENS, LENGTH), RANDOM (OFFSET, DIR), the WARP type and PITCH (0 .. 24 semitones). With no file loaded a **LOAD SAMPLE** button opens the content browser.
 
 - **GRAIN ENGINE page:** DENSITY (MODE Free, BPM Sync, Grains); LENGTH (MODE Free, BPM Sync, Percent); SPAWN (PATTERN Together, Even, Exp, Random; MAX grains; JUMP; REVERSE); RANDOM WARP (WARP 1 and WARP 2 random amount per grain); POSITION (MANUAL, KEY TRACK, XFADE); Y AXIS.
 
 ### SPEC (spectral)
+
+<!-- numbered-control-links -->
+
+**Control reference** · [Spectral Filter](../controls/osc-spec-filter.md) · [Spectral Scan](../controls/osc-spec-scan.md) · [Spectral root](../controls/osc-spectral-root.md)
+
+<!-- /numbered-control-links -->
 
 The oscillator plays the spectrum of a sample or table and lets you filter and scan it. The display is the spectrum. The right column has POSITION, TRACK, **FILTER** and **SCAN**. With no file loaded a **LOAD SAMPLE** button opens the content browser.
 
@@ -94,6 +130,12 @@ The oscillator plays the spectrum of a sample or table and lets you filter and s
 The source of MULTI, SAMPLE, GRAIN and SPEC is a file. The browser opens as a popup drawer: the back arrow goes one folder up; folders come first, then files, sorted by name. The roots are SD CARD, USB drives and PLUGIN CONTENT, and it opens in the folder of the file loaded last. Only WAV and SFZ files are offered; an SFZ instrument must lie in its own folder with its samples below it. A tap on a file loads it at once and keeps the popup open. If loading fails, "LOAD FAILED" stays for four seconds.
 
 ## Sub (the SUB type)
+
+<!-- numbered-control-links -->
+
+**Control reference** · [Sub oscillator type](../controls/sub.md)
+
+<!-- /numbered-control-links -->
 
 ![Osc with the SUB type](../../screens/sub.jpg)
 
@@ -107,6 +149,12 @@ Switch any oscillator to **SUB** in its TYPE selector. It plays one of six built
 
 ## Noise
 
+<!-- numbered-control-links -->
+
+**Control reference** · [Noise](../controls/noise.md)
+
+<!-- /numbered-control-links -->
+
 ![The Noise page](../../screens/noise.jpg)
 
 **Header:** power button, **SOUND** stepper (White Noise, Pink Noise, Brown Noise, Geiger, Tape Hiss, Vinyl Clicks, Digital Hash, Velvet Noise, Atmosphere), **FILTER** (-100 .. +100 percent), **PAN**, **LEVEL** (0 .. 100 percent, default 25) and the route button. The display draws the colour of the noise, faint while the noise is off.
@@ -118,15 +166,21 @@ Switch any oscillator to **SUB** in its TYPE selector. It plays one of six built
 
 ## Options page
 
-OPTIONS in the header opens a page with no display and six blocks.
+<!-- numbered-control-links -->
+
+**Control reference** · [Oscillator Options](../controls/osc-options.md)
+
+<!-- /numbered-control-links -->
+
+**OPTIONS** opens the oscillator setup page. It has seven blocks for a regular oscillator.
 
 - **OSCILLATOR:** ENV 1 (Env 1 shapes this oscillator) and SMOOTH (smooth interpolation).
-- **PITCH:** MODE (Semitones, Harmonics, Ratio, Step), BEND (follows the pitch bend; LED switch) and, while TRACK is off, **FIXED PITCH** (the MIDI note the oscillator plays whatever key you press; 0 is C3).
+- **PITCH:** MODE selects Semitones, Harmonics, Ratio or Step. **BEND** enables pitch bend for the oscillator. With **TRACK** off, **FIXED** sets the pitch independently of the played note.
 - **TRANSPOSE SNAP:** twelve note cells (C to B). Tap a cell to allow or forbid that note; the nearest allowed note wins, a tie goes down, and with no cell lit the snap is off. SNAP NOTE snaps the whole played note instead of the transpose alone.
-- **PHASE:** MEMORY (All Voices: PHASE and RAND for every note, the default; Contiguous: a note continues with the phases the previous note has now; Per Voice: each note starts with the phases captured from the previous note), LEGATO (a legato note takes the previous note's phases; the same switch as PHASE LEG on the [Master page](master-and-voice.md)) and RATIO source (Base note, Osc 1, Osc 2, Osc 3, Osc 4).
+- **PHASE:** MEMORY chooses whether each wavetable note uses PHASE and RAND (**All Voices**, the default), continues from the previous note's current phases (**Contiguous**) or recalls the phases saved for that voice (**Per Voice**). **LEGATO** enables phase inheritance for the oscillator in All Voices mode. **PHASE LEG** on the [Master page](master-and-voice.md) enables it globally. **RATIO** selects the base note or another oscillator as the pitch reference in Ratio mode.
 - **KEY ZONE:** LOW and HIGH note; **FOLD** (a note outside the zone plays as the note an octave or more away that lies inside; a zone narrower than an octave stays silent); **WARP** (outside its zone the oscillator still runs as the source of the other oscillators' warps, but is not heard).
-- **VELOCITY ZONE:** LOW and HIGH velocity and OVERRIDE.
-- **UNISON SHAPE:** CURVE (detune curve), SHAPE (blend shape), VOICE LAW (Equal power or Fixed gain) and STACK repeat (1x, 2x, 3x).
+- **VELOCITY ZONE** sets the LOW and HIGH velocity limits.
+- **UNISON SHAPE** has **CURVE** for the detune distribution. Wavetable unison also uses **SHAPE** for voice blend, **LAW** for the Classic or Modern gain and pan rules, and **STACK** for repeat count. The **STACK** selector in Detail chooses the intervals.
 
 Controls that do not apply in the current state are hidden (FIXED PITCH while TRACK is on, for example).
 
