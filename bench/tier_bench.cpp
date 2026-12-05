@@ -7,7 +7,7 @@
 //   synthyboy_tier_bench --presets DIR [--core N] [--set settings|ladder|tiers|quick] [--config PROFILE]... [--load NAME]... [--all-presets]
 //                        [--seconds 30] [--repeat N] [--budget PCT] [--notes K] [--retrigger 1] [--paced] [--csv FILE] [--block 128] [--sr 44100] [--no-ftz]
 //                        [--sections] [--list] [--rt N] [--mlock] [--rt-gap MS] [--rt-require] [--no-helpers-away] [--retry-invalid N] [--pmu compute|cache] [--pmu-require]
-//                        [--evict] [--first-blocks N] [--start-budget-us N] [--fx-budget PCT] [--fx-budget-status] [--start-cache] [--modules] [--module-group GROUP] [--module-reps N] [--no-aa MASK] [--self-test]
+//                        [--evict] [--first-blocks N] [--start-budget-us N] [--fx-budget PCT] [--fx-budget-status] [--start-cache] [--modules] [--module-group GROUP] [--module-reps N] [--no-aa MASK] [--no-sw MASK] [--self-test]
 //
 //   --core N        pin the measuring thread to CPU N (Linux: sched_setaffinity; elsewhere the option is refused). The frequency governor is not touched. The CPU the run
 //                   really was on, its part number and its frequency settings are printed. The engine's helper threads are moved to the other CPUs (see --no-helpers-away).
@@ -61,6 +61,8 @@
 //   --no-aa MASK    switch the anti-aliasing changes OFF by their bits (core/include/synthyboy/aa_switch.h: 1 distortion ADAA, 2 warp ADAA, 4 BLEP, 8 BLAMP, 16 band limit,
 //                   32 library warp ADAA; 63 = all; decimal or 0x hex), before the engines are made. The cost of a stage is the median with --no-aa 0 minus the median with
 //                   --no-aa 63 in one binary.
+//   --no-sw MASK    switch engine savings OFF by their bits (core/include/synthyboy/measure_switch.h: 1 unison pitch ratios, 2 decimator runs, 4 Spectral prefetch, 8 shared decimation,
+//                   16 modulation memo, 32 mip level blend, 64 eager external spectra; 127 = all), before the engines are made: the A and B of a device A/B/A (a process per side).
 //   --all-presets   every .sbpreset below DIR instead of the default loads (the table of cost per preset per profile)
 //   --seconds S     measured audio per run (default 30; the first second of every run is played and not measured)
 //   --repeat N      run the whole list N times, one pass after the other (default 1). The summary then takes, per preset, the MEDIAN of the passes' 99th
@@ -117,6 +119,7 @@
 #include "synthyboy/aa_switch.h"
 #include "synthyboy/content_store.h"
 #include "synthyboy/engine.h"
+#include "synthyboy/measure_switch.h"
 #include "synthyboy/modulation.h"
 #include "synthyboy/preset.h"
 #include "synthyboy/state.h"
@@ -308,6 +311,7 @@ struct Options
     bool secondsGiven = false;       // --seconds was on the command line (--modules runs 2 s without it)
     uint32_t noAa = 0;               // --no-aa: the bits of synthyboy::aa::Off that are switched off
     bool noAaGiven = false;
+    uint32_t noSw = 0;               // --no-sw: the bits of synthyboy::measure::Off that are switched off
 };
 
 struct PresetData
@@ -883,7 +887,7 @@ int runSelfTest()
     std::fprintf (stderr, "%s\nusage: synthyboy_tier_bench --presets DIR [--core N] [--set settings|ladder|tiers|quick] [--config PROFILE]... [--load NAME]... [--all-presets] [--seconds 30] "
                           "[--notes K] [--retrigger 1] [--paced] [--repeat N] [--budget PCT] [--verify] [--no-fx-mute] [--scalar-filters] [--scalar-warp] [--no-voice-savings] [--csv FILE] [--block 128] [--sr 44100] [--no-ftz] [--sections] [--list] "
                           "[--rt N] [--mlock] [--rt-gap MS] [--rt-require] [--no-helpers-away] [--retry-invalid N] "
-                          "[--pmu compute|cache] [--pmu-require] [--evict] [--first-blocks N] [--start-budget-us N] [--fx-budget PCT] [--fx-budget-status] [--start-cache] [--modules] [--module-group GROUP] [--module-reps N] [--no-aa MASK] [--self-test]\n", message);
+                          "[--pmu compute|cache] [--pmu-require] [--evict] [--first-blocks N] [--start-budget-us N] [--fx-budget PCT] [--fx-budget-status] [--start-cache] [--modules] [--module-group GROUP] [--module-reps N] [--no-aa MASK] [--no-sw MASK] [--self-test]\n", message);
     std::exit (2);
 }
 } // namespace
@@ -1188,6 +1192,15 @@ int main (int argc, char** argv)
         else if (a == "--pmu-require") o.pmuRequire = true;
         else if (a == "--evict")       o.evict = true;
         else if (a == "--modules")     o.modules = true;
+        else if (a == "--no-sw")
+        {
+            char* end = nullptr;
+            const char* text = next();
+            const unsigned long mask = std::strtoul (text, &end, 0);
+            if (end == text || *end != '\0' || mask > static_cast<unsigned long> (synthyboy::measure::kAll))
+                usage ("--no-sw needs a mask 0 .. 127");
+            o.noSw = static_cast<uint32_t> (mask);
+        }
         else if (a == "--no-aa")
         {
             char* end = nullptr;
@@ -1219,6 +1232,7 @@ int main (int argc, char** argv)
     if (o.modules && ! o.secondsGiven)
         o.seconds = 2.0;
     synthyboy::aa::setOff (o.noAa);   // before any engine is made
+    synthyboy::measure::setOff (o.noSw);
     if (o.micro)
     {
 #if defined(__linux__)
@@ -1433,6 +1447,8 @@ int main (int argc, char** argv)
     std::printf ("synthyboy_tier_bench: %.0f Hz, block %d frames = %.3f ms, %.1f s measured per run after 1 s of warm-up, retrigger every %.2f s, flush-to-zero %s, %s%s%s\n", o.sampleRate, o.block,
                  budgetMs, o.seconds, o.retrigger, o.ftz ? "on" : "off", o.paced ? "blocks paced at real time" : "blocks back to back",
                  (o.savingsOff & kSavingFxMute) != 0 ? ", effects with mix 0 processed (--no-fx-mute)" : "", (o.savingsOff & kSavingVectorFilters) != 0 ? ", scalar filters (--scalar-filters)" : "");
+    if (o.noSw != 0)
+        std::printf ("engine savings switch: savings with these bits are OFF: %u (core/include/synthyboy/measure_switch.h)\n", static_cast<unsigned> (o.noSw));
     if (o.noAaGiven)
         std::printf ("anti-aliasing switch: changes with these bits are OFF: %u (core/include/synthyboy/aa_switch.h; 0 = all on, 63 = all off)\n", static_cast<unsigned> (o.noAa));
     if ((o.savingsOff & kSavingVectorWarp) != 0)

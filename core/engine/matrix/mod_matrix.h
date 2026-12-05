@@ -7,6 +7,7 @@
 #include <cstring>
 #include "../voice/voice_content.h"
 #include "../voice/param_index.h"
+#include "synthyboy/measure_switch.h"
 #include "synthyboy/modulation.h"
 
 namespace synthyboy
@@ -69,7 +70,7 @@ public:
 
     float value (int idx, const ParamInfo& info, const DestLaw& law, float base, float delta, bool fast) noexcept
     {
-        if (!isLogLaw (law))
+        if (bypass || !isLogLaw (law))
             return modulatedValue (info, law, base, delta, fast);
         Entry& e = entries[(static_cast<uint32_t> (idx) * 2654435761u) >> 28];
         const int32_t key = idx * 2 + (fast ? 1 : 0);
@@ -98,6 +99,7 @@ public:
     }
 
 private:
+    bool bypass = (synthyboy::measure::off() & synthyboy::measure::kModMemo) != 0; // measurements only (bench --no-sw 16)
     struct Entry
     {
         int32_t key = -1; // table index * 2 + fast, -1: empty

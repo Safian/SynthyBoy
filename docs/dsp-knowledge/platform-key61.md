@@ -75,6 +75,10 @@
 **XL with the new wavetable storage (package 4cb7934a).** The session's wavetable build time (`open_ms_detail_wavetables`) fell from 440.7 ms (previous package, float storage) to 3.1 ms after opening and 7.8 ms after the owner's test (views, Frame sweeps, table switches, chords); one disk-cache file of 1,640,468 B was written; MPC RSS stayed at 407,272 kB (VmHWM 410,868 kB) during the test. Not measured: the audio CPU of the int16 read (needs a bench A/B). `measured: .hw-local/mpc-perf/xl-wtstore-20261129/`
 
 
+## Project open
+
+- **What the plugin costs the host while a project opens** ([m-159](../measurements/README.md#m-159)): until the first audio block the plugin spends 15 ms of the 1.67 s; the longest call is `effMainsChanged` (the engine prepare, 116 ms), the 3813 parameter info calls 3.7 ms in all. A load that keeps the host's progress dialog up for minutes (from the Sounds INSTRUMENTS grid) is not inside a call of the plugin; a script cannot start that load (the grid needs a tap that `mpc-screen.py` does not make), so its cause on the host side is not measured.
+
 ## Engine memory, idle skip & Cortex-A17 compiler flags
 
 - **Lazy voice/filter pools & zero-volume voice skip:** Sharing `MorphScratch`/`shapeScratch`/tier-sized unison history across `SynthEngine`, moving `Voice::lib[4]` and `FilterImpl` delay arenas to lazy off-thread pools, and skipping DSP on zero-volume voices reduced offline live heap [m-066](../measurements/README.md#m-066) and gave low idle cost on both XL and Key 61 [m-067](../measurements/README.md#m-067). `test: core/tests/test_voice.cpp` (`voice_t044_voice_footprint_and_lazy_allocations`, `voice_t048_zero_volume_voice_skip_parity`).

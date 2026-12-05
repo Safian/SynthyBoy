@@ -8,6 +8,7 @@
 #include <cstring>
 #include <vector>
 #include "lib_osc.h"
+#include "synthyboy/measure_switch.h"
 #include "../dsp/section_timing.h"
 #include "../dsp/simd.h"
 
@@ -190,6 +191,8 @@ LibOsc::TypePayload LibOsc::makeTypePayload (double sampleRate, int maxUnison, i
     else if (type == kOscTypeSpectral)
     {
         p.specVoices.assign (static_cast<size_t> (std::min (kSpecU, cappedU)), spectral::SpectralVoice());
+        for (spectral::SpectralVoice& v : p.specVoices)
+            v.setPrefetch ((synthyboy::measure::off() & synthyboy::measure::kSpectralPrefetch) == 0); // measurements only
         for (auto& v : p.specVoices)
             v.prepare (sampleRate);
         p.filterGain.assign (spectral::kBins, 1.0f);
@@ -775,6 +778,8 @@ void LibOsc::update (const OscTick& t, const LibParams& p, const ContentSet* con
                     extValid[e] = true;
                     extSamples[e] = 0;
                     extStale[e] = true;
+                    if ((synthyboy::measure::off() & synthyboy::measure::kExtSpectra) != 0) // measurements only: the form before the lazy spectra
+                        computeExternalSpectrum (e);
                 }
             }
         s.gain = 1.0f;

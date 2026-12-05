@@ -15,10 +15,7 @@ The frames a Spectral voice makes after its start, one per hop of 512 samples (t
   the same bits. `test: core/spectral/tests/test_spectral.cpp spectral_the_prefetch_of_the_next_frame_does_not_change_the_output` (160 renders: mono and stereo, 8 block
   lengths from 1 to 1000, scan / loop / ping pong / one shot into the drain / moving manual position, with and without Smear: 0 differ).
 - **Host time: no difference** ([m-115](../measurements/README.md#m-115)): the Mac's caches hold the whole test and its prefetchers follow the arrays on their own.
-- HYPOTHESIS: on the Cortex-A17 (Key 61) and the Cortex-A76 (XL) the prefetch hides part of the gap between a frame in the engine and the same frame alone
-  (the CPU review gave 228 against 155 us per frame on the A17, item SP15).
-  Not measured on a device. The cache level of the hint (second level) is a choice by reasoning (the rest of the block runs between the hint and the frame), also not
-  measured; the A17 has one prefetch instruction without a level.
+- **Device time: no gain** ([m-147](../measurements/README.md#m-147)): with the prefetch the Key 61 median is 1.6 % HIGHER (ranges separated), on the XL it is the same (0.8 %, overlapping), the p99 is the same on both. The gap between a frame in the engine and the same frame alone (228 against 155 us per frame on the A17) is not closed by the hint. The cache level of the hint (second level) was chosen by reasoning.
 
 ## Open
 
