@@ -8,7 +8,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van). Eg
 2. **Hátralévő `armv7` (Key 61) futásellenőrzések**: az újratervezett `Osc` képernyő utómunkái (`T-026`) és a `PRESET` dupla koppintás lefagyásának ellenőrzése. Kész, ha mindkettő tiszta a Key 61-en.
 3. **Egy közös checkoutban véletlenül bekerült commitok és az XL betöltési SEGV kérdése**: az owner döntse el, marad-e vagy visszacsinálódik a `program_list.h` / `state.cpp` változás (`335abd47b`, `37d41f579`), erősítse meg, hogy az XL `effSetChunk` SEGV megszűnt, és hogy a `mixerDestination56LabelStyle` (`e8a6d1219`) fagyás nélkül betölt a Key 61-en és az XL-en.
 4. **A rálátó görbék hiányoznak, amikor a plane nem látszik (készenlét, a host képnézői)**: a `T-125` csak az ébredést igazolta (`m-093`, `m-095`); készenlétben a plane ki van kapcsolva, ezért a görbék eltűnnek. A javítás a `T-302`. Kész, ha készenlétben is látszanak a görbék.
-5. **List UI v2 és a host-popup ellenőrzése minden képernyőn**: hátravan a 0. elem kiválasztása, a címek és a görgetőkerék (`T-076`, `T-200`, `T-206`). Kész, ha mindhárom működik az eszközökön.
+5. **A listapanel ellenőrzése minden képernyőn**: hátravan az eszközön látni a nyitást, a levélsoros és a panel melletti lezárást, a fülváltásos lezárást és a görgetőkereket (`T-076`, `T-200`). Kész, ha mindkettő működik az eszközökön.
 6. **Hivatalos kiadásjelölt zipek (`armv7` + `aarch64`), SHA-256 összegek, tiszta zip-telepítés**: a legutóbbi UI- és skinjavításokkal kell újraépíteni a `--release` zipeket; hátravan a host-UI hibajelzés arra az esetre, ha az overlay nem indul. Kész, ha a zipek újraépültek, az összegek és a `tested.json` megvannak, és a telepítés tiszta mindkét eszközön.
 7. **Key 61 preset- és CPU-kilógók**: a Key 61 és az offline preset-szintek közti hibák zárása, a maradék 147 preset meghallgatása (`T-150`) és egy több sávos Key 61 CPU/RAM-próba. Kész, ha mindhárom lezárult.
 8. **Key 61 `audioMasterUpdateDisplay` akadások, elavult oldalak és a `37 > 32` build-hibakimenet**: a többmásodperces host-fagyások csökkentése (`7.4–11.2 s`), a 32 és 37 fülös kezelés eldöntése (`scripts/build-mpc.sh`), a `Mod` `suspendNative` és az LFO/Filter csomópontok csökkentésének befejezése. Kész, ha a Key 61 fülváltásai nem lassúak és nem villantanak rossz fület.
@@ -20,7 +20,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van). Eg
 - [ ] T-325 Eszközön megnézni: a Mixer faderei a felső és az alsó megállásnál a skála legfelső, illetve legalsó jelén állnak (Key 61 és XL; a skála a `fader.thumb_travel` szabályból jön).
 ### Listák (minden képernyő)
 
-- [ ] T-200 Eszközön megnézni: az XL-en a Voice STEP lista nyolc sorral nyílik és a sor kiválasztása lépést vált; mindkét eszközön nyitott listán az adatkerék, az Enter és az első sor kiválasztása működik.
+- [ ] T-200 Eszközön megnézni (az oldalon belüli listapanel): az XL-en a Voice STEP lista nyolc sorral nyílik és a sor kiválasztása lépést vált; minden lista levélsora lezárja a listát, a panel melletti koppintás és a fülváltás is; a cím és a lapozósor a fül határain belül látszik (Key 61 és XL).
   - megjegyzés: 
 
 ### Play
@@ -139,7 +139,6 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van). Eg
 
 ## Kód, dokumentáció, döntések (eszköz nélkül)
 
-- [ ] T-328 `docs/dsp-knowledge/skin-host-behaviour.md` 17. sora szerint a listák nem használják a host `MenuOverlay`-t, a későbbi szakaszok és a kód szerint igen; kész, ha a sor a lista tartályáról szóló döntés (oldalon belüli panel mérése) után az aktuális tényt írja.
 - [ ] T-329 A skinben 63 `NonZero/` handle van (pl. `skin/TUI.json` 22867. sor, `defs_osc.json`), pedig a saját szabályunk és az Open MPC `SDK-PORTING.md` szerint a `NonZero` semmit nem rejt el; kész, ha mind `IndexedEnabling/1/2/` alakra van írva, vagy ki van mutatva, hogy nem láthatóságra szolgál.
 - [ ] T-330 A `defs_common.json` `NumericOverlay` típusa (LFO alakszerkesztő törtérték-bevitele) nincs igazolva; az Open MPC `NOTES.md` "KnobOverlay" része szerint a `knob overlay` a működő érték-overlay (dupla koppintás, `Show Overlay`), nálunk 0 találat; kész, ha az értékbevitel az Open MPC leírása szerint van megírva.
 - [ ] T-331 Filmcsík-méret: az Open MPC `NOTES.md` ("Knob filmstrips over 16384 px") szerint a 16384 px-nél hosszabb csík elcsúszik; a skin validátorban nincs rá szabály; kész, ha a `validate_synthyboy_skin.py` elutasítja a hosszabb csíkot.
@@ -151,7 +150,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van). Eg
 - [ ] T-020 Nyitott: az owner füle egy Dist warp presetnél előtte/utána (`--no-aa 16` adja a régi olvasást); a polinomformák nem kerülnek be, az XL-en a könyvtár gyorsabb ([m-152](docs/measurements/README.md#m-152)).
 - [ ] T-022 [EZKÖZÖN] Füllel ellenőrizni a gyors felfelé menő szűrőburkolókat (minden mozgó cutoffos render megváltozott minden tieren) és az XL szintkeverését (költsége [m-155](docs/measurements/README.md#m-155)); a simító sorozat eszközköltségére nincs kapcsoló, amivel szemben mérhető volna. Kész, ha meghallgatva van.
 - [ ] T-047 Alvó rack jelzés: a motoroldal kész (`LiveValues::fxAsleep`), az üresjárati CPU mérve ([m-156](docs/measurements/README.md#m-156)). Nyitott, eszköz kell: az FX lánc csatlakozói szürkék, amíg a mutatott rack alszik (`components/native/fx_chain_tile/fx_chain_tile.py`, a megjelenítő szál által az `fxAsleep`-ből közzétett 0/1 natív kezelő, a szürke `Image` az `IndexedEnabling/1/2/`-vel kapuzva a `skin/defs_fx.json`-ban); ellenőrizd XL-en és Key 61-en, hogy a váltás nem villan. Kész, ha a szürkülés működik.
-- [ ] T-076 Adatkerék nyitott listán: a host MenuOverlay-popupban mérten nem ér el a pluginhoz (`docs/dsp-knowledge/skin-host-behaviour.md`); az oldalon belüli listapanel próbája dönti el (`agy/hydrogen-worker-e47851b6ee`, eszközmérés), addig ezen a tételen nincs munka.
+- [ ] T-076 Adatkerék nyitott listapanelen: a Key 61-en a kerék nem éri el a sorokat (forgatás nincs hatással, a megnyomása a host TRACK SETTINGS-ét nyitja; `m-167`); az XL nincs mérve. Kész, ha mindkét eszközön ismert, hogyan lép a kerék a panel soraiban (vagy el van döntve, hogy nem lép).
 - [ ] T-086 [OWNER] Döntés és hozzászólás Andy vlogkommentjének tényhelyesbítéseiről.
 - [ ] T-087 Az 1.0 utáni teendők (`param lock`, `MIDI learn`, nagy felbontású wavetable, RR hangprioritás, burkolónkénti kezdőpont, wavetable-zajra): a kiadás után válogasd szét; kész, ha mindegyikből tétel vagy törlés lett.
 - [ ] T-221 Key 61: a host Q-Link áttekintő nézete preset-váltás után az új Q értékekkel és nevekkel (a host újraolvasása után, plugin-frissítés nélkül) rögzítendő, az eredmény `measurements.csv` sor.
