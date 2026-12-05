@@ -3,6 +3,7 @@
   "sizes": {
     "choice_list.drawer": [0, 110, 426, 690],
     "choice_list.title_bar": [0, 0, 426, 110],
+    "choice_list.inpage_tab_top": 110,
     "choice_list.title_rect": [24, 0, 378, 110],
     "choice_list.rows": 10,
     "choice_list.row_y": 112,

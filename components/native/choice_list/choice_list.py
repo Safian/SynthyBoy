@@ -501,7 +501,7 @@ def inpage_panel_instance():
         "List Panel",
         INPAGE_PANEL,
         {"version": 1, "handleName": "Data"},
-        (0, 0, screen_w, screen_h),
+        (0, -_size("choice_list.inpage_tab_top"), screen_w, screen_h),   # a tab starts 110 px below the screen top (page y = tab y + 110): the panel keeps the popup's screen coordinates
         show="Hide",
         gates=(f"IndexedEnabling/1/2/{h['open']}",),
     )

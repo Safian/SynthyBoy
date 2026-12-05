@@ -829,9 +829,9 @@ def check_inpage_probe(page, definitions, findings):
             where = json_path(["pageData", "tabs", t, "componentDefinition", "componentsData", n])
             if n != len(entries) - 1:
                 findings.error(where, f"tab '{tab['tabName']}': the nativeListPanel instance must be the LAST component (it paints over the page)")
-            if (bounds.get("showWhenDataModelInvalid") != "Hide" or bounds.get("boundsType") != "Absolute" or bounds.get("bounds") != "0 0 1280 800"
+            if (bounds.get("showWhenDataModelInvalid") != "Hide" or bounds.get("boundsType") != "Absolute" or bounds.get("bounds") != "0 -110 1280 800"
                     or bounds.get("additionalInvalidatingHandles") != [f"IndexedEnabling/1/2/{open_param}"]):
-                findings.error(where, f"tab '{tab['tabName']}': the nativeListPanel instance must cover 0 0 1280 800 and be gated on IndexedEnabling/1/2/{open_param} with showWhenDataModelInvalid Hide")
+                findings.error(where, f"tab '{tab['tabName']}': the nativeListPanel instance must cover 0 -110 1280 800 (the screen, a tab starts 110 px below the screen top) and be gated on IndexedEnabling/1/2/{open_param} with showWhenDataModelInvalid Hide")
     if placed == 0:
         findings.error("$.pageData.tabs", "in-page probe skin: no tab places nativeListPanel")
 
