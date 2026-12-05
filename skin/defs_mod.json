@@ -2452,7 +2452,7 @@
            "style": "SemiBold",
            "height": 22.8
           },
-          "colour": "ff8fa2c0",
+          "colour": "ff829bc4",
           "justification": "left verticallyCentred",
           "case": "Original"
          },
@@ -2470,7 +2470,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "8 0 99 60"
+        "bounds": "8 14 99 32"
        }
       },
       {

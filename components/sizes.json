@@ -690,18 +690,25 @@
         "playLfoRetrigTitled": {"file": "defs_play.json", "variant": "titled", "width": 194, "caption_text": "RETRIG", "focus": true, "button_id": 15, "button_count": 16},
         "playOscSourceTitled": {"file": "defs_play.json", "variant": "titled_typed", "width": 408, "button_id": 1, "button_count": 16, "inactive": "NativeInactive playOscSourceTitled"}
     },
+    "name_value.skin_number_variants": {
+        "above": {"box_height": 56, "max_box_width": 132, "caption_box": 24, "value_height": 22.0, "name_height": 15.0, "name_type": "Name", "name_justification": "horizontallyCentred verticallyCentred"},
+        "side": {"name_pad": 8, "name_type": "Name", "name_justification": "left verticallyCentred",
+                 "sizes": {"32": {"value_height": 20.0, "name_height": 22.8}, "40": {"value_height": 30.4, "name_height": 21.3}, "48": {"value_height": 16.0, "name_height": 14.0}}}
+    },
     "name_value.skin_number_cells": {
-        "masterNative_number_116x152": {"file": "defs_master.json", "image": "name_value_box_116x56.png", "face": "0 41 116 56", "value": [0, 41, 116, 56], "value_height": 22.0, "name": [0, 0, 116, 24], "name_height": 15.0, "name_colour": "text.icon", "name_justification": "horizontallyCentred verticallyCentred", "name_type": "Name"},
-        "masterNative_number_176x80": {"file": "defs_master.json", "image": "name_value_box_132x56.png", "face": "22 24 132 56", "value": [22, 24, 132, 56], "value_height": 22.0, "name": [0, 0, 176, 24], "name_height": 15.0, "name_colour": "text.icon", "name_justification": "horizontallyCentred verticallyCentred", "name_type": "Name"},
-        "masterNative_number_236x152": {"file": "defs_master.json", "image": "name_value_box_132x56.png", "face": "52 41 132 56", "value": [52, 41, 132, 56], "value_height": 22.0, "name": [0, 0, 236, 24], "name_height": 15.0, "name_colour": "text.icon", "name_justification": "horizontallyCentred verticallyCentred", "name_type": "Name"},
-        "filterNativeNv_151x60": {"file": "defs_mod.json", "image": "name_value_box_44x32.png", "face": "107 14 44 32", "value": [107, 14, 44, 32], "value_height": 20.0, "name": [8, 0, 99, 60], "name_height": 22.8, "name_colour": "text.label", "name_justification": "left verticallyCentred", "name_type": "Name"},
-        "oscNativeSetting_number_171x128": {"file": "defs_osc.json", "image": "name_value_box_68x48.png", "face": "103 40 68 48", "value": [103, 40, 68, 48], "value_height": 16.0, "name": [8, 40, 95, 48], "name_height": 14.0, "name_colour": "text.label", "name_justification": "left verticallyCentred", "name_type": "Name"},
-        "oscNativeSetting_number_105x128": {"file": "defs_osc.json", "image": "name_value_box_52x48.png", "face": "53 40 52 48", "value": [53, 40, 52, 48], "value_height": 16.0, "name": [8, 40, 45, 48], "name_height": 14.0, "name_colour": "text.label", "name_justification": "left verticallyCentred", "name_type": "Name"},
-        "oscNumber_196x40": {"file": "defs_osc.json", "image": "name_value_box_84x40.png", "face": "112 0 84 40", "value": [112, 0, 84, 40], "value_height": 30.4, "name": [8, 0, 104, 40], "name_height": 21.3, "name_colour": "text.label", "name_justification": "left verticallyCentred", "name_type": "Name"},
-        "masterNative_number_300x80": {"file": "defs_tuning.json", "image": "name_value_box_132x56.png", "face": "84 24 132 56", "value": [84, 24, 132, 56], "value_height": 22.0, "name": [0, 0, 300, 24], "name_height": 15.0, "name_colour": "text.icon", "name_justification": "horizontallyCentred verticallyCentred", "name_type": "Name"},
-        "masterNative_number_404x80": {"file": "defs_tuning.json", "image": "name_value_box_132x56.png", "face": "136 24 132 56", "value": [136, 24, 132, 56], "value_height": 22.0, "name": [0, 0, 404, 24], "name_height": 15.0, "name_colour": "text.icon", "name_justification": "horizontallyCentred verticallyCentred", "name_type": "Name"},
-        "voiceHeaderLength": {"file": "defs_voice.json", "image": "hdr_length_200x40.png", "face": "0 0 200 40", "value": [120, 0, 80, 40], "value_height": 16.0, "name": [8, 0, 112, 40], "name_height": 12.0, "name_colour": "text.label", "name_justification": "left verticallyCentred", "name_type": "Name"},
-        "voiceHeaderStepValue": {"file": "defs_voice.json", "image": "hdr_stepvalue_228x40.png", "face": "0 0 228 40", "value": [116, 0, 112, 40], "value_height": 16.0, "name": [8, 0, 108, 40], "name_height": 12.0, "name_colour": "text.label", "name_justification": "left verticallyCentred", "name_type": "Value"}
+        "masterNative_number_116x152": {"file": "defs_master.json", "variant": "above", "width": 116, "y": 41},
+        "masterNative_number_176x80": {"file": "defs_master.json", "variant": "above", "width": 176, "y": 24, "inactive": "NativeInactive masterNative_number_176x80"},
+        "masterNative_number_236x152": {"file": "defs_master.json", "variant": "above", "width": 236, "y": 41},
+        "filterNativeNv_151x60": {"file": "defs_mod.json", "variant": "side", "width": 151, "height": 60, "box_width": 44, "box_height": 32},
+        "oscNativeSetting_number_171x128": {"file": "defs_osc.json", "variant": "side", "width": 171, "height": 128, "box_width": 68, "box_height": 48},
+        "oscNativeSetting_number_105x128": {"file": "defs_osc.json", "variant": "side", "width": 105, "height": 128, "box_width": 52, "box_height": 48},
+        "oscNumber_196x40": {"file": "defs_osc.json", "variant": "side", "width": 196, "height": 40, "box_width": 84, "box_height": 40},
+        "masterNative_number_300x80": {"file": "defs_tuning.json", "variant": "above", "width": 300, "y": 24},
+        "masterNative_number_404x80": {"file": "defs_tuning.json", "variant": "above", "width": 404, "y": 24, "inactive": "NativeInactive masterNative_number_404x80"}
+    },
+    "name_value.skin_header_number_cells": {
+        "voiceHeaderLength": {"file": "defs_voice.json", "image": "hdr_length_200x40.png", "face": "0 0 200 40", "value": [120, 0, 80, 40], "value_height": 16.0, "name": [8, 0, 112, 40], "name_height": 12.0, "name_justification": "left verticallyCentred", "name_type": "Name"},
+        "voiceHeaderStepValue": {"file": "defs_voice.json", "image": "hdr_stepvalue_228x40.png", "face": "0 0 228 40", "value": [116, 0, 112, 40], "value_height": 16.0, "name": [8, 0, 108, 40], "name_height": 12.0, "name_justification": "left verticallyCentred", "name_type": "Value"}
     },
     "panel.skin_block_cards": {
         "masterNativeBlock_output": {"file": "defs_master.json", "size": [756, 252], "title": "OUTPUT"},
@@ -820,10 +827,6 @@
         "lfoEditOptionalNumber14": {"file": "defs_lfo.json", "inactive": "lfoEditInactiveOptionalNumber14", "active": "lfoEditNumber14", "gate": "NativeOptionalGate0", "active_focus": "Yes", "name": "state", "coarse": true},
         "lfoEditOptionalNumber15": {"file": "defs_lfo.json", "inactive": "lfoEditInactiveOptionalNumber15", "active": "lfoEditNumber15", "gate": "NativeOptionalGate0", "active_focus": "Yes", "name": "state", "coarse": true},
         "lfoEditOptionalNumber20": {"file": "defs_lfo.json", "inactive": "lfoEditInactiveOptionalNumber20", "active": "lfoEditNumber20", "gate": "NativeOptionalGate0", "active_focus": "Yes", "name": "state", "coarse": true}
-    },
-    "selector.skin_read_only_cells": {
-        "NativeInactive masterNative_number_176x80": {"file": "defs_master.json", "face": {"name": "Face", "image": "name_value_box_132x56_disabled.png", "rect": "22 24 132 56"}, "labels": [{"name": "name", "height": 15.0, "colour": "ffb9bdc9", "justification": "horizontallyCentred verticallyCentred", "case": "Original", "kind": "Name", "handle": "Caption", "rect": "0 0 176 24"}, {"name": "value", "height": 22.0, "colour": "ffb9bdc9", "justification": "horizontallyCentred verticallyCentred", "case": "Original", "kind": "Value", "handle": "Data", "rect": "22 24 132 56"}]},
-        "NativeInactive masterNative_number_404x80": {"file": "defs_tuning.json", "face": {"name": "Face", "image": "name_value_box_132x56_disabled.png", "rect": "136 24 132 56"}, "labels": [{"name": "name", "height": 15.0, "colour": "ffb9bdc9", "justification": "horizontallyCentred verticallyCentred", "case": "Original", "kind": "Name", "handle": "Caption", "rect": "0 0 404 24"}, {"name": "value", "height": 22.0, "colour": "ffb9bdc9", "justification": "horizontallyCentred verticallyCentred", "case": "Original", "kind": "Value", "handle": "Data", "rect": "136 24 132 56"}]}
     },
     "level.skin_stacked_dials": {
         "masterNative_dial_bi_150x152": {"file": "defs_master.json", "size": [150, 152], "caption_height": 24, "polarity": "BiPolar"},

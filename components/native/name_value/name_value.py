@@ -440,10 +440,37 @@ def disabled_cell_definition(enabled):
 
 
 def number_cells(skins_dir, file):
-    """The number cells of `name_value.skin_number_cells` that live in skin/`file`: {definition key: definition} (the box pictures are the component's own)."""
-    return {key: number_cell_definition(row["image"], row["face"], row["value"], row["value_height"], row["name"], row["name_height"], row["name_colour"],
-                                        row["name_justification"], row["name_type"])
-            for key, row in _style_size("name_value.skin_number_cells").items() if row["file"] == file}
+    """The number cells that live in skin/`file`: {definition key: definition}, each with its disabled twin when the row names one (derived by `disabled_cell_definition`).
+    A row of `name_value.skin_number_cells` holds `file`, `variant` (a key of `name_value.skin_number_variants`, which owns every look value), the cell `width` and the placement:
+    variant "above" (caption above a box of the variant's height, box centred, at `y`) or "side" (caption left of a `box_width` x `box_height` box on the right, centred in the cell `height`);
+    `inactive` names the twin. The box picture is drawn at its real size (`write_number_box`); the caption colour is `text.muted`, the value colour `field.value`.
+    The voice header cells (`name_value.skin_header_number_cells`) keep their own picture and rects: their pictures have no recipe."""
+    cells = {}
+    variants = _style_size("name_value.skin_number_variants")
+    for key, row in _style_size("name_value.skin_number_cells").items():
+        if row["file"] != file:
+            continue
+        variant, width = variants[row["variant"]], row["width"]
+        if row["variant"] == "above":
+            box_w, box_h = min(variant["max_box_width"], width), variant["box_height"]
+            face_x, face_y = (width - box_w) // 2, row["y"]
+            name, sizes = (0, 0, width, variant["caption_box"]), variant
+        else:
+            box_w, box_h = row["box_width"], row["box_height"]
+            face_x, face_y = width - box_w, (row["height"] - box_h) // 2
+            name, sizes = (variant["name_pad"], face_y, face_x - variant["name_pad"], box_h), variant["sizes"][str(box_h)]
+        face = (face_x, face_y, box_w, box_h)
+        image = write_number_box(skins_dir, box_w, box_h)
+        if row.get("inactive"):
+            write_number_box(skins_dir, box_w, box_h, disabled=True)
+        cells[key] = number_cell_definition(image, face, face, sizes["value_height"], name, sizes["name_height"], "text.muted", variant["name_justification"], variant["name_type"])
+        if row.get("inactive"):
+            cells[row["inactive"]] = disabled_cell_definition(cells[key])
+    for key, row in _style_size("name_value.skin_header_number_cells").items():
+        if row["file"] == file:
+            cells[key] = number_cell_definition(row["image"], row["face"], row["value"], row["value_height"], row["name"], row["name_height"], "text.muted",
+                                                row["name_justification"], row["name_type"])
+    return cells
 
 
 def build_skin_definitions_master(skins_dir):
