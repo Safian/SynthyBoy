@@ -820,15 +820,19 @@ def cmd_promote(a):
                 json.dump({"id": a.pack, "name": a.pack_name or pdir_name, "version": "0.1.0", "description": f"Wavetables made with the SynthyBoy wavetable lab, CC0-1.0."}, f, indent=1)
                 f.write("\n")
         root = base
+        dest = os.path.join(root, a.category, slug + ".json")
     else:
         root = os.path.join(REPO, "content-src", "wavetables")
-    dest = os.path.join(root, a.category, slug + ".json")
+        dest = os.path.join(root, a.category, slug, "recipe.json")
     if os.path.exists(dest) and not a.force:
         sys.exit(f"{dest} exists (use --force to replace it)")
     os.makedirs(os.path.dirname(dest), exist_ok=True)
     with open(dest, "w", encoding="utf-8") as f:
         json.dump(r, f, indent=1, ensure_ascii=False)
         f.write("\n")
+    if not a.pack:
+        import wavetable_docs as wd
+        wd.populate_wave_folder(os.path.dirname(dest), a.category, slug, r, preserve_knowledge=True)
     print(f"recipe written: {os.path.relpath(dest, REPO)}")
     cmd = [sys.executable, os.path.join(HERE, "gen-content-pack.py")] + (["--addon", pdir_name] if a.pack else ["--only", a.category])
     print("regenerating: " + " ".join(os.path.relpath(c, REPO) if c.startswith(REPO) else c for c in cmd))
@@ -870,14 +874,19 @@ def cmd_check(a):
         for cat in sorted(os.listdir(root)) if os.path.isdir(root) else []:
             d = os.path.join(root, cat)
             if os.path.isdir(d):
-                paths += [os.path.join(d, f) for f in sorted(os.listdir(d)) if f.endswith(".json")]
+                for f in sorted(os.listdir(d)):
+                    fp = os.path.join(d, f)
+                    if os.path.isdir(fp) and os.path.isfile(os.path.join(fp, "recipe.json")):
+                        paths.append((f, os.path.join(fp, "recipe.json")))
+                    elif f.endswith(".json"):
+                        paths.append((f[:-5], fp))
     if a.run:
-        paths += [p for _, _, p in list_candidates(os.path.abspath(a.run))]
-    for p in paths:
+        paths += [(n, p) for n, _, p in list_candidates(os.path.abspath(a.run))]
+    for slug, p in paths:
         r, errors, warnings = load_recipe(p)
         if r is not None and not errors:
             try:
-                data = wl.table_samples(r, os.path.basename(p)[:-5])
+                data = wl.table_samples(r, slug)
                 if len(data) % N or not 1 <= len(data) // N <= 256:
                     errors.append("renders to a wrong length")
                 if not np.all(np.isfinite(data)):
@@ -902,15 +911,20 @@ def cmd_rerender(a):
     for cat in wl.CATEGORIES:
         d = os.path.join(root, cat)
         for fn in sorted(os.listdir(d)) if os.path.isdir(d) else []:
-            if not fn.endswith(".json"):
+            p = os.path.join(d, fn)
+            if os.path.isdir(p) and os.path.isfile(os.path.join(p, "recipe.json")):
+                slug, rpath = fn, os.path.join(p, "recipe.json")
+            elif fn.endswith(".json"):
+                slug, rpath = fn[:-5], p
+            else:
                 continue
-            with open(os.path.join(d, fn), encoding="utf-8") as f:
+            with open(rpath, encoding="utf-8") as f:
                 r = json.load(f)
             if json.dumps(r.get("source", {})).find('"legacy"') >= 0:
-                legacy.append(f"{cat}/{fn[:-5]}")
+                legacy.append(f"{cat}/{slug}")
                 continue
             r["frames"] = a.frames
-            write_candidate(run, fn[:-5], cat, r)
+            write_candidate(run, slug, cat, r)
             n += 1
     with open(os.path.join(run, "run.json"), "w", encoding="utf-8") as f:
         json.dump({"rerender": a.frames, "legacy_left": legacy, "created": datetime.date.today().isoformat()}, f, indent=1)

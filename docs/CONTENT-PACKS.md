@@ -13,7 +13,7 @@ Everything in the factory packs is synthesised by `scripts/gen-content-pack.py` 
 ## Layout
 
 ```
-content-src/wavetables/<Category>/<slug>.json     the recipes of the factory pack (one table each)
+content-src/wavetables/<Category>/<slug>/recipe.json   the recipes of the factory pack (one folder per table, with scripts/generate.py, scripts/USAGE.md, KNOWLEDGE.md)
 content-src/addons/<dir>/pack.json                an add-on pack: {"id","name","version","description"}
 content-src/addons/<dir>/<Category>/<slug>.json   its recipes
 content/factory-wavetables/<Category>/<slug>.flac generated (committed), with contentpack.json
@@ -23,7 +23,7 @@ Categories are the six folders `Analog Digital Spectral Vocal Metallic Noise`. T
 
 ## Add a table to the factory pack
 
-1. Write `content-src/wavetables/<Category>/<slug>.json` (copy a neighbour; format below). `slug` = file name = what presets will name, so choose it once.
+1. Write `content-src/wavetables/<Category>/<slug>/recipe.json` (copy a neighbour or use `wavetable-lab.py promote`, which also creates `scripts/generate.py`, `scripts/USAGE.md`, and `KNOWLEDGE.md`). `slug` = folder name = what presets will name, so choose it once.
 2. `python3 scripts/wavetable-lab.py check` (validates and renders every recipe).
 3. `python3 scripts/gen-content-pack.py --only <Category>` writes the `.flac` files and the manifest of that category; `--list` prints the catalogue; `--check` verifies everything is what the recipes make (the numpy of the machine that made the files; a different numpy release may differ by one least-significant bit: regenerate then).
 4. Update the catalogue in `docs/usermanual/factory-content.md` by hand.

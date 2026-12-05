@@ -1,0 +1,1 @@
+../../../../scripts/wavetable-generate.py

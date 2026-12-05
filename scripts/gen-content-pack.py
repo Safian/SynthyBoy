@@ -9,7 +9,7 @@
 #   factory-wavetables/   pack com.safian.synthyboy.factory-wavetables, kind "wavetables": <Category>/<slug>.flac (the tables of the six categories Analog, Digital, Spectral, Vocal, Metallic, Noise; 16 bit
 #                 mono FLAC, block size 2048, 2048 samples per frame, up to 256 frames: what core/engine/osc/content_set.cpp reads via parseWavetableWav: N * 2048 samples is a table of N frames;
 #                 ContentStore also reconstructs canonical 44-byte WAV bytes when a preset asks for <slug>.wav). Every table is a RECIPE
-#                 (content-src/wavetables/<Category>/<slug>.json, scripts/wavetable_lib.py); the manifest lists "category" and "title" per file. Add-on packs: content-src/addons/<dir>/ -> content-addons/<dir>/.
+#                 (content-src/wavetables/<Category>/<slug>/recipe.json, scripts/wavetable_lib.py); the manifest lists "category" and "title" per file. Add-on packs: content-src/addons/<dir>/ -> content-addons/<dir>/.
 #   factory-samples/      pack com.safian.synthyboy.factory-samples, kind "samples": samples/*.wav (12 one-shots, loops and textures, 44.1 kHz, peak -1 dBFS, a 'smpl' chunk with the
 #                 root note and the loop where there is one), instruments/<name>/<name>.sfz + instruments/<name>/samples/*.wav (3 key-mapped instruments for the Multisample
 #                 type), impulses/*.wav (3 stereo impulse responses for Convolve, each under 1.5 s)
@@ -410,7 +410,7 @@ def table_shape_collection(name):
     return np.concatenate([finish_frame(x, limit=120) for x in shapes])
 
 
-LEGACY_TABLES = {   # the first 16 tables, hand written: their recipes (content-src/wavetables/*/*.json) are `legacy` nodes naming a function here, so the files stay byte for byte what they were
+LEGACY_TABLES = {   # the first 16 tables, hand written: their recipes (content-src/wavetables/*/*/recipe.json) are `legacy` nodes naming a function here, so the files stay byte for byte what they were
     "formant_sweep_aeiou": table_formant_sweep, "choir_singers_shift": table_choir_shift, "overtone_throat_sweep": table_overtone_throat,
     "pwm_triple_stack": table_pwm_stack, "pwm_saw_blend": table_pwm_saw_blend, "pwm_dual_phase": table_pwm_dual_phase,
     "additive_bell_strike": table_bell_strike, "additive_glass_harmonica": table_glass_harmonica,
@@ -844,7 +844,7 @@ IMPULSES = [("small_room.wav", make_ir_room), ("plate.wav", make_ir_plate), ("ca
 
 
 # ------------------------------------------------------------------------------------------------------------------------------------- the packs
-# A wavetable is a RECIPE (JSON, format "synthyboy-wavetable-recipe/1", scripts/wavetable_lib.py): content-src/wavetables/<Category>/<slug>.json for the factory pack, and
+# A wavetable is a RECIPE (JSON, format "synthyboy-wavetable-recipe/1", scripts/wavetable_lib.py): content-src/wavetables/<Category>/<slug>/recipe.json for the factory pack, and
 # content-src/addons/<dir>/pack.json + <Category>/<slug>.json for every add-on pack (written to content-addons/<dir>/ with its own contentpack.json). The file of a recipe is
 # <Category>/<slug>.flac in its pack; the manifest lists "category" and "title" of every wavetable. Adding a table = adding a recipe file. The category folders are the six of wavetable_lib.CATEGORIES.
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -857,7 +857,7 @@ ADDON_RECIPES = os.path.join(HERE, "..", "content-src", "addons")
 
 
 def load_recipes(root):
-    """[{category, slug, recipe}] of a recipe folder (<Category>/<slug>.json), recipes validated; a problem stops the script with the list of errors."""
+    """[{category, slug, recipe}] of a recipe folder (<Category>/<slug>/recipe.json or <Category>/<slug>.json), recipes validated; a problem stops the script with the list of errors."""
     out, bad = [], []
     if not os.path.isdir(root):
         return out
@@ -869,16 +869,21 @@ def load_recipes(root):
             bad.append(f"{d}: not a category folder ({', '.join(wl.CATEGORIES)})")
             continue
         for fn in sorted(os.listdir(d)):
-            if not fn.endswith(".json"):
+            p = os.path.join(d, fn)
+            if os.path.isdir(p) and os.path.isfile(os.path.join(p, "recipe.json")):
+                slug, rpath = fn, os.path.join(p, "recipe.json")
+            elif fn.endswith(".json"):
+                slug, rpath = fn[:-5], p
+            else:
                 continue
-            with open(os.path.join(d, fn), "r", encoding="utf-8") as f:
+            with open(rpath, "r", encoding="utf-8") as f:
                 r, errors, _warnings = wl.clean_recipe(json.load(f))
             if r is not None and r.get("category", cat) != cat:
                 errors.append(f"category {r.get('category')!r} differs from the folder {cat}")
             if errors:
-                bad += [f"{cat}/{fn}: {e}" for e in errors]
+                bad += [f"{cat}/{slug}: {e}" for e in errors]
                 continue
-            out.append({"category": cat, "slug": fn[:-5], "recipe": r})
+            out.append({"category": cat, "slug": slug, "recipe": r})
     if bad:
         sys.exit("recipe errors:\n  " + "\n  ".join(bad))
     return out
