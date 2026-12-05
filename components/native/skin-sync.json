@@ -278,7 +278,12 @@
       "builders": [
         "build_skin_definitions"
       ],
-      "target": "skin/defs_common.json"
+      "target": "skin/defs_common.json",
+      "tab_instance": {
+        "build": "panel_instance",
+        "gate": "panel_gate",
+        "in": "skin/TUI.json"
+      }
     },
     {
       "name": "active_text",

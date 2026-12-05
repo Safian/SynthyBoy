@@ -152,7 +152,7 @@ def _gated(component, gates):
 
 def _dropdown_cell(width, height, face, size_token):
     """A shaded dropdown of the selector recipe (`selector.dropdown_definition`: face picture, value centred, ending `chevron_gap` before the chevron) with the
-    transparent `ListOpen` Button (id 1 of 2) over the box, opening `nativeListOverlay`."""
+    transparent `ListOpen` Button (id 1 of 2) over the box, opening the list panel."""
     cell = dropdown_definition(width, height, actions=list_open_actions(), value_name="value", filename=face, size=size_token)
     face_part, value = cell["componentsData"]
     face_part["componentData"]["data"]["image"] = face

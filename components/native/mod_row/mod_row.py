@@ -16,7 +16,6 @@ from the original Mod page:
 from pathlib import Path
 
 from components.style import (
-    LIST_POPUP,
     action_button_actions,
     list_open_actions,
     toggle_actions,
@@ -103,7 +102,6 @@ def caption_alias(caption):
     return "CapEdit" if caption == "MORE" else f"Cap{caption.title()}"
 
 
-LIST_OVERLAY = LIST_POPUP
 ACTION_EDIT_IMAGE = "mod_action_edit.png"
 
 
@@ -187,7 +185,7 @@ def build_cell_definition(kind, width, height, *, image_name=None, skins_dir=Non
 
     elif kind in ("list", "group"):
         # Toggle Switch on Data first, then Show Overlay: the toggle is what lets ModUi::openList fill the rows, without it the list opens empty
-        actions = list_open_actions(popup=LIST_OVERLAY, toggle=True)
+        actions = list_open_actions(toggle=True)
 
         definition = dropdown_definition(width, height, actions=actions, skins_dir=skins_dir)
         definition["disableCoarseDataWheel"] = True
@@ -578,7 +576,6 @@ __all__ = [
     "ROW_FIELDS_NORMAL",
     "ROW_FIELDS_SCROLL",
     "semibold",
-    "LIST_OVERLAY",
     "ACTION_EDIT_IMAGE",
     "action_face",
     "write_action_face",

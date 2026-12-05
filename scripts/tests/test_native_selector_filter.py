@@ -55,7 +55,7 @@ class SelectorFilterTests(unittest.TestCase):
     def test_chain_face_is_one_static_image_with_a_comfortable_label_margin(self):
         geometry = style.size("filter.chain")
         with tempfile.TemporaryDirectory() as tmp:
-            definition = fs.filter_chain_definition(tmp, "catalog choice menu")
+            definition = fs.filter_chain_definition(tmp)
             face = definition["componentsData"][0]["componentData"]["data"]
             self.assertEqual(face["imageType"], "Regular")
             self.assertNotIn("numFrames", face)

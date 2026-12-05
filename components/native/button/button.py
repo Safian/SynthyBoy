@@ -338,7 +338,7 @@ def action_cells(skins_dir, file):
 
 
 def label_cell_definition(variant, skins_dir):
-    """A cell that is its own tap target and shows the name of a handle (`button.skin_label_variants`): `list`: a tap toggles Data and shows the list popup, else it only
+    """A cell that is its own tap target and shows the name of a handle (`button.skin_label_variants`): `list`: a tap toggles Data and opens the list panel, else it only
     toggles Data; `face`: the empty button box of that slot size under the label; `ground`: the host-filled colours (focussed, unfocussed); the label: `handle`, `font`,
     `colour` (a token), `justification`, `rect` (proportional); `no_wheel`: the data wheel does not reach the cell."""
     look = _style_size("button.skin_label_variants")[variant]

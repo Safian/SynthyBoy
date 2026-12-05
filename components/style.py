@@ -108,7 +108,6 @@ def focus_ring_data():
 
 
 # ---- The action lists of the skin cells: one function per cell kind; a builder never writes an action record itself ----
-LIST_POPUP = "nativeListOverlay"         # the one popup of every list
 NUMBER_POPUP = "fx editor number menu"   # the number menu of every number cell
 CELL_TRIGGERS = ("Mouse Down", "Enter Pressed")   # a tap and the hardware Enter key
 
@@ -122,20 +121,15 @@ def toggle_actions(*, touch=False, handle="Data"):
     return _actions("Toggle Switch", CELL_TRIGGERS if touch else CELL_TRIGGERS[1:], handle)
 
 
-def list_open_actions(*, handle="Data", popup=LIST_POPUP, toggle=False):
-    """A list opener: a tap or Enter Pressed shows the popup of the list on `handle`. `toggle`: the cell has no `ListOpen` button, it toggles `handle` first
-    (the plugin fills the rows on that write; without it the list opens empty)."""
-    return (toggle_actions(touch=True, handle=handle) if toggle else []) + _actions("Show Overlay", CELL_TRIGGERS, handle, popup)
+def list_open_actions(*, handle="Data", toggle=False):
+    """A list opener: the cell's `ListOpen` Button (or, with `toggle`, a tap or Enter Pressed that toggles `handle`: the cell has no Button) writes the handle and the plugin opens the list
+    panel of the page (components/native/choice_list). Nothing is shown by the cell itself."""
+    return toggle_actions(touch=True, handle=handle) if toggle else []
 
 
 def number_actions(*, handle="Data", popup=NUMBER_POPUP, double_tap=False):
     """A number cell: a tap or Enter Pressed shows the number menu of `handle`. `double_tap`: a double tap (the cell's single tap belongs to its dial) instead of a tap."""
     return _actions("Show Overlay", ("Double Click", "Enter Pressed") if double_tap else CELL_TRIGGERS, handle, popup)
-
-
-def focus_lost_actions():
-    """The popup's own action: losing the focus closes it (the list overlay's MenuOverlay)."""
-    return _actions("Focus Lost", ("Focus Lost",), "Focus Lost")
 
 
 def action_button_actions(*, touch=False, handle="Data"):
