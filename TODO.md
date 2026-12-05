@@ -73,6 +73,8 @@ Ezt a szakaszt a 0.9-es verziótól kell elővenni.
 - [ ] T-191 Rögzítsd a Key 61 0 dBFS feletti (`+7,11 dB`) loopback hangját, hogy eldőljön, hardveres konverterklippelés vagy OS-limiter okozza, és dokumentáld; kész, ha az ok le van írva.
 - [ ] T-198 Mérd Key 61-en az `effSetProgram` hívás saját idejét sorozatos preset-betöltésnél; a plugin a régi hangot 8 ms alatt kivezeti és utána vált (`kPresetFadeSeconds`), csak a host hívási késleltetése nyitott. Kész, ha a szám a `docs/measurements/measurements.csv`-ben van.
 
+- [ ] Az m-143 Key 61 rotary méréshez hivatkozott nyers képek nem érhetők el a helyi `.hw-local/mpc-perf/rotary-probe/` útvonalon. Kész, ha a képek visszakereshetők a mérési sor hivatkozásából.
+
 ## Kód, dokumentáció, döntések (eszköz nélkül)
 
 - [ ] T-356 Az OSC főoldal, Options és Detail szétszórja a WARP, UNISON, frame-, fázis- és pitch-funkciókat. Kész, ha a review funkciótáblája alapján rögzített az alapérték és eltérés helye, a közös paraméterek szerepe és a hatástalan vezérlők állapota.
