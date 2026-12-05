@@ -286,6 +286,12 @@ The list is part of the PAGE: an instance of the panel definition `nativeListPan
 - RULE: dead Q-Link knobs or `PLUGIN PARAMETER <n>` in a saved project mean a stale snapshot, not a plugin fault. The test project `Sbtest` is reset at every install (`scripts/device-test-project.sh reset`); any other project is repaired with `scripts/mpc-project-qlinks.py PROJECT.xpj --clear OUT.xpj` or by deleting and inserting the plugin track.
 - SOURCES: Open MPC `docs/NOTES.md` ("params.lock": saved projects, automation lanes and Q-Link maps store parameter indices) and `docs/SKIN_VARIANTS.md` ("What the device does": the host binds a skin at insert time). Open MPC does not describe the fallback text or which map wins; those two are the facts above.
 
+## Key 61 Q-Link Status panel
+
+The MPC host owns this pop-up. The Q-Link menu enables it, and touching a Q-Link brings it up. The host screenshot in [m-174](../measurements/README.md#m-174) showed the panel enabled while the saved `ShowQLinksStatusOverlay` value still read `0`. Use the live host state as the source for any temporary override and restore. The settings file can lag the state of the panel.
+
+The [SDK host contract](https://github.com/inmusic-software/mpc-plugin-builder-sdk/blob/main/docs/host-contract.md) exposes Q-Link parameter writes. The [skin action reference](https://github.com/inmusic-software/mpc-plugin-builder-sdk/blob/main/docs/ui-reference.md#42-actions) exposes bank selection and focus loss for a skin's own overlays. Neither documents a command to read, disable or dismiss the host Q-Link Status panel. The existing display controller reads the saved preference through `qlink_setting.h` and clips the SynthyBoy layer behind the host panel. A host-side interface for taking a live preference snapshot and temporarily suppressing the panel has yet to be verified.
+
 ## Conformance with the SDK and Open MPC sources (validator rules)
 
 | Topic | Documented pattern (source) | Ours | Rule |
