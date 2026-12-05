@@ -109,7 +109,7 @@ inline size_t bake (Record& rec, uint64_t bufferId, const WritableFrame& host, c
     rec.indices.reserve (area);
     rec.saved.reserve (area);
     rec.baked.reserve (area);
-    if (previous != nullptr && (previous->id != bufferId || previous->rect != box))
+    if (previous != nullptr && (previous->id != bufferId || !(previous->rect == box)))
         previous = nullptr;
     size_t old = 0;
 
