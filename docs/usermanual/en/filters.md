@@ -29,8 +29,8 @@ Each block is one group of four controls. A control that does not apply to the c
 | TRACK | KEYTRACK | -100 .. +100 percent |
 | | ENV 1 | LED switch: Env 1 shapes the filter (default on) |
 | | VAR | 0 .. 100, default 50. With Formant this slot shows RESONANCE instead (30 .. 100, default 85) |
-| | COMB | 0 .. 84 semitones, default 42. Shown only with the Comb model |
-| OUT | BLEND | 0 .. 100 percent |
+| | BLEND | 0 .. 100 percent. With the Comb model this slot shows COMB instead (0 .. 84 semitones, default 42) |
+| OUT | BLEND | 0 .. 100 percent. Shown here only with the Comb model; with every other model BLEND is the last control of TRACK |
 | | ROUTING | Parallel, Series 1 to 2, Series 2 to 1 (one setting for both filters) |
 | | MODEL, STYLE | the model and style choices above |
 

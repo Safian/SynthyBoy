@@ -185,6 +185,145 @@ int main()
         fr.compute (pv, req, ref0.data(), 256);
         check (std::fabs (v.curve()->exactCurve()[100] - ref0[100]) < 1.0e-4f, "filter 1 view: a live resonance below 0 is shown as 0 % (the engine's), not as the knob");
     }
+    // ---- the Filter page: the Q groups per model, the Q frame of every group with a dial, a touch on BLEND, the fourth knob of TRACK ------------------------------------------------
+    {
+        namespace nu = synthyboy_mpc::nativeui;
+        namespace ui = synthyboy_mpc::ui;
+        struct FilterPageFixture
+        {
+            FakeInstance inst;
+            FilterUi page;
+            UiStack stack;
+            double now = 0.0;
+            explicit FilterPageFixture (int model)
+            {
+                inst.set ("filter1.on", 1.0f);
+                inst.set ("filter1.model", static_cast<float> (model));
+                stack.openFull (FilterUi::kElementFilter);
+                refresh();
+            }
+            void refresh() { synthyboy_mpc::overlay::page::Input in; in.instance = 1; page.update (inst, stack, now += 50.0, in); }
+            void touch (int slot)   // a finger on the native cell of the slot: the Q bank follows it
+            {
+                const ui::Rect r = page.geometry().cell (slot);
+                TouchEvent ev;
+                ev.kind = TouchEvent::Down; ev.x = r.x + r.w / 2; ev.y = r.y + r.h / 2;
+                page.touch (ev, stack, inst, now += 50.0);
+                ev.kind = TouchEvent::Up;
+                page.touch (ev, stack, inst, now += 10.0);
+                refresh();
+            }
+            int paramOf (int slot) const { return page.paramOf (FilterUi::idOfSlot (slot), 1); }
+            bool membersAre (int g, const int (&slots)[4]) const
+            {
+                for (int k = 0; k < 4; ++k)
+                    if (page.qMember (g, k) != slots[k])
+                        return false;
+                return true;
+            }
+            bool qIs (const int (&slots)[4], int first = 0) const   // the targets on Q 1 .. 4 (first = 0): the active group; the wide device keeps every group on its own four knobs (first = 4 * group)
+            {
+                for (int k = 0; k < 4; ++k)
+                    if (page.qTargets()[first + k] !=(slots[k] < 0 ? -1 : paramOf (slots[k])))
+                        return false;
+                return true;
+            }
+        };
+        const auto encloses = [] (const ui::Rect& frame, const ui::Rect& cell) { return ! frame.empty() && ! cell.empty() && frame.contains (cell.x, cell.y) && frame.contains (cell.right() - 1, cell.bottom() - 1); };
+        const int none = -1;
+        const int main4[4] = { nu::FilterCutoff, nu::FilterResonance, nu::FilterDrive, nu::FilterMix };
+        const int trackPlain[4] = { nu::FilterKeytrack, nu::FilterEnv1, nu::FilterVar, nu::FilterBlend };
+        const int trackFormant[4] = { nu::FilterKeytrack, nu::FilterEnv1, nu::FilterFormantResonance, nu::FilterBlend };
+        const int trackComb[4] = { nu::FilterKeytrack, nu::FilterEnv1, nu::FilterVar, nu::FilterCombOffset };
+        const int outPlain[4] = { none, nu::FilterRouting, nu::FilterModel, nu::FilterStyle };
+        const int outComb[4] = { nu::FilterBlend, nu::FilterRouting, nu::FilterModel, nu::FilterStyle };
+        const int formant4[4] = { nu::FilterFormantX, nu::FilterFormantY, nu::FilterFormantTranspose, nu::FilterFormantSpread };
+
+        // the members of every group per model
+        {
+            FilterPageFixture plain (0), formant (FilterUi::kModelFormant), comb (FilterUi::kModelComb);
+            check (plain.membersAre (0, main4) && plain.membersAre (1, trackPlain) && plain.membersAre (2, outPlain), "Filter Q groups, plain model: MAIN, TRACK [.., BLEND], OUT [-, ROUTING, MODEL, STYLE]");
+            check (formant.membersAre (0, main4) && formant.membersAre (1, trackFormant) && formant.membersAre (2, outPlain) && formant.membersAre (3, formant4), "Filter Q groups, Formant model: TRACK [KEYTRACK, ENV 1, RESONANCE, BLEND], FORMANT [X, Y, TRANSPOSE, SPREAD]");
+            check (comb.membersAre (0, main4) && comb.membersAre (1, trackComb) && comb.membersAre (2, outComb), "Filter Q groups, Comb model: TRACK [.., COMB], OUT [BLEND, ROUTING, MODEL, STYLE]");
+        }
+        // the Q frame of every group that holds a dial; BLEND sits inside the frame of its group
+        {
+            FilterPageFixture plain (0), formant (FilterUi::kModelFormant), comb (FilterUi::kModelComb);
+            for (FilterPageFixture* f : { &plain, &formant, &comb })
+            {
+                const FilterGeometry& geo = f->page.geometry();
+                bool framed = true;
+                for (int g = 0; g < 3; ++g)
+                    for (int k = 0; k < 4; ++k)
+                    {
+                        const int s = f->page.qMember (g, k);
+                        const bool dial = s >= 0 && s != nu::FilterRouting && s != nu::FilterModel && s != nu::FilterStyle;
+                        if (dial && ! encloses (geo.qFrame (g), geo.cell (s)))
+                            framed = false;
+                    }
+                check (framed, "Filter page: every dial of MAIN, TRACK and OUT lies inside the Q frame of its group");
+            }
+            check (encloses (plain.page.geometry().qFrame (1), plain.page.geometry().cell (nu::FilterBlend)) && plain.page.geometry().qFrame (2).empty(), "Filter page, plain model: the TRACK frame encloses BLEND, OUT holds no dial and has no frame");
+            check (! formant.page.geometry().qFrame (3).empty() && encloses (formant.page.geometry().qFrame (1), formant.page.geometry().cell (nu::FilterBlend)), "Filter page, Formant model: the FORMANT block is framed, the TRACK frame encloses BLEND");
+            const FilterGeometry& cg = comb.page.geometry();
+            check (encloses (cg.qFrame (2), cg.cell (nu::FilterBlend)) && ! encloses (cg.qFrame (2), cg.cell (nu::FilterRouting)) && ! encloses (cg.qFrame (1), cg.cell (nu::FilterBlend))
+                   && encloses (cg.qFrame (1), cg.cell (nu::FilterCombOffset)),
+                   "Filter page, Comb model: OUT has a Q frame around the BLEND cell only, TRACK frames COMB");
+            check (plain.page.geometry().cell (nu::FilterCombOffset).empty() && plain.page.geometry().cell (nu::FilterBlend).x == comb.page.geometry().cell (nu::FilterCombOffset).x
+                       && plain.page.geometry().cell (nu::FilterBlend).w == comb.page.geometry().cell (nu::FilterCombOffset).w,
+                   "Filter page: BLEND takes the place of COMB in the models without Comb");
+        }
+        // a touch on BLEND selects the group it belongs to; the Q bank follows
+        {
+            FilterPageFixture plain (0), formant (FilterUi::kModelFormant), comb (FilterUi::kModelComb);
+            plain.touch (nu::FilterMix);
+            check (plain.page.activeGroup() == 0, "Filter page: a touch on MIX selects MAIN");
+            plain.touch (nu::FilterBlend);
+            check (plain.page.activeGroup() == 1 && plain.qIs (trackPlain), "Filter page, plain model: a touch on BLEND selects TRACK and Q 1 .. 4 are its members");
+            formant.touch (nu::FilterBlend);
+            check (formant.page.activeGroup() == 1 && formant.qIs (trackFormant), "Filter page, Formant model: a touch on BLEND selects TRACK");
+            comb.touch (nu::FilterBlend);
+            check (comb.page.activeGroup() == 2 && comb.qIs (outComb), "Filter page, Comb model: a touch on BLEND selects OUT and Q 1 .. 4 are its members");
+            comb.touch (nu::FilterCombOffset);
+            check (comb.page.activeGroup() == 1 && comb.qIs (trackComb), "Filter page, Comb model: a touch on COMB selects TRACK");
+            plain.touch (nu::FilterModel);
+            check (plain.page.activeGroup() == 2 && plain.qIs (outPlain), "Filter page, plain model: a touch on MODEL selects OUT (ROUTING, MODEL, STYLE)");
+        }
+        // knob 4 of TRACK and knob 1 of OUT
+        for (const int model : { 0, static_cast<int> (FilterUi::kModelFormant), static_cast<int> (FilterUi::kModelComb) })
+        {
+            FilterPageFixture f (model);
+            const bool comb = model == FilterUi::kModelComb;
+            const float blend0 = f.inst.get ("filter1.blend"), combOffset0 = f.inst.get ("filter1.comb_offset");
+            f.touch (nu::FilterKeytrack);
+            f.page.turnQ (3, 8.0, f.stack, f.inst);
+            const bool blendMoved = f.inst.get ("filter1.blend") != blend0, combMoved = f.inst.get ("filter1.comb_offset") != combOffset0;
+            check (comb ? (combMoved && ! blendMoved) : (blendMoved && ! combMoved), comb ? "Filter page, Comb model: knob 4 of TRACK turns COMB, not BLEND" : "Filter page: knob 4 of TRACK turns BLEND, not COMB");
+            if (comb)
+            {
+                const float blend1 = f.inst.get ("filter1.blend");
+                f.touch (nu::FilterBlend);
+                f.page.turnQ (0, 8.0, f.stack, f.inst);
+                check (f.inst.get ("filter1.blend") != blend1, "Filter page, Comb model: knob 1 of OUT turns BLEND");
+            }
+            else
+            {
+                f.touch (nu::FilterModel);
+                const float blend1 = f.inst.get ("filter1.blend");
+                f.page.turnQ (0, 8.0, f.stack, f.inst);
+                check (f.inst.get ("filter1.blend") == blend1 && f.page.qTargets()[0] == -1, "Filter page: knob 1 of OUT is empty without the Comb model");
+            }
+        }
+        // the wide device takes the same membership in its Q-Links
+        {
+            ui::QGroup::setWideDevice (true);
+            FilterPageFixture f (0), c (FilterUi::kModelComb);
+            f.touch (nu::FilterBlend);
+            c.touch (nu::FilterBlend);
+            check (f.page.activeGroup() == 1 && f.qIs (trackPlain, 4) && c.page.activeGroup() == 2 && c.qIs (outComb, 8), "Filter page, wide device: BLEND is on Q 8 (TRACK) without Comb and on Q 9 (OUT) with Comb");
+            ui::QGroup::setWideDevice (false);
+        }
+    }
     // ---- the LFO view -------------------------------------------------------------------------------------------------------------------------------------------------
     {
         Plain p;

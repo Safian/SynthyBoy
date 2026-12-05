@@ -119,6 +119,7 @@ Host numbers: the skin's `Parameter N` is the HOST index, the position on the de
 | `skin-picture-ink.py` | `PICTURE... [--dir DIR]` | Per picture: size, box of the non-transparent pixels, most frequent opaque colour (text place and ink of a face). |
 | `render-recipe.py` | `OUT.png MODULE:FUNCTION 'JSON-KWARGS' [--then MODULE:FUNCTION 'JSON-KWARGS']...` | Calls a component picture recipe and saves its picture (try a recipe against a skin picture). |
 | `skin-def.py` | `KEY... [--full]` | Outline of local definitions: actions, flags, one line per child part; `--full`: every value (bounds record, remaps, data). |
+| `skin-clone-node.py` | `FILE DEFKEY SOURCE [--new NAME] [--after NAME] [--bounds "X Y W H"] [--handle ENTRY]...` | Edits one child part of a hand-kept definition, or inserts a copy of it (new name, bounds, replaced enabling handles); the file is formatted like `skin-format.py`. |
 | `skin-table-keys.py` | `[--table NAME [--values KEY...]]` | Row count and key use of the `*.skin_*` tables of `components/sizes.json`. |
 | `skin-colour-uses.py` | `COLOUR\|any [--by-definition] [--keys REGEX]` | Where a colour literal appears in the skin JSON. |
 | `skin-recolour.py` | `FROM TO FILE TARGET...` | Changes a Label text colour in hand-kept definitions. |
