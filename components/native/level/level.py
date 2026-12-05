@@ -1392,6 +1392,31 @@ def stacked_dial_definition(skins_dir, size, *, diameter, caption_height,
     return definition
 
 
+def card_dial_definition(skins_dir, row):
+    """The dial card of the Mod page (`level.skin_card_dials`): a card that lights up in `mod_row.focus` while focussed, with the caption (`name`), the 90 px dial (`knob`, `polarity`)
+    and the value below (`value`, all rects as [x, y, w, h]); every part is hidden while the data model is invalid (the Mod instance owns the gate)."""
+    from components.native.button.button import entry
+    from components.native.name_value.name_value import _label_component
+    centre = "horizontallyCentred verticallyCentred"
+    caption = _label_component("name", "Name", "Caption", row["name"], _style_size("font.caption"), _style_argb("text.caption"), centre)
+    dial_caption_style(caption["componentData"]["data"]["textStyle"])
+    knob = entry("knob", "Knob", _dial_for_polarity(skins_dir, row["polarity"], row["knob"][2]), row["knob"])
+    value = _label_component("value", "Value", "Data", row["value"], _style_size("font.value"), _style_argb("text.value"), centre)
+    apply_dial_text_style(value["componentData"]["data"]["textStyle"])
+    parts = [caption, knob, value]
+    for part in parts:
+        part["bounds"]["showWhenDataModelInvalid"] = "Hide"
+    clear = _style_native_color("transparent")
+    return {"version": 2, "actions": [], "backgroundData": {"version": 1, "focussed": {"version": 1, "colour": _style_argb("mod_row.focus"), "image": ""},
+                                                           "unfocussed": {"version": 1, "colour": clear, "image": ""}},
+            "ignoreMousePresses": False, "disableCoarseDataWheel": False, "componentsData": parts}
+
+
+def card_dials(skins_dir, file):
+    """The dial cards of `level.skin_card_dials` that live in skin/`file`: {definition key: definition}."""
+    return {key: card_dial_definition(skins_dir, row) for key, row in _style_size("level.skin_card_dials").items() if row["file"] == file}
+
+
 def stacked_dials(skins_dir, file):
     """The stacked dials (caption above, 90 px knob, value below) of `level.skin_stacked_dials` that live in skin/`file`: {definition key: definition}; one row = size, caption height, polarity."""
     return {key: stacked_dial_definition(skins_dir, tuple(row["size"]), diameter=_style_size("level.skin_step_level_diameter"), caption_height=row["caption_height"], polarity=row["polarity"])

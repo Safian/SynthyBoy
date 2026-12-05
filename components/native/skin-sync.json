@@ -535,6 +535,14 @@
       "target": "skin/defs_mod.json"
     },
     {
+      "name": "level_card_mod",
+      "module": "components.native.level.level",
+      "builders": [
+        "card_dials:defs_mod.json"
+      ],
+      "target": "skin/defs_mod.json"
+    },
+    {
       "name": "tabs",
       "kind": "tabs",
       "module": "components.native.tabs.tabs",
